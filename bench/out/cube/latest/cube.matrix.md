@@ -1,8 +1,8 @@
 # Benchmark Cube
 
-Generated: `2026-03-06T21:02:04.505365Z`
+Generated: `2026-03-06T21:31:36.385914Z`
 
-Rows: `187`
+Rows: `210`
 
 ## Backend Native
 
@@ -20,6 +20,7 @@ Maturity: `primary`. Primary support: `backend`.
 
 - Strict Dawn-vs-Doe backend reports are the canonical claim lane.
 - Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.
+- AMD Vulkan strict comparable/release cells must come from native-supported workload contracts and matching Doe/Dawn adapter identity.
 
 ## Node Package
 
@@ -42,12 +43,12 @@ Maturity: `prototype`. Primary support: `bun`.
 
 | Workload Set | Apple Silicon macOS | Linux x64 | Windows x64 |
 | --- | --- | --- | --- |
-| Full Comparable | unimplemented | unimplemented | unimplemented |
-| Uploads | unimplemented | unimplemented | unimplemented |
-| Compute | unimplemented | unimplemented | unimplemented |
-| Pipeline | unimplemented | unimplemented | unimplemented |
-| Overhead | unimplemented | unimplemented | unimplemented |
+| Full Comparable | unimplemented | diagnostic (11 rows) | unimplemented |
+| Uploads | unimplemented | comparable (5 rows) | unimplemented |
+| Compute | unimplemented | diagnostic (4 rows) | unimplemented |
+| Pipeline | unimplemented | diagnostic (1 rows) | unimplemented |
+| Overhead | unimplemented | diagnostic (1 rows) | unimplemented |
 
-- Bun remains a prototype FFI path until a real compare lane exists.
+- Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.
 - Do not cite Bun cells as package parity until they are populated by comparable artifacts.
 
