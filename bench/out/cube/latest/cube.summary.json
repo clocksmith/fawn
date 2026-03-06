@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "dashboardHtmlPath": "bench/out/cube/20260307T004500Z/cube.dashboard.html",
-    "matrixMarkdownPath": "bench/out/cube/20260307T004500Z/cube.matrix.md",
-    "rowsPath": "bench/out/cube/20260307T004500Z/cube.rows.json"
+    "dashboardHtmlPath": "bench/out/cube/20260307T024900Z/cube.dashboard.html",
+    "matrixMarkdownPath": "bench/out/cube/20260307T024900Z/cube.matrix.md",
+    "rowsPath": "bench/out/cube/20260307T024900Z/cube.rows.json"
   },
   "cells": [
     {
@@ -461,11 +461,11 @@
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": -319.20000000000005,
+      "deltaP50MedianPercent": 79.3,
       "hostProfile": "linux_x64",
-      "latestGeneratedAt": "2026-03-06T21:31:17.869000Z",
-      "latestReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T213117874Z.json",
-      "latestRunId": "20260306T213117Z",
+      "latestGeneratedAt": "2026-03-06T21:46:52.222000Z",
+      "latestReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T214652223Z.json",
+      "latestRunId": "20260306T214652Z",
       "maturity": "prototype",
       "notes": [
         "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
@@ -473,7 +473,7 @@
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 1,
+      "reportCount": 10,
       "rowCount": 4,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -485,11 +485,11 @@
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": -15.7,
+      "deltaP50MedianPercent": 18.2,
       "hostProfile": "linux_x64",
-      "latestGeneratedAt": "2026-03-06T21:31:17.869000Z",
-      "latestReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T213117874Z.json",
-      "latestRunId": "20260306T213117Z",
+      "latestGeneratedAt": "2026-03-06T21:46:52.222000Z",
+      "latestReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T214652223Z.json",
+      "latestRunId": "20260306T214652Z",
       "maturity": "prototype",
       "notes": [
         "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
@@ -497,7 +497,7 @@
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 1,
+      "reportCount": 18,
       "rowCount": 11,
       "scopeType": "full_matrix",
       "sourceConformance": "canonical",
@@ -509,11 +509,11 @@
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": -18.3,
+      "deltaP50MedianPercent": -23.9,
       "hostProfile": "linux_x64",
-      "latestGeneratedAt": "2026-03-06T21:31:17.869000Z",
-      "latestReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T213117874Z.json",
-      "latestRunId": "20260306T213117Z",
+      "latestGeneratedAt": "2026-03-06T21:46:52.222000Z",
+      "latestReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T214652223Z.json",
+      "latestRunId": "20260306T214652Z",
       "maturity": "prototype",
       "notes": [
         "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
@@ -521,7 +521,7 @@
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 1,
+      "reportCount": 8,
       "rowCount": 1,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -533,11 +533,11 @@
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": 47.2,
+      "deltaP50MedianPercent": 47.8,
       "hostProfile": "linux_x64",
-      "latestGeneratedAt": "2026-03-06T21:31:17.869000Z",
-      "latestReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T213117874Z.json",
-      "latestRunId": "20260306T213117Z",
+      "latestGeneratedAt": "2026-03-06T21:46:52.222000Z",
+      "latestReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T214652223Z.json",
+      "latestRunId": "20260306T214652Z",
       "maturity": "prototype",
       "notes": [
         "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
@@ -545,7 +545,7 @@
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 1,
+      "reportCount": 5,
       "rowCount": 1,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -557,11 +557,11 @@
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "comparable",
-      "deltaP50MedianPercent": 5.4,
+      "deltaP50MedianPercent": 1.6,
       "hostProfile": "linux_x64",
-      "latestGeneratedAt": "2026-03-06T21:31:17.869000Z",
-      "latestReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T213117874Z.json",
-      "latestRunId": "20260306T213117Z",
+      "latestGeneratedAt": "2026-03-06T21:46:52.222000Z",
+      "latestReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T214652223Z.json",
+      "latestRunId": "20260306T214652Z",
       "maturity": "prototype",
       "notes": [
         "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
@@ -569,7 +569,7 @@
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 1,
+      "reportCount": 13,
       "rowCount": 5,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -861,11 +861,11 @@
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": -63.6,
+      "deltaP50MedianPercent": 17.85,
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-06T20:56:58.424000Z",
-      "latestReportPath": "bench/out/node-doe-vs-dawn/doe-vs-dawn-node-2026-03-06T205658425Z.json",
-      "latestRunId": "20260306T205658Z",
+      "latestGeneratedAt": "2026-03-06T21:40:32.181000Z",
+      "latestReportPath": "bench/out/node-doe-vs-dawn/doe-vs-dawn-node-2026-03-06T214032182Z.json",
+      "latestRunId": "20260306T214032Z",
       "maturity": "primary",
       "notes": [
         "Node is the primary supported package surface for @simulatte/webgpu.",
@@ -873,7 +873,7 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 9,
+      "reportCount": 10,
       "rowCount": 4,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -885,11 +885,11 @@
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": -50.2,
+      "deltaP50MedianPercent": 34.1,
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-06T20:56:58.424000Z",
-      "latestReportPath": "bench/out/node-doe-vs-dawn/doe-vs-dawn-node-2026-03-06T205658425Z.json",
-      "latestRunId": "20260306T205658Z",
+      "latestGeneratedAt": "2026-03-06T21:40:32.181000Z",
+      "latestReportPath": "bench/out/node-doe-vs-dawn/doe-vs-dawn-node-2026-03-06T214032182Z.json",
+      "latestRunId": "20260306T214032Z",
       "maturity": "primary",
       "notes": [
         "Node is the primary supported package surface for @simulatte/webgpu.",
@@ -897,7 +897,7 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 9,
+      "reportCount": 10,
       "rowCount": 11,
       "scopeType": "full_matrix",
       "sourceConformance": "canonical",
@@ -909,11 +909,11 @@
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": -148.1,
+      "deltaP50MedianPercent": 90.7,
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-06T20:56:58.424000Z",
-      "latestReportPath": "bench/out/node-doe-vs-dawn/doe-vs-dawn-node-2026-03-06T205658425Z.json",
-      "latestRunId": "20260306T205658Z",
+      "latestGeneratedAt": "2026-03-06T21:40:32.181000Z",
+      "latestReportPath": "bench/out/node-doe-vs-dawn/doe-vs-dawn-node-2026-03-06T214032182Z.json",
+      "latestRunId": "20260306T214032Z",
       "maturity": "primary",
       "notes": [
         "Node is the primary supported package surface for @simulatte/webgpu.",
@@ -921,7 +921,7 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 9,
+      "reportCount": 10,
       "rowCount": 1,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -933,11 +933,11 @@
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": -204.5,
+      "deltaP50MedianPercent": -209.4,
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-06T20:56:58.424000Z",
-      "latestReportPath": "bench/out/node-doe-vs-dawn/doe-vs-dawn-node-2026-03-06T205658425Z.json",
-      "latestRunId": "20260306T205658Z",
+      "latestGeneratedAt": "2026-03-06T21:40:32.181000Z",
+      "latestReportPath": "bench/out/node-doe-vs-dawn/doe-vs-dawn-node-2026-03-06T214032182Z.json",
+      "latestRunId": "20260306T214032Z",
       "maturity": "primary",
       "notes": [
         "Node is the primary supported package surface for @simulatte/webgpu.",
@@ -945,7 +945,7 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 9,
+      "reportCount": 10,
       "rowCount": 1,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -957,11 +957,11 @@
     {
       "claimStatus": "claimable",
       "comparisonStatus": "comparable",
-      "deltaP50MedianPercent": 54.7,
+      "deltaP50MedianPercent": 53.9,
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-06T20:56:58.424000Z",
-      "latestReportPath": "bench/out/node-doe-vs-dawn/doe-vs-dawn-node-2026-03-06T205658425Z.json",
-      "latestRunId": "20260306T205658Z",
+      "latestGeneratedAt": "2026-03-06T21:40:32.181000Z",
+      "latestReportPath": "bench/out/node-doe-vs-dawn/doe-vs-dawn-node-2026-03-06T214032182Z.json",
+      "latestRunId": "20260306T214032Z",
       "maturity": "primary",
       "notes": [
         "Node is the primary supported package surface for @simulatte/webgpu.",
@@ -969,7 +969,7 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 9,
+      "reportCount": 10,
       "rowCount": 5,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -1059,12 +1059,12 @@
       "workloadSet": "uploads"
     }
   ],
-  "generatedAt": "2026-03-06T21:31:36.385914Z",
+  "generatedAt": "2026-03-06T21:47:06.379384Z",
   "policy": {
     "path": "config/benchmark-cube-policy.json",
     "sha256": "9fe6926d6d9d7dc50edfeeb3c316ec0b81db99e9ec0b1f5e67ef338fadbacf9e"
   },
-  "rowCount": 210,
+  "rowCount": 325,
   "schemaVersion": 1,
   "sourceCounts": {
     "backendReports": {
@@ -1075,16 +1075,16 @@
       "skipped": 0
     },
     "bunReports": {
-      "canonicalIncluded": 1,
-      "discovered": 1,
-      "included": 1,
+      "canonicalIncluded": 18,
+      "discovered": 18,
+      "included": 18,
       "legacyIncluded": 0,
       "skipped": 0
     },
     "nodeReports": {
-      "canonicalIncluded": 10,
-      "discovered": 10,
-      "included": 10,
+      "canonicalIncluded": 11,
+      "discovered": 11,
+      "included": 11,
       "legacyIncluded": 0,
       "skipped": 0
     }

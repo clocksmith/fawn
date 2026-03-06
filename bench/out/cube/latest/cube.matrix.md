@@ -1,8 +1,8 @@
 # Benchmark Cube
 
-Generated: `2026-03-06T21:31:36.385914Z`
+Generated: `2026-03-06T21:47:06.379384Z`
 
-Rows: `210`
+Rows: `325`
 
 ## Backend Native
 
