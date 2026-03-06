@@ -1,8 +1,8 @@
 # Benchmark Cube
 
-Generated: `2026-03-06T21:47:06.379384Z`
+Generated: `2026-03-06T21:55:25.683756Z`
 
-Rows: `325`
+Rows: `368`
 
 ## Backend Native
 
@@ -10,8 +10,8 @@ Maturity: `primary`. Primary support: `backend`.
 
 | Workload Set | Apple Silicon macOS | AMD Linux Vulkan | Windows D3D12 |
 | --- | --- | --- | --- |
-| Full Comparable | claimable (30 rows) | comparable (1 rows) | unimplemented |
-| Uploads | claimable (8 rows) | comparable (1 rows) | unimplemented |
+| Full Comparable | claimable (30 rows) | comparable (8 rows) | unimplemented |
+| Uploads | claimable (8 rows) | comparable (8 rows) | unimplemented |
 | Compute | claimable (7 rows) | diagnostic (1 rows) | unimplemented |
 | Render | claimable (7 rows) | unimplemented | unimplemented |
 | Pipeline | claimable (2 rows) | diagnostic (1 rows) | unimplemented |
@@ -28,7 +28,7 @@ Maturity: `primary`. Primary support: `node`.
 
 | Workload Set | Apple Silicon macOS | Linux x64 | Windows x64 |
 | --- | --- | --- | --- |
-| Full Comparable | diagnostic (11 rows) | diagnostic (11 rows) | unimplemented |
+| Full Comparable | diagnostic (11 rows) | diagnostic (4 rows) | unimplemented |
 | Uploads | claimable (5 rows) | comparable (5 rows) | unimplemented |
 | Compute | diagnostic (4 rows) | diagnostic (4 rows) | unimplemented |
 | Pipeline | diagnostic (1 rows) | diagnostic (1 rows) | unimplemented |
@@ -43,7 +43,7 @@ Maturity: `prototype`. Primary support: `bun`.
 
 | Workload Set | Apple Silicon macOS | Linux x64 | Windows x64 |
 | --- | --- | --- | --- |
-| Full Comparable | unimplemented | diagnostic (11 rows) | unimplemented |
+| Full Comparable | unimplemented | claimable (4 rows) | unimplemented |
 | Uploads | unimplemented | comparable (5 rows) | unimplemented |
 | Compute | unimplemented | diagnostic (4 rows) | unimplemented |
 | Pipeline | unimplemented | diagnostic (1 rows) | unimplemented |
