@@ -4039,7 +4039,7 @@
     "surface": "node_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -4369,7 +4369,7 @@
     "surface": "node_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -4765,7 +4765,7 @@
     "surface": "node_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "claimable",
@@ -5128,7 +5128,7 @@
     "surface": "node_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "claimable",
@@ -5491,7 +5491,7 @@
     "surface": "node_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "claimable",
@@ -5821,7 +5821,7 @@
     "surface": "node_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -6151,7 +6151,7 @@
     "surface": "node_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -6547,7 +6547,7 @@
     "surface": "node_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -6943,7 +6943,7 @@
     "surface": "node_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "claimable",
@@ -7306,7 +7306,7 @@
     "surface": "node_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -7669,7 +7669,7 @@
     "surface": "node_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -7768,7 +7768,7 @@
     "surface": "node_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -7900,7 +7900,7 @@
     "surface": "node_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -8065,7 +8065,7 @@
     "surface": "bun_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "claimable",
@@ -8494,7 +8494,7 @@
     "surface": "bun_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -8626,7 +8626,7 @@
     "surface": "bun_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -9055,7 +9055,7 @@
     "surface": "bun_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -9286,7 +9286,7 @@
     "surface": "bun_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -10012,7 +10012,7 @@
     "surface": "bun_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -10441,7 +10441,7 @@
     "surface": "bun_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -10837,7 +10837,7 @@
     "surface": "bun_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "claimable",
@@ -11167,7 +11167,7 @@
     "surface": "bun_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "claimable",
@@ -11629,7 +11629,7 @@
     "surface": "bun_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -11860,7 +11860,7 @@
     "surface": "bun_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "claimable",
@@ -12190,7 +12190,7 @@
     "surface": "bun_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
-    "workloadSet": "compute_e2e"
+    "workloadSet": "dispatch_only"
   },
   {
     "claimStatus": "diagnostic",
@@ -12355,6 +12355,369 @@
     "surface": "bun_package",
     "workloadDomain": "compute",
     "workloadId": "compute_dispatch_simple",
+    "workloadSet": "dispatch_only"
+  },
+  {
+    "claimStatus": "claimable",
+    "comparisonStatus": "comparable",
+    "generatedAt": "2026-03-06T21:55:26.482000Z",
+    "host": {
+      "arch": "x64",
+      "os": "linux",
+      "profileId": "linux_x64"
+    },
+    "maturity": "prototype",
+    "metrics": {
+      "deltaP50Percent": 77.7,
+      "leftP50Ms": 0.03812199999998711,
+      "leftP95Ms": 0.33149499999996124,
+      "leftP99Ms": 1.8179969999999912,
+      "leftSampleCount": null,
+      "rightP50Ms": 0.17084199999999328,
+      "rightP95Ms": 0.7228920000000016,
+      "rightP99Ms": 2.5473120000000335,
+      "rightSampleCount": null
+    },
+    "providerPair": "doe_bun_vs_bun_webgpu",
+    "runId": "20260306T215526Z",
+    "schemaVersion": 1,
+    "sourceConformance": "canonical",
+    "sourceConformanceReason": "",
+    "sourceReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T215526487Z.json",
+    "sourceReportType": "bun_package_compare_report",
+    "surface": "bun_package",
+    "workloadDomain": "compute",
+    "workloadId": "compute_e2e_4096",
     "workloadSet": "compute_e2e"
+  },
+  {
+    "claimStatus": "claimable",
+    "comparisonStatus": "comparable",
+    "generatedAt": "2026-03-06T21:55:26.482000Z",
+    "host": {
+      "arch": "x64",
+      "os": "linux",
+      "profileId": "linux_x64"
+    },
+    "maturity": "prototype",
+    "metrics": {
+      "deltaP50Percent": 77.2,
+      "leftP50Ms": 0.0382720000000063,
+      "leftP95Ms": 0.23578500000002123,
+      "leftP99Ms": 0.930813999999998,
+      "leftSampleCount": null,
+      "rightP50Ms": 0.16775699999993776,
+      "rightP95Ms": 0.7137960000000021,
+      "rightP99Ms": 1.47343699999999,
+      "rightSampleCount": null
+    },
+    "providerPair": "doe_bun_vs_bun_webgpu",
+    "runId": "20260306T215526Z",
+    "schemaVersion": 1,
+    "sourceConformance": "canonical",
+    "sourceConformanceReason": "",
+    "sourceReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T215526487Z.json",
+    "sourceReportType": "bun_package_compare_report",
+    "surface": "bun_package",
+    "workloadDomain": "compute",
+    "workloadId": "compute_e2e_65536",
+    "workloadSet": "compute_e2e"
+  },
+  {
+    "claimStatus": "claimable",
+    "comparisonStatus": "comparable",
+    "generatedAt": "2026-03-06T21:55:26.482000Z",
+    "host": {
+      "arch": "x64",
+      "os": "linux",
+      "profileId": "linux_x64"
+    },
+    "maturity": "prototype",
+    "metrics": {
+      "deltaP50Percent": 74.7,
+      "leftP50Ms": 0.05215799999996307,
+      "leftP95Ms": 0.27448699999996506,
+      "leftP99Ms": 0.6536120000000096,
+      "leftSampleCount": null,
+      "rightP50Ms": 0.2064789999999448,
+      "rightP95Ms": 0.8697499999999536,
+      "rightP99Ms": 3.170607000000018,
+      "rightSampleCount": null
+    },
+    "providerPair": "doe_bun_vs_bun_webgpu",
+    "runId": "20260306T215526Z",
+    "schemaVersion": 1,
+    "sourceConformance": "canonical",
+    "sourceConformanceReason": "",
+    "sourceReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T215526487Z.json",
+    "sourceReportType": "bun_package_compare_report",
+    "surface": "bun_package",
+    "workloadDomain": "compute",
+    "workloadId": "compute_e2e_256",
+    "workloadSet": "compute_e2e"
+  },
+  {
+    "claimStatus": "diagnostic",
+    "comparisonStatus": "diagnostic",
+    "generatedAt": "2026-03-06T21:55:26.482000Z",
+    "host": {
+      "arch": "x64",
+      "os": "linux",
+      "profileId": "linux_x64"
+    },
+    "maturity": "prototype",
+    "metrics": {
+      "deltaP50Percent": 58.1,
+      "leftP50Ms": 0.0021140000000059445,
+      "leftP95Ms": 0.0833069999999907,
+      "leftP99Ms": 1.0723709999999755,
+      "leftSampleCount": null,
+      "rightP50Ms": 0.005040000000008149,
+      "rightP95Ms": 0.02072900000007394,
+      "rightP99Ms": 0.3324559999999792,
+      "rightSampleCount": null
+    },
+    "providerPair": "doe_bun_vs_bun_webgpu",
+    "runId": "20260306T215526Z",
+    "schemaVersion": 1,
+    "sourceConformance": "canonical",
+    "sourceConformanceReason": "",
+    "sourceReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T215526487Z.json",
+    "sourceReportType": "bun_package_compare_report",
+    "surface": "bun_package",
+    "workloadDomain": "pipeline",
+    "workloadId": "pipeline_create",
+    "workloadSet": "pipeline"
+  },
+  {
+    "claimStatus": "diagnostic",
+    "comparisonStatus": "diagnostic",
+    "generatedAt": "2026-03-06T21:55:26.482000Z",
+    "host": {
+      "arch": "x64",
+      "os": "linux",
+      "profileId": "linux_x64"
+    },
+    "maturity": "prototype",
+    "metrics": {
+      "deltaP50Percent": 36.2,
+      "leftP50Ms": 0.015428999999983262,
+      "leftP95Ms": 0.032290999999986525,
+      "leftP99Ms": 0.05720799999994597,
+      "leftSampleCount": null,
+      "rightP50Ms": 0.024184999999988577,
+      "rightP95Ms": 0.05000400000005811,
+      "rightP99Ms": 0.14566500000000815,
+      "rightSampleCount": null
+    },
+    "providerPair": "doe_bun_vs_bun_webgpu",
+    "runId": "20260306T215526Z",
+    "schemaVersion": 1,
+    "sourceConformance": "canonical",
+    "sourceConformanceReason": "",
+    "sourceReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T215526487Z.json",
+    "sourceReportType": "bun_package_compare_report",
+    "surface": "bun_package",
+    "workloadDomain": "compute",
+    "workloadId": "compute_dispatch_simple",
+    "workloadSet": "dispatch_only"
+  },
+  {
+    "claimStatus": "diagnostic",
+    "comparisonStatus": "diagnostic",
+    "generatedAt": "2026-03-06T21:55:26.482000Z",
+    "host": {
+      "arch": "x64",
+      "os": "linux",
+      "profileId": "linux_x64"
+    },
+    "maturity": "prototype",
+    "metrics": {
+      "deltaP50Percent": 27.6,
+      "leftP50Ms": 0.013706000000013319,
+      "leftP95Ms": 0.019145999999977903,
+      "leftP99Ms": 0.04630700000001298,
+      "leftSampleCount": null,
+      "rightP50Ms": 0.018934999999942193,
+      "rightP95Ms": 0.15374999999994543,
+      "rightP99Ms": 0.34268599999995786,
+      "rightSampleCount": null
+    },
+    "providerPair": "doe_bun_vs_bun_webgpu",
+    "runId": "20260306T215526Z",
+    "schemaVersion": 1,
+    "sourceConformance": "canonical",
+    "sourceConformanceReason": "",
+    "sourceReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T215526487Z.json",
+    "sourceReportType": "bun_package_compare_report",
+    "surface": "bun_package",
+    "workloadDomain": "overhead",
+    "workloadId": "submit_empty",
+    "workloadSet": "overhead"
+  },
+  {
+    "claimStatus": "claimable",
+    "comparisonStatus": "comparable",
+    "generatedAt": "2026-03-06T21:55:26.482000Z",
+    "host": {
+      "arch": "x64",
+      "os": "linux",
+      "profileId": "linux_x64"
+    },
+    "maturity": "prototype",
+    "metrics": {
+      "deltaP50Percent": 20.2,
+      "leftP50Ms": 3.939976999999999,
+      "leftP95Ms": 9.431889000000012,
+      "leftP99Ms": 13.331900000000019,
+      "leftSampleCount": null,
+      "rightP50Ms": 4.935424000000012,
+      "rightP95Ms": 10.60207399999996,
+      "rightP99Ms": 16.257265000000018,
+      "rightSampleCount": null
+    },
+    "providerPair": "doe_bun_vs_bun_webgpu",
+    "runId": "20260306T215526Z",
+    "schemaVersion": 1,
+    "sourceConformance": "canonical",
+    "sourceConformanceReason": "",
+    "sourceReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T215526487Z.json",
+    "sourceReportType": "bun_package_compare_report",
+    "surface": "bun_package",
+    "workloadDomain": "upload",
+    "workloadId": "buffer_upload_16mb",
+    "workloadSet": "uploads"
+  },
+  {
+    "claimStatus": "claimable",
+    "comparisonStatus": "comparable",
+    "generatedAt": "2026-03-06T21:55:26.482000Z",
+    "host": {
+      "arch": "x64",
+      "os": "linux",
+      "profileId": "linux_x64"
+    },
+    "maturity": "prototype",
+    "metrics": {
+      "deltaP50Percent": 15.2,
+      "leftP50Ms": 0.001563000000004422,
+      "leftP95Ms": 0.016942000000000235,
+      "leftP99Ms": 0.21202000000000965,
+      "leftSampleCount": null,
+      "rightP50Ms": 0.0018429999999938218,
+      "rightP95Ms": 0.14507299999999645,
+      "rightP99Ms": 3.2423220000000015,
+      "rightSampleCount": null
+    },
+    "providerPair": "doe_bun_vs_bun_webgpu",
+    "runId": "20260306T215526Z",
+    "schemaVersion": 1,
+    "sourceConformance": "canonical",
+    "sourceConformanceReason": "",
+    "sourceReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T215526487Z.json",
+    "sourceReportType": "bun_package_compare_report",
+    "surface": "bun_package",
+    "workloadDomain": "upload",
+    "workloadId": "buffer_upload_1kb",
+    "workloadSet": "uploads"
+  },
+  {
+    "claimStatus": "claimable",
+    "comparisonStatus": "comparable",
+    "generatedAt": "2026-03-06T21:55:26.482000Z",
+    "host": {
+      "arch": "x64",
+      "os": "linux",
+      "profileId": "linux_x64"
+    },
+    "maturity": "prototype",
+    "metrics": {
+      "deltaP50Percent": 8.6,
+      "leftP50Ms": 0.0025649999999899364,
+      "leftP95Ms": 0.007193000000000893,
+      "leftP99Ms": 0.016260000000002606,
+      "leftSampleCount": null,
+      "rightP50Ms": 0.0028049999999950614,
+      "rightP95Ms": 0.16931899999998734,
+      "rightP99Ms": 3.216352999999998,
+      "rightSampleCount": null
+    },
+    "providerPair": "doe_bun_vs_bun_webgpu",
+    "runId": "20260306T215526Z",
+    "schemaVersion": 1,
+    "sourceConformance": "canonical",
+    "sourceConformanceReason": "",
+    "sourceReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T215526487Z.json",
+    "sourceReportType": "bun_package_compare_report",
+    "surface": "bun_package",
+    "workloadDomain": "upload",
+    "workloadId": "buffer_upload_64kb",
+    "workloadSet": "uploads"
+  },
+  {
+    "claimStatus": "claimable",
+    "comparisonStatus": "comparable",
+    "generatedAt": "2026-03-06T21:55:26.482000Z",
+    "host": {
+      "arch": "x64",
+      "os": "linux",
+      "profileId": "linux_x64"
+    },
+    "maturity": "prototype",
+    "metrics": {
+      "deltaP50Percent": 3.9,
+      "leftP50Ms": 0.019356999999999402,
+      "leftP95Ms": 1.2980670000000032,
+      "leftP99Ms": 4.154129999999995,
+      "leftSampleCount": null,
+      "rightP50Ms": 0.020138000000002876,
+      "rightP95Ms": 2.290116000000012,
+      "rightP99Ms": 6.299504000000013,
+      "rightSampleCount": null
+    },
+    "providerPair": "doe_bun_vs_bun_webgpu",
+    "runId": "20260306T215526Z",
+    "schemaVersion": 1,
+    "sourceConformance": "canonical",
+    "sourceConformanceReason": "",
+    "sourceReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T215526487Z.json",
+    "sourceReportType": "bun_package_compare_report",
+    "surface": "bun_package",
+    "workloadDomain": "upload",
+    "workloadId": "buffer_upload_1mb",
+    "workloadSet": "uploads"
+  },
+  {
+    "claimStatus": "diagnostic",
+    "comparisonStatus": "comparable",
+    "generatedAt": "2026-03-06T21:55:26.482000Z",
+    "host": {
+      "arch": "x64",
+      "os": "linux",
+      "profileId": "linux_x64"
+    },
+    "maturity": "prototype",
+    "metrics": {
+      "deltaP50Percent": -18.6,
+      "leftP50Ms": 0.11910499999999047,
+      "leftP95Ms": 0.18218400000000656,
+      "leftP99Ms": 0.5613179999999716,
+      "leftSampleCount": null,
+      "rightP50Ms": 0.10045999999999822,
+      "rightP95Ms": 1.3565770000000157,
+      "rightP99Ms": 3.800673999999958,
+      "rightSampleCount": null
+    },
+    "providerPair": "doe_bun_vs_bun_webgpu",
+    "runId": "20260306T215526Z",
+    "schemaVersion": 1,
+    "sourceConformance": "canonical",
+    "sourceConformanceReason": "",
+    "sourceReportPath": "bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-06T215526487Z.json",
+    "sourceReportType": "bun_package_compare_report",
+    "surface": "bun_package",
+    "workloadDomain": "upload",
+    "workloadId": "buffer_map_write_unmap",
+    "workloadSet": "uploads"
   }
 ]

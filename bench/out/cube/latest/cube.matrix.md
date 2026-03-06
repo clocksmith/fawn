@@ -1,8 +1,8 @@
 # Benchmark Cube
 
-Generated: `2026-03-06T21:55:25.683756Z`
+Generated: `2026-03-06T22:06:13.659966Z`
 
-Rows: `368`
+Rows: `379`
 
 ## Backend Native
 
@@ -30,7 +30,8 @@ Maturity: `primary`. Primary support: `node`.
 | --- | --- | --- | --- |
 | Full Comparable | diagnostic (11 rows) | diagnostic (4 rows) | unimplemented |
 | Uploads | claimable (5 rows) | comparable (5 rows) | unimplemented |
-| Compute | diagnostic (4 rows) | diagnostic (4 rows) | unimplemented |
+| Compute | comparable (3 rows) | comparable (3 rows) | unimplemented |
+| Dispatch Only | diagnostic (1 rows) | diagnostic (1 rows) | unimplemented |
 | Pipeline | diagnostic (1 rows) | diagnostic (1 rows) | unimplemented |
 | Overhead | diagnostic (1 rows) | diagnostic (1 rows) | unimplemented |
 
@@ -43,9 +44,10 @@ Maturity: `prototype`. Primary support: `bun`.
 
 | Workload Set | Apple Silicon macOS | Linux x64 | Windows x64 |
 | --- | --- | --- | --- |
-| Full Comparable | unimplemented | claimable (4 rows) | unimplemented |
+| Full Comparable | unimplemented | diagnostic (11 rows) | unimplemented |
 | Uploads | unimplemented | comparable (5 rows) | unimplemented |
-| Compute | unimplemented | diagnostic (4 rows) | unimplemented |
+| Compute | unimplemented | claimable (3 rows) | unimplemented |
+| Dispatch Only | unimplemented | diagnostic (1 rows) | unimplemented |
 | Pipeline | unimplemented | diagnostic (1 rows) | unimplemented |
 | Overhead | unimplemented | diagnostic (1 rows) | unimplemented |
 
