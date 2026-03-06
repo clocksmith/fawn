@@ -1,1 +1,2 @@
-export { createDoeRuntime, runDawnVsDoeCompare, providerInfo } from "./package-entry.js";
+export * from "./index.js";
+export { default } from "./index.js";
