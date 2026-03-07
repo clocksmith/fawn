@@ -1,8 +1,8 @@
 # Benchmark Cube
 
-Generated: `2026-03-06T23:58:19.085160Z`
+Generated: `2026-03-07T01:07:14.759716Z`
 
-Rows: `427`
+Rows: `517`
 
 ## Backend Native
 
@@ -11,12 +11,12 @@ Maturity: `primary`. Primary support: `backend`.
 | Workload Set | Apple Silicon macOS | AMD Linux Vulkan | Windows D3D12 |
 | --- | --- | --- | --- |
 | Full Comparable | comparable (30 rows) | claimable (8 rows) | unimplemented |
-| Uploads | comparable (8 rows) | claimable (8 rows) | unimplemented |
+| Uploads | claimable (8 rows) | claimable (8 rows) | unimplemented |
 | Compute | claimable (7 rows) | diagnostic (1 rows) | unimplemented |
 | Render | claimable (7 rows) | unimplemented | unimplemented |
 | Pipeline | claimable (2 rows) | diagnostic (1 rows) | unimplemented |
 | Texture | claimable (3 rows) | unimplemented | unimplemented |
-| Contracts | claimable (3 rows) | diagnostic (2 rows) | unimplemented |
+| Contracts | comparable (3 rows) | diagnostic (2 rows) | unimplemented |
 
 - Strict Dawn-vs-Doe backend reports are the canonical claim lane.
 - Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.

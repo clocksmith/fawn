@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "dashboardHtmlPath": "bench/out/cube/20260306T235818Z/cube.dashboard.html",
-    "matrixMarkdownPath": "bench/out/cube/20260306T235818Z/cube.matrix.md",
-    "rowsPath": "bench/out/cube/20260306T235818Z/cube.rows.json"
+    "dashboardHtmlPath": "bench/out/cube/20260307T010714Z/cube.dashboard.html",
+    "matrixMarkdownPath": "bench/out/cube/20260307T010714Z/cube.matrix.md",
+    "rowsPath": "bench/out/cube/20260307T010714Z/cube.rows.json"
   },
   "cells": [
     {
@@ -167,11 +167,11 @@
     {
       "claimStatus": "claimable",
       "comparisonStatus": "comparable",
-      "deltaP50MedianPercent": 4.566140261504503,
+      "deltaP50MedianPercent": 4.487244811304736,
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-06T19:55:24.693198Z",
-      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260306T195524Z/dawn-vs-doe.local.metal.extended.comparable.json",
-      "latestRunId": "20260306T195524Z",
+      "latestGeneratedAt": "2026-03-07T01:00:09.681245Z",
+      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260307T010009Z/dawn-vs-doe.local.metal.extended.release.json",
+      "latestRunId": "20260307T010009Z",
       "maturity": "primary",
       "notes": [
         "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
@@ -180,7 +180,7 @@
       ],
       "primarySupport": "backend",
       "providerPair": "doe_vs_dawn",
-      "reportCount": 2,
+      "reportCount": 5,
       "rowCount": 7,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -190,13 +190,13 @@
       "workloadSet": "compute_e2e"
     },
     {
-      "claimStatus": "claimable",
+      "claimStatus": "diagnostic",
       "comparisonStatus": "comparable",
-      "deltaP50MedianPercent": 3185.7142857142862,
+      "deltaP50MedianPercent": 32.577319587628885,
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-06T19:55:24.693198Z",
-      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260306T195524Z/dawn-vs-doe.local.metal.extended.comparable.json",
-      "latestRunId": "20260306T195524Z",
+      "latestGeneratedAt": "2026-03-07T01:00:09.681245Z",
+      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260307T010009Z/dawn-vs-doe.local.metal.extended.release.json",
+      "latestRunId": "20260307T010009Z",
       "maturity": "primary",
       "notes": [
         "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
@@ -205,23 +205,23 @@
       ],
       "primarySupport": "backend",
       "providerPair": "doe_vs_dawn",
-      "reportCount": 2,
+      "reportCount": 5,
       "rowCount": 3,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
       "sourceConformanceReason": "",
-      "status": "claimable",
+      "status": "comparable",
       "surface": "backend_native",
       "workloadSet": "contracts"
     },
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "comparable",
-      "deltaP50MedianPercent": 297.92052779190107,
+      "deltaP50MedianPercent": 210.1990049751244,
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-06T19:55:24.693198Z",
-      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260306T195524Z/dawn-vs-doe.local.metal.extended.comparable.json",
-      "latestRunId": "20260306T195524Z",
+      "latestGeneratedAt": "2026-03-07T01:00:09.681245Z",
+      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260307T010009Z/dawn-vs-doe.local.metal.extended.release.json",
+      "latestRunId": "20260307T010009Z",
       "maturity": "primary",
       "notes": [
         "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
@@ -230,7 +230,7 @@
       ],
       "primarySupport": "backend",
       "providerPair": "doe_vs_dawn",
-      "reportCount": 2,
+      "reportCount": 5,
       "rowCount": 30,
       "scopeType": "full_matrix",
       "sourceConformance": "canonical",
@@ -242,11 +242,11 @@
     {
       "claimStatus": "claimable",
       "comparisonStatus": "comparable",
-      "deltaP50MedianPercent": 849.7102602010646,
+      "deltaP50MedianPercent": 882.7172537338703,
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-06T19:55:24.693198Z",
-      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260306T195524Z/dawn-vs-doe.local.metal.extended.comparable.json",
-      "latestRunId": "20260306T195524Z",
+      "latestGeneratedAt": "2026-03-07T01:00:09.681245Z",
+      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260307T010009Z/dawn-vs-doe.local.metal.extended.release.json",
+      "latestRunId": "20260307T010009Z",
       "maturity": "primary",
       "notes": [
         "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
@@ -255,7 +255,7 @@
       ],
       "primarySupport": "backend",
       "providerPair": "doe_vs_dawn",
-      "reportCount": 2,
+      "reportCount": 5,
       "rowCount": 2,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -267,11 +267,11 @@
     {
       "claimStatus": "claimable",
       "comparisonStatus": "comparable",
-      "deltaP50MedianPercent": 490.1434809731754,
+      "deltaP50MedianPercent": 366.1290322580645,
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-06T19:55:24.693198Z",
-      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260306T195524Z/dawn-vs-doe.local.metal.extended.comparable.json",
-      "latestRunId": "20260306T195524Z",
+      "latestGeneratedAt": "2026-03-07T01:00:09.681245Z",
+      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260307T010009Z/dawn-vs-doe.local.metal.extended.release.json",
+      "latestRunId": "20260307T010009Z",
       "maturity": "primary",
       "notes": [
         "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
@@ -280,7 +280,7 @@
       ],
       "primarySupport": "backend",
       "providerPair": "doe_vs_dawn",
-      "reportCount": 2,
+      "reportCount": 5,
       "rowCount": 7,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -292,11 +292,11 @@
     {
       "claimStatus": "claimable",
       "comparisonStatus": "comparable",
-      "deltaP50MedianPercent": 119.4244604316547,
+      "deltaP50MedianPercent": 112.43523316062176,
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-06T19:55:24.693198Z",
-      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260306T195524Z/dawn-vs-doe.local.metal.extended.comparable.json",
-      "latestRunId": "20260306T195524Z",
+      "latestGeneratedAt": "2026-03-07T01:00:09.681245Z",
+      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260307T010009Z/dawn-vs-doe.local.metal.extended.release.json",
+      "latestRunId": "20260307T010009Z",
       "maturity": "primary",
       "notes": [
         "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
@@ -305,7 +305,7 @@
       ],
       "primarySupport": "backend",
       "providerPair": "doe_vs_dawn",
-      "reportCount": 2,
+      "reportCount": 5,
       "rowCount": 3,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -315,13 +315,13 @@
       "workloadSet": "texture"
     },
     {
-      "claimStatus": "diagnostic",
+      "claimStatus": "claimable",
       "comparisonStatus": "comparable",
-      "deltaP50MedianPercent": 63903.6032564996,
+      "deltaP50MedianPercent": 575.3346659382535,
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-06T19:55:24.693198Z",
-      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260306T195524Z/dawn-vs-doe.local.metal.extended.comparable.json",
-      "latestRunId": "20260306T195524Z",
+      "latestGeneratedAt": "2026-03-07T01:00:09.681245Z",
+      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260307T010009Z/dawn-vs-doe.local.metal.extended.release.json",
+      "latestRunId": "20260307T010009Z",
       "maturity": "primary",
       "notes": [
         "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
@@ -330,12 +330,12 @@
       ],
       "primarySupport": "backend",
       "providerPair": "doe_vs_dawn",
-      "reportCount": 2,
+      "reportCount": 5,
       "rowCount": 8,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
       "sourceConformanceReason": "",
-      "status": "comparable",
+      "status": "claimable",
       "surface": "backend_native",
       "workloadSet": "uploads"
     },
@@ -1179,18 +1179,18 @@
       "workloadSet": "uploads"
     }
   ],
-  "generatedAt": "2026-03-06T23:58:19.085160Z",
+  "generatedAt": "2026-03-07T01:07:14.759716Z",
   "policy": {
     "path": "config/benchmark-cube-policy.json",
     "sha256": "e82f7162ca6f1a5a2bef56df3792cbb02c116e4ac46c35837a90c5b89138032c"
   },
-  "rowCount": 427,
+  "rowCount": 517,
   "schemaVersion": 1,
   "sourceCounts": {
     "backendReports": {
-      "canonicalIncluded": 10,
-      "discovered": 22,
-      "included": 22,
+      "canonicalIncluded": 13,
+      "discovered": 25,
+      "included": 25,
       "legacyIncluded": 12,
       "skipped": 0
     },
