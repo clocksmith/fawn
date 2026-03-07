@@ -1,8 +1,8 @@
 # Benchmark Cube
 
-Generated: `2026-03-06T22:06:13.659966Z`
+Generated: `2026-03-06T23:58:19.085160Z`
 
-Rows: `379`
+Rows: `427`
 
 ## Backend Native
 
@@ -10,8 +10,8 @@ Maturity: `primary`. Primary support: `backend`.
 
 | Workload Set | Apple Silicon macOS | AMD Linux Vulkan | Windows D3D12 |
 | --- | --- | --- | --- |
-| Full Comparable | claimable (30 rows) | comparable (8 rows) | unimplemented |
-| Uploads | claimable (8 rows) | comparable (8 rows) | unimplemented |
+| Full Comparable | comparable (30 rows) | claimable (8 rows) | unimplemented |
+| Uploads | comparable (8 rows) | claimable (8 rows) | unimplemented |
 | Compute | claimable (7 rows) | diagnostic (1 rows) | unimplemented |
 | Render | claimable (7 rows) | unimplemented | unimplemented |
 | Pipeline | claimable (2 rows) | diagnostic (1 rows) | unimplemented |

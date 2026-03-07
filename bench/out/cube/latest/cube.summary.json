@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "dashboardHtmlPath": "bench/out/cube/20260306T220613Z/cube.dashboard.html",
-    "matrixMarkdownPath": "bench/out/cube/20260306T220613Z/cube.matrix.md",
-    "rowsPath": "bench/out/cube/20260306T220613Z/cube.rows.json"
+    "dashboardHtmlPath": "bench/out/cube/20260306T235818Z/cube.dashboard.html",
+    "matrixMarkdownPath": "bench/out/cube/20260306T235818Z/cube.matrix.md",
+    "rowsPath": "bench/out/cube/20260306T235818Z/cube.rows.json"
   },
   "cells": [
     {
@@ -56,13 +56,13 @@
       "workloadSet": "contracts"
     },
     {
-      "claimStatus": "diagnostic",
+      "claimStatus": "claimable",
       "comparisonStatus": "comparable",
-      "deltaP50MedianPercent": 11.251050991021378,
+      "deltaP50MedianPercent": 1059.3395154222446,
       "hostProfile": "linux_amd_vulkan",
-      "latestGeneratedAt": "2026-03-06T21:51:58.258533Z",
-      "latestReportPath": "bench/out/amd-vulkan/20260306T215158Z/dawn-vs-doe.amd.vulkan.release.json",
-      "latestRunId": "20260306T215158Z",
+      "latestGeneratedAt": "2026-03-06T23:54:31.829136Z",
+      "latestReportPath": "bench/out/amd-vulkan/20260307T001500Z/dawn-vs-doe.amd.vulkan.release.json",
+      "latestRunId": "20260306T235431Z",
       "maturity": "primary",
       "notes": [
         "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
@@ -71,12 +71,12 @@
       ],
       "primarySupport": "backend",
       "providerPair": "doe_vs_dawn",
-      "reportCount": 14,
+      "reportCount": 20,
       "rowCount": 8,
       "scopeType": "full_matrix",
       "sourceConformance": "canonical",
       "sourceConformanceReason": "",
-      "status": "comparable",
+      "status": "claimable",
       "surface": "backend_native",
       "workloadSet": "full_comparable"
     },
@@ -140,13 +140,13 @@
       "workloadSet": "texture"
     },
     {
-      "claimStatus": "diagnostic",
+      "claimStatus": "claimable",
       "comparisonStatus": "comparable",
-      "deltaP50MedianPercent": 11.251050991021378,
+      "deltaP50MedianPercent": 1059.3395154222446,
       "hostProfile": "linux_amd_vulkan",
-      "latestGeneratedAt": "2026-03-06T21:51:58.258533Z",
-      "latestReportPath": "bench/out/amd-vulkan/20260306T215158Z/dawn-vs-doe.amd.vulkan.release.json",
-      "latestRunId": "20260306T215158Z",
+      "latestGeneratedAt": "2026-03-06T23:54:31.829136Z",
+      "latestReportPath": "bench/out/amd-vulkan/20260307T001500Z/dawn-vs-doe.amd.vulkan.release.json",
+      "latestRunId": "20260306T235431Z",
       "maturity": "primary",
       "notes": [
         "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
@@ -155,12 +155,12 @@
       ],
       "primarySupport": "backend",
       "providerPair": "doe_vs_dawn",
-      "reportCount": 12,
+      "reportCount": 18,
       "rowCount": 8,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
       "sourceConformanceReason": "",
-      "status": "comparable",
+      "status": "claimable",
       "surface": "backend_native",
       "workloadSet": "uploads"
     },
@@ -215,7 +215,7 @@
       "workloadSet": "contracts"
     },
     {
-      "claimStatus": "claimable",
+      "claimStatus": "diagnostic",
       "comparisonStatus": "comparable",
       "deltaP50MedianPercent": 297.92052779190107,
       "hostProfile": "mac_apple_silicon",
@@ -235,7 +235,7 @@
       "scopeType": "full_matrix",
       "sourceConformance": "canonical",
       "sourceConformanceReason": "",
-      "status": "claimable",
+      "status": "comparable",
       "surface": "backend_native",
       "workloadSet": "full_comparable"
     },
@@ -315,7 +315,7 @@
       "workloadSet": "texture"
     },
     {
-      "claimStatus": "claimable",
+      "claimStatus": "diagnostic",
       "comparisonStatus": "comparable",
       "deltaP50MedianPercent": 63903.6032564996,
       "hostProfile": "mac_apple_silicon",
@@ -335,7 +335,7 @@
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
       "sourceConformanceReason": "",
-      "status": "claimable",
+      "status": "comparable",
       "surface": "backend_native",
       "workloadSet": "uploads"
     },
@@ -1179,18 +1179,18 @@
       "workloadSet": "uploads"
     }
   ],
-  "generatedAt": "2026-03-06T22:06:13.659966Z",
+  "generatedAt": "2026-03-06T23:58:19.085160Z",
   "policy": {
     "path": "config/benchmark-cube-policy.json",
     "sha256": "e82f7162ca6f1a5a2bef56df3792cbb02c116e4ac46c35837a90c5b89138032c"
   },
-  "rowCount": 379,
+  "rowCount": 427,
   "schemaVersion": 1,
   "sourceCounts": {
     "backendReports": {
-      "canonicalIncluded": 4,
-      "discovered": 16,
-      "included": 16,
+      "canonicalIncluded": 10,
+      "discovered": 22,
+      "included": 22,
       "legacyIncluded": 12,
       "skipped": 0
     },
