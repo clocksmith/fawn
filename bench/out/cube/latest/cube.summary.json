@@ -1,8 +1,8 @@
 {
   "artifacts": {
-    "dashboardHtmlPath": "bench/out/cube/20260310T170922Z/cube.dashboard.html",
-    "matrixMarkdownPath": "bench/out/cube/20260310T170922Z/cube.matrix.md",
-    "rowsPath": "bench/out/cube/20260310T170922Z/cube.rows.json"
+    "dashboardHtmlPath": "bench/out/cube/20260310T205949Z/cube.dashboard.html",
+    "matrixMarkdownPath": "bench/out/cube/20260310T205949Z/cube.matrix.md",
+    "rowsPath": "bench/out/cube/20260310T205949Z/cube.rows.json"
   },
   "cells": [
     {
@@ -58,210 +58,15 @@
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": 23.64858873912339,
+      "deltaP50MedianPercent": 1059.3395154222446,
       "governedLaneIds": [
         "vulkan_doe_release",
         "vulkan_dawn_release"
       ],
       "hostProfile": "linux_amd_vulkan",
-      "latestGeneratedAt": "2026-03-10T15:39:03.773690Z",
-      "latestReportPath": "bench/out/amd-vulkan/20260310T153903Z/dawn-vs-doe.amd.vulkan.release.json",
-      "latestRunId": "20260310T153903Z",
-      "maturity": "primary",
-      "notes": [
-        "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
-        "Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.",
-        "AMD Vulkan strict comparable/release cells must come from native-supported workload contracts and matching Doe/Dawn adapter identity.",
-        "Windows D3D12 strict comparable coverage is currently limited to compute, upload, pipeline, and p0-resource contracts; render and texture rows remain out of scope until native D3D12 coverage expands."
-      ],
-      "primarySupport": "backend",
-      "providerPair": "doe_vs_dawn",
-      "reportCount": 21,
-      "rowCount": 7,
-      "scopeType": "full_matrix",
-      "sourceConformance": "legacy_nonconformant",
-      "sourceConformanceReason": "workload contract path does not exist: /home/x/deco/fawn/bench/workloads.amd.vulkan.extended.native-supported.json",
-      "status": "diagnostic",
-      "surface": "backend_native",
-      "workloadSet": "full_comparable"
-    },
-    {
-      "governedLaneIds": [
-        "vulkan_doe_app",
-        "vulkan_doe_comparable",
-        "vulkan_doe_release",
-        "vulkan_dawn_release"
-      ],
-      "hostProfile": "linux_amd_vulkan",
-      "maturity": "primary",
-      "notes": [
-        "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
-        "Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.",
-        "AMD Vulkan strict comparable/release cells must come from native-supported workload contracts and matching Doe/Dawn adapter identity.",
-        "Windows D3D12 strict comparable coverage is currently limited to compute, upload, pipeline, and p0-resource contracts; render and texture rows remain out of scope until native D3D12 coverage expands."
-      ],
-      "primarySupport": "backend",
-      "providerPair": "doe_vs_dawn",
-      "reportCount": 0,
-      "rowCount": 0,
-      "scopeType": "workload_set",
-      "status": "unimplemented",
-      "statusDetail": "contract exists, evidence missing",
-      "surface": "backend_native",
-      "workloadSet": "pipeline"
-    },
-    {
-      "governedLaneIds": [
-        "vulkan_doe_app",
-        "vulkan_doe_comparable",
-        "vulkan_doe_release",
-        "vulkan_dawn_release"
-      ],
-      "hostProfile": "linux_amd_vulkan",
-      "maturity": "primary",
-      "notes": [
-        "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
-        "Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.",
-        "AMD Vulkan strict comparable/release cells must come from native-supported workload contracts and matching Doe/Dawn adapter identity.",
-        "Windows D3D12 strict comparable coverage is currently limited to compute, upload, pipeline, and p0-resource contracts; render and texture rows remain out of scope until native D3D12 coverage expands."
-      ],
-      "primarySupport": "backend",
-      "providerPair": "doe_vs_dawn",
-      "reportCount": 0,
-      "rowCount": 0,
-      "scopeType": "workload_set",
-      "status": "unimplemented",
-      "statusDetail": "contract exists, evidence missing",
-      "surface": "backend_native",
-      "workloadSet": "render"
-    },
-    {
-      "governedLaneIds": [
-        "vulkan_doe_app",
-        "vulkan_doe_comparable",
-        "vulkan_doe_release",
-        "vulkan_dawn_release"
-      ],
-      "hostProfile": "linux_amd_vulkan",
-      "maturity": "primary",
-      "notes": [
-        "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
-        "Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.",
-        "AMD Vulkan strict comparable/release cells must come from native-supported workload contracts and matching Doe/Dawn adapter identity.",
-        "Windows D3D12 strict comparable coverage is currently limited to compute, upload, pipeline, and p0-resource contracts; render and texture rows remain out of scope until native D3D12 coverage expands."
-      ],
-      "primarySupport": "backend",
-      "providerPair": "doe_vs_dawn",
-      "reportCount": 0,
-      "rowCount": 0,
-      "scopeType": "workload_set",
-      "status": "unimplemented",
-      "statusDetail": "contract exists, evidence missing",
-      "surface": "backend_native",
-      "workloadSet": "texture"
-    },
-    {
-      "claimStatus": "diagnostic",
-      "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": 23.64858873912339,
-      "governedLaneIds": [
-        "vulkan_doe_release",
-        "vulkan_dawn_release"
-      ],
-      "hostProfile": "linux_amd_vulkan",
-      "latestGeneratedAt": "2026-03-10T15:39:03.773690Z",
-      "latestReportPath": "bench/out/amd-vulkan/20260310T153903Z/dawn-vs-doe.amd.vulkan.release.json",
-      "latestRunId": "20260310T153903Z",
-      "maturity": "primary",
-      "notes": [
-        "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
-        "Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.",
-        "AMD Vulkan strict comparable/release cells must come from native-supported workload contracts and matching Doe/Dawn adapter identity.",
-        "Windows D3D12 strict comparable coverage is currently limited to compute, upload, pipeline, and p0-resource contracts; render and texture rows remain out of scope until native D3D12 coverage expands."
-      ],
-      "primarySupport": "backend",
-      "providerPair": "doe_vs_dawn",
-      "reportCount": 21,
-      "rowCount": 7,
-      "scopeType": "workload_set",
-      "sourceConformance": "legacy_nonconformant",
-      "sourceConformanceReason": "workload contract path does not exist: /home/x/deco/fawn/bench/workloads.amd.vulkan.extended.native-supported.json",
-      "status": "diagnostic",
-      "surface": "backend_native",
-      "workloadSet": "uploads"
-    },
-    {
-      "claimStatus": "diagnostic",
-      "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": 22.942805458639114,
-      "governedLaneIds": [
-        "metal_doe_comparable",
-        "metal_dawn_release"
-      ],
-      "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-10T12:15:46.923988Z",
-      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260310T121546Z/dawn-vs-doe.local.metal.extended.comparable.rerun.v7.json",
-      "latestRunId": "20260310T121546Z",
-      "maturity": "primary",
-      "notes": [
-        "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
-        "Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.",
-        "AMD Vulkan strict comparable/release cells must come from native-supported workload contracts and matching Doe/Dawn adapter identity.",
-        "Windows D3D12 strict comparable coverage is currently limited to compute, upload, pipeline, and p0-resource contracts; render and texture rows remain out of scope until native D3D12 coverage expands."
-      ],
-      "primarySupport": "backend",
-      "providerPair": "doe_vs_dawn",
-      "reportCount": 17,
-      "rowCount": 6,
-      "scopeType": "workload_set",
-      "sourceConformance": "legacy_nonconformant",
-      "sourceConformanceReason": "workload contract path does not exist: /home/x/deco/fawn/bench/workloads.local.metal.extended.json",
-      "status": "diagnostic",
-      "surface": "backend_native",
-      "workloadSet": "compute_e2e"
-    },
-    {
-      "claimStatus": "diagnostic",
-      "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": 6403.387125583564,
-      "governedLaneIds": [
-        "metal_doe_comparable",
-        "metal_dawn_release"
-      ],
-      "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-10T12:15:46.923988Z",
-      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260310T121546Z/dawn-vs-doe.local.metal.extended.comparable.rerun.v7.json",
-      "latestRunId": "20260310T121546Z",
-      "maturity": "primary",
-      "notes": [
-        "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
-        "Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.",
-        "AMD Vulkan strict comparable/release cells must come from native-supported workload contracts and matching Doe/Dawn adapter identity.",
-        "Windows D3D12 strict comparable coverage is currently limited to compute, upload, pipeline, and p0-resource contracts; render and texture rows remain out of scope until native D3D12 coverage expands."
-      ],
-      "primarySupport": "backend",
-      "providerPair": "doe_vs_dawn",
-      "reportCount": 20,
-      "rowCount": 2,
-      "scopeType": "workload_set",
-      "sourceConformance": "legacy_nonconformant",
-      "sourceConformanceReason": "workload contract path does not exist: /home/x/deco/fawn/bench/workloads.local.metal.extended.json",
-      "status": "diagnostic",
-      "surface": "backend_native",
-      "workloadSet": "contracts"
-    },
-    {
-      "claimStatus": "diagnostic",
-      "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": 128.14184345679905,
-      "governedLaneIds": [
-        "metal_doe_comparable",
-        "metal_dawn_release"
-      ],
-      "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-10T12:15:46.923988Z",
-      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260310T121546Z/dawn-vs-doe.local.metal.extended.comparable.rerun.v7.json",
-      "latestRunId": "20260310T121546Z",
+      "latestGeneratedAt": "2026-03-06T23:54:31.829136Z",
+      "latestReportPath": "bench/out/amd-vulkan/20260307T001500Z/dawn-vs-doe.amd.vulkan.release.json",
+      "latestRunId": "20260306T235431Z",
       "maturity": "primary",
       "notes": [
         "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
@@ -272,26 +77,22 @@
       "primarySupport": "backend",
       "providerPair": "doe_vs_dawn",
       "reportCount": 24,
-      "rowCount": 31,
+      "rowCount": 8,
       "scopeType": "full_matrix",
       "sourceConformance": "legacy_nonconformant",
-      "sourceConformanceReason": "workload contract path does not exist: /home/x/deco/fawn/bench/workloads.local.metal.extended.json",
+      "sourceConformanceReason": "workload contract path does not exist: /Users/xyz/deco/fawn/bench/workloads.amd.vulkan.extended.native-supported.json",
       "status": "diagnostic",
       "surface": "backend_native",
       "workloadSet": "full_comparable"
     },
     {
-      "claimStatus": "diagnostic",
-      "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": 48.898331070130084,
       "governedLaneIds": [
-        "metal_doe_comparable",
-        "metal_dawn_release"
+        "vulkan_doe_app",
+        "vulkan_doe_comparable",
+        "vulkan_doe_release",
+        "vulkan_dawn_release"
       ],
-      "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-10T12:15:46.923988Z",
-      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260310T121546Z/dawn-vs-doe.local.metal.extended.comparable.rerun.v7.json",
-      "latestRunId": "20260310T121546Z",
+      "hostProfile": "linux_amd_vulkan",
       "maturity": "primary",
       "notes": [
         "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
@@ -301,27 +102,226 @@
       ],
       "primarySupport": "backend",
       "providerPair": "doe_vs_dawn",
-      "reportCount": 14,
-      "rowCount": 1,
+      "reportCount": 0,
+      "rowCount": 0,
+      "scopeType": "workload_set",
+      "status": "unimplemented",
+      "statusDetail": "contract exists, evidence missing",
+      "surface": "backend_native",
+      "workloadSet": "pipeline"
+    },
+    {
+      "governedLaneIds": [
+        "vulkan_doe_app",
+        "vulkan_doe_comparable",
+        "vulkan_doe_release",
+        "vulkan_dawn_release"
+      ],
+      "hostProfile": "linux_amd_vulkan",
+      "maturity": "primary",
+      "notes": [
+        "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
+        "Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.",
+        "AMD Vulkan strict comparable/release cells must come from native-supported workload contracts and matching Doe/Dawn adapter identity.",
+        "Windows D3D12 strict comparable coverage is currently limited to compute, upload, pipeline, and p0-resource contracts; render and texture rows remain out of scope until native D3D12 coverage expands."
+      ],
+      "primarySupport": "backend",
+      "providerPair": "doe_vs_dawn",
+      "reportCount": 0,
+      "rowCount": 0,
+      "scopeType": "workload_set",
+      "status": "unimplemented",
+      "statusDetail": "contract exists, evidence missing",
+      "surface": "backend_native",
+      "workloadSet": "render"
+    },
+    {
+      "governedLaneIds": [
+        "vulkan_doe_app",
+        "vulkan_doe_comparable",
+        "vulkan_doe_release",
+        "vulkan_dawn_release"
+      ],
+      "hostProfile": "linux_amd_vulkan",
+      "maturity": "primary",
+      "notes": [
+        "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
+        "Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.",
+        "AMD Vulkan strict comparable/release cells must come from native-supported workload contracts and matching Doe/Dawn adapter identity.",
+        "Windows D3D12 strict comparable coverage is currently limited to compute, upload, pipeline, and p0-resource contracts; render and texture rows remain out of scope until native D3D12 coverage expands."
+      ],
+      "primarySupport": "backend",
+      "providerPair": "doe_vs_dawn",
+      "reportCount": 0,
+      "rowCount": 0,
+      "scopeType": "workload_set",
+      "status": "unimplemented",
+      "statusDetail": "contract exists, evidence missing",
+      "surface": "backend_native",
+      "workloadSet": "texture"
+    },
+    {
+      "claimStatus": "diagnostic",
+      "comparisonStatus": "diagnostic",
+      "deltaP50MedianPercent": 198.28339420296348,
+      "governedLaneIds": [
+        "vulkan_doe_release",
+        "vulkan_dawn_release"
+      ],
+      "hostProfile": "linux_amd_vulkan",
+      "latestGeneratedAt": "2026-03-07T02:49:11.264423Z",
+      "latestReportPath": "bench/out/amd-vulkan/20260307T024910Z/dawn-vs-doe.amd.vulkan.release.json",
+      "latestRunId": "20260307T024911Z",
+      "maturity": "primary",
+      "notes": [
+        "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
+        "Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.",
+        "AMD Vulkan strict comparable/release cells must come from native-supported workload contracts and matching Doe/Dawn adapter identity.",
+        "Windows D3D12 strict comparable coverage is currently limited to compute, upload, pipeline, and p0-resource contracts; render and texture rows remain out of scope until native D3D12 coverage expands."
+      ],
+      "primarySupport": "backend",
+      "providerPair": "doe_vs_dawn",
+      "reportCount": 24,
+      "rowCount": 8,
       "scopeType": "workload_set",
       "sourceConformance": "legacy_nonconformant",
-      "sourceConformanceReason": "workload contract path does not exist: /home/x/deco/fawn/bench/workloads.local.metal.extended.json",
+      "sourceConformanceReason": "workload contract path does not exist: /Users/xyz/deco/fawn/bench/workloads.amd.vulkan.extended.native-supported.json",
       "status": "diagnostic",
+      "surface": "backend_native",
+      "workloadSet": "uploads"
+    },
+    {
+      "claimStatus": "claimable",
+      "comparisonStatus": "comparable",
+      "deltaP50MedianPercent": 41.85444276490784,
+      "governedLaneIds": [
+        "metal_doe_comparable",
+        "metal_dawn_release"
+      ],
+      "hostProfile": "mac_apple_silicon",
+      "latestGeneratedAt": "2026-03-10T20:39:26.839399Z",
+      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260310T203926Z/dawn-vs-doe.local.metal.extended.comparable.rerun.v10.json",
+      "latestRunId": "20260310T203926Z",
+      "maturity": "primary",
+      "notes": [
+        "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
+        "Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.",
+        "AMD Vulkan strict comparable/release cells must come from native-supported workload contracts and matching Doe/Dawn adapter identity.",
+        "Windows D3D12 strict comparable coverage is currently limited to compute, upload, pipeline, and p0-resource contracts; render and texture rows remain out of scope until native D3D12 coverage expands."
+      ],
+      "primarySupport": "backend",
+      "providerPair": "doe_vs_dawn",
+      "reportCount": 25,
+      "rowCount": 5,
+      "scopeType": "workload_set",
+      "sourceConformance": "canonical",
+      "sourceConformanceReason": "",
+      "status": "claimable",
+      "surface": "backend_native",
+      "workloadSet": "compute_e2e"
+    },
+    {
+      "claimStatus": "claimable",
+      "comparisonStatus": "comparable",
+      "deltaP50MedianPercent": 6353.440176844432,
+      "governedLaneIds": [
+        "metal_doe_comparable",
+        "metal_dawn_release"
+      ],
+      "hostProfile": "mac_apple_silicon",
+      "latestGeneratedAt": "2026-03-10T20:39:26.839399Z",
+      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260310T203926Z/dawn-vs-doe.local.metal.extended.comparable.rerun.v10.json",
+      "latestRunId": "20260310T203926Z",
+      "maturity": "primary",
+      "notes": [
+        "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
+        "Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.",
+        "AMD Vulkan strict comparable/release cells must come from native-supported workload contracts and matching Doe/Dawn adapter identity.",
+        "Windows D3D12 strict comparable coverage is currently limited to compute, upload, pipeline, and p0-resource contracts; render and texture rows remain out of scope until native D3D12 coverage expands."
+      ],
+      "primarySupport": "backend",
+      "providerPair": "doe_vs_dawn",
+      "reportCount": 27,
+      "rowCount": 1,
+      "scopeType": "workload_set",
+      "sourceConformance": "canonical",
+      "sourceConformanceReason": "",
+      "status": "claimable",
+      "surface": "backend_native",
+      "workloadSet": "contracts"
+    },
+    {
+      "claimStatus": "claimable",
+      "comparisonStatus": "comparable",
+      "deltaP50MedianPercent": 35.41683223396645,
+      "governedLaneIds": [
+        "metal_doe_comparable",
+        "metal_dawn_release"
+      ],
+      "hostProfile": "mac_apple_silicon",
+      "latestGeneratedAt": "2026-03-10T20:39:26.839399Z",
+      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260310T203926Z/dawn-vs-doe.local.metal.extended.comparable.rerun.v10.json",
+      "latestRunId": "20260310T203926Z",
+      "maturity": "primary",
+      "notes": [
+        "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
+        "Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.",
+        "AMD Vulkan strict comparable/release cells must come from native-supported workload contracts and matching Doe/Dawn adapter identity.",
+        "Windows D3D12 strict comparable coverage is currently limited to compute, upload, pipeline, and p0-resource contracts; render and texture rows remain out of scope until native D3D12 coverage expands."
+      ],
+      "primarySupport": "backend",
+      "providerPair": "doe_vs_dawn",
+      "reportCount": 32,
+      "rowCount": 11,
+      "scopeType": "full_matrix",
+      "sourceConformance": "canonical",
+      "sourceConformanceReason": "",
+      "status": "claimable",
+      "surface": "backend_native",
+      "workloadSet": "full_comparable"
+    },
+    {
+      "claimStatus": "claimable",
+      "comparisonStatus": "comparable",
+      "deltaP50MedianPercent": 35.41683223396645,
+      "governedLaneIds": [
+        "metal_doe_comparable",
+        "metal_dawn_release"
+      ],
+      "hostProfile": "mac_apple_silicon",
+      "latestGeneratedAt": "2026-03-10T20:39:26.839399Z",
+      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260310T203926Z/dawn-vs-doe.local.metal.extended.comparable.rerun.v10.json",
+      "latestRunId": "20260310T203926Z",
+      "maturity": "primary",
+      "notes": [
+        "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
+        "Missing cells indicate unimplemented or unevidenced host coverage, not silent fallback.",
+        "AMD Vulkan strict comparable/release cells must come from native-supported workload contracts and matching Doe/Dawn adapter identity.",
+        "Windows D3D12 strict comparable coverage is currently limited to compute, upload, pipeline, and p0-resource contracts; render and texture rows remain out of scope until native D3D12 coverage expands."
+      ],
+      "primarySupport": "backend",
+      "providerPair": "doe_vs_dawn",
+      "reportCount": 21,
+      "rowCount": 1,
+      "scopeType": "workload_set",
+      "sourceConformance": "canonical",
+      "sourceConformanceReason": "",
+      "status": "claimable",
       "surface": "backend_native",
       "workloadSet": "pipeline"
     },
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": 236.84210526315792,
+      "deltaP50MedianPercent": 278.1021897810219,
       "governedLaneIds": [
         "metal_doe_comparable",
         "metal_dawn_release"
       ],
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-10T12:15:46.923988Z",
-      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260310T121546Z/dawn-vs-doe.local.metal.extended.comparable.rerun.v7.json",
-      "latestRunId": "20260310T121546Z",
+      "latestGeneratedAt": "2026-03-10T19:13:02.284629Z",
+      "latestReportPath": "/Users/xyz/deco/fawn/bench/out/apple-metal/extended-comparable/20260310T191301Z/dawn-vs-doe.local.metal.extended.comparable.json",
+      "latestRunId": "20260310T191302Z",
       "maturity": "primary",
       "notes": [
         "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
@@ -331,11 +331,11 @@
       ],
       "primarySupport": "backend",
       "providerPair": "doe_vs_dawn",
-      "reportCount": 19,
+      "reportCount": 23,
       "rowCount": 7,
       "scopeType": "workload_set",
       "sourceConformance": "legacy_nonconformant",
-      "sourceConformanceReason": "workload contract path does not exist: /home/x/deco/fawn/bench/workloads.local.metal.extended.json",
+      "sourceConformanceReason": "workloadContract.sha256 mismatch (report=2513ebf3ef609123d7636cbc9605f83f6ab75a1781a2cf6f62f692d617dd8b77 expected=aa0fbb0c4de700c17c89db58c636c5f138031de2a44d08fbb334f6f4340ca35c)",
       "status": "diagnostic",
       "surface": "backend_native",
       "workloadSet": "render"
@@ -343,15 +343,15 @@
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": 1854.370179948586,
+      "deltaP50MedianPercent": 120.9146341463415,
       "governedLaneIds": [
         "metal_doe_comparable",
         "metal_dawn_release"
       ],
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-10T12:15:46.923988Z",
-      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260310T121546Z/dawn-vs-doe.local.metal.extended.comparable.rerun.v7.json",
-      "latestRunId": "20260310T121546Z",
+      "latestGeneratedAt": "2026-03-10T19:13:02.284629Z",
+      "latestReportPath": "/Users/xyz/deco/fawn/bench/out/apple-metal/extended-comparable/20260310T191301Z/dawn-vs-doe.local.metal.extended.comparable.json",
+      "latestRunId": "20260310T191302Z",
       "maturity": "primary",
       "notes": [
         "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
@@ -361,11 +361,11 @@
       ],
       "primarySupport": "backend",
       "providerPair": "doe_vs_dawn",
-      "reportCount": 14,
+      "reportCount": 18,
       "rowCount": 3,
       "scopeType": "workload_set",
       "sourceConformance": "legacy_nonconformant",
-      "sourceConformanceReason": "workload contract path does not exist: /home/x/deco/fawn/bench/workloads.local.metal.extended.json",
+      "sourceConformanceReason": "workloadContract.sha256 mismatch (report=2513ebf3ef609123d7636cbc9605f83f6ab75a1781a2cf6f62f692d617dd8b77 expected=aa0fbb0c4de700c17c89db58c636c5f138031de2a44d08fbb334f6f4340ca35c)",
       "status": "diagnostic",
       "surface": "backend_native",
       "workloadSet": "texture"
@@ -373,15 +373,15 @@
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": 197.85924262351335,
+      "deltaP50MedianPercent": 212.6337323969493,
       "governedLaneIds": [
         "metal_doe_comparable",
         "metal_dawn_release"
       ],
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-10T12:15:46.923988Z",
-      "latestReportPath": "bench/out/apple-metal/extended-comparable/20260310T121546Z/dawn-vs-doe.local.metal.extended.comparable.rerun.v7.json",
-      "latestRunId": "20260310T121546Z",
+      "latestGeneratedAt": "2026-03-10T19:13:02.284629Z",
+      "latestReportPath": "/Users/xyz/deco/fawn/bench/out/apple-metal/extended-comparable/20260310T191301Z/dawn-vs-doe.local.metal.extended.comparable.json",
+      "latestRunId": "20260310T191302Z",
       "maturity": "primary",
       "notes": [
         "Strict Dawn-vs-Doe backend reports are the canonical claim lane.",
@@ -391,11 +391,11 @@
       ],
       "primarySupport": "backend",
       "providerPair": "doe_vs_dawn",
-      "reportCount": 20,
+      "reportCount": 24,
       "rowCount": 8,
       "scopeType": "workload_set",
       "sourceConformance": "legacy_nonconformant",
-      "sourceConformanceReason": "workload contract path does not exist: /home/x/deco/fawn/bench/workloads.local.metal.extended.json",
+      "sourceConformanceReason": "workloadContract.sha256 mismatch (report=2513ebf3ef609123d7636cbc9605f83f6ab75a1781a2cf6f62f692d617dd8b77 expected=aa0fbb0c4de700c17c89db58c636c5f138031de2a44d08fbb334f6f4340ca35c)",
       "status": "diagnostic",
       "surface": "backend_native",
       "workloadSet": "uploads"
@@ -595,12 +595,12 @@
       "latestRunId": "20260306T215526Z",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 14,
+      "reportCount": 15,
       "rowCount": 3,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -622,12 +622,12 @@
       "latestRunId": "20260306T215526Z",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 14,
+      "reportCount": 15,
       "rowCount": 1,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -649,12 +649,12 @@
       "latestRunId": "20260306T215526Z",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 22,
+      "reportCount": 23,
       "rowCount": 11,
       "scopeType": "full_matrix",
       "sourceConformance": "canonical",
@@ -676,12 +676,12 @@
       "latestRunId": "20260306T215526Z",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 7,
+      "reportCount": 8,
       "rowCount": 1,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -703,12 +703,12 @@
       "latestRunId": "20260306T215526Z",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 7,
+      "reportCount": 8,
       "rowCount": 1,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -730,12 +730,12 @@
       "latestRunId": "20260306T215526Z",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 15,
+      "reportCount": 16,
       "rowCount": 5,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -745,122 +745,164 @@
       "workloadSet": "uploads"
     },
     {
+      "claimStatus": "claimable",
+      "comparisonStatus": "comparable",
+      "deltaP50MedianPercent": 53.1,
       "governedLaneIds": [
         "bun_package_compare"
       ],
       "hostProfile": "mac_apple_silicon",
+      "latestGeneratedAt": "2026-03-10T19:50:22.523000Z",
+      "latestReportPath": "/Users/xyz/deco/fawn/bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-10T195022524Z.json",
+      "latestRunId": "20260310T195022Z",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 0,
-      "rowCount": 0,
+      "reportCount": 12,
+      "rowCount": 3,
       "scopeType": "workload_set",
-      "status": "unimplemented",
-      "statusDetail": "contract exists, evidence missing",
+      "sourceConformance": "canonical",
+      "sourceConformanceReason": "",
+      "status": "claimable",
       "surface": "bun_package",
       "workloadSet": "compute_e2e"
     },
     {
+      "claimStatus": "diagnostic",
+      "comparisonStatus": "diagnostic",
+      "deltaP50MedianPercent": -203.0,
       "governedLaneIds": [
         "bun_package_compare"
       ],
       "hostProfile": "mac_apple_silicon",
+      "latestGeneratedAt": "2026-03-10T19:50:22.523000Z",
+      "latestReportPath": "/Users/xyz/deco/fawn/bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-10T195022524Z.json",
+      "latestRunId": "20260310T195022Z",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 0,
-      "rowCount": 0,
+      "reportCount": 12,
+      "rowCount": 1,
       "scopeType": "workload_set",
-      "status": "unimplemented",
-      "statusDetail": "contract exists, evidence missing",
+      "sourceConformance": "canonical",
+      "sourceConformanceReason": "",
+      "status": "diagnostic",
       "surface": "bun_package",
       "workloadSet": "dispatch_only"
     },
     {
+      "claimStatus": "claimable",
+      "comparisonStatus": "diagnostic",
+      "deltaP50MedianPercent": 51.85,
       "governedLaneIds": [
         "bun_package_compare"
       ],
       "hostProfile": "mac_apple_silicon",
+      "latestGeneratedAt": "2026-03-10T19:50:22.523000Z",
+      "latestReportPath": "/Users/xyz/deco/fawn/bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-10T195022524Z.json",
+      "latestRunId": "20260310T195022Z",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 0,
-      "rowCount": 0,
+      "reportCount": 12,
+      "rowCount": 12,
       "scopeType": "full_matrix",
-      "status": "unimplemented",
-      "statusDetail": "contract exists, evidence missing",
+      "sourceConformance": "canonical",
+      "sourceConformanceReason": "",
+      "status": "claimable",
       "surface": "bun_package",
       "workloadSet": "full_comparable"
     },
     {
+      "claimStatus": "diagnostic",
+      "comparisonStatus": "diagnostic",
+      "deltaP50MedianPercent": 46.650000000000006,
       "governedLaneIds": [
         "bun_package_compare"
       ],
       "hostProfile": "mac_apple_silicon",
+      "latestGeneratedAt": "2026-03-10T19:50:22.523000Z",
+      "latestReportPath": "/Users/xyz/deco/fawn/bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-10T195022524Z.json",
+      "latestRunId": "20260310T195022Z",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 0,
-      "rowCount": 0,
+      "reportCount": 12,
+      "rowCount": 2,
       "scopeType": "workload_set",
-      "status": "unimplemented",
-      "statusDetail": "contract exists, evidence missing",
+      "sourceConformance": "canonical",
+      "sourceConformanceReason": "",
+      "status": "diagnostic",
       "surface": "bun_package",
       "workloadSet": "overhead"
     },
     {
+      "claimStatus": "diagnostic",
+      "comparisonStatus": "diagnostic",
+      "deltaP50MedianPercent": 11.6,
       "governedLaneIds": [
         "bun_package_compare"
       ],
       "hostProfile": "mac_apple_silicon",
+      "latestGeneratedAt": "2026-03-10T19:50:22.523000Z",
+      "latestReportPath": "/Users/xyz/deco/fawn/bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-10T195022524Z.json",
+      "latestRunId": "20260310T195022Z",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 0,
-      "rowCount": 0,
+      "reportCount": 12,
+      "rowCount": 1,
       "scopeType": "workload_set",
-      "status": "unimplemented",
-      "statusDetail": "contract exists, evidence missing",
+      "sourceConformance": "canonical",
+      "sourceConformanceReason": "",
+      "status": "diagnostic",
       "surface": "bun_package",
       "workloadSet": "pipeline"
     },
     {
+      "claimStatus": "claimable",
+      "comparisonStatus": "comparable",
+      "deltaP50MedianPercent": 67.8,
       "governedLaneIds": [
         "bun_package_compare"
       ],
       "hostProfile": "mac_apple_silicon",
+      "latestGeneratedAt": "2026-03-10T19:50:22.523000Z",
+      "latestReportPath": "/Users/xyz/deco/fawn/bench/out/bun-doe-vs-webgpu/doe-vs-bun-webgpu-2026-03-10T195022524Z.json",
+      "latestRunId": "20260310T195022Z",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
       "providerPair": "doe_bun_vs_bun_webgpu",
-      "reportCount": 0,
-      "rowCount": 0,
+      "reportCount": 12,
+      "rowCount": 5,
       "scopeType": "workload_set",
-      "status": "unimplemented",
-      "statusDetail": "contract exists, evidence missing",
+      "sourceConformance": "canonical",
+      "sourceConformanceReason": "",
+      "status": "claimable",
       "surface": "bun_package",
       "workloadSet": "uploads"
     },
@@ -871,7 +913,7 @@
       "hostProfile": "windows_x64",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
@@ -891,7 +933,7 @@
       "hostProfile": "windows_x64",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
@@ -911,7 +953,7 @@
       "hostProfile": "windows_x64",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
@@ -931,7 +973,7 @@
       "hostProfile": "windows_x64",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
@@ -951,7 +993,7 @@
       "hostProfile": "windows_x64",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
@@ -971,7 +1013,7 @@
       "hostProfile": "windows_x64",
       "maturity": "prototype",
       "notes": [
-        "Bun has API parity with Node via direct FFI. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
+        "Bun has API parity with Node through the package-default Bun runtime entry. Compare lane: bench/bun/compare.js against the bun-webgpu package.",
         "Do not cite Bun cells as package parity until they are populated by comparable artifacts."
       ],
       "primarySupport": "bun",
@@ -1002,7 +1044,7 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 3,
+      "reportCount": 5,
       "rowCount": 3,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -1029,7 +1071,7 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 3,
+      "reportCount": 5,
       "rowCount": 1,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -1041,14 +1083,14 @@
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": 42.650000000000006,
+      "deltaP50MedianPercent": -5.4,
       "governedLaneIds": [
         "node_package_compare"
       ],
       "hostProfile": "linux_x64",
-      "latestGeneratedAt": "2026-03-06T21:55:19.088000Z",
-      "latestReportPath": "bench/out/node-doe-vs-dawn/doe-vs-dawn-node-2026-03-06T215519089Z.json",
-      "latestRunId": "20260306T215519Z",
+      "latestGeneratedAt": "2026-03-06T19:50:54.271000Z",
+      "latestReportPath": "bench/out/node-doe-vs-dawn/doe-vs-dawn-node-2026-03-06T195054272Z.json",
+      "latestRunId": "20260306T195054Z",
       "maturity": "primary",
       "notes": [
         "Node is the primary supported package surface for @simulatte/webgpu.",
@@ -1056,8 +1098,8 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 3,
-      "rowCount": 4,
+      "reportCount": 5,
+      "rowCount": 11,
       "scopeType": "full_matrix",
       "sourceConformance": "canonical",
       "sourceConformanceReason": "",
@@ -1083,7 +1125,7 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 1,
+      "reportCount": 2,
       "rowCount": 1,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -1110,7 +1152,7 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 1,
+      "reportCount": 2,
       "rowCount": 1,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -1137,7 +1179,7 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 1,
+      "reportCount": 2,
       "rowCount": 5,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
@@ -1147,16 +1189,16 @@
       "workloadSet": "uploads"
     },
     {
-      "claimStatus": "diagnostic",
+      "claimStatus": "claimable",
       "comparisonStatus": "comparable",
-      "deltaP50MedianPercent": 38.0,
+      "deltaP50MedianPercent": 48.1,
       "governedLaneIds": [
         "node_package_compare"
       ],
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-09T02:38:02.931000Z",
-      "latestReportPath": "bench/out/node-doe-vs-dawn-claim-full/doe-vs-dawn-node-2026-03-09T023802934Z.json",
-      "latestRunId": "20260309T023802Z",
+      "latestGeneratedAt": "2026-03-10T20:24:06.544000Z",
+      "latestReportPath": "/Users/xyz/deco/fawn/bench/out/node-doe-vs-dawn-claim-full/doe-vs-dawn-node-2026-03-10T202406545Z.json",
+      "latestRunId": "20260310T202406Z",
       "maturity": "primary",
       "notes": [
         "Node is the primary supported package surface for @simulatte/webgpu.",
@@ -1164,26 +1206,26 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 20,
+      "reportCount": 33,
       "rowCount": 3,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
       "sourceConformanceReason": "",
-      "status": "comparable",
+      "status": "claimable",
       "surface": "node_package",
       "workloadSet": "compute_e2e"
     },
     {
       "claimStatus": "diagnostic",
-      "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": -38.1,
+      "comparisonStatus": "comparable",
+      "deltaP50MedianPercent": -2733.9,
       "governedLaneIds": [
         "node_package_compare"
       ],
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-09T02:38:02.931000Z",
-      "latestReportPath": "bench/out/node-doe-vs-dawn-claim-full/doe-vs-dawn-node-2026-03-09T023802934Z.json",
-      "latestRunId": "20260309T023802Z",
+      "latestGeneratedAt": "2026-03-06T15:17:48.396000Z",
+      "latestReportPath": "bench/out/node-doe-vs-dawn/doe-vs-dawn-node-2026-03-06T151748397Z.json",
+      "latestRunId": "20260306T151748Z",
       "maturity": "primary",
       "notes": [
         "Node is the primary supported package surface for @simulatte/webgpu.",
@@ -1191,26 +1233,26 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 15,
+      "reportCount": 28,
       "rowCount": 1,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
       "sourceConformanceReason": "",
-      "status": "diagnostic",
+      "status": "comparable",
       "surface": "node_package",
       "workloadSet": "dispatch_only"
     },
     {
-      "claimStatus": "diagnostic",
+      "claimStatus": "claimable",
       "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": 46.0,
+      "deltaP50MedianPercent": 36.150000000000006,
       "governedLaneIds": [
         "node_package_compare"
       ],
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-09T02:38:02.931000Z",
-      "latestReportPath": "bench/out/node-doe-vs-dawn-claim-full/doe-vs-dawn-node-2026-03-09T023802934Z.json",
-      "latestRunId": "20260309T023802Z",
+      "latestGeneratedAt": "2026-03-10T20:24:06.544000Z",
+      "latestReportPath": "/Users/xyz/deco/fawn/bench/out/node-doe-vs-dawn-claim-full/doe-vs-dawn-node-2026-03-10T202406545Z.json",
+      "latestRunId": "20260310T202406Z",
       "maturity": "primary",
       "notes": [
         "Node is the primary supported package surface for @simulatte/webgpu.",
@@ -1218,26 +1260,26 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 20,
-      "rowCount": 11,
+      "reportCount": 33,
+      "rowCount": 12,
       "scopeType": "full_matrix",
       "sourceConformance": "canonical",
       "sourceConformanceReason": "",
-      "status": "diagnostic",
+      "status": "claimable",
       "surface": "node_package",
       "workloadSet": "full_comparable"
     },
     {
       "claimStatus": "diagnostic",
       "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": 92.8,
+      "deltaP50MedianPercent": 43.8,
       "governedLaneIds": [
         "node_package_compare"
       ],
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-09T02:38:02.931000Z",
-      "latestReportPath": "bench/out/node-doe-vs-dawn-claim-full/doe-vs-dawn-node-2026-03-09T023802934Z.json",
-      "latestRunId": "20260309T023802Z",
+      "latestGeneratedAt": "2026-03-10T20:24:06.544000Z",
+      "latestReportPath": "/Users/xyz/deco/fawn/bench/out/node-doe-vs-dawn-claim-full/doe-vs-dawn-node-2026-03-10T202406545Z.json",
+      "latestRunId": "20260310T202406Z",
       "maturity": "primary",
       "notes": [
         "Node is the primary supported package surface for @simulatte/webgpu.",
@@ -1245,8 +1287,8 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 15,
-      "rowCount": 1,
+      "reportCount": 28,
+      "rowCount": 2,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
       "sourceConformanceReason": "",
@@ -1256,15 +1298,15 @@
     },
     {
       "claimStatus": "diagnostic",
-      "comparisonStatus": "diagnostic",
-      "deltaP50MedianPercent": -225.8,
+      "comparisonStatus": "comparable",
+      "deltaP50MedianPercent": -188.2,
       "governedLaneIds": [
         "node_package_compare"
       ],
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-09T02:38:02.931000Z",
-      "latestReportPath": "bench/out/node-doe-vs-dawn-claim-full/doe-vs-dawn-node-2026-03-09T023802934Z.json",
-      "latestRunId": "20260309T023802Z",
+      "latestGeneratedAt": "2026-03-06T15:17:48.396000Z",
+      "latestReportPath": "bench/out/node-doe-vs-dawn/doe-vs-dawn-node-2026-03-06T151748397Z.json",
+      "latestRunId": "20260306T151748Z",
       "maturity": "primary",
       "notes": [
         "Node is the primary supported package surface for @simulatte/webgpu.",
@@ -1272,26 +1314,26 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 15,
+      "reportCount": 28,
       "rowCount": 1,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
       "sourceConformanceReason": "",
-      "status": "diagnostic",
+      "status": "comparable",
       "surface": "node_package",
       "workloadSet": "pipeline"
     },
     {
-      "claimStatus": "diagnostic",
+      "claimStatus": "claimable",
       "comparisonStatus": "comparable",
-      "deltaP50MedianPercent": 64.5,
+      "deltaP50MedianPercent": 37.2,
       "governedLaneIds": [
         "node_package_compare"
       ],
       "hostProfile": "mac_apple_silicon",
-      "latestGeneratedAt": "2026-03-09T02:38:02.931000Z",
-      "latestReportPath": "bench/out/node-doe-vs-dawn-claim-full/doe-vs-dawn-node-2026-03-09T023802934Z.json",
-      "latestRunId": "20260309T023802Z",
+      "latestGeneratedAt": "2026-03-10T20:24:06.544000Z",
+      "latestReportPath": "/Users/xyz/deco/fawn/bench/out/node-doe-vs-dawn-claim-full/doe-vs-dawn-node-2026-03-10T202406545Z.json",
+      "latestRunId": "20260310T202406Z",
       "maturity": "primary",
       "notes": [
         "Node is the primary supported package surface for @simulatte/webgpu.",
@@ -1299,12 +1341,12 @@
       ],
       "primarySupport": "node",
       "providerPair": "doe_node_vs_dawn_node",
-      "reportCount": 15,
+      "reportCount": 28,
       "rowCount": 5,
       "scopeType": "workload_set",
       "sourceConformance": "canonical",
       "sourceConformanceReason": "",
-      "status": "comparable",
+      "status": "claimable",
       "surface": "node_package",
       "workloadSet": "uploads"
     },
@@ -1429,41 +1471,41 @@
       "workloadSet": "uploads"
     }
   ],
-  "generatedAt": "2026-03-10T17:09:22.843768Z",
+  "generatedAt": "2026-03-10T20:59:50.898585Z",
   "policy": {
     "path": "config/benchmark-cube-policy.json",
-    "sha256": "32c2433a37f993518350112be787689e351c4dc0c380b44dd3a0862118a66eab"
+    "sha256": "b7ba6da00de8dadada2782dc8a9f58ea1ccb97959a62428f5c271a13075a777e"
   },
-  "rowCount": 909,
+  "rowCount": 1410,
   "schemaVersion": 1,
   "sourceCounts": {
     "backendReports": {
       "canonicalIncluded": 1,
-      "discovered": 55,
-      "included": 45,
-      "legacyIncluded": 44,
+      "discovered": 66,
+      "included": 56,
+      "legacyIncluded": 55,
       "skipped": 10
     },
     "bunReports": {
-      "canonicalIncluded": 22,
-      "discovered": 22,
-      "included": 22,
+      "canonicalIncluded": 35,
+      "discovered": 35,
+      "included": 35,
       "legacyIncluded": 0,
       "skipped": 0
     },
     "nodeReports": {
-      "canonicalIncluded": 23,
-      "discovered": 23,
-      "included": 23,
+      "canonicalIncluded": 38,
+      "discovered": 38,
+      "included": 38,
       "legacyIncluded": 0,
       "skipped": 0
     }
   },
   "statusCounts": {
-    "claimable": 1,
+    "claimable": 11,
     "comparable": 5,
-    "diagnostic": 21,
-    "unimplemented": 30,
+    "diagnostic": 17,
+    "unimplemented": 24,
     "unsupported": 0
   }
 }
