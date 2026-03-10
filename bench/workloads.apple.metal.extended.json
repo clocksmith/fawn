@@ -10,7 +10,7 @@
       "leftTimingDivisor": 1.0,
       "name": "matrix-vector multiply 32768x2048 f32 (naive swizzle0)",
       "rightTimingDivisor": 1,
-      "comparabilityNotes": "Directional-only on current local Metal host lane: Dawn delegate rejects the 256MB storage binding for this matrix dimension with maxStorageBufferBindingSize validation failure, so the strict comparable lane must exclude it until the workload is split or the Dawn-side limit surface changes.",
+      "comparabilityNotes": "Directional-only on current Apple Metal host lane: Dawn delegate rejects the 256MB storage binding for this matrix dimension with maxStorageBufferBindingSize validation failure, so the strict comparable lane must exclude it until the workload is split or the Dawn-side limit surface changes.",
       "commandsPath": "examples/matrix_vector_mul_32768x2048_commands.json",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
       "vendor": "apple",
@@ -33,7 +33,7 @@
       "leftTimingDivisor": 1.0,
       "name": "matrix-vector multiply 32768x2048 f32 (naive swizzle1)",
       "rightTimingDivisor": 1,
-      "comparabilityNotes": "Directional-only on current local Metal host lane: Dawn delegate rejects the 256MB storage binding for this matrix dimension with maxStorageBufferBindingSize validation failure, so the strict comparable lane must exclude it until the workload is split or the Dawn-side limit surface changes.",
+      "comparabilityNotes": "Directional-only on current Apple Metal host lane: Dawn delegate rejects the 256MB storage binding for this matrix dimension with maxStorageBufferBindingSize validation failure, so the strict comparable lane must exclude it until the workload is split or the Dawn-side limit surface changes.",
       "commandsPath": "examples/matrix_vector_mul_32768x2048_swizzle1_commands.json",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
       "vendor": "apple",
@@ -56,7 +56,7 @@
       "leftTimingDivisor": 1.0,
       "name": "matrix-vector multiply 32768x2048 f32 (workgroupshared swizzle1)",
       "rightTimingDivisor": 1,
-      "comparabilityNotes": "Directional-only on current local Metal host lane: Dawn delegate rejects the 256MB storage binding for this matrix dimension with maxStorageBufferBindingSize validation failure, so the strict comparable lane must exclude it until the workload is split or the Dawn-side limit surface changes.",
+      "comparabilityNotes": "Directional-only on current Apple Metal host lane: Dawn delegate rejects the 256MB storage binding for this matrix dimension with maxStorageBufferBindingSize validation failure, so the strict comparable lane must exclude it until the workload is split or the Dawn-side limit surface changes.",
       "commandsPath": "examples/matrix_vector_mul_32768x2048_workgroupshared_swizzle1_commands.json",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
       "vendor": "apple",
@@ -169,7 +169,7 @@
       "description": "Render-bundle workload with dynamic bind-group offsets.",
       "domain": "render-bundle",
       "name": "render bundle dynamic bindings",
-      "comparabilityNotes": "Promoted to strict comparable on local Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
+      "comparabilityNotes": "Promoted to strict comparable on Apple Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
       "commandsPath": "examples/draw_call_render_bundle_dynamic_bindings_commands.json",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
       "vendor": "amd",
@@ -188,7 +188,7 @@
       "description": "Render-bundle workload with dynamic pipeline and dynamic bind-group updates.",
       "domain": "render-bundle",
       "name": "render bundle dynamic pipeline+bindings",
-      "comparabilityNotes": "Promoted to strict comparable on local Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
+      "comparabilityNotes": "Promoted to strict comparable on Apple Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
       "commandsPath": "examples/draw_call_render_bundle_dynamic_pipeline_commands.json",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
       "vendor": "amd",
@@ -254,7 +254,7 @@
       "description": "Render workload that intentionally rebinds pipeline and bind groups every draw.",
       "domain": "render",
       "name": "render redundant pipeline/bindings",
-      "comparabilityNotes": "Promoted to strict comparable on local Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
+      "comparabilityNotes": "Promoted to strict comparable on Apple Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
       "commandsPath": "examples/draw_call_redundant_pipeline_bindings_commands.json",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
       "vendor": "amd",
@@ -275,7 +275,7 @@
       "description": "Render-pass state and bind-group benchmark using explicit viewport/scissor/blend/stencil + dynamic bind offsets.",
       "domain": "render",
       "name": "render draw state/bindings",
-      "comparabilityNotes": "Promoted to strict comparable on local Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
+      "comparabilityNotes": "Promoted to strict comparable on Apple Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
       "commandsPath": "examples/draw_call_state_bindings_commands.json",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
       "vendor": "amd",
@@ -310,7 +310,7 @@
       "domain": "render",
       "name": "render draw throughput",
       "description": "Native render/draw throughput workload aligned to Dawn DrawCallPerf base variant.",
-      "comparabilityNotes": "Promoted to strict comparable on local Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
+      "comparabilityNotes": "Promoted to strict comparable on Apple Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
       "commandsPath": "examples/draw_call_proxy_commands.json",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
       "vendor": "amd",
@@ -349,7 +349,7 @@
       "domain": "texture-contract",
       "leftCommandRepeat": 10,
       "name": "texture sampler/write/query/destroy contract",
-      "comparabilityNotes": "Promoted to strict comparable on local Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
+      "comparabilityNotes": "Promoted to strict comparable on Apple Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
       "commandsPath": "examples/texture_sampler_write_query_destroy_commands.json",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
       "vendor": "amd",
@@ -373,7 +373,7 @@
       "domain": "texture-macro",
       "name": "texture contract macro (500 draws)",
       "description": "Apples-to-apples macro texture lifecycle workload with a larger render-draw phase for setup amortization analysis.",
-      "comparabilityNotes": "Promoted to strict comparable on local Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
+      "comparabilityNotes": "Promoted to strict comparable on Apple Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
       "commandsPath": "examples/texture_sampler_write_query_destroy_macro_commands.json",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
       "vendor": "amd",
@@ -392,7 +392,7 @@
       "domain": "texture-contract",
       "leftCommandRepeat": 10,
       "name": "texture sampler/write/query/destroy contract (mip8)",
-      "comparabilityNotes": "Promoted to strict comparable on local Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
+      "comparabilityNotes": "Promoted to strict comparable on Apple Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
       "commandsPath": "examples/texture_sampler_write_query_destroy_commands.json",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
       "vendor": "amd",
@@ -714,7 +714,7 @@
       "name": "concurrent execution single-dispatch contract",
       "rightTimingDivisor": 1.0,
       "vendor": "amd",
-      "comparabilityNotes": "Promoted to strict comparable on local Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
+      "comparabilityNotes": "Promoted to strict comparable on Apple Metal using full-suite evidence from bench/out/scratch/20260226T005744Z/metal.full.fixed.full12.json and retained under apples-to-apples operation timing policy with zero execution error/unsupported requirements.",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
       "comparable": true,
       "timingNormalizationNote": "Strict Dawn-vs-Doe operation comparability uses direct timing (left/right divisors fixed to 1.0).",
@@ -729,9 +729,9 @@
       "comparabilityCandidate": {
         "enabled": false,
         "tier": "targeted-dawn-parity",
-        "notes": "Parity promotion complete for the local Metal lane."
+        "notes": "Parity promotion complete for the Apple Metal lane."
       },
-      "comparabilityNotes": "Strict comparable local-Metal dispatch contract after Dawn delegate plain-dispatch execution parity fix; both sides execute the same fallback dispatch stream with per-dispatch normalization.",
+      "comparabilityNotes": "Strict comparable Apple-Metal dispatch contract after Dawn delegate plain-dispatch execution parity fix; both sides execute the same fallback dispatch stream with per-dispatch normalization.",
       "comparable": true,
       "dawnFilter": "ConcurrentExecutionTest.Run/Vulkan_AMD_Radeon_Graphics__RADV_GFX1151__ConcurrentExecutionType_RunSingle",
       "default": false,
@@ -745,7 +745,7 @@
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
       "rightCommandRepeat": 500,
       "rightTimingDivisor": 500,
-      "timingNormalizationNote": "Strict comparable local-Metal dispatch contract: normalize per fallback dispatch operation.",
+      "timingNormalizationNote": "Strict comparable Apple-Metal dispatch contract: normalize per fallback dispatch operation.",
       "vendor": "apple"
     },
     {
@@ -757,9 +757,9 @@
       "comparabilityCandidate": {
         "enabled": false,
         "tier": "targeted-dawn-parity",
-        "notes": "Parity promotion complete for the local Metal lane."
+        "notes": "Parity promotion complete for the Apple Metal lane."
       },
-      "comparabilityNotes": "Strict comparable local-Metal dispatch grid contract after Dawn delegate plain-dispatch execution parity fix; both sides execute the same 3-dispatch grid sequence with dispatch-count normalization.",
+      "comparabilityNotes": "Strict comparable Apple-Metal dispatch grid contract after Dawn delegate plain-dispatch execution parity fix; both sides execute the same 3-dispatch grid sequence with dispatch-count normalization.",
       "comparable": true,
       "dawnFilter": "ConcurrentExecutionTest.Run/Vulkan_AMD_Radeon_Graphics__RADV_GFX1151__ConcurrentExecutionType_RunSingle",
       "default": false,
@@ -774,7 +774,7 @@
       "rightCommandRepeat": 300,
       "rightTimingDivisor": 600,
       "strictNormalizationUnit": "dispatch",
-      "timingNormalizationNote": "Strict comparable local-Metal dispatch grid contract: normalize across 600 repeated dispatch operations.",
+      "timingNormalizationNote": "Strict comparable Apple-Metal dispatch grid contract: normalize across 600 repeated dispatch operations.",
       "vendor": "apple"
     },
     {
@@ -831,9 +831,9 @@
       "comparabilityCandidate": {
         "enabled": false,
         "tier": "targeted-dawn-parity",
-        "notes": "Parity promotion complete for the local Metal lane."
+        "notes": "Parity promotion complete for the Apple Metal lane."
       },
-      "comparabilityNotes": "Strict comparable on local Metal after Dawn-side copy ABI parity fixes; both sides execute the same buffer-to-texture command stream with per-copy normalization.",
+      "comparabilityNotes": "Strict comparable on Apple Metal after Dawn-side copy ABI parity fixes; both sides execute the same buffer-to-texture command stream with per-copy normalization.",
       "comparable": true,
       "dawnFilter": "ConcurrentExecutionTest.Run/Vulkan_AMD_Radeon_Graphics__RADV_GFX1151__ConcurrentExecutionType_RunSingle",
       "default": false,
@@ -847,7 +847,7 @@
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
       "rightCommandRepeat": 400,
       "rightTimingDivisor": 400,
-      "timingNormalizationNote": "Strict comparable local-Metal copy contract: normalize per buffer-to-texture copy command sequence across 400 repeated copies.",
+      "timingNormalizationNote": "Strict comparable Apple-Metal copy contract: normalize per buffer-to-texture copy command sequence across 400 repeated copies.",
       "vendor": "apple"
     },
     {
@@ -859,9 +859,9 @@
       "comparabilityCandidate": {
         "enabled": false,
         "tier": "targeted-dawn-parity",
-        "notes": "Parity promotion complete for the local Metal lane."
+        "notes": "Parity promotion complete for the Apple Metal lane."
       },
-      "comparabilityNotes": "Strict comparable on local Metal after native Metal pipeline_async diagnostics accounting parity fixes; both sides execute the same mixed protocol command sequence with cycle normalization.",
+      "comparabilityNotes": "Strict comparable on Apple Metal after native Metal pipeline_async diagnostics accounting parity fixes; both sides execute the same mixed protocol command sequence with cycle normalization.",
       "comparable": true,
       "dawnFilter": "ConcurrentExecutionTest.Run/Vulkan_AMD_Radeon_Graphics__RADV_GFX1151__ConcurrentExecutionType_RunSingle",
       "default": false,
@@ -873,7 +873,7 @@
       "leftTimingDivisor": 100,
       "name": "copy protocol contract",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
-      "timingNormalizationNote": "Strict comparable local-Metal mixed protocol contract: normalize across one full protocol cycle.",
+      "timingNormalizationNote": "Strict comparable Apple-Metal mixed protocol contract: normalize across one full protocol cycle.",
       "vendor": "apple",
       "rightCommandRepeat": 100,
       "rightTimingDivisor": 100,
@@ -888,9 +888,9 @@
       "comparabilityCandidate": {
         "enabled": false,
         "tier": "targeted-dawn-parity",
-        "notes": "Parity promotion complete for the local Metal lane."
+        "notes": "Parity promotion complete for the Apple Metal lane."
       },
-      "comparabilityNotes": "Strict comparable on local Metal after Dawn-side copy ABI parity fixes; claimability uses headline process wall because delegate operation timing undercounts end-to-end texture-to-buffer completion. The local Metal lane uses 2000 repeats to reduce tail volatility under aggregate lane pressure.",
+      "comparabilityNotes": "Strict comparable on Apple Metal after Dawn-side copy ABI parity fixes; claimability uses headline process wall because delegate operation timing undercounts end-to-end texture-to-buffer completion. The Apple Metal lane uses 2000 repeats to reduce tail volatility under aggregate lane pressure.",
       "comparable": true,
       "dawnFilter": "ConcurrentExecutionTest.Run/Vulkan_AMD_Radeon_Graphics__RADV_GFX1151__ConcurrentExecutionType_RunSingle",
       "default": false,
@@ -902,7 +902,7 @@
       "leftTimingDivisor": 2000,
       "name": "copy texture-to-buffer contract",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
-      "timingNormalizationNote": "Strict comparable local-Metal copy contract: normalize per texture-to-buffer copy command sequence at 2000 repeats to stabilize headline process wall claimability.",
+      "timingNormalizationNote": "Strict comparable Apple-Metal copy contract: normalize per texture-to-buffer copy command sequence at 2000 repeats to stabilize headline process wall claimability.",
       "vendor": "apple",
       "rightCommandRepeat": 2000,
       "rightTimingDivisor": 2000
@@ -916,9 +916,9 @@
       "comparabilityCandidate": {
         "enabled": false,
         "tier": "targeted-dawn-parity",
-        "notes": "Parity promotion complete for the local Metal lane."
+        "notes": "Parity promotion complete for the Apple Metal lane."
       },
-      "comparabilityNotes": "Strict comparable on local Metal after Dawn-side copy ABI parity fixes; both sides execute the same texture-to-texture command stream with per-copy normalization.",
+      "comparabilityNotes": "Strict comparable on Apple Metal after Dawn-side copy ABI parity fixes; both sides execute the same texture-to-texture command stream with per-copy normalization.",
       "comparable": true,
       "dawnFilter": "ConcurrentExecutionTest.Run/Vulkan_AMD_Radeon_Graphics__RADV_GFX1151__ConcurrentExecutionType_RunSingle",
       "default": false,
@@ -930,7 +930,7 @@
       "leftTimingDivisor": 200,
       "name": "copy texture-to-texture contract",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
-      "timingNormalizationNote": "Strict comparable local-Metal copy contract: normalize per texture-to-texture copy command sequence.",
+      "timingNormalizationNote": "Strict comparable Apple-Metal copy contract: normalize per texture-to-texture copy command sequence.",
       "vendor": "apple",
       "rightCommandRepeat": 200,
       "rightTimingDivisor": 200
@@ -1158,9 +1158,9 @@
       "comparabilityCandidate": {
         "enabled": false,
         "tier": "targeted-dawn-parity",
-        "notes": "Parity promotion complete for the local Metal lane."
+        "notes": "Parity promotion complete for the Apple Metal lane."
       },
-      "comparabilityNotes": "Strict comparable on local Metal after Dawn-side CAMetalLayer surface creation, presentable BGRA8Unorm swapchain format, and phase-aligned surface timing instrumentation.",
+      "comparabilityNotes": "Strict comparable on Apple Metal after Dawn-side CAMetalLayer surface creation, presentable BGRA8Unorm swapchain format, and phase-aligned surface timing instrumentation.",
       "comparable": true,
       "dawnFilter": "ConcurrentExecutionTest.Run/Vulkan_AMD_Radeon_Graphics__RADV_GFX1151__ConcurrentExecutionType_RunSingle",
       "default": false,
@@ -1172,7 +1172,7 @@
       "leftTimingDivisor": 100,
       "name": "surface full presentation contract",
       "quirksPath": "examples/quirks/apple_m3_noop_list.json",
-      "timingNormalizationNote": "Strict comparable local-Metal surface contract: normalize per full presentation cycle across 100 repeated cycles.",
+      "timingNormalizationNote": "Strict comparable Apple-Metal surface contract: normalize per full presentation cycle across 100 repeated cycles.",
       "vendor": "apple",
       "rightCommandRepeat": 100,
       "rightTimingDivisor": 100
