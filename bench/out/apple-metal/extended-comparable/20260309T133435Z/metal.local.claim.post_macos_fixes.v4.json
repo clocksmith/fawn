@@ -2,7 +2,7 @@
   "schemaVersion": 4,
   "generatedAt": "2026-03-09T13:34:35.776776+00:00",
   "outputTimestamp": "20260309T133435Z",
-  "outPath": "/Users/xyz/deco/fawn/bench/out/apple-metal/extended-comparable/20260309T133435Z/metal.local.claim.post_macos_fixes.v4.json",
+  "outPath": "bench/out/apple-metal/extended-comparable/20260309T133435Z/metal.local.claim.post_macos_fixes.v4.json",
   "workspacePath": "bench/out/apple-metal/extended-comparable/20260309T133435Z/runtime-comparisons.local.metal.extended.comparable",
   "runParameters": {
     "iterations": 20,
@@ -148468,9 +148468,9 @@
       }
     }
   ],
-  "configPath": "/Users/xyz/deco/fawn/bench/compare_dawn_vs_doe.config.local.metal.extended.comparable.json",
+  "configPath": "bench/compare_dawn_vs_doe.config.local.metal.extended.comparable.json",
   "configContract": {
-    "path": "/Users/xyz/deco/fawn/bench/compare_dawn_vs_doe.config.local.metal.extended.comparable.json",
+    "path": "bench/compare_dawn_vs_doe.config.local.metal.extended.comparable.json",
     "sha256": "48ab1b10e1ae3280b79c744b1509cee53d59cb574387a0731f495bc98ab2cc07"
   },
   "overall": {

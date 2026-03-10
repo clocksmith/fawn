@@ -196559,9 +196559,9 @@
       }
     }
   ],
-  "configPath": "/Users/xyz/deco/fawn/bench/compare_dawn_vs_doe.config.local.metal.extended.comparable.json",
+  "configPath": "bench/compare_dawn_vs_doe.config.local.metal.extended.comparable.json",
   "configContract": {
-    "path": "/Users/xyz/deco/fawn/bench/compare_dawn_vs_doe.config.local.metal.extended.comparable.json",
+    "path": "bench/compare_dawn_vs_doe.config.local.metal.extended.comparable.json",
     "sha256": "dbd8a148efa21551ba3aa627748c63c57352126e6573ae3ef1d7b458e0083104"
   },
   "overall": {

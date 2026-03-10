@@ -2,7 +2,7 @@
   "schemaVersion": 4,
   "generatedAt": "2026-03-10T00:13:20.511492+00:00",
   "outputTimestamp": "20260310T001320Z",
-  "outPath": "/Users/xyz/deco/fawn/bench/out/apple-metal/extended-comparable/20260310T001320Z/dawn-vs-doe.local.metal.extended.comparable.rerun.v3.json",
+  "outPath": "bench/out/apple-metal/extended-comparable/20260310T001320Z/dawn-vs-doe.local.metal.extended.comparable.rerun.v3.json",
   "workspacePath": "bench/out/apple-metal/extended-comparable/20260310T001320Z/runtime-comparisons.local.metal.extended.comparable",
   "runParameters": {
     "iterations": 20,
@@ -69,7 +69,7 @@
     "sha256": "c0799b845d9913c556d7fab2d382b4ae7d9f1774b98735c7f84168fb9d641eea"
   },
   "workloadContract": {
-    "path": "/Users/xyz/deco/fawn/bench/workloads.local.metal.extended.json",
+    "path": "bench/workloads.local.metal.extended.json",
     "sha256": "4a1a2b14efc1fec78419db9a6c13433a3c05739a6783dfc307ec6113ce272400"
   },
   "workloads": [
@@ -190320,9 +190320,9 @@
       }
     }
   ],
-  "configPath": "/Users/xyz/deco/fawn/bench/compare_dawn_vs_doe.config.local.metal.extended.comparable.json",
+  "configPath": "bench/compare_dawn_vs_doe.config.local.metal.extended.comparable.json",
   "configContract": {
-    "path": "/Users/xyz/deco/fawn/bench/compare_dawn_vs_doe.config.local.metal.extended.comparable.json",
+    "path": "bench/compare_dawn_vs_doe.config.local.metal.extended.comparable.json",
     "sha256": "dbd8a148efa21551ba3aa627748c63c57352126e6573ae3ef1d7b458e0083104"
   },
   "overall": {
