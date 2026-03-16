@@ -5,7 +5,7 @@ import os from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PACKAGE_DIR = dirname(fileURLToPath(import.meta.url));
+const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DOE_PACKAGE_DIR = resolve(PACKAGE_DIR, "..", "webgpu-doe");
 const EXAMPLE_EXPECTATIONS = [
   {

@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { dirname } from "node:path";
-import * as compute from "./src/compute.js";
+import { dirname, resolve } from "node:path";
+import * as compute from "../../src/compute.js";
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
+const __dirname = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
 let passed = 0, failed = 0, skipped = 0;
 

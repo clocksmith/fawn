@@ -2,9 +2,9 @@ import { existsSync, mkdirSync } from "node:fs";
 import os from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createDoeRuntime } from "./src/node-runtime.js";
+import { createDoeRuntime } from "../../src/node-runtime.js";
 
-const PACKAGE_DIR = dirname(fileURLToPath(import.meta.url));
+const PACKAGE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const REPO_ROOT = resolve(PACKAGE_DIR, "..", "..");
 const DEFAULT_COMMANDS = resolve(PACKAGE_DIR, "../../examples/upload_1kb_commands.json");
 const DEFAULT_APPLE_QUIRKS = resolve(PACKAGE_DIR, "../../examples/quirks/apple_m3_noop_list.json");

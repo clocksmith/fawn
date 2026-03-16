@@ -1,4 +1,4 @@
-import { DOE_LIMIT_NAMES, KNOWN_FEATURES } from "./src/shared/capabilities.js";
+import { DOE_LIMIT_NAMES, KNOWN_FEATURES } from "../../src/shared/capabilities.js";
 
 const KNOWN_FEATURE_NAMES = new Set(KNOWN_FEATURES.map(([name]) => name));
 const EXPECTED_LIMIT_KEYS = JSON.stringify([...DOE_LIMIT_NAMES].sort());

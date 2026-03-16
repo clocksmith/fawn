@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import doe, { createDoeNamespace } from './src/index.js';
+import doe, { createDoeNamespace } from '../../src/index.js';
 
 const DOE_GPU_BUFFER_USAGE = {
   MAP_READ: 0x0001,

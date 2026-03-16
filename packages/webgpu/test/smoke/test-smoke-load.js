@@ -1,18 +1,14 @@
 #!/usr/bin/env node
-// Clean-machine smoke test for @simulatte/webgpu.
+// Smoke test for @simulatte/webgpu.
 // Verifies the package loads, finds native artifacts, and can request a GPU device.
+// No GPU work — just load + device creation.
 //
 // Usage:
-//   node scripts/smoke-test.js
+//   node test/smoke/test-smoke-load.js
 //
 // Exit codes:
 //   0  All checks passed
 //   1  A check failed (actionable error printed)
-
-import { resolve, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 let passed = 0;
 let failed = 0;
@@ -32,7 +28,7 @@ console.log('=== @simulatte/webgpu smoke test ===\n');
 // 1. Import the package.
 let mod;
 try {
-  mod = await import('../src/index.js');
+  mod = await import('../../src/index.js');
   check('import succeeds', true);
 } catch (err) {
   check('import succeeds', false, err.message);
@@ -88,26 +84,6 @@ try {
   check('device.queue exists', device.queue != null);
 } catch (err) {
   check('requestDevice()', false, err.message);
-}
-
-// 7. Basic buffer round-trip.
-if (device) {
-  try {
-    const buf = device.createBuffer({
-      size: 64,
-      usage: mod.globals.GPUBufferUsage.COPY_DST | mod.globals.GPUBufferUsage.MAP_READ,
-    });
-    const data = new Float32Array([1.0, 2.0, 3.0, 4.0]);
-    device.queue.writeBuffer(buf, 0, data);
-    await buf.mapAsync(mod.globals.GPUMapMode.READ, 0, 16);
-    const result = new Float32Array(buf.getMappedRange(0, 16));
-    check('buffer round-trip', result[0] === 1.0 && result[3] === 4.0,
-      `got [${result[0]}, ${result[1]}, ${result[2]}, ${result[3]}]`);
-    buf.unmap();
-    buf.destroy();
-  } catch (err) {
-    check('buffer round-trip', false, err.message);
-  }
 }
 
 if (device) {

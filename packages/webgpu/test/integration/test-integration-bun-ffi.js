@@ -1,5 +1,5 @@
-import * as ffi from "./src/bun-ffi.js";
-import { runSurfaceConformance } from "./test-package-surface-conformance.js";
+import * as ffi from "../../src/bun-ffi.js";
+import { runSurfaceConformance } from "./test-integration-surface.js";
 
 const { passed, failed } = await runSurfaceConformance(ffi, "bun-ffi");
 

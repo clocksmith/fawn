@@ -1,5 +1,5 @@
-import { globals, providerInfo, requestDevice } from "./src/index.js";
-import { doe } from "./src/compute.js";
+import { globals, providerInfo, requestDevice } from "../../src/index.js";
+import { doe } from "../../src/compute.js";
 
 const INPUT = Float32Array.of(1, 2, 3, 4);
 const EXPECTED = [2, 4, 6, 8];
