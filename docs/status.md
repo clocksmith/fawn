@@ -2,11 +2,16 @@
 
 ## Snapshot
 
-Date: 2026-03-10
+Date: 2026-03-17
 
 Doe is in active implementation phase. Runtime behavior is operational for dispatch decisions and replay-aware tracing, but several product and release-flow gaps remain before v1-grade stability claims.
 The execution platform strategy is full native Zig+WebGPU/FFI runtime execution.
 Current `runtime/zig/src` size is 15,091 LOC (`wc -l runtime/zig/src/*.zig`, 2026-03-02) and includes native queue-submitted execution for upload, copy, barrier, render, and dispatch-family lowering.
+Shader/compiler state improved materially since the earlier strategic notes:
+- a first IR robustness transform now exists in `runtime/zig/src/doe_wgsl/ir_transform_robustness.zig` and is wired into the WGSL->IR pipeline, but it is still partial rather than full browser-grade robustness closure
+- SPIR-V texture/sampler lowering advanced materially in `runtime/zig/src/doe_wgsl/emit_spirv_texture.zig`, but Vulkan graphics-path promotion is still incomplete
+- `runtime/zig/src/doe_wgsl/bench_compilation.zig` now provides a local compilation benchmark harness; public published benchmark evidence is still pending
+- shader-side Lean bounds proofs now include `pipeline/lean/Fawn/Shader/ComputeBounds.lean`, but runtime clamp-elision integration is still open
 Track A (browser) diagnostics are now governed by a promoted macOS browser gate
 (`bench/browser/browser_gate.py`) that runs lane preflight, fresh Playwright
 smoke, and fresh strict layered browser validation through the canonical
@@ -522,16 +527,17 @@ Legend: ● implemented ◐ partial ○ missing
 AST-based WGSL compiler replacing the old regex-based line translator. Architecture: lexer → parser → AST → backend emitter.
 
 - **MSL emitter**: Production. Covers the current AI-workload compute feature set — structs, helpers, multiple entry points, override constants, var\<workgroup\>, enable f16/subgroups, subgroup ops, barriers, builtins.
-- **SPIR-V emitter**: Native Zig IR→SPIR-V binary emitter for parser-supported compute kernels. Current compute scope now includes bound uniform/storage buffers, structured control flow, workgroup/storage barriers, and atomic builtins. Remaining gaps are primarily texture/storage-texture resource types, texture builtins, and broader non-compute WGSL coverage.
+- **Robustness transform**: A first IR transform pass exists in `runtime/zig/src/doe_wgsl/ir_transform_robustness.zig` and is wired through `analyzeToIr()`. Current coverage clamps sized array/vector/matrix indices and direct `global_ref` runtime-sized array accesses; texture access robustness, broader base-expression handling, and full CTS/security-surface hardening remain open.
+- **SPIR-V emitter**: Native Zig IR→SPIR-V binary emitter for parser-supported compute kernels. Current compute scope now includes bound uniform/storage buffers, structured control flow, workgroup/storage barriers, atomic builtins, and a materially expanded texture/sampler builtin slice. Vulkan graphics-path promotion still has remaining texture/storage-texture and broader non-compute WGSL gaps.
 - **HLSL emitter**: Production path for parser-supported compute kernels, feeding DXC bytecode generation for D3D12 only.
 
 ### Key gaps for doe-runtime promotion
 
-1. Vulkan + D3D12 still lack end-to-end texture/sampler lifecycle, render pipeline, and render pass support. Vulkan compute buffer bindings are now wired, but texture-backed kernel dispatch remains open.
+1. Vulkan + D3D12 still lack end-to-end texture/sampler lifecycle, render pipeline, and render pass support. Vulkan now has a narrow native texture-backed compute dispatch slice, but broad graphics-path and general texture lifecycle promotion remain open.
 2. WGSL live translation is now compute-focused and parser-limited on Vulkan/D3D12; broader WGSL front-end coverage and non-compute lowering still remain open.
 3. Surface/swapchain is missing on all backends.
 
-### Cross-workstream remaining work (corrected 2026-03-08)
+### Cross-workstream remaining work (corrected 2026-03-17)
 
 Runtime layering:
 - the `core` / `full` split is now physical in `runtime/zig/src`, but the public runtime surface is not fully separated yet
@@ -547,7 +553,7 @@ Runtime layering:
 
 Shader compiler:
 - native WGSL lowering remains compute-first; vertex/fragment pipeline coverage is still not implemented across the non-Metal emitters
-- Vulkan sampled/storage texture support remains partial and broader texture builtin coverage is still open
+- Vulkan sampled/storage texture support has advanced materially but remains partial; broader graphics-path and non-compute texture builtin coverage is still open
 - `spirv-val` is modeled in `config/shader-toolchain.json`, but end-to-end SPIR-V validation is not yet a routine blocking build/test flow
 - shader tests now execute in the default/full test lanes, but the compiler test corpus is still thin relative to the frontend surface area
 - `runtime/zig/src/doe_wgsl/parser.zig` and `runtime/zig/src/doe_wgsl/emit_spirv.zig` still exceed the 777-line Zig source limit
@@ -557,6 +563,7 @@ Tests and proofs:
 - `runtime/zig/tests/core/` and `runtime/zig/tests/full/` now contain command-partition tests and surface API tests, with dedicated `zig build test-core` / `zig build test-full` lanes; surface tests validate typed API boundaries, coverage ledgers, domain classification, and superset invariants
 - `pipeline/lean/Fawn/Core/` contains canonical core theorem pack (Model, Runtime, Dispatch, Bridge) matching `runtime/zig/src/core/` boundary
 - `pipeline/lean/Fawn/Full/` contains canonical full theorem pack (Comparability, ComparabilityFixtures) matching `runtime/zig/src/full/` boundary
+- `pipeline/lean/Fawn/Shader/ComputeBounds.lean` now adds shader-side bounds theorems intended for future clamp-elision, but Layer 2 runtime integration is still open: `runtime/zig/src/lean_proof.zig` does not yet validate those theorem names and `runtime/zig/src/doe_wgsl/ir_transform_robustness.zig` does not yet consume proof artifacts
 - original `pipeline/lean/Fawn/*.lean` files are re-export shims for backward compatibility
 - `check.sh` and `extract.sh` compile Core/Full canonical sources then re-export shims
 - Lean CI and proof artifact validation are blocking at the repo level; the proof split is complete

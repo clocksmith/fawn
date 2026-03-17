@@ -189,7 +189,7 @@ All doe-core gates, plus:
 
 - **CTS subset publication required.** Select a meaningful CTS subset covering implemented operations. Publish pass/fail counts per backend per release. Track trend.
 - **Minimum pass rate target:** To be established after first CTS run. Initial publication of any number (even low) is required; trend direction matters more than absolute value.
-- **Regression policy:** CTS pass rate must not regress between releases. Any regression blocks release until fixed or explicitly waived with tracking in `status.md`.
+- **Regression policy:** CTS pass rate must not regress between releases. Any regression blocks release until fixed or explicitly waived with tracking in `docs/status.md`.
 
 ### SLA / support commitments
 
