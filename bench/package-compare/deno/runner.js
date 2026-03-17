@@ -8,8 +8,10 @@ const args = parsePackageRunnerArgs();
 
 async function loadProvider(name) {
   if (name === 'doe') {
-    const doe = await import('../../../packages/webgpu/src/index.js');
-    return { create: doe.create, globals: doe.globals, name: '@simulatte/webgpu (deno)' };
+    // Doe loads via packages/webgpu/src/deno.js, which uses Deno's Node
+    // compatibility layer to load the N-API addon. Verified on Deno 2.7.5.
+    const doe = await import('../../../packages/webgpu/src/deno.js');
+    return { create: doe.create, globals: doe.globals, name: '@simulatte/webgpu (deno node-compat)' };
   }
   if (name === 'deno-webgpu') {
     if (typeof globalThis.navigator === 'undefined' || !globalThis.navigator.gpu) {
