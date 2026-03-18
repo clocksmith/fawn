@@ -10,7 +10,8 @@ EXTERNAL_DEPOT_TOOLS="${EXTERNAL_ROOT}/depot_tools"
 EXTERNAL_SRC="${EXTERNAL_ROOT}/src"
 EXTERNAL_CACHE="${EXTERNAL_ROOT}/cache"
 LOCAL_RELEASE_OUT="${LANE_DIR}/out/fawn_release_local"
-EXTERNAL_ENV_FILE="${LANE_DIR}/.external-macos.env"
+EXTERNAL_ENV_FILE="${LANE_DIR}/.external-lane.env"
+EXTERNAL_ENV_FILE_LEGACY="${LANE_DIR}/.external-macos.env"
 
 if [[ ! -d "${VOLUME_PATH}" ]]; then
   echo "missing external volume path: ${VOLUME_PATH}" >&2
@@ -52,13 +53,15 @@ link_lane_path "${LANE_DIR}/src" "${EXTERNAL_SRC}"
 link_lane_path "${LANE_DIR}/depot_tools" "${EXTERNAL_DEPOT_TOOLS}"
 link_lane_path "${LANE_DIR}/cache" "${EXTERNAL_CACHE}"
 
-cat > "${EXTERNAL_ENV_FILE}" <<EOF
+for env_file in "${EXTERNAL_ENV_FILE}" "${EXTERNAL_ENV_FILE_LEGACY}"; do
+cat > "${env_file}" <<EOF
 export FAWN_CHROMIUM_EXTERNAL_VOLUME="${VOLUME_PATH}"
 export FAWN_CHROMIUM_EXTERNAL_ROOT="${EXTERNAL_ROOT}"
 export FAWN_CHROMIUM_EXTERNAL_SRC="${EXTERNAL_SRC}"
 export FAWN_CHROMIUM_EXTERNAL_CACHE="${EXTERNAL_CACHE}"
 export FAWN_CHROMIUM_RELEASE_LOCAL_OUT="${LOCAL_RELEASE_OUT}"
 EOF
+done
 
 echo "external lane configured:"
 echo "  volume: ${VOLUME_PATH}"
@@ -67,7 +70,7 @@ echo "  lane src -> ${EXTERNAL_SRC}"
 echo "  lane depot_tools -> ${EXTERNAL_DEPOT_TOOLS}"
 echo "  lane cache -> ${EXTERNAL_CACHE}"
 echo "  local release artifacts: ${LOCAL_RELEASE_OUT}"
-echo "  env file: ${EXTERNAL_ENV_FILE}"
+echo "  env files: ${EXTERNAL_ENV_FILE} and ${EXTERNAL_ENV_FILE_LEGACY}"
 
 if [[ ! -d "${EXTERNAL_DEPOT_TOOLS}/.git" ]]; then
   echo
