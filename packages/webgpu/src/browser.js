@@ -1,4 +1,4 @@
-import { globals } from './webgpu_constants.js';
+import { globals } from './webgpu-constants.js';
 import {
   setupGlobalsOnTarget,
   buildProviderInfo,

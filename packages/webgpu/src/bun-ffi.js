@@ -2,9 +2,9 @@ import { dlopen, FFIType, JSCallback, ptr as bunPtr, toArrayBuffer } from "bun:f
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createDoeRuntime, runDawnVsDoeCompare } from "./runtime_cli.js";
-import { loadDoeBuildMetadata } from "./build_metadata.js";
-import { globals } from "./webgpu_constants.js";
+import { createDoeRuntime, runDawnVsDoeCompare } from "./runtime-cli.js";
+import { loadDoeBuildMetadata } from "./build-metadata.js";
+import { globals } from "./webgpu-constants.js";
 import {
   UINT32_MAX,
   failValidation,
