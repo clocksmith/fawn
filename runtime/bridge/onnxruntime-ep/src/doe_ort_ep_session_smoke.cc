@@ -35,6 +35,7 @@ enum class SmokeModelKind : uint8_t {
   kAdd,
   kRelu,
   kMatMul,
+  kMatMulAdd,
   kAddRelu,
 };
 
@@ -273,6 +274,8 @@ const char* SmokeModelKindName(const SmokeModelKind kind) {
       return "Relu";
     case SmokeModelKind::kMatMul:
       return "MatMul";
+    case SmokeModelKind::kMatMulAdd:
+      return "MatMul->Add";
     case SmokeModelKind::kAddRelu:
       return "Add->Relu";
   }
@@ -288,12 +291,14 @@ size_t ExpectedInputCount(const SmokeModelKind kind) {
     case SmokeModelKind::kMatMul:
     case SmokeModelKind::kAddRelu:
       return 2;
+    case SmokeModelKind::kMatMulAdd:
+      return 3;
   }
   return 0;
 }
 
 uint64_t ExpectedClaimedNodes(const SmokeModelKind kind) {
-  return kind == SmokeModelKind::kAddRelu ? 2 : 1;
+  return kind == SmokeModelKind::kAddRelu || kind == SmokeModelKind::kMatMulAdd ? 2 : 1;
 }
 
 std::vector<const char*> InputNamesForKind(const SmokeModelKind kind) {
@@ -304,6 +309,8 @@ std::vector<const char*> InputNamesForKind(const SmokeModelKind kind) {
     case SmokeModelKind::kMatMul:
     case SmokeModelKind::kAddRelu:
       return {"lhs", "rhs"};
+    case SmokeModelKind::kMatMulAdd:
+      return {"lhs", "rhs", "bias"};
     case SmokeModelKind::kRelu:
       return {"input"};
   }
@@ -364,7 +371,7 @@ std::optional<CliOptions> ParseArgs(const int argc, char** argv, std::string* er
     } else if (argument == "--help" || argument == "-h") {
       std::cout
           << "Usage: doe-ort-ep-session-smoke --plugin-path <path> [--ort-lib-path <path>] "
-          << "[--registration-name <name>] [--case identity|add|relu|matmul|add_relu|all] [--output <path>]\n";
+          << "[--registration-name <name>] [--case identity|add|relu|matmul|matmul_add|add_relu|all] [--output <path>]\n";
       std::exit(0);
     } else {
       if (error_out != nullptr) {
@@ -404,11 +411,12 @@ std::optional<CliOptions> ParseArgs(const int argc, char** argv, std::string* er
       options.case_selector == "add" ||
       options.case_selector == "relu" ||
       options.case_selector == "matmul" ||
+      options.case_selector == "matmul_add" ||
       options.case_selector == "add_relu";
   if (!valid_case_selector) {
     if (error_out != nullptr) {
       *error_out = "unsupported --case value '" + options.case_selector +
-                   "'; expected identity, add, relu, matmul, add_relu, or all.";
+                   "'; expected identity, add, relu, matmul, matmul_add, add_relu, or all.";
     }
     return std::nullopt;
   }
@@ -449,6 +457,7 @@ doe::ort_ep::DoeOrtEpDebugCounters CounterDelta(
       .compiled_add_groups = after.compiled_add_groups - before.compiled_add_groups,
       .compiled_relu_groups = after.compiled_relu_groups - before.compiled_relu_groups,
       .compiled_matmul_groups = after.compiled_matmul_groups - before.compiled_matmul_groups,
+      .compiled_matmul_add_groups = after.compiled_matmul_add_groups - before.compiled_matmul_add_groups,
       .compiled_add_relu_groups = after.compiled_add_relu_groups - before.compiled_add_relu_groups,
       .create_state_calls = after.create_state_calls - before.create_state_calls,
       .compute_calls = after.compute_calls - before.compute_calls,
@@ -456,6 +465,7 @@ doe::ort_ep::DoeOrtEpDebugCounters CounterDelta(
       .compute_add_calls = after.compute_add_calls - before.compute_add_calls,
       .compute_relu_calls = after.compute_relu_calls - before.compute_relu_calls,
       .compute_matmul_calls = after.compute_matmul_calls - before.compute_matmul_calls,
+      .compute_matmul_add_calls = after.compute_matmul_add_calls - before.compute_matmul_add_calls,
       .compute_add_relu_calls = after.compute_add_relu_calls - before.compute_add_relu_calls,
       .release_state_calls = after.release_state_calls - before.release_state_calls,
   };
@@ -519,6 +529,7 @@ std::string RenderCountersJson(const doe::ort_ep::DoeOrtEpDebugCounters& counter
   json << child_indent << "\"compiledAddGroups\": " << counters.compiled_add_groups << ",\n";
   json << child_indent << "\"compiledReluGroups\": " << counters.compiled_relu_groups << ",\n";
   json << child_indent << "\"compiledMatMulGroups\": " << counters.compiled_matmul_groups << ",\n";
+  json << child_indent << "\"compiledMatMulAddGroups\": " << counters.compiled_matmul_add_groups << ",\n";
   json << child_indent << "\"compiledAddReluGroups\": " << counters.compiled_add_relu_groups << ",\n";
   json << child_indent << "\"createStateCalls\": " << counters.create_state_calls << ",\n";
   json << child_indent << "\"computeCalls\": " << counters.compute_calls << ",\n";
@@ -526,6 +537,7 @@ std::string RenderCountersJson(const doe::ort_ep::DoeOrtEpDebugCounters& counter
   json << child_indent << "\"computeAddCalls\": " << counters.compute_add_calls << ",\n";
   json << child_indent << "\"computeReluCalls\": " << counters.compute_relu_calls << ",\n";
   json << child_indent << "\"computeMatMulCalls\": " << counters.compute_matmul_calls << ",\n";
+  json << child_indent << "\"computeMatMulAddCalls\": " << counters.compute_matmul_add_calls << ",\n";
   json << child_indent << "\"computeAddReluCalls\": " << counters.compute_add_relu_calls << ",\n";
   json << child_indent << "\"releaseStateCalls\": " << counters.release_state_calls << '\n';
   json << indent << '}';
@@ -685,6 +697,17 @@ std::vector<SmokeCaseSpec> BuildSmokeCases() {
           .output_dims = {2, 2},
           .inputs = {{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {7.0f, 8.0f, 9.0f, 10.0f, 11.0f, 12.0f}},
           .expected_output = {58.0f, 64.0f, 139.0f, 154.0f},
+      },
+      SmokeCaseSpec{
+          .case_name = "matmul_add",
+          .model_kind = SmokeModelKind::kMatMulAdd,
+          .input_dims = {{2, 3}, {3, 2}, {2, 2}},
+          .output_dims = {2, 2},
+          .inputs = {
+              {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f},
+              {7.0f, 8.0f, 9.0f, 10.0f, 11.0f, 12.0f},
+              {1.0f, -2.0f, 3.0f, -4.0f}},
+          .expected_output = {59.0f, 62.0f, 142.0f, 150.0f},
       },
       SmokeCaseSpec{
           .case_name = "add_relu",
@@ -1055,6 +1078,85 @@ cleanup:
   return status;
 }
 
+OrtStatus* CreateMatMulAddModel(
+    const OrtApi* api,
+    const OrtModelEditorApi* model_editor_api,
+    const std::vector<int64_t>& lhs_dims,
+    const std::vector<int64_t>& rhs_dims,
+    const std::vector<int64_t>& bias_dims,
+    const std::vector<int64_t>& output_dims,
+    OrtModel** out_model) {
+  OrtModel* model = nullptr;
+  OrtGraph* graph = nullptr;
+  OrtValueInfo* lhs = nullptr;
+  OrtValueInfo* rhs = nullptr;
+  OrtValueInfo* bias = nullptr;
+  OrtValueInfo* output = nullptr;
+  OrtNode* matmul_node = nullptr;
+  OrtNode* add_node = nullptr;
+  OrtStatus* status = CreateModelShell(model_editor_api, &model, &graph);
+  if (status != nullptr) goto cleanup;
+
+  status = CreateFloatValueInfo(api, model_editor_api, "lhs", lhs_dims, &lhs);
+  if (status != nullptr) goto cleanup;
+  status = CreateFloatValueInfo(api, model_editor_api, "rhs", rhs_dims, &rhs);
+  if (status != nullptr) goto cleanup;
+  status = CreateFloatValueInfo(api, model_editor_api, "bias", bias_dims, &bias);
+  if (status != nullptr) goto cleanup;
+  status = CreateFloatValueInfo(api, model_editor_api, "output", output_dims, &output);
+  if (status != nullptr) goto cleanup;
+
+  {
+    OrtValueInfo* inputs[] = {lhs, rhs, bias};
+    status = model_editor_api->SetGraphInputs(graph, inputs, 3);
+    if (status != nullptr) goto cleanup;
+    lhs = nullptr;
+    rhs = nullptr;
+    bias = nullptr;
+  }
+  {
+    OrtValueInfo* outputs[] = {output};
+    status = model_editor_api->SetGraphOutputs(graph, outputs, 1);
+    if (status != nullptr) goto cleanup;
+    output = nullptr;
+  }
+  {
+    const char* const input_names[] = {"lhs", "rhs"};
+    const char* const output_names[] = {"product"};
+    status =
+        model_editor_api->CreateNode("MatMul", "", "matmul0", input_names, 2, output_names, 1, nullptr, 0, &matmul_node);
+    if (status != nullptr) goto cleanup;
+  }
+  status = model_editor_api->AddNodeToGraph(graph, matmul_node);
+  if (status != nullptr) goto cleanup;
+  matmul_node = nullptr;
+  {
+    const char* const input_names[] = {"product", "bias"};
+    const char* const output_names[] = {"output"};
+    status = model_editor_api->CreateNode("Add", "", "add0", input_names, 2, output_names, 1, nullptr, 0, &add_node);
+    if (status != nullptr) goto cleanup;
+  }
+  status = model_editor_api->AddNodeToGraph(graph, add_node);
+  if (status != nullptr) goto cleanup;
+  add_node = nullptr;
+  status = model_editor_api->AddGraphToModel(model, graph);
+  if (status != nullptr) goto cleanup;
+  graph = nullptr;
+  *out_model = model;
+  model = nullptr;
+
+cleanup:
+  if (matmul_node != nullptr) api->ReleaseNode(matmul_node);
+  if (add_node != nullptr) api->ReleaseNode(add_node);
+  if (lhs != nullptr) api->ReleaseValueInfo(lhs);
+  if (rhs != nullptr) api->ReleaseValueInfo(rhs);
+  if (bias != nullptr) api->ReleaseValueInfo(bias);
+  if (output != nullptr) api->ReleaseValueInfo(output);
+  if (graph != nullptr) api->ReleaseGraph(graph);
+  if (model != nullptr) api->ReleaseModel(model);
+  return status;
+}
+
 OrtStatus* CreateSmokeModel(
     const OrtApi* api,
     const OrtModelEditorApi* model_editor_api,
@@ -1069,6 +1171,15 @@ OrtStatus* CreateSmokeModel(
       return CreateReluModel(api, model_editor_api, spec.input_dims[0], spec.output_dims, out_model);
     case SmokeModelKind::kMatMul:
       return CreateMatMulModel(api, model_editor_api, spec.input_dims[0], spec.input_dims[1], spec.output_dims, out_model);
+    case SmokeModelKind::kMatMulAdd:
+      return CreateMatMulAddModel(
+          api,
+          model_editor_api,
+          spec.input_dims[0],
+          spec.input_dims[1],
+          spec.input_dims[2],
+          spec.output_dims,
+          out_model);
     case SmokeModelKind::kAddRelu:
       return CreateAddReluModel(api, model_editor_api, spec.input_dims[0], spec.input_dims[1], spec.output_dims, out_model);
   }
@@ -1184,6 +1295,12 @@ bool ValidateCaseRouting(
     case SmokeModelKind::kMatMul:
       if (delta.claimed_matmul_nodes == 0 || delta.compiled_matmul_groups == 0 || delta.compute_matmul_calls == 0) {
         return fail("MatMul case did not report MatMul-specific claim/compile/compute counters.");
+      }
+      break;
+    case SmokeModelKind::kMatMulAdd:
+      if (delta.claimed_matmul_nodes == 0 || delta.claimed_add_nodes == 0 || delta.compiled_matmul_add_groups == 0 ||
+          delta.compute_matmul_add_calls == 0) {
+        return fail("MatMul->Add case did not report fused MatMul/Add claim/compile/compute counters.");
       }
       break;
     case SmokeModelKind::kAddRelu:
@@ -1492,6 +1609,13 @@ int RunSessionSmoke(const CliOptions& options, SessionSmokeReport* report) {
     report->append_ep_status = CaptureStatus(api, status);
     if (!report->append_ep_status.ok) {
       report->failure_reason = "CreateSessionOptions failed.";
+      goto cleanup;
+    }
+
+    status = api->SetSessionGraphOptimizationLevel(session_options, ORT_DISABLE_ALL);
+    report->append_ep_status = CaptureStatus(api, status);
+    if (!report->append_ep_status.ok) {
+      report->failure_reason = "SetSessionGraphOptimizationLevel failed.";
       goto cleanup;
     }
 
