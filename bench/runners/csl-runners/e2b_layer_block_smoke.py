@@ -443,7 +443,7 @@ def main() -> int:
             "layerIndex": 0,
             "regionName": "transformer_layer_shape",
             "kernelSourcePath": "bench/out/streaming-executor/e2b-layer-block-source/transformer_layer_shape.csl",
-            "kernelSourceSha256": "d37b3615351c17b6371d080af3251d57cc6921cf41e32fc3160e6fe3033d6350",
+            "kernelSourceSha256": "023b391f136de9f5feb65d206b1144c3dfe760d49adfb7a771f409f0c7fb23a4",
             "kernelIsStub": False,
             "combineRule": (
                 "rmsnorm[i] = (ple_rows[i] / sqrt(mean(ple_rows^2) + 1e-6)) * ple_projection[i]; "
