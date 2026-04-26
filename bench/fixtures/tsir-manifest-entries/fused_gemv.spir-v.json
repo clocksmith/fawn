@@ -1,0 +1,20 @@
+{
+  "backend": "spir-v",
+  "compilerVersion": "doe-tsir-bootstrap-2026-04-24",
+  "emitterDigest": "ae06f0d5f41d46d14e096dc5dceda5d71e8761da4ecec2cce6034983b6b45ff0",
+  "exactness": {
+    "algorithmExactInvariants": [
+      "reduction_order",
+      "accum_dtype"
+    ],
+    "class": "algorithm_exact",
+    "toleranceEpsilon": 0,
+    "toleranceMetric": ""
+  },
+  "frontendVersion": "frontend-bootstrap-pipeline-v1",
+  "kernelRef": "doe.tsir.bootstrap.fused_gemv",
+  "rejectionReasons": [],
+  "targetDescriptorCorrectnessHash": "401c8879b3e684854fe5052127aba26f626846fe005df5e144a3d88e4be14ec3",
+  "tsirRealizationDigest": "68b53965a7a9b368cc0657eae7dce7199d12c6bee2f43ce1e47bfdf0fcf51e2b",
+  "tsirSemanticDigest": "4e4f2615efe4534eddd6af24a75345c31b9d87e2c8fedc4cb9900087ee8b0944"
+}
