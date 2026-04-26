@@ -1,0 +1,20 @@
+{
+  "backend": "spir-v",
+  "compilerVersion": "doe-tsir-real-2026-04-24",
+  "emitterDigest": "ae06f0d5f41d46d14e096dc5dceda5d71e8761da4ecec2cce6034983b6b45ff0",
+  "exactness": {
+    "algorithmExactInvariants": [
+      "reduction_order",
+      "accum_dtype"
+    ],
+    "class": "algorithm_exact",
+    "toleranceEpsilon": 0,
+    "toleranceMetric": ""
+  },
+  "frontendVersion": "frontend-real-pipeline-v0",
+  "kernelRef": "doe.tsir.real.fused_gemv",
+  "rejectionReasons": [],
+  "targetDescriptorCorrectnessHash": "401c8879b3e684854fe5052127aba26f626846fe005df5e144a3d88e4be14ec3",
+  "tsirRealizationDigest": "f1f630f2cdb649e87ede33c3478e8975998851317e4dbfb69a73a9bb8b4c3508",
+  "tsirSemanticDigest": "8f74941226076150ca0505ccd1aec253ed265dc5132ae689b87424d904a9d970"
+}

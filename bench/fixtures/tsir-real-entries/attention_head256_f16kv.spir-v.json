@@ -1,0 +1,17 @@
+{
+  "backend": "spir-v",
+  "compilerVersion": "doe-tsir-real-2026-04-24",
+  "emitterDigest": "ae06f0d5f41d46d14e096dc5dceda5d71e8761da4ecec2cce6034983b6b45ff0",
+  "exactness": {
+    "algorithmExactInvariants": [],
+    "class": "tolerance_bounded",
+    "toleranceEpsilon": 1e-05,
+    "toleranceMetric": "per_element_relative_error"
+  },
+  "frontendVersion": "frontend-real-pipeline-v0-preliminary",
+  "kernelRef": "doe.tsir.real.attention_head256_f16kv",
+  "rejectionReasons": [],
+  "targetDescriptorCorrectnessHash": "401c8879b3e684854fe5052127aba26f626846fe005df5e144a3d88e4be14ec3",
+  "tsirRealizationDigest": "704405427de965869330f453e535b959fbaa79729b6cb16b00bb42ae691d69a0",
+  "tsirSemanticDigest": "71243bd0617d8a9bab94b9860f430014b8d733abea50b4131b79369b528ae3dd"
+}

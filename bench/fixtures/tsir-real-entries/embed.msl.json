@@ -1,0 +1,17 @@
+{
+  "backend": "msl",
+  "compilerVersion": "doe-tsir-real-2026-04-24",
+  "emitterDigest": "a377ffe5e665ac2bbb12f41fe87940ad20583e616f5f9e2f1ec7f79e2cbd5145",
+  "exactness": {
+    "algorithmExactInvariants": [],
+    "class": "bit_exact_solo",
+    "toleranceEpsilon": 0,
+    "toleranceMetric": ""
+  },
+  "frontendVersion": "frontend-real-pipeline-v0",
+  "kernelRef": "doe.tsir.real.embed",
+  "rejectionReasons": [],
+  "targetDescriptorCorrectnessHash": "4c9fff2b7ad274f8364cc2d57e68583011948992b865731d15b917c9c08cff2b",
+  "tsirRealizationDigest": "8bee67166401ac989e0b1d6e55026fb73c943d29af3346a70eade4edc7d24f42",
+  "tsirSemanticDigest": "f64a4454bae6b01d180c2b0e48ca653079d79eeaee37e8912a49f71aadf718a3"
+}
