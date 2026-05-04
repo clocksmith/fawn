@@ -27,6 +27,8 @@ layout {
             const c2d_tile_params = c2d.get_params(pe_x, pe_y, .{
                 .x_colors      = .{ @get_color(4),         @get_color(5)         },
                 .x_entrypoints = .{ @get_local_task_id(8), @get_local_task_id(9) },
+                .y_colors      = .{ @get_color(6),         @get_color(7)         },
+                .y_entrypoints = .{ @get_local_task_id(10), @get_local_task_id(11) },
             });
             @set_tile_code(pe_x, pe_y, "pe_program.csl", .{
                 .memcpy_params = memcpy.get_params(pe_x),
