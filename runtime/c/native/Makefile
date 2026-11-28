@@ -838,6 +838,12 @@ $(BUILD)/buffer-zero-init: tests/buffer_zero_init.c tests/consumer.h tests/adapt
 check-buffer-zero-init: $(BUILD)/buffer-zero-init
 	DOE_C_TEST_BACKEND=metal DOE_C_TEST_ADAPTER=physical $(BUILD)/buffer-zero-init
 PHYSICAL_CLIENTS += destroy-memory lazy-texture-init buffer-zero-init
+
+$(BUILD)/metal-snapshot-buffers: tests/metal_snapshot_buffers.c tests/consumer.h tests/adapter_class.h $(NATIVE_LIBRARY)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< -L$(BUILD) -lwebgpu_doe_c -Wl,-rpath,$(abspath $(BUILD)) -o $@
+.PHONY: check-metal-snapshot-buffers
+check-metal-snapshot-buffers: $(BUILD)/metal-snapshot-buffers
+	DOE_C_TEST_BACKEND=metal DOE_C_TEST_ADAPTER=physical $(BUILD)/metal-snapshot-buffers
 endif
 
 # CPU call-ledger boundary; no hardware adapter or Metal GPU execution.

@@ -1281,6 +1281,14 @@ preparation copied next to the declared-writable copy. Both are `make check-snap
 They ran on a software (CPU) Vulkan adapter; the restore reads marks on the host, so
 these are byte counts, not timings, and say nothing about physical GPUs.
 
+`doeNativeSnapshotCloneMetalBuffers` copies a held set of unmapped buffers on
+Metal into distinct handles on the same device. It preserves the size and
+usage, including when the source lacks public `CopySrc` usage. Parent and child
+commands bind their own handles, so they can submit independently. The caller
+holds the application at a completed queue boundary and observes successful
+copy completion before publishing the child. Run `make check-metal-snapshot-buffers`
+on a healthy, authorized Mac for exact readbacks and branch isolation.
+
 ## Physical developer runs and holds
 
 Physical runs require owner authorization and current cooling readiness. Miles is
