@@ -80,6 +80,17 @@ DOE_NATIVE_EXTENSION size_t doeNativeSnapshotGetMarks(void *snapshot, size_t res
 /* Waits for no work: the caller must have observed completion of every
  * submission that used the slot. */
 DOE_NATIVE_EXTENSION void doeNativeSnapshotRelease(void *snapshot);
+
+/* Metal full-copy capture for forked object tables. All sources must belong to
+ * the same live device, be unmapped, and have sizes divisible by four. The
+ * caller holds the source application at a completed queue boundary. On
+ * success, each output owns a distinct buffer with the source size and usage.
+ * Copies run on the existing queue without a CPU wait. The caller must
+ * observe successful queue completion before publishing the child. Outputs
+ * are untouched on refusal or failed submission. The caller retains ownership
+ * of the inputs throughout the call and releases the returned buffers. */
+DOE_NATIVE_EXTENSION uint32_t doeNativeSnapshotCloneMetalBuffers(WGPUDevice device,
+    size_t count, const WGPUBuffer *sources, WGPUBuffer *out);
 #ifdef __cplusplus
 }
 #endif
