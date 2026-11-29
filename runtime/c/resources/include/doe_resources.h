@@ -335,6 +335,12 @@ doe_resource_status doe_resource_bind_group_create_with_features(doe_resource_la
     const doe_resource_binding *bindings, size_t count,
     const doe_resource_binding_limits *limits, const doe_resource_binding_features *features,
     doe_resource_bind_group **out);
+/* Rebuild a held group's original layout and ranges. All buffer bindings must
+ * be in the remap. Samplers are immutable and shared. Texture bindings require
+ * a view remap and are refused here. Output stays untouched on failure. */
+doe_resource_status doe_resource_bind_group_clone_buffers(const doe_resource_bind_group *group,
+    size_t buffer_count, const WGPUBuffer *sources, const WGPUBuffer *clones,
+    doe_resource_bind_group **out);
 void doe_resource_bind_group_retain(doe_resource_bind_group *group);
 void doe_resource_bind_group_release(doe_resource_bind_group *group);
 const doe_resource_binding *doe_resource_bind_group_bindings(const doe_resource_bind_group *group,

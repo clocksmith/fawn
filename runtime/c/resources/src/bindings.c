@@ -459,6 +459,44 @@ doe_resource_status doe_resource_bind_group_create_with_features(doe_resource_la
     return DOE_RESOURCE_OK;
 }
 
+doe_resource_status doe_resource_bind_group_clone_buffers(const doe_resource_bind_group *group,
+    size_t buffer_count, const WGPUBuffer *sources, const WGPUBuffer *clones,
+    doe_resource_bind_group **out)
+{
+    if (!group || !resource_alive(&group->base)) return DOE_RESOURCE_UNAVAILABLE;
+    if (!out || (buffer_count && (!sources || !clones))) return DOE_RESOURCE_INVALID_ARGUMENT;
+    if (!group->count)
+        return doe_resource_bind_group_create_with_features(group->layout, NULL, 0,
+            &group->limits, &group->features, out);
+
+    const size_t size = group->count * sizeof(doe_resource_binding);
+    const size_t alignment = _Alignof(doe_resource_binding);
+    doe_resource_binding *bindings = resource_allocate(&group->base.config, size, alignment);
+    if (!bindings) return DOE_RESOURCE_OUT_OF_MEMORY;
+    doe_resource_status status = DOE_RESOURCE_OK;
+    for (size_t i = 0; i < group->count; i++) {
+        bindings[i] = group->bindings[i];
+        if (bindings[i].kind == DOE_BIND_SAMPLER) continue;
+        if (bindings[i].kind != DOE_BIND_BUFFER) {
+            status = DOE_RESOURCE_UNSUPPORTED;
+            break;
+        }
+        WGPUBuffer source = (WGPUBuffer)bindings[i].resource.buffer.buffer;
+        size_t index = 0;
+        while (index < buffer_count && source != sources[index]) index++;
+        if (index == buffer_count || !clones[index] || clones[index] == source) {
+            status = DOE_RESOURCE_INVALID_ARGUMENT;
+            break;
+        }
+        bindings[i].resource.buffer.buffer = (doe_resource_buffer *)clones[index];
+    }
+    if (status == DOE_RESOURCE_OK)
+        status = doe_resource_bind_group_create_with_features(group->layout, bindings, group->count,
+            &group->limits, &group->features, out);
+    resource_free(&group->base.config, bindings, size, alignment);
+    return status;
+}
+
 void doe_resource_bind_group_retain(doe_resource_bind_group *group)
 {
     if (group) resource_retain(&group->base);
