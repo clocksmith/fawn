@@ -2,21 +2,13 @@
 #include "consumer.h"
 #include "doe_native_snapshot.h"
 
-enum { BUFFER_COUNT = 3, WORD_COUNT = 4 };
+enum { BUFFER_COUNT = 3, WORD_COUNT = 4, BIND_OFFSET = 256,
+    BUFFER_BYTES = WORD_COUNT * sizeof(uint32_t) };
 
-static void verify(state *s, WGPUComputePipeline reader, const WGPUBuffer *buffers,
+static void verify(state *s, WGPUComputePipeline reader, WGPUBindGroup bindings, WGPUBuffer output,
     uint32_t expected[BUFFER_COUNT][WORD_COUNT])
 {
-    WGPUBuffer output = buffer(s, BUFFER_COUNT * WORD_COUNT * sizeof(uint32_t),
-        WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
     WGPUBuffer readback = buffer(s, wgpuBufferGetSize(output), WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead);
-    WGPUBindGroupEntry entries[] = {
-        {.binding=0,.buffer=buffers[0],.size=WGPU_WHOLE_SIZE},
-        {.binding=1,.buffer=buffers[1],.size=WGPU_WHOLE_SIZE},
-        {.binding=2,.buffer=buffers[2],.size=WGPU_WHOLE_SIZE},
-        {.binding=3,.buffer=output,.size=WGPU_WHOLE_SIZE}
-    };
-    WGPUBindGroup bindings = group(s, reader, entries, sizeof(entries) / sizeof(entries[0]));
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
     dispatch(encoder, reader, bindings);
     wgpuCommandEncoderCopyBufferToBuffer(encoder, output, 0, readback, 0, wgpuBufferGetSize(output));
@@ -24,9 +16,7 @@ static void verify(state *s, WGPUComputePipeline reader, const WGPUBuffer *buffe
     const size_t size = BUFFER_COUNT * sizeof(expected[0]);
     assert(!memcmp(map(s, readback, size), expected, size));
     wgpuBufferUnmap(readback);
-    wgpuBindGroupRelease(bindings);
     wgpuBufferRelease(readback);
-    wgpuBufferRelease(output);
     work_done(s);
 }
 
@@ -38,6 +28,65 @@ static void refuse(state *s, WGPUBuffer live, WGPUBuffer bad)
     assert(out[0] == live && out[1] == live);
 }
 
+static void refuse_texture(state *s, WGPUBuffer source)
+{
+    WGPUTexture image = texture(s, WGPUTextureFormat_RGBA8Unorm, WGPUTextureUsage_TextureBinding, 1);
+    WGPUTextureView view = wgpuTextureCreateView(image, NULL);
+    assert(view);
+    WGPUComputePipeline sampler = pipeline(s,
+        "@group(0) @binding(0) var image: texture_2d<f32>;"
+        "@group(0) @binding(1) var<storage,read_write> out: array<u32>;"
+        "@compute @workgroup_size(1) fn main() { out[0] = bitcast<u32>(textureLoad(image, vec2i(0,0), 0).x); }");
+    const WGPUBindGroupEntry entries[] = {
+        {.binding=0,.textureView=view},
+        {.binding=1,.buffer=source,.size=WGPU_WHOLE_SIZE}
+    };
+    WGPUBindGroup parent = group(s, sampler, entries, 2);
+    const DoeNativeMetalBufferGraph graph = {.bufferCount=1,.buffers=&source,.groupCount=1,.groups=&parent};
+    WGPUBuffer cloned = source;
+    WGPUBindGroup branch = parent;
+    assert(!doeNativeSnapshotCloneMetalBufferGraph(s->device, &graph, &cloned, &branch));
+    assert(cloned == source && branch == parent);
+    wgpuBindGroupRelease(parent);
+    wgpuComputePipelineRelease(sampler);
+    wgpuTextureViewRelease(view);
+    wgpuTextureRelease(image);
+}
+
+static WGPUComputePipeline writer(state *s, WGPUBindGroupLayout layout)
+{
+    WGPUPipelineLayout pipeline_layout = wgpuDeviceCreatePipelineLayout(s->device,
+        &(WGPUPipelineLayoutDescriptor){.bindGroupLayoutCount=1,.bindGroupLayouts=&layout});
+    assert(pipeline_layout);
+    WGPUShaderSourceWGSL wgsl = {
+        .chain={.sType=WGPUSType_ShaderSourceWGSL},
+        .code={"@group(0) @binding(0) var<storage,read_write> values: array<u32>;"
+            "@compute @workgroup_size(4) fn main(@builtin(local_invocation_index) i:u32) { values[i] += 10u; }",WGPU_STRLEN}
+    };
+    WGPUShaderModule module = wgpuDeviceCreateShaderModule(s->device,
+        &(WGPUShaderModuleDescriptor){.nextInChain=&wgsl.chain});
+    assert(module);
+    WGPUComputePipeline result = wgpuDeviceCreateComputePipeline(s->device,
+        &(WGPUComputePipelineDescriptor){.layout=pipeline_layout,.compute={.module=module,.entryPoint={"main",WGPU_STRLEN}}});
+    assert(result);
+    wgpuShaderModuleRelease(module);
+    wgpuPipelineLayoutRelease(pipeline_layout);
+    return result;
+}
+
+static void advance(state *s, WGPUComputePipeline pipeline, WGPUBindGroup bindings)
+{
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
+    WGPUComputePassEncoder pass = wgpuCommandEncoderBeginComputePass(encoder, NULL);
+    const uint32_t dynamic = BIND_OFFSET;
+    wgpuComputePassEncoderSetPipeline(pass, pipeline);
+    wgpuComputePassEncoderSetBindGroup(pass, 0, bindings, 1, &dynamic);
+    wgpuComputePassEncoderDispatchWorkgroups(pass, 1, 1, 1);
+    wgpuComputePassEncoderEnd(pass);
+    wgpuComputePassEncoderRelease(pass);
+    submit(s, encoder);
+}
+
 int main(void)
 {
     consumer_line_output();
@@ -47,11 +96,11 @@ int main(void)
     uint32_t original[BUFFER_COUNT][WORD_COUNT] = {{1, 2, 3, 4}, {5, 6, 7, 8}, {9, 10, 11, 12}};
     uint32_t child[BUFFER_COUNT][WORD_COUNT];
     memcpy(child, original, sizeof(child));
-    WGPUBuffer sources[BUFFER_COUNT];
-    WGPUBuffer clones[BUFFER_COUNT] = {0};
+    WGPUBuffer sources[BUFFER_COUNT + 2];
+    WGPUBuffer clones[BUFFER_COUNT + 2] = {0};
     for (size_t i = 0; i < BUFFER_COUNT; ++i) {
-        sources[i] = buffer(&s, sizeof(original[i]), usage);
-        wgpuQueueWriteBuffer(s.queue, sources[i], 0, original[i], sizeof(original[i]));
+        sources[i] = buffer(&s, BIND_OFFSET + BUFFER_BYTES, usage);
+        wgpuQueueWriteBuffer(s.queue, sources[i], BIND_OFFSET, original[i], BUFFER_BYTES);
     }
     WGPUBufferDescriptor mapped_descriptor = {.size=16,.usage=usage,.mappedAtCreation=WGPU_TRUE};
     WGPUBuffer mapped_source = wgpuDeviceCreateBuffer(s.device, &mapped_descriptor);
@@ -65,14 +114,15 @@ int main(void)
     wgpuBufferRelease(destroyed);
     refuse(&s, sources[0], NULL);
     work_done(&s);
+    refuse_texture(&s, sources[0]);
 
-    assert(doeNativeSnapshotCloneMetalBuffers(s.device, BUFFER_COUNT, sources, clones));
+    WGPUBuffer duplicate[] = {sources[0], sources[0]};
+    WGPUBuffer legacy_clones[2] = {0};
+    assert(doeNativeSnapshotCloneMetalBuffers(s.device, 2, duplicate, legacy_clones));
+    assert(legacy_clones[0] != legacy_clones[1]);
     work_done(&s);
-    for (size_t i = 0; i < BUFFER_COUNT; ++i) {
-        assert(clones[i] && clones[i] != sources[i]);
-        assert(wgpuBufferGetSize(clones[i]) == sizeof(original[i]));
-        assert(wgpuBufferGetUsage(clones[i]) == usage);
-    }
+    wgpuBufferRelease(legacy_clones[0]);
+    wgpuBufferRelease(legacy_clones[1]);
 
     WGPUComputePipeline reader = pipeline(&s,
         "@group(0) @binding(0) var<storage,read> a: array<u32>;"
@@ -81,34 +131,78 @@ int main(void)
         "@group(0) @binding(3) var<storage,read_write> out: array<u32>;"
         "@compute @workgroup_size(4) fn main(@builtin(local_invocation_index) i:u32) {"
         "out[i] = a[i]; out[4u+i] = b[i]; out[8u+i] = c[i]; }");
-    verify(&s, reader, sources, original);
-    verify(&s, reader, clones, child);
+    const size_t count = sizeof(sources) / sizeof(sources[0]);
+    const size_t output = BUFFER_COUNT;
+    sources[output] = buffer(&s, BUFFER_COUNT * BUFFER_BYTES, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
+    sources[count - 1] = sources[0];
+    wgpuBufferAddRef(sources[count - 1]);
+    WGPUBindGroupEntry read_entries[] = {
+        {.binding=0,.buffer=sources[0],.offset=BIND_OFFSET,.size=BUFFER_BYTES},
+        {.binding=1,.buffer=sources[1],.offset=BIND_OFFSET,.size=BUFFER_BYTES},
+        {.binding=2,.buffer=sources[2],.offset=BIND_OFFSET,.size=BUFFER_BYTES},
+        {.binding=3,.buffer=sources[output],.size=WGPU_WHOLE_SIZE}
+    };
+    WGPUBindGroupLayoutEntry storage = {.binding=0,.visibility=WGPUShaderStage_Compute,
+        .buffer={.type=WGPUBufferBindingType_Storage,.hasDynamicOffset=WGPU_TRUE,.minBindingSize=BUFFER_BYTES}};
+    WGPUBindGroupLayout write_layout = wgpuDeviceCreateBindGroupLayout(s.device,
+        &(WGPUBindGroupLayoutDescriptor){.entryCount=1,.entries=&storage});
+    assert(write_layout);
+    WGPUComputePipeline update = writer(&s, write_layout);
+    const WGPUBindGroupEntry write_entry = {.binding=0,.buffer=sources[0],.size=BUFFER_BYTES};
+    WGPUBindGroup parent[] = {
+        wgpuDeviceCreateBindGroup(s.device,
+            &(WGPUBindGroupDescriptor){.layout=write_layout,.entryCount=1,.entries=&write_entry}),
+        group(&s, reader, read_entries, sizeof(read_entries) / sizeof(read_entries[0]))
+    };
+    assert(parent[0] && parent[1]);
+    wgpuBindGroupLayoutRelease(write_layout);
+    WGPUBindGroup branch[] = {parent[0], parent[1]};
+    verify(&s, reader, parent[1], sources[output], original);
 
-    WGPUComputePipeline update = pipeline(&s,
-        "@group(0) @binding(0) var<storage,read_write> values: array<u32>;"
-        "@compute @workgroup_size(4) fn main(@builtin(local_invocation_index) i:u32) { values[i] += 10u; }");
-    WGPUBindGroupEntry entry = {.binding=0,.buffer=clones[0],.size=WGPU_WHOLE_SIZE};
-    WGPUBindGroup binding = group(&s, update, &entry, 1);
-    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s.device, NULL);
-    dispatch(encoder, update, binding);
-    submit(&s, encoder);
+    // Let the first group rebuild, then make the second group refuse a missing
+    // dependency. The caller must not see a partially rebuilt graph.
+    DoeNativeMetalBufferGraph graph = {.bufferCount=1,.buffers=sources,.groupCount=2,.groups=parent};
+    clones[0] = sources[0];
+    assert(!doeNativeSnapshotCloneMetalBufferGraph(s.device, &graph, clones, branch));
+    assert(clones[0] == sources[0] && !clones[1] && branch[0] == parent[0] && branch[1] == parent[1]);
+    graph.bufferCount = count;
+    assert(doeNativeSnapshotCloneMetalBufferGraph(s.device, &graph, clones, branch));
+    work_done(&s);
+    for (size_t i = 0; i < count; ++i) {
+        assert(clones[i] && clones[i] != sources[i]);
+        assert(wgpuBufferGetSize(clones[i]) == wgpuBufferGetSize(sources[i]));
+        assert(wgpuBufferGetUsage(clones[i]) == wgpuBufferGetUsage(sources[i]));
+    }
+    assert(clones[count - 1] == clones[0]);
+    assert(branch[0] != parent[0] && branch[1] != parent[1]);
+    wgpuBufferRelease(clones[count - 1]);
+    clones[count - 1] = NULL;
+
+    verify(&s, reader, branch[1], clones[output], child);
+    advance(&s, update, branch[0]);
     for (size_t i = 0; i < WORD_COUNT; ++i) child[0][i] += 10;
-    verify(&s, reader, clones, child);
-    verify(&s, reader, sources, original);
+    verify(&s, reader, parent[1], sources[output], original);
+    verify(&s, reader, branch[1], clones[output], child);
 
+    advance(&s, update, parent[0]);
+    for (size_t i = 0; i < WORD_COUNT; ++i) original[0][i] += 10;
     original[1][0] = 42;
-    wgpuQueueWriteBuffer(s.queue, sources[1], 0, original[1], sizeof(original[1][0]));
-    verify(&s, reader, sources, original);
-    verify(&s, reader, clones, child);
-    wgpuBindGroupRelease(binding);
+    wgpuQueueWriteBuffer(s.queue, sources[1], BIND_OFFSET, original[1], sizeof(original[1][0]));
+    verify(&s, reader, parent[1], sources[output], original);
+    verify(&s, reader, branch[1], clones[output], child);
+
+    wgpuBindGroupRelease(parent[0]);
+    wgpuBindGroupRelease(parent[1]);
+    wgpuBindGroupRelease(branch[0]);
+    wgpuBindGroupRelease(branch[1]);
     wgpuComputePipelineRelease(update);
     wgpuComputePipelineRelease(reader);
-    for (size_t i = 0; i < BUFFER_COUNT; ++i) {
+    for (size_t i = 0; i < count; ++i) {
         wgpuBufferRelease(sources[i]);
         wgpuBufferRelease(clones[i]);
     }
     consumer_finish(&s);
-    printf("PASS Metal buffer capture: exact GPU readback, independent source and child writes, atomic refusal %s\n",
+    printf("PASS Metal capture: rebuilt bind groups, dynamic offsets, buffer aliases, independent writes and atomic refusal %s\n",
         adapter_class_scope());
     return 0;
 }

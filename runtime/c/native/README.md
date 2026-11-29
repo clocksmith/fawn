@@ -1286,8 +1286,16 @@ Metal into distinct handles on the same device. It preserves the size and
 usage, including when the source lacks public `CopySrc` usage. Parent and child
 commands bind their own handles, so they can submit independently. The caller
 holds the application at a completed queue boundary and observes successful
-copy completion before publishing the child. Run `make check-metal-snapshot-buffers`
-on a healthy, authorized Mac for exact readbacks and branch isolation.
+copy completion before publishing the child.
+
+`doeNativeSnapshotCloneMetalBufferGraph` also rebuilds existing bind groups
+against the private buffers. It retains automatic layout identity, binding
+ranges and dynamic offsets, and preserves repeated references to the same
+source buffer. An incomplete graph or a texture binding refuses the whole
+capture before submission. The browser still owns the child object table and
+publishes it after observing queue completion. Run
+`make check-metal-snapshot-buffers` on a healthy, authorized Mac for exact
+readbacks through the original pipelines and branch isolation.
 
 ## Physical developer runs and holds
 

@@ -91,6 +91,24 @@ DOE_NATIVE_EXTENSION void doeNativeSnapshotRelease(void *snapshot);
  * of the inputs throughout the call and releases the returned buffers. */
 DOE_NATIVE_EXTENSION uint32_t doeNativeSnapshotCloneMetalBuffers(WGPUDevice device,
     size_t count, const WGPUBuffer *sources, WGPUBuffer *out);
+
+/* Copy buffers and rebuild dependent bind groups in one held Metal capture.
+ * Every bound buffer must appear in buffers. Repeated buffer handles are
+ * represented by the same clone with one reference per output. Bindings keep
+ * their layout identity, offsets and ranges. Samplers may be shared. Texture
+ * views and external textures are refused by this buffer-only capture. */
+typedef struct DoeNativeMetalBufferGraph {
+    size_t bufferCount;
+    const WGPUBuffer *buffers;
+    size_t groupCount;
+    const WGPUBindGroup *groups;
+} DoeNativeMetalBufferGraph;
+/* Child outputs are untouched on refusal. On success the caller owns both
+ * arrays' handles and must observe successful queue completion before use.
+ * Caller keeps all input objects live and holds the source application as
+ * for doeNativeSnapshotCloneMetalBuffers. */
+DOE_NATIVE_EXTENSION uint32_t doeNativeSnapshotCloneMetalBufferGraph(WGPUDevice device,
+    const DoeNativeMetalBufferGraph *graph, WGPUBuffer *childBuffers, WGPUBindGroup *childGroups);
 #ifdef __cplusplus
 }
 #endif
