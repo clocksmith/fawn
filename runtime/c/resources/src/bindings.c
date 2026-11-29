@@ -459,12 +459,12 @@ doe_resource_status doe_resource_bind_group_create_with_features(doe_resource_la
     return DOE_RESOURCE_OK;
 }
 
-doe_resource_status doe_resource_bind_group_clone_buffers(const doe_resource_bind_group *group,
-    size_t buffer_count, const WGPUBuffer *sources, const WGPUBuffer *clones,
-    doe_resource_bind_group **out)
+doe_resource_status doe_resource_bind_group_clone(const doe_resource_bind_group *group,
+    const doe_resource_binding_remap *remap, doe_resource_bind_group **out)
 {
     if (!group || !resource_alive(&group->base)) return DOE_RESOURCE_UNAVAILABLE;
-    if (!out || (buffer_count && (!sources || !clones))) return DOE_RESOURCE_INVALID_ARGUMENT;
+    if (!out || !remap || (remap->buffer_count && (!remap->sources || !remap->clones)) ||
+        (remap->view_count && (!remap->views || !remap->cloned_views))) return DOE_RESOURCE_INVALID_ARGUMENT;
     if (!group->count)
         return doe_resource_bind_group_create_with_features(group->layout, NULL, 0,
             &group->limits, &group->features, out);
@@ -477,18 +477,27 @@ doe_resource_status doe_resource_bind_group_clone_buffers(const doe_resource_bin
     for (size_t i = 0; i < group->count; i++) {
         bindings[i] = group->bindings[i];
         if (bindings[i].kind == DOE_BIND_SAMPLER) continue;
-        if (bindings[i].kind != DOE_BIND_BUFFER) {
+        size_t index = 0;
+        if (bindings[i].kind == DOE_BIND_BUFFER) {
+            WGPUBuffer source = (WGPUBuffer)bindings[i].resource.buffer.buffer;
+            while (index < remap->buffer_count && source != remap->sources[index]) index++;
+            if (index < remap->buffer_count && remap->clones[index] && remap->clones[index] != source) {
+                bindings[i].resource.buffer.buffer = (doe_resource_buffer *)remap->clones[index];
+                continue;
+            }
+        } else if (bindings[i].kind == DOE_BIND_TEXTURE || bindings[i].kind == DOE_BIND_STORAGE_TEXTURE) {
+            WGPUTextureView source = (WGPUTextureView)bindings[i].resource.view;
+            while (index < remap->view_count && source != remap->views[index]) index++;
+            if (index < remap->view_count && remap->cloned_views[index] && remap->cloned_views[index] != source) {
+                bindings[i].resource.view = (doe_resource_view *)remap->cloned_views[index];
+                continue;
+            }
+        } else {
             status = DOE_RESOURCE_UNSUPPORTED;
             break;
         }
-        WGPUBuffer source = (WGPUBuffer)bindings[i].resource.buffer.buffer;
-        size_t index = 0;
-        while (index < buffer_count && source != sources[index]) index++;
-        if (index == buffer_count || !clones[index] || clones[index] == source) {
-            status = DOE_RESOURCE_INVALID_ARGUMENT;
-            break;
-        }
-        bindings[i].resource.buffer.buffer = (doe_resource_buffer *)clones[index];
+        status = DOE_RESOURCE_INVALID_ARGUMENT;
+        break;
     }
     if (status == DOE_RESOURCE_OK)
         status = doe_resource_bind_group_create_with_features(group->layout, bindings, group->count,

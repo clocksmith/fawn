@@ -199,7 +199,8 @@ static bool overlaps(doe_mtl_texture_region a, doe_mtl_texture_region b) {
 
 static doe_mtl_status copy_texture(doe_mtl_commands *commands,
     doe_mtl_texture *source, doe_mtl_texture_region source_region,
-    doe_mtl_texture *destination, doe_mtl_texture_region destination_region, bool prepare, doe_mtl_error *error) {
+    doe_mtl_texture *destination, doe_mtl_texture_region destination_region, bool prepare,
+    bool private_copy, doe_mtl_error *error) {
     doe_mtl_status status = doe_mtl_recording(commands, error);
     doe_mtl_texture_use *source_use, *destination_use;
     doe_mtl_native_texture_copy from = {0}, to = {0};
@@ -207,8 +208,8 @@ static doe_mtl_status copy_texture(doe_mtl_commands *commands,
     doe_mtl_error detail = {0};
     bool full = false, initialize_source = false, initialize_destination = false;
     if (status != DOE_MTL_OK) return status;
-    status = doe_mtl_texture_preflight(commands, source, DOE_MTL_TEXTURE_COPY_SRC);
-    if (status == DOE_MTL_OK) status = doe_mtl_texture_preflight(commands, destination, DOE_MTL_TEXTURE_COPY_DST);
+    status = doe_mtl_texture_preflight(commands, source, private_copy ? 0 : DOE_MTL_TEXTURE_COPY_SRC);
+    if (status == DOE_MTL_OK) status = doe_mtl_texture_preflight(commands, destination, private_copy ? 0 : DOE_MTL_TEXTURE_COPY_DST);
     if (status == DOE_MTL_OK) status = doe_mtl_texture_region_check(source, source_region, &full);
     if (status == DOE_MTL_OK && (source->format.depth || source->format.stencil || source->desc.sample_count > 1) && !full)
         status = DOE_MTL_UNSUPPORTED;
@@ -264,10 +265,39 @@ doe_mtl_status doe_mtl_commands_read_texture_aspect_prepared(doe_mtl_commands *c
 doe_mtl_status doe_mtl_commands_copy_texture(doe_mtl_commands *commands,
     doe_mtl_texture *source, doe_mtl_texture_region source_region,
     doe_mtl_texture *destination, doe_mtl_texture_region destination_region, doe_mtl_error *error) {
-    return copy_texture(commands, source, source_region, destination, destination_region, false, error);
+    return copy_texture(commands, source, source_region, destination, destination_region, false, false, error);
 }
 doe_mtl_status doe_mtl_commands_copy_texture_prepared(doe_mtl_commands *commands,
     doe_mtl_texture *source, doe_mtl_texture_region source_region,
     doe_mtl_texture *destination, doe_mtl_texture_region destination_region, doe_mtl_error *error) {
-    return copy_texture(commands, source, source_region, destination, destination_region, true, error);
+    return copy_texture(commands, source, source_region, destination, destination_region, true, false, error);
+}
+
+doe_mtl_status doe_mtl_commands_clone_texture(doe_mtl_commands *commands, doe_mtl_texture *source,
+    doe_mtl_texture *destination, doe_mtl_error *error) {
+    doe_mtl_status status = doe_mtl_recording(commands, error);
+    if (status == DOE_MTL_OK) status = doe_mtl_texture_preflight(commands, source, 0);
+    if (status == DOE_MTL_OK) status = doe_mtl_texture_preflight(commands, destination, 0);
+    if (status == DOE_MTL_OK && (source == destination ||
+        !(destination->desc.usage & DOE_MTL_TEXTURE_RENDER_TARGET) ||
+        (source->desc.type != DOE_MTL_TEXTURE_2D && source->desc.type != DOE_MTL_TEXTURE_2D_ARRAY) ||
+        (source->format.depth && source->format.stencil) ||
+        source->desc.type != destination->desc.type || source->desc.format != destination->desc.format ||
+        source->desc.width != destination->desc.width || source->desc.height != destination->desc.height ||
+        source->desc.mip_levels != destination->desc.mip_levels ||
+        source->desc.depth_or_layers != destination->desc.depth_or_layers)) status = DOE_MTL_UNSUPPORTED;
+    if (status != DOE_MTL_OK) return doe_mtl_poison(commands, status, "texture clone validation", error);
+    for (uint32_t mip = 0; mip < source->desc.mip_levels; mip++) {
+        for (uint32_t layer = 0; layer < source->desc.depth_or_layers; layer++) {
+            const doe_mtl_texture_region region = {.mip=mip,.z=layer,
+                .width=doe_mtl_mip_extent(source->desc.width, mip),
+                .height=doe_mtl_mip_extent(source->desc.height, mip),.depth_or_layers=1};
+            /* Uninitialized subresources stay logically zero in the fresh
+             * destination. Never clear the parent to read physical bytes. */
+            if (!doe_mtl_texture_region_initialized(commands, source, region)) continue;
+            status = copy_texture(commands, source, region, destination, region, false, true, error);
+            if (status != DOE_MTL_OK) return status;
+        }
+    }
+    return DOE_MTL_OK;
 }

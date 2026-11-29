@@ -53,6 +53,182 @@ static void refuse_texture(state *s, WGPUBuffer source)
     wgpuTextureRelease(image);
 }
 
+static void write_texel(state *s, WGPUTexture texture, uint8_t red)
+{
+    const uint8_t pixels[] = {red, 0, 0, 255};
+    const WGPUTexelCopyTextureInfo to = {.texture=texture,.mipLevel=1,.origin={0,0,1},
+        .aspect=WGPUTextureAspect_All};
+    const WGPUTexelCopyBufferLayout layout = {.bytesPerRow=4,.rowsPerImage=1};
+    const WGPUExtent3D extent = {1,1,1};
+    wgpuQueueWriteTexture(s->queue, &to, pixels, sizeof(pixels), &layout, &extent);
+    work_done(s);
+}
+
+static void verify_texels(state *s, WGPUComputePipeline reader, WGPUBindGroup bindings,
+    WGPUBuffer output, uint32_t red)
+{
+    WGPUBuffer readback = buffer(s, 8, WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead);
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
+    dispatch(encoder, reader, bindings);
+    wgpuCommandEncoderCopyBufferToBuffer(encoder, output, 0, readback, 0, 8);
+    submit(s, encoder);
+    const uint32_t *words = map(s, readback, 8);
+    assert(words[0] == red && words[1] == 0);
+    wgpuBufferUnmap(readback);
+    wgpuBufferRelease(readback);
+    work_done(s);
+}
+
+static void refuse_staged_zero_format(state *s)
+{
+    WGPUTexture image = texture(s, WGPUTextureFormat_RGB9E5Ufloat, WGPUTextureUsage_TextureBinding, 1);
+    work_done(s);
+    WGPUTexture child_texture = image;
+    const DoeNativeMetalGraph graph = {.textureCount=1,.textures=&image};
+    const DoeNativeMetalGraphOutput child = {.textures=&child_texture};
+    assert(!doeNativeSnapshotCloneMetalGraph(s->device, &graph, &child));
+    assert(child_texture == image);
+    wgpuTextureRelease(image);
+}
+
+static void texture_graph(state *s)
+{
+    const WGPUTextureDescriptor descriptor = {.dimension=WGPUTextureDimension_2D,.size={2,2,2},
+        .format=WGPUTextureFormat_RGBA8Unorm,.mipLevelCount=2,.sampleCount=1,
+        .usage=WGPUTextureUsage_CopyDst | WGPUTextureUsage_TextureBinding | WGPUTextureUsage_StorageBinding};
+    WGPUTexture image = wgpuDeviceCreateTexture(s->device, &descriptor);
+    assert(image);
+    WGPUTextureViewDescriptor slice = {.dimension=WGPUTextureViewDimension_2D,
+        .baseMipLevel=1,.mipLevelCount=1,.baseArrayLayer=1,.arrayLayerCount=1};
+    WGPUTextureView active = wgpuTextureCreateView(image, &slice);
+    slice.baseArrayLayer = 0;
+    WGPUTextureView untouched = wgpuTextureCreateView(image, &slice);
+    assert(active && untouched);
+    WGPUTexture sources[] = {image, image};
+    WGPUTextureView views[] = {active, untouched, active};
+    WGPUTexture clones[2] = {0};
+    WGPUTextureView cloned_views[3] = {0};
+
+    WGPUComputePipeline reader = pipeline(s,
+        "@group(0) @binding(0) var source_tex: texture_2d<f32>;"
+        "@group(0) @binding(1) var zero_tex: texture_2d<f32>;"
+        "@group(0) @binding(2) var<storage,read_write> out: array<u32>;"
+        "@compute @workgroup_size(1) fn main() {"
+        "out[0] = u32(round(textureLoad(source_tex,vec2i(0),0).r*255.0));"
+        "out[1] = u32(round(textureLoad(zero_tex,vec2i(0),0).r*255.0)); }");
+    WGPUBuffer out = buffer(s, 8, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
+    WGPUBindGroup parent = group(s, reader, (WGPUBindGroupEntry[]){
+        {.binding=0,.textureView=active},{.binding=1,.textureView=untouched},
+        {.binding=2,.buffer=out,.size=WGPU_WHOLE_SIZE}}, 3);
+    WGPUComputePipeline paint = pipeline(s,
+        "@group(0) @binding(0) var target_tex: texture_storage_2d<rgba8unorm,write>;"
+        "@compute @workgroup_size(1) fn main() { textureStore(target_tex,vec2i(0),vec4f(0.2,0.0,0.0,1.0)); }");
+    WGPUBindGroup paint_parent = group(s, paint, (WGPUBindGroupEntry[]){
+        {.binding=0,.textureView=active}}, 1);
+    WGPUBindGroup sources_groups[] = {parent, paint_parent};
+    write_texel(s, image, 23);
+
+    WGPUBuffer child_buffer = out;
+    WGPUBindGroup child_groups[] = {parent, paint_parent};
+    DoeNativeMetalGraph graph = {
+        .bufferGraph={.bufferCount=1,.buffers=&out,.groupCount=2,.groups=sources_groups},
+        .textureCount=2,.textures=sources,.viewCount=1,.views=views};
+    const DoeNativeMetalGraphOutput child = {.buffers=&child_buffer,.groups=child_groups,
+        .textures=clones,.views=cloned_views};
+    assert(!doeNativeSnapshotCloneMetalGraph(s->device, &graph, &child));
+    assert(child_buffer == out && child_groups[0] == parent && child_groups[1] == paint_parent);
+    assert(!clones[0] && !cloned_views[0]);
+    graph.viewCount = 3;
+    assert(doeNativeSnapshotCloneMetalGraph(s->device, &graph, &child));
+    work_done(s);
+    assert(wgpuTextureGetUsage(clones[0]) == descriptor.usage);
+    assert(clones[0] && clones[0] != image && clones[0] == clones[1]);
+    assert(cloned_views[0] && cloned_views[0] != active && cloned_views[0] == cloned_views[2]);
+
+    verify_texels(s, reader, child_groups[0], child_buffer, 23);
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
+    dispatch(encoder, paint, child_groups[1]);
+    submit(s, encoder);
+    verify_texels(s, reader, parent, out, 23);
+    verify_texels(s, reader, child_groups[0], child_buffer, 51);
+    write_texel(s, image, 88);
+    verify_texels(s, reader, parent, out, 88);
+    verify_texels(s, reader, child_groups[0], child_buffer, 51);
+
+    wgpuBindGroupRelease(child_groups[1]);
+    wgpuBindGroupRelease(child_groups[0]);
+    wgpuBindGroupRelease(paint_parent);
+    wgpuComputePipelineRelease(paint);
+    wgpuBindGroupRelease(parent);
+    for (size_t i = 0; i < 3; i++) wgpuTextureViewRelease(cloned_views[i]);
+    for (size_t i = 0; i < 2; i++) wgpuTextureRelease(clones[i]);
+    wgpuBufferRelease(child_buffer);
+    wgpuBufferRelease(out);
+    wgpuComputePipelineRelease(reader);
+    wgpuTextureViewRelease(untouched);
+    wgpuTextureViewRelease(active);
+    wgpuTextureRelease(image);
+}
+
+static void clear_depth(state *s, WGPUTextureView view, float value)
+{
+    const WGPURenderPassDepthStencilAttachment attachment = {.view=view,
+        .depthClearValue=value,.depthLoadOp=WGPULoadOp_Clear,.depthStoreOp=WGPUStoreOp_Store};
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
+    WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder,
+        &(WGPURenderPassDescriptor){.depthStencilAttachment=&attachment});
+    assert(pass);
+    wgpuRenderPassEncoderEnd(pass);
+    wgpuRenderPassEncoderRelease(pass);
+    submit(s, encoder);
+    work_done(s);
+}
+
+static void depth_graph(state *s)
+{
+    WGPUTexture image = texture(s, WGPUTextureFormat_Depth32Float,
+        WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding, 1);
+    WGPUTextureView view = wgpuTextureCreateView(image, NULL);
+    assert(view);
+    WGPUComputePipeline reader = pipeline(s,
+        "@group(0) @binding(0) var z_tex: texture_depth_2d;"
+        "@group(0) @binding(1) var<storage,read_write> out: array<u32>;"
+        "@compute @workgroup_size(1) fn main() { out[0] = u32(textureLoad(z_tex,vec2i(0),0)*4.0); out[1]=0u; }");
+    WGPUBuffer out = buffer(s, 8, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
+    WGPUBindGroup parent = group(s, reader, (WGPUBindGroupEntry[]){
+        {.binding=0,.textureView=view},{.binding=1,.buffer=out,.size=WGPU_WHOLE_SIZE}}, 2);
+    clear_depth(s, view, 0.25f);
+
+    WGPUTexture copy = NULL;
+    WGPUTextureView child_view = NULL;
+    WGPUBuffer child_buffer = NULL;
+    WGPUBindGroup child_group = NULL;
+    const DoeNativeMetalGraph graph = {
+        .bufferGraph={.bufferCount=1,.buffers=&out,.groupCount=1,.groups=&parent},
+        .textureCount=1,.textures=&image,.viewCount=1,.views=&view};
+    const DoeNativeMetalGraphOutput child = {.buffers=&child_buffer,.groups=&child_group,
+        .textures=&copy,.views=&child_view};
+    assert(doeNativeSnapshotCloneMetalGraph(s->device, &graph, &child));
+    work_done(s);
+    verify_texels(s, reader, child_group, child_buffer, 1);
+    clear_depth(s, child_view, 0.5f);
+    verify_texels(s, reader, parent, out, 1);
+    verify_texels(s, reader, child_group, child_buffer, 2);
+    clear_depth(s, view, 0.75f);
+    verify_texels(s, reader, parent, out, 3);
+    verify_texels(s, reader, child_group, child_buffer, 2);
+
+    wgpuBindGroupRelease(child_group);
+    wgpuBindGroupRelease(parent);
+    wgpuBufferRelease(child_buffer);
+    wgpuBufferRelease(out);
+    wgpuComputePipelineRelease(reader);
+    wgpuTextureViewRelease(child_view);
+    wgpuTextureViewRelease(view);
+    wgpuTextureRelease(copy);
+    wgpuTextureRelease(image);
+}
+
 static WGPUComputePipeline writer(state *s, WGPUBindGroupLayout layout)
 {
     WGPUPipelineLayout pipeline_layout = wgpuDeviceCreatePipelineLayout(s->device,
@@ -92,6 +268,9 @@ int main(void)
     consumer_line_output();
     state s = {0};
     consumer_init(&s);
+    refuse_staged_zero_format(&s);
+    texture_graph(&s);
+    depth_graph(&s);
     const WGPUBufferUsage usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Storage;
     uint32_t original[BUFFER_COUNT][WORD_COUNT] = {{1, 2, 3, 4}, {5, 6, 7, 8}, {9, 10, 11, 12}};
     uint32_t child[BUFFER_COUNT][WORD_COUNT];
@@ -202,7 +381,7 @@ int main(void)
         wgpuBufferRelease(clones[i]);
     }
     consumer_finish(&s);
-    printf("PASS Metal capture: rebuilt bind groups, dynamic offsets, buffer aliases, independent writes and atomic refusal %s\n",
+    printf("PASS Metal capture: rebuilt buffer and texture bindings, mip/layer and depth integrity, independent writes and atomic refusal %s\n",
         adapter_class_scope());
     return 0;
 }

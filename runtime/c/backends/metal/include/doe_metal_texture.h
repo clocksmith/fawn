@@ -200,6 +200,10 @@ doe_mtl_status doe_mtl_commands_upload_texture_aspect_prepared(doe_mtl_commands 
     doe_mtl_texture_buffer_layout, doe_mtl_texture *, doe_mtl_texture_region, doe_mtl_transfer_aspect, doe_mtl_error *);
 doe_mtl_status doe_mtl_commands_read_texture_aspect_prepared(doe_mtl_commands *, doe_mtl_texture *,
     doe_mtl_texture_region, doe_mtl_transfer_aspect, doe_mtl_buffer *, doe_mtl_texture_buffer_layout, doe_mtl_error *);
+/* Snapshot into a fresh, shape-identical allocation. Ordinary texture copy
+ * calls still require public copy permissions. Uninitialized regions stay lazy. */
+doe_mtl_status doe_mtl_commands_clone_texture(doe_mtl_commands *, doe_mtl_texture *,
+    doe_mtl_texture *, doe_mtl_error *);
 doe_mtl_status doe_mtl_commands_copy_texture_prepared(doe_mtl_commands *, doe_mtl_texture *, doe_mtl_texture_region,
     doe_mtl_texture *, doe_mtl_texture_region, doe_mtl_error *);
 doe_mtl_status doe_mtl_commands_copy_texture(doe_mtl_commands *commands,
