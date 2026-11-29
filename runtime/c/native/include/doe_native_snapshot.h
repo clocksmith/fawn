@@ -109,6 +109,29 @@ typedef struct DoeNativeMetalBufferGraph {
  * for doeNativeSnapshotCloneMetalBuffers. */
 DOE_NATIVE_EXTENSION uint32_t doeNativeSnapshotCloneMetalBufferGraph(WGPUDevice device,
     const DoeNativeMetalBufferGraph *graph, WGPUBuffer *childBuffers, WGPUBindGroup *childGroups);
+/* Held Metal resource graph. Regular, single-sample 2D textures and their
+ * array views may be captured along with buffers and bind groups when their
+ * format supports lazy attachment clears. Every
+ * view's parent texture must be listed. Surface, imported, transient and
+ * combined depth/stencil textures, and swizzled views, are refused. */
+typedef struct DoeNativeMetalGraph {
+    DoeNativeMetalBufferGraph bufferGraph;
+    size_t textureCount;
+    const WGPUTexture *textures;
+    size_t viewCount;
+    const WGPUTextureView *views;
+} DoeNativeMetalGraph;
+typedef struct DoeNativeMetalGraphOutput {
+    WGPUBuffer *buffers;
+    WGPUBindGroup *groups;
+    WGPUTexture *textures;
+    WGPUTextureView *views;
+} DoeNativeMetalGraphOutput;
+/* One owned reference per output slot. Nothing is published on refusal.
+ * As with the buffer graph, wait for successful queue completion before
+ * publishing the child object namespace or using the returned resources. */
+DOE_NATIVE_EXTENSION uint32_t doeNativeSnapshotCloneMetalGraph(WGPUDevice device,
+    const DoeNativeMetalGraph *graph, const DoeNativeMetalGraphOutput *child);
 #ifdef __cplusplus
 }
 #endif

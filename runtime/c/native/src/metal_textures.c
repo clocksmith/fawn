@@ -63,11 +63,11 @@ native_failure native_metal_initialize_texture(native_device *device, native_tex
     return failure;
 }
 
-WGPUTexture native_metal_create_texture(native_device *device, const WGPUTextureDescriptor *descriptor)
+static WGPUTexture create_texture(native_device *device, const WGPUTextureDescriptor *descriptor, bool snapshot)
 {
     const WGPUChainedStruct *chain = descriptor ? descriptor->nextInChain : NULL;
     if (!descriptor || (chain && (chain->sType != WGPUSType_TextureBindingViewDimension || chain->next))) {
-        native_error(device, WGPUErrorType_Validation, "Metal texture descriptor unsupported");
+        if (!snapshot) native_error(device, WGPUErrorType_Validation, "Metal texture descriptor unsupported");
         return NULL;
     }
     doe_resource_texture_desc desc = {.dimension=descriptor->dimension ? descriptor->dimension : WGPUTextureDimension_2D,
@@ -82,7 +82,7 @@ WGPUTexture native_metal_create_texture(native_device *device, const WGPUTexture
         .mip_levels=desc.mip_levels,.sample_count=desc.samples,.allow_format_views=desc.view_format_count != 0};
     doe_resource_status valid = doe_resource_texture_validate_with_features(&desc, &limits, device->resources.format_features);
     if (valid != DOE_RESOURCE_OK || !native_metal_format(device->features, desc.format, &native.format)) {
-        native_error(device, valid != DOE_RESOURCE_OK ? native_resource_error(valid) : WGPUErrorType_Validation,
+        if (!snapshot) native_error(device, valid != DOE_RESOURCE_OK ? native_resource_error(valid) : WGPUErrorType_Validation,
             "Metal texture shape, feature or format unsupported");
         return NULL;
     }
@@ -90,12 +90,12 @@ WGPUTexture native_metal_create_texture(native_device *device, const WGPUTexture
     if (doe_mtl_texture_format_info(native.format, &format) != DOE_MTL_OK) abort();
     if ((desc.usage & WGPUTextureUsage_RenderAttachment) && !format.depth && !format.stencil &&
         !native_color_renderable(device->features, desc.format)) {
-        native_error(device, WGPUErrorType_Validation, "Metal texture attachment format requires an enabled feature");
+        if (!snapshot) native_error(device, WGPUErrorType_Validation, "Metal texture attachment format requires an enabled feature");
         return NULL;
     }
     if ((format.depth || format.stencil) &&
         (desc.usage & WGPUTextureUsage_StorageBinding)) {
-        native_error(device, WGPUErrorType_Validation, "Metal depth/stencil storage textures are unsupported");
+        if (!snapshot) native_error(device, WGPUErrorType_Validation, "Metal depth/stencil storage textures are unsupported");
         return NULL;
     }
     /* Stencil sampling uses a native X24/X32 view of the combined allocation.
@@ -118,15 +118,19 @@ WGPUTexture native_metal_create_texture(native_device *device, const WGPUTexture
     if (native.type != DOE_MTL_TEXTURE_3D && native.type != DOE_MTL_TEXTURE_1D &&
         doe_resource_texture_validate_with_features(&clearing, &limits, device->resources.format_features) == DOE_RESOURCE_OK)
         native.usage |= DOE_MTL_TEXTURE_RENDER_TARGET;
+    else if (snapshot) return NULL; /* Capture cannot queue an eager zero upload. */
     else native.usage |= DOE_MTL_TEXTURE_COPY_DST;
     native_texture *payload = calloc(1, sizeof(*payload));
-    if (!payload) { native_error(device, WGPUErrorType_OutOfMemory, "Metal texture payload allocation failed"); return NULL; }
+    if (!payload) {
+        if (!snapshot) native_error(device, WGPUErrorType_OutOfMemory, "Metal texture payload allocation failed");
+        return NULL;
+    }
     payload->device = device;
     doe_resource_texture *texture = NULL;
     native_lock(device);
     native_failure failure = native_failure_status(native_device_result(device));
     /* Routine settlement polls: creation never waits for unrelated queue work. */
-    if (failure.status == NATIVE_OK) failure = native_settle_routine(device).failure;
+    if (!snapshot && failure.status == NATIVE_OK) failure = native_settle_routine(device).failure;
     if (failure.status == NATIVE_OK) {
         doe_mtl_error detail = {0};
         doe_mtl_status status = doe_mtl_texture_create(device->backend.value.metal.context, &native, &payload->metal, &detail);
@@ -153,8 +157,8 @@ WGPUTexture native_metal_create_texture(native_device *device, const WGPUTexture
         WGPUErrorType type = failure.status == NATIVE_OK ? native_resource_error(adopted) : native_result_error(failure.status);
         if (failure.status == NATIVE_OK) failure = native_failure_status(NATIVE_FAILURE);
         native_failure_format(&failure, "Metal texture creation or proven initialization failed", message);
-        native_error(device, type, message);
-    } else native_label(device, texture, descriptor->label);
+        if (!snapshot) native_error(device, type, message);
+    } else if (!snapshot) native_label(device, texture, descriptor->label);
     return (WGPUTexture)texture;
 }
 
@@ -171,7 +175,17 @@ static doe_mtl_swizzle metal_swizzle(WGPUComponentSwizzle source)
     }
 }
 
-WGPUTextureView native_metal_create_view(doe_resource_texture *texture, const WGPUTextureViewDescriptor *descriptor)
+WGPUTexture native_metal_create_texture(native_device *device, const WGPUTextureDescriptor *descriptor)
+{
+    return create_texture(device, descriptor, false);
+}
+
+WGPUTexture native_metal_create_snapshot_texture(native_device *device, const WGPUTextureDescriptor *descriptor)
+{
+    return create_texture(device, descriptor, true);
+}
+
+static WGPUTextureView create_view(doe_resource_texture *texture, const WGPUTextureViewDescriptor *descriptor, bool snapshot)
 {
     native_device *device = doe_resource_texture_device(texture);
     WGPUTextureViewDescriptor defaults = WGPU_TEXTURE_VIEW_DESCRIPTOR_INIT;
@@ -234,9 +248,20 @@ WGPUTextureView native_metal_create_view(doe_resource_texture *texture, const WG
         char message[NATIVE_FAILURE_MESSAGE_CAPACITY];
         if (failure.status == NATIVE_OK) failure = native_failure_status(NATIVE_INVALID_ARGUMENT);
         native_failure_format(&failure,"Metal texture view creation failed or unsupported",message);
-        native_error(device,status != DOE_RESOURCE_OK ? native_resource_error(status) : native_result_error(failure.status),message);
-    } else native_label(device,view,descriptor->label);
+        if (!snapshot) native_error(device,status != DOE_RESOURCE_OK ? native_resource_error(status) : native_result_error(failure.status),message);
+    } else if (!snapshot) native_label(device,view,descriptor->label);
     return (WGPUTextureView)view;
+}
+
+WGPUTextureView native_metal_create_view(doe_resource_texture *texture, const WGPUTextureViewDescriptor *descriptor)
+{
+    return create_view(texture, descriptor, false);
+}
+
+WGPUTextureView native_metal_create_snapshot_view(doe_resource_texture *texture,
+    const WGPUTextureViewDescriptor *descriptor)
+{
+    return create_view(texture, descriptor, true);
 }
 
 WGPUSampler native_metal_create_sampler(native_device *device, const WGPUSamplerDescriptor *descriptor)

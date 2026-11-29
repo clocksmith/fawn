@@ -1293,7 +1293,15 @@ against the private buffers. It retains automatic layout identity, binding
 ranges and dynamic offsets, and preserves repeated references to the same
 source buffer. An incomplete graph or a texture binding refuses the whole
 capture before submission. The browser still owns the child object table and
-publishes it after observing queue completion. Run
+publishes it after observing queue completion.
+
+`doeNativeSnapshotCloneMetalGraph` extends the held capture to regular
+single-sample 2D textures and their views when their format admits lazy
+attachment clears. It copies initialized mip/layer
+subresources, preserves lazy zero initialization for untouched ones, and
+rebuilds sampled and storage bindings on the new allocations. It refuses
+external textures, surface textures, transient attachments, combined
+depth/stencil textures and swizzled views. Run
 `make check-metal-snapshot-buffers` on a healthy, authorized Mac for exact
 readbacks through the original pipelines and branch isolation.
 

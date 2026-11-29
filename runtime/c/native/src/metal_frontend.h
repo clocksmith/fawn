@@ -3,7 +3,10 @@
 #define DOE_NATIVE_METAL_FRONTEND_H
 #include "internal.h"
 WGPUTexture native_metal_create_texture(native_device *device, const WGPUTextureDescriptor *descriptor);
+WGPUTexture native_metal_create_snapshot_texture(native_device *device, const WGPUTextureDescriptor *descriptor);
 WGPUTextureView native_metal_create_view(doe_resource_texture *texture, const WGPUTextureViewDescriptor *descriptor);
+WGPUTextureView native_metal_create_snapshot_view(doe_resource_texture *texture,
+    const WGPUTextureViewDescriptor *descriptor);
 WGPUSampler native_metal_create_sampler(native_device *device, const WGPUSamplerDescriptor *descriptor);
 WGPURenderPipeline native_metal_create_render_pipeline(native_device *device,
     const WGPURenderPipelineDescriptor *descriptor, const native_stage *stages, size_t stage_count,
