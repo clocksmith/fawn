@@ -33,15 +33,35 @@ try {
   await button('Restart animation').click();
   await page.getByRole('link', { name: 'Try Dreamvision' }).click();
   await ready();
+  // Verify pre-prediction gravity direction cues and adapter disclosure are visible before comparing.
+  const introText = await page.locator('main').innerText();
+  assert.match(introText, /Gravity −25 \(pulls hot dye down\)/);
+  assert.match(introText, /Gravity \+25 \(lifts hot dye up\)/);
+  assert.match(introText, /simulation-specific adapter/i);
   const start = await read();
   const previews = await run();
   assert.equal(await read(), start);
+  // Original must visually indicate held/locked state and ignore pointer clicks during review.
+  assert.equal(await page.locator('#original').getAttribute('aria-disabled'), 'true');
+  assert.equal(await page.locator('#original').evaluate(el => getComputedStyle(el).cursor), 'not-allowed');
+  assert.match(await page.locator('#original-caption').innerText(), /held/i);
+  await page.locator('#original').click({ position: { x: 40, y: 30 } });
+  assert.equal(await read(), start);
+  // Resume original discards previews and unlocks original drawing.
   await button('Resume original').click();
+  await page.locator('#choices[hidden]').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('#original').getAttribute('aria-disabled'), 'false');
+  assert.equal(await page.locator('#original').evaluate(el => getComputedStyle(el).cursor), 'crosshair');
   assert.equal(await read(), start);
   assert.deepEqual(await run(), previews);
-  await page.locator('#choices button:enabled').first().click();
-  await page.locator('#status').filter({ hasText: 'All six frames' }).waitFor();
-  assert.notEqual(await read(), start);
+  // Applying an eligible preview must reproduce all six frames AND match the preview card pixels exactly!
+  const applyCard = page.locator('#choices figure').filter({ has: page.locator('button:enabled') }).first();
+  const selectedPreview = await applyCard.locator('canvas').evaluate(c => c.toDataURL());
+  await applyCard.locator('button:enabled').click();
+  await page.locator('#status').filter({ hasText: 'all six frames' }).waitFor();
+  const applied = await read();
+  assert.notEqual(applied, start);
+  assert.equal(applied, selectedPreview);
   await button('Reset demo').click();
   await ready();
   assert.equal(await read(), start);
@@ -51,8 +71,8 @@ try {
   assert.notDeepEqual(await run(), previews);
   assert.equal(await read(), drawn);
   await page.getByRole('link', { name: 'Fawn GPU demos' }).click();
-  await page.getByRole('link', { name: 'Try Dreamvision' }).waitFor();
-  console.log('PASS: launch, pause, restart, draw, compare, preserve, apply six frames, reset, repeat, return');
+  await page.getByRole('link', { name: 'Try Dreamvision' }).click();
+  console.log('PASS: launch, cues, lock-in-review, resume-discards, apply-exact-preview-and-6-frames, reset, repeat, return');
 } finally {
   await context?.close();
   await rm(profile, { recursive: true, force: true });

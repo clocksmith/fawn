@@ -1,6 +1,8 @@
 (() => {
   const $ = id => document.getElementById(id);
+  const main = document.querySelector('main');
   const canvas = $('original'), output = canvas.getContext('2d');
+  const originalCaption = $('original-caption');
   const status = $('status'), choices = $('choices');
   const trial = GravityTrial;
   let device, original, preview, pixels;
@@ -10,6 +12,11 @@
   function setPhase(next, message) {
     if (phase === 'closed' || (phase === 'failed' && next !== 'failed')) return;
     phase = next;
+    main.dataset.phase = next;
+    canvas.setAttribute('aria-disabled', next === 'edit' ? 'false' : 'true');
+    originalCaption.textContent = next === 'review'
+      ? 'Original (held — choose Resume original to draw)'
+      : 'Original';
     $('try').disabled = next !== 'edit';
     $('resume').hidden = next !== 'review';
     $('reset').disabled = !['edit', 'review', 'failed'].includes(next);
@@ -74,18 +81,25 @@
     const matched = live.samples.every((sample, i) =>
       sample.data.every((value, j) => value === result.samples[i].data[j]));
     if (!matched) throw new Error('The original differed from its preview.');
-    setPhase('edit', 'Applied. All six frames from the original matched the preview.');
+    setPhase('edit', 'Applied. Your drawing now matches the preview, and all six frames from the original matched.');
     $('try').focus();
   }
   function card(result, initial) {
     const element = $('card').content.cloneNode(true);
-    const label = 'Gravity ' + (result.gravity > 0 ? '+25' : '−25');
+    const label = result.gravity > 0
+      ? 'Gravity +25 (lifts hot dye up)'
+      : 'Gravity −25 (pulls hot dye down)';
+    const finalImage = result.samples.at(-1);
+    const finalShare = Math.round(trial.measure(finalImage).share * 100);
+    const bestShare = Math.round(result.best.share * 100);
     element.querySelector('figcaption').textContent = label;
     const picture = element.querySelector('canvas');
-    picture.setAttribute('aria-label', label + ', frame ' + result.best.frame);
-    picture.getContext('2d').putImageData(result.best.image, 0, 0);
-    element.querySelector('p').textContent = Math.round(result.best.share * 100) +
-      '% in the middle at frame ' + result.best.frame + (result.passed ? ' · Target met' : ' · Target missed');
+    picture.setAttribute('aria-label', label + ', frame 60 preview');
+    picture.getContext('2d').putImageData(finalImage, 0, 0);
+    const summary = result.best.frame === 60
+      ? `${finalShare}% in the middle at frame 60`
+      : `Frame 60 shown (${finalShare}% in middle; peak ${bestShare}% at frame ${result.best.frame})`;
+    element.querySelector('p').textContent = summary + (result.passed ? ' · Target met' : ' · Target missed');
     const button = element.querySelector('button');
     button.disabled = !result.passed;
     button.setAttribute('aria-label', 'Apply ' + label.toLowerCase() + ' to original');
@@ -104,7 +118,10 @@
       results.push(await trial.run(preview, gravity, initial));
     }
     if (phase !== 'comparing') return;
-    setPhase('review', 'Original held. The target is 25% of the light in the middle, with at least 70% retained.');
+    setPhase(
+      'review',
+      'Original held. Resume original discards the previews and returns to your drawing; Apply to original updates your drawing to match the selected preview. Target: 25% light in the middle, 70% retained.'
+    );
     results.forEach(result => card(result, initial));
     choices.hidden = false;
     $('resume').focus();
@@ -115,7 +132,7 @@
     else reset().catch(fail);
   };
   $('resume').onclick = () => {
-    setPhase('edit', 'Original resumed. Draw or try again.');
+    setPhase('edit', 'Previews discarded; original resumed. Draw or try again.');
     $('try').focus();
   };
   addEventListener('pagehide', () => {
