@@ -13,6 +13,7 @@ let context;
 try {
   context = await chromium.launchPersistentContext(profile, { executablePath, headless: false,
     chromiumSandbox: true, args: ['--no-default-browser-check'] });
+  await context.setOffline(true);
   const page = context.pages()[0];
   page.setDefaultTimeout(20_000);
   const button = name => page.getByRole('button', { name, exact: true });
