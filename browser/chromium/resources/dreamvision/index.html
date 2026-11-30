@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dreamvision Gravity · Fawn</title>
+<link rel="icon" href="../fawn-icon.svg" type="image/svg+xml">
+<style>
+:root { color-scheme:dark; font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:#f4f4f2; background:#101110; }
+* { box-sizing:border-box } body { margin:0 auto; max-width:920px; padding:24px clamp(16px,5vw,52px) 48px }
+a { color:inherit; text-underline-offset:4px } nav { margin-bottom:24px } nav a { padding:8px 0; font-size:.9rem }
+h1 { font-size:clamp(2rem,5vw,3rem); letter-spacing:-.05em; margin:.15em 0 } p { color:#c5c7c4; margin:.35em 0 1em }
+figure { margin:0 } canvas { display:block; width:100%; height:auto; background:#030403; border-radius:14px; border:1px solid #ffffff2b }
+#original { touch-action:none; cursor:crosshair } figcaption { font-weight:600; margin:8px 0 }
+.actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin:14px 0 }
+button { font:inherit; font-weight:550; min-height:44px; border-radius:10px; padding:8px 16px; cursor:pointer; border:1px solid #686b68; background:transparent; color:inherit }
+button.primary { color:#111; background:#f4f4ed; border-color:#f4f4ed } button:disabled { opacity:.45; cursor:default }
+button:focus-visible,a:focus-visible { outline:3px solid #a9c8ff; outline-offset:3px }
+#choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px } [hidden] { display:none!important }
+main:has(#choices:not([hidden])) #original { max-height:22vh; width:auto; max-width:100%; aspect-ratio:16/9 }
+#choices p { font-size:.9rem; margin:8px 0 } #status { min-height:1.4em }
+@media(max-width:540px){ #choices { grid-template-columns:1fr } body { padding-top:16px } nav {margin-bottom:14px} }
+</style>
+<script defer src="./vendor/renderer.js"></script><script defer src="./gravity.js"></script><script defer src="./controls.js"></script>
+</head>
+<body>
+<nav><a href="../fawn-cycle.html">← Fawn GPU demos</a></nav>
+<main>
+<h1>Dreamvision Gravity</h1>
+<p>Draw in the dye, then try two gravity settings from the same moment. Which moves more dye into the middle?</p>
+<figure><figcaption>Original</figcaption><canvas id="original" width="448" height="252" aria-label="Original dye simulation; drag to add dye. A starting scene is provided."></canvas></figure>
+<div class="actions"><button class="primary" id="try" disabled>Try both settings</button><button id="resume" hidden>Resume original</button><button id="reset" disabled>Reset demo</button></div>
+<p role="status" id="status">Connecting to WebGPU…</p>
+<section id="choices" aria-label="Gravity previews" hidden></section>
+<template id="card"><figure><figcaption></figcaption><canvas width="448" height="252" role="img"></canvas><p></p><button>Apply to original</button></figure></template>
+</main>
+</body></html>

@@ -10,6 +10,9 @@ const failure = document.querySelector('#failure');
 const countSelect = document.querySelector('#count-select');
 const stepsSelect = document.querySelector('#steps-select');
 const formationSelect = document.querySelector('#formation-select');
+const motion = document.querySelector('#motion');
+const restart = document.querySelector('#restart');
+const controls = [countSelect, stepsSelect, formationSelect, motion, restart];
 const graph = document.querySelector('#fps-graph'),
   graphContext = graph.getContext('2d');
 const clock = createCycleClock(),
@@ -42,6 +45,7 @@ const { pointer, burst } = interaction;
 const fps = [];
 function updateControls() {
   status.textContent = paused ? 'Paused' : 'WebGPU active';
+  motion.textContent = paused ? 'Resume' : 'Pause';
   document.querySelector('#load').textContent =
     `${(Math.ceil(Math.sqrt(Number(countSelect.value))) ** 2).toLocaleString()} cells / ${Number(countSelect.value).toLocaleString()} particles · ${stepsSelect.value} steps`;
 }
@@ -175,12 +179,7 @@ function fail(error) {
   status.textContent = 'Unavailable';
   failure.hidden = false;
   failure.textContent = error.message || String(error);
-  for (const control of [
-    countSelect,
-    stepsSelect,
-    formationSelect,
-  ])
-    control.disabled = true;
+  for (const control of controls) control.disabled = true;
   gpu?.destroy();
   gpu = null;
   context?.unconfigure();
@@ -201,6 +200,8 @@ function toggleMotion() {
     raf = 0;
   } else schedule();
 }
+motion.addEventListener('click', toggleMotion);
+restart.addEventListener('click', () => reset());
 countSelect.addEventListener('change', () => reset());
 stepsSelect.addEventListener('change', () => {
   updateControls();
@@ -273,8 +274,7 @@ addEventListener('pagehide', () => {
     document.querySelector('#adapter').textContent =
       [adapter.info?.vendor, adapter.info?.architecture].filter(Boolean).join(' · ') ||
       'WebGPU connected';
-    for (const control of [countSelect, stepsSelect, formationSelect])
-      control.disabled = false;
+    for (const control of controls) control.disabled = false;
     resize();
     running = true;
     reset();
