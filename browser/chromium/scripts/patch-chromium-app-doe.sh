@@ -19,7 +19,7 @@ The script bundles the selected runtime (and C compiler sibling) under
 Contents/Frameworks, renames the original binary to Chromium-real, and
 installs a relocatable wrapper at Contents/MacOS/Chromium.
 
-It also updates bundle metadata so the app displays as `Fawn` by default and
+It also brands the native menus and bundle metadata as `Fawn` by default and
 forces the dock icon from the canonical Fawn icon asset.
 EOF
 }
@@ -344,6 +344,10 @@ if [[ -x "/usr/libexec/PlistBuddy" && -f "${INFO_PLIST}" ]]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleSpokenName ${APP_NAME}" "${INFO_PLIST}" >/dev/null 2>&1 \
       || /usr/libexec/PlistBuddy -c "Add :CFBundleSpokenName string ${APP_NAME}" "${INFO_PLIST}" >/dev/null 2>&1
   fi
+fi
+
+if [[ -n "${APP_NAME}" && -d "${FRAMEWORKS_DIR}/Chromium Framework.framework" ]]; then
+  python3 "${SCRIPT_DIR}/brand-mac-menus.py" --app "${APP_PATH}" --app-name "${APP_NAME}"
 fi
 
 if [[ -z "${APP_ICON}" ]]; then
