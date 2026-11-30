@@ -55,14 +55,6 @@ def upstream_action_arguments(command: list[str], src: Path, env: dict[str, str]
     return arguments
 
 
-def start_page_resources(lane: Path = LANE) -> list[Path]:
-    """The start-page resource set the macOS bundle and Linux installer carry."""
-    resources = [lane / 'resources/fawn-cycle.html', lane / 'resources/fawn-icon.svg']
-    if not (lane / 'resources/fawn-cycle.html').is_file():
-        raise ValueError('Fawn start page is missing from browser resources')
-    return resources
-
-
 def validate_producers(browser: Path, native: Path, launcher: Path) -> tuple[dict, dict, dict]:
     browser_record = json.loads((browser / 'fawn-windows-browser-build.json').read_text())
     if not browser_record.get('completed'):
@@ -194,8 +186,9 @@ def stage(src: Path, browser: Path, native: Path, launcher: Path, output: Path) 
         record['branding'] = {}
         subprocess.run([sys.executable, str(LANE / 'scripts/package-fawn-resources.py'),
                         '--output', str(branding)], check=True)
-        for path in start_page_resources():
-            record['branding']['fawn/' + path.name] = digest(branding / path.name)
+        for path in sorted(branding.rglob('*')):
+            if path.is_file():
+                record['branding']['fawn/' + path.relative_to(branding).as_posix()] = digest(path)
         licenses = package / 'licenses'
         licenses.mkdir(exist_ok=True)
         shutil.copy2(src / 'LICENSE', licenses / 'Chromium.txt')

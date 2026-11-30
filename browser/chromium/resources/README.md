@@ -64,3 +64,20 @@ solver modules and keep their distinct benchmark rendering/interaction code.
 `formation-material.js` there owns the old transported-sheet helpers. Historical
 receipts retain their original source paths; new runs bind the moved fixture and
 its shader dependencies. Benchmark fixtures are excluded from product packaging.
+
+## Interactive Dreamvision trial
+
+In a packaged browser, choose **Try Dreamvision** on the start page. Draw into
+the seeded scene or use it as supplied. Both previews run 60 fixed steps from
+copies of the original's eight GPU textures. The page offers Apply for settings
+that put at least 25% of visible light in the middle band while retaining at
+least 70% of the starting light at a sampled frame. Apply reruns the setting on
+the held original and compares all six sampled frames. Reset restores the seed.
+
+This offline interactive adaptation uses Dreamvision's MIT-licensed fluid
+renderer at [b4f5f48b](https://github.com/nemolize/dreamvision/tree/b4f5f48b9e1430d1fc8c112115ae4c2669e5f784).
+It copies application fields on one device. The browser-managed worker fork
+and the separately instrumented Dreamvision benchmark have their own tests.
+The product package needs no server, runtime downloads, or debugger.
+To refresh the vendored renderer, run `dreamvision/vendor/build.py` with the
+pinned upstream source tarball and the path to esbuild 0.28.2.

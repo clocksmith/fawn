@@ -87,19 +87,20 @@ class ProducerAdmission(unittest.TestCase):
 
 
 class StartPageResources(unittest.TestCase):
-    def test_start_page_set_matches_other_platforms(self) -> None:
-        names = [path.name for path in stage.start_page_resources()]
-        self.assertIn('fawn-cycle.html', names)
-        self.assertIn('fawn-icon.svg', names)
-        self.assertEqual(len(names), 2)
-
-    def test_missing_start_page_is_rejected(self) -> None:
+    def test_packaged_start_page_links_offline_gravity_trial(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
-            lane = Path(temporary)
-            (lane / 'resources').mkdir()
-            (lane / 'resources/fawn-icon.svg').write_text('<svg/>')
-            with self.assertRaisesRegex(ValueError, 'start page is missing'):
-                stage.start_page_resources(lane)
+            output = Path(temporary)
+            subprocess.run([sys.executable, str(stage.LANE / 'scripts/package-fawn-resources.py'),
+                            '--output', str(output)], check=True)
+            self.assertIn('href="./dreamvision/index.html">Try Dreamvision',
+                          (output / 'fawn-cycle.html').read_text())
+            self.assertTrue((output / 'fawn-icon.svg').is_file())
+            demo = output / 'dreamvision'
+            self.assertTrue((demo / 'vendor/LICENSE.txt').is_file())
+            for asset in ('gravity.js', 'controls.js', 'vendor/renderer.js'):
+                self.assertIn(f'src="./{asset}"', (demo / 'index.html').read_text())
+                self.assertTrue((demo / asset).is_file())
+            self.assertFalse((demo / 'vendor/build.py').exists())
 
 
 class ActionArgumentDiagnostics(unittest.TestCase):
