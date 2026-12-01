@@ -98,6 +98,7 @@ try {
     '-I', join(root, 'runtime/vendor/webgpu-headers'),
     '-I', join(root, 'runtime/c/native/tests'), '-I', bridge,
     join(test, 'fawn-command-batch-controls.c'), join(bridge, 'fawn-command-batch.c'),
+    join(bridge, 'fawn-command-render.c'),
     library, '-Wl,-rpath,' + dirname(library), '-o', binary,
   ]);
   const args = [fixture];
