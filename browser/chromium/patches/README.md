@@ -40,6 +40,18 @@ malformed batch reports a validation error while later valid work can complete.
 The [standalone native control](../README.md#compiled-command-batch-control)
 exercises the packet receiver directly on a provider.
 
+A linked Linux component build can exercise the Dawn sender and receiver on
+software Vulkan before browser qualification:
+
+```sh
+VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json \
+  node browser/chromium/tests/test-fawn-command-batch-duplex.mjs \
+  /absolute/chromium/src /absolute/chromium/out/component /absolute/libwebgpu_doe_c.so
+```
+
+The fixture runs a JavaScript packet through the compiled wire and Doe and
+checks exact readback, ordered queue writes, and error-scope recovery.
+
 The experimental Metal checkpoint adoption code can also be staged after
 the Doe runtime patch. It uses Doe's native texture clone operation and keeps
 the returned textures compatible with Dawn's validated copy path.
