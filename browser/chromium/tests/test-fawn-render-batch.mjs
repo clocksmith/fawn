@@ -1,7 +1,7 @@
 // Run JS-emitted render records through the native Doe receiver and read back pixels.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -124,13 +124,23 @@ assert.throws(() => encodeCommandBatch(extendedRecord(append =>
 const extended = encodeCommandBatch(extendedRecord(), resourceId, options);
 function queryRecording({ leaveOpen = false, bundles = [bundle], timestamp = undefined } = {}) {
   const recorder = createCommandRecording('command', { label: 'bundles and render queries' });
+  recorder.append(0, 'writeTimestamp', [timestamps, 0]);
+  recorder.append(0, 'pushDebugGroup', ['root ✦']);
+  recorder.append(0, 'insertDebugMarker', ['root marker']);
+  const compute = recorder.append(0, 'beginComputePass', [{}], 'compute');
+  recorder.append(compute, 'pushDebugGroup', ['compute ✦']);
+  recorder.append(compute, 'insertDebugMarker', ['compute marker']);
+  recorder.append(compute, 'popDebugGroup', []);
+  recorder.append(compute, 'end', []);
   const pass = recorder.append(0, 'beginRenderPass', [{
     colorAttachments: [color], occlusionQuerySet: occlusion,
     timestampWrites: timestamp ?? {
-      querySet: timestamps, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1,
+      querySet: timestamps, beginningOfPassWriteIndex: 1, endOfPassWriteIndex: 2,
     },
   }], 'render');
   recorder.append(pass, 'setScissorRect', [1, 1, 2, 2]);
+  recorder.append(pass, 'pushDebugGroup', ['render ✦']);
+  recorder.append(pass, 'insertDebugMarker', ['render marker']);
   recorder.append(pass, 'beginOcclusionQuery', [0]);
   recorder.append(pass, 'executeBundles', [bundles]);
   if (!leaveOpen) {
@@ -138,11 +148,14 @@ function queryRecording({ leaveOpen = false, bundles = [bundle], timestamp = und
     recorder.append(pass, 'beginOcclusionQuery', [1]);
     recorder.append(pass, 'endOcclusionQuery', []);
   }
+  recorder.append(pass, 'popDebugGroup', []);
   recorder.append(pass, 'end', []);
+  recorder.append(0, 'popDebugGroup', []);
+  recorder.append(0, 'writeTimestamp', [timestamps, 3]);
   recorder.append(0, 'resolveQuerySet', [occlusion, 0, 2, queryResult, 0]);
-  recorder.append(0, 'resolveQuerySet', [timestamps, 0, 2, queryResult, 256]);
+  recorder.append(0, 'resolveQuerySet', [timestamps, 0, 4, queryResult, 256]);
   recorder.append(0, 'copyBufferToBuffer', [queryResult, 0, queryReadback, 0, 16]);
-  recorder.append(0, 'copyBufferToBuffer', [queryResult, 256, queryReadback, 16, 16]);
+  recorder.append(0, 'copyBufferToBuffer', [queryResult, 256, queryReadback, 16, 32]);
   recorder.append(0, 'copyTextureToBuffer', [
     { texture }, { buffer: readback, bytesPerRow: 256, rowsPerImage: 4 }, [4, 4, 1],
   ]);
@@ -157,8 +170,35 @@ const unclosed = encodeCommandBatch(queryRecording({ leaveOpen: true }), resourc
 
 
 
-function run(command, args) {
-  const result = spawnSync(command, args, { stdio: 'inherit' });
+function rawPacket(commands) {
+  const words = [0x42435746, COMMAND_BATCH_VERSION_EXTENDED, 0, commands.length, 0, 0];
+  for (const [opcode, ...payload] of commands) words.push(opcode, payload.length, ...payload);
+  const result = Buffer.alloc(words.length * 4);
+  words[2] = result.length;
+  for (const [i, word] of words.entries()) result.writeUInt32LE(word, i * 4);
+  return result;
+}
+
+const malformed = [
+  rawPacket([[15, 0], [1, 0], [16], [2], [16]]), // Pop a root group from a compute pass.
+  rawPacket([[15, 0]]), // Finish the encoder with an open group.
+  rawPacket([[1, 0], [15, 0], [2]]), // End a pass with an open group.
+  rawPacket([[14, 1, 0xff]]), // Invalid UTF-8.
+  rawPacket([[1, 0], [13, 13, 0], [2]]), // Root timestamp used inside a pass.
+];
+const invalidContext = createCommandRecording('command');
+invalidContext.append(0, 'pushDebugGroup', ['root']);
+const compute = invalidContext.append(0, 'beginComputePass', [{}], 'compute');
+invalidContext.append(compute, 'popDebugGroup', []);
+assert.throws(() => encodeCommandBatch(invalidContext.seal(), resourceId, options),
+  /debug group is not open in this scope/);
+const invalidLabel = createCommandRecording('command');
+invalidLabel.append(0, 'insertDebugMarker', [42]);
+assert.throws(() => encodeCommandBatch(invalidLabel.seal(), resourceId, options),
+  /expected a debug label string/);
+
+function run(command, args, env = process.env) {
+  const result = spawnSync(command, args, { env, stdio: 'inherit' });
   if (result.error) throw result.error;
   assert.equal(result.status, 0, `${command} exited with ${result.status ?? result.signal}`);
 }
@@ -184,7 +224,28 @@ try {
   ]);
   run(binary, [fixture]);
   run(binary, [extendedFixture, '--extended']);
-  run(binary, [queryFixture, '--queries', unclosedFixture]);
+  const receipt = join(scratch, 'native.jsonl');
+  const invalidPaths = malformed.map((data, index) => {
+    const path = join(scratch, `invalid-${index}.bin`);
+    writeFileSync(path, data);
+    return path;
+  });
+  run(binary, [queryFixture, '--queries', unclosedFixture, ...invalidPaths], {
+    ...process.env, DOE_RUNTIME_RECEIPT: receipt,
+  });
+  const observed = readFileSync(receipt, 'utf8').trim().split('\n').map(line => JSON.parse(line))
+    .filter(({ event }) => /_(push_debug_group|insert_debug_marker)$/.test(event))
+    // Receipt JSON escapes non-ASCII labels one UTF-8 byte at a time.
+    .map(({ event, label, accepted }) => [event, Buffer.from(label, 'latin1').toString('utf8'), accepted]);
+  assert.deepEqual(observed, [
+    ['command_encoder_push_debug_group', 'root ✦', true],
+    ['command_encoder_insert_debug_marker', 'root marker', true],
+    ['compute_pass_push_debug_group', 'compute ✦', true],
+    ['compute_pass_insert_debug_marker', 'compute marker', true],
+    ['render_pass_push_debug_group', 'render ✦', true],
+    ['render_pass_insert_debug_marker', 'render marker', true],
+  ]);
+  console.log('PASS Doe receipt preserved debug label and scope across nested command recording');
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }
