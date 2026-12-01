@@ -55,7 +55,8 @@ def package(output: Path) -> None:
         shutil.copy2(RESOURCES / relative, output / relative)
     output.mkdir(parents=True, exist_ok=True)
     (output / 'fawn-cycle.html').write_text(html)
-    shutil.copy2(RESOURCES / 'fawn-icon.svg', output / 'fawn-icon.svg')
+    for name in ('fawn-icon.svg', 'fawn-ui.css'):
+        shutil.copy2(RESOURCES / name, output / name)
     obsolete = ['fawn-start.html', 'fawn-heavy-particles.html', 'fawn-image-lab.html',
                 'fawn-magnetic-fluids.html', 'fawn-prismatic-fluids.html', 'fawn-shaders.js',
                 'fawn-formation.js', *modules]

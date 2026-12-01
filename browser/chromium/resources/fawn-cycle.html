@@ -5,21 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fawn GPU demos</title>
 <link rel="icon" type="image/svg+xml" href="./fawn-icon.svg">
+<link rel="stylesheet" href="./fawn-ui.css">
 <style>
-:root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #fff; background: #020405; --edge: #ffffff38; --glass: #080d16d9; }
-* { box-sizing: border-box; }
-body { margin: 0; }
-button, select { font: inherit; color: inherit; }
-button, select, summary, a { -webkit-tap-highlight-color: transparent; }
-button, select { border: 1px solid var(--edge); background: var(--glass); border-radius: 14px; }
-button, select { min-height: 44px; padding: 0 18px; cursor: pointer; }
-button { position: relative; overflow: hidden; transition: border-color .2s, background .2s; }
-button:hover { border-color: #fff; background: #344464; }
-button:active { background: #6857ae; }
-button[aria-pressed="true"] { background: #fff; color: #000; border-color: #fff; }
-button:disabled { cursor: wait; border-style: dashed; }
-:focus-visible { outline: 2px solid #b4c8ff; outline-offset: 4px; }
-a { color: inherit; text-underline-offset: 4px; }
 #view { position: fixed; inset: 0; width: 100%; height: 100dvh; touch-action: none; outline-offset: -6px; }
 .chrome { position: fixed; inset: 0; padding: max(24px, env(safe-area-inset-top)) max(28px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)); display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; background: linear-gradient(#020405b3, transparent 22%, transparent 50%, #020405b3 80%, #020405ed); }
 .chrome button, .chrome details, .chrome a, .chrome select { pointer-events: auto; }
@@ -28,9 +15,9 @@ header { justify-content: space-between; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 650; letter-spacing: -.06em; text-decoration: none; }
 .brand-logo { width: 46px; height: 41px; fill: currentColor; flex: none; }
 .bottom { display: grid; gap: 12px; }
-.demo-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
-.demo-actions a { display:inline-flex; align-items:center; min-height:44px; padding:0 16px; border-radius:14px; background:#f4f4ed; color:#121312; font-weight:600; text-decoration:none }
-.demo-actions [hidden] { display:none }
+.demo-intro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.demo-intro:has(> [hidden]) { display: none; }
+.demo-intro p { margin: 0; }
 .project-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; }
 .metrics { font: 12px/1.5 ui-monospace, monospace; flex-wrap: nowrap; gap: 12px 24px; min-height: 32px; }
 #fps-graph { width: 110px; min-width: 24px; height: 24px; flex-shrink: 1; }
@@ -44,13 +31,13 @@ summary { cursor: pointer; list-style: none; padding: 12px; font-size: 13px; }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: ' +'; }
 .details[open] summary::after { content: ' −'; }
-.details-panel { position: absolute; z-index: 5; left: 0; bottom: calc(100% + 12px); width: min(360px, calc(100vw - 40px)); max-height: calc(100dvh - 220px); overflow-y: auto; overscroll-behavior: contain; padding: 20px; border: 1px solid var(--edge); border-radius: 18px; background: #080d16; line-height: 1.5; font-size: 13px; }
+.details-panel { position: absolute; z-index: 5; left: 0; bottom: calc(100% + 12px); width: min(360px, calc(100vw - 40px)); max-height: calc(100dvh - 220px); overflow-y: auto; overscroll-behavior: contain; padding: 20px; border: 1px solid var(--fawn-edge); border-radius: 18px; background: var(--fawn-panel); line-height: 1.5; font-size: 13px; }
 .details-panel p { margin: 0 0 16px; }
 .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
 .settings label { display: grid; gap: 8px; }
 .settings select { width: 100%; min-width: 0; padding: 0 8px; }
 .links { display: flex; gap: 14px; flex-wrap: wrap; }
-#failure { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%); width: min(420px, 85vw); padding: 24px; border: 1px solid var(--edge); border-radius: 18px; background: #080d16; text-align: center; line-height: 1.6; }
+#failure { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%); width: min(420px, 85vw); padding: 24px; border: 1px solid var(--fawn-edge); border-radius: 18px; background: var(--fawn-panel); text-align: center; line-height: 1.6; }
 #failure[hidden] { display: none; }
 @media (max-width: 650px) {
  .chrome { padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); }
@@ -58,9 +45,6 @@ summary::after { content: ' +'; }
  .bottom { gap: 14px; }
  .metrics { gap: 8px; font-size: 11px; } .metrics summary { padding: 12px 8px; font-size: 12px; } #status { margin-left: 0; } #fps-graph { width: 72px; }
 }
-@media (prefers-reduced-motion: reduce) { button { transition: none; } }
-
-
 #view { outline: none; }
 #effect { font-size: 13px; color: #ffffffa6; min-width: 56px; text-align: right; }
 </style>
@@ -84,8 +68,11 @@ summary::after { content: ' +'; }
  <span id="effect" aria-label="Current background">Flows</span>
 </header>
 <main class="bottom">
- <nav class="demo-actions" aria-label="Demo controls">
-  <a id="dreamvision-link" href="./dreamvision/index.html" hidden>Try Dreamvision</a>
+ <nav class="fawn-actions" aria-label="Demo controls">
+  <div class="demo-intro">
+   <a class="fawn-control fawn-primary" id="dreamvision-link" href="./dreamvision/index.html" hidden>Try Dreamvision</a>
+   <p class="fawn-status">Try two changes from the same drawing. Keep your original or apply a preview.</p>
+  </div>
   <button id="motion" disabled>Pause</button><button id="restart" disabled>Restart animation</button>
  </nav>
  <div class="metrics"><span id="frame">— fps</span><canvas id="fps-graph" aria-label="Completed frames per second over time"></canvas><span id="status" role="status">Connecting…</span>

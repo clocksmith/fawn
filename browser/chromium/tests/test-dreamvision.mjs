@@ -27,12 +27,21 @@ try {
     assert.notEqual(images[0], images[1]);
     return images;
   };
+  const controlStyle = locator => locator.evaluate(control => {
+    const style = getComputedStyle(control);
+    return [style.fontFamily, style.fontSize, style.minHeight, style.borderRadius, style.backgroundColor];
+  });
   await page.goto(pathToFileURL(resolve(resources, 'fawn-cycle.html')).href);
   await button('Pause').click();
   await button('Resume').click();
   await button('Restart animation').click();
-  await page.getByRole('link', { name: 'Try Dreamvision' }).click();
+  const launch = page.getByRole('link', { name: 'Try Dreamvision' });
+  assert.equal(await page.getByText('Try two changes from the same drawing.', { exact: false }).isVisible(), true);
+  const launchStyle = await controlStyle(launch);
+  assert.equal(launchStyle[2], '44px');
+  await launch.click();
   await ready();
+  assert.deepEqual(await controlStyle(button('Try both settings')), launchStyle);
   // Verify pre-prediction gravity direction cues and adapter disclosure are visible before comparing.
   const introText = await page.locator('main').innerText();
   assert.match(introText, /Gravity −25 \(pulls hot dye down\)/);
@@ -71,7 +80,7 @@ try {
   assert.notDeepEqual(await run(), previews);
   assert.equal(await read(), drawn);
   await page.getByRole('link', { name: 'Fawn GPU demos' }).click();
-  await page.getByRole('link', { name: 'Try Dreamvision' }).click();
+  await launch.click();
   console.log('PASS: launch, cues, lock-in-review, resume-discards, apply-exact-preview-and-6-frames, reset, repeat, return');
 } finally {
   await context?.close();

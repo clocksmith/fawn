@@ -13,6 +13,7 @@ population; scenes change the forces and appearance of that material.
 | Parcel forces, retained position/velocity/pigment, gather and release | `fawn-parcels.js` |
 | Shared surface/point footprints, relief, lighting and trails | `fawn-parcel-renderer.js` |
 | Mark geometry, boundary field and formation response | `fawn-formation.js` |
+| Shared control and focus styling for the start page and Dreamvision | `fawn-ui.css` |
 | Frame submission, page lifecycle, controls and completed-frame meter | `fawn-cycle.js` |
 | GPU transfer kernels | `fawn-cycle-transfers.js` |
 
