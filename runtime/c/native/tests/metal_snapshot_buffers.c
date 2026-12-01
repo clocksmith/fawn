@@ -266,6 +266,23 @@ static void check_fluid_texels(state *s, WGPUTexture fields[FLUID_FIELD_COUNT], 
     work_done(s);
 }
 
+static void restore_fluid_fields(state *s, WGPUTexture candidates[FLUID_FIELD_COUNT],
+    const WGPUTexture snapshot[FLUID_FIELD_COUNT])
+{
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
+    for (size_t i = 0; i < FLUID_FIELD_COUNT; i++) {
+        const WGPUTexelCopyTextureInfo source = {.texture = snapshot[i],
+            .aspect = WGPUTextureAspect_All};
+        const WGPUTexelCopyTextureInfo destination = {.texture = candidates[i],
+            .aspect = WGPUTextureAspect_All};
+        const WGPUExtent3D extent = {wgpuTextureGetWidth(snapshot[i]),
+            wgpuTextureGetHeight(snapshot[i]), 1};
+        wgpuCommandEncoderCopyTextureToTexture(encoder, &source, &destination, &extent);
+    }
+    submit(s, encoder);
+    work_done(s);
+}
+
 /* Both faces of velocity, dye and pressure, plus divergence and curl. Test the
  * native full-copy primitive with Dreamvision's field shapes and usages, then
  * edit one child and the parent independently. */
@@ -306,12 +323,25 @@ static void fluid_texture_graph(state *s)
     check_fluid_texels(s, first, 20.0f);
     check_fluid_texels(s, second, 1.0f);
     check_fluid_texels(s, parent, 40.0f);
+    /* Use the second child as an immutable checkpoint. Restore over the first
+     * child's live texture handles twice, with different intervening writes. */
+    for (unsigned trial = 0; trial < 2; ++trial) {
+        restore_fluid_fields(s, first, second);
+        check_fluid_texels(s, first, 1.0f);
+        const float edit = 60.0f + 10.0f * (float)trial;
+        for (size_t i = 0; i < FLUID_FIELD_COUNT; i++) {
+            write_fluid_texel(s, first[i], edit + (float)i);
+        }
+        check_fluid_texels(s, first, edit);
+        check_fluid_texels(s, parent, 40.0f);
+        check_fluid_texels(s, second, 1.0f);
+    }
     for (size_t i = 0; i < FLUID_FIELD_COUNT; i++) {
         wgpuTextureRelease(second[i]);
         wgpuTextureRelease(first[i]);
         wgpuTextureRelease(parent[i]);
     }
-    puts("PASS Metal fluid texture graphs: eight full-copy fields, two independent children");
+    puts("PASS Metal fluid texture graphs: eight full-copy fields, isolation and repeated restore");
 }
 
 static WGPUComputePipeline writer(state *s, WGPUBindGroupLayout layout)
