@@ -13,6 +13,26 @@ try {
   await page.addInitScript(() => {
     const make = GPUDevice.prototype.createBuffer;
     const submit = GPUQueue.prototype.submit;
+    const onSubmittedWorkDone = GPUQueue.prototype.onSubmittedWorkDone;
+    const setPipeline = GPUComputePassEncoder.prototype.setPipeline;
+    const beginRenderPass = GPUCommandEncoder.prototype.beginRenderPass;
+    window.completionReleases = [];
+    let encoded = { forces: 0, waveSteps: 0, lighting: 0, outputAttachments: 0 };
+    GPUComputePassEncoder.prototype.setPipeline = function (pipeline) {
+      if (pipeline.label === 'Cycle magnetic forces') encoded.forces++;
+      if (pipeline.label === 'Cycle Wave solver with shared forces') encoded.waveSteps++;
+      if (pipeline.label === 'Fawn magnetic height and slope') encoded.lighting++;
+      return setPipeline.call(this, pipeline);
+    };
+    GPUCommandEncoder.prototype.beginRenderPass = function (desc) {
+      if (desc.label === 'Fawn full canvas lighting') encoded.outputAttachments = desc.colorAttachments.length;
+      return beginRenderPass.call(this, desc);
+    };
+    GPUQueue.prototype.onSubmittedWorkDone = function () {
+      const done = onSubmittedWorkDone.call(this);
+      if (!window.deferCompletions) return done;
+      return Promise.all([done, new Promise(resolve => completionReleases.push(resolve))]);
+    };
     window.simFrames = window.parcelAllocations = window.trailAllocations = window.targetWrites = 0;
     GPUDevice.prototype.createBuffer = function (desc) {
       if (desc.label === 'Cycle parcels 0') window.parcelAllocations++;
@@ -20,6 +40,8 @@ try {
     };
     GPUQueue.prototype.submit = function (...args) {
       window.simFrames++;
+      if (encoded.outputAttachments) window.lastFramePasses = encoded;
+      encoded = { forces: 0, waveSteps: 0, lighting: 0, outputAttachments: 0 };
       return submit.apply(this, args);
     };
     const makeTexture = GPUDevice.prototype.createTexture;
@@ -114,12 +136,36 @@ try {
       assert.equal(await page.locator('#drawing-scene').inputValue(), 'wave');
       assert.equal(await page.locator('#effect').textContent(), name, 'entering Draw does not cut off an active blend');
     } else if (name === 'Magnets') {
+      await page.locator('#canvas-settings > summary').click();
+      await page.selectOption('#steps-select', '4');
+      await page.waitForFunction(() => lastFramePasses.waveSteps === 4);
+      assert.deepEqual(await page.evaluate(() => lastFramePasses), {
+        forces: 1, waveSteps: 4, lighting: 1, outputAttachments: 1,
+      });
+      await page.selectOption('#steps-select', '1');
+      await page.locator('#canvas-settings > summary').click();
       await click('move');
       await page.selectOption('#drawing-scene', '');
+    } else if (name === 'Particles') {
+      assert.equal(await page.evaluate(() => lastFramePasses.outputAttachments), 2);
     }
   }
   assert.deepEqual(await page.evaluate(() => lastTargets), settled.lastTargets);
   console.log('ok: inline ink, 600 ms debounce, Move, Undo, Escape, and all three scene handoffs');
+
+  // Simulate slow GPU completions without changing the actual command stream.
+  await page.evaluate(() => { window.deferCompletions = true; });
+  await page.waitForFunction(() => completionReleases.length === 2);
+  const submitted = await page.evaluate(async () => {
+    const before = simFrames;
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    window.deferCompletions = false;
+    completionReleases.splice(0).forEach(resolve => resolve());
+    return [before, simFrames];
+  });
+  assert.equal(submitted[0], submitted[1], 'No third frame is submitted while two completions wait');
+  await page.waitForFunction(previous => simFrames > previous, submitted[1]);
+  console.log('ok: cached magnetic passes, conditional trails, and two-frame GPU bound');
 
   async function exported(id) {
     const [download] = await Promise.all([page.waitForEvent('download'), click(id)]);

@@ -5,7 +5,7 @@ import * as wave from './fawn-wave-shaders.js';
 import { FLOW_TO_WAVE, PARTICLE_DEPOSIT, RESOLVE_DEPOSIT } from './fawn-cycle-transfers.js';
 function createScenePasses({ compute, group, dispatch }, fields, state, policy) {
   const { flowUniform, waveUniform, transferUniform, velocities, dyes, pressures,
-    curl, waves, parcels, deposits, fieldCount } = fields;
+    curl, waves, waveForces, parcels, deposits, fieldCount } = fields;
   const flowCompute = Object.fromEntries(Object.entries({
     advect: 'ADVECT_VEL_WGSL', curl: 'DIV_CURL_WGSL', pressure: 'PRESSURE_WGSL',
     project: 'PROJECT_WGSL', dye: 'ADVECT_DYE_WGSL',
@@ -23,6 +23,11 @@ function createScenePasses({ compute, group, dispatch }, fields, state, policy) 
   };
   const waveCompute = compute('Cycle Wave solver', wave.COMPUTE_WGSL);
   const waveGroups = [0, 1].map((i) => group(waveCompute, [waveUniform, waves[i], waves[1 - i]]));
+  const forceCompute = compute('Cycle magnetic forces', wave.FORCE_WGSL);
+  const forceGroup = group(forceCompute, [waveUniform, waveForces]);
+  const cachedWaveCompute = compute('Cycle Wave solver with shared forces', wave.CACHED_COMPUTE_WGSL);
+  const cachedWaveGroups = [0, 1].map((i) =>
+    group(cachedWaveCompute, [waveUniform, waves[i], waves[1 - i], waveForces]));
   const transfers = [FLOW_TO_WAVE, PARTICLE_DEPOSIT, RESOLVE_DEPOSIT].map((code, i) =>
     compute(`Cycle handoff ${i}`, code),
   );
@@ -69,8 +74,12 @@ function createScenePasses({ compute, group, dispatch }, fields, state, policy) 
       },
       simulate(encoder, steps) {
         const pass = encoder.beginComputePass();
+        const cached = steps > 1;
+        if (cached) dispatch(pass, forceCompute, forceGroup, policy.waveGroup);
+        const pipeline = cached ? cachedWaveCompute : waveCompute;
+        const groups = cached ? cachedWaveGroups : waveGroups;
         for (let i = 0; i < steps; i++) {
-          dispatch(pass, waveCompute, waveGroups[state.waveIndex], policy.waveGroup);
+          dispatch(pass, pipeline, groups[state.waveIndex], policy.waveGroup);
           state.waveIndex = 1 - state.waveIndex;
         }
         pass.end();

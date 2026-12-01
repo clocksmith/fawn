@@ -28,7 +28,7 @@ function updateWaveSources(data, time, strength = 1, spinRate = 1) {
 
 }
 
-const COMPUTE_WGSL = `
+const PARAMS_WGSL = `
 struct Params {
   grid: vec4<f32>,
   mouse: vec4<f32>,
@@ -38,8 +38,6 @@ struct Params {
 }
 
 @group(0) @binding(0) var<uniform> u: Params;
-@group(0) @binding(1) var<storage, read> src: array<vec4<f32>>;
-@group(0) @binding(2) var<storage, read_write> dst: array<vec4<f32>>;
 
 fn idx_at(x: i32, y: i32) -> u32 {
   let w = i32(u.grid.x);
@@ -49,10 +47,8 @@ fn idx_at(x: i32, y: i32) -> u32 {
   return u32(cy * w + cx);
 }
 
-fn sample_height(x: i32, y: i32) -> f32 {
-  return src[idx_at(x, y)].x;
-}
-
+`;
+const SOURCES_WGSL = `
 fn magnetic_field(uv: vec2<f32>) -> f32 {
   var field = 0.0;
   for (var i = 0u; i < ${MAGNET_COUNT}u; i += 1u) {
@@ -74,6 +70,34 @@ fn bubble_field(uv: vec2<f32>) -> f32 {
   }
   return bubbles;
 }
+fn source_terms(cell: vec2<u32>) -> vec4<f32> {
+  let uv = (vec2<f32>(cell) + 0.5) * u.grid.zw;
+  let field = magnetic_field(uv);
+  let bubbles = bubble_field(uv);
+  let spikes = pow(clamp(field * 0.085, 0.0, 1.7), 2.3);
+  return vec4<f32>(spikes * 0.72 + bubbles * 0.34, bubbles, field + bubbles * 3.0, 0.0);
+}
+`;
+// All substeps in a frame share the source positions, strengths and pointer.
+const FORCE_WGSL = PARAMS_WGSL + SOURCES_WGSL + `
+@group(0) @binding(1) var<storage, read_write> forces: array<vec4<f32>>;
+
+@compute @workgroup_size(${WORKGROUP_SIZE}, ${WORKGROUP_SIZE})
+fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
+  if (gid.x >= u32(u.grid.x) || gid.y >= u32(u.grid.y)) { return; }
+  forces[gid.y * u32(u.grid.x) + gid.x] = source_terms(gid.xy);
+}
+`;
+
+function waveStep(cached) {
+  return PARAMS_WGSL + (cached ? '' : SOURCES_WGSL) + `
+@group(0) @binding(1) var<storage, read> src: array<vec4<f32>>;
+@group(0) @binding(2) var<storage, read_write> dst: array<vec4<f32>>;
+${cached ? '@group(0) @binding(3) var<storage, read> forces: array<vec4<f32>>;' : ''}
+
+fn sample_height(x: i32, y: i32) -> f32 {
+  return src[idx_at(x, y)].x;
+}
 
 @compute @workgroup_size(${WORKGROUP_SIZE}, ${WORKGROUP_SIZE})
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -89,7 +113,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let state = src[i];
   let h = state.x;
   let v = state.y;
-  let uv = (vec2<f32>(gid.xy) + 0.5) * u.grid.zw;
 
   let l = sample_height(x - 1, y);
   let r = sample_height(x + 1, y);
@@ -97,10 +120,9 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   let t = sample_height(x, y + 1);
   let lap = (l + r + b + t - 4.0 * h);
 
-  let field = magnetic_field(uv);
-  let bubbles = bubble_field(uv);
-  let spikes = pow(clamp(field * 0.085, 0.0, 1.7), 2.3);
-  let targetHeight = spikes * 0.72 + bubbles * 0.34;
+  let terms = ${cached ? 'forces[i]' : 'source_terms(gid.xy)'};
+  let targetHeight = terms.x;
+  let bubbles = terms.y;
 
   var nextV = v + (lap * 0.30 + (targetHeight - h) * 0.74 + bubbles * 0.16 - v * 0.16) * u.sim.x * 60.0;
   var nextH = h + nextV * u.sim.x * 2.1;
@@ -108,8 +130,12 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   nextH = clamp(nextH, -0.2, 1.6);
   let response = 1.0 - exp(-${WAVE_RELAXATION_RATE}.0 * u.sim.x);
   let glow = mix(state.z, 0.0, response);
-  let reflection = mix(state.w, field + bubbles * 3.0, response);
+  let reflection = mix(state.w, terms.z, response);
   dst[i] = vec4<f32>(nextH, nextV, glow, reflection);
 }
 `;
-export { WORKGROUP_SIZE, WAVE_ACTIVITY, WAVE_RELAXATION_RATE, MAGNET_COUNT, BUBBLE_COUNT, WAVE_UNIFORM_FLOATS, COMPUTE_WGSL, updateWaveSources };
+}
+const COMPUTE_WGSL = waveStep(false);
+const CACHED_COMPUTE_WGSL = waveStep(true);
+export { WORKGROUP_SIZE, WAVE_ACTIVITY, WAVE_RELAXATION_RATE, MAGNET_COUNT, BUBBLE_COUNT,
+  WAVE_UNIFORM_FLOATS, COMPUTE_WGSL, FORCE_WGSL, CACHED_COMPUTE_WGSL, updateWaveSources };

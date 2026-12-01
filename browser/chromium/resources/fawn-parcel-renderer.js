@@ -1,6 +1,7 @@
 // Surface and point appearances reconstruct the same independently moving parcels.
 import { PARCEL_STRUCT } from './fawn-parcels.js';
 import { packSceneWeights } from './fawn-scenes.js';
+import { WORKGROUP_SIZE } from './fawn-wave-shaders.js';
 const PARCEL_RENDER_POLICY = Object.freeze({
   version: 14,
   accumulationCapacity: 4096,
@@ -65,6 +66,23 @@ ${colorOnly ? '' : 'struct Moments { @location(0) color:vec4<f32>, @location(1) 
 }
 const PARCEL_SPLATS = parcelSplats();
 const MAGNETIC_SPLATS = parcelSplats(true);
+const MAGNETIC_LIGHTING = HEADER + `
+@group(0) @binding(1) var<storage,read> wave:array<vec4<f32>>;
+@group(0) @binding(2) var<storage,read_write> lighting:array<vec4<f32>>;
+fn heightAt(p:vec2<i32>,size:i32)->f32 {
+ let q=clamp(p,vec2<i32>(0),vec2<i32>(size-1));
+ return wave[u32(q.y*size+q.x)].x;
+}
+@compute @workgroup_size(${WORKGROUP_SIZE},${WORKGROUP_SIZE})
+fn main(@builtin(global_invocation_id) gid:vec3<u32>){
+ let size=i32(u.material.w);let p=vec2<i32>(gid.xy);
+ if(p.x>=size||p.y>=size){return;}
+ let i=u32(p.y*size+p.x);let center=wave[i];
+ let dx=heightAt(p+vec2<i32>(1,0),size)-heightAt(p-vec2<i32>(1,0),size);
+ let dy=heightAt(p+vec2<i32>(0,1),size)-heightAt(p-vec2<i32>(0,1),size);
+ lighting[i]=vec4<f32>(center.x,dx,dy,center.w);
+}
+`;
 const PARCEL_SURFACE =
   HEADER +
   `
@@ -112,8 +130,8 @@ fn liveFlow(uv:vec2<f32>)->FlowState {
  return FlowState(${PARCEL_RENDER_POLICY.flowCellPigment ? 'flowDye[flowCell(vec2<i32>(round(at)))].rgb' : 'crisp'},height,slope,speed,curl,
    smoothstep(${PARCEL_RENDER_POLICY.liveFlowWall[0]},${PARCEL_RENDER_POLICY.liveFlowWall[1]},inset));
 }
-fn filmAt(uv:vec2<f32>)->vec4<f32> {
- let size=u.material.w;let p=clamp(uv*size-0.5,vec2<f32>(0),vec2<f32>(size-1));
+fn filmAt(cell:vec2<f32>)->vec4<f32> {
+ let size=u.material.w;let p=clamp(cell,vec2<f32>(0),vec2<f32>(size-1));
  let b=vec2<u32>(floor(p));let f=fract(p);let q=min(b+vec2<u32>(1),vec2<u32>(u32(size)-1u));
  return mix(mix(magneticField[b.y*u32(size)+b.x],magneticField[b.y*u32(size)+q.x],f.x),
    mix(magneticField[q.y*u32(size)+b.x],magneticField[q.y*u32(size)+q.x],f.x),f.y);
@@ -156,9 +174,14 @@ fn shade(in:Out)->vec4<f32> {
  let pointness=u.theme.z;
  var c=vec4<f32>(0);var filmGradient=vec2<f32>(0);
  if(u.theme.y>0.0){
-  c=filmAt(fieldUV);let step=1.0/u.material.w;
-  filmGradient=vec2<f32>(filmAt(fieldUV+vec2<f32>(step,0)).x-filmAt(fieldUV-vec2<f32>(step,0)).x,
-    filmAt(fieldUV+vec2<f32>(0,step)).x-filmAt(fieldUV-vec2<f32>(0,step)).x)*u.material.w*0.5;
+  let cell=fieldUV*u.material.w-0.5;
+  c=filmAt(cell);filmGradient=c.yz;
+  // At the outer half-cells the original taps clamp independently.
+  if(any(cell<vec2<f32>(0))||any(cell>vec2<f32>(u.material.w-1.0))){
+   filmGradient=vec2<f32>(filmAt(cell+vec2<f32>(1,0)).x-filmAt(cell-vec2<f32>(1,0)).x,
+     filmAt(cell+vec2<f32>(0,1)).x-filmAt(cell-vec2<f32>(0,1)).x);
+  }
+  filmGradient*=u.material.w*0.5;
  }
  let flowSlope=mix(gradient*0.12,live.slope*1.25,liveWeight);
  let slope=mix(flowSlope,filmGradient*0.12,magnetic);
@@ -214,7 +237,8 @@ fn shade(in:Out)->vec4<f32> {
  return vec4<f32>(mix(background,max(appearance,background),coverage),1);
 }
 struct Surface { @location(0) color:vec4<f32>, @location(1) trail:vec4<f32> }
-@fragment fn fs(in:Out)->Surface {
+@fragment fn fs(in:Out)->@location(0) vec4<f32> { return shade(in); }
+@fragment fn fsTrail(in:Out)->Surface {
  // Particles leave fading paths, as the standalone particle page did; other materials leave none.
  let previous=textureSample(trailField,imageSampler,in.uv).rgb*u.trail.x*u.theme.z;
  let color=vec4<f32>(max(shade(in).rgb,previous),1);
@@ -227,6 +251,19 @@ function createParcelRenderer(device, canvas, format, count, parcels, waves, gri
     size: 80,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
+  const magneticField = device.createBuffer({
+    label: 'Cycle magnetic lighting',
+    size: grid * grid * 16,
+    usage: GPUBufferUsage.STORAGE,
+  });
+  const magneticLighting = device.createComputePipeline({
+    label: 'Fawn magnetic height and slope', layout: 'auto',
+    compute: { module: device.createShaderModule({ code: MAGNETIC_LIGHTING }), entryPoint: 'main' },
+  });
+  const magneticGroups = waves.map(wave => device.createBindGroup({
+    layout: magneticLighting.getBindGroupLayout(0),
+    entries: [uniform, wave, magneticField].map((buffer, binding) => ({ binding, resource: { buffer } })),
+  }));
   const blend = {
     color: { srcFactor: 'one', dstFactor: 'one', operation: 'add' },
     alpha: { srcFactor: 'one', dstFactor: 'one', operation: 'add' },
@@ -248,13 +285,13 @@ function createParcelRenderer(device, canvas, format, count, parcels, waves, gri
     label: 'Fawn parcel surface lighting',
     code: PARCEL_SURFACE,
   });
-  const surface = device.createRenderPipeline({
-    label: 'Fawn full canvas surface',
+  const surfaces = ['fs', 'fsTrail'].map((entryPoint, trailsEnabled) => device.createRenderPipeline({
+    label: trailsEnabled ? 'Fawn full canvas with particle trails' : 'Fawn full canvas surface',
     layout: 'auto',
     vertex: { module: lighting, entryPoint: 'vs' },
-    fragment: { module: lighting, entryPoint: 'fs', targets: [{ format }, { format: 'rgba16float' }] },
+    fragment: { module: lighting, entryPoint, targets: trailsEnabled ? [{ format }, { format: 'rgba16float' }] : [{ format }] },
     primitive: { topology: 'triangle-strip' },
-  });
+  }));
   const groups = splats.map(pipeline => parcels.map((buffer) =>
     device.createBindGroup({
       layout: pipeline.getBindGroupLayout(0),
@@ -267,7 +304,10 @@ function createParcelRenderer(device, canvas, format, count, parcels, waves, gri
   const sampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
   let textures = [],
     trails = [],
+    textureViews = [],
+    trailViews = [],
     trailIndex = 0,
+    haveTrail = false,
     lastTime = null,
     resolve;
   function resize() {
@@ -279,6 +319,7 @@ function createParcelRenderer(device, canvas, format, count, parcels, waves, gri
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     }));
     trailIndex = 0;
+    haveTrail = false;
     textures = ['color', 'geometry'].map((kind) =>
       device.createTexture({
         label: `Cycle parcel ${kind} moments`,
@@ -290,21 +331,23 @@ function createParcelRenderer(device, canvas, format, count, parcels, waves, gri
           GPUTextureUsage.COPY_SRC,
       }),
     );
-    // Indexed [wave field][dye field][trail] to follow every ping-pong resource.
-    resolve = waves.map(wave => flow.dyes.map(dye => trails.map(trail => device.createBindGroup({
-      layout: surface.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: uniform } },
-        { binding: 1, resource: sampler },
-        { binding: 2, resource: textures[0].createView() },
-        { binding: 3, resource: textures[1].createView() },
-        { binding: 4, resource: { buffer: wave } },
-        { binding: 5, resource: { buffer: dye } },
-        { binding: 6, resource: { buffer: flow.velocity } },
-        { binding: 7, resource: { buffer: flow.curl } },
-        { binding: 8, resource: trail.createView() },
-      ],
-    }))));
+    textureViews = textures.map(texture => texture.createView());
+    trailViews = trails.map(texture => texture.createView());
+    resolve = surfaces.map((surface, trailsEnabled) => flow.dyes.map(dye =>
+      (trailsEnabled ? trailViews : [null]).map(trail => {
+        const entries = [
+          { binding: 0, resource: { buffer: uniform } },
+          { binding: 1, resource: sampler },
+          { binding: 2, resource: textureViews[0] },
+          { binding: 3, resource: textureViews[1] },
+          { binding: 4, resource: { buffer: magneticField } },
+          { binding: 5, resource: { buffer: dye } },
+          { binding: 6, resource: { buffer: flow.velocity } },
+          { binding: 7, resource: { buffer: flow.curl } },
+        ];
+        if (trail) entries.push({ binding: 8, resource: trail });
+        return device.createBindGroup({ layout: surface.getBindGroupLayout(0), entries });
+      })));
   }
   function draw(encoder, view, index, weights, time, shimmerTime = time, waveIndex = 0, dyeIndex = 0,
     shape = 0, markArea = 1) {
@@ -317,7 +360,7 @@ function createParcelRenderer(device, canvas, format, count, parcels, waves, gri
     const freeRadius = fluidRadius + (particleRadius - fluidRadius) * weights.particles;
     const radius = freeRadius + (Math.min(freeRadius, formedRadius) - freeRadius) * shape;
     const normalization = Math.min(1, PARCEL_RENDER_POLICY.accumulationCapacity / count);
-    const trailRetention = Math.exp(-Math.max(0, time - (lastTime ?? time)) / PARCEL_RENDER_POLICY.particleTrailS);
+    const trailRetention = haveTrail ? Math.exp(-Math.max(0, time - lastTime) / PARCEL_RENDER_POLICY.particleTrailS) : 0;
     lastTime = time;
     device.queue.writeBuffer(
       uniform,
@@ -342,11 +385,19 @@ function createParcelRenderer(device, canvas, format, count, parcels, waves, gri
         0,
       ]),
     );
+    if (weights.wave > 0) {
+      const lightingPass = encoder.beginComputePass({ label: 'Fawn magnetic height and slope' });
+      lightingPass.setPipeline(magneticLighting);
+      lightingPass.setBindGroup(0, magneticGroups[waveIndex]);
+      const groupsPerSide = Math.ceil(grid / WORKGROUP_SIZE);
+      lightingPass.dispatchWorkgroups(groupsPerSide, groupsPerSide);
+      lightingPass.end();
+    }
     const magnetic = weights.wave === 1 ? 1 : 0;
     const pass = encoder.beginRenderPass({
       label: 'Fawn per-parcel material',
-      colorAttachments: (magnetic ? textures.slice(0, 1) : textures).map((t) => ({
-        view: t.createView(),
+      colorAttachments: (magnetic ? textureViews.slice(0, 1) : textureViews).map((view) => ({
+        view,
         loadOp: 'clear',
         storeOp: 'store',
         clearValue: [0, 0, 0, 0],
@@ -356,18 +407,21 @@ function createParcelRenderer(device, canvas, format, count, parcels, waves, gri
     pass.setBindGroup(0, groups[magnetic][index]);
     pass.draw(4, count);
     pass.end();
+    const trail = weights.particles > 0 ? 1 : 0;
+    const colorAttachments = [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }];
+    if (trail) colorAttachments.push({
+      view: trailViews[1 - trailIndex], loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0],
+    });
     const output = encoder.beginRenderPass({
       label: 'Fawn full canvas lighting',
-      colorAttachments: [
-        { view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] },
-        { view: trails[1 - trailIndex].createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] },
-      ],
+      colorAttachments,
     });
-    output.setPipeline(surface);
-    output.setBindGroup(0, resolve[waveIndex][dyeIndex][trailIndex]);
+    output.setPipeline(surfaces[trail]);
+    output.setBindGroup(0, resolve[trail][dyeIndex][trail ? trailIndex : 0]);
     output.draw(4);
     output.end();
-    trailIndex = 1 - trailIndex;
+    if (trail) trailIndex = 1 - trailIndex;
+    haveTrail = Boolean(trail);
   }
   resize();
   return {
@@ -375,6 +429,7 @@ function createParcelRenderer(device, canvas, format, count, parcels, waves, gri
     draw,
     destroy() {
       uniform.destroy();
+      magneticField.destroy();
       [...textures, ...trails].forEach((t) => t.destroy());
     },
   };
