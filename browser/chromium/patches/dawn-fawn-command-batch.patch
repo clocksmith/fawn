@@ -303,7 +303,7 @@ index 42d5004..941c4d3 100644
  WireServer::~WireServer() {
      mImpl.reset();
 diff --git a/src/dawn/wire/server/Server.cpp b/src/dawn/wire/server/Server.cpp
-index 3fedd52..bbb10f1 100644
+index 3fedd52..9ffe8eb 100644
 --- a/src/dawn/wire/server/Server.cpp
 +++ b/src/dawn/wire/server/Server.cpp
 @@ -28,6 +28,7 @@
@@ -340,7 +340,7 @@ index 3fedd52..bbb10f1 100644
        mSerializer(serializer),
        mMemoryTransferService(memoryTransferService),
        mUseSpontaneousCallbacks(useSpontaneousCallbacks) {
-@@ -167,6 +172,135 @@ WGPUDevice Server::GetDevice(uint32_t id, uint32_t generation) {
+@@ -167,6 +172,143 @@ WGPUDevice Server::GetDevice(uint32_t id, uint32_t generation) {
      return device->handle;
  }
 
@@ -425,6 +425,14 @@ index 3fedd52..bbb10f1 100644
 +        .set_bind_group = mProcs->renderPassEncoderSetBindGroup,
 +        .draw = mProcs->renderPassEncoderDraw,
 +        .set_scissor = mProcs->renderPassEncoderSetScissorRect,
++        .set_vertex_buffer = mProcs->renderPassEncoderSetVertexBuffer,
++        .set_index_buffer = mProcs->renderPassEncoderSetIndexBuffer,
++        .draw_indexed = mProcs->renderPassEncoderDrawIndexed,
++        .draw_indirect = mProcs->renderPassEncoderDrawIndirect,
++        .draw_indexed_indirect = mProcs->renderPassEncoderDrawIndexedIndirect,
++        .set_viewport = mProcs->renderPassEncoderSetViewport,
++        .set_blend_constant = mProcs->renderPassEncoderSetBlendConstant,
++        .set_stencil_reference = mProcs->renderPassEncoderSetStencilReference,
 +    };
 +    const FawnBatchProcs batchProcs = {
 +        .create_encoder = mProcs->deviceCreateCommandEncoder,

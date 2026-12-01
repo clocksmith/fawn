@@ -570,7 +570,8 @@ does not extend their usable lifetime after explicit destruction.
 `createFawnCommandBackend(device, bridge)` is the opt-in transport for a
 native bridge that advertises a supported batch version. Version 1 accepts
 compute passes, buffer copies, and buffer clears. Version 2 adds texture
-copies, compute-pass timestamps, query resolves, and basic color render passes.
+copies, compute-pass timestamps, query resolves, and render passes with
+color and depth/stencil attachments, draw and indexed draw, and indirect draws.
 Both use device-scoped IDs assigned by the bridge and reject unsupported
 commands before submission. The bridge
 must synchronously enqueue the packet on the supplied device and return its
