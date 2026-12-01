@@ -79,6 +79,16 @@ import {
   createEncoderClasses,
 } from './shared/encoder-surface.js';
 import {
+  assertCommandBufferNotSubmitted,
+  consumeSubmittedCommandBuffers,
+  deferredDispatchBoundSlots,
+  deferredDispatchesShareBoundSlots,
+  deferredValidationCommand,
+  flattenDeferredCommands,
+  recordDeferredComputeDispatch,
+  takeDeferredCommands,
+} from './shared/deferred-command-recording.js';
+import {
   createBrowserSurfaceClasses,
   normalizeOrigin2D,
   normalizeCanvasConfiguration,
@@ -776,7 +786,7 @@ function materializeNodeCommandEncoderCommands(encoder) {
       encoder._deferredError ??= cmd.message;
     }
   }
-  encoder._commands = [];
+  takeDeferredCommands(encoder);
 }
 
 function applyNodeLazyDispatchBindGroups(passNative, cmd) {
@@ -818,14 +828,6 @@ function invalidNodeCommandBuffer(encoder, message) {
   return { _commands: [{ t: 99, message }], _batched: true };
 }
 
-// The first deferred validation failure (t 99) among recorded commands.
-function deferredValidationCommand(commands) {
-  for (let index = 0; index < commands.length; index += 1) {
-    if (commands[index]?.t === 99) return commands[index];
-  }
-  return undefined;
-}
-
 function captureDeferredValidationCommand(queue, commands, commandBuffers) {
   if (!Array.isArray(commands)) {
     return false;
@@ -842,39 +844,6 @@ function captureDeferredValidationCommand(queue, commands, commandBuffers) {
   return false;
 }
 
-// Bind group slots a deferred dispatch command binds, as a bit mask.
-function lazyDispatchBoundSlots(command) {
-  if (command.b) {
-    return 1;
-  }
-  const groups = command.bg;
-  let mask = 0;
-  for (let index = 0; groups !== undefined && index < groups.length; index += 1) {
-    if (groups[index]) {
-      mask |= 1 << index;
-    }
-  }
-  return mask;
-}
-
-// Merging deferred dispatches into one native pass is exact only when every
-// dispatch binds the same slots; otherwise a group bound by an earlier
-// dispatch would stay bound for a later one that left its slot unbound.
-function lazyDispatchesShareBoundSlots(commands) {
-  let mask = null;
-  for (const command of commands) {
-    if (command.t !== 0) {
-      continue;
-    }
-    const slots = lazyDispatchBoundSlots(command);
-    if (mask !== null && slots !== mask) {
-      return false;
-    }
-    mask = slots;
-  }
-  return true;
-}
-
 // Deferred descriptor-free dispatches binding the same slots, then one copy,
 // flattened for the addon in one pass: per dispatch its pipeline and the bound
 // slots' groups (null leaves a slot unbound; a compact `b` is slot 0), and its
@@ -885,7 +854,7 @@ function packNodeDispatchBatchCopy(commands) {
     return null;
   }
   const first = commands[0];
-  const mask = first?.t === 0 ? lazyDispatchBoundSlots(first) : 0;
+  const mask = first?.t === 0 ? deferredDispatchBoundSlots(first) : 0;
   const slotCount = 32 - Math.clz32(mask);
   const objects = [];
   const dims = new Uint32Array(dispatchCount * 3);
@@ -899,7 +868,7 @@ function packNodeDispatchBatchCopy(commands) {
       if (mask !== 1) return null;
       objects.push(command.p, compact);
     } else {
-      if (lazyDispatchBoundSlots(command) !== mask) return null;
+      if (deferredDispatchBoundSlots(command) !== mask) return null;
       objects.push(command.p);
       for (let slot = 0; slot < slotCount; slot += 1) {
         objects.push(command.bg[slot] ?? null);
@@ -1004,26 +973,10 @@ function materializeLazyComputePass(pass) {
   }
 }
 
-function failIfSubmittedCommandBuffer(commandBuffer, index) {
-  if (commandBuffer?._submitted) {
-    failValidation('GPUQueue.submit', `commandBuffers[${index}] was already submitted`);
-  }
-}
-
-function consumeSubmittedCommandBuffers(commandBuffers) {
-  for (const commandBuffer of commandBuffers) {
-    if (!commandBuffer || typeof commandBuffer !== 'object') {
-      continue;
-    }
-    commandBuffer._submitted = true;
-    commandBuffer.destroy?.();
-  }
-}
-
 // submitBatched merges dispatches into one native pass; command buffers whose
 // dispatches bind different slots go one at a time so no binding carries over.
 function submitNodeBatchedCommandBuffers(deviceNative, queueNative, commandBuffers, commands) {
-  if (lazyDispatchesShareBoundSlots(commands)) {
+  if (deferredDispatchesShareBoundSlots(commands)) {
     return addon.submitBatched(deviceNative, queueNative, commands);
   }
   let breakdown = null;
@@ -1033,22 +986,6 @@ function submitNodeBatchedCommandBuffers(deviceNative, queueNative, commandBuffe
     }
   }
   return breakdown;
-}
-
-function flattenBatchedCommands(commandBuffers) {
-  let commandCount = 0;
-  for (const commandBuffer of commandBuffers) {
-    commandCount += commandBuffer._commands.length;
-  }
-  const commands = new Array(commandCount);
-  let commandIndex = 0;
-  for (const commandBuffer of commandBuffers) {
-    for (const command of commandBuffer._commands) {
-      commands[commandIndex] = command;
-      commandIndex += 1;
-    }
-  }
-  return commands;
 }
 
 function submitTimingStart() {
@@ -1182,14 +1119,14 @@ function submitNodeNativeCommandBuffers(queue, queueNative, buffers) {
   let singleNative = null;
   if (buffers.length === 1) {
     const commandBuffer = buffers[0];
-    failIfSubmittedCommandBuffer(commandBuffer, 0);
+    assertCommandBufferNotSubmitted(commandBuffer, 0);
     if (!commandBuffer || typeof commandBuffer !== 'object' || commandBuffer._native == null) {
       failValidation('GPUQueue.submit', 'commandBuffers[0] must be a finished command buffer');
     }
     singleNative = commandBuffer._native;
   } else {
     natives = buffers.map((commandBuffer, index) => {
-      failIfSubmittedCommandBuffer(commandBuffer, index);
+      assertCommandBufferNotSubmitted(commandBuffer, index);
       if (!commandBuffer || typeof commandBuffer !== 'object' || commandBuffer._native == null) {
         failValidation('GPUQueue.submit', `commandBuffers[${index}] must be a finished command buffer`);
       }
@@ -1212,7 +1149,7 @@ function submitNodeNativeCommandBuffers(queue, queueNative, buffers) {
 // One batched command buffer: its deferred commands in one addon call.
 function submitNodeOneBatchedCommandBuffer(queue, deviceNative, queueNative, buffers) {
   const prepStartedAt = submitTimingStart();
-  failIfSubmittedCommandBuffer(buffers[0], 0);
+  assertCommandBufferNotSubmitted(buffers[0], 0);
   const cmds = buffers[0]._commands;
   if (captureDeferredValidationCommand(queue, cmds, buffers)) {
     accumulateQueueSubmitBreakdown(queue, 'submitCommandPrepTotalNs', prepStartedAt);
@@ -1248,9 +1185,9 @@ function submitNodeOneBatchedCommandBuffer(queue, deviceNative, queueNative, buf
 function submitNodeAllBatchedCommandBuffers(queue, deviceNative, queueNative, buffers) {
   const prepStartedAt = submitTimingStart();
   for (let index = 0; index < buffers.length; index += 1) {
-    failIfSubmittedCommandBuffer(buffers[index], index);
+    assertCommandBufferNotSubmitted(buffers[index], index);
   }
-  const allCommands = flattenBatchedCommands(buffers);
+  const allCommands = flattenDeferredCommands(buffers);
   if (captureDeferredValidationCommand(queue, allCommands, buffers)) {
     accumulateQueueSubmitBreakdown(queue, 'submitCommandPrepTotalNs', prepStartedAt);
     return;
@@ -1286,7 +1223,7 @@ function submitNodeMixedCommandBuffers(queue, deviceNative, queueNative, buffers
   const prepStartedAt = submitTimingStart();
   for (let index = 0; index < buffers.length; index += 1) {
     const commandBuffer = buffers[index];
-    failIfSubmittedCommandBuffer(commandBuffer, index);
+    assertCommandBufferNotSubmitted(commandBuffer, index);
     const isBatched = commandBuffer?._batched && Array.isArray(commandBuffer._commands);
     if (!isBatched && (!commandBuffer || typeof commandBuffer !== 'object' || commandBuffer._native == null)) {
       failValidation('GPUQueue.submit', `commandBuffers[${index}] must be a finished command buffer`);
@@ -1316,7 +1253,7 @@ function submitNodeMixedCommandBuffers(queue, deviceNative, queueNative, buffers
     }
     const segment = buffers.slice(segmentStart, segmentEnd);
     if (segmentIsBatched) {
-      const commands = flattenBatchedCommands(segment);
+      const commands = flattenDeferredCommands(segment);
       if (commands.length > 0) {
         const addonStartedAt = submitTimingStart();
         const addonBreakdown = submitNodeBatchedCommandBuffers(deviceNative, queueNative, segment, commands);
@@ -1407,18 +1344,9 @@ const nodeEncoderBackend = {
     }
     if (pass._lazy) {
       pass._groupsSinceDispatch = false;
-      if (pass._descriptor !== undefined || pass._bindGroups.length > 1) {
-        const command = { t: 0, p: pass._pipeline, bg: pass._bindGroups.slice(), x, y, z };
-        if (pass._descriptor !== undefined) {
-          command.d = pass._descriptor;
-        }
-        pass._encoder._commands.push(command);
-      } else {
-        const bindGroup = pass._bindGroups[0] ?? null;
-        pass._encoder._commands.push(bindGroup == null
-          ? { t: 0, p: pass._pipeline, x, y, z }
-          : { t: 0, p: pass._pipeline, b: bindGroup, x, y, z });
-      }
+      recordDeferredComputeDispatch(
+        pass._encoder._commands, pass._pipeline, pass._bindGroups, pass._descriptor, x, y, z,
+      );
       return;
     }
     const nativePass = assertLiveResource(
@@ -1433,17 +1361,9 @@ const nodeEncoderBackend = {
       pass._pipeline = pipelineNative;
       pass._bindGroups[0] = bindGroupNative;
       pass._groupsSinceDispatch = false;
-      if (pass._descriptor !== undefined || pass._bindGroups.length > 1) {
-        const command = { t: 0, p: pipelineNative, bg: pass._bindGroups.slice(), x, y, z };
-        if (pass._descriptor !== undefined) {
-          command.d = pass._descriptor;
-        }
-        pass._encoder._commands.push(command);
-      } else {
-        pass._encoder._commands.push(bindGroupNative == null
-          ? { t: 0, p: pipelineNative, x, y, z }
-          : { t: 0, p: pipelineNative, b: bindGroupNative, x, y, z });
-      }
+      recordDeferredComputeDispatch(
+        pass._encoder._commands, pipelineNative, pass._bindGroups, pass._descriptor, x, y, z,
+      );
       return;
     }
     const nativePass = assertLiveResource(
@@ -1999,8 +1919,7 @@ const nodeEncoderBackend = {
   commandEncoderFinish(encoder) {
     encoder._finished = true;
     if (encoder._native == null) {
-      const commands = encoder._commands;
-      encoder._commands = [];
+      const commands = takeDeferredCommands(encoder);
       const invalid = deferredValidationCommand(commands);
       if (invalid) {
         return invalidNodeCommandBuffer(encoder, invalid.message ?? 'deferred command validation failed');

@@ -1,0 +1,204 @@
+// Verify the shared command recording against ordinary WebGPU in an installed browser.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const source = fileURLToPath(new URL('../../../packages/doe-gpu/', import.meta.url));
+const baselineOnly = process.argv.includes('--baseline-only');
+const executablePath = process.env.FAWN_COMMAND_TEST_BROWSER;
+const launch = {
+  ...(executablePath ? { executablePath } : { channel: 'chrome' }),
+  headless: false, chromiumSandbox: true,
+  ignoreDefaultArgs: ['--enable-unsafe-swiftshader'],
+};
+const browser = await chromium.launch(launch);
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.route('http://127.0.0.1/**', async route => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname === '/') return route.fulfill({ body: '<!doctype html>' });
+    const file = resolve(source, '.' + pathname);
+    if (!file.startsWith(resolve(source) + sep)
+        || !['.js', '.json'].some(suffix => file.endsWith(suffix))) {
+      return route.fulfill({ status: 404 });
+    }
+    const contentType = file.endsWith('.json') ? 'application/json' : 'text/javascript';
+    return route.fulfill({ body: await readFile(file), contentType });
+  });
+  await page.goto('http://127.0.0.1/');
+  const evaluate = commandRecording => page.evaluate(async commandRecording => {
+    const { createBrowserRuntime } = await import('/src/browser.js');
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter || adapter.info.isFallbackAdapter) throw Error('Hardware WebGPU required');
+    const native = await adapter.requestDevice();
+    const runtime = createBrowserRuntime({ commandRecording });
+    const device = runtime.bindDevice(native);
+    const buffers = [];
+    const buffer = (size, usage) => {
+      const resource = device.createBuffer({ size, usage });
+      buffers.push(resource);
+      return resource;
+    };
+    try {
+      const usage = GPUBufferUsage;
+      const stride = device.limits.minStorageBufferOffsetAlignment;
+      const input = buffer(stride + 4, usage.STORAGE | usage.COPY_DST);
+      const output = buffer(4, usage.STORAGE | usage.COPY_SRC);
+      const layout = device.createBindGroupLayout({ entries: [
+        { binding: 0, visibility: GPUShaderStage.COMPUTE,
+          buffer: { type: 'read-only-storage', hasDynamicOffset: true } },
+        { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+      ] });
+      const bindings = device.createBindGroup({ layout, entries: [
+        { binding: 0, resource: { buffer: input, size: 4 } },
+        { binding: 1, resource: { buffer: output } },
+      ] });
+      const pipeline = device.createComputePipeline({
+        layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+        compute: { entryPoint: 'main', module: device.createShaderModule({ code: `
+          @group(0) @binding(0) var<storage, read> value: u32;
+          @group(0) @binding(1) var<storage, read_write> result: u32;
+          @compute @workgroup_size(1) fn main() { result = 3u * value; }
+        ` }) },
+      });
+      const capture = async action => {
+        device.pushErrorScope('validation');
+        const value = action();
+        const error = await device.popErrorScope();
+        return { value, error: error?.constructor.name ?? null };
+      };
+      const batch = () => {
+        const readback = buffer(4, usage.COPY_DST | usage.MAP_READ);
+        const encoder = device.createCommandEncoder({ label: 'compute-and-copy' });
+        const pass = encoder.beginComputePass();
+        pass.setPipeline(pipeline);
+        const offsets = new Uint32Array([stride]);
+        pass.setBindGroup(0, bindings, offsets, 0, 1);
+        offsets[0] = 0;
+        pass.dispatchWorkgroups(1);
+        pass.end();
+        encoder.copyBufferToBuffer(output, 0, readback, 0, 4);
+        return { readback, commands: encoder.finish({ label: 'output-readback' }) };
+      };
+      const read = async readback => {
+        await readback.mapAsync(GPUMapMode.READ);
+        try { return new Uint32Array(readback.getMappedRange())[0]; }
+        finally { readback.unmap(); }
+      };
+      const upload = value => device.queue.writeBuffer(input, stride, new Uint32Array([value]));
+      const first = batch();
+      const second = batch();
+      const recording = runtime.getCommandRecording?.(first.commands);
+      device.queue.writeBuffer(input, 0, new Uint32Array([99]));
+      upload(5);
+      device.queue.submit([first.commands]);
+      upload(7);
+      device.queue.submit([second.commands]);
+      const values = [await read(first.readback), await read(second.readback)];
+      const resubmission = await capture(() => device.queue.submit([first.commands]));
+
+      const doomed = buffer(4, usage.COPY_SRC);
+      const staleEncoder = device.createCommandEncoder();
+      staleEncoder.copyBufferToBuffer(doomed, 0, second.readback, 0, 4);
+      const staleCommands = await capture(() => staleEncoder.finish());
+      doomed.destroy();
+      const destroyed = await capture(() => device.queue.submit([staleCommands.value]));
+
+      const invalid = device.createCommandEncoder();
+      const invalidRecord = await capture(() => invalid.copyBufferToBuffer(output, 0,
+        second.readback, 0, 8));
+      const invalidFinish = await capture(() => invalid.finish());
+      const invalidSubmit = await capture(() => device.queue.submit([invalidFinish.value]));
+
+      const renderModule = device.createShaderModule({ code: `
+        @vertex fn vertex(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+          return vec4f(f32((i << 1u) & 2u) * 2.0 - 1.0, f32(i & 2u) * 2.0 - 1.0, 0, 1);
+        }
+        @fragment fn fragment() -> @location(0) vec4f { return vec4f(1, 0, 1, 1); }
+      ` });
+      const format = 'rgba8unorm';
+      const renderPipeline = device.createRenderPipeline({ layout: 'auto',
+        vertex: { module: renderModule, entryPoint: 'vertex' },
+        fragment: { module: renderModule, entryPoint: 'fragment', targets: [{ format }] } });
+      const bundleEncoder = device.createRenderBundleEncoder({ colorFormats: [format] });
+      bundleEncoder.setPipeline(renderPipeline);
+      bundleEncoder.draw(3);
+      const bundle = bundleEncoder.finish();
+      const texture = device.createTexture({ format, size: [1, 1],
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+      const pixels = buffer(256, usage.COPY_DST | usage.MAP_READ);
+      const renderEncoder = device.createCommandEncoder();
+      const pass = renderEncoder.beginRenderPass({ colorAttachments: [{ view: texture.createView(),
+        loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] });
+      pass.executeBundles([bundle]);
+      pass.end();
+      renderEncoder.copyTextureToBuffer({ texture }, { buffer: pixels, bytesPerRow: 256 }, [1, 1]);
+      const renderCommands = renderEncoder.finish();
+      const renderRecording = runtime.getCommandRecording?.(renderCommands);
+      const bundleRecording = runtime.getCommandRecording?.(bundle);
+      device.queue.submit([renderCommands]);
+      const rendered = await read(pixels);
+
+      let trace = null;
+      if (recording) {
+        const { replayWebGpuCommandRecording } = await import(
+          '/src/vendor/webgpu/shared/command-replay-webgpu.js');
+        upload(11);
+        device.queue.writeBuffer(pixels, 0, new Uint8Array(4));
+        const nativeResource = resource => resource._native;
+        native.queue.submit([replayWebGpuCommandRecording(native, recording, nativeResource)]);
+        native.queue.submit([replayWebGpuCommandRecording(native, renderRecording, nativeResource)]);
+        trace = {
+          value: await read(first.readback),
+          methods: recording.commands.map(command => command.method),
+          renderMethods: renderRecording.commands.map(command => command.method),
+          bundleMethods: bundleRecording.commands.map(command => command.method),
+          rendered: await read(pixels),
+          sealed: Object.isFrozen(recording) && Object.isFrozen(recording.commands),
+          encoderLabel: recording.encoderDescriptor.label,
+          finishLabel: recording.finishDescriptor.label,
+        };
+      }
+      texture.destroy();
+      return { values, rendered, validation: [resubmission.error, staleCommands.error, destroyed.error,
+        invalidRecord.error, invalidFinish.error, invalidSubmit.error], trace };
+    } finally {
+      for (const resource of buffers) resource.destroy();
+      device.destroy();
+    }
+  }, commandRecording);
+
+  const baseline = await evaluate(false);
+  assert.deepEqual(baseline.values, [15, 21]);
+  assert.equal(baseline.rendered, 0xffff00ff);
+  assert.deepEqual(baseline.validation, [
+    'GPUValidationError', null, 'GPUValidationError', null, 'GPUValidationError',
+    'GPUValidationError',
+  ]);
+  assert.equal(baseline.trace, null);
+  if (!baselineOnly) {
+    const recorded = await evaluate(true);
+    assert.deepEqual(recorded.values, baseline.values);
+    assert.equal(recorded.rendered, baseline.rendered);
+    assert.deepEqual(recorded.validation, baseline.validation);
+    assert.deepEqual(recorded.trace, {
+      value: 33,
+      methods: ['beginComputePass', 'setPipeline', 'setBindGroup', 'dispatchWorkgroups',
+        'end', 'copyBufferToBuffer'],
+      renderMethods: ['beginRenderPass', 'executeBundles', 'end', 'copyTextureToBuffer'],
+      bundleMethods: ['setPipeline', 'draw'],
+      rendered: baseline.rendered,
+      sealed: true,
+      encoderLabel: 'compute-and-copy',
+      finishLabel: 'output-readback',
+    });
+  }
+  assert.deepEqual(errors, []);
+  console.log(`PASS: ${browser.version()} hardware WebGPU command ${baselineOnly ? 'baseline' : 'recording and replay'}`);
+} finally {
+  await browser.close();
+}

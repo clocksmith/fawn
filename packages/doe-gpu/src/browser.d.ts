@@ -55,6 +55,25 @@ export interface BrowserCreateOptions {
   gpu?: GPU;
   canvasBackend?: NativeBrowserCanvasBackend;
   contextFactory?: (canvas: HTMLCanvasElement | OffscreenCanvas) => GPUCanvasContext | null;
+  commandRecording?: boolean;
+}
+
+export interface WebGpuCommandRecording {
+  readonly kind: "command" | "bundle";
+  readonly encoderDescriptor?: GPUCommandEncoderDescriptor | GPURenderBundleEncoderDescriptor;
+  readonly finishDescriptor?: GPUCommandBufferDescriptor | GPURenderBundleDescriptor;
+  readonly commands: readonly {
+    readonly target: number;
+    readonly method: string;
+    readonly args: readonly unknown[];
+    readonly result?: number;
+  }[];
+}
+
+export interface FawnCommandBatchBridge {
+  readonly commandBatchVersion: 1;
+  resourceId(device: GPUDevice, resource: object, kind: string): number;
+  submitCommandBatch(device: GPUDevice, packet: Uint8Array): Promise<unknown>;
 }
 
 export interface BrowserRequestDeviceOptions extends BrowserCreateOptions {
@@ -74,6 +93,7 @@ export interface BrowserRuntime {
   createCanvasContext(canvas: HTMLCanvasElement | OffscreenCanvas): GPUCanvasContext;
   bindAdapter(adapter: GPUAdapter): GPUAdapter;
   bindDevice(device: GPUDevice): GPUDevice;
+  getCommandRecording(commandBufferOrBundle: GPUCommandBuffer | GPURenderBundle): WebGpuCommandRecording | undefined;
 }
 
 export interface BrowserRuntimeIdentityOptions {
@@ -96,6 +116,27 @@ export interface BrowserRuntimeIdentity {
 }
 
 export function createBrowserRuntime(options?: BrowserCreateOptions): BrowserRuntime;
+export function enableWebGpuCommandRecording(device: GPUDevice): void;
+export function capturedWebGpuCommands(commandBufferOrBundle: GPUCommandBuffer | GPURenderBundle): WebGpuCommandRecording | undefined;
+export function createFawnCommandBackend(device: GPUDevice, bridge: FawnCommandBatchBridge): {
+  encode(recording: WebGpuCommandRecording): Uint8Array;
+  submit(recording: WebGpuCommandRecording): Promise<unknown>;
+};
+export function replayWebGpuCommandRecording(
+  device: GPUDevice,
+  recording: WebGpuCommandRecording & { readonly kind: "command" },
+  rebindResource?: (resource: object) => object,
+): GPUCommandBuffer;
+export function replayWebGpuCommandRecording(
+  device: GPUDevice,
+  recording: WebGpuCommandRecording & { readonly kind: "bundle" },
+  rebindResource?: (resource: object) => object,
+): GPURenderBundle;
+export function replayWebGpuCommandRecording(
+  device: GPUDevice,
+  recording: WebGpuCommandRecording,
+  rebindResource?: (resource: object) => object,
+): GPUCommandBuffer | GPURenderBundle;
 export function createBrowserRuntimeIdentity(options?: BrowserRuntimeIdentityOptions): BrowserRuntimeIdentity;
 export function create(options?: BrowserCreateOptions): GPU;
 export function createInstance(options?: BrowserCreateOptions): GPU;
@@ -143,6 +184,10 @@ export { createGpuNamespace as createDoeNamespace };
 
 declare const _default: {
   createBrowserRuntime: typeof createBrowserRuntime;
+  enableWebGpuCommandRecording: typeof enableWebGpuCommandRecording;
+  capturedWebGpuCommands: typeof capturedWebGpuCommands;
+  replayWebGpuCommandRecording: typeof replayWebGpuCommandRecording;
+  createFawnCommandBackend: typeof createFawnCommandBackend;
   createBrowserRuntimeIdentity: typeof createBrowserRuntimeIdentity;
   create: typeof create;
   createInstance: typeof createInstance;
