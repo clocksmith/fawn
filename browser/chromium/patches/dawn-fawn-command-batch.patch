@@ -1,8 +1,8 @@
 diff --git a/include/dawn/native/DawnNative.h b/include/dawn/native/DawnNative.h
-index 3b12d48..25f9ded 100644
+index 3b12d48..52a344c 100644
 --- a/include/dawn/native/DawnNative.h
 +++ b/include/dawn/native/DawnNative.h
-@@ -283,6 +283,14 @@ DAWN_NATIVE_EXPORT bool CheckIsErrorForTesting(void* objectHandle);
+@@ -283,6 +283,16 @@ DAWN_NATIVE_EXPORT bool CheckIsErrorForTesting(void* objectHandle);
 
  DAWN_NATIVE_EXPORT std::string GetObjectLabelForTesting(void* objectHandle);
 
@@ -13,15 +13,17 @@ index 3b12d48..25f9ded 100644
 +DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUBindGroup group);
 +DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUTexture texture);
 +DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUQuerySet querySet);
++DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPURenderPipeline pipeline);
++DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUTextureView view);
 +
  DAWN_NATIVE_EXPORT uint64_t GetAllocatedSizeForTesting(WGPUBuffer buffer);
 
  DAWN_NATIVE_EXPORT std::vector<const ToggleInfo*> AllToggleInfos();
 diff --git a/include/dawn/wire/Wire.h b/include/dawn/wire/Wire.h
-index 5f39436..c9bd879 100644
+index 5f39436..087bf97 100644
 --- a/include/dawn/wire/Wire.h
 +++ b/include/dawn/wire/Wire.h
-@@ -39,6 +39,15 @@
+@@ -39,6 +39,17 @@
 
  namespace dawn::wire {
 
@@ -32,13 +34,15 @@ index 5f39436..c9bd879 100644
 +    Device,
 +    Texture,
 +    QuerySet,
++    RenderPipeline,
++    TextureView,
 +};
 +
  class DAWN_WIRE_EXPORT CommandSerializer {
    public:
      CommandSerializer();
 diff --git a/include/dawn/wire/WireClient.h b/include/dawn/wire/WireClient.h
-index fca0bec..6cbc970 100644
+index fca0bec..674eed2 100644
 --- a/include/dawn/wire/WireClient.h
 +++ b/include/dawn/wire/WireClient.h
 @@ -31,6 +31,7 @@
@@ -49,16 +53,17 @@ index fca0bec..6cbc970 100644
  #include <vector>
 
  #include "dawn/dawn_proc_table.h"
-@@ -45,6 +46,8 @@ class MemoryTransferService;
+@@ -45,6 +46,9 @@ class MemoryTransferService;
  DAWN_WIRE_EXPORT const DawnProcTable& GetProcs();
  }  // namespace client
 
-+using FawnBatchResource = std::variant<WGPUBuffer, WGPUComputePipeline, WGPUBindGroup, WGPUTexture, WGPUQuerySet>;
++using FawnBatchResource = std::variant<WGPUBuffer, WGPUComputePipeline, WGPUBindGroup, WGPUTexture,
++                 WGPUQuerySet, WGPURenderPipeline, WGPUTextureView>;
 +
  struct ReservedBuffer {
      WGPUBuffer buffer = nullptr;
      Handle handle;
-@@ -93,6 +96,12 @@ class DAWN_WIRE_EXPORT WireClient : public CommandHandler {
+@@ -93,6 +97,12 @@ class DAWN_WIRE_EXPORT WireClient : public CommandHandler {
 
      Handle GetWireHandle(WGPUDevice device) const;
 
@@ -111,10 +116,10 @@ index 52d47db..09d0f2e 100644
              { "name": "buffer id", "type": "ObjectId", "id_type": "buffer" },
              { "name": "instance id", "type": "ObjectId", "id_type": "instance" },
 diff --git a/src/dawn/native/DawnNative.cpp b/src/dawn/native/DawnNative.cpp
-index 2314ae3..14e18fd 100644
+index 2314ae3..a6efc79 100644
 --- a/src/dawn/native/DawnNative.cpp
 +++ b/src/dawn/native/DawnNative.cpp
-@@ -32,10 +32,13 @@
+@@ -32,10 +32,14 @@
 
  #include "dawn/platform/DawnPlatform.h"
  #include "src/dawn/native/Adapter.h"
@@ -125,10 +130,11 @@ index 2314ae3..14e18fd 100644
  #include "src/dawn/native/Device.h"
  #include "src/dawn/native/Instance.h"
 +#include "src/dawn/native/QuerySet.h"
++#include "src/dawn/native/RenderPipeline.h"
  #include "src/dawn/native/Texture.h"
  #include "src/utils/log.h"
  #include "tint/tint.h"
-@@ -253,6 +256,41 @@ bool CheckIsErrorForTesting(void* objectHandle) {
+@@ -253,6 +257,50 @@ bool CheckIsErrorForTesting(void* objectHandle) {
      return reinterpret_cast<ErrorMonad*>(objectHandle)->IsError();
  }
 
@@ -167,14 +173,23 @@ index 2314ae3..14e18fd 100644
 +    return FawnOwnsNativeBatchResource(device, FromAPI(handle));
 +}
 +
++bool FawnOwnsBatchResource(WGPUDevice device, WGPURenderPipeline handle) {
++    return FawnOwnsNativeBatchResource(device, FromAPI(handle));
++}
++
++bool FawnOwnsBatchResource(WGPUDevice device, WGPUTextureView handle) {
++    auto* view = FromAPI(handle);
++    return FawnOwnsNativeBatchResource(device, view) && !view->GetTexture()->IsDestroyed();
++}
++
  std::string GetObjectLabelForTesting(void* objectHandle) {
      ApiObjectBase* object = reinterpret_cast<ApiObjectBase*>(objectHandle);
      return object->GetLabel();
 diff --git a/src/dawn/wire/BUILD.gn b/src/dawn/wire/BUILD.gn
-index cbe5dc7..9c286c9 100644
+index cbe5dc7..0928173 100644
 --- a/src/dawn/wire/BUILD.gn
 +++ b/src/dawn/wire/BUILD.gn
-@@ -193,8 +193,11 @@ source_set("server_sources") {
+@@ -193,8 +193,14 @@ source_set("server_sources") {
    ]
 
    configs += [ "${dawn_root}/src/dawn/common:internal_config" ]
@@ -183,11 +198,14 @@ index cbe5dc7..9c286c9 100644
    sources += [
 +    "server/fawn-command-batch.c",
 +    "server/fawn-command-batch.h",
++    "server/fawn-command-layout.h",
++    "server/fawn-command-render.c",
++    "server/fawn-command-render.h",
      "server/ObjectStorage.h",
      "server/Server.cpp",
      "server/Server.h",
 diff --git a/src/dawn/wire/WireClient.cpp b/src/dawn/wire/WireClient.cpp
-index e3ee211..0b3bdb5 100644
+index e3ee211..d7eb9ec 100644
 --- a/src/dawn/wire/WireClient.cpp
 +++ b/src/dawn/wire/WireClient.cpp
 @@ -28,6 +28,7 @@
@@ -198,7 +216,7 @@ index e3ee211..0b3bdb5 100644
 
  #include "src/dawn/wire/client/Client.h"
 
-@@ -93,6 +94,67 @@ Handle WireClient::GetWireHandle(WGPUDevice device) const {
+@@ -93,6 +94,71 @@ Handle WireClient::GetWireHandle(WGPUDevice device) const {
      return wireDevice->GetWireHandle(mImpl.get());
  }
 
@@ -238,9 +256,13 @@ index e3ee211..0b3bdb5 100644
 +                return FawnBatchObjectKind::BindGroup;
 +            } else if constexpr (std::is_same_v<T, WGPUTexture>) {
 +                return FawnBatchObjectKind::Texture;
-+            } else {
-+                static_assert(std::is_same_v<T, WGPUQuerySet>);
++            } else if constexpr (std::is_same_v<T, WGPUQuerySet>) {
 +                return FawnBatchObjectKind::QuerySet;
++            } else if constexpr (std::is_same_v<T, WGPURenderPipeline>) {
++                return FawnBatchObjectKind::RenderPipeline;
++            } else {
++                static_assert(std::is_same_v<T, WGPUTextureView>);
++                return FawnBatchObjectKind::TextureView;
 +            }
 +        }();
 +        const auto handle = object->GetWireHandle(mImpl.get());
@@ -281,7 +303,7 @@ index 42d5004..941c4d3 100644
  WireServer::~WireServer() {
      mImpl.reset();
 diff --git a/src/dawn/wire/server/Server.cpp b/src/dawn/wire/server/Server.cpp
-index 3fedd52..6f1f91e 100644
+index 3fedd52..bbb10f1 100644
 --- a/src/dawn/wire/server/Server.cpp
 +++ b/src/dawn/wire/server/Server.cpp
 @@ -28,6 +28,7 @@
@@ -318,7 +340,7 @@ index 3fedd52..6f1f91e 100644
        mSerializer(serializer),
        mMemoryTransferService(memoryTransferService),
        mUseSpontaneousCallbacks(useSpontaneousCallbacks) {
-@@ -167,6 +172,121 @@ WGPUDevice Server::GetDevice(uint32_t id, uint32_t generation) {
+@@ -167,6 +172,135 @@ WGPUDevice Server::GetDevice(uint32_t id, uint32_t generation) {
      return device->handle;
  }
 
@@ -388,8 +410,21 @@ index 3fedd52..6f1f91e 100644
 +                return findOwned.operator()<WGPUTexture>(FawnBatchObjectKind::Texture);
 +            case FawnBatchQuerySet:
 +                return findOwned.operator()<WGPUQuerySet>(FawnBatchObjectKind::QuerySet);
++            case FawnBatchRenderPipeline:
++                return findOwned.operator()<WGPURenderPipeline>(FawnBatchObjectKind::RenderPipeline);
++            case FawnBatchTextureView:
++                return findOwned.operator()<WGPUTextureView>(FawnBatchObjectKind::TextureView);
 +        }
 +        return nullptr;
++    };
++    const FawnBatchRenderProcs renderProcs = {
++        .begin = mProcs->commandEncoderBeginRenderPass,
++        .end = mProcs->renderPassEncoderEnd,
++        .release = mProcs->renderPassEncoderRelease,
++        .set_pipeline = mProcs->renderPassEncoderSetPipeline,
++        .set_bind_group = mProcs->renderPassEncoderSetBindGroup,
++        .draw = mProcs->renderPassEncoderDraw,
++        .set_scissor = mProcs->renderPassEncoderSetScissorRect,
 +    };
 +    const FawnBatchProcs batchProcs = {
 +        .create_encoder = mProcs->deviceCreateCommandEncoder,
@@ -409,6 +444,7 @@ index 3fedd52..6f1f91e 100644
 +        .copy_texture_to_buffer = mProcs->commandEncoderCopyTextureToBuffer,
 +        .copy_texture_to_texture = mProcs->commandEncoderCopyTextureToTexture,
 +        .resolve_query_set = mProcs->commandEncoderResolveQuerySet,
++        .render = &renderProcs,
 +    };
 +    WGPUCommandBuffer command = nullptr;
 +    switch (fawnEncodeCommandBatch(ownedPacket.data(), ownedPacket.size(), device, &batchProcs,

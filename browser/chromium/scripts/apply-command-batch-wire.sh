@@ -33,7 +33,8 @@ patches=("$lane/patches/dawn-fawn-command-batch.patch"
          "$lane/patches/chromium-fawn-command-batch.patch")
 pending=()
 destination="$dawn/src/dawn/wire/server"
-files=(fawn-command-batch.c fawn-command-batch.h)
+files=(fawn-command-batch.c fawn-command-batch.h fawn-command-layout.h
+       fawn-command-render.c fawn-command-render.h)
 for file in "${files[@]}"; do
   if [[ -e "$destination/$file" || -L "$destination/$file" ]]; then
     if [[ -L "$destination/$file" ]] || ! cmp -s "$lane/bridge/$file" "$destination/$file"; then

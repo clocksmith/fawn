@@ -195,6 +195,18 @@ try {
             const textureBatch = runtime.getCommandRecording(textureEncoder.finish());
             await nativeCommands.submit(textureBatch);
             direct.pixel = await read(image);
+            const nativeRender = device.createCommandEncoder();
+            const nativePass = nativeRender.beginRenderPass({ colorAttachments: [{
+              view: texture.createView(), loadOp: 'clear', storeOp: 'store',
+              clearValue: [0, 1, 1, 1],
+            }] });
+            nativePass.setPipeline(renderPipeline);
+            nativePass.draw(3);
+            nativePass.end();
+            nativeRender.copyTextureToBuffer({ texture },
+              { buffer: image, bytesPerRow: 256 }, [1, 1]);
+            await nativeCommands.submit(runtime.getCommandRecording(nativeRender.finish()));
+            direct.renderedPixel = await read(image);
           }
         }
       }
@@ -234,7 +246,8 @@ try {
     if (nativeBatch) {
       assert.deepEqual(recorded.direct, {
         malformed: 'GPUValidationError', value: 39, nextValue: 51,
-        ...(expectedBatchVersion === 2 ? { pixel: baseline.rendered } : {}),
+        ...(expectedBatchVersion === 2
+          ? { pixel: baseline.rendered, renderedPixel: baseline.rendered } : {}),
       });
     }
   }
