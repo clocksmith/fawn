@@ -88,6 +88,14 @@ try {
     await page.getByRole('link', { name: 'Fawn GPU demos' }).click();
     const scene = page.locator('#drawing-scene');
     await page.waitForFunction(() => !document.getElementById('drawing-scene').disabled);
+    const settings = page.locator('#canvas-settings > summary');
+    await settings.click();
+    const provenance = page.locator('#fawn-build-info');
+    await provenance.waitFor();
+    assert.match(await provenance.textContent(), /Page source [0-9a-f]{12}/);
+    assert.equal(await provenance.getByRole('link', { name: 'Asset hashes' }).getAttribute('href'),
+      './fawn-build.json');
+    await settings.click();
     if (await scene.locator('option[value="dreamvision"]').count()) {
       await button('Pause').click();
       const center = await page.evaluate(() => ({
