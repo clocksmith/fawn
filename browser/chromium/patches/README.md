@@ -32,6 +32,9 @@ FAWN_COMMAND_TEST_BROWSER=/absolute/patched/browser \
   node browser/chromium/tests/test-doe-command-recording.mjs --native-fawn-command-batch
 ```
 
+For a raw Linux build, set `FAWN_COMMAND_TEST_DOE_LIBRARY` to its provider
+library path. Set `FAWN_COMMAND_TEST_HEADLESS=1` to use a headless browser.
+
 The browser check requires exact GPU readback in queue order and tests that a
 malformed batch reports a validation error while later valid work can complete.
 The [standalone native control](../README.md#compiled-command-batch-control)

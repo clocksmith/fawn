@@ -307,3 +307,15 @@ diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 
        name: "FedCm",
        public: true,
        status: "stable",
+diff --git a/third_party/blink/renderer/bindings/generated_in_modules.gni b/third_party/blink/renderer/bindings/generated_in_modules.gni
+--- a/third_party/blink/renderer/bindings/generated_in_modules.gni
++++ b/third_party/blink/renderer/bindings/generated_in_modules.gni
+@@ -3432,6 +3432,8 @@
+   "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_filesystemhandle_wellknowndirectory.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpuautolayoutmode_gpupipelinelayout.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpuautolayoutmode_gpupipelinelayout.h",
++  "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpubindgroup_gpubuffer_gpucomputepipeline.cc",
++  "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpubindgroup_gpubuffer_gpucomputepipeline.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpubuffer_gpubufferbinding_gpuexternaltexture_gpusampler_gputexture_gputextureview.cc",
+   "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpubuffer_gpubufferbinding_gpuexternaltexture_gpusampler_gputexture_gputextureview.h",
+   "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gputexture_gputextureview.cc",
