@@ -15,7 +15,6 @@ const motion = document.querySelector('#motion');
 const restart = document.querySelector('#restart');
 const forceSelect = document.querySelector('#force-select');
 const sceneLabel = document.querySelector('#effect');
-const gestureHint = document.querySelector('#gesture');
 const controls = [document.querySelector('#move'), document.querySelector('#draw'),
   document.querySelector('#drawing-scene'), countSelect, stepsSelect, formationSelect, forceSelect, motion, restart];
 const graph = document.querySelector('#fps-graph'),
@@ -90,13 +89,11 @@ function updateControls() {
 function showScene({ effect, next, transitioning, blend }) {
   const scene = SCENES[effect], incoming = SCENES[next];
   const title = transitioning ? `${scene.label} → ${incoming.label}` : scene.label;
-  const gesture = drawing.editing() ? 'Draw on the canvas, then lift to let the particles settle'
+  const gesture = drawing.editing() ? 'Draw on the canvas. Pause between strokes to let the particles settle'
     : transitioning && blend >= 0.5 ? incoming.gesture : scene.gesture;
-  if (sceneLabel.textContent === title && gestureHint.textContent === gesture &&
-      canvas.getAttribute('aria-label') === `${title}. ${gesture}.`) return;
-  sceneLabel.textContent = title;
-  gestureHint.textContent = gesture;
-  canvas.setAttribute('aria-label', `${title}. ${gesture}.`);
+  const label = `${title}. ${gesture}.`;
+  if (sceneLabel.textContent !== title) sceneLabel.textContent = title;
+  if (canvas.getAttribute('aria-label') !== label) canvas.setAttribute('aria-label', label);
 }
 function resize() {
   const side = Math.max(canvas.clientWidth, canvas.clientHeight, 1);
@@ -334,6 +331,7 @@ addEventListener('pagehide', () => {
       [adapter.info?.vendor, adapter.info?.architecture].filter(Boolean).join(' · ') ||
       'WebGPU connected';
     for (const control of controls) control.disabled = false;
+    drawing.enableExports();
     resize();
     running = true;
     reset();
