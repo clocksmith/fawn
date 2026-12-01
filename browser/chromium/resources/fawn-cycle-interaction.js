@@ -1,7 +1,7 @@
 // Pointer accumulation and scene-weighted release. Consume once after a submitted frame.
 const MAGNETIC_RELEASE = Object.freeze({ chargeS: 1.5, durationS: 0.7,
   minimumCharge: 0.2, speed: 0.21, radius: 0.65 });
-function createCycleInteraction(canvas, { schedule, isPaused, weights }) {
+function createCycleInteraction(canvas, { schedule, isPaused, weights, isEnabled = () => true }) {
   const pointer = {
     x: 0.5,
     y: 0.5,
@@ -42,6 +42,7 @@ function createCycleInteraction(canvas, { schedule, isPaused, weights }) {
     pointer.moved = true;
   }
   canvas.addEventListener('pointerdown', (event) => {
+    if (!isEnabled()) return;
     if (pointer.id !== null && pointer.id !== event.pointerId) return;
     pointer.id = event.pointerId;
     point(event);
@@ -55,6 +56,7 @@ function createCycleInteraction(canvas, { schedule, isPaused, weights }) {
     schedule();
   });
   canvas.addEventListener('pointermove', (event) => {
+    if (!isEnabled()) return;
     if (pointer.id !== null && pointer.id !== event.pointerId) return;
     point(event);
     pointer.hover = true;

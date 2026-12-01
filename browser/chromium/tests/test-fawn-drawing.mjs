@@ -13,7 +13,7 @@ try {
   await page.addInitScript(() => {
     const make = GPUDevice.prototype.createBuffer;
     const submit = GPUQueue.prototype.submit;
-    window.simFrames = window.parcelAllocations = window.targetWrites = 0;
+    window.simFrames = window.parcelAllocations = window.trailAllocations = window.targetWrites = 0;
     GPUDevice.prototype.createBuffer = function (desc) {
       if (desc.label === 'Cycle parcels 0') window.parcelAllocations++;
       return make.call(this, desc);
@@ -22,14 +22,18 @@ try {
       window.simFrames++;
       return submit.apply(this, args);
     };
+    const makeTexture = GPUDevice.prototype.createTexture;
+    GPUDevice.prototype.createTexture = function (desc) {
+      if (desc.label === 'Cycle particle trail 0') window.trailAllocations++;
+      return makeTexture.call(this, desc);
+    };
     const write = GPUQueue.prototype.writeBuffer;
     GPUQueue.prototype.writeBuffer = function (buf, offset, data, ...args) {
       if (buf.label === 'Cycle logo targets') {
         window.targetWrites++;
-        // The test stroke runs top left to bottom right. World Y points up.
-        const axis = [];
-        for (let i = 0; i < data.length; i += 4) axis.push(data[i] + data[i + 1]);
-        window.strokeWidth = Math.max(...axis) - Math.min(...axis);
+        const x = [], y = [];
+        for (let i = 0; i < data.length; i += 4) { x.push(data[i]); y.push(data[i + 1]); }
+        window.lastTargets = { minX: Math.min(...x), maxX: Math.max(...x), minY: Math.min(...y), maxY: Math.max(...y) };
       }
       return write.call(this, buf, offset, data, ...args);
     };
@@ -42,38 +46,86 @@ try {
   await page.selectOption('#count-select', '4096');
   await page.selectOption('#steps-select', '1');
   await page.locator('summary').click();
-  const before = await page.evaluate(() => [parcelAllocations, targetWrites]);
+  const before = await page.evaluate(() => ({ parcelAllocations, trailAllocations, targetWrites, simFrames }));
+  assert.equal(await page.locator('#move').getAttribute('aria-pressed'), 'true');
   await click('draw');
-  assert.ok(await page.locator('#animate-sketch').isDisabled());
-  const pad = await page.locator('#sketch').boundingBox();
-  await page.mouse.move(pad.x + pad.width * 0.2, pad.y + pad.height * 0.2);
+  assert.equal(await page.locator('#draw').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('dialog:visible').count(), 0);
+  assert.equal(await page.locator('#drawing-scene').inputValue(), 'flow');
+
+  // Ink appears under the pointer, while the running solver ignores the uncommitted stroke.
+  await page.mouse.move(144, 151);
   await page.mouse.down();
-  await page.mouse.move(pad.x + pad.width * 0.8, pad.y + pad.height * 0.8, { steps: 8 });
+  await page.mouse.move(348, 151, { steps: 8 });
+  assert.ok(await page.locator('#sketch').isVisible());
+  const ink = await page.locator('#sketch').evaluate(pad => {
+    const bounds = pad.getBoundingClientRect();
+    return pad.getContext('2d').getImageData(
+      Math.round((260 - bounds.left) * pad.width / bounds.width),
+      Math.round((151 - bounds.top) * pad.height / bounds.height), 1, 1).data[3];
+  });
+  assert.ok(ink > 200, 'guide ink stays beneath the pointer in a nonsquare viewport');
+  await page.waitForTimeout(700);
+  assert.equal(await page.evaluate(() => targetWrites), before.targetWrites);
+  assert.ok(await page.evaluate(() => simFrames) > before.simFrames);
   await page.mouse.up();
-  await click('animate-sketch');
-  assert.equal(await page.evaluate(() => parcelAllocations), before[0]);
-  assert.ok(await page.evaluate(() => targetWrites) > before[1]);
-  assert.ok(await page.evaluate(() => strokeWidth < 0.12), 'active guides follow the drawn diagonal');
+  await page.waitForTimeout(180);
+  await page.mouse.move(210, 174);
+  await page.mouse.down();
+  await page.mouse.move(330, 174, { steps: 8 });
+  await page.waitForTimeout(680);
+  assert.equal(await page.evaluate(() => targetWrites), before.targetWrites, 'the next stroke restarts the pause');
+  await page.mouse.up();
+  await page.waitForFunction(n => targetWrites > n, before.targetWrites);
+  const settled = await page.evaluate(() => ({ parcelAllocations, trailAllocations, targetWrites, lastTargets }));
+  assert.equal(settled.targetWrites, before.targetWrites + 1);
+  assert.equal(settled.parcelAllocations, before.parcelAllocations);
+  assert.equal(settled.trailAllocations, before.trailAllocations);
+  assert.ok(settled.lastTargets.minX < -0.55 && settled.lastTargets.minY > 0.23,
+    'GPU targets preserve the sketch location rather than fitting it to the center');
+  await page.locator('#sketch').waitFor({ state: 'hidden' });
+
+  // A pending stroke follows the user into Move. Undo removes it without a particle reset.
+  await page.mouse.click(540, 340);
+  await click('move');
+  assert.equal(await page.locator('#move').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.evaluate(() => targetWrites), settled.targetWrites + 1);
+  assert.ok(await page.evaluate(() => lastTargets.maxX) > 0.45);
   await click('draw');
-  const original = await page.locator('#sketch').evaluate(c => c.toDataURL());
-  await click('clear-sketch');
-  await click('cancel-sketch');
-  await click('draw');
-  assert.equal(await page.locator('#sketch').evaluate(c => c.toDataURL()), original);
-  await click('cancel-sketch');
+  await click('undo-sketch');
+  assert.deepEqual(await page.evaluate(() => lastTargets), settled.lastTargets);
+  await page.mouse.click(540, 340);
+  await page.locator('#view').press('Escape');
+  assert.equal(await page.locator('#move').getAttribute('aria-pressed'), 'true');
+  assert.deepEqual(await page.evaluate(() => lastTargets), settled.lastTargets);
+  const cycleWrites = await page.evaluate(() => targetWrites);
+  await page.selectOption('#drawing-scene', '');
+  for (const name of ['Flows → Magnets', 'Magnets', 'Magnets → Particles', 'Particles', 'Particles → Flows', 'Flows']) {
+    await page.waitForFunction(label => {
+      const failure = document.querySelector('#failure');
+      if (!failure.hidden) throw Error(failure.textContent);
+      return document.querySelector('#effect').textContent === label;
+    }, name, { timeout: 30000 });
+    assert.equal(await page.evaluate(() => targetWrites), cycleWrites, 'the scene handoff leaves the sketch in place');
+    assert.equal(await page.evaluate(() => parcelAllocations), before.parcelAllocations);
+    assert.equal(await page.evaluate(() => trailAllocations), before.trailAllocations);
+    if (name === 'Flows → Magnets') {
+      await click('draw');
+      assert.equal(await page.locator('#drawing-scene').inputValue(), 'wave');
+      assert.equal(await page.locator('#effect').textContent(), name, 'entering Draw does not cut off an active blend');
+    } else if (name === 'Magnets') {
+      await click('move');
+      await page.selectOption('#drawing-scene', '');
+    }
+  }
+  assert.deepEqual(await page.evaluate(() => lastTargets), settled.lastTargets);
+  console.log('ok: inline ink, 600 ms debounce, Move, Undo, Escape, and all three scene handoffs');
 
   async function exported(id) {
     const [download] = await Promise.all([page.waitForEvent('download'), click(id)]);
     assert.equal(await download.failure(), null);
     return { name: download.suggestedFilename(), data: (await readFile(await download.path())).toString('base64') };
   }
-  await page.selectOption('#drawing-scene', 'wave');
-  await page.waitForFunction(() => {
-    const failure = document.querySelector('#failure');
-    if (!failure.hidden) throw Error(failure.textContent);
-    return document.querySelector('#effect').textContent === 'Magnets';
-  }, null, { timeout: 90000 });
-  console.log('ok: drawing applied, editing cancelled, Magnets reached');
   await click('motion');
   const png = await exported('still');
   assert.equal(png.name, 'fawn-drawing.png');
@@ -126,10 +178,14 @@ try {
   }, clip);
   assert.deepEqual(movie, [720, 540, true]);
   await click('draw');
+  await click('clear-sketch');
+  assert.equal(await page.locator('#still').isVisible(), false);
+  await page.mouse.click(260, 151);
+  await click('move');
   await click('restore-fawn');
   assert.equal(await page.locator('#still').isVisible(), false);
-  assert.equal(await page.evaluate(() => parcelAllocations), before[0]);
-  console.log('PASS: draw, apply, cancel, restore, unchanged particle allocation, paused PNG and moving video');
+  assert.equal(await page.evaluate(() => parcelAllocations), before.parcelAllocations);
+  console.log('PASS: inline drawing, stable targets and allocations through a full cycle, paused PNG and moving video');
 } finally {
   await browser.close();
 }

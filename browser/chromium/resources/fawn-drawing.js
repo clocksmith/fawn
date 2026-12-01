@@ -1,32 +1,42 @@
-// The drawing is a formation target. Exports read the visible simulation canvas.
-export function createDrawingMode(view, { apply, schedule, isPaused }) {
+// Ink lives in the same square world as the particles. Only a settled sketch updates the GPU targets.
+const SETTLE_DELAY_MS = 600;
+const GUIDE_FADE_MS = 1850;
+const STROKE_WIDTH = 9;
+
+export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold, onModeChange }) {
   const element = id => document.getElementById(id);
-  const dialog = element('drawing-dialog'), pad = element('sketch');
-  const ink = pad.getContext('2d'), draw = element('draw');
-  const animate = element('animate-sketch'), clear = element('clear-sketch');
+  const pad = element('sketch'), ink = pad.getContext('2d');
+  const move = element('move'), draw = element('draw'), undo = element('undo-sketch'), clear = element('clear-sketch');
   const restore = element('restore-fawn'), still = element('still'), video = element('video');
   const status = element('export-status'), scene = element('drawing-scene');
-  let saved = null, hasInk = false, pointer = null, previous;
-  let snapshot = false, recorder = null;
+  const committed = pad.cloneNode(false), committedInk = committed.getContext('2d');
+  let strokes = [], committedStrokes = [], saved = null, editing = false, pointer = null;
+  let settleTimer, fadeTimer, dirty = false, snapshot = false, recorder = null;
   const videoType = typeof MediaRecorder === 'undefined' ? '' :
     ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/mp4'].find(type => MediaRecorder.isTypeSupported(type));
+  video.disabled = !videoType || !view.captureStream;
 
-  function setInk(value) {
-    hasInk = value;
-    clear.disabled = animate.disabled = !value;
+  function updateControls() {
+    document.body.classList.toggle('drawing', Boolean(saved));
+    document.body.classList.toggle('drawing-input', editing);
+    for (const [button, selected] of [[move, !editing], [draw, editing]]) {
+      button.setAttribute('aria-pressed', String(selected));
+      button.classList.toggle('fawn-primary', selected);
+    }
+    undo.hidden = clear.hidden = !editing;
+    undo.disabled = !strokes.length;
+    clear.disabled = !strokes.length && !saved;
+    still.hidden = video.hidden = !saved;
+    restore.hidden = editing || !saved;
+    element('drawing-scene-control').hidden = !editing && !saved && !scene.value;
   }
-  function finishPointer() {
-    if (pointer !== null && pad.hasPointerCapture(pointer)) pad.releasePointerCapture(pointer);
+  function releasePointer() {
+    const id = pointer;
     pointer = null;
+    if (id !== null && view.hasPointerCapture(id)) view.releasePointerCapture(id);
   }
-  function point(event) {
-    const rect = pad.getBoundingClientRect();
-    return [(event.clientX - rect.left) * pad.width / rect.width,
-      (event.clientY - rect.top) * pad.height / rect.height];
-  }
-  function paint(event) {
-    const next = point(event);
-    ink.lineWidth = 16;
+  function drawSegment(previous, next) {
+    ink.lineWidth = STROKE_WIDTH;
     ink.lineCap = 'round';
     ink.fillStyle = ink.strokeStyle = '#fff';
     ink.beginPath();
@@ -35,56 +45,115 @@ export function createDrawingMode(view, { apply, schedule, isPaused }) {
       ink.lineTo(...next);
       ink.stroke();
     } else {
-      ink.arc(...next, ink.lineWidth / 2, 0, Math.PI * 2);
+      ink.arc(...next, STROKE_WIDTH / 2, 0, Math.PI * 2);
       ink.fill();
     }
-    previous = next;
-    setInk(true);
   }
-  pad.addEventListener('pointerdown', event => {
-    if (pointer !== null || event.button !== 0) return;
-    pointer = event.pointerId;
-    pad.setPointerCapture(pointer);
-    previous = null;
-    paint(event);
-  });
-  pad.addEventListener('pointermove', event => {
-    if (pointer === event.pointerId) paint(event);
-  });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    pad.addEventListener(type, event => { if (pointer === event.pointerId) finishPointer(); });
+  function hideGuide() {
+    clearTimeout(fadeTimer);
+    pad.hidden = true;
+    pad.classList.remove('settled');
   }
-  draw.onclick = () => {
+  function showGuide() {
+    clearTimeout(fadeTimer);
+    pad.classList.remove('settled');
+    pad.hidden = false;
+  }
+  function redraw() {
     ink.clearRect(0, 0, pad.width, pad.height);
-    if (saved) ink.drawImage(saved, 0, 0);
-    setInk(Boolean(saved));
-    dialog.showModal();
-  };
-  dialog.addEventListener('close', finishPointer);
-  clear.onclick = () => {
-    ink.clearRect(0, 0, pad.width, pad.height);
-    setInk(false);
-  };
-  element('cancel-sketch').onclick = () => dialog.close();
-  function use(sketch) {
-    saved = sketch;
-    document.body.classList.toggle('drawing', Boolean(saved));
-    draw.textContent = saved ? 'Edit drawing' : 'Draw';
-    still.hidden = video.hidden = restore.hidden = !saved;
-    element('drawing-scene-control').hidden = !saved;
-    if (!saved) scene.value = '';
-    video.disabled = !videoType || !view.captureStream;
+    for (const stroke of strokes) stroke.forEach((point, index) => drawSegment(stroke[index - 1], point));
+  }
+  function paint(event) {
+    const [x, y] = FawnFormation.screenPoint(event, view);
+    const next = [Math.min(pad.width, Math.max(0, x * pad.width)),
+      Math.min(pad.height, Math.max(0, (1 - y) * pad.height))];
+    const stroke = strokes.at(-1), previous = stroke.at(-1);
+    if (previous && next[0] === previous[0] && next[1] === previous[1]) return;
+    stroke.push(next);
+    drawSegment(previous, next);
+    dirty = true;
+  }
+  function commit() {
+    clearTimeout(settleTimer);
+    if (!dirty) return;
+    dirty = false;
+    committedStrokes = [...strokes];
+    committedInk.clearRect(0, 0, committed.width, committed.height);
+    if (strokes.length) committedInk.drawImage(pad, 0, 0);
+    saved = strokes.length ? committed : null;
+    if (saved && !pad.hidden) {
+      pad.classList.add('settled');
+      fadeTimer = setTimeout(hideGuide, GUIDE_FADE_MS);
+    } else hideGuide();
     status.textContent = saved && video.disabled ? 'Animation recording is unavailable in this browser.' : '';
-    dialog.close();
+    updateControls();
     apply();
   }
-  animate.onclick = () => {
-    if (!hasInk) return;
-    const sketch = pad.cloneNode(false);
-    sketch.getContext('2d').drawImage(pad, 0, 0);
-    use(sketch);
+  function setMode(next) {
+    if (editing === next) return;
+    releasePointer();
+    if (!next) commit();
+    editing = next;
+    if (editing && !scene.value) scene.value = sceneToHold();
+    updateControls();
+    onModeChange();
+  }
+  function restoreFawn() {
+    releasePointer();
+    strokes = [];
+    redraw();
+    dirty = true;
+    commit();
+  }
+  view.addEventListener('pointerdown', event => {
+    if (!editing || pointer !== null || event.button !== 0) return;
+    clearTimeout(settleTimer);
+    pointer = event.pointerId;
+    view.setPointerCapture(pointer);
+    view.focus({ preventScroll: true });
+    strokes.push([]);
+    paint(event);
+    showGuide();
+    updateControls();
+  });
+  view.addEventListener('pointermove', event => {
+    if (pointer !== event.pointerId) return;
+    const points = event.getCoalescedEvents?.();
+    for (const point of points?.length ? points : [event]) paint(point);
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    view.addEventListener(type, event => {
+      if (pointer !== event.pointerId) return;
+      if (type === 'pointerup') paint(event);
+      releasePointer();
+      settleTimer = setTimeout(commit, SETTLE_DELAY_MS);
+    });
+  }
+  view.addEventListener('keydown', event => {
+    if (!editing || event.key !== 'Escape') return;
+    event.preventDefault();
+    releasePointer();
+    strokes = [...committedStrokes];
+    dirty = false;
+    redraw();
+    hideGuide();
+    setMode(false);
+  });
+  move.onclick = () => setMode(false);
+  draw.onclick = () => setMode(true);
+  undo.onclick = () => {
+    releasePointer();
+    strokes.pop();
+    redraw();
+    showGuide();
+    dirty = true;
+    commit();
   };
-  restore.onclick = () => use(null);
+  clear.onclick = restore.onclick = restoreFawn;
+  scene.addEventListener('change', () => {
+    updateControls();
+    schedule();
+  });
 
   function download(blob, name) {
     const url = URL.createObjectURL(blob);
@@ -100,8 +169,9 @@ export function createDrawingMode(view, { apply, schedule, isPaused }) {
     schedule();
   };
   video.onclick = () => {
-    if (recorder) { stop(); return; }
+    if (recorder) { stopRecording(); return; }
     if (isPaused()) { status.textContent = 'Resume the simulation to record motion.'; return; }
+    setMode(false);
     let stream;
     try {
       stream = view.captureStream(30);
@@ -114,7 +184,7 @@ export function createDrawingMode(view, { apply, schedule, isPaused }) {
         stream.getTracks().forEach(track => track.stop());
         recorder = null;
         video.textContent = 'Record animation';
-        draw.disabled = false;
+        draw.disabled = restore.disabled = false;
         if (!failed && chunks.length) {
           download(new Blob(chunks, { type: videoType }), 'fawn-animation.' + (videoType.includes('mp4') ? 'mp4' : 'webm'));
           status.textContent = 'Animation exported.';
@@ -123,15 +193,21 @@ export function createDrawingMode(view, { apply, schedule, isPaused }) {
       session.start();
       recorder = session;
       video.textContent = 'Stop and save';
-      draw.disabled = true;
+      draw.disabled = restore.disabled = true;
       status.textContent = 'Recording your simulation…';
     } catch (error) {
       stream?.getTracks().forEach(track => track.stop());
       status.textContent = 'Recording unavailable. ' + error.message;
     }
   };
-  function stop() {
+  function stopRecording() {
     if (recorder?.state === 'recording') recorder.stop();
+  }
+  function stop() {
+    clearTimeout(settleTimer);
+    hideGuide();
+    releasePointer();
+    stopRecording();
   }
   function afterDraw() {
     if (!snapshot) return;
@@ -143,5 +219,5 @@ export function createDrawingMode(view, { apply, schedule, isPaused }) {
     }, 'image/png');
   }
   return { artwork: () => saved || document.querySelector('.brand-logo'),
-    active: () => Boolean(saved), scene: () => saved && scene.value, stop, afterDraw };
+    active: () => Boolean(saved), editing: () => editing, scene: () => scene.value, stop, afterDraw };
 }

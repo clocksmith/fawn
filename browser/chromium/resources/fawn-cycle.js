@@ -16,7 +16,7 @@ const restart = document.querySelector('#restart');
 const forceSelect = document.querySelector('#force-select');
 const sceneLabel = document.querySelector('#effect');
 const gestureHint = document.querySelector('#gesture');
-const controls = [document.querySelector('#draw'), countSelect, stepsSelect, formationSelect, forceSelect, motion, restart];
+const controls = [document.querySelector('#move'), document.querySelector('#draw'), countSelect, stepsSelect, formationSelect, forceSelect, motion, restart];
 const graph = document.querySelector('#fps-graph'),
   graphContext = graph.getContext('2d');
 const clock = createCycleClock(),
@@ -44,10 +44,20 @@ let sampleTime = 0,
   generation = 0;
 const interaction = createCycleInteraction(canvas, {
   schedule, isPaused: () => paused, weights: () => clock.state().weights,
+  isEnabled: () => !drawing.editing(),
 });
 const { pointer, burst } = interaction;
 let formationBeforeDrawing;
 const drawing = createDrawingMode(canvas, {
+  sceneToHold() {
+    const { effect, next, transitioning } = clock.state();
+    return transitioning ? next : effect;
+  },
+  onModeChange() {
+    interaction.clear();
+    showScene(clock.state());
+    schedule();
+  },
   apply() {
     const brandedOption = formationSelect.querySelector('option[value="branded"]');
     if (drawing.active()) {
@@ -61,8 +71,8 @@ const drawing = createDrawingMode(canvas, {
     }
     logoEnabled = formationSelect.value === 'branded';
     interaction.clear();
-    formation.retarget();
-    gpu.resize();
+    formation.retarget(drawing.active());
+    gpu.retarget();
     if (paused) toggleMotion();
     schedule();
   },
@@ -79,7 +89,8 @@ function updateControls() {
 function showScene({ effect, next, transitioning, blend }) {
   const scene = SCENES[effect], incoming = SCENES[next];
   const title = transitioning ? `${scene.label} → ${incoming.label}` : scene.label;
-  const gesture = transitioning && blend >= 0.5 ? incoming.gesture : scene.gesture;
+  const gesture = drawing.editing() ? 'Draw on the canvas, then lift to let the particles settle'
+    : transitioning && blend >= 0.5 ? incoming.gesture : scene.gesture;
   if (sceneLabel.textContent === title && gestureHint.textContent === gesture &&
       canvas.getAttribute('aria-label') === `${title}. ${gesture}.`) return;
   sceneLabel.textContent = title;
@@ -177,7 +188,7 @@ async function frame(now) {
     const cycle = clock.advance(elapsedDt, drawing.scene());
     const { weights } = cycle;
     const interacting = interaction.advance(elapsedDt, weights);
-    if (cycle.completed) formation.retarget();
+    if (cycle.completed) formation.retarget(drawing.active());
     shape = formation.advance(
       elapsedDt, logoEnabled, cycle.transitioning, interacting, cycle.blend,
     );
@@ -248,7 +259,7 @@ stepsSelect.addEventListener('change', () => {
 forceSelect.addEventListener('change', schedule);
 formationSelect.addEventListener('change', () => {
   logoEnabled = formationSelect.value === 'branded';
-  formation.retarget();
+  formation.retarget(drawing.active());
   schedule();
 });
 document.addEventListener('visibilitychange', () => {

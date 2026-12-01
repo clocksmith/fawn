@@ -1,6 +1,6 @@
 # CanvasContext artwork
 
-Start at `fawn-cycle.html`. The homepage uses one canvas and one resident parcel
+Start at `fawn-cycle.html`. The homepage uses one WebGPU canvas and one resident parcel
 population; scenes change the forces and appearance of that material.
 
 | Change | Owner |
@@ -46,11 +46,13 @@ repel in Particles or drag to sweep. Settings offers half, standard and double
 hand force independently of the particle count.
 Standalone demos retain their previous global interaction response.
 
-**Draw** opens a scratchpad. Applying a sketch samples its alpha through the
-same formation pipeline as the Fawn. Editing, cancelling and restoring the Fawn
-preserve the particle population. Choose **Cycle** or hold one scene while
-its simulation continues. **Save PNG** exports the rendered canvas,
-including a paused frame. **Record animation** captures the live canvas
+**Move** uses the scene's forces. **Draw** inks the same canvas immediately
+and holds the scene while its physics continues. After 600 ms without another
+stroke, the particles gather where you drew. Switching to **Move** applies any
+pending strokes immediately. **Undo** and **Clear** edit the sketch and
+Escape discards pending strokes. Choose **Cycle** to resume scene transitions
+with the same sketch and particle population. **Save PNG** exports the rendered
+canvas, including a paused frame. **Record animation** captures the live canvas
 until **Stop and save**, using WebM or MP4 according to browser support.
 
 Flow relief uses the cell-centred height and central-difference normal treatment

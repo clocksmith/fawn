@@ -115,7 +115,11 @@
         const t = (age - TRANSITION.holdS) / TRANSITION.disperseS;
         return t > 0 && t < 1 ? Math.sin(t * Math.PI) ** 2 * TRANSITION.disperseForce : 0;
       },
-      retarget() { opening = false; idle = 0; releaseStart = null; },
+      retarget(immediate = false) {
+        opening = false;
+        idle = immediate ? schedule.delayS : 0;
+        releaseStart = null;
+      },
     });
   }
 
@@ -152,24 +156,28 @@
     const raster = document.createElement('canvas'); raster.width = raster.height = grid;
     const ctx = raster.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw Error('Fawn formation target requires Canvas 2D');
-    const box = sketch ? { x: 0, y: 0, width: logo.width, height: logo.height } : logo.viewBox.baseVal;
-    const scale = POLICY.size * Math.min(canvas.clientWidth / box.width,
-      canvas.clientHeight / box.height);
-    // On very short windows the chrome can meet. Keep a visible target on canvas.
-    const available = Math.max(Math.min(96, canvas.clientHeight),
-      canvas.clientHeight - verticalInsets.top - verticalInsets.bottom);
-    const fit = Math.min(scale, available / box.height);
-    const side = Math.max(canvas.clientWidth, canvas.clientHeight, 1);
-    const width = box.width * fit / side * grid;
-    const height = box.height * fit / side * grid;
-    const maxShift = Math.max(0, (canvas.clientHeight - box.height * fit) * 0.5);
-    const shift = Math.max(-maxShift, Math.min(maxShift, (verticalInsets.top - verticalInsets.bottom) * 0.5));
-    const centerOffset = shift / side * grid;
-    ctx.translate((grid - width) / 2, (grid - height) / 2 + centerOffset);
-    ctx.scale(width / box.width, height / box.height); ctx.translate(-box.x, -box.y);
-    ctx.fillStyle = '#fff';
-    if (sketch) ctx.drawImage(logo, 0, 0);
-    else for (const path of logo.querySelectorAll('path')) ctx.fill(new Path2D(path.getAttribute('d')));
+    if (sketch) {
+      // The ink already spans the square world. Preserve its location relative to the pointer.
+      ctx.drawImage(logo, 0, 0, grid, grid);
+    } else {
+      const box = logo.viewBox.baseVal;
+      const scale = POLICY.size * Math.min(canvas.clientWidth / box.width,
+        canvas.clientHeight / box.height);
+      // On very short windows the chrome can meet. Keep a visible target on canvas.
+      const available = Math.max(Math.min(96, canvas.clientHeight),
+        canvas.clientHeight - verticalInsets.top - verticalInsets.bottom);
+      const fit = Math.min(scale, available / box.height);
+      const side = Math.max(canvas.clientWidth, canvas.clientHeight, 1);
+      const width = box.width * fit / side * grid;
+      const height = box.height * fit / side * grid;
+      const maxShift = Math.max(0, (canvas.clientHeight - box.height * fit) * 0.5);
+      const shift = Math.max(-maxShift, Math.min(maxShift, (verticalInsets.top - verticalInsets.bottom) * 0.5));
+      const centerOffset = shift / side * grid;
+      ctx.translate((grid - width) / 2, (grid - height) / 2 + centerOffset);
+      ctx.scale(width / box.width, height / box.height); ctx.translate(-box.x, -box.y);
+      ctx.fillStyle = '#fff';
+      for (const path of logo.querySelectorAll('path')) ctx.fill(new Path2D(path.getAttribute('d')));
+    }
     const pixels = ctx.getImageData(0, 0, grid, grid).data;
     const mask = new Float32Array(grid * grid);
     for (let y = 0; y < grid; y++) for (let x = 0; x < grid; x++) {
