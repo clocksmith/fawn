@@ -25,6 +25,8 @@ typedef enum FawnBatchResourceKind {
     FawnBatchBuffer,
     FawnBatchComputePipeline,
     FawnBatchBindGroup,
+    FawnBatchTexture,
+    FawnBatchQuerySet,
 } FawnBatchResourceKind;
 
 typedef struct FawnBatchProcs {
@@ -41,6 +43,11 @@ typedef struct FawnBatchProcs {
     WGPUProcBufferGetSize buffer_size;
     WGPUProcCommandEncoderFinish finish;
     WGPUProcCommandEncoderRelease release_encoder;
+    /* Optional. A batch that needs a missing proc is refused before encoding. */
+    WGPUProcCommandEncoderCopyBufferToTexture copy_buffer_to_texture;
+    WGPUProcCommandEncoderCopyTextureToBuffer copy_texture_to_buffer;
+    WGPUProcCommandEncoderCopyTextureToTexture copy_texture_to_texture;
+    WGPUProcCommandEncoderResolveQuerySet resolve_query_set;
 } FawnBatchProcs;
 
 /* Resolve an ID to a live, device-owned WebGPU object of the requested kind.
