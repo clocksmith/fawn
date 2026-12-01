@@ -1,0 +1,291 @@
+diff --git a/include/dawn/native/DawnNative.h b/include/dawn/native/DawnNative.h
+index 6863031..cd1f476 100644
+--- a/include/dawn/native/DawnNative.h
++++ b/include/dawn/native/DawnNative.h
+@@ -221,6 +221,15 @@ DAWN_NATIVE_EXPORT std::vector<const char*> GetTogglesUsed(WGPUDevice device);
+ DAWN_NATIVE_EXPORT size_t GetLazyClearCountForTesting(WGPUDevice device);
+
+ //  Query if texture has been initialized
++// The caller holds the live, idle same-device input textures at a completed
++// outer queue boundary. The arrays must be disjoint. On success the outputs
++// own one outer Dawn texture reference each. Wait for the outer queue before
++// publishing or using them. Refusal leaves every output untouched.
++DAWN_NATIVE_EXPORT bool FawnCloneMetalTextures(WGPUDevice device,
++                                               size_t count,
++                                               const WGPUTexture* sources,
++                                               WGPUTexture* clones);
++
+ DAWN_NATIVE_EXPORT bool IsTextureSubresourceInitialized(
+     WGPUTexture texture,
+     uint32_t baseMipLevel,
+diff --git a/src/dawn/native/DawnNative.cpp b/src/dawn/native/DawnNative.cpp
+index 2314ae3..954d8d6 100644
+--- a/src/dawn/native/DawnNative.cpp
++++ b/src/dawn/native/DawnNative.cpp
+@@ -42,6 +42,11 @@
+
+ // Contains the entry-points into dawn_native
+
++#if defined(DAWN_ENABLE_BACKEND_WEBGPU)
++#include "src/dawn/native/webgpu/DeviceWGPU.h"
++#include "src/dawn/native/webgpu/TextureWGPU.h"
++#endif
++
+ namespace dawn::native {
+
+ const char MemoryDump::kNameSize[] = "size";
+@@ -208,6 +213,26 @@ size_t GetLazyClearCountForTesting(WGPUDevice device) {
+     return FromAPI(device)->GetLazyClearCountForTesting();
+ }
+
++bool FawnCloneMetalTextures(WGPUDevice handle,
++                            size_t count,
++                            const WGPUTexture* sources,
++                            WGPUTexture* clones) {
++#if defined(DAWN_ENABLE_BACKEND_WEBGPU)
++    auto* device = FromAPI(handle);
++    if (!device || device->GetPhysicalDevice()->GetBackendType() != wgpu::BackendType::WebGPU) {
++        return false;
++    }
++    return webgpu::Texture::CloneMetalCheckpointTextures(
++        webgpu::ToBackend(device), count, sources, clones);
++#else
++    (void)handle;
++    (void)count;
++    (void)sources;
++    (void)clones;
++    return false;
++#endif
++}
++
+ bool IsTextureSubresourceInitialized(WGPUTexture texture,
+                                      uint32_t baseMipLevel,
+                                      uint32_t levelCount,
+diff --git a/src/dawn/native/webgpu/BackendWGPU.cpp b/src/dawn/native/webgpu/BackendWGPU.cpp
+index 01e2f97..14e6b4b 100644
+--- a/src/dawn/native/webgpu/BackendWGPU.cpp
++++ b/src/dawn/native/webgpu/BackendWGPU.cpp
+@@ -27,6 +27,8 @@
+
+ #include "src/dawn/native/webgpu/BackendWGPU.h"
+
++#include "src/dawn/native/webgpu/FawnMetalSnapshotABI.h"
++
+ #include <cstring>
+ #include <type_traits>
+
+@@ -696,6 +698,25 @@ WGPUInstance Backend::GetInnerInstance() const {
+     return mInnerInstance;
+ }
+
++bool Backend::CloneExternalMetalTextures(WGPUDevice device,
++                                         size_t count,
++                                         const WGPUTexture* sources,
++                                         WGPUTexture* clones) const {
++    if (!mExternalRuntimeLib.Valid()) {
++        return false;
++    }
++    decltype(&doeNativeSnapshotCloneMetalGraph) clone = nullptr;
++    if (!mExternalRuntimeLib.GetProc(&clone, "doeNativeSnapshotCloneMetalGraph")) {
++        return false;
++    }
++    DoeNativeMetalGraph graph = {};
++    graph.textureCount = count;
++    graph.textures = sources;
++    DoeNativeMetalGraphOutput output = {};
++    output.textures = clones;
++    return clone(device, &graph, &output) == 1;
++}
++
+ DisablePersistentCacheProc Backend::GetExternalCacheDisableProc() const {
+     return mExternalCacheDisableProc;
+ }
+diff --git a/src/dawn/native/webgpu/BackendWGPU.h b/src/dawn/native/webgpu/BackendWGPU.h
+index a34ae2f..36cd0fe 100644
+--- a/src/dawn/native/webgpu/BackendWGPU.h
++++ b/src/dawn/native/webgpu/BackendWGPU.h
+@@ -48,6 +48,10 @@ class Backend : public BackendConnection {
+
+     const DawnProcTable& GetFunctions() const;
+     WGPUInstance GetInnerInstance() const;
++    bool CloneExternalMetalTextures(WGPUDevice device,
++                                    size_t count,
++                                    const WGPUTexture* sources,
++                                    WGPUTexture* clones) const;
+     DisablePersistentCacheProc GetExternalCacheDisableProc() const;
+     ConfigurePipelineBlobStoreProc GetExternalPipelineBlobProc() const;
+     PipelineCacheInfoProc GetExternalPipelineCacheInfoProc() const;
+diff --git a/src/dawn/native/webgpu/TextureWGPU.cpp b/src/dawn/native/webgpu/TextureWGPU.cpp
+index 1643542..a30a92f 100644
+--- a/src/dawn/native/webgpu/TextureWGPU.cpp
++++ b/src/dawn/native/webgpu/TextureWGPU.cpp
+@@ -28,15 +28,19 @@
+ #include "src/dawn/native/webgpu/TextureWGPU.h"
+
+ #include <algorithm>
++#include <array>
+ #include <string>
++#include <string_view>
+ #include <utility>
+ #include <vector>
+
+ #include "src/dawn/common/StringViewUtils.h"
+ #include "src/dawn/native/BlockInfo.h"
+ #include "src/dawn/native/EnumMaskIterator.h"
++#include "src/dawn/native/webgpu/BackendWGPU.h"
+ #include "src/dawn/native/webgpu/CaptureContext.h"
+ #include "src/dawn/native/webgpu/DeviceWGPU.h"
++#include "src/dawn/native/webgpu/PhysicalDeviceWGPU.h"
+ #include "src/dawn/native/webgpu/QueueWGPU.h"
+ #include "src/dawn/native/webgpu/SharedFenceWGPU.h"
+ #include "src/dawn/native/webgpu/SharedTextureMemoryWGPU.h"
+@@ -155,6 +159,120 @@ Texture::Texture(Device* device,
+     DAWN_ASSERT(mInnerHandle);
+ }
+
++Texture::Texture(Device* device,
++                 const UnpackedPtr<TextureDescriptor>& descriptor,
++                 WGPUTexture adoptedTexture)
++    : TextureBase(device, descriptor),
++      RecordableObject(schema::ObjectType::Texture),
++      ObjectWGPU(device->wgpu->textureRelease) {
++    mInnerHandle = adoptedTexture;
++}
++
++// static
++Ref<Texture> Texture::AdoptMetalCheckpointTexture(Device* device,
++                                                  const Texture* source,
++                                                  WGPUTexture clone) {
++    std::vector<wgpu::TextureFormat> formats;
++    for (FormatIndex index : source->GetViewFormats()) {
++        formats.push_back(device->GetValidInternalFormat(index).format);
++    }
++
++    TextureBindingViewDimension bindingDimension;
++    bindingDimension.textureBindingViewDimension = source->GetCompatibilityTextureBindingViewDimension();
++    DawnTextureInternalUsageDescriptor internalUsage;
++    internalUsage.internalUsage = source->GetInternalUsage() & ~source->GetUsage();
++    internalUsage.nextInChain = &bindingDimension;
++    const std::string label = source->GetLabel();
++    const TextureDescriptor descriptor = {
++        .nextInChain = &internalUsage,
++        .label = std::string_view(label),
++        .usage = source->GetUsage(),
++        .dimension = source->GetDimension(),
++        .size = source->GetBaseSize(),
++        .format = source->GetFormat().format,
++        .mipLevelCount = source->GetNumMipLevels(),
++        .sampleCount = source->GetSampleCount(),
++        .viewFormats = formats,
++    };
++    auto adopted = AcquireRef(new Texture(device, Unpack(&descriptor), clone));
++    // The inner runtime preserves lazy clears on uninitialized subresources.
++    // Preserve the source's outer tracking, including partly initialized arrays.
++    for (uint32_t layer = 0; layer < source->GetArrayLayers(); ++layer) {
++        for (uint32_t mip = 0; mip < source->GetNumMipLevels(); ++mip) {
++            const auto range = SubresourceRange::MakeSingle(Aspect::Color, layer, mip);
++            adopted->SetIsSubresourceContentInitialized(
++                source->IsSubresourceContentInitialized(range), range);
++        }
++    }
++    return adopted;
++}
++
++// static
++bool Texture::CloneMetalCheckpointTextures(Device* device,
++                                            size_t count,
++                                            const WGPUTexture* sources,
++                                            WGPUTexture* clones) {
++    static constexpr size_t kMaxCheckpointTextures = 16;
++    constexpr wgpu::TextureUsage kRequired = wgpu::TextureUsage::CopySrc | wgpu::TextureUsage::CopyDst;
++    if (!count || count > kMaxCheckpointTextures || !sources || !clones ||
++        !device->IsExternalRuntime()) {
++        return false;
++    }
++    auto guard = device->GetGuard();
++    if (device->GetState() != DeviceBase::State::Alive) {
++        return false;
++    }
++
++    std::array<Texture*, kMaxCheckpointTextures> outerSources = {};
++    std::array<WGPUTexture, kMaxCheckpointTextures> innerSources = {};
++    std::array<WGPUTexture, kMaxCheckpointTextures> innerClones = {};
++    for (size_t index = 0; index < count; ++index) {
++        auto* base = FromAPI(sources[index]);
++        if (!base || base->GetDevice() != device || base->IsError() || base->IsDestroyed() ||
++            !base->HasAccess() || base->GetDimension() != wgpu::TextureDimension::e2D ||
++            base->GetSampleCount() != 1 || base->GetFormat().aspects != Aspect::Color ||
++            (base->GetUsage() & kRequired) != kRequired ||
++            (base->GetInternalUsage() & wgpu::TextureUsage::TransientAttachment)) {
++            return false;
++        }
++        auto* texture = ToBackend(base);
++        if (texture->mIsSurfaceTexture || texture->GetSharedResourceMemoryContents()) {
++            return false;
++        }
++        WGPUTexture inner = texture->GetInnerHandle();
++        if (!inner || std::find(innerSources.begin(), innerSources.begin() + index, inner) !=
++                          innerSources.begin() + index) {
++            return false;
++        }
++        outerSources[index] = texture;
++        innerSources[index] = inner;
++    }
++
++    auto* backend = ToBackend(device->GetPhysicalDevice())->GetBackend();
++    if (!backend->CloneExternalMetalTextures(device->GetInnerHandle(), count, innerSources.data(),
++                                             innerClones.data())) {
++        return false;
++    }
++    // The raw Doe submission does not advance Dawn's outer queue serial.
++    // Register the inner fence before any adoption is visible to the caller.
++    QueueBase* queue = device->GetQueue();
++    queue->ForceEventualFlushOfCommands();
++    if (device->ConsumedError(queue->SubmitPendingCommands())) {
++        for (size_t index = 0; index < count; ++index) {
++            device->wgpu->textureRelease(innerClones[index]);
++        }
++        return false;
++    }
++    std::array<Ref<TextureBase>, kMaxCheckpointTextures> adopted;
++    for (size_t index = 0; index < count; ++index) {
++        adopted[index] = AdoptMetalCheckpointTexture(device, outerSources[index], innerClones[index]);
++    }
++    for (size_t index = 0; index < count; ++index) {
++        clones[index] = ToAPI(ReturnToAPI(std::move(adopted[index])));
++    }
++    return true;
++}
++
+ void Texture::DestroyImpl(DestroyReason reason) {
+     TextureBase::DestroyImpl(reason);
+     auto& wgpu = ToBackend(GetDevice())->wgpu.get();
+diff --git a/src/dawn/native/webgpu/TextureWGPU.h b/src/dawn/native/webgpu/TextureWGPU.h
+index 1d16d1e..f613fb8 100644
+--- a/src/dawn/native/webgpu/TextureWGPU.h
++++ b/src/dawn/native/webgpu/TextureWGPU.h
+@@ -48,6 +48,11 @@ class Texture final : public TextureBase, public RecordableObject, public Object
+                                                  const UnpackedPtr<TextureDescriptor>& descriptor,
+                                                  const WGPUSurfaceTexture& surfaceTexture);
+
++    static bool CloneMetalCheckpointTextures(Device* device,
++                                             size_t count,
++                                             const WGPUTexture* sources,
++                                             WGPUTexture* clones);
++
+     void SynchronizeTextureBeforeUse();
+
+     void SetPendingBeginAccess(bool concurrentRead, bool initialized);
+@@ -69,5 +74,12 @@ class Texture final : public TextureBase, public RecordableObject, public Object
+             const UnpackedPtr<TextureDescriptor>& descriptor,
+             const WGPUSurfaceTexture& surfaceTexture);
+
++    Texture(Device* device,
++            const UnpackedPtr<TextureDescriptor>& descriptor,
++            WGPUTexture adoptedTexture);
++    static Ref<Texture> AdoptMetalCheckpointTexture(Device* device,
++                                                   const Texture* source,
++                                                   WGPUTexture clone);
++
+     void DestroyImpl(DestroyReason reason) override;
+     void SetLabelImpl() override;
