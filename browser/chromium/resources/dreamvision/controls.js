@@ -193,9 +193,11 @@ function mountGravityTrial({
     device.lost.then(info => {
       if (current === generation) fail(new Error(info.message || 'GPU connection lost.'));
     });
-    runner = createDreamvisionRunner({
-      device, trial: GravityTrial, score, state: createDreamvisionWebGpuState(device),
-    });
+    const bridge = createFawnDreamvisionCheckpointBridge(device);
+    const state = bridge
+      ? createDreamvisionDoeState(device, bridge)
+      : createDreamvisionWebGpuState(device);
+    runner = createDreamvisionRunner({ device, trial: GravityTrial, score, state });
     await reset();
   }
 

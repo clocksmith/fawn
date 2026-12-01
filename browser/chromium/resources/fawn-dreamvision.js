@@ -19,6 +19,9 @@ function loadDreamvision() {
     if (typeof GravityTrial === 'undefined') await loadScript('./dreamvision/gravity.js');
     if (typeof GravityScore === 'undefined') await loadScript('./dreamvision/gravity-score.js');
     if (typeof createDreamvisionWebGpuState === 'undefined') await loadScript('./dreamvision/preview-state-webgpu.js');
+    if (typeof createFawnDreamvisionCheckpointBridge === 'undefined') {
+      await loadScript('./dreamvision/preview-state-doe.js');
+    }
     if (typeof createDreamvisionRunner === 'undefined') await loadScript('./dreamvision/preview-runner.js');
     if (typeof mountGravityTrial === 'undefined') await loadScript('./dreamvision/controls.js');
   })().catch(error => {

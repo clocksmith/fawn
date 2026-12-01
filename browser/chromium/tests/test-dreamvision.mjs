@@ -6,15 +6,31 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 
-const [executablePath, resources, argument] = process.argv.slice(2);
+const [executablePath, resources, ...options] = process.argv.slice(2);
+const nativeCheckpoint = options.includes('--native-checkpoint');
+const standaloneOnly = options.includes('--standalone-only');
 if (!executablePath || !resources) throw new Error('Expected Fawn executable and packaged resources directory');
 const profile = await mkdtemp(join(tmpdir(), 'fawn-gravity-test-'));
 let context;
 try {
   context = await chromium.launchPersistentContext(profile, { executablePath, headless: false,
-    chromiumSandbox: true, args: ['--no-default-browser-check'] });
+    chromiumSandbox: true, args: ['--no-default-browser-check', ...(nativeCheckpoint ? [
+      '--use-webgpu-runtime=doe', '--enable-blink-features=FawnCommandBatch',
+    ] : [])] });
   await context.setOffline(true);
   const page = context.pages()[0];
+  if (nativeCheckpoint) {
+    await page.addInitScript(() => {
+      const submit = globalThis.GPUQueue?.prototype.fawnTextureCheckpoint;
+      globalThis.checkpointOperations = [];
+      if (typeof submit !== 'function') return;
+      GPUQueue.prototype.fawnTextureCheckpoint = async function (operation, token, textures) {
+        const result = await submit.call(this, operation, token, textures);
+        checkpointOperations.push({ operation, token, textureCount: textures.length });
+        return result;
+      };
+    });
+  }
   page.setDefaultTimeout(20_000);
   const button = name => page.getByRole('button', { name, exact: true });
   const read = () => page.locator('#original').evaluate(canvas => canvas.toDataURL());
@@ -84,7 +100,15 @@ try {
   const drawn = await read();
   assert.notDeepEqual(await run(), previews);
   assert.equal(await read(), drawn);
-  if (argument !== '--standalone-only') {
+  if (nativeCheckpoint) {
+    const operations = await page.evaluate(() => globalThis.checkpointOperations);
+    for (const operation of [1, 2, 3]) {
+      assert(operations.some(entry => entry.operation === operation
+        && entry.textureCount === (operation === 3 ? 0 : 8)),
+      `Expected native checkpoint operation ${operation} in the browser.`);
+    }
+  }
+  if (!standaloneOnly) {
     await page.getByRole('link', { name: 'Fawn GPU demos' }).click();
     const scene = page.locator('#drawing-scene');
     await page.waitForFunction(() => !document.getElementById('drawing-scene').disabled);
