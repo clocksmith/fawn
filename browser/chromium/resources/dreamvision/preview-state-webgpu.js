@@ -1,12 +1,24 @@
 // Snapshot simulation textures through ordinary WebGPU copies.
+const DREAMVISION_PING_PONG_FIELDS = ['velocity', 'pressure', 'dye'];
+const DREAMVISION_SINGLE_FIELDS = ['divergence', 'curl'];
+
+// Read face first, then its back face, in a stable order shared by both adapters.
+const dreamvisionCheckpointTextures = ({ fields }, includeOverwritten = true) => [
+  ...DREAMVISION_PING_PONG_FIELDS.flatMap(name => {
+    const { textures, readFace } = fields[name];
+    return includeOverwritten ? [textures[readFace], textures[readFace ^ 1]] : [textures[readFace]];
+  }),
+  ...(includeOverwritten ? DREAMVISION_SINGLE_FIELDS.map(name => fields[name]) : []),
+];
+
 /** Keep the original frozen until every preview using its checkpoint is released. */
 const createDreamvisionWebGpuState = (device, { policy = 'full' } = {}) => {
   if (!['full', 'selective'].includes(policy)) {
     throw new Error('Dreamvision copy policy must be full or selective.');
   }
-  const PING_PONG_FIELDS = ['velocity', 'pressure', 'dye'];
-  const SINGLE_FIELDS = ['divergence', 'curl'];
   const TEXEL_BYTES = Object.freeze({ rgba32float: 16, r32float: 4 });
+  // The first step overwrites each back face, divergence and curl.
+  const includeOverwritten = policy === 'full';
   const checkpoints = new WeakMap();
   let totalCommands = 0;
   let totalBytes = 0;
@@ -16,15 +28,9 @@ const createDreamvisionWebGpuState = (device, { policy = 'full' } = {}) => {
     // retains these texture references in logical read/write order.
     save(surface) {
       const checkpoint = {};
-      const { fields, gravity } = surface;
-      const faces = PING_PONG_FIELDS.map(name => {
-        const { textures, readFace } = fields[name];
-        return [textures[readFace], textures[readFace ^ 1]];
-      });
       checkpoints.set(checkpoint, {
-        faces,
-        singles: SINGLE_FIELDS.map(name => fields[name]),
-        gravity,
+        textures: dreamvisionCheckpointTextures(surface, includeOverwritten),
+        gravity: surface.gravity,
       });
       return checkpoint;
     },
@@ -44,17 +50,8 @@ const createDreamvisionWebGpuState = (device, { policy = 'full' } = {}) => {
         encoder.copyTextureToTexture({ texture: source }, { texture: target },
           [source.width, source.height]);
       };
-      const { fields } = candidate;
-      PING_PONG_FIELDS.forEach((name, index) => {
-        const { textures, readFace } = fields[name];
-        copy(snapshot.faces[index][0], textures[readFace]);
-        if (policy === 'full') copy(snapshot.faces[index][1], textures[readFace ^ 1]);
-      });
-      // The fixed Dreamvision frame schedule overwrites the other ping-pong
-      // faces, divergence and curl before sampling them in the first step.
-      if (policy === 'full') {
-        SINGLE_FIELDS.forEach((name, index) => copy(snapshot.singles[index], fields[name]));
-      }
+      const destinations = dreamvisionCheckpointTextures(candidate, includeOverwritten);
+      snapshot.textures.forEach((source, index) => copy(source, destinations[index]));
       device.queue.submit([encoder.finish()]);
       totalCommands += commands;
       totalBytes += bytes;
