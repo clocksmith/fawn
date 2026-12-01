@@ -40,6 +40,18 @@ malformed batch reports a validation error while later valid work can complete.
 The [standalone native control](../README.md#compiled-command-batch-control)
 exercises the packet receiver directly on a provider.
 
+The experimental Metal checkpoint adoption code can also be staged after
+the Doe runtime patch. It uses Doe's native texture clone operation and keeps
+the returned textures compatible with Dawn's validated copy path.
+
+```sh
+browser/chromium/scripts/apply-metal-checkpoint-patch.sh --check /absolute/chromium/src
+browser/chromium/scripts/apply-metal-checkpoint-patch.sh /absolute/chromium/src
+```
+
+This stages the native Dawn seam. A device-scoped browser command must still
+expose capture, restore, and release before DreamVision can use it.
+
 `chromium-doe-runtime.patch` carries explicit provider switches to the GPU
 process, selects the external WebGPU backend for page requests, and preloads the
 selected library before Linux's existing GPU sandbox starts. On Windows the GPU
