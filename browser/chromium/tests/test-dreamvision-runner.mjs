@@ -63,3 +63,77 @@ assert.deepEqual(events, [
   ['destroyed', 1],
 ]);
 console.log('PASS: cancel drains pending read before releasing the checkpoint and surfaces');
+
+for (const file of ['preview-state-webgpu.js', 'preview-state-doe.js']) {
+  runInContext(readFileSync(new URL('../resources/dreamvision/' + file, import.meta.url), 'utf8'),
+    sandbox);
+}
+const createDoeState = runInContext('createDreamvisionDoeState', sandbox);
+
+function fieldSurface(readFace, gravity) {
+  const texture = (name, format) => ({ name, format, width: 128, height: 128 });
+  const pair = (name, format) => ({
+    readFace,
+    textures: [texture(name + '0', format), texture(name + '1', format)],
+  });
+  return {
+    fields: {
+      velocity: pair('velocity', 'rgba32float'),
+      pressure: pair('pressure', 'r32float'),
+      dye: pair('dye', 'rgba32float'),
+      divergence: texture('divergence', 'r32float'),
+      curl: texture('curl', 'r32float'),
+    },
+    gravity,
+    setGravity(value) { this.gravity = value; },
+  };
+}
+
+const device = {};
+const nativeHandle = Object.freeze({});
+const calls = [];
+let failRestore = false;
+const bridge = {
+  capture(owner, sources) {
+    assert.equal(owner, device);
+    calls.push(['capture', Array.from(sources, source => source.name)]);
+    return nativeHandle;
+  },
+  async restore(owner, handle, targets) {
+    assert.equal(owner, device);
+    assert.equal(handle, nativeHandle);
+    calls.push(['restore', Array.from(targets, target => target.name)]);
+    if (failRestore) throw new Error('restore refused');
+  },
+  release(owner, handle) {
+    assert.equal(owner, device);
+    assert.equal(handle, nativeHandle);
+    calls.push(['release']);
+  },
+};
+const state = createDoeState(device, bridge);
+const original = fieldSurface(1, -25);
+const candidate = fieldSurface(0, 25);
+const checkpoint = await state.save(original);
+assert.deepEqual(Object.keys(checkpoint), []);
+await assert.rejects(state.restore(checkpoint, original), /distinct preview textures/);
+await assert.rejects(createDoeState({}, bridge).restore(checkpoint, candidate), /unavailable/);
+const wrongSize = fieldSurface(0, 25);
+wrongSize.fields.curl.width = 64;
+await assert.rejects(state.restore(checkpoint, wrongSize), /matching shapes/);
+failRestore = true;
+await assert.rejects(state.restore(checkpoint, candidate), /restore refused/);
+assert.equal(candidate.gravity, 25);
+failRestore = false;
+await state.restore(checkpoint, candidate);
+assert.equal(candidate.gravity, -25);
+await state.release(checkpoint);
+await state.release(checkpoint);
+await assert.rejects(state.restore(checkpoint, candidate), /unavailable/);
+assert.deepEqual(calls, [
+  ['capture', ['velocity1', 'velocity0', 'pressure1', 'pressure0', 'dye1', 'dye0', 'divergence', 'curl']],
+  ['restore', ['velocity0', 'velocity1', 'pressure0', 'pressure1', 'dye0', 'dye1', 'divergence', 'curl']],
+  ['restore', ['velocity0', 'velocity1', 'pressure0', 'pressure1', 'dye0', 'dye1', 'divergence', 'curl']],
+  ['release'],
+]);
+console.log('PASS: Doe adapter keeps handle scope, logical face order, and native failure semantics');
