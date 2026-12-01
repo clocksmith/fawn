@@ -96,7 +96,7 @@ its shader dependencies. Benchmark fixtures are excluded from product packaging.
 
 ## Interactive Dreamvision trial
 
-In a packaged browser, choose **Try Dreamvision** on the start page. Draw into
+Choose **Try Dreamvision** on CanvasContext or the packaged browser start page. Draw into
 the seeded scene or use it as supplied. Both previews run 60 fixed steps from
 copies of the original's eight GPU textures. The page offers Apply for settings
 that put at least 25% of visible light in the middle band while retaining at

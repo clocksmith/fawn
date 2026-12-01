@@ -31,7 +31,7 @@ main:has(#choices:not([hidden])) #original { max-height:22vh; width:auto; max-wi
 <div class="fawn-actions"><button class="fawn-primary" id="try" disabled>Try both settings</button><button id="resume" hidden title="Discard the previews and return to your original drawing">Resume original</button><button id="reset" disabled>Reset demo</button></div>
 <p class="fawn-status" role="status" id="status">Connecting to WebGPU…</p>
 <section id="choices" aria-label="Gravity previews" hidden></section>
-<p class="note">Adapter note: this offline demo copies Dreamvision&rsquo;s GPU textures on one device using a simulation-specific adapter (not browser-level arbitrary tab forking).</p>
+<p class="note">Both previews start from copies of the same GPU textures on your device, using Dreamvision&rsquo;s simulation-specific adapter.</p>
 <template id="card"><figure><figcaption></figcaption><canvas width="448" height="252" role="img"></canvas><p></p><button title="Update your original drawing to match this preview">Apply to original</button></figure></template>
 </main>
 </body></html>
