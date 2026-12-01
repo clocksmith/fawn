@@ -2,7 +2,8 @@
 import { nativeTestBackend } from './native-device-test-helper.js';
 import assert from 'node:assert/strict';
 import { requestAdapter } from '../../src/native.js';
-import { prepareComputeProgram } from '../../src/compute-program.js';
+import { prepareComputeProgram, validateComputeProgram } from '../../src/compute-program.js';
+import { prepareComputeProgram as prepareBrowserProgram } from '../../src/compute-program-browser.js';
 import { globals } from '../../src/vendor/webgpu/webgpu-constants.js';
 
 const { GPUBufferUsage: U, GPUMapMode: M } = globals;
@@ -536,6 +537,26 @@ try {
     }
     console.log(`ok: ${execution} resident inputs/state, GPU output leases, stale references, cancellation and transactional update`);
   }
+  const managed = await prepareBrowserProgram(device, descriptor);
+  const managedInput = new Uint32Array([1, 2, 3, 4]);
+  const pendingRun = managed.run({ input: managedInput });
+  managedInput.fill(0);
+  assert.throws(() => managed.update(descriptor), { code: 'DOE_PROGRAM_BUSY' });
+  const managedResult = await pendingRun;
+  assert.deepEqual([...new Uint32Array(managedResult.output.buffer)], [1, 2, 3, 4]);
+  assert.equal(managedResult.receipt.programHash, validateComputeProgram(descriptor).programHash);
+  const managedEdit = { ...descriptor, id: 'browser_session_update' };
+  const managedAssessment = await managed.assessUpdate(managedEdit);
+  assert.equal(managedAssessment.nextProgramHash, validateComputeProgram(managedEdit).programHash);
+  const pendingUpdate = managed.update(managedEdit, { assessment: managedAssessment });
+  assert.equal(managed.state, 'updating');
+  assert.throws(() => managed.run({ input: managedInput }), { code: 'DOE_PROGRAM_INVALIDATED' });
+  const managedReplacement = await pendingUpdate;
+  assert.equal(managed.state, 'closed');
+  assert(managedReplacement.preparation.reusedResources > 0);
+  await managedReplacement.close();
+  console.log('ok: browser session snapshots inputs and reserves asynchronous updates');
+
   const lost = [];
   for (const execution of modes) lost.push(await prepareComputeProgram(device, descriptor, { execution }));
   device.destroy();

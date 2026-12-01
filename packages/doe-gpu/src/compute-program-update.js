@@ -1,6 +1,5 @@
 // State compatibility and instance-bound approval for prepared-program updates.
-import { programError, freezeTree } from './compute-program-contract.js';
-import { validateUpdateOptions } from './compute-program-platform-node.js';
+import { programError, freezeTree, validateUpdateOptions } from './compute-program-contract.js';
 import { lifetime } from './compute-program-residency.js';
 
 const UPDATE_ASSESSMENTS = new WeakMap();
@@ -9,7 +8,7 @@ function bufferKey(declaration) {
   return `buffer:${JSON.stringify(declaration)}`;
 }
 
-function assessUpdate(current, next, owner, revision) {
+function assessUpdate(current, next, owner, revision, schema) {
   const before = new Map(current.descriptor.buffers.map((buffer) => [buffer.id, buffer]));
   const after = new Map(next.descriptor.buffers.map((buffer) => [buffer.id, buffer]));
   const retained = [];
@@ -17,14 +16,14 @@ function assessUpdate(current, next, owner, revision) {
   const discarded = [];
   const created = [];
   for (const buffer of before.values()) {
-    if (lifetime(buffer) !== 'program') continue;
+    if (lifetime(buffer, schema) !== 'program') continue;
     const replacement = after.get(buffer.id);
     if (!replacement) discarded.push(buffer);
     else if (bufferKey(buffer) === bufferKey(replacement)) retained.push(buffer);
     else replaced.push({ before: buffer, after: replacement });
   }
   for (const buffer of after.values()) {
-    if (lifetime(buffer) === 'program' && lifetime(before.get(buffer.id) ?? {}) !== 'program') {
+    if (lifetime(buffer, schema) === 'program' && lifetime(before.get(buffer.id) ?? {}, schema) !== 'program') {
       created.push(buffer);
     }
   }
@@ -40,8 +39,8 @@ function assessUpdate(current, next, owner, revision) {
   return assessment;
 }
 
-function authorizeUpdate(current, next, owner, revision, options) {
-  const checked = validateUpdateOptions(options);
+function authorizeUpdate(current, next, owner, revision, options, schema) {
+  const checked = validateUpdateOptions(options, schema);
   let assessment = checked.assessment;
   if (assessment) {
     const authorization = UPDATE_ASSESSMENTS.get(assessment);
@@ -54,7 +53,7 @@ function authorizeUpdate(current, next, owner, revision, options) {
     throw programError('DOE_PROGRAM_STALE_ASSESSMENT', 'update.assessment',
       'assessment bound to the approved edit', 'missing assessment');
   }
-  assessment ??= assessUpdate(current, next, owner, revision);
+  assessment ??= assessUpdate(current, next, owner, revision, schema);
   const strict = current.descriptor.schemaVersion >= 3 || next.descriptor.schemaVersion >= 3;
   if (strict && assessment.requiresReset && checked.reset !== 'approve') {
     throw Object.assign(programError('DOE_PROGRAM_RESET_REQUIRED', 'update.reset',

@@ -2,6 +2,8 @@
 import { programError } from './compute-program-contract.js';
 import { QUERY_BYTES, QUERY_COUNT } from './compute-program-timing.js';
 
+const VALIDATED_SHADERS = new WeakSet();
+
 async function prepareComputeSteps(device, plan, buffers, acquire, cacheKey) {
   const pipelines = new Map();
   for (const declaration of plan.descriptor.shaders) {
@@ -9,11 +11,14 @@ async function prepareComputeSteps(device, plan, buffers, acquire, cacheKey) {
     const shader = acquire(shaderKey, () => device.createShaderModule({
       label: declaration.id, code: declaration.code,
     }));
-    const info = await shader.getCompilationInfo();
-    const errors = info.messages.filter((message) => message.type === 'error');
-    if (errors.length) {
-      throw programError('DOE_PROGRAM_SHADER', `shaders.${declaration.id}`, 'valid WGSL',
-        errors.map((error) => error.message).join('; '));
+    if (!VALIDATED_SHADERS.has(shader)) {
+      const info = await shader.getCompilationInfo();
+      const errors = info.messages.filter((message) => message.type === 'error');
+      if (errors.length) {
+        throw programError('DOE_PROGRAM_SHADER', `shaders.${declaration.id}`, 'valid WGSL',
+          errors.map((error) => error.message).join('; '));
+      }
+      VALIDATED_SHADERS.add(shader);
     }
     pipelines.set(declaration.id, acquire(`pipeline:${shaderKey}:${declaration.entryPoint}`,
       () => device.createComputePipeline({

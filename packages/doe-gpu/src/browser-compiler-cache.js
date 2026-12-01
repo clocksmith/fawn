@@ -1,10 +1,8 @@
 // Verified byte storage; the caller supplies the trusted digest and byte budget.
 
-export async function sha256(bytes) {
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(digest), (value) => value.toString(16).padStart(2, '0'))
-    .join('');
-}
+import { sha256 } from './sha256-web.js';
+
+export { sha256 };
 
 export async function acquireCompilerBytes({ url, sha256: expected, byteLength, cache }) {
   if (!/^[a-f0-9]{64}$/.test(expected) || !Number.isSafeInteger(byteLength)

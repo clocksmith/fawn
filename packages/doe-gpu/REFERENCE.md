@@ -557,8 +557,35 @@ buffer roles. Both entries consume the same shipped JSON schema.
 over a map of distinct, caller-owned WebGPU buffers. `encode()` creates a new
 command buffer using the supplied device. The caller owns uploads, submission,
 completion, output reads, and buffer lifetimes. Each declared invocation scratch
-or output is cleared before compute. The Node entry owns its additional resident
-update, receipts, native recording and readback contracts.
+or output is cleared before compute.
+
+Use `prepareComputeProgram(device, descriptor, options?)` when the browser
+program should own those resources. The browser and Node entry points share
+the same program session, including resident buffers, GPU output references,
+receipts, and transactional updates. The browser uses standard WebGPU and
+Web Crypto in a secure context. It defaults to output readback, and
+`{ readback: 'none' }` leaves the output on the device. Request
+`{ gpuTiming: 'timestamp-query' }` only on a device with that feature enabled.
+
+```js
+import { prepareComputeProgram } from 'doe-gpu/compute-program/browser';
+
+let program = await prepareComputeProgram(device, descriptor);
+try {
+  const { output, receipt } = await program.run(inputs);
+  const assessment = await program.assessUpdate(nextDescriptor);
+  if (!assessment.requiresReset) {
+    program = await program.update(nextDescriptor, { assessment });
+  }
+} finally {
+  await program.close();
+}
+```
+
+Browser assessments are asynchronous because Web Crypto hashes the descriptor.
+Both entry points use the same canonical descriptor bytes and SHA-256 identity.
+A failed update leaves the previous program ready unless its device was lost.
+Native recording is available through the Node entry on a supported Doe device.
 
 Native execution through Doe requires an explicitly supported native integration.
 Browser runtime replacement is a separate experimental integration, not a

@@ -1,15 +1,22 @@
-// Browser entry for the fixed-shape buffer plan and a standard WebGPU command encoder.
-import schema from '../assets/compute-program.schema.json' with { type: 'json' };
+// Browser entry for managed programs and caller-owned WebGPU commands.
 import { globals } from './vendor/webgpu/webgpu-constants.js';
-import { normalizeComputeProgram, programError } from './compute-program-contract.js';
-import { compileComputeProgram } from './compute-program-plan.js';
+import { programError } from './compute-program-contract.js';
+import { browserProgramPlatform } from './compute-program-platform-browser.js';
+import { planProgram, prepareProgram } from './compute-program-session.js';
 import { encodeComputeCommands, prepareComputeSteps } from './compute-program-webgpu.js';
 
 const { GPUBufferUsage } = globals;
 
-/** Validate and plan a fixed-shape buffer descriptor without opening a device. */
-function planComputeProgram(value) {
-  return compileComputeProgram(normalizeComputeProgram(value, schema), schema);
+function planComputeProgram(descriptor) {
+  return planProgram(descriptor, browserProgramPlatform.schema);
+}
+
+/** Own the resources of a prepared program on the caller's standard WebGPU device. */
+async function prepareComputeProgram(device, descriptor, options = {}) {
+  if (!options || typeof options !== 'object' || Array.isArray(options)) {
+    throw programError('DOE_PROGRAM_INVALID', 'options', 'object', options);
+  }
+  return prepareProgram(browserProgramPlatform, device, descriptor, { execution: 'webgpu', ...options });
 }
 
 /** Prepare commands over caller-owned buffers, using the supplied browser GPU device. */
@@ -53,4 +60,4 @@ async function prepareComputeProgramCommands(device, descriptor, buffers) {
   return Object.freeze({ plan, encode: () => encodeComputeCommands(device, metadata) });
 }
 
-export { planComputeProgram, prepareComputeProgramCommands };
+export { planComputeProgram, prepareComputeProgram, prepareComputeProgramCommands };
