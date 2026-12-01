@@ -229,6 +229,91 @@ static void depth_graph(state *s)
     wgpuTextureRelease(image);
 }
 
+enum { FLUID_FIELD_COUNT = 8, FLUID_READBACK_STRIDE = 256 };
+
+static void write_fluid_texel(state *s, WGPUTexture field, float value)
+{
+    const float texel[] = {value, 0.0f, 0.0f, 1.0f};
+    const uint32_t texel_bytes = wgpuTextureGetFormat(field) == WGPUTextureFormat_R32Float
+        ? sizeof(texel[0]) : sizeof(texel);
+    const WGPUTexelCopyTextureInfo target = {.texture = field, .aspect = WGPUTextureAspect_All};
+    const WGPUTexelCopyBufferLayout layout = {.bytesPerRow = texel_bytes, .rowsPerImage = 1};
+    const WGPUExtent3D size = {1, 1, 1};
+    wgpuQueueWriteTexture(s->queue, &target, texel, texel_bytes, &layout, &size);
+}
+
+static void check_fluid_texels(state *s, WGPUTexture fields[FLUID_FIELD_COUNT], float first)
+{
+    const size_t bytes = FLUID_FIELD_COUNT * FLUID_READBACK_STRIDE;
+    WGPUBuffer readback = buffer(s, bytes, WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead);
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
+    for (size_t i = 0; i < FLUID_FIELD_COUNT; i++) {
+        const WGPUTexelCopyTextureInfo source = {.texture = fields[i], .aspect = WGPUTextureAspect_All};
+        const WGPUTexelCopyBufferInfo target = {.buffer = readback,
+            .layout = {.offset = i * FLUID_READBACK_STRIDE,
+                       .bytesPerRow = FLUID_READBACK_STRIDE, .rowsPerImage = 1}};
+        const WGPUExtent3D size = {1, 1, 1};
+        wgpuCommandEncoderCopyTextureToBuffer(encoder, &source, &target, &size);
+    }
+    submit(s, encoder);
+    const unsigned char *data = map(s, readback, bytes);
+    for (size_t i = 0; i < FLUID_FIELD_COUNT; i++) {
+        const float expected = first + (float)i;
+        assert(memcmp(data + i * FLUID_READBACK_STRIDE, &expected, sizeof(expected)) == 0);
+    }
+    wgpuBufferUnmap(readback);
+    wgpuBufferRelease(readback);
+    work_done(s);
+}
+
+/* Both faces of velocity, dye and pressure, plus divergence and curl. Test the
+ * native full-copy primitive with Dreamvision's field shapes and usages, then
+ * edit one child and the parent independently. */
+static void fluid_texture_graph(state *s)
+{
+    const WGPUExtent3D sim = {128, 72, 1}, dye = {320, 180, 1};
+    const WGPUExtent3D sizes[FLUID_FIELD_COUNT] = {sim, sim, dye, dye, sim, sim, sim, sim};
+    const WGPUTextureUsage usage = WGPUTextureUsage_StorageBinding | WGPUTextureUsage_TextureBinding |
+        WGPUTextureUsage_CopySrc | WGPUTextureUsage_CopyDst;
+    WGPUTexture parent[FLUID_FIELD_COUNT];
+    WGPUTexture first[FLUID_FIELD_COUNT] = {0};
+    WGPUTexture second[FLUID_FIELD_COUNT] = {0};
+    for (size_t i = 0; i < FLUID_FIELD_COUNT; i++) {
+        WGPUTextureDescriptor descriptor = WGPU_TEXTURE_DESCRIPTOR_INIT;
+        descriptor.size = sizes[i];
+        descriptor.format = i < 4 ? WGPUTextureFormat_RGBA32Float : WGPUTextureFormat_R32Float;
+        descriptor.usage = usage;
+        parent[i] = wgpuDeviceCreateTexture(s->device, &descriptor);
+        assert(parent[i]);
+        write_fluid_texel(s, parent[i], 1.0f + (float)i);
+    }
+    work_done(s);
+    const DoeNativeMetalGraph graph = {.textureCount = FLUID_FIELD_COUNT, .textures = parent};
+    const DoeNativeMetalGraphOutput first_output = {.textures = first};
+    const DoeNativeMetalGraphOutput second_output = {.textures = second};
+    assert(doeNativeSnapshotCloneMetalGraph(s->device, &graph, &first_output));
+    work_done(s);
+    assert(doeNativeSnapshotCloneMetalGraph(s->device, &graph, &second_output));
+    work_done(s);
+    check_fluid_texels(s, first, 1.0f);
+    check_fluid_texels(s, second, 1.0f);
+    for (size_t i = 0; i < FLUID_FIELD_COUNT; i++) {
+        assert(first[i] != parent[i] && second[i] != parent[i] && first[i] != second[i]);
+        assert(wgpuTextureGetUsage(first[i]) == usage && wgpuTextureGetUsage(second[i]) == usage);
+        write_fluid_texel(s, first[i], 20.0f + (float)i);
+        write_fluid_texel(s, parent[i], 40.0f + (float)i);
+    }
+    check_fluid_texels(s, first, 20.0f);
+    check_fluid_texels(s, second, 1.0f);
+    check_fluid_texels(s, parent, 40.0f);
+    for (size_t i = 0; i < FLUID_FIELD_COUNT; i++) {
+        wgpuTextureRelease(second[i]);
+        wgpuTextureRelease(first[i]);
+        wgpuTextureRelease(parent[i]);
+    }
+    puts("PASS Metal fluid texture graphs: eight full-copy fields, two independent children");
+}
+
 static WGPUComputePipeline writer(state *s, WGPUBindGroupLayout layout)
 {
     WGPUPipelineLayout pipeline_layout = wgpuDeviceCreatePipelineLayout(s->device,
@@ -271,6 +356,7 @@ int main(void)
     refuse_staged_zero_format(&s);
     texture_graph(&s);
     depth_graph(&s);
+    fluid_texture_graph(&s);
     const WGPUBufferUsage usage = WGPUBufferUsage_CopyDst | WGPUBufferUsage_Storage;
     uint32_t original[BUFFER_COUNT][WORD_COUNT] = {{1, 2, 3, 4}, {5, 6, 7, 8}, {9, 10, 11, 12}};
     uint32_t child[BUFFER_COUNT][WORD_COUNT];
