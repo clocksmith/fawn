@@ -1,8 +1,8 @@
 // Scene identity and cadence. Order also defines the WGSL theme.xyz uniform layout.
 const SCENES = Object.freeze({
-  flow: Object.freeze({ label: 'Flows', holdS: 8, next: 'wave', transitionS: 6 }),
-  wave: Object.freeze({ label: 'Magnets', holdS: 8, next: 'particles', transitionS: 4 }),
-  particles: Object.freeze({ label: 'Particles', holdS: 8, next: 'flow', transitionS: 4 }),
+  flow: Object.freeze({ label: 'Flows', gesture: 'Drag to stir the dye', holdS: 8, next: 'wave', transitionS: 6 }),
+  wave: Object.freeze({ label: 'Magnets', gesture: 'Hold to attract · release to scatter', holdS: 8, next: 'particles', transitionS: 4 }),
+  particles: Object.freeze({ label: 'Particles', gesture: 'Press to push particles away · drag to sweep', holdS: 8, next: 'flow', transitionS: 4 }),
 });
 const SCENE_ORDER = Object.freeze(Object.keys(SCENES));
 

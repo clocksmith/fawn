@@ -1,6 +1,7 @@
 // Fullscreen cycle: one device, one canvas, one visible-time clock, resident GPU handoffs.
 import { CYCLE_POLICY, createCycleClock } from './fawn-cycle-clock.js';
 import { GPU_POLICY, createCycleGpu } from './fawn-cycle-gpu.js';
+import { createDrawingMode } from './fawn-drawing.js';
 import { SCENES } from './fawn-scenes.js';
 import { createCycleInteraction } from './fawn-cycle-interaction.js';
 const HOST_POLICY = Object.freeze({ version: 2, maxDpr: 2, metricS: 0.5, graphSamples: 60 });
@@ -12,7 +13,10 @@ const stepsSelect = document.querySelector('#steps-select');
 const formationSelect = document.querySelector('#formation-select');
 const motion = document.querySelector('#motion');
 const restart = document.querySelector('#restart');
-const controls = [countSelect, stepsSelect, formationSelect, motion, restart];
+const forceSelect = document.querySelector('#force-select');
+const sceneLabel = document.querySelector('#effect');
+const gestureHint = document.querySelector('#gesture');
+const controls = [document.querySelector('#draw'), countSelect, stepsSelect, formationSelect, forceSelect, motion, restart];
 const graph = document.querySelector('#fps-graph'),
   graphContext = graph.getContext('2d');
 const clock = createCycleClock(),
@@ -42,12 +46,45 @@ const interaction = createCycleInteraction(canvas, {
   schedule, isPaused: () => paused, weights: () => clock.state().weights,
 });
 const { pointer, burst } = interaction;
+let formationBeforeDrawing;
+const drawing = createDrawingMode(canvas, {
+  apply() {
+    const brandedOption = formationSelect.querySelector('option[value="branded"]');
+    if (drawing.active()) {
+      formationBeforeDrawing ??= formationSelect.value;
+      brandedOption.textContent = 'Drawing';
+      formationSelect.value = 'branded';
+    } else {
+      brandedOption.textContent = 'Branded';
+      formationSelect.value = formationBeforeDrawing ?? 'branded';
+      formationBeforeDrawing = undefined;
+    }
+    logoEnabled = formationSelect.value === 'branded';
+    interaction.clear();
+    formation.retarget();
+    gpu.resize();
+    if (paused) toggleMotion();
+    schedule();
+  },
+  schedule,
+  isPaused: () => paused,
+});
 const fps = [];
 function updateControls() {
   status.textContent = paused ? 'Paused' : 'WebGPU active';
   motion.textContent = paused ? 'Resume' : 'Pause';
   document.querySelector('#load').textContent =
     `${(Math.ceil(Math.sqrt(Number(countSelect.value))) ** 2).toLocaleString()} cells / ${Number(countSelect.value).toLocaleString()} particles · ${stepsSelect.value} steps`;
+}
+function showScene({ effect, next, transitioning, blend }) {
+  const scene = SCENES[effect], incoming = SCENES[next];
+  const title = transitioning ? `${scene.label} → ${incoming.label}` : scene.label;
+  const gesture = transitioning && blend >= 0.5 ? incoming.gesture : scene.gesture;
+  if (sceneLabel.textContent === title && gestureHint.textContent === gesture &&
+      canvas.getAttribute('aria-label') === `${title}. ${gesture}.`) return;
+  sceneLabel.textContent = title;
+  gestureHint.textContent = gesture;
+  canvas.setAttribute('aria-label', `${title}. ${gesture}.`);
 }
 function resize() {
   const side = Math.max(canvas.clientWidth, canvas.clientHeight, 1);
@@ -78,14 +115,14 @@ function reset() {
     gpu.destroy();
     gpu = null;
   }
-  gpu = createCycleGpu(device, canvas, format, Number(countSelect.value));
+  gpu = createCycleGpu(device, canvas, format, Number(countSelect.value), drawing.artwork);
   updateControls();
   lastTime = 0;
   lastCompletion = 0;
   samples = 0;
   sampleTime = 0;
   fps.length = 0;
-  document.querySelector('#effect').textContent = SCENES.flow.label;
+  showScene(clock.state());
   schedule();
 }
 function meter(now) {
@@ -137,7 +174,7 @@ async function frame(now) {
       Math.min(CYCLE_POLICY.maxFrameS, Math.max(0, (now - lastTime) / 1000));
     const dt = Math.min(CYCLE_POLICY.maxDtS, elapsedDt);
     lastTime = now;
-    const cycle = clock.advance(elapsedDt);
+    const cycle = clock.advance(elapsedDt, drawing.scene());
     const { weights } = cycle;
     const interacting = interaction.advance(elapsedDt, weights);
     if (cycle.completed) formation.retarget();
@@ -145,7 +182,7 @@ async function frame(now) {
       elapsedDt, logoEnabled, cycle.transitioning, interacting, cycle.blend,
     );
     time += dt;
-    gpu.uniforms(dt, time, shape, pointer, Number(stepsSelect.value), weights, burst);
+    gpu.uniforms(dt, time, shape, pointer, Number(stepsSelect.value), weights, burst, Number(forceSelect.value));
     const encoder = device.createCommandEncoder({ label: 'Fawn cycle frame' });
     if (cycle.started) gpu.prepareScene(encoder, cycle.next);
     if (dt > 0) {
@@ -155,9 +192,9 @@ async function frame(now) {
     if (dt > 0) gpu.advanceParcels(encoder);
     gpu.draw(encoder, context.getCurrentTexture().createView(), weights, time, cycle.elapsedS, shape);
     device.queue.submit([encoder.finish()]);
+    drawing.afterDraw();
     interaction.consume();
-    document.querySelector('#effect').textContent = SCENES[cycle.effect].label;
-    canvas.setAttribute('aria-label', `${SCENES[cycle.effect].label}. Drag to stir.`);
+    showScene(cycle);
     await device.queue.onSubmittedWorkDone();
     if (!running || currentGeneration !== generation) return;
     if (!paused) meter(performance.now());
@@ -180,6 +217,7 @@ function fail(error) {
   failure.hidden = false;
   failure.textContent = error.message || String(error);
   for (const control of controls) control.disabled = true;
+  drawing.stop();
   gpu?.destroy();
   gpu = null;
   context?.unconfigure();
@@ -207,6 +245,7 @@ stepsSelect.addEventListener('change', () => {
   updateControls();
   schedule();
 });
+forceSelect.addEventListener('change', schedule);
 formationSelect.addEventListener('change', () => {
   logoEnabled = formationSelect.value === 'branded';
   formation.retarget();
@@ -240,6 +279,7 @@ new ResizeObserver(() => schedule()).observe(canvas);
 // A page restored from the back-forward cache has no device left to draw with.
 addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
 addEventListener('pagehide', () => {
+  drawing.stop();
   running = false;
   generation++;
   cancelAnimationFrame(raf);

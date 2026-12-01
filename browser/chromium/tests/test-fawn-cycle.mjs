@@ -113,3 +113,30 @@ assert.ok(local.advance(0, true, true, false) < 0.05);
 for (let i = 0; i < 60; i++) local.advance(1 / 60, true, true, false, 1);
 assert.ok(local.advance(0, true, true, false) < 0.005);
 console.log('ok: local interaction preserves gather, scheduled blend releases, standalone response preserved');
+
+// The compute shader stratifies sites in row order and reads the first and last
+// rows to scale the moving silhouette. Transparent holes must never become sites.
+const grid = 5, field = new Float32Array(grid * grid * 4);
+for (const [x, y] of [[3, 4], [2, 1], [0, 1]]) {
+  const texel = (y * grid + x) * 4;
+  field[texel + 2] = 1;
+  field[texel + 3] = 0.125;
+}
+const sites = sandbox.FawnFormation.points(grid, null, null, field);
+assert.deepEqual(Array.from(sites), Array.from(new Float32Array([
+  -0.8, -0.4, 0.25, 0, 0, -0.4, 0.25, 0, 0.4, 0.8, 0.25, 0,
+])));
+console.log('ok: formation sites preserve row order, clearance and holes');
+
+// Selecting a drawing scene uses the normal destination preparation on each
+// handoff. Elapsed time still advances for lighting and animation while held.
+const pin = createCycleClock();
+assert.equal(pin.advance(0.01, 'particles').started, true);
+assert.equal(pin.advance(6, 'particles').effect, 'wave');
+assert.equal(pin.advance(0.01, 'particles').started, true);
+assert.equal(pin.advance(4, 'particles').effect, 'particles');
+const pinned = pin.state();
+assert.equal(pin.advance(12, 'particles').phaseS, pinned.phaseS);
+near(pin.state().elapsedS, pinned.elapsedS + 12);
+assert.equal(pin.advance(8).started, true);
+console.log('ok: drawing scene uses live transitions and holds only the scene clock');

@@ -2,8 +2,8 @@
 // gathers late in the hold; input keeps each scene's response through every blend.
 import { SCENES, SCENE_ORDER, sceneWeights } from './fawn-scenes.js';
 const CYCLE_POLICY = Object.freeze({
-  version: 13,
-  formation: Object.freeze({ delayS: 3, settleS: 2.5, responseRate: 4, interaction: 'local' }),
+  version: 14,
+  formation: Object.freeze({ delayS: 2.5, settleS: 2, responseRate: 4, interaction: 'local' }),
   maxDtS: 0.033,
   maxFrameS: 0.1,
 });
@@ -17,10 +17,16 @@ function createCycleClock() {
     total + SCENES[id].holdS + SCENES[id].transitionS, 0);
   const currentScene = () => SCENES[SCENE_ORDER[scene % SCENE_ORDER.length]];
   return {
-    advance(dt) {
+    advance(dt, pinnedScene = null) {
       if (!Number.isFinite(dt) || dt < 0) throw new Error(`Invalid cycle timestep: ${dt}`);
       const previousScene = scene;
       elapsed += dt;
+      // In drawing mode a chosen scene keeps running its solver. Reach it via
+      // the same handoffs as the cycle, skipping only the intervening holds.
+      if (dt > 0 && pinnedScene && phase < currentScene().holdS) {
+        if (pinnedScene === SCENE_ORDER[scene % SCENE_ORDER.length]) dt = 0;
+        else phase = currentScene().holdS;
+      }
       phase += dt;
       const cycles = Math.floor(phase / cycleDuration);
       if (cycles > 0) {

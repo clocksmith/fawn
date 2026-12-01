@@ -35,8 +35,23 @@ The cycle selects local interaction in its formation policy. Pointer movement
 pauses further gathering; a held press frees nearby parcels from formation and
 return forces in `fawn-parcels.js`. It does not separately dissolve the entire
 mark. After the hand leaves, the same retained velocities carry material back.
-Scene blends still release the whole mark along the clock's smootherstep.
+Each guide follows the local current on a coarse displacement grid. A spring
+steers each parcel toward its moving site. In Particles the sites also orbit
+within the thickness of each feature. The renderer draws those same parcels in
+each scene. Scene blends release the mark and carry every parcel into the next
+field with its velocity intact.
+
+Drag to stir Flows. Hold to attract in Magnets and release to scatter. Press to
+repel in Particles or drag to sweep. Settings offers half, standard and double
+hand force independently of the particle count.
 Standalone demos retain their previous global interaction response.
+
+**Draw** opens a scratchpad. Applying a sketch samples its alpha through the
+same formation pipeline as the Fawn. Editing, cancelling and restoring the Fawn
+preserve the particle population. Choose **Cycle** or hold one scene while
+its simulation continues. **Save PNG** exports the rendered canvas,
+including a paused frame. **Record animation** captures the live canvas
+until **Stop and save**, using WebM or MP4 according to browser support.
 
 Flow relief uses the cell-centred height and central-difference normal treatment
 from the standalone shader before `8e5e6b113`, with current smooth pigment and
