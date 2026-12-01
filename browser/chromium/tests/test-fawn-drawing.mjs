@@ -226,14 +226,16 @@ try {
   assert.deepEqual(movie, [720, 540, true]);
   await click('draw');
   await click('clear-sketch');
-  assert.equal(await page.locator('#drawing-export').isVisible(), false);
+  assert.equal(await page.locator('#drawing-export').isVisible(), true);
   const beforeForm = await page.evaluate(() => targetWrites);
   await page.mouse.click(260, 151);
   await click('form-sketch');
   assert.equal(await page.evaluate(() => targetWrites), beforeForm + 1);
   await click('move');
   await click('restore-fawn');
-  assert.equal(await page.locator('#drawing-export').isVisible(), false);
+  assert.equal(await page.locator('#drawing-export').isVisible(), true);
+  await page.locator('#drawing-export > summary').click();
+  assert.equal((await exported('still')).name, 'fawn.png');
   assert.equal(await page.evaluate(() => parcelAllocations), before.parcelAllocations);
   console.log('PASS: inline drawing, stable targets and allocations through a full cycle, paused PNG and moving video');
 } finally {

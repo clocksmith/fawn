@@ -7,7 +7,7 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
   const element = id => document.getElementById(id);
   const pad = element('sketch'), ink = pad.getContext('2d');
   const move = element('move'), draw = element('draw'), undo = element('undo-sketch'), clear = element('clear-sketch');
-  const form = element('form-sketch'), actions = element('drawing-actions'), exports = element('drawing-export');
+  const form = element('form-sketch'), restart = element('restart'), exports = element('drawing-export');
   const restore = element('restore-fawn'), still = element('still'), video = element('video');
   const status = element('export-status'), scene = element('drawing-scene');
   const committed = pad.cloneNode(false), committedInk = committed.getContext('2d');
@@ -15,22 +15,19 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
   let settleTimer, fadeTimer, dirty = false, snapshot = false, recorder = null;
   const videoType = typeof MediaRecorder === 'undefined' ? '' :
     ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/mp4'].find(type => MediaRecorder.isTypeSupported(type));
-  video.disabled = !videoType || !view.captureStream;
+  const canRecord = Boolean(videoType && view.captureStream);
 
   function updateControls() {
     document.body.classList.toggle('drawing', Boolean(saved));
     document.body.classList.toggle('drawing-input', editing);
     for (const [button, selected] of [[move, !editing], [draw, editing]]) {
       button.setAttribute('aria-pressed', String(selected));
-      button.classList.toggle('fawn-primary', selected);
     }
-    actions.hidden = !editing && !saved;
+    restart.hidden = editing || Boolean(saved);
     form.hidden = undo.hidden = clear.hidden = !editing;
     form.disabled = !dirty;
     undo.disabled = !strokes.length;
     clear.disabled = !strokes.length && !saved;
-    exports.hidden = !saved;
-    if (!saved) exports.open = false;
     restore.hidden = editing || !saved;
   }
   function releasePointer() {
@@ -110,6 +107,7 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
   }
   view.addEventListener('pointerdown', event => {
     if (!editing || pointer !== null || event.button !== 0) return;
+    exports.open = false;
     clearTimeout(settleTimer);
     pointer = event.pointerId;
     view.setPointerCapture(pointer);
@@ -191,7 +189,7 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
         stream.getTracks().forEach(track => track.stop());
         recorder = null;
         video.textContent = 'Record animation';
-        exports.querySelector('summary').textContent = 'Export';
+        delete exports.dataset.recording;
         draw.disabled = restore.disabled = false;
         if (!failed && chunks.length) {
           download(new Blob(chunks, { type: videoType }), 'fawn-animation.' + (videoType.includes('mp4') ? 'mp4' : 'webm'));
@@ -201,7 +199,7 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
       session.start();
       recorder = session;
       video.textContent = 'Stop and save';
-      exports.querySelector('summary').textContent = 'Recording';
+      exports.dataset.recording = '';
       draw.disabled = restore.disabled = true;
       status.textContent = 'Recording your simulation…';
     } catch (error) {
@@ -213,6 +211,7 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
     if (recorder?.state === 'recording') recorder.stop();
   }
   function stop() {
+    still.disabled = video.disabled = true;
     clearTimeout(settleTimer);
     hideGuide();
     releasePointer();
@@ -221,12 +220,17 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
   function afterDraw() {
     if (!snapshot) return;
     snapshot = false;
+    const name = saved ? 'fawn-drawing.png' : 'fawn.png';
     view.toBlob(blob => {
       still.disabled = false;
-      if (blob) download(blob, 'fawn-drawing.png');
+      if (blob) download(blob, name);
       status.textContent = blob ? 'PNG exported.' : 'Frame capture failed.';
     }, 'image/png');
   }
-  return { artwork: () => saved || document.querySelector('.brand-logo'),
+  function enableExports() {
+    still.disabled = false;
+    video.disabled = !canRecord;
+  }
+  return { artwork: () => saved || document.querySelector('.brand-logo'), enableExports,
     active: () => Boolean(saved), editing: () => editing, scene: () => scene.value, stop, afterDraw };
 }

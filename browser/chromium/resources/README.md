@@ -59,11 +59,12 @@ to **Move** apply pending strokes immediately. **Undo** and **Clear** edit the
 sketch. Escape discards pending strokes. Choose **Cycle** to resume scene
 transitions with the same sketch and particle population.
 
-The bottom toolbar also holds **Pause**, **Settings**, and scene selection. The
-FPS readout sits beside GitHub, with its graph inside Settings. Under **Export**,
-**Save PNG** captures the rendered canvas, including a paused frame. **Record
-animation** captures the live canvas until **Stop and save**, using WebM or MP4
-according to browser support.
+The bottom toolbar keeps **Scene** and **Export** in fixed positions as drawing
+actions change. **Move**, **Draw**, **Pause**, and **Settings** share the bottom
+row. The FPS readout sits beside GitHub, with its graph inside Settings. Under
+**Export**, **Save PNG** captures the rendered canvas, including the current
+scene with no sketch or a paused frame. **Record animation** captures the live
+canvas until **Stop and save**, using WebM or MP4 according to browser support.
 
 Flow relief uses the cell-centred height and central-difference normal treatment
 from the standalone shader before `8e5e6b113`, with current smooth pigment and
