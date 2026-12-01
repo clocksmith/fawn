@@ -1,5 +1,6 @@
 // State compatibility and instance-bound approval for prepared-program updates.
-import { programError, freezeTree, validateUpdateOptions } from './compute-program-contract.js';
+import { programError, freezeTree } from './compute-program-contract.js';
+import { validateUpdateOptions } from './compute-program-platform-node.js';
 import { lifetime } from './compute-program-residency.js';
 
 const UPDATE_ASSESSMENTS = new WeakMap();

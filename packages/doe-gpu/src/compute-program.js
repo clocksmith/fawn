@@ -5,7 +5,12 @@ import { setImmediate } from 'node:timers/promises';
 import { globals } from './vendor/webgpu/webgpu-constants.js';
 import { awaitProgramCompletion } from './compute-program-completion.js';
 import { nativeProgramProvider } from './compute-program-native.js';
-import { PROGRAM_SCHEMA, hashBytes, programError, validateComputeProgram, validateProgramOptions } from './compute-program-contract.js';
+import { programError } from './compute-program-contract.js';
+import {
+  PROGRAM_SCHEMA, hashBytes, validateComputeProgram, validateProgramOptions,
+} from './compute-program-platform-node.js';
+import { compileComputeProgram } from './compute-program-plan.js';
+import { encodeComputeCommands, prepareComputeSteps } from './compute-program-webgpu.js';
 import { lifetime, outputReference, releaseEntry, inputBatch } from './compute-program-residency.js';
 import { bufferKey, assessUpdate, authorizeUpdate } from './compute-program-update.js';
 import { QUERY_COUNT, QUERY_BYTES, timestampInfo, timestampResult } from './compute-program-timing.js';
@@ -56,7 +61,8 @@ async function captureGpuErrors(device, action) {
 async function buildComputeProgram(device, descriptor, options, previous = null) {
   const started = performance.now();
   const identity = validateComputeProgram(descriptor);
-  const plan = identity.descriptor;
+  const dispatch = compileComputeProgram(identity.descriptor, PROGRAM_SCHEMA);
+  const plan = dispatch.descriptor;
   const { execution, gpuTiming, readback: readbackMode } = validateProgramOptions(options);
   const native = nativeProgramProvider(device);
   if (execution !== 'webgpu' && !native) {
@@ -75,9 +81,6 @@ async function buildComputeProgram(device, descriptor, options, previous = null)
   const buffers = new Map();
   const bufferEntries = new Map();
   const programInstance = randomUUID();
-  const shaders = new Map();
-  const pipelines = new Map();
-  const steps = [];
   const resources = new Map();
   const preparation = { reusedResources: 0, createdResources: 0 };
   function acquire(key, create) {
@@ -107,7 +110,7 @@ async function buildComputeProgram(device, descriptor, options, previous = null)
   const timestampOffset = Math.ceil(outputReadbackSize / BigUint64Array.BYTES_PER_ELEMENT) * BigUint64Array.BYTES_PER_ELEMENT;
   const readbackSize = clock ? timestampOffset + QUERY_BYTES : outputReadbackSize;
   const inputs = plan.buffers.filter((buffer) => buffer.role === 'input');
-  const cleared = plan.buffers.filter((buffer) => buffer.role !== 'input' && lifetime(buffer) === 'invocation');
+  const cleared = dispatch.clearedBuffers;
   const resident = plan.buffers.filter((buffer) => lifetime(buffer) === 'program');
   let outputReady = false;
   const owner = { device, outputSize, readers: 0, assertReadable() {
@@ -126,24 +129,9 @@ async function buildComputeProgram(device, descriptor, options, previous = null)
   }
 
   function encode() {
-    const encoder = device.createCommandEncoder(encodeMetadata.encoderDescriptor);
-    if (execution !== 'webgpu') native.materializeEncoder(encoder);
-    for (const buffer of encodeMetadata.clearedBuffers) encoder.clearBuffer(buffer);
-    const pass = encoder.beginComputePass(encodeMetadata.passDescriptor);
-    for (const step of encodeMetadata.steps) {
-      pass.setPipeline(step.pipeline);
-      pass.setBindGroup(0, step.bindGroup);
-      pass.dispatchWorkgroups(step.x, step.y, step.z);
-    }
-    pass.end();
-    if (clock) {
-      encoder.resolveQuerySet(queries, 0, QUERY_COUNT, queryResolve, 0);
-      encoder.copyBufferToBuffer(queryResolve, 0, readback, timestampOffset, QUERY_BYTES);
-    }
-    if (outputReadbackSize) {
-      encoder.copyBufferToBuffer(encodeMetadata.outputBuffer, 0, readback, 0, outputReadbackSize);
-    }
-    return encoder.finish();
+    const materialize = execution === 'webgpu' ? undefined
+      : (encoder) => native.materializeEncoder(encoder);
+    return encodeComputeCommands(device, encodeMetadata, materialize);
   }
 
   function release() {
@@ -156,9 +144,6 @@ async function buildComputeProgram(device, descriptor, options, previous = null)
     resources.clear();
     buffers.clear();
     bufferEntries.clear();
-    pipelines.clear();
-    shaders.clear();
-    steps.length = 0;
   }
 
   try {
@@ -185,46 +170,7 @@ async function buildComputeProgram(device, descriptor, options, previous = null)
           size: QUERY_BYTES, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
         }));
       }
-      for (const declaration of plan.shaders) {
-        const shaderKey = `shader:${declaration.id}:${hashBytes(declaration.code)}`;
-        const shader = acquire(shaderKey, () => device.createShaderModule({
-          label: declaration.id, code: declaration.code,
-        }));
-        shaders.set(declaration.id, shader);
-        const info = await shader.getCompilationInfo();
-        const errors = info.messages.filter((message) => message.type === 'error');
-        if (errors.length) {
-          throw programError('DOE_PROGRAM_SHADER', `shaders.${declaration.id}`, 'valid WGSL', errors.map((error) => error.message).join('; '));
-        }
-        pipelines.set(declaration.id, acquire(`pipeline:${shaderKey}:${declaration.entryPoint}`, () => device.createComputePipeline({
-          label: declaration.id, layout: 'auto',
-          compute: { module: shader, entryPoint: declaration.entryPoint },
-        })));
-      }
-      for (const step of plan.steps) {
-        if (step.workgroups.some((count) => count > device.limits.maxComputeWorkgroupsPerDimension)) {
-          throw programError('DOE_PROGRAM_LIMIT', 'step.workgroups', 'dispatch within device limits', step.workgroups);
-        }
-        const pipeline = pipelines.get(step.shader);
-        const shaderDeclaration = plan.shaders.find((shader) => shader.id === step.shader);
-        const bindingKey = JSON.stringify([shaderDeclaration, step.bindings,
-          step.bindings.map((binding) => plan.buffers.find((buffer) => buffer.id === binding.buffer))]);
-        const layout = acquire(`layout:${hashBytes(JSON.stringify(shaderDeclaration))}`, () => pipeline.getBindGroupLayout(0));
-        const bindGroup = acquire(`bindings:${hashBytes(bindingKey)}`, () => device.createBindGroup({
-          layout,
-          entries: step.bindings.map((binding) => ({
-            binding: binding.binding, resource: { buffer: buffers.get(binding.buffer) },
-          })),
-        }));
-        steps.push(Object.freeze({
-          pipeline,
-          bindGroup,
-          workgroups: step.workgroups,
-          x: step.workgroups[0],
-          y: step.workgroups[1] ?? 1,
-          z: step.workgroups[2] ?? 1,
-        }));
-      }
+      const steps = await prepareComputeSteps(device, dispatch, buffers, acquire, hashBytes);
       encodeMetadata = Object.freeze({
         encoderDescriptor: Object.freeze({ label: plan.id }),
         passDescriptor: Object.freeze(clock ? {
@@ -236,7 +182,7 @@ async function buildComputeProgram(device, descriptor, options, previous = null)
         } : undefined),
         clearedBuffers: Object.freeze(cleared.map((buffer) => buffers.get(buffer.id))),
         outputBuffer: buffers.get(plan.output),
-        steps: Object.freeze([...steps]),
+        steps, queries, queryResolve, readback, timestampOffset, outputReadbackSize,
       });
       if (execution !== 'webgpu') recording = native.prepare(encode(), execution);
       const initialized = resident.filter((buffer) => buffer.role !== 'input'
@@ -340,7 +286,7 @@ async function buildComputeProgram(device, descriptor, options, previous = null)
             schemaVersion: 5, programHash: identity.programHash, programInstance, execution, run: runs,
             inputHashes: batch.hashes, inputOrigins: batch.origins, residentStateBefore,
             outputHash: output ? hashBytes(output) : null, outputGeneration,
-            dispatchCount: plan.steps.length,
+            dispatchCount: dispatch.steps.length,
             clearedBytes: cleared.reduce((sum, buffer) => sum + buffer.size, 0),
             uploadedBytes: batch.updates.reduce((sum, update) => sum + (update.bytes ? update.size : 0), 0),
             copiedInputBytes: copies.reduce((sum, copy) => sum + copy.size, 0),
@@ -434,4 +380,8 @@ async function prepareComputeProgram(device, descriptor, options) {
   return buildComputeProgram(device, descriptor, options);
 }
 
-export { prepareComputeProgram, validateComputeProgram };
+function planComputeProgram(value) {
+  return compileComputeProgram(validateComputeProgram(value).descriptor, PROGRAM_SCHEMA);
+}
+
+export { planComputeProgram, prepareComputeProgram, validateComputeProgram };
