@@ -29,6 +29,11 @@ const pipeline = new Resource(2, 'GPURenderPipeline');
 const group = new Resource(3, 'GPUBindGroup');
 const texture = new Resource(4, 'GPUTexture');
 const readback = new Resource(5, 'GPUBuffer');
+const depth = new Resource(6, 'GPUTextureView');
+const vertex = new Resource(7, 'GPUBuffer');
+const index = new Resource(8, 'GPUBuffer');
+const indirect = new Resource(9, 'GPUBuffer');
+const indexedIndirect = new Resource(10, 'GPUBuffer');
 
 function record(colorAttachment, descriptor = {}) {
   const recording = createCommandRecording('command', { label: 'render packet' });
@@ -60,10 +65,59 @@ const options = { version: COMMAND_BATCH_VERSION_EXTENDED };
 assert.throws(() => encodeCommandBatch(record(color), resourceId),
   /command family is unavailable/);
 assert.throws(() => encodeCommandBatch(record(color, { timestampWrites: {} }), resourceId, options),
-  /only label, colorAttachments supported/);
+  /supported in this descriptor/);
 assert.throws(() => encodeCommandBatch(record({ ...color, clearValue: [0, 0, Infinity, 1] }),
   resourceId, options), /four finite color components/);
 const packet = encodeCommandBatch(record(color), resourceId, options);
+const depthStencilAttachment = {
+  view: depth, depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 0.5,
+  stencilLoadOp: 'clear', stencilStoreOp: 'store', stencilClearValue: 7,
+};
+
+function extendedRecord(mutate = () => {}) {
+  const recorder = createCommandRecording('command', { label: 'indexed and indirect draws' });
+  const pass = recorder.append(0, 'beginRenderPass', [{
+    colorAttachments: [color], depthStencilAttachment,
+  }], 'render');
+  const append = (name, ...args) => recorder.append(pass, name, args);
+  append('setPipeline', pipeline);
+  append('setBindGroup', 0, group);
+  append('setVertexBuffer', 0, vertex, 8, 24);
+  append('setIndexBuffer', index, 'uint16', 4);
+  append('setBlendConstant', { r: 1, g: 1, b: 1, a: 1 });
+  append('setStencilReference', 7);
+  append('setViewport', 0, 0, 2, 4, 0, 1);
+  append('setScissorRect', 0, 0, 4, 1);
+  append('drawIndexed', 3, 1, 0, -1, 0);
+  append('setViewport', 2, 0, 2, 4, 0, 1);
+  append('setScissorRect', 0, 1, 4, 1);
+  append('drawIndirect', indirect, 4);
+  append('setViewport', 0, 0, 4, 4, 0, 1);
+  append('setScissorRect', 0, 2, 4, 1);
+  append('drawIndexedIndirect', indexedIndirect, 4);
+  append('setScissorRect', 0, 3, 4, 1);
+  append('setViewport', 0, 0, 2, 4, 0, 1);
+  append('setStencilReference', 9);
+  append('drawIndexed', 3, 1, 0, -1, 0);
+  append('setViewport', 2, 0, 2, 4, 0.75, 1);
+  append('setStencilReference', 7);
+  append('drawIndexed', 3, 1, 0, -1, 0);
+  mutate(append);
+  append('end');
+  recorder.append(0, 'copyTextureToBuffer', [
+    { texture }, { buffer: readback, bytesPerRow: 256, rowsPerImage: 4 }, [4, 4, 1],
+  ]);
+  return recorder.seal();
+}
+
+assert.throws(() => encodeCommandBatch(extendedRecord(append =>
+  append('drawIndexed', 3, 1, 0, 0x8000_0000)), resourceId, options), /signed 32-bit/);
+assert.throws(() => encodeCommandBatch(extendedRecord(append =>
+  append('setViewport', 0, 0, 4, 4, 0, Number.MAX_VALUE)), resourceId, options), /finite float32/);
+assert.throws(() => encodeCommandBatch(extendedRecord(append =>
+  append('setIndexBuffer', index, 'uint8')), resourceId, options), /uint16 or uint32/);
+const extended = encodeCommandBatch(extendedRecord(), resourceId, options);
+
 
 function run(command, args) {
   const result = spawnSync(command, args, { stdio: 'inherit' });
@@ -74,8 +128,10 @@ function run(command, args) {
 const scratch = mkdtempSync(join(tmpdir(), 'fawn-render-batch-'));
 try {
   const fixture = join(scratch, 'packet.bin');
+  const extendedFixture = join(scratch, 'extended.bin');
   const binary = join(scratch, 'controls');
   writeFileSync(fixture, packet);
+  writeFileSync(extendedFixture, extended);
   run(process.env.CC || 'cc', [
     '-std=c11', '-Wall', '-Wextra', '-Wpedantic', '-Werror',
     '-I', join(root, 'runtime/vendor/webgpu-headers'),
@@ -85,6 +141,7 @@ try {
     library, '-Wl,-rpath,' + dirname(library), '-o', binary,
   ]);
   run(binary, [fixture]);
+  run(binary, [extendedFixture, '--extended']);
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

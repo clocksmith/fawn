@@ -14,7 +14,6 @@ enum {
     max_commands = 4096,
     max_label = 1024,
     header_bytes = 4 * word_bytes,
-    max_high_word = 0x1fffff,
     image_buffer_words = 5,
     image_texture_words = 6,
     extent_words = 3,
@@ -53,7 +52,7 @@ typedef struct command {
 
 static bool is_render(uint32_t opcode)
 {
-    return opcode >= begin_render && opcode <= scissor_render;
+    return opcode >= begin_render && opcode <= stencil_reference;
 }
 
 static bool advance(byte_span *source, size_t count, byte_span *prefix)
@@ -115,13 +114,6 @@ static bool next_label(byte_span *source, WGPUStringView *label)
     }
     *label = (WGPUStringView){(const char *)text.data, bytes};
     return true;
-}
-
-static bool valid_size(byte_span bytes, size_t index)
-{
-    const uint32_t present = word(bytes, index);
-    if (present == 0) return wide_word(bytes, index + 1) == 0;
-    return present == 1 && word(bytes, index + 2) <= max_high_word;
 }
 
 static bool valid_image_buffer(byte_span bytes, size_t index)

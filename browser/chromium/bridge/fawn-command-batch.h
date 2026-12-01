@@ -39,6 +39,14 @@ typedef struct FawnBatchRenderProcs {
     WGPUProcRenderPassEncoderSetBindGroup set_bind_group;
     WGPUProcRenderPassEncoderDraw draw;
     WGPUProcRenderPassEncoderSetScissorRect set_scissor;
+    WGPUProcRenderPassEncoderSetVertexBuffer set_vertex_buffer;
+    WGPUProcRenderPassEncoderSetIndexBuffer set_index_buffer;
+    WGPUProcRenderPassEncoderDrawIndexed draw_indexed;
+    WGPUProcRenderPassEncoderDrawIndirect draw_indirect;
+    WGPUProcRenderPassEncoderDrawIndexedIndirect draw_indexed_indirect;
+    WGPUProcRenderPassEncoderSetViewport set_viewport;
+    WGPUProcRenderPassEncoderSetBlendConstant set_blend_constant;
+    WGPUProcRenderPassEncoderSetStencilReference set_stencil_reference;
 } FawnBatchRenderProcs;
 
 typedef struct FawnBatchProcs {
