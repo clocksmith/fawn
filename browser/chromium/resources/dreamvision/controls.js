@@ -1,26 +1,39 @@
-(() => {
-  const $ = id => document.getElementById(id);
-  const main = document.querySelector('main');
-  const canvas = $('original'), output = canvas.getContext('2d');
-  const originalCaption = $('original-caption');
-  const status = $('status'), choices = $('choices');
-  const trial = GravityTrial;
-  let device, original, preview, pixels;
-  let phase = 'loading', paintTask, pointer, lastPoint;
-  const splats = [];
+// Dreamvision's page view and input controls.
+/** Mount one gravity trial on either the standalone page or Cycle's shared viewport. */
+function mountGravityTrial({
+  root, canvas, status, choices, template, tryButton, resumeButton, resetButton,
+  shortCopy = false,
+}) {
+  const output = canvas.getContext('2d');
+  const originalCaption = root.querySelector('#original-caption');
+  const score = GravityScore;
+  const ui = shortCopy
+    ? { discard: 'Discard', cancel: 'Cancel', reset: 'Reset', retry: 'Retry' }
+    : { discard: 'Resume original', cancel: 'Cancel trial', reset: 'Reset demo', retry: 'Retry demo' };
+  let device;
+  let runner;
+  let results;
+  let phase = 'loading';
+  let pointer;
+  let lastPoint;
+  let generation = 0;
 
   function setPhase(next, message) {
-    if (phase === 'closed' || (phase === 'failed' && next !== 'failed')) return;
+    if (phase === 'closed') return;
     phase = next;
-    main.dataset.phase = next;
+    root.dataset.phase = next;
     canvas.setAttribute('aria-disabled', next === 'edit' ? 'false' : 'true');
-    originalCaption.textContent = next === 'review'
-      ? 'Original (held — choose Resume original to draw)'
-      : 'Original';
-    $('try').disabled = next !== 'edit';
-    $('resume').hidden = next !== 'review';
-    $('reset').disabled = !['edit', 'review', 'failed'].includes(next);
-    $('reset').textContent = next === 'failed' ? 'Retry demo' : 'Reset demo';
+    if (originalCaption) {
+      originalCaption.textContent = next === 'review'
+        ? 'Original (held — choose Resume original to draw)'
+        : 'Original';
+    }
+    tryButton.disabled = next !== 'edit';
+    const canResume = ['comparing', 'review', 'applying'].includes(next);
+    resumeButton.hidden = !canResume;
+    resumeButton.textContent = next === 'review' ? ui.discard : ui.cancel;
+    resetButton.disabled = !['edit', 'review', 'failed'].includes(next);
+    resetButton.textContent = next === 'failed' ? ui.retry : ui.reset;
     if (next !== 'review') {
       choices.hidden = true;
       choices.replaceChildren();
@@ -28,40 +41,36 @@
     status.textContent = message;
     if (next !== 'edit') pointer = null;
   }
+
   function fail(error) {
-    if (phase === 'closed') return;
+    if (phase === 'failed' || phase === 'closed') return;
     setPhase('failed', 'The trial stopped. ' + error.message);
+    runner?.cancel().catch(() => {});
   }
+
   function present(image) {
-    pixels = image;
     output.putImageData(image, 0, 0);
   }
+
   async function reset() {
     setPhase('loading', 'Preparing the starting scene…');
-    await paintTask;
-    original?.destroy();
-    original = trial.surface(device);
-    trial.seed(original);
-    present(await original.read());
+    results = undefined;
+    const image = await runner.reset();
+    if (phase !== 'loading') return;
+    present(image);
     setPhase('edit', 'Ready. Draw more dye or try both settings.');
   }
-  function paint() {
-    if (paintTask) return;
-    paintTask = (async () => {
-      while (splats.length) {
-        original.step(splats.splice(0, 32));
-        present(await original.read());
-      }
-    })().catch(fail).finally(() => { paintTask = null; });
-  }
+
   function addDye(event) {
     const box = canvas.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (event.clientX - box.left) / box.width));
     const y = Math.max(0, Math.min(1, (event.clientY - box.top) / box.height));
-    splats.push({ x, y, dx: lastPoint ? (x - lastPoint.x) * 10 : 0,
-      dy: lastPoint ? (y - lastPoint.y) * 10 : 0, color: [0.95, 0.58, 0.1] });
+    const splat = { x, y, dx: lastPoint ? (x - lastPoint.x) * 10 : 0,
+      dy: lastPoint ? (y - lastPoint.y) * 10 : 0, color: [0.95, 0.58, 0.1] };
     lastPoint = { x, y };
-    paint();
+    runner.paint(splat, image => {
+      if (phase !== 'failed' && phase !== 'closed') present(image);
+    })?.catch(fail);
   }
   canvas.onpointerdown = event => {
     if (phase !== 'edit' || pointer != null || event.button !== 0) return;
@@ -73,79 +82,145 @@
   canvas.onpointermove = event => { if (event.pointerId === pointer) addDye(event); };
   canvas.onlostpointercapture = () => { pointer = null; };
 
-  async function apply(result, initial) {
-    if (phase !== 'review' || !result.passed) return;
-    setPhase('applying', 'Applying to the original…');
-    const live = await trial.run(original, result.gravity, initial);
-    present(live.samples.at(-1));
-    const matched = live.samples.every((sample, i) =>
-      sample.data.every((value, j) => value === result.samples[i].data[j]));
-    if (!matched) throw new Error('The original differed from its preview.');
-    setPhase('edit', 'Applied. Your drawing now matches the preview, and all six frames from the original matched.');
-    $('try').focus();
+  async function apply(index) {
+    if (phase !== 'review') return;
+    setPhase('applying', 'Verifying the selected preview…');
+    resumeButton.focus();
+    try {
+      const image = await runner.apply(index);
+      if (phase !== 'applying') return;
+      results = undefined;
+      present(image);
+      setPhase('edit',
+        'Applied. Your drawing now matches the preview, and all six frames from the original matched.');
+      tryButton.focus();
+    } catch (error) {
+      if (phase === 'applying') showReview(error.message);
+    }
   }
-  function card(result, initial) {
-    const element = $('card').content.cloneNode(true);
+
+  function card(result, index) {
+    const element = template.content.cloneNode(true);
     const label = result.gravity > 0
       ? 'Gravity +25 (lifts hot dye up)'
       : 'Gravity −25 (pulls hot dye down)';
-    const finalImage = result.samples.at(-1);
-    const finalShare = Math.round(trial.measure(finalImage).share * 100);
+    const finalShare = Math.round(result.finalShare * 100);
     const bestShare = Math.round(result.best.share * 100);
     element.querySelector('figcaption').textContent = label;
     const picture = element.querySelector('canvas');
-    picture.setAttribute('aria-label', label + ', frame 60 preview');
-    picture.getContext('2d').putImageData(finalImage, 0, 0);
-    const summary = result.best.frame === 60
-      ? `${finalShare}% in the middle at frame 60`
-      : `Frame 60 shown (${finalShare}% in middle; peak ${bestShare}% at frame ${result.best.frame})`;
+    picture.setAttribute('aria-label', label + ', frame ' + score.LAST_FRAME + ' preview');
+    picture.getContext('2d').putImageData(result.image, 0, 0);
+    const final = 'Frame ' + score.LAST_FRAME;
+    const summary = result.best.frame === score.LAST_FRAME
+      ? `${finalShare}% in the middle at frame ${score.LAST_FRAME}`
+      : `${final} shown (${finalShare}% in middle; peak ${bestShare}% at frame ${result.best.frame})`;
     element.querySelector('p').textContent = summary + (result.passed ? ' · Target met' : ' · Target missed');
     const button = element.querySelector('button');
     button.disabled = !result.passed;
     button.setAttribute('aria-label', 'Apply ' + label.toLowerCase() + ' to original');
-    button.onclick = () => apply(result, initial).catch(fail);
+    button.onclick = () => apply(index);
     choices.append(element);
   }
+
+  function showReview(message) {
+    setPhase('review', message);
+    choices.replaceChildren();
+    results.forEach(card);
+    choices.hidden = false;
+    resumeButton.focus();
+  }
+
   async function compare() {
     setPhase('comparing', 'Holding the original and running both previews…');
-    await paintTask;
-    if (phase !== 'comparing') return;
-    preview ??= trial.surface(device);
-    const initial = trial.measure(pixels).total;
-    const results = [];
-    for (const gravity of [-25, 25]) {
-      trial.copyFields(device, original, preview);
-      results.push(await trial.run(preview, gravity, initial));
+    resumeButton.focus();
+    try {
+      const previews = await runner.compare();
+      if (phase !== 'comparing') return;
+      results = previews;
+      showReview(
+        shortCopy ? 'Original held. Apply a preview or discard both.' :
+          'Original held. Resume original discards the previews and returns to your drawing; ' +
+          'Apply to original updates your drawing to match the selected preview. ' +
+          'Target: 25% light in the middle, 70% retained.'
+      );
+    } catch (error) {
+      if (phase === 'comparing') fail(error);
     }
-    if (phase !== 'comparing') return;
-    setPhase(
-      'review',
-      'Original held. Resume original discards the previews and returns to your drawing; Apply to original updates your drawing to match the selected preview. Target: 25% light in the middle, 70% retained.'
-    );
-    results.forEach(result => card(result, initial));
-    choices.hidden = false;
-    $('resume').focus();
   }
-  $('try').onclick = () => compare().catch(fail);
-  $('reset').onclick = () => {
-    if (phase === 'failed') location.reload();
+
+  tryButton.onclick = compare;
+  resetButton.onclick = () => {
+    if (phase === 'failed') restart().catch(fail);
     else reset().catch(fail);
   };
-  $('resume').onclick = () => {
-    setPhase('edit', 'Previews discarded; original resumed. Draw or try again.');
-    $('try').focus();
+  resumeButton.onclick = async () => {
+    setPhase('cancelling', 'Returning to your original drawing…');
+    try {
+      await runner.cancel();
+      if (phase !== 'cancelling') return;
+      results = undefined;
+      setPhase('edit', 'Previews discarded; original resumed. Draw or try again.');
+      tryButton.focus();
+    } catch (error) {
+      fail(error);
+    }
   };
-  addEventListener('pagehide', () => {
-    phase = 'closed';
-    original?.destroy(); preview?.destroy(); device?.destroy();
-  });
-  addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
-  (async () => {
+  async function releaseDevice() {
+    const previous = runner;
+    const previousDevice = device;
+    runner = undefined;
+    device = undefined;
+    try {
+      await previous?.close();
+    } finally {
+      previousDevice?.destroy();
+    }
+  }
+
+  async function start() {
+    const current = ++generation;
     const adapter = await navigator.gpu?.requestAdapter();
+    if (current !== generation) return;
     if (!adapter) throw new Error('WebGPU is unavailable.');
-    device = await adapter.requestDevice();
-    device.addEventListener('uncapturederror', e => fail(e.error));
-    device.lost.then(info => fail(new Error(info.message || 'GPU connection lost.')));
+    const nextDevice = await adapter.requestDevice();
+    if (current !== generation) {
+      nextDevice.destroy();
+      return;
+    }
+    device = nextDevice;
+    device.addEventListener('uncapturederror', event => {
+      if (current === generation) fail(event.error);
+    });
+    device.lost.then(info => {
+      if (current === generation) fail(new Error(info.message || 'GPU connection lost.'));
+    });
+    runner = createDreamvisionRunner({
+      device, trial: GravityTrial, score, state: createDreamvisionWebGpuState(device),
+    });
     await reset();
-  })().catch(fail);
-})();
+  }
+
+  async function restart() {
+    generation++;
+    setPhase('loading', 'Connecting to WebGPU…');
+    await releaseDevice();
+    if (phase !== 'closed') await start();
+  }
+
+  setPhase('loading', 'Connecting to WebGPU…');
+  start().catch(fail);
+  return {
+    stop() {
+      if (phase === 'closed') return;
+      phase = 'closed';
+      generation++;
+      canvas.onpointerdown = null;
+      canvas.onpointermove = null;
+      canvas.onlostpointercapture = null;
+      tryButton.onclick = null;
+      resumeButton.onclick = null;
+      resetButton.onclick = null;
+      void releaseDevice().catch(() => {});
+    },
+  };
+}

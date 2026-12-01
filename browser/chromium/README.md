@@ -89,6 +89,18 @@ Archived Track B module designs remain historical references only. New work
 requires measured benefits that justify its compatibility and maintenance costs,
 plus explicit selection under GOALS.md and the milestone manifest.
 
+### Installed macOS runtime profiles
+
+The installed Fawn launcher defaults to Doe. Run
+`~/Applications/Fawn.app/Contents/MacOS/Chromium --use-webgpu-runtime=dawn`
+to use Dawn on the next launch. Fawn selects a separate default profile for
+each runtime under `~/Library/Application Support/Fawn/`. Doe uses `doe-c`
+and Dawn uses `dawn`. Tabs and settings belong to their profile and reappear
+when you return to it. The runtime selection is a launch option. For an
+isolated check, pass an absolute `--user-data-dir=/path`; the launcher keeps
+that profile in either mode. Check `chrome://version` for the launch options
+and use the lane diagnostics for evidence from the GPU process.
+
 ### C-only Doe artifact selection
 
 `lane-paths.sh`, `refresh-doe-app.sh` and `patch-chromium-app-doe.sh` now select

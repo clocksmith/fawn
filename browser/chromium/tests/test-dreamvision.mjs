@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 
-const [executablePath, resources] = process.argv.slice(2);
+const [executablePath, resources, argument] = process.argv.slice(2);
 if (!executablePath || !resources) throw new Error('Expected Fawn executable and packaged resources directory');
 const profile = await mkdtemp(join(tmpdir(), 'fawn-gravity-test-'));
 let context;
@@ -27,21 +27,10 @@ try {
     assert.notEqual(images[0], images[1]);
     return images;
   };
-  const controlStyle = locator => locator.evaluate(control => {
-    const style = getComputedStyle(control);
-    return [style.fontFamily, style.fontSize, style.minHeight, style.borderRadius, style.backgroundColor];
-  });
-  await page.goto(pathToFileURL(resolve(resources, 'fawn-cycle.html')).href);
-  await button('Pause').click();
-  await button('Resume').click();
-  await button('Restart animation').click();
-  const launch = page.getByRole('link', { name: 'Try Dreamvision' });
-  assert.equal(await launch.isVisible(), true);
-  const launchStyle = await controlStyle(launch);
-  assert.equal(launchStyle[2], '44px');
-  await launch.click();
+  await page.goto(pathToFileURL(resolve(resources, 'dreamvision/index.html')).href);
   await ready();
-  assert.deepEqual(await controlStyle(button('Try both settings')), launchStyle);
+  assert.equal(await button('Try both settings').evaluate(control =>
+    getComputedStyle(control).minHeight), '44px');
   // Verify pre-prediction gravity direction cues and adapter disclosure are visible before comparing.
   const introText = await page.locator('main').innerText();
   assert.match(introText, /Gravity −25 \(pulls hot dye down\)/);
@@ -63,7 +52,23 @@ try {
   assert.equal(await page.locator('#original').evaluate(el => getComputedStyle(el).cursor), 'crosshair');
   assert.equal(await read(), start);
   assert.deepEqual(await run(), previews);
-  // Applying an eligible preview must reproduce all six frames AND match the preview card pixels exactly!
+  // Force a mismatch in the candidate's checked frame. Both the displayed
+  // original and the authoritative GPU fields must survive the failed Apply.
+  await page.evaluate(() => {
+    const run = GravityScore.run;
+    GravityScore.run = async (...args) => {
+      GravityScore.run = run;
+      const result = await run(...args);
+      result.samples.at(-1).data[0] ^= 1;
+      return result;
+    };
+  });
+  await page.locator('#choices figure button:enabled').first().click();
+  await page.locator('#status').filter({ hasText: 'Apply differed from the preview' }).waitFor();
+  assert.equal(await read(), start);
+  await button('Resume original').click();
+  assert.deepEqual(await run(), previews);
+  // Applying an eligible preview must reproduce all six frames and match the preview card exactly.
   const applyCard = page.locator('#choices figure').filter({ has: page.locator('button:enabled') }).first();
   const selectedPreview = await applyCard.locator('canvas').evaluate(c => c.toDataURL());
   await applyCard.locator('button:enabled').click();
@@ -79,9 +84,43 @@ try {
   const drawn = await read();
   assert.notDeepEqual(await run(), previews);
   assert.equal(await read(), drawn);
-  await page.getByRole('link', { name: 'Fawn GPU demos' }).click();
-  await launch.click();
-  console.log('PASS: launch, cues, lock-in-review, resume-discards, apply-exact-preview-and-6-frames, reset, repeat, return');
+  if (argument !== '--standalone-only') {
+    await page.getByRole('link', { name: 'Fawn GPU demos' }).click();
+    const scene = page.locator('#drawing-scene');
+    await page.waitForFunction(() => !document.getElementById('drawing-scene').disabled);
+    if (await scene.locator('option[value="dreamvision"]').count()) {
+      await button('Pause').click();
+      const center = await page.evaluate(() => ({
+        x: Math.floor(innerWidth / 4), y: Math.floor(innerHeight / 4),
+        width: Math.floor(innerWidth / 2), height: Math.floor(innerHeight / 2),
+      }));
+      const priorCycle = await page.screenshot({ clip: center });
+      const cycleUrl = page.url();
+      await scene.selectOption('dreamvision');
+      await page.locator('#dream-status').filter({ hasText: 'Ready.' }).waitFor();
+      assert.equal(page.url(), cycleUrl);
+      await button('Try gravity').click();
+      const integratedChoices = page.locator('#dream-choices:not([hidden])');
+      await integratedChoices.waitFor();
+      const integratedCard = integratedChoices.locator('figure').filter({
+        has: page.locator('button:enabled'),
+      }).first();
+      const integratedPreview = await integratedCard.locator('canvas')
+        .evaluate(canvas => canvas.toDataURL());
+      await integratedCard.locator('button:enabled').click();
+      await page.locator('#dream-status').filter({ hasText: 'all six frames' }).waitFor();
+      assert.equal(await page.locator('#dream-canvas').evaluate(canvas => canvas.toDataURL()),
+        integratedPreview);
+      await scene.selectOption('');
+      await button('Resume').waitFor();
+      assert.deepEqual(await page.screenshot({ clip: center }), priorCycle);
+      assert.equal(page.url(), cycleUrl);
+    } else {
+      await page.getByRole('link', { name: 'Try Dreamvision' }).click();
+      await ready();
+    }
+  }
+  console.log('PASS: offline Dreamvision, forced Apply mismatch recovery, and verified Apply');
 } finally {
   await context?.close();
   await rm(profile, { recursive: true, force: true });

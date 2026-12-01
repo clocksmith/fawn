@@ -13,10 +13,16 @@ const GravityTrial = (() => {
       usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
     const fluid = Dreamvision.createFluidRenderer(device, { getCurrentTexture: () => output },
       format, width, height, resolution);
-    const setGravity = gravity => fluid.applySettings({ ...settings, gravity });
+    let currentGravity = settings.gravity;
+    const setGravity = gravity => {
+      currentGravity = gravity;
+      fluid.applySettings({ ...settings, gravity });
+    };
     setGravity(0);
     return {
-      fields: fluid.fields, setGravity,
+      get fields() { return fluid.fields; },
+      get gravity() { return currentGravity; },
+      setGravity,
       step(splats = []) { fluid.frame(splats, 1 / 60, [0, -1], [0, 0]); },
       async read() {
         const encoder = device.createCommandEncoder();
@@ -30,48 +36,6 @@ const GravityTrial = (() => {
     };
   }
 
-  function copyFields(device, source, target) {
-    const encoder = device.createCommandEncoder();
-    const copy = (from, to) => encoder.copyTextureToTexture({ texture: from }, { texture: to },
-      [from.width, from.height]);
-    for (const field of ['velocity', 'pressure', 'dye']) {
-      const a = source.fields[field], b = target.fields[field];
-      // The live face can differ when reusing the preview renderer for a second run.
-      for (const offset of [0, 1]) copy(a.textures[a.readFace ^ offset], b.textures[b.readFace ^ offset]);
-    }
-    for (const field of ['divergence', 'curl']) copy(source.fields[field], target.fields[field]);
-    device.queue.submit([encoder.finish()]);
-  }
-
-  function measure(image) {
-    let total = 0, middle = 0;
-    for (let y = 0; y < height; y++) {
-      let line = 0;
-      for (let i = y * width * 4, end = i + width * 4; i < end; i += 4)
-        line += 0.2126 * image.data[i] + 0.7152 * image.data[i + 1] + 0.0722 * image.data[i + 2];
-      total += line;
-      if (y >= height * 0.43 && y < height * 0.57) middle += line;
-    }
-    return { total, share: total ? middle / total : 0 };
-  }
-
-  async function run(surface, gravity, initial) {
-    surface.setGravity(gravity);
-    let best, passed = false;
-    const samples = [];
-    for (let frame = 10; frame <= 60; frame += 10) {
-      for (let step = 0; step < 10; step++) surface.step();
-      const image = await surface.read();
-      const { total, share } = measure(image);
-      const retainsDye = initial > 0 && total >= initial * 0.70;
-      if (!best || (retainsDye && (!best.retainsDye || share > best.share)))
-        best = { image, share, frame, retainsDye };
-      passed ||= retainsDye && share >= 0.25;
-      samples.push(image);
-    }
-    return { gravity, best, passed, samples };
-  }
-
   function seed(surface) {
     for (let i = 0; i < 16; i++) {
       const x = 0.33 + i * 0.022;
@@ -79,5 +43,5 @@ const GravityTrial = (() => {
         { x: 1 - x, y: 0.66 + 0.018 * Math.cos(i / 3), dx: -0.03, dy: 0, color: [1, 0.21, 0.35] }]);
     }
   }
-  return { width, height, surface, copyFields, measure, run, seed };
+  return { surface, seed };
 })();

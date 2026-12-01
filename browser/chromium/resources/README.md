@@ -86,6 +86,9 @@ The native packager embeds the real module graph through an import map for
 `file:` launch, without relaxing browser file-access protections. Its generated
 HTML belongs only in build output. Hosted CanvasContext loads the direct modules;
 D4DA packages one index page, and Firebase rewrites the existing legacy URLs to it.
+On the packaged start page, **Settings** links to `fawn-build.json`, which
+records the Fawn page source revision and a SHA-256 hash of each bundled page
+asset. The GPU-process diagnostics establish the provider executing a request.
 
 The five old standalone workloads live only under `bench/browser/fixtures/fawn/`
 because maintained benchmark consumers use them. Fluid fixtures import these same
@@ -98,15 +101,18 @@ its shader dependencies. Benchmark fixtures are excluded from product packaging.
 
 Choose **Try Dreamvision** on CanvasContext or the packaged browser start page. Draw into
 the seeded scene or use it as supplied. Both previews run 60 fixed steps from
-copies of the original's eight GPU textures. The page offers Apply for settings
+the same captured simulation state. The page offers Apply for settings
 that put at least 25% of visible light in the middle band while retaining at
 least 70% of the starting light at a sampled frame. Apply reruns the setting on
-the held original and compares all six sampled frames. Reset restores the seed.
+an isolated candidate and compares all six sampled frames before replacing the
+original. Reset restores the seed.
 
 This offline interactive adaptation uses Dreamvision's MIT-licensed fluid
 renderer at [b4f5f48b](https://github.com/nemolize/dreamvision/tree/b4f5f48b9e1430d1fc8c112115ae4c2669e5f784).
 It copies application fields on one device. The browser-managed worker fork
 and the separately instrumented Dreamvision benchmark have their own tests.
 The product package needs no server, runtime downloads, or debugger.
+See the [browser resource style](STYLE.md) for the runner, state adapter and
+packaging boundaries.
 To refresh the vendored renderer, run `dreamvision/vendor/build.py` with the
 pinned upstream source tarball and the path to esbuild 0.28.2.
