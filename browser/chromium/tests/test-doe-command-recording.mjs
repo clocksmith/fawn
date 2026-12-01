@@ -4,18 +4,22 @@ import { readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
+import { forcedRuntimeArgs } from '../scripts/browser-runtime-selector.mjs';
 
 const source = fileURLToPath(new URL('../../../packages/doe-gpu/', import.meta.url));
 const baselineOnly = process.argv.includes('--baseline-only');
 const nativeBatch = process.argv.includes('--native-fawn-command-batch');
 const executablePath = process.env.FAWN_COMMAND_TEST_BROWSER;
+const doeLibrary = process.env.FAWN_COMMAND_TEST_DOE_LIBRARY;
+const headless = process.env.FAWN_COMMAND_TEST_HEADLESS === '1';
 assert(!nativeBatch || (executablePath && !baselineOnly),
   'Native batch testing requires a patched Fawn executable and recording.');
 const launch = {
   ...(executablePath ? { executablePath } : { channel: 'chrome' }),
-  headless: false, chromiumSandbox: true,
+  headless, chromiumSandbox: true,
   ...(nativeBatch ? { args: [
-    '--use-webgpu-runtime=doe', '--enable-blink-features=FawnCommandBatch',
+    ...(doeLibrary ? forcedRuntimeArgs('doe', doeLibrary) : ['--use-webgpu-runtime=doe']),
+    '--enable-blink-features=FawnCommandBatch',
   ] } : {}),
   ignoreDefaultArgs: ['--enable-unsafe-swiftshader'],
 };
