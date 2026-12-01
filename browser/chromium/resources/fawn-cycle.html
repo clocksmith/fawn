@@ -7,15 +7,17 @@
 <link rel="icon" type="image/svg+xml" href="./fawn-icon.svg">
 <link rel="stylesheet" href="./fawn-ui.css">
 <style>
-#view { position: fixed; inset: 0; width: 100%; height: 100dvh; touch-action: none; outline-offset: -6px; }
-.chrome { position: fixed; inset: 0; padding: max(24px, env(safe-area-inset-top)) max(28px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)); display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; background: linear-gradient(#020405b3, transparent 22%, transparent 50%, #020405b3 80%, #020405ed); }
+#view, .chrome { position: fixed; inset: 0 auto auto 0; width: 100%; height: 100dvh; }
+#view { touch-action: none; outline-offset: -6px; }
+.chrome { padding: max(24px, env(safe-area-inset-top)) max(28px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)); display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; background: linear-gradient(#020405b3, transparent 22%, transparent 50%, #020405b3 80%, #020405ed); }
 .chrome button, .chrome details, .chrome a, .chrome select { pointer-events: auto; }
 header, .brand-scene, .metrics { display: flex; align-items: center; gap: 12px; }
 header { justify-content: space-between; }
-.brand { display: inline-flex; align-items: center; gap: 10px; font-size: 26px; font-weight: 650; letter-spacing: -.06em; text-decoration: none; }
+.brand { display: inline-flex; align-items: center; flex: none; gap: 10px; font-size: 26px; font-weight: 650; letter-spacing: -.06em; text-decoration: none; }
 .brand-logo { width: 46px; height: 41px; fill: currentColor; flex: none; }
 .bottom { position: relative; }
 .toolbar { display: grid; gap: 8px; }
+.main-controls { display: contents; }
 .brand-scene { min-width: 0; }
 .demo-intro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .demo-intro:has(> [hidden]) { display: none; }
@@ -37,22 +39,6 @@ header { justify-content: space-between; }
 .links { display: flex; gap: 14px; flex-wrap: wrap; }
 #failure { position: fixed; top: 40%; left: 50%; transform: translate(-50%, -50%); width: min(420px, 85vw); padding: 24px; border: 1px solid var(--fawn-edge); border-radius: 18px; background: var(--fawn-panel); text-align: center; line-height: 1.6; }
 #failure[hidden] { display: none; }
-@media (max-width: 650px) {
- .chrome { padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); }
- .brand-logo { width: 36px; height: 32px; }
- .brand-scene, .metrics, header { gap: 8px; }
- .metrics { font-size: 11px; }
- .brand { font-size: 20px; gap: 5px; }
- .scene-readout small { display: none; }
-}
-@media (max-height: 450px) and (min-width: 360px) {
- .chrome { padding-block: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-bottom)); }
- .toolbar { gap: 4px; }
- .fawn-actions { gap: 2px 6px; }
- .demo-intro:not(:has(> [hidden])) { display: contents; }
- .demo-intro p { order: 1; flex-basis: 100%; font-size: 12px; }
- .fawn-actions button, .fawn-actions .fawn-control { padding-inline: 9px; }
-}
 #view { outline: none; }
 .input-mode { display: inline-flex; gap: 4px; }
 .input-mode button { padding-inline: 10px; }
@@ -63,8 +49,36 @@ body.drawing .demo-intro, body.drawing #restart { display: none; }
 #export-status { font-size: 12px; }
 #export-status:empty { display: none; }
 .scene-readout { min-width: 0; }
-#gesture { display: block; margin-top: 3px; font-size: 12px; color: #fffd; }
+.form-short { display: none; }
+#effect, #gesture { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+#gesture { margin-top: 3px; font-size: 12px; color: #fffd; }
 #effect { font-size: 13px; color: #ffffffbf; }
+@media (max-width: 650px), (pointer: coarse) {
+ .chrome { padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+ .brand-logo { width: 36px; height: 32px; }
+ .brand-scene, .metrics, header { gap: 8px; }
+ .metrics { font-size: 11px; }
+ .brand { font-size: 20px; gap: 5px; }
+ #gesture, .demo-intro p { display: none; }
+ .toolbar { display: flex; flex-direction: column; gap: 6px; }
+ .primary-actions { order: 1; display: grid; grid-template-areas: "scene restart" "tools tools"; grid-template-columns: minmax(0, 1fr) auto; }
+ .main-controls { grid-area: tools; display: flex; align-items: center; gap: 6px; }
+ .scene-control { grid-area: scene; }
+ #motion { width: 5.4em; }
+ #restart { grid-area: restart; }
+ .fawn-actions { gap: 6px; }
+ .fawn-actions :is(button, .fawn-control, select) { padding-inline: 8px; font-size: 13px; white-space: nowrap; }
+ .details-panel { width: min(360px, 100%); padding: 12px; bottom: calc(100% + 6px); }
+ .export-panel { width: max-content; max-width: 100%; }
+ #export-status { flex-basis: 100%; }
+}
+@media (min-width: 700px) and (pointer: coarse) {
+ .primary-actions { grid-template-areas: "tools scene restart"; grid-template-columns: auto auto auto; justify-content: start; }
+}
+@media (max-width: 360px) {
+ .brand span, .form-full { display: none; }
+ .form-short { display: inline; }
+}
 </style>
 </head>
 <body>
@@ -96,7 +110,8 @@ body.drawing .demo-intro, body.drawing #restart { display: none; }
    <a class="fawn-control fawn-primary" id="dreamvision-link" href="./dreamvision/index.html" hidden>Try Dreamvision</a>
    <p class="fawn-status">Try two changes from the same drawing. Keep your original or apply a preview.</p>
   </div>
-  <div class="fawn-actions">
+  <div class="fawn-actions primary-actions">
+   <div class="main-controls">
    <div class="input-mode" role="group" aria-label="Canvas mode">
     <button id="move" class="fawn-primary" aria-pressed="true" disabled>Move</button>
     <button id="draw" aria-pressed="false" disabled>Draw</button>
@@ -113,13 +128,14 @@ body.drawing .demo-intro, body.drawing #restart { display: none; }
     <p id="load">Connecting…</p>
     <canvas id="fps-graph" aria-label="Completed frames per second over time"></canvas>
    </div></details>
+   </div>
    <label class="scene-control">Scene <select id="drawing-scene" disabled>
     <option value="">Cycle</option><option value="flow">Flows</option><option value="wave">Magnets</option><option value="particles">Particles</option>
    </select></label>
    <button id="restart" disabled>Restart animation</button>
   </div>
   <div class="fawn-actions" id="drawing-actions" hidden>
-   <button id="form-sketch" hidden disabled>Form my drawing</button>
+   <button id="form-sketch" aria-label="Form my drawing" hidden disabled><span class="form-full">Form my drawing</span><span class="form-short">Form</span></button>
    <button id="undo-sketch" hidden disabled>Undo</button><button id="clear-sketch" hidden disabled>Clear</button>
    <button id="restore-fawn" hidden>Restore Fawn</button>
    <details class="details" id="drawing-export" name="canvas-panel" hidden><summary class="fawn-control">Export</summary>
