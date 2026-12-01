@@ -47,6 +47,7 @@ Do not add a parallel task list, strategy, or artifact inventory to this file.
 | `contracts/` | Formal runtime, benchmark, receipt, and release obligations |
 | `scripts/` | Lane builders, checkers, and launch helpers |
 | `patches/` | Pinned, replayable Chromium and Dawn source integration |
+| `bridge/` | Compiled Fawn command packet decoding for a caller-supplied WebGPU provider |
 | `resources/` | Hosted background cycle in `fawn-cycle.html` and its `fawn-*.js` modules; standalone particle, fluid, and image workloads retained for benchmarks |
 | `bench/` | Browser workload and milestone configuration |
 | `artifacts/` | Checked-in diagnostics and governed browser evidence |
@@ -76,6 +77,27 @@ Playwright's implicit unsafe SwiftShader switch. Explicit `--sandbox false` is a
 diagnostic mode; it cannot establish sandboxed browser ownership. Enabled sandbox
 mode rejects conflicting sandbox-disabling `--chrome-arg` values. Actual process
 arguments, provider identity and execution still require their own evidence.
+
+### Compiled command batch control
+
+`bridge/fawn-command-batch.c` receives the v1 packets produced by
+`doe-gpu/browser`'s Fawn command backend. It checks the entire packet,
+resolves typed device-owned objects through the caller, and returns one
+encoded command buffer. The caller owns the resource leases, WebGPU error
+handling, queue submission, and completion. Chromium's Dawn wire binding
+must supply those operations and check resource generations at the server.
+
+Run the standalone control on a Mac with an installed Doe runtime:
+
+```sh
+DOE_C_TEST_BACKEND=metal DOE_C_TEST_ADAPTER=physical \
+  node browser/chromium/tests/test-fawn-command-batch.mjs /absolute/libwebgpu_doe_c.dylib
+```
+
+The control submits the actual JavaScript packet through the compiled receiver
+to Doe, checks exact GPU output, and refuses malformed and foreign resources
+before creating an encoder. It exercises the native component without the
+Chromium renderer-to-GPU transport.
 
 ## Current boundary
 

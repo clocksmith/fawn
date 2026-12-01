@@ -1,0 +1,60 @@
+/* SPDX-License-Identifier: MIT */
+#ifndef FAWN_COMMAND_BATCH_H
+#define FAWN_COMMAND_BATCH_H
+
+#include "webgpu.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum FawnBatchStatus {
+    FawnBatchSuccess,
+    FawnBatchInvalidPacket,
+    FawnBatchUnsupportedVersion,
+    FawnBatchUnknownResource,
+    FawnBatchAllocationFailed,
+    FawnBatchProviderFailed,
+} FawnBatchStatus;
+
+typedef enum FawnBatchResourceKind {
+    FawnBatchBuffer,
+    FawnBatchComputePipeline,
+    FawnBatchBindGroup,
+} FawnBatchResourceKind;
+
+typedef struct FawnBatchProcs {
+    WGPUProcDeviceCreateCommandEncoder create_encoder;
+    WGPUProcCommandEncoderBeginComputePass begin_compute;
+    WGPUProcComputePassEncoderEnd end_compute;
+    WGPUProcComputePassEncoderRelease release_compute;
+    WGPUProcComputePassEncoderSetPipeline set_pipeline;
+    WGPUProcComputePassEncoderSetBindGroup set_bind_group;
+    WGPUProcComputePassEncoderDispatchWorkgroups dispatch;
+    WGPUProcComputePassEncoderDispatchWorkgroupsIndirect dispatch_indirect;
+    WGPUProcCommandEncoderCopyBufferToBuffer copy_buffer;
+    WGPUProcCommandEncoderClearBuffer clear_buffer;
+    WGPUProcBufferGetSize buffer_size;
+    WGPUProcCommandEncoderFinish finish;
+    WGPUProcCommandEncoderRelease release_encoder;
+} FawnBatchProcs;
+
+/* Resolve an ID to a live, device-owned WebGPU object of the requested kind.
+ * The wire owner checks generation, device, and type, and keeps the device
+ * and all returned resources alive throughout encoding. */
+typedef void *(*FawnBatchResolve)(void *context, WGPUDevice device,
+    FawnBatchResourceKind kind, uint32_t id);
+
+/* packet points to a private immutable copy of the received bytes.
+ * Parses the entire packet before using the provider. On success, out owns
+ * one command buffer reference; on failure out is unmodified. The caller owns
+ * queue ordering, WebGPU error scopes, submission, and the completion reply.
+ * Normal WebGPU validation still applies to the returned command buffer. */
+FawnBatchStatus fawnEncodeCommandBatch(const uint8_t *packet, size_t length,
+    WGPUDevice device, const FawnBatchProcs *procs, FawnBatchResolve resolve,
+    void *context, WGPUCommandBuffer *out);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
