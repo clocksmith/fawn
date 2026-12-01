@@ -1,22 +1,17 @@
-// Schema validation and immutable identity for fixed-shape compute programs.
-import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+// Device-independent schema validation for fixed-shape buffer programs.
 import { sortedJsonValue } from './json-canonical.js';
 
-const PROGRAM_SCHEMA = JSON.parse(readFileSync(
-  new URL('../assets/compute-program.schema.json', import.meta.url), 'utf8',
-));
 const BUFFER_ALIGNMENT = Uint32Array.BYTES_PER_ELEMENT;
 
-function validateProgramOptions(options) {
-  validateNode(options, PROGRAM_SCHEMA.$defs.options, 'options');
-  return { gpuTiming: PROGRAM_SCHEMA.$defs.options.properties.gpuTiming.default,
-    readback: PROGRAM_SCHEMA.$defs.options.properties.readback.default, ...options };
+function validateProgramOptions(options, programSchema) {
+  validateNode(options, programSchema.$defs.options, 'options', programSchema);
+  return { gpuTiming: programSchema.$defs.options.properties.gpuTiming.default,
+    readback: programSchema.$defs.options.properties.readback.default, ...options };
 }
 
-function validateUpdateOptions(options) {
-  validateNode(options, PROGRAM_SCHEMA.$defs.updateOptions, 'update');
-  return { reset: PROGRAM_SCHEMA.$defs.updateOptions.properties.reset.default, ...options };
+function validateUpdateOptions(options, programSchema) {
+  validateNode(options, programSchema.$defs.updateOptions, 'update', programSchema);
+  return { reset: programSchema.$defs.updateOptions.properties.reset.default, ...options };
 }
 
 function programError(code, path, expected, received) {
@@ -25,9 +20,9 @@ function programError(code, path, expected, received) {
   });
 }
 
-function validateNode(value, schema, path) {
+function validateNode(value, schema, path, programSchema) {
   if (schema.$ref) {
-    return validateNode(value, PROGRAM_SCHEMA.$defs[schema.$ref.split('/').at(-1)], path);
+    return validateNode(value, programSchema.$defs[schema.$ref.split('/').at(-1)], path, programSchema);
   }
   const fail = (expected) => { throw programError('DOE_PROGRAM_INVALID', path, expected, value); };
   const kind = Array.isArray(value) ? 'array' : value === null ? 'null' : typeof value;
@@ -48,7 +43,7 @@ function validateNode(value, schema, path) {
   if (kind === 'array') {
     if (schema.minItems && value.length < schema.minItems) fail(`at least ${schema.minItems} items`);
     if (schema.maxItems && value.length > schema.maxItems) fail(`at most ${schema.maxItems} items`);
-    value.forEach((item, index) => validateNode(item, schema.items, `${path}[${index}]`));
+    value.forEach((item, index) => validateNode(item, schema.items, `${path}[${index}]`, programSchema));
   }
   if (kind === 'object') {
     for (const key of schema.required ?? []) {
@@ -56,13 +51,9 @@ function validateNode(value, schema, path) {
     }
     for (const [key, item] of Object.entries(value)) {
       if (!Object.hasOwn(schema.properties ?? {}, key)) fail(`declared field, got ${key}`);
-      validateNode(item, schema.properties[key], `${path}.${key}`);
+      validateNode(item, schema.properties[key], `${path}.${key}`, programSchema);
     }
   }
-}
-
-function hashBytes(value) {
-  return createHash('sha256').update(value).digest('hex');
 }
 
 function freezeTree(value) {
@@ -73,8 +64,8 @@ function freezeTree(value) {
   return value;
 }
 
-function validateComputeProgram(descriptor) {
-  validateNode(descriptor, PROGRAM_SCHEMA, 'program');
+function normalizeComputeProgram(descriptor, programSchema) {
+  validateNode(descriptor, programSchema, 'program', programSchema);
   if (descriptor.schemaVersion === 1 && descriptor.buffers.some((buffer) => buffer.lifetime !== undefined)) {
     throw programError('DOE_PROGRAM_INVALID', 'program.schemaVersion', 'version 2 for declared lifetimes', 1);
   }
@@ -121,11 +112,10 @@ function validateComputeProgram(descriptor) {
       || descriptor.buffers.filter((buffer) => buffer.role === 'output').length !== 1) {
     throw programError('DOE_PROGRAM_INVALID', 'program.output', 'the sole output buffer', descriptor.output);
   }
-  const snapshot = freezeTree(sortedJsonValue(descriptor));
-  return { descriptor: snapshot, programHash: hashBytes(JSON.stringify(snapshot)) };
+  return freezeTree(sortedJsonValue(descriptor));
 }
 
 export {
-  validateProgramOptions, validateUpdateOptions, BUFFER_ALIGNMENT, PROGRAM_SCHEMA,
-  programError, hashBytes, freezeTree, validateComputeProgram,
+  BUFFER_ALIGNMENT, freezeTree, normalizeComputeProgram, programError,
+  validateProgramOptions, validateUpdateOptions,
 };

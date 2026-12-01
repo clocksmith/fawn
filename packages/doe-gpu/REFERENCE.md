@@ -546,6 +546,20 @@ workload, hardware, timing, oracle, and claim state in the referenced artifacts.
 `doe-gpu/browser` forwards to the browser's existing WebGPU implementation.
 Importing it does not install Doe's native runtime or replace `navigator.gpu`.
 
+`doe-gpu/compute-program/browser` uses the fixed-shape buffer descriptor and
+ordered plan from `doe-gpu/compute-program`. Its `planComputeProgram(descriptor)`
+returns an immutable plan and conservative storage-buffer dependencies. Plan
+order is the declared step order. Binding a storage buffer can read or write
+its contents, so the planner makes no assumptions about shader access from
+buffer roles. Both entries consume the same shipped JSON schema.
+
+`prepareComputeProgramCommands(device, descriptor, buffers)` prepares that plan
+over a map of distinct, caller-owned WebGPU buffers. `encode()` creates a new
+command buffer using the supplied device. The caller owns uploads, submission,
+completion, output reads, and buffer lifetimes. Each declared invocation scratch
+or output is cleared before compute. The Node entry owns its additional resident
+update, receipts, native recording and readback contracts.
+
 Native execution through Doe requires an explicitly supported native integration.
 Browser runtime replacement is a separate experimental integration, not a
 capability supplied by an ordinary webpage import.

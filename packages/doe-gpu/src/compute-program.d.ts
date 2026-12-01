@@ -24,6 +24,21 @@ export type ComputeProgramExecution = 'gpu-recorded' | 'native-recorded' | 'webg
 
 type ComputeProgramBuffer = Readonly<ComputeProgramDescriptor['buffers'][number]>;
 
+export interface ComputeProgramPlan {
+  readonly descriptor: Readonly<ComputeProgramDescriptor>;
+  readonly clearedBuffers: readonly ComputeProgramBuffer[];
+  readonly steps: readonly Readonly<{
+    shader: Readonly<ComputeProgramDescriptor['shaders'][number]>;
+    bindings: readonly Readonly<{ binding: number; buffer: ComputeProgramBuffer }>[];
+    workgroups: readonly [number, number, number];
+    /** Prior step indexes with a potentially conflicting storage-buffer use. */
+    dependencies: readonly number[];
+  }>[];
+}
+
+/** Validate and plan without opening a device. Steps retain descriptor order. */
+export function planComputeProgram(descriptor: unknown): ComputeProgramPlan;
+
 /** Instance-bound assessment. Copying or serializing it does not copy its authority. */
 export interface ComputeProgramUpdateAssessment {
   readonly schemaVersion: 1;

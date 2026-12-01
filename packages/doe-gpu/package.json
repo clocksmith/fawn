@@ -48,6 +48,10 @@
       "types": "./src/compute-program.d.ts",
       "default": "./src/compute-program.js"
     },
+    "./compute-program/browser": {
+      "types": "./src/compute-program-browser.d.ts",
+      "default": "./src/compute-program-browser.js"
+    },
     "./capture": {
       "types": "./src/capture.d.ts",
       "default": "./src/capture.js"

@@ -1,5 +1,6 @@
 // Private GPU output leases and immutable input provenance for prepared programs.
-import { hashBytes, programError, PROGRAM_SCHEMA } from './compute-program-contract.js';
+import { programError } from './compute-program-contract.js';
+import { hashBytes, PROGRAM_SCHEMA } from './compute-program-platform-node.js';
 import { releaseOwnedResource } from './vendor/webgpu/shared/resource-lifecycle.js';
 
 const OUTPUTS = new WeakMap();
