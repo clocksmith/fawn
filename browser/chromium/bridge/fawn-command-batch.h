@@ -53,6 +53,18 @@ typedef struct FawnBatchRenderProcs {
     WGPUProcRenderPassEncoderEndOcclusionQuery end_occlusion;
 } FawnBatchRenderProcs;
 
+typedef struct FawnBatchDebugProcs {
+    WGPUProcCommandEncoderInsertDebugMarker command_insert;
+    WGPUProcCommandEncoderPushDebugGroup command_push;
+    WGPUProcCommandEncoderPopDebugGroup command_pop;
+    WGPUProcComputePassEncoderInsertDebugMarker compute_insert;
+    WGPUProcComputePassEncoderPushDebugGroup compute_push;
+    WGPUProcComputePassEncoderPopDebugGroup compute_pop;
+    WGPUProcRenderPassEncoderInsertDebugMarker render_insert;
+    WGPUProcRenderPassEncoderPushDebugGroup render_push;
+    WGPUProcRenderPassEncoderPopDebugGroup render_pop;
+} FawnBatchDebugProcs;
+
 typedef struct FawnBatchProcs {
     WGPUProcDeviceCreateCommandEncoder create_encoder;
     WGPUProcCommandEncoderBeginComputePass begin_compute;
@@ -73,6 +85,8 @@ typedef struct FawnBatchProcs {
     WGPUProcCommandEncoderCopyTextureToTexture copy_texture_to_texture;
     WGPUProcCommandEncoderResolveQuerySet resolve_query_set;
     const FawnBatchRenderProcs *render;
+    const FawnBatchDebugProcs *debug;
+    WGPUProcCommandEncoderWriteTimestamp write_timestamp;
 } FawnBatchProcs;
 
 /* Resolve an ID to a live, device-owned WebGPU object of the requested kind.

@@ -33,11 +33,17 @@ const COMMANDS = Object.freeze({
   copyTextureToBuffer: 10,
   copyTextureToTexture: 11,
   resolveQuerySet: 12,
+  writeTimestamp: 13,
+});
+const DEBUG_COMMANDS = Object.freeze({
+  insertDebugMarker: 14,
+  pushDebugGroup: 15,
+  popDebugGroup: 16,
 });
 const TEXTURE_ASPECTS = Object.freeze({ all: 1, 'stencil-only': 2, 'depth-only': 3 });
 const ROOT_COMMANDS = new Set([
   'beginComputePass', 'beginRenderPass', 'copyBufferToBuffer', 'clearBuffer', 'copyBufferToTexture',
-  'copyTextureToBuffer', 'copyTextureToTexture', 'resolveQuerySet',
+  'copyTextureToBuffer', 'copyTextureToTexture', 'resolveQuerySet', 'writeTimestamp',
 ]);
 
 function supportsCommandBatchVersion(version) {
@@ -187,6 +193,8 @@ function encodeCommandBatch(recording, resourceId, { version = COMMAND_BATCH_VER
   const passes = new Set();
   let activePass = ROOT_ENCODER;
   let renderPass = false;
+  let rootDebugDepth = 0;
+  let passDebugDepth = 0;
   const renderHelpers = {
     argCount, checkDictionary, labelWords, sizeWords, u32, u64Words,
     resourceWord: (resource, kind, path) => resourceWord(resourceId, resource, kind, path),
@@ -197,13 +205,14 @@ function encodeCommandBatch(recording, resourceId, { version = COMMAND_BATCH_VER
     const where = `${path}.commands[${index}]`;
     const { method, target, args, result } = command ?? {};
     const isRender = method === 'beginRenderPass' || renderPass;
-    const family = isRender ? RENDER_COMMANDS : COMMANDS;
+    const isDebug = typeof method === 'string' && Object.hasOwn(DEBUG_COMMANDS, method);
+    const family = isDebug ? DEBUG_COMMANDS : isRender ? RENDER_COMMANDS : COMMANDS;
     if (typeof method !== 'string' || !Object.hasOwn(family, method)
       || (version === COMMAND_BATCH_VERSION && (isRender || family[method] > COMMANDS.clearBuffer))) {
       failUnsupported(where, `command family is unavailable in command batch v${version}`);
     }
     const begin = method === 'beginComputePass' || method === 'beginRenderPass';
-    if (target !== activePass || (target === ROOT_ENCODER) !== ROOT_COMMANDS.has(method)) {
+    if (target !== activePass || (!isDebug && (target === ROOT_ENCODER) !== ROOT_COMMANDS.has(method))) {
       failValidation(where, 'command target must match the open encoder or pass');
     }
     if (!begin && result !== undefined) {
@@ -217,7 +226,23 @@ function encodeCommandBatch(recording, resourceId, { version = COMMAND_BATCH_VER
       renderPass = isRender;
     }
     let payload;
-    if (isRender) {
+    if (isDebug) {
+      const root = target === ROOT_ENCODER;
+      let depth = root ? rootDebugDepth : passDebugDepth;
+      if (method === 'popDebugGroup') {
+        argCount(args, where, 0);
+        if (depth === 0) failValidation(where, 'debug group is not open in this scope');
+        depth -= 1;
+        payload = [];
+      } else {
+        argCount(args, where, 1);
+        if (typeof args[0] !== 'string') failValidation(where, 'expected a debug label string');
+        payload = labelWords({ label: args[0] }, where);
+        if (method === 'pushDebugGroup') depth += 1;
+      }
+      if (root) rootDebugDepth = depth;
+      else passDebugDepth = depth;
+    } else if (isRender) {
       payload = encodeRenderCommand(method, args, where, renderHelpers);
     } else switch (method) {
       case 'beginComputePass':
@@ -269,6 +294,13 @@ function encodeCommandBatch(recording, resourceId, { version = COMMAND_BATCH_VER
       case 'copyTextureToTexture':
         payload = imageCopyWords(method, args, resourceId, where);
         break;
+      case 'writeTimestamp': {
+        argCount(args, where, 2);
+        const [set, queryIndex] = args;
+        payload = [resourceWord(resourceId, set, 'GPUQuerySet', where),
+          u32(queryIndex, `${where}.queryIndex`)];
+        break;
+      }
       case 'resolveQuerySet': {
         argCount(args, where, 5);
         const [set, first, count, destination, offset] = args;
@@ -284,11 +316,13 @@ function encodeCommandBatch(recording, resourceId, { version = COMMAND_BATCH_VER
     }
     words.push(family[method], payload.length, ...payload);
     if (method === 'end') {
+      if (passDebugDepth !== 0) failValidation(where, 'pass ended with an open debug group');
       activePass = ROOT_ENCODER;
       renderPass = false;
     }
   }
   if (activePass !== ROOT_ENCODER) failValidation(path, 'recording ended with an open pass');
+  if (rootDebugDepth !== 0) failValidation(path, 'encoder finished with an open debug group');
   words[2] = words.length * WORD_BYTES;
   const result = new Uint8Array(words[2]);
   const view = new DataView(result.buffer);

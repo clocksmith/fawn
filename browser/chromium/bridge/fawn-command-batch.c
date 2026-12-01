@@ -36,12 +36,24 @@ typedef enum batch_opcode {
     copy_texture_to_buffer,
     copy_texture_to_texture,
     resolve_query_set,
+    write_timestamp,
+    insert_debug_marker,
+    push_debug_group,
+    pop_debug_group,
 } batch_opcode;
 
 typedef enum batch_pass { no_pass, compute_pass, render_pass } batch_pass;
 
+typedef struct batch_state {
+    batch_pass pass;
+    FawnRenderState render;
+    size_t root_debug_depth;
+    size_t pass_debug_depth;
+} batch_state;
+
 typedef struct command {
     uint32_t opcode;
+    batch_pass debug_scope;
     byte_span payload;
     WGPUStringView label;
     size_t timestamp_offset;
@@ -53,6 +65,11 @@ typedef struct command {
 static bool is_render(uint32_t opcode)
 {
     return opcode >= begin_render && opcode <= end_occlusion;
+}
+
+static bool is_debug(uint32_t opcode)
+{
+    return opcode >= insert_debug_marker && opcode <= pop_debug_group;
 }
 
 static bool advance(byte_span *source, size_t count, byte_span *prefix)
@@ -127,32 +144,50 @@ static bool valid_image_texture(byte_span bytes, size_t index)
     return word(bytes, index) != 0 && aspect >= aspect_all && aspect <= aspect_depth_only;
 }
 
-static bool parse_command(byte_span *source, uint32_t version, batch_pass *pass,
-    FawnRenderState *render_state, command *record)
+static bool parse_debug(command *record, batch_state *state)
+{
+    record->debug_scope = state->pass;
+    size_t *depth = state->pass == no_pass ? &state->root_debug_depth : &state->pass_debug_depth;
+    if (record->opcode == pop_debug_group) {
+        if (record->payload.length != 0 || *depth == 0) return false;
+        --*depth;
+        return true;
+    }
+    byte_span label = record->payload;
+    if (!next_label(&label, &record->label) || label.length != 0) return false;
+    if (record->opcode == push_debug_group) ++*depth;
+    return true;
+}
+
+static bool parse_command(byte_span *source, uint32_t version, batch_state *state, command *record)
 {
     uint32_t opcode;
     uint32_t words;
-    const uint32_t last_opcode = version == batch_version ? clear_buffer : resolve_query_set;
+    const uint32_t last_opcode = version == batch_version ? clear_buffer : pop_debug_group;
     if (!next_word(source, &opcode) || !next_word(source, &words)
         || words > source->length / word_bytes) return false;
     record->opcode = opcode;
     if (!advance(source, (size_t)words * word_bytes, &record->payload)) return false;
+    if (is_debug(opcode)) return version >= extended_version && parse_debug(record, state);
     if (is_render(opcode)) {
         if (version < extended_version) return false;
         if (opcode == begin_render) {
-            if (*pass != no_pass || !next_label(&record->payload, &record->label)) return false;
-            *pass = render_pass;
+            if (state->pass != no_pass || !next_label(&record->payload, &record->label)) return false;
+            state->pass = render_pass;
         } else {
-            if (*pass != render_pass) return false;
-            if (opcode == end_render) *pass = no_pass;
+            if (state->pass != render_pass) return false;
+            if (opcode == end_render) {
+                if (state->pass_debug_depth != 0) return false;
+                state->pass = no_pass;
+            }
         }
-        return fawnRenderParse((FawnRenderOpcode)opcode, record->payload, render_state);
+        return fawnRenderParse((FawnRenderOpcode)opcode, record->payload, &state->render);
     }
     if (opcode < begin_compute || opcode > last_opcode) return false;
     const byte_span args = record->payload;
     switch ((batch_opcode)record->opcode) {
     case begin_compute: {
-        if (*pass != no_pass) return false;
+        if (state->pass != no_pass) return false;
         byte_span suffix = args;
         if (!next_label(&suffix, &record->label)) return false;
         if (suffix.length != 0) {
@@ -162,38 +197,44 @@ static bool parse_command(byte_span *source, uint32_t version, batch_pass *pass,
                 return false;
             record->timestamp_offset = (args.length - suffix.length) / word_bytes;
         }
-        *pass = compute_pass;
+        state->pass = compute_pass;
         return true;
     }
     case end_compute:
-        if (*pass != compute_pass || words != 0) return false;
-        *pass = no_pass;
+        if (state->pass != compute_pass || words != 0 || state->pass_debug_depth != 0) return false;
+        state->pass = no_pass;
         return true;
     case set_pipeline:
-        return *pass == compute_pass && words == 1 && word(args, 0) != 0;
+        return state->pass == compute_pass && words == 1 && word(args, 0) != 0;
     case set_bind_group:
-        return *pass == compute_pass && words >= 3 && words <= 3 + max_offsets && word(args, 2) == words - 3;
+        return state->pass == compute_pass && words >= 3 && words <= 3 + max_offsets && word(args, 2) == words - 3;
     case dispatch:
-        return *pass == compute_pass && words == 3;
+        return state->pass == compute_pass && words == 3;
     case dispatch_indirect:
-        return *pass == compute_pass && words == 3 && word(args, 0) != 0 && word(args, 2) <= max_high_word;
+        return state->pass == compute_pass && words == 3 && word(args, 0) != 0 && word(args, 2) <= max_high_word;
     case copy_buffer:
-        return *pass == no_pass && words == 9 && word(args, 0) != 0 && word(args, 3) != 0
+        return state->pass == no_pass && words == 9 && word(args, 0) != 0 && word(args, 3) != 0
             && word(args, 2) <= max_high_word && word(args, 5) <= max_high_word && valid_size(args, 6);
     case clear_buffer:
-        return *pass == no_pass && words == 6 && word(args, 0) != 0 && word(args, 2) <= max_high_word
+        return state->pass == no_pass && words == 6 && word(args, 0) != 0 && word(args, 2) <= max_high_word
             && valid_size(args, 3);
     case copy_buffer_to_texture:
-        return *pass == no_pass && words == image_buffer_words + image_texture_words + extent_words
+        return state->pass == no_pass && words == image_buffer_words + image_texture_words + extent_words
             && valid_image_buffer(args, 0) && valid_image_texture(args, image_buffer_words);
     case copy_texture_to_buffer:
-        return *pass == no_pass && words == image_texture_words + image_buffer_words + extent_words
+        return state->pass == no_pass && words == image_texture_words + image_buffer_words + extent_words
             && valid_image_texture(args, 0) && valid_image_buffer(args, image_texture_words);
     case copy_texture_to_texture:
-        return *pass == no_pass && words == 2 * image_texture_words + extent_words
+        return state->pass == no_pass && words == 2 * image_texture_words + extent_words
             && valid_image_texture(args, 0) && valid_image_texture(args, image_texture_words);
+    case write_timestamp:
+        return state->pass == no_pass && words == 2 && word(args, 0) != 0;
+    case insert_debug_marker:
+    case push_debug_group:
+    case pop_debug_group:
+        return false;
     case resolve_query_set:
-        return *pass == no_pass && words == 6 && word(args, 0) != 0 && word(args, 3) != 0
+        return state->pass == no_pass && words == 6 && word(args, 0) != 0 && word(args, 3) != 0
             && word(args, 5) <= max_high_word;
     }
     return false;
@@ -214,7 +255,13 @@ static bool resolve_command(command *record, WGPUDevice device, FawnBatchResolve
         return record->first != NULL;
     case end_compute:
     case dispatch:
+    case insert_debug_marker:
+    case push_debug_group:
+    case pop_debug_group:
         return true;
+    case write_timestamp:
+        record->first = resolve(context, device, FawnBatchQuerySet, word(args, 0));
+        return record->first != NULL;
     case set_pipeline:
         record->first = resolve(context, device, FawnBatchComputePipeline, word(args, 0));
         return record->first != NULL;
@@ -280,10 +327,39 @@ static WGPUExtent3D copy_extent(byte_span args, size_t start)
     return (WGPUExtent3D){word(args, start), word(args, start + 1), word(args, start + 2)};
 }
 
-static bool supports_command(uint32_t opcode, const FawnBatchProcs *procs)
+static bool supports_debug(const command *record, const FawnBatchDebugProcs *procs)
 {
+    if (!procs) return false;
+    const uint32_t opcode = record->opcode;
+    switch (record->debug_scope) {
+    case no_pass:
+        if (opcode == insert_debug_marker) return procs->command_insert != NULL;
+        if (opcode == push_debug_group) return procs->command_push != NULL;
+        return procs->command_pop != NULL;
+    case compute_pass:
+        if (opcode == insert_debug_marker) return procs->compute_insert != NULL;
+        if (opcode == push_debug_group) return procs->compute_push != NULL;
+        return procs->compute_pop != NULL;
+    case render_pass:
+        if (opcode == insert_debug_marker) return procs->render_insert != NULL;
+        if (opcode == push_debug_group) return procs->render_push != NULL;
+        return procs->render_pop != NULL;
+    }
+    return false;
+}
+
+static bool supports_command(const command *record, const FawnBatchProcs *procs)
+{
+    const uint32_t opcode = record->opcode;
     if (is_render(opcode)) return fawnRenderAvailable((FawnRenderOpcode)opcode, procs->render);
+    if (is_debug(opcode)) return supports_debug(record, procs->debug);
     switch ((batch_opcode)opcode) {
+    case insert_debug_marker:
+    case push_debug_group:
+    case pop_debug_group:
+        return false;
+    case write_timestamp:
+        return procs->write_timestamp != NULL;
     case copy_buffer_to_texture: return procs->copy_buffer_to_texture != NULL;
     case copy_texture_to_buffer: return procs->copy_texture_to_buffer != NULL;
     case copy_texture_to_texture: return procs->copy_texture_to_texture != NULL;
@@ -301,15 +377,47 @@ static bool supports_command(uint32_t opcode, const FawnBatchProcs *procs)
     return false;
 }
 
+static bool encode_debug(const command *record, const FawnBatchDebugProcs *procs,
+    WGPUCommandEncoder encoder, WGPUComputePassEncoder compute, WGPURenderPassEncoder render)
+{
+    const uint32_t opcode = record->opcode;
+    switch (record->debug_scope) {
+    case no_pass:
+        if (opcode == insert_debug_marker) procs->command_insert(encoder, record->label);
+        else if (opcode == push_debug_group) procs->command_push(encoder, record->label);
+        else procs->command_pop(encoder);
+        return true;
+    case compute_pass:
+        if (opcode == insert_debug_marker) procs->compute_insert(compute, record->label);
+        else if (opcode == push_debug_group) procs->compute_push(compute, record->label);
+        else procs->compute_pop(compute);
+        return true;
+    case render_pass:
+        if (opcode == insert_debug_marker) procs->render_insert(render, record->label);
+        else if (opcode == push_debug_group) procs->render_push(render, record->label);
+        else procs->render_pop(render);
+        return true;
+    }
+    return false;
+}
+
 static bool encode_command(const command *record, const FawnBatchProcs *procs,
     WGPUCommandEncoder encoder, WGPUComputePassEncoder *pass, WGPURenderPassEncoder *render)
 {
     const byte_span args = record->payload;
+    if (is_debug(record->opcode)) return encode_debug(record, procs->debug, encoder, *pass, *render);
     if (is_render(record->opcode)) {
         return fawnRenderEncode((FawnRenderOpcode)record->opcode, args, record->label,
             &record->render, procs->render, encoder, render);
     }
     switch ((batch_opcode)record->opcode) {
+    case insert_debug_marker:
+    case push_debug_group:
+    case pop_debug_group:
+        return false;
+    case write_timestamp:
+        procs->write_timestamp(encoder, record->first, word(args, 1));
+        return true;
     case begin_compute: {
         WGPUComputePassDescriptor descriptor = WGPU_COMPUTE_PASS_DESCRIPTOR_INIT;
         WGPUPassTimestampWrites writes = WGPU_PASS_TIMESTAMP_WRITES_INIT;
@@ -417,15 +525,14 @@ FawnBatchStatus fawnEncodeCommandBatch(const uint8_t *packet, size_t length, WGP
     command *commands = count ? calloc(count, sizeof(*commands)) : NULL;
     if (count && !commands) return FawnBatchAllocationFailed;
     FawnBatchStatus status = FawnBatchInvalidPacket;
-    batch_pass current_pass = no_pass;
-    FawnRenderState render_state = {0};
+    batch_state state = {0};
     for (size_t i = 0; i < count; ++i) {
-        if (!parse_command(&bytes, version, &current_pass, &render_state, &commands[i])) goto done;
+        if (!parse_command(&bytes, version, &state, &commands[i])) goto done;
     }
-    if (current_pass != no_pass || bytes.length != 0) goto done;
+    if (state.pass != no_pass || state.root_debug_depth != 0 || bytes.length != 0) goto done;
     status = FawnBatchProviderFailed;
     for (size_t i = 0; i < count; ++i) {
-        if (!supports_command(commands[i].opcode, procs)) goto done;
+        if (!supports_command(&commands[i], procs)) goto done;
     }
     status = FawnBatchUnknownResource;
     for (size_t i = 0; i < count; ++i) {
