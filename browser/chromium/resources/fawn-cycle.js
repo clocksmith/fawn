@@ -2,6 +2,7 @@
 import { CYCLE_POLICY, createCycleClock } from './fawn-cycle-clock.js';
 import { GPU_POLICY, createCycleGpu } from './fawn-cycle-gpu.js';
 import { createDrawingMode } from './fawn-drawing.js';
+import { createDreamvisionMode } from './fawn-dreamvision.js';
 import { SCENES } from './fawn-scenes.js';
 import { createCycleInteraction } from './fawn-cycle-interaction.js';
 const HOST_POLICY = Object.freeze({ version: 3, maxDpr: 2, metricS: 0.5, graphSamples: 60, framesInFlight: 2 });
@@ -75,6 +76,7 @@ const drawing = createDrawingMode(canvas, {
   schedule,
   isPaused: () => paused,
 });
+const dreamvision = createDreamvisionMode();
 const fps = [];
 function updateControls() {
   status.textContent = paused ? 'Paused' : 'WebGPU active';
@@ -165,7 +167,7 @@ function paintMeter() {
 }
 document.querySelector('#canvas-settings').addEventListener('toggle', paintMeter);
 function schedule(refresh = true) {
-  if (!running || document.hidden) return;
+  if (!running || document.hidden || dreamvision.active()) return;
   if (inFlight >= HOST_POLICY.framesInFlight) {
     if (refresh) refreshPending = true;
     return;
@@ -174,7 +176,7 @@ function schedule(refresh = true) {
 }
 async function frame(now) {
   raf = 0;
-  if (!running || document.hidden) return;
+  if (!running || document.hidden || dreamvision.active()) return;
   const currentGeneration = generation;
   refreshPending = false;
   inFlight++;
@@ -261,7 +263,28 @@ stepsSelect.addEventListener('change', () => {
   schedule();
 });
 forceSelect.addEventListener('change', schedule);
-sceneSelect.addEventListener('change', schedule);
+sceneSelect.addEventListener('change', () => {
+  if (sceneSelect.value === 'dreamvision') {
+    if (dreamvision.active()) return;
+    generation++;
+    cancelAnimationFrame(raf);
+    raf = 0;
+    interaction.clear();
+    drawing.suspend();
+    dreamvision.enter();
+    sceneLabel.textContent = 'DreamVision';
+    document.querySelector('#frame').textContent = '— fps';
+    return;
+  }
+  if (dreamvision.active()) {
+    dreamvision.leave();
+    lastTime = lastCompletion = samples = sampleTime = 0;
+    drawing.resume();
+    showScene(clock.state());
+    document.querySelector('#frame').textContent = paused ? 'Paused' : '— fps';
+  }
+  schedule();
+});
 formationSelect.addEventListener('change', () => {
   logoEnabled = formationSelect.value === 'branded';
   formation.retarget(drawing.active());
@@ -295,6 +318,7 @@ new ResizeObserver(() => schedule()).observe(canvas);
 // A page restored from the back-forward cache has no device left to draw with.
 addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
 addEventListener('pagehide', () => {
+  dreamvision.leave();
   drawing.stop();
   running = false;
   generation++;

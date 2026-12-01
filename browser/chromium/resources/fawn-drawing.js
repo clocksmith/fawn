@@ -202,6 +202,15 @@ export function createDrawingMode(view, { apply, schedule, isPaused, onModeChang
   function stopRecording() {
     if (recorder?.state === 'recording') recorder.stop();
   }
+  function suspend() {
+    clearTimeout(settleTimer);
+    releasePointer();
+    stopRecording();
+  }
+  function resume() {
+    if (dirty) settleTimer = setTimeout(commit, SETTLE_DELAY_MS);
+    else if (!isPaused()) resumeGuide();
+  }
   function stop() {
     still.disabled = video.disabled = true;
     clearTimeout(settleTimer);
@@ -224,5 +233,5 @@ export function createDrawingMode(view, { apply, schedule, isPaused, onModeChang
     video.disabled = !canRecord;
   }
   return { artwork: () => saved || document.querySelector('.brand-logo'), enableExports,
-    active: () => Boolean(saved), editing: () => editing, resumeGuide, stop, afterDraw };
+    active: () => Boolean(saved), editing: () => editing, resumeGuide, suspend, resume, stop, afterDraw };
 }

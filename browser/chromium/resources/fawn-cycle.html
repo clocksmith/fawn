@@ -34,8 +34,6 @@ header { justify-content: space-between; }
 #status { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .bottom { position: relative; width: min(440px, 100%); align-self: center; }
 .toolbar { display: grid; gap: 6px; }
-.demo-intro { justify-self: center; }
-body.drawing .demo-intro { display: none; }
 .tool-dock { display: flex; flex-direction: column; gap: 6px; padding: 6px; background: #080808f2; border: 1px solid var(--fawn-edge); border-radius: 19px; }
 .primary-actions, .utility-actions { display: grid; gap: 5px; }
 .primary-actions { order: 1; grid-template-columns: 2fr 1fr 1fr; }
@@ -60,7 +58,7 @@ body.drawing .demo-intro { display: none; }
 .scene-control:focus-within { outline: 2px solid var(--fawn-focus); outline-offset: 2px; }
 #restart, #restore-fawn, #drawing-edits { grid-column: 2 / 5; }
 #drawing-edits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-#drawing-export { grid-column: 5; }
+#drawing-export, #dream-export { grid-column: 5; }
 #drawing-export[data-recording] > summary { border-color: #f0a7be; }
 #export-status { padding: 6px 10px; border-radius: 8px; background: #101010; font-size: 12px; justify-self: end; }
 #export-status:empty { display: none; }
@@ -73,6 +71,19 @@ body.drawing .demo-intro { display: none; }
 #sketch { position: fixed; top: 50dvh; left: 50%; width: max(100vw, 100dvh); height: max(100vw, 100dvh); transform: translate(-50%, -50%); opacity: .78; pointer-events: none; }
 #sketch.settled { opacity: 0; transition: opacity 1.5s ease .35s; }
 body.drawing-input #view { cursor: crosshair; }
+#dream-stage { position: fixed; inset: 0; overflow: hidden; background: #020405; }
+#dream-canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max(100vw, calc(100dvh * 16 / 9)); height: max(100dvh, calc(100vw * 9 / 16)); touch-action: none; cursor: crosshair; }
+#dream-canvas[aria-disabled="true"] { cursor: not-allowed; }
+body.dreamvision :is(#view, #sketch) { visibility: hidden; }
+body.dreamvision :is(.cycle-controls, #drawing-export, #restart, #restore-fawn, #drawing-edits, #export-status) { display: none; }
+body:not(.dreamvision) :is(#dream-tools, #dream-status, #dream-export) { display: none; }
+#dream-status { grid-column: 2 / 5; align-self: center; text-align: center; font-size: 11px; line-height: 1.25; }
+#dream-reset { grid-column: 3; }
+#dream-choices { position: absolute; z-index: 4; left: 0; right: 0; bottom: calc(100% + 7px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 9px; max-height: max(96px, calc(100dvh - 166px)); overflow: auto; pointer-events: auto; background: var(--fawn-panel); border: 1px solid var(--fawn-edge); border-radius: 16px; }
+#dream-choices figure { min-width: 0; margin: 0; }
+#dream-choices canvas { display: block; width: 100%; border-radius: 8px; }
+#dream-choices figcaption, #dream-choices p { font-size: 11px; line-height: 1.25; margin: 3px 0; }
+#dream-choices button { width: 100%; padding-inline: 6px; font-size: 12px; }
 @media (max-width: 650px), (pointer: coarse) {
  .chrome { padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
  .brand { font-size: 20px; gap: 5px; }
@@ -87,6 +98,7 @@ body.drawing-input #view { cursor: crosshair; }
 <body>
 <canvas id="view" tabindex="0" aria-keyshortcuts="Space R" aria-description="Press Space to pause or resume animation." aria-label="Flows, Magnets, and Particles. Drag to stir."></canvas>
 <canvas id="sketch" width="384" height="384" aria-hidden="true" hidden></canvas>
+<div id="dream-stage" hidden><canvas id="dream-canvas" width="448" height="252" aria-label="DreamVision dye. Drag to add dye."></canvas></div>
 <div class="chrome">
 <header>
  <div class="brand-scene">
@@ -109,10 +121,11 @@ body.drawing-input #view { cursor: crosshair; }
 </header>
 <main class="bottom">
  <nav class="toolbar" aria-label="Demo controls">
-  <a class="demo-intro fawn-control fawn-primary" id="dreamvision-link" href="./dreamvision/index.html">Try Dreamvision</a>
   <span id="export-status" role="status"></span>
+  <section id="dream-choices" aria-label="Gravity previews" hidden></section>
+  <template id="dream-card"><figure><figcaption></figcaption><canvas width="448" height="252" role="img"></canvas><p></p><button>Apply</button></figure></template>
   <div class="tool-dock">
-   <div class="primary-actions">
+   <div class="primary-actions cycle-controls">
     <div class="input-mode" role="group" aria-label="Canvas mode">
      <button id="move" aria-pressed="true" disabled>Move</button>
      <button id="draw" aria-pressed="false" disabled>Draw</button>
@@ -133,10 +146,15 @@ body.drawing-input #view { cursor: crosshair; }
      </div>
     </details>
    </div>
+   <div class="primary-actions" id="dream-tools">
+    <button id="dream-try" class="fawn-primary" disabled>Try gravity</button>
+    <button id="dream-resume" hidden>Discard</button>
+    <button id="dream-reset" disabled>Reset</button>
+   </div>
    <div class="utility-actions">
     <label class="scene-control fawn-control">Scene
      <select id="drawing-scene" disabled>
-      <option value="">Cycle</option><option value="flow">Flows</option><option value="wave">Magnets</option><option value="particles">Particles</option>
+      <option value="">Cycle</option><option value="flow">Flows</option><option value="wave">Magnets</option><option value="particles">Particles</option><option value="dreamvision">DreamVision</option>
      </select>
     </label>
     <button id="restart" aria-label="Restart animation" disabled>Restart</button>
@@ -148,6 +166,11 @@ body.drawing-input #view { cursor: crosshair; }
     <details id="drawing-export" class="details" name="canvas-panel">
      <summary class="fawn-control">Export</summary>
      <div class="details-panel export-panel fawn-actions"><button id="still" disabled>Save PNG</button><button id="video" disabled>Record animation</button></div>
+    </details>
+    <span id="dream-status" role="status"></span>
+    <details id="dream-export" class="details" name="canvas-panel">
+     <summary class="fawn-control">Export</summary>
+     <div class="details-panel export-panel fawn-actions"><button id="dream-save">Save PNG</button></div>
     </details>
    </div>
   </div>
