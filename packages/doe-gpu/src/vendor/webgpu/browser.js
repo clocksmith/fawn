@@ -4,6 +4,8 @@ import {
   buildProviderInfo,
 } from './shared/public-surface.js';
 import { createEncoderClasses } from './shared/encoder-surface.js';
+import { capturedWebGpuCommands, enableWebGpuCommandRecording } from './shared/command-replay-webgpu.js';
+import { assertCommandBufferNotSubmitted, consumeSubmittedCommandBuffers } from './shared/deferred-command-recording.js';
 import {
   createFullSurfaceClasses,
   GPUValidationError,
@@ -139,7 +141,7 @@ function init_encoder_state(target, native) {
   target._open = true;
 }
 
-function create_browser_backend({ native_gpu, canvasBackend }) {
+function create_browser_backend({ native_gpu, canvasBackend, commandRecording }) {
   return {
     preflightShaderSource() {
       return { ok: true, stage: '', kind: '', message: '', reasons: [] };
@@ -239,6 +241,7 @@ function create_browser_backend({ native_gpu, canvasBackend }) {
     },
 
     deviceCreateCommandEncoder(device, descriptor, classes) {
+      if (commandRecording) enableWebGpuCommandRecording(device);
       return new classes.DoeGPUCommandEncoder(device._native.createCommandEncoder(descriptor), device);
     },
 
@@ -281,6 +284,7 @@ function create_browser_backend({ native_gpu, canvasBackend }) {
     },
 
     deviceCreateRenderBundleEncoder(device, descriptor, classes) {
+      if (commandRecording) enableWebGpuCommandRecording(device);
       return new classes.DoeGPURenderBundleEncoder(device._native.createRenderBundleEncoder(descriptor), device);
     },
 
@@ -428,17 +432,10 @@ function create_browser_backend({ native_gpu, canvasBackend }) {
     queueSubmit(queue, native, commandBuffers) {
       queue._pendingSubmissions += 1;
       const submitted = native.submit(commandBuffers.map((commandBuffer, index) => {
-        if (commandBuffer?._submitted) {
-          failValidation('GPUQueue.submit', `commandBuffers[${index}] was already submitted`);
-        }
+        assertCommandBufferNotSubmitted(commandBuffer, index);
         return unwrap_native(commandBuffer);
       }));
-      for (const commandBuffer of commandBuffers) {
-        if (commandBuffer && typeof commandBuffer === 'object') {
-          commandBuffer._submitted = true;
-          commandBuffer.destroy?.();
-        }
-      }
+      consumeSubmittedCommandBuffers(commandBuffers);
       return submitted;
     },
 
@@ -670,8 +667,8 @@ function create_browser_backend({ native_gpu, canvasBackend }) {
       encoder._native.copyTextureToTexture(source, destination, copySize);
     },
 
-    commandEncoderFinish(encoder) {
-      const command_buffer = encoder._native.finish();
+    commandEncoderFinish(encoder, descriptor) {
+      const command_buffer = encoder._native.finish(descriptor);
       encoder._open = false;
       return { _native: command_buffer, _batched: false };
     },
@@ -722,7 +719,9 @@ function create_browser_backend({ native_gpu, canvasBackend }) {
 function create_browser_runtime_internal(options = {}) {
   const native_gpu = resolve_native_gpu(options, 'createBrowserRuntime', { required: false });
   const canvasBackend = resolve_canvas_backend(options);
-  const backend = create_browser_backend({ native_gpu, canvasBackend });
+  const backend = create_browser_backend({
+    native_gpu, canvasBackend, commandRecording: options.commandRecording === true,
+  });
   const encoderClasses = createEncoderClasses(backend);
   const fullClasses = createFullSurfaceClasses({ globals, backend, encoderClasses });
   Object.assign(fullClasses, encoderClasses);
@@ -740,6 +739,7 @@ function create_browser_runtime_internal(options = {}) {
     canvasBackend,
     classes,
     gpu: wrapped_gpu,
+    getCommandRecording: capturedWebGpuCommands,
     createCanvasContext(canvas) {
       return new classes.DoeGPUCanvasContext(canvas);
     },

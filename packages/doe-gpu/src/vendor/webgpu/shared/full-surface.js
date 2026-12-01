@@ -1,4 +1,5 @@
 import { NATIVE_ERROR_FILTERS as ERROR_FILTER_MAP } from './provider-error-scopes.js';
+import { observeDeviceCommandEncoder } from './command-replay-webgpu.js';
 import {
   UINT32_MAX,
   failValidation,
@@ -2434,7 +2435,7 @@ function createFullSurfaceClasses({
           return null;
         }
         rbe.label = bundleDescriptor.label ?? '';
-        return rbe;
+        return observeDeviceCommandEncoder(this, rbe, 'bundle', bundleDescriptor);
       }, () => {
         const rbe = markInvalid(new encoderClasses.DoeGPURenderBundleEncoder(null, this), labelOf(descriptor));
         rbe._invalidMessage = `${path}: the render bundle encoder is invalid because its creation failed validation`;
@@ -2478,7 +2479,7 @@ function createFullSurfaceClasses({
       }
       const encoder = backend.deviceCreateCommandEncoder(this, descriptor, classes);
       encoder.label = descriptor?.label ?? '';
-      return encoder;
+      return observeDeviceCommandEncoder(this, encoder, 'command', descriptor);
     }
 
     importExternalTexture(descriptor) {

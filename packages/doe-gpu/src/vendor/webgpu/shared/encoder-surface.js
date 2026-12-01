@@ -1062,7 +1062,8 @@ function createEncoderClasses(backend) {
   // at most one error, and the result is a command buffer (invalid on error).
   function finishRecordedCommands(encoder, descriptor) {
     const device = encoder._device;
-    const { result: state, errors } = collectDeviceErrors(device, () => backend.commandEncoderFinish(encoder));
+    const { result: state, errors } = collectDeviceErrors(device, () =>
+      backend.commandEncoderFinish(encoder, descriptor));
     reportFinishError(device, errors, encoder._invalidMessage);
     if (encoder._invalidMessage == null && errors.length === 0) {
       const cmdBuf = new classes.DoeGPUCommandBuffer(state, device);

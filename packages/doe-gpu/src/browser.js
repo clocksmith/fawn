@@ -20,6 +20,10 @@ import {
   createBrowserSurfaceClasses,
   createNativeBrowserCanvasBackend,
 } from './vendor/webgpu/browser.js';
+import {
+  capturedWebGpuCommands, enableWebGpuCommandRecording, replayWebGpuCommandRecording,
+} from './vendor/webgpu/shared/command-replay-webgpu.js';
+import { createFawnCommandBackend } from './vendor/webgpu/fawn-native.js';
 import { createDoeNamespace } from './vendor/doe-namespace.js';
 
 const BROWSER_RUNTIME_IDENTITY_VERSION = 1;
@@ -67,6 +71,10 @@ export function createBrowserRuntimeIdentity(options = {}) {
 
 export {
   createBrowserRuntime,
+  capturedWebGpuCommands,
+  enableWebGpuCommandRecording,
+  replayWebGpuCommandRecording,
+  createFawnCommandBackend,
   create,
   createInstance,
   setupGlobals,
@@ -89,6 +97,10 @@ export { createDoeNamespace } from './vendor/doe-namespace.js';
 
 export default {
   createBrowserRuntime,
+  capturedWebGpuCommands,
+  enableWebGpuCommandRecording,
+  replayWebGpuCommandRecording,
+  createFawnCommandBackend,
   create,
   createInstance,
   setupGlobals,

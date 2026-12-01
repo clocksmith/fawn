@@ -546,6 +546,36 @@ workload, hardware, timing, oracle, and claim state in the referenced artifacts.
 `doe-gpu/browser` forwards to the browser's existing WebGPU implementation.
 Importing it does not install Doe's native runtime or replace `navigator.gpu`.
 
+### WebGPU command recording and replay
+
+Use `createBrowserRuntime({ commandRecording: true })` for a browser wrapper
+that captures command and render bundle encoders. For an existing Doe WebGPU
+device in Node or Bun, call `enableWebGpuCommandRecording(device)` before
+creating the encoder. The encoder still makes its normal provider calls at
+the normal time, including validation under active error scopes.
+
+`capturedWebGpuCommands(finished)` returns the sealed recording, including
+pass order, descriptor values, and resource references. It returns
+`undefined` for an uncaptured or invalid encoder. Byte-addressed immediates
+and descriptors with accessors stay on the regular encoding path. Submitting
+the original command buffer still consumes it once.
+
+`replayWebGpuCommandRecording(device, recording)` materializes a fresh
+command buffer or render bundle. Use the same wrapped device to retain its
+resource bindings, or supply a third argument that resolves each referenced
+resource on the destination device. Queue uploads and submission order remain
+the caller's responsibility. A recording holds references to resources but
+does not extend their usable lifetime after explicit destruction.
+
+`createFawnCommandBackend(device, bridge)` is the opt-in transport for a
+native bridge that advertises batch version 1. The codec accepts compute
+passes, buffer copies, and buffer clears, using device-scoped IDs assigned by
+the bridge. It rejects unsupported commands before submission. The bridge
+must synchronously enqueue the packet on the supplied device and return its
+completion promise. The adapter requires a caller-supplied compiled bridge.
+
+### Compute programs in browsers
+
 `doe-gpu/compute-program/browser` uses the fixed-shape buffer descriptor and
 ordered plan from `doe-gpu/compute-program`. Its `planComputeProgram(descriptor)`
 returns an immutable plan and conservative storage-buffer dependencies. Plan
