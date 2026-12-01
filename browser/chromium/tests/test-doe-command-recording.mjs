@@ -9,6 +9,7 @@ import { forcedRuntimeArgs } from '../scripts/browser-runtime-selector.mjs';
 const source = fileURLToPath(new URL('../../../packages/doe-gpu/', import.meta.url));
 const baselineOnly = process.argv.includes('--baseline-only');
 const nativeBatch = process.argv.includes('--native-fawn-command-batch');
+const dawnWithFeature = process.argv.includes('--dawn-with-fawn-feature');
 const executablePath = process.env.FAWN_COMMAND_TEST_BROWSER;
 const doeLibrary = process.env.FAWN_COMMAND_TEST_DOE_LIBRARY;
 const headless = process.env.FAWN_COMMAND_TEST_HEADLESS === '1';
@@ -16,13 +17,16 @@ const expectedBatchVersion = Number(process.env.FAWN_COMMAND_TEST_EXPECTED_BATCH
 assert([1, 2].includes(expectedBatchVersion), 'Expected native batch version must be 1 or 2.');
 assert(!nativeBatch || (executablePath && !baselineOnly),
   'Native batch testing requires a patched Fawn executable and recording.');
+assert(!dawnWithFeature || (executablePath && !nativeBatch),
+  'Dawn feature isolation requires a patched Fawn executable in Dawn mode.');
+const args = [];
+if (dawnWithFeature) args.push(...forcedRuntimeArgs('dawn'));
+if (nativeBatch) args.push(...(doeLibrary
+  ? forcedRuntimeArgs('doe', doeLibrary) : ['--use-webgpu-runtime=doe']));
+if (nativeBatch || dawnWithFeature) args.push('--enable-blink-features=FawnCommandBatch');
 const launch = {
   ...(executablePath ? { executablePath } : { channel: 'chrome' }),
-  headless, chromiumSandbox: true,
-  ...(nativeBatch ? { args: [
-    ...(doeLibrary ? forcedRuntimeArgs('doe', doeLibrary) : ['--use-webgpu-runtime=doe']),
-    '--enable-blink-features=FawnCommandBatch',
-  ] } : {}),
+  headless, args, chromiumSandbox: true,
   ignoreDefaultArgs: ['--enable-unsafe-swiftshader'],
 };
 const browser = await chromium.launch(launch);
@@ -42,6 +46,18 @@ try {
     return route.fulfill({ body: await readFile(file), contentType });
   });
   await page.goto('http://127.0.0.1/');
+  if (dawnWithFeature) {
+    const versions = await page.evaluate(async () => {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (!adapter || adapter.info.isFallbackAdapter) throw Error('Hardware WebGPU required');
+      const device = await adapter.requestDevice();
+      try {
+        const { queue } = device;
+        return [queue.fawnCommandBatchVersion, queue.fawnTextureCheckpointVersion];
+      } finally { device.destroy(); }
+    });
+    assert.deepEqual(versions, [0, 0], 'Dawn must decline the compiled Doe-only features');
+  }
   const evaluate = commandRecording => page.evaluate(async ({ commandRecording, nativeBatch }) => {
     const { createBrowserRuntime, createFawnCommandBackend } = await import('/src/browser.js');
     const adapter = await navigator.gpu.requestAdapter();
@@ -212,16 +228,19 @@ try {
               const queryResult = buffer(8, usage.QUERY_RESOLVE | usage.COPY_SRC);
               const queryReadback = buffer(8, usage.COPY_DST | usage.MAP_READ);
               const bundled = device.createCommandEncoder();
+              bundled.pushDebugGroup('bundle readback');
               const bundledPass = bundled.beginRenderPass({ occlusionQuerySet: occlusion,
                 colorAttachments: [{ view: texture.createView(), loadOp: 'clear',
                   storeOp: 'store', clearValue: [0, 1, 1, 1] }] });
               bundledPass.beginOcclusionQuery(0);
+              bundledPass.insertDebugMarker('sample draw');
               bundledPass.executeBundles([bundle]);
               bundledPass.endOcclusionQuery();
               bundledPass.end();
               bundled.resolveQuerySet(occlusion, 0, 1, queryResult, 0);
               bundled.copyBufferToBuffer(queryResult, 0, queryReadback, 0, 8);
               bundled.copyTextureToBuffer({ texture }, { buffer: image, bytesPerRow: 256 }, [1, 1]);
+              bundled.popDebugGroup();
               await nativeCommands.submit(runtime.getCommandRecording(bundled.finish()));
               direct.bundledPixel = await read(image);
               direct.occlusionSamples = await read(queryReadback);

@@ -6,11 +6,15 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createCommandRecording } from '../../../packages/doe-gpu/src/vendor/webgpu/shared/command-recording.js';
-import { encodeCommandBatch } from '../../../packages/doe-gpu/src/vendor/webgpu/shared/command-batch-wire.js';
+import {
+  COMMAND_BATCH_VERSION_EXTENDED, encodeCommandBatch,
+} from '../../../packages/doe-gpu/src/vendor/webgpu/shared/command-batch-wire.js';
 
-const [, , sourcePath, buildPath, doePath] = process.argv;
+const [, , sourcePath, buildPath, doePath, ...options] = process.argv;
 assert(sourcePath && buildPath && doePath && process.platform === 'linux',
   'Pass CHROMIUM_SOURCE CHROMIUM_COMPONENT_BUILD DOE_LIBRARY on Linux.');
+assert(options.every(option => option === '--checkpoint-transport'), 'Unknown test option.');
+const checkpoint = options.includes('--checkpoint-transport');
 const source = realpathSync(sourcePath);
 const build = realpathSync(buildPath);
 const doe = realpathSync(doePath);
@@ -23,7 +27,8 @@ const recording = createCommandRecording('command', { label: 'wire-readback' });
 recording.append(0, 'clearBuffer', [input, 12]);
 recording.append(0, 'copyBufferToBuffer', [input, readback]);
 const resources = new Map([[input, 1], [readback, 2]]);
-const packet = encodeCommandBatch(recording.seal(), resource => resources.get(resource));
+const packet = encodeCommandBatch(recording.seal(), resource => resources.get(resource),
+  checkpoint ? { version: COMMAND_BATCH_VERSION_EXTENDED } : undefined);
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { stdio: 'inherit', ...options });
@@ -39,6 +44,7 @@ try {
   run(join(source, 'third_party/llvm-build/Release+Asserts/bin/clang++'), [
     '-std=c++23', '-fno-rtti', '-nostdinc++', '-nostdlib++',
     '-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE',
+    ...(checkpoint ? ['-DFAWN_TEST_CHECKPOINT_TRANSPORT'] : []),
     '-isystem', join(source, 'third_party/libc++/src/include'),
     '-isystem', join(source, 'third_party/libc++abi/src/include'),
     '-I', join(source, 'buildtools/third_party/libc++'),

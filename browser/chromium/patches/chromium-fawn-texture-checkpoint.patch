@@ -103,16 +103,16 @@ index 704a88a..39efdc2 100644
    wire_server_->InjectInstance(dawn_instance_->Get(), {1, 0});
 
 diff --git a/third_party/blink/renderer/modules/webgpu/gpu_queue.cc b/third_party/blink/renderer/modules/webgpu/gpu_queue.cc
-index b94625a..e0fb0a5 100644
+index 05db211..7b62be2 100644
 --- a/third_party/blink/renderer/modules/webgpu/gpu_queue.cc
 +++ b/third_party/blink/renderer/modules/webgpu/gpu_queue.cc
-@@ -166,6 +166,61 @@ ScriptPromise<IDLUndefined> GPUQueue::onSubmittedWorkDone(
-   return promise;
+@@ -170,6 +170,61 @@ uint32_t GPUQueue::fawnCommandBatchVersion() const {
+   return device_->adapter()->backendType() == wgpu::BackendType::WebGPU ? 2 : 0;
  }
 
 +uint32_t GPUQueue::fawnTextureCheckpointVersion() const {
 +#if BUILDFLAG(IS_MAC)
-+  return 1;
++  return fawnCommandBatchVersion() ? 1 : 0;
 +#else
 +  return 0;
 +#endif
@@ -169,7 +169,7 @@ index b94625a..e0fb0a5 100644
      ScriptState* script_state,
      DOMArrayBuffer* packet,
 diff --git a/third_party/blink/renderer/modules/webgpu/gpu_queue.h b/third_party/blink/renderer/modules/webgpu/gpu_queue.h
-index ec1df71..50da58e 100644
+index 7d12db1..273ec62 100644
 --- a/third_party/blink/renderer/modules/webgpu/gpu_queue.h
 +++ b/third_party/blink/renderer/modules/webgpu/gpu_queue.h
 @@ -24,6 +24,7 @@ class GPUCommandBuffer;
@@ -183,7 +183,7 @@ index ec1df71..50da58e 100644
 @@ -47,6 +48,13 @@ class GPUQueue : public DawnObject<wgpu::Queue> {
                const HeapVector<Member<GPUCommandBuffer>>& buffers);
    ScriptPromise<IDLUndefined> onSubmittedWorkDone(ScriptState* script_state);
-   uint32_t fawnCommandBatchVersion() const { return 2; }
+   uint32_t fawnCommandBatchVersion() const;
 +  uint32_t fawnTextureCheckpointVersion() const;
 +  ScriptPromise<IDLUndefined> fawnTextureCheckpoint(
 +      ScriptState* script_state,

@@ -206,7 +206,7 @@ index 70741c1..5669bc1 100644
    "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpubuffer_gpubufferbinding_gpuexternaltexture_gpusampler_gputexture_gputextureview.h",
    "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gputexture_gputextureview.cc",
 diff --git a/third_party/blink/renderer/modules/webgpu/gpu_queue.cc b/third_party/blink/renderer/modules/webgpu/gpu_queue.cc
-index 76017b7..b94625a 100644
+index 76017b7..05db211 100644
 --- a/third_party/blink/renderer/modules/webgpu/gpu_queue.cc
 +++ b/third_party/blink/renderer/modules/webgpu/gpu_queue.cc
 @@ -20,6 +20,7 @@
@@ -234,16 +234,25 @@ index 76017b7..b94625a 100644
  #include "third_party/blink/renderer/modules/webgpu/texture_utils.h"
  #include "third_party/blink/renderer/platform/graphics/gpu/webgpu_callback.h"
  #include "third_party/blink/renderer/platform/graphics/gpu/webgpu_mailbox_texture.h"
-@@ -159,6 +166,82 @@ ScriptPromise<IDLUndefined> GPUQueue::onSubmittedWorkDone(
+@@ -159,6 +166,91 @@ ScriptPromise<IDLUndefined> GPUQueue::onSubmittedWorkDone(
    return promise;
  }
 
++uint32_t GPUQueue::fawnCommandBatchVersion() const {
++  return device_->adapter()->backendType() == wgpu::BackendType::WebGPU ? 2 : 0;
++}
++
 +ScriptPromise<IDLUndefined> GPUQueue::fawnSubmitCommandBatch(
 +    ScriptState* script_state,
 +    DOMArrayBuffer* packet,
 +    const HeapVector<Member<V8UnionGPUBindGroupOrGPUBufferOrGPUComputePipelineOrGPUQuerySetOrGPURenderBundleOrGPURenderPipelineOrGPUTextureOrGPUTextureView>>&
 +        resources,
 +    ExceptionState& exception_state) {
++  if (!fawnCommandBatchVersion()) {
++    exception_state.ThrowDOMException(DOMExceptionCode::kNotSupportedError,
++                                     "Fawn command batches are unavailable.");
++    return {};
++  }
 +  constexpr size_t kMaxPacketBytes = 1u << 20;
 +  constexpr size_t kMaxResources = 8192;
 +  if (packet->IsDetached() || packet->ByteSpan().empty() ||
@@ -318,7 +327,7 @@ index 76017b7..b94625a 100644
                             GPUBuffer* buffer,
                             uint64_t buffer_offset,
 diff --git a/third_party/blink/renderer/modules/webgpu/gpu_queue.h b/third_party/blink/renderer/modules/webgpu/gpu_queue.h
-index c8e9126..ec1df71 100644
+index c8e9126..7d12db1 100644
 --- a/third_party/blink/renderer/modules/webgpu/gpu_queue.h
 +++ b/third_party/blink/renderer/modules/webgpu/gpu_queue.h
 @@ -31,6 +31,7 @@ class ScriptState;
@@ -333,7 +342,7 @@ index c8e9126..ec1df71 100644
    void submit(ScriptState* script_state,
                const HeapVector<Member<GPUCommandBuffer>>& buffers);
    ScriptPromise<IDLUndefined> onSubmittedWorkDone(ScriptState* script_state);
-+  uint32_t fawnCommandBatchVersion() const { return 2; }
++  uint32_t fawnCommandBatchVersion() const;
 +  ScriptPromise<IDLUndefined> fawnSubmitCommandBatch(
 +      ScriptState* script_state,
 +      DOMArrayBuffer* packet,
