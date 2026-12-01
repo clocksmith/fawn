@@ -91,6 +91,7 @@ for (const change of [
 const canonical = readFileSync(new URL('../../../../config/compute-program.schema.json', import.meta.url), 'utf8');
 const shipped = readFileSync(new URL('../../assets/compute-program.schema.json', import.meta.url), 'utf8');
 assert.equal(canonical, shipped);
+const schema = JSON.parse(shipped);
 const incompatibleDevice = {};
 registerNativeProgramProvider(incompatibleDevice, { contractVersion: 0 });
 for (const execution of ['native-recorded', 'webgpu']) {
@@ -130,10 +131,10 @@ const reference = outputReference(source, retained, {
 const inputDeclarations = [{ id: 'a', size: 4, lifetime: 'program' }, { id: 'b', size: 4 }];
 const entries = new Map([['a', {}], ['b', {}]]);
 assert.throws(() => inputBatch(target, inputDeclarations, entries,
-  { a: reference, b: new Uint32Array(2) }), { code: 'DOE_PROGRAM_INPUT' });
+  { a: reference, b: new Uint32Array(2) }, schema), { code: 'DOE_PROGRAM_INPUT' });
 assert.equal(source.readers, 0);
 assert.equal(retained.refs, 1);
-const batch = inputBatch(target, inputDeclarations, entries, { a: reference, b: new Uint32Array([7]) });
+const batch = inputBatch(target, inputDeclarations, entries, { a: reference, b: new Uint32Array([7]) }, schema);
 assert.equal(source.readers, 1);
 assert.equal(retained.refs, 2);
 batch.release();
@@ -141,10 +142,10 @@ batch.release();
 assert.equal(retained.refs, 1);
 assert.equal(source.readers, 0);
 assert.throws(() => inputBatch({ device: {} }, inputDeclarations, entries,
-  { a: reference, b: new Uint32Array([7]) }), { code: 'DOE_PROGRAM_INPUT' });
+  { a: reference, b: new Uint32Array([7]) }, schema), { code: 'DOE_PROGRAM_INPUT' });
 retained.generation += 1;
 assert.throws(() => inputBatch(target, inputDeclarations, entries,
-  { a: reference, b: new Uint32Array([7]) }), { code: 'DOE_PROGRAM_INPUT' });
+  { a: reference, b: new Uint32Array([7]) }, schema), { code: 'DOE_PROGRAM_INPUT' });
 console.log('ok: resident schema migration, partial-input lease rollback, foreign device and stale generation');
 
 const strictDescriptor = structuredClone(residentDescriptor);
@@ -165,17 +166,17 @@ const sameLayoutEdit = structuredClone(strictDescriptor);
 sameLayoutEdit.buffers[0].stateFormat = 'counter-f32-v1';
 const nextIdentity = validateComputeProgram(sameLayoutEdit);
 const updateOwner = {};
-const assessment = assessUpdate(strictIdentity, nextIdentity, updateOwner, 0);
+const assessment = assessUpdate(strictIdentity, nextIdentity, updateOwner, 0, schema);
 assert.equal(assessment.requiresReset, true);
 assert.equal(assessment.retained.length, 0);
 assert.deepEqual(assessment.replaced, [{
   before: strictIdentity.descriptor.buffers[0], after: nextIdentity.descriptor.buffers[0],
 }]);
 assert(Object.isFrozen(assessment.replaced[0].after));
-assert.throws(() => authorizeUpdate(strictIdentity, nextIdentity, updateOwner, 0, {}),
+assert.throws(() => authorizeUpdate(strictIdentity, nextIdentity, updateOwner, 0, {}, schema),
   { code: 'DOE_PROGRAM_RESET_REQUIRED' });
 assert.equal(authorizeUpdate(strictIdentity, nextIdentity, updateOwner, 0,
-  { assessment, reset: 'approve' }), assessment);
+  { assessment, reset: 'approve' }, schema), assessment);
 for (const [owner, revision, edit, token] of [
   [{}, 0, nextIdentity, assessment],
   [updateOwner, 1, nextIdentity, assessment],
@@ -183,15 +184,15 @@ for (const [owner, revision, edit, token] of [
   [updateOwner, 0, nextIdentity, structuredClone(assessment)],
 ]) {
   assert.throws(() => authorizeUpdate(strictIdentity, edit, owner, revision,
-    { assessment: token, reset: 'approve' }), { code: 'DOE_PROGRAM_STALE_ASSESSMENT' });
+    { assessment: token, reset: 'approve' }, schema), { code: 'DOE_PROGRAM_STALE_ASSESSMENT' });
 }
 assert.throws(() => authorizeUpdate(strictIdentity, nextIdentity, updateOwner, 0,
-  { reset: 'approve' }), { code: 'DOE_PROGRAM_STALE_ASSESSMENT' });
+  { reset: 'approve' }, schema), { code: 'DOE_PROGRAM_STALE_ASSESSMENT' });
 assert.throws(() => authorizeUpdate(strictIdentity, nextIdentity, updateOwner, 0,
-  { approval: true }), { code: 'DOE_PROGRAM_INVALID' });
-const unchangedAssessment = assessUpdate(strictIdentity, strictIdentity, updateOwner, 0);
+  { approval: true }, schema), { code: 'DOE_PROGRAM_INVALID' });
+const unchangedAssessment = assessUpdate(strictIdentity, strictIdentity, updateOwner, 0, schema);
 assert.equal(unchangedAssessment.requiresReset, false);
 assert.deepEqual(unchangedAssessment.retained, strictIdentity.descriptor.buffers);
 assert.equal(authorizeUpdate(validated, validateComputeProgram({ ...descriptor, id: 'legacyEdit' }),
-  updateOwner, 0, {}).requiresReset, false);
+  updateOwner, 0, {}, schema).requiresReset, false);
 console.log('ok: strict state formats and exact-edit approvals reject stale, cloned and foreign authority');

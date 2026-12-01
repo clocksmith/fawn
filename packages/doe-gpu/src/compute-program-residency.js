@@ -1,12 +1,11 @@
 // Private GPU output leases and immutable input provenance for prepared programs.
 import { programError } from './compute-program-contract.js';
-import { hashBytes, PROGRAM_SCHEMA } from './compute-program-platform-node.js';
 import { releaseOwnedResource } from './vendor/webgpu/shared/resource-lifecycle.js';
 
 const OUTPUTS = new WeakMap();
-const DEFAULT_LIFETIME = PROGRAM_SCHEMA.$defs.buffer.properties.lifetime.default;
-
-function lifetime(buffer) { return buffer.lifetime ?? DEFAULT_LIFETIME; }
+function lifetime(buffer, schema) {
+  return buffer.lifetime ?? schema.$defs.buffer.properties.lifetime.default;
+}
 
 function snapshot(value, path, size) {
   if (!ArrayBuffer.isView(value) && !(value instanceof ArrayBuffer)) {
@@ -32,7 +31,7 @@ function releaseEntry(entry) {
   if (entry.refs === 0) releaseOwnedResource(entry.value);
 }
 
-function inputBatch(owner, declarations, entries, values) {
+function inputBatch(owner, declarations, entries, values, schema) {
   if (!values || typeof values !== 'object' || Array.isArray(values)
       || Object.keys(values).some((id) => !declarations.some((buffer) => buffer.id === id))) {
     throw programError('DOE_PROGRAM_INPUT', 'inputs', 'declared input identifiers', 'invalid or extra inputs');
@@ -49,7 +48,7 @@ function inputBatch(owner, declarations, entries, values) {
     for (const input of declarations) {
       const entry = entries.get(input.id);
       if (!Object.hasOwn(values, input.id)) {
-        if (lifetime(input) !== 'program' || !entry.inputOrigin) {
+        if (lifetime(input, schema) !== 'program' || !entry.inputOrigin) {
           throw programError('DOE_PROGRAM_INPUT', `inputs.${input.id}`, 'initial value or initialized resident input', 'missing');
         }
         origins[input.id] = entry.inputOrigin;
@@ -74,14 +73,27 @@ function inputBatch(owner, declarations, entries, values) {
         hashes[input.id] = null;
       } else {
         const bytes = snapshot(value, `inputs.${input.id}`, input.size);
-        const hash = hashBytes(bytes);
-        const origin = Object.freeze({ kind: 'host', hash });
-        updates.push({ id: input.id, entry, bytes, size: input.size, origin, hash });
-        origins[input.id] = origin;
-        hashes[input.id] = hash;
+        updates.push({ id: input.id, entry, bytes, size: input.size });
       }
     }
-    return { updates, origins, hashes, release };
+    function identifyHostInputs(hashBytes) {
+      const pending = [];
+      for (const update of updates) {
+        if (!update.bytes) continue;
+        const save = (hash) => {
+          const origin = Object.freeze({ kind: 'host', hash });
+          update.hash = hash;
+          update.origin = origin;
+          hashes[update.id] = hash;
+          origins[update.id] = origin;
+        };
+        const hash = hashBytes(update.bytes);
+        if (hash instanceof Promise) pending.push(hash.then(save));
+        else save(hash);
+      }
+      if (pending.length) return Promise.all(pending);
+    }
+    return { updates, origins, hashes, identifyHostInputs, release };
   } catch (error) { release(); throw error; }
 }
 
