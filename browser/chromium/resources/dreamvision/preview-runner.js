@@ -137,7 +137,7 @@ const createDreamvisionRunner = ({ device, trial, score, state }) => {
     apply(index) {
       return run(async signal => {
         const result = review?.results[index];
-        if (!result?.passed) throw new Error('This Dreamvision preview cannot be applied.');
+        if (!result) throw new Error('This Dreamvision preview cannot be applied.');
         const next = await validatedApply(async () => {
           await state.restore(review.checkpoint, candidate);
           signal.throwIfAborted();

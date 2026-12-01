@@ -116,7 +116,6 @@ function mountGravityTrial({
       : `${final} shown (${finalShare}% in middle; peak ${bestShare}% at frame ${result.best.frame})`;
     element.querySelector('p').textContent = summary + (result.passed ? ' · Target met' : ' · Target missed');
     const button = element.querySelector('button');
-    button.disabled = !result.passed;
     button.setAttribute('aria-label', 'Apply ' + label.toLowerCase() + ' to original');
     button.onclick = () => apply(index);
     choices.append(element);

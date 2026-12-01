@@ -68,7 +68,7 @@ try {
   assert.equal(await read(), start);
   await button('Resume original').click();
   assert.deepEqual(await run(), previews);
-  // Applying an eligible preview must reproduce all six frames and match the preview card exactly.
+  // Applying a preview must reproduce all six frames and match the preview card exactly.
   const applyCard = page.locator('#choices figure').filter({ has: page.locator('button:enabled') }).first();
   const selectedPreview = await applyCard.locator('canvas').evaluate(c => c.toDataURL());
   await applyCard.locator('button:enabled').click();
@@ -107,12 +107,23 @@ try {
       await scene.selectOption('dreamvision');
       await page.locator('#dream-status').filter({ hasText: 'Ready.' }).waitFor();
       assert.equal(page.url(), cycleUrl);
+      // Three strokes near the top leave both gravity previews below the scoring target.
+      const dreamCanvas = page.locator('#dream-canvas');
+      const box = await dreamCanvas.boundingBox();
+      for (const heightFraction of [0.08, 0.10, 0.12]) {
+        const y = box.y + box.height * heightFraction;
+        await page.mouse.move(box.x + box.width * 0.15, y);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width * 0.85, y, { steps: 23 });
+        await page.mouse.up();
+      }
       await button('Try gravity').click();
       const integratedChoices = page.locator('#dream-choices:not([hidden])');
       await integratedChoices.waitFor();
-      const integratedCard = integratedChoices.locator('figure').filter({
-        has: page.locator('button:enabled'),
-      }).first();
+      const missedTarget = integratedChoices.locator('figure').filter({ hasText: 'Target missed' });
+      assert.equal(await missedTarget.count(), 2);
+      assert.equal(await missedTarget.locator('button:enabled').count(), 2);
+      const integratedCard = missedTarget.first();
       const integratedPreview = await integratedCard.locator('canvas')
         .evaluate(canvas => canvas.toDataURL());
       await integratedCard.locator('button:enabled').click();

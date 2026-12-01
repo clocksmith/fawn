@@ -106,9 +106,9 @@ GPU resources stay in place while you explore. Choose **Cycle** or another
 scene to return to the same Cycle drawing. DreamVision is a manual selection.
 
 Draw into the seeded scene or use it as supplied. Both previews run 60 fixed steps from
-the same captured simulation state. The page offers Apply for settings
-that put at least 25% of visible light in the middle band while retaining at
-least 70% of the starting light at a sampled frame. Apply reruns the setting on
+the same captured simulation state. Both previews can be applied. The score shows
+whether a sampled frame put at least 25% of visible light in the middle band
+while retaining at least 70% of the starting light. Apply reruns the setting on
 an isolated candidate and compares all six sampled frames before replacing the
 original. Reset restores the seed.
 
