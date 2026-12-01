@@ -61,8 +61,16 @@ browser/chromium/scripts/apply-metal-checkpoint-patch.sh --check /absolute/chrom
 browser/chromium/scripts/apply-metal-checkpoint-patch.sh /absolute/chromium/src
 ```
 
-This stages the native Dawn seam. A device-scoped browser command must still
-expose capture, restore, and release before DreamVision can use it.
+After staging the runtime and command-batch patches in a fresh checkout, use
+`--browser-wire` on both commands above to stage the Metal adoption code and
+the browser transport together. The device-scoped transport is exposed by the
+experimental `FawnCommandBatch` Blink feature on macOS and uses forced Doe.
+Run the DreamVision acceptance check on the linked browser and packaged assets:
+
+```sh
+node browser/chromium/tests/test-dreamvision.mjs \
+  /absolute/Fawn /absolute/packaged/resources --native-checkpoint
+```
 
 `chromium-doe-runtime.patch` carries explicit provider switches to the GPU
 process, selects the external WebGPU backend for page requests, and preloads the
