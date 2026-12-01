@@ -15,6 +15,7 @@ population; scenes change the forces and appearance of that material.
 | Mark geometry, boundary field and formation response | `fawn-formation.js` |
 | Shared control and focus styling for the start page and Dreamvision | `fawn-ui.css` |
 | Frame submission, page lifecycle, controls and completed-frame meter | `fawn-cycle.js` |
+| DreamVision scene mounting and export | `fawn-dreamvision.js` |
 | GPU transfer kernels | `fawn-cycle-transfers.js` |
 
 The sequence is Flows (8-second hold, 6-second blend), Magnets (8 + 4), then
@@ -99,8 +100,12 @@ its shader dependencies. Benchmark fixtures are excluded from product packaging.
 
 ## Interactive Dreamvision trial
 
-Choose **Try Dreamvision** on CanvasContext or the packaged browser start page. Draw into
-the seeded scene or use it as supplied. Both previews run 60 fixed steps from
+Choose **Scene → DreamVision**, then choose **Try gravity**. DreamVision
+occupies the canvas area and has its own WebGPU device. The Cycle clock and its
+GPU resources stay in place while you explore. Choose **Cycle** or another
+scene to return to the same Cycle drawing. DreamVision is a manual selection.
+
+Draw into the seeded scene or use it as supplied. Both previews run 60 fixed steps from
 the same captured simulation state. The page offers Apply for settings
 that put at least 25% of visible light in the middle band while retaining at
 least 70% of the starting light at a sampled frame. Apply reruns the setting on
@@ -114,5 +119,17 @@ and the separately instrumented Dreamvision benchmark have their own tests.
 The product package needs no server, runtime downloads, or debugger.
 See the [browser resource style](STYLE.md) for the runner, state adapter and
 packaging boundaries.
+
+To qualify the standard WebGPU copy baseline on an installed copy of Chrome:
+
+```sh
+node browser/chromium/scripts/qualify-dreamvision-copies.mjs /tmp/dreamvision-copies.json
+```
+
+The check alternates the full and selective policies, verifies the same six
+sampled frames per preview, and records copy sizes from the submitted extents.
+It reports renderer and pipeline creation separately from the warm preview.
+The driver cache is uninstrumented. The test uses sandboxed Chrome and requires
+a hardware adapter. The result describes the tested Chrome run.
 To refresh the vendored renderer, run `dreamvision/vendor/build.py` with the
 pinned upstream source tarball and the path to esbuild 0.28.2.
