@@ -3,13 +3,13 @@ const SETTLE_DELAY_MS = 600;
 const GUIDE_FADE_MS = 1850;
 const STROKE_WIDTH = 9;
 
-export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold, onModeChange }) {
+export function createDrawingMode(view, { apply, schedule, isPaused, onModeChange }) {
   const element = id => document.getElementById(id);
   const pad = element('sketch'), ink = pad.getContext('2d');
   const move = element('move'), draw = element('draw'), undo = element('undo-sketch'), clear = element('clear-sketch');
-  const form = element('form-sketch'), restart = element('restart'), exports = element('drawing-export');
+  const edits = element('drawing-edits'), restart = element('restart'), exports = element('drawing-export');
   const restore = element('restore-fawn'), still = element('still'), video = element('video');
-  const status = element('export-status'), scene = element('drawing-scene');
+  const status = element('export-status');
   const committed = pad.cloneNode(false), committedInk = committed.getContext('2d');
   let strokes = [], committedStrokes = [], saved = null, editing = false, pointer = null;
   let settleTimer, fadeTimer, dirty = false, snapshot = false, recorder = null;
@@ -24,8 +24,7 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
       button.setAttribute('aria-pressed', String(selected));
     }
     restart.hidden = editing || Boolean(saved);
-    form.hidden = undo.hidden = clear.hidden = !editing;
-    form.disabled = !dirty;
+    edits.hidden = !editing;
     undo.disabled = !strokes.length;
     clear.disabled = !strokes.length && !saved;
     restore.hidden = editing || !saved;
@@ -59,6 +58,11 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
     pad.classList.remove('settled');
     pad.hidden = false;
   }
+  function resumeGuide() {
+    if (!saved || dirty || pad.hidden || pad.classList.contains('settled')) return;
+    pad.classList.add('settled');
+    fadeTimer = setTimeout(hideGuide, GUIDE_FADE_MS);
+  }
   function redraw() {
     ink.clearRect(0, 0, pad.width, pad.height);
     for (const stroke of strokes) stroke.forEach((point, index) => drawSegment(stroke[index - 1], point));
@@ -81,10 +85,8 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
     committedInk.clearRect(0, 0, committed.width, committed.height);
     if (strokes.length) committedInk.drawImage(pad, 0, 0);
     saved = strokes.length ? committed : null;
-    if (saved && !pad.hidden) {
-      pad.classList.add('settled');
-      fadeTimer = setTimeout(hideGuide, GUIDE_FADE_MS);
-    } else hideGuide();
+    if (!saved) hideGuide();
+    else if (!isPaused()) resumeGuide();
     status.textContent = saved && video.disabled ? 'Animation recording is unavailable in this browser.' : '';
     updateControls();
     apply();
@@ -94,7 +96,6 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
     releasePointer();
     if (!next) commit();
     editing = next;
-    if (editing && !scene.value) scene.value = sceneToHold();
     updateControls();
     onModeChange();
   }
@@ -142,10 +143,6 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
   });
   move.onclick = () => setMode(false);
   draw.onclick = () => setMode(true);
-  form.onclick = () => {
-    releasePointer();
-    commit();
-  };
   undo.onclick = () => {
     releasePointer();
     strokes.pop();
@@ -155,11 +152,6 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
     commit();
   };
   clear.onclick = restore.onclick = restoreFawn;
-  scene.addEventListener('change', () => {
-    updateControls();
-    schedule();
-  });
-
   function download(blob, name) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -232,5 +224,5 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
     video.disabled = !canRecord;
   }
   return { artwork: () => saved || document.querySelector('.brand-logo'), enableExports,
-    active: () => Boolean(saved), editing: () => editing, scene: () => scene.value, stop, afterDraw };
+    active: () => Boolean(saved), editing: () => editing, resumeGuide, stop, afterDraw };
 }

@@ -52,12 +52,12 @@ repel in Particles or drag to sweep. Settings offers half, standard and double
 hand force independently of the particle count.
 Standalone demos retain their previous global interaction response.
 
-**Move** uses the scene's forces. **Draw** inks the same canvas immediately
-and holds the scene while its physics continues. After 600 ms without another
-stroke, the particles gather where you drew. **Form my drawing** and switching
-to **Move** apply pending strokes immediately. **Undo** and **Clear** edit the
-sketch. Escape discards pending strokes. Choose **Cycle** to resume scene
-transitions with the same sketch and particle population.
+**Move** uses the scene's forces. **Draw** inks the same canvas immediately.
+Scenes keep cycling in either mode. Choose a scene to hold it or choose
+**Pause** to stop the animation. After 600 ms without another stroke, the
+particles gather where you drew. Switching to **Move** applies pending strokes
+immediately. **Undo** and **Clear** edit the sketch. Escape discards pending
+strokes. Scene transitions keep the same sketch and particle population.
 
 The bottom toolbar keeps **Scene** and **Export** in fixed positions as drawing
 actions change. **Move**, **Draw**, **Pause**, and **Settings** share the bottom

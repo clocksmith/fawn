@@ -73,7 +73,7 @@ try {
   await click('draw');
   assert.equal(await page.locator('#draw').getAttribute('aria-pressed'), 'true');
   assert.equal(await page.locator('dialog:visible').count(), 0);
-  assert.equal(await page.locator('#drawing-scene').inputValue(), 'flow');
+  assert.equal(await page.locator('#drawing-scene').inputValue(), '');
 
   // Ink appears under the pointer, while the running solver ignores the uncommitted stroke.
   await page.mouse.move(144, 151);
@@ -121,7 +121,6 @@ try {
   assert.equal(await page.locator('#move').getAttribute('aria-pressed'), 'true');
   assert.deepEqual(await page.evaluate(() => lastTargets), settled.lastTargets);
   const cycleWrites = await page.evaluate(() => targetWrites);
-  await page.selectOption('#drawing-scene', '');
   for (const name of ['Flows → Magnets', 'Magnets', 'Magnets → Particles', 'Particles', 'Particles → Flows', 'Flows']) {
     await page.waitForFunction(label => {
       const failure = document.querySelector('#failure');
@@ -133,9 +132,14 @@ try {
     assert.equal(await page.evaluate(() => trailAllocations), before.trailAllocations);
     if (name === 'Flows → Magnets') {
       await click('draw');
-      assert.equal(await page.locator('#drawing-scene').inputValue(), 'wave');
+      assert.equal(await page.locator('#drawing-scene').inputValue(), '');
       assert.equal(await page.locator('#effect').textContent(), name, 'entering Draw does not cut off an active blend');
+      await page.mouse.move(260, 151);
+      await page.mouse.down();
     } else if (name === 'Magnets') {
+      assert.equal(await page.locator('#draw').getAttribute('aria-pressed'), 'true');
+      await page.locator('#view').press('Escape');
+      await page.mouse.up();
       await page.locator('#canvas-settings > summary').click();
       await page.selectOption('#steps-select', '4');
       await page.waitForFunction(() => lastFramePasses.waveSteps === 4);
@@ -144,8 +148,6 @@ try {
       });
       await page.selectOption('#steps-select', '1');
       await page.locator('#canvas-settings > summary').click();
-      await click('move');
-      await page.selectOption('#drawing-scene', '');
     } else if (name === 'Particles') {
       assert.equal(await page.evaluate(() => lastFramePasses.outputAttachments), 2);
     }
@@ -227,16 +229,29 @@ try {
   await click('draw');
   await click('clear-sketch');
   assert.equal(await page.locator('#drawing-export').isVisible(), true);
-  const beforeForm = await page.evaluate(() => targetWrites);
+  const beforeSettle = await page.evaluate(() => targetWrites);
   await page.mouse.click(260, 151);
-  await click('form-sketch');
-  assert.equal(await page.evaluate(() => targetWrites), beforeForm + 1);
+  await page.waitForFunction(previous => targetWrites > previous, beforeSettle);
+  assert.equal(await page.evaluate(() => targetWrites), beforeSettle + 1);
   await click('move');
   await click('restore-fawn');
   assert.equal(await page.locator('#drawing-export').isVisible(), true);
   await page.locator('#drawing-export > summary').click();
   assert.equal((await exported('still')).name, 'fawn.png');
   assert.equal(await page.evaluate(() => parcelAllocations), before.parcelAllocations);
+  await click('motion');
+  await click('draw');
+  const pausedWrites = await page.evaluate(() => targetWrites);
+  await page.mouse.click(260, 151);
+  await page.waitForFunction(previous => targetWrites > previous, pausedWrites);
+  assert.equal(await page.locator('#status').textContent(), 'Paused');
+  assert.equal(await page.locator('#sketch').evaluate(pad => pad.classList.contains('settled')), false);
+  await click('motion');
+  assert.equal(await page.locator('#sketch').getAttribute('class'), 'settled');
+  await page.selectOption('#drawing-scene', 'wave');
+  await click('move');
+  await click('draw');
+  assert.equal(await page.locator('#drawing-scene').inputValue(), 'wave');
   console.log('PASS: inline drawing, stable targets and allocations through a full cycle, paused PNG and moving video');
 } finally {
   await browser.close();
