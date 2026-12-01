@@ -36,7 +36,7 @@ try {
   await button('Resume').click();
   await button('Restart animation').click();
   const launch = page.getByRole('link', { name: 'Try Dreamvision' });
-  assert.equal(await page.getByText('Try two changes from the same drawing.', { exact: false }).isVisible(), true);
+  assert.equal(await launch.isVisible(), true);
   const launchStyle = await controlStyle(launch);
   assert.equal(launchStyle[2], '44px');
   await launch.click();

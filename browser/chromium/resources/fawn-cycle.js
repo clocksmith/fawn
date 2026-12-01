@@ -15,8 +15,9 @@ const motion = document.querySelector('#motion');
 const restart = document.querySelector('#restart');
 const forceSelect = document.querySelector('#force-select');
 const sceneLabel = document.querySelector('#effect');
+const sceneSelect = document.querySelector('#drawing-scene');
 const controls = [document.querySelector('#move'), document.querySelector('#draw'),
-  document.querySelector('#drawing-scene'), countSelect, stepsSelect, formationSelect, forceSelect, motion, restart];
+  sceneSelect, countSelect, stepsSelect, formationSelect, forceSelect, motion, restart];
 const graph = document.querySelector('#fps-graph'),
   graphContext = graph.getContext('2d');
 const clock = createCycleClock(),
@@ -49,10 +50,6 @@ const interaction = createCycleInteraction(canvas, {
 const { pointer, burst } = interaction;
 let formationBeforeDrawing;
 const drawing = createDrawingMode(canvas, {
-  sceneToHold() {
-    const { effect, next, transitioning } = clock.state();
-    return transitioning ? next : effect;
-  },
   onModeChange() {
     interaction.clear();
     showScene(clock.state());
@@ -73,7 +70,6 @@ const drawing = createDrawingMode(canvas, {
     interaction.clear();
     formation.retarget(drawing.active());
     gpu.retarget();
-    if (paused) toggleMotion();
     schedule();
   },
   schedule,
@@ -189,7 +185,7 @@ async function frame(now) {
       Math.min(CYCLE_POLICY.maxFrameS, Math.max(0, (now - lastTime) / 1000));
     const dt = Math.min(CYCLE_POLICY.maxDtS, elapsedDt);
     lastTime = now;
-    const cycle = clock.advance(elapsedDt, drawing.scene());
+    const cycle = clock.advance(elapsedDt, sceneSelect.value);
     const { weights } = cycle;
     const interacting = interaction.advance(elapsedDt, weights);
     if (cycle.completed) formation.retarget(drawing.active());
@@ -252,7 +248,10 @@ function toggleMotion() {
     interaction.clear();
     cancelAnimationFrame(raf);
     raf = 0;
-  } else schedule();
+  } else {
+    drawing.resumeGuide();
+    schedule();
+  }
 }
 motion.addEventListener('click', toggleMotion);
 restart.addEventListener('click', () => reset());
@@ -262,6 +261,7 @@ stepsSelect.addEventListener('change', () => {
   schedule();
 });
 forceSelect.addEventListener('change', schedule);
+sceneSelect.addEventListener('change', schedule);
 formationSelect.addEventListener('change', () => {
   logoEnabled = formationSelect.value === 'branded';
   formation.retarget(drawing.active());

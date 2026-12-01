@@ -58,10 +58,8 @@ body.drawing .demo-intro { display: none; }
 .scene-control::after { content: ''; width: 5px; height: 5px; margin-top: -3px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
 .scene-control select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .scene-control:focus-within { outline: 2px solid var(--fawn-focus); outline-offset: 2px; }
-#form-sketch { grid-column: 2; }
-#undo-sketch { grid-column: 3; }
-#clear-sketch { grid-column: 4; }
-#restart, #restore-fawn { grid-column: 2 / 5; }
+#restart, #restore-fawn, #drawing-edits { grid-column: 2 / 5; }
+#drawing-edits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 #drawing-export { grid-column: 5; }
 #drawing-export[data-recording] > summary { border-color: #f0a7be; }
 #export-status { padding: 6px 10px; border-radius: 8px; background: #101010; font-size: 12px; justify-self: end; }
@@ -75,7 +73,6 @@ body.drawing .demo-intro { display: none; }
 #sketch { position: fixed; top: 50dvh; left: 50%; width: max(100vw, 100dvh); height: max(100vw, 100dvh); transform: translate(-50%, -50%); opacity: .78; pointer-events: none; }
 #sketch.settled { opacity: 0; transition: opacity 1.5s ease .35s; }
 body.drawing-input #view { cursor: crosshair; }
-.form-short { display: none; }
 @media (max-width: 650px), (pointer: coarse) {
  .chrome { padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
  .brand { font-size: 20px; gap: 5px; }
@@ -83,8 +80,7 @@ body.drawing-input #view { cursor: crosshair; }
  .metrics { font-size: 11px; }
 }
 @media (max-width: 375px) {
- .brand span, .form-full { display: none; }
- .form-short { display: inline; }
+ .brand span { display: none; }
 }
 </style>
 </head>
@@ -113,7 +109,7 @@ body.drawing-input #view { cursor: crosshair; }
 </header>
 <main class="bottom">
  <nav class="toolbar" aria-label="Demo controls">
-  <a class="demo-intro fawn-control" id="dreamvision-link" href="./dreamvision/index.html" hidden>Try Dreamvision</a>
+  <a class="demo-intro fawn-control fawn-primary" id="dreamvision-link" href="./dreamvision/index.html" hidden>Try Dreamvision</a>
   <span id="export-status" role="status"></span>
   <div class="tool-dock">
    <div class="primary-actions">
@@ -144,9 +140,10 @@ body.drawing-input #view { cursor: crosshair; }
      </select>
     </label>
     <button id="restart" aria-label="Restart animation" disabled>Restart</button>
-    <button id="form-sketch" aria-label="Form drawing now" hidden disabled><span class="form-full">Form now</span><span class="form-short">Form</span></button>
-    <button id="undo-sketch" hidden disabled>Undo</button>
-    <button id="clear-sketch" hidden disabled>Clear</button>
+    <div id="drawing-edits" hidden>
+     <button id="undo-sketch" disabled>Undo</button>
+     <button id="clear-sketch" disabled>Clear</button>
+    </div>
     <button id="restore-fawn" hidden>Restore Fawn</button>
     <details id="drawing-export" class="details" name="canvas-panel">
      <summary class="fawn-control">Export</summary>

@@ -139,4 +139,4 @@ const pinned = pin.state();
 assert.equal(pin.advance(12, 'particles').phaseS, pinned.phaseS);
 near(pin.state().elapsedS, pinned.elapsedS + 12);
 assert.equal(pin.advance(8).started, true);
-console.log('ok: drawing scene uses live transitions and holds only the scene clock');
+console.log('ok: a manually selected scene uses live transitions and holds only the scene clock');

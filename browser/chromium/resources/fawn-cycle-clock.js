@@ -21,7 +21,7 @@ function createCycleClock() {
       if (!Number.isFinite(dt) || dt < 0) throw new Error(`Invalid cycle timestep: ${dt}`);
       const previousScene = scene;
       elapsed += dt;
-      // In drawing mode a chosen scene keeps running its solver. Reach it via
+      // A scene selected by the user keeps running its solver. Reach it via
       // the same handoffs as the cycle, skipping only the intervening holds.
       if (dt > 0 && pinnedScene && phase < currentScene().holdS) {
         if (pinnedScene === SCENE_ORDER[scene % SCENE_ORDER.length]) dt = 0;
