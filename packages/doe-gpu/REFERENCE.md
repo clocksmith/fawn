@@ -568,9 +568,10 @@ the caller's responsibility. A recording holds references to resources but
 does not extend their usable lifetime after explicit destruction.
 
 `createFawnCommandBackend(device, bridge)` is the opt-in transport for a
-native bridge that advertises batch version 1. The codec accepts compute
-passes, buffer copies, and buffer clears, using device-scoped IDs assigned by
-the bridge. It rejects unsupported commands before submission. The bridge
+native bridge that advertises a supported batch version. Version 1 accepts
+compute passes, buffer copies, and buffer clears. Version 2 adds texture
+copies, compute-pass timestamps, and query resolves. Both use device-scoped
+IDs assigned by the bridge and reject unsupported commands before submission. The bridge
 must synchronously enqueue the packet on the supplied device and return its
 completion promise. On a Fawn device with the compiled experimental queue
 binding, omit the bridge argument to use that binding. It receives a typed

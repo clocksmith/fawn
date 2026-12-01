@@ -1,23 +1,27 @@
 diff --git a/include/dawn/native/DawnNative.h b/include/dawn/native/DawnNative.h
+index 3b12d48..25f9ded 100644
 --- a/include/dawn/native/DawnNative.h
 +++ b/include/dawn/native/DawnNative.h
-@@ -282,6 +282,12 @@
- DAWN_NATIVE_EXPORT bool CheckIsErrorForTesting(void* objectHandle);
+@@ -283,6 +283,14 @@ DAWN_NATIVE_EXPORT bool CheckIsErrorForTesting(void* objectHandle);
 
  DAWN_NATIVE_EXPORT std::string GetObjectLabelForTesting(void* objectHandle);
-+
+
 +DAWN_NATIVE_EXPORT bool FawnCanBatchDevice(WGPUDevice device);
 +// These accept typed native handles returned from an embedder's own Wire server.
 +DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUBuffer buffer);
 +DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUComputePipeline pipeline);
 +DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUBindGroup group);
-
++DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUTexture texture);
++DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUQuerySet querySet);
++
  DAWN_NATIVE_EXPORT uint64_t GetAllocatedSizeForTesting(WGPUBuffer buffer);
 
+ DAWN_NATIVE_EXPORT std::vector<const ToggleInfo*> AllToggleInfos();
 diff --git a/include/dawn/wire/Wire.h b/include/dawn/wire/Wire.h
+index 5f39436..c9bd879 100644
 --- a/include/dawn/wire/Wire.h
 +++ b/include/dawn/wire/Wire.h
-@@ -39,6 +39,13 @@
+@@ -39,6 +39,15 @@
 
  namespace dawn::wire {
 
@@ -26,12 +30,15 @@ diff --git a/include/dawn/wire/Wire.h b/include/dawn/wire/Wire.h
 +    ComputePipeline,
 +    BindGroup,
 +    Device,
++    Texture,
++    QuerySet,
 +};
 +
  class DAWN_WIRE_EXPORT CommandSerializer {
    public:
      CommandSerializer();
 diff --git a/include/dawn/wire/WireClient.h b/include/dawn/wire/WireClient.h
+index fca0bec..6cbc970 100644
 --- a/include/dawn/wire/WireClient.h
 +++ b/include/dawn/wire/WireClient.h
 @@ -31,6 +31,7 @@
@@ -42,16 +49,16 @@ diff --git a/include/dawn/wire/WireClient.h b/include/dawn/wire/WireClient.h
  #include <vector>
 
  #include "dawn/dawn_proc_table.h"
-@@ -45,6 +46,8 @@
+@@ -45,6 +46,8 @@ class MemoryTransferService;
  DAWN_WIRE_EXPORT const DawnProcTable& GetProcs();
  }  // namespace client
 
-+using FawnBatchResource = std::variant<WGPUBuffer, WGPUComputePipeline, WGPUBindGroup>;
++using FawnBatchResource = std::variant<WGPUBuffer, WGPUComputePipeline, WGPUBindGroup, WGPUTexture, WGPUQuerySet>;
 +
  struct ReservedBuffer {
      WGPUBuffer buffer = nullptr;
      Handle handle;
-@@ -93,6 +96,12 @@
+@@ -93,6 +96,12 @@ class DAWN_WIRE_EXPORT WireClient : public CommandHandler {
 
      Handle GetWireHandle(WGPUDevice device) const;
 
@@ -65,9 +72,10 @@ diff --git a/include/dawn/wire/WireClient.h b/include/dawn/wire/WireClient.h
      // Commands allocated after this point will not be sent.
      void Disconnect();
 diff --git a/include/dawn/wire/WireServer.h b/include/dawn/wire/WireServer.h
+index 2a2209f..2142cb7 100644
 --- a/include/dawn/wire/WireServer.h
 +++ b/include/dawn/wire/WireServer.h
-@@ -44,11 +44,15 @@
+@@ -44,11 +44,15 @@ class Server;
  class MemoryTransferService;
  }  // namespace server
 
@@ -84,6 +92,7 @@ diff --git a/include/dawn/wire/WireServer.h b/include/dawn/wire/WireServer.h
 
  class DAWN_WIRE_EXPORT WireServer : public CommandHandler {
 diff --git a/src/dawn/dawn_wire.json b/src/dawn/dawn_wire.json
+index 52d47db..09d0f2e 100644
 --- a/src/dawn/dawn_wire.json
 +++ b/src/dawn/dawn_wire.json
 @@ -35,6 +35,14 @@
@@ -102,9 +111,10 @@ diff --git a/src/dawn/dawn_wire.json b/src/dawn/dawn_wire.json
              { "name": "buffer id", "type": "ObjectId", "id_type": "buffer" },
              { "name": "instance id", "type": "ObjectId", "id_type": "instance" },
 diff --git a/src/dawn/native/DawnNative.cpp b/src/dawn/native/DawnNative.cpp
+index 2314ae3..14e18fd 100644
 --- a/src/dawn/native/DawnNative.cpp
 +++ b/src/dawn/native/DawnNative.cpp
-@@ -32,8 +32,10 @@
+@@ -32,10 +32,13 @@
 
  #include "dawn/platform/DawnPlatform.h"
  #include "src/dawn/native/Adapter.h"
@@ -114,13 +124,14 @@ diff --git a/src/dawn/native/DawnNative.cpp b/src/dawn/native/DawnNative.cpp
 +#include "src/dawn/native/ComputePipeline.h"
  #include "src/dawn/native/Device.h"
  #include "src/dawn/native/Instance.h"
++#include "src/dawn/native/QuerySet.h"
  #include "src/dawn/native/Texture.h"
-@@ -251,8 +253,34 @@
-
- bool CheckIsErrorForTesting(void* objectHandle) {
+ #include "src/utils/log.h"
+ #include "tint/tint.h"
+@@ -253,6 +256,41 @@ bool CheckIsErrorForTesting(void* objectHandle) {
      return reinterpret_cast<ErrorMonad*>(objectHandle)->IsError();
-+}
-+
+ }
+
 +bool FawnCanBatchDevice(WGPUDevice handle) {
 +    auto* device = FromAPI(handle);
 +    return device && device->GetState() == DeviceBase::State::Alive;
@@ -137,8 +148,8 @@ diff --git a/src/dawn/native/DawnNative.cpp b/src/dawn/native/DawnNative.cpp
 +bool FawnOwnsBatchResource(WGPUDevice device, WGPUBuffer handle) {
 +    auto* buffer = FromAPI(handle);
 +    return FawnOwnsNativeBatchResource(device, buffer) && !buffer->IsDestroyed();
- }
-
++}
++
 +bool FawnOwnsBatchResource(WGPUDevice device, WGPUComputePipeline handle) {
 +    return FawnOwnsNativeBatchResource(device, FromAPI(handle));
 +}
@@ -147,10 +158,36 @@ diff --git a/src/dawn/native/DawnNative.cpp b/src/dawn/native/DawnNative.cpp
 +    return FawnOwnsNativeBatchResource(device, FromAPI(handle));
 +}
 +
++bool FawnOwnsBatchResource(WGPUDevice device, WGPUTexture handle) {
++    auto* texture = FromAPI(handle);
++    return FawnOwnsNativeBatchResource(device, texture) && !texture->IsDestroyed();
++}
++
++bool FawnOwnsBatchResource(WGPUDevice device, WGPUQuerySet handle) {
++    return FawnOwnsNativeBatchResource(device, FromAPI(handle));
++}
++
  std::string GetObjectLabelForTesting(void* objectHandle) {
      ApiObjectBase* object = reinterpret_cast<ApiObjectBase*>(objectHandle);
      return object->GetLabel();
+diff --git a/src/dawn/wire/BUILD.gn b/src/dawn/wire/BUILD.gn
+index cbe5dc7..9c286c9 100644
+--- a/src/dawn/wire/BUILD.gn
++++ b/src/dawn/wire/BUILD.gn
+@@ -193,8 +193,11 @@ source_set("server_sources") {
+   ]
+
+   configs += [ "${dawn_root}/src/dawn/common:internal_config" ]
++  defines = [ "FAWN_IN_DAWN_WIRE" ]
+   sources = filter_include(get_target_outputs(":gen"), [ "*/server/*" ])
+   sources += [
++    "server/fawn-command-batch.c",
++    "server/fawn-command-batch.h",
+     "server/ObjectStorage.h",
+     "server/Server.cpp",
+     "server/Server.h",
 diff --git a/src/dawn/wire/WireClient.cpp b/src/dawn/wire/WireClient.cpp
+index e3ee211..0b3bdb5 100644
 --- a/src/dawn/wire/WireClient.cpp
 +++ b/src/dawn/wire/WireClient.cpp
 @@ -28,6 +28,7 @@
@@ -161,7 +198,7 @@ diff --git a/src/dawn/wire/WireClient.cpp b/src/dawn/wire/WireClient.cpp
 
  #include "src/dawn/wire/client/Client.h"
 
-@@ -93,6 +94,63 @@
+@@ -93,6 +94,67 @@ Handle WireClient::GetWireHandle(WGPUDevice device) const {
      return wireDevice->GetWireHandle(mImpl.get());
  }
 
@@ -197,9 +234,13 @@ diff --git a/src/dawn/wire/WireClient.cpp b/src/dawn/wire/WireClient.cpp
 +                return FawnBatchObjectKind::Buffer;
 +            } else if constexpr (std::is_same_v<T, WGPUComputePipeline>) {
 +                return FawnBatchObjectKind::ComputePipeline;
-+            } else {
-+                static_assert(std::is_same_v<T, WGPUBindGroup>);
++            } else if constexpr (std::is_same_v<T, WGPUBindGroup>) {
 +                return FawnBatchObjectKind::BindGroup;
++            } else if constexpr (std::is_same_v<T, WGPUTexture>) {
++                return FawnBatchObjectKind::Texture;
++            } else {
++                static_assert(std::is_same_v<T, WGPUQuerySet>);
++                return FawnBatchObjectKind::QuerySet;
 +            }
 +        }();
 +        const auto handle = object->GetWireHandle(mImpl.get());
@@ -226,9 +267,10 @@ diff --git a/src/dawn/wire/WireClient.cpp b/src/dawn/wire/WireClient.cpp
      return mImpl.get();
  }
 diff --git a/src/dawn/wire/WireServer.cpp b/src/dawn/wire/WireServer.cpp
+index 42d5004..941c4d3 100644
 --- a/src/dawn/wire/WireServer.cpp
 +++ b/src/dawn/wire/WireServer.cpp
-@@ -35,7 +35,8 @@
+@@ -35,7 +35,8 @@ WireServer::WireServer(const WireServerDescriptor& descriptor)
      : mImpl(server::Server::Create(*descriptor.procs,
                                     descriptor.serializer,
                                     descriptor.memoryTransferService,
@@ -239,6 +281,7 @@ diff --git a/src/dawn/wire/WireServer.cpp b/src/dawn/wire/WireServer.cpp
  WireServer::~WireServer() {
      mImpl.reset();
 diff --git a/src/dawn/wire/server/Server.cpp b/src/dawn/wire/server/Server.cpp
+index 3fedd52..6f1f91e 100644
 --- a/src/dawn/wire/server/Server.cpp
 +++ b/src/dawn/wire/server/Server.cpp
 @@ -28,6 +28,7 @@
@@ -249,7 +292,7 @@ diff --git a/src/dawn/wire/server/Server.cpp b/src/dawn/wire/server/Server.cpp
  #include "src/dawn/wire/server/ServerInlineMemoryTransferService.h"
 
  namespace dawn::wire::server {
-@@ -40,9 +41,11 @@
+@@ -40,9 +41,11 @@ CallbackUserdata::CallbackUserdata(const std::weak_ptr<Server>& server,
  std::shared_ptr<Server> Server::Create(const DawnProcTable& procs,
                                         CommandSerializer* serializer,
                                         MemoryTransferService* memoryTransferService,
@@ -263,7 +306,7 @@ diff --git a/src/dawn/wire/server/Server.cpp b/src/dawn/wire/server/Server.cpp
      server->mSelf = server;
      return server;
  }
-@@ -50,8 +53,10 @@
+@@ -50,8 +53,10 @@ std::shared_ptr<Server> Server::Create(const DawnProcTable& procs,
  Server::Server(const DawnProcTable& procs,
                 CommandSerializer* serializer,
                 MemoryTransferService* memoryTransferService,
@@ -275,7 +318,7 @@ diff --git a/src/dawn/wire/server/Server.cpp b/src/dawn/wire/server/Server.cpp
        mSerializer(serializer),
        mMemoryTransferService(memoryTransferService),
        mUseSpontaneousCallbacks(useSpontaneousCallbacks) {
-@@ -167,6 +172,113 @@
+@@ -167,6 +172,121 @@ WGPUDevice Server::GetDevice(uint32_t id, uint32_t generation) {
      return device->handle;
  }
 
@@ -341,6 +384,10 @@ diff --git a/src/dawn/wire/server/Server.cpp b/src/dawn/wire/server/Server.cpp
 +                return findOwned.operator()<WGPUComputePipeline>(FawnBatchObjectKind::ComputePipeline);
 +            case FawnBatchBindGroup:
 +                return findOwned.operator()<WGPUBindGroup>(FawnBatchObjectKind::BindGroup);
++            case FawnBatchTexture:
++                return findOwned.operator()<WGPUTexture>(FawnBatchObjectKind::Texture);
++            case FawnBatchQuerySet:
++                return findOwned.operator()<WGPUQuerySet>(FawnBatchObjectKind::QuerySet);
 +        }
 +        return nullptr;
 +    };
@@ -358,6 +405,10 @@ diff --git a/src/dawn/wire/server/Server.cpp b/src/dawn/wire/server/Server.cpp
 +        .buffer_size = mProcs->bufferGetSize,
 +        .finish = mProcs->commandEncoderFinish,
 +        .release_encoder = mProcs->commandEncoderRelease,
++        .copy_buffer_to_texture = mProcs->commandEncoderCopyBufferToTexture,
++        .copy_texture_to_buffer = mProcs->commandEncoderCopyTextureToBuffer,
++        .copy_texture_to_texture = mProcs->commandEncoderCopyTextureToTexture,
++        .resolve_query_set = mProcs->commandEncoderResolveQuerySet,
 +    };
 +    WGPUCommandBuffer command = nullptr;
 +    switch (fawnEncodeCommandBatch(ownedPacket.data(), ownedPacket.size(), device, &batchProcs,
@@ -390,9 +441,10 @@ diff --git a/src/dawn/wire/server/Server.cpp b/src/dawn/wire/server/Server.cpp
      if (mUseSpontaneousCallbacks) {
          mSerializer->Flush();
 diff --git a/src/dawn/wire/server/Server.h b/src/dawn/wire/server/Server.h
+index 0a69c32..a69a9cb 100644
 --- a/src/dawn/wire/server/Server.h
 +++ b/src/dawn/wire/server/Server.h
-@@ -194,7 +194,8 @@
+@@ -194,7 +194,8 @@ class Server : public ServerBase {
      static std::shared_ptr<Server> Create(const DawnProcTable& procs,
                                            CommandSerializer* serializer,
                                            MemoryTransferService* memoryTransferService,
@@ -402,7 +454,7 @@ diff --git a/src/dawn/wire/server/Server.h b/src/dawn/wire/server/Server.h
      ~Server() override;
 
      // ChunkedCommandHandler implementation
-@@ -230,10 +231,13 @@
+@@ -230,10 +231,13 @@ class Server : public ServerBase {
      }
 
    private:
@@ -417,18 +469,3 @@ diff --git a/src/dawn/wire/server/Server.h b/src/dawn/wire/server/Server.h
 
      template <typename Cmd>
      void SerializeCommand(Cmd&& cmd) {
-diff --git a/src/dawn/wire/BUILD.gn b/src/dawn/wire/BUILD.gn
---- a/src/dawn/wire/BUILD.gn
-+++ b/src/dawn/wire/BUILD.gn
-@@ -193,8 +193,11 @@
-   ]
-
-   configs += [ "${dawn_root}/src/dawn/common:internal_config" ]
-+  defines = [ "FAWN_IN_DAWN_WIRE" ]
-   sources = filter_include(get_target_outputs(":gen"), [ "*/server/*" ])
-   sources += [
-+    "server/fawn-command-batch.c",
-+    "server/fawn-command-batch.h",
-     "server/ObjectStorage.h",
-     "server/Server.cpp",
-     "server/Server.h",

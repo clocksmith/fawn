@@ -1,12 +1,15 @@
 // Opt-in command transport for a device with Fawn's compiled batch capability.
 import { unwrapBrowserResource } from './browser.js';
-import { encodeCommandBatch, supportsCommandBatchVersion } from './shared/command-batch-wire.js';
+import {
+  COMMAND_BATCH_VERSION, encodeCommandBatch, supportsCommandBatchVersion,
+} from './shared/command-batch-wire.js';
 import { failUnsupported, failValidation } from './shared/resource-lifecycle.js';
 
 function bindFawnQueue(device) {
   const queue = unwrapBrowserResource(device)?.queue;
-  if (typeof queue?.fawnSubmitCommandBatch !== 'function') {
-    failUnsupported('FawnCommandBackend', 'native command batch v1 is unavailable');
+  const version = queue?.fawnCommandBatchVersion ?? COMMAND_BATCH_VERSION;
+  if (typeof queue?.fawnSubmitCommandBatch !== 'function' || !supportsCommandBatchVersion(version)) {
+    failUnsupported('FawnCommandBackend', 'a supported native command batch version is unavailable');
   }
 
   function prepare(recording) {
@@ -23,7 +26,7 @@ function bindFawnQueue(device) {
         ids.set(native, id);
       }
       return id;
-    });
+    }, { version });
     return { packet, resources };
   }
 

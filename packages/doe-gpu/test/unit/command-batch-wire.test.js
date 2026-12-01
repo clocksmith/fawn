@@ -188,4 +188,12 @@ const nativeV2 = createFawnCommandBackend(device, {
 });
 assert.deepEqual(nativeV2.encode(extendedRecording), extendedPacket);
 assert.equal(await nativeV2.submit(extendedRecording), 'v2 command submitted');
+const compiledV2 = createFawnCommandBackend({
+  queue: { ...browserDevice.queue, fawnCommandBatchVersion: COMMAND_BATCH_VERSION_EXTENDED },
+});
+await compiledV2.submit(extendedRecording);
+assert.deepEqual(submittedBatches[2].resources,
+  [querySet, buffer, sourceTexture, targetTexture, resultBuffer]);
+assert.equal(new DataView(submittedBatches[2].bytes).getUint32(4, true),
+  COMMAND_BATCH_VERSION_EXTENDED);
 console.log('command-batch-wire.test: ok');

@@ -12,6 +12,8 @@ const nativeBatch = process.argv.includes('--native-fawn-command-batch');
 const executablePath = process.env.FAWN_COMMAND_TEST_BROWSER;
 const doeLibrary = process.env.FAWN_COMMAND_TEST_DOE_LIBRARY;
 const headless = process.env.FAWN_COMMAND_TEST_HEADLESS === '1';
+const expectedBatchVersion = Number(process.env.FAWN_COMMAND_TEST_EXPECTED_BATCH_VERSION ?? 1);
+assert([1, 2].includes(expectedBatchVersion), 'Expected native batch version must be 1 or 2.');
 assert(!nativeBatch || (executablePath && !baselineOnly),
   'Native batch testing requires a patched Fawn executable and recording.');
 const launch = {
@@ -185,6 +187,15 @@ try {
           direct = { malformed: malformed.error, value: await read(first.readback) };
           await nativeCommands.submit(recording);
           direct.nextValue = await read(first.readback);
+          if (native.queue.fawnCommandBatchVersion === 2) {
+            const textureEncoder = device.createCommandEncoder();
+            const image = buffer(256, usage.COPY_DST | usage.MAP_READ);
+            textureEncoder.copyTextureToBuffer({ texture },
+              { buffer: image, bytesPerRow: 256 }, [1, 1]);
+            const textureBatch = runtime.getCommandRecording(textureEncoder.finish());
+            await nativeCommands.submit(textureBatch);
+            direct.pixel = await read(image);
+          }
         }
       }
       texture.destroy();
@@ -221,7 +232,10 @@ try {
       finishLabel: 'output-readback',
     });
     if (nativeBatch) {
-      assert.deepEqual(recorded.direct, { malformed: 'GPUValidationError', value: 39, nextValue: 51 });
+      assert.deepEqual(recorded.direct, {
+        malformed: 'GPUValidationError', value: 39, nextValue: 51,
+        ...(expectedBatchVersion === 2 ? { pixel: baseline.rendered } : {}),
+      });
     }
   }
   assert.deepEqual(errors, []);
