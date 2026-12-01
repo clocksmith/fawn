@@ -52,7 +52,7 @@ typedef struct command {
 
 static bool is_render(uint32_t opcode)
 {
-    return opcode >= begin_render && opcode <= stencil_reference;
+    return opcode >= begin_render && opcode <= end_occlusion;
 }
 
 static bool advance(byte_span *source, size_t count, byte_span *prefix)
@@ -127,7 +127,8 @@ static bool valid_image_texture(byte_span bytes, size_t index)
     return word(bytes, index) != 0 && aspect >= aspect_all && aspect <= aspect_depth_only;
 }
 
-static bool parse_command(byte_span *source, uint32_t version, batch_pass *pass, command *record)
+static bool parse_command(byte_span *source, uint32_t version, batch_pass *pass,
+    FawnRenderState *render_state, command *record)
 {
     uint32_t opcode;
     uint32_t words;
@@ -145,7 +146,7 @@ static bool parse_command(byte_span *source, uint32_t version, batch_pass *pass,
             if (*pass != render_pass) return false;
             if (opcode == end_render) *pass = no_pass;
         }
-        return fawnRenderParse((FawnRenderOpcode)opcode, record->payload);
+        return fawnRenderParse((FawnRenderOpcode)opcode, record->payload, render_state);
     }
     if (opcode < begin_compute || opcode > last_opcode) return false;
     const byte_span args = record->payload;
@@ -417,8 +418,9 @@ FawnBatchStatus fawnEncodeCommandBatch(const uint8_t *packet, size_t length, WGP
     if (count && !commands) return FawnBatchAllocationFailed;
     FawnBatchStatus status = FawnBatchInvalidPacket;
     batch_pass current_pass = no_pass;
+    FawnRenderState render_state = {0};
     for (size_t i = 0; i < count; ++i) {
-        if (!parse_command(&bytes, version, &current_pass, &commands[i])) goto done;
+        if (!parse_command(&bytes, version, &current_pass, &render_state, &commands[i])) goto done;
     }
     if (current_pass != no_pass || bytes.length != 0) goto done;
     status = FawnBatchProviderFailed;

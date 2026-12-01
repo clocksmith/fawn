@@ -6,7 +6,7 @@
 #include "fawn-command-layout.h"
 #include <stdbool.h>
 
-enum { fawn_render_max_attachments = 8 };
+enum { fawn_render_max_attachments = 8, fawn_render_max_bundles = 16 };
 
 typedef enum FawnRenderOpcode {
     begin_render = 32,
@@ -23,6 +23,9 @@ typedef enum FawnRenderOpcode {
     viewport_render = 43,
     blend_render = 44,
     stencil_reference = 45,
+    execute_bundles = 46,
+    begin_occlusion = 47,
+    end_occlusion = 48,
 } FawnRenderOpcode;
 
 typedef struct FawnRenderResources {
@@ -32,14 +35,22 @@ typedef struct FawnRenderResources {
             WGPUTextureView views[fawn_render_max_attachments];
             WGPUTextureView resolves[fawn_render_max_attachments];
             WGPUTextureView depth_stencil;
+            WGPUQuerySet occlusion_query_set;
+            WGPUQuerySet timestamp_query_set;
         } attachments;
         WGPURenderPipeline pipeline;
         WGPUBindGroup group;
         WGPUBuffer buffer;
+        WGPURenderBundle bundles[fawn_render_max_bundles];
     };
 } FawnRenderResources;
 
-bool fawnRenderParse(FawnRenderOpcode opcode, byte_span args);
+typedef struct FawnRenderState {
+    bool allows_occlusion;
+    bool active_occlusion;
+} FawnRenderState;
+
+bool fawnRenderParse(FawnRenderOpcode opcode, byte_span args, FawnRenderState *state);
 bool fawnRenderAvailable(FawnRenderOpcode opcode, const FawnBatchRenderProcs *procs);
 bool fawnRenderResolve(FawnRenderOpcode opcode, byte_span args, FawnRenderResources *bindings,
     WGPUDevice device, FawnBatchResolve resolve, void *context);

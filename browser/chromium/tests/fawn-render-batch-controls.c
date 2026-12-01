@@ -7,6 +7,7 @@
 enum {
     view_id = 1, pipeline_id, group_id, texture_id, readback_id,
     depth_view_id, vertex_id, index_id, indirect_id, indexed_indirect_id,
+    bundle_id, occlusion_id, timestamps_id, query_result_id, query_readback_id,
     width = 4, height = 4, row_bytes = 256,
 };
 
@@ -22,6 +23,11 @@ typedef struct render_fixture {
     WGPUBuffer indices;
     WGPUBuffer indirect;
     WGPUBuffer indexed_indirect;
+    WGPURenderBundle bundle;
+    WGPUQuerySet occlusion;
+    WGPUQuerySet timestamps;
+    WGPUBuffer query_result;
+    WGPUBuffer query_readback;
 } render_fixture;
 
 static void *resolve(void *context, WGPUDevice device, FawnBatchResourceKind kind, uint32_t id)
@@ -43,9 +49,15 @@ static void *resolve(void *context, WGPUDevice device, FawnBatchResourceKind kin
         if (id == vertex_id) return fixture->vertices;
         if (id == index_id) return fixture->indices;
         if (id == indirect_id) return fixture->indirect;
-        return id == indexed_indirect_id ? fixture->indexed_indirect : NULL;
-    case FawnBatchComputePipeline:
+        if (id == indexed_indirect_id) return fixture->indexed_indirect;
+        if (id == query_result_id) return fixture->query_result;
+        return id == query_readback_id ? fixture->query_readback : NULL;
     case FawnBatchQuerySet:
+        if (id == occlusion_id) return fixture->occlusion;
+        return id == timestamps_id ? fixture->timestamps : NULL;
+    case FawnBatchRenderBundle:
+        return id == bundle_id ? fixture->bundle : NULL;
+    case FawnBatchComputePipeline:
         return NULL;
     }
     return NULL;
@@ -67,6 +79,9 @@ static const FawnBatchRenderProcs render = {
     .set_viewport = wgpuRenderPassEncoderSetViewport,
     .set_blend_constant = wgpuRenderPassEncoderSetBlendConstant,
     .set_stencil_reference = wgpuRenderPassEncoderSetStencilReference,
+    .execute_bundles = wgpuRenderPassEncoderExecuteBundles,
+    .begin_occlusion = wgpuRenderPassEncoderBeginOcclusionQuery,
+    .end_occlusion = wgpuRenderPassEncoderEndOcclusionQuery,
 };
 
 static const FawnBatchProcs native = {
@@ -84,6 +99,7 @@ static const FawnBatchProcs native = {
     .finish = wgpuCommandEncoderFinish,
     .release_encoder = wgpuCommandEncoderRelease,
     .copy_texture_to_buffer = wgpuCommandEncoderCopyTextureToBuffer,
+    .resolve_query_set = wgpuCommandEncoderResolveQuerySet,
     .render = &render,
 };
 
@@ -175,7 +191,31 @@ static void extended_draws(WGPURenderPassEncoder pass, const render_fixture *fix
     wgpuRenderPassEncoderDrawIndexed(pass, 3, 1, 0, -1, 0);
 }
 
-static void run_reference(state *s, const render_fixture *fixture, bool extended)
+static void query_draws(WGPURenderPassEncoder pass, const render_fixture *fixture)
+{
+    wgpuRenderPassEncoderSetScissorRect(pass, 1, 1, 2, 2);
+    wgpuRenderPassEncoderBeginOcclusionQuery(pass, 0);
+    wgpuRenderPassEncoderExecuteBundles(pass, 1, &fixture->bundle);
+    wgpuRenderPassEncoderEndOcclusionQuery(pass);
+    wgpuRenderPassEncoderBeginOcclusionQuery(pass, 1);
+    wgpuRenderPassEncoderEndOcclusionQuery(pass);
+}
+
+static void resolve_queries(WGPUCommandEncoder encoder, const render_fixture *fixture)
+{
+    wgpuCommandEncoderResolveQuerySet(encoder, fixture->occlusion, 0, 2, fixture->query_result, 0);
+    wgpuCommandEncoderResolveQuerySet(encoder, fixture->timestamps, 0, 2, fixture->query_result, 256);
+    wgpuCommandEncoderCopyBufferToBuffer(encoder, fixture->query_result, 0, fixture->query_readback, 0, 16);
+    wgpuCommandEncoderCopyBufferToBuffer(encoder, fixture->query_result, 256, fixture->query_readback, 16, 16);
+}
+
+static void read_queries(state *s, const render_fixture *fixture, uint64_t values[4])
+{
+    memcpy(values, map(s, fixture->query_readback, 4 * sizeof(*values)), 4 * sizeof(*values));
+    wgpuBufferUnmap(fixture->query_readback);
+}
+
+static void run_reference(state *s, const render_fixture *fixture, bool extended, bool queries)
 {
     WGPURenderPassColorAttachment attachment = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
     attachment.view = fixture->view;
@@ -196,25 +236,35 @@ static void run_reference(state *s, const render_fixture *fixture, bool extended
         depth.stencilClearValue = 7;
         descriptor.depthStencilAttachment = &depth;
     }
+    WGPUPassTimestampWrites timestamps = WGPU_PASS_TIMESTAMP_WRITES_INIT;
+    if (queries) {
+        descriptor.occlusionQuerySet = fixture->occlusion;
+        timestamps.querySet = fixture->timestamps;
+        timestamps.beginningOfPassWriteIndex = 0;
+        timestamps.endOfPassWriteIndex = 1;
+        descriptor.timestampWrites = &timestamps;
+    }
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
     WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
     assert(pass);
     wgpuRenderPassEncoderSetPipeline(pass, fixture->pipeline);
     wgpuRenderPassEncoderSetBindGroup(pass, 0, fixture->group, 0, NULL);
     if (extended) extended_draws(pass, fixture);
+    else if (queries) query_draws(pass, fixture);
     else {
         wgpuRenderPassEncoderSetScissorRect(pass, 1, 1, 2, 2);
         wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
     }
     wgpuRenderPassEncoderEnd(pass);
     wgpuRenderPassEncoderRelease(pass);
-    if (!extended) {
+    if (!extended && !queries) {
         attachment.loadOp = WGPULoadOp_Load;
         pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
         assert(pass);
         wgpuRenderPassEncoderEnd(pass);
         wgpuRenderPassEncoderRelease(pass);
     }
+    if (queries) resolve_queries(encoder, fixture);
     WGPUCommandBuffer result = wgpuCommandEncoderFinish(encoder, NULL);
     assert(result);
     wgpuQueueSubmit(s->queue, 1, &result);
@@ -278,20 +328,55 @@ static WGPUTexture create_extended_resources(state *s, render_fixture *fixture)
     return depth;
 }
 
-int main(int argc, char **argv)
+static void create_query_resources(state *s, render_fixture *fixture)
 {
-    assert(argc == 2 || (argc == 3 && strcmp(argv[2], "--extended") == 0));
-    const bool extended = argc == 3;
-    consumer_line_output();
-    uint8_t packet[2048];
-    FILE *file = fopen(argv[1], "rb");
+    const WGPUTextureFormat format = WGPUTextureFormat_RGBA8Unorm;
+    WGPURenderBundleEncoderDescriptor descriptor = WGPU_RENDER_BUNDLE_ENCODER_DESCRIPTOR_INIT;
+    descriptor.colorFormatCount = 1;
+    descriptor.colorFormats = &format;
+    WGPURenderBundleEncoder encoder = wgpuDeviceCreateRenderBundleEncoder(s->device, &descriptor);
+    assert(encoder);
+    wgpuRenderBundleEncoderSetPipeline(encoder, fixture->pipeline);
+    wgpuRenderBundleEncoderSetBindGroup(encoder, 0, fixture->group, 0, NULL);
+    wgpuRenderBundleEncoderDraw(encoder, 3, 1, 0, 0);
+    fixture->bundle = wgpuRenderBundleEncoderFinish(encoder, NULL);
+    assert(fixture->bundle);
+    wgpuRenderBundleEncoderRelease(encoder);
+
+    WGPUQuerySetDescriptor queries = WGPU_QUERY_SET_DESCRIPTOR_INIT;
+    queries.type = WGPUQueryType_Occlusion;
+    queries.count = 2;
+    fixture->occlusion = wgpuDeviceCreateQuerySet(s->device, &queries);
+    queries.type = WGPUQueryType_Timestamp;
+    fixture->timestamps = wgpuDeviceCreateQuerySet(s->device, &queries);
+    assert(fixture->occlusion && fixture->timestamps);
+    fixture->query_result = buffer(s, 272, WGPUBufferUsage_QueryResolve | WGPUBufferUsage_CopySrc);
+    fixture->query_readback = buffer(s, 32, WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead);
+}
+
+static size_t read_packet(const char *path, uint8_t *packet, size_t capacity)
+{
+    FILE *file = fopen(path, "rb");
     assert(file);
-    const size_t length = fread(packet, 1, sizeof(packet), file);
+    const size_t length = fread(packet, 1, capacity, file);
     assert(length > 32 && feof(file) && !ferror(file));
     assert(fclose(file) == 0);
+    return length;
+}
+
+int main(int argc, char **argv)
+{
+    const bool extended = argc == 3 && strcmp(argv[2], "--extended") == 0;
+    const bool queries = argc == 4 && strcmp(argv[2], "--queries") == 0;
+    assert(argc == 2 || extended || queries);
+    consumer_line_output();
+    uint8_t packet[2048];
+    const size_t length = read_packet(argv[1], packet, sizeof(packet));
 
     state s = {0};
-    consumer_init(&s);
+    const WGPUFeatureName timestamp = WGPUFeatureName_TimestampQuery;
+    if (queries) consumer_init_features(&s, &timestamp, 1);
+    else consumer_init(&s);
     WGPUTextureDescriptor descriptor = WGPU_TEXTURE_DESCRIPTOR_INIT;
     descriptor.size = (WGPUExtent3D){width, height, 1};
     descriptor.format = WGPUTextureFormat_RGBA8Unorm;
@@ -313,6 +398,7 @@ int main(int argc, char **argv)
     group_desc.entries = &binding;
     fixture.group = wgpuDeviceCreateBindGroup(s.device, &group_desc);
     assert(fixture.view && fixture.group);
+    if (queries) create_query_resources(&s, &fixture);
 
     WGPUCommandBuffer command = NULL;
     assert(fawnEncodeCommandBatch(packet, length, s.device, &native, resolve, &fixture, &command)
@@ -321,11 +407,13 @@ int main(int argc, char **argv)
     wgpuQueueSubmit(s.queue, 1, &command);
     uint8_t direct[height][width][4];
     read_buffer(&s, fixture.readback, direct);
+    uint64_t direct_queries[4];
+    if (queries) read_queries(&s, &fixture, direct_queries);
 
     WGPUTextureView original = fixture.view;
     fixture.view = wgpuTextureCreateView(ordinary, NULL);
     assert(fixture.view);
-    run_reference(&s, &fixture, extended);
+    run_reference(&s, &fixture, extended, queries);
     uint8_t reference[height][width][4];
     read_pixels(&s, ordinary, reference);
     assert(memcmp(reference, direct, sizeof(direct)) == 0);
@@ -339,9 +427,20 @@ int main(int argc, char **argv)
             assert(memcmp(direct[y][x], painted ? red : blue, 4) == 0);
         }
     }
+    if (queries) {
+        uint64_t reference_queries[4];
+        read_queries(&s, &fixture, reference_queries);
+        assert(direct_queries[0] > 0 && direct_queries[1] == 0);
+        assert(memcmp(direct_queries, reference_queries, 2 * sizeof(*direct_queries)) == 0);
+        assert(direct_queries[2] > 0 && direct_queries[3] >= direct_queries[2]);
+        assert(reference_queries[2] > 0 && reference_queries[3] >= reference_queries[2]);
+        printf("PASS render queries: direct and reference occlusion %llu/%llu plus ordered timestamps\n",
+            (unsigned long long)direct_queries[0], (unsigned long long)direct_queries[1]);
+    }
     assert(s.errors == 0);
     printf("PASS %s: %s and in-packet readback matched ordinary WebGPU and the independent 4x4 RGBA8 oracle\n",
-        adapter_class_scope(), extended ? "indexed/indirect render state and depth/stencil" : "v2 draw");
+        adapter_class_scope(), extended ? "indexed/indirect render state and depth/stencil"
+            : queries ? "render bundle draw" : "v2 draw");
 
     FawnBatchProcs guard = native;
     guard.create_encoder = unexpected_encoder;
@@ -377,6 +476,20 @@ int main(int argc, char **argv)
         puts("PASS depth attachment and indexed indirect requirements reject before encoding");
     }
 
+    if (queries) {
+        foreign = fixture;
+        foreign.bundle = NULL;
+        guard.render = &render;
+        assert(fawnEncodeCommandBatch(packet, length, s.device, &guard, resolve, &foreign, &held)
+            == FawnBatchUnknownResource);
+        assert(held == command);
+        const size_t invalid = read_packet(argv[3], packet, sizeof(packet));
+        assert(fawnEncodeCommandBatch(packet, invalid, s.device, &guard, resolve, &fixture, &held)
+            == FawnBatchInvalidPacket);
+        assert(held == command);
+        puts("PASS missing bundle and open occlusion query reject before encoding");
+    }
+
     wgpuCommandBufferRelease(command);
     wgpuBindGroupRelease(fixture.group);
     wgpuBindGroupLayoutRelease(layout);
@@ -394,6 +507,13 @@ int main(int argc, char **argv)
         wgpuBufferRelease(fixture.indirect);
         wgpuBufferRelease(fixture.indices);
         wgpuBufferRelease(fixture.vertices);
+    }
+    if (queries) {
+        wgpuRenderBundleRelease(fixture.bundle);
+        wgpuQuerySetRelease(fixture.timestamps);
+        wgpuQuerySetRelease(fixture.occlusion);
+        wgpuBufferRelease(fixture.query_readback);
+        wgpuBufferRelease(fixture.query_result);
     }
     consumer_finish(&s);
 }

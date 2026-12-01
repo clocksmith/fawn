@@ -55,6 +55,7 @@ static void *resolve(void *context, WGPUDevice device, FawnBatchResourceKind kin
     case FawnBatchTexture:
         if (id == texture_a_id) return table->texture_a;
         return id == texture_b_id ? table->texture_b : NULL;
+    case FawnBatchRenderBundle:
     case FawnBatchRenderPipeline:
     case FawnBatchTextureView:
         return NULL;

@@ -119,12 +119,7 @@ function optionalU32(value, path) {
     : assertIntegerInRange(value, path, 'value', { min: 0, max: UINT32_MAX - 1 });
 }
 
-function computePassWords(descriptor, version, resourceId, path) {
-  if (version === COMMAND_BATCH_VERSION) return labelWords(descriptor, path);
-  const words = labelWords(descriptor, path, ['label', 'timestampWrites']);
-  const writes = descriptor?.timestampWrites;
-  if (writes === undefined) return words;
-  const where = `${path}.timestampWrites`;
+function timestampWords(writes, resourceId, where) {
   const { querySet, beginningOfPassWriteIndex, endOfPassWriteIndex } = checkDictionary(
     writes, where, ['querySet', 'beginningOfPassWriteIndex', 'endOfPassWriteIndex'],
   );
@@ -133,7 +128,15 @@ function computePassWords(descriptor, version, resourceId, path) {
   if (begin === UINT32_MAX && end === UINT32_MAX) {
     failValidation(where, 'expected at least one timestamp index');
   }
-  return [...words, resourceWord(resourceId, querySet, 'GPUQuerySet', where), begin, end];
+  return [resourceWord(resourceId, querySet, 'GPUQuerySet', where), begin, end];
+}
+
+function computePassWords(descriptor, version, resourceId, path) {
+  if (version === COMMAND_BATCH_VERSION) return labelWords(descriptor, path);
+  const words = labelWords(descriptor, path, ['label', 'timestampWrites']);
+  const writes = descriptor?.timestampWrites;
+  if (writes === undefined) return words;
+  return [...words, ...timestampWords(writes, resourceId, `${path}.timestampWrites`)];
 }
 
 function imageBufferWords(copy, resourceId, path) {
@@ -188,6 +191,7 @@ function encodeCommandBatch(recording, resourceId, { version = COMMAND_BATCH_VER
     argCount, checkDictionary, labelWords, sizeWords, u32, u64Words,
     resourceWord: (resource, kind, path) => resourceWord(resourceId, resource, kind, path),
     bindGroupWords: (args, path) => bindGroupWords(args, resourceId, path),
+    timestampWords: (writes, path) => timestampWords(writes, resourceId, path),
   };
   for (const [index, command] of commands.entries()) {
     const where = `${path}.commands[${index}]`;
