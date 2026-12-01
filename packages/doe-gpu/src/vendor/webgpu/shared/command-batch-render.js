@@ -1,5 +1,5 @@
 // Version 2 descriptors and opcodes for color and depth/stencil render passes.
-import { failUnsupported, failValidation } from './resource-lifecycle.js';
+import { UINT32_MAX, failUnsupported, failValidation } from './resource-lifecycle.js';
 import { normalizeGpuColor } from './validation.js';
 
 const RENDER_COMMANDS = Object.freeze({
@@ -17,8 +17,12 @@ const RENDER_COMMANDS = Object.freeze({
   setViewport: 43,
   setBlendConstant: 44,
   setStencilReference: 45,
+  executeBundles: 46,
+  beginOcclusionQuery: 47,
+  endOcclusionQuery: 48,
 });
 const MAX_ATTACHMENTS = 8;
+const MAX_BUNDLES = 16;
 const ATTACHMENT_WORDS = 12;
 const LOAD = Object.freeze({ load: 1, clear: 2 });
 const STORE = Object.freeze({ store: 1, discard: 2 });
@@ -83,6 +87,15 @@ function depthStencilWords(attachment, path, { checkDictionary, resourceWord, u3
   ];
 }
 
+function renderQueryWords(occlusionQuerySet, timestampWrites, path, helpers) {
+  if (occlusionQuerySet === undefined && timestampWrites === undefined) return [];
+  const occlusion = occlusionQuerySet === undefined ? 0
+    : helpers.resourceWord(occlusionQuerySet, 'GPUQuerySet', `${path}.occlusionQuerySet`);
+  const timestamp = timestampWrites === undefined ? [0, UINT32_MAX, UINT32_MAX]
+    : helpers.timestampWords(timestampWrites, `${path}.timestampWrites`);
+  return [occlusion, ...timestamp];
+}
+
 function encodeRenderCommand(method, args, path, helpers) {
   const { argCount, bindGroupWords, checkDictionary, labelWords, resourceWord,
     sizeWords, u32, u64Words } = helpers;
@@ -90,8 +103,11 @@ function encodeRenderCommand(method, args, path, helpers) {
     case 'beginRenderPass': {
       argCount(args, path, 1);
       const [descriptor] = args;
-      checkDictionary(descriptor, path, ['label', 'colorAttachments', 'depthStencilAttachment']);
-      const { label, colorAttachments, depthStencilAttachment } = descriptor;
+      checkDictionary(descriptor, path, [
+        'label', 'colorAttachments', 'depthStencilAttachment', 'occlusionQuerySet', 'timestampWrites',
+      ]);
+      const { label, colorAttachments, depthStencilAttachment,
+        occlusionQuerySet, timestampWrites } = descriptor;
       if (!Array.isArray(colorAttachments) || colorAttachments.length > MAX_ATTACHMENTS
         || (colorAttachments.length === 0 && depthStencilAttachment === undefined)) {
         failValidation(path, `expected up to ${MAX_ATTACHMENTS} color slots and an attachment`);
@@ -99,7 +115,8 @@ function encodeRenderCommand(method, args, path, helpers) {
       const attachments = Array.from(colorAttachments, (attachment, index) =>
         attachmentWords(attachment, `${path}.colorAttachments[${index}]`, helpers));
       return [...labelWords({ label }, path), colorAttachments.length, ...attachments.flat(),
-        ...depthStencilWords(depthStencilAttachment, path, helpers)];
+        ...depthStencilWords(depthStencilAttachment, path, helpers),
+        ...renderQueryWords(occlusionQuerySet, timestampWrites, path, helpers)];
     }
     case 'end':
       argCount(args, path, 0);
@@ -152,8 +169,21 @@ function encodeRenderCommand(method, args, path, helpers) {
       argCount(args, path, 1);
       return encodeColor(args[0], path);
     case 'setStencilReference':
+    case 'beginOcclusionQuery':
       argCount(args, path, 1);
       return [u32(args[0], path)];
+    case 'endOcclusionQuery':
+      argCount(args, path, 0);
+      return [];
+    case 'executeBundles': {
+      argCount(args, path, 1);
+      const [bundles] = args;
+      if (!Array.isArray(bundles) || bundles.length > MAX_BUNDLES) {
+        failValidation(path, `expected at most ${MAX_BUNDLES} render bundles`);
+      }
+      return [bundles.length, ...Array.from(bundles, bundle =>
+        resourceWord(bundle, 'GPURenderBundle', path))];
+    }
     default:
       failUnsupported(path, 'render command is unavailable in direct render batches');
   }

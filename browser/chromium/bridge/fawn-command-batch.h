@@ -29,6 +29,7 @@ typedef enum FawnBatchResourceKind {
     FawnBatchQuerySet,
     FawnBatchRenderPipeline,
     FawnBatchTextureView,
+    FawnBatchRenderBundle,
 } FawnBatchResourceKind;
 
 typedef struct FawnBatchRenderProcs {
@@ -47,6 +48,9 @@ typedef struct FawnBatchRenderProcs {
     WGPUProcRenderPassEncoderSetViewport set_viewport;
     WGPUProcRenderPassEncoderSetBlendConstant set_blend_constant;
     WGPUProcRenderPassEncoderSetStencilReference set_stencil_reference;
+    WGPUProcRenderPassEncoderExecuteBundles execute_bundles;
+    WGPUProcRenderPassEncoderBeginOcclusionQuery begin_occlusion;
+    WGPUProcRenderPassEncoderEndOcclusionQuery end_occlusion;
 } FawnBatchRenderProcs;
 
 typedef struct FawnBatchProcs {

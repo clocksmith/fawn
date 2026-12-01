@@ -34,6 +34,11 @@ const vertex = new Resource(7, 'GPUBuffer');
 const index = new Resource(8, 'GPUBuffer');
 const indirect = new Resource(9, 'GPUBuffer');
 const indexedIndirect = new Resource(10, 'GPUBuffer');
+const bundle = new Resource(11, 'GPURenderBundle');
+const occlusion = new Resource(12, 'GPUQuerySet');
+const timestamps = new Resource(13, 'GPUQuerySet');
+const queryResult = new Resource(14, 'GPUBuffer');
+const queryReadback = new Resource(15, 'GPUBuffer');
 
 function record(colorAttachment, descriptor = {}) {
   const recording = createCommandRecording('command', { label: 'render packet' });
@@ -64,7 +69,7 @@ const resourceId = (value, kind) => {
 const options = { version: COMMAND_BATCH_VERSION_EXTENDED };
 assert.throws(() => encodeCommandBatch(record(color), resourceId),
   /command family is unavailable/);
-assert.throws(() => encodeCommandBatch(record(color, { timestampWrites: {} }), resourceId, options),
+assert.throws(() => encodeCommandBatch(record(color, { maxDrawCount: 100 }), resourceId, options),
   /supported in this descriptor/);
 assert.throws(() => encodeCommandBatch(record({ ...color, clearValue: [0, 0, Infinity, 1] }),
   resourceId, options), /four finite color components/);
@@ -117,6 +122,39 @@ assert.throws(() => encodeCommandBatch(extendedRecord(append =>
 assert.throws(() => encodeCommandBatch(extendedRecord(append =>
   append('setIndexBuffer', index, 'uint8')), resourceId, options), /uint16 or uint32/);
 const extended = encodeCommandBatch(extendedRecord(), resourceId, options);
+function queryRecording({ leaveOpen = false, bundles = [bundle], timestamp = undefined } = {}) {
+  const recorder = createCommandRecording('command', { label: 'bundles and render queries' });
+  const pass = recorder.append(0, 'beginRenderPass', [{
+    colorAttachments: [color], occlusionQuerySet: occlusion,
+    timestampWrites: timestamp ?? {
+      querySet: timestamps, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1,
+    },
+  }], 'render');
+  recorder.append(pass, 'setScissorRect', [1, 1, 2, 2]);
+  recorder.append(pass, 'beginOcclusionQuery', [0]);
+  recorder.append(pass, 'executeBundles', [bundles]);
+  if (!leaveOpen) {
+    recorder.append(pass, 'endOcclusionQuery', []);
+    recorder.append(pass, 'beginOcclusionQuery', [1]);
+    recorder.append(pass, 'endOcclusionQuery', []);
+  }
+  recorder.append(pass, 'end', []);
+  recorder.append(0, 'resolveQuerySet', [occlusion, 0, 2, queryResult, 0]);
+  recorder.append(0, 'resolveQuerySet', [timestamps, 0, 2, queryResult, 256]);
+  recorder.append(0, 'copyBufferToBuffer', [queryResult, 0, queryReadback, 0, 16]);
+  recorder.append(0, 'copyBufferToBuffer', [queryResult, 256, queryReadback, 16, 16]);
+  recorder.append(0, 'copyTextureToBuffer', [
+    { texture }, { buffer: readback, bytesPerRow: 256, rowsPerImage: 4 }, [4, 4, 1],
+  ]);
+  return recorder.seal();
+}
+assert.throws(() => encodeCommandBatch(queryRecording({ bundles: new Array(17).fill(bundle) }),
+  resourceId, options), /at most 16 render bundles/);
+assert.throws(() => encodeCommandBatch(queryRecording({ timestamp: { querySet: timestamps } }),
+  resourceId, options), /expected at least one timestamp index/);
+const queries = encodeCommandBatch(queryRecording(), resourceId, options);
+const unclosed = encodeCommandBatch(queryRecording({ leaveOpen: true }), resourceId, options);
+
 
 
 function run(command, args) {
@@ -129,9 +167,13 @@ const scratch = mkdtempSync(join(tmpdir(), 'fawn-render-batch-'));
 try {
   const fixture = join(scratch, 'packet.bin');
   const extendedFixture = join(scratch, 'extended.bin');
+  const queryFixture = join(scratch, 'queries.bin');
+  const unclosedFixture = join(scratch, 'unclosed.bin');
   const binary = join(scratch, 'controls');
   writeFileSync(fixture, packet);
   writeFileSync(extendedFixture, extended);
+  writeFileSync(queryFixture, queries);
+  writeFileSync(unclosedFixture, unclosed);
   run(process.env.CC || 'cc', [
     '-std=c11', '-Wall', '-Wextra', '-Wpedantic', '-Werror',
     '-I', join(root, 'runtime/vendor/webgpu-headers'),
@@ -142,6 +184,7 @@ try {
   ]);
   run(binary, [fixture]);
   run(binary, [extendedFixture, '--extended']);
+  run(binary, [queryFixture, '--queries', unclosedFixture]);
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

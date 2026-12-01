@@ -8,6 +8,7 @@
 enum { attachment_words = 12, color_start = 4, color_components = 4, double_words = 2 };
 enum { load_existing = 1, load_clear = 2, store_keep = 1, store_discard = 2 };
 enum { index_uint16 = 1, index_uint32 = 2, viewport_words = 6 };
+enum { occlusion_id, timestamp_id, timestamp_begin, timestamp_end, render_query_words };
 enum {
     depth_view, depth_load, depth_store, depth_read_only, depth_clear_present, depth_clear,
     stencil_load, stencil_store, stencil_read_only, stencil_clear, depth_stencil_words,
@@ -68,15 +69,47 @@ static bool parse_depth_stencil(byte_span args, size_t at)
         && word(args, at + stencil_read_only) <= 1;
 }
 
-static bool parse_attachments(byte_span args, size_t words)
+typedef struct render_extensions {
+    size_t depth;
+    size_t queries;
+} render_extensions;
+
+static bool parse_extensions(size_t words, size_t colors, render_extensions *extensions)
+{
+    size_t offset = color_words_end(colors);
+    if (words < offset) return false;
+    if (words - offset >= depth_stencil_words) {
+        extensions->depth = offset;
+        offset += depth_stencil_words;
+    }
+    if (words - offset == render_query_words) {
+        extensions->queries = offset;
+        offset += render_query_words;
+    }
+    return words == offset;
+}
+
+static bool parse_queries(byte_span args, size_t at)
+{
+    const bool no_indices = word(args, at + timestamp_begin) == UINT32_MAX
+        && word(args, at + timestamp_end) == UINT32_MAX;
+    if (word(args, at + timestamp_id) != 0) return !no_indices;
+    return no_indices && word(args, at + occlusion_id) != 0;
+}
+
+static bool parse_attachments(byte_span args, size_t words, FawnRenderState *state)
 {
     if (words == 0) return false;
     const size_t count = word(args, 0);
     if (count > fawn_render_max_attachments) return false;
-    const size_t end = color_words_end(count);
-    const bool has_depth = words == end + depth_stencil_words;
-    if ((!has_depth && (count == 0 || words != end))
-        || (has_depth && !parse_depth_stencil(args, end))) return false;
+    render_extensions extensions = {0};
+    if (!parse_extensions(words, count, &extensions)
+        || (extensions.depth == 0 && count == 0)
+        || (extensions.depth && !parse_depth_stencil(args, extensions.depth))
+        || (extensions.queries && !parse_queries(args, extensions.queries))) return false;
+    *state = (FawnRenderState){
+        .allows_occlusion = extensions.queries && word(args, extensions.queries + occlusion_id) != 0,
+    };
     for (size_t i = 0; i < count; ++i) {
         const size_t start = 1 + i * attachment_words;
         if (word(args, start) == 0) {
@@ -94,14 +127,14 @@ static bool parse_attachments(byte_span args, size_t words)
     return true;
 }
 
-bool fawnRenderParse(FawnRenderOpcode opcode, byte_span args)
+bool fawnRenderParse(FawnRenderOpcode opcode, byte_span args, FawnRenderState *state)
 {
     const size_t words = args.length / word_bytes;
     switch (opcode) {
     case begin_render:
-        return parse_attachments(args, words);
+        return parse_attachments(args, words, state);
     case end_render:
-        return words == 0;
+        return words == 0 && !state->active_occlusion;
     case set_render_pipeline:
         return words == 1 && word(args, 0) != 0;
     case set_render_group:
@@ -130,6 +163,21 @@ bool fawnRenderParse(FawnRenderOpcode opcode, byte_span args)
         return words == color_components * double_words && color_finite(args, 0);
     case stencil_reference:
         return words == 1;
+    case execute_bundles:
+        if (words == 0 || words > 1 + fawn_render_max_bundles || word(args, 0) != words - 1)
+            return false;
+        for (size_t i = 1; i < words; ++i) {
+            if (word(args, i) == 0) return false;
+        }
+        return true;
+    case begin_occlusion:
+        if (words != 1 || !state->allows_occlusion || state->active_occlusion) return false;
+        state->active_occlusion = true;
+        return true;
+    case end_occlusion:
+        if (words != 0 || !state->active_occlusion) return false;
+        state->active_occlusion = false;
+        return true;
     }
     return false;
 }
@@ -166,6 +214,12 @@ bool fawnRenderAvailable(FawnRenderOpcode opcode, const FawnBatchRenderProcs *pr
         return procs->set_blend_constant != NULL;
     case stencil_reference:
         return procs->set_stencil_reference != NULL;
+    case execute_bundles:
+        return procs->execute_bundles != NULL;
+    case begin_occlusion:
+        return procs->begin_occlusion != NULL;
+    case end_occlusion:
+        return procs->end_occlusion != NULL;
     }
     return false;
 }
@@ -188,11 +242,26 @@ bool fawnRenderResolve(FawnRenderOpcode opcode, byte_span args, FawnRenderResour
                 if (!bindings->attachments.resolves[i]) return false;
             }
         }
-        const size_t end = color_words_end(count);
-        if (args.length / word_bytes > end) {
+        render_extensions extensions = {0};
+        if (!parse_extensions(args.length / word_bytes, count, &extensions)) return false;
+        if (extensions.depth) {
             bindings->attachments.depth_stencil = resolve(context, device, FawnBatchTextureView,
-                word(args, end + depth_view));
+                word(args, extensions.depth + depth_view));
             if (!bindings->attachments.depth_stencil) return false;
+        }
+        if (extensions.queries) {
+            const uint32_t occlusion = word(args, extensions.queries + occlusion_id);
+            const uint32_t timestamp = word(args, extensions.queries + timestamp_id);
+            if (occlusion) {
+                bindings->attachments.occlusion_query_set = resolve(
+                    context, device, FawnBatchQuerySet, occlusion);
+                if (!bindings->attachments.occlusion_query_set) return false;
+            }
+            if (timestamp) {
+                bindings->attachments.timestamp_query_set = resolve(
+                    context, device, FawnBatchQuerySet, timestamp);
+                if (!bindings->attachments.timestamp_query_set) return false;
+            }
         }
         return true;
     }
@@ -212,6 +281,14 @@ bool fawnRenderResolve(FawnRenderOpcode opcode, byte_span args, FawnRenderResour
     case draw_indexed_indirect:
         bindings->buffer = resolve(context, device, FawnBatchBuffer, word(args, 0));
         return bindings->buffer != NULL;
+    case execute_bundles:
+        for (size_t i = 0; i < word(args, 0); ++i) {
+            bindings->bundles[i] = resolve(context, device, FawnBatchRenderBundle, word(args, i + 1));
+            if (!bindings->bundles[i]) return false;
+        }
+        return true;
+    case begin_occlusion:
+    case end_occlusion:
     case end_render:
     case draw_render:
     case scissor_render:
@@ -275,10 +352,20 @@ static WGPURenderPassEncoder begin_pass(byte_span args, WGPUStringView label,
     descriptor.label = label;
     descriptor.colorAttachmentCount = count;
     descriptor.colorAttachments = count ? attachments : NULL;
+    render_extensions extensions = {0};
+    if (!parse_extensions(args.length / word_bytes, count, &extensions)) return NULL;
     WGPURenderPassDepthStencilAttachment depth;
     if (bindings->attachments.depth_stencil) {
-        depth = depth_attachment(args, color_words_end(count), bindings->attachments.depth_stencil);
+        depth = depth_attachment(args, extensions.depth, bindings->attachments.depth_stencil);
         descriptor.depthStencilAttachment = &depth;
+    }
+    descriptor.occlusionQuerySet = bindings->attachments.occlusion_query_set;
+    WGPUPassTimestampWrites timestamps = WGPU_PASS_TIMESTAMP_WRITES_INIT;
+    if (bindings->attachments.timestamp_query_set) {
+        timestamps.querySet = bindings->attachments.timestamp_query_set;
+        timestamps.beginningOfPassWriteIndex = word(args, extensions.queries + timestamp_begin);
+        timestamps.endOfPassWriteIndex = word(args, extensions.queries + timestamp_end);
+        descriptor.timestampWrites = &timestamps;
     }
     return procs->begin(encoder, &descriptor);
 }
@@ -342,6 +429,17 @@ bool fawnRenderEncode(FawnRenderOpcode opcode, byte_span args, WGPUStringView la
     }
     case stencil_reference:
         procs->set_stencil_reference(*pass, word(args, 0));
+        return true;
+    case execute_bundles: {
+        const uint32_t count = word(args, 0);
+        procs->execute_bundles(*pass, count, count ? bindings->bundles : NULL);
+        return true;
+    }
+    case begin_occlusion:
+        procs->begin_occlusion(*pass, word(args, 0));
+        return true;
+    case end_occlusion:
+        procs->end_occlusion(*pass);
         return true;
     }
     return false;
