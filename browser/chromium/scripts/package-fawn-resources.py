@@ -43,12 +43,6 @@ def package(output: Path) -> None:
         raise ValueError('Unified artwork module entry is missing')
     html = html.replace(entry, '<script type="importmap">' + json.dumps({'imports': modules})
                         + '</script>\n<script type="module">import "fawn-cycle.js";</script>')
-    # Hosted pages can package the artwork alone. Expose this route only when its
-    # complete offline demo ships alongside the page.
-    demo = 'href="./dreamvision/index.html" hidden'
-    if html.count(demo) != 1:
-        raise ValueError('Missing Dreamvision launch link')
-    html = html.replace(demo, 'href="./dreamvision/index.html"')
     for name in ('index.html', 'gravity.js', 'controls.js', 'vendor/renderer.js', 'vendor/LICENSE.txt'):
         relative = Path('dreamvision') / name
         (output / relative).parent.mkdir(parents=True, exist_ok=True)
