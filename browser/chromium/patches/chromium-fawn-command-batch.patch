@@ -35,7 +35,7 @@ index 6c80ac7..484e83d 100644
    void HandleCommands(uint64_t trace_id,
                        base::span<const volatile uint8_t> commands);
 diff --git a/gpu/command_buffer/client/webgpu_interface.h b/gpu/command_buffer/client/webgpu_interface.h
-index 2686237..6a55b7f 100644
+index 2686237..5795f80 100644
 --- a/gpu/command_buffer/client/webgpu_interface.h
 +++ b/gpu/command_buffer/client/webgpu_interface.h
 @@ -9,6 +9,9 @@
@@ -54,7 +54,7 @@ index 2686237..6a55b7f 100644
 
 +using FawnBatchResource =
 +    std::variant<WGPUBuffer, WGPUComputePipeline, WGPUBindGroup, WGPUTexture,
-+                 WGPUQuerySet, WGPURenderPipeline, WGPUTextureView>;
++                 WGPUQuerySet, WGPURenderPipeline, WGPUTextureView, WGPURenderBundle>;
 +
  // APIChannel is a RefCounted class which holds the Dawn wire client.
  class APIChannel : public base::RefCounted<APIChannel> {
@@ -134,10 +134,10 @@ index 30adda4..bf16fcc 100644
    bool HandleCommands(base::span<const volatile uint8_t> commands);
 
 diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
-index 612ab78..fc50fd7 100644
+index 612ab78..704a88a 100644
 --- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
 +++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
-@@ -1295,8 +1295,50 @@ WebGPUDecoderImpl::WebGPUDecoderImpl(
+@@ -1295,8 +1295,53 @@ WebGPUDecoderImpl::WebGPUDecoderImpl(
      };
    }
 
@@ -179,6 +179,9 @@ index 612ab78..fc50fd7 100644
 +          case dawn::wire::FawnBatchObjectKind::TextureView:
 +            return dawn::native::FawnOwnsBatchResource(
 +                device, static_cast<WGPUTextureView>(handle));
++          case dawn::wire::FawnBatchObjectKind::RenderBundle:
++            return dawn::native::FawnOwnsBatchResource(
++                device, static_cast<WGPURenderBundle>(handle));
 +        }
 +        return false;
 +      } : nullptr;
@@ -190,31 +193,31 @@ index 612ab78..fc50fd7 100644
    wire_server_->InjectInstance(dawn_instance_->Get(), {1, 0});
 
 diff --git a/third_party/blink/renderer/bindings/generated_in_modules.gni b/third_party/blink/renderer/bindings/generated_in_modules.gni
-index 70741c1..a0924f7 100644
+index 70741c1..5669bc1 100644
 --- a/third_party/blink/renderer/bindings/generated_in_modules.gni
 +++ b/third_party/blink/renderer/bindings/generated_in_modules.gni
 @@ -3432,6 +3432,8 @@ generated_union_sources_in_modules = [
    "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_filesystemhandle_wellknowndirectory.h",
    "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpuautolayoutmode_gpupipelinelayout.cc",
    "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpuautolayoutmode_gpupipelinelayout.h",
-+  "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpubindgroup_gpubuffer_gpucomputepipeline_gpuqueryset_gpurenderpipeline_gputexture_gputextureview.cc",
-+  "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpubindgroup_gpubuffer_gpucomputepipeline_gpuqueryset_gpurenderpipeline_gputexture_gputextureview.h",
++  "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpubindgroup_gpubuffer_gpucomputepipeline_gpuqueryset_gpurenderbundle_gpurenderpipeline_gputexture_gputextureview.cc",
++  "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpubindgroup_gpubuffer_gpucomputepipeline_gpuqueryset_gpurenderbundle_gpurenderpipeline_gputexture_gputextureview.h",
    "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpubuffer_gpubufferbinding_gpuexternaltexture_gpusampler_gputexture_gputextureview.cc",
    "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpubuffer_gpubufferbinding_gpuexternaltexture_gpusampler_gputexture_gputextureview.h",
    "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gputexture_gputextureview.cc",
 diff --git a/third_party/blink/renderer/modules/webgpu/gpu_queue.cc b/third_party/blink/renderer/modules/webgpu/gpu_queue.cc
-index 76017b7..91ab250 100644
+index 76017b7..b94625a 100644
 --- a/third_party/blink/renderer/modules/webgpu/gpu_queue.cc
 +++ b/third_party/blink/renderer/modules/webgpu/gpu_queue.cc
 @@ -20,6 +20,7 @@
  #include "third_party/blink/renderer/bindings/modules/v8/v8_gpu_image_copy_image_bitmap.h"
  #include "third_party/blink/renderer/bindings/modules/v8/v8_gpu_image_copy_texture_tagged.h"
  #include "third_party/blink/renderer/bindings/modules/v8/v8_gpu_texel_copy_texture_info.h"
-+#include "third_party/blink/renderer/bindings/modules/v8/v8_union_gpubindgroup_gpubuffer_gpucomputepipeline_gpuqueryset_gpurenderpipeline_gputexture_gputextureview.h"
++#include "third_party/blink/renderer/bindings/modules/v8/v8_union_gpubindgroup_gpubuffer_gpucomputepipeline_gpuqueryset_gpurenderbundle_gpurenderpipeline_gputexture_gputextureview.h"
  #include "third_party/blink/renderer/bindings/modules/v8/v8_union_gpuextent3ddict_unsignedlongenforcerangesequence.h"
  #include "third_party/blink/renderer/bindings/modules/v8/v8_union_htmlcanvaselement_htmlimageelement_htmlvideoelement_imagebitmap_imagedata_offscreencanvas_videoframe.h"
  #include "third_party/blink/renderer/core/dom/dom_exception.h"
-@@ -34,10 +35,15 @@
+@@ -34,10 +35,16 @@
  #include "third_party/blink/renderer/modules/webgpu/external_image_utils.h"
  #include "third_party/blink/renderer/modules/webgpu/external_texture_helper.h"
  #include "third_party/blink/renderer/modules/webgpu/gpu_adapter.h"
@@ -224,20 +227,21 @@ index 76017b7..91ab250 100644
  #include "third_party/blink/renderer/modules/webgpu/gpu_command_buffer.h"
  #include "third_party/blink/renderer/modules/webgpu/gpu_device.h"
 +#include "third_party/blink/renderer/modules/webgpu/gpu_query_set.h"
++#include "third_party/blink/renderer/modules/webgpu/gpu_render_bundle.h"
 +#include "third_party/blink/renderer/modules/webgpu/gpu_render_pipeline.h"
  #include "third_party/blink/renderer/modules/webgpu/gpu_texture.h"
 +#include "third_party/blink/renderer/modules/webgpu/gpu_texture_view.h"
  #include "third_party/blink/renderer/modules/webgpu/texture_utils.h"
  #include "third_party/blink/renderer/platform/graphics/gpu/webgpu_callback.h"
  #include "third_party/blink/renderer/platform/graphics/gpu/webgpu_mailbox_texture.h"
-@@ -159,6 +165,79 @@ ScriptPromise<IDLUndefined> GPUQueue::onSubmittedWorkDone(
+@@ -159,6 +166,82 @@ ScriptPromise<IDLUndefined> GPUQueue::onSubmittedWorkDone(
    return promise;
  }
 
 +ScriptPromise<IDLUndefined> GPUQueue::fawnSubmitCommandBatch(
 +    ScriptState* script_state,
 +    DOMArrayBuffer* packet,
-+    const HeapVector<Member<V8UnionGPUBindGroupOrGPUBufferOrGPUComputePipelineOrGPUQuerySetOrGPURenderPipelineOrGPUTextureOrGPUTextureView>>&
++    const HeapVector<Member<V8UnionGPUBindGroupOrGPUBufferOrGPUComputePipelineOrGPUQuerySetOrGPURenderBundleOrGPURenderPipelineOrGPUTextureOrGPUTextureView>>&
 +        resources,
 +    ExceptionState& exception_state) {
 +  constexpr size_t kMaxPacketBytes = 1u << 20;
@@ -267,7 +271,7 @@ index 76017b7..91ab250 100644
 +    };
 +    bool valid = false;
 +    using ContentType =
-+        V8UnionGPUBindGroupOrGPUBufferOrGPUComputePipelineOrGPUQuerySetOrGPURenderPipelineOrGPUTextureOrGPUTextureView::ContentType;
++        V8UnionGPUBindGroupOrGPUBufferOrGPUComputePipelineOrGPUQuerySetOrGPURenderBundleOrGPURenderPipelineOrGPUTextureOrGPUTextureView::ContentType;
 +    switch (resource->GetContentType()) {
 +      case ContentType::kGPUBindGroup:
 +        valid = append(resource->GetAsGPUBindGroup());
@@ -283,6 +287,9 @@ index 76017b7..91ab250 100644
 +        break;
 +      case ContentType::kGPUTexture:
 +        valid = append(resource->GetAsGPUTexture());
++        break;
++      case ContentType::kGPURenderBundle:
++        valid = append(resource->GetAsGPURenderBundle());
 +        break;
 +      case ContentType::kGPURenderPipeline:
 +        valid = append(resource->GetAsGPURenderPipeline());
@@ -311,14 +318,14 @@ index 76017b7..91ab250 100644
                             GPUBuffer* buffer,
                             uint64_t buffer_offset,
 diff --git a/third_party/blink/renderer/modules/webgpu/gpu_queue.h b/third_party/blink/renderer/modules/webgpu/gpu_queue.h
-index c8e9126..3cd4142 100644
+index c8e9126..ec1df71 100644
 --- a/third_party/blink/renderer/modules/webgpu/gpu_queue.h
 +++ b/third_party/blink/renderer/modules/webgpu/gpu_queue.h
 @@ -31,6 +31,7 @@ class ScriptState;
  class StaticBitmapImage;
  struct ExternalTextureSource;
  class V8UnionElementOrElementImage;
-+class V8UnionGPUBindGroupOrGPUBufferOrGPUComputePipelineOrGPUQuerySetOrGPURenderPipelineOrGPUTextureOrGPUTextureView;
++class V8UnionGPUBindGroupOrGPUBufferOrGPUComputePipelineOrGPUQuerySetOrGPURenderBundleOrGPURenderPipelineOrGPUTextureOrGPUTextureView;
 
  class GPUQueue : public DawnObject<wgpu::Queue> {
    DEFINE_WRAPPERTYPEINFO();
@@ -331,13 +338,13 @@ index c8e9126..3cd4142 100644
 +      ScriptState* script_state,
 +      DOMArrayBuffer* packet,
 +      const HeapVector<
-+          Member<V8UnionGPUBindGroupOrGPUBufferOrGPUComputePipelineOrGPUQuerySetOrGPURenderPipelineOrGPUTextureOrGPUTextureView>>& resources,
++          Member<V8UnionGPUBindGroupOrGPUBufferOrGPUComputePipelineOrGPUQuerySetOrGPURenderBundleOrGPURenderPipelineOrGPUTextureOrGPUTextureView>>& resources,
 +      ExceptionState& exception_state);
    void writeBuffer(ScriptState* script_state,
                     GPUBuffer* buffer,
                     uint64_t buffer_offset,
 diff --git a/third_party/blink/renderer/modules/webgpu/gpu_queue.idl b/third_party/blink/renderer/modules/webgpu/gpu_queue.idl
-index adcf2be..879953e 100644
+index adcf2be..f920bd5 100644
 --- a/third_party/blink/renderer/modules/webgpu/gpu_queue.idl
 +++ b/third_party/blink/renderer/modules/webgpu/gpu_queue.idl
 @@ -12,6 +12,12 @@
@@ -347,7 +354,7 @@ index adcf2be..879953e 100644
 +    [RuntimeEnabled=FawnCommandBatch, CallWith=ScriptState, RaisesException]
 +    Promise<undefined> fawnSubmitCommandBatch(
 +        ArrayBuffer packet,
-+        sequence<(GPUBindGroup or GPUBuffer or GPUComputePipeline or GPUQuerySet or GPURenderPipeline or GPUTexture or GPUTextureView)> resources);
++        sequence<(GPUBindGroup or GPUBuffer or GPUComputePipeline or GPUQuerySet or GPURenderBundle or GPURenderPipeline or GPUTexture or GPUTextureView)> resources);
 +    [RuntimeEnabled=FawnCommandBatch] readonly attribute unsigned long fawnCommandBatchVersion;
 +
      [CallWith=ScriptState, RaisesException] void writeBuffer(

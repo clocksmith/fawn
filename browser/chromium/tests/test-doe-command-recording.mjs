@@ -207,6 +207,27 @@ try {
               { buffer: image, bytesPerRow: 256 }, [1, 1]);
             await nativeCommands.submit(runtime.getCommandRecording(nativeRender.finish()));
             direct.renderedPixel = await read(image);
+            const occlusion = device.createQuerySet({ type: 'occlusion', count: 1 });
+            try {
+              const queryResult = buffer(8, usage.QUERY_RESOLVE | usage.COPY_SRC);
+              const queryReadback = buffer(8, usage.COPY_DST | usage.MAP_READ);
+              const bundled = device.createCommandEncoder();
+              const bundledPass = bundled.beginRenderPass({ occlusionQuerySet: occlusion,
+                colorAttachments: [{ view: texture.createView(), loadOp: 'clear',
+                  storeOp: 'store', clearValue: [0, 1, 1, 1] }] });
+              bundledPass.beginOcclusionQuery(0);
+              bundledPass.executeBundles([bundle]);
+              bundledPass.endOcclusionQuery();
+              bundledPass.end();
+              bundled.resolveQuerySet(occlusion, 0, 1, queryResult, 0);
+              bundled.copyBufferToBuffer(queryResult, 0, queryReadback, 0, 8);
+              bundled.copyTextureToBuffer({ texture }, { buffer: image, bytesPerRow: 256 }, [1, 1]);
+              await nativeCommands.submit(runtime.getCommandRecording(bundled.finish()));
+              direct.bundledPixel = await read(image);
+              direct.occlusionSamples = await read(queryReadback);
+            } finally {
+              occlusion.destroy();
+            }
           }
         }
       }
@@ -246,8 +267,10 @@ try {
     if (nativeBatch) {
       assert.deepEqual(recorded.direct, {
         malformed: 'GPUValidationError', value: 39, nextValue: 51,
-        ...(expectedBatchVersion === 2
-          ? { pixel: baseline.rendered, renderedPixel: baseline.rendered } : {}),
+        ...(expectedBatchVersion === 2 ? {
+          pixel: baseline.rendered, renderedPixel: baseline.rendered,
+          bundledPixel: baseline.rendered, occlusionSamples: 1,
+        } : {}),
       });
     }
   }

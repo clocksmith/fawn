@@ -1,9 +1,9 @@
 diff --git a/include/dawn/wire/Wire.h b/include/dawn/wire/Wire.h
-index 087bf97..29acf10 100644
+index 7c09ba1..96ece6d 100644
 --- a/include/dawn/wire/Wire.h
 +++ b/include/dawn/wire/Wire.h
-@@ -50,6 +50,9 @@ enum class FawnBatchObjectKind : uint32_t {
-     TextureView,
+@@ -51,6 +51,9 @@ enum class FawnBatchObjectKind : uint32_t {
+     RenderBundle,
  };
 
 +enum class FawnTextureCheckpointOp : uint32_t { Capture = 1, Restore = 2, Release = 3 };
@@ -13,7 +13,7 @@ index 087bf97..29acf10 100644
    public:
      CommandSerializer();
 diff --git a/include/dawn/wire/WireClient.h b/include/dawn/wire/WireClient.h
-index 674eed2..4590d4d 100644
+index 5354056..48f2a2e 100644
 --- a/include/dawn/wire/WireClient.h
 +++ b/include/dawn/wire/WireClient.h
 @@ -103,6 +103,13 @@ class DAWN_WIRE_EXPORT WireClient : public CommandHandler {
@@ -76,7 +76,7 @@ index 09d0f2e..c590a94 100644
              { "name": "buffer id", "type": "ObjectId", "id_type": "buffer" },
              { "name": "instance id", "type": "ObjectId", "id_type": "instance" },
 diff --git a/src/dawn/wire/WireClient.cpp b/src/dawn/wire/WireClient.cpp
-index d7eb9ec..c4a73d8 100644
+index 34852ff..21fe385 100644
 --- a/src/dawn/wire/WireClient.cpp
 +++ b/src/dawn/wire/WireClient.cpp
 @@ -27,6 +27,7 @@
@@ -87,7 +87,7 @@ index d7eb9ec..c4a73d8 100644
  #include <memory>
  #include <type_traits>
 
-@@ -159,6 +160,59 @@ bool WireClient::SubmitFawnCommandBatch(WGPUDevice device,
+@@ -161,6 +162,59 @@ bool WireClient::SubmitFawnCommandBatch(WGPUDevice device,
      return !mImpl->IsDisconnected();
  }
 
@@ -198,7 +198,7 @@ index 3ffdf61..16894cb 100644
 
  template <>
 diff --git a/src/dawn/wire/server/Server.cpp b/src/dawn/wire/server/Server.cpp
-index bbb10f1..08b2b51 100644
+index 7792ae9..5a91d29 100644
 --- a/src/dawn/wire/server/Server.cpp
 +++ b/src/dawn/wire/server/Server.cpp
 @@ -27,6 +27,9 @@
@@ -238,7 +238,7 @@ index bbb10f1..08b2b51 100644
        mSerializer(serializer),
        mMemoryTransferService(memoryTransferService),
        mUseSpontaneousCallbacks(useSpontaneousCallbacks) {
-@@ -301,6 +307,165 @@ WireResult Server::DoFawnCommandBatch(
+@@ -314,6 +320,165 @@ WireResult Server::DoFawnCommandBatch(
      return WireResult::Success;
  }
 

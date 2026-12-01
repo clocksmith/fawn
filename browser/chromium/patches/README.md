@@ -12,7 +12,7 @@ browser/chromium/scripts/apply-runtime-patches.sh --check
 browser/chromium/scripts/build-release-external.sh --release-profile local
 ```
 
-The experimental v1 command-batch transport can be staged separately in an
+The experimental command-batch transport can be staged separately in an
 isolated checkout after the runtime patches:
 
 ```sh
@@ -29,6 +29,7 @@ for the browser acceptance check:
 
 ```sh
 FAWN_COMMAND_TEST_BROWSER=/absolute/patched/browser \
+  FAWN_COMMAND_TEST_EXPECTED_BATCH_VERSION=2 \
   node browser/chromium/tests/test-doe-command-recording.mjs --native-fawn-command-batch
 ```
 
@@ -37,6 +38,8 @@ library path. Set `FAWN_COMMAND_TEST_HEADLESS=1` to use a headless browser.
 
 The browser check requires exact GPU readback in queue order and tests that a
 malformed batch reports a validation error while later valid work can complete.
+Version 2 also checks texture copies, rendering with and without a render
+bundle, and occlusion query results.
 The [standalone native control](../README.md#compiled-command-batch-control)
 exercises the packet receiver directly on a provider.
 
