@@ -1303,7 +1303,12 @@ rebuilds sampled and storage bindings on the new allocations. It refuses
 external textures, surface textures, transient attachments, combined
 depth/stencil textures and swizzled views. Run
 `make check-metal-snapshot-buffers` on a healthy, authorized Mac for exact
-readbacks through the original pipelines and branch isolation.
+readbacks through the original pipelines and branch isolation. The check also
+clones both copies of the velocity, dye and pressure fields, plus divergence
+and curl, in Dreamvision's float formats and grid sizes. It reads both children
+after capture and checks that later writes to the parent and one child remain
+independent. This is native full-copy coverage. Selective write marks use the
+Vulkan snapshot path, and browser access needs its own device-scoped transport.
 
 ## Physical developer runs and holds
 
