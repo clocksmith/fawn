@@ -1,0 +1,53 @@
+:root {
+  color-scheme: dark;
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #020405;
+  color: #f4f4f2;
+  --fawn-muted: #c5c7c4;
+  --fawn-edge: #ffffff38;
+  --fawn-panel: #080d16;
+  --fawn-control: #080d16d9;
+  --fawn-control-hover: #26334a;
+  --fawn-primary: #f4f4ed;
+  --fawn-ink: #121312;
+  --fawn-focus: #b4c8ff;
+  --fawn-radius: 14px;
+  --fawn-control-height: 44px;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: inherit; text-underline-offset: 4px; }
+button, select, summary, a { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--fawn-focus); outline-offset: 4px; }
+
+button, select, .fawn-control {
+  min-height: var(--fawn-control-height);
+  padding: 0 16px;
+  border: 1px solid var(--fawn-edge);
+  border-radius: var(--fawn-radius);
+  background: var(--fawn-control);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.fawn-control { display: inline-flex; align-items: center; text-decoration: none; }
+button:not(:disabled):hover, select:not(:disabled):hover, .fawn-control:hover {
+  border-color: var(--fawn-primary);
+  background: var(--fawn-control-hover);
+}
+
+.fawn-primary, button.fawn-primary:not(:disabled):hover, .fawn-control.fawn-primary:hover {
+  color: var(--fawn-ink);
+  background: var(--fawn-primary);
+  border-color: var(--fawn-primary);
+}
+.fawn-primary:not(:disabled):hover { opacity: .9; }
+button:disabled, select:disabled { opacity: .45; cursor: default; }
+
+.fawn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fawn-status { min-height: 1.5em; color: var(--fawn-muted); font-size: .875rem; }
+[hidden] { display: none !important; }
