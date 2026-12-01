@@ -86,10 +86,10 @@ resolves typed device-owned objects through the caller, and returns one
 encoded command buffer. The caller owns the resource leases, WebGPU error
 handling, queue submission, and completion. Chromium's Dawn wire binding
 must supply those operations and check resource generations at the server.
-Version 1 remains the default for compute and buffer commands. An explicit
-version 2 bridge can also encode texture transfers between buffers and
-textures, query resolution, and compute-pass timestamp writes. Render
-commands require their own receiver support.
+Version 1 remains the default for compute and buffer commands. Version 2 adds
+texture transfers, render passes and bundles, timestamp and occlusion queries,
+and scoped debug markers and groups. The patched browser advertises the version
+that the JavaScript backend should use.
 
 Run the standalone control on a Mac with an installed Doe runtime:
 
@@ -103,6 +103,11 @@ The control submits actual JavaScript packets through the compiled receiver to
 Doe, checks exact GPU output, and refuses malformed and foreign resources
 before creating an encoder. It exercises the native component without the
 Chromium renderer-to-GPU transport.
+
+Run `test-fawn-render-batch.mjs` against the same library with `--extended
+--render-queries` to compare direct color readback, drawing and query results
+against ordinary WebGPU and an independent pixel oracle. Use the
+[pinned browser checks](patches/README.md) to exercise the transport.
 
 ## Current boundary
 

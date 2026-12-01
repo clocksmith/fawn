@@ -149,6 +149,9 @@ const backend = createFawnCommandBackend(device, {
 });
 assert.throws(() => createFawnCommandBackend(device), unsupported);
 assert.throws(() => createFawnCommandBackend(device, { commandBatchVersion: 3 }), unsupported);
+assert.throws(() => createFawnCommandBackend({ queue: {
+  fawnCommandBatchVersion: 0, fawnSubmitCommandBatch() {},
+} }), unsupported);
 assert.deepEqual(backend.encode(recording), packet);
 assert.throws(() => backend.submit(withCommands([begin])), /open pass/);
 assert.equal(submissions, 0);

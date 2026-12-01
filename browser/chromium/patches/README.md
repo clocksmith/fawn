@@ -40,6 +40,9 @@ The browser check requires exact GPU readback in queue order and tests that a
 malformed batch reports a validation error while later valid work can complete.
 Version 2 also checks texture copies, rendering with and without a render
 bundle, and occlusion query results.
+With the checkpoint patches staged, run the same script with
+`--dawn-with-fawn-feature` to check that explicit Dawn keeps standard WebGPU
+available and declines both Doe-only features.
 The [standalone native control](../README.md#compiled-command-batch-control)
 exercises the packet receiver directly on a provider.
 
@@ -54,6 +57,10 @@ VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json \
 
 The fixture runs a JavaScript packet through the compiled wire and Doe and
 checks exact readback, ordered queue writes, and error-scope recovery.
+If the checkpoint wire patches are staged, append `--checkpoint-transport`
+to exercise version 2 and check repeated restore, source isolation, release,
+and stale token rejection. That Linux check uses a software Vulkan capture
+callback. The DreamVision test below exercises Doe's native Metal capture.
 
 The experimental Metal checkpoint adoption code can also be staged after
 the Doe runtime patch. It uses Doe's native texture clone operation and keeps

@@ -312,7 +312,7 @@ index 42d5004..941c4d3 100644
  WireServer::~WireServer() {
      mImpl.reset();
 diff --git a/src/dawn/wire/server/Server.cpp b/src/dawn/wire/server/Server.cpp
-index 3fedd52..7792ae9 100644
+index 3fedd52..c80ee41 100644
 --- a/src/dawn/wire/server/Server.cpp
 +++ b/src/dawn/wire/server/Server.cpp
 @@ -28,6 +28,7 @@
@@ -349,7 +349,7 @@ index 3fedd52..7792ae9 100644
        mSerializer(serializer),
        mMemoryTransferService(memoryTransferService),
        mUseSpontaneousCallbacks(useSpontaneousCallbacks) {
-@@ -167,6 +172,148 @@ WGPUDevice Server::GetDevice(uint32_t id, uint32_t generation) {
+@@ -167,6 +172,161 @@ WGPUDevice Server::GetDevice(uint32_t id, uint32_t generation) {
      return device->handle;
  }
 
@@ -448,6 +448,17 @@ index 3fedd52..7792ae9 100644
 +        .begin_occlusion = mProcs->renderPassEncoderBeginOcclusionQuery,
 +        .end_occlusion = mProcs->renderPassEncoderEndOcclusionQuery,
 +    };
++    const FawnBatchDebugProcs debugProcs = {
++        .command_insert = mProcs->commandEncoderInsertDebugMarker,
++        .command_push = mProcs->commandEncoderPushDebugGroup,
++        .command_pop = mProcs->commandEncoderPopDebugGroup,
++        .compute_insert = mProcs->computePassEncoderInsertDebugMarker,
++        .compute_push = mProcs->computePassEncoderPushDebugGroup,
++        .compute_pop = mProcs->computePassEncoderPopDebugGroup,
++        .render_insert = mProcs->renderPassEncoderInsertDebugMarker,
++        .render_push = mProcs->renderPassEncoderPushDebugGroup,
++        .render_pop = mProcs->renderPassEncoderPopDebugGroup,
++    };
 +    const FawnBatchProcs batchProcs = {
 +        .create_encoder = mProcs->deviceCreateCommandEncoder,
 +        .begin_compute = mProcs->commandEncoderBeginComputePass,
@@ -467,6 +478,8 @@ index 3fedd52..7792ae9 100644
 +        .copy_texture_to_texture = mProcs->commandEncoderCopyTextureToTexture,
 +        .resolve_query_set = mProcs->commandEncoderResolveQuerySet,
 +        .render = &renderProcs,
++        .debug = &debugProcs,
++        .write_timestamp = mProcs->commandEncoderWriteTimestamp,
 +    };
 +    WGPUCommandBuffer command = nullptr;
 +    switch (fawnEncodeCommandBatch(ownedPacket.data(), ownedPacket.size(), device, &batchProcs,
