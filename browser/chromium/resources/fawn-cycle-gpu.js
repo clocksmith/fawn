@@ -75,6 +75,7 @@ function createCycleGpu(device, canvas, format, count, artwork = () => document.
   ];
   const curl = field('Cycle divergence and curl');
   const waves = [field('Cycle surface 0'), field('Cycle surface 1')];
+  const waveForces = field('Cycle magnetic forces');
   const parcels = [
     buffer('Cycle parcels 0', count * GPU_POLICY.parcelBytes),
     buffer('Cycle parcels 1', count * GPU_POLICY.parcelBytes),
@@ -97,7 +98,7 @@ function createCycleGpu(device, canvas, format, count, artwork = () => document.
   }));
   const scenes = createScenePasses({ compute, group, dispatch }, {
     flowUniform, waveUniform, transferUniform, velocities, dyes, pressures,
-    curl, waves, parcels, deposits, fieldCount,
+    curl, waves, waveForces, parcels, deposits, fieldCount,
   }, state, GPU_POLICY);
   const renderer = createParcelRenderer(device, canvas, format, count, parcels, waves, grid,
     { dyes, velocity: velocities[0], curl });

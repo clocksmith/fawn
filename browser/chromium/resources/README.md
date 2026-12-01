@@ -29,6 +29,12 @@ Entering Flows deposits parcel pigment and momentum and clears pressure/curl.
 Both neighboring field solvers run during the blend. Parcels advance once after
 the solvers, then the shared renderer draws them; no handoff resets parcels.
 
+Magnets reuses one source field across the frame's physics substeps. The
+renderer computes magnetic slopes on the simulation grid and interpolates them
+when shading the canvas. Only frames with a Particles contribution read and
+write the trail textures. The host allows up to two frame submissions to await
+GPU completion, which is still what the FPS meter counts.
+
 ## Input and the mark
 
 The cycle selects local interaction in its formation policy. Pointer movement

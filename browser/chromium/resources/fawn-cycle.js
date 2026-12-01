@@ -4,7 +4,7 @@ import { GPU_POLICY, createCycleGpu } from './fawn-cycle-gpu.js';
 import { createDrawingMode } from './fawn-drawing.js';
 import { SCENES } from './fawn-scenes.js';
 import { createCycleInteraction } from './fawn-cycle-interaction.js';
-const HOST_POLICY = Object.freeze({ version: 2, maxDpr: 2, metricS: 0.5, graphSamples: 60 });
+const HOST_POLICY = Object.freeze({ version: 3, maxDpr: 2, metricS: 0.5, graphSamples: 60, framesInFlight: 2 });
 const canvas = document.querySelector('#view');
 const status = document.querySelector('#status');
 const failure = document.querySelector('#failure');
@@ -37,7 +37,7 @@ let running = false,
 let raf = 0,
   lastTime = 0,
   time = 0,
-  pending = false,
+  inFlight = 0,
   shape = 0;
 let sampleTime = 0,
   samples = 0,
@@ -171,10 +171,10 @@ function paintMeter() {
   graphContext.stroke();
 }
 document.querySelector('#canvas-settings').addEventListener('toggle', paintMeter);
-function schedule() {
+function schedule(refresh = true) {
   if (!running || document.hidden) return;
-  if (pending) {
-    refreshPending = true;
+  if (inFlight >= HOST_POLICY.framesInFlight) {
+    if (refresh) refreshPending = true;
     return;
   }
   if (!raf) raf = requestAnimationFrame(frame);
@@ -183,7 +183,8 @@ async function frame(now) {
   raf = 0;
   if (!running || document.hidden) return;
   const currentGeneration = generation;
-  pending = true;
+  refreshPending = false;
+  inFlight++;
   try {
     resize();
     // A stalled frame must not skip the visible blend or its GPU handoff.
@@ -212,17 +213,18 @@ async function frame(now) {
     drawing.afterDraw();
     interaction.consume();
     showScene(cycle);
-    await device.queue.onSubmittedWorkDone();
+    const completion = device.queue.onSubmittedWorkDone();
+    // Queue order keeps each simulation update before its draw. Allow the next
+    // refresh to be requested without building an unbounded GPU backlog.
+    if (!paused) schedule(false);
+    await completion;
     if (!running || currentGeneration !== generation) return;
     if (!paused) meter(performance.now());
   } catch (error) {
     fail(error);
   } finally {
-    pending = false;
-    if (!paused || refreshPending) {
-      refreshPending = false;
-      schedule();
-    }
+    inFlight--;
+    if (!paused || refreshPending) schedule();
   }
 }
 function fail(error) {
