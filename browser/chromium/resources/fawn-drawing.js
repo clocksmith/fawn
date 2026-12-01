@@ -7,6 +7,7 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
   const element = id => document.getElementById(id);
   const pad = element('sketch'), ink = pad.getContext('2d');
   const move = element('move'), draw = element('draw'), undo = element('undo-sketch'), clear = element('clear-sketch');
+  const form = element('form-sketch'), actions = element('drawing-actions'), exports = element('drawing-export');
   const restore = element('restore-fawn'), still = element('still'), video = element('video');
   const status = element('export-status'), scene = element('drawing-scene');
   const committed = pad.cloneNode(false), committedInk = committed.getContext('2d');
@@ -23,12 +24,14 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
       button.setAttribute('aria-pressed', String(selected));
       button.classList.toggle('fawn-primary', selected);
     }
-    undo.hidden = clear.hidden = !editing;
+    actions.hidden = !editing && !saved;
+    form.hidden = undo.hidden = clear.hidden = !editing;
+    form.disabled = !dirty;
     undo.disabled = !strokes.length;
     clear.disabled = !strokes.length && !saved;
-    still.hidden = video.hidden = !saved;
+    exports.hidden = !saved;
+    if (!saved) exports.open = false;
     restore.hidden = editing || !saved;
-    element('drawing-scene-control').hidden = !editing && !saved && !scene.value;
   }
   function releasePointer() {
     const id = pointer;
@@ -141,6 +144,10 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
   });
   move.onclick = () => setMode(false);
   draw.onclick = () => setMode(true);
+  form.onclick = () => {
+    releasePointer();
+    commit();
+  };
   undo.onclick = () => {
     releasePointer();
     strokes.pop();
@@ -184,6 +191,7 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
         stream.getTracks().forEach(track => track.stop());
         recorder = null;
         video.textContent = 'Record animation';
+        exports.querySelector('summary').textContent = 'Export';
         draw.disabled = restore.disabled = false;
         if (!failed && chunks.length) {
           download(new Blob(chunks, { type: videoType }), 'fawn-animation.' + (videoType.includes('mp4') ? 'mp4' : 'webm'));
@@ -193,6 +201,7 @@ export function createDrawingMode(view, { apply, schedule, isPaused, sceneToHold
       session.start();
       recorder = session;
       video.textContent = 'Stop and save';
+      exports.querySelector('summary').textContent = 'Recording';
       draw.disabled = restore.disabled = true;
       status.textContent = 'Recording your simulation…';
     } catch (error) {
