@@ -27,7 +27,19 @@ typedef enum FawnBatchResourceKind {
     FawnBatchBindGroup,
     FawnBatchTexture,
     FawnBatchQuerySet,
+    FawnBatchRenderPipeline,
+    FawnBatchTextureView,
 } FawnBatchResourceKind;
+
+typedef struct FawnBatchRenderProcs {
+    WGPUProcCommandEncoderBeginRenderPass begin;
+    WGPUProcRenderPassEncoderEnd end;
+    WGPUProcRenderPassEncoderRelease release;
+    WGPUProcRenderPassEncoderSetPipeline set_pipeline;
+    WGPUProcRenderPassEncoderSetBindGroup set_bind_group;
+    WGPUProcRenderPassEncoderDraw draw;
+    WGPUProcRenderPassEncoderSetScissorRect set_scissor;
+} FawnBatchRenderProcs;
 
 typedef struct FawnBatchProcs {
     WGPUProcDeviceCreateCommandEncoder create_encoder;
@@ -48,6 +60,7 @@ typedef struct FawnBatchProcs {
     WGPUProcCommandEncoderCopyTextureToBuffer copy_texture_to_buffer;
     WGPUProcCommandEncoderCopyTextureToTexture copy_texture_to_texture;
     WGPUProcCommandEncoderResolveQuerySet resolve_query_set;
+    const FawnBatchRenderProcs *render;
 } FawnBatchProcs;
 
 /* Resolve an ID to a live, device-owned WebGPU object of the requested kind.

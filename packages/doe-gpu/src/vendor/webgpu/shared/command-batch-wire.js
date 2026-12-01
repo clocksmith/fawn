@@ -1,8 +1,9 @@
-// Versioned Fawn transport for sealed compute and transfer recordings.
+// Versioned Fawn transport for sealed command recordings.
 import {
   UINT32_MAX, assertIntegerInRange, failUnsupported, failValidation,
   normalizeExtent3D, normalizeOrigin3D,
 } from './resource-lifecycle.js';
+import { RENDER_COMMANDS, encodeRenderCommand } from './command-batch-render.js';
 
 const COMMAND_BATCH_VERSION = 1;
 const COMMAND_BATCH_VERSION_EXTENDED = 2;
@@ -35,7 +36,7 @@ const COMMANDS = Object.freeze({
 });
 const TEXTURE_ASPECTS = Object.freeze({ all: 1, 'stencil-only': 2, 'depth-only': 3 });
 const ROOT_COMMANDS = new Set([
-  'beginComputePass', 'copyBufferToBuffer', 'clearBuffer', 'copyBufferToTexture',
+  'beginComputePass', 'beginRenderPass', 'copyBufferToBuffer', 'clearBuffer', 'copyBufferToTexture',
   'copyTextureToBuffer', 'copyTextureToTexture', 'resolveQuerySet',
 ]);
 
@@ -182,33 +183,45 @@ function encodeCommandBatch(recording, resourceId, { version = COMMAND_BATCH_VER
     ...labelWords(finishDescriptor, `${path}.finishDescriptor`)];
   const passes = new Set();
   let activePass = ROOT_ENCODER;
+  let renderPass = false;
+  const renderHelpers = {
+    argCount, checkDictionary, labelWords, u32,
+    resourceWord: (resource, kind, path) => resourceWord(resourceId, resource, kind, path),
+    bindGroupWords: (args, path) => bindGroupWords(args, resourceId, path),
+  };
   for (const [index, command] of commands.entries()) {
     const where = `${path}.commands[${index}]`;
     const { method, target, args, result } = command ?? {};
-    if (typeof method !== 'string' || !Object.hasOwn(COMMANDS, method)
-        || (version === COMMAND_BATCH_VERSION && COMMANDS[method] > COMMANDS.clearBuffer)) {
+    const isRender = method === 'beginRenderPass' || renderPass;
+    const family = isRender ? RENDER_COMMANDS : COMMANDS;
+    if (typeof method !== 'string' || !Object.hasOwn(family, method)
+      || (version === COMMAND_BATCH_VERSION && (isRender || family[method] > COMMANDS.clearBuffer))) {
       failUnsupported(where, `command family is unavailable in command batch v${version}`);
     }
-    const rootCommand = ROOT_COMMANDS.has(method);
-    if (target !== activePass || (target === ROOT_ENCODER) !== rootCommand) {
+    const begin = method === 'beginComputePass' || method === 'beginRenderPass';
+    if (target !== activePass || (target === ROOT_ENCODER) !== ROOT_COMMANDS.has(method)) {
       failValidation(where, 'command target must match the open encoder or pass');
     }
-    if (method !== 'beginComputePass' && result !== undefined) {
-      failValidation(where, 'only beginComputePass may return a pass ID');
+    if (!begin && result !== undefined) {
+      failValidation(where, 'only begin pass commands may return a pass ID');
+    }
+    if (begin) {
+      assertIntegerInRange(result, where, 'pass ID', { min: 1, max: MAX_COMMANDS });
+      if (passes.has(result)) failValidation(where, 'pass ID was already used');
+      passes.add(result);
+      activePass = result;
+      renderPass = isRender;
     }
     let payload;
-    switch (method) {
+    if (isRender) {
+      payload = encodeRenderCommand(method, args, where, renderHelpers);
+    } else switch (method) {
       case 'beginComputePass':
         argCount(args, where, 0, 1);
-        assertIntegerInRange(result, where, 'pass ID', { min: 1, max: MAX_COMMANDS });
-        if (passes.has(result)) failValidation(where, 'pass ID was already used');
-        passes.add(result);
-        activePass = result;
         payload = computePassWords(args[0], version, resourceId, where);
         break;
       case 'end':
         argCount(args, where, 0);
-        activePass = ROOT_ENCODER;
         payload = [];
         break;
       case 'setPipeline':
@@ -265,7 +278,11 @@ function encodeCommandBatch(recording, resourceId, { version = COMMAND_BATCH_VER
     if ((words.length + 2 + payload.length) * WORD_BYTES > MAX_BATCH_BYTES) {
       failUnsupported(path, `command batch exceeds ${MAX_BATCH_BYTES} bytes`);
     }
-    words.push(COMMANDS[method], payload.length, ...payload);
+    words.push(family[method], payload.length, ...payload);
+    if (method === 'end') {
+      activePass = ROOT_ENCODER;
+      renderPass = false;
+    }
   }
   if (activePass !== ROOT_ENCODER) failValidation(path, 'recording ended with an open pass');
   words[2] = words.length * WORD_BYTES;
