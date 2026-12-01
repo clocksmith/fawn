@@ -92,15 +92,28 @@ class StartPageResources(unittest.TestCase):
             output = Path(temporary)
             subprocess.run([sys.executable, str(stage.LANE / 'scripts/package-fawn-resources.py'),
                             '--output', str(output)], check=True)
-            self.assertIn('href="./dreamvision/index.html">Try Dreamvision',
-                          (output / 'fawn-cycle.html').read_text())
+            page = (output / 'fawn-cycle.html').read_text()
+            self.assertIn('href="./fawn-build.json">Asset hashes', page)
+            self.assertRegex(
+                page, r'(value="dreamvision">DreamVision|href="./dreamvision/index.html">Try Dreamvision)')
             self.assertTrue((output / 'fawn-icon.svg').is_file())
             demo = output / 'dreamvision'
             self.assertTrue((demo / 'vendor/LICENSE.txt').is_file())
-            for asset in ('gravity.js', 'controls.js', 'vendor/renderer.js'):
+            for asset in ('gravity.js', 'gravity-score.js', 'preview-state-webgpu.js',
+                          'preview-runner.js', 'controls.js', 'vendor/renderer.js'):
                 self.assertIn(f'src="./{asset}"', (demo / 'index.html').read_text())
                 self.assertTrue((demo / asset).is_file())
             self.assertFalse((demo / 'vendor/build.py').exists())
+            metadata = json.loads((output / 'fawn-build.json').read_text())
+            self.assertRegex(metadata['sourceRevision'], r'^[0-9a-f]{40}$')
+            self.assertIsInstance(metadata['sourceDirty'], bool)
+            files = {file.relative_to(output).as_posix() for file in output.rglob('*')
+                     if file.is_file() and file.name != 'fawn-build.json'}
+            self.assertEqual({record['path'] for record in metadata['assets']}, files)
+            for record in metadata['assets']:
+                content = (output / record['path']).read_bytes()
+                self.assertEqual(len(content), record['bytes'])
+                self.assertEqual(hashlib.sha256(content).hexdigest(), record['sha256'])
 
 
 class ActionArgumentDiagnostics(unittest.TestCase):

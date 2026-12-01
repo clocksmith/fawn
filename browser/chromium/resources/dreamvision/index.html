@@ -20,11 +20,16 @@ main:has(#choices:not([hidden])) #original { max-height:22vh; width:auto; max-wi
 .note { font-size:.85rem; color:#9da09c; margin-top:24px }
 @media(max-width:540px){ #choices { grid-template-columns:1fr } body { padding-top:16px } nav {margin-bottom:14px} }
 </style>
-<script defer src="./vendor/renderer.js"></script><script defer src="./gravity.js"></script><script defer src="./controls.js"></script>
+<script defer src="./vendor/renderer.js"></script>
+<script defer src="./gravity.js"></script>
+<script defer src="./gravity-score.js"></script>
+<script defer src="./preview-state-webgpu.js"></script>
+<script defer src="./preview-runner.js"></script>
+<script defer src="./controls.js"></script>
 </head>
 <body>
 <nav aria-label="Fawn"><a class="fawn-control" href="../fawn-cycle.html">← Fawn GPU demos</a></nav>
-<main data-phase="loading">
+<main data-gravity-standalone data-phase="loading">
 <h1>Dreamvision Gravity</h1>
 <p>Draw in the dye, then compare <strong>Gravity &minus;25 (pulls hot dye down)</strong> against <strong>Gravity +25 (lifts hot dye up)</strong> from the same moment. Which moves more dye into the middle?</p>
 <figure><figcaption id="original-caption">Original</figcaption><canvas id="original" width="448" height="252" aria-label="Original dye simulation; drag to add dye. A starting scene is provided."></canvas></figure>
@@ -34,4 +39,16 @@ main:has(#choices:not([hidden])) #original { max-height:22vh; width:auto; max-wi
 <p class="note">Both previews start from copies of the same GPU textures on your device, using Dreamvision&rsquo;s simulation-specific adapter.</p>
 <template id="card"><figure><figcaption></figcaption><canvas width="448" height="252" role="img"></canvas><p></p><button title="Update your original drawing to match this preview">Apply to original</button></figure></template>
 </main>
+<script>
+  addEventListener('DOMContentLoaded', () => {
+    const element = id => document.getElementById(id);
+    const trial = mountGravityTrial({
+      root: document.querySelector('main'), canvas: element('original'),
+      status: element('status'), choices: element('choices'), template: element('card'),
+      tryButton: element('try'), resumeButton: element('resume'), resetButton: element('reset'),
+    });
+    addEventListener('pagehide', () => trial.stop(), { once: true });
+    addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+  });
+</script>
 </body></html>
