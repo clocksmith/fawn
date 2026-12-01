@@ -48,12 +48,16 @@ Standalone demos retain their previous global interaction response.
 
 **Move** uses the scene's forces. **Draw** inks the same canvas immediately
 and holds the scene while its physics continues. After 600 ms without another
-stroke, the particles gather where you drew. Switching to **Move** applies any
-pending strokes immediately. **Undo** and **Clear** edit the sketch and
-Escape discards pending strokes. Choose **Cycle** to resume scene transitions
-with the same sketch and particle population. **Save PNG** exports the rendered
-canvas, including a paused frame. **Record animation** captures the live canvas
-until **Stop and save**, using WebM or MP4 according to browser support.
+stroke, the particles gather where you drew. **Form my drawing** and switching
+to **Move** apply pending strokes immediately. **Undo** and **Clear** edit the
+sketch. Escape discards pending strokes. Choose **Cycle** to resume scene
+transitions with the same sketch and particle population.
+
+The bottom toolbar also holds **Pause**, **Settings**, and scene selection. The
+FPS readout sits beside GitHub, with its graph inside Settings. Under **Export**,
+**Save PNG** captures the rendered canvas, including a paused frame. **Record
+animation** captures the live canvas until **Stop and save**, using WebM or MP4
+according to browser support.
 
 Flow relief uses the cell-centred height and central-difference normal treatment
 from the standalone shader before `8e5e6b113`, with current smooth pigment and

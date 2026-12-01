@@ -42,10 +42,10 @@ try {
   await page.goto(url);
   await page.waitForFunction(() => document.querySelector('#status').textContent === 'WebGPU active');
   const click = id => page.locator('#' + id).click();
-  await page.locator('summary').click();
+  await page.locator('#canvas-settings > summary').click();
   await page.selectOption('#count-select', '4096');
   await page.selectOption('#steps-select', '1');
-  await page.locator('summary').click();
+  await page.locator('#canvas-settings > summary').click();
   const before = await page.evaluate(() => ({ parcelAllocations, trailAllocations, targetWrites, simFrames }));
   assert.equal(await page.locator('#move').getAttribute('aria-pressed'), 'true');
   await click('draw');
@@ -127,6 +127,7 @@ try {
     return { name: download.suggestedFilename(), data: (await readFile(await download.path())).toString('base64') };
   }
   await click('motion');
+  await page.locator('#drawing-export > summary').click();
   const png = await exported('still');
   assert.equal(png.name, 'fawn-drawing.png');
   const visible = await page.evaluate(async data => {
@@ -179,11 +180,14 @@ try {
   assert.deepEqual(movie, [720, 540, true]);
   await click('draw');
   await click('clear-sketch');
-  assert.equal(await page.locator('#still').isVisible(), false);
+  assert.equal(await page.locator('#drawing-export').isVisible(), false);
+  const beforeForm = await page.evaluate(() => targetWrites);
   await page.mouse.click(260, 151);
+  await click('form-sketch');
+  assert.equal(await page.evaluate(() => targetWrites), beforeForm + 1);
   await click('move');
   await click('restore-fawn');
-  assert.equal(await page.locator('#still').isVisible(), false);
+  assert.equal(await page.locator('#drawing-export').isVisible(), false);
   assert.equal(await page.evaluate(() => parcelAllocations), before.parcelAllocations);
   console.log('PASS: inline drawing, stable targets and allocations through a full cycle, paused PNG and moving video');
 } finally {

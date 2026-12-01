@@ -16,7 +16,8 @@ const restart = document.querySelector('#restart');
 const forceSelect = document.querySelector('#force-select');
 const sceneLabel = document.querySelector('#effect');
 const gestureHint = document.querySelector('#gesture');
-const controls = [document.querySelector('#move'), document.querySelector('#draw'), countSelect, stepsSelect, formationSelect, forceSelect, motion, restart];
+const controls = [document.querySelector('#move'), document.querySelector('#draw'),
+  document.querySelector('#drawing-scene'), countSelect, stepsSelect, formationSelect, forceSelect, motion, restart];
 const graph = document.querySelector('#fps-graph'),
   graphContext = graph.getContext('2d');
 const clock = createCycleClock(),
@@ -149,6 +150,10 @@ function meter(now) {
   if (fps.length > HOST_POLICY.graphSamples) fps.shift();
   samples = 0;
   sampleTime = 0;
+  paintMeter();
+}
+function paintMeter() {
+  if (!graph.clientWidth) return;
   const dpr = Math.min(devicePixelRatio, HOST_POLICY.maxDpr);
   graph.width = Math.round(graph.clientWidth * dpr);
   graph.height = Math.round(graph.clientHeight * dpr);
@@ -165,6 +170,7 @@ function meter(now) {
   });
   graphContext.stroke();
 }
+document.querySelector('#canvas-settings').addEventListener('toggle', paintMeter);
 function schedule() {
   if (!running || document.hidden) return;
   if (pending) {
