@@ -102,7 +102,7 @@ function createCycleGpu(device, canvas, format, count, artwork = () => document.
   const renderer = createParcelRenderer(device, canvas, format, count, parcels, waves, grid,
     { dyes, velocity: velocities[0], curl });
   let markArea = 1;
-  function resize() {
+  function retarget() {
     const logo = artwork();
     const rect = canvas.getBoundingClientRect();
     const top = Math.max(0, document.querySelector('header').getBoundingClientRect().bottom - rect.top + 6);
@@ -130,6 +130,9 @@ function createCycleGpu(device, canvas, format, count, artwork = () => document.
         ),
       ),
     );
+  }
+  function resize() {
+    retarget();
     renderer.resize();
   }
   function reset() {
@@ -245,6 +248,7 @@ function createCycleGpu(device, canvas, format, count, artwork = () => document.
     simulate: scenes.simulate,
     advanceParcels,
     prepareScene: scenes.prepareScene,
+    retarget,
     resize,
     reset,
     draw: (encoder, view, weights, time, shimmerTime, shape) =>

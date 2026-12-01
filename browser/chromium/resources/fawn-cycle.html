@@ -54,12 +54,11 @@ summary::after { content: ' +'; }
  .fawn-actions button, .fawn-actions .fawn-control { padding-inline: 9px; }
 }
 #view { outline: none; }
-#draw { margin-right: auto; }
-#drawing-dialog { color: inherit; width: min(400px, 94vw); max-height: 94dvh; overflow: auto; background: var(--fawn-panel); border: 1px solid var(--fawn-edge); border-radius: 18px; padding: 16px; }
-#drawing-dialog::backdrop { background: #050709bb; }
-#drawing-dialog h2 { margin: 0; font-size: 20px; }
-#drawing-dialog p { margin: 4px 0 10px; }
-#sketch { display: block; background: #10141b; border: 1px solid var(--fawn-edge); width: min(100%, 48dvh); height: auto; margin: 0 auto 12px; touch-action: none; cursor: crosshair; }
+.input-mode { display: inline-flex; gap: 4px; margin-right: auto; }
+.input-mode button { padding-inline: 10px; }
+#sketch { position: fixed; top: 50dvh; left: 50%; width: max(100vw, 100dvh); height: max(100vw, 100dvh); transform: translate(-50%, -50%); opacity: .78; pointer-events: none; }
+#sketch.settled { opacity: 0; transition: opacity 1.5s ease .35s; }
+body.drawing-input #view { cursor: crosshair; }
 body.drawing .demo-intro, body.drawing #restart { display: none; }
 #export-status { font-size: 12px; }
 #export-status:empty { display: none; }
@@ -70,6 +69,7 @@ body.drawing .demo-intro, body.drawing #restart { display: none; }
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-keyshortcuts="Space R" aria-description="Press Space to pause or resume animation." aria-label="Flows, Magnets, and Particles. Drag to stir."></canvas>
+<canvas id="sketch" width="384" height="384" aria-hidden="true" hidden></canvas>
 <div class="chrome">
 <header>
  <a class="brand" href="./fawn-cycle.html" aria-label="Fawn home"><svg class="brand-logo" viewBox="0 0 1024 912" aria-hidden="true" focusable="false">
@@ -84,7 +84,10 @@ body.drawing .demo-intro, body.drawing #restart { display: none; }
 <path d="M435.16,493.79c-3.02-4.66-6.91-5.91-12.11-5.71-11.65.46-23.32.16-34.98.37-3.26.06-5.64-.84-7.83-3.35-8.54-9.79-17.2-19.48-25.97-29.06-2.24-2.45-2.15-4.13.34-6.13,11.67-9.35,6.94-11.16,18.16.92,5.36,5.7,10.41,11.7,15.45,17.68,1.99,2.36,4.2,3.45,7.33,3.34,12.15-.4,24.31-.52,36.46-.98,3.87-.15,6.57,1.2,9.09,4.07,5.49,6.26,11.18,12.35,16.94,18.37,2.35,2.45,2.33,4.19-.18,6.61-11.23,10.8-7.32,9.53-17.28-.27-1.78-1.75-3.45-3.62-5.4-5.7z"/>
 <path d="M218.75,268.3c13.19,21.55,26.18,42.8,39.11,63.96-2.15,1.82-3.47.55-4.77.1-30.72-10.46-61.43-20.97-92.16-31.42-2.32-.79-4.02-2.04-5.32-4.18-18.07-29.95-36.2-59.86-54.29-89.79-.75-1.25-1.85-2.4-1.73-4.17,1.87-1.17,3.45.13,5.01.73,31.55,12.12,63.07,24.29,94.62,36.43,2.29.88,3.89,2.34,5.14,4.46,4.67,7.88,9.45,15.7,14.39,23.84z"/>
 </svg><span>fawn</span></a>
- <button id="draw" disabled>Draw</button>
+ <div class="input-mode" role="group" aria-label="Canvas mode">
+  <button id="move" class="fawn-primary" aria-pressed="true" disabled>Move</button>
+  <button id="draw" aria-pressed="false" disabled>Draw</button>
+ </div>
  <div class="scene-readout"><span id="effect" aria-label="Current scene">Flows</span><small id="gesture">Drag to stir the dye</small></div>
 </header>
 <main class="bottom">
@@ -98,6 +101,8 @@ body.drawing .demo-intro, body.drawing #restart { display: none; }
    <option value="">Cycle</option><option value="flow">Flows</option><option value="wave">Magnets</option><option value="particles">Particles</option>
   </select></label>
   <button id="still" hidden>Save PNG</button><button id="video" hidden>Record animation</button>
+  <button id="undo-sketch" hidden disabled>Undo</button><button id="clear-sketch" hidden disabled>Clear</button>
+  <button id="restore-fawn" hidden>Restore Fawn</button>
   <span id="export-status" role="status"></span>
  </nav>
  <div class="metrics"><span id="frame">— fps</span><canvas id="fps-graph" aria-label="Completed frames per second over time"></canvas><span id="status" role="status">Connecting…</span>
@@ -116,16 +121,6 @@ body.drawing .demo-intro, body.drawing #restart { display: none; }
  </div>
 </main>
 </div>
-<dialog id="drawing-dialog" aria-labelledby="drawing-title">
- <h2 id="drawing-title">Draw a particle shape</h2>
- <p class="fawn-status">Sketch with your mouse, pen, or finger. The particles will gather along your strokes.</p>
- <canvas id="sketch" width="384" height="384" aria-label="Drawing surface"></canvas>
- <div class="fawn-actions">
-  <button id="animate-sketch" class="fawn-primary" disabled>Animate drawing</button>
-  <button id="clear-sketch" disabled>Clear</button><button id="cancel-sketch">Cancel</button>
-  <button id="restore-fawn" hidden>Restore Fawn</button>
- </div>
-</dialog>
 <div id="failure" role="alert" hidden></div>
 <script src="./fawn-formation.js"></script>
 <script type="module" src="./fawn-cycle.js"></script>
