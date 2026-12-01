@@ -4,12 +4,16 @@ set -euo pipefail
 
 lane="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 check_only=false
-if [[ "${1:-}" == "--check" ]]; then
-  check_only=true
-  shift
-fi
+with_wire=false
+while [[ "$#" -gt 0 ]]; do
+  case "$1" in
+    --check) check_only=true; shift ;;
+    --browser-wire) with_wire=true; shift ;;
+    *) break ;;
+  esac
+done
 if [[ "$#" -ne 1 ]]; then
-  echo "usage: $0 [--check] CHROMIUM_SOURCE" >&2
+  echo "usage: $0 [--check] [--browser-wire] CHROMIUM_SOURCE" >&2
   exit 2
 fi
 
@@ -21,7 +25,20 @@ if [[ "$actual" != "$expected" ]]; then
   exit 1
 fi
 
-patch="$lane/patches/dawn-fawn-metal-adoption.patch"
+roots=("$dawn")
+patches=("$lane/patches/dawn-fawn-metal-adoption.patch")
+pending=()
+if "$with_wire"; then
+  chromium_pin="4a6fb38567da21dc86f8ba468ac0ca9002f4f606"
+  chromium_actual="$(git -C "$1" rev-parse HEAD)"
+  if [[ "$chromium_actual" != "$chromium_pin" ]]; then
+    echo "Chromium source revision mismatch: expected $chromium_pin, received $chromium_actual" >&2
+    exit 1
+  fi
+  roots+=("$dawn" "$1")
+  patches+=("$lane/patches/dawn-fawn-texture-checkpoint.patch"
+            "$lane/patches/chromium-fawn-texture-checkpoint.patch")
+fi
 original="$lane/../../runtime/c/native/include/doe_native_snapshot.h"
 header="$dawn/src/dawn/native/webgpu/FawnMetalSnapshotABI.h"
 stage="$(mktemp -d "${TMPDIR:-/tmp}/fawn-snapshot-header.XXXXXX")"
@@ -34,19 +51,19 @@ if [[ -e "$header" || -L "$header" ]]; then
   fi
 fi
 
-if git -C "$dawn" apply --reverse --check "$patch" 2>/dev/null; then
-  pending=false
-else
-  git -C "$dawn" apply --check "$patch"
-  pending=true
-fi
+for index in "${!patches[@]}"; do
+  if ! git -C "${roots[index]}" apply --reverse --check "${patches[index]}" 2>/dev/null; then
+    git -C "${roots[index]}" apply --check "${patches[index]}"
+    pending+=("$index")
+  fi
+done
 if "$check_only"; then
-  echo "Texture adoption sources match pinned Dawn or can be applied cleanly"
+  echo "Metal checkpoint changes match the pinned sources or can be applied cleanly"
   exit 0
 fi
-if "$pending"; then
-  git -C "$dawn" apply "$patch"
-fi
+for index in "${pending[@]}"; do
+  git -C "${roots[index]}" apply "${patches[index]}"
+done
 if [[ ! -e "$header" ]]; then
   cp "$stage/FawnMetalSnapshotABI.h" "$header"
 fi

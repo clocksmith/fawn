@@ -1,0 +1,436 @@
+diff --git a/include/dawn/wire/Wire.h b/include/dawn/wire/Wire.h
+index 087bf97..29acf10 100644
+--- a/include/dawn/wire/Wire.h
++++ b/include/dawn/wire/Wire.h
+@@ -50,6 +50,9 @@ enum class FawnBatchObjectKind : uint32_t {
+     TextureView,
+ };
+
++enum class FawnTextureCheckpointOp : uint32_t { Capture = 1, Restore = 2, Release = 3 };
++inline constexpr size_t kFawnMaxCheckpointTextures = 16;
++
+ class DAWN_WIRE_EXPORT CommandSerializer {
+   public:
+     CommandSerializer();
+diff --git a/include/dawn/wire/WireClient.h b/include/dawn/wire/WireClient.h
+index 674eed2..4590d4d 100644
+--- a/include/dawn/wire/WireClient.h
++++ b/include/dawn/wire/WireClient.h
+@@ -103,6 +103,13 @@ class DAWN_WIRE_EXPORT WireClient : public CommandHandler {
+                                 std::span<const FawnBatchResource> resources,
+                                 std::span<const std::byte> packet);
+
++    // Tokens are nonzero and strictly increase upon capture on the same device.
++    // Release has no texture arguments. Success means queued in this wire stream.
++    bool SubmitFawnTextureCheckpoint(WGPUDevice device,
++                                     uint32_t op,
++                                     uint32_t token,
++                                     std::span<const WGPUTexture> textures);
++
+     // Disconnects the client.
+     // Commands allocated after this point will not be sent.
+     void Disconnect();
+diff --git a/include/dawn/wire/WireServer.h b/include/dawn/wire/WireServer.h
+index 2142cb7..db86bad 100644
+--- a/include/dawn/wire/WireServer.h
++++ b/include/dawn/wire/WireServer.h
+@@ -46,6 +46,13 @@ class MemoryTransferService;
+
+ // Fawn batching stays disabled unless its embedder supplies an ownership check.
+ using FawnBatchOwnerCheck = bool (*)(WGPUDevice, FawnBatchObjectKind, const void*);
++// Receives validated outer Dawn textures and returns one owned outer texture
++// per slot, or leaves all outputs untouched on refusal. Accounts for its native
++// clone submission on the outer Dawn queue before returning true.
++using FawnTextureClone = bool (*)(WGPUDevice,
++                                  size_t,
++                                  const WGPUTexture* sources,
++                                  WGPUTexture* clones);
+
+ struct DAWN_WIRE_EXPORT WireServerDescriptor {
+     const DawnProcTable* procs = nullptr;
+@@ -53,6 +60,7 @@ struct DAWN_WIRE_EXPORT WireServerDescriptor {
+     server::MemoryTransferService* memoryTransferService = nullptr;
+     bool useSpontaneousCallbacks = false;
+     FawnBatchOwnerCheck fawnBatchOwnerCheck = nullptr;
++    FawnTextureClone fawnTextureClone = nullptr;
+ };
+
+ class DAWN_WIRE_EXPORT WireServer : public CommandHandler {
+diff --git a/src/dawn/dawn_wire.json b/src/dawn/dawn_wire.json
+index 09d0f2e..c590a94 100644
+--- a/src/dawn/dawn_wire.json
++++ b/src/dawn/dawn_wire.json
+@@ -43,6 +43,14 @@
+             { "name": "size", "type": "size_t" },
+             { "name": "packet", "type": "std::byte", "annotation": "const*", "length": "size" }
+         ],
++        "fawn texture checkpoint": [
++            { "name": "device id", "type": "uint32_t" },
++            { "name": "device generation", "type": "uint32_t" },
++            { "name": "op", "type": "uint32_t" },
++            { "name": "token", "type": "uint32_t" },
++            { "name": "texture word count", "type": "size_t" },
++            { "name": "texture words", "type": "uint32_t", "annotation": "const*", "length": "texture word count" }
++        ],
+         "buffer map async": [
+             { "name": "buffer id", "type": "ObjectId", "id_type": "buffer" },
+             { "name": "instance id", "type": "ObjectId", "id_type": "instance" },
+diff --git a/src/dawn/wire/WireClient.cpp b/src/dawn/wire/WireClient.cpp
+index d7eb9ec..c4a73d8 100644
+--- a/src/dawn/wire/WireClient.cpp
++++ b/src/dawn/wire/WireClient.cpp
+@@ -27,6 +27,7 @@
+
+ #include "dawn/wire/WireClient.h"
+
++#include <array>
+ #include <memory>
+ #include <type_traits>
+
+@@ -159,6 +160,59 @@ bool WireClient::SubmitFawnCommandBatch(WGPUDevice device,
+     return !mImpl->IsDisconnected();
+ }
+
++bool WireClient::SubmitFawnTextureCheckpoint(WGPUDevice device,
++                                             uint32_t op,
++                                             uint32_t token,
++                                             std::span<const WGPUTexture> textures) {
++    constexpr size_t kWordsPerTexture = 2;
++    const auto operation = static_cast<FawnTextureCheckpointOp>(op);
++    if (!device || !token || mImpl->IsDisconnected() ||
++        textures.size() > kFawnMaxCheckpointTextures) {
++        return false;
++    }
++    switch (operation) {
++        case FawnTextureCheckpointOp::Capture:
++        case FawnTextureCheckpointOp::Restore:
++            if (textures.empty()) {
++                return false;
++            }
++            break;
++        case FawnTextureCheckpointOp::Release:
++            if (!textures.empty()) {
++                return false;
++            }
++            break;
++        default:
++            return false;
++    }
++    const auto belongsToClient = [this](const client::ObjectBase* object) {
++        return object && object->IsRegistered() && object->GetClient() == mImpl.get();
++    };
++    const client::Device* wireDevice = client::FromAPI(device);
++    if (!belongsToClient(wireDevice)) {
++        return false;
++    }
++    const auto deviceHandle = wireDevice->GetWireHandle(mImpl.get());
++    std::array<uint32_t, kFawnMaxCheckpointTextures * kWordsPerTexture> words;
++    for (size_t index = 0; index < textures.size(); ++index) {
++        const auto* texture = client::FromAPI(textures[index]);
++        if (!belongsToClient(texture)) {
++            return false;
++        }
++        const auto handle = texture->GetWireHandle(mImpl.get());
++        words[index * kWordsPerTexture] = handle.id;
++        words[index * kWordsPerTexture + 1] = handle.generation;
++    }
++    FawnTextureCheckpointCmd cmd;
++    cmd.deviceId = deviceHandle.id;
++    cmd.deviceGeneration = deviceHandle.generation;
++    cmd.op = op;
++    cmd.token = token;
++    cmd.textureWords = {words.data(), textures.size() * kWordsPerTexture};
++    mImpl->SerializeCommand(std::move(cmd));
++    return !mImpl->IsDisconnected();
++}
++
+ client::Client* WireClient::GetImplForTesting() {
+     return mImpl.get();
+ }
+diff --git a/src/dawn/wire/WireServer.cpp b/src/dawn/wire/WireServer.cpp
+index 941c4d3..1f341a2 100644
+--- a/src/dawn/wire/WireServer.cpp
++++ b/src/dawn/wire/WireServer.cpp
+@@ -36,7 +36,8 @@ WireServer::WireServer(const WireServerDescriptor& descriptor)
+                                    descriptor.serializer,
+                                    descriptor.memoryTransferService,
+                                    descriptor.useSpontaneousCallbacks,
+-                                   descriptor.fawnBatchOwnerCheck)) {}
++                                   descriptor.fawnBatchOwnerCheck,
++                                   descriptor.fawnTextureClone)) {}
+
+ WireServer::~WireServer() {
+     mImpl.reset();
+diff --git a/src/dawn/wire/server/ObjectStorage.h b/src/dawn/wire/server/ObjectStorage.h
+index 3ffdf61..16894cb 100644
+--- a/src/dawn/wire/server/ObjectStorage.h
++++ b/src/dawn/wire/server/ObjectStorage.h
+@@ -77,9 +77,31 @@ struct ObjectData<WGPUBuffer> : public ObjectDataBase<WGPUBuffer> {
+     bool backedWithSharedMemory = false;
+ };
+
++struct FawnTextureCheckpoint {
++    explicit FawnTextureCheckpoint(WGPUProcTextureRelease releaseProc) : release(releaseProc) {}
++    FawnTextureCheckpoint(const FawnTextureCheckpoint&) = delete;
++    FawnTextureCheckpoint& operator=(const FawnTextureCheckpoint&) = delete;
++    ~FawnTextureCheckpoint() {
++        for (WGPUTexture texture : clones) {
++            if (texture) {
++                release(texture);
++            }
++        }
++        for (WGPUTexture texture : originals) {
++            release(texture);
++        }
++    }
++
++    WGPUProcTextureRelease release;
++    std::vector<WGPUTexture> originals;
++    std::vector<WGPUTexture> clones;
++};
++
+ struct DeviceInfo {
+     raw_ptr<Server> server;
+     ObjectHandle self;
++    uint32_t highestFawnCheckpointToken = 0;
++    std::map<uint32_t, std::unique_ptr<FawnTextureCheckpoint>> fawnTextureCheckpoints;
+ };
+
+ template <>
+diff --git a/src/dawn/wire/server/Server.cpp b/src/dawn/wire/server/Server.cpp
+index bbb10f1..08b2b51 100644
+--- a/src/dawn/wire/server/Server.cpp
++++ b/src/dawn/wire/server/Server.cpp
+@@ -27,6 +27,9 @@
+
+ #include "src/dawn/wire/server/Server.h"
+
++#include <algorithm>
++#include <array>
++
+ #include "dawn/wire/WireServer.h"
+ #include "fawn-command-batch.h"
+ #include "src/dawn/wire/server/ServerInlineMemoryTransferService.h"
+@@ -42,10 +45,11 @@ std::shared_ptr<Server> Server::Create(const DawnProcTable& procs,
+                                        CommandSerializer* serializer,
+                                        MemoryTransferService* memoryTransferService,
+                                        bool useSpontaneousCallbacks,
+-                                       FawnBatchOwnerCheck fawnBatchOwnerCheck) {
++                                       FawnBatchOwnerCheck fawnBatchOwnerCheck,
++                                       FawnTextureClone fawnTextureClone) {
+     auto server = std::shared_ptr<Server>(
+         new Server(procs, serializer, memoryTransferService, useSpontaneousCallbacks,
+-                   fawnBatchOwnerCheck));
++                   fawnBatchOwnerCheck, fawnTextureClone));
+     server->mSelf = server;
+     return server;
+ }
+@@ -54,9 +58,11 @@ Server::Server(const DawnProcTable& procs,
+                CommandSerializer* serializer,
+                MemoryTransferService* memoryTransferService,
+                bool useSpontaneousCallbacks,
+-               FawnBatchOwnerCheck fawnBatchOwnerCheck)
++               FawnBatchOwnerCheck fawnBatchOwnerCheck,
++               FawnTextureClone fawnTextureClone)
+     : ServerBase(procs),
+       mFawnBatchOwnerCheck(fawnBatchOwnerCheck),
++      mFawnTextureClone(fawnTextureClone),
+       mSerializer(serializer),
+       mMemoryTransferService(memoryTransferService),
+       mUseSpontaneousCallbacks(useSpontaneousCallbacks) {
+@@ -301,6 +307,165 @@ WireResult Server::DoFawnCommandBatch(
+     return WireResult::Success;
+ }
+
++namespace {
++
++bool CompatibleCheckpointDestination(const DawnProcTable& procs,
++                                     WGPUTexture source,
++                                     WGPUTexture destination) {
++    return procs.textureGetDimension(source) == WGPUTextureDimension_2D &&
++           procs.textureGetDimension(destination) == WGPUTextureDimension_2D &&
++           (procs.textureGetUsage(source) & WGPUTextureUsage_CopySrc) &&
++           (procs.textureGetUsage(destination) & WGPUTextureUsage_CopyDst) &&
++           procs.textureGetSampleCount(source) == 1 &&
++           procs.textureGetSampleCount(destination) == 1 &&
++           procs.textureGetFormat(source) == procs.textureGetFormat(destination) &&
++           procs.textureGetWidth(source) == procs.textureGetWidth(destination) &&
++           procs.textureGetHeight(source) == procs.textureGetHeight(destination) &&
++           procs.textureGetDepthOrArrayLayers(source) ==
++               procs.textureGetDepthOrArrayLayers(destination) &&
++           procs.textureGetMipLevelCount(source) == procs.textureGetMipLevelCount(destination);
++}
++
++void EncodeCheckpointTextureCopy(const DawnProcTable& procs,
++                                 WGPUCommandEncoder encoder,
++                                 WGPUTexture source,
++                                 WGPUTexture destination) {
++    WGPUTexelCopyTextureInfo from = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
++    from.texture = source;
++    from.aspect = WGPUTextureAspect_All;
++    WGPUTexelCopyTextureInfo to = from;
++    to.texture = destination;
++    WGPUExtent3D extent = {
++        procs.textureGetWidth(source),
++        procs.textureGetHeight(source),
++        procs.textureGetDepthOrArrayLayers(source),
++    };
++    const uint32_t mipCount = procs.textureGetMipLevelCount(source);
++    for (uint32_t mip = 0; mip < mipCount; ++mip) {
++        from.mipLevel = mip;
++        to.mipLevel = mip;
++        procs.commandEncoderCopyTextureToTexture(encoder, &from, &to, &extent);
++        extent.width = std::max(1u, extent.width / 2);
++        extent.height = std::max(1u, extent.height / 2);
++    }
++}
++
++}  // namespace
++
++WireResult Server::DoFawnTextureCheckpoint(
++    uint32_t deviceId,
++    uint32_t deviceGeneration,
++    uint32_t op,
++    uint32_t token,
++    dawn::ityp::span<size_t, const uint32_t> textureWords) {
++    constexpr size_t kWordsPerTexture = 2;
++    constexpr size_t kMaxLiveCheckpoints = 4;
++    Known<WGPUDevice> deviceSlot;
++    if (Get(deviceId, &deviceSlot) != WireResult::Success ||
++        deviceSlot->generation != deviceGeneration || !deviceSlot->handle) {
++        return WireResult::FatalError;
++    }
++    WGPUDevice device = deviceSlot->handle;
++    const auto reject = [&](const char* message) {
++        mProcs->deviceInjectError(device, WGPUErrorType_Validation, {message, WGPU_STRLEN});
++        return WireResult::Success;
++    };
++    if (!mFawnBatchOwnerCheck || !mFawnTextureClone ||
++        !mFawnBatchOwnerCheck(device, FawnBatchObjectKind::Device, device)) {
++        return reject("Fawn texture checkpoints are unavailable on this device.");
++    }
++
++    const auto operation = static_cast<FawnTextureCheckpointOp>(op);
++    const size_t count = textureWords.size() / kWordsPerTexture;
++    if (!token || textureWords.size() % kWordsPerTexture || count > kFawnMaxCheckpointTextures) {
++        return reject("Invalid Fawn texture checkpoint arguments.");
++    }
++    DeviceInfo* info = deviceSlot->info.get();
++    auto& checkpoints = info->fawnTextureCheckpoints;
++    if (operation == FawnTextureCheckpointOp::Release) {
++        if (count || checkpoints.erase(token) != 1) {
++            return reject("Unavailable Fawn texture checkpoint.");
++        }
++        return WireResult::Success;
++    }
++    const bool capture = operation == FawnTextureCheckpointOp::Capture;
++    if (!count || (!capture && operation != FawnTextureCheckpointOp::Restore)) {
++        return reject("Invalid Fawn texture checkpoint operation.");
++    }
++    if (capture &&
++        (token <= info->highestFawnCheckpointToken || checkpoints.size() >= kMaxLiveCheckpoints)) {
++        return reject("Fawn texture checkpoint token or per-device limit refused.");
++    }
++    const auto found = checkpoints.find(token);
++    if (!capture && (found == checkpoints.end() || found->second->clones.size() != count)) {
++        return reject("Unavailable Fawn texture checkpoint.");
++    }
++
++    std::array<WGPUTexture, kFawnMaxCheckpointTextures> textures;
++    for (size_t index = 0; index < count; ++index) {
++        Known<WGPUTexture> slot;
++        const size_t offset = index * kWordsPerTexture;
++        if (Get(textureWords[offset], &slot) != WireResult::Success ||
++            slot->generation != textureWords[offset + 1] || !slot->handle ||
++            !mFawnBatchOwnerCheck(device, FawnBatchObjectKind::Texture, slot->handle) ||
++            std::find(textures.begin(), textures.begin() + index, slot->handle) !=
++                textures.begin() + index) {
++            return reject("Unavailable or aliased Fawn checkpoint texture.");
++        }
++        textures[index] = slot->handle;
++    }
++    if (capture) {
++        auto snapshot = std::make_unique<FawnTextureCheckpoint>(mProcs->textureRelease);
++        snapshot->originals.reserve(count);
++        snapshot->clones.resize(count);
++        if (!mFawnTextureClone(device, count, textures.data(), snapshot->clones.data())) {
++            return reject("Fawn native texture capture was refused.");
++        }
++        // Keep original identity live so a released source's address cannot be
++        // reused and mistaken for an alias while its checkpoint is active.
++        for (size_t index = 0; index < count; ++index) {
++            mProcs->textureAddRef(textures[index]);
++            snapshot->originals.push_back(textures[index]);
++        }
++        info->highestFawnCheckpointToken = token;
++        checkpoints.emplace(token, std::move(snapshot));
++        return WireResult::Success;
++    }
++
++    const auto& snapshot = *found->second;
++    for (size_t index = 0; index < count; ++index) {
++        WGPUTexture destination = textures[index];
++        if (std::find(snapshot.originals.begin(), snapshot.originals.end(), destination) !=
++                snapshot.originals.end() ||
++            std::find(snapshot.clones.begin(), snapshot.clones.end(), destination) !=
++                snapshot.clones.end() ||
++            !CompatibleCheckpointDestination(*mProcs, snapshot.clones[index], destination)) {
++            return reject("Incompatible Fawn checkpoint restore texture.");
++        }
++    }
++    WGPUCommandEncoder encoder = mProcs->deviceCreateCommandEncoder(device, nullptr);
++    if (!encoder) {
++        return reject("Fawn checkpoint restore encoder was refused.");
++    }
++    for (size_t index = 0; index < count; ++index) {
++        EncodeCheckpointTextureCopy(*mProcs, encoder, snapshot.clones[index], textures[index]);
++    }
++    WGPUCommandBuffer command = mProcs->commandEncoderFinish(encoder, nullptr);
++    mProcs->commandEncoderRelease(encoder);
++    if (!command) {
++        return reject("Fawn checkpoint restore could not be encoded.");
++    }
++    WGPUQueue queue = mProcs->deviceGetQueue(device);
++    if (!queue) {
++        mProcs->commandBufferRelease(command);
++        return reject("Fawn checkpoint restore has no queue.");
++    }
++    mProcs->queueSubmit(queue, 1, &command);
++    mProcs->commandBufferRelease(command);
++    mProcs->queueRelease(queue);
++    return WireResult::Success;
++}
++
+ void Server::Flush() {
+     if (mUseSpontaneousCallbacks) {
+         mSerializer->Flush();
+diff --git a/src/dawn/wire/server/Server.h b/src/dawn/wire/server/Server.h
+index a69a9cb..83a255c 100644
+--- a/src/dawn/wire/server/Server.h
++++ b/src/dawn/wire/server/Server.h
+@@ -195,7 +195,8 @@ class Server : public ServerBase {
+                                           CommandSerializer* serializer,
+                                           MemoryTransferService* memoryTransferService,
+                                           bool useSpontaneousCallbacks,
+-                                          FawnBatchOwnerCheck fawnBatchOwnerCheck = nullptr);
++                                          FawnBatchOwnerCheck fawnBatchOwnerCheck = nullptr,
++                                          FawnTextureClone fawnTextureClone = nullptr);
+     ~Server() override;
+
+     // ChunkedCommandHandler implementation
+@@ -232,12 +233,14 @@ class Server : public ServerBase {
+
+   private:
+     FawnBatchOwnerCheck mFawnBatchOwnerCheck;
++    FawnTextureClone mFawnTextureClone;
+
+     Server(const DawnProcTable& procs,
+            CommandSerializer* serializer,
+            MemoryTransferService* memoryTransferService,
+            bool useSpontaneousCallbacks,
+-           FawnBatchOwnerCheck fawnBatchOwnerCheck);
++           FawnBatchOwnerCheck fawnBatchOwnerCheck,
++           FawnTextureClone fawnTextureClone);
+
+     template <typename Cmd>
+     void SerializeCommand(Cmd&& cmd) {
