@@ -15,6 +15,14 @@ typedef enum FawnRenderOpcode {
     set_render_group = 35,
     draw_render = 36,
     scissor_render = 37,
+    set_vertex_buffer = 38,
+    set_index_buffer = 39,
+    draw_indexed = 40,
+    draw_indirect_render = 41,
+    draw_indexed_indirect = 42,
+    viewport_render = 43,
+    blend_render = 44,
+    stencil_reference = 45,
 } FawnRenderOpcode;
 
 typedef struct FawnRenderResources {
@@ -23,9 +31,11 @@ typedef struct FawnRenderResources {
         struct {
             WGPUTextureView views[fawn_render_max_attachments];
             WGPUTextureView resolves[fawn_render_max_attachments];
+            WGPUTextureView depth_stencil;
         } attachments;
         WGPURenderPipeline pipeline;
         WGPUBindGroup group;
+        WGPUBuffer buffer;
     };
 } FawnRenderResources;
 

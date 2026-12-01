@@ -4,7 +4,11 @@
 
 #include <stdlib.h>
 
-enum { view_id = 1, pipeline_id, group_id, texture_id, readback_id, width = 4, height = 4, row_bytes = 256 };
+enum {
+    view_id = 1, pipeline_id, group_id, texture_id, readback_id,
+    depth_view_id, vertex_id, index_id, indirect_id, indexed_indirect_id,
+    width = 4, height = 4, row_bytes = 256,
+};
 
 typedef struct render_fixture {
     WGPUDevice device;
@@ -13,6 +17,11 @@ typedef struct render_fixture {
     WGPUBindGroup group;
     WGPUTexture texture;
     WGPUBuffer readback;
+    WGPUTextureView depth;
+    WGPUBuffer vertices;
+    WGPUBuffer indices;
+    WGPUBuffer indirect;
+    WGPUBuffer indexed_indirect;
 } render_fixture;
 
 static void *resolve(void *context, WGPUDevice device, FawnBatchResourceKind kind, uint32_t id)
@@ -21,7 +30,8 @@ static void *resolve(void *context, WGPUDevice device, FawnBatchResourceKind kin
     if (fixture->device != device) return NULL;
     switch (kind) {
     case FawnBatchTextureView:
-        return id == view_id ? fixture->view : NULL;
+        if (id == view_id) return fixture->view;
+        return id == depth_view_id ? fixture->depth : NULL;
     case FawnBatchRenderPipeline:
         return id == pipeline_id ? fixture->pipeline : NULL;
     case FawnBatchBindGroup:
@@ -29,7 +39,11 @@ static void *resolve(void *context, WGPUDevice device, FawnBatchResourceKind kin
     case FawnBatchTexture:
         return id == texture_id ? fixture->texture : NULL;
     case FawnBatchBuffer:
-        return id == readback_id ? fixture->readback : NULL;
+        if (id == readback_id) return fixture->readback;
+        if (id == vertex_id) return fixture->vertices;
+        if (id == index_id) return fixture->indices;
+        if (id == indirect_id) return fixture->indirect;
+        return id == indexed_indirect_id ? fixture->indexed_indirect : NULL;
     case FawnBatchComputePipeline:
     case FawnBatchQuerySet:
         return NULL;
@@ -45,6 +59,14 @@ static const FawnBatchRenderProcs render = {
     .set_bind_group = wgpuRenderPassEncoderSetBindGroup,
     .draw = wgpuRenderPassEncoderDraw,
     .set_scissor = wgpuRenderPassEncoderSetScissorRect,
+    .set_vertex_buffer = wgpuRenderPassEncoderSetVertexBuffer,
+    .set_index_buffer = wgpuRenderPassEncoderSetIndexBuffer,
+    .draw_indexed = wgpuRenderPassEncoderDrawIndexed,
+    .draw_indirect = wgpuRenderPassEncoderDrawIndirect,
+    .draw_indexed_indirect = wgpuRenderPassEncoderDrawIndexedIndirect,
+    .set_viewport = wgpuRenderPassEncoderSetViewport,
+    .set_blend_constant = wgpuRenderPassEncoderSetBlendConstant,
+    .set_stencil_reference = wgpuRenderPassEncoderSetStencilReference,
 };
 
 static const FawnBatchProcs native = {
@@ -65,13 +87,16 @@ static const FawnBatchProcs native = {
     .render = &render,
 };
 
-static WGPURenderPipeline render_pipeline(WGPUDevice device)
+static WGPURenderPipeline render_pipeline(WGPUDevice device, bool extended)
 {
     const char source[] =
         "@group(0) @binding(0) var<uniform> paint: vec4f;"
         "@vertex fn vert(@builtin(vertex_index) index: u32) -> @builtin(position) vec4f {"
         "  let points = array(vec2f(-1,-1), vec2f(3,-1), vec2f(-1,3));"
         "  return vec4f(points[index], 0, 1);"
+        "}"
+        "@vertex fn bound(@location(0) point: vec2f) -> @builtin(position) vec4f {"
+        "  return vec4f(point, 0.25, 1);"
         "}"
         "@fragment fn frag() -> @location(0) vec4f { return paint; }";
     WGPUShaderSourceWGSL wgsl = WGPU_SHADER_SOURCE_WGSL_INIT;
@@ -94,13 +119,63 @@ static WGPURenderPipeline render_pipeline(WGPUDevice device)
     descriptor.vertex.entryPoint = (WGPUStringView){"vert", WGPU_STRLEN};
     descriptor.primitive.topology = WGPUPrimitiveTopology_TriangleList;
     descriptor.fragment = &fragment;
+    WGPUVertexAttribute attribute = WGPU_VERTEX_ATTRIBUTE_INIT;
+    attribute.format = WGPUVertexFormat_Float32x2;
+    WGPUVertexBufferLayout vertices = WGPU_VERTEX_BUFFER_LAYOUT_INIT;
+    vertices.arrayStride = 2 * sizeof(float);
+    vertices.stepMode = WGPUVertexStepMode_Vertex;
+    vertices.attributeCount = 1;
+    vertices.attributes = &attribute;
+    WGPUBlendState blend = WGPU_BLEND_STATE_INIT;
+    blend.color = (WGPUBlendComponent){.operation = WGPUBlendOperation_Add,
+        .srcFactor = WGPUBlendFactor_Constant, .dstFactor = WGPUBlendFactor_OneMinusConstant};
+    blend.alpha = (WGPUBlendComponent){.operation = WGPUBlendOperation_Add,
+        .srcFactor = WGPUBlendFactor_One, .dstFactor = WGPUBlendFactor_Zero};
+    WGPUDepthStencilState depth = WGPU_DEPTH_STENCIL_STATE_INIT;
+    depth.format = WGPUTextureFormat_Depth24PlusStencil8;
+    depth.depthWriteEnabled = WGPUOptionalBool_True;
+    depth.depthCompare = WGPUCompareFunction_Less;
+    depth.stencilFront.compare = WGPUCompareFunction_Equal;
+    depth.stencilBack.compare = WGPUCompareFunction_Equal;
+    if (extended) {
+        descriptor.vertex.entryPoint = (WGPUStringView){"bound", WGPU_STRLEN};
+        descriptor.vertex.bufferCount = 1;
+        descriptor.vertex.buffers = &vertices;
+        color.blend = &blend;
+        descriptor.depthStencil = &depth;
+    }
     WGPURenderPipeline pipeline = wgpuDeviceCreateRenderPipeline(device, &descriptor);
     wgpuShaderModuleRelease(shader);
     assert(pipeline);
     return pipeline;
 }
 
-static void run_reference(state *s, const render_fixture *fixture)
+static void extended_draws(WGPURenderPassEncoder pass, const render_fixture *fixture)
+{
+    wgpuRenderPassEncoderSetVertexBuffer(pass, 0, fixture->vertices, 8, 24);
+    wgpuRenderPassEncoderSetIndexBuffer(pass, fixture->indices, WGPUIndexFormat_Uint16, 4, WGPU_WHOLE_SIZE);
+    const WGPUColor blend = {1, 1, 1, 1};
+    wgpuRenderPassEncoderSetBlendConstant(pass, &blend);
+    wgpuRenderPassEncoderSetStencilReference(pass, 7);
+    wgpuRenderPassEncoderSetViewport(pass, 0, 0, 2, 4, 0, 1);
+    wgpuRenderPassEncoderSetScissorRect(pass, 0, 0, 4, 1);
+    wgpuRenderPassEncoderDrawIndexed(pass, 3, 1, 0, -1, 0);
+    wgpuRenderPassEncoderSetViewport(pass, 2, 0, 2, 4, 0, 1);
+    wgpuRenderPassEncoderSetScissorRect(pass, 0, 1, 4, 1);
+    wgpuRenderPassEncoderDrawIndirect(pass, fixture->indirect, 4);
+    wgpuRenderPassEncoderSetViewport(pass, 0, 0, 4, 4, 0, 1);
+    wgpuRenderPassEncoderSetScissorRect(pass, 0, 2, 4, 1);
+    wgpuRenderPassEncoderDrawIndexedIndirect(pass, fixture->indexed_indirect, 4);
+    wgpuRenderPassEncoderSetScissorRect(pass, 0, 3, 4, 1);
+    wgpuRenderPassEncoderSetViewport(pass, 0, 0, 2, 4, 0, 1);
+    wgpuRenderPassEncoderSetStencilReference(pass, 9);
+    wgpuRenderPassEncoderDrawIndexed(pass, 3, 1, 0, -1, 0);
+    wgpuRenderPassEncoderSetViewport(pass, 2, 0, 2, 4, 0.75, 1);
+    wgpuRenderPassEncoderSetStencilReference(pass, 7);
+    wgpuRenderPassEncoderDrawIndexed(pass, 3, 1, 0, -1, 0);
+}
+
+static void run_reference(state *s, const render_fixture *fixture, bool extended)
 {
     WGPURenderPassColorAttachment attachment = WGPU_RENDER_PASS_COLOR_ATTACHMENT_INIT;
     attachment.view = fixture->view;
@@ -110,21 +185,36 @@ static void run_reference(state *s, const render_fixture *fixture)
     WGPURenderPassDescriptor descriptor = WGPU_RENDER_PASS_DESCRIPTOR_INIT;
     descriptor.colorAttachmentCount = 1;
     descriptor.colorAttachments = &attachment;
+    WGPURenderPassDepthStencilAttachment depth = WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_INIT;
+    if (extended) {
+        depth.view = fixture->depth;
+        depth.depthLoadOp = WGPULoadOp_Clear;
+        depth.depthStoreOp = WGPUStoreOp_Store;
+        depth.depthClearValue = 0.5f;
+        depth.stencilLoadOp = WGPULoadOp_Clear;
+        depth.stencilStoreOp = WGPUStoreOp_Store;
+        depth.stencilClearValue = 7;
+        descriptor.depthStencilAttachment = &depth;
+    }
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
     WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
     assert(pass);
     wgpuRenderPassEncoderSetPipeline(pass, fixture->pipeline);
     wgpuRenderPassEncoderSetBindGroup(pass, 0, fixture->group, 0, NULL);
-    wgpuRenderPassEncoderSetScissorRect(pass, 1, 1, 2, 2);
-    wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
+    if (extended) extended_draws(pass, fixture);
+    else {
+        wgpuRenderPassEncoderSetScissorRect(pass, 1, 1, 2, 2);
+        wgpuRenderPassEncoderDraw(pass, 3, 1, 0, 0);
+    }
     wgpuRenderPassEncoderEnd(pass);
     wgpuRenderPassEncoderRelease(pass);
-    attachment.loadOp = WGPULoadOp_Load;
-    descriptor.colorAttachmentCount = 1;
-    pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
-    assert(pass);
-    wgpuRenderPassEncoderEnd(pass);
-    wgpuRenderPassEncoderRelease(pass);
+    if (!extended) {
+        attachment.loadOp = WGPULoadOp_Load;
+        pass = wgpuCommandEncoderBeginRenderPass(encoder, &descriptor);
+        assert(pass);
+        wgpuRenderPassEncoderEnd(pass);
+        wgpuRenderPassEncoderRelease(pass);
+    }
     WGPUCommandBuffer result = wgpuCommandEncoderFinish(encoder, NULL);
     assert(result);
     wgpuQueueSubmit(s->queue, 1, &result);
@@ -164,9 +254,34 @@ static WGPUCommandEncoder unexpected_encoder(WGPUDevice device, const WGPUComman
     abort();
 }
 
+static WGPUTexture create_extended_resources(state *s, render_fixture *fixture)
+{
+    const float points[] = {89, 79, -1, -1, 3, -1, -1, 3};
+    const uint16_t indices[] = {65000, 65000, 1, 2, 3, 65000};
+    const uint32_t draw_args[] = {99, 3, 1, 0, 0};
+    const uint32_t indexed_args[] = {99, 3, 1, 0, UINT32_MAX, 0};
+    fixture->vertices = buffer(s, sizeof(points), WGPUBufferUsage_Vertex | WGPUBufferUsage_CopyDst);
+    fixture->indices = buffer(s, sizeof(indices), WGPUBufferUsage_Index | WGPUBufferUsage_CopyDst);
+    fixture->indirect = buffer(s, sizeof(draw_args), WGPUBufferUsage_Indirect | WGPUBufferUsage_CopyDst);
+    fixture->indexed_indirect = buffer(s, sizeof(indexed_args), WGPUBufferUsage_Indirect | WGPUBufferUsage_CopyDst);
+    wgpuQueueWriteBuffer(s->queue, fixture->vertices, 0, points, sizeof(points));
+    wgpuQueueWriteBuffer(s->queue, fixture->indices, 0, indices, sizeof(indices));
+    wgpuQueueWriteBuffer(s->queue, fixture->indirect, 0, draw_args, sizeof(draw_args));
+    wgpuQueueWriteBuffer(s->queue, fixture->indexed_indirect, 0, indexed_args, sizeof(indexed_args));
+    WGPUTextureDescriptor descriptor = WGPU_TEXTURE_DESCRIPTOR_INIT;
+    descriptor.size = (WGPUExtent3D){width, height, 1};
+    descriptor.format = WGPUTextureFormat_Depth24PlusStencil8;
+    descriptor.usage = WGPUTextureUsage_RenderAttachment;
+    WGPUTexture depth = wgpuDeviceCreateTexture(s->device, &descriptor);
+    fixture->depth = wgpuTextureCreateView(depth, NULL);
+    assert(fixture->depth);
+    return depth;
+}
+
 int main(int argc, char **argv)
 {
-    assert(argc == 2);
+    assert(argc == 2 || (argc == 3 && strcmp(argv[2], "--extended") == 0));
+    const bool extended = argc == 3;
     consumer_line_output();
     uint8_t packet[2048];
     FILE *file = fopen(argv[1], "rb");
@@ -184,8 +299,9 @@ int main(int argc, char **argv)
     WGPUTexture image = wgpuDeviceCreateTexture(s.device, &descriptor);
     WGPUTexture ordinary = wgpuDeviceCreateTexture(s.device, &descriptor);
     render_fixture fixture = {.device = s.device, .view = wgpuTextureCreateView(image, NULL),
-        .pipeline = render_pipeline(s.device), .texture = image,
+        .pipeline = render_pipeline(s.device, extended), .texture = image,
         .readback = buffer(&s, row_bytes * height, WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead)};
+    const WGPUTexture depth = extended ? create_extended_resources(&s, &fixture) : NULL;
     const float paints[] = {1, 0, 0, 1};
     WGPUBuffer uniform = buffer(&s, sizeof(paints), WGPUBufferUsage_Uniform | WGPUBufferUsage_CopyDst);
     wgpuQueueWriteBuffer(s.queue, uniform, 0, paints, sizeof(paints));
@@ -209,7 +325,7 @@ int main(int argc, char **argv)
     WGPUTextureView original = fixture.view;
     fixture.view = wgpuTextureCreateView(ordinary, NULL);
     assert(fixture.view);
-    run_reference(&s, &fixture);
+    run_reference(&s, &fixture, extended);
     uint8_t reference[height][width][4];
     read_pixels(&s, ordinary, reference);
     assert(memcmp(reference, direct, sizeof(direct)) == 0);
@@ -217,12 +333,15 @@ int main(int argc, char **argv)
     const uint8_t red[] = {255, 0, 0, 255};
     for (size_t y = 0; y < height; ++y) {
         for (size_t x = 0; x < width; ++x) {
-            const uint8_t *expected = x >= 1 && x <= 2 && y >= 1 && y <= 2 ? red : blue;
-            assert(memcmp(direct[y][x], expected, 4) == 0);
+            const bool painted = extended
+                ? (y == 0 && x < 2) || (y == 1 && x >= 2) || y == 2
+                : x >= 1 && x <= 2 && y >= 1 && y <= 2;
+            assert(memcmp(direct[y][x], painted ? red : blue, 4) == 0);
         }
     }
-    printf("PASS %s: v2 draw and in-packet texture copy matched ordinary WebGPU and independent 4x4 RGBA8 oracle\n",
-        adapter_class_scope());
+    assert(s.errors == 0);
+    printf("PASS %s: %s and in-packet readback matched ordinary WebGPU and the independent 4x4 RGBA8 oracle\n",
+        adapter_class_scope(), extended ? "indexed/indirect render state and depth/stencil" : "v2 draw");
 
     FawnBatchProcs guard = native;
     guard.create_encoder = unexpected_encoder;
@@ -242,6 +361,21 @@ int main(int argc, char **argv)
         == FawnBatchProviderFailed);
     assert(held == command);
     puts("PASS unavailable render resource, v1 render opcode, and missing procs publish no command");
+    if (extended) {
+        foreign = fixture;
+        foreign.depth = NULL;
+        guard.render = &render;
+        assert(fawnEncodeCommandBatch(packet, length, s.device, &guard, resolve, &foreign, &held)
+            == FawnBatchUnknownResource);
+        assert(held == command);
+        FawnBatchRenderProcs partial = render;
+        partial.draw_indexed_indirect = NULL;
+        guard.render = &partial;
+        assert(fawnEncodeCommandBatch(packet, length, s.device, &guard, resolve, &fixture, &held)
+            == FawnBatchProviderFailed);
+        assert(held == command);
+        puts("PASS depth attachment and indexed indirect requirements reject before encoding");
+    }
 
     wgpuCommandBufferRelease(command);
     wgpuBindGroupRelease(fixture.group);
@@ -253,5 +387,13 @@ int main(int argc, char **argv)
     wgpuTextureViewRelease(original);
     wgpuTextureRelease(ordinary);
     wgpuTextureRelease(image);
+    if (extended) {
+        wgpuTextureViewRelease(fixture.depth);
+        wgpuTextureRelease(depth);
+        wgpuBufferRelease(fixture.indexed_indirect);
+        wgpuBufferRelease(fixture.indirect);
+        wgpuBufferRelease(fixture.indices);
+        wgpuBufferRelease(fixture.vertices);
+    }
     consumer_finish(&s);
 }

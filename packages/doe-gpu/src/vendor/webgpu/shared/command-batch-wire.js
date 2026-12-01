@@ -185,7 +185,7 @@ function encodeCommandBatch(recording, resourceId, { version = COMMAND_BATCH_VER
   let activePass = ROOT_ENCODER;
   let renderPass = false;
   const renderHelpers = {
-    argCount, checkDictionary, labelWords, u32,
+    argCount, checkDictionary, labelWords, sizeWords, u32, u64Words,
     resourceWord: (resource, kind, path) => resourceWord(resourceId, resource, kind, path),
     bindGroupWords: (args, path) => bindGroupWords(args, resourceId, path),
   };
