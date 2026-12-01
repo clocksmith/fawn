@@ -137,3 +137,41 @@ assert.deepEqual(calls, [
   ['release'],
 ]);
 console.log('PASS: Doe adapter keeps handle scope, logical face order, and native failure semantics');
+
+const bindCheckpointVersion = runInContext('createFawnDreamvisionCheckpointBridge', sandbox);
+assert.equal(bindCheckpointVersion({ queue: { fawnTextureCheckpointVersion: 0 } }), null);
+const nativeEvents = [];
+let refusedCapture = false;
+let scopes = [];
+const testDevice = {
+  pushErrorScope(filter) { scopes.push({ filter, error: null }); },
+  async popErrorScope() { return scopes.pop().error; },
+  queue: {
+    fawnTextureCheckpointVersion: 1,
+    async onSubmittedWorkDone() { nativeEvents.push('drained'); },
+    async fawnTextureCheckpoint(operation, token, textures) {
+      nativeEvents.push([operation, token, Array.from(textures)]);
+      if (operation === 1 && refusedCapture) scopes.at(-1).error = { message: 'native refusal' };
+    },
+  },
+};
+const nativeBinding = bindCheckpointVersion(testDevice);
+const saved = await nativeBinding.capture(testDevice, ['parent']);
+assert.deepEqual(Object.keys(saved), []);
+await assert.rejects(nativeBinding.restore({}, saved, ['foreign']), /different device/);
+await nativeBinding.restore(testDevice, saved, ['child']);
+await nativeBinding.release(testDevice, saved);
+await nativeBinding.release(testDevice, saved);
+refusedCapture = true;
+await assert.rejects(nativeBinding.capture(testDevice, ['parent']), /native refusal/);
+refusedCapture = false;
+const secondBinding = bindCheckpointVersion(testDevice);
+const secondCheckpoint = await secondBinding.capture(testDevice, ['other']);
+await secondBinding.release(testDevice, secondCheckpoint);
+assert.deepEqual(nativeEvents, [
+  'drained', [1, 1, ['parent']], [2, 1, ['child']], [3, 1, []],
+  'drained', [1, 2, ['parent']], [3, 2, []],
+  'drained', [1, 3, ['other']], [3, 3, []],
+]);
+assert.equal(scopes.length, 0);
+console.log('PASS: device queue checkpoint binding drains, scopes errors, and closes opaque tokens');

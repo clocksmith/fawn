@@ -3,6 +3,7 @@
   "gravity.js",
   "gravity-score.js",
   "preview-state-webgpu.js",
+  "preview-state-doe.js",
   "preview-runner.js",
   "controls.js",
   "vendor/renderer.js",
