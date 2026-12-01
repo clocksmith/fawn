@@ -103,4 +103,21 @@ assert.equal(submissions, 1);
 assert.equal(submitted, completion);
 await assert.rejects(submitted, /native submission failed/);
 assert.equal(submissions, 1);
+// The opt-in queue binding gets a fresh first-use resource list per packet.
+const submittedBatches = [];
+const browserDevice = { queue: { fawnSubmitCommandBatch(bytes, resources) {
+  submittedBatches.push({ bytes, resources });
+  return Promise.resolve();
+} } };
+const compiled = createFawnCommandBackend(browserDevice);
+await compiled.submit(recording);
+await compiled.submit(withCommands([
+  { target: 0, method: 'clearBuffer', args: [resultBuffer] },
+]));
+assert.deepEqual(submittedBatches[0].resources, [pipeline, bindGroup, buffer, resultBuffer]);
+assert.deepEqual(submittedBatches[1].resources, [resultBuffer]);
+assert.equal(new DataView(submittedBatches[0].bytes).getUint32(0, true), 0x4243_5746);
+assert.deepEqual(compiled.encode(recording), new Uint8Array(submittedBatches[0].bytes));
+assert.throws(() => compiled.submit(withCommands([begin])), /open pass/);
+assert.equal(submittedBatches.length, 2);
 console.log('command-batch-wire.test: ok');

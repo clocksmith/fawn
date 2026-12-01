@@ -572,7 +572,10 @@ native bridge that advertises batch version 1. The codec accepts compute
 passes, buffer copies, and buffer clears, using device-scoped IDs assigned by
 the bridge. It rejects unsupported commands before submission. The bridge
 must synchronously enqueue the packet on the supplied device and return its
-completion promise. The adapter requires a caller-supplied compiled bridge.
+completion promise. On a Fawn device with the compiled experimental queue
+binding, omit the bridge argument to use that binding. It receives a typed
+resource list for each packet and validates device ownership in the GPU
+process. The ordinary WebGPU replay path is also available explicitly.
 
 ### Compute programs in browsers
 

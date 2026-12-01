@@ -2,7 +2,11 @@
 #ifndef FAWN_COMMAND_BATCH_H
 #define FAWN_COMMAND_BATCH_H
 
+#ifdef FAWN_IN_DAWN_WIRE
+#include <dawn/webgpu.h>
+#else
 #include "webgpu.h"
+#endif
 
 #ifdef __cplusplus
 extern "C" {

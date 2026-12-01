@@ -12,6 +12,31 @@ browser/chromium/scripts/apply-runtime-patches.sh --check
 browser/chromium/scripts/build-release-external.sh --release-profile local
 ```
 
+The experimental v1 command-batch transport can be staged separately in an
+isolated checkout after the runtime patches:
+
+```sh
+browser/chromium/scripts/apply-command-batch-wire.sh --check /absolute/chromium/src
+browser/chromium/scripts/apply-command-batch-wire.sh /absolute/chromium/src
+```
+
+The script stages the canonical C receiver and the pinned Chromium and Dawn
+wire patches together. Rebuild both sides of the wire protocol from the same
+patch. The server accepts batches only on forced-Doe devices with validation
+enabled. Blink exposes the queue method only with
+`--enable-blink-features=FawnCommandBatch`. Use this flag with forced Doe
+for the browser acceptance check:
+
+```sh
+FAWN_COMMAND_TEST_BROWSER=/absolute/patched/browser \
+  node browser/chromium/tests/test-doe-command-recording.mjs --native-fawn-command-batch
+```
+
+The browser check requires exact GPU readback in queue order and tests that a
+malformed batch reports a validation error while later valid work can complete.
+The [standalone native control](../README.md#compiled-command-batch-control)
+exercises the packet receiver directly on a provider.
+
 `chromium-doe-runtime.patch` carries explicit provider switches to the GPU
 process, selects the external WebGPU backend for page requests, and preloads the
 selected library before Linux's existing GPU sandbox starts. On Windows the GPU

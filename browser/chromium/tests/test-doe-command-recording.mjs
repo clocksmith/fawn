@@ -7,10 +7,16 @@ import { chromium } from 'playwright-core';
 
 const source = fileURLToPath(new URL('../../../packages/doe-gpu/', import.meta.url));
 const baselineOnly = process.argv.includes('--baseline-only');
+const nativeBatch = process.argv.includes('--native-fawn-command-batch');
 const executablePath = process.env.FAWN_COMMAND_TEST_BROWSER;
+assert(!nativeBatch || (executablePath && !baselineOnly),
+  'Native batch testing requires a patched Fawn executable and recording.');
 const launch = {
   ...(executablePath ? { executablePath } : { channel: 'chrome' }),
   headless: false, chromiumSandbox: true,
+  ...(nativeBatch ? { args: [
+    '--use-webgpu-runtime=doe', '--enable-blink-features=FawnCommandBatch',
+  ] } : {}),
   ignoreDefaultArgs: ['--enable-unsafe-swiftshader'],
 };
 const browser = await chromium.launch(launch);
@@ -30,8 +36,8 @@ try {
     return route.fulfill({ body: await readFile(file), contentType });
   });
   await page.goto('http://127.0.0.1/');
-  const evaluate = commandRecording => page.evaluate(async commandRecording => {
-    const { createBrowserRuntime } = await import('/src/browser.js');
+  const evaluate = commandRecording => page.evaluate(async ({ commandRecording, nativeBatch }) => {
+    const { createBrowserRuntime, createFawnCommandBackend } = await import('/src/browser.js');
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter || adapter.info.isFallbackAdapter) throw Error('Hardware WebGPU required');
     const native = await adapter.requestDevice();
@@ -144,6 +150,7 @@ try {
       const rendered = await read(pixels);
 
       let trace = null;
+      let direct = null;
       if (recording) {
         const { replayWebGpuCommandRecording } = await import(
           '/src/vendor/webgpu/shared/command-replay-webgpu.js');
@@ -162,15 +169,28 @@ try {
           encoderLabel: recording.encoderDescriptor.label,
           finishLabel: recording.finishDescriptor.label,
         };
+        if (nativeBatch) {
+          const nativeCommands = createFawnCommandBackend(device);
+          const malformed = await capture(() =>
+            native.queue.fawnSubmitCommandBatch(new ArrayBuffer(24), []));
+          await malformed.value;
+          upload(13);
+          const submitted = nativeCommands.submit(recording);
+          upload(17);
+          await submitted;
+          direct = { malformed: malformed.error, value: await read(first.readback) };
+          await nativeCommands.submit(recording);
+          direct.nextValue = await read(first.readback);
+        }
       }
       texture.destroy();
       return { values, rendered, validation: [resubmission.error, staleCommands.error, destroyed.error,
-        invalidRecord.error, invalidFinish.error, invalidSubmit.error], trace };
+        invalidRecord.error, invalidFinish.error, invalidSubmit.error], trace, direct };
     } finally {
       for (const resource of buffers) resource.destroy();
       device.destroy();
     }
-  }, commandRecording);
+  }, { commandRecording, nativeBatch });
 
   const baseline = await evaluate(false);
   assert.deepEqual(baseline.values, [15, 21]);
@@ -196,6 +216,9 @@ try {
       encoderLabel: 'compute-and-copy',
       finishLabel: 'output-readback',
     });
+    if (nativeBatch) {
+      assert.deepEqual(recorded.direct, { malformed: 'GPUValidationError', value: 39, nextValue: 51 });
+    }
   }
   assert.deepEqual(errors, []);
   console.log(`PASS: ${browser.version()} hardware WebGPU command ${baselineOnly ? 'baseline' : 'recording and replay'}`);

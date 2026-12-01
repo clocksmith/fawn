@@ -1,0 +1,434 @@
+diff --git a/include/dawn/native/DawnNative.h b/include/dawn/native/DawnNative.h
+--- a/include/dawn/native/DawnNative.h
++++ b/include/dawn/native/DawnNative.h
+@@ -282,6 +282,12 @@
+ DAWN_NATIVE_EXPORT bool CheckIsErrorForTesting(void* objectHandle);
+
+ DAWN_NATIVE_EXPORT std::string GetObjectLabelForTesting(void* objectHandle);
++
++DAWN_NATIVE_EXPORT bool FawnCanBatchDevice(WGPUDevice device);
++// These accept typed native handles returned from an embedder's own Wire server.
++DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUBuffer buffer);
++DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUComputePipeline pipeline);
++DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUBindGroup group);
+
+ DAWN_NATIVE_EXPORT uint64_t GetAllocatedSizeForTesting(WGPUBuffer buffer);
+
+diff --git a/include/dawn/wire/Wire.h b/include/dawn/wire/Wire.h
+--- a/include/dawn/wire/Wire.h
++++ b/include/dawn/wire/Wire.h
+@@ -39,6 +39,13 @@
+
+ namespace dawn::wire {
+
++enum class FawnBatchObjectKind : uint32_t {
++    Buffer,
++    ComputePipeline,
++    BindGroup,
++    Device,
++};
++
+ class DAWN_WIRE_EXPORT CommandSerializer {
+   public:
+     CommandSerializer();
+diff --git a/include/dawn/wire/WireClient.h b/include/dawn/wire/WireClient.h
+--- a/include/dawn/wire/WireClient.h
++++ b/include/dawn/wire/WireClient.h
+@@ -31,6 +31,7 @@
+ #include <memory>
+ #include <span>
+ #include <string_view>
++#include <variant>
+ #include <vector>
+
+ #include "dawn/dawn_proc_table.h"
+@@ -45,6 +46,8 @@
+ DAWN_WIRE_EXPORT const DawnProcTable& GetProcs();
+ }  // namespace client
+
++using FawnBatchResource = std::variant<WGPUBuffer, WGPUComputePipeline, WGPUBindGroup>;
++
+ struct ReservedBuffer {
+     WGPUBuffer buffer = nullptr;
+     Handle handle;
+@@ -93,6 +96,12 @@
+
+     Handle GetWireHandle(WGPUDevice device) const;
+
++    // Enqueue in the same wire stream as queue writes and completion requests.
++    // Each FWCB resource ID indexes this typed device-scoped binding list.
++    bool SubmitFawnCommandBatch(WGPUDevice device,
++                                std::span<const FawnBatchResource> resources,
++                                std::span<const std::byte> packet);
++
+     // Disconnects the client.
+     // Commands allocated after this point will not be sent.
+     void Disconnect();
+diff --git a/include/dawn/wire/WireServer.h b/include/dawn/wire/WireServer.h
+--- a/include/dawn/wire/WireServer.h
++++ b/include/dawn/wire/WireServer.h
+@@ -44,11 +44,15 @@
+ class MemoryTransferService;
+ }  // namespace server
+
++// Fawn batching stays disabled unless its embedder supplies an ownership check.
++using FawnBatchOwnerCheck = bool (*)(WGPUDevice, FawnBatchObjectKind, const void*);
++
+ struct DAWN_WIRE_EXPORT WireServerDescriptor {
+     const DawnProcTable* procs = nullptr;
+     CommandSerializer* serializer = nullptr;
+     server::MemoryTransferService* memoryTransferService = nullptr;
+     bool useSpontaneousCallbacks = false;
++    FawnBatchOwnerCheck fawnBatchOwnerCheck = nullptr;
+ };
+
+ class DAWN_WIRE_EXPORT WireServer : public CommandHandler {
+diff --git a/src/dawn/dawn_wire.json b/src/dawn/dawn_wire.json
+--- a/src/dawn/dawn_wire.json
++++ b/src/dawn/dawn_wire.json
+@@ -35,6 +35,14 @@
+     },
+
+     "commands": {
++        "fawn command batch": [
++            { "name": "device id", "type": "uint32_t" },
++            { "name": "device generation", "type": "uint32_t" },
++            { "name": "resource word count", "type": "size_t" },
++            { "name": "resource words", "type": "uint32_t", "annotation": "const*", "length": "resource word count" },
++            { "name": "size", "type": "size_t" },
++            { "name": "packet", "type": "std::byte", "annotation": "const*", "length": "size" }
++        ],
+         "buffer map async": [
+             { "name": "buffer id", "type": "ObjectId", "id_type": "buffer" },
+             { "name": "instance id", "type": "ObjectId", "id_type": "instance" },
+diff --git a/src/dawn/native/DawnNative.cpp b/src/dawn/native/DawnNative.cpp
+--- a/src/dawn/native/DawnNative.cpp
++++ b/src/dawn/native/DawnNative.cpp
+@@ -32,8 +32,10 @@
+
+ #include "dawn/platform/DawnPlatform.h"
+ #include "src/dawn/native/Adapter.h"
++#include "src/dawn/native/BindGroup.h"
+ #include "src/dawn/native/BindGroupLayout.h"
+ #include "src/dawn/native/Buffer.h"
++#include "src/dawn/native/ComputePipeline.h"
+ #include "src/dawn/native/Device.h"
+ #include "src/dawn/native/Instance.h"
+ #include "src/dawn/native/Texture.h"
+@@ -251,8 +253,34 @@
+
+ bool CheckIsErrorForTesting(void* objectHandle) {
+     return reinterpret_cast<ErrorMonad*>(objectHandle)->IsError();
++}
++
++bool FawnCanBatchDevice(WGPUDevice handle) {
++    auto* device = FromAPI(handle);
++    return device && device->GetState() == DeviceBase::State::Alive;
++}
++
++namespace {
++bool FawnOwnsNativeBatchResource(WGPUDevice handle, const ApiObjectBase* resource) {
++    auto* device = FromAPI(handle);
++    return FawnCanBatchDevice(handle) && resource &&
++           resource->GetDevice() == device && !resource->IsError();
++}
++}  // namespace
++
++bool FawnOwnsBatchResource(WGPUDevice device, WGPUBuffer handle) {
++    auto* buffer = FromAPI(handle);
++    return FawnOwnsNativeBatchResource(device, buffer) && !buffer->IsDestroyed();
+ }
+
++bool FawnOwnsBatchResource(WGPUDevice device, WGPUComputePipeline handle) {
++    return FawnOwnsNativeBatchResource(device, FromAPI(handle));
++}
++
++bool FawnOwnsBatchResource(WGPUDevice device, WGPUBindGroup handle) {
++    return FawnOwnsNativeBatchResource(device, FromAPI(handle));
++}
++
+ std::string GetObjectLabelForTesting(void* objectHandle) {
+     ApiObjectBase* object = reinterpret_cast<ApiObjectBase*>(objectHandle);
+     return object->GetLabel();
+diff --git a/src/dawn/wire/WireClient.cpp b/src/dawn/wire/WireClient.cpp
+--- a/src/dawn/wire/WireClient.cpp
++++ b/src/dawn/wire/WireClient.cpp
+@@ -28,6 +28,7 @@
+ #include "dawn/wire/WireClient.h"
+
+ #include <memory>
++#include <type_traits>
+
+ #include "src/dawn/wire/client/Client.h"
+
+@@ -93,6 +94,63 @@
+     return wireDevice->GetWireHandle(mImpl.get());
+ }
+
++bool WireClient::SubmitFawnCommandBatch(WGPUDevice device,
++                                        std::span<const FawnBatchResource> resources,
++                                        std::span<const std::byte> packet) {
++    constexpr size_t kWordsPerResource = 3;
++    constexpr size_t kMaxResources = 8192;
++    constexpr size_t kMaxPacketSize = 1u << 20;
++    if (!device || mImpl->IsDisconnected() || resources.size() > kMaxResources ||
++        packet.empty() || packet.size() > kMaxPacketSize) {
++        return false;
++    }
++    const auto belongsToClient = [this](const client::ObjectBase* object) {
++        return object && object->IsRegistered() && object->GetClient() == mImpl.get();
++    };
++    const client::Device* wireDevice = client::FromAPI(device);
++    if (!belongsToClient(wireDevice)) {
++        return false;
++    }
++    const auto deviceHandle = wireDevice->GetWireHandle(mImpl.get());
++
++    std::vector<uint32_t> words;
++    words.reserve(resources.size() * kWordsPerResource);
++    const auto append = [&](auto resource) {
++        using T = decltype(resource);
++        const auto* object = client::FromAPI(resource);
++        if (!belongsToClient(object)) {
++            return false;
++        }
++        const FawnBatchObjectKind kind = [] {
++            if constexpr (std::is_same_v<T, WGPUBuffer>) {
++                return FawnBatchObjectKind::Buffer;
++            } else if constexpr (std::is_same_v<T, WGPUComputePipeline>) {
++                return FawnBatchObjectKind::ComputePipeline;
++            } else {
++                static_assert(std::is_same_v<T, WGPUBindGroup>);
++                return FawnBatchObjectKind::BindGroup;
++            }
++        }();
++        const auto handle = object->GetWireHandle(mImpl.get());
++        words.push_back(static_cast<uint32_t>(kind));
++        words.push_back(handle.id);
++        words.push_back(handle.generation);
++        return true;
++    };
++    for (const auto& resource : resources) {
++        if (!std::visit(append, resource)) {
++            return false;
++        }
++    }
++    FawnCommandBatchCmd cmd;
++    cmd.deviceId = deviceHandle.id;
++    cmd.deviceGeneration = deviceHandle.generation;
++    cmd.resourceWords = {words.data(), words.size()};
++    cmd.packet = {packet.data(), packet.size()};
++    mImpl->SerializeCommand(std::move(cmd));
++    return !mImpl->IsDisconnected();
++}
++
+ client::Client* WireClient::GetImplForTesting() {
+     return mImpl.get();
+ }
+diff --git a/src/dawn/wire/WireServer.cpp b/src/dawn/wire/WireServer.cpp
+--- a/src/dawn/wire/WireServer.cpp
++++ b/src/dawn/wire/WireServer.cpp
+@@ -35,7 +35,8 @@
+     : mImpl(server::Server::Create(*descriptor.procs,
+                                    descriptor.serializer,
+                                    descriptor.memoryTransferService,
+-                                   descriptor.useSpontaneousCallbacks)) {}
++                                   descriptor.useSpontaneousCallbacks,
++                                   descriptor.fawnBatchOwnerCheck)) {}
+
+ WireServer::~WireServer() {
+     mImpl.reset();
+diff --git a/src/dawn/wire/server/Server.cpp b/src/dawn/wire/server/Server.cpp
+--- a/src/dawn/wire/server/Server.cpp
++++ b/src/dawn/wire/server/Server.cpp
+@@ -28,6 +28,7 @@
+ #include "src/dawn/wire/server/Server.h"
+
+ #include "dawn/wire/WireServer.h"
++#include "fawn-command-batch.h"
+ #include "src/dawn/wire/server/ServerInlineMemoryTransferService.h"
+
+ namespace dawn::wire::server {
+@@ -40,9 +41,11 @@
+ std::shared_ptr<Server> Server::Create(const DawnProcTable& procs,
+                                        CommandSerializer* serializer,
+                                        MemoryTransferService* memoryTransferService,
+-                                       bool useSpontaneousCallbacks) {
++                                       bool useSpontaneousCallbacks,
++                                       FawnBatchOwnerCheck fawnBatchOwnerCheck) {
+     auto server = std::shared_ptr<Server>(
+-        new Server(procs, serializer, memoryTransferService, useSpontaneousCallbacks));
++        new Server(procs, serializer, memoryTransferService, useSpontaneousCallbacks,
++                   fawnBatchOwnerCheck));
+     server->mSelf = server;
+     return server;
+ }
+@@ -50,8 +53,10 @@
+ Server::Server(const DawnProcTable& procs,
+                CommandSerializer* serializer,
+                MemoryTransferService* memoryTransferService,
+-               bool useSpontaneousCallbacks)
++               bool useSpontaneousCallbacks,
++               FawnBatchOwnerCheck fawnBatchOwnerCheck)
+     : ServerBase(procs),
++      mFawnBatchOwnerCheck(fawnBatchOwnerCheck),
+       mSerializer(serializer),
+       mMemoryTransferService(memoryTransferService),
+       mUseSpontaneousCallbacks(useSpontaneousCallbacks) {
+@@ -167,6 +172,113 @@
+     return device->handle;
+ }
+
++WireResult Server::DoFawnCommandBatch(
++    uint32_t deviceId,
++    uint32_t deviceGeneration,
++    dawn::ityp::span<size_t, const uint32_t> resourceWords,
++    dawn::ityp::span<size_t, const volatile std::byte> packet) {
++    constexpr size_t kWordsPerResource = 3;
++    constexpr size_t kMaxResources = 8192;
++    constexpr size_t kMaxPacketSize = 1u << 20;
++    WGPUDevice device = GetDevice(deviceId, deviceGeneration);
++    if (!device || !mFawnBatchOwnerCheck ||
++        !mFawnBatchOwnerCheck(device, FawnBatchObjectKind::Device, device)) {
++        return WireResult::FatalError;
++    }
++    const auto reportError = [&](WGPUErrorType type, const char* message) {
++        mProcs->deviceInjectError(device, type, {message, WGPU_STRLEN});
++        return WireResult::Success;
++    };
++    if (packet.size() > kMaxPacketSize || resourceWords.size() % kWordsPerResource ||
++        resourceWords.size() / kWordsPerResource > kMaxResources) {
++        return reportError(WGPUErrorType_Validation, "Fawn batch exceeds wire limits.");
++    }
++
++    // WireDataOnly packet storage may still be renderer-writable. Take a copy
++    // before invoking the multi-pass FWCB decoder.
++    std::vector<uint8_t> ownedPacket(packet.size());
++    for (size_t i = 0; i < packet.size(); ++i) {
++        ownedPacket[i] = std::to_integer<uint8_t>(packet.data()[i]);
++    }
++    struct Resolution {
++        Server* server;
++        std::span<const uint32_t> words;
++    } resolution{this, {resourceWords.data(), resourceWords.size()}};
++    const auto resolve = [](void* opaque, WGPUDevice owner, FawnBatchResourceKind kind,
++                            uint32_t index) -> void* {
++        const auto& ctx = *static_cast<Resolution*>(opaque);
++        const size_t wordCount = ctx.words.size();
++        if (index == 0 || index > wordCount / kWordsPerResource) {
++            return nullptr;
++        }
++        const size_t offset = (index - 1) * kWordsPerResource;
++        const uint32_t wireKind = ctx.words[offset];
++        const uint32_t wireId = ctx.words[offset + 1];
++        const uint32_t generation = ctx.words[offset + 2];
++        const auto findOwned = [&]<typename T>(FawnBatchObjectKind expected) -> T {
++            if (wireKind != static_cast<uint32_t>(expected)) {
++                return nullptr;
++            }
++            Known<T> slot;
++            if (ctx.server->Get(wireId, &slot) != WireResult::Success ||
++                slot->generation != generation || !slot->handle ||
++                !ctx.server->mFawnBatchOwnerCheck(owner, expected, slot->handle)) {
++                return nullptr;
++            }
++            return slot->handle;
++        };
++        switch (kind) {
++            case FawnBatchBuffer:
++                return findOwned.operator()<WGPUBuffer>(FawnBatchObjectKind::Buffer);
++            case FawnBatchComputePipeline:
++                return findOwned.operator()<WGPUComputePipeline>(FawnBatchObjectKind::ComputePipeline);
++            case FawnBatchBindGroup:
++                return findOwned.operator()<WGPUBindGroup>(FawnBatchObjectKind::BindGroup);
++        }
++        return nullptr;
++    };
++    const FawnBatchProcs batchProcs = {
++        .create_encoder = mProcs->deviceCreateCommandEncoder,
++        .begin_compute = mProcs->commandEncoderBeginComputePass,
++        .end_compute = mProcs->computePassEncoderEnd,
++        .release_compute = mProcs->computePassEncoderRelease,
++        .set_pipeline = mProcs->computePassEncoderSetPipeline,
++        .set_bind_group = mProcs->computePassEncoderSetBindGroup,
++        .dispatch = mProcs->computePassEncoderDispatchWorkgroups,
++        .dispatch_indirect = mProcs->computePassEncoderDispatchWorkgroupsIndirect,
++        .copy_buffer = mProcs->commandEncoderCopyBufferToBuffer,
++        .clear_buffer = mProcs->commandEncoderClearBuffer,
++        .buffer_size = mProcs->bufferGetSize,
++        .finish = mProcs->commandEncoderFinish,
++        .release_encoder = mProcs->commandEncoderRelease,
++    };
++    WGPUCommandBuffer command = nullptr;
++    switch (fawnEncodeCommandBatch(ownedPacket.data(), ownedPacket.size(), device, &batchProcs,
++                                    resolve, &resolution, &command)) {
++        case FawnBatchSuccess:
++            break;
++        case FawnBatchInvalidPacket:
++            return reportError(WGPUErrorType_Validation, "Malformed Fawn command batch.");
++        case FawnBatchUnsupportedVersion:
++            return reportError(WGPUErrorType_Validation, "Unsupported Fawn command batch version.");
++        case FawnBatchUnknownResource:
++            return reportError(WGPUErrorType_Validation, "Unavailable Fawn command batch resource.");
++        case FawnBatchAllocationFailed:
++            return reportError(WGPUErrorType_OutOfMemory, "Fawn command batch allocation failed.");
++        case FawnBatchProviderFailed:
++            return WireResult::FatalError;
++    }
++    WGPUQueue queue = mProcs->deviceGetQueue(device);
++    if (!queue) {
++        mProcs->commandBufferRelease(command);
++        return WireResult::FatalError;
++    }
++    mProcs->queueSubmit(queue, 1, &command);
++    mProcs->commandBufferRelease(command);
++    mProcs->queueRelease(queue);
++    return WireResult::Success;
++}
++
+ void Server::Flush() {
+     if (mUseSpontaneousCallbacks) {
+         mSerializer->Flush();
+diff --git a/src/dawn/wire/server/Server.h b/src/dawn/wire/server/Server.h
+--- a/src/dawn/wire/server/Server.h
++++ b/src/dawn/wire/server/Server.h
+@@ -194,7 +194,8 @@
+     static std::shared_ptr<Server> Create(const DawnProcTable& procs,
+                                           CommandSerializer* serializer,
+                                           MemoryTransferService* memoryTransferService,
+-                                          bool useSpontaneousCallbacks);
++                                          bool useSpontaneousCallbacks,
++                                          FawnBatchOwnerCheck fawnBatchOwnerCheck = nullptr);
+     ~Server() override;
+
+     // ChunkedCommandHandler implementation
+@@ -230,10 +231,13 @@
+     }
+
+   private:
++    FawnBatchOwnerCheck mFawnBatchOwnerCheck;
++
+     Server(const DawnProcTable& procs,
+            CommandSerializer* serializer,
+            MemoryTransferService* memoryTransferService,
+-           bool useSpontaneousCallbacks);
++           bool useSpontaneousCallbacks,
++           FawnBatchOwnerCheck fawnBatchOwnerCheck);
+
+     template <typename Cmd>
+     void SerializeCommand(Cmd&& cmd) {
+diff --git a/src/dawn/wire/BUILD.gn b/src/dawn/wire/BUILD.gn
+--- a/src/dawn/wire/BUILD.gn
++++ b/src/dawn/wire/BUILD.gn
+@@ -193,8 +193,11 @@
+   ]
+
+   configs += [ "${dawn_root}/src/dawn/common:internal_config" ]
++  defines = [ "FAWN_IN_DAWN_WIRE" ]
+   sources = filter_include(get_target_outputs(":gen"), [ "*/server/*" ])
+   sources += [
++    "server/fawn-command-batch.c",
++    "server/fawn-command-batch.h",
+     "server/ObjectStorage.h",
+     "server/Server.cpp",
+     "server/Server.h",
