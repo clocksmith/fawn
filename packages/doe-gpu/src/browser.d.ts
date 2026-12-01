@@ -118,7 +118,7 @@ export interface BrowserRuntimeIdentity {
 export function createBrowserRuntime(options?: BrowserCreateOptions): BrowserRuntime;
 export function enableWebGpuCommandRecording(device: GPUDevice): void;
 export function capturedWebGpuCommands(commandBufferOrBundle: GPUCommandBuffer | GPURenderBundle): WebGpuCommandRecording | undefined;
-export function createFawnCommandBackend(device: GPUDevice, bridge: FawnCommandBatchBridge): {
+export function createFawnCommandBackend(device: GPUDevice, bridge?: FawnCommandBatchBridge): {
   encode(recording: WebGpuCommandRecording): Uint8Array;
   submit(recording: WebGpuCommandRecording): Promise<unknown>;
 };

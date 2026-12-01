@@ -819,6 +819,7 @@ export function providerInfo() {
 }
 
 export {
+  unwrap_native as unwrapBrowserResource,
   globals,
   CANVAS_ALPHA_MODES,
   CANVAS_TONE_MAPPING_MODES,

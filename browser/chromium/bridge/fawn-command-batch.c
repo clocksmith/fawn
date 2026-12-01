@@ -176,10 +176,10 @@ static bool resolve_command(command *record, WGPUDevice device, FawnBatchResolve
         record->first = resolve(context, device, FawnBatchBindGroup, word(args, 1));
         return record->first != NULL;
     case copy_buffer:
+        record->first = resolve(context, device, FawnBatchBuffer, word(args, 0));
+        if (!record->first) return false;
         record->second = resolve(context, device, FawnBatchBuffer, word(args, 3));
-        if (!record->second) return false;
-        /* Both copy and clear/indirect resolve their first buffer at word 0. */
-        /* fall through */
+        return record->second != NULL;
     case clear_buffer:
     case dispatch_indirect:
         record->first = resolve(context, device, FawnBatchBuffer, word(args, 0));
