@@ -1,9 +1,11 @@
-// Versioned Fawn transport for a sealed compute-and-buffer-copy recording.
+// Versioned Fawn transport for sealed compute and transfer recordings.
 import {
   UINT32_MAX, assertIntegerInRange, failUnsupported, failValidation,
+  normalizeExtent3D, normalizeOrigin3D,
 } from './resource-lifecycle.js';
 
 const COMMAND_BATCH_VERSION = 1;
+const COMMAND_BATCH_VERSION_EXTENDED = 2;
 const COMMAND_BATCH_MAGIC = 0x4243_5746; // FWCB
 const MAX_COMMANDS = 4096;
 const MAX_BATCH_BYTES = 1 << 20;
@@ -26,7 +28,20 @@ const COMMANDS = Object.freeze({
   dispatchWorkgroupsIndirect: 6,
   copyBufferToBuffer: 7,
   clearBuffer: 8,
+  copyBufferToTexture: 9,
+  copyTextureToBuffer: 10,
+  copyTextureToTexture: 11,
+  resolveQuerySet: 12,
 });
+const TEXTURE_ASPECTS = Object.freeze({ all: 1, 'stencil-only': 2, 'depth-only': 3 });
+const ROOT_COMMANDS = new Set([
+  'beginComputePass', 'copyBufferToBuffer', 'clearBuffer', 'copyBufferToTexture',
+  'copyTextureToBuffer', 'copyTextureToTexture', 'resolveQuerySet',
+]);
+
+function supportsCommandBatchVersion(version) {
+  return version === COMMAND_BATCH_VERSION || version === COMMAND_BATCH_VERSION_EXTENDED;
+}
 
 function u32(value, path, min = 0) {
   return assertIntegerInRange(value, path, 'value', { min, max: UINT32_MAX });
@@ -42,8 +57,7 @@ function sizeWords(size, path) {
   return size === undefined ? [0, 0, 0] : [1, ...u64Words(size, path)];
 }
 
-function labelWords(descriptor, path) {
-  if (descriptor === undefined) return [0];
+function checkDictionary(descriptor, path, fields) {
   if (descriptor === null || typeof descriptor !== 'object') {
     failValidation(path, 'expected a plain descriptor');
   }
@@ -51,10 +65,15 @@ function labelWords(descriptor, path) {
   if (prototype !== Object.prototype && prototype !== null) {
     failValidation(path, 'expected a plain descriptor');
   }
-  if (Object.keys(descriptor).some(key => key !== 'label')) {
-    failUnsupported(path, 'only label is supported by command batch v1');
+  if (Object.keys(descriptor).some(key => !fields.includes(key))) {
+    failUnsupported(path, `only ${fields.join(', ')} supported in this descriptor`);
   }
-  const { label = '' } = descriptor;
+  return descriptor;
+}
+
+function labelWords(descriptor, path, fields = ['label']) {
+  if (descriptor === undefined) return [0];
+  const { label = '' } = checkDictionary(descriptor, path, fields);
   if (typeof label !== 'string' || label.length > MAX_LABEL_BYTES) {
     failValidation(path, `expected a UTF-8 label of at most ${MAX_LABEL_BYTES} bytes`);
   }
@@ -94,18 +113,71 @@ function bindGroupWords(args, resourceId, path) {
   return [u32(slot, path), id, offsets.length, ...Array.from(offsets, value => u32(value, path))];
 }
 
+function optionalU32(value, path) {
+  return value === undefined ? UINT32_MAX
+    : assertIntegerInRange(value, path, 'value', { min: 0, max: UINT32_MAX - 1 });
+}
+
+function computePassWords(descriptor, version, resourceId, path) {
+  if (version === COMMAND_BATCH_VERSION) return labelWords(descriptor, path);
+  const words = labelWords(descriptor, path, ['label', 'timestampWrites']);
+  const writes = descriptor?.timestampWrites;
+  if (writes === undefined) return words;
+  const where = `${path}.timestampWrites`;
+  const { querySet, beginningOfPassWriteIndex, endOfPassWriteIndex } = checkDictionary(
+    writes, where, ['querySet', 'beginningOfPassWriteIndex', 'endOfPassWriteIndex'],
+  );
+  const begin = optionalU32(beginningOfPassWriteIndex, `${where}.beginningOfPassWriteIndex`);
+  const end = optionalU32(endOfPassWriteIndex, `${where}.endOfPassWriteIndex`);
+  if (begin === UINT32_MAX && end === UINT32_MAX) {
+    failValidation(where, 'expected at least one timestamp index');
+  }
+  return [...words, resourceWord(resourceId, querySet, 'GPUQuerySet', where), begin, end];
+}
+
+function imageBufferWords(copy, resourceId, path) {
+  const { buffer, offset = 0, bytesPerRow, rowsPerImage } = checkDictionary(copy, path,
+    ['buffer', 'offset', 'bytesPerRow', 'rowsPerImage']);
+  return [resourceWord(resourceId, buffer, 'GPUBuffer', path), ...u64Words(offset, `${path}.offset`),
+    optionalU32(bytesPerRow, `${path}.bytesPerRow`), optionalU32(rowsPerImage, `${path}.rowsPerImage`)];
+}
+
+function imageTextureWords(copy, resourceId, path) {
+  const { texture, mipLevel = 0, origin, aspect = 'all' } = checkDictionary(copy, path,
+    ['texture', 'mipLevel', 'origin', 'aspect']);
+  const xyz = normalizeOrigin3D(origin, path, 'origin');
+  if (!Object.hasOwn(TEXTURE_ASPECTS, aspect)) failValidation(path, 'expected a texture aspect');
+  return [resourceWord(resourceId, texture, 'GPUTexture', path), u32(mipLevel, `${path}.mipLevel`),
+    u32(xyz.x, `${path}.origin.x`), u32(xyz.y, `${path}.origin.y`),
+    u32(xyz.z, `${path}.origin.z`), TEXTURE_ASPECTS[aspect]];
+}
+
+function imageCopyWords(method, args, resourceId, path) {
+  argCount(args, path, 3);
+  const source = method === 'copyBufferToTexture' ? imageBufferWords : imageTextureWords;
+  const destination = method === 'copyTextureToBuffer' ? imageBufferWords : imageTextureWords;
+  const extent = normalizeExtent3D(args[2], path, 'copySize');
+  return [
+    ...source(args[0], resourceId, `${path}.source`),
+    ...destination(args[1], resourceId, `${path}.destination`),
+    u32(extent.width, `${path}.copySize.width`), u32(extent.height, `${path}.copySize.height`),
+    u32(extent.depthOrArrayLayers, `${path}.copySize.depthOrArrayLayers`),
+  ];
+}
+
 /** Encode a complete recording without submitting it or mutating its arguments. */
-function encodeCommandBatch(recording, resourceId) {
+function encodeCommandBatch(recording, resourceId, { version = COMMAND_BATCH_VERSION } = {}) {
   const path = 'FawnCommandBatch';
+  if (!supportsCommandBatchVersion(version)) failUnsupported(path, 'unsupported command batch version');
   if (recording?.kind !== 'command') {
-    failUnsupported(path, 'only command encoder recordings are supported by command batch v1');
+    failUnsupported(path, 'only command encoder recordings are supported');
   }
   const { commands, encoderDescriptor, finishDescriptor } = recording;
   if (!Array.isArray(commands) || commands.length > MAX_COMMANDS) {
     failValidation(path, `expected at most ${MAX_COMMANDS} command records`);
   }
   if (typeof resourceId !== 'function') failValidation(path, 'expected device resource lookup');
-  const words = [COMMAND_BATCH_MAGIC, COMMAND_BATCH_VERSION, 0, commands.length,
+  const words = [COMMAND_BATCH_MAGIC, version, 0, commands.length,
     ...labelWords(encoderDescriptor, `${path}.encoderDescriptor`),
     ...labelWords(finishDescriptor, `${path}.finishDescriptor`)];
   const passes = new Set();
@@ -113,11 +185,11 @@ function encodeCommandBatch(recording, resourceId) {
   for (const [index, command] of commands.entries()) {
     const where = `${path}.commands[${index}]`;
     const { method, target, args, result } = command ?? {};
-    if (typeof method !== 'string' || !Object.hasOwn(COMMANDS, method)) {
-      failUnsupported(where, 'command family is unavailable in command batch v1');
+    if (typeof method !== 'string' || !Object.hasOwn(COMMANDS, method)
+        || (version === COMMAND_BATCH_VERSION && COMMANDS[method] > COMMANDS.clearBuffer)) {
+      failUnsupported(where, `command family is unavailable in command batch v${version}`);
     }
-    const rootCommand = method === 'beginComputePass' || method === 'copyBufferToBuffer'
-      || method === 'clearBuffer';
+    const rootCommand = ROOT_COMMANDS.has(method);
     if (target !== activePass || (target === ROOT_ENCODER) !== rootCommand) {
       failValidation(where, 'command target must match the open encoder or pass');
     }
@@ -132,7 +204,7 @@ function encodeCommandBatch(recording, resourceId) {
         if (passes.has(result)) failValidation(where, 'pass ID was already used');
         passes.add(result);
         activePass = result;
-        payload = labelWords(args[0], where);
+        payload = computePassWords(args[0], version, resourceId, where);
         break;
       case 'end':
         argCount(args, where, 0);
@@ -175,6 +247,20 @@ function encodeCommandBatch(recording, resourceId) {
           ...u64Words(offset, where), ...sizeWords(size, where)];
         break;
       }
+      case 'copyBufferToTexture':
+      case 'copyTextureToBuffer':
+      case 'copyTextureToTexture':
+        payload = imageCopyWords(method, args, resourceId, where);
+        break;
+      case 'resolveQuerySet': {
+        argCount(args, where, 5);
+        const [set, first, count, destination, offset] = args;
+        payload = [resourceWord(resourceId, set, 'GPUQuerySet', where),
+          u32(first, `${where}.firstQuery`), u32(count, `${where}.queryCount`),
+          resourceWord(resourceId, destination, 'GPUBuffer', where),
+          ...u64Words(offset, `${where}.destinationOffset`)];
+        break;
+      }
     }
     if ((words.length + 2 + payload.length) * WORD_BYTES > MAX_BATCH_BYTES) {
       failUnsupported(path, `command batch exceeds ${MAX_BATCH_BYTES} bytes`);
@@ -189,4 +275,7 @@ function encodeCommandBatch(recording, resourceId) {
   return result;
 }
 
-export { COMMAND_BATCH_VERSION, encodeCommandBatch };
+export {
+  COMMAND_BATCH_VERSION, COMMAND_BATCH_VERSION_EXTENDED,
+  encodeCommandBatch, supportsCommandBatchVersion,
+};

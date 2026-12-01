@@ -80,12 +80,16 @@ arguments, provider identity and execution still require their own evidence.
 
 ### Compiled command batch control
 
-`bridge/fawn-command-batch.c` receives the v1 packets produced by
+`bridge/fawn-command-batch.c` receives versioned packets produced by
 `doe-gpu/browser`'s Fawn command backend. It checks the entire packet,
 resolves typed device-owned objects through the caller, and returns one
 encoded command buffer. The caller owns the resource leases, WebGPU error
 handling, queue submission, and completion. Chromium's Dawn wire binding
 must supply those operations and check resource generations at the server.
+Version 1 remains the default for compute and buffer commands. An explicit
+version 2 bridge can also encode texture transfers between buffers and
+textures, query resolution, and compute-pass timestamp writes. Render
+commands require their own receiver support.
 
 Run the standalone control on a Mac with an installed Doe runtime:
 
@@ -94,8 +98,9 @@ DOE_C_TEST_BACKEND=metal DOE_C_TEST_ADAPTER=physical \
   node browser/chromium/tests/test-fawn-command-batch.mjs /absolute/libwebgpu_doe_c.dylib
 ```
 
-The control submits the actual JavaScript packet through the compiled receiver
-to Doe, checks exact GPU output, and refuses malformed and foreign resources
+Add `--extended` to exercise version 2 on a device with timestamp queries.
+The control submits actual JavaScript packets through the compiled receiver to
+Doe, checks exact GPU output, and refuses malformed and foreign resources
 before creating an encoder. It exercises the native component without the
 Chromium renderer-to-GPU transport.
 

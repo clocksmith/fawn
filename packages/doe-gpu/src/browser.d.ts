@@ -71,7 +71,7 @@ export interface WebGpuCommandRecording {
 }
 
 export interface FawnCommandBatchBridge {
-  readonly commandBatchVersion: 1;
+  readonly commandBatchVersion: 1 | 2;
   resourceId(device: GPUDevice, resource: object, kind: string): number;
   submitCommandBatch(device: GPUDevice, packet: Uint8Array): Promise<unknown>;
 }
