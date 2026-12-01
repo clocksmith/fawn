@@ -144,23 +144,32 @@
     return d;
   }
 
-  function field(grid, canvas, logo) {
-    if (!Number.isInteger(grid) || grid < 2 || !logo?.querySelector('path')) {
+  function field(grid, canvas, logo, verticalInsets = { top: 0, bottom: 0 }) {
+    const sketch = typeof logo?.getContext === 'function';
+    if (!Number.isInteger(grid) || grid < 2 || (!sketch && !logo?.querySelector('path'))) {
       throw Error('Fawn formation requires a valid grid and logo paths');
     }
     const raster = document.createElement('canvas'); raster.width = raster.height = grid;
     const ctx = raster.getContext('2d', { willReadFrequently: true });
     if (!ctx) throw Error('Fawn formation target requires Canvas 2D');
-    const box = logo.viewBox.baseVal;
+    const box = sketch ? { x: 0, y: 0, width: logo.width, height: logo.height } : logo.viewBox.baseVal;
     const scale = POLICY.size * Math.min(canvas.clientWidth / box.width,
       canvas.clientHeight / box.height);
+    // On very short windows the chrome can meet. Keep a visible target on canvas.
+    const available = Math.max(Math.min(96, canvas.clientHeight),
+      canvas.clientHeight - verticalInsets.top - verticalInsets.bottom);
+    const fit = Math.min(scale, available / box.height);
     const side = Math.max(canvas.clientWidth, canvas.clientHeight, 1);
-    const width = box.width * scale / side * grid;
-    const height = box.height * scale / side * grid;
-    ctx.translate((grid - width) / 2, (grid - height) / 2);
+    const width = box.width * fit / side * grid;
+    const height = box.height * fit / side * grid;
+    const maxShift = Math.max(0, (canvas.clientHeight - box.height * fit) * 0.5);
+    const shift = Math.max(-maxShift, Math.min(maxShift, (verticalInsets.top - verticalInsets.bottom) * 0.5));
+    const centerOffset = shift / side * grid;
+    ctx.translate((grid - width) / 2, (grid - height) / 2 + centerOffset);
     ctx.scale(width / box.width, height / box.height); ctx.translate(-box.x, -box.y);
     ctx.fillStyle = '#fff';
-    for (const path of logo.querySelectorAll('path')) ctx.fill(new Path2D(path.getAttribute('d')));
+    if (sketch) ctx.drawImage(logo, 0, 0);
+    else for (const path of logo.querySelectorAll('path')) ctx.fill(new Path2D(path.getAttribute('d')));
     const pixels = ctx.getImageData(0, 0, grid, grid).data;
     const mask = new Float32Array(grid * grid);
     for (let y = 0; y < grid; y++) for (let x = 0; x < grid; x++) {
@@ -202,8 +211,8 @@
   }
 
   // Each particle target stores square-world XY, inward distance, and one reserved float.
-  function points(grid, canvas, logo) {
-    const raster = field(grid, canvas, logo), result = [];
+  function points(grid, canvas, logo, raster = field(grid, canvas, logo)) {
+    const result = [];
     for (let i = 0; i < grid * grid; i++) if (raster[i * 4 + 2] > 0.5) {
       result.push(((i % grid) + 0.5) / grid * 2 - 1,
         (Math.floor(i / grid) + 0.5) / grid * 2 - 1, Math.max(0, raster[i * 4 + 3]) * 2, 0);

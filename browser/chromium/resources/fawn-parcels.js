@@ -1,6 +1,6 @@
 // Persistent moving material. Formation steers momentum, never projects positions onto a mask.
 const PARCEL_POLICY = Object.freeze({
-  version: 12,
+  version: 13,
   strideFloats: 16,
   workgroup: 128,
   targetGrid: 384,
@@ -16,13 +16,16 @@ const PARCEL_POLICY = Object.freeze({
   pressResponse: 10,
   pressResponseSpeed: Object.freeze([0.3, 1.2]),
   pressSweepRadius: 0.2,
-  particleWander: 0.012,
+  formedParticleField: 0.28,
+  maxGatheredOrbit: 0.035,
   particleReleaseSpring: 0.35,
   particleReleaseDecay: 1,
   colorResponse: 3,
   formationSpring: 28,
   formationSwirl: 0.6,
-  insidePull: 0.04,
+  guideGrid: 13,
+  guideTravelS: 0.32,
+  maxGuideTravel: 0.085,
   formationCirculation: 0.15,
   formationPigmentRetention: 0.85,
   formationDrag: 0.8,
@@ -54,7 +57,7 @@ struct Params { grid: vec4<f32>, theme: vec4<f32>, pointer: vec4<f32>, burst: ve
 @group(0) @binding(5) var<storage,read> flowDye: array<vec4<f32>>;
 @group(0) @binding(6) var<storage,read> waveSurface: array<vec4<f32>>;
 @group(0) @binding(7) var<storage,read> flowCurl: array<vec4<f32>>;
-@group(0) @binding(8) var<storage,read> logoBoundary: array<vec4<f32>>;
+@group(0) @binding(8) var<storage,read_write> logoBoundary: array<vec4<f32>>;
 fn mark_at(pos:vec2<f32>)->vec4<f32> {
  let size=${PARCEL_POLICY.targetGrid}.0;
  let p=clamp((pos*0.5+0.5)*size-0.5,vec2<f32>(0),vec2<f32>(size-1));
@@ -94,8 +97,8 @@ fn particle_spiral(pos:vec2<f32>)->vec2<f32> {
 }
 fn velocity_at(pos:vec2<f32>)->vec2<f32> {
  var v=vec2<f32>(0);
- // Particles leave their own field as they form the mark, as the standalone page did.
- let free=u.theme.z*(1.0-u.theme.w);
+ // Keep the orbital field active as the particles gather.
+ let free=u.theme.z*mix(1.0,${PARCEL_POLICY.formedParticleField},u.theme.w);
  if(u.theme.x>0.0){v+=flow_at(pos).xy*2.0*u.theme.x;}
  if(u.theme.y>0.0){
   let delta=2.0/u.grid.x;
@@ -112,6 +115,28 @@ fn velocity_at(pos:vec2<f32>)->vec2<f32> {
  // The outer boundary is circular and outside every supported viewport, not a visible box.
  v-=pos/max(length(pos),0.001)*smoothstep(1.45,${PARCEL_POLICY.worldEdge},length(pos))*0.35;
  return v/max(1.0,length(v)/${PARCEL_POLICY.speedLimit});
+}
+// The tail of the logo buffer holds a coarse displacement field. Neighboring
+// sites ride the same current, preserving fine features as the whole mark bends.
+const guideSide=${PARCEL_POLICY.guideGrid}u;
+const guideBase=${PARCEL_POLICY.targetGrid ** 2}u;
+@compute @workgroup_size(64)
+fn advectGuides(@builtin(global_invocation_id) gid:vec3<u32>){
+ let i=gid.x;if(i>=guideSide*guideSide){return;}
+ let rest=vec2<f32>(f32(i%guideSide),f32(i/guideSide))*2.0/f32(guideSide-1u)-1.0;
+ let prev=logoBoundary[guideBase+i].xy;
+ let current=velocity_at(rest+prev);
+ let travel=current*${PARCEL_POLICY.guideTravelS};
+ let bounded=travel/max(1.0,length(travel)/${PARCEL_POLICY.maxGuideTravel});
+ let offset=mix(prev,bounded,1.0-exp(-u.grid.z/${PARCEL_POLICY.guideTravelS}));
+ logoBoundary[guideBase+i]=vec4<f32>(offset,0,0);
+}
+fn guideOffset(pos:vec2<f32>)->vec2<f32>{
+ let q=clamp(pos*0.5+0.5,vec2<f32>(0),vec2<f32>(1))*f32(guideSide-1u);
+ let a=min(vec2<u32>(floor(q)),vec2<u32>(guideSide-2u));
+ let t=q-vec2<f32>(a);let i=guideBase+a.y*guideSide+a.x;
+ return mix(mix(logoBoundary[i].xy,logoBoundary[i+1u].xy,t.x),
+   mix(logoBoundary[i+guideSide].xy,logoBoundary[i+guideSide+1u].xy,t.x),t.y);
 }
 fn hand_at(pos:vec2<f32>)->vec2<f32> {
  let pointerDelta=u.pointer.xy-pos;
@@ -143,20 +168,36 @@ fn main(@builtin(global_invocation_id) gid:vec3<u32>) {
  }
  // The outline is a soft restoring force: material may cross it and flow back.
  var before=vec4<f32>(0,0,0,1);
- if(shape>0.0){before=mark_at(p.pos);}
+ // Sites are ordered by row. Scale the displacement to the on-screen mark.
+ let lastSite=arrayLength(&goals)-1u;
+ let deformation=shape*min(1.0,goals[lastSite].y-goals[0].y);
+ if(shape>0.0){before=mark_at(p.pos-deformation*guideOffset(p.pos));}
  let inward=before.xy/max(length(before.xy),0.000001);
  let velocityResponse=mix(${PARCEL_POLICY.velocityResponse}.0,${PARCEL_POLICY.particleVelocityResponse},u.theme.z);
- let site=goals[hash%arrayLength(&goals)];
- // Formed particles hover around their places so the mark stays a living cloud.
- let wanderPhase=f32(hash&65535u)/65535.0*6.2831853;let wanderRate=0.8*(0.7+f32(i%17u)/17.0);
- let wanderRadius=min(${PARCEL_POLICY.particleWander},max(0.0,site.z-2.0/${PARCEL_POLICY.targetGrid}.0)*0.55);
- let goal=site.xy+vec2<f32>(cos(u.grid.w*wanderRate+wanderPhase),sin(u.grid.w*wanderRate+wanderPhase))
-   *wanderRadius*u.theme.z;
+ // Stratify the slots in the silhouette. Cycle counts are powers of two, so
+ // an odd multiplier visits every parcel index once, including at low counts.
+ let count=arrayLength(&src);
+ let rank=(i*2654435761u)&(count-1u);
+ let site=goals[min(u32((f32(rank)+0.5)*f32(arrayLength(&goals))/f32(count)),arrayLength(&goals)-1u)];
+ var goal=site.xy;
+ if(shape>0.0){
+  goal+=deformation*guideOffset(site.xy);
+  if(u.theme.z>0.0){
+   // Orbit within the thickness of this feature, at the local galaxy's angular speed.
+   let radius=min(site.z*0.5,${PARCEL_POLICY.maxGatheredOrbit});
+   let omega=clamp(length(particle_spiral(site.xy))/max(length(site.xy),0.05),0.8,4.0);
+   let angle=f32(hash&65535u)*(6.2831853/65535.0)+u.grid.w*omega;
+   goal+=vec2<f32>(cos(angle),sin(angle))*radius*shape*u.theme.z;
+  }
+ }
  let arrival=0.35+1.65*f32((hash>>16u)&65535u)/65535.0;
  let boundaryBand=mix(${PARCEL_POLICY.boundaryBand},${PARCEL_POLICY.particleBoundaryBand},u.theme.z);
  let inside=smoothstep(-boundaryBand,0.0,before.w);
- // Fluid inside the mark floats; magnetic film and particles take their places so the mark fills.
- let pull=mix(1.0,${PARCEL_POLICY.insidePull},inside*u.theme.x);
+ // Recruit distant parcels strongly. Inside the mark allow free travel around
+ // each guide before its spring tightens, weighted by the thickness of this part.
+ let room=clamp(site.z*0.60,0.004,0.05);
+ let guideDistance=length(goal-p.pos);
+ let pull=mix(1.0,smoothstep(room*0.2,room,guideDistance),inside);
  // Remember release until the material has spread; a zero shape must not leave it clumped.
  let previous=p.formation.x;
  var release=min(1.0,p.formation.y+max(0.0,previous-shape));
@@ -182,6 +223,13 @@ fn main(@builtin(global_invocation_id) gid:vec3<u32>) {
  // The hand acts quickly on every material, independent of the particles' slow field response.
  let hand=hand_at(p.pos);let handResponse=${PARCEL_POLICY.pressResponse}.0
    *smoothstep(${PARCEL_POLICY.pressResponseSpeed.join(',')},length(hand));
+ // Deflect the outward field along the outline. The hand bypasses this
+ // response so a drag can still tear a local opening in the moving silhouette.
+ let rim=1.0-smoothstep(0.0,boundaryBand,abs(before.w));
+ targetVelocity-=inward*min(0.0,dot(targetVelocity,inward))*rim*gather;
+ // At the end of a streamline the site itself still follows the field. Let
+ // the spring recover thin features rather than piling parcels on their rim.
+ targetVelocity*=1.0-0.78*gather*smoothstep(room*0.5,room*1.5,guideDistance);
  let moving=targetVelocity+hand;let carried=moving/max(1.0,length(moving)/${PARCEL_POLICY.speedLimit});
  let response=fieldResponse+handResponse;
  let drag=response+${PARCEL_POLICY.formationDrag}*2.0*sqrt(spring+spread);

@@ -2,11 +2,11 @@
 import { PARCEL_STRUCT } from './fawn-parcels.js';
 import { packSceneWeights } from './fawn-scenes.js';
 const PARCEL_RENDER_POLICY = Object.freeze({
-  version: 13,
+  version: 14,
   accumulationCapacity: 4096,
   materialBound: 8,
   fluidRadiusCells: 2.2,
-  formedFluidRadiusScale: 0.65,
+  formedRadiusCells: 1.5,
   particleRadiusPx: 1.6,
   particleStretch: 0.75,
   maximumParticleStretch: 1.6,
@@ -187,7 +187,9 @@ fn shade(in:Out)->vec4<f32> {
  let albedo=mix(bodyPigment,prism,${PARCEL_RENDER_POLICY.filmPigmentMix}*magnetic);
  let bodyGain=mix(${PARCEL_RENDER_POLICY.flowBodyLight}+speed*0.24,${PARCEL_RENDER_POLICY.filmAmbientLight},magnetic);
  let filmSpec=pow(max(dot(normal,halfVector),0.0),64.0)*ridge;
- let fluidLight=albedo*bodyGain
+ // Gathered film still reflects ambient light where the advected dye is dark.
+ let reflectedBody=(vec3<f32>(0.12,0.16,0.19)+0.10*secondary)*u.theme.w;
+ let fluidLight=albedo*(bodyGain+0.42*u.theme.w)+reflectedBody
    +(prism*curl*0.030+metallic*(0.22+height*0.14))*(1.0-magnetic)
    +magnetic*(prism*ridge*(0.02+contour*0.40+fresnel*0.16)+vec3<f32>(0.8,0.88,1)*filmSpec*0.28)
    +vec3<f32>(1.0,0.96,0.93)*shimmer*(0.25+glint*0.75)*${PARCEL_RENDER_POLICY.flowGlintStrength}*(1.0-magnetic);
@@ -205,7 +207,7 @@ fn shade(in:Out)->vec4<f32> {
  // The forming mark keeps the continuous film but leaves the field mask so it shows whole.
  let film=smoothstep(${PARCEL_RENDER_POLICY.filmDensity.join(',')},filmDensity)
    *mix(smoothstep(${PARCEL_RENDER_POLICY.filmHeight.join(',')},c.x),1.0,u.theme.w);
- let coverage=mix(carried,film,magnetic*(1.0-pointness));
+ let coverage=mix(carried,film,magnetic*(1.0-pointness)*(1.0-u.theme.w));
  let background=vec3<f32>(0.040,0.055,0.070)*u.theme.x+vec3<f32>(${PARCEL_RENDER_POLICY.filmBackground.join(',')})*u.theme.y
    +vec3<f32>(0.010,0.016,0.013)*u.theme.z
    +vec3<f32>(1.0,0.96,0.93)*shimmer*${PARCEL_RENDER_POLICY.backgroundGlintStrength}*u.theme.x;
@@ -305,13 +307,15 @@ function createParcelRenderer(device, canvas, format, count, parcels, waves, gri
     }))));
   }
   function draw(encoder, view, index, weights, time, shimmerTime = time, waveIndex = 0, dyeIndex = 0,
-    shape = 0) {
+    shape = 0, markArea = 1) {
     const side = Math.max(canvas.clientWidth, canvas.clientHeight, 1);
     // Gathered material is denser; smaller footprints retain detail and avoid heavy overdraw.
-    const fluidRadius = (2 / Math.sqrt(count)) * PARCEL_RENDER_POLICY.fluidRadiusCells
-      * (1 - (1 - PARCEL_RENDER_POLICY.formedFluidRadiusScale) * shape);
+    const spacing = 2 / Math.sqrt(count);
+    const formedRadius = spacing * Math.sqrt(markArea) * PARCEL_RENDER_POLICY.formedRadiusCells;
+    const fluidRadius = spacing * PARCEL_RENDER_POLICY.fluidRadiusCells;
     const particleRadius = (PARCEL_RENDER_POLICY.particleRadiusPx * 2) / side;
-    const radius = fluidRadius + (particleRadius - fluidRadius) * weights.particles;
+    const freeRadius = fluidRadius + (particleRadius - fluidRadius) * weights.particles;
+    const radius = freeRadius + (Math.min(freeRadius, formedRadius) - freeRadius) * shape;
     const normalization = Math.min(1, PARCEL_RENDER_POLICY.accumulationCapacity / count);
     const trailRetention = Math.exp(-Math.max(0, time - (lastTime ?? time)) / PARCEL_RENDER_POLICY.particleTrailS);
     lastTime = time;

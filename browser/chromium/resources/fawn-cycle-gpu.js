@@ -7,7 +7,7 @@ import { packSceneWeights } from './fawn-scenes.js';
 import { PARCEL_POLICY, PARCEL_UPDATE, createParcelData } from './fawn-parcels.js';
 import { createParcelRenderer } from './fawn-parcel-renderer.js';
 const GPU_POLICY = Object.freeze({
-  version: 14,
+  version: 15,
   maxCount: 262144,
   pressureIterations: flow.PRESSURE_ITERATIONS,
   flowGroup: flow.WORKGROUP_SIZE,
@@ -19,10 +19,11 @@ const GPU_POLICY = Object.freeze({
   particlePressScale: 0.33,
   pressSweepLimit: 4,
   flowPressForce: 0.7,
+  gatheredFlowCurrent: 0.34,
   magneticSpinRate: 2.25,
   magneticArrivalPower: 2,
 });
-function createCycleGpu(device, canvas, format, count) {
+function createCycleGpu(device, canvas, format, count, artwork = () => document.querySelector('.brand-logo')) {
   if (!FawnFormation.WORKLOAD.cycleCounts.includes(count) || count > GPU_POLICY.maxCount)
     throw new Error(`Unsupported cycle workload: ${count}`);
   const grid = Math.ceil(Math.sqrt(count)),
@@ -79,27 +80,38 @@ function createCycleGpu(device, canvas, format, count) {
     buffer('Cycle parcels 1', count * GPU_POLICY.parcelBytes),
   ];
   const goals = buffer('Cycle logo targets', PARCEL_POLICY.targetGrid ** 2 * 16);
-  const boundary = buffer('Cycle logo boundary', PARCEL_POLICY.targetGrid ** 2 * 16);
+  const boundary = buffer('Cycle logo boundary', (PARCEL_POLICY.targetGrid ** 2 + PARCEL_POLICY.guideGrid ** 2) * 16);
   const deposits = buffer('Cycle deposits', fieldCount * 24);
   const state = { dyeIndex: 0, waveIndex: 0, parcelIndex: 0 };
   let parcelGroups;
-  const parcelCompute = compute('Cycle moving parcels', PARCEL_UPDATE);
+  const parcelModule = device.createShaderModule({ label: 'Cycle moving material', code: PARCEL_UPDATE });
+  const materialPipeline = entryPoint => device.createComputePipeline({
+    label: `Cycle material ${entryPoint}`, layout: 'auto', compute: { module: parcelModule, entryPoint },
+  });
+  const parcelCompute = materialPipeline('main');
+  const guideCompute = materialPipeline('advectGuides');
+  const guideGroups = waves.map(surface => device.createBindGroup({
+    layout: guideCompute.getBindGroupLayout(0),
+    entries: [[0, parcelUniform], [4, velocities[0]], [6, surface], [8, boundary]]
+      .map(([binding, buffer]) => ({ binding, resource: { buffer } })),
+  }));
   const scenes = createScenePasses({ compute, group, dispatch }, {
     flowUniform, waveUniform, transferUniform, velocities, dyes, pressures,
     curl, waves, parcels, deposits, fieldCount,
   }, state, GPU_POLICY);
   const renderer = createParcelRenderer(device, canvas, format, count, parcels, waves, grid,
     { dyes, velocity: velocities[0], curl });
+  let markArea = 1;
   function resize() {
-    const targets = FawnFormation.points(
-      PARCEL_POLICY.targetGrid,
-      canvas,
-      document.querySelector('.brand-logo'),
-    );
+    const logo = artwork();
+    const rect = canvas.getBoundingClientRect();
+    const top = Math.max(0, document.querySelector('header').getBoundingClientRect().bottom - rect.top + 6);
+    const bottom = Math.max(0, rect.bottom - document.querySelector('.bottom').getBoundingClientRect().top + 6);
+    const raster = FawnFormation.field(PARCEL_POLICY.targetGrid, canvas, logo, { top, bottom });
+    const targets = FawnFormation.points(PARCEL_POLICY.targetGrid, canvas, logo, raster);
+    markArea = targets.length / (4 * PARCEL_POLICY.targetGrid ** 2);
     device.queue.writeBuffer(goals, 0, targets);
-    device.queue.writeBuffer(boundary, 0, FawnFormation.field(
-      PARCEL_POLICY.targetGrid, canvas, document.querySelector('.brand-logo'),
-    ));
+    device.queue.writeBuffer(boundary, 0, raster);
     // Bind the populated range only: spare capacity is not a target at the origin.
     parcelGroups = [0, 1].map((p) =>
       [0, 1].map((d) =>
@@ -132,12 +144,14 @@ function createCycleGpu(device, canvas, format, count) {
     state.dyeIndex = state.waveIndex = state.parcelIndex = 0;
     resize();
   }
-  function uniforms(dt, time, shape, pointer, steps, weights, burst = null) {
+  function uniforms(dt, time, shape, pointer, steps, weights, burst = null, handForce = 1) {
     const viewport = FawnFormation.viewport(canvas);
     // The parcel shader applies the scene weight once; this is the press's per-scene character.
     const pointWeight = weights.wave + weights.particles;
     const pressScale = pointWeight > 0 ? (weights.wave * GPU_POLICY.magneticPressScale
       - weights.particles * GPU_POLICY.particlePressScale) / pointWeight : 0;
+    const hoverDirection = pointWeight > 0 ? (weights.wave - weights.particles) / pointWeight : 0;
+    const handPull = pointer.down ? 26.67 * pressScale : 2 * GPU_POLICY.hoverStrengthScale * hoverDirection;
     const pressing = pointer.hover && pointer.down && !burst?.strength;
     // World-space hand velocity for a held drag, bounded so a fast flick cannot fling material.
     const hand = pressing && dt > 0 ? [pointer.dx * 2 / dt, pointer.dy * 2 / dt] : [0, 0];
@@ -153,7 +167,7 @@ function createCycleGpu(device, canvas, format, count) {
         1 / grid,
         pointer.x,
         pointer.y,
-        force,
+        force * handForce,
         pointer.down ? 0.1 : 0.05,
         (dt * 0.82) / steps,
         time,
@@ -162,7 +176,7 @@ function createCycleGpu(device, canvas, format, count) {
         pointer.dx,
         pointer.dy,
         pointer.press,
-        0,
+        shape * GPU_POLICY.gatheredFlowCurrent * Math.sin(time * 1.2),
         ...viewport,
         steps,
         0,
@@ -176,7 +190,7 @@ function createCycleGpu(device, canvas, format, count) {
       1 / grid,
       pointer.x,
       pointer.y,
-      pointer.hover && !burst?.strength ? (pointer.down ? GPU_POLICY.magneticPressScale
+      pointer.hover && !burst?.strength ? handForce * (pointer.down ? GPU_POLICY.magneticPressScale
         : 0.55 * GPU_POLICY.hoverStrengthScale) : 0,
       0,
       (dt * 1.1) / steps,
@@ -200,15 +214,14 @@ function createCycleGpu(device, canvas, format, count) {
         shape,
         pointer.x * 2 - 1,
         pointer.y * 2 - 1,
-        pointer.hover && !burst?.strength ? (pointer.down ? 26.67 * pressScale
-          : 2 * GPU_POLICY.hoverStrengthScale) : 0,
+        pointer.hover && !burst?.strength ? handForce * handPull : 0,
         pressing ? 1 : 0,
         (burst?.x ?? pointer.x) * 2 - 1,
         (burst?.y ?? pointer.y) * 2 - 1,
-        burst?.strength ?? 0,
+        (burst?.strength ?? 0) * handForce,
         burst?.radius ?? 0,
         ...viewport,
-        ...sweep,
+        sweep[0] * handForce, sweep[1] * handForce,
       ]),
     );
     device.queue.writeBuffer(
@@ -219,6 +232,9 @@ function createCycleGpu(device, canvas, format, count) {
   }
   function advanceParcels(encoder) {
     const pass = encoder.beginComputePass();
+    pass.setPipeline(guideCompute);
+    pass.setBindGroup(0, guideGroups[state.waveIndex]);
+    pass.dispatchWorkgroups(Math.ceil(PARCEL_POLICY.guideGrid ** 2 / 64));
     dispatch(pass, parcelCompute, parcelGroups[state.parcelIndex][state.dyeIndex][state.waveIndex]);
     pass.end();
     state.parcelIndex = 1 - state.parcelIndex;
@@ -232,7 +248,7 @@ function createCycleGpu(device, canvas, format, count) {
     resize,
     reset,
     draw: (encoder, view, weights, time, shimmerTime, shape) =>
-      renderer.draw(encoder, view, state.parcelIndex, weights, time, shimmerTime, state.waveIndex, state.dyeIndex, shape),
+      renderer.draw(encoder, view, state.parcelIndex, weights, time, shimmerTime, state.waveIndex, state.dyeIndex, shape, markArea),
     destroy() {
       renderer.destroy();
       buffers.forEach((b) => b.destroy());
