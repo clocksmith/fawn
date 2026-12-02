@@ -188,7 +188,9 @@ form.onsubmit = async event => {
     receiptEl.hidden = false;
     badgeEl.dataset.state = 'pending';
     badgeEl.textContent = 'previewing on desktop';
-    peerIdEl.textContent = `peer: ${data.peerId} (${data.peerSource})`;
+    peerIdEl.textContent = data.peerId === data.peerSource
+      ? `source: ${data.peerSource}${data.model ? ` · ${data.model}` : ''}`
+      : `peer: ${data.peerId} (${data.peerSource}${data.model ? ` · ${data.model}` : ''})`;
     settingsEl.textContent = `settings: [${data.gravities.join(', ')}]`;
     rationaleEl.textContent = `rationale: ${data.rationale}`;
     decisionNoteEl.textContent = 'Waiting for desktop approval (original drawing held untouched).';
