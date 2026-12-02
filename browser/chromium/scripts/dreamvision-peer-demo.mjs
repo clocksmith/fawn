@@ -75,28 +75,34 @@ export function selectLocalPeerGravities(prompt) {
   };
 }
 
-export function classifyRemotePeerIdentity(data, headers = null) {
-  const reploid = data && typeof data.reploid === 'object' && data.reploid !== null ? data.reploid : null;
-  const headerPeer = typeof headers?.get === 'function' ? headers.get('x-reploid-peer') : null;
-  const headerEngine = typeof headers?.get === 'function' ? headers.get('x-reploid-engine') : null;
-  const servingPeer = reploid
-    ? String(reploid.peerId || reploid.providerId || reploid.peer || reploid.provider || headerPeer || '').trim()
-    : '';
-  const servingModel = String((reploid && reploid.model) || data?.model || '').trim();
-  const servingEngine = String((reploid && (reploid.engine || reploid.runtime)) || headerEngine || '').trim();
-
-  if (reploid && servingPeer && servingModel) {
-    const confirmedDoppler = servingEngine.toLowerCase().includes('doppler');
-    return {
-      peerId: servingPeer,
-      peerSource: confirmedDoppler ? 'Reploid + Doppler' : 'Reploid peer',
-      model: servingModel,
-    };
+/**
+ * Classify a remote chat-completions reply.
+ * Never trust self-reported fields from the endpoint: return "Remote endpoint"
+ * unless an explicit Reploid cryptographic receipt verifier is supplied and
+ * confirms the signature, serving peer, matching model, and engine.
+ */
+export function classifyRemotePeerIdentity(data, { requestedModel = null, verifyReploidReceipt = null } = {}) {
+  const responseModel = typeof data?.model === 'string' && data.model.trim() ? data.model.trim() : null;
+  if (typeof verifyReploidReceipt === 'function' && data?.reploid) {
+    const verified = verifyReploidReceipt(data.reploid, { requestedModel });
+    if (verified && verified.signatureValid === true
+      && typeof verified.peerId === 'string' && verified.peerId.trim()
+      && typeof verified.model === 'string' && verified.model.trim()
+      && (!requestedModel || verified.model === requestedModel)) {
+      const engine = typeof verified.engine === 'string' ? verified.engine.trim().toLowerCase() : '';
+      return {
+        peerId: verified.peerId.trim(),
+        peerSource: engine === 'doppler' ? 'Reploid + Doppler' : 'Reploid peer',
+        model: verified.model.trim(),
+        verifiedReceipt: true,
+      };
+    }
   }
   return {
     peerId: 'Remote endpoint',
     peerSource: 'Remote endpoint',
-    model: servingModel || null,
+    model: responseModel,
+    verifiedReceipt: false,
   };
 }
 
@@ -127,7 +133,7 @@ async function queryRemotePeer({ peerUrl, peerModel, prompt }) {
   if (pair.length !== 2 || pair.some(v => v === null) || pair[0] === pair[1]) {
     throw new Error(`Peer returned invalid gravities: ${JSON.stringify(parsed.gravities)}`);
   }
-  const identity = classifyRemotePeerIdentity(data, res.headers);
+  const identity = classifyRemotePeerIdentity(data, { requestedModel: peerModel });
   return {
     ...identity,
     gravities: pair,
