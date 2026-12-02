@@ -1,0 +1,363 @@
+{
+  "generatedAt": "2026-12-02T20:08:44.685Z",
+  "iterations": 25,
+  "warmup": 5,
+  "crossBrowserHashMatch": true,
+  "lanes": {
+    "stockChrome": {
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "crossOriginIsolated": true,
+      "adapterInfo": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false
+      },
+      "bridgeProbe": {
+        "fawnSubmitCommandBatch": "undefined",
+        "fawnCommandBatchVersion": "undefined",
+        "fawnTextureCheckpointVersion": "undefined",
+        "fawnCommandBatchBridgeAvailable": false
+      },
+      "invariants": {
+        "referenceHash": "33de25719467aae55a55e7095c09af710cde681611998eaabde6dedb7b139351",
+        "initialUploadBytes": 65536,
+        "buffersAfterInit": 3,
+        "buffersCreatedDuringSwapAB": 0,
+        "buffersCreatedDuringSwapBA": 0,
+        "allPhaseAHashesMatch": true,
+        "allPhaseBHashesMatch": true,
+        "allPhaseAReplayHashesMatch": true,
+        "allWarmUploadsZero": true
+      },
+      "swapAB": {
+        "previousPolicyId": "split-64x4",
+        "policyId": "coalesced-1x256",
+        "previousSubmissionCount": 64,
+        "submissionCount": 1,
+        "previousPassCount": 64,
+        "passCount": 1,
+        "swapPauseMs": 2.024999976158142,
+        "verified": true,
+        "verifiedOutputHash": "33de25719467aae55a55e7095c09af710cde681611998eaabde6dedb7b139351",
+        "reusedResources": 7,
+        "createdResources": 0,
+        "reuploadedBytes": 0
+      },
+      "swapBA": {
+        "previousPolicyId": "coalesced-1x256",
+        "policyId": "split-64x4",
+        "previousSubmissionCount": 1,
+        "submissionCount": 64,
+        "previousPassCount": 1,
+        "passCount": 64,
+        "swapPauseMs": 0.04499995708465576,
+        "verified": false,
+        "verifiedOutputHash": null,
+        "reusedResources": 7,
+        "createdResources": 0,
+        "reuploadedBytes": 0
+      },
+      "refusals": {
+        "badOutput": {
+          "refused": true,
+          "code": "DOE_PROGRAM_POLICY_REJECTED",
+          "message": "program.update: expected 33de25719467aae55a55e7095c09af710cde681611998eaabde6dedb7b139351; received d0395bdcc2aeb2470edec83d39317b195a6ba090a420a8b6cf0b4e07d3aa2ee4",
+          "programKeptAlive": true,
+          "policyStillActive": "split-64x4"
+        },
+        "ordinaryConfigUpdate": {
+          "refused": true,
+          "code": "DOE_PROGRAM_RESET_REQUIRED",
+          "message": "update.reset: expected explicit approval of the assessed state reset; received state preservation requested",
+          "programKeptAlive": true,
+          "policyStillActive": "split-64x4"
+        }
+      },
+      "metrics": {
+        "policyA": {
+          "submissions": 64,
+          "observedQueueSubmits": 64,
+          "passes": 64,
+          "encodeSubmitMs": {
+            "count": 25,
+            "p50": 0.135,
+            "p95": 0.15,
+            "min": 0.125,
+            "max": 0.16
+          },
+          "encodeMs": {
+            "count": 25,
+            "p50": 0.08,
+            "p95": 0.095,
+            "min": 0.07,
+            "max": 0.11
+          },
+          "submitMs": {
+            "count": 25,
+            "p50": 0.055,
+            "p95": 0.065,
+            "min": 0.05,
+            "max": 0.065
+          },
+          "totalMs": {
+            "count": 25,
+            "p50": 2.54,
+            "p95": 3.61,
+            "min": 1.89,
+            "max": 3.915
+          },
+          "gpuMs": {
+            "count": 25,
+            "p50": 1.9009,
+            "p95": 2.2187,
+            "min": 1.2746,
+            "max": 2.8133
+          }
+        },
+        "policyB": {
+          "submissions": 1,
+          "observedQueueSubmits": 1,
+          "passes": 1,
+          "encodeSubmitMs": {
+            "count": 25,
+            "p50": 0.035,
+            "p95": 0.05,
+            "min": 0.03,
+            "max": 0.07
+          },
+          "encodeMs": {
+            "count": 25,
+            "p50": 0.03,
+            "p95": 0.045,
+            "min": 0.025,
+            "max": 0.07
+          },
+          "submitMs": {
+            "count": 25,
+            "p50": 0.005,
+            "p95": 0.005,
+            "min": 0,
+            "max": 0.01
+          },
+          "totalMs": {
+            "count": 25,
+            "p50": 0.81,
+            "p95": 1.08,
+            "min": 0.77,
+            "max": 1.345
+          },
+          "gpuMs": {
+            "count": 25,
+            "p50": 0.3309,
+            "p95": 1.2692,
+            "min": 0.3305,
+            "max": 1.4936
+          }
+        },
+        "policyAReplay": {
+          "submissions": 64,
+          "observedQueueSubmits": 64,
+          "passes": 64,
+          "encodeSubmitMs": {
+            "count": 25,
+            "p50": 0.135,
+            "p95": 0.145,
+            "min": 0.125,
+            "max": 0.15
+          },
+          "totalMs": {
+            "count": 25,
+            "p50": 1.95,
+            "p95": 2.82,
+            "min": 1.89,
+            "max": 3.515
+          }
+        }
+      }
+    },
+    "installedFawn": {
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "crossOriginIsolated": true,
+      "adapterInfo": {
+        "vendor": "apple",
+        "architecture": "metal-3",
+        "device": "",
+        "description": "",
+        "isFallbackAdapter": false
+      },
+      "bridgeProbe": {
+        "fawnSubmitCommandBatch": "undefined",
+        "fawnCommandBatchVersion": "undefined",
+        "fawnTextureCheckpointVersion": "undefined",
+        "fawnCommandBatchBridgeAvailable": false
+      },
+      "doeDylibProbe": {
+        "mappedInLiveProcess": true,
+        "processCount": 15,
+        "matchedLines": [
+          "Chromium  40519  xyz  txt       REG               1,17    873320           351745163 /Users/xyz/Applications/Fawn.app/Contents/Frameworks/doe-runtime-85bacfe180bf0236259bc2d95599efbfb292ac5fc6ee534dc2105500dcae231d/libwebgpu_doe_c.dylib",
+          "Chromium  58381  xyz  txt       REG               1,17    873320           351745163 /Users/xyz/Applications/Fawn.app/Contents/Frameworks/doe-runtime-85bacfe180bf0236259bc2d95599efbfb292ac5fc6ee534dc2105500dcae231d/libwebgpu_doe_c.dylib"
+        ]
+      },
+      "nativeRuntimeReceipt": null,
+      "invariants": {
+        "referenceHash": "33de25719467aae55a55e7095c09af710cde681611998eaabde6dedb7b139351",
+        "initialUploadBytes": 65536,
+        "buffersAfterInit": 3,
+        "buffersCreatedDuringSwapAB": 0,
+        "buffersCreatedDuringSwapBA": 0,
+        "allPhaseAHashesMatch": true,
+        "allPhaseBHashesMatch": true,
+        "allPhaseAReplayHashesMatch": true,
+        "allWarmUploadsZero": true
+      },
+      "swapAB": {
+        "previousPolicyId": "split-64x4",
+        "policyId": "coalesced-1x256",
+        "previousSubmissionCount": 64,
+        "submissionCount": 1,
+        "previousPassCount": 64,
+        "passCount": 1,
+        "swapPauseMs": 2.1299999952316284,
+        "verified": true,
+        "verifiedOutputHash": "33de25719467aae55a55e7095c09af710cde681611998eaabde6dedb7b139351",
+        "reusedResources": 7,
+        "createdResources": 0,
+        "reuploadedBytes": 0
+      },
+      "swapBA": {
+        "previousPolicyId": "coalesced-1x256",
+        "policyId": "split-64x4",
+        "previousSubmissionCount": 1,
+        "submissionCount": 64,
+        "previousPassCount": 1,
+        "passCount": 64,
+        "swapPauseMs": 0.060000061988830566,
+        "verified": false,
+        "verifiedOutputHash": null,
+        "reusedResources": 7,
+        "createdResources": 0,
+        "reuploadedBytes": 0
+      },
+      "refusals": {
+        "badOutput": {
+          "refused": true,
+          "code": "DOE_PROGRAM_POLICY_REJECTED",
+          "message": "program.update: expected 33de25719467aae55a55e7095c09af710cde681611998eaabde6dedb7b139351; received d0395bdcc2aeb2470edec83d39317b195a6ba090a420a8b6cf0b4e07d3aa2ee4",
+          "programKeptAlive": true,
+          "policyStillActive": "split-64x4"
+        },
+        "ordinaryConfigUpdate": {
+          "refused": true,
+          "code": "DOE_PROGRAM_RESET_REQUIRED",
+          "message": "update.reset: expected explicit approval of the assessed state reset; received state preservation requested",
+          "programKeptAlive": true,
+          "policyStillActive": "split-64x4"
+        }
+      },
+      "metrics": {
+        "policyA": {
+          "submissions": 64,
+          "observedQueueSubmits": 64,
+          "passes": 64,
+          "encodeSubmitMs": {
+            "count": 25,
+            "p50": 0.16,
+            "p95": 0.175,
+            "min": 0.145,
+            "max": 0.2
+          },
+          "encodeMs": {
+            "count": 25,
+            "p50": 0.08,
+            "p95": 0.09,
+            "min": 0.07,
+            "max": 0.095
+          },
+          "submitMs": {
+            "count": 25,
+            "p50": 0.08,
+            "p95": 0.085,
+            "min": 0.075,
+            "max": 0.115
+          },
+          "totalMs": {
+            "count": 25,
+            "p50": 2.96,
+            "p95": 4.02,
+            "min": 2.805,
+            "max": 4.025
+          },
+          "gpuMs": {
+            "count": 25,
+            "p50": 2.1763,
+            "p95": 2.3998,
+            "min": 1.9406,
+            "max": 2.4225
+          }
+        },
+        "policyB": {
+          "submissions": 1,
+          "observedQueueSubmits": 1,
+          "passes": 1,
+          "encodeSubmitMs": {
+            "count": 25,
+            "p50": 0.03,
+            "p95": 0.055,
+            "min": 0.025,
+            "max": 0.065
+          },
+          "encodeMs": {
+            "count": 25,
+            "p50": 0.025,
+            "p95": 0.05,
+            "min": 0.02,
+            "max": 0.06
+          },
+          "submitMs": {
+            "count": 25,
+            "p50": 0.005,
+            "p95": 0.01,
+            "min": 0,
+            "max": 0.01
+          },
+          "totalMs": {
+            "count": 25,
+            "p50": 0.995,
+            "p95": 2,
+            "min": 0.895,
+            "max": 2.48
+          },
+          "gpuMs": {
+            "count": 25,
+            "p50": 1.3018,
+            "p95": 1.3128,
+            "min": 1.2997,
+            "max": 1.8641
+          }
+        },
+        "policyAReplay": {
+          "submissions": 64,
+          "observedQueueSubmits": 64,
+          "passes": 64,
+          "encodeSubmitMs": {
+            "count": 25,
+            "p50": 0.165,
+            "p95": 0.19,
+            "min": 0.155,
+            "max": 0.215
+          },
+          "totalMs": {
+            "count": 25,
+            "p50": 2.97,
+            "p95": 7.25,
+            "min": 2.365,
+            "max": 11.17
+          }
+        }
+      }
+    }
+  }
+}
