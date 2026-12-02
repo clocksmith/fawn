@@ -6,42 +6,137 @@
 <link rel="icon" href="../fawn-icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../fawn-ui.css">
 <style>
-body { margin:0 auto; max-width:460px; padding:20px 18px 40px }
-h1 { font-size:1.6rem; letter-spacing:-.04em; margin:.15em 0 .25em }
-p { color:var(--fawn-muted); margin:.35em 0 .9em; font-size:.95rem }
-form { display:flex; flex-direction:column; gap:10px; margin:14px 0 }
-textarea { width:100%; box-sizing:border-box; min-height:76px; padding:10px 12px; font:inherit;
-  border-radius:var(--fawn-radius); border:1px solid var(--fawn-edge); background:#111412; color:#f2f4f2 }
-.presets { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:6px }
-.presets button { font-size:.82rem; padding:6px 10px }
-.card { margin-top:16px; padding:14px; border-radius:var(--fawn-radius); border:1px solid var(--fawn-edge); background:#0d100e }
-.card h2 { font-size:1rem; margin:0 0 8px }
-.kv { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:.84rem; color:#d7ddd7; margin:4px 0 }
-.badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:.78rem; font-weight:600; background:#1d2820; color:#9ce6b0 }
-.badge[data-state="discarded"] { background:#2a2219; color:#f0c48b }
-.badge[data-state="pending"] { background:#1c2430; color:#9ec5ff }
+body {
+  margin: 0 auto;
+  max-width: 440px;
+  min-height: 100vh;
+  padding: 18px 16px 36px;
+  background: radial-gradient(600px 420px at 50% -100px, #121d33 0%, #04070c 60%, #020405 100%);
+}
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: #b8c8e2;
+  background: #0d1626;
+  border: 1px solid #ffffff20;
+  margin-bottom: 10px;
+}
+h1 { font-size: 1.55rem; letter-spacing: -.035em; margin: 0 0 6px; line-height: 1.15; }
+.lead { color: var(--fawn-muted); margin: 0 0 14px; font-size: .9rem; line-height: 1.45; }
+.composer {
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid #ffffff1a;
+  background: #090f1acc;
+  box-shadow: 0 14px 34px #00000050;
+}
+.presets { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.presets button {
+  min-height: 32px;
+  font-size: 12.5px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: #10192b;
+  border-color: #ffffff24;
+}
+form { display: flex; flex-direction: column; gap: 10px; }
+textarea {
+  width: 100%;
+  min-height: 74px;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 14.5px;
+  line-height: 1.4;
+  border-radius: 12px;
+  border: 1px solid #ffffff26;
+  background: #050910;
+  color: #f2f5fa;
+  resize: vertical;
+}
+textarea:focus { outline: 2px solid var(--fawn-focus); outline-offset: 2px; border-color: transparent; }
+#send { width: 100%; border-radius: 12px; font-weight: 600; }
+.fawn-status { margin: 12px 2px 0; font-size: .84rem; color: #b7c2d4; }
+
+.card {
+  margin-top: 14px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid #ffffff1c;
+  background: #0a101ccc;
+  box-shadow: 0 14px 34px #00000048;
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.card h2 { font-size: .96rem; margin: 0; letter-spacing: -.01em; }
+.badge {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: #172b20;
+  color: #8ee5ad;
+  border: 1px solid #8ee5ad40;
+}
+.badge[data-state="discarded"] { background: #2b2114; color: #f3c687; border-color: #f3c68740; }
+.badge[data-state="pending"] { background: #142238; color: #9ec5ff; border-color: #9ec5ff40; }
+.rows { display: flex; flex-direction: column; gap: 6px; }
+.kv {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #d7e0ee;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: #0e1626;
+  border: 1px solid #ffffff10;
+}
+.decision-box {
+  margin-top: 8px;
+  font-size: .84rem;
+  color: #c9d4e6;
+  line-height: 1.4;
+}
 </style>
 </head>
 <body>
 <main>
-  <p class="kv">Slide 13 · Phone → Reploid Peer → Desktop Preview</p>
+  <span class="eyebrow">Phone → Reploid Peer → Desktop</span>
   <h1>Send gravity request</h1>
-  <p>Ask the Reploid peer for two gravity settings. The desktop previews both without changing the drawing until you approve.</p>
-  <div class="presets">
-    <button type="button" data-preset="Try a gentle upward lift against a strong downward pull">Gentle lift vs strong pull</button>
-    <button type="button" data-preset="Compare soft downward drift with strong upward buoyancy">Soft drift vs strong lift</button>
-  </div>
-  <form id="req-form">
-    <textarea id="prompt" required>Try a gentle upward lift against a strong downward pull</textarea>
-    <button class="fawn-primary" id="send" type="submit">Send to Reploid peer</button>
-  </form>
+  <p class="lead">Ask the Reploid peer for two gravity settings. Your desktop previews both without changing the drawing until you approve.</p>
+  <section class="composer">
+    <div class="presets">
+      <button type="button" data-preset="Try a gentle upward lift against a strong downward pull">Gentle lift vs strong pull</button>
+      <button type="button" data-preset="Compare soft downward drift with strong upward buoyancy">Soft drift vs strong lift</button>
+    </div>
+    <form id="req-form">
+      <textarea id="prompt" required>Try a gentle upward lift against a strong downward pull</textarea>
+      <button class="fawn-primary" id="send" type="submit">Send to Reploid peer</button>
+    </form>
+  </section>
   <p class="fawn-status" role="status" id="status">Ready to send a request to the Reploid peer.</p>
   <section class="card" id="receipt" hidden>
-    <h2>Latest peer proposal <span class="badge" id="decision-badge" data-state="pending">previewing on desktop</span></h2>
-    <div class="kv" id="peer-id"></div>
-    <div class="kv" id="settings"></div>
-    <div class="kv" id="rationale"></div>
-    <div class="kv" id="decision-note"></div>
+    <div class="card-head">
+      <h2>Peer proposal</h2>
+      <span class="badge" id="decision-badge" data-state="pending">previewing on desktop</span>
+    </div>
+    <div class="rows">
+      <div class="kv" id="peer-id"></div>
+      <div class="kv" id="settings"></div>
+      <div class="kv" id="rationale"></div>
+    </div>
+    <div class="decision-box" id="decision-note"></div>
   </section>
 </main>
 <script>
