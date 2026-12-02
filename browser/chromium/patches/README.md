@@ -35,11 +35,16 @@ FAWN_COMMAND_TEST_BROWSER=/absolute/patched/browser \
 
 For a raw Linux build, set `FAWN_COMMAND_TEST_DOE_LIBRARY` to its provider
 library path. Set `FAWN_COMMAND_TEST_HEADLESS=1` to use a headless browser.
+On Mesa hosts where headless startup does not admit the hardware adapter, run
+both browser checks from a working X11 desktop session and pass
+`--linux-x11-vulkan`. It uses ANGLE GL for display and enables Vulkan for Dawn
+while retaining Chromium's sandbox and the test's hardware-adapter check.
 
 The browser check requires exact GPU readback in queue order and tests that a
 malformed batch reports a validation error while later valid work can complete.
 Version 2 also checks texture copies, rendering with and without a render
-bundle, and occlusion query results.
+bundle, occlusion query results, and compute and render timestamps when the
+adapter advertises timestamp queries.
 With the checkpoint patches staged, run the same script with
 `--dawn-with-fawn-feature` to check that explicit Dawn keeps standard WebGPU
 available and declines both Doe-only features.

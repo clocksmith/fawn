@@ -108,9 +108,15 @@ function normalize_bind_group_entry(entry) {
   };
 }
 
+function normalize_timestamp_writes(writes) {
+  return writes && { ...writes, querySet: unwrap_native(writes.querySet) };
+}
+
 function normalize_render_pass_descriptor(descriptor) {
   return {
     ...descriptor,
+    timestampWrites: normalize_timestamp_writes(descriptor.timestampWrites),
+    occlusionQuerySet: unwrap_native(descriptor.occlusionQuerySet),
     colorAttachments: (descriptor.colorAttachments ?? []).map((attachment) => {
       if (!attachment) {
         return attachment;
@@ -550,6 +556,18 @@ function create_browser_backend({ native_gpu, canvasBackend, commandRecording })
       init_encoder_state(pass, native);
     },
 
+    renderPassInsertDebugMarker(pass, label) {
+      pass._native.insertDebugMarker(label);
+    },
+
+    renderPassPopDebugGroup(pass) {
+      pass._native.popDebugGroup();
+    },
+
+    renderPassPushDebugGroup(pass, label) {
+      pass._native.pushDebugGroup(label);
+    },
+
     renderPassSetBindGroup(pass, index, bindGroup, offsets = null) {
       pass._native.setBindGroup(index, bindGroup, offsets ?? []);
     },
@@ -625,7 +643,10 @@ function create_browser_backend({ native_gpu, canvasBackend, commandRecording })
     },
 
     commandEncoderBeginComputePass(encoder, descriptor, classes) {
-      return new classes.DoeGPUComputePassEncoder(encoder._native.beginComputePass(descriptor), encoder);
+      const pass = encoder._native.beginComputePass({
+        ...descriptor, timestampWrites: normalize_timestamp_writes(descriptor?.timestampWrites),
+      });
+      return new classes.DoeGPUComputePassEncoder(pass, encoder);
     },
 
     commandEncoderBeginRenderPass(encoder, descriptor, classes) {
