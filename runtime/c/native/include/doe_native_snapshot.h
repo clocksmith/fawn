@@ -132,6 +132,15 @@ typedef struct DoeNativeMetalGraphOutput {
  * publishing the child object namespace or using the returned resources. */
 DOE_NATIVE_EXTENSION uint32_t doeNativeSnapshotCloneMetalGraph(WGPUDevice device,
     const DoeNativeMetalGraph *graph, const DoeNativeMetalGraphOutput *child);
+
+/* Restore captured Metal 2D textures in place into existing live textures on
+ * the same device at a completed queue boundary, without requiring CopySrc or
+ * CopyDst usage flags. Each source/destination pair must match in format,
+ * dimensions, array layers, mip levels, and sample count (1), and must not be
+ * surface, imported/shared, or transient textures. Arrays must be disjoint
+ * with unique destinations. On refusal, every destination is untouched. */
+DOE_NATIVE_EXTENSION uint32_t doeNativeSnapshotRestoreMetalTextures(WGPUDevice device,
+    size_t count, const WGPUTexture *sources, const WGPUTexture *destinations);
 #ifdef __cplusplus
 }
 #endif
