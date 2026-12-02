@@ -5,6 +5,9 @@ import {
   normalizeComputeProgram, programError, validateProgramOptions, validateUpdateOptions,
 } from './compute-program-contract.js';
 import { compileComputeProgram } from './compute-program-plan.js';
+import {
+  DEFAULT_DISPATCH_POLICY, normalizeDispatchPolicy, planDispatchBatches,
+} from './compute-program-policy.js';
 import { encodeComputeCommands, prepareComputeSteps } from './compute-program-webgpu.js';
 import { lifetime, outputReference, releaseEntry, inputBatch } from './compute-program-residency.js';
 import { bufferKey, assessUpdate, authorizeUpdate } from './compute-program-update.js';
@@ -66,7 +69,9 @@ async function buildComputeProgram(platform, device, identity, options, started,
   const { now, randomUUID, yieldTask, hashBytes, nativeProgramProvider, schema } = platform;
   const dispatch = compileComputeProgram(identity.descriptor, schema);
   const plan = dispatch.descriptor;
-  const { execution, gpuTiming, readback: readbackMode } = options;
+  const { execution, gpuTiming, readback: readbackMode, dispatchPolicy = DEFAULT_DISPATCH_POLICY } = options;
+  const normalizedPolicy = normalizeDispatchPolicy(dispatchPolicy);
+  const stepDependencies = Object.freeze(dispatch.steps.map((step) => step.dependencies));
   const native = nativeProgramProvider?.(device);
   if (execution !== 'webgpu' && !native) {
     throw programError('DOE_PROGRAM_UNSUPPORTED', 'device', 'Doe native recorded program provider', 'unregistered device');
@@ -100,6 +105,8 @@ async function buildComputeProgram(platform, device, identity, options, started,
   let recording;
   let queries;
   let queryResolve;
+  let preparedSteps = null;
+  let activePlan = null;
   let encodeMetadata = null;
   let state = 'preparing';
   let reason = null;
@@ -131,15 +138,44 @@ async function buildComputeProgram(platform, device, identity, options, started,
     }
   }
 
-  function encode() {
+  function buildEncodeMetadata(planned) {
+    return Object.freeze({
+      encoderDescriptor: Object.freeze({ label: plan.id }),
+      passDescriptor: Object.freeze(clock ? {
+        timestampWrites: Object.freeze({
+          querySet: queries,
+          beginningOfPassWriteIndex: 0,
+          endOfPassWriteIndex: 1,
+        }),
+      } : undefined),
+      clearedBuffers: Object.freeze(cleared.map((buffer) => buffers.get(buffer.id))),
+      outputBuffer: buffers.get(plan.output),
+      steps: preparedSteps,
+      batches: planned.submissions,
+      queries, queryResolve, readback, timestampOffset, outputReadbackSize,
+    });
+  }
+
+  function stagePolicyPlan(candidatePolicy) {
+    const planned = planDispatchBatches(preparedSteps, stepDependencies, candidatePolicy);
+    if (execution !== 'webgpu' && planned.submissions.length > 1) {
+      throw programError('DOE_PROGRAM_UNSUPPORTED', 'options.dispatchPolicy',
+        'single-submission policy for native recorded execution', planned.submissions.length);
+    }
+    return { planned, metadata: buildEncodeMetadata(planned) };
+  }
+
+  function encode(metadata = encodeMetadata) {
     const materialize = execution === 'webgpu' ? undefined
       : (encoder) => native.materializeEncoder(encoder);
-    return encodeComputeCommands(device, encodeMetadata, materialize);
+    return encodeComputeCommands(device, metadata, materialize);
   }
 
   function release() {
     recording?.destroy();
     recording = null;
+    preparedSteps = null;
+    activePlan = null;
     encodeMetadata = null;
     for (const entry of [...resources.values()].reverse()) {
       releaseEntry(entry);
@@ -173,20 +209,10 @@ async function buildComputeProgram(platform, device, identity, options, started,
           size: QUERY_BYTES, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
         }));
       }
-      const steps = await prepareComputeSteps(device, dispatch, buffers, acquire, (key) => key);
-      encodeMetadata = Object.freeze({
-        encoderDescriptor: Object.freeze({ label: plan.id }),
-        passDescriptor: Object.freeze(clock ? {
-          timestampWrites: Object.freeze({
-            querySet: queries,
-            beginningOfPassWriteIndex: 0,
-            endOfPassWriteIndex: 1,
-          }),
-        } : undefined),
-        clearedBuffers: Object.freeze(cleared.map((buffer) => buffers.get(buffer.id))),
-        outputBuffer: buffers.get(plan.output),
-        steps, queries, queryResolve, readback, timestampOffset, outputReadbackSize,
-      });
+      preparedSteps = await prepareComputeSteps(device, dispatch, buffers, acquire, (key) => key);
+      const staged = stagePolicyPlan(normalizedPolicy);
+      activePlan = staged.planned;
+      encodeMetadata = staged.metadata;
       if (execution !== 'webgpu') recording = native.prepare(encode(), execution);
       const initialized = resident.filter((buffer) => buffer.role !== 'input'
         && !previous?.has(bufferKey(buffer)));
@@ -214,8 +240,10 @@ async function buildComputeProgram(platform, device, identity, options, started,
     }
   }
 
-  async function execute(batch, signal) {
+  async function execute(batch, signal, overridePlan = null) {
     const start = now();
+    const runPlan = overridePlan?.planned ?? activePlan;
+    const runMetadata = overridePlan?.metadata ?? encodeMetadata;
     let submitted = false;
     let mapped = false;
     try {
@@ -250,14 +278,28 @@ async function buildComputeProgram(platform, device, identity, options, started,
           for (const copy of copies) encoder.copyBufferToBuffer(copy.source, 0, copy.entry.value, 0, copy.size);
           copyCommands = encoder.finish();
         }
-        const commands = execution === 'webgpu' ? encode() : null;
+        const commands = execution === 'webgpu' ? encode(runMetadata) : null;
         const encodeMs = now() - encodeStart;
         const submitStart = now();
         submitted = true;
+        let submissionCount = 1;
         if (recording) {
           if (copyCommands) device.queue.submit([copyCommands]);
           recording.submit();
-        } else device.queue.submit(copyCommands ? [copyCommands, commands] : [commands]);
+          submissionCount = copyCommands ? 2 : 1;
+        } else {
+          const commandList = Array.isArray(commands) ? commands : [commands];
+          submissionCount = commandList.length;
+          if (commandList.length === 1) {
+            device.queue.submit(copyCommands ? [copyCommands, commandList[0]] : [commandList[0]]);
+          } else {
+            device.queue.submit(copyCommands ? [copyCommands, commandList[0]] : [commandList[0]]);
+            for (let i = 1; i < commandList.length; i += 1) {
+              device.queue.submit([commandList[i]]);
+            }
+          }
+        }
+        const submitCallMs = now() - submitStart;
         for (const declaration of plan.buffers) {
           const entry = bufferEntries.get(declaration.id);
           entry.origin = Object.freeze({ kind: 'program-state', programHash: identity.programHash,
@@ -294,20 +336,22 @@ async function buildComputeProgram(platform, device, identity, options, started,
           output,
           receipt: {
             schemaVersion: 5, programHash: identity.programHash, programInstance, execution, run: runs,
+            policyId: runPlan.policy.id,
+            passCount: runPlan.passCount,
             inputHashes: batch.hashes, inputOrigins: batch.origins, residentStateBefore,
             outputHash, outputGeneration,
             dispatchCount: dispatch.steps.length,
             clearedBytes: cleared.reduce((sum, buffer) => sum + buffer.size, 0),
             uploadedBytes: batch.updates.reduce((sum, update) => sum + (update.bytes ? update.size : 0), 0),
             copiedInputBytes: copies.reduce((sum, copy) => sum + copy.size, 0),
-            submissionCount: recording && copyCommands ? 2 : 1,
+            submissionCount,
             readbackBytes: outputReadbackSize + (clock ? QUERY_BYTES : 0),
             readbackPath: readback ? 'mapAsync-copy-unmap' : 'none',
             completionMode: readback ? 'queue-and-map' : 'queue-only',
             allocatedBufferBytes: allocatedBytes,
             gpuTiming: gpuTime,
-            timingMs: { upload: uploadMs, encode: encodeMs, submitWait: submitWaitMs,
-              readback: readbackMs, total: now() - start },
+            timingMs: { upload: uploadMs, encode: encodeMs, submit: submitCallMs,
+              submitWait: submitWaitMs, readback: readbackMs, total: now() - start },
           },
         };
       }).then((result) => { outputReady = true; return result; });
@@ -333,6 +377,14 @@ async function buildComputeProgram(platform, device, identity, options, started,
     preparationMs,
     allocatedBufferBytes: allocatedBytes,
     preparation: Object.freeze(preparation),
+    get policy() { return activePlan?.policy ?? null; },
+    get policyStats() {
+      return activePlan ? Object.freeze({
+        policyId: activePlan.policy.id,
+        submissionCount: activePlan.submissions.length,
+        passCount: activePlan.passCount,
+      }) : null;
+    },
     get state() { return closed ? 'closed' : loss.info || native?.isLost() ? 'invalid' : state; },
     output() {
       owner.assertReadable();
@@ -351,6 +403,62 @@ async function buildComputeProgram(platform, device, identity, options, started,
       active = execute(batch, signal).finally(() => { active = null; });
       return active;
     },
+    async updatePolicy(nextPolicy, options = {}) {
+      assertIdle('updatePolicy');
+      if (!options || typeof options !== 'object' || Array.isArray(options)) {
+        throw programError('DOE_PROGRAM_INVALID', 'updatePolicy.options', 'object', options);
+      }
+      const swapStart = now();
+      const staged = stagePolicyPlan(nextPolicy);
+      let verifiedOutputHash = null;
+      if (options.verifyInputs !== undefined) {
+        state = 'updating';
+        const verifyPromise = (async () => {
+          let expectedHash = options.expectedOutputHash ?? null;
+          if (!expectedHash) {
+            const baseBatch = inputBatch(owner, inputs, bufferEntries, options.verifyInputs, schema);
+            const baseResult = await execute(baseBatch, options.signal);
+            expectedHash = baseResult.receipt.outputHash;
+          }
+          const probeBatch = inputBatch(owner, inputs, bufferEntries, options.verifyInputs, schema);
+          const probeResult = await execute(probeBatch, options.signal, staged);
+          verifiedOutputHash = probeResult.receipt.outputHash;
+          if (!verifiedOutputHash || verifiedOutputHash !== expectedHash) {
+            throw programError('DOE_PROGRAM_POLICY_REJECTED', 'program.updatePolicy',
+              expectedHash ?? 'non-null output hash', verifiedOutputHash);
+          }
+        })();
+        active = verifyPromise;
+        try {
+          await verifyPromise;
+        } finally {
+          active = null;
+          if (!closed && state === 'updating') state = 'ready';
+        }
+      }
+      const previousPlan = activePlan;
+      if (execution !== 'webgpu') {
+        const nextRecording = native.prepare(encode(staged.metadata), execution);
+        recording?.destroy();
+        recording = nextRecording;
+      }
+      activePlan = staged.planned;
+      encodeMetadata = staged.metadata;
+      return Object.freeze({
+        previousPolicyId: previousPlan.policy.id,
+        policyId: activePlan.policy.id,
+        previousSubmissionCount: previousPlan.submissions.length,
+        submissionCount: activePlan.submissions.length,
+        previousPassCount: previousPlan.passCount,
+        passCount: activePlan.passCount,
+        swapPauseMs: now() - swapStart,
+        verified: options.verifyInputs !== undefined,
+        verifiedOutputHash,
+        reusedResources: resources.size,
+        createdResources: 0,
+        reuploadedBytes: 0,
+      });
+    },
     assessUpdate(nextDescriptor) {
       assertIdle('assessUpdate');
       const assessedRevision = revision;
@@ -366,14 +474,31 @@ async function buildComputeProgram(platform, device, identity, options, started,
     update(nextDescriptor, options = {}) {
       assertIdle('update');
       const started = now();
-      const checked = validateUpdateOptions(options, schema);
+      let schemaOptions = options;
+      let nextPolicy;
+      let verifyInputs;
+      let expectedOutputHash;
+      if (options && typeof options === 'object' && !Array.isArray(options)) {
+        const {
+          dispatchPolicy: requestedPolicy,
+          verifyInputs: requestedVerifyInputs,
+          expectedOutputHash: requestedExpectedHash,
+          ...rest
+        } = options;
+        schemaOptions = rest;
+        if (requestedPolicy !== undefined) nextPolicy = normalizeDispatchPolicy(requestedPolicy);
+        verifyInputs = requestedVerifyInputs;
+        expectedOutputHash = requestedExpectedHash;
+      }
+      const checked = validateUpdateOptions(schemaOptions, schema);
       const next = identifyComputeProgram(nextDescriptor, platform);
-      if (!(next instanceof Promise)) return replace(next, checked, started);
+      const extras = { dispatchPolicy: nextPolicy ?? activePlan.policy, verifyInputs, expectedOutputHash };
+      if (!(next instanceof Promise)) return replace(next, checked, started, extras);
 
       // Web Crypto computes the identity asynchronously. Reserve the program
       // before yielding so the revision and approved edit stay bound together.
       state = 'updating';
-      active = next.then((resolved) => replace(resolved, checked, started))
+      active = next.then((resolved) => replace(resolved, checked, started, extras))
         .finally(finishUpdate);
       return active;
     },
@@ -396,19 +521,37 @@ async function buildComputeProgram(platform, device, identity, options, started,
     if (!closed) state = 'ready';
   }
 
-  function replace(next, checked, started) {
+  function replace(next, checked, started, extras = {}) {
     if (closed || loss.info || native?.isLost()) {
       throw programError('DOE_PROGRAM_INVALIDATED', 'program.update', 'open live program', state);
     }
     authorizeUpdate(identity, next, owner, revision, checked, schema);
     if (next.programHash === identity.programHash) return Promise.resolve(api);
     state = 'updating';
-    const replacement = buildComputeProgram(platform, device, next,
-      { execution, gpuTiming, readback: readbackMode }, started, resources).then(async (prepared) => {
+    const replacement = buildComputeProgram(platform, device, next, {
+      execution,
+      gpuTiming,
+      readback: readbackMode,
+      dispatchPolicy: extras.dispatchPolicy ?? activePlan.policy,
+    }, started, resources).then(async (prepared) => {
       if (closed) {
         await prepared.close();
         throw programError('DOE_PROGRAM_INVALIDATED', 'program.update', 'open program',
           'closed during update');
+      }
+      if (extras.verifyInputs !== undefined) {
+        let probe;
+        try {
+          probe = await prepared.run(extras.verifyInputs);
+        } catch (error) {
+          await prepared.close();
+          throw error;
+        }
+        if (extras.expectedOutputHash && probe.receipt.outputHash !== extras.expectedOutputHash) {
+          await prepared.close();
+          throw programError('DOE_PROGRAM_POLICY_REJECTED', 'program.update',
+            extras.expectedOutputHash, probe.receipt.outputHash);
+        }
       }
       closed = true;
       release();
@@ -424,9 +567,17 @@ async function buildComputeProgram(platform, device, identity, options, started,
 
 async function prepareProgram(platform, device, descriptor, options) {
   const started = platform.now();
-  const settings = validateProgramOptions(options, platform.schema);
+  let schemaOptions = options;
+  let dispatchPolicy;
+  if (options && typeof options === 'object' && !Array.isArray(options) && Object.hasOwn(options, 'dispatchPolicy')) {
+    const { dispatchPolicy: requestedPolicy, ...rest } = options;
+    dispatchPolicy = normalizeDispatchPolicy(requestedPolicy);
+    schemaOptions = rest;
+  }
+  const settings = validateProgramOptions(schemaOptions, platform.schema);
   const identity = await identifyComputeProgram(descriptor, platform);
-  return buildComputeProgram(platform, device, identity, settings, started);
+  return buildComputeProgram(platform, device, identity,
+    dispatchPolicy ? { ...settings, dispatchPolicy } : settings, started);
 }
 
 function planProgram(value, schema) {

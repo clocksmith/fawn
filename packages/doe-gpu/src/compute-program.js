@@ -1,5 +1,8 @@
 // Node entry for managed compute programs and optional Doe native recordings.
 import { nativeProgramProvider } from './compute-program-native.js';
+import {
+  DEFAULT_DISPATCH_POLICY, normalizeDispatchPolicy, planDispatchBatches,
+} from './compute-program-policy.js';
 import { nodeProgramPlatform } from './compute-program-platform-node.js';
 import { identifyComputeProgram, planProgram, prepareProgram } from './compute-program-session.js';
 
@@ -18,4 +21,7 @@ function validateComputeProgram(value) {
   return identifyComputeProgram(value, platform);
 }
 
-export { planComputeProgram, prepareComputeProgram, validateComputeProgram };
+export {
+  DEFAULT_DISPATCH_POLICY, normalizeDispatchPolicy, planDispatchBatches,
+  planComputeProgram, prepareComputeProgram, validateComputeProgram,
+};

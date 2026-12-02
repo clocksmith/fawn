@@ -1,6 +1,9 @@
 // Browser entry for managed programs and caller-owned WebGPU commands.
 import { globals } from './vendor/webgpu/webgpu-constants.js';
 import { programError } from './compute-program-contract.js';
+import {
+  DEFAULT_DISPATCH_POLICY, normalizeDispatchPolicy, planDispatchBatches,
+} from './compute-program-policy.js';
 import { browserProgramPlatform } from './compute-program-platform-browser.js';
 import { planProgram, prepareProgram } from './compute-program-session.js';
 import { encodeComputeCommands, prepareComputeSteps } from './compute-program-webgpu.js';
@@ -60,4 +63,7 @@ async function prepareComputeProgramCommands(device, descriptor, buffers) {
   return Object.freeze({ plan, encode: () => encodeComputeCommands(device, metadata) });
 }
 
-export { planComputeProgram, prepareComputeProgram, prepareComputeProgramCommands };
+export {
+  DEFAULT_DISPATCH_POLICY, normalizeDispatchPolicy, planDispatchBatches,
+  planComputeProgram, prepareComputeProgram, prepareComputeProgramCommands,
+};
