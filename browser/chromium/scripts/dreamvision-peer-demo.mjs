@@ -75,6 +75,31 @@ export function selectLocalPeerGravities(prompt) {
   };
 }
 
+export function classifyRemotePeerIdentity(data, headers = null) {
+  const reploid = data && typeof data.reploid === 'object' && data.reploid !== null ? data.reploid : null;
+  const headerPeer = typeof headers?.get === 'function' ? headers.get('x-reploid-peer') : null;
+  const headerEngine = typeof headers?.get === 'function' ? headers.get('x-reploid-engine') : null;
+  const servingPeer = reploid
+    ? String(reploid.peerId || reploid.providerId || reploid.peer || reploid.provider || headerPeer || '').trim()
+    : '';
+  const servingModel = String((reploid && reploid.model) || data?.model || '').trim();
+  const servingEngine = String((reploid && (reploid.engine || reploid.runtime)) || headerEngine || '').trim();
+
+  if (reploid && servingPeer && servingModel) {
+    const confirmedDoppler = servingEngine.toLowerCase().includes('doppler');
+    return {
+      peerId: servingPeer,
+      peerSource: confirmedDoppler ? 'Reploid + Doppler' : 'Reploid peer',
+      model: servingModel,
+    };
+  }
+  return {
+    peerId: 'Remote endpoint',
+    peerSource: 'Remote endpoint',
+    model: servingModel || null,
+  };
+}
+
 async function queryRemotePeer({ peerUrl, peerModel, prompt }) {
   const res = await fetch(peerUrl, {
     method: 'POST',
@@ -102,11 +127,11 @@ async function queryRemotePeer({ peerUrl, peerModel, prompt }) {
   if (pair.length !== 2 || pair.some(v => v === null) || pair[0] === pair[1]) {
     throw new Error(`Peer returned invalid gravities: ${JSON.stringify(parsed.gravities)}`);
   }
+  const identity = classifyRemotePeerIdentity(data, res.headers);
   return {
-    peerId: `reploid-peer@${new URL(peerUrl).host}`,
-    peerSource: 'remote-reploid-peer',
+    ...identity,
     gravities: pair,
-    rationale: String(parsed.rationale || 'Returned by remote Reploid peer.'),
+    rationale: String(parsed.rationale || 'Returned by remote endpoint.'),
   };
 }
 
