@@ -11,9 +11,8 @@
   - durable, browser-agnostic observation, action, and recovery service defined by
     the [workspace contract](fawn-workspace-contract.md); uses stock Chrome by
     default and can use an explicitly selected Fawn build
-  - `Blitzen` (renamed 2026-11-21) and `Fawn Workspace` are former names; the
-    `@doe/blitzen` package, code, state directory, receipts, retained file names and strategy keys
-    stay unchanged for evidence compatibility
+  - `Blitzen` (renamed 2026-11-21) and `Fawn Workspace` are former names; receipts,
+    retained file names and strategy keys from before the rename keep them
 - `Fawn browser`
   - the Fawn-branded Chromium build; the separate [Chromium integration
     lane](browser-lane.md) tracks Doe page WebGPU ownership and qualification

@@ -1,7 +1,7 @@
 # Gammatron durable workspace
 
-(**Naming boundary:** **Gammatron** (`browser/workspace/`, `@doe/blitzen`, formerly
-"Blitzen" and earlier "Fawn Workspace") is the browser-agnostic durable workspace and workflow-memory
+(**Naming boundary:** **Gammatron** (`browser/workspace/`, `@doe/gammatron`, formerly
+"Fawn Workspace") is the browser-agnostic durable workspace and workflow-memory
 layer above stock Chrome; **Fawn** names the custom Chromium browser build and
 **Doe** names the WebGPU runtime. Historical paths (`docs/status/fawn-workspace.md`,
 `reports/fawn-workspace/...`) and strategy keys (`fawnWorkspace`) are retained so

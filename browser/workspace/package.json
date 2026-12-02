@@ -1,8 +1,8 @@
 {
-  "name": "@doe/blitzen",
+  "name": "@doe/gammatron",
   "private": true,
   "type": "module",
-  "description": "Blitzen durable browser workspace: shared observation, action, workflow-memory and recovery service above stock Chrome/Chromium (with optional hash-pinned Fawn browser integration).",
+  "description": "Gammatron durable browser workspace: shared observation, action, workflow-memory and recovery service above stock Chrome/Chromium (with optional hash-pinned Fawn browser integration).",
   "scripts": {
     "test": "node test/run-tests.js",
     "test:browser": "node test/run-tests.js --browser",

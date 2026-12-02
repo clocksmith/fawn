@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Blitzen workspace test runner: unit tests by default; `--browser` adds real-Chromium workflows.
+// Gammatron workspace test runner: unit tests by default; `--browser` adds real-Chromium workflows.
 //
 // Each file runs in its own process with a time limit so a stuck browser cannot hang the run.
 
@@ -17,7 +17,7 @@ if (channelIndex !== -1 && (!browserChannel || browserChannel.startsWith('--')))
 }
 const env = { ...process.env,
   ...(browserChannel ? {
-    BLITZEN_TEST_BROWSER_CHANNEL: browserChannel,
+    GAMMATRON_TEST_BROWSER_CHANNEL: browserChannel,
     FAWN_WORKSPACE_TEST_BROWSER_CHANNEL: browserChannel,
   } : {}) };
 

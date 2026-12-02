@@ -12,7 +12,7 @@ PRODUCTION = (
     ":(exclude,glob)**/artifacts/**", ":(exclude)" + SCRIPT,
 )
 WORKSPACE = (
-    r"@doe/blitzen|@gamma/workspace|(browser|gamma)/workspace([^[:alnum:]_-]|$)"
+    r"@doe/gammatron|@gamma/workspace|(browser|gamma)/workspace([^[:alnum:]_-]|$)"
     r"""|(\.\./)+workspace(/|["'])|fawn-workspace-service\.json"""
 )
 SUFFIXES = {
