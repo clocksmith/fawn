@@ -7,10 +7,13 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { resolveDoeLibrarySelection } from '../../src/vendor/webgpu/platform-package.js';
+import { join } from 'node:path';
+import {
+  formatUnavailableLibraryMessage,
+  resolveDoeLibrarySelection,
+} from '../../src/vendor/webgpu/platform-package.js';
 import { fileURLToPath } from 'node:url';
 
 const entry = fileURLToPath(new URL('../../src/index.js', import.meta.url));
@@ -103,4 +106,15 @@ for (const [platform, arch, name] of [
   });
   assert.equal(result.libraryPath, expected);
 }
+assert.match(
+  formatUnavailableLibraryMessage('/missing/libwebgpu_doe_c.so'),
+  /selected provider \/missing\/libwebgpu_doe_c\.so does not exist/,
+);
+assert.match(
+  formatUnavailableLibraryMessage(null),
+  /libwebgpu_doe not found/,
+);
+const bunFfiSource = readFileSync(new URL('../../src/vendor/webgpu/bun-ffi.js', import.meta.url), 'utf8');
+assert.match(bunFfiSource, /missingOverride:\s*DOE_LIB_OVERRIDE_MISSING/);
+assert.match(bunFfiSource, /formatUnavailableLibraryMessage\(DOE_LIB_OVERRIDE_MISSING\)/);
 console.log('provider-path.test: ok');

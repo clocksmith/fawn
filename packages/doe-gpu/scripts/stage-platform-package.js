@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { cStageRoot, cLibraryName, cRuntimeDirectory, cStageFiles } from './c-native-stage.js';
 import { glibcFloorProblems } from './platform-staging.js';
-import { darwinLibraryFilename } from '../src/vendor/webgpu/platform-package.js';
+import { darwinLibraryFilename, libraryFlavor } from '../src/vendor/webgpu/platform-package.js';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -93,7 +93,7 @@ function main() {
   if (explicitLibrary && resolve(explicitLibrary) !== libraryPath && targetPlatform === 'darwin') {
     throw new Error(`doe-gpu: explicit library differs from the Darwin C stage manifest: ${explicitLibrary}`);
   }
-  if (targetPlatform !== 'darwin' && !/(^|[\\/])(lib)?webgpu_doe_c\.(so|dll)$/.test(libraryPath)) {
+  if (targetPlatform !== 'darwin' && (libraryFlavor(libraryPath) !== 'doe-c' || libraryPath.endsWith('.dylib'))) {
     throw new Error(
       `doe-gpu: ${packageJson.name} staging requires a C stage library (*webgpu_doe_c.{so,dylib,dll}), got "${libraryPath}".`,
     );

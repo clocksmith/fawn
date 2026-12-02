@@ -1,0 +1,12 @@
+{
+  "generatedAt": "2026-12-02T22:09:44.685Z",
+  "browser": "stock-chrome",
+  "videoWebm": "/Users/xyz/deco/fawn/artifacts/slide12-backup/slide12-dreamvision-stock-chrome.webm",
+  "hashOriginal": "733f94cdec63b08c7081bc6e873c3ef3f04863f605c2c187eaad9d0e3a2a5070",
+  "hashDuringReview": "733f94cdec63b08c7081bc6e873c3ef3f04863f605c2c187eaad9d0e3a2a5070",
+  "hashAfterDiscard": "733f94cdec63b08c7081bc6e873c3ef3f04863f605c2c187eaad9d0e3a2a5070",
+  "chosenPreviewHash": "02e5eda27ffec90fe38c2fdc712f18308d10aa4359aac0dd5d70ea22f090da3d",
+  "hashAfterApply": "02e5eda27ffec90fe38c2fdc712f18308d10aa4359aac0dd5d70ea22f090da3d",
+  "discardPreservedOriginal": true,
+  "applyMatchedPreviewExact": true
+}

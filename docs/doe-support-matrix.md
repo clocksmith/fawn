@@ -32,6 +32,10 @@ must remain explicit. Removing a failing tuple or workload cannot create a win.
 
 ## Evidence classes
 
+Treat **implemented**, **wired**, **enabled by default**, and **verified on
+hardware** as separate claims; wiring or default selection never substitutes
+for hardware verification.
+
 | State | Meaning |
 | --- | --- |
 | `claim-indexed` | A named row has current report and claim sidecars in `reports/claim-index.json` |
@@ -48,7 +52,7 @@ must remain explicit. Removing a failing tuple or workload cannot create a win.
 | Linux x64 / AMD Vulkan | Narrow Node/Bun and Electron main-process evidence | Narrow native evidence | Separate diagnostic lane | Read claim index per row |
 | Linux x64 / AMD Strix Halo, RADV (initial qualification target) | Unqualified on the frozen tuple | Unqualified on the frozen tuple | Not promoted | Engineering target only; see below |
 | Linux / Intel Tiger Lake Vulkan | Diagnostic host evidence | Diagnostic host evidence | Not promoted | Do not generalize |
-| Windows / D3D12 | Not promoted | Bounded native correctness diagnostics | Not promoted | [Recorded copy/clear/scalar-compute boundary](../runtime/zig/README.md#windows-buffer-clear-parity-boundary); complete tuple unqualified |
+| Windows / D3D12 | Not promoted (CPU WARP first-kernel passed; public C atomic check open) | Bounded C D3D12 diagnostics and retained Zig boundary | Not promoted | [Retained Zig boundary](../runtime/zig/README.md#windows-buffer-clear-parity-boundary) · [C D3D12 diagnostic](../reports/benchmarks/windows-d3d12/20261102-phase-diagnostic/README.md) · [c-runtime-20261111](../reports/benchmarks/c-runtime-20261111/summary.json); complete tuple unqualified |
 | Other tuples | Unsupported unless explicitly listed | Unsupported unless explicitly listed | Unsupported | Fail with typed cause |
 
 The table intentionally contains no benchmark percentages or mutable pass
@@ -109,4 +113,4 @@ Package and native evidence do not satisfy these gates.
 - WebGPU API inventory: `config/webgpu-spec-index.jsonl`
 - CTS evidence: `config/webgpu-cts-evidence.json`
 - Browser milestones: `browser/chromium/bench/workflows/browser-milestones.json`
-- Cerebras status: `bench/out/r3-cerebras-status/snapshot.json`
+- Cerebras evidence and generated status: `docs/cerebras-evidence-bundle.md` (`bench/tools/cerebras_status_snapshot.py` generates `bench/out/r3-cerebras-status/snapshot.json`)

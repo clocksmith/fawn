@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { cStageRoot, cLibraryName, cRuntimeDirectory, cStageFiles } from './c-native-stage.js';
+import { libraryFlavor } from '../src/vendor/webgpu/platform-package.js';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -98,7 +99,7 @@ function main() {
     resolve(PACKAGE_ROOT, 'build', 'Release', 'doe_napi.node'),
     resolve(PACKAGE_ROOT, 'src', 'vendor', 'build', 'Release', 'doe_napi.node'),
   ], 'Doe N-API addon');
-  if (/(^|[\\/])(lib)?webgpu_doe_c\.(so|dylib|dll)$/.test(libraryPath)) {
+  if (libraryFlavor(libraryPath) === 'doe-c') {
     const { files, manifestPath } = cStageFiles(libraryPath, WORKSPACE_ROOT);
     rmSync(PREBUILD_ROOT, { recursive: true, force: true });
     mkdirSync(PREBUILD_ROOT, { recursive: true });

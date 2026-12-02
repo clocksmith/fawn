@@ -9,6 +9,7 @@ import { loadDoeBuildMetadata } from "./build-metadata.js";
 import {
     PACKAGE_ROOT,
     WORKSPACE_ROOT,
+    formatUnavailableLibraryMessage,
     resolveDoeLibrarySelection,
 } from "./platform-package.js";
 import { globals } from "./webgpu-constants.js";
@@ -255,7 +256,10 @@ const WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_SIZE = 48;
 // Library resolution
 // ---------------------------------------------------------------------------
 
-const DOE_LIB_PATH = resolveDoeLibrarySelection({ requireFn: require }).libraryPath;
+const {
+    libraryPath: DOE_LIB_PATH,
+    missingOverride: DOE_LIB_OVERRIDE_MISSING,
+} = resolveDoeLibrarySelection({ requireFn: require });
 const DOE_LIBRARY_FLAVOR = libraryFlavor(DOE_LIB_PATH);
 const DOE_BUILD_METADATA = loadDoeBuildMetadata({
     packageRoot: PACKAGE_ROOT,
@@ -676,40 +680,40 @@ function openLibrary(path) {
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-const LIMIT_OFFSETS = Object.freeze({
-    maxTextureDimension1D: 8,
-    maxTextureDimension2D: 12,
-    maxTextureDimension3D: 16,
-    maxTextureArrayLayers: 20,
-    maxBindGroups: 24,
-    maxBindGroupsPlusVertexBuffers: 28,
-    maxBindingsPerBindGroup: 32,
-    maxDynamicUniformBuffersPerPipelineLayout: 36,
-    maxDynamicStorageBuffersPerPipelineLayout: 40,
-    maxSampledTexturesPerShaderStage: 44,
-    maxSamplersPerShaderStage: 48,
-    maxStorageBuffersPerShaderStage: 52,
-    maxStorageTexturesPerShaderStage: 56,
-    maxUniformBuffersPerShaderStage: 60,
-    maxUniformBufferBindingSize: 64,
-    maxStorageBufferBindingSize: 72,
-    minUniformBufferOffsetAlignment: 80,
-    minStorageBufferOffsetAlignment: 84,
-    maxVertexBuffers: 88,
-    maxBufferSize: 96,
-    maxVertexAttributes: 104,
-    maxVertexBufferArrayStride: 108,
-    maxInterStageShaderVariables: 112,
-    maxColorAttachments: 116,
-    maxColorAttachmentBytesPerSample: 120,
-    maxComputeWorkgroupStorageSize: 124,
-    maxComputeInvocationsPerWorkgroup: 128,
-    maxComputeWorkgroupSizeX: 132,
-    maxComputeWorkgroupSizeY: 136,
-    maxComputeWorkgroupSizeZ: 140,
-    maxComputeWorkgroupsPerDimension: 144,
-    maxImmediateSize: 148,
-});
+const WGPU_LIMIT_FIELDS = Object.freeze([
+    ["maxTextureDimension1D", 8, "u32"],
+    ["maxTextureDimension2D", 12, "u32"],
+    ["maxTextureDimension3D", 16, "u32"],
+    ["maxTextureArrayLayers", 20, "u32"],
+    ["maxBindGroups", 24, "u32"],
+    ["maxBindGroupsPlusVertexBuffers", 28, "u32"],
+    ["maxBindingsPerBindGroup", 32, "u32"],
+    ["maxDynamicUniformBuffersPerPipelineLayout", 36, "u32"],
+    ["maxDynamicStorageBuffersPerPipelineLayout", 40, "u32"],
+    ["maxSampledTexturesPerShaderStage", 44, "u32"],
+    ["maxSamplersPerShaderStage", 48, "u32"],
+    ["maxStorageBuffersPerShaderStage", 52, "u32"],
+    ["maxStorageTexturesPerShaderStage", 56, "u32"],
+    ["maxUniformBuffersPerShaderStage", 60, "u32"],
+    ["maxUniformBufferBindingSize", 64, "u64"],
+    ["maxStorageBufferBindingSize", 72, "u64"],
+    ["minUniformBufferOffsetAlignment", 80, "u32"],
+    ["minStorageBufferOffsetAlignment", 84, "u32"],
+    ["maxVertexBuffers", 88, "u32"],
+    ["maxBufferSize", 96, "u64"],
+    ["maxVertexAttributes", 104, "u32"],
+    ["maxVertexBufferArrayStride", 108, "u32"],
+    ["maxInterStageShaderVariables", 112, "u32"],
+    ["maxColorAttachments", 116, "u32"],
+    ["maxColorAttachmentBytesPerSample", 120, "u32"],
+    ["maxComputeWorkgroupStorageSize", 124, "u32"],
+    ["maxComputeInvocationsPerWorkgroup", 128, "u32"],
+    ["maxComputeWorkgroupSizeX", 132, "u32"],
+    ["maxComputeWorkgroupSizeY", 136, "u32"],
+    ["maxComputeWorkgroupSizeZ", 140, "u32"],
+    ["maxComputeWorkgroupsPerDimension", 144, "u32"],
+    ["maxImmediateSize", 148, "u32"],
+]);
 
 function copyLastErrorMessage() {
     const fn = wgpu?.symbols?.doeNativeCopyLastErrorMessage;
@@ -722,46 +726,18 @@ function copyLastErrorMessage() {
 
 function decodeLimits(raw) {
     const view = new DataView(raw);
-    const maxStorageBuffersPerShaderStage = view.getUint32(LIMIT_OFFSETS.maxStorageBuffersPerShaderStage, true);
-    const maxStorageTexturesPerShaderStage = view.getUint32(LIMIT_OFFSETS.maxStorageTexturesPerShaderStage, true);
-    return Object.freeze({
-        maxTextureDimension1D: view.getUint32(LIMIT_OFFSETS.maxTextureDimension1D, true),
-        maxTextureDimension2D: view.getUint32(LIMIT_OFFSETS.maxTextureDimension2D, true),
-        maxTextureDimension3D: view.getUint32(LIMIT_OFFSETS.maxTextureDimension3D, true),
-        maxTextureArrayLayers: view.getUint32(LIMIT_OFFSETS.maxTextureArrayLayers, true),
-        maxBindGroups: view.getUint32(LIMIT_OFFSETS.maxBindGroups, true),
-        maxBindGroupsPlusVertexBuffers: view.getUint32(LIMIT_OFFSETS.maxBindGroupsPlusVertexBuffers, true),
-        maxBindingsPerBindGroup: view.getUint32(LIMIT_OFFSETS.maxBindingsPerBindGroup, true),
-        maxDynamicUniformBuffersPerPipelineLayout: view.getUint32(LIMIT_OFFSETS.maxDynamicUniformBuffersPerPipelineLayout, true),
-        maxDynamicStorageBuffersPerPipelineLayout: view.getUint32(LIMIT_OFFSETS.maxDynamicStorageBuffersPerPipelineLayout, true),
-        maxSampledTexturesPerShaderStage: view.getUint32(LIMIT_OFFSETS.maxSampledTexturesPerShaderStage, true),
-        maxSamplersPerShaderStage: view.getUint32(LIMIT_OFFSETS.maxSamplersPerShaderStage, true),
-        maxStorageBuffersPerShaderStage,
-        maxStorageTexturesPerShaderStage,
-        maxUniformBuffersPerShaderStage: view.getUint32(LIMIT_OFFSETS.maxUniformBuffersPerShaderStage, true),
-        maxUniformBufferBindingSize: Number(view.getBigUint64(LIMIT_OFFSETS.maxUniformBufferBindingSize, true)),
-        maxStorageBufferBindingSize: Number(view.getBigUint64(LIMIT_OFFSETS.maxStorageBufferBindingSize, true)),
-        minUniformBufferOffsetAlignment: view.getUint32(LIMIT_OFFSETS.minUniformBufferOffsetAlignment, true),
-        minStorageBufferOffsetAlignment: view.getUint32(LIMIT_OFFSETS.minStorageBufferOffsetAlignment, true),
-        maxVertexBuffers: view.getUint32(LIMIT_OFFSETS.maxVertexBuffers, true),
-        maxBufferSize: Number(view.getBigUint64(LIMIT_OFFSETS.maxBufferSize, true)),
-        maxVertexAttributes: view.getUint32(LIMIT_OFFSETS.maxVertexAttributes, true),
-        maxVertexBufferArrayStride: view.getUint32(LIMIT_OFFSETS.maxVertexBufferArrayStride, true),
-        maxInterStageShaderVariables: view.getUint32(LIMIT_OFFSETS.maxInterStageShaderVariables, true),
-        maxColorAttachments: view.getUint32(LIMIT_OFFSETS.maxColorAttachments, true),
-        maxColorAttachmentBytesPerSample: view.getUint32(LIMIT_OFFSETS.maxColorAttachmentBytesPerSample, true),
-        maxComputeWorkgroupStorageSize: view.getUint32(LIMIT_OFFSETS.maxComputeWorkgroupStorageSize, true),
-        maxComputeInvocationsPerWorkgroup: view.getUint32(LIMIT_OFFSETS.maxComputeInvocationsPerWorkgroup, true),
-        maxComputeWorkgroupSizeX: view.getUint32(LIMIT_OFFSETS.maxComputeWorkgroupSizeX, true),
-        maxComputeWorkgroupSizeY: view.getUint32(LIMIT_OFFSETS.maxComputeWorkgroupSizeY, true),
-        maxComputeWorkgroupSizeZ: view.getUint32(LIMIT_OFFSETS.maxComputeWorkgroupSizeZ, true),
-        maxComputeWorkgroupsPerDimension: view.getUint32(LIMIT_OFFSETS.maxComputeWorkgroupsPerDimension, true),
-        maxImmediateSize: view.getUint32(LIMIT_OFFSETS.maxImmediateSize, true),
-        maxStorageBuffersInVertexStage: maxStorageBuffersPerShaderStage,
-        maxStorageBuffersInFragmentStage: maxStorageBuffersPerShaderStage,
-        maxStorageTexturesInVertexStage: maxStorageTexturesPerShaderStage,
-        maxStorageTexturesInFragmentStage: maxStorageTexturesPerShaderStage,
-    });
+    const limits = {};
+    for (const [name, offset, kind] of WGPU_LIMIT_FIELDS) {
+        limits[name] = kind === "u64"
+            ? Number(view.getBigUint64(offset, true))
+            : view.getUint32(offset, true);
+    }
+    const { maxStorageBuffersPerShaderStage, maxStorageTexturesPerShaderStage } = limits;
+    limits.maxStorageBuffersInVertexStage = maxStorageBuffersPerShaderStage;
+    limits.maxStorageBuffersInFragmentStage = maxStorageBuffersPerShaderStage;
+    limits.maxStorageTexturesInVertexStage = maxStorageTexturesPerShaderStage;
+    limits.maxStorageTexturesInFragmentStage = maxStorageTexturesPerShaderStage;
+    return Object.freeze(limits);
 }
 
 function queryLimits(handle, fnName) {
@@ -2037,42 +2013,6 @@ const SAMPLER_DESC_SIZE = 64;
 const REQUEST_ADAPTER_OPTIONS_SIZE = 32;
 const PASS_TIMESTAMP_WRITES_SIZE = 24;
 const FEATURE_NAME_MAP = new Map(KNOWN_FEATURES);
-const LIMIT_U32_FIELDS = Object.freeze([
-    ["maxTextureDimension1D", 8],
-    ["maxTextureDimension2D", 12],
-    ["maxTextureDimension3D", 16],
-    ["maxTextureArrayLayers", 20],
-    ["maxBindGroups", 24],
-    ["maxBindGroupsPlusVertexBuffers", 28],
-    ["maxBindingsPerBindGroup", 32],
-    ["maxDynamicUniformBuffersPerPipelineLayout", 36],
-    ["maxDynamicStorageBuffersPerPipelineLayout", 40],
-    ["maxSampledTexturesPerShaderStage", 44],
-    ["maxSamplersPerShaderStage", 48],
-    ["maxStorageBuffersPerShaderStage", 52],
-    ["maxStorageTexturesPerShaderStage", 56],
-    ["maxUniformBuffersPerShaderStage", 60],
-    ["minUniformBufferOffsetAlignment", 80],
-    ["minStorageBufferOffsetAlignment", 84],
-    ["maxVertexBuffers", 88],
-    ["maxVertexAttributes", 100],
-    ["maxVertexBufferArrayStride", 104],
-    ["maxInterStageShaderVariables", 108],
-    ["maxColorAttachments", 112],
-    ["maxColorAttachmentBytesPerSample", 116],
-    ["maxComputeWorkgroupStorageSize", 120],
-    ["maxComputeInvocationsPerWorkgroup", 124],
-    ["maxComputeWorkgroupSizeX", 128],
-    ["maxComputeWorkgroupSizeY", 132],
-    ["maxComputeWorkgroupSizeZ", 136],
-    ["maxComputeWorkgroupsPerDimension", 140],
-    ["maxImmediateSize", 144],
-]);
-const LIMIT_U64_FIELDS = Object.freeze([
-    ["maxUniformBufferBindingSize", 64],
-    ["maxStorageBufferBindingSize", 72],
-    ["maxBufferSize", 92],
-]);
 
 function buildSamplerDescriptor(descriptor) {
     const buf = new ArrayBuffer(SAMPLER_DESC_SIZE);
@@ -2115,16 +2055,13 @@ function buildRequiredLimits(requiredLimits) {
     const buf = new ArrayBuffer(WGPU_LIMITS_SIZE);
     const view = new DataView(buf);
     writePtr(view, 0, null);
-    for (const [name, offset] of LIMIT_U32_FIELDS) {
+    for (const [name, offset, kind] of WGPU_LIMIT_FIELDS) {
         const value = requiredLimits[name];
-        if (value !== undefined) {
-            view.setUint32(offset, Number(value), true);
-        }
-    }
-    for (const [name, offset] of LIMIT_U64_FIELDS) {
-        const value = requiredLimits[name];
-        if (value !== undefined) {
+        if (value === undefined) continue;
+        if (kind === "u64") {
             view.setBigUint64(offset, BigInt(value), true);
+        } else {
+            view.setUint32(offset, Number(value), true);
         }
     }
     return new Uint8Array(buf);
@@ -4708,10 +4645,8 @@ let libraryLoaded = false;
 
 function ensureLibrary() {
     if (libraryLoaded) return;
-    if (!DOE_LIB_PATH) {
-        throw new Error(
-            "doe-gpu: libwebgpu_doe not found. Install the matching doe-gpu optional platform package, or build the C provider with `python3 runtime/c/tools/build-native-package.py --ref HEAD --build <build> --destination <stage>` and set DOE_C_STAGE, or set DOE_WEBGPU_LIB."
-        );
+    if (DOE_LIB_OVERRIDE_MISSING || !DOE_LIB_PATH) {
+        throw new Error(formatUnavailableLibraryMessage(DOE_LIB_OVERRIDE_MISSING));
     }
     wgpu = openLibrary(DOE_LIB_PATH);
     if (typeof wgpu.symbols.doeNativePackagePipelineCacheFlush === "function") {
@@ -4782,7 +4717,11 @@ export function providerInfo() {
     const nativeFastPaths = nativeFastPathInfoFromSymbols();
     return buildProviderInfo({
         loaded: !!DOE_LIB_PATH,
-        loadError: !DOE_LIB_PATH ? "libwebgpu_doe not found" : "",
+        loadError: DOE_LIB_OVERRIDE_MISSING
+            ? formatUnavailableLibraryMessage(DOE_LIB_OVERRIDE_MISSING)
+            : !DOE_LIB_PATH
+                ? "libwebgpu_doe not found"
+                : "",
         defaultCreateArgs: [],
         doeNative: flavor === "doe-dropin" || flavor === "doe-c",
         libraryFlavor: flavor,

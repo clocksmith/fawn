@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 
 import { libraryFlavor } from '../../src/vendor/webgpu/shared/public-surface.js';
+import { libraryFlavor as canonicalLibraryFlavor } from '../../src/vendor/webgpu/platform-package.js';
+
+assert.equal(libraryFlavor, canonicalLibraryFlavor, 'platform-package owns libraryFlavor');
 
 for (const name of ['libwebgpu_doe.so', 'libwebgpu_doe.dylib',
   'libwebgpu_doe_full.so', 'libwebgpu_doe_full.dylib', 'libwebgpu_doe_compute.so',
