@@ -1,4 +1,4 @@
-# CATSCAN: Blitzen workspace
+# CATSCAN: Gammatron workspace
 
 Parent: [Browser](../CATSCAN.md)
 

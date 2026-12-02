@@ -12,8 +12,8 @@ DoeProof records evidence.**
 Doe also runs outside the browser, through Node, Bun and Deno and through native
 embedding, with the independently usable WGSL compiler keeping GPU programs
 executable, inspectable and portable across hardware. Standalone Doe use does not
-require the Fawn browser. Blitzen is the companion workspace service for
-observation, authorized actions, recovery, and handoff. It runs on stock
+require the Fawn browser. Gammatron (formerly Blitzen) is the companion workspace service for
+observation, authorized actions, workflow reuse and repair, recovery, and handoff. It runs on stock
 Chromium by default through narrow CDP/Playwright adapters. Its results can
 inform Fawn experiments, and the fork must demonstrate its own advantage.
 This file owns the product goals, constraints, and exclusions. These are desired
@@ -89,7 +89,7 @@ state, and transparent tab parking needs a coherent script and GPU checkpoint
 with the sandbox on. Selective checkpoints need verified write bounds on the
 target backend, including Metal.
 
-Blitzen provides one reusable workspace contract spanning observation, action,
+Gammatron provides one reusable workspace contract spanning observation, action,
 ownership and recovery. The service persists ownership generations, rejects stale
 commands, and retains completed, failed, or unknown outcomes across restart.
 Research, form-submission, and export workflow adapters share this machinery and
@@ -263,7 +263,7 @@ The independent compiler and runtime retain these outcomes:
 Fawn is an experimental browser. General-purpose agent automation and daily-driver
 replacement are outside current scope. Agent branch lookahead was retired
 after an admission census predicted refusals on 24 of 30 benchmark pages.
-Blitzen supports controlled workspace actions within its own contract. Shared
+Gammatron supports controlled workspace actions within its own contract. Shared
 workspace machinery excludes workflow-specific planning and model semantics.
 The compiler and runtime exclude browser policy. Doe does not build Flutter engine
 replacements,

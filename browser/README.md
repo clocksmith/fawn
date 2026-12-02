@@ -1,12 +1,12 @@
 # Browser
 
-`browser/` contains the browser-agnostic **Blitzen** workspace service and
+`browser/` contains the browser-agnostic **Gammatron** workspace service and
 separate Chromium integration for the **Doe** runtime, both in
 [clocksmith/fawn](https://github.com/clocksmith/fawn). **Fawn** names the custom
 Chromium browser.
 
 - `browser/workspace/`
-  - Blitzen: the shared observation, action, and recovery service above stock
+  - Gammatron: the shared observation, action, and recovery service above stock
     Chrome/Chromium by default, behavior-qualified on its frozen case
     set and advantaged only on its frozen differentiation suite (see its
     [README](workspace/README.md)). The

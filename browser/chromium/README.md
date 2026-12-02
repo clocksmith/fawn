@@ -7,7 +7,7 @@ It lives in [Fawn](https://github.com/clocksmith/fawn). Chromium accepts webpage
 WebGPU calls through Blink and the Dawn wire and validation path. The integration
 selects Doe as the native execution provider behind that path.
 
-[Blitzen](../../docs/fawn-workspace-contract.md) is the separate durable workspace
+[Gammatron](../../docs/fawn-workspace-contract.md) is the separate durable workspace
 service above stock Chrome/Chromium by default and does not require a Fawn build.
 This directory owns the separate, optional Chromium runtime-integration lane.
 Chromium hooks and browser-runtime integration are added only when measured

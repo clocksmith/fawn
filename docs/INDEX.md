@@ -98,11 +98,11 @@ of repeated prose does not delete them.
   evidence, or release approval
 - [`python-browser-scripting-incubation.md`](python-browser-scripting-incubation.md):
   parked Python-native scripting stretch goal; documentation only
-- [`fawn-workspace-contract.md`](fawn-workspace-contract.md): Blitzen's adopted
+- [`fawn-workspace-contract.md`](fawn-workspace-contract.md): Gammatron's adopted
   workspace requirements and acceptance rules; stock Chrome by default, with
   optional explicitly selected Fawn builds
 - [`status/fawn-workspace.md`](status/fawn-workspace.md): implemented and qualified
-  Blitzen behavior and remaining gates, independent of artwork and runtime integration
+  Gammatron behavior and remaining gates, independent of artwork and runtime integration
 - [`browser-lane.md`](browser-lane.md): optional Chromium runtime integration,
   retained A/B/C/D attribution, and the separate Cloudflare Kitesurf K0
   external-product comparator

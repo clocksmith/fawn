@@ -3,7 +3,7 @@
 ## Purpose
 
 The Fawn repository contains the Fawn browser integration, the browser-agnostic
-Blitzen workspace service, and the independently usable Doe compiler/runtime. It is organized by product boundary first:
+Gammatron workspace service, and the independently usable Doe compiler/runtime. It is organized by product boundary first:
 
 - engine/runtime
 - package families
@@ -41,7 +41,7 @@ discovered agent instructions. Supporting archives live with their owning famili
 ### Browser
 
 - `browser/workspace`
-  - Blitzen durable browser workspaces: the shared service above stock
+  - Gammatron durable browser workspaces: the shared service above stock
     Chrome/Chromium by default (implemented; see [its status](status/fawn-workspace.md))
 - `browser/chromium`
   - the repo-local, optional Chromium runtime-integration layer

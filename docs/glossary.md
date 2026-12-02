@@ -7,11 +7,12 @@
 - `Fawn`
   - the whole project and canonical repository, and the brand of its Chromium
     fork, which Doe powers
-- `Blitzen`
+- `Gammatron`
   - durable, browser-agnostic observation, action, and recovery service defined by
     the [workspace contract](fawn-workspace-contract.md); uses stock Chrome by
     default and can use an explicitly selected Fawn build
-  - `Fawn Workspace` is its former name; retained file names and strategy keys
+  - `Blitzen` (renamed 2026-11-21) and `Fawn Workspace` are former names; the
+    `@doe/blitzen` package, code, state directory, receipts, retained file names and strategy keys
     stay unchanged for evidence compatibility
 - `Fawn browser`
   - the Fawn-branded Chromium build; the separate [Chromium integration
@@ -55,7 +56,7 @@
   - the retained four-lane benchmark under `bench/fawn_matrix/`
 - `hosted demonstrations`
   - the WebGPU artwork pages under `browser/chromium/resources/`; they do not
-    implement or qualify the Blitzen workspace service
+    implement or qualify the Gammatron workspace service
 - `benchmark harness`
   - a contract-specific evidence runner under `bench/`
 - `pipeline surface`
