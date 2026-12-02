@@ -12,7 +12,7 @@ DoeProof records evidence.**
 Doe also runs outside the browser, through Node, Bun and Deno and through native
 embedding, with the independently usable WGSL compiler keeping GPU programs
 executable, inspectable and portable across hardware. Standalone Doe use does not
-require the Fawn browser. Gammatron (formerly Blitzen) is the companion workspace service for
+require the Fawn browser. Gammatron is the companion workspace service for
 observation, authorized actions, workflow reuse and repair, recovery, and handoff. It runs on stock
 Chromium by default through narrow CDP/Playwright adapters. Its results can
 inform Fawn experiments, and the fork must demonstrate its own advantage.

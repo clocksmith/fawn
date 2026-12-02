@@ -5,8 +5,8 @@ compute that most browsers can already run. We aim to run it better.
 
 Fawn is the whole project and the brand of its Chromium fork. **Doe** is the WebGPU
 runtime and WGSL compiler that power Fawn; it is also usable on its own from Node,
-Bun, Deno and native code. **Gammatron** (formerly Blitzen; code, packages and receipts keep that
-name) is the companion workspace service, including workflow reuse and repair. It
+Bun, Deno and native code. **Gammatron** is the companion workspace service,
+including workflow reuse and repair. It
 runs above stock Chrome/Chromium by default and can use an explicitly selected
 Fawn build. Fawn is an experimental browser for
 work that benefits from browser-level control of WebGPU. DoeLab tests

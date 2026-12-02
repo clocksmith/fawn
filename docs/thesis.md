@@ -11,7 +11,7 @@ Doe aims to become Chromium's superior GPU execution foundation (`Dawn -> Doe`).
 The [acceptance hierarchy](../GOALS.md#acceptance-hierarchy) requires unchanged
 WebGPU application wins, page WebGPU ownership, measured expansion into wider
 GPU paths, and maintainability. **Fawn** is the custom Chromium browser build
-integrating Doe, and **Gammatron** (`browser/workspace/`, formerly "Blitzen" and "Fawn Workspace")
+integrating Doe, and **Gammatron** (`browser/workspace/`)
 provides browser-agnostic durable workspaces above stock Chrome by default;
 DoeLab tests improvements and DoeProof records evidence.
 
