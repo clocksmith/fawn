@@ -1,11 +1,11 @@
 diff --git a/gpu/command_buffer/client/webgpu_implementation.cc b/gpu/command_buffer/client/webgpu_implementation.cc
-index cc11a52..212890f 100644
+index cc11a52cba87e01f01893b1b97dc69800766d96c..212890ff1e9bd3a77eafc77964b56478b8ece8ff 100644
 --- a/gpu/command_buffer/client/webgpu_implementation.cc
 +++ b/gpu/command_buffer/client/webgpu_implementation.cc
 @@ -113,6 +113,16 @@ dawn::wire::ReservedTexture DawnWireServices::ReserveTexture(
    return wire_client_.ReserveTexture(device, desc);
  }
-
+ 
 +bool DawnWireServices::SubmitFawnCommandBatch(
 +    WGPUDevice device,
 +    base::span<const FawnBatchResource> resources,
@@ -20,38 +20,38 @@ index cc11a52..212890f 100644
    base::AutoLockMaybe lock(OptionalToPtr(lock_));
    serializer_.Commit();
 diff --git a/gpu/command_buffer/client/webgpu_implementation.h b/gpu/command_buffer/client/webgpu_implementation.h
-index 6c80ac7..484e83d 100644
+index 6c80ac752f7bd597e22b21bea2bfb863fbe384c9..484e83d555ec69eba45e1b1447087619b40eaa4e 100644
 --- a/gpu/command_buffer/client/webgpu_implementation.h
 +++ b/gpu/command_buffer/client/webgpu_implementation.h
 @@ -48,6 +48,10 @@ class DawnWireServices : public APIChannel {
    WGPUInstance GetWGPUInstance() const override;
-
+ 
    void Disconnect() override;
 +  bool SubmitFawnCommandBatch(
 +      WGPUDevice device,
 +      base::span<const FawnBatchResource> resources,
 +      base::span<const uint8_t> packet) override;
-
+ 
    void HandleCommands(uint64_t trace_id,
                        base::span<const volatile uint8_t> commands);
 diff --git a/gpu/command_buffer/client/webgpu_interface.h b/gpu/command_buffer/client/webgpu_interface.h
-index 2686237..5795f80 100644
+index 2686237124a179a42dd0d9f5e346082e0b708e65..5795f80dc052d280d350ab38bd64d7d7005b47ba 100644
 --- a/gpu/command_buffer/client/webgpu_interface.h
 +++ b/gpu/command_buffer/client/webgpu_interface.h
 @@ -9,6 +9,9 @@
  #include <dawn/webgpu.h>
-
+ 
  #include <utility>
 +#include <variant>
 +
 +#include "base/containers/span.h"
-
+ 
  #include "base/memory/ref_counted.h"
  #include "gpu/command_buffer/client/interface_base.h"
 @@ -38,6 +41,10 @@ struct ReservedTexture {
    uint32_t deviceGeneration;
  };
-
+ 
 +using FawnBatchResource =
 +    std::variant<WGPUBuffer, WGPUComputePipeline, WGPUBindGroup, WGPUTexture,
 +                 WGPUQuerySet, WGPURenderPipeline, WGPUTextureView, WGPURenderBundle>;
@@ -62,7 +62,7 @@ index 2686237..5795f80 100644
 @@ -48,6 +55,13 @@ class APIChannel : public base::RefCounted<APIChannel> {
    // no-op and server-side resources can be freed.
    virtual void Disconnect() = 0;
-
+ 
 +  // Enqueue a typed Fawn batch in the same stream as ordinary GPU work.
 +  // A non-Dawn channel never accepts a Fawn batch.
 +  virtual bool SubmitFawnCommandBatch(
@@ -74,21 +74,21 @@ index 2686237..5795f80 100644
    friend class base::RefCounted<APIChannel>;
    APIChannel() = default;
 diff --git a/gpu/command_buffer/client/webgpu_interface_stub.cc b/gpu/command_buffer/client/webgpu_interface_stub.cc
-index fef03d2..0d0f482 100644
+index fef03d2c24abc0f590e939f5727b0c670566e7e1..0d0f482d11c6f897f448f554cbe364167a070de6 100644
 --- a/gpu/command_buffer/client/webgpu_interface_stub.cc
 +++ b/gpu/command_buffer/client/webgpu_interface_stub.cc
 @@ -15,11 +15,21 @@ class APIChannelStub : public APIChannel {
-
+ 
    WGPUInstance GetWGPUInstance() const override { return nullptr; }
    void Disconnect() override {}
 +  bool SubmitFawnCommandBatch(WGPUDevice,
 +                            base::span<const FawnBatchResource>,
 +                            base::span<const uint8_t>) override;
-
+ 
   private:
    ~APIChannelStub() override = default;
  };
-
+ 
 +bool APIChannelStub::SubmitFawnCommandBatch(
 +    WGPUDevice,
 +    base::span<const FawnBatchResource>,
@@ -97,10 +97,10 @@ index fef03d2..0d0f482 100644
 +}
 +
  }  // anonymous namespace
-
+ 
  WebGPUInterfaceStub::WebGPUInterfaceStub()
 diff --git a/gpu/command_buffer/service/dawn_wire_server.cc b/gpu/command_buffer/service/dawn_wire_server.cc
-index 3d25749..6271e38 100644
+index 3d2574971d8b3d1bdfd6a52971ce429bf141a707..6271e3820ba62028225fadad66b10879bea9b059 100644
 --- a/gpu/command_buffer/service/dawn_wire_server.cc
 +++ b/gpu/command_buffer/service/dawn_wire_server.cc
 @@ -16,12 +16,14 @@ namespace gpu::webgpu {
@@ -116,11 +116,11 @@ index 3d25749..6271e38 100644
    descriptor.memoryTransferService = memory_transfer_service;
    descriptor.useSpontaneousCallbacks = true;
 +  descriptor.fawnBatchOwnerCheck = fawn_batch_owner_check;
-
+ 
    return base::WrapUnique(new DawnWireServer(descriptor));
  }
 diff --git a/gpu/command_buffer/service/dawn_wire_server.h b/gpu/command_buffer/service/dawn_wire_server.h
-index 30adda4..bf16fcc 100644
+index 30adda463d8fe6a8461d59da7436b69f281b0269..bf16fcc9fad212cbe48e44d7f43d3432566cc269 100644
 --- a/gpu/command_buffer/service/dawn_wire_server.h
 +++ b/gpu/command_buffer/service/dawn_wire_server.h
 @@ -17,7 +17,8 @@ class DawnWireServer : public dawn::wire::WireServer {
@@ -130,17 +130,17 @@ index 30adda4..bf16fcc 100644
 -      const DawnProcTable& procs);
 +      const DawnProcTable& procs,
 +      dawn::wire::FawnBatchOwnerCheck fawn_batch_owner_check = nullptr);
-
+ 
    bool HandleCommands(base::span<const volatile uint8_t> commands);
-
+ 
 diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
-index 612ab78..704a88a 100644
+index d9ec8819b71a8d73a2264a792382929027b3131b..3b43b9b4154d435412b75babdb407a3cae50036f 100644
 --- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
 +++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
-@@ -1295,8 +1295,53 @@ WebGPUDecoderImpl::WebGPUDecoderImpl(
-     };
-   }
-
+@@ -1243,8 +1243,53 @@ WebGPUDecoderImpl::WebGPUDecoderImpl(
+         std::forward<decltype(args)>(args)...);
+   };
+ 
 +  const dawn::wire::FawnBatchOwnerCheck fawn_batch_owner_check =
 +      use_doe_runtime_ ? +[](WGPUDevice device,
 +                             dawn::wire::FawnBatchObjectKind kind,
@@ -189,11 +189,11 @@ index 612ab78..704a88a 100644
 -      wire_serializer_.get(), memory_transfer_service_.get(), wire_procs);
 +      wire_serializer_.get(), memory_transfer_service_.get(), wire_procs,
 +      fawn_batch_owner_check);
-
+ 
    wire_server_->InjectInstance(dawn_instance_->Get(), {1, 0});
-
+ 
 diff --git a/third_party/blink/renderer/bindings/generated_in_modules.gni b/third_party/blink/renderer/bindings/generated_in_modules.gni
-index 70741c1..5669bc1 100644
+index 70741c152ce35f7f0c83a7ff4d0d050ceb07cf16..5669bc1b05184a9cc03f857b66841e9f772ae5b7 100644
 --- a/third_party/blink/renderer/bindings/generated_in_modules.gni
 +++ b/third_party/blink/renderer/bindings/generated_in_modules.gni
 @@ -3432,6 +3432,8 @@ generated_union_sources_in_modules = [
@@ -206,7 +206,7 @@ index 70741c1..5669bc1 100644
    "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gpubuffer_gpubufferbinding_gpuexternaltexture_gpusampler_gputexture_gputextureview.h",
    "$root_gen_dir/third_party/blink/renderer/bindings/modules/v8/v8_union_gputexture_gputextureview.cc",
 diff --git a/third_party/blink/renderer/modules/webgpu/gpu_queue.cc b/third_party/blink/renderer/modules/webgpu/gpu_queue.cc
-index 76017b7..05db211 100644
+index 76017b74b8cb8c87f88336346742031a89a260e4..05db2111dea644491e01a21d0ff9e12bae0cd321 100644
 --- a/third_party/blink/renderer/modules/webgpu/gpu_queue.cc
 +++ b/third_party/blink/renderer/modules/webgpu/gpu_queue.cc
 @@ -20,6 +20,7 @@
@@ -237,7 +237,7 @@ index 76017b7..05db211 100644
 @@ -159,6 +166,91 @@ ScriptPromise<IDLUndefined> GPUQueue::onSubmittedWorkDone(
    return promise;
  }
-
+ 
 +uint32_t GPUQueue::fawnCommandBatchVersion() const {
 +  return device_->adapter()->backendType() == wgpu::BackendType::WebGPU ? 2 : 0;
 +}
@@ -327,7 +327,7 @@ index 76017b7..05db211 100644
                             GPUBuffer* buffer,
                             uint64_t buffer_offset,
 diff --git a/third_party/blink/renderer/modules/webgpu/gpu_queue.h b/third_party/blink/renderer/modules/webgpu/gpu_queue.h
-index c8e9126..7d12db1 100644
+index c8e9126616a4a2c8cd940c08107cf9a87d2b95de..7d12db1dc8cb9a00a525849f4e8f46da65d39112 100644
 --- a/third_party/blink/renderer/modules/webgpu/gpu_queue.h
 +++ b/third_party/blink/renderer/modules/webgpu/gpu_queue.h
 @@ -31,6 +31,7 @@ class ScriptState;
@@ -335,7 +335,7 @@ index c8e9126..7d12db1 100644
  struct ExternalTextureSource;
  class V8UnionElementOrElementImage;
 +class V8UnionGPUBindGroupOrGPUBufferOrGPUComputePipelineOrGPUQuerySetOrGPURenderBundleOrGPURenderPipelineOrGPUTextureOrGPUTextureView;
-
+ 
  class GPUQueue : public DawnObject<wgpu::Queue> {
    DEFINE_WRAPPERTYPEINFO();
 @@ -45,6 +46,13 @@ class GPUQueue : public DawnObject<wgpu::Queue> {
@@ -353,13 +353,13 @@ index c8e9126..7d12db1 100644
                     GPUBuffer* buffer,
                     uint64_t buffer_offset,
 diff --git a/third_party/blink/renderer/modules/webgpu/gpu_queue.idl b/third_party/blink/renderer/modules/webgpu/gpu_queue.idl
-index adcf2be..f920bd5 100644
+index adcf2be89f3ab7bd34583c0539c980bb536369c1..f920bd5bd37b5d2e5b91597474d582d7475e8852 100644
 --- a/third_party/blink/renderer/modules/webgpu/gpu_queue.idl
 +++ b/third_party/blink/renderer/modules/webgpu/gpu_queue.idl
 @@ -12,6 +12,12 @@
-
+ 
      [CallWith=ScriptState] Promise<undefined> onSubmittedWorkDone();
-
+ 
 +    [RuntimeEnabled=FawnCommandBatch, CallWith=ScriptState, RaisesException]
 +    Promise<undefined> fawnSubmitCommandBatch(
 +        ArrayBuffer packet,
@@ -370,7 +370,7 @@ index adcf2be..f920bd5 100644
          GPUBuffer buffer,
          GPUSize64 bufferOffset,
 diff --git a/third_party/blink/renderer/platform/runtime_enabled_features.json5 b/third_party/blink/renderer/platform/runtime_enabled_features.json5
-index 245236f..a6a7f40 100644
+index 245236fc0a50e5f011f1eef05106b2e89e9d4654..a6a7f40364b4f678a43ac2658efdd5e19cd12abd 100644
 --- a/third_party/blink/renderer/platform/runtime_enabled_features.json5
 +++ b/third_party/blink/renderer/platform/runtime_enabled_features.json5
 @@ -2975,6 +2975,9 @@
