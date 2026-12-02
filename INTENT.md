@@ -19,6 +19,8 @@ Concrete implementation and qualification contracts refine these requirements.
 - Hardware evidence binds the physical adapter and driver. Package, native,
   browser, simulator, and hardware results cannot inherit one another's claims.
   Simulator execution cannot qualify physical hardware.
+- A requested provider must either execute the work or report why it cannot.
+  Runtime evidence identifies the provider that actually executed it.
 
 ## Execution and lifetime safety
 
@@ -38,6 +40,8 @@ Concrete implementation and qualification contracts refine these requirements.
 - Unsupported capabilities, overflow, provider/backend mismatches, and faults
   fail closed with inspectable, actionable errors. No hidden heuristics,
   undocumented fallback modes, silent no-ops, or unverified CPU substitution.
+  Checkpoint, replay, and preview entry points name the unsupported state and
+  refuse before presenting a result that depends on it.
 - The compiler owns shader meaning and target lowering; the runtime owns
   resources, physical execution, synchronization, and lifetime. Host adapters
   never substitute shader behavior from source patterns.
@@ -96,10 +100,15 @@ transition, invalidation, and acceptance details.
 - DoeLab tests proposed improvements offline. Frozen tests and independent
   comparisons govern reversible promotion; application requests cannot silently
   rewrite the selected compiler or runtime. Retain failures and rejected trials.
-- DoeProof records evidence impartially for every provider. Its receipts and
-  supporting-feature value neither prove runtime adoption nor become
-  prerequisites for ordinary execution.
-  Compiler and runtime contributions require separately attributed evidence.
+- DoeProof records evidence impartially for every provider. GPU-process runtime
+  receipts record the provider, backend, and observed snapshot operations within
+  the emitting build. Result correctness requires an independent oracle.
+  A modified browser can forge its own receipts. Ordinary execution does not
+  require receipts, and adoption requires evidence of retained use. Compiler and
+  runtime contributions require separately attributed evidence.
+- Every proposed browser-specific capability names the strongest feasible
+  stock-browser control and records a stop rule before the comparison. The
+  control may include extensions, app-supported features, or a native helper.
 - Runtime ownership requires the [governed comparison](docs/runtime-ownership-decision.md).
   Work equivalence, timing completeness, controls, audits, and claim eligibility
   follow the [performance contract](docs/performance-strategy.md). Prose cannot

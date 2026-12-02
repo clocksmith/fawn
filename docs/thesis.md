@@ -117,6 +117,26 @@ Chromium in task success, latency, memory, recovery and demanding GPU workloads.
 Until then, Doe has promising execution evidence and Fawn has scoped workspace
 advantages; neither has achieved the final objective.
 
+## Rewind and patch a running WebGPU app
+
+This is a proposed browser-specific experiment within the existing acceptance
+hierarchy. On Apple M3, run the same pinned DreamVision, compute.toys, and
+WebGPU chat workloads with a seeded fault. Compare Fawn with stock Chrome 158
+running a prearmed rolling-capture wrapper and WebGPU Inspector. Match inputs,
+checkpoint interval and retention. The Chrome control captures workers and may
+add copy usages. Measure whether Fawn can attach after the fault without app
+changes or altered buffer usage flags.
+
+Require bit-exact reproduction of the fault frame before applying a shader
+patch to the replay. Check that the patch fixes the seeded fault and that the
+original tab's state is unchanged. Measure coverage of live GPU objects and
+bytes, capture overhead, checkpoint and restore pauses, and post-failure attach.
+Stop if Fawn fails the replay oracle. Drop the snapshot-based differentiation
+claim if the stock control covers at least 95% of live GPU bytes on all three
+apps, adds at most 3% frame-time overhead, and its pauses are within 1.5× of
+Fawn's, leaving installation and arming as the only observed differences.
+Evaluate compiler-side write attribution independently for usefulness and cost.
+
 ## Graphics proof families
 
 WebGPU application graphics is immediate Doe-versus-Dawn work under proof 1.
