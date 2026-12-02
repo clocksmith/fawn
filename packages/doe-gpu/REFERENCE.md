@@ -105,7 +105,9 @@ the scientific meaning of bytes from WGSL.
 The recorded modes use the Node addon provider exported by `doe-gpu/native`,
 including Bun's Node addon support. `gpu-recorded` retains compiled Vulkan
 commands and their native pipeline/descriptor ownership. `native-recorded`
-replays host commands in Zig. Unsupported GPU recording fails explicitly.
+replays host commands through the selected native provider (`runtime/c` by
+default; `runtime/zig` on explicit legacy selection). Unsupported GPU
+recording fails explicitly.
 The standard WebGPU mode
 is an explicit persistent-resource control. See `examples/compute-program.js`
 and `examples/compute-programs.js` for grayscale image processing and heat

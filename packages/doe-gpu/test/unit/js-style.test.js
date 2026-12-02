@@ -3,7 +3,7 @@
 // native addon loader, no TODO/FIXME, and test file naming per directory.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,8 +15,13 @@ const TEST_NAMES = [
   [/^test\/(smoke|integration)\//, /^(test-[a-z0-9]+(-[a-z0-9]+)*|run-integration|[a-z0-9]+(-[a-z0-9]+)*-helper|first-kernel-receipt-test)\.js$/],
 ];
 
-const files = execFileSync('git', ['ls-files', 'src', 'test', 'scripts'], { cwd: PACKAGE_ROOT, encoding: 'utf8' })
-  .split('\n').filter((path) => /\.(m|c)?js$/.test(path));
+const files = [
+  ...new Set(
+    execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'src', 'test', 'scripts'], {
+      cwd: PACKAGE_ROOT, encoding: 'utf8',
+    }).split('\n'),
+  ),
+].filter((path) => /\.(m|c)?js$/.test(path) && existsSync(join(PACKAGE_ROOT, path))).sort();
 const failures = [];
 for (const path of files) {
   const name = path.split('/').pop();

@@ -1,5 +1,5 @@
 import * as ffi from "./bun-ffi.js";
-import * as full from "./full.js";
+import * as full from "./index.js";
 import { createDoeNamespace } from '../doe-namespace.js';
 
 const ffiDefaultPlatforms = new Set(["darwin", "linux"]);

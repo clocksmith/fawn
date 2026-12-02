@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
-import { libraryBasenamesForPlatform } from './platform-package.js';
+import {
+  cRuntimeDirectory,
+  libraryBasenamesForPlatform,
+  libraryFlavor,
+} from './platform-package.js';
 
 const EXPECTED_SCHEMA_VERSION = 1;
 const EXPECTED_ARTIFACT_TYPE = 'libwebgpu_doe';
@@ -83,8 +87,6 @@ function loadMetadataCandidate(metadataPath, parser, source) {
   return parser(parsed, metadataPath, source);
 }
 
-const C_LIBRARY = /^(lib)?webgpu_doe_c\.(so|dylib|dll)$/;
-
 function sha256File(path) {
   try {
     return createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -106,7 +108,7 @@ function stringOrNull(value) {
 // proof artifact digest; a manifest without that record leaves both null.
 function loadDoeCManifest(libraryPath) {
   const libraryDir = dirname(libraryPath);
-  const artifactKey = `${libraryPath.endsWith('.dll') ? 'bin' : 'lib'}/${basename(libraryPath)}`;
+  const artifactKey = `${cRuntimeDirectory(libraryPath.endsWith('.dll') ? 'win32' : 'linux')}/${basename(libraryPath)}`;
   let librarySha256;
   for (const [metadataPath, source] of [
     [resolve(libraryDir, 'doe-c-manifest.json'), 'c-package'],
@@ -138,7 +140,7 @@ function loadDoeCManifest(libraryPath) {
 export function loadDoeBuildMetadata({ libraryPath = '' } = {}) {
   // The C runtime has its own manifest contract and never reads drop-in
   // metadata (including DOE_BUILD_METADATA).
-  if (libraryPath && C_LIBRARY.test(basename(libraryPath))) {
+  if (libraryPath && libraryFlavor(libraryPath) === 'doe-c') {
     return loadDoeCManifest(libraryPath);
   }
   // These legacy sidecars describe only the drop-in artifact. A delegate or

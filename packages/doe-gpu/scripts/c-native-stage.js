@@ -4,22 +4,15 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, resolve, sep } from 'node:path';
+import {
+  cStageRoot,
+  cLibraryName,
+  cRuntimeDirectory,
+} from '../src/vendor/webgpu/platform-package.js';
 
 function fileHash(path) {
   return createHash('sha256').update(readFileSync(path)).digest('hex');
 }
-function cStageRoot(workspaceRoot) {
-  if (process.env.DOE_C_STAGE) return resolve(process.env.DOE_C_STAGE);
-  const revision = spawnSync('git', ['rev-parse', '--verify', 'HEAD'], { cwd: workspaceRoot, encoding: 'utf8' });
-  if (revision.status !== 0) throw new Error('Cannot resolve committed C package revision');
-  return resolve(workspaceRoot, '.cache/doe-c-packages', revision.stdout.trim());
-}
-function cLibraryName(platform = process.platform) {
-  const names = { linux: 'libwebgpu_doe_c.so', darwin: 'libwebgpu_doe_c.dylib', win32: 'webgpu_doe_c.dll' };
-  if (!names[platform]) throw new Error(`Unsupported C package platform: ${platform}`);
-  return names[platform];
-}
-function cRuntimeDirectory(platform = process.platform) { return platform === 'win32' ? 'bin' : 'lib'; }
 function cStageFiles(libraryPath, workspaceRoot) {
   const directory = dirname(libraryPath);
   const stage = resolve(directory, '..');
@@ -44,7 +37,7 @@ function cStageFiles(libraryPath, workspaceRoot) {
     .find((path) => existsSync(path));
   if (!compiler) throw new Error(`Missing sibling C compiler library: ${directory}`);
   const windows = extension === '.dll';
-  const runtimeDirectory = windows ? 'bin' : 'lib';
+  const runtimeDirectory = cRuntimeDirectory(windows ? 'win32' : 'linux');
   const runtimePaths = [libraryPath, compiler,
     // The D3D12 backend loads DXC and FXC (d3dcompiler_47.dll) beside the provider only.
     ...(windows ? ['dxcompiler.dll', 'dxil.dll', 'd3dcompiler_47.dll'].map((name) => resolve(directory, name)) : [])];

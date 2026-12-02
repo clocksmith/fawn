@@ -42,6 +42,7 @@ import {
   shaderCheckFailure,
 } from './compiler-errors.js';
 import {
+  ALIGNMENT_LIMIT_NAMES,
   WEBGPU_DEFAULT_LIMITS,
 } from './capabilities.js';
 
@@ -678,10 +679,6 @@ const EMPTY_ADAPTER_INFO = Object.freeze({
 });
 
 const CORE_FEATURES_AND_LIMITS = 'core-features-and-limits';
-const ALIGNMENT_LIMIT_NAMES = Object.freeze(new Set([
-  'minUniformBufferOffsetAlignment',
-  'minStorageBufferOffsetAlignment',
-]));
 const MAX_ALIGNMENT_LIMIT = 2 ** 31;
 const MAX_QUERY_SET_COUNT = 4096;
 

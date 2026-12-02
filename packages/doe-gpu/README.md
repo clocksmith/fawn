@@ -30,13 +30,17 @@ not need the Fawn browser.
 
 ## Performance evidence
 
-The Node package comparison measures cold and warm Gemma 3 inference against
-Dawn on Windows/D3D12, Linux/Vulkan and macOS/Metal. The retained report gives
-the host, paired timings and available output checks for each run.
+The Node package comparison measures cold and warm Gemma 3 270M inference
+against Dawn on Windows/D3D12, Linux/Vulkan and macOS/Metal. Results are mixed
+and workload-bound (cold win with warm tie on Windows D3D12, small warm
+reductions on Linux Vulkan and macOS Metal, and an M3 resident single-token
+decode regression), not a general Dawn win. The retained report gives the host,
+paired timings and available output checks for each run.
 [Read the measurements](https://github.com/clocksmith/fawn/blob/main/reports/benchmarks/c-runtime-20261111/summary.json).
 
 The claim index identifies results qualified for a particular workload and
-backend. Diagnostic results can help explain a measurement.
+backend. Diagnostic results can help explain a measurement. Implemented, wired,
+enabled by default, and verified on hardware remain distinct states.
 [Claim index](https://github.com/clocksmith/fawn/blob/main/reports/claim-index.json) ·
 [Evidence definitions](https://github.com/clocksmith/fawn/blob/main/docs/public-claim-boundary.md).
 
@@ -80,6 +84,10 @@ Standard WebGPU code (adapters, devices, pipelines and command encoders) works
 through the same entry points.
 
 ## Entry points
+
+Node, Bun and Electron (main-process) entry points are wired; C (`doe-c`) is
+enabled by default on supported host tuples, and hardware verification is
+per-tuple (`Deno` remains experimental and unverified on hardware).
 
 | Import | Use it for |
 | --- | --- |

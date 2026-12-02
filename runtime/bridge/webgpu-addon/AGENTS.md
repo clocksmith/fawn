@@ -66,7 +66,10 @@ apply to this C code; this file adds the addon's own invariants.
   - `addon-source-size.test.js`: at most 999 lines per file. The two files
     already over it are capped and may only shrink.
 - Run behavior changes on both providers:
-  - `node test/integration/<file>` on the Zig default;
-  - the same with `DOE_WEBGPU_LIB=<stage>/lib/libwebgpu_doe_c.so`;
+  - `node test/integration/<file>` on the C default (`libwebgpu_doe_c.*`,
+    resolved from `DOE_C_STAGE`, `.cache/doe-c-packages/<HEAD>`, or the
+    staged platform package);
+  - the same with `DOE_WEBGPU_LIB=<zig-lib>` for the retained Zig provider
+    (`libwebgpu_doe.*`);
   - `make -C runtime/c check-js STAGE=<stage>` for the C first-kernel gate.
 - Report the adapter each run used.

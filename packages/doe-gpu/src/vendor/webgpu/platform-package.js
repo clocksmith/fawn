@@ -68,13 +68,69 @@ function libraryBasenamesForPlatform(platform = process.platform) {
 
 // Default discovery is C-only. An explicit provider path still admits retained
 // legacy packages, but merely finding an old Zig artifact never selects it.
-function cLibraryBasenamesForPlatform(platform = process.platform) {
-  return platform === 'win32' ? ['webgpu_doe_c.dll', 'libwebgpu_doe_c.dll']
-    : platform === 'darwin' ? ['libwebgpu_doe_c.dylib'] : ['libwebgpu_doe_c.so'];
+function cRuntimeDirectory(platform = process.platform) {
+  return platform === 'win32' ? 'bin' : 'lib';
 }
+
+function cLibraryName(platform = process.platform) {
+  const names = {
+    linux: 'libwebgpu_doe_c.so',
+    darwin: 'libwebgpu_doe_c.dylib',
+    win32: 'webgpu_doe_c.dll',
+  };
+  if (!names[platform]) throw new Error(`Unsupported C package platform: ${platform}`);
+  return names[platform];
+}
+
+function resolveCStageRoot(workspaceRoot, { environment = process.env, required = false } = {}) {
+  if (environment.DOE_C_STAGE) return resolve(environment.DOE_C_STAGE);
+  const revision = spawnSync('git', ['rev-parse', '--verify', 'HEAD'], {
+    cwd: workspaceRoot, encoding: 'utf8', timeout: 5000,
+  });
+  if (revision.status !== 0 || !/^[0-9a-f]{40}$/u.test(revision.stdout.trim())) {
+    if (required) throw new Error('Cannot resolve committed C package revision');
+    return null;
+  }
+  return resolve(workspaceRoot, '.cache/doe-c-packages', revision.stdout.trim());
+}
+
+function cStageRoot(workspaceRoot, environment = process.env) {
+  return resolveCStageRoot(workspaceRoot, { environment, required: true });
+}
+
+function cLibraryBasenamesForPlatform(platform = process.platform) {
+  return platform === 'win32'
+    ? [cLibraryName('win32'), 'libwebgpu_doe_c.dll']
+    : platform === 'darwin'
+      ? [cLibraryName('darwin')]
+      : [cLibraryName('linux')];
+}
+
 function packageLibraryBasenamesForPlatform(platform = process.platform) {
   return cLibraryBasenamesForPlatform(platform);
 }
+
+function libraryFlavor(libraryPath) {
+  if (!libraryPath) return 'missing';
+  const basename = libraryPath.split(/[\\/]/u).pop();
+  // Exact artifact names emitted by dropin, dropin-full and dropin-compute.
+  const zigUnix = /^libwebgpu_doe(?:_(?:full|compute))?\.(?:so|dylib)$/u;
+  const zigWindows = /^(?:lib)?webgpu_doe(?:_(?:full|compute))?\.dll$/u;
+  if (zigUnix.test(basename) || zigWindows.test(basename)) return 'doe-dropin';
+  const cUnix = /^libwebgpu_doe_c\.(?:so|dylib)$/u;
+  const cWindows = /^(?:lib)?webgpu_doe_c\.dll$/u;
+  if (cUnix.test(basename) || cWindows.test(basename)) return 'doe-c';
+  if (/lib(webgpu|webgpu_dawn|wgpu_native)\.(so|dylib|dll)/.test(libraryPath)) return 'delegate';
+  return 'unknown';
+}
+
+function formatUnavailableLibraryMessage(missingOverride) {
+  if (missingOverride) {
+    return `doe-gpu: the selected provider ${missingOverride} does not exist (DOE_WEBGPU_LIB/DOE_LIB); an explicit override never falls back to another library.`;
+  }
+  return 'doe-gpu: libwebgpu_doe not found. Install the matching doe-gpu optional platform package, or build the C provider with `python3 runtime/c/tools/build-native-package.py --ref HEAD --build <build> --destination <stage>` and set DOE_C_STAGE, or set DOE_WEBGPU_LIB.';
+}
+
 function darwinLibraryFilename(manifest, arch) {
   const library = manifest.native_library;
   if (library?.platform !== 'darwin' || library.arch !== arch
@@ -84,17 +140,13 @@ function darwinLibraryFilename(manifest, arch) {
       || library.abi !== manifest.source_inputs?.['runtime/vendor/webgpu-headers/webgpu.h']) return null;
   return library.filename;
 }
+
 function cWorkspaceLibraryCandidates(root, platform = process.platform) {
-  let stage = process.env.DOE_C_STAGE ? resolve(process.env.DOE_C_STAGE) : null;
-  if (!stage) {
-    const revision = spawnSync('git', ['rev-parse', '--verify', 'HEAD'], {
-      cwd: root, encoding: 'utf8', timeout: 5000,
-    });
-    if (revision.status !== 0 || !/^[0-9a-f]{40}$/u.test(revision.stdout.trim())) return [];
-    stage = resolve(root, '.cache/doe-c-packages', revision.stdout.trim());
-  }
+  const stage = resolveCStageRoot(root, { required: false });
+  if (!stage) return [];
+  const runtimeDir = cRuntimeDirectory(platform);
   return cLibraryBasenamesForPlatform(platform).map((name) =>
-    resolve(stage, platform === 'win32' ? 'bin' : 'lib', name));
+    resolve(stage, runtimeDir, name));
 }
 
 // Resolve selection before loading: an explicit override is authoritative even
@@ -173,7 +225,13 @@ function resolvePlatformPackageLibraryPath(options = {}) {
 export {
   PACKAGE_ROOT,
   PLATFORM_PACKAGE_NAMES,
+  cRuntimeDirectory,
+  cLibraryName,
+  cStageRoot,
+  resolveCStageRoot,
   darwinLibraryFilename,
+  formatUnavailableLibraryMessage,
+  libraryFlavor,
   platformPackageNames,
   WORKSPACE_ROOT,
   libraryBasenamesForPlatform,

@@ -1,0 +1,49 @@
+{
+  "generatedAt": "2026-12-02T22:09:17.651Z",
+  "browser": "stock-chrome",
+  "originalHashBefore": "2fc0c165719959e6ad284fa7fa7d8c71a0650ed4fb3db258e7b4c52df83bc99d",
+  "originalHashDuringReview": "2fc0c165719959e6ad284fa7fa7d8c71a0650ed4fb3db258e7b4c52df83bc99d",
+  "originalHashAfterDiscard": "2fc0c165719959e6ad284fa7fa7d8c71a0650ed4fb3db258e7b4c52df83bc99d",
+  "chosenPreviewHash": "c472de4cdbef146ee44b6711c3421b4537675805f19a758b70a17e1d83cdf714",
+  "originalHashAfterApply": "c472de4cdbef146ee44b6711c3421b4537675805f19a758b70a17e1d83cdf714",
+  "discardPreservedOriginal": true,
+  "applyMatchedPreviewExact": true,
+  "history": [
+    {
+      "requestId": "feb19cbb-58ad-48bc-8c9d-9a57535a450e",
+      "prompt": "Try a gentle upward lift against a strong downward pull",
+      "peerId": "reploid-peer@local",
+      "peerSource": "local-peer",
+      "gravities": [
+        14,
+        -38
+      ],
+      "rationale": "Contrasting gentle upward lift (+14) against strong downward pull (-38).",
+      "createdAt": "2026-12-02T22:09:17.074Z",
+      "decision": {
+        "requestId": "feb19cbb-58ad-48bc-8c9d-9a57535a450e",
+        "decision": "discarded",
+        "gravity": null,
+        "decidedAt": "2026-12-02T22:09:17.322Z"
+      }
+    },
+    {
+      "requestId": "2eaaa254-d6d9-4392-b0fa-b72978473263",
+      "prompt": "Compare soft downward drift with strong upward buoyancy",
+      "peerId": "reploid-peer@local",
+      "peerSource": "local-peer",
+      "gravities": [
+        -12,
+        36
+      ],
+      "rationale": "Contrasting soft downward drift (-12) against strong upward buoyancy (+36).",
+      "createdAt": "2026-12-02T22:09:17.372Z",
+      "decision": {
+        "requestId": "2eaaa254-d6d9-4392-b0fa-b72978473263",
+        "decision": "applied",
+        "gravity": 36,
+        "decidedAt": "2026-12-02T22:09:17.530Z"
+      }
+    }
+  ]
+}

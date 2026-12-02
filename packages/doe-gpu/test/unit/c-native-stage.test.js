@@ -4,7 +4,21 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { cStageFiles, cLibraryName } from '../../scripts/c-native-stage.js';
+import {
+  cStageFiles,
+  cStageRoot,
+  cLibraryName,
+  cRuntimeDirectory,
+} from '../../scripts/c-native-stage.js';
+import {
+  cStageRoot as canonicalCStageRoot,
+  cLibraryName as canonicalCLibraryName,
+  cRuntimeDirectory as canonicalCRuntimeDirectory,
+} from '../../src/vendor/webgpu/platform-package.js';
+
+assert.equal(cStageRoot, canonicalCStageRoot, 'platform-package owns cStageRoot');
+assert.equal(cLibraryName, canonicalCLibraryName, 'platform-package owns cLibraryName');
+assert.equal(cRuntimeDirectory, canonicalCRuntimeDirectory, 'platform-package owns cRuntimeDirectory');
 const root = mkdtempSync(resolve(tmpdir(), 'doe-c-staging-'));
 const hash = (text) => createHash('sha256').update(text).digest('hex');
 function write(name, bytes) {
