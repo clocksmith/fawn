@@ -205,3 +205,82 @@ uint32_t doeNativeSnapshotCloneMetalBuffers(WGPUDevice device, size_t count,
     const DoeNativeMetalGraphOutput child = {.buffers=out};
     return clone_metal_graph(device, &resources, &child, false);
 }
+
+static bool valid_restore_texture(native_device *device, WGPUTexture handle,
+    native_texture **out_payload, const doe_resource_texture_desc **out_desc)
+{
+    if (!handle) return false;
+    doe_resource_texture *tex = (doe_resource_texture *)handle;
+    if (doe_resource_texture_device(tex) != device || !doe_resource_texture_available(tex))
+        return false;
+    native_texture *payload = doe_resource_texture_native(tex);
+    const doe_resource_texture_desc *desc = doe_resource_texture_description(tex);
+    if (!payload || !desc || payload->surface || payload->shared_memory ||
+        desc->dimension != WGPUTextureDimension_2D || desc->samples != 1 ||
+        (desc->usage & WGPUTextureUsage_TransientAttachment))
+        return false;
+    *out_payload = payload;
+    *out_desc = desc;
+    return true;
+}
+
+uint32_t doeNativeSnapshotRestoreMetalTextures(WGPUDevice handle, size_t count,
+    const WGPUTexture *sources, const WGPUTexture *destinations)
+{
+    native_device *device = (native_device *)handle;
+    if (!device || !count || !sources || !destinations || device->backend.kind != WGPUBackendType_Metal)
+        return 0;
+
+    native_device_retain(device);
+    native_lock(device);
+    bool ready = native_device_result(device) == NATIVE_OK &&
+        !device->access_batch.kind && !device->metal_writes.kind;
+    if (ready) {
+        native_queue_settlement settled = native_poll_pending(device);
+        ready = settled.failure.status == NATIVE_OK && settled.complete && !device->queue_failed;
+    }
+
+    /* Validate all pairs before encoding or submitting so any refusal leaves
+     * every destination texture untouched. */
+    for (size_t i = 0; ready && i < count; i++) {
+        native_texture *src_payload = NULL;
+        native_texture *dst_payload = NULL;
+        const doe_resource_texture_desc *src_desc = NULL;
+        const doe_resource_texture_desc *dst_desc = NULL;
+        if (sources[i] == destinations[i] ||
+            !valid_restore_texture(device, sources[i], &src_payload, &src_desc) ||
+            !valid_restore_texture(device, destinations[i], &dst_payload, &dst_desc)) {
+            ready = false;
+            break;
+        }
+        if (src_desc->format != dst_desc->format ||
+            src_desc->width != dst_desc->width ||
+            src_desc->height != dst_desc->height ||
+            src_desc->depth_or_layers != dst_desc->depth_or_layers ||
+            src_desc->mip_levels != dst_desc->mip_levels ||
+            src_desc->samples != dst_desc->samples) {
+            ready = false;
+            break;
+        }
+        for (size_t j = 0; j < count; j++) {
+            if (destinations[i] == sources[j] || (j < i && destinations[i] == destinations[j])) {
+                ready = false;
+                break;
+            }
+        }
+    }
+
+    native_command_handle commands = {0};
+    if (ready) ready = native_command_create(&device->backend, &commands).status == NATIVE_OK;
+    for (size_t i = 0; ready && i < count; i++) {
+        native_texture *src = doe_resource_texture_native((doe_resource_texture *)sources[i]);
+        native_texture *dst = doe_resource_texture_native((doe_resource_texture *)destinations[i]);
+        if (doe_mtl_commands_clone_texture(commands.value.metal, src->metal, dst->metal, NULL) != DOE_MTL_OK)
+            ready = false;
+    }
+    if (ready) ready = native_submit_backend_commands_async(device, commands).status == NATIVE_OK;
+    else if (commands.value.metal && native_command_release(&commands) != NATIVE_OK) abort();
+    native_unlock(device);
+    native_device_release(device);
+    return ready ? 1u : 0u;
+}
