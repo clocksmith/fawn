@@ -10,6 +10,7 @@ const source = fileURLToPath(new URL('../../../packages/doe-gpu/', import.meta.u
 const baselineOnly = process.argv.includes('--baseline-only');
 const nativeBatch = process.argv.includes('--native-fawn-command-batch');
 const dawnWithFeature = process.argv.includes('--dawn-with-fawn-feature');
+const x11Vulkan = process.argv.includes('--linux-x11-vulkan');
 const executablePath = process.env.FAWN_COMMAND_TEST_BROWSER;
 const doeLibrary = process.env.FAWN_COMMAND_TEST_DOE_LIBRARY;
 const headless = process.env.FAWN_COMMAND_TEST_HEADLESS === '1';
@@ -19,11 +20,14 @@ assert(!nativeBatch || (executablePath && !baselineOnly),
   'Native batch testing requires a patched Fawn executable and recording.');
 assert(!dawnWithFeature || (executablePath && !nativeBatch),
   'Dawn feature isolation requires a patched Fawn executable in Dawn mode.');
+assert(!x11Vulkan || (process.platform === 'linux' && !headless),
+  'The Linux X11 Vulkan test requires a desktop session.');
 const args = [];
 if (dawnWithFeature) args.push(...forcedRuntimeArgs('dawn'));
 if (nativeBatch) args.push(...(doeLibrary
   ? forcedRuntimeArgs('doe', doeLibrary) : ['--use-webgpu-runtime=doe']));
 if (nativeBatch || dawnWithFeature) args.push('--enable-blink-features=FawnCommandBatch');
+if (x11Vulkan) args.push('--ozone-platform=x11', '--use-angle=gl', '--enable-features=Vulkan');
 const launch = {
   ...(executablePath ? { executablePath } : { channel: 'chrome' }),
   headless, args, chromiumSandbox: true,
@@ -62,10 +66,12 @@ try {
     const { createBrowserRuntime, createFawnCommandBackend } = await import('/src/browser.js');
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter || adapter.info.isFallbackAdapter) throw Error('Hardware WebGPU required');
-    const native = await adapter.requestDevice();
+    const timestampQuery = adapter.features.has('timestamp-query');
+    const native = await adapter.requestDevice({ requiredFeatures: timestampQuery ? ['timestamp-query'] : [] });
     const runtime = createBrowserRuntime({ commandRecording });
     const device = runtime.bindDevice(native);
     const buffers = [];
+    const querySets = [];
     const buffer = (size, usage) => {
       const resource = device.createBuffer({ size, usage });
       buffers.push(resource);
@@ -159,10 +165,18 @@ try {
       const texture = device.createTexture({ format, size: [1, 1],
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
       const pixels = buffer(256, usage.COPY_DST | usage.MAP_READ);
+      const occlusion = device.createQuerySet({ type: 'occlusion', count: 1 });
+      querySets.push(occlusion);
       const renderEncoder = device.createCommandEncoder();
-      const pass = renderEncoder.beginRenderPass({ colorAttachments: [{ view: texture.createView(),
+      const pass = renderEncoder.beginRenderPass({ occlusionQuerySet: occlusion,
+        colorAttachments: [{ view: texture.createView(),
         loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] });
+      pass.pushDebugGroup('bundle');
+      pass.beginOcclusionQuery(0);
+      pass.insertDebugMarker('sample draw');
       pass.executeBundles([bundle]);
+      pass.endOcclusionQuery();
+      pass.popDebugGroup();
       pass.end();
       renderEncoder.copyTextureToBuffer({ texture }, { buffer: pixels, bytesPerRow: 256 }, [1, 1]);
       const renderCommands = renderEncoder.finish();
@@ -250,10 +264,53 @@ try {
           }
         }
       }
+      if (timestampQuery) {
+        const timestamps = device.createQuerySet({ type: 'timestamp', count: 4 });
+        querySets.push(timestamps);
+        const queryResult = buffer(32, usage.QUERY_RESOLVE | usage.COPY_SRC);
+        const queryReadback = buffer(32, usage.COPY_DST | usage.MAP_READ);
+        const timed = device.createCommandEncoder();
+        const timedCompute = timed.beginComputePass({ timestampWrites: { querySet: timestamps,
+          beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } });
+        timedCompute.setPipeline(pipeline);
+        timedCompute.setBindGroup(0, bindings, [stride]);
+        timedCompute.dispatchWorkgroups(1);
+        timedCompute.end();
+        const timedRender = timed.beginRenderPass({ colorAttachments: [{ view: texture.createView(),
+          loadOp: 'load', storeOp: 'store' }], timestampWrites: { querySet: timestamps,
+          beginningOfPassWriteIndex: 2, endOfPassWriteIndex: 3 } });
+        timedRender.setPipeline(renderPipeline);
+        timedRender.draw(3);
+        timedRender.end();
+        timed.resolveQuerySet(timestamps, 0, 4, queryResult, 0);
+        timed.copyBufferToBuffer(queryResult, 0, queryReadback, 0, 32);
+        const commands = timed.finish();
+        const verifyTimestamps = async () => {
+          await queryReadback.mapAsync(GPUMapMode.READ);
+          try {
+            const [startCompute, endCompute, startRender, endRender] =
+              new BigUint64Array(queryReadback.getMappedRange());
+            if (!startCompute || !startRender || endCompute < startCompute || endRender < startRender) {
+              throw Error(`Expected nonzero timestamps ordered within each pass, got ${[
+                startCompute, endCompute, startRender, endRender,
+              ]}`);
+            }
+          } finally { queryReadback.unmap(); }
+        };
+        device.queue.submit([commands]);
+        await verifyTimestamps();
+        if (nativeBatch && commandRecording && native.queue.fawnCommandBatchVersion === 2) {
+          device.queue.writeBuffer(queryReadback, 0, new Uint8Array(32));
+          await createFawnCommandBackend(device).submit(runtime.getCommandRecording(commands));
+          await verifyTimestamps();
+          direct.timestamps = true;
+        }
+      }
       texture.destroy();
       return { values, rendered, validation: [resubmission.error, staleCommands.error, destroyed.error,
-        invalidRecord.error, invalidFinish.error, invalidSubmit.error], trace, direct };
+        invalidRecord.error, invalidFinish.error, invalidSubmit.error], trace, direct, timestampQuery };
     } finally {
+      for (const resource of querySets) resource.destroy();
       for (const resource of buffers) resource.destroy();
       device.destroy();
     }
@@ -276,7 +333,8 @@ try {
       value: 33,
       methods: ['beginComputePass', 'setPipeline', 'setBindGroup', 'dispatchWorkgroups',
         'end', 'copyBufferToBuffer'],
-      renderMethods: ['beginRenderPass', 'executeBundles', 'end', 'copyTextureToBuffer'],
+      renderMethods: ['beginRenderPass', 'pushDebugGroup', 'beginOcclusionQuery', 'insertDebugMarker',
+        'executeBundles', 'endOcclusionQuery', 'popDebugGroup', 'end', 'copyTextureToBuffer'],
       bundleMethods: ['setPipeline', 'draw'],
       rendered: baseline.rendered,
       sealed: true,
@@ -289,12 +347,13 @@ try {
         ...(expectedBatchVersion === 2 ? {
           pixel: baseline.rendered, renderedPixel: baseline.rendered,
           bundledPixel: baseline.rendered, occlusionSamples: 1,
+          ...(recorded.timestampQuery ? { timestamps: true } : {}),
         } : {}),
       });
     }
   }
   assert.deepEqual(errors, []);
-  console.log(`PASS: ${browser.version()} hardware WebGPU command ${baselineOnly ? 'baseline' : 'recording and replay'}`);
+  console.log(`PASS: ${browser.version()} hardware WebGPU command ${baselineOnly ? 'baseline' : 'recording and replay'}, timestamp queries ${baseline.timestampQuery ? 'checked' : 'unavailable'}`);
 } finally {
   await browser.close();
 }
