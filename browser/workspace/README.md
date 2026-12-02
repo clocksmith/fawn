@@ -1,4 +1,4 @@
-# Blitzen workspace service
+# Gammatron workspace service
 
 The browser-agnostic shared observation, action, workflow-memory and recovery
 service above stock Chrome/Chromium (`@doe/blitzen`, formerly "Fawn Workspace").
@@ -6,12 +6,12 @@ Inside [clocksmith/fawn](https://github.com/clocksmith/fawn), three layers have
 distinct names and acceptance boundaries:
 - **Doe** owns the native WebGPU runtime and WGSL compiler (`Dawn -> Doe`).
 - **Fawn** owns the custom Chromium browser build (`Fawn.app`).
-- **Blitzen** (`browser/workspace/`) owns durable browser workspaces, workflow
+- **Gammatron** (`browser/workspace/`) owns durable browser workspaces, workflow
   reuse/repair (`TraceDag`), and investigation handoff above stock Chrome by
   default, with optional hash-pinned `Fawn` browser integration.
 
 The service is JavaScript: an end-to-end C GPU route means selecting Doe's C
-compiler/runtime in the Fawn browser, not rewriting Blitzen or Chromium code in C.
+compiler/runtime in the Fawn browser, not rewriting Gammatron or Chromium code in C.
 [The workspace contract](../../docs/fawn-workspace-contract.md) owns requirements
 and acceptance; [status](../../docs/status/fawn-workspace.md) records what is
 established (retaining historical `fawn-workspace` filenames and `fawnWorkspace`
@@ -401,8 +401,8 @@ POSIX signal on Windows.
 
 ## Human workspace client
 
-Normal launches of **Blitzen** use installed Google Chrome (`--browser-channel chrome`) by default,
-storing workspace state under `~/.local/state/blitzen`. To run Blitzen against a
+Normal launches of **Gammatron** use installed Google Chrome (`--browser-channel chrome`) by default,
+storing workspace state under `~/.local/state/blitzen`. To run Gammatron against a
 hash-pinned **Fawn** browser build instead (`--browser-channel fawn` or
 `--browser-config`), create a private profile with
 [`qualification/create-browser-profile.js`](qualification/create-browser-profile.js)
@@ -412,7 +412,7 @@ the explicit `doe-c` or `dawn` runtime, and the build's dependency files. When
 startup with zero fallback to Chrome.
 
 ```bash
-# Default: launch Blitzen on installed Google Chrome:
+# Default: launch Gammatron on installed Google Chrome:
 npm --prefix browser/workspace start
 # Optional explicit planner configuration:
 BLITZEN_MODEL=<selected-model> ANTHROPIC_API_KEY=<credential> npm --prefix browser/workspace start

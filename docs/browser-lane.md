@@ -8,11 +8,11 @@ wins lead to page WebGPU ownership, then separately selected wider GPU paths;
 [maintainability](../browser/chromium/acceptance.md#maintainability-acceptance)
 is mandatory and measured throughout. Stock Chromium+Dawn versus forced-Doe
 Chromium (**Fawn**) isolates the provider with ordinary applications unchanged.
-**Blitzen** (the durable workspace layer in `browser/workspace/`, formerly "Fawn
+**Gammatron** (the durable workspace layer in `browser/workspace/`, formerly "Fawn
 Workspace") has separate acceptance above stock Chrome and cannot stand in for
 that proof.
 
-**Blitzen** provides durable browser workspaces ([thesis](thesis.md)).
+**Gammatron** provides durable browser workspaces ([thesis](thesis.md)).
 The [workspace contract](fawn-workspace-contract.md) governs its shared
 observation, action, and recovery service above stock Chrome/Chromium/CDP/Playwright.
 The service has passed scoped behavioral qualification and shows complete-task
@@ -23,8 +23,8 @@ retained for frozen evidence bindings) binds its acceptance steps to admitted
 evidence; native runtime wins are not prerequisites.
 
 [Proof 3](thesis.md#three-proofs) selects the forced-Doe Chromium path (**Fawn**) for one
-integrated comparison: stock Chromium with Dawn, **Blitzen** with Dawn, and
-**Blitzen** on **Fawn** with **Doe**, on identical browser and agent workloads, under
+integrated comparison: stock Chromium with Dawn, **Gammatron** with Dawn, and
+**Gammatron** on **Fawn** with **Doe**, on identical browser and agent workloads, under
 [the integrated comparison contract](../config/fawn-doe-integrated-comparison.json). Adopting
 Chromium hooks or browser-runtime integration still requires measured benefits
 that justify their compatibility and maintenance costs. Preserve WebGPU behavior through validation and
@@ -81,7 +81,7 @@ treatment and a competent Chromium/Playwright baseline. Legacy receipts retain
 their original meaning; neither shell gains nor GPU recovery qualify the service.
 
 In these retained lanes, `Fawn` names the modified-Chromium browser build
-(`Fawn.app`), distinct from **Blitzen** (`browser/workspace/`, the durable
+(`Fawn.app`), distinct from **Gammatron** (`browser/workspace/`, the durable
 workspace service above stock Chrome). The four distinct operational lanes are:
 
 - **Lane A:** Stock Chromium + Playwright + Dawn

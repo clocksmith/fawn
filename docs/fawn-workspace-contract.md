@@ -1,11 +1,11 @@
-# Blitzen durable workspace contract
+# Gammatron durable workspace contract
 
-Status: **shared service (`@doe/blitzen`, formerly "Fawn Workspace") implemented in
+Status: **shared service (`@doe/blitzen`, formerly "Blitzen" and earlier "Fawn Workspace") implemented in
 [`browser/workspace`](../browser/workspace/README.md); behavioral gates frozen; see
 [status](status/fawn-workspace.md) for admitted evidence**.
 (**Naming boundary:** **Doe** is the WebGPU runtime, **Fawn** is the custom
-Chromium browser build, and **Blitzen** is this browser-agnostic workspace layer
-running on stock Chrome by default. Historical file paths and the `fawnWorkspace`
+Chromium browser build, and **Gammatron** is this browser-agnostic workspace layer
+running on stock Chrome by default. The `@doe/blitzen` package, code identifiers, historical file paths and the `fawnWorkspace`
 key in [the strategy contract](../config/doe-product-strategy.json) are retained
 so frozen evidence bindings stay intact.)
 This contract owns prospective shared-service behavior and acceptance.

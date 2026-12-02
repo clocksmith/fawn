@@ -2,7 +2,7 @@
 
 **Status: Proposed, not validated.** This document defines proposed requirements, not established capabilities or release readiness. It authorizes no contact, purchase, pilot, production use, sales activity, or consumer exposure. Performance, adoption, and supervision benefits remain hypotheses. No price or valuation is proposed.
 
-The [Blitzen workspace contract](fawn-workspace-contract.md) governs the adopted
+The [Gammatron workspace contract](fawn-workspace-contract.md) governs the adopted
 browser-agnostic workspace service, and its [status page](status/fawn-workspace.md)
 records admitted evidence. This proposal remains separate from both.
 

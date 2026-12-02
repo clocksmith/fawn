@@ -1,7 +1,7 @@
-# Blitzen durable workspace
+# Gammatron durable workspace
 
-(**Naming boundary:** **Blitzen** (`browser/workspace/`, `@doe/blitzen`, formerly
-"Fawn Workspace") is the browser-agnostic durable workspace and workflow-memory
+(**Naming boundary:** **Gammatron** (`browser/workspace/`, `@doe/blitzen`, formerly
+"Blitzen" and earlier "Fawn Workspace") is the browser-agnostic durable workspace and workflow-memory
 layer above stock Chrome; **Fawn** names the custom Chromium browser build and
 **Doe** names the WebGPU runtime. Historical paths (`docs/status/fawn-workspace.md`,
 `reports/fawn-workspace/...`) and strategy keys (`fawnWorkspace`) are retained so
@@ -152,7 +152,7 @@ lookalike page redesigns (`R9_legitimate_lookalike_redesign`), and cut 3-repeat
 `stock-reusable-parts` (`40 ms` bounded `valueSettleMs`, `63.36 ms`/action mean,
 `0.274 s/call` break-even).
 
-The live Sonnet comparison on stock Chrome met the predeclared composition gate for this workflow family. Both arms completed 21 of 21 tasks. Including teaching and repair, Blitzen took 56.670 seconds and 22 calls per seven-task repeat, versus 80.654 seconds and 35.33 calls for reusable helpers. Blitzen won all three paired repeats, with mean model usage of $0.1453 versus $0.3958. All six wrong-account refusals preceded any action, all three ambiguous targets stopped safely, and all six legitimate redesigns completed with zero calls. The result covers one fixture family. [Source, measured costs, and paired results](../../reports/fawn-workspace/20261120-overlapping-requests-live/decision.json)
+The live Sonnet comparison on stock Chrome met the predeclared composition gate for this workflow family. Both arms completed 21 of 21 tasks. Including teaching and repair, Gammatron took 56.670 seconds and 22 calls per seven-task repeat, versus 80.654 seconds and 35.33 calls for reusable helpers. Gammatron won all three paired repeats, with mean model usage of $0.1453 versus $0.3958. All six wrong-account refusals preceded any action, all three ambiguous targets stopped safely, and all six legitimate redesigns completed with zero calls. The result covers one fixture family. [Source, measured costs, and paired results](../../reports/fawn-workspace/20261120-overlapping-requests-live/decision.json)
 
 Adjudicating the retained `256`-episode
 [`20261118` scaling preflight](../../reports/fawn-workspace/20261118-multi-site-scaling-preflight/decision.json)
