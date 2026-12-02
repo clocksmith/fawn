@@ -108,7 +108,12 @@ const createDreamvisionRunner = ({ device, trial, score, state }) => {
       return paintTask;
     },
 
-    compare() {
+    compare(gravities = GRAVITIES) {
+      if (!Array.isArray(gravities) || gravities.length !== 2
+        || gravities.some(value => typeof value !== 'number' || !Number.isFinite(value) || value < -60 || value > 60)) {
+        return Promise.reject(new Error('Preview settings must be two finite gravity numbers between -60 and 60.'));
+      }
+      const selected = [gravities[0], gravities[1]];
       return run(async signal => {
         await paintTask;
         signal.throwIfAborted();
@@ -118,7 +123,7 @@ const createDreamvisionRunner = ({ device, trial, score, state }) => {
         const checkpoint = await state.save(original);
         const results = [];
         try {
-          for (const gravity of GRAVITIES) {
+          for (const gravity of selected) {
             signal.throwIfAborted();
             await state.restore(checkpoint, candidate);
             signal.throwIfAborted();

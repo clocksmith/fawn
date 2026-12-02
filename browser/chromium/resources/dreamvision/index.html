@@ -47,8 +47,30 @@ main:has(#choices:not([hidden])) #original { max-height:22vh; width:auto; max-wi
       root: document.querySelector('main'), canvas: element('original'),
       status: element('status'), choices: element('choices'), template: element('card'),
       tryButton: element('try'), resumeButton: element('resume'), resetButton: element('reset'),
+      onDecision(detail) {
+        if (!detail.proposal || location.protocol === 'file:') return;
+        fetch('/api/decision', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            requestId: detail.proposal.requestId,
+            decision: detail.decision,
+            gravity: detail.gravity,
+          }),
+        }).catch(() => {});
+      },
     });
-    addEventListener('pagehide', () => trial.stop(), { once: true });
+    let peerEvents;
+    if (location.protocol !== 'file:' && typeof EventSource === 'function') {
+      peerEvents = new EventSource('/api/peer-events');
+      peerEvents.addEventListener('proposal', event => {
+        const proposal = JSON.parse(event.data);
+        if (Array.isArray(proposal.gravities) && proposal.gravities.length === 2) {
+          trial.compareWith(proposal.gravities, proposal);
+        }
+      });
+    }
+    addEventListener('pagehide', () => { peerEvents?.close(); trial.stop(); }, { once: true });
     addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
   });
 </script>

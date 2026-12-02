@@ -2,7 +2,7 @@
 /** Mount one gravity trial on either the standalone page or Cycle's shared viewport. */
 function mountGravityTrial({
   root, canvas, status, choices, template, tryButton, resumeButton, resetButton,
-  shortCopy = false,
+  shortCopy = false, onDecision = null,
 }) {
   const output = canvas.getContext('2d');
   const originalCaption = root.querySelector('#original-caption');
@@ -13,6 +13,7 @@ function mountGravityTrial({
   let device;
   let runner;
   let results;
+  let activeProposal;
   let phase = 'loading';
   let pointer;
   let lastPoint;
@@ -82,17 +83,28 @@ function mountGravityTrial({
   canvas.onpointermove = event => { if (event.pointerId === pointer) addDye(event); };
   canvas.onlostpointercapture = () => { pointer = null; };
 
+  function formatGravityLabel(gravity) {
+    const rounded = Number.isInteger(gravity) ? gravity : Number(gravity.toFixed(1));
+    if (rounded > 0) return `Gravity +${rounded} (lifts hot dye up)`;
+    if (rounded < 0) return `Gravity −${Math.abs(rounded)} (pulls hot dye down)`;
+    return 'Gravity 0 (neutral buoyancy)';
+  }
+
   async function apply(index) {
     if (phase !== 'review') return;
+    const chosen = results?.[index];
+    const proposal = activeProposal;
     setPhase('applying', 'Verifying the selected preview…');
     resumeButton.focus();
     try {
       const image = await runner.apply(index);
       if (phase !== 'applying') return;
       results = undefined;
+      activeProposal = undefined;
       present(image);
       setPhase('edit',
         'Applied. Your drawing now matches the preview, and all six frames from the original matched.');
+      onDecision?.({ decision: 'applied', gravity: chosen?.gravity ?? null, proposal });
       tryButton.focus();
     } catch (error) {
       if (phase === 'applying') showReview(error.message);
@@ -101,9 +113,7 @@ function mountGravityTrial({
 
   function card(result, index) {
     const element = template.content.cloneNode(true);
-    const label = result.gravity > 0
-      ? 'Gravity +25 (lifts hot dye up)'
-      : 'Gravity −25 (pulls hot dye down)';
+    const label = formatGravityLabel(result.gravity);
     const finalShare = Math.round(result.finalShare * 100);
     const bestShare = Math.round(result.best.share * 100);
     element.querySelector('figcaption').textContent = label;
@@ -129,36 +139,46 @@ function mountGravityTrial({
     resumeButton.focus();
   }
 
-  async function compare() {
-    setPhase('comparing', 'Holding the original and running both previews…');
+  async function compare(gravities, proposal = null) {
+    activeProposal = proposal ?? undefined;
+    const peerHeader = proposal
+      ? `Peer ${proposal.peerId} suggested [${gravities.join(', ')}] for "${proposal.prompt}". `
+      : '';
+    setPhase('comparing', peerHeader + 'Holding the original and running both previews…');
     resumeButton.focus();
     try {
-      const previews = await runner.compare();
+      const previews = await runner.compare(gravities);
       if (phase !== 'comparing') return;
       results = previews;
       showReview(
-        shortCopy ? 'Original held. Apply a preview or discard both.' :
-          'Original held. Resume original discards the previews and returns to your drawing; ' +
-          'Apply to original updates your drawing to match the selected preview. ' +
-          'Target: 25% light in the middle, 70% retained.'
+        proposal
+          ? `${peerHeader}Original held — click Apply to original to approve, or Resume original to discard.`
+          : shortCopy ? 'Original held. Apply a preview or discard both.' :
+            'Original held. Resume original discards the previews and returns to your drawing; ' +
+            'Apply to original updates your drawing to match the selected preview. ' +
+            'Target: 25% light in the middle, 70% retained.'
       );
     } catch (error) {
+      activeProposal = undefined;
       if (phase === 'comparing') fail(error);
     }
   }
 
-  tryButton.onclick = compare;
+  tryButton.onclick = () => compare();
   resetButton.onclick = () => {
     if (phase === 'failed') restart().catch(fail);
     else reset().catch(fail);
   };
   resumeButton.onclick = async () => {
+    const proposal = activeProposal;
     setPhase('cancelling', 'Returning to your original drawing…');
     try {
       await runner.cancel();
       if (phase !== 'cancelling') return;
       results = undefined;
+      activeProposal = undefined;
       setPhase('edit', 'Previews discarded; original resumed. Draw or try again.');
+      if (proposal) onDecision?.({ decision: 'discarded', gravity: null, proposal });
       tryButton.focus();
     } catch (error) {
       fail(error);
@@ -211,6 +231,11 @@ function mountGravityTrial({
   setPhase('loading', 'Connecting to WebGPU…');
   start().catch(fail);
   return {
+    getPhase: () => phase,
+    compareWith(gravities, proposal = null) {
+      if (phase !== 'edit' && phase !== 'review') return Promise.resolve(false);
+      return compare(gravities, proposal).then(() => true);
+    },
     stop() {
       if (phase === 'closed') return;
       phase = 'closed';
