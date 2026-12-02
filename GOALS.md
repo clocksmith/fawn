@@ -1,20 +1,21 @@
-# Doe goals
+# Fawn and Doe goals
 
 ## Mission and thesis
 
 **Fawn is the whole project and the brand of its Chromium fork. Doe is the WebGPU
-implementation that powers Fawn. Doe's central objective is to become Chromium's
-superior GPU execution foundation; compute is one proving lane alongside graphics.
-DoeLab tests improvements; DoeProof records evidence.**
+implementation that powers Fawn. Fawn tests which useful capabilities require
+control of both the browser and GPU execution, even against stock Chrome with
+extensions and native helpers. Doe aims to become Chromium's superior GPU
+execution foundation for compute and graphics. DoeLab tests improvements, and
+DoeProof records evidence.**
 
 Doe also runs outside the browser, through Node, Bun and Deno and through native
 embedding, with the independently usable WGSL compiler keeping GPU programs
 executable, inspectable and portable across hardware. Standalone Doe use does not
-require the Fawn browser. Browser workspaces, where agents and people carry an
-investigation across interruptions and handoffs, are central to what Fawn
-delivers and optional for standalone Doe use: one shared observation, action
-and recovery service with narrow CDP/Playwright adapters, which can also run
-above stock Chromium. Doe remains Fawn's central technical ambition.
+require the Fawn browser. Blitzen is the companion workspace service for
+observation, authorized actions, recovery, and handoff. It runs on stock
+Chromium by default through narrow CDP/Playwright adapters. Its results can
+inform Fawn experiments, and the fork must demonstrate its own advantage.
 This file owns the product goals, constraints, and exclusions. These are desired
 outcomes, not claims of qualified support or completed adoption.
 [The thesis](docs/thesis.md) owns the technical rationale and the proofs that
@@ -79,7 +80,16 @@ for its acceptance. Fawn workspace acceptance remains separate.
 
 ## Desired outcomes
 
-Fawn provides one reusable workspace contract spanning observation, action,
+The first browser-specific investigation is whether developers can rewind a
+failure from a running WebGPU app, identify its cause, and test a repair
+without altering the original tab. Human rehearsal from unsaved state remains
+an open research bet pending a user study. GPU-heavy tab parking is exploratory:
+an AI-specific prototype needs verified export and restore of live inference
+state, and transparent tab parking needs a coherent script and GPU checkpoint
+with the sandbox on. Selective checkpoints need verified write bounds on the
+target backend, including Metal.
+
+Blitzen provides one reusable workspace contract spanning observation, action,
 ownership and recovery. The service persists ownership generations, rejects stale
 commands, and retains completed, failed, or unknown outcomes across restart.
 Research, form-submission, and export workflow adapters share this machinery and
@@ -106,11 +116,9 @@ interruption. Display uncertain and failed outcomes honestly. Require a material
 complete-task advantage over competent stock Chromium automation on a frozen user
 task, then establish an external user who keeps the replacement enabled. Fixture
 qualification and internal use do not establish retained external adoption.
-Compare against competent stock Chromium automation and competitors such as
-Cloudflare's Kitesurf; using another engine as a backend is an investigation, not
-a decision. Fawn's agent-browser goal is met when real agent work is measurably
-better in completion, recovery, speed, cost or control, not when synthetic demos
-pass or components are merely integrated.
+This retained integration campaign measures a complete outcome against
+competent stock Chromium automation. A measured advantage belongs to the fork
+only when it depends on the fork's browser or GPU controls.
 
 The independent compiler and runtime retain these outcomes:
 
@@ -252,9 +260,12 @@ The independent compiler and runtime retain these outcomes:
 
 ## Explicit exclusions
 
-Fawn owns its integrated workspace interface and controlled automation. Shared
-workspace machinery excludes workflow-specific planning and model semantics;
-the compiler/runtime exclude browser policy. Doe does not build Flutter engine
+Fawn is an experimental browser. General-purpose agent automation and daily-driver
+replacement are outside current scope. Agent branch lookahead was retired
+after an admission census predicted refusals on 24 of 30 benchmark pages.
+Blitzen supports controlled workspace actions within its own contract. Shared
+workspace machinery excludes workflow-specific planning and model semantics.
+The compiler and runtime exclude browser policy. Doe does not build Flutter engine
 replacements,
 peer-to-peer compute protocols, distributed cloud training or multi-node
 scheduling, or unrestricted application/agent orchestration outside the Fawn

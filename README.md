@@ -5,10 +5,11 @@ compute that most browsers can already run. We aim to run it better.
 
 Fawn is the whole project and the brand of its Chromium fork. **Doe** is the WebGPU
 runtime and WGSL compiler that power Fawn; it is also usable on its own from Node,
-Bun, Deno and native code. **Blitzen** is the durable browser workspace service:
-it runs above stock Chrome/Chromium by default and can use an explicitly selected
-Fawn build. DoeLab tests improvements, and DoeProof records execution and
-qualification evidence.
+Bun, Deno and native code. **Blitzen** is the companion workspace service. It
+runs above stock Chrome/Chromium by default and can use an explicitly selected
+Fawn build. Fawn is an experimental browser for
+work that benefits from browser-level control of WebGPU. DoeLab tests
+improvements, and DoeProof records execution and qualification evidence.
 
 The canonical repository for Fawn and Doe is
 **[clocksmith/fawn](https://github.com/clocksmith/fawn)**. Doe is a component here,

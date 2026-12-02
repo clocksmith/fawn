@@ -3,8 +3,9 @@
 `browser/chromium/` owns Doe's repository-local Chromium integration contracts,
 scripts, milestone checks, and diagnostic artifacts. It is not the Chromium
 checkout itself and it does not change the public `doe-gpu/browser` contract.
-It lives in [Fawn](https://github.com/clocksmith/fawn); Doe is the compiler/runtime
-component selected at the webpage's WebGPU boundary.
+It lives in [Fawn](https://github.com/clocksmith/fawn). Chromium accepts webpage
+WebGPU calls through Blink and the Dawn wire and validation path. The integration
+selects Doe as the native execution provider behind that path.
 
 [Blitzen](../../docs/fawn-workspace-contract.md) is the separate durable workspace
 service above stock Chrome/Chromium by default and does not require a Fawn build.
