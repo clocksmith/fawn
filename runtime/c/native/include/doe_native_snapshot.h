@@ -141,6 +141,15 @@ DOE_NATIVE_EXTENSION uint32_t doeNativeSnapshotCloneMetalGraph(WGPUDevice device
  * with unique destinations. On refusal, every destination is untouched. */
 DOE_NATIVE_EXTENSION uint32_t doeNativeSnapshotRestoreMetalTextures(WGPUDevice device,
     size_t count, const WGPUTexture *sources, const WGPUTexture *destinations);
+
+/* Restore captured Metal buffers in place into existing live buffers on the
+ * same device at a completed queue boundary, without requiring CopySrc or
+ * CopyDst usage flags. All sources and destinations must be alive, unmapped,
+ * have non-zero sizes divisible by four, and match per-pair sizes. Arrays must
+ * be disjoint with unique destinations. On refusal, every destination is
+ * untouched. */
+DOE_NATIVE_EXTENSION uint32_t doeNativeSnapshotRestoreMetalBuffers(WGPUDevice device,
+    size_t count, const WGPUBuffer *sources, const WGPUBuffer *destinations);
 #ifdef __cplusplus
 }
 #endif

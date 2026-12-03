@@ -850,6 +850,12 @@ $(BUILD)/metal-snapshot-restore-inplace: tests/metal_snapshot_restore_inplace.c 
 .PHONY: check-metal-snapshot-restore-inplace
 check-metal-snapshot-restore-inplace: $(BUILD)/metal-snapshot-restore-inplace
 	DOE_C_TEST_BACKEND=metal DOE_C_TEST_ADAPTER=physical $(BUILD)/metal-snapshot-restore-inplace
+
+$(BUILD)/metal-snapshot-buffer-restore-inplace: tests/metal_snapshot_buffer_restore_inplace.c tests/consumer.h tests/adapter_class.h $(NATIVE_LIBRARY)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< -L$(BUILD) -lwebgpu_doe_c -Wl,-rpath,$(abspath $(BUILD)) -o $@
+.PHONY: check-metal-snapshot-buffer-restore-inplace
+check-metal-snapshot-buffer-restore-inplace: $(BUILD)/metal-snapshot-buffer-restore-inplace
+	DOE_C_TEST_BACKEND=metal DOE_C_TEST_ADAPTER=physical $(BUILD)/metal-snapshot-buffer-restore-inplace
 endif
 
 # CPU call-ledger boundary; no hardware adapter or Metal GPU execution.

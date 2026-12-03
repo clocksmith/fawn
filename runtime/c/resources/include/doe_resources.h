@@ -143,6 +143,7 @@ void doe_resource_buffer_release(doe_resource_buffer *buffer);
 /* Logical destruction rejects later work; native storage stays owned until all
  * recorded/submission references settle. No implicit GPU wait or completion. */
 void doe_resource_buffer_destroy(doe_resource_buffer *buffer);
+bool doe_resource_buffer_available(const doe_resource_buffer *buffer);
 const doe_resource_buffer_desc *doe_resource_buffer_description(const doe_resource_buffer *buffer);
 void *doe_resource_buffer_native(const doe_resource_buffer *buffer);
 /* Pure map state/generation admission, not an async callback/future substitute.
