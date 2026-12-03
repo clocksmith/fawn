@@ -1,0 +1,821 @@
+diff --git a/components/viz/service/gl/gpu_service_impl.cc b/components/viz/service/gl/gpu_service_impl.cc
+index 5b9d412e58..269ab511c4 100644
+--- a/components/viz/service/gl/gpu_service_impl.cc
++++ b/components/viz/service/gl/gpu_service_impl.cc
+@@ -24,6 +24,7 @@
+ #include "base/synchronization/waitable_event.h"
+ #include "base/system/sys_info.h"
+ #include "base/task/bind_post_task.h"
++#include "gpu/command_buffer/service/webgpu_decoder.h"
+ #include "base/task/sequenced_task_runner.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/task/task_traits.h"
+@@ -1232,6 +1233,26 @@ void GpuServiceImpl::Crash() {
+   gl::Crash();
+ }
+ 
++void GpuServiceImpl::FawnLateAttachTextureCheckpoint(
++    uint32_t operation,
++    uint32_t token,
++    FawnLateAttachTextureCheckpointCallback callback) {
++  DCHECK(io_runner_->BelongsToCurrentThread());
++  auto reply = base::BindPostTask(io_runner_, std::move(callback));
++  main_runner_->PostTask(
++      FROM_HERE,
++      base::BindOnce(
++          [](uint32_t op, uint32_t tok,
++             FawnLateAttachTextureCheckpointCallback cb) {
++            uint32_t texture_count = 0;
++            std::string message;
++            bool ok = gpu::webgpu::FawnLateAttachTextureCheckpoint(
++                op, tok, &texture_count, &message);
++            std::move(cb).Run(ok, texture_count, std::move(message));
++          },
++          operation, token, std::move(reply)));
++}
++
+ void GpuServiceImpl::Hang() {
+   DCHECK(io_runner_->BelongsToCurrentThread());
+   main_runner_->PostTask(FROM_HERE, base::BindOnce(&gl::Hang));
+diff --git a/components/viz/service/gl/gpu_service_impl.h b/components/viz/service/gl/gpu_service_impl.h
+index dc0d975f4f..76515926f6 100644
+--- a/components/viz/service/gl/gpu_service_impl.h
++++ b/components/viz/service/gl/gpu_service_impl.h
+@@ -253,6 +253,10 @@ class VIZ_SERVICE_EXPORT GpuServiceImpl
+       WriteClangProfilingProfileCallback callback) override;
+ #endif
+   void Crash() override;
++  void FawnLateAttachTextureCheckpoint(
++      uint32_t operation,
++      uint32_t token,
++      FawnLateAttachTextureCheckpointCallback callback) override;
+   void Hang() override;
+   void ThrowJavaException() override;
+   // mojom::GpuService implementation:
+diff --git a/components/viz/test/stub_gpu_service.cc b/components/viz/test/stub_gpu_service.cc
+index 97034fd903..f94b3e0daa 100644
+--- a/components/viz/test/stub_gpu_service.cc
++++ b/components/viz/test/stub_gpu_service.cc
+@@ -115,6 +115,11 @@ void StubGpuService::GetDawnInfo(bool collect_metrics,
+ 
+ void StubGpuService::Crash() {}
+ 
++void StubGpuService::FawnLateAttachTextureCheckpoint(
++    uint32_t operation,
++    uint32_t token,
++    FawnLateAttachTextureCheckpointCallback callback) {}
++
+ void StubGpuService::Hang() {}
+ 
+ void StubGpuService::ThrowJavaException() {}
+diff --git a/components/viz/test/stub_gpu_service.h b/components/viz/test/stub_gpu_service.h
+index 04df44960c..3e52e52eee 100644
+--- a/components/viz/test/stub_gpu_service.h
++++ b/components/viz/test/stub_gpu_service.h
+@@ -96,6 +96,10 @@ class StubGpuService : public mojom::GpuService {
+ #endif
+   void GetDawnInfo(bool collect_metrics, GetDawnInfoCallback callback) override;
+   void Crash() override;
++  void FawnLateAttachTextureCheckpoint(
++      uint32_t operation,
++      uint32_t token,
++      FawnLateAttachTextureCheckpointCallback callback) override;
+   void Hang() override;
+   void ThrowJavaException() override;
+   // mojom::GpuService implementation:
+diff --git a/content/browser/devtools/protocol/browser_handler.cc b/content/browser/devtools/protocol/browser_handler.cc
+index bd6edf9bd6..28977f11ba 100644
+--- a/content/browser/devtools/protocol/browser_handler.cc
++++ b/content/browser/devtools/protocol/browser_handler.cc
+@@ -729,6 +729,27 @@ Response BrowserHandler::CrashGpuProcess() {
+   return Response::Success();
+ }
+ 
++void BrowserHandler::FawnLateAttachCheckpoint(
++    int in_operation,
++    int in_token,
++    std::unique_ptr<FawnLateAttachCheckpointCallback> callback) {
++  auto* host = GpuProcessHost::Get();
++  if (!host || !host->gpu_service()) {
++    callback->sendSuccess(false, 0, "No live GPU process.");
++    return;
++  }
++  host->gpu_service()->FawnLateAttachTextureCheckpoint(
++      static_cast<uint32_t>(in_operation), static_cast<uint32_t>(in_token),
++      base::BindOnce(
++          [](std::unique_ptr<FawnLateAttachCheckpointCallback> cb,
++             bool ok,
++             uint32_t texture_count,
++             const std::string& message) {
++            cb->sendSuccess(ok, static_cast<int>(texture_count), message);
++          },
++          std::move(callback)));
++}
++
+ Response BrowserHandler::GetGlobalPrivacyControl(bool* out_gpc) {
+   if (!blink::IsGlobalPrivacyControlFeatureEnabled()) {
+     return Response::ServerError("Global Privacy Control is disabled.");
+diff --git a/content/browser/devtools/protocol/browser_handler.h b/content/browser/devtools/protocol/browser_handler.h
+index 9e1ba76dba..aab6bcb39f 100644
+--- a/content/browser/devtools/protocol/browser_handler.h
++++ b/content/browser/devtools/protocol/browser_handler.h
+@@ -105,6 +105,10 @@ class BrowserHandler : public DevToolsDomainHandler,
+ 
+   Response Crash() override;
+   Response CrashGpuProcess() override;
++  void FawnLateAttachCheckpoint(
++      int in_operation,
++      int in_token,
++      std::unique_ptr<FawnLateAttachCheckpointCallback> callback) override;
+ 
+   Response GetGlobalPrivacyControl(bool* out_gpc) override;
+   Response SetGlobalPrivacyControl(bool in_gpc, bool* out_gpc) override;
+diff --git a/content/browser/devtools/protocol_config.json b/content/browser/devtools/protocol_config.json
+index d5ffdcfd66..fe4f613baa 100644
+--- a/content/browser/devtools/protocol_config.json
++++ b/content/browser/devtools/protocol_config.json
+@@ -19,8 +19,8 @@
+             },
+             {
+                 "domain": "Browser",
+-                "include": ["getVersion", "getHistograms", "getHistogram", "getBrowserCommandLine", "grantPermissions", "setDownloadBehavior", "cancelDownload", "resetPermissions", "crash", "crashGpuProcess", "setPermission", "getGlobalPrivacyControl", "setGlobalPrivacyControl", "addMockCamera"],
+-                "async": ["grantPermissions", "resetPermissions", "setPermission"]
++                "include": ["getVersion", "getHistograms", "getHistogram", "getBrowserCommandLine", "grantPermissions", "setDownloadBehavior", "cancelDownload", "resetPermissions", "crash", "crashGpuProcess", "fawnLateAttachCheckpoint", "setPermission", "getGlobalPrivacyControl", "setGlobalPrivacyControl", "addMockCamera"],
++                "async": ["grantPermissions", "resetPermissions", "setPermission", "fawnLateAttachCheckpoint"]
+             },
+             {
+                 "domain": "DOM",
+diff --git a/gpu/command_buffer/client/webgpu_interface_stub.cc b/gpu/command_buffer/client/webgpu_interface_stub.cc
+index fef03d2c24..eb14c4f404 100644
+--- a/gpu/command_buffer/client/webgpu_interface_stub.cc
++++ b/gpu/command_buffer/client/webgpu_interface_stub.cc
+@@ -15,11 +15,33 @@ class APIChannelStub : public APIChannel {
+ 
+   WGPUInstance GetWGPUInstance() const override { return nullptr; }
+   void Disconnect() override {}
++  bool SubmitFawnTextureCheckpoint(WGPUDevice,
++                                   uint32_t,
++                                   uint32_t,
++                                   base::span<const WGPUTexture>) override;
++  bool SubmitFawnCommandBatch(WGPUDevice,
++                            base::span<const FawnBatchResource>,
++                            base::span<const uint8_t>) override;
+ 
+  private:
+   ~APIChannelStub() override = default;
+ };
+ 
++bool APIChannelStub::SubmitFawnTextureCheckpoint(
++    WGPUDevice,
++    uint32_t,
++    uint32_t,
++    base::span<const WGPUTexture>) {
++  return false;
++}
++
++bool APIChannelStub::SubmitFawnCommandBatch(
++    WGPUDevice,
++    base::span<const FawnBatchResource>,
++    base::span<const uint8_t>) {
++  return false;
++}
++
+ }  // anonymous namespace
+ 
+ WebGPUInterfaceStub::WebGPUInterfaceStub()
+diff --git a/gpu/command_buffer/service/dawn_wire_server.cc b/gpu/command_buffer/service/dawn_wire_server.cc
+index 3d2574971d..25a441e700 100644
+--- a/gpu/command_buffer/service/dawn_wire_server.cc
++++ b/gpu/command_buffer/service/dawn_wire_server.cc
+@@ -16,12 +16,18 @@ namespace gpu::webgpu {
+ std::unique_ptr<DawnWireServer> DawnWireServer::Create(
+     dawn::wire::CommandSerializer* serializer,
+     dawn::wire::server::MemoryTransferService* memory_transfer_service,
+-    const DawnProcTable& procs) {
++    const DawnProcTable& procs,
++    dawn::wire::FawnBatchOwnerCheck fawn_batch_owner_check,
++    dawn::wire::FawnTextureClone fawn_texture_clone,
++    dawn::wire::FawnTextureRestore fawn_texture_restore) {
+   dawn::wire::WireServerDescriptor descriptor = {};
+   descriptor.procs = &procs;
+   descriptor.serializer = serializer;
+   descriptor.memoryTransferService = memory_transfer_service;
+   descriptor.useSpontaneousCallbacks = true;
++  descriptor.fawnBatchOwnerCheck = fawn_batch_owner_check;
++  descriptor.fawnTextureClone = fawn_texture_clone;
++  descriptor.fawnTextureRestore = fawn_texture_restore;
+ 
+   return base::WrapUnique(new DawnWireServer(descriptor));
+ }
+diff --git a/gpu/command_buffer/service/dawn_wire_server.h b/gpu/command_buffer/service/dawn_wire_server.h
+index 30adda463d..61c552df74 100644
+--- a/gpu/command_buffer/service/dawn_wire_server.h
++++ b/gpu/command_buffer/service/dawn_wire_server.h
+@@ -17,7 +17,10 @@ class DawnWireServer : public dawn::wire::WireServer {
+   static std::unique_ptr<DawnWireServer> Create(
+       dawn::wire::CommandSerializer* serializer,
+       dawn::wire::server::MemoryTransferService* memory_transfer_service,
+-      const DawnProcTable& procs);
++      const DawnProcTable& procs,
++      dawn::wire::FawnBatchOwnerCheck fawn_batch_owner_check = nullptr,
++      dawn::wire::FawnTextureClone fawn_texture_clone = nullptr,
++      dawn::wire::FawnTextureRestore fawn_texture_restore = nullptr);
+ 
+   bool HandleCommands(base::span<const volatile uint8_t> commands);
+ 
+diff --git a/gpu/command_buffer/service/webgpu_decoder.h b/gpu/command_buffer/service/webgpu_decoder.h
+index 25bc1a9dc3..8cc7f69413 100644
+--- a/gpu/command_buffer/service/webgpu_decoder.h
++++ b/gpu/command_buffer/service/webgpu_decoder.h
+@@ -6,6 +6,7 @@
+ #define GPU_COMMAND_BUFFER_SERVICE_WEBGPU_DECODER_H_
+ 
+ #include <optional>
++#include <string>
+ 
+ #include "base/memory/raw_ptr.h"
+ #include "gpu/command_buffer/service/common_decoder.h"
+@@ -64,6 +65,15 @@ class GPU_GLES2_EXPORT WebGPUDecoder : public DecoderContext,
+                 gles2::Outputter* outputter);
+ };
+ 
++// Browser-owned late attach: enumerates and checkpoints/restores live eligible
++// textures across active Doe WebGPU contexts in the GPU process without page
++// cooperation or copy flags. Must be called on the GPU main thread.
++GPU_GLES2_EXPORT bool FawnLateAttachTextureCheckpoint(
++    uint32_t operation,
++    uint32_t token,
++    uint32_t* out_texture_count,
++    std::string* out_message);
++
+ }  // namespace webgpu
+ }  // namespace gpu
+ 
+diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
+index 6030a9f57c..2d3f7d3568 100644
+--- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
++++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
+@@ -13,12 +13,14 @@
+ 
+ #include "base/auto_reset.h"
+ #include "base/bits.h"
++#include "base/command_line.h"
+ #include "base/compiler_specific.h"
+ #include "base/feature_list.h"
+ #include "base/logging.h"
+ #include "base/memory/ptr_util.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/raw_ref.h"
++#include "base/no_destructor.h"
+ #include "base/notimplemented.h"
+ #include "base/notreached.h"
+ #include "base/numerics/checked_math.h"
+@@ -50,9 +52,12 @@
+ #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
+ #include "gpu/command_buffer/service/skia_utils.h"
+ #include "gpu/command_buffer/service/webgpu_decoder.h"
++#include "gpu/command_buffer/service/webgpu_linux_backend_policy.h"
++#include "gpu/command_buffer/service/webgpu_skia_fallback.h"
+ #include "gpu/config/gpu_feature_info.h"
+ #include "gpu/config/gpu_finch_features.h"
+ #include "gpu/config/gpu_preferences.h"
++#include "gpu/config/gpu_switches.h"
+ #include "gpu/config/webgpu_blocklist_impl.h"
+ #include "gpu/webgpu/callback.h"
+ #include "third_party/blink/public/common/tokens/tokens.h"
+@@ -143,6 +148,11 @@ WGPUStringView MakeStringView() {
+ // WebGPUDecoderImpl from thread-local storage and forwards the call to the
+ // member function.
+ class WebGPUDecoderImpl;
++
++std::vector<WebGPUDecoderImpl*>& ActiveWebGPUDecoders() {
++  static base::NoDestructor<std::vector<WebGPUDecoderImpl*>> decoders;
++  return *decoders;
++}
+ constinit thread_local WebGPUDecoderImpl* parent_decoder = nullptr;
+ base::AutoReset<WebGPUDecoderImpl*> ScopedParentDecoder(
+     WebGPUDecoderImpl* parent) {
+@@ -170,6 +180,15 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+   // WebGPUDecoder implementation
+   ContextResult Initialize(const GpuFeatureInfo& gpu_feature_info) override;
+ 
++  dawn::wire::FawnLateAttachResult FawnLateAttach(uint32_t operation,
++                                                  uint32_t token) {
++    if (!use_doe_runtime_ || !wire_server_) {
++      return {false, 0, "Fawn late-attach checkpoints require Doe runtime."};
++    }
++    base::AutoReset<WebGPUDecoderImpl*> resetter(&parent_decoder, this);
++    return wire_server_->FawnLateAttachTextureCheckpoint(operation, token);
++  }
++
+   // DecoderContext implementation.
+   base::WeakPtr<DecoderContext> AsWeakPtr() override {
+     return weak_ptr_factory_.GetWeakPtr();
+@@ -233,6 +252,11 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+       return;
+     }
+ 
++    if (use_doe_runtime_) {
++      for (const auto& entry : known_device_metadata_) {
++        dawn::native::DeviceTick(entry.first.Get());
++      }
++    }
+     has_polling_work_ =
+         dawn::native::InstanceProcessEvents(dawn_instance_->Get());
+ 
+@@ -399,6 +423,25 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+       wgpu::TextureUsage internal_usage,
+       std::vector<wgpu::TextureFormat> view_formats);
+ 
++  // Begins Dawn access on an already produced representation.
++  std::unique_ptr<SharedImageRepresentationAndAccess> BeginAssociatedDawnAccess(
++      std::unique_ptr<DawnImageRepresentation> shared_image,
++      MailboxFlags flags,
++      wgpu::TextureUsage usage,
++      wgpu::TextureUsage internal_usage);
++
++  // Forced Doe: zero-copy when the device enabled Doe's interop (Linux: Vulkan
++  // OPAQUE_FD and SYNC_FD; macOS: IOSurface and MTLSharedEvent) and the backing
++  // exports its memory, else Skia staging.
++  std::unique_ptr<SharedImageRepresentationAndAccess> AssociateMailboxForDoe(
++      const Mailbox& mailbox,
++      MailboxFlags flags,
++      const wgpu::Device& device,
++      wgpu::BackendType backendType,
++      wgpu::TextureUsage usage,
++      wgpu::TextureUsage internal_usage,
++      std::vector<wgpu::TextureFormat> view_formats);
++
+   std::unique_ptr<SharedImageRepresentationAndAccess>
+   AssociateMailboxUsingSkiaFallback(
+       const Mailbox& mailbox,
+@@ -435,6 +478,9 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+   std::unique_ptr<DawnServiceMemoryTransferService> memory_transfer_service_;
+ 
+   webgpu::SafetyLevel safety_level_ = webgpu::SafetyLevel::kSafe;
++  bool use_doe_runtime_ =
++      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
++          switches::kUseWebGPURuntime) == "doe";
+   WebGPUAdapterName use_webgpu_adapter_ = WebGPUAdapterName::kDefault;
+   WebGPUPowerPreference use_webgpu_power_preference_ =
+       WebGPUPowerPreference::kNone;
+@@ -514,10 +560,7 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+       // Include list of formats this is tested to work with.
+       // See gpu/command_buffer/tests/webgpu_mailbox_unittest.cc
+       if (format != viz::SinglePlaneFormat::kBGRA_8888 &&
+-// TODO(crbug.com/40823053): Support "rgba8unorm" canvas context format on Apple
+-#if !BUILDFLAG(IS_APPLE)
+           format != viz::SinglePlaneFormat::kRGBA_8888 &&
+-#endif
+           format != viz::SinglePlaneFormat::kRGBA_F16) {
+         return nullptr;
+       }
+@@ -687,12 +730,18 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+         success = false;
+       }
+ 
++      // Staging memory uses the Dawn texture's declared format, which can
++      // differ from the backing SkImage's native channel order.
++      const SkImageInfo staging_info =
++          sk_image ? MakeWebGPUFallbackStagingInfo(
++                         sk_image->imageInfo(), representation_->format())
++                   : SkImageInfo();
+       // Read back the Skia image contents into the staging buffer.
+       DCHECK(dst_pointer);
+       if (shared_context_state_->gr_context()) {
+         if (success &&
+             !sk_image->readPixels(shared_context_state_->gr_context(),
+-                                  sk_image->imageInfo(), dst_pointer,
++                                  staging_info, dst_pointer,
+                                   bytes_per_row, 0, 0)) {
+           DLOG(ERROR) << "Failed to read from SkImage";
+           success = false;
+@@ -703,7 +752,7 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+         if (success && !GraphiteReadPixelsSync(
+                            shared_context_state_->graphite_shared_context(),
+                            shared_context_state_->gpu_main_graphite_recorder(),
+-                           sk_image.get(), sk_image->imageInfo(), dst_pointer,
++                           sk_image.get(), staging_info, dst_pointer,
+                            bytes_per_row, 0, 0)) {
+           DLOG(ERROR) << "Failed to read from SkImage";
+           success = false;
+@@ -867,7 +916,9 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+       }
+ 
+       WaitForSemaphores(std::move(begin_semaphores));
+-      surface->writePixels(SkPixmap(surface->imageInfo(), data, bytes_per_row),
++      const SkImageInfo staging_info = MakeWebGPUFallbackStagingInfo(
++          surface->imageInfo(), representation_->format());
++      surface->writePixels(SkPixmap(staging_info, data, bytes_per_row),
+                            /*x*/ 0, /*y*/ 0);
+ 
+       // It's ok to pass in empty GrFlushInfo here since SignalSemaphores()
+@@ -1207,8 +1258,61 @@ WebGPUDecoderImpl::WebGPUDecoderImpl(
+         std::forward<decltype(args)>(args)...);
+   };
+ 
++  const dawn::wire::FawnBatchOwnerCheck fawn_batch_owner_check =
++      use_doe_runtime_ ? +[](WGPUDevice device,
++                             dawn::wire::FawnBatchObjectKind kind,
++                             const void* resource) {
++        if (!parent_decoder || !parent_decoder->use_doe_runtime_) {
++          return false;
++        }
++        const auto& devices = parent_decoder->known_device_metadata_;
++        const auto found = devices.find(wgpu::Device(device));
++        if (found == devices.end() ||
++            found->second.backendType != wgpu::BackendType::WebGPU) {
++          return false;
++        }
++        void* handle = const_cast<void*>(resource);
++        switch (kind) {
++          case dawn::wire::FawnBatchObjectKind::Device:
++            return handle == device && dawn::native::FawnCanBatchDevice(device);
++          case dawn::wire::FawnBatchObjectKind::Buffer:
++            return dawn::native::FawnOwnsBatchResource(
++                device, static_cast<WGPUBuffer>(handle));
++          case dawn::wire::FawnBatchObjectKind::ComputePipeline:
++            return dawn::native::FawnOwnsBatchResource(
++                device, static_cast<WGPUComputePipeline>(handle));
++          case dawn::wire::FawnBatchObjectKind::BindGroup:
++            return dawn::native::FawnOwnsBatchResource(
++                device, static_cast<WGPUBindGroup>(handle));
++          case dawn::wire::FawnBatchObjectKind::Texture:
++            return dawn::native::FawnOwnsBatchResource(
++                device, static_cast<WGPUTexture>(handle));
++          case dawn::wire::FawnBatchObjectKind::QuerySet:
++            return dawn::native::FawnOwnsBatchResource(
++                device, static_cast<WGPUQuerySet>(handle));
++          case dawn::wire::FawnBatchObjectKind::RenderPipeline:
++            return dawn::native::FawnOwnsBatchResource(
++                device, static_cast<WGPURenderPipeline>(handle));
++          case dawn::wire::FawnBatchObjectKind::TextureView:
++            return dawn::native::FawnOwnsBatchResource(
++                device, static_cast<WGPUTextureView>(handle));
++          case dawn::wire::FawnBatchObjectKind::RenderBundle:
++            return dawn::native::FawnOwnsBatchResource(
++                device, static_cast<WGPURenderBundle>(handle));
++        }
++        return false;
++      } : nullptr;
+   wire_server_ = DawnWireServer::Create(
+-      wire_serializer_.get(), memory_transfer_service_.get(), wire_procs);
++      wire_serializer_.get(), memory_transfer_service_.get(), wire_procs,
++      fawn_batch_owner_check,
++#if BUILDFLAG(IS_MAC)
++      use_doe_runtime_ ? &dawn::native::FawnCloneMetalTextures : nullptr,
++      use_doe_runtime_ ? &dawn::native::FawnRestoreMetalTextures : nullptr
++#else
++      nullptr,
++      nullptr
++#endif
++  );
+ 
+   wire_server_->InjectInstance(dawn_instance_->Get(), {1, 0});
+ 
+@@ -1220,9 +1324,11 @@ WebGPUDecoderImpl::WebGPUDecoderImpl(
+   if (isolation_key_provider_ == nullptr) {
+     isolation_key_ = "";
+   }
++  ActiveWebGPUDecoders().push_back(this);
+ }
+ 
+ WebGPUDecoderImpl::~WebGPUDecoderImpl() {
++  std::erase(ActiveWebGPUDecoders(), this);
+   Destroy(false);
+ }
+ 
+@@ -1545,6 +1651,32 @@ WGPUFuture WebGPUDecoderImpl::RequestDeviceImpl(
+     }
+   }
+ 
++#if BUILDFLAG(IS_LINUX)
++  // Forced Doe imports ExternalVkImage canvas memory zero-copy only with all
++  // three interop features: OPAQUE_FD memory, the compositor's OPAQUE_FD
++  // semaphores and SYNC_FD release fences. A subset is not an admitted import.
++  if (use_doe_runtime_ &&
++      adapter_obj.HasFeature(wgpu::FeatureName::SharedTextureMemoryOpaqueFD) &&
++      adapter_obj.HasFeature(wgpu::FeatureName::SharedFenceSyncFD) &&
++      adapter_obj.HasFeature(
++          wgpu::FeatureName::SharedFenceVkSemaphoreOpaqueFD)) {
++    required_features.push_back(
++        wgpu::FeatureName::SharedTextureMemoryOpaqueFD);
++    required_features.push_back(wgpu::FeatureName::SharedFenceSyncFD);
++    required_features.push_back(
++        wgpu::FeatureName::SharedFenceVkSemaphoreOpaqueFD);
++  }
++#elif BUILDFLAG(IS_WIN)
++  if (use_doe_runtime_ &&
++      adapter_obj.HasFeature(
++          wgpu::FeatureName::SharedTextureMemoryDXGISharedHandle) &&
++      adapter_obj.HasFeature(wgpu::FeatureName::SharedFenceDXGISharedHandle)) {
++    required_features.push_back(
++        wgpu::FeatureName::SharedTextureMemoryDXGISharedHandle);
++    required_features.push_back(wgpu::FeatureName::SharedFenceDXGISharedHandle);
++  }
++#endif
++
+   // Require platform-specific SharedBufferMemory feature to support
+   // importing transfer buffer into Dawn as shared buffer memory in dawn
+   // wire.
+@@ -1666,10 +1798,15 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+     bool force_fallback,
+     wgpu::FeatureLevel feature_level,
+     bool webgpu_on_vk_gl_interop) const {
++  if (use_doe_runtime_ &&
++      (force_fallback || base::CommandLine::ForCurrentProcess()->HasSwitch(
++                             switches::kDisableWebGPUDoe))) {
++    return nullptr;
++  }
+   // The fallback adapter is SwiftShader, which is only allowed with
+   // --enable-unsafe-webgpu. Don't make Dawn load it otherwise.
+   const bool allow_fallback_adapter =
+-      safety_level_ == webgpu::SafetyLevel::kUnsafe;
++      !use_doe_runtime_ && safety_level_ == webgpu::SafetyLevel::kUnsafe;
+   if (force_fallback && !allow_fallback_adapter) {
+     return nullptr;
+   }
+@@ -1732,6 +1869,10 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+   dawn_adapter_toggles.disabledToggleCount =
+       require_adapter_disabled_toggles.size();
+   ChainStruct(adapter_options, &dawn_adapter_toggles);
++  wgpu::RequestAdapterWebGPUBackendOptions doe_backend_options;
++  if (use_doe_runtime_) {
++    ChainStruct(adapter_options, &doe_backend_options);
++  }
+ 
+ #if BUILDFLAG(IS_WIN)
+   // On Windows, query the LUID of ANGLE's adapter.
+@@ -1772,7 +1913,6 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+     adapter_options_get_gl_proc.display = EGL_NO_DISPLAY;
+   }
+ 
+-  ChainStruct(adapter_options, &adapter_options_get_gl_proc);
+ #endif
+ 
+   // Build a list of backend types we will search for, in order of preference.
+@@ -1793,9 +1933,13 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+ #elif BUILDFLAG(IS_APPLE)
+       backend_types = {wgpu::BackendType::Metal};
+ #elif BUILDFLAG(IS_LINUX)
+-      if (shared_context_state_->GrContextIsVulkan() ||
+-          webgpu_on_vk_gl_interop_ ||
+-          shared_context_state_->IsGraphiteDawnVulkan()) {
++      const auto route = use_doe_runtime_
++                             ? webgpu::LinuxWebGPURuntimeRoute::kForcedExternalDoe
++                             : webgpu::LinuxWebGPURuntimeRoute::kNativeDawn;
++      if (webgpu::SelectsLinuxDefaultVulkan(
++              route, shared_context_state_->GrContextIsVulkan(),
++              webgpu_on_vk_gl_interop_,
++              shared_context_state_->IsGraphiteDawnVulkan())) {
+         backend_types = {wgpu::BackendType::Vulkan};
+       } else {
+         // Deliberately disable compat on linux.
+@@ -1808,6 +1952,16 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+     }
+   }
+ 
++#if BUILDFLAG(USE_DAWN) && BUILDFLAG(DAWN_ENABLE_BACKEND_OPENGLES)
++  // GL loader callbacks belong only to a selected GL backend. They are not a
++  // requirement on an external Vulkan/Metal/D3D adapter, and cannot be passed
++  // through the external provider's core WebGPU descriptor contract.
++  if (!use_doe_runtime_ ||
++      std::ranges::contains(backend_types, wgpu::BackendType::OpenGLES)) {
++    ChainStruct(adapter_options, &adapter_options_get_gl_proc);
++  }
++#endif
++
+   // `CanUseAdapter` is a helper to determine if an adapter is not blocklisted,
+   // supports all required features, and matches the requested adapter options
+   // (some of which may be set by command-line flags).
+@@ -1817,7 +1971,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+     wgpu::AdapterInfo adapter_info = {};
+     adapter.GetInfo(&adapter_info);
+ 
+-    if (use_blocklist() && IsWebGPUAdapterBlocklisted(adapter).blocked) {
++    const auto denylist = IsWebGPUAdapterBlocklisted(adapter);
++    if (use_blocklist() && denylist.blocked) {
++      if (use_doe_runtime_) {
++        LOG(ERROR) << "profile_denylisted adapter_denylist_detail vendor_id="
++                   << adapter_info.vendorID
++                   << " device_id=" << adapter_info.deviceID << " backend_type="
++                   << static_cast<uint32_t>(adapter_info.backendType)
++                   << " adapter_type="
++                   << static_cast<uint32_t>(adapter_info.adapterType)
++                   << " blocklist_reason=" << denylist.reason;
++      }
+       return false;
+     }
+ 
+@@ -1859,7 +2023,7 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+     // SharedTextureMemory.
+     supports_external_textures = native_adapter.SupportsExternalImages();
+ #endif
+-    if (!(supports_external_textures || is_swiftshader)) {
++    if (!(supports_external_textures || is_swiftshader || use_doe_runtime_)) {
+       return false;
+     }
+ 
+@@ -1881,6 +2045,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+   // Enumerate adapters in order of the preferred backend type.
+   for (wgpu::BackendType backend_type : backend_types) {
+     adapter_options.backendType = backend_type;
++    if (use_doe_runtime_) {
++      LOG(INFO) << "runtime_outer_adapter_request: backend_type="
++                << static_cast<uint32_t>(backend_type)
++                << " feature_level=" << static_cast<uint32_t>(adapter_options.featureLevel)
++                << " power_preference=" << static_cast<uint32_t>(adapter_options.powerPreference)
++                << " force_fallback=" << adapter_options.forceFallbackAdapter
++                << " vulkan_context=" << (shared_context_state_->vk_context_provider() != nullptr)
++                << " gr_context_vulkan=" << shared_context_state_->GrContextIsVulkan()
++                << " vk_gl_interop=" << webgpu_on_vk_gl_interop_
++                << " graphite_vulkan=" << shared_context_state_->IsGraphiteDawnVulkan();
++    }
+     for (dawn::native::Adapter& native_adapter :
+          dawn_instance_->EnumerateAdapters(&adapter_options)) {
+       native_adapter.SetUseTieredLimits(tiered_adapter_limits_);
+@@ -2114,11 +2289,75 @@ WebGPUDecoderImpl::AssociateMailboxDawn(
+     wgpu::TextureUsage usage,
+     wgpu::TextureUsage internal_usage,
+     std::vector<wgpu::TextureFormat> view_formats) {
+-  std::unique_ptr<DawnImageRepresentation> shared_image =
++  return BeginAssociatedDawnAccess(
+       shared_image_representation_factory_->ProduceDawn(
+           mailbox, device, backendType, std::move(view_formats),
+-          shared_context_state_);
++          shared_context_state_),
++      flags, usage, internal_usage);
++}
+ 
++std::unique_ptr<WebGPUDecoderImpl::SharedImageRepresentationAndAccess>
++WebGPUDecoderImpl::AssociateMailboxForDoe(
++    const Mailbox& mailbox,
++    MailboxFlags flags,
++    const wgpu::Device& device,
++    wgpu::BackendType backendType,
++    wgpu::TextureUsage usage,
++    wgpu::TextureUsage internal_usage,
++    std::vector<wgpu::TextureFormat> view_formats) {
++  // The route is chosen before any import: an admitted device whose backing
++  // exports its memory never falls back after a failed import or access; that
++  // failure yields the error texture like any Dawn representation.
++  const char* reason = "interop_not_enabled";
++#if BUILDFLAG(IS_APPLE)
++  // macOS: Doe imports the canvas IOSurface directly and exchanges
++  // MTLSharedEvent fences with the backing. The backing admits only the packed
++  // 8-bit surfaces Doe imports and otherwise declines before any import.
++  const bool interop =
++      device.HasFeature(wgpu::FeatureName::SharedTextureMemoryIOSurface) &&
++      device.HasFeature(wgpu::FeatureName::SharedFenceMTLSharedEvent);
++  if (interop && ((usage | internal_usage) &
++                  wgpu::TextureUsage::StorageBinding)) {
++    // Doe's IOSurface textures admit copy, sampling and attachment usage only.
++    VLOG(1) << "runtime_canvas_route: skia_staging reason=storage_usage";
++    return AssociateMailboxUsingSkiaFallback(mailbox, flags, device, usage,
++                                             internal_usage,
++                                             std::move(view_formats));
++  }
++#elif BUILDFLAG(IS_WIN)
++  const bool interop =
++      backendType == wgpu::BackendType::D3D12 &&
++      device.HasFeature(wgpu::FeatureName::SharedTextureMemoryDXGISharedHandle) &&
++      device.HasFeature(wgpu::FeatureName::SharedFenceDXGISharedHandle);
++#else
++  const bool interop =
++      device.HasFeature(wgpu::FeatureName::SharedTextureMemoryOpaqueFD) &&
++      device.HasFeature(wgpu::FeatureName::SharedFenceSyncFD) &&
++      device.HasFeature(wgpu::FeatureName::SharedFenceVkSemaphoreOpaqueFD);
++#endif
++  if (interop) {
++    std::unique_ptr<DawnImageRepresentation> shared_image =
++        shared_image_representation_factory_->ProduceDawn(
++            mailbox, device, backendType, view_formats, shared_context_state_);
++    if (shared_image) {
++      VLOG(1) << "runtime_canvas_route: zero_copy";
++      return BeginAssociatedDawnAccess(std::move(shared_image), flags, usage,
++                                       internal_usage);
++    }
++    reason = "backing_not_exportable";
++  }
++  VLOG(1) << "runtime_canvas_route: skia_staging reason=" << reason;
++  return AssociateMailboxUsingSkiaFallback(mailbox, flags, device, usage,
++                                           internal_usage,
++                                           std::move(view_formats));
++}
++
++std::unique_ptr<WebGPUDecoderImpl::SharedImageRepresentationAndAccess>
++WebGPUDecoderImpl::BeginAssociatedDawnAccess(
++    std::unique_ptr<DawnImageRepresentation> shared_image,
++    MailboxFlags flags,
++    wgpu::TextureUsage usage,
++    wgpu::TextureUsage internal_usage) {
+   if (!ValidateAssociateMailboxAndSetSharedImageClearState(
+           shared_image.get(), flags, usage, internal_usage)) {
+     return nullptr;
+@@ -2164,6 +2403,14 @@ WebGPUDecoderImpl::AssociateMailboxUsingSkiaFallback(
+       shared_image_representation_factory_->ProduceSkia(
+           mailbox, shared_context_state_.get());
+ 
++  if (use_doe_runtime_) {
++    VLOG(1) << "runtime_skia_fallback_mailbox: present=" << !!shared_image
++            << " format="
++            << (shared_image ? shared_image->format().ToString() : "<none>")
++            << " usage=" << static_cast<uint64_t>(usage)
++            << " internal_usage=" << static_cast<uint64_t>(internal_usage)
++            << " cleared=" << (shared_image && shared_image->IsCleared());
++  }
+   if (!ValidateAssociateMailboxAndSetSharedImageClearState(
+           shared_image.get(), flags, usage, internal_usage)) {
+     return nullptr;
+@@ -2249,6 +2496,10 @@ error::Error WebGPUDecoderImpl::HandleAssociateMailboxImmediate(
+   if (it->second.adapterType == wgpu::AdapterType::CPU) {
+     representation_and_access = AssociateMailboxUsingSkiaFallback(
+         mailbox, flags, device, usage, internal_usage, std::move(view_formats));
++  } else if (use_doe_runtime_) {
++    representation_and_access = AssociateMailboxForDoe(
++        mailbox, flags, device, it->second.backendType, usage, internal_usage,
++        std::move(view_formats));
+   } else {
+     representation_and_access =
+         AssociateMailboxDawn(mailbox, flags, device, it->second.backendType,
+@@ -2348,6 +2599,10 @@ WebGPUDecoderImpl::AssociateMailboxDawnBuffer(const Mailbox& mailbox,
+                                               const wgpu::Device& device,
+                                               wgpu::BackendType backendType,
+                                               wgpu::BufferUsage usage) {
++  if (use_doe_runtime_) {
++    LOG(ERROR) << "doe_shared_buffer_unsupported";
++    return nullptr;
++  }
+   std::unique_ptr<DawnBufferRepresentation> shared_buffer =
+       shared_image_representation_factory_->ProduceDawnBuffer(
+           mailbox, device, backendType, shared_context_state_);
+@@ -2617,5 +2872,33 @@ error::Error WebGPUDecoderImpl::HandleSetWebGPUExecutionContextToken(
+   return error::kNoError;
+ }
+ 
++bool FawnLateAttachTextureCheckpoint(uint32_t operation,
++                                     uint32_t token,
++                                     uint32_t* out_texture_count,
++                                     std::string* out_message) {
++  auto& decoders = ActiveWebGPUDecoders();
++  std::string last_message = "No active WebGPU context found in GPU process.";
++  for (auto it = decoders.rbegin(); it != decoders.rend(); ++it) {
++    auto res = (*it)->FawnLateAttach(operation, token);
++    if (res.ok) {
++      if (out_texture_count) {
++        *out_texture_count = res.textureCount;
++      }
++      if (out_message) {
++        *out_message = std::move(res.message);
++      }
++      return true;
++    }
++    last_message = std::move(res.message);
++  }
++  if (out_texture_count) {
++    *out_texture_count = 0;
++  }
++  if (out_message) {
++    *out_message = std::move(last_message);
++  }
++  return false;
++}
++
+ }  // namespace webgpu
+ }  // namespace gpu
+diff --git a/services/viz/privileged/mojom/gl/gpu_service.mojom b/services/viz/privileged/mojom/gl/gpu_service.mojom
+index 3fcfa9ac4b..4594f0beb6 100644
+--- a/services/viz/privileged/mojom/gl/gpu_service.mojom
++++ b/services/viz/privileged/mojom/gl/gpu_service.mojom
+@@ -220,6 +220,10 @@ interface GpuService {
+   // Requests Dawn Info for about:gpu.
+   GetDawnInfo(bool collect_metrics) => (array<string> dawn_info_list);
+ 
++  // Browser-owned late-attach WebGPU texture checkpoint (capture/restore/release).
++  FawnLateAttachTextureCheckpoint(uint32 operation, uint32 token)
++      => (bool ok, uint32 texture_count, string message);
++
+   Crash();
+ 
+   Hang();
+diff --git a/third_party/blink/public/devtools_protocol/domains/Browser.pdl b/third_party/blink/public/devtools_protocol/domains/Browser.pdl
+index 142bd94887..058c73f0d1 100644
+--- a/third_party/blink/public/devtools_protocol/domains/Browser.pdl
++++ b/third_party/blink/public/devtools_protocol/domains/Browser.pdl
+@@ -204,6 +204,16 @@ domain Browser
+   # Crashes GPU process.
+   experimental command crashGpuProcess
+ 
++  # Browser-owned late-attach WebGPU texture checkpoint (capture/restore/release).
++  experimental command fawnLateAttachCheckpoint
++    parameters
++      integer operation
++      integer token
++    returns
++      boolean ok
++      integer textureCount
++      string message
++
+   # Returns version information.
+   command getVersion
+     returns

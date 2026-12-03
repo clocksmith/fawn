@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Unmodified WebGPU Wave Simulation (No Fawn API, No Copy Flags)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b0e14;
+      color: #e6edf3;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 440px 360px;
+      gap: 24px;
+      align-items: start;
+      background: #111622;
+      border: 1px solid #263043;
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .canvas-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    canvas {
+      width: 440px;
+      height: 440px;
+      image-rendering: pixelated;
+      border-radius: 8px;
+      border: 1px solid #2d3b55;
+      background: #06080d;
+    }
+    .badge-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .badge {
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: #1a2234;
+      border: 1px solid #2d3b55;
+      color: #9fb3c8;
+    }
+    .badge.warn { color: #f7b955; border-color: #5a4320; }
+    .panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    h1 {
+      font-size: 16px;
+      font-weight: 700;
+      color: #7ee787;
+      letter-spacing: 0.02em;
+    }
+    .sub {
+      font-size: 12px;
+      color: #8b9bb4;
+      line-height: 1.45;
+    }
+    .phase {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #172033;
+      border-left: 4px solid #58a6ff;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .phase.drift { border-left-color: #f85149; color: #ffa198; }
+    .phase.restore { border-left-color: #3fb950; color: #7ee787; }
+    .log {
+      font-size: 11.5px;
+      line-height: 1.55;
+      background: #0a0d14;
+      border: 1px solid #222c40;
+      border-radius: 8px;
+      padding: 10px 12px;
+      min-height: 270px;
+      white-space: pre;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <div class="canvas-wrap">
+      <canvas id="simCanvas" width="64" height="64"></canvas>
+      <div class="badge-row">
+        <span class="badge">Standard WebGPU Only</span>
+        <span class="badge warn">COPY_SRC=0 · COPY_DST=0</span>
+        <span class="badge" id="apiBadge">Page Fawn API: false</span>
+      </div>
+    </div>
+    <div class="panel">
+      <h1>Unmodified WebGPU Wave Field</h1>
+      <div class="sub">
+        128x128 r32uint cyclic wave texture created with TEXTURE_BINDING | STORAGE_BINDING only.
+        Zero page Fawn calls. Zero preload recorder.
+      </div>
+      <div id="phaseBox" class="phase">Booting WebGPU...</div>
+      <div id="hashLog" class="log">Waiting for GPU seed...</div>
+    </div>
+  </div>
+
+  <script type="module">
+    // 100% standard W3C WebGPU page.
+    // Zero Fawn APIs, zero preload recorder, zero COPY_SRC/COPY_DST flags on the live texture.
+    const WIDTH = 64;
+    const HEIGHT = 64;
+    const PIXELS = WIDTH * HEIGHT;
+    const STATES = 16;
+
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+    const imgData = ctx.createImageData(WIDTH, HEIGHT);
+    const phaseBox = document.getElementById('phaseBox');
+    const hashLog = document.getElementById('hashLog');
+    const apiBadge = document.getElementById('apiBadge');
+
+    // High-contrast projector palette for 16 cyclic wave states.
+    const PALETTE = [
+      [10, 14, 24],    [15, 32, 68],    [20, 62, 118],   [24, 108, 168],
+      [28, 162, 208],  [56, 214, 224],  [124, 244, 212], [210, 255, 192],
+      [255, 232, 118], [255, 176, 66],  [248, 114, 58],  [226, 62, 87],
+      [182, 38, 112],  [126, 30, 122],  [72, 24, 96],    [30, 18, 56],
+    ];
+
+    function paintState(u32) {
+      const dst = imgData.data;
+      for (let i = 0; i < PIXELS; i++) {
+        const rgb = PALETTE[u32[i] & 15];
+        const o = i * 4;
+        dst[o] = rgb[0];
+        dst[o + 1] = rgb[1];
+        dst[o + 2] = rgb[2];
+        dst[o + 3] = 255;
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function fnv1a64Hex(u32) {
+      let hash = 0xcbf29ce484222325n;
+      const prime = 0x100000001b3n;
+      const mask = 0xffffffffffffffffn;
+      const bytes = new Uint8Array(u32.buffer, u32.byteOffset, u32.byteLength);
+      for (let i = 0; i < bytes.length; i++) {
+        hash ^= BigInt(bytes[i]);
+        hash = (hash * prime) & mask;
+      }
+      return '0x' + hash.toString(16).padStart(16, '0');
+    }
+
+    const logLines = [];
+    function appendLog(line) {
+      logLines.push(line);
+      if (logLines.length > 16) logLines.shift();
+      hashLog.textContent = logLines.join('\n');
+    }
+
+    async function boot() {
+      if (!navigator.gpu) throw new Error('navigator.gpu unavailable');
+      const adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) throw new Error('requestAdapter returned null');
+      const device = await adapter.requestDevice();
+      const queue = device.queue;
+
+      // Live simulation texture created WITHOUT COPY_SRC or COPY_DST.
+      const liveUsage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING;
+      const liveTex = device.createTexture({
+        label: 'unmodified-live-wave-texture',
+        size: [WIDTH, HEIGHT, 1],
+        format: 'r32uint',
+        usage: liveUsage,
+      });
+
+      const scratchBuf = device.createBuffer({
+        size: PIXELS * 4,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
+      });
+      const readbackBuf = device.createBuffer({
+        size: PIXELS * 4,
+        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+      });
+      const uniformBuf = device.createBuffer({
+        size: 16,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      });
+
+      const writeModule = device.createShaderModule({
+        code: `
+          struct Params { stepIndex: u32, width: u32, height: u32, _pad: u32 };
+          @group(0) @binding(0) var<uniform> params: Params;
+          @group(0) @binding(1) var liveOut: texture_storage_2d<r32uint, write>;
+          @group(0) @binding(2) var<storage, read_write> scratch: array<u32>;
+
+          @compute @workgroup_size(8, 8)
+          fn seed(@builtin(global_invocation_id) gid: vec3<u32>) {
+            if (gid.x >= params.width || gid.y >= params.height) { return; }
+            let idx = gid.y * params.width + gid.x;
+            let ring = (((gid.x * gid.x + gid.y * gid.y) >> 4u) + (gid.x >> 2u) + (gid.y >> 2u)) & 15u;
+            let v = ((idx * 2654435761u) & 0xfffffff0u) | ring;
+            textureStore(liveOut, vec2<i32>(i32(gid.x), i32(gid.y)), vec4<u32>(v, 0u, 0u, 0u));
+          }
+
+          @compute @workgroup_size(8, 8)
+          fn writeBack(@builtin(global_invocation_id) gid: vec3<u32>) {
+            if (gid.x >= params.width || gid.y >= params.height) { return; }
+            let idx = gid.y * params.width + gid.x;
+            textureStore(liveOut, vec2<i32>(i32(gid.x), i32(gid.y)), vec4<u32>(scratch[idx], 0u, 0u, 0u));
+          }
+        `,
+      });
+
+      const readModule = device.createShaderModule({
+        code: `
+          struct Params { stepIndex: u32, width: u32, height: u32, _pad: u32 };
+          @group(0) @binding(0) var<uniform> params: Params;
+          @group(0) @binding(1) var liveIn: texture_2d<u32>;
+          @group(0) @binding(2) var<storage, read_write> scratch: array<u32>;
+
+          @compute @workgroup_size(8, 8)
+          fn readOnly(@builtin(global_invocation_id) gid: vec3<u32>) {
+            if (gid.x >= params.width || gid.y >= params.height) { return; }
+            let idx = gid.y * params.width + gid.x;
+            scratch[idx] = textureLoad(liveIn, vec2<i32>(i32(gid.x), i32(gid.y)), 0).x;
+          }
+
+          @compute @workgroup_size(8, 8)
+          fn advance(@builtin(global_invocation_id) gid: vec3<u32>) {
+            if (gid.x >= params.width || gid.y >= params.height) { return; }
+            let idx = gid.y * params.width + gid.x;
+            let cur = textureLoad(liveIn, vec2<i32>(i32(gid.x), i32(gid.y)), 0).x;
+            let left = textureLoad(liveIn, vec2<i32>(i32((gid.x + params.width - 1u) % params.width), i32(gid.y)), 0).x;
+            let up = textureLoad(liveIn, vec2<i32>(i32(gid.x), i32((gid.y + params.height - 1u) % params.height)), 0).x;
+            let nextColor = (((cur & 15u) + 1u) + (((left & 15u) + (up & 15u)) >> 4u)) & 15u;
+            let mixed = ((cur * 1664525u + 1013904223u) ^ (left >> 3u) ^ (up << 5u)) + params.stepIndex * 7919u + idx;
+            scratch[idx] = (mixed & 0xfffffff0u) | nextColor;
+          }
+        `,
+      });
+
+      const seedPipe = device.createComputePipeline({ layout: 'auto', compute: { module: writeModule, entryPoint: 'seed' } });
+      const writePipe = device.createComputePipeline({ layout: 'auto', compute: { module: writeModule, entryPoint: 'writeBack' } });
+      const readPipe = device.createComputePipeline({ layout: 'auto', compute: { module: readModule, entryPoint: 'readOnly' } });
+      const advPipe = device.createComputePipeline({ layout: 'auto', compute: { module: readModule, entryPoint: 'advance' } });
+
+      const liveView = liveTex.createView();
+      const seedBG = device.createBindGroup({
+        layout: seedPipe.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer: uniformBuf } }, { binding: 1, resource: liveView }],
+      });
+      const writeBG = device.createBindGroup({
+        layout: writePipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: uniformBuf } },
+          { binding: 1, resource: liveView },
+          { binding: 2, resource: { buffer: scratchBuf } },
+        ],
+      });
+      const readBG = device.createBindGroup({
+        layout: readPipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: uniformBuf } },
+          { binding: 1, resource: liveView },
+          { binding: 2, resource: { buffer: scratchBuf } },
+        ],
+      });
+      const advBG = device.createBindGroup({
+        layout: advPipe.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: uniformBuf } },
+          { binding: 1, resource: liveView },
+          { binding: 2, resource: { buffer: scratchBuf } },
+        ],
+      });
+
+      async function hash() {
+        queue.writeBuffer(uniformBuf, 0, new Uint32Array([0, WIDTH, HEIGHT, 0]));
+        const enc = device.createCommandEncoder();
+        const pass = enc.beginComputePass();
+        pass.setPipeline(readPipe);
+        pass.setBindGroup(0, readBG);
+        pass.dispatchWorkgroups(WIDTH / 8, HEIGHT / 8);
+        pass.end();
+        enc.copyBufferToBuffer(scratchBuf, 0, readbackBuf, 0, PIXELS * 4);
+        queue.submit([enc.finish()]);
+        await readbackBuf.mapAsync(GPUMapMode.READ);
+        const data = new Uint32Array(readbackBuf.getMappedRange().slice(0));
+        readbackBuf.unmap();
+        paintState(data);
+        return fnv1a64Hex(data);
+      }
+
+      async function step(stepIdx, label = '') {
+        queue.writeBuffer(uniformBuf, 0, new Uint32Array([stepIdx, WIDTH, HEIGHT, 0]));
+        const enc = device.createCommandEncoder();
+        {
+          const pass = enc.beginComputePass();
+          pass.setPipeline(advPipe);
+          pass.setBindGroup(0, advBG);
+          pass.dispatchWorkgroups(WIDTH / 8, HEIGHT / 8);
+          pass.end();
+        }
+        {
+          const pass = enc.beginComputePass();
+          pass.setPipeline(writePipe);
+          pass.setBindGroup(0, writeBG);
+          pass.dispatchWorkgroups(WIDTH / 8, HEIGHT / 8);
+          pass.end();
+        }
+        enc.copyBufferToBuffer(scratchBuf, 0, readbackBuf, 0, PIXELS * 4);
+        queue.submit([enc.finish()]);
+        await readbackBuf.mapAsync(GPUMapMode.READ);
+        const data = new Uint32Array(readbackBuf.getMappedRange().slice(0));
+        readbackBuf.unmap();
+        paintState(data);
+        const h = fnv1a64Hex(data);
+        if (label) appendLog(`${label} [${stepIdx}] ${h}`);
+        return h;
+      }
+
+      function setPhase(text, cls = '') {
+        phaseBox.textContent = text;
+        phaseBox.className = 'phase' + (cls ? ' ' + cls : '');
+      }
+
+      // Seed initial wave field on the GPU and wait for completed queue boundary.
+      queue.writeBuffer(uniformBuf, 0, new Uint32Array([0, WIDTH, HEIGHT, 0]));
+      {
+        const enc = device.createCommandEncoder();
+        const pass = enc.beginComputePass();
+        pass.setPipeline(seedPipe);
+        pass.setBindGroup(0, seedBG);
+        pass.dispatchWorkgroups(WIDTH / 8, HEIGHT / 8);
+        pass.end();
+        queue.submit([enc.finish()]);
+      }
+      await queue.onSubmittedWorkDone();
+      const seedHash = await hash();
+      const hasPageFawnApi = typeof queue.fawnTextureCheckpoint === 'function';
+      apiBadge.textContent = `Page Fawn API: ${hasPageFawnApi}`;
+      setPhase('SEEDED — Ready for external late attach');
+      appendLog(`SEED     ${seedHash}`);
+
+      window.__sim = {
+        seedHash,
+        liveTextureUsage: liveUsage,
+        hasPageFawnApi,
+        adapterInfo: adapter.info ? {
+          vendor: adapter.info.vendor,
+          architecture: adapter.info.architecture,
+        } : null,
+        hash,
+        step,
+        setPhase,
+        waitIdle: () => queue.onSubmittedWorkDone(),
+      };
+    }
+
+    boot().catch((err) => {
+      window.__simError = String(err?.stack || err);
+      phaseBox.textContent = 'ERROR: ' + window.__simError;
+      phaseBox.className = 'phase drift';
+    });
+  </script>
+</body>
+</html>

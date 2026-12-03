@@ -1,0 +1,1828 @@
+diff --git a/generator/templates/dawn/wire/server/ServerBase.h b/generator/templates/dawn/wire/server/ServerBase.h
+index d895b3ca6..a63d6df68 100644
+--- a/generator/templates/dawn/wire/server/ServerBase.h
++++ b/generator/templates/dawn/wire/server/ServerBase.h
+@@ -114,6 +114,9 @@ namespace dawn::wire::server {
+         std::vector<WGPUDevice> GetAllDeviceHandles() const {
+             return std::get<KnownObjects<WGPUDevice>>(mKnown).GetAllHandles();
+         }
++        std::vector<WGPUTexture> GetAllTextureHandles() const {
++            return std::get<KnownObjects<WGPUTexture>>(mKnown).GetAllHandles();
++        }
+         std::vector<WGPUInstance> GetAllInstanceHandles() const {
+             return std::get<KnownObjects<WGPUInstance>>(mKnown).GetAllHandles();
+         }
+diff --git a/include/dawn/native/DawnNative.h b/include/dawn/native/DawnNative.h
+index 3b12d481a..32a8d9e67 100644
+--- a/include/dawn/native/DawnNative.h
++++ b/include/dawn/native/DawnNative.h
+@@ -117,6 +117,8 @@ struct DAWN_NATIVE_EXPORT DawnInstanceDescriptor : wgpu::ChainedStruct {
+     DawnInstanceDescriptor();
+     std::span<std::string_view> additionalRuntimeSearchPaths;
+     dawn::platform::Platform* platform = nullptr;
++    std::string_view webgpuExternalRuntimeLibraryPath;
++    bool webgpuExternalRuntimeRequired = false;
+ 
+     BackendValidationLevel backendValidationLevel = BackendValidationLevel::Disabled;
+     bool beginCaptureOnStartup = false;
+@@ -219,6 +221,22 @@ DAWN_NATIVE_EXPORT std::vector<const char*> GetTogglesUsed(WGPUDevice device);
+ DAWN_NATIVE_EXPORT size_t GetLazyClearCountForTesting(WGPUDevice device);
+ 
+ //  Query if texture has been initialized
++// The caller holds the live, idle same-device input textures at a completed
++// outer queue boundary. The arrays must be disjoint. On success the outputs
++// own one outer Dawn texture reference each. Wait for the outer queue before
++// publishing or using them. Refusal leaves every output untouched.
++DAWN_NATIVE_EXPORT bool FawnCloneMetalTextures(WGPUDevice device,
++                                               size_t count,
++                                               const WGPUTexture* sources,
++                                               WGPUTexture* clones);
++// Restores captured outer Dawn textures in place into live same-device textures
++// without requiring CopySrc or CopyDst usage flags. On refusal every destination
++// is untouched and outer queue/initialization state is unchanged.
++DAWN_NATIVE_EXPORT bool FawnRestoreMetalTextures(WGPUDevice device,
++                                                 size_t count,
++                                                 const WGPUTexture* sources,
++                                                 const WGPUTexture* destinations);
++
+ DAWN_NATIVE_EXPORT bool IsTextureSubresourceInitialized(
+     WGPUTexture texture,
+     uint32_t baseMipLevel,
+@@ -283,6 +301,17 @@ DAWN_NATIVE_EXPORT bool CheckIsErrorForTesting(void* objectHandle);
+ 
+ DAWN_NATIVE_EXPORT std::string GetObjectLabelForTesting(void* objectHandle);
+ 
++DAWN_NATIVE_EXPORT bool FawnCanBatchDevice(WGPUDevice device);
++// These accept typed native handles returned from an embedder's own Wire server.
++DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUBuffer buffer);
++DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUComputePipeline pipeline);
++DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUBindGroup group);
++DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUTexture texture);
++DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUQuerySet querySet);
++DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPURenderPipeline pipeline);
++DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPUTextureView view);
++DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPURenderBundle bundle);
++
+ DAWN_NATIVE_EXPORT uint64_t GetAllocatedSizeForTesting(WGPUBuffer buffer);
+ 
+ DAWN_NATIVE_EXPORT std::vector<const ToggleInfo*> AllToggleInfos();
+diff --git a/include/dawn/wire/WireServer.h b/include/dawn/wire/WireServer.h
+index 2a2209f32..40cb981bb 100644
+--- a/include/dawn/wire/WireServer.h
++++ b/include/dawn/wire/WireServer.h
+@@ -32,6 +32,7 @@
+ #include <limits>
+ #include <memory>
+ #include <span>
++#include <string>
+ 
+ #include "dawn/wire/Wire.h"
+ 
+@@ -44,11 +45,38 @@ class Server;
+ class MemoryTransferService;
+ }  // namespace server
+ 
++// Fawn batching stays disabled unless its embedder supplies an ownership check.
++using FawnBatchOwnerCheck = bool (*)(WGPUDevice, FawnBatchObjectKind, const void*);
++// Receives validated outer Dawn textures and returns one owned outer texture
++// per slot, or leaves all outputs untouched on refusal. Accounts for its native
++// clone submission on the outer Dawn queue before returning true.
++using FawnTextureClone = bool (*)(WGPUDevice,
++                                  size_t,
++                                  const WGPUTexture* sources,
++                                  WGPUTexture* clones);
++// Restores captured outer Dawn textures in place into live same-device textures
++// without requiring CopySrc or CopyDst usage flags. Accounts for its native
++// restore submission and subresource initialization on the outer Dawn queue
++// only after a successful restore; leaves destinations untouched on refusal.
++using FawnTextureRestore = bool (*)(WGPUDevice,
++                                    size_t,
++                                    const WGPUTexture* sources,
++                                    const WGPUTexture* destinations);
++
+ struct DAWN_WIRE_EXPORT WireServerDescriptor {
+     const DawnProcTable* procs = nullptr;
+     CommandSerializer* serializer = nullptr;
+     server::MemoryTransferService* memoryTransferService = nullptr;
+     bool useSpontaneousCallbacks = false;
++    FawnBatchOwnerCheck fawnBatchOwnerCheck = nullptr;
++    FawnTextureClone fawnTextureClone = nullptr;
++    FawnTextureRestore fawnTextureRestore = nullptr;
++};
++
++struct DAWN_WIRE_EXPORT FawnLateAttachResult {
++    bool ok = false;
++    uint32_t textureCount = 0;
++    std::string message;
+ };
+ 
+ class DAWN_WIRE_EXPORT WireServer : public CommandHandler {
+@@ -77,6 +105,10 @@ class DAWN_WIRE_EXPORT WireServer : public CommandHandler {
+     // them periodically to ensure progress on asynchronous work is made.
+     bool IsDeviceKnown(WGPUDevice device) const;
+ 
++    // Browser-owned mid-session late attach: enumerates live eligible textures
++    // on the active Doe GPUDevice without page cooperation or copy flags.
++    FawnLateAttachResult FawnLateAttachTextureCheckpoint(uint32_t op, uint32_t token);
++
+     server::Server* GetImplForTesting();
+ 
+   private:
+diff --git a/src/dawn/native/DawnNative.cpp b/src/dawn/native/DawnNative.cpp
+index 2314ae3d6..8ca064753 100644
+--- a/src/dawn/native/DawnNative.cpp
++++ b/src/dawn/native/DawnNative.cpp
+@@ -32,16 +32,26 @@
+ 
+ #include "dawn/platform/DawnPlatform.h"
+ #include "src/dawn/native/Adapter.h"
++#include "src/dawn/native/BindGroup.h"
+ #include "src/dawn/native/BindGroupLayout.h"
+ #include "src/dawn/native/Buffer.h"
++#include "src/dawn/native/ComputePipeline.h"
+ #include "src/dawn/native/Device.h"
+ #include "src/dawn/native/Instance.h"
++#include "src/dawn/native/QuerySet.h"
++#include "src/dawn/native/RenderBundle.h"
++#include "src/dawn/native/RenderPipeline.h"
+ #include "src/dawn/native/Texture.h"
+ #include "src/utils/log.h"
+ #include "tint/tint.h"
+ 
+ // Contains the entry-points into dawn_native
+ 
++#if defined(DAWN_ENABLE_BACKEND_WEBGPU)
++#include "src/dawn/native/webgpu/DeviceWGPU.h"
++#include "src/dawn/native/webgpu/TextureWGPU.h"
++#endif
++
+ namespace dawn::native {
+ 
+ const char MemoryDump::kNameSize[] = "size";
+@@ -208,6 +218,46 @@ size_t GetLazyClearCountForTesting(WGPUDevice device) {
+     return FromAPI(device)->GetLazyClearCountForTesting();
+ }
+ 
++bool FawnCloneMetalTextures(WGPUDevice handle,
++                            size_t count,
++                            const WGPUTexture* sources,
++                            WGPUTexture* clones) {
++#if defined(DAWN_ENABLE_BACKEND_WEBGPU)
++    auto* device = FromAPI(handle);
++    if (!device || device->GetPhysicalDevice()->GetBackendType() != wgpu::BackendType::WebGPU) {
++        return false;
++    }
++    return webgpu::Texture::CloneMetalCheckpointTextures(
++        webgpu::ToBackend(device), count, sources, clones);
++#else
++    (void)handle;
++    (void)count;
++    (void)sources;
++    (void)clones;
++    return false;
++#endif
++}
++
++bool FawnRestoreMetalTextures(WGPUDevice handle,
++                              size_t count,
++                              const WGPUTexture* sources,
++                              const WGPUTexture* destinations) {
++#if defined(DAWN_ENABLE_BACKEND_WEBGPU)
++    auto* device = FromAPI(handle);
++    if (!device || device->GetPhysicalDevice()->GetBackendType() != wgpu::BackendType::WebGPU) {
++        return false;
++    }
++    return webgpu::Texture::RestoreMetalCheckpointTextures(
++        webgpu::ToBackend(device), count, sources, destinations);
++#else
++    (void)handle;
++    (void)count;
++    (void)sources;
++    (void)destinations;
++    return false;
++#endif
++}
++
+ bool IsTextureSubresourceInitialized(WGPUTexture texture,
+                                      uint32_t baseMipLevel,
+                                      uint32_t levelCount,
+@@ -253,6 +303,54 @@ bool CheckIsErrorForTesting(void* objectHandle) {
+     return reinterpret_cast<ErrorMonad*>(objectHandle)->IsError();
+ }
+ 
++bool FawnCanBatchDevice(WGPUDevice handle) {
++    auto* device = FromAPI(handle);
++    return device && device->GetState() == DeviceBase::State::Alive;
++}
++
++namespace {
++bool FawnOwnsNativeBatchResource(WGPUDevice handle, const ApiObjectBase* resource) {
++    auto* device = FromAPI(handle);
++    return FawnCanBatchDevice(handle) && resource &&
++           resource->GetDevice() == device && !resource->IsError();
++}
++}  // namespace
++
++bool FawnOwnsBatchResource(WGPUDevice device, WGPUBuffer handle) {
++    auto* buffer = FromAPI(handle);
++    return FawnOwnsNativeBatchResource(device, buffer) && !buffer->IsDestroyed();
++}
++
++bool FawnOwnsBatchResource(WGPUDevice device, WGPUComputePipeline handle) {
++    return FawnOwnsNativeBatchResource(device, FromAPI(handle));
++}
++
++bool FawnOwnsBatchResource(WGPUDevice device, WGPUBindGroup handle) {
++    return FawnOwnsNativeBatchResource(device, FromAPI(handle));
++}
++
++bool FawnOwnsBatchResource(WGPUDevice device, WGPUTexture handle) {
++    auto* texture = FromAPI(handle);
++    return FawnOwnsNativeBatchResource(device, texture) && !texture->IsDestroyed();
++}
++
++bool FawnOwnsBatchResource(WGPUDevice device, WGPUQuerySet handle) {
++    return FawnOwnsNativeBatchResource(device, FromAPI(handle));
++}
++
++bool FawnOwnsBatchResource(WGPUDevice device, WGPURenderPipeline handle) {
++    return FawnOwnsNativeBatchResource(device, FromAPI(handle));
++}
++
++bool FawnOwnsBatchResource(WGPUDevice device, WGPUTextureView handle) {
++    auto* view = FromAPI(handle);
++    return FawnOwnsNativeBatchResource(device, view) && !view->GetTexture()->IsDestroyed();
++}
++
++bool FawnOwnsBatchResource(WGPUDevice device, WGPURenderBundle handle) {
++    return FawnOwnsNativeBatchResource(device, FromAPI(handle));
++}
++
+ std::string GetObjectLabelForTesting(void* objectHandle) {
+     ApiObjectBase* object = reinterpret_cast<ApiObjectBase*>(objectHandle);
+     return object->GetLabel();
+diff --git a/src/dawn/native/webgpu/BackendWGPU.cpp b/src/dawn/native/webgpu/BackendWGPU.cpp
+index 665dea721..c5ca7c0f1 100644
+--- a/src/dawn/native/webgpu/BackendWGPU.cpp
++++ b/src/dawn/native/webgpu/BackendWGPU.cpp
+@@ -27,21 +27,36 @@
+ 
+ #include "src/dawn/native/webgpu/BackendWGPU.h"
+ 
++#include "src/dawn/native/webgpu/FawnMetalSnapshotABI.h"
++
++#include <cstring>
++#include <type_traits>
++
+ #include "dawn/dawn_proc_table.h"
++#include "src/dawn/common/StringViewUtils.h"
++#include "src/utils/log.h"
+ #include "src/dawn/native/Instance.h"
++#include "src/dawn/native/webgpu/InnerRuntimeDescriptor.h"
+ #include "src/dawn/native/webgpu/PhysicalDeviceWGPU.h"
+ 
+ namespace dawn::native::webgpu {
+ 
+ Backend::Backend(InstanceBase* instance, wgpu::BackendType backendType)
+     : BackendConnection(instance, backendType) {
+-    mDawnProcs = dawn::native::GetProcs();
++    if (instance->IsWebGPUExternalRuntimeRequired()) {
++        if (!LoadDoeWireProcTable()) {
++            return;
++        }
++    } else {
++        mDawnProcs = dawn::native::GetProcs();
++    }
+ 
+     // Enable all instance features and limits.
+     WGPUInstanceDescriptor instanceDesc = WGPU_INSTANCE_DESCRIPTOR_INIT;
+ 
+     WGPUDawnTogglesDescriptor toggleDescriptor = WGPU_DAWN_TOGGLES_DESCRIPTOR_INIT;
+-    instanceDesc.nextInChain = &toggleDescriptor.chain;
++    instanceDesc.nextInChain = InnerRuntimeDescriptorChain(
++        &toggleDescriptor, &toggleDescriptor.chain, instance->IsWebGPUExternalRuntimeRequired());
+ 
+     auto toggles = instance->GetTogglesState();
+     auto enabledTogglesName = toggles.GetEnabledToggleNames();
+@@ -61,10 +76,515 @@ Backend::Backend(InstanceBase* instance, wgpu::BackendType backendType)
+     instanceDesc.requiredLimits = &limits;
+ 
+     mInnerInstance = mDawnProcs.createInstance(&instanceDesc);
++    if (!mInnerInstance) {
++        dawn::ErrorLog() << "runtime_initialization_failed: wgpuCreateInstance returned null";
++    }
+ 
++    if (instance->IsWebGPUExternalRuntimeRequired()) {
++        dawn::InfoLog() << "runtime_instance_result: created=" << (mInnerInstance != nullptr)
++                        << " required_feature_count=" << instanceDesc.requiredFeatureCount
++                        << " timed_wait_max_count=" << limits.timedWaitAnyMaxCount;
++    }
+     mDawnProcs.supportedInstanceFeaturesFreeMembers(features);
+ }
+ 
++bool Backend::LoadDoeWireProcTable() {
++    const auto& path = GetInstance()->GetWebGPUExternalRuntimeLibraryPath();
++    std::string error;
++    if (path.empty() || !mExternalRuntimeLib.Open(path, &error)) {
++        dawn::ErrorLog() << "runtime_artifact_load_failed: " << path << ": " << error;
++        return false;
++    }
++    mExternalCacheDisableProc = reinterpret_cast<DisablePersistentCacheProc>(
++        mExternalRuntimeLib.GetProc("doeNativeDeviceDisablePersistentCache", &error));
++    if (!mExternalCacheDisableProc) {
++        dawn::ErrorLog() << "runtime_cache_policy_unavailable: "
++                        << "doeNativeDeviceDisablePersistentCache: " << error;
++        return false;
++    }
++    // Optional accelerator: without it every device reports the store unavailable.
++    mExternalPipelineBlobProc = reinterpret_cast<ConfigurePipelineBlobStoreProc>(
++        mExternalRuntimeLib.GetProc("doeNativeDeviceConfigurePipelineBlobStore", &error));
++    mExternalPipelineCacheInfoProc = reinterpret_cast<PipelineCacheInfoProc>(
++        mExternalRuntimeLib.GetProc("doeNativeDevicePipelineCacheInfo", &error));
++    if (!mExternalPipelineBlobProc || !mExternalPipelineCacheInfoProc) {
++        dawn::ErrorLog() << "runtime_pipeline_blob_cache_unavailable: provider symbols: " << error;
++        mExternalPipelineBlobProc = nullptr;
++        mExternalPipelineCacheInfoProc = nullptr;
++    }
++    auto lookup = reinterpret_cast<WGPUProcGetProcAddress>(
++        mExternalRuntimeLib.GetProc("wgpuGetProcAddress", &error));
++    if (!lookup) {
++        dawn::ErrorLog() << "symbol_surface_incomplete: wgpuGetProcAddress: " << error;
++        return false;
++    }
++    mDawnProcs = {};
++    mDawnProcs.getProcAddress = lookup;
++    auto load = [&](auto* target, const char* name) {
++        auto proc = lookup({name, std::strlen(name)});
++        if (!proc) {
++            dawn::ErrorLog() << "wire_proc_table_incomplete: " << name;
++            return false;
++        }
++        *target = reinterpret_cast<std::remove_reference_t<decltype(*target)>>(proc);
++        return true;
++    };
++    if (!load(&mDawnProcs.adapterCreateDevice, "wgpuAdapterCreateDevice")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.adapterGetInfo, "wgpuAdapterGetInfo")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.adapterGetLimits, "wgpuAdapterGetLimits")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.adapterHasFeature, "wgpuAdapterHasFeature")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.adapterInfoFreeMembers, "wgpuAdapterInfoFreeMembers")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.adapterRelease, "wgpuAdapterRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.bindGroupLayoutRelease, "wgpuBindGroupLayoutRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.bindGroupRelease, "wgpuBindGroupRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.bufferDestroy, "wgpuBufferDestroy")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.bufferGetConstMappedRange, "wgpuBufferGetConstMappedRange")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.bufferGetMapState, "wgpuBufferGetMapState")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.bufferGetMappedRange, "wgpuBufferGetMappedRange")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.bufferMapAsync, "wgpuBufferMapAsync")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.bufferRelease, "wgpuBufferRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.bufferUnmap, "wgpuBufferUnmap")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandBufferRelease, "wgpuCommandBufferRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandEncoderBeginComputePass, "wgpuCommandEncoderBeginComputePass")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandEncoderBeginRenderPass, "wgpuCommandEncoderBeginRenderPass")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandEncoderClearBuffer, "wgpuCommandEncoderClearBuffer")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandEncoderCopyBufferToBuffer,
++              "wgpuCommandEncoderCopyBufferToBuffer")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandEncoderCopyBufferToTexture,
++              "wgpuCommandEncoderCopyBufferToTexture")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandEncoderCopyTextureToBuffer,
++              "wgpuCommandEncoderCopyTextureToBuffer")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandEncoderCopyTextureToTexture,
++              "wgpuCommandEncoderCopyTextureToTexture")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandEncoderFinish, "wgpuCommandEncoderFinish")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandEncoderInsertDebugMarker, "wgpuCommandEncoderInsertDebugMarker")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandEncoderPopDebugGroup, "wgpuCommandEncoderPopDebugGroup")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandEncoderPushDebugGroup, "wgpuCommandEncoderPushDebugGroup")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandEncoderRelease, "wgpuCommandEncoderRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandEncoderResolveQuerySet, "wgpuCommandEncoderResolveQuerySet")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandEncoderWriteBuffer, "wgpuCommandEncoderWriteBuffer")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.commandEncoderWriteTimestamp, "wgpuCommandEncoderWriteTimestamp")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.computePassEncoderDispatchWorkgroups,
++              "wgpuComputePassEncoderDispatchWorkgroups")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.computePassEncoderDispatchWorkgroupsIndirect,
++              "wgpuComputePassEncoderDispatchWorkgroupsIndirect")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.computePassEncoderEnd, "wgpuComputePassEncoderEnd")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.computePassEncoderRelease, "wgpuComputePassEncoderRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.computePassEncoderInsertDebugMarker,
++              "wgpuComputePassEncoderInsertDebugMarker")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.computePassEncoderPopDebugGroup, "wgpuComputePassEncoderPopDebugGroup")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.computePassEncoderPushDebugGroup,
++              "wgpuComputePassEncoderPushDebugGroup")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.computePassEncoderSetBindGroup, "wgpuComputePassEncoderSetBindGroup")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.computePassEncoderSetImmediates, "wgpuComputePassEncoderSetImmediates")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.computePassEncoderSetPipeline, "wgpuComputePassEncoderSetPipeline")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.computePassEncoderWriteTimestamp,
++              "wgpuComputePassEncoderWriteTimestamp")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.computePipelineRelease, "wgpuComputePipelineRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.createInstance, "wgpuCreateInstance")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceCreateBindGroup, "wgpuDeviceCreateBindGroup")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceCreateBindGroupLayout, "wgpuDeviceCreateBindGroupLayout")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceCreateBuffer, "wgpuDeviceCreateBuffer")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceCreateCommandEncoder, "wgpuDeviceCreateCommandEncoder")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceCreateComputePipeline, "wgpuDeviceCreateComputePipeline")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceCreateExternalTexture, "wgpuDeviceCreateExternalTexture")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceCreatePipelineLayout, "wgpuDeviceCreatePipelineLayout")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceCreateQuerySet, "wgpuDeviceCreateQuerySet")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceCreateRenderBundleEncoder, "wgpuDeviceCreateRenderBundleEncoder")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceCreateRenderPipeline, "wgpuDeviceCreateRenderPipeline")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceCreateSampler, "wgpuDeviceCreateSampler")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceCreateShaderModule, "wgpuDeviceCreateShaderModule")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceCreateTexture, "wgpuDeviceCreateTexture")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceDestroy, "wgpuDeviceDestroy")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceGetQueue, "wgpuDeviceGetQueue")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceImportSharedFence, "wgpuDeviceImportSharedFence")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceImportSharedTextureMemory, "wgpuDeviceImportSharedTextureMemory")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceRelease, "wgpuDeviceRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.deviceTick, "wgpuDeviceTick")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.externalTextureDestroy, "wgpuExternalTextureDestroy")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.externalTextureRelease, "wgpuExternalTextureRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.getInstanceFeatures, "wgpuGetInstanceFeatures")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.getInstanceLimits, "wgpuGetInstanceLimits")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.instanceCreateSurface, "wgpuInstanceCreateSurface")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.instanceProcessEvents, "wgpuInstanceProcessEvents")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.instanceRelease, "wgpuInstanceRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.instanceRequestAdapter, "wgpuInstanceRequestAdapter")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.instanceWaitAny, "wgpuInstanceWaitAny")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.pipelineLayoutRelease, "wgpuPipelineLayoutRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.querySetDestroy, "wgpuQuerySetDestroy")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.querySetRelease, "wgpuQuerySetRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.queueOnSubmittedWorkDone, "wgpuQueueOnSubmittedWorkDone")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.queueRelease, "wgpuQueueRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.queueSubmit, "wgpuQueueSubmit")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.queueWriteBuffer, "wgpuQueueWriteBuffer")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.queueWriteTexture, "wgpuQueueWriteTexture")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderBundleEncoderDraw, "wgpuRenderBundleEncoderDraw")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderBundleEncoderDrawIndexed, "wgpuRenderBundleEncoderDrawIndexed")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderBundleEncoderDrawIndexedIndirect,
++              "wgpuRenderBundleEncoderDrawIndexedIndirect")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderBundleEncoderDrawIndirect, "wgpuRenderBundleEncoderDrawIndirect")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderBundleEncoderFinish, "wgpuRenderBundleEncoderFinish")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderBundleEncoderInsertDebugMarker,
++              "wgpuRenderBundleEncoderInsertDebugMarker")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderBundleEncoderPopDebugGroup,
++              "wgpuRenderBundleEncoderPopDebugGroup")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderBundleEncoderPushDebugGroup,
++              "wgpuRenderBundleEncoderPushDebugGroup")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderBundleEncoderRelease, "wgpuRenderBundleEncoderRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderBundleEncoderSetBindGroup, "wgpuRenderBundleEncoderSetBindGroup")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderBundleEncoderSetImmediates,
++              "wgpuRenderBundleEncoderSetImmediates")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderBundleEncoderSetIndexBuffer,
++              "wgpuRenderBundleEncoderSetIndexBuffer")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderBundleEncoderSetPipeline, "wgpuRenderBundleEncoderSetPipeline")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderBundleEncoderSetVertexBuffer,
++              "wgpuRenderBundleEncoderSetVertexBuffer")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderBundleRelease, "wgpuRenderBundleRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderBeginOcclusionQuery,
++              "wgpuRenderPassEncoderBeginOcclusionQuery")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderDraw, "wgpuRenderPassEncoderDraw")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderDrawIndexed, "wgpuRenderPassEncoderDrawIndexed")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderDrawIndexedIndirect,
++              "wgpuRenderPassEncoderDrawIndexedIndirect")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderDrawIndirect, "wgpuRenderPassEncoderDrawIndirect")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderEnd, "wgpuRenderPassEncoderEnd")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderRelease, "wgpuRenderPassEncoderRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderEndOcclusionQuery,
++              "wgpuRenderPassEncoderEndOcclusionQuery")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderExecuteBundles, "wgpuRenderPassEncoderExecuteBundles")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderInsertDebugMarker,
++              "wgpuRenderPassEncoderInsertDebugMarker")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderPopDebugGroup, "wgpuRenderPassEncoderPopDebugGroup")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderPushDebugGroup, "wgpuRenderPassEncoderPushDebugGroup")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderSetBindGroup, "wgpuRenderPassEncoderSetBindGroup")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderSetBlendConstant,
++              "wgpuRenderPassEncoderSetBlendConstant")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderSetImmediates, "wgpuRenderPassEncoderSetImmediates")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderSetIndexBuffer, "wgpuRenderPassEncoderSetIndexBuffer")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderSetPipeline, "wgpuRenderPassEncoderSetPipeline")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderSetScissorRect, "wgpuRenderPassEncoderSetScissorRect")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderSetStencilReference,
++              "wgpuRenderPassEncoderSetStencilReference")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderSetVertexBuffer,
++              "wgpuRenderPassEncoderSetVertexBuffer")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderSetViewport, "wgpuRenderPassEncoderSetViewport")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPassEncoderWriteTimestamp, "wgpuRenderPassEncoderWriteTimestamp")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.renderPipelineRelease, "wgpuRenderPipelineRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.samplerRelease, "wgpuSamplerRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.shaderModuleRelease, "wgpuShaderModuleRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.sharedFenceAddRef, "wgpuSharedFenceAddRef")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.sharedFenceExportInfo, "wgpuSharedFenceExportInfo")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.sharedFenceRelease, "wgpuSharedFenceRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.sharedFenceSetLabel, "wgpuSharedFenceSetLabel")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.sharedTextureMemoryBeginAccess, "wgpuSharedTextureMemoryBeginAccess")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.sharedTextureMemoryCreateTexture,
++              "wgpuSharedTextureMemoryCreateTexture")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.sharedTextureMemoryEndAccess, "wgpuSharedTextureMemoryEndAccess")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.sharedTextureMemoryEndAccessStateFreeMembers,
++              "wgpuSharedTextureMemoryEndAccessStateFreeMembers")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.sharedTextureMemoryGetProperties,
++              "wgpuSharedTextureMemoryGetProperties")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.sharedTextureMemoryRelease, "wgpuSharedTextureMemoryRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.sharedTextureMemorySetLabel, "wgpuSharedTextureMemorySetLabel")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.supportedInstanceFeaturesFreeMembers,
++              "wgpuSupportedInstanceFeaturesFreeMembers")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.surfaceCapabilitiesFreeMembers, "wgpuSurfaceCapabilitiesFreeMembers")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.surfaceConfigure, "wgpuSurfaceConfigure")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.surfaceGetCapabilities, "wgpuSurfaceGetCapabilities")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.surfaceGetCurrentTexture, "wgpuSurfaceGetCurrentTexture")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.surfacePresent, "wgpuSurfacePresent")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.surfaceRelease, "wgpuSurfaceRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.textureCreateView, "wgpuTextureCreateView")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.textureDestroy, "wgpuTextureDestroy")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.textureRelease, "wgpuTextureRelease")) {
++        return false;
++    }
++    if (!load(&mDawnProcs.textureViewRelease, "wgpuTextureViewRelease")) {
++        return false;
++    }
++    return true;
++}
++
+ Backend::~Backend() {
+     if (mInnerInstance) {
+         mDawnProcs.instanceRelease(mInnerInstance);
+@@ -74,42 +594,94 @@ Backend::~Backend() {
+ 
+ std::vector<Ref<PhysicalDeviceBase>> Backend::DiscoverPhysicalDevices(
+     const UnpackedPtr<RequestAdapterOptions>& options) {
++    if (!mInnerInstance) {
++        return {};
++    }
+     // TODO(crbug.com/413053623): Expose Instance::EnumerateAdapters in DawnProcTable
+     // So that we can discover multiple WebGPU physical devices.
+ 
+     // Pass through all of the core options. Note if backendType=WebGPU,
+     // RequestAdapter will return null since it's not enabled by default.
+     WGPURequestAdapterOptions innerAdapterOption = *ToAPI(*options);
++    WGPUChainedStruct* outerRequiredChain = innerAdapterOption.nextInChain;
+     // Get rid of the request adapter WebGPU backend options extension.
+     // TODO(crbug.com/462137660): Implement for various extensions.
+     innerAdapterOption.nextInChain = nullptr;
+ 
+     // Keep DawnTogglesDescriptor.
+     WGPUDawnTogglesDescriptor innerToggles = WGPU_DAWN_TOGGLES_DESCRIPTOR_INIT;
++    WGPUDawnTogglesDescriptor* nativeToggles = nullptr;
+     if (auto* toggles = options.Get<DawnTogglesDescriptor>()) {
+         innerToggles = *ToAPI(toggles);
+         // Unchain any other extensions if exist.
+         innerToggles.chain.next = nullptr;
+-        innerAdapterOption.nextInChain = &(innerToggles.chain);
++        nativeToggles = &innerToggles;
+     }
++#if defined(_WIN32)
++    InnerRuntimeWindowsAdapterLuid luidStorage;
++    innerAdapterOption.nextInChain = InnerRuntimeWindowsAdapterChain(
++        nativeToggles, outerRequiredChain, options.Get<d3d::RequestAdapterOptionsLUID>(),
++        GetInstance()->IsWebGPUExternalRuntimeRequired(), luidStorage);
++#else
++    innerAdapterOption.nextInChain = InnerRuntimeDescriptorChain(
++        nativeToggles, outerRequiredChain, GetInstance()->IsWebGPUExternalRuntimeRequired());
++#endif
+ 
++    if (GetInstance()->IsWebGPUExternalRuntimeRequired()) {
++        dawn::InfoLog() << "runtime_adapter_request: backend_type="
++                        << static_cast<uint32_t>(innerAdapterOption.backendType)
++                        << " feature_level=" << static_cast<uint32_t>(innerAdapterOption.featureLevel)
++                        << " power_preference="
++                        << static_cast<uint32_t>(innerAdapterOption.powerPreference)
++                        << " force_fallback=" << innerAdapterOption.forceFallbackAdapter
++                        << " compatible_surface=" << (innerAdapterOption.compatibleSurface != nullptr);
++#if defined(_WIN32)
++        size_t chainDiagnosticBudget = 32;
++#endif
++        for (const auto* chain = innerAdapterOption.nextInChain; chain; chain = chain->next) {
++#if defined(_WIN32)
++            if (chainDiagnosticBudget-- == 0) {
++                dawn::InfoLog() << "runtime_adapter_required_chain: diagnostic limit; requirement retained";
++                break;
++            }
++#endif
++            dawn::InfoLog() << "runtime_adapter_required_chain: s_type="
++                            << static_cast<uint32_t>(chain->sType);
++#if defined(_WIN32)
++            if (!InnerRuntimeConsumedDescriptor(chain) &&
++                chain->sType != WGPUSType_RequestAdapterOptionsLUID) {
++                break;  // C19 rejects this requirement without reading its tail.
++            }
++#endif
++        }
++    }
+     WGPUAdapter innerAdapter = nullptr;
+ 
+     WGPURequestAdapterCallbackInfo callbackInfo = {};
+     callbackInfo.mode = WGPUCallbackMode_WaitAnyOnly;
+     callbackInfo.callback = [](WGPURequestAdapterStatus status, WGPUAdapter adapter,
+                                WGPUStringView message, void* userdata1, void* userdata2) {
++        if (userdata1 != nullptr) {
++            dawn::InfoLog() << "runtime_adapter_result: status=" << static_cast<uint32_t>(status)
++                            << " adapter=" << (adapter != nullptr)
++                            << " message=" << ToString(message);
++        }
+         if (status == WGPURequestAdapterStatus_Success) {
+             *static_cast<WGPUAdapter*>(userdata2) = adapter;
+         }
+     };
+-    callbackInfo.userdata1 = nullptr;
++    callbackInfo.userdata1 = GetInstance()->IsWebGPUExternalRuntimeRequired() ? this : nullptr;
+     callbackInfo.userdata2 = static_cast<void*>(&innerAdapter);
+ 
+     WGPUFutureWaitInfo waitInfo = {};
+     waitInfo.future =
+         mDawnProcs.instanceRequestAdapter(mInnerInstance, &innerAdapterOption, callbackInfo);
+-    mDawnProcs.instanceWaitAny(mInnerInstance, 1, &waitInfo, UINT64_MAX);
++    const WGPUWaitStatus waitStatus =
++        mDawnProcs.instanceWaitAny(mInnerInstance, 1, &waitInfo, UINT64_MAX);
++    if (GetInstance()->IsWebGPUExternalRuntimeRequired()) {
++        dawn::InfoLog() << "runtime_adapter_wait: status=" << static_cast<uint32_t>(waitStatus)
++                        << " completed=" << waitInfo.completed;
++    }
+ 
+     if (innerAdapter == nullptr) {
+         return {};
+@@ -126,6 +698,51 @@ WGPUInstance Backend::GetInnerInstance() const {
+     return mInnerInstance;
+ }
+ 
++bool Backend::CloneExternalMetalTextures(WGPUDevice device,
++                                         size_t count,
++                                         const WGPUTexture* sources,
++                                         WGPUTexture* clones) const {
++    if (!mExternalRuntimeLib.Valid()) {
++        return false;
++    }
++    decltype(&doeNativeSnapshotCloneMetalGraph) clone = nullptr;
++    if (!mExternalRuntimeLib.GetProc(&clone, "doeNativeSnapshotCloneMetalGraph")) {
++        return false;
++    }
++    DoeNativeMetalGraph graph = {};
++    graph.textureCount = count;
++    graph.textures = sources;
++    DoeNativeMetalGraphOutput output = {};
++    output.textures = clones;
++    return clone(device, &graph, &output) == 1;
++}
++
++bool Backend::RestoreExternalMetalTextures(WGPUDevice device,
++                                           size_t count,
++                                           const WGPUTexture* sources,
++                                           const WGPUTexture* destinations) const {
++    if (!mExternalRuntimeLib.Valid()) {
++        return false;
++    }
++    decltype(&doeNativeSnapshotRestoreMetalTextures) restore = nullptr;
++    if (!mExternalRuntimeLib.GetProc(&restore, "doeNativeSnapshotRestoreMetalTextures")) {
++        return false;
++    }
++    return restore(device, count, sources, destinations) == 1;
++}
++
++DisablePersistentCacheProc Backend::GetExternalCacheDisableProc() const {
++    return mExternalCacheDisableProc;
++}
++
++ConfigurePipelineBlobStoreProc Backend::GetExternalPipelineBlobProc() const {
++    return mExternalPipelineBlobProc;
++}
++
++PipelineCacheInfoProc Backend::GetExternalPipelineCacheInfoProc() const {
++    return mExternalPipelineCacheInfoProc;
++}
++
+ BackendConnection* Connect(InstanceBase* instance) {
+     return new Backend(instance, wgpu::BackendType::WebGPU);
+ }
+diff --git a/src/dawn/native/webgpu/BackendWGPU.h b/src/dawn/native/webgpu/BackendWGPU.h
+index 399d42a2e..9602e47c1 100644
+--- a/src/dawn/native/webgpu/BackendWGPU.h
++++ b/src/dawn/native/webgpu/BackendWGPU.h
+@@ -30,7 +30,9 @@
+ 
+ #include <vector>
+ 
++#include "src/dawn/common/DynamicLib.h"
+ #include "src/dawn/native/BackendConnection.h"
++#include "src/dawn/native/webgpu/InnerRuntimeDescriptor.h"
+ 
+ namespace dawn::native::webgpu {
+ 
+@@ -46,8 +48,24 @@ class Backend : public BackendConnection {
+ 
+     const DawnProcTable& GetFunctions() const;
+     WGPUInstance GetInnerInstance() const;
++    bool CloneExternalMetalTextures(WGPUDevice device,
++                                    size_t count,
++                                    const WGPUTexture* sources,
++                                    WGPUTexture* clones) const;
++    bool RestoreExternalMetalTextures(WGPUDevice device,
++                                      size_t count,
++                                      const WGPUTexture* sources,
++                                      const WGPUTexture* destinations) const;
++    DisablePersistentCacheProc GetExternalCacheDisableProc() const;
++    ConfigurePipelineBlobStoreProc GetExternalPipelineBlobProc() const;
++    PipelineCacheInfoProc GetExternalPipelineCacheInfoProc() const;
+ 
+   private:
++    bool LoadDoeWireProcTable();
++    dawn::DynamicLib mExternalRuntimeLib;
++    DisablePersistentCacheProc mExternalCacheDisableProc = nullptr;
++    ConfigurePipelineBlobStoreProc mExternalPipelineBlobProc = nullptr;
++    PipelineCacheInfoProc mExternalPipelineCacheInfoProc = nullptr;
+     // The dawn proc table used as the underlying backend. It can be specified when creating the
+     // backend. This is different from the static global gProcTable.
+     DawnProcTable mDawnProcs;
+diff --git a/src/dawn/native/webgpu/TextureWGPU.cpp b/src/dawn/native/webgpu/TextureWGPU.cpp
+index 118f14b1f..01a2ba820 100644
+--- a/src/dawn/native/webgpu/TextureWGPU.cpp
++++ b/src/dawn/native/webgpu/TextureWGPU.cpp
+@@ -28,15 +28,19 @@
+ #include "src/dawn/native/webgpu/TextureWGPU.h"
+ 
+ #include <algorithm>
++#include <array>
+ #include <string>
++#include <string_view>
+ #include <utility>
+ #include <vector>
+ 
+ #include "src/dawn/common/StringViewUtils.h"
+ #include "src/dawn/native/BlockInfo.h"
+ #include "src/dawn/native/EnumMaskIterator.h"
++#include "src/dawn/native/webgpu/BackendWGPU.h"
+ #include "src/dawn/native/webgpu/CaptureContext.h"
+ #include "src/dawn/native/webgpu/DeviceWGPU.h"
++#include "src/dawn/native/webgpu/PhysicalDeviceWGPU.h"
+ #include "src/dawn/native/webgpu/QueueWGPU.h"
+ #include "src/dawn/native/webgpu/SharedFenceWGPU.h"
+ #include "src/dawn/native/webgpu/SharedTextureMemoryWGPU.h"
+@@ -155,6 +159,211 @@ Texture::Texture(Device* device,
+     DAWN_ASSERT(mInnerHandle);
+ }
+ 
++Texture::Texture(Device* device,
++                 const UnpackedPtr<TextureDescriptor>& descriptor,
++                 WGPUTexture adoptedTexture)
++    : TextureBase(device, descriptor),
++      RecordableObject(schema::ObjectType::Texture),
++      ObjectWGPU(device->wgpu->textureRelease) {
++    mInnerHandle = adoptedTexture;
++}
++
++// static
++Ref<Texture> Texture::AdoptMetalCheckpointTexture(Device* device,
++                                                  const Texture* source,
++                                                  WGPUTexture clone) {
++    std::vector<wgpu::TextureFormat> formats;
++    for (FormatIndex index : source->GetViewFormats()) {
++        formats.push_back(device->GetValidInternalFormat(index).format);
++    }
++
++    TextureBindingViewDimension bindingDimension;
++    bindingDimension.textureBindingViewDimension = source->GetCompatibilityTextureBindingViewDimension();
++    DawnTextureInternalUsageDescriptor internalUsage;
++    internalUsage.internalUsage = source->GetInternalUsage() & ~source->GetUsage();
++    internalUsage.nextInChain = &bindingDimension;
++    const std::string label = source->GetLabel();
++    const TextureDescriptor descriptor = {
++        .nextInChain = &internalUsage,
++        .label = std::string_view(label),
++        .usage = source->GetUsage(),
++        .dimension = source->GetDimension(),
++        .size = source->GetBaseSize(),
++        .format = source->GetFormat().format,
++        .mipLevelCount = source->GetNumMipLevels(),
++        .sampleCount = source->GetSampleCount(),
++        .viewFormats = formats,
++    };
++    auto adopted = AcquireRef(new Texture(device, Unpack(&descriptor), clone));
++    // The inner runtime preserves lazy clears on uninitialized subresources.
++    // Preserve the source's outer tracking, including partly initialized arrays.
++    for (uint32_t layer = 0; layer < source->GetArrayLayers(); ++layer) {
++        for (uint32_t mip = 0; mip < source->GetNumMipLevels(); ++mip) {
++            const auto range = SubresourceRange::MakeSingle(Aspect::Color, layer, mip);
++            adopted->SetIsSubresourceContentInitialized(
++                source->IsSubresourceContentInitialized(range), range);
++        }
++    }
++    return adopted;
++}
++
++// static
++bool Texture::CloneMetalCheckpointTextures(Device* device,
++                                           size_t count,
++                                           const WGPUTexture* sources,
++                                           WGPUTexture* clones) {
++    static constexpr size_t kMaxCheckpointTextures = 16;
++    if (!count || count > kMaxCheckpointTextures || !sources || !clones ||
++        !device->IsExternalRuntime()) {
++        return false;
++    }
++    auto guard = device->GetGuard();
++    if (device->GetState() != DeviceBase::State::Alive) {
++        return false;
++    }
++
++    std::array<Texture*, kMaxCheckpointTextures> outerSources = {};
++    std::array<WGPUTexture, kMaxCheckpointTextures> innerSources = {};
++    std::array<WGPUTexture, kMaxCheckpointTextures> innerClones = {};
++    for (size_t index = 0; index < count; ++index) {
++        auto* base = FromAPI(sources[index]);
++        if (!base || base->GetDevice() != device || base->IsError() || base->IsDestroyed() ||
++            !base->HasAccess() || base->GetDimension() != wgpu::TextureDimension::e2D ||
++            base->GetSampleCount() != 1 || base->GetFormat().aspects != Aspect::Color ||
++            (base->GetInternalUsage() & wgpu::TextureUsage::TransientAttachment)) {
++            return false;
++        }
++        auto* texture = ToBackend(base);
++        if (texture->mIsSurfaceTexture || texture->GetSharedResourceMemoryContents()) {
++            return false;
++        }
++        WGPUTexture inner = texture->GetInnerHandle();
++        if (!inner || std::find(innerSources.begin(), innerSources.begin() + index, inner) !=
++                          innerSources.begin() + index) {
++            return false;
++        }
++        outerSources[index] = texture;
++        innerSources[index] = inner;
++    }
++
++    auto* backend = ToBackend(device->GetPhysicalDevice())->GetBackend();
++    if (!backend->CloneExternalMetalTextures(device->GetInnerHandle(), count, innerSources.data(),
++                                             innerClones.data())) {
++        return false;
++    }
++    // The raw Doe submission does not advance Dawn's outer queue serial.
++    // Register the inner fence before any adoption is visible to the caller.
++    QueueBase* queue = device->GetQueue();
++    queue->ForceEventualFlushOfCommands();
++    if (device->ConsumedError(queue->SubmitPendingCommands())) {
++        for (size_t index = 0; index < count; ++index) {
++            device->wgpu->textureRelease(innerClones[index]);
++        }
++        return false;
++    }
++    std::array<Ref<TextureBase>, kMaxCheckpointTextures> adopted;
++    for (size_t index = 0; index < count; ++index) {
++        adopted[index] = AdoptMetalCheckpointTexture(device, outerSources[index], innerClones[index]);
++    }
++    for (size_t index = 0; index < count; ++index) {
++        clones[index] = ToAPI(ReturnToAPI(std::move(adopted[index])));
++    }
++    return true;
++}
++
++// static
++bool Texture::RestoreMetalCheckpointTextures(Device* device,
++                                             size_t count,
++                                             const WGPUTexture* sources,
++                                             const WGPUTexture* destinations) {
++    static constexpr size_t kMaxCheckpointTextures = 16;
++    if (!count || count > kMaxCheckpointTextures || !sources || !destinations ||
++        !device->IsExternalRuntime()) {
++        return false;
++    }
++    auto guard = device->GetGuard();
++    if (device->GetState() != DeviceBase::State::Alive) {
++        return false;
++    }
++
++    std::array<Texture*, kMaxCheckpointTextures> outerSources = {};
++    std::array<Texture*, kMaxCheckpointTextures> outerDestinations = {};
++    std::array<WGPUTexture, kMaxCheckpointTextures> innerSources = {};
++    std::array<WGPUTexture, kMaxCheckpointTextures> innerDestinations = {};
++    for (size_t index = 0; index < count; ++index) {
++        auto* srcBase = FromAPI(sources[index]);
++        auto* dstBase = FromAPI(destinations[index]);
++        if (!srcBase || !dstBase || srcBase->GetDevice() != device ||
++            dstBase->GetDevice() != device || srcBase->IsError() || dstBase->IsError() ||
++            srcBase->IsDestroyed() || dstBase->IsDestroyed() || !srcBase->HasAccess() ||
++            !dstBase->HasAccess() || srcBase->GetDimension() != wgpu::TextureDimension::e2D ||
++            dstBase->GetDimension() != wgpu::TextureDimension::e2D ||
++            srcBase->GetSampleCount() != 1 || dstBase->GetSampleCount() != 1 ||
++            srcBase->GetFormat().aspects != Aspect::Color ||
++            dstBase->GetFormat().aspects != Aspect::Color ||
++            srcBase->GetFormat().format != dstBase->GetFormat().format ||
++            srcBase->GetBaseSize().width != dstBase->GetBaseSize().width ||
++            srcBase->GetBaseSize().height != dstBase->GetBaseSize().height ||
++            srcBase->GetBaseSize().depthOrArrayLayers !=
++                dstBase->GetBaseSize().depthOrArrayLayers ||
++            srcBase->GetNumMipLevels() != dstBase->GetNumMipLevels() ||
++            (srcBase->GetInternalUsage() & wgpu::TextureUsage::TransientAttachment) ||
++            (dstBase->GetInternalUsage() & wgpu::TextureUsage::TransientAttachment)) {
++            return false;
++        }
++        auto* srcTexture = ToBackend(srcBase);
++        auto* dstTexture = ToBackend(dstBase);
++        if (srcTexture->mIsSurfaceTexture || dstTexture->mIsSurfaceTexture ||
++            srcTexture->GetSharedResourceMemoryContents() ||
++            dstTexture->GetSharedResourceMemoryContents()) {
++            return false;
++        }
++        WGPUTexture innerSrc = srcTexture->GetInnerHandle();
++        WGPUTexture innerDst = dstTexture->GetInnerHandle();
++        if (!innerSrc || !innerDst || innerSrc == innerDst ||
++            std::find(innerDestinations.begin(), innerDestinations.begin() + index, innerDst) !=
++                innerDestinations.begin() + index) {
++            return false;
++        }
++        outerSources[index] = srcTexture;
++        outerDestinations[index] = dstTexture;
++        innerSources[index] = innerSrc;
++        innerDestinations[index] = innerDst;
++    }
++    for (size_t index = 0; index < count; ++index) {
++        if (std::find(innerDestinations.begin(), innerDestinations.begin() + count,
++                      innerSources[index]) != innerDestinations.begin() + count) {
++            return false;
++        }
++    }
++
++    auto* backend = ToBackend(device->GetPhysicalDevice())->GetBackend();
++    if (!backend->RestoreExternalMetalTextures(device->GetInnerHandle(), count,
++                                               innerSources.data(), innerDestinations.data())) {
++        return false;
++    }
++    // Only after a successful native restore: advance Dawn's outer queue serial
++    // and sync destination subresource initialization state so Dawn's lazy clear
++    // does not wipe the restored contents on next use.
++    QueueBase* queue = device->GetQueue();
++    queue->ForceEventualFlushOfCommands();
++    if (device->ConsumedError(queue->SubmitPendingCommands())) {
++        return false;
++    }
++    for (size_t index = 0; index < count; ++index) {
++        const Texture* src = outerSources[index];
++        Texture* dst = outerDestinations[index];
++        for (uint32_t layer = 0; layer < dst->GetArrayLayers(); ++layer) {
++            for (uint32_t mip = 0; mip < dst->GetNumMipLevels(); ++mip) {
++                const auto range = SubresourceRange::MakeSingle(Aspect::Color, layer, mip);
++                dst->SetIsSubresourceContentInitialized(
++                    src->IsSubresourceContentInitialized(range), range);
++            }
++        }
++    }
++    return true;
++}
++
+ void Texture::DestroyImpl(DestroyReason reason) {
+     TextureBase::DestroyImpl(reason);
+     auto& wgpu = ToBackend(GetDevice())->wgpu.get();
+@@ -211,6 +420,10 @@ void Texture::SynchronizeTextureBeforeUse() {
+     mLastSharedTextureMemoryUsageSerial = GetDevice()->GetQueue()->GetPendingCommandSerial();
+ }
+ 
++void Texture::MarkSharedTextureMemoryAccessUsed() {
++    mLastSharedTextureMemoryUsageSerial = GetDevice()->GetQueue()->GetPendingCommandSerial();
++}
++
+ void Texture::SetPendingBeginAccess(bool concurrentRead, bool initialized) {
+     mPendingBeginAccess = true;
+     mPendingConcurrentRead = concurrentRead;
+diff --git a/src/dawn/native/webgpu/TextureWGPU.h b/src/dawn/native/webgpu/TextureWGPU.h
+index e3a3e5783..78d486432 100644
+--- a/src/dawn/native/webgpu/TextureWGPU.h
++++ b/src/dawn/native/webgpu/TextureWGPU.h
+@@ -48,9 +48,20 @@ class Texture final : public TextureBase, public RecordableObject, public Object
+                                                  const UnpackedPtr<TextureDescriptor>& descriptor,
+                                                  const WGPUSurfaceTexture& surfaceTexture);
+ 
++    static bool CloneMetalCheckpointTextures(Device* device,
++                                             size_t count,
++                                             const WGPUTexture* sources,
++                                             WGPUTexture* clones);
++    static bool RestoreMetalCheckpointTextures(Device* device,
++                                               size_t count,
++                                               const WGPUTexture* sources,
++                                               const WGPUTexture* destinations);
++
+     void SynchronizeTextureBeforeUse();
+ 
+     void SetPendingBeginAccess(bool concurrentRead, bool initialized);
++    // The inner access already began: EndAccess must release it even if unused.
++    void MarkSharedTextureMemoryAccessUsed();
+ 
+     MaybeError AddReferenced(CaptureContext& captureContext) override;
+     MaybeError CaptureCreationParameters(CaptureContext& context) override;
+@@ -67,6 +78,13 @@ class Texture final : public TextureBase, public RecordableObject, public Object
+             const UnpackedPtr<TextureDescriptor>& descriptor,
+             const WGPUSurfaceTexture& surfaceTexture);
+ 
++    Texture(Device* device,
++            const UnpackedPtr<TextureDescriptor>& descriptor,
++            WGPUTexture adoptedTexture);
++    static Ref<Texture> AdoptMetalCheckpointTexture(Device* device,
++                                                   const Texture* source,
++                                                   WGPUTexture clone);
++
+     void DestroyImpl(DestroyReason reason) override;
+     void SetLabelImpl() override;
+ 
+diff --git a/src/dawn/wire/WireServer.cpp b/src/dawn/wire/WireServer.cpp
+index 42d5004fb..b5474a934 100644
+--- a/src/dawn/wire/WireServer.cpp
++++ b/src/dawn/wire/WireServer.cpp
+@@ -35,7 +35,10 @@ WireServer::WireServer(const WireServerDescriptor& descriptor)
+     : mImpl(server::Server::Create(*descriptor.procs,
+                                    descriptor.serializer,
+                                    descriptor.memoryTransferService,
+-                                   descriptor.useSpontaneousCallbacks)) {}
++                                   descriptor.useSpontaneousCallbacks,
++                                   descriptor.fawnBatchOwnerCheck,
++                                   descriptor.fawnTextureClone,
++                                   descriptor.fawnTextureRestore)) {}
+ 
+ WireServer::~WireServer() {
+     mImpl.reset();
+@@ -73,6 +76,10 @@ bool WireServer::IsDeviceKnown(WGPUDevice device) const {
+     return mImpl->IsDeviceKnown(device);
+ }
+ 
++FawnLateAttachResult WireServer::FawnLateAttachTextureCheckpoint(uint32_t op, uint32_t token) {
++    return mImpl->FawnLateAttachTextureCheckpoint(op, token);
++}
++
+ server::Server* WireServer::GetImplForTesting() {
+     return mImpl.get();
+ }
+diff --git a/src/dawn/wire/server/Server.cpp b/src/dawn/wire/server/Server.cpp
+index 3fedd52ae..9e4184c6e 100644
+--- a/src/dawn/wire/server/Server.cpp
++++ b/src/dawn/wire/server/Server.cpp
+@@ -27,7 +27,11 @@
+ 
+ #include "src/dawn/wire/server/Server.h"
+ 
++#include <algorithm>
++#include <array>
++
+ #include "dawn/wire/WireServer.h"
++#include "fawn-command-batch.h"
+ #include "src/dawn/wire/server/ServerInlineMemoryTransferService.h"
+ 
+ namespace dawn::wire::server {
+@@ -40,9 +44,13 @@ CallbackUserdata::CallbackUserdata(const std::weak_ptr<Server>& server,
+ std::shared_ptr<Server> Server::Create(const DawnProcTable& procs,
+                                        CommandSerializer* serializer,
+                                        MemoryTransferService* memoryTransferService,
+-                                       bool useSpontaneousCallbacks) {
++                                       bool useSpontaneousCallbacks,
++                                       FawnBatchOwnerCheck fawnBatchOwnerCheck,
++                                       FawnTextureClone fawnTextureClone,
++                                       FawnTextureRestore fawnTextureRestore) {
+     auto server = std::shared_ptr<Server>(
+-        new Server(procs, serializer, memoryTransferService, useSpontaneousCallbacks));
++        new Server(procs, serializer, memoryTransferService, useSpontaneousCallbacks,
++                   fawnBatchOwnerCheck, fawnTextureClone, fawnTextureRestore));
+     server->mSelf = server;
+     return server;
+ }
+@@ -50,8 +58,14 @@ std::shared_ptr<Server> Server::Create(const DawnProcTable& procs,
+ Server::Server(const DawnProcTable& procs,
+                CommandSerializer* serializer,
+                MemoryTransferService* memoryTransferService,
+-               bool useSpontaneousCallbacks)
++               bool useSpontaneousCallbacks,
++               FawnBatchOwnerCheck fawnBatchOwnerCheck,
++               FawnTextureClone fawnTextureClone,
++               FawnTextureRestore fawnTextureRestore)
+     : ServerBase(procs),
++      mFawnBatchOwnerCheck(fawnBatchOwnerCheck),
++      mFawnTextureClone(fawnTextureClone),
++      mFawnTextureRestore(fawnTextureRestore),
+       mSerializer(serializer),
+       mMemoryTransferService(memoryTransferService),
+       mUseSpontaneousCallbacks(useSpontaneousCallbacks) {
+@@ -63,6 +77,7 @@ Server::Server(const DawnProcTable& procs,
+ }
+ 
+ Server::~Server() {
++    mLateAttachCheckpoints.clear();
+     // Destroy all the devices to un-set the error and lost callbacks since we cannot forward
+     // them after the server has been destroyed.
+     for (WGPUDevice device : GetAllDeviceHandles()) {
+@@ -167,6 +182,399 @@ WGPUDevice Server::GetDevice(uint32_t id, uint32_t generation) {
+     return device->handle;
+ }
+ 
++WireResult Server::DoFawnCommandBatch(
++    uint32_t deviceId,
++    uint32_t deviceGeneration,
++    dawn::ityp::span<size_t, const uint32_t> resourceWords,
++    dawn::ityp::span<size_t, const volatile std::byte> packet) {
++    constexpr size_t kWordsPerResource = 3;
++    constexpr size_t kMaxResources = 8192;
++    constexpr size_t kMaxPacketSize = 1u << 20;
++    WGPUDevice device = GetDevice(deviceId, deviceGeneration);
++    if (!device || !mFawnBatchOwnerCheck ||
++        !mFawnBatchOwnerCheck(device, FawnBatchObjectKind::Device, device)) {
++        return WireResult::FatalError;
++    }
++    const auto reportError = [&](WGPUErrorType type, const char* message) {
++        mProcs->deviceInjectError(device, type, {message, WGPU_STRLEN});
++        return WireResult::Success;
++    };
++    if (packet.size() > kMaxPacketSize || resourceWords.size() % kWordsPerResource ||
++        resourceWords.size() / kWordsPerResource > kMaxResources) {
++        return reportError(WGPUErrorType_Validation, "Fawn batch exceeds wire limits.");
++    }
++
++    // WireDataOnly packet storage may still be renderer-writable. Take a copy
++    // before invoking the multi-pass FWCB decoder.
++    std::vector<uint8_t> ownedPacket(packet.size());
++    for (size_t i = 0; i < packet.size(); ++i) {
++        ownedPacket[i] = std::to_integer<uint8_t>(packet.data()[i]);
++    }
++    struct Resolution {
++        Server* server;
++        std::span<const uint32_t> words;
++    } resolution{this, {resourceWords.data(), resourceWords.size()}};
++    const auto resolve = [](void* opaque, WGPUDevice owner, FawnBatchResourceKind kind,
++                            uint32_t index) -> void* {
++        const auto& ctx = *static_cast<Resolution*>(opaque);
++        const size_t wordCount = ctx.words.size();
++        if (index == 0 || index > wordCount / kWordsPerResource) {
++            return nullptr;
++        }
++        const size_t offset = (index - 1) * kWordsPerResource;
++        const uint32_t wireKind = ctx.words[offset];
++        const uint32_t wireId = ctx.words[offset + 1];
++        const uint32_t generation = ctx.words[offset + 2];
++        const auto findOwned = [&]<typename T>(FawnBatchObjectKind expected) -> T {
++            if (wireKind != static_cast<uint32_t>(expected)) {
++                return nullptr;
++            }
++            Known<T> slot;
++            if (ctx.server->Get(wireId, &slot) != WireResult::Success ||
++                slot->generation != generation || !slot->handle ||
++                !ctx.server->mFawnBatchOwnerCheck(owner, expected, slot->handle)) {
++                return nullptr;
++            }
++            return slot->handle;
++        };
++        switch (kind) {
++            case FawnBatchBuffer:
++                return findOwned.operator()<WGPUBuffer>(FawnBatchObjectKind::Buffer);
++            case FawnBatchComputePipeline:
++                return findOwned.operator()<WGPUComputePipeline>(FawnBatchObjectKind::ComputePipeline);
++            case FawnBatchBindGroup:
++                return findOwned.operator()<WGPUBindGroup>(FawnBatchObjectKind::BindGroup);
++            case FawnBatchTexture:
++                return findOwned.operator()<WGPUTexture>(FawnBatchObjectKind::Texture);
++            case FawnBatchQuerySet:
++                return findOwned.operator()<WGPUQuerySet>(FawnBatchObjectKind::QuerySet);
++            case FawnBatchRenderPipeline:
++                return findOwned.operator()<WGPURenderPipeline>(FawnBatchObjectKind::RenderPipeline);
++            case FawnBatchTextureView:
++                return findOwned.operator()<WGPUTextureView>(FawnBatchObjectKind::TextureView);
++            case FawnBatchRenderBundle:
++                return findOwned.operator()<WGPURenderBundle>(FawnBatchObjectKind::RenderBundle);
++        }
++        return nullptr;
++    };
++    const FawnBatchRenderProcs renderProcs = {
++        .begin = mProcs->commandEncoderBeginRenderPass,
++        .end = mProcs->renderPassEncoderEnd,
++        .release = mProcs->renderPassEncoderRelease,
++        .set_pipeline = mProcs->renderPassEncoderSetPipeline,
++        .set_bind_group = mProcs->renderPassEncoderSetBindGroup,
++        .draw = mProcs->renderPassEncoderDraw,
++        .set_scissor = mProcs->renderPassEncoderSetScissorRect,
++        .set_vertex_buffer = mProcs->renderPassEncoderSetVertexBuffer,
++        .set_index_buffer = mProcs->renderPassEncoderSetIndexBuffer,
++        .draw_indexed = mProcs->renderPassEncoderDrawIndexed,
++        .draw_indirect = mProcs->renderPassEncoderDrawIndirect,
++        .draw_indexed_indirect = mProcs->renderPassEncoderDrawIndexedIndirect,
++        .set_viewport = mProcs->renderPassEncoderSetViewport,
++        .set_blend_constant = mProcs->renderPassEncoderSetBlendConstant,
++        .set_stencil_reference = mProcs->renderPassEncoderSetStencilReference,
++        .execute_bundles = mProcs->renderPassEncoderExecuteBundles,
++        .begin_occlusion = mProcs->renderPassEncoderBeginOcclusionQuery,
++        .end_occlusion = mProcs->renderPassEncoderEndOcclusionQuery,
++    };
++    const FawnBatchDebugProcs debugProcs = {
++        .command_insert = mProcs->commandEncoderInsertDebugMarker,
++        .command_push = mProcs->commandEncoderPushDebugGroup,
++        .command_pop = mProcs->commandEncoderPopDebugGroup,
++        .compute_insert = mProcs->computePassEncoderInsertDebugMarker,
++        .compute_push = mProcs->computePassEncoderPushDebugGroup,
++        .compute_pop = mProcs->computePassEncoderPopDebugGroup,
++        .render_insert = mProcs->renderPassEncoderInsertDebugMarker,
++        .render_push = mProcs->renderPassEncoderPushDebugGroup,
++        .render_pop = mProcs->renderPassEncoderPopDebugGroup,
++    };
++    const FawnBatchProcs batchProcs = {
++        .create_encoder = mProcs->deviceCreateCommandEncoder,
++        .begin_compute = mProcs->commandEncoderBeginComputePass,
++        .end_compute = mProcs->computePassEncoderEnd,
++        .release_compute = mProcs->computePassEncoderRelease,
++        .set_pipeline = mProcs->computePassEncoderSetPipeline,
++        .set_bind_group = mProcs->computePassEncoderSetBindGroup,
++        .dispatch = mProcs->computePassEncoderDispatchWorkgroups,
++        .dispatch_indirect = mProcs->computePassEncoderDispatchWorkgroupsIndirect,
++        .copy_buffer = mProcs->commandEncoderCopyBufferToBuffer,
++        .clear_buffer = mProcs->commandEncoderClearBuffer,
++        .buffer_size = mProcs->bufferGetSize,
++        .finish = mProcs->commandEncoderFinish,
++        .release_encoder = mProcs->commandEncoderRelease,
++        .copy_buffer_to_texture = mProcs->commandEncoderCopyBufferToTexture,
++        .copy_texture_to_buffer = mProcs->commandEncoderCopyTextureToBuffer,
++        .copy_texture_to_texture = mProcs->commandEncoderCopyTextureToTexture,
++        .resolve_query_set = mProcs->commandEncoderResolveQuerySet,
++        .render = &renderProcs,
++        .debug = &debugProcs,
++        .write_timestamp = mProcs->commandEncoderWriteTimestamp,
++    };
++    WGPUCommandBuffer command = nullptr;
++    switch (fawnEncodeCommandBatch(ownedPacket.data(), ownedPacket.size(), device, &batchProcs,
++                                    resolve, &resolution, &command)) {
++        case FawnBatchSuccess:
++            break;
++        case FawnBatchInvalidPacket:
++            return reportError(WGPUErrorType_Validation, "Malformed Fawn command batch.");
++        case FawnBatchUnsupportedVersion:
++            return reportError(WGPUErrorType_Validation, "Unsupported Fawn command batch version.");
++        case FawnBatchUnknownResource:
++            return reportError(WGPUErrorType_Validation, "Unavailable Fawn command batch resource.");
++        case FawnBatchAllocationFailed:
++            return reportError(WGPUErrorType_OutOfMemory, "Fawn command batch allocation failed.");
++        case FawnBatchProviderFailed:
++            return WireResult::FatalError;
++    }
++    WGPUQueue queue = mProcs->deviceGetQueue(device);
++    if (!queue) {
++        mProcs->commandBufferRelease(command);
++        return WireResult::FatalError;
++    }
++    mProcs->queueSubmit(queue, 1, &command);
++    mProcs->commandBufferRelease(command);
++    mProcs->queueRelease(queue);
++    return WireResult::Success;
++}
++
++namespace {
++
++bool CompatibleCheckpointDestination(const DawnProcTable& procs,
++                                     WGPUTexture source,
++                                     WGPUTexture destination) {
++    return procs.textureGetDimension(source) == WGPUTextureDimension_2D &&
++           procs.textureGetDimension(destination) == WGPUTextureDimension_2D &&
++           (procs.textureGetUsage(source) & WGPUTextureUsage_CopySrc) &&
++           (procs.textureGetUsage(destination) & WGPUTextureUsage_CopyDst) &&
++           procs.textureGetSampleCount(source) == 1 &&
++           procs.textureGetSampleCount(destination) == 1 &&
++           procs.textureGetFormat(source) == procs.textureGetFormat(destination) &&
++           procs.textureGetWidth(source) == procs.textureGetWidth(destination) &&
++           procs.textureGetHeight(source) == procs.textureGetHeight(destination) &&
++           procs.textureGetDepthOrArrayLayers(source) ==
++               procs.textureGetDepthOrArrayLayers(destination) &&
++           procs.textureGetMipLevelCount(source) == procs.textureGetMipLevelCount(destination);
++}
++
++void EncodeCheckpointTextureCopy(const DawnProcTable& procs,
++                                 WGPUCommandEncoder encoder,
++                                 WGPUTexture source,
++                                 WGPUTexture destination) {
++    WGPUTexelCopyTextureInfo from = WGPU_TEXEL_COPY_TEXTURE_INFO_INIT;
++    from.texture = source;
++    from.aspect = WGPUTextureAspect_All;
++    WGPUTexelCopyTextureInfo to = from;
++    to.texture = destination;
++    WGPUExtent3D extent = {
++        procs.textureGetWidth(source),
++        procs.textureGetHeight(source),
++        procs.textureGetDepthOrArrayLayers(source),
++    };
++    const uint32_t mipCount = procs.textureGetMipLevelCount(source);
++    for (uint32_t mip = 0; mip < mipCount; ++mip) {
++        from.mipLevel = mip;
++        to.mipLevel = mip;
++        procs.commandEncoderCopyTextureToTexture(encoder, &from, &to, &extent);
++        extent.width = std::max(1u, extent.width / 2);
++        extent.height = std::max(1u, extent.height / 2);
++    }
++}
++
++}  // namespace
++
++WireResult Server::DoFawnTextureCheckpoint(
++    uint32_t deviceId,
++    uint32_t deviceGeneration,
++    uint32_t op,
++    uint32_t token,
++    dawn::ityp::span<size_t, const uint32_t> textureWords) {
++    constexpr size_t kWordsPerTexture = 2;
++    constexpr size_t kMaxLiveCheckpoints = 4;
++    Known<WGPUDevice> deviceSlot;
++    if (Get(deviceId, &deviceSlot) != WireResult::Success ||
++        deviceSlot->generation != deviceGeneration || !deviceSlot->handle) {
++        return WireResult::FatalError;
++    }
++    WGPUDevice device = deviceSlot->handle;
++    const auto reject = [&](const char* message) {
++        mProcs->deviceInjectError(device, WGPUErrorType_Validation, {message, WGPU_STRLEN});
++        return WireResult::Success;
++    };
++    if (!mFawnBatchOwnerCheck || !mFawnTextureClone ||
++        !mFawnBatchOwnerCheck(device, FawnBatchObjectKind::Device, device)) {
++        return reject("Fawn texture checkpoints are unavailable on this device.");
++    }
++
++    const auto operation = static_cast<FawnTextureCheckpointOp>(op);
++    const size_t count = textureWords.size() / kWordsPerTexture;
++    if (!token || textureWords.size() % kWordsPerTexture || count > kFawnMaxCheckpointTextures) {
++        return reject("Invalid Fawn texture checkpoint arguments.");
++    }
++    DeviceInfo* info = deviceSlot->info.get();
++    auto& checkpoints = info->fawnTextureCheckpoints;
++    if (operation == FawnTextureCheckpointOp::Release) {
++        if (count || checkpoints.erase(token) != 1) {
++            return reject("Unavailable Fawn texture checkpoint.");
++        }
++        return WireResult::Success;
++    }
++    const bool capture = operation == FawnTextureCheckpointOp::Capture;
++    if (!count || (!capture && operation != FawnTextureCheckpointOp::Restore)) {
++        return reject("Invalid Fawn texture checkpoint operation.");
++    }
++    if (capture &&
++        (token <= info->highestFawnCheckpointToken || checkpoints.size() >= kMaxLiveCheckpoints)) {
++        return reject("Fawn texture checkpoint token or per-device limit refused.");
++    }
++    const auto found = checkpoints.find(token);
++    if (!capture && (found == checkpoints.end() || found->second->clones.size() != count)) {
++        return reject("Unavailable Fawn texture checkpoint.");
++    }
++
++    std::array<WGPUTexture, kFawnMaxCheckpointTextures> textures;
++    for (size_t index = 0; index < count; ++index) {
++        Known<WGPUTexture> slot;
++        const size_t offset = index * kWordsPerTexture;
++        if (Get(textureWords[offset], &slot) != WireResult::Success ||
++            slot->generation != textureWords[offset + 1] || !slot->handle ||
++            !mFawnBatchOwnerCheck(device, FawnBatchObjectKind::Texture, slot->handle) ||
++            std::find(textures.begin(), textures.begin() + index, slot->handle) !=
++                textures.begin() + index) {
++            return reject("Unavailable or aliased Fawn checkpoint texture.");
++        }
++        textures[index] = slot->handle;
++    }
++    if (capture) {
++        auto snapshot = std::make_unique<FawnTextureCheckpoint>(mProcs->textureRelease);
++        snapshot->originals.reserve(count);
++        snapshot->clones.resize(count);
++        if (!mFawnTextureClone(device, count, textures.data(), snapshot->clones.data())) {
++            return reject("Fawn native texture capture was refused.");
++        }
++        // Keep original identity live so a released source's address cannot be
++        // reused and mistaken for an alias while its checkpoint is active.
++        for (size_t index = 0; index < count; ++index) {
++            mProcs->textureAddRef(textures[index]);
++            snapshot->originals.push_back(textures[index]);
++        }
++        info->highestFawnCheckpointToken = token;
++        checkpoints.emplace(token, std::move(snapshot));
++        return WireResult::Success;
++    }
++
++    const auto& snapshot = *found->second;
++    if (mFawnTextureRestore) {
++        for (size_t index = 0; index < count; ++index) {
++            WGPUTexture destination = textures[index];
++            if (std::find(snapshot.clones.begin(), snapshot.clones.end(), destination) !=
++                snapshot.clones.end()) {
++                return reject("Incompatible Fawn checkpoint restore texture.");
++            }
++        }
++        if (!mFawnTextureRestore(device, count, snapshot.clones.data(), textures.data())) {
++            return reject("Fawn native texture restore was refused.");
++        }
++        return WireResult::Success;
++    }
++
++    for (size_t index = 0; index < count; ++index) {
++        WGPUTexture destination = textures[index];
++        if (std::find(snapshot.originals.begin(), snapshot.originals.end(), destination) !=
++                snapshot.originals.end() ||
++            std::find(snapshot.clones.begin(), snapshot.clones.end(), destination) !=
++                snapshot.clones.end() ||
++            !CompatibleCheckpointDestination(*mProcs, snapshot.clones[index], destination)) {
++            return reject("Incompatible Fawn checkpoint restore texture.");
++        }
++    }
++    WGPUCommandEncoder encoder = mProcs->deviceCreateCommandEncoder(device, nullptr);
++    if (!encoder) {
++        return reject("Fawn checkpoint restore encoder was refused.");
++    }
++    for (size_t index = 0; index < count; ++index) {
++        EncodeCheckpointTextureCopy(*mProcs, encoder, snapshot.clones[index], textures[index]);
++    }
++    WGPUCommandBuffer command = mProcs->commandEncoderFinish(encoder, nullptr);
++    mProcs->commandEncoderRelease(encoder);
++    if (!command) {
++        return reject("Fawn checkpoint restore could not be encoded.");
++    }
++    WGPUQueue queue = mProcs->deviceGetQueue(device);
++    if (!queue) {
++        mProcs->commandBufferRelease(command);
++        return reject("Fawn checkpoint restore has no queue.");
++    }
++    mProcs->queueSubmit(queue, 1, &command);
++    mProcs->commandBufferRelease(command);
++    mProcs->queueRelease(queue);
++    return WireResult::Success;
++}
++
++FawnLateAttachResult Server::FawnLateAttachTextureCheckpoint(uint32_t op, uint32_t token) {
++    constexpr size_t kMaxLiveCheckpoints = 4;
++    if (!mFawnBatchOwnerCheck || !mFawnTextureClone || !mFawnTextureRestore) {
++        return {false, 0, "Fawn late-attach checkpoints require Doe runtime."};
++    }
++    if (!token) {
++        return {false, 0, "Invalid Fawn late-attach checkpoint token."};
++    }
++    const auto operation = static_cast<FawnTextureCheckpointOp>(op);
++    if (operation == FawnTextureCheckpointOp::Release) {
++        if (mLateAttachCheckpoints.erase(token) != 1) {
++            return {false, 0, "Unavailable Fawn late-attach checkpoint."};
++        }
++        return {true, 0, "Released Fawn late-attach checkpoint."};
++    }
++    if (operation == FawnTextureCheckpointOp::Capture) {
++        if (mLateAttachCheckpoints.count(token) ||
++            mLateAttachCheckpoints.size() >= kMaxLiveCheckpoints) {
++            return {false, 0, "Fawn late-attach checkpoint token or limit refused."};
++        }
++        const std::vector<WGPUDevice> devices = GetAllDeviceHandles();
++        const std::vector<WGPUTexture> textures = GetAllTextureHandles();
++        for (WGPUDevice device : devices) {
++            if (!device || !mFawnBatchOwnerCheck(device, FawnBatchObjectKind::Device, device)) {
++                continue;
++            }
++            auto snapshot = std::make_unique<FawnTextureCheckpoint>(mProcs->textureRelease);
++            for (WGPUTexture tex : textures) {
++                if (!tex || snapshot->originals.size() >= kFawnMaxCheckpointTextures ||
++                    !mFawnBatchOwnerCheck(device, FawnBatchObjectKind::Texture, tex)) {
++                    continue;
++                }
++                WGPUTexture clone = nullptr;
++                if (mFawnTextureClone(device, 1, &tex, &clone) && clone) {
++                    mProcs->textureAddRef(tex);
++                    snapshot->originals.push_back(tex);
++                    snapshot->clones.push_back(clone);
++                }
++            }
++            if (!snapshot->originals.empty()) {
++                const uint32_t count = static_cast<uint32_t>(snapshot->originals.size());
++                mLateAttachCheckpoints.emplace(
++                    token, LateAttachCheckpointEntry{device, std::move(snapshot)});
++                return {true, count, "Captured live textures in place without copy flags."};
++            }
++        }
++        return {false, 0, "No eligible live textures found on active Doe GPUDevice."};
++    }
++    if (operation == FawnTextureCheckpointOp::Restore) {
++        const auto found = mLateAttachCheckpoints.find(token);
++        if (found == mLateAttachCheckpoints.end() || !IsDeviceKnown(found->second.device)) {
++            return {false, 0, "Unavailable Fawn late-attach checkpoint."};
++        }
++        const auto& entry = found->second;
++        const size_t count = entry.snapshot->clones.size();
++        if (!count || !mFawnTextureRestore(entry.device, count, entry.snapshot->clones.data(),
++                                           entry.snapshot->originals.data())) {
++            return {false, 0, "Fawn late-attach restore was refused."};
++        }
++        return {true, static_cast<uint32_t>(count),
++                "Restored live textures in place without copy flags."};
++    }
++    return {false, 0, "Invalid Fawn late-attach checkpoint operation."};
++}
++
+ void Server::Flush() {
+     if (mUseSpontaneousCallbacks) {
+         mSerializer->Flush();
+diff --git a/src/dawn/wire/server/Server.h b/src/dawn/wire/server/Server.h
+index 0a69c3219..c5dee2669 100644
+--- a/src/dawn/wire/server/Server.h
++++ b/src/dawn/wire/server/Server.h
+@@ -194,7 +194,10 @@ class Server : public ServerBase {
+     static std::shared_ptr<Server> Create(const DawnProcTable& procs,
+                                           CommandSerializer* serializer,
+                                           MemoryTransferService* memoryTransferService,
+-                                          bool useSpontaneousCallbacks);
++                                          bool useSpontaneousCallbacks,
++                                          FawnBatchOwnerCheck fawnBatchOwnerCheck = nullptr,
++                                          FawnTextureClone fawnTextureClone = nullptr,
++                                          FawnTextureRestore fawnTextureRestore = nullptr);
+     ~Server() override;
+ 
+     // ChunkedCommandHandler implementation
+@@ -209,6 +212,7 @@ class Server : public ServerBase {
+ 
+     WGPUDevice GetDevice(uint32_t id, uint32_t generation);
+     using ServerBase::IsDeviceKnown;
++    FawnLateAttachResult FawnLateAttachTextureCheckpoint(uint32_t op, uint32_t token);
+ 
+     // Flushes the command serialized from server->client if spontaneous callbacks are enabled.
+     void Flush();
+@@ -230,10 +234,22 @@ class Server : public ServerBase {
+     }
+ 
+   private:
++    FawnBatchOwnerCheck mFawnBatchOwnerCheck;
++    FawnTextureClone mFawnTextureClone;
++    FawnTextureRestore mFawnTextureRestore;
++    struct LateAttachCheckpointEntry {
++        WGPUDevice device = nullptr;
++        std::unique_ptr<FawnTextureCheckpoint> snapshot;
++    };
++    std::unordered_map<uint32_t, LateAttachCheckpointEntry> mLateAttachCheckpoints;
++
+     Server(const DawnProcTable& procs,
+            CommandSerializer* serializer,
+            MemoryTransferService* memoryTransferService,
+-           bool useSpontaneousCallbacks);
++           bool useSpontaneousCallbacks,
++           FawnBatchOwnerCheck fawnBatchOwnerCheck,
++           FawnTextureClone fawnTextureClone,
++           FawnTextureRestore fawnTextureRestore);
+ 
+     template <typename Cmd>
+     void SerializeCommand(Cmd&& cmd) {

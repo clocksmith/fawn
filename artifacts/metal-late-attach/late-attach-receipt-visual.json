@@ -1,0 +1,134 @@
+{
+  "timestamp": "2026-12-03T15:33:20.143Z",
+  "pagePath": "/Volumes/MACOS/tmp/fawn-late-attach-test/index.html",
+  "doeLib": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Content Shell.app/Contents/Frameworks/Content Shell Framework.framework/Versions/C/Libraries/libwebgpu_doe_c.dylib",
+  "arms": [
+    {
+      "name": "fawn_doe_unmodified_late_attach_sandboxed",
+      "binary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Content Shell.app/Contents/MacOS/Content Shell",
+      "sandboxed": true,
+      "blinkFawnFeatureEnabled": false,
+      "doeLsofLines": [
+        "Content   55741  xyz  txt       REG               1,32     886528             6515877 /Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Content Shell.app/Contents/Frameworks/Content Shell Framework.framework/Versions/C/Libraries/libwebgpu_doe_c.dylib"
+      ],
+      "pass": true,
+      "reason": null,
+      "pageInfo": {
+        "seedHash": "0xd36a4af23c54540a",
+        "liveTextureUsage": 12,
+        "hasPageFawnApi": false,
+        "adapterInfo": {
+          "vendor": "apple",
+          "architecture": "metal-3"
+        }
+      },
+      "capture": {
+        "cdpError": null,
+        "ok": true,
+        "textureCount": 1,
+        "message": "Captured live textures in place without copy flags."
+      },
+      "baselineHashes": [
+        "0xbbcf24f572bd37ed",
+        "0x9e57f5a4f2595ab5",
+        "0x47ca4694f5eae3cf",
+        "0x711b79667c8b44ef",
+        "0x95ad0658c774c34d",
+        "0xea07b5ec11701ad8"
+      ],
+      "skipRestoreHashes": [
+        "0x371880f3fd54d6f3",
+        "0x0d576fdcf65c99c7",
+        "0x2413473026c2150e",
+        "0x6506ccddddb1fe4a",
+        "0x4b84db098138e660",
+        "0x18884bb7902b0c2c"
+      ],
+      "skipRestoreDivergedAllSix": true,
+      "refusalControl": {
+        "badToken": {
+          "cdpError": null,
+          "ok": false,
+          "textureCount": 0,
+          "message": "Unavailable Fawn late-attach checkpoint."
+        },
+        "preRefusalHash": "0x18884bb7902b0c2c",
+        "postRefusalHash": "0x18884bb7902b0c2c",
+        "untouchedOnRefusal": true
+      },
+      "restore": {
+        "cdpError": null,
+        "ok": true,
+        "textureCount": 1,
+        "message": "Restored live textures in place without copy flags."
+      },
+      "restoredHashes": [
+        "0xbbcf24f572bd37ed",
+        "0x9e57f5a4f2595ab5",
+        "0x47ca4694f5eae3cf",
+        "0x711b79667c8b44ef",
+        "0x95ad0658c774c34d",
+        "0xea07b5ec11701ad8"
+      ],
+      "allSixMatch": true,
+      "release": {
+        "cdpError": null,
+        "ok": true,
+        "textureCount": 0,
+        "message": "Released Fawn late-attach checkpoint."
+      }
+    },
+    {
+      "name": "fawn_dawn_unmodified_late_attach_sandboxed",
+      "binary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Content Shell.app/Contents/MacOS/Content Shell",
+      "sandboxed": true,
+      "blinkFawnFeatureEnabled": false,
+      "doeLsofLines": [],
+      "pass": false,
+      "reason": "refused: Fawn late-attach checkpoints require Doe runtime.",
+      "pageInfo": {
+        "seedHash": "0xd36a4af23c54540a",
+        "liveTextureUsage": 12,
+        "hasPageFawnApi": false,
+        "adapterInfo": {
+          "vendor": "apple",
+          "architecture": "metal-3"
+        }
+      },
+      "capture": {
+        "cdpError": null,
+        "ok": false,
+        "textureCount": 0,
+        "message": "Fawn late-attach checkpoints require Doe runtime."
+      },
+      "postRefusalHash": "0xd36a4af23c54540a",
+      "untouchedOnRefusal": true
+    },
+    {
+      "name": "stock_chrome_unmodified_late_attach_sandboxed",
+      "binary": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "sandboxed": true,
+      "blinkFawnFeatureEnabled": false,
+      "doeLsofLines": [],
+      "pass": false,
+      "reason": "refused: {\"code\":-32601,\"message\":\"'Browser.fawnLateAttachCheckpoint' wasn't found\"}",
+      "pageInfo": {
+        "seedHash": "0xd36a4af23c54540a",
+        "liveTextureUsage": 12,
+        "hasPageFawnApi": false,
+        "adapterInfo": {
+          "vendor": "apple",
+          "architecture": "metal-3"
+        }
+      },
+      "capture": {
+        "cdpError": "{\"code\":-32601,\"message\":\"'Browser.fawnLateAttachCheckpoint' wasn't found\"}",
+        "ok": false,
+        "textureCount": 0,
+        "message": "{\"code\":-32601,\"message\":\"'Browser.fawnLateAttachCheckpoint' wasn't found\"}"
+      },
+      "postRefusalHash": "0xd36a4af23c54540a",
+      "untouchedOnRefusal": true
+    }
+  ]
+}
