@@ -42,4 +42,5 @@ doeNativeSnapshotEnableWriteMarks
 doeNativeSnapshotGetLedger
 doeNativeSnapshotGetMarks
 doeNativeSnapshotRelease
+doeNativeSnapshotRestoreMetalBuffers
 doeNativeSnapshotRestoreMetalTextures

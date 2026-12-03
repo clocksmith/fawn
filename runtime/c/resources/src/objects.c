@@ -187,6 +187,11 @@ void doe_resource_buffer_destroy(doe_resource_buffer *buffer)
     buffer->map_mode = WGPUMapMode_None;
 }
 
+bool doe_resource_buffer_available(const doe_resource_buffer *buffer)
+{
+    return resource_buffer_available(buffer);
+}
+
 const doe_resource_buffer_desc *doe_resource_buffer_description(const doe_resource_buffer *buffer)
 {
     return buffer ? &buffer->desc : NULL;

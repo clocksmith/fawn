@@ -284,3 +284,80 @@ uint32_t doeNativeSnapshotRestoreMetalTextures(WGPUDevice handle, size_t count,
     native_device_release(device);
     return ready ? 1u : 0u;
 }
+
+static bool valid_restore_buffer(native_device *device, WGPUBuffer handle,
+    native_buffer **out_payload, const doe_resource_buffer_desc **out_desc)
+{
+    if (!handle) return false;
+    doe_resource_buffer *buf = (doe_resource_buffer *)handle;
+    if (doe_resource_buffer_device(buf) != device ||
+        !doe_resource_buffer_available(buf) ||
+        doe_resource_buffer_map_state(buf) != WGPUBufferMapState_Unmapped)
+        return false;
+    native_buffer *payload = doe_resource_buffer_native(buf);
+    const doe_resource_buffer_desc *desc = doe_resource_buffer_description(buf);
+    if (!payload || !payload->handle.metal || !desc ||
+        desc->size == 0 || desc->size % 4 != 0)
+        return false;
+    *out_payload = payload;
+    *out_desc = desc;
+    return true;
+}
+
+uint32_t doeNativeSnapshotRestoreMetalBuffers(WGPUDevice handle, size_t count,
+    const WGPUBuffer *sources, const WGPUBuffer *destinations)
+{
+    native_device *device = (native_device *)handle;
+    if (!device || !count || count > SIZE_MAX / sizeof(*sources) ||
+        !sources || !destinations || device->backend.kind != WGPUBackendType_Metal)
+        return 0;
+
+    native_device_retain(device);
+    native_lock(device);
+    bool ready = native_device_result(device) == NATIVE_OK &&
+        !device->access_batch.kind && !device->metal_writes.kind;
+    if (ready) {
+        native_queue_settlement settled = native_poll_pending(device);
+        ready = settled.failure.status == NATIVE_OK && settled.complete && !device->queue_failed;
+    }
+
+    /* Validate all pairs before encoding or submitting so any refusal leaves
+     * every destination buffer untouched. */
+    for (size_t i = 0; ready && i < count; i++) {
+        native_buffer *src_payload = NULL;
+        native_buffer *dst_payload = NULL;
+        const doe_resource_buffer_desc *src_desc = NULL;
+        const doe_resource_buffer_desc *dst_desc = NULL;
+        if (sources[i] == destinations[i] ||
+            !valid_restore_buffer(device, sources[i], &src_payload, &src_desc) ||
+            !valid_restore_buffer(device, destinations[i], &dst_payload, &dst_desc) ||
+            src_desc->size != dst_desc->size) {
+            ready = false;
+            break;
+        }
+        for (size_t j = 0; j < count; j++) {
+            if (destinations[i] == sources[j] || (j < i && destinations[i] == destinations[j])) {
+                ready = false;
+                break;
+            }
+        }
+    }
+
+    native_command_handle commands = {0};
+    if (ready) ready = native_command_create(&device->backend, &commands).status == NATIVE_OK;
+    for (size_t i = 0; ready && i < count; i++) {
+        doe_resource_buffer *src_buf = (doe_resource_buffer *)sources[i];
+        doe_resource_buffer *dst_buf = (doe_resource_buffer *)destinations[i];
+        native_buffer *src = doe_resource_buffer_native(src_buf);
+        native_buffer *dst = doe_resource_buffer_native(dst_buf);
+        const doe_resource_buffer_desc *desc = doe_resource_buffer_description(src_buf);
+        if (doe_mtl_commands_copy(commands.value.metal, src->handle.metal, 0,
+            dst->handle.metal, 0, desc->size, NULL) != DOE_MTL_OK)
+            ready = false;
+    }
+    if (ready) ready = native_submit_backend_commands_async(device, commands).status == NATIVE_OK;
+    else if (commands.value.metal && native_command_release(&commands) != NATIVE_OK) abort();
+    native_unlock(device);
+    native_device_release(device);
+    return ready ? 1u : 0u;
+}
