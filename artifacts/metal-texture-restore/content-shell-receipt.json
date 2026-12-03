@@ -1,0 +1,190 @@
+{
+  "timestamp": "2026-12-03T05:19:54.085Z",
+  "doeLib": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Content Shell.app/Contents/Frameworks/Content Shell Framework.framework/Versions/C/Libraries/libwebgpu_doe_c.dylib",
+  "contentShell": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Content Shell.app/Contents/MacOS/Content Shell",
+  "arms": [
+    {
+      "name": "content_shell_doe_sandboxed",
+      "binary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Content Shell.app/Contents/MacOS/Content Shell",
+      "args": [
+        "--use-webgpu-runtime=doe",
+        "--doe-webgpu-library-path=/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Content Shell.app/Contents/Frameworks/Content Shell Framework.framework/Versions/C/Libraries/libwebgpu_doe_c.dylib",
+        "--enable-unsafe-webgpu",
+        "--enable-blink-features=FawnCommandBatch",
+        "--enable-logging=stderr",
+        "--user-data-dir=/Volumes/MACOS/tmp/fawn-slide12-profiles/doe",
+        "http://127.0.0.1:51483/index.html"
+      ],
+      "sandboxed": true,
+      "timedOut": false,
+      "doeLsofLines": [
+        "Content   28346  xyz  txt       REG               1,32     886528             6348089 /Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Content Shell.app/Contents/Frameworks/Content Shell Framework.framework/Versions/C/Libraries/libwebgpu_doe_c.dylib",
+        "Chromium  40519  xyz  txt       REG               1,17     873320           351745163 /Users/xyz/Applications/Fawn.app/Contents/Frameworks/doe-runtime-85bacfe180bf0236259bc2d95599efbfb292ac5fc6ee534dc2105500dcae231d/libwebgpu_doe_c.dylib"
+      ],
+      "result": {
+        "timestamp": "2026-12-03T05:19:49.475Z",
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/999.0.0.0 Safari/537.36",
+        "hasWebGPU": true,
+        "adapterInfo": {
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "device": "",
+          "description": ""
+        },
+        "fawnTextureCheckpointVersion": 1,
+        "hasCheckpointMethod": true,
+        "liveTextureUsage": 12,
+        "pass": true,
+        "reason": null,
+        "baselineHashes": [
+          "0x672f963df4f68121",
+          "0x7cf6a9eb9368e42b",
+          "0x7f53f47e25918fb0",
+          "0x1785477e59c2f17b",
+          "0xcfdc6e51a059cdbe",
+          "0x10920d67743e3e6d"
+        ],
+        "skipRestoreHashes": [
+          "0x0f23d7bc4076440e",
+          "0x57419d2ea53d9062",
+          "0x2ee9647f37b70477",
+          "0x59059f7cbdd73834",
+          "0xa9b177229b850f52",
+          "0xb8d639a8e59f98b6"
+        ],
+        "restoredHashes": [
+          "0x672f963df4f68121",
+          "0x7cf6a9eb9368e42b",
+          "0x7f53f47e25918fb0",
+          "0x1785477e59c2f17b",
+          "0xcfdc6e51a059cdbe",
+          "0x10920d67743e3e6d"
+        ],
+        "allSixMatch": true,
+        "skipRestoreDivergedAllSix": true,
+        "refusalControls": {
+          "preRefusalHash": "0xb8d639a8e59f98b6",
+          "postRefusalHash": "0xb8d639a8e59f98b6",
+          "untouchedOnRefusal": true,
+          "wrongSizeRefused": true,
+          "wrongSizeError": "Fawn native texture restore was refused.\n    at APIInjectError (../../third_party/dawn/src/dawn/native/Device.cpp:1989)\n",
+          "badTokenRefused": true,
+          "badTokenError": "Unavailable Fawn texture checkpoint.\n    at APIInjectError (../../third_party/dawn/src/dawn/native/Device.cpp:1989)\n"
+        },
+        "seedHash": "0xca23837f2b2491b3",
+        "releaseOk": true
+      },
+      "stderrTail": [
+        "DevTools listening on ws://127.0.0.1:51485/devtools/browser/69323473-a0f0-4374-8674-eaa235a21fd5",
+        "[28346:20819744:1203/001949.497954:INFO:gpu/command_buffer/service/webgpu_decoder_impl.cc:2032] runtime_outer_adapter_request: backend_type=5 feature_level=2 power_preference=2 force_fallback=0 vulkan_context=0 gr_context_vulkan=0 vk_gl_interop=0 graphite_vulkan=0",
+        "Info: runtime_instance_result: created=1 required_feature_count=2 timed_wait_max_count=64",
+        "Info: runtime_adapter_request: backend_type=5 feature_level=2 power_preference=2 force_fallback=0 compatible_surface=0",
+        "Info: runtime_adapter_result: status=1 adapter=1 message=",
+        "Info: runtime_adapter_wait: status=1 completed=1",
+        "Warning: Forcing toggle \"disallow_spirv\" to 0 when it was 1",
+        "Error: runtime_pipeline_blob_cache_unavailable: status=1 message=pipeline blob store requires loaded ELF build IDs",
+        "[28345:20819705:1203/001949.939822:INFO:CONSOLE:369] \"SLIDE12_RESULT_JSON:{\"timestamp\":\"2026-12-03T05:19:49.475Z\",\"userAgent\":\"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/999.0.0.0 Safari/537.36\",\"hasWebGPU\":true,\"adapterInfo\":{\"vendor\":\"apple\",\"architecture\":\"metal-3\",\"device\":\"\",\"description\":\"\"},\"fawnTextureCheckpointVersion\":1,\"hasCheckpointMethod\":true,\"liveTextureUsage\":12,\"pass\":true,\"reason\":null,\"baselineHashes\":[\"0x672f963df4f68121\",\"0x7cf6a9eb9368e42b\",\"0x7f53f47e25918fb0\",\"0x1785477e59c2f17b\",\"0xcfdc6e51a059cdbe\",\"0x10920d67743e3e6d\"],\"skipRestoreHashes\":[\"0x0f23d7bc4076440e\",\"0x57419d2ea53d9062\",\"0x2ee9647f37b70477\",\"0x59059f7cbdd73834\",\"0xa9b177229b850f52\",\"0xb8d639a8e59f98b6\"],\"restoredHashes\":[\"0x672f963df4f68121\",\"0x7cf6a9eb9368e42b\",\"0x7f53f47e25918fb0\",\"0x1785477e59c2f17b\",\"0xcfdc6e51a059cdbe\",\"0x10920d67743e3e6d\"],\"allSixMatch\":true,\"skipRestoreDivergedAllSix\":true,\"refusalControls\":{\"preRefusalHash\":\"0xb8d639a8e59f98b6\",\"postRefusalHash\":\"0xb8d639a8e59f98b6\",\"untouchedOnRefusal\":true,\"wrongSizeRefused\":true,\"wrongSizeError\":\"Fawn native texture restore was refused.\\n    at APIInjectError (../../third_party/dawn/src/dawn/native/Device.cpp:1989)\\n\",\"badTokenRefused\":true,\"badTokenError\":\"Unavailable Fawn texture checkpoint.\\n    at APIInjectError (../../third_party/dawn/src/dawn/native/Device.cpp:1989)\\n\"},\"seedHash\":\"0xca23837f2b2491b3\",\"releaseOk\":true}\", source: http://127.0.0.1:51483/index.html (369)"
+      ]
+    },
+    {
+      "name": "content_shell_dawn_sandboxed",
+      "binary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Content Shell.app/Contents/MacOS/Content Shell",
+      "args": [
+        "--use-webgpu-runtime=dawn",
+        "--enable-unsafe-webgpu",
+        "--enable-blink-features=FawnCommandBatch",
+        "--enable-logging=stderr",
+        "--user-data-dir=/Volumes/MACOS/tmp/fawn-slide12-profiles/dawn",
+        "http://127.0.0.1:51483/index.html"
+      ],
+      "sandboxed": true,
+      "timedOut": false,
+      "doeLsofLines": [],
+      "result": {
+        "timestamp": "2026-12-03T05:19:51.538Z",
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/999.0.0.0 Safari/537.36",
+        "hasWebGPU": true,
+        "adapterInfo": {
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "device": "",
+          "description": ""
+        },
+        "fawnTextureCheckpointVersion": 0,
+        "hasCheckpointMethod": true,
+        "liveTextureUsage": 12,
+        "pass": false,
+        "reason": "refused: capture failed: NotSupportedError: Failed to execute 'fawnTextureCheckpoint' on 'GPUQueue': Native texture checkpoints are unavailable.",
+        "baselineHashes": [],
+        "skipRestoreHashes": [],
+        "restoredHashes": [],
+        "allSixMatch": false,
+        "skipRestoreDivergedAllSix": false,
+        "refusalControls": {},
+        "seedHash": "0xca23837f2b2491b3"
+      },
+      "stderrTail": [
+        "DevTools listening on ws://127.0.0.1:51491/devtools/browser/8d87a892-ea50-4db6-97ac-e798da259e94",
+        "[28371:20819924:1203/001951.572962:INFO:CONSOLE:369] \"SLIDE12_RESULT_JSON:{\"timestamp\":\"2026-12-03T05:19:51.538Z\",\"userAgent\":\"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/999.0.0.0 Safari/537.36\",\"hasWebGPU\":true,\"adapterInfo\":{\"vendor\":\"apple\",\"architecture\":\"metal-3\",\"device\":\"\",\"description\":\"\"},\"fawnTextureCheckpointVersion\":0,\"hasCheckpointMethod\":true,\"liveTextureUsage\":12,\"pass\":false,\"reason\":\"refused: capture failed: NotSupportedError: Failed to execute 'fawnTextureCheckpoint' on 'GPUQueue': Native texture checkpoints are unavailable.\",\"baselineHashes\":[],\"skipRestoreHashes\":[],\"restoredHashes\":[],\"allSixMatch\":false,\"skipRestoreDivergedAllSix\":false,\"refusalControls\":{},\"seedHash\":\"0xca23837f2b2491b3\"}\", source: http://127.0.0.1:51483/index.html (369)"
+      ]
+    },
+    {
+      "name": "stock_chrome_sandboxed",
+      "binary": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "args": [
+        "--headless=new",
+        "--enable-unsafe-webgpu",
+        "--enable-logging=stderr",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--user-data-dir=/Volumes/MACOS/tmp/fawn-slide12-profiles/chrome",
+        "http://127.0.0.1:51483/index.html"
+      ],
+      "sandboxed": true,
+      "timedOut": false,
+      "doeLsofLines": [],
+      "result": {
+        "timestamp": "2026-12-03T05:19:53.189Z",
+        "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+        "hasWebGPU": true,
+        "adapterInfo": {
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "device": "",
+          "description": ""
+        },
+        "fawnTextureCheckpointVersion": null,
+        "hasCheckpointMethod": false,
+        "liveTextureUsage": 12,
+        "pass": false,
+        "reason": "refused: queue.fawnTextureCheckpoint method unavailable",
+        "baselineHashes": [],
+        "skipRestoreHashes": [],
+        "restoredHashes": [],
+        "allSixMatch": false,
+        "skipRestoreDivergedAllSix": false,
+        "refusalControls": {},
+        "seedHash": "0xca23837f2b2491b3"
+      },
+      "stderrTail": [
+        "[28378:20820053:1203/001952.821874:INFO:components/enterprise/browser/controller/chrome_browser_cloud_management_controller.cc:247] No machine level policy manager exists.",
+        "Trying to load the allocator multiple times. This is *not* supported.",
+        "[28385:20820118:1203/001953.150734:ERROR:ui/display/mac/cv_display_link_mac.mm:191] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670",
+        "[28385:20820163:1203/001953.150975:ERROR:ui/display/mac/cv_display_link_mac.mm:191] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670",
+        "[28385:20820118:1203/001953.151440:ERROR:ui/display/mac/cv_display_link_mac.mm:191] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670",
+        "[28385:20820163:1203/001953.151511:ERROR:ui/display/mac/cv_display_link_mac.mm:191] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670",
+        "[28385:20820118:1203/001953.151601:ERROR:ui/display/mac/cv_display_link_mac.mm:191] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670",
+        "[28385:20820163:1203/001953.151635:ERROR:ui/display/mac/cv_display_link_mac.mm:191] CVDisplayLinkCreateWithCGDisplay failed. CVReturn: -6670",
+        "[28378:20820053:1203/001953.282410:INFO:CONSOLE:369] \"SLIDE12_RESULT_JSON:{\"timestamp\":\"2026-12-03T05:19:53.189Z\",\"userAgent\":\"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36\",\"hasWebGPU\":true,\"adapterInfo\":{\"vendor\":\"apple\",\"architecture\":\"metal-3\",\"device\":\"\",\"description\":\"\"},\"fawnTextureCheckpointVersion\":null,\"hasCheckpointMethod\":false,\"liveTextureUsage\":12,\"pass\":false,\"reason\":\"refused: queue.fawnTextureCheckpoint method unavailable\",\"baselineHashes\":[],\"skipRestoreHashes\":[],\"restoredHashes\":[],\"allSixMatch\":false,\"skipRestoreDivergedAllSix\":false,\"refusalControls\":{},\"seedHash\":\"0xca23837f2b2491b3\"}\", source: http://127.0.0.1:51483/index.html (369)",
+        "[28385:20820118:1203/001953.286463:ERROR:gpu/command_buffer/service/shared_image/shared_image_manager.cc:376] SharedImageManager::ProduceOverlay: Trying to Produce a Overlay representation from a non-existent mailbox.",
+        "[28385:20820118:1203/001953.286477:ERROR:components/viz/service/display_embedder/skia_output_device_buffer_queue.cc:258] Invalid mailbox.",
+        "[28385:20820118:1203/001953.286480:ERROR:gpu/command_buffer/service/shared_image/shared_image_manager.cc:376] SharedImageManager::ProduceOverlay: Trying to Produce a Overlay representation from a non-existent mailbox.",
+        "[28385:20820118:1203/001953.286481:ERROR:components/viz/service/display_embedder/skia_output_device_buffer_queue.cc:258] Invalid mailbox.",
+        "[28385:20820118:1203/001953.286483:ERROR:gpu/command_buffer/service/shared_image/shared_image_manager.cc:376] SharedImageManager::ProduceOverlay: Trying to Produce a Overlay representation from a non-existent mailbox.",
+        "[28385:20820118:1203/001953.286484:ERROR:components/viz/service/display_embedder/skia_output_device_buffer_queue.cc:258] Invalid mailbox.",
+        "[28385:20820118:1203/001953.286486:ERROR:gpu/command_buffer/service/shared_image/shared_image_manager.cc:376] SharedImageManager::ProduceOverlay: Trying to Produce a Overlay representation from a non-existent mailbox.",
+        "[28385:20820118:1203/001953.286487:ERROR:components/viz/service/display_embedder/skia_output_device_buffer_queue.cc:258] Invalid mailbox."
+      ]
+    }
+  ]
+}
