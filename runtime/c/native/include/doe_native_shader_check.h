@@ -4,15 +4,11 @@
  * Listed in ../EXTENSION_SYMBOLS.txt, never resolved by wgpuGetProcAddress. */
 #ifndef DOE_NATIVE_SHADER_CHECK_H
 #define DOE_NATIVE_SHADER_CHECK_H
+#include "doe_native_extension.h"
 #include <stddef.h>
 #include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
-#endif
-#if defined(__GNUC__) || defined(__clang__)
-#define DOE_NATIVE_EXTENSION __attribute__((visibility("default")))
-#else
-#define DOE_NATIVE_EXTENSION
 #endif
 
 /* Runs the whole-module validation and emission createShaderModule runs for this

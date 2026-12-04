@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: MIT */
 #ifndef DOE_NATIVE_PIPELINE_CACHE_H
 #define DOE_NATIVE_PIPELINE_CACHE_H
-#include "doe_native_programs.h"
+/* Self-contained: the browser host includes this header beside its own webgpu.h. */
+#include "doe_native_extension.h"
 #include <stddef.h>
+#include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
 #endif

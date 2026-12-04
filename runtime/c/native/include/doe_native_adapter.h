@@ -6,15 +6,11 @@
  * wgpuGetProcAddress. */
 #ifndef DOE_NATIVE_ADAPTER_H
 #define DOE_NATIVE_ADAPTER_H
+#include "doe_native_extension.h"
 #include "webgpu.h"
 #include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
-#endif
-#if defined(__GNUC__) || defined(__clang__)
-#define DOE_NATIVE_EXTENSION __attribute__((visibility("default")))
-#else
-#define DOE_NATIVE_EXTENSION
 #endif
 
 /* The adapter's PCI vendor and device IDs and the driver's raw version: Vulkan

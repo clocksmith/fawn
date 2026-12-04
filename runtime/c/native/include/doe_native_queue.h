@@ -6,15 +6,11 @@
  * ../EXTENSION_SYMBOLS.txt, never resolved by wgpuGetProcAddress. */
 #ifndef DOE_NATIVE_QUEUE_H
 #define DOE_NATIVE_QUEUE_H
+#include "doe_native_extension.h"
 #include "webgpu.h"
 #include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
-#endif
-#if defined(__GNUC__) || defined(__clang__)
-#define DOE_NATIVE_EXTENSION __attribute__((visibility("default")))
-#else
-#define DOE_NATIVE_EXTENSION
 #endif
 
 /* Queue synchronization state bits; 0 for a NULL queue or an unsupported backend. */

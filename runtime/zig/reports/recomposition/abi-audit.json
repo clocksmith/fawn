@@ -1649,6 +1649,13 @@
         ]
       },
       {
+        "name": "WGPUWGSLLanguageFeatureName_Packed4x8IntegerDotProduct",
+        "paths": [
+          "src/core/abi/generated/webgpu_upstream.zig",
+          "src/core/abi/procs/wgpu_p1_capability_procs.zig"
+        ]
+      },
+      {
         "name": "WGPUWaitStatus",
         "paths": [
           "src/core/abi/generated/webgpu_upstream.zig",
@@ -1667,8 +1674,8 @@
     ],
     "manualUpstreamDefinitionCount": 0,
     "manualUpstreamDefinitions": [],
-    "totalCount": 699,
-    "upstreamAliasCount": 653
+    "totalCount": 701,
+    "upstreamAliasCount": 655
   },
   "generation": {
     "domains": [
@@ -1686,11 +1693,11 @@
     "status": "complete"
   },
   "pin": {
-    "actualHeaderSha256": "7691d76ceb67056f89e97b9ff0b62163eacf19a8e0e09a8fa7dbb32069b7978c",
-    "commit": "01addc4ba8a2915a061b7095a6768b512071ab96",
+    "actualHeaderSha256": "0314dc40d4641dfe9638ae82071926c0a4136a4bf525c54098b58be345e9b4ed",
+    "commit": "a1dc77409bb2b8bd80540cbf4b8db219e123e909",
     "errors": [],
-    "licensePath": "runtime/zig/vendor/webgpu-headers/LICENSE",
-    "path": "runtime/zig/vendor/webgpu-headers/webgpu.h",
+    "licensePath": "runtime/vendor/webgpu-headers/LICENSE",
+    "path": "runtime/vendor/webgpu-headers/webgpu.h",
     "repository": "https://chromium.googlesource.com/external/github.com/webgpu-native/webgpu-headers",
     "status": "verified"
   },

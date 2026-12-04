@@ -2,7 +2,7 @@ diff --git a/include/dawn/native/DawnNative.h b/include/dawn/native/DawnNative.h
 index 3b12d481a..6863031f7 100644
 --- a/include/dawn/native/DawnNative.h
 +++ b/include/dawn/native/DawnNative.h
-@@ -117,6 +117,8 @@
+@@ -117,6 +117,8 @@ struct DAWN_NATIVE_EXPORT DawnInstanceDescriptor : wgpu::ChainedStruct {
      DawnInstanceDescriptor();
      std::span<std::string_view> additionalRuntimeSearchPaths;
      dawn::platform::Platform* platform = nullptr;
@@ -12,38 +12,61 @@ index 3b12d481a..6863031f7 100644
      BackendValidationLevel backendValidationLevel = BackendValidationLevel::Disabled;
      bool beginCaptureOnStartup = false;
 diff --git a/src/dawn/native/BUILD.gn b/src/dawn/native/BUILD.gn
-index df48386e6..90f5deaf0 100644
+index df48386e6..92ce5511d 100644
 --- a/src/dawn/native/BUILD.gn
 +++ b/src/dawn/native/BUILD.gn
-@@ -784,6 +784,9 @@
+@@ -784,6 +784,17 @@ source_set("sources") {
        "webgpu/ExternalTextureWGPU.cpp",
        "webgpu/ExternalTextureWGPU.h",
        "webgpu/Forward.h",
++      "webgpu/DoeWebGPUAbi.c",
++      "webgpu/DoeWebGPUAbi.cpp",
++      "webgpu/DoeWebGPUAbi.h",
 +      "webgpu/InnerRuntimeDescriptor.h",
 +      "webgpu/InnerRuntimeError.h",
 +      "webgpu/InnerRuntimeCallbackRegistry.h",
++      "webgpu/doe/doe_native_extension.h",
++      "webgpu/doe/doe_native_pipeline_cache.h",
++      "webgpu/doe/doe_native_webgpu_abi.h",
++      "webgpu/doe/doe_native_webgpu_abi_manifest.h",
++      "webgpu/doe/doe_native_webgpu_abi_measure.h",
        "webgpu/ObjectWGPU.h",
        "webgpu/PhysicalDeviceWGPU.cpp",
        "webgpu/PhysicalDeviceWGPU.h",
 diff --git a/src/dawn/native/CMakeLists.txt b/src/dawn/native/CMakeLists.txt
-index ff24f89e0..902638cee 100644
+index ff24f89e0..920a8b228 100644
 --- a/src/dawn/native/CMakeLists.txt
 +++ b/src/dawn/native/CMakeLists.txt
-@@ -612,6 +612,9 @@
+@@ -612,6 +612,15 @@ if (DAWN_ENABLE_WEBGPU_ON_WEBGPU)
          "webgpu/DeviceWGPU.h"
          "webgpu/ExternalTextureWGPU.h"
          "webgpu/Forward.h"
++        "webgpu/DoeWebGPUAbi.h"
 +        "webgpu/InnerRuntimeDescriptor.h"
 +        "webgpu/InnerRuntimeError.h"
 +        "webgpu/InnerRuntimeCallbackRegistry.h"
++        "webgpu/doe/doe_native_extension.h"
++        "webgpu/doe/doe_native_pipeline_cache.h"
++        "webgpu/doe/doe_native_webgpu_abi.h"
++        "webgpu/doe/doe_native_webgpu_abi_manifest.h"
++        "webgpu/doe/doe_native_webgpu_abi_measure.h"
          "webgpu/ObjectWGPU.h"
          "webgpu/PhysicalDeviceWGPU.h"
          "webgpu/PipelineLayoutWGPU.h"
+@@ -632,6 +641,8 @@ if (DAWN_ENABLE_WEBGPU_ON_WEBGPU)
+     )
+     list(APPEND sources
+         "webgpu/BackendWGPU.cpp"
++        "webgpu/DoeWebGPUAbi.c"
++        "webgpu/DoeWebGPUAbi.cpp"
+         "webgpu/BindGroupWGPU.cpp"
+         "webgpu/BindGroupLayoutWGPU.cpp"
+         "webgpu/BufferWGPU.cpp"
 diff --git a/src/dawn/native/Device.cpp b/src/dawn/native/Device.cpp
 index 992a1b37c..ac4b79ae3 100644
 --- a/src/dawn/native/Device.cpp
 +++ b/src/dawn/native/Device.cpp
-@@ -146,6 +146,13 @@
+@@ -146,6 +146,13 @@ auto GetOrCreate(ContentLessObjectCache<RefCountedT>& cache,
  
  namespace {
  
@@ -57,7 +80,7 @@ index 992a1b37c..ac4b79ae3 100644
  void TrimErrorScopeStacks(
      absl::flat_hash_map<ThreadUniqueId, std::unique_ptr<ErrorScopeStack>>& errorScopeStacks) {
      for (auto it = errorScopeStacks.begin(); it != errorScopeStacks.end();) {
-@@ -391,6 +398,12 @@
+@@ -391,6 +398,12 @@ DeviceBase::DeviceBase(AdapterBase* adapter,
      Sha3_224::Output hash = Sha3_224::Hash({cacheKey});
      // Dawn Version needs to be in plain because it's used for ValidateCacheKey()
      StreamIn(&mDeviceCacheKey, kDawnVersion, hash);
@@ -70,7 +93,7 @@ index 992a1b37c..ac4b79ae3 100644
  }
  
  DeviceBase::~DeviceBase() {
-@@ -441,10 +454,12 @@
+@@ -441,10 +454,12 @@ MaybeError DeviceBase::Initialize(const UnpackedPtr<DeviceDescriptor>& descripto
                          CreateShaderModule(&shaderDesc, /* internalExtensions */ {}));
      }
  
@@ -87,7 +110,7 @@ index 992a1b37c..ac4b79ae3 100644
      }
  
      GetInstance()->AddDevice(this);
-@@ -1197,7 +1212,7 @@
+@@ -1197,7 +1212,7 @@ Ref<PipelineCacheBase> DeviceBase::GetOrCreatePipelineCache(const CacheKey& key)
  BindGroupBase* DeviceBase::APICreateBindGroup(const BindGroupDescriptor* descriptor) {
      auto deviceGuard = UseGuardForCreateBindGroup();
      Ref<BindGroupBase> result;
@@ -96,7 +119,7 @@ index 992a1b37c..ac4b79ae3 100644
                        descriptor)) {
          return ReturnToAPI(BindGroupBase::MakeError(this, descriptor->label));
      }
-@@ -1207,7 +1222,7 @@
+@@ -1207,7 +1222,7 @@ BindGroupLayoutBase* DeviceBase::APICreateBindGroupLayout(
      const BindGroupLayoutDescriptor* descriptor) {
      auto deviceGuard = UseGuardForCreateBindGroupLayout();
      Ref<BindGroupLayoutBase> result;
@@ -105,7 +128,7 @@ index 992a1b37c..ac4b79ae3 100644
                        "calling %s.CreateBindGroupLayout(%s).", this, descriptor)) {
          return ReturnToAPI(
              BindGroupLayoutBase::MakeError(this, descriptor ? descriptor->label : nullptr));
-@@ -1303,7 +1318,7 @@
+@@ -1303,7 +1318,7 @@ ComputePipelineBase* DeviceBase::APICreateComputePipeline(
      }
  
      Ref<ComputePipelineBase> result;
@@ -114,7 +137,7 @@ index 992a1b37c..ac4b79ae3 100644
                        "calling %s.CreateComputePipeline(%s).", this, descriptor)) {
          result = ComputePipelineBase::MakeError(this, descriptor ? descriptor->label : nullptr);
      }
-@@ -1357,7 +1372,7 @@
+@@ -1357,7 +1372,7 @@ Future DeviceBase::APICreateComputePipelineAsync(
  PipelineLayoutBase* DeviceBase::APICreatePipelineLayout(
      const PipelineLayoutDescriptor* descriptor) {
      Ref<PipelineLayoutBase> result;
@@ -123,7 +146,7 @@ index 992a1b37c..ac4b79ae3 100644
                        "calling %s.CreatePipelineLayout(%s).", this, descriptor)) {
          result = PipelineLayoutBase::MakeError(this, descriptor ? descriptor->label : nullptr);
      }
-@@ -1452,7 +1467,7 @@
+@@ -1452,7 +1467,7 @@ RenderPipelineBase* DeviceBase::APICreateRenderPipeline(
      }
  
      Ref<RenderPipelineBase> result;
@@ -136,7 +159,7 @@ diff --git a/src/dawn/native/Instance.cpp b/src/dawn/native/Instance.cpp
 index 54520ef46..2eb4ec165 100644
 --- a/src/dawn/native/Instance.cpp
 +++ b/src/dawn/native/Instance.cpp
-@@ -320,6 +320,8 @@
+@@ -320,6 +320,8 @@ MaybeError InstanceBase::Initialize(const UnpackedPtr<InstanceDescriptor>& descr
              mRuntimeSearchPaths.push_back(std::string(path));
          }
          SetPlatform(dawnDesc->platform);
@@ -145,7 +168,7 @@ index 54520ef46..2eb4ec165 100644
  
          mBackendValidationLevel = dawnDesc->backendValidationLevel;
          mBeginCaptureOnStartup = dawnDesc->beginCaptureOnStartup;
-@@ -691,6 +693,14 @@
+@@ -691,6 +693,14 @@ wgpu::WaitStatus InstanceBase::APIWaitAny(Span<FutureWaitInfo> futures, uint64_t
      return mEventManager.WaitAny(futures, Nanoseconds(timeoutNS));
  }
  
@@ -164,7 +187,7 @@ diff --git a/src/dawn/native/Instance.h b/src/dawn/native/Instance.h
 index 7d5e1972c..50fe30140 100644
 --- a/src/dawn/native/Instance.h
 +++ b/src/dawn/native/Instance.h
-@@ -158,6 +158,8 @@
+@@ -158,6 +158,8 @@ class InstanceBase final : public ErrorSink, public RefCounted {
      bool HasFeature(wgpu::WGSLLanguageFeatureName feature) const;
  
      const std::vector<std::string>& GetRuntimeSearchPaths() const;
@@ -173,7 +196,7 @@ index 7d5e1972c..50fe30140 100644
  
      const Ref<CallbackTaskManager>& GetCallbackTaskManager() const;
      EventManager* GetEventManager();
-@@ -215,6 +217,8 @@
+@@ -215,6 +217,8 @@ class InstanceBase final : public ErrorSink, public RefCounted {
      absl::flat_hash_set<std::string> mWarningMessages;
  
      std::vector<std::string> mRuntimeSearchPaths;
@@ -194,7 +217,7 @@ index 567994b94..720bf1d08 100644
  #include "src/dawn/native/metal/DeviceMTL.h"
  #include "src/dawn/native/metal/QueueMTL.h"
  #include "src/dawn/native/metal/TextureMTL.h"
-@@ -43,6 +44,11 @@
+@@ -43,6 +44,11 @@ void WaitForCommandsToBeScheduled(WGPUDevice device) {
  }
  
  id<MTLDevice> GetMTLDevice(WGPUDevice device) {
@@ -207,10 +230,10 @@ index 567994b94..720bf1d08 100644
      return backendDevice->GetMTLDevice();
  }
 diff --git a/src/dawn/native/webgpu/BackendWGPU.cpp b/src/dawn/native/webgpu/BackendWGPU.cpp
-index 665dea721..01e2f9701 100644
+index 665dea721..e1bf681ff 100644
 --- a/src/dawn/native/webgpu/BackendWGPU.cpp
 +++ b/src/dawn/native/webgpu/BackendWGPU.cpp
-@@ -27,21 +27,34 @@
+@@ -27,21 +27,35 @@
  
  #include "src/dawn/native/webgpu/BackendWGPU.h"
  
@@ -221,6 +244,7 @@ index 665dea721..01e2f9701 100644
 +#include "src/dawn/common/StringViewUtils.h"
 +#include "src/utils/log.h"
  #include "src/dawn/native/Instance.h"
++#include "src/dawn/native/webgpu/DoeWebGPUAbi.h"
 +#include "src/dawn/native/webgpu/InnerRuntimeDescriptor.h"
  #include "src/dawn/native/webgpu/PhysicalDeviceWGPU.h"
  
@@ -247,7 +271,7 @@ index 665dea721..01e2f9701 100644
  
      auto toggles = instance->GetTogglesState();
      auto enabledTogglesName = toggles.GetEnabledToggleNames();
-@@ -61,10 +74,515 @@
+@@ -61,10 +75,527 @@ Backend::Backend(InstanceBase* instance, wgpu::BackendType backendType)
      instanceDesc.requiredLimits = &limits;
  
      mInnerInstance = mDawnProcs.createInstance(&instanceDesc);
@@ -268,6 +292,18 @@ index 665dea721..01e2f9701 100644
 +    std::string error;
 +    if (path.empty() || !mExternalRuntimeLib.Open(path, &error)) {
 +        dawn::ErrorLog() << "runtime_artifact_load_failed: " << path << ": " << error;
++        return false;
++    }
++    // Verify the shared WebGPU ABI before calling anything else the provider
++    // exports: every wgpu* procedure below is called with this build's layouts.
++    auto abiManifest = reinterpret_cast<DoeNativeWebGPUAbiManifestProc>(
++        mExternalRuntimeLib.GetProc("doeNativeWebGPUAbiManifest", &error));
++    if (!abiManifest) {
++        dawn::ErrorLog() << "runtime_abi_unverifiable: doeNativeWebGPUAbiManifest: " << error;
++        return false;
++    }
++    if (const std::string mismatch = CompareDoeWebGPUAbi(abiManifest); !mismatch.empty()) {
++        dawn::ErrorLog() << "runtime_abi_mismatch: " << mismatch;
 +        return false;
 +    }
 +    mExternalCacheDisableProc = reinterpret_cast<DisablePersistentCacheProc>(
@@ -763,7 +799,7 @@ index 665dea721..01e2f9701 100644
  Backend::~Backend() {
      if (mInnerInstance) {
          mDawnProcs.instanceRelease(mInnerInstance);
-@@ -74,42 +592,94 @@
+@@ -74,42 +605,94 @@ Backend::~Backend() {
  
  std::vector<Ref<PhysicalDeviceBase>> Backend::DiscoverPhysicalDevices(
      const UnpackedPtr<RequestAdapterOptions>& options) {
@@ -861,7 +897,7 @@ index 665dea721..01e2f9701 100644
  
      if (innerAdapter == nullptr) {
          return {};
-@@ -126,6 +696,18 @@
+@@ -126,6 +709,18 @@ WGPUInstance Backend::GetInnerInstance() const {
      return mInnerInstance;
  }
  
@@ -894,7 +930,7 @@ index 399d42a2e..a34ae2f0f 100644
  
  namespace dawn::native::webgpu {
  
-@@ -46,8 +48,16 @@
+@@ -46,8 +48,16 @@ class Backend : public BackendConnection {
  
      const DawnProcTable& GetFunctions() const;
      WGPUInstance GetInnerInstance() const;
@@ -915,7 +951,7 @@ diff --git a/src/dawn/native/webgpu/BindGroupLayoutWGPU.cpp b/src/dawn/native/we
 index 915117cd4..a1a64f8e9 100644
 --- a/src/dawn/native/webgpu/BindGroupLayoutWGPU.cpp
 +++ b/src/dawn/native/webgpu/BindGroupLayoutWGPU.cpp
-@@ -57,7 +57,10 @@
+@@ -57,7 +57,10 @@ WGPUExternalTextureBindingLayout ToWGPU(const ExternalTextureBindingLayout* entr
  ResultOrError<Ref<BindGroupLayout>> BindGroupLayout::Create(
      Device* device,
      const UnpackedPtr<BindGroupLayoutDescriptor>& descriptor) {
@@ -927,7 +963,7 @@ index 915117cd4..a1a64f8e9 100644
  }
  
  BindGroupLayout::BindGroupLayout(Device* device,
-@@ -104,7 +107,7 @@
+@@ -104,7 +107,7 @@ BindGroupLayout::BindGroupLayout(Device* device,
      desc.entries = entries.data();
  
      mInnerHandle = device->wgpu->deviceCreateBindGroupLayout(device->GetInnerHandle(), &desc);
@@ -940,7 +976,7 @@ diff --git a/src/dawn/native/webgpu/BindGroupWGPU.cpp b/src/dawn/native/webgpu/B
 index cc71a5ffe..e5213da6b 100644
 --- a/src/dawn/native/webgpu/BindGroupWGPU.cpp
 +++ b/src/dawn/native/webgpu/BindGroupWGPU.cpp
-@@ -114,9 +114,11 @@
+@@ -114,9 +114,11 @@ class ComboBindGroupDescriptor {
  ResultOrError<Ref<BindGroup>> BindGroup::Create(
      Device* device,
      const UnpackedPtr<BindGroupDescriptor>& descriptor) {
@@ -952,7 +988,7 @@ index cc71a5ffe..e5213da6b 100644
      return bindGroup;
  }
  
-@@ -128,7 +130,7 @@
+@@ -128,7 +130,7 @@ BindGroup::BindGroup(Device* device, const UnpackedPtr<BindGroupDescriptor>& des
      mInnerHandle =
          ToBackend(GetDevice())
              ->wgpu->deviceCreateBindGroup(ToBackend(GetDevice())->GetInnerHandle(), desc.Get());
@@ -962,9 +998,10 @@ index cc71a5ffe..e5213da6b 100644
  
  MaybeError BindGroup::InitializeImpl() {
 diff --git a/src/dawn/native/webgpu/BufferWGPU.cpp b/src/dawn/native/webgpu/BufferWGPU.cpp
+index e0418eac6..6f4db4472 100644
 --- a/src/dawn/native/webgpu/BufferWGPU.cpp
 +++ b/src/dawn/native/webgpu/BufferWGPU.cpp
-@@ -71,7 +71,10 @@
+@@ -71,7 +71,10 @@ ResultOrError<Ref<Buffer>> Buffer::Create(Device* device,
      desc.label = ToOutputStringView(descriptor->label);
      desc.usage = ToAPI(actualUsage);
      desc.size = descriptor->size;
@@ -973,14 +1010,14 @@ diff --git a/src/dawn/native/webgpu/BufferWGPU.cpp b/src/dawn/native/webgpu/Buff
 +    // No inner mapping is needed: otherwise the inner buffer remains mapped
 +    // after the application unmaps the outer buffer and submission is rejected.
 +    desc.mappedAtCreation = descriptor->mappedAtCreation && descriptor->size != 0;
-
+ 
      WGPUBuffer innerBuffer = device->wgpu->deviceCreateBuffer(device->GetInnerHandle(), &desc);
      if (innerBuffer == nullptr) {
 diff --git a/src/dawn/native/webgpu/CommandBufferWGPU.cpp b/src/dawn/native/webgpu/CommandBufferWGPU.cpp
 index 5ea1b23d8..d340b7936 100644
 --- a/src/dawn/native/webgpu/CommandBufferWGPU.cpp
 +++ b/src/dawn/native/webgpu/CommandBufferWGPU.cpp
-@@ -116,6 +116,9 @@
+@@ -116,6 +116,9 @@ void EncodeComputePass(const DawnProcTable& wgpu,
              case Command::EndComputePass: {
                  commands.NextCommand<EndComputePassCmd>();
                  wgpu.computePassEncoderEnd(passEncoder);
@@ -990,7 +1027,7 @@ index 5ea1b23d8..d340b7936 100644
                  return;
              }
  
-@@ -261,6 +264,9 @@
+@@ -261,6 +264,9 @@ void EncodeRenderPass(const Device* device,
              case Command::EndRenderPass: {
                  commands.NextCommand<EndRenderPassCmd>();
                  wgpu.renderPassEncoderEnd(passEncoder);
@@ -1004,7 +1041,7 @@ diff --git a/src/dawn/native/webgpu/ComputePipelineWGPU.cpp b/src/dawn/native/we
 index 03842c139..4dcba683d 100644
 --- a/src/dawn/native/webgpu/ComputePipelineWGPU.cpp
 +++ b/src/dawn/native/webgpu/ComputePipelineWGPU.cpp
-@@ -76,8 +76,9 @@
+@@ -76,8 +76,9 @@ ResultOrUnknownError<Extent3D> ComputePipeline::InitializeImpl() {
      desc.compute.constantCount = constants.size();
  
      auto device = ToBackend(GetDevice());
@@ -1016,7 +1053,7 @@ index 03842c139..4dcba683d 100644
      // Shader reflection after the application of overrides is required by the frontend for the
      // workgroup size.
 diff --git a/src/dawn/native/webgpu/DeviceWGPU.cpp b/src/dawn/native/webgpu/DeviceWGPU.cpp
-index 8af48f595..a2dc1dcd8 100644
+index 8af48f595..61fddce32 100644
 --- a/src/dawn/native/webgpu/DeviceWGPU.cpp
 +++ b/src/dawn/native/webgpu/DeviceWGPU.cpp
 @@ -33,6 +33,8 @@
@@ -1216,11 +1253,11 @@ index 8af48f595..a2dc1dcd8 100644
 +        dawn::ErrorLog() << "runtime_pipeline_blob_cache_unavailable: provider has no blob store";
 +        return;
 +    }
-+    const ExternalPipelineBlobStore store = {this, &Device::LoadExternalPipelineBlob,
++    const DoeNativePipelineBlobStore store = {this, &Device::LoadExternalPipelineBlob,
 +                                             &Device::StoreExternalPipelineBlob};
-+    ExternalPipelineCacheInfo info = {};
++    DoeNativePipelineCacheInfo info = {};
 +    const uint32_t status = backend->GetExternalPipelineBlobProc()(
-+        mInnerHandle, kExternalPipelineCacheAbiVersion, &store, sizeof(store), &info, sizeof(info));
++        mInnerHandle, DOE_NATIVE_PIPELINE_CACHE_ABI_VERSION, &store, sizeof(store), &info, sizeof(info));
 +    mExternalPipelineBlobs = status == 0;
 +    if (!mExternalPipelineBlobs) {
 +        dawn::ErrorLog() << "runtime_pipeline_blob_cache_unavailable: status=" << status
@@ -1433,14 +1470,14 @@ index 8af48f595..a2dc1dcd8 100644
          wgpu->deviceDestroy(mInnerHandle);
      }
 +    if (mInnerHandle && mExternalPipelineBlobs) {
-+        ExternalPipelineCacheInfo info = {};
++        DoeNativePipelineCacheInfo info = {};
 +        auto* backend = ToBackend(GetPhysicalDevice())->GetBackend();
 +        if (backend->GetExternalPipelineCacheInfoProc()(
-+                mInnerHandle, kExternalPipelineCacheAbiVersion, &info, sizeof(info)) == 0) {
-+            dawn::InfoLog() << "runtime_pipeline_blob_cache: lookups=" << info.loadAttempts
-+                            << " driver_loads=" << info.loadSuccesses
++                mInnerHandle, DOE_NATIVE_PIPELINE_CACHE_ABI_VERSION, &info, sizeof(info)) == 0) {
++            dawn::InfoLog() << "runtime_pipeline_blob_cache: lookups=" << info.load_attempts
++                            << " driver_loads=" << info.load_successes
 +                            << " pipelines=" << info.additions << " stores=" << info.serializations
-+                            << " store_failures=" << info.serializationFailures;
++                            << " store_failures=" << info.serialization_failures;
 +        }
 +    }
  }
@@ -1526,6 +1563,130 @@ index ac3c2414e..d07089b26 100644
      Device(AdapterBase* adapter,
             WGPUAdapter innerAdapter,
             const UnpackedPtr<DeviceDescriptor>& descriptor,
+diff --git a/src/dawn/native/webgpu/DoeWebGPUAbi.c b/src/dawn/native/webgpu/DoeWebGPUAbi.c
+new file mode 100644
+index 000000000..fdc90af13
+--- /dev/null
++++ b/src/dawn/native/webgpu/DoeWebGPUAbi.c
+@@ -0,0 +1,12 @@
++// Copyright 2026 The Doe Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "dawn/webgpu.h"
++#include "src/dawn/native/webgpu/doe/doe_native_webgpu_abi_measure.h"
++
++size_t dawn_native_webgpu_measure_doe_abi(DoeNativeWebGPUAbiEntry* out, size_t capacity);
++
++size_t dawn_native_webgpu_measure_doe_abi(DoeNativeWebGPUAbiEntry* out, size_t capacity) {
++    return doe_webgpu_abi_measure(out, capacity);
++}
+diff --git a/src/dawn/native/webgpu/DoeWebGPUAbi.cpp b/src/dawn/native/webgpu/DoeWebGPUAbi.cpp
+new file mode 100644
+index 000000000..293699634
+--- /dev/null
++++ b/src/dawn/native/webgpu/DoeWebGPUAbi.cpp
+@@ -0,0 +1,65 @@
++// Copyright 2026 The Doe Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "src/dawn/native/webgpu/DoeWebGPUAbi.h"
++
++#include <sstream>
++#include <string_view>
++#include <unordered_map>
++#include <vector>
++
++namespace dawn::native::webgpu {
++
++std::string CompareDoeWebGPUAbi(DoeNativeWebGPUAbiManifestProc manifest) {
++    constexpr size_t kEntrySize = sizeof(DoeNativeWebGPUAbiEntry);
++    size_t count = 0;
++    if (!manifest ||
++        manifest(DOE_NATIVE_WEBGPU_ABI_VERSION, nullptr, kEntrySize, 0, &count) != 0) {
++        return "provider does not report WebGPU ABI manifest version " +
++               std::to_string(DOE_NATIVE_WEBGPU_ABI_VERSION);
++    }
++    std::vector<DoeNativeWebGPUAbiEntry> provider(count);
++    size_t written = 0;
++    if (manifest(DOE_NATIVE_WEBGPU_ABI_VERSION, provider.data(), kEntrySize, provider.size(),
++                 &written) != 0 ||
++        written != count) {
++        return "provider WebGPU ABI manifest changed while it was read";
++    }
++    std::unordered_map<std::string_view, const DoeNativeWebGPUAbiEntry*> byName;
++    for (const DoeNativeWebGPUAbiEntry& entry : provider) {
++        if (entry.name) {
++            byName.emplace(entry.name, &entry);
++        }
++    }
++
++    std::vector<DoeNativeWebGPUAbiEntry> host(dawn_native_webgpu_measure_doe_abi(nullptr, 0));
++    dawn_native_webgpu_measure_doe_abi(host.data(), host.size());
++    constexpr size_t kReported = 8;
++    size_t differences = 0;
++    std::ostringstream detail;
++    for (const DoeNativeWebGPUAbiEntry& entry : host) {
++        const auto found = byName.find(entry.name);
++        const bool missing = found == byName.end();
++        if (!missing && found->second->first == entry.first &&
++            found->second->second == entry.second) {
++            continue;
++        }
++        if (differences++ < kReported) {
++            detail << ' ' << entry.name << ": ";
++            if (missing) {
++                detail << "provider lacks it;";
++            } else {
++                detail << "host " << entry.first << '/' << entry.second << " provider "
++                       << found->second->first << '/' << found->second->second << ';';
++            }
++        }
++    }
++    if (differences == 0) {
++        return {};
++    }
++    return std::to_string(differences) + " of " + std::to_string(host.size()) +
++           " shared WebGPU declarations differ:" + detail.str();
++}
++
++}  // namespace dawn::native::webgpu
+diff --git a/src/dawn/native/webgpu/DoeWebGPUAbi.h b/src/dawn/native/webgpu/DoeWebGPUAbi.h
+new file mode 100644
+index 000000000..3b9945777
+--- /dev/null
++++ b/src/dawn/native/webgpu/DoeWebGPUAbi.h
+@@ -0,0 +1,29 @@
++// Copyright 2026 The Doe Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef SRC_DAWN_NATIVE_WEBGPU_DOEWEBGPUABI_H_
++#define SRC_DAWN_NATIVE_WEBGPU_DOEWEBGPUABI_H_
++
++#include <cstddef>
++#include <string>
++
++#include "src/dawn/native/webgpu/doe/doe_native_webgpu_abi.h"
++
++// DoeWebGPUAbi.c: Doe's manifest measured against the dawn/webgpu.h this build
++// compiles. C only, as the shared measurement is.
++extern "C" size_t dawn_native_webgpu_measure_doe_abi(DoeNativeWebGPUAbiEntry* out, size_t capacity);
++
++namespace dawn::native::webgpu {
++
++// Compares every WebGPU declaration this build shares with the loaded provider
++// (struct sizes, alignments, field offsets and sizes, enum and flag values,
++// integer constants) by name before any wgpu* procedure of the provider is
++// called. Empty when they agree; otherwise what differs or what the provider
++// lacks. Declarations only the provider has are newer upstream definitions this
++// build never passes.
++std::string CompareDoeWebGPUAbi(DoeNativeWebGPUAbiManifestProc manifest);
++
++}  // namespace dawn::native::webgpu
++
++#endif  // SRC_DAWN_NATIVE_WEBGPU_DOEWEBGPUABI_H_
 diff --git a/src/dawn/native/webgpu/ExternalTextureWGPU.cpp b/src/dawn/native/webgpu/ExternalTextureWGPU.cpp
 index 5f3767a88..d30117bb7 100644
 --- a/src/dawn/native/webgpu/ExternalTextureWGPU.cpp
@@ -1648,10 +1809,10 @@ index 000000000..6221d5ad1
 +#endif  // SRC_DAWN_NATIVE_WEBGPU_INNERRUNTIMECALLBACKREGISTRY_H_
 diff --git a/src/dawn/native/webgpu/InnerRuntimeDescriptor.h b/src/dawn/native/webgpu/InnerRuntimeDescriptor.h
 new file mode 100644
-index 000000000..b1a66cadd
+index 000000000..4d17de5c5
 --- /dev/null
 +++ b/src/dawn/native/webgpu/InnerRuntimeDescriptor.h
-@@ -0,0 +1,183 @@
+@@ -0,0 +1,162 @@
 +// Copyright 2026 The Doe Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1665,6 +1826,7 @@ index 000000000..b1a66cadd
 +#include <vector>
 +
 +#include "dawn/webgpu.h"
++#include "src/dawn/native/webgpu/doe/doe_native_pipeline_cache.h"
 +#if defined(_WIN32)
 +#include "dawn/native/D3DBackend.h"
 +#endif
@@ -1780,35 +1942,13 @@ index 000000000..b1a66cadd
 +// This is a private provider requirement, not a WebGPU procedure or capability.
 +using DisablePersistentCacheProc = WGPUStatus (*)(WGPUDevice);
 +
-+// Mirrors the provider's private DoeNativePipelineBlobStore and
-+// DoeNativePipelineCacheInfo (doe_native_pipeline_cache.h, ABI version 1). The
-+// outer device's blob cache owns persistence, so the browser process writes and
-+// the sandboxed provider opens no cache files. Keys only locate driver caches
-+// that the provider and the driver validate before use.
-+struct ExternalPipelineBlobStore {
-+    void* userdata;
-+    void (*load)(void* userdata,
-+                 const void* key,
-+                 size_t keySize,
-+                 void (*receive)(void* receiver, const void* value, size_t size),
-+                 void* receiver);
-+    void (*store)(void* userdata, const void* key, size_t keySize, const void* value, size_t size);
-+};
-+struct ExternalPipelineCacheInfo {
-+    uint32_t status, enabled, dirty, reserved;
-+    uint64_t loadAttempts, loadSuccesses, additions, additionFailures;
-+    uint64_t serializations, serializationFailures;
-+    int64_t nativeCode;
-+    char message[256];
-+};
-+inline constexpr uint32_t kExternalPipelineCacheAbiVersion = 1;
-+using ConfigurePipelineBlobStoreProc = uint32_t (*)(void*,
-+                                                    uint32_t,
-+                                                    const ExternalPipelineBlobStore*,
-+                                                    size_t,
-+                                                    ExternalPipelineCacheInfo*,
-+                                                    size_t);
-+using PipelineCacheInfoProc = uint32_t (*)(void*, uint32_t, ExternalPipelineCacheInfo*, size_t);
++// The provider's pipeline blob store and cache counters, declared once by the
++// provider (doe_native_pipeline_cache.h, staged into doe/ by Fawn's runtime patch
++// script). The outer device's blob cache owns persistence, so the browser
++// process writes and the sandboxed provider opens no cache files. Keys only
++// locate driver caches that the provider and the driver validate before use.
++using ConfigurePipelineBlobStoreProc = decltype(&doeNativeDeviceConfigurePipelineBlobStore);
++using PipelineCacheInfoProc = decltype(&doeNativeDevicePipelineCacheInfo);
 +
 +// Called before a created external device is published or used for shaders.
 +// A refused policy destroys/releases only that unpublished device, then pumps
@@ -1967,7 +2107,7 @@ index 965a7bc4c..8925e30d3 100644
  }
  
  PipelineLayout::PipelineLayout(Device* device,
-@@ -71,7 +74,7 @@
+@@ -71,7 +74,7 @@ PipelineLayout::PipelineLayout(Device* device,
      desc.immediateSize = GetImmediateDataRangeByteSize();
  
      mInnerHandle = device->wgpu->deviceCreatePipelineLayout(device->GetInnerHandle(), &desc);
@@ -1980,7 +2120,7 @@ diff --git a/src/dawn/native/webgpu/PipelineLayoutWGPU.h b/src/dawn/native/webgp
 index eca5a2f31..b0bbe972b 100644
 --- a/src/dawn/native/webgpu/PipelineLayoutWGPU.h
 +++ b/src/dawn/native/webgpu/PipelineLayoutWGPU.h
-@@ -40,7 +40,7 @@
+@@ -40,7 +40,7 @@ class PipelineLayout : public PipelineLayoutBase,
                         public RecordableObject,
                         public ObjectWGPU<WGPUPipelineLayout> {
    public:
@@ -1993,7 +2133,7 @@ diff --git a/src/dawn/native/webgpu/SharedFenceWGPU.cpp b/src/dawn/native/webgpu
 index 7b2817703..2615ab14c 100644
 --- a/src/dawn/native/webgpu/SharedFenceWGPU.cpp
 +++ b/src/dawn/native/webgpu/SharedFenceWGPU.cpp
-@@ -44,10 +44,20 @@
+@@ -44,10 +44,20 @@ ResultOrUnknownError<Ref<SharedFence>> SharedFence::Create(
      // For now we only handle Metal.
      WGPUSharedFenceMTLSharedEventDescriptor mtlEventDesc =
          WGPU_SHARED_FENCE_MTL_SHARED_EVENT_DESCRIPTOR_INIT;
@@ -2014,7 +2154,7 @@ index 7b2817703..2615ab14c 100644
      } else {
          DAWN_UNREACHABLE();
      }
-@@ -56,8 +66,10 @@
+@@ -56,8 +66,10 @@ ResultOrUnknownError<Ref<SharedFence>> SharedFence::Create(
  
      WGPUSharedFence innerHandle =
          wgpu.deviceImportSharedFence(device->GetInnerHandle(), &innerDesc);
@@ -2027,7 +2167,7 @@ index 7b2817703..2615ab14c 100644
  
      Ref<SharedFence> fence = AcquireRef(new SharedFence(device, descriptor->label, innerHandle));
      if (auto* mtlEventChain = descriptor.Get<SharedFenceMTLSharedEventDescriptor>()) {
-@@ -83,11 +95,15 @@
+@@ -83,11 +95,15 @@ MaybeValError SharedFence::ExportInfoImpl(UnpackedPtr<SharedFenceExportInfo>& in
  
      // TODO(crbug.com/483147423): Handle all possible chained structures in SharedFenceExportInfo.
      // For now we only handle Metal.
@@ -2044,7 +2184,7 @@ index 7b2817703..2615ab14c 100644
      }
  
      const DawnProcTable& wgpu = ToBackend(GetDevice())->wgpu.get();
-@@ -98,6 +114,12 @@
+@@ -98,6 +114,12 @@ MaybeValError SharedFence::ExportInfoImpl(UnpackedPtr<SharedFenceExportInfo>& in
      if (auto* mtlExportInfoChain = info.Get<SharedFenceMTLSharedEventExportInfo>()) {
          mtlExportInfoChain->sharedEvent = mtlExportInfo.sharedEvent;
      }
@@ -2069,7 +2209,7 @@ index 56c645a39..23a751482 100644
  #include "src/dawn/common/StringViewUtils.h"
  #include "src/dawn/native/ChainUtils.h"
  #include "src/dawn/native/Instance.h"
-@@ -54,10 +55,22 @@
+@@ -54,10 +55,22 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
      // SharedTextureMemoryDescriptor. For now we only handle Metal.
      WGPUSharedTextureMemoryIOSurfaceDescriptor ioSurfaceDesc =
          WGPU_SHARED_TEXTURE_MEMORY_IO_SURFACE_DESCRIPTOR_INIT;
@@ -2092,7 +2232,7 @@ index 56c645a39..23a751482 100644
      } else {
          DAWN_UNREACHABLE();
      }
-@@ -66,9 +79,10 @@
+@@ -66,9 +79,10 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
  
      WGPUSharedTextureMemory innerHandle =
          wgpu.deviceImportSharedTextureMemory(device->GetInnerHandle(), &innerDesc);
@@ -2106,7 +2246,7 @@ index 56c645a39..23a751482 100644
  
      WGPUSharedTextureMemoryProperties innerProperties = WGPU_SHARED_TEXTURE_MEMORY_PROPERTIES_INIT;
      WGPUStatus status = wgpu.sharedTextureMemoryGetProperties(innerHandle, &innerProperties);
-@@ -84,6 +98,7 @@
+@@ -84,6 +98,7 @@ ResultOrError<Ref<SharedTextureMemory>> SharedTextureMemory::Create(
          stm->mIOSurfaceDesc.ioSurface = ioSurfaceChain->ioSurface;
          stm->mIOSurfaceDesc.allowStorageBinding = ioSurfaceChain->allowStorageBinding;
      }
@@ -2114,7 +2254,7 @@ index 56c645a39..23a751482 100644
  
      stm->Initialize();
      return stm;
-@@ -107,71 +122,138 @@
+@@ -107,71 +122,138 @@ ResultOrUnknownError<FenceAndSignalValue> SharedTextureMemory::EndAccessImpl(
      TextureBase* texture,
      ExecutionSerial lastUsageSerial,
      UnpackedPtr<EndAccessState>& state) {
@@ -2297,7 +2437,7 @@ diff --git a/src/dawn/native/webgpu/SharedTextureMemoryWGPU.h b/src/dawn/native/
 index 5de1754db..b2cc72f71 100644
 --- a/src/dawn/native/webgpu/SharedTextureMemoryWGPU.h
 +++ b/src/dawn/native/webgpu/SharedTextureMemoryWGPU.h
-@@ -66,6 +66,12 @@
+@@ -66,6 +66,12 @@ class SharedTextureMemory final : public SharedTextureMemoryBase,
      // TODO(crbug.com/483147423): Handle all possible chained structures in EndAccessState.
      // For now we only handle Metal.
      wgpu::SharedTextureMemoryIOSurfaceDescriptor mIOSurfaceDesc = {};
@@ -2314,7 +2454,7 @@ diff --git a/src/dawn/native/webgpu/TextureWGPU.cpp b/src/dawn/native/webgpu/Tex
 index 118f14b1f..16435429c 100644
 --- a/src/dawn/native/webgpu/TextureWGPU.cpp
 +++ b/src/dawn/native/webgpu/TextureWGPU.cpp
-@@ -211,6 +211,10 @@
+@@ -211,6 +211,10 @@ void Texture::SynchronizeTextureBeforeUse() {
      mLastSharedTextureMemoryUsageSerial = GetDevice()->GetQueue()->GetPendingCommandSerial();
  }
  
@@ -2329,7 +2469,7 @@ diff --git a/src/dawn/native/webgpu/TextureWGPU.h b/src/dawn/native/webgpu/Textu
 index e3a3e5783..1d16d1e53 100644
 --- a/src/dawn/native/webgpu/TextureWGPU.h
 +++ b/src/dawn/native/webgpu/TextureWGPU.h
-@@ -51,6 +51,8 @@
+@@ -51,6 +51,8 @@ class Texture final : public TextureBase, public RecordableObject, public Object
      void SynchronizeTextureBeforeUse();
  
      void SetPendingBeginAccess(bool concurrentRead, bool initialized);

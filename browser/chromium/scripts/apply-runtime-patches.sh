@@ -44,6 +44,31 @@ for index in "${!patches[@]}"; do
   fi
 done
 
+# Doe's WebGPU header may be ahead of the one Dawn pins, never behind it. Dawn
+# compiles Doe's own extension headers (staged, not copied into the patch) and the
+# WebGPU ABI manifest restricted to names Dawn declares; at load it compares them
+# with the provider's (doeNativeWebGPUAbiManifest) before calling any wgpu* proc.
+native="${SCRIPT_DIR}/../../../runtime/c/native"
+generator="${native}/tools/gen_webgpu_abi_manifest.py"
+dawn_upstream_header="${roots[1]}/third_party/webgpu-headers/src/webgpu.h"
+python3 "${generator}" --require-not-behind "${dawn_upstream_header}"
+staged="$(mktemp -d)"
+trap 'rm -rf "${staged}"' EXIT
+python3 "${generator}" --host-header "${dawn_upstream_header}" \
+  --output "${staged}/doe_native_webgpu_abi_manifest.h"
+for header in doe_native_extension.h doe_native_pipeline_cache.h doe_native_webgpu_abi.h \
+    doe_native_webgpu_abi_measure.h; do
+  cp "${native}/include/${header}" "${staged}/${header}"
+done
+staging="${roots[1]}/src/dawn/native/webgpu/doe"
+for file in "${staged}"/*; do
+  target="${staging}/$(basename "${file}")"
+  if [[ -L "${target}" ]] || { [[ -e "${target}" ]] && ! cmp -s "${file}" "${target}"; }; then
+    echo "staged Doe header differs from this checkout; remove it to restage: ${target}" >&2
+    exit 1
+  fi
+done
+
 if [[ "${check_only}" == true ]]; then
   exit 0
 fi
@@ -51,3 +76,6 @@ for index in "${pending[@]}"; do
   git -C "${roots[index]}" apply "${patches[index]}"
   echo "applied: ${patches[index]}"
 done
+mkdir -p "${staging}"
+cp "${staged}"/* "${staging}/"
+echo "staged Doe headers: ${staging}"

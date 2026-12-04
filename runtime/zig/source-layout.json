@@ -2936,9 +2936,9 @@
       },
       "src/core/abi/generated/webgpu_upstream.zig": {
         "decision": "Keep",
-        "moduleSha256": "f9ed72523004a3831bd8e1bc2fbad2b753e1ab049822fe901725ed6cbcaf1650",
+        "moduleSha256": "4951c02cf22d48a62ce77b8cdfd724245dfd52d33550b4a2cbfdf49922667e3e",
         "reason": "Keep: isolated C/OS FFI boundary at src/core/abi/generated/webgpu_upstream.zig.",
-        "reviewer": "codex-packed-integers/2026-10-11"
+        "reviewer": "claude-quality-fixes/2026-12-03 (regenerated from webgpu-headers a1dc77409)"
       },
       "src/core/abi/procs/wgpu_async_procs.zig": {
         "decision": "Keep",

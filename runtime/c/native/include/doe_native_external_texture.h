@@ -3,16 +3,12 @@
  * Browser additions match Chromium 4a6fb385 / Dawn 758e5e6a. */
 #ifndef DOE_NATIVE_EXTERNAL_TEXTURE_H
 #define DOE_NATIVE_EXTERNAL_TEXTURE_H
+#include "doe_native_extension.h"
 #include "webgpu.h"
 #include <stddef.h>
 #include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
-#endif
-#if defined(__GNUC__) || defined(__clang__)
-#define DOE_NATIVE_EXTENSION __attribute__((visibility("default")))
-#else
-#define DOE_NATIVE_EXTENSION
 #endif
 
 #define DOE_NATIVE_STYPE_EXTERNAL_TEXTURE UINT32_C(0xD0E10100)

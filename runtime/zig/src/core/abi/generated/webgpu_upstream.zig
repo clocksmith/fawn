@@ -312,6 +312,7 @@ pub const proc_names = [_][]const u8{
 };
 
 pub const feature_names = [_][]const u8{
+    "WGPUFeatureName_AtomicVec2uMinMax",
     "WGPUFeatureName_BGRA8UnormStorage",
     "WGPUFeatureName_ClipDistances",
     "WGPUFeatureName_CoreFeaturesAndLimits",
@@ -333,6 +334,7 @@ pub const feature_names = [_][]const u8{
     "WGPUFeatureName_TextureCompressionBC",
     "WGPUFeatureName_TextureCompressionBCSliced3D",
     "WGPUFeatureName_TextureCompressionETC2",
+    "WGPUFeatureName_TextureCompressionUnaligned",
     "WGPUFeatureName_TextureFormatsTier1",
     "WGPUFeatureName_TextureFormatsTier2",
     "WGPUFeatureName_TimestampQuery",

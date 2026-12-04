@@ -1,7 +1,17 @@
 /* SPDX-License-Identifier: MIT */
 #include "feature_formats.h"
+#include "doe_native_webgpu_abi_manifest.h"
 #include "d3d12_frontend.h"
 #include "d3d12_texture_desc.h"
+
+/* Every format the pinned header declares, so a header update cannot leave a
+ * new format unexamined. Loops skip Undefined. */
+#define TEXTURE_FORMAT_ELEMENT(value) value,
+static const WGPUTextureFormat texture_formats[] = {
+    DOE_WEBGPU_VALUES_WGPUTextureFormat(TEXTURE_FORMAT_ELEMENT)
+};
+#undef TEXTURE_FORMAT_ELEMENT
+#define TEXTURE_FORMAT_COUNT (sizeof(texture_formats) / sizeof(texture_formats[0]))
 
 /* One canonical resource predicate determines which optional formats add a
  * requirement. No independently maintained feature-format inventory can drift
@@ -18,8 +28,9 @@ bool native_query_format(native_format_queries *queries, doe_vk_texture_format f
 }
 static bool vulkan_tier(native_format_queries *queries,uint32_t features)
 {
-    for (uint32_t name=WGPUTextureFormat_R8Unorm;name<=WGPUTextureFormat_ASTC12x12UnormSrgb;++name) {
-        WGPUTextureFormat format=(WGPUTextureFormat)name;
+    for (size_t index=0;index<TEXTURE_FORMAT_COUNT;++index) {
+        WGPUTextureFormat format=texture_formats[index];
+        if (format==WGPUTextureFormat_Undefined) continue;
         bool baseline_rw=false, enabled_rw=false;
         const bool baseline=doe_resource_format_storage(format,0,&baseline_rw);
         const bool enabled=doe_resource_format_storage(format,features,&enabled_rw);
@@ -92,8 +103,9 @@ bool native_d3d12_core_supported(const native_backend *backend)
         !native_limits_support_core(&limits)) return false;
 #if defined(_WIN32)
     if (!backend->value.d3d12.context) return false;
-    for (uint32_t name=WGPUTextureFormat_R8Unorm;name<=WGPUTextureFormat_ASTC12x12UnormSrgb;++name) {
-        WGPUTextureFormat format=(WGPUTextureFormat)name;
+    for (size_t index=0;index<TEXTURE_FORMAT_COUNT;++index) {
+        WGPUTextureFormat format=texture_formats[index];
+        if (format==WGPUTextureFormat_Undefined) continue;
         if (!native_format_feature_enabled(0,format)) continue;
         doe_resource_format_properties required;
         doe_dx_format mapped;

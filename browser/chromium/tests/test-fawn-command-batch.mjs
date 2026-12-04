@@ -9,6 +9,7 @@ import {
   COMMAND_BATCH_VERSION_EXTENDED, encodeCommandBatch,
 } from '../../../packages/doe-gpu/src/vendor/webgpu/shared/command-batch-wire.js';
 import { createCommandRecording } from '../../../packages/doe-gpu/src/vendor/webgpu/shared/command-recording.js';
+import { fuzzCommandBatch } from './command-batch-fuzz.mjs';
 
 const [, , selectedLibrary, ...options] = process.argv;
 assert(selectedLibrary, 'Pass the absolute path to the native Doe runtime library.');
@@ -93,6 +94,9 @@ try {
   const fixture = join(scratch, 'packet.bin');
   const binary = join(scratch, 'controls');
   writeFileSync(fixture, packet);
+  const extendedFixture = join(scratch, 'extended-packet.bin');
+  if (extended) writeFileSync(extendedFixture, extendedPacket());
+  fuzzCommandBatch(scratch, extended ? [fixture, extendedFixture] : [fixture]);
   run(process.env.CC || 'cc', [
     '-std=c11', '-Wall', '-Wextra', '-Wpedantic', '-Werror',
     '-I', join(root, 'runtime/vendor/webgpu-headers'),
@@ -102,11 +106,7 @@ try {
     library, '-Wl,-rpath,' + dirname(library), '-o', binary,
   ]);
   const args = [fixture];
-  if (extended) {
-    const extendedFixture = join(scratch, 'extended-packet.bin');
-    writeFileSync(extendedFixture, extendedPacket());
-    args.push(extendedFixture);
-  }
+  if (extended) args.push(extendedFixture);
   run(binary, args);
 } finally {
   rmSync(scratch, { recursive: true, force: true });
