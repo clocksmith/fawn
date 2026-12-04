@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "internal.h"
 #include <limits.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -214,8 +215,30 @@ doe_resource_status doe_resource_buffer_seal(doe_resource_buffer *buffer)
     if (buffer->sealed) return DOE_RESOURCE_OK;
     if (!doe_resource_buffer_sealable(buffer)) return DOE_RESOURCE_STATE;
     buffer->sealed = true;
+    buffer->sealed_copy_dst = (buffer->desc.usage & WGPUBufferUsage_CopyDst) != 0;
     buffer->desc.usage &= ~(WGPUBufferUsage)WGPUBufferUsage_CopyDst;
     return DOE_RESOURCE_OK;
+}
+
+static doe_resource_private_copy_fn private_copy;
+
+void doe_resource_set_private_copy(doe_resource_private_copy_fn make_private)
+{
+    private_copy = make_private;
+}
+
+bool resource_sealed_write(const doe_resource_buffer *shared, const char *path)
+{
+    /* Validation takes buffers as const; un-sharing is the one state change a write may cause. */
+    doe_resource_buffer *buffer = (doe_resource_buffer *)(uintptr_t)shared;
+    if (!buffer || !buffer->sealed) return false;
+    const bool copied = private_copy && private_copy(buffer);
+    fprintf(stderr, "%s: path=%s size=%llu\n", copied ? "doe_shared_buffer_private_copy" : "doe_shared_buffer_write_refused",
+        path, (unsigned long long)buffer->desc.size);
+    if (!copied) return false;
+    buffer->sealed = false;
+    if (buffer->sealed_copy_dst) buffer->desc.usage |= WGPUBufferUsage_CopyDst;
+    return true;
 }
 
 bool doe_resource_buffer_sealed(const doe_resource_buffer *buffer)
@@ -330,7 +353,9 @@ doe_resource_status doe_resource_buffer_copy_validate(const void *device,
     if (source->base.config.device.identity != device || destination->base.config.device.identity != device)
         return DOE_RESOURCE_DEVICE_MISMATCH;
     if (!(source->desc.usage & WGPUBufferUsage_CopySrc) ||
-        !(destination->desc.usage & WGPUBufferUsage_CopyDst)) return DOE_RESOURCE_USAGE;
+        (!(destination->desc.usage & WGPUBufferUsage_CopyDst) &&
+         !(resource_sealed_write(destination, "copy_destination") && (destination->desc.usage & WGPUBufferUsage_CopyDst))))
+        return DOE_RESOURCE_USAGE;
     if (copy->source_offset > source->desc.size || copy->destination_offset > destination->desc.size)
         return DOE_RESOURCE_RANGE;
     uint64_t size = copy->size == UINT64_MAX ? source->desc.size - copy->source_offset : copy->size;

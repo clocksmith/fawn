@@ -52,7 +52,9 @@ static uint64_t footprint(void)
 
 static WGPUBuffer upload_weights(state *s, uint32_t *chunk)
 {
-    WGPUBuffer weights = buffer(s, WEIGHT_BYTES, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
+    /* The usage a model runtime gives its weights. */
+    WGPUBuffer weights = buffer(s, WEIGHT_BYTES,
+        WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
     for (uint32_t base = 0; base < WEIGHT_WORDS; base += CHUNK_WORDS) {
         for (uint32_t i = 0; i < CHUNK_WORDS; i++) chunk[i] = weight_word(base + i);
         wgpuQueueWriteBuffer(s->queue, weights, (uint64_t)base * 4u, chunk, (size_t)CHUNK_WORDS * 4u);
@@ -132,53 +134,59 @@ static void workspace_close(workspace *w)
     wgpuBufferRelease(w->state_buffer);
 }
 
-/* Every way to change a sealed buffer must be a validation error. */
-static void expect_writes_refused(state *s, WGPUBuffer weights)
+static inline uint32_t first_word(state *s, WGPUBuffer weights)
 {
-    const uint32_t word = 0xdeadbeefu;
-    assert(!(wgpuBufferGetUsage(weights) & WGPUBufferUsage_CopyDst));
-
-    wgpuDevicePushErrorScope(s->device, WGPUErrorFilter_Validation);
-    wgpuQueueWriteBuffer(s->queue, weights, 0, &word, sizeof(word));
-    expect_validation(s);
-
-    WGPUBuffer scratch = buffer(s, 16, WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
-    wgpuDevicePushErrorScope(s->device, WGPUErrorFilter_Validation);
+    WGPUBuffer readback = buffer(s, 16, WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead);
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
-    wgpuCommandEncoderCopyBufferToBuffer(encoder, scratch, 0, weights, 0, 16);
-    finish_invalid(encoder);
-    wgpuCommandEncoderRelease(encoder);
-    expect_validation(s);
-
-    wgpuDevicePushErrorScope(s->device, WGPUErrorFilter_Validation);
-    encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
-    wgpuCommandEncoderClearBuffer(encoder, weights, 0, 16);
-    finish_invalid(encoder);
-    wgpuCommandEncoderRelease(encoder);
-    expect_validation(s);
-    wgpuBufferRelease(scratch);
-
-    /* A writable storage binding: the group may form, the dispatch may not. */
-    WGPUComputePipeline writer = pipeline(s, WRITER_WGSL);
-    wgpuDevicePushErrorScope(s->device, WGPUErrorFilter_Validation);
-    WGPUBindGroupLayout layout = wgpuComputePipelineGetBindGroupLayout(writer, 0);
-    const WGPUBindGroupEntry entry = {.binding=0,.buffer=weights,.size=WEIGHT_BYTES};
-    WGPUBindGroupDescriptor descriptor = {.layout=layout,.entryCount=1,.entries=&entry};
-    WGPUBindGroup bind = wgpuDeviceCreateBindGroup(s->device, &descriptor);
-    wgpuBindGroupLayoutRelease(layout);
-    encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
-    WGPUComputePassEncoder pass = wgpuCommandEncoderBeginComputePass(encoder, NULL);
-    wgpuComputePassEncoderSetPipeline(pass, writer);
-    if (bind) wgpuComputePassEncoderSetBindGroup(pass, 0, bind, 0, NULL);
-    wgpuComputePassEncoderDispatchWorkgroups(pass, 1, 1, 1);
-    wgpuComputePassEncoderEnd(pass);
-    wgpuComputePassEncoderRelease(pass);
-    finish_invalid(encoder);
-    wgpuCommandEncoderRelease(encoder);
-    expect_validation(s);
-    if (bind) wgpuBindGroupRelease(bind);
-    wgpuComputePipelineRelease(writer);
+    wgpuCommandEncoderCopyBufferToBuffer(encoder, weights, 0, readback, 0, 16);
+    submit(s, encoder);
+    uint32_t word;
+    memcpy(&word, map(s, readback, 16), sizeof(word));
+    wgpuBufferUnmap(readback);
+    wgpuBufferRelease(readback);
     work_done(s);
+    return word;
+}
+
+/* A write to a shared buffer is not an error: the writer gets a private copy
+ * holding the write, and the other owner's contents and work are untouched.
+ * The write arrives through the queue, or through a writable storage binding
+ * (the path an unmodified model runtime took in the browser). The original
+ * bytes are put back at the end so the writer's reference still applies. */
+static inline void expect_private_copy_on_write(state *s, WGPUBuffer weights, WGPUBuffer other, workspace *other_work,
+    bool by_storage_binding)
+{
+    uint32_t original[64];
+    for (uint32_t i = 0; i < 64; i++) original[i] = weight_word(i);
+    const uintptr_t shared = doeNativeMetalBufferAllocation(weights);
+    assert(shared && shared == doeNativeMetalBufferAllocation(other));
+    assert(!(wgpuBufferGetUsage(weights) & WGPUBufferUsage_CopyDst));
+    const unsigned errors = s->errors;
+    uint32_t written = ~original[0];
+
+    if (!by_storage_binding) {
+        wgpuQueueWriteBuffer(s->queue, weights, 0, &written, sizeof(written));
+    } else {
+        written = 0xdeadbeefu;
+        WGPUComputePipeline writer = pipeline(s, WRITER_WGSL);
+        const WGPUBindGroupEntry entry = {.binding=0,.buffer=weights,.size=WEIGHT_BYTES};
+        WGPUBindGroup bind = group(s, writer, &entry, 1);
+        run_groups(s, writer, bind, 1);
+        wgpuBindGroupRelease(bind);
+        wgpuComputePipelineRelease(writer);
+    }
+    work_done(s);
+    assert(s->errors == errors);
+    assert(doeNativeMetalBufferAllocation(weights) != shared); /* The writer left the shared allocation. */
+    assert(doeNativeMetalBufferAllocation(other) == shared);
+    assert(wgpuBufferGetUsage(weights) & WGPUBufferUsage_CopyDst);
+    assert(first_word(s, weights) == written); /* The write landed in the private copy... */
+    assert(first_word(other_work->s, other) == original[0]); /* ...and nowhere else. */
+    workspace_step(other_work);
+
+    wgpuQueueWriteBuffer(s->queue, weights, 0, original, sizeof(original));
+    work_done(s);
+    assert(s->errors == errors && first_word(s, weights) == original[0]);
 }
 
 static double mib(uint64_t bytes) { return (double)bytes / (1024.0 * 1024.0); }

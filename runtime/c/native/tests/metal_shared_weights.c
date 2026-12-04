@@ -2,9 +2,9 @@
 /* Two independent Metal devices use one native allocation of read-only
  * "weights" while each keeps a private writable state buffer. Checks that the
  * allocation is one, that sharing adds no memory where a second upload adds
- * the full size, that both devices compute correctly from it, that every write
- * path is refused on both devices, and that destroying one device leaves the
- * other computing. */
+ * the full size, that both devices compute correctly from it, and that
+ * destroying one device leaves the other computing. What a later write does is
+ * in metal_shared_weights_private_copy.c. */
 #include "shared_weights_fixture.h"
 
 int main(void)
@@ -63,9 +63,7 @@ int main(void)
     work_done(&b);
     assert(!doeNativeSnapshotRestoreMetalBuffers(b.device, 1, &restore_source, &shared_b));
     wgpuBufferRelease(restore_source);
-    expect_writes_refused(&a, weights_a);
-    expect_writes_refused(&b, shared_b);
-    workspace_step(&wa); /* Contents unchanged after the refused writes. */
+    workspace_step(&wa);
     workspace_step(&wb);
 
     /* Lose the source device; the other keeps the allocation and its work. */
@@ -103,6 +101,6 @@ int main(void)
     wgpuAdapterRelease(a.adapter);
     wgpuInstanceRelease(a.instance);
     free(chunk);
-    puts("metal shared weights: one allocation, two devices, writes refused, survives device loss");
+    puts("metal shared weights: one allocation, two devices, survives device loss");
     return 0;
 }

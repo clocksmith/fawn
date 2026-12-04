@@ -77,6 +77,30 @@ doe_mtl_status doe_mtl_buffer_alias(doe_mtl_context *context, doe_mtl_buffer *so
     return doe_mtl_fail(DOE_MTL_OK, "buffer alias", error);
 }
 
+doe_mtl_status doe_mtl_buffer_private_copy(doe_mtl_buffer *source, doe_mtl_buffer **out,
+    doe_mtl_error *error) {
+    doe_mtl_buffer *copy = NULL;
+    const void *from;
+    void *to;
+    doe_mtl_status status;
+    if (source == NULL || out == NULL)
+        return doe_mtl_fail(DOE_MTL_INVALID_ARGUMENT, "buffer private copy", error);
+    if (source->native == NULL || source->evict_requested || source->poisoned ||
+        !source->initialized || source->memory != DOE_MTL_SHARED)
+        return doe_mtl_fail(DOE_MTL_INVALID_STATE, "buffer private copy source", error);
+    status = doe_mtl_buffer_create(source->context, source->size, DOE_MTL_SHARED, &copy, error);
+    if (status != DOE_MTL_OK) return status;
+    from = source->context->native.contents(source->context->native.userdata, source->native);
+    to = copy->context->native.contents(copy->context->native.userdata, copy->native);
+    if (from == NULL || to == NULL) {
+        doe_mtl_buffer_release(copy);
+        return doe_mtl_fail(DOE_MTL_NATIVE_FAILURE, "buffer private copy contents", error);
+    }
+    memcpy(to, from, source->size);
+    *out = copy;
+    return doe_mtl_fail(DOE_MTL_OK, "buffer private copy", error);
+}
+
 doe_mtl_status doe_mtl_buffer_retain(doe_mtl_buffer *buffer) {
     if (buffer == NULL) return DOE_MTL_INVALID_ARGUMENT;
     if (buffer->references == UINT32_MAX) return DOE_MTL_RANGE;

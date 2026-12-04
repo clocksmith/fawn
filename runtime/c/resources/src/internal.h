@@ -12,11 +12,17 @@ typedef struct resource_base {
 
 struct doe_resource_shader { resource_base base; };
 
+/* A write reached a buffer. True only when the buffer was sealed and now owns
+ * a private writable copy (see doe_resource_set_private_copy); the outcome is
+ * reported on stderr so a browser run shows which writes met shared contents. */
+bool resource_sealed_write(const doe_resource_buffer *buffer, const char *path);
+
 struct doe_resource_buffer {
     resource_base base;
     doe_resource_buffer_desc desc;
     bool destroyed, mapped, map_pending;
     bool sealed; /* Contents are shared read-only; see doe_resource_buffer_seal. */
+    bool sealed_copy_dst; /* CopyDst was requested at creation and returns with a private copy. */
     uint64_t generation, map_offset, map_size;
     WGPUMapMode map_mode;
     unsigned char *mapped_bytes;

@@ -55,7 +55,9 @@ doe_resource_status resource_buffer_write_validate(const doe_resource_buffer *bu
     if (!resource_buffer_available(buffer)) return DOE_RESOURCE_UNAVAILABLE;
     if (buffer->base.config.device.identity != device) return DOE_RESOURCE_DEVICE_MISMATCH;
     if (!allow_mapped && (buffer->mapped || buffer->map_pending)) return DOE_RESOURCE_STATE;
-    if (!(buffer->desc.usage & WGPUBufferUsage_CopyDst)) return DOE_RESOURCE_USAGE;
+    if (!(buffer->desc.usage & WGPUBufferUsage_CopyDst) &&
+        !(resource_sealed_write(buffer, "queue_write") && (buffer->desc.usage & WGPUBufferUsage_CopyDst)))
+        return DOE_RESOURCE_USAGE;
     if (offset % 4 || size % 4) return DOE_RESOURCE_ALIGNMENT;
     if (offset > buffer->desc.size || size > buffer->desc.size - offset) return DOE_RESOURCE_RANGE;
     return DOE_RESOURCE_OK;
