@@ -75,9 +75,10 @@ Doe vendors the public WebGPU C header at
 `runtime/vendor/webgpu-headers/webgpu.h` as the deterministic live source for
 generated runtime ABI aliases and loader metadata. Its exact upstream commit
 and content hash are declared in `config/webgpu-abi-source.json`; the upstream
-license is retained at `runtime/vendor/webgpu-headers/LICENSE`. The original
-byte-identical header and license under `runtime/zig/vendor/webgpu-headers/`
-remain frozen inputs for sealed independent tests and historical receipts.
+license is retained at `runtime/vendor/webgpu-headers/LICENSE`. The earlier
+header (webgpu-headers `01addc4ba8`) and its license under
+`runtime/zig/vendor/webgpu-headers/` remain frozen inputs for sealed independent
+tests and historical receipts.
 
 This header is an interface definition only. It is intentionally independent
 of the mutable Dawn benchmark checkout under `bench/vendor/dawn/`.

@@ -13,12 +13,15 @@ typedef void *WGPUSharedBufferMemory;
 enum {
     DOE_SHARED_FEATURE_IOSURFACE = 0x00050024,
     DOE_SHARED_FEATURE_MTL_EVENT = 0x0005002A,
+    DOE_SHARED_FEATURE_SLOT_IOSURFACE = 24,
+    DOE_SHARED_FEATURE_SLOT_MTL_EVENT = 25,
     DOE_SHARED_STYPE_IOSURFACE = 0x00050023,
     DOE_SHARED_STYPE_MTL_EVENT_DESCRIPTOR = 0x00050032,
     DOE_SHARED_STYPE_MTL_EVENT_EXPORT = 0x00050033,
     DOE_SHARED_FENCE_MTL_EVENT = 5,
     /* Linux Vulkan interop (shared_memory_vulkan.c). Slots are private feature
-     * bit positions, distinct from every core feature value. */
+     * bit positions above every core feature Doe maps by value (features.c
+     * asserts it); newer core values that reach a slot stay unmapped. */
     DOE_SHARED_FEATURE_OPAQUE_FD = 0x00050020,
     DOE_SHARED_FEATURE_SYNC_FD = 0x00050027,
     DOE_SHARED_FEATURE_SLOT_OPAQUE_FD = 26,

@@ -27,15 +27,11 @@
  * completion of the branch's work. */
 #ifndef DOE_NATIVE_SNAPSHOT_H
 #define DOE_NATIVE_SNAPSHOT_H
+#include "doe_native_extension.h"
 #include "webgpu.h"
 #include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
-#endif
-#if defined(__GNUC__) || defined(__clang__)
-#define DOE_NATIVE_EXTENSION __attribute__((visibility("default")))
-#else
-#define DOE_NATIVE_EXTENSION
 #endif
 
 typedef struct DoeNativeSnapshotDesc {

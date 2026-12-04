@@ -56,7 +56,7 @@ index e41489d4c9..ebce50ab41 100644
      if (use_v4l2_codec) {
        deps += [ "//media/gpu/v4l2" ]
 diff --git a/content/common/gpu_pre_sandbox_hook_linux.cc b/content/common/gpu_pre_sandbox_hook_linux.cc
-index 2e53794..32efbf3 100644
+index 2e53794fa3..065f28e165 100644
 --- a/content/common/gpu_pre_sandbox_hook_linux.cc
 +++ b/content/common/gpu_pre_sandbox_hook_linux.cc
 @@ -6,8 +6,11 @@
@@ -71,7 +71,7 @@ index 2e53794..32efbf3 100644
  
  #include <array>
  #include <memory>
-@@ -16,18 +19,25 @@
+@@ -16,18 +19,26 @@
  #include <vector>
  
  #include "base/base_paths.h"
@@ -91,13 +91,14 @@ index 2e53794..32efbf3 100644
  #include "build/buildflag.h"
  #include "content/public/common/content_switches.h"
 +#include "gpu/config/gpu_switches.h"
++#include "gpu/config/gpu_util.h"
  #include "media/gpu/buildflags.h"
  #include "sandbox/linux/bpf_dsl/policy.h"
 +#include "sandbox/linux/syscall_broker/broker_client.h"
  #include "sandbox/linux/syscall_broker/broker_command.h"
  #include "sandbox/linux/syscall_broker/broker_file_permission.h"
  #include "sandbox/linux/syscall_broker/broker_process.h"
-@@ -36,6 +46,11 @@
+@@ -36,6 +47,11 @@
  #include "sandbox/policy/linux/bpf_cros_arm_gpu_policy_linux.h"
  #include "sandbox/policy/linux/bpf_gpu_policy_linux.h"
  #include "sandbox/policy/linux/sandbox_linux.h"
@@ -109,7 +110,7 @@ index 2e53794..32efbf3 100644
  
  #if BUILDFLAG(USE_V4L2_CODEC)
  #include "media/gpu/v4l2/v4l2_device.h"
-@@ -46,6 +61,37 @@ using sandbox::syscall_broker::BrokerFilePermission;
+@@ -46,6 +62,36 @@ using sandbox::syscall_broker::BrokerFilePermission;
  using sandbox::syscall_broker::BrokerProcess;
  
  namespace content {
@@ -121,8 +122,7 @@ index 2e53794..32efbf3 100644
 +#if BUILDFLAG(IS_LINUX) && BUILDFLAG(IS_OZONE)
 +  const auto* command_line = base::CommandLine::ForCurrentProcess();
 +  if (!early_sandbox ||
-+      command_line->GetSwitchValueASCII(switches::kUseWebGPURuntime) != "doe" ||
-+      command_line->HasSwitch(switches::kDisableWebGPUDoe) ||
++      gpu::GetDoeWebGPURuntimeSelection(*command_line).library.empty() ||
 +      (ui::OzonePlatform::GetPlatformName() != "x11" &&
 +       ui::OzonePlatform::GetPlatformName() != "wayland" &&
 +       ui::OzonePlatform::GetPlatformName() != "headless")) {
@@ -532,22 +532,22 @@ index 2e53794..32efbf3 100644
 +bool GpuPreSandboxHookWithEarlyGlxResources(
 +    bool early_sandbox,
 +    sandbox::policy::SandboxLinux::Options options) {
-+  const auto* command_line = base::CommandLine::ForCurrentProcess();
-+  if (command_line->GetSwitchValueASCII(switches::kUseWebGPURuntime) == "doe" &&
-+      !command_line->HasSwitch(switches::kDisableWebGPUDoe)) {
-+    const auto library =
-+        command_line->GetSwitchValuePath(switches::kDoeWebGPULibraryPath);
-+    // Keep the selected provider mapped before the existing filesystem sandbox
-+    // starts. RTLD_LOCAL preserves Dawn's independent symbol namespace.
-+    void* handle = library.empty()
-+                       ? nullptr
-+                       : dlopen(library.value().c_str(),
-+                                RTLD_NOW | RTLD_LOCAL | RTLD_NODELETE);
-+    if (!handle) {
-+      LOG(ERROR) << "runtime_artifact_load_failed: " << library.value();
-+      return false;
++  // Keep the selected provider mapped before the existing filesystem sandbox
++  // starts. RTLD_LOCAL preserves Dawn's independent symbol namespace. As on
++  // Windows, a provider that cannot be mapped is logged and WebGPU exposes no
++  // adapter; the rest of the GPU process still starts.
++  const gpu::DoeWebGPURuntimeSelection doe = gpu::GetDoeWebGPURuntimeSelection(
++      *base::CommandLine::ForCurrentProcess());
++  if (!doe.library.empty()) {
++    if (void* handle = dlopen(doe.library.value().c_str(),
++                              RTLD_NOW | RTLD_LOCAL | RTLD_NODELETE)) {
++      dlclose(handle);
++    } else {
++      LOG(ERROR) << "runtime_artifact_load_failed: " << doe.library.value()
++                 << ": " << dlerror();
 +    }
-+    dlclose(handle);
++  } else if (doe.requested) {
++    LOG(ERROR) << "runtime_artifact_unavailable: disabled or not an absolute path";
 +  }
    sandbox::policy::SandboxLinux::GetInstance()->StartBrokerProcess(
 -      CommandSetForGPU(options), FilePermissionsForGpu(options), options);
@@ -610,7 +610,7 @@ index 764a5502ba..8deb921c1e 100644
  }  // namespace content
  
 diff --git a/content/gpu/gpu_main.cc b/content/gpu/gpu_main.cc
-index 543e347e14..a71f5bac2a 100644
+index 543e347e14..9849617df7 100644
 --- a/content/gpu/gpu_main.cc
 +++ b/content/gpu/gpu_main.cc
 @@ -2,6 +2,7 @@
@@ -691,7 +691,7 @@ index 543e347e14..a71f5bac2a 100644
  #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
  bool StartSandboxLinux(gpu::GpuWatchdogThread*,
                         const gpu::GPUInfo*,
-@@ -144,6 +185,39 @@ bool StartSandboxLinux(gpu::GpuWatchdogThread*,
+@@ -144,6 +185,37 @@ bool StartSandboxLinux(gpu::GpuWatchdogThread*,
  bool StartSandboxAndroid(gpu::GpuWatchdogThread*);
  #elif BUILDFLAG(IS_WIN)
  bool StartSandboxWindows(const sandbox::SandboxInterfaceInfo*);
@@ -701,17 +701,15 @@ index 543e347e14..a71f5bac2a 100644
 +// maps the provider before its sandbox; the provider's later full-path loads
 +// reuse these modules. A failure is logged and the adapter request fails closed.
 +void PreloadDoeWebGPURuntime() {
-+  const auto* command_line = base::CommandLine::ForCurrentProcess();
-+  if (command_line->GetSwitchValueASCII(switches::kUseWebGPURuntime) != "doe" ||
-+      command_line->HasSwitch(switches::kDisableWebGPUDoe)) {
++  const gpu::DoeWebGPURuntimeSelection doe =
++      gpu::GetDoeWebGPURuntimeSelection(*base::CommandLine::ForCurrentProcess());
++  if (doe.library.empty()) {
++    if (doe.requested) {
++      LOG(ERROR) << "runtime_artifact_unavailable: disabled or not an absolute path";
++    }
 +    return;
 +  }
-+  const base::FilePath library =
-+      command_line->GetSwitchValuePath(switches::kDoeWebGPULibraryPath);
-+  if (library.empty() || !library.IsAbsolute()) {
-+    LOG(ERROR) << "runtime_artifact_load_failed: " << library;
-+    return;
-+  }
++  const base::FilePath& library = doe.library;
 +  // The C compiler library is a load-time import of the provider; DXC, its
 +  // signer and FXC are loaded on demand by full path from this directory.
 +  const base::FilePath images[] = {
@@ -731,7 +729,7 @@ index 543e347e14..a71f5bac2a 100644
  #endif
  
  class ContentSandboxHelper : public gpu::GpuSandboxHelper {
-@@ -192,11 +266,23 @@ class ContentSandboxHelper : public gpu::GpuSandboxHelper {
+@@ -192,11 +264,23 @@ class ContentSandboxHelper : public gpu::GpuSandboxHelper {
  #endif  // BUILDFLAG(USE_VAAPI)
  #if BUILDFLAG(IS_WIN)
      media::PreSandboxMediaFoundationInitialization();
@@ -755,7 +753,7 @@ index 543e347e14..a71f5bac2a 100644
      // On Linux, reading system memory doesn't work through the GPU sandbox.
      // This value is cached, so access it here to populate the cache.
      base::SysInfo::AmountOfTotalPhysicalMemory();
-@@ -238,6 +324,9 @@ int GpuMain(MainFunctionParams parameters) {
+@@ -238,6 +322,9 @@ int GpuMain(MainFunctionParams parameters) {
        base::CurrentProcessType::PROCESS_GPU);
  
    const base::CommandLine& command_line = *parameters.command_line;
@@ -765,7 +763,7 @@ index 543e347e14..a71f5bac2a 100644
  
    gpu::GpuPreferences gpu_preferences;
    if (command_line.HasSwitch(switches::kGpuPreferences)) {
-@@ -565,10 +654,26 @@ bool StartSandboxLinux(gpu::GpuWatchdogThread* watchdog_thread,
+@@ -565,10 +652,26 @@ bool StartSandboxLinux(gpu::GpuWatchdogThread* watchdog_thread,
    base::IncreaseFdLimitTo(new_max_fds);
  #endif
  
@@ -807,7 +805,7 @@ index d686d2d81a..67e171d528 100644
    }
  
 diff --git a/gpu/command_buffer/service/dawn_instance.cc b/gpu/command_buffer/service/dawn_instance.cc
-index 1b77642ce9..c5bcd0ebdb 100644
+index 1b77642ce9..4a95501958 100644
 --- a/gpu/command_buffer/service/dawn_instance.cc
 +++ b/gpu/command_buffer/service/dawn_instance.cc
 @@ -7,12 +7,14 @@
@@ -821,21 +819,20 @@ index 1b77642ce9..c5bcd0ebdb 100644
  #include "build/buildflag.h"
  #include "gpu/config/gpu_finch_features.h"
  #include "gpu/config/gpu_preferences.h"
-+#include "gpu/config/gpu_switches.h"
++#include "gpu/config/gpu_util.h"
  
  #if BUILDFLAG(IS_MAC)
  #include "base/apple/bundle_locations.h"
-@@ -104,6 +106,14 @@ std::unique_ptr<DawnInstance> DawnInstance::Create(
+@@ -104,6 +106,13 @@ std::unique_ptr<DawnInstance> DawnInstance::Create(
    }
    dawn_instance_desc.nextInChain = &dawn_toggle_desc;
    dawn_instance_desc.platform = platform;
-+  const auto* command_line = base::CommandLine::ForCurrentProcess();
-+  const bool force_doe =
-+      command_line->GetSwitchValueASCII(switches::kUseWebGPURuntime) == "doe";
-+  const std::string doe_library_path =
-+      command_line->GetSwitchValuePath(switches::kDoeWebGPULibraryPath)
-+          .AsUTF8Unsafe();
-+  dawn_instance_desc.webgpuExternalRuntimeRequired = force_doe;
++  // Requested Doe never falls back to Dawn's own backends; a disabled or
++  // invalid provider leaves the path empty and Dawn exposes no adapter.
++  const gpu::DoeWebGPURuntimeSelection doe = gpu::GetDoeWebGPURuntimeSelection(
++      *base::CommandLine::ForCurrentProcess());
++  const std::string doe_library_path = doe.library.AsUTF8Unsafe();
++  dawn_instance_desc.webgpuExternalRuntimeRequired = doe.requested;
 +  dawn_instance_desc.webgpuExternalRuntimeLibraryPath = doe_library_path;
  
    std::string_view dawn_search_path_view = dawn_search_path;
@@ -1236,7 +1233,7 @@ diff --git a/gpu/command_buffer/service/shared_image/iosurface_image_backing.mm 
 index ad8f919806..0dd5d8329c 100644
 --- a/gpu/command_buffer/service/shared_image/iosurface_image_backing.mm
 +++ b/gpu/command_buffer/service/shared_image/iosurface_image_backing.mm
-@@ -1323,7 +1323,16 @@
+@@ -1323,7 +1323,16 @@ new IOSurfaceBackingEGLState(this, egl_display, context,
      return nullptr;
    }
  
@@ -1255,7 +1252,7 @@ index ad8f919806..0dd5d8329c 100644
      {
        AutoLock auto_lock(this);
 diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
-index 6030a9f57c..f04c8db797 100644
+index 6030a9f57c..44aadff61e 100644
 --- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
 +++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
 @@ -13,6 +13,7 @@
@@ -1275,7 +1272,7 @@ index 6030a9f57c..f04c8db797 100644
  #include "gpu/config/gpu_feature_info.h"
  #include "gpu/config/gpu_finch_features.h"
  #include "gpu/config/gpu_preferences.h"
-+#include "gpu/config/gpu_switches.h"
++#include "gpu/config/gpu_util.h"
  #include "gpu/config/webgpu_blocklist_impl.h"
  #include "gpu/webgpu/callback.h"
  #include "third_party/blink/public/common/tokens/tokens.h"
@@ -1321,9 +1318,9 @@ index 6030a9f57c..f04c8db797 100644
    std::unique_ptr<DawnServiceMemoryTransferService> memory_transfer_service_;
  
    webgpu::SafetyLevel safety_level_ = webgpu::SafetyLevel::kSafe;
-+  bool use_doe_runtime_ =
-+      base::CommandLine::ForCurrentProcess()->GetSwitchValueASCII(
-+          switches::kUseWebGPURuntime) == "doe";
++  const DoeWebGPURuntimeSelection doe_runtime_ =
++      GetDoeWebGPURuntimeSelection(*base::CommandLine::ForCurrentProcess());
++  const bool use_doe_runtime_ = doe_runtime_.requested;
    WebGPUAdapterName use_webgpu_adapter_ = WebGPUAdapterName::kDefault;
    WebGPUPowerPreference use_webgpu_power_preference_ =
        WebGPUPowerPreference::kNone;
@@ -1411,13 +1408,13 @@ index 6030a9f57c..f04c8db797 100644
    // Require platform-specific SharedBufferMemory feature to support
    // importing transfer buffer into Dawn as shared buffer memory in dawn
    // wire.
-@@ -1666,10 +1719,15 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1666,10 +1728,15 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      bool force_fallback,
      wgpu::FeatureLevel feature_level,
      bool webgpu_on_vk_gl_interop) const {
-+  if (use_doe_runtime_ &&
-+      (force_fallback || base::CommandLine::ForCurrentProcess()->HasSwitch(
-+                             switches::kDisableWebGPUDoe))) {
++  // A requested Doe runtime that is disabled or has no valid provider exposes
++  // no adapter; it never falls back to Dawn's own backends or SwiftShader.
++  if (use_doe_runtime_ && (force_fallback || doe_runtime_.library.empty())) {
 +    return nullptr;
 +  }
    // The fallback adapter is SwiftShader, which is only allowed with
@@ -1428,7 +1425,7 @@ index 6030a9f57c..f04c8db797 100644
    if (force_fallback && !allow_fallback_adapter) {
      return nullptr;
    }
-@@ -1732,6 +1790,10 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1732,6 +1799,10 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
    dawn_adapter_toggles.disabledToggleCount =
        require_adapter_disabled_toggles.size();
    ChainStruct(adapter_options, &dawn_adapter_toggles);
@@ -1439,7 +1436,7 @@ index 6030a9f57c..f04c8db797 100644
  
  #if BUILDFLAG(IS_WIN)
    // On Windows, query the LUID of ANGLE's adapter.
-@@ -1772,7 +1834,6 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1772,7 +1843,6 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      adapter_options_get_gl_proc.display = EGL_NO_DISPLAY;
    }
  
@@ -1447,7 +1444,7 @@ index 6030a9f57c..f04c8db797 100644
  #endif
  
    // Build a list of backend types we will search for, in order of preference.
-@@ -1793,9 +1854,13 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1793,9 +1863,13 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
  #elif BUILDFLAG(IS_APPLE)
        backend_types = {wgpu::BackendType::Metal};
  #elif BUILDFLAG(IS_LINUX)
@@ -1464,7 +1461,7 @@ index 6030a9f57c..f04c8db797 100644
          backend_types = {wgpu::BackendType::Vulkan};
        } else {
          // Deliberately disable compat on linux.
-@@ -1808,6 +1873,16 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1808,6 +1882,16 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      }
    }
  
@@ -1481,7 +1478,7 @@ index 6030a9f57c..f04c8db797 100644
    // `CanUseAdapter` is a helper to determine if an adapter is not blocklisted,
    // supports all required features, and matches the requested adapter options
    // (some of which may be set by command-line flags).
-@@ -1817,7 +1892,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1817,7 +1901,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      wgpu::AdapterInfo adapter_info = {};
      adapter.GetInfo(&adapter_info);
  
@@ -1500,7 +1497,7 @@ index 6030a9f57c..f04c8db797 100644
        return false;
      }
  
-@@ -1859,7 +1944,7 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1859,7 +1953,7 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      // SharedTextureMemory.
      supports_external_textures = native_adapter.SupportsExternalImages();
  #endif
@@ -1509,7 +1506,7 @@ index 6030a9f57c..f04c8db797 100644
        return false;
      }
  
-@@ -1881,6 +1966,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1881,6 +1975,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
    // Enumerate adapters in order of the preferred backend type.
    for (wgpu::BackendType backend_type : backend_types) {
      adapter_options.backendType = backend_type;
@@ -1527,7 +1524,7 @@ index 6030a9f57c..f04c8db797 100644
      for (dawn::native::Adapter& native_adapter :
           dawn_instance_->EnumerateAdapters(&adapter_options)) {
        native_adapter.SetUseTieredLimits(tiered_adapter_limits_);
-@@ -2114,11 +2210,75 @@ WebGPUDecoderImpl::AssociateMailboxDawn(
+@@ -2114,11 +2219,75 @@ WebGPUDecoderImpl::AssociateMailboxDawn(
      wgpu::TextureUsage usage,
      wgpu::TextureUsage internal_usage,
      std::vector<wgpu::TextureFormat> view_formats) {
@@ -1605,7 +1602,7 @@ index 6030a9f57c..f04c8db797 100644
    if (!ValidateAssociateMailboxAndSetSharedImageClearState(
            shared_image.get(), flags, usage, internal_usage)) {
      return nullptr;
-@@ -2164,6 +2319,14 @@ WebGPUDecoderImpl::AssociateMailboxUsingSkiaFallback(
+@@ -2164,6 +2333,14 @@ WebGPUDecoderImpl::AssociateMailboxUsingSkiaFallback(
        shared_image_representation_factory_->ProduceSkia(
            mailbox, shared_context_state_.get());
  
@@ -1620,7 +1617,7 @@ index 6030a9f57c..f04c8db797 100644
    if (!ValidateAssociateMailboxAndSetSharedImageClearState(
            shared_image.get(), flags, usage, internal_usage)) {
      return nullptr;
-@@ -2249,6 +2412,10 @@ error::Error WebGPUDecoderImpl::HandleAssociateMailboxImmediate(
+@@ -2249,6 +2426,10 @@ error::Error WebGPUDecoderImpl::HandleAssociateMailboxImmediate(
    if (it->second.adapterType == wgpu::AdapterType::CPU) {
      representation_and_access = AssociateMailboxUsingSkiaFallback(
          mailbox, flags, device, usage, internal_usage, std::move(view_formats));
@@ -1631,7 +1628,7 @@ index 6030a9f57c..f04c8db797 100644
    } else {
      representation_and_access =
          AssociateMailboxDawn(mailbox, flags, device, it->second.backendType,
-@@ -2348,6 +2515,10 @@ WebGPUDecoderImpl::AssociateMailboxDawnBuffer(const Mailbox& mailbox,
+@@ -2348,6 +2529,10 @@ WebGPUDecoderImpl::AssociateMailboxDawnBuffer(const Mailbox& mailbox,
                                                const wgpu::Device& device,
                                                wgpu::BackendType backendType,
                                                wgpu::BufferUsage usage) {
@@ -1741,6 +1738,64 @@ index c4aa207273..de14552fd6 100644
  GPU_CONFIG_EXPORT extern const char kGpuRecentCrashCount[];
  GPU_CONFIG_EXPORT extern const char kDisableGpuRasterization[];
  GPU_CONFIG_EXPORT extern const char kDisableMipmapGeneration[];
+diff --git a/gpu/config/gpu_util.cc b/gpu/config/gpu_util.cc
+index 837c62e54c..634d96ef25 100644
+--- a/gpu/config/gpu_util.cc
++++ b/gpu/config/gpu_util.cc
+@@ -1342,4 +1342,21 @@ void TrySetNonSoftwareDevicePreferenceForTesting(
+ }
+ #endif
+ 
++DoeWebGPURuntimeSelection GetDoeWebGPURuntimeSelection(
++    const base::CommandLine& command_line) {
++  DoeWebGPURuntimeSelection selection;
++  selection.requested =
++      command_line.GetSwitchValueASCII(switches::kUseWebGPURuntime) == "doe";
++  if (!selection.requested ||
++      command_line.HasSwitch(switches::kDisableWebGPUDoe)) {
++    return selection;
++  }
++  base::FilePath library =
++      command_line.GetSwitchValuePath(switches::kDoeWebGPULibraryPath);
++  if (library.IsAbsolute()) {
++    selection.library = std::move(library);
++  }
++  return selection;
++}
++
+ }  // namespace gpu
+diff --git a/gpu/config/gpu_util.h b/gpu/config/gpu_util.h
+index 23cd28f0ef..0238591282 100644
+--- a/gpu/config/gpu_util.h
++++ b/gpu/config/gpu_util.h
+@@ -5,6 +5,7 @@
+ #ifndef GPU_CONFIG_GPU_UTIL_H_
+ #define GPU_CONFIG_GPU_UTIL_H_
+ 
++#include "base/files/file_path.h"
+ #include "build/build_config.h"
+ #include "gpu/config/gpu_config_export.h"
+ #include "gpu/config/gpu_feature_info.h"
+@@ -128,6 +129,19 @@ GPU_CONFIG_EXPORT void RecordDiscreteGpuHistograms(const GPUInfo& gpu_info);
+ // Currently only record for Intel NPUs.
+ GPU_CONFIG_EXPORT void RecordNpuHistograms(const GPUInfo& gpu_info);
+ 
++// Fawn: the Doe WebGPU runtime selection, the one reading of its switches that
++// every GPU-process consumer (pre-sandbox preload, Dawn instance, decoder) uses.
++struct GPU_CONFIG_EXPORT DoeWebGPURuntimeSelection {
++  // --use-webgpu-runtime=doe. WebGPU then never falls back to Dawn's own
++  // backends: without a loadable provider it exposes no adapter.
++  bool requested = false;
++  // The provider to load: --doe-webgpu-library-path when requested, not
++  // --disable-webgpu-doe, and absolute. Empty otherwise.
++  base::FilePath library;
++};
++GPU_CONFIG_EXPORT DoeWebGPURuntimeSelection
++GetDoeWebGPURuntimeSelection(const base::CommandLine& command_line);
++
+ #if BUILDFLAG(IS_WIN)
+ // BufferCount for the root surface swap chain.
+ GPU_CONFIG_EXPORT unsigned int DirectCompositionRootSurfaceBufferCount(
 diff --git a/sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc b/sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc
 index 3882967d4b..cb1c10bf61 100644
 --- a/sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc
@@ -1967,6 +2022,25 @@ index 3d530c7800..66e0de8e26 100644
    const bool fast_check_in_client_;  // Whether to forward a request that we
                                       // know will be denied to the broker. (Used
                                       // for tests).
+diff --git a/sandbox/linux/syscall_broker/broker_command.cc b/sandbox/linux/syscall_broker/broker_command.cc
+index 4d169b2f2b..a0b2ed5872 100644
+--- a/sandbox/linux/syscall_broker/broker_command.cc
++++ b/sandbox/linux/syscall_broker/broker_command.cc
+@@ -29,9 +29,11 @@ const char* CommandMkdirIsSafe(const BrokerCommandSet& command_set,
+     return nullptr;
+   }
+ 
+-  return policy
+-      .GetFileNameIfAllowedToOpen(requested_filename, O_RDWR | O_CREAT | O_EXCL)
+-      .first;
++  // A temporary-only permission admits a file unlinked once opened, never a
++  // directory that would persist.
++  const auto [filename, unlink_after_open] = policy.GetFileNameIfAllowedToOpen(
++      requested_filename, O_RDWR | O_CREAT | O_EXCL);
++  return unlink_after_open ? nullptr : filename;
+ }
+ 
+ std::pair<const char*, bool> CommandOpenIsSafe(
 diff --git a/sandbox/policy/linux/bpf_gpu_policy_linux.cc b/sandbox/policy/linux/bpf_gpu_policy_linux.cc
 index 74333b96d1..d840701c61 100644
 --- a/sandbox/policy/linux/bpf_gpu_policy_linux.cc
@@ -2225,22 +2299,3 @@ index 4537244c51..9655cc8696 100644
    // Some tests may skip based on the platform name.
    static std::string GetPlatformNameForTest();
    static bool RunningOnWaylandForTest();
-diff --git a/sandbox/linux/syscall_broker/broker_command.cc b/sandbox/linux/syscall_broker/broker_command.cc
-index 4d169b2f2b..a0b2ed5872 100644
---- a/sandbox/linux/syscall_broker/broker_command.cc
-+++ b/sandbox/linux/syscall_broker/broker_command.cc
-@@ -29,9 +29,11 @@ const char* CommandMkdirIsSafe(const BrokerCommandSet& command_set,
-     return nullptr;
-   }
- 
--  return policy
--      .GetFileNameIfAllowedToOpen(requested_filename, O_RDWR | O_CREAT | O_EXCL)
--      .first;
-+  // A temporary-only permission admits a file unlinked once opened, never a
-+  // directory that would persist.
-+  const auto [filename, unlink_after_open] = policy.GetFileNameIfAllowedToOpen(
-+      requested_filename, O_RDWR | O_CREAT | O_EXCL);
-+  return unlink_after_open ? nullptr : filename;
- }
- 
- std::pair<const char*, bool> CommandOpenIsSafe(

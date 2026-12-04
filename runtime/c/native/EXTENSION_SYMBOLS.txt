@@ -46,3 +46,4 @@ doeNativeSnapshotGetMarks
 doeNativeSnapshotRelease
 doeNativeSnapshotRestoreMetalBuffers
 doeNativeSnapshotRestoreMetalTextures
+doeNativeWebGPUAbiManifest

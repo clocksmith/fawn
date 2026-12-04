@@ -1,13 +1,29 @@
 /* SPDX-License-Identifier: MIT */
 #include "internal.h"
+#include "doe_native_webgpu_abi_manifest.h"
 #include "feature_formats.h"
 #include "doe_native_shared_memory.h"
 #include <stdlib.h>
 
 /* Pinned Dawn extension identities are not bit positions. Keep the mapping in
- * the feature owner: raw core values 24/25 must never alias these capabilities. */
+ * the feature owner: core features map to the bit of their own value only up to
+ * the last one Doe implements, below every shared slot, so newer core values
+ * (TextureCompressionUnaligned = 24, AtomicVec2uMinMax = 25) can never alias a
+ * shared capability. Supporting a core feature at or above the first shared slot
+ * needs a wider mask, not a larger bound. */
+#define NATIVE_LAST_VALUE_FEATURE WGPUFeatureName_SubgroupSizeControl
+enum { NATIVE_FIRST_SHARED_SLOT = DOE_SHARED_FEATURE_SLOT_IOSURFACE };
+_Static_assert(NATIVE_LAST_VALUE_FEATURE < NATIVE_FIRST_SHARED_SLOT, "a core feature bit would alias a shared slot");
+_Static_assert(DOE_SHARED_FEATURE_SLOT_MTL_EVENT > NATIVE_FIRST_SHARED_SLOT &&
+    DOE_SHARED_FEATURE_SLOT_OPAQUE_FD > DOE_SHARED_FEATURE_SLOT_MTL_EVENT &&
+    DOE_SHARED_FEATURE_SLOT_SYNC_FD > DOE_SHARED_FEATURE_SLOT_OPAQUE_FD &&
+    DOE_SHARED_FEATURE_SLOT_OPAQUE_SEMAPHORE > DOE_SHARED_FEATURE_SLOT_SYNC_FD &&
+    DOE_SHARED_FEATURE_SLOT_DXGI_MEMORY > DOE_SHARED_FEATURE_SLOT_OPAQUE_SEMAPHORE &&
+    DOE_SHARED_FEATURE_SLOT_DXGI_FENCE > DOE_SHARED_FEATURE_SLOT_DXGI_MEMORY &&
+    DOE_SHARED_FEATURE_SLOT_DXGI_FENCE < 32, "shared slots are distinct, ordered and fit the 32-bit feature mask");
 static const struct { uint32_t name, slot; } shared_features[] = {
-    {DOE_SHARED_FEATURE_IOSURFACE,24}, {DOE_SHARED_FEATURE_MTL_EVENT,25},
+    {DOE_SHARED_FEATURE_IOSURFACE,DOE_SHARED_FEATURE_SLOT_IOSURFACE},
+    {DOE_SHARED_FEATURE_MTL_EVENT,DOE_SHARED_FEATURE_SLOT_MTL_EVENT},
     {DOE_SHARED_FEATURE_OPAQUE_FD,DOE_SHARED_FEATURE_SLOT_OPAQUE_FD},
     {DOE_SHARED_FEATURE_SYNC_FD,DOE_SHARED_FEATURE_SLOT_SYNC_FD},
     {DOE_SHARED_FEATURE_OPAQUE_SEMAPHORE,DOE_SHARED_FEATURE_SLOT_OPAQUE_SEMAPHORE},
@@ -16,7 +32,7 @@ static const struct { uint32_t name, slot; } shared_features[] = {
 };
 static uint32_t feature_bit(uint32_t name)
 {
-    if (name >= WGPUFeatureName_CoreFeaturesAndLimits && name <= WGPUFeatureName_SubgroupSizeControl)
+    if (name >= WGPUFeatureName_CoreFeaturesAndLimits && name <= NATIVE_LAST_VALUE_FEATURE)
         return NATIVE_FEATURE(name);
     for (size_t i = 0; i < sizeof(shared_features) / sizeof(shared_features[0]); ++i)
         if (shared_features[i].name == name) return NATIVE_FEATURE(shared_features[i].slot);
@@ -313,6 +329,15 @@ void wgpuSupportedInstanceFeaturesFreeMembers(WGPUSupportedInstanceFeatures feat
     doe_instance_features_free_members(features);
 }
 
+/* Every WGSL language feature the pinned header declares; the exhaustive switch
+ * below must decide each one, so a header update cannot skip a new feature. */
+#define WGSL_FEATURE_ELEMENT(value) value,
+static const WGPUWGSLLanguageFeatureName wgsl_features[] = {
+    DOE_WEBGPU_VALUES_WGPUWGSLLanguageFeatureName(WGSL_FEATURE_ELEMENT)
+};
+#undef WGSL_FEATURE_ELEMENT
+#define WGSL_FEATURE_COUNT (sizeof(wgsl_features) / sizeof(wgsl_features[0]))
+
 /* The one owner of reported WGSL language features. A feature is reported only
  * when tests/wgsl_language_features.c proves its probe compiles and creates a
  * real Vulkan pipeline through the public path both with and without
@@ -337,6 +362,8 @@ static bool wgsl_feature_reported(WGPUWGSLLanguageFeatureName feature)
     case WGPUWGSLLanguageFeatureName_TextureFormatsTier1: /* Extended storage formats rejected. */
     case WGPUWGSLLanguageFeatureName_LinearIndexing: /* Linear index builtins rejected. */
     case WGPUWGSLLanguageFeatureName_BufferView: /* Untyped buffers rejected. */
+    case WGPUWGSLLanguageFeatureName_SwizzleAssignment: /* Not admitted: no public-path probe yet. */
+    case WGPUWGSLLanguageFeatureName_FragmentDepth: /* Not admitted: no public-path probe yet. */
         return false;
     case WGPUWGSLLanguageFeatureName_Force32:
         break;
@@ -350,18 +377,15 @@ void wgpuInstanceGetWGSLLanguageFeatures(WGPUInstance instance, WGPUSupportedWGS
     *features = (WGPUSupportedWGSLLanguageFeatures){0};
     if (!instance) return;
     size_t count = 0;
-    for (uint32_t name = WGPUWGSLLanguageFeatureName_ReadonlyAndReadwriteStorageTextures;
-            name <= WGPUWGSLLanguageFeatureName_BufferView; ++name)
-        count += wgsl_feature_reported((WGPUWGSLLanguageFeatureName)name);
+    for (size_t i = 0; i < WGSL_FEATURE_COUNT; ++i) count += wgsl_feature_reported(wgsl_features[i]);
     if (!count) return; /* Empty list owns no storage; FreeMembers accepts NULL. */
     WGPUWGSLLanguageFeatureName *names = malloc(count * sizeof(*names));
     /* This void API has no error channel: allocation failure leaves an empty
      * owned output, never an invalid pointer or a partial list. */
     if (!names) return;
     size_t written = 0;
-    for (uint32_t name = WGPUWGSLLanguageFeatureName_ReadonlyAndReadwriteStorageTextures;
-            name <= WGPUWGSLLanguageFeatureName_BufferView; ++name)
-        if (wgsl_feature_reported((WGPUWGSLLanguageFeatureName)name)) names[written++] = (WGPUWGSLLanguageFeatureName)name;
+    for (size_t i = 0; i < WGSL_FEATURE_COUNT; ++i)
+        if (wgsl_feature_reported(wgsl_features[i])) names[written++] = wgsl_features[i];
     *features = (WGPUSupportedWGSLLanguageFeatures){.featureCount=written,.features=names};
 }
 WGPUBool wgpuInstanceHasWGSLLanguageFeature(WGPUInstance instance, WGPUWGSLLanguageFeatureName feature)

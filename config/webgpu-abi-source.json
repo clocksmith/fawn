@@ -3,9 +3,9 @@
   "source": {
     "kind": "vendored-pinned-header",
     "path": "runtime/vendor/webgpu-headers/webgpu.h",
-    "sha256": "7691d76ceb67056f89e97b9ff0b62163eacf19a8e0e09a8fa7dbb32069b7978c",
+    "sha256": "0314dc40d4641dfe9638ae82071926c0a4136a4bf525c54098b58be345e9b4ed",
     "repository": "https://chromium.googlesource.com/external/github.com/webgpu-native/webgpu-headers",
-    "commit": "01addc4ba8a2915a061b7095a6768b512071ab96",
+    "commit": "a1dc77409bb2b8bd80540cbf4b8db219e123e909",
     "licensePath": "runtime/vendor/webgpu-headers/LICENSE"
   },
   "ownership": {

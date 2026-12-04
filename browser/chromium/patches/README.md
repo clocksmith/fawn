@@ -103,7 +103,20 @@ providers, the disable switch, and fallback adapters. Shared-buffer mailbox
 imports remain explicitly unsupported.
 
 `dawn-doe-runtime.patch` loads the selected provider's required native functions
-into the existing WebGPU-on-WebGPU backend and pumps its instance callbacks. The
+into the existing WebGPU-on-WebGPU backend and pumps its instance callbacks.
+Before calling any of them it compares the WebGPU ABI it was compiled with
+against the provider's (`doeNativeWebGPUAbiManifest`): every shared struct size,
+alignment, field offset and size, enum and flag value and integer constant, by
+name. Any difference, or a provider without the manifest, leaves WebGPU with no
+adapter and logs `runtime_abi_mismatch` with the first differences.
+`apply-runtime-patches.sh` stages Doe's own extension headers into
+`third_party/dawn/src/dawn/native/webgpu/doe/` (Dawn declares no copies of them)
+with the manifest restricted to names Dawn's pinned upstream header declares, and
+refuses a Doe header that is behind that upstream header; Doe may be ahead.
+All GPU-process consumers read the Doe switches through one selection
+(`gpu::GetDoeWebGPURuntimeSelection`): `--use-webgpu-runtime=doe` requests Doe;
+`--disable-webgpu-doe` or a library path that is not absolute leaves no provider,
+and the requested runtime then exposes no adapter on every platform. The
 backend releases each inner render and compute pass encoder after ending it (a
 pass retains its encoder and recorded attachments). An IOSurface access ends with
 the provider's own release fence and value, waits on a provider

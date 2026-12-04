@@ -9,6 +9,7 @@ import {
   COMMAND_BATCH_VERSION_EXTENDED, encodeCommandBatch,
 } from '../../../packages/doe-gpu/src/vendor/webgpu/shared/command-batch-wire.js';
 import { createCommandRecording } from '../../../packages/doe-gpu/src/vendor/webgpu/shared/command-recording.js';
+import { fuzzCommandBatch } from './command-batch-fuzz.mjs';
 
 const [, , selectedLibrary] = process.argv;
 assert(selectedLibrary, 'Pass the absolute path to the native Doe runtime library.');
@@ -214,6 +215,12 @@ try {
   writeFileSync(extendedFixture, extended);
   writeFileSync(queryFixture, queries);
   writeFileSync(unclosedFixture, unclosed);
+  const invalidPaths = malformed.map((data, index) => {
+    const path = join(scratch, `invalid-${index}.bin`);
+    writeFileSync(path, data);
+    return path;
+  });
+  fuzzCommandBatch(scratch, [fixture, extendedFixture, queryFixture, unclosedFixture, ...invalidPaths]);
   run(process.env.CC || 'cc', [
     '-std=c11', '-Wall', '-Wextra', '-Wpedantic', '-Werror',
     '-I', join(root, 'runtime/vendor/webgpu-headers'),
@@ -225,11 +232,6 @@ try {
   run(binary, [fixture]);
   run(binary, [extendedFixture, '--extended']);
   const receipt = join(scratch, 'native.jsonl');
-  const invalidPaths = malformed.map((data, index) => {
-    const path = join(scratch, `invalid-${index}.bin`);
-    writeFileSync(path, data);
-    return path;
-  });
   run(binary, [queryFixture, '--queries', unclosedFixture, ...invalidPaths], {
     ...process.env, DOE_RUNTIME_RECEIPT: receipt,
   });
