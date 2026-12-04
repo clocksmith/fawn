@@ -177,7 +177,7 @@ DOE_NATIVE_EXTENSION uintptr_t doeNativeMetalBufferAllocation(WGPUBuffer buffer)
  * device of the same GPU, that uploaded the same bytes; a later uploader's own
  * allocation is released unwritten. Sharers are sealed as with
  * doeNativeShareMetalBuffers, and a later write gives the writer a private
- * copy. count 0 stops new sharing. The environment variable
+ * copy, whether or not anyone else still shares the allocation. count 0 stops new sharing. The environment variable
  * DOE_SHARED_UPLOAD_LIST may name a file of hex hashes instead. */
 DOE_NATIVE_EXTENSION void doeNativeShareListedUploads(const uint8_t *sha256, size_t count);
 /* Buffers that became the shared allocation, later buffers that joined one, and their bytes. */

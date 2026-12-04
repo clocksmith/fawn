@@ -1,30 +1,30 @@
-14:52:21 arm doe-sharing-off
-14:52:37 doe-sharing-off A answered
-14:52:49 doe-sharing-off B answered
-14:53:00 doe-sharing-off round 2 done
-14:53:09 doe-sharing-off round 3 done
-14:53:21 doe-sharing-off round 4 done
-14:53:38 arm doe-upload-sharing
-14:53:54 doe-upload-sharing A answered
-14:54:07 doe-upload-sharing B answered
-14:54:18 doe-upload-sharing round 2 done
-14:54:26 doe-upload-sharing round 3 done
-14:54:37 doe-upload-sharing round 4 done
-14:54:54 arm doe-sharing-on
-14:55:09 doe-sharing-on A answered
-14:55:22 doe-sharing-on B answered
-14:55:27 doe-sharing-on sharing {"ok":true,"buffers":606,"allocations":344,"adopted":262,"message":"Shared identical buffers across WebGPU contexts."} footprint 1570 -> 1346
-14:55:36 doe-sharing-on round 2 done
-14:55:44 doe-sharing-on round 3 done
-14:55:54 doe-sharing-on round 4 done
-14:56:10 arm dawn
-14:56:25 dawn A answered
-14:56:37 dawn B answered
-14:56:49 dawn sharing {"ok":false,"buffers":0,"allocations":0,"adopted":0,"message":"No sharable buffer on a Doe WebGPU context."} footprint 1504 -> 1499
-14:56:58 dawn round 2 done
-14:57:07 dawn round 3 done
-14:57:15 dawn round 4 done
-doe-sharing-off {"afterA":934,"peakB":1726,"afterB":1633,"before":{"ok":true,"buffers":606,"allocations":606,"adopted":0,"message":"Counted sharable buffers."},"afterSession":1612,"afterAClosed":1562,"events":0,"refused":{},"privateCopies":{},"gpuErrors":0}
-doe-upload-sharing {"afterA":934,"peakB":1548,"afterB":1454,"before":{"ok":true,"buffers":606,"allocations":348,"adopted":0,"message":"Counted sharable buffers."},"afterSession":1362,"afterAClosed":1332,"events":0,"refused":{},"privateCopies":{},"gpuErrors":0}
-doe-sharing-on {"afterA":867,"peakB":1660,"afterB":1570,"before":{"ok":true,"buffers":606,"allocations":606,"adopted":0,"message":"Counted sharable buffers."},"sharing":{"ok":true,"buffers":606,"allocations":344,"adopted":262,"message":"Shared identical buffers across WebGPU contexts."},"second":{"ok":true,"buffers":606,"allocations":344,"adopted":0,"message":"Shared identical buffers across WebGPU contexts."},"afterSharing":1346,"afterSession":1361,"afterAClosed":1355,"events":0,"refused":{},"privateCopies":{"path=writable_storage_binding size=3932160":3},"gpuErrors":0}
-dawn {"afterA":870,"peakB":1591,"afterB":1504,"before":{"ok":false,"buffers":0,"allocations":0,"adopted":0,"message":"No sharable buffer on a Doe WebGPU context."},"sharing":{"ok":false,"buffers":0,"allocations":0,"adopted":0,"message":"No sharable buffer on a Doe WebGPU context."},"second":{"ok":false,"buffers":0,"allocations":0,"adopted":0,"message":"No sharable buffer on a Doe WebGPU context."},"afterSharing":1499,"afterSession":1546,"afterAClosed":1561,"events":0,"refused":{},"privateCopies":{},"gpuErrors":0}
+15:29:28 arm doe-sharing-off
+15:29:44 doe-sharing-off A answered
+15:29:56 doe-sharing-off B answered
+15:30:08 doe-sharing-off round 2 done
+15:30:17 doe-sharing-off round 3 done
+15:30:27 doe-sharing-off round 4 done
+15:30:45 arm doe-upload-sharing
+15:31:00 doe-upload-sharing A answered
+15:31:13 doe-upload-sharing B answered
+15:31:23 doe-upload-sharing round 2 done
+15:31:32 doe-upload-sharing round 3 done
+15:35:38 doe-upload-sharing round 4 done
+15:35:55 arm doe-sharing-on
+15:36:15 doe-sharing-on A answered
+15:36:28 doe-sharing-on B answered
+15:36:31 doe-sharing-on sharing {"ok":true,"buffers":606,"allocations":344,"adopted":262,"message":"Shared identical buffers across WebGPU contexts."} footprint 1591 -> 1367
+15:36:39 doe-sharing-on round 2 done
+15:37:00 doe-sharing-on round 3 done
+15:37:09 doe-sharing-on round 4 done
+15:37:24 arm dawn
+15:37:40 dawn A answered
+15:37:53 dawn B answered
+15:38:04 dawn sharing {"ok":false,"buffers":0,"allocations":0,"adopted":0,"message":"No sharable buffer on a Doe WebGPU context."} footprint 1542 -> 1538
+15:38:14 dawn round 2 done
+15:38:23 dawn round 3 done
+15:38:31 dawn round 4 done
+doe-sharing-off {"afterA":935,"peakB":1765,"afterB":1672,"before":{"ok":true,"buffers":606,"allocations":606,"adopted":0,"message":"Counted sharable buffers."},"afterSession":1620,"afterAClosed":1577,"events":0,"refused":{},"privateCopies":{},"gpuErrors":0}
+doe-upload-sharing {"afterA":936,"peakB":1544,"afterB":1455,"before":{"ok":true,"buffers":606,"allocations":348,"adopted":0,"message":"Counted sharable buffers."},"afterSession":1354,"afterAClosed":1341,"events":0,"refused":{},"privateCopies":{},"gpuErrors":0}
+doe-sharing-on {"afterA":877,"peakB":1693,"afterB":1591,"before":{"ok":true,"buffers":606,"allocations":606,"adopted":0,"message":"Counted sharable buffers."},"sharing":{"ok":true,"buffers":606,"allocations":344,"adopted":262,"message":"Shared identical buffers across WebGPU contexts."},"second":{"ok":true,"buffers":606,"allocations":344,"adopted":0,"message":"Shared identical buffers across WebGPU contexts."},"afterSharing":1367,"afterSession":1379,"afterAClosed":1354,"events":0,"refused":{},"privateCopies":{"path=writable_storage_binding size=3932160":3},"gpuErrors":0}
+dawn {"afterA":894,"peakB":1630,"afterB":1542,"before":{"ok":false,"buffers":0,"allocations":0,"adopted":0,"message":"No sharable buffer on a Doe WebGPU context."},"sharing":{"ok":false,"buffers":0,"allocations":0,"adopted":0,"message":"No sharable buffer on a Doe WebGPU context."},"second":{"ok":false,"buffers":0,"allocations":0,"adopted":0,"message":"No sharable buffer on a Doe WebGPU context."},"afterSharing":1538,"afterSession":1552,"afterAClosed":1545,"events":0,"refused":{},"privateCopies":{},"gpuErrors":0}

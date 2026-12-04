@@ -5,8 +5,8 @@
  * model do. With the bytes' hash listed, the second write joins the first
  * allocation: the footprint does not grow. Unlisted bytes are not shared. A
  * write while two share gives the writer a private copy; uploading the listed
- * bytes again rejoins; the sharing survives the first device; the last holder
- * writes in place with no copy. */
+ * bytes again rejoins; the sharing survives the first device; the last holder's
+ * write is copied like any other, so a write costs the same shared or not. */
 #include "shared_weights_fixture.h"
 #include "../../common/include/doe_sha256.h"
 
@@ -90,9 +90,9 @@ int main(void)
     wgpuInstanceRelease(a.instance);
     for (int step = 0; step < STEPS; step++) workspace_step(&wb);
 
-    /* B is the last holder: its write lands in place, without a copy. */
+    /* B is the last holder: its write still moves it to a copy. */
     wgpuQueueWriteBuffer(b.queue, weights_b, 0, &written, sizeof(written));
-    assert(doeNativeMetalBufferAllocation(weights_b) == shared);
+    assert(doeNativeMetalBufferAllocation(weights_b) != shared);
     assert(first_word(&b, weights_b) == written);
 
     printf("footprint MiB: before %.1f, one upload %.1f, second upload of the same listed bytes %.1f\n",

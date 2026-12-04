@@ -32,6 +32,18 @@ function serve() {
   });
 }
 
+// VMMAP=1: the GPU process's memory regions by type (dirty MiB of at least 8), to see where a load's memory sits.
+function regions(pid) {
+  if (process.env.VMMAP !== '1') return undefined;
+  const out = {};
+  for (const line of execFileSync('vmmap', ['-summary', String(pid)], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n')) {
+    const m = line.match(/^(\S.*?)\s{2,}([\d.]+[KMG])\s+([\d.]+[KMG])\s+([\d.]+[KMG])\s+([\d.]+[KMG])/);
+    if (!m) continue;
+    const mib = (t) => Number(t.slice(0, -1)) * { K: 1 / 1024, M: 1, G: 1024 }[t.slice(-1)];
+    if (mib(m[4]) + mib(m[5]) >= 8) out[m[1].trim()] = { dirty: Math.round(mib(m[4])), swapped: Math.round(mib(m[5])) };
+  }
+  return out;
+}
 function gpuProcess(browserPid) {
   const rows = execFileSync('ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8', maxBuffer: 1 << 26 }).split('\n');
   const row = rows.find((line) => line.trim().split(/\s+/)[1] === String(browserPid) && line.includes('--type=gpu-process'));
@@ -56,12 +68,14 @@ async function settled(pid) { // Metal frees asynchronously; wait for three read
   return readings.at(-1);
 }
 
+const baseEnv = { ...process.env };
+delete baseEnv.DOE_SHARED_UPLOAD_LIST;
 async function launch(name, spec = {}) {
   const profile = path.join(SCRATCH, `profile-${name}`);
   fs.rmSync(profile, { recursive: true, force: true });
   fs.mkdirSync(profile, { recursive: true });
   const child = spawn(spec.binary || CHROME, [...(spec.args || ['--headless=new']), '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    '--no-first-run', '--no-default-browser-check', '--disable-background-networking', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+    '--no-first-run', '--no-default-browser-check', '--disable-background-networking', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...baseEnv, ...(spec.env || {}) } });
   const stderr = [];
   const endpoint = await new Promise((resolve, reject) => {
     let buffered = '';
@@ -79,7 +93,8 @@ async function launch(name, spec = {}) {
   return { browser, context: browser.contexts()[0], pid: child.pid, version, close, stderr: () => stderr.join('') };
 }
 
-// ending: 'destroy-device' calls device.destroy() from A; 'close-tab' closes A's tab the ordinary way.
+// ending: 'destroy-device' calls device.destroy() from A; 'close-tab' closes A's tab the ordinary way;
+// 'destroy-device-mid-run' destroys A's device while B is part-way through a long checked run.
 async function arm(name, urlA, urlB, note, ending, spec = {}) {
   const run = await launch(name, spec);
   const result = { name, note, ending, browser: run.version, urlA, urlB };
@@ -92,6 +107,7 @@ async function arm(name, urlA, urlB, note, ending, spec = {}) {
     result.baseMiB = await settled(gpu);
     result.loadA = await pageA.evaluate(() => window.fixture.load());
     result.afterAMiB = await settled(gpu);
+    result.regionsAfterA = regions(gpu);
 
     // Sample across opening B's tab: a new renderer can move GPU-process memory before any upload.
     let openPeak = 0, openSampling = true;
@@ -121,6 +137,7 @@ async function arm(name, urlA, urlB, note, ending, spec = {}) {
     result.peak = { mib: peak.mib, msAfterLoadStart: Math.round(peak.atMs - (marks.start ?? samples[0].atMs)), phase, sampleCount: samples.length };
     result.loadBMs = marks.sessionOpen !== undefined ? Math.round(marks.sessionOpen - marks.start) : null;
     result.afterBMiB = await settled(gpu);
+    result.regionsAfterB = regions(gpu);
 
     if (spec.fawn) {
       // Browser-side only: neither page is told. Counts the native allocations behind
@@ -151,6 +168,19 @@ async function arm(name, urlA, urlB, note, ending, spec = {}) {
       await sleep(1000);
       result.stepsBAfterAClosed = await pageB.evaluate((n) => window.fixture.step(n), STEPS);
       result.afterAClosedMiB = await settled(gpu);
+    } else if (ending === 'destroy-device-mid-run') {
+      // Device isolation: B starts a long run, every step compared with the CPU reference; A's device is destroyed part-way.
+      const startedMs = Date.now();
+      const running = pageB.evaluate((n) => window.fixture.step(n), MID_RUN_STEPS).then((steps) => ({ steps, endedMs: Date.now() }));
+      await sleep(MID_RUN_DELAY_MS);
+      result.destroyA = await pageA.evaluate(() => window.fixture.destroyDevice());
+      const destroyedMs = Date.now();
+      const done = await running;
+      result.stepsBAfterADestroyed = done.steps;
+      result.midRun = { steps: MID_RUN_STEPS, runMs: done.endedMs - startedMs, destroyedAtMs: destroyedMs - startedMs,
+        destroyedWhileBRunning: destroyedMs < done.endedMs };
+      result.stepsAAfterDestroy = await pageA.evaluate((n) => window.fixture.step(n), 1).catch((e) => ({ ok: false, reason: String(e).slice(0, 120) }));
+      result.afterADestroyedMiB = await settled(gpu);
     } else {
       result.destroyA = await pageA.evaluate(() => window.fixture.destroyDevice());
       result.stepsBAfterADestroyed = await pageB.evaluate((n) => window.fixture.step(n), STEPS);
@@ -173,6 +203,8 @@ const { server, port } = await serve();
 const query = (seed, extra = '') => `index.html?mib=${MIB}&seed=${seed}${extra}`;
 const arms = [];
 const REPEATS = Number(process.env.REPEATS || 3);
+const MID_RUN_STEPS = Number(process.env.MID_RUN_STEPS || 20000), MID_RUN_DELAY_MS = Number(process.env.MID_RUN_DELAY_MS || 400);
+const ENDINGS = (process.env.ENDINGS || 'destroy-device-mid-run,destroy-device,close-tab').split(',');
 const urls = {
   twoOrigins: [`http://127.0.0.1:${port}/${query(0x1234567)}`, `http://localhost:${port}/${query(0x89abcdef)}`],
   sharedWorker: [`http://127.0.0.1:${port}/${query(0x1234567, '&mode=shared-worker')}`, `http://127.0.0.1:${port}/${query(0x89abcdef, '&mode=shared-worker')}`],
@@ -183,8 +215,18 @@ const FAWN_BINARY = process.env.FAWN_BINARY;
 const FAWN_DOE_LIB = process.env.FAWN_DOE_LIB;
 const fawnArgs = (runtime) => [...(process.env.FAWN_HEADLESS === '0' ? [] : ['--headless=new']), `--use-webgpu-runtime=${runtime}`,
   ...(runtime === 'doe' ? [`--doe-webgpu-library-path=${FAWN_DOE_LIB}`] : []), '--enable-unsafe-webgpu', '--enable-logging=stderr'];
+// The fixture's weights, hashed, in a list beside the Doe library: the sandboxed GPU process can read inside the app bundle.
+let uploadList = null;
+if (FAWN_BINARY && FAWN_DOE_LIB && process.env.SKIP_UPLOAD_SHARING !== '1') {
+  const { weightWord } = await import('./fixture-core.js');
+  const words = new Uint32Array(MIB << 18);
+  for (let i = 0; i < words.length; i++) words[i] = weightWord(i);
+  const digest = (await import('node:crypto')).createHash('sha256').update(new Uint8Array(words.buffer)).digest('hex');
+  uploadList = path.join(path.dirname(FAWN_DOE_LIB), `fixture-${MIB}mib.sha256`);
+  fs.writeFileSync(uploadList, `${digest}\n`);
+}
 for (let repeat = 0; repeat < REPEATS; repeat++) {
-  for (const ending of ['destroy-device', 'close-tab']) {
+  for (const ending of ENDINGS) {
     if (process.env.SKIP_STOCK !== '1') {
       // 127.0.0.1 and localhost are different origins and different sites served by one server.
       arms.push(await arm('stock-two-origins', ...urls.twoOrigins, 'stock Chrome, two origins, one device each', ending));
@@ -196,6 +238,9 @@ for (let repeat = 0; repeat < REPEATS; repeat++) {
         { binary: FAWN_BINARY, args: fawnArgs('doe'), fawn: true, share: false }));
       arms.push(await arm('fawn-doe-sharing-on', ...urls.twoOrigins, 'Fawn on Doe, two origins, one device each, identical buffers shared by the browser', ending,
         { binary: FAWN_BINARY, args: fawnArgs('doe'), fawn: true, share: true }));
+      if (uploadList) arms.push(await arm('fawn-doe-upload-sharing', ...urls.twoOrigins,
+        'Fawn on Doe, two origins, one device each, listed weights shared as they are uploaded; no call from the browser side', ending,
+        { binary: FAWN_BINARY, args: fawnArgs('doe'), fawn: true, share: false, env: { DOE_SHARED_UPLOAD_LIST: uploadList } }));
       arms.push(await arm('fawn-dawn-two-origins', ...urls.twoOrigins, 'the same Fawn binary on Dawn; the sharing call is expected to find nothing', ending,
         { binary: FAWN_BINARY, args: fawnArgs('dawn'), fawn: true, share: true }));
     }
@@ -216,15 +261,27 @@ const report = { schema: 'fawn.shared-weights-browser-fixture/v1', timestamp: ne
     { name: 'fawn-dawn-two-origins', reason: 'needs the same Fawn Chromium build' }] };
 // The bar for the sharing-on arm, stated where the numbers are.
 for (const a of arms) {
+  if (a.name === 'fawn-doe-upload-sharing' && !a.error) {
+    const bAfter = a.stepsBAfterADestroyed ?? a.stepsBAfterAClosed;
+    a.verdict = { oneAllocationOnceBothLoaded: a.nativeBeforeSharing?.allocations === 1,
+      // The upload's transfer memory (about one copy, held by the GPU process in every arm and in stock Chrome) still arrives; a second GPU buffer does not.
+      secondLoadPeakUnderOneAndAHalfCopies: a.peakDuringBLoadMiB - a.afterBOpenedNotLoadedMiB < MIB * 1.5,
+      bothCorrect: a.stepsA?.ok === true && a.stepsB?.ok === true, bCorrectAfterAGone: bAfter?.ok === true,
+      // After the long mid-run the browser-side count finds no buffers in any arm, sharing or not, so it is not required there.
+      ...(a.midRun ? {} : { oneAllocationAfterAGone: a.nativeAfterAGone?.allocations === 1 }), noAbiMismatchLogged: a.runtimeAbiMismatchLogged === false,
+      ...(a.midRun ? { aDestroyedWhileBRunning: a.midRun.destroyedWhileBRunning, aStoppedWorking: a.stepsAAfterDestroy?.ok === false } : {}) };
+    a.pass = Object.values(a.verdict).every(Boolean);
+  }
   if (a.name !== 'fawn-doe-sharing-on' || a.error) continue;
   const bAfter = a.stepsBAfterADestroyed ?? a.stepsBAfterAClosed;
   a.verdict = { twoAllocationsBefore: a.nativeBeforeSharing?.allocations === 2, oneAllocationAfter: a.nativeAfter?.allocations === 1,
     bothCorrectAfterSharing: a.stepsA?.ok === true && a.stepsB?.ok === true, bCorrectAfterAGone: bAfter?.ok === true,
-    oneAllocationAfterAGone: a.nativeAfterAGone?.allocations === 1, noAbiMismatchLogged: a.runtimeAbiMismatchLogged === false };
+    ...(a.midRun ? { aDestroyedWhileBRunning: a.midRun.destroyedWhileBRunning } : { oneAllocationAfterAGone: a.nativeAfterAGone?.allocations === 1 }),
+    noAbiMismatchLogged: a.runtimeAbiMismatchLogged === false };
   a.pass = Object.values(a.verdict).every(Boolean);
 }
 const out = process.argv[2] || path.join(here, 'stock-arms-receipt.json');
 fs.writeFileSync(out, JSON.stringify(report, null, 1));
 for (const a of arms) console.log(a.name, a.ending, a.error ? `ERROR ${a.error}` : JSON.stringify({ afterA: a.afterAMiB, bOpen: a.afterBOpenedNotLoadedMiB, peak: a.peak?.mib, afterB: a.afterBMiB,
   addedByB: a.addedByBMiB, before: a.nativeBeforeSharing, sharing: a.sharing, afterSharingMiB: a.afterSharingMiB, after: a.nativeAfter, A: a.stepsA?.ok, B: a.stepsB?.ok,
-  BafterA: a.stepsBAfterADestroyed ?? a.stepsBAfterAClosed, afterAGone: a.afterADestroyedMiB ?? a.afterAClosedMiB, nativeAfterAGone: a.nativeAfterAGone, pass: a.pass }));
+  BafterA: a.stepsBAfterADestroyed ?? a.stepsBAfterAClosed, midRun: a.midRun, verdict: a.verdict, afterAGone: a.afterADestroyedMiB ?? a.afterAClosedMiB, nativeAfterAGone: a.nativeAfterAGone, pass: a.pass }));

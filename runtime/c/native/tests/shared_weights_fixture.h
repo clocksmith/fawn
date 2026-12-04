@@ -35,14 +35,14 @@ static const char WRITER_WGSL[] =
     "  w[id.x] = 0xdeadbeefu;\n"
     "}\n";
 
-static uint32_t weight_word(uint32_t i)
+static inline uint32_t weight_word(uint32_t i)
 {
     uint32_t x = i * 2246822519u + 3266489917u;
     x ^= x >> 15; x *= 2654435761u; x ^= x >> 13;
     return x;
 }
 
-static uint64_t footprint(void)
+static inline uint64_t footprint(void)
 {
     task_vm_info_data_t info;
     mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
@@ -63,12 +63,12 @@ static inline WGPUBuffer upload_weights(state *s, uint32_t *chunk)
     return weights;
 }
 
-static void seed_state(uint32_t *words, uint32_t seed)
+static inline void seed_state(uint32_t *words, uint32_t seed)
 {
     for (uint32_t i = 0; i < STATE_WORDS; i++) words[i] = seed ^ (i * 40503u);
 }
 
-static void reference_step(uint32_t *words)
+static inline void reference_step(uint32_t *words)
 {
     for (uint32_t i = 0; i < STATE_WORDS; i++) {
         uint32_t k = (words[i] ^ (i * 2654435761u)) % WEIGHT_WORDS;
@@ -84,7 +84,7 @@ typedef struct workspace {
     uint32_t expected[STATE_WORDS];
 } workspace;
 
-static void workspace_open(workspace *w, state *s, WGPUBuffer weights, uint32_t seed)
+static inline void workspace_open(workspace *w, state *s, WGPUBuffer weights, uint32_t seed)
 {
     w->s = s;
     seed_state(w->expected, seed);
@@ -98,7 +98,7 @@ static void workspace_open(workspace *w, state *s, WGPUBuffer weights, uint32_t 
     w->group = group(s, w->step, entries, 2);
 }
 
-static void run_groups(state *s, WGPUComputePipeline step, WGPUBindGroup bind, uint32_t groups)
+static inline void run_groups(state *s, WGPUComputePipeline step, WGPUBindGroup bind, uint32_t groups)
 {
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
     WGPUComputePassEncoder pass = wgpuCommandEncoderBeginComputePass(encoder, NULL);
@@ -111,7 +111,7 @@ static void run_groups(state *s, WGPUComputePipeline step, WGPUBindGroup bind, u
 }
 
 /* One step on the GPU and in the reference, then compare every word. */
-static void workspace_step(workspace *w)
+static inline void workspace_step(workspace *w)
 {
     state *s = w->s;
     run_groups(s, w->step, w->group, STATE_WORDS / 64);
@@ -127,7 +127,7 @@ static void workspace_step(workspace *w)
     work_done(s);
 }
 
-static void workspace_close(workspace *w)
+static inline void workspace_close(workspace *w)
 {
     wgpuBindGroupRelease(w->group);
     wgpuComputePipelineRelease(w->step);
