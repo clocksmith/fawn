@@ -1,5 +1,6 @@
 doeNativeAdapterGetPciIdentity
 doeNativeAdapterRequestDeviceWithPolicy
+doeNativeAdoptSharedMetalBuffers
 doeNativeCheckShaderSource
 doeNativeComputePrewarmDispatchBindings
 doeNativeComputeProgramContractVersion

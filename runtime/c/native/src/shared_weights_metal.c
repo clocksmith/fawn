@@ -3,6 +3,7 @@
 #include "doe_native_snapshot.h"
 #include "metal_frontend.h"
 #include <stdlib.h>
+#include <string.h>
 
 static bool device_settled(native_device *device)
 {
@@ -80,6 +81,82 @@ uint32_t doeNativeShareMetalBuffers(WGPUDevice source_handle, WGPUDevice destina
         else if (created[i]) wgpuBufferRelease(created[i]);
     }
     free(created);
+    native_device_release(destination);
+    native_device_release(source);
+    return ready ? 1u : 0u;
+}
+
+static native_buffer *metal_payload(native_device *device, WGPUBuffer handle)
+{
+    doe_resource_buffer *buffer = (doe_resource_buffer *)handle;
+    if (!buffer || doe_resource_buffer_device(buffer) != device || !doe_resource_buffer_sealable(buffer))
+        return NULL;
+    native_buffer *payload = doe_resource_buffer_native(buffer);
+    return payload && payload->handle.metal ? payload : NULL;
+}
+
+uint32_t doeNativeAdoptSharedMetalBuffers(WGPUDevice source_handle, WGPUDevice destination_handle,
+    size_t count, const WGPUBuffer *sources, const WGPUBuffer *destinations)
+{
+    native_device *source = (native_device *)source_handle;
+    native_device *destination = (native_device *)destination_handle;
+    if (!source || !destination || source == destination || !count ||
+        count > SIZE_MAX / sizeof(doe_mtl_buffer *) || !sources || !destinations ||
+        source->backend.kind != WGPUBackendType_Metal ||
+        destination->backend.kind != WGPUBackendType_Metal) return 0;
+
+    doe_mtl_buffer **aliases = calloc(count, sizeof(*aliases));
+    if (!aliases) return 0;
+    native_device_retain(source);
+    native_device_retain(destination);
+    native_device *first = (uintptr_t)source < (uintptr_t)destination ? source : destination;
+    native_device *second = first == source ? destination : source;
+    native_lock(first);
+    native_lock(second);
+
+    /* Both queues are settled, so no recorded or running command still names
+     * the allocation a destination is about to give up. */
+    bool ready = device_settled(source) && device_settled(destination);
+    /* Validate every pair, contents included, before changing anything. */
+    for (size_t i = 0; ready && i < count; i++) {
+        native_buffer *from = metal_payload(source, sources[i]);
+        native_buffer *to = metal_payload(destination, destinations[i]);
+        const uint64_t size = from ? doe_mtl_buffer_size(from->handle.metal) : 0;
+        const void *from_bytes = NULL, *to_bytes = NULL;
+        ready = from && to && size && size <= SIZE_MAX &&
+            !doe_resource_buffer_sealed((doe_resource_buffer *)destinations[i]) &&
+            doe_resource_buffer_description((doe_resource_buffer *)sources[i])->size ==
+                doe_resource_buffer_description((doe_resource_buffer *)destinations[i])->size &&
+            doe_mtl_buffer_size(to->handle.metal) == size &&
+            doe_mtl_buffer_native(from->handle.metal) != doe_mtl_buffer_native(to->handle.metal) &&
+            doe_mtl_buffer_host_range(from->handle.metal, 0, (size_t)size, &from_bytes) == DOE_MTL_OK &&
+            doe_mtl_buffer_host_range(to->handle.metal, 0, (size_t)size, &to_bytes) == DOE_MTL_OK &&
+            !memcmp(from_bytes, to_bytes, (size_t)size);
+        for (size_t j = 0; ready && j < i; j++)
+            ready = sources[j] != sources[i] && destinations[j] != destinations[i];
+    }
+    for (size_t i = 0; ready && i < count; i++) {
+        native_buffer *from = doe_resource_buffer_native((doe_resource_buffer *)sources[i]);
+        ready = doe_mtl_buffer_alias(destination->backend.value.metal.context, from->handle.metal,
+            &aliases[i], NULL) == DOE_MTL_OK;
+    }
+    for (size_t i = 0; i < count; i++) {
+        if (!ready) {
+            if (aliases[i]) doe_mtl_buffer_release(aliases[i]);
+            continue;
+        }
+        /* Bind groups resolve the payload's allocation when a pass is encoded,
+         * so existing groups follow the swap. Sealing a validated buffer cannot fail. */
+        native_buffer *to = doe_resource_buffer_native((doe_resource_buffer *)destinations[i]);
+        doe_mtl_buffer *own = to->handle.metal;
+        to->handle.metal = aliases[i];
+        doe_mtl_buffer_release(own);
+        if (doe_resource_buffer_seal((doe_resource_buffer *)destinations[i]) != DOE_RESOURCE_OK ||
+            doe_resource_buffer_seal((doe_resource_buffer *)sources[i]) != DOE_RESOURCE_OK) abort();
+    }
+    native_unlock(second);
+    native_unlock(first);
+    free(aliases);
     native_device_release(destination);
     native_device_release(source);
     return ready ? 1u : 0u;
