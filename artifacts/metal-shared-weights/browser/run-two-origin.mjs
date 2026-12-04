@@ -204,7 +204,11 @@ for (let repeat = 0; repeat < REPEATS; repeat++) {
 server.close();
 
 const report = { schema: 'fawn.shared-weights-browser-fixture/v1', timestamp: new Date().toISOString(), weightMiB: MIB, stepsPerPhase: STEPS,
-  measure: 'GPU process footprint (macOS footprint tool), MiB', arms,
+  measure: 'GPU process footprint (macOS footprint tool), MiB',
+  // What the Fawn arms ran on: the caller's description of the build, plus a hash of the Doe library actually loaded.
+  fawnBuild: FAWN_BINARY && FAWN_DOE_LIB ? { ...JSON.parse(process.env.FAWN_BUILD_JSON || '{}'), binary: FAWN_BINARY, doeLibrary: FAWN_DOE_LIB,
+    doeLibrarySha256: (await import('node:crypto')).createHash('sha256').update(fs.readFileSync(FAWN_DOE_LIB)).digest('hex') } : null,
+  arms,
   notRun: FAWN_BINARY && FAWN_DOE_LIB ? [] : [
     { name: 'fawn-doe-sharing-off', reason: 'needs a Fawn Chromium build with patches/*-fawn-shared-buffers.patch', expect: 'two native weight allocations; B continues after A is destroyed' },
     { name: 'fawn-doe-sharing-on', reason: 'needs a Fawn Chromium build with patches/*-fawn-shared-buffers.patch',
