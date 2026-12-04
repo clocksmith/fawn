@@ -189,11 +189,11 @@ static inline void expect_private_copy_on_write(state *s, WGPUBuffer weights, WG
     assert(s->errors == errors && first_word(s, weights) == original[0]);
 }
 
-static double mib(uint64_t bytes) { return (double)bytes / (1024.0 * 1024.0); }
+static inline double mib(uint64_t bytes) { return (double)bytes / (1024.0 * 1024.0); }
 
 /* Metal returns a released allocation asynchronously; wait until the footprint
  * is at most limit, for up to ten seconds. */
-static uint64_t footprint_at_most(uint64_t limit)
+static inline uint64_t footprint_at_most(uint64_t limit)
 {
     uint64_t now = footprint();
     for (int tries = 0; tries < 100 && now > limit; tries++) {
