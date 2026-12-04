@@ -59,6 +59,35 @@ it is a decision, not a surprise.
   measurement on the real sites, and no padding to a fixed time. This is the
   open item before shipping.
 
+## A larger model: Phi 3.5 Mini on a 24 GiB Mac
+
+`browser/phi-sequential-receipt.json` (terminal log beside it): the same two
+public sites load `Phi-3.5-mini-instruct-q4f32_1-MLC` one after the other and
+answer four prompts in turn, in stock Chrome 158, Doe with sharing off and Doe
+with sharing at upload (`ARMS=stock-chrome,doe-sharing-off,doe-upload-sharing`).
+
+| Arm | Whole browser, no tabs | Whole browser, both loaded | GPU process peak, second site loading | GPU process, both loaded |
+|---|---|---|---|---|
+| Stock Chrome 158 | 200 MiB | 12,370 MiB | 11,565 MiB | 11,459 MiB |
+| Doe, sharing off | 242 MiB | 12,438 MiB | 11,613 MiB | 11,537 MiB |
+| Doe, sharing at upload | 240 MiB | 10,256 MiB | 9,353 MiB | 9,285 MiB |
+
+- All 260 listed buffers (2,277 MiB) joined the first site's allocations. The
+  whole browser settles 2,114 MiB below stock Chrome and 2,182 MiB below the
+  same Doe build with sharing off.
+- Site A's four replies at temperature 0 are identical in all three arms. No
+  GPU errors, refused writes or private copies in any arm.
+- Site B's replies are not established: some captures are empty in every arm,
+  stock Chrome included, because the harness took the empty "Assistant:" line
+  as a finished reply. The harness now waits for reply text.
+- Both sites fit in stock Chrome on this Mac, so this is "the same two apps
+  in about 2.1 GiB less memory", not "two apps fit where only one did".
+- The answers were sequential. `CONCURRENT_PROMPT` sends one prompt to both
+  sites at once and counts the half-second intervals in which both pages'
+  text grew; no receipt for that run is recorded here yet.
+- The receipt is rewritten after each arm (`armsPlanned`, `complete`), so an
+  interrupted run keeps the arms it finished.
+
 ## Limits
 
 - The upload's transfer memory, about the size of the upload, stays mapped in

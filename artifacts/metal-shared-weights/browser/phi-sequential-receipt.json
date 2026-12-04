@@ -1,0 +1,240 @@
+{
+ "schema": "fawn.shared-weights-real-model/v1",
+ "timestamp": "2026-12-04T18:57:39.328Z",
+ "model": "Phi-3.5-mini-instruct-q4f32_1-MLC",
+ "sites": {
+  "A": "https://chat.webllm.ai/",
+  "B": "https://ebenezerdon.github.io/simple-webllm-chat/"
+ },
+ "prompts": [
+  "Say hi in three words.",
+  "Name two primary colors.",
+  "What is two plus two?",
+  "Name one planet."
+ ],
+ "measure": "GPU process footprint (macOS footprint tool), MiB",
+ "nothingInjected": true,
+ "fawnBuild": {
+  "binary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Chromium.app/Contents/MacOS/Chromium",
+  "doeLibrary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Chromium.app/Contents/Frameworks/doe-runtime-a8df9d74f498e0bd6ce7a78c5fe74958e4995a65e03ade740d9b025660ef9139/libwebgpu_doe_c.dylib",
+  "doeLibrarySha256": "77db008fa8a68dd3e2d739c2650ccf053f7aa0fe0a26addba416413fdf51aaf1"
+ },
+ "arms": [
+  {
+   "name": "doe-sharing-off",
+   "runtime": "doe",
+   "share": false,
+   "browser": "158.0.8108.0",
+   "minBytes": 65536,
+   "events": [],
+   "outputs": {
+    "A1": " | 12/4/2026, 1:30:51 PM | Phi | Edit | Retry | Delete | Copy | Hello, friend, world! | Prefill: 6.4 tok/s, | Decode: 18.6 tok/s, | 12/4/2026, 1:30:51 PM | Edit Conversation | Quick Prompts | Clear Context | Phi-3.5-mini-instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B1": "You: Say hi in three words.\n\nAssistant: Hello, peace, welcome\n\n(Note: This response adheres to the request by conveying a greeting and a positive sentiment within the constraints of using only three words.)",
+    "A2": " | 12/4/2026, 1:31:28 PM | Phi | Edit | Retry | Delete | Copy | Red, blue | (Note: Red and blue are considered primary colors in the subtractive color system used in painting and printing. When combined, they can produce a wide range of other colors, including the third primary color, cyan, in the RGB color model used in digital displays.) | Prefill: 2.2 tok/s, | Decode: 22.5 tok/s, | 12/4/2026, 1",
+    "B2": "You: Name two primary colors.\n\nAssistant: ",
+    "A3": " | 12/4/2026, 1:31:44 PM | Phi | Edit | Retry | Delete | Copy | Two plus two equals four. This is a basic arithmetic fact where the numbers 2 and 2 are added together, resulting in the sum of 4. | (Note: The instruction was simple and straightforward, similar to the original example, but it focused on a fundamental math operation without any additional complexity or constraints.) | Prefill: 6.9 to",
+    "B3": "You: What is two plus two?\n\nAssistant: Two plus two equals four (2 + 2 = 4).",
+    "A4": " | 12/4/2026, 1:33:54 PM | Phi | Edit | Retry | Delete | Copy | Earth | (Note: Earth is one of the planets in our Solar System. The instruction was simple and required only a basic knowledge of astronomy.) | Prefill: 5.0 tok/s, | Decode: 10.4 tok/s, | 12/4/2026, 1:33:54 PM | Edit Conversation | Quick Prompts | Clear Context | Phi-3.5-mini-instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B4": "You: Name one planet.\n\nAssistant: ",
+    "BafterFirstClosed": "You: Say hi in three words.\n\nAssistant: Hello, peace, and welcome!"
+   },
+   "firstSite": "A",
+   "siteATemperature": 0,
+   "zeroTabsBrowserMiB": 242,
+   "zeroTabsGpuMiB": 35,
+   "beforeModelsMiB": 123,
+   "afterAMiB": 5837,
+   "afterABrowserMiB": 6355,
+   "nativeAfterA": {
+    "ok": true,
+    "buffers": 310,
+    "allocations": 310,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "peakDuringBLoadMiB": 11613,
+   "afterBMiB": 11537,
+   "afterBBrowserMiB": 12438,
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 615,
+    "allocations": 615,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "afterSessionMiB": 11590,
+   "nativeAfterSession": {
+    "ok": true,
+    "buffers": 615,
+    "allocations": 615,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "afterAClosedMiB": 11509,
+   "nativeAfterAClosed": {
+    "ok": true,
+    "buffers": 615,
+    "allocations": 615,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "siteAReplies": [
+    "Hello, friend, world!",
+    "Red, blue | (Note: Red and blue are considered primary colors in the subtractive color system used in painting and printing. When combined, they can produce a wide range of other colors, including the third primary color, cyan, in the RGB color model used in digital displays.)",
+    "Two plus two equals four. This is a basic arithmetic fact where the numbers 2 and 2 are added together, resulting in the sum of 4. | (Note: The instruction was simple and straightforward, similar to the original example, but it focused on a fundamental math operation without any additional complexity or constraints.)",
+    "Earth | (Note: Earth is one of the planets in our Solar System. The instruction was simple and required only a basic knowledge of astronomy.)"
+   ],
+   "runtimeAbiMismatchLogged": false,
+   "sharedUploads": {
+    "listed": 0,
+    "first": 0,
+    "joined": 0,
+    "joinedMiB": 0,
+    "listUnreadable": false
+   },
+   "sharedWritesRefused": {},
+   "sharedWritesPrivateCopy": {},
+   "gpuErrorLines": []
+  },
+  {
+   "name": "doe-upload-sharing",
+   "runtime": "doe",
+   "share": false,
+   "browser": "158.0.8108.0",
+   "minBytes": 65536,
+   "events": [],
+   "outputs": {
+    "A1": " | 12/4/2026, 1:35:40 PM | Phi | Edit | Retry | Delete | Copy | Hello, friend, world! | Prefill: 4.9 tok/s, | Decode: 14.2 tok/s, | 12/4/2026, 1:35:40 PM | Edit Conversation | Quick Prompts | Clear Context | Phi-3.5-mini-instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B1": "You: Say hi in three words.\n\nAssistant: Hello, peace, friend\n\nThis greeting maintains the requested simplicity while promoting a positive and friendly interaction. It acknowledges the other person with a basic salutation (\"Hello\"), implies a universal sense of well-beieving desire (\"peace\"), and adopts a warm and approachable tone with \"friend\".",
+    "A2": " | 12/4/2026, 1:41:22 PM | Phi | Edit | Retry | Delete | Copy | Red, blue | (Note: Red and blue are considered primary colors in the subtractive color system used in painting and printing. When combined, they can produce a wide range of other colors, including the third primary color, cyan, in the RGB color model used in digital displays.) | Prefill: 3.1 tok/s, | Decode: 9.5 tok/s, | 12/4/2026, 1:",
+    "B2": "You: Name two primary colors.\n\nAssistant: ",
+    "A3": " | 12/4/2026, 1:41:42 PM | Phi | Edit | Retry | Delete | Copy | Two plus two equals four. This is a basic arithmetic fact where the numbers 2 and 2 are added together, resulting in the sum of 4. | (Note: The instruction was simple and straightforward, similar to the original example, but it focused on a fundamental math operation without any additional complexity or constraints.) | Prefill: 3.9 to",
+    "B3": "You: What is two plus two?\n\nAssistant: Two plus two equals four (2 + 2 = 4).",
+    "A4": " | 12/4/2026, 1:43:16 PM | Phi | Edit | Retry | Delete | Copy | Earth | (Note: Earth is one of the planets in our Solar System. The instruction was simple and required only a basic knowledge of astronomy.) | Prefill: 5.0 tok/s, | Decode: 11.0 tok/s, | 12/4/2026, 1:43:16 PM | Edit Conversation | Quick Prompts | Clear Context | Phi-3.5-mini-instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B4": "You: Name one planet.\n\nAssistant: Mercury is the first planet in our solar system, orbiting the Sun. It's a rocky planet closer to the sun than any other in our solar system, characterized by its very thin atmosphere and extreme temperatures, with extreme hot and cold between day and night due to its small size and slow rotation.",
+    "BafterFirstClosed": "You: Say hi in three words.\n\nAssistant: Hello, peace, kindness, friendship."
+   },
+   "firstSite": "A",
+   "siteATemperature": 0,
+   "zeroTabsBrowserMiB": 240,
+   "zeroTabsGpuMiB": 36,
+   "beforeModelsMiB": 123,
+   "afterAMiB": 5825,
+   "afterABrowserMiB": 6403,
+   "nativeAfterA": {
+    "ok": true,
+    "buffers": 310,
+    "allocations": 310,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "peakDuringBLoadMiB": 9353,
+   "afterBMiB": 9285,
+   "afterBBrowserMiB": 10256,
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 615,
+    "allocations": 355,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "afterSessionMiB": 9252,
+   "nativeAfterSession": {
+    "ok": true,
+    "buffers": 615,
+    "allocations": 355,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "afterAClosedMiB": 9242,
+   "nativeAfterAClosed": {
+    "ok": true,
+    "buffers": 615,
+    "allocations": 355,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "siteAReplies": [
+    "Hello, friend, world!",
+    "Red, blue | (Note: Red and blue are considered primary colors in the subtractive color system used in painting and printing. When combined, they can produce a wide range of other colors, including the third primary color, cyan, in the RGB color model used in digital displays.)",
+    "Two plus two equals four. This is a basic arithmetic fact where the numbers 2 and 2 are added together, resulting in the sum of 4. | (Note: The instruction was simple and straightforward, similar to the original example, but it focused on a fundamental math operation without any additional complexity or constraints.)",
+    "Earth | (Note: Earth is one of the planets in our Solar System. The instruction was simple and required only a basic knowledge of astronomy.)"
+   ],
+   "runtimeAbiMismatchLogged": false,
+   "sharedUploads": {
+    "listed": 260,
+    "first": 260,
+    "joined": 260,
+    "joinedMiB": 2277,
+    "listUnreadable": false
+   },
+   "sharedWritesRefused": {},
+   "sharedWritesPrivateCopy": {},
+   "gpuErrorLines": []
+  },
+  {
+   "name": "stock-chrome",
+   "runtime": "stock",
+   "share": false,
+   "browser": "158.0.8127.108",
+   "minBytes": 65536,
+   "events": [],
+   "outputs": {
+    "A1": " | 12/4/2026, 1:45:03 PM | Phi | Edit | Retry | Delete | Copy | Hello, friend, world! | Prefill: 5.6 tok/s, | Decode: 3.1 tok/s, | 12/4/2026, 1:45:03 PM | Edit Conversation | Quick Prompts | Clear Context | Phi-3.5-mini-instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B1": "You: Say hi in three words.\n\nAssistant: Hello, world, peace, and welcome!",
+    "A2": " | 12/4/2026, 1:53:40 PM | Phi | Edit | Retry | Delete | Copy | Red, blue | (Note: Red and blue are considered primary colors in the subtractive color system used in painting and printing. When combined, they can produce a wide range of other colors, including the third primary color, cyan, in the RGB color model used in digital displays.) | Prefill: 0.5 tok/s, | Decode: 6.6 tok/s, | 12/4/2026, 1:",
+    "B2": "nge, green, and violet) result from mixing primary colors in different ways. For example, mixing red light with blue light makes magenta, mixing blue with yellow gives you cyan, and mixing red with cyan yields a shade of green. On a dryer basis like paint, the primary colors are often more closely associated with the latter, though the CMYK model is not as prevalent in traditional art-based media.",
+    "A3": " | 12/4/2026, 1:55:12 PM | Phi | Edit | Retry | Delete | Copy | Two plus two equals four. This is a basic arithmetic fact where the numbers 2 and 2 are added together, resulting in the sum of 4. | (Note: The instruction was simple and straightforward, similar to the original example, but it focused on a fundamental math operation without any additional complexity or constraints.) | Prefill: 18.4 t",
+    "B3": "You: What is two plus two?\n\nAssistant: ",
+    "A4": " | 12/4/2026, 1:55:39 PM | Phi | Edit | Retry | Delete | Copy | Earth | (Note: Earth is one of the planets in our Solar System. The instruction was simple and required only a basic knowledge of astronomy.) | Prefill: 18.7 tok/s, | Decode: 1.9 tok/s, | 12/4/2026, 1:55:39 PM | Edit Conversation | Quick Prompts | Clear Context | Phi-3.5-mini-instruct-q4f32_1-MLC | Send",
+    "B4": "own as the \"Red Planet\" due to its reddish appearance, which is due to iron oxide or rust on its surface. Unlike Earth, Mars has no current signs of extant life but is a subject of interest for potential past or present microbial life and human exploration in the future. Other planets in the solar system include Mercury, Venus, Earth (which is unique as our home planet), and Jupiter, among others.",
+    "BafterFirstClosed": "You: Say hi in three words.\n\nAssistant: Hello, peace, kindness\n\n(Note: This response adheres to the request by using three words in greeting, promoting a positive and ethical tone.)"
+   },
+   "firstSite": "A",
+   "siteATemperature": 0,
+   "zeroTabsBrowserMiB": 200,
+   "zeroTabsGpuMiB": 34,
+   "beforeModelsMiB": 99,
+   "afterAMiB": 5791,
+   "afterABrowserMiB": 6754,
+   "nativeAfterA": {
+    "ok": false,
+    "message": "stock Chrome has no sharing call"
+   },
+   "peakDuringBLoadMiB": 11565,
+   "afterBMiB": 11459,
+   "afterBBrowserMiB": 12370,
+   "nativeBeforeSharing": {
+    "ok": false,
+    "message": "stock Chrome has no sharing call"
+   },
+   "afterSessionMiB": 11445,
+   "nativeAfterSession": {
+    "ok": false,
+    "message": "stock Chrome has no sharing call"
+   },
+   "afterAClosedMiB": 11462,
+   "nativeAfterAClosed": {
+    "ok": false,
+    "message": "stock Chrome has no sharing call"
+   },
+   "siteAReplies": [
+    "Hello, friend, world!",
+    "Red, blue | (Note: Red and blue are considered primary colors in the subtractive color system used in painting and printing. When combined, they can produce a wide range of other colors, including the third primary color, cyan, in the RGB color model used in digital displays.)",
+    "Two plus two equals four. This is a basic arithmetic fact where the numbers 2 and 2 are added together, resulting in the sum of 4. | (Note: The instruction was simple and straightforward, similar to the original example, but it focused on a fundamental math operation without any additional complexity or constraints.)",
+    "Earth | (Note: Earth is one of the planets in our Solar System. The instruction was simple and required only a basic knowledge of astronomy.)"
+   ],
+   "runtimeAbiMismatchLogged": false,
+   "sharedUploads": {
+    "listed": 0,
+    "first": 0,
+    "joined": 0,
+    "joinedMiB": 0,
+    "listUnreadable": false
+   },
+   "sharedWritesRefused": {},
+   "sharedWritesPrivateCopy": {},
+   "gpuErrorLines": []
+  }
+ ]
+}
