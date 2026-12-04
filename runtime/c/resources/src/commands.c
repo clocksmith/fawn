@@ -207,7 +207,9 @@ doe_resource_status doe_resource_encoder_clear_buffer(doe_resource_encoder *enco
     if (!resource_buffer_available(buffer)) return resource_encoder_fail(encoder, DOE_RESOURCE_UNAVAILABLE);
     if (buffer->base.config.device.identity != encoder->base.config.device.identity)
         return resource_encoder_fail(encoder, DOE_RESOURCE_DEVICE_MISMATCH);
-    if (!(buffer->desc.usage & WGPUBufferUsage_CopyDst)) return resource_encoder_fail(encoder, DOE_RESOURCE_USAGE);
+    if (!(buffer->desc.usage & WGPUBufferUsage_CopyDst) &&
+        !(resource_sealed_write(buffer, "encoder_write") && (buffer->desc.usage & WGPUBufferUsage_CopyDst)))
+        return resource_encoder_fail(encoder, DOE_RESOURCE_USAGE);
     uint64_t resolved;
     status = resource_range(buffer->desc.size, offset, size, &resolved);
     if (status != DOE_RESOURCE_OK) return resource_encoder_fail(encoder, status);
@@ -238,7 +240,10 @@ doe_resource_status doe_resource_encoder_copy_texture(doe_resource_encoder *enco
     uint64_t texture_usage = direction == DOE_RESOURCE_BUFFER_TO_TEXTURE ? WGPUTextureUsage_CopyDst : WGPUTextureUsage_CopySrc;
     status = resource_texture_use_validate(encoder->base.config.device.identity, texture, texture_usage, false);
     if (status != DOE_RESOURCE_OK) return resource_encoder_fail(encoder, status);
-    if (!(buffer->desc.usage & buffer_usage)) return resource_encoder_fail(encoder, DOE_RESOURCE_USAGE);
+    if (!(buffer->desc.usage & buffer_usage) &&
+        !(buffer_usage == WGPUBufferUsage_CopyDst && resource_sealed_write(buffer, "texture_to_buffer") &&
+          (buffer->desc.usage & buffer_usage)))
+        return resource_encoder_fail(encoder, DOE_RESOURCE_USAGE);
     doe_resource_copy_region region;
     status = doe_resource_texture_copy_validate(buffer->desc.size, &texture->desc, copy, direction, alignment, &region);
     if (status != DOE_RESOURCE_OK) return resource_encoder_fail(encoder, status);

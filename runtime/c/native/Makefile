@@ -875,6 +875,11 @@ $(BUILD)/metal-adopt-shared-weights: tests/metal_adopt_shared_weights.c tests/sh
 .PHONY: check-metal-adopt-shared-weights
 check-metal-adopt-shared-weights: $(BUILD)/metal-adopt-shared-weights
 	DOE_C_TEST_BACKEND=metal DOE_C_TEST_ADAPTER=physical $(BUILD)/metal-adopt-shared-weights
+$(BUILD)/metal-shared-weights-private-copy: tests/metal_shared_weights_private_copy.c tests/shared_weights_fixture.h tests/consumer.h tests/adapter_class.h $(NATIVE_LIBRARY)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< -L$(BUILD) -lwebgpu_doe_c -Wl,-rpath,$(abspath $(BUILD)) -o $@
+.PHONY: check-metal-shared-weights-private-copy
+check-metal-shared-weights-private-copy: $(BUILD)/metal-shared-weights-private-copy
+	DOE_C_TEST_BACKEND=metal DOE_C_TEST_ADAPTER=physical $(BUILD)/metal-shared-weights-private-copy
 endif
 
 # CPU call-ledger boundary; no hardware adapter or Metal GPU execution.

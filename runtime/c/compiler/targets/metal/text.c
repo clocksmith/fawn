@@ -16,7 +16,7 @@ void metal_text(MetalEmitter *e, const char *text) {
     if (e->failed) return;
     const size_t count = strlen(text);
     if (count > DOE_METAL_MAX_OUTPUT - e->position) {
-        metal_error(e, "Metal target text exceeds the one MiB format budget");
+        metal_error(e, "Metal target text exceeds the 16 MiB format budget");
         return;
     }
     if (e->output != NULL) {

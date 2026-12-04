@@ -13,6 +13,24 @@ static bool device_settled(native_device *device)
     return settled.failure.status == NATIVE_OK && settled.complete && !device->queue_failed;
 }
 
+/* A write reached a shared buffer: give the writer its own allocation with the
+ * same bytes and drop its hold on the shared one. Bind groups resolve the
+ * payload's allocation when a pass is encoded, so they follow. Commands
+ * already encoded keep reading the shared allocation, whose bytes equal the
+ * copy's until the write that caused this runs. */
+static bool private_copy(doe_resource_buffer *buffer)
+{
+    native_buffer *payload = doe_resource_buffer_native(buffer);
+    doe_mtl_buffer *copy = NULL;
+    if (!payload || !payload->device || payload->device->backend.kind != WGPUBackendType_Metal ||
+        !payload->handle.metal || doe_mtl_buffer_private_copy(payload->handle.metal, &copy, NULL) != DOE_MTL_OK)
+        return false;
+    doe_mtl_buffer *shared = payload->handle.metal;
+    payload->handle.metal = copy;
+    doe_mtl_buffer_release(shared);
+    return true;
+}
+
 uint32_t doeNativeShareMetalBuffers(WGPUDevice source_handle, WGPUDevice destination_handle,
     size_t count, const WGPUBuffer *sources, WGPUBuffer *shared)
 {
@@ -33,6 +51,7 @@ uint32_t doeNativeShareMetalBuffers(WGPUDevice source_handle, WGPUDevice destina
     native_lock(first);
     native_lock(second);
 
+    doe_resource_set_private_copy(private_copy);
     bool ready = device_settled(source) && native_device_result(destination) == NATIVE_OK;
     /* Validate every source before creating or sealing anything, so a refusal
      * changes neither device. */
@@ -56,8 +75,8 @@ uint32_t doeNativeShareMetalBuffers(WGPUDevice source_handle, WGPUDevice destina
             ready = false;
             break;
         }
-        doe_resource_buffer_desc desc = {source_desc->size,
-            source_desc->usage & ~(WGPUBufferUsage)WGPUBufferUsage_CopyDst, false};
+        /* Sealing drops CopyDst and remembers it for a later private copy. */
+        doe_resource_buffer_desc desc = {source_desc->size, source_desc->usage, false};
         doe_resource_buffer *alias = NULL;
         if (doe_resource_buffer_create(&destination->resources, &desc,
             (doe_resource_native){payload, NULL, native_buffer_release}, &alias) != DOE_RESOURCE_OK ||
@@ -116,6 +135,7 @@ uint32_t doeNativeAdoptSharedMetalBuffers(WGPUDevice source_handle, WGPUDevice d
 
     /* Both queues are settled, so no recorded or running command still names
      * the allocation a destination is about to give up. */
+    doe_resource_set_private_copy(private_copy);
     bool ready = device_settled(source) && device_settled(destination);
     /* Validate every pair, contents included, before changing anything. */
     for (size_t i = 0; ready && i < count; i++) {

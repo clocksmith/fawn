@@ -152,6 +152,12 @@ bool doe_resource_buffer_available(const doe_resource_buffer *buffer);
 bool doe_resource_buffer_sealable(const doe_resource_buffer *buffer);
 doe_resource_status doe_resource_buffer_seal(doe_resource_buffer *buffer);
 bool doe_resource_buffer_sealed(const doe_resource_buffer *buffer);
+/* Process-wide: called when a write reaches a sealed buffer, on the thread that
+ * validates the write. True once the buffer's native payload is a private copy
+ * of the shared contents; the buffer is then unsealed and CopyDst returns.
+ * Without it, or when it fails, the write is a validation error. */
+typedef bool (*doe_resource_private_copy_fn)(doe_resource_buffer *buffer);
+void doe_resource_set_private_copy(doe_resource_private_copy_fn make_private);
 const doe_resource_buffer_desc *doe_resource_buffer_description(const doe_resource_buffer *buffer);
 void *doe_resource_buffer_native(const doe_resource_buffer *buffer);
 /* Pure map state/generation admission, not an async callback/future substitute.

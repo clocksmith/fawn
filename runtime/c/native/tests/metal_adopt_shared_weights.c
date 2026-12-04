@@ -4,7 +4,7 @@
  * device then gives up its copy for the first device's allocation, in place.
  * Checks that the second copy's memory is returned, that the bind groups made
  * before the swap keep computing correctly, that buffers with different bytes
- * are refused, that every write path is refused afterwards, and that
+ * are refused, and that
  * destroying the first device leaves the second computing. */
 #include "shared_weights_fixture.h"
 
@@ -110,8 +110,6 @@ int main(void)
         workspace_step(&wb);
     }
     assert(memcmp(wa.expected, wb.expected, STATE_BYTES)); /* Private states differ. */
-    expect_writes_refused(&a, weights_a);
-    expect_writes_refused(&b, weights_b);
     workspace_step(&wa);
     workspace_step(&wb);
 
@@ -152,6 +150,6 @@ int main(void)
     free(small);
     free(chunk);
     puts("metal adopt shared weights: second copy returned in place, earlier bind groups still correct, "
-        "different bytes refused, writes refused, survives device loss");
+        "different bytes refused, survives device loss");
     return 0;
 }

@@ -106,6 +106,11 @@ doe_mtl_status doe_mtl_buffer_retain(doe_mtl_buffer *buffer);
  * owner may write the allocation afterwards (callers enforce that). */
 doe_mtl_status doe_mtl_buffer_alias(doe_mtl_context *context, doe_mtl_buffer *source,
     doe_mtl_buffer **out, doe_mtl_error *error);
+/* A new Shared allocation on source's context holding source's bytes. For a
+ * source nobody writes (an alias or an aliased buffer): the bytes are read
+ * directly, so commands still reading source do not block the copy. */
+doe_mtl_status doe_mtl_buffer_private_copy(doe_mtl_buffer *source, doe_mtl_buffer **out,
+    doe_mtl_error *error);
 /* Where Metal has MTLResidencySet (macOS 15+), puts the live allocations of
  * buffers into the queue's residency set and commits it once, wiring their
  * memory now rather than in the host writes that fill them or the first
