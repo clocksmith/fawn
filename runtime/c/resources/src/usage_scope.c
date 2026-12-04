@@ -47,6 +47,7 @@ static doe_resource_status binding_uses(const doe_resource_binding *binding, con
         use.offset = binding->resource.buffer.offset;
         use.size = binding->resource.buffer.size;
         use.usage = entry->buffer_type == WGPUBufferBindingType_Storage ? RESOURCE_STORAGE : RESOURCE_READ;
+        if (use.usage == RESOURCE_STORAGE && use.buffer->sealed) return DOE_RESOURCE_USAGE;
         break;
     case DOE_BIND_TEXTURE:
     case DOE_BIND_STORAGE_TEXTURE:

@@ -331,6 +331,7 @@ uint32_t doeNativeSnapshotRestoreMetalBuffers(WGPUDevice handle, size_t count,
         if (sources[i] == destinations[i] ||
             !valid_restore_buffer(device, sources[i], &src_payload, &src_desc) ||
             !valid_restore_buffer(device, destinations[i], &dst_payload, &dst_desc) ||
+            doe_resource_buffer_sealed((doe_resource_buffer *)destinations[i]) ||
             src_desc->size != dst_desc->size) {
             ready = false;
             break;

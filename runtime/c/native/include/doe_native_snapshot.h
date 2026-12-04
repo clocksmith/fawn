@@ -150,6 +150,21 @@ DOE_NATIVE_EXTENSION uint32_t doeNativeSnapshotRestoreMetalTextures(WGPUDevice d
  * untouched. */
 DOE_NATIVE_EXTENSION uint32_t doeNativeSnapshotRestoreMetalBuffers(WGPUDevice device,
     size_t count, const WGPUBuffer *sources, const WGPUBuffer *destinations);
+/* Share settled Metal buffer contents read-only with another device of the
+ * same Metal GPU. Each output is a buffer on destination backed by the same
+ * native allocation as its source: no bytes are copied and no new allocation
+ * is made. Both the source and the shared buffer are sealed: CopyDst leaves
+ * their usage, so queue writes, copies and clears into them are refused, and
+ * binding either as writable storage is refused. Sources must belong to
+ * source, be unmapped, distinct, initialized, and have no map or query-resolve
+ * usage; source's queue must be settled. On refusal neither device changes and
+ * outputs are untouched. Each owner releases or destroys its buffer
+ * independently; the allocation lives until the last one does. */
+DOE_NATIVE_EXTENSION uint32_t doeNativeShareMetalBuffers(WGPUDevice source, WGPUDevice destination,
+    size_t count, const WGPUBuffer *sources, WGPUBuffer *shared);
+/* Identity of a Metal buffer's native allocation, or 0. Equal values mean one
+ * allocation; the value is not a handle and must not be dereferenced. */
+DOE_NATIVE_EXTENSION uintptr_t doeNativeMetalBufferAllocation(WGPUBuffer buffer);
 #ifdef __cplusplus
 }
 #endif

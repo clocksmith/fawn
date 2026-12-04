@@ -202,6 +202,27 @@ void *doe_resource_buffer_native(const doe_resource_buffer *buffer)
     return buffer ? buffer->base.native.handle : NULL;
 }
 
+bool doe_resource_buffer_sealable(const doe_resource_buffer *buffer)
+{
+    return buffer && resource_buffer_available(buffer) && !buffer->mapped && !buffer->map_pending &&
+        !(buffer->desc.usage & (WGPUBufferUsage_MapRead | WGPUBufferUsage_MapWrite | WGPUBufferUsage_QueryResolve));
+}
+
+doe_resource_status doe_resource_buffer_seal(doe_resource_buffer *buffer)
+{
+    if (!buffer) return DOE_RESOURCE_INVALID_ARGUMENT;
+    if (buffer->sealed) return DOE_RESOURCE_OK;
+    if (!doe_resource_buffer_sealable(buffer)) return DOE_RESOURCE_STATE;
+    buffer->sealed = true;
+    buffer->desc.usage &= ~(WGPUBufferUsage)WGPUBufferUsage_CopyDst;
+    return DOE_RESOURCE_OK;
+}
+
+bool doe_resource_buffer_sealed(const doe_resource_buffer *buffer)
+{
+    return buffer && buffer->sealed;
+}
+
 doe_resource_status doe_resource_buffer_map_begin(doe_resource_buffer *buffer,
     WGPUMapMode mode, uint64_t offset, uint64_t size, uint64_t *generation)
 {
