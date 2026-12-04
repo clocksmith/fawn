@@ -111,7 +111,19 @@ typedef struct native_buffer {
     native_device *device; /* Borrowed through the resource's device lease. */
     native_buffer_handle handle;
     unsigned char *mapping;
+    void *shared_upload; /* Shared-upload entry this buffer holds a share of, or NULL. */
 } native_buffer;
+/* Shared uploads (shared_uploads_metal.c). Caller holds the device mutex. */
+bool native_shared_upload_candidate(const doe_resource_buffer *buffer, const native_buffer *payload,
+    uint64_t offset, size_t size);
+/* True when payload now reads an allocation another buffer uploaded: skip the write. */
+bool native_shared_upload_adopt(doe_resource_buffer *buffer, native_buffer *payload, const void *bytes,
+    size_t size, uint8_t hash[32], bool *listed);
+/* After the write: make this buffer's allocation the one later uploads join. */
+void native_shared_upload_offer(doe_resource_buffer *buffer, native_buffer *payload, const uint8_t hash[32]);
+/* Gives up payload's share. True when it was the only one, so it keeps the allocation to itself. */
+bool native_shared_upload_leave(native_buffer *payload);
+void native_shared_weights_install_private_copy(void);
 
 typedef struct native_shader {
     doe_shader *module;
