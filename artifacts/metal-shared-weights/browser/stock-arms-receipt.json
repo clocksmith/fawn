@@ -1,0 +1,328 @@
+{
+ "schema": "fawn.shared-weights-browser-fixture/v1",
+ "timestamp": "2026-12-04T01:17:27.017Z",
+ "weightMiB": 96,
+ "stepsPerPhase": 8,
+ "measure": "GPU process footprint (macOS footprint tool), MiB",
+ "arms": [
+  {
+   "name": "stock-two-origins",
+   "note": "stock Chrome, two origins, one device each",
+   "browser": "158.0.8127.108",
+   "urlA": "http://127.0.0.1:58167/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:58167/index.html?mib=96&seed=2309737967",
+   "baseMiB": 32,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:58167"
+   },
+   "afterAMiB": 226,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:58167"
+   },
+   "peakDuringBLoadMiB": 414,
+   "afterBMiB": 428,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterADestroyedMiB": 324,
+   "addedByBMiB": 202,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "stock-shared-worker",
+   "note": "stock Chrome, one origin, both tabs use one shared worker holding one device and one copy",
+   "browser": "158.0.8127.108",
+   "urlA": "http://127.0.0.1:58167/index.html?mib=96&seed=19088743&mode=shared-worker",
+   "urlB": "http://127.0.0.1:58167/index.html?mib=96&seed=2309737967&mode=shared-worker",
+   "baseMiB": 31,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:58167"
+   },
+   "afterAMiB": 226,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:58167"
+   },
+   "peakDuringBLoadMiB": 334,
+   "afterBMiB": 230,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 127,
+   "addedByBMiB": 4,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "stock-two-origins",
+   "note": "stock Chrome, two origins, one device each",
+   "browser": "158.0.8127.108",
+   "urlA": "http://127.0.0.1:58167/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:58167/index.html?mib=96&seed=2309737967",
+   "baseMiB": 33,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:58167"
+   },
+   "afterAMiB": 227,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:58167"
+   },
+   "peakDuringBLoadMiB": 627,
+   "afterBMiB": 427,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterADestroyedMiB": 325,
+   "addedByBMiB": 200,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "stock-shared-worker",
+   "note": "stock Chrome, one origin, both tabs use one shared worker holding one device and one copy",
+   "browser": "158.0.8127.108",
+   "urlA": "http://127.0.0.1:58167/index.html?mib=96&seed=19088743&mode=shared-worker",
+   "urlB": "http://127.0.0.1:58167/index.html?mib=96&seed=2309737967&mode=shared-worker",
+   "baseMiB": 32,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:58167"
+   },
+   "afterAMiB": 226,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:58167"
+   },
+   "peakDuringBLoadMiB": 333,
+   "afterBMiB": 229,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 127,
+   "addedByBMiB": 3,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "stock-two-origins",
+   "note": "stock Chrome, two origins, one device each",
+   "browser": "158.0.8127.108",
+   "urlA": "http://127.0.0.1:58167/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:58167/index.html?mib=96&seed=2309737967",
+   "baseMiB": 33,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:58167"
+   },
+   "afterAMiB": 227,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:58167"
+   },
+   "peakDuringBLoadMiB": 574,
+   "afterBMiB": 427,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterADestroyedMiB": 325,
+   "addedByBMiB": 200,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "stock-shared-worker",
+   "note": "stock Chrome, one origin, both tabs use one shared worker holding one device and one copy",
+   "browser": "158.0.8127.108",
+   "urlA": "http://127.0.0.1:58167/index.html?mib=96&seed=19088743&mode=shared-worker",
+   "urlB": "http://127.0.0.1:58167/index.html?mib=96&seed=2309737967&mode=shared-worker",
+   "baseMiB": 33,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:58167"
+   },
+   "afterAMiB": 227,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:58167"
+   },
+   "peakDuringBLoadMiB": 334,
+   "afterBMiB": 230,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 127,
+   "addedByBMiB": 3,
+   "gpuProcessAlive": true
+  }
+ ],
+ "notRun": [
+  {
+   "name": "fawn-doe-two-origins",
+   "reason": "needs the browser-side share call in the Fawn Chromium build"
+  },
+  {
+   "name": "fawn-dawn-two-origins",
+   "reason": "needs the Fawn Chromium build"
+  }
+ ]
+}

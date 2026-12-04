@@ -1,0 +1,75 @@
+// Shared by the page and the shared worker: an ordinary WebGPU workload with one
+// large read-only "weights" buffer and a small private state buffer per session.
+// It makes no Fawn-specific calls.
+export const STATE_WORDS = 4096;
+export const STEP_WGSL = `
+@group(0) @binding(0) var<storage, read> w: array<u32>;
+@group(0) @binding(1) var<storage, read_write> st: array<u32>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x;
+  if (i >= arrayLength(&st)) { return; }
+  let k = (st[i] ^ (i * 2654435761u)) % arrayLength(&w);
+  st[i] = st[i] * 1664525u + w[k] + 1013904223u;
+}`;
+
+export function weightWord(i) {
+  let x = (Math.imul(i, 2246822519) + 3266489917) >>> 0;
+  x ^= x >>> 15; x = Math.imul(x, 2654435761) >>> 0; x ^= x >>> 13;
+  return x >>> 0;
+}
+
+export async function openDevice() {
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) throw new Error('no WebGPU adapter');
+  const device = await adapter.requestDevice();
+  const info = adapter.info ?? {};
+  return { device, adapter: { vendor: info.vendor, architecture: info.architecture, fallback: adapter.isFallbackAdapter === true } };
+}
+
+// One full-size queue write, the way WebLLM uploads each weight tensor.
+export async function uploadWeights(device, weightWords) {
+  const weights = device.createBuffer({ size: weightWords * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  const host = new Uint32Array(weightWords);
+  for (let i = 0; i < weightWords; i++) host[i] = weightWord(i);
+  device.queue.writeBuffer(weights, 0, host);
+  await device.queue.onSubmittedWorkDone();
+  return weights;
+}
+
+export function openSession(device, weights, weightWords, seed) {
+  const expected = new Uint32Array(STATE_WORDS);
+  for (let i = 0; i < STATE_WORDS; i++) expected[i] = (seed ^ Math.imul(i, 40503)) >>> 0;
+  const state = device.createBuffer({ size: STATE_WORDS * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC });
+  device.queue.writeBuffer(state, 0, expected);
+  const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code: STEP_WGSL }), entryPoint: 'main' } });
+  const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: weights } }, { binding: 1, resource: { buffer: state } }] });
+  let steps = 0;
+  return {
+    // Runs count steps; after each, reads the state back and compares every word to a CPU reference.
+    async step(count) {
+      for (let n = 0; n < count; n++) {
+        device.pushErrorScope('validation');
+        const encoder = device.createCommandEncoder();
+        const pass = encoder.beginComputePass();
+        pass.setPipeline(pipeline); pass.setBindGroup(0, group); pass.dispatchWorkgroups(STATE_WORDS / 64); pass.end();
+        const readback = device.createBuffer({ size: STATE_WORDS * 4, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+        encoder.copyBufferToBuffer(state, 0, readback, 0, STATE_WORDS * 4);
+        device.queue.submit([encoder.finish()]);
+        const error = await device.popErrorScope();
+        if (error) return { ok: false, steps, reason: `validation: ${error.message}` };
+        await readback.mapAsync(GPUMapMode.READ);
+        const got = new Uint32Array(readback.getMappedRange().slice(0));
+        readback.unmap(); readback.destroy();
+        for (let i = 0; i < STATE_WORDS; i++) {
+          const k = ((expected[i] ^ Math.imul(i, 2654435761)) >>> 0) % weightWords;
+          expected[i] = (Math.imul(expected[i], 1664525) + weightWord(k) + 1013904223) >>> 0;
+        }
+        for (let i = 0; i < STATE_WORDS; i++) if (got[i] !== expected[i]) return { ok: false, steps, reason: `word ${i} differs at step ${steps + 1}` };
+        steps++;
+      }
+      let hash = 2166136261;
+      for (let i = 0; i < STATE_WORDS; i++) hash = Math.imul(hash ^ expected[i], 16777619) >>> 0;
+      return { ok: true, steps, stateHash: hash.toString(16) };
+    },
+  };
+}
