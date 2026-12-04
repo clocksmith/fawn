@@ -12,14 +12,14 @@ index 3b12d481a..6863031f7 100644
      BackendValidationLevel backendValidationLevel = BackendValidationLevel::Disabled;
      bool beginCaptureOnStartup = false;
 diff --git a/src/dawn/native/BUILD.gn b/src/dawn/native/BUILD.gn
-index df48386e6..92ce5511d 100644
+index df48386e6..b5bb2f66e 100644
 --- a/src/dawn/native/BUILD.gn
 +++ b/src/dawn/native/BUILD.gn
 @@ -784,6 +784,17 @@ source_set("sources") {
        "webgpu/ExternalTextureWGPU.cpp",
        "webgpu/ExternalTextureWGPU.h",
        "webgpu/Forward.h",
-+      "webgpu/DoeWebGPUAbi.c",
++      "webgpu/DoeWebGPUAbiMeasure.c",
 +      "webgpu/DoeWebGPUAbi.cpp",
 +      "webgpu/DoeWebGPUAbi.h",
 +      "webgpu/InnerRuntimeDescriptor.h",
@@ -34,7 +34,7 @@ index df48386e6..92ce5511d 100644
        "webgpu/PhysicalDeviceWGPU.cpp",
        "webgpu/PhysicalDeviceWGPU.h",
 diff --git a/src/dawn/native/CMakeLists.txt b/src/dawn/native/CMakeLists.txt
-index ff24f89e0..920a8b228 100644
+index ff24f89e0..0d05833fb 100644
 --- a/src/dawn/native/CMakeLists.txt
 +++ b/src/dawn/native/CMakeLists.txt
 @@ -612,6 +612,15 @@ if (DAWN_ENABLE_WEBGPU_ON_WEBGPU)
@@ -57,7 +57,7 @@ index ff24f89e0..920a8b228 100644
      )
      list(APPEND sources
          "webgpu/BackendWGPU.cpp"
-+        "webgpu/DoeWebGPUAbi.c"
++        "webgpu/DoeWebGPUAbiMeasure.c"
 +        "webgpu/DoeWebGPUAbi.cpp"
          "webgpu/BindGroupWGPU.cpp"
          "webgpu/BindGroupLayoutWGPU.cpp"
@@ -1563,24 +1563,6 @@ index ac3c2414e..d07089b26 100644
      Device(AdapterBase* adapter,
             WGPUAdapter innerAdapter,
             const UnpackedPtr<DeviceDescriptor>& descriptor,
-diff --git a/src/dawn/native/webgpu/DoeWebGPUAbi.c b/src/dawn/native/webgpu/DoeWebGPUAbi.c
-new file mode 100644
-index 000000000..fdc90af13
---- /dev/null
-+++ b/src/dawn/native/webgpu/DoeWebGPUAbi.c
-@@ -0,0 +1,12 @@
-+// Copyright 2026 The Doe Authors
-+// Use of this source code is governed by a BSD-style license that can be
-+// found in the LICENSE file.
-+
-+#include "dawn/webgpu.h"
-+#include "src/dawn/native/webgpu/doe/doe_native_webgpu_abi_measure.h"
-+
-+size_t dawn_native_webgpu_measure_doe_abi(DoeNativeWebGPUAbiEntry* out, size_t capacity);
-+
-+size_t dawn_native_webgpu_measure_doe_abi(DoeNativeWebGPUAbiEntry* out, size_t capacity) {
-+    return doe_webgpu_abi_measure(out, capacity);
-+}
 diff --git a/src/dawn/native/webgpu/DoeWebGPUAbi.cpp b/src/dawn/native/webgpu/DoeWebGPUAbi.cpp
 new file mode 100644
 index 000000000..293699634
@@ -1654,7 +1636,7 @@ index 000000000..293699634
 +}  // namespace dawn::native::webgpu
 diff --git a/src/dawn/native/webgpu/DoeWebGPUAbi.h b/src/dawn/native/webgpu/DoeWebGPUAbi.h
 new file mode 100644
-index 000000000..3b9945777
+index 000000000..6bd1960aa
 --- /dev/null
 +++ b/src/dawn/native/webgpu/DoeWebGPUAbi.h
 @@ -0,0 +1,29 @@
@@ -1670,7 +1652,7 @@ index 000000000..3b9945777
 +
 +#include "src/dawn/native/webgpu/doe/doe_native_webgpu_abi.h"
 +
-+// DoeWebGPUAbi.c: Doe's manifest measured against the dawn/webgpu.h this build
++// DoeWebGPUAbiMeasure.c: Doe's manifest measured against the dawn/webgpu.h this build
 +// compiles. C only, as the shared measurement is.
 +extern "C" size_t dawn_native_webgpu_measure_doe_abi(DoeNativeWebGPUAbiEntry* out, size_t capacity);
 +
@@ -1687,6 +1669,24 @@ index 000000000..3b9945777
 +}  // namespace dawn::native::webgpu
 +
 +#endif  // SRC_DAWN_NATIVE_WEBGPU_DOEWEBGPUABI_H_
+diff --git a/src/dawn/native/webgpu/DoeWebGPUAbiMeasure.c b/src/dawn/native/webgpu/DoeWebGPUAbiMeasure.c
+new file mode 100644
+index 000000000..fdc90af13
+--- /dev/null
++++ b/src/dawn/native/webgpu/DoeWebGPUAbiMeasure.c
+@@ -0,0 +1,12 @@
++// Copyright 2026 The Doe Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#include "dawn/webgpu.h"
++#include "src/dawn/native/webgpu/doe/doe_native_webgpu_abi_measure.h"
++
++size_t dawn_native_webgpu_measure_doe_abi(DoeNativeWebGPUAbiEntry* out, size_t capacity);
++
++size_t dawn_native_webgpu_measure_doe_abi(DoeNativeWebGPUAbiEntry* out, size_t capacity) {
++    return doe_webgpu_abi_measure(out, capacity);
++}
 diff --git a/src/dawn/native/webgpu/ExternalTextureWGPU.cpp b/src/dawn/native/webgpu/ExternalTextureWGPU.cpp
 index 5f3767a88..d30117bb7 100644
 --- a/src/dawn/native/webgpu/ExternalTextureWGPU.cpp
