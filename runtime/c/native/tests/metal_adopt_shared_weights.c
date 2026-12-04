@@ -68,6 +68,30 @@ int main(void)
     assert(doeNativeMetalBufferAllocation(weights_b) == own_allocation_b);
     assert(wgpuBufferGetUsage(weights_a) & wgpuBufferGetUsage(weights_b) & WGPUBufferUsage_CopyDst);
 
+    /* Refused while the destination device has submitted work outstanding,
+     * whether or not that work names the buffer; accepted once it is done. */
+    enum { BUSY_STEPS = 16 };
+    WGPUBuffer other_state = buffer(&b, STATE_BYTES, WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
+    wgpuQueueWriteBuffer(b.queue, other_state, 0, wb.expected, STATE_BYTES);
+    const WGPUBindGroupEntry other_entries[] = {
+        {.binding=0,.buffer=small_b,.size=SMALL_BYTES},
+        {.binding=1,.buffer=other_state,.size=STATE_BYTES}};
+    WGPUBindGroup other = group(&b, wb.step, other_entries, 2);
+    work_done(&b);
+    for (int step = 0; step < BUSY_STEPS; step++) run_groups(&b, wb.step, other, STATE_WORDS / 64);
+    assert(!doeNativeAdoptSharedMetalBuffers(a.device, b.device, 1, &weights_a, &weights_b));
+    work_done(&b);
+    wgpuBindGroupRelease(other);
+    wgpuBufferRelease(other_state);
+    for (int step = 0; step < BUSY_STEPS; step++) {
+        run_groups(&b, wb.step, wb.group, STATE_WORDS / 64);
+        reference_step(wb.expected);
+    }
+    assert(!doeNativeAdoptSharedMetalBuffers(a.device, b.device, 1, &weights_a, &weights_b));
+    assert(doeNativeMetalBufferAllocation(weights_b) == own_allocation_b);
+    assert(wgpuBufferGetUsage(weights_b) & WGPUBufferUsage_CopyDst);
+    work_done(&b);
+
     /* Adopt both pairs at once. */
     const WGPUBuffer sources[] = {weights_a, small_a};
     const WGPUBuffer destinations[] = {weights_b, small_b};
