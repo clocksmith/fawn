@@ -20,6 +20,9 @@ const { FAWN_BINARY, FAWN_DOE_LIB } = process.env;
 if (!FAWN_BINARY || !FAWN_DOE_LIB) throw new Error('set FAWN_BINARY and FAWN_DOE_LIB');
 const SCRATCH = process.env.SCRATCH || path.join(os.tmpdir(), 'shared-weights-real-model');
 const MIN_BYTES = Number(process.env.MIN_BYTES || 65536);
+// Site A's own temperature setting; 0 makes its replies comparable between arms. FIRST picks which site loads first.
+const TEMPERATURE = process.env.SITE_A_TEMPERATURE === undefined ? null : Number(process.env.SITE_A_TEMPERATURE);
+const FIRST = process.env.FIRST === 'B' ? 'B' : 'A';
 const ARMS = (process.env.ARMS || 'doe-sharing-off,doe-sharing-on,dawn').split(',');
 const MODEL = 'SmolLM2-360M-Instruct-q4f32_1-MLC';
 const SITES = { A: 'https://chat.webllm.ai/', B: 'https://ebenezerdon.github.io/simple-webllm-chat/' };
@@ -58,7 +61,7 @@ const siteA = {
       for (const key of Object.keys(localStorage)) if (key !== 'app-config') localStorage.removeItem(key);
       for (const db of await indexedDB.databases()) if (!/cache|model|webllm|mlc/i.test(db.name)) indexedDB.deleteDatabase(db.name);
     });
-    await page.evaluate((model) => { const c = JSON.parse(localStorage.getItem('app-config')); c.state.modelConfig.model = model; localStorage.setItem('app-config', JSON.stringify(c)); }, MODEL);
+    await page.evaluate(([model, temperature]) => { const c = JSON.parse(localStorage.getItem('app-config')); c.state.modelConfig.model = model; if (temperature !== null) c.state.modelConfig.temperature = temperature; localStorage.setItem('app-config', JSON.stringify(c)); }, [MODEL, TEMPERATURE]);
     await page.reload({ waitUntil: 'load' });
     await page.waitForTimeout(6000);
     if (!await page.evaluate((model) => document.body.innerText.includes(model), MODEL)) throw new Error('site A does not show the model');
@@ -107,12 +110,16 @@ const siteB = {
 
 async function arm(name) {
   const runtime = name === 'dawn' ? 'dawn' : 'doe';
-  const share = name !== 'doe-sharing-off';
+  const uploadSharing = name === 'doe-upload-sharing'; // Doe shares listed uploads as they arrive; no call from the browser side.
+  const share = name !== 'doe-sharing-off' && !uploadSharing;
   const profile = path.join(SCRATCH, `profile-${name}`); // Kept between runs so the sites' own model caches are reused.
   fs.mkdirSync(profile, { recursive: true });
+  const childEnv = { ...process.env };
+  delete childEnv.DOE_SHARED_UPLOAD_LIST;
+  if (uploadSharing) childEnv.DOE_SHARED_UPLOAD_LIST = process.env.FAWN_UPLOAD_LIST;
   const child = spawn(FAWN_BINARY, [...(process.env.FAWN_HEADLESS === '0' ? [] : ['--headless=new']), `--use-webgpu-runtime=${runtime}`,
     `--doe-webgpu-library-path=${FAWN_DOE_LIB}`, '--enable-unsafe-webgpu', '--enable-logging=stderr', '--remote-debugging-port=0',
-    `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--window-size=1280,900', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+    `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--window-size=1280,900', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], env: childEnv });
   let stderr = '';
   const endpoint = await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('browser did not report a debugging endpoint')), 30000);
@@ -124,7 +131,7 @@ async function arm(name) {
   });
   const browser = await chromium.connectOverCDP(endpoint);
   const context = browser.contexts()[0];
-  const result = { name, runtime, share, browser: browser.version(), minBytes: MIN_BYTES, events: [], outputs: {} };
+  const result = { name, runtime, share, browser: browser.version(), minBytes: MIN_BYTES, events: [], outputs: {}, firstSite: FIRST, siteATemperature: TEMPERATURE };
   const watch = (label, page) => {
     page.on('console', (m) => { if (/error|lost|invalid|validation/i.test(m.text())) result.events.push({ label, kind: 'console', text: m.text().slice(0, 300) }); });
     page.on('pageerror', (e) => result.events.push({ label, kind: 'pageerror', text: String(e).slice(0, 300) }));
@@ -138,24 +145,28 @@ async function arm(name) {
         await sleep(1000);
       }
     };
-    const pageA = await context.newPage(); watch('A', pageA);
-    await siteA.load(pageA);
-    const gpu = gpuProcess(child.pid);
+    const sites = { A: siteA, B: siteB };
+    const one = FIRST, two = FIRST === 'A' ? 'B' : 'A'; // The memory fields named A and B below mean the first and second site loaded.
+    const pages = {};
+    pages[one] = await context.newPage(); watch(one, pages[one]);
+    await sites[one].load(pages[one]);
+    let gpu = gpuProcess(child.pid);
+    if (gpu) result.beforeModelsMiB = await settled(gpu);
+    result.outputs[`${one}1`] = await sites[one].ask(pages[one], PROMPTS[0]);
+    gpu = gpu || gpuProcess(child.pid);
     if (!gpu) throw new Error('GPU process not found');
-    result.beforeModelsMiB = await settled(gpu);
-    result.outputs.A1 = await siteA.ask(pageA, PROMPTS[0]);
-    log(name, 'A answered');
+    log(name, one, 'answered');
     result.afterAMiB = await settled(gpu);
     result.nativeAfterA = await ask(false);
 
-    const pageB = await context.newPage(); watch('B', pageB);
+    pages[two] = await context.newPage(); watch(two, pages[two]);
     let peak = 0, sampling = true;
     const sampler = (async () => { while (sampling) { peak = Math.max(peak, footprintMiB(gpu)); await sleep(50); } })();
-    await siteB.load(pageB);
+    await sites[two].load(pages[two]);
+    result.outputs[`${two}1`] = await sites[two].ask(pages[two], PROMPTS[0]);
     sampling = false; await sampler;
     result.peakDuringBLoadMiB = peak;
-    result.outputs.B1 = await siteB.ask(pageB, PROMPTS[0]);
-    log(name, 'B answered');
+    log(name, two, 'answered');
     result.afterBMiB = await settled(gpu);
     result.nativeBeforeSharing = await ask(false);
 
@@ -169,18 +180,19 @@ async function arm(name) {
     }
     // A longer session after sharing: both sites keep answering.
     for (let i = 1; i < PROMPTS.length; i++) {
-      result.outputs[`A${i + 1}`] = await siteA.ask(pageA, PROMPTS[i]).catch((e) => `ERROR ${String(e).slice(0, 200)}`);
-      result.outputs[`B${i + 1}`] = await siteB.ask(pageB, PROMPTS[i]).catch((e) => `ERROR ${String(e).slice(0, 200)}`);
+      for (const k of [one, two]) result.outputs[`${k}${i + 1}`] = await sites[k].ask(pages[k], PROMPTS[i]).catch((e) => `ERROR ${String(e).slice(0, 200)}`);
       log(name, 'round', i + 1, 'done');
     }
     result.afterSessionMiB = await settled(gpu);
     result.nativeAfterSession = await ask(false);
 
-    await pageA.close();
+    await pages[one].close();
     await sleep(3000);
-    result.outputs.BafterAClosed = await siteB.ask(pageB, PROMPTS[0]).catch((e) => `ERROR ${String(e).slice(0, 200)}`);
+    result.outputs[`${two}afterFirstClosed`] = await sites[two].ask(pages[two], PROMPTS[0]).catch((e) => `ERROR ${String(e).slice(0, 200)}`);
     result.afterAClosedMiB = await settled(gpu);
     result.nativeAfterAClosed = await ask(false);
+    // Site A's reply text alone, without the timestamps and speeds around it.
+    result.siteAReplies = Object.keys(result.outputs).filter((k) => k[0] === 'A').sort().map((k) => (result.outputs[k].match(/Copy \| (.*?) \| Prefill:/) || [null, result.outputs[k]])[1]);
   } catch (error) {
     result.error = String(error).slice(0, 400);
   }
@@ -191,6 +203,14 @@ async function arm(name) {
   for (const line of stderr.split('\n')) {
     const m = line.match(/doe_shared_buffer_(write_refused|private_copy): (path=\S+ size=\d+)/);
     if (m) { const tally = m[1] === 'private_copy' ? copied : refused; tally[m[2]] = (tally[m[2]] || 0) + 1; }
+  }
+  const sizes = (pattern) => [...stderr.matchAll(pattern)].map((m) => Number(m[1]));
+  const first = sizes(/doe_shared_upload: first size=(\d+)/g), joined = sizes(/doe_shared_upload: joined size=(\d+)/g);
+  result.sharedUploads = { listed: Number((stderr.match(/doe_shared_upload: (\d+) hashes listed/) || [0, 0])[1]), first: first.length, joined: joined.length,
+    joinedMiB: Math.round(joined.reduce((a, b) => a + b, 0) / 1048576), listUnreadable: /doe_shared_upload: list not readable/.test(stderr) };
+  if (process.env.DOE_SHARED_UPLOAD_TRACE) { // Every large queue write Doe saw, for building the list.
+    result.uploadTrace = { whole: [...stderr.matchAll(/doe_shared_upload_trace: whole sha256=(\w+) size=(\d+)/g)].map((m) => [m[1], Number(m[2])]),
+      partial: [...stderr.matchAll(/doe_shared_upload_trace: partial (.*)/g)].map((m) => m[1]) };
   }
   result.sharedWritesRefused = refused;
   result.sharedWritesPrivateCopy = copied;

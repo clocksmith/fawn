@@ -101,6 +101,49 @@ doe_mtl_status doe_mtl_buffer_private_copy(doe_mtl_buffer *source, doe_mtl_buffe
     return doe_mtl_fail(DOE_MTL_OK, "buffer private copy", error);
 }
 
+void *doe_mtl_buffer_allocation_retain(doe_mtl_buffer *source) {
+    if (source == NULL || source->native == NULL || source->evict_requested || source->poisoned ||
+        !source->initialized || source->memory != DOE_MTL_SHARED) return NULL;
+    return source->context->native.retain(source->context->native.userdata, source->native);
+}
+
+void doe_mtl_allocation_release(doe_mtl_context *context, void *allocation) {
+    if (context != NULL && allocation != NULL) context->native.release(context->native.userdata, allocation);
+}
+
+const void *doe_mtl_allocation_contents(doe_mtl_context *context, void *allocation) {
+    if (context == NULL || allocation == NULL) return NULL;
+    return context->native.contents(context->native.userdata, allocation);
+}
+
+doe_mtl_status doe_mtl_buffer_from_allocation(doe_mtl_context *context, void *allocation, size_t size,
+    doe_mtl_buffer **out, doe_mtl_error *error) {
+    doe_mtl_buffer *buffer;
+    doe_mtl_status status;
+    if (context == NULL || allocation == NULL || out == NULL || size == 0)
+        return doe_mtl_fail(DOE_MTL_INVALID_ARGUMENT, "buffer from allocation", error);
+    buffer = calloc(1, sizeof(*buffer));
+    if (buffer == NULL)
+        return doe_mtl_fail(DOE_MTL_OUT_OF_MEMORY, "buffer from allocation", error);
+    status = doe_mtl_context_retain(context);
+    if (status != DOE_MTL_OK) {
+        free(buffer);
+        return doe_mtl_fail(status, "buffer from allocation context lease", error);
+    }
+    buffer->context = context;
+    buffer->references = 1;
+    buffer->size = size;
+    buffer->memory = DOE_MTL_SHARED;
+    buffer->initialized = true;
+    buffer->native = context->native.retain(context->native.userdata, allocation);
+    if (buffer->native == NULL) {
+        doe_mtl_buffer_release(buffer);
+        return doe_mtl_fail(DOE_MTL_NATIVE_FAILURE, "buffer from allocation retain", error);
+    }
+    *out = buffer;
+    return doe_mtl_fail(DOE_MTL_OK, "buffer from allocation", error);
+}
+
 doe_mtl_status doe_mtl_buffer_retain(doe_mtl_buffer *buffer) {
     if (buffer == NULL) return DOE_MTL_INVALID_ARGUMENT;
     if (buffer->references == UINT32_MAX) return DOE_MTL_RANGE;

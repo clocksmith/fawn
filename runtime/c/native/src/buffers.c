@@ -161,6 +161,7 @@ void wgpuBufferDestroy(WGPUBuffer handle)
     /* Metal frees the allocation now, or when the recording that owns it
      * retires; later recording and host access are rejected. */
     if (device->backend.kind == WGPUBackendType_Metal && payload->handle.metal) {
+        if (payload->shared_upload) native_shared_upload_leave(payload);
         native_progress_pending(device);
         if (doe_mtl_buffer_evict(payload->handle.metal) != DOE_MTL_OK) abort();
     } else if (device->backend.kind == WGPUBackendType_D3D12 && payload->handle.d3d12) {
@@ -351,7 +352,14 @@ void wgpuQueueWriteBuffer(WGPUQueue handle, WGPUBuffer buffer_handle,
          * be admitted by the same resource owner before any CPU write. */
         if (failure.status == NATIVE_OK)
             status = doe_resource_buffer_write_validate(buffer, device, offset, size);
-        if (failure.status == NATIVE_OK && status == DOE_RESOURCE_OK) {
+        uint8_t hash[32];
+        bool listed = false;
+        const bool sharable = failure.status == NATIVE_OK && status == DOE_RESOURCE_OK && bytes && !metal_in_flight &&
+            device->backend.upload_policy == DOE_NATIVE_UPLOAD_DEFAULT &&
+            native_shared_upload_candidate(buffer, payload, offset, size);
+        if (sharable && native_shared_upload_adopt(buffer, payload, bytes, size, hash, &listed)) {
+            /* The buffer now reads another upload of the same bytes. */
+        } else if (failure.status == NATIVE_OK && status == DOE_RESOURCE_OK) {
             if (device->backend.upload_policy == DOE_NATIVE_UPLOAD_STAGED_COPY && device->backend.kind == WGPUBackendType_Vulkan)
                 failure = staged_queue_write(payload, offset, bytes, size, true);
             else if (vulkan_in_flight) failure = staged_queue_write(payload, offset, bytes, size, false);
@@ -359,6 +367,7 @@ void wgpuQueueWriteBuffer(WGPUQueue handle, WGPUBuffer buffer_handle,
             else if (device->backend.upload_policy == DOE_NATIVE_UPLOAD_STAGED_COPY && device->backend.kind == WGPUBackendType_Metal)
                 failure = staged_metal_write(payload, offset, bytes, size);
             else failure = native_buffer_write(payload, offset, bytes, size);
+            if (listed && failure.status == NATIVE_OK) native_shared_upload_offer(buffer, payload, hash);
         }
     }
     native_unlock(device);

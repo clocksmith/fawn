@@ -50,7 +50,10 @@ native_failure native_buffer_create(native_buffer *buffer, uint64_t size, WGPUBu
 void native_buffer_close(native_buffer *buffer)
 {
     if (buffer->device->backend.kind == WGPUBackendType_Vulkan) doe_vk_buffer_release(buffer->handle.vulkan);
-    else if (buffer->device->backend.kind == WGPUBackendType_Metal) doe_mtl_buffer_release(buffer->handle.metal);
+    else if (buffer->device->backend.kind == WGPUBackendType_Metal) {
+        if (buffer->shared_upload) native_shared_upload_leave(buffer);
+        doe_mtl_buffer_release(buffer->handle.metal);
+    }
     else if (buffer->device->backend.kind == WGPUBackendType_D3D12) native_d3d12_buffer_close(buffer);
     buffer->handle = (native_buffer_handle){0};
 }

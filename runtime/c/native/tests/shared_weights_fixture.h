@@ -50,7 +50,7 @@ static uint64_t footprint(void)
     return info.phys_footprint;
 }
 
-static WGPUBuffer upload_weights(state *s, uint32_t *chunk)
+static inline WGPUBuffer upload_weights(state *s, uint32_t *chunk)
 {
     /* The usage a model runtime gives its weights. */
     WGPUBuffer weights = buffer(s, WEIGHT_BYTES,

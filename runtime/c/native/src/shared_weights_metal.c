@@ -23,12 +23,19 @@ static bool private_copy(doe_resource_buffer *buffer)
     native_buffer *payload = doe_resource_buffer_native(buffer);
     doe_mtl_buffer *copy = NULL;
     if (!payload || !payload->device || payload->device->backend.kind != WGPUBackendType_Metal ||
-        !payload->handle.metal || doe_mtl_buffer_private_copy(payload->handle.metal, &copy, NULL) != DOE_MTL_OK)
-        return false;
+        !payload->handle.metal) return false;
+    /* The only holder of a shared upload already has the allocation to itself. */
+    if (payload->shared_upload && native_shared_upload_leave(payload)) return true;
+    if (doe_mtl_buffer_private_copy(payload->handle.metal, &copy, NULL) != DOE_MTL_OK) return false;
     doe_mtl_buffer *shared = payload->handle.metal;
     payload->handle.metal = copy;
     doe_mtl_buffer_release(shared);
     return true;
+}
+
+void native_shared_weights_install_private_copy(void)
+{
+    doe_resource_set_private_copy(private_copy);
 }
 
 uint32_t doeNativeShareMetalBuffers(WGPUDevice source_handle, WGPUDevice destination_handle,
@@ -59,7 +66,8 @@ uint32_t doeNativeShareMetalBuffers(WGPUDevice source_handle, WGPUDevice destina
         doe_resource_buffer *buffer = (doe_resource_buffer *)sources[i];
         ready = buffer && doe_resource_buffer_device(buffer) == source &&
             doe_resource_buffer_sealable(buffer) && doe_resource_buffer_native(buffer) &&
-            ((native_buffer *)doe_resource_buffer_native(buffer))->handle.metal;
+            ((native_buffer *)doe_resource_buffer_native(buffer))->handle.metal &&
+            !((native_buffer *)doe_resource_buffer_native(buffer))->shared_upload;
         for (size_t j = 0; ready && j < i; j++) ready = sources[j] != sources[i];
     }
     for (size_t i = 0; ready && i < count; i++) {
@@ -111,7 +119,7 @@ static native_buffer *metal_payload(native_device *device, WGPUBuffer handle)
     if (!buffer || doe_resource_buffer_device(buffer) != device || !doe_resource_buffer_sealable(buffer))
         return NULL;
     native_buffer *payload = doe_resource_buffer_native(buffer);
-    return payload && payload->handle.metal ? payload : NULL;
+    return payload && payload->handle.metal && !payload->shared_upload ? payload : NULL;
 }
 
 uint32_t doeNativeAdoptSharedMetalBuffers(WGPUDevice source_handle, WGPUDevice destination_handle,

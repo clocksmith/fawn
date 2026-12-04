@@ -111,6 +111,15 @@ doe_mtl_status doe_mtl_buffer_alias(doe_mtl_context *context, doe_mtl_buffer *so
  * directly, so commands still reading source do not block the copy. */
 doe_mtl_status doe_mtl_buffer_private_copy(doe_mtl_buffer *source, doe_mtl_buffer **out,
     doe_mtl_error *error);
+/* A buffer's Shared allocation held outside any buffer object, so it outlives
+ * the buffer and its context. NULL unless source is live and initialized. Any
+ * context on the same Metal device may read it, wrap it and release it; nobody
+ * may write it. */
+void *doe_mtl_buffer_allocation_retain(doe_mtl_buffer *source);
+void doe_mtl_allocation_release(doe_mtl_context *context, void *allocation);
+const void *doe_mtl_allocation_contents(doe_mtl_context *context, void *allocation);
+doe_mtl_status doe_mtl_buffer_from_allocation(doe_mtl_context *context, void *allocation, size_t size,
+    doe_mtl_buffer **out, doe_mtl_error *error);
 /* Where Metal has MTLResidencySet (macOS 15+), puts the live allocations of
  * buffers into the queue's residency set and commits it once, wiring their
  * memory now rather than in the host writes that fill them or the first

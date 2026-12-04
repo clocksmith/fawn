@@ -171,6 +171,17 @@ DOE_NATIVE_EXTENSION uint32_t doeNativeAdoptSharedMetalBuffers(WGPUDevice source
 /* Identity of a Metal buffer's native allocation, or 0. Equal values mean one
  * allocation; the value is not a handle and must not be dereferenced. */
 DOE_NATIVE_EXTENSION uintptr_t doeNativeMetalBufferAllocation(WGPUBuffer buffer);
+/* Opt in to shared uploads: sha256 holds count 32-byte SHA-256 hashes. From
+ * then on a queue write that fills a whole Metal buffer of at least 64 KiB
+ * with listed bytes shares one allocation with every other buffer, on any
+ * device of the same GPU, that uploaded the same bytes; a later uploader's own
+ * allocation is released unwritten. Sharers are sealed as with
+ * doeNativeShareMetalBuffers, and a later write gives the writer a private
+ * copy. count 0 stops new sharing. The environment variable
+ * DOE_SHARED_UPLOAD_LIST may name a file of hex hashes instead. */
+DOE_NATIVE_EXTENSION void doeNativeShareListedUploads(const uint8_t *sha256, size_t count);
+/* Buffers that became the shared allocation, later buffers that joined one, and their bytes. */
+DOE_NATIVE_EXTENSION void doeNativeSharedUploadCounts(uint64_t *offered, uint64_t *adopted, uint64_t *adopted_bytes);
 #ifdef __cplusplus
 }
 #endif
