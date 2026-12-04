@@ -1,0 +1,6 @@
+Selected adapter backend Metal, type 2: Apple M3
+Selected adapter backend Metal, type 2: Apple M3
+weights 96.0 MiB
+footprint MiB: base 4.0, device A loaded 108.0, device B loaded its own copy 204.1, B adopted A's allocation 112.3, A destroyed and B still computing 153.0, last owner released 56.8
+second copy cost 96.0 MiB, returned by adopting 91.8 MiB
+metal adopt shared weights: second copy returned in place, earlier bind groups still correct, different bytes refused, writes refused, survives device loss

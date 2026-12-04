@@ -158,6 +158,16 @@ DOE_NATIVE_EXTENSION uint32_t doeNativeSnapshotRestoreMetalBuffers(WGPUDevice de
  * independently; the allocation lives until the last one does. */
 DOE_NATIVE_EXTENSION uint32_t doeNativeShareMetalBuffers(WGPUDevice source, WGPUDevice destination,
     size_t count, const WGPUBuffer *sources, WGPUBuffer *shared);
+/* Gives up each destination's own allocation for the matching source's, in
+ * place: the destination handle, and every bind group already made from it,
+ * now reads the source's allocation. Both devices must be Metal, distinct and
+ * settled. Each pair must be sealable, unsealed on the destination side, equal
+ * in size, on different allocations and byte-for-byte identical; otherwise
+ * nothing changes and 0 is returned. On success both sides are sealed as with
+ * doeNativeShareMetalBuffers and each destination's former allocation is
+ * released. */
+DOE_NATIVE_EXTENSION uint32_t doeNativeAdoptSharedMetalBuffers(WGPUDevice source, WGPUDevice destination,
+    size_t count, const WGPUBuffer *sources, const WGPUBuffer *destinations);
 /* Identity of a Metal buffer's native allocation, or 0. Equal values mean one
  * allocation; the value is not a handle and must not be dereferenced. */
 DOE_NATIVE_EXTENSION uintptr_t doeNativeMetalBufferAllocation(WGPUBuffer buffer);
