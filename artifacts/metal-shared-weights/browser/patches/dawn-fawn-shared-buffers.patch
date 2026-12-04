@@ -1,0 +1,342 @@
+diff --git a/generator/templates/dawn/wire/server/ServerBase.h b/generator/templates/dawn/wire/server/ServerBase.h
+index d895b3c..df65796 100644
+--- a/generator/templates/dawn/wire/server/ServerBase.h
++++ b/generator/templates/dawn/wire/server/ServerBase.h
+@@ -114,6 +114,9 @@ namespace dawn::wire::server {
+         std::vector<WGPUDevice> GetAllDeviceHandles() const {
+             return std::get<KnownObjects<WGPUDevice>>(mKnown).GetAllHandles();
+         }
++        std::vector<WGPUBuffer> GetAllBufferHandles() const {
++            return std::get<KnownObjects<WGPUBuffer>>(mKnown).GetAllHandles();
++        }
+         std::vector<WGPUInstance> GetAllInstanceHandles() const {
+             return std::get<KnownObjects<WGPUInstance>>(mKnown).GetAllHandles();
+         }
+diff --git a/include/dawn/native/DawnNative.h b/include/dawn/native/DawnNative.h
+index 497e0a3..5a764ea 100644
+--- a/include/dawn/native/DawnNative.h
++++ b/include/dawn/native/DawnNative.h
+@@ -307,6 +307,23 @@ DAWN_NATIVE_EXPORT bool FawnOwnsBatchResource(WGPUDevice device, WGPURenderBundl
+ 
+ DAWN_NATIVE_EXPORT uint64_t GetAllocatedSizeForTesting(WGPUBuffer buffer);
+ 
++// Fawn shared read-only buffers, on the external-runtime WebGPU backend only.
++// A buffer is sharable when it is a live, unmapped storage buffer that is
++// neither mappable nor a query-resolve target, and the runtime offers sharing.
++struct FawnSharableBuffer {
++    WGPUDevice device = nullptr;
++    uint64_t size = 0;
++    // Identity of the runtime's native allocation. Equal values mean one allocation.
++    uintptr_t allocation = 0;
++};
++// False, leaving `out` untouched, when `buffer` is not sharable.
++DAWN_NATIVE_EXPORT bool FawnDescribeSharableBuffer(WGPUBuffer buffer, FawnSharableBuffer* out);
++// Makes `destination` read `source`'s native allocation in place, releasing its
++// own, when the two belong to different devices and hold identical bytes. Both
++// then refuse writes in the runtime. A refusal changes nothing. Call on the
++// thread that owns both devices, with neither device's work in progress.
++DAWN_NATIVE_EXPORT bool FawnAdoptSharedBuffer(WGPUBuffer source, WGPUBuffer destination);
++
+ DAWN_NATIVE_EXPORT std::vector<const ToggleInfo*> AllToggleInfos();
+ 
+ // Used to query the details of an feature. Return nullptr if featureName is not a valid
+diff --git a/include/dawn/wire/WireServer.h b/include/dawn/wire/WireServer.h
+index db86bad..432bb53 100644
+--- a/include/dawn/wire/WireServer.h
++++ b/include/dawn/wire/WireServer.h
+@@ -32,6 +32,7 @@
+ #include <limits>
+ #include <memory>
+ #include <span>
++#include <vector>
+ 
+ #include "dawn/wire/Wire.h"
+ 
+@@ -89,6 +90,11 @@ class DAWN_WIRE_EXPORT WireServer : public CommandHandler {
+     // them periodically to ensure progress on asynchronous work is made.
+     bool IsDeviceKnown(WGPUDevice device) const;
+ 
++    // Fawn: the native buffers this wire currently holds for its client, so the
++    // embedder can look for identical read-only buffers across clients. The
++    // handles are borrowed and valid only until the wire next handles commands.
++    std::vector<WGPUBuffer> FawnLiveBuffers() const;
++
+     server::Server* GetImplForTesting();
+ 
+   private:
+diff --git a/src/dawn/native/DawnNative.cpp b/src/dawn/native/DawnNative.cpp
+index 7ed5a6d..b5cfa9c 100644
+--- a/src/dawn/native/DawnNative.cpp
++++ b/src/dawn/native/DawnNative.cpp
+@@ -45,6 +45,11 @@
+ #include "src/utils/log.h"
+ #include "tint/tint.h"
+ 
++#if defined(DAWN_ENABLE_BACKEND_WEBGPU)
++#include "src/dawn/native/webgpu/BufferWGPU.h"
++#include "src/dawn/native/webgpu/DeviceWGPU.h"
++#endif
++
+ // Contains the entry-points into dawn_native
+ 
+ #if defined(DAWN_ENABLE_BACKEND_WEBGPU)
+@@ -340,6 +345,49 @@ uint64_t GetAllocatedSizeForTesting(WGPUBuffer buffer) {
+     return FromAPI(buffer)->GetAllocatedSize();
+ }
+ 
++#if defined(DAWN_ENABLE_BACKEND_WEBGPU)
++namespace {
++webgpu::Buffer* FawnExternalRuntimeBuffer(WGPUBuffer handle) {
++    BufferBase* buffer = FromAPI(handle);
++    if (!buffer || buffer->IsError() ||
++        buffer->GetDevice()->GetPhysicalDevice()->GetBackendType() != wgpu::BackendType::WebGPU) {
++        return nullptr;
++    }
++    return webgpu::ToBackend(buffer);
++}
++}  // namespace
++#endif
++
++bool FawnDescribeSharableBuffer(WGPUBuffer handle, FawnSharableBuffer* out) {
++#if defined(DAWN_ENABLE_BACKEND_WEBGPU)
++    webgpu::Buffer* buffer = FawnExternalRuntimeBuffer(handle);
++    const uintptr_t allocation = buffer && out ? buffer->SharableAllocation() : 0;
++    if (!allocation) {
++        return false;
++    }
++    out->device = ToAPI(buffer->GetDevice());
++    out->size = buffer->GetSize();
++    out->allocation = allocation;
++    return true;
++#else
++    (void)handle;
++    (void)out;
++    return false;
++#endif
++}
++
++bool FawnAdoptSharedBuffer(WGPUBuffer source, WGPUBuffer destination) {
++#if defined(DAWN_ENABLE_BACKEND_WEBGPU)
++    webgpu::Buffer* from = FawnExternalRuntimeBuffer(source);
++    webgpu::Buffer* to = FawnExternalRuntimeBuffer(destination);
++    return from && to && webgpu::Buffer::AdoptSharedAllocation(from, to);
++#else
++    (void)source;
++    (void)destination;
++    return false;
++#endif
++}
++
+ std::vector<const ToggleInfo*> AllToggleInfos() {
+     return TogglesInfo::AllToggleInfos();
+ }
+diff --git a/src/dawn/native/webgpu/BackendWGPU.cpp b/src/dawn/native/webgpu/BackendWGPU.cpp
+index e0950a2..f531457 100644
+--- a/src/dawn/native/webgpu/BackendWGPU.cpp
++++ b/src/dawn/native/webgpu/BackendWGPU.cpp
+@@ -125,6 +125,15 @@ bool Backend::LoadDoeWireProcTable() {
+         mExternalPipelineBlobProc = nullptr;
+         mExternalPipelineCacheInfoProc = nullptr;
+     }
++    // Optional: a provider without both leaves buffer sharing unavailable.
++    mExternalAdoptSharedBuffersProc = reinterpret_cast<AdoptSharedMetalBuffersProc>(
++        mExternalRuntimeLib.GetProc("doeNativeAdoptSharedMetalBuffers", &error));
++    mExternalBufferAllocationProc = reinterpret_cast<MetalBufferAllocationProc>(
++        mExternalRuntimeLib.GetProc("doeNativeMetalBufferAllocation", &error));
++    if (!mExternalAdoptSharedBuffersProc || !mExternalBufferAllocationProc) {
++        mExternalAdoptSharedBuffersProc = nullptr;
++        mExternalBufferAllocationProc = nullptr;
++    }
+     auto lookup = reinterpret_cast<WGPUProcGetProcAddress>(
+         mExternalRuntimeLib.GetProc("wgpuGetProcAddress", &error));
+     if (!lookup) {
+@@ -742,6 +751,14 @@ PipelineCacheInfoProc Backend::GetExternalPipelineCacheInfoProc() const {
+     return mExternalPipelineCacheInfoProc;
+ }
+ 
++AdoptSharedMetalBuffersProc Backend::GetExternalAdoptSharedBuffersProc() const {
++    return mExternalAdoptSharedBuffersProc;
++}
++
++MetalBufferAllocationProc Backend::GetExternalBufferAllocationProc() const {
++    return mExternalBufferAllocationProc;
++}
++
+ BackendConnection* Connect(InstanceBase* instance) {
+     return new Backend(instance, wgpu::BackendType::WebGPU);
+ }
+diff --git a/src/dawn/native/webgpu/BackendWGPU.h b/src/dawn/native/webgpu/BackendWGPU.h
+index 36cd0fe..5dbe88e 100644
+--- a/src/dawn/native/webgpu/BackendWGPU.h
++++ b/src/dawn/native/webgpu/BackendWGPU.h
+@@ -55,6 +55,9 @@ class Backend : public BackendConnection {
+     DisablePersistentCacheProc GetExternalCacheDisableProc() const;
+     ConfigurePipelineBlobStoreProc GetExternalPipelineBlobProc() const;
+     PipelineCacheInfoProc GetExternalPipelineCacheInfoProc() const;
++    // Null unless the provider offers shared read-only buffers.
++    AdoptSharedMetalBuffersProc GetExternalAdoptSharedBuffersProc() const;
++    MetalBufferAllocationProc GetExternalBufferAllocationProc() const;
+ 
+   private:
+     bool LoadDoeWireProcTable();
+@@ -62,6 +65,8 @@ class Backend : public BackendConnection {
+     DisablePersistentCacheProc mExternalCacheDisableProc = nullptr;
+     ConfigurePipelineBlobStoreProc mExternalPipelineBlobProc = nullptr;
+     PipelineCacheInfoProc mExternalPipelineCacheInfoProc = nullptr;
++    AdoptSharedMetalBuffersProc mExternalAdoptSharedBuffersProc = nullptr;
++    MetalBufferAllocationProc mExternalBufferAllocationProc = nullptr;
+     // The dawn proc table used as the underlying backend. It can be specified when creating the
+     // backend. This is different from the static global gProcTable.
+     DawnProcTable mDawnProcs;
+diff --git a/src/dawn/native/webgpu/BufferWGPU.cpp b/src/dawn/native/webgpu/BufferWGPU.cpp
+index 6f4db44..da92e93 100644
+--- a/src/dawn/native/webgpu/BufferWGPU.cpp
++++ b/src/dawn/native/webgpu/BufferWGPU.cpp
+@@ -34,7 +34,9 @@
+ #include "src/dawn/common/StringViewUtils.h"
+ #include "src/dawn/native/Buffer.h"
+ #include "src/dawn/native/webgpu/CaptureContext.h"
++#include "src/dawn/native/webgpu/BackendWGPU.h"
+ #include "src/dawn/native/webgpu/DeviceWGPU.h"
++#include "src/dawn/native/webgpu/PhysicalDeviceWGPU.h"
+ #include "src/dawn/native/webgpu/QueueWGPU.h"
+ #include "src/dawn/native/webgpu/Serialization.h"
+ #include "src/utils/compiler.h"
+@@ -325,4 +327,58 @@ MaybeError Buffer::AddContentToCapture(CaptureContext& captureContext) {
+     return {};
+ }
+ 
++bool Buffer::IsSharable() const {
++    constexpr wgpu::BufferUsage kNeverShared = wgpu::BufferUsage::MapRead |
++                                               wgpu::BufferUsage::MapWrite |
++                                               wgpu::BufferUsage::QueryResolve;
++    return !IsError() && mInnerHandle != nullptr && GetState() == BufferState::Unmapped &&
++           GetDevice()->GetState() == DeviceBase::State::Alive && GetSize() != 0 &&
++           (GetUsage() & wgpu::BufferUsage::Storage) && !(GetUsage() & kNeverShared);
++}
++
++uintptr_t Buffer::SharableAllocation() {
++    auto guard = GetDevice()->GetGuard();
++    if (!IsSharable()) {
++        return 0;
++    }
++    auto allocation = ToBackend(GetDevice()->GetPhysicalDevice())
++                          ->GetBackend()
++                          ->GetExternalBufferAllocationProc();
++    return allocation ? allocation(mInnerHandle) : 0;
++}
++
++// static
++bool Buffer::AdoptSharedAllocation(Buffer* source, Buffer* destination) {
++    Device* sourceDevice = ToBackend(source->GetDevice());
++    Device* destinationDevice = ToBackend(destination->GetDevice());
++    if (sourceDevice == destinationDevice || source->GetSize() != destination->GetSize()) {
++        return false;
++    }
++    // The provider refuses a device with unfinished work, so hand it everything
++    // each outer queue still holds. One device guard at a time: the provider
++    // takes its own locks on both devices.
++    for (Buffer* buffer : {source, destination}) {
++        DeviceBase* device = buffer->GetDevice();
++        auto guard = device->GetGuard();
++        if (!buffer->IsSharable()) {
++            return false;
++        }
++        QueueBase* queue = device->GetQueue();
++        queue->ForceEventualFlushOfCommands();
++        if (device->ConsumedError(queue->SubmitPendingCommands())) {
++            return false;
++        }
++    }
++    auto adopt = ToBackend(destinationDevice->GetPhysicalDevice())
++                     ->GetBackend()
++                     ->GetExternalAdoptSharedBuffersProc();
++    if (!adopt) {
++        return false;
++    }
++    WGPUBuffer innerSource = source->mInnerHandle;
++    WGPUBuffer innerDestination = destination->mInnerHandle;
++    return adopt(sourceDevice->GetInnerHandle(), destinationDevice->GetInnerHandle(), 1,
++                 &innerSource, &innerDestination) == 1;
++}
++
+ }  // namespace dawn::native::webgpu
+diff --git a/src/dawn/native/webgpu/BufferWGPU.h b/src/dawn/native/webgpu/BufferWGPU.h
+index 0ecb811..520af4c 100644
+--- a/src/dawn/native/webgpu/BufferWGPU.h
++++ b/src/dawn/native/webgpu/BufferWGPU.h
+@@ -43,6 +43,18 @@ class Buffer final : public BufferBase, public RecordableObject, public ObjectWG
+                                              const UnpackedPtr<BufferDescriptor>& descriptor);
+     Buffer(Device* device, const UnpackedPtr<BufferDescriptor>& descriptor, WGPUBuffer innerBuffer);
+ 
++    // Fawn shared read-only buffers. Both are refused, changing nothing, unless
++    // the provider offers them and the buffer is a live, unmapped storage
++    // buffer that is neither mappable nor a query-resolve target.
++    //
++    // The identity of the provider allocation behind this buffer, or 0.
++    uintptr_t SharableAllocation();
++    // Makes `destination` read `source`'s provider allocation in place and
++    // releases its own. The two must belong to different devices and hold the
++    // same bytes; both become read-only in the provider. The caller holds no
++    // device guard and calls from the thread that owns both devices.
++    static bool AdoptSharedAllocation(Buffer* source, Buffer* destination);
++
+     MaybeError AddReferenced(CaptureContext& captureContext) override;
+     MaybeError CaptureCreationParameters(CaptureContext& context) override;
+     MaybeError CaptureContentIfNeeded(CaptureContext& context,
+@@ -60,6 +72,7 @@ class Buffer final : public BufferBase, public RecordableObject, public ObjectWG
+     void SetLabelImpl() override;
+ 
+     MaybeError AddContentToCapture(CaptureContext& captureContext);
++    bool IsSharable() const;
+ 
+     RawSpan<std::byte> mMappedData;
+     size_t mMappedDataOffsetInBuffer = 0u;
+diff --git a/src/dawn/native/webgpu/InnerRuntimeDescriptor.h b/src/dawn/native/webgpu/InnerRuntimeDescriptor.h
+index 4d17de5..9a556e5 100644
+--- a/src/dawn/native/webgpu/InnerRuntimeDescriptor.h
++++ b/src/dawn/native/webgpu/InnerRuntimeDescriptor.h
+@@ -127,6 +127,16 @@ inline std::span<const WGPUFeatureName> InnerRuntimeRequiredFeatures(
+ // This is a private provider requirement, not a WebGPU procedure or capability.
+ using DisablePersistentCacheProc = WGPUStatus (*)(WGPUDevice);
+ 
++// Optional provider procedures (doe_native_snapshot.h) for one read-only native
++// allocation behind identical buffers of two devices. Arguments are the
++// provider's own device and buffer handles.
++using AdoptSharedMetalBuffersProc = uint32_t (*)(WGPUDevice source,
++                                                 WGPUDevice destination,
++                                                 size_t count,
++                                                 const WGPUBuffer* sources,
++                                                 const WGPUBuffer* destinations);
++using MetalBufferAllocationProc = uintptr_t (*)(WGPUBuffer);
++
+ // The provider's pipeline blob store and cache counters, declared once by the
+ // provider (doe_native_pipeline_cache.h, staged into doe/ by Fawn's runtime patch
+ // script). The outer device's blob cache owns persistence, so the browser
+diff --git a/src/dawn/wire/WireServer.cpp b/src/dawn/wire/WireServer.cpp
+index 1f341a2..4df151f 100644
+--- a/src/dawn/wire/WireServer.cpp
++++ b/src/dawn/wire/WireServer.cpp
+@@ -75,6 +75,10 @@ bool WireServer::IsDeviceKnown(WGPUDevice device) const {
+     return mImpl->IsDeviceKnown(device);
+ }
+ 
++std::vector<WGPUBuffer> WireServer::FawnLiveBuffers() const {
++    return mImpl->GetAllBufferHandles();
++}
++
+ server::Server* WireServer::GetImplForTesting() {
+     return mImpl.get();
+ }
+diff --git a/src/dawn/wire/server/Server.h b/src/dawn/wire/server/Server.h
+index 83a255c..54d1a97 100644
+--- a/src/dawn/wire/server/Server.h
++++ b/src/dawn/wire/server/Server.h
+@@ -211,6 +211,7 @@ class Server : public ServerBase {
+ 
+     WGPUDevice GetDevice(uint32_t id, uint32_t generation);
+     using ServerBase::IsDeviceKnown;
++    using ServerBase::GetAllBufferHandles;
+ 
+     // Flushes the command serialized from server->client if spontaneous callbacks are enabled.
+     void Flush();

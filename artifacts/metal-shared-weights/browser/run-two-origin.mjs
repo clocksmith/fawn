@@ -56,17 +56,19 @@ async function settled(pid) { // Metal frees asynchronously; wait for three read
   return readings.at(-1);
 }
 
-async function launch(name) {
+async function launch(name, spec = {}) {
   const profile = path.join(SCRATCH, `profile-${name}`);
   fs.rmSync(profile, { recursive: true, force: true });
   fs.mkdirSync(profile, { recursive: true });
-  const child = spawn(CHROME, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
+  const child = spawn(spec.binary || CHROME, [...(spec.args || ['--headless=new']), '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--disable-background-networking', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const stderr = [];
   const endpoint = await new Promise((resolve, reject) => {
     let buffered = '';
     const timer = setTimeout(() => reject(new Error('browser did not report a debugging endpoint')), 30000);
     child.stderr.on('data', (chunk) => {
       buffered += chunk;
+      stderr.push(String(chunk));
       const match = buffered.match(/DevTools listening on (ws:\/\/\S+)/);
       if (match) { clearTimeout(timer); resolve(match[1]); }
     });
@@ -74,12 +76,12 @@ async function launch(name) {
   const browser = await chromium.connectOverCDP(endpoint);
   const version = browser.version();
   const close = async () => { await browser.close().catch(() => {}); child.kill('SIGTERM'); await sleep(500); fs.rmSync(profile, { recursive: true, force: true }); };
-  return { browser, context: browser.contexts()[0], pid: child.pid, version, close };
+  return { browser, context: browser.contexts()[0], pid: child.pid, version, close, stderr: () => stderr.join('') };
 }
 
 // ending: 'destroy-device' calls device.destroy() from A; 'close-tab' closes A's tab the ordinary way.
-async function arm(name, urlA, urlB, note, ending) {
-  const run = await launch(name);
+async function arm(name, urlA, urlB, note, ending, spec = {}) {
+  const run = await launch(name, spec);
   const result = { name, note, ending, browser: run.version, urlA, urlB };
   try {
     const pageA = await run.context.newPage();
@@ -120,6 +122,28 @@ async function arm(name, urlA, urlB, note, ending) {
     result.loadBMs = marks.sessionOpen !== undefined ? Math.round(marks.sessionOpen - marks.start) : null;
     result.afterBMiB = await settled(gpu);
 
+    if (spec.fawn) {
+      // Browser-side only: neither page is told. Counts the native allocations behind
+      // the weight-sized buffers, then (sharing on) asks Fawn to pair identical ones.
+      const cdp = await run.browser.newBrowserCDPSession();
+      const ask = (share) => cdp.send('Browser.fawnShareIdenticalBuffers', { minBytes: MIB << 20, share })
+        .catch((error) => ({ ok: false, message: String(error?.message || error) }));
+      result.nativeBeforeSharing = await ask(false);
+      if (spec.share) {
+        // The runtime refuses a device with unfinished work, so allow a few tries.
+        for (let tries = 0; tries < 5; tries++) {
+          result.sharing = await ask(true);
+          if (result.sharing.adopted > 0) break;
+          await sleep(500);
+        }
+        result.afterSharingMiB = await settled(gpu);
+        result.returnedBySharingMiB = result.afterBMiB - result.afterSharingMiB;
+      }
+      result.nativeAfter = await ask(false);
+      result.runtimeAbiMismatchLogged = /runtime_abi_(mismatch|unverifiable)/.test(run.stderr());
+      spec.count = ask;
+    }
+
     result.stepsA = await pageA.evaluate((n) => window.fixture.step(n), STEPS);
     result.stepsB = await pageB.evaluate((n) => window.fixture.step(n), STEPS);
     if (ending === 'close-tab') {
@@ -132,6 +156,7 @@ async function arm(name, urlA, urlB, note, ending) {
       result.stepsBAfterADestroyed = await pageB.evaluate((n) => window.fixture.step(n), STEPS);
       result.afterADestroyedMiB = await settled(gpu);
     }
+    if (spec.count) result.nativeAfterAGone = await spec.count(false);
     result.addedByBMiB = result.afterBMiB - result.afterBOpenedNotLoadedMiB;
     result.addedByOpeningBMiB = result.afterBOpenedNotLoadedMiB - result.afterAMiB;
     result.peakAboveSettledMiB = result.peakDuringBLoadMiB - result.afterBMiB;
@@ -148,25 +173,54 @@ const { server, port } = await serve();
 const query = (seed, extra = '') => `index.html?mib=${MIB}&seed=${seed}${extra}`;
 const arms = [];
 const REPEATS = Number(process.env.REPEATS || 3);
+const urls = {
+  twoOrigins: [`http://127.0.0.1:${port}/${query(0x1234567)}`, `http://localhost:${port}/${query(0x89abcdef)}`],
+  sharedWorker: [`http://127.0.0.1:${port}/${query(0x1234567, '&mode=shared-worker')}`, `http://127.0.0.1:${port}/${query(0x89abcdef, '&mode=shared-worker')}`],
+};
+// Fawn arms run when FAWN_BINARY names a Fawn Chromium build and FAWN_DOE_LIB its Doe library.
+// Sharing off and on use the same binary, library and switches; only the browser-side call differs.
+const FAWN_BINARY = process.env.FAWN_BINARY;
+const FAWN_DOE_LIB = process.env.FAWN_DOE_LIB;
+const fawnArgs = (runtime) => [...(process.env.FAWN_HEADLESS === '0' ? [] : ['--headless=new']), `--use-webgpu-runtime=${runtime}`,
+  ...(runtime === 'doe' ? [`--doe-webgpu-library-path=${FAWN_DOE_LIB}`] : []), '--enable-unsafe-webgpu', '--enable-logging=stderr'];
 for (let repeat = 0; repeat < REPEATS; repeat++) {
   for (const ending of ['destroy-device', 'close-tab']) {
-    // 127.0.0.1 and localhost are different origins and different sites served by one server.
-    arms.push(await arm('stock-two-origins', `http://127.0.0.1:${port}/${query(0x1234567)}`, `http://localhost:${port}/${query(0x89abcdef)}`,
-      'stock Chrome, two origins, one device each', ending));
-    arms.push(await arm('stock-shared-worker', `http://127.0.0.1:${port}/${query(0x1234567, '&mode=shared-worker')}`, `http://127.0.0.1:${port}/${query(0x89abcdef, '&mode=shared-worker')}`,
-      'stock Chrome, one origin, both tabs use one shared worker holding one device and one copy', ending));
+    if (process.env.SKIP_STOCK !== '1') {
+      // 127.0.0.1 and localhost are different origins and different sites served by one server.
+      arms.push(await arm('stock-two-origins', ...urls.twoOrigins, 'stock Chrome, two origins, one device each', ending));
+      arms.push(await arm('stock-shared-worker', ...urls.sharedWorker,
+        'stock Chrome, one origin, both tabs use one shared worker holding one device and one copy', ending));
+    }
+    if (FAWN_BINARY && FAWN_DOE_LIB) {
+      arms.push(await arm('fawn-doe-sharing-off', ...urls.twoOrigins, 'Fawn on Doe, two origins, one device each, nothing shared', ending,
+        { binary: FAWN_BINARY, args: fawnArgs('doe'), fawn: true, share: false }));
+      arms.push(await arm('fawn-doe-sharing-on', ...urls.twoOrigins, 'Fawn on Doe, two origins, one device each, identical buffers shared by the browser', ending,
+        { binary: FAWN_BINARY, args: fawnArgs('doe'), fawn: true, share: true }));
+      arms.push(await arm('fawn-dawn-two-origins', ...urls.twoOrigins, 'the same Fawn binary on Dawn; the sharing call is expected to find nothing', ending,
+        { binary: FAWN_BINARY, args: fawnArgs('dawn'), fawn: true, share: true }));
+    }
   }
 }
 server.close();
 
 const report = { schema: 'fawn.shared-weights-browser-fixture/v1', timestamp: new Date().toISOString(), weightMiB: MIB, stepsPerPhase: STEPS,
   measure: 'GPU process footprint (macOS footprint tool), MiB', arms,
-  notRun: [
-    { name: 'fawn-doe-sharing-off', reason: 'needs the Fawn Chromium build', expect: 'two native weight allocations; B continues after A is destroyed' },
-    { name: 'fawn-doe-sharing-on', reason: 'needs the browser-side share call in the Fawn Chromium build',
+  notRun: FAWN_BINARY && FAWN_DOE_LIB ? [] : [
+    { name: 'fawn-doe-sharing-off', reason: 'needs a Fawn Chromium build with patches/*-fawn-shared-buffers.patch', expect: 'two native weight allocations; B continues after A is destroyed' },
+    { name: 'fawn-doe-sharing-on', reason: 'needs a Fawn Chromium build with patches/*-fawn-shared-buffers.patch',
       expect: 'one native weight allocation on the same build as sharing-off; B keeps matching the reference on its original device after A is destroyed' },
-    { name: 'fawn-dawn-two-origins', reason: 'needs the Fawn Chromium build' }] };
+    { name: 'fawn-dawn-two-origins', reason: 'needs the same Fawn Chromium build' }] };
+// The bar for the sharing-on arm, stated where the numbers are.
+for (const a of arms) {
+  if (a.name !== 'fawn-doe-sharing-on' || a.error) continue;
+  const bAfter = a.stepsBAfterADestroyed ?? a.stepsBAfterAClosed;
+  a.verdict = { twoAllocationsBefore: a.nativeBeforeSharing?.allocations === 2, oneAllocationAfter: a.nativeAfter?.allocations === 1,
+    bothCorrectAfterSharing: a.stepsA?.ok === true && a.stepsB?.ok === true, bCorrectAfterAGone: bAfter?.ok === true,
+    oneAllocationAfterAGone: a.nativeAfterAGone?.allocations === 1, noAbiMismatchLogged: a.runtimeAbiMismatchLogged === false };
+  a.pass = Object.values(a.verdict).every(Boolean);
+}
 const out = process.argv[2] || path.join(here, 'stock-arms-receipt.json');
 fs.writeFileSync(out, JSON.stringify(report, null, 1));
 for (const a of arms) console.log(a.name, a.ending, a.error ? `ERROR ${a.error}` : JSON.stringify({ afterA: a.afterAMiB, bOpen: a.afterBOpenedNotLoadedMiB, peak: a.peak?.mib, afterB: a.afterBMiB,
-  addedByB: a.addedByBMiB, A: a.stepsA?.ok, B: a.stepsB?.ok, BafterA: a.stepsBAfterADestroyed ?? a.stepsBAfterAClosed, afterAGone: a.afterADestroyedMiB ?? a.afterAClosedMiB }));
+  addedByB: a.addedByBMiB, before: a.nativeBeforeSharing, sharing: a.sharing, afterSharingMiB: a.afterSharingMiB, after: a.nativeAfter, A: a.stepsA?.ok, B: a.stepsB?.ok,
+  BafterA: a.stepsBAfterADestroyed ?? a.stepsBAfterAClosed, afterAGone: a.afterADestroyedMiB ?? a.afterAClosedMiB, nativeAfterAGone: a.nativeAfterAGone, pass: a.pass }));
