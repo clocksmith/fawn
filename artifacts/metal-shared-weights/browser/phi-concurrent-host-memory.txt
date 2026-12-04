@@ -1,0 +1,10 @@
+20:19:11 idle check stock-chrome: level=1 free=41% swap=495MiB (60s change 0) load1=1 other=none
+20:19:11 start stock-chrome baseSwap=495MiB
+20:25:30 end stock-chrome exit=0 minFree=5% maxSwap=5581MiB (start 495)
+20:26:30 idle check doe-sharing-off: level=1 free=55% swap=4788MiB (60s change -72) load1=2 other=none
+20:26:30 start doe-sharing-off baseSwap=4788MiB
+20:40:46 end doe-sharing-off exit=0 minFree=4% maxSwap=6714MiB (start 4788)
+20:41:46 idle check doe-upload-sharing: level=1 free=51% swap=3747MiB (60s change -376) load1=5 other=none
+20:42:46 idle check doe-upload-sharing: level=1 free=56% swap=3547MiB (60s change -200) load1=4 other=none
+20:42:46 start doe-upload-sharing baseSwap=3547MiB
+20:56:23 end doe-upload-sharing exit=0 minFree=8% maxSwap=5955MiB (start 3547)

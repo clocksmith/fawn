@@ -82,9 +82,38 @@ with sharing at upload (`ARMS=stock-chrome,doe-sharing-off,doe-upload-sharing`).
   as a finished reply. The harness now waits for reply text.
 - Both sites fit in stock Chrome on this Mac, so this is "the same two apps
   in about 2.1 GiB less memory", not "two apps fit where only one did".
-- The answers were sequential. `CONCURRENT_PROMPT` sends one prompt to both
-  sites at once and counts the half-second intervals in which both pages'
-  text grew; no receipt for that run is recorded here yet.
+- The answers above were sequential.
+
+### Both sites generating at once
+
+`browser/phi-concurrent-<arm>-receipt.json`, one per arm, with
+`phi-concurrent-terminal.txt` and `phi-concurrent-host-memory.txt`. After both
+sites load, `CONCURRENT_PROMPT` sends one 150-word prompt to both at once. Each
+arm ran alone on the Mac, started only at normal memory pressure with swap not
+growing.
+
+| Arm | Whole-browser peak, concurrent step | GPU process peak | Intervals both sites' text grew | Span of those intervals | Swap in use at arm start |
+|---|---|---|---|---|---|
+| Stock Chrome 158 | 12,511 MiB | 11,577 MiB | 11 of 19 | 1.8 s to 47.3 s | 495 MiB |
+| Doe, sharing off | 12,624 MiB | 11,652 MiB | 10 of 27 | 12.1 s to 66.1 s | 4,788 MiB |
+| Doe, sharing at upload | 10,387 MiB | 9,348 MiB | 12 of 28 | 1.1 s to 54.7 s | 3,547 MiB |
+
+- Both sites produced text in the same intervals in every arm, so the
+  generation overlapped. With sharing, the whole-browser peak for the step is
+  2,124 MiB below stock Chrome and 2,237 MiB below Doe with sharing off.
+- The peak is sampled over the whole concurrent step, not only the intervals
+  where both grew, and its time is not recorded.
+- The pages were read much less often than twice a second while generating:
+  gaps between readings ran from 2 s to 15 s. The overlap is established; its
+  exact start and end are not.
+- Reply times (`msToReply`) are recorded but are not a comparison: the arms
+  started with different swap in use, and free memory fell to 4 to 8 percent
+  in every arm.
+- Site A's replies, session and concurrent, are identical across the arms.
+  Site B replied every time; its replies are not deterministic. No GPU errors,
+  refused writes or private copies. 260 buffers (2,277 MiB) joined.
+- An earlier attempt at this run ended when the host logged out under memory
+  pressure from other jobs. Nothing from it is recorded here.
 - The receipt is rewritten after each arm (`armsPlanned`, `complete`), so an
   interrupted run keeps the arms it finished.
 
