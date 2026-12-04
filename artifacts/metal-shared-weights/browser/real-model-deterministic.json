@@ -1,0 +1,300 @@
+{
+ "schema": "fawn.shared-weights-real-model-deterministic/v1",
+ "what": "Site A (chat.webllm.ai) at its own temperature setting 0, four prompts. Its replies are compared across arms; site B has no temperature control and is not compared.",
+ "prompts": [
+  "Say hi in three words.",
+  "Name two primary colors.",
+  "What is two plus two?",
+  "Name one planet."
+ ],
+ "model": "SmolLM2-360M-Instruct-q4f32_1-MLC",
+ "allFirstFourRepliesIdentical": true,
+ "runs": [
+  {
+   "run": "firstA-1.json",
+   "timestamp": "2026-12-04T14:24:48.363Z",
+   "arm": "doe-sharing-off",
+   "firstSite": "A",
+   "doeLibrarySha256": "23e286022d4b99dbc1cbba3ca6942e23583f8eb4f7270fede23606bfd9ff5c3d",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ]
+  },
+  {
+   "run": "firstA-1.json",
+   "timestamp": "2026-12-04T14:24:48.363Z",
+   "arm": "doe-sharing-on",
+   "firstSite": "A",
+   "doeLibrarySha256": "23e286022d4b99dbc1cbba3ca6942e23583f8eb4f7270fede23606bfd9ff5c3d",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ]
+  },
+  {
+   "run": "firstA-1.json",
+   "timestamp": "2026-12-04T14:24:48.363Z",
+   "arm": "dawn",
+   "firstSite": "A",
+   "doeLibrarySha256": "23e286022d4b99dbc1cbba3ca6942e23583f8eb4f7270fede23606bfd9ff5c3d",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ]
+  },
+  {
+   "run": "firstA-2.json",
+   "timestamp": "2026-12-04T14:32:38.589Z",
+   "arm": "doe-sharing-off",
+   "firstSite": "A",
+   "doeLibrarySha256": "23e286022d4b99dbc1cbba3ca6942e23583f8eb4f7270fede23606bfd9ff5c3d",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ]
+  },
+  {
+   "run": "firstA-2.json",
+   "timestamp": "2026-12-04T14:32:38.589Z",
+   "arm": "doe-sharing-on",
+   "firstSite": "A",
+   "doeLibrarySha256": "23e286022d4b99dbc1cbba3ca6942e23583f8eb4f7270fede23606bfd9ff5c3d",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ]
+  },
+  {
+   "run": "firstA-2.json",
+   "timestamp": "2026-12-04T14:32:38.589Z",
+   "arm": "dawn",
+   "firstSite": "A",
+   "doeLibrarySha256": "23e286022d4b99dbc1cbba3ca6942e23583f8eb4f7270fede23606bfd9ff5c3d",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ]
+  },
+  {
+   "run": "firstB-1.json",
+   "timestamp": "2026-12-04T14:36:44.623Z",
+   "arm": "doe-sharing-off",
+   "firstSite": "B",
+   "doeLibrarySha256": "23e286022d4b99dbc1cbba3ca6942e23583f8eb4f7270fede23606bfd9ff5c3d",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth.",
+    "Three words: \"Hi, I'm a chatbot.\""
+   ]
+  },
+  {
+   "run": "firstB-1.json",
+   "timestamp": "2026-12-04T14:36:44.623Z",
+   "arm": "doe-sharing-on",
+   "firstSite": "B",
+   "doeLibrarySha256": "23e286022d4b99dbc1cbba3ca6942e23583f8eb4f7270fede23606bfd9ff5c3d",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth.",
+    "Three words: \"Hi, I'm a chatbot.\""
+   ]
+  },
+  {
+   "run": "firstB-1.json",
+   "timestamp": "2026-12-04T14:36:44.623Z",
+   "arm": "dawn",
+   "firstSite": "B",
+   "doeLibrarySha256": "23e286022d4b99dbc1cbba3ca6942e23583f8eb4f7270fede23606bfd9ff5c3d",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth.",
+    "Three words: \"Hi, I'm a chatbot.\""
+   ]
+  },
+  {
+   "run": "firstB-2.json",
+   "timestamp": "2026-12-04T14:40:44.258Z",
+   "arm": "doe-sharing-off",
+   "firstSite": "B",
+   "doeLibrarySha256": "23e286022d4b99dbc1cbba3ca6942e23583f8eb4f7270fede23606bfd9ff5c3d",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth.",
+    "Three words: \"Hi, I'm a chatbot.\""
+   ]
+  },
+  {
+   "run": "firstB-2.json",
+   "timestamp": "2026-12-04T14:40:44.258Z",
+   "arm": "doe-sharing-on",
+   "firstSite": "B",
+   "doeLibrarySha256": "23e286022d4b99dbc1cbba3ca6942e23583f8eb4f7270fede23606bfd9ff5c3d",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth.",
+    "Three words: \"Hi, I'm a chatbot.\""
+   ]
+  },
+  {
+   "run": "firstB-2.json",
+   "timestamp": "2026-12-04T14:40:44.258Z",
+   "arm": "dawn",
+   "firstSite": "B",
+   "doeLibrarySha256": "23e286022d4b99dbc1cbba3ca6942e23583f8eb4f7270fede23606bfd9ff5c3d",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth.",
+    "Three words: \"Hi, I'm a chatbot.\""
+   ]
+  },
+  {
+   "run": "final1.json",
+   "timestamp": "2026-12-04T14:52:20.961Z",
+   "arm": "doe-sharing-off",
+   "firstSite": "A",
+   "doeLibrarySha256": "6531fe69fda125d1460eb64336904d5de5fc43305e635301cd67dda20852df56",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ]
+  },
+  {
+   "run": "final1.json",
+   "timestamp": "2026-12-04T14:52:20.961Z",
+   "arm": "doe-upload-sharing",
+   "firstSite": "A",
+   "doeLibrarySha256": "6531fe69fda125d1460eb64336904d5de5fc43305e635301cd67dda20852df56",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ]
+  },
+  {
+   "run": "final1.json",
+   "timestamp": "2026-12-04T14:52:20.961Z",
+   "arm": "doe-sharing-on",
+   "firstSite": "A",
+   "doeLibrarySha256": "6531fe69fda125d1460eb64336904d5de5fc43305e635301cd67dda20852df56",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ]
+  },
+  {
+   "run": "final1.json",
+   "timestamp": "2026-12-04T14:52:20.961Z",
+   "arm": "dawn",
+   "firstSite": "A",
+   "doeLibrarySha256": "6531fe69fda125d1460eb64336904d5de5fc43305e635301cd67dda20852df56",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ]
+  },
+  {
+   "run": "final2.json",
+   "timestamp": "2026-12-04T14:57:32.701Z",
+   "arm": "doe-sharing-off",
+   "firstSite": "A",
+   "doeLibrarySha256": "6531fe69fda125d1460eb64336904d5de5fc43305e635301cd67dda20852df56",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ]
+  },
+  {
+   "run": "final2.json",
+   "timestamp": "2026-12-04T14:57:32.701Z",
+   "arm": "doe-upload-sharing",
+   "firstSite": "A",
+   "doeLibrarySha256": "6531fe69fda125d1460eb64336904d5de5fc43305e635301cd67dda20852df56",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ]
+  },
+  {
+   "run": "final2.json",
+   "timestamp": "2026-12-04T14:57:32.701Z",
+   "arm": "doe-sharing-on",
+   "firstSite": "A",
+   "doeLibrarySha256": "6531fe69fda125d1460eb64336904d5de5fc43305e635301cd67dda20852df56",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ]
+  },
+  {
+   "run": "final2.json",
+   "timestamp": "2026-12-04T14:57:32.701Z",
+   "arm": "dawn",
+   "firstSite": "A",
+   "doeLibrarySha256": "6531fe69fda125d1460eb64336904d5de5fc43305e635301cd67dda20852df56",
+   "error": null,
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ]
+  }
+ ]
+}
