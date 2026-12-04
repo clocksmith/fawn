@@ -1,0 +1,270 @@
+{
+ "schema": "fawn.shared-weights-real-model/v1",
+ "timestamp": "2026-12-04T20:56:19.986Z",
+ "model": "Phi-3.5-mini-instruct-q4f32_1-MLC",
+ "sites": {
+  "A": "https://chat.webllm.ai/",
+  "B": "https://ebenezerdon.github.io/simple-webllm-chat/"
+ },
+ "prompts": [
+  "Say hi in three words.",
+  "Name two primary colors.",
+  "What is two plus two?",
+  "Name one planet."
+ ],
+ "measure": "GPU process footprint (macOS footprint tool), MiB",
+ "nothingInjected": true,
+ "armsPlanned": [
+  "doe-upload-sharing"
+ ],
+ "complete": true,
+ "fawnBuild": {
+  "binary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Chromium.app/Contents/MacOS/Chromium",
+  "doeLibrary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Chromium.app/Contents/Frameworks/doe-runtime-a8df9d74f498e0bd6ce7a78c5fe74958e4995a65e03ade740d9b025660ef9139/libwebgpu_doe_c.dylib",
+  "doeLibrarySha256": "77db008fa8a68dd3e2d739c2650ccf053f7aa0fe0a26addba416413fdf51aaf1"
+ },
+ "arms": [
+  {
+   "name": "doe-upload-sharing",
+   "runtime": "doe",
+   "share": false,
+   "browser": "158.0.8108.0",
+   "minBytes": 65536,
+   "events": [],
+   "outputs": {
+    "A1": " | 12/4/2026, 3:43:04 PM | Phi | Edit | Retry | Delete | Copy | Hello, friend, world! | Prefill: 6.9 tok/s, | Decode: 19.4 tok/s, | 12/4/2026, 3:43:04 PM | Edit Conversation | Quick Prompts | Clear Context | Phi-3.5-mini-instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B1": "You: Say hi in three words.\n\nAssistant: Hello, peace, and welcome!",
+    "A2": " | 12/4/2026, 3:44:55 PM | Phi | Edit | Retry | Delete | Copy | The two primary colors are red and blue. These are considered primary because they cannot be created by mixing other colors together. In color theory, the primary colors are the source from which all other colors are derived. When mixed together in the right proportions, red and blue make purple, which is a secondary color. The concep",
+    "B2": "ned, they can produce secondary colors. In the RGB (additive) color model used for sensing colors with light (like on screens), primary colors are red, green, and blue. However, in traditional color theory involving pigment (like in painting), the primary colors are usually considered red, blue, and yellow. Here, red and blue are used as examples, and they form the two main primary pigment colors.",
+    "A3": " | 12/4/2026, 3:47:32 PM | Phi | Edit | Retry | Delete | Copy | The mathematical operation of adding two plus two equals four. This is a basic arithmetic calculation where the numbers two and two are combined to yield the sum of four. The equation can be represented as: | 2 + 2 = 4 | This is a fundamental truth in mathematics, adhering to the principles of addition, which is one of the four elemen",
+    "B3": "You: What is two plus two?\n\nAssistant: Two plus two equals four (2 + 2 = 4).",
+    "A4": " | 12/4/2026, 3:52:26 PM | Phi | Edit | Retry | Delete | Copy | One planet in our solar system is Earth. Earth is the third planet from the Sun and the only astronomical object known to harbor life. It is a terrestrial planet with a solid surface, where we reside. The planet has a unique combination of features that support life, including liquid water, an atmosphere that can retain it, and a suit",
+    "B4": "You: Name one planet.\n\nAssistant: Mercury is one of the eight planets in our solar system.",
+    "BafterFirstClosed": "You: Say hi in three words.\n\nAssistant: Hello, friend, world, peace."
+   },
+   "firstSite": "A",
+   "siteATemperature": 0,
+   "zeroTabsBrowserMiB": 217,
+   "zeroTabsGpuMiB": 32,
+   "beforeModelsMiB": 120,
+   "afterAMiB": 5838,
+   "afterABrowserMiB": 6386,
+   "nativeAfterA": {
+    "ok": true,
+    "buffers": 310,
+    "allocations": 310,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "peakDuringBLoadMiB": 9376,
+   "browserPeakDuringBLoadMiB": 10313,
+   "afterBMiB": 9212,
+   "afterBBrowserMiB": 10072,
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 615,
+    "allocations": 355,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "concurrent": {
+    "intervals": 28,
+    "intervalsAGrew": 12,
+    "intervalsBGrew": 17,
+    "intervalsBothGrew": 12,
+    "timeline": [
+     [
+      0,
+      500,
+      66
+     ],
+     [
+      1079,
+      631,
+      67
+     ],
+     [
+      2184,
+      631,
+      67
+     ],
+     [
+      3286,
+      631,
+      67
+     ],
+     [
+      4374,
+      631,
+      67
+     ],
+     [
+      5500,
+      631,
+      67
+     ],
+     [
+      6622,
+      631,
+      67
+     ],
+     [
+      8121,
+      631,
+      80
+     ],
+     [
+      9291,
+      631,
+      102
+     ],
+     [
+      10555,
+      653,
+      140
+     ],
+     [
+      12167,
+      719,
+      226
+     ],
+     [
+      14362,
+      815,
+      321
+     ],
+     [
+      17285,
+      926,
+      461
+     ],
+     [
+      20938,
+      1060,
+      614
+     ],
+     [
+      25010,
+      1211,
+      759
+     ],
+     [
+      28205,
+      1316,
+      866
+     ],
+     [
+      33677,
+      1480,
+      1058
+     ],
+     [
+      39181,
+      1623,
+      1232
+     ],
+     [
+      44648,
+      1743,
+      1367
+     ],
+     [
+      49203,
+      1743,
+      1416
+     ],
+     [
+      54737,
+      1757,
+      1620
+     ],
+     [
+      58841,
+      1757,
+      1845
+     ],
+     [
+      66382,
+      1757,
+      2122
+     ],
+     [
+      67618,
+      1757,
+      2122
+     ],
+     [
+      68746,
+      1757,
+      2122
+     ],
+     [
+      69845,
+      1757,
+      2122
+     ],
+     [
+      70953,
+      1757,
+      2122
+     ],
+     [
+      72073,
+      1757,
+      2122
+     ],
+     [
+      73586,
+      1757,
+      2122
+     ]
+    ],
+    "prompt": "Write a 150-word story about a lighthouse keeper.",
+    "replies": {
+     "A": " | 12/4/2026, 3:43:41 PM | Phi | Edit | Retry | Delete | Copy | In the quaint seaside village of Mariner's Cove, lived an old lighthouse keeper named Elias. Each day, he climbed the spiraling staircase, greeting the sunrievingly bright beacon that pierced the fog-laden mornings. Elias's routine was as rhythmic as the ocean's waves: polish the lens, check the oil, and whisper secrets to the sea. | ",
+     "B": "t continued to traverse Neptune's realm. The Seaspray Lighthouse, with Thomas, remained a steadfast testament to the silent oath he bore: that amidst the ebb and flow, some chosen few would always be the unseen anchors for those adrift in the dark. The lighthouse keeper didn't just lead ships home; he kept the memory of human connection alive, a timeless watch in a world that never stopped moving."
+    },
+    "msToReply": {
+     "A": 44654,
+     "B": 73589
+    },
+    "browserPeakMiB": 10387,
+    "gpuPeakMiB": 9348,
+    "swapUsedMiBAfter": 4608
+   },
+   "afterSessionMiB": 9246,
+   "nativeAfterSession": {
+    "ok": true,
+    "buffers": 615,
+    "allocations": 355,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "afterAClosedMiB": 9206,
+   "nativeAfterAClosed": {
+    "ok": true,
+    "buffers": 615,
+    "allocations": 355,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "siteAReplies": [
+    "Hello, friend, world!",
+    " | 12/4/2026, 3:44:55 PM | Phi | Edit | Retry | Delete | Copy | The two primary colors are red and blue. These are considered primary because they cannot be created by mixing other colors together. In color theory, the primary colors are the source from which all other colors are derived. When mixed together in the right proportions, red and blue make purple, which is a secondary color. The concep",
+    " | 12/4/2026, 3:47:32 PM | Phi | Edit | Retry | Delete | Copy | The mathematical operation of adding two plus two equals four. This is a basic arithmetic calculation where the numbers two and two are combined to yield the sum of four. The equation can be represented as: | 2 + 2 = 4 | This is a fundamental truth in mathematics, adhering to the principles of addition, which is one of the four elemen",
+    " | 12/4/2026, 3:52:26 PM | Phi | Edit | Retry | Delete | Copy | One planet in our solar system is Earth. Earth is the third planet from the Sun and the only astronomical object known to harbor life. It is a terrestrial planet with a solid surface, where we reside. The planet has a unique combination of features that support life, including liquid water, an atmosphere that can retain it, and a suit"
+   ],
+   "runtimeAbiMismatchLogged": false,
+   "sharedUploads": {
+    "listed": 260,
+    "first": 260,
+    "joined": 260,
+    "joinedMiB": 2277,
+    "listUnreadable": false
+   },
+   "sharedWritesRefused": {},
+   "sharedWritesPrivateCopy": {},
+   "gpuErrorLines": []
+  }
+ ]
+}

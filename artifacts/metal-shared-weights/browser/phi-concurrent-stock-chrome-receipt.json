@@ -1,0 +1,213 @@
+{
+ "schema": "fawn.shared-weights-real-model/v1",
+ "timestamp": "2026-12-04T20:25:30.346Z",
+ "model": "Phi-3.5-mini-instruct-q4f32_1-MLC",
+ "sites": {
+  "A": "https://chat.webllm.ai/",
+  "B": "https://ebenezerdon.github.io/simple-webllm-chat/"
+ },
+ "prompts": [
+  "Say hi in three words.",
+  "Name two primary colors.",
+  "What is two plus two?",
+  "Name one planet."
+ ],
+ "measure": "GPU process footprint (macOS footprint tool), MiB",
+ "nothingInjected": true,
+ "armsPlanned": [
+  "stock-chrome"
+ ],
+ "complete": true,
+ "fawnBuild": {
+  "binary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Chromium.app/Contents/MacOS/Chromium",
+  "doeLibrary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Chromium.app/Contents/Frameworks/doe-runtime-a8df9d74f498e0bd6ce7a78c5fe74958e4995a65e03ade740d9b025660ef9139/libwebgpu_doe_c.dylib",
+  "doeLibrarySha256": "77db008fa8a68dd3e2d739c2650ccf053f7aa0fe0a26addba416413fdf51aaf1"
+ },
+ "arms": [
+  {
+   "name": "stock-chrome",
+   "runtime": "stock",
+   "share": false,
+   "browser": "158.0.8127.108",
+   "minBytes": 65536,
+   "events": [],
+   "outputs": {
+    "A1": " | 12/4/2026, 3:19:28 PM | Phi | Edit | Retry | Delete | Copy | Hello, friend, world! | Prefill: 12.4 tok/s, | Decode: 11.9 tok/s, | 12/4/2026, 3:19:28 PM | Edit Conversation | Quick Prompts | Clear Context | Phi-3.5-mini-instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B1": "You: Say hi in three words.\n\nAssistant: Hello, peace, friendship, world.",
+    "A2": " | 12/4/2026, 3:21:03 PM | Phi | Edit | Retry | Delete | Copy | The two primary colors are red and blue. These are considered primary because they cannot be created by mixing other colors together. In color theory, the primary colors are the source from which all other colors are derived. When mixed together in the right proportions, red and blue make purple, which is a secondary color. The concep",
+    "B2": " hues. In the subtractive color system (commonly used in painting and printing) they combine to create secondary colors: blue and red make purple or magenta, red and yellow make orange, and blue and yellow make green. In the additive RGB color system used in digital displays, combining these three primary colors of light (red, green, and blue) in various ways produces all the other visible colors.",
+    "A3": " | 12/4/2026, 3:21:41 PM | Phi | Edit | Retry | Delete | Copy | The mathematical operation of adding two plus two equals four. This is a basic arithmetic calculation where the numbers two and two are combined to yield the sum of four. The equation can be represented as: | 2 + 2 = 4 | This is a fundamental truth in mathematics, adhering to the principles of addition, which is one of the four elemen",
+    "B3": "You: What is two plus two?\n\nAssistant: Two plus two equals four (2 + 2 = 4).",
+    "A4": " | 12/4/2026, 3:23:21 PM | Phi | Edit | Retry | Delete | Copy | One planet in our solar system is Earth. Earth is the third planet from the Sun and the only astronomical object known to harbor life. It is a terrestrial planet with a solid surface, where we reside. The planet has a unique combination of features that support life, including liquid water, an atmosphere that can retain it, and a suit",
+    "B4": "ion efforts predominantly focus on science missions, which seek to understand the planet's potential for past or present life, geological history, and if it's suitable for human colonization. Notable missions include NASA's rovers such as Sojourner, Spirit, Opportunity, Curiosity, and Perseverance, as well as various landers, orbiters, and potential future human missions by various space agencies.",
+    "BafterFirstClosed": "You: Say hi in three words.\n\nAssistant: Hello, kindly, peaceful, present"
+   },
+   "firstSite": "A",
+   "siteATemperature": 0,
+   "zeroTabsBrowserMiB": 199,
+   "zeroTabsGpuMiB": 34,
+   "beforeModelsMiB": 104,
+   "afterAMiB": 5756,
+   "afterABrowserMiB": 6221,
+   "nativeAfterA": {
+    "ok": false,
+    "message": "stock Chrome has no sharing call"
+   },
+   "peakDuringBLoadMiB": 11465,
+   "browserPeakDuringBLoadMiB": 12351,
+   "afterBMiB": 11371,
+   "afterBBrowserMiB": 12247,
+   "nativeBeforeSharing": {
+    "ok": false,
+    "message": "stock Chrome has no sharing call"
+   },
+   "concurrent": {
+    "intervals": 19,
+    "intervalsAGrew": 11,
+    "intervalsBGrew": 13,
+    "intervalsBothGrew": 11,
+    "timeline": [
+     [
+      0,
+      501,
+      72
+     ],
+     [
+      1843,
+      632,
+      149
+     ],
+     [
+      3384,
+      708,
+      249
+     ],
+     [
+      5226,
+      800,
+      353
+     ],
+     [
+      7504,
+      905,
+      473
+     ],
+     [
+      9937,
+      1002,
+      582
+     ],
+     [
+      13807,
+      1151,
+      789
+     ],
+     [
+      21695,
+      1285,
+      1293
+     ],
+     [
+      27055,
+      1365,
+      1541
+     ],
+     [
+      33078,
+      1520,
+      1829
+     ],
+     [
+      37978,
+      1669,
+      2043
+     ],
+     [
+      47314,
+      1758,
+      2263
+     ],
+     [
+      52143,
+      1758,
+      2987
+     ],
+     [
+      54245,
+      1758,
+      3090
+     ],
+     [
+      55360,
+      1758,
+      3090
+     ],
+     [
+      56499,
+      1758,
+      3090
+     ],
+     [
+      57644,
+      1758,
+      3090
+     ],
+     [
+      58705,
+      1758,
+      3090
+     ],
+     [
+      59817,
+      1758,
+      3090
+     ],
+     [
+      60912,
+      1758,
+      3090
+     ]
+    ],
+    "prompt": "Write a 150-word story about a lighthouse keeper.",
+    "replies": {
+     "A": " | 12/4/2026, 3:20:02 PM | Phi | Edit | Retry | Delete | Copy | In the quaint seaside village of Mariner's Cove, lived an old lighthouse keeper named Elias. Each day, he climbed the spiraling staircase, greeting the sunrievingly bright beacon that pierced the fog-laden mornings. Elias's routine was as rhythmic as the ocean's waves: polish the lens, check the oil, and whisper secrets to the sea. | ",
+     "B": "who ensured that the darkness never claimed more than just the night. His weathered hands, though wielding only a wick and oil, held the very helm of countless fates, his legacy a shining, enduring beam in the ocean's vast, unknowable depths.\n\nIn memory of Thomas, Seabrook not only celebrated the light but the unseen strength that keeps the very fabric of the world together, one flicker at a time."
+    },
+    "msToReply": {
+     "A": 47320,
+     "B": 60915
+    },
+    "browserPeakMiB": 12511,
+    "gpuPeakMiB": 11577,
+    "swapUsedMiBAfter": 5441.62
+   },
+   "afterSessionMiB": 11443,
+   "nativeAfterSession": {
+    "ok": false,
+    "message": "stock Chrome has no sharing call"
+   },
+   "afterAClosedMiB": 11434,
+   "nativeAfterAClosed": {
+    "ok": false,
+    "message": "stock Chrome has no sharing call"
+   },
+   "siteAReplies": [
+    "Hello, friend, world!",
+    " | 12/4/2026, 3:21:03 PM | Phi | Edit | Retry | Delete | Copy | The two primary colors are red and blue. These are considered primary because they cannot be created by mixing other colors together. In color theory, the primary colors are the source from which all other colors are derived. When mixed together in the right proportions, red and blue make purple, which is a secondary color. The concep",
+    " | 12/4/2026, 3:21:41 PM | Phi | Edit | Retry | Delete | Copy | The mathematical operation of adding two plus two equals four. This is a basic arithmetic calculation where the numbers two and two are combined to yield the sum of four. The equation can be represented as: | 2 + 2 = 4 | This is a fundamental truth in mathematics, adhering to the principles of addition, which is one of the four elemen",
+    " | 12/4/2026, 3:23:21 PM | Phi | Edit | Retry | Delete | Copy | One planet in our solar system is Earth. Earth is the third planet from the Sun and the only astronomical object known to harbor life. It is a terrestrial planet with a solid surface, where we reside. The planet has a unique combination of features that support life, including liquid water, an atmosphere that can retain it, and a suit"
+   ],
+   "runtimeAbiMismatchLogged": false,
+   "sharedUploads": {
+    "listed": 0,
+    "first": 0,
+    "joined": 0,
+    "joinedMiB": 0,
+    "listUnreadable": false
+   },
+   "sharedWritesRefused": {},
+   "sharedWritesPrivateCopy": {},
+   "gpuErrorLines": []
+  }
+ ]
+}

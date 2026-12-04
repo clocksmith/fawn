@@ -1,0 +1,24 @@
+20:19:11 arm stock-chrome
+20:19:36 stock-chrome A answered
+20:19:59 stock-chrome B answered
+20:21:03 stock-chrome concurrent {"A":47320,"B":60915} browser peak 12511
+20:21:41 stock-chrome round 2 done
+20:23:21 stock-chrome round 3 done
+20:25:15 stock-chrome round 4 done
+stock-chrome {"afterA":5756,"peakB":11465,"afterB":11371,"before":{"ok":false,"message":"stock Chrome has no sharing call"},"afterSession":11443,"afterAClosed":11434,"events":0,"refused":{},"privateCopies":{},"gpuErrors":0}
+20:26:30 arm doe-sharing-off
+20:27:00 doe-sharing-off A answered
+20:27:25 doe-sharing-off B answered
+20:28:45 doe-sharing-off concurrent {"A":56537,"B":76494} browser peak 12624
+20:31:07 doe-sharing-off round 2 done
+20:36:42 doe-sharing-off round 3 done
+20:40:23 doe-sharing-off round 4 done
+doe-sharing-off {"afterA":5836,"peakB":11658,"afterB":11531,"before":{"ok":true,"buffers":615,"allocations":615,"adopted":0,"message":"Counted sharable buffers."},"afterSession":11506,"afterAClosed":11491,"events":0,"refused":{},"privateCopies":{},"gpuErrors":0}
+20:42:46 arm doe-upload-sharing
+20:43:14 doe-upload-sharing A answered
+20:43:38 doe-upload-sharing B answered
+20:44:55 doe-upload-sharing concurrent {"A":44654,"B":73589} browser peak 10387
+20:47:32 doe-upload-sharing round 2 done
+20:52:26 doe-upload-sharing round 3 done
+20:55:58 doe-upload-sharing round 4 done
+doe-upload-sharing {"afterA":5838,"peakB":9376,"afterB":9212,"before":{"ok":true,"buffers":615,"allocations":355,"adopted":0,"message":"Counted sharable buffers."},"afterSession":9246,"afterAClosed":9206,"events":0,"refused":{},"privateCopies":{},"gpuErrors":0}
