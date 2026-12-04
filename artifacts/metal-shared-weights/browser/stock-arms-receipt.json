@@ -1,6 +1,6 @@
 {
  "schema": "fawn.shared-weights-browser-fixture/v1",
- "timestamp": "2026-12-04T01:29:36.609Z",
+ "timestamp": "2026-12-04T01:51:40.271Z",
  "weightMiB": 96,
  "stepsPerPhase": 8,
  "measure": "GPU process footprint (macOS footprint tool), MiB",
@@ -8,9 +8,10 @@
   {
    "name": "stock-two-origins",
    "note": "stock Chrome, two origins, one device each",
+   "ending": "destroy-device",
    "browser": "158.0.8127.108",
-   "urlA": "http://127.0.0.1:58952/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:58952/index.html?mib=96&seed=2309737967",
+   "urlA": "http://127.0.0.1:63123/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:63123/index.html?mib=96&seed=2309737967",
    "baseMiB": 33,
    "loadA": {
     "ok": true,
@@ -20,21 +21,21 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:58952",
+    "origin": "http://127.0.0.1:63123",
     "uploaded": true,
     "marks": {
-     "start": 1796347668351.4,
-     "deviceOpen": 1796347668354.0999,
-     "bufferCreated": 1796347668354.2,
-     "hostFilled": 1796347668374.7,
-     "writeReturned": 1796347668410,
-     "uploadDone": 1796347668483.0999,
-     "sessionOpen": 1796347668483.5999
+     "start": 1796348801384.8,
+     "deviceOpen": 1796348801388.4001,
+     "bufferCreated": 1796348801388.8,
+     "hostFilled": 1796348801416.2,
+     "writeReturned": 1796348801442.5,
+     "uploadDone": 1796348801556.1,
+     "sessionOpen": 1796348801556.8
     }
    },
    "afterAMiB": 227,
-   "peakWhileOpeningBMiB": 335,
-   "afterBOpenedNotLoadedMiB": 229,
+   "peakWhileOpeningBMiB": 336,
+   "afterBOpenedNotLoadedMiB": 230,
    "loadB": {
     "ok": true,
     "adapter": {
@@ -43,27 +44,27 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://localhost:58952",
+    "origin": "http://localhost:63123",
     "uploaded": true,
     "marks": {
-     "start": 1796347675858.5999,
-     "deviceOpen": 1796347675861.5999,
-     "bufferCreated": 1796347675861.7,
-     "hostFilled": 1796347675887.2,
-     "writeReturned": 1796347675922.2998,
-     "uploadDone": 1796347676015.2,
-     "sessionOpen": 1796347676016
+     "start": 1796348808941.9,
+     "deviceOpen": 1796348808945.2,
+     "bufferCreated": 1796348808945.4,
+     "hostFilled": 1796348808972.3,
+     "writeReturned": 1796348809010.4,
+     "uploadDone": 1796348809169.2,
+     "sessionOpen": 1796348809220.5999
     }
    },
-   "peakDuringBLoadMiB": 562,
+   "peakDuringBLoadMiB": 559,
    "peak": {
-    "mib": 562,
-    "msAfterLoadStart": 132,
-    "phase": "during waiting for the upload to finish",
-    "sampleCount": 22
+    "mib": 559,
+    "msAfterLoadStart": 235,
+    "phase": "during opening the session",
+    "sampleCount": 18
    },
-   "loadBMs": 157,
-   "afterBMiB": 424,
+   "loadBMs": 279,
+   "afterBMiB": 425,
    "stepsA": {
     "ok": true,
     "steps": 8,
@@ -82,18 +83,97 @@
     "steps": 16,
     "stateHash": "46269a6e"
    },
-   "afterADestroyedMiB": 324,
+   "afterADestroyedMiB": 328,
    "addedByBMiB": 195,
-   "addedByOpeningBMiB": 2,
-   "peakAboveSettledMiB": 138,
+   "addedByOpeningBMiB": 3,
+   "peakAboveSettledMiB": 134,
    "gpuProcessAlive": true
   },
   {
    "name": "stock-shared-worker",
    "note": "stock Chrome, one origin, both tabs use one shared worker holding one device and one copy",
+   "ending": "destroy-device",
    "browser": "158.0.8127.108",
-   "urlA": "http://127.0.0.1:58952/index.html?mib=96&seed=19088743&mode=shared-worker",
-   "urlB": "http://127.0.0.1:58952/index.html?mib=96&seed=2309737967&mode=shared-worker",
+   "urlA": "http://127.0.0.1:63123/index.html?mib=96&seed=19088743&mode=shared-worker",
+   "urlB": "http://127.0.0.1:63123/index.html?mib=96&seed=2309737967&mode=shared-worker",
+   "baseMiB": 31,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:63123",
+    "uploaded": true,
+    "marks": {
+     "start": 1796348827406.1,
+     "deviceOpen": 1796348827408.5,
+     "bufferCreated": 1796348827408.6,
+     "hostFilled": 1796348827435,
+     "writeReturned": 1796348827446.6,
+     "uploadDone": 1796348827524.5,
+     "sessionOpen": 1796348827525.2
+    }
+   },
+   "afterAMiB": 226,
+   "peakWhileOpeningBMiB": 334,
+   "afterBOpenedNotLoadedMiB": 230,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:63123",
+    "uploaded": false,
+    "marks": {
+     "start": 1796348835537.8,
+     "sessionOpen": 1796348835538.1
+    }
+   },
+   "peakDuringBLoadMiB": 230,
+   "peak": {
+    "mib": 230,
+    "msAfterLoadStart": -98,
+    "phase": "before load() started (no rise during load)",
+    "sampleCount": 14
+   },
+   "loadBMs": 0,
+   "afterBMiB": 227,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 127,
+   "addedByBMiB": -3,
+   "addedByOpeningBMiB": 4,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "stock-two-origins",
+   "note": "stock Chrome, two origins, one device each",
+   "ending": "close-tab",
+   "browser": "158.0.8127.108",
+   "urlA": "http://127.0.0.1:63123/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:63123/index.html?mib=96&seed=2309737967",
    "baseMiB": 32,
    "loadA": {
     "ok": true,
@@ -103,19 +183,260 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:58952",
+    "origin": "http://127.0.0.1:63123",
     "uploaded": true,
     "marks": {
-     "start": 1796347687474,
-     "deviceOpen": 1796347687475.9,
-     "bufferCreated": 1796347687476.1,
-     "hostFilled": 1796347687496.4,
-     "writeReturned": 1796347687506.6,
-     "uploadDone": 1796347687550.9,
-     "sessionOpen": 1796347687551.6
+     "start": 1796348848589.8,
+     "deviceOpen": 1796348848623.0999,
+     "bufferCreated": 1796348848623.4,
+     "hostFilled": 1796348848675.8,
+     "writeReturned": 1796348848702,
+     "uploadDone": 1796348848752.2,
+     "sessionOpen": 1796348848752.8
     }
    },
-   "afterAMiB": 227,
+   "afterAMiB": 226,
+   "peakWhileOpeningBMiB": 334,
+   "afterBOpenedNotLoadedMiB": 230,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:63123",
+    "uploaded": true,
+    "marks": {
+     "start": 1796348856534.0999,
+     "deviceOpen": 1796348856538.4,
+     "bufferCreated": 1796348856538.7,
+     "hostFilled": 1796348856584.7,
+     "writeReturned": 1796348856604.5999,
+     "uploadDone": 1796348856653.2998,
+     "sessionOpen": 1796348856654.0999
+    }
+   },
+   "peakDuringBLoadMiB": 473,
+   "peak": {
+    "mib": 473,
+    "msAfterLoadStart": 23,
+    "phase": "during filling the host copy",
+    "sampleCount": 12
+   },
+   "loadBMs": 120,
+   "afterBMiB": 424,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "stepsBAfterAClosed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterAClosedMiB": 229,
+   "addedByBMiB": 194,
+   "addedByOpeningBMiB": 4,
+   "peakAboveSettledMiB": 49,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "stock-shared-worker",
+   "note": "stock Chrome, one origin, both tabs use one shared worker holding one device and one copy",
+   "ending": "close-tab",
+   "browser": "158.0.8127.108",
+   "urlA": "http://127.0.0.1:63123/index.html?mib=96&seed=19088743&mode=shared-worker",
+   "urlB": "http://127.0.0.1:63123/index.html?mib=96&seed=2309737967&mode=shared-worker",
+   "baseMiB": 32,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:63123",
+    "uploaded": true,
+    "marks": {
+     "start": 1796348874595.0999,
+     "deviceOpen": 1796348874598.8,
+     "bufferCreated": 1796348874599,
+     "hostFilled": 1796348874653.4,
+     "writeReturned": 1796348874707.8,
+     "uploadDone": 1796348874850.7,
+     "sessionOpen": 1796348874852
+    }
+   },
+   "afterAMiB": 226,
+   "peakWhileOpeningBMiB": 335,
+   "afterBOpenedNotLoadedMiB": 230,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:63123",
+    "uploaded": false,
+    "marks": {
+     "start": 1796348883801.2,
+     "sessionOpen": 1796348883801.5999
+    }
+   },
+   "peakDuringBLoadMiB": 230,
+   "peak": {
+    "mib": 230,
+    "msAfterLoadStart": -221,
+    "phase": "before load() started (no rise during load)",
+    "sampleCount": 7
+   },
+   "loadBMs": 0,
+   "afterBMiB": 228,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "stepsBAfterAClosed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterAClosedMiB": 231,
+   "addedByBMiB": -2,
+   "addedByOpeningBMiB": 4,
+   "peakAboveSettledMiB": 2,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "stock-two-origins",
+   "note": "stock Chrome, two origins, one device each",
+   "ending": "destroy-device",
+   "browser": "158.0.8127.108",
+   "urlA": "http://127.0.0.1:63123/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:63123/index.html?mib=96&seed=2309737967",
+   "baseMiB": 33,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:63123",
+    "uploaded": true,
+    "marks": {
+     "start": 1796348901071.5,
+     "deviceOpen": 1796348901075.9,
+     "bufferCreated": 1796348901076.2,
+     "hostFilled": 1796348901125.8,
+     "writeReturned": 1796348901149.9,
+     "uploadDone": 1796348901201.5,
+     "sessionOpen": 1796348901202.3
+    }
+   },
+   "afterAMiB": 228,
+   "peakWhileOpeningBMiB": 337,
+   "afterBOpenedNotLoadedMiB": 232,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:63123",
+    "uploaded": true,
+    "marks": {
+     "start": 1796348910018.7998,
+     "deviceOpen": 1796348910023,
+     "bufferCreated": 1796348910023.2,
+     "hostFilled": 1796348910081.7,
+     "writeReturned": 1796348910111.4,
+     "uploadDone": 1796348910231.2998,
+     "sessionOpen": 1796348910232.7
+    }
+   },
+   "peakDuringBLoadMiB": 562,
+   "peak": {
+    "mib": 562,
+    "msAfterLoadStart": 22,
+    "phase": "during filling the host copy",
+    "sampleCount": 11
+   },
+   "loadBMs": 214,
+   "afterBMiB": 426,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterADestroyedMiB": 326,
+   "addedByBMiB": 194,
+   "addedByOpeningBMiB": 4,
+   "peakAboveSettledMiB": 136,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "stock-shared-worker",
+   "note": "stock Chrome, one origin, both tabs use one shared worker holding one device and one copy",
+   "ending": "destroy-device",
+   "browser": "158.0.8127.108",
+   "urlA": "http://127.0.0.1:63123/index.html?mib=96&seed=19088743&mode=shared-worker",
+   "urlB": "http://127.0.0.1:63123/index.html?mib=96&seed=2309737967&mode=shared-worker",
+   "baseMiB": 31,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:63123",
+    "uploaded": true,
+    "marks": {
+     "start": 1796348954903.2,
+     "deviceOpen": 1796348954906,
+     "bufferCreated": 1796348954906.2,
+     "hostFilled": 1796348954938.2,
+     "writeReturned": 1796348954953.4,
+     "uploadDone": 1796348955005.5999,
+     "sessionOpen": 1796348955006.9
+    }
+   },
+   "afterAMiB": 226,
    "peakWhileOpeningBMiB": 333,
    "afterBOpenedNotLoadedMiB": 229,
    "loadB": {
@@ -126,19 +447,338 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:58952",
+    "origin": "http://127.0.0.1:63123",
     "uploaded": false,
     "marks": {
-     "start": 1796347694972.5,
-     "sessionOpen": 1796347694972.7
+     "start": 1796348962571.2,
+     "sessionOpen": 1796348962571.4
     }
    },
    "peakDuringBLoadMiB": 229,
    "peak": {
     "mib": 229,
-    "msAfterLoadStart": -57,
+    "msAfterLoadStart": -72,
+    "phase": "before load() started (no rise during load)",
+    "sampleCount": 16
+   },
+   "loadBMs": 0,
+   "afterBMiB": 227,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 127,
+   "addedByBMiB": -2,
+   "addedByOpeningBMiB": 3,
+   "peakAboveSettledMiB": 2,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "stock-two-origins",
+   "note": "stock Chrome, two origins, one device each",
+   "ending": "close-tab",
+   "browser": "158.0.8127.108",
+   "urlA": "http://127.0.0.1:63123/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:63123/index.html?mib=96&seed=2309737967",
+   "baseMiB": 32,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:63123",
+    "uploaded": true,
+    "marks": {
+     "start": 1796348974360,
+     "deviceOpen": 1796348974362.4,
+     "bufferCreated": 1796348974362.5,
+     "hostFilled": 1796348974383.7998,
+     "writeReturned": 1796348974397.7998,
+     "uploadDone": 1796348974446.4,
+     "sessionOpen": 1796348974447.0999
+    }
+   },
+   "afterAMiB": 226,
+   "peakWhileOpeningBMiB": 333,
+   "afterBOpenedNotLoadedMiB": 229,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:63123",
+    "uploaded": true,
+    "marks": {
+     "start": 1796348982147.1,
+     "deviceOpen": 1796348982151.6,
+     "bufferCreated": 1796348982151.9001,
+     "hostFilled": 1796348982193.8,
+     "writeReturned": 1796348982207.6,
+     "uploadDone": 1796348982254.9001,
+     "sessionOpen": 1796348982256.3
+    }
+   },
+   "peakDuringBLoadMiB": 562,
+   "peak": {
+    "mib": 562,
+    "msAfterLoadStart": 168,
+    "phase": "after load() returned",
+    "sampleCount": 13
+   },
+   "loadBMs": 109,
+   "afterBMiB": 424,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "stepsBAfterAClosed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterAClosedMiB": 228,
+   "addedByBMiB": 195,
+   "addedByOpeningBMiB": 3,
+   "peakAboveSettledMiB": 138,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "stock-shared-worker",
+   "note": "stock Chrome, one origin, both tabs use one shared worker holding one device and one copy",
+   "ending": "close-tab",
+   "browser": "158.0.8127.108",
+   "urlA": "http://127.0.0.1:63123/index.html?mib=96&seed=19088743&mode=shared-worker",
+   "urlB": "http://127.0.0.1:63123/index.html?mib=96&seed=2309737967&mode=shared-worker",
+   "baseMiB": 32,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:63123",
+    "uploaded": true,
+    "marks": {
+     "start": 1796349006334.9,
+     "deviceOpen": 1796349006336.7,
+     "bufferCreated": 1796349006336.7,
+     "hostFilled": 1796349006356.2998,
+     "writeReturned": 1796349006364.7,
+     "uploadDone": 1796349006388.5999,
+     "sessionOpen": 1796349006388.9
+    }
+   },
+   "afterAMiB": 226,
+   "peakWhileOpeningBMiB": 335,
+   "afterBOpenedNotLoadedMiB": 229,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:63123",
+    "uploaded": false,
+    "marks": {
+     "start": 1796349013745.0999,
+     "sessionOpen": 1796349013745.2998
+    }
+   },
+   "peakDuringBLoadMiB": 229,
+   "peak": {
+    "mib": 229,
+    "msAfterLoadStart": -55,
     "phase": "before load() started (no rise during load)",
     "sampleCount": 21
+   },
+   "loadBMs": 0,
+   "afterBMiB": 228,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "stepsBAfterAClosed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterAClosedMiB": 228,
+   "addedByBMiB": -1,
+   "addedByOpeningBMiB": 3,
+   "peakAboveSettledMiB": 1,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "stock-two-origins",
+   "note": "stock Chrome, two origins, one device each",
+   "ending": "destroy-device",
+   "browser": "158.0.8127.108",
+   "urlA": "http://127.0.0.1:63123/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:63123/index.html?mib=96&seed=2309737967",
+   "baseMiB": 31,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:63123",
+    "uploaded": true,
+    "marks": {
+     "start": 1796349025879.5,
+     "deviceOpen": 1796349025881.7,
+     "bufferCreated": 1796349025881.9,
+     "hostFilled": 1796349025902.9,
+     "writeReturned": 1796349025913.0999,
+     "uploadDone": 1796349025992.5,
+     "sessionOpen": 1796349025993
+    }
+   },
+   "afterAMiB": 226,
+   "peakWhileOpeningBMiB": 335,
+   "afterBOpenedNotLoadedMiB": 231,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:63123",
+    "uploaded": true,
+    "marks": {
+     "start": 1796349033740.8,
+     "deviceOpen": 1796349033744.7,
+     "bufferCreated": 1796349033745.0999,
+     "hostFilled": 1796349033774.3,
+     "writeReturned": 1796349033798.7,
+     "uploadDone": 1796349033966.4,
+     "sessionOpen": 1796349033967.2
+    }
+   },
+   "peakDuringBLoadMiB": 564,
+   "peak": {
+    "mib": 564,
+    "msAfterLoadStart": 176,
+    "phase": "during waiting for the upload to finish",
+    "sampleCount": 15
+   },
+   "loadBMs": 226,
+   "afterBMiB": 426,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterADestroyedMiB": 326,
+   "addedByBMiB": 195,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 138,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "stock-shared-worker",
+   "note": "stock Chrome, one origin, both tabs use one shared worker holding one device and one copy",
+   "ending": "destroy-device",
+   "browser": "158.0.8127.108",
+   "urlA": "http://127.0.0.1:63123/index.html?mib=96&seed=19088743&mode=shared-worker",
+   "urlB": "http://127.0.0.1:63123/index.html?mib=96&seed=2309737967&mode=shared-worker",
+   "baseMiB": 32,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:63123",
+    "uploaded": true,
+    "marks": {
+     "start": 1796349045914.5,
+     "deviceOpen": 1796349045917,
+     "bufferCreated": 1796349045917.1,
+     "hostFilled": 1796349045940.2,
+     "writeReturned": 1796349045952.4,
+     "uploadDone": 1796349045995.3,
+     "sessionOpen": 1796349045996.1
+    }
+   },
+   "afterAMiB": 226,
+   "peakWhileOpeningBMiB": 334,
+   "afterBOpenedNotLoadedMiB": 229,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:63123",
+    "uploaded": false,
+    "marks": {
+     "start": 1796349053254.2,
+     "sessionOpen": 1796349053254.3
+    }
+   },
+   "peakDuringBLoadMiB": 229,
+   "peak": {
+    "mib": 229,
+    "msAfterLoadStart": -55,
+    "phase": "before load() started (no rise during load)",
+    "sampleCount": 18
    },
    "loadBMs": 0,
    "afterBMiB": 228,
@@ -161,16 +801,17 @@
    },
    "afterADestroyedMiB": 127,
    "addedByBMiB": -1,
-   "addedByOpeningBMiB": 2,
+   "addedByOpeningBMiB": 3,
    "peakAboveSettledMiB": 1,
    "gpuProcessAlive": true
   },
   {
    "name": "stock-two-origins",
    "note": "stock Chrome, two origins, one device each",
+   "ending": "close-tab",
    "browser": "158.0.8127.108",
-   "urlA": "http://127.0.0.1:58952/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:58952/index.html?mib=96&seed=2309737967",
+   "urlA": "http://127.0.0.1:63123/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:63123/index.html?mib=96&seed=2309737967",
    "baseMiB": 33,
    "loadA": {
     "ok": true,
@@ -180,21 +821,21 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:58952",
+    "origin": "http://127.0.0.1:63123",
     "uploaded": true,
     "marks": {
-     "start": 1796347706242.7,
-     "deviceOpen": 1796347706245.5,
-     "bufferCreated": 1796347706245.5999,
-     "hostFilled": 1796347706266.5999,
-     "writeReturned": 1796347706276.7,
-     "uploadDone": 1796347706352.2,
-     "sessionOpen": 1796347706352.9
+     "start": 1796349065074.7,
+     "deviceOpen": 1796349065077.3,
+     "bufferCreated": 1796349065077.3,
+     "hostFilled": 1796349065100.7,
+     "writeReturned": 1796349065111.2,
+     "uploadDone": 1796349065144.5999,
+     "sessionOpen": 1796349065145
     }
    },
    "afterAMiB": 227,
-   "peakWhileOpeningBMiB": 335,
-   "afterBOpenedNotLoadedMiB": 231,
+   "peakWhileOpeningBMiB": 333,
+   "afterBOpenedNotLoadedMiB": 230,
    "loadB": {
     "ok": true,
     "adapter": {
@@ -203,27 +844,27 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://localhost:58952",
+    "origin": "http://localhost:63123",
     "uploaded": true,
     "marks": {
-     "start": 1796347713710.2,
-     "deviceOpen": 1796347713713.3,
-     "bufferCreated": 1796347713713.4001,
-     "hostFilled": 1796347713733.3,
-     "writeReturned": 1796347713742.9001,
-     "uploadDone": 1796347713794.2,
-     "sessionOpen": 1796347713794.9001
+     "start": 1796349072548.0999,
+     "deviceOpen": 1796349072552.2,
+     "bufferCreated": 1796349072552.4,
+     "hostFilled": 1796349072576,
+     "writeReturned": 1796349072588,
+     "uploadDone": 1796349072626.5999,
+     "sessionOpen": 1796349072627.4
     }
    },
-   "peakDuringBLoadMiB": 564,
+   "peakDuringBLoadMiB": 562,
    "peak": {
-    "mib": 564,
-    "msAfterLoadStart": 111,
+    "mib": 562,
+    "msAfterLoadStart": 134,
     "phase": "after load() returned",
-    "sampleCount": 21
+    "sampleCount": 17
    },
-   "loadBMs": 85,
-   "afterBMiB": 426,
+   "loadBMs": 79,
+   "afterBMiB": 425,
    "stepsA": {
     "ok": true,
     "steps": 8,
@@ -234,26 +875,24 @@
     "steps": 8,
     "stateHash": "46d971b9"
    },
-   "destroyA": {
-    "ok": true
-   },
-   "stepsBAfterADestroyed": {
+   "stepsBAfterAClosed": {
     "ok": true,
     "steps": 16,
     "stateHash": "46269a6e"
    },
-   "afterADestroyedMiB": 326,
+   "afterAClosedMiB": 230,
    "addedByBMiB": 195,
-   "addedByOpeningBMiB": 4,
-   "peakAboveSettledMiB": 138,
+   "addedByOpeningBMiB": 3,
+   "peakAboveSettledMiB": 137,
    "gpuProcessAlive": true
   },
   {
    "name": "stock-shared-worker",
    "note": "stock Chrome, one origin, both tabs use one shared worker holding one device and one copy",
+   "ending": "close-tab",
    "browser": "158.0.8127.108",
-   "urlA": "http://127.0.0.1:58952/index.html?mib=96&seed=19088743&mode=shared-worker",
-   "urlB": "http://127.0.0.1:58952/index.html?mib=96&seed=2309737967&mode=shared-worker",
+   "urlA": "http://127.0.0.1:63123/index.html?mib=96&seed=19088743&mode=shared-worker",
+   "urlB": "http://127.0.0.1:63123/index.html?mib=96&seed=2309737967&mode=shared-worker",
    "baseMiB": 33,
    "loadA": {
     "ok": true,
@@ -263,16 +902,16 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:58952",
+    "origin": "http://127.0.0.1:63123",
     "uploaded": true,
     "marks": {
-     "start": 1796347725115.5999,
-     "deviceOpen": 1796347725117.7998,
-     "bufferCreated": 1796347725117.9,
-     "hostFilled": 1796347725139.0999,
-     "writeReturned": 1796347725150.5,
-     "uploadDone": 1796347725200.4,
-     "sessionOpen": 1796347725200.7
+     "start": 1796349085107.0999,
+     "deviceOpen": 1796349085108.7998,
+     "bufferCreated": 1796349085108.9,
+     "hostFilled": 1796349085128.2,
+     "writeReturned": 1796349085136.4,
+     "uploadDone": 1796349085161.0999,
+     "sessionOpen": 1796349085161.4
     }
    },
    "afterAMiB": 227,
@@ -286,182 +925,22 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:58952",
+    "origin": "http://127.0.0.1:63123",
     "uploaded": false,
     "marks": {
-     "start": 1796347732505.2,
-     "sessionOpen": 1796347732505.4
+     "start": 1796349092393.5,
+     "sessionOpen": 1796349092393.7998
     }
    },
    "peakDuringBLoadMiB": 230,
    "peak": {
     "mib": 230,
-    "msAfterLoadStart": -56,
-    "phase": "before load() started (no rise during load)",
-    "sampleCount": 21
-   },
-   "loadBMs": 0,
-   "afterBMiB": 229,
-   "stepsA": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "2398d141"
-   },
-   "stepsB": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "46d971b9"
-   },
-   "destroyA": {
-    "ok": true
-   },
-   "stepsBAfterADestroyed": {
-    "ok": false,
-    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
-   },
-   "afterADestroyedMiB": 127,
-   "addedByBMiB": -1,
-   "addedByOpeningBMiB": 3,
-   "peakAboveSettledMiB": 1,
-   "gpuProcessAlive": true
-  },
-  {
-   "name": "stock-two-origins",
-   "note": "stock Chrome, two origins, one device each",
-   "browser": "158.0.8127.108",
-   "urlA": "http://127.0.0.1:58952/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:58952/index.html?mib=96&seed=2309737967",
-   "baseMiB": 32,
-   "loadA": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:58952",
-    "uploaded": true,
-    "marks": {
-     "start": 1796347743720.5,
-     "deviceOpen": 1796347743723.1,
-     "bufferCreated": 1796347743723.2002,
-     "hostFilled": 1796347743745.5,
-     "writeReturned": 1796347743763.7002,
-     "uploadDone": 1796347743833.7002,
-     "sessionOpen": 1796347743835.1
-    }
-   },
-   "afterAMiB": 226,
-   "peakWhileOpeningBMiB": 334,
-   "afterBOpenedNotLoadedMiB": 229,
-   "loadB": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://localhost:58952",
-    "uploaded": true,
-    "marks": {
-     "start": 1796347751064.7,
-     "deviceOpen": 1796347751068,
-     "bufferCreated": 1796347751068,
-     "hostFilled": 1796347751088.2,
-     "writeReturned": 1796347751097.3,
-     "uploadDone": 1796347751126.8,
-     "sessionOpen": 1796347751127.3
-    }
-   },
-   "peakDuringBLoadMiB": 562,
-   "peak": {
-    "mib": 562,
-    "msAfterLoadStart": 109,
-    "phase": "after load() returned",
-    "sampleCount": 21
-   },
-   "loadBMs": 63,
-   "afterBMiB": 424,
-   "stepsA": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "2398d141"
-   },
-   "stepsB": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "46d971b9"
-   },
-   "destroyA": {
-    "ok": true
-   },
-   "stepsBAfterADestroyed": {
-    "ok": true,
-    "steps": 16,
-    "stateHash": "46269a6e"
-   },
-   "afterADestroyedMiB": 324,
-   "addedByBMiB": 195,
-   "addedByOpeningBMiB": 3,
-   "peakAboveSettledMiB": 138,
-   "gpuProcessAlive": true
-  },
-  {
-   "name": "stock-shared-worker",
-   "note": "stock Chrome, one origin, both tabs use one shared worker holding one device and one copy",
-   "browser": "158.0.8127.108",
-   "urlA": "http://127.0.0.1:58952/index.html?mib=96&seed=19088743&mode=shared-worker",
-   "urlB": "http://127.0.0.1:58952/index.html?mib=96&seed=2309737967&mode=shared-worker",
-   "baseMiB": 32,
-   "loadA": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:58952",
-    "uploaded": true,
-    "marks": {
-     "start": 1796347762505.0999,
-     "deviceOpen": 1796347762507,
-     "bufferCreated": 1796347762507,
-     "hostFilled": 1796347762526.8,
-     "writeReturned": 1796347762536.3,
-     "uploadDone": 1796347762561.8,
-     "sessionOpen": 1796347762562.2
-    }
-   },
-   "afterAMiB": 227,
-   "peakWhileOpeningBMiB": 335,
-   "afterBOpenedNotLoadedMiB": 231,
-   "loadB": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:58952",
-    "uploaded": false,
-    "marks": {
-     "start": 1796347769742.4,
-     "sessionOpen": 1796347769742.5999
-    }
-   },
-   "peakDuringBLoadMiB": 231,
-   "peak": {
-    "mib": 231,
-    "msAfterLoadStart": -54,
+    "msAfterLoadStart": -59,
     "phase": "before load() started (no rise during load)",
     "sampleCount": 20
    },
    "loadBMs": 0,
-   "afterBMiB": 229,
+   "afterBMiB": 228,
    "stepsA": {
     "ok": true,
     "steps": 8,
@@ -472,16 +951,14 @@
     "steps": 8,
     "stateHash": "46d971b9"
    },
-   "destroyA": {
-    "ok": true
+   "stepsBAfterAClosed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
    },
-   "stepsBAfterADestroyed": {
-    "ok": false,
-    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
-   },
-   "afterADestroyedMiB": 127,
+   "afterAClosedMiB": 229,
    "addedByBMiB": -2,
-   "addedByOpeningBMiB": 4,
+   "addedByOpeningBMiB": 3,
    "peakAboveSettledMiB": 2,
    "gpuProcessAlive": true
   }

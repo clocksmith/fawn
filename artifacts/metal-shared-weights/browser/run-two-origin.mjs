@@ -77,9 +77,10 @@ async function launch(name) {
   return { browser, context: browser.contexts()[0], pid: child.pid, version, close };
 }
 
-async function arm(name, urlA, urlB, note) {
+// ending: 'destroy-device' calls device.destroy() from A; 'close-tab' closes A's tab the ordinary way.
+async function arm(name, urlA, urlB, note, ending) {
   const run = await launch(name);
-  const result = { name, note, browser: run.version, urlA, urlB };
+  const result = { name, note, ending, browser: run.version, urlA, urlB };
   try {
     const pageA = await run.context.newPage();
     await pageA.goto(urlA);
@@ -121,9 +122,16 @@ async function arm(name, urlA, urlB, note) {
 
     result.stepsA = await pageA.evaluate((n) => window.fixture.step(n), STEPS);
     result.stepsB = await pageB.evaluate((n) => window.fixture.step(n), STEPS);
-    result.destroyA = await pageA.evaluate(() => window.fixture.destroyDevice());
-    result.stepsBAfterADestroyed = await pageB.evaluate((n) => window.fixture.step(n), STEPS);
-    result.afterADestroyedMiB = await settled(gpu);
+    if (ending === 'close-tab') {
+      await pageA.close();
+      await sleep(1000);
+      result.stepsBAfterAClosed = await pageB.evaluate((n) => window.fixture.step(n), STEPS);
+      result.afterAClosedMiB = await settled(gpu);
+    } else {
+      result.destroyA = await pageA.evaluate(() => window.fixture.destroyDevice());
+      result.stepsBAfterADestroyed = await pageB.evaluate((n) => window.fixture.step(n), STEPS);
+      result.afterADestroyedMiB = await settled(gpu);
+    }
     result.addedByBMiB = result.afterBMiB - result.afterBOpenedNotLoadedMiB;
     result.addedByOpeningBMiB = result.afterBOpenedNotLoadedMiB - result.afterAMiB;
     result.peakAboveSettledMiB = result.peakDuringBLoadMiB - result.afterBMiB;
@@ -141,11 +149,13 @@ const query = (seed, extra = '') => `index.html?mib=${MIB}&seed=${seed}${extra}`
 const arms = [];
 const REPEATS = Number(process.env.REPEATS || 3);
 for (let repeat = 0; repeat < REPEATS; repeat++) {
-  // 127.0.0.1 and localhost are different origins and different sites served by one server.
-  arms.push(await arm('stock-two-origins', `http://127.0.0.1:${port}/${query(0x1234567)}`, `http://localhost:${port}/${query(0x89abcdef)}`,
-    'stock Chrome, two origins, one device each'));
-  arms.push(await arm('stock-shared-worker', `http://127.0.0.1:${port}/${query(0x1234567, '&mode=shared-worker')}`, `http://127.0.0.1:${port}/${query(0x89abcdef, '&mode=shared-worker')}`,
-    'stock Chrome, one origin, both tabs use one shared worker holding one device and one copy'));
+  for (const ending of ['destroy-device', 'close-tab']) {
+    // 127.0.0.1 and localhost are different origins and different sites served by one server.
+    arms.push(await arm('stock-two-origins', `http://127.0.0.1:${port}/${query(0x1234567)}`, `http://localhost:${port}/${query(0x89abcdef)}`,
+      'stock Chrome, two origins, one device each', ending));
+    arms.push(await arm('stock-shared-worker', `http://127.0.0.1:${port}/${query(0x1234567, '&mode=shared-worker')}`, `http://127.0.0.1:${port}/${query(0x89abcdef, '&mode=shared-worker')}`,
+      'stock Chrome, one origin, both tabs use one shared worker holding one device and one copy', ending));
+  }
 }
 server.close();
 
@@ -158,5 +168,5 @@ const report = { schema: 'fawn.shared-weights-browser-fixture/v1', timestamp: ne
     { name: 'fawn-dawn-two-origins', reason: 'needs the Fawn Chromium build' }] };
 const out = process.argv[2] || path.join(here, 'stock-arms-receipt.json');
 fs.writeFileSync(out, JSON.stringify(report, null, 1));
-for (const a of arms) console.log(a.name, a.error ? `ERROR ${a.error}` : JSON.stringify({ base: a.baseMiB, afterA: a.afterAMiB, openPeak: a.peakWhileOpeningBMiB, bOpen: a.afterBOpenedNotLoadedMiB, peak: a.peak, afterB: a.afterBMiB, addedByB: a.addedByBMiB, bUploaded: a.loadB?.uploaded, loadBMs: a.loadBMs,
-  A: a.stepsA?.ok, B: a.stepsB?.ok, BafterAdestroyed: a.stepsBAfterADestroyed, adapter: a.loadA?.adapter, loadB: a.loadB?.ok ?? a.loadB }));
+for (const a of arms) console.log(a.name, a.ending, a.error ? `ERROR ${a.error}` : JSON.stringify({ afterA: a.afterAMiB, bOpen: a.afterBOpenedNotLoadedMiB, peak: a.peak?.mib, afterB: a.afterBMiB,
+  addedByB: a.addedByBMiB, A: a.stepsA?.ok, B: a.stepsB?.ok, BafterA: a.stepsBAfterADestroyed ?? a.stepsBAfterAClosed, afterAGone: a.afterADestroyedMiB ?? a.afterAClosedMiB }));
