@@ -1,0 +1,21 @@
+18:30:34 arm doe-sharing-off
+18:31:02 doe-sharing-off A answered
+18:31:25 doe-sharing-off B answered
+18:31:42 doe-sharing-off round 2 done
+18:33:54 doe-sharing-off round 3 done
+18:34:41 doe-sharing-off round 4 done
+18:35:22 arm doe-upload-sharing
+18:37:41 doe-upload-sharing A answered
+18:41:18 doe-upload-sharing B answered
+18:41:42 doe-upload-sharing round 2 done
+18:43:16 doe-upload-sharing round 3 done
+18:44:13 doe-upload-sharing round 4 done
+18:44:41 arm stock-chrome
+18:49:36 stock-chrome A answered
+18:53:33 stock-chrome B answered
+18:55:11 stock-chrome round 2 done
+18:55:38 stock-chrome round 3 done
+18:57:19 stock-chrome round 4 done
+doe-sharing-off {"afterA":5837,"peakB":11613,"afterB":11537,"before":{"ok":true,"buffers":615,"allocations":615,"adopted":0,"message":"Counted sharable buffers."},"afterSession":11590,"afterAClosed":11509,"events":0,"refused":{},"privateCopies":{},"gpuErrors":0}
+doe-upload-sharing {"afterA":5825,"peakB":9353,"afterB":9285,"before":{"ok":true,"buffers":615,"allocations":355,"adopted":0,"message":"Counted sharable buffers."},"afterSession":9252,"afterAClosed":9242,"events":0,"refused":{},"privateCopies":{},"gpuErrors":0}
+stock-chrome {"afterA":5791,"peakB":11565,"afterB":11459,"before":{"ok":false,"message":"stock Chrome has no sharing call"},"afterSession":11445,"afterAClosed":11462,"events":0,"refused":{},"privateCopies":{},"gpuErrors":0}
