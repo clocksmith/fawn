@@ -1,0 +1,361 @@
+diff --git a/components/viz/service/gl/gpu_service_impl.cc b/components/viz/service/gl/gpu_service_impl.cc
+index 5b9d412..1e4f0a2 100644
+--- a/components/viz/service/gl/gpu_service_impl.cc
++++ b/components/viz/service/gl/gpu_service_impl.cc
+@@ -24,6 +24,7 @@
+ #include "base/synchronization/waitable_event.h"
+ #include "base/system/sys_info.h"
+ #include "base/task/bind_post_task.h"
++#include "gpu/command_buffer/service/webgpu_decoder.h"
+ #include "base/task/sequenced_task_runner.h"
+ #include "base/task/single_thread_task_runner.h"
+ #include "base/task/task_traits.h"
+@@ -1232,6 +1233,26 @@ void GpuServiceImpl::Crash() {
+   gl::Crash();
+ }
+ 
++void GpuServiceImpl::FawnShareIdenticalBuffers(
++    uint64_t min_bytes,
++    bool share,
++    FawnShareIdenticalBuffersCallback callback) {
++  DCHECK(io_runner_->BelongsToCurrentThread());
++  // WebGPU decoders and their devices live on the GPU main thread.
++  main_runner_->PostTask(
++      FROM_HERE,
++      base::BindOnce(
++          [](uint64_t min_bytes, bool share,
++             FawnShareIdenticalBuffersCallback reply) {
++            gpu::webgpu::FawnSharedBufferReport report =
++                gpu::webgpu::FawnShareIdenticalBuffers(min_bytes, share);
++            std::move(reply).Run(report.ok, report.buffers, report.allocations,
++                                 report.adopted, std::move(report.message));
++          },
++          min_bytes, share,
++          base::BindPostTask(io_runner_, std::move(callback))));
++}
++
+ void GpuServiceImpl::Hang() {
+   DCHECK(io_runner_->BelongsToCurrentThread());
+   main_runner_->PostTask(FROM_HERE, base::BindOnce(&gl::Hang));
+diff --git a/components/viz/service/gl/gpu_service_impl.h b/components/viz/service/gl/gpu_service_impl.h
+index dc0d975..e2f7295 100644
+--- a/components/viz/service/gl/gpu_service_impl.h
++++ b/components/viz/service/gl/gpu_service_impl.h
+@@ -252,6 +252,10 @@ class VIZ_SERVICE_EXPORT GpuServiceImpl
+   void WriteClangProfilingProfile(
+       WriteClangProfilingProfileCallback callback) override;
+ #endif
++  void FawnShareIdenticalBuffers(
++      uint64_t min_bytes,
++      bool share,
++      FawnShareIdenticalBuffersCallback callback) override;
+   void Crash() override;
+   void Hang() override;
+   void ThrowJavaException() override;
+diff --git a/components/viz/test/stub_gpu_service.cc b/components/viz/test/stub_gpu_service.cc
+index 97034fd..004247f 100644
+--- a/components/viz/test/stub_gpu_service.cc
++++ b/components/viz/test/stub_gpu_service.cc
+@@ -113,6 +113,11 @@ void StubGpuService::WriteClangProfilingProfile(
+ void StubGpuService::GetDawnInfo(bool collect_metrics,
+                                  GetDawnInfoCallback callback) {}
+ 
++void StubGpuService::FawnShareIdenticalBuffers(
++    uint64_t min_bytes,
++    bool share,
++    FawnShareIdenticalBuffersCallback callback) {}
++
+ void StubGpuService::Crash() {}
+ 
+ void StubGpuService::Hang() {}
+diff --git a/components/viz/test/stub_gpu_service.h b/components/viz/test/stub_gpu_service.h
+index 04df449..1f5e7c4 100644
+--- a/components/viz/test/stub_gpu_service.h
++++ b/components/viz/test/stub_gpu_service.h
+@@ -95,6 +95,10 @@ class StubGpuService : public mojom::GpuService {
+       WriteClangProfilingProfileCallback callback) override;
+ #endif
+   void GetDawnInfo(bool collect_metrics, GetDawnInfoCallback callback) override;
++  void FawnShareIdenticalBuffers(
++      uint64_t min_bytes,
++      bool share,
++      FawnShareIdenticalBuffersCallback callback) override;
+   void Crash() override;
+   void Hang() override;
+   void ThrowJavaException() override;
+diff --git a/content/browser/devtools/protocol/browser_handler.cc b/content/browser/devtools/protocol/browser_handler.cc
+index bd6edf9..5a285d6 100644
+--- a/content/browser/devtools/protocol/browser_handler.cc
++++ b/content/browser/devtools/protocol/browser_handler.cc
+@@ -729,6 +729,29 @@ Response BrowserHandler::CrashGpuProcess() {
+   return Response::Success();
+ }
+ 
++void BrowserHandler::FawnShareIdenticalBuffers(
++    int in_min_bytes,
++    bool in_share,
++    std::unique_ptr<FawnShareIdenticalBuffersCallback> callback) {
++  auto* host = GpuProcessHost::Get();
++  if (!host || !host->gpu_service() || in_min_bytes < 0) {
++    callback->sendSuccess(false, 0, 0, 0,
++                          host ? "Invalid minBytes." : "No live GPU process.");
++    return;
++  }
++  host->gpu_service()->FawnShareIdenticalBuffers(
++      static_cast<uint64_t>(in_min_bytes), in_share,
++      base::BindOnce(
++          [](std::unique_ptr<FawnShareIdenticalBuffersCallback> callback,
++             bool ok, uint32_t buffers, uint32_t allocations, uint32_t adopted,
++             const std::string& message) {
++            callback->sendSuccess(ok, static_cast<int>(buffers),
++                                  static_cast<int>(allocations),
++                                  static_cast<int>(adopted), message);
++          },
++          std::move(callback)));
++}
++
+ Response BrowserHandler::GetGlobalPrivacyControl(bool* out_gpc) {
+   if (!blink::IsGlobalPrivacyControlFeatureEnabled()) {
+     return Response::ServerError("Global Privacy Control is disabled.");
+diff --git a/content/browser/devtools/protocol/browser_handler.h b/content/browser/devtools/protocol/browser_handler.h
+index 9e1ba76..584955f 100644
+--- a/content/browser/devtools/protocol/browser_handler.h
++++ b/content/browser/devtools/protocol/browser_handler.h
+@@ -105,6 +105,10 @@ class BrowserHandler : public DevToolsDomainHandler,
+ 
+   Response Crash() override;
+   Response CrashGpuProcess() override;
++  void FawnShareIdenticalBuffers(
++      int in_min_bytes,
++      bool in_share,
++      std::unique_ptr<FawnShareIdenticalBuffersCallback> callback) override;
+ 
+   Response GetGlobalPrivacyControl(bool* out_gpc) override;
+   Response SetGlobalPrivacyControl(bool in_gpc, bool* out_gpc) override;
+diff --git a/content/browser/devtools/protocol_config.json b/content/browser/devtools/protocol_config.json
+index d5ffdcf..b590dcf 100644
+--- a/content/browser/devtools/protocol_config.json
++++ b/content/browser/devtools/protocol_config.json
+@@ -19,8 +19,8 @@
+             },
+             {
+                 "domain": "Browser",
+-                "include": ["getVersion", "getHistograms", "getHistogram", "getBrowserCommandLine", "grantPermissions", "setDownloadBehavior", "cancelDownload", "resetPermissions", "crash", "crashGpuProcess", "setPermission", "getGlobalPrivacyControl", "setGlobalPrivacyControl", "addMockCamera"],
+-                "async": ["grantPermissions", "resetPermissions", "setPermission"]
++                "include": ["getVersion", "getHistograms", "getHistogram", "getBrowserCommandLine", "grantPermissions", "setDownloadBehavior", "cancelDownload", "resetPermissions", "crash", "crashGpuProcess", "fawnShareIdenticalBuffers", "setPermission", "getGlobalPrivacyControl", "setGlobalPrivacyControl", "addMockCamera"],
++                "async": ["grantPermissions", "resetPermissions", "setPermission", "fawnShareIdenticalBuffers"]
+             },
+             {
+                 "domain": "DOM",
+diff --git a/gpu/command_buffer/service/webgpu_decoder.h b/gpu/command_buffer/service/webgpu_decoder.h
+index 25bc1a9..5318035 100644
+--- a/gpu/command_buffer/service/webgpu_decoder.h
++++ b/gpu/command_buffer/service/webgpu_decoder.h
+@@ -6,6 +6,7 @@
+ #define GPU_COMMAND_BUFFER_SERVICE_WEBGPU_DECODER_H_
+ 
+ #include <optional>
++#include <string>
+ 
+ #include "base/memory/raw_ptr.h"
+ #include "gpu/command_buffer/service/common_decoder.h"
+@@ -64,6 +65,22 @@ class GPU_GLES2_EXPORT WebGPUDecoder : public DecoderContext,
+                 gles2::Outputter* outputter);
+ };
+ 
++// Fawn: across the live WebGPU decoders that run on the Doe runtime, counts
++// the sharable buffers of at least `min_bytes` and the native allocations that
++// hold them. With `share`, a buffer whose bytes equal those of a same-sized
++// buffer in another decoder first gives up its own allocation for that one;
++// both then refuse writes. Pages are not involved. Call on the GPU main thread.
++struct GPU_GLES2_EXPORT FawnSharedBufferReport {
++  bool ok = false;
++  uint32_t buffers = 0;
++  uint32_t allocations = 0;
++  uint32_t adopted = 0;
++  std::string message;
++};
++GPU_GLES2_EXPORT FawnSharedBufferReport FawnShareIdenticalBuffers(
++    uint64_t min_bytes,
++    bool share);
++
+ }  // namespace webgpu
+ }  // namespace gpu
+ 
+diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
+index 39573b3..84a76ba 100644
+--- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
++++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
+@@ -20,6 +20,7 @@
+ #include "base/memory/ptr_util.h"
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/raw_ref.h"
++#include "base/no_destructor.h"
+ #include "base/notimplemented.h"
+ #include "base/notreached.h"
+ #include "base/numerics/checked_math.h"
+@@ -147,6 +148,19 @@ WGPUStringView MakeStringView() {
+ // WebGPUDecoderImpl from thread-local storage and forwards the call to the
+ // member function.
+ class WebGPUDecoderImpl;
++
++// Every live decoder, in creation order. GPU main thread only.
++std::vector<WebGPUDecoderImpl*>& LiveWebGPUDecoders() {
++  static base::NoDestructor<std::vector<WebGPUDecoderImpl*>> decoders;
++  return *decoders;
++}
++
++struct FawnSharableDecoderBuffer {
++  raw_ptr<WebGPUDecoderImpl> decoder;
++  WGPUBuffer buffer;
++  dawn::native::FawnSharableBuffer info;
++};
++
+ constinit thread_local WebGPUDecoderImpl* parent_decoder = nullptr;
+ base::AutoReset<WebGPUDecoderImpl*> ScopedParentDecoder(
+     WebGPUDecoderImpl* parent) {
+@@ -174,6 +188,29 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+   // WebGPUDecoder implementation
+   ContextResult Initialize(const GpuFeatureInfo& gpu_feature_info) override;
+ 
++  // Appends this decoder's sharable buffers of at least `min_bytes`. Only a
++  // decoder on the Doe runtime has any.
++  void FawnAppendSharableBuffers(uint64_t min_bytes,
++                                 std::vector<FawnSharableDecoderBuffer>* out) {
++    if (!use_doe_runtime_ || !wire_server_) {
++      return;
++    }
++    const auto resetter = ScopedParentDecoder(this);
++    for (WGPUBuffer buffer : wire_server_->FawnLiveBuffers()) {
++      dawn::native::FawnSharableBuffer info;
++      if (buffer && dawn::native::FawnDescribeSharableBuffer(buffer, &info) &&
++          info.size >= min_bytes) {
++        out->push_back({this, buffer, info});
++      }
++    }
++  }
++
++  // `destination` is one of this decoder's buffers.
++  bool FawnAdoptSharedBuffer(WGPUBuffer source, WGPUBuffer destination) {
++    const auto resetter = ScopedParentDecoder(this);
++    return dawn::native::FawnAdoptSharedBuffer(source, destination);
++  }
++
+   // DecoderContext implementation.
+   base::WeakPtr<DecoderContext> AsWeakPtr() override {
+     return weak_ptr_factory_.GetWeakPtr();
+@@ -1307,9 +1344,11 @@ WebGPUDecoderImpl::WebGPUDecoderImpl(
+   if (isolation_key_provider_ == nullptr) {
+     isolation_key_ = "";
+   }
++  LiveWebGPUDecoders().push_back(this);
+ }
+ 
+ WebGPUDecoderImpl::~WebGPUDecoderImpl() {
++  std::erase(LiveWebGPUDecoders(), this);
+   Destroy(false);
+ }
+ 
+@@ -2853,5 +2892,57 @@ error::Error WebGPUDecoderImpl::HandleSetWebGPUExecutionContextToken(
+   return error::kNoError;
+ }
+ 
++FawnSharedBufferReport FawnShareIdenticalBuffers(uint64_t min_bytes,
++                                                 bool share) {
++  FawnSharedBufferReport report;
++  std::vector<FawnSharableDecoderBuffer> buffers;
++  for (WebGPUDecoderImpl* decoder : LiveWebGPUDecoders()) {
++    decoder->FawnAppendSharableBuffers(min_bytes, &buffers);
++  }
++  if (buffers.empty()) {
++    report.message = "No sharable buffer on a Doe WebGPU context.";
++    return report;
++  }
++  if (share) {
++    // Earlier decoders keep their allocation; a later decoder's buffer adopts
++    // the first same-sized buffer of another decoder that the runtime accepts,
++    // which it does only for identical bytes.
++    for (size_t later = 1; later < buffers.size(); ++later) {
++      for (size_t earlier = 0; earlier < later; ++earlier) {
++        if (buffers[earlier].decoder == buffers[later].decoder ||
++            buffers[earlier].info.device == buffers[later].info.device ||
++            buffers[earlier].info.size != buffers[later].info.size ||
++            buffers[earlier].info.allocation ==
++                buffers[later].info.allocation) {
++          continue;
++        }
++        if (buffers[later].decoder->FawnAdoptSharedBuffer(
++                buffers[earlier].buffer, buffers[later].buffer)) {
++          buffers[later].info.allocation = buffers[earlier].info.allocation;
++          ++report.adopted;
++          break;
++        }
++      }
++    }
++  }
++  // Count from the runtime, not from the bookkeeping above.
++  std::vector<uintptr_t> allocations;
++  for (const FawnSharableDecoderBuffer& entry : buffers) {
++    dawn::native::FawnSharableBuffer now;
++    if (!dawn::native::FawnDescribeSharableBuffer(entry.buffer, &now)) {
++      continue;
++    }
++    ++report.buffers;
++    if (!std::ranges::contains(allocations, now.allocation)) {
++      allocations.push_back(now.allocation);
++    }
++  }
++  report.allocations = static_cast<uint32_t>(allocations.size());
++  report.ok = true;
++  report.message = share ? "Shared identical buffers across WebGPU contexts."
++                         : "Counted sharable buffers.";
++  return report;
++}
++
+ }  // namespace webgpu
+ }  // namespace gpu
+diff --git a/services/viz/privileged/mojom/gl/gpu_service.mojom b/services/viz/privileged/mojom/gl/gpu_service.mojom
+index 3fcfa9a..f6a46bb 100644
+--- a/services/viz/privileged/mojom/gl/gpu_service.mojom
++++ b/services/viz/privileged/mojom/gl/gpu_service.mojom
+@@ -220,6 +220,14 @@ interface GpuService {
+   // Requests Dawn Info for about:gpu.
+   GetDawnInfo(bool collect_metrics) => (array<string> dawn_info_list);
+ 
++  // Fawn: reports the sharable WebGPU buffers of at least `min_bytes` across
++  // the Doe-backed WebGPU contexts and how many native allocations hold them.
++  // With `share`, first makes byte-identical buffers of different contexts use
++  // one native allocation, read-only.
++  FawnShareIdenticalBuffers(uint64 min_bytes, bool share)
++      => (bool ok, uint32 buffers, uint32 allocations, uint32 adopted,
++          string message);
++
+   Crash();
+ 
+   Hang();
+diff --git a/third_party/blink/public/devtools_protocol/domains/Browser.pdl b/third_party/blink/public/devtools_protocol/domains/Browser.pdl
+index 142bd94..6789ab3 100644
+--- a/third_party/blink/public/devtools_protocol/domains/Browser.pdl
++++ b/third_party/blink/public/devtools_protocol/domains/Browser.pdl
+@@ -204,6 +204,21 @@ domain Browser
+   # Crashes GPU process.
+   experimental command crashGpuProcess
+ 
++  # Fawn: counts sharable WebGPU buffers of at least minBytes across the pages
++  # running on the Doe runtime, and the native allocations holding them. With
++  # share, byte-identical buffers of different pages are first made to use one
++  # read-only native allocation.
++  experimental command fawnShareIdenticalBuffers
++    parameters
++      integer minBytes
++      boolean share
++    returns
++      boolean ok
++      integer buffers
++      integer allocations
++      integer adopted
++      string message
++
+   # Returns version information.
+   command getVersion
+     returns
