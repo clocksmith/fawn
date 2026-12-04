@@ -100,6 +100,12 @@ typedef enum doe_mtl_memory { DOE_MTL_SHARED, DOE_MTL_PRIVATE } doe_mtl_memory;
 doe_mtl_status doe_mtl_buffer_create(doe_mtl_context *context, uint64_t size,
     doe_mtl_memory memory, doe_mtl_buffer **out, doe_mtl_error *error);
 doe_mtl_status doe_mtl_buffer_retain(doe_mtl_buffer *buffer);
+/* A second owner of source's native allocation on another context of the same
+ * Metal device. Source must be initialized, live and without unretired uses.
+ * The alias holds its own native reference and its own use chain; neither
+ * owner may write the allocation afterwards (callers enforce that). */
+doe_mtl_status doe_mtl_buffer_alias(doe_mtl_context *context, doe_mtl_buffer *source,
+    doe_mtl_buffer **out, doe_mtl_error *error);
 /* Where Metal has MTLResidencySet (macOS 15+), puts the live allocations of
  * buffers into the queue's residency set and commits it once, wiring their
  * memory now rather than in the host writes that fill them or the first

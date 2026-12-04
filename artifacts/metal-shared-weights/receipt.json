@@ -1,0 +1,46 @@
+{
+ "schema": "fawn.metal-shared-weights/v1",
+ "timestamp": "2026-12-04T00:54:57Z",
+ "baseCommit": "1194b3f39b1a231483d32f48c937271e3c78e52b",
+ "host": {
+  "gpu": "Apple M3",
+  "backend": "Metal",
+  "os": "26.6.2"
+ },
+ "test": "runtime/c/native/tests/metal_shared_weights.c",
+ "command": "make -C runtime/c/native check-metal-shared-weights",
+ "testSha256": "b84ff320e7d3e31ed07dbb0b6d61e303d083868e2a95be1ed4b3f5e855470428",
+ "scope": "native Doe C on physical Metal, two WGPUDevices in one process; not a browser run",
+ "weightsMiB": 96.0,
+ "processFootprintMiB": {
+  "base": 4.0,
+  "deviceALoaded": 108.0,
+  "sharedToB": 108.0,
+  "bOwnCopyControl": 204.1,
+  "aDestroyedBStillComputing": 152.8,
+  "lastOwnerReleased": 56.8
+ },
+ "addedBySharingMiB": 0.0,
+ "addedBySecondUploadMiB": 96.0,
+ "checks": [
+  "one native allocation behind both devices' buffers (allocation identity equal)",
+  "each device ran 9 steps (device B 17) against its own private state; every word matched a CPU reference",
+  "queue write, buffer copy, clear, writable storage dispatch and in-place restore refused on both devices",
+  "refused share calls (same device, mappable buffer, mixed list, duplicate) changed nothing",
+  "device A destroyed; device B kept computing correctly from the same allocation",
+  "memory returned after the last owner released"
+ ],
+ "mutationChecks": [
+  "usage-scope guard removed -> test fails",
+  "seal keeps CopyDst -> test fails",
+  "restore ignores seal -> test fails"
+ ],
+ "notProven": [
+  "browser integration",
+  "cross-process sharing",
+  "Vulkan or D3D12",
+  "hash matching of uploads",
+  "private copy when a page writes",
+  "timing side channel"
+ ]
+}

@@ -144,6 +144,14 @@ void doe_resource_buffer_release(doe_resource_buffer *buffer);
  * recorded/submission references settle. No implicit GPU wait or completion. */
 void doe_resource_buffer_destroy(doe_resource_buffer *buffer);
 bool doe_resource_buffer_available(const doe_resource_buffer *buffer);
+/* A sealed buffer's contents never change again: sealing drops CopyDst from
+ * its usage, so queue writes, copies, clears and texture-to-buffer copies fail
+ * their ordinary usage check, and a writable storage binding of it fails usage
+ * scope validation. Only an available, unmapped buffer without map or
+ * query-resolve usage is sealable. Sealing is permanent and idempotent. */
+bool doe_resource_buffer_sealable(const doe_resource_buffer *buffer);
+doe_resource_status doe_resource_buffer_seal(doe_resource_buffer *buffer);
+bool doe_resource_buffer_sealed(const doe_resource_buffer *buffer);
 const doe_resource_buffer_desc *doe_resource_buffer_description(const doe_resource_buffer *buffer);
 void *doe_resource_buffer_native(const doe_resource_buffer *buffer);
 /* Pure map state/generation admission, not an async callback/future substitute.

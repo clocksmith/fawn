@@ -1,0 +1,6 @@
+Selected adapter backend Metal, type 2: Apple M3
+Selected adapter backend Metal, type 2: Apple M3
+weights 96.0 MiB
+footprint MiB: base 4.0, device A loaded 108.0, shared to B 108.0, B own copy 204.1, A destroyed and B still computing 152.8, last owner released 56.8
+added by sharing 0.0 MiB, added by a second upload 96.0 MiB
+metal shared weights: one allocation, two devices, writes refused, survives device loss

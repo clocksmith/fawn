@@ -16,6 +16,7 @@ struct doe_resource_buffer {
     resource_base base;
     doe_resource_buffer_desc desc;
     bool destroyed, mapped, map_pending;
+    bool sealed; /* Contents are shared read-only; see doe_resource_buffer_seal. */
     uint64_t generation, map_offset, map_size;
     WGPUMapMode map_mode;
     unsigned char *mapped_bytes;

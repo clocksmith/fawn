@@ -44,6 +44,39 @@ doe_mtl_status doe_mtl_buffer_create(doe_mtl_context *context, uint64_t size,
     return doe_mtl_fail(DOE_MTL_OK, "buffer create", error);
 }
 
+doe_mtl_status doe_mtl_buffer_alias(doe_mtl_context *context, doe_mtl_buffer *source,
+    doe_mtl_buffer **out, doe_mtl_error *error) {
+    doe_mtl_buffer *buffer;
+    doe_mtl_status status;
+    if (context == NULL || source == NULL || out == NULL)
+        return doe_mtl_fail(DOE_MTL_INVALID_ARGUMENT, "buffer alias", error);
+    if (source->context->device != context->device)
+        return doe_mtl_fail(DOE_MTL_DEVICE_MISMATCH, "buffer alias device", error);
+    if (source->native == NULL || source->evict_requested || source->poisoned ||
+        !source->initialized || source->owner != NULL || source->uses != NULL)
+        return doe_mtl_fail(DOE_MTL_INVALID_STATE, "buffer alias source", error);
+    buffer = calloc(1, sizeof(*buffer));
+    if (buffer == NULL)
+        return doe_mtl_fail(DOE_MTL_OUT_OF_MEMORY, "buffer alias allocation", error);
+    status = doe_mtl_context_retain(context);
+    if (status != DOE_MTL_OK) {
+        free(buffer);
+        return doe_mtl_fail(status, "buffer alias context lease", error);
+    }
+    buffer->context = context;
+    buffer->references = 1;
+    buffer->size = source->size;
+    buffer->memory = source->memory;
+    buffer->initialized = true;
+    buffer->native = context->native.retain(context->native.userdata, source->native);
+    if (buffer->native == NULL) {
+        doe_mtl_buffer_release(buffer);
+        return doe_mtl_fail(DOE_MTL_NATIVE_FAILURE, "buffer alias retain", error);
+    }
+    *out = buffer;
+    return doe_mtl_fail(DOE_MTL_OK, "buffer alias", error);
+}
+
 doe_mtl_status doe_mtl_buffer_retain(doe_mtl_buffer *buffer) {
     if (buffer == NULL) return DOE_MTL_INVALID_ARGUMENT;
     if (buffer->references == UINT32_MAX) return DOE_MTL_RANGE;
