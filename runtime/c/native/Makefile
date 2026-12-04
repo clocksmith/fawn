@@ -890,6 +890,12 @@ $(BUILD)/metal-shared-uploads: tests/metal_shared_uploads.c tests/shared_weights
 .PHONY: check-metal-shared-uploads
 check-metal-shared-uploads: $(BUILD)/metal-shared-uploads
 	DOE_C_TEST_BACKEND=metal DOE_C_TEST_ADAPTER=physical $(BUILD)/metal-shared-uploads
+# Prints how long uploads and first writes take with and without another holder; asserts nothing about time.
+$(BUILD)/metal-shared-uploads-timing: tests/metal_shared_uploads_timing.c tests/shared_weights_fixture.h tests/consumer.h tests/adapter_class.h $(NATIVE_LIBRARY)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< -L$(BUILD) -lwebgpu_doe_c -Wl,-rpath,$(abspath $(BUILD)) -o $@
+.PHONY: measure-metal-shared-uploads-timing
+measure-metal-shared-uploads-timing: $(BUILD)/metal-shared-uploads-timing
+	DOE_C_TEST_BACKEND=metal DOE_C_TEST_ADAPTER=physical $(BUILD)/metal-shared-uploads-timing
 endif
 
 # CPU call-ledger boundary; no hardware adapter or Metal GPU execution.

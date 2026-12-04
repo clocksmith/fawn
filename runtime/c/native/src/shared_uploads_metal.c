@@ -5,6 +5,7 @@
  * uploaded the same bytes. The second uploader's own allocation is released
  * before it is written, so its pages are never touched. Every sharer is
  * sealed; a later write gives the writer a private copy (shared_weights_metal.c).
+ * A sole holder's write copies too, so a write costs the same shared or not.
  * The registry holds the allocation itself, not a buffer, so it outlives the
  * device that uploaded first. Device mutex first, then the registry mutex. */
 #include "doe_native_snapshot.h"

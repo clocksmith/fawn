@@ -11,6 +11,9 @@ belongs to one device.
   joins the allocation of an earlier upload of the same bytes. The later
   buffer's own allocation is released unwritten, so the second copy is never
   resident. Native test: `make -C runtime/c/native check-metal-shared-uploads`.
+- Device isolation is a named check in `browser/run-two-origin.mjs`
+  (`destroy-device-mid-run`): page A's device is destroyed while page B is
+  part-way through 20,000 steps, each compared with a CPU reference.
 - **After load (the first prototype).** `Browser.fawnShareIdenticalBuffers`
   pairs byte-identical buffers that are already loaded and returns the second
   copy. Both copies are resident until the call. It needs the two Chromium
@@ -40,10 +43,27 @@ it is a decision, not a surprise.
   it on in Fawn; no page API can turn it on or query it. The list is fixed by
   Fawn, not supplied by pages. The after-load call shares any identical bytes
   and stays a development tool: it must not be reachable in a release build.
-- **Not done.** No timing measurements of the signal. No padding of upload
-  time or of the first write to hide it.
+- **Measured (`timing-terminal.txt`, native, 96 MiB, 15 rounds).**
+  - First write to a shared-upload buffer: 0.00 ms as the sole holder against
+    8.16 ms when another device shared it. A page could read that in one try.
+    The sole holder's write is now copied too: 13.00 ms against 9.19 ms, with
+    overlapping ranges. The signal is smaller and needs repeated 96 MiB
+    uploads to read, but it is still there.
+  - Upload: 43.7 ms when nobody else holds the bytes against 42.9 ms when
+    another device does, ranges overlapping. In the browser fixture the page's
+    own upload time had the same median, 75.9 ms, for the first and second
+    page (9 loads each).
+  - Hashing makes a listed-size upload slower than with sharing off (about
+    43 ms against 8 ms natively for 96 MiB).
+- **Not done.** No measurement from inside a page of the write signal, no
+  measurement on the real sites, and no padding to a fixed time. This is the
+  open item before shipping.
 
 ## Limits
+
+- The upload's transfer memory, about the size of the upload, stays mapped in
+  the GPU process per page in every arm and in stock Chrome ("shared memory"
+  in `regionsAfterB`). Sharing removes the second GPU buffer, not that.
 
 - Metal only.
 - Load-time sharing covers `queue.writeBuffer` of a whole buffer of at least

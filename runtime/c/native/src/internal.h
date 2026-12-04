@@ -121,7 +121,7 @@ bool native_shared_upload_adopt(doe_resource_buffer *buffer, native_buffer *payl
     size_t size, uint8_t hash[32], bool *listed);
 /* After the write: make this buffer's allocation the one later uploads join. */
 void native_shared_upload_offer(doe_resource_buffer *buffer, native_buffer *payload, const uint8_t hash[32]);
-/* Gives up payload's share. True when it was the only one, so it keeps the allocation to itself. */
+/* Gives up payload's share. True when it was the only one. */
 bool native_shared_upload_leave(native_buffer *payload);
 void native_shared_weights_install_private_copy(void);
 

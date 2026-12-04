@@ -1,0 +1,18 @@
+Before the sole holder's write was copied too (fawn 3177eae1b7):
+96 MiB of listed bytes, 15 rounds each
+upload, sharing off                                        median    7.07 ms  (min    6.43, max   16.06)
+upload, sharing on, no other device holds the bytes        median   42.06 ms  (min   41.27, max   44.95)
+upload, sharing on, another device holds the bytes         median   40.60 ms  (min   39.82, max   52.41)
+first 4-byte write, sharing off                            median    0.00 ms  (min    0.00, max    0.01)
+first 4-byte write, sharing on, sole holder                median    0.00 ms  (min    0.00, max    0.00)
+first 4-byte write, sharing on, another device shares      median    8.16 ms  (min    6.98, max   18.67)
+
+After (this commit):
+upload, sharing off                                        median    7.66 ms  (min    7.19, max   10.87)
+upload, sharing on, no other device holds the bytes        median   43.71 ms  (min   42.36, max   47.11)
+upload, sharing on, another device holds the bytes         median   42.88 ms  (min   40.55, max   50.19)
+first 4-byte write, sharing off                            median    0.00 ms  (min    0.00, max    0.01)
+first 4-byte write, sharing on, sole holder                median   13.00 ms  (min   11.05, max   24.22)
+first 4-byte write, sharing on, another device shares      median    9.19 ms  (min    7.04, max   28.10)
+
+make -C runtime/c/native measure-metal-shared-uploads-timing, Apple M3, development build, 2026-12-04

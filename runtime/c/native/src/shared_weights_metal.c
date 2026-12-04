@@ -24,8 +24,10 @@ static bool private_copy(doe_resource_buffer *buffer)
     doe_mtl_buffer *copy = NULL;
     if (!payload || !payload->device || payload->device->backend.kind != WGPUBackendType_Metal ||
         !payload->handle.metal) return false;
-    /* The only holder of a shared upload already has the allocation to itself. */
-    if (payload->shared_upload && native_shared_upload_leave(payload)) return true;
+    /* A shared upload's writer is copied even when it is the only holder, so
+     * the time its first write takes does not tell it whether another device
+     * holds the same bytes. */
+    if (payload->shared_upload) native_shared_upload_leave(payload);
     if (doe_mtl_buffer_private_copy(payload->handle.metal, &copy, NULL) != DOE_MTL_OK) return false;
     doe_mtl_buffer *shared = payload->handle.metal;
     payload->handle.metal = copy;

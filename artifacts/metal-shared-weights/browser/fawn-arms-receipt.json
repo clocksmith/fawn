@@ -1,6 +1,6 @@
 {
  "schema": "fawn.shared-weights-browser-fixture/v1",
- "timestamp": "2026-12-04T10:41:38.634Z",
+ "timestamp": "2026-12-04T15:29:28.498Z",
  "weightMiB": 96,
  "stepsPerPhase": 8,
  "measure": "GPU process footprint (macOS footprint tool), MiB",
@@ -10,128 +10,24 @@
   "fawnBaseRevision": "78987b0188c0d6ca399ae30bb450d0209ec0b929",
   "basePatches": "runtime, command-batch, Metal-checkpoint (fawn 78987b0188)",
   "sharingPatchesRevision": "0b8d428dd0",
-  "dawnSharingPatchSha256": "21c6c2c20ae062c56533ac93950398cb52b556bc1f5c017ecf009ee81f784fc2",
-  "chromiumSharingPatchSha256": "90da783fda1c80ce34bba0e657081ac87c9a6c4b393764fcdaee51d754df28e6",
   "outDir": "out/fawn_ckpt",
   "sandbox": "on (no --no-sandbox)",
+  "doeSourceRevision": "3177eae1b725edf7881c9b7148c105e2c524035c",
+  "doeLibraryNote": "make package REVISION=3177eae1b7 in runtime/c, staged unchanged in the app bundle with stage-app-runtime.mjs",
+  "uploadList": "hash list beside the library, passed to the GPU process as DOE_SHARED_UPLOAD_LIST",
+  "peakNote": "real-model peak is sampled from the second site opening until its first reply",
   "binary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Chromium.app/Contents/MacOS/Chromium",
-  "doeLibrary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Chromium.app/Contents/Frameworks/doe-runtime-c328b8e7c1f784d52910ec07a532ed7ae0a8f704359919a398f1be16b7f5502d/libwebgpu_doe_c.dylib",
-  "doeLibrarySha256": "55e645d0a47381ecf0995b22405724fdb191e3e8208b5b2d6d2f6884fe2f9e84"
+  "doeLibrary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Chromium.app/Contents/Frameworks/doe-runtime-a8df9d74f498e0bd6ce7a78c5fe74958e4995a65e03ade740d9b025660ef9139/libwebgpu_doe_c.dylib",
+  "doeLibrarySha256": "77db008fa8a68dd3e2d739c2650ccf053f7aa0fe0a26addba416413fdf51aaf1"
  },
  "arms": [
   {
    "name": "fawn-doe-sharing-off",
    "note": "Fawn on Doe, two origins, one device each, nothing shared",
-   "ending": "destroy-device",
+   "ending": "destroy-device-mid-run",
    "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
-   "baseMiB": 40,
-   "loadA": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380510847.8,
-     "deviceOpen": 1796380510857.5,
-     "bufferCreated": 1796380510857.5999,
-     "hostFilled": 1796380510877,
-     "writeReturned": 1796380510885.3,
-     "uploadDone": 1796380510898.9,
-     "sessionOpen": 1796380510899.3
-    }
-   },
-   "afterAMiB": 229,
-   "peakWhileOpeningBMiB": 346,
-   "afterBOpenedNotLoadedMiB": 234,
-   "loadB": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380518326.2998,
-     "deviceOpen": 1796380518329.5,
-     "bufferCreated": 1796380518329.5,
-     "hostFilled": 1796380518348.9,
-     "writeReturned": 1796380518356,
-     "uploadDone": 1796380518369.4,
-     "sessionOpen": 1796380518369.7
-    }
-   },
-   "peakDuringBLoadMiB": 426,
-   "peak": {
-    "mib": 426,
-    "msAfterLoadStart": 25,
-    "phase": "during the queue write call",
-    "sampleCount": 21
-   },
-   "loadBMs": 43,
-   "afterBMiB": 423,
-   "nativeBeforeSharing": {
-    "ok": true,
-    "buffers": 2,
-    "allocations": 2,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "nativeAfter": {
-    "ok": true,
-    "buffers": 2,
-    "allocations": 2,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "runtimeAbiMismatchLogged": false,
-   "stepsA": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "2398d141"
-   },
-   "stepsB": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "46d971b9"
-   },
-   "destroyA": {
-    "ok": true
-   },
-   "stepsBAfterADestroyed": {
-    "ok": true,
-    "steps": 16,
-    "stateHash": "46269a6e"
-   },
-   "afterADestroyedMiB": 328,
-   "nativeAfterAGone": {
-    "ok": true,
-    "buffers": 1,
-    "allocations": 1,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "addedByBMiB": 189,
-   "addedByOpeningBMiB": 5,
-   "peakAboveSettledMiB": 3,
-   "gpuProcessAlive": true
-  },
-  {
-   "name": "fawn-doe-sharing-on",
-   "note": "Fawn on Doe, two origins, one device each, identical buffers shared by the browser",
-   "ending": "destroy-device",
-   "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
    "baseMiB": 37,
    "loadA": {
     "ok": true,
@@ -141,20 +37,38 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
+    "origin": "http://127.0.0.1:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380529884.6,
-     "deviceOpen": 1796380529889.2002,
-     "bufferCreated": 1796380529889.4001,
-     "hostFilled": 1796380529909.8,
-     "writeReturned": 1796380529916.5,
-     "uploadDone": 1796380529930.1,
-     "sessionOpen": 1796380529930.5
+     "start": 1796397252436.6,
+     "deviceOpen": 1796397252457.5,
+     "bufferCreated": 1796397252458.9001,
+     "hostFilled": 1796397252508.5,
+     "writeReturned": 1796397252527.5,
+     "uploadDone": 1796397252551.6,
+     "sessionOpen": 1796397252559.3
     }
    },
-   "afterAMiB": 226,
-   "peakWhileOpeningBMiB": 341,
+   "afterAMiB": 227,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 98
+    },
+    "Memory Tag 253": {
+     "dirty": 4,
+     "swapped": 14
+    },
+    "shared memory": {
+     "dirty": 96,
+     "swapped": 1
+    },
+    "TOTAL": {
+     "dirty": 104,
+     "swapped": 123
+    }
+   },
+   "peakWhileOpeningBMiB": 343,
    "afterBOpenedNotLoadedMiB": 232,
    "loadB": {
     "ok": true,
@@ -164,27 +78,49 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
+    "origin": "http://localhost:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380537397.2,
-     "deviceOpen": 1796380537400.2998,
-     "bufferCreated": 1796380537400.4,
-     "hostFilled": 1796380537420,
-     "writeReturned": 1796380537428.2,
-     "uploadDone": 1796380537441.7,
-     "sessionOpen": 1796380537442.0999
+     "start": 1796397261734.5,
+     "deviceOpen": 1796397261739.7,
+     "bufferCreated": 1796397261739.9,
+     "hostFilled": 1796397261761.9,
+     "writeReturned": 1796397261773.2,
+     "uploadDone": 1796397261791,
+     "sessionOpen": 1796397261793.7998
     }
    },
    "peakDuringBLoadMiB": 424,
    "peak": {
     "mib": 424,
-    "msAfterLoadStart": 26,
-    "phase": "during the queue write call",
-    "sampleCount": 21
+    "msAfterLoadStart": 25,
+    "phase": "during filling the host copy",
+    "sampleCount": 20
    },
-   "loadBMs": 45,
+   "loadBMs": 59,
    "afterBMiB": 422,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 194
+    },
+    "Memory Tag 253": {
+     "dirty": 6,
+     "swapped": 14
+    },
+    "shared memory": {
+     "dirty": 26,
+     "swapped": 168
+    },
+    "TOTAL": {
+     "dirty": 35,
+     "swapped": 387
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 35,
+     "swapped": 387
+    }
+   },
    "nativeBeforeSharing": {
     "ok": true,
     "buffers": 2,
@@ -192,19 +128,10 @@
     "adopted": 0,
     "message": "Counted sharable buffers."
    },
-   "sharing": {
-    "ok": true,
-    "buffers": 2,
-    "allocations": 1,
-    "adopted": 1,
-    "message": "Shared identical buffers across WebGPU contexts."
-   },
-   "afterSharingMiB": 326,
-   "returnedBySharingMiB": 96,
    "nativeAfter": {
     "ok": true,
     "buffers": 2,
-    "allocations": 1,
+    "allocations": 2,
     "adopted": 0,
     "message": "Counted sharable buffers."
    },
@@ -224,153 +151,39 @@
    },
    "stepsBAfterADestroyed": {
     "ok": true,
-    "steps": 16,
-    "stateHash": "46269a6e"
+    "steps": 20008,
+    "stateHash": "758a8ae8"
    },
-   "afterADestroyedMiB": 326,
+   "midRun": {
+    "steps": 20000,
+    "runMs": 6912,
+    "destroyedAtMs": 402,
+    "destroyedWhileBRunning": true
+   },
+   "stepsAAfterDestroy": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 331,
    "nativeAfterAGone": {
-    "ok": true,
-    "buffers": 1,
-    "allocations": 1,
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
     "adopted": 0,
-    "message": "Counted sharable buffers."
+    "message": "No sharable buffer on a Doe WebGPU context."
    },
    "addedByBMiB": 190,
-   "addedByOpeningBMiB": 6,
-   "peakAboveSettledMiB": 2,
-   "gpuProcessAlive": true,
-   "verdict": {
-    "twoAllocationsBefore": true,
-    "oneAllocationAfter": true,
-    "bothCorrectAfterSharing": true,
-    "bCorrectAfterAGone": true,
-    "oneAllocationAfterAGone": true,
-    "noAbiMismatchLogged": true
-   },
-   "pass": true
-  },
-  {
-   "name": "fawn-dawn-two-origins",
-   "note": "the same Fawn binary on Dawn; the sharing call is expected to find nothing",
-   "ending": "destroy-device",
-   "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
-   "baseMiB": 40,
-   "loadA": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380550637.2,
-     "deviceOpen": 1796380550640.1,
-     "bufferCreated": 1796380550640.2,
-     "hostFilled": 1796380550660.1,
-     "writeReturned": 1796380550667.7,
-     "uploadDone": 1796380550690.6,
-     "sessionOpen": 1796380550691
-    }
-   },
-   "afterAMiB": 233,
-   "peakWhileOpeningBMiB": 349,
-   "afterBOpenedNotLoadedMiB": 238,
-   "loadB": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380558094.6,
-     "deviceOpen": 1796380558097.4001,
-     "bufferCreated": 1796380558097.5,
-     "hostFilled": 1796380558116.2,
-     "writeReturned": 1796380558123.4001,
-     "uploadDone": 1796380558148.3,
-     "sessionOpen": 1796380558148.7
-    }
-   },
-   "peakDuringBLoadMiB": 571,
-   "peak": {
-    "mib": 571,
-    "msAfterLoadStart": 24,
-    "phase": "during the queue write call",
-    "sampleCount": 21
-   },
-   "loadBMs": 54,
-   "afterBMiB": 432,
-   "nativeBeforeSharing": {
-    "ok": false,
-    "buffers": 0,
-    "allocations": 0,
-    "adopted": 0,
-    "message": "No sharable buffer on a Doe WebGPU context."
-   },
-   "sharing": {
-    "ok": false,
-    "buffers": 0,
-    "allocations": 0,
-    "adopted": 0,
-    "message": "No sharable buffer on a Doe WebGPU context."
-   },
-   "afterSharingMiB": 432,
-   "returnedBySharingMiB": 0,
-   "nativeAfter": {
-    "ok": false,
-    "buffers": 0,
-    "allocations": 0,
-    "adopted": 0,
-    "message": "No sharable buffer on a Doe WebGPU context."
-   },
-   "runtimeAbiMismatchLogged": false,
-   "stepsA": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "2398d141"
-   },
-   "stepsB": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "46d971b9"
-   },
-   "destroyA": {
-    "ok": true
-   },
-   "stepsBAfterADestroyed": {
-    "ok": true,
-    "steps": 16,
-    "stateHash": "46269a6e"
-   },
-   "afterADestroyedMiB": 332,
-   "nativeAfterAGone": {
-    "ok": false,
-    "buffers": 0,
-    "allocations": 0,
-    "adopted": 0,
-    "message": "No sharable buffer on a Doe WebGPU context."
-   },
-   "addedByBMiB": 194,
    "addedByOpeningBMiB": 5,
-   "peakAboveSettledMiB": 139,
+   "peakAboveSettledMiB": 2,
    "gpuProcessAlive": true
   },
   {
-   "name": "fawn-doe-sharing-off",
-   "note": "Fawn on Doe, two origins, one device each, nothing shared",
-   "ending": "close-tab",
+   "name": "fawn-doe-sharing-on",
+   "note": "Fawn on Doe, two origins, one device each, identical buffers shared by the browser",
+   "ending": "destroy-device-mid-run",
    "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
    "baseMiB": 38,
    "loadA": {
     "ok": true,
@@ -380,124 +193,39 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
+    "origin": "http://127.0.0.1:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380573911.4,
-     "deviceOpen": 1796380573921.2998,
-     "bufferCreated": 1796380573921.5,
-     "hostFilled": 1796380573941.2,
-     "writeReturned": 1796380573947.9,
-     "uploadDone": 1796380573961.7998,
-     "sessionOpen": 1796380573962.2998
-    }
-   },
-   "afterAMiB": 227,
-   "peakWhileOpeningBMiB": 342,
-   "afterBOpenedNotLoadedMiB": 232,
-   "loadB": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380581406.6,
-     "deviceOpen": 1796380581409.8,
-     "bufferCreated": 1796380581409.8,
-     "hostFilled": 1796380581429.4001,
-     "writeReturned": 1796380581437.3,
-     "uploadDone": 1796380581451.4001,
-     "sessionOpen": 1796380581451.7002
-    }
-   },
-   "peakDuringBLoadMiB": 425,
-   "peak": {
-    "mib": 425,
-    "msAfterLoadStart": 24,
-    "phase": "during the queue write call",
-    "sampleCount": 21
-   },
-   "loadBMs": 45,
-   "afterBMiB": 422,
-   "nativeBeforeSharing": {
-    "ok": true,
-    "buffers": 2,
-    "allocations": 2,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "nativeAfter": {
-    "ok": true,
-    "buffers": 2,
-    "allocations": 2,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "runtimeAbiMismatchLogged": false,
-   "stepsA": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "2398d141"
-   },
-   "stepsB": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "46d971b9"
-   },
-   "stepsBAfterAClosed": {
-    "ok": true,
-    "steps": 16,
-    "stateHash": "46269a6e"
-   },
-   "afterAClosedMiB": 231,
-   "nativeAfterAGone": {
-    "ok": true,
-    "buffers": 1,
-    "allocations": 1,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "addedByBMiB": 190,
-   "addedByOpeningBMiB": 5,
-   "peakAboveSettledMiB": 3,
-   "gpuProcessAlive": true
-  },
-  {
-   "name": "fawn-doe-sharing-on",
-   "note": "Fawn on Doe, two origins, one device each, identical buffers shared by the browser",
-   "ending": "close-tab",
-   "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
-   "baseMiB": 39,
-   "loadA": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380594016.3,
-     "deviceOpen": 1796380594021.5,
-     "bufferCreated": 1796380594021.5999,
-     "hostFilled": 1796380594042.5999,
-     "writeReturned": 1796380594055.7,
-     "uploadDone": 1796380594072.9,
-     "sessionOpen": 1796380594073.3
+     "start": 1796397281297,
+     "deviceOpen": 1796397281303.4,
+     "bufferCreated": 1796397281303.8,
+     "hostFilled": 1796397281354.8,
+     "writeReturned": 1796397281372.4,
+     "uploadDone": 1796397281393.5,
+     "sessionOpen": 1796397281394.6
     }
    },
    "afterAMiB": 228,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 98
+    },
+    "Memory Tag 253": {
+     "dirty": 3,
+     "swapped": 16
+    },
+    "shared memory": {
+     "dirty": 96,
+     "swapped": 1
+    },
+    "TOTAL": {
+     "dirty": 101,
+     "swapped": 127
+    }
+   },
    "peakWhileOpeningBMiB": 345,
-   "afterBOpenedNotLoadedMiB": 233,
+   "afterBOpenedNotLoadedMiB": 234,
    "loadB": {
     "ok": true,
     "adapter": {
@@ -506,27 +234,49 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
+    "origin": "http://localhost:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380601437.7,
-     "deviceOpen": 1796380601440.7,
-     "bufferCreated": 1796380601440.9,
-     "hostFilled": 1796380601460.2,
-     "writeReturned": 1796380601468.0999,
-     "uploadDone": 1796380601481.9,
-     "sessionOpen": 1796380601482.2998
+     "start": 1796397290542,
+     "deviceOpen": 1796397290556.9001,
+     "bufferCreated": 1796397290557.3,
+     "hostFilled": 1796397290587.4001,
+     "writeReturned": 1796397290613.8,
+     "uploadDone": 1796397290679.1,
+     "sessionOpen": 1796397290685.6
     }
    },
    "peakDuringBLoadMiB": 426,
    "peak": {
     "mib": 426,
-    "msAfterLoadStart": 26,
-    "phase": "during the queue write call",
-    "sampleCount": 21
+    "msAfterLoadStart": 221,
+    "phase": "after load() returned",
+    "sampleCount": 13
    },
-   "loadBMs": 45,
+   "loadBMs": 144,
    "afterBMiB": 423,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 194
+    },
+    "Memory Tag 253": {
+     "dirty": 8,
+     "swapped": 12
+    },
+    "shared memory": {
+     "dirty": 96,
+     "swapped": 97
+    },
+    "TOTAL": {
+     "dirty": 108,
+     "swapped": 316
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 108,
+     "swapped": 316
+    }
+   },
    "nativeBeforeSharing": {
     "ok": true,
     "buffers": 2,
@@ -561,21 +311,34 @@
     "steps": 8,
     "stateHash": "46d971b9"
    },
-   "stepsBAfterAClosed": {
-    "ok": true,
-    "steps": 16,
-    "stateHash": "46269a6e"
+   "destroyA": {
+    "ok": true
    },
-   "afterAClosedMiB": 231,
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 20008,
+    "stateHash": "758a8ae8"
+   },
+   "midRun": {
+    "steps": 20000,
+    "runMs": 8302,
+    "destroyedAtMs": 403,
+    "destroyedWhileBRunning": true
+   },
+   "stepsAAfterDestroy": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 332,
    "nativeAfterAGone": {
-    "ok": true,
-    "buffers": 1,
-    "allocations": 1,
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
     "adopted": 0,
-    "message": "Counted sharable buffers."
+    "message": "No sharable buffer on a Doe WebGPU context."
    },
-   "addedByBMiB": 190,
-   "addedByOpeningBMiB": 5,
+   "addedByBMiB": 189,
+   "addedByOpeningBMiB": 6,
    "peakAboveSettledMiB": 3,
    "gpuProcessAlive": true,
    "verdict": {
@@ -583,18 +346,18 @@
     "oneAllocationAfter": true,
     "bothCorrectAfterSharing": true,
     "bCorrectAfterAGone": true,
-    "oneAllocationAfterAGone": true,
+    "aDestroyedWhileBRunning": true,
     "noAbiMismatchLogged": true
    },
    "pass": true
   },
   {
-   "name": "fawn-dawn-two-origins",
-   "note": "the same Fawn binary on Dawn; the sharing call is expected to find nothing",
-   "ending": "close-tab",
+   "name": "fawn-doe-upload-sharing",
+   "note": "Fawn on Doe, two origins, one device each, listed weights shared as they are uploaded; no call from the browser side",
+   "ending": "destroy-device-mid-run",
    "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
    "baseMiB": 37,
    "loadA": {
     "ok": true,
@@ -604,20 +367,200 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
+    "origin": "http://127.0.0.1:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380615698.5,
-     "deviceOpen": 1796380615701.2,
-     "bufferCreated": 1796380615701.4,
-     "hostFilled": 1796380615719.7,
-     "writeReturned": 1796380615725.9,
-     "uploadDone": 1796380615748.5999,
-     "sessionOpen": 1796380615749
+     "start": 1796397314273,
+     "deviceOpen": 1796397314278.4,
+     "bufferCreated": 1796397314278.5,
+     "hostFilled": 1796397314316.7998,
+     "writeReturned": 1796397314349.9,
+     "uploadDone": 1796397314414.9,
+     "sessionOpen": 1796397314415.5999
     }
    },
-   "afterAMiB": 232,
-   "peakWhileOpeningBMiB": 346,
+   "afterAMiB": 227,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 97
+    },
+    "Memory Tag 253": {
+     "dirty": 14,
+     "swapped": 5
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 1
+    },
+    "TOTAL": {
+     "dirty": 116,
+     "swapped": 111
+    }
+   },
+   "peakWhileOpeningBMiB": 343,
+   "afterBOpenedNotLoadedMiB": 231,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397322958.3,
+     "deviceOpen": 1796397322974.1,
+     "bufferCreated": 1796397322975.7,
+     "hostFilled": 1796397323016,
+     "writeReturned": 1796397323034.1,
+     "uploadDone": 1796397323095.7,
+     "sessionOpen": 1796397323098.4001
+    }
+   },
+   "peakDuringBLoadMiB": 328,
+   "peak": {
+    "mib": 328,
+    "msAfterLoadStart": 109,
+    "phase": "during waiting for the upload to finish",
+    "sampleCount": 21
+   },
+   "loadBMs": 140,
+   "afterBMiB": 326,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 96,
+     "swapped": 2
+    },
+    "Memory Tag 253": {
+     "dirty": 13,
+     "swapped": 7
+    },
+    "shared memory": {
+     "dirty": 93,
+     "swapped": 101
+    },
+    "TOTAL": {
+     "dirty": 206,
+     "swapped": 120
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 20008,
+    "stateHash": "758a8ae8"
+   },
+   "midRun": {
+    "steps": 20000,
+    "runMs": 12105,
+    "destroyedAtMs": 403,
+    "destroyedWhileBRunning": true
+   },
+   "stepsAAfterDestroy": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 332,
+   "nativeAfterAGone": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "addedByBMiB": 95,
+   "addedByOpeningBMiB": 4,
+   "peakAboveSettledMiB": 2,
+   "gpuProcessAlive": true,
+   "verdict": {
+    "oneAllocationOnceBothLoaded": true,
+    "secondLoadPeakUnderOneAndAHalfCopies": true,
+    "bothCorrect": true,
+    "bCorrectAfterAGone": true,
+    "noAbiMismatchLogged": true,
+    "aDestroyedWhileBRunning": true,
+    "aStoppedWorking": true
+   },
+   "pass": true
+  },
+  {
+   "name": "fawn-dawn-two-origins",
+   "note": "the same Fawn binary on Dawn; the sharing call is expected to find nothing",
+   "ending": "destroy-device-mid-run",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 36,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397348656.2,
+     "deviceOpen": 1796397348662.3,
+     "bufferCreated": 1796397348662.5,
+     "hostFilled": 1796397348687,
+     "writeReturned": 1796397348710.2,
+     "uploadDone": 1796397348778.9001,
+     "sessionOpen": 1796397348781.7
+    }
+   },
+   "afterAMiB": 231,
+   "regionsAfterA": {
+    "Memory Tag 253": {
+     "dirty": 17,
+     "swapped": 1
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 224,
+     "swapped": 7
+    }
+   },
+   "peakWhileOpeningBMiB": 347,
    "afterBOpenedNotLoadedMiB": 236,
    "loadB": {
     "ok": true,
@@ -627,27 +570,49 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
+    "origin": "http://localhost:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380623135.5,
-     "deviceOpen": 1796380623138.7,
-     "bufferCreated": 1796380623138.7998,
-     "hostFilled": 1796380623158.4,
-     "writeReturned": 1796380623168.5,
-     "uploadDone": 1796380623207.9,
-     "sessionOpen": 1796380623208.2998
+     "start": 1796397357382.5999,
+     "deviceOpen": 1796397357385.9,
+     "bufferCreated": 1796397357386,
+     "hostFilled": 1796397357410.5,
+     "writeReturned": 1796397357437,
+     "uploadDone": 1796397357528.7,
+     "sessionOpen": 1796397357529.2
     }
    },
    "peakDuringBLoadMiB": 569,
    "peak": {
     "mib": 569,
-    "msAfterLoadStart": 114,
-    "phase": "after load() returned",
+    "msAfterLoadStart": 133,
+    "phase": "during waiting for the upload to finish",
     "sampleCount": 21
    },
-   "loadBMs": 73,
+   "loadBMs": 147,
    "afterBMiB": 430,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 1,
+     "swapped": 10
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 2
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 56,
+     "swapped": 137
+    },
+    "shared memory": {
+     "dirty": 193,
+     "swapped": 1
+    },
+    "TOTAL": {
+     "dirty": 273,
+     "swapped": 157
+    }
+   },
    "nativeBeforeSharing": {
     "ok": false,
     "buffers": 0,
@@ -682,12 +647,25 @@
     "steps": 8,
     "stateHash": "46d971b9"
    },
-   "stepsBAfterAClosed": {
-    "ok": true,
-    "steps": 16,
-    "stateHash": "46269a6e"
+   "destroyA": {
+    "ok": true
    },
-   "afterAClosedMiB": 234,
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 20008,
+    "stateHash": "758a8ae8"
+   },
+   "midRun": {
+    "steps": 20000,
+    "runMs": 6172,
+    "destroyedAtMs": 402,
+    "destroyedWhileBRunning": true
+   },
+   "stepsAAfterDestroy": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 335,
    "nativeAfterAGone": {
     "ok": false,
     "buffers": 0,
@@ -696,465 +674,17 @@
     "message": "No sharable buffer on a Doe WebGPU context."
    },
    "addedByBMiB": 194,
-   "addedByOpeningBMiB": 4,
-   "peakAboveSettledMiB": 139,
-   "gpuProcessAlive": true
-  },
-  {
-   "name": "fawn-doe-sharing-off",
-   "note": "Fawn on Doe, two origins, one device each, nothing shared",
-   "ending": "destroy-device",
-   "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
-   "baseMiB": 38,
-   "loadA": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380639974.8,
-     "deviceOpen": 1796380639985.5,
-     "bufferCreated": 1796380639985.7,
-     "hostFilled": 1796380640006.9001,
-     "writeReturned": 1796380640015.7,
-     "uploadDone": 1796380640031.6,
-     "sessionOpen": 1796380640032.1
-    }
-   },
-   "afterAMiB": 227,
-   "peakWhileOpeningBMiB": 344,
-   "afterBOpenedNotLoadedMiB": 232,
-   "loadB": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380647396.0999,
-     "deviceOpen": 1796380647399.0999,
-     "bufferCreated": 1796380647399.0999,
-     "hostFilled": 1796380647418.5999,
-     "writeReturned": 1796380647426.2,
-     "uploadDone": 1796380647439.2998,
-     "sessionOpen": 1796380647439.7
-    }
-   },
-   "peakDuringBLoadMiB": 424,
-   "peak": {
-    "mib": 424,
-    "msAfterLoadStart": 24,
-    "phase": "during the queue write call",
-    "sampleCount": 21
-   },
-   "loadBMs": 44,
-   "afterBMiB": 422,
-   "nativeBeforeSharing": {
-    "ok": true,
-    "buffers": 2,
-    "allocations": 2,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "nativeAfter": {
-    "ok": true,
-    "buffers": 2,
-    "allocations": 2,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "runtimeAbiMismatchLogged": false,
-   "stepsA": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "2398d141"
-   },
-   "stepsB": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "46d971b9"
-   },
-   "destroyA": {
-    "ok": true
-   },
-   "stepsBAfterADestroyed": {
-    "ok": true,
-    "steps": 16,
-    "stateHash": "46269a6e"
-   },
-   "afterADestroyedMiB": 326,
-   "nativeAfterAGone": {
-    "ok": true,
-    "buffers": 1,
-    "allocations": 1,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "addedByBMiB": 190,
    "addedByOpeningBMiB": 5,
-   "peakAboveSettledMiB": 2,
-   "gpuProcessAlive": true
-  },
-  {
-   "name": "fawn-doe-sharing-on",
-   "note": "Fawn on Doe, two origins, one device each, identical buffers shared by the browser",
-   "ending": "destroy-device",
-   "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
-   "baseMiB": 38,
-   "loadA": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380659737.9001,
-     "deviceOpen": 1796380659742,
-     "bufferCreated": 1796380659742.1,
-     "hostFilled": 1796380659760.9001,
-     "writeReturned": 1796380659768.5,
-     "uploadDone": 1796380659781.2002,
-     "sessionOpen": 1796380659781.5
-    }
-   },
-   "afterAMiB": 228,
-   "peakWhileOpeningBMiB": 342,
-   "afterBOpenedNotLoadedMiB": 232,
-   "loadB": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380666370,
-     "deviceOpen": 1796380666373.0999,
-     "bufferCreated": 1796380666373.2,
-     "hostFilled": 1796380666392.8,
-     "writeReturned": 1796380666401.4,
-     "uploadDone": 1796380666416.4,
-     "sessionOpen": 1796380666417
-    }
-   },
-   "peakDuringBLoadMiB": 425,
-   "peak": {
-    "mib": 425,
-    "msAfterLoadStart": 25,
-    "phase": "during the queue write call",
-    "sampleCount": 21
-   },
-   "loadBMs": 47,
-   "afterBMiB": 423,
-   "nativeBeforeSharing": {
-    "ok": true,
-    "buffers": 2,
-    "allocations": 2,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "sharing": {
-    "ok": true,
-    "buffers": 2,
-    "allocations": 1,
-    "adopted": 1,
-    "message": "Shared identical buffers across WebGPU contexts."
-   },
-   "afterSharingMiB": 327,
-   "returnedBySharingMiB": 96,
-   "nativeAfter": {
-    "ok": true,
-    "buffers": 2,
-    "allocations": 1,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "runtimeAbiMismatchLogged": false,
-   "stepsA": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "2398d141"
-   },
-   "stepsB": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "46d971b9"
-   },
-   "destroyA": {
-    "ok": true
-   },
-   "stepsBAfterADestroyed": {
-    "ok": true,
-    "steps": 16,
-    "stateHash": "46269a6e"
-   },
-   "afterADestroyedMiB": 328,
-   "nativeAfterAGone": {
-    "ok": true,
-    "buffers": 1,
-    "allocations": 1,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "addedByBMiB": 191,
-   "addedByOpeningBMiB": 4,
-   "peakAboveSettledMiB": 2,
-   "gpuProcessAlive": true,
-   "verdict": {
-    "twoAllocationsBefore": true,
-    "oneAllocationAfter": true,
-    "bothCorrectAfterSharing": true,
-    "bCorrectAfterAGone": true,
-    "oneAllocationAfterAGone": true,
-    "noAbiMismatchLogged": true
-   },
-   "pass": true
-  },
-  {
-   "name": "fawn-dawn-two-origins",
-   "note": "the same Fawn binary on Dawn; the sharing call is expected to find nothing",
-   "ending": "destroy-device",
-   "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
-   "baseMiB": 38,
-   "loadA": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380679490.4,
-     "deviceOpen": 1796380679493.2,
-     "bufferCreated": 1796380679493.2998,
-     "hostFilled": 1796380679512.4,
-     "writeReturned": 1796380679519.5999,
-     "uploadDone": 1796380679542.4,
-     "sessionOpen": 1796380679542.7998
-    }
-   },
-   "afterAMiB": 232,
-   "peakWhileOpeningBMiB": 350,
-   "afterBOpenedNotLoadedMiB": 238,
-   "loadB": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380686941.1,
-     "deviceOpen": 1796380686943.8,
-     "bufferCreated": 1796380686943.9,
-     "hostFilled": 1796380686962.4,
-     "writeReturned": 1796380686969.6,
-     "uploadDone": 1796380686994.3,
-     "sessionOpen": 1796380686994.8
-    }
-   },
-   "peakDuringBLoadMiB": 571,
-   "peak": {
-    "mib": 571,
-    "msAfterLoadStart": 24,
-    "phase": "during the queue write call",
-    "sampleCount": 21
-   },
-   "loadBMs": 54,
-   "afterBMiB": 432,
-   "nativeBeforeSharing": {
-    "ok": false,
-    "buffers": 0,
-    "allocations": 0,
-    "adopted": 0,
-    "message": "No sharable buffer on a Doe WebGPU context."
-   },
-   "sharing": {
-    "ok": false,
-    "buffers": 0,
-    "allocations": 0,
-    "adopted": 0,
-    "message": "No sharable buffer on a Doe WebGPU context."
-   },
-   "afterSharingMiB": 432,
-   "returnedBySharingMiB": 0,
-   "nativeAfter": {
-    "ok": false,
-    "buffers": 0,
-    "allocations": 0,
-    "adopted": 0,
-    "message": "No sharable buffer on a Doe WebGPU context."
-   },
-   "runtimeAbiMismatchLogged": false,
-   "stepsA": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "2398d141"
-   },
-   "stepsB": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "46d971b9"
-   },
-   "destroyA": {
-    "ok": true
-   },
-   "stepsBAfterADestroyed": {
-    "ok": true,
-    "steps": 16,
-    "stateHash": "46269a6e"
-   },
-   "afterADestroyedMiB": 332,
-   "nativeAfterAGone": {
-    "ok": false,
-    "buffers": 0,
-    "allocations": 0,
-    "adopted": 0,
-    "message": "No sharable buffer on a Doe WebGPU context."
-   },
-   "addedByBMiB": 194,
-   "addedByOpeningBMiB": 6,
    "peakAboveSettledMiB": 139,
    "gpuProcessAlive": true
   },
   {
    "name": "fawn-doe-sharing-off",
    "note": "Fawn on Doe, two origins, one device each, nothing shared",
-   "ending": "close-tab",
+   "ending": "destroy-device",
    "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
-   "baseMiB": 38,
-   "loadA": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380702682,
-     "deviceOpen": 1796380702691.5,
-     "bufferCreated": 1796380702691.5999,
-     "hostFilled": 1796380702711.2,
-     "writeReturned": 1796380702721.7998,
-     "uploadDone": 1796380702736.4,
-     "sessionOpen": 1796380702736.7998
-    }
-   },
-   "afterAMiB": 228,
-   "peakWhileOpeningBMiB": 344,
-   "afterBOpenedNotLoadedMiB": 232,
-   "loadB": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380710157.4,
-     "deviceOpen": 1796380710160.2998,
-     "bufferCreated": 1796380710160.4,
-     "hostFilled": 1796380710179.5999,
-     "writeReturned": 1796380710186.5,
-     "uploadDone": 1796380710200.5999,
-     "sessionOpen": 1796380710201.0999
-    }
-   },
-   "peakDuringBLoadMiB": 425,
-   "peak": {
-    "mib": 425,
-    "msAfterLoadStart": 27,
-    "phase": "during the queue write call",
-    "sampleCount": 21
-   },
-   "loadBMs": 44,
-   "afterBMiB": 422,
-   "nativeBeforeSharing": {
-    "ok": true,
-    "buffers": 2,
-    "allocations": 2,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "nativeAfter": {
-    "ok": true,
-    "buffers": 2,
-    "allocations": 2,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "runtimeAbiMismatchLogged": false,
-   "stepsA": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "2398d141"
-   },
-   "stepsB": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "46d971b9"
-   },
-   "stepsBAfterAClosed": {
-    "ok": true,
-    "steps": 16,
-    "stateHash": "46269a6e"
-   },
-   "afterAClosedMiB": 230,
-   "nativeAfterAGone": {
-    "ok": true,
-    "buffers": 1,
-    "allocations": 1,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "addedByBMiB": 190,
-   "addedByOpeningBMiB": 4,
-   "peakAboveSettledMiB": 3,
-   "gpuProcessAlive": true
-  },
-  {
-   "name": "fawn-doe-sharing-on",
-   "note": "Fawn on Doe, two origins, one device each, identical buffers shared by the browser",
-   "ending": "close-tab",
-   "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
    "baseMiB": 37,
    "loadA": {
     "ok": true,
@@ -1164,19 +694,37 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
+    "origin": "http://127.0.0.1:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380722759.6,
-     "deviceOpen": 1796380722763.9,
-     "bufferCreated": 1796380722764.1,
-     "hostFilled": 1796380722783.4,
-     "writeReturned": 1796380722792,
-     "uploadDone": 1796380722806.2,
-     "sessionOpen": 1796380722806.5
+     "start": 1796397380840.3,
+     "deviceOpen": 1796397380853.2,
+     "bufferCreated": 1796397380853.4001,
+     "hostFilled": 1796397380876.4001,
+     "writeReturned": 1796397380900.1,
+     "uploadDone": 1796397380925.4001,
+     "sessionOpen": 1796397380926
     }
    },
    "afterAMiB": 227,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 98
+    },
+    "Memory Tag 253": {
+     "dirty": 4,
+     "swapped": 15
+    },
+    "shared memory": {
+     "dirty": 96,
+     "swapped": 1
+    },
+    "TOTAL": {
+     "dirty": 102,
+     "swapped": 125
+    }
+   },
    "peakWhileOpeningBMiB": 342,
    "afterBOpenedNotLoadedMiB": 232,
    "loadB": {
@@ -1187,27 +735,191 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
+    "origin": "http://localhost:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380730155.2998,
-     "deviceOpen": 1796380730158.5,
-     "bufferCreated": 1796380730158.5999,
-     "hostFilled": 1796380730178.7998,
-     "writeReturned": 1796380730187.2,
-     "uploadDone": 1796380730201.9,
-     "sessionOpen": 1796380730202.2998
+     "start": 1796397390429.0999,
+     "deviceOpen": 1796397390433.9,
+     "bufferCreated": 1796397390434.2,
+     "hostFilled": 1796397390466.0999,
+     "writeReturned": 1796397390496,
+     "uploadDone": 1796397390522.7,
+     "sessionOpen": 1796397390523.5999
+    }
+   },
+   "peakDuringBLoadMiB": 425,
+   "peak": {
+    "mib": 425,
+    "msAfterLoadStart": 151,
+    "phase": "after load() returned",
+    "sampleCount": 15
+   },
+   "loadBMs": 95,
+   "afterBMiB": 422,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 194
+    },
+    "Memory Tag 253": {
+     "dirty": 5,
+     "swapped": 16
+    },
+    "shared memory": {
+     "dirty": 95,
+     "swapped": 98
+    },
+    "TOTAL": {
+     "dirty": 102,
+     "swapped": 320
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterADestroyedMiB": 327,
+   "nativeAfterAGone": {
+    "ok": true,
+    "buffers": 1,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "addedByBMiB": 190,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "fawn-doe-sharing-on",
+   "note": "Fawn on Doe, two origins, one device each, identical buffers shared by the browser",
+   "ending": "destroy-device",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 37,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397404841.8,
+     "deviceOpen": 1796397404846.3,
+     "bufferCreated": 1796397404846.5,
+     "hostFilled": 1796397404868.8,
+     "writeReturned": 1796397404888.3,
+     "uploadDone": 1796397404915.6,
+     "sessionOpen": 1796397404916.3
+    }
+   },
+   "afterAMiB": 228,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 97
+    },
+    "Memory Tag 253": {
+     "dirty": 15,
+     "swapped": 4
+    },
+    "shared memory": {
+     "dirty": 96,
+     "swapped": 2
+    },
+    "TOTAL": {
+     "dirty": 117,
+     "swapped": 110
+    }
+   },
+   "peakWhileOpeningBMiB": 344,
+   "afterBOpenedNotLoadedMiB": 233,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397413613.5999,
+     "deviceOpen": 1796397413618.8,
+     "bufferCreated": 1796397413619,
+     "hostFilled": 1796397413642.9,
+     "writeReturned": 1796397413670.9,
+     "uploadDone": 1796397413697.4,
+     "sessionOpen": 1796397413699.0999
     }
    },
    "peakDuringBLoadMiB": 425,
    "peak": {
     "mib": 425,
     "msAfterLoadStart": 26,
-    "phase": "during the queue write call",
-    "sampleCount": 20
+    "phase": "during filling the host copy",
+    "sampleCount": 15
    },
-   "loadBMs": 47,
+   "loadBMs": 86,
    "afterBMiB": 422,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 194
+    },
+    "Memory Tag 253": {
+     "dirty": 11,
+     "swapped": 10
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 97
+    },
+    "TOTAL": {
+     "dirty": 111,
+     "swapped": 312
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 111,
+     "swapped": 312
+    }
+   },
    "nativeBeforeSharing": {
     "ok": true,
     "buffers": 2,
@@ -1242,12 +954,15 @@
     "steps": 8,
     "stateHash": "46d971b9"
    },
-   "stepsBAfterAClosed": {
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
     "ok": true,
     "steps": 16,
     "stateHash": "46269a6e"
    },
-   "afterAClosedMiB": 230,
+   "afterADestroyedMiB": 327,
    "nativeAfterAGone": {
     "ok": true,
     "buffers": 1,
@@ -1255,7 +970,7 @@
     "adopted": 0,
     "message": "Counted sharable buffers."
    },
-   "addedByBMiB": 190,
+   "addedByBMiB": 189,
    "addedByOpeningBMiB": 5,
    "peakAboveSettledMiB": 3,
    "gpuProcessAlive": true,
@@ -1270,125 +985,13 @@
    "pass": true
   },
   {
-   "name": "fawn-dawn-two-origins",
-   "note": "the same Fawn binary on Dawn; the sharing call is expected to find nothing",
-   "ending": "close-tab",
-   "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
-   "baseMiB": 35,
-   "loadA": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380747596,
-     "deviceOpen": 1796380747599.0999,
-     "bufferCreated": 1796380747599.0999,
-     "hostFilled": 1796380747619.0999,
-     "writeReturned": 1796380747629,
-     "uploadDone": 1796380747657.0999,
-     "sessionOpen": 1796380747657.5
-    }
-   },
-   "afterAMiB": 233,
-   "peakWhileOpeningBMiB": 349,
-   "afterBOpenedNotLoadedMiB": 238,
-   "loadB": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380754933.2,
-     "deviceOpen": 1796380754935.9,
-     "bufferCreated": 1796380754936,
-     "hostFilled": 1796380754954.5,
-     "writeReturned": 1796380754961.2,
-     "uploadDone": 1796380754989.5,
-     "sessionOpen": 1796380754989.9
-    }
-   },
-   "peakDuringBLoadMiB": 570,
-   "peak": {
-    "mib": 570,
-    "msAfterLoadStart": 26,
-    "phase": "during the queue write call",
-    "sampleCount": 21
-   },
-   "loadBMs": 57,
-   "afterBMiB": 431,
-   "nativeBeforeSharing": {
-    "ok": false,
-    "buffers": 0,
-    "allocations": 0,
-    "adopted": 0,
-    "message": "No sharable buffer on a Doe WebGPU context."
-   },
-   "sharing": {
-    "ok": false,
-    "buffers": 0,
-    "allocations": 0,
-    "adopted": 0,
-    "message": "No sharable buffer on a Doe WebGPU context."
-   },
-   "afterSharingMiB": 431,
-   "returnedBySharingMiB": 0,
-   "nativeAfter": {
-    "ok": false,
-    "buffers": 0,
-    "allocations": 0,
-    "adopted": 0,
-    "message": "No sharable buffer on a Doe WebGPU context."
-   },
-   "runtimeAbiMismatchLogged": false,
-   "stepsA": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "2398d141"
-   },
-   "stepsB": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "46d971b9"
-   },
-   "stepsBAfterAClosed": {
-    "ok": true,
-    "steps": 16,
-    "stateHash": "46269a6e"
-   },
-   "afterAClosedMiB": 235,
-   "nativeAfterAGone": {
-    "ok": false,
-    "buffers": 0,
-    "allocations": 0,
-    "adopted": 0,
-    "message": "No sharable buffer on a Doe WebGPU context."
-   },
-   "addedByBMiB": 193,
-   "addedByOpeningBMiB": 5,
-   "peakAboveSettledMiB": 139,
-   "gpuProcessAlive": true
-  },
-  {
-   "name": "fawn-doe-sharing-off",
-   "note": "Fawn on Doe, two origins, one device each, nothing shared",
+   "name": "fawn-doe-upload-sharing",
+   "note": "Fawn on Doe, two origins, one device each, listed weights shared as they are uploaded; no call from the browser side",
    "ending": "destroy-device",
    "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
-   "baseMiB": 39,
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 37,
    "loadA": {
     "ok": true,
     "adapter": {
@@ -1397,21 +1000,43 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
+    "origin": "http://127.0.0.1:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380771819.5,
-     "deviceOpen": 1796380771829.9,
-     "bufferCreated": 1796380771830.0999,
-     "hostFilled": 1796380771849.7,
-     "writeReturned": 1796380771857.3,
-     "uploadDone": 1796380771871,
-     "sessionOpen": 1796380771871.5
+     "start": 1796397431259.5,
+     "deviceOpen": 1796397431263.9,
+     "bufferCreated": 1796397431264,
+     "hostFilled": 1796397431295,
+     "writeReturned": 1796397431329.2,
+     "uploadDone": 1796397431381.4,
+     "sessionOpen": 1796397431382.3
     }
    },
-   "afterAMiB": 229,
-   "peakWhileOpeningBMiB": 348,
-   "afterBOpenedNotLoadedMiB": 234,
+   "afterAMiB": 230,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 96,
+     "swapped": 1
+    },
+    "Memory Tag 253": {
+     "dirty": 16,
+     "swapped": 4
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 1
+    },
+    "TOTAL": {
+     "dirty": 214,
+     "swapped": 16
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 214,
+     "swapped": 16
+    }
+   },
+   "peakWhileOpeningBMiB": 347,
+   "afterBOpenedNotLoadedMiB": 235,
    "loadB": {
     "ok": true,
     "adapter": {
@@ -1420,149 +1045,56 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
+    "origin": "http://localhost:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380779252.5,
-     "deviceOpen": 1796380779255.7,
-     "bufferCreated": 1796380779255.8,
-     "hostFilled": 1796380779275.9001,
-     "writeReturned": 1796380779283.9001,
-     "uploadDone": 1796380779298,
-     "sessionOpen": 1796380779298.5
+     "start": 1796397438503.4001,
+     "deviceOpen": 1796397438506.5,
+     "bufferCreated": 1796397438506.6,
+     "hostFilled": 1796397438529,
+     "writeReturned": 1796397438563,
+     "uploadDone": 1796397438626,
+     "sessionOpen": 1796397438626.5
     }
    },
-   "peakDuringBLoadMiB": 427,
+   "peakDuringBLoadMiB": 332,
    "peak": {
-    "mib": 427,
-    "msAfterLoadStart": 26,
-    "phase": "during the queue write call",
+    "mib": 332,
+    "msAfterLoadStart": 121,
+    "phase": "during waiting for the upload to finish",
     "sampleCount": 21
    },
-   "loadBMs": 46,
-   "afterBMiB": 424,
+   "loadBMs": 123,
+   "afterBMiB": 329,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 96,
+     "swapped": 2
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 4
+    },
+    "shared memory": {
+     "dirty": 184,
+     "swapped": 9
+    },
+    "TOTAL": {
+     "dirty": 304,
+     "swapped": 25
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 304,
+     "swapped": 25
+    }
+   },
    "nativeBeforeSharing": {
     "ok": true,
     "buffers": 2,
-    "allocations": 2,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "nativeAfter": {
-    "ok": true,
-    "buffers": 2,
-    "allocations": 2,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "runtimeAbiMismatchLogged": false,
-   "stepsA": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "2398d141"
-   },
-   "stepsB": {
-    "ok": true,
-    "steps": 8,
-    "stateHash": "46d971b9"
-   },
-   "destroyA": {
-    "ok": true
-   },
-   "stepsBAfterADestroyed": {
-    "ok": true,
-    "steps": 16,
-    "stateHash": "46269a6e"
-   },
-   "afterADestroyedMiB": 328,
-   "nativeAfterAGone": {
-    "ok": true,
-    "buffers": 1,
     "allocations": 1,
     "adopted": 0,
     "message": "Counted sharable buffers."
    },
-   "addedByBMiB": 190,
-   "addedByOpeningBMiB": 5,
-   "peakAboveSettledMiB": 3,
-   "gpuProcessAlive": true
-  },
-  {
-   "name": "fawn-doe-sharing-on",
-   "note": "Fawn on Doe, two origins, one device each, identical buffers shared by the browser",
-   "ending": "destroy-device",
-   "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
-   "baseMiB": 40,
-   "loadA": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380790875.3,
-     "deviceOpen": 1796380790879.3,
-     "bufferCreated": 1796380790879.4001,
-     "hostFilled": 1796380790898.4001,
-     "writeReturned": 1796380790905.7002,
-     "uploadDone": 1796380790917.8,
-     "sessionOpen": 1796380790918.1
-    }
-   },
-   "afterAMiB": 229,
-   "peakWhileOpeningBMiB": 343,
-   "afterBOpenedNotLoadedMiB": 233,
-   "loadB": {
-    "ok": true,
-    "adapter": {
-     "vendor": "apple",
-     "architecture": "metal-3",
-     "fallback": false
-    },
-    "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
-    "uploaded": true,
-    "marks": {
-     "start": 1796380798275.4,
-     "deviceOpen": 1796380798278.4,
-     "bufferCreated": 1796380798278.6,
-     "hostFilled": 1796380798298.3,
-     "writeReturned": 1796380798307.5,
-     "uploadDone": 1796380798321.8,
-     "sessionOpen": 1796380798322.2
-    }
-   },
-   "peakDuringBLoadMiB": 426,
-   "peak": {
-    "mib": 426,
-    "msAfterLoadStart": 26,
-    "phase": "during the queue write call",
-    "sampleCount": 21
-   },
-   "loadBMs": 47,
-   "afterBMiB": 424,
-   "nativeBeforeSharing": {
-    "ok": true,
-    "buffers": 2,
-    "allocations": 2,
-    "adopted": 0,
-    "message": "Counted sharable buffers."
-   },
-   "sharing": {
-    "ok": true,
-    "buffers": 2,
-    "allocations": 1,
-    "adopted": 1,
-    "message": "Shared identical buffers across WebGPU contexts."
-   },
-   "afterSharingMiB": 328,
-   "returnedBySharingMiB": 96,
    "nativeAfter": {
     "ok": true,
     "buffers": 2,
@@ -1589,7 +1121,7 @@
     "steps": 16,
     "stateHash": "46269a6e"
    },
-   "afterADestroyedMiB": 328,
+   "afterADestroyedMiB": 330,
    "nativeAfterAGone": {
     "ok": true,
     "buffers": 1,
@@ -1597,14 +1129,14 @@
     "adopted": 0,
     "message": "Counted sharable buffers."
    },
-   "addedByBMiB": 191,
-   "addedByOpeningBMiB": 4,
-   "peakAboveSettledMiB": 2,
+   "addedByBMiB": 94,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 3,
    "gpuProcessAlive": true,
    "verdict": {
-    "twoAllocationsBefore": true,
-    "oneAllocationAfter": true,
-    "bothCorrectAfterSharing": true,
+    "oneAllocationOnceBothLoaded": true,
+    "secondLoadPeakUnderOneAndAHalfCopies": true,
+    "bothCorrect": true,
     "bCorrectAfterAGone": true,
     "oneAllocationAfterAGone": true,
     "noAbiMismatchLogged": true
@@ -1616,9 +1148,9 @@
    "note": "the same Fawn binary on Dawn; the sharing call is expected to find nothing",
    "ending": "destroy-device",
    "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
-   "baseMiB": 39,
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 38,
    "loadA": {
     "ok": true,
     "adapter": {
@@ -1627,20 +1159,38 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
+    "origin": "http://127.0.0.1:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380811486.7,
-     "deviceOpen": 1796380811489.6,
-     "bufferCreated": 1796380811489.7,
-     "hostFilled": 1796380811509.2,
-     "writeReturned": 1796380811517,
-     "uploadDone": 1796380811541,
-     "sessionOpen": 1796380811541.5
+     "start": 1796397451130.5,
+     "deviceOpen": 1796397451133.7,
+     "bufferCreated": 1796397451133.9,
+     "hostFilled": 1796397451162,
+     "writeReturned": 1796397451183.1,
+     "uploadDone": 1796397451252.5,
+     "sessionOpen": 1796397451253
     }
    },
    "afterAMiB": 232,
-   "peakWhileOpeningBMiB": 347,
+   "regionsAfterA": {
+    "Memory Tag 253": {
+     "dirty": 15,
+     "swapped": 4
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 96,
+     "swapped": 1
+    },
+    "shared memory": {
+     "dirty": 62,
+     "swapped": 36
+    },
+    "TOTAL": {
+     "dirty": 183,
+     "swapped": 49
+    }
+   },
+   "peakWhileOpeningBMiB": 352,
    "afterBOpenedNotLoadedMiB": 237,
    "loadB": {
     "ok": true,
@@ -1650,27 +1200,49 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
+    "origin": "http://localhost:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380818960.9001,
-     "deviceOpen": 1796380818964,
-     "bufferCreated": 1796380818964.1,
-     "hostFilled": 1796380818984.1,
-     "writeReturned": 1796380818992.9001,
-     "uploadDone": 1796380819020.6,
-     "sessionOpen": 1796380819021
+     "start": 1796397459572.7,
+     "deviceOpen": 1796397459576.4,
+     "bufferCreated": 1796397459576.5999,
+     "hostFilled": 1796397459600.0999,
+     "writeReturned": 1796397459620.4,
+     "uploadDone": 1796397459691.2998,
+     "sessionOpen": 1796397459692.0999
     }
    },
    "peakDuringBLoadMiB": 570,
    "peak": {
     "mib": 570,
-    "msAfterLoadStart": 112,
+    "msAfterLoadStart": 131,
     "phase": "after load() returned",
     "sampleCount": 21
    },
-   "loadBMs": 60,
+   "loadBMs": 119,
    "afterBMiB": 431,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 6,
+     "swapped": 5
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 2
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 97,
+     "swapped": 96
+    },
+    "shared memory": {
+     "dirty": 158,
+     "swapped": 36
+    },
+    "TOTAL": {
+     "dirty": 288,
+     "swapped": 143
+    }
+   },
    "nativeBeforeSharing": {
     "ok": false,
     "buffers": 0,
@@ -1731,9 +1303,9 @@
    "note": "Fawn on Doe, two origins, one device each, nothing shared",
    "ending": "close-tab",
    "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
-   "baseMiB": 35,
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 37,
    "loadA": {
     "ok": true,
     "adapter": {
@@ -1742,21 +1314,39 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
+    "origin": "http://127.0.0.1:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380837893.5,
-     "deviceOpen": 1796380837903.4001,
-     "bufferCreated": 1796380837903.5,
-     "hostFilled": 1796380837922.5,
-     "writeReturned": 1796380837930.3,
-     "uploadDone": 1796380837942.5,
-     "sessionOpen": 1796380837943
+     "start": 1796397477862.7998,
+     "deviceOpen": 1796397477872.5,
+     "bufferCreated": 1796397477872.5999,
+     "hostFilled": 1796397477892.2998,
+     "writeReturned": 1796397477904.9,
+     "uploadDone": 1796397477923.0999,
+     "sessionOpen": 1796397477923.5
     }
    },
-   "afterAMiB": 228,
-   "peakWhileOpeningBMiB": 345,
-   "afterBOpenedNotLoadedMiB": 233,
+   "afterAMiB": 227,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 98
+    },
+    "Memory Tag 253": {
+     "dirty": 7,
+     "swapped": 12
+    },
+    "shared memory": {
+     "dirty": 35,
+     "swapped": 63
+    },
+    "TOTAL": {
+     "dirty": 43,
+     "swapped": 184
+    }
+   },
+   "peakWhileOpeningBMiB": 346,
+   "afterBOpenedNotLoadedMiB": 232,
    "loadB": {
     "ok": true,
     "adapter": {
@@ -1765,27 +1355,45 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
+    "origin": "http://localhost:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380843748.4,
-     "deviceOpen": 1796380843751.3,
-     "bufferCreated": 1796380843751.3,
-     "hostFilled": 1796380843771,
-     "writeReturned": 1796380843779.2,
-     "uploadDone": 1796380843792.9,
-     "sessionOpen": 1796380843793.2
+     "start": 1796397486171.0999,
+     "deviceOpen": 1796397486176.3,
+     "bufferCreated": 1796397486176.5,
+     "hostFilled": 1796397486202.2,
+     "writeReturned": 1796397486262.2,
+     "uploadDone": 1796397486297.5999,
+     "sessionOpen": 1796397486298.2
     }
    },
-   "peakDuringBLoadMiB": 426,
+   "peakDuringBLoadMiB": 425,
    "peak": {
-    "mib": 426,
-    "msAfterLoadStart": 26,
-    "phase": "during the queue write call",
-    "sampleCount": 20
+    "mib": 425,
+    "msAfterLoadStart": 142,
+    "phase": "after load() returned",
+    "sampleCount": 21
    },
-   "loadBMs": 45,
-   "afterBMiB": 423,
+   "loadBMs": 127,
+   "afterBMiB": 422,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 194
+    },
+    "Memory Tag 253": {
+     "dirty": 16,
+     "swapped": 4
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 97
+    },
+    "TOTAL": {
+     "dirty": 118,
+     "swapped": 304
+    }
+   },
    "nativeBeforeSharing": {
     "ok": true,
     "buffers": 2,
@@ -1834,9 +1442,9 @@
    "note": "Fawn on Doe, two origins, one device each, identical buffers shared by the browser",
    "ending": "close-tab",
    "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
-   "baseMiB": 39,
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 38,
    "loadA": {
     "ok": true,
     "adapter": {
@@ -1845,20 +1453,38 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
+    "origin": "http://127.0.0.1:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380856397.5999,
-     "deviceOpen": 1796380856401.8,
-     "bufferCreated": 1796380856402,
-     "hostFilled": 1796380856420.9,
-     "writeReturned": 1796380856428.8,
-     "uploadDone": 1796380856441.0999,
-     "sessionOpen": 1796380856441.5
+     "start": 1796397499570.4001,
+     "deviceOpen": 1796397499575.7,
+     "bufferCreated": 1796397499575.8,
+     "hostFilled": 1796397499595.8,
+     "writeReturned": 1796397499604.9001,
+     "uploadDone": 1796397499621.2,
+     "sessionOpen": 1796397499621.7
     }
    },
    "afterAMiB": 228,
-   "peakWhileOpeningBMiB": 343,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 17,
+     "swapped": 2
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 222,
+     "swapped": 7
+    }
+   },
+   "peakWhileOpeningBMiB": 345,
    "afterBOpenedNotLoadedMiB": 233,
    "loadB": {
     "ok": true,
@@ -1868,27 +1494,45 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
+    "origin": "http://localhost:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380863787.9,
-     "deviceOpen": 1796380863791.2,
-     "bufferCreated": 1796380863791.2998,
-     "hostFilled": 1796380863811.9,
-     "writeReturned": 1796380863821.7998,
-     "uploadDone": 1796380863838.7,
-     "sessionOpen": 1796380863839.2
+     "start": 1796397507901.1,
+     "deviceOpen": 1796397507908.4001,
+     "bufferCreated": 1796397507908.5,
+     "hostFilled": 1796397507934.1,
+     "writeReturned": 1796397507956.8,
+     "uploadDone": 1796397507998.7,
+     "sessionOpen": 1796397507999.6
     }
    },
-   "peakDuringBLoadMiB": 425,
+   "peakDuringBLoadMiB": 426,
    "peak": {
-    "mib": 425,
-    "msAfterLoadStart": 26,
-    "phase": "during the queue write call",
+    "mib": 426,
+    "msAfterLoadStart": 132,
+    "phase": "after load() returned",
     "sampleCount": 21
    },
-   "loadBMs": 51,
+   "loadBMs": 99,
    "afterBMiB": 423,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 194
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 2
+    },
+    "shared memory": {
+     "dirty": 124,
+     "swapped": 70
+    },
+    "TOTAL": {
+     "dirty": 148,
+     "swapped": 276
+    }
+   },
    "nativeBeforeSharing": {
     "ok": true,
     "buffers": 2,
@@ -1903,8 +1547,156 @@
     "adopted": 1,
     "message": "Shared identical buffers across WebGPU contexts."
    },
-   "afterSharingMiB": 326,
-   "returnedBySharingMiB": 97,
+   "afterSharingMiB": 327,
+   "returnedBySharingMiB": 96,
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "stepsBAfterAClosed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterAClosedMiB": 232,
+   "nativeAfterAGone": {
+    "ok": true,
+    "buffers": 1,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "addedByBMiB": 190,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true,
+   "verdict": {
+    "twoAllocationsBefore": true,
+    "oneAllocationAfter": true,
+    "bothCorrectAfterSharing": true,
+    "bCorrectAfterAGone": true,
+    "oneAllocationAfterAGone": true,
+    "noAbiMismatchLogged": true
+   },
+   "pass": true
+  },
+  {
+   "name": "fawn-doe-upload-sharing",
+   "note": "Fawn on Doe, two origins, one device each, listed weights shared as they are uploaded; no call from the browser side",
+   "ending": "close-tab",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 36,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397523236.2,
+     "deviceOpen": 1796397523240.5999,
+     "bufferCreated": 1796397523240.5999,
+     "hostFilled": 1796397523261.4,
+     "writeReturned": 1796397523280.2998,
+     "uploadDone": 1796397523338.2998,
+     "sessionOpen": 1796397523339
+    }
+   },
+   "afterAMiB": 227,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 1
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 222,
+     "swapped": 5
+    }
+   },
+   "peakWhileOpeningBMiB": 348,
+   "afterBOpenedNotLoadedMiB": 233,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397531567.3,
+     "deviceOpen": 1796397531572.2002,
+     "bufferCreated": 1796397531572.4001,
+     "hostFilled": 1796397531596.4001,
+     "writeReturned": 1796397531674.9001,
+     "uploadDone": 1796397531755.7002,
+     "sessionOpen": 1796397531757
+    }
+   },
+   "peakDuringBLoadMiB": 330,
+   "peak": {
+    "mib": 330,
+    "msAfterLoadStart": 166,
+    "phase": "during waiting for the upload to finish",
+    "sampleCount": 22
+   },
+   "loadBMs": 190,
+   "afterBMiB": 327,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 96,
+     "swapped": 2
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 2
+    },
+    "shared memory": {
+     "dirty": 194,
+     "swapped": 1
+    },
+    "TOTAL": {
+     "dirty": 315,
+     "swapped": 12
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
    "nativeAfter": {
     "ok": true,
     "buffers": 2,
@@ -1936,9 +1728,1128 @@
     "adopted": 0,
     "message": "Counted sharable buffers."
    },
+   "addedByBMiB": 94,
+   "addedByOpeningBMiB": 6,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true,
+   "verdict": {
+    "oneAllocationOnceBothLoaded": true,
+    "secondLoadPeakUnderOneAndAHalfCopies": true,
+    "bothCorrect": true,
+    "bCorrectAfterAGone": true,
+    "oneAllocationAfterAGone": true,
+    "noAbiMismatchLogged": true
+   },
+   "pass": true
+  },
+  {
+   "name": "fawn-dawn-two-origins",
+   "note": "the same Fawn binary on Dawn; the sharing call is expected to find nothing",
+   "ending": "close-tab",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 38,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397545167,
+     "deviceOpen": 1796397545170.8,
+     "bufferCreated": 1796397545171,
+     "hostFilled": 1796397545193.8,
+     "writeReturned": 1796397545204.2,
+     "uploadDone": 1796397545317.2,
+     "sessionOpen": 1796397545317.9
+    }
+   },
+   "afterAMiB": 232,
+   "regionsAfterA": {
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 232,
+     "swapped": 0
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 232,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 346,
+   "afterBOpenedNotLoadedMiB": 237,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397553537,
+     "deviceOpen": 1796397553540.1,
+     "bufferCreated": 1796397553540.1,
+     "hostFilled": 1796397553563.8,
+     "writeReturned": 1796397553584.2,
+     "uploadDone": 1796397553645.6,
+     "sessionOpen": 1796397553646.3
+    }
+   },
+   "peakDuringBLoadMiB": 473,
+   "peak": {
+    "mib": 473,
+    "msAfterLoadStart": 124,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 109,
+   "afterBMiB": 431,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 10,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 2
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 193,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 193,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 424,
+     "swapped": 7
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 424,
+     "swapped": 7
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "sharing": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "afterSharingMiB": 431,
+   "returnedBySharingMiB": 0,
+   "nativeAfter": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "stepsBAfterAClosed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterAClosedMiB": 234,
+   "nativeAfterAGone": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "addedByBMiB": 194,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 42,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "fawn-doe-sharing-off",
+   "note": "Fawn on Doe, two origins, one device each, nothing shared",
+   "ending": "destroy-device-mid-run",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 37,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397571203.6,
+     "deviceOpen": 1796397571214,
+     "bufferCreated": 1796397571214.2,
+     "hostFilled": 1796397571235.2,
+     "writeReturned": 1796397571243.7,
+     "uploadDone": 1796397571261,
+     "sessionOpen": 1796397571261.6
+    }
+   },
+   "afterAMiB": 227,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 227,
+     "swapped": 0
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 227,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 341,
+   "afterBOpenedNotLoadedMiB": 231,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397579333.8,
+     "deviceOpen": 1796397579337.3,
+     "bufferCreated": 1796397579337.5,
+     "hostFilled": 1796397579359.2,
+     "writeReturned": 1796397579388.3,
+     "uploadDone": 1796397579421.5,
+     "sessionOpen": 1796397579422.1
+    }
+   },
+   "peakDuringBLoadMiB": 424,
+   "peak": {
+    "mib": 424,
+    "msAfterLoadStart": 122,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 88,
+   "afterBMiB": 422,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 194
+    },
+    "Memory Tag 253": {
+     "dirty": 16,
+     "swapped": 5
+    },
+    "shared memory": {
+     "dirty": 120,
+     "swapped": 74
+    },
+    "TOTAL": {
+     "dirty": 140,
+     "swapped": 282
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 20008,
+    "stateHash": "758a8ae8"
+   },
+   "midRun": {
+    "steps": 20000,
+    "runMs": 7126,
+    "destroyedAtMs": 402,
+    "destroyedWhileBRunning": true
+   },
+   "stepsAAfterDestroy": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 331,
+   "nativeAfterAGone": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "addedByBMiB": 191,
+   "addedByOpeningBMiB": 4,
+   "peakAboveSettledMiB": 2,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "fawn-doe-sharing-on",
+   "note": "Fawn on Doe, two origins, one device each, identical buffers shared by the browser",
+   "ending": "destroy-device-mid-run",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 39,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397599080.4001,
+     "deviceOpen": 1796397599084.8,
+     "bufferCreated": 1796397599084.8,
+     "hostFilled": 1796397599104.9001,
+     "writeReturned": 1796397599114.8,
+     "uploadDone": 1796397599131.1,
+     "sessionOpen": 1796397599131.7
+    }
+   },
+   "afterAMiB": 229,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 17,
+     "swapped": 2
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 222,
+     "swapped": 7
+    }
+   },
+   "peakWhileOpeningBMiB": 346,
+   "afterBOpenedNotLoadedMiB": 234,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397607365.4001,
+     "deviceOpen": 1796397607369.1,
+     "bufferCreated": 1796397607369.3,
+     "hostFilled": 1796397607391.9001,
+     "writeReturned": 1796397607481.4001,
+     "uploadDone": 1796397607521.2,
+     "sessionOpen": 1796397607523.1
+    }
+   },
+   "peakDuringBLoadMiB": 426,
+   "peak": {
+    "mib": 426,
+    "msAfterLoadStart": 197,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 158,
+   "afterBMiB": 423,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 193
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 2
+    },
+    "shared memory": {
+     "dirty": 129,
+     "swapped": 65
+    },
+    "TOTAL": {
+     "dirty": 154,
+     "swapped": 270
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "sharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 1,
+    "message": "Shared identical buffers across WebGPU contexts."
+   },
+   "afterSharingMiB": 327,
+   "returnedBySharingMiB": 96,
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 20008,
+    "stateHash": "758a8ae8"
+   },
+   "midRun": {
+    "steps": 20000,
+    "runMs": 6567,
+    "destroyedAtMs": 402,
+    "destroyedWhileBRunning": true
+   },
+   "stepsAAfterDestroy": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 334,
+   "nativeAfterAGone": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "addedByBMiB": 189,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true,
+   "verdict": {
+    "twoAllocationsBefore": true,
+    "oneAllocationAfter": true,
+    "bothCorrectAfterSharing": true,
+    "bCorrectAfterAGone": true,
+    "aDestroyedWhileBRunning": true,
+    "noAbiMismatchLogged": true
+   },
+   "pass": true
+  },
+  {
+   "name": "fawn-doe-upload-sharing",
+   "note": "Fawn on Doe, two origins, one device each, listed weights shared as they are uploaded; no call from the browser side",
+   "ending": "destroy-device-mid-run",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 38,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397628201.6,
+     "deviceOpen": 1796397628206.1,
+     "bufferCreated": 1796397628206.2,
+     "hostFilled": 1796397628226,
+     "writeReturned": 1796397628235.1,
+     "uploadDone": 1796397628286.8,
+     "sessionOpen": 1796397628287.2
+    }
+   },
+   "afterAMiB": 228,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 229,
+     "swapped": 0
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 229,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 346,
+   "afterBOpenedNotLoadedMiB": 234,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397636476.4,
+     "deviceOpen": 1796397636479.9,
+     "bufferCreated": 1796397636480.0999,
+     "hostFilled": 1796397636502.7,
+     "writeReturned": 1796397636515.0999,
+     "uploadDone": 1796397636573.2,
+     "sessionOpen": 1796397636573.7
+    }
+   },
+   "peakDuringBLoadMiB": 330,
+   "peak": {
+    "mib": 330,
+    "msAfterLoadStart": 116,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 97,
+   "afterBMiB": 327,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 96,
+     "swapped": 2
+    },
+    "Memory Tag 253": {
+     "dirty": 15,
+     "swapped": 6
+    },
+    "shared memory": {
+     "dirty": 119,
+     "swapped": 75
+    },
+    "TOTAL": {
+     "dirty": 235,
+     "swapped": 92
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 20008,
+    "stateHash": "758a8ae8"
+   },
+   "midRun": {
+    "steps": 20000,
+    "runMs": 6823,
+    "destroyedAtMs": 404,
+    "destroyedWhileBRunning": true
+   },
+   "stepsAAfterDestroy": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 333,
+   "nativeAfterAGone": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "addedByBMiB": 93,
+   "addedByOpeningBMiB": 6,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true,
+   "verdict": {
+    "oneAllocationOnceBothLoaded": true,
+    "secondLoadPeakUnderOneAndAHalfCopies": true,
+    "bothCorrect": true,
+    "bCorrectAfterAGone": true,
+    "noAbiMismatchLogged": true,
+    "aDestroyedWhileBRunning": true,
+    "aStoppedWorking": true
+   },
+   "pass": true
+  },
+  {
+   "name": "fawn-dawn-two-origins",
+   "note": "the same Fawn binary on Dawn; the sharing call is expected to find nothing",
+   "ending": "destroy-device-mid-run",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 35,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397658963.2002,
+     "deviceOpen": 1796397658966.3,
+     "bufferCreated": 1796397658966.4001,
+     "hostFilled": 1796397658987.8,
+     "writeReturned": 1796397659007.9001,
+     "uploadDone": 1796397659075.1,
+     "sessionOpen": 1796397659075.5
+    }
+   },
+   "afterAMiB": 233,
+   "regionsAfterA": {
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 233,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 357,
+   "afterBOpenedNotLoadedMiB": 238,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397667179,
+     "deviceOpen": 1796397667181.7002,
+     "bufferCreated": 1796397667181.8,
+     "hostFilled": 1796397667202.8,
+     "writeReturned": 1796397667221.9001,
+     "uploadDone": 1796397667313.7002,
+     "sessionOpen": 1796397667314.3
+    }
+   },
+   "peakDuringBLoadMiB": 571,
+   "peak": {
+    "mib": 571,
+    "msAfterLoadStart": 128,
+    "phase": "during waiting for the upload to finish",
+    "sampleCount": 22
+   },
+   "loadBMs": 135,
+   "afterBMiB": 432,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 10
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 3
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 0,
+     "swapped": 193
+    },
+    "shared memory": {
+     "dirty": 192,
+     "swapped": 2
+    },
+    "TOTAL": {
+     "dirty": 217,
+     "swapped": 215
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "sharing": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "afterSharingMiB": 432,
+   "returnedBySharingMiB": 0,
+   "nativeAfter": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 20008,
+    "stateHash": "758a8ae8"
+   },
+   "midRun": {
+    "steps": 20000,
+    "runMs": 6260,
+    "destroyedAtMs": 402,
+    "destroyedWhileBRunning": true
+   },
+   "stepsAAfterDestroy": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 337,
+   "nativeAfterAGone": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "addedByBMiB": 194,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 139,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "fawn-doe-sharing-off",
+   "note": "Fawn on Doe, two origins, one device each, nothing shared",
+   "ending": "destroy-device",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 39,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397690256.7,
+     "deviceOpen": 1796397690266.7998,
+     "bufferCreated": 1796397690266.9,
+     "hostFilled": 1796397690287.2,
+     "writeReturned": 1796397690296.0999,
+     "uploadDone": 1796397690312.5999,
+     "sessionOpen": 1796397690313.0999
+    }
+   },
+   "afterAMiB": 229,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 229,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 345,
+   "afterBOpenedNotLoadedMiB": 234,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397698528.6,
+     "deviceOpen": 1796397698531.5,
+     "bufferCreated": 1796397698531.7002,
+     "hostFilled": 1796397698553.2002,
+     "writeReturned": 1796397698568.1,
+     "uploadDone": 1796397698590.9001,
+     "sessionOpen": 1796397698591.6
+    }
+   },
+   "peakDuringBLoadMiB": 426,
+   "peak": {
+    "mib": 426,
+    "msAfterLoadStart": 112,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 63,
+   "afterBMiB": 424,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 96
+    },
+    "Memory Tag 253": {
+     "dirty": 20,
+     "swapped": 1
+    },
+    "shared memory": {
+     "dirty": 121,
+     "swapped": 73
+    },
+    "TOTAL": {
+     "dirty": 250,
+     "swapped": 174
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterADestroyedMiB": 328,
+   "nativeAfterAGone": {
+    "ok": true,
+    "buffers": 1,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
    "addedByBMiB": 190,
    "addedByOpeningBMiB": 5,
    "peakAboveSettledMiB": 2,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "fawn-doe-sharing-on",
+   "note": "Fawn on Doe, two origins, one device each, identical buffers shared by the browser",
+   "ending": "destroy-device",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 38,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397710979,
+     "deviceOpen": 1796397710983.3,
+     "bufferCreated": 1796397710983.4,
+     "hostFilled": 1796397711004,
+     "writeReturned": 1796397711016.4,
+     "uploadDone": 1796397711040.0999,
+     "sessionOpen": 1796397711040.8
+    }
+   },
+   "afterAMiB": 228,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 228,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 346,
+   "afterBOpenedNotLoadedMiB": 233,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397719350.2,
+     "deviceOpen": 1796397719353.3,
+     "bufferCreated": 1796397719353.5,
+     "hostFilled": 1796397719375.5,
+     "writeReturned": 1796397719398.7,
+     "uploadDone": 1796397719437.8,
+     "sessionOpen": 1796397719438.4
+    }
+   },
+   "peakDuringBLoadMiB": 426,
+   "peak": {
+    "mib": 426,
+    "msAfterLoadStart": 118,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 88,
+   "afterBMiB": 423,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 5,
+     "swapped": 189
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 3
+    },
+    "shared memory": {
+     "dirty": 171,
+     "swapped": 23
+    },
+    "TOTAL": {
+     "dirty": 199,
+     "swapped": 224
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "sharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 1,
+    "message": "Shared identical buffers across WebGPU contexts."
+   },
+   "afterSharingMiB": 327,
+   "returnedBySharingMiB": 96,
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterADestroyedMiB": 328,
+   "nativeAfterAGone": {
+    "ok": true,
+    "buffers": 1,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "addedByBMiB": 190,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 3,
    "gpuProcessAlive": true,
    "verdict": {
     "twoAllocationsBefore": true,
@@ -1951,13 +2862,13 @@
    "pass": true
   },
   {
-   "name": "fawn-dawn-two-origins",
-   "note": "the same Fawn binary on Dawn; the sharing call is expected to find nothing",
-   "ending": "close-tab",
+   "name": "fawn-doe-upload-sharing",
+   "note": "Fawn on Doe, two origins, one device each, listed weights shared as they are uploaded; no call from the browser side",
+   "ending": "destroy-device",
    "browser": "158.0.8108.0",
-   "urlA": "http://127.0.0.1:57416/index.html?mib=96&seed=19088743",
-   "urlB": "http://localhost:57416/index.html?mib=96&seed=2309737967",
-   "baseMiB": 40,
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 38,
    "loadA": {
     "ok": true,
     "adapter": {
@@ -1966,19 +2877,2664 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://127.0.0.1:57416",
+    "origin": "http://127.0.0.1:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380878963.4,
-     "deviceOpen": 1796380878966.6,
-     "bufferCreated": 1796380878966.7,
-     "hostFilled": 1796380878987.3,
-     "writeReturned": 1796380878996,
-     "uploadDone": 1796380879026.4,
-     "sessionOpen": 1796380879026.7
+     "start": 1796397733549.2998,
+     "deviceOpen": 1796397733553.5,
+     "bufferCreated": 1796397733553.5999,
+     "hostFilled": 1796397733573.2998,
+     "writeReturned": 1796397733581.5999,
+     "uploadDone": 1796397733629.7998,
+     "sessionOpen": 1796397733630.2
     }
    },
-   "afterAMiB": 234,
+   "afterAMiB": 228,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 229,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 344,
+   "afterBOpenedNotLoadedMiB": 234,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397741871.0999,
+     "deviceOpen": 1796397741874.0999,
+     "bufferCreated": 1796397741874.2998,
+     "hostFilled": 1796397741896.2998,
+     "writeReturned": 1796397741913.2,
+     "uploadDone": 1796397741965.2998,
+     "sessionOpen": 1796397741965.7
+    }
+   },
+   "peakDuringBLoadMiB": 330,
+   "peak": {
+    "mib": 330,
+    "msAfterLoadStart": 107,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 95,
+   "afterBMiB": 327,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 2
+    },
+    "shared memory": {
+     "dirty": 121,
+     "swapped": 73
+    },
+    "TOTAL": {
+     "dirty": 247,
+     "swapped": 81
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterADestroyedMiB": 328,
+   "nativeAfterAGone": {
+    "ok": true,
+    "buffers": 1,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "addedByBMiB": 93,
+   "addedByOpeningBMiB": 6,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true,
+   "verdict": {
+    "oneAllocationOnceBothLoaded": true,
+    "secondLoadPeakUnderOneAndAHalfCopies": true,
+    "bothCorrect": true,
+    "bCorrectAfterAGone": true,
+    "oneAllocationAfterAGone": true,
+    "noAbiMismatchLogged": true
+   },
+   "pass": true
+  },
+  {
+   "name": "fawn-dawn-two-origins",
+   "note": "the same Fawn binary on Dawn; the sharing call is expected to find nothing",
+   "ending": "destroy-device",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 37,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397754231.3,
+     "deviceOpen": 1796397754234.3,
+     "bufferCreated": 1796397754234.5,
+     "hostFilled": 1796397754254.9001,
+     "writeReturned": 1796397754265.5,
+     "uploadDone": 1796397754337.9001,
+     "sessionOpen": 1796397754338.4001
+    }
+   },
+   "afterAMiB": 231,
+   "regionsAfterA": {
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 231,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 354,
+   "afterBOpenedNotLoadedMiB": 237,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397762587.2,
+     "deviceOpen": 1796397762590.2,
+     "bufferCreated": 1796397762590.3,
+     "hostFilled": 1796397762612.6,
+     "writeReturned": 1796397762630.9001,
+     "uploadDone": 1796397762690.4001,
+     "sessionOpen": 1796397762691.1
+    }
+   },
+   "peakDuringBLoadMiB": 570,
+   "peak": {
+    "mib": 570,
+    "msAfterLoadStart": 112,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 104,
+   "afterBMiB": 431,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 5,
+     "swapped": 6
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 3
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 96,
+     "swapped": 97
+    },
+    "shared memory": {
+     "dirty": 190,
+     "swapped": 4
+    },
+    "TOTAL": {
+     "dirty": 315,
+     "swapped": 116
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "sharing": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "afterSharingMiB": 431,
+   "returnedBySharingMiB": 0,
+   "nativeAfter": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterADestroyedMiB": 331,
+   "nativeAfterAGone": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "addedByBMiB": 194,
+   "addedByOpeningBMiB": 6,
+   "peakAboveSettledMiB": 139,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "fawn-doe-sharing-off",
+   "note": "Fawn on Doe, two origins, one device each, nothing shared",
+   "ending": "close-tab",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 36,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397779216.2,
+     "deviceOpen": 1796397779226.5999,
+     "bufferCreated": 1796397779226.7,
+     "hostFilled": 1796397779247.0999,
+     "writeReturned": 1796397779256.9,
+     "uploadDone": 1796397779270.8,
+     "sessionOpen": 1796397779271.2
+    }
+   },
+   "afterAMiB": 227,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 227,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 341,
+   "afterBOpenedNotLoadedMiB": 232,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397787509.3,
+     "deviceOpen": 1796397787512.4001,
+     "bufferCreated": 1796397787512.6,
+     "hostFilled": 1796397787535.2002,
+     "writeReturned": 1796397787556.1,
+     "uploadDone": 1796397787588.2002,
+     "sessionOpen": 1796397787590.9001
+    }
+   },
+   "peakDuringBLoadMiB": 424,
+   "peak": {
+    "mib": 424,
+    "msAfterLoadStart": 116,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 82,
+   "afterBMiB": 421,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 194,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 1
+    },
+    "shared memory": {
+     "dirty": 194,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 420,
+     "swapped": 2
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "stepsBAfterAClosed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterAClosedMiB": 230,
+   "nativeAfterAGone": {
+    "ok": true,
+    "buffers": 1,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "addedByBMiB": 189,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "fawn-doe-sharing-on",
+   "note": "Fawn on Doe, two origins, one device each, identical buffers shared by the browser",
+   "ending": "close-tab",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 37,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397800920.5,
+     "deviceOpen": 1796397800924.8,
+     "bufferCreated": 1796397800924.9001,
+     "hostFilled": 1796397800945.3,
+     "writeReturned": 1796397800954.9001,
+     "uploadDone": 1796397800969.5,
+     "sessionOpen": 1796397800969.8
+    }
+   },
+   "afterAMiB": 227,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 227,
+     "swapped": 0
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 227,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 344,
+   "afterBOpenedNotLoadedMiB": 232,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397809163.9001,
+     "deviceOpen": 1796397809166.9001,
+     "bufferCreated": 1796397809167.1,
+     "hostFilled": 1796397809187.4001,
+     "writeReturned": 1796397809198.1,
+     "uploadDone": 1796397809224.6,
+     "sessionOpen": 1796397809225.7
+    }
+   },
+   "peakDuringBLoadMiB": 425,
+   "peak": {
+    "mib": 425,
+    "msAfterLoadStart": 24,
+    "phase": "during the queue write call",
+    "sampleCount": 21
+   },
+   "loadBMs": 62,
+   "afterBMiB": 422,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 194,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 20,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 194,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 422,
+     "swapped": 0
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 422,
+     "swapped": 0
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "sharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 1,
+    "message": "Shared identical buffers across WebGPU contexts."
+   },
+   "afterSharingMiB": 326,
+   "returnedBySharingMiB": 96,
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "stepsBAfterAClosed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterAClosedMiB": 230,
+   "nativeAfterAGone": {
+    "ok": true,
+    "buffers": 1,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "addedByBMiB": 190,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true,
+   "verdict": {
+    "twoAllocationsBefore": true,
+    "oneAllocationAfter": true,
+    "bothCorrectAfterSharing": true,
+    "bCorrectAfterAGone": true,
+    "oneAllocationAfterAGone": true,
+    "noAbiMismatchLogged": true
+   },
+   "pass": true
+  },
+  {
+   "name": "fawn-doe-upload-sharing",
+   "note": "Fawn on Doe, two origins, one device each, listed weights shared as they are uploaded; no call from the browser side",
+   "ending": "close-tab",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 39,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397824245.9,
+     "deviceOpen": 1796397824250.0999,
+     "bufferCreated": 1796397824250.2,
+     "hostFilled": 1796397824271,
+     "writeReturned": 1796397824284.5999,
+     "uploadDone": 1796397824334,
+     "sessionOpen": 1796397824334.5
+    }
+   },
+   "afterAMiB": 229,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 229,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 351,
+   "afterBOpenedNotLoadedMiB": 234,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397832463,
+     "deviceOpen": 1796397832466.2,
+     "bufferCreated": 1796397832466.3,
+     "hostFilled": 1796397832487.6,
+     "writeReturned": 1796397832508,
+     "uploadDone": 1796397832560.1,
+     "sessionOpen": 1796397832560.5
+    }
+   },
+   "peakDuringBLoadMiB": 331,
+   "peak": {
+    "mib": 331,
+    "msAfterLoadStart": 111,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 98,
+   "afterBMiB": 328,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 96,
+     "swapped": 2
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 3
+    },
+    "shared memory": {
+     "dirty": 174,
+     "swapped": 20
+    },
+    "TOTAL": {
+     "dirty": 295,
+     "swapped": 33
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "stepsBAfterAClosed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterAClosedMiB": 232,
+   "nativeAfterAGone": {
+    "ok": true,
+    "buffers": 1,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "addedByBMiB": 94,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true,
+   "verdict": {
+    "oneAllocationOnceBothLoaded": true,
+    "secondLoadPeakUnderOneAndAHalfCopies": true,
+    "bothCorrect": true,
+    "bCorrectAfterAGone": true,
+    "oneAllocationAfterAGone": true,
+    "noAbiMismatchLogged": true
+   },
+   "pass": true
+  },
+  {
+   "name": "fawn-dawn-two-origins",
+   "note": "the same Fawn binary on Dawn; the sharing call is expected to find nothing",
+   "ending": "close-tab",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 38,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397845932.2998,
+     "deviceOpen": 1796397845935.2998,
+     "bufferCreated": 1796397845935.5,
+     "hostFilled": 1796397845955.5,
+     "writeReturned": 1796397845965,
+     "uploadDone": 1796397845994.2998,
+     "sessionOpen": 1796397845994.7
+    }
+   },
+   "afterAMiB": 231,
+   "regionsAfterA": {
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 232,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 347,
+   "afterBOpenedNotLoadedMiB": 236,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397854187.1,
+     "deviceOpen": 1796397854190,
+     "bufferCreated": 1796397854190.1,
+     "hostFilled": 1796397854212.8,
+     "writeReturned": 1796397854247.4001,
+     "uploadDone": 1796397854303,
+     "sessionOpen": 1796397854303.5
+    }
+   },
+   "peakDuringBLoadMiB": 568,
+   "peak": {
+    "mib": 568,
+    "msAfterLoadStart": 135,
+    "phase": "after load() returned",
+    "sampleCount": 22
+   },
+   "loadBMs": 116,
+   "afterBMiB": 430,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 5,
+     "swapped": 6
+    },
+    "Memory Tag 253": {
+     "dirty": 15,
+     "swapped": 6
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 96,
+     "swapped": 97
+    },
+    "shared memory": {
+     "dirty": 121,
+     "swapped": 73
+    },
+    "TOTAL": {
+     "dirty": 241,
+     "swapped": 190
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "sharing": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "afterSharingMiB": 430,
+   "returnedBySharingMiB": 0,
+   "nativeAfter": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "stepsBAfterAClosed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterAClosedMiB": 234,
+   "nativeAfterAGone": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "addedByBMiB": 194,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 138,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "fawn-doe-sharing-off",
+   "note": "Fawn on Doe, two origins, one device each, nothing shared",
+   "ending": "destroy-device-mid-run",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 36,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397875125.2,
+     "deviceOpen": 1796397875135.2,
+     "bufferCreated": 1796397875135.2998,
+     "hostFilled": 1796397875154.5,
+     "writeReturned": 1796397875161.7,
+     "uploadDone": 1796397875177.2,
+     "sessionOpen": 1796397875177.7
+    }
+   },
+   "afterAMiB": 229,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 229,
+     "swapped": 0
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 229,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 343,
+   "afterBOpenedNotLoadedMiB": 233,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397881670,
+     "deviceOpen": 1796397881673,
+     "bufferCreated": 1796397881673.2,
+     "hostFilled": 1796397881694.9001,
+     "writeReturned": 1796397881765.4001,
+     "uploadDone": 1796397881781.6,
+     "sessionOpen": 1796397881782.3
+    }
+   },
+   "peakDuringBLoadMiB": 425,
+   "peak": {
+    "mib": 425,
+    "msAfterLoadStart": 153,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 112,
+   "afterBMiB": 423,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 193
+    },
+    "Memory Tag 253": {
+     "dirty": 15,
+     "swapped": 6
+    },
+    "shared memory": {
+     "dirty": 111,
+     "swapped": 83
+    },
+    "TOTAL": {
+     "dirty": 131,
+     "swapped": 293
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 20008,
+    "stateHash": "758a8ae8"
+   },
+   "midRun": {
+    "steps": 20000,
+    "runMs": 6380,
+    "destroyedAtMs": 403,
+    "destroyedWhileBRunning": true
+   },
+   "stepsAAfterDestroy": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 334,
+   "nativeAfterAGone": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "addedByBMiB": 190,
+   "addedByOpeningBMiB": 4,
+   "peakAboveSettledMiB": 2,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "fawn-doe-sharing-on",
+   "note": "Fawn on Doe, two origins, one device each, identical buffers shared by the browser",
+   "ending": "destroy-device-mid-run",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 35,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397903782.9001,
+     "deviceOpen": 1796397903787.1,
+     "bufferCreated": 1796397903787.2002,
+     "hostFilled": 1796397903807.5,
+     "writeReturned": 1796397903818.4001,
+     "uploadDone": 1796397903835.1,
+     "sessionOpen": 1796397903835.7002
+    }
+   },
+   "afterAMiB": 228,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 229,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 345,
+   "afterBOpenedNotLoadedMiB": 233,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397910477.8,
+     "deviceOpen": 1796397910480.7002,
+     "bufferCreated": 1796397910480.8,
+     "hostFilled": 1796397910501.8,
+     "writeReturned": 1796397910512.2002,
+     "uploadDone": 1796397910545.4001,
+     "sessionOpen": 1796397910546.1
+    }
+   },
+   "peakDuringBLoadMiB": 426,
+   "peak": {
+    "mib": 426,
+    "msAfterLoadStart": 24,
+    "phase": "during the queue write call",
+    "sampleCount": 21
+   },
+   "loadBMs": 68,
+   "afterBMiB": 423,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 60,
+     "swapped": 134
+    },
+    "Memory Tag 253": {
+     "dirty": 17,
+     "swapped": 3
+    },
+    "shared memory": {
+     "dirty": 106,
+     "swapped": 87
+    },
+    "TOTAL": {
+     "dirty": 190,
+     "swapped": 233
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "sharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 1,
+    "message": "Shared identical buffers across WebGPU contexts."
+   },
+   "afterSharingMiB": 327,
+   "returnedBySharingMiB": 96,
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 20008,
+    "stateHash": "758a8ae8"
+   },
+   "midRun": {
+    "steps": 20000,
+    "runMs": 6361,
+    "destroyedAtMs": 402,
+    "destroyedWhileBRunning": true
+   },
+   "stepsAAfterDestroy": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 333,
+   "nativeAfterAGone": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "addedByBMiB": 190,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true,
+   "verdict": {
+    "twoAllocationsBefore": true,
+    "oneAllocationAfter": true,
+    "bothCorrectAfterSharing": true,
+    "bCorrectAfterAGone": true,
+    "aDestroyedWhileBRunning": true,
+    "noAbiMismatchLogged": true
+   },
+   "pass": true
+  },
+  {
+   "name": "fawn-doe-upload-sharing",
+   "note": "Fawn on Doe, two origins, one device each, listed weights shared as they are uploaded; no call from the browser side",
+   "ending": "destroy-device-mid-run",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 38,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397931037.8,
+     "deviceOpen": 1796397931042.3,
+     "bufferCreated": 1796397931042.4,
+     "hostFilled": 1796397931062.8,
+     "writeReturned": 1796397931071.5,
+     "uploadDone": 1796397931119.6,
+     "sessionOpen": 1796397931120
+    }
+   },
+   "afterAMiB": 228,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 228,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 344,
+   "afterBOpenedNotLoadedMiB": 233,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397939325.9001,
+     "deviceOpen": 1796397939329.2002,
+     "bufferCreated": 1796397939329.3,
+     "hostFilled": 1796397939350.5,
+     "writeReturned": 1796397939359,
+     "uploadDone": 1796397939411.1,
+     "sessionOpen": 1796397939411.5
+    }
+   },
+   "peakDuringBLoadMiB": 330,
+   "peak": {
+    "mib": 330,
+    "msAfterLoadStart": 107,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 86,
+   "afterBMiB": 327,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 1
+    },
+    "shared memory": {
+     "dirty": 193,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 323,
+     "swapped": 4
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 20008,
+    "stateHash": "758a8ae8"
+   },
+   "midRun": {
+    "steps": 20000,
+    "runMs": 6463,
+    "destroyedAtMs": 403,
+    "destroyedWhileBRunning": true
+   },
+   "stepsAAfterDestroy": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 374,
+   "nativeAfterAGone": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "addedByBMiB": 94,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true,
+   "verdict": {
+    "oneAllocationOnceBothLoaded": true,
+    "secondLoadPeakUnderOneAndAHalfCopies": true,
+    "bothCorrect": true,
+    "bCorrectAfterAGone": true,
+    "noAbiMismatchLogged": true,
+    "aDestroyedWhileBRunning": true,
+    "aStoppedWorking": true
+   },
+   "pass": true
+  },
+  {
+   "name": "fawn-dawn-two-origins",
+   "note": "the same Fawn binary on Dawn; the sharing call is expected to find nothing",
+   "ending": "destroy-device-mid-run",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 38,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397956653,
+     "deviceOpen": 1796397956656.2998,
+     "bufferCreated": 1796397956656.5,
+     "hostFilled": 1796397956677.2,
+     "writeReturned": 1796397956687.2,
+     "uploadDone": 1796397956726.9,
+     "sessionOpen": 1796397956727.7
+    }
+   },
+   "afterAMiB": 232,
+   "regionsAfterA": {
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 232,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 351,
+   "afterBOpenedNotLoadedMiB": 237,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397964822.7,
+     "deviceOpen": 1796397964825.5,
+     "bufferCreated": 1796397964825.5999,
+     "hostFilled": 1796397964847.2998,
+     "writeReturned": 1796397964860.5,
+     "uploadDone": 1796397964951.2,
+     "sessionOpen": 1796397964951.5999
+    }
+   },
+   "peakDuringBLoadMiB": 569,
+   "peak": {
+    "mib": 569,
+    "msAfterLoadStart": 150,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 129,
+   "afterBMiB": 431,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 6,
+     "swapped": 5
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 2
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 97,
+     "swapped": 96
+    },
+    "shared memory": {
+     "dirty": 124,
+     "swapped": 70
+    },
+    "TOTAL": {
+     "dirty": 253,
+     "swapped": 178
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "sharing": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "afterSharingMiB": 431,
+   "returnedBySharingMiB": 0,
+   "nativeAfter": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 20008,
+    "stateHash": "758a8ae8"
+   },
+   "midRun": {
+    "steps": 20000,
+    "runMs": 6506,
+    "destroyedAtMs": 402,
+    "destroyedWhileBRunning": true
+   },
+   "stepsAAfterDestroy": {
+    "ok": false,
+    "reason": "Failed to execute 'mapAsync' on 'GPUBuffer': The Device was lost before mapping was resolved."
+   },
+   "afterADestroyedMiB": 335,
+   "nativeAfterAGone": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "addedByBMiB": 194,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 138,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "fawn-doe-sharing-off",
+   "note": "Fawn on Doe, two origins, one device each, nothing shared",
+   "ending": "destroy-device",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 37,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397987737.7,
+     "deviceOpen": 1796397987748.5,
+     "bufferCreated": 1796397987748.5999,
+     "hostFilled": 1796397987769.4,
+     "writeReturned": 1796397987780.0999,
+     "uploadDone": 1796397987797.5999,
+     "sessionOpen": 1796397987798.2
+    }
+   },
+   "afterAMiB": 227,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 227,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 343,
+   "afterBOpenedNotLoadedMiB": 232,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796397996054.7,
+     "deviceOpen": 1796397996058.0999,
+     "bufferCreated": 1796397996058.2,
+     "hostFilled": 1796397996080.5,
+     "writeReturned": 1796397996093.8,
+     "uploadDone": 1796397996112.4,
+     "sessionOpen": 1796397996113.0999
+    }
+   },
+   "peakDuringBLoadMiB": 424,
+   "peak": {
+    "mib": 424,
+    "msAfterLoadStart": 25,
+    "phase": "during filling the host copy",
+    "sampleCount": 21
+   },
+   "loadBMs": 58,
+   "afterBMiB": 421,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 194
+    },
+    "Memory Tag 253": {
+     "dirty": 17,
+     "swapped": 3
+    },
+    "shared memory": {
+     "dirty": 86,
+     "swapped": 108
+    },
+    "TOTAL": {
+     "dirty": 109,
+     "swapped": 313
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 109,
+     "swapped": 313
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterADestroyedMiB": 326,
+   "nativeAfterAGone": {
+    "ok": true,
+    "buffers": 1,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "addedByBMiB": 189,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "fawn-doe-sharing-on",
+   "note": "Fawn on Doe, two origins, one device each, identical buffers shared by the browser",
+   "ending": "destroy-device",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 37,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796398008694.6,
+     "deviceOpen": 1796398008698.9001,
+     "bufferCreated": 1796398008699,
+     "hostFilled": 1796398008719.9001,
+     "writeReturned": 1796398008734.5,
+     "uploadDone": 1796398008774.4001,
+     "sessionOpen": 1796398008776.6
+    }
+   },
+   "afterAMiB": 227,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 98
+    },
+    "Memory Tag 253": {
+     "dirty": 16,
+     "swapped": 3
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 1
+    },
+    "TOTAL": {
+     "dirty": 118,
+     "swapped": 110
+    }
+   },
+   "peakWhileOpeningBMiB": 344,
+   "afterBOpenedNotLoadedMiB": 232,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796398016981,
+     "deviceOpen": 1796398016987.7,
+     "bufferCreated": 1796398016987.9,
+     "hostFilled": 1796398017008.2998,
+     "writeReturned": 1796398017017.5999,
+     "uploadDone": 1796398017032.4,
+     "sessionOpen": 1796398017032.7998
+    }
+   },
+   "peakDuringBLoadMiB": 425,
+   "peak": {
+    "mib": 425,
+    "msAfterLoadStart": 25,
+    "phase": "during filling the host copy",
+    "sampleCount": 21
+   },
+   "loadBMs": 52,
+   "afterBMiB": 422,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 96
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 2
+    },
+    "shared memory": {
+     "dirty": 193,
+     "swapped": 1
+    },
+    "TOTAL": {
+     "dirty": 319,
+     "swapped": 103
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "sharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 1,
+    "message": "Shared identical buffers across WebGPU contexts."
+   },
+   "afterSharingMiB": 326,
+   "returnedBySharingMiB": 96,
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterADestroyedMiB": 327,
+   "nativeAfterAGone": {
+    "ok": true,
+    "buffers": 1,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "addedByBMiB": 190,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true,
+   "verdict": {
+    "twoAllocationsBefore": true,
+    "oneAllocationAfter": true,
+    "bothCorrectAfterSharing": true,
+    "bCorrectAfterAGone": true,
+    "oneAllocationAfterAGone": true,
+    "noAbiMismatchLogged": true
+   },
+   "pass": true
+  },
+  {
+   "name": "fawn-doe-upload-sharing",
+   "note": "Fawn on Doe, two origins, one device each, listed weights shared as they are uploaded; no call from the browser side",
+   "ending": "destroy-device",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 37,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796398031138.3,
+     "deviceOpen": 1796398031142.9001,
+     "bufferCreated": 1796398031142.9001,
+     "hostFilled": 1796398031165.7002,
+     "writeReturned": 1796398031192,
+     "uploadDone": 1796398031252.4001,
+     "sessionOpen": 1796398031253
+    }
+   },
+   "afterAMiB": 227,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 1
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 223,
+     "swapped": 4
+    }
+   },
+   "peakWhileOpeningBMiB": 345,
+   "afterBOpenedNotLoadedMiB": 232,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796398039583.7998,
+     "deviceOpen": 1796398039587,
+     "bufferCreated": 1796398039587.0999,
+     "hostFilled": 1796398039608.4,
+     "writeReturned": 1796398039621.0999,
+     "uploadDone": 1796398039684.2998,
+     "sessionOpen": 1796398039684.7
+    }
+   },
+   "peakDuringBLoadMiB": 329,
+   "peak": {
+    "mib": 329,
+    "msAfterLoadStart": 116,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 101,
+   "afterBMiB": 326,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 2
+    },
+    "shared memory": {
+     "dirty": 152,
+     "swapped": 42
+    },
+    "TOTAL": {
+     "dirty": 276,
+     "swapped": 50
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterADestroyedMiB": 327,
+   "nativeAfterAGone": {
+    "ok": true,
+    "buffers": 1,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "addedByBMiB": 94,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true,
+   "verdict": {
+    "oneAllocationOnceBothLoaded": true,
+    "secondLoadPeakUnderOneAndAHalfCopies": true,
+    "bothCorrect": true,
+    "bCorrectAfterAGone": true,
+    "oneAllocationAfterAGone": true,
+    "noAbiMismatchLogged": true
+   },
+   "pass": true
+  },
+  {
+   "name": "fawn-dawn-two-origins",
+   "note": "the same Fawn binary on Dawn; the sharing call is expected to find nothing",
+   "ending": "destroy-device",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 38,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796398052073.4001,
+     "deviceOpen": 1796398052076.4001,
+     "bufferCreated": 1796398052076.5,
+     "hostFilled": 1796398052096.7,
+     "writeReturned": 1796398052108.1,
+     "uploadDone": 1796398052193.8,
+     "sessionOpen": 1796398052194.5
+    }
+   },
+   "afterAMiB": 231,
+   "regionsAfterA": {
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 1
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 228,
+     "swapped": 3
+    }
+   },
+   "peakWhileOpeningBMiB": 346,
+   "afterBOpenedNotLoadedMiB": 236,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796398060440.7,
+     "deviceOpen": 1796398060444,
+     "bufferCreated": 1796398060444.2,
+     "hostFilled": 1796398060484.5,
+     "writeReturned": 1796398060517.4,
+     "uploadDone": 1796398060577.7,
+     "sessionOpen": 1796398060578.2998
+    }
+   },
+   "peakDuringBLoadMiB": 473,
+   "peak": {
+    "mib": 473,
+    "msAfterLoadStart": 148,
+    "phase": "after load() returned",
+    "sampleCount": 20
+   },
+   "loadBMs": 138,
+   "afterBMiB": 431,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 10
+    },
+    "Memory Tag 253": {
+     "dirty": 10,
+     "swapped": 11
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 0,
+     "swapped": 193
+    },
+    "shared memory": {
+     "dirty": 187,
+     "swapped": 6
+    },
+    "TOTAL": {
+     "dirty": 201,
+     "swapped": 230
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "sharing": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "afterSharingMiB": 431,
+   "returnedBySharingMiB": 0,
+   "nativeAfter": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "destroyA": {
+    "ok": true
+   },
+   "stepsBAfterADestroyed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterADestroyedMiB": 331,
+   "nativeAfterAGone": {
+    "ok": false,
+    "buffers": 0,
+    "allocations": 0,
+    "adopted": 0,
+    "message": "No sharable buffer on a Doe WebGPU context."
+   },
+   "addedByBMiB": 195,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 42,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "fawn-doe-sharing-off",
+   "note": "Fawn on Doe, two origins, one device each, nothing shared",
+   "ending": "close-tab",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 38,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796398077436.2998,
+     "deviceOpen": 1796398077447,
+     "bufferCreated": 1796398077447.2,
+     "hostFilled": 1796398077467.0999,
+     "writeReturned": 1796398077476.4,
+     "uploadDone": 1796398077491.9,
+     "sessionOpen": 1796398077492.2998
+    }
+   },
+   "afterAMiB": 229,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 229,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 348,
+   "afterBOpenedNotLoadedMiB": 234,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796398085794.7998,
+     "deviceOpen": 1796398085798.2,
+     "bufferCreated": 1796398085798.4,
+     "hostFilled": 1796398085821.9,
+     "writeReturned": 1796398085843.7998,
+     "uploadDone": 1796398085871,
+     "sessionOpen": 1796398085871.7998
+    }
+   },
+   "peakDuringBLoadMiB": 426,
+   "peak": {
+    "mib": 426,
+    "msAfterLoadStart": 121,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 77,
+   "afterBMiB": 424,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 9,
+     "swapped": 185
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 3
+    },
+    "shared memory": {
+     "dirty": 114,
+     "swapped": 80
+    },
+    "TOTAL": {
+     "dirty": 147,
+     "swapped": 277
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 147,
+     "swapped": 277
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "stepsBAfterAClosed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterAClosedMiB": 232,
+   "nativeAfterAGone": {
+    "ok": true,
+    "buffers": 1,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "addedByBMiB": 190,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 2,
+   "gpuProcessAlive": true
+  },
+  {
+   "name": "fawn-doe-sharing-on",
+   "note": "Fawn on Doe, two origins, one device each, identical buffers shared by the browser",
+   "ending": "close-tab",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 37,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796398099470.5,
+     "deviceOpen": 1796398099475.1,
+     "bufferCreated": 1796398099475.2,
+     "hostFilled": 1796398099495.4,
+     "writeReturned": 1796398099506.9,
+     "uploadDone": 1796398099525.5,
+     "sessionOpen": 1796398099526
+    }
+   },
+   "afterAMiB": 228,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 98,
+     "swapped": 0
+    },
+    "Memory Tag 253": {
+     "dirty": 19,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 228,
+     "swapped": 0
+    }
+   },
+   "peakWhileOpeningBMiB": 348,
+   "afterBOpenedNotLoadedMiB": 233,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796398107785.4,
+     "deviceOpen": 1796398107791.3,
+     "bufferCreated": 1796398107791.4,
+     "hostFilled": 1796398107814.4,
+     "writeReturned": 1796398107828.7,
+     "uploadDone": 1796398107863.9,
+     "sessionOpen": 1796398107864.5
+    }
+   },
+   "peakDuringBLoadMiB": 425,
+   "peak": {
+    "mib": 425,
+    "msAfterLoadStart": 129,
+    "phase": "after load() returned",
+    "sampleCount": 21
+   },
+   "loadBMs": 79,
+   "afterBMiB": 422,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 0,
+     "swapped": 194
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 3
+    },
+    "shared memory": {
+     "dirty": 117,
+     "swapped": 76
+    },
+    "TOTAL": {
+     "dirty": 142,
+     "swapped": 281
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 2,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "sharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 1,
+    "message": "Shared identical buffers across WebGPU contexts."
+   },
+   "afterSharingMiB": 326,
+   "returnedBySharingMiB": 96,
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "stepsBAfterAClosed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterAClosedMiB": 231,
+   "nativeAfterAGone": {
+    "ok": true,
+    "buffers": 1,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "addedByBMiB": 189,
+   "addedByOpeningBMiB": 5,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true,
+   "verdict": {
+    "twoAllocationsBefore": true,
+    "oneAllocationAfter": true,
+    "bothCorrectAfterSharing": true,
+    "bCorrectAfterAGone": true,
+    "oneAllocationAfterAGone": true,
+    "noAbiMismatchLogged": true
+   },
+   "pass": true
+  },
+  {
+   "name": "fawn-doe-upload-sharing",
+   "note": "Fawn on Doe, two origins, one device each, listed weights shared as they are uploaded; no call from the browser side",
+   "ending": "close-tab",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 37,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796398126418.5,
+     "deviceOpen": 1796398126423.2,
+     "bufferCreated": 1796398126423.2998,
+     "hostFilled": 1796398126445.5,
+     "writeReturned": 1796398126464.7998,
+     "uploadDone": 1796398126521.4,
+     "sessionOpen": 1796398126525
+    }
+   },
+   "afterAMiB": 230,
+   "regionsAfterA": {
+    "IOAccelerator (graphics)": {
+     "dirty": 96,
+     "swapped": 2
+    },
+    "Memory Tag 253": {
+     "dirty": 16,
+     "swapped": 4
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 1
+    },
+    "TOTAL": {
+     "dirty": 214,
+     "swapped": 16
+    }
+   },
+   "peakWhileOpeningBMiB": 348,
+   "afterBOpenedNotLoadedMiB": 234,
+   "loadB": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://localhost:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796398133257,
+     "deviceOpen": 1796398133262.8,
+     "bufferCreated": 1796398133263,
+     "hostFilled": 1796398133289.3,
+     "writeReturned": 1796398133321.1,
+     "uploadDone": 1796398133386.5,
+     "sessionOpen": 1796398133386.9
+    }
+   },
+   "peakDuringBLoadMiB": 331,
+   "peak": {
+    "mib": 331,
+    "msAfterLoadStart": 122,
+    "phase": "during waiting for the upload to finish",
+    "sampleCount": 21
+   },
+   "loadBMs": 130,
+   "afterBMiB": 328,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 96,
+     "swapped": 2
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 3
+    },
+    "shared memory": {
+     "dirty": 187,
+     "swapped": 7
+    },
+    "TOTAL": {
+     "dirty": 306,
+     "swapped": 22
+    }
+   },
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "nativeAfter": {
+    "ok": true,
+    "buffers": 2,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "runtimeAbiMismatchLogged": false,
+   "stepsA": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "2398d141"
+   },
+   "stepsB": {
+    "ok": true,
+    "steps": 8,
+    "stateHash": "46d971b9"
+   },
+   "stepsBAfterAClosed": {
+    "ok": true,
+    "steps": 16,
+    "stateHash": "46269a6e"
+   },
+   "afterAClosedMiB": 232,
+   "nativeAfterAGone": {
+    "ok": true,
+    "buffers": 1,
+    "allocations": 1,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "addedByBMiB": 94,
+   "addedByOpeningBMiB": 4,
+   "peakAboveSettledMiB": 3,
+   "gpuProcessAlive": true,
+   "verdict": {
+    "oneAllocationOnceBothLoaded": true,
+    "secondLoadPeakUnderOneAndAHalfCopies": true,
+    "bothCorrect": true,
+    "bCorrectAfterAGone": true,
+    "oneAllocationAfterAGone": true,
+    "noAbiMismatchLogged": true
+   },
+   "pass": true
+  },
+  {
+   "name": "fawn-dawn-two-origins",
+   "note": "the same Fawn binary on Dawn; the sharing call is expected to find nothing",
+   "ending": "close-tab",
+   "browser": "158.0.8108.0",
+   "urlA": "http://127.0.0.1:59197/index.html?mib=96&seed=19088743",
+   "urlB": "http://localhost:59197/index.html?mib=96&seed=2309737967",
+   "baseMiB": 38,
+   "loadA": {
+    "ok": true,
+    "adapter": {
+     "vendor": "apple",
+     "architecture": "metal-3",
+     "fallback": false
+    },
+    "weightBytes": 100663296,
+    "origin": "http://127.0.0.1:59197",
+    "uploaded": true,
+    "marks": {
+     "start": 1796398146893.7,
+     "deviceOpen": 1796398146896.7,
+     "bufferCreated": 1796398146896.9,
+     "hostFilled": 1796398146916.7998,
+     "writeReturned": 1796398146925.7,
+     "uploadDone": 1796398147001.5999,
+     "sessionOpen": 1796398147002.2
+    }
+   },
+   "afterAMiB": 232,
+   "regionsAfterA": {
+    "Memory Tag 253": {
+     "dirty": 17,
+     "swapped": 1
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "shared memory": {
+     "dirty": 97,
+     "swapped": 0
+    },
+    "TOTAL": {
+     "dirty": 229,
+     "swapped": 3
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 229,
+     "swapped": 3
+    }
+   },
    "peakWhileOpeningBMiB": 350,
    "afterBOpenedNotLoadedMiB": 238,
    "loadB": {
@@ -1989,27 +5545,53 @@
      "fallback": false
     },
     "weightBytes": 100663296,
-    "origin": "http://localhost:57416",
+    "origin": "http://localhost:59197",
     "uploaded": true,
     "marks": {
-     "start": 1796380886451.4,
-     "deviceOpen": 1796380886454.2,
-     "bufferCreated": 1796380886454.3,
-     "hostFilled": 1796380886472.9,
-     "writeReturned": 1796380886480.8,
-     "uploadDone": 1796380886513.6,
-     "sessionOpen": 1796380886514
+     "start": 1796398155269,
+     "deviceOpen": 1796398155272.1,
+     "bufferCreated": 1796398155272.2002,
+     "hostFilled": 1796398155296.7002,
+     "writeReturned": 1796398155320.2002,
+     "uploadDone": 1796398155410.9001,
+     "sessionOpen": 1796398155411.5
     }
    },
-   "peakDuringBLoadMiB": 571,
+   "peakDuringBLoadMiB": 570,
    "peak": {
-    "mib": 571,
-    "msAfterLoadStart": 110,
-    "phase": "after load() returned",
-    "sampleCount": 21
+    "mib": 570,
+    "msAfterLoadStart": 136,
+    "phase": "during waiting for the upload to finish",
+    "sampleCount": 22
    },
-   "loadBMs": 63,
+   "loadBMs": 143,
    "afterBMiB": 432,
+   "regionsAfterB": {
+    "IOAccelerator (graphics)": {
+     "dirty": 5,
+     "swapped": 6
+    },
+    "Memory Tag 253": {
+     "dirty": 18,
+     "swapped": 2
+    },
+    "owned unmapped (graphics)": {
+     "dirty": 96,
+     "swapped": 97
+    },
+    "shared memory": {
+     "dirty": 99,
+     "swapped": 95
+    },
+    "TOTAL": {
+     "dirty": 223,
+     "swapped": 208
+    },
+    "TOTAL, minus reserved VM space": {
+     "dirty": 223,
+     "swapped": 208
+    }
+   },
    "nativeBeforeSharing": {
     "ok": false,
     "buffers": 0,
@@ -2049,7 +5631,7 @@
     "steps": 16,
     "stateHash": "46269a6e"
    },
-   "afterAClosedMiB": 236,
+   "afterAClosedMiB": 235,
    "nativeAfterAGone": {
     "ok": false,
     "buffers": 0,
@@ -2058,8 +5640,8 @@
     "message": "No sharable buffer on a Doe WebGPU context."
    },
    "addedByBMiB": 194,
-   "addedByOpeningBMiB": 4,
-   "peakAboveSettledMiB": 139,
+   "addedByOpeningBMiB": 6,
+   "peakAboveSettledMiB": 138,
    "gpuProcessAlive": true
   }
  ],
