@@ -26,13 +26,20 @@ export async function openDevice() {
   return { device, adapter: { vendor: info.vendor, architecture: info.architecture, fallback: adapter.isFallbackAdapter === true } };
 }
 
-// One full-size queue write, the way WebLLM uploads each weight tensor.
-export async function uploadWeights(device, weightWords) {
+export const wallMs = () => performance.timeOrigin + performance.now();
+
+// One full-size queue write, the way WebLLM uploads each weight tensor. marks records
+// wall-clock times so a harness can place memory samples against each phase.
+export async function uploadWeights(device, weightWords, marks = {}) {
   const weights = device.createBuffer({ size: weightWords * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+  marks.bufferCreated = wallMs();
   const host = new Uint32Array(weightWords);
   for (let i = 0; i < weightWords; i++) host[i] = weightWord(i);
+  marks.hostFilled = wallMs();
   device.queue.writeBuffer(weights, 0, host);
+  marks.writeReturned = wallMs();
   await device.queue.onSubmittedWorkDone();
+  marks.uploadDone = wallMs();
   return weights;
 }
 

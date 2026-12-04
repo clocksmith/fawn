@@ -6,13 +6,14 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { chromium } = await import(process.env.PLAYWRIGHT || 'playwright');
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const SCRATCH = process.env.SCRATCH || '/Volumes/MACOS/tmp/shared-weights-browser';
+const SCRATCH = process.env.SCRATCH || path.join(os.tmpdir(), 'shared-weights-browser');
 const MIB = Number(process.env.WEIGHT_MIB || 96);
 const STEPS = 8;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -89,14 +90,33 @@ async function arm(name, urlA, urlB, note) {
     result.loadA = await pageA.evaluate(() => window.fixture.load());
     result.afterAMiB = await settled(gpu);
 
+    // Sample across opening B's tab: a new renderer can move GPU-process memory before any upload.
+    let openPeak = 0, openSampling = true;
+    const openSampler = (async () => { while (openSampling) { openPeak = Math.max(openPeak, footprintMiB(gpu)); await sleep(25); } })();
     const pageB = await run.context.newPage();
     await pageB.goto(urlB);
     await pageB.waitForFunction(() => window.fixture);
-    let peak = 0, sampling = true;
-    const sampler = (async () => { while (sampling) { peak = Math.max(peak, footprintMiB(gpu)); await sleep(40); } })();
+    await sleep(1500);
+    openSampling = false; await openSampler;
+    result.peakWhileOpeningBMiB = openPeak;
+    // Control: B's tab is open and idle, before it asks for a device or uploads anything.
+    result.afterBOpenedNotLoadedMiB = await settled(gpu);
+    const samples = []; let sampling = true;
+    const sampler = (async () => { while (sampling) { samples.push({ atMs: Date.now(), mib: footprintMiB(gpu) }); await sleep(25); } })();
     result.loadB = await pageB.evaluate(() => window.fixture.load());
+    const loadEndMs = Date.now();
+    await sleep(1500); // Keep sampling briefly: the spike can land after load() resolves.
     sampling = false; await sampler;
-    result.peakDuringBLoadMiB = peak;
+    const peak = samples.reduce((best, sample) => (sample.mib > best.mib ? sample : best), samples[0]);
+    const marks = result.loadB?.marks ?? {};
+    const phases = [['deviceOpen', 'opening the device'], ['bufferCreated', 'creating the buffer'], ['hostFilled', 'filling the host copy'],
+      ['writeReturned', 'the queue write call'], ['uploadDone', 'waiting for the upload to finish'], ['sessionOpen', 'opening the session']];
+    let phase = peak.atMs > loadEndMs ? 'after load() returned' : 'after the last mark';
+    if (marks.start !== undefined && peak.atMs < marks.start) phase = 'before load() started (no rise during load)';
+    else for (const [key, label] of phases) if (marks[key] !== undefined && peak.atMs <= marks[key]) { phase = `during ${label}`; break; }
+    result.peakDuringBLoadMiB = peak.mib;
+    result.peak = { mib: peak.mib, msAfterLoadStart: Math.round(peak.atMs - (marks.start ?? samples[0].atMs)), phase, sampleCount: samples.length };
+    result.loadBMs = marks.sessionOpen !== undefined ? Math.round(marks.sessionOpen - marks.start) : null;
     result.afterBMiB = await settled(gpu);
 
     result.stepsA = await pageA.evaluate((n) => window.fixture.step(n), STEPS);
@@ -104,7 +124,9 @@ async function arm(name, urlA, urlB, note) {
     result.destroyA = await pageA.evaluate(() => window.fixture.destroyDevice());
     result.stepsBAfterADestroyed = await pageB.evaluate((n) => window.fixture.step(n), STEPS);
     result.afterADestroyedMiB = await settled(gpu);
-    result.addedByBMiB = result.afterBMiB - result.afterAMiB;
+    result.addedByBMiB = result.afterBMiB - result.afterBOpenedNotLoadedMiB;
+    result.addedByOpeningBMiB = result.afterBOpenedNotLoadedMiB - result.afterAMiB;
+    result.peakAboveSettledMiB = result.peakDuringBLoadMiB - result.afterBMiB;
     result.gpuProcessAlive = gpuProcess(run.pid) === gpu;
   } catch (error) {
     result.error = String(error?.message || error);
@@ -129,9 +151,12 @@ server.close();
 
 const report = { schema: 'fawn.shared-weights-browser-fixture/v1', timestamp: new Date().toISOString(), weightMiB: MIB, stepsPerPhase: STEPS,
   measure: 'GPU process footprint (macOS footprint tool), MiB', arms,
-  notRun: [{ name: 'fawn-doe-two-origins', reason: 'needs the browser-side share call in the Fawn Chromium build' },
+  notRun: [
+    { name: 'fawn-doe-sharing-off', reason: 'needs the Fawn Chromium build', expect: 'two native weight allocations; B continues after A is destroyed' },
+    { name: 'fawn-doe-sharing-on', reason: 'needs the browser-side share call in the Fawn Chromium build',
+      expect: 'one native weight allocation on the same build as sharing-off; B keeps matching the reference on its original device after A is destroyed' },
     { name: 'fawn-dawn-two-origins', reason: 'needs the Fawn Chromium build' }] };
 const out = process.argv[2] || path.join(here, 'stock-arms-receipt.json');
 fs.writeFileSync(out, JSON.stringify(report, null, 1));
-for (const a of arms) console.log(a.name, a.error ? `ERROR ${a.error}` : JSON.stringify({ base: a.baseMiB, afterA: a.afterAMiB, peakB: a.peakDuringBLoadMiB, afterB: a.afterBMiB, addedByB: a.addedByBMiB,
+for (const a of arms) console.log(a.name, a.error ? `ERROR ${a.error}` : JSON.stringify({ base: a.baseMiB, afterA: a.afterAMiB, openPeak: a.peakWhileOpeningBMiB, bOpen: a.afterBOpenedNotLoadedMiB, peak: a.peak, afterB: a.afterBMiB, addedByB: a.addedByBMiB, bUploaded: a.loadB?.uploaded, loadBMs: a.loadBMs,
   A: a.stepsA?.ok, B: a.stepsB?.ok, BafterAdestroyed: a.stepsBAfterADestroyed, adapter: a.loadA?.adapter, loadB: a.loadB?.ok ?? a.loadB }));

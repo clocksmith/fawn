@@ -4,7 +4,7 @@
 <pre id="log"></pre>
 <script type="module">
 // ?mib=96&seed=1[&mode=shared-worker]. Exposes window.fixture for the harness; no Fawn calls.
-import { openDevice, uploadWeights, openSession } from './fixture-core.js';
+import { openDevice, uploadWeights, openSession, wallMs } from './fixture-core.js';
 const params = new URLSearchParams(location.search);
 const weightWords = (Number(params.get('mib') || 96) << 20) / 4;
 const seed = Number(params.get('seed') || 1) >>> 0;
@@ -25,11 +25,12 @@ if (params.get('mode') === 'shared-worker') {
   let device, session;
   window.fixture = {
     load: () => guarded(async () => {
-      const opened = await openDevice(); device = opened.device;
+      const marks = { start: wallMs() };
+      const opened = await openDevice(); device = opened.device; marks.deviceOpen = wallMs();
       device.lost.then((info) => log(`device lost: ${info.reason}`));
-      const weights = await uploadWeights(device, weightWords);
-      session = openSession(device, weights, weightWords, seed);
-      return { ok: true, adapter: opened.adapter, weightBytes: weightWords * 4, origin: location.origin };
+      const weights = await uploadWeights(device, weightWords, marks);
+      session = openSession(device, weights, weightWords, seed); marks.sessionOpen = wallMs();
+      return { ok: true, adapter: opened.adapter, weightBytes: weightWords * 4, origin: location.origin, uploaded: true, marks };
     }),
     step: (count) => guarded(() => session.step(count)),
     destroyDevice: () => guarded(async () => { device.destroy(); return { ok: true }; }),
