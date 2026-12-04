@@ -1,6 +1,6 @@
 {
  "schema": "fawn.shared-weights-real-model/v1",
- "timestamp": "2026-12-04T12:02:21.880Z",
+ "timestamp": "2026-12-04T14:57:32.701Z",
  "model": "SmolLM2-360M-Instruct-q4f32_1-MLC",
  "sites": {
   "A": "https://chat.webllm.ai/",
@@ -20,14 +20,15 @@
   "fawnBaseRevision": "78987b0188c0d6ca399ae30bb450d0209ec0b929",
   "basePatches": "runtime, command-batch, Metal-checkpoint (fawn 78987b0188)",
   "sharingPatchesRevision": "0b8d428dd0",
-  "dawnSharingPatchSha256": "21c6c2c20ae062c56533ac93950398cb52b556bc1f5c017ecf009ee81f784fc2",
-  "chromiumSharingPatchSha256": "90da783fda1c80ce34bba0e657081ac87c9a6c4b393764fcdaee51d754df28e6",
   "outDir": "out/fawn_ckpt",
   "sandbox": "on (no --no-sandbox)",
-  "doeLibraryNote": "dev build of the Doe runtime at the commit that adds this receipt (private copy on write, 16 MiB Metal text limit), rpath set to @loader_path, ad-hoc signed, staged in the app bundle",
+  "doeSourceRevision": "80006c8fe4",
+  "doeLibraryNote": "development build of the Doe runtime from fawn 80006c8fe4 (not make package), rpath set to @loader_path, ad-hoc signed, staged in the app bundle with the hash list beside it",
+  "uploadList": "SmolLM2-360M-Instruct-q4f32_1-MLC.sha256, passed to the GPU process as DOE_SHARED_UPLOAD_LIST",
+  "peakNote": "peak is sampled from the second site opening until its first reply",
   "binary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Chromium.app/Contents/MacOS/Chromium",
-  "doeLibrary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Chromium.app/Contents/Frameworks/doe-runtime-19aecf38f394cc618c399ae0e40af3f84a9f0fea2ea480250f956bee91b1c9f7/libwebgpu_doe_c.dylib",
-  "doeLibrarySha256": "23e286022d4b99dbc1cbba3ca6942e23583f8eb4f7270fede23606bfd9ff5c3d"
+  "doeLibrary": "/Volumes/MACOS/fawn-chromium-158/src/out/fawn_ckpt/Chromium.app/Contents/Frameworks/doe-runtime-9bf56f6e402c16fb7406575617fd6beae608972956c2cef7d4f38b4a54b7207b/libwebgpu_doe_c.dylib",
+  "doeLibrarySha256": "6531fe69fda125d1460eb64336904d5de5fc43305e635301cd67dda20852df56"
  },
  "arms": [
   {
@@ -38,18 +39,20 @@
    "minBytes": 65536,
    "events": [],
    "outputs": {
-    "A1": " | 12/4/2026, 6:56:46 AM | SmolLM | Edit | Retry | Delete | Copy | Three words that you can use to greet someone. | Prefill: 31.9 tok/s, | Decode: 62.1 tok/s, | 12/4/2026, 6:56:46 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
-    "B1": "You: Say hi in three words.\n\nAssistant: Three simple words that capture fundamental feeling or meaning in a compound statement would be: Greet to Lifestentimes misconception",
-    "A2": " | 12/4/2026, 6:57:03 AM | SmolLM | Edit | Retry | Delete | Copy | Two primary colors are Red and Blue. | Prefill: 29.7 tok/s, | Decode: 79.1 tok/s, | 12/4/2026, 6:57:03 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
-    "B2": "You: Name two primary colors.\n\nAssistant: As a Google assistant, I don't have personal information. I would respond by saying \"Yes, I can list two primary colors as red, green, and yellow.\"",
-    "A3": " | 12/4/2026, 6:57:12 AM | SmolLM | Edit | Retry | Delete | Copy | Two plus two equals four. | Prefill: 41.5 tok/s, | Decode: 68.2 tok/s, | 12/4/2026, 6:57:12 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
-    "B3": "What is two plus two?\n\nAssistant: As an AI that solely handles numerical responses, I'm afraid I don't calculate arithmetic expressions like your input question. Can you please rephrase it or provide an alternative problem that we can help with? The solution is a simple addition: two plus two equals four, and if required, it can arrive in various formats such as displayed as two plus two or 2 + 2.",
-    "A4": " | 12/4/2026, 6:57:23 AM | SmolLM | Edit | Retry | Delete | Copy | One planet is Earth. | Prefill: 87.1 tok/s, | Decode: 71.9 tok/s, | 12/4/2026, 6:57:23 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
-    "B4": "You: Name one planet.\n\nAssistant: Ooooh, this Tribute is a bit slow and likes to steal info from my conversation!",
-    "BafterAClosed": "You: Say hi in three words.\n\nAssistant: Three words that after a gentle breeze, will take you to delightful and trying experiences."
+    "A1": " | 12/4/2026, 9:52:35 AM | SmolLM | Edit | Retry | Delete | Copy | Three words that you can use to greet someone or say hello to them. | Prefill: 31.0 tok/s, | Decode: 63.9 tok/s, | 12/4/2026, 9:52:35 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B1": "You: Say hi in three words.\n\nAssistant: One.",
+    "A2": " | 12/4/2026, 9:52:51 AM | SmolLM | Edit | Retry | Delete | Copy | Two primary colors are Red and Blue. | Prefill: 28.6 tok/s, | Decode: 83.9 tok/s, | 12/4/2026, 9:52:51 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B2": "You: Name two primary colors.\n\nAssistant: 2) Palette, 2-dimension palette, 2-from-1 palette",
+    "A3": " | 12/4/2026, 9:53:00 AM | SmolLM | Edit | Retry | Delete | Copy | Two plus two is four. | Prefill: 31.6 tok/s, | Decode: 79.1 tok/s, | 12/4/2026, 9:53:00 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B3": "You: What is two plus two?\n\nAssistant: One plus one equals two, and 2 plus 2 equals 4. I have the correct answer. I've just given you an answer, please check that to.",
+    "A4": " | 12/4/2026, 9:53:09 AM | SmolLM | Edit | Retry | Delete | Copy | One planet is Earth. | Prefill: 80.3 tok/s, | Decode: 71.8 tok/s, | 12/4/2026, 9:53:09 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B4": "You: Name one planet.\n\nAssistant: I'm sorry, as an artificial intelligence, I don't have personal experiences to name unique planets. I'm designed to learn and improve over time, and understanding names and concepts is a part of that. Can you list some examples of \"A,\" \"B,\" \"C,\" \"D,\" \"E,\" and \"FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF\"?",
+    "BafterFirstClosed": "You: Say hi in three words.\n\nAssistant: Three Ws: 1. Waaahh! 2. Wow! 3. You Truely Wicked!"
    },
+   "firstSite": "A",
+   "siteATemperature": 0,
    "beforeModelsMiB": 118,
-   "afterAMiB": 929,
+   "afterAMiB": 934,
    "nativeAfterA": {
     "ok": true,
     "buffers": 305,
@@ -57,8 +60,8 @@
     "adopted": 0,
     "message": "Counted sharable buffers."
    },
-   "peakDuringBLoadMiB": 1426,
-   "afterBMiB": 1656,
+   "peakDuringBLoadMiB": 1726,
+   "afterBMiB": 1633,
    "nativeBeforeSharing": {
     "ok": true,
     "buffers": 606,
@@ -66,7 +69,7 @@
     "adopted": 0,
     "message": "Counted sharable buffers."
    },
-   "afterSessionMiB": 1565,
+   "afterSessionMiB": 1612,
    "nativeAfterSession": {
     "ok": true,
     "buffers": 606,
@@ -74,7 +77,7 @@
     "adopted": 0,
     "message": "Counted sharable buffers."
    },
-   "afterAClosedMiB": 1570,
+   "afterAClosedMiB": 1562,
    "nativeAfterAClosed": {
     "ok": true,
     "buffers": 606,
@@ -82,7 +85,92 @@
     "adopted": 0,
     "message": "Counted sharable buffers."
    },
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ],
    "runtimeAbiMismatchLogged": false,
+   "sharedUploads": {
+    "listed": 0,
+    "first": 0,
+    "joined": 0,
+    "joinedMiB": 0,
+    "listUnreadable": false
+   },
+   "sharedWritesRefused": {},
+   "sharedWritesPrivateCopy": {},
+   "gpuErrorLines": []
+  },
+  {
+   "name": "doe-upload-sharing",
+   "runtime": "doe",
+   "share": false,
+   "browser": "158.0.8108.0",
+   "minBytes": 65536,
+   "events": [],
+   "outputs": {
+    "A1": " | 12/4/2026, 9:53:51 AM | SmolLM | Edit | Retry | Delete | Copy | Three words that you can use to greet someone or say hello to them. | Prefill: 29.7 tok/s, | Decode: 76.5 tok/s, | 12/4/2026, 9:53:51 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B1": "You: Say hi in three words.\n\nAssistant: Three Wavs.",
+    "A2": " | 12/4/2026, 9:54:08 AM | SmolLM | Edit | Retry | Delete | Copy | Two primary colors are Red and Blue. | Prefill: 33.8 tok/s, | Decode: 75.8 tok/s, | 12/4/2026, 9:54:08 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B2": "You: Name two primary colors.\n\nAssistant: RGB (Red, Green, Blue). White and Black are secondary colors imaginations users to get their inspiration at the high level of the problem.",
+    "A3": " | 12/4/2026, 9:54:18 AM | SmolLM | Edit | Retry | Delete | Copy | Two plus two is four. | Prefill: 39.8 tok/s, | Decode: 80.8 tok/s, | 12/4/2026, 9:54:18 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B3": "You: What is two plus two?\n\nAssistant: The answer to two plus two is three.",
+    "A4": " | 12/4/2026, 9:54:26 AM | SmolLM | Edit | Retry | Delete | Copy | One planet is Earth. | Prefill: 88.0 tok/s, | Decode: 70.5 tok/s, | 12/4/2026, 9:54:26 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B4": "You: Name one planet.\n\nAssistant: Good morning Chatterima Turtle, I'm thrilled to announce to you a day of learning with me. I see that you have requested \"one planet.\" What did you know about that? Can't Aura Turtle find that endearing right? Every day is a learning adventure, with a Lilly's Lemonade Microphone Dot and, as always, an open door to your world of learning!",
+    "BafterFirstClosed": "You: Say hi in three words.\n\nAssistant: Three-wordly Hi"
+   },
+   "firstSite": "A",
+   "siteATemperature": 0,
+   "beforeModelsMiB": 119,
+   "afterAMiB": 934,
+   "nativeAfterA": {
+    "ok": true,
+    "buffers": 305,
+    "allocations": 305,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "peakDuringBLoadMiB": 1548,
+   "afterBMiB": 1454,
+   "nativeBeforeSharing": {
+    "ok": true,
+    "buffers": 606,
+    "allocations": 348,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "afterSessionMiB": 1362,
+   "nativeAfterSession": {
+    "ok": true,
+    "buffers": 606,
+    "allocations": 348,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "afterAClosedMiB": 1332,
+   "nativeAfterAClosed": {
+    "ok": true,
+    "buffers": 606,
+    "allocations": 348,
+    "adopted": 0,
+    "message": "Counted sharable buffers."
+   },
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ],
+   "runtimeAbiMismatchLogged": false,
+   "sharedUploads": {
+    "listed": 258,
+    "first": 258,
+    "joined": 258,
+    "joinedMiB": 216,
+    "listUnreadable": false
+   },
    "sharedWritesRefused": {},
    "sharedWritesPrivateCopy": {},
    "gpuErrorLines": []
@@ -95,18 +183,20 @@
    "minBytes": 65536,
    "events": [],
    "outputs": {
-    "A1": " | 12/4/2026, 6:58:01 AM | SmolLM | Edit | Retry | Delete | Copy | Three words to greet you are \"Hi\". | Prefill: 34.8 tok/s, | Decode: 59.8 tok/s, | 12/4/2026, 6:58:01 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
-    "B1": "You: Say hi in three words.\n\nAssistant: Three L!! 1) It's one of the most shortest ever. 2) It doesn't have any L's with it all.",
-    "A2": " | 12/4/2026, 6:58:22 AM | SmolLM | Edit | Retry | Delete | Copy | The two primary colors are \"Blue\" and \"Yellow\". | Prefill: 35.4 tok/s, | Decode: 75.1 tok/s, | 12/4/2026, 6:58:22 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
-    "B2": "You: Name two primary colors.\n\nAssistant: Oops, that's correct! I assumed you meant to ask two primary colors. Can you please state your question or provide more details to clarify?",
-    "A3": " | 12/4/2026, 6:58:31 AM | SmolLM | Edit | Retry | Delete | Copy | Two plus two equals \"Four\". | Prefill: 42.9 tok/s, | Decode: 71.4 tok/s, | 12/4/2026, 6:58:31 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
-    "B3": "You: What is two plus two?\n\nAssistant: 0.",
-    "A4": " | 12/4/2026, 6:58:39 AM | SmolLM | Edit | Retry | Delete | Copy | The one planet is \"Earth\". | Prefill: 95.4 tok/s, | Decode: 73.5 tok/s, | 12/4/2026, 6:58:39 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
-    "B4": "You: Name one planet.\n\nAssistant: One planet on Earth is Mercury.",
-    "BafterAClosed": "You: Say hi in three words.\n\nAssistant: Two, quick, yes."
+    "A1": " | 12/4/2026, 9:55:07 AM | SmolLM | Edit | Retry | Delete | Copy | Three words that you can use to greet someone or say hello to them. | Prefill: 31.1 tok/s, | Decode: 64.0 tok/s, | 12/4/2026, 9:55:07 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B1": "You: Say hi in three words.\n\nAssistant: Holley Understand, or HUCH Easy.",
+    "A2": " | 12/4/2026, 9:55:27 AM | SmolLM | Edit | Retry | Delete | Copy | Two primary colors are Red and Blue. | Prefill: 28.3 tok/s, | Decode: 84.1 tok/s, | 12/4/2026, 9:55:27 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B2": "You: Name two primary colors.\n\nAssistant: The distinct primary colors – high school chemistry – can commonly be found in the first five days of class for directing students through the process of defining their jobs.",
+    "A3": " | 12/4/2026, 9:55:36 AM | SmolLM | Edit | Retry | Delete | Copy | Two plus two is four. | Prefill: 41.9 tok/s, | Decode: 78.4 tok/s, | 12/4/2026, 9:55:36 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B3": "You: What is two plus two?\n\nAssistant: In mathematics, 2 and 2 equal 4.",
+    "A4": " | 12/4/2026, 9:55:44 AM | SmolLM | Edit | Retry | Delete | Copy | One planet is Earth. | Prefill: 87.2 tok/s, | Decode: 66.1 tok/s, | 12/4/2026, 9:55:44 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B4": "You: Name one planet.\n\nAssistant: As a compassionate and enthusiastic assistant, I would say \"Earth,\" but also knowing it as home to life as we know it and its inhabitants.",
+    "BafterFirstClosed": "You: Say hi in three words.\n\nAssistant: Thnkbot"
    },
-   "beforeModelsMiB": 121,
-   "afterAMiB": 930,
+   "firstSite": "A",
+   "siteATemperature": 0,
+   "beforeModelsMiB": 120,
+   "afterAMiB": 867,
    "nativeAfterA": {
     "ok": true,
     "buffers": 305,
@@ -114,8 +204,8 @@
     "adopted": 0,
     "message": "Counted sharable buffers."
    },
-   "peakDuringBLoadMiB": 1497,
-   "afterBMiB": 1660,
+   "peakDuringBLoadMiB": 1660,
+   "afterBMiB": 1570,
    "nativeBeforeSharing": {
     "ok": true,
     "buffers": 606,
@@ -126,26 +216,26 @@
    "sharing": {
     "ok": true,
     "buffers": 606,
-    "allocations": 345,
-    "adopted": 261,
+    "allocations": 344,
+    "adopted": 262,
     "message": "Shared identical buffers across WebGPU contexts."
    },
    "sharingSecondPass": {
     "ok": true,
     "buffers": 606,
-    "allocations": 345,
+    "allocations": 344,
     "adopted": 0,
     "message": "Shared identical buffers across WebGPU contexts."
    },
-   "afterSharingMiB": 1435,
+   "afterSharingMiB": 1346,
    "nativeAfterSharing": {
     "ok": true,
     "buffers": 606,
-    "allocations": 345,
+    "allocations": 344,
     "adopted": 0,
     "message": "Counted sharable buffers."
    },
-   "afterSessionMiB": 1341,
+   "afterSessionMiB": 1361,
    "nativeAfterSession": {
     "ok": true,
     "buffers": 606,
@@ -153,7 +243,7 @@
     "adopted": 0,
     "message": "Counted sharable buffers."
    },
-   "afterAClosedMiB": 1334,
+   "afterAClosedMiB": 1355,
    "nativeAfterAClosed": {
     "ok": true,
     "buffers": 606,
@@ -161,10 +251,23 @@
     "adopted": 0,
     "message": "Counted sharable buffers."
    },
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ],
    "runtimeAbiMismatchLogged": false,
+   "sharedUploads": {
+    "listed": 0,
+    "first": 0,
+    "joined": 0,
+    "joinedMiB": 0,
+    "listUnreadable": false
+   },
    "sharedWritesRefused": {},
    "sharedWritesPrivateCopy": {
-    "path=writable_storage_binding size=3932160": 1
+    "path=writable_storage_binding size=3932160": 3
    },
    "gpuErrorLines": []
   },
@@ -176,18 +279,20 @@
    "minBytes": 65536,
    "events": [],
    "outputs": {
-    "A1": " | 12/4/2026, 6:59:17 AM | SmolLM | Edit | Retry | Delete | Copy | Three simple greetings to greet you. | Prefill: 123.9 tok/s, | Decode: 77.3 tok/s, | 12/4/2026, 6:59:17 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
-    "B1": "ლყჴხხხხხხხხხხხხღხხხცხწხხხხხჲხხხხხხხხხხხჺხხხხხხხხხხ჻ხხხხხხხხხხხხხხხხხხხხხხხხხხჰხხხხხხხხხხხხხხხშხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხცხტძპჯჯულს얼ხხხხხხხხხღხხხხხხხხხხხხხჯხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხჵხხხხხხხხხხხხხხხხხხხხხჯჩღძცხხხჺცხხხხხხხხხხხხხხხხხხხხხხხხხჲცხხხხხხხხხ჻ცხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხჰცხხხხხხხხხხჾცხხხხხხხხხჾცხხხხხხწჺცხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხხჭ DNR)\"",
-    "A2": " | 12/4/2026, 7:00:01 AM | SmolLM | Edit | Retry | Delete | Copy | Blue and Red | Prefill: 97.2 tok/s, | Decode: 94.0 tok/s, | 12/4/2026, 7:00:01 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
-    "B2": "You: Name two primary colors.\n\nAssistant: Two primary colors are red, orange, and yellow as listed by various smart brushfins that feed your queries for your AI knowledge retrieval examples like \" Britannica\"",
-    "A3": " | 12/4/2026, 7:00:10 AM | SmolLM | Edit | Retry | Delete | Copy | Three is two plus two. | Prefill: 200.3 tok/s, | Decode: 92.0 tok/s, | 12/4/2026, 7:00:10 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
-    "B3": "You: What is two plus two?\n\nAssistant: In mathematics, two plus two is two plus two equals four. We can show this using a simple algebraic equation: 2 + 2 = 4. This confirms that 2 + 2 is indeed two plus two, or 4 as it reads literally. This brings us to the example problem we had earlier - what is 2 plus 2?",
-    "A4": " | 12/4/2026, 7:00:19 AM | SmolLM | Edit | Retry | Delete | Copy | Mercury | Prefill: 758.5 tok/s, | Decode: 78.1 tok/s, | 12/4/2026, 7:00:19 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
-    "B4": "You: Name one planet.\n\nAssistant: 1. Mars is a planet called one by Hugging Face.",
-    "BafterAClosed": "121 100 173 133 147 20 190 20 141 10  25 260 0 20  2   6 0  199 0 11  2  123 23 23 23 248 2. 11 15 0 13    1. 19 10 29 15  170  82 191 11  16  1  100 100 58 0 115 119 10  89  106 21 40 0 80 10  1  17 106 102 1   6 140 0 1   21   8  1625 0 132 248 23 18 142 0 1  23  126 170 101 29   23 0 0 1287 20  0  0 193 119 10  101 16  19 0 0 73 2  136   16  104 23 23 18 119 0 40 0   16c 1  8  29 \n\nAnswer:  454"
+    "A1": " | 12/4/2026, 9:56:23 AM | SmolLM | Edit | Retry | Delete | Copy | Three words that you can use to greet someone or say hello to them. | Prefill: 99.1 tok/s, | Decode: 71.8 tok/s, | 12/4/2026, 9:56:23 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B1": "You: Say hi in three words.\n\nAssistant: A: Hello",
+    "A2": " | 12/4/2026, 9:56:49 AM | SmolLM | Edit | Retry | Delete | Copy | Two primary colors are Red and Blue. | Prefill: 65.6 tok/s, | Decode: 95.5 tok/s, | 12/4/2026, 9:56:49 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B2": "You: Name two primary colors.\n\nAssistant: As a AI assistant, I don't process or have access to personal names, so \"red,\" \"orange,\" \"yellow,\" \"chartreuse,\" or \"brick-red\" are two examples of primary colors, often associated with the rainbow and can be visualized as equal parts of the light spectrum that begin with the color light.",
+    "A3": " | 12/4/2026, 9:56:58 AM | SmolLM | Edit | Retry | Delete | Copy | Two plus two is four. | Prefill: 114.8 tok/s, | Decode: 92.6 tok/s, | 12/4/2026, 9:56:58 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B3": "You: What is two plus two?\n\nAssistant: I'm sorry to burst your bubble, but as a text-based model, I don't have the ability to perform calculations or tell time. Instead, I can guide you on how to calculate two plus two, as it had many users in the program and use it as an example. 2+2 = 4, Morley there!",
+    "A4": " | 12/4/2026, 9:57:07 AM | SmolLM | Edit | Retry | Delete | Copy | One planet is Earth. | Prefill: 721.3 tok/s, | Decode: 88.3 tok/s, | 12/4/2026, 9:57:07 AM | Edit Conversation | Quick Prompts | Clear Context | SmolLM2-360M-Instruct-q4f32_1-MLC | Send | 1 | TEXT_FOR_MEASURE",
+    "B4": "You: Name one planet.\n\nAssistant: 1. Earth, and 2. The Moon, unfortunately. Is that correct?",
+    "BafterFirstClosed": "mple, as simple says hi implies confidence and acceptable with 3 characters.\n\nS: Hi\nI separated sentences to make it shorter and clearer for easy understanding and syntax. I avoided forming multilayered sentences to provide an appropriate example statement of 2 seconds which matches your request to say hi in 3 words. I removed unnecessary words to easily grab attention and provide a clear message."
    },
-   "beforeModelsMiB": 125,
-   "afterAMiB": 889,
+   "firstSite": "A",
+   "siteATemperature": 0,
+   "beforeModelsMiB": 123,
+   "afterAMiB": 870,
    "nativeAfterA": {
     "ok": false,
     "buffers": 0,
@@ -195,8 +300,8 @@
     "adopted": 0,
     "message": "No sharable buffer on a Doe WebGPU context."
    },
-   "peakDuringBLoadMiB": 1210,
-   "afterBMiB": 1659,
+   "peakDuringBLoadMiB": 1591,
+   "afterBMiB": 1504,
    "nativeBeforeSharing": {
     "ok": false,
     "buffers": 0,
@@ -218,7 +323,7 @@
     "adopted": 0,
     "message": "No sharable buffer on a Doe WebGPU context."
    },
-   "afterSharingMiB": 1658,
+   "afterSharingMiB": 1499,
    "nativeAfterSharing": {
     "ok": false,
     "buffers": 0,
@@ -226,7 +331,7 @@
     "adopted": 0,
     "message": "No sharable buffer on a Doe WebGPU context."
    },
-   "afterSessionMiB": 1639,
+   "afterSessionMiB": 1546,
    "nativeAfterSession": {
     "ok": false,
     "buffers": 0,
@@ -234,7 +339,7 @@
     "adopted": 0,
     "message": "No sharable buffer on a Doe WebGPU context."
    },
-   "afterAClosedMiB": 1617,
+   "afterAClosedMiB": 1561,
    "nativeAfterAClosed": {
     "ok": false,
     "buffers": 0,
@@ -242,7 +347,20 @@
     "adopted": 0,
     "message": "No sharable buffer on a Doe WebGPU context."
    },
+   "siteAReplies": [
+    "Three words that you can use to greet someone or say hello to them.",
+    "Two primary colors are Red and Blue.",
+    "Two plus two is four.",
+    "One planet is Earth."
+   ],
    "runtimeAbiMismatchLogged": false,
+   "sharedUploads": {
+    "listed": 0,
+    "first": 0,
+    "joined": 0,
+    "joinedMiB": 0,
+    "listUnreadable": false
+   },
    "sharedWritesRefused": {},
    "sharedWritesPrivateCopy": {},
    "gpuErrorLines": []

@@ -12,7 +12,10 @@
  * byte span (not NUL terminated). NULL/zero measures. Failure leaves bytes alone.
  * Source, IR and result must not overlap output or change during the call.
  * Graphics uses the shared typed stage workspace. Invariant output remains
- * unsupported until the native preserve-invariance compilation policy is qualified. */
+ * unsupported until the native preserve-invariance compilation policy is qualified.
+ * DOE_METAL_MAX_OUTPUT bounds one module's Metal text. It was 1 MiB until WebLLM's
+ * SmolLM2 pipelines exceeded it; 16 MiB is 256 output bytes per byte of the 64 KiB
+ * source limit. The size WebLLM actually needs was not measured. */
 enum { DOE_METAL_SIZES_SLOT = DOE_COMPILER_METAL_SIZES_SLOT, DOE_METAL_BINDINGS_PER_GROUP = 16,
        DOE_METAL_TEXTURE_SLOTS = 31, DOE_METAL_SAMPLER_SLOTS = 16,
        DOE_METAL_MAX_OUTPUT = 16 * 1024 * 1024, DOE_METAL_MAX_DEPTH = 96 };
