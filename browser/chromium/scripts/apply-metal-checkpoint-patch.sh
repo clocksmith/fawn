@@ -43,7 +43,16 @@ original="$lane/../../runtime/c/native/include/doe_native_snapshot.h"
 header="$dawn/src/dawn/native/webgpu/FawnMetalSnapshotABI.h"
 stage="$(mktemp -d "${TMPDIR:-/tmp}/fawn-snapshot-header.XXXXXX")"
 trap 'rm -f "$stage/FawnMetalSnapshotABI.h"; rmdir "$stage"' EXIT
-sed 's/^#include "webgpu.h"$/#include "dawn\/webgpu.h"/' "$original" > "$stage/FawnMetalSnapshotABI.h"
+# Doe's header includes its shared export macro; inside Dawn that header is the
+# copy apply-runtime-patches.sh stages, so the runtime patches must be applied first.
+staged_extension="$dawn/src/dawn/native/webgpu/doe/doe_native_extension.h"
+if [[ ! -f "$staged_extension" ]]; then
+  echo "Apply the runtime patches first; missing staged Doe header: $staged_extension" >&2
+  exit 1
+fi
+sed -e 's/^#include "webgpu.h"$/#include "dawn\/webgpu.h"/' \
+    -e 's/^#include "doe_native_extension.h"$/#include "src\/dawn\/native\/webgpu\/doe\/doe_native_extension.h"/' \
+    "$original" > "$stage/FawnMetalSnapshotABI.h"
 if [[ -e "$header" || -L "$header" ]]; then
   if [[ -L "$header" ]] || ! cmp -s "$stage/FawnMetalSnapshotABI.h" "$header"; then
     echo "Refusing to overwrite a different checkpoint ABI header: $header" >&2
