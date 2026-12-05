@@ -57,4 +57,31 @@ for (const file of (await readdir(ADDON)).filter((name) => name.endsWith('.c')).
   }
 }
 assert(checked.includes('texture_format_from_name'), 'texture format table was not found');
-console.log(`ok: ${checked.length} addon enum tables match webgpu.h`);
+
+// Device lost reasons must match webgpu.h when running against a standard C header provider.
+const helpersSource = await readFile(new URL('doe_napi_helpers.c', ADDON), 'utf8');
+const lostReasonMatch = helpersSource.match(/const char\* lost_reason_string\(uint32_t reason\) \{([\s\S]*?)\n\}/);
+assert(lostReasonMatch, 'lost_reason_string must exist in doe_napi_helpers.c');
+const lostReasons = enums.get('WGPUDeviceLostReason');
+assert(lostReasons, 'WGPUDeviceLostReason is missing from webgpu.h');
+for (const [key, expectedName] of [
+  ['unknown', 'unknown'],
+  ['destroyed', 'destroyed'],
+  ['callbackcancelled', 'callback-cancelled'],
+  ['failedcreation', 'failed-creation'],
+]) {
+  const hex = `0x${lostReasons.get(key).toString(16).padStart(8, '0')}`;
+  assert(
+    lostReasonMatch[1].includes(`case ${hex}: return "${expectedName}";`),
+    `lost_reason_string standard switch must map ${hex} to "${expectedName}"`,
+  );
+}
+
+// All runtime LIB_SYM lookups belong in doe_napi_globals.c under library_lock().
+for (const file of (await readdir(ADDON)).filter((name) => name.endsWith('.c')).sort()) {
+  if (file === 'doe_napi_globals.c') continue;
+  const source = await readFile(new URL(file, ADDON), 'utf8');
+  assert(!/\bLIB_SYM\s*\(/.test(source), `${file} calls LIB_SYM directly; resolve symbols in doe_napi_globals.c`);
+}
+
+console.log(`ok: ${checked.length} addon enum tables, lost reasons, and centralized symbol lookups match webgpu.h`);

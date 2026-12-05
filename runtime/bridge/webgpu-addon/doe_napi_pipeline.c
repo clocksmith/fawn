@@ -184,8 +184,9 @@ bool doe_standard_pop_error_scope(WGPUDevice device, uint32_t* type, char* messa
 
 napi_value doe_compute_pipeline_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
+    if (!g_lib) return NULL;
     void* p = unwrap_ptr(env, _args[0]);
-    if (p) pfn_wgpuComputePipelineRelease(p);
+    if (p && pfn_wgpuComputePipelineRelease) pfn_wgpuComputePipelineRelease(p);
     return NULL;
 }
 
@@ -449,8 +450,9 @@ napi_value doe_create_buffer_bind_group_layout_flat4(napi_env env, napi_callback
 
 napi_value doe_bind_group_layout_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
+    if (!g_lib) return NULL;
     void* p = unwrap_ptr(env, _args[0]);
-    if (p) pfn_wgpuBindGroupLayoutRelease(p);
+    if (p && pfn_wgpuBindGroupLayoutRelease) pfn_wgpuBindGroupLayoutRelease(p);
     return NULL;
 }
 
@@ -587,8 +589,9 @@ napi_value doe_create_buffer_bind_group_flat4(napi_env env, napi_callback_info i
 
 napi_value doe_bind_group_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
+    if (!g_lib) return NULL;
     void* p = unwrap_ptr(env, _args[0]);
-    if (p) pfn_wgpuBindGroupRelease(p);
+    if (p && pfn_wgpuBindGroupRelease) pfn_wgpuBindGroupRelease(p);
     return NULL;
 }
 
@@ -684,7 +687,8 @@ napi_value doe_create_pipeline_layout_one(napi_env env, napi_callback_info info)
 
 napi_value doe_pipeline_layout_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
+    if (!g_lib) return NULL;
     void* p = unwrap_ptr(env, _args[0]);
-    if (p) pfn_wgpuPipelineLayoutRelease(p);
+    if (p && pfn_wgpuPipelineLayoutRelease) pfn_wgpuPipelineLayoutRelease(p);
     return NULL;
 }

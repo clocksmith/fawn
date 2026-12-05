@@ -15,8 +15,9 @@ napi_value doe_create_instance(napi_env env, napi_callback_info info) {
 
 napi_value doe_instance_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
+    if (!g_lib) return NULL;
     void* inst = unwrap_ptr(env, _args[0]);
-    if (inst) pfn_wgpuInstanceRelease(inst);
+    if (inst && pfn_wgpuInstanceRelease) pfn_wgpuInstanceRelease(inst);
     return NULL;
 }
 
@@ -150,8 +151,9 @@ napi_value doe_request_adapter(napi_env env, napi_callback_info info) {
 
 napi_value doe_adapter_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
+    if (!g_lib) return NULL;
     void* adapter = unwrap_ptr(env, _args[0]);
-    if (adapter) pfn_wgpuAdapterRelease(adapter);
+    if (adapter && pfn_wgpuAdapterRelease) pfn_wgpuAdapterRelease(adapter);
     return NULL;
 }
 
@@ -458,6 +460,7 @@ void doe_free_device_descriptor_owned(WGPUDeviceDescriptor* desc, WGPUFeatureNam
 }
 
 void doe_detach_and_release_device(napi_env env, void* device) {
+    if (!g_lib) return;
     DeviceCallbackBinding* lost = binding_take(&doe_env_state(env)->lost_bindings, device);
     DeviceCallbackBinding* uncaptured = binding_take(&doe_env_state(env)->uncaptured_bindings, device);
     if (lost && pfn_doeNativeDeviceRegisterLostCallback) {
@@ -468,7 +471,7 @@ void doe_detach_and_release_device(napi_env env, void* device) {
     }
     if (lost) release_binding(lost);
     if (uncaptured) release_binding(uncaptured);
-    pfn_wgpuDeviceRelease(device);
+    if (pfn_wgpuDeviceRelease) pfn_wgpuDeviceRelease(device);
 }
 
 napi_value doe_request_device(napi_env env, napi_callback_info info) {
@@ -544,6 +547,7 @@ napi_value doe_request_device(napi_env env, napi_callback_info info) {
 }
 
 napi_value doe_device_release(napi_env env, napi_callback_info info) {
+    if (!g_lib) return NULL;
     NAPI_ASSERT_ARGC(env, info, 1);
     void* device = unwrap_ptr(env, _args[0]);
     if (device) doe_detach_and_release_device(env, device);

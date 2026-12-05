@@ -17,6 +17,8 @@ export function captureProviderErrorScopes(create, pushScope, popScope) {
   let hasThrown = false;
   let thrown;
   let error = null;
+  let popFailed = false;
+  let popError;
   try {
     for (const filter of PRIVATE_SCOPE_ORDER) {
       pushScope(filter);
@@ -28,13 +30,21 @@ export function captureProviderErrorScopes(create, pushScope, popScope) {
     thrown = cause;
   } finally {
     while (pushed > 0) {
-      const captured = popScope();
-      error ??= captured ?? null;
       pushed -= 1;
+      try {
+        const captured = popScope();
+        error ??= captured ?? null;
+      } catch (cause) {
+        if (!popFailed) {
+          popFailed = true;
+          popError = cause;
+        }
+      }
     }
   }
   // A provider's typed report precedes the wrapper exception caused by its
   // rejected handle. Unreported host exceptions keep their original identity.
   if (hasThrown && error === null) throw thrown;
+  if (popFailed && error === null) throw popError;
   return { value: hasThrown ? null : value, filter: error?.type ?? null, error };
 }

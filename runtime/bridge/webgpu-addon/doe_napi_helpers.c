@@ -109,11 +109,20 @@ const char* error_type_string(uint32_t error_type) {
 }
 
 const char* lost_reason_string(uint32_t reason) {
+    if (g_zig_enum_order) {
+        switch (reason) {
+            case 0: return "unknown";
+            case 1: return "destroyed";
+            case 3: return "callback-cancelled";
+            case 4: return "failed-creation";
+            default: return "unknown";
+        }
+    }
     switch (reason) {
-        case 0: return "unknown";
-        case 1: return "destroyed";
-        case 3: return "callback-cancelled";
-        case 4: return "failed-creation";
+        case 0x00000001: return "unknown";
+        case 0x00000002: return "destroyed";
+        case 0x00000003: return "callback-cancelled";
+        case 0x00000004: return "failed-creation";
         default: return "unknown";
     }
 }

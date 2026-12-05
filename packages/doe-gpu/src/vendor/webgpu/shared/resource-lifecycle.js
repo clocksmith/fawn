@@ -226,10 +226,14 @@ function destroyResource(resource, release) {
   if (resource._destroyed || resource._native == null) {
     return;
   }
-  forgetCollectedRelease(resource);
-  release(resource._native);
+  const native = resource._native;
   resource._native = null;
-  resource._destroyed = true;
+  forgetCollectedRelease(resource);
+  try {
+    release(native);
+  } finally {
+    resource._destroyed = true;
+  }
 }
 
 // GPUOrigin3D: a sequence [x, y, z] or a dictionary; omitted members are 0.

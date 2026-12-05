@@ -171,6 +171,8 @@ async function buildComputeProgram(platform, device, identity, options, started,
     return encodeComputeCommands(device, metadata, materialize);
   }
 
+  let closePromise = null;
+
   function release() {
     recording?.destroy();
     recording = null;
@@ -228,7 +230,7 @@ async function buildComputeProgram(platform, device, identity, options, started,
     }
     state = 'ready';
   } catch (error) {
-    release();
+    try { release(); } catch { /* Preserve primary initialization failure. */ }
     throw error;
   }
   const preparationMs = now() - started;
@@ -320,11 +322,18 @@ async function buildComputeProgram(platform, device, identity, options, started,
         let output = null;
         let gpuTime = null;
         if (readback) {
+          let readFailed = false;
           try {
             const bytes = readback.getMappedRange();
             if (outputReadbackSize) output = new Uint8Array(bytes, 0, outputReadbackSize).slice();
             if (clock) gpuTime = timestampResult(bytes, timestampOffset, clock);
-          } finally { readback.unmap(); mapped = false; }
+          } catch (error) {
+            readFailed = true;
+            throw error;
+          } finally {
+            mapped = false;
+            try { readback.unmap(); } catch (unmapError) { if (!readFailed) throw unmapError; }
+          }
         }
         assertExecutionActive(signal);
         const readbackMs = readback ? now() - readStart : 0;
@@ -366,8 +375,16 @@ async function buildComputeProgram(platform, device, identity, options, started,
       }
       throw error;
     } finally {
-      try { if (mapped) readback.unmap(); }
-      finally { batch.release(); }
+      try {
+        if (mapped) {
+          mapped = false;
+          readback.unmap();
+        }
+      } catch {
+        // Error already thrown or unmap failed during rollback.
+      } finally {
+        batch.release();
+      }
     }
   }
 
@@ -435,12 +452,19 @@ async function buildComputeProgram(platform, device, identity, options, started,
           active = null;
           if (!closed && state === 'updating') state = 'ready';
         }
+        if (closed || loss.info || native?.isLost()) {
+          throw programError('DOE_PROGRAM_INVALIDATED', 'program.updatePolicy', 'open live program',
+            closed ? 'closed during policy update' : 'device lost during policy update');
+        }
       }
       const previousPlan = activePlan;
       if (execution !== 'webgpu') {
         const nextRecording = native.prepare(encode(staged.metadata), execution);
-        recording?.destroy();
-        recording = nextRecording;
+        try {
+          recording?.destroy();
+        } finally {
+          recording = nextRecording;
+        }
       }
       activePlan = staged.planned;
       encodeMetadata = staged.metadata;
@@ -502,10 +526,14 @@ async function buildComputeProgram(platform, device, identity, options, started,
         .finally(finishUpdate);
       return active;
     },
-    async close() {
+    close() {
+      if (closePromise) return closePromise;
       closed = true;
-      if (active) { try { await active; } catch { /* Run owns its failure. */ } }
-      release();
+      closePromise = (async () => {
+        if (active) { try { await active; } catch { /* Run owns its failure. */ } }
+        release();
+      })();
+      return closePromise;
     },
   });
   function assertIdle(operation) {
@@ -544,7 +572,7 @@ async function buildComputeProgram(platform, device, identity, options, started,
         try {
           probe = await prepared.run(extras.verifyInputs);
         } catch (error) {
-          await prepared.close();
+          try { await prepared.close(); } catch { /* Preserve probe failure. */ }
           throw error;
         }
         if (extras.expectedOutputHash && probe.receipt.outputHash !== extras.expectedOutputHash) {
@@ -552,6 +580,11 @@ async function buildComputeProgram(platform, device, identity, options, started,
           throw programError('DOE_PROGRAM_POLICY_REJECTED', 'program.update',
             extras.expectedOutputHash, probe.receipt.outputHash);
         }
+      }
+      if (closed || loss.info || native?.isLost()) {
+        await prepared.close();
+        throw programError('DOE_PROGRAM_INVALIDATED', 'program.update', 'open program',
+          closed ? 'closed during update' : 'device lost during update');
       }
       closed = true;
       release();
