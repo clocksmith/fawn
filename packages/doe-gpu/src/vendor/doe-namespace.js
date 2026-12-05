@@ -2071,6 +2071,7 @@ function normalizeOnceOutput(device, output, inputs) {
 
 async function computeOnce(device, options) {
   const owned = { resources: [], commands: [] };
+  let primaryFailed = false;
   try {
     const inputs = (options.inputs ?? []).map((input, index) => {
       const normalized = normalizeOnceInput(device, input, index);
@@ -2088,9 +2089,20 @@ async function computeOnce(device, options) {
       label: options.label,
     }, owned);
     return await readBuffer(device, output.buffer, output.type, output.read_options, owned);
+  } catch (error) {
+    primaryFailed = true;
+    throw error;
   } finally {
+    let releaseError = null;
     for (const resource of owned.resources.reverse()) {
-      releaseOwnedResource(resource);
+      try {
+        releaseOwnedResource(resource);
+      } catch (cause) {
+        releaseError ??= cause;
+      }
+    }
+    if (!primaryFailed && releaseError !== null) {
+      throw releaseError;
     }
   }
 }

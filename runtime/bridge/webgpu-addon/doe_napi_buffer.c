@@ -1,18 +1,24 @@
 #include "doe_napi_internal.h"
 #include "doe_napi_timeout.h"
+#include <stdatomic.h>
 
 /* ================================================================
  * Buffer
  * ================================================================ */
 
 static int readback_breakdown_enabled(void) {
-    static int cached = -1;
-    if (cached >= 0) return cached;
+    static _Atomic int cached = -1;
+    int v = atomic_load_explicit(&cached, memory_order_relaxed);
+    if (v >= 0) return v;
     const char* value = getenv("DOE_WEBGPU_SUBMIT_BREAKDOWN");
-    if (!value || value[0] == '\0') return cached = 0;
-    if (strcmp(value, "0") == 0) return cached = 0;
-    if (strcmp(value, "false") == 0 || strcmp(value, "False") == 0 || strcmp(value, "FALSE") == 0) return cached = 0;
-    return cached = 1;
+    if (!value || value[0] == '\0' || strcmp(value, "0") == 0 ||
+        strcmp(value, "false") == 0 || strcmp(value, "False") == 0 || strcmp(value, "FALSE") == 0) {
+        v = 0;
+    } else {
+        v = 1;
+    }
+    atomic_store_explicit(&cached, v, memory_order_relaxed);
+    return v;
 }
 
 napi_value doe_create_buffer(napi_env env, napi_callback_info info) {
@@ -43,22 +49,25 @@ napi_value doe_create_buffer(napi_env env, napi_callback_info info) {
 
 napi_value doe_buffer_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
+    if (!g_lib) return NULL;
     void* buf = unwrap_ptr(env, _args[0]);
-    if (buf) pfn_wgpuBufferRelease(buf);
+    if (buf && pfn_wgpuBufferRelease) pfn_wgpuBufferRelease(buf);
     return NULL;
 }
 
 napi_value doe_buffer_destroy(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
+    if (!g_lib) return NULL;
     WGPUBuffer buffer = unwrap_ptr(env, _args[0]);
-    if (buffer) pfn_wgpuBufferDestroy(buffer);
+    if (buffer && pfn_wgpuBufferDestroy) pfn_wgpuBufferDestroy(buffer);
     return NULL;
 }
 
 napi_value doe_buffer_unmap(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
+    if (!g_lib) return NULL;
     WGPUBuffer buf = unwrap_ptr(env, _args[0]);
-    if (buf) pfn_wgpuBufferUnmap(buf);
+    if (buf && pfn_wgpuBufferUnmap) pfn_wgpuBufferUnmap(buf);
     return NULL;
 }
 
@@ -87,9 +96,10 @@ napi_value doe_buffer_get_mapped_range(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 3);
     CHECK_LIB_LOADED(env);
     WGPUBuffer buf = unwrap_ptr(env, _args[0]);
-    int64_t offset_i, size_i;
+    int64_t offset_i = 0, size_i = 0;
     napi_get_value_int64(env, _args[1], &offset_i);
     napi_get_value_int64(env, _args[2], &size_i);
+    if (!buf || offset_i < 0 || size_i < 0) NAPI_THROW(env, "getMappedRange requires buffer and non-negative offset/size");
 
     /* pfn_wgpuBufferGetMappedRange resolves to Dawn for Doe-native buffers (~50us, returns NULL).
      * Go directly to pfn_wgpuBufferGetConstMappedRange (routes to doeNativeBufferGetConstMappedRange, fast). */
@@ -125,16 +135,19 @@ napi_value doe_buffer_read_copy(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 3);
     CHECK_LIB_LOADED(env);
     WGPUBuffer buf = unwrap_ptr(env, _args[0]);
-    int64_t offset_i, size_i;
+    int64_t offset_i = 0, size_i = 0;
     napi_get_value_int64(env, _args[1], &offset_i);
     napi_get_value_int64(env, _args[2], &size_i);
+    if (!buf || offset_i < 0 || size_i < 0) NAPI_THROW(env, "bufferReadCopy requires buffer and non-negative offset/size");
 
     void* data = (void*)pfn_wgpuBufferGetConstMappedRange(buf, (size_t)offset_i, (size_t)size_i);
     if (!data) NAPI_THROW(env, "bufferReadCopy getMappedRange returned NULL");
 
     void* copy = NULL;
     napi_value ab;
-    napi_create_arraybuffer(env, (size_t)size_i, &copy, &ab);
+    if (napi_create_arraybuffer(env, (size_t)size_i, &copy, &ab) != napi_ok) {
+        NAPI_THROW(env, "bufferReadCopy: napi_create_arraybuffer failed");
+    }
     if (copy && size_i > 0) {
         memcpy(copy, data, (size_t)size_i);
     }
@@ -175,7 +188,9 @@ napi_value doe_buffer_map_read_copy_unmap(napi_env env, napi_callback_info info)
 
         void* copy = NULL;
         napi_value bytes;
-        napi_create_arraybuffer(env, (size_t)size_i, &copy, &bytes);
+        if (napi_create_arraybuffer(env, (size_t)size_i, &copy, &bytes) != napi_ok) {
+            NAPI_THROW(env, "bufferMapReadCopyUnmap: napi_create_arraybuffer failed");
+        }
         const int wants_breakdown = readback_breakdown_enabled();
         uint64_t breakdown[DOE_READBACK_BREAKDOWN_FIELD_COUNT] = {0};
         const uint32_t status = pfn_doeBufferMapReadCopyUnmapFlat(
@@ -259,7 +274,10 @@ napi_value doe_buffer_map_read_copy_unmap(napi_env env, napi_callback_info info)
     }
     void* copy = NULL;
     napi_value bytes;
-    napi_create_arraybuffer(env, (size_t)size_i, &copy, &bytes);
+    if (napi_create_arraybuffer(env, (size_t)size_i, &copy, &bytes) != napi_ok) {
+        pfn_wgpuBufferUnmap(buf);
+        NAPI_THROW(env, "bufferMapReadCopyUnmap: napi_create_arraybuffer failed");
+    }
     if (copy && size_i > 0) {
         memcpy(copy, data, (size_t)size_i);
     }
@@ -307,13 +325,19 @@ napi_value doe_buffer_flush_staged_range(napi_env env, napi_callback_info info) 
     NAPI_ASSERT_ARGC(env, info, 4);
     CHECK_LIB_LOADED(env);
     WGPUBuffer buf = unwrap_ptr(env, _args[0]);
+    if (!buf) NAPI_THROW(env, "bufferFlushStagedRange requires buffer");
     void* staged = NULL;
     size_t staged_len = 0;
-    napi_get_arraybuffer_info(env, _args[1], &staged, &staged_len);
+    if (napi_get_arraybuffer_info(env, _args[1], &staged, &staged_len) != napi_ok) {
+        NAPI_THROW(env, "bufferFlushStagedRange requires a valid ArrayBuffer");
+    }
     int64_t offset_i = 0, size_i = 0;
     napi_get_value_int64(env, _args[2], &offset_i);
     napi_get_value_int64(env, _args[3], &size_i);
-    if (!staged || size_i <= 0) return NULL;
+    if (offset_i < 0 || size_i < 0 || (size_t)size_i > staged_len) {
+        NAPI_THROW(env, "bufferFlushStagedRange: invalid offset or size");
+    }
+    if (!staged || size_i == 0) return NULL;
     /* For Doe-native buffers pfn_wgpuBufferGetMappedRange resolves to Dawn (returns NULL, ~50us).
      * pfn_wgpuBufferGetConstMappedRange routes to doeNativeBufferGetConstMappedRange (fast, writable). */
     void* mapped = (void*)pfn_wgpuBufferGetConstMappedRange(buf, (size_t)offset_i, (size_t)size_i);
@@ -328,6 +352,7 @@ napi_value doe_buffer_write_mapped_range(napi_env env, napi_callback_info info) 
     WGPUBuffer buf = unwrap_ptr(env, _args[0]);
     int64_t offset_i = 0;
     napi_get_value_int64(env, _args[1], &offset_i);
+    if (!buf || offset_i < 0) NAPI_THROW(env, "bufferWriteMappedRange requires buffer and non-negative offset");
 
     void* data = NULL;
     size_t byte_length = 0;

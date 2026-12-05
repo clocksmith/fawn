@@ -717,7 +717,23 @@ extern FnDoeNativeRenderPassExecuteBundles pfn_doeNativeRenderPassExecuteBundles
 extern FnWgpuRenderBundleEncoderDrawIndirect pfn_wgpuRenderBundleEncoderDrawIndirect;
 extern FnWgpuRenderBundleEncoderDrawIndexedIndirect pfn_wgpuRenderBundleEncoderDrawIndexedIndirect;
 
+typedef uint32_t (*FnComputeProgramContractVersion)(void);
+typedef uint32_t (*FnComputeProgramTimestampInfo)(void*, double*, uint32_t*);
+typedef uint32_t (*FnComputeProgramSupported)(void*);
+typedef void* (*FnComputeProgramPrepare)(void*, void*);
+typedef uint32_t (*FnComputeProgramSubmit)(void*);
+typedef void (*FnComputeProgramRelease)(void*);
+extern FnComputeProgramContractVersion pfn_doeNativeComputeProgramContractVersion;
+extern FnComputeProgramTimestampInfo pfn_doeNativeComputeProgramTimestampNanoseconds;
+extern FnComputeProgramTimestampInfo pfn_doeNativeComputeProgramTimestampInfo;
+extern FnComputeProgramSupported pfn_doeNativeComputeProgramSupported;
+extern FnComputeProgramPrepare pfn_doeNativeComputeProgramPrepare;
+extern FnComputeProgramPrepare pfn_doeNativeComputeProgramPrepareHostReplay;
+extern FnComputeProgramSubmit pfn_doeNativeComputeProgramSubmit;
+extern FnComputeProgramRelease pfn_doeNativeComputeProgramRelease;
+
 extern void* g_lib;
+extern bool g_device_events_standard;
 
 /* Native-direct property key constants */
 #define DOE_DIRECT_NATIVE "__doe_native"

@@ -67,4 +67,26 @@ for (const type of Object.keys(NATIVE_ERROR_FILTERS)) {
   }, state.pop), error => error === failure);
   state.unchanged();
 }
+{
+  const state = scopes();
+  const primary = new Error('primary creation failure');
+  const secondary = new Error('secondary pop failure');
+  let pops = 0;
+  assert.throws(() => captureProviderErrorScopes(() => { throw primary; }, state.push, () => {
+    pops += 1;
+    state.pop();
+    if (pops === 2) throw secondary;
+    return null;
+  }), error => error === primary);
+  state.unchanged();
+}
+{
+  const state = scopes();
+  const secondary = new Error('pop failed with no host error');
+  assert.throws(() => captureProviderErrorScopes(() => ({ ok: true }), state.push, () => {
+    state.pop();
+    throw secondary;
+  }), error => error === secondary);
+  state.unchanged();
+}
 console.log('provider-error-scopes.test: ok');

@@ -288,4 +288,24 @@ assert.equal(afterConfigRefusal.receipt.outputHash, runA1.receipt.outputHash);
 assert.equal(afterConfigRefusal.receipt.uploadedBytes, 0);
 
 await program.close();
+
+// 6. Coalesced close() and updatePolicy/update racing close() remain safe.
+{
+  const { device: raceDevice } = makeFakeDevice();
+  const raceProgram = await prepareComputeProgram(raceDevice, makeChainDescriptor({ stepCount: 4 }), {
+    execution: 'webgpu',
+    dispatchPolicy: policyA,
+  });
+  await raceProgram.run({ weights });
+  const c1 = raceProgram.close();
+  const c2 = raceProgram.close();
+  assert.equal(c1, c2);
+  await Promise.all([c1, c2]);
+  assert.equal(raceProgram.state, 'closed');
+  await assert.rejects(
+    () => raceProgram.updatePolicy(policyB),
+    (error) => error.code === 'DOE_PROGRAM_INVALIDATED',
+  );
+}
+
 console.log('ok: live dispatch policy swap, A->B->A replay, and update refusal preserve resident buffers');

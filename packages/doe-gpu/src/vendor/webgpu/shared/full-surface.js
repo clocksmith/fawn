@@ -1124,8 +1124,9 @@ function createFullSurfaceClasses({
         settle();
         throw aborted ? abortError(`${path}: mapping was cancelled before it resolved`) : error;
       }
-      const native = bufferMappingNative(this, path);
+      let native = null;
       try {
+        native = bufferMappingNative(this, path);
         await backend.bufferMapAsync(this, native, mode, offset, rangeSize);
       } catch (error) {
         settle();
@@ -1133,6 +1134,13 @@ function createFullSurfaceClasses({
       }
       if (cancelled()) {
         settle();
+        try {
+          if (native != null && !this._destroyed && typeof backend.bufferUnmap === 'function') {
+            backend.bufferUnmap(native, this);
+          }
+        } catch {
+          // Cancellation already aborts the mapping call.
+        }
         throw abortError(`${path}: mapping was cancelled before it resolved`);
       }
       this._pendingMap = null;
@@ -1274,9 +1282,9 @@ function createFullSurfaceClasses({
     }
 
     destroy() {
-      destroyResource(this, (native) => backend.bufferDestroy(native, this));
       this._endMapping();
       this._mapState = 'unmapped';
+      destroyResource(this, (native) => backend.bufferDestroy(native, this));
     }
   }
 
@@ -1911,15 +1919,24 @@ function createFullSurfaceClasses({
       const collected = [];
       this._errorCollection = collected;
       let result;
+      let runFailed = false;
       try {
         result = run();
+      } catch (error) {
+        runFailed = true;
+        throw error;
       } finally {
-        if (mark !== null) {
-          for (const error of this._takeProviderErrorsSince(mark)) {
-            collected.push({ filter: error.type, error });
+        try {
+          if (mark !== null) {
+            for (const error of this._takeProviderErrorsSince(mark)) {
+              collected.push({ filter: error.type, error });
+            }
           }
+        } catch (collectError) {
+          if (!runFailed) throw collectError;
+        } finally {
+          this._errorCollection = outer;
         }
-        this._errorCollection = outer;
       }
       return { result, errors: collected };
     }
@@ -2070,7 +2087,7 @@ function createFullSurfaceClasses({
         mappedAtCreation: mappedAtCreation && hostMapping === null,
       };
       // A lost device gets no stand-in allocation.
-      const native = this._destroyed ? null : backend.deviceCreateBuffer(this, descriptor);
+      const native = isDeviceLost(this) ? null : backend.deviceCreateBuffer(this, descriptor);
       const reportedUsage = Number.isInteger(requestedUsage) && requestedUsage >= 0 && requestedUsage <= UINT32_MAX
         ? requestedUsage
         : descriptor.usage;
@@ -2578,19 +2595,31 @@ function createFullSurfaceClasses({
       const deviceResult = backend.adapterRequestDevice(this, nativeRequestDeviceDescriptor(normalized), classes);
       this._consumed = true;
       let device;
+      let requestFailed = false;
       try {
         device = await deviceResult;
+      } catch (error) {
+        requestFailed = true;
+        throw error;
       } finally {
         // A consumed adapter only answers features, limits and info: cache them
         // and release the native adapter now (its device holds its own native
         // references), so adapters do not outlive their use until collection.
-        void this.features;
-        void this.limits;
-        void this.info;
+        try {
+          void this.features;
+          void this.limits;
+          void this.info;
+        } catch {
+          // Best-effort metadata caching before destroying the adapter.
+        }
         const native = this._native;
         this._native = null;
         adapterReleases?.unregister(this);
-        if (native != null) backend.adapterDestroy(native);
+        try {
+          if (native != null) backend.adapterDestroy(native);
+        } catch (destroyError) {
+          if (!requestFailed) throw destroyError;
+        }
       }
       device._features = resolvedFeatures;
       device._limits = resolvedLimits;

@@ -9,7 +9,7 @@ import {
 import { releaseOwnedResource } from '../../src/vendor/webgpu/shared/resource-lifecycle.js';
 import { releaseEntry } from '../../src/compute-program-residency.js';
 
-function createTestDevice(backendOverrides = {}) {
+function createTestDevice(backendOverrides = {}, extraGlobals = {}) {
   const backend = {
     deviceGetQueue() {
       return { kind: 'queue' };
@@ -22,7 +22,7 @@ function createTestDevice(backendOverrides = {}) {
     ...backendOverrides,
   };
   const { DoeGPUDevice } = createFullSurfaceClasses({
-    globals: {},
+    globals: extraGlobals,
     backend,
     encoderClasses: {},
   });
@@ -208,6 +208,88 @@ async function assertRejectsOperationError(promise) {
   const { binding, buffer: nativeBuffer, offset, size } = general[0].entry;
   assert.deepEqual([binding, nativeBuffer, offset, size], [2, 'buffer', 256, 16]);
   device.destroy();
+}
+
+{
+  // GPUBuffer.destroy() cancels pending mappings before destroying native buffer.
+  const order = [];
+  let nativeMapStateDuringDestroy = null;
+  let finishMap;
+  const bufferGlobals = { GPUMapMode: { READ: 1, WRITE: 2 }, GPUBufferUsage: { MAP_READ: 1, COPY_DST: 8 } };
+  const device = createTestDevice({
+    deviceLimits() { return { maxBufferSize: 1024 }; },
+    deviceCreateBuffer() { return { kind: 'buffer' }; },
+    bufferMapAsync() {
+      order.push('mapAsync');
+      return new Promise((resolve) => { finishMap = resolve; });
+    },
+    bufferDestroy() {
+      nativeMapStateDuringDestroy = buffer.mapState;
+      order.push('bufferDestroy');
+    },
+  }, bufferGlobals);
+  const buffer = device.createBuffer({ size: 16, usage: 0x09 });
+  const mapping = buffer.mapAsync(1);
+  buffer.destroy();
+  finishMap();
+  await assert.rejects(mapping, (error) => error?.name === 'AbortError');
+  assert.equal(nativeMapStateDuringDestroy, 'unmapped');
+  assert.deepEqual(order, ['mapAsync', 'bufferDestroy']);
+  device.destroy();
+}
+
+{
+  // Cancelled mapAsync unmaps native handle and settles state if native resolution fails.
+  const unmapped = [];
+  let resolveNativeMap;
+  const bufferGlobals = { GPUMapMode: { READ: 1, WRITE: 2 }, GPUBufferUsage: { MAP_READ: 1, COPY_DST: 8 } };
+  const device = createTestDevice({
+    deviceLimits() { return { maxBufferSize: 1024 }; },
+    deviceCreateBuffer() { return { kind: 'buffer' }; },
+    bufferMapAsync() {
+      return new Promise((resolve) => { resolveNativeMap = resolve; });
+    },
+    bufferUnmap(native) {
+      unmapped.push(native);
+    },
+    bufferDestroy() {},
+  }, bufferGlobals);
+  const buffer = device.createBuffer({ size: 16, usage: 0x09 });
+  const mapping = buffer.mapAsync(1);
+  device.destroy();
+  resolveNativeMap();
+  await assert.rejects(mapping, (error) => error?.name === 'AbortError');
+  assert.equal(buffer.mapState, 'unmapped');
+  assert.equal(unmapped.length, 1);
+}
+
+{
+  // _collectErrors restores outer _errorCollection and preserves primary errors.
+  let mark = 1;
+  const device = createTestDevice({
+    providerErrorMark() { return mark; },
+    deviceTakeProviderErrors() { throw new Error('secondary drain error'); },
+  });
+  device._providerErrorLog = true;
+  device._providerErrorSeen = 1;
+  const outer = [{ filter: 'validation', error: { type: 'validation', message: 'outer' } }];
+  device._errorCollection = outer;
+  const primary = new Error('primary run error');
+  assert.throws(() => device._collectErrors(() => {
+    mark = 2;
+    throw primary;
+  }), (error) => error === primary);
+  assert.equal(device._errorCollection, outer);
+  device.destroy();
+}
+
+{
+  // destroyResource clears _native and _destroyed even if release() throws.
+  const { destroyResource } = await import('../../src/vendor/webgpu/shared/resource-lifecycle.js');
+  const resource = { _native: { kind: 'native' }, _destroyed: false };
+  assert.throws(() => destroyResource(resource, () => { throw new Error('release boom'); }));
+  assert.equal(resource._destroyed, true);
+  assert.equal(resource._native, null);
 }
 
 console.log('full-surface-lifecycle.test: ok');

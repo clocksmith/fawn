@@ -3,7 +3,6 @@ import { existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { globals } from './webgpu-constants.js';
-import { NATIVE_ERROR_FILTERS as ERROR_SCOPE_FILTERS } from './shared/provider-error-scopes.js';
 import { registerNativeProgramProvider } from '../../compute-program-native.js';
 import {
   createDoeRuntime as createDoeRuntimeCli,
@@ -60,12 +59,10 @@ import {
 } from './shared/public-surface.js';
 import {
   enrichNativeCompilerError,
-  compilerErrorFromMessage,
   pipelineErrorFromError,
 } from './shared/compiler-errors.js';
 import {
   createFullSurfaceClasses,
-  dispatchDeviceEvent,
   setUncapturedErrorAttribute,
   resolveDeviceLost,
   GPUError,
@@ -357,10 +354,6 @@ function ensureLibrary() {
     packagePipelineCacheExitHookRegistered = true;
   }
   libraryLoaded = true;
-}
-
-function validateBufferDescriptor(descriptor) {
-  return assertBufferDescriptor(descriptor, 'GPUDevice.createBuffer');
 }
 
 function presentPendingCanvasContexts(queue) {
@@ -681,43 +674,13 @@ function installNodeProviderErrorLog(device) {
 // that is garbage collected.
 const deviceReleases = typeof FinalizationRegistry === 'function'
   ? new FinalizationRegistry(({ device, queue }) => {
-    if (queue) addon.queueRelease(queue);
-    addon.deviceRelease(device);
+    try {
+      if (queue) addon.queueRelease(queue);
+    } finally {
+      addon.deviceRelease(device);
+    }
   })
   : null;
-
-function nodeDevicePushErrorScope(filter) {
-  assertLiveResource(this, 'GPUDevice.pushErrorScope', 'GPUDevice');
-  if (!Object.hasOwn(ERROR_SCOPE_FILTERS, filter)) {
-    failValidation('GPUDevice.pushErrorScope', `invalid filter "${filter}"; must be "validation", "out-of-memory", or "internal"`);
-  }
-  if (typeof addon?.devicePushErrorScope !== 'function') {
-    throw unsupportedNodeDeviceCapability('GPUDevice.pushErrorScope');
-  }
-  try {
-    addon.devicePushErrorScope(this._native, ERROR_SCOPE_FILTERS[filter]);
-  } catch (error) {
-    if (String(error?.message ?? '').includes('not available')) {
-      throw unsupportedNodeDeviceCapability('GPUDevice.pushErrorScope');
-    }
-    throw error;
-  }
-}
-
-async function nodeDevicePopErrorScope() {
-  assertLiveResource(this, 'GPUDevice.popErrorScope', 'GPUDevice');
-  if (typeof addon?.devicePopErrorScope !== 'function') {
-    throw unsupportedNodeDeviceCapability('GPUDevice.popErrorScope');
-  }
-  try {
-    return createGpuError(addon.devicePopErrorScope(this._native, this._instance ?? null));
-  } catch (error) {
-    if (String(error?.message ?? '').includes('not available')) {
-      throw unsupportedNodeDeviceCapability('GPUDevice.popErrorScope');
-    }
-    throw error;
-  }
-}
 
 
 /**
@@ -1981,7 +1944,7 @@ const fullSurfaceBackend = {
     }
     if (wrapper._queue) {
       if (wrapper._queue.hasPendingSubmissions()) {
-        addon.flushAndMapSync(
+        const flushed = addon.flushAndMapSync(
           wrapper._instance,
           assertLiveResource(wrapper._queue, 'GPUBuffer.mapAsync', 'GPUQueue'),
           native,
@@ -1989,8 +1952,10 @@ const fullSurfaceBackend = {
           offset,
           size,
         );
-        wrapper._queue.markSubmittedWorkDone();
-        fastPathStats.flushAndMap += 1;
+        if (flushed === true) {
+          wrapper._queue.markSubmittedWorkDone();
+          fastPathStats.flushAndMap += 1;
+        }
       } else {
         addon.bufferMapSync(wrapper._instance, native, mode, offset, size);
       }
@@ -2080,6 +2045,7 @@ const fullSurfaceBackend = {
     addon.bufferMapSync(wrapper._instance, native, mode, offset, size);
     readbackBreakdownNs.readbackMapReadCopyUnmapMapTotalNs = elapsedNsSince(mapStartedAt);
     wrapper._mapMode = mode;
+    let copyFailed = false;
     try {
       if (typeof addon.bufferReadCopy === 'function') {
         const copyStartedAt = performance.now();
@@ -2091,13 +2057,21 @@ const fullSurfaceBackend = {
       const copied = addon.bufferGetMappedRange(native, offset, size).slice(0);
       readbackBreakdownNs.readbackMapReadCopyUnmapCopyTotalNs = elapsedNsSince(copyStartedAt);
       return copied;
+    } catch (error) {
+      copyFailed = true;
+      throw error;
     } finally {
       const unmapStartedAt = performance.now();
       wrapper._mapMode = 0;
       wrapper._mappedWriteRanges = [];
-      addon.bufferUnmap(native);
-      readbackBreakdownNs.readbackMapReadCopyUnmapUnmapTotalNs = elapsedNsSince(unmapStartedAt);
-      wrapper.__doe_readback_breakdown_ns = readbackBreakdownNs;
+      try {
+        addon.bufferUnmap(native);
+      } catch (unmapError) {
+        if (!copyFailed) throw unmapError;
+      } finally {
+        readbackBreakdownNs.readbackMapReadCopyUnmapUnmapTotalNs = elapsedNsSince(unmapStartedAt);
+        wrapper.__doe_readback_breakdown_ns = readbackBreakdownNs;
+      }
     }
   },
   bufferGetMappedRange(wrapper, native, offset, size) {
@@ -2151,8 +2125,11 @@ const fullSurfaceBackend = {
     }
   },
   bufferDestroy(native) {
-    addon.bufferDestroy(native);
-    addon.bufferRelease(native);
+    try {
+      addon.bufferDestroy(native);
+    } finally {
+      addon.bufferRelease(native);
+    }
   },
   computePipelineRelease(native) {
     addon.computePipelineRelease(native);
@@ -2366,8 +2343,11 @@ const fullSurfaceBackend = {
     if (typeof addon.textureDestroy !== 'function') {
       throw unsupportedNodeDeviceCapability('GPUTexture.destroy');
     }
-    addon.textureDestroy(native);
-    addon.textureRelease(native);
+    try {
+      addon.textureDestroy(native);
+    } finally {
+      addon.textureRelease(native);
+    }
   },
   shaderModuleDestroy(native) {
     addon.shaderModuleRelease(native);
@@ -2691,8 +2671,11 @@ const fullSurfaceBackend = {
   },
   deviceDestroy(native, wrapper) {
     deviceReleases?.unregister(wrapper);
-    destroyResource(wrapper.queue, (queue) => addon.queueRelease(queue));
-    addon.deviceRelease(native);
+    try {
+      destroyResource(wrapper.queue, (queue) => addon.queueRelease(queue));
+    } finally {
+      addon.deviceRelease(native);
+    }
   },
   adapterGetInfo(_adapter, native) {
     if (typeof addon.adapterGetInfo !== 'function') {

@@ -116,8 +116,9 @@ napi_value doe_create_command_encoder(napi_env env, napi_callback_info info) {
 
 napi_value doe_command_encoder_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
+    if (!g_lib) return NULL;
     void* p = unwrap_ptr(env, _args[0]);
-    if (p) pfn_wgpuCommandEncoderRelease(p);
+    if (p && pfn_wgpuCommandEncoderRelease) pfn_wgpuCommandEncoderRelease(p);
     return NULL;
 }
 
@@ -374,8 +375,9 @@ napi_value doe_compute_pass_end(napi_env env, napi_callback_info info) {
 
 napi_value doe_compute_pass_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
+    if (!g_lib) return NULL;
     void* p = unwrap_ptr(env, _args[0]);
-    if (p) pfn_wgpuComputePassEncoderRelease(p);
+    if (p && pfn_wgpuComputePassEncoderRelease) pfn_wgpuComputePassEncoderRelease(p);
     return NULL;
 }
 
@@ -560,8 +562,9 @@ napi_value doe_create_compute_dispatch_batch_copy_command_buffer(napi_env env, n
 
 napi_value doe_command_buffer_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
+    if (!g_lib) return NULL;
     void* p = unwrap_ptr(env, _args[0]);
-    if (p) pfn_wgpuCommandBufferRelease(p);
+    if (p && pfn_wgpuCommandBufferRelease) pfn_wgpuCommandBufferRelease(p);
     return NULL;
 }
 
@@ -1564,21 +1567,18 @@ napi_value doe_compute_dispatch_flush_and_map_sync(napi_env env, napi_callback_i
     napi_get_value_int64(env, _args[4], &offset_i);
     napi_get_value_int64(env, _args[5], &size_i);
     if (!queue || !buf) NAPI_THROW(env, "flushAndMapSync requires queue and buffer");
-    if (pfn_doeNativeQueueFlush) pfn_doeNativeQueueFlush(queue);
+    const bool flushed = pfn_doeNativeQueueFlush != NULL;
+    if (flushed) pfn_doeNativeQueueFlush(queue);
     if (!map_buffer_sync(env, inst, buf, (uint64_t)mode, (size_t)offset_i, (size_t)size_i)) return NULL;
     napi_value ok;
-    napi_get_boolean(env, true, &ok);
+    napi_get_boolean(env, flushed, &ok);
     return ok;
 }
 
 napi_value doe_queue_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
+    if (!g_lib) return NULL;
     void* p = unwrap_ptr(env, _args[0]);
-    if (p) pfn_wgpuQueueRelease(p);
+    if (p && pfn_wgpuQueueRelease) pfn_wgpuQueueRelease(p);
     return NULL;
-}
-
-napi_value doe_queue_on_submitted_work_done(napi_env env, napi_callback_info info) {
-    (void)info;
-    return native_direct_resolved_promise(env, NULL);
 }

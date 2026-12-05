@@ -92,15 +92,8 @@ WGPUTexture wgpuDeviceCreateTexture(WGPUDevice handle, const WGPUTextureDescript
     const WGPUTextureUsage supported = WGPUTextureUsage_CopySrc | WGPUTextureUsage_CopyDst |
         WGPUTextureUsage_TextureBinding | WGPUTextureUsage_StorageBinding | WGPUTextureUsage_RenderAttachment |
         WGPUTextureUsage_TransientAttachment;
-    /* The header requires accepting WGPUTextureBindingViewDimension. This provider
-     * has no compatibility-mode view restrictions (flexible views, as in core
-     * mode), so its contents are ignored exactly like on a core device. Other
-     * or repeated chain nodes remain unsupported. */
-    const WGPUChainedStruct *chain = descriptor ? descriptor->nextInChain : NULL;
-    bool chain_supported = !chain || (chain->sType == WGPUSType_TextureBindingViewDimension && !chain->next);
-    if (!descriptor || !chain_supported ||
-        descriptor->usage & ~supported || (descriptor->viewFormatCount && !descriptor->viewFormats)) {
-        native_error(device, WGPUErrorType_Validation, "texture descriptor unsupported");
+    if (descriptor->usage & ~supported) {
+        native_error(device, WGPUErrorType_Validation, "texture descriptor usage unsupported");
         return NULL;
     }
     /* viewFormats compatibility is the resource owner's rule; the backend owns
@@ -131,10 +124,7 @@ WGPUTexture wgpuDeviceCreateTexture(WGPUDevice handle, const WGPUTextureDescript
         .usage=DOE_VK_TEXTURE_COPY_DST, /* Initialization is internal usage only. */
         .view_formats=view_format_count ? view_formats : NULL,.view_format_count=view_format_count};
     const bool depth_stencil = native_depth_format(device->features, desc.format, &native.format);
-    if (doe_resource_texture_validate_with_features(&desc, &limits, device->resources.format_features) != DOE_RESOURCE_OK ||
-        !native_texture_format(device->features, desc.format, &native.format) ||
-        ((desc.usage & WGPUTextureUsage_RenderAttachment) && !depth_stencil &&
-         !native_color_renderable(device->features, desc.format))) {
+    if (!depth_stencil && !native_texture_format(device->features, desc.format, &native.format)) {
         native_error(device, WGPUErrorType_Validation, "texture shape or format unsupported");
         return NULL;
     }
@@ -242,16 +232,12 @@ void wgpuTextureDestroy(WGPUTexture handle)
      * completion keeps that use). A borrowed (surface) image stays until the
      * last release (BUSY). */
     native_texture *payload = doe_resource_texture_native(texture);
+    native_failure flushed = {.status = NATIVE_OK};
     if (device->backend.kind == WGPUBackendType_Vulkan && payload) {
         /* A texture still in the unsubmitted initialization batch would keep
          * its memory until the next submission: submit the batch now, without
          * waiting, so that use retires with the queue's work. */
-        native_failure flushed = native_flush_initialization(device);
-        if (flushed.status != NATIVE_OK) {
-            char message[NATIVE_FAILURE_MESSAGE_CAPACITY];
-            native_failure_format(&flushed, "texture initialization submission at destroy failed", message);
-            native_error(device, native_result_error(flushed.status), message);
-        }
+        flushed = native_flush_initialization(device);
         native_progress_pending(device);
         doe_vk_status evicted = doe_vk_texture_evict(payload->texture);
         if (evicted != DOE_VK_OK && evicted != DOE_VK_BUSY) abort();
@@ -270,6 +256,11 @@ void wgpuTextureDestroy(WGPUTexture handle)
 #endif
     }
     native_unlock(device);
+    if (flushed.status != NATIVE_OK) {
+        char message[NATIVE_FAILURE_MESSAGE_CAPACITY];
+        native_failure_format(&flushed, "texture initialization submission at destroy failed", message);
+        native_error(device, native_result_error(flushed.status), message);
+    }
 }
 void wgpuTextureSetLabel(WGPUTexture texture, WGPUStringView label)
 {

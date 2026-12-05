@@ -58,8 +58,8 @@ napi_value doe_queue_work_done_begin(napi_env env, napi_callback_info info) {
     }
     napi_value handle;
     if (napi_create_external(env, pending, pending_work_done_finalize, NULL, &handle) != napi_ok) {
-        /* The registered callback still owns the allocation. */
-        pending->abandoned = true;
+        if (pending->result.done) free(pending);
+        else pending->abandoned = true; /* Registered callback still owns the allocation. */
         NAPI_THROW(env, "queueWorkDoneBegin: handle creation failed");
     }
     return handle;

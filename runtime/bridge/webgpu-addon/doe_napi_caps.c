@@ -4,9 +4,8 @@ napi_value doe_compute_program_contract_version(napi_env env, napi_callback_info
     (void)info;
     CHECK_LIB_LOADED(env);
     const uint32_t unsupported_contract = 0;
-    uint32_t (*version)(void) = (uint32_t (*)(void))LIB_SYM(g_lib, "doeNativeComputeProgramContractVersion");
     napi_value result;
-    napi_create_uint32(env, version ? version() : unsupported_contract, &result);
+    napi_create_uint32(env, pfn_doeNativeComputeProgramContractVersion ? pfn_doeNativeComputeProgramContractVersion() : unsupported_contract, &result);
     return result;
 }
 
@@ -367,9 +366,6 @@ napi_value doe_device_register_lost_callback(napi_env env, napi_callback_info in
     WGPUDevice device = unwrap_ptr(env, _args[0]);
     if (!device) NAPI_THROW(env, "Invalid device");
 
-    DeviceCallbackBinding* old = binding_take(&doe_env_state(env)->lost_bindings, device);
-    if (old) release_binding(old);
-
     napi_valuetype cb_type;
     napi_typeof(env, _args[1], &cb_type);
     if (cb_type != napi_function) {
@@ -379,6 +375,11 @@ napi_value doe_device_register_lost_callback(napi_env env, napi_callback_info in
     DeviceCallbackBinding* binding = create_device_callback_binding(
         env, device, _args[1], "doeDeviceLost", js_call_lost_callback, NULL);
     if (!binding) NAPI_THROW(env, "Failed to create device-lost callback bridge");
+
+    DeviceCallbackBinding* old = binding_take(&doe_env_state(env)->lost_bindings, device);
+    pfn_doeNativeDeviceRegisterLostCallback(device, NULL, NULL);
+    if (old) release_binding(old);
+
     binding_insert(&doe_env_state(env)->lost_bindings, binding);
     pfn_doeNativeDeviceRegisterLostCallback(device, lost_native_callback, binding);
     napi_value result;

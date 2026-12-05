@@ -1,5 +1,16 @@
 #include "doe_napi_internal.h"
 
+#ifdef _WIN32
+static SRWLOCK g_surface_bindings_lock = SRWLOCK_INIT;
+static void surface_lock(void) { AcquireSRWLockExclusive(&g_surface_bindings_lock); }
+static void surface_unlock(void) { ReleaseSRWLockExclusive(&g_surface_bindings_lock); }
+#else
+#include <pthread.h>
+static pthread_mutex_t g_surface_bindings_lock = PTHREAD_MUTEX_INITIALIZER;
+static void surface_lock(void) { pthread_mutex_lock(&g_surface_bindings_lock); }
+static void surface_unlock(void) { pthread_mutex_unlock(&g_surface_bindings_lock); }
+#endif
+
 typedef struct CanvasSurfaceBinding {
     WGPUSurface surface;
     void* host;
@@ -8,39 +19,49 @@ typedef struct CanvasSurfaceBinding {
 
 static CanvasSurfaceBinding* g_canvas_surface_bindings = NULL;
 
-static CanvasSurfaceBinding* find_canvas_surface_binding(WGPUSurface surface) {
+static void* resolve_canvas_surface_host(WGPUSurface surface) {
+    surface_lock();
     CanvasSurfaceBinding* current = g_canvas_surface_bindings;
+    void* host = NULL;
     while (current) {
         if (current->surface == surface) {
-            return current;
+            host = current->host;
+            break;
         }
         current = current->next;
     }
-    return NULL;
+    surface_unlock();
+    return host;
 }
 
-static void remove_canvas_surface_binding(WGPUSurface surface) {
+static CanvasSurfaceBinding* take_canvas_surface_binding(WGPUSurface surface) {
+    surface_lock();
     CanvasSurfaceBinding** current = &g_canvas_surface_bindings;
     while (*current) {
         if ((*current)->surface == surface) {
             CanvasSurfaceBinding* removed = *current;
             *current = removed->next;
-            free(removed);
-            return;
+            surface_unlock();
+            return removed;
         }
         current = &(*current)->next;
     }
+    surface_unlock();
+    return NULL;
 }
 
-static void insert_canvas_surface_binding(WGPUSurface surface, void* host) {
+static bool insert_canvas_surface_binding(WGPUSurface surface, void* host) {
     CanvasSurfaceBinding* binding = (CanvasSurfaceBinding*)calloc(1, sizeof(CanvasSurfaceBinding));
     if (!binding) {
-        return;
+        return false;
     }
     binding->surface = surface;
     binding->host = host;
+    surface_lock();
     binding->next = g_canvas_surface_bindings;
     g_canvas_surface_bindings = binding;
+    surface_unlock();
+    return true;
 }
 
 static int canvas_surface_api_ready(void) {
@@ -108,8 +129,7 @@ napi_value doe_canvas_surface_create(napi_env env, napi_callback_info info) {
         NAPI_THROW(env, "wgpuInstanceCreateSurface failed for Metal layer");
     }
 
-    insert_canvas_surface_binding(surface, host);
-    if (!find_canvas_surface_binding(surface)) {
+    if (!insert_canvas_surface_binding(surface, host)) {
         pfn_wgpuSurfaceRelease(surface);
         pfn_metalBridgeRelease(host);
         NAPI_THROW(env, "failed to track native Metal canvas surface");
@@ -129,8 +149,8 @@ napi_value doe_canvas_surface_configure(napi_env env, napi_callback_info info) {
     if (!surface || !device) {
         NAPI_THROW(env, "canvasSurfaceConfigure requires surface and device");
     }
-    CanvasSurfaceBinding* binding = find_canvas_surface_binding(surface);
-    if (!binding || !binding->host) {
+    void* host = resolve_canvas_surface_host(surface);
+    if (!host) {
         NAPI_THROW(env, "canvasSurfaceConfigure could not resolve the Metal surface host");
     }
 
@@ -163,7 +183,7 @@ napi_value doe_canvas_surface_configure(napi_env env, napi_callback_info info) {
         }
     }
 
-    pfn_metalBridgeConfigureSurfaceHost(binding->host, width, height);
+    pfn_metalBridgeConfigureSurfaceHost(host, width, height);
     WGPUSurfaceConfiguration configuration = {
         .nextInChain = NULL,
         .device = device,
@@ -238,21 +258,24 @@ napi_value doe_canvas_surface_unconfigure(napi_env env, napi_callback_info info)
 
 napi_value doe_canvas_surface_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    CHECK_LIB_LOADED(env);
+    if (!g_lib) return NULL;
 
     WGPUSurface surface = unwrap_ptr(env, _args[0]);
     if (!surface) {
         return NULL;
     }
 
-    CanvasSurfaceBinding* binding = find_canvas_surface_binding(surface);
+    CanvasSurfaceBinding* binding = take_canvas_surface_binding(surface);
+    if (!binding) {
+        return NULL;
+    }
     if (canvas_surface_api_ready()) {
         pfn_wgpuSurfaceUnconfigure(surface);
         pfn_wgpuSurfaceRelease(surface);
     }
-    if (binding && binding->host && pfn_metalBridgeRelease) {
+    if (binding->host && pfn_metalBridgeRelease) {
         pfn_metalBridgeRelease(binding->host);
     }
-    remove_canvas_surface_binding(surface);
+    free(binding);
     return NULL;
 }

@@ -54,7 +54,7 @@ static bool source_from_chain(const WGPUChainedStruct *chain, doe_vk_surface_des
 #else
     (void)chain;
     (void)out;
-    return false; /* Only the Linux Vulkan surface owner is composed. */
+    return false; /* No native surface bridge on this platform. */
 #endif
 }
 
