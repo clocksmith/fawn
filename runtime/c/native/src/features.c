@@ -12,8 +12,8 @@
  * shared capability. Supporting a core feature at or above the first shared slot
  * needs a wider mask, not a larger bound. */
 #define NATIVE_LAST_VALUE_FEATURE WGPUFeatureName_SubgroupSizeControl
-enum { NATIVE_FIRST_SHARED_SLOT = DOE_SHARED_FEATURE_SLOT_IOSURFACE };
-_Static_assert(NATIVE_LAST_VALUE_FEATURE < NATIVE_FIRST_SHARED_SLOT, "a core feature bit would alias a shared slot");
+#define NATIVE_FIRST_SHARED_SLOT DOE_SHARED_FEATURE_SLOT_IOSURFACE
+_Static_assert((uint32_t)NATIVE_LAST_VALUE_FEATURE < (uint32_t)NATIVE_FIRST_SHARED_SLOT, "a core feature bit would alias a shared slot");
 _Static_assert(DOE_SHARED_FEATURE_SLOT_MTL_EVENT > NATIVE_FIRST_SHARED_SLOT &&
     DOE_SHARED_FEATURE_SLOT_OPAQUE_FD > DOE_SHARED_FEATURE_SLOT_MTL_EVENT &&
     DOE_SHARED_FEATURE_SLOT_SYNC_FD > DOE_SHARED_FEATURE_SLOT_OPAQUE_FD &&
