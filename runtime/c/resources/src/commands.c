@@ -207,15 +207,17 @@ doe_resource_status doe_resource_encoder_clear_buffer(doe_resource_encoder *enco
     if (!resource_buffer_available(buffer)) return resource_encoder_fail(encoder, DOE_RESOURCE_UNAVAILABLE);
     if (buffer->base.config.device.identity != encoder->base.config.device.identity)
         return resource_encoder_fail(encoder, DOE_RESOURCE_DEVICE_MISMATCH);
-    if (!(buffer->desc.usage & WGPUBufferUsage_CopyDst) &&
-        !(resource_sealed_write(buffer, "encoder_write") && (buffer->desc.usage & WGPUBufferUsage_CopyDst)))
-        return resource_encoder_fail(encoder, DOE_RESOURCE_USAGE);
+    if (!resource_buffer_can_copy_dst(buffer)) return resource_encoder_fail(encoder, DOE_RESOURCE_USAGE);
     uint64_t resolved;
     status = resource_range(buffer->desc.size, offset, size, &resolved);
     if (status != DOE_RESOURCE_OK) return resource_encoder_fail(encoder, status);
     if (offset % 4 || resolved % 4) return resource_encoder_fail(encoder, DOE_RESOURCE_ALIGNMENT);
     status = resource_encoder_reserve(encoder);
     if (status != DOE_RESOURCE_OK) return status;
+    if (buffer->sealed) {
+        status = resource_sealed_write(buffer, "encoder_write");
+        if (status != DOE_RESOURCE_OK) return resource_encoder_fail(encoder, status);
+    }
     doe_resource_command command = {.kind = DOE_COMMAND_CLEAR_BUFFER};
     command.value.clear.buffer = buffer;
     command.value.clear.offset = offset;
@@ -240,9 +242,8 @@ doe_resource_status doe_resource_encoder_copy_texture(doe_resource_encoder *enco
     uint64_t texture_usage = direction == DOE_RESOURCE_BUFFER_TO_TEXTURE ? WGPUTextureUsage_CopyDst : WGPUTextureUsage_CopySrc;
     status = resource_texture_use_validate(encoder->base.config.device.identity, texture, texture_usage, false);
     if (status != DOE_RESOURCE_OK) return resource_encoder_fail(encoder, status);
-    if (!(buffer->desc.usage & buffer_usage) &&
-        !(buffer_usage == WGPUBufferUsage_CopyDst && resource_sealed_write(buffer, "texture_to_buffer") &&
-          (buffer->desc.usage & buffer_usage)))
+    if (!(direction == DOE_RESOURCE_TEXTURE_TO_BUFFER ? resource_buffer_can_copy_dst(buffer) :
+            (buffer->desc.usage & buffer_usage) != 0))
         return resource_encoder_fail(encoder, DOE_RESOURCE_USAGE);
     doe_resource_copy_region region;
     status = doe_resource_texture_copy_validate(buffer->desc.size, &texture->desc, copy, direction, alignment, &region);
@@ -251,6 +252,10 @@ doe_resource_status doe_resource_encoder_copy_texture(doe_resource_encoder *enco
      * validation and leases even when the backend has no texels to transfer. */
     status = resource_encoder_reserve(encoder);
     if (status != DOE_RESOURCE_OK) return status;
+    if (direction == DOE_RESOURCE_TEXTURE_TO_BUFFER && buffer->sealed) {
+        status = resource_sealed_write(buffer, "texture_to_buffer");
+        if (status != DOE_RESOURCE_OK) return resource_encoder_fail(encoder, status);
+    }
     doe_resource_command command = {.kind = DOE_COMMAND_BUFFER_TEXTURE};
     command.value.texture.buffer = buffer;
     command.value.texture.texture = texture;
@@ -316,7 +321,7 @@ static doe_resource_status record_dispatch(doe_resource_encoder *encoder,
         return resource_encoder_fail(encoder, DOE_RESOURCE_DEVICE_MISMATCH);
     bool dynamic;
     doe_resource_status status = resource_shader_bindings_validate(pipeline->layout, groups,
-        group_count, indirect, &dynamic);
+        group_count, indirect, &dynamic, false);
     if (status == DOE_RESOURCE_OK)
         status = resource_binding_minimums_check(pipeline->minimums, pipeline->minimum_count, groups, group_count);
     if (status != DOE_RESOURCE_OK) return resource_encoder_fail(encoder, status);
@@ -333,6 +338,10 @@ static doe_resource_status record_dispatch(doe_resource_encoder *encoder,
         }
     }
     status = resource_encoder_reserve(encoder);
+    if (status == DOE_RESOURCE_OK) {
+        status = resource_shader_bindings_validate(pipeline->layout, groups, group_count, indirect, &dynamic, true);
+        if (status != DOE_RESOURCE_OK) status = resource_encoder_fail(encoder, status);
+    }
     if (status != DOE_RESOURCE_OK) {
         resource_free(&pipeline->base.config, offsets, sizeof(*offsets), _Alignof(doe_resource_dispatch_offsets));
         return status;
@@ -478,7 +487,16 @@ static doe_resource_status submit_buffer(const doe_resource_buffer *buffer)
     return buffer->mapped || buffer->map_pending ? DOE_RESOURCE_STATE : DOE_RESOURCE_OK;
 }
 
-static doe_resource_status validate_submission(const doe_resource_command *command)
+static doe_resource_status submit_write_buffer(const doe_resource_buffer *buffer, const char *path,
+    bool unseal)
+{
+    doe_resource_status status = submit_buffer(buffer);
+    if (status != DOE_RESOURCE_OK) return status;
+    if (unseal && buffer->sealed) return resource_sealed_write(buffer, path);
+    return DOE_RESOURCE_OK;
+}
+
+static doe_resource_status validate_submission(const doe_resource_command *command, bool unseal)
 {
     doe_resource_status status;
     switch (command->kind) {
@@ -488,20 +506,22 @@ static doe_resource_status validate_submission(const doe_resource_command *comma
         return resource_query_available(command->value.timestamp.set) ? DOE_RESOURCE_OK : DOE_RESOURCE_UNAVAILABLE;
     case DOE_COMMAND_RESOLVE_QUERY:
         if (!resource_query_available(command->value.resolve.set)) return DOE_RESOURCE_UNAVAILABLE;
-        return submit_buffer(command->value.resolve.destination);
+        return submit_write_buffer(command->value.resolve.destination, "submit_resolve_query", unseal);
     case DOE_COMMAND_RENDER:
-        return resource_render_record_validate(command->value.render);
+        return resource_render_record_validate(command->value.render, unseal);
     case DOE_COMMAND_COPY_TEXTURE:
         return resource_texture_available(command->value.blit.source.texture) &&
             resource_texture_available(command->value.blit.destination.texture) ? DOE_RESOURCE_OK : DOE_RESOURCE_UNAVAILABLE;
     case DOE_COMMAND_COPY_BUFFER:
         status = submit_buffer(command->value.copy.source);
         if (status != DOE_RESOURCE_OK) return status;
-        return submit_buffer(command->value.copy.destination);
+        return submit_write_buffer(command->value.copy.destination, "submit_copy_destination", unseal);
     case DOE_COMMAND_CLEAR_BUFFER:
-        return submit_buffer(command->value.clear.buffer);
+        return submit_write_buffer(command->value.clear.buffer, "submit_clear", unseal);
     case DOE_COMMAND_BUFFER_TEXTURE:
-        status = submit_buffer(command->value.texture.buffer);
+        status = command->value.texture.direction == DOE_RESOURCE_TEXTURE_TO_BUFFER ?
+            submit_write_buffer(command->value.texture.buffer, "submit_texture_to_buffer", unseal) :
+            submit_buffer(command->value.texture.buffer);
         if (status != DOE_RESOURCE_OK) return status;
         return resource_texture_available(command->value.texture.texture) ? DOE_RESOURCE_OK : DOE_RESOURCE_UNAVAILABLE;
     case DOE_COMMAND_DISPATCH_INDIRECT:
@@ -513,7 +533,7 @@ static doe_resource_status validate_submission(const doe_resource_command *comma
         if (!resource_alive(&command->value.dispatch.pipeline->base)) return DOE_RESOURCE_UNAVAILABLE;
         for (size_t i = 0; i < command->value.dispatch.group_count; i++) {
             if (!command->value.dispatch.groups[i]) continue;
-            status = resource_group_validate(command->value.dispatch.groups[i], true);
+            status = resource_group_validate(command->value.dispatch.groups[i], true, unseal);
             if (status != DOE_RESOURCE_OK) return status;
         }
         return DOE_RESOURCE_OK;
@@ -565,13 +585,16 @@ doe_resource_status doe_resource_commands_settle(doe_resource_commands *commands
 
 static doe_resource_status validate_all(const doe_resource_commands *commands)
 {
-    for (size_t i = 0; i < commands->count; i++) {
-        doe_resource_status status = validate_submission(&commands->commands[i]);
-        if (status != DOE_RESOURCE_OK) return status;
-    }
-    for (size_t i = 0; i < commands->groups.count; i++) {
-        doe_resource_status status = resource_group_validate(commands->groups.items[i], true);
-        if (status != DOE_RESOURCE_OK) return status;
+    for (int pass = 0; pass < 2; pass++) {
+        const bool unseal = pass == 1;
+        for (size_t i = 0; i < commands->count; i++) {
+            doe_resource_status status = validate_submission(&commands->commands[i], unseal);
+            if (status != DOE_RESOURCE_OK) return status;
+        }
+        for (size_t i = 0; i < commands->groups.count; i++) {
+            doe_resource_status status = resource_group_validate(commands->groups.items[i], true, unseal);
+            if (status != DOE_RESOURCE_OK) return status;
+        }
     }
     return DOE_RESOURCE_OK;
 }

@@ -135,7 +135,7 @@ doe_resource_status resource_render_draw_validate(const doe_resource_render_pack
         groups[i] = (doe_resource_dispatch_group){packet->groups[i], packet->offsets.values[i], packet->offsets.counts[i]};
     bool has_dynamic;
     status = resource_shader_bindings_validate(pipeline->layout, groups, pipeline->layout->count,
-        packet->indirect, &has_dynamic);
+        packet->indirect, &has_dynamic, false);
     if (status == DOE_RESOURCE_OK) status = resource_binding_minimums_check(pipeline->desc.minimums,
         pipeline->desc.minimum_count, groups, pipeline->layout->count);
     if (status != DOE_RESOURCE_OK) return status;
@@ -156,7 +156,8 @@ doe_resource_status resource_render_draw_validate(const doe_resource_render_pack
         uint64_t end = ((uint64_t)packet->first + packet->count) * bytes;
         if (!packet->indirect && end > packet->index.size) return DOE_RESOURCE_RANGE;
     }
-    return DOE_RESOURCE_OK;
+    return resource_shader_bindings_validate(pipeline->layout, groups, pipeline->layout->count,
+        packet->indirect, &has_dynamic, true);
 }
 
 void resource_render_clear_bindings(doe_resource_render_packet *state)

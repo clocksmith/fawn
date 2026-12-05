@@ -12,10 +12,12 @@ typedef struct resource_base {
 
 struct doe_resource_shader { resource_base base; };
 
-/* A write reached a buffer. True only when the buffer was sealed and now owns
- * a private writable copy (see doe_resource_set_private_copy); the outcome is
- * reported on stderr so a browser run shows which writes met shared contents. */
-bool resource_sealed_write(const doe_resource_buffer *buffer, const char *path);
+/* A write reached a sealed buffer. Returns DOE_RESOURCE_OK only once the buffer
+ * owns a private writable copy (see doe_resource_set_private_copy); otherwise
+ * leaves it sealed and propagates the status. Reported on stderr so browser
+ * runs show which writes met shared contents. */
+doe_resource_status resource_sealed_write(const doe_resource_buffer *buffer, const char *path);
+bool resource_buffer_can_copy_dst(const doe_resource_buffer *buffer);
 
 struct doe_resource_buffer {
     resource_base base;
@@ -201,7 +203,8 @@ doe_resource_status resource_immediates_update(const doe_resource_config *config
 void resource_pipeline_layout_claim(doe_resource_pipeline_layout *layout);
 doe_resource_status resource_shader_bindings_validate(const doe_resource_pipeline_layout *layout,
     const doe_resource_dispatch_group *groups, size_t group_count,
-    doe_resource_buffer *indirect, bool *has_dynamic_offsets);
+    doe_resource_buffer *indirect, bool *has_dynamic_offsets, bool unseal);
+doe_resource_status resource_uses_unseal_writes(const resource_use *uses, size_t count, const char *path);
 unsigned resource_view_aspects(const doe_resource_view *view);
 doe_resource_status resource_use_conflict(const resource_use *a, const resource_use *b, bool binding_aliases);
 /* Scratch capacity callers keep on the stack; larger groups allocate. */
@@ -227,7 +230,7 @@ doe_resource_status resource_scope_input(const doe_resource_config *config, reso
     doe_resource_buffer *buffer);
 doe_resource_status resource_scope_targets(const doe_resource_config *config, resource_usage_scope *scope,
     const doe_resource_render_targets *targets);
-doe_resource_status resource_scope_validate(const resource_usage_scope *scope, bool submit);
+doe_resource_status resource_scope_validate(const resource_usage_scope *scope, bool submit, bool unseal);
 void resource_scope_release(const doe_resource_config *config, resource_usage_scope *scope);
 doe_resource_status resource_record_dispatch(doe_resource_encoder *encoder,
     doe_resource_pipeline *pipeline, const doe_resource_dispatch_group *groups,
@@ -286,7 +289,7 @@ doe_resource_status resource_render_set_index(const doe_resource_config *config,
 doe_resource_status resource_render_draw_validate(const doe_resource_render_packet *packet,
     void *device, const doe_resource_render_bundle_desc *signature);
 void resource_render_record_release(doe_resource_render_record *record);
-doe_resource_status resource_render_record_validate(const doe_resource_render_record *record);
+doe_resource_status resource_render_record_validate(const doe_resource_render_record *record, bool unseal);
 bool resource_config_valid(const doe_resource_config *config);
 bool resource_alive(const resource_base *base);
 void *resource_allocate(const doe_resource_config *config, size_t size, size_t alignment);
@@ -319,6 +322,6 @@ bool resource_format_aspect(WGPUTextureFormat format, WGPUTextureAspect aspect);
 unsigned resource_format_aspects(WGPUTextureFormat format);
 doe_resource_status resource_format_block(WGPUTextureFormat format, uint32_t *bytes,
     uint32_t *width, uint32_t *height);
-doe_resource_status resource_group_validate(const doe_resource_bind_group *group, bool submit);
+doe_resource_status resource_group_validate(const doe_resource_bind_group *group, bool submit, bool unseal);
 void resource_command_release(doe_resource_command *command);
 #endif

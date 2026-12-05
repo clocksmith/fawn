@@ -77,17 +77,35 @@ async function launch(name, spec = {}) {
   const child = spawn(spec.binary || CHROME, [...(spec.args || ['--headless=new']), '--remote-debugging-port=0', `--user-data-dir=${profile}`,
     '--no-first-run', '--no-default-browser-check', '--disable-background-networking', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...baseEnv, ...(spec.env || {}) } });
   const stderr = [];
-  const endpoint = await new Promise((resolve, reject) => {
-    let buffered = '';
-    const timer = setTimeout(() => reject(new Error('browser did not report a debugging endpoint')), 30000);
-    child.stderr.on('data', (chunk) => {
-      buffered += chunk;
-      stderr.push(String(chunk));
-      const match = buffered.match(/DevTools listening on (ws:\/\/\S+)/);
-      if (match) { clearTimeout(timer); resolve(match[1]); }
+  let browser;
+  try {
+    const endpoint = await new Promise((resolve, reject) => {
+      let buffered = '', settled = false;
+      const done = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        child.off('exit', onExit);
+        fn(value);
+      };
+      const timer = setTimeout(() => done(reject, new Error('browser did not report a debugging endpoint')), 30000);
+      const onExit = (code, signal) => done(reject, new Error(`browser exited before endpoint (${code ?? signal})`));
+      child.once('exit', onExit);
+      child.stderr.on('data', (chunk) => {
+        buffered += chunk;
+        stderr.push(String(chunk));
+        const match = buffered.match(/DevTools listening on (ws:\/\/\S+)/);
+        if (match) done(resolve, match[1]);
+      });
     });
-  });
-  const browser = await chromium.connectOverCDP(endpoint);
+    browser = await chromium.connectOverCDP(endpoint);
+  } catch (error) {
+    await browser?.close().catch(() => {});
+    child.kill('SIGTERM');
+    await sleep(500);
+    fs.rmSync(profile, { recursive: true, force: true });
+    throw error;
+  }
   const version = browser.version();
   const close = async () => { await browser.close().catch(() => {}); child.kill('SIGTERM'); await sleep(500); fs.rmSync(profile, { recursive: true, force: true }); };
   return { browser, context: browser.contexts()[0], pid: child.pid, version, close, stderr: () => stderr.join('') };
@@ -112,21 +130,26 @@ async function arm(name, urlA, urlB, note, ending, spec = {}) {
     // Sample across opening B's tab: a new renderer can move GPU-process memory before any upload.
     let openPeak = 0, openSampling = true;
     const openSampler = (async () => { while (openSampling) { openPeak = Math.max(openPeak, footprintMiB(gpu)); await sleep(25); } })();
-    const pageB = await run.context.newPage();
-    await pageB.goto(urlB);
-    await pageB.waitForFunction(() => window.fixture);
-    await sleep(1500);
-    openSampling = false; await openSampler;
-    result.peakWhileOpeningBMiB = openPeak;
-    // Control: B's tab is open and idle, before it asks for a device or uploads anything.
-    result.afterBOpenedNotLoadedMiB = await settled(gpu);
-    const samples = []; let sampling = true;
-    const sampler = (async () => { while (sampling) { samples.push({ atMs: Date.now(), mib: footprintMiB(gpu) }); await sleep(25); } })();
-    result.loadB = await pageB.evaluate(() => window.fixture.load());
-    const loadEndMs = Date.now();
-    await sleep(1500); // Keep sampling briefly: the spike can land after load() resolves.
-    sampling = false; await sampler;
-    const peak = samples.reduce((best, sample) => (sample.mib > best.mib ? sample : best), samples[0]);
+    try {
+      const pageB = await run.context.newPage();
+      await pageB.goto(urlB);
+      await pageB.waitForFunction(() => window.fixture);
+      await sleep(1500);
+      result.peakWhileOpeningBMiB = openPeak;
+      // Control: B's tab is open and idle, before it asks for a device or uploads anything.
+      result.afterBOpenedNotLoadedMiB = await settled(gpu);
+      const samples = []; let sampling = true;
+      const sampler = (async () => { while (sampling) { samples.push({ atMs: Date.now(), mib: footprintMiB(gpu) }); await sleep(25); } })();
+      let loadEndMs;
+      try {
+        result.loadB = await pageB.evaluate(() => window.fixture.load());
+        loadEndMs = Date.now();
+        await sleep(1500); // Keep sampling briefly: the spike can land after load() resolves.
+      } finally {
+        sampling = false;
+        await sampler.catch(() => {});
+      }
+      const peak = samples.reduce((best, sample) => (sample.mib > best.mib ? sample : best), samples[0]);
     const marks = result.loadB?.marks ?? {};
     const phases = [['deviceOpen', 'opening the device'], ['bufferCreated', 'creating the buffer'], ['hostFilled', 'filling the host copy'],
       ['writeReturned', 'the queue write call'], ['uploadDone', 'waiting for the upload to finish'], ['sessionOpen', 'opening the session']];
@@ -138,6 +161,10 @@ async function arm(name, urlA, urlB, note, ending, spec = {}) {
     result.loadBMs = marks.sessionOpen !== undefined ? Math.round(marks.sessionOpen - marks.start) : null;
     result.afterBMiB = await settled(gpu);
     result.regionsAfterB = regions(gpu);
+    } finally {
+      openSampling = false;
+      await openSampler.catch(() => {});
+    }
 
     if (spec.fawn) {
       // Browser-side only: neither page is told. Counts the native allocations behind
