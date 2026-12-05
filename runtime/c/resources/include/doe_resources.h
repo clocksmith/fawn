@@ -144,19 +144,21 @@ void doe_resource_buffer_release(doe_resource_buffer *buffer);
  * recorded/submission references settle. No implicit GPU wait or completion. */
 void doe_resource_buffer_destroy(doe_resource_buffer *buffer);
 bool doe_resource_buffer_available(const doe_resource_buffer *buffer);
-/* A sealed buffer's contents never change again: sealing drops CopyDst from
- * its usage, so queue writes, copies, clears and texture-to-buffer copies fail
- * their ordinary usage check, and a writable storage binding of it fails usage
- * scope validation. Only an available, unmapped buffer without map or
- * query-resolve usage is sealable. Sealing is permanent and idempotent. */
+/* A sealed buffer's contents are read-only while shared: sealing removes CopyDst
+ * from its usage until a valid write unseals it through doe_resource_set_private_copy.
+ * Without a copy callback (or if copying fails), queue writes, copies, clears,
+ * texture-to-buffer copies, and writable storage bindings fail. Only an available,
+ * unmapped buffer without map or query-resolve usage is sealable. Sealing is
+ * idempotent while shared. */
 bool doe_resource_buffer_sealable(const doe_resource_buffer *buffer);
 doe_resource_status doe_resource_buffer_seal(doe_resource_buffer *buffer);
 bool doe_resource_buffer_sealed(const doe_resource_buffer *buffer);
-/* Process-wide: called when a write reaches a sealed buffer, on the thread that
- * validates the write. True once the buffer's native payload is a private copy
- * of the shared contents; the buffer is then unsealed and CopyDst returns.
- * Without it, or when it fails, the write is a validation error. */
-typedef bool (*doe_resource_private_copy_fn)(doe_resource_buffer *buffer);
+/* Process-wide: called after a write to a sealed buffer passes structural
+ * validation, on the validating thread. Returns DOE_RESOURCE_OK once the
+ * buffer's native payload is a private copy of the shared contents; the buffer
+ * is then unsealed and CopyDst returns. Any other status leaves the buffer
+ * sealed and is returned to the caller. */
+typedef doe_resource_status (*doe_resource_private_copy_fn)(doe_resource_buffer *buffer);
 void doe_resource_set_private_copy(doe_resource_private_copy_fn make_private);
 const doe_resource_buffer_desc *doe_resource_buffer_description(const doe_resource_buffer *buffer);
 void *doe_resource_buffer_native(const doe_resource_buffer *buffer);

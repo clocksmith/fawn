@@ -18,21 +18,23 @@ static bool device_settled(native_device *device)
  * payload's allocation when a pass is encoded, so they follow. Commands
  * already encoded keep reading the shared allocation, whose bytes equal the
  * copy's until the write that caused this runs. */
-static bool private_copy(doe_resource_buffer *buffer)
+static doe_resource_status private_copy(doe_resource_buffer *buffer)
 {
     native_buffer *payload = doe_resource_buffer_native(buffer);
     doe_mtl_buffer *copy = NULL;
     if (!payload || !payload->device || payload->device->backend.kind != WGPUBackendType_Metal ||
-        !payload->handle.metal) return false;
+        !payload->handle.metal) return DOE_RESOURCE_USAGE;
+    const doe_mtl_status mtl = doe_mtl_buffer_private_copy(payload->handle.metal, &copy, NULL);
+    if (mtl != DOE_MTL_OK)
+        return mtl == DOE_MTL_OUT_OF_MEMORY ? DOE_RESOURCE_OUT_OF_MEMORY : DOE_RESOURCE_USAGE;
     /* A shared upload's writer is copied even when it is the only holder, so
      * the time its first write takes does not tell it whether another device
-     * holds the same bytes. */
+     * holds the same bytes; leave the registry only once copying succeeds. */
     if (payload->shared_upload) native_shared_upload_leave(payload);
-    if (doe_mtl_buffer_private_copy(payload->handle.metal, &copy, NULL) != DOE_MTL_OK) return false;
     doe_mtl_buffer *shared = payload->handle.metal;
     payload->handle.metal = copy;
     doe_mtl_buffer_release(shared);
-    return true;
+    return DOE_RESOURCE_OK;
 }
 
 void native_shared_weights_install_private_copy(void)

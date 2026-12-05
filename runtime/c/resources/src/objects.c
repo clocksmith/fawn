@@ -220,25 +220,33 @@ doe_resource_status doe_resource_buffer_seal(doe_resource_buffer *buffer)
     return DOE_RESOURCE_OK;
 }
 
-static doe_resource_private_copy_fn private_copy;
+static _Atomic(doe_resource_private_copy_fn) private_copy;
 
 void doe_resource_set_private_copy(doe_resource_private_copy_fn make_private)
 {
-    private_copy = make_private;
+    atomic_store_explicit(&private_copy, make_private, memory_order_release);
 }
 
-bool resource_sealed_write(const doe_resource_buffer *shared, const char *path)
+bool resource_buffer_can_copy_dst(const doe_resource_buffer *buffer)
 {
-    /* Validation takes buffers as const; un-sharing is the one state change a write may cause. */
+    return buffer && ((buffer->desc.usage & WGPUBufferUsage_CopyDst) != 0 ||
+        (buffer->sealed && buffer->sealed_copy_dst));
+}
+
+doe_resource_status resource_sealed_write(const doe_resource_buffer *shared, const char *path)
+{
+    /* Validation takes buffers as const; un-sharing is the one state change a valid write may cause. */
     doe_resource_buffer *buffer = (doe_resource_buffer *)(uintptr_t)shared;
-    if (!buffer || !buffer->sealed) return false;
-    const bool copied = private_copy && private_copy(buffer);
+    if (!buffer || !buffer->sealed) return DOE_RESOURCE_OK;
+    doe_resource_private_copy_fn fn = atomic_load_explicit(&private_copy, memory_order_acquire);
+    const doe_resource_status status = fn ? fn(buffer) : DOE_RESOURCE_USAGE;
+    const bool copied = status == DOE_RESOURCE_OK;
     fprintf(stderr, "%s: path=%s size=%llu\n", copied ? "doe_shared_buffer_private_copy" : "doe_shared_buffer_write_refused",
         path, (unsigned long long)buffer->desc.size);
-    if (!copied) return false;
+    if (!copied) return status;
     buffer->sealed = false;
     if (buffer->sealed_copy_dst) buffer->desc.usage |= WGPUBufferUsage_CopyDst;
-    return true;
+    return DOE_RESOURCE_OK;
 }
 
 bool doe_resource_buffer_sealed(const doe_resource_buffer *buffer)
@@ -352,9 +360,7 @@ doe_resource_status doe_resource_buffer_copy_validate(const void *device,
         return DOE_RESOURCE_UNAVAILABLE;
     if (source->base.config.device.identity != device || destination->base.config.device.identity != device)
         return DOE_RESOURCE_DEVICE_MISMATCH;
-    if (!(source->desc.usage & WGPUBufferUsage_CopySrc) ||
-        (!(destination->desc.usage & WGPUBufferUsage_CopyDst) &&
-         !(resource_sealed_write(destination, "copy_destination") && (destination->desc.usage & WGPUBufferUsage_CopyDst))))
+    if (!(source->desc.usage & WGPUBufferUsage_CopySrc) || !resource_buffer_can_copy_dst(destination))
         return DOE_RESOURCE_USAGE;
     if (copy->source_offset > source->desc.size || copy->destination_offset > destination->desc.size)
         return DOE_RESOURCE_RANGE;
@@ -366,6 +372,10 @@ doe_resource_status doe_resource_buffer_copy_validate(const void *device,
     if (source == destination && (alias == DOE_RESOURCE_DISTINCT_BUFFERS ||
         (size && copy->source_offset < copy->destination_offset + size &&
         copy->destination_offset < copy->source_offset + size))) return DOE_RESOURCE_ALIAS;
+    if (destination->sealed) {
+        doe_resource_status status = resource_sealed_write(destination, "copy_destination");
+        if (status != DOE_RESOURCE_OK) return status;
+    }
     *resolved_size = size;
     return DOE_RESOURCE_OK;
 }

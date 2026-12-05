@@ -776,14 +776,14 @@ void resource_render_record_release(doe_resource_render_record *record)
     resource_scope_release(record->config, &record->scope);
 }
 
-doe_resource_status resource_render_record_validate(const doe_resource_render_record *record)
+doe_resource_status resource_render_record_validate(const doe_resource_render_record *record, bool unseal)
 {
     if (!record) return DOE_RESOURCE_INVALID_ARGUMENT;
     /* Every setter (including overwritten/unused bindings), indirect input and
      * attachment/resolve destination contributes to the scope transferred to
      * the end record. Structural draw/layout/alias checks ran at construction;
      * only device/resource/map/external/query lifetimes can change afterwards. */
-    doe_resource_status status = resource_scope_validate(&record->scope, true);
+    doe_resource_status status = resource_scope_validate(&record->scope, true, unseal);
     if (status == DOE_RESOURCE_OK && record->packet->last_in_pass &&
         record->packet->targets.occlusion_queries &&
         !resource_query_available(record->packet->targets.occlusion_queries)) return DOE_RESOURCE_UNAVAILABLE;

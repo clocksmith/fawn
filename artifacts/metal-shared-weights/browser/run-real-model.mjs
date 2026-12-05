@@ -139,23 +139,34 @@ async function arm(name) {
   const child = spawn(stock ? process.env.CHROME_BINARY : FAWN_BINARY, [...(process.env.FAWN_HEADLESS === '0' ? [] : ['--headless=new']),
     ...(stock ? [] : [`--use-webgpu-runtime=${runtime}`, `--doe-webgpu-library-path=${FAWN_DOE_LIB}`, '--enable-unsafe-webgpu']), '--enable-logging=stderr', '--remote-debugging-port=0',
     `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--window-size=1280,900', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'], env: childEnv });
-  let stderr = '';
-  const endpoint = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('browser did not report a debugging endpoint')), 30000);
-    child.stderr.on('data', (chunk) => {
-      stderr += chunk;
-      const match = stderr.match(/DevTools listening on (ws:\/\/\S+)/);
-      if (match) { clearTimeout(timer); resolve(match[1]); }
-    });
-  });
-  const browser = await chromium.connectOverCDP(endpoint);
-  const context = browser.contexts()[0];
-  const result = { name, runtime, share, browser: browser.version(), minBytes: MIN_BYTES, events: [], outputs: {}, firstSite: FIRST, siteATemperature: TEMPERATURE };
-  const watch = (label, page) => {
-    page.on('console', (m) => { if (/error|lost|invalid|validation/i.test(m.text())) result.events.push({ label, kind: 'console', text: m.text().slice(0, 300) }); });
-    page.on('pageerror', (e) => result.events.push({ label, kind: 'pageerror', text: String(e).slice(0, 300) }));
-  };
+  let stderr = '', browser;
+  const result = { name, runtime, share, browser: null, minBytes: MIN_BYTES, events: [], outputs: {}, firstSite: FIRST, siteATemperature: TEMPERATURE };
   try {
+    const endpoint = await new Promise((resolve, reject) => {
+      let settled = false;
+      const done = (fn, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        child.off('exit', onExit);
+        fn(value);
+      };
+      const timer = setTimeout(() => done(reject, new Error('browser did not report a debugging endpoint')), 30000);
+      const onExit = (code, signal) => done(reject, new Error(`browser exited before endpoint (${code ?? signal})`));
+      child.once('exit', onExit);
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk;
+        const match = stderr.match(/DevTools listening on (ws:\/\/\S+)/);
+        if (match) done(resolve, match[1]);
+      });
+    });
+    browser = await chromium.connectOverCDP(endpoint);
+    const context = browser.contexts()[0];
+    result.browser = browser.version();
+    const watch = (label, page) => {
+      page.on('console', (m) => { if (/error|lost|invalid|validation/i.test(m.text())) result.events.push({ label, kind: 'console', text: m.text().slice(0, 300) }); });
+      page.on('pageerror', (e) => result.events.push({ label, kind: 'pageerror', text: String(e).slice(0, 300) }));
+    };
     const cdp = await browser.newBrowserCDPSession();
     const ask = async (doShare) => {
       if (stock) return { ok: false, message: 'stock Chrome has no sharing call' };
@@ -189,9 +200,13 @@ async function arm(name) {
     let peak = 0, browserPeak = 0, sampling = true;
     const sampler = (async () => { while (sampling) { peak = Math.max(peak, footprintMiB(gpu)); await sleep(50); } })();
     const browserSampler = (async () => { while (sampling) { browserPeak = Math.max(browserPeak, browserTreeMiB(child.pid)); await sleep(250); } })();
-    await sites[two].load(pages[two]);
-    result.outputs[`${two}1`] = await sites[two].ask(pages[two], PROMPTS[0]);
-    sampling = false; await sampler; await browserSampler;
+    try {
+      await sites[two].load(pages[two]);
+      result.outputs[`${two}1`] = await sites[two].ask(pages[two], PROMPTS[0]);
+    } finally {
+      sampling = false;
+      await Promise.allSettled([sampler, browserSampler]);
+    }
     result.peakDuringBLoadMiB = peak;
     result.browserPeakDuringBLoadMiB = browserPeak;
     log(name, two, 'answered');
@@ -217,12 +232,17 @@ async function arm(name) {
       const growth = (async () => { while (on) { const [a, b] = await Promise.all([lengths.A(pages.A), lengths.B(pages.B)]); timeline.push([Date.now(), a, b]); await sleep(500); } })();
       const started = Date.now();
       const spans = {};
-      const replies = await Promise.all([one, two].map(async (k) => {
-        const reply = await sites[k].ask(pages[k], CONCURRENT_PROMPT).catch((e) => `ERROR ${String(e).slice(0, 200)}`);
-        spans[k] = Date.now() - started;
-        return reply;
-      }));
-      on = false; await during; await growth;
+      let replies;
+      try {
+        replies = await Promise.all([one, two].map(async (k) => {
+          const reply = await sites[k].ask(pages[k], CONCURRENT_PROMPT).catch((e) => `ERROR ${String(e).slice(0, 200)}`);
+          spans[k] = Date.now() - started;
+          return reply;
+        }));
+      } finally {
+        on = false;
+        await Promise.allSettled([during, growth]);
+      }
       let grewA = 0, grewB = 0, grewBoth = 0;
       for (let i = 1; i < timeline.length; i++) {
         const a = timeline[i][1] > timeline[i - 1][1], b = timeline[i][2] > timeline[i - 1][2];
@@ -250,6 +270,10 @@ async function arm(name) {
     result.siteAReplies = Object.keys(result.outputs).filter((k) => k[0] === 'A').sort().map((k) => (result.outputs[k].match(/Copy \| (.*?) \| Prefill:/) || [null, result.outputs[k]])[1]);
   } catch (error) {
     result.error = String(error).slice(0, 400);
+  } finally {
+    await browser?.close().catch(() => {});
+    child.kill('SIGTERM');
+    await sleep(1500);
   }
   result.runtimeAbiMismatchLogged = /runtime_abi_(mismatch|unverifiable)/.test(stderr);
   // Writes that reached a shared read-only buffer, as Doe logged them: a page's valid write turned into an error.
@@ -270,9 +294,6 @@ async function arm(name) {
   result.sharedWritesRefused = refused;
   result.sharedWritesPrivateCopy = copied;
   result.gpuErrorLines = [...new Set(stderr.split('\n').filter((line) => /validation|sealed|device.*lost|GPUValidationError/i.test(line)).map((line) => line.slice(0, 300)))].slice(0, 40);
-  await browser.close().catch(() => {});
-  child.kill('SIGTERM');
-  await sleep(1500);
   return result;
 }
 

@@ -77,6 +77,21 @@ def restrict(parsed, present):
             [c for c in constants if c in present])
 
 
+def _pack_macro(entries_list, max_width=96):
+    """Pack macro items across lines with trailing backslashes to keep files under 999 lines."""
+    if not entries_list:
+        return []
+    lines = []
+    cur = "   "
+    for item in entries_list:
+        if len(cur) > 4 and len(cur) + 1 + len(item) > max_width:
+            lines.append(f"{cur} \\")
+            cur = "   "
+        cur += f" {item}"
+    lines.append(cur)
+    return lines
+
+
 def render(parsed, source_note):
     structs, enums, constants = parsed
     count = sum(1 + len(f) for _, f in structs) + sum(1 + len(v) for _, v in enums) + len(constants)
@@ -89,18 +104,20 @@ def render(parsed, source_note):
              "/* S(type) for a struct, then F(type, field) for each field in declaration order;",
              "   E(type) for an enum, then V(value) for each value; K(name) for each constant. */",
              "#define DOE_WEBGPU_ABI_MANIFEST(S, F, E, V, K) \\"]
+    manifest_items = []
     for name, fields in structs:
-        lines.append(f"    S({name}) \\")
-        lines += [f"    F({name}, {field}) \\" for field in fields]
+        manifest_items.append(f"S({name})")
+        manifest_items += [f"F({name}, {field})" for field in fields]
     for name, values in enums:
-        lines.append(f"    E({name}) \\")
-        lines += [f"    V({value}) \\" for value in values]
-    lines += [f"    K({name}) \\" for name in constants]
+        manifest_items.append(f"E({name})")
+        manifest_items += [f"V({value})" for value in values]
+    manifest_items += [f"K({name})" for name in constants]
+    lines += _pack_macro(manifest_items)
     lines += ["", "", "/* Every value of one enum, in header order, for code that must consider each value",
               "   the header declares (pair with an exhaustive switch so a new value forces a decision). */"]
     for name, values in enums:
         lines.append(f"#define DOE_WEBGPU_VALUES_{name}(V) \\")
-        lines += [f"    V({value}) \\" for value in values]
+        lines += _pack_macro([f"V({value})" for value in values])
         lines.append("")
     lines += ["", "#endif", ""]
     return "\n".join(lines)

@@ -14,3 +14,5 @@ provider_once runtime/c/native/src/provider_pin.c host once guard for the provid
 provider_image runtime/c/native/src/provider_pin.c process-lifetime POSIX dlopen reference or Win32 module PIN keeping worker code mapped
 provider_permanent runtime/c/native/src/provider_pin.c records permanent main-image residency or successful Win32 module PIN
 receipt_sequence runtime/c/native/src/runtime_receipt.c process-wide monotonic runtime receipt line counter (atomic); advanced only while DOE_RUNTIME_RECEIPT names a file
+private_copy runtime/c/resources/src/objects.c process-wide atomic callback that unseals a shared read-only buffer onto a private writable copy
+shared_uploads runtime/c/native/src/shared_uploads_metal.c process-wide mutex-guarded upload sharing registry, hash allowlist, atomic listed count, and counters

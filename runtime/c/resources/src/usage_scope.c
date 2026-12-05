@@ -47,8 +47,6 @@ static doe_resource_status binding_uses(const doe_resource_binding *binding, con
         use.offset = binding->resource.buffer.offset;
         use.size = binding->resource.buffer.size;
         use.usage = entry->buffer_type == WGPUBufferBindingType_Storage ? RESOURCE_STORAGE : RESOURCE_READ;
-        if (use.usage == RESOURCE_STORAGE && use.buffer->sealed &&
-            !resource_sealed_write(use.buffer, "writable_storage_binding")) return DOE_RESOURCE_USAGE;
         break;
     case DOE_BIND_TEXTURE:
     case DOE_BIND_STORAGE_TEXTURE:
@@ -130,9 +128,19 @@ doe_resource_status resource_group_uses(const doe_resource_config *config, const
     return DOE_RESOURCE_OK;
 }
 
+doe_resource_status resource_uses_unseal_writes(const resource_use *uses, size_t count, const char *path)
+{
+    for (size_t i = 0; i < count; i++) {
+        if (!uses[i].buffer || uses[i].usage != RESOURCE_STORAGE || !uses[i].buffer->sealed) continue;
+        doe_resource_status status = resource_sealed_write(uses[i].buffer, path);
+        if (status != DOE_RESOURCE_OK) return status;
+    }
+    return DOE_RESOURCE_OK;
+}
+
 doe_resource_status resource_shader_bindings_validate(const doe_resource_pipeline_layout *layout,
     const doe_resource_dispatch_group *groups, size_t group_count,
-    doe_resource_buffer *indirect, bool *has_dynamic_offsets)
+    doe_resource_buffer *indirect, bool *has_dynamic_offsets, bool unseal)
 {
     if (!layout || !has_dynamic_offsets || (group_count && !groups)) return DOE_RESOURCE_INVALID_ARGUMENT;
     if (group_count != layout->count || group_count > DOE_RESOURCE_MAX_GROUPS) return DOE_RESOURCE_LAYOUT;
@@ -163,6 +171,8 @@ doe_resource_status resource_shader_bindings_validate(const doe_resource_pipelin
             for (size_t k = 0; status == DOE_RESOURCE_OK && k < j; k++)
                 status = resource_use_conflict(&uses[k], &uses[j], true);
     }
+    if (status == DOE_RESOURCE_OK && unseal)
+        status = resource_uses_unseal_writes(uses, count, "writable_storage_binding");
     resource_group_uses_free(config, uses, capacity, stack);
     if (status != DOE_RESOURCE_OK) return status;
     *has_dynamic_offsets = dynamic;

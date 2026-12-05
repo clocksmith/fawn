@@ -9,25 +9,14 @@
 /* S(type) for a struct, then F(type, field) for each field in declaration order;
    E(type) for an enum, then V(value) for each value; K(name) for each constant. */
 #define DOE_WEBGPU_ABI_MANIFEST(S, F, E, V, K) \
-    S(WGPUStringView) \
-    F(WGPUStringView, data) \
-    F(WGPUStringView, length) \
-    S(WGPUChainedStruct) \
-    F(WGPUChainedStruct, next) \
-    F(WGPUChainedStruct, sType) \
-    S(WGPUBufferMapCallbackInfo) \
-    F(WGPUBufferMapCallbackInfo, nextInChain) \
-    F(WGPUBufferMapCallbackInfo, mode) \
-    F(WGPUBufferMapCallbackInfo, callback) \
-    F(WGPUBufferMapCallbackInfo, userdata1) \
-    F(WGPUBufferMapCallbackInfo, userdata2) \
-    S(WGPUCompilationInfoCallbackInfo) \
-    F(WGPUCompilationInfoCallbackInfo, nextInChain) \
-    F(WGPUCompilationInfoCallbackInfo, mode) \
-    F(WGPUCompilationInfoCallbackInfo, callback) \
-    F(WGPUCompilationInfoCallbackInfo, userdata1) \
-    F(WGPUCompilationInfoCallbackInfo, userdata2) \
-    S(WGPUCreateComputePipelineAsyncCallbackInfo) \
+    S(WGPUStringView) F(WGPUStringView, data) F(WGPUStringView, length) S(WGPUChainedStruct) \
+    F(WGPUChainedStruct, next) F(WGPUChainedStruct, sType) S(WGPUBufferMapCallbackInfo) \
+    F(WGPUBufferMapCallbackInfo, nextInChain) F(WGPUBufferMapCallbackInfo, mode) \
+    F(WGPUBufferMapCallbackInfo, callback) F(WGPUBufferMapCallbackInfo, userdata1) \
+    F(WGPUBufferMapCallbackInfo, userdata2) S(WGPUCompilationInfoCallbackInfo) \
+    F(WGPUCompilationInfoCallbackInfo, nextInChain) F(WGPUCompilationInfoCallbackInfo, mode) \
+    F(WGPUCompilationInfoCallbackInfo, callback) F(WGPUCompilationInfoCallbackInfo, userdata1) \
+    F(WGPUCompilationInfoCallbackInfo, userdata2) S(WGPUCreateComputePipelineAsyncCallbackInfo) \
     F(WGPUCreateComputePipelineAsyncCallbackInfo, nextInChain) \
     F(WGPUCreateComputePipelineAsyncCallbackInfo, mode) \
     F(WGPUCreateComputePipelineAsyncCallbackInfo, callback) \
@@ -38,152 +27,74 @@
     F(WGPUCreateRenderPipelineAsyncCallbackInfo, mode) \
     F(WGPUCreateRenderPipelineAsyncCallbackInfo, callback) \
     F(WGPUCreateRenderPipelineAsyncCallbackInfo, userdata1) \
-    F(WGPUCreateRenderPipelineAsyncCallbackInfo, userdata2) \
-    S(WGPUDeviceLostCallbackInfo) \
-    F(WGPUDeviceLostCallbackInfo, nextInChain) \
-    F(WGPUDeviceLostCallbackInfo, mode) \
-    F(WGPUDeviceLostCallbackInfo, callback) \
-    F(WGPUDeviceLostCallbackInfo, userdata1) \
-    F(WGPUDeviceLostCallbackInfo, userdata2) \
-    S(WGPUPopErrorScopeCallbackInfo) \
-    F(WGPUPopErrorScopeCallbackInfo, nextInChain) \
-    F(WGPUPopErrorScopeCallbackInfo, mode) \
-    F(WGPUPopErrorScopeCallbackInfo, callback) \
-    F(WGPUPopErrorScopeCallbackInfo, userdata1) \
-    F(WGPUPopErrorScopeCallbackInfo, userdata2) \
-    S(WGPUQueueWorkDoneCallbackInfo) \
-    F(WGPUQueueWorkDoneCallbackInfo, nextInChain) \
-    F(WGPUQueueWorkDoneCallbackInfo, mode) \
-    F(WGPUQueueWorkDoneCallbackInfo, callback) \
-    F(WGPUQueueWorkDoneCallbackInfo, userdata1) \
-    F(WGPUQueueWorkDoneCallbackInfo, userdata2) \
-    S(WGPURequestAdapterCallbackInfo) \
-    F(WGPURequestAdapterCallbackInfo, nextInChain) \
-    F(WGPURequestAdapterCallbackInfo, mode) \
-    F(WGPURequestAdapterCallbackInfo, callback) \
-    F(WGPURequestAdapterCallbackInfo, userdata1) \
-    F(WGPURequestAdapterCallbackInfo, userdata2) \
-    S(WGPURequestDeviceCallbackInfo) \
-    F(WGPURequestDeviceCallbackInfo, nextInChain) \
-    F(WGPURequestDeviceCallbackInfo, mode) \
-    F(WGPURequestDeviceCallbackInfo, callback) \
-    F(WGPURequestDeviceCallbackInfo, userdata1) \
-    F(WGPURequestDeviceCallbackInfo, userdata2) \
-    S(WGPUUncapturedErrorCallbackInfo) \
-    F(WGPUUncapturedErrorCallbackInfo, nextInChain) \
-    F(WGPUUncapturedErrorCallbackInfo, callback) \
-    F(WGPUUncapturedErrorCallbackInfo, userdata1) \
-    F(WGPUUncapturedErrorCallbackInfo, userdata2) \
-    S(WGPUAdapterInfo) \
-    F(WGPUAdapterInfo, nextInChain) \
-    F(WGPUAdapterInfo, vendor) \
-    F(WGPUAdapterInfo, architecture) \
-    F(WGPUAdapterInfo, device) \
-    F(WGPUAdapterInfo, description) \
-    F(WGPUAdapterInfo, backendType) \
-    F(WGPUAdapterInfo, adapterType) \
-    F(WGPUAdapterInfo, vendorID) \
-    F(WGPUAdapterInfo, deviceID) \
-    F(WGPUAdapterInfo, subgroupMinSize) \
-    F(WGPUAdapterInfo, subgroupMaxSize) \
-    S(WGPUBlendComponent) \
-    F(WGPUBlendComponent, operation) \
-    F(WGPUBlendComponent, srcFactor) \
-    F(WGPUBlendComponent, dstFactor) \
-    S(WGPUBufferBindingLayout) \
-    F(WGPUBufferBindingLayout, nextInChain) \
-    F(WGPUBufferBindingLayout, type) \
-    F(WGPUBufferBindingLayout, hasDynamicOffset) \
-    F(WGPUBufferBindingLayout, minBindingSize) \
-    S(WGPUBufferDescriptor) \
-    F(WGPUBufferDescriptor, nextInChain) \
-    F(WGPUBufferDescriptor, label) \
-    F(WGPUBufferDescriptor, usage) \
-    F(WGPUBufferDescriptor, size) \
-    F(WGPUBufferDescriptor, mappedAtCreation) \
-    S(WGPUColor) \
-    F(WGPUColor, r) \
-    F(WGPUColor, g) \
-    F(WGPUColor, b) \
-    F(WGPUColor, a) \
-    S(WGPUCommandBufferDescriptor) \
-    F(WGPUCommandBufferDescriptor, nextInChain) \
-    F(WGPUCommandBufferDescriptor, label) \
-    S(WGPUCommandEncoderDescriptor) \
-    F(WGPUCommandEncoderDescriptor, nextInChain) \
-    F(WGPUCommandEncoderDescriptor, label) \
-    S(WGPUCompatibilityModeLimits) \
+    F(WGPUCreateRenderPipelineAsyncCallbackInfo, userdata2) S(WGPUDeviceLostCallbackInfo) \
+    F(WGPUDeviceLostCallbackInfo, nextInChain) F(WGPUDeviceLostCallbackInfo, mode) \
+    F(WGPUDeviceLostCallbackInfo, callback) F(WGPUDeviceLostCallbackInfo, userdata1) \
+    F(WGPUDeviceLostCallbackInfo, userdata2) S(WGPUPopErrorScopeCallbackInfo) \
+    F(WGPUPopErrorScopeCallbackInfo, nextInChain) F(WGPUPopErrorScopeCallbackInfo, mode) \
+    F(WGPUPopErrorScopeCallbackInfo, callback) F(WGPUPopErrorScopeCallbackInfo, userdata1) \
+    F(WGPUPopErrorScopeCallbackInfo, userdata2) S(WGPUQueueWorkDoneCallbackInfo) \
+    F(WGPUQueueWorkDoneCallbackInfo, nextInChain) F(WGPUQueueWorkDoneCallbackInfo, mode) \
+    F(WGPUQueueWorkDoneCallbackInfo, callback) F(WGPUQueueWorkDoneCallbackInfo, userdata1) \
+    F(WGPUQueueWorkDoneCallbackInfo, userdata2) S(WGPURequestAdapterCallbackInfo) \
+    F(WGPURequestAdapterCallbackInfo, nextInChain) F(WGPURequestAdapterCallbackInfo, mode) \
+    F(WGPURequestAdapterCallbackInfo, callback) F(WGPURequestAdapterCallbackInfo, userdata1) \
+    F(WGPURequestAdapterCallbackInfo, userdata2) S(WGPURequestDeviceCallbackInfo) \
+    F(WGPURequestDeviceCallbackInfo, nextInChain) F(WGPURequestDeviceCallbackInfo, mode) \
+    F(WGPURequestDeviceCallbackInfo, callback) F(WGPURequestDeviceCallbackInfo, userdata1) \
+    F(WGPURequestDeviceCallbackInfo, userdata2) S(WGPUUncapturedErrorCallbackInfo) \
+    F(WGPUUncapturedErrorCallbackInfo, nextInChain) F(WGPUUncapturedErrorCallbackInfo, callback) \
+    F(WGPUUncapturedErrorCallbackInfo, userdata1) F(WGPUUncapturedErrorCallbackInfo, userdata2) \
+    S(WGPUAdapterInfo) F(WGPUAdapterInfo, nextInChain) F(WGPUAdapterInfo, vendor) \
+    F(WGPUAdapterInfo, architecture) F(WGPUAdapterInfo, device) F(WGPUAdapterInfo, description) \
+    F(WGPUAdapterInfo, backendType) F(WGPUAdapterInfo, adapterType) F(WGPUAdapterInfo, vendorID) \
+    F(WGPUAdapterInfo, deviceID) F(WGPUAdapterInfo, subgroupMinSize) \
+    F(WGPUAdapterInfo, subgroupMaxSize) S(WGPUBlendComponent) F(WGPUBlendComponent, operation) \
+    F(WGPUBlendComponent, srcFactor) F(WGPUBlendComponent, dstFactor) S(WGPUBufferBindingLayout) \
+    F(WGPUBufferBindingLayout, nextInChain) F(WGPUBufferBindingLayout, type) \
+    F(WGPUBufferBindingLayout, hasDynamicOffset) F(WGPUBufferBindingLayout, minBindingSize) \
+    S(WGPUBufferDescriptor) F(WGPUBufferDescriptor, nextInChain) F(WGPUBufferDescriptor, label) \
+    F(WGPUBufferDescriptor, usage) F(WGPUBufferDescriptor, size) \
+    F(WGPUBufferDescriptor, mappedAtCreation) S(WGPUColor) F(WGPUColor, r) F(WGPUColor, g) \
+    F(WGPUColor, b) F(WGPUColor, a) S(WGPUCommandBufferDescriptor) \
+    F(WGPUCommandBufferDescriptor, nextInChain) F(WGPUCommandBufferDescriptor, label) \
+    S(WGPUCommandEncoderDescriptor) F(WGPUCommandEncoderDescriptor, nextInChain) \
+    F(WGPUCommandEncoderDescriptor, label) S(WGPUCompatibilityModeLimits) \
     F(WGPUCompatibilityModeLimits, chain) \
     F(WGPUCompatibilityModeLimits, maxStorageBuffersInVertexStage) \
     F(WGPUCompatibilityModeLimits, maxStorageTexturesInVertexStage) \
     F(WGPUCompatibilityModeLimits, maxStorageBuffersInFragmentStage) \
-    F(WGPUCompatibilityModeLimits, maxStorageTexturesInFragmentStage) \
-    S(WGPUCompilationMessage) \
-    F(WGPUCompilationMessage, nextInChain) \
-    F(WGPUCompilationMessage, message) \
-    F(WGPUCompilationMessage, type) \
-    F(WGPUCompilationMessage, lineNum) \
-    F(WGPUCompilationMessage, linePos) \
-    F(WGPUCompilationMessage, offset) \
-    F(WGPUCompilationMessage, length) \
-    S(WGPUConstantEntry) \
-    F(WGPUConstantEntry, nextInChain) \
-    F(WGPUConstantEntry, key) \
-    F(WGPUConstantEntry, value) \
-    S(WGPUExtent3D) \
-    F(WGPUExtent3D, width) \
-    F(WGPUExtent3D, height) \
-    F(WGPUExtent3D, depthOrArrayLayers) \
-    S(WGPUExternalTextureBindingEntry) \
-    F(WGPUExternalTextureBindingEntry, chain) \
-    F(WGPUExternalTextureBindingEntry, externalTexture) \
-    S(WGPUExternalTextureBindingLayout) \
-    F(WGPUExternalTextureBindingLayout, chain) \
-    S(WGPUFuture) \
-    F(WGPUFuture, id) \
-    S(WGPUInstanceLimits) \
-    F(WGPUInstanceLimits, nextInChain) \
-    F(WGPUInstanceLimits, timedWaitAnyMaxCount) \
-    S(WGPUMultisampleState) \
-    F(WGPUMultisampleState, nextInChain) \
-    F(WGPUMultisampleState, count) \
-    F(WGPUMultisampleState, mask) \
-    F(WGPUMultisampleState, alphaToCoverageEnabled) \
-    S(WGPUOrigin3D) \
-    F(WGPUOrigin3D, x) \
-    F(WGPUOrigin3D, y) \
-    F(WGPUOrigin3D, z) \
-    S(WGPUPassTimestampWrites) \
-    F(WGPUPassTimestampWrites, nextInChain) \
-    F(WGPUPassTimestampWrites, querySet) \
-    F(WGPUPassTimestampWrites, beginningOfPassWriteIndex) \
-    F(WGPUPassTimestampWrites, endOfPassWriteIndex) \
-    S(WGPUPipelineLayoutDescriptor) \
-    F(WGPUPipelineLayoutDescriptor, nextInChain) \
-    F(WGPUPipelineLayoutDescriptor, label) \
+    F(WGPUCompatibilityModeLimits, maxStorageTexturesInFragmentStage) S(WGPUCompilationMessage) \
+    F(WGPUCompilationMessage, nextInChain) F(WGPUCompilationMessage, message) \
+    F(WGPUCompilationMessage, type) F(WGPUCompilationMessage, lineNum) \
+    F(WGPUCompilationMessage, linePos) F(WGPUCompilationMessage, offset) \
+    F(WGPUCompilationMessage, length) S(WGPUConstantEntry) F(WGPUConstantEntry, nextInChain) \
+    F(WGPUConstantEntry, key) F(WGPUConstantEntry, value) S(WGPUExtent3D) F(WGPUExtent3D, width) \
+    F(WGPUExtent3D, height) F(WGPUExtent3D, depthOrArrayLayers) \
+    S(WGPUExternalTextureBindingEntry) F(WGPUExternalTextureBindingEntry, chain) \
+    F(WGPUExternalTextureBindingEntry, externalTexture) S(WGPUExternalTextureBindingLayout) \
+    F(WGPUExternalTextureBindingLayout, chain) S(WGPUFuture) F(WGPUFuture, id) \
+    S(WGPUInstanceLimits) F(WGPUInstanceLimits, nextInChain) \
+    F(WGPUInstanceLimits, timedWaitAnyMaxCount) S(WGPUMultisampleState) \
+    F(WGPUMultisampleState, nextInChain) F(WGPUMultisampleState, count) \
+    F(WGPUMultisampleState, mask) F(WGPUMultisampleState, alphaToCoverageEnabled) \
+    S(WGPUOrigin3D) F(WGPUOrigin3D, x) F(WGPUOrigin3D, y) F(WGPUOrigin3D, z) \
+    S(WGPUPassTimestampWrites) F(WGPUPassTimestampWrites, nextInChain) \
+    F(WGPUPassTimestampWrites, querySet) F(WGPUPassTimestampWrites, beginningOfPassWriteIndex) \
+    F(WGPUPassTimestampWrites, endOfPassWriteIndex) S(WGPUPipelineLayoutDescriptor) \
+    F(WGPUPipelineLayoutDescriptor, nextInChain) F(WGPUPipelineLayoutDescriptor, label) \
     F(WGPUPipelineLayoutDescriptor, bindGroupLayoutCount) \
     F(WGPUPipelineLayoutDescriptor, bindGroupLayouts) \
-    F(WGPUPipelineLayoutDescriptor, immediateSize) \
-    S(WGPUPrimitiveState) \
-    F(WGPUPrimitiveState, nextInChain) \
-    F(WGPUPrimitiveState, topology) \
-    F(WGPUPrimitiveState, stripIndexFormat) \
-    F(WGPUPrimitiveState, frontFace) \
-    F(WGPUPrimitiveState, cullMode) \
-    F(WGPUPrimitiveState, unclippedDepth) \
-    S(WGPUQuerySetDescriptor) \
-    F(WGPUQuerySetDescriptor, nextInChain) \
-    F(WGPUQuerySetDescriptor, label) \
-    F(WGPUQuerySetDescriptor, type) \
-    F(WGPUQuerySetDescriptor, count) \
-    S(WGPUQueueDescriptor) \
-    F(WGPUQueueDescriptor, nextInChain) \
-    F(WGPUQueueDescriptor, label) \
-    S(WGPURenderBundleDescriptor) \
-    F(WGPURenderBundleDescriptor, nextInChain) \
-    F(WGPURenderBundleDescriptor, label) \
-    S(WGPURenderBundleEncoderDescriptor) \
-    F(WGPURenderBundleEncoderDescriptor, nextInChain) \
+    F(WGPUPipelineLayoutDescriptor, immediateSize) S(WGPUPrimitiveState) \
+    F(WGPUPrimitiveState, nextInChain) F(WGPUPrimitiveState, topology) \
+    F(WGPUPrimitiveState, stripIndexFormat) F(WGPUPrimitiveState, frontFace) \
+    F(WGPUPrimitiveState, cullMode) F(WGPUPrimitiveState, unclippedDepth) \
+    S(WGPUQuerySetDescriptor) F(WGPUQuerySetDescriptor, nextInChain) \
+    F(WGPUQuerySetDescriptor, label) F(WGPUQuerySetDescriptor, type) \
+    F(WGPUQuerySetDescriptor, count) S(WGPUQueueDescriptor) F(WGPUQueueDescriptor, nextInChain) \
+    F(WGPUQueueDescriptor, label) S(WGPURenderBundleDescriptor) \
+    F(WGPURenderBundleDescriptor, nextInChain) F(WGPURenderBundleDescriptor, label) \
+    S(WGPURenderBundleEncoderDescriptor) F(WGPURenderBundleEncoderDescriptor, nextInChain) \
     F(WGPURenderBundleEncoderDescriptor, label) \
     F(WGPURenderBundleEncoderDescriptor, colorFormatCount) \
     F(WGPURenderBundleEncoderDescriptor, colorFormats) \
@@ -191,8 +102,7 @@
     F(WGPURenderBundleEncoderDescriptor, sampleCount) \
     F(WGPURenderBundleEncoderDescriptor, depthReadOnly) \
     F(WGPURenderBundleEncoderDescriptor, stencilReadOnly) \
-    S(WGPURenderPassDepthStencilAttachment) \
-    F(WGPURenderPassDepthStencilAttachment, nextInChain) \
+    S(WGPURenderPassDepthStencilAttachment) F(WGPURenderPassDepthStencilAttachment, nextInChain) \
     F(WGPURenderPassDepthStencilAttachment, view) \
     F(WGPURenderPassDepthStencilAttachment, depthLoadOp) \
     F(WGPURenderPassDepthStencilAttachment, depthStoreOp) \
@@ -201,793 +111,358 @@
     F(WGPURenderPassDepthStencilAttachment, stencilLoadOp) \
     F(WGPURenderPassDepthStencilAttachment, stencilStoreOp) \
     F(WGPURenderPassDepthStencilAttachment, stencilClearValue) \
-    F(WGPURenderPassDepthStencilAttachment, stencilReadOnly) \
-    S(WGPURenderPassMaxDrawCount) \
-    F(WGPURenderPassMaxDrawCount, chain) \
-    F(WGPURenderPassMaxDrawCount, maxDrawCount) \
-    S(WGPURequestAdapterWebXROptions) \
-    F(WGPURequestAdapterWebXROptions, chain) \
-    F(WGPURequestAdapterWebXROptions, xrCompatible) \
-    S(WGPUSamplerBindingLayout) \
-    F(WGPUSamplerBindingLayout, nextInChain) \
-    F(WGPUSamplerBindingLayout, type) \
-    S(WGPUSamplerDescriptor) \
-    F(WGPUSamplerDescriptor, nextInChain) \
-    F(WGPUSamplerDescriptor, label) \
-    F(WGPUSamplerDescriptor, addressModeU) \
-    F(WGPUSamplerDescriptor, addressModeV) \
-    F(WGPUSamplerDescriptor, addressModeW) \
-    F(WGPUSamplerDescriptor, magFilter) \
-    F(WGPUSamplerDescriptor, minFilter) \
-    F(WGPUSamplerDescriptor, mipmapFilter) \
-    F(WGPUSamplerDescriptor, lodMinClamp) \
-    F(WGPUSamplerDescriptor, lodMaxClamp) \
-    F(WGPUSamplerDescriptor, compare) \
-    F(WGPUSamplerDescriptor, maxAnisotropy) \
-    S(WGPUShaderSourceSPIRV) \
-    F(WGPUShaderSourceSPIRV, chain) \
-    F(WGPUShaderSourceSPIRV, codeSize) \
-    F(WGPUShaderSourceSPIRV, code) \
-    S(WGPUShaderSourceWGSL) \
-    F(WGPUShaderSourceWGSL, chain) \
-    F(WGPUShaderSourceWGSL, code) \
-    S(WGPUStencilFaceState) \
-    F(WGPUStencilFaceState, compare) \
-    F(WGPUStencilFaceState, failOp) \
-    F(WGPUStencilFaceState, depthFailOp) \
-    F(WGPUStencilFaceState, passOp) \
-    S(WGPUStorageTextureBindingLayout) \
-    F(WGPUStorageTextureBindingLayout, nextInChain) \
-    F(WGPUStorageTextureBindingLayout, access) \
-    F(WGPUStorageTextureBindingLayout, format) \
-    F(WGPUStorageTextureBindingLayout, viewDimension) \
-    S(WGPUSupportedFeatures) \
-    F(WGPUSupportedFeatures, featureCount) \
-    F(WGPUSupportedFeatures, features) \
-    S(WGPUSupportedInstanceFeatures) \
-    F(WGPUSupportedInstanceFeatures, featureCount) \
-    F(WGPUSupportedInstanceFeatures, features) \
-    S(WGPUSupportedWGSLLanguageFeatures) \
-    F(WGPUSupportedWGSLLanguageFeatures, featureCount) \
-    F(WGPUSupportedWGSLLanguageFeatures, features) \
-    S(WGPUSurfaceCapabilities) \
-    F(WGPUSurfaceCapabilities, nextInChain) \
-    F(WGPUSurfaceCapabilities, usages) \
-    F(WGPUSurfaceCapabilities, formatCount) \
-    F(WGPUSurfaceCapabilities, formats) \
-    F(WGPUSurfaceCapabilities, presentModeCount) \
-    F(WGPUSurfaceCapabilities, presentModes) \
-    F(WGPUSurfaceCapabilities, alphaModeCount) \
-    F(WGPUSurfaceCapabilities, alphaModes) \
-    S(WGPUSurfaceColorManagement) \
-    F(WGPUSurfaceColorManagement, chain) \
-    F(WGPUSurfaceColorManagement, colorSpace) \
-    F(WGPUSurfaceColorManagement, toneMappingMode) \
-    S(WGPUSurfaceConfiguration) \
-    F(WGPUSurfaceConfiguration, nextInChain) \
-    F(WGPUSurfaceConfiguration, device) \
-    F(WGPUSurfaceConfiguration, format) \
-    F(WGPUSurfaceConfiguration, usage) \
-    F(WGPUSurfaceConfiguration, width) \
-    F(WGPUSurfaceConfiguration, height) \
-    F(WGPUSurfaceConfiguration, viewFormatCount) \
-    F(WGPUSurfaceConfiguration, viewFormats) \
-    F(WGPUSurfaceConfiguration, alphaMode) \
-    F(WGPUSurfaceConfiguration, presentMode) \
-    S(WGPUSurfaceSourceAndroidNativeWindow) \
+    F(WGPURenderPassDepthStencilAttachment, stencilReadOnly) S(WGPURenderPassMaxDrawCount) \
+    F(WGPURenderPassMaxDrawCount, chain) F(WGPURenderPassMaxDrawCount, maxDrawCount) \
+    S(WGPURequestAdapterWebXROptions) F(WGPURequestAdapterWebXROptions, chain) \
+    F(WGPURequestAdapterWebXROptions, xrCompatible) S(WGPUSamplerBindingLayout) \
+    F(WGPUSamplerBindingLayout, nextInChain) F(WGPUSamplerBindingLayout, type) \
+    S(WGPUSamplerDescriptor) F(WGPUSamplerDescriptor, nextInChain) \
+    F(WGPUSamplerDescriptor, label) F(WGPUSamplerDescriptor, addressModeU) \
+    F(WGPUSamplerDescriptor, addressModeV) F(WGPUSamplerDescriptor, addressModeW) \
+    F(WGPUSamplerDescriptor, magFilter) F(WGPUSamplerDescriptor, minFilter) \
+    F(WGPUSamplerDescriptor, mipmapFilter) F(WGPUSamplerDescriptor, lodMinClamp) \
+    F(WGPUSamplerDescriptor, lodMaxClamp) F(WGPUSamplerDescriptor, compare) \
+    F(WGPUSamplerDescriptor, maxAnisotropy) S(WGPUShaderSourceSPIRV) \
+    F(WGPUShaderSourceSPIRV, chain) F(WGPUShaderSourceSPIRV, codeSize) \
+    F(WGPUShaderSourceSPIRV, code) S(WGPUShaderSourceWGSL) F(WGPUShaderSourceWGSL, chain) \
+    F(WGPUShaderSourceWGSL, code) S(WGPUStencilFaceState) F(WGPUStencilFaceState, compare) \
+    F(WGPUStencilFaceState, failOp) F(WGPUStencilFaceState, depthFailOp) \
+    F(WGPUStencilFaceState, passOp) S(WGPUStorageTextureBindingLayout) \
+    F(WGPUStorageTextureBindingLayout, nextInChain) F(WGPUStorageTextureBindingLayout, access) \
+    F(WGPUStorageTextureBindingLayout, format) F(WGPUStorageTextureBindingLayout, viewDimension) \
+    S(WGPUSupportedFeatures) F(WGPUSupportedFeatures, featureCount) \
+    F(WGPUSupportedFeatures, features) S(WGPUSupportedInstanceFeatures) \
+    F(WGPUSupportedInstanceFeatures, featureCount) F(WGPUSupportedInstanceFeatures, features) \
+    S(WGPUSupportedWGSLLanguageFeatures) F(WGPUSupportedWGSLLanguageFeatures, featureCount) \
+    F(WGPUSupportedWGSLLanguageFeatures, features) S(WGPUSurfaceCapabilities) \
+    F(WGPUSurfaceCapabilities, nextInChain) F(WGPUSurfaceCapabilities, usages) \
+    F(WGPUSurfaceCapabilities, formatCount) F(WGPUSurfaceCapabilities, formats) \
+    F(WGPUSurfaceCapabilities, presentModeCount) F(WGPUSurfaceCapabilities, presentModes) \
+    F(WGPUSurfaceCapabilities, alphaModeCount) F(WGPUSurfaceCapabilities, alphaModes) \
+    S(WGPUSurfaceColorManagement) F(WGPUSurfaceColorManagement, chain) \
+    F(WGPUSurfaceColorManagement, colorSpace) F(WGPUSurfaceColorManagement, toneMappingMode) \
+    S(WGPUSurfaceConfiguration) F(WGPUSurfaceConfiguration, nextInChain) \
+    F(WGPUSurfaceConfiguration, device) F(WGPUSurfaceConfiguration, format) \
+    F(WGPUSurfaceConfiguration, usage) F(WGPUSurfaceConfiguration, width) \
+    F(WGPUSurfaceConfiguration, height) F(WGPUSurfaceConfiguration, viewFormatCount) \
+    F(WGPUSurfaceConfiguration, viewFormats) F(WGPUSurfaceConfiguration, alphaMode) \
+    F(WGPUSurfaceConfiguration, presentMode) S(WGPUSurfaceSourceAndroidNativeWindow) \
     F(WGPUSurfaceSourceAndroidNativeWindow, chain) \
-    F(WGPUSurfaceSourceAndroidNativeWindow, window) \
-    S(WGPUSurfaceSourceMetalLayer) \
-    F(WGPUSurfaceSourceMetalLayer, chain) \
-    F(WGPUSurfaceSourceMetalLayer, layer) \
-    S(WGPUSurfaceSourceWaylandSurface) \
-    F(WGPUSurfaceSourceWaylandSurface, chain) \
-    F(WGPUSurfaceSourceWaylandSurface, display) \
-    F(WGPUSurfaceSourceWaylandSurface, surface) \
-    S(WGPUSurfaceSourceWindowsHWND) \
-    F(WGPUSurfaceSourceWindowsHWND, chain) \
-    F(WGPUSurfaceSourceWindowsHWND, hinstance) \
-    F(WGPUSurfaceSourceWindowsHWND, hwnd) \
-    S(WGPUSurfaceSourceXCBWindow) \
-    F(WGPUSurfaceSourceXCBWindow, chain) \
-    F(WGPUSurfaceSourceXCBWindow, connection) \
-    F(WGPUSurfaceSourceXCBWindow, window) \
-    S(WGPUSurfaceSourceXlibWindow) \
-    F(WGPUSurfaceSourceXlibWindow, chain) \
-    F(WGPUSurfaceSourceXlibWindow, display) \
-    F(WGPUSurfaceSourceXlibWindow, window) \
-    S(WGPUSurfaceTexture) \
-    F(WGPUSurfaceTexture, nextInChain) \
-    F(WGPUSurfaceTexture, texture) \
-    F(WGPUSurfaceTexture, status) \
-    S(WGPUTexelCopyBufferLayout) \
-    F(WGPUTexelCopyBufferLayout, offset) \
-    F(WGPUTexelCopyBufferLayout, bytesPerRow) \
-    F(WGPUTexelCopyBufferLayout, rowsPerImage) \
-    S(WGPUTextureBindingLayout) \
-    F(WGPUTextureBindingLayout, nextInChain) \
-    F(WGPUTextureBindingLayout, sampleType) \
-    F(WGPUTextureBindingLayout, viewDimension) \
-    F(WGPUTextureBindingLayout, multisampled) \
-    S(WGPUTextureBindingViewDimension) \
-    F(WGPUTextureBindingViewDimension, chain) \
+    F(WGPUSurfaceSourceAndroidNativeWindow, window) S(WGPUSurfaceSourceMetalLayer) \
+    F(WGPUSurfaceSourceMetalLayer, chain) F(WGPUSurfaceSourceMetalLayer, layer) \
+    S(WGPUSurfaceSourceWaylandSurface) F(WGPUSurfaceSourceWaylandSurface, chain) \
+    F(WGPUSurfaceSourceWaylandSurface, display) F(WGPUSurfaceSourceWaylandSurface, surface) \
+    S(WGPUSurfaceSourceWindowsHWND) F(WGPUSurfaceSourceWindowsHWND, chain) \
+    F(WGPUSurfaceSourceWindowsHWND, hinstance) F(WGPUSurfaceSourceWindowsHWND, hwnd) \
+    S(WGPUSurfaceSourceXCBWindow) F(WGPUSurfaceSourceXCBWindow, chain) \
+    F(WGPUSurfaceSourceXCBWindow, connection) F(WGPUSurfaceSourceXCBWindow, window) \
+    S(WGPUSurfaceSourceXlibWindow) F(WGPUSurfaceSourceXlibWindow, chain) \
+    F(WGPUSurfaceSourceXlibWindow, display) F(WGPUSurfaceSourceXlibWindow, window) \
+    S(WGPUSurfaceTexture) F(WGPUSurfaceTexture, nextInChain) F(WGPUSurfaceTexture, texture) \
+    F(WGPUSurfaceTexture, status) S(WGPUTexelCopyBufferLayout) \
+    F(WGPUTexelCopyBufferLayout, offset) F(WGPUTexelCopyBufferLayout, bytesPerRow) \
+    F(WGPUTexelCopyBufferLayout, rowsPerImage) S(WGPUTextureBindingLayout) \
+    F(WGPUTextureBindingLayout, nextInChain) F(WGPUTextureBindingLayout, sampleType) \
+    F(WGPUTextureBindingLayout, viewDimension) F(WGPUTextureBindingLayout, multisampled) \
+    S(WGPUTextureBindingViewDimension) F(WGPUTextureBindingViewDimension, chain) \
     F(WGPUTextureBindingViewDimension, textureBindingViewDimension) \
-    S(WGPUTextureComponentSwizzle) \
-    F(WGPUTextureComponentSwizzle, r) \
-    F(WGPUTextureComponentSwizzle, g) \
-    F(WGPUTextureComponentSwizzle, b) \
-    F(WGPUTextureComponentSwizzle, a) \
-    S(WGPUVertexAttribute) \
-    F(WGPUVertexAttribute, nextInChain) \
-    F(WGPUVertexAttribute, format) \
-    F(WGPUVertexAttribute, offset) \
-    F(WGPUVertexAttribute, shaderLocation) \
-    S(WGPUBindGroupEntry) \
-    F(WGPUBindGroupEntry, nextInChain) \
-    F(WGPUBindGroupEntry, binding) \
-    F(WGPUBindGroupEntry, buffer) \
-    F(WGPUBindGroupEntry, offset) \
-    F(WGPUBindGroupEntry, size) \
-    F(WGPUBindGroupEntry, sampler) \
-    F(WGPUBindGroupEntry, textureView) \
-    S(WGPUBindGroupLayoutEntry) \
-    F(WGPUBindGroupLayoutEntry, nextInChain) \
-    F(WGPUBindGroupLayoutEntry, binding) \
-    F(WGPUBindGroupLayoutEntry, visibility) \
-    F(WGPUBindGroupLayoutEntry, bindingArraySize) \
-    F(WGPUBindGroupLayoutEntry, buffer) \
-    F(WGPUBindGroupLayoutEntry, sampler) \
-    F(WGPUBindGroupLayoutEntry, texture) \
-    F(WGPUBindGroupLayoutEntry, storageTexture) \
-    S(WGPUBlendState) \
-    F(WGPUBlendState, color) \
-    F(WGPUBlendState, alpha) \
-    S(WGPUCompilationInfo) \
-    F(WGPUCompilationInfo, nextInChain) \
-    F(WGPUCompilationInfo, messageCount) \
-    F(WGPUCompilationInfo, messages) \
-    S(WGPUComputePassDescriptor) \
-    F(WGPUComputePassDescriptor, nextInChain) \
-    F(WGPUComputePassDescriptor, label) \
-    F(WGPUComputePassDescriptor, timestampWrites) \
-    S(WGPUComputeState) \
-    F(WGPUComputeState, nextInChain) \
-    F(WGPUComputeState, module) \
-    F(WGPUComputeState, entryPoint) \
-    F(WGPUComputeState, constantCount) \
-    F(WGPUComputeState, constants) \
-    S(WGPUDepthStencilState) \
-    F(WGPUDepthStencilState, nextInChain) \
-    F(WGPUDepthStencilState, format) \
-    F(WGPUDepthStencilState, depthWriteEnabled) \
-    F(WGPUDepthStencilState, depthCompare) \
-    F(WGPUDepthStencilState, stencilFront) \
-    F(WGPUDepthStencilState, stencilBack) \
-    F(WGPUDepthStencilState, stencilReadMask) \
-    F(WGPUDepthStencilState, stencilWriteMask) \
-    F(WGPUDepthStencilState, depthBias) \
-    F(WGPUDepthStencilState, depthBiasSlopeScale) \
-    F(WGPUDepthStencilState, depthBiasClamp) \
-    S(WGPUFutureWaitInfo) \
-    F(WGPUFutureWaitInfo, future) \
-    F(WGPUFutureWaitInfo, completed) \
-    S(WGPUInstanceDescriptor) \
-    F(WGPUInstanceDescriptor, nextInChain) \
-    F(WGPUInstanceDescriptor, requiredFeatureCount) \
-    F(WGPUInstanceDescriptor, requiredFeatures) \
-    F(WGPUInstanceDescriptor, requiredLimits) \
-    S(WGPULimits) \
-    F(WGPULimits, nextInChain) \
-    F(WGPULimits, maxTextureDimension1D) \
-    F(WGPULimits, maxTextureDimension2D) \
-    F(WGPULimits, maxTextureDimension3D) \
-    F(WGPULimits, maxTextureArrayLayers) \
-    F(WGPULimits, maxBindGroups) \
-    F(WGPULimits, maxBindGroupsPlusVertexBuffers) \
-    F(WGPULimits, maxBindingsPerBindGroup) \
+    S(WGPUTextureComponentSwizzle) F(WGPUTextureComponentSwizzle, r) \
+    F(WGPUTextureComponentSwizzle, g) F(WGPUTextureComponentSwizzle, b) \
+    F(WGPUTextureComponentSwizzle, a) S(WGPUVertexAttribute) F(WGPUVertexAttribute, nextInChain) \
+    F(WGPUVertexAttribute, format) F(WGPUVertexAttribute, offset) \
+    F(WGPUVertexAttribute, shaderLocation) S(WGPUBindGroupEntry) \
+    F(WGPUBindGroupEntry, nextInChain) F(WGPUBindGroupEntry, binding) \
+    F(WGPUBindGroupEntry, buffer) F(WGPUBindGroupEntry, offset) F(WGPUBindGroupEntry, size) \
+    F(WGPUBindGroupEntry, sampler) F(WGPUBindGroupEntry, textureView) \
+    S(WGPUBindGroupLayoutEntry) F(WGPUBindGroupLayoutEntry, nextInChain) \
+    F(WGPUBindGroupLayoutEntry, binding) F(WGPUBindGroupLayoutEntry, visibility) \
+    F(WGPUBindGroupLayoutEntry, bindingArraySize) F(WGPUBindGroupLayoutEntry, buffer) \
+    F(WGPUBindGroupLayoutEntry, sampler) F(WGPUBindGroupLayoutEntry, texture) \
+    F(WGPUBindGroupLayoutEntry, storageTexture) S(WGPUBlendState) F(WGPUBlendState, color) \
+    F(WGPUBlendState, alpha) S(WGPUCompilationInfo) F(WGPUCompilationInfo, nextInChain) \
+    F(WGPUCompilationInfo, messageCount) F(WGPUCompilationInfo, messages) \
+    S(WGPUComputePassDescriptor) F(WGPUComputePassDescriptor, nextInChain) \
+    F(WGPUComputePassDescriptor, label) F(WGPUComputePassDescriptor, timestampWrites) \
+    S(WGPUComputeState) F(WGPUComputeState, nextInChain) F(WGPUComputeState, module) \
+    F(WGPUComputeState, entryPoint) F(WGPUComputeState, constantCount) \
+    F(WGPUComputeState, constants) S(WGPUDepthStencilState) \
+    F(WGPUDepthStencilState, nextInChain) F(WGPUDepthStencilState, format) \
+    F(WGPUDepthStencilState, depthWriteEnabled) F(WGPUDepthStencilState, depthCompare) \
+    F(WGPUDepthStencilState, stencilFront) F(WGPUDepthStencilState, stencilBack) \
+    F(WGPUDepthStencilState, stencilReadMask) F(WGPUDepthStencilState, stencilWriteMask) \
+    F(WGPUDepthStencilState, depthBias) F(WGPUDepthStencilState, depthBiasSlopeScale) \
+    F(WGPUDepthStencilState, depthBiasClamp) S(WGPUFutureWaitInfo) F(WGPUFutureWaitInfo, future) \
+    F(WGPUFutureWaitInfo, completed) S(WGPUInstanceDescriptor) \
+    F(WGPUInstanceDescriptor, nextInChain) F(WGPUInstanceDescriptor, requiredFeatureCount) \
+    F(WGPUInstanceDescriptor, requiredFeatures) F(WGPUInstanceDescriptor, requiredLimits) \
+    S(WGPULimits) F(WGPULimits, nextInChain) F(WGPULimits, maxTextureDimension1D) \
+    F(WGPULimits, maxTextureDimension2D) F(WGPULimits, maxTextureDimension3D) \
+    F(WGPULimits, maxTextureArrayLayers) F(WGPULimits, maxBindGroups) \
+    F(WGPULimits, maxBindGroupsPlusVertexBuffers) F(WGPULimits, maxBindingsPerBindGroup) \
     F(WGPULimits, maxDynamicUniformBuffersPerPipelineLayout) \
     F(WGPULimits, maxDynamicStorageBuffersPerPipelineLayout) \
-    F(WGPULimits, maxSampledTexturesPerShaderStage) \
-    F(WGPULimits, maxSamplersPerShaderStage) \
+    F(WGPULimits, maxSampledTexturesPerShaderStage) F(WGPULimits, maxSamplersPerShaderStage) \
     F(WGPULimits, maxStorageBuffersPerShaderStage) \
     F(WGPULimits, maxStorageTexturesPerShaderStage) \
-    F(WGPULimits, maxUniformBuffersPerShaderStage) \
-    F(WGPULimits, maxUniformBufferBindingSize) \
-    F(WGPULimits, maxStorageBufferBindingSize) \
-    F(WGPULimits, minUniformBufferOffsetAlignment) \
-    F(WGPULimits, minStorageBufferOffsetAlignment) \
-    F(WGPULimits, maxVertexBuffers) \
-    F(WGPULimits, maxBufferSize) \
-    F(WGPULimits, maxVertexAttributes) \
-    F(WGPULimits, maxVertexBufferArrayStride) \
-    F(WGPULimits, maxInterStageShaderVariables) \
-    F(WGPULimits, maxColorAttachments) \
-    F(WGPULimits, maxColorAttachmentBytesPerSample) \
+    F(WGPULimits, maxUniformBuffersPerShaderStage) F(WGPULimits, maxUniformBufferBindingSize) \
+    F(WGPULimits, maxStorageBufferBindingSize) F(WGPULimits, minUniformBufferOffsetAlignment) \
+    F(WGPULimits, minStorageBufferOffsetAlignment) F(WGPULimits, maxVertexBuffers) \
+    F(WGPULimits, maxBufferSize) F(WGPULimits, maxVertexAttributes) \
+    F(WGPULimits, maxVertexBufferArrayStride) F(WGPULimits, maxInterStageShaderVariables) \
+    F(WGPULimits, maxColorAttachments) F(WGPULimits, maxColorAttachmentBytesPerSample) \
     F(WGPULimits, maxComputeWorkgroupStorageSize) \
-    F(WGPULimits, maxComputeInvocationsPerWorkgroup) \
-    F(WGPULimits, maxComputeWorkgroupSizeX) \
-    F(WGPULimits, maxComputeWorkgroupSizeY) \
-    F(WGPULimits, maxComputeWorkgroupSizeZ) \
-    F(WGPULimits, maxComputeWorkgroupsPerDimension) \
-    F(WGPULimits, maxImmediateSize) \
-    S(WGPURenderPassColorAttachment) \
-    F(WGPURenderPassColorAttachment, nextInChain) \
-    F(WGPURenderPassColorAttachment, view) \
-    F(WGPURenderPassColorAttachment, depthSlice) \
-    F(WGPURenderPassColorAttachment, resolveTarget) \
-    F(WGPURenderPassColorAttachment, loadOp) \
-    F(WGPURenderPassColorAttachment, storeOp) \
-    F(WGPURenderPassColorAttachment, clearValue) \
-    S(WGPURequestAdapterOptions) \
-    F(WGPURequestAdapterOptions, nextInChain) \
-    F(WGPURequestAdapterOptions, featureLevel) \
-    F(WGPURequestAdapterOptions, powerPreference) \
-    F(WGPURequestAdapterOptions, forceFallbackAdapter) \
-    F(WGPURequestAdapterOptions, backendType) \
-    F(WGPURequestAdapterOptions, compatibleSurface) \
-    S(WGPUShaderModuleDescriptor) \
-    F(WGPUShaderModuleDescriptor, nextInChain) \
-    F(WGPUShaderModuleDescriptor, label) \
-    S(WGPUSurfaceDescriptor) \
-    F(WGPUSurfaceDescriptor, nextInChain) \
-    F(WGPUSurfaceDescriptor, label) \
-    S(WGPUTexelCopyBufferInfo) \
-    F(WGPUTexelCopyBufferInfo, layout) \
-    F(WGPUTexelCopyBufferInfo, buffer) \
-    S(WGPUTexelCopyTextureInfo) \
-    F(WGPUTexelCopyTextureInfo, texture) \
-    F(WGPUTexelCopyTextureInfo, mipLevel) \
-    F(WGPUTexelCopyTextureInfo, origin) \
-    F(WGPUTexelCopyTextureInfo, aspect) \
-    S(WGPUTextureComponentSwizzleDescriptor) \
+    F(WGPULimits, maxComputeInvocationsPerWorkgroup) F(WGPULimits, maxComputeWorkgroupSizeX) \
+    F(WGPULimits, maxComputeWorkgroupSizeY) F(WGPULimits, maxComputeWorkgroupSizeZ) \
+    F(WGPULimits, maxComputeWorkgroupsPerDimension) F(WGPULimits, maxImmediateSize) \
+    S(WGPURenderPassColorAttachment) F(WGPURenderPassColorAttachment, nextInChain) \
+    F(WGPURenderPassColorAttachment, view) F(WGPURenderPassColorAttachment, depthSlice) \
+    F(WGPURenderPassColorAttachment, resolveTarget) F(WGPURenderPassColorAttachment, loadOp) \
+    F(WGPURenderPassColorAttachment, storeOp) F(WGPURenderPassColorAttachment, clearValue) \
+    S(WGPURequestAdapterOptions) F(WGPURequestAdapterOptions, nextInChain) \
+    F(WGPURequestAdapterOptions, featureLevel) F(WGPURequestAdapterOptions, powerPreference) \
+    F(WGPURequestAdapterOptions, forceFallbackAdapter) F(WGPURequestAdapterOptions, backendType) \
+    F(WGPURequestAdapterOptions, compatibleSurface) S(WGPUShaderModuleDescriptor) \
+    F(WGPUShaderModuleDescriptor, nextInChain) F(WGPUShaderModuleDescriptor, label) \
+    S(WGPUSurfaceDescriptor) F(WGPUSurfaceDescriptor, nextInChain) \
+    F(WGPUSurfaceDescriptor, label) S(WGPUTexelCopyBufferInfo) \
+    F(WGPUTexelCopyBufferInfo, layout) F(WGPUTexelCopyBufferInfo, buffer) \
+    S(WGPUTexelCopyTextureInfo) F(WGPUTexelCopyTextureInfo, texture) \
+    F(WGPUTexelCopyTextureInfo, mipLevel) F(WGPUTexelCopyTextureInfo, origin) \
+    F(WGPUTexelCopyTextureInfo, aspect) S(WGPUTextureComponentSwizzleDescriptor) \
     F(WGPUTextureComponentSwizzleDescriptor, chain) \
-    F(WGPUTextureComponentSwizzleDescriptor, swizzle) \
-    S(WGPUTextureDescriptor) \
-    F(WGPUTextureDescriptor, nextInChain) \
-    F(WGPUTextureDescriptor, label) \
-    F(WGPUTextureDescriptor, usage) \
-    F(WGPUTextureDescriptor, dimension) \
-    F(WGPUTextureDescriptor, size) \
-    F(WGPUTextureDescriptor, format) \
-    F(WGPUTextureDescriptor, mipLevelCount) \
-    F(WGPUTextureDescriptor, sampleCount) \
-    F(WGPUTextureDescriptor, viewFormatCount) \
-    F(WGPUTextureDescriptor, viewFormats) \
-    S(WGPUVertexBufferLayout) \
-    F(WGPUVertexBufferLayout, nextInChain) \
-    F(WGPUVertexBufferLayout, stepMode) \
-    F(WGPUVertexBufferLayout, arrayStride) \
-    F(WGPUVertexBufferLayout, attributeCount) \
-    F(WGPUVertexBufferLayout, attributes) \
-    S(WGPUBindGroupDescriptor) \
-    F(WGPUBindGroupDescriptor, nextInChain) \
-    F(WGPUBindGroupDescriptor, label) \
-    F(WGPUBindGroupDescriptor, layout) \
-    F(WGPUBindGroupDescriptor, entryCount) \
-    F(WGPUBindGroupDescriptor, entries) \
-    S(WGPUBindGroupLayoutDescriptor) \
-    F(WGPUBindGroupLayoutDescriptor, nextInChain) \
-    F(WGPUBindGroupLayoutDescriptor, label) \
-    F(WGPUBindGroupLayoutDescriptor, entryCount) \
-    F(WGPUBindGroupLayoutDescriptor, entries) \
-    S(WGPUColorTargetState) \
-    F(WGPUColorTargetState, nextInChain) \
-    F(WGPUColorTargetState, format) \
-    F(WGPUColorTargetState, blend) \
-    F(WGPUColorTargetState, writeMask) \
-    S(WGPUComputePipelineDescriptor) \
-    F(WGPUComputePipelineDescriptor, nextInChain) \
-    F(WGPUComputePipelineDescriptor, label) \
-    F(WGPUComputePipelineDescriptor, layout) \
-    F(WGPUComputePipelineDescriptor, compute) \
-    S(WGPUDeviceDescriptor) \
-    F(WGPUDeviceDescriptor, nextInChain) \
-    F(WGPUDeviceDescriptor, label) \
-    F(WGPUDeviceDescriptor, requiredFeatureCount) \
-    F(WGPUDeviceDescriptor, requiredFeatures) \
-    F(WGPUDeviceDescriptor, requiredLimits) \
-    F(WGPUDeviceDescriptor, defaultQueue) \
+    F(WGPUTextureComponentSwizzleDescriptor, swizzle) S(WGPUTextureDescriptor) \
+    F(WGPUTextureDescriptor, nextInChain) F(WGPUTextureDescriptor, label) \
+    F(WGPUTextureDescriptor, usage) F(WGPUTextureDescriptor, dimension) \
+    F(WGPUTextureDescriptor, size) F(WGPUTextureDescriptor, format) \
+    F(WGPUTextureDescriptor, mipLevelCount) F(WGPUTextureDescriptor, sampleCount) \
+    F(WGPUTextureDescriptor, viewFormatCount) F(WGPUTextureDescriptor, viewFormats) \
+    S(WGPUVertexBufferLayout) F(WGPUVertexBufferLayout, nextInChain) \
+    F(WGPUVertexBufferLayout, stepMode) F(WGPUVertexBufferLayout, arrayStride) \
+    F(WGPUVertexBufferLayout, attributeCount) F(WGPUVertexBufferLayout, attributes) \
+    S(WGPUBindGroupDescriptor) F(WGPUBindGroupDescriptor, nextInChain) \
+    F(WGPUBindGroupDescriptor, label) F(WGPUBindGroupDescriptor, layout) \
+    F(WGPUBindGroupDescriptor, entryCount) F(WGPUBindGroupDescriptor, entries) \
+    S(WGPUBindGroupLayoutDescriptor) F(WGPUBindGroupLayoutDescriptor, nextInChain) \
+    F(WGPUBindGroupLayoutDescriptor, label) F(WGPUBindGroupLayoutDescriptor, entryCount) \
+    F(WGPUBindGroupLayoutDescriptor, entries) S(WGPUColorTargetState) \
+    F(WGPUColorTargetState, nextInChain) F(WGPUColorTargetState, format) \
+    F(WGPUColorTargetState, blend) F(WGPUColorTargetState, writeMask) \
+    S(WGPUComputePipelineDescriptor) F(WGPUComputePipelineDescriptor, nextInChain) \
+    F(WGPUComputePipelineDescriptor, label) F(WGPUComputePipelineDescriptor, layout) \
+    F(WGPUComputePipelineDescriptor, compute) S(WGPUDeviceDescriptor) \
+    F(WGPUDeviceDescriptor, nextInChain) F(WGPUDeviceDescriptor, label) \
+    F(WGPUDeviceDescriptor, requiredFeatureCount) F(WGPUDeviceDescriptor, requiredFeatures) \
+    F(WGPUDeviceDescriptor, requiredLimits) F(WGPUDeviceDescriptor, defaultQueue) \
     F(WGPUDeviceDescriptor, deviceLostCallbackInfo) \
-    F(WGPUDeviceDescriptor, uncapturedErrorCallbackInfo) \
-    S(WGPURenderPassDescriptor) \
-    F(WGPURenderPassDescriptor, nextInChain) \
-    F(WGPURenderPassDescriptor, label) \
+    F(WGPUDeviceDescriptor, uncapturedErrorCallbackInfo) S(WGPURenderPassDescriptor) \
+    F(WGPURenderPassDescriptor, nextInChain) F(WGPURenderPassDescriptor, label) \
     F(WGPURenderPassDescriptor, colorAttachmentCount) \
     F(WGPURenderPassDescriptor, colorAttachments) \
     F(WGPURenderPassDescriptor, depthStencilAttachment) \
-    F(WGPURenderPassDescriptor, occlusionQuerySet) \
-    F(WGPURenderPassDescriptor, timestampWrites) \
-    S(WGPUTextureViewDescriptor) \
-    F(WGPUTextureViewDescriptor, nextInChain) \
-    F(WGPUTextureViewDescriptor, label) \
-    F(WGPUTextureViewDescriptor, format) \
-    F(WGPUTextureViewDescriptor, dimension) \
-    F(WGPUTextureViewDescriptor, baseMipLevel) \
-    F(WGPUTextureViewDescriptor, mipLevelCount) \
-    F(WGPUTextureViewDescriptor, baseArrayLayer) \
-    F(WGPUTextureViewDescriptor, arrayLayerCount) \
-    F(WGPUTextureViewDescriptor, aspect) \
-    F(WGPUTextureViewDescriptor, usage) \
-    S(WGPUVertexState) \
-    F(WGPUVertexState, nextInChain) \
-    F(WGPUVertexState, module) \
-    F(WGPUVertexState, entryPoint) \
-    F(WGPUVertexState, constantCount) \
-    F(WGPUVertexState, constants) \
-    F(WGPUVertexState, bufferCount) \
-    F(WGPUVertexState, buffers) \
-    S(WGPUFragmentState) \
-    F(WGPUFragmentState, nextInChain) \
-    F(WGPUFragmentState, module) \
-    F(WGPUFragmentState, entryPoint) \
-    F(WGPUFragmentState, constantCount) \
-    F(WGPUFragmentState, constants) \
-    F(WGPUFragmentState, targetCount) \
-    F(WGPUFragmentState, targets) \
-    S(WGPURenderPipelineDescriptor) \
-    F(WGPURenderPipelineDescriptor, nextInChain) \
-    F(WGPURenderPipelineDescriptor, label) \
-    F(WGPURenderPipelineDescriptor, layout) \
-    F(WGPURenderPipelineDescriptor, vertex) \
-    F(WGPURenderPipelineDescriptor, primitive) \
-    F(WGPURenderPipelineDescriptor, depthStencil) \
-    F(WGPURenderPipelineDescriptor, multisample) \
-    F(WGPURenderPipelineDescriptor, fragment) \
-    E(WGPUAdapterType) \
-    V(WGPUAdapterType_DiscreteGPU) \
-    V(WGPUAdapterType_IntegratedGPU) \
-    V(WGPUAdapterType_CPU) \
-    V(WGPUAdapterType_Unknown) \
-    E(WGPUAddressMode) \
-    V(WGPUAddressMode_Undefined) \
-    V(WGPUAddressMode_ClampToEdge) \
-    V(WGPUAddressMode_Repeat) \
-    V(WGPUAddressMode_MirrorRepeat) \
-    E(WGPUBackendType) \
-    V(WGPUBackendType_Undefined) \
-    V(WGPUBackendType_Null) \
-    V(WGPUBackendType_WebGPU) \
-    V(WGPUBackendType_D3D11) \
-    V(WGPUBackendType_D3D12) \
-    V(WGPUBackendType_Metal) \
-    V(WGPUBackendType_Vulkan) \
-    V(WGPUBackendType_OpenGL) \
-    V(WGPUBackendType_OpenGLES) \
-    E(WGPUBlendFactor) \
-    V(WGPUBlendFactor_Undefined) \
-    V(WGPUBlendFactor_Zero) \
-    V(WGPUBlendFactor_One) \
-    V(WGPUBlendFactor_Src) \
-    V(WGPUBlendFactor_OneMinusSrc) \
-    V(WGPUBlendFactor_SrcAlpha) \
-    V(WGPUBlendFactor_OneMinusSrcAlpha) \
-    V(WGPUBlendFactor_Dst) \
-    V(WGPUBlendFactor_OneMinusDst) \
-    V(WGPUBlendFactor_DstAlpha) \
-    V(WGPUBlendFactor_OneMinusDstAlpha) \
-    V(WGPUBlendFactor_SrcAlphaSaturated) \
-    V(WGPUBlendFactor_Constant) \
-    V(WGPUBlendFactor_OneMinusConstant) \
-    V(WGPUBlendFactor_Src1) \
-    V(WGPUBlendFactor_OneMinusSrc1) \
-    V(WGPUBlendFactor_Src1Alpha) \
-    V(WGPUBlendFactor_OneMinusSrc1Alpha) \
-    E(WGPUBlendOperation) \
-    V(WGPUBlendOperation_Undefined) \
-    V(WGPUBlendOperation_Add) \
-    V(WGPUBlendOperation_Subtract) \
-    V(WGPUBlendOperation_ReverseSubtract) \
-    V(WGPUBlendOperation_Min) \
-    V(WGPUBlendOperation_Max) \
-    E(WGPUBufferBindingType) \
-    V(WGPUBufferBindingType_BindingNotUsed) \
-    V(WGPUBufferBindingType_Undefined) \
-    V(WGPUBufferBindingType_Uniform) \
-    V(WGPUBufferBindingType_Storage) \
-    V(WGPUBufferBindingType_ReadOnlyStorage) \
-    E(WGPUBufferMapState) \
-    V(WGPUBufferMapState_Unmapped) \
-    V(WGPUBufferMapState_Pending) \
-    V(WGPUBufferMapState_Mapped) \
-    E(WGPUCallbackMode) \
-    V(WGPUCallbackMode_WaitAnyOnly) \
-    V(WGPUCallbackMode_AllowProcessEvents) \
-    V(WGPUCallbackMode_AllowSpontaneous) \
-    E(WGPUCompareFunction) \
-    V(WGPUCompareFunction_Undefined) \
-    V(WGPUCompareFunction_Never) \
-    V(WGPUCompareFunction_Less) \
-    V(WGPUCompareFunction_Equal) \
-    V(WGPUCompareFunction_LessEqual) \
-    V(WGPUCompareFunction_Greater) \
-    V(WGPUCompareFunction_NotEqual) \
-    V(WGPUCompareFunction_GreaterEqual) \
-    V(WGPUCompareFunction_Always) \
-    E(WGPUCompilationInfoRequestStatus) \
-    V(WGPUCompilationInfoRequestStatus_Success) \
-    V(WGPUCompilationInfoRequestStatus_CallbackCancelled) \
-    E(WGPUCompilationMessageType) \
-    V(WGPUCompilationMessageType_Error) \
-    V(WGPUCompilationMessageType_Warning) \
-    V(WGPUCompilationMessageType_Info) \
-    E(WGPUComponentSwizzle) \
-    V(WGPUComponentSwizzle_Undefined) \
-    V(WGPUComponentSwizzle_Zero) \
-    V(WGPUComponentSwizzle_One) \
-    V(WGPUComponentSwizzle_R) \
-    V(WGPUComponentSwizzle_G) \
-    V(WGPUComponentSwizzle_B) \
-    V(WGPUComponentSwizzle_A) \
-    E(WGPUCompositeAlphaMode) \
-    V(WGPUCompositeAlphaMode_Auto) \
-    V(WGPUCompositeAlphaMode_Opaque) \
-    V(WGPUCompositeAlphaMode_Premultiplied) \
-    V(WGPUCompositeAlphaMode_Unpremultiplied) \
-    V(WGPUCompositeAlphaMode_Inherit) \
-    E(WGPUCreatePipelineAsyncStatus) \
-    V(WGPUCreatePipelineAsyncStatus_Success) \
-    V(WGPUCreatePipelineAsyncStatus_CallbackCancelled) \
+    F(WGPURenderPassDescriptor, occlusionQuerySet) F(WGPURenderPassDescriptor, timestampWrites) \
+    S(WGPUTextureViewDescriptor) F(WGPUTextureViewDescriptor, nextInChain) \
+    F(WGPUTextureViewDescriptor, label) F(WGPUTextureViewDescriptor, format) \
+    F(WGPUTextureViewDescriptor, dimension) F(WGPUTextureViewDescriptor, baseMipLevel) \
+    F(WGPUTextureViewDescriptor, mipLevelCount) F(WGPUTextureViewDescriptor, baseArrayLayer) \
+    F(WGPUTextureViewDescriptor, arrayLayerCount) F(WGPUTextureViewDescriptor, aspect) \
+    F(WGPUTextureViewDescriptor, usage) S(WGPUVertexState) F(WGPUVertexState, nextInChain) \
+    F(WGPUVertexState, module) F(WGPUVertexState, entryPoint) F(WGPUVertexState, constantCount) \
+    F(WGPUVertexState, constants) F(WGPUVertexState, bufferCount) F(WGPUVertexState, buffers) \
+    S(WGPUFragmentState) F(WGPUFragmentState, nextInChain) F(WGPUFragmentState, module) \
+    F(WGPUFragmentState, entryPoint) F(WGPUFragmentState, constantCount) \
+    F(WGPUFragmentState, constants) F(WGPUFragmentState, targetCount) \
+    F(WGPUFragmentState, targets) S(WGPURenderPipelineDescriptor) \
+    F(WGPURenderPipelineDescriptor, nextInChain) F(WGPURenderPipelineDescriptor, label) \
+    F(WGPURenderPipelineDescriptor, layout) F(WGPURenderPipelineDescriptor, vertex) \
+    F(WGPURenderPipelineDescriptor, primitive) F(WGPURenderPipelineDescriptor, depthStencil) \
+    F(WGPURenderPipelineDescriptor, multisample) F(WGPURenderPipelineDescriptor, fragment) \
+    E(WGPUAdapterType) V(WGPUAdapterType_DiscreteGPU) V(WGPUAdapterType_IntegratedGPU) \
+    V(WGPUAdapterType_CPU) V(WGPUAdapterType_Unknown) E(WGPUAddressMode) \
+    V(WGPUAddressMode_Undefined) V(WGPUAddressMode_ClampToEdge) V(WGPUAddressMode_Repeat) \
+    V(WGPUAddressMode_MirrorRepeat) E(WGPUBackendType) V(WGPUBackendType_Undefined) \
+    V(WGPUBackendType_Null) V(WGPUBackendType_WebGPU) V(WGPUBackendType_D3D11) \
+    V(WGPUBackendType_D3D12) V(WGPUBackendType_Metal) V(WGPUBackendType_Vulkan) \
+    V(WGPUBackendType_OpenGL) V(WGPUBackendType_OpenGLES) E(WGPUBlendFactor) \
+    V(WGPUBlendFactor_Undefined) V(WGPUBlendFactor_Zero) V(WGPUBlendFactor_One) \
+    V(WGPUBlendFactor_Src) V(WGPUBlendFactor_OneMinusSrc) V(WGPUBlendFactor_SrcAlpha) \
+    V(WGPUBlendFactor_OneMinusSrcAlpha) V(WGPUBlendFactor_Dst) V(WGPUBlendFactor_OneMinusDst) \
+    V(WGPUBlendFactor_DstAlpha) V(WGPUBlendFactor_OneMinusDstAlpha) \
+    V(WGPUBlendFactor_SrcAlphaSaturated) V(WGPUBlendFactor_Constant) \
+    V(WGPUBlendFactor_OneMinusConstant) V(WGPUBlendFactor_Src1) V(WGPUBlendFactor_OneMinusSrc1) \
+    V(WGPUBlendFactor_Src1Alpha) V(WGPUBlendFactor_OneMinusSrc1Alpha) E(WGPUBlendOperation) \
+    V(WGPUBlendOperation_Undefined) V(WGPUBlendOperation_Add) V(WGPUBlendOperation_Subtract) \
+    V(WGPUBlendOperation_ReverseSubtract) V(WGPUBlendOperation_Min) V(WGPUBlendOperation_Max) \
+    E(WGPUBufferBindingType) V(WGPUBufferBindingType_BindingNotUsed) \
+    V(WGPUBufferBindingType_Undefined) V(WGPUBufferBindingType_Uniform) \
+    V(WGPUBufferBindingType_Storage) V(WGPUBufferBindingType_ReadOnlyStorage) \
+    E(WGPUBufferMapState) V(WGPUBufferMapState_Unmapped) V(WGPUBufferMapState_Pending) \
+    V(WGPUBufferMapState_Mapped) E(WGPUCallbackMode) V(WGPUCallbackMode_WaitAnyOnly) \
+    V(WGPUCallbackMode_AllowProcessEvents) V(WGPUCallbackMode_AllowSpontaneous) \
+    E(WGPUCompareFunction) V(WGPUCompareFunction_Undefined) V(WGPUCompareFunction_Never) \
+    V(WGPUCompareFunction_Less) V(WGPUCompareFunction_Equal) V(WGPUCompareFunction_LessEqual) \
+    V(WGPUCompareFunction_Greater) V(WGPUCompareFunction_NotEqual) \
+    V(WGPUCompareFunction_GreaterEqual) V(WGPUCompareFunction_Always) \
+    E(WGPUCompilationInfoRequestStatus) V(WGPUCompilationInfoRequestStatus_Success) \
+    V(WGPUCompilationInfoRequestStatus_CallbackCancelled) E(WGPUCompilationMessageType) \
+    V(WGPUCompilationMessageType_Error) V(WGPUCompilationMessageType_Warning) \
+    V(WGPUCompilationMessageType_Info) E(WGPUComponentSwizzle) V(WGPUComponentSwizzle_Undefined) \
+    V(WGPUComponentSwizzle_Zero) V(WGPUComponentSwizzle_One) V(WGPUComponentSwizzle_R) \
+    V(WGPUComponentSwizzle_G) V(WGPUComponentSwizzle_B) V(WGPUComponentSwizzle_A) \
+    E(WGPUCompositeAlphaMode) V(WGPUCompositeAlphaMode_Auto) V(WGPUCompositeAlphaMode_Opaque) \
+    V(WGPUCompositeAlphaMode_Premultiplied) V(WGPUCompositeAlphaMode_Unpremultiplied) \
+    V(WGPUCompositeAlphaMode_Inherit) E(WGPUCreatePipelineAsyncStatus) \
+    V(WGPUCreatePipelineAsyncStatus_Success) V(WGPUCreatePipelineAsyncStatus_CallbackCancelled) \
     V(WGPUCreatePipelineAsyncStatus_ValidationError) \
-    V(WGPUCreatePipelineAsyncStatus_InternalError) \
-    E(WGPUCullMode) \
-    V(WGPUCullMode_Undefined) \
-    V(WGPUCullMode_None) \
-    V(WGPUCullMode_Front) \
-    V(WGPUCullMode_Back) \
-    E(WGPUDeviceLostReason) \
-    V(WGPUDeviceLostReason_Unknown) \
-    V(WGPUDeviceLostReason_Destroyed) \
-    V(WGPUDeviceLostReason_CallbackCancelled) \
-    V(WGPUDeviceLostReason_FailedCreation) \
-    E(WGPUErrorFilter) \
-    V(WGPUErrorFilter_Validation) \
-    V(WGPUErrorFilter_OutOfMemory) \
-    V(WGPUErrorFilter_Internal) \
-    E(WGPUErrorType) \
-    V(WGPUErrorType_NoError) \
-    V(WGPUErrorType_Validation) \
-    V(WGPUErrorType_OutOfMemory) \
-    V(WGPUErrorType_Internal) \
-    V(WGPUErrorType_Unknown) \
-    E(WGPUFeatureLevel) \
-    V(WGPUFeatureLevel_Undefined) \
-    V(WGPUFeatureLevel_Compatibility) \
-    V(WGPUFeatureLevel_Core) \
-    E(WGPUFeatureName) \
-    V(WGPUFeatureName_CoreFeaturesAndLimits) \
-    V(WGPUFeatureName_DepthClipControl) \
-    V(WGPUFeatureName_Depth32FloatStencil8) \
-    V(WGPUFeatureName_TextureCompressionBC) \
-    V(WGPUFeatureName_TextureCompressionBCSliced3D) \
-    V(WGPUFeatureName_TextureCompressionETC2) \
-    V(WGPUFeatureName_TextureCompressionASTC) \
-    V(WGPUFeatureName_TextureCompressionASTCSliced3D) \
-    V(WGPUFeatureName_TimestampQuery) \
-    V(WGPUFeatureName_IndirectFirstInstance) \
-    V(WGPUFeatureName_ShaderF16) \
-    V(WGPUFeatureName_RG11B10UfloatRenderable) \
-    V(WGPUFeatureName_BGRA8UnormStorage) \
-    V(WGPUFeatureName_Float32Filterable) \
-    V(WGPUFeatureName_Float32Blendable) \
-    V(WGPUFeatureName_ClipDistances) \
-    V(WGPUFeatureName_DualSourceBlending) \
-    V(WGPUFeatureName_Subgroups) \
-    V(WGPUFeatureName_TextureFormatsTier1) \
-    V(WGPUFeatureName_TextureFormatsTier2) \
-    V(WGPUFeatureName_PrimitiveIndex) \
-    V(WGPUFeatureName_TextureComponentSwizzle) \
-    V(WGPUFeatureName_SubgroupSizeControl) \
-    V(WGPUFeatureName_TextureCompressionUnaligned) \
-    V(WGPUFeatureName_AtomicVec2uMinMax) \
-    E(WGPUFilterMode) \
-    V(WGPUFilterMode_Undefined) \
-    V(WGPUFilterMode_Nearest) \
-    V(WGPUFilterMode_Linear) \
-    E(WGPUFrontFace) \
-    V(WGPUFrontFace_Undefined) \
-    V(WGPUFrontFace_CCW) \
-    V(WGPUFrontFace_CW) \
-    E(WGPUIndexFormat) \
-    V(WGPUIndexFormat_Undefined) \
-    V(WGPUIndexFormat_Uint16) \
-    V(WGPUIndexFormat_Uint32) \
-    E(WGPUInstanceFeatureName) \
-    V(WGPUInstanceFeatureName_TimedWaitAny) \
+    V(WGPUCreatePipelineAsyncStatus_InternalError) E(WGPUCullMode) V(WGPUCullMode_Undefined) \
+    V(WGPUCullMode_None) V(WGPUCullMode_Front) V(WGPUCullMode_Back) E(WGPUDeviceLostReason) \
+    V(WGPUDeviceLostReason_Unknown) V(WGPUDeviceLostReason_Destroyed) \
+    V(WGPUDeviceLostReason_CallbackCancelled) V(WGPUDeviceLostReason_FailedCreation) \
+    E(WGPUErrorFilter) V(WGPUErrorFilter_Validation) V(WGPUErrorFilter_OutOfMemory) \
+    V(WGPUErrorFilter_Internal) E(WGPUErrorType) V(WGPUErrorType_NoError) \
+    V(WGPUErrorType_Validation) V(WGPUErrorType_OutOfMemory) V(WGPUErrorType_Internal) \
+    V(WGPUErrorType_Unknown) E(WGPUFeatureLevel) V(WGPUFeatureLevel_Undefined) \
+    V(WGPUFeatureLevel_Compatibility) V(WGPUFeatureLevel_Core) E(WGPUFeatureName) \
+    V(WGPUFeatureName_CoreFeaturesAndLimits) V(WGPUFeatureName_DepthClipControl) \
+    V(WGPUFeatureName_Depth32FloatStencil8) V(WGPUFeatureName_TextureCompressionBC) \
+    V(WGPUFeatureName_TextureCompressionBCSliced3D) V(WGPUFeatureName_TextureCompressionETC2) \
+    V(WGPUFeatureName_TextureCompressionASTC) V(WGPUFeatureName_TextureCompressionASTCSliced3D) \
+    V(WGPUFeatureName_TimestampQuery) V(WGPUFeatureName_IndirectFirstInstance) \
+    V(WGPUFeatureName_ShaderF16) V(WGPUFeatureName_RG11B10UfloatRenderable) \
+    V(WGPUFeatureName_BGRA8UnormStorage) V(WGPUFeatureName_Float32Filterable) \
+    V(WGPUFeatureName_Float32Blendable) V(WGPUFeatureName_ClipDistances) \
+    V(WGPUFeatureName_DualSourceBlending) V(WGPUFeatureName_Subgroups) \
+    V(WGPUFeatureName_TextureFormatsTier1) V(WGPUFeatureName_TextureFormatsTier2) \
+    V(WGPUFeatureName_PrimitiveIndex) V(WGPUFeatureName_TextureComponentSwizzle) \
+    V(WGPUFeatureName_SubgroupSizeControl) V(WGPUFeatureName_TextureCompressionUnaligned) \
+    V(WGPUFeatureName_AtomicVec2uMinMax) E(WGPUFilterMode) V(WGPUFilterMode_Undefined) \
+    V(WGPUFilterMode_Nearest) V(WGPUFilterMode_Linear) E(WGPUFrontFace) \
+    V(WGPUFrontFace_Undefined) V(WGPUFrontFace_CCW) V(WGPUFrontFace_CW) E(WGPUIndexFormat) \
+    V(WGPUIndexFormat_Undefined) V(WGPUIndexFormat_Uint16) V(WGPUIndexFormat_Uint32) \
+    E(WGPUInstanceFeatureName) V(WGPUInstanceFeatureName_TimedWaitAny) \
     V(WGPUInstanceFeatureName_ShaderSourceSPIRV) \
-    V(WGPUInstanceFeatureName_MultipleDevicesPerAdapter) \
-    E(WGPULoadOp) \
-    V(WGPULoadOp_Undefined) \
-    V(WGPULoadOp_Load) \
-    V(WGPULoadOp_Clear) \
-    E(WGPUMapAsyncStatus) \
-    V(WGPUMapAsyncStatus_Success) \
-    V(WGPUMapAsyncStatus_CallbackCancelled) \
-    V(WGPUMapAsyncStatus_Error) \
-    V(WGPUMapAsyncStatus_Aborted) \
-    E(WGPUMipmapFilterMode) \
-    V(WGPUMipmapFilterMode_Undefined) \
-    V(WGPUMipmapFilterMode_Nearest) \
-    V(WGPUMipmapFilterMode_Linear) \
-    E(WGPUOptionalBool) \
-    V(WGPUOptionalBool_False) \
-    V(WGPUOptionalBool_True) \
-    V(WGPUOptionalBool_Undefined) \
-    E(WGPUPopErrorScopeStatus) \
-    V(WGPUPopErrorScopeStatus_Success) \
-    V(WGPUPopErrorScopeStatus_CallbackCancelled) \
-    V(WGPUPopErrorScopeStatus_Error) \
-    E(WGPUPowerPreference) \
-    V(WGPUPowerPreference_Undefined) \
-    V(WGPUPowerPreference_LowPower) \
-    V(WGPUPowerPreference_HighPerformance) \
-    E(WGPUPredefinedColorSpace) \
-    V(WGPUPredefinedColorSpace_SRGB) \
-    V(WGPUPredefinedColorSpace_DisplayP3) \
-    E(WGPUPresentMode) \
-    V(WGPUPresentMode_Undefined) \
-    V(WGPUPresentMode_Fifo) \
-    V(WGPUPresentMode_FifoRelaxed) \
-    V(WGPUPresentMode_Immediate) \
-    V(WGPUPresentMode_Mailbox) \
-    E(WGPUPrimitiveTopology) \
-    V(WGPUPrimitiveTopology_Undefined) \
-    V(WGPUPrimitiveTopology_PointList) \
-    V(WGPUPrimitiveTopology_LineList) \
-    V(WGPUPrimitiveTopology_LineStrip) \
-    V(WGPUPrimitiveTopology_TriangleList) \
-    V(WGPUPrimitiveTopology_TriangleStrip) \
-    E(WGPUQueryType) \
-    V(WGPUQueryType_Occlusion) \
-    V(WGPUQueryType_Timestamp) \
-    E(WGPUQueueWorkDoneStatus) \
-    V(WGPUQueueWorkDoneStatus_Success) \
-    V(WGPUQueueWorkDoneStatus_CallbackCancelled) \
-    V(WGPUQueueWorkDoneStatus_Error) \
-    E(WGPURequestAdapterStatus) \
-    V(WGPURequestAdapterStatus_Success) \
-    V(WGPURequestAdapterStatus_CallbackCancelled) \
-    V(WGPURequestAdapterStatus_Unavailable) \
-    V(WGPURequestAdapterStatus_Error) \
-    E(WGPURequestDeviceStatus) \
-    V(WGPURequestDeviceStatus_Success) \
-    V(WGPURequestDeviceStatus_CallbackCancelled) \
-    V(WGPURequestDeviceStatus_Error) \
-    E(WGPUSamplerBindingType) \
-    V(WGPUSamplerBindingType_BindingNotUsed) \
-    V(WGPUSamplerBindingType_Undefined) \
-    V(WGPUSamplerBindingType_Filtering) \
-    V(WGPUSamplerBindingType_NonFiltering) \
-    V(WGPUSamplerBindingType_Comparison) \
-    E(WGPUStatus) \
-    V(WGPUStatus_Success) \
-    V(WGPUStatus_Error) \
-    E(WGPUStencilOperation) \
-    V(WGPUStencilOperation_Undefined) \
-    V(WGPUStencilOperation_Keep) \
-    V(WGPUStencilOperation_Zero) \
-    V(WGPUStencilOperation_Replace) \
-    V(WGPUStencilOperation_Invert) \
-    V(WGPUStencilOperation_IncrementClamp) \
-    V(WGPUStencilOperation_DecrementClamp) \
-    V(WGPUStencilOperation_IncrementWrap) \
-    V(WGPUStencilOperation_DecrementWrap) \
-    E(WGPUStorageTextureAccess) \
-    V(WGPUStorageTextureAccess_BindingNotUsed) \
-    V(WGPUStorageTextureAccess_Undefined) \
-    V(WGPUStorageTextureAccess_WriteOnly) \
-    V(WGPUStorageTextureAccess_ReadOnly) \
-    V(WGPUStorageTextureAccess_ReadWrite) \
-    E(WGPUStoreOp) \
-    V(WGPUStoreOp_Undefined) \
-    V(WGPUStoreOp_Store) \
-    V(WGPUStoreOp_Discard) \
-    E(WGPUSType) \
-    V(WGPUSType_ShaderSourceSPIRV) \
-    V(WGPUSType_ShaderSourceWGSL) \
-    V(WGPUSType_RenderPassMaxDrawCount) \
-    V(WGPUSType_SurfaceSourceMetalLayer) \
-    V(WGPUSType_SurfaceSourceWindowsHWND) \
-    V(WGPUSType_SurfaceSourceXlibWindow) \
-    V(WGPUSType_SurfaceSourceWaylandSurface) \
-    V(WGPUSType_SurfaceSourceAndroidNativeWindow) \
-    V(WGPUSType_SurfaceSourceXCBWindow) \
-    V(WGPUSType_SurfaceColorManagement) \
-    V(WGPUSType_RequestAdapterWebXROptions) \
-    V(WGPUSType_TextureComponentSwizzleDescriptor) \
-    V(WGPUSType_ExternalTextureBindingLayout) \
-    V(WGPUSType_ExternalTextureBindingEntry) \
-    V(WGPUSType_CompatibilityModeLimits) \
-    V(WGPUSType_TextureBindingViewDimension) \
-    E(WGPUSurfaceGetCurrentTextureStatus) \
-    V(WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal) \
+    V(WGPUInstanceFeatureName_MultipleDevicesPerAdapter) E(WGPULoadOp) V(WGPULoadOp_Undefined) \
+    V(WGPULoadOp_Load) V(WGPULoadOp_Clear) E(WGPUMapAsyncStatus) V(WGPUMapAsyncStatus_Success) \
+    V(WGPUMapAsyncStatus_CallbackCancelled) V(WGPUMapAsyncStatus_Error) \
+    V(WGPUMapAsyncStatus_Aborted) E(WGPUMipmapFilterMode) V(WGPUMipmapFilterMode_Undefined) \
+    V(WGPUMipmapFilterMode_Nearest) V(WGPUMipmapFilterMode_Linear) E(WGPUOptionalBool) \
+    V(WGPUOptionalBool_False) V(WGPUOptionalBool_True) V(WGPUOptionalBool_Undefined) \
+    E(WGPUPopErrorScopeStatus) V(WGPUPopErrorScopeStatus_Success) \
+    V(WGPUPopErrorScopeStatus_CallbackCancelled) V(WGPUPopErrorScopeStatus_Error) \
+    E(WGPUPowerPreference) V(WGPUPowerPreference_Undefined) V(WGPUPowerPreference_LowPower) \
+    V(WGPUPowerPreference_HighPerformance) E(WGPUPredefinedColorSpace) \
+    V(WGPUPredefinedColorSpace_SRGB) V(WGPUPredefinedColorSpace_DisplayP3) E(WGPUPresentMode) \
+    V(WGPUPresentMode_Undefined) V(WGPUPresentMode_Fifo) V(WGPUPresentMode_FifoRelaxed) \
+    V(WGPUPresentMode_Immediate) V(WGPUPresentMode_Mailbox) E(WGPUPrimitiveTopology) \
+    V(WGPUPrimitiveTopology_Undefined) V(WGPUPrimitiveTopology_PointList) \
+    V(WGPUPrimitiveTopology_LineList) V(WGPUPrimitiveTopology_LineStrip) \
+    V(WGPUPrimitiveTopology_TriangleList) V(WGPUPrimitiveTopology_TriangleStrip) \
+    E(WGPUQueryType) V(WGPUQueryType_Occlusion) V(WGPUQueryType_Timestamp) \
+    E(WGPUQueueWorkDoneStatus) V(WGPUQueueWorkDoneStatus_Success) \
+    V(WGPUQueueWorkDoneStatus_CallbackCancelled) V(WGPUQueueWorkDoneStatus_Error) \
+    E(WGPURequestAdapterStatus) V(WGPURequestAdapterStatus_Success) \
+    V(WGPURequestAdapterStatus_CallbackCancelled) V(WGPURequestAdapterStatus_Unavailable) \
+    V(WGPURequestAdapterStatus_Error) E(WGPURequestDeviceStatus) \
+    V(WGPURequestDeviceStatus_Success) V(WGPURequestDeviceStatus_CallbackCancelled) \
+    V(WGPURequestDeviceStatus_Error) E(WGPUSamplerBindingType) \
+    V(WGPUSamplerBindingType_BindingNotUsed) V(WGPUSamplerBindingType_Undefined) \
+    V(WGPUSamplerBindingType_Filtering) V(WGPUSamplerBindingType_NonFiltering) \
+    V(WGPUSamplerBindingType_Comparison) E(WGPUStatus) V(WGPUStatus_Success) V(WGPUStatus_Error) \
+    E(WGPUStencilOperation) V(WGPUStencilOperation_Undefined) V(WGPUStencilOperation_Keep) \
+    V(WGPUStencilOperation_Zero) V(WGPUStencilOperation_Replace) V(WGPUStencilOperation_Invert) \
+    V(WGPUStencilOperation_IncrementClamp) V(WGPUStencilOperation_DecrementClamp) \
+    V(WGPUStencilOperation_IncrementWrap) V(WGPUStencilOperation_DecrementWrap) \
+    E(WGPUStorageTextureAccess) V(WGPUStorageTextureAccess_BindingNotUsed) \
+    V(WGPUStorageTextureAccess_Undefined) V(WGPUStorageTextureAccess_WriteOnly) \
+    V(WGPUStorageTextureAccess_ReadOnly) V(WGPUStorageTextureAccess_ReadWrite) E(WGPUStoreOp) \
+    V(WGPUStoreOp_Undefined) V(WGPUStoreOp_Store) V(WGPUStoreOp_Discard) E(WGPUSType) \
+    V(WGPUSType_ShaderSourceSPIRV) V(WGPUSType_ShaderSourceWGSL) \
+    V(WGPUSType_RenderPassMaxDrawCount) V(WGPUSType_SurfaceSourceMetalLayer) \
+    V(WGPUSType_SurfaceSourceWindowsHWND) V(WGPUSType_SurfaceSourceXlibWindow) \
+    V(WGPUSType_SurfaceSourceWaylandSurface) V(WGPUSType_SurfaceSourceAndroidNativeWindow) \
+    V(WGPUSType_SurfaceSourceXCBWindow) V(WGPUSType_SurfaceColorManagement) \
+    V(WGPUSType_RequestAdapterWebXROptions) V(WGPUSType_TextureComponentSwizzleDescriptor) \
+    V(WGPUSType_ExternalTextureBindingLayout) V(WGPUSType_ExternalTextureBindingEntry) \
+    V(WGPUSType_CompatibilityModeLimits) V(WGPUSType_TextureBindingViewDimension) \
+    E(WGPUSurfaceGetCurrentTextureStatus) V(WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal) \
     V(WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal) \
-    V(WGPUSurfaceGetCurrentTextureStatus_Timeout) \
-    V(WGPUSurfaceGetCurrentTextureStatus_Outdated) \
-    V(WGPUSurfaceGetCurrentTextureStatus_Lost) \
-    V(WGPUSurfaceGetCurrentTextureStatus_Error) \
-    E(WGPUTextureAspect) \
-    V(WGPUTextureAspect_Undefined) \
-    V(WGPUTextureAspect_All) \
-    V(WGPUTextureAspect_StencilOnly) \
-    V(WGPUTextureAspect_DepthOnly) \
-    E(WGPUTextureDimension) \
-    V(WGPUTextureDimension_Undefined) \
-    V(WGPUTextureDimension_1D) \
-    V(WGPUTextureDimension_2D) \
-    V(WGPUTextureDimension_3D) \
-    E(WGPUTextureFormat) \
-    V(WGPUTextureFormat_Undefined) \
-    V(WGPUTextureFormat_R8Unorm) \
-    V(WGPUTextureFormat_R8Snorm) \
-    V(WGPUTextureFormat_R8Uint) \
-    V(WGPUTextureFormat_R8Sint) \
-    V(WGPUTextureFormat_R16Unorm) \
-    V(WGPUTextureFormat_R16Snorm) \
-    V(WGPUTextureFormat_R16Uint) \
-    V(WGPUTextureFormat_R16Sint) \
-    V(WGPUTextureFormat_R16Float) \
-    V(WGPUTextureFormat_RG8Unorm) \
-    V(WGPUTextureFormat_RG8Snorm) \
-    V(WGPUTextureFormat_RG8Uint) \
-    V(WGPUTextureFormat_RG8Sint) \
-    V(WGPUTextureFormat_R32Float) \
-    V(WGPUTextureFormat_R32Uint) \
-    V(WGPUTextureFormat_R32Sint) \
-    V(WGPUTextureFormat_RG16Unorm) \
-    V(WGPUTextureFormat_RG16Snorm) \
-    V(WGPUTextureFormat_RG16Uint) \
-    V(WGPUTextureFormat_RG16Sint) \
-    V(WGPUTextureFormat_RG16Float) \
-    V(WGPUTextureFormat_RGBA8Unorm) \
-    V(WGPUTextureFormat_RGBA8UnormSrgb) \
-    V(WGPUTextureFormat_RGBA8Snorm) \
-    V(WGPUTextureFormat_RGBA8Uint) \
-    V(WGPUTextureFormat_RGBA8Sint) \
-    V(WGPUTextureFormat_BGRA8Unorm) \
-    V(WGPUTextureFormat_BGRA8UnormSrgb) \
-    V(WGPUTextureFormat_RGB10A2Uint) \
-    V(WGPUTextureFormat_RGB10A2Unorm) \
-    V(WGPUTextureFormat_RG11B10Ufloat) \
-    V(WGPUTextureFormat_RGB9E5Ufloat) \
-    V(WGPUTextureFormat_RG32Float) \
-    V(WGPUTextureFormat_RG32Uint) \
-    V(WGPUTextureFormat_RG32Sint) \
-    V(WGPUTextureFormat_RGBA16Unorm) \
-    V(WGPUTextureFormat_RGBA16Snorm) \
-    V(WGPUTextureFormat_RGBA16Uint) \
-    V(WGPUTextureFormat_RGBA16Sint) \
-    V(WGPUTextureFormat_RGBA16Float) \
-    V(WGPUTextureFormat_RGBA32Float) \
-    V(WGPUTextureFormat_RGBA32Uint) \
-    V(WGPUTextureFormat_RGBA32Sint) \
-    V(WGPUTextureFormat_Stencil8) \
-    V(WGPUTextureFormat_Depth16Unorm) \
-    V(WGPUTextureFormat_Depth24Plus) \
-    V(WGPUTextureFormat_Depth24PlusStencil8) \
-    V(WGPUTextureFormat_Depth32Float) \
-    V(WGPUTextureFormat_Depth32FloatStencil8) \
-    V(WGPUTextureFormat_BC1RGBAUnorm) \
-    V(WGPUTextureFormat_BC1RGBAUnormSrgb) \
-    V(WGPUTextureFormat_BC2RGBAUnorm) \
-    V(WGPUTextureFormat_BC2RGBAUnormSrgb) \
-    V(WGPUTextureFormat_BC3RGBAUnorm) \
-    V(WGPUTextureFormat_BC3RGBAUnormSrgb) \
-    V(WGPUTextureFormat_BC4RUnorm) \
-    V(WGPUTextureFormat_BC4RSnorm) \
-    V(WGPUTextureFormat_BC5RGUnorm) \
-    V(WGPUTextureFormat_BC5RGSnorm) \
-    V(WGPUTextureFormat_BC6HRGBUfloat) \
-    V(WGPUTextureFormat_BC6HRGBFloat) \
-    V(WGPUTextureFormat_BC7RGBAUnorm) \
-    V(WGPUTextureFormat_BC7RGBAUnormSrgb) \
-    V(WGPUTextureFormat_ETC2RGB8Unorm) \
-    V(WGPUTextureFormat_ETC2RGB8UnormSrgb) \
-    V(WGPUTextureFormat_ETC2RGB8A1Unorm) \
-    V(WGPUTextureFormat_ETC2RGB8A1UnormSrgb) \
-    V(WGPUTextureFormat_ETC2RGBA8Unorm) \
-    V(WGPUTextureFormat_ETC2RGBA8UnormSrgb) \
-    V(WGPUTextureFormat_EACR11Unorm) \
-    V(WGPUTextureFormat_EACR11Snorm) \
-    V(WGPUTextureFormat_EACRG11Unorm) \
-    V(WGPUTextureFormat_EACRG11Snorm) \
-    V(WGPUTextureFormat_ASTC4x4Unorm) \
-    V(WGPUTextureFormat_ASTC4x4UnormSrgb) \
-    V(WGPUTextureFormat_ASTC5x4Unorm) \
-    V(WGPUTextureFormat_ASTC5x4UnormSrgb) \
-    V(WGPUTextureFormat_ASTC5x5Unorm) \
-    V(WGPUTextureFormat_ASTC5x5UnormSrgb) \
-    V(WGPUTextureFormat_ASTC6x5Unorm) \
-    V(WGPUTextureFormat_ASTC6x5UnormSrgb) \
-    V(WGPUTextureFormat_ASTC6x6Unorm) \
-    V(WGPUTextureFormat_ASTC6x6UnormSrgb) \
-    V(WGPUTextureFormat_ASTC8x5Unorm) \
-    V(WGPUTextureFormat_ASTC8x5UnormSrgb) \
-    V(WGPUTextureFormat_ASTC8x6Unorm) \
-    V(WGPUTextureFormat_ASTC8x6UnormSrgb) \
-    V(WGPUTextureFormat_ASTC8x8Unorm) \
-    V(WGPUTextureFormat_ASTC8x8UnormSrgb) \
-    V(WGPUTextureFormat_ASTC10x5Unorm) \
-    V(WGPUTextureFormat_ASTC10x5UnormSrgb) \
-    V(WGPUTextureFormat_ASTC10x6Unorm) \
-    V(WGPUTextureFormat_ASTC10x6UnormSrgb) \
-    V(WGPUTextureFormat_ASTC10x8Unorm) \
-    V(WGPUTextureFormat_ASTC10x8UnormSrgb) \
-    V(WGPUTextureFormat_ASTC10x10Unorm) \
-    V(WGPUTextureFormat_ASTC10x10UnormSrgb) \
-    V(WGPUTextureFormat_ASTC12x10Unorm) \
-    V(WGPUTextureFormat_ASTC12x10UnormSrgb) \
-    V(WGPUTextureFormat_ASTC12x12Unorm) \
-    V(WGPUTextureFormat_ASTC12x12UnormSrgb) \
-    E(WGPUTextureSampleType) \
-    V(WGPUTextureSampleType_BindingNotUsed) \
-    V(WGPUTextureSampleType_Undefined) \
-    V(WGPUTextureSampleType_Float) \
-    V(WGPUTextureSampleType_UnfilterableFloat) \
-    V(WGPUTextureSampleType_Depth) \
-    V(WGPUTextureSampleType_Sint) \
-    V(WGPUTextureSampleType_Uint) \
-    E(WGPUTextureViewDimension) \
-    V(WGPUTextureViewDimension_Undefined) \
-    V(WGPUTextureViewDimension_1D) \
-    V(WGPUTextureViewDimension_2D) \
-    V(WGPUTextureViewDimension_2DArray) \
-    V(WGPUTextureViewDimension_Cube) \
-    V(WGPUTextureViewDimension_CubeArray) \
-    V(WGPUTextureViewDimension_3D) \
-    E(WGPUToneMappingMode) \
-    V(WGPUToneMappingMode_Standard) \
-    V(WGPUToneMappingMode_Extended) \
-    E(WGPUVertexFormat) \
-    V(WGPUVertexFormat_Uint8) \
-    V(WGPUVertexFormat_Uint8x2) \
-    V(WGPUVertexFormat_Uint8x4) \
-    V(WGPUVertexFormat_Sint8) \
-    V(WGPUVertexFormat_Sint8x2) \
-    V(WGPUVertexFormat_Sint8x4) \
-    V(WGPUVertexFormat_Unorm8) \
-    V(WGPUVertexFormat_Unorm8x2) \
-    V(WGPUVertexFormat_Unorm8x4) \
-    V(WGPUVertexFormat_Snorm8) \
-    V(WGPUVertexFormat_Snorm8x2) \
-    V(WGPUVertexFormat_Snorm8x4) \
-    V(WGPUVertexFormat_Uint16) \
-    V(WGPUVertexFormat_Uint16x2) \
-    V(WGPUVertexFormat_Uint16x4) \
-    V(WGPUVertexFormat_Sint16) \
-    V(WGPUVertexFormat_Sint16x2) \
-    V(WGPUVertexFormat_Sint16x4) \
-    V(WGPUVertexFormat_Unorm16) \
-    V(WGPUVertexFormat_Unorm16x2) \
-    V(WGPUVertexFormat_Unorm16x4) \
-    V(WGPUVertexFormat_Snorm16) \
-    V(WGPUVertexFormat_Snorm16x2) \
-    V(WGPUVertexFormat_Snorm16x4) \
-    V(WGPUVertexFormat_Float16) \
-    V(WGPUVertexFormat_Float16x2) \
-    V(WGPUVertexFormat_Float16x4) \
-    V(WGPUVertexFormat_Float32) \
-    V(WGPUVertexFormat_Float32x2) \
-    V(WGPUVertexFormat_Float32x3) \
-    V(WGPUVertexFormat_Float32x4) \
-    V(WGPUVertexFormat_Uint32) \
-    V(WGPUVertexFormat_Uint32x2) \
-    V(WGPUVertexFormat_Uint32x3) \
-    V(WGPUVertexFormat_Uint32x4) \
-    V(WGPUVertexFormat_Sint32) \
-    V(WGPUVertexFormat_Sint32x2) \
-    V(WGPUVertexFormat_Sint32x3) \
-    V(WGPUVertexFormat_Sint32x4) \
-    V(WGPUVertexFormat_Unorm10_10_10_2) \
-    V(WGPUVertexFormat_Unorm8x4BGRA) \
-    V(WGPUVertexFormat_Snorm10_10_10_2) \
-    E(WGPUVertexStepMode) \
-    V(WGPUVertexStepMode_Undefined) \
-    V(WGPUVertexStepMode_Vertex) \
-    V(WGPUVertexStepMode_Instance) \
-    E(WGPUWaitStatus) \
-    V(WGPUWaitStatus_Success) \
-    V(WGPUWaitStatus_TimedOut) \
-    V(WGPUWaitStatus_Error) \
+    V(WGPUSurfaceGetCurrentTextureStatus_Timeout) V(WGPUSurfaceGetCurrentTextureStatus_Outdated) \
+    V(WGPUSurfaceGetCurrentTextureStatus_Lost) V(WGPUSurfaceGetCurrentTextureStatus_Error) \
+    E(WGPUTextureAspect) V(WGPUTextureAspect_Undefined) V(WGPUTextureAspect_All) \
+    V(WGPUTextureAspect_StencilOnly) V(WGPUTextureAspect_DepthOnly) E(WGPUTextureDimension) \
+    V(WGPUTextureDimension_Undefined) V(WGPUTextureDimension_1D) V(WGPUTextureDimension_2D) \
+    V(WGPUTextureDimension_3D) E(WGPUTextureFormat) V(WGPUTextureFormat_Undefined) \
+    V(WGPUTextureFormat_R8Unorm) V(WGPUTextureFormat_R8Snorm) V(WGPUTextureFormat_R8Uint) \
+    V(WGPUTextureFormat_R8Sint) V(WGPUTextureFormat_R16Unorm) V(WGPUTextureFormat_R16Snorm) \
+    V(WGPUTextureFormat_R16Uint) V(WGPUTextureFormat_R16Sint) V(WGPUTextureFormat_R16Float) \
+    V(WGPUTextureFormat_RG8Unorm) V(WGPUTextureFormat_RG8Snorm) V(WGPUTextureFormat_RG8Uint) \
+    V(WGPUTextureFormat_RG8Sint) V(WGPUTextureFormat_R32Float) V(WGPUTextureFormat_R32Uint) \
+    V(WGPUTextureFormat_R32Sint) V(WGPUTextureFormat_RG16Unorm) V(WGPUTextureFormat_RG16Snorm) \
+    V(WGPUTextureFormat_RG16Uint) V(WGPUTextureFormat_RG16Sint) V(WGPUTextureFormat_RG16Float) \
+    V(WGPUTextureFormat_RGBA8Unorm) V(WGPUTextureFormat_RGBA8UnormSrgb) \
+    V(WGPUTextureFormat_RGBA8Snorm) V(WGPUTextureFormat_RGBA8Uint) \
+    V(WGPUTextureFormat_RGBA8Sint) V(WGPUTextureFormat_BGRA8Unorm) \
+    V(WGPUTextureFormat_BGRA8UnormSrgb) V(WGPUTextureFormat_RGB10A2Uint) \
+    V(WGPUTextureFormat_RGB10A2Unorm) V(WGPUTextureFormat_RG11B10Ufloat) \
+    V(WGPUTextureFormat_RGB9E5Ufloat) V(WGPUTextureFormat_RG32Float) \
+    V(WGPUTextureFormat_RG32Uint) V(WGPUTextureFormat_RG32Sint) V(WGPUTextureFormat_RGBA16Unorm) \
+    V(WGPUTextureFormat_RGBA16Snorm) V(WGPUTextureFormat_RGBA16Uint) \
+    V(WGPUTextureFormat_RGBA16Sint) V(WGPUTextureFormat_RGBA16Float) \
+    V(WGPUTextureFormat_RGBA32Float) V(WGPUTextureFormat_RGBA32Uint) \
+    V(WGPUTextureFormat_RGBA32Sint) V(WGPUTextureFormat_Stencil8) \
+    V(WGPUTextureFormat_Depth16Unorm) V(WGPUTextureFormat_Depth24Plus) \
+    V(WGPUTextureFormat_Depth24PlusStencil8) V(WGPUTextureFormat_Depth32Float) \
+    V(WGPUTextureFormat_Depth32FloatStencil8) V(WGPUTextureFormat_BC1RGBAUnorm) \
+    V(WGPUTextureFormat_BC1RGBAUnormSrgb) V(WGPUTextureFormat_BC2RGBAUnorm) \
+    V(WGPUTextureFormat_BC2RGBAUnormSrgb) V(WGPUTextureFormat_BC3RGBAUnorm) \
+    V(WGPUTextureFormat_BC3RGBAUnormSrgb) V(WGPUTextureFormat_BC4RUnorm) \
+    V(WGPUTextureFormat_BC4RSnorm) V(WGPUTextureFormat_BC5RGUnorm) \
+    V(WGPUTextureFormat_BC5RGSnorm) V(WGPUTextureFormat_BC6HRGBUfloat) \
+    V(WGPUTextureFormat_BC6HRGBFloat) V(WGPUTextureFormat_BC7RGBAUnorm) \
+    V(WGPUTextureFormat_BC7RGBAUnormSrgb) V(WGPUTextureFormat_ETC2RGB8Unorm) \
+    V(WGPUTextureFormat_ETC2RGB8UnormSrgb) V(WGPUTextureFormat_ETC2RGB8A1Unorm) \
+    V(WGPUTextureFormat_ETC2RGB8A1UnormSrgb) V(WGPUTextureFormat_ETC2RGBA8Unorm) \
+    V(WGPUTextureFormat_ETC2RGBA8UnormSrgb) V(WGPUTextureFormat_EACR11Unorm) \
+    V(WGPUTextureFormat_EACR11Snorm) V(WGPUTextureFormat_EACRG11Unorm) \
+    V(WGPUTextureFormat_EACRG11Snorm) V(WGPUTextureFormat_ASTC4x4Unorm) \
+    V(WGPUTextureFormat_ASTC4x4UnormSrgb) V(WGPUTextureFormat_ASTC5x4Unorm) \
+    V(WGPUTextureFormat_ASTC5x4UnormSrgb) V(WGPUTextureFormat_ASTC5x5Unorm) \
+    V(WGPUTextureFormat_ASTC5x5UnormSrgb) V(WGPUTextureFormat_ASTC6x5Unorm) \
+    V(WGPUTextureFormat_ASTC6x5UnormSrgb) V(WGPUTextureFormat_ASTC6x6Unorm) \
+    V(WGPUTextureFormat_ASTC6x6UnormSrgb) V(WGPUTextureFormat_ASTC8x5Unorm) \
+    V(WGPUTextureFormat_ASTC8x5UnormSrgb) V(WGPUTextureFormat_ASTC8x6Unorm) \
+    V(WGPUTextureFormat_ASTC8x6UnormSrgb) V(WGPUTextureFormat_ASTC8x8Unorm) \
+    V(WGPUTextureFormat_ASTC8x8UnormSrgb) V(WGPUTextureFormat_ASTC10x5Unorm) \
+    V(WGPUTextureFormat_ASTC10x5UnormSrgb) V(WGPUTextureFormat_ASTC10x6Unorm) \
+    V(WGPUTextureFormat_ASTC10x6UnormSrgb) V(WGPUTextureFormat_ASTC10x8Unorm) \
+    V(WGPUTextureFormat_ASTC10x8UnormSrgb) V(WGPUTextureFormat_ASTC10x10Unorm) \
+    V(WGPUTextureFormat_ASTC10x10UnormSrgb) V(WGPUTextureFormat_ASTC12x10Unorm) \
+    V(WGPUTextureFormat_ASTC12x10UnormSrgb) V(WGPUTextureFormat_ASTC12x12Unorm) \
+    V(WGPUTextureFormat_ASTC12x12UnormSrgb) E(WGPUTextureSampleType) \
+    V(WGPUTextureSampleType_BindingNotUsed) V(WGPUTextureSampleType_Undefined) \
+    V(WGPUTextureSampleType_Float) V(WGPUTextureSampleType_UnfilterableFloat) \
+    V(WGPUTextureSampleType_Depth) V(WGPUTextureSampleType_Sint) V(WGPUTextureSampleType_Uint) \
+    E(WGPUTextureViewDimension) V(WGPUTextureViewDimension_Undefined) \
+    V(WGPUTextureViewDimension_1D) V(WGPUTextureViewDimension_2D) \
+    V(WGPUTextureViewDimension_2DArray) V(WGPUTextureViewDimension_Cube) \
+    V(WGPUTextureViewDimension_CubeArray) V(WGPUTextureViewDimension_3D) E(WGPUToneMappingMode) \
+    V(WGPUToneMappingMode_Standard) V(WGPUToneMappingMode_Extended) E(WGPUVertexFormat) \
+    V(WGPUVertexFormat_Uint8) V(WGPUVertexFormat_Uint8x2) V(WGPUVertexFormat_Uint8x4) \
+    V(WGPUVertexFormat_Sint8) V(WGPUVertexFormat_Sint8x2) V(WGPUVertexFormat_Sint8x4) \
+    V(WGPUVertexFormat_Unorm8) V(WGPUVertexFormat_Unorm8x2) V(WGPUVertexFormat_Unorm8x4) \
+    V(WGPUVertexFormat_Snorm8) V(WGPUVertexFormat_Snorm8x2) V(WGPUVertexFormat_Snorm8x4) \
+    V(WGPUVertexFormat_Uint16) V(WGPUVertexFormat_Uint16x2) V(WGPUVertexFormat_Uint16x4) \
+    V(WGPUVertexFormat_Sint16) V(WGPUVertexFormat_Sint16x2) V(WGPUVertexFormat_Sint16x4) \
+    V(WGPUVertexFormat_Unorm16) V(WGPUVertexFormat_Unorm16x2) V(WGPUVertexFormat_Unorm16x4) \
+    V(WGPUVertexFormat_Snorm16) V(WGPUVertexFormat_Snorm16x2) V(WGPUVertexFormat_Snorm16x4) \
+    V(WGPUVertexFormat_Float16) V(WGPUVertexFormat_Float16x2) V(WGPUVertexFormat_Float16x4) \
+    V(WGPUVertexFormat_Float32) V(WGPUVertexFormat_Float32x2) V(WGPUVertexFormat_Float32x3) \
+    V(WGPUVertexFormat_Float32x4) V(WGPUVertexFormat_Uint32) V(WGPUVertexFormat_Uint32x2) \
+    V(WGPUVertexFormat_Uint32x3) V(WGPUVertexFormat_Uint32x4) V(WGPUVertexFormat_Sint32) \
+    V(WGPUVertexFormat_Sint32x2) V(WGPUVertexFormat_Sint32x3) V(WGPUVertexFormat_Sint32x4) \
+    V(WGPUVertexFormat_Unorm10_10_10_2) V(WGPUVertexFormat_Unorm8x4BGRA) \
+    V(WGPUVertexFormat_Snorm10_10_10_2) E(WGPUVertexStepMode) V(WGPUVertexStepMode_Undefined) \
+    V(WGPUVertexStepMode_Vertex) V(WGPUVertexStepMode_Instance) E(WGPUWaitStatus) \
+    V(WGPUWaitStatus_Success) V(WGPUWaitStatus_TimedOut) V(WGPUWaitStatus_Error) \
     E(WGPUWGSLLanguageFeatureName) \
     V(WGPUWGSLLanguageFeatureName_ReadonlyAndReadwriteStorageTextures) \
     V(WGPUWGSLLanguageFeatureName_Packed4x8IntegerDotProduct) \
@@ -1000,563 +475,319 @@
     V(WGPUWGSLLanguageFeatureName_TextureFormatsTier1) \
     V(WGPUWGSLLanguageFeatureName_LinearIndexing) \
     V(WGPUWGSLLanguageFeatureName_ImmediateAddressSpace) \
-    V(WGPUWGSLLanguageFeatureName_BufferView) \
-    V(WGPUWGSLLanguageFeatureName_SwizzleAssignment) \
-    V(WGPUWGSLLanguageFeatureName_FragmentDepth) \
-    K(WGPUBufferUsage_None) \
-    K(WGPUBufferUsage_MapRead) \
-    K(WGPUBufferUsage_MapWrite) \
-    K(WGPUBufferUsage_CopySrc) \
-    K(WGPUBufferUsage_CopyDst) \
-    K(WGPUBufferUsage_Index) \
-    K(WGPUBufferUsage_Vertex) \
-    K(WGPUBufferUsage_Uniform) \
-    K(WGPUBufferUsage_Storage) \
-    K(WGPUBufferUsage_Indirect) \
-    K(WGPUBufferUsage_QueryResolve) \
-    K(WGPUColorWriteMask_None) \
-    K(WGPUColorWriteMask_Red) \
-    K(WGPUColorWriteMask_Green) \
-    K(WGPUColorWriteMask_Blue) \
-    K(WGPUColorWriteMask_Alpha) \
-    K(WGPUColorWriteMask_All) \
-    K(WGPUMapMode_None) \
-    K(WGPUMapMode_Read) \
-    K(WGPUMapMode_Write) \
-    K(WGPUShaderStage_None) \
-    K(WGPUShaderStage_Vertex) \
-    K(WGPUShaderStage_Fragment) \
-    K(WGPUShaderStage_Compute) \
-    K(WGPUTextureUsage_None) \
-    K(WGPUTextureUsage_CopySrc) \
-    K(WGPUTextureUsage_CopyDst) \
-    K(WGPUTextureUsage_TextureBinding) \
-    K(WGPUTextureUsage_StorageBinding) \
-    K(WGPUTextureUsage_RenderAttachment) \
-    K(WGPUTextureUsage_TransientAttachment) \
-    K(WGPU_TRUE) \
-    K(WGPU_FALSE) \
-    K(WGPU_ARRAY_LAYER_COUNT_UNDEFINED) \
-    K(WGPU_COPY_STRIDE_UNDEFINED) \
-    K(WGPU_DEPTH_SLICE_UNDEFINED) \
-    K(WGPU_LIMIT_U32_UNDEFINED) \
-    K(WGPU_LIMIT_U64_UNDEFINED) \
-    K(WGPU_MIP_LEVEL_COUNT_UNDEFINED) \
-    K(WGPU_QUERY_SET_INDEX_UNDEFINED) \
-    K(WGPU_STRLEN) \
-    K(WGPU_WHOLE_MAP_SIZE) \
-    K(WGPU_WHOLE_SIZE) \
+    V(WGPUWGSLLanguageFeatureName_BufferView) V(WGPUWGSLLanguageFeatureName_SwizzleAssignment) \
+    V(WGPUWGSLLanguageFeatureName_FragmentDepth) K(WGPUBufferUsage_None) \
+    K(WGPUBufferUsage_MapRead) K(WGPUBufferUsage_MapWrite) K(WGPUBufferUsage_CopySrc) \
+    K(WGPUBufferUsage_CopyDst) K(WGPUBufferUsage_Index) K(WGPUBufferUsage_Vertex) \
+    K(WGPUBufferUsage_Uniform) K(WGPUBufferUsage_Storage) K(WGPUBufferUsage_Indirect) \
+    K(WGPUBufferUsage_QueryResolve) K(WGPUColorWriteMask_None) K(WGPUColorWriteMask_Red) \
+    K(WGPUColorWriteMask_Green) K(WGPUColorWriteMask_Blue) K(WGPUColorWriteMask_Alpha) \
+    K(WGPUColorWriteMask_All) K(WGPUMapMode_None) K(WGPUMapMode_Read) K(WGPUMapMode_Write) \
+    K(WGPUShaderStage_None) K(WGPUShaderStage_Vertex) K(WGPUShaderStage_Fragment) \
+    K(WGPUShaderStage_Compute) K(WGPUTextureUsage_None) K(WGPUTextureUsage_CopySrc) \
+    K(WGPUTextureUsage_CopyDst) K(WGPUTextureUsage_TextureBinding) \
+    K(WGPUTextureUsage_StorageBinding) K(WGPUTextureUsage_RenderAttachment) \
+    K(WGPUTextureUsage_TransientAttachment) K(WGPU_TRUE) K(WGPU_FALSE) \
+    K(WGPU_ARRAY_LAYER_COUNT_UNDEFINED) K(WGPU_COPY_STRIDE_UNDEFINED) \
+    K(WGPU_DEPTH_SLICE_UNDEFINED) K(WGPU_LIMIT_U32_UNDEFINED) K(WGPU_LIMIT_U64_UNDEFINED) \
+    K(WGPU_MIP_LEVEL_COUNT_UNDEFINED) K(WGPU_QUERY_SET_INDEX_UNDEFINED) K(WGPU_STRLEN) \
+    K(WGPU_WHOLE_MAP_SIZE) K(WGPU_WHOLE_SIZE)
 
 
 /* Every value of one enum, in header order, for code that must consider each value
    the header declares (pair with an exhaustive switch so a new value forces a decision). */
 #define DOE_WEBGPU_VALUES_WGPUAdapterType(V) \
-    V(WGPUAdapterType_DiscreteGPU) \
-    V(WGPUAdapterType_IntegratedGPU) \
-    V(WGPUAdapterType_CPU) \
-    V(WGPUAdapterType_Unknown) \
+    V(WGPUAdapterType_DiscreteGPU) V(WGPUAdapterType_IntegratedGPU) V(WGPUAdapterType_CPU) \
+    V(WGPUAdapterType_Unknown)
 
 #define DOE_WEBGPU_VALUES_WGPUAddressMode(V) \
-    V(WGPUAddressMode_Undefined) \
-    V(WGPUAddressMode_ClampToEdge) \
-    V(WGPUAddressMode_Repeat) \
-    V(WGPUAddressMode_MirrorRepeat) \
+    V(WGPUAddressMode_Undefined) V(WGPUAddressMode_ClampToEdge) V(WGPUAddressMode_Repeat) \
+    V(WGPUAddressMode_MirrorRepeat)
 
 #define DOE_WEBGPU_VALUES_WGPUBackendType(V) \
-    V(WGPUBackendType_Undefined) \
-    V(WGPUBackendType_Null) \
-    V(WGPUBackendType_WebGPU) \
-    V(WGPUBackendType_D3D11) \
-    V(WGPUBackendType_D3D12) \
-    V(WGPUBackendType_Metal) \
-    V(WGPUBackendType_Vulkan) \
-    V(WGPUBackendType_OpenGL) \
-    V(WGPUBackendType_OpenGLES) \
+    V(WGPUBackendType_Undefined) V(WGPUBackendType_Null) V(WGPUBackendType_WebGPU) \
+    V(WGPUBackendType_D3D11) V(WGPUBackendType_D3D12) V(WGPUBackendType_Metal) \
+    V(WGPUBackendType_Vulkan) V(WGPUBackendType_OpenGL) V(WGPUBackendType_OpenGLES)
 
 #define DOE_WEBGPU_VALUES_WGPUBlendFactor(V) \
-    V(WGPUBlendFactor_Undefined) \
-    V(WGPUBlendFactor_Zero) \
-    V(WGPUBlendFactor_One) \
-    V(WGPUBlendFactor_Src) \
-    V(WGPUBlendFactor_OneMinusSrc) \
-    V(WGPUBlendFactor_SrcAlpha) \
-    V(WGPUBlendFactor_OneMinusSrcAlpha) \
-    V(WGPUBlendFactor_Dst) \
-    V(WGPUBlendFactor_OneMinusDst) \
-    V(WGPUBlendFactor_DstAlpha) \
-    V(WGPUBlendFactor_OneMinusDstAlpha) \
-    V(WGPUBlendFactor_SrcAlphaSaturated) \
-    V(WGPUBlendFactor_Constant) \
-    V(WGPUBlendFactor_OneMinusConstant) \
-    V(WGPUBlendFactor_Src1) \
-    V(WGPUBlendFactor_OneMinusSrc1) \
-    V(WGPUBlendFactor_Src1Alpha) \
-    V(WGPUBlendFactor_OneMinusSrc1Alpha) \
+    V(WGPUBlendFactor_Undefined) V(WGPUBlendFactor_Zero) V(WGPUBlendFactor_One) \
+    V(WGPUBlendFactor_Src) V(WGPUBlendFactor_OneMinusSrc) V(WGPUBlendFactor_SrcAlpha) \
+    V(WGPUBlendFactor_OneMinusSrcAlpha) V(WGPUBlendFactor_Dst) V(WGPUBlendFactor_OneMinusDst) \
+    V(WGPUBlendFactor_DstAlpha) V(WGPUBlendFactor_OneMinusDstAlpha) \
+    V(WGPUBlendFactor_SrcAlphaSaturated) V(WGPUBlendFactor_Constant) \
+    V(WGPUBlendFactor_OneMinusConstant) V(WGPUBlendFactor_Src1) V(WGPUBlendFactor_OneMinusSrc1) \
+    V(WGPUBlendFactor_Src1Alpha) V(WGPUBlendFactor_OneMinusSrc1Alpha)
 
 #define DOE_WEBGPU_VALUES_WGPUBlendOperation(V) \
-    V(WGPUBlendOperation_Undefined) \
-    V(WGPUBlendOperation_Add) \
-    V(WGPUBlendOperation_Subtract) \
-    V(WGPUBlendOperation_ReverseSubtract) \
-    V(WGPUBlendOperation_Min) \
-    V(WGPUBlendOperation_Max) \
+    V(WGPUBlendOperation_Undefined) V(WGPUBlendOperation_Add) V(WGPUBlendOperation_Subtract) \
+    V(WGPUBlendOperation_ReverseSubtract) V(WGPUBlendOperation_Min) V(WGPUBlendOperation_Max)
 
 #define DOE_WEBGPU_VALUES_WGPUBufferBindingType(V) \
-    V(WGPUBufferBindingType_BindingNotUsed) \
-    V(WGPUBufferBindingType_Undefined) \
-    V(WGPUBufferBindingType_Uniform) \
-    V(WGPUBufferBindingType_Storage) \
-    V(WGPUBufferBindingType_ReadOnlyStorage) \
+    V(WGPUBufferBindingType_BindingNotUsed) V(WGPUBufferBindingType_Undefined) \
+    V(WGPUBufferBindingType_Uniform) V(WGPUBufferBindingType_Storage) \
+    V(WGPUBufferBindingType_ReadOnlyStorage)
 
 #define DOE_WEBGPU_VALUES_WGPUBufferMapState(V) \
-    V(WGPUBufferMapState_Unmapped) \
-    V(WGPUBufferMapState_Pending) \
-    V(WGPUBufferMapState_Mapped) \
+    V(WGPUBufferMapState_Unmapped) V(WGPUBufferMapState_Pending) V(WGPUBufferMapState_Mapped)
 
 #define DOE_WEBGPU_VALUES_WGPUCallbackMode(V) \
-    V(WGPUCallbackMode_WaitAnyOnly) \
-    V(WGPUCallbackMode_AllowProcessEvents) \
-    V(WGPUCallbackMode_AllowSpontaneous) \
+    V(WGPUCallbackMode_WaitAnyOnly) V(WGPUCallbackMode_AllowProcessEvents) \
+    V(WGPUCallbackMode_AllowSpontaneous)
 
 #define DOE_WEBGPU_VALUES_WGPUCompareFunction(V) \
-    V(WGPUCompareFunction_Undefined) \
-    V(WGPUCompareFunction_Never) \
-    V(WGPUCompareFunction_Less) \
-    V(WGPUCompareFunction_Equal) \
-    V(WGPUCompareFunction_LessEqual) \
-    V(WGPUCompareFunction_Greater) \
-    V(WGPUCompareFunction_NotEqual) \
-    V(WGPUCompareFunction_GreaterEqual) \
-    V(WGPUCompareFunction_Always) \
+    V(WGPUCompareFunction_Undefined) V(WGPUCompareFunction_Never) V(WGPUCompareFunction_Less) \
+    V(WGPUCompareFunction_Equal) V(WGPUCompareFunction_LessEqual) V(WGPUCompareFunction_Greater) \
+    V(WGPUCompareFunction_NotEqual) V(WGPUCompareFunction_GreaterEqual) \
+    V(WGPUCompareFunction_Always)
 
 #define DOE_WEBGPU_VALUES_WGPUCompilationInfoRequestStatus(V) \
     V(WGPUCompilationInfoRequestStatus_Success) \
-    V(WGPUCompilationInfoRequestStatus_CallbackCancelled) \
+    V(WGPUCompilationInfoRequestStatus_CallbackCancelled)
 
 #define DOE_WEBGPU_VALUES_WGPUCompilationMessageType(V) \
-    V(WGPUCompilationMessageType_Error) \
-    V(WGPUCompilationMessageType_Warning) \
-    V(WGPUCompilationMessageType_Info) \
+    V(WGPUCompilationMessageType_Error) V(WGPUCompilationMessageType_Warning) \
+    V(WGPUCompilationMessageType_Info)
 
 #define DOE_WEBGPU_VALUES_WGPUComponentSwizzle(V) \
-    V(WGPUComponentSwizzle_Undefined) \
-    V(WGPUComponentSwizzle_Zero) \
-    V(WGPUComponentSwizzle_One) \
-    V(WGPUComponentSwizzle_R) \
-    V(WGPUComponentSwizzle_G) \
-    V(WGPUComponentSwizzle_B) \
-    V(WGPUComponentSwizzle_A) \
+    V(WGPUComponentSwizzle_Undefined) V(WGPUComponentSwizzle_Zero) V(WGPUComponentSwizzle_One) \
+    V(WGPUComponentSwizzle_R) V(WGPUComponentSwizzle_G) V(WGPUComponentSwizzle_B) \
+    V(WGPUComponentSwizzle_A)
 
 #define DOE_WEBGPU_VALUES_WGPUCompositeAlphaMode(V) \
-    V(WGPUCompositeAlphaMode_Auto) \
-    V(WGPUCompositeAlphaMode_Opaque) \
-    V(WGPUCompositeAlphaMode_Premultiplied) \
-    V(WGPUCompositeAlphaMode_Unpremultiplied) \
-    V(WGPUCompositeAlphaMode_Inherit) \
+    V(WGPUCompositeAlphaMode_Auto) V(WGPUCompositeAlphaMode_Opaque) \
+    V(WGPUCompositeAlphaMode_Premultiplied) V(WGPUCompositeAlphaMode_Unpremultiplied) \
+    V(WGPUCompositeAlphaMode_Inherit)
 
 #define DOE_WEBGPU_VALUES_WGPUCreatePipelineAsyncStatus(V) \
-    V(WGPUCreatePipelineAsyncStatus_Success) \
-    V(WGPUCreatePipelineAsyncStatus_CallbackCancelled) \
+    V(WGPUCreatePipelineAsyncStatus_Success) V(WGPUCreatePipelineAsyncStatus_CallbackCancelled) \
     V(WGPUCreatePipelineAsyncStatus_ValidationError) \
-    V(WGPUCreatePipelineAsyncStatus_InternalError) \
+    V(WGPUCreatePipelineAsyncStatus_InternalError)
 
 #define DOE_WEBGPU_VALUES_WGPUCullMode(V) \
-    V(WGPUCullMode_Undefined) \
-    V(WGPUCullMode_None) \
-    V(WGPUCullMode_Front) \
-    V(WGPUCullMode_Back) \
+    V(WGPUCullMode_Undefined) V(WGPUCullMode_None) V(WGPUCullMode_Front) V(WGPUCullMode_Back)
 
 #define DOE_WEBGPU_VALUES_WGPUDeviceLostReason(V) \
-    V(WGPUDeviceLostReason_Unknown) \
-    V(WGPUDeviceLostReason_Destroyed) \
-    V(WGPUDeviceLostReason_CallbackCancelled) \
-    V(WGPUDeviceLostReason_FailedCreation) \
+    V(WGPUDeviceLostReason_Unknown) V(WGPUDeviceLostReason_Destroyed) \
+    V(WGPUDeviceLostReason_CallbackCancelled) V(WGPUDeviceLostReason_FailedCreation)
 
 #define DOE_WEBGPU_VALUES_WGPUErrorFilter(V) \
-    V(WGPUErrorFilter_Validation) \
-    V(WGPUErrorFilter_OutOfMemory) \
-    V(WGPUErrorFilter_Internal) \
+    V(WGPUErrorFilter_Validation) V(WGPUErrorFilter_OutOfMemory) V(WGPUErrorFilter_Internal)
 
 #define DOE_WEBGPU_VALUES_WGPUErrorType(V) \
-    V(WGPUErrorType_NoError) \
-    V(WGPUErrorType_Validation) \
-    V(WGPUErrorType_OutOfMemory) \
-    V(WGPUErrorType_Internal) \
-    V(WGPUErrorType_Unknown) \
+    V(WGPUErrorType_NoError) V(WGPUErrorType_Validation) V(WGPUErrorType_OutOfMemory) \
+    V(WGPUErrorType_Internal) V(WGPUErrorType_Unknown)
 
 #define DOE_WEBGPU_VALUES_WGPUFeatureLevel(V) \
-    V(WGPUFeatureLevel_Undefined) \
-    V(WGPUFeatureLevel_Compatibility) \
-    V(WGPUFeatureLevel_Core) \
+    V(WGPUFeatureLevel_Undefined) V(WGPUFeatureLevel_Compatibility) V(WGPUFeatureLevel_Core)
 
 #define DOE_WEBGPU_VALUES_WGPUFeatureName(V) \
-    V(WGPUFeatureName_CoreFeaturesAndLimits) \
-    V(WGPUFeatureName_DepthClipControl) \
-    V(WGPUFeatureName_Depth32FloatStencil8) \
-    V(WGPUFeatureName_TextureCompressionBC) \
-    V(WGPUFeatureName_TextureCompressionBCSliced3D) \
-    V(WGPUFeatureName_TextureCompressionETC2) \
-    V(WGPUFeatureName_TextureCompressionASTC) \
-    V(WGPUFeatureName_TextureCompressionASTCSliced3D) \
-    V(WGPUFeatureName_TimestampQuery) \
-    V(WGPUFeatureName_IndirectFirstInstance) \
-    V(WGPUFeatureName_ShaderF16) \
-    V(WGPUFeatureName_RG11B10UfloatRenderable) \
-    V(WGPUFeatureName_BGRA8UnormStorage) \
-    V(WGPUFeatureName_Float32Filterable) \
-    V(WGPUFeatureName_Float32Blendable) \
-    V(WGPUFeatureName_ClipDistances) \
-    V(WGPUFeatureName_DualSourceBlending) \
-    V(WGPUFeatureName_Subgroups) \
-    V(WGPUFeatureName_TextureFormatsTier1) \
-    V(WGPUFeatureName_TextureFormatsTier2) \
-    V(WGPUFeatureName_PrimitiveIndex) \
-    V(WGPUFeatureName_TextureComponentSwizzle) \
-    V(WGPUFeatureName_SubgroupSizeControl) \
-    V(WGPUFeatureName_TextureCompressionUnaligned) \
-    V(WGPUFeatureName_AtomicVec2uMinMax) \
+    V(WGPUFeatureName_CoreFeaturesAndLimits) V(WGPUFeatureName_DepthClipControl) \
+    V(WGPUFeatureName_Depth32FloatStencil8) V(WGPUFeatureName_TextureCompressionBC) \
+    V(WGPUFeatureName_TextureCompressionBCSliced3D) V(WGPUFeatureName_TextureCompressionETC2) \
+    V(WGPUFeatureName_TextureCompressionASTC) V(WGPUFeatureName_TextureCompressionASTCSliced3D) \
+    V(WGPUFeatureName_TimestampQuery) V(WGPUFeatureName_IndirectFirstInstance) \
+    V(WGPUFeatureName_ShaderF16) V(WGPUFeatureName_RG11B10UfloatRenderable) \
+    V(WGPUFeatureName_BGRA8UnormStorage) V(WGPUFeatureName_Float32Filterable) \
+    V(WGPUFeatureName_Float32Blendable) V(WGPUFeatureName_ClipDistances) \
+    V(WGPUFeatureName_DualSourceBlending) V(WGPUFeatureName_Subgroups) \
+    V(WGPUFeatureName_TextureFormatsTier1) V(WGPUFeatureName_TextureFormatsTier2) \
+    V(WGPUFeatureName_PrimitiveIndex) V(WGPUFeatureName_TextureComponentSwizzle) \
+    V(WGPUFeatureName_SubgroupSizeControl) V(WGPUFeatureName_TextureCompressionUnaligned) \
+    V(WGPUFeatureName_AtomicVec2uMinMax)
 
 #define DOE_WEBGPU_VALUES_WGPUFilterMode(V) \
-    V(WGPUFilterMode_Undefined) \
-    V(WGPUFilterMode_Nearest) \
-    V(WGPUFilterMode_Linear) \
+    V(WGPUFilterMode_Undefined) V(WGPUFilterMode_Nearest) V(WGPUFilterMode_Linear)
 
 #define DOE_WEBGPU_VALUES_WGPUFrontFace(V) \
-    V(WGPUFrontFace_Undefined) \
-    V(WGPUFrontFace_CCW) \
-    V(WGPUFrontFace_CW) \
+    V(WGPUFrontFace_Undefined) V(WGPUFrontFace_CCW) V(WGPUFrontFace_CW)
 
 #define DOE_WEBGPU_VALUES_WGPUIndexFormat(V) \
-    V(WGPUIndexFormat_Undefined) \
-    V(WGPUIndexFormat_Uint16) \
-    V(WGPUIndexFormat_Uint32) \
+    V(WGPUIndexFormat_Undefined) V(WGPUIndexFormat_Uint16) V(WGPUIndexFormat_Uint32)
 
 #define DOE_WEBGPU_VALUES_WGPUInstanceFeatureName(V) \
-    V(WGPUInstanceFeatureName_TimedWaitAny) \
-    V(WGPUInstanceFeatureName_ShaderSourceSPIRV) \
-    V(WGPUInstanceFeatureName_MultipleDevicesPerAdapter) \
+    V(WGPUInstanceFeatureName_TimedWaitAny) V(WGPUInstanceFeatureName_ShaderSourceSPIRV) \
+    V(WGPUInstanceFeatureName_MultipleDevicesPerAdapter)
 
 #define DOE_WEBGPU_VALUES_WGPULoadOp(V) \
-    V(WGPULoadOp_Undefined) \
-    V(WGPULoadOp_Load) \
-    V(WGPULoadOp_Clear) \
+    V(WGPULoadOp_Undefined) V(WGPULoadOp_Load) V(WGPULoadOp_Clear)
 
 #define DOE_WEBGPU_VALUES_WGPUMapAsyncStatus(V) \
-    V(WGPUMapAsyncStatus_Success) \
-    V(WGPUMapAsyncStatus_CallbackCancelled) \
-    V(WGPUMapAsyncStatus_Error) \
-    V(WGPUMapAsyncStatus_Aborted) \
+    V(WGPUMapAsyncStatus_Success) V(WGPUMapAsyncStatus_CallbackCancelled) \
+    V(WGPUMapAsyncStatus_Error) V(WGPUMapAsyncStatus_Aborted)
 
 #define DOE_WEBGPU_VALUES_WGPUMipmapFilterMode(V) \
-    V(WGPUMipmapFilterMode_Undefined) \
-    V(WGPUMipmapFilterMode_Nearest) \
-    V(WGPUMipmapFilterMode_Linear) \
+    V(WGPUMipmapFilterMode_Undefined) V(WGPUMipmapFilterMode_Nearest) \
+    V(WGPUMipmapFilterMode_Linear)
 
 #define DOE_WEBGPU_VALUES_WGPUOptionalBool(V) \
-    V(WGPUOptionalBool_False) \
-    V(WGPUOptionalBool_True) \
-    V(WGPUOptionalBool_Undefined) \
+    V(WGPUOptionalBool_False) V(WGPUOptionalBool_True) V(WGPUOptionalBool_Undefined)
 
 #define DOE_WEBGPU_VALUES_WGPUPopErrorScopeStatus(V) \
-    V(WGPUPopErrorScopeStatus_Success) \
-    V(WGPUPopErrorScopeStatus_CallbackCancelled) \
-    V(WGPUPopErrorScopeStatus_Error) \
+    V(WGPUPopErrorScopeStatus_Success) V(WGPUPopErrorScopeStatus_CallbackCancelled) \
+    V(WGPUPopErrorScopeStatus_Error)
 
 #define DOE_WEBGPU_VALUES_WGPUPowerPreference(V) \
-    V(WGPUPowerPreference_Undefined) \
-    V(WGPUPowerPreference_LowPower) \
-    V(WGPUPowerPreference_HighPerformance) \
+    V(WGPUPowerPreference_Undefined) V(WGPUPowerPreference_LowPower) \
+    V(WGPUPowerPreference_HighPerformance)
 
 #define DOE_WEBGPU_VALUES_WGPUPredefinedColorSpace(V) \
-    V(WGPUPredefinedColorSpace_SRGB) \
-    V(WGPUPredefinedColorSpace_DisplayP3) \
+    V(WGPUPredefinedColorSpace_SRGB) V(WGPUPredefinedColorSpace_DisplayP3)
 
 #define DOE_WEBGPU_VALUES_WGPUPresentMode(V) \
-    V(WGPUPresentMode_Undefined) \
-    V(WGPUPresentMode_Fifo) \
-    V(WGPUPresentMode_FifoRelaxed) \
-    V(WGPUPresentMode_Immediate) \
-    V(WGPUPresentMode_Mailbox) \
+    V(WGPUPresentMode_Undefined) V(WGPUPresentMode_Fifo) V(WGPUPresentMode_FifoRelaxed) \
+    V(WGPUPresentMode_Immediate) V(WGPUPresentMode_Mailbox)
 
 #define DOE_WEBGPU_VALUES_WGPUPrimitiveTopology(V) \
-    V(WGPUPrimitiveTopology_Undefined) \
-    V(WGPUPrimitiveTopology_PointList) \
-    V(WGPUPrimitiveTopology_LineList) \
-    V(WGPUPrimitiveTopology_LineStrip) \
-    V(WGPUPrimitiveTopology_TriangleList) \
-    V(WGPUPrimitiveTopology_TriangleStrip) \
+    V(WGPUPrimitiveTopology_Undefined) V(WGPUPrimitiveTopology_PointList) \
+    V(WGPUPrimitiveTopology_LineList) V(WGPUPrimitiveTopology_LineStrip) \
+    V(WGPUPrimitiveTopology_TriangleList) V(WGPUPrimitiveTopology_TriangleStrip)
 
 #define DOE_WEBGPU_VALUES_WGPUQueryType(V) \
-    V(WGPUQueryType_Occlusion) \
-    V(WGPUQueryType_Timestamp) \
+    V(WGPUQueryType_Occlusion) V(WGPUQueryType_Timestamp)
 
 #define DOE_WEBGPU_VALUES_WGPUQueueWorkDoneStatus(V) \
-    V(WGPUQueueWorkDoneStatus_Success) \
-    V(WGPUQueueWorkDoneStatus_CallbackCancelled) \
-    V(WGPUQueueWorkDoneStatus_Error) \
+    V(WGPUQueueWorkDoneStatus_Success) V(WGPUQueueWorkDoneStatus_CallbackCancelled) \
+    V(WGPUQueueWorkDoneStatus_Error)
 
 #define DOE_WEBGPU_VALUES_WGPURequestAdapterStatus(V) \
-    V(WGPURequestAdapterStatus_Success) \
-    V(WGPURequestAdapterStatus_CallbackCancelled) \
-    V(WGPURequestAdapterStatus_Unavailable) \
-    V(WGPURequestAdapterStatus_Error) \
+    V(WGPURequestAdapterStatus_Success) V(WGPURequestAdapterStatus_CallbackCancelled) \
+    V(WGPURequestAdapterStatus_Unavailable) V(WGPURequestAdapterStatus_Error)
 
 #define DOE_WEBGPU_VALUES_WGPURequestDeviceStatus(V) \
-    V(WGPURequestDeviceStatus_Success) \
-    V(WGPURequestDeviceStatus_CallbackCancelled) \
-    V(WGPURequestDeviceStatus_Error) \
+    V(WGPURequestDeviceStatus_Success) V(WGPURequestDeviceStatus_CallbackCancelled) \
+    V(WGPURequestDeviceStatus_Error)
 
 #define DOE_WEBGPU_VALUES_WGPUSamplerBindingType(V) \
-    V(WGPUSamplerBindingType_BindingNotUsed) \
-    V(WGPUSamplerBindingType_Undefined) \
-    V(WGPUSamplerBindingType_Filtering) \
-    V(WGPUSamplerBindingType_NonFiltering) \
-    V(WGPUSamplerBindingType_Comparison) \
+    V(WGPUSamplerBindingType_BindingNotUsed) V(WGPUSamplerBindingType_Undefined) \
+    V(WGPUSamplerBindingType_Filtering) V(WGPUSamplerBindingType_NonFiltering) \
+    V(WGPUSamplerBindingType_Comparison)
 
 #define DOE_WEBGPU_VALUES_WGPUStatus(V) \
-    V(WGPUStatus_Success) \
-    V(WGPUStatus_Error) \
+    V(WGPUStatus_Success) V(WGPUStatus_Error)
 
 #define DOE_WEBGPU_VALUES_WGPUStencilOperation(V) \
-    V(WGPUStencilOperation_Undefined) \
-    V(WGPUStencilOperation_Keep) \
-    V(WGPUStencilOperation_Zero) \
-    V(WGPUStencilOperation_Replace) \
-    V(WGPUStencilOperation_Invert) \
-    V(WGPUStencilOperation_IncrementClamp) \
-    V(WGPUStencilOperation_DecrementClamp) \
-    V(WGPUStencilOperation_IncrementWrap) \
-    V(WGPUStencilOperation_DecrementWrap) \
+    V(WGPUStencilOperation_Undefined) V(WGPUStencilOperation_Keep) V(WGPUStencilOperation_Zero) \
+    V(WGPUStencilOperation_Replace) V(WGPUStencilOperation_Invert) \
+    V(WGPUStencilOperation_IncrementClamp) V(WGPUStencilOperation_DecrementClamp) \
+    V(WGPUStencilOperation_IncrementWrap) V(WGPUStencilOperation_DecrementWrap)
 
 #define DOE_WEBGPU_VALUES_WGPUStorageTextureAccess(V) \
-    V(WGPUStorageTextureAccess_BindingNotUsed) \
-    V(WGPUStorageTextureAccess_Undefined) \
-    V(WGPUStorageTextureAccess_WriteOnly) \
-    V(WGPUStorageTextureAccess_ReadOnly) \
-    V(WGPUStorageTextureAccess_ReadWrite) \
+    V(WGPUStorageTextureAccess_BindingNotUsed) V(WGPUStorageTextureAccess_Undefined) \
+    V(WGPUStorageTextureAccess_WriteOnly) V(WGPUStorageTextureAccess_ReadOnly) \
+    V(WGPUStorageTextureAccess_ReadWrite)
 
 #define DOE_WEBGPU_VALUES_WGPUStoreOp(V) \
-    V(WGPUStoreOp_Undefined) \
-    V(WGPUStoreOp_Store) \
-    V(WGPUStoreOp_Discard) \
+    V(WGPUStoreOp_Undefined) V(WGPUStoreOp_Store) V(WGPUStoreOp_Discard)
 
 #define DOE_WEBGPU_VALUES_WGPUSType(V) \
-    V(WGPUSType_ShaderSourceSPIRV) \
-    V(WGPUSType_ShaderSourceWGSL) \
-    V(WGPUSType_RenderPassMaxDrawCount) \
-    V(WGPUSType_SurfaceSourceMetalLayer) \
-    V(WGPUSType_SurfaceSourceWindowsHWND) \
-    V(WGPUSType_SurfaceSourceXlibWindow) \
-    V(WGPUSType_SurfaceSourceWaylandSurface) \
-    V(WGPUSType_SurfaceSourceAndroidNativeWindow) \
-    V(WGPUSType_SurfaceSourceXCBWindow) \
-    V(WGPUSType_SurfaceColorManagement) \
-    V(WGPUSType_RequestAdapterWebXROptions) \
-    V(WGPUSType_TextureComponentSwizzleDescriptor) \
-    V(WGPUSType_ExternalTextureBindingLayout) \
-    V(WGPUSType_ExternalTextureBindingEntry) \
-    V(WGPUSType_CompatibilityModeLimits) \
-    V(WGPUSType_TextureBindingViewDimension) \
+    V(WGPUSType_ShaderSourceSPIRV) V(WGPUSType_ShaderSourceWGSL) \
+    V(WGPUSType_RenderPassMaxDrawCount) V(WGPUSType_SurfaceSourceMetalLayer) \
+    V(WGPUSType_SurfaceSourceWindowsHWND) V(WGPUSType_SurfaceSourceXlibWindow) \
+    V(WGPUSType_SurfaceSourceWaylandSurface) V(WGPUSType_SurfaceSourceAndroidNativeWindow) \
+    V(WGPUSType_SurfaceSourceXCBWindow) V(WGPUSType_SurfaceColorManagement) \
+    V(WGPUSType_RequestAdapterWebXROptions) V(WGPUSType_TextureComponentSwizzleDescriptor) \
+    V(WGPUSType_ExternalTextureBindingLayout) V(WGPUSType_ExternalTextureBindingEntry) \
+    V(WGPUSType_CompatibilityModeLimits) V(WGPUSType_TextureBindingViewDimension)
 
 #define DOE_WEBGPU_VALUES_WGPUSurfaceGetCurrentTextureStatus(V) \
     V(WGPUSurfaceGetCurrentTextureStatus_SuccessOptimal) \
     V(WGPUSurfaceGetCurrentTextureStatus_SuccessSuboptimal) \
-    V(WGPUSurfaceGetCurrentTextureStatus_Timeout) \
-    V(WGPUSurfaceGetCurrentTextureStatus_Outdated) \
-    V(WGPUSurfaceGetCurrentTextureStatus_Lost) \
-    V(WGPUSurfaceGetCurrentTextureStatus_Error) \
+    V(WGPUSurfaceGetCurrentTextureStatus_Timeout) V(WGPUSurfaceGetCurrentTextureStatus_Outdated) \
+    V(WGPUSurfaceGetCurrentTextureStatus_Lost) V(WGPUSurfaceGetCurrentTextureStatus_Error)
 
 #define DOE_WEBGPU_VALUES_WGPUTextureAspect(V) \
-    V(WGPUTextureAspect_Undefined) \
-    V(WGPUTextureAspect_All) \
-    V(WGPUTextureAspect_StencilOnly) \
-    V(WGPUTextureAspect_DepthOnly) \
+    V(WGPUTextureAspect_Undefined) V(WGPUTextureAspect_All) V(WGPUTextureAspect_StencilOnly) \
+    V(WGPUTextureAspect_DepthOnly)
 
 #define DOE_WEBGPU_VALUES_WGPUTextureDimension(V) \
-    V(WGPUTextureDimension_Undefined) \
-    V(WGPUTextureDimension_1D) \
-    V(WGPUTextureDimension_2D) \
-    V(WGPUTextureDimension_3D) \
+    V(WGPUTextureDimension_Undefined) V(WGPUTextureDimension_1D) V(WGPUTextureDimension_2D) \
+    V(WGPUTextureDimension_3D)
 
 #define DOE_WEBGPU_VALUES_WGPUTextureFormat(V) \
-    V(WGPUTextureFormat_Undefined) \
-    V(WGPUTextureFormat_R8Unorm) \
-    V(WGPUTextureFormat_R8Snorm) \
-    V(WGPUTextureFormat_R8Uint) \
-    V(WGPUTextureFormat_R8Sint) \
-    V(WGPUTextureFormat_R16Unorm) \
-    V(WGPUTextureFormat_R16Snorm) \
-    V(WGPUTextureFormat_R16Uint) \
-    V(WGPUTextureFormat_R16Sint) \
-    V(WGPUTextureFormat_R16Float) \
-    V(WGPUTextureFormat_RG8Unorm) \
-    V(WGPUTextureFormat_RG8Snorm) \
-    V(WGPUTextureFormat_RG8Uint) \
-    V(WGPUTextureFormat_RG8Sint) \
-    V(WGPUTextureFormat_R32Float) \
-    V(WGPUTextureFormat_R32Uint) \
-    V(WGPUTextureFormat_R32Sint) \
-    V(WGPUTextureFormat_RG16Unorm) \
-    V(WGPUTextureFormat_RG16Snorm) \
-    V(WGPUTextureFormat_RG16Uint) \
-    V(WGPUTextureFormat_RG16Sint) \
-    V(WGPUTextureFormat_RG16Float) \
-    V(WGPUTextureFormat_RGBA8Unorm) \
-    V(WGPUTextureFormat_RGBA8UnormSrgb) \
-    V(WGPUTextureFormat_RGBA8Snorm) \
-    V(WGPUTextureFormat_RGBA8Uint) \
-    V(WGPUTextureFormat_RGBA8Sint) \
-    V(WGPUTextureFormat_BGRA8Unorm) \
-    V(WGPUTextureFormat_BGRA8UnormSrgb) \
-    V(WGPUTextureFormat_RGB10A2Uint) \
-    V(WGPUTextureFormat_RGB10A2Unorm) \
-    V(WGPUTextureFormat_RG11B10Ufloat) \
-    V(WGPUTextureFormat_RGB9E5Ufloat) \
-    V(WGPUTextureFormat_RG32Float) \
-    V(WGPUTextureFormat_RG32Uint) \
-    V(WGPUTextureFormat_RG32Sint) \
-    V(WGPUTextureFormat_RGBA16Unorm) \
-    V(WGPUTextureFormat_RGBA16Snorm) \
-    V(WGPUTextureFormat_RGBA16Uint) \
-    V(WGPUTextureFormat_RGBA16Sint) \
-    V(WGPUTextureFormat_RGBA16Float) \
-    V(WGPUTextureFormat_RGBA32Float) \
-    V(WGPUTextureFormat_RGBA32Uint) \
-    V(WGPUTextureFormat_RGBA32Sint) \
-    V(WGPUTextureFormat_Stencil8) \
-    V(WGPUTextureFormat_Depth16Unorm) \
-    V(WGPUTextureFormat_Depth24Plus) \
-    V(WGPUTextureFormat_Depth24PlusStencil8) \
-    V(WGPUTextureFormat_Depth32Float) \
-    V(WGPUTextureFormat_Depth32FloatStencil8) \
-    V(WGPUTextureFormat_BC1RGBAUnorm) \
-    V(WGPUTextureFormat_BC1RGBAUnormSrgb) \
-    V(WGPUTextureFormat_BC2RGBAUnorm) \
-    V(WGPUTextureFormat_BC2RGBAUnormSrgb) \
-    V(WGPUTextureFormat_BC3RGBAUnorm) \
-    V(WGPUTextureFormat_BC3RGBAUnormSrgb) \
-    V(WGPUTextureFormat_BC4RUnorm) \
-    V(WGPUTextureFormat_BC4RSnorm) \
-    V(WGPUTextureFormat_BC5RGUnorm) \
-    V(WGPUTextureFormat_BC5RGSnorm) \
-    V(WGPUTextureFormat_BC6HRGBUfloat) \
-    V(WGPUTextureFormat_BC6HRGBFloat) \
-    V(WGPUTextureFormat_BC7RGBAUnorm) \
-    V(WGPUTextureFormat_BC7RGBAUnormSrgb) \
-    V(WGPUTextureFormat_ETC2RGB8Unorm) \
-    V(WGPUTextureFormat_ETC2RGB8UnormSrgb) \
-    V(WGPUTextureFormat_ETC2RGB8A1Unorm) \
-    V(WGPUTextureFormat_ETC2RGB8A1UnormSrgb) \
-    V(WGPUTextureFormat_ETC2RGBA8Unorm) \
-    V(WGPUTextureFormat_ETC2RGBA8UnormSrgb) \
-    V(WGPUTextureFormat_EACR11Unorm) \
-    V(WGPUTextureFormat_EACR11Snorm) \
-    V(WGPUTextureFormat_EACRG11Unorm) \
-    V(WGPUTextureFormat_EACRG11Snorm) \
-    V(WGPUTextureFormat_ASTC4x4Unorm) \
-    V(WGPUTextureFormat_ASTC4x4UnormSrgb) \
-    V(WGPUTextureFormat_ASTC5x4Unorm) \
-    V(WGPUTextureFormat_ASTC5x4UnormSrgb) \
-    V(WGPUTextureFormat_ASTC5x5Unorm) \
-    V(WGPUTextureFormat_ASTC5x5UnormSrgb) \
-    V(WGPUTextureFormat_ASTC6x5Unorm) \
-    V(WGPUTextureFormat_ASTC6x5UnormSrgb) \
-    V(WGPUTextureFormat_ASTC6x6Unorm) \
-    V(WGPUTextureFormat_ASTC6x6UnormSrgb) \
-    V(WGPUTextureFormat_ASTC8x5Unorm) \
-    V(WGPUTextureFormat_ASTC8x5UnormSrgb) \
-    V(WGPUTextureFormat_ASTC8x6Unorm) \
-    V(WGPUTextureFormat_ASTC8x6UnormSrgb) \
-    V(WGPUTextureFormat_ASTC8x8Unorm) \
-    V(WGPUTextureFormat_ASTC8x8UnormSrgb) \
-    V(WGPUTextureFormat_ASTC10x5Unorm) \
-    V(WGPUTextureFormat_ASTC10x5UnormSrgb) \
-    V(WGPUTextureFormat_ASTC10x6Unorm) \
-    V(WGPUTextureFormat_ASTC10x6UnormSrgb) \
-    V(WGPUTextureFormat_ASTC10x8Unorm) \
-    V(WGPUTextureFormat_ASTC10x8UnormSrgb) \
-    V(WGPUTextureFormat_ASTC10x10Unorm) \
-    V(WGPUTextureFormat_ASTC10x10UnormSrgb) \
-    V(WGPUTextureFormat_ASTC12x10Unorm) \
-    V(WGPUTextureFormat_ASTC12x10UnormSrgb) \
-    V(WGPUTextureFormat_ASTC12x12Unorm) \
-    V(WGPUTextureFormat_ASTC12x12UnormSrgb) \
+    V(WGPUTextureFormat_Undefined) V(WGPUTextureFormat_R8Unorm) V(WGPUTextureFormat_R8Snorm) \
+    V(WGPUTextureFormat_R8Uint) V(WGPUTextureFormat_R8Sint) V(WGPUTextureFormat_R16Unorm) \
+    V(WGPUTextureFormat_R16Snorm) V(WGPUTextureFormat_R16Uint) V(WGPUTextureFormat_R16Sint) \
+    V(WGPUTextureFormat_R16Float) V(WGPUTextureFormat_RG8Unorm) V(WGPUTextureFormat_RG8Snorm) \
+    V(WGPUTextureFormat_RG8Uint) V(WGPUTextureFormat_RG8Sint) V(WGPUTextureFormat_R32Float) \
+    V(WGPUTextureFormat_R32Uint) V(WGPUTextureFormat_R32Sint) V(WGPUTextureFormat_RG16Unorm) \
+    V(WGPUTextureFormat_RG16Snorm) V(WGPUTextureFormat_RG16Uint) V(WGPUTextureFormat_RG16Sint) \
+    V(WGPUTextureFormat_RG16Float) V(WGPUTextureFormat_RGBA8Unorm) \
+    V(WGPUTextureFormat_RGBA8UnormSrgb) V(WGPUTextureFormat_RGBA8Snorm) \
+    V(WGPUTextureFormat_RGBA8Uint) V(WGPUTextureFormat_RGBA8Sint) \
+    V(WGPUTextureFormat_BGRA8Unorm) V(WGPUTextureFormat_BGRA8UnormSrgb) \
+    V(WGPUTextureFormat_RGB10A2Uint) V(WGPUTextureFormat_RGB10A2Unorm) \
+    V(WGPUTextureFormat_RG11B10Ufloat) V(WGPUTextureFormat_RGB9E5Ufloat) \
+    V(WGPUTextureFormat_RG32Float) V(WGPUTextureFormat_RG32Uint) V(WGPUTextureFormat_RG32Sint) \
+    V(WGPUTextureFormat_RGBA16Unorm) V(WGPUTextureFormat_RGBA16Snorm) \
+    V(WGPUTextureFormat_RGBA16Uint) V(WGPUTextureFormat_RGBA16Sint) \
+    V(WGPUTextureFormat_RGBA16Float) V(WGPUTextureFormat_RGBA32Float) \
+    V(WGPUTextureFormat_RGBA32Uint) V(WGPUTextureFormat_RGBA32Sint) \
+    V(WGPUTextureFormat_Stencil8) V(WGPUTextureFormat_Depth16Unorm) \
+    V(WGPUTextureFormat_Depth24Plus) V(WGPUTextureFormat_Depth24PlusStencil8) \
+    V(WGPUTextureFormat_Depth32Float) V(WGPUTextureFormat_Depth32FloatStencil8) \
+    V(WGPUTextureFormat_BC1RGBAUnorm) V(WGPUTextureFormat_BC1RGBAUnormSrgb) \
+    V(WGPUTextureFormat_BC2RGBAUnorm) V(WGPUTextureFormat_BC2RGBAUnormSrgb) \
+    V(WGPUTextureFormat_BC3RGBAUnorm) V(WGPUTextureFormat_BC3RGBAUnormSrgb) \
+    V(WGPUTextureFormat_BC4RUnorm) V(WGPUTextureFormat_BC4RSnorm) \
+    V(WGPUTextureFormat_BC5RGUnorm) V(WGPUTextureFormat_BC5RGSnorm) \
+    V(WGPUTextureFormat_BC6HRGBUfloat) V(WGPUTextureFormat_BC6HRGBFloat) \
+    V(WGPUTextureFormat_BC7RGBAUnorm) V(WGPUTextureFormat_BC7RGBAUnormSrgb) \
+    V(WGPUTextureFormat_ETC2RGB8Unorm) V(WGPUTextureFormat_ETC2RGB8UnormSrgb) \
+    V(WGPUTextureFormat_ETC2RGB8A1Unorm) V(WGPUTextureFormat_ETC2RGB8A1UnormSrgb) \
+    V(WGPUTextureFormat_ETC2RGBA8Unorm) V(WGPUTextureFormat_ETC2RGBA8UnormSrgb) \
+    V(WGPUTextureFormat_EACR11Unorm) V(WGPUTextureFormat_EACR11Snorm) \
+    V(WGPUTextureFormat_EACRG11Unorm) V(WGPUTextureFormat_EACRG11Snorm) \
+    V(WGPUTextureFormat_ASTC4x4Unorm) V(WGPUTextureFormat_ASTC4x4UnormSrgb) \
+    V(WGPUTextureFormat_ASTC5x4Unorm) V(WGPUTextureFormat_ASTC5x4UnormSrgb) \
+    V(WGPUTextureFormat_ASTC5x5Unorm) V(WGPUTextureFormat_ASTC5x5UnormSrgb) \
+    V(WGPUTextureFormat_ASTC6x5Unorm) V(WGPUTextureFormat_ASTC6x5UnormSrgb) \
+    V(WGPUTextureFormat_ASTC6x6Unorm) V(WGPUTextureFormat_ASTC6x6UnormSrgb) \
+    V(WGPUTextureFormat_ASTC8x5Unorm) V(WGPUTextureFormat_ASTC8x5UnormSrgb) \
+    V(WGPUTextureFormat_ASTC8x6Unorm) V(WGPUTextureFormat_ASTC8x6UnormSrgb) \
+    V(WGPUTextureFormat_ASTC8x8Unorm) V(WGPUTextureFormat_ASTC8x8UnormSrgb) \
+    V(WGPUTextureFormat_ASTC10x5Unorm) V(WGPUTextureFormat_ASTC10x5UnormSrgb) \
+    V(WGPUTextureFormat_ASTC10x6Unorm) V(WGPUTextureFormat_ASTC10x6UnormSrgb) \
+    V(WGPUTextureFormat_ASTC10x8Unorm) V(WGPUTextureFormat_ASTC10x8UnormSrgb) \
+    V(WGPUTextureFormat_ASTC10x10Unorm) V(WGPUTextureFormat_ASTC10x10UnormSrgb) \
+    V(WGPUTextureFormat_ASTC12x10Unorm) V(WGPUTextureFormat_ASTC12x10UnormSrgb) \
+    V(WGPUTextureFormat_ASTC12x12Unorm) V(WGPUTextureFormat_ASTC12x12UnormSrgb)
 
 #define DOE_WEBGPU_VALUES_WGPUTextureSampleType(V) \
-    V(WGPUTextureSampleType_BindingNotUsed) \
-    V(WGPUTextureSampleType_Undefined) \
-    V(WGPUTextureSampleType_Float) \
-    V(WGPUTextureSampleType_UnfilterableFloat) \
-    V(WGPUTextureSampleType_Depth) \
-    V(WGPUTextureSampleType_Sint) \
-    V(WGPUTextureSampleType_Uint) \
+    V(WGPUTextureSampleType_BindingNotUsed) V(WGPUTextureSampleType_Undefined) \
+    V(WGPUTextureSampleType_Float) V(WGPUTextureSampleType_UnfilterableFloat) \
+    V(WGPUTextureSampleType_Depth) V(WGPUTextureSampleType_Sint) V(WGPUTextureSampleType_Uint)
 
 #define DOE_WEBGPU_VALUES_WGPUTextureViewDimension(V) \
-    V(WGPUTextureViewDimension_Undefined) \
-    V(WGPUTextureViewDimension_1D) \
-    V(WGPUTextureViewDimension_2D) \
-    V(WGPUTextureViewDimension_2DArray) \
-    V(WGPUTextureViewDimension_Cube) \
-    V(WGPUTextureViewDimension_CubeArray) \
-    V(WGPUTextureViewDimension_3D) \
+    V(WGPUTextureViewDimension_Undefined) V(WGPUTextureViewDimension_1D) \
+    V(WGPUTextureViewDimension_2D) V(WGPUTextureViewDimension_2DArray) \
+    V(WGPUTextureViewDimension_Cube) V(WGPUTextureViewDimension_CubeArray) \
+    V(WGPUTextureViewDimension_3D)
 
 #define DOE_WEBGPU_VALUES_WGPUToneMappingMode(V) \
-    V(WGPUToneMappingMode_Standard) \
-    V(WGPUToneMappingMode_Extended) \
+    V(WGPUToneMappingMode_Standard) V(WGPUToneMappingMode_Extended)
 
 #define DOE_WEBGPU_VALUES_WGPUVertexFormat(V) \
-    V(WGPUVertexFormat_Uint8) \
-    V(WGPUVertexFormat_Uint8x2) \
-    V(WGPUVertexFormat_Uint8x4) \
-    V(WGPUVertexFormat_Sint8) \
-    V(WGPUVertexFormat_Sint8x2) \
-    V(WGPUVertexFormat_Sint8x4) \
-    V(WGPUVertexFormat_Unorm8) \
-    V(WGPUVertexFormat_Unorm8x2) \
-    V(WGPUVertexFormat_Unorm8x4) \
-    V(WGPUVertexFormat_Snorm8) \
-    V(WGPUVertexFormat_Snorm8x2) \
-    V(WGPUVertexFormat_Snorm8x4) \
-    V(WGPUVertexFormat_Uint16) \
-    V(WGPUVertexFormat_Uint16x2) \
-    V(WGPUVertexFormat_Uint16x4) \
-    V(WGPUVertexFormat_Sint16) \
-    V(WGPUVertexFormat_Sint16x2) \
-    V(WGPUVertexFormat_Sint16x4) \
-    V(WGPUVertexFormat_Unorm16) \
-    V(WGPUVertexFormat_Unorm16x2) \
-    V(WGPUVertexFormat_Unorm16x4) \
-    V(WGPUVertexFormat_Snorm16) \
-    V(WGPUVertexFormat_Snorm16x2) \
-    V(WGPUVertexFormat_Snorm16x4) \
-    V(WGPUVertexFormat_Float16) \
-    V(WGPUVertexFormat_Float16x2) \
-    V(WGPUVertexFormat_Float16x4) \
-    V(WGPUVertexFormat_Float32) \
-    V(WGPUVertexFormat_Float32x2) \
-    V(WGPUVertexFormat_Float32x3) \
-    V(WGPUVertexFormat_Float32x4) \
-    V(WGPUVertexFormat_Uint32) \
-    V(WGPUVertexFormat_Uint32x2) \
-    V(WGPUVertexFormat_Uint32x3) \
-    V(WGPUVertexFormat_Uint32x4) \
-    V(WGPUVertexFormat_Sint32) \
-    V(WGPUVertexFormat_Sint32x2) \
-    V(WGPUVertexFormat_Sint32x3) \
-    V(WGPUVertexFormat_Sint32x4) \
-    V(WGPUVertexFormat_Unorm10_10_10_2) \
-    V(WGPUVertexFormat_Unorm8x4BGRA) \
-    V(WGPUVertexFormat_Snorm10_10_10_2) \
+    V(WGPUVertexFormat_Uint8) V(WGPUVertexFormat_Uint8x2) V(WGPUVertexFormat_Uint8x4) \
+    V(WGPUVertexFormat_Sint8) V(WGPUVertexFormat_Sint8x2) V(WGPUVertexFormat_Sint8x4) \
+    V(WGPUVertexFormat_Unorm8) V(WGPUVertexFormat_Unorm8x2) V(WGPUVertexFormat_Unorm8x4) \
+    V(WGPUVertexFormat_Snorm8) V(WGPUVertexFormat_Snorm8x2) V(WGPUVertexFormat_Snorm8x4) \
+    V(WGPUVertexFormat_Uint16) V(WGPUVertexFormat_Uint16x2) V(WGPUVertexFormat_Uint16x4) \
+    V(WGPUVertexFormat_Sint16) V(WGPUVertexFormat_Sint16x2) V(WGPUVertexFormat_Sint16x4) \
+    V(WGPUVertexFormat_Unorm16) V(WGPUVertexFormat_Unorm16x2) V(WGPUVertexFormat_Unorm16x4) \
+    V(WGPUVertexFormat_Snorm16) V(WGPUVertexFormat_Snorm16x2) V(WGPUVertexFormat_Snorm16x4) \
+    V(WGPUVertexFormat_Float16) V(WGPUVertexFormat_Float16x2) V(WGPUVertexFormat_Float16x4) \
+    V(WGPUVertexFormat_Float32) V(WGPUVertexFormat_Float32x2) V(WGPUVertexFormat_Float32x3) \
+    V(WGPUVertexFormat_Float32x4) V(WGPUVertexFormat_Uint32) V(WGPUVertexFormat_Uint32x2) \
+    V(WGPUVertexFormat_Uint32x3) V(WGPUVertexFormat_Uint32x4) V(WGPUVertexFormat_Sint32) \
+    V(WGPUVertexFormat_Sint32x2) V(WGPUVertexFormat_Sint32x3) V(WGPUVertexFormat_Sint32x4) \
+    V(WGPUVertexFormat_Unorm10_10_10_2) V(WGPUVertexFormat_Unorm8x4BGRA) \
+    V(WGPUVertexFormat_Snorm10_10_10_2)
 
 #define DOE_WEBGPU_VALUES_WGPUVertexStepMode(V) \
-    V(WGPUVertexStepMode_Undefined) \
-    V(WGPUVertexStepMode_Vertex) \
-    V(WGPUVertexStepMode_Instance) \
+    V(WGPUVertexStepMode_Undefined) V(WGPUVertexStepMode_Vertex) V(WGPUVertexStepMode_Instance)
 
 #define DOE_WEBGPU_VALUES_WGPUWaitStatus(V) \
-    V(WGPUWaitStatus_Success) \
-    V(WGPUWaitStatus_TimedOut) \
-    V(WGPUWaitStatus_Error) \
+    V(WGPUWaitStatus_Success) V(WGPUWaitStatus_TimedOut) V(WGPUWaitStatus_Error)
 
 #define DOE_WEBGPU_VALUES_WGPUWGSLLanguageFeatureName(V) \
     V(WGPUWGSLLanguageFeatureName_ReadonlyAndReadwriteStorageTextures) \
@@ -1570,9 +801,8 @@
     V(WGPUWGSLLanguageFeatureName_TextureFormatsTier1) \
     V(WGPUWGSLLanguageFeatureName_LinearIndexing) \
     V(WGPUWGSLLanguageFeatureName_ImmediateAddressSpace) \
-    V(WGPUWGSLLanguageFeatureName_BufferView) \
-    V(WGPUWGSLLanguageFeatureName_SwizzleAssignment) \
-    V(WGPUWGSLLanguageFeatureName_FragmentDepth) \
+    V(WGPUWGSLLanguageFeatureName_BufferView) V(WGPUWGSLLanguageFeatureName_SwizzleAssignment) \
+    V(WGPUWGSLLanguageFeatureName_FragmentDepth)
 
 
 #endif

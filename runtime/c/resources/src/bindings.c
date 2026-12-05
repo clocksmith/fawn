@@ -529,7 +529,7 @@ const doe_resource_binding *doe_resource_bind_group_bindings(const doe_resource_
 
 /* Recording admits mapped buffers and destroyed textures; queue admission
  * validates their execution-time availability after the caller can unmap. */
-doe_resource_status resource_group_validate(const doe_resource_bind_group *group, bool submit)
+doe_resource_status resource_group_validate(const doe_resource_bind_group *group, bool submit, bool unseal)
 {
     if (!group || !resource_alive(&group->base)) return DOE_RESOURCE_UNAVAILABLE;
     for (size_t i = 0; i < group->count; i++) {
@@ -539,9 +539,14 @@ doe_resource_status resource_group_validate(const doe_resource_bind_group *group
         if (status != DOE_RESOURCE_OK) return status;
         if (submit && (resolved.kind == DOE_BIND_TEXTURE || resolved.kind == DOE_BIND_STORAGE_TEXTURE) &&
             !resource_texture_available(resolved.resource.view->texture)) return DOE_RESOURCE_UNAVAILABLE;
-        if (submit && resolved.kind == DOE_BIND_BUFFER &&
-            (resolved.resource.buffer.buffer->mapped || resolved.resource.buffer.buffer->map_pending))
-            return DOE_RESOURCE_STATE;
+        if (submit && resolved.kind == DOE_BIND_BUFFER) {
+            doe_resource_buffer *buf = resolved.resource.buffer.buffer;
+            if (buf->mapped || buf->map_pending) return DOE_RESOURCE_STATE;
+            if (unseal && group->layout->entries[i].buffer_type == WGPUBufferBindingType_Storage && buf->sealed) {
+                status = resource_sealed_write(buf, "submit_writable_storage_binding");
+                if (status != DOE_RESOURCE_OK) return status;
+            }
+        }
     }
     return DOE_RESOURCE_OK;
 }
@@ -573,7 +578,7 @@ doe_resource_status resource_group_check(const doe_resource_bind_group *group,
     const uint32_t *offsets, size_t offset_count)
 {
     if (!group || (offset_count && !offsets)) return DOE_RESOURCE_INVALID_ARGUMENT;
-    doe_resource_status status = resource_group_validate(group, false);
+    doe_resource_status status = resource_group_validate(group, false, false);
     if (status != DOE_RESOURCE_OK) return status;
     if (offset_count != group->layout->dynamic_count) return DOE_RESOURCE_LAYOUT;
     size_t next = 0;
