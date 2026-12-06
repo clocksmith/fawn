@@ -1195,6 +1195,106 @@
         ],
         "receiptSha256": "e060f532a44fbb1e798202fc5ea2476622fdc1237dfdda110796cf65c90addf3"
       }
+    },
+    {
+      "id": "macos-swiftshader-release-cts-compute-and-render-binding-state",
+      "tuples": [
+        "bun/macos-arm64/vulkan-software",
+        "node/macos-arm64/vulkan-software"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "Complete release-pinned suites for basic compute, render state tracking, pipeline and buffer binding, and shader arrayLength. Each host passed 37 complete suite files in the focused gate.",
+      "files": [
+        "runtime/js/tests/run-cts.mjs",
+        "runtime/js/tests/cts-provider.js"
+      ],
+      "entries": [
+        "cts-release/webgpu:api,operation,command_buffer,render,state_tracking:*",
+        "cts-release/webgpu:api,operation,compute,basic:*",
+        "cts-release/webgpu:api,validation,encoding,cmds,render,setIndexBuffer:*",
+        "cts-release/webgpu:api,validation,encoding,cmds,render,setPipeline:*",
+        "cts-release/webgpu:api,validation,encoding,cmds,render,setVertexBuffer:*",
+        "cts-release/webgpu:shader,validation,expression,call,builtin,arrayLength:*"
+      ],
+      "result": {
+        "ctsRevision": "09fdb847d90d0b5bfe57068ce2eb9283cb77fc7f",
+        "tree": "201059ca423676b11d721107f3f3dbb48d4c997f",
+        "implementationRevision": "79e0e17f69ea6a8d89248cd59a18256799b95db7",
+        "backend": "vulkan",
+        "adapterType": "software",
+        "hostIdentities": {
+          "node": {
+            "provider": "doe-js",
+            "platform": "darwin",
+            "arch": "arm64",
+            "version": "v22.20.0",
+            "adapter": {
+              "backend": "vulkan",
+              "adapterType": "software",
+              "adapterName": "SwiftShader Device (LLVM 10.0.0)",
+              "deviceType": 4,
+              "vendorId": 6880,
+              "deviceId": 49374,
+              "apiVersion": 4206592,
+              "driverVersion": 20971520,
+              "queueFamily": 0
+            },
+            "abiSha256": "01ef671e4b35c4b6d74a7a51f1db191fb14eb91e041c63e5997313e46a53db28"
+          },
+          "bun": {
+            "provider": "doe-js",
+            "platform": "darwin",
+            "arch": "arm64",
+            "version": "1.3.10",
+            "adapter": {
+              "backend": "vulkan",
+              "adapterType": "software",
+              "adapterName": "SwiftShader Device (LLVM 10.0.0)",
+              "deviceType": 4,
+              "vendorId": 6880,
+              "deviceId": 49374,
+              "apiVersion": 4206592,
+              "driverVersion": 20971520,
+              "queueFamily": 0
+            },
+            "abiSha256": "db5744149607a5972d45e3fff7102e797401d3b8806c73d109e5f12a11f1c6fb"
+          }
+        },
+        "suites": [
+          {
+            "query": "webgpu:api,operation,command_buffer,render,state_tracking:*",
+            "passed": 5
+          },
+          {
+            "query": "webgpu:api,operation,compute,basic:*",
+            "passed": 7
+          },
+          {
+            "query": "webgpu:api,validation,encoding,cmds,render,setIndexBuffer:*",
+            "passed": 5
+          },
+          {
+            "query": "webgpu:api,validation,encoding,cmds,render,setPipeline:*",
+            "passed": 2
+          },
+          {
+            "query": "webgpu:api,validation,encoding,cmds,render,setVertexBuffer:*",
+            "passed": 6
+          },
+          {
+            "query": "webgpu:shader,validation,expression,call,builtin,arrayLength:*",
+            "passed": 45
+          }
+        ],
+        "passed": 70,
+        "warnings": 0,
+        "failures": 0,
+        "skips": 0,
+        "passedByHost": {
+          "bun": 70,
+          "node": 70
+        }
+      }
     }
   ],
   "accepted": [],
