@@ -1,0 +1,103 @@
+// JS sequences Metal operations via a typed Objective-C ABI shim, never Doe C.
+import { dlopen, toArrayBuffer } from 'bun:ffi';
+
+const COMMAND_COMPLETED = 4n;
+const prefix = 'doe_js_mtl_';
+const signatures = Object.freeze({
+  pool_push: { args: [], returns: 'ptr' },
+  pool_pop: { args: ['ptr'], returns: 'void' },
+  device: { args: [], returns: 'ptr' },
+  queue: { args: ['ptr'], returns: 'ptr' },
+  buffer: { args: ['ptr', 'u64'], returns: 'ptr' },
+  contents: { args: ['ptr'], returns: 'ptr' },
+  command: { args: ['ptr'], returns: 'ptr' },
+  blit: { args: ['ptr'], returns: 'ptr' },
+  copy: { args: ['ptr', 'ptr', 'u64', 'ptr', 'u64', 'u64'], returns: 'void' },
+  end: { args: ['ptr'], returns: 'void' },
+  commit: { args: ['ptr'], returns: 'void' },
+  wait: { args: ['ptr'], returns: 'void' },
+  status: { args: ['ptr'], returns: 'u64' },
+  release: { args: ['ptr'], returns: 'void' },
+});
+
+function requirePointer(value, operation) {
+  if (!value) throw new Error(`Metal: ${operation} returned nil`);
+  return value;
+}
+
+function openMetalBufferDriver(library) {
+  if (process.platform !== 'darwin' || process.arch !== 'arm64' || !library?.startsWith('/')) {
+    throw new Error('Direct JS Metal driver requires macOS arm64, Bun, and an absolute ABI shim path.');
+  }
+  const lib = dlopen(library, Object.fromEntries(Object.entries(signatures)
+    .map(([name, signature]) => [prefix + name, signature])));
+  const metal = Object.fromEntries(Object.keys(signatures)
+    .map((name) => [name, lib.symbols[prefix + name]]));
+  let device;
+  let queue;
+  let closed = false;
+  function withPool(action) {
+    const pool = requirePointer(metal.pool_push(), 'autorelease pool');
+    try { return action(); } finally { metal.pool_pop(pool); }
+  }
+  function close() {
+    if (closed) return;
+    closed = true;
+    try {
+      if (queue || device) withPool(() => {
+        if (queue) metal.release(queue);
+        if (device) metal.release(device);
+      });
+    } finally { lib.close(); }
+  }
+
+  try {
+    withPool(() => {
+      device = requirePointer(metal.device(), 'create system device');
+      queue = requirePointer(metal.queue(device), 'create command queue');
+    });
+    function bytes(buffer, offset, length) {
+      if (!length) return new Uint8Array();
+      const contents = requirePointer(metal.contents(buffer), 'map shared buffer');
+      return new Uint8Array(toArrayBuffer(contents, offset, length));
+    }
+    return Object.freeze({
+      name: 'metal',
+      allocate(length) {
+        return withPool(() => {
+          const buffer = requirePointer(metal.buffer(device, BigInt(length)), 'allocate shared buffer');
+          try {
+            bytes(buffer, 0, length).fill(0);
+            return buffer;
+          } catch (error) {
+            metal.release(buffer);
+            throw error;
+          }
+        });
+      },
+      write(buffer, offset, source) { bytes(buffer, offset, source.byteLength).set(source); },
+      read(buffer, offset, length) { return bytes(buffer, offset, length).slice(); },
+      copyAndWait(batch) {
+        withPool(() => {
+          const command = requirePointer(metal.command(queue), 'create command buffer');
+          const blit = requirePointer(metal.blit(command), 'create blit encoder');
+          for (const { src, srcOffset, dst, dstOffset, length } of batch) {
+            metal.copy(blit, src, BigInt(srcOffset), dst, BigInt(dstOffset), BigInt(length));
+          }
+          metal.end(blit);
+          metal.commit(command);
+          metal.wait(command);
+          const status = metal.status(command);
+          if (BigInt(status) !== COMMAND_COMPLETED) throw new Error(`Metal command status: ${status}`);
+        });
+      },
+      release(buffer) { withPool(() => metal.release(buffer)); },
+      close,
+    });
+  } catch (error) {
+    close();
+    throw error;
+  }
+}
+
+export { openMetalBufferDriver };

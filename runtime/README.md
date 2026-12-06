@@ -4,6 +4,8 @@
 
 - `runtime/c/`
   - the default-selected C runtime, compiler and backend owners
+- [`runtime/js/`](js/README.md)
+  - experimental independent JavaScript core, compared against the C provider
 - `runtime/zig/`
   - retained reference tests, shared pinned inputs and explicit legacy routes
 - `runtime/bridge/`
