@@ -226,14 +226,15 @@ export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity
         } catch (error) {
           return [0, Buffer.from(String(error.message))];
         }
+        const deviceId = save('device', device);
         device.addEventListener('uncapturederror', (event) => {
           event.preventDefault?.();
           uncapturedErrors.push({
-            type: errorTypeOf(event.error),
+            deviceId, type: errorTypeOf(event.error),
             message: String(event.error?.message ?? ''),
           });
         });
-        return save('device', device);
+        return deviceId;
       }
       case 'device_limits':
         return [1, packLimits(object(a, 'device').limits)];
@@ -487,10 +488,11 @@ export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity
         const drained = uncapturedErrors.splice(0, uncapturedErrors.length);
         const packed = drained.map((item) => {
           const msgBytes = Buffer.from(item.message, 'utf8');
-          const rec = Buffer.alloc(8 + msgBytes.length);
-          rec.writeUInt32LE(item.type >>> 0, 0);
-          rec.writeUInt32LE(msgBytes.length >>> 0, 4);
-          msgBytes.copy(rec, 8);
+          const rec = Buffer.alloc(12 + msgBytes.length);
+          rec.writeUInt32LE(item.deviceId, 0);
+          rec.writeUInt32LE(item.type, 4);
+          rec.writeUInt32LE(msgBytes.length, 8);
+          msgBytes.copy(rec, 12);
           return rec;
         });
         return [drained.length, Buffer.concat(packed)];
