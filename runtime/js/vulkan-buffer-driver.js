@@ -244,7 +244,9 @@ export function openVulkanBufferDriver(transport, adapterType) {
     const textures = makeVulkanTextures(context);
     const { recordDispatch, ...compute } = makeVulkanComputeDriver({ ...context, textures });
     const indirect = makeIndirectDrawValidator({ vk, transport, allocate, compute, recordDispatch, barrier });
-    const graphics = makeVulkanGraphics({ ...context, textures, checkedIndexBounds: indirect.indexBounds });
+    let emptyDrawBuffer;
+    const graphics = makeVulkanGraphics({ ...context, textures, checkedIndexBounds: indirect.indexBounds,
+      emptyDrawBuffer: () => emptyDrawBuffer ??= allocate(4, 0x10 | 0x20) });
     async function submitCommands(commands) {
       const initialized = new Set();
       const descriptorPools = [];

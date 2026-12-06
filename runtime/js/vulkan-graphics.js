@@ -602,7 +602,10 @@ export function makeVulkanGraphics(context) {
         if (buffer === null) { vertices.delete(slot); break; }
         const bound = bindBuffer(buffer, BUFFER_VERTEX, offset, size, path);
         vertices.set(slot, { size: bound });
-        vk.vertex_buffer(command, slot, buffer.buffer, BigInt(offset));
+        // Vulkan offsets must point inside an allocation even for an empty WebGPU range.
+        const native = bound ? buffer : context.emptyDrawBuffer();
+        used.add(native);
+        vk.vertex_buffer(command, slot, native.buffer, bound ? BigInt(offset) : 0n);
         break;
       }
       case 'setIndexBuffer': {
@@ -611,7 +614,9 @@ export function makeVulkanGraphics(context) {
         if (!indexFormat || offset % indexFormat[1]) invalid(path, 'invalid index format or offset');
         const bound = bindBuffer(buffer, BUFFER_INDEX, offset, size, path);
         index = { format, count: Math.floor(bound / indexFormat[1]) };
-        vk.index_buffer(command, buffer.buffer, BigInt(offset), indexFormat[0]);
+        const native = bound ? buffer : context.emptyDrawBuffer();
+        used.add(native);
+        vk.index_buffer(command, native.buffer, bound ? BigInt(offset) : 0n, indexFormat[0]);
         break;
       }
       case 'setViewport': {

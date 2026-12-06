@@ -233,7 +233,7 @@ napi_value render_operation(Call &c, Op op) {
         const Id buffer = c.big(2);
         const uint64_t offset = c.big(3);
         const auto &b = c.get(buffer, Buffer);
-        require(slot < 16 && b.linked && (b.usage & VK_BUFFER_USAGE_VERTEX_BUFFER_BIT) && offset <= b.size,
+        require(slot < 16 && b.linked && (b.usage & VK_BUFFER_USAGE_VERTEX_BUFFER_BIT) && offset < b.size,
                 "invalid vertex buffer binding");
         record.refs.push_back(buffer);
         record.vertex[slot] = buffer;
@@ -245,7 +245,7 @@ napi_value render_operation(Call &c, Op op) {
         const uint64_t offset = c.big(2);
         const auto type = c.word(3);
         const auto &b = c.get(buffer, Buffer);
-        require(type <= 1 && b.linked && (b.usage & VK_BUFFER_USAGE_INDEX_BUFFER_BIT) && offset <= b.size &&
+        require(type <= 1 && b.linked && (b.usage & VK_BUFFER_USAGE_INDEX_BUFFER_BIT) && offset < b.size &&
                     offset % (type ? 4 : 2) == 0,
                 "invalid index buffer binding");
         record.refs.push_back(buffer);
