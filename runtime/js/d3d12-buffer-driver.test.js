@@ -138,3 +138,71 @@ test('a removed device fence rejects readback and releases command objects', asy
   driver.close();
   assert.ok(fake.disposed);
 });
+
+test('independent HLSL bindings become bounded SRV/UAV views retained through completion', async () => {
+  const { createComputeSurface } = await import('./compute-device.js');
+  const fake = fakeD3D();
+  const own = value => { fake.live.add(value); return value; };
+  const layout = [], views = [], barriers = [], groups = [];
+  const allocate = fake.api.buffer;
+  const nativeFlags = [];
+  const code = new Uint8Array([1,2,3,4]); // Injected finalizer boundary; no DXIL execution in this test.
+  Object.assign(fake.api, {
+    requireShaderModel() {}, viewStride: () => 32,
+    buffer(dev, bytes, heap, state, flags) { nativeFlags.push([heap, flags]); return allocate(dev, bytes, heap, state); },
+    finalize(hlsl) {
+      assert.match(hlsl, /StructuredBuffer<uint> b0 : register\(t3, space1\)/);
+      assert.match(hlsl, /RWStructuredBuffer<uint> b1 : register\(u7, space3\)/);
+      assert.match(hlsl, /GetDimensions/);
+      return code;
+    },
+    createRoot(_, slots) { layout.push([...slots]); return own({}); },
+    createPSO(_, root, blob) { assert.ok(fake.live.has(root)); assert.strictEqual(blob, code); return own({}); },
+    createViewHeap(_, count) { assert.equal(count, 2); return own({}); },
+    cpuBase: () => 4096n, gpuBase: () => 65536n,
+    srv(_, buffer, words, slot) { assert.equal(buffer.state, 0x40); views.push(['srv', words, slot]); },
+    uav(_, buffer, words, slot) { assert.equal(buffer.state, 0x8); views.push(['uav', words, slot]); },
+    setRoot(list, root) { list.root = root; }, setPSO(list, pso) { list.pso = pso; },
+    setHeap(list, heap) { list.heap = heap; }, setTable(_, base) { assert.equal(base, 65536n); },
+    dispatch(list, ...counts) {
+      const { root, pso, heap } = list;
+      list.ops.push(() => {
+        for (const item of [root, pso, heap]) assert.ok(fake.live.has(item));
+        groups.push(counts);
+      });
+    },
+    uavBarrier(_, buffer) { assert.equal(buffer.state, 8); barriers.push(buffer); },
+  });
+  const device = createBufferDevice(makeD3D12BufferDriver(fake.api), createComputeSurface);
+  device.pushErrorScope('validation');
+  const shader = device.createShaderModule({ code:
+    '@group(1) @binding(3) var<storage,read> src:array<u32>; @group(3) @binding(7) var<storage,read_write> dst:array<u32>; ' +
+    '@compute @workgroup_size(4) fn go(@builtin(global_invocation_id) id:vec3u){ dst[id.x]=src[id.x]+3u; }' });
+  const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module: shader, entryPoint: 'go' } });
+  const a = device.createBuffer({ size: 20, usage: 128 });
+  const b = device.createBuffer({ size: 19, usage: 128 });
+  const commands = device.createCommandEncoder();
+  const pass = commands.beginComputePass();
+  pass.setPipeline(pipeline);
+  for (const [group, binding, buffer] of [[1, 3, a], [3, 7, b]]) {
+    pass.setBindGroup(group, device.createBindGroup({ layout: pipeline.getBindGroupLayout(group), entries: [{ binding, resource: { buffer } }] }));
+  }
+  pass.dispatchWorkgroups(2); pass.dispatchWorkgroups(1, 2, 1); pass.end();
+  fake.api.pause = true;
+  device.queue.submit([commands.finish()]);
+  a.destroy(); b.destroy();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(groups.length, 0);
+  fake.api.pause = false;
+  await device.queue.onSubmittedWorkDone();
+  assert.equal(await device.popErrorScope(), null);
+  assert.deepEqual(layout, [[1,3,0,3,7,1]]);
+  assert.deepEqual(views, [['srv',5,4096n],['uav',4,4128n],['srv',5,4096n],['uav',4,4128n]]);
+  assert.deepEqual(groups, [[2,1,1],[1,2,1]]);
+  assert.equal(barriers.length, 2);
+  assert.deepEqual(nativeFlags.slice(0,2), [[1,4],[1,4]]);
+  assert.equal(fake.signals, 1);
+  device.destroy();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(fake.disposed);
+});

@@ -1,3 +1,4 @@
+import { makeD3D12Compute } from './d3d12-compute.js';
 // Owns adapter selection, heaps, state transitions, in-flight objects and fence ordering.
 const DEFAULT = 1, UPLOAD = 2, READBACK = 3;
 const COMMON = 0, COPY_DEST = 0x400, COPY_SOURCE = 0x800, GENERIC_READ = 0xac3;
@@ -14,7 +15,7 @@ function check(status, operation) {
 
 function makeD3D12BufferDriver(api, adapterKind = 'hardware') {
   if (!['hardware', 'warp'].includes(adapterKind)) throw new TypeError('adapterKind must be hardware or warp');
-  let device, queue, fence, identity;
+  let device, queue, fence, identity, compute;
   const resources = new Map();
   let nextValue = 0n;
   let lost;
@@ -47,13 +48,14 @@ function makeD3D12BufferDriver(api, adapterKind = 'hardware') {
     required(device, `${adapterKind} device`);
     queue = required(api.queue(device), 'direct queue');
     fence = required(api.fence(device), 'queue fence');
+    if (api.finalize) { api.requireShaderModel(device); compute = makeD3D12Compute(api, device); }
   } catch (error) {
     close();
     throw error;
   }
 
-  function allocate(size, heap = DEFAULT, state = COMMON) {
-    return required(api.buffer(device, BigInt(size), heap, state), 'committed buffer');
+  function allocate(size, heap = DEFAULT, state = COMMON, flags = 0) {
+    return required(api.buffer(device, BigInt(size), heap, state, flags), 'committed buffer');
   }
 
   async function completion(value) {
@@ -81,10 +83,11 @@ function makeD3D12BufferDriver(api, adapterKind = 'hardware') {
 
   // A fresh allocator belongs to each issued command list. Default resources
   // start and end in COMMON. UPLOAD and READBACK retain their fixed heap states.
-  async function transfer(batch) {
+  async function submitCommands(commands) {
     if (lost) throw lost;
     const allocator = required(api.allocator(device), 'command allocator');
     let list, zeroUpload;
+    const heaps = [];
     try {
       list = required(api.list(device, allocator), 'command list');
       const states = new Map();
@@ -103,9 +106,13 @@ function makeD3D12BufferDriver(api, adapterKind = 'hardware') {
           firstUse.set(buffer, fullyOverwritten ? 0 : resource.size);
         }
       }
-      for (const { src, dst, dstOffset, length } of batch) {
-        note(src, false);
-        note(dst, dstOffset === 0 && length === resources.get(dst)?.size);
+      for (const command of commands) {
+        if (command.dispatch) {
+          for (const buffer of command.dispatch.buffers) note(buffer, false);
+        } else for (const { src, dst, dstOffset, length } of command.copies) {
+          note(src, false);
+          note(dst, dstOffset === 0 && length === resources.get(dst)?.size);
+        }
       }
       let maxClear = 0;
       for (const size of firstUse.values()) maxClear = Math.max(maxClear, size);
@@ -118,10 +125,14 @@ function makeD3D12BufferDriver(api, adapterKind = 'hardware') {
           api.copy(list, zeroUpload, 0n, buffer, 0n, BigInt(size));
         }
       }
-      for (const { src, srcOffset, dst, dstOffset, length } of batch) {
-        transition(src, COPY_SOURCE);
-        transition(dst, COPY_DEST);
-        api.copy(list, src, BigInt(srcOffset), dst, BigInt(dstOffset), BigInt(length));
+      for (const command of commands) {
+        if (command.dispatch) {
+          compute.record(list, command.dispatch, transition, heaps);
+        } else for (const { src, srcOffset, dst, dstOffset, length } of command.copies) {
+          transition(src, COPY_SOURCE);
+          transition(dst, COPY_DEST);
+          api.copy(list, src, BigInt(srcOffset), dst, BigInt(dstOffset), BigInt(length));
+        }
       }
       for (const buffer of states.keys()) transition(buffer, COMMON);
       check(api.end(list), 'close command list');
@@ -129,16 +140,19 @@ function makeD3D12BufferDriver(api, adapterKind = 'hardware') {
       for (const buffer of firstUse.keys()) resources.get(buffer).initialized = true;
       await completion(++nextValue);
     } finally {
+      for (const heap of heaps) api.release(heap);
       if (zeroUpload) api.release(zeroUpload);
       if (list) api.release(list);
       api.release(allocator);
     }
   }
 
+  function transfer(copies) { return submitCommands([{ copies }]); }
+
   return Object.freeze({
     name: 'd3d12', identity,
-    allocate(size) {
-      const resource = allocate(size);
+    allocate(size, usage = 0) {
+      const resource = allocate(size, DEFAULT, COMMON, (usage & 128) ? 4 : 0);
       resources.set(resource, { size, initialized: false });
       return resource;
     },
@@ -158,7 +172,9 @@ function makeD3D12BufferDriver(api, adapterKind = 'hardware') {
         return api.readMapped(staging, length);
       } finally { api.release(staging); }
     },
-    copy: transfer,
+    copy: transfer, submitCommands,
+    ...(compute && { compileShader: compute.compileShader, createComputePipeline: compute.createComputePipeline,
+      releaseComputePipeline: compute.releaseComputePipeline }),
     release(buffer) { resources.delete(buffer); api.release(buffer); },
     close,
   });

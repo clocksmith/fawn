@@ -13,11 +13,11 @@ The [acceptance ledger](acceptance/README.md) inventories the frontend, compiler
 | Responsibility | Implemented in JavaScript | Remaining work |
 | --- | --- | --- |
 | 1. Command planning and recording | Buffer copies and clears, 2D RGBA8 texture upload and readback, compute passes, dispatch snapshots and one-shot command streams. Vulkan lowers a mixed stream to one native submit. | Render passes, bundles, queries, indirect commands and complete encoder rules. |
-| 2. Shader and pipeline preparation | A typed compute WGSL subset with entry-point reflection, robust scalar storage-array accesses, and MSL, SPIR-V and HLSL emission. Native compute pipeline preparation on Metal and Vulkan. | Full WGSL, graphics stages and interfaces, specializations, feature gates, DXIL and D3D12 compute pipelines. |
+| 2. Shader and pipeline preparation | A typed compute WGSL subset with entry-point reflection, robust scalar storage-array accesses, and MSL, SPIR-V and HLSL emission. Native compute pipelines on Metal and Vulkan. D3D12 uses HLSL and an explicitly selected DXC finalizer. | Full WGSL, graphics stages and interfaces, specializations, feature gates and independent DXIL emission. |
 | 3. Validation | Buffer usage, ranges, ownership, storage binding compatibility, compute pass state and submit-time validity. Scope filtering and invalid objects on supported operations. | WebIDL, adapter negotiation, full WebGPU validation, security boundary qualification and pinned CTS. |
 | 4. Lifetime and mapping | Opaque buffer and texture identity, queued-work retention, zero initialization, read and write mapping, mapped-at-creation and detached mapped ranges. | Complete texture and sampler families, external resources, canvas and surface ownership, cross-host lifecycle qualification. |
 | 5. Queues, completion and errors | Queue ordering, asynchronous fence progress, deferred release, error scopes, uncaptured events and a device-loss promise on the scoped frontend. | All error/loss timelines, cancellation and shutdown races across hosts, real device loss and recovery. |
-| 6. Backend execution | Metal shared buffers, blits and compute encoding. Vulkan buffers, compute, memory barriers and fences. D3D12 buffer staging, copies, transitions and fences. | Physical qualification of new paths, full graphics and presentation, platform interop, native caller and Chromium integration. |
+| 6. Backend execution | Metal shared buffers, blits and compute encoding. Vulkan buffers, compute, memory barriers and fences. D3D12 buffer staging, copies, compute dispatch, transitions and fences. | Physical qualification of new paths, full graphics and presentation, platform interop, native caller and Chromium integration. |
 
 The opt-in package entry is `doe-gpu/js`. It resolves the local
 `@clocksmith/doe-gpu-js-core` companion. Build the selected binding and pass an
@@ -38,14 +38,16 @@ the package's [JavaScript style guide](../../packages/doe-gpu/STYLE.md).
   and C compute runs both failed during Metal compiler-service initialization,
   before dispatch.
 * **D3D12.** The buffer ABI cross-build and injected-driver lifecycle tests
-  cover the binding surface and JavaScript policy. Windows execution, native
-  shader finalization and physical GPU output are open.
+  cover the binding surface and JavaScript policy. The Windows WARP job ran six
+  buffer frames and checked all 1,536 bytes. The compute job uses a pinned
+  DXC DLL. Physical D3D12 qualification remains open.
 * **CTS.** Nine complete upstream suite files passed on the release-pinned
   Vulkan software control. The scoped gate includes buffer creation, mapping,
   writes, copies, clears and queue submission. [Reproduce the gate](BUFFER_COVERAGE.md#release-pinned-buffer-cts).
 * **Hosts.** Node, Bun and Deno ran the same three compute shaders and read back
-  the same 1,024 texture bytes on SwiftShader. Electron, native ABI coverage,
-  Chromium and full CTS remain open.
+  the same 1,024 texture bytes on SwiftShader. An unchanged native C consumer
+  exercised 24 buffer-related ABI functions through the Node-hosted JS engine.
+  Electron, the remaining native ABI, Chromium and full CTS remain open.
   Software execution and cross-compilation do not establish physical parity.
 
 ## Reproduce the first matched physical control
