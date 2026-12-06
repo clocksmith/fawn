@@ -1,23 +1,70 @@
+const VIEW_DIMENSIONS = ['1d', '2d', '2d-array', 'cube', 'cube-array', '3d'];
+const SAMPLE_TYPES = ['float', 'unfilterable-float', 'depth', 'sint', 'uint'];
+
+// Normalize one GPUBindGroupLayoutEntry of any binding kind. Backends translate `type`.
+export function bindingLayoutEntry(entry, invalid) {
+  const { binding, visibility } = entry;
+  if (!Number.isInteger(binding) || binding < 0 || binding >= 1000 ||
+      !Number.isInteger(visibility) || visibility < 0 || visibility > 7) {
+    invalid('bindGroupLayout.entries', 'binding index or visibility exceeds the supported limit');
+  }
+  const kinds = ['buffer', 'sampler', 'texture', 'storageTexture', 'externalTexture']
+    .filter(key => entry[key] !== undefined);
+  if (kinds.length !== 1 || kinds[0] === 'externalTexture') {
+    invalid('bindGroupLayout.entries', 'expected exactly one buffer, sampler, texture or storage texture layout');
+  }
+  const common = { binding, visibility };
+  if (entry.buffer) {
+    const { type = 'uniform', hasDynamicOffset = false, minBindingSize = 0 } = entry.buffer;
+    if (!['uniform', 'storage', 'read-only-storage'].includes(type)) {
+      invalid('bindGroupLayout.entries', 'unknown buffer type');
+    }
+    if (!Number.isSafeInteger(minBindingSize) || minBindingSize < 0) {
+      invalid('bindGroupLayout.entries', 'invalid minimum binding size');
+    }
+    if (type === 'storage' && visibility & 1) invalid('bindGroupLayout.entries', 'vertex stages cannot write storage');
+    return { ...common, type, hasDynamicOffset: Boolean(hasDynamicOffset), minBindingSize,
+      access: type === 'storage' ? 'read_write' : 'read' };
+  }
+  if (entry.sampler) {
+    const { type = 'filtering' } = entry.sampler;
+    if (!['filtering', 'non-filtering', 'comparison'].includes(type)) {
+      invalid('bindGroupLayout.entries', 'unknown sampler type');
+    }
+    return { ...common, type: type === 'comparison' ? 'comparison-sampler' : 'sampler', samplerType: type };
+  }
+  if (entry.texture) {
+    const { sampleType = 'float', viewDimension = '2d', multisampled = false } = entry.texture;
+    if (!SAMPLE_TYPES.includes(sampleType) || !VIEW_DIMENSIONS.includes(viewDimension) ||
+        (multisampled && (viewDimension !== '2d' || sampleType === 'float'))) {
+      invalid('bindGroupLayout.entries', 'invalid texture binding layout');
+    }
+    return { ...common, type: 'texture', sampleType, viewDimension, multisampled: Boolean(multisampled) };
+  }
+  const { access = 'write-only', format, viewDimension = '2d' } = entry.storageTexture;
+  if (!['write-only', 'read-only', 'read-write'].includes(access) || typeof format !== 'string' ||
+      !VIEW_DIMENSIONS.includes(viewDimension) || viewDimension.startsWith('cube')) {
+    invalid('bindGroupLayout.entries', 'invalid storage texture binding layout');
+  }
+  if (access !== 'read-only' && visibility & 1) {
+    invalid('bindGroupLayout.entries', 'vertex stages cannot write storage');
+  }
+  return { ...common, type: 'storage-texture', access, format, viewDimension };
+}
+
 // Device-local explicit compute layouts. Auto layouts retain their pipeline-exclusive identity.
+// Compute bind groups bind whole static storage buffers, so explicit layouts admit only those.
 export function createComputeLayouts(invalid, assertOpen, errors) {
   const groups = new WeakMap();
   const pipelines = new WeakMap();
 
   function storageEntry(entry) {
-    const { binding, visibility, buffer } = entry;
-    if (!Number.isInteger(binding) || binding < 0 || binding >= 1000 ||
-        !Number.isInteger(visibility) || visibility < 0 || visibility > 7) {
-      invalid('bindGroupLayout.entries', 'binding index or visibility exceeds the supported limit');
-    }
-    if (!buffer || entry.sampler || entry.texture || entry.storageTexture || entry.externalTexture ||
-        !['storage', 'read-only-storage'].includes(buffer.type) || buffer.hasDynamicOffset) {
+    const normalized = bindingLayoutEntry(entry, invalid);
+    if (!['storage', 'read-only-storage'].includes(normalized.type) || normalized.hasDynamicOffset) {
       invalid('bindGroupLayout.entries', 'expected one static storage buffer layout');
     }
-    const minBindingSize = buffer.minBindingSize ?? 0;
-    if (!Number.isSafeInteger(minBindingSize) || minBindingSize < 0) {
-      invalid('bindGroupLayout.entries', 'invalid minimum binding size');
-    }
-    return { binding, visibility, minBindingSize, access: buffer.type === 'storage' ? 'read_write' : 'read' };
+    const { binding, visibility, minBindingSize, access } = normalized;
+    return { binding, visibility, minBindingSize, access };
   }
 
   function createBindGroupLayout({ label = '', entries }) {

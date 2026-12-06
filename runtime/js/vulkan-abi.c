@@ -1,4 +1,4 @@
-/* Vulkan 1.1 struct/ABI translation for Bun on 64-bit hosts. Each operation
+/* Vulkan 1.1 struct/ABI translation for Bun, Deno and the Node-API bridge on 64-bit hosts. Each operation
  * forwards one Vulkan call. JS selects the device, queues and memory types,
  * records transfers, sequences submission and owns allocations. */
 #include "vulkan-abi.h"
@@ -35,6 +35,15 @@ void doe_vk_properties(VkPhysicalDevice gpu, uint32_t *values, char *name) {
     values[12] = p.limits.maxPerStageDescriptorStorageBuffers;
     values[13] = p.limits.maxStorageBufferRange;
     values[14] = p.limits.maxBoundDescriptorSets;
+    values[15] = (uint32_t)p.limits.minUniformBufferOffsetAlignment;
+    values[16] = (uint32_t)p.limits.minStorageBufferOffsetAlignment;
+    values[17] = p.limits.maxUniformBufferRange;
+    values[18] = p.limits.maxImageDimension2D;
+    values[19] = p.limits.maxImageArrayLayers;
+    values[20] = p.limits.framebufferColorSampleCounts & p.limits.framebufferDepthSampleCounts;
+    values[21] = p.limits.maxColorAttachments;
+    values[22] = p.limits.maxVertexInputBindings;
+    values[23] = p.limits.maxVertexInputAttributes;
     memcpy(name, p.deviceName, VK_MAX_PHYSICAL_DEVICE_NAME_SIZE);
 }
 
@@ -53,12 +62,42 @@ uint32_t doe_vk_memory_types(VkPhysicalDevice gpu, uint32_t *flags) {
     return p.memoryTypeCount;
 }
 
+/* Optional features the JavaScript driver may rely on when the adapter reports them. */
+static VkPhysicalDeviceFeatures doe_vk_supported(VkPhysicalDevice gpu) {
+    VkPhysicalDeviceFeatures have, want = {0};
+    vkGetPhysicalDeviceFeatures(gpu, &have);
+    want.robustBufferAccess = have.robustBufferAccess;
+    want.independentBlend = have.independentBlend;
+    want.imageCubeArray = have.imageCubeArray;
+    want.sampleRateShading = have.sampleRateShading;
+    want.depthClamp = have.depthClamp;
+    want.depthBiasClamp = have.depthBiasClamp;
+    want.fullDrawIndexUint32 = have.fullDrawIndexUint32;
+    want.drawIndirectFirstInstance = have.drawIndirectFirstInstance;
+    want.samplerAnisotropy = have.samplerAnisotropy;
+    want.fragmentStoresAndAtomics = have.fragmentStoresAndAtomics;
+    want.vertexPipelineStoresAndAtomics = have.vertexPipelineStoresAndAtomics;
+    want.shaderStorageImageExtendedFormats = have.shaderStorageImageExtendedFormats;
+    return want;
+}
+/* Bit i reports the i-th optional feature enabled by doe_vk_supported, in declaration order. */
+uint32_t doe_vk_features(VkPhysicalDevice gpu) {
+    const VkPhysicalDeviceFeatures f = doe_vk_supported(gpu);
+    const VkBool32 bits[] = {f.robustBufferAccess, f.independentBlend, f.imageCubeArray, f.sampleRateShading,
+        f.depthClamp, f.depthBiasClamp, f.fullDrawIndexUint32, f.drawIndirectFirstInstance, f.samplerAnisotropy,
+        f.fragmentStoresAndAtomics, f.vertexPipelineStoresAndAtomics, f.shaderStorageImageExtendedFormats};
+    uint32_t mask = 0;
+    for (uint32_t i = 0; i < sizeof bits / sizeof bits[0]; i++) mask |= bits[i] ? 1u << i : 0;
+    return mask;
+}
+
 VkResult doe_vk_device(VkPhysicalDevice gpu, uint32_t family, VkDevice *out) {
     const float priority = 1.0f;
+    const VkPhysicalDeviceFeatures features = doe_vk_supported(gpu);
     const VkDeviceQueueCreateInfo queue = { .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
         .queueFamilyIndex = family, .queueCount = 1, .pQueuePriorities = &priority };
     const VkDeviceCreateInfo info = { .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
-        .queueCreateInfoCount = 1, .pQueueCreateInfos = &queue };
+        .queueCreateInfoCount = 1, .pQueueCreateInfos = &queue, .pEnabledFeatures = &features };
     return vkCreateDevice(gpu, &info, NULL, out);
 }
 void doe_vk_destroy_device(VkDevice device) { vkDestroyDevice(device, NULL); }
@@ -143,12 +182,13 @@ VkResult doe_vk_shader(VkDevice device, const uint32_t *words, size_t bytes, VkS
 }
 void doe_vk_destroy_shader(VkDevice device, VkShaderModule shader) { vkDestroyShaderModule(device, shader, NULL); }
 
-VkResult doe_vk_set_layout(VkDevice device, const uint32_t *indices, uint32_t count, VkDescriptorSetLayout *out) {
-    VkDescriptorSetLayoutBinding bindings[8];
-    if (count > 8) return VK_ERROR_FEATURE_NOT_PRESENT;
+/* entries: per binding index, descriptor type and shader stage flags. */
+VkResult doe_vk_set_layout(VkDevice device, const uint32_t *entries, uint32_t count, VkDescriptorSetLayout *out) {
+    VkDescriptorSetLayoutBinding bindings[32];
+    if (count > 32) return VK_ERROR_FEATURE_NOT_PRESENT;
     for (uint32_t i = 0; i < count; i++)
-        bindings[i] = (VkDescriptorSetLayoutBinding){ .binding = indices[i], .descriptorCount = 1,
-            .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .stageFlags = VK_SHADER_STAGE_COMPUTE_BIT };
+        bindings[i] = (VkDescriptorSetLayoutBinding){ .binding = entries[3 * i], .descriptorCount = 1,
+            .descriptorType = (VkDescriptorType)entries[3 * i + 1], .stageFlags = entries[3 * i + 2] };
     const VkDescriptorSetLayoutCreateInfo info = { .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
         .bindingCount = count, .pBindings = bindings };
     return vkCreateDescriptorSetLayout(device, &info, NULL, out);
@@ -172,10 +212,15 @@ VkResult doe_vk_compute_pipeline(VkDevice device, VkShaderModule shader, const c
     return vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &info, NULL, out);
 }
 void doe_vk_destroy_pipeline(VkDevice device, VkPipeline pipeline) { vkDestroyPipeline(device, pipeline, NULL); }
-VkResult doe_vk_descriptor_pool(VkDevice device, uint32_t sets, uint32_t buffers, VkDescriptorPool *out) {
-    const VkDescriptorPoolSize size = { .type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .descriptorCount = buffers };
+/* sizes: per pool entry descriptor type and count. */
+VkResult doe_vk_descriptor_pool(VkDevice device, uint32_t sets, const uint32_t *sizes, uint32_t count,
+                                VkDescriptorPool *out) {
+    VkDescriptorPoolSize pool[16];
+    if (count > 16) return VK_ERROR_FEATURE_NOT_PRESENT;
+    for (uint32_t i = 0; i < count; i++)
+        pool[i] = (VkDescriptorPoolSize){ (VkDescriptorType)sizes[2 * i], sizes[2 * i + 1] };
     const VkDescriptorPoolCreateInfo info = { .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-        .maxSets = sets, .poolSizeCount = 1, .pPoolSizes = &size };
+        .maxSets = sets, .poolSizeCount = count, .pPoolSizes = pool };
     return vkCreateDescriptorPool(device, &info, NULL, out);
 }
 void doe_vk_destroy_descriptor_pool(VkDevice device, VkDescriptorPool pool) { vkDestroyDescriptorPool(device, pool, NULL); }
@@ -185,18 +230,30 @@ VkResult doe_vk_sets(VkDevice device, VkDescriptorPool pool, const VkDescriptorS
         .descriptorPool = pool, .descriptorSetCount = count, .pSetLayouts = layouts };
     return vkAllocateDescriptorSets(device, &info, sets);
 }
-void doe_vk_storage(VkDevice device, VkDescriptorSet set, uint32_t binding, VkBuffer buffer, VkDeviceSize size) {
-    const VkDescriptorBufferInfo value = { .buffer = buffer, .offset = 0, .range = size };
+void doe_vk_write_buffer(VkDevice device, VkDescriptorSet set, uint32_t binding, uint32_t type,
+                         VkBuffer buffer, VkDeviceSize offset, VkDeviceSize size) {
+    const VkDescriptorBufferInfo value = { .buffer = buffer, .offset = offset, .range = size };
     const VkWriteDescriptorSet write = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
         .dstSet = set, .dstBinding = binding, .descriptorCount = 1,
-        .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .pBufferInfo = &value };
+        .descriptorType = (VkDescriptorType)type, .pBufferInfo = &value };
     vkUpdateDescriptorSets(device, 1, &write, 0, NULL);
 }
-void doe_vk_bind_pipeline(VkCommandBuffer cmd, VkPipeline pipeline) {
-    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline);
+/* Sampler, sampled-image, storage-image or combined descriptors in the GENERAL layout. */
+void doe_vk_write_image(VkDevice device, VkDescriptorSet set, uint32_t binding, uint32_t type,
+                        VkImageView view, VkSampler sampler) {
+    const VkDescriptorImageInfo value = { .sampler = sampler, .imageView = view,
+        .imageLayout = view ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_UNDEFINED };
+    const VkWriteDescriptorSet write = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+        .dstSet = set, .dstBinding = binding, .descriptorCount = 1,
+        .descriptorType = (VkDescriptorType)type, .pImageInfo = &value };
+    vkUpdateDescriptorSets(device, 1, &write, 0, NULL);
 }
-void doe_vk_bind_sets(VkCommandBuffer cmd, VkPipelineLayout layout, const VkDescriptorSet *sets, uint32_t count) {
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, layout, 0, count, sets, 0, NULL);
+void doe_vk_bind_pipeline(VkCommandBuffer cmd, uint32_t point, VkPipeline pipeline) {
+    vkCmdBindPipeline(cmd, (VkPipelineBindPoint)point, pipeline);
+}
+void doe_vk_bind_sets(VkCommandBuffer cmd, uint32_t point, VkPipelineLayout layout, uint32_t first,
+                      const VkDescriptorSet *sets, uint32_t count, const uint32_t *offsets, uint32_t offsetCount) {
+    vkCmdBindDescriptorSets(cmd, (VkPipelineBindPoint)point, layout, first, count, sets, offsetCount, offsets);
 }
 void doe_vk_dispatch(VkCommandBuffer cmd, uint32_t x, uint32_t y, uint32_t z) { vkCmdDispatch(cmd, x, y, z); }
 

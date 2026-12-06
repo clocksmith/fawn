@@ -4,18 +4,22 @@ import { createHash } from 'node:crypto';
 
 const mode = process.argv[2];
 assert.ok(
-  ['software', 'hardware', 'c-vulkan-software'].includes(mode),
-  'select a Vulkan adapter type or the explicit C software control',
+  ['software', 'hardware', 'c-vulkan-software', 'c-vulkan-hardware'].includes(mode),
+  'select a Vulkan adapter type or an explicit C control',
 );
-const control = mode === 'c-vulkan-software';
+const control = mode.startsWith('c-vulkan-');
+const fallback = mode === 'c-vulkan-software';
 if (control) assert.ok(process.env.DOE_WEBGPU_LIB, 'select the C control library explicitly');
 const provider = await import(control ? '../../packages/doe-gpu/src/native.js' : './provider.js');
 const options = control
-  ? { adapterOptions: { backend: 'vulkan', forceFallbackAdapter: true } }
+  ? { adapterOptions: { backend: 'vulkan', forceFallbackAdapter: fallback } }
   : { backend: 'vulkan', adapterType: mode };
 const device = await provider.requestRawDevice(options);
 try {
-  if (control) assert.equal(provider.providerInfo().libraryFlavor, 'doe-c');
+  if (control) {
+    assert.equal(provider.providerInfo().libraryFlavor, 'doe-c');
+    assert.equal(device.adapterInfo.isFallbackAdapter, fallback, 'C control selected the wrong adapter class');
+  }
   const width = 7,
     height = 3,
     pitch = 256,
