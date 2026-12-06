@@ -637,7 +637,11 @@ class BrowserDoeLibDefaultTests(unittest.TestCase):
             uname.chmod(0o755)
             env = {**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}"}
 
-            release_one = "#!/bin/sh\necho release-one\n"
+            release_one = (
+                '#!/bin/sh\n'
+                'printf "%s\\n" "${DOE_SHARED_UPLOAD_LIST-unset}" '
+                '"${DOE_SHARED_UPLOAD_TRACE-unset}" "$FAWN_TEST_CAPTURE"\n'
+            )
             release_two = "#!/bin/sh\necho release-two\n"
             chromium.write_text(release_one, encoding="utf-8")
             chromium.chmod(0o755)
@@ -653,6 +657,30 @@ class BrowserDoeLibDefaultTests(unittest.TestCase):
             subprocess.run(command, cwd=REPO_ROOT, env=env, check=True, capture_output=True)
             self.assertEqual(real.read_text(encoding="utf-8"), release_one)
             self.assertIn('--use-webgpu-runtime=doe', chromium.read_text(encoding="utf-8"))
+
+            launch_env = {
+                **env,
+                "DOE_SHARED_UPLOAD_LIST": "/experiment/weights",
+                "DOE_SHARED_UPLOAD_TRACE": "0",
+                "FAWN_TEST_CAPTURE": "preserved",
+            }
+            launch_env.pop("FAWN_DOE_LIB", None)
+            for args in ([], ["--use-webgpu-runtime=dawn"]):
+                result = subprocess.run([chromium, *args], env=launch_env, check=True, capture_output=True, text=True)
+                self.assertEqual(result.stdout.splitlines(), ["unset", "unset", "preserved"])
+
+            # A previous packaging pass left its wrapper in place beside the real binary.
+            chromium.write_text(
+                '#!/bin/sh\nSCRIPT_DIR="$(dirname "$0")"\nREAL_BINARY="${SCRIPT_DIR}/Chromium-real"\n'
+                'exec "$REAL_BINARY" "$@"\n', encoding="utf-8",
+            )
+            subprocess.run(command, cwd=REPO_ROOT, env=env, check=True, capture_output=True)
+            self.assertEqual(real.read_text(encoding="utf-8"), release_one)
+            result = subprocess.run([chromium], env=launch_env, check=True, capture_output=True, text=True)
+            self.assertEqual(result.stdout.splitlines(), ["unset", "unset", "preserved"])
+            inode = chromium.stat().st_ino
+            subprocess.run(command, cwd=REPO_ROOT, env=env, check=True, capture_output=True)
+            self.assertEqual(chromium.stat().st_ino, inode)
 
             chromium.write_text(release_two, encoding="utf-8")
             chromium.chmod(0o755)

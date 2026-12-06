@@ -82,6 +82,7 @@ APP_NAME="${FAWN_APP_NAME:-Fawn}"
 APP_ICON="${FAWN_APP_ICON:-}"
 FORCE=0
 TMP_ICON_WORK=""
+TMP_WRAPPER=""
 CANONICAL_APP_ICON="$(fawn_default_doe_icon_path)"
 
 while [[ $# -gt 0 ]]; do
@@ -132,7 +133,11 @@ if [[ -z "${APP_PATH}" ]]; then
   exit 2
 fi
 
-trap '[[ -n "${TMP_ICON_WORK}" ]] && rm -rf "${TMP_ICON_WORK}"' EXIT
+cleanup() {
+  if [[ -n "${TMP_ICON_WORK}" ]]; then rm -rf "${TMP_ICON_WORK}"; fi
+  if [[ -n "${TMP_WRAPPER}" ]]; then rm -f "${TMP_WRAPPER}"; fi
+}
+trap cleanup EXIT
 
 if [[ ! -d "${APP_PATH}" ]]; then
   echo "missing app bundle: ${APP_PATH}" >&2
@@ -199,36 +204,26 @@ if is_fawn_doe_wrapper "${MACOS_BIN}"; then
   current_is_wrapper=1
 fi
 
-write_wrapper=0
 if [[ "${current_is_wrapper}" -eq 1 ]]; then
   if [[ ! -f "${REAL_BIN}" ]]; then
     echo "wrapped app is missing real binary: ${REAL_BIN}" >&2
     exit 1
   fi
-  if [[ "${FORCE}" -eq 1 ]]; then
-    write_wrapper=1
-  else
-    echo "already wrapped: ${MACOS_BIN}"
-  fi
-else
-  if [[ -f "${REAL_BIN}" ]]; then
-    echo "refreshing relinked Chromium binary: ${REAL_BIN}"
-  fi
-  mv -f "${MACOS_BIN}" "${REAL_BIN}"
-  write_wrapper=1
 fi
 
-if [[ "${write_wrapper}" -eq 1 ]]; then
-
-  cat > "${MACOS_BIN}" <<'EOF'
+TMP_WRAPPER="$(mktemp "${MACOS_BIN}.XXXXXX")"
+{
+  cat <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Upload sharing and tracing belong to explicitly configured experiments.
+unset DOE_SHARED_UPLOAD_LIST DOE_SHARED_UPLOAD_TRACE
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REAL_BINARY="${SCRIPT_DIR}/Chromium-real"
 EOF
-  printf 'DOE_LIB_RELATIVE_PATH=%q\n' "${DOE_LIB_RELATIVE_PATH}" >> "${MACOS_BIN}"
-  cat >> "${MACOS_BIN}" <<'EOF'
+  printf 'DOE_LIB_RELATIVE_PATH=%q\n' "${DOE_LIB_RELATIVE_PATH}"
+  cat <<'EOF'
 DOE_LIB="${SCRIPT_DIR}/../Frameworks/${DOE_LIB_RELATIVE_PATH}"
 
 if [[ -n "${FAWN_DOE_LIB:-}" ]]; then
@@ -328,7 +323,20 @@ if [[ "${HEADLESS}" -eq 0 || "${HAS_TARGET}" -eq 0 ]]; then
 fi
 exec -a fawn-doe "${REAL_BINARY}" "${SELECTED[@]}" "${FORWARDED[@]}"
 EOF
-  chmod 0755 "${MACOS_BIN}"
+} > "${TMP_WRAPPER}"
+
+if [[ "${current_is_wrapper}" -eq 1 && "${FORCE}" -eq 0 ]] && cmp -s "${TMP_WRAPPER}" "${MACOS_BIN}"; then
+  echo "already wrapped: ${MACOS_BIN}"
+else
+  chmod 0755 "${TMP_WRAPPER}"
+  if [[ "${current_is_wrapper}" -eq 0 ]]; then
+    if [[ -f "${REAL_BIN}" ]]; then
+      echo "refreshing relinked Chromium binary: ${REAL_BIN}"
+    fi
+    mv -f "${MACOS_BIN}" "${REAL_BIN}"
+  fi
+  mv -f "${TMP_WRAPPER}" "${MACOS_BIN}"
+  TMP_WRAPPER=""
 fi
 touch "${WRAPPER_MARKER}"
 

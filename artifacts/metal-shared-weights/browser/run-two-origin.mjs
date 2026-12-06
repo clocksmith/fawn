@@ -70,6 +70,7 @@ async function settled(pid) { // Metal frees asynchronously; wait for three read
 
 const baseEnv = { ...process.env };
 delete baseEnv.DOE_SHARED_UPLOAD_LIST;
+delete baseEnv.DOE_SHARED_UPLOAD_TRACE;
 async function launch(name, spec = {}) {
   const profile = path.join(SCRATCH, `profile-${name}`);
   fs.rmSync(profile, { recursive: true, force: true });
@@ -244,7 +245,8 @@ const fawnArgs = (runtime) => [...(process.env.FAWN_HEADLESS === '0' ? [] : ['--
   ...(runtime === 'doe' ? [`--doe-webgpu-library-path=${FAWN_DOE_LIB}`] : []), '--enable-unsafe-webgpu', '--enable-logging=stderr'];
 // The fixture's weights, hashed, in a list beside the Doe library: the sandboxed GPU process can read inside the app bundle.
 let uploadList = null;
-if (FAWN_BINARY && FAWN_DOE_LIB && process.env.SKIP_UPLOAD_SHARING !== '1') {
+const testSharing = process.env.FAWN_TEST_SHARED_WEIGHTS === '1';
+if (testSharing && FAWN_BINARY && FAWN_DOE_LIB && process.env.SKIP_UPLOAD_SHARING !== '1') {
   const { weightWord } = await import('./fixture-core.js');
   const words = new Uint32Array(MIB << 18);
   for (let i = 0; i < words.length; i++) words[i] = weightWord(i);
@@ -263,13 +265,13 @@ for (let repeat = 0; repeat < REPEATS; repeat++) {
     if (FAWN_BINARY && FAWN_DOE_LIB) {
       arms.push(await arm('fawn-doe-sharing-off', ...urls.twoOrigins, 'Fawn on Doe, two origins, one device each, nothing shared', ending,
         { binary: FAWN_BINARY, args: fawnArgs('doe'), fawn: true, share: false }));
-      arms.push(await arm('fawn-doe-sharing-on', ...urls.twoOrigins, 'Fawn on Doe, two origins, one device each, identical buffers shared by the browser', ending,
+      if (testSharing) arms.push(await arm('fawn-doe-sharing-on', ...urls.twoOrigins, 'Fawn on Doe, two origins, one device each, identical buffers shared by the browser', ending,
         { binary: FAWN_BINARY, args: fawnArgs('doe'), fawn: true, share: true }));
       if (uploadList) arms.push(await arm('fawn-doe-upload-sharing', ...urls.twoOrigins,
         'Fawn on Doe, two origins, one device each, listed weights shared as they are uploaded; no call from the browser side', ending,
         { binary: FAWN_BINARY, args: fawnArgs('doe'), fawn: true, share: false, env: { DOE_SHARED_UPLOAD_LIST: uploadList } }));
       arms.push(await arm('fawn-dawn-two-origins', ...urls.twoOrigins, 'the same Fawn binary on Dawn; the sharing call is expected to find nothing', ending,
-        { binary: FAWN_BINARY, args: fawnArgs('dawn'), fawn: true, share: true }));
+        { binary: FAWN_BINARY, args: fawnArgs('dawn'), fawn: true, share: testSharing }));
     }
   }
 }

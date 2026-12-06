@@ -76,6 +76,9 @@ it is a decision, not a surprise.
   it on in Fawn; no page API can turn it on or query it. The list is fixed by
   Fawn, not supplied by pages. The after-load call shares any identical bytes
   and stays a development tool: it must not be reachable in a release build.
+  The regular macOS launcher clears inherited upload-list and trace settings.
+  The real-site runner defaults to control arms. The two-origin fixture
+  requires `FAWN_TEST_SHARED_WEIGHTS=1` for its development sharing arms.
 - **Measured (`timing-terminal.txt`, native, 96 MiB, 15 rounds).**
   - First write to a shared-upload buffer: 0.00 ms as the sole holder against
     8.16 ms when another device shared it. A page could read that in one try.
@@ -156,6 +159,40 @@ growing.
   pressure from other jobs. Nothing from it is recorded here.
 - The receipt is rewritten after each arm (`armsPlanned`, `complete`), so an
   interrupted run keeps the arms it finished.
+
+### Larger workload on the same 24 GiB Mac
+
+Both sites must select `Llama-3.1-8B-Instruct-q4f32_1-MLC`, load the model
+and answer concurrently while both remain open. The fixed prompt asks each
+site to convert a warehouse manifest to JSON. The scorer checks all eight
+names and integer counts in both complete replies, accepts any key order,
+and rejects duplicate keys, missing entries or added commentary.
+
+From `artifacts/metal-shared-weights/browser`, with the browser binaries,
+Playwright and Doe library set as described in `run-real-model.mjs`:
+
+```sh
+export MODEL=Llama-3.1-8B-Instruct-q4f32_1-MLC SITE_A_TEMPERATURE=0
+export CONCURRENT_PROMPT="$(python3 score-capacity.py --prompt)"
+ARMS=stock-chrome node run-real-model.mjs stock.json
+python3 score-capacity.py stock.json
+```
+
+Run one arm at a time in a dedicated test profile. Repeat with
+`ARMS=doe-sharing-off` and the same experimental Fawn build with
+`ARMS=doe-upload-sharing`. The latter requires `FAWN_UPLOAD_LIST` for the
+exact public 8B weights. The retained Phi list belongs to a different model.
+Pin the model and site versions, match cache warmth, memory pressure and
+starting swap, then reverse arm order and site load order for the repeat.
+Keep both sites' single-site stock controls. Record any allocation failure,
+device loss or OS termination alongside the stage and host readings.
+
+A capacity result requires both full answers in the sharing arm, observed
+upload reuse, and a repeatable workload-level failure on stock Chrome.
+The sharing-off arm tests whether reuse accounts for the difference. A
+successful stock run answers the capacity question for this workload. A
+browser launch abort, a timeout alone or an incorrect answer cannot establish
+memory exhaustion.
 
 ## Limits
 
