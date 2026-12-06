@@ -674,6 +674,14 @@ check-capability-admission: $(BUILD)/capability-admission
 $(BUILD)/shader-source-span: tests/shader_source_span.c tests/consumer.h tests/adapter_class.h $(NATIVE_LIBRARY)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< -L$(BUILD) -lwebgpu_doe_c -Wl,-rpath,$(abspath $(BUILD)) -o $@
 
+$(BUILD)/clip-limits: tests/clip_limits.c tests/consumer.h tests/adapter_class.h $(NATIVE_LIBRARY)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< -L$(BUILD) -lwebgpu_doe_c -Wl,-rpath,$(abspath $(BUILD)) -o $@
+.PHONY: check-clip-limits
+check-clip-limits: $(BUILD)/clip-limits
+	$(BUILD)/clip-limits
+check: check-clip-limits
+PHYSICAL_CLIENTS += clip-limits
+
 $(BUILD)/stage-extensions: tests/stage_extensions.c tests/consumer.h tests/adapter_class.h $(NATIVE_LIBRARY)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< -L$(BUILD) -lwebgpu_doe_c -Wl,-rpath,$(abspath $(BUILD)) -o $@
 

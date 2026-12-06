@@ -1653,6 +1653,10 @@ baseline, and dual-source blending requires Apple2/Mac2. D3D12 uses the admitted
 FL11+ stage/blend envelope. Source1 blends require the actual second output and
 one color target, rather than treating a second render target as source1.
 
+The public `clip-limits` control checks 80 pipelines against the WebGPU
+clip-distance location and variable-count limits. On SwiftShader it also read
+back four pixels after clipping two points with the first and eighth planes.
+
 The public `stage-extensions` control has created a real CPU Vulkan pipeline and
 rejected missing secondary output and multiple-target misuse. It is not a pixel
 oracle or Windows/Apple hardware qualification. Source spans beyond 64 KiB use the
