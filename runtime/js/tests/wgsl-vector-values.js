@@ -33,7 +33,7 @@ export const storageValues = `
   @group(0) @binding(2) var<storage, read_write> index: u32;
   @compute @workgroup_size(1) fn main() {
     dst = src;
-    dst = dst.zyx;
+    dst = vec3i(vec3f(vec3(dst))).zyx;
     dst[index] = -dst.y;
     put(-5);
     index = pick(array<u32, 2>(42u, u32(dst.x)), 1u);

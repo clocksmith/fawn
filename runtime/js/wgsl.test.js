@@ -153,6 +153,34 @@ test('vector constructors and swizzles reject invalid widths, types and componen
     assert.deepEqual(check(expr), ['main']);
 });
 
+test('inferred vector constructors preserve abstract precision until a concrete type is required', () => {
+  const code = `
+    const wide = vec2(16777217, 4294967295);
+    const_assert wide[0] == 16777217;
+    const_assert wide[1] == 4294967295;
+    const mixed = vec3(vec2(1, 2), 2.5);
+    const_assert mixed[2] == 2.5;
+    @compute @workgroup_size(1) fn main(@builtin(local_invocation_index) i: u32) {
+      const zeros = vec4();
+      const_assert zeros.w == 0;
+      let data: vec4u = vec4(wide, vec2(i, 2));
+      let asFloat: vec3f = mixed;
+      let signedDefault = vec2(-1, 1);
+      let both = vec2(vec3(1f).x, 7);
+      let dynamicallyIndexed = data[i];
+    }`;
+  for (const compile of [compileWGSL, compileWGSLToHLSL, compileWGSLToSPIRV]) {
+    assert.doesNotThrow(() => compile(code));
+    for (const [from, to] of [
+      ['vec2(i, 2)', 'vec2(i, 2i)'], ['vec2(i, 2)', 'vec2(i, 2.1)'],
+      ['vec2(i, 2)', 'vec2(i, false)'], ['let data: vec4u', 'let data: vec4i'],
+      ['let signedDefault = vec2(-1, 1)', 'let signedDefault = vec2(4294967295)'],
+      ['zeros.w == 0', 'zeros.w == 1'], ['zeros.w == 0', 'i == 0u'],
+      ['data[i]', 'data[4]'],
+    ]) assert.throws(() => compile(code.replace(from, to)), WGSLError);
+  }
+});
+
 test('storage structures resolve forward declarations and enforce named member access', () => {
   const code = `
     @group(1) @binding(2) var<storage, read_write> particles: Particles;

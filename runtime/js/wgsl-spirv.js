@@ -37,6 +37,7 @@ const OP = Object.freeze({
   ArrayLength: 68,
   Decorate: 71,
   MemberDecorate: 72,
+  VectorExtractDynamic: 77,
   VectorShuffle: 79,
   CompositeConstruct: 80,
   CompositeExtract: 81,
@@ -368,6 +369,25 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
     return operator === '/' ? quotient :
       op('ISub', type, left, op('IMul', type, quotient, divisor));
   }
+  function cast(from, to, v) {
+    if (to === from) return v;
+    if (to === 'bool') return op(from === 'f32' ? 'FUnordNotEqual' : 'INotEqual',
+      'bool', v, constant(from, from === 'f32' ? 0 : 0n));
+    if (from === 'bool') return op('Select', to, v,
+      constant(to, to === 'f32' ? 1 : 1n), constant(to, to === 'f32' ? 0 : 0n));
+    if (from === 'f32') {
+      const unsigned = to === 'u32';
+      const clamped = op('ExtInst', 'f32', glsl, 43, v, constant('f32', unsigned ? 0 : -2147483648),
+        constant('f32', unsigned ? 4294967040 : 2147483520)); // GLSL FClamp
+      return op(unsigned ? 'ConvertFToU' : 'ConvertFToS', to, clamped);
+    }
+    return op(
+      to === 'f32' ? (from === 'u32' ? 'ConvertUToF' : 'ConvertSToF') : 'Bitcast',
+      to,
+      v,
+    );
+  }
+
   function expr(n) {
     switch (n.kind) {
       case 'literal':
@@ -395,6 +415,11 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
           constants.set(n.type, result);
         }
         return constants.get(n.type);
+      case 'vector-index': {
+        const value = expr(n.base);
+        const index = op('ExtInst', 'u32', glsl, 38, toIndex(n.index), constant('u32', BigInt(n.width - 1)));
+        return op('VectorExtractDynamic', n.type, value, index);
+      }
       case 'array-index':
         return op('Load', n.type, arrayAddress(n).address);
       case 'structure':
@@ -419,24 +444,14 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
           n.type,
           expr(n.value),
         );
-      case 'cast': {
-        const v = expr(n.value);
-        if (n.type === n.value.type) return v;
-        if (n.type === 'bool') return op(n.value.type === 'f32' ? 'FUnordNotEqual' : 'INotEqual',
-          'bool', v, constant(n.value.type, n.value.type === 'f32' ? 0 : 0n));
-        if (n.value.type === 'bool') return op('Select', n.type, v,
-          constant(n.type, n.type === 'f32' ? 1 : 1n), constant(n.type, n.type === 'f32' ? 0 : 0n));
-        if (n.value.type === 'f32') {
-          const unsigned = n.type === 'u32';
-          const clamped = op('ExtInst', 'f32', glsl, 43, v, constant('f32', unsigned ? 0 : -2147483648),
-            constant('f32', unsigned ? 4294967040 : 2147483520)); // GLSL FClamp
-          return op(unsigned ? 'ConvertFToU' : 'ConvertFToS', n.type, clamped);
-        }
-        return op(
-          n.type === 'f32' ? (n.value.type === 'u32' ? 'ConvertUToF' : 'ConvertSToF') : 'Bitcast',
-          n.type,
-          v,
-        );
+      case 'cast':
+        return cast(n.value.type, n.type, expr(n.value));
+      case 'vector-cast': {
+        const value = expr(n.value);
+        const from = vectorTypes.get(n.value.type), to = vectorTypes.get(n.type);
+        const lanes = Array.from({ length: to.width }, (_, i) =>
+          cast(from.element, to.element, op('CompositeExtract', from.element, value, i)));
+        return op('CompositeConstruct', n.type, ...lanes);
       }
       case 'call': {
         const opcodes = n.name === 'min' ? [38, 39, 37] : [41, 42, 40]; // GLSL UMin/SMin/FMin and UMax/SMax/FMax
