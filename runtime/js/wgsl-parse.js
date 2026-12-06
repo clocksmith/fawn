@@ -177,7 +177,17 @@ export function parseWGSL(source) {
       fail('expected one @location or @builtin', pos);
     return builtin ? { builtin: builtin[0], pos } : { location: location[0], pos };
   }
+  function arrayType(pos) {
+    need('<');
+    const element = type();
+    need(',');
+    const count = expression(0, 1, true);
+    need('>');
+    return { kind: 'array-type', element, count, pos };
+  }
   function type(allowStructure = false) {
+    const pos = token().pos;
+    if (allowStructure && take('array')) return arrayType(pos);
     const spelling = parameterizedVector(name());
     if (!allowStructure && !['u32', 'i32', 'f32', 'bool'].includes(spelling) && !vectorTypes.has(spelling))
       fail(`unsupported type '${spelling}'`);
@@ -207,7 +217,8 @@ export function parseWGSL(source) {
       if (/^[0-9.]/.test(text)) at++;
       node = { kind: 'literal', text, pos };
     } else {
-      const id = parameterizedVector(name());
+      const spelling = parameterizedVector(name());
+      const array = spelling === 'array' ? arrayType(pos) : null;
       if (take('(')) {
         const args = [];
         if (token().text !== ')') {
@@ -216,8 +227,9 @@ export function parseWGSL(source) {
           } while (take(',') && token().text !== ')');
         }
         need(')');
-        node = { kind: 'call', name: id, args, pos };
-      } else node = { kind: 'ref', name: id, pos };
+        node = array ? { kind: 'array', array, args, pos } : { kind: 'call', name: spelling, args, pos };
+      } else if (array) fail('expected array constructor arguments', pos);
+      else node = { kind: 'ref', name: spelling, pos };
     }
     while (true) {
       if (take('.')) node = { kind: 'field', base: node, member: name(), pos };
@@ -312,7 +324,7 @@ export function parseWGSL(source) {
       if (attrs.size && (!overridable || attrs.size !== 1 || id?.length !== 1 || id[0] > 65535))
         fail('expected a unique 16-bit @id on an override', pos);
       const identifier = declarationName();
-      const annotation = take(':') ? type() : null;
+      const annotation = take(':') ? type(true) : null;
       const value = take('=') ? expression() : null;
       if (!value && (!overridable || !annotation)) fail('declaration requires an initializer or typed override', pos);
       need(';');
