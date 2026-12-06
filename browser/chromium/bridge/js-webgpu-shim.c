@@ -75,20 +75,23 @@ static int bind_proc(WGPUProc *slot, const char *name)
     return 1;
 }
 
-DoeJsChromiumShimStatus doeJsChromiumGetProcTable(DoeJsChromiumWebGPUProcTable *out, size_t struct_size)
+DoeJsChromiumShimStatus doeJsChromiumGetProcTable(DoeJsChromiumWebGPUProcTable *destination, size_t struct_size)
 {
-    if (!out || struct_size != sizeof(DoeJsChromiumWebGPUProcTable)) {
+    const size_t original_size = offsetof(DoeJsChromiumWebGPUProcTable, deviceCreateSampler);
+    DoeJsChromiumWebGPUProcTable table = {0};
+    DoeJsChromiumWebGPUProcTable *out = &table;
+    if (!destination || (struct_size != sizeof(table) && struct_size != original_size)) {
         set_shim_error("invalid_proc_table_args");
         return DOE_JS_SHIM_ERR_INVALID_ARGS;
     }
-    memset(out, 0, sizeof(*out));
+    memset(destination, 0, struct_size);
     if (!is_doe_js_opted_in()) {
         set_shim_error("opt_in_required");
         return DOE_JS_SHIM_ERR_OPT_IN_REQUIRED;
     }
 
-    out->abi_version = DOE_JS_CHROMIUM_SHIM_ABI_VERSION;
-    out->struct_size = (uint32_t)sizeof(DoeJsChromiumWebGPUProcTable);
+    out->abi_version = struct_size == original_size ? 1 : DOE_JS_CHROMIUM_SHIM_ABI_VERSION;
+    out->struct_size = (uint32_t)struct_size;
     out->getProcAddress = doeJsChromiumGetProcAddress;
     out->createInstance = doeJsChromiumCreateInstance;
 
@@ -176,11 +179,24 @@ DoeJsChromiumShimStatus doeJsChromiumGetProcTable(DoeJsChromiumWebGPUProcTable *
     ok &= bind_proc((WGPUProc *)&out->bindGroupAddRef, "wgpuBindGroupAddRef");
     ok &= bind_proc((WGPUProc *)&out->bindGroupRelease, "wgpuBindGroupRelease");
 
+    if (struct_size == sizeof(table)) {
+        ok &= bind_proc((WGPUProc *)&out->deviceCreateSampler, "wgpuDeviceCreateSampler");
+        ok &= bind_proc((WGPUProc *)&out->samplerAddRef, "wgpuSamplerAddRef");
+        ok &= bind_proc((WGPUProc *)&out->samplerRelease, "wgpuSamplerRelease");
+        ok &= bind_proc((WGPUProc *)&out->samplerSetLabel, "wgpuSamplerSetLabel");
+        ok &= bind_proc((WGPUProc *)&out->deviceSetLabel, "wgpuDeviceSetLabel");
+        ok &= bind_proc((WGPUProc *)&out->queueSetLabel, "wgpuQueueSetLabel");
+        ok &= bind_proc((WGPUProc *)&out->bufferSetLabel, "wgpuBufferSetLabel");
+        ok &= bind_proc((WGPUProc *)&out->commandEncoderSetLabel, "wgpuCommandEncoderSetLabel");
+        ok &= bind_proc((WGPUProc *)&out->commandBufferSetLabel, "wgpuCommandBufferSetLabel");
+        ok &= bind_proc((WGPUProc *)&out->bufferReadMappedRange, "wgpuBufferReadMappedRange");
+        ok &= bind_proc((WGPUProc *)&out->bufferWriteMappedRange, "wgpuBufferWriteMappedRange");
+    }
     if (!ok) {
-        memset(out, 0, sizeof(*out));
         set_shim_error("wire_proc_table_incomplete");
         return DOE_JS_SHIM_ERR_PROC_INCOMPLETE;
     }
+    memcpy(destination, out, struct_size);
     set_shim_error("ok");
     return DOE_JS_SHIM_OK;
 }

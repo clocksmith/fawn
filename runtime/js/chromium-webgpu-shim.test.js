@@ -20,6 +20,9 @@ function createSoftwareJsGpu() {
       return new Uint8Array(size);
     },
     release() {},
+    createTexture() { throw new Error('unexpected texture allocation'); },
+    createSampler(descriptor) { return descriptor; },
+    releaseSampler() {},
     write(buf, offset, bytes) {
       buf.set(bytes, offset);
     },
@@ -136,7 +139,15 @@ int main(int argc, char **argv) {
         return 0;
     }
 
+    const size_t original_size = offsetof(DoeJsChromiumWebGPUProcTable, deviceCreateSampler);
+    memset(&procs, 0x5a, sizeof(procs));
+    assert(doeJsChromiumGetProcTable(&procs, original_size) == DOE_JS_SHIM_OK);
+    assert(procs.abi_version == 1 && procs.struct_size == original_size && procs.bindGroupRelease);
+    for (size_t i = original_size; i < sizeof(procs); ++i) assert(((unsigned char *)&procs)[i] == 0x5a);
+    assert(doeJsChromiumGetProcTable(&procs, original_size + 1) == DOE_JS_SHIM_ERR_INVALID_ARGS);
     assert(doeJsChromiumGetProcTable(&procs, sizeof(procs)) == DOE_JS_SHIM_OK);
+    assert(procs.abi_version == 2 && procs.struct_size == sizeof(procs));
+    assert(procs.deviceCreateSampler && procs.bufferWriteMappedRange);
     assert(procs.getProcAddress((WGPUStringView){"wgpuCreateInstance", WGPU_STRLEN}) == (WGPUProc)procs.createInstance);
     WGPUInstance inst = procs.createInstance(NULL);
     assert(inst != NULL);
@@ -221,8 +232,15 @@ int main(int argc, char **argv) {
     assert(procs.instanceWaitAny(inst, 1, &mw, UINT64_C(5000000000)) == WGPUWaitStatus_Success);
     assert(mw.completed && s.map_status == WGPUMapAsyncStatus_Success);
 
+    uint32_t copied[4] = {0};
+    assert(procs.bufferReadMappedRange(read_buf, 0, copied, sizeof(copied)) == WGPUStatus_Success);
+    WGPUSampler sampler = procs.deviceCreateSampler(s.device, NULL);
+    assert(sampler);
+    procs.samplerSetLabel(sampler, (WGPUStringView){"probe", WGPU_STRLEN});
+    procs.samplerRelease(sampler);
     const uint32_t *out = (const uint32_t *)procs.bufferGetConstMappedRange(read_buf, 0, 16);
     assert(out && out[0] == 101 && out[1] == 102 && out[2] == 103 && out[3] == 104);
+    assert(memcmp(copied, out, sizeof(copied)) == 0);
     procs.bufferUnmap(read_buf);
 
     procs.devicePushErrorScope(s.device, WGPUErrorFilter_Validation);
