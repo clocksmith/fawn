@@ -382,6 +382,20 @@ export function parseWGSL(source) {
         variables.push({ space, name: identifier, annotation, value, pos });
         continue;
       }
+      if (space === 'uniform') {
+        need('>');
+        if (attrs.size !== 2 || attrs.get('group')?.length !== 1 || attrs.get('binding')?.length !== 1)
+          fail('uniform declarations require one @group and @binding', pos);
+        const identifier = declarationName();
+        need(':');
+        const annotation = type(true);
+        if (annotation.kind !== 'array-type' || !['vec3u', 'vec4u', 'vec3i', 'vec4i', 'vec3f', 'vec4f'].includes(annotation.element))
+          fail('uniform bindings currently support fixed arrays of three- or four-component numeric vectors', pos);
+        need(';');
+        bindings.push({ name: identifier, group: attrs.get('group')[0], binding: attrs.get('binding')[0],
+          type: annotation.element, countExpression: annotation.count, structure: null, access: 'read', bufferType: 'uniform', pos });
+        continue;
+      }
       if (space !== 'storage') fail('unsupported resource address space', pos);
       if (
         attrs.size !== 2 ||

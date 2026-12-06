@@ -58,12 +58,17 @@ ABI HRESULT doe_js_dx_sm6(ID3D12Device* d) {
     return FAILED(hr) ? hr : sm.HighestShaderModel >= D3D_SHADER_MODEL_6_0 ? S_OK : E_NOTIMPL;
 }
 ABI HRESULT doe_js_dx_serialize_root(const UINT* bindings, UINT count, ID3DBlob** root) {
-    if (count > 8) return E_INVALIDARG;
-    D3D12_DESCRIPTOR_RANGE ranges[8] = {};
+    if (count > 20) return E_INVALIDARG;
+    D3D12_DESCRIPTOR_RANGE ranges[20] = {};
     for (UINT i = 0; i < count; i++) {
         ranges[i].RegisterSpace = bindings[3*i];
         ranges[i].BaseShaderRegister = bindings[3*i+1];
-        ranges[i].RangeType = bindings[3*i+2] ? D3D12_DESCRIPTOR_RANGE_TYPE_UAV : D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+        const UINT kind = bindings[3*i+2];
+        if (kind > 2) return E_INVALIDARG;
+        static const D3D12_DESCRIPTOR_RANGE_TYPE types[] = {
+            D3D12_DESCRIPTOR_RANGE_TYPE_SRV, D3D12_DESCRIPTOR_RANGE_TYPE_UAV, D3D12_DESCRIPTOR_RANGE_TYPE_CBV
+        };
+        ranges[i].RangeType = types[kind];
         ranges[i].NumDescriptors = 1;
         ranges[i].OffsetInDescriptorsFromTableStart = i;
     }
@@ -93,6 +98,13 @@ ABI HRESULT doe_js_dx_view_heap(ID3D12Device* d, UINT count, ID3D12DescriptorHea
 ABI UINT doe_js_dx_view_stride(ID3D12Device* d) { return d->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV); }
 ABI uint64_t doe_js_dx_cpu_base(ID3D12DescriptorHeap* heap) { return heap->GetCPUDescriptorHandleForHeapStart().ptr; }
 ABI uint64_t doe_js_dx_gpu_base(ID3D12DescriptorHeap* heap) { return heap->GetGPUDescriptorHandleForHeapStart().ptr; }
+ABI HRESULT doe_js_dx_cbv(ID3D12Device* d, ID3D12Resource* buffer, UINT bytes, uint64_t dest) {
+    if (!bytes || bytes % D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT ||
+        bytes > D3D12_REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16 || bytes > buffer->GetDesc().Width) return E_INVALIDARG;
+    const D3D12_CONSTANT_BUFFER_VIEW_DESC desc = {buffer->GetGPUVirtualAddress(), bytes};
+    d->CreateConstantBufferView(&desc, {static_cast<SIZE_T>(dest)});
+    return S_OK;
+}
 ABI void doe_js_dx_srv(ID3D12Device* d, ID3D12Resource* buffer, UINT words, uint64_t dest) {
     D3D12_SHADER_RESOURCE_VIEW_DESC desc = {};
     desc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;

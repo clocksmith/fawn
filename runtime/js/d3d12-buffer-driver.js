@@ -156,8 +156,9 @@ function makeD3D12BufferDriver(api, adapterKind = 'hardware') {
   return Object.freeze({
     name: 'd3d12', identity,
     allocate(size, usage = 0) {
-      const resource = allocate(size, DEFAULT, COMMON, (usage & 128) ? 4 : 0);
-      resources.set(resource, { size, initialized: false });
+      const bytes = usage & 64 ? Math.ceil(size / 256) * 256 : size;
+      const resource = allocate(bytes, DEFAULT, COMMON, (usage & 128) ? 4 : 0);
+      resources.set(resource, { size: bytes, initialized: false });
       return resource;
     },
     async write(buffer, offset, bytes) {

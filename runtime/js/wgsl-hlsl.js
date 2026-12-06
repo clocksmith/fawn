@@ -1,4 +1,5 @@
 // Produces Shader Model 6 HLSL. The native DXC toolchain owns final DXIL generation.
+import { vectorTypes } from './wgsl-types.js';
 import { entryMetadata, resolveWGSL } from './wgsl-resolve.js';
 import { emitProgram, stageOutput, textStructures, textTypes } from './wgsl-text.js';
 
@@ -18,8 +19,16 @@ export function compileWGSLToHLSL(source, entryPoint = 'main', stage = 'compute'
   const metadata = entryMetadata(ir);
   const slots = new Map(ir.bindings.map((binding, index) => [binding, index]));
   const declarations = [];
-  for (const { group, binding, index, access, type } of metadata.bindings) {
+  for (const { group, binding, index, access, type, bufferType } of metadata.bindings) {
     const element = textTypes[type];
+    if (bufferType === 'uniform') {
+      const count = ir.bindings[index].elementCount;
+      const zero = Array(vectorTypes.get(type).width).fill('0').join(', ');
+      declarations.push(`cbuffer doe_cb_${index} : register(b${binding}, space${group}) { ${element} b${index}[${count}]; };`,
+        `${element} doe_load_${index}(uint i) {`, `  if (i < ${count}u) return b${index}[i];`,
+        `  return ${element}(${zero});`, '}');
+      continue;
+    }
     const writable = access === 'read_write';
     const resource = writable ? 'RWStructuredBuffer' : 'StructuredBuffer';
     const register = writable ? 'u' : 't';

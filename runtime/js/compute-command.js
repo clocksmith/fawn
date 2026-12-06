@@ -16,8 +16,9 @@ function createComputeCommands(driver) {
   function createComputeProgram(code, entryPoint = 'main', validateBindings, constants) {
     if (!driver.compileShader) invalid('pipeline.backend', 'compute is unsupported on this backend');
     const shader = driver.compileShader(code, entryPoint, 'compute', constants);
-    if (shader.bindings.length > MAX_STORAGE_BINDINGS) {
-      invalid('pipeline.bindings', 'exceeds supported storage buffer limit');
+    const uniforms = shader.bindings.filter(b => b.bufferType === 'uniform').length;
+    if (uniforms > 12 || shader.bindings.length - uniforms > MAX_STORAGE_BINDINGS) {
+      invalid('pipeline.bindings', 'exceeds supported per-stage buffer binding limit');
     }
     if (shader.bindings.some(({ group }) => group >= 4)) invalid('pipeline.bindings', 'group index exceeds supported limit');
     const [x, y, z] = shader.workgroupSize;
@@ -48,6 +49,8 @@ function createComputeCommands(driver) {
       if (!entry?.buffer || !Number.isSafeInteger(entry.buffer.size) || entry.buffer.size < (binding.minBindingSize ?? 4)) {
         invalid('dispatch.bindings', `missing storage buffer for group ${binding.group} binding ${binding.binding}`);
       }
+      if (binding.bufferType === 'uniform' && entry.buffer.size > 65536)
+        invalid('dispatch.bindings', 'uniform binding exceeds maximum size');
       const previous = accessByBuffer.get(entry.buffer);
       if (previous && (binding.access === 'read_write' || previous === 'read_write')) {
         invalid('dispatch.bindings', 'writable storage aliases another binding');
@@ -58,7 +61,7 @@ function createComputeCommands(driver) {
     }
     const counts = workgroups.slice();
     return {
-      buffers,
+      buffers, bindings: program.bindings,
       command(handles) {
         if (counts.includes(0)) return null;
         return { pipeline: programs.get(program), buffers: handles, lengths, counts };

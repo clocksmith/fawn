@@ -6,7 +6,7 @@ export const computeSignatures = {
   compile_status: [[P],I], compile_errors: [[P],P], compile_output: [[P,P],I],
   blob_data: [[P],P], blob_size: [[P],L], sm6: [[P],I], serialize_root: [[P,U,P],I],
   root: [[P,P,P],I], compute_pso: [[P,P,P,L,P],I], view_heap: [[P,U,P],I], view_stride: [[P],U],
-  cpu_base: [[P],L], gpu_base: [[P],L], srv: [[P,P,U,L],V], uav: [[P,P,U,L],V],
+  cpu_base: [[P],L], gpu_base: [[P],L], cbv: [[P,P,U,L],I], srv: [[P,P,U,L],V], uav: [[P,P,U,L],V],
   set_root: [[P,P],V], set_pso: [[P,P],V], set_heap: [[P,P],V], set_table: [[P,L],V],
   dispatch: [[P,U,U,U],V], uav_barrier: [[P,P],V],
 };
@@ -69,6 +69,9 @@ export function openDXC(dx, path) {
     createPSO: (device, root, dxil) => object('compute_pso', device, root, ptr(dxil), BigInt(dxil.length)),
     createViewHeap: (device, count) => object('view_heap', device, count),
     viewStride: dx.view_stride, cpuBase: dx.cpu_base, gpuBase: dx.gpu_base, srv: dx.srv, uav: dx.uav,
+    cbv(d, b, bytes, dest) {
+      if (dx.cbv(d, b, bytes, dest) < 0) throw new Error('invalid D3D12 constant-buffer view');
+    },
     setRoot: dx.set_root, setPSO: dx.set_pso, setHeap: dx.set_heap, setTable: dx.set_table,
     dispatch: dx.dispatch, uavBarrier: dx.uav_barrier,
     closeDXC() { dx.release(compiler); dx.unload_dxc(module); },
