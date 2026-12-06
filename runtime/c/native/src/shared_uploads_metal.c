@@ -10,6 +10,56 @@
  * device that uploaded first. Device mutex first, then the registry mutex. */
 #include "doe_native_snapshot.h"
 #include "metal_frontend.h"
+#ifdef _WIN32
+/* Shared weight upload adoption is Metal-only; Windows stubs satisfy the shared native link. */
+void doeNativeShareListedUploads(const uint8_t *sha256, size_t count)
+{
+    (void)sha256;
+    (void)count;
+}
+
+void doeNativeSharedUploadCounts(uint64_t *offered, uint64_t *adopted, uint64_t *adopted_bytes)
+{
+    if (offered) *offered = 0;
+    if (adopted) *adopted = 0;
+    if (adopted_bytes) *adopted_bytes = 0;
+}
+
+bool native_shared_upload_candidate(const doe_resource_buffer *buffer, const native_buffer *payload,
+    uint64_t offset, size_t size)
+{
+    (void)buffer;
+    (void)payload;
+    (void)offset;
+    (void)size;
+    return false;
+}
+
+bool native_shared_upload_adopt(doe_resource_buffer *buffer, native_buffer *payload, const void *bytes,
+    size_t size, uint8_t hash[32], bool *listed)
+{
+    (void)buffer;
+    (void)payload;
+    (void)bytes;
+    (void)size;
+    (void)hash;
+    if (listed) *listed = false;
+    return false;
+}
+
+void native_shared_upload_offer(doe_resource_buffer *buffer, native_buffer *payload, const uint8_t hash[32])
+{
+    (void)buffer;
+    (void)payload;
+    (void)hash;
+}
+
+bool native_shared_upload_leave(native_buffer *payload)
+{
+    (void)payload;
+    return false;
+}
+#else
 #include "../../common/include/doe_sha256.h"
 #include <pthread.h>
 #include <stdatomic.h>
@@ -205,3 +255,4 @@ bool native_shared_upload_leave(native_buffer *payload)
     pthread_mutex_unlock(&shared_uploads.mutex);
     return last;
 }
+#endif
