@@ -37,7 +37,9 @@ export function compileWGSLToHLSL(source, entryPoint = 'main') {
     load: (binding, index) => `doe_load_${slots.get(binding)}(${index})`,
     store: (binding, index, value) => `doe_store_${slots.get(binding)}(${index}, ${value});`,
     asInt: (value) => `asint(${value})`,
-    asUint: (value) => `asuint(${value})`,
+    // The source is always i32 here. An integer conversion preserves its low
+    // 32 bits and avoids the HLSL literal overloads of asuint.
+    asUint: (value) => `uint(${value})`,
   });
   const hlsl = [
     ...declarations,

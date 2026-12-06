@@ -196,3 +196,31 @@ through the library so the fixture can grant FFI access to that file alone.
 deno run --no-config --no-npm --allow-read=runtime/js --allow-env=DOE_JS_VULKAN_ABI \
   --allow-ffi="$DOE_JS_VULKAN_ABI" runtime/js/compute-parity.js vulkan-software
 ```
+
+## Native C caller
+
+The in-process Node host executes the unchanged
+`runtime/c/native/tests/readback_placement.c` against
+`runtime/vendor/webgpu-headers/webgpu.h`. The compiler renames its `main`
+symbol for the Node host. Its native assertions, ABI declarations, expected
+bytes and operations are unchanged. The consumer object references 24 public
+`wgpu*` symbols. A test-only shim marshals their arguments over a private
+socketpair to the JavaScript provider on the same process's event loop.
+
+The native caller checked zero initialization, an offset GPU copy after early
+release of its source, zero prefix and suffix, mapped-at-creation writes and
+asynchronous readback through its own callback and wait. Node 22.20.0 on
+macOS arm64 submitted one GPU command and returned four mapped ranges from
+the SwiftShader CPU adapter. C caller SHA-256 is
+`d0d0a3c2ba427a6042f84cf44b7aaf3476fe408b390493dadb237e435c5c77f6`.
+The pinned header SHA-256 is
+`0314dc40d4641dfe9638ae82071926c0a4136a4bf525c54098b58be345e9b4ed`.
+
+With the same `DOE_JS_VULKAN_NODE_ABI` and `VK_DRIVER_FILES` used for the
+Node software control, run `bash runtime/js/tests/c-consumer/run.sh`.
+The host compiles the fixture and shim in a temporary directory. The scope
+is one native main hosted by Node, CPU Vulkan, one queue, a single pending
+wait-only map future and at most 64 KiB per transfer. A general-purpose
+standalone C provider, dynamic procedure lookup, arbitrary descriptor
+chains, compute and render pipelines, textures, multiple-device concurrency
+and remaining callback modes require separate implementations and tests.

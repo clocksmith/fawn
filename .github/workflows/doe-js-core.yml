@@ -45,9 +45,16 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.3.10'
-      - name: Build against the Windows SDK and run the WARP buffer oracle
+      - name: Compile with the Windows SDK and run buffer and compute WARP oracles
         shell: pwsh
         run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'dxc.zip'
+          $dxc = Join-Path $env:RUNNER_TEMP 'dxc'
+          Invoke-WebRequest 'https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2505.1/dxc_2025_07_14.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '9ad895a6b039e3a8f8c22a1009f866800b840a74b50db9218d13319e215ea8a4') { throw 'DXC package hash mismatch' }
+          Expand-Archive $zip -DestinationPath $dxc
+          $env:DOE_JS_DXC_DLL = Join-Path $dxc 'bin/x64/dxcompiler.dll'
+          $headers = Join-Path $dxc 'inc'
           $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
           $install = (& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
           $devcmd = Join-Path $install 'Common7/Tools/VsDevCmd.bat'
@@ -55,9 +62,11 @@ jobs:
           $source = Join-Path $env:GITHUB_WORKSPACE 'runtime/js/d3d12-abi.cpp'
           Push-Location $env:RUNNER_TEMP
           try {
-            $build = 'call "' + $devcmd + '" -arch=x64 >nul && cl /nologo /std:c++17 /O2 /LD "' + $source + '" /link d3d12.lib dxgi.lib /OUT:"' + $env:DOE_JS_D3D12_ABI + '"'
+            $build = 'call "' + $devcmd + '" -arch=x64 >nul && cl /nologo /std:c++17 /O2 /LD /I"' + $headers + '" "' + $source + '" /link d3d12.lib dxgi.lib /OUT:"' + $env:DOE_JS_D3D12_ABI + '"'
             & cmd.exe /d /s /c $build
             if ($LASTEXITCODE) { exit $LASTEXITCODE }
           } finally { Pop-Location }
           bun runtime/js/d3d12-parity.js warp
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          bun runtime/js/compute-parity.js d3d12-warp
           exit $LASTEXITCODE

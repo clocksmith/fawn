@@ -72,13 +72,19 @@ const entries = {
   c: '../../packages/doe-gpu/src/native.js',
   'vulkan-software': './provider.js',
   'vulkan-hardware': './provider.js',
+  'd3d12-warp': './provider.js',
+  'd3d12-hardware': './provider.js',
 };
-assert.ok(Object.hasOwn(entries, scope), 'select js, c, vulkan-software or vulkan-hardware');
+assert.ok(Object.hasOwn(entries, scope), 'select js, c, vulkan-software, vulkan-hardware, d3d12-warp or d3d12-hardware');
 const provider = await import(entries[scope]);
 if (scope === 'c') assert.ok(process.env.DOE_WEBGPU_LIB, 'select the C control library explicitly');
-const device = scope.startsWith('vulkan-')
-  ? await provider.requestRawDevice({ backend: 'vulkan', adapterType: scope.slice('vulkan-'.length) })
-  : await provider.requestRawDevice();
+let options;
+if (scope.startsWith('vulkan-')) options = { backend: 'vulkan', adapterType: scope.slice('vulkan-'.length) };
+if (scope.startsWith('d3d12-')) {
+  assert.ok(process.env.DOE_JS_DXC_DLL, 'select an absolute DXC DLL path');
+  options = { backend: 'd3d12', adapterKind: scope.slice('d3d12-'.length), dxcPath: process.env.DOE_JS_DXC_DLL };
+}
+const device = await provider.requestRawDevice(options);
 try {
   if (scope === 'c') assert.equal(provider.providerInfo().libraryFlavor, 'doe-c');
   const digests = [];

@@ -52,11 +52,12 @@ ABI ID3D12Fence* doe_js_dx_fence(ID3D12Device* d) {
 }
 ABI uint64_t doe_js_dx_completed(ID3D12Fence* f) { return f->GetCompletedValue(); }
 ABI HRESULT doe_js_dx_signal(ID3D12CommandQueue* q, ID3D12Fence* f, uint64_t value) { return q->Signal(f, value); }
-ABI HRESULT doe_js_dx_buffer(ID3D12Device* d, uint64_t size, UINT heap, UINT state, ID3D12Resource** out) {
+ABI HRESULT doe_js_dx_buffer(ID3D12Device* d, uint64_t size, UINT heap, UINT state, UINT flags, ID3D12Resource** out) {
     const D3D12_HEAP_PROPERTIES props = { static_cast<D3D12_HEAP_TYPE>(heap),
         D3D12_CPU_PAGE_PROPERTY_UNKNOWN, D3D12_MEMORY_POOL_UNKNOWN, 1, 1 };
     D3D12_RESOURCE_DESC desc = {};
     desc.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+    desc.Flags = static_cast<D3D12_RESOURCE_FLAGS>(flags);
     desc.Width = size;
     desc.Height = desc.DepthOrArraySize = desc.MipLevels = desc.SampleDesc.Count = 1;
     desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
@@ -102,3 +103,5 @@ ABI void doe_js_dx_execute(ID3D12CommandQueue* q, ID3D12GraphicsCommandList* l) 
     q->ExecuteCommandLists(1, commands);
 }
 ABI void doe_js_dx_release(IUnknown* p) { p->Release(); }
+
+#include "d3d12-compute-abi.cpp"

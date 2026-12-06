@@ -94,6 +94,7 @@ export interface JSTextureComputeDevice extends JSComputeDevice {
 }
 export function requestRawDevice(options: { backend: 'metal'; abiPath?: string }): Promise<JSTextureComputeDevice>;
 export function requestRawDevice(options: { backend: 'vulkan'; abiPath?: string; adapterType: 'software' | 'hardware' }): Promise<JSTextureComputeDevice>;
+export function requestRawDevice(options: { backend: 'd3d12'; abiPath?: string; adapterKind?: 'hardware' | 'warp'; dxcPath: string }): Promise<JSComputeDevice>;
 export function requestRawDevice(options: { backend: 'd3d12'; abiPath?: string; adapterKind?: 'hardware' | 'warp' }): Promise<JSBufferDevice>;
 export function createGPU(options: { backend: 'vulkan'; adapterType: 'software' | 'hardware'; abiPath?: string }): {
   requestAdapter(options?: { forceFallbackAdapter?: boolean; powerPreference?: 'high-performance' | 'low-power' }): Promise<null | {
