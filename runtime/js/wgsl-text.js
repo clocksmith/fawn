@@ -12,8 +12,7 @@ function scalarLiteral(node) {
   return String(node.value);
 }
 
-export function emitStatements(body, target) {
-  const helpers = new Map();
+function emitStatements(body, target, helpers) {
 
   function integerDivision(type, operator, left, right) {
     const name = `doe_${operator === '/' ? 'div' : 'rem'}_${type}`;
@@ -39,6 +38,10 @@ export function emitStatements(body, target) {
     switch (node.kind) {
       case 'literal':
         return scalarLiteral(node);
+      case 'parameter':
+        return 'p' + node.id;
+      case 'function-call':
+        return `${node.id}(${[...node.args.map(expression), ...(target.extraArgs ?? [])].join(', ')})`;
       case 'builtin':
         return `doe_${node.builtin}`;
       case 'array': {
@@ -124,6 +127,9 @@ export function emitStatements(body, target) {
     const lines = [];
     for (const node of statements) {
       switch (node.kind) {
+        case 'call-statement':
+          lines.push(indent + expression(node.value) + ';');
+          break;
         case 'phony':
           lines.push(`${indent}(void)(${expression(node.value)});`);
           break;
@@ -174,8 +180,20 @@ export function emitStatements(body, target) {
     }
     return lines;
   }
-  const statements = block(body, '  ');
-  return { statements, helpers: [...helpers.values()].flat() };
+  return block(body, '  ');
+}
+
+export function emitProgram(ir, target) {
+  const builtins = new Map();
+  const functions = [];
+  for (const fn of ir.functions.values()) {
+    const parameters = fn.params.map(p => `${textTypes[p.type] ?? p.type} p${p.id}`);
+    parameters.push(...(target.extraParams ?? []));
+    functions.push(`${textTypes[fn.resultType] ?? fn.resultType ?? 'void'} ${fn.id}(${parameters.join(', ')}) {`,
+      ...emitStatements(fn.body, { ...target, returnValue: value => `return ${value};` }, builtins), '}');
+  }
+  const statements = emitStatements(ir.body, target, builtins);
+  return { statements, helpers: [...builtins.values()].flat().concat(functions) };
 }
 
 // Stage interface attributes remain on wrapper structs. Local values share plain target types.

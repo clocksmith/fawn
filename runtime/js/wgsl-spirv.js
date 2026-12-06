@@ -26,6 +26,9 @@ const OP = Object.freeze({
   Constant: 43,
   ConstantNull: 46,
   Function: 54,
+  FunctionParameter: 55,
+  FunctionCall: 57,
+  ReturnValue: 254,
   FunctionEnd: 56,
   Variable: 59,
   Load: 61,
@@ -156,6 +159,9 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
   }
   const glsl = id(),
     main = id();
+  const functions = new Map([...ir.functions.values()].map(fn => [fn.id, id()]));
+  const functionTypes = new Map();
+  let parameters = [], activeFunction;
   const inputIds = new Map(ir.inputs.map(input => [ioKey(input), id()]));
   const outputIds = ir.outputs.map(() => id());
   instruction(preamble, 'Capability', 1); // Shader
@@ -336,6 +342,10 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
     switch (n.kind) {
       case 'literal':
         return constant(n.type, n.value);
+      case 'function-call':
+        return op('FunctionCall', n.type, functions.get(n.id), ...n.args.map(expr));
+      case 'parameter':
+        return parameters[n.id];
       case 'builtin':
         return op('Load', n.type, inputIds.get(n.builtin));
       case 'field': {
@@ -429,11 +439,15 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
   }
   function statements(nodes, loop) {
     for (const n of nodes) {
-      if (n.kind === 'phony') expr(n.value);
+      if (n.kind === 'phony' || n.kind === 'call-statement') expr(n.value);
       else if (n.kind === 'declare') emit('Store', locals.get(n.variable.id), expr(n.value));
       else if (n.kind === 'return') {
         if (n.value) {
           const value = expr(n.value);
+          if (activeFunction) {
+            emit('ReturnValue', value);
+            return true;
+          }
           ir.outputs.forEach((output, i) => emit('Store', outputIds[i],
             ir.resultStructure ? op('CompositeExtract', output.type, value, i) : value));
         }
@@ -492,16 +506,31 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
     }
     return false;
   }
-  emit('Function', scalar.void, main, 0, declare('TypeFunction', scalar.void));
-  label(id());
-  for (const temporary of ir.arrayTemporaries) {
-    const variable = id();
-    emit('Variable', pointer(STORAGE.local, typeId(temporary.type)), variable, STORAGE.local);
-    locals.set(temporary.id, variable);
+  function writeFunction(functionId, fnBody, temporaries, fn) {
+    activeFunction = fn;
+    const resultType = typeId(fn?.resultType ?? 'void');
+    const parameterTypes = (fn?.params ?? []).map(p => typeId(p.type));
+    const signature = [resultType, ...parameterTypes];
+    const key = signature.join('/');
+    if (!functionTypes.has(key)) functionTypes.set(key, declare('TypeFunction', ...signature));
+    emit('Function', resultType, functionId, 0, functionTypes.get(key));
+    parameters = parameterTypes.map(type => {
+      const parameter = id();
+      emit('FunctionParameter', type, parameter);
+      return parameter;
+    });
+    label(id());
+    for (const temporary of temporaries) {
+      const variable = id();
+      emit('Variable', pointer(STORAGE.local, typeId(temporary.type)), variable, STORAGE.local);
+      locals.set(temporary.id, variable);
+    }
+    declareLocals(fnBody);
+    if (!statements(fnBody)) emit('Return');
+    emit('FunctionEnd');
   }
-  declareLocals(ir.body);
-  if (!statements(ir.body)) emit('Return');
-  emit('FunctionEnd');
+  for (const fn of ir.functions.values()) writeFunction(functions.get(fn.id), fn.body, fn.temporaries, fn);
+  writeFunction(main, ir.body, ir.arrayTemporaries);
   const spirv = Uint32Array.from([
     0x07230203,
     0x00010300,

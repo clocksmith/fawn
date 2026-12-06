@@ -1,6 +1,6 @@
 // Independent typed WGSL frontend and Metal lowering. No native compiler dependency.
 import { resolveWGSL, entryMetadata } from './wgsl-resolve.js';
-import { emitStatements, stageOutput, textStructures, textTypes } from './wgsl-text.js';
+import { emitProgram, stageOutput, textStructures, textTypes } from './wgsl-text.js';
 export { validateWGSL, validateWGSLEntryPoints } from './wgsl-resolve.js';
 export { WGSLError } from './wgsl-parse.js';
 
@@ -21,7 +21,10 @@ function emitMetal(ir) {
     const available = `(doe_sizes[${slots.get(binding)}] / 4u)`;
     return binding.elementCount === undefined ? available : `min(${available}, ${binding.elementCount}u)`;
   };
-  const { statements, helpers } = emitStatements(ir.body, {
+  const { statements, helpers } = emitProgram(ir, {
+    extraParams: ir.bindings.map((b, i) => `device ${b.access === 'read' ? 'const ' : ''}${textTypes[b.type]} *b${i}`)
+      .concat(ir.bindings.length ? ['constant uint *doe_sizes'] : []),
+    extraArgs: ir.bindings.map((_, i) => 'b' + i).concat(ir.bindings.length ? ['doe_sizes'] : []),
     returnValue: value => `return doe_pack_output(${value});`,
     length,
     load: (binding, index) => `doe_load(b${slots.get(binding)}, ${index}, ${length(binding)})`,

@@ -291,6 +291,10 @@ export function parseWGSL(source) {
         continue;
       } else {
         const target = expression();
+        if (target.kind === 'call' && take(';')) {
+          statements.push({ kind: 'call-statement', value: target, pos });
+          continue;
+        }
         need('=');
         const value = expression();
         need(';');
@@ -314,6 +318,7 @@ export function parseWGSL(source) {
   const structures = [];
   const bindings = [];
   const entries = [];
+  const functions = [];
   while (token().text !== '<end>') {
     if (take(';')) continue;
     const pos = token().pos;
@@ -380,13 +385,13 @@ export function parseWGSL(source) {
       });
     } else if (take('fn')) {
       const stages = ['compute', 'vertex', 'fragment'].filter(stage => attrs.has(stage));
-      if (stages.length !== 1) fail('expected one shader stage', pos);
+      if (stages.length > 1) fail('expected at most one shader stage', pos);
       const stage = stages[0];
       const size = attrs.get('workgroup_size');
       if (stage === 'compute') {
         if (attrs.size !== 2 || !size || size.length > 3)
           fail('compute requires a workgroup size of up to three integers', pos);
-      } else if (attrs.size !== 1) fail('unexpected graphics entry attribute', pos);
+      } else if (attrs.size !== Number(Boolean(stage))) fail('unexpected function attribute', pos);
       const id = declarationName();
       need('(');
       const inputs = [];
@@ -408,8 +413,8 @@ export function parseWGSL(source) {
         const io = token().text === '@' ? interfaceAttribute() : { pos: token().pos };
         output = { ...io, type: type(true) };
       }
-      entries.push({ name: id, stage, inputs, output, size, body: block(0), pos });
+      (stage ? entries : functions).push({ name: id, stage, inputs, output, size, body: block(0), pos });
     } else fail('expected a storage array, structure or shader entry point', pos);
   }
-  return { bindings, entries, structures, declarations };
+  return { bindings, entries, functions, structures, declarations };
 }

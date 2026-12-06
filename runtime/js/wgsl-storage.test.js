@@ -14,8 +14,14 @@ test('direct scalar and vector storage preserves type, access and byte size', ()
     code.replace('dst[index]', 'dst[3]'),
     code.replace('dst[index]', 'index[0]'),
     code.replace('dst.z =', 'vec3i(dst).z ='),
-    code.replace('dst.z = -5', 'dst = vec3i(i32(arrayLength(&src)))'),
+    code.replace('dst.z = value', 'dst = vec3i(i32(arrayLength(&src)))'),
     code.replace('vec3<i32>', 'vec3<bool>'),
+    code.replace('dst.z = value;', 'put(value);'),
+    code.replace('put(-5);', 'put(true);'),
+    code.replace('put(-5);', 'let x = put(-5);'),
+    code.replace('return values[lane];', 'return values;'),
+    code.replace('return values[lane];', ''),
+    code.replace('return values[lane];', 'return u32(main());'),
   ]) assert.throws(() => validateWGSL(invalid), { name: 'WGSLError' }, invalid);
 });
 

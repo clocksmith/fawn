@@ -35,6 +35,11 @@ export const storageValues = `
     dst = src;
     dst = dst.zyx;
     dst[index] = -dst.y;
-    dst.z = -5;
-    index = u32(dst.x);
+    put(-5);
+    index = pick(array<u32, 2>(42u, u32(dst.x)), 1u);
+  }
+  fn put(value: i32) { dst.z = value; }
+  fn pick(values: array<u32, 2>, lane: u32) -> u32 {
+    if (lane == 0u) { return values[0]; }
+    return values[lane];
   }`;
