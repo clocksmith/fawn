@@ -291,9 +291,11 @@ and exact exports; absent platform loaders remain explicitly unavailable.
   per-format/aspect rules: depth32float depth is a copy source only, depth16unorm
   depth and every stencil aspect are source and destination, and depth24plus
   depth (including the depth24plus-stencil8 depth aspect) never reaches a buffer.
-  Buffer copies and writeTexture select one aspect, copy the full subresource and
-  use 4-byte offsets (also for writeTexture, stricter than WebGPU's unaligned
-  writeTexture offset); texture-to-texture copies use all aspects. Linear bytes
+  Buffer copies and queue writes select one aspect and copy the full subresource.
+  Depth/stencil buffer-to-texture and texture-to-buffer copies require a four-byte-aligned
+  buffer offset. Vulkan `queue.writeTexture` accepts an unaligned source offset and packs
+  the selected rows into a staging buffer starting at offset zero. Texture-to-texture
+  copies use all aspects. Linear bytes
   are 4 (depth32), 2 (depth16) and 1 (stencil). Copy-only depth images are zeroed
   per aspect by real uploads; attachments by real clears. Depth storage is
   rejected. TextureBinding is admitted: texture_depth_2d/_2d_array/_cube reflect

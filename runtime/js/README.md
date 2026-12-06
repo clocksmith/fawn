@@ -1,12 +1,11 @@
 # Parallel JavaScript Doe core
 
-This is an independent, opt-in execution experiment, not another browser
-wrapper. Keep the existing C provider as the control and default. The JavaScript
-candidate does not call Doe C to implement behavior. JavaScript chooses the commands, resources and submission order. Today the
-platform bindings still encode fixed descriptor shapes, including storage-buffer
-compute bindings and the single RGBA8 Vulkan color attachment. The transfer,
-compute and render tests exercise these shapes. General layouts and a complete
-audit of the ABI boundary remain open.
+Doe JS is an independent, opt-in WebGPU execution experiment. Doe C remains
+the default provider and the comparison control. JavaScript owns command and
+resource selection and submission order. The standalone Vulkan driver accepts
+typed bindings and records draws using prebuilt vertex and fragment SPIR-V.
+Some descriptor conversion and range checks still live in the native bindings.
+The full ABI boundary audit remains open.
 
 The [acceptance ledger](acceptance/README.md) inventories the frontend, compiler, ABI and conformance obligations and records the evidence for each exercised host and backend.
 
@@ -14,12 +13,12 @@ The [acceptance ledger](acceptance/README.md) inventories the frontend, compiler
 
 | Responsibility | Implemented in JavaScript | Remaining work |
 | --- | --- | --- |
-| 1. Command planning and recording | Buffer copies and clears, 2D RGBA8 transfers, single-color render pass load/clear/store/discard, compute passes, dispatch snapshots and one-shot command streams. Vulkan lowers a mixed stream to one native submit. | Draw pipelines, bundles, queries, indirect commands and complete encoder rules. |
-| 2. Shader and pipeline preparation | A typed compute WGSL subset with entry-point reflection, robust scalar storage-array accesses, and MSL, SPIR-V and HLSL emission. Native compute pipeline creation for Metal, Vulkan and D3D12. D3D12 uses HLSL and an explicitly selected DXC finalizer. | Full WGSL, graphics stages and interfaces, specializations, feature gates and independent DXIL emission. |
+| 1. Command planning and recording | Buffer copies and clears, 2D RGBA8 transfers, single-color render pass load/clear/store/discard, compute passes, dispatch snapshots and one-shot command streams. Vulkan lowers a mixed stream to one native submit. Its standalone driver records direct, indexed and indirect draws. | Complete WebGPU frontend encoding rules, render bundles and queries. |
+| 2. Shader and pipeline preparation | A typed compute WGSL subset with entry-point reflection, robust scalar storage-array accesses, and MSL, SPIR-V and HLSL emission. Native compute pipeline creation for Metal, Vulkan and D3D12. D3D12 uses HLSL and an explicitly selected DXC finalizer. | Full WGSL, including vertex and fragment compilation and stage interfaces, specializations, feature gates and independent DXIL emission. |
 | 3. Validation | Buffer usage, ranges, ownership, explicit and automatic storage binding layouts, compute pass state and submit-time validity. Scope filtering and invalid objects on supported operations. | WebIDL, adapter negotiation, full WebGPU validation, security boundary qualification and pinned CTS. |
 | 4. Lifetime and mapping | Opaque buffer and texture identity, queued-work retention, zero initialization, read and write mapping, mapped-at-creation and detached mapped ranges. | Complete texture and sampler families, external resources, canvas and surface ownership, cross-host lifecycle qualification. |
 | 5. Queues, completion and errors | Queue ordering, asynchronous fence progress, deferred release, error scopes, uncaptured events and a device-loss promise on the scoped frontend. | All error/loss timelines, cancellation and shutdown races across hosts, real device loss and recovery. |
-| 6. Backend execution | Metal shared buffers, blits and compute encoding. Vulkan buffers, compute, memory barriers and fences. D3D12 buffer staging, copies, compute dispatch, transitions and fences. | Physical qualification of new paths, full graphics and presentation, platform interop, native caller and Chromium integration. |
+| 6. Backend execution | Metal shared buffers, blits and compute encoding. Vulkan buffers, compute, graphics pipelines using prebuilt SPIR-V, memory barriers and fences. D3D12 buffer staging, copies, compute dispatch, transitions and fences. | Physical qualification of new paths, full graphics and presentation, platform interop, native caller and Chromium integration. |
 
 The opt-in package entry is `doe-gpu/js`. It resolves the local
 `@clocksmith/doe-gpu-js-core` companion. Build the selected binding and pass an
@@ -30,6 +29,12 @@ the package's [JavaScript style guide](../../packages/doe-gpu/STYLE.md).
 
 ### Evidence by route
 
+* **Standalone Vulkan graphics.** [The graphics comparison](vulkan-graphics-parity.js)
+  runs JavaScript with prebuilt SPIR-V and Doe C with WGSL. It exercises direct,
+  indexed and indirect draws. [The recorded run](https://github.com/clocksmith/fawn/commit/68bbdcab3b14cb7222b6d4cabff289cefcf45fdd)
+  reports that both providers matched all 9,216 bytes of the independent CPU
+  oracle on llvmpipe and Intel UHD (TGL GT2). General WGSL graphics compilation
+  in JavaScript and unchanged-app Chromium integration remain open.
 * **Vulkan software control.** Four WGSL kernels covered floating-point, signed and unsigned operations
   and a loop-based dot product on SwiftShader. The policy fixture checks
   A→B→rejected candidate→A on one device. The four runs issued 4, 1, 1 and 4
