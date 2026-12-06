@@ -380,6 +380,27 @@ int main(void)
     wgpuBufferUnmap(read_buf);
     assert(wgpuBufferGetMapState(read_buf) == WGPUBufferMapState_Unmapped);
 
+    /* A rejected second request must preserve the first mapping and its read-only mode. */
+    WGPUFuture valid_map = wgpuBufferMapAsync(read_buf, WGPUMapMode_Read, 0, 32, map_cb);
+    WGPUFuture duplicate_map = wgpuBufferMapAsync(read_buf, WGPUMapMode_Write, 0, 32, map_cb);
+    wait_one(instance, duplicate_map);
+    assert(s.last_map_status == WGPUMapAsyncStatus_Error);
+    wait_one(instance, valid_map);
+    assert(s.last_map_status == WGPUMapAsyncStatus_Success);
+    assert(!wgpuBufferGetMappedRange(read_buf, 0, 32));
+    wgpuBufferUnmap(read_buf);
+
+    /* Completion of an old mapping cannot settle the new mapping. */
+    WGPUFuture cancelled = wgpuBufferMapAsync(read_buf, WGPUMapMode_Read, 0, 32, map_cb);
+    wgpuBufferUnmap(read_buf);
+    WGPUFuture replacement = wgpuBufferMapAsync(read_buf, WGPUMapMode_Read, 0, 32, map_cb);
+    wait_one(instance, cancelled);
+    assert(s.last_map_status == WGPUMapAsyncStatus_Aborted);
+    assert(wgpuBufferGetMapState(read_buf) == WGPUBufferMapState_Pending);
+    wait_one(instance, replacement);
+    assert(s.last_map_status == WGPUMapAsyncStatus_Success);
+    wgpuBufferUnmap(read_buf);
+
     /* Error scope captures resubmitting an already-consumed command buffer. */
     wgpuDevicePushErrorScope(s.device, WGPUErrorFilter_Validation);
     wgpuQueueSubmit(queue, 1, &cmd);
