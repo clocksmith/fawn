@@ -48,7 +48,7 @@ function makeMetalComputeDriver(metal, device, queue, withPool, waitForCommand) 
     });
   }
 
-  function dispatchCompute(pipeline, handles, lengths, counts) {
+  function dispatchCompute(pipeline, handles, lengths, counts, offsets = []) {
     return withPool(() => {
       const command = metal.command(queue);
       if (!command) throw new Error('Metal: no command buffer');
@@ -56,7 +56,7 @@ function makeMetalComputeDriver(metal, device, queue, withPool, waitForCommand) 
         const encoder = metal.compute_encoder(command);
         if (!encoder) throw new Error('Metal: no compute encoder');
         metal.set_pipeline(encoder, pipeline.handle);
-        for (let i = 0; i < handles.length; i++) metal.set_buffer(encoder, handles[i], 0n, BigInt(i));
+        for (let i = 0; i < handles.length; i++) metal.set_buffer(encoder, handles[i], BigInt(offsets[i] ?? 0), BigInt(i));
         if (lengths.length) {
           const sizes = Uint32Array.from(lengths);
           metal.set_bytes(encoder, ptr(sizes), BigInt(sizes.byteLength), BigInt(LENGTHS_SLOT));

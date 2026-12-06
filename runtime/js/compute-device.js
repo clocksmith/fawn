@@ -141,16 +141,10 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
       if (!binding || resources.has(index)) invalid('bindGroup.entries', 'unexpected or duplicate binding');
       const resource = entry.resource;
       const handle = unwrapBuffer(resource?.buffer);
-      if (handle.size < Math.max(4, binding.minBindingSize ?? 0) || handle.size % 4) {
-        invalid('bindGroup.entries.resource', 'invalid storage binding size');
-      }
       if (!(handle.usage & bindingUsage(binding)))
         invalid('bindGroup.entries.resource', binding.bufferType === 'uniform' ? 'missing UNIFORM usage' : 'missing STORAGE usage');
-      if (binding.bufferType === 'uniform' && handle.size > 65536) invalid('bindGroup.entries.resource', 'uniform binding exceeds maximum size');
-      if ((resource.offset ?? 0) !== 0 || (resource.size ?? handle.size) !== handle.size) {
-        invalid('bindGroup.entries.resource', 'only whole storage buffers are supported');
-      }
-      resources.set(index, resource.buffer);
+      const range = core.bindingRange(binding, handle, resource, 'bindGroup.entries.resource');
+      resources.set(index, { buffer: resource.buffer, ...range });
     }
     if (resources.size !== bindings.length) invalid('bindGroup.entries', 'missing required binding');
     return resources;
@@ -214,14 +208,15 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
             if (!explicit.entries(layout)?.length) continue;
             const value = bound.get(index);
             if (!value || !explicit.compatible(value.layout, layout)) invalid('dispatch.bindGroup', 'missing or incompatible group');
-            for (const buffer of value.resources.values()) trackBuffer(buffer);
+            for (const { buffer } of value.resources.values()) trackBuffer(buffer);
           }
           const bindings = pipeline.program.bindings.map(({ binding, group }) => {
             const value = bound.get(group);
             if (!value || !explicit.compatible(value.layout, pipeline.layoutHandles[group])) {
               invalid('dispatch.bindGroup', `missing or incompatible group ${group}`);
             }
-            return { group, binding, buffer: trackBuffer(value.resources.get(binding)) };
+            const { buffer, offset, size } = value.resources.get(binding);
+            return { group, binding, buffer: trackBuffer(buffer), offset, size };
           });
           encoder.dispatchCompute(pipeline.program, bindings, [x, y, z]);
         }),

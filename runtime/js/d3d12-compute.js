@@ -16,20 +16,32 @@ export function makeD3D12Compute(api, device) {
   }
 
   function record(list, dispatch, transition, heaps) {
-    const { pipeline, buffers, lengths, counts } = dispatch;
+    const { pipeline, buffers, lengths, offsets = [], counts } = dispatch;
     api.setRoot(list, pipeline.root);
     api.setPSO(list, pipeline.pso);
     if (buffers.length) {
       const heap = api.createViewHeap(device, buffers.length);
       heaps.push(heap);
-      const base = BigInt(api.cpuBase(heap));
+      const states = new Map();
+      for (const [i, buffer] of buffers.entries()) {
+        const state = [0x40, 0x8, 0x1][pipeline.kinds[i]]; // SRV, UAV or CONSTANT_BUFFER.
+        states.set(buffer, (states.get(buffer) ?? 0) | state);
+      }
+      for (const [buffer, state] of states) transition(buffer, state);
+      const base = api.bufferView ? 0n : BigInt(api.cpuBase(heap));
       for (let i = 0; i < buffers.length; i++) {
         const kind = pipeline.kinds[i];
         const buffer = buffers[i];
-        transition(buffer, [0x40, 0x8, 0x1][kind]); // NON_PIXEL_SHADER_RESOURCE, UNORDERED_ACCESS, CONSTANT_BUFFER.
+        const offset = offsets[i] ?? 0;
+        const bytes = kind === 2 ? Math.ceil(lengths[i] / 256) * 256 : lengths[i];
+        if (api.bufferView) {
+          api.bufferView(device, buffer, kind, offset, bytes, heap, i);
+          continue;
+        }
+        if (offset) throw new Error('This D3D12 binding does not support nonzero buffer offsets');
         const dest = base + BigInt(i * stride);
         const words = Math.floor(lengths[i] / 4);
-        if (kind === 2) api.cbv(device, buffer, Math.ceil(lengths[i] / 256) * 256, dest);
+        if (kind === 2) api.cbv(device, buffer, bytes, dest);
         else if (kind === 1) api.uav(device, buffer, words, dest);
         else api.srv(device, buffer, words, dest);
       }
