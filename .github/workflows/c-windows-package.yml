@@ -14,7 +14,8 @@ permissions:
 
 jobs:
   package:
-    runs-on: windows-latest
+    # The VS 2026 STL on windows-latest requires a newer Clang than the image ships.
+    runs-on: windows-2022
     timeout-minutes: 15
     env:
       EXACT_REVISION: ${{ inputs.exact_revision || github.sha }}
