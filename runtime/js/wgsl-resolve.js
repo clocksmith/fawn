@@ -51,7 +51,25 @@ function resolveModule(source, selection) {
     slots.add(key);
     const structure = structures.get(b.structure);
     if (b.structure !== null && !structure) fail(b, 'unknown storage structure');
-    if (structure?.fields) unsupported(b, 'fixed-size storage structures are unsupported');
+    if (structure?.fields) {
+      const members = new Map();
+      let words = 0;
+      let alignment = 1;
+      // WGSL SizeOf(vec3<T>) is three words, while AlignOf(vec3<T>) is four.
+      for (const field of structure.fields) {
+        const vector = vectorTypes.get(field.type);
+        const element = vector?.element ?? field.type;
+        if (!scalars.has(element)) fail(field, 'storage structure members must be host-shareable');
+        const width = vector?.width ?? 1;
+        const align = width === 3 ? 4 : width;
+        const offset = Math.ceil(words / align) * align;
+        members.set(field.name, { type: field.type, offset });
+        words = offset + width;
+        alignment = Math.max(alignment, align);
+      }
+      resources.set(b.name, { ...b, type: 'u32', members, elementCount: Math.ceil(words / alignment) * alignment });
+      continue;
+    }
     const shape = vectorTypes.get(b.valueType);
     const element = shape?.element ?? b.valueType;
     if (b.valueType && !scalars.has(element)) fail(b, 'storage requires a host-shareable numeric type');
@@ -250,7 +268,7 @@ function resolveModule(source, selection) {
     function storage(node) {
       const base = node.kind === 'field' ? node.base : node;
       const ref = base.kind === 'ref' && lookup(base.name);
-      if (ref?.kind !== 'storage' || ref.binding.member !== node.member) {
+      if (ref?.kind !== 'storage' || ref.binding.members || ref.binding.member !== node.member) {
         fail(node, 'expected a storage array or its declared structure member');
       }
       used.add(ref.binding);
@@ -372,9 +390,14 @@ function resolveModule(source, selection) {
       if (length !== undefined && index.kind === 'literal' && (index.value < 0n || index.value >= BigInt(length)))
         fail(index, 'constant subscript outside the declared array');
     }
-    function storageLane(binding, lane, node) {
-      return { kind: 'index', binding, type: binding.type, pos: node.pos,
-        index: literal(node, 'u32', BigInt(lane)) };
+    function storageValue(binding, type, offset, node) {
+      used.add(binding);
+      const vector = vectorTypes.get(type);
+      const lane = (i) => ({ kind: 'index', binding, type: vector?.element ?? type, pos: node.pos,
+        index: literal(node, 'u32', BigInt(offset + i)) });
+      if (!vector) return lane(0);
+      const values = Array.from({ length: vector.width }, (_, i) => lane(i));
+      return { kind: 'vector', type, values, storageBinding: binding, pos: node.pos };
     }
     function castScalar(node, type, value) {
       if (value.type === type) return value;
@@ -461,17 +484,20 @@ function resolveModule(source, selection) {
         case 'ref': {
           const ref = lookup(node.name);
           if (ref?.kind === 'storage' && ref.binding.valueType) {
-            const { binding } = ref;
-            used.add(binding);
-            if (binding.elementCount === 1) return storageLane(binding, 0, node);
-            // Vectors are contiguous little-endian scalar lanes in a storage buffer.
-            const values = Array.from({ length: binding.elementCount }, (_, i) => storageLane(binding, i, node));
-            return { kind: 'vector', type: binding.valueType, values, storageBinding: binding, pos: node.pos };
+            return storageValue(ref.binding, ref.binding.valueType, 0, node);
           }
+          if (ref?.kind === 'storage' && ref.binding.members)
+            unsupported(node, 'whole storage structure values are unsupported');
           if (!ref || ref.kind === 'storage') fail(node, `unknown scalar or vector '${node.name}'`);
           return { ...ref, pos: node.pos };
         }
         case 'field': {
+          const ref = node.base.kind === 'ref' && lookup(node.base.name);
+          if (ref?.kind === 'storage' && ref.binding.members) {
+            const field = ref.binding.members.get(node.member);
+            if (!field) fail(node, 'unknown storage structure member');
+            return storageValue(ref.binding, field.type, field.offset, node);
+          }
           const base = sub(node.base);
           const structure = valueTypes.get(base.type);
           if (structure) {
@@ -488,8 +514,8 @@ function resolveModule(source, selection) {
           if (!alphabet) fail(node, 'invalid vector swizzle');
           const indices = [...node.member].map(c => alphabet.indexOf(c));
           if (indices.some(i => i >= type.width)) fail(node, 'swizzle exceeds vector width');
-          if (node.base.kind === 'ref' && indices.length === 1 && base.storageBinding)
-            return storageLane(base.storageBinding, indices[0], node);
+          if (['ref', 'field'].includes(node.base.kind) && indices.length === 1 && base.storageBinding)
+            return base.values[indices[0]];
           const resultType = indices.length === 1 ? type.element : vectorType(indices.length, type.element);
           if (base.constantComponents) {
             const values = indices.map(i => base.constantComponents[i]);

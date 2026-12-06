@@ -37,6 +37,7 @@ function emitMetal(ir) {
     load: (binding, index) => `doe_load(b${slots.get(binding)}, ${index}, ${length(binding)})`,
     store: (binding, index, value) =>
       `doe_store(b${slots.get(binding)}, ${index}, ${length(binding)}, ${value});`,
+    bitcast: (type, value) => `as_type<${textTypes[type]}>(${value})`,
     asInt: (value) => `as_type<int>(${value})`,
     asUint: (value) => `as_type<uint>(${value})`,
   });

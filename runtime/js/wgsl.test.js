@@ -8,6 +8,7 @@ import { compileWGSL, validateWGSL, WGSLError } from './wgsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
 import { resolveWGSL } from './wgsl-resolve.js';
 import { storageValues, vectorValues } from './tests/wgsl-vector-values.js';
+import { storageStruct } from './tests/wgsl-storage-struct.js';
 import { bitwise } from './tests/wgsl-bitwise.js';
 import { integerDivision } from './tests/wgsl-integer-division.js';
 import { workgroupMemory } from './tests/wgsl-workgroup-memory.js';
@@ -88,6 +89,7 @@ const fixtures = [
   [uniformArray, 'main'],
   [workgroupMemory, 'main'],
   [storageValues, 'main'],
+  [storageStruct, 'main'],
   [indexed, 'main'],
   [signed, 'first'],
   [signed, 'main'],

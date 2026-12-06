@@ -103,8 +103,10 @@ function emitStatements(body, target, helpers) {
       }
       case 'length':
         return target.length(node.binding);
-      case 'index':
-        return target.load(node.binding, `uint(${expression(node.index)})`);
+      case 'index': {
+        const value = target.load(node.binding, `uint(${expression(node.index)})`);
+        return node.type === node.binding.type ? value : target.bitcast(node.type, value);
+      }
       case 'call':
         return `${node.name}(${node.args.map(expression).join(', ')})`;
       case 'cast':
@@ -194,7 +196,8 @@ function emitStatements(body, target, helpers) {
           }
           const statement =
             output.kind === 'index'
-              ? target.store(output.binding, `uint(${expression(output.index)})`, value)
+              ? target.store(output.binding, `uint(${expression(output.index)})`,
+                output.type === output.binding.type ? value : target.bitcast(output.binding.type, value))
               : `${expression(output)} = ${value};`;
           lines.push(indent + statement);
           break;

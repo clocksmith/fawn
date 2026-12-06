@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compileWGSL, validateWGSL } from './wgsl.js';
 
+import { storageStruct } from './tests/wgsl-storage-struct.js';
 import { storageValues as code } from './tests/wgsl-vector-values.js';
 
 test('direct scalar and vector storage preserves type, access and byte size', () => {
@@ -56,4 +57,61 @@ storageTest('a vector self-swizzle snapshots its input and leaves trailing bytes
     assert.deepEqual([...new Int32Array(read.getMappedRange())], [93, -2, -5, 427, 93]);
     read.unmap();
   } finally { device.destroy(); }
+});
+
+
+test('fixed storage structures reflect padded size and require typed writable members', () => {
+  assert.deepEqual(compileWGSL(storageStruct).bindings.map(b => [b.access, b.minBindingSize]),
+    [['read', 48], ['read_write', 48]]);
+  for (const source of [
+    storageStruct.replace('tag: u32', 'tag: bool'),
+    storageStruct.replace('pair: vec2u', 'pair: vec2<bool>'),
+    storageStruct.replace('dst.tag = src.tag', 'src.tag = dst.tag'),
+    storageStruct.replace('dst.pair = src.pair', 'src.pair = dst.pair'),
+    storageStruct.replace('dst.direction.x =', 'src.direction.x ='),
+    storageStruct.replace('dst.tag = src.tag', 'dst.tag = src.missing'),
+    storageStruct.replace('dst.tag = src.tag', 'dst.tag = src.weight'),
+    storageStruct.replace('dst.tag = src.tag', 'dst.tag = arrayLength(&src)'),
+    storageStruct.replace('dst.tag = src.tag', 'dst.tag = src[0]'),
+    storageStruct.replace('tag: u32', '@size(16) tag: u32'),
+    storageStruct.replace('tag: u32', 'tag: array<u32, 2>'),
+  ]) assert.throws(() => validateWGSL(source), { name: 'WGSLError' }, source);
+});
+
+storageTest('fixed storage member writes preserve the gaps and every byte beyond the structure', async () => {
+  const { requestRawDevice } = await import('./provider.js');
+  const device = await requestRawDevice({ backend: 'vulkan', adapterType: 'software' });
+  try {
+    const pipeline = await device.createComputePipelineAsync({ layout: 'auto',
+      compute: { module: device.createShaderModule({ code: storageStruct }) } });
+    const input = device.createBuffer({ size: 48, usage: 128 | 8 });
+    const output = device.createBuffer({ size: 52, usage: 128 | 4 | 8 });
+    const read = device.createBuffer({ size: 52, usage: 8 | 1 });
+    const sentinel = 0xa1b2c3d4;
+    device.queue.writeBuffer(input, 0, Uint32Array.of(
+      0x01020304, 1, 2, 3, 0x3f800000, 0x80000000, 0xc0200000, 0xfffffffb, 18, 37, 0x3f000000, 4));
+    device.queue.writeBuffer(output, 0, new Uint32Array(13).fill(sentinel));
+    const layout = pipeline.getBindGroupLayout(0);
+    const entries = [input, output].map((buffer, binding) => ({ binding, resource: { buffer } }));
+    device.pushErrorScope('validation');
+    const undersized = device.createBuffer({ size: 44, usage: 128 });
+    device.createBindGroup({ layout, entries: [entries[0], { binding: 1, resource: { buffer: undersized } }] });
+    assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+    const group = device.createBindGroup({ layout, entries });
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, group);
+    pass.dispatchWorkgroups(1);
+    pass.end();
+    encoder.copyBufferToBuffer(output, 0, read, 0, 52);
+    device.queue.submit([encoder.finish()]);
+    await read.mapAsync(1);
+    const expected = Uint32Array.of(0x01020304, sentinel, sentinel, sentinel,
+      0xc0200000, 0x80000000, 0xc0200000, 0xfffffffa, 37, 18, 0x3f000000, sentinel, sentinel);
+    assert.deepEqual(new Uint8Array(read.getMappedRange()), new Uint8Array(expected.buffer));
+    read.unmap();
+  } finally {
+    device.destroy();
+  }
 });

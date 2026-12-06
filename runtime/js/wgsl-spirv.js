@@ -306,8 +306,11 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
     label(access);
     const p = address(n.binding, index);
     let loaded;
-    if (stored === undefined) loaded = op('Load', n.type, p);
-    else emit('Store', p, stored);
+    const wordType = n.binding.type;
+    if (stored === undefined) {
+      loaded = op('Load', wordType, p);
+      if (wordType !== n.type) loaded = op('Bitcast', n.type, loaded);
+    } else emit('Store', p, wordType === n.type ? stored : op('Bitcast', wordType, stored));
     emit('Branch', merge);
     label(merge);
     if (stored === undefined) {
