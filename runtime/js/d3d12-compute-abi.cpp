@@ -98,27 +98,55 @@ ABI HRESULT doe_js_dx_view_heap(ID3D12Device* d, UINT count, ID3D12DescriptorHea
 ABI UINT doe_js_dx_view_stride(ID3D12Device* d) { return d->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV); }
 ABI uint64_t doe_js_dx_cpu_base(ID3D12DescriptorHeap* heap) { return heap->GetCPUDescriptorHandleForHeapStart().ptr; }
 ABI uint64_t doe_js_dx_gpu_base(ID3D12DescriptorHeap* heap) { return heap->GetGPUDescriptorHandleForHeapStart().ptr; }
-ABI HRESULT doe_js_dx_cbv(ID3D12Device* d, ID3D12Resource* buffer, UINT bytes, uint64_t dest) {
-    if (!bytes || bytes % D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT ||
-        bytes > D3D12_REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16 || bytes > buffer->GetDesc().Width) return E_INVALIDARG;
-    const D3D12_CONSTANT_BUFFER_VIEW_DESC desc = {buffer->GetGPUVirtualAddress(), bytes};
-    d->CreateConstantBufferView(&desc, {static_cast<SIZE_T>(dest)});
+static HRESULT buffer_view(ID3D12Device* d, ID3D12Resource* buffer, UINT kind, uint64_t offset,
+                           UINT bytes, D3D12_CPU_DESCRIPTOR_HANDLE dest) {
+    const auto resource = buffer->GetDesc();
+    if (resource.Dimension != D3D12_RESOURCE_DIMENSION_BUFFER || !bytes || offset > resource.Width ||
+        bytes > resource.Width - offset) return E_INVALIDARG;
+    if (kind == 2) {
+        if (offset % D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT ||
+            bytes % D3D12_CONSTANT_BUFFER_DATA_PLACEMENT_ALIGNMENT ||
+            bytes > D3D12_REQ_CONSTANT_BUFFER_ELEMENT_COUNT * 16) return E_INVALIDARG;
+        const D3D12_CONSTANT_BUFFER_VIEW_DESC desc = {buffer->GetGPUVirtualAddress() + offset, bytes};
+        d->CreateConstantBufferView(&desc, dest);
+    } else {
+        if (offset % 4 || bytes % 4) return E_INVALIDARG;
+        if (kind == 0) {
+            D3D12_SHADER_RESOURCE_VIEW_DESC desc = {};
+            desc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
+            desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+            desc.Buffer.FirstElement = offset / 4;
+            desc.Buffer.NumElements = bytes / 4;
+            desc.Buffer.StructureByteStride = 4;
+            d->CreateShaderResourceView(buffer, &desc, dest);
+        } else if (kind == 1) {
+            D3D12_UNORDERED_ACCESS_VIEW_DESC desc = {};
+            desc.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
+            desc.Buffer.FirstElement = offset / 4;
+            desc.Buffer.NumElements = bytes / 4;
+            desc.Buffer.StructureByteStride = 4;
+            d->CreateUnorderedAccessView(buffer, nullptr, &desc, dest);
+        } else return E_INVALIDARG;
+    }
     return S_OK;
 }
+// Convert the JS-selected byte range and heap slot to their native descriptors.
+ABI HRESULT doe_js_dx_buffer_view(ID3D12Device* d, ID3D12Resource* buffer, UINT kind, uint64_t offset,
+                                  UINT bytes, ID3D12DescriptorHeap* heap, UINT slot) {
+    const auto desc = heap->GetDesc();
+    if (desc.Type != D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV || slot >= desc.NumDescriptors) return E_INVALIDARG;
+    auto dest = heap->GetCPUDescriptorHandleForHeapStart();
+    dest.ptr += static_cast<SIZE_T>(slot) * d->GetDescriptorHandleIncrementSize(desc.Type);
+    return buffer_view(d, buffer, kind, offset, bytes, dest);
+}
+ABI HRESULT doe_js_dx_cbv(ID3D12Device* d, ID3D12Resource* buffer, UINT bytes, uint64_t dest) {
+    return buffer_view(d, buffer, 2, 0, bytes, {static_cast<SIZE_T>(dest)});
+}
 ABI void doe_js_dx_srv(ID3D12Device* d, ID3D12Resource* buffer, UINT words, uint64_t dest) {
-    D3D12_SHADER_RESOURCE_VIEW_DESC desc = {};
-    desc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
-    desc.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
-    desc.Buffer.NumElements = words;
-    desc.Buffer.StructureByteStride = 4;
-    d->CreateShaderResourceView(buffer, &desc, {static_cast<SIZE_T>(dest)});
+    if (words <= UINT32_MAX / 4) buffer_view(d, buffer, 0, 0, words * 4, {static_cast<SIZE_T>(dest)});
 }
 ABI void doe_js_dx_uav(ID3D12Device* d, ID3D12Resource* buffer, UINT words, uint64_t dest) {
-    D3D12_UNORDERED_ACCESS_VIEW_DESC desc = {};
-    desc.ViewDimension = D3D12_UAV_DIMENSION_BUFFER;
-    desc.Buffer.NumElements = words;
-    desc.Buffer.StructureByteStride = 4;
-    d->CreateUnorderedAccessView(buffer, nullptr, &desc, {static_cast<SIZE_T>(dest)});
+    if (words <= UINT32_MAX / 4) buffer_view(d, buffer, 1, 0, words * 4, {static_cast<SIZE_T>(dest)});
 }
 ABI void doe_js_dx_set_root(ID3D12GraphicsCommandList* l, ID3D12RootSignature* r) { l->SetComputeRootSignature(r); }
 ABI void doe_js_dx_set_pso(ID3D12GraphicsCommandList* l, ID3D12PipelineState* p) { l->SetPipelineState(p); }

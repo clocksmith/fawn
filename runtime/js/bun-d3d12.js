@@ -24,9 +24,17 @@ export async function requestRawDevice({ abiPath = process.env.DOE_JS_D3D12_ABI,
   if (dxcPath !== undefined && (typeof dxcPath !== 'string' || !isAbsolute(dxcPath) || dxcPath.includes('\0'))) {
     throw new TypeError('Supply an absolute DXC DLL path');
   }
-  const lib = dlopen(abiPath, Object.fromEntries(Object.entries(signatures).map(([name, [args, returns]]) =>
-    ['doe_js_dx_' + name, { args, returns }])));
+  const common = Object.fromEntries(Object.entries(signatures).map(([name, [args, returns]]) =>
+    ['doe_js_dx_' + name, { args, returns }]));
+  const ranged = { args: [P, P, U, L, U, P, U], returns: I };
+  let lib;
+  try { lib = dlopen(abiPath, { ...common, doe_js_dx_buffer_view: ranged }); }
+  catch (error) {
+    if (!String(error.message).includes('doe_js_dx_buffer_view')) throw error;
+    lib = dlopen(abiPath, common);
+  }
   const dx = Object.fromEntries(Object.keys(signatures).map(name => [name, lib.symbols['doe_js_dx_' + name]]));
+  dx.buffer_view = lib.symbols.doe_js_dx_buffer_view;
   let dxc;
   try { if (dxcPath) dxc = openDXC(dx, dxcPath); }
   catch (error) { lib.close(); throw error; }

@@ -62,7 +62,7 @@ export function makeVulkanComputeDriver({ vk, ptr, device, limits, make, check, 
   // dispatch: { pipeline, counts } with legacy { buffers, lengths } storage bindings, or
   // groups: [{ group, offsets }] indexed by bind group slot for explicit layouts.
   function recordDispatch(command, dispatch, pools, used, initialized) {
-    const { pipeline, buffers, lengths, counts, groups } = dispatch;
+    const { pipeline, buffers, lengths, offsets = [], counts, groups } = dispatch;
     if (counts.some((count, i) => count > limits.groups[i]) || (lengths ?? []).some((size, i) => size > (pipeline.bindings[i]?.bufferType === 'uniform' ? limits.uniformRange : limits.range))) {
       throw new RangeError('Dispatch exceeds selected Vulkan device limits');
     }
@@ -104,9 +104,13 @@ export function makeVulkanComputeDriver({ vk, ptr, device, limits, make, check, 
       pools.push(pool);
       check(vk.sets(device, pool, ptr(pipeline.setLayouts), sets.length, ptr(sets)), 'vkAllocateDescriptorSets');
       for (const { group, binding, index, bufferType } of pipeline.bindings) {
+        const offset = offsets[index] ?? 0;
+        const size = lengths[index];
+        if (!Number.isSafeInteger(offset) || offset < 0 || offset % 256 || !Number.isSafeInteger(size) ||
+            size <= 0 || size > buffers[index].capacity - offset) invalid('dispatch.bindings', 'invalid Vulkan descriptor range');
         used.add(buffers[index]);
-        vk.write_buffer(device, sets[group], binding, bufferType === 'uniform' ? UNIFORM_BUFFER : STORAGE_BUFFER, buffers[index].buffer, 0n,
-          BigInt(lengths[index]));
+        vk.write_buffer(device, sets[group], binding, bufferType === 'uniform' ? UNIFORM_BUFFER : STORAGE_BUFFER, buffers[index].buffer, BigInt(offset),
+          BigInt(size));
       }
       vk.bind_sets(command, COMPUTE, pipeline.layout, 0, ptr(sets), sets.length, null, 0);
     }

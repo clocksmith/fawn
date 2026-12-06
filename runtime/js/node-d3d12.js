@@ -62,6 +62,8 @@ export async function requestRawDevice({
       viewStride: (d) => dx.viewStride(d),
       cpuBase: (h) => dx.cpuBase(h),
       gpuBase: (h) => dx.gpuBase(h),
+      ...(dx.bufferView && { bufferView: (d, b, kind, offset, size, heap, slot) =>
+        dx.bufferView(d, b, kind, BigInt(offset), size, heap, slot) }),
       cbv: (d, b, bytes, dest) => dx.cbv(d, b, bytes, BigInt(dest)),
       srv: (d, b, words, dest) => dx.srv(d, b, words, BigInt(dest)),
       uav: (d, b, words, dest) => dx.uav(d, b, words, BigInt(dest)),

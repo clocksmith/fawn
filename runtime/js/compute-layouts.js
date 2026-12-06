@@ -53,7 +53,7 @@ export function bindingLayoutEntry(entry, invalid) {
 }
 
 // Device-local explicit compute layouts. Auto layouts retain their pipeline-exclusive identity.
-// Compute bind groups bind whole static buffers, so explicit layouts admit only those.
+// Compute bind groups accept static buffer ranges. Dynamic offsets require a distinct setBindGroup path.
 export function createComputeLayouts(invalid, assertOpen, errors) {
   const groups = new WeakMap();
   const pipelines = new WeakMap();

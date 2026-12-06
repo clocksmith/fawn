@@ -58,6 +58,9 @@ export function openDXC(dx, path) {
 
   return {
     finalize,
+    ...(dx.buffer_view && { bufferView(d, b, kind, offset, size, heap, slot) {
+      if (dx.buffer_view(d, b, kind, BigInt(offset), size, heap, slot) < 0) throw new Error('Invalid D3D12 buffer view range');
+    } }),
     requireShaderModel(device) {
       if (dx.sm6(device) < 0) throw new Error('D3D12 device requires shader model 6.0 for DXC compute');
     },

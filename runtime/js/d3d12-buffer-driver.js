@@ -155,6 +155,12 @@ function makeD3D12BufferDriver(api, adapterKind = 'hardware') {
 
   return Object.freeze({
     name: 'd3d12', identity,
+    bindingRangeError(binding, capacity, offset, size) {
+      if (offset && !api.bufferView) return 'the selected D3D12 transport requires a zero buffer offset';
+      if (binding.bufferType === 'uniform' && size % 256 && offset + size < capacity) {
+        return 'an interior D3D12 uniform range must end on a 256-byte CBV boundary';
+      }
+    },
     allocate(size, usage = 0) {
       const bytes = usage & 64 ? Math.ceil(size / 256) * 256 : size;
       const resource = allocate(bytes, DEFAULT, COMMON, (usage & 128) ? 4 : 0);

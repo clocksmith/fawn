@@ -258,7 +258,7 @@ function createBufferCore(driver, onFailure) {
       dispatchCompute(program, bindings, workgroups) {
         assertRecording();
         const dispatch = compute.prepareDispatch(program, bindings, workgroups);
-        dispatch.buffers.forEach((buffer, i) => get(buffer, bindingUsage(dispatch.bindings[i]), 0, 0, 'compute.buffer', true));
+        dispatch.buffers.forEach((buffer, i) => get(buffer, bindingUsage(dispatch.bindings[i]), dispatch.offsets[i], dispatch.lengths[i], 'compute.buffer', true));
         ops.push({ dispatch });
       },
       finish(label = '') {
@@ -301,8 +301,8 @@ function createBufferCore(driver, onFailure) {
         if (command.textureCopy) running.push(driver.textureCopy(command.textureCopy));
         else if (command.copies) running.push(driver.copy(command.copies));
         else {
-          const { pipeline, buffers, lengths, counts } = command.dispatch;
-          running.push(driver.dispatchCompute(pipeline, buffers, lengths, counts));
+          const { pipeline, buffers, lengths, offsets, counts } = command.dispatch;
+          running.push(driver.dispatchCompute(pipeline, buffers, lengths, counts, offsets));
         }
       }
     } catch (error) {
@@ -374,7 +374,7 @@ function createBufferCore(driver, onFailure) {
           }
         } else if (op.dispatch) {
           const handles = op.dispatch.buffers.map((buffer, i) => {
-            const item = get(buffer, bindingUsage(op.dispatch.bindings[i]), 0, 0, 'submit.compute.buffer');
+            const item = get(buffer, bindingUsage(op.dispatch.bindings[i]), op.dispatch.offsets[i], op.dispatch.lengths[i], 'submit.compute.buffer');
             items.add(item);
             return item.handle;
           });
@@ -454,6 +454,7 @@ function createBufferCore(driver, onFailure) {
   }
 
   return Object.freeze({
+    bindingRange: compute.bindingRange,
     createBuffer, writeBuffer, createCommandEncoder, submit, submitMany, readBuffer, commitMapping, onSubmittedWorkDone,
     ...(driver.createTexture && { createTexture, createView, createSampler, assertTextureLive: handle => { textureItem(handle); }, colorTransferBytes: driver.colorTransferBytes, supportsRenderPass: Boolean(driver.supportsRenderPass) }),
     ...(driver.createRenderPipeline && { createRenderPipeline, supportsIndexedIndirect: driver.supportsIndexedIndirect }),

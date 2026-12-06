@@ -526,6 +526,16 @@ napi_value fn_gpu_base(Call &c) {
     return c.u64_val(doe_js_dx_gpu_base(h));
 }
 
+napi_value fn_buffer_view(Call &c) {
+    auto *d = lookup<ID3D12Device>(c.ctx, get_u64(c.env, c.args[0]), Device, "invalid device");
+    auto *r = lookup<ID3D12Resource>(c.ctx, get_u64(c.env, c.args[1]), Resource, "invalid buffer");
+    auto *h = lookup<ID3D12DescriptorHeap>(c.ctx, get_u64(c.env, c.args[5]), Heap, "invalid descriptor heap");
+    const HRESULT hr = doe_js_dx_buffer_view(d, r, get_u32(c.env, c.args[2]), get_u64(c.env, c.args[3]),
+                                             get_u32(c.env, c.args[4]), h, get_u32(c.env, c.args[6]));
+    if (FAILED(hr)) throw_hresult("buffer view", hr);
+    return c.undef();
+}
+
 napi_value fn_cbv(Call &c) {
     auto *d = lookup<ID3D12Device>(c.ctx, get_u64(c.env, c.args[0]), Device, "invalid device");
     auto *r = lookup<ID3D12Resource>(c.ctx, get_u64(c.env, c.args[1]), Resource, "invalid buffer");
@@ -631,6 +641,7 @@ constexpr Method methods[] = {
     {"viewStride", 1, fn_view_stride},
     {"cpuBase", 1, fn_cpu_base},
     {"gpuBase", 1, fn_gpu_base},
+    {"bufferView", 7, fn_buffer_view},
     {"cbv", 4, fn_cbv},
     {"srv", 4, fn_srv},
     {"uav", 4, fn_uav},
@@ -646,8 +657,8 @@ constexpr Method methods[] = {
 napi_value invoke(napi_env env, napi_callback_info info) {
     napi_value this_arg = nullptr;
     void *data = nullptr;
-    size_t argc = 6;
-    napi_value argv[6] = {};
+    size_t argc = 7;
+    napi_value argv[7] = {};
     napi_get_cb_info(env, info, &argc, argv, &this_arg, &data);
     const auto *m = static_cast<const Method *>(data);
     bool tagged = false;

@@ -32,6 +32,21 @@ function createComputeCommands(driver) {
     return program;
   }
 
+  function bindingRange(binding, handle, resource, path) {
+    const offset = resource.offset === undefined ? 0 : resource.offset;
+    const size = resource.size === undefined ? handle.size - offset : resource.size;
+    const uniform = binding.bufferType === 'uniform';
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset % 256 || offset > handle.size ||
+        !Number.isSafeInteger(size) || size <= 0 || size > handle.size - offset) {
+      invalid(path, 'binding offset must be 256-byte aligned and the nonempty range must fit the buffer');
+    }
+    if ((!uniform && size % 4) || size < (binding.minBindingSize ?? 0)) invalid(path, 'invalid buffer binding size');
+    if (size > (uniform ? 65536 : 134217728)) invalid(path, 'buffer binding exceeds maximum size');
+    const reason = driver.bindingRangeError?.(binding, handle.size, offset, size);
+    if (reason) invalid(path, reason);
+    return { offset, size };
+  }
+
   function prepareDispatch(program, entries, workgroups) {
     if (!programs.has(program)) invalid('dispatch.pipeline', 'expected a pipeline on this device');
     if (!Array.isArray(workgroups) || workgroups.length !== 3 ||
@@ -43,28 +58,32 @@ function createComputeCommands(driver) {
     }
     const buffers = [];
     const lengths = [];
+    const offsets = [];
     const accessByBuffer = new Map();
     for (const binding of program.bindings) {
       const entry = entries.find((item) => item?.group === binding.group && item.binding === binding.binding);
-      if (!entry?.buffer || !Number.isSafeInteger(entry.buffer.size) || entry.buffer.size < (binding.minBindingSize ?? 4)) {
-        invalid('dispatch.bindings', `missing storage buffer for group ${binding.group} binding ${binding.binding}`);
+      if (!entry?.buffer || !Number.isSafeInteger(entry.buffer.size)) {
+        invalid('dispatch.bindings', `missing buffer for group ${binding.group} binding ${binding.binding}`);
       }
-      if (binding.bufferType === 'uniform' && entry.buffer.size > 65536)
-        invalid('dispatch.bindings', 'uniform binding exceeds maximum size');
-      const previous = accessByBuffer.get(entry.buffer);
-      if (previous && (binding.access === 'read_write' || previous === 'read_write')) {
-        invalid('dispatch.bindings', 'writable storage aliases another binding');
+      const { offset, size } = bindingRange(binding, entry.buffer, entry, 'dispatch.bindings');
+      const writable = binding.access === 'read_write';
+      const prior = accessByBuffer.get(entry.buffer) ?? [];
+      if (prior.some(range => range.writable !== writable ||
+          (writable && offset < range.end && range.offset < offset + size))) {
+        invalid('dispatch.bindings', 'incompatible buffer usage or overlapping writable binding ranges');
       }
-      accessByBuffer.set(entry.buffer, binding.access);
+      prior.push({ offset, end: offset + size, writable });
+      accessByBuffer.set(entry.buffer, prior);
       buffers[binding.index] = entry.buffer;
-      lengths[binding.index] = entry.buffer.size;
+      offsets[binding.index] = offset;
+      lengths[binding.index] = size;
     }
     const counts = workgroups.slice();
     return {
-      buffers, bindings: program.bindings,
+      buffers, offsets, lengths, bindings: program.bindings,
       command(handles) {
         if (counts.includes(0)) return null;
-        return { pipeline: programs.get(program), buffers: handles, lengths, counts };
+        return { pipeline: programs.get(program), buffers: handles, lengths, offsets, counts };
       },
     };
   }
@@ -78,7 +97,7 @@ function createComputeCommands(driver) {
     if (failures.length) throw new AggregateError(failures, 'releasing compute pipelines');
   }
 
-  return { createComputeProgram, prepareDispatch, closeCompute };
+  return { createComputeProgram, bindingRange, prepareDispatch, closeCompute };
 }
 
 export { createComputeCommands };
