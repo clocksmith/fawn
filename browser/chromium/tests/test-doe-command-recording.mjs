@@ -63,7 +63,9 @@ try {
     assert.deepEqual(versions, [0, 0], 'Dawn must decline the compiled Doe-only features');
   }
   const evaluate = commandRecording => page.evaluate(async ({ commandRecording, nativeBatch }) => {
-    const { createBrowserRuntime, createFawnCommandBackend } = await import('/src/browser.js');
+    const {
+      createBrowserRuntime, createFawnCommandBackend, createBrowserCommandFrontend,
+    } = await import('/src/browser.js');
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter || adapter.info.isFallbackAdapter) throw Error('Hardware WebGPU required');
     const timestampQuery = adapter.features.has('timestamp-query');
@@ -306,8 +308,31 @@ try {
           direct.timestamps = true;
         }
       }
+      const frontend = createBrowserCommandFrontend(device);
+      const target = buffer(4, GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ);
+      const js = frontend.createCommandEncoder({ label: 'js-only-before-submit' });
+      const compute = js.beginComputePass();
+      compute.setPipeline(pipeline);
+      compute.setBindGroup(0, bindings, [stride]);
+      compute.dispatchWorkgroups(1);
+      compute.end();
+      js.copyBufferToBuffer(output, 0, target, 0, 4);
+      const sealed = js.finish();
+      upload(19);
+      await frontend.submit(sealed);
+      const frontendValues = [await read(target)];
+      if (nativeBatch) {
+        frontend.setRoute('fawn-batch');
+        upload(23);
+        await frontend.submit(sealed);
+        frontendValues.push(await read(target));
+        frontend.setRoute('webgpu');
+        upload(29);
+        await frontend.submit(sealed);
+        frontendValues.push(await read(target));
+      }
       texture.destroy();
-      return { values, rendered, validation: [resubmission.error, staleCommands.error, destroyed.error,
+      return { values, rendered, frontendValues, validation: [resubmission.error, staleCommands.error, destroyed.error,
         invalidRecord.error, invalidFinish.error, invalidSubmit.error], trace, direct, timestampQuery };
     } finally {
       for (const resource of querySets) resource.destroy();
@@ -319,6 +344,7 @@ try {
   const baseline = await evaluate(false);
   assert.deepEqual(baseline.values, [15, 21]);
   assert.equal(baseline.rendered, 0xffff00ff);
+  assert.deepEqual(baseline.frontendValues, nativeBatch ? [57, 69, 87] : [57]);
   assert.deepEqual(baseline.validation, [
     'GPUValidationError', null, 'GPUValidationError', null, 'GPUValidationError',
     'GPUValidationError',
@@ -328,6 +354,7 @@ try {
     const recorded = await evaluate(true);
     assert.deepEqual(recorded.values, baseline.values);
     assert.equal(recorded.rendered, baseline.rendered);
+    assert.deepEqual(recorded.frontendValues, baseline.frontendValues);
     assert.deepEqual(recorded.validation, baseline.validation);
     assert.deepEqual(recorded.trace, {
       value: 33,

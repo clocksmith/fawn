@@ -24,6 +24,7 @@ import {
   capturedWebGpuCommands, enableWebGpuCommandRecording, replayWebGpuCommandRecording,
 } from './vendor/webgpu/shared/command-replay-webgpu.js';
 import { createFawnCommandBackend } from './vendor/webgpu/fawn-native.js';
+import { createBrowserCommandFrontend } from './vendor/webgpu/browser-command-frontend.js';
 import { createDoeNamespace } from './vendor/doe-namespace.js';
 
 const BROWSER_RUNTIME_IDENTITY_VERSION = 1;
@@ -75,6 +76,7 @@ export {
   enableWebGpuCommandRecording,
   replayWebGpuCommandRecording,
   createFawnCommandBackend,
+  createBrowserCommandFrontend,
   create,
   createInstance,
   setupGlobals,
@@ -101,6 +103,7 @@ export default {
   enableWebGpuCommandRecording,
   replayWebGpuCommandRecording,
   createFawnCommandBackend,
+  createBrowserCommandFrontend,
   create,
   createInstance,
   setupGlobals,

@@ -569,6 +569,31 @@ resource on the destination device. Queue uploads and submission order remain
 the caller's responsibility. A recording holds references to resources but
 does not extend their usable lifetime after explicit destruction.
 
+`createBrowserCommandFrontend(device, { route })` records commands entirely in
+JavaScript over existing resources. It does not create a native encoder while
+recording or replace the browser's WebGPU provider. Finish returns a reusable
+recording, not a `GPUCommandBuffer`; submit it only through its original frontend.
+
+```js
+import { createBrowserCommandFrontend } from 'doe-gpu/browser';
+
+const frontend = createBrowserCommandFrontend(device);
+const encoder = frontend.createCommandEncoder();
+encoder.copyBufferToBuffer(source, 0, readback, 0, size);
+const recording = encoder.finish();
+await frontend.submit(recording); // Ordinary WebGPU.
+frontend.setRoute('fawn-batch'); // Requires the explicitly enabled Fawn queue feature.
+await frontend.submit(recording); // Same device, buffers and queue.
+```
+
+`setRoute` changes subsequent submissions only. Both routes enqueue immediately
+and return completion promises. An unsupported route throws without changing
+the current route; a submission failure is not retried or rerouted. The supported
+commands are the package's recording subset (compute, render, copies and queries);
+Fawn additionally enforces its advertised packet version. Resource creation,
+shader compilation, error scopes and device ownership remain native.
+This is an opt-in command frontend, not a replacement for `navigator.gpu`.
+
 `createFawnCommandBackend(device, bridge)` is the opt-in transport for a
 native bridge that advertises a supported batch version. Version 1 accepts
 compute passes, buffer copies, and buffer clears. Version 2 adds texture
