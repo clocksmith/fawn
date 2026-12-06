@@ -41,6 +41,10 @@ export function emitStatements(body, target) {
         return scalarLiteral(node);
       case 'builtin':
         return `doe_${node.builtin}`;
+      case 'structure':
+        return `make_${node.type}(${node.values.map(expression).join(', ')})`;
+      case 'member':
+        return `(${expression(node.base)}).f${node.index}`;
       case 'local':
         return 'v' + node.id;
       case 'field':
@@ -89,7 +93,7 @@ export function emitStatements(body, target) {
           const variable = node.variable;
           const qualifier = variable.mutable ? '' : 'const ';
           lines.push(
-            `${indent}${qualifier}${textTypes[variable.type]} v${variable.id} = ${expression(node.value)};`,
+            `${indent}${qualifier}${textTypes[variable.type] ?? variable.type} v${variable.id} = ${expression(node.value)};`,
           );
           break;
         }
@@ -130,4 +134,28 @@ export function emitStatements(body, target) {
   }
   const statements = block(body, '  ');
   return { statements, helpers: [...helpers.values()].flat() };
+}
+
+// Stage interface attributes remain on wrapper structs. Local values share plain target types.
+export function textStructures(ir) {
+  const declarations = [];
+  for (const { id, fields } of ir.valueTypes.values()) {
+    const names = fields.map((field, i) => `f${i}`);
+    const parameters = fields.map(({ type }, i) => `${textTypes[type]} ${names[i]}`);
+    declarations.push(`struct ${id} {`, ...parameters.map(p => `  ${p};`), '};',
+      `${id} make_${id}(${parameters.join(', ')}) {`, `  ${id} result;`,
+      ...names.map(name => `  result.${name} = ${name};`), '  return result;', '}');
+  }
+  return declarations;
+}
+
+export function stageOutput(ir, attribute) {
+  if (!ir.output) return [];
+  const members = ir.outputs.map((field, i) =>
+    `  ${textTypes[field.type]} f${i} ${attribute(field)};`);
+  const valueType = textTypes[ir.resultType] ?? ir.resultType;
+  return ['struct DoeOutput {', ...members, '};',
+    `DoeOutput doe_pack_output(${valueType} value) {`, '  DoeOutput result;',
+    ...ir.outputs.map((_, i) => `  result.f${i} = ${ir.resultStructure ? `value.f${i}` : 'value'};`),
+    '  return result;', '}'];
 }

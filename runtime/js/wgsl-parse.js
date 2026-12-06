@@ -35,12 +35,6 @@ export class WGSLError extends Error {
 }
 
 const typeNames = new Set(['array', 'bool', 'f32', 'i32', 'u32', 'vec2', 'vec3', 'vec4', ...vectorTypes.keys()]);
-const inputTypes = new Map([
-  ['global_invocation_id', 'vec3u'],
-  ['local_invocation_id', 'vec3u'],
-  ['local_invocation_index', 'u32'],
-  ['workgroup_id', 'vec3u'],
-]);
 const identifier = /^[A-Za-z_][A-Za-z_0-9]*$/;
 const tokenPattern =
   /(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?f?|[0-9]+[eE][+-]?[0-9]+f?|0x[0-9a-fA-F]+[iu]?|[0-9]+[iuf]?|[A-Za-z_][A-Za-z_0-9]*|->|--|\+\+|>=|<=|==|!=|&&|\|\||[{}()\[\]@;:,.&|^~<>!=+*/%-]/y;
@@ -174,20 +168,18 @@ export function parseWGSL(source) {
     need('>');
     return vectorType(Number(spelling[3]), element);
   }
-  function interfaceAttribute(stage) {
+  function interfaceAttribute() {
     const pos = token().pos;
     const attrs = attributes();
     const builtin = attrs.get('builtin');
     const location = attrs.get('location');
     if (attrs.size !== 1 || (builtin ?? location)?.length !== 1)
       fail('expected one @location or @builtin', pos);
-    if (stage === 'compute' && !inputTypes.has(builtin?.[0]))
-      fail('expected a supported compute @builtin input', pos);
     return builtin ? { builtin: builtin[0], pos } : { location: location[0], pos };
   }
-  function type() {
+  function type(allowStructure = false) {
     const spelling = parameterizedVector(name());
-    if (!['u32', 'i32', 'f32', 'bool'].includes(spelling) && !vectorTypes.has(spelling))
+    if (!allowStructure && !['u32', 'i32', 'f32', 'bool'].includes(spelling) && !vectorTypes.has(spelling))
       fail(`unsupported type '${spelling}'`);
     return spelling;
   }
@@ -254,7 +246,7 @@ export function parseWGSL(source) {
       const { pos, text } = token();
       if (take('let') || take('var')) {
         const id = declarationName();
-        const annotation = take(':') ? type() : null;
+        const annotation = take(':') ? type(true) : null;
         const value = take('=') ? expression() : null;
         if (!value && (text === 'let' || !annotation))
           fail('initializer or typed variable required');
@@ -312,12 +304,22 @@ export function parseWGSL(source) {
       if (attrs.size) fail('unexpected structure attribute', pos);
       const id = declarationName();
       need('{');
-      const member = name();
-      need(':');
-      const scalar = storageArray();
-      take(',');
+      const fields = [];
+      do {
+        const info = token().text === '@' ? interfaceAttribute() : { pos: token().pos };
+        const member = declarationName();
+        if (fields.some(field => field.name === member)) fail('duplicate structure member');
+        need(':');
+        const array = token().text === 'array';
+        fields.push({ ...info, name: member, type: array ? storageArray() : type(), array });
+      } while (take(',') && token().text !== '}');
       need('}');
-      structures.push({ name: id, member, type: scalar, pos });
+      if (fields.some(field => field.array)) {
+        const [field] = fields;
+        if (fields.length !== 1 || field.location !== undefined || field.builtin)
+          fail('storage structures currently require one unadorned runtime array', pos);
+        structures.push({ name: id, member: field.name, type: field.type, pos });
+      } else structures.push({ name: id, fields, pos });
     } else if (take('var')) {
       if (
         attrs.size !== 2 ||
@@ -362,16 +364,11 @@ export function parseWGSL(source) {
       if (token().text !== ')') {
         do {
           const pos = token().pos;
-          const io = interfaceAttribute(stage);
+          const io = token().text === '@' ? interfaceAttribute() : { pos };
           const parameter = declarationName();
           need(':');
-          const inputType = type();
-          if (stage === 'compute' && inputType !== inputTypes.get(io.builtin))
-            fail(`${io.builtin} requires ${inputTypes.get(io.builtin)}`, pos);
-          if (inputs.some(input => input.name === parameter ||
-              (io.builtin !== undefined && input.builtin === io.builtin) ||
-              (io.location !== undefined && input.location === io.location)))
-            fail('duplicate entry point parameter or interface attribute', pos);
+          const inputType = type(true);
+          if (inputs.some(input => input.name === parameter)) fail('duplicate entry point parameter', pos);
           inputs.push({ name: parameter, ...io, type: inputType });
         } while (take(',') && token().text !== ')');
       }
@@ -379,7 +376,8 @@ export function parseWGSL(source) {
       let output;
       if (take('->')) {
         if (stage === 'compute') fail('compute entries cannot return a value');
-        output = { ...interfaceAttribute(stage), type: type() };
+        const io = token().text === '@' ? interfaceAttribute() : { pos: token().pos };
+        output = { ...io, type: type(true) };
       }
       entries.push({ name: id, stage, inputs, output, size, body: block(0), pos });
     } else fail('expected a storage array, structure or shader entry point', pos);
