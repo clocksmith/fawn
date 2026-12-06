@@ -1,5 +1,5 @@
 // MSL and HLSL share scalar expression syntax. Storage and bit casts use target intrinsics.
-import { textTypes } from './wgsl-types.js';
+import { textTypes, vectorTypes } from './wgsl-types.js';
 export { textTypes } from './wgsl-types.js';
 
 function scalarLiteral(node) {
@@ -49,8 +49,18 @@ export function emitStatements(body, target) {
         return 'v' + node.id;
       case 'field':
         return `(${expression(node.base)}).${node.indices.map(i => 'xyzw'[i]).join('')}`;
-      case 'vector':
-        return `${textTypes[node.type]}(${node.values.map(expression).join(', ')})`;
+      case 'vector': {
+        const type = textTypes[node.type];
+        if (!node.splat) return `${type}(${node.values.map(expression).join(', ')})`;
+        // DXC requires all vector constructor lanes. Evaluate the WGSL operand once.
+        const name = `doe_splat_${type}`;
+        if (!helpers.has(name)) {
+          const { width, element } = vectorTypes.get(node.type);
+          const components = Array(width).fill('value').join(', ');
+          helpers.set(name, [`${type} ${name}(${textTypes[element]} value) { return ${type}(${components}); }`]);
+        }
+        return `${name}(${expression(node.values[0])})`;
+      }
       case 'length':
         return target.length(node.binding);
       case 'index':
