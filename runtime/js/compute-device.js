@@ -34,7 +34,7 @@ function validationFailure(error) {
   return error.code === 'DOE_JS_VALIDATION' || error.name === 'WGSLError' || error.name === 'OperationError';
 }
 
-function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
+function createComputeSurface(core, unwrapBinding, assertOpen, errors) {
   const explicit = createComputeLayouts(invalid, assertOpen, errors);
   const modules = new WeakMap();
   const pipelines = new WeakMap();
@@ -139,8 +139,7 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
       const index = entry.binding;
       const binding = bindings.find((item) => item.binding === index);
       if (!binding || resources.has(index)) invalid('bindGroup.entries', 'unexpected or duplicate binding');
-      const resource = entry.resource;
-      const handle = unwrapBuffer(resource?.buffer);
+      const { binding: resource, handle } = unwrapBinding(entry.resource);
       if (!(handle.usage & bindingUsage(binding)))
         invalid('bindGroup.entries.resource', binding.bufferType === 'uniform' ? 'missing UNIFORM usage' : 'missing STORAGE usage');
       const range = core.bindingRange(binding, handle, resource, 'bindGroup.entries.resource');

@@ -35,7 +35,8 @@ jobs:
           bun test ./*.test.js
           bun compute-parity.js vulkan-software
           bun texture-parity.js vulkan software
-          bun tests/webgpu-render.js --interpolated --indexed-indirect
+          bun tests/compute-binding-ranges.js vulkan-software
+          bun tests/webgpu-render.js --bundled --interpolated --indexed-indirect
           bun render-parity.js software
           bun vulkan-order.js software
           bun policy-parity.js software
@@ -71,6 +72,8 @@ jobs:
           bun runtime/js/d3d12-parity.js warp
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           bun runtime/js/compute-parity.js d3d12-warp
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          bun runtime/js/tests/compute-binding-ranges.js d3d12-warp
           exit $LASTEXITCODE
 
   electron:

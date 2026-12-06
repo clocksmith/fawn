@@ -123,6 +123,10 @@ try {
   }
   await expectError(() => bind(uniforms, { buffer: src, offset: 256, size: 16 }, { buffer: dst }), /size/);
   if (d3d) await expectError(() => bind(uniforms, { buffer: src, offset: 256, size: 32 }, { buffer: dst }), /CBV boundary/);
+  const destroyed = buffer(128, 128);
+  destroyed.destroy();
+  const invalidAtSubmit = recordDispatch(compute, bind(compute, destroyed, { buffer: dst, size: 16 })).finish();
+  await expectError(() => device.queue.submit([invalidAtSubmit]), /destroyed/);
   assert.equal(await device.popErrorScope(), null);
   console.log(JSON.stringify({ provider: route, adapter: device.adapterInfo, bytesChecked: hashes.length * size, hashes }));
 } finally {

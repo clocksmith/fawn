@@ -250,10 +250,11 @@ export function createBufferDevice(driver, createComputeSurface) {
   }
 
   const textures = core.createTexture ? createTextureSurface(core, errors, assertOpen) : null;
-  const compute = createComputeSurface?.(core, buffer => {
-    const state = bufferState(buffer);
-    if (state.destroyed || state.invalid) throw operationError('Invalid storage buffer');
-    return state.handle;
+  const compute = createComputeSurface?.(core, resource => {
+    const binding = buffers.has(resource) ? { buffer: resource } : resource;
+    const state = bufferState(binding?.buffer);
+    if (state.invalid) throw operationError('Invalid buffer binding');
+    return { binding, handle: state.handle };
   }, assertOpen, errors);
 
   const bundles = compute?.renderMethods && createRenderBundles(compute.renderMethods, bufferState, errors);
