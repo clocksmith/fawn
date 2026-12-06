@@ -1,11 +1,14 @@
 # Doe status: compiler and WebGPU
 
-This is the live status front door for the non-TSIR WGSL compiler and WebGPU
-runtime path. Artifacts and executable tests own pass/fail state.
+The default [C WGSL compiler](../../runtime/c/compiler/README.md) validates and
+emits through its typed pipeline. The [compiler migration map](../c-migration/COMPILER_ROADMAP.md)
+distinguishes implemented features from remaining acceptance obligations.
+The checkpoints below concern their recorded implementations, including the
+retained Zig compiler. Each compiler and backend needs its own evidence.
 
 ## Source-emitter loop control
 
-The canonical MSL and HLSL emitters preserve nearest-loop continuing execution,
+The retained Zig MSL and HLSL emitters preserve nearest-loop continuing execution,
 including `continue` through switches, nested loops, `break if`, and shadowed
 local identity. The [compiler regressions](../../runtime/zig/tests/wgsl/coverage_expr_stmt_test.zig)
 and [scalar control-flow fixture](../../runtime/zig/tests/shader_loop_control_flow.py)
@@ -353,7 +356,8 @@ remain at `bench/out/compute-program/20260905-resident-fusion-correction/`.
 
 ## Ground truth
 
-- Compiler tests: `zig build test-wgsl` from `runtime/zig`
+- C compiler checks: [owner-specific targets](../../runtime/c/compiler/README.md)
+- Retained Zig compiler checks: `zig build test-wgsl` from `runtime/zig`
 - CTS ledger: `config/webgpu-cts-evidence.json`
 - Compiler evidence: schema-registered artifacts under `examples/` and
   `bench/out/`
