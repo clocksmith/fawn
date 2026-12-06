@@ -117,6 +117,12 @@ Chromium in task success, latency, memory, recovery and demanding GPU workloads.
 Until then, Doe has promising execution evidence and Fawn has scoped workspace
 advantages; neither has achieved the final objective.
 
+One measured browser use case is running two independent WebLLM sites with
+the same model on a memory-constrained Mac. The [shared model weights
+experiment](../artifacts/metal-shared-weights/README.md#a-larger-model-phi-35-mini-on-a-24-gib-mac)
+compares stock Chrome with sharing off and on in Fawn. It records both sites'
+output, the memory saved, and the remaining privacy and product work.
+
 ## Rewind and patch a running WebGPU app
 
 This is a proposed browser-specific experiment within the existing acceptance
