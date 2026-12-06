@@ -175,7 +175,9 @@ shape on the public frontend. Both backends create
 samplers with address modes, minification, magnification and mipmap filters,
 LOD clamps, comparisons and implementation-clamped anisotropy. The implemented operations are `createTexture`, `createView`,
 `createSampler`, `queue.writeTexture`, `copyBufferToTexture` and
-`copyTextureToBuffer`. Texture usage accepts copy source (1), copy destination
+`copyTextureToBuffer`. `copyTextureToTexture` copies between compatible color
+subresources through a queue-ordered GPU transfer buffer. A submission reuses
+one buffer sized for its largest copy and releases it at completion. Texture usage accepts copy source (1), copy destination
 (2) and texture binding (4). Node, Bun and Deno Vulkan also accept render attachment
 (16) on graphics-capable queues. One `rgba8unorm` color attachment supports
 clear, load, store and discard. Sampling, draws, additional

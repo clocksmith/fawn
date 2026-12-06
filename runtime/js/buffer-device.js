@@ -271,7 +271,7 @@ export function createBufferDevice(driver, createComputeSurface) {
         insertDebugMarker() {},
         ...(compute && { beginComputePass: inertPass }),
         ...(core.supportsRenderPass && { beginRenderPass: inertPass }),
-        ...(textures && { copyTextureToBuffer() {}, copyBufferToTexture() {} }),
+        ...(textures && { copyTextureToBuffer() {}, copyBufferToTexture() {}, copyTextureToTexture() {} }),
         clearBuffer() {},
         copyBufferToBuffer() {},
         finish(finishDescriptor) {
@@ -325,6 +325,7 @@ export function createBufferDevice(driver, createComputeSurface) {
         },
       }),
       ...(textures && {
+        copyTextureToTexture(src, dst, size) { recordBufferOperation(() => textures.encodeTextureCopy(encoder, src, dst, size)); },
         copyTextureToBuffer(src, dst, size) { recordBufferOperation(() => textures.encode(encoder, trackBuffer, src, dst, size, false)); },
         copyBufferToTexture(src, dst, size) { recordBufferOperation(() => textures.encode(encoder, trackBuffer, src, dst, size, true)); },
       }),
@@ -407,7 +408,10 @@ export function createBufferDevice(driver, createComputeSurface) {
         }
         const pending = errors.track(core.submitMany(recordings));
         lastSubmittedWork = pending.catch(() => {});
-      } catch (error) { errors.validation(error.message); }
+      } catch (error) {
+        if (error.name === 'OperationError') errors.validation(error.message);
+        else errors.capture(error);
+      }
     },
     async onSubmittedWorkDone() {
       if (isClosedOrLost()) {

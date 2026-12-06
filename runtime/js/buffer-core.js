@@ -221,6 +221,12 @@ function createBufferCore(driver, onFailure) {
         renderView(attachment.view);
         ops.push({ renderPass: attachment });
       },
+      copyTextureToTexture(source, destination, pitch) {
+        assertRecording();
+        textureItem(source.texture, true);
+        textureItem(destination.texture, true);
+        ops.push({ blit: { source, destination, pitch } });
+      },
       textureCopy(copy) {
         assertRecording();
         textureResources(copy, true);
@@ -242,7 +248,7 @@ function createBufferCore(driver, onFailure) {
     });
   }
 
-  async function runGroups(groups) {
+  async function runGroups(groups, scratch) {
     const commands = [];
     for (const group of groups) {
       if (group.clear) {
@@ -253,6 +259,10 @@ function createBufferCore(driver, onFailure) {
             length: Math.min(CLEAR_CHUNK_BYTES, group.length - i) });
         }
         commands.push({ copies });
+      } else if (group.blit) {
+        const { source, destination, pitch } = group.blit;
+        const layout = { buffer: scratch, offset: 0, pitch, rowsPerImage: source.height };
+        commands.push({ textureCopy: { ...source, ...layout } }, { textureCopy: { ...destination, ...layout } });
       } else if (group.copies || group.textureCopy || group.renderPass) {
         commands.push(group);
       } else {
@@ -287,6 +297,7 @@ function createBufferCore(driver, onFailure) {
     const seen = new Set();
     const items = new Set();
     const groups = [];
+    let scratchBytes = 0;
     for (const recording of commands) {
       const ops = recordings.get(recording);
       if (!ops || seen.has(recording)) invalid('submit', 'expected unique unsubmitted recordings on this device');
@@ -296,6 +307,18 @@ function createBufferCore(driver, onFailure) {
           const view = renderView(op.renderPass.view);
           items.add(view.texture);
           groups.push({ renderPass: { ...op.renderPass, texture: view.texture.handle, view: view.native } });
+        } else if (op.blit) {
+          const { source, destination, pitch } = op.blit;
+          const src = textureItem(source.texture);
+          const dst = textureItem(destination.texture);
+          const bytes = pitch * source.height * source.depth;
+          if (bytes) {
+            items.add(src);
+            items.add(dst);
+            scratchBytes = Math.max(scratchBytes, bytes);
+            groups.push({ blit: { source: { ...source, texture: src.handle },
+              destination: { ...destination, texture: dst.handle }, pitch } });
+          }
         } else if (op.textureCopy) {
           const copy = op.textureCopy;
           const [texture, buffer] = textureResources(copy);
@@ -330,7 +353,18 @@ function createBufferCore(driver, onFailure) {
     }
     for (const recording of seen) recordings.delete(recording);
     if (!groups.length) return Promise.resolve();
-    return schedule([...items], () => runGroups(groups));
+    if (!scratchBytes) return schedule([...items], () => runGroups(groups));
+
+    // All copies within one submission reuse a transfer buffer in queue order.
+    // The buffer is inaccessible to callers and survives until the native fence.
+    const scratch = createBuffer(scratchBytes, COPY_SRC | COPY_DST);
+    try {
+      const item = buffers.get(scratch);
+      items.add(item);
+      return schedule([...items], () => runGroups(groups, item.handle));
+    } finally {
+      scratch.destroy();
+    }
   }
 
   function submit(recording) { return submitMany([recording]); }

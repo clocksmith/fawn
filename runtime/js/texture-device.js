@@ -100,7 +100,8 @@ export function createTextureSurface(core, errors, assertOpen) {
       x + width <= Math.max(1, item.width >> mipLevel) && y + height <= Math.max(1, item.height >> mipLevel) &&
       z + depth <= (item.dimension === '3d' ? Math.max(1, item.depth >> mipLevel) : item.depth),
     'Copy region exceeds texture extent');
-    return { texture: item.handle, width, height, depth, x, y, z, mipLevel, upload, texelBytes: item.texelBytes };
+    return { texture: item.handle, format: item.format, dimension: item.dimension, width, height, depth,
+      x, y, z, mipLevel, upload, texelBytes: item.texelBytes };
   }
   function layout(copy, source, aligned) {
     const offset = source.offset ?? 0;
@@ -121,6 +122,21 @@ export function createTextureSurface(core, errors, assertOpen) {
     const copy = region(upload ? destination : source, extent, upload);
     const side = upload ? source : destination;
     encoder.textureCopy({ ...copy, ...layout(copy, side, true), buffer: track(side.buffer) });
+  }
+  function encodeTextureCopy(encoder, source, destination, extent) {
+    const copySize = dimensions(extent, [undefined, 1, 1]);
+    const src = region(source, copySize, false);
+    const dst = region(destination, copySize, true);
+    requireValue(src.format.replace(/-srgb$/, '') === dst.format.replace(/-srgb$/, ''),
+      'Texture copy formats must be identical apart from sRGB encoding');
+    if (src.texture === dst.texture && src.mipLevel === dst.mipLevel) {
+      const disjointLayers = src.dimension === '2d' &&
+        (src.z + src.depth <= dst.z || dst.z + dst.depth <= src.z);
+      requireValue(disjointLayers, 'Source and destination texture subresources overlap');
+    }
+    const row = src.width * src.texelBytes;
+    const pitch = core.colorTransferBytes ? row : Math.ceil(row / 256) * 256;
+    encoder.copyTextureToTexture(src, dst, pitch);
   }
   function writeTexture(destination, data, dataLayout, extent) {
     assertOpen();
@@ -165,5 +181,5 @@ export function createTextureSurface(core, errors, assertOpen) {
     texture.defaultView ??= core.createView(texture.handle);
     return texture.defaultView;
   }
-  return { createTexture, createSampler, encode, writeTexture, renderView };
+  return { createTexture, createSampler, encode, encodeTextureCopy, writeTexture, renderView };
 }
