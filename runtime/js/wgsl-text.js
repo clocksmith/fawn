@@ -41,6 +41,27 @@ export function emitStatements(body, target) {
         return scalarLiteral(node);
       case 'builtin':
         return `doe_${node.builtin}`;
+      case 'array': {
+        const { type, element, count } = node.array;
+        const construct = node.values.length > 0;
+        const name = (construct ? 'make_' : 'zero_') + type;
+        if (!helpers.has(name)) {
+          const parameters = construct ? Array.from({ length: count }, (_, i) => `${textTypes[element]} p${i}`) : [];
+          const initializer = construct ? Array.from({ length: count }, (_, i) => 'p' + i).join(', ') : '';
+          helpers.set(name, [`${type} ${name}(${parameters.join(', ')}) {`,
+            `  ${type} value = { { ${initializer} } };`, '  return value;', '}']);
+        }
+        return `${name}(${node.values.map(expression).join(', ')})`;
+      }
+      case 'array-index': {
+        const { type, element, count } = node.array;
+        const name = 'load_' + type;
+        if (!helpers.has(name)) {
+          helpers.set(name, [`${textTypes[element]} ${name}(${type} value, uint index) {`,
+            `  return value.elements[min(index, ${count - 1}u)];`, '}']);
+        }
+        return `${name}(${expression(node.base)}, uint(${expression(node.index)}))`;
+      }
       case 'structure':
         return `make_${node.type}(${node.values.map(expression).join(', ')})`;
       case 'member':
@@ -136,6 +157,10 @@ export function emitStatements(body, target) {
         case 'assign': {
           const { target: output } = node;
           const value = expression(node.value);
+          if (output.kind === 'array-index') {
+            lines.push(`${indent}${expression(output.base)}.elements[min(uint(${expression(output.index)}), ${output.array.count - 1}u)] = ${value};`);
+            break;
+          }
           const statement =
             output.kind === 'index'
               ? target.store(output.binding, `uint(${expression(output.index)})`, value)
@@ -156,6 +181,9 @@ export function emitStatements(body, target) {
 // Stage interface attributes remain on wrapper structs. Local values share plain target types.
 export function textStructures(ir) {
   const declarations = [];
+  for (const { type, element, count } of ir.arrayTypes.values()) {
+    declarations.push(`struct ${type} { ${textTypes[element]} elements[${count}]; };`);
+  }
   for (const { id, fields } of ir.valueTypes.values()) {
     const names = fields.map((field, i) => `f${i}`);
     const parameters = fields.map(({ type }, i) => `${textTypes[type]} ${names[i]}`);

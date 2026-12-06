@@ -24,6 +24,7 @@ const OP = Object.freeze({
   ConstantTrue: 41,
   ConstantFalse: 42,
   Constant: 43,
+  ConstantNull: 46,
   Function: 54,
   FunctionEnd: 56,
   Variable: 59,
@@ -176,7 +177,9 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
   function typeId(type) {
     if (!scalar[type]) {
       const structure = ir.valueTypes.get(type);
-      if (structure) scalar[type] = declare('TypeStruct', ...structure.fields.map(field => typeId(field.type)));
+      const array = ir.arrayTypes.get(type);
+      if (array) scalar[type] = declare('TypeArray', typeId(array.element), constant('u32', BigInt(array.count)));
+      else if (structure) scalar[type] = declare('TypeStruct', ...structure.fields.map(field => typeId(field.type)));
       else {
         const { width, element } = vectorTypes.get(type);
         scalar[type] = declare('TypeVector', scalar[element], width);
@@ -292,6 +295,15 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
     if (stored === undefined)
       return op('Phi', n.type, constant(n.type, n.type === 'f32' ? 0 : 0n), from, loaded, access);
   }
+  function arrayAddress(n) {
+    const local = n.base.kind === 'local' ? locals.get(n.base.id) : locals.get(n.temporary);
+    if (n.temporary !== undefined) emit('Store', local, expr(n.base));
+    // Clamp both loads and stores to the same element on a dynamic out-of-bounds access.
+    const index = op('ExtInst', 'u32', glsl, 38, toIndex(n.index), constant('u32', BigInt(n.array.count - 1)));
+    const result = id();
+    emit('AccessChain', pointer(STORAGE.local, typeId(n.type)), result, local, index);
+    return result;
+  }
   function logical(n) {
     const left = expr(n.left),
       from = currentLabel,
@@ -331,6 +343,16 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
         return n.indices.length === 1 ? op('CompositeExtract', n.type, base, n.indices[0]) :
           op('VectorShuffle', n.type, base, base, ...n.indices);
       }
+      case 'array':
+        if (n.values.length) return op('CompositeConstruct', n.type, ...n.values.map(expr));
+        if (!constants.has(n.type)) {
+          const result = id();
+          instruction(types, 'ConstantNull', typeId(n.type), result);
+          constants.set(n.type, result);
+        }
+        return constants.get(n.type);
+      case 'array-index':
+        return op('Load', n.type, arrayAddress(n));
       case 'structure':
         return op('CompositeConstruct', n.type, ...n.values.map(expr));
       case 'member':
@@ -438,6 +460,7 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
       } else if (n.kind === 'assign') {
         const value = expr(n.value);
         if (n.target.kind === 'index') guardedAccess(n.target, value);
+        else if (n.target.kind === 'array-index') emit('Store', arrayAddress(n.target), value);
         else if (n.target.kind === 'member') {
           const member = id();
           emit('AccessChain', pointer(STORAGE.local, typeId(n.target.type)), member,
@@ -471,6 +494,11 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
   }
   emit('Function', scalar.void, main, 0, declare('TypeFunction', scalar.void));
   label(id());
+  for (const temporary of ir.arrayTemporaries) {
+    const variable = id();
+    emit('Variable', pointer(STORAGE.local, typeId(temporary.type)), variable, STORAGE.local);
+    locals.set(temporary.id, variable);
+  }
   declareLocals(ir.body);
   if (!statements(ir.body)) emit('Return');
   emit('FunctionEnd');

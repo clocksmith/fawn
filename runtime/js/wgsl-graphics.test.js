@@ -9,7 +9,7 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { compileWGSL, validateWGSL, validateWGSLEntryPoints, WGSLError } from './wgsl.js';
 import { compileWGSLToHLSL } from './wgsl-hlsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
-import { graphics, interpolatedGraphics } from './tests/wgsl-graphics.js';
+import { arrayGraphics, graphics, interpolatedGraphics } from './tests/wgsl-graphics.js';
 
 const stages = [['vertices', 'vertex'], ['colors', 'fragment']];
 test('entry selection preserves each declared stage and its typed interface', () => {
@@ -49,6 +49,19 @@ test('stage interface structures preserve locations, member types and result ord
   ]) assert.throws(() => validateWGSL(interpolatedGraphics.replace(before, after)), WGSLError);
 });
 
+test('local fixed-size array constructors and indexing check count, element and mutability', () => {
+  assert.deepEqual(validateWGSL(arrayGraphics), ['vertices', 'colors']);
+  for (const invalid of [
+    arrayGraphics.replace('const count = 3', 'override count = 3'),
+    arrayGraphics.replace('points[0] =', 'points[count] ='),
+    arrayGraphics.replace('points[1] =', 'points[false] ='),
+    arrayGraphics.replace('points[0] = vec2f(-1, -1)', 'points[0] = -1'),
+    arrayGraphics.replace('points[0] =', 'array<vec2f, 1>(points[0])[0] ='),
+    arrayGraphics.replace('vec4f(0,1,0,1))[i]', 'vec4f(0,1,0,1), vec4f())[i]'),
+    arrayGraphics.replace('var points: array<vec2f, count>;', 'let points = array<vec2f, count>();'),
+  ]) assert.throws(() => validateWGSL(invalid), WGSLError);
+});
+
 const glslang = process.env.DOE_JS_GLSLANG ?? 'glslangValidator';
 const programs = [
   { kind: 'SPIR-V', program: 'spirv-val', args: ['--version'] },
@@ -62,7 +75,7 @@ for (const { kind, program, args } of programs) {
     const directory = mkdtempSync(join(tmpdir(), 'doe-js-graphics-'));
     const spv = join(directory, 'stage.spv');
     try {
-      for (const code of [graphics, interpolatedGraphics]) for (const [entry, stage] of stages) {
+      for (const code of [graphics, interpolatedGraphics, arrayGraphics]) for (const [entry, stage] of stages) {
         if (kind === 'MSL') {
           const source = join(directory, 'stage.metal');
           writeFileSync(source, compileWGSL(code, entry, stage).msl);
@@ -86,7 +99,7 @@ for (const { kind, program, args } of programs) {
 const bun = Boolean(process.versions.bun);
 const abiPath = bun ? process.env.DOE_JS_VULKAN_ABI : process.env.DOE_JS_VULKAN_NODE_ABI;
 const renderTest = process.env.VK_DRIVER_FILES && abiPath ? test : test.skip;
-for (const [code, split] of [[graphics, 'row'], [interpolatedGraphics, 'interpolated column']]) {
+for (const [code, split] of [[graphics, 'row'], [interpolatedGraphics, 'interpolated column'], [arrayGraphics, 'local array']]) {
   renderTest(`JS-compiled WGSL renders exact foreground and background pixels by ${split}`, async () => {
     const { openTransport } = await (bun ? import('./bun-vulkan.js') : import('./node-vulkan.js'));
     const { openVulkanBufferDriver } = await import('./vulkan-buffer-driver.js');
@@ -108,13 +121,15 @@ for (const [code, split] of [[graphics, 'row'], [interpolatedGraphics, 'interpol
       await driver.submitCommands([
         { renderPass: { colorAttachments: [{ view: driver.createView(texture), loadOp: 'clear', storeOp: 'store',
           clearValue: [0, 0, 1, 1] }], commands: [['setPipeline', pipeline], ['setVertexBuffer', 0, vertexBuffer],
-          ['draw', 6, 1, 0, 0]] } },
+          ['draw', split === 'local array' ? 3 : 6, 1, 0, 0]] } },
         { textureCopy: { texture, buffer: readback, offset: 0, pitch: 256, width: 4, height: 4, upload: false } },
       ]);
       const expected = new Uint8Array(4 * 256).fill(0x5a);
       for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-        const red = split === 'row' ? y < 2 : x === 0;
-        const rgb = x >= 2 ? [0, 0, 255] : red ? [255, 0, 0] : [0, 255, 0];
+        const red = split === 'interpolated column' ? x === 0 : y < 2;
+        // With positions (-1,-1),(-1,3),(1,-1), the right edge moves half a pixel per row.
+        const outside = split === 'local array' ? x + 0.5 > 2 + (y + 0.5) / 2 : x >= 2;
+        const rgb = outside ? [0, 0, 255] : red ? [255, 0, 0] : [0, 255, 0];
         expected.set([...rgb, 255], y * 256 + x * 4);
       }
       assert.deepEqual(new Uint8Array(driver.read(readback, 0, expected.byteLength)), expected);

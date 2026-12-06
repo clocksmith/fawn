@@ -1,6 +1,6 @@
 // Resolve references and types before choosing a target or a Metal buffer index.
 import { publicIO, resolveInterface } from './wgsl-interfaces.js';
-import { vectorType, vectorTypes } from './wgsl-types.js';
+import { textTypes, vectorType, vectorTypes } from './wgsl-types.js';
 import { parseWGSL, WGSLError } from './wgsl-parse.js';
 
 const scalars = new Set(['u32', 'i32', 'f32']);
@@ -178,6 +178,8 @@ function resolveModule(source, selection) {
   const moduleScope = { stage: 'compute', inputs: [], size: [], body: [], pos: 0 };
   function resolveEntry(entry, specialize) {
     const referenced = new Set();
+    const arrayTypes = new Map();
+    const arrayTemporaries = [];
     const cached = new Map();
     const resolving = new Set();
     let attributeScope = false;
@@ -192,14 +194,17 @@ function resolveModule(source, selection) {
       if (specialize && specializedValues.has(decl)) value = specializedValues.get(decl);
       // Evaluate defaults in module scope even when a local shadows their dependencies.
       else if (decl.value) value = expr(decl.value);
-      const type = decl.annotation ?? (decl.overridable ? defaultType(value.type) : value.type);
+      if (typeof decl.annotation === 'string' && !scalars.has(decl.annotation) &&
+          decl.annotation !== 'bool' && !vectorTypes.has(decl.annotation)) unsupported(decl, 'unsupported module value type');
+      const annotation = decl.annotation?.kind === 'array-type' ? arrayType(decl.annotation).type : decl.annotation;
+      const type = annotation ?? (decl.overridable ? defaultType(value.type) : value.type);
       if (decl.overridable && !scalars.has(type) && type !== 'bool')
         fail(decl, 'pipeline overrides require a concrete scalar type');
       if (value) value = convert(value, type);
       if (!specialize) {
         declarationTypes.set(decl, type);
         if (decl.overridable) value = { kind: 'override', type, pos: decl.pos };
-        else if (value.kind !== 'literal' && !value.constantComponents)
+        else if (value.kind !== 'literal' && !value.constantComponents && !value.constantArray)
           fail(decl, 'const initializer must be a constant expression');
       } else if (!value) fail(decl, `missing pipeline constant '${decl.id ?? decl.name}'`);
       resolving.delete(decl);
@@ -228,6 +233,30 @@ function resolveModule(source, selection) {
       }
       used.add(ref.binding);
       return ref.binding;
+    }
+    function arrayType(descriptor) {
+      const count = expr(descriptor.count);
+      if (count.kind !== 'literal' || !integers.has(count.type) || count.value < 1n)
+        fail(descriptor, 'function array size must be a positive constant integer');
+      const width = vectorTypes.get(descriptor.element)?.width ?? 1;
+      const stride = width === 3 ? 16 : width * 4;
+      if (count.value > 2047n || Number(count.value) * stride > 8192)
+        unsupported(descriptor, 'function array exceeds supported size');
+      const type = `doe_array_${textTypes[descriptor.element]}_${count.value}`;
+      if (arrayTypes.has(type)) return arrayTypes.get(type);
+      const array = { type, element: descriptor.element, count: Number(count.value) };
+      arrayTypes.set(type, array);
+      return array;
+    }
+    function indexValue(node) {
+      let index = expr(node);
+      if (abstract(index.type)) index = convert(index, 'i32');
+      if (index.type !== 'u32' && index.type !== 'i32') fail(node, 'subscript must be an integer');
+      return index;
+    }
+    function checkIndex(index, length) {
+      if (length !== undefined && index.kind === 'literal' && (index.value < 0n || index.value >= BigInt(length)))
+        fail(index, 'constant subscript outside the declared array');
     }
     function storageLane(binding, lane, node) {
       return { kind: 'index', binding, type: binding.type, pos: node.pos,
@@ -259,6 +288,7 @@ function resolveModule(source, selection) {
       return result;
     }
     function zero(node, type) {
+      if (arrayTypes.has(type)) return { kind: 'array', array: arrayTypes.get(type), type, values: [], pos: node.pos };
       if (vectorTypes.has(type)) return vector(node, type, []);
       if (valueTypes.has(type)) return constructStructure(node, valueTypes.get(type), []);
       return literal(node, type, type === 'bool' ? false : type === 'f32' ? 0 : 0n);
@@ -313,17 +343,32 @@ function resolveModule(source, selection) {
           }
           return { kind: 'field', base, indices, type: resultType, pos: node.pos };
         }
+        case 'array': {
+          const array = arrayType(node.array);
+          if (node.args.length && node.args.length !== array.count) fail(node, 'array constructor count mismatch');
+          const values = node.args.map(arg => convert(sub(arg), array.element));
+          return { kind: 'array', type: array.type, array, values, pos: node.pos,
+            constantArray: values.every(value => value.kind === 'literal' || value.constantComponents) };
+        }
         case 'index': {
-          const binding = storage(node.base);
-          if (binding.valueType && !vectorTypes.has(binding.valueType)) fail(node, 'cannot subscript a scalar');
-          let index = sub(node.index);
-          if (abstract(index.type)) index = convert(index, 'i32');
-          if (!['u32', 'i32'].includes(index.type))
-            fail(node, 'storage subscript must be an integer');
-          if (binding.elementCount !== undefined && index.kind === 'literal' &&
-              (index.value < 0n || index.value >= BigInt(binding.elementCount)))
-            fail(node, 'constant subscript outside the declared array');
-          return { kind: 'index', binding, index, type: binding.type, pos: node.pos };
+          const named = node.base.kind === 'field' ? node.base.base : node.base;
+          if (named.kind === 'ref' && lookup(named.name)?.kind === 'storage') {
+            const binding = storage(node.base);
+            if (binding.valueType && !vectorTypes.has(binding.valueType)) fail(node, 'cannot subscript a scalar');
+            const index = indexValue(node.index);
+            checkIndex(index, binding.elementCount);
+            return { kind: 'index', binding, index, type: binding.type, pos: node.pos };
+          }
+          const base = sub(node.base);
+          const array = arrayTypes.get(base.type);
+          if (!array) unsupported(node, 'only local array and storage subscripts are supported');
+          const index = indexValue(node.index);
+          checkIndex(index, array.count);
+          if (base.kind === 'array' && index.kind === 'literal')
+            return base.values[Number(index.value)] ?? zero(node, array.element);
+          const temporary = base.kind === 'local' ? undefined : nextLocal++;
+          if (temporary !== undefined) arrayTemporaries.push({ id: temporary, type: array.type });
+          return { kind: 'array-index', array, base, temporary, index, type: array.element, pos: node.pos };
         }
         case 'call': {
           const structure = structures.get(node.name);
@@ -408,7 +453,7 @@ function resolveModule(source, selection) {
             fail(node, 'bitwise operator requires integers or a supported boolean overload');
           if (left.type === 'bool' && !['==', '!=', '&&', '||', '&', '|'].includes(op))
             fail(node, 'operator requires a number');
-          if (valueTypes.has(left.type)) fail(node, 'a binary operator cannot accept a structure');
+          if (valueTypes.has(left.type) || arrayTypes.has(left.type)) fail(node, 'a binary operator cannot accept this composite type');
           if (vectorTypes.has(left.type)) unsupported(node, 'vector arithmetic is unsupported');
           if (op === '%' && (left.type === 'f32' || left.type === 'abstract-float'))
             unsupported(node, 'floating-point remainder is unsupported');
@@ -456,17 +501,20 @@ function resolveModule(source, selection) {
           const scope = scopes.at(-1);
           if (scope.has(node.name)) fail(node, 'duplicate local declaration');
           let value = node.value && expr(node.value);
-          const declared = node.annotation;
+          const declared = node.annotation?.kind === 'array-type' ? arrayType(node.annotation).type : node.annotation;
           if (declared && !scalars.has(declared) && declared !== 'bool' &&
-              !vectorTypes.has(declared) && !structures.get(declared)?.fields)
+              node.annotation?.kind !== 'array-type' && !vectorTypes.has(declared) && !structures.get(declared)?.fields)
             fail(node, 'unsupported local variable type');
-          const type = structures.get(declared)?.id ?? declared ?? defaultType(value.type);
+          const type = node.annotation?.kind === 'array-type' ? declared :
+            structures.get(declared)?.id ?? declared ?? defaultType(value.type);
           value = value ? convert(value, type) : zero(node, type);
           const variable = { kind: 'local', id: nextLocal++, type, mutable: node.mutable };
           scope.set(node.name, variable);
           return { kind: 'declare', variable, value };
         }
-        if (!['ref', 'field', 'index'].includes(node.target.kind)) fail(node, 'invalid assignment target');
+        let base = node.target;
+        while (base.kind === 'field' || base.kind === 'index') base = base.base;
+        if (base.kind !== 'ref') fail(node, 'invalid assignment target');
         const target = expr(node.target);
         if (target.storageBinding) {
           if (target.storageBinding.access !== 'read_write') fail(node, 'assignment requires writable storage');
@@ -480,6 +528,7 @@ function resolveModule(source, selection) {
         if (
           target.kind === 'index'
             ? target.binding.access !== 'read_write'
+            : target.kind === 'array-index' ? target.base.kind !== 'local' || !target.base.mutable
             : target.kind === 'member' ? target.base.kind !== 'local' || !target.base.mutable
             : target.kind !== 'local' || !target.mutable
         )
@@ -531,7 +580,7 @@ function resolveModule(source, selection) {
     if (stage !== 'compute' && used.size) unsupported(entry, 'graphics resource bindings are unsupported');
     const bindings = [...used].sort((a, b) => a.group - b.group || a.binding - b.binding);
     if (bindings.length > 30) unsupported(entry, 'Metal metadata requires a free buffer slot');
-    return { name: entry.name, stage, output, referenced, valueTypes, outputs: io.outputs, resultType: io.resultType, resultStructure: io.resultStructure, workgroupSize, inputs: io.inputs, bindings, body };
+    return { name: entry.name, stage, output, referenced, valueTypes, arrayTypes, arrayTemporaries, outputs: io.outputs, resultType: io.resultType, resultStructure: io.resultStructure, workgroupSize, inputs: io.inputs, bindings, body };
   }
   resolveEntry(moduleScope, false);
   for (const entry of module.entries) resolved.push(resolveEntry(entry, false));
