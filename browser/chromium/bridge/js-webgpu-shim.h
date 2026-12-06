@@ -13,7 +13,7 @@ extern "C" {
 #endif
 
 enum {
-    DOE_JS_CHROMIUM_SHIM_ABI_VERSION = 1,
+    DOE_JS_CHROMIUM_SHIM_ABI_VERSION = 2,
 };
 
 typedef enum DoeJsChromiumShimStatus {
@@ -116,6 +116,18 @@ typedef struct DoeJsChromiumWebGPUProcTable {
     WGPUProcComputePipelineGetBindGroupLayout computePipelineGetBindGroupLayout;
     WGPUProcBindGroupAddRef bindGroupAddRef;
     WGPUProcBindGroupRelease bindGroupRelease;
+    /* Version 2 appends these procedures after the original binary layout. */
+    WGPUProcDeviceCreateSampler deviceCreateSampler;
+    WGPUProcSamplerAddRef samplerAddRef;
+    WGPUProcSamplerRelease samplerRelease;
+    WGPUProcSamplerSetLabel samplerSetLabel;
+    WGPUProcDeviceSetLabel deviceSetLabel;
+    WGPUProcQueueSetLabel queueSetLabel;
+    WGPUProcBufferSetLabel bufferSetLabel;
+    WGPUProcCommandEncoderSetLabel commandEncoderSetLabel;
+    WGPUProcCommandBufferSetLabel commandBufferSetLabel;
+    WGPUProcBufferReadMappedRange bufferReadMappedRange;
+    WGPUProcBufferWriteMappedRange bufferWriteMappedRange;
 } DoeJsChromiumWebGPUProcTable;
 
 /* Populate the Chromium proc table ONLY when DOE_CHROMIUM_WEBGPU_PROVIDER=doe-js. */
