@@ -139,7 +139,7 @@ static WGPURenderPipeline create_vulkan_render_pipeline(native_device *device,
         native.immediate_stages = ((payload->immediate_stages & WGPUShaderStage_Vertex) ? 1u : 0u) |
             ((payload->immediate_stages & WGPUShaderStage_Fragment) ? 16u : 0u);
         doe_vk_error detail = {0};
-        backend = doe_vk_render_pipeline_create_blob(device->backend.value.vulkan.context, &native,
+        backend = doe_vk_render_pipeline_create_with_vertex_source(device->backend.value.vulkan.context, &native, !stages[0].imported,
             use_blobs ? &blob : NULL, &payload->handle.vulkan, &detail);
         failure = native_failure_vulkan(backend, &detail);
         if (backend == DOE_VK_OK) status = doe_resource_render_pipeline_create(&device->resources, layout, &resource,

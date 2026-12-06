@@ -7,6 +7,19 @@ static unsigned expected_stages, modules, destroyed_modules, live_layouts, live_
 static VkResult pipeline_result;
 static VkBool32 expected_restart;
 static VkBool32 expected_clamp;
+/* Two independent vertex entry points; each writes its own selected position.
+ * SPIR-V operand IDs are fixed to make changing the wrong entry observable. */
+#define INST(width,op) (((uint32_t)(width)<<16)|(op))
+static const uint32_t vertex_words[] = {
+    0x07230203,0x00010500,0,13,0, INST(2,17),1, INST(3,14),0,1,
+    INST(6,15),0,8,0x6d697270,0x797261,6, /* primary */
+    INST(6,15),0,11,0x6568746f,0x72,6,    /* other */
+    INST(4,71),6,11,0, INST(2,19),1, INST(3,33),2,1, INST(3,22),3,32,
+    INST(4,23),4,3,4, INST(4,32),5,3,4, INST(4,59),5,6,3, INST(3,46),4,7,
+    INST(5,54),1,8,0,2, INST(2,248),9, INST(3,62),6,7, INST(1,253), INST(1,56),
+    INST(5,54),1,11,0,2, INST(2,248),12, INST(3,62),6,7, INST(1,253), INST(1,56)
+};
+static bool expect_point_code;
 static void format_properties(VkPhysicalDevice physical, uint32_t format, VkFormatProperties *out) {
     (void)physical;
     assert(format == DOE_VK_FORMAT_D32_FLOAT);
@@ -57,7 +70,15 @@ static VkResult create_shader(VkDevice device, const VkShaderModuleCreateInfo *i
     const VkAllocationCallbacks *allocator, VkShaderModule *out) {
     (void)device;
     (void)allocator;
-    assert(info->codeSize == 20);
+    if (expect_point_code) {
+        const uint32_t *words=info->pCode;
+        assert(info->codeSize==sizeof(vertex_words)+20*sizeof(*words) && words[3]==16);
+        assert(words[10]==INST(6,15) && words[16]==INST(7,15) && words[22]==13);
+        assert(words[27]==INST(4,71) && words[28]==13 && words[29]==11 && words[30]==1);
+        assert(words[58]==INST(4,43) && words[59]==3 && words[60]==15 && words[61]==0x3f800000);
+        assert(words[68]==8 && words[73]==INST(3,62) && words[74]==6);
+        assert(words[85]==INST(3,62) && words[86]==13 && words[87]==15);
+    } else assert(info->codeSize == 20);
     *out = 20 + ++modules;
     return 0;
 }
@@ -156,8 +177,7 @@ int main(void) {
         assert(doe_vk_render_pipeline_create(&context, &desc, &pipeline, NULL) == DOE_VK_OK);
         doe_vk_pipeline_release(pipeline);
     }
-    /* Point lists need enabled maintenance5 (default PointSize 1.0); without it
-     * admission rejects before any native module or pipeline call. */
+    /* Imported vertex modules retain their maintenance5 requirement. */
     desc.topology = DOE_VK_POINTS;
     expected_restart = 0;
     doe_vk_pipeline *points = (doe_vk_pipeline *)&context;
@@ -168,6 +188,17 @@ int main(void) {
     assert(doe_vk_render_pipeline_create(&context, &desc, &points, NULL) == DOE_VK_OK);
     doe_vk_pipeline_release(points);
     context.caps.maintenance5 = false;
+    desc.vertex=(doe_vk_shader){vertex_words,sizeof(vertex_words)/sizeof(*vertex_words),"missing"};
+    points=(doe_vk_pipeline *)&context;
+    modules_before=modules;
+    assert(doe_vk_render_pipeline_create_with_vertex_source(&context,&desc,true,NULL,&points,NULL)==DOE_VK_UNSUPPORTED);
+    assert(points==(doe_vk_pipeline *)&context && modules==modules_before);
+    desc.vertex.entrypoint="other";
+    expect_point_code=true;
+    assert(doe_vk_render_pipeline_create_with_vertex_source(&context,&desc,true,NULL,&points,NULL)==DOE_VK_OK);
+    doe_vk_pipeline_release(points);
+    expect_point_code=false;
+    desc.vertex=shader;
     desc.topology = DOE_VK_TRIANGLES;
     expected_restart = 0;
     /* Unclipped depth is native depthClampEnable and needs enabled depthClamp. */
@@ -188,6 +219,6 @@ int main(void) {
     assert(doe_vk_render_pipeline_create(&context, &desc, &out, NULL) == DOE_VK_OUT_OF_MEMORY);
     assert(out == sentinel && modules == destroyed_modules && context.references == 1);
     assert(live_pipelines == 0 && live_passes == 0 && live_layouts == 0);
-    puts("PASS genuine depth-only native pipeline packets, optional fragment stage, strip-only primitive restart, maintenance5-gated point lists, depthClamp-gated unclipped depth, no color state/attachment, malformed or contradictory admission, output preservation and native failure cleanup");
+    puts("PASS genuine depth-only native pipeline packets, optional fragment stage, strip-only primitive restart, WGSL point size without maintenance5 and native-import gate, depthClamp-gated unclipped depth, no color state/attachment, malformed or contradictory admission, output preservation and native failure cleanup");
     return 0;
 }

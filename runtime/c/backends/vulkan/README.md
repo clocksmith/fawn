@@ -454,10 +454,10 @@ alignment 4) offers it.
 VK_KHR_maintenance5 is enabled by default when the device lists it together with
 its VK_KHR_dynamic_rendering dependency (required with the API 1.2 instance; see
 the vk.xml dependency recorded in ABI_PROVENANCE.json) and reports the feature;
-`caps.maintenance5` reports successful enablement only. Point-list pipelines
-require it, because maintenance5 defines an unwritten PointSize as 1.0; without
-it point lists return UNSUPPORTED and shaders are never rewritten. lavapipe and
-RADV (Mesa 26.0.3) both offer it here. `tests/feature_contract.c` and
+`caps.maintenance5` reports successful enablement only. Devices without maintenance5 use a private
+SPIR-V variant of the selected Doe WGSL vertex entry that stores a point size of 1.0. Other entry points and the
+cached shader stay unchanged. Native vertex shader imports use the default
+point size supplied by maintenance5 and require that feature. `tests/feature_contract.c` and
 `tests/depth_pipeline_contract.c` check the selection chain and the gate.
 
 drawIndirectFirstInstance and depthClamp are likewise enabled when the device

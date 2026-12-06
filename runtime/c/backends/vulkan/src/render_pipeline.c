@@ -114,7 +114,7 @@ static doe_vk_status blend_states(const doe_vk_context *context, const color_tar
 }
 
 static doe_vk_status validate_pipeline(doe_vk_context *context,
-    const doe_vk_render_pipeline_desc *desc, const color_targets *targets) {
+    const doe_vk_render_pipeline_desc *desc, const color_targets *targets, bool wgsl_vertex) {
     if (desc == NULL || !doe_vk_shader_valid(&desc->vertex) ||
         (!fragment_absent(desc) && !doe_vk_shader_valid(&desc->fragment)) ||
         desc->topology < DOE_VK_POINTS || desc->topology > DOE_VK_TRIANGLE_STRIP ||
@@ -124,9 +124,8 @@ static doe_vk_status validate_pipeline(doe_vk_context *context,
         (desc->vertex_buffer_count != 0 && desc->vertex_buffers == NULL) ||
         (desc->attribute_count != 0 && desc->attributes == NULL)) return DOE_VK_INVALID_ARGUMENT;
     if (!(context->caps.queue_flags & VK_QUEUE_GRAPHICS_BIT)) return DOE_VK_UNSUPPORTED;
-    /* Without maintenance5 an unwritten PointSize is undefined; never patch
-     * shaders to supply it. */
-    if (desc->topology == DOE_VK_POINTS && !context->caps.maintenance5) return DOE_VK_UNSUPPORTED;
+    if (desc->topology == DOE_VK_POINTS && !wgsl_vertex && !context->caps.maintenance5)
+        return DOE_VK_UNSUPPORTED;
     if (desc->unclipped_depth && !context->caps.depth_clamp) return DOE_VK_UNSUPPORTED;
     if (!isfinite(desc->depth_bias_slope_scale) || !isfinite(desc->depth_bias_clamp)) return DOE_VK_INVALID_ARGUMENT;
     if (desc->depth_bias_clamp != 0 && !context->caps.depth_bias_clamp) return DOE_VK_UNSUPPORTED;
@@ -186,12 +185,18 @@ doe_vk_status doe_vk_render_pipeline_create(doe_vk_context *context,
 
 doe_vk_status doe_vk_render_pipeline_create_blob(doe_vk_context *context,
     const doe_vk_render_pipeline_desc *desc, doe_vk_pipeline_blob *blob, doe_vk_pipeline **out, doe_vk_error *error) {
+    return doe_vk_render_pipeline_create_with_vertex_source(context,desc,false,blob,out,error);
+}
+
+doe_vk_status doe_vk_render_pipeline_create_with_vertex_source(doe_vk_context *context,
+    const doe_vk_render_pipeline_desc *desc, bool wgsl_vertex, doe_vk_pipeline_blob *blob,
+    doe_vk_pipeline **out, doe_vk_error *error) {
     if (blob) { blob->produced = NULL; blob->produced_size = 0; }
     if (context == NULL || out == NULL) return doe_vk_fail(DOE_VK_INVALID_ARGUMENT, "graphics descriptor", error);
     if (context->lost) return doe_vk_fail(DOE_VK_DEVICE_LOST, "graphics context", error);
     color_targets targets;
     doe_vk_status status = desc != NULL ? normalize_targets(desc, &targets) : DOE_VK_INVALID_ARGUMENT;
-    if (status == DOE_VK_OK) status = validate_pipeline(context, desc, &targets);
+    if (status == DOE_VK_OK) status = validate_pipeline(context, desc, &targets, wgsl_vertex);
     VkPipelineColorBlendAttachmentState attachments[DOE_VK_MAX_COLOR_ATTACHMENTS];
     if (status == DOE_VK_OK) status = blend_states(context, &targets, attachments);
     if (status != DOE_VK_OK) return doe_vk_fail(status, "graphics admission", error);
@@ -229,7 +234,15 @@ doe_vk_status doe_vk_render_pipeline_create_blob(doe_vk_context *context,
      * this pipeline pass is also compatible with the recorder's resolve pass. */
     status = doe_vk_render_pass_create(context, &layout, NULL, NULL, &pipeline->render_pass, error);
     if (status != DOE_VK_OK) goto failed;
-    status = doe_vk_shader_module(context, &desc->vertex, &vertex, error);
+    doe_vk_shader vertex_code=desc->vertex;
+    uint32_t *point_words=NULL;
+    if (wgsl_vertex && desc->topology == DOE_VK_POINTS && !context->caps.maintenance5) {
+        status=doe_vk_point_shader(&desc->vertex,&point_words,&vertex_code.word_count);
+        if (status!=DOE_VK_OK) goto failed;
+        vertex_code.words=point_words;
+    }
+    status = doe_vk_shader_module(context, &vertex_code, &vertex, error);
+    free(point_words);
     if (status != DOE_VK_OK) goto failed;
     if (has_fragment) {
         status = doe_vk_shader_module(context, &desc->fragment, &fragment, error);
