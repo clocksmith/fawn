@@ -48,7 +48,7 @@ static void upload(VkCommandBuffer command, VkBuffer buffer, VkImage image, uint
 static VkResult create_buffer(VkDevice device, const VkBufferCreateInfo *info,
     const VkAllocationCallbacks *allocator, VkBuffer *out) {
     (void)device; (void)allocator;
-    assert(info->size == 8); /* one BC1 block */
+    assert(info->size == 8); /* One BC1 block or two RGBA8 texels. */
     *out = 31;
     ++buffers_created;
     return 0;
@@ -89,6 +89,39 @@ static doe_vk_commands *recording(doe_vk_context *context) {
     *commands = (doe_vk_commands){.context = context, .state = DOE_VK_RECORDING, .uses_active = true};
     return commands;
 }
+static void mixed_image_types(doe_vk_context *context)
+{
+    uint8_t line_initialized[] = {1}, volume_initialized[] = {1};
+    doe_vk_texture line = texture(context, 4, 1, line_initialized);
+    line.desc.format = DOE_VK_FORMAT_RGBA8_UNORM;
+    line.desc.dimension = DOE_VK_TEXTURE_1D;
+    line.desc.height = 1;
+    line.texel_bytes = 4;
+    doe_vk_texture volume = line;
+    volume.desc.dimension = DOE_VK_TEXTURE_3D;
+    volume.desc.height = 2;
+    volume.desc.depth_or_layers = 4;
+    volume.initialized = volume_initialized;
+    doe_vk_texture_region from = {.origin = {1, 0, 0}, .extent = {2, 1, 1}};
+    doe_vk_texture_region to = {.origin = {2, 1, 3}, .extent = {2, 1, 1}};
+    unsigned reads_before = reads, uploads_before = uploads, copies_before = image_copies;
+    doe_vk_commands *commands = recording(context);
+    assert(!context->caps.maintenance5);
+    assert(doe_vk_commands_copy_texture(commands, &line, from, &volume, to) == DOE_VK_OK);
+    assert(reads == reads_before + 1 && uploads == uploads_before + 1 && image_copies == copies_before);
+    assert(last_read.imageOffset.x == 1 && last_read.imageOffset.z == 0);
+    assert(last_upload.imageOffset.x == 2 && last_upload.imageOffset.z == 3);
+    assert(last_upload.imageSubresource.baseArrayLayer == 0 && last_upload.imageExtent.depth == 1);
+    assert(doe_vk_commands_release(commands) == DOE_VK_OK);
+    context->caps.maintenance5 = true;
+    commands = recording(context);
+    assert(doe_vk_commands_copy_texture(commands, &volume, to, &line, from) == DOE_VK_OK);
+    assert(image_copies == copies_before + 1 && reads == reads_before + 1);
+    assert(last_copy.srcOffset.z == 3 && last_copy.dstOffset.z == 0 && last_copy.extent.depth == 1);
+    assert(doe_vk_commands_release(commands) == DOE_VK_OK);
+    context->caps.maintenance5 = false;
+}
+
 int main(void) {
     doe_vk_context context = {.references = 1};
     context.transfer_granularity = (VkExtent3D){1, 1, 1};
@@ -159,6 +192,8 @@ int main(void) {
     assert(image_copies == 5);
     doe_vk_commands_release(commands);
     assert(buffers_destroyed == 3 && context.references == 1);
+    mixed_image_types(&context);
+    assert(buffers_destroyed == 4 && context.references == 1);
     puts("PASS block copy staging: edge-to-middle and middle-to-edge BC1 blocks stage through one block of device "
         "buffer with per-side clamped extents; equal clamped extents copy directly; an srgb pair copies, another format is rejected; "
         "disjoint mips of one texture copy in GENERAL layout and one subresource is rejected; host only");
