@@ -1,6 +1,6 @@
 // Produces Shader Model 6 HLSL. The native DXC toolchain owns final DXIL generation.
 import { entryMetadata, resolveWGSL } from './wgsl-resolve.js';
-import { emitStatements, textTypes } from './wgsl-text.js';
+import { emitStatements, stageOutput, textStructures, textTypes } from './wgsl-text.js';
 
 const HLSL_INPUTS = Object.freeze({
   position: 'SV_Position',
@@ -44,7 +44,7 @@ export function compileWGSLToHLSL(source, entryPoint = 'main', stage = 'compute'
     }
   }
   const { statements, helpers } = emitStatements(ir.body, {
-    returnValue: value => `return ${value};`,
+    returnValue: value => `return doe_pack_output(${value});`,
     length: (binding) => `doe_length_${slots.get(binding)}()`,
     load: (binding, index) => `doe_load_${slots.get(binding)}(${index})`,
     store: (binding, index, value) => `doe_store_${slots.get(binding)}(${index}, ${value});`,
@@ -58,13 +58,17 @@ export function compileWGSLToHLSL(source, entryPoint = 'main', stage = 'compute'
     const semantic = HLSL_INPUTS[builtin] ?? `TEXCOORD${location}`;
     return `${textTypes[type]} doe_${name} : ${semantic}`;
   });
-  const outputType = ir.output ? textTypes[ir.output.type] : 'void';
-  const semantic = ir.output ? (stage === 'vertex' ? ' : SV_Position' : ` : SV_Target${ir.output.location}`) : '';
+  const output = stageOutput(ir, ({ builtin, location }) => {
+    if (builtin === 'position') return ': SV_Position';
+    return stage === 'vertex' ? `: TEXCOORD${location}` : `: SV_Target${location}`;
+  });
   const hlsl = [
     ...declarations,
+    ...textStructures(ir),
+    ...output,
     ...helpers,
     ...(stage === 'compute' ? [`[numthreads(${ir.workgroupSize.join(', ')})]`] : []),
-    `${outputType} doe_main(${inputs.join(', ')})${semantic} {`,
+    `${ir.output ? 'DoeOutput' : 'void'} doe_main(${inputs.join(', ')}) {`,
     ...statements,
     '}',
     '',
