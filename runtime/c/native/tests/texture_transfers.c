@@ -169,12 +169,78 @@ static void aligned_transfers(state *s)
     wgpuTextureRelease(texture);
 }
 
+/* Copy between each pair of WebGPU dimensions. Array layers and volume Z
+ * slices carry independent origins, including a copy spanning two planes. */
+static void mixed_dimension_copies(state *s)
+{
+    const WGPUTextureDimension dims[] = {WGPUTextureDimension_1D, WGPUTextureDimension_2D, WGPUTextureDimension_3D};
+    const WGPUExtent3D sizes[] = {{4, 1, 1}, {4, 3, 4}, {4, 3, 4}};
+    for (size_t src = 0; src < 3; ++src) for (size_t dst = 0; dst < 3; ++dst) {
+        if (src == dst) continue;
+        WGPUTextureDescriptor desc = WGPU_TEXTURE_DESCRIPTOR_INIT;
+        desc.format = WGPUTextureFormat_RGBA8Unorm;
+        desc.usage = WGPUTextureUsage_CopySrc | WGPUTextureUsage_CopyDst;
+        desc.dimension = dims[src];
+        desc.size = sizes[src];
+        WGPUTexture a = wgpuDeviceCreateTexture(s->device, &desc);
+        desc.dimension = dims[dst];
+        desc.size = sizes[dst];
+        WGPUTexture b = wgpuDeviceCreateTexture(s->device, &desc);
+        assert(a && b);
+        uint32_t input[48];
+        for (uint32_t i = 0; i < 48; ++i) input[i] = 0x12340000u + i + 1;
+        WGPUTexelCopyTextureInfo from = {.texture = a}, to = {.texture = b};
+        WGPUTexelCopyBufferLayout layout = {.bytesPerRow = 16, .rowsPerImage = sizes[src].height};
+        wgpuQueueWriteTexture(s->queue, &from, input, sizeof(input), &layout, &sizes[src]);
+        from.origin = (WGPUOrigin3D){1, src ? 1u : 0u, src ? 2u : 0u};
+        to.origin = (WGPUOrigin3D){0, 0, dst ? 1u : 0u};
+        WGPUExtent3D extent = {3, src && dst ? 2u : 1u, src && dst ? 2u : 1u};
+        const uint32_t stride = 64, plane = stride * sizes[dst].height;
+        size_t bytes = plane * sizeof(uint32_t) * sizes[dst].depthOrArrayLayers;
+        WGPUBuffer readback = buffer(s, bytes, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
+        WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
+        /* A one-dimensional endpoint still has height and depth one. */
+        if (src == 0 || dst == 0) {
+            WGPUExtent3D too_tall = extent;
+            too_tall.height = 2;
+            WGPUCommandEncoder invalid = wgpuDeviceCreateCommandEncoder(s->device, NULL);
+            wgpuDevicePushErrorScope(s->device, WGPUErrorFilter_Validation);
+            wgpuCommandEncoderCopyTextureToTexture(invalid, &from, &to, &too_tall);
+            finish_invalid(invalid);
+            expect_validation(s);
+            wgpuCommandEncoderRelease(invalid);
+        }
+        wgpuCommandEncoderCopyTextureToTexture(encoder, &from, &to, &extent);
+        WGPUTexelCopyTextureInfo whole = {.texture = b};
+        WGPUTexelCopyBufferInfo result = {.buffer = readback, .layout = {.bytesPerRow = 256, .rowsPerImage = sizes[dst].height}};
+        wgpuCommandEncoderCopyTextureToBuffer(encoder, &whole, &result, &sizes[dst]);
+        wgpuTextureRelease(a);
+        wgpuTextureRelease(b);
+        submit(s, encoder);
+        const uint32_t *data = map(s, readback, bytes);
+        for (uint32_t z = 0; z < sizes[dst].depthOrArrayLayers; ++z)
+            for (uint32_t y = 0; y < sizes[dst].height; ++y)
+                for (uint32_t x = 0; x < stride; ++x) {
+                    uint32_t expected = 0;
+                    if (z >= to.origin.z && z - to.origin.z < extent.depthOrArrayLayers &&
+                        y < extent.height && x < extent.width) {
+                        uint32_t source_z = z - to.origin.z + from.origin.z;
+                        expected = input[(source_z * sizes[src].height + y + from.origin.y) * 4 + x + from.origin.x];
+                    }
+                    assert(data[z * plane + y * stride + x] == expected);
+                }
+        wgpuBufferUnmap(readback);
+        wgpuBufferRelease(readback);
+    }
+}
+
 int main(void)
 {
     state s = {0};
     consumer_init(&s);
     empty_copy_lifetimes(&s);
     empty_buffer_texture_lifetimes(&s);
+    mixed_dimension_copies(&s);
     aligned_transfers(&s);
     WGPUTexture source = image(&s), destination = image(&s);
     WGPUTextureView view = wgpuTextureCreateView(source,NULL);
@@ -247,5 +313,5 @@ int main(void)
     wgpuBufferRelease(first);
     wgpuBufferRelease(second);
     consumer_finish(&s);
-    printf("PASS public texture transfers: zero publication, odd queue layouts, partial GPU buffer/texture/blit copies, preserved padding, aligned placed-footprint and staged two-layer layouts, immutable view/sampler and early releases %s\n",adapter_class_scope());
+    printf("PASS public texture transfers: zero publication, odd queue layouts, partial GPU buffer/texture/blit copies, all six cross-dimension copies, preserved padding, aligned placed-footprint and staged two-layer layouts, immutable view/sampler and early releases %s\n",adapter_class_scope());
 }

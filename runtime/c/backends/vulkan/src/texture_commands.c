@@ -293,7 +293,6 @@ doe_vk_status doe_vk_commands_copy_texture(doe_vk_commands *commands,
         destination->context != commands->context || !(source->desc.usage & DOE_VK_TEXTURE_COPY_SRC) ||
         !(destination->desc.usage & DOE_VK_TEXTURE_COPY_DST) ||
         !copy_formats_compatible(source->desc.format, destination->desc.format) ||
-        source->desc.dimension != destination->desc.dimension ||
         memcmp(source_region.extent, destination_region.extent, sizeof(source_region.extent)) != 0 ||
         doe_vk_samples(source->desc.sample_count) != doe_vk_samples(destination->desc.sample_count))
         return doe_vk_poison(commands, DOE_VK_INVALID_ARGUMENT);
@@ -326,16 +325,24 @@ doe_vk_status doe_vk_commands_copy_texture(doe_vk_commands *commands,
     status = doe_vk_texture_transfer_region(commands->context, source, source_region);
     if (status == DOE_VK_OK) status = doe_vk_texture_transfer_region(commands->context, destination, destination_region);
     if (status != DOE_VK_OK) return doe_vk_poison(commands, status);
-    /* Clamped block extents that differ (one side at its edge, the other not)
-     * have no valid VkImageCopy region; such copies go through a staging buffer. */
-    const bool staged = memcmp(source_region.extent, destination_region.extent, sizeof(source_region.extent)) != 0;
+    /* Vulkan 1.2 copies directly between 2D arrays and 3D volumes. Other
+     * mixed image types require maintenance5 for direct copies. Unequal
+     * block-clamped edges also need a device-local staging buffer. */
+    const bool mixed_1d = source->desc.dimension != destination->desc.dimension &&
+        (source->desc.dimension == DOE_VK_TEXTURE_1D || destination->desc.dimension == DOE_VK_TEXTURE_1D);
+    const bool staged = (mixed_1d && !commands->context->caps.maintenance5) ||
+        memcmp(source_region.extent, destination_region.extent, sizeof(source_region.extent)) != 0;
     doe_vk_buffer *staging = NULL;
     const uint32_t block_width = doe_vk_format_block_extent(source->desc.format, 0);
     const uint32_t block_height = doe_vk_format_block_extent(source->desc.format, 1);
     const uint64_t columns = ((uint64_t)source_region.extent[0] + block_width - 1) / block_width;
     const uint64_t rows = ((uint64_t)source_region.extent[1] + block_height - 1) / block_height;
     if (staged) {
-        status = doe_vk_buffer_create(commands->context, columns * rows * source_region.extent[2] * source->texel_bytes,
+        const uint64_t row_bytes = columns * source->texel_bytes;
+        uint64_t bytes;
+        if (!doe_copy_footprint(row_bytes, rows, rows, row_bytes, source_region.extent[2], &bytes))
+            return doe_vk_poison(commands, DOE_VK_OUT_OF_MEMORY);
+        status = doe_vk_buffer_create(commands->context, bytes,
             DOE_VK_BUFFER_COPY_SRC | DOE_VK_BUFFER_COPY_DST, DOE_VK_MEMORY_DEVICE, &staging, NULL);
         if (status == DOE_VK_OK) status = doe_vk_use_buffer(commands, staging);
         doe_vk_buffer_release(staging); /* The command owner retains its use. */
@@ -348,15 +355,16 @@ doe_vk_status doe_vk_commands_copy_texture(doe_vk_commands *commands,
     if (status == DOE_VK_OK) status = initialize_region(source_use, source_region, source_aspects, false);
     if (status == DOE_VK_OK) status = initialize_region(destination_use, destination_region, destination_aspects, true);
     if (status != DOE_VK_OK) return doe_vk_poison(commands, status);
-    bool volume = source->desc.dimension == DOE_VK_TEXTURE_3D;
+    const bool source_volume = source->desc.dimension == DOE_VK_TEXTURE_3D;
+    const bool destination_volume = destination->desc.dimension == DOE_VK_TEXTURE_3D;
     const VkImageSubresourceLayers from = { source_aspects, source_region.mip,
-        volume ? 0 : source_region.origin[2], volume ? 1 : source_region.extent[2] };
+        source_volume ? 0 : source_region.origin[2], source_volume ? 1 : source_region.extent[2] };
     const VkImageSubresourceLayers to = { destination_aspects, destination_region.mip,
-        volume ? 0 : destination_region.origin[2], volume ? 1 : destination_region.extent[2] };
+        destination_volume ? 0 : destination_region.origin[2], destination_volume ? 1 : destination_region.extent[2] };
     const VkOffset3D from_offset = { (int32_t)source_region.origin[0], (int32_t)source_region.origin[1],
-        volume ? (int32_t)source_region.origin[2] : 0 };
+        source_volume ? (int32_t)source_region.origin[2] : 0 };
     const VkOffset3D to_offset = { (int32_t)destination_region.origin[0], (int32_t)destination_region.origin[1],
-        volume ? (int32_t)destination_region.origin[2] : 0 };
+        destination_volume ? (int32_t)destination_region.origin[2] : 0 };
     /* Layouts track the whole image, so a texture that is both sides of the
      * copy uses GENERAL, which Vulkan admits for source and destination. */
     const uint32_t source_layout = same ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
@@ -367,7 +375,7 @@ doe_vk_status doe_vk_commands_copy_texture(doe_vk_commands *commands,
     if (!staged) {
         const VkImageCopy copy = { .srcSubresource = from, .srcOffset = from_offset, .dstSubresource = to,
             .dstOffset = to_offset,
-            .extent = { source_region.extent[0], source_region.extent[1], volume ? source_region.extent[2] : 1 } };
+            .extent = { source_region.extent[0], source_region.extent[1], (source_volume || destination_volume) ? source_region.extent[2] : 1 } };
         commands->context->vk.vkCmdCopyImage(commands->command, source->image,
             source_layout, destination->image, destination_layout, 1, &copy);
         return DOE_VK_OK;
@@ -375,11 +383,11 @@ doe_vk_status doe_vk_commands_copy_texture(doe_vk_commands *commands,
     /* Both sides cover the same whole blocks; tight block rows in the buffer. */
     const VkBufferImageCopy out = { .bufferOffset = 0, .bufferRowLength = (uint32_t)(columns * block_width),
         .bufferImageHeight = (uint32_t)(rows * block_height), .imageSubresource = from, .imageOffset = from_offset,
-        .imageExtent = { source_region.extent[0], source_region.extent[1], volume ? source_region.extent[2] : 1 } };
+        .imageExtent = { source_region.extent[0], source_region.extent[1], source_volume ? source_region.extent[2] : 1 } };
     const VkBufferImageCopy in = { .bufferOffset = 0, .bufferRowLength = (uint32_t)(columns * block_width),
         .bufferImageHeight = (uint32_t)(rows * block_height), .imageSubresource = to, .imageOffset = to_offset,
         .imageExtent = { destination_region.extent[0], destination_region.extent[1],
-            volume ? destination_region.extent[2] : 1 } };
+            destination_volume ? destination_region.extent[2] : 1 } };
     commands->context->vk.vkCmdCopyImageToBuffer(commands->command, source->image,
         source_layout, staging->buffer, 1, &out);
     doe_vk_barrier(commands);

@@ -152,7 +152,6 @@ doe_resource_status doe_resource_texture_blit_validate(const void *device,
     if (!(source->desc.usage & WGPUTextureUsage_CopySrc) ||
         !(destination->desc.usage & WGPUTextureUsage_CopyDst)) return DOE_RESOURCE_USAGE;
     if (!resource_format_compatible(source->desc.format, destination->desc.format) ||
-        source->desc.dimension != destination->desc.dimension ||
         source->desc.samples != destination->desc.samples) return DOE_RESOURCE_LAYOUT;
     doe_resource_texture_blit result = *copy;
     doe_resource_image_copy *endpoints[2] = {&result.source, &result.destination};
