@@ -74,7 +74,13 @@
       "result": {
         "f32": "8a9e73aaa0e1b6f8a8d86708e0dc0350b0244d9fc2544bd13093b173c0cb45da",
         "u32": "90d3384c5b1a61e1b9199f4611379a5c431fb8f5bbe05d071c4cff99e116591c",
-        "i32": "ba75ae43c995d26ac4283ea1a6e7d4c0d0702655045504cf94dfbd497c64742f"
+        "i32": "ba75ae43c995d26ac4283ea1a6e7d4c0d0702655045504cf94dfbd497c64742f",
+        "control": {
+          "provider": "doe-c",
+          "host": "node",
+          "backend": "vulkan-software",
+          "sameBytes": true
+        }
       }
     },
     {
@@ -102,7 +108,13 @@
       ],
       "result": {
         "bytes": 1024,
-        "sha256": "0378230c18cbeec73ae915c3511e192302cd2b7977c8d7ecf32d3acb44850195"
+        "sha256": "0378230c18cbeec73ae915c3511e192302cd2b7977c8d7ecf32d3acb44850195",
+        "control": {
+          "provider": "doe-c",
+          "host": "node",
+          "backend": "vulkan-software",
+          "sameBytes": true
+        }
       }
     },
     {
@@ -186,7 +198,7 @@
         "offline-compiler"
       ],
       "outcome": "diagnostic",
-      "scope": "Five shader and entry combinations validated as Apple AIR, direct SPIR-V and HLSL via glslang plus Vulkan SPIR-V validation. Native DXC/DXIL and D3D12 execution have separate open gates.",
+      "scope": "Five shader and entry combinations validated as Apple AIR, direct SPIR-V and HLSL via glslang plus Vulkan SPIR-V validation. The WARP observation covers native DXC finalization and D3D12 execution for three compute kernels. A later fixture also checked nested loops with break and continue in the Metal compiler and SPIR-V validator.",
       "files": [
         "runtime/js/wgsl.test.js",
         "runtime/js/wgsl-hlsl.js",
@@ -197,7 +209,9 @@
         "wgsl-spec/definition#attribute-compute",
         "wgsl-spec/definition#global-invocation-id",
         "wgsl-spec/section#workgroup-size-attr",
-        "wgsl-spec/section#buffer-binding-determines-runtime-sized-array-element-count"
+        "wgsl-spec/section#buffer-binding-determines-runtime-sized-array-element-count",
+        "wgsl-spec/section#break-statement",
+        "wgsl-spec/section#continue-statement"
       ],
       "result": {
         "shaderEntries": 5,
@@ -362,6 +376,252 @@
         "warnings": 0,
         "skips": 0,
         "failures": 0
+      }
+    },
+    {
+      "id": "swiftshader-color-render-pass",
+      "tuples": [
+        "bun/macos-arm64/vulkan-software",
+        "deno/macos-arm64/vulkan-software",
+        "node/macos-arm64/vulkan-software"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "Five single-color rgba8unorm render passes across two submissions using texture and view attachments. Cases include zero-initialized load, snapshotted clear, cross-submit load/store, zero readback after discard and a second clear. Early destruction followed submit. The same public fixture and software adapter were exercised through the Doe C control.",
+      "files": [
+        "runtime/js/render-parity.js",
+        "runtime/js/render-device.js",
+        "runtime/js/vulkan-render-abi.c",
+        "runtime/js/texture-device.test.js",
+        "runtime/js/node-vulkan-render-abi.h"
+      ],
+      "entries": [
+        "w3c-webidl/GPUCommandEncoder.beginRenderPass(descriptor)",
+        "w3c-webidl/GPURenderPassEncoder.end()",
+        "w3c-webidl/GPURenderPassDescriptor.colorAttachments",
+        "w3c-webidl/GPURenderPassColorAttachment.view",
+        "w3c-webidl/GPURenderPassColorAttachment.loadOp",
+        "w3c-webidl/GPURenderPassColorAttachment.storeOp",
+        "w3c-webidl/GPURenderPassColorAttachment.clearValue",
+        "w3c-webidl/GPULoadOp=clear",
+        "w3c-webidl/GPULoadOp=load",
+        "w3c-webidl/GPUStoreOp=store",
+        "w3c-webidl/GPUStoreOp=discard",
+        "w3c-webidl/GPUTextureUsage.RENDER_ATTACHMENT"
+      ],
+      "result": {
+        "format": "rgba8unorm",
+        "width": 7,
+        "height": 3,
+        "renderPasses": 5,
+        "bytes": 3840,
+        "sha256": "ca68aed6d39efab96c7c5571eccd6cf017abd1bc8f4e2e3200984b754417ca7d",
+        "vendorId": 6880,
+        "deviceId": 49374,
+        "driverVersion": 20971520,
+        "control": {
+          "provider": "doe-c",
+          "host": "node",
+          "backend": "vulkan-software",
+          "librarySha256": "902bc33ad2b9a922c3f07fc0f1d90730f1e3863da2f1010209e13099f05c17db",
+          "sameBytes": true
+        }
+      }
+    },
+    {
+      "id": "windows-warp-buffer-compute",
+      "tuples": [
+        "bun/windows-x64/d3d12-warp"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "Windows 2022 CI built the native ABI with the SDK and finalized HLSL using DXC. Six WARP buffer frames totaling 1536 bytes and the three scalar storage compute kernels passed.",
+      "files": [
+        ".github/workflows/doe-js-core.yml",
+        "runtime/js/d3d12-parity.js",
+        "runtime/js/compute-parity.js"
+      ],
+      "entries": [
+        "w3c-webidl/GPUDevice.createBuffer(descriptor)",
+        "w3c-webidl/GPUDevice.createCommandEncoder(descriptor?)",
+        "w3c-webidl/GPUCommandEncoder.copyBufferToBuffer(source,sourceOffset,destination,destinationOffset,size?)",
+        "w3c-webidl/GPUCommandEncoder.finish(descriptor?)",
+        "w3c-webidl/GPUQueue.submit(commandBuffers)",
+        "w3c-webidl/GPUQueue.writeBuffer(buffer,bufferOffset,data,dataOffset?,size?)",
+        "w3c-webidl/GPUBuffer.mapAsync(mode,offset?,size?)",
+        "w3c-webidl/GPUBuffer.getMappedRange(offset?,size?)",
+        "w3c-webidl/GPUBuffer.unmap()",
+        "w3c-webidl/GPUBuffer.destroy()",
+        "w3c-webidl/GPUDevice.createShaderModule(descriptor)",
+        "w3c-webidl/GPUDevice.createComputePipeline(descriptor)",
+        "w3c-webidl/GPUDevice.createBindGroup(descriptor)",
+        "w3c-webidl/GPUPipelineBase.getBindGroupLayout(index)",
+        "w3c-webidl/GPUCommandEncoder.beginComputePass(descriptor?)",
+        "w3c-webidl/GPUBindingCommandsMixin.setBindGroup(index,bindGroup,dynamicOffsets?)",
+        "w3c-webidl/GPUComputePassEncoder.setPipeline(pipeline)",
+        "w3c-webidl/GPUComputePassEncoder.dispatchWorkgroups(workgroupCountX,workgroupCountY?,workgroupCountZ?)",
+        "w3c-webidl/GPUComputePassEncoder.end()",
+        "w3c-webidl/GPUQueue.onSubmittedWorkDone()",
+        "wgsl-spec/definition#attribute-compute",
+        "wgsl-spec/definition#global-invocation-id",
+        "wgsl-spec/section#workgroup-size-attr",
+        "wgsl-spec/section#buffer-binding-determines-runtime-sized-array-element-count"
+      ],
+      "result": {
+        "revision": "ca4a5b171619c4bef9977ab3b9308d3913fb9d48",
+        "job": "https://github.com/clocksmith/fawn/actions/runs/47607968886/job/145950832576",
+        "conclusion": "success",
+        "bufferBytes": 1536,
+        "computeDigests": {
+          "f32": "8a9e73aaa0e1b6f8a8d86708e0dc0350b0244d9fc2544bd13093b173c0cb45da",
+          "u32": "90d3384c5b1a61e1b9199f4611379a5c431fb8f5bbe05d071c4cff99e116591c",
+          "i32": "ba75ae43c995d26ac4283ea1a6e7d4c0d0702655045504cf94dfbd497c64742f"
+        }
+      }
+    },
+    {
+      "id": "linux-lavapipe-operations",
+      "tuples": [
+        "bun/linux-x64/vulkan-software"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "Ubuntu 24.04 CI selected the Mesa software Vulkan ICD and ran compute parity, texture transfers, queue ordering and policy fixtures.",
+      "files": [
+        ".github/workflows/doe-js-core.yml",
+        "runtime/js/compute-parity.js",
+        "runtime/js/texture-parity.js",
+        "runtime/js/vulkan-order.js",
+        "runtime/js/policy-parity.js"
+      ],
+      "entries": [
+        "w3c-webidl/GPUDevice.createBuffer(descriptor)",
+        "w3c-webidl/GPUDevice.createCommandEncoder(descriptor?)",
+        "w3c-webidl/GPUCommandEncoder.copyBufferToBuffer(source,sourceOffset,destination,destinationOffset,size?)",
+        "w3c-webidl/GPUCommandEncoder.finish(descriptor?)",
+        "w3c-webidl/GPUQueue.submit(commandBuffers)",
+        "w3c-webidl/GPUQueue.writeBuffer(buffer,bufferOffset,data,dataOffset?,size?)",
+        "w3c-webidl/GPUBuffer.mapAsync(mode,offset?,size?)",
+        "w3c-webidl/GPUBuffer.getMappedRange(offset?,size?)",
+        "w3c-webidl/GPUBuffer.unmap()",
+        "w3c-webidl/GPUBuffer.destroy()",
+        "w3c-webidl/GPUDevice.createShaderModule(descriptor)",
+        "w3c-webidl/GPUDevice.createComputePipeline(descriptor)",
+        "w3c-webidl/GPUDevice.createBindGroup(descriptor)",
+        "w3c-webidl/GPUPipelineBase.getBindGroupLayout(index)",
+        "w3c-webidl/GPUCommandEncoder.beginComputePass(descriptor?)",
+        "w3c-webidl/GPUBindingCommandsMixin.setBindGroup(index,bindGroup,dynamicOffsets?)",
+        "w3c-webidl/GPUComputePassEncoder.setPipeline(pipeline)",
+        "w3c-webidl/GPUComputePassEncoder.dispatchWorkgroups(workgroupCountX,workgroupCountY?,workgroupCountZ?)",
+        "w3c-webidl/GPUComputePassEncoder.end()",
+        "w3c-webidl/GPUQueue.onSubmittedWorkDone()",
+        "wgsl-spec/definition#attribute-compute",
+        "wgsl-spec/definition#global-invocation-id",
+        "wgsl-spec/section#workgroup-size-attr",
+        "wgsl-spec/section#buffer-binding-determines-runtime-sized-array-element-count",
+        "w3c-webidl/GPUDevice.createTexture(descriptor)",
+        "w3c-webidl/GPUTexture.createView(descriptor?)",
+        "w3c-webidl/GPUDevice.createSampler(descriptor?)",
+        "w3c-webidl/GPUQueue.writeTexture(destination,data,dataLayout,size)",
+        "w3c-webidl/GPUCommandEncoder.copyBufferToTexture(source,destination,copySize)",
+        "w3c-webidl/GPUCommandEncoder.copyTextureToBuffer(source,destination,copySize)",
+        "w3c-webidl/GPUTexture.destroy()",
+        "w3c-webidl/GPUDevice.pushErrorScope(filter)",
+        "w3c-webidl/GPUDevice.popErrorScope()"
+      ],
+      "result": {
+        "revision": "ca4a5b171619c4bef9977ab3b9308d3913fb9d48",
+        "job": "https://github.com/clocksmith/fawn/actions/runs/47607968886/job/145950832326",
+        "conclusion": "success"
+      }
+    },
+    {
+      "id": "macos-node-hosted-c-readback",
+      "tuples": [
+        "native-c/macos-arm64/vulkan-software"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "The unchanged C readback-placement fixture linked against 24 WebGPU functions and executed through a Node-hosted JavaScript Vulkan provider on SwiftShader. It exercised mapping, zero initialization, submission, wait and early release.",
+      "files": [
+        "runtime/js/tests/c-consumer/run.sh",
+        "runtime/c/native/tests/readback_placement.c",
+        "runtime/js/BUFFER_COVERAGE.md"
+      ],
+      "entries": [
+        "c-header-functions/wgpuAdapterGetInfo",
+        "c-header-functions/wgpuAdapterInfoFreeMembers",
+        "c-header-functions/wgpuAdapterRelease",
+        "c-header-functions/wgpuAdapterRequestDevice",
+        "c-header-functions/wgpuBufferGetConstMappedRange",
+        "c-header-functions/wgpuBufferGetMappedRange",
+        "c-header-functions/wgpuBufferMapAsync",
+        "c-header-functions/wgpuBufferRelease",
+        "c-header-functions/wgpuBufferUnmap",
+        "c-header-functions/wgpuCommandBufferRelease",
+        "c-header-functions/wgpuCommandEncoderCopyBufferToBuffer",
+        "c-header-functions/wgpuCommandEncoderFinish",
+        "c-header-functions/wgpuCommandEncoderRelease",
+        "c-header-functions/wgpuCreateInstance",
+        "c-header-functions/wgpuDeviceCreateBuffer",
+        "c-header-functions/wgpuDeviceCreateCommandEncoder",
+        "c-header-functions/wgpuDeviceGetQueue",
+        "c-header-functions/wgpuDeviceRelease",
+        "c-header-functions/wgpuInstanceRelease",
+        "c-header-functions/wgpuInstanceRequestAdapter",
+        "c-header-functions/wgpuInstanceWaitAny",
+        "c-header-functions/wgpuQueueRelease",
+        "c-header-functions/wgpuQueueSubmit",
+        "c-header-functions/wgpuQueueWriteBuffer"
+      ],
+      "result": {
+        "transport": "in-process diagnostic bridge to Node",
+        "mappedRanges": 4,
+        "nativeSubmits": 1,
+        "headerSha256": "0314dc40d4641dfe9638ae82071926c0a4136a4bf525c54098b58be345e9b4ed"
+      }
+    },
+    {
+      "id": "macos-swiftshader-compute-dot-products",
+      "tuples": [
+        "node/macos-arm64/vulkan-software",
+        "bun/macos-arm64/vulkan-software",
+        "deno/macos-arm64/vulkan-software"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "Two four-component dot products used a typed WGSL while loop on all three JS hosts. Node also exercised the independent HLSL-to-glslang path on the same software adapter.",
+      "files": [
+        "runtime/js/tests/wgsl-dot-product.js",
+        "runtime/js/tests/hlsl-vulkan.js",
+        "runtime/js/wgsl.test.js"
+      ],
+      "entries": [
+        "wgsl-spec/section#while-statement"
+      ],
+      "result": {
+        "results": [
+          21,
+          6
+        ],
+        "sha256": "7fd8855eee0667739343a331a46af7955d0b406fd955c41fa407d8e8c9a367b2",
+        "hlslHost": "node"
+      }
+    },
+    {
+      "id": "installed-electron-main-compute",
+      "tuples": [
+        "electron-main/linux-x64/vulkan-software"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "An installed Electron 43.4.0 main process executed three compute passes through the explicit JavaScript Vulkan provider and mapped all 29 output words each time on Mesa lavapipe.",
+      "files": [
+        "runtime/js/tests/electron-main.cjs",
+        "runtime/js/tests/installed-compute.mjs",
+        ".github/workflows/doe-js-core.yml"
+      ],
+      "entries": [
+        "w3c-webidl/GPUDevice.createComputePipeline(descriptor)"
+      ],
+      "result": {
+        "revision": "f6b908ac6ba6ef5c8a974e842894fa6aea64c831",
+        "job": "https://github.com/clocksmith/fawn/actions/runs/47608487632/job/145952515445",
+        "wordsChecked": 87
       }
     }
   ],

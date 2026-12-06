@@ -66,7 +66,9 @@ JavaScript owns device selection, allocations, compute layouts, descriptors,
 barriers, command submission and fence completion. The C ABI translates
 individual Vulkan calls and structs. The compute driver emits SPIR-V through
 the independent WGSL subset compiler. It supports whole storage buffer
-bindings, transfer and compute commands on one queue. Render passes, device-local buffer staging and additional queues remain open.
+bindings and ordered transfer and compute commands on one queue. Node, Bun and Deno
+can also record single-color render passes on graphics-capable Vulkan queues.
+[Render-pass readback and C control](acceptance/README.md)
 
 With a Vulkan SDK, its loader and an explicit software ICD available, build
 and exercise the native ABI from the Fawn root. The example uses Homebrew's
@@ -124,7 +126,8 @@ node runtime/js/vulkan-order.js software
 Node 22.20.0 and Bun 1.3.10 returned identical bytes for the three compute
 kernels, the 256-byte copy check and the chained sparse-group dispatch on
 the same SwiftShader software adapter. Each executable loaded its own
-transport. Physical Vulkan and Electron require their own runs.
+transport. Electron main also ran the installed compute fixture on Linux Mesa Vulkan.
+Physical Vulkan and Electron renderer qualification remain open.
 
 ## D3D12 compute
 
@@ -166,10 +169,11 @@ Bun/Metal and Bun, Deno or Node/Vulkan expose single-mip, single-layer `rgba8uno
 2D textures up to 4096 × 4096, same-format views and nearest clamp-to-edge
 samplers. The implemented operations are `createTexture`, `createView`,
 `createSampler`, `queue.writeTexture`, `copyBufferToTexture` and
-`copyTextureToBuffer`. Bindings for sampling, render targets, mip-chain
-generation and additional formats remain open. D3D12 textures remain open. Texture usage accepts copy source (1), copy destination (2) and
-texture binding (4); a native view and sampler can be created, but sampling
-has no qualified pipeline yet.
+`copyTextureToBuffer`. Texture usage accepts copy source (1), copy destination
+(2) and texture binding (4). Node, Bun and Deno Vulkan also accept render attachment
+(16) on graphics-capable queues. One `rgba8unorm` color attachment supports
+clear, load, store and discard. Sampling, draws, mip chains, additional
+formats and D3D12 textures remain open.
 
 The fixture uploads a three-by-two region into a five-by-three texture, sets the last pixel in the first row using a separate encoded copy, and reads all pixels
 into a sentinel-filled buffer. It compares all 1024 bytes, including zeroed

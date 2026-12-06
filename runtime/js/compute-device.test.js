@@ -107,3 +107,38 @@ nativeFailure.pushErrorScope('internal');
 await assert.rejects(nativeFailure.createComputePipelineAsync(desc), { name: 'GPUPipelineError', reason: 'internal' });
 assert.equal(await nativeFailure.popErrorScope(), null);
 nativeFailure.destroy();
+
+const configured = createBufferDevice(driver, createComputeSurface);
+const configuredModule = configured.createShaderModule({ code });
+const storage = { binding: 7, visibility: 4, buffer: { type: 'storage', minBindingSize: 8 } };
+const readOnly = { binding: 3, visibility: 4, buffer: { type: 'read-only-storage' } };
+const declared = configured.createBindGroupLayout({ entries: [storage, readOnly] });
+const equivalent = configured.createBindGroupLayout({ entries: [readOnly, storage] });
+const explicitPipeline = configured.createComputePipeline({
+  layout: configured.createPipelineLayout({ bindGroupLayouts: [declared] }), compute: { module: configuredModule },
+});
+storage.buffer.minBindingSize = 32;
+const inBuffer = configured.createBuffer({ size: 16, usage: 128 });
+const outBuffer = configured.createBuffer({ size: 16, usage: 128 });
+const configuredGroup = configured.createBindGroup({ layout: equivalent,
+  entries: [{ binding: 3, resource: { buffer: inBuffer } }, { binding: 7, resource: { buffer: outBuffer } }] });
+await expectValidation(configured, () => configured.createBindGroupLayout({ entries: [readOnly, readOnly] }), /duplicate/);
+await expectValidation(configured, () => configured.createComputePipeline({
+  layout: configured.createPipelineLayout({ bindGroupLayouts: [] }), compute: { module: configuredModule },
+}), /incompatible/);
+const unaligned = configured.createBuffer({ size: 19, usage: 128 });
+await expectValidation(configured, () => configured.createBindGroup({ layout: equivalent,
+  entries: [{ binding: 3, resource: { buffer: inBuffer } }, { binding: 7, resource: { buffer: unaligned } }] }),
+  /binding size/);
+const work = configured.createCommandEncoder();
+const dispatch = work.beginComputePass();
+dispatch.setPipeline(explicitPipeline);
+dispatch.setBindGroup(0, configuredGroup);
+dispatch.dispatchWorkgroups(1);
+dispatch.end();
+configured.queue.submit([work.finish()]);
+await new Promise(resolve => setImmediate(resolve));
+assert.equal(pending.length, 1);
+pending.shift()();
+await configured.queue.onSubmittedWorkDone();
+configured.destroy();

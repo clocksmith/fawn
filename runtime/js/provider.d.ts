@@ -28,7 +28,7 @@ interface ComputeEncoder extends CopyEncoder {
 }
 interface JSPipeline { label: string; getBindGroupLayout(index: number): object }
 interface PipelineDescriptor extends Label {
-  layout: 'auto';
+  layout: 'auto' | object;
   compute: { module: object; entryPoint?: string };
 }
 interface JSShaderModule {
@@ -53,6 +53,11 @@ export interface JSBufferDevice extends EventTarget {
 export interface JSComputeDevice extends JSBufferDevice {
   createCommandEncoder(descriptor?: Label): ComputeEncoder;
   createShaderModule(descriptor: Label & { code: string }): JSShaderModule;
+  createBindGroupLayout(descriptor: Label & { entries: Iterable<{
+    binding: number; visibility: number;
+    buffer: { type: 'storage' | 'read-only-storage'; hasDynamicOffset?: false; minBindingSize?: number };
+  }> }): object;
+  createPipelineLayout(descriptor: Label & { bindGroupLayouts: Iterable<object | null> }): object;
   createComputePipeline(descriptor: PipelineDescriptor): JSPipeline;
   createComputePipelineAsync(descriptor: PipelineDescriptor): Promise<JSPipeline>;
   createBindGroup(descriptor: Label & { layout: object; entries: Iterable<{ binding: number; resource: BufferBinding }> }): object;
@@ -85,6 +90,13 @@ export interface JSTextureComputeDevice extends JSComputeDevice {
     lodMinClamp?: 0; lodMaxClamp?: 32; maxAnisotropy?: 1;
   }): { label: string };
   createCommandEncoder(descriptor?: Label): ComputeEncoder & {
+    beginRenderPass?(descriptor: Label & {
+      colorAttachments: Iterable<{
+        view: JSColorTexture | { label: string };
+        loadOp: 'clear' | 'load'; storeOp: 'store' | 'discard';
+        clearValue?: readonly [number, number, number, number] | { r: number; g: number; b: number; a: number };
+      }>;
+    }): { label: string; pushDebugGroup(label: string): void; popDebugGroup(): void; insertDebugMarker(label: string): void; end(): void };
     copyBufferToTexture(src: JSImageLayout & { buffer: JSBuffer }, dst: JSTextureRegion, extent: JS2DExtent): void;
     copyTextureToBuffer(src: JSTextureRegion, dst: JSImageLayout & { buffer: JSBuffer }, extent: JS2DExtent): void;
   };

@@ -55,6 +55,15 @@ run('Node Vulkan enforces adapter selection and owns its transport handles', asy
   assert.throws(() => first.zero_mapping(mapping[0], 17), /exceeds allocation/);
   first.unmap(device[0], memory[0]);
   assert.throws(() => first.read_mapping(mapping[0], 0, 4), /invalid or released/);
+  if (first.queue_family_flags(queueProps, family) & 1) {
+    const pass = new BigUint64Array(1), framebuffer = new BigUint64Array(1);
+    assert.throws(() => first.render_pass(device[0], 9, 0, 1, pass), /unsupported color render pass/);
+    assert.equal(first.render_pass(device[0], 1, 0, 1, pass), 0);
+    assert.throws(() => first.framebuffer(device[0], pass[0], buffer[0], 1, 1, framebuffer), /invalid or released/);
+    assert.throws(() => first.destroy_framebuffer(device[0], pass[0]), /invalid or released/);
+    first.destroy_render_pass(device[0], pass[0]);
+    assert.throws(() => first.destroy_render_pass(device[0], pass[0]), /invalid or released/);
+  }
   first.destroy_buffer(device[0], buffer[0]);
   first.free(device[0], memory[0]);
   first.destroy_device(device[0]);

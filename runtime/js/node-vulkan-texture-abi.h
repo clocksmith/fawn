@@ -1,12 +1,22 @@
 // Typed Node transport for a single-mip RGBA8 2D image and its linear buffer copies.
 napi_value texture_operation(Call &c, Op op) {
     switch (op) {
-    case image: {
+    case image:
+    case render_image: {
         const uint32_t width = c.word(1), height = c.word(2);
         require(width && width <= 4096 && height && height <= 4096, "invalid image extent");
-        auto result = MAKE(VkImage, 3, Image, c.big(0), doe_vk_image(DEVICE, width, height, out));
-        if (const Id id = *c.ids(3, 1)) {
+        const uint32_t usage = op == render_image ? c.word(3) : 7;
+        const uint32_t renderUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
+        if (op == render_image) {
+            require((c.context.queueFlags & VK_QUEUE_GRAPHICS_BIT) && (usage & renderUsage) == renderUsage &&
+                    !(usage & ~(renderUsage | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT)),
+                    "invalid RGBA8 render image usage or queue");
+        }
+        const int slot = op == render_image ? 4 : 3;
+        auto result = MAKE(VkImage, slot, Image, c.big(0), doe_vk_render_image(DEVICE, width, height, usage, out));
+        if (const Id id = *c.ids(slot, 1)) {
             auto &entry = c.get(id, Image);
+            entry.imageUsage = usage;
             entry.width = width;
             entry.height = height;
         }
@@ -71,17 +81,22 @@ napi_value texture_operation(Call &c, Op op) {
     const bool initialized = image.phase != 0 ||
         std::find(record.initializeImages.begin(), record.initializeImages.end(), id) != record.initializeImages.end();
     if (op == image_barrier) {
-        require(!initialized && c.word(2) == 0 && c.word(3) == 1 && c.word(4) == 1 && c.word(5) == 0x1000 &&
-                c.word(6) == 0 && c.word(7) == 0x1000, "invalid initial image transition");
+        const uint32_t stage = c.word(5), access = c.word(7);
+        const bool transfer = stage == VK_PIPELINE_STAGE_TRANSFER_BIT && access == VK_ACCESS_TRANSFER_WRITE_BIT;
+        const bool color = stage == VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT &&
+            access == VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT && (image.imageUsage & VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+        require(!initialized && c.word(2) == 0 && c.word(3) == 1 && c.word(4) == 1 &&
+                c.word(6) == 0 && (transfer || color), "invalid initial image transition");
         record.refs.push_back(id);
         record.initializeImages.push_back(id);
-        doe_vk_image_barrier(cmd, native, 0, 1, 1, 0x1000, 0, 0x1000);
+        doe_vk_image_barrier(cmd, native, 0, 1, 1, stage, 0, access);
     } else if (op == clear_color) {
         require(initialized, "image must be in GENERAL layout");
         record.refs.push_back(id);
         doe_vk_clear_color(cmd, native);
     } else {
-        require(copy && initialized, "invalid image copy layout");
+        const auto requiredUsage = op == buffer_to_image ? VK_IMAGE_USAGE_TRANSFER_DST_BIT : VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+        require(copy && initialized && (image.imageUsage & requiredUsage), "invalid image copy layout or usage");
         const Id buffer = c.big(1);
         const auto &b = c.get(buffer, Buffer);
         const uint64_t offset = c.big(3);

@@ -1,3 +1,4 @@
+import { createRenderPass } from './render-device.js';
 import { createTextureSurface } from './texture-device.js';
 // Explicit WebGPU-shaped frontend for the independent JavaScript buffer core.
 import { createDebugGroups } from './debug-groups.js';
@@ -220,6 +221,11 @@ export function createBufferDevice(driver, createComputeSurface) {
       label: String(label),
       ...debug.methods,
       ...compute?.encoderMethods(encoder, trackBuffer, beginPass, endPass, invalidateEncoder),
+      ...(core.supportsRenderPass && {
+        beginRenderPass(descriptor) {
+          return createRenderPass(descriptor, textures.renderView, encoder, beginPass, endPass, invalidateEncoder);
+        },
+      }),
       ...(textures && {
         copyTextureToBuffer(src, dst, size) { recordBufferOperation(() => textures.encode(encoder, trackBuffer, src, dst, size, false)); },
         copyBufferToTexture(src, dst, size) { recordBufferOperation(() => textures.encode(encoder, trackBuffer, src, dst, size, true)); },
@@ -281,7 +287,7 @@ export function createBufferDevice(driver, createComputeSurface) {
           if (!command) throw operationError('Expected an unsubmitted command buffer on this device');
           if (command.invalid) throw operationError('Command buffer contains invalid operations');
           for (const state of command.uses) {
-            if (state.mapping) throw operationError('A submitted buffer is mapped or pending mapping');
+            if (state.destroyed || state.mapping) throw operationError('A submitted buffer is destroyed or mapped');
           }
         }
         errors.track(core.submitMany(recordings));

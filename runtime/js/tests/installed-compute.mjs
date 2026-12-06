@@ -15,8 +15,11 @@ try {
     @compute @workgroup_size(7) fn times(@builtin(global_invocation_id) id: vec3u) {
       if (id.x < arrayLength(&a)) { a[id.x] = a[id.x] * 5u + 1u; }
     }` });
-  const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'times' } });
-  const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0),
+  const entry = { binding: 3, visibility: 4, buffer: { type: 'storage', minBindingSize: expected.byteLength } };
+  const declared = device.createBindGroupLayout({ entries: [entry] });
+  const layout = device.createPipelineLayout({ bindGroupLayouts: [declared] });
+  const pipeline = device.createComputePipeline({ layout, compute: { module, entryPoint: 'times' } });
+  const group = device.createBindGroup({ layout: device.createBindGroupLayout({ entries: [entry] }),
     entries: [{ binding: 3, resource: { buffer: values } }] });
   for (let round = 0; round < 3; round++) {
     const encoder = device.createCommandEncoder();

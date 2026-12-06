@@ -27,6 +27,7 @@ function sizeArgument(value, path) {
 function createBufferCore(driver, onFailure) {
   const buffers = new WeakMap();
   const textures = new WeakMap();
+  const views = new WeakMap();
   const live = new Set();
   const recordings = new WeakMap();
   const compute = createComputeCommands(driver);
@@ -141,9 +142,9 @@ function createBufferCore(driver, onFailure) {
     return handle;
   }
 
-  function createTexture(width, height) {
+  function createTexture(width, height, usage) {
     assertOpen();
-    const item = { handle: native(() => driver.createTexture(width, height), true), uses: new Set(), release: driver.releaseTexture };
+    const item = { handle: native(() => driver.createTexture(width, height, usage), true), uses: new Set(), release: driver.releaseTexture };
     const texture = Object.freeze({ destroy() { if (live.delete(item)) retire(item); } });
     textures.set(texture, item);
     live.add(item);
@@ -154,7 +155,18 @@ function createBufferCore(driver, onFailure) {
     if (!item || !live.has(item)) invalid('texture', 'expected a live texture on this device');
     return item;
   }
-  function createView(handle) { assertOpen(); driver.createView(textureItem(handle).handle); }
+  function createView(handle) {
+    assertOpen();
+    const texture = textureItem(handle);
+    const view = Object.freeze({});
+    views.set(view, {texture, native: driver.createView(texture.handle)});
+    return view;
+  }
+  function renderView(handle) {
+    const view = views.get(handle);
+    if (!view || !live.has(view.texture)) invalid('renderPass.view', 'expected a live color attachment on this device');
+    return view;
+  }
   function createSampler() {
     assertOpen();
     live.add({ handle: native(() => driver.createSampler(), true), uses: new Set(), release: driver.releaseSampler });
@@ -201,6 +213,12 @@ function createBufferCore(driver, onFailure) {
         get(dst, COPY_DST, dstOffset, length, 'copy.destination', true);
         ops.push({ src, srcOffset, dst, dstOffset, length });
       },
+      renderPass(attachment) {
+        assertRecording();
+        if (!driver.supportsRenderPass) invalid('renderPass', 'unsupported by selected backend');
+        renderView(attachment.view);
+        ops.push({ renderPass: attachment });
+      },
       textureCopy(copy) {
         assertRecording();
         textureResources(copy);
@@ -233,7 +251,7 @@ function createBufferCore(driver, onFailure) {
             length: Math.min(CLEAR_CHUNK_BYTES, group.length - i) });
         }
         commands.push({ copies });
-      } else if (group.copies || group.textureCopy) {
+      } else if (group.copies || group.textureCopy || group.renderPass) {
         commands.push(group);
       } else {
         const dispatch = group.dispatch.command(group.handles);
@@ -272,7 +290,11 @@ function createBufferCore(driver, onFailure) {
       if (!ops || seen.has(recording)) invalid('submit', 'expected unique unsubmitted recordings on this device');
       seen.add(recording);
       for (const op of ops) {
-        if (op.textureCopy) {
+        if (op.renderPass) {
+          const view = renderView(op.renderPass.view);
+          items.add(view.texture);
+          groups.push({ renderPass: { ...op.renderPass, texture: view.texture.handle, view: view.native } });
+        } else if (op.textureCopy) {
           const copy = op.textureCopy;
           const [texture, buffer] = textureResources(copy);
           items.add(texture);
@@ -353,7 +375,7 @@ function createBufferCore(driver, onFailure) {
 
   return Object.freeze({
     createBuffer, writeBuffer, createCommandEncoder, submit, submitMany, readBuffer, commitMapping, onSubmittedWorkDone,
-    ...(driver.createTexture && { createTexture, createView, createSampler }),
+    ...(driver.createTexture && { createTexture, createView, createSampler, supportsRenderPass: Boolean(driver.supportsRenderPass) }),
     createComputeProgram(...args) { assertOpen(); return compute.createComputeProgram(...args); },
     close,
   });

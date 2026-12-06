@@ -2,14 +2,17 @@
 #include <vulkan/vulkan.h>
 #include <stdint.h>
 
-VkResult doe_vk_image(VkDevice d, uint32_t w, uint32_t h, VkImage* out) {
+VkResult doe_vk_render_image(VkDevice d, uint32_t w, uint32_t h, uint32_t usage, VkImage* out) {
     const VkImageCreateInfo i = { .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
         .imageType = VK_IMAGE_TYPE_2D, .format = VK_FORMAT_R8G8B8A8_UNORM, .extent = {w,h,1},
         .mipLevels = 1, .arrayLayers = 1, .samples = VK_SAMPLE_COUNT_1_BIT,
-        .tiling = VK_IMAGE_TILING_OPTIMAL, .usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
-        VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        .tiling = VK_IMAGE_TILING_OPTIMAL, .usage = usage, .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED };
     return vkCreateImage(d,&i,NULL,out);
+}
+VkResult doe_vk_image(VkDevice d, uint32_t w, uint32_t h, VkImage* out) {
+    return doe_vk_render_image(d, w, h, VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+        VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, out);
 }
 void doe_vk_destroy_image(VkDevice d, VkImage i) { vkDestroyImage(d,i,NULL); }
 void doe_vk_image_requirements(VkDevice d,VkImage i,uint64_t* size,uint32_t* bits) {
