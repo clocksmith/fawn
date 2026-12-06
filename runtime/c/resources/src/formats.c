@@ -435,9 +435,6 @@ doe_resource_status doe_resource_format_properties_get(WGPUTextureFormat format,
     properties.filterable=sample==WGPUTextureSampleType_Float || sample==WGPUTextureSampleType_Depth ||
         (resource_format_float32(format) && (features & DOE_RESOURCE_FORMAT_FLOAT32_FILTERABLE));
     properties.renderable=resource_format_depth(format) || doe_resource_format_color_renderable(format,features);
-    if (format==WGPUTextureFormat_RG11B10Ufloat &&
-        !(features & (DOE_RESOURCE_FORMAT_RG11_RENDER|DOE_RESOURCE_FORMAT_TIER1|DOE_RESOURCE_FORMAT_TIER2)))
-        properties.renderable=false;
     properties.blendable=properties.renderable && (sample==WGPUTextureSampleType_Float ||
         (sample==WGPUTextureSampleType_UnfilterableFloat &&
          (!resource_format_float32(format) || (features & DOE_RESOURCE_FORMAT_FLOAT32_BLENDABLE))));

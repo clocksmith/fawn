@@ -75,6 +75,12 @@ static void properties_query(void)
 }
 int main(void)
 {
+ doe_resource_texture_desc rg11=texture_desc();
+ doe_resource_texture_limits rg11_limits=texture_limits();
+ rg11.format=WGPUTextureFormat_RG11B10Ufloat;
+ rg11.usage=WGPUTextureUsage_RenderAttachment;
+ assert(doe_resource_texture_validate(&rg11,&rg11_limits)==DOE_RESOURCE_USAGE);
+ assert(doe_resource_texture_validate_with_features(&rg11,&rg11_limits,DOE_RESOURCE_FORMAT_RG11_RENDER)==DOE_RESOURCE_OK);
  tier2_access();
  properties_query();
  for(size_t i=0;i<sizeof(storage)/sizeof(*storage);++i) storage_case(storage[i],DOE_RESOURCE_FORMAT_TIER1);

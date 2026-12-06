@@ -285,6 +285,15 @@ static void disabled_controls(state *s)
     assert(unblended && half_float);
     wgpuRenderPipelineRelease(unblended);
     wgpuRenderPipelineRelease(half_float);
+    WGPUShaderModule integer_shader=module(s,FULL_SCREEN
+        "@fragment fn fragment()->@location(0) vec4u{return vec4u(1,2,3,4);}");
+    WGPURenderPipeline integer_pipeline=color_pipeline(s,integer_shader,WGPUTextureFormat_RGBA8Uint,NULL);
+    assert(integer_pipeline);
+    wgpuRenderPipelineRelease(integer_pipeline);
+    wgpuDevicePushErrorScope(s->device,WGPUErrorFilter_Validation);
+    assert(!color_pipeline(s,integer_shader,WGPUTextureFormat_RGBA8Uint,&blend));
+    expect_validation(s);
+    wgpuShaderModuleRelease(integer_shader);
     wgpuShaderModuleRelease(shader);
 
     /* A sampler-using shader's automatic layout is 'float': r32float views are
@@ -479,7 +488,7 @@ int main(void)
     }
     wgpuSupportedFeaturesFreeMembers(listed);
     disabled_controls(&s);
-    assert(s.validation_errors == 8);
+    assert(s.validation_errors == 9);
     consumer_finish(&s);
 
     state enabled = {0};

@@ -85,6 +85,7 @@ bool native_render_fixed(uint32_t features, const WGPURenderPipelineDescriptor *
     /* Alpha-to-coverage reads target 0's alpha; a missing slot 0 cannot supply it. */
     if (source->multisample.alphaToCoverageEnabled &&
         (!count || fragment->targets[0].format == WGPUTextureFormat_Undefined)) return false;
+    const uint32_t format_features = native_resource_format_features(features);
     for (size_t i = 0; i < count; ++i) {
         const WGPUColorTargetState *color = &fragment->targets[i];
         doe_vk_color_target *slot = &target->color_targets[i];
@@ -95,14 +96,11 @@ bool native_render_fixed(uint32_t features, const WGPURenderPipelineDescriptor *
             if (color->blend) return false;
             continue;
         }
+        doe_resource_format_properties properties;
         if (color->writeMask & ~WGPUColorWriteMask_All || !native_texture_format(features, color->format, &slot->format) ||
-            !native_color_renderable(features, color->format) ||
-            native_depth_format(features, color->format, &slot->format)) return false;
-        /* 32-bit float targets are blendable only with float32-blendable; the
-         * backend separately requires the native blend format feature. */
-        if (color->blend && !(features & NATIVE_FEATURE(WGPUFeatureName_Float32Blendable)) &&
-            (color->format == WGPUTextureFormat_R32Float || color->format == WGPUTextureFormat_RG32Float ||
-            color->format == WGPUTextureFormat_RGBA32Float)) return false;
+            doe_resource_format_properties_get(color->format, format_features, &properties) != DOE_RESOURCE_OK ||
+            !properties.renderable || properties.depth || properties.stencil ||
+            (color->blend && !properties.blendable)) return false;
         slot->write_mask = (uint32_t)color->writeMask;
         slot->blend_enabled = color->blend != NULL;
         if (color->blend && (!blend(&color->blend->color, &slot->color_operation,

@@ -460,6 +460,7 @@ bool native_compare_operation(WGPUCompareFunction value, uint32_t fallback, uint
 /* features: the device's enabled NATIVE_FEATURE bits; feature formats map only when enabled. */
 bool native_depth_format(uint32_t features, WGPUTextureFormat format, doe_vk_texture_format *out);
 bool native_format_feature_enabled(uint32_t features, WGPUTextureFormat format);
+uint32_t native_resource_format_features(uint32_t features);
 bool native_texture_format(uint32_t features, WGPUTextureFormat format, doe_vk_texture_format *out);
 bool native_color_renderable(uint32_t features, WGPUTextureFormat format);
 /* Resource-normalized copy aspect to native aspect bits; Undefined is rejected

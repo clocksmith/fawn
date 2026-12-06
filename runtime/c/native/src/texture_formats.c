@@ -188,15 +188,21 @@ bool native_texture_format(uint32_t features, WGPUTextureFormat format, doe_vk_t
     return true;
 }
 
-/* Feature-dependent renderability of a mapped color format: rg11b10ufloat is a
- * core sampled format, renderable (blendable, multisampled, resolvable) only
- * with rg11b10ufloat-renderable. The backend still checks native support. */
+uint32_t native_resource_format_features(uint32_t features)
+{
+    return ((features & NATIVE_FEATURE(WGPUFeatureName_BGRA8UnormStorage)) ? DOE_RESOURCE_FORMAT_BGRA8_STORAGE : 0) |
+        ((features & NATIVE_FEATURE(WGPUFeatureName_TextureFormatsTier1)) ? DOE_RESOURCE_FORMAT_TIER1 : 0) |
+        ((features & NATIVE_FEATURE(WGPUFeatureName_TextureFormatsTier2)) ? DOE_RESOURCE_FORMAT_TIER2 : 0) |
+        ((features & NATIVE_FEATURE(WGPUFeatureName_RG11B10UfloatRenderable)) ? DOE_RESOURCE_FORMAT_RG11_RENDER : 0) |
+        ((features & NATIVE_FEATURE(WGPUFeatureName_Float32Filterable)) ? DOE_RESOURCE_FORMAT_FLOAT32_FILTERABLE : 0) |
+        ((features & NATIVE_FEATURE(WGPUFeatureName_Float32Blendable)) ? DOE_RESOURCE_FORMAT_FLOAT32_BLENDABLE : 0);
+}
+
 bool native_color_renderable(uint32_t features, WGPUTextureFormat format)
 {
-    uint32_t optional = (features & NATIVE_FEATURE(WGPUFeatureName_TextureFormatsTier1)) ? DOE_RESOURCE_FORMAT_TIER1 : 0;
-    return doe_resource_format_color_renderable(format, optional) &&
-        (format != WGPUTextureFormat_RG11B10Ufloat ||
-         (features & NATIVE_FEATURE(WGPUFeatureName_RG11B10UfloatRenderable)) != 0);
+    doe_resource_format_properties properties;
+    return doe_resource_format_properties_get(format,native_resource_format_features(features),&properties)==DOE_RESOURCE_OK &&
+        properties.renderable && !properties.depth && !properties.stencil;
 }
 
 bool native_storage_format(uint32_t format, WGPUTextureFormat *out)
