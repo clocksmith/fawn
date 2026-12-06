@@ -53,8 +53,7 @@ the package's [JavaScript style guide](../../packages/doe-gpu/STYLE.md).
 * **D3D12.** The buffer ABI cross-build and injected-driver lifecycle tests
   cover the binding surface and JavaScript policy. The Windows WARP job ran six
   buffer frames and checked all 1,536 bytes. The compute job uses a pinned
-  DXC DLL and matched [eight compute oracles on WARP](https://github.com/clocksmith/fawn/actions/runs/47695672268/job/146227954919). Physical D3D12
-  qualification remains open.
+  DXC DLL and matched [eight compute oracles on WARP](https://github.com/clocksmith/fawn/actions/runs/47695672268/job/146227954919). On a physical AMD Radeon, Bun repeated the six buffer frames and eight compute oracles twice with matching output hashes. Both runs used the Microsoft DXC finalizer. [Physical D3D12 results](acceptance/observations.json)
 * **CTS.** Node and Bun each passed 617 cases across 31 complete release-pinned
   suite files on SwiftShader. The earlier 681-file Bun sweep found 23 files where
   every case passed at that revision. [Gate and reproduction](BUFFER_COVERAGE.md#release-pinned-buffer-cts).

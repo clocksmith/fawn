@@ -1058,6 +1058,74 @@
         ],
         "sameLoadedModulesOnRepeat": true
       }
+    },
+    {
+      "id": "windows-radeon-d3d12-buffers-and-compute",
+      "tuples": [
+        "bun/windows-x64/d3d12-hardware"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "Two separately gated physical runs. Six buffer frames and eight WGSL compute oracles completed on each run. JS emits HLSL and the Microsoft DXC finalizer produces DXIL.",
+      "files": [
+        "runtime/js/d3d12-parity.js",
+        "runtime/js/compute-parity.js",
+        "runtime/js/BUFFER_COVERAGE.md"
+      ],
+      "entries": [
+        "w3c-webidl/GPUCommandEncoder.copyBufferToBuffer(source,destination,size?)",
+        "w3c-webidl/GPUCommandEncoder.copyBufferToBuffer(source,sourceOffset,destination,destinationOffset,size?)",
+        "w3c-webidl/GPUComputePassEncoder.dispatchWorkgroups(workgroupCountX,workgroupCountY?,workgroupCountZ?)"
+      ],
+      "result": {
+        "implementationRevision": "a77ebc98bc432d2f0a8b75a1169ce3b53c44e5c9",
+        "implementationTree": "6406ad3e7f39439dae8e9d548a936e897c548f5a",
+        "host": "bun 1.3.10 Windows x64",
+        "adapter": {
+          "description": "AMD Radeon(TM) Graphics",
+          "vendorId": 4098,
+          "deviceId": 5761,
+          "luid": "000000000000cbf9",
+          "software": false,
+          "backend": "d3d12",
+          "adapterKind": "hardware"
+        },
+        "driver": "32.0.21030.2001",
+        "nativeBuild": "Cross-compiled identical D3D12 bridge source for Windows x64. Two DXC COM interface GUID declarations came from the pinned SDK header for MinGW UUID marshalling.",
+        "dxcPackage": "v1.8.2505.1/dxc_2025_07_14.zip",
+        "abiAndToolchainSha256": {
+          "doe_js_d3d12.dll": "87801770fc7f14d2575f85f1feab25331b2530298f53ab85234eab878ec4ebfe",
+          "dxcompiler.dll": "5888d3e590f5bfd8743484e7f31313996734adec5741506271a5c6368cbe8ba9",
+          "dxil.dll": "0cf5fa4b90f74550166108b3870c883f4a85243976b246b1da3ea90ad5b92015"
+        },
+        "bufferFrames": 6,
+        "bytesVerified": 1536,
+        "bufferSha256": "fbc7d1ffc900b3c14eab62c70b1f6c225a33208b11854460dce3a3b4dce83d15",
+        "computeDigests": [
+          "8a9e73aaa0e1b6f8a8d86708e0dc0350b0244d9fc2544bd13093b173c0cb45da",
+          "90d3384c5b1a61e1b9199f4611379a5c431fb8f5bbe05d071c4cff99e116591c",
+          "ba75ae43c995d26ac4283ea1a6e7d4c0d0702655045504cf94dfbd497c64742f",
+          "7fd8855eee0667739343a331a46af7955d0b406fd955c41fa407d8e8c9a367b2",
+          "8890b77ccfafeaa0c441cf87404db58eed6bae391bac8b59d1100f9df0062a66",
+          "dc1f1717164d030f8709f6ac144146993fe5468c575630975b0d52d6f7561c6b",
+          "0790671ca7355301d1d2ac49bdc193896bd4cc4d89e65e551ee6e7b93845edc8",
+          "01fc9fcf863308e552412e24dfbc692c766108d13459ded961eb24dda375fcdd"
+        ],
+        "rawLogSha256": [
+          "79314dece8cbed217eff6be146c393f116b8d40af6b479b529e54d80fe240265",
+          "b583a08625ae838106d1a8fe36957926d2ba04e130702b6c3545941a63237095"
+        ],
+        "receiptSha256": "4880948ffdf20ad5d48404e28b6d701e6369698e8fa2949ba7681e59ea17bf4e",
+        "moduleCounts": [
+          [
+            49,
+            48
+          ],
+          [
+            48,
+            48
+          ]
+        ]
+      }
     }
   ],
   "accepted": [],
