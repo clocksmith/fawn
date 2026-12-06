@@ -36,8 +36,9 @@ blob at that revision, even when sparse checkout does not materialize the file:
 The prospective [quality and 50% size target](QUALITY_TARGET.md) and
 [common C guide](../../runtime/c/STYLE.md) govern new work without rewriting frozen
 receipts. The 77,949-line engineering target and the audited implementation-only
-comparison govern source-size claims. Inline-test spans and the final delivery
-closure are not yet audited; no achieved reduction or full feature parity is claimed.
+comparison govern source-size claims. The [span audit](test-span-audit.json)
+records measured coverage and pending signoff. The size and feature-parity
+targets remain open.
 
 **The immutable baseline contains zero C replacements.** Current bounded-owner
 results below do not turn partial compiler/runtime coverage into complete
@@ -154,16 +155,22 @@ interchangeable unit of migration completion.
 
 - Compiler: retained packed/numeric/bitfield/derivative builtins, f16 and subgroup
   coverage; generalized pointer parameters and immediate storage;
-  TranslationInfo and retained compiler consumers; TSIR/CSL and the declared
-  DXIL routes. Broader browser shader admission follows the same compiler gaps.
-- Metal: public calibrated timestamp queries, partial sample masks/unclipped
-  depth, and depth/stencil transfers.
-- D3D12: native window presentation, public query recording/resolve, indexed and
-  indirect whole-pass graphics, broader texture shapes/formats, and physical
-  verification of current lifetime behavior.
-- CLI and consumers: native backend-lane policy controls, required GPU timing,
-  persistent pipeline cache, remaining argument/render/texture contracts,
-  and platform package/helper routes.
+  complete TranslationInfo and retained consumer, non-CSL TSIR and DXIL
+  parity. The [compiler guide](../../runtime/c/compiler/README.md) tracks the
+  implemented subsets. Dedicated CSL follows the [quarantine boundary](../csl-quarantine.md).
+- Metal: qualify the public timestamp, draw-feature and depth/stencil transfer
+  paths across the supported configurations. Implement partial sample-mask support
+  under the existing semantics. The [backend](../../runtime/c/backends/metal/README.md)
+  rejects partial sample masks. The [native guide](../../runtime/c/native/README.md)
+  identifies exercised features and transfer limits.
+- D3D12: verify the HWND surface, public queries, guarded indexed and indirect
+  draws, texture formats and resource lifetimes on supported hardware. The
+  [backend guide](../../runtime/c/backends/d3d12/README.md) and
+  [native HWND surface](../../runtime/c/native/README.md#d3d12-hwnd-surfaces)
+  describe the implemented paths and their evidence.
+- CLI and consumers: close remaining argument, render, texture, GPU timing and
+  platform package/helper coverage. The [CLI guide](../../runtime/c/runtime-cli/README.md)
+  describes the implemented backend selector and persistent-cache support by backend.
 - Delivery and qualification: C-only builds for every retained consumer and
   platform package and the [retirement criteria](#zig-maintenance-and-retirement)
   for each supported consumer and backend. Track the audited source-size target
@@ -439,6 +446,10 @@ families and physical qualification are still open. D3D12 and Metal integration
 are active implementation lanes, not implicitly qualified by Linux checks.
 
 ## Accepted experimental coverage
+
+The increments below describe their recorded revisions. For current default
+selection and remaining obligations, see the [open completion checklist](#open-completion-checklist)
+and [scope and present state](#scope-and-present-state).
 
 The [first compiler increment](../../runtime/c/compiler/MILESTONE_1_RESULTS.md)
 is locally accepted at implementation commit `25c41ee`, with the independent
