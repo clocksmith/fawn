@@ -1,5 +1,6 @@
 import { makeVulkanTextures, textureSignatures } from './vulkan-textures.js';
 import { makeVulkanComputeDriver, vulkanComputeSignatures } from './vulkan-compute-driver.js';
+import { ASPECT, TEXTURE_FORMATS } from './vulkan-formats.js';
 import { graphicsSignatures, makeVulkanGraphics } from './vulkan-graphics.js';
 
 const handle = 'u64', out = 'ptr', word = 'u32', result = 'i32', none = 'void';
@@ -292,6 +293,11 @@ export function openVulkanBufferDriver(transport, adapterType) {
     return Object.freeze({ name: 'vulkan', info: adapter.info, supportsRenderPass, allocate, release: lifetime.retire,
       close, submitCommands, diagnostics: () => ({ nativeSubmissions, retained: owned.size }), ...compute,
       createTexture: own(textures.createTexture, textures.releaseTexture), releaseTexture: lifetime.retire,
+      colorTransferBytes(format) {
+        const info = Object.hasOwn(TEXTURE_FORMATS, format) && TEXTURE_FORMATS[format];
+        // This path uses four-byte-aligned Vulkan buffer/image transfers.
+        return info && info.aspects === ASPECT.COLOR && info.bytes >= 4 ? info.bytes : 0;
+      },
       createView: textures.createView,
       createSampler: own(textures.createSampler, textures.releaseSampler), releaseSampler: lifetime.retire,
       createBindGroupLayout: graphics.createBindGroupLayout, createPipelineLayout: graphics.createPipelineLayout,

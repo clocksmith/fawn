@@ -116,7 +116,7 @@ function createBufferCore(driver, onFailure) {
     try {
       return action();
     } catch (error) {
-      if (!allocation || error.code !== 'DOE_JS_OUT_OF_MEMORY') fail(error);
+      if (error.code !== 'DOE_JS_VALIDATION' && (!allocation || error.code !== 'DOE_JS_OUT_OF_MEMORY')) fail(error);
       throw error;
     }
   }
@@ -142,9 +142,11 @@ function createBufferCore(driver, onFailure) {
     return handle;
   }
 
-  function createTexture(width, height, usage) {
+  function createTexture(descriptor) {
     assertOpen();
-    const item = { handle: native(() => driver.createTexture(width, height, usage), true), uses: new Set(), release: driver.releaseTexture };
+    const handle = native(() => driver.colorTransferBytes ? driver.createTexture(descriptor) :
+      driver.createTexture(descriptor.width, descriptor.height, descriptor.usage), true);
+    const item = { handle, uses: new Set(), release: driver.releaseTexture };
     const texture = Object.freeze({ destroy() { if (live.delete(item)) retire(item); } });
     textures.set(texture, item);
     live.add(item);
@@ -155,11 +157,11 @@ function createBufferCore(driver, onFailure) {
     if (!item || (!recording && !live.has(item))) invalid('texture', 'expected a live texture on this device');
     return item;
   }
-  function createView(handle) {
+  function createView(handle, descriptor) {
     assertOpen();
     const texture = textureItem(handle);
     const view = Object.freeze({});
-    views.set(view, {texture, native: driver.createView(texture.handle)});
+    views.set(view, {texture, native: driver.createView(texture.handle, descriptor)});
     return view;
   }
   function renderView(handle) {
@@ -299,7 +301,7 @@ function createBufferCore(driver, onFailure) {
           const [texture, buffer] = textureResources(copy);
           items.add(texture);
           items.add(buffer);
-          if (copy.width && copy.height) groups.push({ textureCopy: { ...copy, texture: texture.handle, buffer: buffer.handle } });
+          if (copy.width && copy.height && copy.depth !== 0) groups.push({ textureCopy: { ...copy, texture: texture.handle, buffer: buffer.handle } });
         } else if (op.clear) {
           const dest = get(op.dst, COPY_DST, op.dstOffset, op.length, 'submit.clearBuffer');
           if (op.length) {
@@ -375,7 +377,7 @@ function createBufferCore(driver, onFailure) {
 
   return Object.freeze({
     createBuffer, writeBuffer, createCommandEncoder, submit, submitMany, readBuffer, commitMapping, onSubmittedWorkDone,
-    ...(driver.createTexture && { createTexture, createView, createSampler, supportsRenderPass: Boolean(driver.supportsRenderPass) }),
+    ...(driver.createTexture && { createTexture, createView, createSampler, assertTextureLive: handle => { textureItem(handle); }, colorTransferBytes: driver.colorTransferBytes, supportsRenderPass: Boolean(driver.supportsRenderPass) }),
     createComputeProgram(...args) { assertOpen(); return compute.createComputeProgram(...args); },
     close,
   });

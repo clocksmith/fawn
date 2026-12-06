@@ -163,17 +163,22 @@ node runtime/js/compute-parity.js hlsl-vulkan-software
 This control uses the same kernels and expected bytes. Its finalizer is
 glslang and its execution API is Vulkan.
 
-## RGBA8 texture transfers
+## Color texture transfers
 
-Bun/Metal and Bun, Deno or Node/Vulkan expose single-mip, single-layer `rgba8unorm`
-2D textures up to 4096 × 4096 and same-format views. Both backends create
+Bun/Metal exposes single-mip, single-layer `rgba8unorm` 2D textures up to
+4096 × 4096. The public Vulkan frontend also supports uncompressed 4-, 8- and
+16-byte color texels, 1D and 3D textures, 2D arrays, mip subresources and
+same-format views. The JS provider limits each texture's texel storage to 64 MiB.
+Queue uploads and encoder transfers preserve mip, origin, padded rows and image
+stride. Single-mip, single-layer `rgba8unorm` remains the render attachment
+shape on the public frontend. Both backends create
 samplers with address modes, minification, magnification and mipmap filters,
 LOD clamps, comparisons and implementation-clamped anisotropy. The implemented operations are `createTexture`, `createView`,
 `createSampler`, `queue.writeTexture`, `copyBufferToTexture` and
 `copyTextureToBuffer`. Texture usage accepts copy source (1), copy destination
 (2) and texture binding (4). Node, Bun and Deno Vulkan also accept render attachment
 (16) on graphics-capable queues. One `rgba8unorm` color attachment supports
-clear, load, store and discard. Sampling, draws, mip chains, additional
+clear, load, store and discard. Sampling, draws, additional
 formats and D3D12 textures remain open.
 
 The fixture uploads a three-by-two region into a five-by-three texture, sets the last pixel in the first row using a separate encoded copy, and reads all pixels
@@ -191,7 +196,10 @@ node --test runtime/js/texture-device.test.js
 
 Both hosts selected SwiftShader (vendor 6880, device 49374) on this Mac and
 returned `0378230c18cbeec73ae915c3511e192302cd2b7977c8d7ecf32d3acb44850195`.
-A strict Apple SDK build of the Metal shim succeeded. The Metal fixture
+The Vulkan subresource test runs with `bun runtime/js/tests/texture-subresources.js software`
+or `node runtime/js/tests/texture-subresources.js software`. It checks 2,048 bytes
+including untouched texels and padding in mip level one of a 2D array and a 3D
+texture. A strict Apple SDK build of the Metal shim succeeded. The Metal fixture
 (`bun runtime/js/texture-parity.js metal`) exited with SIGABRT on the current
 host. Physical Metal texture parity and hardware Vulkan texture parity remain
 unverified.
