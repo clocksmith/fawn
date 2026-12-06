@@ -43,6 +43,14 @@ static void on_device(WGPURequestDeviceStatus status, WGPUDevice device, WGPUStr
     s->device_calls++;
 }
 
+static void on_device_refused(WGPURequestDeviceStatus status, WGPUDevice device, WGPUStringView msg,
+                              void *calls, void *unused)
+{
+    (void)unused;
+    assert(status == WGPURequestDeviceStatus_Error && !device && msg.length);
+    ++*(unsigned *)calls;
+}
+
 static void on_lost(WGPUDevice const *device, WGPUDeviceLostReason reason, WGPUStringView msg, void *u1, void *u2)
 {
     (void)device;
@@ -170,6 +178,25 @@ int main(void)
         .callback = on_device,
         .userdata1 = &s,
     };
+    unsigned refusals = 0;
+    WGPURequestDeviceCallbackInfo refused_cb = {
+        .mode = WGPUCallbackMode_WaitAnyOnly, .callback = on_device_refused, .userdata1 = &refusals,
+    };
+    WGPULimits required = WGPU_LIMITS_INIT;
+    required.maxBindGroups = adapter_limits.maxBindGroups + 1;
+    dev_desc.requiredLimits = &required;
+    wait_one(instance, wgpuAdapterRequestDevice(s.adapter, &dev_desc, refused_cb));
+    required.maxBindGroups = 1;
+    WGPUFeatureName feature = WGPUFeatureName_TimestampQuery;
+    dev_desc.requiredFeatures = &feature;
+    dev_desc.requiredFeatureCount = 1;
+    refused_cb.mode = WGPUCallbackMode_AllowSpontaneous;
+    wgpuAdapterRequestDevice(s.adapter, &dev_desc, refused_cb);
+    assert(refusals == 2);
+    dev_desc.requiredFeatures = NULL;
+    dev_desc.requiredFeatureCount = 0;
+    dev_desc.label = (WGPUStringView){"fixture device", WGPU_STRLEN};
+    dev_desc.defaultQueue.label = (WGPUStringView){"queue", 5};
     WGPUFuture dev_future = wgpuAdapterRequestDevice(s.adapter, &dev_desc, device_cb);
     assert(s.device_calls == 0);
     wait_one(instance, dev_future);

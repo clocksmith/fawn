@@ -720,6 +720,41 @@ void wgpuAdapterInfoFreeMembers(WGPUAdapterInfo info)
     free((void *)info.vendor.data);
 }
 
+/* Ordered as LIMIT_KEYS in native-abi-bridge.js. */
+#define ABI_LIMIT_FIELDS(X) \
+    X(maxTextureDimension1D, uint32_t) \
+    X(maxTextureDimension2D, uint32_t) \
+    X(maxTextureDimension3D, uint32_t) \
+    X(maxTextureArrayLayers, uint32_t) \
+    X(maxBindGroups, uint32_t) \
+    X(maxBindGroupsPlusVertexBuffers, uint32_t) \
+    X(maxBindingsPerBindGroup, uint32_t) \
+    X(maxDynamicUniformBuffersPerPipelineLayout, uint32_t) \
+    X(maxDynamicStorageBuffersPerPipelineLayout, uint32_t) \
+    X(maxSampledTexturesPerShaderStage, uint32_t) \
+    X(maxSamplersPerShaderStage, uint32_t) \
+    X(maxStorageBuffersPerShaderStage, uint32_t) \
+    X(maxStorageTexturesPerShaderStage, uint32_t) \
+    X(maxUniformBuffersPerShaderStage, uint32_t) \
+    X(maxUniformBufferBindingSize, uint64_t) \
+    X(maxStorageBufferBindingSize, uint64_t) \
+    X(minUniformBufferOffsetAlignment, uint32_t) \
+    X(minStorageBufferOffsetAlignment, uint32_t) \
+    X(maxVertexBuffers, uint32_t) \
+    X(maxBufferSize, uint64_t) \
+    X(maxVertexAttributes, uint32_t) \
+    X(maxVertexBufferArrayStride, uint32_t) \
+    X(maxInterStageShaderVariables, uint32_t) \
+    X(maxColorAttachments, uint32_t) \
+    X(maxColorAttachmentBytesPerSample, uint32_t) \
+    X(maxComputeWorkgroupStorageSize, uint32_t) \
+    X(maxComputeInvocationsPerWorkgroup, uint32_t) \
+    X(maxComputeWorkgroupSizeX, uint32_t) \
+    X(maxComputeWorkgroupSizeY, uint32_t) \
+    X(maxComputeWorkgroupSizeZ, uint32_t) \
+    X(maxComputeWorkgroupsPerDimension, uint32_t) \
+    X(maxImmediateSize, uint32_t)
+
 static WGPUStatus read_limits_from_rpc(const char *op, uint32_t handle_id, WGPULimits *limits)
 {
     if (!limits)
@@ -731,38 +766,10 @@ static WGPUStatus read_limits_from_rpc(const char *op, uint32_t handle_id, WGPUL
     }
     const uint64_t *vals = (const uint64_t *)r.bytes;
     *limits = (WGPULimits)WGPU_LIMITS_INIT;
-    limits->maxTextureDimension1D = (uint32_t)vals[0];
-    limits->maxTextureDimension2D = (uint32_t)vals[1];
-    limits->maxTextureDimension3D = (uint32_t)vals[2];
-    limits->maxTextureArrayLayers = (uint32_t)vals[3];
-    limits->maxBindGroups = (uint32_t)vals[4];
-    limits->maxBindGroupsPlusVertexBuffers = (uint32_t)vals[5];
-    limits->maxBindingsPerBindGroup = (uint32_t)vals[6];
-    limits->maxDynamicUniformBuffersPerPipelineLayout = (uint32_t)vals[7];
-    limits->maxDynamicStorageBuffersPerPipelineLayout = (uint32_t)vals[8];
-    limits->maxSampledTexturesPerShaderStage = (uint32_t)vals[9];
-    limits->maxSamplersPerShaderStage = (uint32_t)vals[10];
-    limits->maxStorageBuffersPerShaderStage = (uint32_t)vals[11];
-    limits->maxStorageTexturesPerShaderStage = (uint32_t)vals[12];
-    limits->maxUniformBuffersPerShaderStage = (uint32_t)vals[13];
-    limits->maxUniformBufferBindingSize = vals[14];
-    limits->maxStorageBufferBindingSize = vals[15];
-    limits->minUniformBufferOffsetAlignment = (uint32_t)vals[16];
-    limits->minStorageBufferOffsetAlignment = (uint32_t)vals[17];
-    limits->maxVertexBuffers = (uint32_t)vals[18];
-    limits->maxBufferSize = vals[19];
-    limits->maxVertexAttributes = (uint32_t)vals[20];
-    limits->maxVertexBufferArrayStride = (uint32_t)vals[21];
-    limits->maxInterStageShaderVariables = (uint32_t)vals[22];
-    limits->maxColorAttachments = (uint32_t)vals[23];
-    limits->maxColorAttachmentBytesPerSample = (uint32_t)vals[24];
-    limits->maxComputeWorkgroupStorageSize = (uint32_t)vals[25];
-    limits->maxComputeInvocationsPerWorkgroup = (uint32_t)vals[26];
-    limits->maxComputeWorkgroupSizeX = (uint32_t)vals[27];
-    limits->maxComputeWorkgroupSizeY = (uint32_t)vals[28];
-    limits->maxComputeWorkgroupSizeZ = (uint32_t)vals[29];
-    limits->maxComputeWorkgroupsPerDimension = (uint32_t)vals[30];
-    limits->maxImmediateSize = (uint32_t)vals[31];
+    size_t i = 0;
+#define READ_LIMIT(name, type) limits->name = (type)vals[i++];
+    ABI_LIMIT_FIELDS(READ_LIMIT)
+#undef READ_LIMIT
     free(r.bytes);
     return WGPUStatus_Success;
 }
@@ -789,29 +796,77 @@ WGPUBool wgpuAdapterHasFeature(WGPUAdapter a, WGPUFeatureName feature)
 void wgpuSupportedFeaturesFreeMembers(WGPUSupportedFeatures features) { (void)features; }
 void wgpuSupportedWGSLLanguageFeaturesFreeMembers(WGPUSupportedWGSLLanguageFeatures features) { (void)features; }
 
+static abi_reply request_device(uint32_t adapter, const WGPUDeviceDescriptor *desc)
+{
+    if (!desc) return rpc_call("device", adapter, 0, 0, 0, 0, NULL, 0);
+    abi_reply invalid = {0};
+    if (desc->nextInChain || desc->defaultQueue.nextInChain ||
+        (desc->requiredLimits && desc->requiredLimits->nextInChain) ||
+        (desc->requiredFeatureCount && !desc->requiredFeatures)) return invalid;
+    size_t label = string_view_len(desc->label);
+    size_t queue = string_view_len(desc->defaultQueue.label);
+    uint64_t limits[32];
+    size_t limit_size = desc->requiredLimits ? sizeof(limits) : 0;
+    if (desc->requiredFeatureCount > (ABI_MAX_PAYLOAD - limit_size) / sizeof(uint32_t)) return invalid;
+    size_t feature_size = desc->requiredFeatureCount * sizeof(uint32_t);
+    size_t size = limit_size + feature_size;
+    if (label > ABI_MAX_PAYLOAD - size || queue > ABI_MAX_PAYLOAD - size - label) return invalid;
+    size += label + queue;
+    unsigned char *data = size ? malloc(size) : NULL;
+    if (size && !data) return invalid;
+    if (desc->requiredLimits) {
+        size_t i = 0;
+#define WRITE_LIMIT(name, type) limits[i++] = desc->requiredLimits->name;
+        ABI_LIMIT_FIELDS(WRITE_LIMIT)
+#undef WRITE_LIMIT
+        memcpy(data, limits, limit_size);
+    }
+    for (size_t i = 0; i < desc->requiredFeatureCount; i++) {
+        uint32_t feature = (uint32_t)desc->requiredFeatures[i];
+        memcpy(data + limit_size + i * sizeof(feature), &feature, sizeof(feature));
+    }
+    if (label) memcpy(data + limit_size + feature_size, desc->label.data, label);
+    if (queue) memcpy(data + size - queue, desc->defaultQueue.label.data, queue);
+    abi_reply reply = rpc_call("device", adapter, (uint32_t)desc->requiredFeatureCount, label, queue,
+                               desc->requiredLimits != NULL, data, size);
+    free(data);
+    return reply;
+}
+
 WGPUFuture wgpuAdapterRequestDevice(WGPUAdapter a, const WGPUDeviceDescriptor *desc,
                                     WGPURequestDeviceCallbackInfo cb)
 {
-    if (desc) {
+    abi_reply reply = request_device(obj_id(a), desc);
+    uint32_t device_id = reply.ok ? reply.value : 0;
+    if (desc && device_id) {
         if (desc->uncapturedErrorCallbackInfo.callback)
             g_uncaptured_cb = desc->uncapturedErrorCallbackInfo;
         if (desc->deviceLostCallbackInfo.callback)
             g_lost_cb = desc->deviceLostCallbackInfo;
     }
-    uint32_t device_id = rpc_simple("device", obj_id(a), 0, 0, 0, 0);
     WGPURequestDeviceStatus st = device_id ? WGPURequestDeviceStatus_Success : WGPURequestDeviceStatus_Error;
     if (cb.mode == WGPUCallbackMode_AllowSpontaneous || cb.mode == 0) {
         WGPUDevice device = (WGPUDevice)wrap_object(device_id, 3);
+        WGPUStringView message = reply.length ? (WGPUStringView){(char *)reply.bytes, reply.length} : EMPTY_STR;
         if (cb.callback)
-            cb.callback(st, device, EMPTY_STR, cb.userdata1, cb.userdata2);
+            cb.callback(st, device, message, cb.userdata1, cb.userdata2);
+        free(reply.bytes);
         return (WGPUFuture){++g_next_future};
     }
     abi_future *f = alloc_future(FUTURE_DEVICE, cb.mode, 0);
-    if (!f)
+    if (!f) {
+        free(reply.bytes);
+        if (device_id) rpc_simple("release", device_id, 0, 0, 0, 0);
         return WGPU_FUTURE_INIT;
+    }
     f->completed = 1;
     f->status = (int)st;
     f->result_id = device_id;
+    if (reply.length) {
+        f->message = calloc(reply.length + 1, 1);
+        if (f->message) memcpy(f->message, reply.bytes, reply.length);
+    }
+    free(reply.bytes);
     f->cb.device = cb;
     return (WGPUFuture){f->id};
 }

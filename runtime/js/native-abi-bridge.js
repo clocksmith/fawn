@@ -57,6 +57,46 @@ const LIMIT_KEYS = [
   ['maxImmediateSize', false],
 ];
 
+// WGPUFeatureName values in the pinned webgpu.h.
+const FEATURE_NAMES = [
+  undefined, 'core-features-and-limits', 'depth-clip-control', 'depth32float-stencil8',
+  'texture-compression-bc', 'texture-compression-bc-sliced-3d', 'texture-compression-etc2',
+  'texture-compression-astc', 'texture-compression-astc-sliced-3d', 'timestamp-query',
+  'indirect-first-instance', 'shader-f16', 'rg11b10ufloat-renderable', 'bgra8unorm-storage',
+  'float32-filterable', 'float32-blendable', 'clip-distances', 'dual-source-blending',
+  'subgroups', 'texture-formats-tier1', 'texture-formats-tier2', 'primitive-index',
+  'texture-component-swizzle', 'subgroup-size-control', 'texture-compression-unaligned',
+  'atomic-vec2u-min-max',
+];
+
+function unpackDeviceDescriptor(payload, featureCount, labelSize, queueLabelSize, hasLimits) {
+  const requiredLimits = {};
+  let position = 0;
+  if (hasLimits) {
+    for (const [name, wide] of LIMIT_KEYS) {
+      const value = payload.readBigUInt64LE(position);
+      position += 8;
+      if (value === (wide ? 0xffffffffffffffffn : 0xffffffffn)) continue;
+      if (value > BigInt(Number.MAX_SAFE_INTEGER)) throw new RangeError('Unrepresentable required limit ' + name);
+      requiredLimits[name] = Number(value);
+    }
+  }
+  const requiredFeatures = [];
+  for (let i = 0; i < featureCount; i++) {
+    const id = payload.readUInt32LE(position);
+    position += 4;
+    const name = FEATURE_NAMES[id];
+    if (!name) throw new TypeError('Unknown required WebGPU feature ' + id);
+    requiredFeatures.push(name);
+  }
+  assert.equal(payload.length, position + labelSize + queueLabelSize);
+  return {
+    requiredLimits, requiredFeatures,
+    label: payload.toString('utf8', position, position + labelSize),
+    defaultQueue: { label: payload.toString('utf8', position + labelSize) },
+  };
+}
+
 function errorTypeOf(error) {
   if (!error) return WGPU_ERROR_TYPE.NoError;
   if (error.name === 'GPUValidationError') return WGPU_ERROR_TYPE.Validation;
@@ -180,7 +220,12 @@ export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity
       case 'adapter_limits':
         return [1, packLimits(object(a, 'adapter').limits)];
       case 'device': {
-        const device = await object(a, 'adapter').requestDevice();
+        let device;
+        try {
+          device = await object(a, 'adapter').requestDevice(unpackDeviceDescriptor(payload, b, x, y, z));
+        } catch (error) {
+          return [0, Buffer.from(String(error.message))];
+        }
         device.addEventListener('uncapturederror', (event) => {
           event.preventDefault?.();
           uncapturedErrors.push({
