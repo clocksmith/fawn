@@ -38,7 +38,7 @@ export function createTextureSurface(core, errors, assertOpen) {
           const viewUsage = desc.usage === undefined || desc.usage === 0 ? usage : desc.usage;
           requireValue(integer(viewUsage) && !(viewUsage & ~usage), 'Unsupported view usage');
           const handle = core.createView(textures.get(texture)?.handle, desc);
-          views.set(view, { handle, usage: viewUsage });
+          views.set(view, { handle, usage: viewUsage, width, height });
         } catch (error) { errors.capture(error); }
         return view;
       },
@@ -177,9 +177,9 @@ export function createTextureSurface(core, errors, assertOpen) {
     const view = views.get(attachment);
     const texture = textures.get(attachment);
     requireValue((view?.usage ?? texture?.usage) & RENDER_ATTACHMENT, 'Expected a render attachment from this device');
-    if (view) return view.handle;
+    if (view) return view;
     texture.defaultView ??= core.createView(texture.handle);
-    return texture.defaultView;
+    return { handle: texture.defaultView, width: texture.width, height: texture.height };
   }
   return { createTexture, createSampler, encode, encodeTextureCopy, writeTexture, renderView };
 }

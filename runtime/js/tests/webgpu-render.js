@@ -1,14 +1,15 @@
 // The application uses only ordinary WebGPU methods after adapter selection.
 import assert from 'node:assert/strict';
 import { createGPU } from '../provider-adapter.js';
-import { graphics } from './wgsl-graphics.js';
+import { graphics, interpolatedGraphics } from './wgsl-graphics.js';
 
 const gpu = createGPU({ backend: 'vulkan', adapterType: 'software' });
 const adapter = await gpu.requestAdapter({ forceFallbackAdapter: true });
 const device = await adapter.requestDevice();
 try {
   device.pushErrorScope('validation');
-  const shader = device.createShaderModule({ code: graphics });
+  const interpolated = process.argv.includes('--interpolated');
+  const shader = device.createShaderModule({ code: interpolated ? interpolatedGraphics : graphics });
   assert.deepEqual((await shader.getCompilationInfo()).messages, []);
   const vertexLayout = { arrayStride: 8, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] };
   // Omitted entry points are selected by stage in this mixed module.
@@ -35,6 +36,17 @@ try {
   pass.setPipeline(indexed);
   pass.setIndexBuffer(indexBuffer, 'uint16');
   pass.drawIndexed(3, 1, 3);
+  pass.setViewport(2, 0, 4, 4, 0, 1);
+  pass.setScissorRect(0, 0, 1, 4);
+  pass.draw(6);
+  pass.setViewport(2, 0, 0, 4, 0, 1);
+  pass.setScissorRect(2, 0, 2, 4);
+  pass.draw(6);
+  pass.setScissorRect(3, 0, 1, 1);
+  pass.setViewport(2, 0, 4, 4, 0, 1);
+  pass.setBlendConstant({ r: 0, g: 0.5, b: 1, a: 1 });
+  pass.setStencilReference(7);
+  pass.draw(6);
   pass.end();
   encoder.copyTextureToBuffer({ texture }, { buffer: output, bytesPerRow: 256 }, [4, 4]);
   device.queue.submit([encoder.finish()]);
@@ -45,7 +57,10 @@ try {
   const expected = new Uint8Array(1024).fill(0x5a);
   for (let y = 0; y < 4; y++) {
     for (let x = 0; x < 4; x++) {
-      const rgb = x >= 2 ? [0, 0, 255] : y < 2 ? [255, 0, 0] : [0, 255, 0];
+      const shifted = x === 3 && y === 0;
+      const covered = x < 2 || shifted;
+      const red = interpolated ? x === 0 : y < 2;
+      const rgb = !covered ? [0, 0, 255] : red ? [255, 0, 0] : [0, 255, 0];
       expected.set([...rgb, 255], y * 256 + x * 4);
     }
   }
@@ -72,7 +87,7 @@ try {
   invalidTexture.destroy();
   await assert.rejects(device.createRenderPipelineAsync({ ...descriptor,
     vertex: { ...descriptor.vertex, entryPoint: 'colors' } }), e => e.name === 'GPUPipelineError' && e.reason === 'validation');
-  console.log(JSON.stringify({ adapter: device.adapterInfo, bytesVerified: expected.length, draws: ['draw', 'drawIndexed'] }));
+  console.log(JSON.stringify({ adapter: device.adapterInfo, interpolated, bytesVerified: expected.length, draws: ['draw', 'drawIndexed'] }));
 } finally {
   device.destroy();
 }

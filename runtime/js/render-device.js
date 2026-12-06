@@ -12,7 +12,7 @@ function clearColor(value) {
   });
 }
 
-export function createRenderPass(descriptor, renderView, encoder, beginPass, endPass, invalidate, renderMethods, trackBuffer) {
+export function createRenderPass(descriptor, renderView, encoder, beginPass, endPass, invalidate, renderMethods, trackBuffer, maxDimension) {
   const label = String(descriptor.label ?? '');
   // WebIDL converts the descriptor on the content timeline before locking the encoder.
   const attachments = [...descriptor.colorAttachments].map((attachment) => {
@@ -31,6 +31,7 @@ export function createRenderPass(descriptor, renderView, encoder, beginPass, end
     };
   });
   let active = false;
+  let attachment;
   const commands = [];
   try {
     beginPass();
@@ -50,8 +51,9 @@ export function createRenderPass(descriptor, renderView, encoder, beginPass, end
     if (color.loadOp === 'clear' && !color.clearValue.every(Number.isFinite)) {
       throw new Error('Clear color is outside the f32 range');
     }
+    attachment = renderView(color.view);
     encoder.renderPass({
-      view: renderView(color.view),
+      view: attachment.handle,
       commands,
       loadOp: color.loadOp,
       storeOp: color.storeOp,
@@ -72,7 +74,7 @@ export function createRenderPass(descriptor, renderView, encoder, beginPass, end
   return {
     label,
     ...debug.methods,
-    ...renderMethods?.(commands, checked, trackBuffer),
+    ...renderMethods?.(commands, checked, trackBuffer, attachment, maxDimension),
     end() {
       checked(() => {
         endPass();

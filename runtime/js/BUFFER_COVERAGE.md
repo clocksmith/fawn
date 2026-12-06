@@ -175,9 +175,13 @@ standalone Vulkan draw features still require public frontend integration.
 With the Vulkan environment above, run
 `bun runtime/js/tests/webgpu-render.js` or `node runtime/js/tests/webgpu-render.js`.
 The unchanged WebGPU workload uses a mixed shader module, selects each stage,
-draws with both pipeline creation paths, and checks all 1,024 bytes of readback
+draws with both pipeline creation paths, changes viewport and scissor state,
+and checks all 1,024 bytes of readback
 including untouched padding. Its negative controls exercise missing vertex
-attributes, a missing vertex buffer and invalid stage selection.
+attributes, a missing vertex buffer and invalid stage selection. Append
+`--interpolated` to exercise a vertex output structure linked to a fragment
+input structure. The pinned dynamic-state validation suite covers viewport,
+scissor, blend constant and stencil reference.
 
 ## Color texture transfers
 

@@ -262,7 +262,8 @@ export function createBufferDevice(driver, createComputeSurface) {
         setPipeline() {},
         setBindGroup() {},
         dispatchWorkgroups() {},
-        ...(compute?.renderMethods && { setVertexBuffer() {}, setIndexBuffer() {}, draw() {}, drawIndexed() {} }),
+        ...(compute?.renderMethods && { setVertexBuffer() {}, setIndexBuffer() {}, draw() {}, drawIndexed() {},
+          setViewport() {}, setScissorRect() {}, setBlendConstant() {}, setStencilReference() {} }),
         end() {},
       });
       return {
@@ -323,7 +324,7 @@ export function createBufferDevice(driver, createComputeSurface) {
       ...(core.supportsRenderPass && {
         beginRenderPass(descriptor) {
           return createRenderPass(descriptor, textures.renderView, encoder, beginPass, endPass, invalidateEncoder,
-            compute?.renderMethods, trackBuffer);
+            compute?.renderMethods, trackBuffer, target.limits.maxTextureDimension2D);
         },
       }),
       ...(textures && {

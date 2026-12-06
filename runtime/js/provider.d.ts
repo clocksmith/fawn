@@ -134,6 +134,10 @@ interface JSRenderPipelineDescriptor extends Label {
 type JSColorCommandEncoder = ReturnType<JSTextureComputeDevice['createCommandEncoder']>;
 type JSColorPassMethod = NonNullable<JSColorCommandEncoder['beginRenderPass']>;
 interface JSVertexRenderPass {
+  setViewport(x: number, y: number, width: number, height: number, minDepth: number, maxDepth: number): void;
+  setScissorRect(x: number, y: number, width: number, height: number): void;
+  setBlendConstant(color: readonly [number, number, number, number] | { r: number; g: number; b: number; a: number }): void;
+  setStencilReference(reference: number): void;
   setBindGroup(index: number, group: object | null, offsets?: readonly number[]): void;
   setPipeline(pipeline: JSPipeline): void;
   setVertexBuffer(slot: number, buffer: JSBuffer | null, offset?: number, size?: number): void;

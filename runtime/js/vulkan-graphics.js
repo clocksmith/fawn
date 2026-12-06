@@ -1,3 +1,4 @@
+import { validViewport } from './render-state.js';
 // General Vulkan bindings, graphics pipelines and render passes for the JavaScript driver.
 // JavaScript builds every Vulkan description, chooses dynamic state and draw order, and
 // retains each object until the fences of the submissions that use it have signalled.
@@ -518,6 +519,8 @@ export function makeVulkanGraphics(context) {
   function recordDraws(command, commands, target, used) {
     let pipeline = null, index = null, dirty = true;
     const groups = [], vertices = new Map();
+    let emptyViewport = false, scissor = Uint32Array.of(0, 0, target.width, target.height);
+    const emptyScissor = new Uint32Array(4);
     function bindBuffer(buffer, usage, offset, size, path) {
       if (!buffer?.buffer || !(buffer.usage & usage)) invalid(path, 'buffer is missing the required usage');
       const bound = size ?? buffer.capacity - offset;
@@ -606,12 +609,14 @@ export function makeVulkanGraphics(context) {
       }
       case 'setViewport': {
         const [x, y, width, height, minDepth, maxDepth] = args;
-        if (![x, y, width, height, minDepth, maxDepth].every(Number.isFinite) || width < 0 || height < 0 ||
-            x < 0 || y < 0 || x + width > target.width || y + height > target.height ||
-            minDepth < 0 || maxDepth > 1 || minDepth > maxDepth) {
-          invalid(path, 'viewport is outside the attachments');
+        if (!validViewport(x, y, width, height, minDepth, maxDepth, limits.imageDimension2D)) {
+          invalid(path, 'viewport exceeds device bounds');
         }
-        setViewport(command, x, y, width, height, minDepth, maxDepth);
+        // Vulkan requires nonzero viewport width. An empty scissor covers a zero-area WebGPU viewport.
+        const empty = !width || !height;
+        if (empty !== emptyViewport) vk.scissor(command, ptr(empty ? emptyScissor : scissor));
+        emptyViewport = empty;
+        if (!empty) setViewport(command, x, y, width, height, minDepth, maxDepth);
         break;
       }
       case 'setScissorRect': {
@@ -620,7 +625,8 @@ export function makeVulkanGraphics(context) {
             y + height > target.height) {
           invalid(path, 'scissor is outside the attachments');
         }
-        vk.scissor(command, ptr(Uint32Array.of(x, y, width, height)));
+        scissor = Uint32Array.of(x, y, width, height);
+        if (!emptyViewport) vk.scissor(command, ptr(scissor));
         break;
       }
       case 'setBlendConstant': {

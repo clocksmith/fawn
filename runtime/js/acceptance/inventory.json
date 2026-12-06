@@ -59,10 +59,10 @@
     "runtime/c/native/LEGACY_SYMBOLS.txt": "fdfbd1ea11715abb1bea1e50efb63af4e22923e6e87ce4f156212b31d2a9d4d4",
     "runtime/c/native/SHARED_MEMORY_SYMBOLS.txt": "d74062724a49eb9968f0d740656abb992e6b9dfdf810fee324cb3346acf0f9aa",
     "runtime/c/native/src/procedures.c": "3205a040ffa63a07d1b52565a6f05b0ea3bbecbdf99b2d396e4bdddbe4283159",
-    "runtime/js/provider.d.ts": "f8eb402699fda2bbe33d3c0869ddb1c971a5ce8d9e8e0b50260fdf366e2f05e7",
+    "runtime/js/provider.d.ts": "8d5a0d4245e48c4a8f3cba23eb46dd3de90a226a90bf41909b131e693c0e0203",
     "runtime/vendor/webgpu-headers/webgpu.h": "0314dc40d4641dfe9638ae82071926c0a4136a4bf525c54098b58be345e9b4ed"
   },
-  "domainSha256": "7a3ac90f31c6d84695a7c80e0843c5d97811e6151b77e0b6658b628e178f1e2f",
+  "domainSha256": "9998fc71d2bcd763f65c5a6057ba34c2b38d968ae12d09de28ebee99ab0470ea",
   "domains": {
     "blink-webidl": [
       "GPU.getPreferredCanvasFormat()",
@@ -8934,9 +8934,13 @@
       "doe-gpu/js#JSVertexRenderPass.draw(vertexCount,instanceCount?,firstVertex?,firstInstance?)",
       "doe-gpu/js#JSVertexRenderPass.drawIndexed(indexCount,instanceCount?,firstIndex?,baseVertex?,firstInstance?)",
       "doe-gpu/js#JSVertexRenderPass.setBindGroup(index,group,offsets?)",
+      "doe-gpu/js#JSVertexRenderPass.setBlendConstant(color)",
       "doe-gpu/js#JSVertexRenderPass.setIndexBuffer(buffer,format,offset?,size?)",
       "doe-gpu/js#JSVertexRenderPass.setPipeline(pipeline)",
+      "doe-gpu/js#JSVertexRenderPass.setScissorRect(x,y,width,height)",
+      "doe-gpu/js#JSVertexRenderPass.setStencilReference(reference)",
       "doe-gpu/js#JSVertexRenderPass.setVertexBuffer(slot,buffer,offset?,size?)",
+      "doe-gpu/js#JSVertexRenderPass.setViewport(x,y,width,height,minDepth,maxDepth)",
       "doe-gpu/js#JSVulkanDevice",
       "doe-gpu/js#JSVulkanDevice extends JSTextureComputeDevice",
       "doe-gpu/js#JSVulkanDevice.createCommandEncoder(descriptor?)",
