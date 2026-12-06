@@ -7,11 +7,12 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   formatUnavailableLibraryMessage,
+  platformInstallHint,
   resolveDoeLibrarySelection,
 } from '../../src/vendor/webgpu/platform-package.js';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +42,29 @@ try {
   { cwd: directory, env: { ...process.env, DOE_WEBGPU_LIB: 'missing/libwebgpu_doe_c.so' }, encoding: 'utf8' }));
   assert.match(failure.message, /selected provider .*missing\/libwebgpu_doe_c\.so does not exist/);
   assert.equal(failure.reason, 'runtime_library_unavailable', 'explicit selection fails before addon discovery');
+  // Resolve from a consumer install without any workspace addons or optional packages.
+  const consumerPackage = join(directory, 'node_modules', 'doe-gpu');
+  mkdirSync(consumerPackage, { recursive: true });
+  cpSync(new URL('../../src', import.meta.url), join(consumerPackage, 'src'), {
+    recursive: true, filter: source => !source.endsWith(join('vendor', 'build')),
+  });
+  copyFileSync(new URL('../../package.json', import.meta.url), join(consumerPackage, 'package.json'));
+  const diagnoseAddon = () => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', `
+    import { providerInfo, requestDevice } from "doe-gpu";
+    try { await requestDevice(); } catch (error) {
+      console.log(JSON.stringify({ reported: providerInfo().loadError, message: error.message, cause: error.cause?.code }));
+    }
+  `], { cwd: directory, env: { ...process.env, DOE_WEBGPU_LIB: 'libwebgpu_doe_c.so' }, encoding: 'utf8' }));
+  const missingAddon = diagnoseAddon();
+  assert.equal(missingAddon.reported, missingAddon.message);
+  assert.match(missingAddon.message, /Native addon not found/);
+  const prebuild = join(consumerPackage, 'prebuilds', `${process.platform}-${process.arch}`);
+  mkdirSync(prebuild, { recursive: true });
+  writeFileSync(join(prebuild, 'doe_napi.node'), 'invalid native addon');
+  const brokenAddon = diagnoseAddon();
+  assert.equal(brokenAddon.reported, brokenAddon.message);
+  assert.match(brokenAddon.message, /Native addon failed to load.*doe_napi.node/s);
+  assert.equal(brokenAddon.cause, 'ERR_DLOPEN_FAILED');
   for (const variable of ['DOE_WEBGPU_LIB', 'DOE_LIB']) {
     for (const selected of ['libwebgpu_doe_c.so', 'missing/libwebgpu_doe_c.so']) {
       const probe = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e',
@@ -114,6 +138,12 @@ assert.match(
   formatUnavailableLibraryMessage(null),
   /libwebgpu_doe not found/,
 );
+const { optionalDependencies } = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+for (const [name, version] of Object.entries(optionalDependencies)) {
+  const [platform, arch] = name.split('-').slice(-2);
+  assert.ok(platformInstallHint(platform, arch).includes(`npm install ${name}@${version}`));
+}
+assert.match(platformInstallHint('freebsd', 'x64'), /no optional native package for freebsd-x64/);
 const bunFfiSource = readFileSync(new URL('../../src/vendor/webgpu/bun-ffi.js', import.meta.url), 'utf8');
 assert.match(bunFfiSource, /missingOverride:\s*DOE_LIB_OVERRIDE_MISSING/);
 assert.match(bunFfiSource, /formatUnavailableLibraryMessage\(DOE_LIB_OVERRIDE_MISSING\)/);

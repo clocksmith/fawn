@@ -4717,11 +4717,7 @@ export function providerInfo() {
     const nativeFastPaths = nativeFastPathInfoFromSymbols();
     return buildProviderInfo({
         loaded: !!DOE_LIB_PATH,
-        loadError: DOE_LIB_OVERRIDE_MISSING
-            ? formatUnavailableLibraryMessage(DOE_LIB_OVERRIDE_MISSING)
-            : !DOE_LIB_PATH
-                ? "libwebgpu_doe not found"
-                : "",
+        loadError: DOE_LIB_PATH ? "" : formatUnavailableLibraryMessage(DOE_LIB_OVERRIDE_MISSING),
         defaultCreateArgs: [],
         doeNative: flavor === "doe-dropin" || flavor === "doe-c",
         libraryFlavor: flavor,

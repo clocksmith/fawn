@@ -14,6 +14,7 @@ import {
   WORKSPACE_ROOT,
   formatUnavailableLibraryMessage,
   isInstalledPackageRoot,
+  platformInstallHint,
   resolveDoeLibrarySelection,
   resolvePlatformPackageAddonPath,
 } from './platform-package.js';
@@ -192,6 +193,7 @@ const WEBGPU_GLOBALS = Object.freeze({
 });
 
 let addon;
+let addonLoadError;
 let doeLibraryPath;
 let doeLibraryOverrideMissing = null;
 let doeBuildMetadata;
@@ -276,10 +278,12 @@ function loadAddon() {
     ? [...packagedCandidates, ...workspaceCandidates]
     : [...workspaceCandidates, ...packagedCandidates];
   for (const candidate of candidates) {
+    if (!candidate) continue;
     try {
       return require(candidate);
-    } catch {
-      // Keep searching. The common local failure is an incompatible stale binary.
+    } catch (error) {
+      // Keep searching, but preserve the loader diagnostic for the preferred existing binary.
+      if (!addonLoadError && existsSync(candidate)) addonLoadError = error;
     }
   }
   return null;
@@ -311,6 +315,14 @@ function currentDoeBuildMetadata() {
   return doeBuildMetadata;
 }
 
+function unavailableAddonMessage() {
+  const hint = isInstalledPackageRoot()
+    ? platformInstallHint()
+    : 'Build the workspace addon with `npm run build:addon` in packages/doe-gpu.';
+  if (addonLoadError) return `doe-gpu: Native addon failed to load. ${addonLoadError.message}. ${hint}`;
+  return `doe-gpu: Native addon not found. ${hint}`;
+}
+
 function unavailableLibraryError() {
   const detail = formatUnavailableLibraryMessage(doeLibraryOverrideMissing);
   return attachProviderAvailability(
@@ -327,11 +339,9 @@ function ensureLibrary() {
   if (doeLibraryOverrideMissing) throw unavailableLibraryError();
   const nativeAddon = currentAddon();
   if (!nativeAddon) {
-    const detail = (
-      'doe-gpu: Native addon not found. Install the matching doe-gpu optional platform package, or run `npm run build:addon` / `npx node-gyp rebuild` in a built workspace.'
-    );
+    const detail = unavailableAddonMessage();
     throw attachProviderAvailability(
-      new Error(detail),
+      new Error(detail, { cause: addonLoadError }),
       providerAvailabilityFailure({
         reason: 'native_addon_unavailable',
         stage: 'native.ensureLibrary',
@@ -2925,25 +2935,21 @@ export function providerInfo() {
   const flavor = libraryFlavor(libraryPath);
   let nativeFastPaths = null;
   let libraryError = '';
-  if (nativeAddon && libraryPath) {
+  try {
+    ensureLibrary();
+  } catch (error) {
+    libraryError = error?.message || String(error);
+  }
+  if (!libraryError && typeof nativeAddon.nativeFastPathInfo === 'function') {
     try {
-      ensureLibrary();
-    } catch (error) {
-      libraryError = error?.message || String(error);
-    }
-    if (!libraryError && typeof nativeAddon.nativeFastPathInfo === 'function') {
-      try {
-        nativeFastPaths = nativeAddon.nativeFastPathInfo();
-      } catch {
-        nativeFastPaths = null;
-      }
+      nativeFastPaths = nativeAddon.nativeFastPathInfo();
+    } catch {
+      nativeFastPaths = null;
     }
   }
   return buildProviderInfo({
-    loaded: !!nativeAddon && !!libraryPath && !libraryError,
-    loadError: doeLibraryOverrideMissing ? unavailableLibraryError().message : !nativeAddon ? 'native addon not found' : !libraryPath
-      ? 'libwebgpu_doe not found'
-      : libraryError,
+    loaded: !libraryError,
+    loadError: libraryError,
     defaultCreateArgs: [],
     doeNative: flavor === 'doe-dropin' || flavor === 'doe-c',
     libraryFlavor: flavor,
