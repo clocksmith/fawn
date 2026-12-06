@@ -70,6 +70,37 @@ export interface WebGpuCommandRecording {
   }[];
 }
 
+export type BrowserCommandRoute = "webgpu" | "fawn-batch";
+export type BrowserCommandEncoder = Pick<GPUCommandEncoder,
+  "clearBuffer" | "copyBufferToBuffer" | "copyBufferToTexture" |
+  "copyTextureToBuffer" | "copyTextureToTexture" | "resolveQuerySet" |
+  "pushDebugGroup" | "popDebugGroup" | "insertDebugMarker"
+> & {
+  beginComputePass(descriptor?: GPUComputePassDescriptor): Pick<GPUComputePassEncoder,
+    "setPipeline" | "setBindGroup" | "dispatchWorkgroups" | "dispatchWorkgroupsIndirect" |
+    "pushDebugGroup" | "popDebugGroup" | "insertDebugMarker" | "end"
+  >;
+  beginRenderPass(descriptor: GPURenderPassDescriptor): Pick<GPURenderPassEncoder,
+    "setPipeline" | "setBindGroup" | "setIndexBuffer" | "setVertexBuffer" |
+    "draw" | "drawIndexed" | "drawIndirect" | "drawIndexedIndirect" |
+    "setViewport" | "setScissorRect" | "setBlendConstant" | "setStencilReference" |
+    "beginOcclusionQuery" | "endOcclusionQuery" | "executeBundles" |
+    "pushDebugGroup" | "popDebugGroup" | "insertDebugMarker" | "end"
+  >;
+  /** Nonstandard WebGPU extension, where supported by the selected route. */
+  writeTimestamp(querySet: GPUQuerySet, queryIndex: GPUSize32): void;
+  finish(descriptor?: GPUCommandBufferDescriptor): WebGpuCommandRecording;
+};
+export interface BrowserCommandFrontend {
+  readonly route: BrowserCommandRoute;
+  setRoute(route: BrowserCommandRoute): void;
+  createCommandEncoder(descriptor?: GPUCommandEncoderDescriptor): BrowserCommandEncoder;
+  submit(recording: WebGpuCommandRecording): Promise<void>;
+}
+export function createBrowserCommandFrontend(device: GPUDevice, options?: {
+  route?: BrowserCommandRoute;
+}): BrowserCommandFrontend;
+
 export interface FawnCommandBatchBridge {
   readonly commandBatchVersion: 1 | 2;
   resourceId(device: GPUDevice, resource: object, kind: string): number;
@@ -188,6 +219,7 @@ declare const _default: {
   capturedWebGpuCommands: typeof capturedWebGpuCommands;
   replayWebGpuCommandRecording: typeof replayWebGpuCommandRecording;
   createFawnCommandBackend: typeof createFawnCommandBackend;
+  createBrowserCommandFrontend: typeof createBrowserCommandFrontend;
   createBrowserRuntimeIdentity: typeof createBrowserRuntimeIdentity;
   create: typeof create;
   createInstance: typeof createInstance;
