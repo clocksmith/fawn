@@ -98,16 +98,14 @@ WGPUTexture wgpuDeviceCreateTexture(WGPUDevice handle, const WGPUTextureDescript
     }
     /* viewFormats compatibility is the resource owner's rule; the backend owns
      * the native mutable-format list and admits only srgb/unorm pairs. */
-    doe_vk_texture_format view_formats[2];
-    uint32_t view_format_count = 0;
+    doe_vk_texture_format alternate_format = 0;
     for (size_t i = 0; i < descriptor->viewFormatCount; ++i) {
-        doe_vk_texture_format mapped;
         if (descriptor->viewFormats[i] == descriptor->format) continue;
-        if (view_format_count == 2 || !native_texture_format(device->features, descriptor->viewFormats[i], &mapped)) {
+        if (!native_texture_format(device->features, descriptor->viewFormats[i], &alternate_format)) {
             native_error(device, WGPUErrorType_Validation, "texture format reinterpretation unsupported");
             return NULL;
         }
-        view_formats[view_format_count++] = mapped;
+        break; /* Admission checked every element; only one distinct alternate is compatible. */
     }
     doe_resource_texture_desc desc = {
         .dimension=descriptor->dimension ? descriptor->dimension : WGPUTextureDimension_2D,
@@ -122,7 +120,7 @@ WGPUTexture wgpuDeviceCreateTexture(WGPUDevice handle, const WGPUTextureDescript
     doe_vk_texture_desc native = {.width=desc.width, .height=desc.height,
         .depth_or_layers=desc.depth_or_layers, .mip_levels=desc.mip_levels,.sample_count=desc.samples,
         .usage=DOE_VK_TEXTURE_COPY_DST, /* Initialization is internal usage only. */
-        .view_formats=view_format_count ? view_formats : NULL,.view_format_count=view_format_count};
+        .view_formats=alternate_format ? &alternate_format : NULL,.view_format_count=alternate_format ? 1u : 0u};
     const bool depth_stencil = native_depth_format(device->features, desc.format, &native.format);
     if (!depth_stencil && !native_texture_format(device->features, desc.format, &native.format)) {
         native_error(device, WGPUErrorType_Validation, "texture shape or format unsupported");

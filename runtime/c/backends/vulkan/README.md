@@ -143,9 +143,9 @@ srgb/unorm pairs RGBA8 and BGRA8: `doe_vk_texture_desc.view_formats` naming the
 pair creates a MUTABLE_FORMAT image chained with `VkImageFormatListCreateInfo`
 (image format first; official Vulkan-Headers v1.3.290 declaration and constants
 in ABI_PROVENANCE.json), and `doe_vk_texture_view_desc.format` selects the pair
-for a view. Passes and pipelines compare view formats. Storage usage with an
-srgb pair is UNSUPPORTED because the srgb view could not be a storage image
-without a per-view usage restriction. Context creation
+for a view. Passes and pipelines compare view formats. A linear storage texture may list its sRGB pair.
+The alternate view excludes storage through `VkImageViewUsageCreateInfo`,
+and descriptor admission checks the view’s effective usage. Context creation
 enables the optional imageCubeArray feature when offered and reports successful
 enablement as `caps.image_cube_array`; cube-array views then require a
 cube-compatible image and whole cubes, and without the feature they return

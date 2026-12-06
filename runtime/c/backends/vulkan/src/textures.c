@@ -248,8 +248,7 @@ static doe_vk_status validate_texture(doe_vk_context *context,
     if (desc->view_format_count != 0 && desc->view_formats == NULL) return DOE_VK_INVALID_ARGUMENT;
     for (uint32_t i = 0; i < desc->view_format_count; ++i) {
         if (desc->view_formats[i] == desc->format) continue;
-        if (desc->view_formats[i] != doe_vk_srgb_pair(desc->format) || doe_vk_srgb_pair(desc->format) == 0 ||
-            (desc->usage & DOE_VK_TEXTURE_STORAGE)) return DOE_VK_UNSUPPORTED;
+        if (desc->view_formats[i] != doe_vk_srgb_pair(desc->format) || doe_vk_srgb_pair(desc->format) == 0) return DOE_VK_UNSUPPORTED;
     }
     bool depth_stencil = doe_vk_format_aspects(desc->format) != VK_IMAGE_ASPECT_COLOR_BIT;
     const uint32_t depth_usage = DOE_VK_TEXTURE_DEPTH_STENCIL_ATTACHMENT |
@@ -505,6 +504,15 @@ bool doe_vk_texture_slice_renderable(const doe_vk_texture_desc *desc) {
     return desc->dimension == DOE_VK_TEXTURE_3D && (desc->usage & DOE_VK_TEXTURE_COLOR_ATTACHMENT) != 0;
 }
 
+uint32_t doe_vk_texture_view_usage(const doe_vk_texture_view *view) {
+    const doe_vk_texture_desc *parent = &view->texture->desc;
+    /* Only the linear member of a storable sRGB/unorm pair admits storage.
+     * Its alternate view still admits the parent's sampled/attachment usages. */
+    if (view->desc.format && view->desc.format != parent->format)
+        return parent->usage & ~DOE_VK_TEXTURE_STORAGE;
+    return parent->usage;
+}
+
 bool doe_vk_texture_view_is_slice(const doe_vk_texture_view *view) {
     return view->texture->desc.dimension == DOE_VK_TEXTURE_3D && view->desc.dimension == DOE_VK_VIEW_2D;
 }
@@ -529,7 +537,12 @@ doe_vk_status doe_vk_texture_view_create(doe_vk_texture *texture,
     view->desc = *desc;
     view->aspects = aspects;
     view->format = format;
+    const VkImageViewUsageCreateInfo usage = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_USAGE_CREATE_INFO,
+        .usage = doe_vk_texture_view_usage(view)
+    };
     const VkImageViewCreateInfo info = {
+        .pNext = usage.usage != texture->desc.usage ? &usage : NULL,
         .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
         .image = texture->image,
         .viewType = (uint32_t)desc->dimension,
@@ -546,7 +559,7 @@ doe_vk_status doe_vk_texture_view_create(doe_vk_texture *texture,
         DOE_VK_TEXTURE_COLOR_ATTACHMENT | DOE_VK_TEXTURE_DEPTH_STENCIL_ATTACHMENT;
     /* A view of a destroyed (evicted) texture has no image to view; every use
      * of it is rejected. */
-    if (!(texture->desc.usage & viewable) || texture->evicted) {
+    if (!(usage.usage & viewable) || texture->evicted) {
         *out = view;
         return doe_vk_fail(DOE_VK_OK, "texture view ready without a native view", error);
     }

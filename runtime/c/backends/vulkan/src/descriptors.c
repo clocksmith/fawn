@@ -33,7 +33,7 @@ static doe_vk_status validate_view(doe_vk_commands *commands,
         return DOE_VK_INVALID_ARGUMENT;
     doe_vk_texture *texture = view->texture;
     uint32_t usage = kind == DOE_VK_BINDING_SAMPLED_TEXTURE ? DOE_VK_TEXTURE_SAMPLED : DOE_VK_TEXTURE_STORAGE;
-    if (!(texture->desc.usage & usage)) return DOE_VK_INVALID_ARGUMENT;
+    if (!(doe_vk_texture_view_usage(view) & usage)) return DOE_VK_INVALID_ARGUMENT;
     if (kind == DOE_VK_BINDING_STORAGE_TEXTURE && (view->desc.mip_count != 1 || doe_vk_texture_view_swizzled(view)))
         return DOE_VK_INVALID_ARGUMENT;
     /* A sampled depth/stencil view must select exactly one aspect. */

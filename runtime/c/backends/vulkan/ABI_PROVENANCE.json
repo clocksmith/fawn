@@ -219,6 +219,7 @@
       "VK_ATTACHMENT_UNUSED": 4294967295,
       "VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT": 8,
       "VK_IMAGE_CREATE_2D_ARRAY_COMPATIBLE_BIT": 32,
+      "VK_STRUCTURE_TYPE_IMAGE_VIEW_USAGE_CREATE_INFO": 1000117002,
       "VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO": 1000147000,
       "VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR": 1000470000,
       "VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES": 1000168000,
@@ -506,6 +507,15 @@
         ]
       ],
       "scope": "Core1.1 identity queried through the already-retained vkGetPhysicalDeviceProperties2; device/driver UUIDs are copied, never pipelineCacheUUID or optional LUID fields."
+    },
+    "VkImageViewUsageCreateInfo": {
+      "source": "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Headers/v1.3.290/include/vulkan/vulkan_core.h",
+      "verified_utc": "2026-12-06",
+      "fields": [
+        ["sType", "VkStructureType"],
+        ["pNext", "pointer"],
+        ["usage", "u32"]
+      ]
     },
     "VkImageFormatListCreateInfo": {
       "source": "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Headers/v1.3.290/include/vulkan/vulkan_core.h",

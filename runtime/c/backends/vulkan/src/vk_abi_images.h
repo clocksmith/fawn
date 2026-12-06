@@ -59,6 +59,12 @@ typedef struct VkImageSubresourceRange {
     uint32_t layerCount;
 } VkImageSubresourceRange;
 
+typedef struct VkImageViewUsageCreateInfo {
+    VkStructureType sType;
+    const void *pNext;
+    VkFlags usage;
+} VkImageViewUsageCreateInfo;
+
 typedef struct VkImageViewCreateInfo {
     VkStructureType sType;
     const void *pNext;
