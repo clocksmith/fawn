@@ -1,4 +1,25 @@
 {
+  "name": "@clocksmith/doe-gpu-js-core",
+  "version": "0.0.0-experimental",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./provider.d.ts",
+      "default": "./provider.js"
+    }
+  },
+  "files": [
+    "*.js",
+    "*.d.ts",
+    "*-abi.c",
+    "*-abi.h",
+    "*-abi.m",
+    "*-abi.cpp",
+    "!*.test.js",
+    "!*-parity.js",
+    "!vulkan-order.js",
+    "README.md",
+    "BUFFER_COVERAGE.md"
+  ]
 }

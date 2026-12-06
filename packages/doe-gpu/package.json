@@ -19,6 +19,10 @@
       "types": "./src/api.d.ts",
       "default": "./src/api.js"
     },
+    "./js": {
+      "types": "./src/js.d.ts",
+      "default": "./src/js.js"
+    },
     "./native": {
       "types": "./src/native.d.ts",
       "default": "./src/native.js"

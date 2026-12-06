@@ -1,0 +1,329 @@
+// WGSL syntax admitted by the independent compute backend. Nodes retain source offsets.
+const reserved = new Set(
+  `
+alias break case const const_assert continue continuing default diagnostic discard else enable false fn
+for if let loop override requires return struct switch true var while NULL Self abstract active alignas
+alignof as asm asm_fragment async attribute auto await become cast catch class co_await co_return co_yield
+coherent column_major common compile compile_fragment concept const_cast consteval constexpr constinit
+crate debugger decltype delete demote demote_to_helper do dynamic_cast enum explicit export extends extern
+external fallthrough filter final finally friend from fxgroup get goto groupshared highp impl implements
+import inline instanceof interface layout lowp macro macro_rules match mediump meta mod module move mut
+mutable namespace new nil noexcept noinline nointerpolation non_coherent noncoherent noperspective null
+nullptr of operator package packoffset partition pass patch pixelfragment precise precision premerge priv
+protected pub public readonly ref regardless register reinterpret_cast require resource restrict self set
+shared sizeof smooth snorm static static_assert static_cast std subroutine super target template this
+thread_local throw trait try type typedef typeid typename typeof union unless unorm unsafe unsized use
+using varying virtual volatile wgsl where with writeonly yield
+`
+    .trim()
+    .split(/\s+/),
+);
+
+export class WGSLError extends Error {
+  constructor(source, offset, message, code = 'DOE_JS_WGSL_UNSUPPORTED') {
+    const lines = source.slice(0, offset).split(/\r\n|\n|\r/);
+    const column = lines.at(-1).length + 1;
+    super(`WGSL ${lines.length}:${column}: ${message}`);
+    this.name = 'WGSLError';
+    this.code = code;
+    this.offset = offset;
+    this.line = lines.length;
+    this.column = column;
+  }
+}
+
+const typeNames = new Set(['array', 'bool', 'f32', 'i32', 'u32', 'vec3', 'vec3u']);
+const identifier = /^[A-Za-z_][A-Za-z_0-9]*$/;
+const tokenPattern =
+  /(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?f?|[0-9]+[eE][+-]?[0-9]+f?|0x[0-9a-fA-F]+[iu]?|[0-9]+[iuf]?|[A-Za-z_][A-Za-z_0-9]*|--|\+\+|>=|<=|==|!=|&&|\|\||[{}()\[\]@;:,.&<>!=+*/%-]/y;
+
+function lex(source) {
+  const tokens = [];
+  for (let i = 0; i < source.length; ) {
+    if (/[ \t\r\n]/.test(source[i])) {
+      i++;
+      continue;
+    }
+    if (source.startsWith('//', i)) {
+      i += 2;
+      while (i < source.length && source[i] !== '\n' && source[i] !== '\r') i++;
+      continue;
+    }
+    if (source.startsWith('/*', i)) {
+      const start = i;
+      let depth = 1;
+      i += 2;
+      while (i < source.length && depth) {
+        if (source.startsWith('/*', i)) {
+          depth++;
+          i += 2;
+        } else if (source.startsWith('*/', i)) {
+          depth--;
+          i += 2;
+        } else i++;
+      }
+      if (depth)
+        throw new WGSLError(source, start, 'unterminated block comment', 'DOE_JS_WGSL_INVALID');
+      continue;
+    }
+    tokenPattern.lastIndex = i;
+    const match = tokenPattern.exec(source);
+    if (!match) throw new WGSLError(source, i, 'unsupported token');
+    tokens.push({ text: match[0], pos: i });
+    if (tokens.length > 16000) throw new WGSLError(source, i, 'module exceeds token limit');
+    i = tokenPattern.lastIndex;
+  }
+  tokens.push({ text: '<end>', pos: source.length });
+  return tokens;
+}
+
+const precedence = new Map([
+  ['||', 1],
+  ['&&', 2],
+  ['==', 3],
+  ['!=', 3],
+  ['<', 4],
+  ['<=', 4],
+  ['>', 4],
+  ['>=', 4],
+  ['+', 5],
+  ['-', 5],
+  ['*', 6],
+  ['/', 6],
+  ['%', 6],
+]);
+
+export function parseWGSL(source) {
+  if (typeof source !== 'string') throw new TypeError('WGSL source must be a string');
+  if (source.length > 256 * 1024) throw new WGSLError(source, 0, 'module exceeds source limit');
+  const tokens = lex(source);
+  let at = 0;
+  const token = () => tokens[at];
+  const fail = (message, pos = token().pos) => {
+    throw new WGSLError(source, pos, message);
+  };
+  const take = (text) => {
+    if (token().text !== text) return false;
+    at++;
+    return true;
+  };
+  const need = (text) => {
+    if (!take(text)) fail(`expected '${text}', found '${token().text}'`);
+  };
+  function name() {
+    const t = token();
+    if (
+      !identifier.test(t.text) ||
+      reserved.has(t.text) ||
+      t.text === '_' ||
+      t.text.startsWith('__')
+    )
+      fail(`invalid or reserved name '${t.text}'`);
+    at++;
+    return t.text;
+  }
+  function declarationName() {
+    const { pos } = token();
+    const id = name();
+    if (typeNames.has(id)) fail(`shadowing the predeclared type '${id}' is unsupported`, pos);
+    return id;
+  }
+  function number() {
+    const t = token();
+    if (!/^(0|[1-9][0-9]*)[ui]?$/.test(t.text)) fail('expected a nonnegative integer literal');
+    at++;
+    const value = Number(t.text.replace(/[ui]$/, ''));
+    if (!Number.isSafeInteger(value) || value > 0xffffffff) fail('integer is too large', t.pos);
+    if (t.text.endsWith('i') && value > 0x7fffffff) fail('integer outside i32 range', t.pos);
+    return value;
+  }
+  function attributes() {
+    const result = new Map();
+    while (take('@')) {
+      const key = name();
+      if (result.has(key)) fail(`duplicate @${key}`);
+      const args = [];
+      if (key === 'compute') {
+        /* no arguments */
+      } else if (['group', 'binding', 'workgroup_size', 'builtin'].includes(key)) {
+        need('(');
+        do {
+          args.push(key === 'builtin' ? name() : number());
+        } while (take(',') && token().text !== ')');
+        need(')');
+      } else fail(`unsupported attribute @${key}`);
+      result.set(key, args);
+    }
+    return result;
+  }
+  function type() {
+    const spelling = name();
+    if (spelling === 'vec3' && take('<')) {
+      need('u32');
+      need('>');
+      return 'vec3u';
+    }
+    if (!['u32', 'i32', 'f32', 'bool', 'vec3u'].includes(spelling))
+      fail(`unsupported type '${spelling}'`);
+    return spelling;
+  }
+  function compatibleChild(operator, child) {
+    if (child.kind !== 'binary' || child.grouped) return true;
+    const outer = precedence.get(operator);
+    const inner = precedence.get(child.op);
+    if (outer <= 2 && inner <= 2) return operator === child.op;
+    return !(outer >= 3 && outer <= 4 && inner >= 3 && inner <= 4);
+  }
+
+  function expression(depth = 0, minimum = 1) {
+    if (depth > 64) fail('expression nesting limit exceeded');
+    const { pos, text } = token();
+    let node;
+    if (take('(')) {
+      node = expression(depth + 1);
+      node.grouped = true;
+      need(')');
+    } else if (take('!') || take('-') || take('&')) {
+      node = { kind: 'unary', op: text, value: expression(depth + 1, 7), pos };
+    } else if (take('true') || take('false') || /^[0-9.]/.test(text)) {
+      if (/^[0-9.]/.test(text)) at++;
+      node = { kind: 'literal', text, pos };
+    } else {
+      const id = name();
+      if (take('(')) {
+        const args = [];
+        if (token().text !== ')') {
+          do {
+            args.push(expression(depth + 1));
+          } while (take(',') && token().text !== ')');
+        }
+        need(')');
+        node = { kind: 'call', name: id, args, pos };
+      } else node = { kind: 'ref', name: id, pos };
+    }
+    while (true) {
+      if (take('.')) node = { kind: 'field', base: node, member: name(), pos };
+      else if (take('[')) {
+        const index = expression(depth + 1);
+        need(']');
+        node = { kind: 'index', base: node, index, pos };
+      } else break;
+    }
+    while ((precedence.get(token().text) ?? 0) >= minimum) {
+      const op = token().text;
+      at++;
+      const right = expression(depth + 1, precedence.get(op) + 1);
+      if (!compatibleChild(op, node) || !compatibleChild(op, right)) {
+        fail('these WGSL operators require explicit parentheses', pos);
+      }
+      node = { kind: 'binary', op, left: node, right, pos };
+    }
+    return node;
+  }
+  function block(depth) {
+    if (depth > 48) fail('block nesting limit exceeded');
+    need('{');
+    const statements = [];
+    while (!take('}')) {
+      const { pos, text } = token();
+      if (take('let') || take('var')) {
+        const id = declarationName();
+        const annotation = take(':') ? type() : null;
+        const value = take('=') ? expression() : null;
+        if (!value && (text === 'let' || !annotation))
+          fail('initializer or typed variable required');
+        need(';');
+        statements.push({
+          kind: 'local',
+          name: id,
+          mutable: text === 'var',
+          annotation,
+          value,
+          pos,
+        });
+      } else if (take('if')) {
+        const condition = expression();
+        const yes = block(depth + 1);
+        const no = take('else') ? block(depth + 1) : null;
+        statements.push({ kind: 'if', condition, yes, no, pos });
+      } else if (take('return')) {
+        need(';');
+        statements.push({ kind: 'return', pos });
+      } else if (take(';')) {
+        continue;
+      } else {
+        const target = expression();
+        need('=');
+        const value = expression();
+        need(';');
+        statements.push({ kind: 'assign', target, value, pos });
+      }
+    }
+    return statements;
+  }
+
+  const bindings = [];
+  const entries = [];
+  while (token().text !== '<end>') {
+    if (take(';')) continue;
+    const pos = token().pos;
+    const attrs = attributes();
+    if (take('var')) {
+      if (
+        attrs.size !== 2 ||
+        attrs.get('group')?.length !== 1 ||
+        attrs.get('binding')?.length !== 1
+      )
+        fail('storage declarations require one @group and @binding', pos);
+      need('<');
+      need('storage');
+      const access = take(',') ? name() : 'read';
+      if (access !== 'read' && access !== 'read_write') fail('unsupported storage access');
+      need('>');
+      const id = declarationName();
+      need(':');
+      need('array');
+      need('<');
+      const scalar = type();
+      if (!['u32', 'i32', 'f32'].includes(scalar)) fail('storage array requires a numeric scalar');
+      need('>');
+      need(';');
+      bindings.push({
+        name: id,
+        group: attrs.get('group')[0],
+        binding: attrs.get('binding')[0],
+        type: scalar,
+        access,
+        pos,
+      });
+    } else if (take('fn')) {
+      const size = attrs.get('workgroup_size');
+      if (
+        !attrs.has('compute') ||
+        attrs.size !== 2 ||
+        !size ||
+        size.length > 3 ||
+        size.some((n) => n < 1)
+      )
+        fail('only compute entry points with a positive literal workgroup size are supported', pos);
+      while (size.length < 3) size.push(1);
+      if (size.reduce((a, b) => a * b, 1) > 256 || size[2] > 64)
+        fail('workgroup size exceeds supported limits', pos);
+      const id = declarationName();
+      need('(');
+      let gid = null;
+      if (token().text !== ')') {
+        const a = attributes();
+        if (a.size !== 1 || a.get('builtin')?.join(',') !== 'global_invocation_id')
+          fail('expected @builtin(global_invocation_id)');
+        gid = declarationName();
+        need(':');
+        if (type() !== 'vec3u') fail('global_invocation_id requires vec3<u32>');
+        take(',');
+      }
+      need(')');
+      entries.push({ name: id, gid, size, body: block(0), pos });
+    } else fail('expected a storage array or compute entry point', pos);
+  }
+  return { bindings, entries };
+}

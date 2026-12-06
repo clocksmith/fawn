@@ -1,10 +1,14 @@
-// Experimental independent Doe core: buffer state, validation, and copy batches.
+// Device-owned buffer state and ordered submission to one native queue.
+import { createComputeCommands } from './compute-command.js';
 const MAP_READ = 0x0001;
+const MAP_WRITE = 0x0002;
 const COPY_SRC = 0x0004;
 const COPY_DST = 0x0008;
+const STORAGE = 0x0080;
 const ALIGNMENT = 4;
-const COPY_SCOPE = MAP_READ | COPY_SRC | COPY_DST;
-const MAX_EXPERIMENT_BUFFER_BYTES = 64 * 1024 * 1024;
+const SUPPORTED_USAGE = MAP_READ | MAP_WRITE | COPY_SRC | COPY_DST | STORAGE;
+export const MAX_EXPERIMENT_BUFFER_BYTES = 64 * 1024 * 1024;
+const CLEAR_CHUNK_BYTES = 64 * 1024;
 
 function invalid(path, message) {
   const error = new Error(`${path}: ${message}`);
@@ -19,11 +23,78 @@ function sizeArgument(value, path) {
   return value;
 }
 
-function createBufferCore(driver) {
+function createBufferCore(driver, onFailure) {
   const buffers = new WeakMap();
   const live = new Set();
   const recordings = new WeakMap();
+  const compute = createComputeCommands(driver);
+  const outstanding = new Set();
+  let gpuIssued = Promise.resolve();
   let state = 'open';
+  let failure;
+  let closing;
+  let clearSource;
+
+  function fail(error) {
+    if (!failure) { failure = error; onFailure?.(error); }
+    if (state === 'open') state = 'failed';
+  }
+
+  function retire(item) {
+    if (!live.has(item) && !item.uses.size && !item.released) {
+      item.released = true;
+      native(() => driver.release(item.handle));
+    }
+  }
+
+  // GPU commands follow queue issue order. Shared-memory host operations wait
+  // only for users of their own buffers so a pending readback on one slot
+  // does not stall submission for another slot.
+  function schedule(items, action, hostAccess = false) {
+    const dependencies = hostAccess ? [] : [gpuIssued];
+    for (const item of items) {
+      if (hostAccess) {
+        for (const use of item.uses) dependencies.push(use);
+      } else if (item.lastHost) {
+        dependencies.push(item.lastHost);
+      }
+    }
+    const started = Promise.all(dependencies).then(() => {
+      if (failure) throw failure;
+      return { result: action() };
+    });
+    if (!hostAccess) gpuIssued = started.then(() => {}, fail);
+    const done = started.then(({ result }) => result).catch(error => {
+      fail(error);
+      throw error;
+    }).finally(() => {
+      let releaseError;
+      for (const item of items) {
+        item.uses.delete(done);
+        if (item.lastHost === done) item.lastHost = undefined;
+        try { retire(item); } catch (error) { releaseError ??= error; }
+      }
+      if (releaseError) throw releaseError;
+    });
+    for (const item of items) {
+      item.uses.add(done);
+      if (hostAccess) item.lastHost = done;
+    }
+    outstanding.add(done);
+    done.then(() => outstanding.delete(done), () => outstanding.delete(done));
+    return done;
+  }
+
+  async function drain(snapshot) {
+    const results = await Promise.allSettled(snapshot);
+    const rejected = results.find(result => result.status === 'rejected');
+    if (rejected) throw rejected.reason;
+  }
+
+  function onSubmittedWorkDone() {
+    assertOpen();
+    return drain([...outstanding]);
+  }
 
   function assertOpen() {
     if (state !== 'open') invalid('device', state);
@@ -37,27 +108,31 @@ function createBufferCore(driver) {
     return item;
   }
 
-  function native(action) {
+  function native(action, allocation = false) {
     try {
       return action();
     } catch (error) {
-      state = 'failed';
+      if (!allocation || error.code !== 'DOE_JS_OUT_OF_MEMORY') fail(error);
       throw error;
     }
   }
 
-  function createBuffer(size, usage) {
+  function createBuffer(size, usage, mappedAtCreation = false) {
     assertOpen();
-    sizeArgument(size, 'createBuffer.size');
-    if (!size || size > MAX_EXPERIMENT_BUFFER_BYTES) invalid('createBuffer.size', 'outside experimental limits');
-    if (!Number.isSafeInteger(usage) || usage <= 0 || usage > COPY_SCOPE
-        || (usage & ~COPY_SCOPE) || ((usage & MAP_READ) && (usage & COPY_SRC))) {
+    if (!Number.isSafeInteger(size) || size < 0 || size > MAX_EXPERIMENT_BUFFER_BYTES) {
+      invalid('createBuffer.size', 'outside experimental limits');
+    }
+    if (mappedAtCreation) sizeArgument(size, 'createBuffer.size');
+    if (!Number.isSafeInteger(usage) || usage <= 0 || usage > SUPPORTED_USAGE
+        || (usage & ~SUPPORTED_USAGE) || ((usage & MAP_READ) && (usage & ~(MAP_READ | COPY_DST)))
+        || ((usage & MAP_WRITE) && (usage & ~(MAP_WRITE | COPY_SRC)))) {
       invalid('createBuffer.usage', 'unsupported buffer usage');
     }
-    const item = { handle: native(() => driver.allocate(size)), size, usage };
+    const capacity = Math.max(ALIGNMENT, Math.ceil(size / ALIGNMENT) * ALIGNMENT);
+    const item = { handle: native(() => driver.allocate(capacity, usage), true), size, usage, uses: new Set(), mappedAtCreation };
     live.add(item);
     const handle = Object.freeze({ size, usage, destroy() {
-      if (live.delete(item)) driver.release(item.handle);
+      if (live.delete(item)) retire(item);
     } });
     buffers.set(handle, item);
     return handle;
@@ -71,7 +146,8 @@ function createBufferCore(driver) {
     sizeArgument(offset, 'writeBuffer.offset');
     sizeArgument(bytes.byteLength, 'writeBuffer.data.byteLength');
     const dst = get(buffer, COPY_DST, offset, bytes.byteLength, 'writeBuffer.buffer');
-    native(() => driver.write(dst.handle, offset, bytes));
+    const snapshot = new Uint8Array(bytes);
+    return schedule([dst], () => driver.write(dst.handle, offset, snapshot), true);
   }
 
   function createCommandEncoder() {
@@ -83,6 +159,13 @@ function createBufferCore(driver) {
       if (finished) invalid('encoder', 'already finished');
     }
     return Object.freeze({
+      clearBuffer(dst, dstOffset = 0, length = dst.size - dstOffset) {
+        assertRecording();
+        sizeArgument(dstOffset, 'clearBuffer.offset');
+        sizeArgument(length, 'clearBuffer.size');
+        get(dst, COPY_DST, dstOffset, length, 'clearBuffer.buffer');
+        ops.push({ clear: true, dst, dstOffset, length });
+      },
       copyBufferToBuffer(src, srcOffset, dst, dstOffset, length) {
         assertRecording();
         sizeArgument(srcOffset, 'copy.sourceOffset');
@@ -92,6 +175,12 @@ function createBufferCore(driver) {
         get(src, COPY_SRC, srcOffset, length, 'copy.source');
         get(dst, COPY_DST, dstOffset, length, 'copy.destination');
         ops.push({ src, srcOffset, dst, dstOffset, length });
+      },
+      dispatchCompute(program, bindings, workgroups) {
+        assertRecording();
+        const dispatch = compute.prepareDispatch(program, bindings, workgroups);
+        for (const buffer of dispatch.buffers) get(buffer, STORAGE, 0, 0, 'compute.buffer');
+        ops.push({ dispatch });
       },
       finish() {
         assertRecording();
@@ -103,44 +192,133 @@ function createBufferCore(driver) {
     });
   }
 
-  function submit(recording) {
-    assertOpen();
-    const ops = recordings.get(recording);
-    if (!ops) invalid('submit', 'expected an unsubmitted recording on this device');
-    // Check every resource again before any command reaches the driver.
-    const batch = ops.map(({ src, srcOffset, dst, dstOffset, length }) => ({
-      src: get(src, COPY_SRC, srcOffset, length, 'submit.source').handle,
-      dst: get(dst, COPY_DST, dstOffset, length, 'submit.destination').handle,
-      srcOffset, dstOffset, length,
-    }));
-    recordings.delete(recording);
-    const transfers = batch.filter(({ length }) => length > 0);
-    if (transfers.length) native(() => driver.copyAndWait(transfers));
+  async function runGroups(groups) {
+    const commands = [];
+    for (const group of groups) {
+      if (group.clear) {
+        clearSource ??= driver.allocate(CLEAR_CHUNK_BYTES, COPY_SRC);
+        const copies = [];
+        for (let i = 0; i < group.length; i += CLEAR_CHUNK_BYTES) {
+          copies.push({ src: clearSource, srcOffset: 0, dst: group.dst, dstOffset: group.offset + i,
+            length: Math.min(CLEAR_CHUNK_BYTES, group.length - i) });
+        }
+        commands.push({ copies });
+      } else if (group.copies) {
+        commands.push(group);
+      } else {
+        const dispatch = group.dispatch.command(group.handles);
+        if (dispatch) commands.push({ dispatch });
+      }
+    }
+    if (!commands.length) return;
+    if (driver.submitCommands) return driver.submitCommands(commands);
+    const running = [];
+    try {
+      for (const command of commands) {
+        if (command.copies) running.push(driver.copy(command.copies));
+        else {
+          const { pipeline, buffers, lengths, counts } = command.dispatch;
+          running.push(driver.dispatchCompute(pipeline, buffers, lengths, counts));
+        }
+      }
+    } catch (error) {
+      // A later group can fail to issue after earlier ones have reached the GPU.
+      fail(error);
+      await Promise.allSettled(running);
+      throw error;
+    }
+    await drain(running);
   }
 
-  function readBuffer(buffer, offset, length) {
+  function submitMany(commands) {
+    assertOpen();
+    if (!Array.isArray(commands)) invalid('submit', 'expected a list of recordings');
+    const seen = new Set();
+    const items = new Set();
+    const groups = [];
+    for (const recording of commands) {
+      const ops = recordings.get(recording);
+      if (!ops || seen.has(recording)) invalid('submit', 'expected unique unsubmitted recordings on this device');
+      seen.add(recording);
+      for (const op of ops) {
+        if (op.clear) {
+          const dest = get(op.dst, COPY_DST, op.dstOffset, op.length, 'submit.clearBuffer');
+          if (op.length) {
+            items.add(dest);
+            groups.push({ clear: true, dst: dest.handle, offset: op.dstOffset, length: op.length });
+          }
+        } else if (op.dispatch) {
+          const handles = op.dispatch.buffers.map(buffer => {
+            const item = get(buffer, STORAGE, 0, 0, 'submit.compute.buffer');
+            items.add(item);
+            return item.handle;
+          });
+          groups.push({ dispatch: op.dispatch, handles });
+        } else {
+          const { src, srcOffset, dst, dstOffset, length } = op;
+          const input = get(src, COPY_SRC, srcOffset, length, 'submit.source');
+          const output = get(dst, COPY_DST, dstOffset, length, 'submit.destination');
+          if (length) {
+            items.add(input);
+            items.add(output);
+            if (!groups.at(-1)?.copies) groups.push({ copies: [] });
+            groups.at(-1).copies.push({ src: input.handle, dst: output.handle, srcOffset, dstOffset, length });
+          }
+        }
+      }
+    }
+    for (const recording of seen) recordings.delete(recording);
+    if (!groups.length) return onSubmittedWorkDone();
+    return schedule([...items], () => runGroups(groups));
+  }
+
+  function submit(recording) { return submitMany([recording]); }
+
+  function readBuffer(buffer, offset, length, mode = MAP_READ) {
     assertOpen();
     sizeArgument(offset, 'readBuffer.offset');
     sizeArgument(length, 'readBuffer.size');
-    const src = get(buffer, MAP_READ, offset, length, 'readBuffer.buffer');
-    return native(() => driver.read(src.handle, offset, length));
+    if (mode !== MAP_READ && mode !== MAP_WRITE) invalid('map.mode', 'expected read or write');
+    const src = get(buffer, mode, offset, length, 'readBuffer.buffer');
+    return schedule([src], () => driver.read(src.handle, offset, length), true);
+  }
+
+  function commitMapping(buffer, offset, bytes) {
+    assertOpen();
+    const item = buffers.get(buffer);
+    const dst = get(buffer, item?.mappedAtCreation ? SUPPORTED_USAGE : MAP_WRITE, offset, bytes.byteLength, 'unmap.buffer');
+    sizeArgument(offset, 'unmap.offset');
+    sizeArgument(bytes.byteLength, 'unmap.size');
+    dst.mappedAtCreation = false;
+    const snapshot = bytes.slice();
+    return schedule([dst], () => driver.write(dst.handle, offset, snapshot), true);
   }
 
   function close() {
-    if (state === 'closed') return;
-    state = 'closed';
-    let failure;
-    for (const item of live) {
-      try { driver.release(item.handle); }
-      catch (error) { failure ??= error; }
-    }
-    live.clear();
-    try { driver.close(); }
-    catch (error) { failure ??= error; }
-    if (failure) throw failure;
+    if (closing) return closing;
+    state = 'closing';
+    closing = (async () => {
+      await Promise.allSettled([...outstanding]);
+      for (const item of live) {
+        live.delete(item);
+        try { retire(item); } catch (error) { fail(error); }
+      }
+      if (clearSource != null) {
+        try { driver.release(clearSource); } catch (error) { fail(error); }
+      }
+      try { compute.closeCompute(); } catch (error) { fail(error); }
+      try { await driver.close(); } catch (error) { fail(error); }
+      state = 'closed';
+      if (failure) throw failure;
+    })();
+    return closing;
   }
 
-  return Object.freeze({ createBuffer, writeBuffer, createCommandEncoder, submit, readBuffer, close });
+  return Object.freeze({
+    createBuffer, writeBuffer, createCommandEncoder, submit, submitMany, readBuffer, commitMapping, onSubmittedWorkDone,
+    createComputeProgram(...args) { assertOpen(); return compute.createComputeProgram(...args); },
+    close,
+  });
 }
 
-export { createBufferCore, MAP_READ, COPY_SRC, COPY_DST };
+export { createBufferCore, MAP_READ, MAP_WRITE, COPY_SRC, COPY_DST, STORAGE };
