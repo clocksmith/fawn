@@ -29,9 +29,12 @@ try {
 
 The links pin the upstream source at revision
 `f08551b0fc4d6cfa5ba582a0235b571aa363102d`, the inspected Fawn vendored
-CTS checkout. These are references for local test design. The JS provider has
-no upstream CTS pass ledger. The local frontend tests run with an injected
-driver and cover the following behavior.
+CTS checkout. The local frontend tests use an injected driver. The complete
+upstream `webgpu:api,validation,buffer,mapping:*` selection also ran on the
+SwiftShader Vulkan CPU adapter. All 35 cases passed on Bun 1.3.10 and on
+Node 22.20.0, with zero warnings, failures or skips in either run. Node used
+TypeScript 6.0.2 to transpile the original CTS source. The table maps local
+checks to upstream cases.
 
 | Surface | Implemented and tested locally | Pinned upstream cases |
 | --- | --- | --- |
@@ -63,8 +66,7 @@ JavaScript owns device selection, allocations, compute layouts, descriptors,
 barriers, command submission and fence completion. The C ABI translates
 individual Vulkan calls and structs. The compute driver emits SPIR-V through
 the independent WGSL subset compiler. It supports whole storage buffer
-bindings, transfer and compute commands on one queue. Render passes,
-textures, device-local staging and additional queues remain open.
+bindings, transfer and compute commands on one queue. Render passes, device-local buffer staging and additional queues remain open.
 
 With a Vulkan SDK, its loader and an explicit software ICD available, build
 and exercise the native ABI from the Fawn root. The example uses Homebrew's
@@ -89,3 +91,108 @@ The three shared `f32`, `u32`, and `i32` compute workloads matched their
 independent byte oracles. Two additional dispatches with sparse descriptor
 groups, ordered across submissions and followed by a GPU copy, returned
 `[4, 13, 22, 31, 40]`. Hardware-mode selection rejected this CPU-only ICD.
+
+## Node Vulkan transport
+
+On Node, the same provider entry selects a Vulkan-specific Node-API addon.
+`requestRawDevice({ backend: 'vulkan', adapterType: 'software', abiPath })`
+expects the absolute path of a compiled `.node` file. The environment
+default is `DOE_JS_VULKAN_NODE_ABI`. Adapter selection, WGSL lowering,
+memory-type choice, ordering, resource lifetime and fence polling use the
+same JavaScript driver as Bun. The addon checks typed-array lengths, handle
+ownership and mapped ranges. Readback copies into ordinary JS storage.
+
+With the macOS Vulkan SDK and the headers matching the Node executable,
+build the addon alongside the existing C shim from the Fawn root.
+
+```sh
+stage="$(mktemp -d)"
+node_headers="$(node -p "require('node:path').resolve(require('node:path').dirname(process.execPath), '../include/node')")"
+clang -std=c11 -fPIC -Wall -Wextra -Werror -I/opt/homebrew/include \
+  -c runtime/js/vulkan-abi.c -o "$stage/vulkan-abi.o"
+clang++ -std=c++17 -bundle -undefined dynamic_lookup -Wall -Wextra -Werror \
+  -I"$node_headers" -I/opt/homebrew/include runtime/js/node-vulkan-abi.cpp \
+  "$stage/vulkan-abi.o" -L/opt/homebrew/lib -Wl,-rpath,/opt/homebrew/lib \
+  -lvulkan -o "$stage/doe_vulkan.node"
+export DOE_JS_VULKAN_NODE_ABI="$stage/doe_vulkan.node"
+export VK_DRIVER_FILES=/absolute/path/to/vk_swiftshader_icd.json
+node --test runtime/js/node-vulkan-abi.test.js
+node runtime/js/compute-parity.js vulkan-software
+node runtime/js/vulkan-order.js software
+```
+
+Node 22.20.0 and Bun 1.3.10 returned identical bytes for the three compute
+kernels, the 256-byte copy check and the chained sparse-group dispatch on
+the same SwiftShader software adapter. Each executable loaded its own
+transport. Physical Vulkan and Electron require their own runs.
+
+## RGBA8 texture transfers
+
+Bun/Metal and Bun, Deno or Node/Vulkan expose single-mip, single-layer `rgba8unorm`
+2D textures up to 4096 × 4096, same-format views and nearest clamp-to-edge
+samplers. The implemented operations are `createTexture`, `createView`,
+`createSampler`, `queue.writeTexture`, `copyBufferToTexture` and
+`copyTextureToBuffer`. Bindings for sampling, render targets, mip-chain
+generation and additional formats remain open. D3D12 currently exposes the
+buffer device. Texture usage accepts copy source (1), copy destination (2) and
+texture binding (4); a native view and sampler can be created, but sampling
+has no qualified pipeline yet.
+
+The fixture uploads a three-by-two region into a five-by-three texture, sets the last pixel in the first row using a separate encoded copy, and reads all pixels
+into a sentinel-filled buffer. It compares all 1024 bytes, including zeroed
+untouched texels and unchanged row padding. The texture and upload buffer are
+destroyed before readback completes, exercising queued resource retention.
+
+With the corresponding ABI and ICD variables from the Vulkan build instructions:
+
+```sh
+bun runtime/js/texture-parity.js vulkan software
+node runtime/js/texture-parity.js vulkan software
+node --test runtime/js/texture-device.test.js
+```
+
+Both hosts selected SwiftShader (vendor 6880, device 49374) on this Mac and
+returned `0378230c18cbeec73ae915c3511e192302cd2b7977c8d7ecf32d3acb44850195`.
+A strict Apple SDK build of the Metal shim succeeded. The Metal fixture
+(`bun runtime/js/texture-parity.js metal`) exited with SIGABRT on the current
+host. Physical Metal texture parity and hardware Vulkan texture parity remain
+unverified.
+
+### Running the mapping CTS on Node
+
+Use the upstream `tools/run_node` when the checkout has its declared Node
+dependencies. When only TypeScript is available, the optional
+`tests/cts-node-register.cjs` loader resolves the checkout's relative
+`.js` imports to their TypeScript sources and transpiles them as loaded.
+The command below runs upstream's original CLI and expectations. Set
+`CTS_TYPESCRIPT` to the absolute compiler module path if the CTS checkout
+has no installed `typescript` package.
+
+```sh
+provider="$PWD/runtime/js/tests/cts-provider.js"
+loader="$PWD/runtime/js/tests/cts-node-register.cjs"
+cd bench/vendor/dawn/third_party/webgpu-cts
+node -r "$loader" src/common/runtime/cmdline.ts --gpu-provider "$provider" \
+  --gpu-provider-flag adapterType=software 'webgpu:api,validation,buffer,mapping:*'
+```
+
+## Release-pinned buffer CTS
+
+The [release CTS revision](https://github.com/gpuweb/cts/tree/09fdb847d90d0b5bfe57068ce2eb9283cb77fc7f)
+supplies an independent oracle. The runner checks the upstream source tree,
+runs nine complete suite files in separate processes and fails on any failure,
+warning, skip or empty result. A Vulkan software adapter on macOS passed all
+241 cases. This is scoped buffer and queue coverage.
+
+```sh
+node runtime/js/tests/run-cts.mjs /absolute/release-cts bun software
+node runtime/js/tests/run-cts.mjs /absolute/release-cts node software
+```
+
+Deno uses the same Vulkan ABI library as Bun. The Deno host copies mapped data
+through the library so the fixture can grant FFI access to that file alone.
+
+```sh
+deno run --no-config --no-npm --allow-read=runtime/js --allow-env=DOE_JS_VULKAN_ABI \
+  --allow-ffi="$DOE_JS_VULKAN_ABI" runtime/js/compute-parity.js vulkan-software
+```

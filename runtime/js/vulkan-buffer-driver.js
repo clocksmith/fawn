@@ -1,3 +1,4 @@
+import { makeVulkanTextures, textureSignatures } from './vulkan-textures.js';
 import { makeVulkanComputeDriver, vulkanComputeSignatures } from './vulkan-compute-driver.js';
 
 const handle = 'u64', out = 'ptr', word = 'u32', result = 'i32', none = 'void';
@@ -16,14 +17,23 @@ export const vulkanSignatures = {
   begin: [[handle], result], copy: [[handle, handle, handle, 'u64', 'u64', 'u64'], none],
   barrier: [[handle, word, word, word, word], none], end: [[handle], result], fence: [[handle, out], result],
   destroy_fence: [[handle, handle], none], submit: [[handle, handle, handle], result], status: [[handle, handle], result],
-  ...vulkanComputeSignatures,
+  ...vulkanComputeSignatures, ...textureSignatures,
 };
 
 const VK_SUCCESS = 0, VK_NOT_READY = 1, VK_INCOMPLETE = 5;
 const VK_ERROR_DEVICE_LOST = -4;
 const QUEUE_COMPUTE = 2;
 const HOST_VISIBLE_COHERENT = 2 | 4;
-const BUFFER_TRANSFER_AND_STORAGE = 1 | 2 | 0x20;
+// Transfer operations implement initialization and staging for every allocation.
+function vulkanBufferUsage(usage) {
+  let flags = 1 | 2;
+  if (usage & 0x10) flags |= 0x40;  // INDEX
+  if (usage & 0x20) flags |= 0x80;  // VERTEX
+  if (usage & 0x40) flags |= 0x10;  // UNIFORM
+  if (usage & 0x80) flags |= 0x20;  // STORAGE
+  if (usage & 0x100) flags |= 0x100; // INDIRECT
+  return flags;
+}
 const TRANSFER_STAGE = 0x1000, HOST_STAGE = 0x4000, COMPUTE_STAGE = 0x800;
 const TRANSFER_READ = 0x800, TRANSFER_WRITE = 0x1000, HOST_READ = 0x2000, SHADER_READ = 0x20, SHADER_WRITE = 0x40;
 
@@ -71,7 +81,24 @@ function chooseAdapter(vk, ptr, instance, kind) {
       }
     }
   }
-  throw new Error(`No eligible ${kind} Vulkan 1.1 compute adapter. Enumerated: ${available.join(', ')}`);
+  const error = new Error(`No eligible ${kind} Vulkan 1.1 compute adapter. Enumerated: ${available.join(', ')}`);
+  error.code = 'DOE_JS_NO_ADAPTER';
+  throw error;
+}
+
+export function inspectVulkanAdapter(transport, adapterType) {
+  const { vk, ptr } = transport;
+  const instance = new BigUint64Array(1);
+  try {
+    check(vk.instance(ptr(instance)), 'vkCreateInstance');
+    return chooseAdapter(vk, ptr, instance[0], adapterType).info;
+  } catch (error) {
+    if (error.code === 'DOE_JS_NO_ADAPTER') return null;
+    throw error;
+  } finally {
+    if (instance[0]) vk.destroy_instance(instance[0]);
+    transport.close();
+  }
 }
 
 export function openVulkanBufferDriver(transport, adapterType) {
@@ -109,10 +136,10 @@ export function openVulkanBufferDriver(transport, adapterType) {
       if (item.buffer) vk.destroy_buffer(device, item.buffer);
       if (item.memory) vk.free(device, item.memory);
     }
-    function allocate(length) {
-      const item = {};
+    function allocate(length, usage = 0) {
+      const item = { capacity: length };
       try {
-        item.buffer = make('buffer', device, BigInt(length), BUFFER_TRANSFER_AND_STORAGE);
+        item.buffer = make('buffer', device, BigInt(length), vulkanBufferUsage(usage));
         const size = new BigUint64Array(1), bits = new Uint32Array(1);
         vk.requirements(device, item.buffer, ptr(size), ptr(bits));
         const type = memoryFlags.subarray(0, memoryCount).findIndex((flags, i) =>
@@ -127,7 +154,7 @@ export function openVulkanBufferDriver(transport, adapterType) {
     }
     // Synchronous prefix issues the submit before the next batch uses the queue.
     let nativeSubmissions = 0;
-    async function runCommand(record) {
+    async function runCommand(record, didSubmit) {
       const command = make('command', device, pool);
       let fence;
       try {
@@ -137,6 +164,7 @@ export function openVulkanBufferDriver(transport, adapterType) {
         fence = make('fence', device);
         check(vk.submit(queue, command, fence), 'vkQueueSubmit');
         nativeSubmissions++;
+        didSubmit?.();
         let pollError;
         for (;;) {
           const status = vk.status(device, fence);
@@ -159,12 +187,16 @@ export function openVulkanBufferDriver(transport, adapterType) {
         TRANSFER_WRITE | SHADER_WRITE, TRANSFER_READ | TRANSFER_WRITE | SHADER_READ | SHADER_WRITE | HOST_READ);
     }
     const { recordDispatch, ...compute } = makeVulkanComputeDriver(vk, ptr, device, adapter.limits, make, check, barrier);
+    const textures = vk.image ? makeVulkanTextures(vk, device, memoryFlags.subarray(0, memoryCount), ptr, make, check, barrier) : null;
     async function submitCommands(commands) {
+      const initialized = new Set();
       const descriptorPools = [];
       try {
         await runCommand(command => {
           for (const operation of commands) {
-            if (operation.dispatch) {
+            if (operation.textureCopy) {
+              textures.record(command, operation.textureCopy, initialized);
+            } else if (operation.dispatch) {
               recordDispatch(command, operation.dispatch, descriptorPools);
             } else {
               for (const { src, dst, srcOffset, dstOffset, length } of operation.copies) {
@@ -173,15 +205,17 @@ export function openVulkanBufferDriver(transport, adapterType) {
               }
             }
           }
-        });
+        }, () => { for (const texture of initialized) texture.initialized = true; });
       } finally {
         for (const descriptors of descriptorPools) vk.destroy_descriptor_pool(device, descriptors);
       }
     }
     return Object.freeze({ name: 'vulkan', info: adapter.info, allocate, release, close, submitCommands,
       diagnostics: () => ({ nativeSubmissions }), ...compute,
-      write(item, offset, data) { transport.write(item.mapping, offset, data); },
-      read(item, offset, length) { return transport.read(item.mapping, offset, length); },
+      ...(textures && { createTexture: textures.createTexture, releaseTexture: textures.releaseTexture,
+        createView: textures.createView, createSampler: textures.createSampler, releaseSampler: textures.releaseSampler }),
+      write(item, offset, data) { transport.write(item.mapping, offset, data, item.capacity); },
+      read(item, offset, length) { return transport.read(item.mapping, offset, length, item.capacity); },
     });
   } catch (error) { close(); throw error; }
 }

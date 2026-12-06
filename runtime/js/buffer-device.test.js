@@ -224,9 +224,24 @@ test('a failed buffer recording invalidates earlier commands before any submit',
   const dst = device.createBuffer({ size: 16, usage: COPY_DST });
   const encoder = device.createCommandEncoder();
   encoder.copyBufferToBuffer(src, 0, dst, 0, 16);
-  await expectValidation(device, () => encoder.clearBuffer(src));
-  await expectValidation(device, () => device.queue.submit([encoder.finish()]));
+  encoder.clearBuffer(src);
+  let invalid;
+  await expectValidation(device, () => { invalid = encoder.finish(); });
+  await expectValidation(device, () => device.queue.submit([invalid]));
   await device.queue.onSubmittedWorkDone();
   assert.equal(batches.length, 0);
+  device.destroy();
+});
+
+test('abort takes precedence over a deferred map validation failure', async () => {
+  const { device } = fixture();
+  const buffer = device.createBuffer({ size: 16, usage: COPY_DST });
+  device.pushErrorScope('validation');
+  const pending = buffer.mapAsync(MAP_READ);
+  assert.equal(buffer.mapState, 'pending');
+  buffer.unmap();
+  await assert.rejects(pending, error => error.name === 'AbortError' && typeof error.stack === 'string');
+  assert.equal((await device.popErrorScope()).name, 'GPUValidationError');
+  assert.equal(buffer.mapState, 'unmapped');
   device.destroy();
 });

@@ -1,10 +1,9 @@
 import { dlopen, ptr, toArrayBuffer } from 'bun:ffi';
 import { isAbsolute } from 'node:path';
-import { createBufferDevice } from './buffer-device.js';
-import { createComputeSurface } from './compute-device.js';
-import { openVulkanBufferDriver, vulkanSignatures } from './vulkan-buffer-driver.js';
+import { vulkanSignatures } from './vulkan-buffer-driver.js';
+import { bindVulkanTransport } from './vulkan-host.js';
 
-export async function requestRawDevice({ abiPath = process.env.DOE_JS_VULKAN_ABI, adapterType } = {}) {
+function openTransport({ abiPath = process.env.DOE_JS_VULKAN_ABI } = {}) {
   if (typeof abiPath !== 'string' || !isAbsolute(abiPath)) throw new TypeError('Supply an absolute Vulkan ABI path');
   const signatures = Object.fromEntries(Object.entries(vulkanSignatures).map(([name, [args, returns]]) =>
     ['doe_vk_' + name, { args, returns }]));
@@ -15,13 +14,12 @@ export async function requestRawDevice({ abiPath = process.env.DOE_JS_VULKAN_ABI
     if (!Number.isSafeInteger(pointer)) throw new Error('Mapped address is outside Bun pointer range');
     return length ? new Uint8Array(toArrayBuffer(pointer, offset, length)) : new Uint8Array();
   }
-  const driver = openVulkanBufferDriver({
+  return {
     vk, ptr, close: () => lib.close(),
     zero(mapping, length) { view(mapping, 0, length).fill(0); },
     write(mapping, offset, data) { view(mapping, offset, data.byteLength).set(data); },
     read(mapping, offset, length) { return view(mapping, offset, length).slice(); },
-  }, adapterType);
-  try {
-    return Object.assign(createBufferDevice(driver, createComputeSurface), { adapterInfo: driver.info });
-  } catch (error) { driver.close(); throw error; }
+  };
 }
+
+export const { inspectAdapter, requestRawDevice } = bindVulkanTransport(openTransport);
