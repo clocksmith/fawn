@@ -254,9 +254,13 @@ export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity
           return 0;
         }
       }
-      case 'sampler_label':
-        object(a, 'sampler').label = payload.toString('utf8');
+      case 'set_label': {
+        const ref = objects.get(a);
+        assert.ok(ref && ['device', 'queue', 'buffer', 'sampler', 'encoder', 'recording'].includes(ref.kind));
+        const target = ref.kind === 'buffer' ? ref.value.value : ref.value;
+        target.label = payload.toString('utf8');
         return 0;
+      }
       case 'buffer': {
         const buf = object(a, 'device').createBuffer({ size: x, usage: y, mappedAtCreation: Boolean(z) });
         return save('buffer', { value: buf, mapping: z ? nativeMapping(0, x, true) : null });
@@ -271,7 +275,7 @@ export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity
         object(a, 'queue').writeBuffer(object(b, 'buffer').value, x, payload);
         return 0;
       case 'encoder':
-        return save('encoder', object(a, 'device').createCommandEncoder());
+        return save('encoder', object(a, 'device').createCommandEncoder({ label: payload.toString('utf8') }));
       case 'copy':
         assert.equal(payload.length, 8);
         object(a, 'encoder').copyBufferToBuffer(
@@ -295,7 +299,7 @@ export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity
         object(a, 'encoder').insertDebugMarker(payload.toString('utf8'));
         return 0;
       case 'finish':
-        return save('recording', object(a, 'encoder').finish());
+        return save('recording', object(a, 'encoder').finish({ label: payload.toString('utf8') }));
       case 'comp_begin':
         return save('computePass', object(a, 'encoder').beginComputePass());
       case 'comp_pipeline':

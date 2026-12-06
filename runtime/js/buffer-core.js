@@ -259,10 +259,10 @@ function createBufferCore(driver, onFailure) {
         for (const buffer of dispatch.buffers) get(buffer, STORAGE, 0, 0, 'compute.buffer', true);
         ops.push({ dispatch });
       },
-      finish() {
+      finish(label = '') {
         assertRecording();
         finished = true;
-        const recording = Object.freeze({});
+        const recording = { label };
         recordings.set(recording, ops);
         return recording;
       },

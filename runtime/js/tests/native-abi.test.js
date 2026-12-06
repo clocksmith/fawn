@@ -105,7 +105,30 @@ function createSoftwareJsGpu() {
             assert.deepEqual(requiredLimits, { maxBindGroups: 1 });
             assert.equal(defaultQueue.label, 'queue');
           }
-          return createBufferDevice(driver, createComputeSurface);
+          const device = createBufferDevice(driver, createComputeSurface);
+          const encode = device.createCommandEncoder;
+          device.createCommandEncoder = descriptor => {
+            const encoder = encode(descriptor);
+            if (descriptor.label === 'encode initial') {
+              assert.equal(encoder.label, descriptor.label);
+              const finish = encoder.finish;
+              encoder.finish = desc => {
+                assert.equal(encoder.label, 'encode renamed');
+                assert.equal(device.label, 'device renamed');
+                assert.equal(device.queue.label, 'queue renamed');
+                const buffer = finish(desc);
+                assert.equal(buffer.label, 'commands initial');
+                return buffer;
+              };
+              const submit = device.queue.submit;
+              device.queue.submit = buffers => {
+                assert.equal(buffers[0].label, 'commands renamed');
+                return submit(buffers);
+              };
+            }
+            return encoder;
+          };
+          return device;
         },
       });
     },

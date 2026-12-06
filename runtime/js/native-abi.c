@@ -945,7 +945,15 @@ WGPUBool wgpuDeviceHasFeature(WGPUDevice d, WGPUFeatureName feature)
     (void)feature;
     return WGPU_FALSE;
 }
-void wgpuDeviceSetLabel(WGPUDevice d, WGPUStringView label) { (void)d; (void)label; }
+static uint32_t label_call(const char *operation, const void *handle, WGPUStringView label)
+{
+    if (!handle) return 0;
+    abi_reply r = rpc_call(operation, obj_id(handle), 0, 0, 0, 0, label.data, string_view_len(label));
+    free(r.bytes);
+    return r.ok ? r.value : 0;
+}
+
+void wgpuDeviceSetLabel(WGPUDevice d, WGPUStringView label) { label_call("set_label", d, label); }
 void wgpuDeviceTick(WGPUDevice d) { (void)d; drain_uncaptured_errors(); }
 
 void wgpuDeviceSetUncapturedErrorCallback(WGPUDevice d, WGPUUncapturedErrorCallback callback, void *userdata)
@@ -1006,9 +1014,7 @@ void wgpuSamplerAddRef(WGPUSampler s) { add_ref(s); }
 void wgpuSamplerRelease(WGPUSampler s) { release_obj(s); }
 void wgpuSamplerSetLabel(WGPUSampler s, WGPUStringView label)
 {
-    if (!s) return;
-    abi_reply r = rpc_call("sampler_label", obj_id(s), 0, 0, 0, 0, label.data, string_view_len(label));
-    free(r.bytes);
+    label_call("set_label", s, label);
 }
 
 WGPUBuffer wgpuDeviceCreateBuffer(WGPUDevice d, const WGPUBufferDescriptor *desc)
@@ -1044,7 +1050,7 @@ void wgpuBufferRelease(WGPUBuffer b) { release_obj(b); }
 uint64_t wgpuBufferGetSize(WGPUBuffer b) { return b ? ((const abi_object *)b)->size : 0; }
 WGPUBufferUsage wgpuBufferGetUsage(WGPUBuffer b) { return b ? ((const abi_object *)b)->usage : 0; }
 WGPUBufferMapState wgpuBufferGetMapState(WGPUBuffer b) { return b ? ((const abi_object *)b)->map_state : WGPUBufferMapState_Unmapped; }
-void wgpuBufferSetLabel(WGPUBuffer b, WGPUStringView label) { (void)b; (void)label; }
+void wgpuBufferSetLabel(WGPUBuffer b, WGPUStringView label) { label_call("set_label", b, label); }
 
 WGPUFuture wgpuBufferMapAsync(WGPUBuffer b, WGPUMapMode mode, size_t off, size_t size,
                               WGPUBufferMapCallbackInfo cb)
@@ -1167,7 +1173,7 @@ void wgpuBufferUnmap(WGPUBuffer b)
 
 void wgpuQueueAddRef(WGPUQueue q) { add_ref(q); }
 void wgpuQueueRelease(WGPUQueue q) { release_obj(q); }
-void wgpuQueueSetLabel(WGPUQueue q, WGPUStringView label) { (void)q; (void)label; }
+void wgpuQueueSetLabel(WGPUQueue q, WGPUStringView label) { label_call("set_label", q, label); }
 
 void wgpuQueueWriteBuffer(WGPUQueue q, WGPUBuffer b, uint64_t off, const void *data, size_t n)
 {
@@ -1205,11 +1211,13 @@ WGPUFuture wgpuQueueOnSubmittedWorkDone(WGPUQueue q, WGPUQueueWorkDoneCallbackIn
 
 WGPUCommandEncoder wgpuDeviceCreateCommandEncoder(WGPUDevice d, const WGPUCommandEncoderDescriptor *desc)
 {
-    (void)desc;
-    return d ? (WGPUCommandEncoder)wrap_object(rpc_simple("encoder", obj_id(d), 0, 0, 0, 0), 6) : NULL;
+    if (desc && desc->nextInChain) return NULL;
+    WGPUStringView label = desc ? desc->label : (WGPUStringView)WGPU_STRING_VIEW_INIT;
+    return (WGPUCommandEncoder)wrap_object(label_call("encoder", d, label), 6);
 }
 void wgpuCommandEncoderAddRef(WGPUCommandEncoder e) { add_ref(e); }
 void wgpuCommandEncoderRelease(WGPUCommandEncoder e) { release_obj(e); }
+void wgpuCommandEncoderSetLabel(WGPUCommandEncoder handle, WGPUStringView label) { label_call("set_label", handle, label); }
 
 void wgpuCommandEncoderCopyBufferToBuffer(WGPUCommandEncoder e, WGPUBuffer src, uint64_t so, WGPUBuffer dst,
                                           uint64_t to, uint64_t size)
@@ -1254,11 +1262,13 @@ void wgpuCommandEncoderInsertDebugMarker(WGPUCommandEncoder e, WGPUStringView ma
 
 WGPUCommandBuffer wgpuCommandEncoderFinish(WGPUCommandEncoder e, const WGPUCommandBufferDescriptor *desc)
 {
-    (void)desc;
-    return e ? (WGPUCommandBuffer)wrap_object(rpc_simple("finish", obj_id(e), 0, 0, 0, 0), 7) : NULL;
+    if (desc && desc->nextInChain) return NULL;
+    WGPUStringView label = desc ? desc->label : (WGPUStringView)WGPU_STRING_VIEW_INIT;
+    return (WGPUCommandBuffer)wrap_object(label_call("finish", e, label), 7);
 }
 void wgpuCommandBufferAddRef(WGPUCommandBuffer b) { add_ref(b); }
 void wgpuCommandBufferRelease(WGPUCommandBuffer b) { release_obj(b); }
+void wgpuCommandBufferSetLabel(WGPUCommandBuffer handle, WGPUStringView label) { label_call("set_label", handle, label); }
 
 WGPUComputePassEncoder wgpuCommandEncoderBeginComputePass(WGPUCommandEncoder e, const WGPUComputePassDescriptor *desc)
 {
@@ -1536,6 +1546,7 @@ static const abi_proc_entry ABI_PROCEDURES[] = {
     {"wgpuBufferUnmap", (WGPUProc)wgpuBufferUnmap},
     {"wgpuCommandBufferAddRef", (WGPUProc)wgpuCommandBufferAddRef},
     {"wgpuCommandBufferRelease", (WGPUProc)wgpuCommandBufferRelease},
+    {"wgpuCommandBufferSetLabel", (WGPUProc)wgpuCommandBufferSetLabel},
     {"wgpuCommandEncoderAddRef", (WGPUProc)wgpuCommandEncoderAddRef},
     {"wgpuCommandEncoderBeginComputePass", (WGPUProc)wgpuCommandEncoderBeginComputePass},
     {"wgpuCommandEncoderClearBuffer", (WGPUProc)wgpuCommandEncoderClearBuffer},
@@ -1545,6 +1556,7 @@ static const abi_proc_entry ABI_PROCEDURES[] = {
     {"wgpuCommandEncoderPopDebugGroup", (WGPUProc)wgpuCommandEncoderPopDebugGroup},
     {"wgpuCommandEncoderPushDebugGroup", (WGPUProc)wgpuCommandEncoderPushDebugGroup},
     {"wgpuCommandEncoderRelease", (WGPUProc)wgpuCommandEncoderRelease},
+    {"wgpuCommandEncoderSetLabel", (WGPUProc)wgpuCommandEncoderSetLabel},
     {"wgpuComputePassEncoderAddRef", (WGPUProc)wgpuComputePassEncoderAddRef},
     {"wgpuComputePassEncoderDispatchWorkgroups", (WGPUProc)wgpuComputePassEncoderDispatchWorkgroups},
     {"wgpuComputePassEncoderEnd", (WGPUProc)wgpuComputePassEncoderEnd},

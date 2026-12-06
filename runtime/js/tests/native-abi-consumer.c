@@ -331,7 +331,13 @@ int main(void)
     WGPUBindGroup bg = wgpuDeviceCreateBindGroup(s.device, &bg_desc);
     assert(bg);
 
-    WGPUCommandEncoder enc = wgpuDeviceCreateCommandEncoder(s.device, NULL);
+    WGPUCommandEncoderDescriptor encoder_desc = WGPU_COMMAND_ENCODER_DESCRIPTOR_INIT;
+    encoder_desc.label = (WGPUStringView){"encode initial", WGPU_STRLEN};
+    WGPUCommandEncoder enc = wgpuDeviceCreateCommandEncoder(s.device, &encoder_desc);
+    wgpuDeviceSetLabel(s.device, (WGPUStringView){"device renamed", WGPU_STRLEN});
+    wgpuQueueSetLabel(queue, (WGPUStringView){"queue renamed", WGPU_STRLEN});
+    wgpuBufferSetLabel(src_buf, (WGPUStringView){"source renamed", WGPU_STRLEN});
+    wgpuCommandEncoderSetLabel(enc, (WGPUStringView){"encode renamed", WGPU_STRLEN});
     assert(enc);
     wgpuCommandEncoderPushDebugGroup(enc, (WGPUStringView){"compute-stage", WGPU_STRLEN});
     wgpuCommandEncoderInsertDebugMarker(enc, (WGPUStringView){"before-pass", WGPU_STRLEN});
@@ -351,7 +357,10 @@ int main(void)
     wgpuCommandEncoderCopyBufferToBuffer(enc, out_buf, 0, read_buf, 0, 32);
     wgpuCommandEncoderPopDebugGroup(enc);
 
-    WGPUCommandBuffer cmd = wgpuCommandEncoderFinish(enc, NULL);
+    WGPUCommandBufferDescriptor command_desc = WGPU_COMMAND_BUFFER_DESCRIPTOR_INIT;
+    command_desc.label = (WGPUStringView){"commands initial", WGPU_STRLEN};
+    WGPUCommandBuffer cmd = wgpuCommandEncoderFinish(enc, &command_desc);
+    wgpuCommandBufferSetLabel(cmd, (WGPUStringView){"commands renamed", WGPU_STRLEN});
     assert(cmd);
     wgpuCommandEncoderRelease(enc);
 
