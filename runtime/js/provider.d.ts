@@ -118,8 +118,38 @@ export interface JSTextureComputeDevice extends JSComputeDevice {
     writeTexture(dst: JSTextureRegion, data: ArrayBufferLike | ArrayBufferView, layout: JSImageLayout, extent: JSColorExtent): void;
   };
 }
+interface JSRenderPipelineDescriptor extends Label {
+  layout: 'auto' | object;
+  vertex: { module: JSShaderModule; entryPoint?: string; buffers?: Iterable<null | {
+    arrayStride: number; stepMode?: 'vertex' | 'instance';
+    attributes: Iterable<{ shaderLocation: number; format: string; offset: number }>;
+  }> };
+  fragment: { module: JSShaderModule; entryPoint?: string; targets: Iterable<{
+    format: 'rgba8unorm'; writeMask?: number; blend?: { color: object; alpha: object };
+  }> };
+  primitive?: { topology?: 'point-list' | 'line-list' | 'line-strip' | 'triangle-list' | 'triangle-strip';
+    stripIndexFormat?: 'uint16' | 'uint32'; frontFace?: 'ccw' | 'cw'; cullMode?: 'none' | 'front' | 'back' };
+  multisample?: { count?: 1; mask?: number; alphaToCoverageEnabled?: false };
+}
+type JSColorCommandEncoder = ReturnType<JSTextureComputeDevice['createCommandEncoder']>;
+type JSColorPassMethod = NonNullable<JSColorCommandEncoder['beginRenderPass']>;
+interface JSVertexRenderPass {
+  setBindGroup(index: number, group: object | null, offsets?: readonly number[]): void;
+  setPipeline(pipeline: JSPipeline): void;
+  setVertexBuffer(slot: number, buffer: JSBuffer | null, offset?: number, size?: number): void;
+  setIndexBuffer(buffer: JSBuffer, format: 'uint16' | 'uint32', offset?: number, size?: number): void;
+  draw(vertexCount: number, instanceCount?: number, firstVertex?: number, firstInstance?: number): void;
+  drawIndexed(indexCount: number, instanceCount?: number, firstIndex?: number, baseVertex?: number, firstInstance?: number): void;
+}
+export interface JSVulkanDevice extends JSTextureComputeDevice {
+  createRenderPipeline?(descriptor: JSRenderPipelineDescriptor): JSPipeline;
+  createRenderPipelineAsync?(descriptor: JSRenderPipelineDescriptor): Promise<JSPipeline>;
+  createCommandEncoder(descriptor?: Label): Omit<JSColorCommandEncoder, 'beginRenderPass'> & {
+    beginRenderPass?(descriptor: Parameters<JSColorPassMethod>[0]): ReturnType<JSColorPassMethod> & JSVertexRenderPass;
+  };
+}
 export function requestRawDevice(options: { backend: 'metal'; abiPath?: string }): Promise<JSTextureComputeDevice>;
-export function requestRawDevice(options: { backend: 'vulkan'; abiPath?: string; adapterType: 'software' | 'hardware' }): Promise<JSTextureComputeDevice>;
+export function requestRawDevice(options: { backend: 'vulkan'; abiPath?: string; adapterType: 'software' | 'hardware' }): Promise<JSVulkanDevice>;
 export function requestRawDevice(options: { backend: 'd3d12'; abiPath?: string; adapterKind?: 'hardware' | 'warp'; dxcPath: string }): Promise<JSComputeDevice>;
 export function requestRawDevice(options: { backend: 'd3d12'; abiPath?: string; adapterKind?: 'hardware' | 'warp' }): Promise<JSBufferDevice>;
 interface JSAdapterInfo {
@@ -138,6 +168,6 @@ export function createGPU(options: { backend: 'vulkan'; adapterType: 'software' 
       requiredFeatures?: Iterable<string>;
       requiredLimits?: Record<string, number | undefined>;
       defaultQueue?: Label;
-    }): Promise<JSTextureComputeDevice & { readonly adapterInfo: JSAdapterInfo }>;
+    }): Promise<JSVulkanDevice & { readonly adapterInfo: JSAdapterInfo }>;
   }>;
 };
