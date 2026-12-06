@@ -1,11 +1,39 @@
 /* SPDX-License-Identifier: MIT
  * Invalid objects of a device that is no longer alive: created only then,
- * descriptors kept for getters, every operation UNAVAILABLE, allocation
- * failure NULL, release frees everything. Host ownership only. */
+ * descriptors kept for getters, GPU operations unavailable, mapping cleanup
+ * and final release. Host ownership only. */
 #include "fixture.h"
+
+static void test_loss_during_mapping(void)
+{
+    fixture f = fresh();
+    native_token pending_token = {0}, mapped_token = {0};
+    const WGPUBufferUsage usage = WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst;
+    doe_resource_buffer *pending = buffer(&f, &pending_token, 16, usage);
+    doe_resource_buffer *mapped = buffer(&f, &mapped_token, 16, usage);
+    uint64_t pending_generation, mapped_generation;
+    unsigned char bytes[16] = {0};
+    assert(doe_resource_buffer_map_begin(pending, WGPUMapMode_Read, 0, 16, &pending_generation) == DOE_RESOURCE_OK);
+    assert(doe_resource_buffer_map_begin(mapped, WGPUMapMode_Read, 0, 16, &mapped_generation) == DOE_RESOURCE_OK);
+    assert(doe_resource_buffer_map_complete(mapped, mapped_generation, true, bytes) == DOE_RESOURCE_OK);
+    assert(doe_resource_buffer_map_state(pending) == WGPUBufferMapState_Pending);
+    assert(doe_resource_buffer_map_state(mapped) == WGPUBufferMapState_Mapped);
+    f.alive = false;
+    assert(doe_resource_buffer_map_state(pending) == WGPUBufferMapState_Unmapped);
+    assert(doe_resource_buffer_map_state(mapped) == WGPUBufferMapState_Unmapped);
+    assert(doe_resource_buffer_map_complete(pending, pending_generation, true, bytes) == DOE_RESOURCE_UNAVAILABLE);
+    assert(doe_resource_buffer_unmap(mapped) == DOE_RESOURCE_OK);
+    doe_resource_buffer_destroy(pending);
+    assert(doe_resource_buffer_unmap(pending) == DOE_RESOURCE_OK);
+    doe_resource_buffer_release(mapped);
+    doe_resource_buffer_release(pending);
+    assert(pending_token.releases == 1 && mapped_token.releases == 1);
+    empty(&f);
+}
 
 int main(void)
 {
+    test_loss_during_mapping();
     fixture f = fresh();
     doe_resource_config c = config(&f);
     assert(!doe_resource_buffer_lost(&c, NULL, (doe_resource_native){0})); /* Live device: refused. */

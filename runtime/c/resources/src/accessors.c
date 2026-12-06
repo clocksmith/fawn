@@ -43,7 +43,7 @@ void *doe_resource_commands_device(const doe_resource_commands *commands)
 }
 WGPUBufferMapState doe_resource_buffer_map_state(const doe_resource_buffer *buffer)
 {
-    if (!buffer || buffer->destroyed) return WGPUBufferMapState_Unmapped;
+    if (!resource_buffer_available(buffer)) return WGPUBufferMapState_Unmapped;
     if (buffer->map_pending) return WGPUBufferMapState_Pending;
     return buffer->mapped ? WGPUBufferMapState_Mapped : WGPUBufferMapState_Unmapped;
 }
