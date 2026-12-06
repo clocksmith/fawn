@@ -1133,7 +1133,7 @@
     {
       "tuple": "bun/macos-arm64/vulkan-software",
       "file": "cts-bun-swiftshader.json",
-      "sha256": "a3b51975c07bf5068e6a05a1c3af97ff185392a7b5ed95828ff1ba1924627ddf"
+      "sha256": "eec1d49b73019d92ae62118162b05e5da910d5be3514fe1b71e1bc4b1e066c95"
     }
   ]
 }
