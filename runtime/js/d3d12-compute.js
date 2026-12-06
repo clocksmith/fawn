@@ -5,7 +5,7 @@ export function makeD3D12Compute(api, device) {
   const stride = api.viewStride(device);
   if (!stride) throw new Error('D3D12 returned no descriptor increment');
   function createComputePipeline(shader) {
-    const dxil = api.finalize(shader.hlsl);
+    const dxil = api.finalize(shader);
     const layout = Uint32Array.from(shader.bindings.flatMap(b => [b.group, b.binding, Number(b.access === 'read_write')]));
     const root = api.createRoot(device, layout);
     try {

@@ -4,6 +4,8 @@
 #include <dxcapi.h>
 #include <stdint.h>
 #include <string.h>
+#include <fenv.h>
+#include <xmmintrin.h>
 #ifndef ABI
 #define ABI extern "C" __declspec(dllexport)
 #endif
@@ -20,10 +22,21 @@ ABI HRESULT doe_js_dx_compiler(HMODULE dll, IDxcCompiler3** out) {
     memcpy(&create, &proc, sizeof(create));
     return create(CLSID_DxcCompiler, IID_PPV_ARGS(out));
 }
-ABI HRESULT doe_js_dx_compile(IDxcCompiler3* c, const char* bytes, size_t size, IDxcResult** out) {
+ABI HRESULT doe_js_dx_compile(IDxcCompiler3* c, const char* bytes, size_t size, LPCWSTR entry, LPCWSTR profile, IDxcResult** out) {
     const DxcBuffer source = {bytes, size, DXC_CP_UTF8};
-    LPCWSTR args[] = {L"-E", L"doe_main", L"-T", L"cs_6_0", L"-HV", L"2021", L"-O3", L"-Ges"};
-    return c->Compile(&source, args, sizeof(args)/sizeof(args[0]), nullptr, IID_PPV_ARGS(out));
+    LPCWSTR args[] = {L"-E", entry, L"-T", profile, L"-HV", L"2021", L"-O3", L"-Ges"};
+    // Preserve the event-loop thread's FP state across the external compiler.
+    fenv_t saved;
+    const unsigned mxcsr = _mm_getcsr();
+    if (fegetenv(&saved)) return E_FAIL;
+    HRESULT hr = c->Compile(&source, args, sizeof(args)/sizeof(args[0]), nullptr, IID_PPV_ARGS(out));
+    const int restore = fesetenv(&saved);
+    _mm_setcsr(mxcsr);
+    if (restore) {
+        if (*out) { (*out)->Release(); *out = nullptr; }
+        return E_FAIL;
+    }
+    return hr;
 }
 ABI HRESULT doe_js_dx_compile_status(IDxcResult* result) {
     HRESULT status = E_FAIL;

@@ -150,7 +150,9 @@ test('independent HLSL bindings become bounded SRV/UAV views retained through co
   Object.assign(fake.api, {
     requireShaderModel() {}, viewStride: () => 32,
     buffer(dev, bytes, heap, state, flags) { nativeFlags.push([heap, flags]); return allocate(dev, bytes, heap, state); },
-    finalize(hlsl) {
+    finalize({ hlsl, entryPoint, targetProfile }) {
+      assert.equal(entryPoint, 'doe_main');
+      assert.equal(targetProfile, 'cs_6_0');
       assert.match(hlsl, /StructuredBuffer<uint> b0 : register\(t3, space1\)/);
       assert.match(hlsl, /RWStructuredBuffer<uint> b1 : register\(u7, space3\)/);
       assert.match(hlsl, /GetDimensions/);
@@ -204,5 +206,29 @@ test('independent HLSL bindings become bounded SRV/UAV views retained through co
   assert.equal(fake.signals, 1);
   device.destroy();
   await new Promise(resolve => setImmediate(resolve));
+  assert.ok(fake.disposed);
+});
+
+test('failed native compute pipeline construction releases the new root signature', () => {
+  const fake = fakeD3D();
+  let releasedRoot;
+  Object.assign(fake.api, {
+    requireShaderModel() {}, viewStride: () => 32,
+    finalize: () => new Uint8Array(4),
+    createRoot() {
+      releasedRoot = {};
+      fake.live.add(releasedRoot);
+      return releasedRoot;
+    },
+    createPSO() { throw new Error('PSO allocation failed'); },
+  });
+  const driver = makeD3D12BufferDriver(fake.api);
+  try {
+    assert.throws(() => driver.createComputePipeline({ bindings: [] }), /PSO allocation failed/);
+    assert.ok(releasedRoot);
+    assert.equal(fake.live.has(releasedRoot), false);
+  } finally {
+    driver.close();
+  }
   assert.ok(fake.disposed);
 });

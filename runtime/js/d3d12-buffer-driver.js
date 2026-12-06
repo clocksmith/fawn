@@ -109,9 +109,11 @@ function makeD3D12BufferDriver(api, adapterKind = 'hardware') {
       for (const command of commands) {
         if (command.dispatch) {
           for (const buffer of command.dispatch.buffers) note(buffer, false);
-        } else for (const { src, dst, dstOffset, length } of command.copies) {
-          note(src, false);
-          note(dst, dstOffset === 0 && length === resources.get(dst)?.size);
+        } else {
+          for (const { src, dst, dstOffset, length } of command.copies) {
+            note(src, false);
+            note(dst, dstOffset === 0 && length === resources.get(dst)?.size);
+          }
         }
       }
       let maxClear = 0;
@@ -128,10 +130,12 @@ function makeD3D12BufferDriver(api, adapterKind = 'hardware') {
       for (const command of commands) {
         if (command.dispatch) {
           compute.record(list, command.dispatch, transition, heaps);
-        } else for (const { src, srcOffset, dst, dstOffset, length } of command.copies) {
-          transition(src, COPY_SOURCE);
-          transition(dst, COPY_DEST);
-          api.copy(list, src, BigInt(srcOffset), dst, BigInt(dstOffset), BigInt(length));
+        } else {
+          for (const { src, srcOffset, dst, dstOffset, length } of command.copies) {
+            transition(src, COPY_SOURCE);
+            transition(dst, COPY_DEST);
+            api.copy(list, src, BigInt(srcOffset), dst, BigInt(dstOffset), BigInt(length));
+          }
         }
       }
       for (const buffer of states.keys()) transition(buffer, COMMON);

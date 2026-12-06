@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { isAbsolute } from 'node:path';
 import { bindVulkanTransport } from './vulkan-host.js';
 
-function openTransport({ abiPath = process.env.DOE_JS_VULKAN_NODE_ABI } = {}) {
+export function openTransport({ abiPath = process.env.DOE_JS_VULKAN_NODE_ABI } = {}) {
   if (typeof abiPath !== 'string' || !isAbsolute(abiPath) || !abiPath.endsWith('.node')) {
     throw new TypeError('Supply an absolute Vulkan Node-API .node bridge path');
   }

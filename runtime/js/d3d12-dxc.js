@@ -2,7 +2,7 @@
 import { ptr, toArrayBuffer } from 'bun:ffi';
 const P = 'ptr', U = 'u32', L = 'u64', I = 'i32', V = 'void';
 export const computeSignatures = {
-  load_dxc: [[P],P], unload_dxc: [[P],V], compiler: [[P,P],I], compile: [[P,P,L,P],I],
+  load_dxc: [[P],P], unload_dxc: [[P],V], compiler: [[P,P],I], compile: [[P,P,L,P,P,P],I],
   compile_status: [[P],I], compile_errors: [[P],P], compile_output: [[P,P],I],
   blob_data: [[P],P], blob_size: [[P],L], sm6: [[P],I], serialize_root: [[P,U,P],I],
   root: [[P,P,P],I], compute_pso: [[P,P,P,L,P],I], view_heap: [[P,U,P],I], view_stride: [[P],U],
@@ -35,9 +35,11 @@ export function openDXC(dx, path) {
     if (!address || !Number.isSafeInteger(size)) throw new Error('Invalid DXC blob');
     return new Uint8Array(toArrayBuffer(address, 0, size));
   }
-  function finalize(hlsl) {
+  function finalize({ hlsl, entryPoint, targetProfile }) {
     const text = new TextEncoder().encode(hlsl);
-    const result = object('compile', compiler, ptr(text), BigInt(text.length));
+    const entry = Buffer.from(entryPoint + '\0', 'utf16le');
+    const profile = Buffer.from(targetProfile + '\0', 'utf16le');
+    const result = object('compile', compiler, ptr(text), BigInt(text.length), ptr(entry), ptr(profile));
     try {
       if (dx.compile_status(result) < 0) {
         const errors = dx.compile_errors(result);

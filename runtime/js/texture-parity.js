@@ -4,7 +4,18 @@ import { createHash } from 'node:crypto';
 import { requestRawDevice } from './provider.js';
 
 const backend = process.argv[2], adapterType = process.argv[3] ?? 'software';
-const device = await requestRawDevice({ backend, adapterType });
+let device;
+if (backend === 'c-vulkan') {
+  assert.equal(adapterType, 'software');
+  assert.ok(process.env.DOE_WEBGPU_LIB, 'select the C control library explicitly');
+  const control = await import('../../packages/doe-gpu/src/native.js');
+  device = await control.requestRawDevice({ adapterOptions: { backend: 'vulkan', forceFallbackAdapter: true } });
+  assert.equal(control.providerInfo().libraryFlavor, 'doe-c');
+  assert.equal(device.adapterInfo.backendType, 6);
+  assert.equal(device.adapterInfo.isFallbackAdapter, true);
+} else {
+  device = await requestRawDevice({ backend, adapterType });
+}
 try {
   device.pushErrorScope('validation');
   const texture = device.createTexture({ size: [5, 3], format: 'rgba8unorm', usage: 7 });

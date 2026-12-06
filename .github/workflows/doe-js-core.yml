@@ -70,3 +70,29 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           bun runtime/js/compute-parity.js d3d12-warp
           exit $LASTEXITCODE
+
+  electron:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Check an installed Electron main-process consumer on Mesa Vulkan
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers xvfb
+          stage="$RUNNER_TEMP/doe-js-electron"
+          mkdir -p "$stage/consumer"
+          node_headers="$(node -p "require('node:path').resolve(require('node:path').dirname(process.execPath), '../include/node')")"
+          cc -std=c11 -fPIC -Wall -Wextra -Werror -c runtime/js/vulkan-abi.c -o "$stage/vk.o"
+          c++ -std=c++17 -shared -fPIC -Wall -Wextra -Werror -I"$node_headers" runtime/js/node-vulkan-abi.cpp "$stage/vk.o" -lvulkan -o "$stage/vk.node"
+          npm pack --ignore-scripts --pack-destination "$stage" ./runtime/js ./packages/doe-gpu
+          npm install --prefix "$stage/consumer" --ignore-scripts --omit=optional --no-audit --no-fund "$stage"/*.tgz
+          npm install --prefix "$stage/runner" --no-audit --no-fund electron@43.4.0
+          cp runtime/js/tests/{installed-compute.mjs,electron-main.cjs} "$stage/consumer/"
+          export DOE_JS_VULKAN_NODE_ABI="$stage/vk.node"
+          export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json)"
+          node "$stage/consumer/installed-compute.mjs"
+          xvfb-run -a "$stage/runner/node_modules/electron/dist/electron" "$stage/consumer/electron-main.cjs"
