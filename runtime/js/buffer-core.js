@@ -150,9 +150,9 @@ function createBufferCore(driver, onFailure) {
     live.add(item);
     return texture;
   }
-  function textureItem(handle) {
+  function textureItem(handle, recording = false) {
     const item = textures.get(handle);
-    if (!item || !live.has(item)) invalid('texture', 'expected a live texture on this device');
+    if (!item || (!recording && !live.has(item))) invalid('texture', 'expected a live texture on this device');
     return item;
   }
   function createView(handle) {
@@ -171,8 +171,8 @@ function createBufferCore(driver, onFailure) {
     assertOpen();
     live.add({ handle: native(() => driver.createSampler(), true), uses: new Set(), release: driver.releaseSampler });
   }
-  function textureResources(copy) {
-    return [textureItem(copy.texture), get(copy.buffer, copy.upload ? COPY_SRC : COPY_DST, copy.offset, copy.span, 'textureCopy.buffer')];
+  function textureResources(copy, recording = false) {
+    return [textureItem(copy.texture, recording), get(copy.buffer, copy.upload ? COPY_SRC : COPY_DST, copy.offset, copy.span, 'textureCopy.buffer', recording)];
   }
 
   function writeBuffer(buffer, offset, bytes) {
@@ -221,7 +221,7 @@ function createBufferCore(driver, onFailure) {
       },
       textureCopy(copy) {
         assertRecording();
-        textureResources(copy);
+        textureResources(copy, true);
         ops.push({ textureCopy: copy });
       },
       dispatchCompute(program, bindings, workgroups) {
@@ -327,7 +327,7 @@ function createBufferCore(driver, onFailure) {
       }
     }
     for (const recording of seen) recordings.delete(recording);
-    if (!groups.length) return onSubmittedWorkDone();
+    if (!groups.length) return Promise.resolve();
     return schedule([...items], () => runGroups(groups));
   }
 

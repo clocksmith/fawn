@@ -1,11 +1,59 @@
 // Adapter discovery and one-shot device negotiation for the independent Vulkan host.
 import { loadVulkanHost } from './vulkan-host.js';
-import { MAX_EXPERIMENT_BUFFER_BYTES } from './buffer-core.js';
+import { DEFAULT_JS_LIMITS } from './buffer-device.js';
 
-const limits = Object.freeze({
-  maxBufferSize: MAX_EXPERIMENT_BUFFER_BYTES,
-  maxComputeWorkgroupsPerDimension: 65535,
-});
+const ALIGNMENT_LIMITS = new Set([
+  'minUniformBufferOffsetAlignment',
+  'minStorageBufferOffsetAlignment',
+]);
+const MAX_ALIGNMENT_LIMIT = 2 ** 31;
+const limits = DEFAULT_JS_LIMITS;
+
+function isPowerOfTwo(value) {
+  return Number.isInteger(value) && value > 0 && (value & (value - 1)) === 0;
+}
+
+function asDictionary(value, label) {
+  if (value === undefined || value === null) return {};
+  if (typeof value !== 'object' || Array.isArray(value)) {
+    throw new TypeError(`${label} must be a dictionary object`);
+  }
+  return value;
+}
+
+function resolveRequestedLimits(requiredLimits) {
+  const resolved = { ...limits };
+  if (requiredLimits === undefined || requiredLimits === null) {
+    return Object.freeze(resolved);
+  }
+  const dict = asDictionary(requiredLimits, 'requiredLimits');
+  for (const [name, raw] of Object.entries(dict)) {
+    if (raw === undefined) continue;
+    if (typeof raw === 'bigint' || typeof raw === 'symbol') {
+      throw new TypeError('Invalid required limit ' + name);
+    }
+    const number = Number(raw);
+    if (!Number.isFinite(number) || number < 0 || number > Number.MAX_SAFE_INTEGER) {
+      throw new TypeError('Invalid required limit ' + name);
+    }
+    const value = Math.trunc(number);
+    if (!Object.hasOwn(limits, name)) {
+      throw new DOMException('Unsupported required limit ' + name, 'OperationError');
+    }
+    if (ALIGNMENT_LIMITS.has(name)) {
+      if (value > MAX_ALIGNMENT_LIMIT || !isPowerOfTwo(value) || value < limits[name]) {
+        throw new DOMException('Unsupported required limit ' + name, 'OperationError');
+      }
+      resolved[name] = Math.min(limits[name], value);
+    } else {
+      if (value > limits[name]) {
+        throw new DOMException('Unsupported required limit ' + name, 'OperationError');
+      }
+      resolved[name] = Math.max(limits[name], value);
+    }
+  }
+  return Object.freeze(resolved);
+}
 
 // An iterator over an immutable empty feature set. No optional features are qualified.
 const emptyFeatures = Object.freeze({
@@ -53,12 +101,14 @@ export function createGPU({ backend, adapterType, abiPath }) {
   }
   const options = Object.freeze({ backend, adapterType, abiPath });
   return {
-    async requestAdapter({ forceFallbackAdapter = false, featureLevel = 'core', powerPreference } = {}) {
+    async requestAdapter(rawOptions) {
+      const requestOptions = asDictionary(rawOptions, 'requestAdapter options');
+      const { forceFallbackAdapter = false, featureLevel = 'core', powerPreference } = requestOptions;
       if (powerPreference !== undefined && !['high-performance', 'low-power'].includes(String(powerPreference))) {
         throw new TypeError('Unknown GPU powerPreference');
       }
       if (!['core', 'compatibility'].includes(String(featureLevel))) return null;
-      if (forceFallbackAdapter && adapterType !== 'software') return null;
+      if (Boolean(forceFallbackAdapter) && adapterType !== 'software') return null;
       const host = await loadVulkanHost();
       const selected = host.inspectAdapter(options);
       if (!selected) return null;
@@ -66,17 +116,14 @@ export function createGPU({ backend, adapterType, abiPath }) {
       let reserved = false;
       return Object.freeze({
         info, features: emptyFeatures, limits,
-        async requestDevice({ requiredFeatures = [], requiredLimits = {}, label = '', defaultQueue = {} } = {}) {
+        async requestDevice(rawDescriptor) {
+          const descriptor = asDictionary(rawDescriptor, 'requestDevice descriptor');
+          const { requiredFeatures = [], requiredLimits, label = '', defaultQueue = {} } = descriptor;
           if ([...requiredFeatures].length) throw new TypeError('This profile exposes no optional GPU features');
-          for (const [name, value] of Object.entries(requiredLimits)) {
-            if (value === undefined) continue;
-            if (!Number.isSafeInteger(value) || value < 0) throw new TypeError('Invalid required limit ' + name);
-            if (!Object.hasOwn(limits, name) || value > limits[name]) {
-              throw new DOMException('Unsupported required limit ' + name, 'OperationError');
-            }
-          }
+          const resolvedLimits = resolveRequestedLimits(requiredLimits);
+          const queueDict = asDictionary(defaultQueue, 'defaultQueue');
           const deviceLabel = String(label);
-          const queueLabel = String(defaultQueue.label ?? '');
+          const queueLabel = String(queueDict.label ?? '');
           if (reserved) throw new DOMException('The adapter has already been consumed', 'OperationError');
           reserved = true;
           try {
@@ -92,6 +139,7 @@ export function createGPU({ backend, adapterType, abiPath }) {
               value: Object.freeze(deviceInfo), enumerable: true, writable: false, configurable: false,
             });
             Object.defineProperty(device, 'features', { value: emptyFeatures, enumerable: true });
+            Object.defineProperty(device, 'limits', { value: resolvedLimits, enumerable: true, configurable: true });
             device.label = deviceLabel;
             device.queue.label = queueLabel;
             return device;

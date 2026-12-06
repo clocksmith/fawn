@@ -1,9 +1,47 @@
+// Explicit WebGPU-shaped frontend for the independent JavaScript buffer core.
 import { createRenderPass } from './render-device.js';
 import { createTextureSurface } from './texture-device.js';
-// Explicit WebGPU-shaped frontend for the independent JavaScript buffer core.
 import { createDebugGroups } from './debug-groups.js';
 import { createDeviceErrors } from './device-errors.js';
 import { createBufferCore, MAP_READ, MAP_WRITE, MAX_EXPERIMENT_BUFFER_BYTES } from './buffer-core.js';
+
+export const DEFAULT_JS_LIMITS = Object.freeze({
+  maxTextureDimension1D: 8192,
+  maxTextureDimension2D: 8192,
+  maxTextureDimension3D: 2048,
+  maxTextureArrayLayers: 256,
+  maxBindGroups: 4,
+  maxBindGroupsPlusVertexBuffers: 24,
+  maxBindingsPerBindGroup: 1000,
+  maxDynamicUniformBuffersPerPipelineLayout: 8,
+  maxDynamicStorageBuffersPerPipelineLayout: 4,
+  maxSampledTexturesPerShaderStage: 16,
+  maxSamplersPerShaderStage: 16,
+  maxStorageBuffersInFragmentStage: 8,
+  maxStorageBuffersInVertexStage: 8,
+  maxStorageBuffersPerShaderStage: 8,
+  maxStorageTexturesInFragmentStage: 4,
+  maxStorageTexturesInVertexStage: 4,
+  maxStorageTexturesPerShaderStage: 4,
+  maxUniformBuffersPerShaderStage: 12,
+  maxUniformBufferBindingSize: 65536,
+  maxStorageBufferBindingSize: 134217728,
+  minUniformBufferOffsetAlignment: 256,
+  minStorageBufferOffsetAlignment: 256,
+  maxVertexBuffers: 8,
+  maxBufferSize: MAX_EXPERIMENT_BUFFER_BYTES,
+  maxVertexAttributes: 16,
+  maxVertexBufferArrayStride: 2048,
+  maxInterStageShaderVariables: 16,
+  maxColorAttachments: 8,
+  maxColorAttachmentBytesPerSample: 32,
+  maxComputeWorkgroupStorageSize: 16384,
+  maxComputeInvocationsPerWorkgroup: 256,
+  maxComputeWorkgroupSizeX: 256,
+  maxComputeWorkgroupSizeY: 256,
+  maxComputeWorkgroupSizeZ: 64,
+  maxComputeWorkgroupsPerDimension: 65535,
+});
 
 function operationError(message, name = 'OperationError') {
   const error = new DOMException(message, name);
@@ -56,9 +94,14 @@ export function createBufferDevice(driver, createComputeSurface) {
   const recordedBuffers = new WeakMap();
   const activeMaps = new Set();
   let closed = false;
+  let lastSubmittedWork = Promise.resolve();
+
+  function isClosedOrLost() {
+    return closed || errors.isLost();
+  }
 
   function assertOpen() {
-    if (closed) throw operationError('Device has been destroyed');
+    if (isClosedOrLost()) throw operationError('Device has been destroyed');
   }
 
   function bufferState(buffer) {
@@ -86,28 +129,37 @@ export function createBufferDevice(driver, createComputeSurface) {
       }
       if (!range.detached) structuredClone(range, { transfer: [range] });
     }
-    if (!discard && !state.invalid && map.mode === MAP_WRITE && map.bytes) {
+    if (!discard && !state.invalid && !isClosedOrLost() && map.mode === MAP_WRITE && map.bytes) {
       errors.track(core.commitMapping(state.handle, map.offset, map.bytes));
     }
   }
 
-  function createBuffer({ size, usage, mappedAtCreation = false, label = '' }) {
-    assertOpen();
+  function createBuffer(descriptor) {
+    if (!descriptor || typeof descriptor !== 'object' || Array.isArray(descriptor)) {
+      throw new TypeError('Invalid buffer descriptor');
+    }
+    const { size, usage, mappedAtCreation = false, label = '' } = descriptor;
     const bufferLabel = String(label);
     if (!Number.isSafeInteger(size) || size < 0 || !Number.isSafeInteger(usage) || usage < 0) {
       throw new TypeError('Invalid buffer size or usage');
     }
-    if (mappedAtCreation && size % 4) throw new RangeError('Mapped buffer size must be a multiple of four');
-    if (mappedAtCreation && size > MAX_EXPERIMENT_BUFFER_BYTES) throw new RangeError('Mapped allocation exceeds experimental limit');
+    const mappedCreation = Boolean(mappedAtCreation);
+    if (mappedCreation && size % 4) throw new RangeError('Mapped buffer size must be a multiple of four');
+    if (mappedCreation && size > MAX_EXPERIMENT_BUFFER_BYTES) throw new RangeError('Mapped allocation exceeds experimental limit');
     let handle, invalid = false;
-    try { handle = core.createBuffer(size, usage, mappedAtCreation); }
-    catch (error) {
-      errors.capture(error);
+    if (isClosedOrLost()) {
       handle = { size, usage, destroy() {} };
       invalid = true;
+    } else {
+      try { handle = core.createBuffer(size, usage, mappedCreation); }
+      catch (error) {
+        errors.capture(error);
+        handle = { size, usage, destroy() {} };
+        invalid = true;
+      }
     }
     const state = { handle, mapping: null, destroyed: false, invalid };
-    if (mappedAtCreation) {
+    if (mappedCreation) {
       try {
         state.mapping = { mode: MAP_WRITE, offset: 0, length: size, bytes: new Uint8Array(size), ranges: [] };
         activeMaps.add(state);
@@ -122,7 +174,12 @@ export function createBufferDevice(driver, createComputeSurface) {
       get usage() { return handle.usage; },
       get mapState() { return !state.mapping ? 'unmapped' : state.mapping.bytes ? 'mapped' : 'pending'; },
       async mapAsync(mode, offset = 0, length = size - offset) {
-        assertOpen();
+        if (!Number.isSafeInteger(mode) || mode < 0) throw new TypeError('Invalid mapAsync mode');
+        if (!Number.isSafeInteger(offset) || offset < 0) throw new TypeError('Invalid mapAsync offset');
+        if (!Number.isSafeInteger(length) || length < 0) throw new TypeError('Invalid mapAsync size');
+        if (isClosedOrLost()) {
+          throw operationError('Buffer mapping was cancelled', 'AbortError');
+        }
         if (state.mapping) {
           const error = operationError('Buffer is already mapped or has a pending map');
           errors.validation(error.message);
@@ -145,7 +202,7 @@ export function createBufferDevice(driver, createComputeSurface) {
           const cancelled = new Promise((_, reject) => { map.abort = reject; });
           const work = validationError ? Promise.reject(validationError) : errors.track(core.readBuffer(handle, offset, length, mode));
           map.bytes = await Promise.race([work, cancelled]);
-          if (state.mapping !== map) throw operationError('Buffer mapping was cancelled', 'AbortError');
+          if (state.mapping !== map || isClosedOrLost()) throw operationError('Buffer mapping was cancelled', 'AbortError');
         } catch (error) {
           // A synchronous unmap or destroy wins over device-timeline failure,
           // including a validation error already attributed to its error scope.
@@ -189,8 +246,45 @@ export function createBufferDevice(driver, createComputeSurface) {
     return state.handle;
   }, assertOpen, errors);
 
-  function createCommandEncoder({ label = '' } = {}) {
-    assertOpen();
+  function createCommandEncoder(descriptor = {}) {
+    if (descriptor !== undefined && descriptor !== null && (typeof descriptor !== 'object' || Array.isArray(descriptor))) {
+      throw new TypeError('Invalid command encoder descriptor');
+    }
+    const encoderLabel = String(descriptor?.label ?? '');
+    if (isClosedOrLost()) {
+      let finished = false;
+      const inertPass = () => ({
+        label: '',
+        pushDebugGroup() {},
+        popDebugGroup() {},
+        insertDebugMarker() {},
+        setPipeline() {},
+        setBindGroup() {},
+        dispatchWorkgroups() {},
+        end() {},
+      });
+      return {
+        label: encoderLabel,
+        pushDebugGroup() {},
+        popDebugGroup() {},
+        insertDebugMarker() {},
+        ...(compute && { beginComputePass: inertPass }),
+        ...(core.supportsRenderPass && { beginRenderPass: inertPass }),
+        ...(textures && { copyTextureToBuffer() {}, copyBufferToTexture() {} }),
+        clearBuffer() {},
+        copyBufferToBuffer() {},
+        finish(finishDescriptor) {
+          if (finishDescriptor !== undefined && finishDescriptor !== null && (typeof finishDescriptor !== 'object' || Array.isArray(finishDescriptor))) {
+            throw new TypeError('Invalid command buffer descriptor');
+          }
+          if (finished) return Object.freeze({});
+          finished = true;
+          const recording = Object.freeze({});
+          recordedBuffers.set(recording, { uses: new Set(), invalid: 'Device has been destroyed' });
+          return recording;
+        },
+      };
+    }
     const encoder = core.createCommandEncoder();
     const uses = new Set();
     let passOpen = false, finished = false, invalid = null;
@@ -199,16 +293,19 @@ export function createBufferDevice(driver, createComputeSurface) {
       if (finished || passOpen) throw operationError('Encoder is finished or a pass is open');
     }
     function invalidateEncoder(error) {
+      if (isClosedOrLost()) return;
       if (finished) errors.validation(error.message);
       else invalid ??= error.message;
     }
     function recordBufferOperation(action) {
+      if (isClosedOrLost()) return;
       try { assertRecording(); action(); }
       catch (error) { invalidateEncoder(error); }
     }
     const debug = createDebugGroups(recordBufferOperation);
     function beginPass() { assertRecording(); passOpen = true; }
     function endPass() {
+      if (isClosedOrLost()) return;
       if (!passOpen) throw operationError('No open pass');
       passOpen = false;
     }
@@ -218,7 +315,7 @@ export function createBufferDevice(driver, createComputeSurface) {
       return state.handle;
     }
     return {
-      label: String(label),
+      label: encoderLabel,
       ...debug.methods,
       ...compute?.encoderMethods(encoder, trackBuffer, beginPass, endPass, invalidateEncoder),
       ...(core.supportsRenderPass && {
@@ -252,6 +349,16 @@ export function createBufferDevice(driver, createComputeSurface) {
         });
       },
       finish(descriptor) {
+        if (descriptor !== undefined && descriptor !== null && (typeof descriptor !== 'object' || Array.isArray(descriptor))) {
+          throw new TypeError('Invalid command buffer descriptor');
+        }
+        if (isClosedOrLost()) {
+          if (finished) return Object.freeze({});
+          finished = true;
+          const recording = Object.freeze({});
+          recordedBuffers.set(recording, { uses, invalid: 'Device has been destroyed' });
+          return recording;
+        }
         try { assertRecording(); debug.finish(); }
         catch (error) { invalidateEncoder(error); }
         if (finished) return Object.freeze({});
@@ -268,8 +375,15 @@ export function createBufferDevice(driver, createComputeSurface) {
   const queue = {
     ...(textures && { writeTexture: textures.writeTexture }),
     writeBuffer(buffer, bufferOffset, data, dataOffset = 0, size) {
-      assertOpen();
+      if (!Number.isSafeInteger(bufferOffset) || bufferOffset < 0) {
+        if (!isClosedOrLost()) {
+          const bytes = sourceView(data, dataOffset, size);
+          void bytes;
+        }
+        throw new TypeError('Invalid writeBuffer bufferOffset');
+      }
       const bytes = sourceView(data, dataOffset, size);
+      if (isClosedOrLost()) return;
       try {
         const state = bufferState(buffer);
         if (state.mapping) throw operationError('Buffer is mapped or pending mapping');
@@ -277,11 +391,11 @@ export function createBufferDevice(driver, createComputeSurface) {
       } catch (error) { errors.validation(error.message); }
     },
     submit(commands) {
-      assertOpen();
       const recordings = [...commands];
       // Even a rejected submit consumes all the command buffers handed to it.
       const usages = recordings.map(recording => recordedBuffers.get(recording));
       for (const recording of recordings) recordedBuffers.delete(recording);
+      if (isClosedOrLost()) return;
       try {
         for (const command of usages) {
           if (!command) throw operationError('Expected an unsubmitted command buffer on this device');
@@ -290,17 +404,35 @@ export function createBufferDevice(driver, createComputeSurface) {
             if (state.destroyed || state.mapping) throw operationError('A submitted buffer is destroyed or mapped');
           }
         }
-        errors.track(core.submitMany(recordings));
+        const pending = errors.track(core.submitMany(recordings));
+        lastSubmittedWork = pending.catch(() => {});
       } catch (error) { errors.validation(error.message); }
     },
-    async onSubmittedWorkDone() { return core.onSubmittedWorkDone(); },
+    async onSubmittedWorkDone() {
+      if (isClosedOrLost()) {
+        await lastSubmittedWork;
+        return;
+      }
+      const pending = core.onSubmittedWorkDone();
+      lastSubmittedWork = pending.catch(() => {});
+      try {
+        await pending;
+      } catch (error) {
+        if (!isClosedOrLost()) throw error;
+      }
+    },
   };
+
+  Object.defineProperty(target, 'limits', {
+    value: DEFAULT_JS_LIMITS,
+    enumerable: true,
+    configurable: true,
+  });
 
   return Object.assign(target, {
     ...compute?.deviceMethods,
     ...(textures && { createTexture: textures.createTexture, createSampler: textures.createSampler }),
     ...(driver.diagnostics && { doeDiagnostics: () => driver.diagnostics() }),
-    limits: Object.freeze({ maxBufferSize: MAX_EXPERIMENT_BUFFER_BYTES, maxComputeWorkgroupsPerDimension: 65535 }),
     createBuffer, createCommandEncoder, queue,
     destroy() {
       errors.lose('destroyed', 'Device was destroyed');

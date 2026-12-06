@@ -287,7 +287,7 @@ function deliverDeviceError(device, filter, error) {
 // the error, nor drop errors still being delivered.
 function queueUncapturedError(device, error) {
   const fire = () => {
-    const event = new GPUUncapturedErrorEvent('uncapturederror', { error });
+    const event = new GPUUncapturedErrorEvent('uncapturederror', { error, cancelable: true });
     dispatchDeviceEvent(device, 'uncapturederror', event);
   };
   if (typeof setImmediate === 'function') {
@@ -570,7 +570,7 @@ class GPUDeviceLostInfo {
 }
 class GPUUncapturedErrorEvent extends Event {
   constructor(type, init) {
-    super(type);
+    super(type, { cancelable: Boolean(init?.cancelable) });
     this.error = init?.error ?? null;
   }
 }
@@ -1107,14 +1107,16 @@ function createFullSurfaceClasses({
                     : null;
       // The pending request is identified by its own token, so a request that
       // unmap or destroy cancelled never settles a later request's state.
-      const request = {};
+      const request = { abort: null, unmapped: false };
       this._pendingMap = request;
       this._mapState = 'pending';
+      this._trackMappedBuffer();
       const cancelled = () => this._pendingMap !== request || this._destroyed || isDeviceLost(this._resourceOwner);
       const settle = () => {
         if (this._pendingMap === request) {
           this._pendingMap = null;
           this._mapState = 'unmapped';
+          this._untrackMappedBuffer();
         }
       };
       if (message !== null) {
@@ -1127,19 +1129,35 @@ function createFullSurfaceClasses({
       let native = null;
       try {
         native = bufferMappingNative(this, path);
-        await backend.bufferMapAsync(this, native, mode, offset, rangeSize);
+        const cancelledPromise = new Promise((_, reject) => { request.abort = reject; });
+        const nativeMap = Promise.resolve(backend.bufferMapAsync(this, native, mode, offset, rangeSize));
+        nativeMap.then(() => {
+          if (cancelled() && !request.unmapped && native != null && !this._destroyed
+            && typeof backend.bufferUnmap === 'function') {
+            request.unmapped = true;
+            try {
+              backend.bufferUnmap(native, this);
+            } catch {
+              // Cancellation already aborts the mapping call.
+            }
+          }
+        }, () => {});
+        await Promise.race([nativeMap, cancelledPromise]);
       } catch (error) {
         settle();
         throw error;
+      } finally {
+        request.abort = null;
       }
       if (cancelled()) {
         settle();
-        try {
-          if (native != null && !this._destroyed && typeof backend.bufferUnmap === 'function') {
+        if (!request.unmapped && native != null && !this._destroyed && typeof backend.bufferUnmap === 'function') {
+          request.unmapped = true;
+          try {
             backend.bufferUnmap(native, this);
+          } catch {
+            // Cancellation already aborts the mapping call.
           }
-        } catch {
-          // Cancellation already aborts the mapping call.
         }
         throw abortError(`${path}: mapping was cancelled before it resolved`);
       }
@@ -1149,10 +1167,7 @@ function createFullSurfaceClasses({
       this._returnedRanges = [];
     }
 
-    // The device holds a weak reference to each buffer with returned ranges,
-    // so GPUDevice.destroy() detaches them before the mapping memory goes.
-    _recordReturnedRange(offset, size, data) {
-      (this._returnedRanges ??= []).push({ offset, size, data });
+    _trackMappedBuffer() {
       const device = this._resourceOwner;
       if (device && !this._mappedRef && typeof WeakRef === 'function') {
         this._mappedRef = new WeakRef(this);
@@ -1160,19 +1175,32 @@ function createFullSurfaceClasses({
       }
     }
 
-    // Unmap and destroy cancel a pending map and detach every ArrayBuffer
-    // getMappedRange returned (https://gpuweb.github.io/gpuweb/#abstract-opdef-unmap).
-    _endMapping() {
-      this._pendingMap = null;
-      this._mappedRange = null;
-      if (this._mappedRef) {
+    _untrackMappedBuffer() {
+      if (this._mappedRef && (this._returnedRanges?.length ?? 0) === 0 && !this._pendingMap) {
         this._resourceOwner?._mappedBuffers?.delete(this._mappedRef);
         this._mappedRef = null;
       }
+    }
+
+    // The device holds a weak reference to each buffer with returned ranges,
+    // so GPUDevice.destroy() detaches them before the mapping memory goes.
+    _recordReturnedRange(offset, size, data) {
+      (this._returnedRanges ??= []).push({ offset, size, data });
+      this._trackMappedBuffer();
+    }
+
+    // Unmap and destroy cancel a pending map and detach every ArrayBuffer
+    // getMappedRange returned (https://gpuweb.github.io/gpuweb/#abstract-opdef-unmap).
+    _endMapping() {
+      const pending = this._pendingMap;
+      this._pendingMap = null;
+      this._mappedRange = null;
       for (const range of this._returnedRanges ?? []) {
         if (range.data instanceof ArrayBuffer && !range.data.detached) range.data.transfer(0);
       }
       this._returnedRanges = [];
+      this._untrackMappedBuffer();
+      pending?.abort?.(abortError('GPUBuffer.mapAsync: mapping was cancelled before it resolved'));
     }
 
     // https://gpuweb.github.io/gpuweb/#dom-gpubuffer-getmappedrange: an
@@ -1276,6 +1304,7 @@ function createFullSurfaceClasses({
         this._mapState = 'unmapped';
         return;
       }
+      if (this._pendingMap) this._pendingMap.unmapped = true;
       backend.bufferUnmap(bufferMappingNative(this, 'GPUBuffer.unmap'), this);
       this._endMapping();
       this._mapState = 'unmapped';
