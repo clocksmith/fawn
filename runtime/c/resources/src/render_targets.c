@@ -11,8 +11,7 @@
 /* WebGPU color-target capabilities (plain color formats table): byte cost,
  * alignment, multisampling and resolve. Optional normalized targets have
  * a separate requested-feature gate; rgb9e5/compressed are not color targets.
- * rg11b10ufloat is listed; its feature gate
- * is native. https://gpuweb.github.io/gpuweb/#plain-color-formats */
+ * Optional renderability uses the enabled format features. https://gpuweb.github.io/gpuweb/#plain-color-formats */
 enum { MS = 1, RESOLVE = 2 };
 static bool target_caps(WGPUTextureFormat format, uint32_t *cost, uint32_t *alignment, unsigned *caps)
 {
@@ -63,6 +62,10 @@ static bool target_cost(WGPUTextureFormat format, uint32_t *cost, uint32_t *alig
 bool doe_resource_format_color_renderable(WGPUTextureFormat format, uint32_t features)
 {
     switch (format) {
+    case WGPUTextureFormat_RG11B10Ufloat:
+        if (!(features & (DOE_RESOURCE_FORMAT_RG11_RENDER | DOE_RESOURCE_FORMAT_TIER1 | DOE_RESOURCE_FORMAT_TIER2)))
+            return false;
+        break;
     case WGPUTextureFormat_R8Snorm: case WGPUTextureFormat_RG8Snorm: case WGPUTextureFormat_RGBA8Snorm:
     case WGPUTextureFormat_R16Unorm: case WGPUTextureFormat_R16Snorm:
     case WGPUTextureFormat_RG16Unorm: case WGPUTextureFormat_RG16Snorm:

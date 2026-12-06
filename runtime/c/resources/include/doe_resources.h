@@ -60,8 +60,8 @@ typedef struct doe_resource_native {
 #define DOE_RESOURCE_FORMAT_BGRA8_STORAGE 1u
 #define DOE_RESOURCE_FORMAT_TIER1 2u
 #define DOE_RESOURCE_FORMAT_TIER2 4u
-/* Query-only classification options; existing config admission is unchanged. */
 #define DOE_RESOURCE_FORMAT_RG11_RENDER 8u
+/* Optional floating-point filtering and blending capabilities. */
 #define DOE_RESOURCE_FORMAT_FLOAT32_FILTERABLE 16u
 #define DOE_RESOURCE_FORMAT_FLOAT32_BLENDABLE 32u
 

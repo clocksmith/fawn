@@ -2,6 +2,7 @@
  * Pure feature-composition control; this does not query or emulate a device. */
 #include "../src/internal.h"
 #include "../src/feature_formats.h"
+#include "../src/render_internal.h"
 #include "../src/d3d12_frontend.h"
 #include <assert.h>
 #include <stdio.h>
@@ -156,6 +157,38 @@ static void vulkan_tier1_filter_admission(void)
     assert(!(native_format_adapter_features(&backend, &queries) & tier1));
 }
 
+static void blend_format_admission(void)
+{
+    const WGPUTextureFormat integers[] = {
+        WGPUTextureFormat_R8Uint, WGPUTextureFormat_R8Sint, WGPUTextureFormat_RG8Uint, WGPUTextureFormat_RG8Sint,
+        WGPUTextureFormat_RGBA8Uint, WGPUTextureFormat_RGBA8Sint, WGPUTextureFormat_RGB10A2Uint,
+        WGPUTextureFormat_R16Uint, WGPUTextureFormat_R16Sint, WGPUTextureFormat_RG16Uint, WGPUTextureFormat_RG16Sint,
+        WGPUTextureFormat_RGBA16Uint, WGPUTextureFormat_RGBA16Sint,
+        WGPUTextureFormat_R32Uint, WGPUTextureFormat_R32Sint, WGPUTextureFormat_RG32Uint, WGPUTextureFormat_RG32Sint,
+        WGPUTextureFormat_RGBA32Uint, WGPUTextureFormat_RGBA32Sint
+    };
+    WGPUBlendState blend = WGPU_BLEND_STATE_INIT;
+    WGPUColorTargetState color = WGPU_COLOR_TARGET_STATE_INIT;
+    WGPUFragmentState fragment = {.targetCount=1, .targets=&color};
+    WGPURenderPipelineDescriptor descriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
+    descriptor.fragment = &fragment;
+    doe_vk_render_pipeline_desc native = {0};
+    for (size_t i = 0; i < sizeof(integers)/sizeof(*integers); ++i) {
+        color.format = integers[i];
+        color.blend = NULL;
+        assert(native_render_fixed(UINT32_MAX,&descriptor,&native));
+        color.blend = &blend;
+        assert(!native_render_fixed(UINT32_MAX,&descriptor,&native));
+    }
+    color.format = WGPUTextureFormat_R32Float;
+    assert(!native_render_fixed(0,&descriptor,&native));
+    assert(native_render_fixed(NATIVE_FEATURE(WGPUFeatureName_Float32Blendable),&descriptor,&native));
+    color.format = WGPUTextureFormat_R16Unorm;
+    assert(native_render_fixed(NATIVE_FEATURE(WGPUFeatureName_TextureFormatsTier1),&descriptor,&native));
+    color.format = WGPUTextureFormat_RGBA8Unorm;
+    assert(native_render_fixed(0,&descriptor,&native));
+}
+
 int main(void)
 {
     pointer_features();
@@ -163,6 +196,7 @@ int main(void)
     metal_graphics_features();
     optional_format_features();
     vulkan_tier1_filter_admission();
+    blend_format_admission();
     puts("PASS independent pointer capability gates and queried D3D12 half/format feature composition; host only");
     return 0;
 }
