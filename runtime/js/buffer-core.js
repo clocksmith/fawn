@@ -6,7 +6,8 @@ const COPY_SRC = 0x0004;
 const COPY_DST = 0x0008;
 const STORAGE = 0x0080;
 const ALIGNMENT = 4;
-const SUPPORTED_USAGE = MAP_READ | MAP_WRITE | COPY_SRC | COPY_DST | STORAGE;
+// All ten buffer usage flags are legal at allocation. Each command validates its own usage.
+const SUPPORTED_USAGE = 0x03ff;
 export const MAX_EXPERIMENT_BUFFER_BYTES = 64 * 1024 * 1024;
 const CLEAR_CHUNK_BYTES = 64 * 1024;
 
@@ -25,6 +26,7 @@ function sizeArgument(value, path) {
 
 function createBufferCore(driver, onFailure) {
   const buffers = new WeakMap();
+  const textures = new WeakMap();
   const live = new Set();
   const recordings = new WeakMap();
   const compute = createComputeCommands(driver);
@@ -43,7 +45,7 @@ function createBufferCore(driver, onFailure) {
   function retire(item) {
     if (!live.has(item) && !item.uses.size && !item.released) {
       item.released = true;
-      native(() => driver.release(item.handle));
+      native(() => (item.release ?? driver.release)(item.handle));
     }
   }
 
@@ -100,9 +102,10 @@ function createBufferCore(driver, onFailure) {
     if (state !== 'open') invalid('device', state);
   }
 
-  function get(handle, usage, offset, length, path) {
+  // Destroyed resources can be recorded. Submission checks liveness before any native call.
+  function get(handle, usage, offset, length, path, recording = false) {
     const item = buffers.get(handle);
-    if (!item || !live.has(item)) invalid(path, 'expected a live buffer on this device');
+    if (!item || (!recording && !live.has(item))) invalid(path, 'expected a live buffer on this device');
     if (!(item.usage & usage)) invalid(path, 'missing required usage');
     if (offset > item.size || length > item.size - offset) invalid(path, 'range exceeds buffer size');
     return item;
@@ -138,6 +141,28 @@ function createBufferCore(driver, onFailure) {
     return handle;
   }
 
+  function createTexture(width, height) {
+    assertOpen();
+    const item = { handle: native(() => driver.createTexture(width, height), true), uses: new Set(), release: driver.releaseTexture };
+    const texture = Object.freeze({ destroy() { if (live.delete(item)) retire(item); } });
+    textures.set(texture, item);
+    live.add(item);
+    return texture;
+  }
+  function textureItem(handle) {
+    const item = textures.get(handle);
+    if (!item || !live.has(item)) invalid('texture', 'expected a live texture on this device');
+    return item;
+  }
+  function createView(handle) { assertOpen(); driver.createView(textureItem(handle).handle); }
+  function createSampler() {
+    assertOpen();
+    live.add({ handle: native(() => driver.createSampler(), true), uses: new Set(), release: driver.releaseSampler });
+  }
+  function textureResources(copy) {
+    return [textureItem(copy.texture), get(copy.buffer, copy.upload ? COPY_SRC : COPY_DST, copy.offset, copy.span, 'textureCopy.buffer')];
+  }
+
   function writeBuffer(buffer, offset, bytes) {
     assertOpen();
     if (!(bytes instanceof Uint8Array) || bytes.buffer instanceof SharedArrayBuffer) {
@@ -163,7 +188,7 @@ function createBufferCore(driver, onFailure) {
         assertRecording();
         sizeArgument(dstOffset, 'clearBuffer.offset');
         sizeArgument(length, 'clearBuffer.size');
-        get(dst, COPY_DST, dstOffset, length, 'clearBuffer.buffer');
+        get(dst, COPY_DST, dstOffset, length, 'clearBuffer.buffer', true);
         ops.push({ clear: true, dst, dstOffset, length });
       },
       copyBufferToBuffer(src, srcOffset, dst, dstOffset, length) {
@@ -172,14 +197,19 @@ function createBufferCore(driver, onFailure) {
         sizeArgument(dstOffset, 'copy.destinationOffset');
         sizeArgument(length, 'copy.size');
         if (src === dst) invalid('copy', 'source and destination must be distinct');
-        get(src, COPY_SRC, srcOffset, length, 'copy.source');
-        get(dst, COPY_DST, dstOffset, length, 'copy.destination');
+        get(src, COPY_SRC, srcOffset, length, 'copy.source', true);
+        get(dst, COPY_DST, dstOffset, length, 'copy.destination', true);
         ops.push({ src, srcOffset, dst, dstOffset, length });
+      },
+      textureCopy(copy) {
+        assertRecording();
+        textureResources(copy);
+        ops.push({ textureCopy: copy });
       },
       dispatchCompute(program, bindings, workgroups) {
         assertRecording();
         const dispatch = compute.prepareDispatch(program, bindings, workgroups);
-        for (const buffer of dispatch.buffers) get(buffer, STORAGE, 0, 0, 'compute.buffer');
+        for (const buffer of dispatch.buffers) get(buffer, STORAGE, 0, 0, 'compute.buffer', true);
         ops.push({ dispatch });
       },
       finish() {
@@ -203,7 +233,7 @@ function createBufferCore(driver, onFailure) {
             length: Math.min(CLEAR_CHUNK_BYTES, group.length - i) });
         }
         commands.push({ copies });
-      } else if (group.copies) {
+      } else if (group.copies || group.textureCopy) {
         commands.push(group);
       } else {
         const dispatch = group.dispatch.command(group.handles);
@@ -215,7 +245,8 @@ function createBufferCore(driver, onFailure) {
     const running = [];
     try {
       for (const command of commands) {
-        if (command.copies) running.push(driver.copy(command.copies));
+        if (command.textureCopy) running.push(driver.textureCopy(command.textureCopy));
+        else if (command.copies) running.push(driver.copy(command.copies));
         else {
           const { pipeline, buffers, lengths, counts } = command.dispatch;
           running.push(driver.dispatchCompute(pipeline, buffers, lengths, counts));
@@ -241,7 +272,13 @@ function createBufferCore(driver, onFailure) {
       if (!ops || seen.has(recording)) invalid('submit', 'expected unique unsubmitted recordings on this device');
       seen.add(recording);
       for (const op of ops) {
-        if (op.clear) {
+        if (op.textureCopy) {
+          const copy = op.textureCopy;
+          const [texture, buffer] = textureResources(copy);
+          items.add(texture);
+          items.add(buffer);
+          if (copy.width && copy.height) groups.push({ textureCopy: { ...copy, texture: texture.handle, buffer: buffer.handle } });
+        } else if (op.clear) {
           const dest = get(op.dst, COPY_DST, op.dstOffset, op.length, 'submit.clearBuffer');
           if (op.length) {
             items.add(dest);
@@ -316,6 +353,7 @@ function createBufferCore(driver, onFailure) {
 
   return Object.freeze({
     createBuffer, writeBuffer, createCommandEncoder, submit, submitMany, readBuffer, commitMapping, onSubmittedWorkDone,
+    ...(driver.createTexture && { createTexture, createView, createSampler }),
     createComputeProgram(...args) { assertOpen(); return compute.createComputeProgram(...args); },
     close,
   });

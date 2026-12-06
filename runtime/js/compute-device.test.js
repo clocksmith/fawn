@@ -53,12 +53,13 @@ const group = device.createBindGroup({ layout, entries });
 const invalidEncoder = device.createCommandEncoder();
 const invalidPass = invalidEncoder.beginComputePass();
 invalidPass.setPipeline(pipeline);
-await expectValidation(device, () => invalidPass.dispatchWorkgroups(2), /group/);
+invalidPass.dispatchWorkgroups(2);
 invalidPass.setBindGroup(0, group);
-await expectValidation(device, () => invalidPass.dispatchWorkgroups(65536), /workgroup/);
+invalidPass.dispatchWorkgroups(65536);
 invalidPass.dispatchWorkgroups(2);
 invalidPass.end();
-await expectValidation(device, () => invalidPass.end(), /ended/);
+invalidPass.end();
+const invalidRecording = await expectValidation(device, () => invalidEncoder.finish(), /group/);
 const premature = device.createCommandEncoder();
 premature.beginComputePass();
 const unfinished = await expectValidation(device, () => premature.finish(), /pass/);
@@ -74,7 +75,7 @@ function validCommand() {
   return encoder.finish();
 }
 const consumed = validCommand();
-await expectValidation(device, () => device.queue.submit([consumed, invalidEncoder.finish()]), /invalid/);
+await expectValidation(device, () => device.queue.submit([consumed, invalidRecording]), /invalid/);
 await expectValidation(device, () => device.queue.submit([consumed]), /unsubmitted/);
 await device.queue.onSubmittedWorkDone();
 assert.deepEqual(calls.map(([name]) => name), ['pipeline']);

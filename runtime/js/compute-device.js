@@ -1,3 +1,4 @@
+import { createDebugGroups } from './debug-groups.js';
 // WebGPU compute methods for the independent storage-buffer frontend.
 import { validateWGSL } from './wgsl.js';
 import { STORAGE } from './buffer-core.js';
@@ -165,8 +166,10 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
           } catch (error) { invalidateEncoder(error); }
         };
       }
+      const debug = createDebugGroups(action => checked(action)());
       return {
         label,
+        ...debug.methods,
         setPipeline: checked(handle => {
           if (!pipelines.has(handle)) invalid('computePass.pipeline', 'expected a pipeline on this device');
           pipeline = pipelines.get(handle);
@@ -191,7 +194,7 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
           });
           encoder.dispatchCompute(pipeline.program, bindings, [x, y, z]);
         }),
-        end: checked(() => { endPass(); ended = true; }),
+        end: checked(() => { endPass(); ended = true; debug.finish(); }),
       };
     }
     return { beginComputePass };

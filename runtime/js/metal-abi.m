@@ -32,3 +32,5 @@ uint64_t doe_js_mtl_status(void *command) { return [(id<MTLCommandBuffer>)comman
 void doe_js_mtl_release(void *object) { [(id)object release]; }
 
 #include "metal-compute-abi.m"
+
+#include "metal-texture-abi.m"

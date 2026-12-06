@@ -1,3 +1,4 @@
+import { makeMetalTextures, metalTextureSignatures } from './metal-textures.js';
 // JS sequences Metal operations via a typed Objective-C ABI shim, never Doe C.
 import { metalComputeSignatures, makeMetalComputeDriver } from './metal-compute-driver.js';
 import { dlopen, toArrayBuffer } from 'bun:ffi';
@@ -18,7 +19,7 @@ const signatures = Object.freeze({
   commit: { args: ['ptr'], returns: 'void' },
   status: { args: ['ptr'], returns: 'u64' },
   release: { args: ['ptr'], returns: 'void' },
-  ...metalComputeSignatures,
+  ...metalComputeSignatures, ...metalTextureSignatures,
 });
 
 function requirePointer(value, operation) {
@@ -76,6 +77,18 @@ function openMetalBufferDriver(library) {
       const contents = requirePointer(metal.contents(buffer), 'map shared buffer');
       return new Uint8Array(toArrayBuffer(contents, offset, length));
     }
+    function submitBlit(record) {
+      return withPool(() => {
+        const command = requirePointer(metal.command(queue), 'create command buffer');
+        try {
+          const blit = requirePointer(metal.blit(command), 'create blit encoder');
+          record(blit);
+          metal.end(blit);
+          metal.commit(command);
+        } catch (error) { metal.release(command); throw error; }
+        return waitForCommand(command);
+      });
+    }
     return Object.freeze({
       name: 'metal',
       allocate(length) {
@@ -94,22 +107,13 @@ function openMetalBufferDriver(library) {
       write(buffer, offset, source) { bytes(buffer, offset, source.byteLength).set(source); },
       read(buffer, offset, length) { return bytes(buffer, offset, length).slice(); },
       copy(batch) {
-        return withPool(() => {
-          const command = requirePointer(metal.command(queue), 'create command buffer');
-          try {
-            const blit = requirePointer(metal.blit(command), 'create blit encoder');
-            for (const { src, srcOffset, dst, dstOffset, length } of batch) {
-              metal.copy(blit, src, BigInt(srcOffset), dst, BigInt(dstOffset), BigInt(length));
-            }
-            metal.end(blit);
-            metal.commit(command);
-          } catch (error) {
-            metal.release(command);
-            throw error;
+        return submitBlit(blit => {
+          for (const { src, srcOffset, dst, dstOffset, length } of batch) {
+            metal.copy(blit, src, BigInt(srcOffset), dst, BigInt(dstOffset), BigInt(length));
           }
-          return waitForCommand(command);
         });
       },
+      ...makeMetalTextures(metal, device, withPool, requirePointer, submitBlit),
       ...makeMetalComputeDriver(metal, device, queue, withPool, waitForCommand),
       release(buffer) { withPool(() => metal.release(buffer)); },
       close,

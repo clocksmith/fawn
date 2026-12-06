@@ -199,3 +199,20 @@ void doe_vk_bind_sets(VkCommandBuffer cmd, VkPipelineLayout layout, const VkDesc
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, layout, 0, count, sets, 0, NULL);
 }
 void doe_vk_dispatch(VkCommandBuffer cmd, uint32_t x, uint32_t y, uint32_t z) { vkCmdDispatch(cmd, x, y, z); }
+
+#include "vulkan-texture-abi.c"
+
+/* Deno can copy mapped host memory through the selected library with path-scoped
+ * FFI permission. The JS buffer owner supplies its allocated mapping length. */
+int32_t doe_vk_mapped_write(void *mapping, size_t capacity, size_t offset,
+                            const uint8_t *source, size_t length) {
+    if (!mapping || offset > capacity || length > capacity - offset || (!source && length)) return 0;
+    if (length) memcpy((uint8_t *)mapping + offset, source, length);
+    return 1;
+}
+int32_t doe_vk_mapped_read(const void *mapping, size_t capacity, size_t offset,
+                           uint8_t *target, size_t length) {
+    if (!mapping || offset > capacity || length > capacity - offset || (!target && length)) return 0;
+    if (length) memcpy(target, (const uint8_t *)mapping + offset, length);
+    return 1;
+}

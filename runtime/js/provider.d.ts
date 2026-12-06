@@ -57,6 +57,53 @@ export interface JSComputeDevice extends JSBufferDevice {
   createComputePipelineAsync(descriptor: PipelineDescriptor): Promise<JSPipeline>;
   createBindGroup(descriptor: Label & { layout: object; entries: Iterable<{ binding: number; resource: BufferBinding }> }): object;
 }
-export function requestRawDevice(options: { backend: 'metal'; abiPath?: string }): Promise<JSComputeDevice>;
-export function requestRawDevice(options: { backend: 'vulkan'; abiPath?: string; adapterType: 'software' | 'hardware' }): Promise<JSComputeDevice>;
+export type JS2DExtent = readonly [number, number?, 1?] | { width: number; height?: number; depthOrArrayLayers?: 1 };
+type JS2DOrigin = readonly [number?, number?, 0?] | { x?: number; y?: number; z?: 0 };
+interface JSImageLayout { offset?: number; bytesPerRow?: number; rowsPerImage?: number }
+interface JSTextureRegion {
+  texture: JSColorTexture; origin?: JS2DOrigin; aspect?: 'all'; mipLevel?: 0;
+}
+export interface JSColorTexture {
+  label: string;
+  readonly width: number; readonly height: number; readonly depthOrArrayLayers: 1;
+  readonly dimension: '2d'; readonly format: 'rgba8unorm'; readonly usage: number;
+  readonly mipLevelCount: 1; readonly sampleCount: 1;
+  createView(descriptor?: Label & {
+    format?: 'rgba8unorm'; dimension?: '2d'; aspect?: 'all'; usage?: number;
+    baseMipLevel?: 0; mipLevelCount?: 1; baseArrayLayer?: 0; arrayLayerCount?: 1;
+  }): { label: string };
+  destroy(): void;
+}
+export interface JSTextureComputeDevice extends JSComputeDevice {
+  createTexture(descriptor: Label & {
+    size: JS2DExtent; format: 'rgba8unorm'; usage: number; dimension?: '2d';
+    mipLevelCount?: 1; sampleCount?: 1; viewFormats?: readonly [];
+  }): JSColorTexture;
+  createSampler(descriptor?: Label & {
+    addressModeU?: 'clamp-to-edge'; addressModeV?: 'clamp-to-edge'; addressModeW?: 'clamp-to-edge';
+    magFilter?: 'nearest'; minFilter?: 'nearest'; mipmapFilter?: 'nearest';
+    lodMinClamp?: 0; lodMaxClamp?: 32; maxAnisotropy?: 1;
+  }): { label: string };
+  createCommandEncoder(descriptor?: Label): ComputeEncoder & {
+    copyBufferToTexture(src: JSImageLayout & { buffer: JSBuffer }, dst: JSTextureRegion, extent: JS2DExtent): void;
+    copyTextureToBuffer(src: JSTextureRegion, dst: JSImageLayout & { buffer: JSBuffer }, extent: JS2DExtent): void;
+  };
+  queue: JSBufferDevice['queue'] & {
+    writeTexture(dst: JSTextureRegion, data: ArrayBufferLike | ArrayBufferView, layout: JSImageLayout, extent: JS2DExtent): void;
+  };
+}
+export function requestRawDevice(options: { backend: 'metal'; abiPath?: string }): Promise<JSTextureComputeDevice>;
+export function requestRawDevice(options: { backend: 'vulkan'; abiPath?: string; adapterType: 'software' | 'hardware' }): Promise<JSTextureComputeDevice>;
 export function requestRawDevice(options: { backend: 'd3d12'; abiPath?: string; adapterKind?: 'hardware' | 'warp' }): Promise<JSBufferDevice>;
+export function createGPU(options: { backend: 'vulkan'; adapterType: 'software' | 'hardware'; abiPath?: string }): {
+  requestAdapter(options?: { forceFallbackAdapter?: boolean; powerPreference?: 'high-performance' | 'low-power' }): Promise<null | {
+    readonly info: { vendor: string; architecture: string; device: string; description: string; isFallbackAdapter: boolean };
+    readonly limits: JSBufferDevice['limits'];
+    readonly features: ReadonlySet<string>;
+    requestDevice(descriptor?: Label & {
+      requiredFeatures?: Iterable<string>;
+      requiredLimits?: Record<string, number | undefined>;
+      defaultQueue?: Label;
+    }): Promise<JSTextureComputeDevice>;
+  }>;
+};
