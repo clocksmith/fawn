@@ -3,7 +3,9 @@
 #include <d3d12.h>
 #include <dxgi1_4.h>
 #include <stdint.h>
+#ifndef ABI
 #define ABI extern "C" __declspec(dllexport)
+#endif
 
 ABI IDXGIFactory4* doe_js_dx_factory() {
     IDXGIFactory4* p = nullptr;

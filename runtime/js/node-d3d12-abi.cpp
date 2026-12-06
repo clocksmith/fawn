@@ -3,6 +3,9 @@
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <node_api.h>
 #include <uv.h>
 #include <atomic>
@@ -152,10 +155,9 @@ const uint8_t *get_bytes(napi_env env, napi_value v, size_t *length) {
     size_t offset = 0;
     require(napi_get_typedarray_info(env, v, &type, length, &data, &ab, &offset) == napi_ok,
             "invalid TypedArray");
-    bool is_sab = false;
-    if (ab && napi_is_sharedarraybuffer(env, ab, &is_sab) == napi_ok && is_sab) {
-        throw std::invalid_argument("SharedArrayBuffer is unsupported");
-    }
+    bool ordinary = false;
+    require(ab && napi_is_arraybuffer(env, ab, &ordinary) == napi_ok && ordinary,
+            "SharedArrayBuffer is unsupported");
     if (type == napi_uint32_array) *length *= sizeof(uint32_t);
     else if (type == napi_uint8_array) {}
     else throw std::invalid_argument("expected Uint8Array or Uint32Array");
