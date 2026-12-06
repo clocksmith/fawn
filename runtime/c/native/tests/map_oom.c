@@ -105,7 +105,9 @@ static void validation(WGPUPopErrorScopeStatus status,WGPUErrorType type,WGPUStr
     void *userdata,void *unused)
 {
     (void)unused;
-    assert(status==WGPUPopErrorScopeStatus_Success && type==WGPUErrorType_Validation && message.length);
+    const char expected[]="buffer map failed or aborted";
+    assert(status==WGPUPopErrorScopeStatus_Success && type==WGPUErrorType_Validation);
+    assert(message.length==sizeof(expected)-1 && !memcmp(message.data,expected,message.length));
     ++*(unsigned *)userdata;
 }
 static void init(control *test)
@@ -148,12 +150,21 @@ int main(void)
     atomic_store(&progress_mode,PROGRESS_OFF);
     assert(admission.maps==1 && atomic_load(&progress_allocations)==1 && !atomic_load(&progress_failures));
     wgpuBufferUnmap(admission.buffer);
-    unsigned validations=0; wgpuDevicePushErrorScope(s->device,WGPUErrorFilter_Validation);
+    unsigned validations=0;
+    wgpuDevicePushErrorScope(s->device,WGPUErrorFilter_Validation);
+    wgpuDevicePushErrorScope(s->device,WGPUErrorFilter_Validation);
     allocation_count=failure_count=0; record_allocations=reject_allocations=true;
     WGPUFuture invalid=wgpuBufferMapAsync(admission.buffer,WGPUMapMode_Write,4,16,callback);
     record_allocations=reject_allocations=false;
     assert(!invalid.id && failure_count==1 && allocation_count==1 && allocation_sizes[0]==callback_bytes);
     WGPUPopErrorScopeCallbackInfo pop={.mode=WGPUCallbackMode_AllowSpontaneous,.callback=validation,.userdata1=&validations};
+    /* The inner pop consumes the validation error before callback admission.
+     * Refusing that allocation must leave the original error in the outer scope. */
+    allocation_count=failure_count=0;
+    record_allocations=reject_allocations=true;
+    WGPUFuture refused_pop=wgpuDevicePopErrorScope(s->device,pop);
+    record_allocations=reject_allocations=false;
+    assert(!refused_pop.id && failure_count==1 && !validations && !admission.errors);
     assert(wgpuDevicePopErrorScope(s->device,pop).id && validations==1 && !admission.errors && admission.maps==1);
     allocation_count=failure_count=0; record_allocations=reject_allocations=true;
     WGPUFuture rejected=wgpuBufferMapAsync(admission.buffer,WGPUMapMode_Write,0,MAP_BYTES,callback);

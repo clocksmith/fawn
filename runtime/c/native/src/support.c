@@ -119,27 +119,6 @@ void native_callback_refused(native_device *device, doe_callback_status status)
         native_error(device, WGPUErrorType_OutOfMemory, "callback admission failed for lack of memory; the callback will not run");
 }
 
-void native_error(native_device *device, WGPUErrorType type, const char *message)
-{
-    if (!device) return;
-    native_device_retain(device);
-    native_lock(device);
-    bool lost = native_backend_status(&device->backend) == NATIVE_DEVICE_LOST;
-    const bool destroyed = device->destroyed;
-    native_unlock(device);
-    if (lost) native_loss_complete(device->loss, WGPUDeviceLostReason_Unknown, "native device lost");
-    /* WebGPU generates no errors once a device is lost or destroyed: its loss
-     * callback is the one report, and later operations fail silently. */
-    if (lost || destroyed) {
-        native_device_release(device);
-        return;
-    }
-    doe_error_scope_result result = doe_error_scope_deliver(device->errors,
-        (uint32_t)type, (const unsigned char *)message, strlen(message));
-    if (result.status != DOE_ERROR_SCOPE_OK) abort();
-    native_device_release(device);
-}
-
 void wgpuAdapterInfoFreeMembers(WGPUAdapterInfo info)
 {
     /* native_backend_info owns every string in one block starting at vendor. */
