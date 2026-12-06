@@ -167,7 +167,10 @@ The JS compiler emits HLSL with reflected register spaces. The DXC COM
 finalizer returns DXIL for a shader-model 6.0 compute PSO. Each test dispatches,
 copies to staging, waits on a D3D12 fence, and checks every returned byte
 against predetermined floating-point, unsigned or signed results. The
-`d3d12-hardware` option selects hardware explicitly.
+`d3d12-hardware` option selects hardware explicitly. On Windows, two runs on an
+AMD Radeon integrated GPU (PCI `1002:1681`) returned the same eight compute
+digests and the same 1,536 buffer bytes. Both recorded the JS ABI, DXC and DXIL
+library hashes at readback. [Physical results](acceptance/observations.json)
 
 For an independent numerical check of the HLSL on a Node Vulkan host, use
 the Node-API bridge and software ICD from the previous section. Install
