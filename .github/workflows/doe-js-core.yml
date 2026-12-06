@@ -1,0 +1,63 @@
+name: Doe JavaScript software controls
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'runtime/js/**'
+      - 'packages/doe-gpu/src/js.*'
+      - '.github/workflows/doe-js-core.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  vulkan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.10'
+      - name: Install Vulkan software tools
+        run: sudo apt-get update -qq && sudo apt-get install -y libvulkan-dev mesa-vulkan-drivers spirv-tools glslang-tools
+      - name: Compile the ABI and select Mesa's CPU Vulkan device
+        run: |
+          cc -std=c11 -shared -fPIC -Wall -Wextra -Werror runtime/js/vulkan-abi.c -lvulkan -o "$RUNNER_TEMP/vulkan.so"
+          icd=$(ls /usr/share/vulkan/icd.d/lvp_icd*.json)
+          test -f "$icd"
+          echo "VK_DRIVER_FILES=$icd" >> "$GITHUB_ENV"
+          echo "DOE_JS_VULKAN_ABI=$RUNNER_TEMP/vulkan.so" >> "$GITHUB_ENV"
+          echo 'DOE_JS_VULKAN_ADAPTER_TYPE=software' >> "$GITHUB_ENV"
+      - name: Run contracts and completed Vulkan workloads
+        working-directory: runtime/js
+        run: |
+          node --test ./*.test.js
+          bun test ./*.test.js
+          bun compute-parity.js vulkan-software
+          bun texture-parity.js vulkan software
+          bun vulkan-order.js software
+          bun policy-parity.js software
+  warp:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.10'
+      - name: Build against the Windows SDK and run the WARP buffer oracle
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $install = (& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
+          $devcmd = Join-Path $install 'Common7/Tools/VsDevCmd.bat'
+          $env:DOE_JS_D3D12_ABI = Join-Path $env:RUNNER_TEMP 'doe_js_d3d12.dll'
+          $source = Join-Path $env:GITHUB_WORKSPACE 'runtime/js/d3d12-abi.cpp'
+          Push-Location $env:RUNNER_TEMP
+          try {
+            $build = 'call "' + $devcmd + '" -arch=x64 >nul && cl /nologo /std:c++17 /O2 /LD "' + $source + '" /link d3d12.lib dxgi.lib /OUT:"' + $env:DOE_JS_D3D12_ABI + '"'
+            & cmd.exe /d /s /c $build
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          } finally { Pop-Location }
+          bun runtime/js/d3d12-parity.js warp
+          exit $LASTEXITCODE
