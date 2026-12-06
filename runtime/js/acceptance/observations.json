@@ -830,6 +830,96 @@
           "node": 62
         }
       }
+    },
+    {
+      "id": "macos-swiftshader-release-cts-pipeline-overrides",
+      "tuples": [
+        "bun/macos-arm64/vulkan-software",
+        "node/macos-arm64/vulkan-software"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "Release-pinned compute and render pipeline specialization, shader module override validation, and shader override execution. Each host passed all 31 files in the focused gate.",
+      "files": [
+        "runtime/js/tests/run-cts.mjs",
+        "runtime/js/tests/cts-provider.js"
+      ],
+      "entries": [
+        "cts-release/webgpu:api,operation,compute_pipeline,overrides:*",
+        "cts-release/webgpu:api,operation,render_pipeline,overrides:*",
+        "cts-release/webgpu:api,validation,shader_module,overrides:*",
+        "cts-release/webgpu:shader,execution,override:*"
+      ],
+      "result": {
+        "ctsRevision": "09fdb847d90d0b5bfe57068ce2eb9283cb77fc7f",
+        "tree": "201059ca423676b11d721107f3f3dbb48d4c997f",
+        "implementationRevision": "ae872d8d021432660061e619801ebc6b259ae4aa",
+        "backend": "vulkan",
+        "adapterType": "software",
+        "hostIdentities": {
+          "node": {
+            "provider": "doe-js",
+            "platform": "darwin",
+            "arch": "arm64",
+            "version": "v22.20.0",
+            "adapter": {
+              "backend": "vulkan",
+              "adapterType": "software",
+              "adapterName": "SwiftShader Device (LLVM 10.0.0)",
+              "deviceType": 4,
+              "vendorId": 6880,
+              "deviceId": 49374,
+              "apiVersion": 4206592,
+              "driverVersion": 20971520,
+              "queueFamily": 0
+            },
+            "abiSha256": "8a1ba6b0b2409a5d242b2f343c42bc8cf0f4b1f4ba8b28ec4423f2d88f9405eb"
+          },
+          "bun": {
+            "provider": "doe-js",
+            "platform": "darwin",
+            "arch": "arm64",
+            "version": "1.3.10",
+            "adapter": {
+              "backend": "vulkan",
+              "adapterType": "software",
+              "adapterName": "SwiftShader Device (LLVM 10.0.0)",
+              "deviceType": 4,
+              "vendorId": 6880,
+              "deviceId": 49374,
+              "apiVersion": 4206592,
+              "driverVersion": 20971520,
+              "queueFamily": 0
+            },
+            "abiSha256": "db5744149607a5972d45e3fff7102e797401d3b8806c73d109e5f12a11f1c6fb"
+          }
+        },
+        "suites": [
+          {
+            "query": "webgpu:api,operation,compute_pipeline,overrides:*",
+            "passed": 47
+          },
+          {
+            "query": "webgpu:api,operation,render_pipeline,overrides:*",
+            "passed": 8
+          },
+          {
+            "query": "webgpu:api,validation,shader_module,overrides:*",
+            "passed": 2
+          },
+          {
+            "query": "webgpu:shader,execution,override:*",
+            "passed": 3
+          }
+        ],
+        "passed": 60,
+        "warnings": 0,
+        "failures": 0,
+        "skips": 0,
+        "passedByHost": {
+          "bun": 60,
+          "node": 60
+        }
+      }
     }
   ],
   "accepted": [],
