@@ -10,12 +10,17 @@ the executable state.
   and backend-emitter surfaces.
 - Bootstrap-family receipts prove the contract plumbing; they do not prove
   broad real-model backend execution.
-- Source-size exceptions have been removed from the TSIR path.
+- The [C compiler host companion](../../runtime/c/compiler/host/README.md)
+  exposes non-CSL TSIR source, manifest and oracle consumers. The
+  [delivery record](../../reports/maintenance/20261026-noncsl-c-parity-delivery/README.md)
+  bounds the tested C routes.
 
-## Active blockers
+## Open obligations
 
-- Wire WebGPU and CSL backend execution into the parity CLI.
-- Produce real kernel-family parity receipts on both declared targets.
+- Wire and qualify real WebGPU execution through the parity CLI with
+  kernel-family receipts. The separate CSL target requires explicit selection
+  under the [quarantine boundary](../csl-quarantine.md) before a hardware
+  campaign can proceed.
 - Bind promoted receipts into downstream manifests without parallel identity
   sources.
 - Land AOT convert-time lowering only after the execution and parity gates are
