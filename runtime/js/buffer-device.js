@@ -262,7 +262,7 @@ export function createBufferDevice(driver, createComputeSurface) {
         setPipeline() {},
         setBindGroup() {},
         dispatchWorkgroups() {},
-        ...(compute?.renderMethods && { setVertexBuffer() {}, setIndexBuffer() {}, draw() {}, drawIndexed() {},
+        ...(compute?.renderMethods && { setVertexBuffer() {}, setIndexBuffer() {}, draw() {}, drawIndexed() {}, drawIndirect() {}, drawIndexedIndirect() {},
           setViewport() {}, setScissorRect() {}, setBlendConstant() {}, setStencilReference() {} }),
         end() {},
       });

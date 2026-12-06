@@ -15,6 +15,7 @@ export function openTransport({ abiPath = process.env.DOE_JS_VULKAN_ABI } = {}) 
     return length ? new Uint8Array(toArrayBuffer(pointer, offset, length)) : new Uint8Array();
   }
   return {
+    supportsIndexedIndirect: true,
     vk, ptr, close: () => lib.close(),
     zero(mapping, length) { view(mapping, 0, length).fill(0); },
     write(mapping, offset, data) { view(mapping, offset, data.byteLength).set(data); },

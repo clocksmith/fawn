@@ -1,3 +1,4 @@
+import { makeIndirectDrawValidator } from './vulkan-indirect.js';
 import { makeVulkanTextures, textureSignatures } from './vulkan-textures.js';
 import { makeVulkanComputeDriver, vulkanComputeSignatures } from './vulkan-compute-driver.js';
 import { ASPECT, TEXTURE_FORMATS } from './vulkan-formats.js';
@@ -240,10 +241,12 @@ export function openVulkanBufferDriver(transport, adapterType) {
     if (!(adapter.features & 1)) throw new Error('Vulkan adapter lacks robustBufferAccess');
     const textures = makeVulkanTextures(context);
     const { recordDispatch, ...compute } = makeVulkanComputeDriver({ ...context, textures });
-    const graphics = makeVulkanGraphics({ ...context, textures });
+    const indirect = makeIndirectDrawValidator({ vk, transport, allocate, compute, recordDispatch, barrier });
+    const graphics = makeVulkanGraphics({ ...context, textures, checkedIndexBounds: indirect.indexBounds });
     async function submitCommands(commands) {
       const initialized = new Set();
       const descriptorPools = [];
+      const indirectBuffers = [];
       const transient = [];
       const used = new Set();
       let submitted = false;
@@ -251,7 +254,8 @@ export function openVulkanBufferDriver(transport, adapterType) {
         for (const operation of commands) {
           if (operation.renderPass) {
             if (!supportsRenderPass) throw new Error('Render passes need a graphics queue');
-            graphics.recordRenderPass(command, operation.renderPass, initialized, transient, used);
+            const pass = indirect.prepare(command, operation.renderPass, descriptorPools, used, initialized, indirectBuffers);
+            graphics.recordRenderPass(command, pass, initialized, transient, used);
           } else if (operation.textureCopy) {
             used.add(operation.textureCopy.texture);
             used.add(operation.textureCopy.buffer);
@@ -283,6 +287,7 @@ export function openVulkanBufferDriver(transport, adapterType) {
           vk.destroy_render_pass(device, pass);
         }
         for (const descriptors of descriptorPools) vk.destroy_descriptor_pool(device, descriptors);
+        for (const buffer of indirectBuffers) lifetime.retire(buffer);
         if (submitted) for (const object of used) lifetime.releaseHold(object);
       }
     }
@@ -290,7 +295,7 @@ export function openVulkanBufferDriver(transport, adapterType) {
       const object = create(...args);
       return lifetime.own(object, () => destroy(object));
     };
-    return Object.freeze({ name: 'vulkan', info: adapter.info, supportsRenderPass, allocate, release: lifetime.retire,
+    return Object.freeze({ supportsIndexedIndirect: Boolean(transport.supportsIndexedIndirect), name: 'vulkan', info: adapter.info, supportsRenderPass, allocate, release: lifetime.retire,
       close, submitCommands, diagnostics: () => ({ nativeSubmissions, retained: owned.size }), ...compute,
       createTexture: own(textures.createTexture, textures.releaseTexture), releaseTexture: lifetime.retire,
       colorTransferBytes(format) {

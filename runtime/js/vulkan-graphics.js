@@ -670,15 +670,20 @@ export function makeVulkanGraphics(context) {
         vk.draw_indexed(command, indexCount, instanceCount, firstIndex, baseVertex, firstInstance);
         break;
       }
-      case 'drawIndirect': {
+      case 'drawIndirect':
+      case 'drawIndexedIndirect': {
+        const indexed = op === 'drawIndexedIndirect';
         const [buffer, offset] = args;
         if (!integer(offset, 0, 2 ** 52) || offset % 4) invalid(path, 'indirect offset must be 4-byte aligned');
-        bindBuffer(buffer, BUFFER_INDIRECT, offset, 16, path);
+        bindBuffer(buffer, BUFFER_INDIRECT, offset, indexed ? 20 : 16, path);
         if (!(features & FEATURE.drawIndirectFirstInstance)) {
           invalid(path, 'indirect first instance is unsupported');
         }
-        ready(false, path);
-        vk.draw_indirect(command, buffer.buffer, BigInt(offset), 0);
+        ready(indexed, path);
+        if (indexed && !(context.checkedIndexBounds.get(buffer) <= index.count && offset === 0)) {
+          invalid(path, 'indexed indirect arguments must be GPU-checked for the bound index range');
+        }
+        vk.draw_indirect(command, buffer.buffer, BigInt(offset), indexed ? 1 : 0);
         break;
       }
       default:

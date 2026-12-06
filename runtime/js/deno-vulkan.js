@@ -20,6 +20,7 @@ export function openTransport({ abiPath = Deno.env.get('DOE_JS_VULKAN_ABI') }) {
     }
   }
   return {
+    supportsIndexedIndirect: true,
     vk, ptr: array => array, close: () => library.close(),
     zero(mapping, length) {
       for (let offset = 0; offset < length; offset += cleared.length) {
