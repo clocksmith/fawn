@@ -65,10 +65,17 @@ the software path.
 JavaScript owns device selection, allocations, compute layouts, descriptors,
 barriers, command submission and fence completion. The C ABI translates
 individual Vulkan calls and structs. The compute driver emits SPIR-V through
-the independent WGSL subset compiler. It supports whole storage buffer
-bindings and ordered transfer and compute commands on one queue. Node, Bun and Deno
+the independent WGSL subset compiler. Compute bindings may select an aligned storage or uniform buffer range. The
+driver binds that range directly and preserves prefix and suffix bytes. Transfer
+and compute commands execute in queue order. Node, Bun and Deno
 can also record single-color render passes on graphics-capable Vulkan queues.
 [Render-pass readback and C control](acceptance/README.md)
+
+Run `tests/compute-binding-ranges.js vulkan-software` from `runtime/js` with Node
+or Bun to check partial storage and uniform bindings, runtime array length,
+disjoint writes and untouched bytes. The same fixture accepts `d3d12-warp` or
+`d3d12-hardware`. D3D12 rejects an interior uniform range when rounding the
+constant buffer view to 256 bytes would expose data beyond the selected range.
 
 With a Vulkan SDK, its loader and an explicit software ICD available, build
 and exercise the native ABI from the Fawn root. The example uses Homebrew's
