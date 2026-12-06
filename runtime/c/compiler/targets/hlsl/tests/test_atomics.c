@@ -54,6 +54,7 @@ static void all_operations(const char *prefix, bool workgroup, bool signed_value
     if (workgroup) {
         has(text, "groupshared DoeT");
         has(text, "GroupMemoryBarrierWithGroupSync()");
+        has(text, "countbits(old ^ ");
     } else {
         /* Runtime-array atomics clamp the index to the last bound word; the
          * interlocked operation is unconditional. */
