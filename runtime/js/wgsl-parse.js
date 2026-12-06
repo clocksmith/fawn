@@ -268,17 +268,20 @@ export function parseWGSL(source) {
     const statements = [];
     while (!take('}')) {
       const { pos, text } = token();
-      if (take('let') || take('var')) {
+      if (take('const_assert')) {
+        statements.push({ kind: 'const-assert', value: expression(), pos });
+        need(';');
+      } else if (take('const') || take('let') || take('var')) {
         const id = declarationName();
         const annotation = take(':') ? type(true) : null;
         const value = take('=') ? expression() : null;
-        if (!value && (text === 'let' || !annotation))
+        if (!value && (text !== 'var' || !annotation))
           fail('initializer or typed variable required');
         need(';');
         statements.push({
           kind: 'local',
           name: id,
-          mutable: text === 'var',
+          mutable: text === 'var', constant: text === 'const',
           annotation,
           value,
           pos,
@@ -327,6 +330,7 @@ export function parseWGSL(source) {
   }
 
   const declarations = [];
+  const assertions = [];
   const structures = [];
   const bindings = [];
   const variables = [];
@@ -336,7 +340,11 @@ export function parseWGSL(source) {
     if (take(';')) continue;
     const pos = token().pos;
     const attrs = attributes();
-    if (take('const') || take('override')) {
+    if (take('const_assert')) {
+      if (attrs.size) fail('unexpected const_assert attribute', pos);
+      assertions.push({ value: expression(), pos });
+      need(';');
+    } else if (take('const') || take('override')) {
       const overridable = tokens[at - 1].text === 'override';
       const id = attrs.get('id');
       if (attrs.size && (!overridable || attrs.size !== 1 || id?.length !== 1 || id[0] > 65535))
@@ -456,5 +464,5 @@ export function parseWGSL(source) {
       (stage ? entries : functions).push({ name: id, stage, inputs, output, size, body: block(0), pos });
     } else fail('expected a storage array, structure or shader entry point', pos);
   }
-  return { bindings, entries, functions, structures, declarations, variables };
+  return { bindings, entries, functions, structures, declarations, variables, assertions };
 }

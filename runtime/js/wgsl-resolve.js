@@ -7,8 +7,11 @@ const scalars = new Set(['u32', 'i32', 'f32']);
 const integers = new Set(['u32', 'i32', 'abstract-int']);
 const comparisons = new Set(['<', '<=', '>', '>=', '==', '!=']);
 const abstract = (type) => type === 'abstract-int' || type === 'abstract-float';
-const defaultType = (type) =>
-  type === 'abstract-int' ? 'i32' : type === 'abstract-float' ? 'f32' : type;
+function defaultType(type) {
+  const vector = vectorTypes.get(type);
+  if (vector && abstract(vector.element)) return vectorType(vector.width, defaultType(vector.element));
+  return type === 'abstract-int' ? 'i32' : type === 'abstract-float' ? 'f32' : type;
+}
 
 function resolveModule(source, selection) {
   const module = parseWGSL(source);
@@ -93,6 +96,11 @@ function resolveModule(source, selection) {
   }
   function convert(value, type) {
     if (value.type === type) return value;
+    const from = vectorTypes.get(value.type), to = vectorTypes.get(type);
+    if (from && to && from.width === to.width && abstract(from.element)) {
+      const values = value.constantComponents.map(v => convert(v, to.element));
+      return { kind: 'vector', type, constantComponents: values, values, pos: value.pos };
+    }
     if (
       value.kind === 'literal' &&
       value.type === 'abstract-int' &&
@@ -368,18 +376,58 @@ function resolveModule(source, selection) {
       return { kind: 'index', binding, type: binding.type, pos: node.pos,
         index: literal(node, 'u32', BigInt(lane)) };
     }
+    function castScalar(node, type, value) {
+      if (value.type === type) return value;
+      if (!scalars.has(value.type) && !abstract(value.type) && value.type !== 'bool')
+        fail(node, 'scalar conversion requires a scalar operand');
+      if (value.kind === 'literal') {
+        if (type === 'bool') return literal(node, type, Boolean(value.value));
+        if (type === 'f32') return literal(node, type, Number(value.value));
+        if (value.type === 'f32' || value.type === 'abstract-float') {
+          // Clamp to an integer representable in both the source and destination.
+          const low = type === 'u32' ? 0 : -2147483648;
+          const high = value.type === 'f32' ? (type === 'u32' ? 4294967040 : 2147483520) :
+            (type === 'u32' ? 4294967295 : 2147483647);
+          return literal(node, type, BigInt(Math.trunc(Math.min(high, Math.max(low, value.value)))));
+        }
+        if (abstract(value.type)) return convert(value, type);
+        const bits = BigInt(value.value);
+        return literal(node, type, type === 'i32' ? BigInt.asIntN(32, bits) : BigInt.asUintN(32, bits));
+      }
+      return { kind: 'cast', value, type, pos: node.pos };
+    }
+    function inferredVector(node, args) {
+      const width = Number(node.name[3]);
+      const elements = args.map(value => vectorTypes.get(value.type)?.element ?? value.type);
+      if (elements.some(type => !abstract(type) && !scalars.has(type) && type !== 'bool'))
+        fail(node, 'vectors require scalar or vector arguments');
+      const concrete = new Set(elements.filter(type => !abstract(type)));
+      if (concrete.size > 1) fail(node, 'vector arguments have incompatible concrete element types');
+      const inferred = concrete.size ? [...concrete][0] :
+        elements.includes('abstract-float') ? 'abstract-float' : 'abstract-int';
+      return vector(node, vectorType(width, inferred), args);
+    }
     function vector(node, type, args) {
       const { width, element } = vectorTypes.get(type);
       if (!args.length) args = [literal(node, element,
         element === 'bool' ? false : element === 'f32' ? 0 : 0n)];
-      if (args.length === 1 && args[0].type === type) return args[0];
+      if (args.length === 1) {
+        const value = args[0];
+        if (value.type === type) return value;
+        if (vectorTypes.get(value.type)?.width === width) {
+          if (value.constantComponents) {
+            const values = value.constantComponents.map(v => castScalar(node, element, v));
+            return { kind: 'vector', type, values, constantComponents: values, pos: node.pos };
+          }
+          return { kind: 'vector-cast', type, value, pos: node.pos };
+        }
+      }
       let components = 0;
       const values = args.map(value => {
         const part = vectorTypes.get(value.type);
         if (part) {
-          if (part.element !== element) unsupported(node, 'vector element conversion is unsupported');
           components += part.width;
-          return value;
+          return convert(value, vectorType(part.width, element));
         }
         components++;
         return convert(value, element);
@@ -466,6 +514,15 @@ function resolveModule(source, selection) {
             return { kind: 'index', binding, index, type: binding.type, pos: node.pos };
           }
           const base = sub(node.base);
+          const shape = vectorTypes.get(base.type);
+          if (shape) {
+            const index = indexValue(node.index);
+            checkIndex(index, shape.width);
+            if (index.kind === 'literal' && base.constantComponents) return base.constantComponents[Number(index.value)];
+            const value = convert(base, defaultType(base.type));
+            return { kind: 'vector-index', base: value, index, width: shape.width,
+              type: vectorTypes.get(value.type).element, pos: node.pos };
+          }
           const array = arrayTypes.get(base.type);
           if (!array) unsupported(node, 'only local array and storage subscripts are supported');
           const index = indexValue(node.index);
@@ -496,6 +553,7 @@ function resolveModule(source, selection) {
           if (!lookup(node.name) && structure?.fields) return constructStructure(node, structure, node.args.map(sub));
           if (lookup(node.name) || moduleNames.has(node.name))
             unsupported(node, 'calling a user declaration is unsupported');
+          if (/^vec[234]$/.test(node.name)) return inferredVector(node, node.args.map(sub));
           if (vectorTypes.has(node.name)) return vector(node, node.name, node.args.map(sub));
           if (node.name === 'arrayLength' && node.args.length === 1 && node.args[0].op === '&') {
             const binding = storage(node.args[0].value);
@@ -518,27 +576,11 @@ function resolveModule(source, selection) {
               pos: node.pos,
             };
           }
+          if ((scalars.has(node.name) || node.name === 'bool') && node.args.length === 0) return zero(node, node.name);
           if ((scalars.has(node.name) || node.name === 'bool') && node.args.length === 1) {
             const type = node.name;
             const value = sub(node.args[0]);
-            if (value.type === type) return value;
-            if (!scalars.has(value.type) && !abstract(value.type) && value.type !== 'bool')
-              fail(node, 'scalar conversion requires a scalar operand');
-            if (value.kind === 'literal') {
-              if (type === 'bool') return literal(node, type, Boolean(value.value));
-              if (type === 'f32') return literal(node, type, Number(value.value));
-              if (value.type === 'f32' || value.type === 'abstract-float') {
-                // Clamp to an integer representable in both the source and destination.
-                const low = type === 'u32' ? 0 : -2147483648;
-                const high = value.type === 'f32' ? (type === 'u32' ? 4294967040 : 2147483520) :
-                  (type === 'u32' ? 4294967295 : 2147483647);
-                return literal(node, type, BigInt(Math.trunc(Math.min(high, Math.max(low, value.value)))));
-              }
-              if (abstract(value.type)) return convert(value, type);
-              const bits = BigInt(value.value);
-              return literal(node, type, type === 'i32' ? BigInt.asIntN(32, bits) : BigInt.asUintN(32, bits));
-            }
-            return { kind: 'cast', value, type, pos: node.pos };
+            return castScalar(node, type, value);
           }
           unsupported(node, `unsupported function or constructor '${node.name}'`);
           break;
@@ -596,9 +638,18 @@ function resolveModule(source, selection) {
           unsupported(node, 'unsupported expression');
       }
     }
+    function checkAssertion(node) {
+      const value = expr(node.value);
+      if (value.kind !== 'literal' || value.type !== 'bool' || !value.value)
+        fail(node, 'const_assert requires a true constant boolean expression');
+    }
     function block(statements, nested, inLoop = false) {
       if (nested) scopes.push(new Map());
       const result = statements.map((node) => {
+        if (node.kind === 'const-assert') {
+          checkAssertion(node);
+          return { kind: 'alias' };
+        }
         if (node.kind === 'call-statement') {
           const value = expr(node.value);
           if (value.kind !== 'function-call' && value.kind !== 'barrier') fail(node, 'expected a function call');
@@ -638,6 +689,8 @@ function resolveModule(source, selection) {
           if (scope.has(node.name)) fail(node, 'duplicate local declaration');
           let value = node.value && expr(node.value);
           if (value?.type === 'void') fail(node, 'void calls have no value');
+          if (node.constant && value.kind !== 'literal' && !value.constantComponents && !value.constantArray)
+            fail(node, 'const initializer must be a constant expression');
           if (value?.kind === 'pointer') {
             if (node.mutable) fail(node, 'a pointer is not storable');
             if (node.annotation && (node.annotation.kind !== 'pointer-type' || node.annotation.space !== value.base.space ||
@@ -651,8 +704,12 @@ function resolveModule(source, selection) {
               node.annotation?.kind !== 'array-type' && !vectorTypes.has(declared) && !structures.get(declared)?.fields)
             fail(node, 'unsupported local variable type');
           const type = node.annotation?.kind === 'array-type' ? declared :
-            structures.get(declared)?.id ?? declared ?? defaultType(value.type);
+            structures.get(declared)?.id ?? declared ?? (node.constant ? value.type : defaultType(value.type));
           value = value ? convert(value, type) : zero(node, type);
+          if (node.constant) {
+            scope.set(node.name, value);
+            return { kind: 'alias' };
+          }
           const variable = { kind: 'local', id: nextLocal++, type, mutable: node.mutable };
           scope.set(node.name, variable);
           return { kind: 'declare', variable, value };
@@ -688,6 +745,7 @@ function resolveModule(source, selection) {
     if (entry === moduleScope) {
       for (const decl of globals.values()) globalValue(decl);
       attributeScope = true;
+      for (const assertion of module.assertions) checkAssertion(assertion);
       for (const declaration of [...structures.values(), ...resources.values()]) {
         if (!declaration.countExpression) continue;
         const count = expr(declaration.countExpression);

@@ -34,6 +34,16 @@ function emitStatements(body, target, helpers) {
     return `${name}(${left}, ${right})`;
   }
 
+  function cast(from, to, value) {
+    if (from === 'f32' && (to === 'u32' || to === 'i32')) {
+      const [low, high] = to === 'u32' ? ['0.0f', '4294967040.0f'] : ['-2147483648.0f', '2147483520.0f'];
+      return `${textTypes[to]}(clamp(${value}, ${low}, ${high}))`;
+    }
+    if (to === 'i32' && from === 'u32') return target.asInt(value);
+    if (to === 'u32' && from === 'i32') return target.asUint(value);
+    return `${textTypes[to]}(${value})`;
+  }
+
   function expression(node) {
     switch (node.kind) {
       case 'literal':
@@ -60,6 +70,8 @@ function emitStatements(body, target, helpers) {
         }
         return `${name}(${node.values.map(expression).join(', ')})`;
       }
+      case 'vector-index':
+        return `(${expression(node.base)})[min(uint(${expression(node.index)}), ${node.width - 1}u)]`;
       case 'array-index': {
         const { type, element, count } = node.array;
         const name = 'load_' + type;
@@ -95,15 +107,17 @@ function emitStatements(body, target, helpers) {
         return target.load(node.binding, `uint(${expression(node.index)})`);
       case 'call':
         return `${node.name}(${node.args.map(expression).join(', ')})`;
-      case 'cast': {
-        const value = expression(node.value);
-        if (node.value.type === 'f32' && (node.type === 'u32' || node.type === 'i32')) {
-          const [low, high] = node.type === 'u32' ? ['0.0f', '4294967040.0f'] : ['-2147483648.0f', '2147483520.0f'];
-          return `${textTypes[node.type]}(clamp(${value}, ${low}, ${high}))`;
+      case 'cast':
+        return cast(node.value.type, node.type, expression(node.value));
+      case 'vector-cast': {
+        const from = vectorTypes.get(node.value.type), to = vectorTypes.get(node.type);
+        const name = 'doe_convert_' + textTypes[node.value.type] + '_' + textTypes[node.type];
+        if (!helpers.has(name)) {
+          const lanes = Array.from({ length: to.width }, (_, i) => cast(from.element, to.element, 'v.' + 'xyzw'[i]));
+          helpers.set(name, [`${textTypes[node.type]} ${name}(${textTypes[node.value.type]} v) {`,
+            `  return ${textTypes[node.type]}(${lanes.join(', ')});`, '}']);
         }
-        if (node.type === 'i32' && node.value.type === 'u32') return target.asInt(value);
-        if (node.type === 'u32' && node.value.type === 'i32') return target.asUint(value);
-        return `${textTypes[node.type]}(${value})`;
+        return `${name}(${expression(node.value)})`;
       }
       case 'unary': {
         const value = expression(node.value);
