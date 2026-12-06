@@ -193,16 +193,19 @@ query, external-image copy, external-texture import, canvas context presentation
 prismatic lifecycle and clean browser close), governed `auto` fallback to `dawn`
 under `DOE_BROWSER_DISABLE_DOE_RUNTIME=1` or missing-library controls, and
 fail-closed rejection (`requestAdapter() === null`) when `--use-webgpu-runtime=doe`
-is forced with an unavailable provider or `--disable-webgpu-doe`. Two explicit
-boundaries remain: (1) [`dawn-doe-runtime.patch`](../../browser/chromium/patches/README.md)
-still routes Doe through Dawn's `WebGPU-on-WebGPU` backend with Dawn's outer wire
-and validation wrappers retained rather than direct Doe wire ownership, and
-`Fawn + Doe` still loses to Stock Chromium on 7 of 9 workloads in the `2026-11-02`
-suite; (2) the Chromium source checkout (`browser/chromium/src`) is absent on the
-Mac, so the local `2026-11-02` binary predates the `2026-11-09` `c00e788ea`
-zero-size `mappedAtCreation` bridge hunk (`tests/zero-size-buffer.mjs` passes all
-5 cases on `dawn` and 4 of 5 on `doe`, failing only `size=0, mappedAtCreation=true,
-unmap=true` until `Fawn 158` is rebuilt with `c00e788ea`).
+is forced with an unavailable provider or `--disable-webgpu-doe`. The [bridge](../../browser/chromium/patches/README.md) retains Dawn's outer
+wire and validation wrappers. Direct Doe wire ownership and a complete
+application performance win remain open. The November comparison predates the
+zero-size buffer mapping fix. Four of five Doe cases passed on that binary;
+the [regression](../../browser/chromium/tests/zero-size-buffer.mjs) checks the
+patched browser, including unmap followed by render submission.
+
+A [three-arm Metal shared-weight comparison](../../artifacts/metal-shared-weights/README.md#both-sites-generating-at-once)
+records concurrent generation on two public WebLLM sites. The sampled
+whole-browser memory peak was lower with upload sharing than in either
+control on the tested Mac. The report details output differences, starting
+swap usage and memory sampling limits. Broader performance and direct wire
+ownership require their own evidence.
 
 ## Roadmap proofs
 
