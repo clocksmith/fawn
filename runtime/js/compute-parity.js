@@ -1,6 +1,8 @@
 // One unmodified compute and readback workload for both explicitly selected providers.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { bitwiseCase } from './tests/wgsl-bitwise.js';
+import { integerDivisionCase } from './tests/wgsl-integer-division.js';
 import { workgroupCase } from './tests/wgsl-workgroup-inputs.js';
 import { dotProduct } from './tests/wgsl-dot-product.js';
 
@@ -31,6 +33,8 @@ const cases = [
     expected: new Float32Array([21, 6]),
   },
   workgroupCase(),
+  integerDivisionCase(),
+  bitwiseCase(),
 ];
 
 async function exercise(device, item) {

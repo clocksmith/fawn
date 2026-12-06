@@ -14,7 +14,7 @@ const METAL_INPUTS = Object.freeze({
 function emitMetal(ir) {
   const slots = new Map(ir.bindings.map((binding, index) => [binding, index]));
   const length = (binding) => `(doe_sizes[${slots.get(binding)}] / 4u)`;
-  const statements = emitStatements(ir.body, {
+  const { statements, helpers } = emitStatements(ir.body, {
     length,
     load: (binding, index) => `doe_load(b${slots.get(binding)}, ${index}, ${length(binding)})`,
     store: (binding, index, value) =>
@@ -38,6 +38,7 @@ function emitMetal(ir) {
     'template<typename T> inline void doe_store(device T *p, uint i, uint count, T v) {',
     '  if (i < count) p[i] = v;',
     '}',
+    ...helpers,
     `kernel void doe_main(${args.join(',\n    ')}) {`,
     ...statements,
     '}',

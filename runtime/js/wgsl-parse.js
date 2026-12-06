@@ -41,7 +41,7 @@ const inputTypes = new Map([
 ]);
 const identifier = /^[A-Za-z_][A-Za-z_0-9]*$/;
 const tokenPattern =
-  /(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?f?|[0-9]+[eE][+-]?[0-9]+f?|0x[0-9a-fA-F]+[iu]?|[0-9]+[iuf]?|[A-Za-z_][A-Za-z_0-9]*|--|\+\+|>=|<=|==|!=|&&|\|\||[{}()\[\]@;:,.&<>!=+*/%-]/y;
+  /(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?f?|[0-9]+[eE][+-]?[0-9]+f?|0x[0-9a-fA-F]+[iu]?|[0-9]+[iuf]?|[A-Za-z_][A-Za-z_0-9]*|--|\+\+|>=|<=|==|!=|&&|\|\||[{}()\[\]@;:,.&|^~<>!=+*/%-]/y;
 
 function lex(source) {
   const tokens = [];
@@ -84,6 +84,9 @@ function lex(source) {
 }
 
 const precedence = new Map([
+  ['&', 1],
+  ['|', 1],
+  ['^', 1],
   ['||', 1],
   ['&&', 2],
   ['==', 3],
@@ -175,6 +178,8 @@ export function parseWGSL(source) {
   }
   function compatibleChild(operator, child) {
     if (child.kind !== 'binary' || child.grouped) return true;
+    if (['&', '|', '^'].includes(operator) || ['&', '|', '^'].includes(child.op))
+      return operator === child.op;
     const outer = precedence.get(operator);
     const inner = precedence.get(child.op);
     if (outer <= 2 && inner <= 2) return operator === child.op;
@@ -189,7 +194,7 @@ export function parseWGSL(source) {
       node = expression(depth + 1);
       node.grouped = true;
       need(')');
-    } else if (take('!') || take('-') || take('&')) {
+    } else if (take('!') || take('-') || take('~') || take('&')) {
       node = { kind: 'unary', op: text, value: expression(depth + 1, 7), pos };
     } else if (take('true') || take('false') || /^[0-9.]/.test(text)) {
       if (/^[0-9.]/.test(text)) at++;

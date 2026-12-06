@@ -2,6 +2,7 @@
 import { parseWGSL, WGSLError } from './wgsl-parse.js';
 
 const scalars = new Set(['u32', 'i32', 'f32']);
+const integers = new Set(['u32', 'i32', 'abstract-int']);
 const comparisons = new Set(['<', '<=', '>', '>=', '==', '!=']);
 const abstract = (type) => type === 'abstract-int' || type === 'abstract-float';
 const defaultType = (type) =>
@@ -106,6 +107,9 @@ function resolveModule(source) {
       case '/':
       case '%':
         if (b === 0 || b === 0n) fail(node, 'division by zero in a constant expression');
+        if (b === -1n && ((left.type === 'i32' && a === -2147483648n) ||
+            (left.type === 'abstract-int' && a === -(1n << 63n))))
+          fail(node, 'integer division overflow in a constant expression');
         result = op === '/' ? a / b : a % b;
         break;
       case '<':
@@ -125,6 +129,15 @@ function resolveModule(source) {
         break;
       case '!=':
         result = a !== b;
+        break;
+      case '&':
+        result = type === 'bool' ? a && b : a & b;
+        break;
+      case '|':
+        result = type === 'bool' ? a || b : a | b;
+        break;
+      case '^':
+        result = a ^ b;
         break;
       case '&&':
         result = a && b;
@@ -233,6 +246,13 @@ function resolveModule(source) {
         }
         case 'unary': {
           const value = sub(node.value);
+          if (node.op === '~') {
+            if (!integers.has(value.type)) fail(node, 'bitwise complement requires an integer');
+            if (value.kind === 'literal') {
+              const bits = ~value.value;
+              return literal(node, value.type, value.type === 'u32' ? BigInt.asUintN(32, bits) : bits);
+            }
+          }
           if (node.op === '!' && value.type !== 'bool')
             fail(node, 'logical negation requires bool');
           if (
@@ -250,16 +270,19 @@ function resolveModule(source) {
           const { op } = node;
           if (['&&', '||'].includes(op) && left.type !== 'bool')
             fail(node, 'logical operator requires bool');
-          if (left.type === 'bool' && !['==', '!=', '&&', '||'].includes(op))
+          if (['&', '|', '^'].includes(op) && !integers.has(left.type) &&
+              !(left.type === 'bool' && op !== '^'))
+            fail(node, 'bitwise operator requires integers or a supported boolean overload');
+          if (left.type === 'bool' && !['==', '!=', '&&', '||', '&', '|'].includes(op))
             fail(node, 'operator requires a number');
           if (left.type === 'vec3u') unsupported(node, 'vector arithmetic is unsupported');
           if (op === '%' && (left.type === 'f32' || left.type === 'abstract-float'))
             unsupported(node, 'floating-point remainder is unsupported');
           const type = comparisons.has(op) ? 'bool' : left.type;
+          if (['/', '%'].includes(op) && right.kind === 'literal' && right.value === 0n)
+            fail(node, 'constant integer divisor cannot be zero');
           if (left.kind === 'literal' && right.kind === 'literal')
             return fold(node, op, left, right, type);
-          if (['/', '%'].includes(op) && left.type !== 'f32')
-            unsupported(node, 'runtime integer division and remainder are unsupported');
           return { kind: 'binary', op, left, right, type, pos: node.pos };
         }
         default:
