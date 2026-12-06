@@ -91,6 +91,7 @@ jobs:
           npm pack --ignore-scripts --pack-destination "$stage" ./runtime/js ./packages/doe-gpu
           npm install --prefix "$stage/consumer" --ignore-scripts --omit=optional --no-audit --no-fund "$stage"/*.tgz
           npm install --prefix "$stage/runner" --no-audit --no-fund electron@43.4.0
+          node "$stage/runner/node_modules/electron/install.js"
           cp runtime/js/tests/{installed-compute.mjs,electron-main.cjs} "$stage/consumer/"
           export DOE_JS_VULKAN_NODE_ABI="$stage/vk.node"
           export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json)"

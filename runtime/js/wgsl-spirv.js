@@ -63,6 +63,7 @@ const OP = Object.freeze({
   FOrdLessThanEqual: 188,
   FOrdGreaterThanEqual: 190,
   Phi: 245,
+  LoopMerge: 246,
   SelectionMerge: 247,
   Label: 248,
   Branch: 249,
@@ -311,15 +312,33 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main') {
       } else if (node.kind === 'if') {
         declareLocals(node.yes);
         if (node.no) declareLocals(node.no);
-      }
+      } else if (node.kind === 'while') declareLocals(node.body);
     }
   }
-  function statements(nodes) {
+  function statements(nodes, loop) {
     for (const n of nodes) {
       if (n.kind === 'declare') emit('Store', locals.get(n.variable.id), expr(n.value));
       else if (n.kind === 'return') {
         emit('Return');
         return true;
+      } else if (n.kind === 'break' || n.kind === 'continue') {
+        emit('Branch', n.kind === 'break' ? loop.merge : loop.continuing);
+        return true;
+      } else if (n.kind === 'while') {
+        const header = id(), condition = id(), body = id(), continuing = id(), merge = id();
+        emit('Branch', header);
+        label(header);
+        // Conditions can contain bounds checks and short-circuit branches. Keep
+        // those blocks inside the loop, separate from its single merge header.
+        emit('LoopMerge', merge, continuing, 0);
+        emit('Branch', condition);
+        label(condition);
+        emit('BranchConditional', expr(n.condition), body, merge);
+        label(body);
+        if (!statements(n.body, { merge, continuing })) emit('Branch', continuing);
+        label(continuing);
+        emit('Branch', header);
+        label(merge);
       } else if (n.kind === 'assign') {
         const value = expr(n.value);
         if (n.target.kind === 'index') guardedAccess(n.target, value);
@@ -332,16 +351,16 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main') {
         emit('SelectionMerge', merge, 0);
         emit('BranchConditional', test, yes, no);
         label(yes);
-        const yesReturns = statements(n.yes);
-        if (!yesReturns) emit('Branch', merge);
-        let noReturns = false;
+        const yesTerminates = statements(n.yes, loop);
+        if (!yesTerminates) emit('Branch', merge);
+        let noTerminates = false;
         if (n.no) {
           label(no);
-          noReturns = statements(n.no);
-          if (!noReturns) emit('Branch', merge);
+          noTerminates = statements(n.no, loop);
+          if (!noTerminates) emit('Branch', merge);
         }
         label(merge);
-        if (yesReturns && noReturns) {
+        if (yesTerminates && noTerminates) {
           emit('Unreachable');
           return true;
         }
