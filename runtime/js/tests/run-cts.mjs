@@ -4,12 +4,24 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 
-const [checkout, host, adapterType, mode] = process.argv.slice(2);
+const [checkout, host, adapterType, ...rest] = process.argv.slice(2);
+let allMode = false;
+let backend = 'vulkan';
+for (let i = 0; i < rest.length; i++) {
+  const token = rest[i];
+  if (token === '--all') allMode = true;
+  else if (token === '--backend') backend = rest[++i];
+  else if (token.startsWith('--backend=')) backend = token.slice('--backend='.length);
+  else throw new Error('Unknown CTS runner option: ' + token);
+}
 if (
   !checkout || !['bun', 'node'].includes(host) || !['software', 'hardware'].includes(adapterType) ||
-  (mode !== undefined && mode !== '--all')
+  !['vulkan', 'metal'].includes(backend) ||
+  (backend === 'metal' && (host !== 'bun' || adapterType !== 'hardware'))
 ) {
-  throw new Error('Usage: node runtime/js/tests/run-cts.mjs <release CTS checkout> <bun|node> <software|hardware> [--all]');
+  throw new Error(
+    'Usage: node runtime/js/tests/run-cts.mjs <release CTS checkout> <bun|node> <software|hardware> [--all] [--backend <vulkan|metal>]',
+  );
 }
 const cwd = resolve(checkout);
 const { ctsRevision } = JSON.parse(readFileSync(new URL('../../../config/webgpu-cts-evidence.json', import.meta.url)));
@@ -69,10 +81,14 @@ if (host === 'node') {
     ? ['-r', fileURLToPath(new URL('cts-node-register.cjs', import.meta.url)), ...launch]
     : ['tools/run_node'];
 }
-const args = [...launch, '--gpu-provider', provider, '--gpu-provider-flag', 'adapterType=' + adapterType];
-if (mode === '--all') {
+const args = [
+  ...launch, '--gpu-provider', provider,
+  '--gpu-provider-flag', 'backend=' + backend,
+  '--gpu-provider-flag', 'adapterType=' + adapterType,
+];
+if (allMode) {
   const { identifySweepHost, runSweep } = await import('./cts-sweep.mjs');
-  const identity = identifySweepHost(host, adapterType);
+  const identity = identifySweepHost(host, backend, adapterType);
   const inventory = JSON.parse(readFileSync(new URL('../acceptance/inventory.json', import.meta.url)));
   if (inventory.upstreamSources['cts-release'].revision !== ctsRevision) {
     throw new Error('The suite inventory and checkout must have the same release revision');
@@ -84,14 +100,14 @@ if (mode === '--all') {
   }
   const options = { workers: Math.min(workers, inventory.domains['cts-release'].length), timeout };
   const results = await runSweep(inventory.domains['cts-release'], host, args, cwd, options);
-  const report = { ctsRevision, tree, host, backend: 'vulkan', adapterType, identity, ...options, suites: results };
+  const report = { ctsRevision, tree, host, backend, adapterType, identity, ...options, suites: results };
   console.log(JSON.stringify(report));
   process.exitCode = results.every(result => result.status === 'passed') ? 0 : 1;
 } else {
   const receipts = [];
   for (const query of suites) {
     const result = spawnSync(host, [...args, query], { cwd, encoding: 'utf8', timeout: 120000, maxBuffer: 16 * 1024 * 1024 });
-    const matched = result.stdout?.match(/Passed\s+w\/o warnings\s*=\s*(\d+)\s*\/\s*(\d+)/);
+    const matched = result.stdout?.match(/Passed\s+w\/o\s+warnings\s*=\s*(\d+)\s*\/\s*(\d+)/);
     if (result.status !== 0 || !matched || Number(matched[1]) === 0 || matched[1] !== matched[2]) {
       process.stderr.write(result.stdout ?? '');
       process.stderr.write(result.stderr ?? '');
@@ -99,6 +115,6 @@ if (mode === '--all') {
     }
     receipts.push({ query, passed: Number(matched[1]) });
   }
-  console.log(JSON.stringify({ ctsRevision, tree, host, backend: 'vulkan', adapterType, suites: receipts,
+  console.log(JSON.stringify({ ctsRevision, tree, host, backend, adapterType, suites: receipts,
     passed: receipts.reduce((sum, item) => sum + item.passed, 0) }));
 }

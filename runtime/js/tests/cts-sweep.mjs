@@ -10,21 +10,23 @@ const terminalCounts = [
   ['failures', /Failed\s*=\s*(\d+)\s*\/\s*(\d+)/],
 ];
 
-export function identifySweepHost(host, adapterType) {
+export function identifySweepHost(host, backend, adapterType) {
   const provider = new URL('../provider.js', import.meta.url).href;
   const script = `
     import { requestRawDevice } from ${JSON.stringify(provider)};
-    const device = await requestRawDevice({ backend: 'vulkan', adapterType: ${JSON.stringify(adapterType)} });
+    const device = await requestRawDevice({ backend: ${JSON.stringify(backend)}, adapterType: ${JSON.stringify(adapterType)} });
     try {
       console.log(JSON.stringify({ provider: 'doe-js', platform: process.platform,
         arch: process.arch, version: process.versions.bun ?? process.version, adapter: device.adapterInfo }));
     } finally { device.destroy(); }
   `;
   const result = spawnSync(host, ['--input-type=module', '-e', script], { encoding: 'utf8', timeout: 30_000 });
-  if (result.status !== 0) throw new Error('Vulkan host identity probe failed: ' + (result.stderr || result.error));
+  if (result.status !== 0) throw new Error(`${backend} host identity probe failed: ` + (result.stderr || result.error));
   const identity = JSON.parse(result.stdout);
   if (identity.adapter.adapterType !== adapterType) throw new Error('CTS adapter type differs from requested type');
-  const abi = host === 'node' ? process.env.DOE_JS_VULKAN_NODE_ABI : process.env.DOE_JS_VULKAN_ABI;
+  const abi = backend === 'metal'
+    ? process.env.DOE_JS_METAL_ABI
+    : host === 'node' ? process.env.DOE_JS_VULKAN_NODE_ABI : process.env.DOE_JS_VULKAN_ABI;
   identity.abiSha256 = createHash('sha256').update(readFileSync(abi)).digest('hex');
   return identity;
 }

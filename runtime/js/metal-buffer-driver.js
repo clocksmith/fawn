@@ -9,6 +9,8 @@ const signatures = Object.freeze({
   pool_push: { args: [], returns: 'ptr' },
   pool_pop: { args: ['ptr'], returns: 'void' },
   device: { args: [], returns: 'ptr' },
+  device_name: { args: ['ptr'], returns: 'cstring' },
+  registry_id: { args: ['ptr'], returns: 'u64' },
   queue: { args: ['ptr'], returns: 'ptr' },
   buffer: { args: ['ptr', 'u64'], returns: 'ptr' },
   contents: { args: ['ptr'], returns: 'ptr' },
@@ -68,9 +70,20 @@ function openMetalBufferDriver(library) {
   }
 
   try {
+    let adapterInfo;
     withPool(() => {
       device = requirePointer(metal.device(), 'create system device');
       queue = requirePointer(metal.queue(device), 'create command queue');
+      const adapterName = String(metal.device_name(device) || 'Metal Device');
+      const registryId = BigInt(metal.registry_id(device));
+      adapterInfo = Object.freeze({
+        backend: 'metal',
+        adapterType: 'hardware',
+        adapterName,
+        vendorId: 0x106b,
+        deviceId: Number(registryId & 0xffffffffn),
+        registryId: registryId.toString(16),
+      });
     });
     function bytes(buffer, offset, length) {
       if (!length) return new Uint8Array();
@@ -91,6 +104,7 @@ function openMetalBufferDriver(library) {
     }
     return Object.freeze({
       name: 'metal',
+      adapterInfo,
       allocate(length) {
         return withPool(() => {
           const buffer = metal.buffer(device, BigInt(length));

@@ -94,10 +94,24 @@ for (const field of ['vendor', 'architecture', 'device', 'description', 'isFallb
   });
 }
 
-/** Select a host backend once. requestAdapter probes the actual Vulkan driver. */
+/** Select a host backend once. requestAdapter probes the actual backend driver. */
+async function loadBackendHost(backend) {
+  if (backend === 'metal') return import('./bun-metal.js');
+  return loadVulkanHost();
+}
+
+function sameAdapterIdentity(backend, selected, actual) {
+  if (actual.vendorId !== selected.vendorId || actual.deviceId !== selected.deviceId ||
+      actual.adapterName !== selected.adapterName) return false;
+  return backend === 'metal' || actual.queueFamily === selected.queueFamily;
+}
+
 export function createGPU({ backend, adapterType, abiPath }) {
-  if (backend !== 'vulkan' || !['software', 'hardware'].includes(adapterType)) {
-    throw new TypeError('Adapter discovery requires Vulkan and an explicit adapterType');
+  if (!['vulkan', 'metal'].includes(backend) || !['software', 'hardware'].includes(adapterType)) {
+    throw new TypeError('Adapter discovery requires vulkan or metal and an explicit adapterType');
+  }
+  if (backend === 'metal' && (adapterType !== 'hardware' || process.platform !== 'darwin' || typeof Bun === 'undefined')) {
+    throw new TypeError('Metal adapter discovery requires macOS, Bun, and adapterType=hardware');
   }
   const options = Object.freeze({ backend, adapterType, abiPath });
   return {
@@ -109,7 +123,7 @@ export function createGPU({ backend, adapterType, abiPath }) {
       }
       if (!['core', 'compatibility'].includes(String(featureLevel))) return null;
       if (Boolean(forceFallbackAdapter) && adapterType !== 'software') return null;
-      const host = await loadVulkanHost();
+      const host = await loadBackendHost(backend);
       const selected = host.inspectAdapter(options);
       if (!selected) return null;
       const info = Object.freeze(new GPUAdapterInfo(adapterInfoKey, selected));
@@ -129,8 +143,7 @@ export function createGPU({ backend, adapterType, abiPath }) {
           try {
             const device = await host.requestRawDevice(options);
             const actual = device.adapterInfo;
-            if (actual.vendorId !== selected.vendorId || actual.deviceId !== selected.deviceId ||
-                actual.adapterName !== selected.adapterName || actual.queueFamily !== selected.queueFamily) {
+            if (!sameAdapterIdentity(backend, selected, actual)) {
               device.destroy();
               throw new DOMException('The selected adapter changed', 'OperationError');
             }
