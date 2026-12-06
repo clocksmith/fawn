@@ -1,0 +1,60 @@
+#pragma once
+#include <vulkan/vulkan.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+VkResult doe_vk_instance(VkInstance *out);
+void doe_vk_destroy_instance(VkInstance instance);
+VkResult doe_vk_physical_devices(VkInstance instance, uint32_t *count, VkPhysicalDevice *out);
+void doe_vk_properties(VkPhysicalDevice gpu, uint32_t *values, char *name);
+void doe_vk_queue_families(VkPhysicalDevice gpu, uint32_t *count, VkQueueFamilyProperties *out);
+uint32_t doe_vk_queue_family_stride(void);
+uint32_t doe_vk_queue_family_flags(const VkQueueFamilyProperties *families, uint32_t index);
+uint32_t doe_vk_memory_types(VkPhysicalDevice gpu, uint32_t *flags);
+VkResult doe_vk_device(VkPhysicalDevice gpu, uint32_t family, VkDevice *out);
+void doe_vk_destroy_device(VkDevice device);
+void doe_vk_queue(VkDevice device, uint32_t family, VkQueue *out);
+VkResult doe_vk_buffer(VkDevice device, VkDeviceSize size, uint32_t usage, VkBuffer *out);
+void doe_vk_destroy_buffer(VkDevice device, VkBuffer buffer);
+void doe_vk_requirements(VkDevice device, VkBuffer buffer, VkDeviceSize *size, uint32_t *bits);
+VkResult doe_vk_allocate(VkDevice device, VkDeviceSize size, uint32_t type, VkDeviceMemory *out);
+void doe_vk_free(VkDevice device, VkDeviceMemory memory);
+VkResult doe_vk_bind(VkDevice device, VkBuffer buffer, VkDeviceMemory memory);
+VkResult doe_vk_map(VkDevice device, VkDeviceMemory memory, VkDeviceSize size, void **out);
+void doe_vk_unmap(VkDevice device, VkDeviceMemory memory);
+VkResult doe_vk_pool(VkDevice device, uint32_t family, VkCommandPool *out);
+void doe_vk_destroy_pool(VkDevice device, VkCommandPool pool);
+VkResult doe_vk_command(VkDevice device, VkCommandPool pool, VkCommandBuffer *out);
+void doe_vk_free_command(VkDevice device, VkCommandPool pool, VkCommandBuffer command);
+VkResult doe_vk_begin(VkCommandBuffer command);
+void doe_vk_copy(VkCommandBuffer command, VkBuffer src, VkBuffer dst,
+                 VkDeviceSize src_offset, VkDeviceSize dst_offset, VkDeviceSize size);
+void doe_vk_barrier(VkCommandBuffer command, uint32_t src_stage, uint32_t dst_stage,
+                    uint32_t src_access, uint32_t dst_access);
+VkResult doe_vk_end(VkCommandBuffer command);
+VkResult doe_vk_fence(VkDevice device, VkFence *out);
+void doe_vk_destroy_fence(VkDevice device, VkFence fence);
+VkResult doe_vk_submit(VkQueue queue, VkCommandBuffer command, VkFence fence);
+VkResult doe_vk_status(VkDevice device, VkFence fence);
+VkResult doe_vk_shader(VkDevice device, const uint32_t *words, size_t bytes, VkShaderModule *out);
+void doe_vk_destroy_shader(VkDevice device, VkShaderModule shader);
+VkResult doe_vk_set_layout(VkDevice device, const uint32_t *indices, uint32_t count, VkDescriptorSetLayout *out);
+void doe_vk_destroy_set_layout(VkDevice device, VkDescriptorSetLayout layout);
+VkResult doe_vk_pipeline_layout(VkDevice device, const VkDescriptorSetLayout *sets,
+                                uint32_t count, VkPipelineLayout *out);
+void doe_vk_destroy_pipeline_layout(VkDevice device, VkPipelineLayout layout);
+VkResult doe_vk_compute_pipeline(VkDevice device, VkShaderModule shader, const char *entry,
+                                 VkPipelineLayout layout, VkPipeline *out);
+void doe_vk_destroy_pipeline(VkDevice device, VkPipeline pipeline);
+VkResult doe_vk_descriptor_pool(VkDevice device, uint32_t sets, uint32_t buffers, VkDescriptorPool *out);
+void doe_vk_destroy_descriptor_pool(VkDevice device, VkDescriptorPool pool);
+VkResult doe_vk_sets(VkDevice device, VkDescriptorPool pool, const VkDescriptorSetLayout *layouts,
+                     uint32_t count, VkDescriptorSet *sets);
+void doe_vk_storage(VkDevice device, VkDescriptorSet set, uint32_t binding, VkBuffer buffer, VkDeviceSize size);
+void doe_vk_bind_pipeline(VkCommandBuffer cmd, VkPipeline pipeline);
+void doe_vk_bind_sets(VkCommandBuffer cmd, VkPipelineLayout layout, const VkDescriptorSet *sets, uint32_t count);
+void doe_vk_dispatch(VkCommandBuffer cmd, uint32_t x, uint32_t y, uint32_t z);
+#ifdef __cplusplus
+}
+#endif

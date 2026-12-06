@@ -91,6 +91,7 @@ per-tuple (`Deno` remains experimental and unverified on hardware).
 | Import | Use it for |
 | --- | --- |
 | `doe-gpu` | The default runtime for the current host |
+| `doe-gpu/js` | Experimental independent JavaScript buffer and compute provider, with its local companion package |
 | `doe-gpu/native` | Doe's native provider, explicitly |
 | `doe-gpu/node-webgpu-loader` | Running unchanged `webgpu`-package code on Doe |
 | `doe-gpu/compute` | The compute helper |
@@ -101,6 +102,25 @@ per-tuple (`Deno` remains experimental and unverified on hardware).
 The complete list, the governed-execution and receipt APIs, the `doe-proof-node`
 CLI, and build-from-source instructions are in
 [REFERENCE.md](https://github.com/clocksmith/fawn/blob/main/packages/doe-gpu/REFERENCE.md).
+
+## Trying the independent JavaScript provider
+
+Pack both `packages/doe-gpu` and `runtime/js` with `npm pack`, install the two
+tarballs together in the consumer project, and build the ABI for the selected
+host. Supply the explicit backend before creating resources.
+
+```js
+import { requestRawDevice } from 'doe-gpu/js';
+
+const device = await requestRawDevice({
+  backend: 'vulkan',
+  adapterType: 'hardware',
+  abiPath: process.env.DOE_JS_VULKAN_NODE_ABI,
+});
+```
+
+The [JavaScript core guide](../../runtime/js/README.md) describes supported
+operations, host bindings, software controls, and physical execution evidence.
 
 ## Choosing a native library
 

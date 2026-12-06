@@ -1,0 +1,89 @@
+// One unmodified compute and readback workload for both explicitly selected providers.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+
+const scope = process.argv[2];
+const READ = 1;
+const COPY_SRC = 4;
+const COPY_DST = 8;
+const STORAGE = 128;
+const cases = [
+  {
+    type: 'f32', workgroup: 8, formula: 'src[id.x] * 2.0',
+    input: new Float32Array([1, -2, 3.5, -0.25, 4, 0, -8, 9, 2]),
+    expected: new Float32Array([2, -4, 7, -0.5, 8, 0, -16, 18, 4]),
+  },
+  {
+    type: 'u32', workgroup: 4, formula: 'src[id.x] * 3u + id.x',
+    input: new Uint32Array([5, 1, 12, 0, 4294967295]),
+    expected: new Uint32Array([15, 4, 38, 3, 1]),
+  },
+  {
+    type: 'i32', workgroup: 2, formula: 'src[id.x] - 7i',
+    input: new Int32Array([-5, 0, 7, 9, -20]),
+    expected: new Int32Array([-12, -7, 0, 2, -27]),
+  },
+];
+
+async function exercise(device, item) {
+  const bytes = item.input.byteLength;
+  const code = `
+@group(0) @binding(0) var<storage, read> src: array<${item.type}>;
+@group(0) @binding(1) var<storage, read_write> dst: array<${item.type}>;
+@compute @workgroup_size(${item.workgroup})
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x >= arrayLength(&src)) { return; }
+  dst[id.x] = ${item.formula};
+}`;
+  const module = device.createShaderModule({ code });
+  const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'main' } });
+  const src = device.createBuffer({ size: bytes, usage: STORAGE | COPY_DST });
+  const dst = device.createBuffer({ size: bytes, usage: STORAGE | COPY_SRC });
+  const readback = device.createBuffer({ size: bytes, usage: READ | COPY_DST });
+  try {
+    device.queue.writeBuffer(src, 0, item.input);
+    const group = device.createBindGroup({
+      layout: pipeline.getBindGroupLayout(0),
+      entries: [{ binding: 0, resource: { buffer: src } }, { binding: 1, resource: { buffer: dst } }],
+    });
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginComputePass();
+    pass.setBindGroup(0, group);
+    pass.setPipeline(pipeline);
+    pass.dispatchWorkgroups(Math.ceil(item.input.length / item.workgroup));
+    pass.end();
+    encoder.copyBufferToBuffer(dst, 0, readback, 0, bytes);
+    device.queue.submit([encoder.finish()]);
+    await readback.mapAsync(READ);
+    try {
+      const result = new Uint8Array(readback.getMappedRange());
+      assert.deepEqual(result, new Uint8Array(item.expected.buffer));
+      return createHash('sha256').update(result).digest('hex');
+    } finally { readback.unmap(); }
+  } finally {
+    src.destroy();
+    dst.destroy();
+    readback.destroy();
+  }
+}
+
+const entries = {
+  js: './bun-metal.js',
+  c: '../../packages/doe-gpu/src/native.js',
+  'vulkan-software': './provider.js',
+  'vulkan-hardware': './provider.js',
+};
+assert.ok(Object.hasOwn(entries, scope), 'select js, c, vulkan-software or vulkan-hardware');
+const provider = await import(entries[scope]);
+if (scope === 'c') assert.ok(process.env.DOE_WEBGPU_LIB, 'select the C control library explicitly');
+const device = scope.startsWith('vulkan-')
+  ? await provider.requestRawDevice({ backend: 'vulkan', adapterType: scope.slice('vulkan-'.length) })
+  : await provider.requestRawDevice();
+try {
+  if (scope === 'c') assert.equal(provider.providerInfo().libraryFlavor, 'doe-c');
+  const digests = [];
+  for (const item of cases) digests.push(await exercise(device, item));
+  await device.queue.onSubmittedWorkDone();
+  console.log(JSON.stringify({ provider: scope, backend: device.adapterInfo?.backend ?? 'requested-metal',
+    adapter: device.adapterInfo, digests }));
+} finally { device.destroy(); }

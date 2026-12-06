@@ -1,4 +1,5 @@
 // JS sequences Metal operations via a typed Objective-C ABI shim, never Doe C.
+import { metalComputeSignatures, makeMetalComputeDriver } from './metal-compute-driver.js';
 import { dlopen, toArrayBuffer } from 'bun:ffi';
 
 const COMMAND_COMPLETED = 4n;
@@ -15,9 +16,9 @@ const signatures = Object.freeze({
   copy: { args: ['ptr', 'ptr', 'u64', 'ptr', 'u64', 'u64'], returns: 'void' },
   end: { args: ['ptr'], returns: 'void' },
   commit: { args: ['ptr'], returns: 'void' },
-  wait: { args: ['ptr'], returns: 'void' },
   status: { args: ['ptr'], returns: 'u64' },
   release: { args: ['ptr'], returns: 'void' },
+  ...metalComputeSignatures,
 });
 
 function requirePointer(value, operation) {
@@ -39,6 +40,20 @@ function openMetalBufferDriver(library) {
   function withPool(action) {
     const pool = requirePointer(metal.pool_push(), 'autorelease pool');
     try { return action(); } finally { metal.pool_pop(pool); }
+  }
+  // The caller transfers its +1 command reference after commit. The core drains
+  // every completion before closing the dylib or releasing leased storage.
+  async function waitForCommand(command) {
+    try {
+      for (;;) {
+        const status = BigInt(metal.status(command));
+        if (status === COMMAND_COMPLETED) return;
+        if (status > COMMAND_COMPLETED) throw new Error(`Metal command status: ${status}`);
+        await new Promise(resolve => setTimeout(resolve, 1));
+      }
+    } finally {
+      withPool(() => metal.release(command));
+    }
   }
   function close() {
     if (closed) return;
@@ -65,7 +80,8 @@ function openMetalBufferDriver(library) {
       name: 'metal',
       allocate(length) {
         return withPool(() => {
-          const buffer = requirePointer(metal.buffer(device, BigInt(length)), 'allocate shared buffer');
+          const buffer = metal.buffer(device, BigInt(length));
+          if (!buffer) throw Object.assign(new Error('Metal shared buffer allocation failed'), { code: 'DOE_JS_OUT_OF_MEMORY' });
           try {
             bytes(buffer, 0, length).fill(0);
             return buffer;
@@ -77,20 +93,24 @@ function openMetalBufferDriver(library) {
       },
       write(buffer, offset, source) { bytes(buffer, offset, source.byteLength).set(source); },
       read(buffer, offset, length) { return bytes(buffer, offset, length).slice(); },
-      copyAndWait(batch) {
-        withPool(() => {
+      copy(batch) {
+        return withPool(() => {
           const command = requirePointer(metal.command(queue), 'create command buffer');
-          const blit = requirePointer(metal.blit(command), 'create blit encoder');
-          for (const { src, srcOffset, dst, dstOffset, length } of batch) {
-            metal.copy(blit, src, BigInt(srcOffset), dst, BigInt(dstOffset), BigInt(length));
+          try {
+            const blit = requirePointer(metal.blit(command), 'create blit encoder');
+            for (const { src, srcOffset, dst, dstOffset, length } of batch) {
+              metal.copy(blit, src, BigInt(srcOffset), dst, BigInt(dstOffset), BigInt(length));
+            }
+            metal.end(blit);
+            metal.commit(command);
+          } catch (error) {
+            metal.release(command);
+            throw error;
           }
-          metal.end(blit);
-          metal.commit(command);
-          metal.wait(command);
-          const status = metal.status(command);
-          if (BigInt(status) !== COMMAND_COMPLETED) throw new Error(`Metal command status: ${status}`);
+          return waitForCommand(command);
         });
       },
+      ...makeMetalComputeDriver(metal, device, queue, withPool, waitForCommand),
       release(buffer) { withPool(() => metal.release(buffer)); },
       close,
     });

@@ -1,0 +1,311 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { compileWGSL, validateWGSL, WGSLError } from './wgsl.js';
+import { compileWGSLToSPIRV } from './wgsl-spirv.js';
+import { compileWGSLToHLSL } from './wgsl-hlsl.js';
+
+const scale = `
+@group(0) @binding(0) var<storage, read> source: array<f32>;
+@group(0) @binding(1) var<storage, read_write> dest: array<f32>;
+@compute @workgroup_size(8)
+fn main(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x >= arrayLength(&source)) { return; }
+  dest[id.x] = source[id.x] * 2.0;
+}`;
+
+const indexed = `
+@binding(1) @group(0) var<storage, read_write> dst: array<u32>;
+@group(0) @binding(0) var<storage> src: array<u32>;
+@compute @workgroup_size(8) fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+  let i = id.x;
+  var value = src[i] * 3u + i;
+  if (i == 0u || src[i] > 10u) { value = value + 9u; }
+  dst[i] = value;
+}`;
+
+const signed = `
+@group(2) @binding(4) var<storage, read_write> values: array<i32>;
+@group(0) @binding(9) var<storage> unused: array<f32>;
+@compute @workgroup_size(2, 3, 1)
+fn first(@builtin(global_invocation_id) invocation: vec3u) {
+  var x: i32;
+  if (invocation.y != 0u && invocation.z <= 2u) {
+    let i = invocation.x;
+    x = -values[i] * 3i;
+  } else {
+    x = 7;
+  }
+  values[invocation.x] = max(x - 1i, -99i);
+}
+@compute @workgroup_size(1) fn main() { return; }`;
+
+const control = `
+@group(0) @binding(0) var<storage, read_write> data: array<f32>;
+@compute @workgroup_size(16) fn main(@builtin(global_invocation_id) p: vec3u) {
+  let i = p.x;
+  let x = data[i];
+  if (!(x >= 2.0f)) { data[i] = f32(i) / 2.0; return; }
+  else { data[i] = min(x, 3.0) + f32(i32(i)); return; }
+}`;
+
+const fixtures = [
+  [scale, 'main'],
+  [indexed, 'main'],
+  [signed, 'first'],
+  [signed, 'main'],
+  [control, 'main'],
+];
+
+test('shader module validation resolves every declaration once and returns entry names in source order', () => {
+  assert.deepEqual(validateWGSL(signed), ['first', 'main']);
+  assert.deepEqual(validateWGSL(''), []);
+  assert.deepEqual(validateWGSL(';'), []);
+  assert.throws(
+    () => validateWGSL(signed.replace('fn main() { return; }', 'fn main() { let y = unknown; }')),
+    WGSLError,
+  );
+  assert.throws(() => compileWGSL(signed, 'absent'), WGSLError);
+});
+
+test('bound arrays follow selected entry, stable bind coordinates and WGSL types', () => {
+  const compute = compileWGSL(signed, 'first');
+  assert.deepEqual(compute.bindings, [
+    { group: 2, binding: 4, index: 0, access: 'read_write', type: 'i32' },
+  ]);
+  assert.deepEqual(compute.workgroupSize, [2, 3, 1]);
+  assert.deepEqual(compileWGSL(signed).bindings, []);
+  const reference = [
+    { group: 0, binding: 0, index: 0, access: 'read', type: 'u32' },
+    { group: 0, binding: 1, index: 1, access: 'read_write', type: 'u32' },
+  ];
+  assert.deepEqual(compileWGSL(indexed).bindings, reference);
+  assert.deepEqual(compileWGSLToSPIRV(indexed).bindings, reference);
+  assert.deepEqual(compileWGSLToHLSL(indexed).bindings, reference);
+  const hlsl = compileWGSLToHLSL(signed, 'first');
+  assert.match(hlsl.hlsl, /RWStructuredBuffer<int> b0 : register\(u4, space2\)/);
+  assert.match(hlsl.hlsl, /numthreads\(2, 3, 1\)/);
+  assert.match(hlsl.hlsl, /GetDimensions\(count, stride\)/);
+  assert.match(
+    compileWGSLToHLSL(indexed).hlsl,
+    /StructuredBuffer<uint> b0 : register\(t0, space0\)/,
+  );
+  assert.equal(hlsl.targetProfile, 'cs_6_0');
+});
+
+test('runtime array indices lower to guarded access; a nested comment cannot change the module', () => {
+  const source = indexed.replace('let i', '/* nested /* still a comment */ ignored */ let i');
+  const metal = compileWGSL(source).msl;
+  assert.equal(metal, compileWGSL(indexed).msl);
+  assert.match(metal, /buffer\(30\)/);
+  assert.match(metal, /i < count \? p\[i\] : T\(0\)/);
+  assert.match(metal, /if \(i < count\) p\[i\] = v/);
+  assert.match(metal, /doe_sizes\[0\]/);
+  assert.match(metal, /doe_sizes\[1\]/);
+  assert.deepEqual(compileWGSLToSPIRV(source).spirv, compileWGSLToSPIRV(indexed).spirv);
+});
+
+test('invalid or unsupported shaders produce a source diagnostic on every target', () => {
+  const rejected = [
+    scale.replace('read_write', 'read'),
+    scale.replace('@binding(1)', '@binding(0)'),
+    scale.replace('vec3u', 'f32'),
+    scale.replace('id.x', 'id.w'),
+    scale.replace('* 2.0', '* 2u'),
+    scale.replace('arrayLength(&source)', 'arrayLength(source)'),
+    scale.replace('source[id.x]', 'source[2.5]'),
+    scale.replace('dest[id.x] =', 'let q = 1u; q ='),
+    scale.replace('* 2.0', '* unknown'),
+    scale.replace('id.x >= arrayLength(&source)', 'true || false && true'),
+    scale.replace('id.x >= arrayLength(&source)', 'id.x < 3u == true'),
+    scale.replace('source[id.x] * 2.0', 'source[id.x]--2.0'),
+    scale.replace('@compute', '@fragment'),
+    scale.replace('@workgroup_size(8)', '@workgroup_size(0)'),
+    scale.replace('source[id.x] * 2.0', '1.0 / f32(0u)'),
+    scale.replace('dest[id.x] = source[id.x] * 2.0;', 'let f32 = 1u; let q: f32 = 1.0;'),
+    scale.replace('fn main', 'fn class'),
+    scale.replace('fn main', 'fn __shader'),
+    scale.replace('source[id.x] * 2.0', 'vec4f(1.0)'),
+    scale + '/* unterminated',
+    scale.replace('dest[id.x] = source[id.x] * 2.0;', 'let q: u32 = 4294967296;'),
+    scale.replace('dest[id.x] = source[id.x] * 2.0;', 'let q = 1u / 0u;'),
+    scale.replace(
+      'dest[id.x] = source[id.x] * 2.0;',
+      'let q = ' + '('.repeat(100) + '1u' + ')'.repeat(100) + ';',
+    ),
+  ];
+  for (const compile of [compileWGSL, compileWGSLToSPIRV, compileWGSLToHLSL])
+    for (const source of rejected)
+      assert.throws(
+        () => compile(source),
+        (error) =>
+          error instanceof WGSLError &&
+          /^DOE_JS_WGSL_(INVALID|UNSUPPORTED)$/.test(error.code) &&
+          error.line > 0 &&
+          error.column > 0,
+      );
+});
+
+function run(program, args) {
+  const result = spawnSync(program, args, { encoding: 'utf8' });
+  if (result.error) throw result.error;
+  assert.equal(result.status, 0, `${program}: ${result.stderr}`);
+  return result.stdout;
+}
+function tempCheck(check) {
+  const directory = mkdtempSync(join(tmpdir(), 'doe-wgsl-'));
+  try {
+    check(directory);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+function hostTest(name, { skip }, fn) {
+  return skip ? test.skip(name, fn) : test(name, fn);
+}
+
+const metalCompiler =
+  process.platform === 'darwin' && spawnSync('xcrun', ['--find', 'metal'], { encoding: 'utf8' });
+const available = (executable) => spawnSync(executable, ['--version']).error?.code !== 'ENOENT';
+const hasSpirvTools = available('spirv-val');
+const dxc = process.env.DOE_JS_DXC ?? 'dxc';
+const glslang = process.env.DOE_JS_GLSLANG ?? 'glslangValidator';
+
+hostTest(
+  'all Metal fixtures compile to Apple intermediate representation',
+  { skip: metalCompiler?.status !== 0 },
+  () => {
+    tempCheck((directory) => {
+      for (const [shader, entry] of fixtures) {
+        const source = join(directory, 'shader.metal'),
+          object = join(directory, 'shader.air');
+        writeFileSync(source, compileWGSL(shader, entry).msl);
+        run(metalCompiler.stdout.trim(), ['-c', source, '-o', object]);
+        assert.ok(readFileSync(object).length > 0);
+      }
+    });
+  },
+);
+
+hostTest(
+  'all Vulkan modules satisfy the Vulkan 1.1 SPIR-V validator',
+  { skip: !hasSpirvTools },
+  () => {
+    tempCheck((directory) => {
+      for (const [shader, entry] of fixtures) {
+        const path = join(directory, 'shader.spv');
+        const { spirv } = compileWGSLToSPIRV(shader, entry);
+        writeFileSync(path, new Uint8Array(spirv.buffer));
+        run('spirv-val', ['--target-env', 'vulkan1.1', path]);
+      }
+    });
+  },
+);
+
+hostTest(
+  'the native DXC finalizer compiles HLSL to a DXIL container',
+  { skip: !process.env.DOE_JS_DXC && !available(dxc) },
+  () => {
+    tempCheck((directory) => {
+      for (const [shader, entry] of fixtures) {
+        const { hlsl, targetProfile, entryPoint } = compileWGSLToHLSL(shader, entry);
+        const source = join(directory, 'shader.hlsl');
+        const object = join(directory, 'shader.dxil');
+        writeFileSync(source, hlsl);
+        run(dxc, ['-HV', '2021', '-T', targetProfile, '-E', entryPoint, '-Fo', object, source]);
+        const container = readFileSync(object);
+        assert.equal(container.subarray(0, 4).toString(), 'DXBC');
+        assert.ok(container.includes(Buffer.from('DXIL')));
+        assert.match(run(dxc, ['-dumpbin', object]), /doe_main/);
+      }
+    });
+  },
+);
+
+hostTest(
+  'glslang independently compiles emitted HLSL for Vulkan',
+  { skip: !hasSpirvTools || (!process.env.DOE_JS_GLSLANG && !available(glslang)) },
+  () => {
+    tempCheck((directory) => {
+      for (const [shader, entry] of fixtures) {
+        const { hlsl, entryPoint } = compileWGSLToHLSL(shader, entry);
+        const source = join(directory, 'shader.comp.hlsl');
+        const object = join(directory, 'shader.spv');
+        writeFileSync(source, hlsl);
+        run(glslang, [
+          '-D',
+          '-V',
+          '--target-env',
+          'vulkan1.1',
+          '-S',
+          'comp',
+          '-e',
+          entryPoint,
+          '-o',
+          object,
+          source,
+        ]);
+        run('spirv-val', ['--target-env', 'vulkan1.1', object]);
+      }
+    });
+  },
+);
+
+// Exercise both declared arrays past their end in an over-dispatch. Equivalent to the public
+// provider entry points, with explicit ABI and adapter selection for opt-in host execution.
+for (const backend of ['metal', 'vulkan']) {
+  const abiPath = process.env[`DOE_JS_${backend.toUpperCase()}_ABI`];
+  hostTest(
+    `the ${backend} provider preserves the eight-word arithmetic and bounds oracle`,
+    { skip: !process.versions.bun || !abiPath },
+    async () => {
+      const { requestRawDevice } = await import('./provider.js');
+      const device = await requestRawDevice({
+        backend,
+        abiPath,
+        adapterType: process.env.DOE_JS_VULKAN_ADAPTER_TYPE,
+      });
+      try {
+        const module = device.createShaderModule({ code: indexed });
+        const pipeline = device.createComputePipeline({
+          layout: 'auto',
+          compute: { module, entryPoint: 'main' },
+        });
+        const input = device.createBuffer({ size: 20, usage: 0x80 | 0x08 });
+        const output = device.createBuffer({ size: 32, usage: 0x80 | 0x04 });
+        const readback = device.createBuffer({ size: 32, usage: 0x01 | 0x08 });
+        device.queue.writeBuffer(input, 0, Uint32Array.of(0xffffffff, 7, 0, 11, 42));
+        const group = device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: input } },
+            { binding: 1, resource: { buffer: output } },
+          ],
+        });
+        const encoder = device.createCommandEncoder();
+        const pass = encoder.beginComputePass();
+        pass.setPipeline(pipeline);
+        pass.setBindGroup(0, group);
+        pass.dispatchWorkgroups(2);
+        pass.end();
+        encoder.copyBufferToBuffer(output, 0, readback, 0, 32);
+        device.queue.submit([encoder.finish()]);
+        await readback.mapAsync(1);
+        assert.deepEqual(
+          [...new Uint32Array(readback.getMappedRange())],
+          [6, 22, 2, 45, 139, 5, 6, 7],
+        );
+        readback.unmap();
+        input.destroy();
+        output.destroy();
+        readback.destroy();
+      } finally {
+        await device.destroy();
+      }
+    },
+  );
+}

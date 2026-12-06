@@ -1,0 +1,373 @@
+// SPIR-V 1.3 binary instructions for Vulkan 1.1 compute. Operand numbers are
+// from the Khronos SPIR-V unified grammar and GLSL.std.450 instruction set.
+import { resolveWGSL, entryMetadata } from './wgsl-resolve.js';
+
+const OP = Object.freeze({
+  ExtInstImport: 11,
+  ExtInst: 12,
+  MemoryModel: 14,
+  EntryPoint: 15,
+  ExecutionMode: 16,
+  Capability: 17,
+  TypeVoid: 19,
+  TypeBool: 20,
+  TypeInt: 21,
+  TypeFloat: 22,
+  TypeVector: 23,
+  TypeRuntimeArray: 29,
+  TypeStruct: 30,
+  TypePointer: 32,
+  TypeFunction: 33,
+  ConstantTrue: 41,
+  ConstantFalse: 42,
+  Constant: 43,
+  Function: 54,
+  FunctionEnd: 56,
+  Variable: 59,
+  Load: 61,
+  Store: 62,
+  AccessChain: 65,
+  ArrayLength: 68,
+  Decorate: 71,
+  MemberDecorate: 72,
+  CompositeExtract: 81,
+  ConvertSToF: 111,
+  ConvertUToF: 112,
+  Bitcast: 124,
+  SNegate: 126,
+  FNegate: 127,
+  IAdd: 128,
+  FAdd: 129,
+  ISub: 130,
+  FSub: 131,
+  IMul: 132,
+  FMul: 133,
+  FDiv: 136,
+  LogicalEqual: 164,
+  LogicalNotEqual: 165,
+  LogicalNot: 168,
+  IEqual: 170,
+  INotEqual: 171,
+  UGreaterThan: 172,
+  SGreaterThan: 173,
+  UGreaterThanEqual: 174,
+  SGreaterThanEqual: 175,
+  ULessThan: 176,
+  SLessThan: 177,
+  ULessThanEqual: 178,
+  SLessThanEqual: 179,
+  FOrdEqual: 180,
+  FUnordNotEqual: 183,
+  FOrdLessThan: 184,
+  FOrdGreaterThan: 186,
+  FOrdLessThanEqual: 188,
+  FOrdGreaterThanEqual: 190,
+  Phi: 245,
+  SelectionMerge: 247,
+  Label: 248,
+  Branch: 249,
+  BranchConditional: 250,
+  Return: 253,
+  Unreachable: 255,
+});
+const STORAGE = Object.freeze({ input: 1, local: 7, buffer: 12 });
+const DECORATION = Object.freeze({
+  block: 2,
+  stride: 6,
+  builtin: 11,
+  nonWritable: 24,
+  binding: 33,
+  set: 34,
+  offset: 35,
+});
+const arith = {
+  '+': ['IAdd', 'IAdd', 'FAdd'],
+  '-': ['ISub', 'ISub', 'FSub'],
+  '*': ['IMul', 'IMul', 'FMul'],
+  '/': [null, null, 'FDiv'],
+  '<': ['ULessThan', 'SLessThan', 'FOrdLessThan'],
+  '>': ['UGreaterThan', 'SGreaterThan', 'FOrdGreaterThan'],
+  '<=': ['ULessThanEqual', 'SLessThanEqual', 'FOrdLessThanEqual'],
+  '>=': ['UGreaterThanEqual', 'SGreaterThanEqual', 'FOrdGreaterThanEqual'],
+  '==': ['IEqual', 'IEqual', 'FOrdEqual', 'LogicalEqual'],
+  '!=': ['INotEqual', 'INotEqual', 'FUnordNotEqual', 'LogicalNotEqual'],
+};
+const typeIndex = { u32: 0, i32: 1, f32: 2, bool: 3 };
+function instruction(words, name, ...operands) {
+  const opcode = OP[name];
+  if (opcode === undefined) throw new Error(`unknown SPIR-V opcode ${name}`);
+  words.push(((operands.length + 1) << 16) | opcode, ...operands);
+}
+function stringWords(text) {
+  const bytes = new TextEncoder().encode(text + '\0');
+  const words = new Uint32Array(Math.ceil(bytes.length / 4));
+  for (let i = 0; i < bytes.length; i++) words[i >> 2] |= bytes[i] << ((i % 4) * 8);
+  return words;
+}
+
+export function compileWGSLToSPIRV(source, entryPoint = 'main') {
+  const ir = resolveWGSL(source, entryPoint);
+  const preamble = [],
+    decorations = [],
+    types = [],
+    variables = [],
+    body = [];
+  let next = 1;
+  const id = () => next++;
+  const emit = (name, ...args) => instruction(body, name, ...args);
+  const decorate = (name, ...args) => instruction(decorations, name, ...args);
+  function declare(name, ...args) {
+    const result = id();
+    instruction(types, name, result, ...args);
+    return result;
+  }
+  const glsl = id(),
+    main = id(),
+    invocationId = id();
+  instruction(preamble, 'Capability', 1); // Shader
+  instruction(preamble, 'ExtInstImport', glsl, ...stringWords('GLSL.std.450'));
+  instruction(preamble, 'MemoryModel', 0, 1); // Logical, GLSL450
+  instruction(preamble, 'EntryPoint', 5, main, ...stringWords('doe_main'), invocationId);
+  instruction(preamble, 'ExecutionMode', main, 17, ...ir.workgroupSize); // LocalSize
+  const scalar = {
+    void: declare('TypeVoid'),
+    bool: declare('TypeBool'),
+    u32: declare('TypeInt', 32, 0),
+    i32: declare('TypeInt', 32, 1),
+    f32: declare('TypeFloat', 32),
+  };
+  scalar.vec3u = declare('TypeVector', scalar.u32, 3);
+  const pointers = new Map(),
+    blocks = new Map(),
+    buffers = new Map(),
+    constants = new Map(),
+    locals = new Map();
+  function pointer(storage, target) {
+    const key = storage + '/' + target;
+    if (!pointers.has(key)) pointers.set(key, declare('TypePointer', storage, target));
+    return pointers.get(key);
+  }
+  function constant(type, value) {
+    const key = type + '/' + (Object.is(value, -0) ? '-0' : value);
+    if (constants.has(key)) return constants.get(key);
+    const result = id();
+    if (type === 'bool')
+      instruction(types, value ? 'ConstantTrue' : 'ConstantFalse', scalar.bool, result);
+    else {
+      const word =
+        type === 'f32'
+          ? new Uint32Array(Float32Array.of(value).buffer)[0]
+          : Number(BigInt.asUintN(32, value));
+      instruction(types, 'Constant', scalar[type], result, word);
+    }
+    constants.set(key, result);
+    return result;
+  }
+  function op(name, type, ...args) {
+    const result = id();
+    emit(name, scalar[type], result, ...args);
+    return result;
+  }
+  instruction(
+    variables,
+    'Variable',
+    pointer(STORAGE.input, scalar.vec3u),
+    invocationId,
+    STORAGE.input,
+  );
+  decorate('Decorate', invocationId, DECORATION.builtin, 28); // GlobalInvocationId
+  for (const b of ir.bindings) {
+    if (!blocks.has(b.type)) {
+      const array = declare('TypeRuntimeArray', scalar[b.type]);
+      decorate('Decorate', array, DECORATION.stride, 4);
+      const block = declare('TypeStruct', array);
+      decorate('Decorate', block, DECORATION.block);
+      decorate('MemberDecorate', block, 0, DECORATION.offset, 0);
+      blocks.set(b.type, block);
+    }
+    const variable = id();
+    instruction(
+      variables,
+      'Variable',
+      pointer(STORAGE.buffer, blocks.get(b.type)),
+      variable,
+      STORAGE.buffer,
+    );
+    decorate('Decorate', variable, DECORATION.set, b.group);
+    decorate('Decorate', variable, DECORATION.binding, b.binding);
+    if (b.access === 'read') decorate('Decorate', variable, DECORATION.nonWritable);
+    buffers.set(b, variable);
+  }
+  function length(binding) {
+    return op('ArrayLength', 'u32', buffers.get(binding), 0);
+  }
+  let currentLabel;
+  const label = (block) => {
+    emit('Label', block);
+    currentLabel = block;
+  };
+  function address(binding, index) {
+    const result = id();
+    emit(
+      'AccessChain',
+      pointer(STORAGE.buffer, scalar[binding.type]),
+      result,
+      buffers.get(binding),
+      constant('u32', 0n),
+      index,
+    );
+    return result;
+  }
+  function toIndex(n) {
+    const value = expr(n);
+    return n.type === 'u32' ? value : op('Bitcast', 'u32', value);
+  }
+  // OpAccessChain and the memory operation both stay inside the in-bounds branch.
+  function guardedAccess(n, stored) {
+    const index = toIndex(n.index);
+    const valid = op('ULessThan', 'bool', index, length(n.binding));
+    const from = currentLabel,
+      access = id(),
+      merge = id();
+    emit('SelectionMerge', merge, 0);
+    emit('BranchConditional', valid, access, merge);
+    label(access);
+    const p = address(n.binding, index);
+    let loaded;
+    if (stored === undefined) loaded = op('Load', n.type, p);
+    else emit('Store', p, stored);
+    emit('Branch', merge);
+    label(merge);
+    if (stored === undefined)
+      return op('Phi', n.type, constant(n.type, n.type === 'f32' ? 0 : 0n), from, loaded, access);
+  }
+  function logical(n) {
+    const left = expr(n.left),
+      from = currentLabel,
+      rhs = id(),
+      merge = id();
+    emit('SelectionMerge', merge, 0);
+    const and = n.op === '&&';
+    emit('BranchConditional', left, and ? rhs : merge, and ? merge : rhs);
+    label(rhs);
+    const right = expr(n.right),
+      rightEnd = currentLabel;
+    emit('Branch', merge);
+    label(merge);
+    return op('Phi', 'bool', constant('bool', !and), from, right, rightEnd);
+  }
+  function expr(n) {
+    switch (n.kind) {
+      case 'literal':
+        return constant(n.type, n.value);
+      case 'builtin':
+        return op('Load', 'vec3u', invocationId);
+      case 'field':
+        return op('CompositeExtract', 'u32', expr(n.base), 'xyz'.indexOf(n.member));
+      case 'local':
+        return op('Load', n.type, locals.get(n.id));
+      case 'index':
+        return guardedAccess(n);
+      case 'length':
+        return length(n.binding);
+      case 'unary':
+        return op(
+          n.op === '!' ? 'LogicalNot' : n.type === 'f32' ? 'FNegate' : 'SNegate',
+          n.type,
+          expr(n.value),
+        );
+      case 'cast': {
+        const v = expr(n.value);
+        if (n.type === n.value.type) return v;
+        return op(
+          n.type === 'f32' ? (n.value.type === 'u32' ? 'ConvertUToF' : 'ConvertSToF') : 'Bitcast',
+          n.type,
+          v,
+        );
+      }
+      case 'call': {
+        const opcodes = n.name === 'min' ? [38, 39, 37] : [41, 42, 40]; // GLSL UMin/SMin/FMin and UMax/SMax/FMax
+        return op('ExtInst', n.type, glsl, opcodes[typeIndex[n.type]], ...n.args.map(expr));
+      }
+      case 'binary': {
+        if (n.op === '&&' || n.op === '||') return logical(n);
+        return op(arith[n.op][typeIndex[n.left.type]], n.type, expr(n.left), expr(n.right));
+      }
+      default:
+        throw new Error(`unhandled typed expression ${n.kind}`);
+    }
+  }
+  function declareLocals(nodes) {
+    for (const node of nodes) {
+      if (node.kind === 'declare') {
+        const variable = id();
+        locals.set(node.variable.id, variable);
+        emit(
+          'Variable',
+          pointer(STORAGE.local, scalar[node.variable.type]),
+          variable,
+          STORAGE.local,
+        );
+      } else if (node.kind === 'if') {
+        declareLocals(node.yes);
+        if (node.no) declareLocals(node.no);
+      }
+    }
+  }
+  function statements(nodes) {
+    for (const n of nodes) {
+      if (n.kind === 'declare') emit('Store', locals.get(n.variable.id), expr(n.value));
+      else if (n.kind === 'return') {
+        emit('Return');
+        return true;
+      } else if (n.kind === 'assign') {
+        const value = expr(n.value);
+        if (n.target.kind === 'index') guardedAccess(n.target, value);
+        else emit('Store', locals.get(n.target.id), value);
+      } else if (n.kind === 'if') {
+        const test = expr(n.condition),
+          yes = id(),
+          merge = id(),
+          no = n.no ? id() : merge;
+        emit('SelectionMerge', merge, 0);
+        emit('BranchConditional', test, yes, no);
+        label(yes);
+        const yesReturns = statements(n.yes);
+        if (!yesReturns) emit('Branch', merge);
+        let noReturns = false;
+        if (n.no) {
+          label(no);
+          noReturns = statements(n.no);
+          if (!noReturns) emit('Branch', merge);
+        }
+        label(merge);
+        if (yesReturns && noReturns) {
+          emit('Unreachable');
+          return true;
+        }
+      } else throw new Error(`unhandled typed statement ${n.kind}`);
+    }
+    return false;
+  }
+  emit('Function', scalar.void, main, 0, declare('TypeFunction', scalar.void));
+  label(id());
+  declareLocals(ir.body);
+  if (!statements(ir.body)) emit('Return');
+  emit('FunctionEnd');
+  const spirv = Uint32Array.from([
+    0x07230203,
+    0x00010300,
+    0,
+    next,
+    0,
+    ...preamble,
+    ...decorations,
+    ...types,
+    ...variables,
+    ...body,
+  ]);
+  return {
+    spirv,
+    ...entryMetadata(ir),
+  };
+}

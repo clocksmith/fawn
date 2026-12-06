@@ -1,0 +1,96 @@
+// MSL and HLSL share scalar expression syntax. Storage and bit casts use target intrinsics.
+export const textTypes = { u32: 'uint', i32: 'int', f32: 'float', bool: 'bool', vec3u: 'uint3' };
+
+function scalarLiteral(node) {
+  if (node.type === 'f32') {
+    const number = Object.is(node.value, -0) ? '-0' : String(node.value);
+    return /[.eE]/.test(number) ? number + 'f' : number + '.0f';
+  }
+  if (node.type === 'u32') return node.value + 'u';
+  if (node.type === 'i32' && node.value === -2147483648n) return '(-2147483647 - 1)';
+  return String(node.value);
+}
+
+export function emitStatements(body, target) {
+  function expression(node) {
+    switch (node.kind) {
+      case 'literal':
+        return scalarLiteral(node);
+      case 'builtin':
+        return 'doe_id';
+      case 'local':
+        return 'v' + node.id;
+      case 'field':
+        return `(${expression(node.base)}).${node.member}`;
+      case 'length':
+        return target.length(node.binding);
+      case 'index':
+        return target.load(node.binding, `uint(${expression(node.index)})`);
+      case 'call':
+        return `${node.name}(${node.args.map(expression).join(', ')})`;
+      case 'cast': {
+        const value = expression(node.value);
+        if (node.type === 'i32' && node.value.type === 'u32') return target.asInt(value);
+        if (node.type === 'u32' && node.value.type === 'i32') return target.asUint(value);
+        return `${textTypes[node.type]}(${value})`;
+      }
+      case 'unary': {
+        const value = expression(node.value);
+        if (node.type === 'i32') return target.asInt(`0u - ${target.asUint(value)}`);
+        return `(${node.op}(${value}))`;
+      }
+      case 'binary': {
+        const left = expression(node.left);
+        const right = expression(node.right);
+        if (node.type === 'i32' && ['+', '-', '*'].includes(node.op)) {
+          return target.asInt(`${target.asUint(left)} ${node.op} ${target.asUint(right)}`);
+        }
+        return `(${left} ${node.op} ${right})`;
+      }
+      default:
+        throw new Error(`unhandled typed expression: ${node.kind}`);
+    }
+  }
+
+  function block(statements, indent) {
+    const lines = [];
+    for (const node of statements) {
+      switch (node.kind) {
+        case 'declare': {
+          const variable = node.variable;
+          const qualifier = variable.mutable ? '' : 'const ';
+          lines.push(
+            `${indent}${qualifier}${textTypes[variable.type]} v${variable.id} = ${expression(node.value)};`,
+          );
+          break;
+        }
+        case 'if': {
+          lines.push(
+            `${indent}if (${expression(node.condition)}) {`,
+            ...block(node.yes, indent + '  '),
+          );
+          if (node.no) lines.push(`${indent}} else {`, ...block(node.no, indent + '  '));
+          lines.push(indent + '}');
+          break;
+        }
+        case 'return':
+          lines.push(indent + 'return;');
+          break;
+        case 'assign': {
+          const { target: output } = node;
+          const value = expression(node.value);
+          const statement =
+            output.kind === 'index'
+              ? target.store(output.binding, `uint(${expression(output.index)})`, value)
+              : `${expression(output)} = ${value};`;
+          lines.push(indent + statement);
+          break;
+        }
+        default:
+          throw new Error(`unhandled typed statement: ${node.kind}`);
+      }
+    }
+    return lines;
+  }
+  return block(body, '  ');
+}
