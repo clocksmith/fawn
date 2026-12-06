@@ -180,7 +180,7 @@ void retire_native(Context *ctx) {
     for (Kind k : order) {
         for (auto it = ctx->objects.begin(); it != ctx->objects.end();) {
             if (it->second.kind == k) {
-                if (it->second.ptr) it->second.ptr->Release();
+                if (it->second.ptr) doe_js_dx_release(it->second.ptr);
                 it = ctx->objects.erase(it);
             } else {
                 ++it;
@@ -404,7 +404,7 @@ napi_value fn_release(Call &c) {
     Id id = get_u64(c.env, c.args[0]);
     auto it = c.ctx.objects.find(id);
     require(it != c.ctx.objects.end(), "invalid or released handle");
-    if (it->second.ptr) it->second.ptr->Release();
+    if (it->second.ptr) doe_js_dx_release(it->second.ptr);
     c.ctx.objects.erase(it);
     return c.undef();
 }
