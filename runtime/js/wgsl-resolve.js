@@ -259,7 +259,7 @@ function resolveModule(source) {
           unsupported(node, 'unsupported expression');
       }
     }
-    function block(statements, nested) {
+    function block(statements, nested, inLoop = false) {
       if (nested) scopes.push(new Map());
       const result = statements.map((node) => {
         if (node.kind === 'if') {
@@ -267,9 +267,17 @@ function resolveModule(source) {
           return {
             kind: 'if',
             condition,
-            yes: block(node.yes, true),
-            no: node.no && block(node.no, true),
+            yes: block(node.yes, true, inLoop),
+            no: node.no && block(node.no, true, inLoop),
           };
+        }
+        if (node.kind === 'while') {
+          const condition = convert(expr(node.condition), 'bool');
+          return { kind: 'while', condition, body: block(node.body, true, true) };
+        }
+        if (node.kind === 'break' || node.kind === 'continue') {
+          if (!inLoop) fail(node, `${node.kind} requires an enclosing loop`);
+          return { kind: node.kind };
         }
         if (node.kind === 'return') return { kind: 'return' };
         if (node.kind === 'local') {

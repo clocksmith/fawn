@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { compileWGSL, validateWGSL, WGSLError } from './wgsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
+import { resolveWGSL } from './wgsl-resolve.js';
+import { dotProduct } from './tests/wgsl-dot-product.js';
 import { compileWGSLToHLSL } from './wgsl-hlsl.js';
 
 const scale = `
@@ -52,7 +54,26 @@ const control = `
   else { data[i] = min(x, 3.0) + f32(i32(i)); return; }
 }`;
 
+const nestedLoops = `
+@group(0) @binding(0) var<storage, read_write> data: array<u32>;
+@compute @workgroup_size(1) fn main() {
+  var i = 0u;
+  while (i < arrayLength(&data) && data[i] != 0u) {
+    var j = 0u;
+    while j < data[i] {
+      j = j + 1u;
+      if (j == 2u) { continue; }
+      if (j == 5u) { break; }
+      data[i] = data[i] - 1u;
+    }
+    i = i + 1u;
+  }
+  while i == 0u { return; }
+}`;
+
 const fixtures = [
+  [dotProduct, 'main'],
+  [nestedLoops, 'main'],
   [scale, 'main'],
   [indexed, 'main'],
   [signed, 'first'],
@@ -96,6 +117,27 @@ test('bound arrays follow selected entry, stable bind coordinates and WGSL types
   assert.equal(hlsl.targetProfile, 'cs_6_0');
 });
 
+test('while resolves its boolean condition in the enclosing scope and rebinds body locals', () => {
+  const source = `@compute @workgroup_size(1) fn main() {
+    var x = 0u;
+    while x < 3u {
+      let x = x + 1u;
+      if x == 1u { break; } else { continue; }
+    }
+    x = 4u;
+  }`;
+  const [outer, loop, assign] = resolveWGSL(source, 'main').body;
+  const [inner, branch] = loop.body;
+  assert.equal(loop.condition.type, 'bool');
+  assert.equal(loop.condition.left.id, outer.variable.id);
+  assert.equal(inner.value.left.id, outer.variable.id);
+  assert.notEqual(inner.variable.id, outer.variable.id);
+  assert.equal(branch.condition.left.id, inner.variable.id);
+  assert.equal(branch.yes[0].kind, 'break');
+  assert.equal(branch.no[0].kind, 'continue');
+  assert.equal(assign.target.id, outer.variable.id);
+});
+
 test('runtime array indices lower to guarded access; a nested comment cannot change the module', () => {
   const source = indexed.replace('let i', '/* nested /* still a comment */ ignored */ let i');
   const metal = compileWGSL(source).msl;
@@ -110,6 +152,12 @@ test('runtime array indices lower to guarded access; a nested comment cannot cha
 
 test('invalid or unsupported shaders produce a source diagnostic on every target', () => {
   const rejected = [
+    dotProduct.replace('while i < 4u', 'while i'),
+    dotProduct.replace('dst[id.x] = sum;', 'dst[id.x] = x;'),
+    dotProduct.replace('var i = 0u;', 'let i = 0u;'),
+    dotProduct.replace('while i < 4u', 'while x < 4u'),
+    dotProduct.replace('dst[id.x] = sum;', 'break;'),
+    dotProduct.replace('dst[id.x] = sum;', 'if true { continue; }'),
     scale.replace('read_write', 'read'),
     scale.replace('@binding(1)', '@binding(0)'),
     scale.replace('vec3u', 'f32'),

@@ -246,9 +246,12 @@ export function parseWGSL(source) {
         const yes = block(depth + 1);
         const no = take('else') ? block(depth + 1) : null;
         statements.push({ kind: 'if', condition, yes, no, pos });
-      } else if (take('return')) {
+      } else if (take('while')) {
+        const condition = expression();
+        statements.push({ kind: 'while', condition, body: block(depth + 1), pos });
+      } else if (take('return') || take('break') || take('continue')) {
         need(';');
-        statements.push({ kind: 'return', pos });
+        statements.push({ kind: text, pos });
       } else if (take(';')) {
         continue;
       } else {

@@ -73,8 +73,13 @@ export function emitStatements(body, target) {
           lines.push(indent + '}');
           break;
         }
+        case 'while':
+          lines.push(`${indent}while (${expression(node.condition)}) {`, ...block(node.body, indent + '  '), indent + '}');
+          break;
+        case 'break':
+        case 'continue':
         case 'return':
-          lines.push(indent + 'return;');
+          lines.push(indent + node.kind + ';');
           break;
         case 'assign': {
           const { target: output } = node;
