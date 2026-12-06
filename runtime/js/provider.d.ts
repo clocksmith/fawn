@@ -66,19 +66,26 @@ export interface JSComputeDevice extends JSBufferDevice {
   createBindGroup(descriptor: Label & { layout: object; entries: Iterable<{ binding: number; resource: BufferBinding }> }): object;
 }
 export type JS2DExtent = readonly [number, number?, 1?] | { width: number; height?: number; depthOrArrayLayers?: 1 };
-type JS2DOrigin = readonly [number?, number?, 0?] | { x?: number; y?: number; z?: 0 };
+type JSColorFormat = 'rgba8unorm' | 'rgba8unorm-srgb' | 'rgba8snorm' | 'rgba8uint' | 'rgba8sint' |
+  'bgra8unorm' | 'bgra8unorm-srgb' | 'rgb10a2unorm' | 'rgb10a2uint' | 'rg11b10ufloat' | 'rgb9e5ufloat' |
+  'rg16uint' | 'rg16sint' | 'rg16float' | 'rgba16uint' | 'rgba16sint' | 'rgba16float' |
+  'r32uint' | 'r32sint' | 'r32float' | 'rg32uint' | 'rg32sint' | 'rg32float' |
+  'rgba32uint' | 'rgba32sint' | 'rgba32float';
+type JSColorExtent = readonly [number, number?, number?] | { width: number; height?: number; depthOrArrayLayers?: number };
+type JSColorDimension = '1d' | '2d' | '3d';
+type JSColorOrigin = readonly [number?, number?, number?] | { x?: number; y?: number; z?: number };
 interface JSImageLayout { offset?: number; bytesPerRow?: number; rowsPerImage?: number }
 interface JSTextureRegion {
-  texture: JSColorTexture; origin?: JS2DOrigin; aspect?: 'all'; mipLevel?: 0;
+  texture: JSColorTexture; origin?: JSColorOrigin; aspect?: 'all'; mipLevel?: number;
 }
 export interface JSColorTexture {
   label: string;
-  readonly width: number; readonly height: number; readonly depthOrArrayLayers: 1;
-  readonly dimension: '2d'; readonly format: 'rgba8unorm'; readonly usage: number;
-  readonly mipLevelCount: 1; readonly sampleCount: 1;
+  readonly width: number; readonly height: number; readonly depthOrArrayLayers: number;
+  readonly dimension: JSColorDimension; readonly format: JSColorFormat; readonly usage: number;
+  readonly mipLevelCount: number; readonly sampleCount: 1;
   createView(descriptor?: Label & {
-    format?: 'rgba8unorm'; dimension?: '2d'; aspect?: 'all'; usage?: number;
-    baseMipLevel?: 0; mipLevelCount?: 1; baseArrayLayer?: 0; arrayLayerCount?: 1;
+    format?: JSColorFormat; dimension?: JSColorDimension | '2d-array' | 'cube' | 'cube-array'; aspect?: 'all'; usage?: number;
+    baseMipLevel?: number; mipLevelCount?: number; baseArrayLayer?: number; arrayLayerCount?: number;
   }): { label: string };
   destroy(): void;
 }
@@ -86,8 +93,8 @@ type JSAddressMode = 'clamp-to-edge' | 'repeat' | 'mirror-repeat';
 type JSFilterMode = 'nearest' | 'linear';
 export interface JSTextureComputeDevice extends JSComputeDevice {
   createTexture(descriptor: Label & {
-    size: JS2DExtent; format: 'rgba8unorm'; usage: number; dimension?: '2d';
-    mipLevelCount?: 1; sampleCount?: 1; viewFormats?: readonly [];
+    size: JSColorExtent; format: JSColorFormat; usage: number; dimension?: JSColorDimension;
+    mipLevelCount?: number; sampleCount?: 1; viewFormats?: readonly JSColorFormat[];
   }): JSColorTexture;
   createSampler(descriptor?: Label & {
     addressModeU?: JSAddressMode; addressModeV?: JSAddressMode; addressModeW?: JSAddressMode;
@@ -103,11 +110,11 @@ export interface JSTextureComputeDevice extends JSComputeDevice {
         clearValue?: readonly [number, number, number, number] | { r: number; g: number; b: number; a: number };
       }>;
     }): { label: string; pushDebugGroup(label: string): void; popDebugGroup(): void; insertDebugMarker(label: string): void; end(): void };
-    copyBufferToTexture(src: JSImageLayout & { buffer: JSBuffer }, dst: JSTextureRegion, extent: JS2DExtent): void;
-    copyTextureToBuffer(src: JSTextureRegion, dst: JSImageLayout & { buffer: JSBuffer }, extent: JS2DExtent): void;
+    copyBufferToTexture(src: JSImageLayout & { buffer: JSBuffer }, dst: JSTextureRegion, extent: JSColorExtent): void;
+    copyTextureToBuffer(src: JSTextureRegion, dst: JSImageLayout & { buffer: JSBuffer }, extent: JSColorExtent): void;
   };
   queue: JSBufferDevice['queue'] & {
-    writeTexture(dst: JSTextureRegion, data: ArrayBufferLike | ArrayBufferView, layout: JSImageLayout, extent: JS2DExtent): void;
+    writeTexture(dst: JSTextureRegion, data: ArrayBufferLike | ArrayBufferView, layout: JSImageLayout, extent: JSColorExtent): void;
   };
 }
 export function requestRawDevice(options: { backend: 'metal'; abiPath?: string }): Promise<JSTextureComputeDevice>;

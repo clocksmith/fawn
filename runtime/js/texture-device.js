@@ -1,4 +1,5 @@
-// Supported shape: single-mip, single-layer RGBA8Unorm 2D uploads and readbacks.
+// WebGPU color textures, views and queue/encoder transfers for the selected native backend.
+import { MAX_EXPERIMENT_BUFFER_BYTES } from './buffer-core.js';
 import { convertSamplerDescriptor, validateSamplerDescriptor } from './sampler-descriptor.js';
 
 const SRC = 1, DST = 2, BINDING = 4, RENDER_ATTACHMENT = 16;
@@ -21,19 +22,22 @@ export function createTextureSurface(core, errors, assertOpen) {
   const views = new WeakMap();
   function createTexture(descriptor) {
     assertOpen();
-    const { format, usage, label = '' } = descriptor;
+    const { format, usage, label = '', dimension = '2d', mipLevelCount = 1, sampleCount = 1 } = descriptor;
     const [width, height, depth] = dimensions(descriptor.size, [undefined, 1, 1]);
-    const texture = { label: String(label), width, height, depthOrArrayLayers: depth,
-      format, usage, dimension: '2d', mipLevelCount: 1, sampleCount: 1,
+    const texelBytes = core.colorTransferBytes ? core.colorTransferBytes(format) : (format === 'rgba8unorm' ? 4 : 0);
+    const createInfo = { width, height, depthOrArrayLayers: depth, dimension, mipLevelCount, sampleCount, format, usage };
+    const texture = { label: String(label), ...createInfo,
       createView(desc = {}) {
         assertOpen();
         const view = { label: String(desc.label ?? '') };
         try {
-          validateDefaults(desc, { format, dimension: '2d', aspect: 'all', baseMipLevel: 0,
-            mipLevelCount: 1, baseArrayLayer: 0, arrayLayerCount: 1 });
+          if (!core.colorTransferBytes) {
+            validateDefaults(desc, { format, dimension: '2d', aspect: 'all', baseMipLevel: 0,
+              mipLevelCount: 1, baseArrayLayer: 0, arrayLayerCount: 1 });
+          }
           const viewUsage = desc.usage === undefined || desc.usage === 0 ? usage : desc.usage;
           requireValue(integer(viewUsage) && !(viewUsage & ~usage), 'Unsupported view usage');
-          const handle = core.createView(textures.get(texture)?.handle);
+          const handle = core.createView(textures.get(texture)?.handle, desc);
           views.set(view, { handle, usage: viewUsage });
         } catch (error) { errors.capture(error); }
         return view;
@@ -41,13 +45,31 @@ export function createTextureSurface(core, errors, assertOpen) {
       destroy() { textures.get(texture)?.handle.destroy(); },
     };
     try {
-      validateDefaults(descriptor, { dimension: '2d', mipLevelCount: 1, sampleCount: 1 });
-      requireValue(format === 'rgba8unorm' && depth === 1, 'Expected a single-layer rgba8unorm texture');
-      requireValue(integer(width, 4096) && integer(height, 4096) && width && height, 'Invalid texture dimensions');
-      const supported = SRC | DST | BINDING | (core.supportsRenderPass ? RENDER_ATTACHMENT : 0);
+      if (!core.colorTransferBytes) {
+        validateDefaults(descriptor, { dimension: '2d', mipLevelCount: 1, sampleCount: 1 });
+        requireValue(depth === 1, 'Expected a single-layer texture');
+      }
+      const maximum = core.colorTransferBytes ? (dimension === '3d' ? 2048 : 8192) : 4096;
+      requireValue(['1d', '2d', '3d'].includes(dimension) && texelBytes > 0, 'Unsupported texture dimension or format');
+      requireValue(integer(width, maximum) && width && integer(height, dimension === '1d' ? 1 : maximum) && height &&
+        integer(depth, dimension === '3d' ? maximum : dimension === '1d' ? 1 : 256) && depth, 'Invalid texture dimensions');
+      const largest = Math.max(width, height, dimension === '3d' ? depth : 1);
+      requireValue(sampleCount === 1 && integer(mipLevelCount, 1 + Math.floor(Math.log2(largest))) &&
+        mipLevelCount && (dimension !== '1d' || mipLevelCount === 1), 'Invalid mip or sample count');
+      const supported = SRC | DST | BINDING |
+        (core.supportsRenderPass && format === 'rgba8unorm' && dimension === '2d' &&
+          depth === 1 && mipLevelCount === 1 ? RENDER_ATTACHMENT : 0);
       requireValue(integer(usage) && usage && !(usage & ~supported), 'Unsupported texture usage');
-      requireValue(!(descriptor.viewFormats?.length), 'Alternate view formats are unsupported');
-      textures.set(texture, { handle: core.createTexture(width, height, usage), width, height, usage });
+      requireValue(!descriptor.viewFormats?.some(value => value !== format), 'Alternate view formats are unsupported');
+      let allocationBytes = 0;
+      for (let mip = 0; mip < mipLevelCount; mip++) {
+        allocationBytes += Math.max(1, width >> mip) * Math.max(1, height >> mip) *
+          (dimension === '3d' ? Math.max(1, depth >> mip) : depth) * texelBytes;
+      }
+      if (allocationBytes > MAX_EXPERIMENT_BUFFER_BYTES) {
+        throw Object.assign(new Error('Texture exceeds the JS provider allocation budget'), { code: 'DOE_JS_OUT_OF_MEMORY' });
+      }
+      textures.set(texture, { ...createInfo, depth, texelBytes, handle: core.createTexture(createInfo) });
     } catch (error) { errors.capture(error); }
     return texture;
   }
@@ -67,23 +89,33 @@ export function createTextureSurface(core, errors, assertOpen) {
   function region(side, extent, upload) {
     const item = textures.get(side.texture);
     requireValue(item && (item.usage & (upload ? DST : SRC)), 'Wrong texture ownership or copy usage');
-    validateDefaults(side, { mipLevel: 0, aspect: 'all' });
+    validateDefaults(side, { aspect: 'all' });
+    const mipLevel = side.mipLevel ?? 0;
+    requireValue(integer(mipLevel, item.mipLevelCount - 1), 'Unknown texture mip level');
     const origin = side.origin ?? {};
     const [x, y, z] = Array.isArray(origin) ? [origin[0] ?? 0, origin[1] ?? 0, origin[2] ?? 0] :
       [origin.x ?? 0, origin.y ?? 0, origin.z ?? 0];
     const [width, height, depth] = dimensions(extent, [undefined, 1, 1]);
-    requireValue([x,y,width,height].every(n => integer(n)) && z === 0 && depth === 1 &&
-      x + width <= item.width && y + height <= item.height, 'Copy region exceeds texture extent');
-    return { texture: item.handle, width, height, x, y, upload };
+    requireValue([x, y, z, width, height, depth].every(n => integer(n)) &&
+      x + width <= Math.max(1, item.width >> mipLevel) && y + height <= Math.max(1, item.height >> mipLevel) &&
+      z + depth <= (item.dimension === '3d' ? Math.max(1, item.depth >> mipLevel) : item.depth),
+    'Copy region exceeds texture extent');
+    return { texture: item.handle, width, height, depth, x, y, z, mipLevel, upload, texelBytes: item.texelBytes };
   }
   function layout(copy, source, aligned) {
-    const offset = source.offset ?? 0, row = copy.width * 4;
+    const offset = source.offset ?? 0;
+    const row = copy.width * copy.texelBytes;
     const pitch = source.bytesPerRow ?? (aligned ? Math.ceil(row / 256) * 256 : row);
-    requireValue(integer(offset) && (!aligned || offset % 4 === 0), 'Invalid copy offset');
+    const rowsPerImage = source.rowsPerImage ?? copy.height;
+    requireValue(Number.isSafeInteger(offset) && offset >= 0 && (!aligned || offset % copy.texelBytes === 0), 'Invalid copy offset');
     requireValue(integer(pitch) && pitch >= row && (!aligned || pitch % 256 === 0), 'Invalid bytesPerRow');
-    requireValue(copy.height <= 1 || source.bytesPerRow !== undefined, 'Multiple rows require bytesPerRow');
-    requireValue(source.rowsPerImage === undefined || (integer(source.rowsPerImage) && source.rowsPerImage >= copy.height), 'Invalid rowsPerImage');
-    return { offset, pitch, span: copy.width && copy.height ? (copy.height - 1) * pitch + row : 0 };
+    requireValue(copy.height <= 1 && copy.depth <= 1 || source.bytesPerRow !== undefined, 'Multiple rows or images require bytesPerRow');
+    requireValue(copy.depth <= 1 || source.rowsPerImage !== undefined, 'Multiple images require rowsPerImage');
+    requireValue(integer(rowsPerImage) && rowsPerImage >= copy.height, 'Invalid rowsPerImage');
+    const span = copy.depth ? (copy.depth - 1) * rowsPerImage * pitch +
+      (copy.height ? (copy.height - 1) * pitch + row : 0) : 0;
+    requireValue(Number.isSafeInteger(span), 'Copy layout exceeds addressable range');
+    return { offset, pitch, span, rowsPerImage };
   }
   function encode(encoder, track, source, destination, extent, upload) {
     const copy = region(upload ? destination : source, extent, upload);
@@ -100,20 +132,27 @@ export function createTextureSurface(core, errors, assertOpen) {
     let staging;
     try {
       const copy = region(destination, extent, true);
-      const { offset, pitch, span } = layout(copy, dataLayout, false);
-      requireValue(offset + span <= bytes.byteLength, 'Texture upload exceeds provided bytes');
-      const aligned = Math.ceil(copy.width * 4 / 256) * 256;
-      const size = aligned * copy.height;
-      requireValue(size <= 64 * 1024 * 1024, 'Texture upload exceeds experimental allocation limit');
+      const { offset, pitch, span, rowsPerImage } = layout(copy, dataLayout, false);
+      requireValue(span <= bytes.byteLength && offset <= bytes.byteLength - span, 'Texture upload exceeds provided bytes');
+      core.assertTextureLive(copy.texture);
+      if (!copy.width || !copy.height || !copy.depth) return;
+      const row = copy.width * copy.texelBytes;
+      const aligned = core.colorTransferBytes ? row : Math.ceil(row / 256) * 256;
+      const size = aligned * copy.height * copy.depth;
+      if (size > MAX_EXPERIMENT_BUFFER_BYTES) {
+        throw Object.assign(new Error('Texture staging exceeds the JS provider allocation budget'), { code: 'DOE_JS_OUT_OF_MEMORY' });
+      }
       const packed = new Uint8Array(size);
-      for (let y = 0; y < copy.height; y++) {
-        const start = offset + y * pitch;
-        packed.set(bytes.subarray(start, start + copy.width * 4), y * aligned);
+      for (let z = 0; z < copy.depth; z++) {
+        for (let y = 0; y < copy.height; y++) {
+          const start = offset + (z * rowsPerImage + y) * pitch;
+          packed.set(bytes.subarray(start, start + row), (z * copy.height + y) * aligned);
+        }
       }
       staging = core.createBuffer(size, 4 | 8);
       errors.track(core.writeBuffer(staging, 0, packed));
       const encoder = core.createCommandEncoder();
-      encoder.textureCopy({ ...copy, buffer: staging, offset: 0, pitch: aligned, span: size });
+      encoder.textureCopy({ ...copy, buffer: staging, offset: 0, pitch: aligned, rowsPerImage: copy.height, span: size });
       errors.track(core.submit(encoder.finish()));
     } catch (error) { errors.capture(error); }
     finally { staging?.destroy(); }
