@@ -1,5 +1,6 @@
 // MSL and HLSL share scalar expression syntax. Storage and bit casts use target intrinsics.
-export const textTypes = { u32: 'uint', i32: 'int', f32: 'float', bool: 'bool', vec3u: 'uint3' };
+import { textTypes } from './wgsl-types.js';
+export { textTypes } from './wgsl-types.js';
 
 function scalarLiteral(node) {
   if (node.type === 'f32') {
@@ -43,7 +44,9 @@ export function emitStatements(body, target) {
       case 'local':
         return 'v' + node.id;
       case 'field':
-        return `(${expression(node.base)}).${node.member}`;
+        return `(${expression(node.base)}).${node.indices.map(i => 'xyzw'[i]).join('')}`;
+      case 'vector':
+        return `${textTypes[node.type]}(${node.values.map(expression).join(', ')})`;
       case 'length':
         return target.length(node.binding);
       case 'index':
@@ -104,8 +107,10 @@ export function emitStatements(body, target) {
           break;
         case 'break':
         case 'continue':
-        case 'return':
           lines.push(indent + node.kind + ';');
+          break;
+        case 'return':
+          lines.push(indent + (node.value ? target.returnValue(expression(node.value)) : 'return;'));
           break;
         case 'assign': {
           const { target: output } = node;

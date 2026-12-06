@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { compileWGSL, validateWGSL, WGSLError } from './wgsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
 import { resolveWGSL } from './wgsl-resolve.js';
+import { vectorValues } from './tests/wgsl-vector-values.js';
 import { bitwise } from './tests/wgsl-bitwise.js';
 import { integerDivision } from './tests/wgsl-integer-division.js';
 import { workgroupInputs } from './tests/wgsl-workgroup-inputs.js';
@@ -80,6 +81,7 @@ const fixtures = [
   [workgroupInputs, 'main'],
   [integerDivision, 'main'],
   [bitwise, 'main'],
+  [vectorValues, 'main'],
   [scale, 'main'],
   [indexed, 'main'],
   [signed, 'first'],
@@ -133,6 +135,16 @@ test('bitwise operators respect WGSL grouping and operand types', () => {
     '1f & 2f', '~true', '~1f'])
     assert.throws(() => check(expr), WGSLError);
   for (const expr of ['1 & (2 | 3)', '(1 ^ 2) + 3', '~3u', '~3i', 'true | (false && true)'])
+    assert.deepEqual(check(expr), ['main']);
+});
+
+test('vector constructors and swizzles reject invalid widths, types and components', () => {
+  const check = expr => validateWGSL(`@compute @workgroup_size(1) fn main() { let v = ${expr}; }`);
+  for (const expr of ['vec2u(1, 2, 3)', 'vec4f(vec2f(1))', 'vec3u(true)', 'vec2i(1u, 2i)',
+    'vec4f().xg', 'vec2u().b', 'vec3<bool>().a', 'vec2f().xxxxx', 'vec2<f16>()', '1u / vec2u(1, 0).yy.x'])
+    assert.throws(() => check(expr), WGSLError);
+  for (const expr of ['vec2u().yyyy', 'vec4f(vec3f(1f), 2f).www', 'vec4<bool>(false).rgba',
+    'vec4<i32>(vec2i(1), vec2i(2)).ab', 'vec3f(vec3f(1f))'])
     assert.deepEqual(check(expr), ['main']);
 });
 

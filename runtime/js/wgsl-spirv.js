@@ -1,5 +1,6 @@
-// SPIR-V 1.3 binary instructions for Vulkan 1.1 compute. Operand numbers are
+// SPIR-V 1.3 binary instructions for Vulkan 1.1 shader stages. Operand numbers are
 // from the Khronos SPIR-V unified grammar and GLSL.std.450 instruction set.
+import { vectorTypes } from './wgsl-types.js';
 import { resolveWGSL, entryMetadata } from './wgsl-resolve.js';
 
 const OP = Object.freeze({
@@ -30,6 +31,8 @@ const OP = Object.freeze({
   ArrayLength: 68,
   Decorate: 71,
   MemberDecorate: 72,
+  VectorShuffle: 79,
+  CompositeConstruct: 80,
   CompositeExtract: 81,
   ConvertSToF: 111,
   ConvertUToF: 112,
@@ -81,18 +84,23 @@ const OP = Object.freeze({
   Return: 253,
   Unreachable: 255,
 });
-const COMPUTE_INPUTS = Object.freeze({
+const BUILTIN_INPUTS = Object.freeze({
+  position: 15,
+  front_facing: 17,
+  vertex_index: 42,
+  instance_index: 43,
   workgroup_id: 26,
   local_invocation_id: 27,
   global_invocation_id: 28,
   local_invocation_index: 29,
 });
-const STORAGE = Object.freeze({ input: 1, local: 7, buffer: 12 });
+const STORAGE = Object.freeze({ input: 1, output: 3, local: 7, buffer: 12 });
 const DECORATION = Object.freeze({
   block: 2,
   stride: 6,
   builtin: 11,
   nonWritable: 24,
+  location: 30,
   binding: 33,
   set: 34,
   offset: 35,
@@ -125,8 +133,8 @@ function stringWords(text) {
   return words;
 }
 
-export function compileWGSLToSPIRV(source, entryPoint = 'main') {
-  const ir = resolveWGSL(source, entryPoint);
+export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute') {
+  const ir = resolveWGSL(source, entryPoint, stage);
   const preamble = [],
     decorations = [],
     types = [],
@@ -143,12 +151,19 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main') {
   }
   const glsl = id(),
     main = id();
-  const inputIds = new Map(ir.inputs.map(({ builtin }) => [builtin, id()]));
+  const key = input => input.builtin ?? `location_${input.location}`;
+  const inputIds = new Map(ir.inputs.map(input => [key(input), id()]));
+  const outputId = ir.output && id();
   instruction(preamble, 'Capability', 1); // Shader
   instruction(preamble, 'ExtInstImport', glsl, ...stringWords('GLSL.std.450'));
   instruction(preamble, 'MemoryModel', 0, 1); // Logical, GLSL450
-  instruction(preamble, 'EntryPoint', 5, main, ...stringWords('doe_main'), ...inputIds.values());
-  instruction(preamble, 'ExecutionMode', main, 17, ...ir.workgroupSize); // LocalSize
+  const executionModel = { vertex: 0, fragment: 4, compute: 5 };
+  const interfaces = [...inputIds.values()];
+  if (outputId) interfaces.push(outputId);
+  instruction(preamble, 'EntryPoint', executionModel[stage], main, ...stringWords('doe_main'), ...interfaces);
+  if (stage === 'compute') instruction(preamble, 'ExecutionMode', main, 17, ...ir.workgroupSize);
+  if (stage === 'fragment') instruction(preamble, 'ExecutionMode', main, 7); // OriginUpperLeft
+
   const scalar = {
     void: declare('TypeVoid'),
     bool: declare('TypeBool'),
@@ -156,7 +171,13 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main') {
     i32: declare('TypeInt', 32, 1),
     f32: declare('TypeFloat', 32),
   };
-  scalar.vec3u = declare('TypeVector', scalar.u32, 3);
+  function typeId(type) {
+    if (!scalar[type]) {
+      const { width, element } = vectorTypes.get(type);
+      scalar[type] = declare('TypeVector', scalar[element], width);
+    }
+    return scalar[type];
+  }
   const pointers = new Map(),
     blocks = new Map(),
     buffers = new Map(),
@@ -185,14 +206,18 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main') {
   }
   function op(name, type, ...args) {
     const result = id();
-    emit(name, scalar[type], result, ...args);
+    emit(name, typeId(type), result, ...args);
     return result;
   }
-  for (const { builtin, type } of ir.inputs) {
-    const variable = inputIds.get(builtin);
-    instruction(variables, 'Variable', pointer(STORAGE.input, scalar[type]), variable, STORAGE.input);
-    decorate('Decorate', variable, DECORATION.builtin, COMPUTE_INPUTS[builtin]);
+  function interfaceVariable(io, variable, storage, builtin) {
+    instruction(variables, 'Variable', pointer(storage, typeId(io.type)), variable, storage);
+    if (io.builtin) decorate('Decorate', variable, DECORATION.builtin, builtin);
+    else decorate('Decorate', variable, DECORATION.location, io.location);
   }
+  for (const input of ir.inputs)
+    interfaceVariable(input, inputIds.get(key(input)), STORAGE.input, BUILTIN_INPUTS[input.builtin]);
+  if (ir.output) interfaceVariable(ir.output, outputId, STORAGE.output, 0); // Position
+
   for (const b of ir.bindings) {
     if (!blocks.has(b.type)) {
       const array = declare('TypeRuntimeArray', scalar[b.type]);
@@ -292,8 +317,16 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main') {
         return constant(n.type, n.value);
       case 'builtin':
         return op('Load', n.type, inputIds.get(n.builtin));
-      case 'field':
-        return op('CompositeExtract', 'u32', expr(n.base), 'xyz'.indexOf(n.member));
+      case 'field': {
+        const base = expr(n.base);
+        return n.indices.length === 1 ? op('CompositeExtract', n.type, base, n.indices[0]) :
+          op('VectorShuffle', n.type, base, base, ...n.indices);
+      }
+      case 'vector': {
+        const parts = n.values.map(expr);
+        const components = n.splat ? Array(vectorTypes.get(n.type).width).fill(parts[0]) : parts;
+        return op('CompositeConstruct', n.type, ...components);
+      }
       case 'local':
         return op('Load', n.type, locals.get(n.id));
       case 'index':
@@ -339,7 +372,7 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main') {
         locals.set(node.variable.id, variable);
         emit(
           'Variable',
-          pointer(STORAGE.local, scalar[node.variable.type]),
+          pointer(STORAGE.local, typeId(node.variable.type)),
           variable,
           STORAGE.local,
         );
@@ -353,6 +386,7 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main') {
     for (const n of nodes) {
       if (n.kind === 'declare') emit('Store', locals.get(n.variable.id), expr(n.value));
       else if (n.kind === 'return') {
+        if (n.value) emit('Store', outputId, expr(n.value));
         emit('Return');
         return true;
       } else if (n.kind === 'break' || n.kind === 'continue') {

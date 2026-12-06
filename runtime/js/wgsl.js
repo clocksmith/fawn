@@ -1,10 +1,14 @@
-// Independent typed WGSL compute frontend and Metal lowering. No native compiler dependency.
+// Independent typed WGSL frontend and Metal lowering. No native compiler dependency.
 import { resolveWGSL, entryMetadata } from './wgsl-resolve.js';
 import { emitStatements, textTypes } from './wgsl-text.js';
-export { validateWGSL } from './wgsl-resolve.js';
+export { validateWGSL, validateWGSLEntryPoints } from './wgsl-resolve.js';
 export { WGSLError } from './wgsl-parse.js';
 
 const METAL_INPUTS = Object.freeze({
+  position: 'position',
+  front_facing: 'front_facing',
+  vertex_index: 'vertex_id',
+  instance_index: 'instance_id',
   global_invocation_id: 'thread_position_in_grid',
   local_invocation_id: 'thread_position_in_threadgroup',
   local_invocation_index: 'thread_index_in_threadgroup',
@@ -15,6 +19,7 @@ function emitMetal(ir) {
   const slots = new Map(ir.bindings.map((binding, index) => [binding, index]));
   const length = (binding) => `(doe_sizes[${slots.get(binding)}] / 4u)`;
   const { statements, helpers } = emitStatements(ir.body, {
+    returnValue: value => `return DoeOutput{${value}};`,
     length,
     load: (binding, index) => `doe_load(b${slots.get(binding)}, ${index}, ${length(binding)})`,
     store: (binding, index, value) =>
@@ -27,8 +32,23 @@ function emitMetal(ir) {
       `device ${b.access === 'read' ? 'const ' : ''}${textTypes[b.type]} *b${i} [[buffer(${i})]]`,
   );
   if (args.length) args.push('constant uint *doe_sizes [[buffer(30)]]');
-  for (const { builtin, type } of ir.inputs)
+  const definitions = [];
+  const locations = ir.inputs.filter(input => input.location !== undefined);
+  if (locations.length) {
+    definitions.push('struct DoeInputs {');
+    for (const { location, type } of locations) {
+      const attribute = ir.stage === 'vertex' ? `attribute(${location})` : `user(locn${location})`;
+      definitions.push(`  ${textTypes[type]} location_${location} [[${attribute}]];`);
+    }
+    definitions.push('};');
+    args.push('DoeInputs doe_inputs [[stage_in]]');
+  }
+  for (const { builtin, type } of ir.inputs.filter(input => input.builtin))
     args.push(`${textTypes[type]} doe_${builtin} [[${METAL_INPUTS[builtin]}]]`);
+  if (ir.output) {
+    const attribute = ir.stage === 'vertex' ? 'position' : `color(${ir.output.location})`;
+    definitions.push(`struct DoeOutput { ${textTypes[ir.output.type]} value [[${attribute}]]; };`);
+  }
   return [
     '#include <metal_stdlib>',
     'using namespace metal;',
@@ -39,15 +59,17 @@ function emitMetal(ir) {
     '  if (i < count) p[i] = v;',
     '}',
     ...helpers,
-    `kernel void doe_main(${args.join(',\n    ')}) {`,
+    ...definitions,
+    `${ir.stage === 'compute' ? 'kernel' : ir.stage} ${ir.output ? 'DoeOutput' : 'void'} doe_main(${args.join(',\n    ')}) {`,
+    ...locations.map(({ location }) => `  auto doe_location_${location} = doe_inputs.location_${location};`),
     ...statements,
     '}',
     '',
   ].join('\n');
 }
 
-export function compileWGSL(source, entryPoint = 'main') {
-  const ir = resolveWGSL(source, entryPoint);
+export function compileWGSL(source, entryPoint = 'main', stage = 'compute') {
+  const ir = resolveWGSL(source, entryPoint, stage);
   return {
     msl: emitMetal(ir),
     ...entryMetadata(ir),

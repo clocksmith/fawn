@@ -1,4 +1,5 @@
 // Resolve references and types before choosing a target or a Metal buffer index.
+import { vectorType, vectorTypes } from './wgsl-types.js';
 import { parseWGSL, WGSLError } from './wgsl-parse.js';
 
 const scalars = new Set(['u32', 'i32', 'f32']);
@@ -156,8 +157,27 @@ function resolveModule(source) {
     const used = new Set();
     let nextLocal = 0;
     const scopes = [new Map()];
-    for (const { name, builtin, type } of entry.inputs)
-      scopes[0].set(name, { kind: 'builtin', builtin, type });
+    const { stage, output } = entry;
+    const graphicsInputs = {
+      vertex: { vertex_index: 'u32', instance_index: 'u32' },
+      fragment: { position: 'vec4f', front_facing: 'bool' },
+    };
+    const isFloatIO = type => type === 'f32' || vectorTypes.get(type)?.element === 'f32';
+    for (const input of entry.inputs) {
+      if (stage !== 'compute') {
+        if (input.location !== undefined) {
+          if (!isFloatIO(input.type)) unsupported(input, 'graphics locations currently require f32 elements');
+        } else if (graphicsInputs[stage][input.builtin] !== input.type) {
+          unsupported(input, 'unsupported graphics input builtin or type');
+        }
+      }
+      const parameter = input.builtin ?? `location_${input.location}`;
+      scopes[0].set(input.name, { kind: 'builtin', builtin: parameter, type: input.type });
+    }
+    if (stage === 'vertex' && (output?.builtin !== 'position' || output.type !== 'vec4f'))
+      unsupported(entry, 'vertex output currently requires @builtin(position) vec4f');
+    if (stage === 'fragment' && output && (output.location === undefined || !isFloatIO(output.type)))
+      unsupported(output, 'fragment output currently requires an f32 color location');
     function lookup(name) {
       for (let i = scopes.length - 1; i >= 0; i--)
         if (scopes[i].has(name)) return scopes[i].get(name);
@@ -173,6 +193,31 @@ function resolveModule(source) {
       used.add(ref.binding);
       return ref.binding;
     }
+    function vector(node, type, args) {
+      const { width, element } = vectorTypes.get(type);
+      if (!args.length) args = [literal(node, element,
+        element === 'bool' ? false : element === 'f32' ? 0 : 0n)];
+      if (args.length === 1 && args[0].type === type) return args[0];
+      let components = 0;
+      const values = args.map(value => {
+        const part = vectorTypes.get(value.type);
+        if (part) {
+          if (part.element !== element) unsupported(node, 'vector element conversion is unsupported');
+          components += part.width;
+          return value;
+        }
+        components++;
+        return convert(value, element);
+      });
+      if (components !== width && components !== 1) fail(node, 'incorrect vector constructor component count');
+      const splat = components === 1;
+      const result = { kind: 'vector', type, values, splat, pos: node.pos };
+      if (values.every(value => value.kind === 'literal' || value.constantComponents)) {
+        result.constantComponents = splat ? Array(width).fill(values[0]) :
+          values.flatMap(value => value.constantComponents ?? [value]);
+      }
+      return result;
+    }
     function expr(node, depth = 0) {
       if (depth > 80) unsupported(node, 'expression exceeds supported depth');
       const sub = (n) => expr(n, depth + 1);
@@ -186,9 +231,19 @@ function resolveModule(source) {
         }
         case 'field': {
           const base = sub(node.base);
-          if (base.type !== 'vec3u' || !['x', 'y', 'z'].includes(node.member))
-            fail(node, 'expected an invocation vector component');
-          return { kind: 'field', base, member: node.member, type: 'u32', pos: node.pos };
+          const type = vectorTypes.get(base.type);
+          if (!type) fail(node, 'swizzles require a vector');
+          const alphabet = /^[xyzw]{1,4}$/.test(node.member) ? 'xyzw' :
+            /^[rgba]{1,4}$/.test(node.member) ? 'rgba' : '';
+          if (!alphabet) fail(node, 'invalid vector swizzle');
+          const indices = [...node.member].map(c => alphabet.indexOf(c));
+          if (indices.some(i => i >= type.width)) fail(node, 'swizzle exceeds vector width');
+          const resultType = indices.length === 1 ? type.element : vectorType(indices.length, type.element);
+          if (base.constantComponents) {
+            const values = indices.map(i => base.constantComponents[i]);
+            return values.length === 1 ? values[0] : vector(node, resultType, values);
+          }
+          return { kind: 'field', base, indices, type: resultType, pos: node.pos };
         }
         case 'index': {
           const binding = storage(node.base);
@@ -201,6 +256,7 @@ function resolveModule(source) {
         case 'call': {
           if (lookup(node.name) || moduleNames.has(node.name))
             unsupported(node, 'calling a user declaration is unsupported');
+          if (vectorTypes.has(node.name)) return vector(node, node.name, node.args.map(sub));
           if (node.name === 'arrayLength' && node.args.length === 1 && node.args[0].op === '&')
             return {
               kind: 'length',
@@ -275,7 +331,7 @@ function resolveModule(source) {
             fail(node, 'bitwise operator requires integers or a supported boolean overload');
           if (left.type === 'bool' && !['==', '!=', '&&', '||', '&', '|'].includes(op))
             fail(node, 'operator requires a number');
-          if (left.type === 'vec3u') unsupported(node, 'vector arithmetic is unsupported');
+          if (vectorTypes.has(left.type)) unsupported(node, 'vector arithmetic is unsupported');
           if (op === '%' && (left.type === 'f32' || left.type === 'abstract-float'))
             unsupported(node, 'floating-point remainder is unsupported');
           const type = comparisons.has(op) ? 'bool' : left.type;
@@ -309,15 +365,18 @@ function resolveModule(source) {
           if (!inLoop) fail(node, `${node.kind} requires an enclosing loop`);
           return { kind: node.kind };
         }
-        if (node.kind === 'return') return { kind: 'return' };
+        if (node.kind === 'return') {
+          if (Boolean(node.value) !== Boolean(output)) fail(node, 'return value does not match entry result');
+          return node.value ? { kind: 'return', value: convert(expr(node.value), output.type) } :
+            { kind: 'return' };
+        }
         if (node.kind === 'local') {
           const scope = scopes.at(-1);
           if (scope.has(node.name)) fail(node, 'duplicate local declaration');
           let value = node.value && expr(node.value);
           const type = node.annotation ?? defaultType(value.type);
-          if (type === 'vec3u' && !value)
-            unsupported(node, 'uninitialized vector variable is unsupported');
           if (value) value = convert(value, type);
+          else if (vectorTypes.has(type)) value = vector(node, type, []);
           else value = literal(node, type, type === 'bool' ? false : type === 'f32' ? 0 : 0n);
           const variable = { kind: 'local', id: nextLocal++, type, mutable: node.mutable };
           scope.set(node.name, variable);
@@ -336,24 +395,35 @@ function resolveModule(source) {
       return result;
     }
     const body = block(entry.body, false);
+    function returns(statements) {
+      return statements.some(s => s.kind === 'return' ||
+        (s.kind === 'if' && s.no && returns(s.yes) && returns(s.no)));
+    }
+    if (output && !returns(body)) fail(entry, 'all paths in a value-returning entry must return');
+    if (stage !== 'compute' && used.size) unsupported(entry, 'graphics resource bindings are unsupported');
     const bindings = [...used].sort((a, b) => a.group - b.group || a.binding - b.binding);
     if (bindings.length > 30) unsupported(entry, 'Metal metadata requires a free buffer slot');
-    resolved.push({ name: entry.name, workgroupSize: entry.size, inputs: entry.inputs, bindings, body });
+    resolved.push({ name: entry.name, stage, output, workgroupSize: entry.size, inputs: entry.inputs, bindings, body });
   }
   return resolved;
 }
 
-export function validateWGSL(source) {
-  return resolveModule(source).map((entry) => entry.name);
+/** Validate all stages and expose the entries available for pipeline selection. */
+export function validateWGSLEntryPoints(source) {
+  return resolveModule(source).map(({ name, stage }) => ({ name, stage }));
 }
 
-export function resolveWGSL(source, entryName) {
+export function validateWGSL(source) {
+  return validateWGSLEntryPoints(source).map(entry => entry.name);
+}
+
+export function resolveWGSL(source, entryName, stage = 'compute') {
   const selected = resolveModule(source).find((entry) => entry.name === entryName);
-  if (!selected) {
+  if (!selected || selected.stage !== stage) {
     throw new WGSLError(
       source,
       0,
-      `compute entry point '${entryName}' does not exist`,
+      `${stage} entry point '${entryName}' does not exist`,
       'DOE_JS_WGSL_INVALID',
     );
   }
@@ -363,7 +433,13 @@ export function resolveWGSL(source, entryName) {
 export function entryMetadata(ir) {
   return {
     entryPoint: 'doe_main',
-    workgroupSize: ir.workgroupSize,
+    ...(ir.stage === 'compute' ? { workgroupSize: ir.workgroupSize } : {
+      stage: ir.stage,
+      inputs: ir.inputs.map(({ type, builtin, location }) =>
+        builtin === undefined ? { location, type } : { builtin, type }),
+      output: ir.output && { type: ir.output.type, ...(ir.output.builtin === undefined ?
+        { location: ir.output.location } : { builtin: ir.output.builtin }) },
+    }),
     bindings: ir.bindings.map(({ group, binding, access, type }, index) => ({
       group,
       binding,
