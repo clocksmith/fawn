@@ -683,7 +683,8 @@ export function makeVulkanGraphics(context) {
         if (indexed && !(context.checkedIndexBounds.get(buffer) <= index.count && offset === 0)) {
           invalid(path, 'indexed indirect arguments must be GPU-checked for the bound index range');
         }
-        vk.draw_indirect(command, buffer.buffer, BigInt(offset), indexed ? 1 : 0);
+        if (indexed && vk.draw_indexed_indirect_robust) vk.draw_indexed_indirect_robust(command, buffer.buffer, BigInt(offset));
+        else vk.draw_indirect(command, buffer.buffer, BigInt(offset), indexed ? 1 : 0);
         break;
       }
       default:

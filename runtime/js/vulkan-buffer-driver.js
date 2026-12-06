@@ -1,3 +1,4 @@
+import { FEATURE } from './vulkan-formats.js';
 import { makeIndirectDrawValidator } from './vulkan-indirect.js';
 import { makeVulkanTextures, textureSignatures } from './vulkan-textures.js';
 import { makeVulkanComputeDriver, vulkanComputeSignatures } from './vulkan-compute-driver.js';
@@ -171,7 +172,8 @@ export function openVulkanBufferDriver(transport, adapterType) {
     const adapter = chooseAdapter(vk, ptr, instance, adapterType);
     const memoryFlags = new Uint32Array(32);
     const memoryCount = vk.memory_types(adapter.gpu, ptr(memoryFlags));
-    device = make('device', adapter.gpu, adapter.family);
+    const robustIndex = Boolean(vk.device_robust && (adapter.features & FEATURE.robustBufferAccess2));
+    device = make(robustIndex ? 'device_robust' : 'device', adapter.gpu, adapter.family);
     const queueOut = new BigUint64Array(1);
     vk.queue(device, adapter.family, ptr(queueOut));
     const queue = queueOut[0];
@@ -295,7 +297,7 @@ export function openVulkanBufferDriver(transport, adapterType) {
       const object = create(...args);
       return lifetime.own(object, () => destroy(object));
     };
-    return Object.freeze({ supportsIndexedIndirect: Boolean(transport.supportsIndexedIndirect), name: 'vulkan', info: adapter.info, supportsRenderPass, allocate, release: lifetime.retire,
+    return Object.freeze({ supportsIndexedIndirect: Boolean(transport.supportsIndexedIndirect || robustIndex), name: 'vulkan', info: adapter.info, supportsRenderPass, allocate, release: lifetime.retire,
       close, submitCommands, diagnostics: () => ({ nativeSubmissions, retained: owned.size }), ...compute,
       createTexture: own(textures.createTexture, textures.releaseTexture), releaseTexture: lifetime.retire,
       colorTransferBytes(format) {

@@ -13,6 +13,7 @@ uint32_t doe_vk_queue_family_stride(void);
 uint32_t doe_vk_queue_family_flags(const VkQueueFamilyProperties *families, uint32_t index);
 uint32_t doe_vk_memory_types(VkPhysicalDevice gpu, uint32_t *flags);
 VkResult doe_vk_device(VkPhysicalDevice gpu, uint32_t family, VkDevice *out);
+VkResult doe_vk_device_robust(VkPhysicalDevice gpu, uint32_t family, VkDevice *out);
 void doe_vk_destroy_device(VkDevice device);
 void doe_vk_queue(VkDevice device, uint32_t family, VkQueue *out);
 VkResult doe_vk_buffer(VkDevice device, VkDeviceSize size, uint32_t usage, VkBuffer *out);

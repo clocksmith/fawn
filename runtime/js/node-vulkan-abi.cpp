@@ -20,7 +20,7 @@ constexpr uint64_t MaxBuffer = 64 * 1024 * 1024;
 // Bits reported by doe_vk_features, in its declaration order.
 constexpr uint32_t DOE_FEATURE_ROBUST = 1, DOE_FEATURE_INDEPENDENT_BLEND = 2, DOE_FEATURE_CUBE_ARRAY = 4,
                    DOE_FEATURE_DEPTH_CLAMP = 16, DOE_FEATURE_DEPTH_BIAS_CLAMP = 32, DOE_FEATURE_FIRST_INSTANCE = 128,
-                   DOE_FEATURE_ANISOTROPY = 256, DOE_FEATURE_VERTEX_STORES = 1024;
+                   DOE_FEATURE_ANISOTROPY = 256, DOE_FEATURE_VERTEX_STORES = 1024, DOE_FEATURE_ROBUST2 = 4096;
 enum Kind {
     Instance,
     Gpu,
@@ -203,7 +203,7 @@ enum Op {
     queue_family_stride,
     queue_family_flags,
     memory_types,
-    device,
+    device, device_robust,
     destroy_device,
     queue,
     buffer,
@@ -249,7 +249,7 @@ enum Op {
     texture_image, destroy_image, image_requirements, image_allocate, free_image_memory, bind_image, texture_view,
     destroy_view, texture_sampler, destroy_sampler, subresource_barrier, clear_image, copy_buffer_image,
     graphics_pass, destroy_render_pass, framebuffer_views, destroy_framebuffer, begin_pass, end_render,
-    graphics_pipeline, vertex_buffer, index_buffer, draw, draw_indexed, draw_indirect, viewport, scissor,
+    graphics_pipeline, vertex_buffer, index_buffer, draw, draw_indexed, draw_indirect, draw_indexed_indirect_robust, viewport, scissor,
     blend_constants, stencil_reference,
     close_transport
 };
@@ -391,6 +391,7 @@ const Method methods[] = {METHOD(instance, 1, adapter),
                           METHOD(queue_family_flags, 2, adapter),
                           METHOD(memory_types, 2, adapter),
                           METHOD(device, 3, adapter),
+                          METHOD(device_robust, 3, adapter),
                           METHOD(destroy_device, 1, release),
                           METHOD(queue, 3, adapter),
                           METHOD(buffer, 4, mapped_buffer),
@@ -459,6 +460,7 @@ const Method methods[] = {METHOD(instance, 1, adapter),
                           METHOD(draw, 5, render),
                           METHOD(draw_indexed, 6, render),
                           METHOD(draw_indirect, 4, render),
+                          METHOD(draw_indexed_indirect_robust, 3, render),
                           METHOD(viewport, 2, render),
                           METHOD(scissor, 2, render),
                           METHOD(blend_constants, 2, render),

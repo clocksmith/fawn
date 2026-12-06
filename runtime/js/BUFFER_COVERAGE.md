@@ -104,6 +104,15 @@ memory-type choice, ordering, resource lifetime and fence polling use the
 same JavaScript driver as Bun. The addon checks typed-array lengths, handle
 ownership and mapped ranges. Readback copies into ordinary JS storage.
 
+The public JavaScript render pass accepts GPU-produced indirect draw buffers. A compute
+pass checks the first instance and the bound vertex, instance, or index ranges before
+the driver reads the argument block. The Node addon enables indexed indirect draws on
+devices offering `VK_EXT_robustness2` with `robustBufferAccess2`. It checks the device
+feature again at the native entry point. Node on Mesa llvmpipe and Bun on SwiftShader
+each matched a 1,024-byte pixel and padding oracle with `webgpu-render.js --indexed-indirect`.
+On SwiftShader without robustness2, the Node control uses `--expect-no-indexed-indirect`
+to check the rejection and still exercises ordinary indirect draws.
+
 With the macOS Vulkan SDK and the headers matching the Node executable,
 build the addon alongside the existing C shim from the Fawn root.
 

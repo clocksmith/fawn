@@ -80,6 +80,6 @@ export function imageUsage(usage, aspects) {
 export const FEATURE = Object.freeze({ robustBufferAccess: 1, independentBlend: 2, imageCubeArray: 4,
   sampleRateShading: 8, depthClamp: 16, depthBiasClamp: 32, fullDrawIndexUint32: 64,
   drawIndirectFirstInstance: 128, samplerAnisotropy: 256, fragmentStores: 512, vertexStores: 1024,
-  storageImageExtendedFormats: 2048 });
+  storageImageExtendedFormats: 2048, robustBufferAccess2: 4096 });
 export const FORMAT_FEATURE = Object.freeze({ sampled: 1, storage: 2, color: 0x80, blend: 0x100, depthStencil: 0x200,
   linear: 0x1000 });
