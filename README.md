@@ -1,16 +1,17 @@
 # Fawn
 
-**[canvascontext.com](https://canvascontext.com/)**: here is some WebGPU graphics and
-compute that most browsers can already run. We aim to run it better.
+Fawn is an experimental Chromium browser for demanding WebGPU work. Its goal is
+to help the apps you already use do more on the same hardware and make GPU
+failures easier to investigate.
 
-Fawn is the whole project and the brand of its Chromium fork. **Doe** is the WebGPU
-runtime and WGSL compiler that power Fawn; it is also usable on its own from Node,
-Bun, Deno and native code. **Gammatron** is the companion workspace service,
-including workflow reuse and repair. It
-runs above stock Chrome/Chromium by default and can use an explicitly selected
-Fawn build. Fawn is an experimental browser for
-work that benefits from browser-level control of WebGPU. DoeLab tests
-improvements, and DoeProof records execution and qualification evidence.
+**Doe** is Fawn's WebGPU runtime and WGSL compiler. It also runs independently
+in Node, Bun, Deno and native applications. DoeLab tests improvements, and
+DoeProof records execution and qualification evidence. Explore the graphics
+and compute demos at [canvascontext.com](https://canvascontext.com/).
+
+**Gammatron** is the companion workspace service for workflow reuse, repair
+and recovery. It runs on stock Chromium by default and can use a selected Fawn
+build. Restoring a live GPU-heavy tab remains an [exploratory goal](GOALS.md#desired-outcomes).
 
 The canonical repository for Fawn and Doe is
 **[clocksmith/fawn](https://github.com/clocksmith/fawn)**. Doe is a component here,
