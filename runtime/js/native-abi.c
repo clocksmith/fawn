@@ -331,6 +331,69 @@ static abi_future *find_future(uint64_t id)
     return NULL;
 }
 
+/* Diagnostic records hold six little-endian u32 fields followed by UTF-8 text.
+ * The callback borrows the decoded records and strings for its invocation. */
+static bool decode_compilation_info(const unsigned char *data, size_t size, WGPUCompilationInfo *info)
+{
+    size_t pos = 0, count = 0;
+    while (pos < size) {
+        uint32_t length;
+        if (size - pos < 24) return false;
+        memcpy(&length, data + pos + 20, 4);
+        if (length > size - pos - 24) return false;
+        pos += 24 + (size_t)length;
+        count++;
+    }
+    if (!count) return true;
+    WGPUCompilationMessage *messages = calloc(count, sizeof(*messages));
+    if (!messages) return false;
+    pos = 0;
+    for (size_t i = 0; i < count; ++i) {
+        uint32_t fields[6];
+        memcpy(fields, data + pos, sizeof(fields));
+        messages[i] = (WGPUCompilationMessage){
+            .type = (WGPUCompilationMessageType)fields[0], .lineNum = fields[1],
+            .linePos = fields[2], .offset = fields[3], .length = fields[4],
+            .message = {(const char *)data + pos + 24, fields[5]},
+        };
+        pos += 24 + (size_t)fields[5];
+    }
+    info->messageCount = count;
+    info->messages = messages;
+    return true;
+}
+
+static void deliver_compilation_info(abi_future *f)
+{
+    WGPUCompilationInfo info = WGPU_COMPILATION_INFO_INIT;
+    WGPUCompilationInfoRequestStatus status = (WGPUCompilationInfoRequestStatus)f->status;
+    unsigned char *data = NULL;
+    if (f->result_id) {
+        uint32_t id = f->result_id;
+        abi_reply header = rpc_call("diagnostics", id, 0, 0, 0, 0, NULL, 0);
+        size_t size = header.value;
+        free(header.bytes);
+        if (header.ok && size) data = malloc(size);
+        bool ok = data != NULL;
+        for (size_t pos = 0; ok && pos < size;) {
+            size_t length = size - pos < ABI_MAX_PAYLOAD ? size - pos : ABI_MAX_PAYLOAD;
+            abi_reply chunk = rpc_call("diagnostics", id, 0, pos, length, 0, NULL, 0);
+            ok = chunk.ok && chunk.value == size && chunk.length == length;
+            if (ok) memcpy(data + pos, chunk.bytes, length);
+            free(chunk.bytes);
+            pos += length;
+        }
+        if (!ok || !decode_compilation_info(data, size, &info))
+            status = WGPUCompilationInfoRequestStatus_CallbackCancelled;
+        rpc_simple("release", id, 0, 0, 0, 0);
+    }
+    if (f->cb.compilation_info.callback)
+        f->cb.compilation_info.callback(status, status == WGPUCompilationInfoRequestStatus_Success ? &info : NULL,
+                                        f->cb.compilation_info.userdata1, f->cb.compilation_info.userdata2);
+    free((void *)info.messages);
+    free(data);
+}
+
 static void fire_future(abi_future *f)
 {
     if (!f || !f->completed || f->invoked)
@@ -377,13 +440,9 @@ static void fire_future(abi_future *f)
                                     f->cb.pipeline.userdata2);
         break;
     }
-    case FUTURE_COMPILATION_INFO: {
-        WGPUCompilationInfo info = WGPU_COMPILATION_INFO_INIT;
-        if (f->cb.compilation_info.callback)
-            f->cb.compilation_info.callback((WGPUCompilationInfoRequestStatus)f->status, &info,
-                                            f->cb.compilation_info.userdata1, f->cb.compilation_info.userdata2);
+    case FUTURE_COMPILATION_INFO:
+        deliver_compilation_info(f);
         break;
-    }
     default:
         break;
     }
