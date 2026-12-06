@@ -58,10 +58,9 @@ for exact operating system, architecture and backend coverage.
 ## Quick start
 
 ```js
-import { gpu, requestAdapter } from "doe-gpu/native";
+import { gpu, requestDevice } from "doe-gpu";
 
-const adapter = await requestAdapter();
-const device = await adapter.requestDevice();
+const device = await requestDevice();
 try {
   const output = await gpu.bind(device).compute({
     code: `@group(0) @binding(0) var<storage, read> input: array<f32>;

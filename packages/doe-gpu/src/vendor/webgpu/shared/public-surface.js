@@ -37,6 +37,12 @@ async function requestAdapterFromCreate(create, adapterOptions = undefined, crea
 async function requestDeviceFromRequestAdapter(requestAdapter, options = {}) {
   const createArgs = options?.createArgs ?? null;
   const adapter = await requestAdapter(options?.adapterOptions, createArgs);
+  if (!adapter) {
+    const detail = options?.adapterOptions?.forceFallbackAdapter
+      ? 'No fallback adapter is available. Omit forceFallbackAdapter to request the default adapter.'
+      : 'No GPU adapter matches the request. Check GPU access and the requested adapter options.';
+    throw new Error(`doe-gpu: ${detail}`);
+  }
   return adapter.requestDevice(options?.deviceDescriptor);
 }
 

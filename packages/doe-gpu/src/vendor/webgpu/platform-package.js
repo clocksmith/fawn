@@ -124,11 +124,22 @@ function libraryFlavor(libraryPath) {
   return 'unknown';
 }
 
+function platformInstallHint(platform = process.platform, arch = process.arch) {
+  const manifest = readFileSync(resolve(PACKAGE_ROOT, 'package.json'), 'utf8');
+  const { optionalDependencies } = JSON.parse(manifest);
+  const name = platformPackageNames(platform, arch).find(candidate => optionalDependencies[candidate]);
+  if (!name) return `This release has no optional native package for ${platformTag(platform, arch)}.`;
+  return `For ${platformTag(platform, arch)}, run \`npm install ${name}@${optionalDependencies[name]}\` and restart the process.`;
+}
+
 function formatUnavailableLibraryMessage(missingOverride) {
   if (missingOverride) {
     return `doe-gpu: the selected provider ${missingOverride} does not exist (DOE_WEBGPU_LIB/DOE_LIB); an explicit override never falls back to another library.`;
   }
-  return 'doe-gpu: libwebgpu_doe not found. Install the matching doe-gpu optional platform package, or build the C provider with `python3 runtime/c/tools/build-native-package.py --ref HEAD --build <build> --destination <stage>` and set DOE_C_STAGE, or set DOE_WEBGPU_LIB.';
+  const hint = isInstalledPackageRoot()
+    ? platformInstallHint()
+    : 'Set DOE_WEBGPU_LIB to the built provider library or DOE_C_STAGE to its C package stage.';
+  return `doe-gpu: libwebgpu_doe not found. ${hint}`;
 }
 
 function darwinLibraryFilename(manifest, arch) {
@@ -233,6 +244,7 @@ export {
   formatUnavailableLibraryMessage,
   libraryFlavor,
   platformPackageNames,
+  platformInstallHint,
   WORKSPACE_ROOT,
   libraryBasenamesForPlatform,
   cLibraryBasenamesForPlatform,

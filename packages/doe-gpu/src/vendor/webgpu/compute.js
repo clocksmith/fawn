@@ -1,5 +1,6 @@
 import * as full from './index.js';
 import { createDoeNamespace } from '../doe-namespace.js';
+import { requestDeviceFromRequestAdapter } from './shared/public-surface.js';
 import { hideInternalFields } from './shared/resource-lifecycle.js';
 
 function unwrap(value) {
@@ -942,8 +943,7 @@ export async function requestAdapter(adapterOptions = undefined, createArgs = nu
  * - See `doe.requestDevice(...)` for the bound Doe API entrypoint over this same device.
  */
 export async function requestDevice(options = {}) {
-  const adapter = await requestAdapter(options?.adapterOptions, options?.createArgs ?? null);
-  return adapter.requestDevice(options?.deviceDescriptor);
+  return requestDeviceFromRequestAdapter(requestAdapter, options);
 }
 
 /**

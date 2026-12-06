@@ -6,7 +6,8 @@
 // fallback, and the forced request returns it with a working device.
 
 import assert from 'node:assert/strict';
-import { setupGlobals } from '../../src/index.js';
+import { requestDevice, setupGlobals } from '../../src/index.js';
+import { requestDevice as requestComputeDevice } from '../../src/compute.js';
 import { isSkippableNativeAvailabilityError } from './native-device-test-helper.js';
 
 let adapter;
@@ -21,7 +22,13 @@ try {
   throw error;
 }
 const forced = await navigator.gpu.requestAdapter({ forceFallbackAdapter: true });
-if (forced) assert.equal(forced.info.isFallbackAdapter, true, 'a forced request returns only a fallback adapter');
+if (forced) {
+  assert.equal(forced.info.isFallbackAdapter, true, 'a forced request returns only a fallback adapter');
+} else {
+  for (const request of [requestDevice, requestComputeDevice]) {
+    await assert.rejects(request({ adapterOptions: { forceFallbackAdapter: true } }), /No fallback adapter.*Omit forceFallbackAdapter/);
+  }
+}
 const cpuOnly = /lvp_icd/.test(process.env.VK_ICD_FILENAMES ?? '');
 if (cpuOnly) {
   assert.ok(adapter, 'lavapipe is the default adapter on a CPU-only Vulkan host');
