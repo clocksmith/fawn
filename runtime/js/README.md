@@ -54,7 +54,7 @@ the package's [JavaScript style guide](../../packages/doe-gpu/STYLE.md).
   buffer frames and checked all 1,536 bytes. The compute job uses a pinned
   DXC DLL and matched [eight compute oracles on WARP](https://github.com/clocksmith/fawn/actions/runs/47695672268/job/146227954919). Physical D3D12
   qualification remains open.
-* **CTS.** Node and Bun each passed 557 cases across 27 complete release-pinned
+* **CTS.** Node and Bun each passed 617 cases across 31 complete release-pinned
   suite files on SwiftShader. The earlier 681-file Bun sweep found 23 files where
   every case passed at that revision. [Gate and reproduction](BUFFER_COVERAGE.md#release-pinned-buffer-cts).
 * **Hosts.** Node, Bun and Deno ran the same four compute shaders and read back

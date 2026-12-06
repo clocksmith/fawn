@@ -263,8 +263,9 @@ The [release CTS revision](https://github.com/gpuweb/cts/tree/09fdb847d90d0b5bfe
 supplies an independent oracle. The runner checks the upstream source tree,
 runs twenty-seven complete suite files in separate processes and fails on any failure,
 warning, skip or empty result. A Vulkan software adapter on macOS passed all
-557 cases on each host, covering adapter selection and identity, buffers, queues,
-samplers, error scopes, basic command buffers and dynamic render state.
+617 cases on each host, covering adapter selection and identity, buffers, queues,
+samplers, error scopes, basic command buffers, dynamic render state and WGSL
+override specialization in compute and render pipelines.
 
 ```sh
 node runtime/js/tests/run-cts.mjs /absolute/release-cts bun software

@@ -19,9 +19,10 @@ Node, Bun and Deno also executed five single-color `rgba8unorm` Vulkan render pa
 
 The Windows software gate ran the six-frame D3D12 buffer workload and four DXC-finalized compute kernels on WARP. Ubuntu's Mesa lavapipe gate ran buffer ordering, texture transfers, compute kernels and the policy fixture. An installed Electron 43.4.0 main process on Linux ran three completed compute submissions and verified 87 words. [Windows WARP gate](https://github.com/clocksmith/fawn/actions/runs/47608487632/job/145952515255) · [Linux lavapipe gate](https://github.com/clocksmith/fawn/actions/runs/47608487632/job/145952515429) · [Electron main gate](https://github.com/clocksmith/fawn/actions/runs/47608487632/job/145952515445)
 
-The expanded focused gate passed all 557 cases on each of Node and Bun across
-27 release-pinned suite files on SwiftShader. The four added suites account for
-62 cases. Their observation records both adapter identities and ABI hashes.
+The focused gate passed all 617 cases on each of Node and Bun across 31
+release-pinned suite files on SwiftShader. The four WGSL override suites add
+60 cases, including compute and render readback. The observation records both
+adapter identities and ABI hashes.
 
 Four additional validation suites previously produced 53 passes and 46 failures on Bun with macOS SwiftShader. These cover texture destruction, destroyed buffers in queued commands, error scopes and command debug markers. The observation records the passed and failed counts per query. [Diagnostic results](observations.json)
 
