@@ -16,6 +16,7 @@ const OP = Object.freeze({
   TypeInt: 21,
   TypeFloat: 22,
   TypeVector: 23,
+  TypeArray: 28,
   TypeRuntimeArray: 29,
   TypeStruct: 30,
   TypePointer: 32,
@@ -35,6 +36,8 @@ const OP = Object.freeze({
   VectorShuffle: 79,
   CompositeConstruct: 80,
   CompositeExtract: 81,
+  ConvertFToU: 109,
+  ConvertFToS: 110,
   ConvertSToF: 111,
   ConvertUToF: 112,
   Bitcast: 124,
@@ -134,8 +137,8 @@ function stringWords(text) {
   return words;
 }
 
-export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute') {
-  const ir = resolveWGSL(source, entryPoint, stage);
+export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute', overrides) {
+  const ir = resolveWGSL(source, entryPoint, stage, overrides);
   const preamble = [],
     decorations = [],
     types = [],
@@ -222,19 +225,21 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
   ir.outputs.forEach((output, i) => interfaceVariable(output, outputIds[i], STORAGE.output, 0)); // Position
 
   for (const b of ir.bindings) {
-    if (!blocks.has(b.type)) {
-      const array = declare('TypeRuntimeArray', scalar[b.type]);
+    const key = b.type + '/' + (b.elementCount ?? '');
+    if (!blocks.has(key)) {
+      const array = b.elementCount === undefined ? declare('TypeRuntimeArray', scalar[b.type]) :
+        declare('TypeArray', scalar[b.type], constant('u32', BigInt(b.elementCount)));
       decorate('Decorate', array, DECORATION.stride, 4);
       const block = declare('TypeStruct', array);
       decorate('Decorate', block, DECORATION.block);
       decorate('MemberDecorate', block, 0, DECORATION.offset, 0);
-      blocks.set(b.type, block);
+      blocks.set(key, block);
     }
     const variable = id();
     instruction(
       variables,
       'Variable',
-      pointer(STORAGE.buffer, blocks.get(b.type)),
+      pointer(STORAGE.buffer, blocks.get(key)),
       variable,
       STORAGE.buffer,
     );
@@ -244,6 +249,7 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
     buffers.set(b, variable);
   }
   function length(binding) {
+    if (binding.elementCount !== undefined) return constant('u32', BigInt(binding.elementCount));
     return op('ArrayLength', 'u32', buffers.get(binding), 0);
   }
   let currentLabel;
@@ -350,6 +356,16 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
       case 'cast': {
         const v = expr(n.value);
         if (n.type === n.value.type) return v;
+        if (n.type === 'bool') return op(n.value.type === 'f32' ? 'FUnordNotEqual' : 'INotEqual',
+          'bool', v, constant(n.value.type, n.value.type === 'f32' ? 0 : 0n));
+        if (n.value.type === 'bool') return op('Select', n.type, v,
+          constant(n.type, n.type === 'f32' ? 1 : 1n), constant(n.type, n.type === 'f32' ? 0 : 0n));
+        if (n.value.type === 'f32') {
+          const unsigned = n.type === 'u32';
+          const clamped = op('ExtInst', 'f32', glsl, 43, v, constant('f32', unsigned ? 0 : -2147483648),
+            constant('f32', unsigned ? 4294967040 : 2147483520)); // GLSL FClamp
+          return op(unsigned ? 'ConvertFToU' : 'ConvertFToS', n.type, clamped);
+        }
         return op(
           n.type === 'f32' ? (n.value.type === 'u32' ? 'ConvertUToF' : 'ConvertSToF') : 'Bitcast',
           n.type,
@@ -391,7 +407,8 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
   }
   function statements(nodes, loop) {
     for (const n of nodes) {
-      if (n.kind === 'declare') emit('Store', locals.get(n.variable.id), expr(n.value));
+      if (n.kind === 'phony') expr(n.value);
+      else if (n.kind === 'declare') emit('Store', locals.get(n.variable.id), expr(n.value));
       else if (n.kind === 'return') {
         if (n.value) {
           const value = expr(n.value);

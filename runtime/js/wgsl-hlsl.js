@@ -13,8 +13,8 @@ const HLSL_INPUTS = Object.freeze({
   workgroup_id: 'SV_GroupID',
 });
 
-export function compileWGSLToHLSL(source, entryPoint = 'main', stage = 'compute') {
-  const ir = resolveWGSL(source, entryPoint, stage);
+export function compileWGSLToHLSL(source, entryPoint = 'main', stage = 'compute', constants) {
+  const ir = resolveWGSL(source, entryPoint, stage, constants);
   const metadata = entryMetadata(ir);
   const slots = new Map(ir.bindings.map((binding, index) => [binding, index]));
   const declarations = [];
@@ -28,7 +28,8 @@ export function compileWGSLToHLSL(source, entryPoint = 'main', stage = 'compute'
       `uint doe_length_${index}() {`,
       '  uint count, stride;',
       `  b${index}.GetDimensions(count, stride);`,
-      '  return count;',
+      ir.bindings[index].elementCount === undefined ? '  return count;' :
+        `  return min(count, ${ir.bindings[index].elementCount}u);`,
       '}',
       `${element} doe_load_${index}(uint i) {`,
       `  if (i < doe_length_${index}()) return b${index}[i];`,

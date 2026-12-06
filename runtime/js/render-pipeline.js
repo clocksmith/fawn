@@ -1,3 +1,4 @@
+import { convertPipelineStage } from './pipeline-stage.js';
 // Public WGSL render pipelines and pass state for the single RGBA8 attachment frontend.
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
 import { renderStateMethods } from './render-state.js';
@@ -24,8 +25,8 @@ export function createRenderPipelines(core, errors, assertOpen, shaderEntry, exp
   const pipelines = new WeakMap();
 
   function compileStage(descriptor, stage) {
-    const { code, entryPoint } = shaderEntry(descriptor, stage);
-    return compileWGSLToSPIRV(code, entryPoint, stage);
+    const { code, entryPoint, constants } = shaderEntry(descriptor, stage);
+    return compileWGSLToSPIRV(code, entryPoint, stage, constants);
   }
 
   function build(descriptor) {
@@ -88,9 +89,9 @@ export function createRenderPipelines(core, errors, assertOpen, shaderEntry, exp
     if (!descriptor?.vertex?.module || descriptor.layout === undefined) {
       throw new TypeError('renderPipeline requires a layout and a vertex module');
     }
-    const vertex = { ...descriptor.vertex, buffers: Array.from(descriptor.vertex.buffers ?? [],
+    const vertex = { ...convertPipelineStage(descriptor.vertex), buffers: Array.from(descriptor.vertex.buffers ?? [],
       buffer => buffer && { ...buffer, attributes: [...buffer.attributes] }) };
-    const fragment = descriptor.fragment && { ...descriptor.fragment, targets: [...descriptor.fragment.targets] };
+    const fragment = descriptor.fragment && { ...convertPipelineStage(descriptor.fragment), targets: [...descriptor.fragment.targets] };
     if (fragment && !fragment.module) throw new TypeError('renderPipeline.fragment.module is required');
     return { ...descriptor, label: String(descriptor.label ?? ''), vertex, fragment };
   }

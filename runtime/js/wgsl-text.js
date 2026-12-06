@@ -69,6 +69,10 @@ export function emitStatements(body, target) {
         return `${node.name}(${node.args.map(expression).join(', ')})`;
       case 'cast': {
         const value = expression(node.value);
+        if (node.value.type === 'f32' && (node.type === 'u32' || node.type === 'i32')) {
+          const [low, high] = node.type === 'u32' ? ['0.0f', '4294967040.0f'] : ['-2147483648.0f', '2147483520.0f'];
+          return `${textTypes[node.type]}(clamp(${value}, ${low}, ${high}))`;
+        }
         if (node.type === 'i32' && node.value.type === 'u32') return target.asInt(value);
         if (node.type === 'u32' && node.value.type === 'i32') return target.asUint(value);
         return `${textTypes[node.type]}(${value})`;
@@ -99,6 +103,9 @@ export function emitStatements(body, target) {
     const lines = [];
     for (const node of statements) {
       switch (node.kind) {
+        case 'phony':
+          lines.push(`${indent}(void)(${expression(node.value)});`);
+          break;
         case 'declare': {
           const variable = node.variable;
           const qualifier = variable.mutable ? '' : 'const ';

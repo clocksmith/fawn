@@ -9,8 +9,8 @@ import { openTransport } from '../node-vulkan.js';
 import { openVulkanBufferDriver } from '../vulkan-buffer-driver.js';
 import { compileWGSLToHLSL } from '../wgsl-hlsl.js';
 
-function compileShader(source, entry) {
-  const shader = compileWGSLToHLSL(source, entry);
+function compileShader(source, entry, stage, constants) {
+  const shader = compileWGSLToHLSL(source, entry, stage, constants);
   const dir = mkdtempSync(join(tmpdir(), 'doe-hlsl-control-'));
   try {
     const input = join(dir, 'kernel.hlsl');

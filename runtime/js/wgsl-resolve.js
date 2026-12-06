@@ -10,7 +10,7 @@ const abstract = (type) => type === 'abstract-int' || type === 'abstract-float';
 const defaultType = (type) =>
   type === 'abstract-int' ? 'i32' : type === 'abstract-float' ? 'f32' : type;
 
-function resolveModule(source) {
+function resolveModule(source, selection) {
   const module = parseWGSL(source);
   const fail = (node, message) => {
     throw new WGSLError(source, node.pos, message, 'DOE_JS_WGSL_INVALID');
@@ -28,7 +28,14 @@ function resolveModule(source) {
   }
   const resources = new Map();
   const slots = new Set();
-  for (const declaration of [...module.structures, ...module.bindings, ...module.entries]) {
+  const globals = new Map(module.declarations.map(decl => [decl.name, decl]));
+  const overrides = new Map();
+  for (const decl of module.declarations.filter(d => d.overridable)) {
+    const key = decl.id === undefined ? decl.name : String(decl.id);
+    if (overrides.has(key)) fail(decl, 'duplicate pipeline override identifier');
+    overrides.set(key, decl);
+  }
+  for (const declaration of [...module.structures, ...module.bindings, ...module.entries, ...module.declarations]) {
     if (moduleNames.has(declaration.name)) fail(declaration, 'duplicate module declaration');
     moduleNames.add(declaration.name);
   }
@@ -40,7 +47,8 @@ function resolveModule(source) {
     const structure = structures.get(b.structure);
     if (b.structure !== null && !structure) fail(b, 'unknown storage structure');
     if (structure?.fields) unsupported(b, 'fixed-size storage structures are unsupported');
-    resources.set(b.name, { ...b, type: structure?.type ?? b.type, member: structure?.member });
+    resources.set(b.name, { ...b, type: structure?.type ?? b.type, member: structure?.member,
+      countExpression: structure?.countExpression ?? b.countExpression });
   }
 
   function literal(node, type, raw) {
@@ -161,7 +169,39 @@ function resolveModule(source) {
   }
 
   const resolved = [];
-  for (const entry of module.entries) {
+  const declarationTypes = new Map();
+  const specializedValues = new Map();
+  const moduleScope = { stage: 'compute', inputs: [], size: [], body: [], pos: 0 };
+  function resolveEntry(entry, specialize) {
+    const referenced = new Set();
+    const cached = new Map();
+    const resolving = new Set();
+    let attributeScope = false;
+    const inGlobal = () => attributeScope || resolving.size !== 0;
+    function globalValue(decl) {
+      if (decl.overridable) referenced.add(decl);
+      if (cached.has(decl)) return cached.get(decl);
+      if (resolving.has(decl)) fail(decl, 'cyclic module declaration');
+      if (resolving.size > 80) unsupported(decl, 'module constant dependency depth exceeds supported limit');
+      resolving.add(decl);
+      let value;
+      if (specialize && specializedValues.has(decl)) value = specializedValues.get(decl);
+      // Evaluate defaults in module scope even when a local shadows their dependencies.
+      else if (decl.value) value = expr(decl.value);
+      const type = decl.annotation ?? (decl.overridable ? defaultType(value.type) : value.type);
+      if (decl.overridable && !scalars.has(type) && type !== 'bool')
+        fail(decl, 'pipeline overrides require a concrete scalar type');
+      if (value) value = convert(value, type);
+      if (!specialize) {
+        declarationTypes.set(decl, type);
+        if (decl.overridable) value = { kind: 'override', type, pos: decl.pos };
+        else if (value.kind !== 'literal' && !value.constantComponents)
+          fail(decl, 'const initializer must be a constant expression');
+      } else if (!value) fail(decl, `missing pipeline constant '${decl.id ?? decl.name}'`);
+      resolving.delete(decl);
+      cached.set(decl, value);
+      return value;
+    }
     const used = new Set();
     let nextLocal = 0;
     const scopes = [new Map()];
@@ -169,8 +209,10 @@ function resolveModule(source) {
     const io = resolveInterface(entry, structures, fail, unsupported);
     for (const [name, parameter] of io.parameters) scopes[0].set(name, parameter);
     function lookup(name) {
+      if (inGlobal()) return globals.has(name) ? globalValue(globals.get(name)) : undefined;
       for (let i = scopes.length - 1; i >= 0; i--)
         if (scopes[i].has(name)) return scopes[i].get(name);
+      if (globals.has(name)) return globalValue(globals.get(name));
       const binding = resources.get(name);
       return binding && { kind: 'storage', binding };
     }
@@ -259,6 +301,9 @@ function resolveModule(source) {
           if (abstract(index.type)) index = convert(index, 'i32');
           if (!['u32', 'i32'].includes(index.type))
             fail(node, 'storage subscript must be an integer');
+          if (binding.elementCount !== undefined && index.kind === 'literal' &&
+              (index.value < 0n || index.value >= BigInt(binding.elementCount)))
+            fail(node, 'constant subscript outside the declared array');
           return { kind: 'index', binding, index, type: binding.type, pos: node.pos };
         }
         case 'call': {
@@ -267,13 +312,11 @@ function resolveModule(source) {
           if (lookup(node.name) || moduleNames.has(node.name))
             unsupported(node, 'calling a user declaration is unsupported');
           if (vectorTypes.has(node.name)) return vector(node, node.name, node.args.map(sub));
-          if (node.name === 'arrayLength' && node.args.length === 1 && node.args[0].op === '&')
-            return {
-              kind: 'length',
-              binding: storage(node.args[0].value),
-              type: 'u32',
-              pos: node.pos,
-            };
+          if (node.name === 'arrayLength' && node.args.length === 1 && node.args[0].op === '&') {
+            const binding = storage(node.args[0].value);
+            if (binding.elementCount !== undefined) fail(node, 'arrayLength requires a runtime-sized array');
+            return { kind: 'length', binding, type: 'u32', pos: node.pos };
+          }
           if ((node.name === 'min' || node.name === 'max') && node.args.length === 2) {
             const [a, b] = align(...node.args.map(sub));
             const type = defaultType(a.type);
@@ -290,22 +333,27 @@ function resolveModule(source) {
               pos: node.pos,
             };
           }
-          if (scalars.has(node.name) && node.args.length === 1) {
+          if ((scalars.has(node.name) || node.name === 'bool') && node.args.length === 1) {
+            const type = node.name;
             const value = sub(node.args[0]);
-            if (abstract(value.type)) return convert(value, node.name);
-            if (value.type === node.name) return value;
-            if (!scalars.has(value.type)) fail(node, 'numeric conversion requires a scalar');
-            if (value.type === 'f32' && node.name !== 'f32')
-              unsupported(node, 'float-to-integer conversion is unsupported');
+            if (value.type === type) return value;
+            if (!scalars.has(value.type) && !abstract(value.type) && value.type !== 'bool')
+              fail(node, 'scalar conversion requires a scalar operand');
             if (value.kind === 'literal') {
-              if (node.name === 'f32') return literal(node, 'f32', Number(value.value));
-              const converted =
-                node.name === 'i32'
-                  ? BigInt.asIntN(32, value.value)
-                  : BigInt.asUintN(32, value.value);
-              return literal(node, node.name, converted);
+              if (type === 'bool') return literal(node, type, Boolean(value.value));
+              if (type === 'f32') return literal(node, type, Number(value.value));
+              if (value.type === 'f32' || value.type === 'abstract-float') {
+                // Clamp to an integer representable in both the source and destination.
+                const low = type === 'u32' ? 0 : -2147483648;
+                const high = value.type === 'f32' ? (type === 'u32' ? 4294967040 : 2147483520) :
+                  (type === 'u32' ? 4294967295 : 2147483647);
+                return literal(node, type, BigInt(Math.trunc(Math.min(high, Math.max(low, value.value)))));
+              }
+              if (abstract(value.type)) return convert(value, type);
+              const bits = BigInt(value.value);
+              return literal(node, type, type === 'i32' ? BigInt.asIntN(32, bits) : BigInt.asUintN(32, bits));
             }
-            return { kind: 'cast', value, type: node.name, pos: node.pos };
+            return { kind: 'cast', value, type, pos: node.pos };
           }
           unsupported(node, `unsupported function or constructor '${node.name}'`);
           break;
@@ -359,6 +407,10 @@ function resolveModule(source) {
     function block(statements, nested, inLoop = false) {
       if (nested) scopes.push(new Map());
       const result = statements.map((node) => {
+        if (node.kind === 'phony') {
+          const value = expr(node.value);
+          return { kind: 'phony', value: convert(value, defaultType(value.type)) };
+        }
         if (node.kind === 'if') {
           const condition = convert(expr(node.condition), 'bool');
           return {
@@ -408,6 +460,39 @@ function resolveModule(source) {
       if (nested) scopes.pop();
       return result;
     }
+    if (entry === moduleScope) {
+      for (const decl of globals.values()) globalValue(decl);
+      attributeScope = true;
+      for (const declaration of [...structures.values(), ...resources.values()]) {
+        if (!declaration.countExpression) continue;
+        const count = expr(declaration.countExpression);
+        if (count.kind !== 'literal' || !integers.has(count.type) || count.value < 1n || count.value > 0xffffffffn)
+          fail(count, 'storage array size must be a positive constant integer in range');
+        declaration.elementCount = Number(count.value);
+      }
+      return;
+    }
+    let workgroupSize;
+    if (entry.stage === 'compute') {
+      attributeScope = true;
+      const dimensions = entry.size.map(node => expr(node));
+      attributeScope = false;
+      if (dimensions.some(n => !integers.has(n.type))) fail(entry, 'workgroup size requires integers');
+      const concreteTypes = new Set(dimensions.map(n => n.type).filter(t => !abstract(t)));
+      if (concreteTypes.size > 1) fail(entry, 'workgroup size component types disagree');
+      workgroupSize = dimensions.map(n => {
+        if (n.kind !== 'literal') {
+          if (specialize) fail(n, 'workgroup size must specialize to an integer');
+          return 1;
+        }
+        const size = Number(n.value);
+        if (size < 1 || size > 256) fail(n, 'workgroup size exceeds supported limits');
+        return size;
+      });
+      while (workgroupSize.length < 3) workgroupSize.push(1);
+      if (workgroupSize[2] > 64 || workgroupSize.reduce((a, b) => a * b, 1) > 256)
+        fail(entry, 'workgroup size exceeds supported limits');
+    }
     const body = block(entry.body, false);
     function returns(statements) {
       return statements.some(s => s.kind === 'return' ||
@@ -417,9 +502,26 @@ function resolveModule(source) {
     if (stage !== 'compute' && used.size) unsupported(entry, 'graphics resource bindings are unsupported');
     const bindings = [...used].sort((a, b) => a.group - b.group || a.binding - b.binding);
     if (bindings.length > 30) unsupported(entry, 'Metal metadata requires a free buffer slot');
-    resolved.push({ name: entry.name, stage, output, valueTypes, outputs: io.outputs, resultType: io.resultType, resultStructure: io.resultStructure, workgroupSize: entry.size, inputs: io.inputs, bindings, body });
+    return { name: entry.name, stage, output, referenced, valueTypes, outputs: io.outputs, resultType: io.resultType, resultStructure: io.resultStructure, workgroupSize, inputs: io.inputs, bindings, body };
   }
-  return resolved;
+  resolveEntry(moduleScope, false);
+  for (const entry of module.entries) resolved.push(resolveEntry(entry, false));
+  if (!selection) return resolved;
+  const selected = module.entries.find(e => e.name === selection.entryName && e.stage === selection.stage);
+  if (!selected) fail(moduleScope, `${selection.stage} entry point '${selection.entryName}' does not exist`);
+  for (const [key, number] of Object.entries(selection.constants ?? {})) {
+    const decl = overrides.get(key);
+    if (!decl) fail(selected, `unknown pipeline constant '${key}'`);
+    const type = declarationTypes.get(decl);
+    if (!Number.isFinite(number)) fail(decl, 'pipeline constants must be finite');
+    const value = type === 'bool' ? Boolean(number) : type === 'f32' ? Math.fround(number) : BigInt(Math.trunc(number));
+    specializedValues.set(decl, literal(decl, type, value));
+  }
+  const validated = resolved.find(entry => entry.name === selected.name);
+  for (const decl of validated.referenced) {
+    if (!decl.value && !specializedValues.has(decl)) fail(decl, `missing pipeline constant '${decl.id ?? decl.name}'`);
+  }
+  return validated.referenced.size ? resolveEntry(selected, true) : validated;
 }
 
 /** Validate all stages and expose the entries available for pipeline selection. */
@@ -431,17 +533,8 @@ export function validateWGSL(source) {
   return validateWGSLEntryPoints(source).map(entry => entry.name);
 }
 
-export function resolveWGSL(source, entryName, stage = 'compute') {
-  const selected = resolveModule(source).find((entry) => entry.name === entryName);
-  if (!selected || selected.stage !== stage) {
-    throw new WGSLError(
-      source,
-      0,
-      `${stage} entry point '${entryName}' does not exist`,
-      'DOE_JS_WGSL_INVALID',
-    );
-  }
-  return selected;
+export function resolveWGSL(source, entryName, stage = 'compute', constants) {
+  return resolveModule(source, { entryName, stage, constants });
 }
 
 export function entryMetadata(ir) {
@@ -454,10 +547,11 @@ export function entryMetadata(ir) {
       output: ir.resultStructure ? { structure: ir.resultStructure, fields: ir.outputs.map(publicIO) } :
         ir.output && publicIO(ir.output),
     }),
-    bindings: ir.bindings.map(({ group, binding, access, type }, index) => ({
+    bindings: ir.bindings.map(({ group, binding, access, type, elementCount }, index) => ({
       group,
       binding,
       index,
+      ...(elementCount !== undefined && { minBindingSize: elementCount * 4 }),
       access,
       type,
     })),

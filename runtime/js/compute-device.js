@@ -1,3 +1,4 @@
+import { convertPipelineStage } from './pipeline-stage.js';
 import { createComputeLayouts } from './compute-layouts.js';
 import { createDebugGroups } from './debug-groups.js';
 // WebGPU compute methods for the independent storage-buffer frontend.
@@ -91,11 +92,10 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
     const module = modules.get(descriptor?.module);
     if (!module) invalid('pipeline.' + stage + '.module', 'expected a shader on this device');
     if (module.message) invalid('pipeline.' + stage + '.module', module.message.message);
-    if (Object.keys(descriptor.constants ?? {}).length) invalid('pipeline.' + stage + '.constants', 'overrides are unsupported');
     const entries = module.entries.filter(entry => entry.stage === stage);
     const entryPoint = descriptor.entryPoint ?? (entries.length === 1 ? entries[0].name : undefined);
     if (!entries.some(entry => entry.name === entryPoint)) invalid('pipeline.' + stage + '.entryPoint', 'select one entry of the requested stage');
-    return { code: module.code, entryPoint };
+    return { code: module.code, entryPoint, constants: descriptor.constants };
   }
 
   const render = core.createRenderPipeline && createRenderPipelines(core, errors, assertOpen, shaderEntry, explicit, layouts, groups, invalid,
@@ -103,15 +103,16 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
 
   function buildProgram({ layout, compute }) {
     if (layout !== 'auto' && !explicit.slots(layout)) invalid('pipeline.layout', 'invalid pipeline layout');
-    const { code, entryPoint } = shaderEntry(compute, 'compute');
+    const { code, entryPoint, constants } = shaderEntry(compute, 'compute');
     return core.createComputeProgram(code, entryPoint, layout === 'auto' ? undefined :
-      bindings => explicit.validateShader(layout, bindings));
+      bindings => explicit.validateShader(layout, bindings), constants);
   }
 
   function createComputePipeline(descriptor) {
     assertOpen();
     const label = String(descriptor.label ?? '');
-    try { return pipelineObject(label, buildProgram(descriptor), descriptor.layout); }
+    const converted = { ...descriptor, compute: convertPipelineStage(descriptor.compute) };
+    try { return pipelineObject(label, buildProgram(converted), descriptor.layout); }
     catch (error) {
       if (validationFailure(error)) errors.validation(error.message);
       else errors.capture(error);
@@ -122,7 +123,8 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
   async function createComputePipelineAsync(descriptor) {
     assertOpen();
     const label = String(descriptor.label ?? '');
-    try { return pipelineObject(label, buildProgram(descriptor), descriptor.layout); }
+    const converted = { ...descriptor, compute: convertPipelineStage(descriptor.compute) };
+    try { return pipelineObject(label, buildProgram(converted), descriptor.layout); }
     catch (error) {
       // The async pipeline API reports its own failures via the returned promise.
       throw new GPUPipelineError(error.message, validationFailure(error) ? 'validation' : 'internal');
