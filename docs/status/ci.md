@@ -1,9 +1,10 @@
 # CI status
 
-Ordinary push and pull-request CI runs one Linux C compiler shared-library
-build and native-consumer smoke, alongside the separate incremental publication
-hygiene guard. [The CI contract](../process.md#continuous-integration) owns exact
-commands, checked assertions, and exclusions. Zig, Lean, JavaScript package,
+On pushes to main and on pull requests, the [Linux CI job](../../.github/workflows/ci.yml)
+checks Fawn and Doe workspace independence, builds the C compiler shared library,
+and exercises it through a native consumer. The separate publication hygiene
+guard checks newly introduced files and paths. [The CI contract](../process.md#continuous-integration)
+documents the compiler assertions and manual checks. Zig, Lean, JavaScript package,
 Windows package and upstream quirk-mining checks are explicitly manual, as are
 hardware, browser and release qualification workflows.
 
