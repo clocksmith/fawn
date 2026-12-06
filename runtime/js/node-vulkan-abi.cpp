@@ -4,6 +4,7 @@
 #include <uv.h>
 #include "vulkan-abi.h"
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -16,6 +17,10 @@
 namespace {
 using Id = uint64_t;
 constexpr uint64_t MaxBuffer = 64 * 1024 * 1024;
+// Bits reported by doe_vk_features, in its declaration order.
+constexpr uint32_t DOE_FEATURE_ROBUST = 1, DOE_FEATURE_INDEPENDENT_BLEND = 2, DOE_FEATURE_CUBE_ARRAY = 4,
+                   DOE_FEATURE_DEPTH_CLAMP = 16, DOE_FEATURE_DEPTH_BIAS_CLAMP = 32, DOE_FEATURE_FIRST_INSTANCE = 128,
+                   DOE_FEATURE_ANISOTROPY = 256, DOE_FEATURE_VERTEX_STORES = 1024;
 enum Kind {
     Instance,
     Gpu,
@@ -50,11 +55,23 @@ struct Entry {
     Id imageOwner = 0;
     std::vector<Id> initializeImages;
     VkImageUsageFlags imageUsage = 0;
+    // Images: format and subresource extents. Buffers: usage flags. Pipelines: bind point.
+    uint32_t format = 0, mips = 0, layers = 0, depth = 0, samples = 0, imageType = 0, imageFlags = 0;
+    uint32_t usage = 0, point = 0;
+    std::vector<uint32_t> types;       // set layout descriptor types, parallel to bindings
+    std::vector<uint32_t> range;       // view type, format, aspect, base mip, mips, base layer, layers
+    std::vector<uint32_t> attachments; // render pass attachment words; graphics pipeline vertex slots
+    std::vector<uint32_t> signature;   // render pass / pipeline compatibility; command's open pass
+    std::unordered_map<uint32_t, std::array<uint64_t, 3>> dynamic; // set: offset, size, buffer size
+    std::unordered_map<uint32_t, Id> vertex;                       // command: bound vertex buffers
+    Id index = 0;
+    uint64_t indexCount = 0;
 };
 struct Context {
     std::unordered_map<Id, Entry> objects;
     Id device = 0;
     VkQueueFlags queueFlags = 0;
+    uint32_t features = 0;
     bool closed = false;
     unsigned owners = 2; // JS wrapper and the asynchronous environment cleanup hook.
     bool retiring = false;
@@ -87,6 +104,13 @@ struct Call {
                     n <= UINT32_MAX && std::floor(n) == n,
                 "expected uint32");
         return static_cast<uint32_t>(n);
+    }
+    int32_t sword(size_t i) {
+        double n;
+        require(napi_get_value_double(env, args[i], &n) == napi_ok && std::isfinite(n) && n >= INT32_MIN &&
+                    n <= INT32_MAX && std::floor(n) == n,
+                "expected int32");
+        return static_cast<int32_t>(n);
     }
     uint64_t big(size_t i) {
         uint64_t out;
@@ -127,8 +151,12 @@ struct Call {
     template <class T> Id save(T value, Kind kind, Id parent, uint64_t size = 0) {
         require(value != nullptr, "Vulkan returned a null handle");
         Id id = next_id.fetch_add(1);
-        context.objects.emplace(
-            id, Entry{kind, reinterpret_cast<uintptr_t>(value), parent, size, 0, 0, {}, {}, {}, {}, 0, 0, 0, {}});
+        Entry entry{};
+        entry.kind = kind;
+        entry.value = reinterpret_cast<uintptr_t>(value);
+        entry.parent = parent;
+        entry.size = size;
+        context.objects.emplace(id, std::move(entry));
         return id;
     }
     template <class T, class F>
@@ -209,15 +237,20 @@ enum Op {
     descriptor_pool,
     destroy_descriptor_pool,
     sets,
-    storage,
+    write_buffer,
+    write_image,
     bind_pipeline,
     bind_sets,
     dispatch,
     zero_mapping,
     read_mapping,
     write_mapping,
-    image, destroy_image, image_requirements, image_allocate, free_image_memory, bind_image, image_view, destroy_view, sampler, destroy_sampler, image_barrier, clear_color, buffer_to_image, image_to_buffer,
-    render_image, render_pass, destroy_render_pass, framebuffer, destroy_framebuffer, begin_render, end_render,
+    features, format_features,
+    texture_image, destroy_image, image_requirements, image_allocate, free_image_memory, bind_image, texture_view,
+    destroy_view, texture_sampler, destroy_sampler, subresource_barrier, clear_image, copy_buffer_image,
+    graphics_pass, destroy_render_pass, framebuffer_views, destroy_framebuffer, begin_pass, end_render,
+    graphics_pipeline, vertex_buffer, index_buffer, draw, draw_indexed, draw_indirect, viewport, scissor,
+    blend_constants, stencil_reference,
     close_transport
 };
 
@@ -237,11 +270,19 @@ napi_value release_operation(Call &c, Op op) {
     case destroy_shader:
     case destroy_set_layout:
     case destroy_pipeline_layout:
-    case destroy_pipeline: {
+    case destroy_pipeline:
+    case destroy_render_pass:
+    case destroy_framebuffer: {
         auto d = DEVICE;
         Id id = c.big(1);
         c.idle(id);
         switch (op) {
+        case destroy_render_pass:
+            doe_vk_destroy_render_pass(d, c.native<VkRenderPass>(id, RenderPass));
+            break;
+        case destroy_framebuffer:
+            doe_vk_destroy_framebuffer(d, c.native<VkFramebuffer>(id, Framebuffer));
+            break;
         case destroy_buffer:
             doe_vk_destroy_buffer(d, c.native<VkBuffer>(id, Buffer));
             break;
@@ -380,37 +421,48 @@ const Method methods[] = {METHOD(instance, 1, adapter),
                           METHOD(destroy_pipeline_layout, 2, release),
                           METHOD(compute_pipeline, 5, compute),
                           METHOD(destroy_pipeline, 2, release),
-                          METHOD(descriptor_pool, 4, compute),
+                          METHOD(descriptor_pool, 5, compute),
                           METHOD(destroy_descriptor_pool, 2, release),
                           METHOD(sets, 5, compute),
-                          METHOD(storage, 5, compute),
-                          METHOD(bind_pipeline, 2, compute),
-                          METHOD(bind_sets, 4, compute),
+                          METHOD(write_buffer, 7, compute),
+                          METHOD(write_image, 6, compute),
+                          METHOD(bind_pipeline, 3, compute),
+                          METHOD(bind_sets, 8, compute),
                           METHOD(dispatch, 4, compute),
                           METHOD(zero_mapping, 2, mapped_buffer),
                           METHOD(read_mapping, 3, mapped_buffer),
                           METHOD(write_mapping, 3, mapped_buffer),
-                          METHOD(render_image, 5, texture),
-                          METHOD(render_pass, 5, render),
-                          METHOD(destroy_render_pass, 2, render),
-                          METHOD(framebuffer, 6, render),
-                          METHOD(destroy_framebuffer, 2, render),
-                          METHOD(begin_render, 6, render),
-                          METHOD(end_render, 1, render),
-                          METHOD(image, 4, texture),
+                          METHOD(features, 1, adapter),
+                          METHOD(format_features, 2, adapter),
+                          METHOD(texture_image, 3, texture),
                           METHOD(destroy_image, 2, texture),
                           METHOD(image_requirements, 4, texture),
                           METHOD(image_allocate, 5, texture),
                           METHOD(free_image_memory, 2, texture),
                           METHOD(bind_image, 3, texture),
-                          METHOD(image_view, 3, texture),
+                          METHOD(texture_view, 4, texture),
                           METHOD(destroy_view, 2, texture),
-                          METHOD(sampler, 2, texture),
+                          METHOD(texture_sampler, 4, texture),
                           METHOD(destroy_sampler, 2, texture),
-                          METHOD(image_barrier, 8, texture),
-                          METHOD(clear_color, 2, texture),
-                          METHOD(buffer_to_image, 9, texture),
-                          METHOD(image_to_buffer, 9, texture),
+                          METHOD(subresource_barrier, 3, texture),
+                          METHOD(clear_image, 3, texture),
+                          METHOD(copy_buffer_image, 5, texture),
+                          METHOD(graphics_pass, 6, render),
+                          METHOD(destroy_render_pass, 2, release),
+                          METHOD(framebuffer_views, 7, render),
+                          METHOD(destroy_framebuffer, 2, release),
+                          METHOD(begin_pass, 7, render),
+                          METHOD(end_render, 1, render),
+                          METHOD(graphics_pipeline, 8, render),
+                          METHOD(vertex_buffer, 4, render),
+                          METHOD(index_buffer, 4, render),
+                          METHOD(draw, 5, render),
+                          METHOD(draw_indexed, 6, render),
+                          METHOD(draw_indirect, 4, render),
+                          METHOD(viewport, 2, render),
+                          METHOD(scissor, 2, render),
+                          METHOD(blend_constants, 2, render),
+                          METHOD(stencil_reference, 2, render),
                           METHOD(close_transport, 0, release)};
 
 napi_type_tag transport_tag{0x4caf878892d74a00, 0xb5bf663dea11ab04};

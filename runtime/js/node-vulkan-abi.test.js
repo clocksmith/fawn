@@ -15,7 +15,7 @@ run('Node Vulkan enforces adapter selection and owns its transport handles', asy
   const instance = new BigUint64Array(1);
   assert.equal(first.instance(instance), 0);
   assert.throws(() => second.destroy_instance(instance[0]), /invalid or released/);
-  assert.throws(() => first.properties(instance[0], new Uint32Array(15), new Uint8Array(256)), /invalid or released/);
+  assert.throws(() => first.properties(instance[0], new Uint32Array(24), new Uint8Array(256)), /invalid or released/);
   assert.throws(() => first.physical_devices(instance[0], new Uint32Array(), null), /type or length/);
   assert.throws(() => first.physical_devices(instance[0], new Uint32Array(new SharedArrayBuffer(4)), null), /shared/);
 
@@ -23,7 +23,7 @@ run('Node Vulkan enforces adapter selection and owns its transport handles', asy
   assert.equal(first.physical_devices(instance[0], count, null), 0);
   const adapters = new BigUint64Array(count[0]);
   assert.equal(first.physical_devices(instance[0], count, adapters), 0);
-  const properties = new Uint32Array(15), name = new Uint8Array(256);
+  const properties = new Uint32Array(24), name = new Uint8Array(256);
   let cpuDevice;
   for (const gpu of adapters) {
     first.properties(gpu, properties, name);
@@ -56,11 +56,41 @@ run('Node Vulkan enforces adapter selection and owns its transport handles', asy
   first.unmap(device[0], memory[0]);
   assert.throws(() => first.read_mapping(mapping[0], 0, 4), /invalid or released/);
   if (first.queue_family_flags(queueProps, family) & 1) {
-    const pass = new BigUint64Array(1), framebuffer = new BigUint64Array(1);
-    assert.throws(() => first.render_pass(device[0], 9, 0, 1, pass), /unsupported color render pass/);
-    assert.equal(first.render_pass(device[0], 1, 0, 1, pass), 0);
-    assert.throws(() => first.framebuffer(device[0], pass[0], buffer[0], 1, 1, framebuffer), /invalid or released/);
+    const pass = new BigUint64Array(1), framebuffer = new BigUint64Array(1), rgba = Uint32Array.of(37, 1, 1, 0, 2, 1);
+    const unused = 0xffffffff;
+    assert.throws(() => first.graphics_pass(device[0], Uint32Array.of(37, 1, 9, 0, 2, 1), 1, Uint32Array.of(0, unused, unused), 1, pass),
+      /invalid render pass attachment/);
+    assert.throws(() => first.graphics_pass(device[0], rgba, 1, Uint32Array.of(unused, unused, 0), 1, pass), /aspect does not match/);
+    assert.throws(() => first.graphics_pass(device[0], Uint32Array.of(37, 4, 1, 0, 2, 1, 37, 1, 2, 0, 2, 1), 2,
+      Uint32Array.of(1, 0, unused), 1, pass), /invalid resolve attachment/);
+    assert.equal(first.graphics_pass(device[0], rgba, 1, Uint32Array.of(0, unused, unused), 1, pass), 0);
+    assert.throws(() => first.framebuffer_views(device[0], pass[0], BigUint64Array.of(buffer[0]), 1, 1, 1, framebuffer), /invalid or released/);
+    assert.throws(() => first.framebuffer_views(device[0], pass[0], new BigUint64Array(2), 2, 1, 1, framebuffer), /view count differs/);
     assert.throws(() => first.destroy_framebuffer(device[0], pass[0]), /invalid or released/);
+    const image = new BigUint64Array(1);
+    // Depth formats cannot carry storage usage, and multisampled images must be attachments.
+    assert.throws(() => first.texture_image(device[0], Uint32Array.of(1, 126, 4, 4, 1, 1, 1, 3 | 8, 0), image), /invalid or unsupported image/);
+    assert.throws(() => first.texture_image(device[0], Uint32Array.of(1, 37, 4, 4, 1, 1, 4, 3 | 4, 0), image), /invalid or unsupported image/);
+    assert.throws(() => first.texture_image(device[0], Uint32Array.of(1, 37, 4, 4, 1, 4, 1, 3, 0), image), /invalid or unsupported image/);
+    assert.equal(first.texture_image(device[0], Uint32Array.of(1, 37, 4, 4, 2, 3, 1, 3 | 16, 0), image), 0);
+    const view = new BigUint64Array(1);
+    assert.throws(() => first.texture_view(device[0], image[0], Uint32Array.of(1, 37, 1, 0, 1, 0, 1), view), /invalid image view/);
+    first.destroy_image(device[0], image[0]);
+    // Draw-state commands need an open render pass with a bound graphics pipeline.
+    const queue = new BigUint64Array(1), pool = new BigUint64Array(1), command = new BigUint64Array(1);
+    first.queue(device[0], family, queue);
+    assert.equal(first.pool(device[0], family, pool), 0);
+    assert.equal(first.command(device[0], pool[0], command), 0);
+    assert.equal(first.begin(command[0]), 0);
+    assert.throws(() => first.draw(command[0], 3, 1, 0, 0), /open render pass/);
+    assert.throws(() => first.vertex_buffer(command[0], 0, buffer[0], 0n), /open render pass/);
+    assert.throws(() => first.draw_indexed(command[0], 3, 1, 0, -1.5, 0), /open render pass|int32/);
+    const layout = new BigUint64Array(1);
+    assert.throws(() => first.set_layout(device[0], Uint32Array.of(0, 4, 0x10), 1, layout), /invalid descriptor binding/);
+    assert.equal(first.set_layout(device[0], Uint32Array.of(0, 6, 0x10), 1, layout), 0);
+    first.free_command(device[0], pool[0], command[0]);
+    first.destroy_pool(device[0], pool[0]);
+    first.destroy_set_layout(device[0], layout[0]);
     first.destroy_render_pass(device[0], pass[0]);
     assert.throws(() => first.destroy_render_pass(device[0], pass[0]), /invalid or released/);
   }

@@ -1,5 +1,6 @@
 import { makeVulkanTextures, textureSignatures } from './vulkan-textures.js';
 import { makeVulkanComputeDriver, vulkanComputeSignatures } from './vulkan-compute-driver.js';
+import { graphicsSignatures, makeVulkanGraphics } from './vulkan-graphics.js';
 
 const handle = 'u64', out = 'ptr', word = 'u32', result = 'i32', none = 'void';
 export const vulkanSignatures = {
@@ -17,7 +18,7 @@ export const vulkanSignatures = {
   begin: [[handle], result], copy: [[handle, handle, handle, 'u64', 'u64', 'u64'], none],
   barrier: [[handle, word, word, word, word], none], end: [[handle], result], fence: [[handle, out], result],
   destroy_fence: [[handle, handle], none], submit: [[handle, handle, handle], result], status: [[handle, handle], result],
-  ...vulkanComputeSignatures, ...textureSignatures,
+  ...vulkanComputeSignatures, ...textureSignatures, ...graphicsSignatures,
 };
 
 const VK_SUCCESS = 0, VK_NOT_READY = 1, VK_INCOMPLETE = 5;
@@ -36,6 +37,12 @@ function vulkanBufferUsage(usage) {
 }
 const TRANSFER_STAGE = 0x1000, HOST_STAGE = 0x4000, COMPUTE_STAGE = 0x800;
 const TRANSFER_READ = 0x800, TRANSFER_WRITE = 0x1000, HOST_READ = 0x2000, SHADER_READ = 0x20, SHADER_WRITE = 0x40;
+const UNIFORM_READ = 0x8;
+// Draw-indirect, vertex input, vertex/fragment shader, early/late fragment tests and color output.
+const GRAPHICS_STAGES = 0x2 | 0x4 | 0x8 | 0x80 | 0x100 | 0x200 | 0x400;
+const GRAPHICS_WRITES = 0x100 | 0x400; // color and depth-stencil attachment writes
+const GRAPHICS_READS = 0x1 | 0x2 | 0x4 | 0x80 | 0x200; // indirect, index, vertex, color and depth-stencil reads
+const PROPERTY_WORDS = 24;
 
 function check(status, operation) {
   if (status === VK_SUCCESS) return;
@@ -58,7 +65,7 @@ function chooseAdapter(vk, ptr, instance, kind) {
   }
   const available = [];
   for (const gpu of devices.subarray(0, count[0])) {
-    const prop = new Uint32Array(15), name = new Uint8Array(256);
+    const prop = new Uint32Array(PROPERTY_WORDS), name = new Uint8Array(256);
     vk.properties(gpu, ptr(prop), ptr(name));
     const adapterName = new TextDecoder().decode(name.subarray(0, name.indexOf(0)));
     available.push(adapterName);
@@ -78,8 +85,10 @@ function chooseAdapter(vk, ptr, instance, kind) {
     const family = graphicsFamily >= 0 ? graphicsFamily : flags.findIndex(value => value & QUEUE_COMPUTE);
     if (family < 0) continue;
     const limits = { threads: prop.slice(5, 8), groups: prop.slice(8, 11), invocations: prop[11],
-      bindings: prop[12], range: prop[13], sets: prop[14] };
-    return { gpu, family, limits, graphics: family === graphicsFamily, info: Object.freeze({ backend: 'vulkan', adapterType: kind,
+      bindings: prop[12], range: prop[13], sets: prop[14], uniformRange: prop[17], colorAttachments: prop[21],
+      vertexBindings: prop[22] };
+    const features = vk.features(gpu);
+    return { gpu, family, limits, features, graphics: family === graphicsFamily, info: Object.freeze({ backend: 'vulkan', adapterType: kind,
       adapterName, deviceType, vendorId, deviceId, apiVersion, driverVersion, queueFamily: family }) };
   }
   const error = new Error(`No eligible ${kind} Vulkan 1.1 compute adapter. Enumerated: ${available.join(', ')}`);
@@ -110,14 +119,49 @@ export function openVulkanBufferDriver(transport, adapterType) {
     if (!output[0]) throw new Error(`Vulkan ${name} returned a null handle`);
     return output[0];
   }
-  let instance, device, pool, closed = false;
+  let instance, device, pool, closing;
+  // Driver objects in creation order. Each is destroyed once no submission or holder retains it.
+  const owned = new Map(), holds = new Map(), pending = new Set(), inflight = new Set();
+  const lifetime = {
+    own(object, destroy) { owned.set(object, destroy); return object; },
+    acquire(object) { holds.set(object, (holds.get(object) ?? 0) + 1); },
+    releaseHold(object) {
+      const count = holds.get(object) - 1;
+      if (count > 0) { holds.set(object, count); return; }
+      holds.delete(object);
+      if (pending.delete(object)) lifetime.retire(object);
+    },
+    retire(object) {
+      if (holds.has(object)) { pending.add(object); return; }
+      const destroy = owned.get(object);
+      if (!owned.delete(object)) return;
+      destroy();
+    },
+  };
+  function destroyAll() {
+    // Dependents are created after their dependencies, so reverse creation order is safe.
+    const objects = [...owned].reverse();
+    owned.clear();
+    pending.clear();
+    holds.clear();
+    let failure;
+    for (const [, destroy] of objects) {
+      try { destroy(); } catch (error) { failure ??= error; }
+    }
+    if (failure) throw failure;
+  }
   function close() {
-    if (closed) return;
-    closed = true;
-    if (pool) vk.destroy_pool(device, pool);
-    if (device) vk.destroy_device(device);
-    if (instance) vk.destroy_instance(instance);
-    transport.close();
+    if (closing) return closing;
+    const finish = () => {
+      try { if (device) destroyAll(); } finally {
+        if (pool) vk.destroy_pool(device, pool);
+        if (device) vk.destroy_device(device);
+        if (instance) vk.destroy_instance(instance);
+        transport.close();
+      }
+    };
+    closing = inflight.size ? Promise.allSettled([...inflight]).then(finish) : (finish(), Promise.resolve());
+    return closing;
   }
   try {
     if (!['software', 'hardware'].includes(adapterType)) throw new TypeError('Choose adapterType software or hardware');
@@ -132,13 +176,13 @@ export function openVulkanBufferDriver(transport, adapterType) {
     if (!queue) throw new Error('Vulkan device returned no queue');
     pool = make('pool', device, adapter.family);
 
-    function release(item) {
+    function destroyBuffer(item) {
       if (item.mapping) vk.unmap(device, item.memory);
       if (item.buffer) vk.destroy_buffer(device, item.buffer);
       if (item.memory) vk.free(device, item.memory);
     }
     function allocate(length, usage = 0) {
-      const item = { capacity: length };
+      const item = { capacity: length, usage };
       try {
         item.buffer = make('buffer', device, BigInt(length), vulkanBufferUsage(usage));
         const size = new BigUint64Array(1), bits = new Uint32Array(1);
@@ -150,8 +194,8 @@ export function openVulkanBufferDriver(transport, adapterType) {
         check(vk.bind(device, item.buffer, item.memory), 'vkBindBufferMemory');
         item.mapping = make('map', device, item.memory, BigInt(length));
         transport.zero(item.mapping, length);
-        return item;
-      } catch (error) { release(item); throw error; }
+        return lifetime.own(item, () => destroyBuffer(item));
+      } catch (error) { destroyBuffer(item); throw error; }
     }
     // Synchronous prefix issues the submit before the next batch uses the queue.
     let nativeSubmissions = 0;
@@ -183,49 +227,78 @@ export function openVulkanBufferDriver(transport, adapterType) {
         vk.free_command(device, pool, command);
       }
     }
-    const supportsRenderPass = Boolean(adapter.graphics && vk.render_pass);
-    const colorStage = supportsRenderPass ? 0x400 : 0;
-    const colorRead = supportsRenderPass ? 0x80 : 0;
-    const colorWrite = supportsRenderPass ? 0x100 : 0;
+    const supportsRenderPass = Boolean(adapter.graphics);
+    const stages = TRANSFER_STAGE | COMPUTE_STAGE | (supportsRenderPass ? GRAPHICS_STAGES : 0);
+    const writes = TRANSFER_WRITE | SHADER_WRITE | (supportsRenderPass ? GRAPHICS_WRITES : 0);
+    const reads = TRANSFER_READ | SHADER_READ | UNIFORM_READ | HOST_READ | (supportsRenderPass ? GRAPHICS_READS : 0);
     function barrier(command) {
-      vk.barrier(command, TRANSFER_STAGE | COMPUTE_STAGE | colorStage, TRANSFER_STAGE | COMPUTE_STAGE | HOST_STAGE | colorStage,
-        TRANSFER_WRITE | SHADER_WRITE | colorWrite, TRANSFER_READ | TRANSFER_WRITE | SHADER_READ | SHADER_WRITE | HOST_READ | colorRead | colorWrite);
+      vk.barrier(command, stages, stages | HOST_STAGE, writes, reads | writes);
     }
-    const { recordDispatch, ...compute } = makeVulkanComputeDriver(vk, ptr, device, adapter.limits, make, check, barrier);
-    const textures = vk.image ? makeVulkanTextures(vk, device, memoryFlags.subarray(0, memoryCount), ptr, make, check, barrier) : null;
+    const context = { vk, ptr, device, gpu: adapter.gpu, limits: adapter.limits, features: adapter.features,
+      graphics: supportsRenderPass, memoryFlags: memoryFlags.subarray(0, memoryCount), make, check, barrier, lifetime };
+    if (!(adapter.features & 1)) throw new Error('Vulkan adapter lacks robustBufferAccess');
+    const textures = makeVulkanTextures(context);
+    const { recordDispatch, ...compute } = makeVulkanComputeDriver({ ...context, textures });
+    const graphics = makeVulkanGraphics({ ...context, textures });
     async function submitCommands(commands) {
       const initialized = new Set();
       const descriptorPools = [];
-      const framebuffers = [];
-      try {
-        await runCommand(command => {
-          for (const operation of commands) {
-            if (operation.renderPass) {
-              textures.recordPass(command, operation.renderPass, initialized, framebuffers);
-            } else if (operation.textureCopy) {
-              textures.record(command, operation.textureCopy, initialized);
-            } else if (operation.dispatch) {
-              recordDispatch(command, operation.dispatch, descriptorPools);
-            } else {
-              for (const { src, dst, srcOffset, dstOffset, length } of operation.copies) {
-                vk.copy(command, src.buffer, dst.buffer, BigInt(srcOffset), BigInt(dstOffset), BigInt(length));
-                barrier(command);
-              }
+      const transient = [];
+      const used = new Set();
+      let submitted = false;
+      const run = runCommand(command => {
+        for (const operation of commands) {
+          if (operation.renderPass) {
+            if (!supportsRenderPass) throw new Error('Render passes need a graphics queue');
+            graphics.recordRenderPass(command, operation.renderPass, initialized, transient, used);
+          } else if (operation.textureCopy) {
+            used.add(operation.textureCopy.texture);
+            used.add(operation.textureCopy.buffer);
+            textures.record(command, operation.textureCopy, initialized);
+          } else if (operation.dispatch) {
+            recordDispatch(command, operation.dispatch, descriptorPools, used, initialized);
+          } else {
+            for (const { src, dst, srcOffset, dstOffset, length } of operation.copies) {
+              used.add(src);
+              used.add(dst);
+              vk.copy(command, src.buffer, dst.buffer, BigInt(srcOffset), BigInt(dstOffset), BigInt(length));
+              barrier(command);
             }
           }
-        }, () => { for (const texture of initialized) texture.initialized = true; });
+        }
+      }, () => {
+        for (const texture of initialized) texture.initialized = true;
+        // Submitted objects outlive release requests until this fence signals.
+        for (const object of used) lifetime.acquire(object);
+        submitted = true;
+      });
+      inflight.add(run);
+      try {
+        await run;
       } finally {
-        for (const {framebuffer, pass} of framebuffers) {
+        inflight.delete(run);
+        for (const { framebuffer, pass } of transient) {
           if (framebuffer) vk.destroy_framebuffer(device, framebuffer);
           vk.destroy_render_pass(device, pass);
         }
         for (const descriptors of descriptorPools) vk.destroy_descriptor_pool(device, descriptors);
+        if (submitted) for (const object of used) lifetime.releaseHold(object);
       }
     }
-    return Object.freeze({ name: 'vulkan', info: adapter.info, supportsRenderPass, allocate, release, close, submitCommands,
-      diagnostics: () => ({ nativeSubmissions }), ...compute,
-      ...(textures && { createTexture: textures.createTexture, releaseTexture: textures.releaseTexture,
-        createView: textures.createView, createSampler: textures.createSampler, releaseSampler: textures.releaseSampler }),
+    const own = (create, destroy) => (...args) => {
+      const object = create(...args);
+      return lifetime.own(object, () => destroy(object));
+    };
+    return Object.freeze({ name: 'vulkan', info: adapter.info, supportsRenderPass, allocate, release: lifetime.retire,
+      close, submitCommands, diagnostics: () => ({ nativeSubmissions, retained: owned.size }), ...compute,
+      createTexture: own(textures.createTexture, textures.releaseTexture), releaseTexture: lifetime.retire,
+      createView: textures.createView,
+      createSampler: own(textures.createSampler, textures.releaseSampler), releaseSampler: lifetime.retire,
+      createBindGroupLayout: graphics.createBindGroupLayout, createPipelineLayout: graphics.createPipelineLayout,
+      createBindGroup: graphics.createBindGroup, releaseBindGroupLayout: lifetime.retire,
+      releasePipelineLayout: lifetime.retire, releaseBindGroup: lifetime.retire,
+      ...(supportsRenderPass && { createRenderPipeline: graphics.createRenderPipeline,
+        releaseRenderPipeline: lifetime.retire }),
       write(item, offset, data) { transport.write(item.mapping, offset, data, item.capacity); },
       read(item, offset, length) { return transport.read(item.mapping, offset, length, item.capacity); },
     });

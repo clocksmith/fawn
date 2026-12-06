@@ -3,7 +3,7 @@ import { isAbsolute } from 'node:path';
 import { vulkanSignatures } from './vulkan-buffer-driver.js';
 import { bindVulkanTransport } from './vulkan-host.js';
 
-function openTransport({ abiPath = process.env.DOE_JS_VULKAN_ABI } = {}) {
+export function openTransport({ abiPath = process.env.DOE_JS_VULKAN_ABI } = {}) {
   if (typeof abiPath !== 'string' || !isAbsolute(abiPath)) throw new TypeError('Supply an absolute Vulkan ABI path');
   const signatures = Object.fromEntries(Object.entries(vulkanSignatures).map(([name, [args, returns]]) =>
     ['doe_vk_' + name, { args, returns }]));

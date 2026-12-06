@@ -6,13 +6,14 @@ import { requestRawDevice } from './provider.js';
 const backend = process.argv[2], adapterType = process.argv[3] ?? 'software';
 let device;
 if (backend === 'c-vulkan') {
-  assert.equal(adapterType, 'software');
+  assert.ok(['software', 'hardware'].includes(adapterType));
   assert.ok(process.env.DOE_WEBGPU_LIB, 'select the C control library explicitly');
   const control = await import('../../packages/doe-gpu/src/native.js');
-  device = await control.requestRawDevice({ adapterOptions: { backend: 'vulkan', forceFallbackAdapter: true } });
+  const fallback = adapterType === 'software';
+  device = await control.requestRawDevice({ adapterOptions: { backend: 'vulkan', forceFallbackAdapter: fallback } });
   assert.equal(control.providerInfo().libraryFlavor, 'doe-c');
   assert.equal(device.adapterInfo.backendType, 6);
-  assert.equal(device.adapterInfo.isFallbackAdapter, true);
+  assert.equal(device.adapterInfo.isFallbackAdapter, fallback);
 } else {
   device = await requestRawDevice({ backend, adapterType });
 }

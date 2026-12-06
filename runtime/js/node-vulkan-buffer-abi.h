@@ -22,7 +22,7 @@ napi_value adapter_operation(Call &c, Op op) {
     }
     case properties: {
         auto gpu = GPU;
-        auto *values = c.words(1, 15);
+        auto *values = c.words(1, 24);
         char name[VK_MAX_PHYSICAL_DEVICE_NAME_SIZE]{};
         auto *output = c.bytes(2, sizeof(name));
         doe_vk_properties(gpu, values, name);
@@ -42,6 +42,12 @@ napi_value adapter_operation(Call &c, Op op) {
         doe_vk_queue_families(gpu, count, families.data());
         memcpy(bytes, families.data(), *count * sizeof(VkQueueFamilyProperties));
         return done();
+    }
+    case features:
+        return c.number(doe_vk_features(GPU));
+    case format_features: {
+        auto gpu = GPU;
+        return c.number(doe_vk_format_features(gpu, c.word(1)));
     }
     case queue_family_stride:
         return c.number(doe_vk_queue_family_stride());
@@ -72,6 +78,7 @@ napi_value adapter_operation(Call &c, Op op) {
         if (Id d = *c.ids(2, 1)) {
             c.context.device = d;
             c.context.queueFlags = families[family].queueFlags;
+            c.context.features = doe_vk_features(gpu);
             c.get(d, Device).size = family;
         }
         return v;
@@ -101,8 +108,10 @@ napi_value mapped_buffer_operation(Call &c, Op op) {
         auto usage = c.word(2);
         require(size > 0 && size <= MaxBuffer && (usage & 3) == 3 && (usage & ~0x1f3u) == 0,
                 "invalid transfer/storage buffer descriptor");
-        return c.make<VkBuffer>(
+        auto result = c.make<VkBuffer>(
             3, Buffer, c.big(0), [&](VkBuffer *out) { return doe_vk_buffer(d, size, usage, out); }, size);
+        if (Id id = *c.ids(3, 1)) c.get(id, Buffer).usage = usage;
+        return result;
     }
     case requirements: {
         auto d = DEVICE;
