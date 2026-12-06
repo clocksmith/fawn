@@ -82,7 +82,7 @@ export function createTextureSurface(core, errors, assertOpen) {
     const invalid = validateSamplerDescriptor(descriptor);
     if (invalid) errors.validation(invalid);
     else {
-      try { core.createSampler(descriptor); } catch (error) { errors.capture(error); }
+      try { core.createSampler(descriptor, sampler); } catch (error) { errors.capture(error); }
     }
     return sampler;
   }

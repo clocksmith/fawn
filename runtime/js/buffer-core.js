@@ -30,7 +30,7 @@ function createBufferCore(driver, onFailure) {
   const views = new WeakMap();
   const live = new Set();
   const renderPipelines = new WeakMap();
-  const pipelineCollection = new FinalizationRegistry(item => {
+  const resourceCollection = new FinalizationRegistry(item => {
     if (live.delete(item)) retire(item);
   });
   const recordings = new WeakMap();
@@ -174,9 +174,12 @@ function createBufferCore(driver, onFailure) {
     if (!view || !live.has(view.texture)) invalid('renderPass.view', 'expected a live color attachment on this device');
     return view;
   }
-  function createSampler(descriptor) {
+  function createSampler(descriptor, owner = {}) {
     assertOpen();
-    live.add({ handle: native(() => driver.createSampler(descriptor), true), uses: new Set(), release: driver.releaseSampler });
+    const item = { handle: native(() => driver.createSampler(descriptor), true), uses: new Set(), release: driver.releaseSampler };
+    live.add(item);
+    resourceCollection.register(owner, item);
+    return owner;
   }
   function textureResources(copy, recording = false) {
     return [textureItem(copy.texture, recording), get(copy.buffer, copy.upload ? COPY_SRC : COPY_DST, copy.offset, copy.span, 'textureCopy.buffer', recording)];
@@ -203,7 +206,7 @@ function createBufferCore(driver, onFailure) {
     const item = { handle, uses: new Set(), release: driver.releaseRenderPipeline };
     renderPipelines.set(token, item);
     live.add(item);
-    pipelineCollection.register(token, item);
+    resourceCollection.register(token, item);
     return token;
   }
 
