@@ -329,6 +329,10 @@ function createBufferCore(driver, onFailure) {
               if (!item || !live.has(item)) invalid('submit.renderPass.pipeline', 'unknown pipeline');
               items.add(item);
               args[0] = item.handle;
+            } else if (name === 'checkedDrawIndirect') {
+              const item = get(args[0], 256, args[1], args[4] ? 20 : 16, 'submit.renderPass.indirectBuffer');
+              items.add(item);
+              args[0] = item.handle;
             } else if ((name === 'setVertexBuffer' && args[1] !== null) || name === 'setIndexBuffer') {
               const i = name === 'setVertexBuffer' ? 1 : 0;
               const item = get(args[i], i === 1 ? 32 : 16, 0, 0, 'submit.renderPass.buffer');
@@ -446,7 +450,7 @@ function createBufferCore(driver, onFailure) {
   return Object.freeze({
     createBuffer, writeBuffer, createCommandEncoder, submit, submitMany, readBuffer, commitMapping, onSubmittedWorkDone,
     ...(driver.createTexture && { createTexture, createView, createSampler, assertTextureLive: handle => { textureItem(handle); }, colorTransferBytes: driver.colorTransferBytes, supportsRenderPass: Boolean(driver.supportsRenderPass) }),
-    ...(driver.createRenderPipeline && { createRenderPipeline }),
+    ...(driver.createRenderPipeline && { createRenderPipeline, supportsIndexedIndirect: driver.supportsIndexedIndirect }),
     createComputeProgram(...args) { assertOpen(); return compute.createComputeProgram(...args); },
     close,
   });

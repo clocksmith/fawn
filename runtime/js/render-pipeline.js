@@ -143,6 +143,21 @@ export function createRenderPipelines(core, errors, assertOpen, shaderEntry, exp
         }
       }
     }
+    function recordIndirect(buffer, offset, indexed) {
+      if (indexed && !core.supportsIndexedIndirect) invalid('renderPass.drawIndexedIndirect', 'unsupported by the selected transport');
+      const { handle } = bufferRange(buffer, offset, indexed ? 20 : 16, 256, 4);
+      assertDraw(0, 0, 0, 0, indexed);
+      // The GPU applies these limits after all preceding writes to the indirect buffer.
+      let maxCount = indexed ? index.count : 0xffffffff;
+      let maxInstances = 0xffffffff;
+      for (const slot of pipeline.slots) {
+        const bytes = vertices.get(slot.slot);
+        const limit = bytes < slot.end ? 0 : slot.stride ? 1 + Math.floor((bytes - slot.end) / slot.stride) : 0xffffffff;
+        if (slot.instance) maxInstances = Math.min(maxInstances, limit);
+        else if (!indexed) maxCount = Math.min(maxCount, limit);
+      }
+      commands.push(['checkedDrawIndirect', handle, offset, maxCount, maxInstances, indexed]);
+    }
     return {
       ...renderStateMethods(commands, checked, attachment, maxDimension),
       setPipeline(value) { checked(() => {
@@ -178,6 +193,8 @@ export function createRenderPipelines(core, errors, assertOpen, shaderEntry, exp
         assertDraw(count, instances, first, firstInstance, false);
         commands.push(['draw', count, instances, first, firstInstance]);
       }); },
+      drawIndirect(buffer, offset) { checked(() => recordIndirect(buffer, offset, false)); },
+      drawIndexedIndirect(buffer, offset) { checked(() => recordIndirect(buffer, offset, true)); },
       drawIndexed(count, instances = 1, first = 0, baseVertex = 0, firstInstance = 0) { checked(() => {
         if (!Number.isInteger(baseVertex) || baseVertex < -(2 ** 31) || baseVertex >= 2 ** 31) {
           invalid('renderPass.drawIndexed', 'base vertex must be signed 32-bit');

@@ -169,7 +169,8 @@ A graphics-capable Vulkan device supports `createRenderPipeline` and
 `createRenderPipelineAsync` for one single-sample `rgba8unorm` target, an
 automatic or empty layout and vertex/fragment shaders within the JS compiler
 profile. The encoder records `setPipeline`, `setVertexBuffer`, `setIndexBuffer`,
-`draw` and `drawIndexed`. Shader resources, depth, multisampling and the other
+`draw`, `drawIndexed` and `drawIndirect`. Bun Vulkan also supports `drawIndexedIndirect`
+with GPU-checked argument and index ranges. Shader resources, depth, multisampling and the other
 standalone Vulkan draw features still require public frontend integration.
 
 With the Vulkan environment above, run
@@ -180,7 +181,9 @@ and checks all 1,024 bytes of readback
 including untouched padding. Its negative controls exercise missing vertex
 attributes, a missing vertex buffer and invalid stage selection. Append
 `--interpolated` to exercise a vertex output structure linked to a fragment
-input structure. The pinned dynamic-state validation suite covers viewport,
+input structure. On Bun, add `--indexed-indirect` to also check a GPU-generated
+index offset and the rejection of an overlong index range. Both indirect fixtures
+check readback after destroying the submitted draw buffers. The pinned dynamic-state validation suite covers viewport,
 scissor, blend constant and stencil reference.
 
 ## Color texture transfers

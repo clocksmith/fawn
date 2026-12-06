@@ -9,6 +9,7 @@ const device = await adapter.requestDevice();
 try {
   device.pushErrorScope('validation');
   const interpolated = process.argv.includes('--interpolated');
+  const indexedIndirect = process.argv.includes('--indexed-indirect');
   const shader = device.createShaderModule({ code: interpolated ? interpolatedGraphics : graphics });
   assert.deepEqual((await shader.getCompilationInfo()).messages, []);
   const vertexLayout = { arrayStride: 8, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] };
@@ -26,22 +27,48 @@ try {
   const output = device.createBuffer({ size: 1024, usage: 1 | 8 });
   device.queue.writeBuffer(output, 0, new Uint8Array(1024).fill(0x5a));
   const encoder = device.createCommandEncoder();
+  const indirect = device.createBuffer({ size: 112, usage: 128 | 256 });
+  const producer = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({
+    code: `@group(0) @binding(0) var<storage, read_write> args: array<u32>;
+      @compute @workgroup_size(1) fn fill() {
+        args[4u] = 3u; args[5u] = 1u;
+        args[8u] = 6u; args[9u] = 1u; args[11u] = 1u;
+        args[12u] = 6u; args[13u] = 1u;
+        args[16u] = 3u; args[17u] = 1u; args[18u] = 3u; args[19u] = 0u;
+        args[22u] = 6u; args[23u] = 1u; args[24u] = 0u; args[25u] = 0u;
+      }` }), entryPoint: 'fill' } });
+  const fill = encoder.beginComputePass();
+  fill.setPipeline(producer);
+  fill.setBindGroup(0, device.createBindGroup({ layout: producer.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: { buffer: indirect } }] }));
+  fill.dispatchWorkgroups(1);
+  fill.end();
   const pass = encoder.beginRenderPass({ colorAttachments: [{ view: texture.createView(), loadOp: 'clear',
     clearValue: [0, 0, 1, 1], storeOp: 'store' }] });
   const emptyGroup = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [] });
   pass.setPipeline(pipeline);
   pass.setBindGroup(0, emptyGroup);
   pass.setVertexBuffer(0, vertexBuffer);
-  pass.draw(3);
+  pass.drawIndirect(indirect, 16);
   pass.setPipeline(indexed);
   pass.setIndexBuffer(indexBuffer, 'uint16');
-  pass.drawIndexed(3, 1, 3);
+  if (indexedIndirect) pass.drawIndexedIndirect(indirect, 64);
+  else pass.drawIndexed(3, 1, 3);
   pass.setViewport(2, 0, 4, 4, 0, 1);
   pass.setScissorRect(0, 0, 1, 4);
   pass.draw(6);
   pass.setViewport(2, 0, 0, 4, 0, 1);
   pass.setScissorRect(2, 0, 2, 4);
   pass.draw(6);
+  pass.setViewport(2, 0, 4, 4, 0, 1);
+  pass.drawIndirect(indirect, 32); // firstInstance is disabled. The right half stays blue.
+  if (indexedIndirect) {
+    pass.setIndexBuffer(indexBuffer, 'uint16', 0, 6);
+    pass.drawIndexedIndirect(indirect, 88); // Six indices exceed the bound three-index slice.
+  }
+  pass.setVertexBuffer(0, vertexBuffer, 0, 24);
+  pass.drawIndirect(indirect, 48); // The command exceeds this bound range.
+  pass.setVertexBuffer(0, vertexBuffer);
   pass.setScissorRect(3, 0, 1, 1);
   pass.setViewport(2, 0, 4, 4, 0, 1);
   pass.setBlendConstant({ r: 0, g: 0.5, b: 1, a: 1 });
@@ -53,6 +80,7 @@ try {
   texture.destroy();
   vertexBuffer.destroy();
   indexBuffer.destroy();
+  indirect.destroy();
   await output.mapAsync(1);
   const expected = new Uint8Array(1024).fill(0x5a);
   for (let y = 0; y < 4; y++) {
@@ -87,7 +115,8 @@ try {
   invalidTexture.destroy();
   await assert.rejects(device.createRenderPipelineAsync({ ...descriptor,
     vertex: { ...descriptor.vertex, entryPoint: 'colors' } }), e => e.name === 'GPUPipelineError' && e.reason === 'validation');
-  console.log(JSON.stringify({ adapter: device.adapterInfo, interpolated, bytesVerified: expected.length, draws: ['draw', 'drawIndexed'] }));
+  console.log(JSON.stringify({ adapter: device.adapterInfo, interpolated, indexedIndirect,
+    bytesVerified: expected.length, draws: ['draw', 'drawIndirect', indexedIndirect ? 'drawIndexedIndirect' : 'drawIndexed'] }));
 } finally {
   device.destroy();
 }

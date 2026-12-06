@@ -143,6 +143,8 @@ interface JSVertexRenderPass {
   setVertexBuffer(slot: number, buffer: JSBuffer | null, offset?: number, size?: number): void;
   setIndexBuffer(buffer: JSBuffer, format: 'uint16' | 'uint32', offset?: number, size?: number): void;
   draw(vertexCount: number, instanceCount?: number, firstVertex?: number, firstInstance?: number): void;
+  drawIndirect(indirectBuffer: JSBuffer, indirectOffset: number): void;
+  drawIndexedIndirect(indirectBuffer: JSBuffer, indirectOffset: number): void;
   drawIndexed(indexCount: number, instanceCount?: number, firstIndex?: number, baseVertex?: number, firstInstance?: number): void;
 }
 export interface JSVulkanDevice extends JSTextureComputeDevice {
