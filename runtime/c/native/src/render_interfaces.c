@@ -105,6 +105,7 @@ bool native_render_interfaces(const native_stage stages[2], size_t stage_count, 
          * user-defined inter-stage variables, less one slot for point-list
          * vertex output and one per fragment front_facing input. */
         uint32_t variables = 0, variable_budget = limits->maxInterStageShaderVariables;
+        uint32_t location_limit = limits->maxInterStageShaderVariables, location_span = 0;
         if (s == 0 && point_list && variable_budget) --variable_budget;
         for (size_t i = 0; i < stage->view.interface_count; ++i) {
             const DoeCompilerStageInterfaceV7 *item = &stage->view.interfaces[i];
@@ -114,6 +115,7 @@ bool native_render_interfaces(const native_stage stages[2], size_t stage_count, 
                     uint32_t slots=(item->lane_count+3u)/4u;
                     if (slots>variable_budget || item->lane_count>8 || !item->lane_count) return false;
                     variable_budget-=slots;
+                    location_limit-=slots;
                     components+=item->lane_count;
                 }
                 const bool fragment_input = s == 1 && item->direction == DOE_COMPILER_INTERFACE_INPUT;
@@ -148,6 +150,7 @@ bool native_render_interfaces(const native_stage stages[2], size_t stage_count, 
                 continue; /* Targeted outputs are checked above; untargeted ones are ignored. */
             } else {
                 if (item->location >= limits->maxInterStageShaderVariables) return false;
+                if (location_span <= item->location) location_span = item->location + 1;
                 ++variables;
                 if (components > UINT32_MAX - item->lane_count) return false;
                 components += item->lane_count;
@@ -158,7 +161,9 @@ bool native_render_interfaces(const native_stage stages[2], size_t stage_count, 
                 }
             }
         }
-        if (variables > variable_budget) return false;
+        /* Clip distances reserve the highest numbered locations, independently of
+         * declaration order. Point-list topology reduces only the count budget. */
+        if (variables > variable_budget || location_span > location_limit) return false;
         /* Native component capacity stays a backstop; the reported limit is
          * derived from it (limits.c), so admitted shaders fit. */
         if (components > (s ? caps->max_fragment_input_components : caps->max_vertex_output_components)) return false;
