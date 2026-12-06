@@ -108,7 +108,7 @@ export function createComputeLayouts(invalid, assertOpen, errors) {
     for (const binding of bindings) {
       const entry = groups.get(slots[binding.group])?.entries.find(item => item.binding === binding.binding);
       if (!entry || !(entry.visibility & 4) || entry.access !== binding.access ||
-          (entry.minBindingSize > 0 && entry.minBindingSize < 4)) {
+          (entry.minBindingSize > 0 && entry.minBindingSize < (binding.minBindingSize ?? 4))) {
         invalid('pipeline.layout', 'storage binding is incompatible with the shader');
       }
     }

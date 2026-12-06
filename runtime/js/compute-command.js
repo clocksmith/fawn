@@ -13,9 +13,9 @@ function invalid(path, reason) {
 function createComputeCommands(driver) {
   const programs = new Map();
 
-  function createComputeProgram(code, entryPoint = 'main', validateBindings) {
+  function createComputeProgram(code, entryPoint = 'main', validateBindings, constants) {
     if (!driver.compileShader) invalid('pipeline.backend', 'compute is unsupported on this backend');
-    const shader = driver.compileShader(code, entryPoint);
+    const shader = driver.compileShader(code, entryPoint, 'compute', constants);
     if (shader.bindings.length > MAX_STORAGE_BINDINGS) {
       invalid('pipeline.bindings', 'exceeds supported storage buffer limit');
     }
@@ -45,7 +45,7 @@ function createComputeCommands(driver) {
     const accessByBuffer = new Map();
     for (const binding of program.bindings) {
       const entry = entries.find((item) => item?.group === binding.group && item.binding === binding.binding);
-      if (!entry?.buffer || !Number.isSafeInteger(entry.buffer.size) || entry.buffer.size < 4) {
+      if (!entry?.buffer || !Number.isSafeInteger(entry.buffer.size) || entry.buffer.size < (binding.minBindingSize ?? 4)) {
         invalid('dispatch.bindings', `missing storage buffer for group ${binding.group} binding ${binding.binding}`);
       }
       const previous = accessByBuffer.get(entry.buffer);

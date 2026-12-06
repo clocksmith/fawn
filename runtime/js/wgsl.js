@@ -17,7 +17,10 @@ const METAL_INPUTS = Object.freeze({
 
 function emitMetal(ir) {
   const slots = new Map(ir.bindings.map((binding, index) => [binding, index]));
-  const length = (binding) => `(doe_sizes[${slots.get(binding)}] / 4u)`;
+  const length = (binding) => {
+    const available = `(doe_sizes[${slots.get(binding)}] / 4u)`;
+    return binding.elementCount === undefined ? available : `min(${available}, ${binding.elementCount}u)`;
+  };
   const { statements, helpers } = emitStatements(ir.body, {
     returnValue: value => `return doe_pack_output(${value});`,
     length,
@@ -69,8 +72,8 @@ function emitMetal(ir) {
   ].join('\n');
 }
 
-export function compileWGSL(source, entryPoint = 'main', stage = 'compute') {
-  const ir = resolveWGSL(source, entryPoint, stage);
+export function compileWGSL(source, entryPoint = 'main', stage = 'compute', constants) {
+  const ir = resolveWGSL(source, entryPoint, stage, constants);
   return {
     msl: emitMetal(ir),
     ...entryMetadata(ir),

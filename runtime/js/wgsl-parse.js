@@ -35,9 +35,9 @@ export class WGSLError extends Error {
 }
 
 const typeNames = new Set(['array', 'bool', 'f32', 'i32', 'u32', 'vec2', 'vec3', 'vec4', ...vectorTypes.keys()]);
-const identifier = /^[A-Za-z_][A-Za-z_0-9]*$/;
+const identifier = /^[_\p{XID_Start}][_\p{XID_Continue}]*$/u;
 const tokenPattern =
-  /(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?f?|[0-9]+[eE][+-]?[0-9]+f?|0x[0-9a-fA-F]+[iu]?|[0-9]+[iuf]?|[A-Za-z_][A-Za-z_0-9]*|->|--|\+\+|>=|<=|==|!=|&&|\|\||[{}()\[\]@;:,.&|^~<>!=+*/%-]/y;
+  /(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?f?|[0-9]+[eE][+-]?[0-9]+f?|0x[0-9a-fA-F]+[iu]?|[0-9]+[iuf]?|[_\p{XID_Start}][_\p{XID_Continue}]*|->|--|\+\+|>=|<=|==|!=|&&|\|\||[{}()\[\]@;:,.&|^~<>!=+*/%-]/uy;
 
 function lex(source) {
   const tokens = [];
@@ -150,10 +150,10 @@ export function parseWGSL(source) {
       const args = [];
       if (['compute', 'vertex', 'fragment'].includes(key)) {
         /* no arguments */
-      } else if (['group', 'binding', 'workgroup_size', 'builtin', 'location'].includes(key)) {
+      } else if (['group', 'binding', 'workgroup_size', 'builtin', 'location', 'id'].includes(key)) {
         need('(');
         do {
-          args.push(key === 'builtin' ? name() : number());
+          args.push(key === 'builtin' ? name() : key === 'workgroup_size' ? expression() : number());
         } while (take(',') && token().text !== ')');
         need(')');
       } else fail(`unsupported attribute @${key}`);
@@ -193,7 +193,7 @@ export function parseWGSL(source) {
     return !(outer >= 3 && outer <= 4 && inner >= 3 && inner <= 4);
   }
 
-  function expression(depth = 0, minimum = 1) {
+  function expression(depth = 0, minimum = 1, template = false) {
     if (depth > 64) fail('expression nesting limit exceeded');
     const { pos, text } = token();
     let node;
@@ -202,7 +202,7 @@ export function parseWGSL(source) {
       node.grouped = true;
       need(')');
     } else if (take('!') || take('-') || take('~') || take('&')) {
-      node = { kind: 'unary', op: text, value: expression(depth + 1, 7), pos };
+      node = { kind: 'unary', op: text, value: expression(depth + 1, 7, template), pos };
     } else if (take('true') || take('false') || /^[0-9.]/.test(text)) {
       if (/^[0-9.]/.test(text)) at++;
       node = { kind: 'literal', text, pos };
@@ -227,10 +227,10 @@ export function parseWGSL(source) {
         node = { kind: 'index', base: node, index, pos };
       } else break;
     }
-    while ((precedence.get(token().text) ?? 0) >= minimum) {
+    while ((!template || token().text !== '>') && (precedence.get(token().text) ?? 0) >= minimum) {
       const op = token().text;
       at++;
-      const right = expression(depth + 1, precedence.get(op) + 1);
+      const right = expression(depth + 1, precedence.get(op) + 1, template);
       if (!compatibleChild(op, node) || !compatibleChild(op, right)) {
         fail('these WGSL operators require explicit parentheses', pos);
       }
@@ -271,6 +271,10 @@ export function parseWGSL(source) {
         const value = text === 'return' && token().text !== ';' ? expression() : null;
         need(';');
         statements.push({ kind: text, value, pos });
+      } else if (take('_')) {
+        need('=');
+        statements.push({ kind: 'phony', value: expression(), pos });
+        need(';');
       } else if (take(';')) {
         continue;
       } else {
@@ -289,10 +293,12 @@ export function parseWGSL(source) {
     need('<');
     const scalar = type();
     if (!['u32', 'i32', 'f32'].includes(scalar)) fail('storage array requires a numeric scalar');
+    const countExpression = take(',') ? expression(0, 1, true) : undefined;
     need('>');
-    return scalar;
+    return { type: scalar, countExpression };
   }
 
+  const declarations = [];
   const structures = [];
   const bindings = [];
   const entries = [];
@@ -300,7 +306,18 @@ export function parseWGSL(source) {
     if (take(';')) continue;
     const pos = token().pos;
     const attrs = attributes();
-    if (take('struct')) {
+    if (take('const') || take('override')) {
+      const overridable = tokens[at - 1].text === 'override';
+      const id = attrs.get('id');
+      if (attrs.size && (!overridable || attrs.size !== 1 || id?.length !== 1 || id[0] > 65535))
+        fail('expected a unique 16-bit @id on an override', pos);
+      const identifier = declarationName();
+      const annotation = take(':') ? type() : null;
+      const value = take('=') ? expression() : null;
+      if (!value && (!overridable || !annotation)) fail('declaration requires an initializer or typed override', pos);
+      need(';');
+      declarations.push({ name: identifier, overridable, annotation, value, id: id?.[0], pos });
+    } else if (take('struct')) {
       if (attrs.size) fail('unexpected structure attribute', pos);
       const id = declarationName();
       need('{');
@@ -311,14 +328,14 @@ export function parseWGSL(source) {
         if (fields.some(field => field.name === member)) fail('duplicate structure member');
         need(':');
         const array = token().text === 'array';
-        fields.push({ ...info, name: member, type: array ? storageArray() : type(), array });
+        fields.push({ ...info, name: member, ...(array ? storageArray() : { type: type() }), array });
       } while (take(',') && token().text !== '}');
       need('}');
       if (fields.some(field => field.array)) {
         const [field] = fields;
         if (fields.length !== 1 || field.location !== undefined || field.builtin)
-          fail('storage structures currently require one unadorned runtime array', pos);
-        structures.push({ name: id, member: field.name, type: field.type, pos });
+          fail('storage structures currently require one unadorned scalar array', pos);
+        structures.push({ name: id, member: field.name, type: field.type, countExpression: field.countExpression, pos });
       } else structures.push({ name: id, fields, pos });
     } else if (take('var')) {
       if (
@@ -335,13 +352,13 @@ export function parseWGSL(source) {
       const id = declarationName();
       need(':');
       const structure = token().text === 'array' ? null : name();
-      const scalar = structure === null ? storageArray() : null;
+      const array = structure === null ? storageArray() : {};
       need(';');
       bindings.push({
         name: id,
         group: attrs.get('group')[0],
         binding: attrs.get('binding')[0],
-        type: scalar,
+        ...array,
         structure,
         access,
         pos,
@@ -352,11 +369,8 @@ export function parseWGSL(source) {
       const stage = stages[0];
       const size = attrs.get('workgroup_size');
       if (stage === 'compute') {
-        if (attrs.size !== 2 || !size || size.length > 3 || size.some(n => n < 1))
-          fail('compute requires a positive literal workgroup size', pos);
-        while (size.length < 3) size.push(1);
-        if (size.reduce((a, b) => a * b, 1) > 256 || size[2] > 64)
-          fail('workgroup size exceeds supported limits', pos);
+        if (attrs.size !== 2 || !size || size.length > 3)
+          fail('compute requires a workgroup size of up to three integers', pos);
       } else if (attrs.size !== 1) fail('unexpected graphics entry attribute', pos);
       const id = declarationName();
       need('(');
@@ -382,5 +396,5 @@ export function parseWGSL(source) {
       entries.push({ name: id, stage, inputs, output, size, body: block(0), pos });
     } else fail('expected a storage array, structure or shader entry point', pos);
   }
-  return { bindings, entries, structures };
+  return { bindings, entries, structures, declarations };
 }
