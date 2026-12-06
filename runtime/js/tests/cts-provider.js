@@ -5,7 +5,8 @@ import { GPUValidationError, GPUInternalError, GPUOutOfMemoryError } from '../de
 import { globals } from '../../../packages/doe-gpu/src/vendor/webgpu/webgpu-constants.js';
 
 export function create(flags) {
+  const backend = flags.find(flag => flag.startsWith('backend='))?.slice('backend='.length) ?? 'vulkan';
   const adapterType = flags.find(flag => flag.startsWith('adapterType='))?.slice('adapterType='.length);
   Object.assign(globalThis, globals, { GPUDevice, GPUAdapterInfo, GPUValidationError, GPUInternalError, GPUOutOfMemoryError });
-  return createGPU({ backend: 'vulkan', adapterType });
+  return createGPU({ backend, adapterType });
 }

@@ -8,6 +8,8 @@ extern void objc_autoreleasePoolPop(void *);
 void *doe_js_mtl_pool_push(void) { return objc_autoreleasePoolPush(); }
 void doe_js_mtl_pool_pop(void *pool) { objc_autoreleasePoolPop(pool); }
 void *doe_js_mtl_device(void) { return (void *)MTLCreateSystemDefaultDevice(); }
+const char *doe_js_mtl_device_name(void *device) { return [[(id<MTLDevice>)device name] UTF8String]; }
+uint64_t doe_js_mtl_registry_id(void *device) { return [(id<MTLDevice>)device registryID]; }
 void *doe_js_mtl_queue(void *device) { return (void *)[(id<MTLDevice>)device newCommandQueue]; }
 void *doe_js_mtl_buffer(void *device, uint64_t size) {
     return (void *)[(id<MTLDevice>)device newBufferWithLength:(NSUInteger)size
