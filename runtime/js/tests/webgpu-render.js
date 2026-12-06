@@ -3,15 +3,21 @@ import assert from 'node:assert/strict';
 import { createGPU } from '../provider-adapter.js';
 import { graphics, interpolatedGraphics } from './wgsl-graphics.js';
 
-const gpu = createGPU({ backend: 'vulkan', adapterType: 'software' });
-const adapter = await gpu.requestAdapter({ forceFallbackAdapter: true });
+const hardware = process.argv.includes('--hardware');
+const adapterType = hardware ? 'hardware' : 'software';
+const gpu = createGPU({ backend: 'vulkan', adapterType });
+const adapter = await gpu.requestAdapter({ forceFallbackAdapter: !hardware });
+assert.ok(adapter, 'The explicitly selected ' + adapterType + ' Vulkan adapter is required');
 const device = await adapter.requestDevice();
+assert.equal(device.adapterInfo.adapterType, adapterType);
+if (hardware) assert.ok([1, 2].includes(device.adapterInfo.deviceType), 'Expected an integrated or discrete GPU');
 try {
   device.pushErrorScope('validation');
   const formatArg = process.argv.find(arg => arg.startsWith('--format='));
   const format = formatArg?.slice('--format='.length) ?? 'rgba8unorm';
   assert.ok(['rgba8unorm', 'bgra8unorm', 'rgba32float'].includes(format));
   const interpolated = process.argv.includes('--interpolated');
+  const bundled = process.argv.includes('--bundled');
   const indexedIndirect = process.argv.includes('--indexed-indirect');
   const shader = device.createShaderModule({ code: interpolated ? interpolatedGraphics : graphics });
   assert.deepEqual((await shader.getCompilationInfo()).messages, []);
@@ -49,11 +55,29 @@ try {
   const pass = encoder.beginRenderPass({ colorAttachments: [{ view: texture.createView(), loadOp: 'clear',
     clearValue: [0, 0, 1, 1], storeOp: 'store' }] });
   const emptyGroup = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [] });
-  pass.setPipeline(pipeline);
-  pass.setBindGroup(0, emptyGroup);
-  pass.setVertexBuffer(0, vertexBuffer);
-  pass.drawIndirect(indirect, 16);
+  if (bundled) {
+    const recorder = device.createRenderBundleEncoder({ colorFormats: [format] });
+    assert.equal(recorder.setViewport, undefined);
+    recorder.setPipeline(pipeline);
+    recorder.setBindGroup(0, emptyGroup);
+    recorder.setVertexBuffer(0, vertexBuffer);
+    recorder.drawIndirect(indirect, 16);
+    const bundle = recorder.finish({ label: 'left triangle' });
+    assert.equal(bundle.label, 'left triangle');
+    // Replay the same immutable draw twice with different dynamic state in the enclosing pass.
+    pass.setScissorRect(0, 0, 4, 2);
+    pass.executeBundles([bundle]);
+    pass.setScissorRect(0, 2, 4, 2);
+    pass.executeBundles([bundle]);
+    pass.setScissorRect(0, 0, 4, 4);
+  } else {
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, emptyGroup);
+    pass.setVertexBuffer(0, vertexBuffer);
+    pass.drawIndirect(indirect, 16);
+  }
   pass.setPipeline(indexed);
+  pass.setVertexBuffer(0, vertexBuffer);
   pass.setIndexBuffer(indexBuffer, 'uint16');
   if (indexedIndirect) pass.drawIndexedIndirect(indirect, 64);
   else pass.drawIndexed(3, 1, 3);
@@ -132,6 +156,12 @@ try {
   const badPass = invalid.beginRenderPass({ colorAttachments: [{ view: invalidTexture.createView(),
     loadOp: 'clear', storeOp: 'store' }] });
   badPass.setPipeline(pipeline);
+  if (bundled) {
+    const unused = device.createBuffer({ size: 24, usage: 32 });
+    badPass.setVertexBuffer(0, unused);
+    badPass.executeBundles([]);
+    unused.destroy();
+  }
   badPass.draw(3);
   badPass.end();
   device.pushErrorScope('validation');
@@ -140,6 +170,23 @@ try {
   device.pushErrorScope('validation');
   device.queue.submit([invalidCommands]);
   assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+  if (bundled) {
+    const unused = device.createBuffer({ size: 24, usage: 32 });
+    const recorder = device.createRenderBundleEncoder({ colorFormats: [format] });
+    recorder.setPipeline(pipeline);
+    recorder.setVertexBuffer(0, unused);
+    recorder.draw(3);
+    const bundle = recorder.finish();
+    const stage = device.createCommandEncoder();
+    const recorded = stage.beginRenderPass({ colorAttachments: [{ view: invalidTexture.createView(), loadOp: 'load', storeOp: 'store' }] });
+    recorded.executeBundles([bundle]);
+    recorded.end();
+    const commands = stage.finish();
+    unused.destroy();
+    device.pushErrorScope('validation');
+    device.queue.submit([commands]);
+    assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+  }
   invalidTexture.destroy();
   const otherFormat = format === 'bgra8unorm' ? 'rgba8unorm' : 'bgra8unorm';
   const otherTexture = device.createTexture({ size: [4, 4], format: otherFormat, usage: 16 });
@@ -154,7 +201,7 @@ try {
   otherTexture.destroy();
   await assert.rejects(device.createRenderPipelineAsync({ ...descriptor,
     vertex: { ...descriptor.vertex, entryPoint: 'colors' } }), e => e.name === 'GPUPipelineError' && e.reason === 'validation');
-  console.log(JSON.stringify({ adapter: device.adapterInfo, format, interpolated, indexedIndirect,
+  console.log(JSON.stringify({ adapter: device.adapterInfo, format, interpolated, indexedIndirect, bundled,
     bytesVerified: expected.length, draws: ['draw', 'drawIndirect', indexedIndirect ? 'drawIndexedIndirect' : 'drawIndexed'] }));
 } finally {
   device.destroy();

@@ -66,7 +66,7 @@ export function createRenderPipelines(core, errors, assertOpen, shaderEntry, exp
       }
     }
     const color = (fs.outputs ?? [fs.output]).find(output => output?.location === 0);
-    if (color?.type !== 'vec4f') {
+    if ((color || (targets[0].writeMask ?? 15) !== 0) && color?.type !== 'vec4f') {
       invalid('renderPipeline.fragment', 'expected a four-component floating-point output at location zero');
     }
     return core.createRenderPipeline({ vertex: { ...vs, buffers }, fragment: { ...fs, targets }, primitive, multisample });
@@ -116,9 +116,13 @@ export function createRenderPipelines(core, errors, assertOpen, shaderEntry, exp
     catch (error) { throw pipelineError(error); }
   }
 
-  function passMethods(commands, checked, track, attachment, maxDimension) {
+  function passMethods(commands, checked, track, attachment, maxDimension, bundles, maxDrawCount = Infinity) {
     const vertices = new Map();
-    let pipeline, index;
+    let pipeline, index, drawCount = 0;
+    function countDraws(count) {
+      if (count > maxDrawCount - drawCount) invalid('renderPass.maxDrawCount', 'draw count exceeds the pass limit');
+      drawCount += count;
+    }
     function bufferRange(buffer, offset, size, usage, align) {
       const handle = track(buffer);
       const bytes = size === undefined ? handle.size - offset : size;
@@ -140,7 +144,7 @@ export function createRenderPipelines(core, errors, assertOpen, shaderEntry, exp
         if (indexed && !slot.instance) continue;
         const length = slot.instance ? instances : count;
         const start = slot.instance ? firstInstance : first;
-        if (length && (start + length - 1) * slot.stride + slot.end > bytes) {
+        if (start + length && (start + length - 1) * slot.stride + slot.end > bytes) {
           invalid('renderPass.draw', 'draw exceeds the bound vertex range');
         }
       }
@@ -158,10 +162,22 @@ export function createRenderPipelines(core, errors, assertOpen, shaderEntry, exp
         if (slot.instance) maxInstances = Math.min(maxInstances, limit);
         else if (!indexed) maxCount = Math.min(maxCount, limit);
       }
+      countDraws(1);
       commands.push(['checkedDrawIndirect', handle, offset, maxCount, maxInstances, indexed]);
     }
     return {
-      ...renderStateMethods(commands, checked, attachment, maxDimension),
+      ...(bundles && {
+        ...renderStateMethods(commands, checked, attachment, maxDimension),
+        executeBundles(sequence) {
+          const handles = [...sequence];
+          checked(() => {
+            bundles.replay(handles, attachment, track, commands, countDraws);
+            pipeline = undefined;
+            index = undefined;
+            vertices.clear();
+          });
+        },
+      }),
       setPipeline(value) { checked(() => {
         pipeline = pipelines.get(value);
         if (!pipeline) invalid('renderPass.pipeline', 'expected a valid render pipeline from this device');
@@ -188,12 +204,12 @@ export function createRenderPipelines(core, errors, assertOpen, shaderEntry, exp
         const align = format === 'uint32' ? 4 : format === 'uint16' ? 2 : 0;
         if (!align) invalid('renderPass.indexFormat', 'expected uint16 or uint32');
         const { handle, bytes } = bufferRange(buffer, offset, size, INDEX, align);
-        if (bytes % align) invalid('renderPass.indexBuffer', 'unaligned index range');
-        index = { format, count: bytes / align };
+        index = { format, count: Math.floor(bytes / align) };
         commands.push(['setIndexBuffer', handle, format, offset, bytes]);
       }); },
       draw(count, instances = 1, first = 0, firstInstance = 0) { checked(() => {
         assertDraw(count, instances, first, firstInstance, false);
+        countDraws(1);
         commands.push(['draw', count, instances, first, firstInstance]);
       }); },
       drawIndirect(buffer, offset) { checked(() => recordIndirect(buffer, offset, false)); },
@@ -203,6 +219,7 @@ export function createRenderPipelines(core, errors, assertOpen, shaderEntry, exp
           invalid('renderPass.drawIndexed', 'base vertex must be signed 32-bit');
         }
         assertDraw(count, instances, first, firstInstance, true);
+        countDraws(1);
         commands.push(['drawIndexed', count, instances, first, baseVertex, firstInstance]);
       }); },
     };
