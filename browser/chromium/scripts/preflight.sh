@@ -122,6 +122,9 @@ if [[ "${mode}" == "bench" ]]; then
 fi
 check_path "chrome-bin" "${chrome_bin}" "exec" "${path_required}"
 check_path "doe-lib" "${doe_lib}" "file" "${path_required}"
+if [[ ! -f "${doe_lib}" && "${path_required}" == "required" ]]; then
+  fawn_doe_stage_hint >&2
+fi
 
 echo
 if [[ "${failure_count}" -gt 0 ]]; then

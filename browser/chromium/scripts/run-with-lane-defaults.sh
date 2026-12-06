@@ -77,29 +77,11 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --help|-h)
-      if [[ "${runner}" == "smoke" ]]; then
-        cat <<'EOF'
-Usage:
-  ./scripts/run-smoke.sh [webgpu-playwright-smoke args...]
-
-Runs webgpu-playwright-smoke.mjs with host-resolved default --chrome and --doe-lib.
-All unrecognized args are forwarded to the Node runner.
-EOF
-      elif [[ "${runner}" == "bench" ]]; then
-        cat <<'EOF'
-Usage:
-  ./scripts/run-bench.sh [run-browser-benchmark-superset args...]
-
-Runs run-browser-benchmark-superset.py with host-resolved default --chrome and --doe-lib.
-For bench mode, you can override browser executable per runtime mode with
---dawn-chrome and --doe-chrome.
-All unrecognized args are forwarded to the Python runner.
-EOF
-      else
-        echo "unknown runner: ${runner} (expected smoke|bench)" >&2
-        exit 2
-      fi
-      exit 0
+      case "${runner}" in
+        smoke) exec node "${SCRIPT_DIR}/webgpu-playwright-smoke.mjs" --help ;;
+        bench) exec python3 "${SCRIPT_DIR}/run-browser-benchmark-superset.py" --help ;;
+        *) echo "unknown runner: ${runner} (expected smoke|bench)" >&2; exit 2 ;;
+      esac
       ;;
     *)
       forward_args+=("$1")
@@ -132,6 +114,7 @@ if [[ "${skip_run}" -eq 0 ]]; then
   fi
   if [[ ("${mode}" == "doe" || "${mode}" == "both") && ! -f "${doe_lib}" ]]; then
     echo "missing doe runtime library: ${doe_lib}" >&2
+    fawn_doe_stage_hint >&2
     exit 1
   fi
 fi

@@ -34,6 +34,10 @@ fawn_c_stage_root() {
   fi
 }
 
+fawn_doe_stage_hint() {
+  echo "Build the C package using ${FAWN_REPO_ROOT}/runtime/c/README.md. Set DOE_C_STAGE to the stage directory or correct the explicit library path."
+}
+
 fawn_default_doe_lib_candidates() {
   local extension stage
   extension="$(fawn_doe_lib_extension)"
