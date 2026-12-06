@@ -1,6 +1,7 @@
 // Node-hosted WebGPU C ABI dispatcher for runtime/js/native-abi.c.
 import assert from 'node:assert/strict';
 import { createInterface } from 'node:readline';
+import { readNativeSamplerDescriptor } from './sampler-descriptor.js';
 import { admitNativeRange, nativeMapping, readNativeMapping, unmapNativeBuffer, uploadNativeMapping } from './native-mapping.js';
 
 const WGPU_ERROR_FILTER = new Map([
@@ -244,6 +245,18 @@ export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity
         return 0;
       case 'queue':
         return save('queue', object(a, 'device').queue);
+      case 'sampler': {
+        const device = object(a, 'device');
+        try {
+          return save('sampler', device.createSampler(readNativeSamplerDescriptor(payload)));
+        } catch (error) {
+          if (!(error instanceof TypeError)) throw error;
+          return 0;
+        }
+      }
+      case 'sampler_label':
+        object(a, 'sampler').label = payload.toString('utf8');
+        return 0;
       case 'buffer': {
         const buf = object(a, 'device').createBuffer({ size: x, usage: y, mappedAtCreation: Boolean(z) });
         return save('buffer', { value: buf, mapping: z ? nativeMapping(0, x, true) : null });
