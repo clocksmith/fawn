@@ -143,7 +143,8 @@ function resolveModule(source) {
     const used = new Set();
     let nextLocal = 0;
     const scopes = [new Map()];
-    if (entry.gid) scopes[0].set(entry.gid, { kind: 'builtin', type: 'vec3u' });
+    for (const { name, builtin, type } of entry.inputs)
+      scopes[0].set(name, { kind: 'builtin', builtin, type });
     function lookup(name) {
       for (let i = scopes.length - 1; i >= 0; i--)
         if (scopes[i].has(name)) return scopes[i].get(name);
@@ -314,7 +315,7 @@ function resolveModule(source) {
     const body = block(entry.body, false);
     const bindings = [...used].sort((a, b) => a.group - b.group || a.binding - b.binding);
     if (bindings.length > 30) unsupported(entry, 'Metal metadata requires a free buffer slot');
-    resolved.push({ name: entry.name, workgroupSize: entry.size, bindings, body });
+    resolved.push({ name: entry.name, workgroupSize: entry.size, inputs: entry.inputs, bindings, body });
   }
   return resolved;
 }

@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { compileWGSL, validateWGSL, WGSLError } from './wgsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
 import { resolveWGSL } from './wgsl-resolve.js';
+import { workgroupInputs } from './tests/wgsl-workgroup-inputs.js';
 import { dotProduct } from './tests/wgsl-dot-product.js';
 import { compileWGSLToHLSL } from './wgsl-hlsl.js';
 
@@ -74,6 +75,7 @@ const nestedLoops = `
 const fixtures = [
   [dotProduct, 'main'],
   [nestedLoops, 'main'],
+  [workgroupInputs, 'main'],
   [scale, 'main'],
   [indexed, 'main'],
   [signed, 'first'],
@@ -90,6 +92,22 @@ test('shader module validation resolves every declaration once and returns entry
     WGSLError,
   );
   assert.throws(() => compileWGSL(signed, 'absent'), WGSLError);
+});
+
+test('compute entry parameters are typed and unique by name and builtin', () => {
+  assert.deepEqual(validateWGSL(workgroupInputs), ['main']);
+  for (const [before, after] of [
+    ['lane: u32', 'lane: vec3u'],
+    ['group: vec3u', 'group: u32'],
+    ['workgroup_id', 'local_invocation_id'],
+    ['group: vec3u', 'lane: vec3u'],
+    ['local_invocation_id)', 'local_invocation_id, global_invocation_id)'],
+    ['local_invocation_id)', 'position)'],
+  ]) {
+    assert.throws(() => validateWGSL(workgroupInputs.replace(before, after)), WGSLError);
+  }
+  assert.match(compileWGSL(workgroupInputs).msl, /uint doe_local_invocation_index \[\[thread_index_in_threadgroup\]\]/);
+  assert.match(compileWGSLToHLSL(workgroupInputs).hlsl, /uint doe_local_invocation_index : SV_GroupIndex/);
 });
 
 test('storage structures resolve forward declarations and enforce named member access', () => {

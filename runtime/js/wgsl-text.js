@@ -17,7 +17,7 @@ export function emitStatements(body, target) {
       case 'literal':
         return scalarLiteral(node);
       case 'builtin':
-        return 'doe_id';
+        return `doe_${node.builtin}`;
       case 'local':
         return 'v' + node.id;
       case 'field':

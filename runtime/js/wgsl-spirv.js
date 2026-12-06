@@ -71,6 +71,12 @@ const OP = Object.freeze({
   Return: 253,
   Unreachable: 255,
 });
+const COMPUTE_INPUTS = Object.freeze({
+  workgroup_id: 26,
+  local_invocation_id: 27,
+  global_invocation_id: 28,
+  local_invocation_index: 29,
+});
 const STORAGE = Object.freeze({ input: 1, local: 7, buffer: 12 });
 const DECORATION = Object.freeze({
   block: 2,
@@ -123,12 +129,12 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main') {
     return result;
   }
   const glsl = id(),
-    main = id(),
-    invocationId = id();
+    main = id();
+  const inputIds = new Map(ir.inputs.map(({ builtin }) => [builtin, id()]));
   instruction(preamble, 'Capability', 1); // Shader
   instruction(preamble, 'ExtInstImport', glsl, ...stringWords('GLSL.std.450'));
   instruction(preamble, 'MemoryModel', 0, 1); // Logical, GLSL450
-  instruction(preamble, 'EntryPoint', 5, main, ...stringWords('doe_main'), invocationId);
+  instruction(preamble, 'EntryPoint', 5, main, ...stringWords('doe_main'), ...inputIds.values());
   instruction(preamble, 'ExecutionMode', main, 17, ...ir.workgroupSize); // LocalSize
   const scalar = {
     void: declare('TypeVoid'),
@@ -169,14 +175,11 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main') {
     emit(name, scalar[type], result, ...args);
     return result;
   }
-  instruction(
-    variables,
-    'Variable',
-    pointer(STORAGE.input, scalar.vec3u),
-    invocationId,
-    STORAGE.input,
-  );
-  decorate('Decorate', invocationId, DECORATION.builtin, 28); // GlobalInvocationId
+  for (const { builtin, type } of ir.inputs) {
+    const variable = inputIds.get(builtin);
+    instruction(variables, 'Variable', pointer(STORAGE.input, scalar[type]), variable, STORAGE.input);
+    decorate('Decorate', variable, DECORATION.builtin, COMPUTE_INPUTS[builtin]);
+  }
   for (const b of ir.bindings) {
     if (!blocks.has(b.type)) {
       const array = declare('TypeRuntimeArray', scalar[b.type]);
@@ -262,7 +265,7 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main') {
       case 'literal':
         return constant(n.type, n.value);
       case 'builtin':
-        return op('Load', 'vec3u', invocationId);
+        return op('Load', n.type, inputIds.get(n.builtin));
       case 'field':
         return op('CompositeExtract', 'u32', expr(n.base), 'xyz'.indexOf(n.member));
       case 'local':

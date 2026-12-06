@@ -1,6 +1,7 @@
 // One unmodified compute and readback workload for both explicitly selected providers.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { workgroupCase } from './tests/wgsl-workgroup-inputs.js';
 import { dotProduct } from './tests/wgsl-dot-product.js';
 
 const scope = process.argv[2];
@@ -29,6 +30,7 @@ const cases = [
     input: new Float32Array([1, 2, 3, 4, 5, -1, 2, 3, -2, 4, 0, 0.5, 3, 2, -7, 8]),
     expected: new Float32Array([21, 6]),
   },
+  workgroupCase(),
 ];
 
 async function exercise(device, item) {
@@ -56,7 +58,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
     const pass = encoder.beginComputePass();
     pass.setBindGroup(0, group);
     pass.setPipeline(pipeline);
-    pass.dispatchWorkgroups(Math.ceil(item.expected.length / item.workgroup));
+    pass.dispatchWorkgroups(...(item.dispatch ?? [Math.ceil(item.expected.length / item.workgroup)]));
     pass.end();
     encoder.copyBufferToBuffer(dst, 0, readback, 0, bytes);
     device.queue.submit([encoder.finish()]);
