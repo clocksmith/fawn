@@ -17,14 +17,18 @@ const METAL_INPUTS = Object.freeze({
 
 function emitMetal(ir) {
   const slots = new Map(ir.bindings.map((binding, index) => [binding, index]));
+  const bufferParameter = (binding, i) => {
+    const qualifier = binding.bufferType === 'uniform' ? 'constant' : binding.access === 'read' ? 'device const' : 'device';
+    return `${qualifier} ${textTypes[binding.type]} *b${i}`;
+  };
   const length = (binding) => {
-    const available = `(doe_sizes[${slots.get(binding)}] / 4u)`;
+    const available = `(doe_sizes[${slots.get(binding)}] / ${binding.bufferType === 'uniform' ? 16 : 4}u)`;
     return binding.elementCount === undefined ? available : `min(${available}, ${binding.elementCount}u)`;
   };
   const memory = [...ir.variables.values()];
   const memoryType = v => `${v.space === 'workgroup' ? 'threadgroup' : 'thread'} ${textTypes[v.type] ?? v.type}`;
   const { statements, helpers } = emitProgram(ir, {
-    extraParams: ir.bindings.map((b, i) => `device ${b.access === 'read' ? 'const ' : ''}${textTypes[b.type]} *b${i}`)
+    extraParams: ir.bindings.map(bufferParameter)
       .concat(ir.bindings.length ? ['constant uint *doe_sizes'] : [], memory.map(v => `${memoryType(v)} &${v.id}`)),
     extraArgs: ir.bindings.map((_, i) => 'b' + i).concat(ir.bindings.length ? ['doe_sizes'] : [], memory.map(v => v.id)),
     workgroupBarrier: 'threadgroup_barrier(mem_flags::mem_threadgroup)',
@@ -38,7 +42,7 @@ function emitMetal(ir) {
   });
   const args = ir.bindings.map(
     (b, i) =>
-      `device ${b.access === 'read' ? 'const ' : ''}${textTypes[b.type]} *b${i} [[buffer(${i})]]`,
+      `${bufferParameter(b, i)} [[buffer(${i})]]`,
   );
   if (args.length) args.push('constant uint *doe_sizes [[buffer(30)]]');
   const definitions = [];
@@ -62,6 +66,9 @@ function emitMetal(ir) {
     '#include <metal_stdlib>',
     'using namespace metal;',
     'template<typename T> inline T doe_load(device const T *p, uint i, uint count) {',
+    '  return i < count ? p[i] : T(0);',
+    '}',
+    'template<typename T> inline T doe_load(constant T *p, uint i, uint count) {',
     '  return i < count ? p[i] : T(0);',
     '}',
     'template<typename T> inline void doe_store(device T *p, uint i, uint count, T v) {',

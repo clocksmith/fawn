@@ -526,6 +526,14 @@ napi_value fn_gpu_base(Call &c) {
     return c.u64_val(doe_js_dx_gpu_base(h));
 }
 
+napi_value fn_cbv(Call &c) {
+    auto *d = lookup<ID3D12Device>(c.ctx, get_u64(c.env, c.args[0]), Device, "invalid device");
+    auto *r = lookup<ID3D12Resource>(c.ctx, get_u64(c.env, c.args[1]), Resource, "invalid buffer");
+    const HRESULT hr = doe_js_dx_cbv(d, r, get_u32(c.env, c.args[2]), get_u64(c.env, c.args[3]));
+    if (FAILED(hr)) throw_hresult("CreateConstantBufferView", hr);
+    return c.undef();
+}
+
 napi_value fn_srv(Call &c) {
     auto *d = lookup<ID3D12Device>(c.ctx, get_u64(c.env, c.args[0]), Device, "invalid device");
     auto *r = lookup<ID3D12Resource>(c.ctx, get_u64(c.env, c.args[1]), Resource, "invalid buffer");
@@ -623,6 +631,7 @@ constexpr Method methods[] = {
     {"viewStride", 1, fn_view_stride},
     {"cpuBase", 1, fn_cpu_base},
     {"gpuBase", 1, fn_gpu_base},
+    {"cbv", 4, fn_cbv},
     {"srv", 4, fn_srv},
     {"uav", 4, fn_uav},
     {"setRoot", 2, fn_set_root},

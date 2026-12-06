@@ -12,6 +12,7 @@ import { bitwise } from './tests/wgsl-bitwise.js';
 import { integerDivision } from './tests/wgsl-integer-division.js';
 import { workgroupMemory } from './tests/wgsl-workgroup-memory.js';
 import { workgroupInputs } from './tests/wgsl-workgroup-inputs.js';
+import { uniformArray } from './tests/wgsl-uniform-array.js';
 import { dotProduct } from './tests/wgsl-dot-product.js';
 import { compileWGSLToHLSL } from './wgsl-hlsl.js';
 
@@ -84,6 +85,7 @@ const fixtures = [
   [bitwise, 'main'],
   [vectorValues, 'main'],
   [scale, 'main'],
+  [uniformArray, 'main'],
   [workgroupMemory, 'main'],
   [storageValues, 'main'],
   [indexed, 'main'],

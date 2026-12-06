@@ -5,6 +5,7 @@ import { vectorValuesCase } from './tests/wgsl-vector-values.js';
 import { bitwiseCase } from './tests/wgsl-bitwise.js';
 import { integerDivisionCase } from './tests/wgsl-integer-division.js';
 import { workgroupCase } from './tests/wgsl-workgroup-inputs.js';
+import { uniformArrayCase } from './tests/wgsl-uniform-array.js';
 import { dotProduct } from './tests/wgsl-dot-product.js';
 
 const scope = process.argv[2];
@@ -37,6 +38,7 @@ const cases = [
   integerDivisionCase(),
   bitwiseCase(),
   vectorValuesCase(),
+  uniformArrayCase(),
 ];
 
 async function exercise(device, item) {
@@ -51,7 +53,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }`;
   const module = device.createShaderModule({ code });
   const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'main' } });
-  const src = device.createBuffer({ size: item.input.byteLength, usage: STORAGE | COPY_DST });
+  const src = device.createBuffer({ size: item.input.byteLength, usage: (item.inputUsage ?? STORAGE) | COPY_DST });
   const dst = device.createBuffer({ size: bytes, usage: STORAGE | COPY_SRC });
   const readback = device.createBuffer({ size: bytes, usage: READ | COPY_DST });
   try {

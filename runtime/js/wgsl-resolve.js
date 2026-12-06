@@ -780,11 +780,12 @@ export function entryMetadata(ir) {
       output: ir.resultStructure ? { structure: ir.resultStructure, fields: ir.outputs.map(publicIO) } :
         ir.output && publicIO(ir.output),
     }),
-    bindings: ir.bindings.map(({ group, binding, access, type, elementCount }, index) => ({
+    bindings: ir.bindings.map(({ group, binding, access, type, elementCount, bufferType }, index) => ({
       group,
       binding,
       index,
-      ...(elementCount !== undefined && { minBindingSize: elementCount * 4 }),
+      ...(bufferType && { bufferType }),
+      ...(elementCount !== undefined && { minBindingSize: elementCount * (bufferType === 'uniform' ? 16 : 4) }),
       access,
       type,
     })),

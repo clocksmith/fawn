@@ -5,6 +5,8 @@ const MAP_WRITE = 0x0002;
 const COPY_SRC = 0x0004;
 const COPY_DST = 0x0008;
 const STORAGE = 0x0080;
+const UNIFORM = 0x0040;
+export const bindingUsage = binding => binding.bufferType === 'uniform' ? UNIFORM : STORAGE;
 const ALIGNMENT = 4;
 // All ten buffer usage flags are legal at allocation. Each command validates its own usage.
 const SUPPORTED_USAGE = 0x03ff;
@@ -256,7 +258,7 @@ function createBufferCore(driver, onFailure) {
       dispatchCompute(program, bindings, workgroups) {
         assertRecording();
         const dispatch = compute.prepareDispatch(program, bindings, workgroups);
-        for (const buffer of dispatch.buffers) get(buffer, STORAGE, 0, 0, 'compute.buffer', true);
+        dispatch.buffers.forEach((buffer, i) => get(buffer, bindingUsage(dispatch.bindings[i]), 0, 0, 'compute.buffer', true));
         ops.push({ dispatch });
       },
       finish(label = '') {
@@ -371,8 +373,8 @@ function createBufferCore(driver, onFailure) {
             groups.push({ clear: true, dst: dest.handle, offset: op.dstOffset, length: op.length });
           }
         } else if (op.dispatch) {
-          const handles = op.dispatch.buffers.map(buffer => {
-            const item = get(buffer, STORAGE, 0, 0, 'submit.compute.buffer');
+          const handles = op.dispatch.buffers.map((buffer, i) => {
+            const item = get(buffer, bindingUsage(op.dispatch.bindings[i]), 0, 0, 'submit.compute.buffer');
             items.add(item);
             return item.handle;
           });

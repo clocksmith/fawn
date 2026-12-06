@@ -103,7 +103,7 @@ const BUILTIN_INPUTS = Object.freeze({
   global_invocation_id: 28,
   local_invocation_index: 29,
 });
-const STORAGE = Object.freeze({ input: 1, output: 3, workgroup: 4, private: 6, local: 7, buffer: 12 });
+const STORAGE = Object.freeze({ input: 1, uniform: 2, output: 3, workgroup: 4, private: 6, local: 7, buffer: 12 });
 const DECORATION = Object.freeze({
   block: 2,
   stride: 6,
@@ -236,11 +236,12 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
   ir.outputs.forEach((output, i) => interfaceVariable(output, outputIds[i], STORAGE.output, 0)); // Position
 
   for (const b of ir.bindings) {
-    const key = b.type + '/' + (b.elementCount ?? '');
+    const storage = b.bufferType === 'uniform' ? STORAGE.uniform : STORAGE.buffer;
+    const key = storage + '/' + b.type + '/' + (b.elementCount ?? '');
     if (!blocks.has(key)) {
       const array = b.elementCount === undefined ? declare('TypeRuntimeArray', scalar[b.type]) :
-        declare('TypeArray', scalar[b.type], constant('u32', BigInt(b.elementCount)));
-      decorate('Decorate', array, DECORATION.stride, 4);
+        declare('TypeArray', typeId(b.type), constant('u32', BigInt(b.elementCount)));
+      decorate('Decorate', array, DECORATION.stride, b.bufferType === 'uniform' ? 16 : 4);
       const block = declare('TypeStruct', array);
       decorate('Decorate', block, DECORATION.block);
       decorate('MemberDecorate', block, 0, DECORATION.offset, 0);
@@ -250,13 +251,13 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
     instruction(
       variables,
       'Variable',
-      pointer(STORAGE.buffer, blocks.get(key)),
+      pointer(storage, blocks.get(key)),
       variable,
-      STORAGE.buffer,
+      storage,
     );
     decorate('Decorate', variable, DECORATION.set, b.group);
     decorate('Decorate', variable, DECORATION.binding, b.binding);
-    if (b.access === 'read') decorate('Decorate', variable, DECORATION.nonWritable);
+    if (b.access === 'read' && storage !== STORAGE.uniform) decorate('Decorate', variable, DECORATION.nonWritable);
     buffers.set(b, variable);
   }
   for (const v of ir.variables.values()) {
@@ -280,7 +281,7 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
     const result = id();
     emit(
       'AccessChain',
-      pointer(STORAGE.buffer, scalar[binding.type]),
+      pointer(binding.bufferType === 'uniform' ? STORAGE.uniform : STORAGE.buffer, typeId(binding.type)),
       result,
       buffers.get(binding),
       constant('u32', 0n),
@@ -308,8 +309,18 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
     else emit('Store', p, stored);
     emit('Branch', merge);
     label(merge);
-    if (stored === undefined)
-      return op('Phi', n.type, constant(n.type, n.type === 'f32' ? 0 : 0n), from, loaded, access);
+    if (stored === undefined) {
+      let zero;
+      if (vectorTypes.has(n.type)) {
+        if (!constants.has(n.type)) {
+          const result = id();
+          instruction(types, 'ConstantNull', typeId(n.type), result);
+          constants.set(n.type, result);
+        }
+        zero = constants.get(n.type);
+      } else zero = constant(n.type, n.type === 'f32' ? 0 : 0n);
+      return op('Phi', n.type, zero, from, loaded, access);
+    }
   }
   function arrayAddress(n) {
     let local, storage = STORAGE.local;

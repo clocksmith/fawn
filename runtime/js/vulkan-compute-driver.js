@@ -11,7 +11,7 @@ export const vulkanComputeSignatures = {
   sets: [[h, h, p, n, p], status], write_buffer: [[h, h, n, n, h, 'u64', 'u64'], none],
   bind_pipeline: [[h, n, h], none], bind_sets: [[h, n, h, n, p, n, p, n], none], dispatch: [[h, n, n, n], none],
 };
-const COMPUTE = 1, STORAGE_BUFFER = 7, COMPUTE_STAGE = 0x20;
+const COMPUTE = 1, UNIFORM_BUFFER = 6, STORAGE_BUFFER = 7, COMPUTE_STAGE = 0x20;
 
 export function makeVulkanComputeDriver({ vk, ptr, device, limits, make, check, barrier, lifetime, textures }) {
   const { own, acquire, releaseHold, retire } = lifetime;
@@ -28,10 +28,11 @@ export function makeVulkanComputeDriver({ vk, ptr, device, limits, make, check, 
   // prebuilt SPIR-V with an explicit driver pipeline layout in shader.layout.
   function createComputePipeline(shader) {
     const { workgroupSize: size, bindings = [], layout: explicit } = shader;
+    const uniforms = bindings.filter(b => b.bufferType === 'uniform').length;
     const setCount = explicit ? explicit.groups.length
       : bindings.reduce((count, binding) => Math.max(count, binding.group + 1), 0);
     if (size.some((value, i) => value > limits.threads[i]) || size.reduce((a, b) => a * b, 1) > limits.invocations ||
-        bindings.length > limits.bindings || setCount > limits.sets) {
+        bindings.length - uniforms > limits.bindings || uniforms > 12 || setCount > limits.sets) {
       throw new RangeError('Shader exceeds selected Vulkan device limits');
     }
     const pipeline = { bindings, setLayouts: new BigUint64Array(explicit ? 0 : setCount), explicit };
@@ -41,7 +42,7 @@ export function makeVulkanComputeDriver({ vk, ptr, device, limits, make, check, 
       else {
         for (let i = 0; i < setCount; i++) {
           const words = Uint32Array.from(bindings.filter(b => b.group === i)
-            .flatMap(b => [b.binding, STORAGE_BUFFER, COMPUTE_STAGE]));
+            .flatMap(b => [b.binding, b.bufferType === 'uniform' ? UNIFORM_BUFFER : STORAGE_BUFFER, COMPUTE_STAGE]));
           pipeline.setLayouts[i] = make('set_layout', device, words.length ? ptr(words) : null, words.length / 3);
         }
         pipeline.layout = make('pipeline_layout', device, setCount ? ptr(pipeline.setLayouts) : null, setCount);
@@ -62,7 +63,7 @@ export function makeVulkanComputeDriver({ vk, ptr, device, limits, make, check, 
   // groups: [{ group, offsets }] indexed by bind group slot for explicit layouts.
   function recordDispatch(command, dispatch, pools, used, initialized) {
     const { pipeline, buffers, lengths, counts, groups } = dispatch;
-    if (counts.some((count, i) => count > limits.groups[i]) || (lengths ?? []).some(size => size > limits.range)) {
+    if (counts.some((count, i) => count > limits.groups[i]) || (lengths ?? []).some((size, i) => size > (pipeline.bindings[i]?.bufferType === 'uniform' ? limits.uniformRange : limits.range))) {
       throw new RangeError('Dispatch exceeds selected Vulkan device limits');
     }
     used.add(pipeline);
@@ -95,13 +96,16 @@ export function makeVulkanComputeDriver({ vk, ptr, device, limits, make, check, 
       }
     } else if (pipeline.setLayouts.length) {
       const sets = new BigUint64Array(pipeline.setLayouts.length);
-      const pool = make('descriptor_pool', device, sets.length,
-        ptr(Uint32Array.of(STORAGE_BUFFER, Math.max(1, pipeline.bindings.length))), 1);
+      const uniforms = pipeline.bindings.filter(b => b.bufferType === 'uniform').length;
+      const sizes = [];
+      if (uniforms) sizes.push(UNIFORM_BUFFER, uniforms);
+      if (uniforms < pipeline.bindings.length) sizes.push(STORAGE_BUFFER, pipeline.bindings.length - uniforms);
+      const pool = make('descriptor_pool', device, sets.length, ptr(Uint32Array.from(sizes)), sizes.length / 2);
       pools.push(pool);
       check(vk.sets(device, pool, ptr(pipeline.setLayouts), sets.length, ptr(sets)), 'vkAllocateDescriptorSets');
-      for (const { group, binding, index } of pipeline.bindings) {
+      for (const { group, binding, index, bufferType } of pipeline.bindings) {
         used.add(buffers[index]);
-        vk.write_buffer(device, sets[group], binding, STORAGE_BUFFER, buffers[index].buffer, 0n,
+        vk.write_buffer(device, sets[group], binding, bufferType === 'uniform' ? UNIFORM_BUFFER : STORAGE_BUFFER, buffers[index].buffer, 0n,
           BigInt(lengths[index]));
       }
       vk.bind_sets(command, COMPUTE, pipeline.layout, 0, ptr(sets), sets.length, null, 0);

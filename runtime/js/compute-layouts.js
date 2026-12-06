@@ -53,18 +53,18 @@ export function bindingLayoutEntry(entry, invalid) {
 }
 
 // Device-local explicit compute layouts. Auto layouts retain their pipeline-exclusive identity.
-// Compute bind groups bind whole static storage buffers, so explicit layouts admit only those.
+// Compute bind groups bind whole static buffers, so explicit layouts admit only those.
 export function createComputeLayouts(invalid, assertOpen, errors) {
   const groups = new WeakMap();
   const pipelines = new WeakMap();
 
-  function storageEntry(entry) {
+  function bufferEntry(entry) {
     const normalized = bindingLayoutEntry(entry, invalid);
-    if (!['storage', 'read-only-storage'].includes(normalized.type) || normalized.hasDynamicOffset) {
-      invalid('bindGroupLayout.entries', 'expected one static storage buffer layout');
+    if (!['storage', 'read-only-storage', 'uniform'].includes(normalized.type) || normalized.hasDynamicOffset) {
+      invalid('bindGroupLayout.entries', 'expected one static buffer binding');
     }
     const { binding, visibility, minBindingSize, access } = normalized;
-    return { binding, visibility, minBindingSize, access };
+    return { binding, visibility, minBindingSize, access, ...(normalized.type === 'uniform' && { bufferType: 'uniform' }) };
   }
 
   function createBindGroupLayout({ label = '', entries }) {
@@ -72,7 +72,7 @@ export function createComputeLayouts(invalid, assertOpen, errors) {
     const handle = { label: String(label) };
     const items = [...entries];
     try {
-      const normalized = items.map(storageEntry).sort((a, b) => a.binding - b.binding);
+      const normalized = items.map(bufferEntry).sort((a, b) => a.binding - b.binding);
       if (normalized.some((entry, i) => i && normalized[i - 1].binding === entry.binding)) {
         invalid('bindGroupLayout.entries', 'duplicate storage binding');
       }
@@ -93,9 +93,10 @@ export function createComputeLayouts(invalid, assertOpen, errors) {
         invalid('pipelineLayout.bindGroupLayouts', 'expected up to four layouts from this device');
       }
       for (const stage of [1, 2, 4]) {
-        let storage = 0;
-        for (const group of slots) storage += groups.get(group)?.entries.filter(e => e.visibility & stage).length ?? 0;
-        if (storage > 8) invalid('pipelineLayout.bindGroupLayouts', 'storage count exceeds the per-stage limit');
+        const visible = slots.flatMap(group => groups.get(group)?.entries ?? []).filter(e => e.visibility & stage);
+        const uniforms = visible.filter(e => e.bufferType === 'uniform').length;
+        if (uniforms > 12 || visible.length - uniforms > 8)
+          invalid('pipelineLayout.bindGroupLayouts', 'buffer count exceeds the per-stage limit');
       }
       pipelines.set(handle, slots);
     } catch (error) { errors.validation(error.message); }
@@ -107,7 +108,7 @@ export function createComputeLayouts(invalid, assertOpen, errors) {
     if (!slots) invalid('pipeline.layout', 'expected an explicit pipeline layout from this device');
     for (const binding of bindings) {
       const entry = groups.get(slots[binding.group])?.entries.find(item => item.binding === binding.binding);
-      if (!entry || !(entry.visibility & 4) || entry.access !== binding.access ||
+      if (!entry || !(entry.visibility & 4) || entry.access !== binding.access || entry.bufferType !== binding.bufferType ||
           (entry.minBindingSize > 0 && entry.minBindingSize < (binding.minBindingSize ?? 4))) {
         invalid('pipeline.layout', 'storage binding is incompatible with the shader');
       }

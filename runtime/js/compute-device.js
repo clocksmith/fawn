@@ -4,7 +4,7 @@ import { createDebugGroups } from './debug-groups.js';
 // WebGPU compute methods for the independent storage-buffer frontend.
 import { createRenderPipelines } from './render-pipeline.js';
 import { validateWGSLEntryPoints } from './wgsl.js';
-import { STORAGE } from './buffer-core.js';
+import { bindingUsage } from './buffer-core.js';
 
 const MAX_BIND_GROUPS = 4;
 
@@ -144,7 +144,9 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
       if (handle.size < Math.max(4, binding.minBindingSize ?? 0) || handle.size % 4) {
         invalid('bindGroup.entries.resource', 'invalid storage binding size');
       }
-      if (!(handle.usage & STORAGE)) invalid('bindGroup.entries.resource', 'missing STORAGE usage');
+      if (!(handle.usage & bindingUsage(binding)))
+        invalid('bindGroup.entries.resource', binding.bufferType === 'uniform' ? 'missing UNIFORM usage' : 'missing STORAGE usage');
+      if (binding.bufferType === 'uniform' && handle.size > 65536) invalid('bindGroup.entries.resource', 'uniform binding exceeds maximum size');
       if ((resource.offset ?? 0) !== 0 || (resource.size ?? handle.size) !== handle.size) {
         invalid('bindGroup.entries.resource', 'only whole storage buffers are supported');
       }

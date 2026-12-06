@@ -6,11 +6,12 @@ export function makeD3D12Compute(api, device) {
   if (!stride) throw new Error('D3D12 returned no descriptor increment');
   function createComputePipeline(shader) {
     const dxil = api.finalize(shader);
-    const layout = Uint32Array.from(shader.bindings.flatMap(b => [b.group, b.binding, Number(b.access === 'read_write')]));
+    const kinds = shader.bindings.map(b => b.bufferType === 'uniform' ? 2 : Number(b.access === 'read_write'));
+    const layout = Uint32Array.from(shader.bindings.flatMap((b, i) => [b.group, b.binding, kinds[i]]));
     const root = api.createRoot(device, layout);
     try {
       const pso = api.createPSO(device, root, dxil);
-      return { root, pso, writable: shader.bindings.map(b => b.access === 'read_write') };
+      return { root, pso, kinds };
     } catch (error) { api.release(root); throw error; }
   }
 
@@ -23,12 +24,13 @@ export function makeD3D12Compute(api, device) {
       heaps.push(heap);
       const base = BigInt(api.cpuBase(heap));
       for (let i = 0; i < buffers.length; i++) {
-        const write = pipeline.writable[i];
+        const kind = pipeline.kinds[i];
         const buffer = buffers[i];
-        transition(buffer, write ? 0x8 : 0x40); // UNORDERED_ACCESS or NON_PIXEL_SHADER_RESOURCE.
+        transition(buffer, [0x40, 0x8, 0x1][kind]); // NON_PIXEL_SHADER_RESOURCE, UNORDERED_ACCESS, CONSTANT_BUFFER.
         const dest = base + BigInt(i * stride);
         const words = Math.floor(lengths[i] / 4);
-        if (write) api.uav(device, buffer, words, dest);
+        if (kind === 2) api.cbv(device, buffer, Math.ceil(lengths[i] / 256) * 256, dest);
+        else if (kind === 1) api.uav(device, buffer, words, dest);
         else api.srv(device, buffer, words, dest);
       }
       api.setHeap(list, heap);
@@ -36,7 +38,7 @@ export function makeD3D12Compute(api, device) {
     }
     api.dispatch(list, ...counts);
     for (let i = 0; i < buffers.length; i++) {
-      if (pipeline.writable[i]) api.uavBarrier(list, buffers[i]);
+      if (pipeline.kinds[i] === 1) api.uavBarrier(list, buffers[i]);
     }
   }
   return {
