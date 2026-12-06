@@ -103,7 +103,7 @@ export interface JSTextureComputeDevice extends JSComputeDevice {
     compare?: 'never' | 'less' | 'equal' | 'less-equal' | 'greater' | 'not-equal' | 'greater-equal' | 'always';
   }): { label: string };
   createCommandEncoder(descriptor?: Label): ComputeEncoder & {
-    beginRenderPass?(descriptor: Label & {
+    beginRenderPass?(descriptor: Label & { maxDrawCount?: number;
       colorAttachments: Iterable<{
         view: JSColorTexture | { label: string };
         loadOp: 'clear' | 'load'; storeOp: 'store' | 'discard';
@@ -134,6 +134,7 @@ interface JSRenderPipelineDescriptor extends Label {
 type JSColorCommandEncoder = ReturnType<JSTextureComputeDevice['createCommandEncoder']>;
 type JSColorPassMethod = NonNullable<JSColorCommandEncoder['beginRenderPass']>;
 interface JSVertexRenderPass {
+  executeBundles(bundles: Iterable<Label>): void;
   setViewport(x: number, y: number, width: number, height: number, minDepth: number, maxDepth: number): void;
   setScissorRect(x: number, y: number, width: number, height: number): void;
   setBlendConstant(color: readonly [number, number, number, number] | { r: number; g: number; b: number; a: number }): void;
@@ -148,6 +149,11 @@ interface JSVertexRenderPass {
   drawIndexed(indexCount: number, instanceCount?: number, firstIndex?: number, baseVertex?: number, firstInstance?: number): void;
 }
 export interface JSVulkanDevice extends JSTextureComputeDevice {
+  createRenderBundleEncoder?(descriptor: Label & { colorFormats: Iterable<string | null>; sampleCount?: number;
+    depthStencilFormat?: string; depthReadOnly?: boolean; stencilReadOnly?: boolean }): Omit<JSVertexRenderPass,
+      'executeBundles' | 'setViewport' | 'setScissorRect' | 'setBlendConstant' | 'setStencilReference'> & Label & {
+    finish(descriptor?: Label): Label; pushDebugGroup(label: string): void; popDebugGroup(): void; insertDebugMarker(label: string): void;
+  };
   createRenderPipeline?(descriptor: JSRenderPipelineDescriptor): JSPipeline;
   createRenderPipelineAsync?(descriptor: JSRenderPipelineDescriptor): Promise<JSPipeline>;
   createCommandEncoder(descriptor?: Label): Omit<JSColorCommandEncoder, 'beginRenderPass'> & {

@@ -16,8 +16,10 @@ function clearColor(value) {
   });
 }
 
-export function createRenderPass(descriptor, renderView, encoder, beginPass, endPass, invalidate, renderMethods, trackBuffer, maxDimension) {
+export function createRenderPass(descriptor, renderView, encoder, beginPass, endPass, invalidate, renderMethods, trackBuffer, maxDimension, bundles) {
   const label = String(descriptor.label ?? '');
+  const maxDrawCount = descriptor.maxDrawCount === undefined ? 50000000 : Math.trunc(+descriptor.maxDrawCount);
+  if (maxDrawCount < 0 || !Number.isSafeInteger(maxDrawCount)) throw new TypeError('Invalid renderPass.maxDrawCount');
   // WebIDL converts the descriptor on the content timeline before locking the encoder.
   const attachments = [...descriptor.colorAttachments].map((attachment) => {
     if (attachment == null) return null;
@@ -78,7 +80,7 @@ export function createRenderPass(descriptor, renderView, encoder, beginPass, end
   return {
     label,
     ...debug.methods,
-    ...renderMethods?.(commands, checked, trackBuffer, attachment, maxDimension),
+    ...renderMethods?.(commands, checked, trackBuffer, attachment, maxDimension, bundles, maxDrawCount),
     end() {
       checked(() => {
         endPass();

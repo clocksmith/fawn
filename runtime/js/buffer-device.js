@@ -1,4 +1,5 @@
 // Explicit WebGPU-shaped frontend for the independent JavaScript buffer core.
+import { createRenderBundles } from './render-bundle.js';
 import { createRenderPass } from './render-device.js';
 import { createTextureSurface } from './texture-device.js';
 import { createDebugGroups } from './debug-groups.js';
@@ -247,6 +248,8 @@ export function createBufferDevice(driver, createComputeSurface) {
     return state.handle;
   }, assertOpen, errors);
 
+  const bundles = compute?.renderMethods && createRenderBundles(compute.renderMethods, bufferState, errors);
+
   function createCommandEncoder(descriptor = {}) {
     if (descriptor !== undefined && descriptor !== null && (typeof descriptor !== 'object' || Array.isArray(descriptor))) {
       throw new TypeError('Invalid command encoder descriptor');
@@ -262,7 +265,7 @@ export function createBufferDevice(driver, createComputeSurface) {
         setPipeline() {},
         setBindGroup() {},
         dispatchWorkgroups() {},
-        ...(compute?.renderMethods && { setVertexBuffer() {}, setIndexBuffer() {}, draw() {}, drawIndexed() {}, drawIndirect() {}, drawIndexedIndirect() {},
+        ...(compute?.renderMethods && { setVertexBuffer() {}, setIndexBuffer() {}, draw() {}, drawIndexed() {}, drawIndirect() {}, drawIndexedIndirect() {}, executeBundles() {},
           setViewport() {}, setScissorRect() {}, setBlendConstant() {}, setStencilReference() {} }),
         end() {},
       });
@@ -314,6 +317,7 @@ export function createBufferDevice(driver, createComputeSurface) {
     }
     function trackBuffer(buffer) {
       const state = bufferState(buffer);
+      if (state.invalid) throw operationError('Invalid buffer in command encoder');
       uses.add(state);
       return state.handle;
     }
@@ -324,7 +328,7 @@ export function createBufferDevice(driver, createComputeSurface) {
       ...(core.supportsRenderPass && {
         beginRenderPass(descriptor) {
           return createRenderPass(descriptor, textures.renderView, encoder, beginPass, endPass, invalidateEncoder,
-            compute?.renderMethods, trackBuffer, target.limits.maxTextureDimension2D);
+            compute?.renderMethods, trackBuffer, target.limits.maxTextureDimension2D, bundles);
         },
       }),
       ...(textures && {
@@ -439,6 +443,7 @@ export function createBufferDevice(driver, createComputeSurface) {
 
   return Object.assign(target, {
     ...compute?.deviceMethods,
+    ...(bundles && { createRenderBundleEncoder: bundles.createRenderBundleEncoder }),
     ...(textures && { createTexture: textures.createTexture, createSampler: textures.createSampler }),
     ...(driver.diagnostics && { doeDiagnostics: () => driver.diagnostics() }),
     createBuffer, createCommandEncoder, queue,

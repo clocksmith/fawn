@@ -511,7 +511,7 @@ export function makeVulkanGraphics(context) {
       pipeline.colors.every((format, i) => format === target.colors[i]);
   }
   function rangeCheck(binding, first, count, path) {
-    if (!count || !binding.slot.stride) return;
+    if (first + count === 0) return;
     const last = (first + count - 1) * binding.slot.stride + binding.slot.end;
     if (last > binding.size) invalid(path, 'vertex range exceeds the bound buffer');
   }
@@ -560,6 +560,13 @@ export function makeVulkanGraphics(context) {
       const [op, ...args] = item;
       const path = `renderPass.${op}`;
       switch (op) {
+      case 'resetBindings':
+        pipeline = null;
+        index = null;
+        dirty = true;
+        groups.length = 0;
+        vertices.clear();
+        break;
       case 'setPipeline': {
         const [next] = args;
         if (!next?.handle || !compatible(next, target)) {
