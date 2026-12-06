@@ -35,6 +35,7 @@ jobs:
           bun test ./*.test.js
           bun compute-parity.js vulkan-software
           bun texture-parity.js vulkan software
+          bun tests/webgpu-render.js
           bun render-parity.js software
           bun vulkan-order.js software
           bun policy-parity.js software

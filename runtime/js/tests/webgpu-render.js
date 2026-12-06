@@ -1,0 +1,78 @@
+// The application uses only ordinary WebGPU methods after adapter selection.
+import assert from 'node:assert/strict';
+import { createGPU } from '../provider-adapter.js';
+import { graphics } from './wgsl-graphics.js';
+
+const gpu = createGPU({ backend: 'vulkan', adapterType: 'software' });
+const adapter = await gpu.requestAdapter({ forceFallbackAdapter: true });
+const device = await adapter.requestDevice();
+try {
+  device.pushErrorScope('validation');
+  const shader = device.createShaderModule({ code: graphics });
+  assert.deepEqual((await shader.getCompilationInfo()).messages, []);
+  const vertexLayout = { arrayStride: 8, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] };
+  // Omitted entry points are selected by stage in this mixed module.
+  const descriptor = { layout: 'auto', vertex: { module: shader, buffers: [vertexLayout] },
+    fragment: { module: shader, targets: [{ format: 'rgba8unorm' }] } };
+  const pipeline = device.createRenderPipeline(descriptor);
+  const indexed = await device.createRenderPipelineAsync({ ...descriptor, layout: device.createPipelineLayout({ bindGroupLayouts: [] }) });
+  const vertices = Float32Array.of(-1, -1, 0, -1, -1, 1, 0, -1, 0, 1, -1, 1);
+  const vertexBuffer = device.createBuffer({ size: vertices.byteLength, usage: 32 | 8 });
+  const indexBuffer = device.createBuffer({ size: 12, usage: 16 | 8 });
+  device.queue.writeBuffer(vertexBuffer, 0, vertices);
+  device.queue.writeBuffer(indexBuffer, 0, Uint16Array.of(0, 1, 2, 3, 4, 5));
+  const texture = device.createTexture({ size: [4, 4], format: 'rgba8unorm', usage: 16 | 1 });
+  const output = device.createBuffer({ size: 1024, usage: 1 | 8 });
+  device.queue.writeBuffer(output, 0, new Uint8Array(1024).fill(0x5a));
+  const encoder = device.createCommandEncoder();
+  const pass = encoder.beginRenderPass({ colorAttachments: [{ view: texture.createView(), loadOp: 'clear',
+    clearValue: [0, 0, 1, 1], storeOp: 'store' }] });
+  const emptyGroup = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [] });
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(0, emptyGroup);
+  pass.setVertexBuffer(0, vertexBuffer);
+  pass.draw(3);
+  pass.setPipeline(indexed);
+  pass.setIndexBuffer(indexBuffer, 'uint16');
+  pass.drawIndexed(3, 1, 3);
+  pass.end();
+  encoder.copyTextureToBuffer({ texture }, { buffer: output, bytesPerRow: 256 }, [4, 4]);
+  device.queue.submit([encoder.finish()]);
+  texture.destroy();
+  vertexBuffer.destroy();
+  indexBuffer.destroy();
+  await output.mapAsync(1);
+  const expected = new Uint8Array(1024).fill(0x5a);
+  for (let y = 0; y < 4; y++) {
+    for (let x = 0; x < 4; x++) {
+      const rgb = x >= 2 ? [0, 0, 255] : y < 2 ? [255, 0, 0] : [0, 255, 0];
+      expected.set([...rgb, 255], y * 256 + x * 4);
+    }
+  }
+  assert.deepEqual(new Uint8Array(output.getMappedRange()), expected);
+  output.unmap();
+  assert.equal(await device.popErrorScope(), null);
+  assert.throws(() => device.createRenderPipeline({ layout: 'auto' }), TypeError);
+  device.pushErrorScope('validation');
+  device.createRenderPipeline({ ...descriptor, vertex: { module: shader, buffers: [] } });
+  assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+  const invalidTexture = device.createTexture({ size: [4, 4], format: 'rgba8unorm', usage: 16 });
+  const invalid = device.createCommandEncoder();
+  const badPass = invalid.beginRenderPass({ colorAttachments: [{ view: invalidTexture.createView(),
+    loadOp: 'clear', storeOp: 'store' }] });
+  badPass.setPipeline(pipeline);
+  badPass.draw(3);
+  badPass.end();
+  device.pushErrorScope('validation');
+  const invalidCommands = invalid.finish();
+  assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+  device.pushErrorScope('validation');
+  device.queue.submit([invalidCommands]);
+  assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+  invalidTexture.destroy();
+  await assert.rejects(device.createRenderPipelineAsync({ ...descriptor,
+    vertex: { ...descriptor.vertex, entryPoint: 'colors' } }), e => e.name === 'GPUPipelineError' && e.reason === 'validation');
+  console.log(JSON.stringify({ adapter: device.adapterInfo, bytesVerified: expected.length, draws: ['draw', 'drawIndexed'] }));
+} finally {
+  device.destroy();
+}

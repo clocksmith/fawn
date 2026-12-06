@@ -351,7 +351,7 @@ export function makeVulkanGraphics(context) {
   function normalize(pass) {
     if (pass.colorAttachments) return pass;
     const { view, loadOp, storeOp, clearValue } = pass;
-    return { colorAttachments: [{ view, loadOp, storeOp, clearValue }], commands: [] };
+    return { colorAttachments: [{ view, loadOp, storeOp, clearValue }], commands: pass.commands ?? [] };
   }
   function attachmentView(view, path) {
     if (!view?.handle || !(view.texture.usage & RENDER_ATTACHMENT) || view.mipLevelCount !== 1 ||

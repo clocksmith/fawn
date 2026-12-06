@@ -163,6 +163,22 @@ node runtime/js/compute-parity.js hlsl-vulkan-software
 This control uses the same kernels and expected bytes. Its finalizer is
 glslang and its execution API is Vulkan.
 
+## WGSL draws through the public Vulkan frontend
+
+A graphics-capable Vulkan device supports `createRenderPipeline` and
+`createRenderPipelineAsync` for one single-sample `rgba8unorm` target, an
+automatic or empty layout and vertex/fragment shaders within the JS compiler
+profile. The encoder records `setPipeline`, `setVertexBuffer`, `setIndexBuffer`,
+`draw` and `drawIndexed`. Shader resources, depth, multisampling and the other
+standalone Vulkan draw features still require public frontend integration.
+
+With the Vulkan environment above, run
+`bun runtime/js/tests/webgpu-render.js` or `node runtime/js/tests/webgpu-render.js`.
+The unchanged WebGPU workload uses a mixed shader module, selects each stage,
+draws with both pipeline creation paths, and checks all 1,024 bytes of readback
+including untouched padding. Its negative controls exercise missing vertex
+attributes, a missing vertex buffer and invalid stage selection.
+
 ## Color texture transfers
 
 Bun/Metal exposes single-mip, single-layer `rgba8unorm` 2D textures up to
@@ -180,7 +196,7 @@ subresources through a queue-ordered GPU transfer buffer. A submission reuses
 one buffer sized for its largest copy and releases it at completion. Texture usage accepts copy source (1), copy destination
 (2) and texture binding (4). Node, Bun and Deno Vulkan also accept render attachment
 (16) on graphics-capable queues. One `rgba8unorm` color attachment supports
-clear, load, store and discard. Sampling, draws, additional
+clear, load, store and discard. See the public WGSL draw scope above. Sampling, additional
 formats and D3D12 textures remain open.
 
 The fixture uploads a three-by-two region into a five-by-three texture, sets the last pixel in the first row using a separate encoded copy, and reads all pixels

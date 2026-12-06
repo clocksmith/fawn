@@ -29,6 +29,10 @@ function createBufferCore(driver, onFailure) {
   const textures = new WeakMap();
   const views = new WeakMap();
   const live = new Set();
+  const renderPipelines = new WeakMap();
+  const pipelineCollection = new FinalizationRegistry(item => {
+    if (live.delete(item)) retire(item);
+  });
   const recordings = new WeakMap();
   const compute = createComputeCommands(driver);
   const outstanding = new Set();
@@ -37,6 +41,7 @@ function createBufferCore(driver, onFailure) {
   let failure;
   let closing;
   let clearSource;
+  let emptyRenderLayout;
 
   function fail(error) {
     if (!failure) { failure = error; onFailure?.(error); }
@@ -189,6 +194,18 @@ function createBufferCore(driver, onFailure) {
     return schedule([dst], () => driver.write(dst.handle, offset, snapshot), true);
   }
 
+  function createRenderPipeline(descriptor) {
+    assertOpen();
+    emptyRenderLayout ??= native(() => driver.createPipelineLayout([]), true);
+    const handle = native(() => driver.createRenderPipeline({ ...descriptor, layout: emptyRenderLayout }), true);
+    const token = Object.freeze({ slots: handle.slots, stripIndexFormat: handle.stripIndexFormat });
+    const item = { handle, uses: new Set(), release: driver.releaseRenderPipeline };
+    renderPipelines.set(token, item);
+    live.add(item);
+    pipelineCollection.register(token, item);
+    return token;
+  }
+
   function createCommandEncoder() {
     assertOpen();
     const ops = [];
@@ -306,7 +323,21 @@ function createBufferCore(driver, onFailure) {
         if (op.renderPass) {
           const view = renderView(op.renderPass.view);
           items.add(view.texture);
-          groups.push({ renderPass: { ...op.renderPass, texture: view.texture.handle, view: view.native } });
+          const commands = (op.renderPass.commands ?? []).map(([name, ...args]) => {
+            if (name === 'setPipeline') {
+              const item = renderPipelines.get(args[0]);
+              if (!item || !live.has(item)) invalid('submit.renderPass.pipeline', 'unknown pipeline');
+              items.add(item);
+              args[0] = item.handle;
+            } else if ((name === 'setVertexBuffer' && args[1] !== null) || name === 'setIndexBuffer') {
+              const i = name === 'setVertexBuffer' ? 1 : 0;
+              const item = get(args[i], i === 1 ? 32 : 16, 0, 0, 'submit.renderPass.buffer');
+              items.add(item);
+              args[i] = item.handle;
+            }
+            return [name, ...args];
+          });
+          groups.push({ renderPass: { ...op.renderPass, commands, texture: view.texture.handle, view: view.native } });
         } else if (op.blit) {
           const { source, destination, pitch } = op.blit;
           const src = textureItem(source.texture);
@@ -398,6 +429,9 @@ function createBufferCore(driver, onFailure) {
         live.delete(item);
         try { retire(item); } catch (error) { fail(error); }
       }
+      if (emptyRenderLayout) {
+        try { driver.releasePipelineLayout(emptyRenderLayout); } catch (error) { fail(error); }
+      }
       if (clearSource != null) {
         try { driver.release(clearSource); } catch (error) { fail(error); }
       }
@@ -412,6 +446,7 @@ function createBufferCore(driver, onFailure) {
   return Object.freeze({
     createBuffer, writeBuffer, createCommandEncoder, submit, submitMany, readBuffer, commitMapping, onSubmittedWorkDone,
     ...(driver.createTexture && { createTexture, createView, createSampler, assertTextureLive: handle => { textureItem(handle); }, colorTransferBytes: driver.colorTransferBytes, supportsRenderPass: Boolean(driver.supportsRenderPass) }),
+    ...(driver.createRenderPipeline && { createRenderPipeline }),
     createComputeProgram(...args) { assertOpen(); return compute.createComputeProgram(...args); },
     close,
   });

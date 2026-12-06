@@ -1,7 +1,8 @@
 import { createComputeLayouts } from './compute-layouts.js';
 import { createDebugGroups } from './debug-groups.js';
 // WebGPU compute methods for the independent storage-buffer frontend.
-import { validateWGSL } from './wgsl.js';
+import { createRenderPipelines } from './render-pipeline.js';
+import { validateWGSLEntryPoints } from './wgsl.js';
 import { STORAGE } from './buffer-core.js';
 
 const MAX_BIND_GROUPS = 4;
@@ -21,7 +22,11 @@ function groupIndex(value) {
 }
 
 class GPUPipelineError extends DOMException {
-  constructor(message, reason) { super(message, 'GPUPipelineError'); this.reason = reason; }
+  constructor(message, reason) {
+    super(message, 'GPUPipelineError');
+    this.reason = reason;
+    if (typeof this.stack !== 'string') Error.captureStackTrace(this, GPUPipelineError);
+  }
 }
 
 function validationFailure(error) {
@@ -42,7 +47,7 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
     let entries;
     let message;
     try {
-      entries = validateWGSL(code);
+      entries = validateWGSLEntryPoints(code);
     } catch (error) {
       if (error.name !== 'WGSLError') throw error;
       message = Object.freeze({
@@ -82,15 +87,24 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
     return pipeline;
   }
 
+  function shaderEntry(descriptor, stage) {
+    const module = modules.get(descriptor?.module);
+    if (!module) invalid('pipeline.' + stage + '.module', 'expected a shader on this device');
+    if (module.message) invalid('pipeline.' + stage + '.module', module.message.message);
+    if (Object.keys(descriptor.constants ?? {}).length) invalid('pipeline.' + stage + '.constants', 'overrides are unsupported');
+    const entries = module.entries.filter(entry => entry.stage === stage);
+    const entryPoint = descriptor.entryPoint ?? (entries.length === 1 ? entries[0].name : undefined);
+    if (!entries.some(entry => entry.name === entryPoint)) invalid('pipeline.' + stage + '.entryPoint', 'select one entry of the requested stage');
+    return { code: module.code, entryPoint };
+  }
+
+  const render = core.createRenderPipeline && createRenderPipelines(core, errors, assertOpen, shaderEntry, explicit, layouts, groups, invalid,
+    error => new GPUPipelineError(error.message, validationFailure(error) ? 'validation' : 'internal'));
+
   function buildProgram({ layout, compute }) {
     if (layout !== 'auto' && !explicit.slots(layout)) invalid('pipeline.layout', 'invalid pipeline layout');
-    if (!modules.has(compute?.module)) invalid('pipeline.compute.module', 'expected a shader on this device');
-    if (Object.keys(compute.constants ?? {}).length) invalid('pipeline.compute.constants', 'overrides are unsupported');
-    const module = modules.get(compute.module);
-    if (module.message) invalid('pipeline.compute.module', module.message.message);
-    const entryPoint = compute.entryPoint ?? (module.entries.length === 1 ? module.entries[0] : undefined);
-    if (entryPoint === undefined) invalid('pipeline.compute.entryPoint', 'select one compute entry point');
-    return core.createComputeProgram(module.code, entryPoint, layout === 'auto' ? undefined :
+    const { code, entryPoint } = shaderEntry(compute, 'compute');
+    return core.createComputeProgram(code, entryPoint, layout === 'auto' ? undefined :
       bindings => explicit.validateShader(layout, bindings));
   }
 
@@ -214,7 +228,9 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
   }
 
   return {
+    renderMethods: render?.passMethods,
     deviceMethods: {
+      ...(render && { createRenderPipeline: render.createRenderPipeline, createRenderPipelineAsync: render.createRenderPipelineAsync }),
       createShaderModule, createComputePipeline, createComputePipelineAsync, createBindGroup,
       createBindGroupLayout: explicit.createBindGroupLayout, createPipelineLayout: explicit.createPipelineLayout,
     },

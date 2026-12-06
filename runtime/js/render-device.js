@@ -12,7 +12,7 @@ function clearColor(value) {
   });
 }
 
-export function createRenderPass(descriptor, renderView, encoder, beginPass, endPass, invalidate) {
+export function createRenderPass(descriptor, renderView, encoder, beginPass, endPass, invalidate, renderMethods, trackBuffer) {
   const label = String(descriptor.label ?? '');
   // WebIDL converts the descriptor on the content timeline before locking the encoder.
   const attachments = [...descriptor.colorAttachments].map((attachment) => {
@@ -31,6 +31,7 @@ export function createRenderPass(descriptor, renderView, encoder, beginPass, end
     };
   });
   let active = false;
+  const commands = [];
   try {
     beginPass();
     active = true;
@@ -51,6 +52,7 @@ export function createRenderPass(descriptor, renderView, encoder, beginPass, end
     }
     encoder.renderPass({
       view: renderView(color.view),
+      commands,
       loadOp: color.loadOp,
       storeOp: color.storeOp,
       clearValue: color.clearValue,
@@ -70,6 +72,7 @@ export function createRenderPass(descriptor, renderView, encoder, beginPass, end
   return {
     label,
     ...debug.methods,
+    ...renderMethods?.(commands, checked, trackBuffer),
     end() {
       checked(() => {
         endPass();
