@@ -232,8 +232,9 @@ int main(void)
     const char *wgsl =
         "@group(0) @binding(0) var<storage, read> src: array<u32>;\n"
         "@group(0) @binding(1) var<storage, read_write> dst: array<u32>;\n"
+        "override multiplier: u32 = 1u; @id(7) override bias: u32 = 0u;\n"
         "@compute @workgroup_size(1) fn transform(@builtin(global_invocation_id) gid: vec3<u32>) {\n"
-        "  dst[gid.x] = src[gid.x] * 3u + 7u;\n"
+        "  dst[gid.x] = src[gid.x] * multiplier + bias;\n"
         "}\n";
     WGPUShaderSourceWGSL wgsl_src = WGPU_SHADER_SOURCE_WGSL_INIT;
     wgsl_src.code = (WGPUStringView){wgsl, WGPU_STRLEN};
@@ -281,7 +282,13 @@ int main(void)
 
     WGPUComputePipelineDescriptor cp_desc = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
     cp_desc.layout = pl;
+    WGPUConstantEntry constants[] = {
+        {.key = {"multiplier", WGPU_STRLEN}, .value = 3},
+        {.key = {"7", 1}, .value = 7},
+    };
     cp_desc.compute.module = shader;
+    cp_desc.compute.constantCount = 2;
+    cp_desc.compute.constants = constants;
     cp_desc.compute.entryPoint = (WGPUStringView){"transform", 9};
     WGPUComputePipeline pipeline = wgpuDeviceCreateComputePipeline(s.device, &cp_desc);
     assert(pipeline);

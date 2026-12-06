@@ -51,9 +51,11 @@ function createSoftwareJsGpu() {
       return descriptor;
     },
     releaseSampler() {},
-    compileShader(code, entryPoint) {
+    compileShader(code, entryPoint, stage, constants) {
       assert.equal(entryPoint, 'transform');
-      assert.ok(code.includes('src[gid.x] * 3u + 7u'));
+      assert.ok(code.includes('src[gid.x] * multiplier + bias'));
+      assert.equal(stage, 'compute');
+      assert.deepEqual({ ...constants }, { multiplier: 3, '7': 7 });
       return {
         workgroupSize: [1, 1, 1],
         bindings: [

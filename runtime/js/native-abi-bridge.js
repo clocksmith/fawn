@@ -369,23 +369,27 @@ export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity
         }
         return save('pl', object(a, 'device').createPipelineLayout({ bindGroupLayouts }));
       }
-      case 'cpipeline': {
-        const entryPoint = payload.length ? payload.toString('utf8') : undefined;
-        const layout = x ? object(x, 'pl') : 'auto';
-        const pipeline = object(a, 'device').createComputePipeline({
-          layout,
-          compute: { module: object(b, 'shaderModule').module, ...(entryPoint ? { entryPoint } : {}) },
-        });
-        return save('computePipeline', pipeline);
-      }
+      case 'cpipeline':
       case 'cpipeline_async': {
-        const entryPoint = payload.length ? payload.toString('utf8') : undefined;
-        const layout = x ? object(x, 'pl') : 'auto';
+        const constants = Object.create(null);
+        for (let offset = y; offset < payload.length;) {
+          const length = payload.readUInt32LE(offset);
+          const key = payload.toString('utf8', offset + 12, offset + 12 + length);
+          constants[key] = payload.readDoubleLE(offset + 4);
+          offset += 12 + length;
+        }
+        const device = object(a, 'device');
+        const descriptor = {
+          layout: x ? object(x, 'pl') : 'auto',
+          compute: { module: object(b, 'shaderModule').module, constants,
+            entryPoint: z ? payload.toString('utf8', 0, y) : undefined },
+        };
+        if (op === 'cpipeline') {
+          try { return save('computePipeline', device.createComputePipeline(descriptor)); }
+          catch (error) { if (error instanceof TypeError) return 0; throw error; }
+        }
         return trackFuture(
-          object(a, 'device').createComputePipelineAsync({
-            layout,
-            compute: { module: object(b, 'shaderModule').module, ...(entryPoint ? { entryPoint } : {}) },
-          }),
+          Promise.resolve().then(() => device.createComputePipelineAsync(descriptor)),
           (err, pipeline) => {
             if (err) {
               return { status: err.reason === 'validation' ? 3 : 4, message: err.message };
