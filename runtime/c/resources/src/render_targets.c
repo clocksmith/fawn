@@ -22,9 +22,9 @@ static bool target_caps(WGPUTextureFormat format, uint32_t *cost, uint32_t *alig
     case WGPUTextureFormat_R8Snorm: c=1; a=1; flags=MS|RESOLVE; break;
     case WGPUTextureFormat_RG8Snorm: c=2; a=1; flags=MS|RESOLVE; break;
     case WGPUTextureFormat_RGBA8Snorm: c=4; a=1; flags=MS|RESOLVE; break;
-    case WGPUTextureFormat_R16Unorm: case WGPUTextureFormat_R16Snorm: c=2; a=2; flags=MS|RESOLVE; break;
-    case WGPUTextureFormat_RG16Unorm: case WGPUTextureFormat_RG16Snorm: c=4; a=2; flags=MS|RESOLVE; break;
-    case WGPUTextureFormat_RGBA16Unorm: case WGPUTextureFormat_RGBA16Snorm: c=8; a=2; flags=MS|RESOLVE; break;
+    case WGPUTextureFormat_R16Unorm: case WGPUTextureFormat_R16Snorm: c=2; a=2; flags=MS; break;
+    case WGPUTextureFormat_RG16Unorm: case WGPUTextureFormat_RG16Snorm: c=4; a=2; flags=MS; break;
+    case WGPUTextureFormat_RGBA16Unorm: case WGPUTextureFormat_RGBA16Snorm: c=8; a=2; flags=MS; break;
     case WGPUTextureFormat_R8Unorm: c = 1; a = 1; flags = MS | RESOLVE; break;
     case WGPUTextureFormat_R8Uint: case WGPUTextureFormat_R8Sint: c = 1; a = 1; flags = MS; break;
     case WGPUTextureFormat_RG8Unorm: c = 2; a = 1; flags = MS | RESOLVE; break;

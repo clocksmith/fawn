@@ -254,6 +254,7 @@ void doe_dx_geometry_transition(doe_dx_native_commands *commands, const doe_dx_n
     const doe_dx_mesh_draw_desc *draw, bool restore);
 void doe_dx_bind_geometry(doe_dx_native_commands *commands, doe_dx_native_pipeline *pipeline,
     const doe_dx_native_geometry *geometry, const doe_dx_mesh_draw_desc *draw);
+bool doe_dx_unfilterable_float(DXGI_FORMAT format);
 DXGI_FORMAT doe_dx_texture_format(doe_dx_format format);
 doe_dx_status doe_dx_prepare_sets(doe_dx_native_commands *,const doe_dx_resource_set *,size_t,
     doe_dx_sizes_cache *,doe_dx_descriptor_use **,doe_dx_error *);

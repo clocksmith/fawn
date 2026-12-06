@@ -57,6 +57,40 @@ static void read_write_execution(state *s)
     wgpuBufferRelease(readback);
 }
 
+static void normalized16_bindings(state *s)
+{
+    const WGPUTextureFormat formats[]={WGPUTextureFormat_R16Unorm,WGPUTextureFormat_R16Snorm,
+        WGPUTextureFormat_RG16Unorm,WGPUTextureFormat_RG16Snorm,WGPUTextureFormat_RGBA16Unorm,WGPUTextureFormat_RGBA16Snorm};
+    for (size_t i=0;i<sizeof(formats)/sizeof(*formats);++i) {
+        WGPUTexture image=texture(s,formats[i],WGPUTextureUsage_TextureBinding,1);
+        WGPUTextureView view=wgpuTextureCreateView(image,NULL);
+        assert(view);
+        WGPUBindGroupEntry binding={.textureView=view};
+        for (unsigned filtering=0;filtering<2;++filtering) {
+            WGPUBindGroupLayoutEntry entry=WGPU_BIND_GROUP_LAYOUT_ENTRY_INIT;
+            entry.visibility=WGPUShaderStage_Fragment;
+            entry.texture.sampleType=filtering ? WGPUTextureSampleType_Float : WGPUTextureSampleType_UnfilterableFloat;
+            entry.texture.viewDimension=WGPUTextureViewDimension_2D;
+            WGPUBindGroupLayoutDescriptor descriptor={.entryCount=1,.entries=&entry};
+            WGPUBindGroupLayout layout=wgpuDeviceCreateBindGroupLayout(s->device,&descriptor);
+            assert(layout);
+            WGPUBindGroupDescriptor group_descriptor={.layout=layout,.entryCount=1,.entries=&binding};
+            if (filtering) wgpuDevicePushErrorScope(s->device,WGPUErrorFilter_Validation);
+            WGPUBindGroup group_handle=wgpuDeviceCreateBindGroup(s->device,&group_descriptor);
+            if (filtering) {
+                assert(!group_handle);
+                expect_validation(s);
+            } else {
+                assert(group_handle);
+                wgpuBindGroupRelease(group_handle);
+            }
+            wgpuBindGroupLayoutRelease(layout);
+        }
+        wgpuTextureViewRelease(view);
+        wgpuTextureRelease(image);
+    }
+}
+
 int main(void)
 {
     state baseline={0};
@@ -74,6 +108,8 @@ int main(void)
     assert(ordinary);
     wgpuBindGroupLayoutRelease(ordinary);
     const bool bgra=wgpuAdapterHasFeature(baseline.adapter,WGPUFeatureName_BGRA8UnormStorage);
+    const bool tier1=wgpuAdapterHasFeature(baseline.adapter,WGPUFeatureName_TextureFormatsTier1);
+    const bool float_filter=wgpuAdapterHasFeature(baseline.adapter,WGPUFeatureName_Float32Filterable);
     const bool tier2=wgpuAdapterHasFeature(baseline.adapter,WGPUFeatureName_TextureFormatsTier2);
     consumer_finish(&baseline);
     if (bgra) {
@@ -83,6 +119,13 @@ int main(void)
         WGPUTexture image=texture(&enabled,WGPUTextureFormat_BGRA8Unorm,WGPUTextureUsage_StorageBinding,1);
         assert(image);
         wgpuTextureRelease(image);
+        consumer_finish(&enabled);
+    }
+    if (tier1) {
+        state enabled={0};
+        WGPUFeatureName requested[]={WGPUFeatureName_TextureFormatsTier1,WGPUFeatureName_Float32Filterable};
+        consumer_init_features(&enabled,requested,float_filter ? 2 : 1);
+        normalized16_bindings(&enabled);
         consumer_finish(&enabled);
     }
     if (tier2) {
@@ -101,7 +144,7 @@ int main(void)
         read_write_execution(&enabled);
         consumer_finish(&enabled);
     }
-    printf("PASS optional format admission; BGRA creation=%s, Tier2 rgba8 read/write=%s %s\n",
-        bgra?"exercised":"unsupported",tier2?"exercised":"unsupported",adapter_class_scope());
+    printf("PASS optional format admission; BGRA creation=%s, Tier1 normalized16 binding=%s, Tier2 rgba8 read/write=%s %s\n",
+        bgra?"exercised":"unsupported",tier1?"exercised":"unsupported",tier2?"exercised":"unsupported",adapter_class_scope());
     return 0;
 }

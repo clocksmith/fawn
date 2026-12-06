@@ -327,7 +327,7 @@ static doe_resource_status validate_binding(const doe_resource_layout *layout,
             WGPUTextureSampleType sample;
             doe_resource_status status = doe_resource_format_sample_type(view->desc.format, view->desc.aspect, &sample);
             if (status != DOE_RESOURCE_OK) return status;
-            if (sample == WGPUTextureSampleType_UnfilterableFloat && features->float32_filterable)
+            if (features->float32_filterable && resource_format_float32(view->desc.format))
                 sample = WGPUTextureSampleType_Float;
             /* Float views also bind as unfilterable-float; depth aspects bind as
              * 'depth' or 'unfilterable-float' (WebGPU depth-stencil format table). */

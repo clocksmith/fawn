@@ -43,8 +43,12 @@ static bool vulkan_tier(native_format_queries *queries,uint32_t features)
         if (!native_texture_format(UINT32_MAX,format,&native) ||
             !native_query_format(queries,native,&caps)) return false;
         if (storage && (!caps.storage || !caps.sampled || !caps.copy_src || !caps.copy_dst)) return false;
-        if (render && (!caps.color_attachment || !caps.blendable || !caps.filterable ||
-            !(caps.attachment_sample_counts & 4u))) return false;
+        if (render) {
+            doe_resource_format_properties required;
+            if (doe_resource_format_properties_get(format,features,&required)!=DOE_RESOURCE_OK ||
+                !caps.color_attachment || !caps.blendable || (required.filterable && !caps.filterable) ||
+                !(caps.attachment_sample_counts & 4u)) return false;
+        }
     }
     return true;
 }
