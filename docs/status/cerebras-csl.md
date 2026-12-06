@@ -18,8 +18,9 @@ The generated snapshot is the current status surface:
 - `bench/out/r3-cerebras-status/snapshot.json`
 - `bench/out/r3-cerebras-status/snapshot.md`
 
-Refresh it with the command documented in [`../cerebras.md`](../cerebras.md).
-Each row must point to its underlying receipt.
+Refresh it with the command in [the lane guide](../cerebras.md). For Gemma and
+Qwen bring-up, record missing launch or blocker facts in the underlying receipt
+and link it from the snapshot.
 
 ## Active blockers
 
@@ -37,4 +38,4 @@ Each row must point to its underlying receipt.
 - Hardware procedure: [`../cerebras-hardware-runbook.md`](../cerebras-hardware-runbook.md)
 - Claim rules: [`../claim-discipline.md`](../claim-discipline.md)
 - Historical entries:
-  [`archive/2026-04-to-2026-07-cerebras-csl.md`](https://github.com/doerun/doe/blob/cf89bce7b9ed096c7d406cffe62dfa9e386e7902/docs/status/archive/2026-04-to-2026-07-cerebras-csl.md)
+  [lane and runtime bring-up records](https://github.com/clocksmith/fawn/tree/cf89bce7b9ed096c7d406cffe62dfa9e386e7902/docs/status/archive)
