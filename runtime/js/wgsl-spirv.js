@@ -42,7 +42,13 @@ const OP = Object.freeze({
   FSub: 131,
   IMul: 132,
   FMul: 133,
+  UDiv: 134,
+  SDiv: 135,
   FDiv: 136,
+  UMod: 137,
+  LogicalOr: 166,
+  LogicalAnd: 167,
+  Select: 169,
   LogicalEqual: 164,
   LogicalNotEqual: 165,
   LogicalNot: 168,
@@ -62,6 +68,10 @@ const OP = Object.freeze({
   FOrdGreaterThan: 186,
   FOrdLessThanEqual: 188,
   FOrdGreaterThanEqual: 190,
+  BitwiseOr: 197,
+  BitwiseXor: 198,
+  BitwiseAnd: 199,
+  Not: 200,
   Phi: 245,
   LoopMerge: 246,
   SelectionMerge: 247,
@@ -88,6 +98,9 @@ const DECORATION = Object.freeze({
   offset: 35,
 });
 const arith = {
+  '&': ['BitwiseAnd', 'BitwiseAnd', null, 'LogicalAnd'],
+  '|': ['BitwiseOr', 'BitwiseOr', null, 'LogicalOr'],
+  '^': ['BitwiseXor', 'BitwiseXor'],
   '+': ['IAdd', 'IAdd', 'FAdd'],
   '-': ['ISub', 'ISub', 'FSub'],
   '*': ['IMul', 'IMul', 'FMul'],
@@ -260,6 +273,19 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main') {
     label(merge);
     return op('Phi', 'bool', constant('bool', !and), from, right, rightEnd);
   }
+  function integerDivision(type, operator, left, right) {
+    let invalid = op('IEqual', 'bool', right, constant(type, 0n));
+    if (type === 'i32') {
+      const min = op('IEqual', 'bool', left, constant(type, -2147483648n));
+      const minusOne = op('IEqual', 'bool', right, constant(type, -1n));
+      invalid = op('LogicalOr', 'bool', invalid, op('LogicalAnd', 'bool', min, minusOne));
+    }
+    const divisor = op('Select', type, invalid, constant(type, 1n), right);
+    if (type === 'u32') return op(operator === '/' ? 'UDiv' : 'UMod', type, left, divisor);
+    const quotient = op('SDiv', type, left, divisor);
+    return operator === '/' ? quotient :
+      op('ISub', type, left, op('IMul', type, quotient, divisor));
+  }
   function expr(n) {
     switch (n.kind) {
       case 'literal':
@@ -275,6 +301,7 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main') {
       case 'length':
         return length(n.binding);
       case 'unary':
+        if (n.op === '~') return op('Not', n.type, expr(n.value));
         return op(
           n.op === '!' ? 'LogicalNot' : n.type === 'f32' ? 'FNegate' : 'SNegate',
           n.type,
@@ -295,7 +322,11 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main') {
       }
       case 'binary': {
         if (n.op === '&&' || n.op === '||') return logical(n);
-        return op(arith[n.op][typeIndex[n.left.type]], n.type, expr(n.left), expr(n.right));
+        const left = expr(n.left);
+        const right = expr(n.right);
+        if (['i32', 'u32'].includes(n.type) && ['/', '%'].includes(n.op))
+          return integerDivision(n.type, n.op, left, right);
+        return op(arith[n.op][typeIndex[n.left.type]], n.type, left, right);
       }
       default:
         throw new Error(`unhandled typed expression ${n.kind}`);

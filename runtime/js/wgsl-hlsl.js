@@ -39,7 +39,7 @@ export function compileWGSLToHLSL(source, entryPoint = 'main') {
       );
     }
   }
-  const statements = emitStatements(ir.body, {
+  const { statements, helpers } = emitStatements(ir.body, {
     length: (binding) => `doe_length_${slots.get(binding)}()`,
     load: (binding, index) => `doe_load_${slots.get(binding)}(${index})`,
     store: (binding, index, value) => `doe_store_${slots.get(binding)}(${index}, ${value});`,
@@ -52,6 +52,7 @@ export function compileWGSLToHLSL(source, entryPoint = 'main') {
     `${textTypes[type]} doe_${builtin} : ${HLSL_INPUTS[builtin]}`);
   const hlsl = [
     ...declarations,
+    ...helpers,
     `[numthreads(${ir.workgroupSize.join(', ')})]`,
     `void doe_main(${inputs.join(', ')}) {`,
     ...statements,

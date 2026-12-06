@@ -12,6 +12,28 @@ function scalarLiteral(node) {
 }
 
 export function emitStatements(body, target) {
+  const helpers = new Map();
+
+  function integerDivision(type, operator, left, right) {
+    const name = `doe_${operator === '/' ? 'div' : 'rem'}_${type}`;
+    if (!helpers.has(name)) {
+      const t = textTypes[type];
+      const invalid = type === 'u32' ? 'b == 0u' :
+        'b == 0 || (a == (-2147483647 - 1) && b == -1)';
+      // A divisor of one gives WGSL's exceptional quotient (a) and remainder (zero).
+      // Use a signed quotient for remainder so negative operands also work in HLSL.
+      const calculation = operator === '/' ? 'a / d' :
+        type === 'u32' ? 'a % d' : 'a - (a / d) * d';
+      helpers.set(name, [
+        `${t} ${name}(${t} a, ${t} b) {`,
+        `  ${t} d = (${invalid}) ? ${type === 'u32' ? '1u' : '1'} : b;`,
+        `  return ${calculation};`,
+        '}',
+      ]);
+    }
+    return `${name}(${left}, ${right})`;
+  }
+
   function expression(node) {
     switch (node.kind) {
       case 'literal':
@@ -36,12 +58,16 @@ export function emitStatements(body, target) {
       }
       case 'unary': {
         const value = expression(node.value);
-        if (node.type === 'i32') return target.asInt(`0u - ${target.asUint(value)}`);
+        if (node.op === '-' && node.type === 'i32') return target.asInt(`0u - ${target.asUint(value)}`);
         return `(${node.op}(${value}))`;
       }
       case 'binary': {
         const left = expression(node.left);
         const right = expression(node.right);
+        if (node.type === 'bool' && ['&', '|'].includes(node.op))
+          return `bool(uint(${left}) ${node.op} uint(${right}))`;
+        if (['u32', 'i32'].includes(node.type) && ['/', '%'].includes(node.op))
+          return integerDivision(node.type, node.op, left, right);
         if (node.type === 'i32' && ['+', '-', '*'].includes(node.op)) {
           return target.asInt(`${target.asUint(left)} ${node.op} ${target.asUint(right)}`);
         }
@@ -97,5 +123,6 @@ export function emitStatements(body, target) {
     }
     return lines;
   }
-  return block(body, '  ');
+  const statements = block(body, '  ');
+  return { statements, helpers: [...helpers.values()].flat() };
 }

@@ -7,6 +7,8 @@ import { spawnSync } from 'node:child_process';
 import { compileWGSL, validateWGSL, WGSLError } from './wgsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
 import { resolveWGSL } from './wgsl-resolve.js';
+import { bitwise } from './tests/wgsl-bitwise.js';
+import { integerDivision } from './tests/wgsl-integer-division.js';
 import { workgroupInputs } from './tests/wgsl-workgroup-inputs.js';
 import { dotProduct } from './tests/wgsl-dot-product.js';
 import { compileWGSLToHLSL } from './wgsl-hlsl.js';
@@ -76,6 +78,8 @@ const fixtures = [
   [dotProduct, 'main'],
   [nestedLoops, 'main'],
   [workgroupInputs, 'main'],
+  [integerDivision, 'main'],
+  [bitwise, 'main'],
   [scale, 'main'],
   [indexed, 'main'],
   [signed, 'first'],
@@ -108,6 +112,28 @@ test('compute entry parameters are typed and unique by name and builtin', () => 
   }
   assert.match(compileWGSL(workgroupInputs).msl, /uint doe_local_invocation_index \[\[thread_index_in_threadgroup\]\]/);
   assert.match(compileWGSLToHLSL(workgroupInputs).hlsl, /uint doe_local_invocation_index : SV_GroupIndex/);
+});
+
+test('constant integer division errors are detected before target emission', () => {
+  for (const expr of [
+    'gid.x / 0u', 'i32(gid.x) % (1 - 1)', '(-2147483647i - 1i) / -1i',
+    '(-2147483647i - 1i) % -1i', '(-9223372036854775807 - 1) % -1',
+  ]) {
+    const code = `@compute @workgroup_size(1) fn main(@builtin(global_invocation_id) gid: vec3u) {
+      let result = ${expr};
+    }`;
+    assert.throws(() => validateWGSL(code), error =>
+      error instanceof WGSLError && error.code === 'DOE_JS_WGSL_INVALID');
+  }
+});
+
+test('bitwise operators respect WGSL grouping and operand types', () => {
+  const check = expr => validateWGSL(`@compute @workgroup_size(1) fn main() { let v = ${expr}; }`);
+  for (const expr of ['1 & 2 | 3', '1 + 2 & 3', '1 & 2 + 3', 'true ^ false', 'true | false && true',
+    '1f & 2f', '~true', '~1f'])
+    assert.throws(() => check(expr), WGSLError);
+  for (const expr of ['1 & (2 | 3)', '(1 ^ 2) + 3', '~3u', '~3i', 'true | (false && true)'])
+    assert.deepEqual(check(expr), ['main']);
 });
 
 test('storage structures resolve forward declarations and enforce named member access', () => {
