@@ -1295,6 +1295,83 @@
           "node": 70
         }
       }
+    },
+    {
+      "id": "windows-static-compute-buffer-ranges",
+      "tuples": [
+        "node/windows-x64/d3d12-hardware",
+        "node/windows-x64/d3d12-warp",
+        "bun/windows-x64/d3d12-hardware",
+        "bun/windows-x64/d3d12-warp"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "Four independent 1024-byte checks for storage and uniform ranges, untouched surrounding bytes, and disjoint writes. The Windows comparisons used both Node and Bun on Radeon and WARP.",
+      "files": [
+        "runtime/js/tests/compute-binding-ranges.js",
+        "runtime/js/BUFFER_COVERAGE.md"
+      ],
+      "entries": [
+        "w3c-webidl/GPUDevice.createBindGroup(descriptor)"
+      ],
+      "result": {
+        "testedRevisions": [
+          "a04ddac177fc6facfda3e00b99926c6402e1ce1e",
+          "27694bbcc42bd44a93fb8ab9840272a26f3fac17"
+        ],
+        "integratedRevision": "4db29f201bf6002b3b9c7e82bfad447f84bb9529",
+        "driver": "32.0.21030.2001",
+        "checks": [
+          {
+            "host": "bun",
+            "selection": "d3d12-hardware",
+            "nativeHashes": {
+              "doe_js_d3d12.dll": "30333a3ece96719dd6b10439476ce57823e73315bf65cb8a6c9c9dee7c05f0d0",
+              "dxcompiler.dll": "5888d3e590f5bfd8743484e7f31313996734adec5741506271a5c6368cbe8ba9",
+              "dxil.dll": "0cf5fa4b90f74550166108b3870c883f4a85243976b246b1da3ea90ad5b92015"
+            },
+            "moduleCount": 48
+          },
+          {
+            "host": "bun",
+            "selection": "d3d12-warp",
+            "nativeHashes": {
+              "doe_js_d3d12.dll": "30333a3ece96719dd6b10439476ce57823e73315bf65cb8a6c9c9dee7c05f0d0",
+              "dxcompiler.dll": "5888d3e590f5bfd8743484e7f31313996734adec5741506271a5c6368cbe8ba9",
+              "dxil.dll": "0cf5fa4b90f74550166108b3870c883f4a85243976b246b1da3ea90ad5b92015"
+            },
+            "moduleCount": 46
+          },
+          {
+            "host": "node",
+            "selection": "d3d12-hardware",
+            "nativeHashes": {
+              "dx.node": "5c8902a1f2336f9152cbcc349a6a1b7cf7252a1409bd8c797b44c55d8ecc945d",
+              "dxcompiler.dll": "5888d3e590f5bfd8743484e7f31313996734adec5741506271a5c6368cbe8ba9",
+              "dxil.dll": "0cf5fa4b90f74550166108b3870c883f4a85243976b246b1da3ea90ad5b92015"
+            },
+            "moduleCount": 50
+          },
+          {
+            "host": "node",
+            "selection": "d3d12-warp",
+            "nativeHashes": {
+              "dx.node": "5c8902a1f2336f9152cbcc349a6a1b7cf7252a1409bd8c797b44c55d8ecc945d",
+              "dxcompiler.dll": "5888d3e590f5bfd8743484e7f31313996734adec5741506271a5c6368cbe8ba9",
+              "dxil.dll": "0cf5fa4b90f74550166108b3870c883f4a85243976b246b1da3ea90ad5b92015"
+            },
+            "moduleCount": 47
+          }
+        ],
+        "intermediateGateFailure": "An intermediate repeat at a04ddac177 did not launch a workload: Windows typeperf returned an incomplete counter schema, so the runner released the lease. The final 27694bbcc4 rerun acquired a fresh lease and passed the same gates.",
+        "outputDigests": [
+          "cea672f9810aa8d6947880e8fe55c2069379760fcd6dc77316e8797eac730604",
+          "c68607a0c28674be4486ea05874358c905579bc7c432656cb48b8749c9cf6424",
+          "14721e5a3178421ddbbbe73c38a072543b25b0405b48a66917e5a623a50db93d",
+          "548147f0ffae246ebfa1dc4c2324c6d5bebe9a6d72832398d71bf2567943e142"
+        ],
+        "bytesPerHostAndAdapter": 4096,
+        "receiptSha256": "a04764122750124b588742d14bc5a1d5e272cef7753e5e7af28571c72cb9bcc4"
+      }
     }
   ],
   "accepted": [],
