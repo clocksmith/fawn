@@ -345,9 +345,17 @@ static void atomic_operation(HlslEmitter *e, const IrInstruction *ir, const Hlsl
         if (ir->opcode == IR_ATOMIC_COMPARE_EXCHANGE) {
             hlsl_indent(e);
             hlsl_value(e, ir->result);
-            hlsl_text(e, ".m1 = old == ");
-            atomic_input(e, ir, 0u);
-            hlsl_text(e, ";\n");
+            if (ir->operands.access.category != ROOT_RESOURCE) {
+                /* Keep old-value comparison off DXC's groupshared cmpxchg i1 fold
+                 * (windows-2022 WARP mis-evaluates extractvalue 1 on failed 0 CAS). */
+                hlsl_text(e, ".m1 = countbits(old ^ ");
+                atomic_input(e, ir, 0u);
+                hlsl_text(e, ") == 0u;\n");
+            } else {
+                hlsl_text(e, ".m1 = old == ");
+                atomic_input(e, ir, 0u);
+                hlsl_text(e, ";\n");
+            }
         }
     }
 }
