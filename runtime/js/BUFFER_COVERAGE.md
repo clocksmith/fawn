@@ -273,9 +273,9 @@ node -r "$loader" src/common/runtime/cmdline.ts --gpu-provider "$provider" \
 
 The [release CTS revision](https://github.com/gpuweb/cts/tree/09fdb847d90d0b5bfe57068ce2eb9283cb77fc7f)
 supplies an independent oracle. The runner checks the upstream source tree,
-runs 31 complete suite files in separate processes and fails on any failure,
+runs 37 complete suite files in separate processes and fails on any failure,
 warning, skip or empty result. A Vulkan software adapter on macOS passed all
-617 cases on each host, covering adapter selection and identity, buffers, queues,
+687 cases on each host, covering adapter selection and identity, buffers, queues,
 samplers, error scopes, basic command buffers, dynamic render state and WGSL
 override specialization in compute and render pipelines.
 

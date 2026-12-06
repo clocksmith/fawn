@@ -55,7 +55,7 @@ the package's [JavaScript style guide](../../packages/doe-gpu/STYLE.md).
   The uniform buffer case read back `[74, 134]` with deliberate nonzero padding
   between array elements. JavaScript emitted HLSL and Microsoft DXC produced
   the driver shader. [Physical and WARP observations](acceptance/observations.json)
-* **CTS.** Node and Bun each passed 617 cases across 31 complete release-pinned
+* **CTS.** Node and Bun each passed 687 cases across 37 complete release-pinned
   suite files on SwiftShader. The full 681-file Bun sweep at `a77ebc98bc` passed every case in
   44 files, up from 23. [All results](acceptance/cts-bun-swiftshader.json) [Gate and reproduction](BUFFER_COVERAGE.md#release-pinned-buffer-cts).
 * **Hosts.** Node, Bun and Deno ran the same four compute shaders and read back
