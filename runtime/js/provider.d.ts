@@ -108,15 +108,22 @@ export function requestRawDevice(options: { backend: 'metal'; abiPath?: string }
 export function requestRawDevice(options: { backend: 'vulkan'; abiPath?: string; adapterType: 'software' | 'hardware' }): Promise<JSTextureComputeDevice>;
 export function requestRawDevice(options: { backend: 'd3d12'; abiPath?: string; adapterKind?: 'hardware' | 'warp'; dxcPath: string }): Promise<JSComputeDevice>;
 export function requestRawDevice(options: { backend: 'd3d12'; abiPath?: string; adapterKind?: 'hardware' | 'warp' }): Promise<JSBufferDevice>;
+interface JSAdapterInfo {
+  readonly vendor: string;
+  readonly architecture: string;
+  readonly device: string;
+  readonly description: string;
+  readonly isFallbackAdapter: boolean;
+}
 export function createGPU(options: { backend: 'vulkan'; adapterType: 'software' | 'hardware'; abiPath?: string }): {
-  requestAdapter(options?: { forceFallbackAdapter?: boolean; powerPreference?: 'high-performance' | 'low-power' }): Promise<null | {
-    readonly info: { vendor: string; architecture: string; device: string; description: string; isFallbackAdapter: boolean };
+  requestAdapter(options?: { forceFallbackAdapter?: boolean; featureLevel?: string; powerPreference?: 'high-performance' | 'low-power' }): Promise<null | {
+    readonly info: JSAdapterInfo;
     readonly limits: JSBufferDevice['limits'];
     readonly features: ReadonlySet<string>;
     requestDevice(descriptor?: Label & {
       requiredFeatures?: Iterable<string>;
       requiredLimits?: Record<string, number | undefined>;
       defaultQueue?: Label;
-    }): Promise<JSTextureComputeDevice>;
+    }): Promise<JSTextureComputeDevice & { readonly adapterInfo: JSAdapterInfo }>;
   }>;
 };

@@ -16,9 +16,10 @@ function resolveModule(source) {
     throw new WGSLError(source, node.pos, message);
   };
   const moduleNames = new Set();
+  const structures = new Map(module.structures.map(item => [item.name, item]));
   const resources = new Map();
   const slots = new Set();
-  for (const declaration of [...module.bindings, ...module.entries]) {
+  for (const declaration of [...module.structures, ...module.bindings, ...module.entries]) {
     if (moduleNames.has(declaration.name)) fail(declaration, 'duplicate module declaration');
     moduleNames.add(declaration.name);
   }
@@ -27,7 +28,9 @@ function resolveModule(source) {
     if (slots.has(key)) fail(b, `duplicate binding ${key}`);
     if (b.group > 3 || b.binding > 999) unsupported(b, 'binding exceeds supported WebGPU limits');
     slots.add(key);
-    resources.set(b.name, b);
+    const structure = structures.get(b.structure);
+    if (b.structure !== null && !structure) fail(b, 'unknown storage structure');
+    resources.set(b.name, { ...b, type: structure?.type ?? b.type, member: structure?.member });
   }
 
   function literal(node, type, raw) {
@@ -148,8 +151,11 @@ function resolveModule(source) {
       return binding && { kind: 'storage', binding };
     }
     function storage(node) {
-      const ref = node.kind === 'ref' && lookup(node.name);
-      if (ref?.kind !== 'storage') fail(node, 'expected a storage array');
+      const base = node.kind === 'field' ? node.base : node;
+      const ref = base.kind === 'ref' && lookup(base.name);
+      if (ref?.kind !== 'storage' || ref.binding.member !== node.member) {
+        fail(node, 'expected a storage array or its declared structure member');
+      }
       used.add(ref.binding);
       return ref.binding;
     }

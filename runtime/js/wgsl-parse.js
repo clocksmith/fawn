@@ -265,13 +265,33 @@ export function parseWGSL(source) {
     return statements;
   }
 
+  function storageArray() {
+    need('array');
+    need('<');
+    const scalar = type();
+    if (!['u32', 'i32', 'f32'].includes(scalar)) fail('storage array requires a numeric scalar');
+    need('>');
+    return scalar;
+  }
+
+  const structures = [];
   const bindings = [];
   const entries = [];
   while (token().text !== '<end>') {
     if (take(';')) continue;
     const pos = token().pos;
     const attrs = attributes();
-    if (take('var')) {
+    if (take('struct')) {
+      if (attrs.size) fail('unexpected structure attribute', pos);
+      const id = declarationName();
+      need('{');
+      const member = name();
+      need(':');
+      const scalar = storageArray();
+      take(',');
+      need('}');
+      structures.push({ name: id, member, type: scalar, pos });
+    } else if (take('var')) {
       if (
         attrs.size !== 2 ||
         attrs.get('group')?.length !== 1 ||
@@ -285,17 +305,15 @@ export function parseWGSL(source) {
       need('>');
       const id = declarationName();
       need(':');
-      need('array');
-      need('<');
-      const scalar = type();
-      if (!['u32', 'i32', 'f32'].includes(scalar)) fail('storage array requires a numeric scalar');
-      need('>');
+      const structure = token().text === 'array' ? null : name();
+      const scalar = structure === null ? storageArray() : null;
       need(';');
       bindings.push({
         name: id,
         group: attrs.get('group')[0],
         binding: attrs.get('binding')[0],
         type: scalar,
+        structure,
         access,
         pos,
       });
@@ -328,5 +346,5 @@ export function parseWGSL(source) {
       entries.push({ name: id, gid, size, body: block(0), pos });
     } else fail('expected a storage array or compute entry point', pos);
   }
-  return { bindings, entries };
+  return { bindings, entries, structures };
 }

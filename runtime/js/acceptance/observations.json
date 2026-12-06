@@ -258,7 +258,7 @@
         "node/macos-arm64/vulkan-software"
       ],
       "outcome": "exercised-subset",
-      "scope": "All cases of nine complete pinned upstream suite files ran in fresh Bun and Node processes with the independent Vulkan software provider. Every case passed without warnings. The remaining suite files, hosts, backends and complete API qualification stay open. Adapter and device acquisition used the explicit CTS provider.",
+      "scope": "All cases of thirteen complete pinned upstream suite files ran in fresh Bun and Node processes with the independent Vulkan software provider. Every case passed without warnings. The remaining suite files, hosts, backends and complete API qualification stay open. Adapter and device acquisition used the explicit CTS provider.",
       "files": [
         "runtime/js/tests/run-cts.mjs",
         "runtime/js/tests/cts-provider.js",
@@ -276,7 +276,11 @@
         "cts-release/webgpu:api,validation,encoding,cmds,copyBufferToBuffer:*",
         "w3c-webidl/GPU.requestAdapter(options?)",
         "w3c-webidl/GPUAdapter.requestDevice(descriptor?)",
-        "w3c-webidl/GPUDevice.queue"
+        "w3c-webidl/GPUDevice.queue",
+        "cts-release/webgpu:api,operation,adapter,info:*",
+        "cts-release/webgpu:api,operation,adapter,requestAdapter:*",
+        "cts-release/webgpu:api,validation,buffer,destroy:*",
+        "cts-release/webgpu:api,validation,queue,buffer_mapped:*"
       ],
       "result": {
         "ctsRevision": "09fdb847d90d0b5bfe57068ce2eb9283cb77fc7f",
@@ -319,15 +323,31 @@
           {
             "query": "webgpu:api,validation,encoding,cmds,copyBufferToBuffer:*",
             "passed": 16
+          },
+          {
+            "query": "webgpu:api,operation,adapter,info:*",
+            "passed": 4
+          },
+          {
+            "query": "webgpu:api,operation,adapter,requestAdapter:*",
+            "passed": 18
+          },
+          {
+            "query": "webgpu:api,validation,buffer,destroy:*",
+            "passed": 4
+          },
+          {
+            "query": "webgpu:api,validation,queue,buffer_mapped:*",
+            "passed": 5
           }
         ],
-        "passed": 241,
+        "passed": 272,
         "warnings": 0,
         "failures": 0,
         "skips": 0,
         "passedByHost": {
-          "bun": 241,
-          "node": 241
+          "bun": 272,
+          "node": 272
         }
       }
     },
@@ -622,6 +642,53 @@
         "revision": "f6b908ac6ba6ef5c8a974e842894fa6aea64c831",
         "job": "https://github.com/clocksmith/fawn/actions/runs/47608487632/job/145952515445",
         "wordsChecked": 87
+      }
+    },
+    {
+      "id": "macos-swiftshader-open-validation-suites",
+      "tuples": [
+        "bun/macos-arm64/vulkan-software"
+      ],
+      "outcome": "diagnostic",
+      "scope": "Incomplete release CTS suites. Failures include unsupported depth/stencil attachments, query sets, render bundles and out-of-memory texture allocation behavior.",
+      "files": [
+        "runtime/js/tests/cts-provider.js",
+        "runtime/js/acceptance/README.md"
+      ],
+      "entries": [
+        "cts-release/webgpu:api,validation,texture,destroy:*",
+        "cts-release/webgpu:api,validation,queue,destroyed,buffer:*",
+        "cts-release/webgpu:api,validation,error_scope:*",
+        "cts-release/webgpu:api,validation,encoding,cmds,debug:*"
+      ],
+      "result": {
+        "ctsRevision": "09fdb847d90d0b5bfe57068ce2eb9283cb77fc7f",
+        "suites": [
+          {
+            "query": "webgpu:api,validation,texture,destroy:*",
+            "passed": 3,
+            "failed": 27
+          },
+          {
+            "query": "webgpu:api,validation,queue,destroyed,buffer:*",
+            "passed": 4,
+            "failed": 4
+          },
+          {
+            "query": "webgpu:api,validation,error_scope:*",
+            "passed": 37,
+            "failed": 12
+          },
+          {
+            "query": "webgpu:api,validation,encoding,cmds,debug:*",
+            "passed": 9,
+            "failed": 3
+          }
+        ],
+        "passed": 53,
+        "failures": 46,
+        "skips": 0,
+        "warnings": 0
       }
     }
   ],

@@ -22,6 +22,8 @@ if (git('rev-parse', 'HEAD^{tree}') !== tree || git('status', '--porcelain')) {
 
 const provider = fileURLToPath(new URL('cts-provider.js', import.meta.url));
 const suites = [
+  'operation,adapter,info', 'operation,adapter,requestAdapter',
+  'validation,buffer,destroy', 'validation,queue,buffer_mapped',
   'operation,queue,writeBuffer', 'operation,command_buffer,copyBufferToBuffer',
   'operation,command_buffer,clearBuffer', 'validation,buffer,create', 'validation,buffer,mapping',
   'validation,queue,submit', 'validation,queue,writeBuffer',
