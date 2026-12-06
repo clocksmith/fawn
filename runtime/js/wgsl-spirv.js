@@ -60,6 +60,7 @@ const OP = Object.freeze({
   LogicalOr: 166,
   LogicalAnd: 167,
   Select: 169,
+  ControlBarrier: 224,
   LogicalEqual: 164,
   LogicalNotEqual: 165,
   LogicalNot: 168,
@@ -102,7 +103,7 @@ const BUILTIN_INPUTS = Object.freeze({
   global_invocation_id: 28,
   local_invocation_index: 29,
 });
-const STORAGE = Object.freeze({ input: 1, output: 3, local: 7, buffer: 12 });
+const STORAGE = Object.freeze({ input: 1, output: 3, workgroup: 4, private: 6, local: 7, buffer: 12 });
 const DECORATION = Object.freeze({
   block: 2,
   stride: 6,
@@ -193,6 +194,7 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
     }
     return scalar[type];
   }
+  const memory = new Map();
   const pointers = new Map(),
     blocks = new Map(),
     buffers = new Map(),
@@ -257,6 +259,14 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
     if (b.access === 'read') decorate('Decorate', variable, DECORATION.nonWritable);
     buffers.set(b, variable);
   }
+  for (const v of ir.variables.values()) {
+    const variable = id();
+    instruction(variables, 'Variable', pointer(STORAGE[v.space], typeId(v.type)), variable, STORAGE[v.space]);
+    memory.set(v.id, variable);
+  }
+  function barrier() {
+    emit('ControlBarrier', constant('u32', 2n), constant('u32', 2n), constant('u32', 264n));
+  }
   function length(binding) {
     if (binding.elementCount !== undefined) return constant('u32', BigInt(binding.elementCount));
     return op('ArrayLength', 'u32', buffers.get(binding), 0);
@@ -302,13 +312,22 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
       return op('Phi', n.type, constant(n.type, n.type === 'f32' ? 0 : 0n), from, loaded, access);
   }
   function arrayAddress(n) {
-    const local = n.base.kind === 'local' ? locals.get(n.base.id) : locals.get(n.temporary);
-    if (n.temporary !== undefined) emit('Store', local, expr(n.base));
+    let local, storage = STORAGE.local;
+    if (n.base.kind === 'global-variable') {
+      storage = STORAGE[n.base.space];
+      local = memory.get(n.base.id);
+    } else if (n.base.kind === 'array-index') {
+      ({ address: local, storage } = arrayAddress(n.base));
+    } else if (n.base.kind === 'local') local = locals.get(n.base.id);
+    else {
+      local = locals.get(n.temporary);
+      emit('Store', local, expr(n.base));
+    }
     // Clamp both loads and stores to the same element on a dynamic out-of-bounds access.
     const index = op('ExtInst', 'u32', glsl, 38, toIndex(n.index), constant('u32', BigInt(n.array.count - 1)));
     const result = id();
-    emit('AccessChain', pointer(STORAGE.local, typeId(n.type)), result, local, index);
-    return result;
+    emit('AccessChain', pointer(storage, typeId(n.type)), result, local, index);
+    return { address: result, storage };
   }
   function logical(n) {
     const left = expr(n.left),
@@ -342,6 +361,10 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
     switch (n.kind) {
       case 'literal':
         return constant(n.type, n.value);
+      case 'global-variable':
+        return op('Load', n.type, memory.get(n.id));
+      case 'barrier':
+        return barrier();
       case 'function-call':
         return op('FunctionCall', n.type, functions.get(n.id), ...n.args.map(expr));
       case 'parameter':
@@ -362,7 +385,7 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
         }
         return constants.get(n.type);
       case 'array-index':
-        return op('Load', n.type, arrayAddress(n));
+        return op('Load', n.type, arrayAddress(n).address);
       case 'structure':
         return op('CompositeConstruct', n.type, ...n.values.map(expr));
       case 'member':
@@ -439,6 +462,7 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
   }
   function statements(nodes, loop) {
     for (const n of nodes) {
+      if (n.kind === 'alias') continue;
       if (n.kind === 'phony' || n.kind === 'call-statement') expr(n.value);
       else if (n.kind === 'declare') emit('Store', locals.get(n.variable.id), expr(n.value));
       else if (n.kind === 'return') {
@@ -474,7 +498,8 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
       } else if (n.kind === 'assign') {
         const value = expr(n.value);
         if (n.target.kind === 'index') guardedAccess(n.target, value);
-        else if (n.target.kind === 'array-index') emit('Store', arrayAddress(n.target), value);
+        else if (n.target.kind === 'array-index') emit('Store', arrayAddress(n.target).address, value);
+        else if (n.target.kind === 'global-variable') emit('Store', memory.get(n.target.id), value);
         else if (n.target.kind === 'member') {
           const member = id();
           emit('AccessChain', pointer(STORAGE.local, typeId(n.target.type)), member,
@@ -526,6 +551,25 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
       locals.set(temporary.id, variable);
     }
     declareLocals(fnBody);
+    if (!fn) {
+      const shared = [];
+      for (const v of ir.variables.values()) {
+        if (v.space === 'workgroup') shared.push(v);
+        else emit('Store', memory.get(v.id), expr(v.initializer));
+      }
+      if (shared.length) {
+        const lane = op('Load', 'u32', inputIds.get('local_invocation_index'));
+        const first = op('IEqual', 'bool', lane, constant('u32', 0n));
+        const init = id(), join = id();
+        emit('SelectionMerge', join, 0);
+        emit('BranchConditional', first, init, join);
+        label(init);
+        for (const v of shared) emit('Store', memory.get(v.id), expr(v.initializer));
+        emit('Branch', join);
+        label(join);
+        barrier();
+      }
+    }
     if (!statements(fnBody)) emit('Return');
     emit('FunctionEnd');
   }

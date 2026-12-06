@@ -45,6 +45,7 @@ export function compileWGSLToHLSL(source, entryPoint = 'main', stage = 'compute'
     }
   }
   const { statements, helpers } = emitProgram(ir, {
+    workgroupBarrier: 'GroupMemoryBarrierWithGroupSync()',
     returnValue: value => `return doe_pack_output(${value});`,
     length: (binding) => `doe_length_${slots.get(binding)}()`,
     load: (binding, index) => `doe_load_${slots.get(binding)}(${index})`,
@@ -66,6 +67,7 @@ export function compileWGSLToHLSL(source, entryPoint = 'main', stage = 'compute'
   const hlsl = [
     ...declarations,
     ...textStructures(ir),
+    ...[...ir.variables.values()].map(v => `${v.space === 'workgroup' ? 'groupshared' : 'static'} ${textTypes[v.type] ?? v.type} ${v.id};`),
     ...output,
     ...helpers,
     ...(stage === 'compute' ? [`[numthreads(${ir.workgroupSize.join(', ')})]`] : []),

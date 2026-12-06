@@ -177,17 +177,29 @@ export function parseWGSL(source) {
       fail('expected one @location or @builtin', pos);
     return builtin ? { builtin: builtin[0], pos } : { location: location[0], pos };
   }
-  function arrayType(pos) {
+  function arrayType(pos, depth = 0) {
     need('<');
-    const element = type();
+    const element = type(true, depth + 1);
     need(',');
     const count = expression(0, 1, true);
     need('>');
     return { kind: 'array-type', element, count, pos };
   }
-  function type(allowStructure = false) {
+  function type(allowStructure = false, depth = 0) {
+    if (depth > 48) fail('type nesting limit exceeded');
     const pos = token().pos;
-    if (allowStructure && take('array')) return arrayType(pos);
+    if (allowStructure && take('array')) return arrayType(pos, depth);
+    if (allowStructure && take('ptr')) {
+      need('<');
+      const space = name();
+      need(',');
+      const pointee = type(true, depth + 1);
+      const access = take(',') ? name() : 'read_write';
+      need('>');
+      if (!['workgroup', 'private'].includes(space) || access !== 'read_write')
+        fail('unsupported pointer address space or access mode', pos);
+      return { kind: 'pointer-type', space, pointee, pos };
+    }
     const spelling = parameterizedVector(name());
     if (!allowStructure && !['u32', 'i32', 'f32', 'bool'].includes(spelling) && !vectorTypes.has(spelling))
       fail(`unsupported type '${spelling}'`);
@@ -211,7 +223,7 @@ export function parseWGSL(source) {
       node = expression(depth + 1);
       node.grouped = true;
       need(')');
-    } else if (take('!') || take('-') || take('~') || take('&')) {
+    } else if (take('!') || take('-') || take('~') || take('&') || take('*')) {
       node = { kind: 'unary', op: text, value: expression(depth + 1, 7, template), pos };
     } else if (take('true') || take('false') || /^[0-9.]/.test(text)) {
       if (/^[0-9.]/.test(text)) at++;
@@ -317,6 +329,7 @@ export function parseWGSL(source) {
   const declarations = [];
   const structures = [];
   const bindings = [];
+  const variables = [];
   const entries = [];
   const functions = [];
   while (token().text !== '<end>') {
@@ -355,14 +368,27 @@ export function parseWGSL(source) {
         structures.push({ name: id, member: field.name, type: field.type, countExpression: field.countExpression, pos });
       } else structures.push({ name: id, fields, pos });
     } else if (take('var')) {
+      need('<');
+      const space = name();
+      if (space === 'workgroup' || space === 'private') {
+        need('>');
+        if (attrs.size) fail('unexpected attribute on a private or workgroup variable', pos);
+        const identifier = declarationName();
+        const annotation = take(':') ? type(true) : null;
+        const value = take('=') ? expression() : null;
+        if (space === 'workgroup' && value) fail('workgroup variables cannot have an initializer', pos);
+        if (!value && !annotation) fail('variable requires a type or initializer', pos);
+        need(';');
+        variables.push({ space, name: identifier, annotation, value, pos });
+        continue;
+      }
+      if (space !== 'storage') fail('unsupported resource address space', pos);
       if (
         attrs.size !== 2 ||
         attrs.get('group')?.length !== 1 ||
         attrs.get('binding')?.length !== 1
       )
         fail('storage declarations require one @group and @binding', pos);
-      need('<');
-      need('storage');
       const access = take(',') ? name() : 'read';
       if (access !== 'read' && access !== 'read_write') fail('unsupported storage access');
       need('>');
@@ -416,5 +442,5 @@ export function parseWGSL(source) {
       (stage ? entries : functions).push({ name: id, stage, inputs, output, size, body: block(0), pos });
     } else fail('expected a storage array, structure or shader entry point', pos);
   }
-  return { bindings, entries, functions, structures, declarations };
+  return { bindings, entries, functions, structures, declarations, variables };
 }
