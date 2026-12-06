@@ -18,6 +18,7 @@ typedef struct test_state {
     unsigned scope_calls;
     unsigned async_pipeline_calls;
     unsigned lost_calls;
+    unsigned error_calls;
     WGPUMapAsyncStatus last_map_status;
     WGPUErrorType last_scope_error;
     WGPUDeviceLostReason last_lost_reason;
@@ -51,12 +52,20 @@ static void on_device_refused(WGPURequestDeviceStatus status, WGPUDevice device,
     ++*(unsigned *)calls;
 }
 
+static void on_uncaptured(WGPUDevice const *device, WGPUErrorType type, WGPUStringView msg, void *user, void *unused)
+{
+    (void)unused;
+    test_state *s = user;
+    assert(device && *device == s->device && type == WGPUErrorType_Validation && msg.length);
+    ++s->error_calls;
+}
+
 static void on_lost(WGPUDevice const *device, WGPUDeviceLostReason reason, WGPUStringView msg, void *u1, void *u2)
 {
-    (void)device;
     (void)msg;
     (void)u2;
     test_state *s = (test_state *)u1;
+    assert(device && *device == s->device);
     s->lost_calls++;
     s->last_lost_reason = reason;
 }
@@ -168,6 +177,7 @@ int main(void)
     assert(adapter_limits.maxBindGroups >= 4);
 
     WGPUDeviceDescriptor dev_desc = WGPU_DEVICE_DESCRIPTOR_INIT;
+    dev_desc.uncapturedErrorCallbackInfo = (WGPUUncapturedErrorCallbackInfo){.callback = on_uncaptured, .userdata1 = &s};
     dev_desc.deviceLostCallbackInfo = (WGPUDeviceLostCallbackInfo){
         .mode = WGPUCallbackMode_AllowSpontaneous,
         .callback = on_lost,
@@ -201,6 +211,15 @@ int main(void)
     assert(s.device_calls == 0);
     wait_one(instance, dev_future);
     assert(s.device_calls == 1 && s.device);
+
+    test_state other = {0};
+    adapter_cb.userdata1 = &other;
+    wait_one(instance, wgpuInstanceRequestAdapter(instance, &adapter_opts, adapter_cb));
+    dev_desc.uncapturedErrorCallbackInfo.userdata1 = &other;
+    dev_desc.deviceLostCallbackInfo.userdata1 = &other;
+    device_cb.userdata1 = &other;
+    wait_one(instance, wgpuAdapterRequestDevice(other.adapter, &dev_desc, device_cb));
+    assert(other.device && s.device != other.device);
 
     WGPULimits device_limits = WGPU_LIMITS_INIT;
     assert(wgpuDeviceGetLimits(s.device, &device_limits) == WGPUStatus_Success);
@@ -237,7 +256,16 @@ int main(void)
     WGPUFuture info_future = wgpuShaderModuleGetCompilationInfo(invalid_shader, info_cb);
     wgpuShaderModuleRelease(invalid_shader);
     wait_one(instance, info_future);
-    assert(info_calls == 2);
+    assert(info_calls == 2 && s.error_calls == 1 && other.error_calls == 0);
+    WGPUShaderModule other_invalid = wgpuDeviceCreateShaderModule(other.device, &shader_desc);
+    wgpuShaderModuleRelease(other_invalid);
+    wgpuInstanceProcessEvents(instance);
+    assert(s.error_calls == 1 && other.error_calls == 1);
+    wgpuDeviceDestroy(other.device);
+    wgpuDeviceDestroy(other.device);
+    assert(other.lost_calls == 1 && s.lost_calls == 0);
+    wgpuDeviceRelease(other.device);
+    wgpuAdapterRelease(other.adapter);
 
     WGPUBindGroupLayoutEntry bgl_entries[2] = {
         {.binding = 0, .visibility = WGPUShaderStage_Compute, .buffer = {.type = WGPUBufferBindingType_ReadOnlyStorage}},

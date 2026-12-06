@@ -42,8 +42,15 @@ typedef struct abi_object {
     size_t length;
     unsigned char *range;
     int writable;
-    struct abi_object *owner;
 } abi_object;
+
+typedef struct abi_device {
+    abi_object object;
+    struct abi_device *next;
+    WGPUUncapturedErrorCallbackInfo uncaptured;
+    WGPUDeviceLostCallbackInfo lost;
+    bool destroyed;
+} abi_device;
 
 typedef struct abi_future {
     uint64_t id;
@@ -66,6 +73,8 @@ typedef struct abi_future {
         WGPUCompilationInfoCallbackInfo compilation_info;
     } cb;
     abi_object *target;
+    WGPUUncapturedErrorCallbackInfo uncaptured;
+    WGPUDeviceLostCallbackInfo lost;
 } abi_future;
 
 typedef struct abi_reply {
@@ -81,8 +90,7 @@ static _Thread_local int g_attached = 0;
 static _Thread_local char g_last_error[256] = "no_js_host_attached";
 static _Thread_local uint64_t g_next_future = 0;
 static _Thread_local abi_future g_futures[ABI_MAX_FUTURES];
-static _Thread_local WGPUUncapturedErrorCallbackInfo g_uncaptured_cb = {0};
-static _Thread_local WGPUDeviceLostCallbackInfo g_lost_cb = {0};
+static _Thread_local abi_device *g_devices;
 
 static void set_last_error(const char *msg)
 {
@@ -121,8 +129,7 @@ void doe_js_abi_attach_fd(int fd)
     g_attached = 1;
     g_next_future = 0;
     memset(g_futures, 0, sizeof(g_futures));
-    memset(&g_uncaptured_cb, 0, sizeof(g_uncaptured_cb));
-    memset(&g_lost_cb, 0, sizeof(g_lost_cb));
+    g_devices = NULL;
     set_last_error("ok");
 }
 
@@ -279,6 +286,22 @@ static abi_object *wrap_object(uint32_t id, uint32_t kind)
     return o;
 }
 
+static WGPUDevice wrap_device(uint32_t id, WGPUUncapturedErrorCallbackInfo uncaptured, WGPUDeviceLostCallbackInfo lost)
+{
+    if (!id) return NULL;
+    abi_device *d = calloc(1, sizeof(*d));
+    if (!d) {
+        rpc_simple("release", id, 0, 0, 0, 0);
+        return NULL;
+    }
+    d->object = (abi_object){.id = id, .refs = 1, .kind = 3};
+    d->uncaptured = uncaptured;
+    d->lost = lost;
+    d->next = g_devices;
+    g_devices = d;
+    return (WGPUDevice)d;
+}
+
 static uint32_t obj_id(const void *handle)
 {
     return handle ? ((const abi_object *)handle)->id : 0;
@@ -298,6 +321,11 @@ static void release_obj(void *handle)
     if (o->refs > 1) {
         o->refs -= 1;
         return;
+    }
+    if (o->kind == 3) {
+        abi_device **link = &g_devices;
+        while (*link && &(*link)->object != o) link = &(*link)->next;
+        if (*link) *link = (*link)->next;
     }
     if (doe_js_abi_is_attached())
         rpc_simple("release", o->id, 0, 0, 0, 0);
@@ -409,7 +437,7 @@ static void fire_future(abi_future *f)
         break;
     }
     case FUTURE_DEVICE: {
-        WGPUDevice d = (WGPUDevice)wrap_object(f->result_id, 3);
+        WGPUDevice d = wrap_device(f->result_id, f->uncaptured, f->lost);
         if (f->cb.device.callback)
             f->cb.device.callback((WGPURequestDeviceStatus)f->status, d, msg, f->cb.device.userdata1,
                                   f->cb.device.userdata2);
@@ -456,20 +484,22 @@ static void drain_uncaptured_errors(void)
     if (!doe_js_abi_is_attached())
         return;
     abi_reply r = rpc_call("take_errors", 0, 0, 0, 0, 0, NULL, 0);
-    if (r.ok && r.length >= 8 && g_uncaptured_cb.callback) {
+    if (r.ok) {
         size_t pos = 0;
-        while (pos + 8 <= r.length) {
-            uint32_t err_type = 0;
-            uint32_t msg_len = 0;
-            memcpy(&err_type, r.bytes + pos, 4);
-            memcpy(&msg_len, r.bytes + pos + 4, 4);
-            pos += 8;
-            if (pos + msg_len > r.length)
+        while (r.length - pos >= 12) {
+            uint32_t fields[3]; /* device, error type, UTF-8 byte length */
+            memcpy(fields, r.bytes + pos, sizeof(fields));
+            pos += sizeof(fields);
+            if (fields[2] > r.length - pos) break;
+            for (abi_device *d = g_devices; d; d = d->next) {
+                if (d->object.id != fields[0]) continue;
+                WGPUUncapturedErrorCallbackInfo cb = d->uncaptured;
+                WGPUDevice handle = (WGPUDevice)d;
+                WGPUStringView sv = {(const char *)(r.bytes + pos), fields[2]};
+                if (cb.callback) cb.callback(&handle, (WGPUErrorType)fields[1], sv, cb.userdata1, cb.userdata2);
                 break;
-            WGPUStringView sv = {(const char *)(r.bytes + pos), msg_len};
-            g_uncaptured_cb.callback(NULL, (WGPUErrorType)err_type, sv, g_uncaptured_cb.userdata1,
-                                     g_uncaptured_cb.userdata2);
-            pos += msg_len;
+            }
+            pos += fields[2];
         }
     }
     free(r.bytes);
@@ -838,15 +868,11 @@ WGPUFuture wgpuAdapterRequestDevice(WGPUAdapter a, const WGPUDeviceDescriptor *d
 {
     abi_reply reply = request_device(obj_id(a), desc);
     uint32_t device_id = reply.ok ? reply.value : 0;
-    if (desc && device_id) {
-        if (desc->uncapturedErrorCallbackInfo.callback)
-            g_uncaptured_cb = desc->uncapturedErrorCallbackInfo;
-        if (desc->deviceLostCallbackInfo.callback)
-            g_lost_cb = desc->deviceLostCallbackInfo;
-    }
+    WGPUUncapturedErrorCallbackInfo uncaptured = desc ? desc->uncapturedErrorCallbackInfo : (WGPUUncapturedErrorCallbackInfo){0};
+    WGPUDeviceLostCallbackInfo lost = desc ? desc->deviceLostCallbackInfo : (WGPUDeviceLostCallbackInfo){0};
     WGPURequestDeviceStatus st = device_id ? WGPURequestDeviceStatus_Success : WGPURequestDeviceStatus_Error;
     if (cb.mode == WGPUCallbackMode_AllowSpontaneous || cb.mode == 0) {
-        WGPUDevice device = (WGPUDevice)wrap_object(device_id, 3);
+        WGPUDevice device = wrap_device(device_id, uncaptured, lost);
         WGPUStringView message = reply.length ? (WGPUStringView){(char *)reply.bytes, reply.length} : EMPTY_STR;
         if (cb.callback)
             cb.callback(st, device, message, cb.userdata1, cb.userdata2);
@@ -868,6 +894,8 @@ WGPUFuture wgpuAdapterRequestDevice(WGPUAdapter a, const WGPUDeviceDescriptor *d
     }
     free(reply.bytes);
     f->cb.device = cb;
+    f->uncaptured = uncaptured;
+    f->lost = lost;
     return (WGPUFuture){f->id};
 }
 
@@ -879,9 +907,11 @@ void wgpuDeviceDestroy(WGPUDevice d)
     if (!d)
         return;
     rpc_simple("device_destroy", obj_id(d), 0, 0, 0, 0);
-    if (g_lost_cb.callback) {
-        WGPUDeviceLostCallbackInfo cb = g_lost_cb;
-        g_lost_cb.callback = NULL;
+    abi_device *device = (abi_device *)d;
+    if (device->destroyed) return;
+    device->destroyed = true;
+    if (device->lost.callback) {
+        WGPUDeviceLostCallbackInfo cb = device->lost;
         cb.callback(&d, WGPUDeviceLostReason_Destroyed, EMPTY_STR, cb.userdata1, cb.userdata2);
     }
 }
@@ -908,18 +938,12 @@ void wgpuDeviceTick(WGPUDevice d) { (void)d; drain_uncaptured_errors(); }
 
 void wgpuDeviceSetUncapturedErrorCallback(WGPUDevice d, WGPUUncapturedErrorCallback callback, void *userdata)
 {
-    (void)d;
-    g_uncaptured_cb.callback = callback;
-    g_uncaptured_cb.userdata1 = userdata;
-    g_uncaptured_cb.userdata2 = NULL;
+    if (d) ((abi_device *)d)->uncaptured = (WGPUUncapturedErrorCallbackInfo){.callback = callback, .userdata1 = userdata};
 }
 
 void wgpuDeviceSetDeviceLostCallback(WGPUDevice d, WGPUDeviceLostCallback callback, void *userdata)
 {
-    (void)d;
-    g_lost_cb.callback = callback;
-    g_lost_cb.userdata1 = userdata;
-    g_lost_cb.userdata2 = NULL;
+    if (d) ((abi_device *)d)->lost = (WGPUDeviceLostCallbackInfo){.callback = callback, .userdata1 = userdata};
 }
 
 void wgpuDevicePushErrorScope(WGPUDevice d, WGPUErrorFilter filter)
