@@ -15,12 +15,15 @@ export function stageAppRuntime({ app, library }) {
   const identity = digest(JSON.stringify(manifest)), frameworks = join(resolve(app), 'Contents', 'Frameworks');
   const destination = join(frameworks, `doe-runtime-${identity}`);
   mkdirSync(frameworks, { recursive: true });
-  if (existsSync(destination)) {
-    if (!lstatSync(destination).isDirectory() || lstatSync(destination).isSymbolicLink()) throw Error('Invalid existing runtime bundle');
+  const verifyExisting = () => {
+    if (!lstatSync(destination).isDirectory()) throw Error('Invalid existing runtime bundle');
     for (const file of files) {
       const path = join(destination, file.name);
       if (!lstatSync(path).isFile() || digest(readFileSync(path)) !== file.sha256) throw Error('Existing runtime bundle does not match its identity');
     }
+  };
+  if (existsSync(destination)) {
+    verifyExisting();
   } else {
     const temporary = mkdtempSync(join(frameworks, '.doe-runtime-candidate-'));
     try {
@@ -29,7 +32,13 @@ export function stageAppRuntime({ app, library }) {
         if (digest(readFileSync(path)) !== file.sha256) throw Error('Runtime source changed during preparation');
       }
       writeFileSync(join(temporary, 'bundle.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-      renameSync(temporary, destination);
+      try {
+        renameSync(temporary, destination);
+      } catch (error) {
+        // Another launcher can publish the same immutable bundle while this one is copying.
+        if (error.code !== 'ENOTEMPTY' && error.code !== 'EEXIST') throw error;
+        verifyExisting();
+      }
     } finally { rmSync(temporary, { recursive: true, force: true }); }
   }
   return { path: join(destination, basename(library)), relativePath: relative(frameworks, join(destination, basename(library))), identity };
