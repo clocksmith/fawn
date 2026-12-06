@@ -1,0 +1,369 @@
+{
+  "defaultAcceptance": "open",
+  "axes": {
+    "hosts": [
+      "bun",
+      "node",
+      "deno",
+      "electron-main",
+      "electron-renderer",
+      "chromium-window",
+      "chromium-worker",
+      "native-c"
+    ],
+    "platforms": [
+      "macos-arm64",
+      "macos-x64",
+      "linux-x64",
+      "linux-arm64",
+      "windows-x64",
+      "windows-arm64"
+    ],
+    "backends": [
+      "metal-hardware",
+      "vulkan-hardware",
+      "vulkan-software",
+      "d3d12-hardware",
+      "d3d12-warp"
+    ]
+  },
+  "nonExecutionContexts": [
+    "offline-compiler",
+    "injected-driver"
+  ],
+  "observations": [
+    {
+      "id": "macos-swiftshader-three-compute-kernels",
+      "tuples": [
+        "node/macos-arm64/vulkan-software",
+        "bun/macos-arm64/vulkan-software",
+        "deno/macos-arm64/vulkan-software"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "Node 22.20.0, Bun 1.3.10 and Deno 2.7.5 independently ran three storage-buffer compute pipelines on SwiftShader Device (LLVM 10.0.0), 32-bit scalar-buffer operations, whole bindings, no dynamic offsets.",
+      "files": [
+        "runtime/js/compute-parity.js",
+        "runtime/js/BUFFER_COVERAGE.md"
+      ],
+      "entries": [
+        "w3c-webidl/GPUDevice.createBuffer(descriptor)",
+        "w3c-webidl/GPUDevice.createCommandEncoder(descriptor?)",
+        "w3c-webidl/GPUCommandEncoder.copyBufferToBuffer(source,sourceOffset,destination,destinationOffset,size?)",
+        "w3c-webidl/GPUCommandEncoder.finish(descriptor?)",
+        "w3c-webidl/GPUQueue.submit(commandBuffers)",
+        "w3c-webidl/GPUQueue.writeBuffer(buffer,bufferOffset,data,dataOffset?,size?)",
+        "w3c-webidl/GPUBuffer.mapAsync(mode,offset?,size?)",
+        "w3c-webidl/GPUBuffer.getMappedRange(offset?,size?)",
+        "w3c-webidl/GPUBuffer.unmap()",
+        "w3c-webidl/GPUBuffer.destroy()",
+        "w3c-webidl/GPUDevice.createShaderModule(descriptor)",
+        "w3c-webidl/GPUDevice.createComputePipeline(descriptor)",
+        "w3c-webidl/GPUDevice.createBindGroup(descriptor)",
+        "w3c-webidl/GPUPipelineBase.getBindGroupLayout(index)",
+        "w3c-webidl/GPUCommandEncoder.beginComputePass(descriptor?)",
+        "w3c-webidl/GPUBindingCommandsMixin.setBindGroup(index,bindGroup,dynamicOffsets?)",
+        "w3c-webidl/GPUComputePassEncoder.setPipeline(pipeline)",
+        "w3c-webidl/GPUComputePassEncoder.dispatchWorkgroups(workgroupCountX,workgroupCountY?,workgroupCountZ?)",
+        "w3c-webidl/GPUComputePassEncoder.end()",
+        "w3c-webidl/GPUQueue.onSubmittedWorkDone()",
+        "wgsl-spec/definition#attribute-compute",
+        "wgsl-spec/definition#global-invocation-id",
+        "wgsl-spec/section#workgroup-size-attr",
+        "wgsl-spec/section#buffer-binding-determines-runtime-sized-array-element-count"
+      ],
+      "result": {
+        "f32": "8a9e73aaa0e1b6f8a8d86708e0dc0350b0244d9fc2544bd13093b173c0cb45da",
+        "u32": "90d3384c5b1a61e1b9199f4611379a5c431fb8f5bbe05d071c4cff99e116591c",
+        "i32": "ba75ae43c995d26ac4283ea1a6e7d4c0d0702655045504cf94dfbd497c64742f"
+      }
+    },
+    {
+      "id": "macos-swiftshader-rgba8-transfer",
+      "tuples": [
+        "bun/macos-arm64/vulkan-software",
+        "node/macos-arm64/vulkan-software",
+        "deno/macos-arm64/vulkan-software"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "5 by 3 rgba8unorm COPY_SRC, COPY_DST and TEXTURE_BINDING texture. Default view and sampler creation, padded subregion write/read, 1024 bytes including untouched data.",
+      "files": [
+        "runtime/js/texture-parity.js"
+      ],
+      "entries": [
+        "w3c-webidl/GPUDevice.createTexture(descriptor)",
+        "w3c-webidl/GPUTexture.createView(descriptor?)",
+        "w3c-webidl/GPUDevice.createSampler(descriptor?)",
+        "w3c-webidl/GPUQueue.writeTexture(destination,data,dataLayout,size)",
+        "w3c-webidl/GPUCommandEncoder.copyBufferToTexture(source,destination,copySize)",
+        "w3c-webidl/GPUCommandEncoder.copyTextureToBuffer(source,destination,copySize)",
+        "w3c-webidl/GPUTexture.destroy()",
+        "w3c-webidl/GPUDevice.pushErrorScope(filter)",
+        "w3c-webidl/GPUDevice.popErrorScope()"
+      ],
+      "result": {
+        "bytes": 1024,
+        "sha256": "0378230c18cbeec73ae915c3511e192302cd2b7977c8d7ecf32d3acb44850195"
+      }
+    },
+    {
+      "id": "bun-swiftshader-runtime-array-bounds",
+      "tuples": [
+        "bun/macos-arm64/vulkan-software"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "Two workgroups test out-of-range reads and discarded writes, wrapping u32 arithmetic, short-circuit control flow and mapped readback.",
+      "files": [
+        "runtime/js/wgsl.test.js"
+      ],
+      "entries": [
+        "w3c-webidl/GPUDevice.createShaderModule(descriptor)",
+        "w3c-webidl/GPUDevice.createComputePipeline(descriptor)",
+        "w3c-webidl/GPUDevice.createBindGroup(descriptor)",
+        "w3c-webidl/GPUPipelineBase.getBindGroupLayout(index)",
+        "w3c-webidl/GPUCommandEncoder.beginComputePass(descriptor?)",
+        "w3c-webidl/GPUBindingCommandsMixin.setBindGroup(index,bindGroup,dynamicOffsets?)",
+        "w3c-webidl/GPUComputePassEncoder.setPipeline(pipeline)",
+        "w3c-webidl/GPUComputePassEncoder.dispatchWorkgroups(workgroupCountX,workgroupCountY?,workgroupCountZ?)",
+        "w3c-webidl/GPUComputePassEncoder.end()",
+        "wgsl-spec/definition#attribute-compute",
+        "wgsl-spec/definition#global-invocation-id",
+        "wgsl-spec/section#workgroup-size-attr",
+        "wgsl-spec/section#buffer-binding-determines-runtime-sized-array-element-count"
+      ],
+      "result": {
+        "u32Readback": [
+          6,
+          22,
+          2,
+          45,
+          139,
+          5,
+          6,
+          7
+        ]
+      }
+    },
+    {
+      "id": "bun-physical-metal-copy-history",
+      "tuples": [
+        "bun/macos-arm64/metal-hardware"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "Historical physical Apple Silicon 256-byte blit comparison against Doe C. The original JS arm exercised the buffer command core. No browser object or descriptor acceptance is inferred.",
+      "files": [
+        "runtime/js/metal-parity.js",
+        "runtime/js/README.md"
+      ],
+      "entries": [
+        "webgpu-spec/section#buffer-copies"
+      ],
+      "result": {
+        "bytes": 256,
+        "sha256": "ceded48b914b212d108e8cc6fa6a5bb67d884161b4cbe87718e46fcff7b1a582"
+      }
+    },
+    {
+      "id": "bun-metal-compute-service",
+      "tuples": [
+        "bun/macos-arm64/metal-hardware"
+      ],
+      "outcome": "blocked",
+      "scope": "Apple offline compiler compiled MSL for the compute subset. On this host the live Metal compiler service failed before a GPU dispatch.",
+      "files": [
+        "runtime/js/wgsl.test.js",
+        "runtime/js/metal-compute-driver.js"
+      ],
+      "entries": [
+        "w3c-webidl/GPUDevice.createComputePipeline(descriptor)"
+      ],
+      "result": {
+        "runtime": "MTLCompilerService lookup failed with error 141"
+      }
+    },
+    {
+      "id": "wgsl-target-validation",
+      "tuples": [
+        "offline-compiler"
+      ],
+      "outcome": "diagnostic",
+      "scope": "Five shader and entry combinations validated as Apple AIR, direct SPIR-V and HLSL via glslang plus Vulkan SPIR-V validation. Native DXC/DXIL and D3D12 execution have separate open gates.",
+      "files": [
+        "runtime/js/wgsl.test.js",
+        "runtime/js/wgsl-hlsl.js",
+        "runtime/js/wgsl-spirv.js",
+        "runtime/js/wgsl.js"
+      ],
+      "entries": [
+        "wgsl-spec/definition#attribute-compute",
+        "wgsl-spec/definition#global-invocation-id",
+        "wgsl-spec/section#workgroup-size-attr",
+        "wgsl-spec/section#buffer-binding-determines-runtime-sized-array-element-count"
+      ],
+      "result": {
+        "shaderEntries": 5,
+        "targets": [
+          "MSL -> AIR",
+          "JS SPIR-V -> spirv-val vulkan1.1",
+          "HLSL -> glslang 16.6.0 -> spirv-val vulkan1.1"
+        ]
+      }
+    },
+    {
+      "id": "frontend-error-and-recording-tests",
+      "tuples": [
+        "injected-driver"
+      ],
+      "outcome": "diagnostic",
+      "scope": "Validation, scope filtering, mapped range and cancellation, recording invalidation, compute descriptors, pipeline error handling and compilation diagnostics on injected drivers.",
+      "files": [
+        "runtime/js/buffer-device.test.js",
+        "runtime/js/compute-device.test.js",
+        "runtime/js/texture-device.test.js"
+      ],
+      "entries": [
+        "w3c-webidl/GPUBuffer.mapState",
+        "w3c-webidl/GPUBuffer.size",
+        "w3c-webidl/GPUBuffer.usage",
+        "w3c-webidl/GPUCommandEncoder.clearBuffer(buffer,offset?,size?)",
+        "w3c-webidl/GPUDevice.pushErrorScope(filter)",
+        "w3c-webidl/GPUDevice.popErrorScope()",
+        "w3c-webidl/GPUDevice.onuncapturederror",
+        "w3c-webidl/GPUDevice.lost",
+        "w3c-webidl/GPUDevice.createComputePipelineAsync(descriptor)",
+        "w3c-webidl/GPUShaderModule.getCompilationInfo()"
+      ],
+      "result": {
+        "command": "node --test runtime/js/buffer-device.test.js runtime/js/compute-device.test.js runtime/js/texture-device.test.js",
+        "observed": "passed"
+      }
+    },
+    {
+      "id": "macos-swiftshader-release-cts-buffer-queue",
+      "tuples": [
+        "bun/macos-arm64/vulkan-software",
+        "node/macos-arm64/vulkan-software"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "All cases of nine complete pinned upstream suite files ran in fresh Bun and Node processes with the independent Vulkan software provider. Every case passed without warnings. The remaining suite files, hosts, backends and complete API qualification stay open. Adapter and device acquisition used the explicit CTS provider.",
+      "files": [
+        "runtime/js/tests/run-cts.mjs",
+        "runtime/js/tests/cts-provider.js",
+        "runtime/js/tests/cts-node-register.cjs"
+      ],
+      "entries": [
+        "cts-release/webgpu:api,operation,queue,writeBuffer:*",
+        "cts-release/webgpu:api,operation,command_buffer,copyBufferToBuffer:*",
+        "cts-release/webgpu:api,operation,command_buffer,clearBuffer:*",
+        "cts-release/webgpu:api,validation,buffer,create:*",
+        "cts-release/webgpu:api,validation,buffer,mapping:*",
+        "cts-release/webgpu:api,validation,queue,submit:*",
+        "cts-release/webgpu:api,validation,queue,writeBuffer:*",
+        "cts-release/webgpu:api,validation,encoding,cmds,clearBuffer:*",
+        "cts-release/webgpu:api,validation,encoding,cmds,copyBufferToBuffer:*",
+        "w3c-webidl/GPU.requestAdapter(options?)",
+        "w3c-webidl/GPUAdapter.requestDevice(descriptor?)",
+        "w3c-webidl/GPUDevice.queue"
+      ],
+      "result": {
+        "ctsRevision": "09fdb847d90d0b5bfe57068ce2eb9283cb77fc7f",
+        "tree": "201059ca423676b11d721107f3f3dbb48d4c997f",
+        "backend": "vulkan",
+        "adapterType": "software",
+        "suites": [
+          {
+            "query": "webgpu:api,operation,queue,writeBuffer:*",
+            "passed": 17
+          },
+          {
+            "query": "webgpu:api,operation,command_buffer,copyBufferToBuffer:*",
+            "passed": 4
+          },
+          {
+            "query": "webgpu:api,operation,command_buffer,clearBuffer:*",
+            "passed": 1
+          },
+          {
+            "query": "webgpu:api,validation,buffer,create:*",
+            "passed": 148
+          },
+          {
+            "query": "webgpu:api,validation,buffer,mapping:*",
+            "passed": 35
+          },
+          {
+            "query": "webgpu:api,validation,queue,submit:*",
+            "passed": 4
+          },
+          {
+            "query": "webgpu:api,validation,queue,writeBuffer:*",
+            "passed": 6
+          },
+          {
+            "query": "webgpu:api,validation,encoding,cmds,clearBuffer:*",
+            "passed": 10
+          },
+          {
+            "query": "webgpu:api,validation,encoding,cmds,copyBufferToBuffer:*",
+            "passed": 16
+          }
+        ],
+        "passed": 241,
+        "warnings": 0,
+        "failures": 0,
+        "skips": 0,
+        "passedByHost": {
+          "bun": 241,
+          "node": 241
+        }
+      }
+    },
+    {
+      "id": "bun-swiftshader-vendored-cts-buffer-queue",
+      "tuples": [
+        "bun/macos-arm64/vulkan-software"
+      ],
+      "outcome": "diagnostic",
+      "scope": "Development CTS revision on macOS Bun with the SwiftShader software adapter. Five complete suite files passed after fixes. Suite names and counts belong to this checkout.",
+      "files": [
+        "runtime/js/tests/cts-provider.js"
+      ],
+      "entries": [
+        "cts-diagnostic/webgpu:api,operation,command_buffer,clearBuffer:*",
+        "cts-diagnostic/webgpu:api,operation,command_buffer,copyBufferToBuffer:*",
+        "cts-diagnostic/webgpu:api,operation,queue,writeBuffer:*",
+        "cts-diagnostic/webgpu:api,validation,buffer,create:*",
+        "cts-diagnostic/webgpu:api,validation,queue,submit:*"
+      ],
+      "result": {
+        "ctsRevision": "f08551b0fc4d6cfa5ba582a0235b571aa363102d",
+        "suites": [
+          {
+            "query": "webgpu:api,operation,command_buffer,clearBuffer:*",
+            "passed": 1
+          },
+          {
+            "query": "webgpu:api,operation,command_buffer,copyBufferToBuffer:*",
+            "passed": 4
+          },
+          {
+            "query": "webgpu:api,operation,queue,writeBuffer:*",
+            "passed": 17
+          },
+          {
+            "query": "webgpu:api,validation,buffer,create:*",
+            "passed": 85
+          },
+          {
+            "query": "webgpu:api,validation,queue,submit:*",
+            "passed": 4
+          }
+        ],
+        "passed": 111,
+        "warnings": 0,
+        "skips": 0,
+        "failures": 0
+      }
+    }
+  ],
+  "accepted": []
+}

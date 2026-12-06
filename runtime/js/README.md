@@ -6,6 +6,8 @@ candidate does not call Doe C to implement behavior. Thin platform bindings
 translate calling conventions and invoke operating-system or driver entry
 points; they do not own WebGPU policy, validation, resource state, or scheduling.
 
+The [acceptance ledger](acceptance/README.md) inventories the frontend, compiler, ABI and conformance obligations and records the evidence for each exercised host and backend.
+
 ## Core coverage
 
 | Responsibility | Implemented in JavaScript | Remaining work |
