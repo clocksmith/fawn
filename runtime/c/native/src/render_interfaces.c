@@ -103,7 +103,7 @@ bool native_render_interfaces(const native_stage stages[2], size_t stage_count, 
         uint32_t components = 0;
         /* https://gpuweb.github.io/gpuweb/#abstract-opdef-validating-inter-stage-interfaces:
          * user-defined inter-stage variables, less one slot for point-list
-         * vertex output and one per fragment front_facing input. */
+         * vertex output and one per counted fragment builtin input. */
         uint32_t variables = 0, variable_budget = limits->maxInterStageShaderVariables;
         uint32_t location_limit = limits->maxInterStageShaderVariables, location_span = 0;
         if (s == 0 && point_list && variable_budget) --variable_budget;
@@ -121,8 +121,10 @@ bool native_render_interfaces(const native_stage stages[2], size_t stage_count, 
                 const bool fragment_input = s == 1 && item->direction == DOE_COMPILER_INTERFACE_INPUT;
                 const bool sample_builtin = item->builtin == DOE_COMPILER_BUILTIN_SAMPLE_INDEX ||
                     item->builtin == DOE_COMPILER_BUILTIN_SAMPLE_MASK;
-                /* Each front_facing, sample_index and sample_mask input takes one slot. */
-                if (fragment_input && (sample_builtin || item->builtin == DOE_COMPILER_BUILTIN_FRONT_FACING || item->builtin == DOE_COMPILER_BUILTIN_PRIMITIVE_INDEX)) {
+                const bool subgroup_builtin = item->builtin == DOE_COMPILER_BUILTIN_SUBGROUP_INVOCATION_ID ||
+                    item->builtin == DOE_COMPILER_BUILTIN_SUBGROUP_SIZE;
+                if (fragment_input && (sample_builtin || subgroup_builtin ||
+                    item->builtin == DOE_COMPILER_BUILTIN_FRONT_FACING || item->builtin == DOE_COMPILER_BUILTIN_PRIMITIVE_INDEX)) {
                     if (!variable_budget) return false;
                     --variable_budget;
                 }
