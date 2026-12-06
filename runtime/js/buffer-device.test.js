@@ -245,3 +245,96 @@ test('abort takes precedence over a deferred map validation failure', async () =
   assert.equal(buffer.mapState, 'unmapped');
   device.destroy();
 });
+
+test('destroyed buffers in queued commands fail at submit, not recording', async () => {
+  const { device, batches } = fixture();
+  const src = device.createBuffer({ size: 16, usage: COPY_SRC | COPY_DST });
+  const dst = device.createBuffer({ size: 16, usage: COPY_DST | MAP_READ });
+
+  // Destroyed before recording: finish() succeeds, submit() reports validation error.
+  src.destroy();
+  const enc = device.createCommandEncoder();
+  enc.copyBufferToBuffer(src, 0, dst, 0, 16);
+  device.pushErrorScope('validation');
+  const cmd = enc.finish();
+  assert.equal(await device.popErrorScope(), null);
+  await expectValidation(device, () => device.queue.submit([cmd]));
+
+  // Destroyed before clearBuffer recording: finish() succeeds, submit() fails.
+  const target = device.createBuffer({ size: 16, usage: COPY_DST });
+  target.destroy();
+  const enc2 = device.createCommandEncoder();
+  enc2.clearBuffer(target, 0, 16);
+  device.pushErrorScope('validation');
+  const cmd2 = enc2.finish();
+  assert.equal(await device.popErrorScope(), null);
+  await expectValidation(device, () => device.queue.submit([cmd2]));
+
+  // writeBuffer on destroyed buffer fails immediately in validation scope.
+  await expectValidation(device, () => device.queue.writeBuffer(target, 0, new Uint32Array(4)));
+  assert.equal(batches.length, 0);
+  device.destroy();
+});
+
+test('deep error scope nesting, lost device inertness and cancelable uncapturederror', async () => {
+  const { device } = fixture();
+  const uncaptured = [];
+  device.addEventListener('uncapturederror', event => {
+    assert.equal(event.cancelable, true);
+    event.preventDefault();
+    assert.equal(event.defaultPrevented, true);
+    uncaptured.push(event.error);
+  });
+
+  // Unmatched outer scopes + deep nesting.
+  device.pushErrorScope('validation');
+  for (let i = 0; i < 10000; i++) device.pushErrorScope('out-of-memory');
+  device.createBuffer({ size: 8, usage: 0 });
+  for (let i = 0; i < 10000; i++) assert.equal(await device.popErrorScope(), null);
+  assert.ok((await device.popErrorScope()) instanceof GPUValidationError);
+  await assert.rejects(device.popErrorScope(), { name: 'OperationError' });
+
+  // onSubmittedWorkDone parallel order.
+  const order = [];
+  await Promise.all([0, 1, 2, 3, 4].map(i => device.queue.onSubmittedWorkDone().then(() => order.push(i))));
+  assert.deepEqual(order, [0, 1, 2, 3, 4]);
+
+  // SameObject for lost promise and GPUDeviceLostInfo.
+  const lostPromise = device.lost;
+  assert.equal(device.lost, lostPromise);
+  device.destroy();
+  const lostA = await lostPromise;
+  const lostB = await device.lost;
+  assert.equal(lostA, lostB);
+  assert.equal(lostA.reason, 'destroyed');
+
+  // Operations on lost device are inert and suppress errors.
+  device.pushErrorScope('validation');
+  const lostBuf = device.createBuffer({ size: 16, usage: MAP_READ | COPY_DST });
+  assert.equal(lostBuf.size, 16);
+  const mappedLost = device.createBuffer({ size: 8, usage: COPY_SRC, mappedAtCreation: true });
+  assert.equal(mappedLost.getMappedRange().byteLength, 8);
+  mappedLost.unmap();
+  const lostEnc = device.createCommandEncoder();
+  lostEnc.copyBufferToBuffer(lostBuf, 0, mappedLost, 0, 8);
+  device.queue.writeBuffer(lostBuf, 0, new Uint32Array([1, 2]));
+  device.queue.submit([lostEnc.finish()]);
+  await device.queue.onSubmittedWorkDone();
+  await assert.rejects(lostBuf.mapAsync(MAP_READ), { name: 'AbortError' });
+  assert.equal(await device.popErrorScope(), null);
+  assert.equal(await device.popErrorScope(), null);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(uncaptured.length, 0);
+});
+
+test('debug groups validate missing labels and balanced stack', async () => {
+  const { device } = fixture();
+  const enc = device.createCommandEncoder();
+  assert.throws(() => enc.pushDebugGroup(), TypeError);
+  assert.throws(() => enc.insertDebugMarker(), TypeError);
+  enc.pushDebugGroup('a');
+  enc.popDebugGroup();
+  enc.popDebugGroup();
+  await expectValidation(device, () => enc.finish());
+  device.destroy();
+});

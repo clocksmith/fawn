@@ -1,0 +1,451 @@
+// Node-hosted WebGPU C ABI dispatcher for runtime/js/native-abi.c.
+import assert from 'node:assert/strict';
+import { createInterface } from 'node:readline';
+
+const WGPU_ERROR_FILTER = new Map([
+  [1, 'validation'],
+  [2, 'out-of-memory'],
+  [3, 'internal'],
+]);
+
+const WGPU_ERROR_TYPE = Object.freeze({
+  NoError: 1,
+  Validation: 2,
+  OutOfMemory: 3,
+  Internal: 4,
+  Unknown: 5,
+});
+
+const WGPU_BUFFER_BINDING_TYPE = new Map([
+  [2, 'uniform'],
+  [3, 'storage'],
+  [4, 'read-only-storage'],
+]);
+
+const LIMIT_KEYS = [
+  ['maxTextureDimension1D', false],
+  ['maxTextureDimension2D', false],
+  ['maxTextureDimension3D', false],
+  ['maxTextureArrayLayers', false],
+  ['maxBindGroups', false],
+  ['maxBindGroupsPlusVertexBuffers', false],
+  ['maxBindingsPerBindGroup', false],
+  ['maxDynamicUniformBuffersPerPipelineLayout', false],
+  ['maxDynamicStorageBuffersPerPipelineLayout', false],
+  ['maxSampledTexturesPerShaderStage', false],
+  ['maxSamplersPerShaderStage', false],
+  ['maxStorageBuffersPerShaderStage', false],
+  ['maxStorageTexturesPerShaderStage', false],
+  ['maxUniformBuffersPerShaderStage', false],
+  ['maxUniformBufferBindingSize', true],
+  ['maxStorageBufferBindingSize', true],
+  ['minUniformBufferOffsetAlignment', false],
+  ['minStorageBufferOffsetAlignment', false],
+  ['maxVertexBuffers', false],
+  ['maxBufferSize', true],
+  ['maxVertexAttributes', false],
+  ['maxVertexBufferArrayStride', false],
+  ['maxInterStageShaderVariables', false],
+  ['maxColorAttachments', false],
+  ['maxColorAttachmentBytesPerSample', false],
+  ['maxComputeWorkgroupStorageSize', false],
+  ['maxComputeInvocationsPerWorkgroup', false],
+  ['maxComputeWorkgroupSizeX', false],
+  ['maxComputeWorkgroupSizeY', false],
+  ['maxComputeWorkgroupSizeZ', false],
+  ['maxComputeWorkgroupsPerDimension', false],
+  ['maxImmediateSize', false],
+];
+
+function errorTypeOf(error) {
+  if (!error) return WGPU_ERROR_TYPE.NoError;
+  if (error.name === 'GPUValidationError') return WGPU_ERROR_TYPE.Validation;
+  if (error.name === 'GPUOutOfMemoryError') return WGPU_ERROR_TYPE.OutOfMemory;
+  if (error.name === 'GPUInternalError') return WGPU_ERROR_TYPE.Internal;
+  return WGPU_ERROR_TYPE.Unknown;
+}
+
+function packLimits(limits) {
+  const buf = Buffer.alloc(LIMIT_KEYS.length * 8);
+  for (let i = 0; i < LIMIT_KEYS.length; i++) {
+    const [key, isU64] = LIMIT_KEYS[i];
+    const value = limits?.[key];
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      buf.writeBigUInt64LE(BigInt(Math.trunc(value)), i * 8);
+    } else {
+      buf.writeBigUInt64LE(isU64 ? 0xFFFFFFFFFFFFFFFFn : 0xFFFFFFFFn, i * 8);
+    }
+  }
+  return buf;
+}
+
+export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity = 'doe-js' }) {
+  const lines = createInterface({ input: socket });
+  const objects = new Map();
+  const futures = new Map();
+  const uncapturedErrors = [];
+  const stats = { submitted: 0, mappedRanges: 0, ops: 0 };
+  let sequence = 0;
+
+  function save(kind, value) {
+    objects.set(++sequence, { kind, value });
+    return sequence;
+  }
+
+  function object(id, kind) {
+    const obj = objects.get(id);
+    assert.ok(obj && obj.kind === kind, `expected live ${kind} handle ${id}`);
+    return obj.value;
+  }
+
+  function trackFuture(promise, mapper) {
+    const token = ++sequence;
+    const entry = {
+      token,
+      done: false,
+      status: 1,
+      errorType: 0,
+      resultId: 0,
+      message: '',
+      promise: null,
+    };
+    entry.promise = Promise.resolve(promise).then(
+      (result) => {
+        entry.done = true;
+        const mapped = mapper(null, result);
+        entry.status = mapped.status ?? 1;
+        entry.errorType = mapped.errorType ?? 0;
+        entry.resultId = mapped.resultId ?? 0;
+        entry.message = mapped.message ?? '';
+      },
+      (error) => {
+        entry.done = true;
+        const mapped = mapper(error, null);
+        entry.status = mapped.status ?? 3;
+        entry.errorType = mapped.errorType ?? 0;
+        entry.resultId = mapped.resultId ?? 0;
+        entry.message = mapped.message ?? String(error?.message ?? '');
+      },
+    );
+    futures.set(token, entry);
+    return token;
+  }
+
+  async function handle(line) {
+    const [op, aString, bString, xString, yString, zString, hex = ''] = line.split(' ');
+    assert.ok(hex.length % 2 === 0);
+    const [a, b, x, y, z] = [aString, bString, xString, yString, zString].map(Number);
+    const payload = Buffer.from(hex, 'hex');
+    stats.ops += 1;
+
+    switch (op) {
+      case 'identity':
+        return [1, Buffer.from(providerIdentity, 'utf8')];
+      case 'instance':
+        return save('instance', await createGpu());
+      case 'adapter': {
+        const opts = { forceFallbackAdapter: Boolean(x) };
+        if (y === 1) opts.featureLevel = 'compatibility';
+        else if (y === 2) opts.featureLevel = 'core';
+        const adapter = await object(a, 'instance').requestAdapter(opts);
+        return adapter ? save('adapter', adapter) : 0;
+      }
+      case 'info': {
+        const { info } = object(a, 'adapter');
+        const ids = Buffer.alloc(8);
+        ids.writeUInt32LE((parseInt(info.vendor || '0', 16) || 0) >>> 0, 0);
+        ids.writeUInt32LE((parseInt(info.device || '0', 16) || 0) >>> 0, 4);
+        return [Number(Boolean(info.isFallbackAdapter)), Buffer.concat([ids, Buffer.from(info.description || '', 'utf8')])];
+      }
+      case 'adapter_limits':
+        return [1, packLimits(object(a, 'adapter').limits)];
+      case 'device': {
+        const device = await object(a, 'adapter').requestDevice();
+        device.addEventListener('uncapturederror', (event) => {
+          event.preventDefault?.();
+          uncapturedErrors.push({
+            type: errorTypeOf(event.error),
+            message: String(event.error?.message ?? ''),
+          });
+        });
+        return save('device', device);
+      }
+      case 'device_limits':
+        return [1, packLimits(object(a, 'device').limits)];
+      case 'device_destroy':
+        object(a, 'device').destroy();
+        return 0;
+      case 'queue':
+        return save('queue', object(a, 'device').queue);
+      case 'buffer': {
+        const buf = object(a, 'device').createBuffer({ size: x, usage: y, mappedAtCreation: Boolean(z) });
+        return save('buffer', { value: buf, view: null });
+      }
+      case 'buffer_destroy':
+        object(a, 'buffer').value.destroy();
+        return 0;
+      case 'write':
+        object(a, 'queue').writeBuffer(object(b, 'buffer').value, x, payload);
+        return 0;
+      case 'encoder':
+        return save('encoder', object(a, 'device').createCommandEncoder());
+      case 'copy':
+        assert.equal(payload.length, 8);
+        object(a, 'encoder').copyBufferToBuffer(
+          object(b, 'buffer').value,
+          y,
+          object(x, 'buffer').value,
+          z,
+          Number(payload.readBigUInt64LE()),
+        );
+        return 0;
+      case 'clear':
+        object(a, 'encoder').clearBuffer(object(b, 'buffer').value, x, y);
+        return 0;
+      case 'enc_dbg_push':
+        object(a, 'encoder').pushDebugGroup(payload.toString('utf8'));
+        return 0;
+      case 'enc_dbg_pop':
+        object(a, 'encoder').popDebugGroup();
+        return 0;
+      case 'enc_dbg_mark':
+        object(a, 'encoder').insertDebugMarker(payload.toString('utf8'));
+        return 0;
+      case 'finish':
+        return save('recording', object(a, 'encoder').finish());
+      case 'comp_begin':
+        return save('computePass', object(a, 'encoder').beginComputePass());
+      case 'comp_pipeline':
+        object(a, 'computePass').setPipeline(object(b, 'computePipeline'));
+        return 0;
+      case 'comp_bind': {
+        const offsets = [];
+        for (let i = 0; i < payload.length; i += 4) offsets.push(payload.readUInt32LE(i));
+        const group = b ? object(b, 'bindGroup') : null;
+        object(a, 'computePass').setBindGroup(x, group, offsets);
+        return 0;
+      }
+      case 'comp_dispatch':
+        object(a, 'computePass').dispatchWorkgroups(x, y, z);
+        return 0;
+      case 'comp_dbg_push':
+        object(a, 'computePass').pushDebugGroup(payload.toString('utf8'));
+        return 0;
+      case 'comp_dbg_pop':
+        object(a, 'computePass').popDebugGroup();
+        return 0;
+      case 'comp_dbg_mark':
+        object(a, 'computePass').insertDebugMarker(payload.toString('utf8'));
+        return 0;
+      case 'comp_end':
+        object(a, 'computePass').end();
+        return 0;
+      case 'shader': {
+        const module = object(a, 'device').createShaderModule({ code: payload.toString('utf8') });
+        return save('shaderModule', module);
+      }
+      case 'shader_info':
+        return trackFuture(object(a, 'shaderModule').getCompilationInfo(), (err) => ({
+          status: err ? 2 : 1,
+        }));
+      case 'bgl': {
+        const entries = [];
+        for (let i = 0; i < b; i++) {
+          const off = i * 24;
+          const binding = payload.readUInt32LE(off);
+          const visibility = payload.readUInt32LE(off + 4);
+          const bufType = payload.readUInt32LE(off + 8);
+          const hasDynamicOffset = Boolean(payload.readUInt32LE(off + 12));
+          const minBindingSize = Number(payload.readBigUInt64LE(off + 16));
+          entries.push({
+            binding,
+            visibility,
+            buffer: {
+              type: WGPU_BUFFER_BINDING_TYPE.get(bufType) ?? 'storage',
+              hasDynamicOffset,
+              minBindingSize,
+            },
+          });
+        }
+        return save('bgl', object(a, 'device').createBindGroupLayout({ entries }));
+      }
+      case 'pl': {
+        const bindGroupLayouts = [];
+        for (let i = 0; i < b; i++) {
+          const bglId = payload.readUInt32LE(i * 4);
+          bindGroupLayouts.push(bglId ? object(bglId, 'bgl') : null);
+        }
+        return save('pl', object(a, 'device').createPipelineLayout({ bindGroupLayouts }));
+      }
+      case 'cpipeline': {
+        const entryPoint = payload.length ? payload.toString('utf8') : undefined;
+        const layout = x ? object(x, 'pl') : 'auto';
+        const pipeline = object(a, 'device').createComputePipeline({
+          layout,
+          compute: { module: object(b, 'shaderModule'), ...(entryPoint ? { entryPoint } : {}) },
+        });
+        return save('computePipeline', pipeline);
+      }
+      case 'cpipeline_async': {
+        const entryPoint = payload.length ? payload.toString('utf8') : undefined;
+        const layout = x ? object(x, 'pl') : 'auto';
+        return trackFuture(
+          object(a, 'device').createComputePipelineAsync({
+            layout,
+            compute: { module: object(b, 'shaderModule'), ...(entryPoint ? { entryPoint } : {}) },
+          }),
+          (err, pipeline) => {
+            if (err) {
+              return { status: err.reason === 'validation' ? 3 : 4, message: err.message };
+            }
+            return { status: 1, resultId: save('computePipeline', pipeline) };
+          },
+        );
+      }
+      case 'cpipeline_bgl':
+        return save('bgl', object(a, 'computePipeline').getBindGroupLayout(b));
+      case 'bindgroup': {
+        const entries = [];
+        for (let i = 0; i < x; i++) {
+          const off = i * 24;
+          const binding = payload.readUInt32LE(off);
+          const bufId = payload.readUInt32LE(off + 4);
+          const offset = Number(payload.readBigUInt64LE(off + 8));
+          const rawSize = payload.readBigUInt64LE(off + 16);
+          const resource = { buffer: object(bufId, 'buffer').value, offset };
+          if (rawSize !== 0xFFFFFFFFFFFFFFFFn) resource.size = Number(rawSize);
+          entries.push({ binding, resource });
+        }
+        return save('bindGroup', object(a, 'device').createBindGroup({ layout: object(b, 'bgl'), entries }));
+      }
+      case 'submit': {
+        const cmds = [];
+        for (let i = 0; i < b; i++) cmds.push(object(payload.readUInt32LE(i * 4), 'recording'));
+        object(a, 'queue').submit(cmds);
+        stats.submitted += 1;
+        return 0;
+      }
+      case 'workdone':
+        return trackFuture(object(a, 'queue').onSubmittedWorkDone(), (err) => ({
+          status: err ? 3 : 1,
+          message: err?.message ?? '',
+        }));
+      case 'map':
+        return trackFuture(object(a, 'buffer').value.mapAsync(b, x, y), (err) => {
+          if (!err) return { status: 1 };
+          if (err.name === 'AbortError') return { status: 4, message: err.message };
+          return { status: 3, message: err.message };
+        });
+      case 'range': {
+        const buf = object(a, 'buffer');
+        try {
+          buf.view = new Uint8Array(buf.value.getMappedRange(x, y));
+          stats.mappedRanges += 1;
+          return [0, buf.view];
+        } catch {
+          return [0, Buffer.alloc(0)];
+        }
+      }
+      case 'unmap': {
+        const buf = object(a, 'buffer');
+        if (payload.length && buf.view) {
+          assert.equal(payload.length, buf.view.byteLength);
+          buf.view.set(payload);
+        }
+        buf.value.unmap();
+        buf.view = null;
+        return 0;
+      }
+      case 'push_scope': {
+        const filter = WGPU_ERROR_FILTER.get(x);
+        object(a, 'device').pushErrorScope(filter);
+        return 0;
+      }
+      case 'pop_scope':
+        return trackFuture(object(a, 'device').popErrorScope(), (err, gpuError) => {
+          if (err) return { status: 3, errorType: WGPU_ERROR_TYPE.Unknown, message: err.message };
+          return {
+            status: 1,
+            errorType: errorTypeOf(gpuError),
+            message: gpuError?.message ?? '',
+          };
+        });
+      case 'wait_many': {
+        const tokens = [];
+        for (let i = 0; i < b; i++) tokens.push(payload.readUInt32LE(i * 4));
+        const active = tokens.map((token) => futures.get(token)).filter(Boolean);
+        if (active.length && !active.some((entry) => entry.done)) {
+          const timeoutMs = Math.min(2147483647, Math.ceil(x / 1e6));
+          if (timeoutMs === 0) {
+            await new Promise((resolve) => setImmediate(resolve));
+          } else {
+            let timer;
+            try {
+              await Promise.race([
+                Promise.race(active.map((entry) => entry.promise)),
+                new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs); }),
+              ]);
+            } finally {
+              clearTimeout(timer);
+            }
+          }
+        } else {
+          await new Promise((resolve) => setImmediate(resolve));
+        }
+        const packed = [];
+        for (const entry of active) {
+          if (!entry.done) continue;
+          const msgBytes = Buffer.from(entry.message, 'utf8');
+          const rec = Buffer.alloc(24 + msgBytes.length);
+          rec.writeUInt32LE(entry.token >>> 0, 0);
+          rec.writeUInt32LE(1, 4);
+          rec.writeUInt32LE(entry.status >>> 0, 8);
+          rec.writeUInt32LE(entry.errorType >>> 0, 12);
+          rec.writeUInt32LE(entry.resultId >>> 0, 16);
+          rec.writeUInt32LE(msgBytes.length >>> 0, 20);
+          msgBytes.copy(rec, 24);
+          packed.push(rec);
+          futures.delete(entry.token);
+        }
+        return [packed.length, Buffer.concat(packed)];
+      }
+      case 'take_errors': {
+        const drained = uncapturedErrors.splice(0, uncapturedErrors.length);
+        const packed = drained.map((item) => {
+          const msgBytes = Buffer.from(item.message, 'utf8');
+          const rec = Buffer.alloc(8 + msgBytes.length);
+          rec.writeUInt32LE(item.type >>> 0, 0);
+          rec.writeUInt32LE(msgBytes.length >>> 0, 4);
+          msgBytes.copy(rec, 8);
+          return rec;
+        });
+        return [drained.length, Buffer.concat(packed)];
+      }
+      case 'release': {
+        const ref = objects.get(a);
+        if (ref) {
+          if (ref.kind === 'device') {
+            await ref.value.queue.onSubmittedWorkDone();
+            ref.value.destroy();
+          }
+          objects.delete(a);
+        }
+        return 0;
+      }
+      default:
+        throw new Error(`Unsupported native ABI operation ${op}`);
+    }
+  }
+
+  try {
+    for await (const line of lines) {
+      if (!line) continue;
+      const result = await handle(line);
+      const [value, bytes] = Array.isArray(result) ? result : [result];
+      socket.write(`=${value >>> 0} ${bytes ? Buffer.from(bytes).toString('hex') : ''}\n`);
+    }
+  } finally {
+    lines.close();
+  }
+  return { objectsRemaining: objects.size, futuresRemaining: futures.size, stats };
+}

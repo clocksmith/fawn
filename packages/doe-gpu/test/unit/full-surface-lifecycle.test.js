@@ -257,10 +257,28 @@ async function assertRejectsOperationError(promise) {
   const buffer = device.createBuffer({ size: 16, usage: 0x09 });
   const mapping = buffer.mapAsync(1);
   device.destroy();
-  resolveNativeMap();
+  // Rejection and unmapped state happen immediately on device.destroy(), even before native settles.
   await assert.rejects(mapping, (error) => error?.name === 'AbortError');
   assert.equal(buffer.mapState, 'unmapped');
+  resolveNativeMap();
+  await Promise.resolve();
   assert.equal(unmapped.length, 1);
+}
+
+{
+  // uncapturederror events are cancelable so event.preventDefault() works.
+  const device = createTestDevice();
+  const events = [];
+  device.addEventListener('uncapturederror', (event) => {
+    assert.equal(event.cancelable, true);
+    event.preventDefault();
+    assert.equal(event.defaultPrevented, true);
+    events.push(event.error);
+  });
+  device._reportValidationError('synthetic validation error');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(events.length, 1);
+  device.destroy();
 }
 
 {

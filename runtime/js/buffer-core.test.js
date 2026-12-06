@@ -149,9 +149,20 @@ async function checkFailure() {
   assert.equal(mock.closed, true);
 }
 
+async function checkEmptySubmitDoesNotReReportFailure() {
+  const mock = mockDriver();
+  const reported = [];
+  const core = createBufferCore(mock.driver, err => reported.push(err));
+  const empty = core.createCommandEncoder().finish();
+  await core.submitMany([empty]);
+  assert.equal(reported.length, 0);
+  await core.close();
+}
+
 await checkValidation();
 await checkPipeline(2);
 await checkPipeline(3);
 await checkCompletionNotifications();
 await checkFailure();
+await checkEmptySubmitDoesNotReReportFailure();
 console.log('buffer-core.test: ok');

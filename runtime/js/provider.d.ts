@@ -36,7 +36,10 @@ interface JSShaderModule {
   getCompilationInfo(): Promise<{ messages: ReadonlyArray<{ type: string; message: string }> }>;
 }
 export interface JSBufferDevice extends EventTarget {
-  readonly limits: { readonly maxBufferSize: number; readonly maxComputeWorkgroupsPerDimension: number };
+  readonly limits: Record<string, number> & {
+    readonly maxBufferSize: number;
+    readonly maxComputeWorkgroupsPerDimension: number;
+  };
   readonly lost: Promise<{ readonly reason: string; readonly message: string }>;
   onuncapturederror: ((event: Event & { readonly error: Error }) => void) | null;
   pushErrorScope(filter: 'validation' | 'out-of-memory' | 'internal'): void;
