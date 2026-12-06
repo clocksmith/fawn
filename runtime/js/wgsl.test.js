@@ -92,6 +92,21 @@ test('shader module validation resolves every declaration once and returns entry
   assert.throws(() => compileWGSL(signed, 'absent'), WGSLError);
 });
 
+test('storage structures resolve forward declarations and enforce named member access', () => {
+  const code = `
+    @group(1) @binding(2) var<storage, read_write> particles: Particles;
+    @compute @workgroup_size(4) fn main() {
+      particles.mass[0] = f32(arrayLength(&particles.mass));
+    }
+    struct Particles { mass: array<f32>, }
+  `;
+  assert.deepEqual(validateWGSL(code), ['main']);
+  for (const invalid of ['particles[0]', 'particles.unknown[0]', 'particles.mass.x[0]']) {
+    assert.throws(() => validateWGSL(code.replace('particles.mass[0]', invalid)), WGSLError);
+  }
+  assert.throws(() => validateWGSL(code.replace('Particles;', 'Missing;')), WGSLError);
+});
+
 test('bound arrays follow selected entry, stable bind coordinates and WGSL types', () => {
   const compute = compileWGSL(signed, 'first');
   assert.deepEqual(compute.bindings, [

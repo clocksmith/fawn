@@ -18,6 +18,34 @@ const emptyFeatures = Object.freeze({
   forEach() {},
 });
 
+const adapterInfoKey = Symbol('GPUAdapterInfo');
+const identities = new WeakMap();
+
+export class GPUAdapterInfo {
+  constructor(key, selected) {
+    if (key !== adapterInfoKey) throw new TypeError('GPUAdapterInfo requires an adapter');
+    identities.set(this, Object.freeze({
+      vendor: selected.vendorId.toString(16),
+      architecture: '',
+      device: selected.deviceId.toString(16),
+      description: selected.adapterName,
+      isFallbackAdapter: selected.adapterType === 'software',
+    }));
+  }
+}
+
+for (const field of ['vendor', 'architecture', 'device', 'description', 'isFallbackAdapter']) {
+  Object.defineProperty(GPUAdapterInfo.prototype, field, {
+    configurable: true,
+    enumerable: true,
+    get() {
+      const values = identities.get(this);
+      if (!values) throw new TypeError('Expected GPUAdapterInfo');
+      return values[field];
+    },
+  });
+}
+
 /** Select a host backend once. requestAdapter probes the actual Vulkan driver. */
 export function createGPU({ backend, adapterType, abiPath }) {
   if (backend !== 'vulkan' || !['software', 'hardware'].includes(adapterType)) {
@@ -25,15 +53,16 @@ export function createGPU({ backend, adapterType, abiPath }) {
   }
   const options = Object.freeze({ backend, adapterType, abiPath });
   return {
-    async requestAdapter({ forceFallbackAdapter = false } = {}) {
+    async requestAdapter({ forceFallbackAdapter = false, featureLevel = 'core', powerPreference } = {}) {
+      if (powerPreference !== undefined && !['high-performance', 'low-power'].includes(String(powerPreference))) {
+        throw new TypeError('Unknown GPU powerPreference');
+      }
+      if (!['core', 'compatibility'].includes(String(featureLevel))) return null;
       if (forceFallbackAdapter && adapterType !== 'software') return null;
       const host = await loadVulkanHost();
       const selected = host.inspectAdapter(options);
       if (!selected) return null;
-      const info = Object.freeze({
-        vendor: selected.vendorId.toString(16), architecture: '', device: selected.deviceId.toString(16),
-        description: selected.adapterName, isFallbackAdapter: adapterType === 'software',
-      });
+      const info = Object.freeze(new GPUAdapterInfo(adapterInfoKey, selected));
       let reserved = false;
       return Object.freeze({
         info, features: emptyFeatures, limits,
@@ -58,6 +87,10 @@ export function createGPU({ backend, adapterType, abiPath }) {
               device.destroy();
               throw new DOMException('The selected adapter changed', 'OperationError');
             }
+            const deviceInfo = Object.assign(new GPUAdapterInfo(adapterInfoKey, actual), actual);
+            Object.defineProperty(device, 'adapterInfo', {
+              value: Object.freeze(deviceInfo), enumerable: true, writable: false, configurable: false,
+            });
             Object.defineProperty(device, 'features', { value: emptyFeatures, enumerable: true });
             device.label = deviceLabel;
             device.queue.label = queueLabel;

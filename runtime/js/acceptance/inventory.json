@@ -59,10 +59,10 @@
     "runtime/c/native/LEGACY_SYMBOLS.txt": "fdfbd1ea11715abb1bea1e50efb63af4e22923e6e87ce4f156212b31d2a9d4d4",
     "runtime/c/native/SHARED_MEMORY_SYMBOLS.txt": "d74062724a49eb9968f0d740656abb992e6b9dfdf810fee324cb3346acf0f9aa",
     "runtime/c/native/src/procedures.c": "3205a040ffa63a07d1b52565a6f05b0ea3bbecbdf99b2d396e4bdddbe4283159",
-    "runtime/js/provider.d.ts": "3e57b0116bced91ea502cf5544f6ff6b85615d8c3c8a2e6f706dc60edfb7e598",
+    "runtime/js/provider.d.ts": "013937d9df3ad5781eadd5fb4730e67cd0915a3463fe221d7df1ce938d441ef6",
     "runtime/vendor/webgpu-headers/webgpu.h": "0314dc40d4641dfe9638ae82071926c0a4136a4bf525c54098b58be345e9b4ed"
   },
-  "domainSha256": "d0afa65c955360dabc289ee8e812be53cfe5cbcd3ff3c9c9f3365b692fe6bc63",
+  "domainSha256": "f117e607fcb8522b30f8daa5d96178b8a1fb22ab614849c2806a649724efc7ea",
   "domains": {
     "blink-webidl": [
       "GPU.getPreferredCanvasFormat()",
@@ -8796,6 +8796,12 @@
       "doe-gpu/js#CopyEncoder.finish(descriptor?)",
       "doe-gpu/js#JS2DExtent",
       "doe-gpu/js#JS2DOrigin",
+      "doe-gpu/js#JSAdapterInfo",
+      "doe-gpu/js#JSAdapterInfo.architecture",
+      "doe-gpu/js#JSAdapterInfo.description",
+      "doe-gpu/js#JSAdapterInfo.device",
+      "doe-gpu/js#JSAdapterInfo.isFallbackAdapter",
+      "doe-gpu/js#JSAdapterInfo.vendor",
       "doe-gpu/js#JSBuffer",
       "doe-gpu/js#JSBuffer.destroy()",
       "doe-gpu/js#JSBuffer.getMappedRange(offset?,size?)",
