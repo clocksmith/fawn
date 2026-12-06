@@ -21,10 +21,13 @@ function emitMetal(ir) {
     const available = `(doe_sizes[${slots.get(binding)}] / 4u)`;
     return binding.elementCount === undefined ? available : `min(${available}, ${binding.elementCount}u)`;
   };
+  const memory = [...ir.variables.values()];
+  const memoryType = v => `${v.space === 'workgroup' ? 'threadgroup' : 'thread'} ${textTypes[v.type] ?? v.type}`;
   const { statements, helpers } = emitProgram(ir, {
     extraParams: ir.bindings.map((b, i) => `device ${b.access === 'read' ? 'const ' : ''}${textTypes[b.type]} *b${i}`)
-      .concat(ir.bindings.length ? ['constant uint *doe_sizes'] : []),
-    extraArgs: ir.bindings.map((_, i) => 'b' + i).concat(ir.bindings.length ? ['doe_sizes'] : []),
+      .concat(ir.bindings.length ? ['constant uint *doe_sizes'] : [], memory.map(v => `${memoryType(v)} &${v.id}`)),
+    extraArgs: ir.bindings.map((_, i) => 'b' + i).concat(ir.bindings.length ? ['doe_sizes'] : [], memory.map(v => v.id)),
+    workgroupBarrier: 'threadgroup_barrier(mem_flags::mem_threadgroup)',
     returnValue: value => `return doe_pack_output(${value});`,
     length,
     load: (binding, index) => `doe_load(b${slots.get(binding)}, ${index}, ${length(binding)})`,
@@ -69,6 +72,7 @@ function emitMetal(ir) {
     ...definitions,
     `${ir.stage === 'compute' ? 'kernel' : ir.stage} ${ir.output ? 'DoeOutput' : 'void'} doe_main(${args.join(',\n    ')}) {`,
     ...locations.map(({ location }) => `  auto doe_location_${location} = doe_inputs.location_${location};`),
+    ...memory.map(v => `  ${memoryType(v)} ${v.id};`),
     ...statements,
     '}',
     '',

@@ -38,6 +38,10 @@ function emitStatements(body, target, helpers) {
     switch (node.kind) {
       case 'literal':
         return scalarLiteral(node);
+      case 'global-variable':
+        return node.id;
+      case 'barrier':
+        return target.workgroupBarrier;
       case 'parameter':
         return 'p' + node.id;
       case 'function-call':
@@ -49,7 +53,7 @@ function emitStatements(body, target, helpers) {
         const construct = node.values.length > 0;
         const name = (construct ? 'make_' : 'zero_') + type;
         if (!helpers.has(name)) {
-          const parameters = construct ? Array.from({ length: count }, (_, i) => `${textTypes[element]} p${i}`) : [];
+          const parameters = construct ? Array.from({ length: count }, (_, i) => `${textTypes[element] ?? element} p${i}`) : [];
           const initializer = construct ? Array.from({ length: count }, (_, i) => 'p' + i).join(', ') : '';
           helpers.set(name, [`${type} ${name}(${parameters.join(', ')}) {`,
             `  ${type} value = { { ${initializer} } };`, '  return value;', '}']);
@@ -60,7 +64,7 @@ function emitStatements(body, target, helpers) {
         const { type, element, count } = node.array;
         const name = 'load_' + type;
         if (!helpers.has(name)) {
-          helpers.set(name, [`${textTypes[element]} ${name}(${type} value, uint index) {`,
+          helpers.set(name, [`${textTypes[element] ?? element} ${name}(${type} value, uint index) {`,
             `  return value.elements[min(index, ${count - 1}u)];`, '}']);
         }
         return `${name}(${expression(node.base)}, uint(${expression(node.index)}))`;
@@ -123,10 +127,17 @@ function emitStatements(body, target, helpers) {
     }
   }
 
+  function lvalue(node) {
+    if (node.kind === 'array-index')
+      return `${lvalue(node.base)}.elements[min(uint(${expression(node.index)}), ${node.array.count - 1}u)]`;
+    return expression(node);
+  }
   function block(statements, indent) {
     const lines = [];
     for (const node of statements) {
       switch (node.kind) {
+        case 'alias':
+          break;
         case 'call-statement':
           lines.push(indent + expression(node.value) + ';');
           break;
@@ -164,7 +175,7 @@ function emitStatements(body, target, helpers) {
           const { target: output } = node;
           const value = expression(node.value);
           if (output.kind === 'array-index') {
-            lines.push(`${indent}${expression(output.base)}.elements[min(uint(${expression(output.index)}), ${output.array.count - 1}u)] = ${value};`);
+            lines.push(`${indent}${lvalue(output)} = ${value};`);
             break;
           }
           const statement =
@@ -192,7 +203,16 @@ export function emitProgram(ir, target) {
     functions.push(`${textTypes[fn.resultType] ?? fn.resultType ?? 'void'} ${fn.id}(${parameters.join(', ')}) {`,
       ...emitStatements(fn.body, { ...target, returnValue: value => `return ${value};` }, builtins), '}');
   }
-  const statements = emitStatements(ir.body, target, builtins);
+  const variables = [...ir.variables.values()];
+  const assign = variable => ({ kind: 'assign', target: variable, value: variable.initializer });
+  const shared = variables.filter(v => v.space === 'workgroup');
+  const initialize = emitStatements(variables.filter(v => v.space === 'private').map(assign), target, builtins);
+  if (shared.length) {
+    initialize.push('  if (doe_local_invocation_index == 0u) {',
+      ...emitStatements(shared.map(assign), target, builtins).map(line => '  ' + line),
+      '  }', '  ' + target.workgroupBarrier + ';');
+  }
+  const statements = initialize.concat(emitStatements(ir.body, target, builtins));
   return { statements, helpers: [...builtins.values()].flat().concat(functions) };
 }
 
@@ -200,7 +220,7 @@ export function emitProgram(ir, target) {
 export function textStructures(ir) {
   const declarations = [];
   for (const { type, element, count } of ir.arrayTypes.values()) {
-    declarations.push(`struct ${type} { ${textTypes[element]} elements[${count}]; };`);
+    declarations.push(`struct ${type} { ${textTypes[element] ?? element} elements[${count}]; };`);
   }
   for (const { id, fields } of ir.valueTypes.values()) {
     const names = fields.map((field, i) => `f${i}`);

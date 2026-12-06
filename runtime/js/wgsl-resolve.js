@@ -28,6 +28,7 @@ function resolveModule(source, selection) {
   }
   const resources = new Map();
   const slots = new Set();
+  const memory = new Map(module.variables.map((v, i) => [v.name, { ...v, id: 'doe_memory_' + i }]));
   const helpers = new Map(module.functions.map((fn, i) => [fn.name, { ...fn, id: 'doe_function_' + i }]));
   const globals = new Map(module.declarations.map(decl => [decl.name, decl]));
   const overrides = new Map();
@@ -36,7 +37,7 @@ function resolveModule(source, selection) {
     if (overrides.has(key)) fail(decl, 'duplicate pipeline override identifier');
     overrides.set(key, decl);
   }
-  for (const declaration of [...module.structures, ...module.bindings, ...module.entries, ...module.functions, ...module.declarations]) {
+  for (const declaration of [...module.structures, ...module.bindings, ...module.entries, ...module.functions, ...module.declarations, ...module.variables]) {
     if (moduleNames.has(declaration.name)) fail(declaration, 'duplicate module declaration');
     moduleNames.add(declaration.name);
   }
@@ -179,6 +180,7 @@ function resolveModule(source, selection) {
   const moduleScope = { stage: 'compute', inputs: [], size: [], body: [], pos: 0 };
   function resolveEntry(entry, specialize) {
     const referenced = new Set();
+    const variables = new Map();
     const arrayTypes = new Map();
     const arrayTemporaries = [];
     const cached = new Map();
@@ -217,16 +219,23 @@ function resolveModule(source, selection) {
     let scopes = [new Map()];
     const functions = new Map();
     const resolvingFunctions = new Set();
+    let pointerRoots = new Set();
     let temporaries = arrayTemporaries;
     const { stage, output } = entry;
     const io = resolveInterface(entry, structures, fail, unsupported);
     let returnType = io.resultType;
+    let possiblyExited = false;
     for (const [name, parameter] of io.parameters) scopes[0].set(name, parameter);
     function lookup(name) {
       if (inGlobal()) return globals.has(name) ? globalValue(globals.get(name)) : undefined;
       for (let i = scopes.length - 1; i >= 0; i--)
         if (scopes[i].has(name)) return scopes[i].get(name);
       if (globals.has(name)) return globalValue(globals.get(name));
+      if (memory.has(name)) {
+        const decl = memory.get(name);
+        if (pointerRoots.has(decl.id)) unsupported(decl, 'overlapping direct and pointer access in a helper');
+        return memoryValue(decl);
+      }
       const binding = resources.get(name);
       return binding && { kind: 'storage', binding };
     }
@@ -239,47 +248,107 @@ function resolveModule(source, selection) {
       used.add(ref.binding);
       return ref.binding;
     }
-    function arrayType(descriptor) {
+    function arrayType(descriptor, allowOverride = false) {
+      const element = descriptor.element?.kind === 'array-type' ? arrayType(descriptor.element).type : descriptor.element;
+      const nested = arrayTypes.get(element);
+      if (!nested && !textTypes[element]) unsupported(descriptor, 'unsupported array element type');
       const count = expr(descriptor.count);
-      if (count.kind !== 'literal' || !integers.has(count.type) || count.value < 1n)
-        fail(descriptor, 'function array size must be a positive constant integer');
-      const width = vectorTypes.get(descriptor.element)?.width ?? 1;
-      const stride = width === 3 ? 16 : width * 4;
-      if (count.value > 2047n || Number(count.value) * stride > 8192)
-        unsupported(descriptor, 'function array exceeds supported size');
-      const type = `doe_array_${textTypes[descriptor.element]}_${count.value}`;
+      if (!integers.has(count.type)) fail(descriptor, 'array size must be an integer');
+      const symbolic = count.kind !== 'literal';
+      if (symbolic && (!allowOverride || specialize)) fail(descriptor, 'expected a constant array size');
+      if (!symbolic && count.value < 1n) fail(descriptor, 'array size must be positive');
+      const n = symbolic ? 1 : Number(count.value);
+      const width = vectorTypes.get(element)?.width ?? 1;
+      const stride = nested?.bytes ?? (width === 3 ? 16 : width * 4);
+      if (n > 2047 || n * stride > (allowOverride ? 16384 : 8192)) unsupported(descriptor, 'array exceeds supported size');
+      const key = descriptor.count.kind === 'ref' && globals.has(descriptor.count.name) ?
+        module.declarations.indexOf(globals.get(descriptor.count.name)) : 'at_' + descriptor.count.pos;
+      const type = `doe_array_${textTypes[element] ?? element}_${symbolic ? 'override_' + key : n}`;
       if (arrayTypes.has(type)) return arrayTypes.get(type);
-      const array = { type, element: descriptor.element, count: Number(count.value) };
+      const array = { type, element, count: n, bytes: n * stride, symbolic };
       arrayTypes.set(type, array);
       return array;
     }
+    function declaredType(annotation, node, allowOverride = false) {
+      if (annotation?.kind === 'array-type') return arrayType(annotation, allowOverride).type;
+      if (scalars.has(annotation) || annotation === 'bool' || vectorTypes.has(annotation)) return annotation;
+      const struct = structures.get(annotation);
+      if (struct?.fields) return struct.id;
+      unsupported(node, 'unsupported variable or function type');
+    }
+    function memoryValue(decl) {
+      if (variables.has(decl.id)) return variables.get(decl.id);
+      if (decl.space === 'workgroup' && stage !== 'compute') fail(decl, 'workgroup memory requires the compute stage');
+      const outerAttribute = attributeScope;
+      attributeScope = true;
+      let initializer = decl.value ? expr(decl.value) : null;
+      if (initializer && initializer.kind !== 'literal' && !initializer.constantComponents && !initializer.constantArray)
+        fail(decl, 'private initializer must be a constant expression');
+      const type = decl.annotation ? declaredType(decl.annotation, decl, decl.space === 'workgroup') : defaultType(initializer.type);
+      initializer = initializer ? convert(initializer, type) : zero(decl, type);
+      attributeScope = outerAttribute;
+      function layout(type) {
+        const array = arrayTypes.get(type);
+        if (array) return { size: array.bytes, align: layout(array.element).align };
+        const structure = valueTypes.get(type);
+        if (structure) {
+          let size = 0, align = 1;
+          for (const field of structure.fields) {
+            const member = layout(field.type);
+            align = Math.max(align, member.align);
+            size = Math.ceil(size / member.align) * member.align + member.size;
+          }
+          return { size: Math.ceil(size / align) * align, align };
+        }
+        const width = vectorTypes.get(type)?.width ?? 1;
+        return { size: 4 * width, align: width === 3 ? 16 : 4 * width };
+      }
+      const variable = { kind: 'global-variable', id: decl.id, type, space: decl.space, mutable: true,
+        initializer, bytes: layout(type).size };
+      variables.set(decl.id, variable);
+      return variable;
+    }
     function functionType(decl) {
       if (decl.builtin !== undefined || decl.location !== undefined) fail(decl, 'entry attributes on an ordinary function');
-      if (decl.type?.kind === 'array-type') return arrayType(decl.type).type;
-      if (scalars.has(decl.type) || decl.type === 'bool' || vectorTypes.has(decl.type)) return decl.type;
-      const struct = structures.get(decl.type);
-      if (struct?.fields) return struct.id;
-      unsupported(decl, 'unsupported function signature type');
+      return declaredType(decl.type, decl);
     }
-    function resolveFunction(fn) {
-      if (functions.has(fn.name)) return functions.get(fn.name);
+    function resolveFunction(fn, args) {
+      const roots = args?.filter(arg => arg.kind === 'pointer').map(arg => arg.base.id) ?? [];
+      const key = [fn.id, ...roots].join('_');
+      if (functions.has(key)) return functions.get(key);
+      if (functions.size >= 2048) unsupported(fn, 'function specialization limit exceeded');
+      if (new Set(roots).size !== roots.length) unsupported(fn, 'overlapping pointer arguments');
       if (resolvingFunctions.has(fn)) fail(fn, 'recursive function calls are invalid');
       if (resolvingFunctions.size >= 64) unsupported(fn, 'function call depth exceeds supported limit');
       resolvingFunctions.add(fn);
-      const outerScopes = scopes, outerType = returnType, outerTemporaries = temporaries;
+      const outerScopes = scopes, outerType = returnType, outerTemporaries = temporaries, outerRoots = pointerRoots;
+      pointerRoots = new Set([...outerRoots, ...roots]);
       scopes = [new Map()];
       temporaries = [];
-      const params = fn.inputs.map((parameter, i) => {
-        const value = { kind: 'parameter', id: i, type: functionType(parameter) };
+      const params = [];
+      fn.inputs.forEach((parameter, i) => {
+        if (parameter.type.kind === 'pointer-type') {
+          if (parameter.builtin || parameter.location !== undefined) fail(parameter, 'unexpected function parameter attribute');
+          const { space, pointee } = parameter.type;
+          const type = declaredType(pointee, parameter, space === 'workgroup');
+          const arg = args?.[i];
+          if (args && (arg?.kind !== 'pointer' || arg.base.type !== type || arg.base.space !== space))
+            fail(parameter, 'incompatible pointer argument');
+          const base = arg?.base ?? { kind: 'global-variable', id: 'unbound_' + i, type, space, mutable: true };
+          scopes[0].set(parameter.name, { kind: 'pointer', type: 'pointer', base });
+          return;
+        }
+        const value = { kind: 'parameter', id: params.length, type: functionType(parameter) };
         scopes[0].set(parameter.name, value);
-        return value;
+        params.push(value);
       });
       returnType = fn.output ? functionType(fn.output) : undefined;
       const body = block(fn.body, false);
       if (returnType && !returns(body)) fail(fn, 'all paths in a value-returning function must return');
-      const resolved = { id: fn.id, params, body, resultType: returnType, temporaries };
-      functions.set(fn.name, resolved);
+      const resolved = { id: key, params, body, resultType: returnType, temporaries };
+      functions.set(key, resolved);
       scopes = outerScopes;
+      pointerRoots = outerRoots;
       returnType = outerType;
       temporaries = outerTemporaries;
       resolvingFunctions.delete(fn);
@@ -400,22 +469,28 @@ function resolveModule(source, selection) {
           const array = arrayTypes.get(base.type);
           if (!array) unsupported(node, 'only local array and storage subscripts are supported');
           const index = indexValue(node.index);
-          checkIndex(index, array.count);
+          checkIndex(index, array.symbolic ? undefined : array.count);
           if (base.kind === 'array' && index.kind === 'literal')
             return base.values[Number(index.value)] ?? zero(node, array.element);
-          const temporary = base.kind === 'local' ? undefined : nextLocal++;
+          const temporary = ['local', 'global-variable', 'array-index'].includes(base.kind) ? undefined : nextLocal++;
           if (temporary !== undefined) temporaries.push({ id: temporary, type: array.type });
           return { kind: 'array-index', array, base, temporary, index, type: array.element, pos: node.pos };
         }
         case 'call': {
+          if (node.name === 'workgroupBarrier' && !moduleNames.has(node.name) && !lookup(node.name)) {
+            if (node.args.length || stage !== 'compute' || inGlobal()) fail(node, 'invalid workgroupBarrier call');
+            if (resolvingFunctions.size || scopes.length !== 1 || possiblyExited)
+              unsupported(node, 'barriers require a uniformly reached entry statement');
+            return { kind: 'barrier', type: 'void', pos: node.pos };
+          }
           const fn = helpers.get(node.name);
           if (fn && !lookup(node.name)) {
             if (inGlobal()) fail(node, 'user calls are not constant expressions');
             if (fn.inputs.length !== node.args.length) fail(node, 'wrong number of function arguments');
             const args = node.args.map(sub);
-            const resolved = resolveFunction(fn);
+            const resolved = resolveFunction(fn, args);
             return { kind: 'function-call', id: resolved.id, type: resolved.resultType ?? 'void', pos: node.pos,
-              args: args.map((arg, i) => convert(arg, resolved.params[i].type)) };
+              args: args.filter((_, i) => fn.inputs[i].type.kind !== 'pointer-type').map((arg, i) => convert(arg, resolved.params[i].type)) };
           }
           const structure = structures.get(node.name);
           if (!lookup(node.name) && structure?.fields) return constructStructure(node, structure, node.args.map(sub));
@@ -470,6 +545,14 @@ function resolveModule(source, selection) {
         }
         case 'unary': {
           const value = sub(node.value);
+          if (node.op === '&') {
+            if (value.kind !== 'global-variable') unsupported(node, 'expected a private or workgroup variable address');
+            return { kind: 'pointer', type: 'pointer', base: value, pos: node.pos };
+          }
+          if (node.op === '*') {
+            if (value.kind !== 'pointer') fail(node, 'cannot dereference a non-pointer');
+            return value.base;
+          }
           if (node.op === '~') {
             if (!integers.has(value.type)) fail(node, 'bitwise complement requires an integer');
             if (value.kind === 'literal') {
@@ -484,7 +567,6 @@ function resolveModule(source, selection) {
             !['i32', 'f32', 'abstract-int', 'abstract-float'].includes(value.type)
           )
             fail(node, 'negation requires a signed number');
-          if (node.op === '&') unsupported(node, 'addresses are only supported in arrayLength');
           if (value.kind === 'literal')
             return literal(node, value.type, node.op === '!' ? !value.value : -value.value);
           return { kind: 'unary', op: node.op, value, type: value.type, pos: node.pos };
@@ -519,7 +601,7 @@ function resolveModule(source, selection) {
       const result = statements.map((node) => {
         if (node.kind === 'call-statement') {
           const value = expr(node.value);
-          if (value.kind !== 'function-call') fail(node, 'expected an ordinary function call');
+          if (value.kind !== 'function-call' && value.kind !== 'barrier') fail(node, 'expected a function call');
           return { kind: 'call-statement', value };
         }
         if (node.kind === 'phony') {
@@ -537,6 +619,7 @@ function resolveModule(source, selection) {
           };
         }
         if (node.kind === 'while') {
+          if (!resolvingFunctions.size) possiblyExited = true;
           const condition = convert(expr(node.condition), 'bool');
           return { kind: 'while', condition, body: block(node.body, true, true) };
         }
@@ -545,6 +628,7 @@ function resolveModule(source, selection) {
           return { kind: node.kind };
         }
         if (node.kind === 'return') {
+          if (!resolvingFunctions.size) possiblyExited = true;
           if (Boolean(node.value) !== Boolean(returnType)) fail(node, 'return value does not match entry result');
           return node.value ? { kind: 'return', value: convert(expr(node.value), returnType) } :
             { kind: 'return' };
@@ -554,6 +638,14 @@ function resolveModule(source, selection) {
           if (scope.has(node.name)) fail(node, 'duplicate local declaration');
           let value = node.value && expr(node.value);
           if (value?.type === 'void') fail(node, 'void calls have no value');
+          if (value?.kind === 'pointer') {
+            if (node.mutable) fail(node, 'a pointer is not storable');
+            if (node.annotation && (node.annotation.kind !== 'pointer-type' || node.annotation.space !== value.base.space ||
+                declaredType(node.annotation.pointee, node, value.base.space === 'workgroup') !== value.base.type))
+              fail(node, 'incompatible pointer annotation');
+            scope.set(node.name, value);
+            return { kind: 'alias' };
+          }
           const declared = node.annotation?.kind === 'array-type' ? arrayType(node.annotation).type : node.annotation;
           if (declared && !scalars.has(declared) && declared !== 'bool' &&
               node.annotation?.kind !== 'array-type' && !vectorTypes.has(declared) && !structures.get(declared)?.fields)
@@ -567,7 +659,7 @@ function resolveModule(source, selection) {
         }
         let base = node.target;
         while (base.kind === 'field' || base.kind === 'index') base = base.base;
-        if (base.kind !== 'ref') fail(node, 'invalid assignment target');
+        if (base.kind !== 'ref' && !(base.kind === 'unary' && base.op === '*')) fail(node, 'invalid assignment target');
         const target = expr(node.target);
         if (target.storageBinding) {
           if (target.storageBinding.access !== 'read_write') fail(node, 'assignment requires writable storage');
@@ -578,12 +670,14 @@ function resolveModule(source, selection) {
             kind: 'assign', target: lane, value: { kind: 'field', base: variable, indices: [i], type: lane.type },
           }))];
         }
+        let root = target;
+        while (root.kind === 'array-index') root = root.base;
         if (
           target.kind === 'index'
             ? target.binding.access !== 'read_write'
-            : target.kind === 'array-index' ? target.base.kind !== 'local' || !target.base.mutable
+            : target.kind === 'array-index' ? !root.mutable
             : target.kind === 'member' ? target.base.kind !== 'local' || !target.base.mutable
-            : target.kind !== 'local' || !target.mutable
+            : !['local', 'global-variable'].includes(target.kind) || !target.mutable
         )
           fail(node, 'assignment requires writable storage or a mutable variable');
         return { kind: 'assign', target, value: convert(expr(node.value), target.type) };
@@ -602,6 +696,7 @@ function resolveModule(source, selection) {
         declaration.elementCount = Number(count.value);
       }
       attributeScope = false;
+      for (const decl of memory.values()) memoryValue(decl);
       for (const fn of helpers.values()) resolveFunction(fn);
       return;
     }
@@ -627,6 +722,11 @@ function resolveModule(source, selection) {
         fail(entry, 'workgroup size exceeds supported limits');
     }
     const body = block(entry.body, false);
+    const shared = [...variables.values()].filter(v => v.space === 'workgroup');
+    if (shared.reduce((bytes, v) => bytes + Math.ceil(v.bytes / 16) * 16, 0) > 16384)
+      fail(entry, 'workgroup storage exceeds device limit');
+    if (shared.length && !io.inputs.some(p => p.builtin === 'local_invocation_index'))
+      io.inputs.push({ builtin: 'local_invocation_index', type: 'u32' });
     function returns(statements) {
       return statements.some(s => s.kind === 'return' ||
         (s.kind === 'if' && s.no && returns(s.yes) && returns(s.no)));
@@ -635,7 +735,7 @@ function resolveModule(source, selection) {
     if (stage !== 'compute' && used.size) unsupported(entry, 'graphics resource bindings are unsupported');
     const bindings = [...used].sort((a, b) => a.group - b.group || a.binding - b.binding);
     if (bindings.length > 30) unsupported(entry, 'Metal metadata requires a free buffer slot');
-    return { name: entry.name, stage, output, referenced, valueTypes, functions, arrayTypes, arrayTemporaries, outputs: io.outputs, resultType: io.resultType, resultStructure: io.resultStructure, workgroupSize, inputs: io.inputs, bindings, body };
+    return { name: entry.name, stage, output, referenced, valueTypes, functions, variables, arrayTypes, arrayTemporaries, outputs: io.outputs, resultType: io.resultType, resultStructure: io.resultStructure, workgroupSize, inputs: io.inputs, bindings, body };
   }
   resolveEntry(moduleScope, false);
   for (const entry of module.entries) resolved.push(resolveEntry(entry, false));
