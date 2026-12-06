@@ -3,7 +3,8 @@
 Doe JS is an independent, opt-in WebGPU execution experiment. Doe C remains
 the default provider and the comparison control. JavaScript owns command and
 resource selection and submission order. The standalone Vulkan driver accepts
-typed bindings and records draws using prebuilt vertex and fragment SPIR-V.
+typed bindings and records draws. The JS WebGPU frontend compiles a subset of
+vertex and fragment WGSL to SPIR-V and submits it through that driver.
 Some descriptor conversion and range checks still live in the native bindings.
 The full ABI boundary audit remains open.
 
@@ -13,8 +14,8 @@ The [acceptance ledger](acceptance/README.md) inventories the frontend, compiler
 
 | Responsibility | Implemented in JavaScript | Remaining work |
 | --- | --- | --- |
-| 1. Command planning and recording | Buffer copies and clears, 2D RGBA8 transfers, single-color render pass load/clear/store/discard, compute passes, dispatch snapshots and one-shot command streams. Vulkan lowers a mixed stream to one native submit. Its standalone driver records direct, indexed and indirect draws. | Complete WebGPU frontend encoding rules, render bundles and queries. |
-| 2. Shader and pipeline preparation | A typed compute WGSL subset with entry-point reflection, robust scalar storage-array accesses, and MSL, SPIR-V and HLSL emission. Native compute pipeline creation for Metal, Vulkan and D3D12. D3D12 uses HLSL and an explicitly selected DXC finalizer. | Full WGSL, including vertex and fragment compilation and stage interfaces, specializations, feature gates and independent DXIL emission. |
+| 1. Command planning and recording | Buffer copies and clears, 2D RGBA8 transfers, single-color render pass load/clear/store/discard, compute passes, dispatch snapshots and one-shot command streams. Vulkan lowers a mixed stream to one native submit. The public Vulkan path records direct and indexed draws. The standalone driver also records indirect draws. | Complete WebGPU frontend encoding rules, render bundles and queries. |
+| 2. Shader and pipeline preparation | A typed WGSL subset with compute builtins, scalar and vector operations, vertex and fragment entry points, structure-based interstage values, and MSL, SPIR-V and HLSL emission. Native compute pipeline creation for Metal, Vulkan and D3D12. D3D12 uses HLSL and an explicitly selected DXC finalizer. | Complete WGSL and graphics stage interfaces, specialization, feature gates and independent DXIL emission. |
 | 3. Validation | Buffer usage, ranges, ownership, explicit and automatic storage binding layouts, compute pass state and submit-time validity. Scope filtering and invalid objects on supported operations. | WebIDL, adapter negotiation, full WebGPU validation, security boundary qualification and pinned CTS. |
 | 4. Lifetime and mapping | Opaque buffer and texture identity, queued-work retention, zero initialization, read and write mapping, mapped-at-creation and detached mapped ranges. | Complete texture and sampler families, external resources, canvas and surface ownership, cross-host lifecycle qualification. |
 | 5. Queues, completion and errors | Queue ordering, asynchronous fence progress, deferred release, error scopes, uncaptured events and a device-loss promise on the scoped frontend. | All error/loss timelines, cancellation and shutdown races across hosts, real device loss and recovery. |
@@ -29,6 +30,10 @@ the package's [JavaScript style guide](../../packages/doe-gpu/STYLE.md).
 
 ### Evidence by route
 
+* **Public Vulkan graphics.** The [WGSL application](tests/webgpu-render.js) creates
+  synchronous and asynchronous pipelines, sets viewport and scissor, draws and reads back.
+  Node and Bun on SwiftShader each matched 1,024 expected bytes using a position-based
+  fragment shader and again using an interpolated vertex output.
 * **Standalone Vulkan graphics.** [The graphics comparison](vulkan-graphics-parity.js)
   runs JavaScript with prebuilt SPIR-V and Doe C with WGSL. It exercises direct,
   indexed and indirect draws. [The recorded run](https://github.com/clocksmith/fawn/commit/68bbdcab3b14cb7222b6d4cabff289cefcf45fdd)
@@ -47,12 +52,11 @@ the package's [JavaScript style guide](../../packages/doe-gpu/STYLE.md).
 * **D3D12.** The buffer ABI cross-build and injected-driver lifecycle tests
   cover the binding surface and JavaScript policy. The Windows WARP job ran six
   buffer frames and checked all 1,536 bytes. The compute job uses a pinned
-  DXC DLL and checked the same four shader outputs on WARP. Physical D3D12
+  DXC DLL and matched [eight compute oracles on WARP](https://github.com/clocksmith/fawn/actions/runs/47695672268/job/146227954919). Physical D3D12
   qualification remains open.
-* **CTS.** Twenty-three complete upstream suite files passed on the release-pinned
-  Vulkan software control. The scoped gate includes adapter identity and selection, buffer creation, mapping,
-  writes, copies, clears and queue submission. The full Bun/SwiftShader sweep attempted all
-  681 files and found 23 that passed every case. [Reproduce the gate](BUFFER_COVERAGE.md#release-pinned-buffer-cts).
+* **CTS.** Node and Bun each passed 557 cases across 27 complete release-pinned
+  suite files on SwiftShader. The earlier 681-file Bun sweep found 23 files where
+  every case passed at that revision. [Gate and reproduction](BUFFER_COVERAGE.md#release-pinned-buffer-cts).
 * **Hosts.** Node, Bun and Deno ran the same four compute shaders and read back
   the same 1,024 texture bytes on SwiftShader. An unchanged native C consumer
   exercised 24 buffer-related ABI functions through the Node-hosted JS engine.
