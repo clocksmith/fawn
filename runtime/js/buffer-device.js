@@ -173,9 +173,10 @@ export function createBufferDevice(driver, createComputeSurface) {
       get size() { return handle.size; },
       get usage() { return handle.usage; },
       get mapState() { return !state.mapping ? 'unmapped' : state.mapping.bytes ? 'mapped' : 'pending'; },
-      async mapAsync(mode, offset = 0, length = size - offset) {
+      async mapAsync(mode, offset = 0, length) {
         if (!Number.isSafeInteger(mode) || mode < 0) throw new TypeError('Invalid mapAsync mode');
         if (!Number.isSafeInteger(offset) || offset < 0) throw new TypeError('Invalid mapAsync offset');
+        if (length === undefined) length = Math.max(0, size - offset);
         if (!Number.isSafeInteger(length) || length < 0) throw new TypeError('Invalid mapAsync size');
         if (isClosedOrLost()) {
           throw operationError('Buffer mapping was cancelled', 'AbortError');
