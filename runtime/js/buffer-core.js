@@ -198,7 +198,8 @@ function createBufferCore(driver, onFailure) {
     assertOpen();
     emptyRenderLayout ??= native(() => driver.createPipelineLayout([]), true);
     const handle = native(() => driver.createRenderPipeline({ ...descriptor, layout: emptyRenderLayout }), true);
-    const token = Object.freeze({ slots: handle.slots, stripIndexFormat: handle.stripIndexFormat });
+    const token = Object.freeze({ slots: handle.slots, stripIndexFormat: handle.stripIndexFormat,
+      colorFormat: descriptor.fragment.targets[0].format });
     const item = { handle, uses: new Set(), release: driver.releaseRenderPipeline };
     renderPipelines.set(token, item);
     live.add(item);

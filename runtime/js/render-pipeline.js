@@ -1,5 +1,6 @@
 import { convertPipelineStage } from './pipeline-stage.js';
-// Public WGSL render pipelines and pass state for the single RGBA8 attachment frontend.
+// Public WGSL render pipelines and pass state for a single color attachment.
+import { supportsColorTarget } from './render-device.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
 import { renderStateMethods } from './render-state.js';
 import { VERTEX_FORMATS } from './vulkan-formats.js';
@@ -39,8 +40,8 @@ export function createRenderPipelines(core, errors, assertOpen, shaderEntry, exp
       invalid('renderPipeline', 'expected a single-sampled color pipeline without depth state');
     }
     const targets = [...(fragment?.targets ?? [])];
-    if (targets.length !== 1 || targets[0]?.format !== 'rgba8unorm') {
-      invalid('renderPipeline.fragment.targets', 'expected a single rgba8unorm color target');
+    if (targets.length !== 1 || !supportsColorTarget(targets[0]?.format)) {
+      invalid('renderPipeline.fragment.targets', 'expected one supported color target');
     }
     const vs = compileStage(vertex, 'vertex');
     const fs = compileStage(fragment, 'fragment');
@@ -164,6 +165,7 @@ export function createRenderPipelines(core, errors, assertOpen, shaderEntry, exp
       setPipeline(value) { checked(() => {
         pipeline = pipelines.get(value);
         if (!pipeline) invalid('renderPass.pipeline', 'expected a valid render pipeline from this device');
+        if (pipeline.colorFormat !== attachment?.format) invalid('renderPass.pipeline', 'color target and attachment formats differ');
         commands.push(['setPipeline', pipeline]);
       }); },
       setBindGroup(slot, group, offsets = []) { checked(() => {

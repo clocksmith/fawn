@@ -175,7 +175,7 @@ glslang and its execution API is Vulkan.
 ## WGSL draws through the public Vulkan frontend
 
 A graphics-capable Vulkan device supports `createRenderPipeline` and
-`createRenderPipelineAsync` for one single-sample `rgba8unorm` target, an
+`createRenderPipelineAsync` for one single-sampled `rgba8unorm`, `bgra8unorm` or `rgba32float` target, an
 automatic or empty layout and vertex/fragment shaders within the JS compiler
 profile. The encoder records `setPipeline`, `setVertexBuffer`, `setIndexBuffer`,
 `draw`, `drawIndexed` and `drawIndirect`. Bun Vulkan also supports `drawIndexedIndirect`
@@ -202,8 +202,9 @@ Bun/Metal exposes single-mip, single-layer `rgba8unorm` 2D textures up to
 16-byte color texels, 1D and 3D textures, 2D arrays, mip subresources and
 same-format views. The JS provider limits each texture's texel storage to 64 MiB.
 Queue uploads and encoder transfers preserve mip, origin, padded rows and image
-stride. Single-mip, single-layer `rgba8unorm` remains the render attachment
-shape on the public frontend. Both backends create
+stride. Vulkan rendering currently accepts one mip and one layer for the three
+color formats above. Use `--format=bgra8unorm` or `--format=rgba32float` with
+the public draw fixture to check channel order, component width and row padding. Both backends create
 samplers with address modes, minification, magnification and mipmap filters,
 LOD clamps, comparisons and implementation-clamped anisotropy. The implemented operations are `createTexture`, `createView`,
 `createSampler`, `queue.writeTexture`, `copyBufferToTexture` and
