@@ -1,6 +1,6 @@
 // Produces Shader Model 6 HLSL. The native DXC toolchain owns final DXIL generation.
 import { entryMetadata, resolveWGSL } from './wgsl-resolve.js';
-import { emitStatements, stageOutput, textStructures, textTypes } from './wgsl-text.js';
+import { emitProgram, stageOutput, textStructures, textTypes } from './wgsl-text.js';
 
 const HLSL_INPUTS = Object.freeze({
   position: 'SV_Position',
@@ -44,7 +44,7 @@ export function compileWGSLToHLSL(source, entryPoint = 'main', stage = 'compute'
       );
     }
   }
-  const { statements, helpers } = emitStatements(ir.body, {
+  const { statements, helpers } = emitProgram(ir, {
     returnValue: value => `return doe_pack_output(${value});`,
     length: (binding) => `doe_length_${slots.get(binding)}()`,
     load: (binding, index) => `doe_load_${slots.get(binding)}(${index})`,

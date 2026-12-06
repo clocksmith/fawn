@@ -28,6 +28,7 @@ function resolveModule(source, selection) {
   }
   const resources = new Map();
   const slots = new Set();
+  const helpers = new Map(module.functions.map((fn, i) => [fn.name, { ...fn, id: 'doe_function_' + i }]));
   const globals = new Map(module.declarations.map(decl => [decl.name, decl]));
   const overrides = new Map();
   for (const decl of module.declarations.filter(d => d.overridable)) {
@@ -35,7 +36,7 @@ function resolveModule(source, selection) {
     if (overrides.has(key)) fail(decl, 'duplicate pipeline override identifier');
     overrides.set(key, decl);
   }
-  for (const declaration of [...module.structures, ...module.bindings, ...module.entries, ...module.declarations]) {
+  for (const declaration of [...module.structures, ...module.bindings, ...module.entries, ...module.functions, ...module.declarations]) {
     if (moduleNames.has(declaration.name)) fail(declaration, 'duplicate module declaration');
     moduleNames.add(declaration.name);
   }
@@ -213,9 +214,13 @@ function resolveModule(source, selection) {
     }
     const used = new Set();
     let nextLocal = 0;
-    const scopes = [new Map()];
+    let scopes = [new Map()];
+    const functions = new Map();
+    const resolvingFunctions = new Set();
+    let temporaries = arrayTemporaries;
     const { stage, output } = entry;
     const io = resolveInterface(entry, structures, fail, unsupported);
+    let returnType = io.resultType;
     for (const [name, parameter] of io.parameters) scopes[0].set(name, parameter);
     function lookup(name) {
       if (inGlobal()) return globals.has(name) ? globalValue(globals.get(name)) : undefined;
@@ -247,6 +252,38 @@ function resolveModule(source, selection) {
       const array = { type, element: descriptor.element, count: Number(count.value) };
       arrayTypes.set(type, array);
       return array;
+    }
+    function functionType(decl) {
+      if (decl.builtin !== undefined || decl.location !== undefined) fail(decl, 'entry attributes on an ordinary function');
+      if (decl.type?.kind === 'array-type') return arrayType(decl.type).type;
+      if (scalars.has(decl.type) || decl.type === 'bool' || vectorTypes.has(decl.type)) return decl.type;
+      const struct = structures.get(decl.type);
+      if (struct?.fields) return struct.id;
+      unsupported(decl, 'unsupported function signature type');
+    }
+    function resolveFunction(fn) {
+      if (functions.has(fn.name)) return functions.get(fn.name);
+      if (resolvingFunctions.has(fn)) fail(fn, 'recursive function calls are invalid');
+      if (resolvingFunctions.size >= 64) unsupported(fn, 'function call depth exceeds supported limit');
+      resolvingFunctions.add(fn);
+      const outerScopes = scopes, outerType = returnType, outerTemporaries = temporaries;
+      scopes = [new Map()];
+      temporaries = [];
+      const params = fn.inputs.map((parameter, i) => {
+        const value = { kind: 'parameter', id: i, type: functionType(parameter) };
+        scopes[0].set(parameter.name, value);
+        return value;
+      });
+      returnType = fn.output ? functionType(fn.output) : undefined;
+      const body = block(fn.body, false);
+      if (returnType && !returns(body)) fail(fn, 'all paths in a value-returning function must return');
+      const resolved = { id: fn.id, params, body, resultType: returnType, temporaries };
+      functions.set(fn.name, resolved);
+      scopes = outerScopes;
+      returnType = outerType;
+      temporaries = outerTemporaries;
+      resolvingFunctions.delete(fn);
+      return resolved;
     }
     function indexValue(node) {
       let index = expr(node);
@@ -367,10 +404,19 @@ function resolveModule(source, selection) {
           if (base.kind === 'array' && index.kind === 'literal')
             return base.values[Number(index.value)] ?? zero(node, array.element);
           const temporary = base.kind === 'local' ? undefined : nextLocal++;
-          if (temporary !== undefined) arrayTemporaries.push({ id: temporary, type: array.type });
+          if (temporary !== undefined) temporaries.push({ id: temporary, type: array.type });
           return { kind: 'array-index', array, base, temporary, index, type: array.element, pos: node.pos };
         }
         case 'call': {
+          const fn = helpers.get(node.name);
+          if (fn && !lookup(node.name)) {
+            if (inGlobal()) fail(node, 'user calls are not constant expressions');
+            if (fn.inputs.length !== node.args.length) fail(node, 'wrong number of function arguments');
+            const args = node.args.map(sub);
+            const resolved = resolveFunction(fn);
+            return { kind: 'function-call', id: resolved.id, type: resolved.resultType ?? 'void', pos: node.pos,
+              args: args.map((arg, i) => convert(arg, resolved.params[i].type)) };
+          }
           const structure = structures.get(node.name);
           if (!lookup(node.name) && structure?.fields) return constructStructure(node, structure, node.args.map(sub));
           if (lookup(node.name) || moduleNames.has(node.name))
@@ -471,8 +517,14 @@ function resolveModule(source, selection) {
     function block(statements, nested, inLoop = false) {
       if (nested) scopes.push(new Map());
       const result = statements.map((node) => {
+        if (node.kind === 'call-statement') {
+          const value = expr(node.value);
+          if (value.kind !== 'function-call') fail(node, 'expected an ordinary function call');
+          return { kind: 'call-statement', value };
+        }
         if (node.kind === 'phony') {
           const value = expr(node.value);
+          if (value.type === 'void') fail(node, 'void calls have no value');
           return { kind: 'phony', value: convert(value, defaultType(value.type)) };
         }
         if (node.kind === 'if') {
@@ -493,14 +545,15 @@ function resolveModule(source, selection) {
           return { kind: node.kind };
         }
         if (node.kind === 'return') {
-          if (Boolean(node.value) !== Boolean(output)) fail(node, 'return value does not match entry result');
-          return node.value ? { kind: 'return', value: convert(expr(node.value), io.resultType) } :
+          if (Boolean(node.value) !== Boolean(returnType)) fail(node, 'return value does not match entry result');
+          return node.value ? { kind: 'return', value: convert(expr(node.value), returnType) } :
             { kind: 'return' };
         }
         if (node.kind === 'local') {
           const scope = scopes.at(-1);
           if (scope.has(node.name)) fail(node, 'duplicate local declaration');
           let value = node.value && expr(node.value);
+          if (value?.type === 'void') fail(node, 'void calls have no value');
           const declared = node.annotation?.kind === 'array-type' ? arrayType(node.annotation).type : node.annotation;
           if (declared && !scalars.has(declared) && declared !== 'bool' &&
               node.annotation?.kind !== 'array-type' && !vectorTypes.has(declared) && !structures.get(declared)?.fields)
@@ -548,6 +601,8 @@ function resolveModule(source, selection) {
           fail(count, 'storage array size must be a positive constant integer in range');
         declaration.elementCount = Number(count.value);
       }
+      attributeScope = false;
+      for (const fn of helpers.values()) resolveFunction(fn);
       return;
     }
     let workgroupSize;
@@ -580,7 +635,7 @@ function resolveModule(source, selection) {
     if (stage !== 'compute' && used.size) unsupported(entry, 'graphics resource bindings are unsupported');
     const bindings = [...used].sort((a, b) => a.group - b.group || a.binding - b.binding);
     if (bindings.length > 30) unsupported(entry, 'Metal metadata requires a free buffer slot');
-    return { name: entry.name, stage, output, referenced, valueTypes, arrayTypes, arrayTemporaries, outputs: io.outputs, resultType: io.resultType, resultStructure: io.resultStructure, workgroupSize, inputs: io.inputs, bindings, body };
+    return { name: entry.name, stage, output, referenced, valueTypes, functions, arrayTypes, arrayTemporaries, outputs: io.outputs, resultType: io.resultType, resultStructure: io.resultStructure, workgroupSize, inputs: io.inputs, bindings, body };
   }
   resolveEntry(moduleScope, false);
   for (const entry of module.entries) resolved.push(resolveEntry(entry, false));
