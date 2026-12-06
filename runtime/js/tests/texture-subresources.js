@@ -27,10 +27,13 @@ try {
     const readback = device.createBuffer({ size: 1024, usage: 1 | 8 });
     device.queue.writeBuffer(readback, 0, new Uint8Array(1024).fill(0xa5));
     const encoder = device.createCommandEncoder();
-    encoder.copyTextureToBuffer({ texture, mipLevel: 1, origin: [0, 0, z] },
+    const target = device.createTexture({ dimension, size: [4, 2, 2], format: 'rgba16uint', usage: 3 });
+    encoder.copyTextureToTexture({ texture, mipLevel: 1, origin: [0, 0, z] }, { texture: target }, [4, 2, 2]);
+    encoder.copyTextureToBuffer({ texture: target },
       { buffer: readback, bytesPerRow: 256, rowsPerImage: 2 }, [4, 2, 2]);
     device.queue.submit([encoder.finish()]);
     texture.destroy();
+    target.destroy();
     await readback.mapAsync(1);
     assert.deepEqual(new Uint8Array(readback.getMappedRange()), expected);
     readback.unmap();

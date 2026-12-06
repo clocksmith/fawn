@@ -171,3 +171,41 @@ test('sampler descriptors reach the driver after WebIDL conversion and device va
   assert.equal(live.size, 1);
   device.destroy();
 });
+
+test('texture copies reject aliased subresources, validate the whole batch and lease one GPU transfer buffer', async () => {
+  const { device, live, submissions } = makeDevice();
+  const a = device.createTexture(desc);
+  const b = device.createTexture(desc);
+  const c = device.createTexture(desc);
+  const encoder = device.createCommandEncoder();
+  encoder.copyTextureToTexture({ texture: a }, { texture: a, origin: [3, 1] }, [1, 1]);
+  await rejected(device, () => encoder.finish());
+  const stale = device.createCommandEncoder();
+  stale.copyTextureToTexture({ texture: a }, { texture: b }, [2, 1]);
+  stale.copyTextureToTexture({ texture: b }, { texture: c }, [1, 2]);
+  const staleCommands = stale.finish();
+  c.destroy();
+  await rejected(device, () => device.queue.submit([staleCommands]));
+  assert.equal(submissions.length, 0);
+  assert.equal(live.size, 2);
+
+  const ok = device.createCommandEncoder();
+  const src = { texture: a, origin: [1, 0] };
+  ok.copyTextureToTexture(src, { texture: b }, [4, 1]);
+  src.origin[0] = 0;
+  ok.copyTextureToTexture({ texture: b }, { texture: a }, [1, 3]);
+  device.queue.submit([ok.finish()]);
+  a.destroy();
+  b.destroy();
+  await next();
+  assert.equal(live.size, 3);
+  assert.equal(submissions.length, 1);
+  const copies = submissions[0].commands.map(c => c.textureCopy);
+  assert.deepEqual(copies.map(c => c.upload), [false, true, false, true]);
+  assert.equal(copies[0].x, 1);
+  assert.equal(new Set(copies.map(c => c.buffer)).size, 1);
+  submissions[0].resolve();
+  await device.queue.onSubmittedWorkDone();
+  assert.equal(live.size, 0);
+  device.destroy();
+});

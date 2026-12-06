@@ -110,6 +110,7 @@ export interface JSTextureComputeDevice extends JSComputeDevice {
         clearValue?: readonly [number, number, number, number] | { r: number; g: number; b: number; a: number };
       }>;
     }): { label: string; pushDebugGroup(label: string): void; popDebugGroup(): void; insertDebugMarker(label: string): void; end(): void };
+    copyTextureToTexture(src: JSTextureRegion, dst: JSTextureRegion, extent: JSColorExtent): void;
     copyBufferToTexture(src: JSImageLayout & { buffer: JSBuffer }, dst: JSTextureRegion, extent: JSColorExtent): void;
     copyTextureToBuffer(src: JSTextureRegion, dst: JSImageLayout & { buffer: JSBuffer }, extent: JSColorExtent): void;
   };
