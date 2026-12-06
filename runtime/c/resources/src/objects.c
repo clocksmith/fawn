@@ -181,11 +181,8 @@ void doe_resource_buffer_release(doe_resource_buffer *buffer)
 void doe_resource_buffer_destroy(doe_resource_buffer *buffer)
 {
     if (!buffer || buffer->destroyed) return;
+    (void)doe_resource_buffer_unmap(buffer);
     buffer->destroyed = true;
-    buffer->mapped = false;
-    buffer->map_pending = false;
-    buffer->mapped_bytes = NULL;
-    buffer->map_mode = WGPUMapMode_None;
 }
 
 bool doe_resource_buffer_available(const doe_resource_buffer *buffer)
@@ -337,7 +334,7 @@ doe_resource_status doe_resource_buffer_mapped_range(doe_resource_buffer *buffer
 doe_resource_status doe_resource_buffer_unmap(doe_resource_buffer *buffer)
 {
     if (!buffer) return DOE_RESOURCE_INVALID_ARGUMENT;
-    if (!resource_buffer_available(buffer)) return DOE_RESOURCE_UNAVAILABLE;
+    /* Discarding a mapping needs no live backend and is idempotent. */
     buffer->map_pending = false;
     buffer->mapped = false;
     buffer->mapped_bytes = NULL;

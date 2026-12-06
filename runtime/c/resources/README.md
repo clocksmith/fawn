@@ -84,9 +84,10 @@ an alias of device-free compiled data or a second count for one WebGPU object.
   `doe_resource_*_lost` returns the WebGPU invalid object for buffers, textures,
   views, samplers, layouts, pipeline layouts, bind groups, shaders, compute and
   render pipelines, query sets and encoders. These objects own no backend
-  allocation and keep only the descriptor values their getters report; because
-  device liveness never returns, every operation on them rejects as UNAVAILABLE.
-  A lost buffer is never mapped, even mappedAtCreation.
+  allocation and keep the descriptor values their getters report. GPU use
+  rejects as UNAVAILABLE. Buffers report Unmapped after device destruction,
+  including previously mapped and pending buffers. Unmap can always discard
+  local mapping state.
 - `queries.c`, `external_textures.c`, `render.c`, `render_state.c`: real native query-pool ownership,
   retained imported plane views, and attachment/draw/query replay snapshots.
   Render begin/end packets bracket query events, including empty query scopes.
