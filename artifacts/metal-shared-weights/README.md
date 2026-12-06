@@ -166,26 +166,68 @@ Both sites must select `Llama-3.1-8B-Instruct-q4f32_1-MLC`, load the model
 and answer concurrently while both remain open. The fixed prompt asks each
 site to convert a warehouse manifest to JSON. The scorer checks all eight
 names and integer counts in both complete replies, accepts any key order,
-and rejects duplicate keys, missing entries or added commentary.
+and rejects duplicate keys, missing entries, Markdown fences and added
+commentary. The timeline must show a positive interval where both replies
+grew after both partial replies were already visible. For upload sharing,
+the scored floor is 4,014,997,504 joined bytes (80% of the 5,018,746,880
+eligible decoded weight bytes). This counts logged joins; memory footprints
+are recorded separately.
 
-From `artifacts/metal-shared-weights/browser`, with the browser binaries,
-Playwright and Doe library set as described in `run-real-model.mjs`:
+Run from `artifacts/metal-shared-weights/browser` on the test Mac. Set
+`PLAYWRIGHT` to the installed Playwright module. For the stock control use
+a dedicated, unpatched Chrome for Testing or Chromium 158 app and point
+`CHROME_BINARY` at its executable in `Contents/MacOS`. For unbranded Chromium,
+set `STOCK_CHROMIUM_SHA256` to the executable digest from the independently
+obtained stock distribution. For Google's ad-hoc signed Chrome for Testing
+158.0.8127.107 mac-arm64, set `STOCK_CFT_ARCHIVE` to the [original ZIP](https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.107/mac-arm64/chrome-mac-arm64.zip).
+The runner verifies the archive SHA-256 and the installed bundle's files and
+symlinks. Other Chrome for Testing builds use the Google signing identity.
+The runner rejects the regular Chrome and Fawn launchers, checks the live
+stock DevTools protocol for Fawn commands, and records the executable digest
+and browser version. Use the same stock build in all three stock runs.
 
 ```sh
-export MODEL=Llama-3.1-8B-Instruct-q4f32_1-MLC SITE_A_TEMPERATURE=0
+export FAWN_HEADLESS=0 MODEL=Llama-3.1-8B-Instruct-q4f32_1-MLC SITE_A_TEMPERATURE=0
 export CONCURRENT_PROMPT="$(python3 score-capacity.py --prompt)"
+ARMS=stock-chrome SINGLE_SITE=A node run-real-model.mjs stock-a.json
+ARMS=stock-chrome SINGLE_SITE=B node run-real-model.mjs stock-b.json
+python3 score-capacity.py stock-a.json stock-b.json
+```
+
+Continue to the paired stock run after both controls score `control-correct`.
+
+```sh
 ARMS=stock-chrome node run-real-model.mjs stock.json
 python3 score-capacity.py stock.json
 ```
 
-Run one arm at a time in a dedicated test profile. Repeat with
-`ARMS=doe-sharing-off` and the same experimental Fawn build with
-`ARMS=doe-upload-sharing`. The latter requires `FAWN_UPLOAD_LIST` for the
-exact public 8B weights. The retained Phi list belongs to a different model.
+Each single-site control opens just its selected site, warms up the model,
+submits the same manifest prompt, and records the full assistant reply for
+scoring. The runner uses a dedicated browser profile per arm and single-site
+control under `SCRATCH`. Prewarm each profile equivalently before comparison.
+
+For the paired Fawn runs, set `FAWN_REAL_BINARY` to the patched executable
+(`Contents/MacOS/Chromium-real` in a wrapped app) and `FAWN_DOE_LIB` to its
+compatible Doe library. The normal Fawn launcher clears experimental upload
+settings. The runner rejects that wrapper before launching. The
+[verified 8B upload list](browser/Llama-3.1-8B-Instruct-q4f32_1-MLC.sha256)
+contains 260 distinct tensor hashes. Its SHA-256 is
+`8af303f8bc4f3c8b7325623a3b60f67eb9d600bba95a6762481fb93ecf0fcfa3`.
+The [provenance record](browser/Llama-3.1-8B-Instruct-q4f32_1-MLC.provenance.json)
+pins the publisher revision, shard verification and independent decoder check.
+Stage this exact file at a path readable by the sandboxed GPU process and set
+`FAWN_UPLOAD_LIST` to its absolute path.
+
+```sh
+ARMS=doe-sharing-off node run-real-model.mjs off.json
+ARMS=doe-upload-sharing node run-real-model.mjs shared.json
+python3 score-capacity.py off.json shared.json
+```
+
 Pin the model and site versions, match cache warmth, memory pressure and
-starting swap, then reverse arm order and site load order for the repeat.
-Keep both sites' single-site stock controls. Record any allocation failure,
-device loss or OS termination alongside the stage and host readings.
+starting swap, then reverse arm order and site load order (`FIRST=B`) for
+the repeat. A launch abort records the full browser stderr, exit code or
+signal, and failure stage in that arm's receipt.
 
 A capacity result requires both full answers in the sharing arm, observed
 upload reuse, and a repeatable workload-level failure on stock Chrome.
