@@ -59,6 +59,7 @@ export function compileWGSLToHLSL(source, entryPoint = 'main', stage = 'compute'
     length: (binding) => `doe_length_${slots.get(binding)}()`,
     load: (binding, index) => `doe_load_${slots.get(binding)}(${index})`,
     store: (binding, index, value) => `doe_store_${slots.get(binding)}(${index}, ${value});`,
+    bitcast: (type, value) => `as${textTypes[type]}(${value})`,
     asInt: (value) => `asint(${value})`,
     // The source is always i32 here. An integer conversion preserves its low
     // 32 bits and avoids the HLSL literal overloads of asuint.
