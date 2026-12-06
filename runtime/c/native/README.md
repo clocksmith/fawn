@@ -1656,6 +1656,10 @@ one color target, rather than treating a second render target as source1.
 The public `clip-limits` control checks 80 pipelines against the WebGPU
 clip-distance location and variable-count limits. On SwiftShader it also read
 back four pixels after clipping two points with the first and eighth planes.
+The shared fragment validator counts each declared subgroup builtin input toward
+the inter-stage limit. The host `d3d12-graphics-limits` test checks 28 boundaries
+using actual WGSL-to-SPIR-V reflection, including position and sample-mask output
+controls. This check runs without a subgroup-capable driver.
 
 The public `stage-extensions` control has created a real CPU Vulkan pipeline and
 rejected missing secondary output and multiple-target misuse. It is not a pixel
