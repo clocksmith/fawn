@@ -406,7 +406,7 @@ export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity
           message: err?.message ?? '',
         }));
       case 'map':
-        return trackFuture(object(a, 'buffer').value.mapAsync(b, x, y), (err) => {
+        return trackFuture(object(a, 'buffer').value.mapAsync(b, x, z ? undefined : y), (err) => {
           if (!err) return { status: 1 };
           if (err.name === 'AbortError') return { status: 4, message: err.message };
           return { status: 3, message: err.message };

@@ -38,6 +38,7 @@ typedef struct abi_object {
     uint64_t size;
     uint64_t usage;
     WGPUBufferMapState map_state;
+    uint64_t map_request;
     size_t begin;
     size_t length;
     unsigned char *range;
@@ -133,6 +134,8 @@ void doe_js_abi_attach_fd(int fd)
     set_last_error("ok");
 }
 
+static void release_obj(void *handle);
+
 void doe_js_abi_detach(void)
 {
     if (g_output) {
@@ -144,6 +147,7 @@ void doe_js_abi_detach(void)
         g_input = NULL;
     }
     for (size_t i = 0; i < ABI_MAX_FUTURES; ++i) {
+        release_obj(g_futures[i].target);
         free(g_futures[i].message);
         g_futures[i].message = NULL;
     }
@@ -444,9 +448,16 @@ static void fire_future(abi_future *f)
         break;
     }
     case FUTURE_MAP:
-        if (f->target && f->target->map_state == WGPUBufferMapState_Pending) {
-            f->target->map_state =
-                (f->status == WGPUMapAsyncStatus_Success) ? WGPUBufferMapState_Mapped : WGPUBufferMapState_Unmapped;
+        if (f->target) {
+            if (f->target->map_request == f->id) {
+                f->target->map_request = 0;
+                f->target->map_state = f->status == WGPUMapAsyncStatus_Success
+                    ? WGPUBufferMapState_Mapped : WGPUBufferMapState_Unmapped;
+            } else {
+                f->status = WGPUMapAsyncStatus_Aborted;
+            }
+            release_obj(f->target);
+            f->target = NULL;
         }
         if (f->cb.map.callback)
             f->cb.map.callback((WGPUMapAsyncStatus)f->status, msg, f->cb.map.userdata1, f->cb.map.userdata2);
@@ -990,6 +1001,7 @@ void wgpuBufferDestroy(WGPUBuffer b)
         return;
     abi_object *o = (abi_object *)b;
     rpc_simple("buffer_destroy", o->id, 0, 0, 0, 0);
+    o->map_request = 0;
     o->map_state = WGPUBufferMapState_Unmapped;
 }
 void wgpuBufferAddRef(WGPUBuffer b) { add_ref(b); }
@@ -1005,15 +1017,23 @@ WGPUFuture wgpuBufferMapAsync(WGPUBuffer b, WGPUMapMode mode, size_t off, size_t
     if (!b)
         return WGPU_FUTURE_INIT;
     abi_object *o = (abi_object *)b;
-    size_t actual_size = (size == WGPU_WHOLE_MAP_SIZE) ? (size_t)(o->size - off) : size;
-    o->map_state = WGPUBufferMapState_Pending;
-    o->writable = !!(mode & WGPUMapMode_Write);
-    uint32_t token = rpc_simple("map", o->id, (uint32_t)mode, off, actual_size, 0);
-    abi_future *f = alloc_future(FUTURE_MAP, cb.mode, token);
-    if (!f)
-        return WGPU_FUTURE_INIT;
+    abi_future *f = alloc_future(FUTURE_MAP, cb.mode, 0);
+    if (!f) return WGPU_FUTURE_INIT;
+    /* Omitted size is converted in JS so an out-of-bounds offset is reported
+     * on the device validation timeline along with the rejected promise. */
+    f->token = rpc_simple("map", o->id, (uint32_t)mode, off, size == WGPU_WHOLE_MAP_SIZE ? 0 : size,
+                          size == WGPU_WHOLE_MAP_SIZE);
     f->cb.map = cb;
-    f->target = o;
+    if (!f->token) {
+        f->completed = 1;
+        f->status = WGPUMapAsyncStatus_CallbackCancelled;
+    } else if (o->map_state == WGPUBufferMapState_Unmapped) {
+        o->map_state = WGPUBufferMapState_Pending;
+        o->map_request = f->id;
+        o->writable = mode == WGPUMapMode_Write;
+        f->target = o;
+        add_ref(o);
+    }
     return (WGPUFuture){f->id};
 }
 
@@ -1042,6 +1062,7 @@ static void *buffer_range(WGPUBuffer b, size_t off, size_t size)
 
 void *wgpuBufferGetMappedRange(WGPUBuffer b, size_t offset, size_t size)
 {
+    if (!b || !((abi_object *)b)->writable) return NULL;
     return buffer_range(b, offset, size);
 }
 
@@ -1061,6 +1082,7 @@ void wgpuBufferUnmap(WGPUBuffer b)
     o->begin = 0;
     o->length = 0;
     o->writable = 0;
+    o->map_request = 0;
     o->map_state = WGPUBufferMapState_Unmapped;
 }
 
