@@ -167,9 +167,9 @@ function createBufferCore(driver, onFailure) {
     if (!view || !live.has(view.texture)) invalid('renderPass.view', 'expected a live color attachment on this device');
     return view;
   }
-  function createSampler() {
+  function createSampler(descriptor) {
     assertOpen();
-    live.add({ handle: native(() => driver.createSampler(), true), uses: new Set(), release: driver.releaseSampler });
+    live.add({ handle: native(() => driver.createSampler(descriptor), true), uses: new Set(), release: driver.releaseSampler });
   }
   function textureResources(copy, recording = false) {
     return [textureItem(copy.texture, recording), get(copy.buffer, copy.upload ? COPY_SRC : COPY_DST, copy.offset, copy.span, 'textureCopy.buffer', recording)];

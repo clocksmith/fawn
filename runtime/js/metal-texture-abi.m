@@ -15,12 +15,18 @@ void doe_js_mtl_replace_texture(void *texture, uint32_t w, uint32_t h, const voi
 void *doe_js_mtl_texture_view(void *texture) {
     return [(id<MTLTexture>)texture newTextureViewWithPixelFormat:MTLPixelFormatRGBA8Unorm];
 }
-void *doe_js_mtl_sampler(void *device) {
+void *doe_js_mtl_sampler_descriptor(void *device, const uint32_t *fields, float lod_min, float lod_max) {
     MTLSamplerDescriptor *d = [[MTLSamplerDescriptor alloc] init];
-    d.minFilter = MTLSamplerMinMagFilterNearest; d.magFilter = MTLSamplerMinMagFilterNearest;
-    d.mipFilter = MTLSamplerMipFilterNearest;
-    d.sAddressMode = d.tAddressMode = d.rAddressMode = MTLSamplerAddressModeClampToEdge;
-    d.lodMaxClamp = 32;
+    d.sAddressMode = (MTLSamplerAddressMode)fields[0];
+    d.tAddressMode = (MTLSamplerAddressMode)fields[1];
+    d.rAddressMode = (MTLSamplerAddressMode)fields[2];
+    d.magFilter = (MTLSamplerMinMagFilter)fields[3];
+    d.minFilter = (MTLSamplerMinMagFilter)fields[4];
+    d.mipFilter = (MTLSamplerMipFilter)fields[5];
+    d.compareFunction = (MTLCompareFunction)fields[6];
+    d.maxAnisotropy = fields[7];
+    d.lodMinClamp = lod_min;
+    d.lodMaxClamp = lod_max;
     id<MTLSamplerState> sampler = [(id<MTLDevice>)device newSamplerStateWithDescriptor:d];
     [d release];
     return sampler;

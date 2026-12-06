@@ -82,15 +82,18 @@ export interface JSColorTexture {
   }): { label: string };
   destroy(): void;
 }
+type JSAddressMode = 'clamp-to-edge' | 'repeat' | 'mirror-repeat';
+type JSFilterMode = 'nearest' | 'linear';
 export interface JSTextureComputeDevice extends JSComputeDevice {
   createTexture(descriptor: Label & {
     size: JS2DExtent; format: 'rgba8unorm'; usage: number; dimension?: '2d';
     mipLevelCount?: 1; sampleCount?: 1; viewFormats?: readonly [];
   }): JSColorTexture;
   createSampler(descriptor?: Label & {
-    addressModeU?: 'clamp-to-edge'; addressModeV?: 'clamp-to-edge'; addressModeW?: 'clamp-to-edge';
-    magFilter?: 'nearest'; minFilter?: 'nearest'; mipmapFilter?: 'nearest';
-    lodMinClamp?: 0; lodMaxClamp?: 32; maxAnisotropy?: 1;
+    addressModeU?: JSAddressMode; addressModeV?: JSAddressMode; addressModeW?: JSAddressMode;
+    magFilter?: JSFilterMode; minFilter?: JSFilterMode; mipmapFilter?: JSFilterMode;
+    lodMinClamp?: number; lodMaxClamp?: number; maxAnisotropy?: number;
+    compare?: 'never' | 'less' | 'equal' | 'less-equal' | 'greater' | 'not-equal' | 'greater-equal' | 'always';
   }): { label: string };
   createCommandEncoder(descriptor?: Label): ComputeEncoder & {
     beginRenderPass?(descriptor: Label & {
