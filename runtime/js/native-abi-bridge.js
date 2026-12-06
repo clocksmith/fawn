@@ -79,6 +79,26 @@ function packLimits(limits) {
   return buf;
 }
 
+// The JS API locates diagnostics in UTF-16 code units. webgpu.h uses UTF-8 bytes.
+function packCompilationMessages(source, messages) {
+  const types = { error: 1, warning: 2, info: 3 };
+  const records = [];
+  for (const diagnostic of messages) {
+    const { lineNum, linePos, offset, length } = diagnostic;
+    const message = Buffer.from(diagnostic.message);
+    const header = Buffer.alloc(24);
+    header.writeUInt32LE(types[diagnostic.type], 0);
+    header.writeUInt32LE(lineNum, 4);
+    const column = linePos ? 1 + Buffer.byteLength(source.slice(offset - linePos + 1, offset)) : 0;
+    header.writeUInt32LE(column, 8);
+    header.writeUInt32LE(Buffer.byteLength(source.slice(0, offset)), 12);
+    header.writeUInt32LE(Buffer.byteLength(source.slice(offset, offset + length)), 16);
+    header.writeUInt32LE(message.length, 20);
+    records.push(header, message);
+  }
+  return Buffer.concat(records);
+}
+
 export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity = 'doe-js' }) {
   const lines = createInterface({ input: socket });
   const objects = new Map();
@@ -241,13 +261,22 @@ export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity
         object(a, 'computePass').end();
         return 0;
       case 'shader': {
-        const module = object(a, 'device').createShaderModule({ code: payload.toString('utf8') });
-        return save('shaderModule', module);
+        const source = payload.toString('utf8');
+        const module = object(a, 'device').createShaderModule({ code: source });
+        return save('shaderModule', { source, module });
       }
-      case 'shader_info':
-        return trackFuture(object(a, 'shaderModule').getCompilationInfo(), (err) => ({
-          status: err ? 2 : 1,
-        }));
+      case 'shader_info': {
+        const { source, module } = object(a, 'shaderModule');
+        return trackFuture(module.getCompilationInfo(), (error, info) => {
+          if (error) return { status: 2 };
+          if (!info.messages.length) return { status: 1 };
+          return { status: 1, resultId: save('diagnostics', packCompilationMessages(source, info.messages)) };
+        });
+      }
+      case 'diagnostics': {
+        const bytes = object(a, 'diagnostics');
+        return [bytes.length, bytes.subarray(x, x + y)];
+      }
       case 'bgl': {
         const entries = [];
         for (let i = 0; i < b; i++) {
@@ -282,7 +311,7 @@ export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity
         const layout = x ? object(x, 'pl') : 'auto';
         const pipeline = object(a, 'device').createComputePipeline({
           layout,
-          compute: { module: object(b, 'shaderModule'), ...(entryPoint ? { entryPoint } : {}) },
+          compute: { module: object(b, 'shaderModule').module, ...(entryPoint ? { entryPoint } : {}) },
         });
         return save('computePipeline', pipeline);
       }
@@ -292,7 +321,7 @@ export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity
         return trackFuture(
           object(a, 'device').createComputePipelineAsync({
             layout,
-            compute: { module: object(b, 'shaderModule'), ...(entryPoint ? { entryPoint } : {}) },
+            compute: { module: object(b, 'shaderModule').module, ...(entryPoint ? { entryPoint } : {}) },
           }),
           (err, pipeline) => {
             if (err) {

@@ -92,6 +92,23 @@ static void on_pipeline_async(WGPUCreatePipelineAsyncStatus status, WGPUComputeP
     s->async_pipeline_calls++;
 }
 
+static void on_compilation_info(WGPUCompilationInfoRequestStatus status, const WGPUCompilationInfo *info,
+                                void *expected_prefix, void *calls)
+{
+    assert(status == WGPUCompilationInfoRequestStatus_Success && info);
+    ++*(unsigned *)calls;
+    if (!expected_prefix) {
+        assert(info->messageCount == 0);
+        return;
+    }
+    assert(info->messageCount == 1);
+    const WGPUCompilationMessage *m = info->messages;
+    const char *prefix = expected_prefix;
+    const char *line = strrchr(prefix, '\n') + 1;
+    assert(m->type == WGPUCompilationMessageType_Error && m->message.length > 0);
+    assert(m->lineNum == 2 && m->offset == strlen(prefix) && m->linePos == strlen(line) + 1 && m->length == 1);
+}
+
 static void wait_one(WGPUInstance instance, WGPUFuture f)
 {
     assert(f.id != 0);
@@ -177,6 +194,23 @@ int main(void)
     WGPUShaderModuleDescriptor shader_desc = {.nextInChain = &wgsl_src.chain};
     WGPUShaderModule shader = wgpuDeviceCreateShaderModule(s.device, &shader_desc);
     assert(shader);
+
+    /* A multibyte comment distinguishes the C byte columns from JS UTF-16. */
+    unsigned info_calls = 0;
+    WGPUCompilationInfoCallbackInfo info_cb = {
+        .mode = WGPUCallbackMode_WaitAnyOnly, .callback = on_compilation_info, .userdata2 = &info_calls,
+    };
+    wait_one(instance, wgpuShaderModuleGetCompilationInfo(shader, info_cb));
+    char prefix[] = "// start\n/* café ☃ */ ";
+    char invalid[sizeof(prefix) + 1];
+    snprintf(invalid, sizeof(invalid), "%s?", prefix);
+    wgsl_src.code = (WGPUStringView){invalid, WGPU_STRLEN};
+    WGPUShaderModule invalid_shader = wgpuDeviceCreateShaderModule(s.device, &shader_desc);
+    info_cb.userdata1 = prefix;
+    WGPUFuture info_future = wgpuShaderModuleGetCompilationInfo(invalid_shader, info_cb);
+    wgpuShaderModuleRelease(invalid_shader);
+    wait_one(instance, info_future);
+    assert(info_calls == 2);
 
     WGPUBindGroupLayoutEntry bgl_entries[2] = {
         {.binding = 0, .visibility = WGPUShaderStage_Compute, .buffer = {.type = WGPUBufferBindingType_ReadOnlyStorage}},
