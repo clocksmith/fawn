@@ -43,6 +43,7 @@ typedef struct abi_object {
     size_t length;
     unsigned char *range;
     int writable;
+    bool dirty;
 } abi_object;
 
 typedef struct abi_device {
@@ -990,6 +991,7 @@ WGPUBuffer wgpuDeviceCreateBuffer(WGPUDevice d, const WGPUBufferDescriptor *desc
         o->size = desc->size;
         o->usage = desc->usage;
         o->writable = !!desc->mappedAtCreation;
+        o->length = desc->mappedAtCreation ? (size_t)desc->size : 0;
         o->map_state = desc->mappedAtCreation ? WGPUBufferMapState_Mapped : WGPUBufferMapState_Unmapped;
     }
     return (WGPUBuffer)o;
@@ -1001,6 +1003,9 @@ void wgpuBufferDestroy(WGPUBuffer b)
         return;
     abi_object *o = (abi_object *)b;
     rpc_simple("buffer_destroy", o->id, 0, 0, 0, 0);
+    free(o->range);
+    o->range = NULL;
+    o->dirty = false;
     o->map_request = 0;
     o->map_state = WGPUBufferMapState_Unmapped;
 }
@@ -1031,54 +1036,98 @@ WGPUFuture wgpuBufferMapAsync(WGPUBuffer b, WGPUMapMode mode, size_t off, size_t
         o->map_state = WGPUBufferMapState_Pending;
         o->map_request = f->id;
         o->writable = mode == WGPUMapMode_Write;
+        o->begin = off;
+        o->length = size == WGPU_WHOLE_MAP_SIZE && off <= o->size ? (size_t)(o->size - off) : size;
         f->target = o;
         add_ref(o);
     }
     return (WGPUFuture){f->id};
 }
 
-static void *buffer_range(WGPUBuffer b, size_t off, size_t size)
+/* Native pointers remain stable until unmap. Keep one aligned mirror of the
+ * active mapping and transfer it in bounded RPC frames. JS admits every
+ * requested range using native WebGPU overlap and access rules. */
+static bool load_mapped_bytes(abi_object *o)
 {
-    if (!b)
-        return NULL;
-    abi_object *o = (abi_object *)b;
-    if (o->map_state != WGPUBufferMapState_Mapped)
-        return NULL;
-    size_t actual_size = (size == WGPU_WHOLE_MAP_SIZE) ? (size_t)(o->size - off) : size;
-    if (o->range && o->begin == off && o->length == actual_size)
-        return o->range;
-    if (o->range)
-        return NULL;
-    abi_reply r = rpc_call("range", o->id, 0, off, actual_size, 0, NULL, 0);
-    if (!r.ok || r.length != actual_size) {
+    if (o->range) return true;
+    void *storage = NULL;
+    if (posix_memalign(&storage, 16, o->length ? o->length : 16) != 0) return false;
+    unsigned char *bytes = storage;
+    size_t pos = 0;
+    do {
+        size_t length = o->length - pos < ABI_MAX_PAYLOAD ? o->length - pos : ABI_MAX_PAYLOAD;
+        abi_reply r = rpc_call("range_read", o->id, 0, pos, length, 0, NULL, 0);
+        bool ok = r.ok && r.value == 1 && r.length == length;
+        if (ok && length) memcpy(bytes + pos, r.bytes, length);
         free(r.bytes);
-        return NULL;
+        if (!ok) { free(bytes); return false; }
+        pos += length;
+    } while (pos < o->length);
+    o->range = bytes;
+    return true;
+}
+
+static void *buffer_range(WGPUBuffer b, size_t off, size_t size, bool writable, bool persistent)
+{
+    abi_object *o = (abi_object *)b;
+    if (!o || o->map_state != WGPUBufferMapState_Mapped || (writable && !o->writable) ||
+        off < o->begin || off > o->size) return NULL;
+    if (size == WGPU_WHOLE_MAP_SIZE) {
+        if (!persistent || o->size - off > SIZE_MAX) return NULL;
+        size = (size_t)(o->size - off);
     }
-    o->range = r.bytes;
-    o->begin = off;
-    o->length = actual_size;
-    return o->range;
+    size_t relative = off - o->begin;
+    if (relative > o->length || size > o->length - relative || !load_mapped_bytes(o)) return NULL;
+    uint32_t access = (writable ? 1u : 0u) | (persistent ? 2u : 0u);
+    if (!rpc_simple("range_admit", o->id, access, off, size, 0)) return NULL;
+    if (writable && size) o->dirty = true;
+    return o->range + relative;
 }
 
 void *wgpuBufferGetMappedRange(WGPUBuffer b, size_t offset, size_t size)
 {
-    if (!b || !((abi_object *)b)->writable) return NULL;
-    return buffer_range(b, offset, size);
+    return buffer_range(b, offset, size, true, true);
 }
 
 const void *wgpuBufferGetConstMappedRange(WGPUBuffer b, size_t offset, size_t size)
 {
-    return buffer_range(b, offset, size);
+    return buffer_range(b, offset, size, false, true);
+}
+
+WGPUStatus wgpuBufferReadMappedRange(WGPUBuffer b, size_t offset, void *data, size_t size)
+{
+    if (!data && size) return WGPUStatus_Error;
+    const void *source = buffer_range(b, offset, size, false, false);
+    if (!source) return WGPUStatus_Error;
+    if (size) memmove(data, source, size);
+    return WGPUStatus_Success;
+}
+
+WGPUStatus wgpuBufferWriteMappedRange(WGPUBuffer b, size_t offset, const void *data, size_t size)
+{
+    if (!data && size) return WGPUStatus_Error;
+    void *dest = buffer_range(b, offset, size, true, false);
+    if (!dest) return WGPUStatus_Error;
+    if (size) memmove(dest, data, size);
+    return WGPUStatus_Success;
 }
 
 void wgpuBufferUnmap(WGPUBuffer b)
 {
-    if (!b)
-        return;
+    if (!b) return;
     abi_object *o = (abi_object *)b;
-    rpc_call("unmap", o->id, 0, o->begin, 0, 0, o->writable ? o->range : NULL, o->writable ? o->length : 0);
+    bool commit = o->dirty;
+    for (size_t pos = 0; commit && pos < o->length;) {
+        size_t length = o->length - pos < ABI_MAX_PAYLOAD ? o->length - pos : ABI_MAX_PAYLOAD;
+        abi_reply r = rpc_call("range_upload", o->id, 0, pos, 0, 0, o->range + pos, length);
+        commit = r.ok && r.value == 1;
+        free(r.bytes);
+        pos += length;
+    }
+    rpc_simple("unmap", o->id, commit, 0, 0, 0);
     free(o->range);
     o->range = NULL;
+    o->dirty = false;
     o->begin = 0;
     o->length = 0;
     o->writable = 0;
@@ -1420,6 +1469,8 @@ static const abi_proc_entry ABI_PROCEDURES[] = {
     {"wgpuBufferGetSize", (WGPUProc)wgpuBufferGetSize},
     {"wgpuBufferGetUsage", (WGPUProc)wgpuBufferGetUsage},
     {"wgpuBufferMapAsync", (WGPUProc)wgpuBufferMapAsync},
+    {"wgpuBufferReadMappedRange", (WGPUProc)wgpuBufferReadMappedRange},
+    {"wgpuBufferWriteMappedRange", (WGPUProc)wgpuBufferWriteMappedRange},
     {"wgpuBufferRelease", (WGPUProc)wgpuBufferRelease},
     {"wgpuBufferSetLabel", (WGPUProc)wgpuBufferSetLabel},
     {"wgpuBufferUnmap", (WGPUProc)wgpuBufferUnmap},

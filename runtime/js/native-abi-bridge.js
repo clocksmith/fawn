@@ -1,6 +1,7 @@
 // Node-hosted WebGPU C ABI dispatcher for runtime/js/native-abi.c.
 import assert from 'node:assert/strict';
 import { createInterface } from 'node:readline';
+import { admitNativeRange, nativeMapping, readNativeMapping, unmapNativeBuffer, uploadNativeMapping } from './native-mapping.js';
 
 const WGPU_ERROR_FILTER = new Map([
   [1, 'validation'],
@@ -245,11 +246,14 @@ export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity
         return save('queue', object(a, 'device').queue);
       case 'buffer': {
         const buf = object(a, 'device').createBuffer({ size: x, usage: y, mappedAtCreation: Boolean(z) });
-        return save('buffer', { value: buf, view: null });
+        return save('buffer', { value: buf, mapping: z ? nativeMapping(0, x, true) : null });
       }
-      case 'buffer_destroy':
-        object(a, 'buffer').value.destroy();
+      case 'buffer_destroy': {
+        const buffer = object(a, 'buffer');
+        buffer.mapping = null;
+        buffer.value.destroy();
         return 0;
+      }
       case 'write':
         object(a, 'queue').writeBuffer(object(b, 'buffer').value, x, payload);
         return 0;
@@ -405,32 +409,30 @@ export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity
           status: err ? 3 : 1,
           message: err?.message ?? '',
         }));
-      case 'map':
-        return trackFuture(object(a, 'buffer').value.mapAsync(b, x, z ? undefined : y), (err) => {
+      case 'map': {
+        const buffer = object(a, 'buffer');
+        const length = z ? undefined : y;
+        const map = buffer.value.mapState === 'unmapped'
+          ? nativeMapping(x, length ?? Math.max(0, buffer.value.size - x), b === 2) : null;
+        if (map) buffer.mapping = map;
+        return trackFuture(buffer.value.mapAsync(b, x, length), (err) => {
           if (!err) return { status: 1 };
-          if (err.name === 'AbortError') return { status: 4, message: err.message };
-          return { status: 3, message: err.message };
+          if (map && buffer.mapping === map) buffer.mapping = null;
+          return { status: err.name === 'AbortError' ? 4 : 3, message: err.message };
         });
-      case 'range': {
-        const buf = object(a, 'buffer');
-        try {
-          buf.view = new Uint8Array(buf.value.getMappedRange(x, y));
-          stats.mappedRanges += 1;
-          return [0, buf.view];
-        } catch {
-          return [0, Buffer.alloc(0)];
-        }
       }
-      case 'unmap': {
-        const buf = object(a, 'buffer');
-        if (payload.length && buf.view) {
-          assert.equal(payload.length, buf.view.byteLength);
-          buf.view.set(payload);
-        }
-        buf.value.unmap();
-        buf.view = null;
+      case 'range_admit': {
+        const ok = admitNativeRange(object(a, 'buffer'), x, y, Boolean(b & 1), Boolean(b & 2));
+        if (ok) stats.mappedRanges++;
+        return Number(ok);
+      }
+      case 'range_read':
+        return readNativeMapping(object(a, 'buffer'), x, y);
+      case 'range_upload':
+        return uploadNativeMapping(object(a, 'buffer'), x, payload);
+      case 'unmap':
+        unmapNativeBuffer(object(a, 'buffer'), Boolean(b));
         return 0;
-      }
       case 'push_scope': {
         const filter = WGPU_ERROR_FILTER.get(x);
         object(a, 'device').pushErrorScope(filter);

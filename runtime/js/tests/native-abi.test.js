@@ -200,7 +200,7 @@ test('native-abi runs expanded C compute, shader, pipeline, debug group, workDon
     );
     const summary = await runConsumerAddon(addonPath, createSoftwareJsGpu);
     assert.equal(summary.stats.submitted, 2);
-    assert.equal(summary.stats.mappedRanges, 1);
+    assert.equal(summary.stats.mappedRanges, 6);
   } finally {
     rmSync(stage, { recursive: true, force: true });
   }
