@@ -2,103 +2,27 @@
 
 ## Current boundary
 
-The [tooling guide](../internal-tooling.md) and
-[benchmark directory map](../../bench/README.md#directory-map) route contributor
-commands to existing owners. Repository health uses the canonical source-layout
-and schema gates. Unused competing line-limit and evidence-pruning scripts are
-retired; retained benchmark evidence and dependency caches require a custody
-review before removal. These tooling changes do not alter runtime behavior or
-the native performance verdict.
-
-The [architecture](../architecture.md), applicable component charters, and
-[source-layout manifest](../../runtime/zig/source-layout.json) own implementation
-boundaries. The [generated source map](../../runtime/zig/src/README.md) and
-[reachability report](../../runtime/zig/reports/architecture/reachability-views.json)
-classify source and consumers. Import and size checks establish structural
-constraints, not complete code review, optimal organization, or hardware support.
-
-The canonical-command migration is complete. Native WebGPU objects and drop-in
-FFI retain their separately governed execution paths. Keep forbidden legacy
-imports guarded and module-incubation results distinct from physical execution.
-An exact consumer audit is required before removing an apparently unused module
-or compatibility facade.
+The default C runtime follows the [C work guide](../../runtime/c/AGENTS.md) and
+[migration gates](../c-migration/MIGRATION.md). The [component map](../component-index.md)
+identifies the compiler, frontend and backend owners. The findings below concern
+the retained Zig implementation and the repository tooling it shares.
 
 ## Current work selection
 
-The [surface dependency checkpoint](../../reports/maintenance/20260928-surface-dependencies/README.md)
-narrows the exercised Vulkan surface resource and submission interface to
-typed registry/execution views and named submission operations. Public windowed
-pixels and native lifetime checks pass. Scoped process tails remain variable,
-so the observations make no speed claim. Pacing, other window systems, broader
-validation and complete runtime decomposition remain open.
+The [bounded Zig plan](../../config/zig-review-plan.json) selects review
+batches. Inspect it with `python3 runtime/zig/tools/review_log.py --next`.
+The [review ledger](../../runtime/zig/reviews/README.md) owns findings and
+completion rules. Its [queue](../../runtime/zig/reviews/queue.tsv) records
+coverage. An open finding or a historical checkpoint does not schedule a batch.
 
-The [surface admission checkpoint](../../reports/maintenance/20260928-surface-admission/README.md)
-replaces fixed public capabilities with adapter/window queries and rejects
-unsupported configuration before retiring a working swapchain. Native format,
-color-space, usage, extent, alpha and presentation identities are preserved;
-public errors and capability-array ownership have focused regressions. The
-existing surface completion repair remains intact. Physical evidence covers XCB
-on Xwayland; HDR, alternate view formats, other window systems, frame pacing and
-broader surface validation remain separate. The bounded admission batch closes;
-the subsequent dependency batch is recorded above.
-
-
-The [surface handoff checkpoint](../../reports/maintenance/20260928-surface-handoff/README.md)
-repairs ordinary Vulkan acquire/render/present synchronization and native texture
-references through a real windowed consumer. Acquisition completion and
-presentation completion have distinct ownership. Rejection, delayed completion,
-recreation and caller-held views are covered by retained local evidence. Native
-windowed presentation requires the declared presentation-fence capability;
-offscreen operation remains available without it. Capability/format admission is superseded by the checkpoint above; other window
-systems and broader pacing remain open. This closes the
-bounded handoff, not the whole surface review.
-
-The [attachment admission checkpoint](../../reports/maintenance/20260928-attachment-admission/README.md)
-rejects incompatible ordinary Vulkan pass/pipeline layouts before publication.
-Native objects own validation; recorded leases and queue preflight preserve
-caller-release and explicit-destruction distinctions. Unsupported attachment
-topologies fail explicitly. Backend command-oriented admission and broader surface
-capability admission remain separate obligations.
-
-The [render recording checkpoint](../../reports/maintenance/20260928-render-recording/README.md)
-now gives the live draw recorder typed borrowed dependencies. Allocation, image
-transitions and completion remain with the render owner. Public indexed draws
-also consume the native adapter's buffer identity correctly. Physical query and
-pixel checks and injected completion failures cover this boundary; broader setup,
-command-oriented attachment admission and broader surface admission remain open.
-
-The [production query checkpoint](../../reports/maintenance/20260928-production-query/README.md)
-repairs pool type, reset placement, and logical visibility across native draws.
-Public recording, resolve/readback, pixel oracles, query reuse and caller release
-pass on physical Vulkan. Validation layers are unavailable; this is scoped
-correctness evidence, not release qualification. The compiler ownership
-batch is now closed with its separately retained evidence; completed bundle and
-build-recipe repairs remain closed.
-
-
-[`config/zig-review-plan.json`](../../config/zig-review-plan.json) is the sole
-schedule for bounded Zig quality batches. Display it with
-`python3 runtime/zig/tools/review_log.py --next`. The
-[review ledger](../../runtime/zig/reviews/README.md) owns findings and completion
-rules; its [log](../../runtime/zig/reviews/log.json) is append-only and its
-[queue](../../runtime/zig/reviews/queue.tsv) is coverage inventory. Historical
-"next file" instructions do not override the plan. Guidance changes reopen
-coverage under existing hashes; never renew reviews without examination.
-
-The [render ownership evidence](../../reports/maintenance/20260927-quality-planning/README.md)
-supports retained index storage and safe failed-wait retirement. The bounded surface handoff is superseded by the checkpoint above; command-oriented attachment admission remains open.
-The [bundle rejection evidence](../../reports/maintenance/20260928-render-rejection/README.md)
-supports typed failure, no partial submission, native cleanup, and subsequent
-rendering in the standalone replay helper. That helper has no current production
-caller; its correction does not qualify ordinary native WebGPU bundle execution. The plan selects the next repair and its stopping condition.
-The [compiler and allocation ownership evidence](../../reports/maintenance/20260927-implementation-quality/README.md)
-supports explicit compiler requests/diagnostics, IR loop eligibility, and a typed
-completed-allocation cache. The [SPIR-V ownership checkpoint](../../reports/maintenance/20260928-spirv-ownership/README.md)
-now owns cache storage and invalidation explicitly and keeps reference queries in
-IR, with preserved selected artifacts and scoped cost observations. These
-checkpoints grant no whole-file, directory, application performance, or release
-qualification. Subsequent interface work must identify its actual consumer,
-complete execution path and observable consequence before selecting a change.
+The [Vulkan surface dependency checkpoint](../../reports/maintenance/20260928-surface-dependencies/README.md)
+covers the exercised registry, submission and windowed presentation path.
+Other window systems, alternate view formats, HDR, frame pacing and wider
+surface admission remain open. Command-oriented attachment admission and
+ordinary native bundle execution also require separate evidence.
+The [attachment](../../reports/maintenance/20260928-attachment-admission/README.md)
+and [bundle](../../reports/maintenance/20260928-render-rejection/README.md)
+checkpoints describe their exercised consumers.
 
 ## Open obligations and evidence owners
 
@@ -167,8 +91,4 @@ line-only sharding is not sufficient.
 
 ## History
 
-The [previous architecture status snapshot](https://github.com/doerun/doe/blob/cf89bce7b9ed096c7d406cffe62dfa9e386e7902/docs/status/archive/2026-09-27-runtime-architecture-audit.md)
-preserves implementation checkpoints, original next actions, command/snapshot
-repairs, quirk preparation evidence, and earlier archive references. The
-unfinished findings above remain live; moving their supporting narrative does
-not close them.
+[Previous detailed architecture status, checkpoints and evidence pointers](https://github.com/clocksmith/fawn/blob/a64904d8db5f85b5e3740f6482496c6bf3b8ce84/docs/status/runtime-architecture-audit.md).
