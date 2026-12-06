@@ -258,29 +258,39 @@
         "node/macos-arm64/vulkan-software"
       ],
       "outcome": "exercised-subset",
-      "scope": "All cases of thirteen complete pinned upstream suite files ran in fresh Bun and Node processes with the independent Vulkan software provider. Every case passed without warnings. The remaining suite files, hosts, backends and complete API qualification stay open. Adapter and device acquisition used the explicit CTS provider.",
+      "scope": "All cases of twenty-three complete pinned upstream suite files ran in fresh Bun and Node processes with the independent Vulkan software provider. Every case passed without warnings. The remaining suite files, hosts, backends and complete API qualification stay open. Adapter and device acquisition used the explicit CTS provider.",
       "files": [
         "runtime/js/tests/run-cts.mjs",
         "runtime/js/tests/cts-provider.js",
         "runtime/js/tests/cts-node-register.cjs"
       ],
       "entries": [
-        "cts-release/webgpu:api,operation,queue,writeBuffer:*",
-        "cts-release/webgpu:api,operation,command_buffer,copyBufferToBuffer:*",
-        "cts-release/webgpu:api,operation,command_buffer,clearBuffer:*",
-        "cts-release/webgpu:api,validation,buffer,create:*",
-        "cts-release/webgpu:api,validation,buffer,mapping:*",
-        "cts-release/webgpu:api,validation,queue,submit:*",
-        "cts-release/webgpu:api,validation,queue,writeBuffer:*",
-        "cts-release/webgpu:api,validation,encoding,cmds,clearBuffer:*",
-        "cts-release/webgpu:api,validation,encoding,cmds,copyBufferToBuffer:*",
-        "w3c-webidl/GPU.requestAdapter(options?)",
-        "w3c-webidl/GPUAdapter.requestDevice(descriptor?)",
-        "w3c-webidl/GPUDevice.queue",
         "cts-release/webgpu:api,operation,adapter,info:*",
         "cts-release/webgpu:api,operation,adapter,requestAdapter:*",
+        "cts-release/webgpu:api,operation,buffers,map:*",
+        "cts-release/webgpu:api,operation,buffers,map_detach:*",
+        "cts-release/webgpu:api,operation,buffers,map_oom:*",
+        "cts-release/webgpu:api,operation,command_buffer,clearBuffer:*",
+        "cts-release/webgpu:api,operation,command_buffer,copyBufferToBuffer:*",
+        "cts-release/webgpu:api,operation,device,all_limits_and_features:*",
+        "cts-release/webgpu:api,operation,device,lost:*",
+        "cts-release/webgpu:api,operation,onSubmittedWorkDone:*",
+        "cts-release/webgpu:api,operation,queue,writeBuffer:*",
+        "cts-release/webgpu:api,validation,buffer,create:*",
         "cts-release/webgpu:api,validation,buffer,destroy:*",
-        "cts-release/webgpu:api,validation,queue,buffer_mapped:*"
+        "cts-release/webgpu:api,validation,buffer,mapping:*",
+        "cts-release/webgpu:api,validation,debugMarker:*",
+        "cts-release/webgpu:api,validation,encoding,cmds,clearBuffer:*",
+        "cts-release/webgpu:api,validation,encoding,cmds,copyBufferToBuffer:*",
+        "cts-release/webgpu:api,validation,queue,buffer_mapped:*",
+        "cts-release/webgpu:api,validation,queue,submit:*",
+        "cts-release/webgpu:api,validation,queue,writeBuffer:*",
+        "cts-release/webgpu:idl,constants,flags:*",
+        "cts-release/webgpu:print_environment:*",
+        "cts-release/webgpu:shader,validation,types,enumerant:*",
+        "w3c-webidl/GPU.requestAdapter(options?)",
+        "w3c-webidl/GPUAdapter.requestDevice(descriptor?)",
+        "w3c-webidl/GPUDevice.queue"
       ],
       "result": {
         "ctsRevision": "09fdb847d90d0b5bfe57068ce2eb9283cb77fc7f",
@@ -289,32 +299,64 @@
         "adapterType": "software",
         "suites": [
           {
-            "query": "webgpu:api,operation,queue,writeBuffer:*",
-            "passed": 17
+            "query": "webgpu:api,operation,adapter,info:*",
+            "passed": 4
           },
           {
-            "query": "webgpu:api,operation,command_buffer,copyBufferToBuffer:*",
-            "passed": 4
+            "query": "webgpu:api,operation,adapter,requestAdapter:*",
+            "passed": 18
+          },
+          {
+            "query": "webgpu:api,operation,buffers,map:*",
+            "passed": 147
+          },
+          {
+            "query": "webgpu:api,operation,buffers,map_detach:*",
+            "passed": 1
+          },
+          {
+            "query": "webgpu:api,operation,buffers,map_oom:*",
+            "passed": 2
           },
           {
             "query": "webgpu:api,operation,command_buffer,clearBuffer:*",
             "passed": 1
           },
           {
+            "query": "webgpu:api,operation,command_buffer,copyBufferToBuffer:*",
+            "passed": 4
+          },
+          {
+            "query": "webgpu:api,operation,device,all_limits_and_features:*",
+            "passed": 1
+          },
+          {
+            "query": "webgpu:api,operation,device,lost:*",
+            "passed": 3
+          },
+          {
+            "query": "webgpu:api,operation,onSubmittedWorkDone:*",
+            "passed": 5
+          },
+          {
+            "query": "webgpu:api,operation,queue,writeBuffer:*",
+            "passed": 17
+          },
+          {
             "query": "webgpu:api,validation,buffer,create:*",
             "passed": 148
+          },
+          {
+            "query": "webgpu:api,validation,buffer,destroy:*",
+            "passed": 4
           },
           {
             "query": "webgpu:api,validation,buffer,mapping:*",
             "passed": 35
           },
           {
-            "query": "webgpu:api,validation,queue,submit:*",
-            "passed": 4
-          },
-          {
-            "query": "webgpu:api,validation,queue,writeBuffer:*",
-            "passed": 6
+            "query": "webgpu:api,validation,debugMarker:*",
+            "passed": 3
           },
           {
             "query": "webgpu:api,validation,encoding,cmds,clearBuffer:*",
@@ -325,29 +367,37 @@
             "passed": 16
           },
           {
-            "query": "webgpu:api,operation,adapter,info:*",
-            "passed": 4
-          },
-          {
-            "query": "webgpu:api,operation,adapter,requestAdapter:*",
-            "passed": 18
-          },
-          {
-            "query": "webgpu:api,validation,buffer,destroy:*",
-            "passed": 4
-          },
-          {
             "query": "webgpu:api,validation,queue,buffer_mapped:*",
             "passed": 5
+          },
+          {
+            "query": "webgpu:api,validation,queue,submit:*",
+            "passed": 4
+          },
+          {
+            "query": "webgpu:api,validation,queue,writeBuffer:*",
+            "passed": 6
+          },
+          {
+            "query": "webgpu:idl,constants,flags:*",
+            "passed": 28
+          },
+          {
+            "query": "webgpu:print_environment:*",
+            "passed": 1
+          },
+          {
+            "query": "webgpu:shader,validation,types,enumerant:*",
+            "passed": 32
           }
         ],
-        "passed": 272,
+        "passed": 495,
         "warnings": 0,
         "failures": 0,
         "skips": 0,
         "passedByHost": {
-          "bun": 272,
-          "node": 272
+          "bun": 495,
+          "node": 495
         }
       }
     },
@@ -692,5 +742,12 @@
       }
     }
   ],
-  "accepted": []
+  "accepted": [],
+  "releaseSweeps": [
+    {
+      "tuple": "bun/macos-arm64/vulkan-software",
+      "file": "cts-bun-swiftshader.json",
+      "sha256": "a3b51975c07bf5068e6a05a1c3af97ff185392a7b5ed95828ff1ba1924627ddf"
+    }
+  ]
 }
