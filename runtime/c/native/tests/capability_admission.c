@@ -132,12 +132,37 @@ static void optional_format_features(void)
     assert(!native_limits_support_core(&zero));
 }
 
+static void vulkan_tier1_filter_admission(void)
+{
+    native_backend backend = {.kind = WGPUBackendType_Vulkan};
+    backend.value.vulkan.caps.storage_image_extended_formats = true;
+    native_format_queries queries = {0};
+    for (size_t i = 0; i < NATIVE_FORMAT_QUERY_COUNT; ++i) {
+        queries.state[i] = 1;
+        queries.formats[i] = (doe_vk_format_caps){.sampled=true, .storage=true, .copy_src=true,
+            .copy_dst=true, .color_attachment=true, .blendable=true, .filterable=true,
+            .attachment_sample_counts=4};
+    }
+    const doe_vk_texture_format normalized16[] = {DOE_VK_FORMAT_R16_UNORM, DOE_VK_FORMAT_R16_SNORM,
+        DOE_VK_FORMAT_RG16_UNORM, DOE_VK_FORMAT_RG16_SNORM, DOE_VK_FORMAT_RGBA16_UNORM, DOE_VK_FORMAT_RGBA16_SNORM};
+    for (size_t i = 0; i < sizeof(normalized16)/sizeof(*normalized16); ++i)
+        queries.formats[normalized16[i]].filterable = false;
+    const uint32_t tier1 = NATIVE_FEATURE(WGPUFeatureName_TextureFormatsTier1);
+    assert(native_format_adapter_features(&backend, &queries) & tier1);
+    queries.formats[DOE_VK_FORMAT_R8_SNORM].filterable = false;
+    assert(!(native_format_adapter_features(&backend, &queries) & tier1));
+    queries.formats[DOE_VK_FORMAT_R8_SNORM].filterable = true;
+    queries.formats[DOE_VK_FORMAT_R16_UNORM].blendable = false;
+    assert(!(native_format_adapter_features(&backend, &queries) & tier1));
+}
+
 int main(void)
 {
     pointer_features();
     d3d_features();
     metal_graphics_features();
     optional_format_features();
+    vulkan_tier1_filter_admission();
     puts("PASS independent pointer capability gates and queried D3D12 half/format feature composition; host only");
     return 0;
 }

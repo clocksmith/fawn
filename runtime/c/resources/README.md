@@ -29,7 +29,9 @@ an alias of device-free compiled data or a second count for one WebGPU object.
   The checked format/aspect sample-class and named channel-count functions serve
   native shader/clear scalar conversion; binding admission uses the same owner, including stencil-only
   combined formats. Baseline class is separate from optional feature promotion,
-  native support and attachment renderability. Invalid inputs preserve output.
+  native support and attachment renderability. The six Tier 1 normalized 16-bit
+  formats are unfilterable even with float32-filterable. They support blending
+  and multisampling, with no resolve target. Invalid inputs preserve output.
 - `bindings.c`: canonical layouts, exclusive automatic-layout identity, retained
   groups/pipeline layouts, dynamic binding ranges and native pipeline leases.
   Binding numbers are sparse below `DOE_RESOURCE_MAX_BINDING_NUMBER` (1000, the

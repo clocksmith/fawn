@@ -12,7 +12,8 @@ typedef struct sdk_device {
     UINT resource_bits, process_bits;
     D3D12_FEATURE failed_query;
     HRESULT shader_result;
-    DXGI_FORMAT missing_format;
+    DXGI_FORMAT missing_format, restricted_format;
+    UINT excluded_support;
     bool no_depth_msaa, no_rg11_msaa, no_typed_load;
     UINT allocation_fault, allocation_calls;
 } sdk_device;
@@ -64,9 +65,11 @@ static HRESULT STDMETHODCALLTYPE check_feature(ID3D12Device *raw, D3D12_FEATURE 
         format->Support1=format->Format==device->missing_format ? D3D12_FORMAT_SUPPORT1_NONE :
             (D3D12_FORMAT_SUPPORT1)(D3D12_FORMAT_SUPPORT1_TEXTURE2D|D3D12_FORMAT_SUPPORT1_TEXTURE3D|D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE|
             D3D12_FORMAT_SUPPORT1_SHADER_LOAD|D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE_COMPARISON|
-            D3D12_FORMAT_SUPPORT1_DEPTH_STENCIL|D3D12_FORMAT_SUPPORT1_MULTISAMPLE_RENDERTARGET|
+            D3D12_FORMAT_SUPPORT1_DEPTH_STENCIL|D3D12_FORMAT_SUPPORT1_MULTISAMPLE_RENDERTARGET|D3D12_FORMAT_SUPPORT1_MULTISAMPLE_LOAD|
             D3D12_FORMAT_SUPPORT1_MULTISAMPLE_RESOLVE|D3D12_FORMAT_SUPPORT1_RENDER_TARGET|
             D3D12_FORMAT_SUPPORT1_BLENDABLE|D3D12_FORMAT_SUPPORT1_TYPED_UNORDERED_ACCESS_VIEW);
+        if (format->Format == device->restricted_format)
+            format->Support1 = (D3D12_FORMAT_SUPPORT1)(format->Support1 & ~device->excluded_support);
         format->Support2=(D3D12_FORMAT_SUPPORT2)(D3D12_FORMAT_SUPPORT2_UAV_TYPED_STORE|
             (device->no_typed_load ? 0 : D3D12_FORMAT_SUPPORT2_UAV_TYPED_LOAD));
         break;
@@ -191,6 +194,11 @@ static void caps_controls(void) {
     device=device_defaults(); device.no_rg11_msaa=true;
     assert(doe_dx_query_caps(&context,&caps,NULL)==DOE_DX_OK);
     assert(!caps.rg11b10ufloat_renderable && !caps.texture_formats_tier2 && !caps.texture_formats_tier1);
+    device=device_defaults(); device.restricted_format=DXGI_FORMAT_R16_UNORM;
+    device.excluded_support=D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE|D3D12_FORMAT_SUPPORT1_MULTISAMPLE_RESOLVE;
+    assert(doe_dx_query_caps(&context,&caps,NULL)==DOE_DX_OK && caps.texture_formats_tier1);
+    device.restricted_format=DXGI_FORMAT_R8_SNORM;
+    assert(doe_dx_query_caps(&context,&caps,NULL)==DOE_DX_OK && !caps.texture_formats_tier1);
     device=device_defaults(); device.no_typed_load=true;
     assert(doe_dx_query_caps(&context,&caps,NULL)==DOE_DX_OK);
     assert(caps.texture_formats_tier1 && caps.bgra8unorm_storage && !caps.texture_formats_tier2);

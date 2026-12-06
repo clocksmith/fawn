@@ -14,6 +14,18 @@ DXGI_FORMAT doe_dx_texture_format(doe_dx_format format) {
     return DXGI_FORMAT_UNKNOWN;
 }
 
+/* Baseline WebGPU sample class for a floating-point color target. */
+bool doe_dx_unfilterable_float(DXGI_FORMAT format) {
+    switch (format) {
+    case DXGI_FORMAT_R32_FLOAT: case DXGI_FORMAT_R32G32_FLOAT: case DXGI_FORMAT_R32G32B32A32_FLOAT:
+    case DXGI_FORMAT_R16_UNORM: case DXGI_FORMAT_R16_SNORM:
+    case DXGI_FORMAT_R16G16_UNORM: case DXGI_FORMAT_R16G16_SNORM:
+    case DXGI_FORMAT_R16G16B16A16_UNORM: case DXGI_FORMAT_R16G16B16A16_SNORM:
+        return true;
+    default: return false;
+    }
+}
+
 void doe_dx_native_texture_destroy(doe_dx_native_texture *texture) {
     if (!texture) return;
     doe_dx_shared_texture_native_close(texture);
@@ -65,8 +77,7 @@ doe_dx_status doe_dx_native_texture_create(doe_dx_native_context *context,
     if ((desc->usage & DOE_DX_TEXTURE_SAMPLED) && !doe_dx_format_depth(desc->format))
         required |= D3D12_FORMAT_SUPPORT1_SHADER_LOAD;
     if (samples==1 && (desc->usage & DOE_DX_TEXTURE_SAMPLED) &&
-        info.kind==1 && desc->format!=DOE_DX_R32_FLOAT &&
-        desc->format!=DOE_DX_RG32_FLOAT && desc->format!=DOE_DX_RGBA32_FLOAT)
+        info.kind==1 && !doe_dx_unfilterable_float(support.Format))
         required |= D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE;
     if (desc->usage & DOE_DX_TEXTURE_STORAGE)
         required |= D3D12_FORMAT_SUPPORT1_TYPED_UNORDERED_ACCESS_VIEW | D3D12_FORMAT_SUPPORT1_SHADER_LOAD;

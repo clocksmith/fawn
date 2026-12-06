@@ -6,6 +6,7 @@ static void check_sample_class(WGPUTextureFormat format, WGPUTextureAspect aspec
 {
     fixture f = fresh();
     doe_resource_config c = config(&f);
+    c.format_features = DOE_RESOURCE_FORMAT_TIER1;
     native_token image_token = {0}, view_token = {0};
     doe_resource_texture_desc desc = {.dimension = WGPUTextureDimension_2D,
         .format = format, .width = 4, .height = 4, .depth_or_layers = 1,
@@ -96,7 +97,7 @@ static void check_format_class(void)
     } cases[] = {
         {WGPUTextureFormat_RGBA8Unorm, WGPUTextureAspect_All, WGPUTextureSampleType_Float},
         {WGPUTextureFormat_RGBA8UnormSrgb, WGPUTextureAspect_All, WGPUTextureSampleType_Float},
-        {WGPUTextureFormat_RGBA16Unorm, WGPUTextureAspect_All, WGPUTextureSampleType_Float},
+        {WGPUTextureFormat_RGBA16Unorm, WGPUTextureAspect_All, WGPUTextureSampleType_UnfilterableFloat},
         {WGPUTextureFormat_RGBA16Float, WGPUTextureAspect_All, WGPUTextureSampleType_Float},
         {WGPUTextureFormat_RGBA16Uint, WGPUTextureAspect_All, WGPUTextureSampleType_Uint},
         {WGPUTextureFormat_RGBA16Sint, WGPUTextureAspect_All, WGPUTextureSampleType_Sint},
@@ -220,10 +221,18 @@ int main(void)
         WGPUTextureSampleType_Uint, false);
     check_sample_class(WGPUTextureFormat_Depth24PlusStencil8, WGPUTextureAspect_StencilOnly,
         WGPUTextureSampleType_Uint, false);
+    const WGPUTextureFormat normalized16[] = {
+        WGPUTextureFormat_R16Unorm, WGPUTextureFormat_R16Snorm,
+        WGPUTextureFormat_RG16Unorm, WGPUTextureFormat_RG16Snorm,
+        WGPUTextureFormat_RGBA16Unorm, WGPUTextureFormat_RGBA16Snorm
+    };
+    for (size_t i = 0; i < sizeof(normalized16) / sizeof(*normalized16); i++)
+        check_sample_class(normalized16[i], WGPUTextureAspect_All,
+            WGPUTextureSampleType_UnfilterableFloat, false);
     check_sampler_filter();
     check_format_class();
     check_color_components();
     check_external_view();
-    puts("binding feature owner: 9 host suites passed; no texture execution claimed");
+    puts("binding feature owner: sampled format classes, binding and sampler rules passed; no texture execution claimed");
     return 0;
 }

@@ -5,6 +5,7 @@ static doe_resource_view *make_view(fixture *f, native_token tokens[2],
     doe_resource_texture_desc desc, doe_resource_view_desc view_desc)
 {
     doe_resource_config c = config(f);
+    c.format_features = DOE_RESOURCE_FORMAT_TIER1;
     doe_resource_texture_limits limits = texture_limits();
     doe_resource_texture *texture;
     doe_resource_view *view;
@@ -116,6 +117,35 @@ static void test_resolve_targets(void)
         for (size_t i = 0; i < 4; i++) assert(tokens[i].releases == 1);
         empty(&f);
         empty(&other);
+    }
+}
+
+static void test_tier1_resolve_formats(void)
+{
+    static const WGPUTextureFormat normalized16[] = {
+        WGPUTextureFormat_R16Unorm, WGPUTextureFormat_R16Snorm,
+        WGPUTextureFormat_RG16Unorm, WGPUTextureFormat_RG16Snorm,
+        WGPUTextureFormat_RGBA16Unorm, WGPUTextureFormat_RGBA16Snorm
+    };
+    for (size_t i = 0; i < sizeof(normalized16) / sizeof(*normalized16); ++i) {
+        fixture f = fresh();
+        doe_resource_config c = config(&f);
+        c.format_features = DOE_RESOURCE_FORMAT_TIER1;
+        native_token tokens[4] = {{0}};
+        doe_resource_texture_desc source = render_texture(4), destination = render_texture(1);
+        source.format = destination.format = normalized16[i];
+        doe_resource_view *color = make_view(&f, tokens, source, (doe_resource_view_desc){0});
+        doe_resource_view *resolve = make_view(&f, &tokens[2], destination, (doe_resource_view_desc){0});
+        doe_resource_render_targets targets = {.color = color, .resolve_target = resolve,
+            .color_load = WGPULoadOp_Clear, .color_store = WGPUStoreOp_Discard};
+        doe_resource_encoder *encoder;
+        doe_resource_render_pass *pass = NULL;
+        assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
+        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_LAYOUT && !pass);
+        doe_resource_encoder_release(encoder);
+        doe_resource_view_release(color);
+        doe_resource_view_release(resolve);
+        empty(&f);
     }
 }
 
@@ -268,9 +298,10 @@ static void test_resolve_bundle_packets(void)
 int main(void)
 {
     test_resolve_targets();
+    test_tier1_resolve_formats();
     test_resolve_scope_history();
     test_resolve_failure_retirement();
     test_resolve_bundle_packets();
-    puts("resolve admission owner: 4 host suites passed; no multisample GPU execution claimed");
+    puts("resolve admission owner: 5 host suites passed; no multisample GPU execution claimed");
     return 0;
 }

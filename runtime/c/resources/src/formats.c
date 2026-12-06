@@ -193,12 +193,19 @@ unsigned resource_format_aspects(WGPUTextureFormat format)
     return aspects;
 }
 
+bool resource_format_float32(WGPUTextureFormat format)
+{
+    return format == WGPUTextureFormat_R32Float || format == WGPUTextureFormat_RG32Float ||
+        format == WGPUTextureFormat_RGBA32Float;
+}
+
 static WGPUTextureSampleType format_sample_type(WGPUTextureFormat format)
 {
+    if (resource_format_float32(format)) return WGPUTextureSampleType_UnfilterableFloat;
     switch (format) {
-    case WGPUTextureFormat_R32Float:
-    case WGPUTextureFormat_RG32Float:
-    case WGPUTextureFormat_RGBA32Float:
+    case WGPUTextureFormat_R16Unorm: case WGPUTextureFormat_R16Snorm:
+    case WGPUTextureFormat_RG16Unorm: case WGPUTextureFormat_RG16Snorm:
+    case WGPUTextureFormat_RGBA16Unorm: case WGPUTextureFormat_RGBA16Snorm:
         return WGPUTextureSampleType_UnfilterableFloat;
     case WGPUTextureFormat_Stencil8:
         return WGPUTextureSampleType_Uint;
@@ -426,13 +433,14 @@ doe_resource_status doe_resource_format_properties_get(WGPUTextureFormat format,
     properties.stencil=resource_format_aspect(format,WGPUTextureAspect_StencilOnly);
     properties.sampled=true;
     properties.filterable=sample==WGPUTextureSampleType_Float || sample==WGPUTextureSampleType_Depth ||
-        (sample==WGPUTextureSampleType_UnfilterableFloat && (features & DOE_RESOURCE_FORMAT_FLOAT32_FILTERABLE));
+        (resource_format_float32(format) && (features & DOE_RESOURCE_FORMAT_FLOAT32_FILTERABLE));
     properties.renderable=resource_format_depth(format) || doe_resource_format_color_renderable(format,features);
     if (format==WGPUTextureFormat_RG11B10Ufloat &&
         !(features & (DOE_RESOURCE_FORMAT_RG11_RENDER|DOE_RESOURCE_FORMAT_TIER1|DOE_RESOURCE_FORMAT_TIER2)))
         properties.renderable=false;
     properties.blendable=properties.renderable && (sample==WGPUTextureSampleType_Float ||
-        (sample==WGPUTextureSampleType_UnfilterableFloat && (features & DOE_RESOURCE_FORMAT_FLOAT32_BLENDABLE)));
+        (sample==WGPUTextureSampleType_UnfilterableFloat &&
+         (!resource_format_float32(format) || (features & DOE_RESOURCE_FORMAT_FLOAT32_BLENDABLE))));
     properties.multisample=properties.renderable && resource_format_multisample(format);
     properties.storage=doe_resource_format_storage(format,features,&properties.read_write);
     *out=properties;

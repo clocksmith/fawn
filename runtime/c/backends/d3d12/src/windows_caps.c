@@ -125,10 +125,12 @@ static doe_dx_status optional_render_formats(ID3D12Device *device,bool *supporte
     *supported=true;
     for (size_t i=0;i<sizeof(formats)/sizeof(formats[0]);++i) {
         bool valid=false;
-        doe_dx_status status=format_support(device,formats[i],D3D12_FORMAT_SUPPORT1_TEXTURE2D|
-            D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE|D3D12_FORMAT_SUPPORT1_RENDER_TARGET|
-            D3D12_FORMAT_SUPPORT1_BLENDABLE|D3D12_FORMAT_SUPPORT1_MULTISAMPLE_RENDERTARGET|
-            D3D12_FORMAT_SUPPORT1_MULTISAMPLE_RESOLVE,0,&valid,error);
+        UINT required=D3D12_FORMAT_SUPPORT1_TEXTURE2D|D3D12_FORMAT_SUPPORT1_SHADER_LOAD|
+            D3D12_FORMAT_SUPPORT1_RENDER_TARGET|D3D12_FORMAT_SUPPORT1_BLENDABLE|
+            D3D12_FORMAT_SUPPORT1_MULTISAMPLE_RENDERTARGET|D3D12_FORMAT_SUPPORT1_MULTISAMPLE_LOAD;
+        if (!doe_dx_unfilterable_float(formats[i]))
+            required|=D3D12_FORMAT_SUPPORT1_SHADER_SAMPLE|D3D12_FORMAT_SUPPORT1_MULTISAMPLE_RESOLVE;
+        doe_dx_status status=format_support(device,formats[i],required,0,&valid,error);
         if (status!=DOE_DX_OK) return status;
         D3D12_FEATURE_DATA_MULTISAMPLE_QUALITY_LEVELS quality={0};
         quality.Format=formats[i]; quality.SampleCount=4;

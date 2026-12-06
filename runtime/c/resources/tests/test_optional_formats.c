@@ -85,6 +85,16 @@ int main(void)
   assert(!doe_resource_format_color_renderable(desc.format,0));
   assert(doe_resource_texture_validate(&desc,&limits)==DOE_RESOURCE_USAGE);
   assert(doe_resource_texture_validate_with_features(&desc,&limits,DOE_RESOURCE_FORMAT_TIER1)==DOE_RESOURCE_OK);
+  const bool signed8=desc.format==WGPUTextureFormat_R8Snorm || desc.format==WGPUTextureFormat_RG8Snorm ||
+   desc.format==WGPUTextureFormat_RGBA8Snorm;
+  for (unsigned i=0;i<2;++i) {
+   uint32_t flags=DOE_RESOURCE_FORMAT_TIER1;
+   if (i) flags|=DOE_RESOURCE_FORMAT_FLOAT32_FILTERABLE|DOE_RESOURCE_FORMAT_FLOAT32_BLENDABLE;
+   doe_resource_format_properties properties;
+   assert(doe_resource_format_properties_get(desc.format,flags,&properties)==DOE_RESOURCE_OK);
+   assert(properties.sampled && properties.renderable && properties.blendable && properties.multisample);
+   assert(properties.filterable==signed8);
+  }
   desc.samples=4;
   assert(doe_resource_texture_validate_with_features(&desc,&limits,DOE_RESOURCE_FORMAT_TIER1)==DOE_RESOURCE_OK);
  }
