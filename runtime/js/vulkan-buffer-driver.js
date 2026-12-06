@@ -86,7 +86,7 @@ function chooseAdapter(vk, ptr, instance, kind) {
     const family = graphicsFamily >= 0 ? graphicsFamily : flags.findIndex(value => value & QUEUE_COMPUTE);
     if (family < 0) continue;
     const limits = { threads: prop.slice(5, 8), groups: prop.slice(8, 11), invocations: prop[11],
-      bindings: prop[12], range: prop[13], sets: prop[14], uniformRange: prop[17], colorAttachments: prop[21],
+      bindings: prop[12], range: prop[13], sets: prop[14], uniformRange: prop[17], imageDimension2D: Math.min(8192, prop[18]), colorAttachments: prop[21],
       vertexBindings: prop[22] };
     const features = vk.features(gpu);
     return { gpu, family, limits, features, graphics: family === graphicsFamily, info: Object.freeze({ backend: 'vulkan', adapterType: kind,

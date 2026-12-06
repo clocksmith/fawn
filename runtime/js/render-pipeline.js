@@ -1,5 +1,6 @@
 // Public WGSL render pipelines and pass state for the single RGBA8 attachment frontend.
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
+import { renderStateMethods } from './render-state.js';
 import { VERTEX_FORMATS } from './vulkan-formats.js';
 
 const VERTEX = 32;
@@ -113,7 +114,7 @@ export function createRenderPipelines(core, errors, assertOpen, shaderEntry, exp
     catch (error) { throw pipelineError(error); }
   }
 
-  function passMethods(commands, checked, track) {
+  function passMethods(commands, checked, track, attachment, maxDimension) {
     const vertices = new Map();
     let pipeline, index;
     function bufferRange(buffer, offset, size, usage, align) {
@@ -143,6 +144,7 @@ export function createRenderPipelines(core, errors, assertOpen, shaderEntry, exp
       }
     }
     return {
+      ...renderStateMethods(commands, checked, attachment, maxDimension),
       setPipeline(value) { checked(() => {
         pipeline = pipelines.get(value);
         if (!pipeline) invalid('renderPass.pipeline', 'expected a valid render pipeline from this device');
