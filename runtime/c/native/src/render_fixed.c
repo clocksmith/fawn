@@ -60,8 +60,6 @@ bool native_render_fixed(uint32_t features, const WGPURenderPipelineDescriptor *
     case WGPUPrimitiveTopology_TriangleStrip: target->topology = DOE_VK_TRIANGLE_STRIP; break;
     case WGPUPrimitiveTopology_LineList: target->topology = DOE_VK_LINES; break;
     case WGPUPrimitiveTopology_LineStrip: target->topology = DOE_VK_LINE_STRIP; break;
-    /* The Vulkan owner admits points only with enabled maintenance5 (default
-     * PointSize 1.0); shaders are never rewritten to supply a size. */
     case WGPUPrimitiveTopology_PointList: target->topology = DOE_VK_POINTS; break;
     default: return false;
     }

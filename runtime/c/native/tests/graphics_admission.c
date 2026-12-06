@@ -54,7 +54,7 @@ static void stage_controls(state *s)
     color.format = WGPUTextureFormat_RGBA8Uint;
     reject_pipeline(s,&descriptor);
     color.format = WGPUTextureFormat_RGBA8Unorm;
-    /* PointList is admitted with maintenance5 (point_list.c); an unknown
+    /* PointList is admitted for WGSL (point_list.c); an unknown
      * topology value still rejects. */
     descriptor.primitive.topology = (WGPUPrimitiveTopology)0x7F;
     reject_pipeline(s,&descriptor);

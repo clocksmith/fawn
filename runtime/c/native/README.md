@@ -820,7 +820,10 @@ Graphics admits up to eight sparse color slots and/or depth/stencil, sample coun
 triangle/line lists or strips and every pinned WebGPU vertex format (8/16/32-bit
 integer and normalized, float16/32, unorm10-10-10-2, unorm8x4-bgra) with offsets
 aligned to min(4, format size).
-PointList without device maintenance5, dual-source blending,
+Doe WGSL point lists write a one-pixel point size on Vulkan devices without
+maintenance5. On SwiftShader, the public vertex, bundle and indexed draws matched
+all 32 expected pixels, including nine covered centers.
+Imported Vulkan point-list vertex shaders without device maintenance5, dual-source blending,
 and vertex-stage storage writes (fragment writes need enabled fragmentStoresAndAtomics)
 remain explicitly rejected. Fragment frag_depth, sample_index and sample_mask are
 admitted where the backend reports fragment builtins (`tests/depth.c`). WGSL discard requires actual enabled demote support;

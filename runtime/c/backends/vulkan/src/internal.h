@@ -228,6 +228,7 @@ void doe_vk_barrier(doe_vk_commands *commands);
 doe_vk_status doe_vk_recording(doe_vk_commands *commands);
 void doe_vk_textures_complete(doe_vk_commands *commands, doe_vk_status status);
 void doe_vk_textures_release(doe_vk_commands *commands);
+doe_vk_status doe_vk_point_shader(const doe_vk_shader *, uint32_t **out, size_t *word_count);
 bool doe_vk_shader_valid(const doe_vk_shader *shader);
 doe_vk_status doe_vk_shader_module(doe_vk_context *context, const doe_vk_shader *shader,
     VkShaderModule *out, doe_vk_error *error);

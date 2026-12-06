@@ -139,6 +139,13 @@ struct doe_vk_pipeline_blob;
 doe_vk_status doe_vk_render_pipeline_create_blob(doe_vk_context *context,
     const doe_vk_render_pipeline_desc *desc, struct doe_vk_pipeline_blob *blob, doe_vk_pipeline **out, doe_vk_error *error);
 
+/* The WebGPU provider supplies vertex provenance so devices without maintenance5
+ * can lower the selected WGSL entry for point lists. Raw native stages retain
+ * the behavior of doe_vk_render_pipeline_create_blob. */
+doe_vk_status doe_vk_render_pipeline_create_with_vertex_source(doe_vk_context *context,
+    const doe_vk_render_pipeline_desc *desc, bool wgsl_vertex, struct doe_vk_pipeline_blob *blob,
+    doe_vk_pipeline **out, doe_vk_error *error);
+
 typedef union doe_vk_clear_color {
     float float32[4];
     uint32_t uint32[4];

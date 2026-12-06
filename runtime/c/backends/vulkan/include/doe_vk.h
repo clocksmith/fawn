@@ -198,8 +198,7 @@ typedef struct doe_vk_caps {
      * and SampledCubeArray shaders are rejected. */
     bool image_cube_array;
     /* VK_KHR_maintenance5 (with VK_KHR_dynamic_rendering) successfully enabled,
-     * not merely advertised. Point-list pipelines require it: the default
-     * PointSize of 1.0 replaces any shader or SPIR-V rewrite. */
+     * including the default PointSize of 1.0 for native vertex shader imports. */
     bool maintenance5;
     doe_vk_adapter_identity identity;
     /* Actual native color-attachment count limit (pipelines and passes are also

@@ -1,9 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * Public point lists over the C Vulkan path: one-pixel points at exact pixel
  * centers drawn directly, from a render bundle and through an index buffer
- * (with an unselected decoy vertex), then the exact covered pixels. Requires
- * the device's maintenance5 feature (default PointSize 1.0), which the Vulkan
- * owner enables only when offered; shaders never write PointSize. */
+ * (with an unselected decoy vertex), then the exact covered pixels. */
 #include "consumer.h"
 
 enum { WIDTH = 8, HEIGHT = 4, VERTICES = 10 };
@@ -18,7 +16,8 @@ static WGPURenderPipeline points(state *s, WGPUPrimitiveTopology topology, WGPUI
     WGPUShaderSourceWGSL source = WGPU_SHADER_SOURCE_WGSL_INIT;
     source.code = (WGPUStringView){
         "struct O{@builtin(position) p:vec4f,@location(0) @interpolate(flat) c:vec4f}"
-        "@vertex fn vertex(@location(0) p:vec2f,@location(1) c:vec4f)->O{return O(vec4f(p,0.0,1.0),c);}"
+        "@vertex fn vertex(@location(0) p:vec2f,@location(1) c:vec4f)->O{"
+        "if c.g>0.5{return O(vec4f(p,0.0,1.0),vec4f(0,1,0,1));}return O(vec4f(p,0.0,1.0),c);}"
         "@fragment fn fragment(i:O)->@location(0) vec4f{return i.c;}",WGPU_STRLEN};
     WGPUShaderModuleDescriptor shader = {.nextInChain=&source.chain};
     WGPUShaderModule module = wgpuDeviceCreateShaderModule(s->device,&shader);
@@ -122,6 +121,6 @@ int main(void)
     wgpuBufferUnmap(readback);
     wgpuBufferRelease(readback);
     consumer_finish(&s);
-    printf("PASS public point lists: enabled maintenance5 default point size, 9 one-pixel points at exact centers from a direct draw, a render bundle and an indexed draw with an unselected decoy, stripIndexFormat control, early releases; exact 32 pixels %s\n",
+    printf("PASS public point lists: fixed WGSL point size, 9 one-pixel points at exact centers from a direct draw, a render bundle and an indexed draw with an unselected decoy, stripIndexFormat control, early releases; exact 32 pixels %s\n",
         adapter_class_scope());
 }
