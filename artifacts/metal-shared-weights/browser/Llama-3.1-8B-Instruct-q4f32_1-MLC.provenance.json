@@ -1,0 +1,56 @@
+{
+  "modelId": "Llama-3.1-8B-Instruct-q4f32_1-MLC",
+  "publisherRepository": "mlc-ai/Llama-3.1-8B-Instruct-q4f32_1-MLC",
+  "publisherRevision": "3ac29bcbc3cae42adce3a2928726f51fecbdbd08",
+  "revisionMetadataUrl": "https://huggingface.co/api/models/mlc-ai/Llama-3.1-8B-Instruct-q4f32_1-MLC/revision/3ac29bcbc3cae42adce3a2928726f51fecbdbd08?blobs=true",
+  "manifests": {
+    "identicalFiles": [
+      "ndarray-cache.json",
+      "tensor-cache.json"
+    ],
+    "gitBlob": "4f4b0e558859935cef6833fb771215ef1337536d",
+    "sha256": "56394dbfa87e9c16c6e653acd84200bdbfff6604f7bf1445d8b37ec4e2b70e85"
+  },
+  "sourceVerification": {
+    "lfsObjectsVerified": 108,
+    "shardBytes": 4517404672,
+    "canonicalIndexSha256": "dfb1e2bea6f22fc9f3f5b81e4b79c21a9810f7b8e2ddc8baf3db7ccca638cf2e",
+    "indexEncoding": "UTF-8 lines sorted by filename, each containing filename, decimal LFS byte size and lowercase LFS SHA-256 separated by single spaces, ending with LF."
+  },
+  "clients": [
+    {
+      "site": "https://chat.webllm.ai/",
+      "registryUrl": "https://chat.webllm.ai/_next/static/chunks/fbe89ba5-7794849a900b79d7.js",
+      "registrySha256": "cd88246d2877e4d347e3d156d7a207653230ee4fd7c4222a8dc0eefd095888ea",
+      "manifest": "tensor-cache.json"
+    },
+    {
+      "site": "https://ebenezerdon.github.io/simple-webllm-chat/",
+      "registryUrl": "https://esm.run/@mlc-ai/web-llm@0.2.79",
+      "registrySha256": "906e0d1d2e8b03e97d31b6e1e9423db351ba3ee428d68f69e14bf6769f8d08b5",
+      "manifest": "ndarray-cache.json"
+    }
+  ],
+  "tensorRecords": 325,
+  "decodedBytes": 5019811840,
+  "minimumDecodedBytes": 65536,
+  "excludedSmallTensors": 65,
+  "eligibleTensors": 260,
+  "eligibleDecodedBytes": 5018746880,
+  "uniqueUploadHashes": 260,
+  "listSha256": "8af303f8bc4f3c8b7325623a3b60f67eb9d600bba95a6762481fb93ecf0fcfa3",
+  "derivation": "Hash the decoded tensor bytes in each shard-relative record range. uint32 records retain their four-byte words. For float32 records stored as BF16, prepend two zero bytes to each little-endian 16-bit word. Apply the minimum size after decoding. Sort unique lowercase SHA-256 values and write one per LF-terminated line.",
+  "independentCheck": {
+    "decoder": "Site B WebLLM CPU WASM tvmjs.array.decode_storage",
+    "wasmUrl": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_48/Llama-3_1-8B-Instruct-q4f32_1-ctx4k_cs1k-webgpu.wasm",
+    "wasmSha256": "4bcdaa523ecd5947b2bb3979616b1cdd7d8bd778b39dc31adf4b128605a41e0e",
+    "decodedRecords": 325,
+    "matchingQualifyingHashes": 260,
+    "scope": "Decoded source bytes on CPU. Browser upload counts require a separate run."
+  },
+  "replay": [
+    "hf download mlc-ai/Llama-3.1-8B-Instruct-q4f32_1-MLC --revision 3ac29bcbc3cae42adce3a2928726f51fecbdbd08 --include 'params_shard_*.bin' ndarray-cache.json tensor-cache.json --local-dir model-8b",
+    "curl -fsSL 'https://huggingface.co/api/models/mlc-ai/Llama-3.1-8B-Instruct-q4f32_1-MLC/revision/3ac29bcbc3cae42adce3a2928726f51fecbdbd08?blobs=true' -o model-8b/revision.json",
+    "python3 generate-llama-weights.py model-8b model-8b/revision.json | diff Llama-3.1-8B-Instruct-q4f32_1-MLC.sha256 -"
+  ]
+}
