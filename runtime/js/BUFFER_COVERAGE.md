@@ -113,6 +113,15 @@ each matched a 1,024-byte pixel and padding oracle with `webgpu-render.js --inde
 On SwiftShader without robustness2, the Node control uses `--expect-no-indexed-indirect`
 to check the rejection and still exercises ordinary indirect draws.
 
+On Windows, Node 22.23.4 ran `tests/webgpu-render.js --hardware --bundled
+--indexed-indirect` on a physical AMD Radeon (PCI `1002:1681`, driver
+`32.0.21030.2001`). Both the position-based and `--interpolated` fixtures matched
+all 1,024 expected bytes, including untouched padding. Both retained their output
+after the submitted resources were destroyed. At readback, the 54 loaded modules
+included the Node binding, Vulkan loader and AMD driver. The observation lists
+module names, provider and ABI identities, and both output hashes for integrated
+revision `a77ebc98bc`. [Hardware evidence](acceptance/observations.json)
+
 With the macOS Vulkan SDK and the headers matching the Node executable,
 build the addon alongside the existing C shim from the Fawn root.
 
@@ -261,7 +270,7 @@ node -r "$loader" src/common/runtime/cmdline.ts --gpu-provider "$provider" \
 
 The [release CTS revision](https://github.com/gpuweb/cts/tree/09fdb847d90d0b5bfe57068ce2eb9283cb77fc7f)
 supplies an independent oracle. The runner checks the upstream source tree,
-runs twenty-seven complete suite files in separate processes and fails on any failure,
+runs 31 complete suite files in separate processes and fails on any failure,
 warning, skip or empty result. A Vulkan software adapter on macOS passed all
 617 cases on each host, covering adapter selection and identity, buffers, queues,
 samplers, error scopes, basic command buffers, dynamic render state and WGSL

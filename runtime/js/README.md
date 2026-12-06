@@ -30,7 +30,8 @@ the package's [JavaScript style guide](../../packages/doe-gpu/STYLE.md).
 
 ### Evidence by route
 
-* **Public Vulkan graphics.** The [WGSL application](tests/webgpu-render.js) creates
+* **Public Vulkan graphics.** On a physical AMD Radeon, Node replayed render bundles with GPU-generated indirect arguments and matched two independent 1,024-byte readbacks. [Windows hardware evidence](acceptance/observations.json)
+  The [WGSL application](tests/webgpu-render.js) creates
   synchronous and asynchronous pipelines, sets viewport and scissor, draws and reads back.
   Node and Bun on SwiftShader each matched 1,024 expected bytes using a position-based
   fragment shader and again using an interpolated vertex output.

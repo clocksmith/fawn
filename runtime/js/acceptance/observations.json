@@ -920,6 +920,144 @@
           "node": 60
         }
       }
+    },
+    {
+      "id": "windows-radeon-public-wgsl-bundle-readback",
+      "tuples": [
+        "node/windows-x64/vulkan-hardware"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "Two public WGSL draw fixtures through the explicit JS Vulkan provider, including repeated bundle execution, GPU-produced indirect arguments and post-submit destruction. Each frame was independently compared against 1,024 expected bytes.",
+      "files": [
+        "runtime/js/tests/webgpu-render.js",
+        "runtime/js/tests/wgsl-graphics.js",
+        "runtime/js/BUFFER_COVERAGE.md"
+      ],
+      "entries": [
+        "w3c-webidl/GPURenderBundleEncoder.finish(descriptor?)",
+        "w3c-webidl/GPURenderCommandsMixin.drawIndexedIndirect(indirectBuffer,indirectOffset)",
+        "w3c-webidl/GPURenderPassEncoder.executeBundles(bundles)"
+      ],
+      "result": {
+        "implementationRevision": "a77ebc98bc432d2f0a8b75a1169ce3b53c44e5c9",
+        "implementationTree": "6406ad3e7f39439dae8e9d548a936e897c548f5a",
+        "driver": "32.0.21030.2001",
+        "abiSha256": "c1c8f29eaf5687ca6cdbbed6236438424c61eb286cd133ba4edb09271218ae20",
+        "rawLogSha256": "755713b790244c499107a33edbac2a5ff8fb711f075eab709cba063f87f53a01",
+        "receiptSha256": "86f6116fb218acff09986a39efe0a8c0d01d62e6df18b1b5f05274dfbdc05b19",
+        "frames": [
+          {
+            "provider": "doe-js",
+            "host": "node v22.23.4",
+            "adapter": {
+              "backend": "vulkan",
+              "adapterType": "hardware",
+              "adapterName": "AMD Radeon(TM) Graphics",
+              "deviceType": 1,
+              "vendorId": 4098,
+              "deviceId": 5761,
+              "apiVersion": 4211003,
+              "driverVersion": 8388961,
+              "queueFamily": 0
+            },
+            "format": "rgba8unorm",
+            "interpolated": false,
+            "indexedIndirect": true,
+            "bundled": true,
+            "sha256": "6efdf5161f74af0caef09226ac1d4bf7a4544046d3f731b7c1832da606e29fc0",
+            "bytesVerified": 1024,
+            "draws": [
+              "draw",
+              "drawIndirect",
+              "drawIndexedIndirect"
+            ]
+          },
+          {
+            "provider": "doe-js",
+            "host": "node v22.23.4",
+            "adapter": {
+              "backend": "vulkan",
+              "adapterType": "hardware",
+              "adapterName": "AMD Radeon(TM) Graphics",
+              "deviceType": 1,
+              "vendorId": 4098,
+              "deviceId": 5761,
+              "apiVersion": 4211003,
+              "driverVersion": 8388961,
+              "queueFamily": 0
+            },
+            "format": "rgba8unorm",
+            "interpolated": true,
+            "indexedIndirect": true,
+            "bundled": true,
+            "sha256": "0fbc1106cc2373078cfab1b298abd44a6f4a6e77fe45abef9a3f7b13726b41f1",
+            "bytesVerified": 1024,
+            "draws": [
+              "draw",
+              "drawIndirect",
+              "drawIndexedIndirect"
+            ]
+          }
+        ],
+        "moduleCapture": "Windows process module list before fixture device.destroy()",
+        "loadedModules": [
+          "advapi32.dll",
+          "amdenc64.dll",
+          "amdihk64.dll",
+          "amdvlk64.dll",
+          "bcrypt.dll",
+          "bcryptprimitives.dll",
+          "cfgmgr32.dll",
+          "combase.dll",
+          "crypt32.dll",
+          "cryptbase.dll",
+          "cryptsp.dll",
+          "dbgcore.dll",
+          "dbghelp.dll",
+          "dcomp.dll",
+          "devobj.dll",
+          "directxdatabasehelper.dll",
+          "dwmapi.dll",
+          "dxcore.dll",
+          "dxgi.dll",
+          "gdi32.dll",
+          "gdi32full.dll",
+          "iphlpapi.dll",
+          "kernel.appcore.dll",
+          "kernel32.dll",
+          "kernelbase.dll",
+          "microsoft.internal.warppal.dll",
+          "msasn1.dll",
+          "msvcp_win.dll",
+          "msvcrt.dll",
+          "mswsock.dll",
+          "node.exe",
+          "ntdll.dll",
+          "ole32.dll",
+          "oleaut32.dll",
+          "powrprof.dll",
+          "rpcrt4.dll",
+          "rsaenh.dll",
+          "sechost.dll",
+          "setupapi.dll",
+          "shcore.dll",
+          "shell32.dll",
+          "shlwapi.dll",
+          "ucrtbase.dll",
+          "umpdc.dll",
+          "user32.dll",
+          "userenv.dll",
+          "vk.node",
+          "vulkan-1.dll",
+          "win32u.dll",
+          "windows.staterepositorycore.dll",
+          "windows.storage.dll",
+          "winmm.dll",
+          "wintrust.dll",
+          "ws2_32.dll"
+        ],
+        "sameLoadedModulesOnRepeat": true
+      }
     }
   ],
   "accepted": [],
