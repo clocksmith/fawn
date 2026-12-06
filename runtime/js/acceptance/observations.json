@@ -1126,6 +1126,75 @@
           ]
         ]
       }
+    },
+    {
+      "id": "windows-d3d12-uniform-buffer-compute",
+      "tuples": [
+        "bun/windows-x64/d3d12-hardware",
+        "bun/windows-x64/d3d12-warp"
+      ],
+      "outcome": "exercised-subset",
+      "scope": "Nine completed compute oracles on AMD Radeon and WARP, each repeated after a fresh host gate. The uniform buffer fixture checks the 16-byte array stride of vec3u against poisoned padding.",
+      "files": [
+        "runtime/js/tests/wgsl-uniform-array.js",
+        "runtime/js/compute-parity.js"
+      ],
+      "entries": [
+        "w3c-webidl/GPUComputePassEncoder.dispatchWorkgroups(workgroupCountX,workgroupCountY?,workgroupCountZ?)"
+      ],
+      "result": {
+        "implementationRevision": "c942daf8b417a87b2e44a4cc55b74163f8703619",
+        "implementationTree": "326ea814631874b5dc63576a2efd9840ab5df4b6",
+        "host": "Bun 1.3.10 Windows x64",
+        "driver": "32.0.21030.2001",
+        "sdk": "v1.8.2505.1/dxc_2025_07_14.zip",
+        "nativeBuild": "Cross-compiled identical D3D12 bridge source for Windows x64. Two DXC COM interface GUID declarations came from the pinned SDK header for MinGW UUID marshalling.",
+        "abiAndToolchainSha256": {
+          "doe_js_d3d12.dll": "46b8a963e633651c446e294119bbc6f776f8f858a43e7c5e06858a552efa99fb",
+          "dxcompiler.dll": "5888d3e590f5bfd8743484e7f31313996734adec5741506271a5c6368cbe8ba9",
+          "dxil.dll": "0cf5fa4b90f74550166108b3870c883f4a85243976b246b1da3ea90ad5b92015"
+        },
+        "adapters": [
+          {
+            "description": "AMD Radeon(TM) Graphics",
+            "vendorId": 4098,
+            "deviceId": 5761,
+            "luid": "000000000000cbf9",
+            "software": false,
+            "backend": "d3d12",
+            "adapterKind": "hardware"
+          },
+          {
+            "description": "Microsoft Basic Render Driver",
+            "vendorId": 5140,
+            "deviceId": 140,
+            "luid": "000000000000cb8c",
+            "software": true,
+            "backend": "d3d12",
+            "adapterKind": "warp"
+          }
+        ],
+        "expectedUniformU32": [
+          74,
+          134
+        ],
+        "computeDigests": [
+          "8a9e73aaa0e1b6f8a8d86708e0dc0350b0244d9fc2544bd13093b173c0cb45da",
+          "90d3384c5b1a61e1b9199f4611379a5c431fb8f5bbe05d071c4cff99e116591c",
+          "ba75ae43c995d26ac4283ea1a6e7d4c0d0702655045504cf94dfbd497c64742f",
+          "7fd8855eee0667739343a331a46af7955d0b406fd955c41fa407d8e8c9a367b2",
+          "8890b77ccfafeaa0c441cf87404db58eed6bae391bac8b59d1100f9df0062a66",
+          "dc1f1717164d030f8709f6ac144146993fe5468c575630975b0d52d6f7561c6b",
+          "0790671ca7355301d1d2ac49bdc193896bd4cc4d89e65e551ee6e7b93845edc8",
+          "01fc9fcf863308e552412e24dfbc692c766108d13459ded961eb24dda375fcdd",
+          "c5e40cbc977679a74d3ef981d8a4eb7cbf2817a14c277e62d8c1f7413b10f159"
+        ],
+        "rawLogSha256": [
+          "d9fee45cb425532ab8ac843b49d2224261ca89ceb8ec50096631e5cbb72d41d7",
+          "54df3e9725f3cf2aba68c5ac33a12d66816b57eeded6d8307e9fca952ac3dc83"
+        ],
+        "receiptSha256": "e060f532a44fbb1e798202fc5ea2476622fdc1237dfdda110796cf65c90addf3"
+      }
     }
   ],
   "accepted": [],
