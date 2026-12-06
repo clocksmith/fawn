@@ -22,6 +22,39 @@ belongs to one device.
 Both seal every sharer. A later valid write gives the writer a private copy and
 leaves the others unchanged.
 
+### Reproduce with one tensor in a trusted native app
+
+[model-tensor.m](model-tensor.m) accepts a local tensor and its expected
+SHA-256. From the repository root, point `STAGE` to a staged Doe C runtime
+and `TENSOR` to the tensor file. Use the same binary for both arms.
+
+```sh
+cc -O2 -I runtime/c/native/tests -I "$STAGE/include" artifacts/metal-shared-weights/model-tensor.m \
+  -L"$STAGE/lib" -lwebgpu_doe_c -Wl,-rpath,"$STAGE/lib" -framework Metal -framework Foundation -o /tmp/model-tensor
+for sharing in off on on off off on; do
+  DOE_C_TEST_ADAPTER=physical DOE_C_TEST_BACKEND=metal /tmp/model-tensor "$TENSOR" "$SHA256" "$sharing" || exit 1
+done
+```
+
+On Apple M3 the input was EmbeddingGemma 300M's
+`embedding_postprocessor.projections.0.weight`, the first 4,718,592 bytes of
+shard 0 in the Doppler Q4K/F16 conversion. SHA-256 was
+`09a38c9349faf9fff108449babd59c3ea5006601a2f0213ed12d1eb8224b5f57`.
+Two devices in one process uploaded the tensor. Each device's Metal allocation
+matched every input byte. After the first device closed, the surviving device
+still matched. The table gives the increase in process physical footprint from
+before either upload until both buffers were resident, one fresh process per run.
+
+| Listed uploads | Physical allocations | Footprint increase in bytes, three runs |
+|---|---:|---|
+| Off | 2 | 9,469,976 / 9,437,184 / 9,469,976 |
+| On | 1 | 4,718,592 / 4,734,976 / 4,718,592 |
+
+This exercises model loading and release on Metal. The browser generation
+measurements below use a different model and have their own controls.
+The tested Doe library from revision `8dfe42a5cd` had SHA-256
+`c534fce9ddb9d6d6adaf49df58247f137ea404e7d68f3967094d99edee61a91f`.
+
 ## What another origin can learn
 
 Sharing by content tells a page something about other origins. Stated here so
@@ -101,17 +134,24 @@ growing.
 - Both sites produced text in the same intervals in every arm, so the
   generation overlapped. With sharing, the whole-browser peak for the step is
   2,124 MiB below stock Chrome and 2,237 MiB below Doe with sharing off.
-- The peak is sampled over the whole concurrent step, not only the intervals
-  where both grew, and its time is not recorded.
+- The peak covers the whole concurrent step. The retained receipts do not
+  timestamp memory samples. New runs record each sample's start and end relative
+  to the prompt step, alongside the page-text timeline. The browser estimate
+  sums footprint readings from the browser and its direct children in sequence.
 - The pages were read much less often than twice a second while generating:
   gaps between readings ran from 2 s to 15 s. The overlap is established; its
   exact start and end are not.
 - Reply times (`msToReply`) are recorded but are not a comparison: the arms
   started with different swap in use, and free memory fell to 4 to 8 percent
   in every arm.
-- Site A's replies, session and concurrent, are identical across the arms.
-  Site B replied every time; its replies are not deterministic. No GPU errors,
-  refused writes or private copies. 260 buffers (2,277 MiB) joined.
+- Site A's first answer matches in full across all three arms. The captured
+  prefixes of its three later answers and concurrent story also match. The
+  old runner clipped each capture at 400 characters. Site B produced text
+  in every arm, with different answers. Its old six-second quiet check could
+  finish during a pause. New runs retain the full turns and wait for the
+  site's Send button to become available again after streaming.
+  No GPU errors, refused writes or private copies were recorded. 260 buffers
+  (2,277 MiB) joined.
 - An earlier attempt at this run ended when the host logged out under memory
   pressure from other jobs. Nothing from it is recorded here.
 - The receipt is rewritten after each arm (`armsPlanned`, `complete`), so an

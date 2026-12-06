@@ -104,7 +104,7 @@
     <div class="panel">
       <h1>Unmodified WebGPU Wave Field</h1>
       <div class="sub">
-        128x128 r32uint cyclic wave texture created with TEXTURE_BINDING | STORAGE_BINDING only.
+        <span id="textureSize"></span> r32uint cyclic wave texture created with TEXTURE_BINDING | STORAGE_BINDING only.
         Zero page Fawn calls. Zero preload recorder.
       </div>
       <div id="phaseBox" class="phase">Booting WebGPU...</div>
@@ -115,12 +115,13 @@
   <script type="module">
     // 100% standard W3C WebGPU page.
     // Zero Fawn APIs, zero preload recorder, zero COPY_SRC/COPY_DST flags on the live texture.
-    const WIDTH = 64;
-    const HEIGHT = 64;
+    const canvas = document.getElementById('simCanvas');
+    const WIDTH = canvas.width;
+    const HEIGHT = canvas.height;
     const PIXELS = WIDTH * HEIGHT;
     const STATES = 16;
 
-    const canvas = document.getElementById('simCanvas');
+    document.getElementById('textureSize').textContent = `${WIDTH}×${HEIGHT}`;
     const ctx = canvas.getContext('2d');
     const imgData = ctx.createImageData(WIDTH, HEIGHT);
     const phaseBox = document.getElementById('phaseBox');
