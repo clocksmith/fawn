@@ -1,4 +1,6 @@
 // Supported shape: single-mip, single-layer RGBA8Unorm 2D uploads and readbacks.
+import { convertSamplerDescriptor, validateSamplerDescriptor } from './sampler-descriptor.js';
+
 const SRC = 1, DST = 2, BINDING = 4, RENDER_ATTACHMENT = 16;
 function requireValue(ok, message) {
   if (!ok) throw Object.assign(new Error(message), { code: 'DOE_JS_VALIDATION' });
@@ -50,14 +52,15 @@ export function createTextureSurface(core, errors, assertOpen) {
     return texture;
   }
   function createSampler(desc = {}) {
+    const descriptor = convertSamplerDescriptor(desc);
+    const sampler = { label: descriptor.label };
+    if (errors.isLost()) return sampler;
     assertOpen();
-    const sampler = { label: String(desc.label ?? '') };
-    try {
-      validateDefaults(desc, { addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge', addressModeW: 'clamp-to-edge',
-        magFilter: 'nearest', minFilter: 'nearest', mipmapFilter: 'nearest', lodMinClamp: 0, lodMaxClamp: 32, maxAnisotropy: 1 });
-      requireValue(desc.compare === undefined, 'Comparison samplers are unsupported');
-      core.createSampler();
-    } catch (error) { errors.capture(error); }
+    const invalid = validateSamplerDescriptor(descriptor);
+    if (invalid) errors.validation(invalid);
+    else {
+      try { core.createSampler(descriptor); } catch (error) { errors.capture(error); }
+    }
     return sampler;
   }
 

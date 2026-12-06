@@ -12,7 +12,7 @@ function makeDevice(supportsRenderPass = false) {
     write: (buffer, offset, bytes) => buffer.set(bytes, offset),
     read: (buffer, offset, size) => buffer.slice(offset, offset + size),
     createTexture: () => own({ views: 0 }), createView(texture) { return ++texture.views; },
-    releaseTexture: release, createSampler: () => own({}), releaseSampler: release,
+    releaseTexture: release, createSampler: descriptor => own({ descriptor }), releaseSampler: release,
     submitCommands(commands) {
       return new Promise(resolve => submissions.push({ commands, resolve }));
     },
@@ -149,5 +149,25 @@ test('recorded color is snapshotted and an in-flight attachment survives public 
   resolve();
   await device.queue.onSubmittedWorkDone();
   assert.equal(live.size,0);
+  device.destroy();
+});
+
+test('sampler descriptors reach the driver after WebIDL conversion and device validation', async () => {
+  const { device, live } = makeDevice();
+  const descriptor = { label: 'shadow', addressModeU: 'repeat', addressModeW: 'mirror-repeat',
+    minFilter: 'linear', magFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: 6.5,
+    compare: 'greater-equal', lodMaxClamp: 4.03 };
+  const sampler = device.createSampler(descriptor);
+  descriptor.lodMaxClamp = 0;
+  assert.equal(sampler.label, 'shadow');
+  assert.deepEqual([...live][0].descriptor, { ...descriptor, addressModeV: 'clamp-to-edge', lodMinClamp: 0,
+    lodMaxClamp: Math.fround(4.03), maxAnisotropy: 6 });
+  for (const invalid of [{ addressModeU: 'toString' }, { compare: null }, { magFilter: Symbol('x') },
+    { lodMaxClamp: 1e100 }, { maxAnisotropy: 4n }]) {
+    assert.throws(() => device.createSampler(invalid), TypeError);
+  }
+  await rejected(device, () => device.createSampler({ maxAnisotropy: -1 }));
+  await rejected(device, () => device.createSampler({ lodMinClamp: 5, lodMaxClamp: 4 }));
+  assert.equal(live.size, 1);
   device.destroy();
 });

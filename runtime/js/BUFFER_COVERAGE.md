@@ -166,8 +166,9 @@ glslang and its execution API is Vulkan.
 ## RGBA8 texture transfers
 
 Bun/Metal and Bun, Deno or Node/Vulkan expose single-mip, single-layer `rgba8unorm`
-2D textures up to 4096 × 4096, same-format views and nearest clamp-to-edge
-samplers. The implemented operations are `createTexture`, `createView`,
+2D textures up to 4096 × 4096 and same-format views. Both backends create
+samplers with address modes, minification, magnification and mipmap filters,
+LOD clamps, comparisons and implementation-clamped anisotropy. The implemented operations are `createTexture`, `createView`,
 `createSampler`, `queue.writeTexture`, `copyBufferToTexture` and
 `copyTextureToBuffer`. Texture usage accepts copy source (1), copy destination
 (2) and texture binding (4). Node, Bun and Deno Vulkan also accept render attachment
