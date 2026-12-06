@@ -99,6 +99,26 @@ try {
   device.pushErrorScope('validation');
   device.createRenderPipeline({ ...descriptor, vertex: { module: shader, buffers: [] } });
   assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+  if (process.argv.includes('--expect-no-indexed-indirect')) {
+    const target = device.createTexture({ size: [4, 4], format: 'rgba8unorm', usage: 16 });
+    const args = device.createBuffer({ size: 20, usage: 256 });
+    const indices = device.createBuffer({ size: 6, usage: 16 });
+    const positions = device.createBuffer({ size: 24, usage: 32 });
+    const recording = device.createCommandEncoder();
+    const pass = recording.beginRenderPass({ colorAttachments: [{ view: target.createView(), loadOp: 'clear', storeOp: 'store' }] });
+    pass.setPipeline(pipeline);
+    pass.setVertexBuffer(0, positions);
+    pass.setIndexBuffer(indices, 'uint16');
+    pass.drawIndexedIndirect(args, 0);
+    pass.end();
+    device.pushErrorScope('validation');
+    recording.finish();
+    assert.match((await device.popErrorScope())?.message ?? '', /unsupported by the selected transport/);
+    args.destroy();
+    indices.destroy();
+    positions.destroy();
+    target.destroy();
+  }
   const invalidTexture = device.createTexture({ size: [4, 4], format: 'rgba8unorm', usage: 16 });
   const invalid = device.createCommandEncoder();
   const badPass = invalid.beginRenderPass({ colorAttachments: [{ view: invalidTexture.createView(),

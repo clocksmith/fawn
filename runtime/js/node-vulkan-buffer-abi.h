@@ -64,7 +64,8 @@ napi_value adapter_operation(Call &c, Op op) {
         auto gpu = GPU;
         return c.number(doe_vk_memory_types(gpu, c.words(1, VK_MAX_MEMORY_TYPES)));
     }
-    case device: {
+    case device:
+    case device_robust: {
         require(!c.context.device, "device already exists");
         auto gpu = GPU;
         uint32_t family = c.word(1), n = 0;
@@ -74,11 +75,15 @@ napi_value adapter_operation(Call &c, Op op) {
         doe_vk_queue_families(gpu, &n, families.data());
         require(families[family].queueCount && (families[family].queueFlags & VK_QUEUE_COMPUTE_BIT),
                 "requires a compute queue");
-        auto v = MAKE(VkDevice, 2, Device, c.big(0), doe_vk_device(gpu, family, out));
+        const bool robust = op == device_robust;
+        const uint32_t available = doe_vk_features(gpu);
+        require(!robust || (available & DOE_FEATURE_ROBUST2), "robustBufferAccess2 is unavailable");
+        auto create = robust ? doe_vk_device_robust : doe_vk_device;
+        auto v = MAKE(VkDevice, 2, Device, c.big(0), create(gpu, family, out));
         if (Id d = *c.ids(2, 1)) {
             c.context.device = d;
             c.context.queueFlags = families[family].queueFlags;
-            c.context.features = doe_vk_features(gpu);
+            c.context.features = robust ? available : (available & ~DOE_FEATURE_ROBUST2);
             c.get(d, Device).size = family;
         }
         return v;

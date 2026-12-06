@@ -3,6 +3,7 @@
  * records transfers, sequences submission and owns allocations. */
 #include "vulkan-abi.h"
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 _Static_assert(sizeof(void *) == 8 && sizeof(VkBuffer) == 8, "64-bit Vulkan ABI required");
@@ -80,25 +81,59 @@ static VkPhysicalDeviceFeatures doe_vk_supported(VkPhysicalDevice gpu) {
     want.shaderStorageImageExtendedFormats = have.shaderStorageImageExtendedFormats;
     return want;
 }
+static VkBool32 doe_vk_robust_indexing(VkPhysicalDevice gpu) {
+    VkPhysicalDeviceRobustness2FeaturesEXT robust = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT };
+    VkPhysicalDeviceFeatures2 features = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &robust };
+    vkGetPhysicalDeviceFeatures2(gpu, &features);
+    if (!robust.robustBufferAccess2) return VK_FALSE;
+    uint32_t count = 0;
+    if (vkEnumerateDeviceExtensionProperties(gpu, NULL, &count, NULL) != VK_SUCCESS || !count) return VK_FALSE;
+    VkExtensionProperties *extensions = calloc(count, sizeof(*extensions));
+    if (!extensions) return VK_FALSE;
+    VkBool32 available = VK_FALSE;
+    if (vkEnumerateDeviceExtensionProperties(gpu, NULL, &count, extensions) == VK_SUCCESS) {
+        for (uint32_t i = 0; i < count; ++i) {
+            if (strcmp(extensions[i].extensionName, VK_EXT_ROBUSTNESS_2_EXTENSION_NAME) == 0) {
+                available = VK_TRUE;
+                break;
+            }
+        }
+    }
+    free(extensions);
+    return available;
+}
+
 /* Bit i reports the i-th optional feature enabled by doe_vk_supported, in declaration order. */
 uint32_t doe_vk_features(VkPhysicalDevice gpu) {
     const VkPhysicalDeviceFeatures f = doe_vk_supported(gpu);
     const VkBool32 bits[] = {f.robustBufferAccess, f.independentBlend, f.imageCubeArray, f.sampleRateShading,
         f.depthClamp, f.depthBiasClamp, f.fullDrawIndexUint32, f.drawIndirectFirstInstance, f.samplerAnisotropy,
-        f.fragmentStoresAndAtomics, f.vertexPipelineStoresAndAtomics, f.shaderStorageImageExtendedFormats};
+        f.fragmentStoresAndAtomics, f.vertexPipelineStoresAndAtomics, f.shaderStorageImageExtendedFormats,
+        doe_vk_robust_indexing(gpu)};
     uint32_t mask = 0;
     for (uint32_t i = 0; i < sizeof bits / sizeof bits[0]; i++) mask |= bits[i] ? 1u << i : 0;
     return mask;
 }
 
-VkResult doe_vk_device(VkPhysicalDevice gpu, uint32_t family, VkDevice *out) {
+static VkResult create_device(VkPhysicalDevice gpu, uint32_t family, VkBool32 robust_index, VkDevice *out) {
     const float priority = 1.0f;
     const VkPhysicalDeviceFeatures features = doe_vk_supported(gpu);
     const VkDeviceQueueCreateInfo queue = { .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
         .queueFamilyIndex = family, .queueCount = 1, .pQueuePriorities = &priority };
+    const char *extension = VK_EXT_ROBUSTNESS_2_EXTENSION_NAME;
+    const VkPhysicalDeviceRobustness2FeaturesEXT robust = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT,
+        .robustBufferAccess2 = VK_TRUE };
     const VkDeviceCreateInfo info = { .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
+        .pNext = robust_index ? &robust : NULL, .enabledExtensionCount = robust_index ? 1 : 0,
+        .ppEnabledExtensionNames = robust_index ? &extension : NULL,
         .queueCreateInfoCount = 1, .pQueueCreateInfos = &queue, .pEnabledFeatures = &features };
     return vkCreateDevice(gpu, &info, NULL, out);
+}
+VkResult doe_vk_device(VkPhysicalDevice gpu, uint32_t family, VkDevice *out) {
+    return create_device(gpu, family, VK_FALSE, out);
+}
+VkResult doe_vk_device_robust(VkPhysicalDevice gpu, uint32_t family, VkDevice *out) {
+    return create_device(gpu, family, VK_TRUE, out);
 }
 void doe_vk_destroy_device(VkDevice device) { vkDestroyDevice(device, NULL); }
 void doe_vk_queue(VkDevice device, uint32_t family, VkQueue *out) { vkGetDeviceQueue(device, family, 0, out); }

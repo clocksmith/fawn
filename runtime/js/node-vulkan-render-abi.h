@@ -265,17 +265,21 @@ napi_value render_operation(Call &c, Op op) {
         doe_vk_draw_indexed(cmd, count, c.word(2), first, c.sword(4), c.word(5));
         break;
     }
-    case draw_indirect: {
-        require_draw_state(c, record, false);
+    case draw_indirect:
+    case draw_indexed_indirect_robust: {
+        const bool indexed = op == draw_indexed_indirect_robust;
+        require_draw_state(c, record, indexed);
         const Id buffer = c.big(1);
         const uint64_t offset = c.big(2);
         const auto &b = c.get(buffer, Buffer);
-        require(c.word(3) == 0 && (c.context.features & DOE_FEATURE_FIRST_INSTANCE) && b.linked &&
+        require(indexed ? (c.context.features & DOE_FEATURE_ROBUST2) != 0 : c.word(3) == 0,
+                "raw indexed indirect draws require robustBufferAccess2");
+        require((c.context.features & DOE_FEATURE_FIRST_INSTANCE) && b.linked &&
                     (b.usage & VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT) && offset % 4 == 0 && offset <= b.size &&
-                    16 <= b.size - offset,
+                    (indexed ? 20u : 16u) <= b.size - offset,
                 "invalid indirect draw");
         record.refs.push_back(buffer);
-        doe_vk_draw_indirect(cmd, c.native<VkBuffer>(buffer, Buffer), offset, 0);
+        doe_vk_draw_indirect(cmd, c.native<VkBuffer>(buffer, Buffer), offset, indexed ? 1 : 0);
         break;
     }
     case viewport: {
