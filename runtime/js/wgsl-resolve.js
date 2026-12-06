@@ -47,7 +47,11 @@ function resolveModule(source, selection) {
     const structure = structures.get(b.structure);
     if (b.structure !== null && !structure) fail(b, 'unknown storage structure');
     if (structure?.fields) unsupported(b, 'fixed-size storage structures are unsupported');
-    resources.set(b.name, { ...b, type: structure?.type ?? b.type, member: structure?.member,
+    const shape = vectorTypes.get(b.valueType);
+    const element = shape?.element ?? b.valueType;
+    if (b.valueType && !scalars.has(element)) fail(b, 'storage requires a host-shareable numeric type');
+    resources.set(b.name, { ...b, type: element ?? structure?.type ?? b.type, member: structure?.member,
+      elementCount: b.valueType ? shape?.width ?? 1 : undefined,
       countExpression: structure?.countExpression ?? b.countExpression });
   }
 
@@ -225,6 +229,10 @@ function resolveModule(source, selection) {
       used.add(ref.binding);
       return ref.binding;
     }
+    function storageLane(binding, lane, node) {
+      return { kind: 'index', binding, type: binding.type, pos: node.pos,
+        index: literal(node, 'u32', BigInt(lane)) };
+    }
     function vector(node, type, args) {
       const { width, element } = vectorTypes.get(type);
       if (!args.length) args = [literal(node, element,
@@ -268,6 +276,14 @@ function resolveModule(source, selection) {
           return parseLiteral(node);
         case 'ref': {
           const ref = lookup(node.name);
+          if (ref?.kind === 'storage' && ref.binding.valueType) {
+            const { binding } = ref;
+            used.add(binding);
+            if (binding.elementCount === 1) return storageLane(binding, 0, node);
+            // Vectors are contiguous little-endian scalar lanes in a storage buffer.
+            const values = Array.from({ length: binding.elementCount }, (_, i) => storageLane(binding, i, node));
+            return { kind: 'vector', type: binding.valueType, values, storageBinding: binding, pos: node.pos };
+          }
           if (!ref || ref.kind === 'storage') fail(node, `unknown scalar or vector '${node.name}'`);
           return { ...ref, pos: node.pos };
         }
@@ -288,6 +304,8 @@ function resolveModule(source, selection) {
           if (!alphabet) fail(node, 'invalid vector swizzle');
           const indices = [...node.member].map(c => alphabet.indexOf(c));
           if (indices.some(i => i >= type.width)) fail(node, 'swizzle exceeds vector width');
+          if (node.base.kind === 'ref' && indices.length === 1 && base.storageBinding)
+            return storageLane(base.storageBinding, indices[0], node);
           const resultType = indices.length === 1 ? type.element : vectorType(indices.length, type.element);
           if (base.constantComponents) {
             const values = indices.map(i => base.constantComponents[i]);
@@ -297,6 +315,7 @@ function resolveModule(source, selection) {
         }
         case 'index': {
           const binding = storage(node.base);
+          if (binding.valueType && !vectorTypes.has(binding.valueType)) fail(node, 'cannot subscript a scalar');
           let index = sub(node.index);
           if (abstract(index.type)) index = convert(index, 'i32');
           if (!['u32', 'i32'].includes(index.type))
@@ -447,7 +466,17 @@ function resolveModule(source, selection) {
           scope.set(node.name, variable);
           return { kind: 'declare', variable, value };
         }
+        if (!['ref', 'field', 'index'].includes(node.target.kind)) fail(node, 'invalid assignment target');
         const target = expr(node.target);
+        if (target.storageBinding) {
+          if (target.storageBinding.access !== 'read_write') fail(node, 'assignment requires writable storage');
+          // Save all components before writing any; the RHS may read the same binding.
+          const variable = { kind: 'local', id: nextLocal++, type: target.type, mutable: false };
+          const value = convert(expr(node.value), target.type);
+          return [{ kind: 'declare', variable, value }, ...target.values.map((lane, i) => ({
+            kind: 'assign', target: lane, value: { kind: 'field', base: variable, indices: [i], type: lane.type },
+          }))];
+        }
         if (
           target.kind === 'index'
             ? target.binding.access !== 'read_write'
@@ -458,7 +487,7 @@ function resolveModule(source, selection) {
         return { kind: 'assign', target, value: convert(expr(node.value), target.type) };
       });
       if (nested) scopes.pop();
-      return result;
+      return result.flat();
     }
     if (entry === moduleScope) {
       for (const decl of globals.values()) globalValue(decl);

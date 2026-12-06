@@ -351,14 +351,17 @@ export function parseWGSL(source) {
       need('>');
       const id = declarationName();
       need(':');
-      const structure = token().text === 'array' ? null : name();
-      const array = structure === null ? storageArray() : {};
+      const array = token().text === 'array' ? storageArray() : null;
+      const spelling = array ? null : type(true);
+      const valueType = typeNames.has(spelling) ? spelling : null;
+      const structure = valueType ? null : spelling;
       need(';');
       bindings.push({
         name: id,
         group: attrs.get('group')[0],
         binding: attrs.get('binding')[0],
         ...array,
+        valueType,
         structure,
         access,
         pos,
