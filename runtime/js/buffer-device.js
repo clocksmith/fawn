@@ -57,6 +57,14 @@ function checkRange(offset, size, limit) {
   }
 }
 
+function commandBufferLabel(descriptor) {
+  if (descriptor != null && (typeof descriptor !== 'object' || Array.isArray(descriptor))) {
+    throw new TypeError('Invalid command buffer descriptor');
+  }
+  const value = descriptor?.label;
+  return value === undefined ? '' : `${value}`.toWellFormed();
+}
+
 function sourceView(data, offset, size) {
   const view = ArrayBuffer.isView(data);
   if (!view && !(data instanceof ArrayBuffer) && !(data instanceof SharedArrayBuffer)) {
@@ -280,12 +288,10 @@ export function createBufferDevice(driver, createComputeSurface) {
         clearBuffer() {},
         copyBufferToBuffer() {},
         finish(finishDescriptor) {
-          if (finishDescriptor !== undefined && finishDescriptor !== null && (typeof finishDescriptor !== 'object' || Array.isArray(finishDescriptor))) {
-            throw new TypeError('Invalid command buffer descriptor');
-          }
-          if (finished) return Object.freeze({});
+          const label = commandBufferLabel(finishDescriptor);
+          if (finished) return { label };
           finished = true;
-          const recording = Object.freeze({});
+          const recording = { label };
           recordedBuffers.set(recording, { uses: new Set(), invalid: 'Device has been destroyed' });
           return recording;
         },
@@ -358,22 +364,20 @@ export function createBufferDevice(driver, createComputeSurface) {
         });
       },
       finish(descriptor) {
-        if (descriptor !== undefined && descriptor !== null && (typeof descriptor !== 'object' || Array.isArray(descriptor))) {
-          throw new TypeError('Invalid command buffer descriptor');
-        }
+        const label = commandBufferLabel(descriptor);
         if (isClosedOrLost()) {
-          if (finished) return Object.freeze({});
+          if (finished) return { label };
           finished = true;
-          const recording = Object.freeze({});
+          const recording = { label };
           recordedBuffers.set(recording, { uses, invalid: 'Device has been destroyed' });
           return recording;
         }
         try { assertRecording(); debug.finish(); }
         catch (error) { invalidateEncoder(error); }
-        if (finished) return Object.freeze({});
+        if (finished) return { label };
         if (invalid) errors.validation(invalid);
         passOpen = false;
-        const recording = encoder.finish(descriptor);
+        const recording = encoder.finish(label);
         finished = true;
         recordedBuffers.set(recording, { uses, invalid });
         return recording;
