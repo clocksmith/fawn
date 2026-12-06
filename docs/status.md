@@ -1,7 +1,7 @@
 # Doe status
 
 This page routes current state. Artifacts own counts, timings, hashes, and
-verdicts. Historical narrative lives under [`status/archive/`](status/archive/).
+verdicts. Each topical status page links to its history in Git.
 
 | Area | Live status | Ground truth |
 | --- | --- | --- |
@@ -22,5 +22,4 @@ verdicts. Historical narrative lives under [`status/archive/`](status/archive/).
 | Optional Chromium runtime integration | [`browser-lane.md`](browser-lane.md) | browser milestone manifest and artifacts |
 | Hosted demonstrations (artwork and benchmark pages) | [`status/fawn-start.md`](status/fawn-start.md) | [cycle GPU](../browser/chromium/resources/fawn-cycle-gpu.js), [publication receipt](../reports/releases/fawn/20261013-publication.json) and user visual review |
 
-Do not add dated progress entries here. Update the owning artifact or live
-boundary, and preserve resolved narrative in an archive shard.
+Do not add dated progress entries here. Follow the [status policy](status/README.md) when updating an artifact or live boundary.
