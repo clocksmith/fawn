@@ -401,6 +401,34 @@ int main(void)
     assert(s.last_map_status == WGPUMapAsyncStatus_Success);
     wgpuBufferUnmap(read_buf);
 
+    /* Cross an RPC frame boundary, including bytes outside both written ranges. */
+    size_t mapped_size = 256 * 1024 + 32;
+    WGPUBufferDescriptor mapped_desc = {
+        .usage = WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst, .size = mapped_size, .mappedAtCreation = WGPU_TRUE,
+    };
+    WGPUBuffer large = wgpuDeviceCreateBuffer(s.device, &mapped_desc);
+    uint32_t *first_range = wgpuBufferGetMappedRange(large, 0, 16);
+    assert(first_range && (uintptr_t)first_range % 16 == 0);
+    first_range[3] = 0x12345678;
+    assert(!wgpuBufferGetConstMappedRange(large, 8, 8));
+    uint32_t last_word = 0x92834013;
+    assert(wgpuBufferWriteMappedRange(large, mapped_size - 8, &last_word, 4) == WGPUStatus_Success);
+    assert(wgpuBufferWriteMappedRange(large, 0, &last_word, 4) == WGPUStatus_Error);
+    wgpuBufferUnmap(large);
+    wait_one(instance, wgpuBufferMapAsync(large, WGPUMapMode_Read, 0, WGPU_WHOLE_MAP_SIZE, map_cb));
+    const uint32_t *all = wgpuBufferGetConstMappedRange(large, 0, WGPU_WHOLE_MAP_SIZE);
+    const uint32_t *overlap = wgpuBufferGetConstMappedRange(large, 8, 8);
+    assert(all && overlap && overlap[1] == 0x12345678);
+    uint32_t end_words[2];
+    assert(wgpuBufferReadMappedRange(large, mapped_size - 8, end_words, sizeof(end_words)) == WGPUStatus_Success);
+    assert(end_words[0] == last_word && end_words[1] == 0);
+    assert(wgpuBufferWriteMappedRange(large, 16, &last_word, 4) == WGPUStatus_Error);
+    assert(wgpuBufferReadMappedRange(large, 0, end_words, WGPU_WHOLE_MAP_SIZE) == WGPUStatus_Error);
+    for (size_t i = 0; i < mapped_size / 4; ++i)
+        assert(all[i] == (i == 3 ? 0x12345678 : i == mapped_size / 4 - 2 ? last_word : 0));
+    wgpuBufferUnmap(large);
+    wgpuBufferRelease(large);
+
     /* Error scope captures resubmitting an already-consumed command buffer. */
     wgpuDevicePushErrorScope(s.device, WGPUErrorFilter_Validation);
     wgpuQueueSubmit(queue, 1, &cmd);
