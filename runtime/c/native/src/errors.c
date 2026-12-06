@@ -4,6 +4,32 @@
 #include <string.h>
 #include <stdlib.h>
 
+static void report_error(native_device *device, WGPUErrorType type, WGPUStringView message)
+{
+    if (!device) return;
+    native_device_retain(device);
+    native_lock(device);
+    bool lost = native_backend_status(&device->backend) == NATIVE_DEVICE_LOST;
+    const bool destroyed = device->destroyed;
+    native_unlock(device);
+    if (lost) native_loss_complete(device->loss, WGPUDeviceLostReason_Unknown, "native device lost");
+    /* WebGPU generates no errors once a device is lost or destroyed: its loss
+     * callback is the one report, and later operations fail silently. */
+    if (lost || destroyed) {
+        native_device_release(device);
+        return;
+    }
+    doe_error_scope_result result = doe_error_scope_deliver(device->errors,
+        (uint32_t)type, (const unsigned char *)message.data, message.length);
+    if (result.status != DOE_ERROR_SCOPE_OK) abort();
+    native_device_release(device);
+}
+
+void native_error(native_device *device, WGPUErrorType type, const char *message)
+{
+    report_error(device, type, native_string(message));
+}
+
 void wgpuDevicePushErrorScope(WGPUDevice handle, WGPUErrorFilter filter)
 {
     native_device *device = (native_device *)handle;
@@ -52,7 +78,12 @@ WGPUFuture wgpuDevicePopErrorScope(WGPUDevice handle, WGPUPopErrorScopeCallbackI
     doe_callback_status admitted;
     WGPUFuture future = native_callback_admit(device->instance, callback.mode, &delivery,
         sizeof(delivery), _Alignof(error_delivery), copy_error, deliver_error, &admitted);
-    if (!future.id) native_callback_refused(device, admitted);
+    if (!future.id) {
+        if (delivery.type != WGPUErrorType_NoError)
+            report_error(device, delivery.type, (WGPUStringView){delivery.message, delivery.length});
+        else
+            native_callback_refused(device, admitted);
+    }
     native_device_release(device);
     return future;
 }
