@@ -33,7 +33,7 @@ remain browser-owned.
 
 ## Source of truth
 
-- Acceptance: [`plan.md`](acceptance.md)
+- [Chromium acceptance criteria](acceptance.md)
 - Milestones: [`bench/workflows/browser-milestones.json`](bench/workflows/browser-milestones.json)
 - Contracts: [`contracts/`](contracts/)
 - Live status:

@@ -5,8 +5,7 @@ and milestone state live elsewhere.
 
 ## Sources of truth
 
-- Tasks: [`../../browser/chromium/acceptance.md`](../../browser/chromium/acceptance.md)
-- Acceptance: [`plan.md`](acceptance.md)
+- [Chromium acceptance criteria](acceptance.md)
 - Milestones: [`bench/workflows/browser-milestones.json`](bench/workflows/browser-milestones.json)
 - Integration boundary: [`README.md`](README.md)
 
@@ -38,7 +37,7 @@ the generated build receipt, not this document.
 
 ## Doe integration checks
 
-Before interpreting browser output:
+Run these checks from the Fawn repository root:
 
 ```bash
 python3 browser/chromium/scripts/check-browser-milestones.py
@@ -46,7 +45,10 @@ python3 bench/tools/check_chromium_source_checkout.py \
   --source-root browser/chromium/src --root . --json
 ```
 
-Use `scripts/run-smoke.sh` and `scripts/run-bench.sh` for execution. Forced Doe
+The [C staging guide](../../runtime/c/README.md) builds the native libraries.
+Set `DOE_C_STAGE` to that stage directory if you used a custom destination.
+From the repository root, run `browser/chromium/scripts/run-smoke.sh --mode both --strict`
+for the smoke check. `browser/chromium/scripts/run-bench.sh --help` lists the benchmark options. Forced Doe
 must prove selected-runtime identity and fail closed when the runtime cannot be
 loaded. Launch arguments alone are not runtime evidence.
 
