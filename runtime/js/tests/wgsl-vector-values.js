@@ -26,3 +26,15 @@ export function vectorValuesCase() {
   return { code: vectorValues, input, expected: Uint32Array.from(output),
     dispatch: [Math.ceil(input.length / 4)] };
 }
+
+export const storageValues = `
+  @group(0) @binding(0) var<storage> src: vec3<i32>;
+  @group(0) @binding(1) var<storage, read_write> dst: vec3i;
+  @group(0) @binding(2) var<storage, read_write> index: u32;
+  @compute @workgroup_size(1) fn main() {
+    dst = src;
+    dst = dst.zyx;
+    dst[index] = -dst.y;
+    dst.z = -5;
+    index = u32(dst.x);
+  }`;

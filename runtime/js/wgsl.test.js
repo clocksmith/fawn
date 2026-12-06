@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { compileWGSL, validateWGSL, WGSLError } from './wgsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
 import { resolveWGSL } from './wgsl-resolve.js';
-import { vectorValues } from './tests/wgsl-vector-values.js';
+import { storageValues, vectorValues } from './tests/wgsl-vector-values.js';
 import { bitwise } from './tests/wgsl-bitwise.js';
 import { integerDivision } from './tests/wgsl-integer-division.js';
 import { workgroupInputs } from './tests/wgsl-workgroup-inputs.js';
@@ -83,6 +83,7 @@ const fixtures = [
   [bitwise, 'main'],
   [vectorValues, 'main'],
   [scale, 'main'],
+  [storageValues, 'main'],
   [indexed, 'main'],
   [signed, 'first'],
   [signed, 'main'],
