@@ -8,6 +8,14 @@ static uint32_t maximum(uint32_t a, uint32_t b)
     return a > b ? a : b;
 }
 
+static bool format_supports_usage(WGPUTextureFormat format, WGPUTextureUsage usage, uint32_t features)
+{
+    if ((usage & WGPUTextureUsage_RenderAttachment) && !resource_format_depth(format) &&
+        !doe_resource_format_color_renderable(format, features)) return false;
+    bool read_write;
+    return !(usage & WGPUTextureUsage_StorageBinding) || doe_resource_format_storage(format, features, &read_write);
+}
+
 doe_resource_status doe_resource_texture_validate_with_features(const doe_resource_texture_desc *desc,
     const doe_resource_texture_limits *limits, uint32_t format_features)
 {
@@ -67,14 +75,10 @@ doe_resource_status doe_resource_texture_validate_with_features(const doe_resour
         return DOE_RESOURCE_USAGE;
     /* Render attachments need a renderable format; multisampling a format that
      * supports it (WebGPU plain color formats table). */
-    if ((desc->usage & WGPUTextureUsage_RenderAttachment) && !resource_format_depth(desc->format) &&
-        !doe_resource_format_color_renderable(desc->format, format_features)) return DOE_RESOURCE_USAGE;
+    if (!format_supports_usage(desc->format, desc->usage, format_features)) return DOE_RESOURCE_USAGE;
     if (desc->samples > 1 && !resource_format_multisample(desc->format)) return DOE_RESOURCE_LAYOUT;
     if (resource_format_depth(desc->format) && desc->dimension != WGPUTextureDimension_2D)
         return DOE_RESOURCE_LAYOUT;
-    bool read_write;
-    if ((desc->usage & WGPUTextureUsage_StorageBinding) && !doe_resource_format_storage(desc->format, format_features, &read_write))
-        return DOE_RESOURCE_USAGE;
     for (size_t i = 0; i < desc->view_format_count; i++)
         if (!resource_format_compatible(desc->format, desc->view_formats[i])) return DOE_RESOURCE_LAYOUT;
     return DOE_RESOURCE_OK;
@@ -172,7 +176,8 @@ doe_resource_status doe_resource_view_validate(const doe_resource_texture *textu
             if (tex->view_formats[i] == view.format) format_allowed = true;
     if (!format_allowed) return DOE_RESOURCE_LAYOUT;
     if (!view.usage) view.usage = tex->usage;
-    if (view.usage & ~tex->usage) return DOE_RESOURCE_USAGE;
+    if ((view.usage & ~tex->usage) ||
+        !format_supports_usage(view.format, view.usage, texture->base.config.format_features)) return DOE_RESOURCE_USAGE;
     if ((tex->usage & WGPUTextureUsage_TransientAttachment) && view.usage != tex->usage)
         return DOE_RESOURCE_USAGE;
     if (!view.dimension) {

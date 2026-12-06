@@ -80,6 +80,60 @@ static void test_layer_defaults(void)
     }
 }
 
+static void test_view_format_usage(void)
+{
+    const struct {
+        WGPUTextureFormat base, alternate;
+        uint32_t features;
+    } formats[] = {
+        {WGPUTextureFormat_RGBA8Unorm, WGPUTextureFormat_RGBA8UnormSrgb, 0},
+        {WGPUTextureFormat_BGRA8Unorm, WGPUTextureFormat_BGRA8UnormSrgb, DOE_RESOURCE_FORMAT_BGRA8_STORAGE}
+    };
+    for (size_t i = 0; i < sizeof(formats) / sizeof(*formats); ++i) {
+        fixture f = fresh();
+        doe_resource_config c = config(&f);
+        c.format_features = formats[i].features;
+        doe_resource_texture_desc desc = texture_desc();
+        desc.format = formats[i].base;
+        desc.usage |= WGPUTextureUsage_StorageBinding;
+        desc.view_formats = &formats[i].alternate;
+        desc.view_format_count = 1;
+        native_token texture_token = {0};
+        doe_resource_texture *texture = NULL;
+        doe_resource_texture_limits limits = texture_limits();
+        assert(doe_resource_texture_create(&c, &desc, &limits, native(&f, &texture_token), &texture) == DOE_RESOURCE_OK);
+        const struct {
+            WGPUTextureFormat format;
+            WGPUTextureUsage usage;
+            doe_resource_status expected;
+        } cases[] = {
+            {formats[i].alternate, 0, DOE_RESOURCE_USAGE},
+            {formats[i].alternate, WGPUTextureUsage_StorageBinding, DOE_RESOURCE_USAGE},
+            {formats[i].alternate, WGPUTextureUsage_TextureBinding, DOE_RESOURCE_OK},
+            {formats[i].base, 0, DOE_RESOURCE_OK},
+            {formats[i].base, WGPUTextureUsage_StorageBinding, DOE_RESOURCE_OK}
+        };
+        for (size_t j = 0; j < sizeof(cases) / sizeof(*cases); ++j) {
+            doe_resource_view_desc input = {.format = cases[j].format, .usage = cases[j].usage};
+            doe_resource_view_desc resolved = {.base_layer = 77};
+            assert(doe_resource_view_validate(texture, &input, &resolved) == cases[j].expected);
+            native_token token = {0};
+            doe_resource_view *view = NULL;
+            assert(doe_resource_view_create(texture, &input, native(&f, &token), &view) == cases[j].expected);
+            if (cases[j].expected == DOE_RESOURCE_OK) {
+                assert(resolved.usage == (cases[j].usage ? cases[j].usage : desc.usage));
+                doe_resource_view_release(view);
+                assert(token.releases == 1);
+            } else {
+                assert(resolved.base_layer == 77 && !view && !token.releases);
+            }
+        }
+        doe_resource_texture_release(texture);
+        assert(texture_token.releases == 1);
+        empty(&f);
+    }
+}
+
 static void test_aspect_formats(void)
 {
     const struct { WGPUTextureFormat format, depth; bool stencil; } formats[] = {
@@ -183,8 +237,9 @@ static void test_render_all_actual_aspects(void)
 int main(void)
 {
     test_layer_defaults();
+    test_view_format_usage();
     test_aspect_formats();
     test_render_all_actual_aspects();
-    puts("view defaults owner: 3 host suites passed; no new native view execution claimed");
+    puts("view defaults owner: 4 host suites passed; no new native view execution claimed");
     return 0;
 }
