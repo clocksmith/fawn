@@ -70,15 +70,19 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 const entries = {
   js: './bun-metal.js',
   c: '../../packages/doe-gpu/src/native.js',
+  'c-vulkan-software': '../../packages/doe-gpu/src/native.js',
   'vulkan-software': './provider.js',
   'vulkan-hardware': './provider.js',
+  'hlsl-vulkan-software': './tests/hlsl-vulkan.js',
   'd3d12-warp': './provider.js',
   'd3d12-hardware': './provider.js',
 };
-assert.ok(Object.hasOwn(entries, scope), 'select js, c, vulkan-software, vulkan-hardware, d3d12-warp or d3d12-hardware');
+assert.ok(Object.hasOwn(entries, scope), `select one of ${Object.keys(entries).join(', ')}`);
 const provider = await import(entries[scope]);
-if (scope === 'c') assert.ok(process.env.DOE_WEBGPU_LIB, 'select the C control library explicitly');
+const cControl = scope === 'c' || scope === 'c-vulkan-software';
+if (cControl) assert.ok(process.env.DOE_WEBGPU_LIB, 'select the C control library explicitly');
 let options;
+if (scope === 'c-vulkan-software') options = { adapterOptions: { backend: 'vulkan', forceFallbackAdapter: true } };
 if (scope.startsWith('vulkan-')) options = { backend: 'vulkan', adapterType: scope.slice('vulkan-'.length) };
 if (scope.startsWith('d3d12-')) {
   assert.ok(process.env.DOE_JS_DXC_DLL, 'select an absolute DXC DLL path');
@@ -86,10 +90,14 @@ if (scope.startsWith('d3d12-')) {
 }
 const device = await provider.requestRawDevice(options);
 try {
-  if (scope === 'c') assert.equal(provider.providerInfo().libraryFlavor, 'doe-c');
+  if (scope === 'c-vulkan-software') {
+    assert.equal(device.adapterInfo.backendType, 6);
+    assert.equal(device.adapterInfo.isFallbackAdapter, true);
+  }
+  if (cControl) assert.equal(provider.providerInfo().libraryFlavor, 'doe-c');
   const digests = [];
   for (const item of cases) digests.push(await exercise(device, item));
   await device.queue.onSubmittedWorkDone();
-  console.log(JSON.stringify({ provider: scope, backend: device.adapterInfo?.backend ?? 'requested-metal',
+  console.log(JSON.stringify({ provider: scope, backend: device.adapterInfo?.backend ?? (scope === 'c-vulkan-software' ? 'vulkan' : 'requested-metal'),
     adapter: device.adapterInfo, digests }));
 } finally { device.destroy(); }

@@ -126,6 +126,40 @@ kernels, the 256-byte copy check and the chained sparse-group dispatch on
 the same SwiftShader software adapter. Each executable loaded its own
 transport. Physical Vulkan and Electron require their own runs.
 
+## D3D12 compute
+
+In an x64 Windows developer shell, use the DXC headers and the matching x64
+`dxcompiler.dll` and `dxil.dll` from the same Microsoft DXC release. Build
+the shim in a scratch directory with `cl /std:c++17 /O2 /LD`, add the DXC
+include directory and link `d3d12.lib` and `dxgi.lib`. The Windows job pins the
+package and supplies the full build command. [Windows WARP gate](../../.github/workflows/doe-js-core.yml).
+
+From the repository root in PowerShell:
+
+```powershell
+$env:DOE_JS_D3D12_ABI = 'C:\path\to\doe_js_d3d12.dll'
+$env:DOE_JS_DXC_DLL = 'C:\path\to\x64\dxcompiler.dll'
+bun runtime/js/compute-parity.js d3d12-warp
+```
+
+The JS compiler emits HLSL with reflected register spaces. The DXC COM
+finalizer returns DXIL for a shader-model 6.0 compute PSO. Each test dispatches,
+copies to staging, waits on a D3D12 fence, and checks every returned byte
+against predetermined floating-point, unsigned or signed results. The
+`d3d12-hardware` option selects hardware explicitly.
+
+For an independent numerical check of the HLSL on a Node Vulkan host, use
+the Node-API bridge and software ICD from the previous section. Install
+glslang and SPIRV-Tools, set `DOE_JS_GLSLANG` if the executable has a
+different name from `glslangValidator`, and run:
+
+```sh
+node runtime/js/compute-parity.js hlsl-vulkan-software
+```
+
+This control uses the same kernels and expected bytes. Its finalizer is
+glslang and its execution API is Vulkan.
+
 ## RGBA8 texture transfers
 
 Bun/Metal and Bun, Deno or Node/Vulkan expose single-mip, single-layer `rgba8unorm`
@@ -133,8 +167,7 @@ Bun/Metal and Bun, Deno or Node/Vulkan expose single-mip, single-layer `rgba8uno
 samplers. The implemented operations are `createTexture`, `createView`,
 `createSampler`, `queue.writeTexture`, `copyBufferToTexture` and
 `copyTextureToBuffer`. Bindings for sampling, render targets, mip-chain
-generation and additional formats remain open. D3D12 currently exposes the
-buffer device. Texture usage accepts copy source (1), copy destination (2) and
+generation and additional formats remain open. D3D12 textures remain open. Texture usage accepts copy source (1), copy destination (2) and
 texture binding (4); a native view and sampler can be created, but sampling
 has no qualified pipeline yet.
 
