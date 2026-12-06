@@ -50,7 +50,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   dst[id.x] = ${item.formula};
 }`;
   const module = device.createShaderModule({ code });
-  const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'main' } });
+  const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, entryPoint: 'main' } });
   const src = device.createBuffer({ size: item.input.byteLength, usage: STORAGE | COPY_DST });
   const dst = device.createBuffer({ size: bytes, usage: STORAGE | COPY_SRC });
   const readback = device.createBuffer({ size: bytes, usage: READ | COPY_DST });
