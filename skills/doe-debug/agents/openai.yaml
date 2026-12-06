@@ -1,4 +1,0 @@
-interface:
-  display_name: "Doe Debug"
-  short_description: "Diagnose a named Doe failure"
-  default_prompt: "Use $doe-debug to reproduce and diagnose this failure in Doe; repair it only if requested."
