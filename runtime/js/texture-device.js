@@ -1,5 +1,6 @@
 // WebGPU color textures, views and queue/encoder transfers for the selected native backend.
 import { MAX_EXPERIMENT_BUFFER_BYTES } from './buffer-core.js';
+import { supportsColorTarget } from './render-device.js';
 import { convertSamplerDescriptor, validateSamplerDescriptor } from './sampler-descriptor.js';
 
 const SRC = 1, DST = 2, BINDING = 4, RENDER_ATTACHMENT = 16;
@@ -38,7 +39,7 @@ export function createTextureSurface(core, errors, assertOpen) {
           const viewUsage = desc.usage === undefined || desc.usage === 0 ? usage : desc.usage;
           requireValue(integer(viewUsage) && !(viewUsage & ~usage), 'Unsupported view usage');
           const handle = core.createView(textures.get(texture)?.handle, desc);
-          views.set(view, { handle, usage: viewUsage, width, height });
+          views.set(view, { handle, usage: viewUsage, format: desc.format ?? format, width, height });
         } catch (error) { errors.capture(error); }
         return view;
       },
@@ -57,7 +58,7 @@ export function createTextureSurface(core, errors, assertOpen) {
       requireValue(sampleCount === 1 && integer(mipLevelCount, 1 + Math.floor(Math.log2(largest))) &&
         mipLevelCount && (dimension !== '1d' || mipLevelCount === 1), 'Invalid mip or sample count');
       const supported = SRC | DST | BINDING |
-        (core.supportsRenderPass && format === 'rgba8unorm' && dimension === '2d' &&
+        (core.supportsRenderPass && supportsColorTarget(format) && dimension === '2d' &&
           depth === 1 && mipLevelCount === 1 ? RENDER_ATTACHMENT : 0);
       requireValue(integer(usage) && usage && !(usage & ~supported), 'Unsupported texture usage');
       requireValue(!descriptor.viewFormats?.some(value => value !== format), 'Alternate view formats are unsupported');
@@ -179,7 +180,7 @@ export function createTextureSurface(core, errors, assertOpen) {
     requireValue((view?.usage ?? texture?.usage) & RENDER_ATTACHMENT, 'Expected a render attachment from this device');
     if (view) return view;
     texture.defaultView ??= core.createView(texture.handle);
-    return { handle: texture.defaultView, width: texture.width, height: texture.height };
+    return { handle: texture.defaultView, format: texture.format, width: texture.width, height: texture.height };
   }
   return { createTexture, createSampler, encode, encodeTextureCopy, writeTexture, renderView };
 }

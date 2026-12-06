@@ -1,5 +1,9 @@
 import { createDebugGroups } from './debug-groups.js';
 
+export function supportsColorTarget(format) {
+  return format === 'rgba8unorm' || format === 'bgra8unorm' || format === 'rgba32float';
+}
+
 function clearColor(value) {
   if (value === undefined) return new Float32Array(4);
   if (value === null || typeof value !== 'object') throw new TypeError('Expected a GPUColor');
@@ -46,7 +50,7 @@ export function createRenderPass(descriptor, renderView, encoder, beginPass, end
       descriptor.timestampWrites !== undefined ||
       descriptor.occlusionQuerySet !== undefined
     ) {
-      throw new Error('Only one single-sample rgba8unorm color attachment is supported');
+      throw new Error('Expected one single-sampled color attachment');
     }
     if (color.loadOp === 'clear' && !color.clearValue.every(Number.isFinite)) {
       throw new Error('Clear color is outside the f32 range');

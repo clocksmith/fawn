@@ -8,6 +8,9 @@ const adapter = await gpu.requestAdapter({ forceFallbackAdapter: true });
 const device = await adapter.requestDevice();
 try {
   device.pushErrorScope('validation');
+  const formatArg = process.argv.find(arg => arg.startsWith('--format='));
+  const format = formatArg?.slice('--format='.length) ?? 'rgba8unorm';
+  assert.ok(['rgba8unorm', 'bgra8unorm', 'rgba32float'].includes(format));
   const interpolated = process.argv.includes('--interpolated');
   const indexedIndirect = process.argv.includes('--indexed-indirect');
   const shader = device.createShaderModule({ code: interpolated ? interpolatedGraphics : graphics });
@@ -15,7 +18,7 @@ try {
   const vertexLayout = { arrayStride: 8, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] };
   // Omitted entry points are selected by stage in this mixed module.
   const descriptor = { layout: 'auto', vertex: { module: shader, buffers: [vertexLayout] },
-    fragment: { module: shader, targets: [{ format: 'rgba8unorm' }] } };
+    fragment: { module: shader, targets: [{ format }] } };
   const pipeline = device.createRenderPipeline(descriptor);
   const indexed = await device.createRenderPipelineAsync({ ...descriptor, layout: device.createPipelineLayout({ bindGroupLayouts: [] }) });
   const vertices = Float32Array.of(-1, -1, 0, -1, -1, 1, 0, -1, 0, 1, -1, 1);
@@ -23,7 +26,7 @@ try {
   const indexBuffer = device.createBuffer({ size: 12, usage: 16 | 8 });
   device.queue.writeBuffer(vertexBuffer, 0, vertices);
   device.queue.writeBuffer(indexBuffer, 0, Uint16Array.of(0, 1, 2, 3, 4, 5));
-  const texture = device.createTexture({ size: [4, 4], format: 'rgba8unorm', usage: 16 | 1 });
+  const texture = device.createTexture({ size: [4, 4], format, usage: 16 | 1 });
   const output = device.createBuffer({ size: 1024, usage: 1 | 8 });
   device.queue.writeBuffer(output, 0, new Uint8Array(1024).fill(0x5a));
   const encoder = device.createCommandEncoder();
@@ -89,7 +92,12 @@ try {
       const covered = x < 2 || shifted;
       const red = interpolated ? x === 0 : y < 2;
       const rgb = !covered ? [0, 0, 255] : red ? [255, 0, 0] : [0, 255, 0];
-      expected.set([...rgb, 255], y * 256 + x * 4);
+      if (format === 'rgba32float') {
+        new Float32Array(expected.buffer, y * 256 + x * 16, 4).set([...rgb.map(n => n / 255), 1]);
+      } else {
+        const channels = format === 'bgra8unorm' ? [rgb[2], rgb[1], rgb[0]] : rgb;
+        expected.set([...channels, 255], y * 256 + x * 4);
+      }
     }
   }
   assert.deepEqual(new Uint8Array(output.getMappedRange()), expected);
@@ -100,7 +108,7 @@ try {
   device.createRenderPipeline({ ...descriptor, vertex: { module: shader, buffers: [] } });
   assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
   if (process.argv.includes('--expect-no-indexed-indirect')) {
-    const target = device.createTexture({ size: [4, 4], format: 'rgba8unorm', usage: 16 });
+    const target = device.createTexture({ size: [4, 4], format, usage: 16 });
     const args = device.createBuffer({ size: 20, usage: 256 });
     const indices = device.createBuffer({ size: 6, usage: 16 });
     const positions = device.createBuffer({ size: 24, usage: 32 });
@@ -119,7 +127,7 @@ try {
     positions.destroy();
     target.destroy();
   }
-  const invalidTexture = device.createTexture({ size: [4, 4], format: 'rgba8unorm', usage: 16 });
+  const invalidTexture = device.createTexture({ size: [4, 4], format, usage: 16 });
   const invalid = device.createCommandEncoder();
   const badPass = invalid.beginRenderPass({ colorAttachments: [{ view: invalidTexture.createView(),
     loadOp: 'clear', storeOp: 'store' }] });
@@ -133,9 +141,20 @@ try {
   device.queue.submit([invalidCommands]);
   assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
   invalidTexture.destroy();
+  const otherFormat = format === 'bgra8unorm' ? 'rgba8unorm' : 'bgra8unorm';
+  const otherTexture = device.createTexture({ size: [4, 4], format: otherFormat, usage: 16 });
+  const mismatched = device.createCommandEncoder();
+  const wrongPass = mismatched.beginRenderPass({ colorAttachments: [{ view: otherTexture.createView(),
+    loadOp: 'clear', storeOp: 'store' }] });
+  wrongPass.setPipeline(pipeline);
+  wrongPass.end();
+  device.pushErrorScope('validation');
+  mismatched.finish();
+  assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+  otherTexture.destroy();
   await assert.rejects(device.createRenderPipelineAsync({ ...descriptor,
     vertex: { ...descriptor.vertex, entryPoint: 'colors' } }), e => e.name === 'GPUPipelineError' && e.reason === 'validation');
-  console.log(JSON.stringify({ adapter: device.adapterInfo, interpolated, indexedIndirect,
+  console.log(JSON.stringify({ adapter: device.adapterInfo, format, interpolated, indexedIndirect,
     bytesVerified: expected.length, draws: ['draw', 'drawIndirect', indexedIndirect ? 'drawIndexedIndirect' : 'drawIndexed'] }));
 } finally {
   device.destroy();
