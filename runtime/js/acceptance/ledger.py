@@ -339,6 +339,56 @@ def tuples(evidence):
     } | set(evidence["nonExecutionContexts"])
 
 
+def release_sweep_rows(catalog, evidence):
+    by_query = {}
+    for source in evidence.get("releaseSweeps", []):
+        target = source["tuple"]
+        require(target in tuples(evidence), "unknown CTS sweep tuple")
+        raw = (HERE / source["file"]).read_bytes()
+        require(digest(raw) == source["sha256"], "CTS sweep receipt hash differs")
+        receipt = json.loads(raw)
+        identity = receipt["identity"]
+        platform = {"darwin": "macos", "win32": "windows"}.get(identity["platform"], identity["platform"])
+        inferred = f"{receipt['host']}/{platform}-{identity['arch']}/{receipt['backend']}-{receipt['adapterType']}"
+        require(inferred == target and identity["provider"] == "doe-js", "CTS sweep identity differs")
+        require(identity["adapter"]["adapterType"] == receipt["adapterType"], "CTS adapter type differs")
+        require(
+            bool(re.fullmatch(r"[a-f0-9]{64}", identity["abiSha256"])),
+            "missing CTS native ABI digest",
+        )
+        require(
+            receipt["ctsRevision"] == catalog["upstreamSources"]["cts-release"]["revision"],
+            "CTS sweep source revision differs",
+        )
+        require(
+            [row["query"] for row in receipt["suites"]] == catalog["domains"]["cts-release"],
+            "CTS sweep queries differ from the pinned suite file inventory",
+        )
+        for run in [receipt, *receipt.get("rechecks", [])]:
+            if run is not receipt:
+                timed_out = {row["query"] for row in receipt["suites"] if row["status"] == "timeout"}
+                queries = [row["query"] for row in run["suites"]]
+                require(set(queries) == timed_out and len(queries) == len(timed_out),
+                        "timeout recheck must cover each previously timed-out suite")
+            for row in run["suites"]:
+                status = row["status"]
+                if status in ("passed", "incomplete"):
+                    counts = [row[k] for k in ("passed", "warnings", "skips", "failures")]
+                    require(
+                        all(type(n) is int and n >= 0 for n in counts) and sum(counts),
+                        "invalid CTS counts",
+                    )
+                    clean = row["code"] == 0 and counts[0] == sum(counts)
+                    require(clean == (status == "passed"), "CTS suite status differs from counts")
+                else:
+                    require(
+                        status in ("timeout", "signal", "no-summary", "invalid-summary", "launch-error"),
+                        "unknown CTS suite status",
+                    )
+                by_query.setdefault(row["query"], []).append({"tuple": target, "timeoutMs": run["timeout"], **row})
+    return by_query
+
+
 def validate(catalog, evidence):
     require(catalog["format"] == 1, "unrecognized inventory format")
     require(
@@ -474,6 +524,7 @@ def main():
     updating = args.refresh or args.refresh_local
     catalog = generate(args.refresh) if updating else read_json(CATALOG)
     validate(catalog, evidence)
+    sweep_rows = release_sweep_rows(catalog, evidence)
     if args.compare:
         require(generate(args.compare) == catalog, "regenerated inventory differs")
     if args.tuple:
@@ -534,6 +585,10 @@ def main():
                                 if entry == key and (not args.tuple or args.tuple == t)
                             ],
                             "observations": proofs,
+                            **({"sweepResults": [
+                                result for result in sweep_rows.get(row, [])
+                                if not args.tuple or args.tuple == result["tuple"]
+                            ]} if domain == "cts-release" else {}),
                         }
                     )
                 )

@@ -1,0 +1,85 @@
+// A fresh process owns each upstream suite. Keep a bounded output tail even for very large suites.
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+const terminalCounts = [
+  ['passed', /Passed\s+w\/o warnings\s*=\s*(\d+)\s*\/\s*(\d+)/],
+  ['warnings', /Passed with warnings\s*=\s*(\d+)\s*\/\s*(\d+)/],
+  ['skips', /Skipped\s*=\s*(\d+)\s*\/\s*(\d+)/],
+  ['failures', /Failed\s*=\s*(\d+)\s*\/\s*(\d+)/],
+];
+
+export function identifySweepHost(host, adapterType) {
+  const provider = new URL('../provider.js', import.meta.url).href;
+  const script = `
+    import { requestRawDevice } from ${JSON.stringify(provider)};
+    const device = await requestRawDevice({ backend: 'vulkan', adapterType: ${JSON.stringify(adapterType)} });
+    try {
+      console.log(JSON.stringify({ provider: 'doe-js', platform: process.platform,
+        arch: process.arch, version: process.versions.bun ?? process.version, adapter: device.adapterInfo }));
+    } finally { device.destroy(); }
+  `;
+  const result = spawnSync(host, ['--input-type=module', '-e', script], { encoding: 'utf8', timeout: 30_000 });
+  if (result.status !== 0) throw new Error('Vulkan host identity probe failed: ' + (result.stderr || result.error));
+  const identity = JSON.parse(result.stdout);
+  if (identity.adapter.adapterType !== adapterType) throw new Error('CTS adapter type differs from requested type');
+  const abi = host === 'node' ? process.env.DOE_JS_VULKAN_NODE_ABI : process.env.DOE_JS_VULKAN_ABI;
+  identity.abiSha256 = createHash('sha256').update(readFileSync(abi)).digest('hex');
+  return identity;
+}
+
+function runSuite(host, args, cwd, query, timeout) {
+  return new Promise(resolve => {
+    const child = spawn(host, [...args, query], { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    let tail = '';
+    let stderr = '';
+    let timedOut = false;
+    child.stdout.setEncoding('utf8').on('data', chunk => { tail = (tail + chunk).slice(-8192); });
+    child.stderr.setEncoding('utf8').on('data', chunk => { stderr = (stderr + chunk).slice(-1024); });
+    const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, timeout);
+    child.on('error', error => {
+      clearTimeout(timer);
+      resolve({ query, status: 'launch-error', error: error.message });
+    });
+    child.on('close', (code, signal) => {
+      clearTimeout(timer);
+      if (timedOut) return resolve({ query, status: 'timeout' });
+      if (signal) return resolve({ query, status: 'signal', signal });
+      const marker = '** Summary **';
+      const position = tail.lastIndexOf(marker);
+      if (position < 0) return resolve({ query, status: 'no-summary', code, stderr });
+      const summary = tail.slice(position + marker.length);
+      const counts = {};
+      let total;
+      for (const [key, pattern] of terminalCounts) {
+        const match = pattern.exec(summary);
+        if (!match || (total !== undefined && total !== Number(match[2]))) {
+          return resolve({ query, status: 'no-summary', code, stderr });
+        }
+        counts[key] = Number(match[1]);
+        total = Number(match[2]);
+      }
+      if (!total || Object.values(counts).reduce((a, b) => a + b, 0) !== total) {
+        return resolve({ query, status: 'invalid-summary', code });
+      }
+      const status = code === 0 && counts.passed === total ? 'passed' : 'incomplete';
+      resolve({ query, status, code, ...counts });
+    });
+  });
+}
+
+export async function runSweep(queries, host, args, cwd, { workers, timeout }) {
+  const results = new Array(queries.length);
+  let next = 0;
+  let done = 0;
+  async function worker() {
+    while (next < queries.length) {
+      const index = next++;
+      results[index] = await runSuite(host, args, cwd, queries[index], timeout);
+      if (++done % 50 === 0) process.stderr.write(`${done}/${queries.length} suite files\n`);
+    }
+  }
+  await Promise.all(Array.from({ length: workers }, worker));
+  return results;
+}

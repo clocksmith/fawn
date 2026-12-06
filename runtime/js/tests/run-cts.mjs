@@ -4,9 +4,12 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 
-const [checkout, host, adapterType] = process.argv.slice(2);
-if (!checkout || !['bun', 'node'].includes(host) || !['software', 'hardware'].includes(adapterType)) {
-  throw new Error('Usage: node runtime/js/tests/run-cts.mjs <release CTS checkout> <bun|node> <software|hardware>');
+const [checkout, host, adapterType, mode] = process.argv.slice(2);
+if (
+  !checkout || !['bun', 'node'].includes(host) || !['software', 'hardware'].includes(adapterType) ||
+  (mode !== undefined && mode !== '--all')
+) {
+  throw new Error('Usage: node runtime/js/tests/run-cts.mjs <release CTS checkout> <bun|node> <software|hardware> [--all]');
 }
 const cwd = resolve(checkout);
 const { ctsRevision } = JSON.parse(readFileSync(new URL('../../../config/webgpu-cts-evidence.json', import.meta.url)));
@@ -22,31 +25,66 @@ if (git('rev-parse', 'HEAD^{tree}') !== tree || git('status', '--porcelain')) {
 
 const provider = fileURLToPath(new URL('cts-provider.js', import.meta.url));
 const suites = [
-  'operation,adapter,info', 'operation,adapter,requestAdapter',
-  'validation,buffer,destroy', 'validation,queue,buffer_mapped',
-  'operation,queue,writeBuffer', 'operation,command_buffer,copyBufferToBuffer',
-  'operation,command_buffer,clearBuffer', 'validation,buffer,create', 'validation,buffer,mapping',
-  'validation,queue,submit', 'validation,queue,writeBuffer',
-  'validation,encoding,cmds,clearBuffer', 'validation,encoding,cmds,copyBufferToBuffer',
+  'webgpu:api,operation,adapter,info:*',
+  'webgpu:api,operation,adapter,requestAdapter:*',
+  'webgpu:api,operation,buffers,map:*',
+  'webgpu:api,operation,buffers,map_detach:*',
+  'webgpu:api,operation,buffers,map_oom:*',
+  'webgpu:api,operation,command_buffer,clearBuffer:*',
+  'webgpu:api,operation,command_buffer,copyBufferToBuffer:*',
+  'webgpu:api,operation,device,all_limits_and_features:*',
+  'webgpu:api,operation,device,lost:*',
+  'webgpu:api,operation,onSubmittedWorkDone:*',
+  'webgpu:api,operation,queue,writeBuffer:*',
+  'webgpu:api,validation,buffer,create:*',
+  'webgpu:api,validation,buffer,destroy:*',
+  'webgpu:api,validation,buffer,mapping:*',
+  'webgpu:api,validation,debugMarker:*',
+  'webgpu:api,validation,encoding,cmds,clearBuffer:*',
+  'webgpu:api,validation,encoding,cmds,copyBufferToBuffer:*',
+  'webgpu:api,validation,queue,buffer_mapped:*',
+  'webgpu:api,validation,queue,submit:*',
+  'webgpu:api,validation,queue,writeBuffer:*',
+  'webgpu:idl,constants,flags:*',
+  'webgpu:print_environment:*',
+  'webgpu:shader,validation,types,enumerant:*',
 ];
-const receipts = [];
-for (const suite of suites) {
-  const query = 'webgpu:api,' + suite + ':*';
-  let launch = ['src/common/runtime/cmdline.ts'];
-  if (host === 'node') {
-    launch = process.env.CTS_TYPESCRIPT
-      ? ['-r', fileURLToPath(new URL('cts-node-register.cjs', import.meta.url)), ...launch]
-      : ['tools/run_node'];
-  }
-  const result = spawnSync(host, [...launch, '--gpu-provider', provider, '--gpu-provider-flag',
-    'adapterType=' + adapterType, query], { cwd, encoding: 'utf8', timeout: 120000, maxBuffer: 16 * 1024 * 1024 });
-  const matched = result.stdout?.match(/Passed\s+w\/o warnings\s*=\s*(\d+)\s*\/\s*(\d+)/);
-  if (result.status !== 0 || !matched || Number(matched[1]) === 0 || matched[1] !== matched[2]) {
-    process.stderr.write(result.stdout ?? '');
-    process.stderr.write(result.stderr ?? '');
-    throw new Error('CTS gate failed for ' + query, { cause: result.error });
-  }
-  receipts.push({ query, passed: Number(matched[1]) });
+let launch = ['src/common/runtime/cmdline.ts'];
+if (host === 'node') {
+  launch = process.env.CTS_TYPESCRIPT
+    ? ['-r', fileURLToPath(new URL('cts-node-register.cjs', import.meta.url)), ...launch]
+    : ['tools/run_node'];
 }
-console.log(JSON.stringify({ ctsRevision, tree, host, backend: 'vulkan', adapterType, suites: receipts,
-  passed: receipts.reduce((sum, item) => sum + item.passed, 0) }));
+const args = [...launch, '--gpu-provider', provider, '--gpu-provider-flag', 'adapterType=' + adapterType];
+if (mode === '--all') {
+  const { identifySweepHost, runSweep } = await import('./cts-sweep.mjs');
+  const identity = identifySweepHost(host, adapterType);
+  const inventory = JSON.parse(readFileSync(new URL('../acceptance/inventory.json', import.meta.url)));
+  if (inventory.upstreamSources['cts-release'].revision !== ctsRevision) {
+    throw new Error('The suite inventory and checkout must have the same release revision');
+  }
+  const workers = Number(process.env.DOE_JS_CTS_WORKERS ?? 3);
+  const timeout = Number(process.env.DOE_JS_CTS_TIMEOUT_MS ?? 30_000);
+  if (![workers, timeout].every(n => Number.isSafeInteger(n) && n > 0) || timeout > 2147483647) {
+    throw new RangeError('Expected positive integer CTS worker and timeout settings');
+  }
+  const options = { workers: Math.min(workers, inventory.domains['cts-release'].length), timeout };
+  const results = await runSweep(inventory.domains['cts-release'], host, args, cwd, options);
+  const report = { ctsRevision, tree, host, backend: 'vulkan', adapterType, identity, ...options, suites: results };
+  console.log(JSON.stringify(report));
+  process.exitCode = results.every(result => result.status === 'passed') ? 0 : 1;
+} else {
+  const receipts = [];
+  for (const query of suites) {
+    const result = spawnSync(host, [...args, query], { cwd, encoding: 'utf8', timeout: 120000, maxBuffer: 16 * 1024 * 1024 });
+    const matched = result.stdout?.match(/Passed\s+w\/o warnings\s*=\s*(\d+)\s*\/\s*(\d+)/);
+    if (result.status !== 0 || !matched || Number(matched[1]) === 0 || matched[1] !== matched[2]) {
+      process.stderr.write(result.stdout ?? '');
+      process.stderr.write(result.stderr ?? '');
+      throw new Error('CTS gate failed for ' + query, { cause: result.error });
+    }
+    receipts.push({ query, passed: Number(matched[1]) });
+  }
+  console.log(JSON.stringify({ ctsRevision, tree, host, backend: 'vulkan', adapterType, suites: receipts,
+    passed: receipts.reduce((sum, item) => sum + item.passed, 0) }));
+}

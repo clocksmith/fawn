@@ -51,6 +51,24 @@ class AcceptanceLedgerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "matching executed entry and tuple"):
             ledger.validate(self.catalog, damaged)
 
+    def test_sweep_never_counts_skipped_cases_as_a_complete_pass(self):
+        evidence = copy.deepcopy(self.evidence)
+        source = evidence["releaseSweeps"][0]
+        receipt = ledger.read_json(ledger.HERE / source["file"])
+        skipped = next(row for row in receipt["suites"] if row.get("skips", 0))
+        skipped["status"] = "passed"
+        raw = json.dumps(receipt).encode()
+        source["sha256"] = ledger.digest(raw)
+        with patch.object(ledger.Path, "read_bytes", return_value=raw):
+            with self.assertRaisesRegex(ValueError, "suite status differs"):
+                ledger.release_sweep_rows(self.catalog, evidence)
+
+    def test_sweep_evidence_is_bound_to_its_software_adapter(self):
+        evidence = copy.deepcopy(self.evidence)
+        evidence["releaseSweeps"][0]["tuple"] = "bun/macos-arm64/vulkan-hardware"
+        with self.assertRaisesRegex(ValueError, "sweep identity differs"):
+            ledger.release_sweep_rows(self.catalog, evidence)
+
     def test_complete_cts_suite_keeps_other_backend_and_whole_api_open(self):
         query = ["--domain", "cts-release", "--find", "operation,queue,writeBuffer"]
         for backend, observed in [

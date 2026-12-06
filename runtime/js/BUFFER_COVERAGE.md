@@ -217,14 +217,21 @@ node -r "$loader" src/common/runtime/cmdline.ts --gpu-provider "$provider" \
 
 The [release CTS revision](https://github.com/gpuweb/cts/tree/09fdb847d90d0b5bfe57068ce2eb9283cb77fc7f)
 supplies an independent oracle. The runner checks the upstream source tree,
-runs thirteen complete suite files in separate processes and fails on any failure,
+runs twenty-three complete suite files in separate processes and fails on any failure,
 warning, skip or empty result. A Vulkan software adapter on macOS passed all
-272 cases on each host, covering adapter selection and identity, buffers and queues.
+495 cases on each host, covering adapter selection and identity, buffers and queues.
 
 ```sh
 node runtime/js/tests/run-cts.mjs /absolute/release-cts bun software
 node runtime/js/tests/run-cts.mjs /absolute/release-cts node software
 ```
+
+Append `--all` to run every suite file in the release inventory. Redirect stdout to
+a JSON file. The command returns a nonzero status if any suite fails, skips
+cases, emits warnings, times out, or exits without a complete summary.
+`DOE_JS_CTS_WORKERS` and `DOE_JS_CTS_TIMEOUT_MS` set parallelism and each
+suite's time limit. Defaults are three workers and 30 seconds. The report
+includes these settings, the host and adapter identity and the ABI library hash.
 
 Deno uses the same Vulkan ABI library as Bun. The Deno host copies mapped data
 through the library so the fixture can grant FFI access to that file alone.

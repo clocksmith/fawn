@@ -44,9 +44,10 @@ the package's [JavaScript style guide](../../packages/doe-gpu/STYLE.md).
   buffer frames and checked all 1,536 bytes. The compute job uses a pinned
   DXC DLL and checked the same four shader outputs on WARP. Physical D3D12
   qualification remains open.
-* **CTS.** Thirteen complete upstream suite files passed on the release-pinned
+* **CTS.** Twenty-three complete upstream suite files passed on the release-pinned
   Vulkan software control. The scoped gate includes adapter identity and selection, buffer creation, mapping,
-  writes, copies, clears and queue submission. [Reproduce the gate](BUFFER_COVERAGE.md#release-pinned-buffer-cts).
+  writes, copies, clears and queue submission. The full Bun/SwiftShader sweep attempted all
+  681 files and found 23 that passed every case. [Reproduce the gate](BUFFER_COVERAGE.md#release-pinned-buffer-cts).
 * **Hosts.** Node, Bun and Deno ran the same four compute shaders and read back
   the same 1,024 texture bytes on SwiftShader. An unchanged native C consumer
   exercised 24 buffer-related ABI functions through the Node-hosted JS engine.
