@@ -38,6 +38,19 @@ function createSoftwareJsGpu() {
         dst.set(src.subarray(srcOffset, srcOffset + length), dstOffset);
       }
     },
+    createTexture() { throw new Error('Unexpected texture allocation in ABI fixture'); },
+    createSampler(descriptor) {
+      if (descriptor.label === 'native sampler') {
+        assert.equal(descriptor.addressModeU, 'repeat');
+        assert.equal(descriptor.addressModeV, 'mirror-repeat');
+        assert.equal(descriptor.magFilter, 'linear');
+        assert.equal(descriptor.compare, 'less-equal');
+        assert.equal(descriptor.lodMinClamp, 1.5);
+        assert.equal(descriptor.lodMaxClamp, 4.25);
+      }
+      return descriptor;
+    },
+    releaseSampler() {},
     compileShader(code, entryPoint) {
       assert.equal(entryPoint, 'transform');
       assert.ok(code.includes('src[gid.x] * 3u + 7u'));

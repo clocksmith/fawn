@@ -981,6 +981,36 @@ WGPUFuture wgpuDevicePopErrorScope(WGPUDevice d, WGPUPopErrorScopeCallbackInfo c
     return (WGPUFuture){f->id};
 }
 
+WGPUSampler wgpuDeviceCreateSampler(WGPUDevice device, const WGPUSamplerDescriptor *desc)
+{
+    if (!device || (desc && desc->nextInChain)) return NULL;
+    WGPUSamplerDescriptor defaults = WGPU_SAMPLER_DESCRIPTOR_INIT;
+    if (!desc) desc = &defaults;
+    uint32_t values[10] = {desc->addressModeU, desc->addressModeV, desc->addressModeW, desc->magFilter,
+        desc->minFilter, desc->mipmapFilter, desc->compare, desc->maxAnisotropy, 0, 0};
+    memcpy(&values[8], &desc->lodMinClamp, sizeof(float));
+    memcpy(&values[9], &desc->lodMaxClamp, sizeof(float));
+    size_t label_size = string_view_len(desc->label);
+    if (label_size > ABI_MAX_PAYLOAD - sizeof(values)) return NULL;
+    unsigned char *bytes = malloc(sizeof(values) + label_size);
+    if (!bytes) return NULL;
+    memcpy(bytes, values, sizeof(values));
+    if (label_size) memcpy(bytes + sizeof(values), desc->label.data, label_size);
+    abi_reply r = rpc_call("sampler", obj_id(device), 0, 0, 0, 0, bytes, sizeof(values) + label_size);
+    free(bytes);
+    free(r.bytes);
+    return (WGPUSampler)wrap_object(r.ok ? r.value : 0, 14);
+}
+
+void wgpuSamplerAddRef(WGPUSampler s) { add_ref(s); }
+void wgpuSamplerRelease(WGPUSampler s) { release_obj(s); }
+void wgpuSamplerSetLabel(WGPUSampler s, WGPUStringView label)
+{
+    if (!s) return;
+    abi_reply r = rpc_call("sampler_label", obj_id(s), 0, 0, 0, 0, label.data, string_view_len(label));
+    free(r.bytes);
+}
+
 WGPUBuffer wgpuDeviceCreateBuffer(WGPUDevice d, const WGPUBufferDescriptor *desc)
 {
     if (!d || !desc)
@@ -1506,6 +1536,7 @@ static const abi_proc_entry ABI_PROCEDURES[] = {
     {"wgpuDeviceCreateComputePipeline", (WGPUProc)wgpuDeviceCreateComputePipeline},
     {"wgpuDeviceCreateComputePipelineAsync", (WGPUProc)wgpuDeviceCreateComputePipelineAsync},
     {"wgpuDeviceCreatePipelineLayout", (WGPUProc)wgpuDeviceCreatePipelineLayout},
+    {"wgpuDeviceCreateSampler", (WGPUProc)wgpuDeviceCreateSampler},
     {"wgpuDeviceCreateShaderModule", (WGPUProc)wgpuDeviceCreateShaderModule},
     {"wgpuDeviceDestroy", (WGPUProc)wgpuDeviceDestroy},
     {"wgpuDeviceGetFeatures", (WGPUProc)wgpuDeviceGetFeatures},
@@ -1533,6 +1564,9 @@ static const abi_proc_entry ABI_PROCEDURES[] = {
     {"wgpuQueueSetLabel", (WGPUProc)wgpuQueueSetLabel},
     {"wgpuQueueSubmit", (WGPUProc)wgpuQueueSubmit},
     {"wgpuQueueWriteBuffer", (WGPUProc)wgpuQueueWriteBuffer},
+    {"wgpuSamplerAddRef", (WGPUProc)wgpuSamplerAddRef},
+    {"wgpuSamplerRelease", (WGPUProc)wgpuSamplerRelease},
+    {"wgpuSamplerSetLabel", (WGPUProc)wgpuSamplerSetLabel},
     {"wgpuShaderModuleAddRef", (WGPUProc)wgpuShaderModuleAddRef},
     {"wgpuShaderModuleGetCompilationInfo", (WGPUProc)wgpuShaderModuleGetCompilationInfo},
     {"wgpuShaderModuleRelease", (WGPUProc)wgpuShaderModuleRelease},

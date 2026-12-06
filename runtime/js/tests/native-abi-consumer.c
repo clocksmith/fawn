@@ -440,6 +440,37 @@ int main(void)
     wait_one(instance, wgpuDevicePopErrorScope(s.device, pop_cb));
     assert(s.scope_calls == 1 && s.last_scope_error == WGPUErrorType_Validation);
 
+    assert(wgpuGetProcAddress((WGPUStringView){"wgpuDeviceCreateSampler", WGPU_STRLEN}) ==
+           (WGPUProc)wgpuDeviceCreateSampler);
+    WGPUSampler sampler = wgpuDeviceCreateSampler(s.device, NULL);
+    assert(sampler);
+    wgpuSamplerAddRef(sampler);
+    wgpuSamplerRelease(sampler);
+    wgpuSamplerSetLabel(sampler, (WGPUStringView){"default sampler", WGPU_STRLEN});
+    wgpuSamplerRelease(sampler);
+
+    WGPUSamplerDescriptor sampler_desc = WGPU_SAMPLER_DESCRIPTOR_INIT;
+    sampler_desc.addressModeU = WGPUAddressMode_Repeat;
+    sampler_desc.addressModeV = WGPUAddressMode_MirrorRepeat;
+    sampler_desc.magFilter = WGPUFilterMode_Linear;
+    sampler_desc.compare = WGPUCompareFunction_LessEqual;
+    sampler_desc.lodMinClamp = 1.5f;
+    sampler_desc.lodMaxClamp = 4.25f;
+    sampler_desc.label = (WGPUStringView){"native sampler", WGPU_STRLEN};
+    wgpuDevicePushErrorScope(s.device, WGPUErrorFilter_Validation);
+    sampler = wgpuDeviceCreateSampler(s.device, &sampler_desc);
+    assert(sampler);
+    wgpuSamplerRelease(sampler);
+    wait_one(instance, wgpuDevicePopErrorScope(s.device, pop_cb));
+    assert(s.scope_calls == 2 && s.last_scope_error == WGPUErrorType_NoError);
+    sampler_desc.lodMaxClamp = 1.0f;
+    wgpuDevicePushErrorScope(s.device, WGPUErrorFilter_Validation);
+    sampler = wgpuDeviceCreateSampler(s.device, &sampler_desc);
+    assert(sampler);
+    wgpuSamplerRelease(sampler);
+    wait_one(instance, wgpuDevicePopErrorScope(s.device, pop_cb));
+    assert(s.scope_calls == 3 && s.last_scope_error == WGPUErrorType_Validation);
+
     wgpuCommandBufferRelease(cmd);
     wgpuBindGroupRelease(bg);
     wgpuBufferDestroy(src_buf);

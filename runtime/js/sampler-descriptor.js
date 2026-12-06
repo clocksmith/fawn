@@ -57,3 +57,19 @@ export function validateSamplerDescriptor(descriptor) {
     return 'sampler.maxAnisotropy: expected at least one and linear filters for anisotropy above one';
   }
 }
+
+// Convert the pinned webgpu.h enums and scalar fields at the native caller boundary.
+export function readNativeSamplerDescriptor(bytes) {
+  function member(index, values) {
+    const id = bytes.readUInt32LE(index * 4);
+    if (id > values.length) throw new TypeError('Unknown native sampler enum ' + id);
+    return values[id - 1];
+  }
+  return {
+    addressModeU: member(0, ADDRESS_MODES), addressModeV: member(1, ADDRESS_MODES),
+    addressModeW: member(2, ADDRESS_MODES), magFilter: member(3, FILTERS),
+    minFilter: member(4, FILTERS), mipmapFilter: member(5, FILTERS), compare: member(6, COMPARE_FUNCTIONS),
+    maxAnisotropy: bytes.readUInt32LE(28), lodMinClamp: bytes.readFloatLE(32), lodMaxClamp: bytes.readFloatLE(36),
+    label: bytes.toString('utf8', 40),
+  };
+}
