@@ -1,5 +1,6 @@
 // The application uses only ordinary WebGPU methods after adapter selection.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createGPU } from '../provider-adapter.js';
 import { graphics, interpolatedGraphics } from './wgsl-graphics.js';
 
@@ -77,7 +78,11 @@ try {
     pass.drawIndirect(indirect, 16);
   }
   pass.setPipeline(indexed);
+  pass.setVertexBuffer(0, vertexBuffer, vertexBuffer.size, 0);
+  pass.draw(0);
   pass.setVertexBuffer(0, vertexBuffer);
+  pass.setIndexBuffer(indexBuffer, 'uint16', indexBuffer.size, 0);
+  pass.drawIndexed(0);
   pass.setIndexBuffer(indexBuffer, 'uint16');
   if (indexedIndirect) pass.drawIndexedIndirect(indirect, 64);
   else pass.drawIndexed(3, 1, 3);
@@ -124,7 +129,9 @@ try {
       }
     }
   }
-  assert.deepEqual(new Uint8Array(output.getMappedRange()), expected);
+  const pixels = new Uint8Array(output.getMappedRange());
+  assert.deepEqual(pixels, expected);
+  const sha256 = createHash('sha256').update(pixels).digest('hex');
   output.unmap();
   assert.equal(await device.popErrorScope(), null);
   assert.throws(() => device.createRenderPipeline({ layout: 'auto' }), TypeError);
@@ -201,7 +208,8 @@ try {
   otherTexture.destroy();
   await assert.rejects(device.createRenderPipelineAsync({ ...descriptor,
     vertex: { ...descriptor.vertex, entryPoint: 'colors' } }), e => e.name === 'GPUPipelineError' && e.reason === 'validation');
-  console.log(JSON.stringify({ adapter: device.adapterInfo, format, interpolated, indexedIndirect, bundled,
+  console.log(JSON.stringify({ provider: 'doe-js', host: process.versions.bun ? 'bun ' + process.versions.bun : 'node ' + process.version,
+    adapter: device.adapterInfo, format, interpolated, indexedIndirect, bundled, sha256,
     bytesVerified: expected.length, draws: ['draw', 'drawIndirect', indexedIndirect ? 'drawIndexedIndirect' : 'drawIndexed'] }));
 } finally {
   device.destroy();
