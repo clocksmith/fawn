@@ -1405,13 +1405,45 @@ WGPUPipelineLayout wgpuDeviceCreatePipelineLayout(WGPUDevice d, const WGPUPipeli
 void wgpuPipelineLayoutAddRef(WGPUPipelineLayout l) { add_ref(l); }
 void wgpuPipelineLayoutRelease(WGPUPipelineLayout l) { release_obj(l); }
 
+static abi_reply request_compute_pipeline(const char *operation, WGPUDevice device,
+                                         const WGPUComputePipelineDescriptor *desc)
+{
+    abi_reply invalid = {0};
+    const WGPUComputeState *stage = &desc->compute;
+    if (desc->nextInChain || stage->nextInChain || (stage->constantCount && !stage->constants)) return invalid;
+    size_t name_size = string_view_len(stage->entryPoint);
+    size_t size = name_size;
+    if (size > ABI_MAX_PAYLOAD || stage->constantCount > (ABI_MAX_PAYLOAD - size) / 12) return invalid;
+    for (size_t i = 0; i < stage->constantCount; ++i) {
+        const WGPUConstantEntry *entry = &stage->constants[i];
+        size_t key_size = string_view_len(entry->key);
+        if (entry->nextInChain || !entry->key.data || ABI_MAX_PAYLOAD - size < 12 ||
+            key_size > ABI_MAX_PAYLOAD - size - 12) return invalid;
+        size += 12 + key_size;
+    }
+    unsigned char *payload = size ? malloc(size) : NULL;
+    if (size && !payload) return invalid;
+    if (name_size) memcpy(payload, stage->entryPoint.data, name_size);
+    size_t offset = name_size;
+    for (size_t i = 0; i < stage->constantCount; ++i) {
+        const WGPUConstantEntry *entry = &stage->constants[i];
+        uint32_t key_size = (uint32_t)string_view_len(entry->key);
+        memcpy(payload + offset, &key_size, 4);
+        memcpy(payload + offset + 4, &entry->value, 8);
+        memcpy(payload + offset + 12, entry->key.data, key_size);
+        offset += 12 + key_size;
+    }
+    abi_reply reply = rpc_call(operation, obj_id(device), obj_id(stage->module), obj_id(desc->layout),
+                               name_size, stage->entryPoint.data != NULL, payload, size);
+    free(payload);
+    return reply;
+}
+
 WGPUComputePipeline wgpuDeviceCreateComputePipeline(WGPUDevice d, const WGPUComputePipelineDescriptor *desc)
 {
     if (!d || !desc || !desc->compute.module)
         return NULL;
-    size_t ep_len = string_view_len(desc->compute.entryPoint);
-    abi_reply r = rpc_call("cpipeline", obj_id(d), obj_id(desc->compute.module), obj_id(desc->layout), 0, 0,
-                           desc->compute.entryPoint.data, ep_len);
+    abi_reply r = request_compute_pipeline("cpipeline", d, desc);
     uint32_t id = r.ok ? r.value : 0;
     free(r.bytes);
     return (WGPUComputePipeline)wrap_object(id, 10);
@@ -1422,9 +1454,7 @@ WGPUFuture wgpuDeviceCreateComputePipelineAsync(WGPUDevice d, const WGPUComputeP
 {
     if (!d || !desc || !desc->compute.module)
         return WGPU_FUTURE_INIT;
-    size_t ep_len = string_view_len(desc->compute.entryPoint);
-    abi_reply r = rpc_call("cpipeline_async", obj_id(d), obj_id(desc->compute.module), obj_id(desc->layout), 0, 0,
-                           desc->compute.entryPoint.data, ep_len);
+    abi_reply r = request_compute_pipeline("cpipeline_async", d, desc);
     uint32_t token = r.ok ? r.value : 0;
     free(r.bytes);
     abi_future *f = alloc_future(FUTURE_PIPELINE_ASYNC, cb.mode, token);
