@@ -33,6 +33,12 @@ export class WGSLError extends Error {
 }
 
 const typeNames = new Set(['array', 'bool', 'f32', 'i32', 'u32', 'vec3', 'vec3u']);
+const inputTypes = new Map([
+  ['global_invocation_id', 'vec3u'],
+  ['local_invocation_id', 'vec3u'],
+  ['local_invocation_index', 'u32'],
+  ['workgroup_id', 'vec3u'],
+]);
 const identifier = /^[A-Za-z_][A-Za-z_0-9]*$/;
 const tokenPattern =
   /(?:[0-9]+\.[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?f?|[0-9]+[eE][+-]?[0-9]+f?|0x[0-9a-fA-F]+[iu]?|[0-9]+[iuf]?|[A-Za-z_][A-Za-z_0-9]*|--|\+\+|>=|<=|==|!=|&&|\|\||[{}()\[\]@;:,.&<>!=+*/%-]/y;
@@ -332,18 +338,27 @@ export function parseWGSL(source) {
         fail('workgroup size exceeds supported limits', pos);
       const id = declarationName();
       need('(');
-      let gid = null;
+      const inputs = [];
       if (token().text !== ')') {
-        const a = attributes();
-        if (a.size !== 1 || a.get('builtin')?.join(',') !== 'global_invocation_id')
-          fail('expected @builtin(global_invocation_id)');
-        gid = declarationName();
-        need(':');
-        if (type() !== 'vec3u') fail('global_invocation_id requires vec3<u32>');
-        take(',');
+        do {
+          const pos = token().pos;
+          const attrs = attributes();
+          const args = attrs.get('builtin');
+          if (attrs.size !== 1 || args?.length !== 1 || !inputTypes.has(args[0]))
+            fail('expected a supported compute @builtin input', pos);
+          const builtin = args[0];
+          const parameter = declarationName();
+          need(':');
+          const inputType = type();
+          if (inputType !== inputTypes.get(builtin))
+            fail(`${builtin} requires ${inputTypes.get(builtin)}`, pos);
+          if (inputs.some(input => input.builtin === builtin || input.name === parameter))
+            fail('duplicate entry point parameter or builtin', pos);
+          inputs.push({ name: parameter, builtin, type: inputType });
+        } while (take(',') && token().text !== ')');
       }
       need(')');
-      entries.push({ name: id, gid, size, body: block(0), pos });
+      entries.push({ name: id, inputs, size, body: block(0), pos });
     } else fail('expected a storage array or compute entry point', pos);
   }
   return { bindings, entries, structures };

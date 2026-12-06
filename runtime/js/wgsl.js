@@ -4,6 +4,13 @@ import { emitStatements, textTypes } from './wgsl-text.js';
 export { validateWGSL } from './wgsl-resolve.js';
 export { WGSLError } from './wgsl-parse.js';
 
+const METAL_INPUTS = Object.freeze({
+  global_invocation_id: 'thread_position_in_grid',
+  local_invocation_id: 'thread_position_in_threadgroup',
+  local_invocation_index: 'thread_index_in_threadgroup',
+  workgroup_id: 'threadgroup_position_in_grid',
+});
+
 function emitMetal(ir) {
   const slots = new Map(ir.bindings.map((binding, index) => [binding, index]));
   const length = (binding) => `(doe_sizes[${slots.get(binding)}] / 4u)`;
@@ -20,7 +27,8 @@ function emitMetal(ir) {
       `device ${b.access === 'read' ? 'const ' : ''}${textTypes[b.type]} *b${i} [[buffer(${i})]]`,
   );
   if (args.length) args.push('constant uint *doe_sizes [[buffer(30)]]');
-  args.push('uint3 doe_id [[thread_position_in_grid]]');
+  for (const { builtin, type } of ir.inputs)
+    args.push(`${textTypes[type]} doe_${builtin} [[${METAL_INPUTS[builtin]}]]`);
   return [
     '#include <metal_stdlib>',
     'using namespace metal;',

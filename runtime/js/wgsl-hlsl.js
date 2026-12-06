@@ -2,6 +2,13 @@
 import { entryMetadata, resolveWGSL } from './wgsl-resolve.js';
 import { emitStatements, textTypes } from './wgsl-text.js';
 
+const HLSL_INPUTS = Object.freeze({
+  global_invocation_id: 'SV_DispatchThreadID',
+  local_invocation_id: 'SV_GroupThreadID',
+  local_invocation_index: 'SV_GroupIndex',
+  workgroup_id: 'SV_GroupID',
+});
+
 export function compileWGSLToHLSL(source, entryPoint = 'main') {
   const ir = resolveWGSL(source, entryPoint);
   const metadata = entryMetadata(ir);
@@ -41,10 +48,12 @@ export function compileWGSLToHLSL(source, entryPoint = 'main') {
     // 32 bits and avoids the HLSL literal overloads of asuint.
     asUint: (value) => `uint(${value})`,
   });
+  const inputs = ir.inputs.map(({ builtin, type }) =>
+    `${textTypes[type]} doe_${builtin} : ${HLSL_INPUTS[builtin]}`);
   const hlsl = [
     ...declarations,
     `[numthreads(${ir.workgroupSize.join(', ')})]`,
-    'void doe_main(uint3 doe_id : SV_DispatchThreadID) {',
+    `void doe_main(${inputs.join(', ')}) {`,
     ...statements,
     '}',
     '',
