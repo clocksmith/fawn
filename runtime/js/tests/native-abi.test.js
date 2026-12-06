@@ -80,7 +80,16 @@ function createSoftwareJsGpu() {
       return Object.freeze({
         info,
         limits,
-        async requestDevice() {
+        async requestDevice({ requiredLimits, requiredFeatures, label, defaultQueue }) {
+          if (requiredLimits.maxBindGroups > limits.maxBindGroups) throw new RangeError('Unsupported maxBindGroups');
+          if (requiredFeatures.length) {
+            assert.deepEqual(requiredFeatures, ['timestamp-query']);
+            throw new TypeError('Unsupported timestamp query');
+          }
+          if (label === 'fixture device') {
+            assert.deepEqual(requiredLimits, { maxBindGroups: 1 });
+            assert.equal(defaultQueue.label, 'queue');
+          }
           return createBufferDevice(driver, createComputeSurface);
         },
       });
