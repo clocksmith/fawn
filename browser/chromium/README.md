@@ -110,6 +110,31 @@ Run `test-fawn-render-batch.mjs` against the same library with `--extended
 against ordinary WebGPU and an independent pixel oracle. Use the
 [pinned browser checks](patches/README.md) to exercise the transport.
 
+#### Experiment candidate: direct command-batch encoding
+
+**Question:** With Mojo and Chromium's GPU Command Buffer unchanged, does a Doe
+batch encoding that bypasses Dawn wire framing save meaningful end-to-end CPU
+time over the existing Fawn batch route? This is a candidate, not a committed
+runtime change. [Chromium's GPU Command Buffer description](https://chromium.googlesource.com/chromium/src/+/main/docs/security/research/graphics/gpu_command_buffer.md)
+distinguishes the transport from the WebGPU encoding it carries.
+
+Use the same patched Chromium build, forced Doe native provider, physical GPU,
+device resources, command stream, and output check in all three arms:
+
+1. Ordinary WebGPU calls through Dawn wire.
+2. Existing Fawn command batches through Dawn wire (the primary baseline).
+3. The same batch payload via a direct GPU Command Buffer route to the same
+   native receiver, retaining Mojo, shared memory and the GPU-process sandbox.
+
+First measure the two existing arms on one dispatch-heavy workload and one
+GPU-bound control. Separate renderer encoding, bytes and flushes, GPU-process
+decode, submit-to-completion, and end-to-end time. Only build arm 3 if arm 2 still
+spends enough time in wire framing or decoding to plausibly improve the user's
+result. For arm 3, require matching output, queue and callback order, validation
+errors, resource lifetime and device-loss behavior; do not loosen native
+validation or sandboxing. Drop the candidate if it only improves an isolated
+serializer timer or fails to beat arm 2 beyond run-to-run variation.
+
 ## Current boundary
 
 The lane has forced-runtime contracts, diagnostics, a governed Linux package
