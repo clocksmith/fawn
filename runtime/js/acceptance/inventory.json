@@ -59,10 +59,10 @@
     "runtime/c/native/LEGACY_SYMBOLS.txt": "fdfbd1ea11715abb1bea1e50efb63af4e22923e6e87ce4f156212b31d2a9d4d4",
     "runtime/c/native/SHARED_MEMORY_SYMBOLS.txt": "d74062724a49eb9968f0d740656abb992e6b9dfdf810fee324cb3346acf0f9aa",
     "runtime/c/native/src/procedures.c": "3205a040ffa63a07d1b52565a6f05b0ea3bbecbdf99b2d396e4bdddbe4283159",
-    "runtime/js/provider.d.ts": "a78576a1d5a18b11e7ac24643aa80b855ccf0819a03e6884004059442881f774",
+    "runtime/js/provider.d.ts": "3e57b0116bced91ea502cf5544f6ff6b85615d8c3c8a2e6f706dc60edfb7e598",
     "runtime/vendor/webgpu-headers/webgpu.h": "0314dc40d4641dfe9638ae82071926c0a4136a4bf525c54098b58be345e9b4ed"
   },
-  "domainSha256": "e755e83d1e456f753b809c4656736e01c4bff429e3072d7986c46b4e660137e7",
+  "domainSha256": "d0afa65c955360dabc289ee8e812be53cfe5cbcd3ff3c9c9f3365b692fe6bc63",
   "domains": {
     "blink-webidl": [
       "GPU.getPreferredCanvasFormat()",
@@ -8837,9 +8837,11 @@
       "doe-gpu/js#JSComputeDevice",
       "doe-gpu/js#JSComputeDevice extends JSBufferDevice",
       "doe-gpu/js#JSComputeDevice.createBindGroup(descriptor)",
+      "doe-gpu/js#JSComputeDevice.createBindGroupLayout(descriptor)",
       "doe-gpu/js#JSComputeDevice.createCommandEncoder(descriptor?)",
       "doe-gpu/js#JSComputeDevice.createComputePipeline(descriptor)",
       "doe-gpu/js#JSComputeDevice.createComputePipelineAsync(descriptor)",
+      "doe-gpu/js#JSComputeDevice.createPipelineLayout(descriptor)",
       "doe-gpu/js#JSComputeDevice.createShaderModule(descriptor)",
       "doe-gpu/js#JSImageLayout",
       "doe-gpu/js#JSImageLayout.bytesPerRow",
@@ -8876,6 +8878,7 @@
       "doe-gpu/js#createGPU.requestAdapter(options?)",
       "doe-gpu/js#requestRawDevice",
       "doe-gpu/js#requestRawDevice(options: { backend: 'd3d12'; abiPath?: string; adapterKind?: 'hardware' | 'warp' })",
+      "doe-gpu/js#requestRawDevice(options: { backend: 'd3d12'; abiPath?: string; adapterKind?: 'hardware' | 'warp'; dxcPath: string })",
       "doe-gpu/js#requestRawDevice(options: { backend: 'metal'; abiPath?: string })",
       "doe-gpu/js#requestRawDevice(options: { backend: 'vulkan'; abiPath?: string; adapterType: 'software' | 'hardware' })",
       "doe-gpu/native",

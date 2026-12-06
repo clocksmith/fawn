@@ -24,7 +24,7 @@ enum Kind {
     Buffer,
     Memory,
     Mapping,
-    Image, ImageMemory, ImageView, Sampler,
+    Image, ImageMemory, ImageView, Sampler, RenderPass, Framebuffer,
     Pool,
     Command,
     Fence,
@@ -49,10 +49,12 @@ struct Entry {
     uint32_t width = 0, height = 0;
     Id imageOwner = 0;
     std::vector<Id> initializeImages;
+    VkImageUsageFlags imageUsage = 0;
 };
 struct Context {
     std::unordered_map<Id, Entry> objects;
     Id device = 0;
+    VkQueueFlags queueFlags = 0;
     bool closed = false;
     unsigned owners = 2; // JS wrapper and the asynchronous environment cleanup hook.
     bool retiring = false;
@@ -215,12 +217,14 @@ enum Op {
     read_mapping,
     write_mapping,
     image, destroy_image, image_requirements, image_allocate, free_image_memory, bind_image, image_view, destroy_view, sampler, destroy_sampler, image_barrier, clear_color, buffer_to_image, image_to_buffer,
+    render_image, render_pass, destroy_render_pass, framebuffer, destroy_framebuffer, begin_render, end_render,
     close_transport
 };
 
 #include "node-vulkan-buffer-abi.h"
 #include "node-vulkan-compute-abi.h"
 #include "node-vulkan-texture-abi.h"
+#include "node-vulkan-render-abi.h"
 
 napi_value release_operation(Call &c, Op op) {
     auto &objects = c.context.objects;
@@ -386,6 +390,13 @@ const Method methods[] = {METHOD(instance, 1, adapter),
                           METHOD(zero_mapping, 2, mapped_buffer),
                           METHOD(read_mapping, 3, mapped_buffer),
                           METHOD(write_mapping, 3, mapped_buffer),
+                          METHOD(render_image, 5, texture),
+                          METHOD(render_pass, 5, render),
+                          METHOD(destroy_render_pass, 2, render),
+                          METHOD(framebuffer, 6, render),
+                          METHOD(destroy_framebuffer, 2, render),
+                          METHOD(begin_render, 6, render),
+                          METHOD(end_render, 1, render),
                           METHOD(image, 4, texture),
                           METHOD(destroy_image, 2, texture),
                           METHOD(image_requirements, 4, texture),
@@ -430,7 +441,7 @@ void retire_native(Context *ctx) {
         auto device = reinterpret_cast<VkDevice>(ctx->objects.at(ctx->device).value);
         vkDeviceWaitIdle(device);
         // A Vulkan device requires all destroyable children to be released.
-        const Kind order[] = {DescriptorPool, Pool,   Fence,  Pipeline, Layout,
+        const Kind order[] = {Pool, Framebuffer, RenderPass, DescriptorPool,   Fence,  Pipeline, Layout,
                               SetLayout, Shader, ImageView, Sampler, Image, ImageMemory, Buffer, Mapping, Memory};
         for (Kind k : order)
             for (auto &[id, r] : ctx->objects)
@@ -460,6 +471,10 @@ void retire_native(Context *ctx) {
                     case Buffer:
                         doe_vk_destroy_buffer(device, reinterpret_cast<VkBuffer>(r.value));
                         break;
+                    case Framebuffer:
+                        doe_vk_destroy_framebuffer(device, reinterpret_cast<VkFramebuffer>(r.value)); break;
+                    case RenderPass:
+                        doe_vk_destroy_render_pass(device, reinterpret_cast<VkRenderPass>(r.value)); break;
                     case ImageView:
                         doe_vk_destroy_view(device, reinterpret_cast<VkImageView>(r.value)); break;
                     case Sampler:

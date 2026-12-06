@@ -1,5 +1,5 @@
 // Supported shape: single-mip, single-layer RGBA8Unorm 2D uploads and readbacks.
-const SRC = 1, DST = 2, BINDING = 4;
+const SRC = 1, DST = 2, BINDING = 4, RENDER_ATTACHMENT = 16;
 function requireValue(ok, message) {
   if (!ok) throw Object.assign(new Error(message), { code: 'DOE_JS_VALIDATION' });
 }
@@ -16,6 +16,7 @@ function validateDefaults(descriptor, defaults) {
 
 export function createTextureSurface(core, errors, assertOpen) {
   const textures = new WeakMap();
+  const views = new WeakMap();
   function createTexture(descriptor) {
     assertOpen();
     const { format, usage, label = '' } = descriptor;
@@ -28,8 +29,10 @@ export function createTextureSurface(core, errors, assertOpen) {
         try {
           validateDefaults(desc, { format, dimension: '2d', aspect: 'all', baseMipLevel: 0,
             mipLevelCount: 1, baseArrayLayer: 0, arrayLayerCount: 1 });
-          requireValue(desc.usage === undefined || desc.usage === 0 || desc.usage === usage, 'Unsupported view usage');
-          core.createView(textures.get(texture)?.handle);
+          const viewUsage = desc.usage === undefined || desc.usage === 0 ? usage : desc.usage;
+          requireValue(integer(viewUsage) && !(viewUsage & ~usage), 'Unsupported view usage');
+          const handle = core.createView(textures.get(texture)?.handle);
+          views.set(view, { handle, usage: viewUsage });
         } catch (error) { errors.capture(error); }
         return view;
       },
@@ -39,9 +42,10 @@ export function createTextureSurface(core, errors, assertOpen) {
       validateDefaults(descriptor, { dimension: '2d', mipLevelCount: 1, sampleCount: 1 });
       requireValue(format === 'rgba8unorm' && depth === 1, 'Expected a single-layer rgba8unorm texture');
       requireValue(integer(width, 4096) && integer(height, 4096) && width && height, 'Invalid texture dimensions');
-      requireValue(integer(usage, SRC | DST | BINDING) && usage, 'Unsupported texture usage');
+      const supported = SRC | DST | BINDING | (core.supportsRenderPass ? RENDER_ATTACHMENT : 0);
+      requireValue(integer(usage) && usage && !(usage & ~supported), 'Unsupported texture usage');
       requireValue(!(descriptor.viewFormats?.length), 'Alternate view formats are unsupported');
-      textures.set(texture, { handle: core.createTexture(width, height), width, height, usage });
+      textures.set(texture, { handle: core.createTexture(width, height, usage), width, height, usage });
     } catch (error) { errors.capture(error); }
     return texture;
   }
@@ -111,5 +115,13 @@ export function createTextureSurface(core, errors, assertOpen) {
     } catch (error) { errors.capture(error); }
     finally { staging?.destroy(); }
   }
-  return { createTexture, createSampler, encode, writeTexture };
+  function renderView(attachment) {
+    const view = views.get(attachment);
+    const texture = textures.get(attachment);
+    requireValue((view?.usage ?? texture?.usage) & RENDER_ATTACHMENT, 'Expected a render attachment from this device');
+    if (view) return view.handle;
+    texture.defaultView ??= core.createView(texture.handle);
+    return texture.defaultView;
+  }
+  return { createTexture, createSampler, encode, writeTexture, renderView };
 }

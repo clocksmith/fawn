@@ -2,9 +2,11 @@
 
 This is an independent, opt-in execution experiment, not another browser
 wrapper. Keep the existing C provider as the control and default. The JavaScript
-candidate does not call Doe C to implement behavior. Thin platform bindings
-translate calling conventions and invoke operating-system or driver entry
-points; they do not own WebGPU policy, validation, resource state, or scheduling.
+candidate does not call Doe C to implement behavior. JavaScript chooses the commands, resources and submission order. Today the
+platform bindings still encode fixed descriptor shapes, including storage-buffer
+compute bindings and the single RGBA8 Vulkan color attachment. The transfer,
+compute and render tests exercise these shapes. General layouts and a complete
+audit of the ABI boundary remain open.
 
 The [acceptance ledger](acceptance/README.md) inventories the frontend, compiler, ABI and conformance obligations and records the evidence for each exercised host and backend.
 
@@ -12,9 +14,9 @@ The [acceptance ledger](acceptance/README.md) inventories the frontend, compiler
 
 | Responsibility | Implemented in JavaScript | Remaining work |
 | --- | --- | --- |
-| 1. Command planning and recording | Buffer copies and clears, 2D RGBA8 texture upload and readback, compute passes, dispatch snapshots and one-shot command streams. Vulkan lowers a mixed stream to one native submit. | Render passes, bundles, queries, indirect commands and complete encoder rules. |
-| 2. Shader and pipeline preparation | A typed compute WGSL subset with entry-point reflection, robust scalar storage-array accesses, and MSL, SPIR-V and HLSL emission. Native compute pipelines on Metal and Vulkan. D3D12 uses HLSL and an explicitly selected DXC finalizer. | Full WGSL, graphics stages and interfaces, specializations, feature gates and independent DXIL emission. |
-| 3. Validation | Buffer usage, ranges, ownership, storage binding compatibility, compute pass state and submit-time validity. Scope filtering and invalid objects on supported operations. | WebIDL, adapter negotiation, full WebGPU validation, security boundary qualification and pinned CTS. |
+| 1. Command planning and recording | Buffer copies and clears, 2D RGBA8 transfers, single-color render pass load/clear/store/discard, compute passes, dispatch snapshots and one-shot command streams. Vulkan lowers a mixed stream to one native submit. | Draw pipelines, bundles, queries, indirect commands and complete encoder rules. |
+| 2. Shader and pipeline preparation | A typed compute WGSL subset with entry-point reflection, robust scalar storage-array accesses, and MSL, SPIR-V and HLSL emission. Native compute pipeline creation for Metal, Vulkan and D3D12. D3D12 uses HLSL and an explicitly selected DXC finalizer. | Full WGSL, graphics stages and interfaces, specializations, feature gates and independent DXIL emission. |
+| 3. Validation | Buffer usage, ranges, ownership, explicit and automatic storage binding layouts, compute pass state and submit-time validity. Scope filtering and invalid objects on supported operations. | WebIDL, adapter negotiation, full WebGPU validation, security boundary qualification and pinned CTS. |
 | 4. Lifetime and mapping | Opaque buffer and texture identity, queued-work retention, zero initialization, read and write mapping, mapped-at-creation and detached mapped ranges. | Complete texture and sampler families, external resources, canvas and surface ownership, cross-host lifecycle qualification. |
 | 5. Queues, completion and errors | Queue ordering, asynchronous fence progress, deferred release, error scopes, uncaptured events and a device-loss promise on the scoped frontend. | All error/loss timelines, cancellation and shutdown races across hosts, real device loss and recovery. |
 | 6. Backend execution | Metal shared buffers, blits and compute encoding. Vulkan buffers, compute, memory barriers and fences. D3D12 buffer staging, copies, compute dispatch, transitions and fences. | Physical qualification of new paths, full graphics and presentation, platform interop, native caller and Chromium integration. |
@@ -28,8 +30,8 @@ the package's [JavaScript style guide](../../packages/doe-gpu/STYLE.md).
 
 ### Evidence by route
 
-* **Vulkan software control.** Three WGSL kernels covered floating-point,
-  signed and unsigned operations on SwiftShader. The policy fixture checks
+* **Vulkan software control.** Four WGSL kernels covered floating-point, signed and unsigned operations
+  and a loop-based dot product on SwiftShader. The policy fixture checks
   A→B→rejected candidate→A on one device. The four runs issued 4, 1, 1 and 4
   native queue submissions. Each produced the same 16 words. The workload
   reused its three buffers and uploaded its input once.
@@ -40,14 +42,16 @@ the package's [JavaScript style guide](../../packages/doe-gpu/STYLE.md).
 * **D3D12.** The buffer ABI cross-build and injected-driver lifecycle tests
   cover the binding surface and JavaScript policy. The Windows WARP job ran six
   buffer frames and checked all 1,536 bytes. The compute job uses a pinned
-  DXC DLL. Physical D3D12 qualification remains open.
+  DXC DLL and checked the same four shader outputs on WARP. Physical D3D12
+  qualification remains open.
 * **CTS.** Nine complete upstream suite files passed on the release-pinned
   Vulkan software control. The scoped gate includes buffer creation, mapping,
   writes, copies, clears and queue submission. [Reproduce the gate](BUFFER_COVERAGE.md#release-pinned-buffer-cts).
-* **Hosts.** Node, Bun and Deno ran the same three compute shaders and read back
+* **Hosts.** Node, Bun and Deno ran the same four compute shaders and read back
   the same 1,024 texture bytes on SwiftShader. An unchanged native C consumer
   exercised 24 buffer-related ABI functions through the Node-hosted JS engine.
-  Electron, the remaining native ABI, Chromium and full CTS remain open.
+  An installed Electron main-process consumer checked 87 words on Linux Mesa Vulkan.
+  The Electron renderer, remaining native ABI, Chromium and full CTS remain open.
   Software execution and cross-compilation do not establish physical parity.
 
 ## Reproduce the first matched physical control

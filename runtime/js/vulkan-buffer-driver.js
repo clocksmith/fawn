@@ -22,7 +22,7 @@ export const vulkanSignatures = {
 
 const VK_SUCCESS = 0, VK_NOT_READY = 1, VK_INCOMPLETE = 5;
 const VK_ERROR_DEVICE_LOST = -4;
-const QUEUE_COMPUTE = 2;
+const QUEUE_GRAPHICS = 1, QUEUE_COMPUTE = 2;
 const HOST_VISIBLE_COHERENT = 2 | 4;
 // Transfer operations implement initialization and staging for every allocation.
 function vulkanBufferUsage(usage) {
@@ -72,14 +72,15 @@ function chooseAdapter(vk, ptr, instance, kind) {
     if (!familyCount[0]) continue;
     const families = new Uint8Array(familyCount[0] * vk.queue_family_stride());
     vk.queue_families(gpu, ptr(familyCount), ptr(families));
-    for (let family = 0; family < familyCount[0]; family++) {
-      if (vk.queue_family_flags(ptr(families), family) & QUEUE_COMPUTE) {
-        const limits = { threads: prop.slice(5, 8), groups: prop.slice(8, 11), invocations: prop[11],
-          bindings: prop[12], range: prop[13], sets: prop[14] };
-        return { gpu, family, limits, info: Object.freeze({ backend: 'vulkan', adapterType: kind,
-          adapterName, deviceType, vendorId, deviceId, apiVersion, driverVersion, queueFamily: family }) };
-      }
-    }
+    const flags = Array.from({ length: familyCount[0] }, (_, index) => vk.queue_family_flags(ptr(families), index));
+    // Prefer one queue that can execute both attachment and compute commands.
+    const graphicsFamily = flags.findIndex(value => (value & (QUEUE_GRAPHICS | QUEUE_COMPUTE)) === (QUEUE_GRAPHICS | QUEUE_COMPUTE));
+    const family = graphicsFamily >= 0 ? graphicsFamily : flags.findIndex(value => value & QUEUE_COMPUTE);
+    if (family < 0) continue;
+    const limits = { threads: prop.slice(5, 8), groups: prop.slice(8, 11), invocations: prop[11],
+      bindings: prop[12], range: prop[13], sets: prop[14] };
+    return { gpu, family, limits, graphics: family === graphicsFamily, info: Object.freeze({ backend: 'vulkan', adapterType: kind,
+      adapterName, deviceType, vendorId, deviceId, apiVersion, driverVersion, queueFamily: family }) };
   }
   const error = new Error(`No eligible ${kind} Vulkan 1.1 compute adapter. Enumerated: ${available.join(', ')}`);
   error.code = 'DOE_JS_NO_ADAPTER';
@@ -182,19 +183,26 @@ export function openVulkanBufferDriver(transport, adapterType) {
         vk.free_command(device, pool, command);
       }
     }
+    const supportsRenderPass = Boolean(adapter.graphics && vk.render_pass);
+    const colorStage = supportsRenderPass ? 0x400 : 0;
+    const colorRead = supportsRenderPass ? 0x80 : 0;
+    const colorWrite = supportsRenderPass ? 0x100 : 0;
     function barrier(command) {
-      vk.barrier(command, TRANSFER_STAGE | COMPUTE_STAGE, TRANSFER_STAGE | COMPUTE_STAGE | HOST_STAGE,
-        TRANSFER_WRITE | SHADER_WRITE, TRANSFER_READ | TRANSFER_WRITE | SHADER_READ | SHADER_WRITE | HOST_READ);
+      vk.barrier(command, TRANSFER_STAGE | COMPUTE_STAGE | colorStage, TRANSFER_STAGE | COMPUTE_STAGE | HOST_STAGE | colorStage,
+        TRANSFER_WRITE | SHADER_WRITE | colorWrite, TRANSFER_READ | TRANSFER_WRITE | SHADER_READ | SHADER_WRITE | HOST_READ | colorRead | colorWrite);
     }
     const { recordDispatch, ...compute } = makeVulkanComputeDriver(vk, ptr, device, adapter.limits, make, check, barrier);
     const textures = vk.image ? makeVulkanTextures(vk, device, memoryFlags.subarray(0, memoryCount), ptr, make, check, barrier) : null;
     async function submitCommands(commands) {
       const initialized = new Set();
       const descriptorPools = [];
+      const framebuffers = [];
       try {
         await runCommand(command => {
           for (const operation of commands) {
-            if (operation.textureCopy) {
+            if (operation.renderPass) {
+              textures.recordPass(command, operation.renderPass, initialized, framebuffers);
+            } else if (operation.textureCopy) {
               textures.record(command, operation.textureCopy, initialized);
             } else if (operation.dispatch) {
               recordDispatch(command, operation.dispatch, descriptorPools);
@@ -207,10 +215,14 @@ export function openVulkanBufferDriver(transport, adapterType) {
           }
         }, () => { for (const texture of initialized) texture.initialized = true; });
       } finally {
+        for (const {framebuffer, pass} of framebuffers) {
+          if (framebuffer) vk.destroy_framebuffer(device, framebuffer);
+          vk.destroy_render_pass(device, pass);
+        }
         for (const descriptors of descriptorPools) vk.destroy_descriptor_pool(device, descriptors);
       }
     }
-    return Object.freeze({ name: 'vulkan', info: adapter.info, allocate, release, close, submitCommands,
+    return Object.freeze({ name: 'vulkan', info: adapter.info, supportsRenderPass, allocate, release, close, submitCommands,
       diagnostics: () => ({ nativeSubmissions }), ...compute,
       ...(textures && { createTexture: textures.createTexture, releaseTexture: textures.releaseTexture,
         createView: textures.createView, createSampler: textures.createSampler, releaseSampler: textures.releaseSampler }),

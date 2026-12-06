@@ -2,15 +2,16 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createBufferDevice } from './buffer-device.js';
 
-function makeDevice() {
+function makeDevice(supportsRenderPass = false) {
   const live = new Set(), submissions = [];
   const own = item => { live.add(item); return item; };
   const release = item => assert.equal(live.delete(item), true);
   const driver = {
+    supportsRenderPass,
     allocate: size => own(new Uint8Array(size)), release,
     write: (buffer, offset, bytes) => buffer.set(bytes, offset),
     read: (buffer, offset, size) => buffer.slice(offset, offset + size),
-    createTexture: () => own({ views: 0 }), createView(texture) { texture.views++; },
+    createTexture: () => own({ views: 0 }), createView(texture) { return ++texture.views; },
     releaseTexture: release, createSampler: () => own({}), releaseSampler: release,
     submitCommands(commands) {
       return new Promise(resolve => submissions.push({ commands, resolve }));
@@ -81,4 +82,72 @@ test('unaligned source data is snapshotted and staging, image and view survive c
   device.destroy();
   await next();
   assert.equal(live.size, 0);
+});
+
+test('invalid color attachments and stale render recordings never reach the driver', async () => {
+  const {device, submissions} = makeDevice(true);
+  const foreign = makeDevice(true).device;
+  const descriptor = { ...desc, usage: 16 | 1 };
+  const texture = device.createTexture(descriptor);
+  const view = texture.createView();
+  const color = { view, loadOp: 'clear', storeOp: 'store' };
+  async function invalidPass(desc) {
+    const encoder = device.createCommandEncoder();
+    encoder.beginRenderPass(desc).end();
+    let invalid;
+    await rejected(device, () => { invalid = encoder.finish(); });
+    await rejected(device, () => device.queue.submit([invalid]));
+  }
+  try {
+    const encoder = device.createCommandEncoder();
+    for (const attachment of [{...color, loadOp:'invalid'}, {...color, clearValue:[0,0]}, {...color, clearValue:{r:0,g:0,b:0}}]) {
+      assert.throws(() => encoder.beginRenderPass({colorAttachments:[attachment]}), TypeError);
+    }
+    await invalidPass({colorAttachments:[color, color]});
+    await invalidPass({colorAttachments:[{...color, resolveTarget:view}]});
+    await invalidPass({colorAttachments:[{...color, view:texture.createView({usage:1})}]});
+    await invalidPass({colorAttachments:[{...color, view:foreign.createTexture(descriptor).createView()}]});
+    await invalidPass({colorAttachments:[color], depthStencilAttachment:{}});
+    const locked = device.createCommandEncoder();
+    const active = locked.beginRenderPass({colorAttachments:[color]});
+    locked.beginRenderPass({colorAttachments:[color]}).end();
+    active.end();
+    await rejected(device, () => locked.finish());
+    const repeated = device.createCommandEncoder();
+    const pass = repeated.beginRenderPass({colorAttachments:[color]});
+    pass.end();
+    pass.end();
+    await rejected(device, () => repeated.finish());
+    encoder.beginRenderPass({colorAttachments:[color]}).end();
+    const commands = encoder.finish();
+    texture.destroy();
+    await rejected(device, () => device.queue.submit([commands]));
+    assert.equal(submissions.length,0);
+  } finally {device.destroy(); foreign.destroy();}
+});
+
+test('recorded color is snapshotted and an in-flight attachment survives public destruction', async () => {
+  const {device, submissions, live} = makeDevice(true);
+  const texture = device.createTexture({...desc,usage:16});
+  const encoder = device.createCommandEncoder();
+  const clearValue = [1,0.5,0,1];
+  const descPass = {colorAttachments:[{view:texture, loadOp:'clear',storeOp:'store',clearValue}]};
+  const pass = encoder.beginRenderPass(descPass);
+  clearValue.fill(0);
+  pass.pushDebugGroup('first');
+  pass.popDebugGroup();
+  pass.end();
+  device.queue.submit([encoder.finish()]);
+  texture.destroy();
+  await next();
+  assert.equal(live.size,1);
+  assert.equal(submissions.length,1);
+  const [{commands,resolve}] = submissions;
+  const [{renderPass}] = commands;
+  assert.deepEqual([...renderPass.clearValue],[1,0.5,0,1]);
+  assert.equal(renderPass.view,1);
+  resolve();
+  await device.queue.onSubmittedWorkDone();
+  assert.equal(live.size,0);
+  device.destroy();
 });

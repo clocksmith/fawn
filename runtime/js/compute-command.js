@@ -13,7 +13,7 @@ function invalid(path, reason) {
 function createComputeCommands(driver) {
   const programs = new Map();
 
-  function createComputeProgram(code, entryPoint = 'main') {
+  function createComputeProgram(code, entryPoint = 'main', validateBindings) {
     if (!driver.compileShader) invalid('pipeline.backend', 'compute is unsupported on this backend');
     const shader = driver.compileShader(code, entryPoint);
     if (shader.bindings.length > MAX_STORAGE_BINDINGS) {
@@ -25,6 +25,7 @@ function createComputeCommands(driver) {
       invalid('pipeline.workgroupSize', 'exceeds supported compute workgroup limits');
     }
     const bindings = Object.freeze(shader.bindings.map((binding) => Object.freeze({ ...binding })));
+    validateBindings?.(bindings);
     const program = Object.freeze({ bindings });
     programs.set(program, driver.createComputePipeline(shader));
     return program;

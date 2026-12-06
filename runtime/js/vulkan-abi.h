@@ -55,6 +55,13 @@ void doe_vk_storage(VkDevice device, VkDescriptorSet set, uint32_t binding, VkBu
 void doe_vk_bind_pipeline(VkCommandBuffer cmd, VkPipeline pipeline);
 void doe_vk_bind_sets(VkCommandBuffer cmd, VkPipelineLayout layout, const VkDescriptorSet *sets, uint32_t count);
 void doe_vk_dispatch(VkCommandBuffer cmd, uint32_t x, uint32_t y, uint32_t z);
+VkResult doe_vk_render_image(VkDevice, uint32_t width, uint32_t height, uint32_t usage, VkImage*);
+VkResult doe_vk_render_pass(VkDevice, uint32_t load, uint32_t store, uint32_t layout, VkRenderPass*);
+void doe_vk_destroy_render_pass(VkDevice, VkRenderPass);
+VkResult doe_vk_framebuffer(VkDevice, VkRenderPass, VkImageView, uint32_t width, uint32_t height, VkFramebuffer*);
+void doe_vk_destroy_framebuffer(VkDevice, VkFramebuffer);
+void doe_vk_begin_render(VkCommandBuffer, VkRenderPass, VkFramebuffer, uint32_t width, uint32_t height, const float color[4]);
+void doe_vk_end_render(VkCommandBuffer);
 VkResult doe_vk_image(VkDevice, uint32_t, uint32_t, VkImage*);
 void doe_vk_destroy_image(VkDevice, VkImage);
 void doe_vk_image_requirements(VkDevice, VkImage, uint64_t*, uint32_t*);

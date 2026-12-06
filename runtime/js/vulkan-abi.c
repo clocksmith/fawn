@@ -201,6 +201,7 @@ void doe_vk_bind_sets(VkCommandBuffer cmd, VkPipelineLayout layout, const VkDesc
 void doe_vk_dispatch(VkCommandBuffer cmd, uint32_t x, uint32_t y, uint32_t z) { vkCmdDispatch(cmd, x, y, z); }
 
 #include "vulkan-texture-abi.c"
+#include "vulkan-render-abi.c"
 
 /* Deno can copy mapped host memory through the selected library with path-scoped
  * FFI permission. The JS buffer owner supplies its allocated mapping length. */

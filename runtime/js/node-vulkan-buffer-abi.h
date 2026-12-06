@@ -71,6 +71,7 @@ napi_value adapter_operation(Call &c, Op op) {
         auto v = MAKE(VkDevice, 2, Device, c.big(0), doe_vk_device(gpu, family, out));
         if (Id d = *c.ids(2, 1)) {
             c.context.device = d;
+            c.context.queueFlags = families[family].queueFlags;
             c.get(d, Device).size = family;
         }
         return v;

@@ -1,3 +1,4 @@
+import { createComputeLayouts } from './compute-layouts.js';
 import { createDebugGroups } from './debug-groups.js';
 // WebGPU compute methods for the independent storage-buffer frontend.
 import { validateWGSL } from './wgsl.js';
@@ -28,6 +29,7 @@ function validationFailure(error) {
 }
 
 function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
+  const explicit = createComputeLayouts(invalid, assertOpen, errors);
   const modules = new WeakMap();
   const pipelines = new WeakMap();
   const layouts = new WeakMap();
@@ -55,8 +57,8 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
     return module;
   }
 
-  function pipelineObject(label, program) {
-    const layoutHandles = Array.from({ length: MAX_BIND_GROUPS }, (_, index) => {
+  function pipelineObject(label, program, layout) {
+    const layoutHandles = explicit.slots(layout) ?? Array.from({ length: MAX_BIND_GROUPS }, (_, index) => {
       const handle = { label: '' };
       if (program) layouts.set(handle, program.bindings.filter(binding => binding.group === index));
       return handle;
@@ -67,7 +69,9 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
         assertOpen();
         try {
           if (!program) invalid('pipeline', 'invalid compute pipeline');
-          return layoutHandles[groupIndex(index)];
+          const handle = layoutHandles[groupIndex(index)];
+          if (!handle) invalid('pipeline.bindGroupLayout', 'layout index is unavailable');
+          return handle;
         } catch (error) {
           errors.validation(error.message);
           return { label: '' };
@@ -79,20 +83,21 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
   }
 
   function buildProgram({ layout, compute }) {
-    if (layout !== 'auto') invalid('pipeline.layout', 'only automatic compute layouts are supported');
+    if (layout !== 'auto' && !explicit.slots(layout)) invalid('pipeline.layout', 'invalid pipeline layout');
     if (!modules.has(compute?.module)) invalid('pipeline.compute.module', 'expected a shader on this device');
     if (Object.keys(compute.constants ?? {}).length) invalid('pipeline.compute.constants', 'overrides are unsupported');
     const module = modules.get(compute.module);
     if (module.message) invalid('pipeline.compute.module', module.message.message);
     const entryPoint = compute.entryPoint ?? (module.entries.length === 1 ? module.entries[0] : undefined);
     if (entryPoint === undefined) invalid('pipeline.compute.entryPoint', 'select one compute entry point');
-    return core.createComputeProgram(module.code, entryPoint);
+    return core.createComputeProgram(module.code, entryPoint, layout === 'auto' ? undefined :
+      bindings => explicit.validateShader(layout, bindings));
   }
 
   function createComputePipeline(descriptor) {
     assertOpen();
     const label = String(descriptor.label ?? '');
-    try { return pipelineObject(label, buildProgram(descriptor)); }
+    try { return pipelineObject(label, buildProgram(descriptor), descriptor.layout); }
     catch (error) {
       if (validationFailure(error)) errors.validation(error.message);
       else errors.capture(error);
@@ -103,7 +108,7 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
   async function createComputePipelineAsync(descriptor) {
     assertOpen();
     const label = String(descriptor.label ?? '');
-    try { return pipelineObject(label, buildProgram(descriptor)); }
+    try { return pipelineObject(label, buildProgram(descriptor), descriptor.layout); }
     catch (error) {
       // The async pipeline API reports its own failures via the returned promise.
       throw new GPUPipelineError(error.message, validationFailure(error) ? 'validation' : 'internal');
@@ -111,7 +116,7 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
   }
 
   function bindGroupResources(layout, entries) {
-    const bindings = layouts.get(layout);
+    const bindings = explicit.entries(layout) ?? layouts.get(layout);
     if (!bindings) invalid('bindGroup.layout', 'expected a layout on this device');
     const resources = new Map();
     for (const entry of entries) {
@@ -120,7 +125,9 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
       if (!binding || resources.has(index)) invalid('bindGroup.entries', 'unexpected or duplicate binding');
       const resource = entry.resource;
       const handle = unwrapBuffer(resource?.buffer);
-      if (handle.size < 4) invalid('bindGroup.entries.resource', 'binding must contain at least one word');
+      if (handle.size < Math.max(4, binding.minBindingSize ?? 0) || handle.size % 4) {
+        invalid('bindGroup.entries.resource', 'invalid storage binding size');
+      }
       if (!(handle.usage & STORAGE)) invalid('bindGroup.entries.resource', 'missing STORAGE usage');
       if ((resource.offset ?? 0) !== 0 || (resource.size ?? handle.size) !== handle.size) {
         invalid('bindGroup.entries.resource', 'only whole storage buffers are supported');
@@ -185,9 +192,15 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
         }),
         dispatchWorkgroups: checked((x, y = 1, z = 1) => {
           if (!pipeline) invalid('dispatch.pipeline', 'no pipeline set');
+          for (const [index, layout] of pipeline.layoutHandles.entries()) {
+            if (!explicit.entries(layout)?.length) continue;
+            const value = bound.get(index);
+            if (!value || !explicit.compatible(value.layout, layout)) invalid('dispatch.bindGroup', 'missing or incompatible group');
+            for (const buffer of value.resources.values()) trackBuffer(buffer);
+          }
           const bindings = pipeline.program.bindings.map(({ binding, group }) => {
             const value = bound.get(group);
-            if (!value || value.layout !== pipeline.layoutHandles[group]) {
+            if (!value || !explicit.compatible(value.layout, pipeline.layoutHandles[group])) {
               invalid('dispatch.bindGroup', `missing or incompatible group ${group}`);
             }
             return { group, binding, buffer: trackBuffer(value.resources.get(binding)) };
@@ -203,6 +216,7 @@ function createComputeSurface(core, unwrapBuffer, assertOpen, errors) {
   return {
     deviceMethods: {
       createShaderModule, createComputePipeline, createComputePipelineAsync, createBindGroup,
+      createBindGroupLayout: explicit.createBindGroupLayout, createPipelineLayout: explicit.createPipelineLayout,
     },
     encoderMethods,
   };

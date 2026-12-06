@@ -182,7 +182,7 @@ test('independent HLSL bindings become bounded SRV/UAV views retained through co
     '@compute @workgroup_size(4) fn go(@builtin(global_invocation_id) id:vec3u){ dst[id.x]=src[id.x]+3u; }' });
   const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module: shader, entryPoint: 'go' } });
   const a = device.createBuffer({ size: 20, usage: 128 });
-  const b = device.createBuffer({ size: 19, usage: 128 });
+  const b = device.createBuffer({ size: 16, usage: 128 });
   const commands = device.createCommandEncoder();
   const pass = commands.beginComputePass();
   pass.setPipeline(pipeline);
