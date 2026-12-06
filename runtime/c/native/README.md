@@ -826,8 +826,8 @@ remain explicitly rejected. Fragment frag_depth, sample_index and sample_mask ar
 admitted where the backend reports fragment builtins (`tests/depth.c`). WGSL discard requires actual enabled demote support;
 unsupported devices reject that pipeline. Blend constants must be finite f32.
 Texture format reinterpretation beyond srgb/unorm viewFormats pairs (RGBA8,
-BGRA8; resource-validated, then a mutable Vulkan image with a format list), srgb
-viewFormats together with StorageBinding, depth storage, gradient/bias sampling, multisampled
+BGRA8; resource-validated, then a mutable Vulkan image with a format list),
+depth storage, gradient/bias sampling, multisampled
 buffer copies/storage, and cube arrays without device imageCubeArray are rejected.
 `tests/core_formats.c` round-trips the thirteen formats added for the WebGPU core
 set (r8/rg8 snorm/uint/sint, r16/rg16 uint/sint, rgb10a2unorm/uint, rgb9e5ufloat)

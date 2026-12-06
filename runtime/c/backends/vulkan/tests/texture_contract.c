@@ -221,11 +221,14 @@ static void sampler_anisotropy(void) {
     assert(sampler_creates == 2 && context.references == 1);
 }
 
-static uint32_t created_view_format;
+static uint32_t created_view_format, restricted_usage;
 static VkComponentMapping created_components;
 static VkResult create_view(VkDevice device, const VkImageViewCreateInfo *info,
     const VkAllocationCallbacks *allocator, VkImageView *out) {
     (void)device; (void)allocator;
+    const VkImageViewUsageCreateInfo *usage = info->pNext;
+    assert(!usage || usage->sType == VK_STRUCTURE_TYPE_IMAGE_VIEW_USAGE_CREATE_INFO);
+    restricted_usage = usage ? usage->usage : 0;
     created_view_format = info->format;
     created_components = info->components;
     *out = 77;
@@ -250,9 +253,6 @@ static void view_format_admission(void) {
         .view_formats = list, .view_format_count = 2 };
     doe_vk_texture *texture = (doe_vk_texture *)&context;
     assert(doe_vk_texture_create(&context, &desc, &texture, NULL) == DOE_VK_UNSUPPORTED); /* not the pair */
-    list[1] = DOE_VK_FORMAT_RGBA8_SRGB;
-    desc.usage = DOE_VK_TEXTURE_STORAGE;
-    assert(doe_vk_texture_create(&context, &desc, &texture, NULL) == DOE_VK_UNSUPPORTED); /* srgb storage */
     desc.view_formats = NULL;
     assert(doe_vk_texture_create(&context, &desc, &texture, NULL) == DOE_VK_INVALID_ARGUMENT);
     assert(texture == (doe_vk_texture *)&context && context.references == 1);
@@ -263,6 +263,7 @@ static void view_format_admission(void) {
     doe_vk_texture_view_desc view_desc = { DOE_VK_VIEW_2D, 0, 1, 0, 1, DOE_VK_ASPECT_ALL, DOE_VK_FORMAT_RGBA8_SRGB, {0} };
     doe_vk_texture_view *view = (doe_vk_texture_view *)&context;
     assert(doe_vk_texture_view_create(&image, &view_desc, &view, NULL) == DOE_VK_INVALID_ARGUMENT); /* immutable */
+    image.desc.usage |= DOE_VK_TEXTURE_STORAGE;
     image.view_formats[0] = DOE_VK_FORMAT_RGBA8_UNORM;
     image.view_formats[1] = DOE_VK_FORMAT_RGBA8_SRGB;
     image.view_format_count = 2;
@@ -271,10 +272,12 @@ static void view_format_admission(void) {
     assert(view == (doe_vk_texture_view *)&context && image.references == 1);
     view_desc.format = DOE_VK_FORMAT_RGBA8_SRGB;
     assert(doe_vk_texture_view_create(&image, &view_desc, &view, NULL) == DOE_VK_OK);
+    assert(restricted_usage == DOE_VK_TEXTURE_SAMPLED && doe_vk_texture_view_usage(view) == restricted_usage);
     assert(created_view_format == DOE_VK_FORMAT_RGBA8_SRGB && view->format == DOE_VK_FORMAT_RGBA8_SRGB);
     doe_vk_texture_view_release(view);
     view_desc.format = 0;
     assert(doe_vk_texture_view_create(&image, &view_desc, &view, NULL) == DOE_VK_OK);
+    assert(restricted_usage == 0 && doe_vk_texture_view_usage(view) == image.desc.usage);
     assert(created_view_format == DOE_VK_FORMAT_RGBA8_UNORM && view->format == DOE_VK_FORMAT_RGBA8_UNORM);
     assert(created_components.r == 0 && created_components.g == 0 && created_components.b == 0 &&
         created_components.a == 0 && !doe_vk_texture_view_swizzled(view));
