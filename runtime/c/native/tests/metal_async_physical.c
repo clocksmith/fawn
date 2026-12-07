@@ -110,14 +110,6 @@ static void observe(state *s, const char *phase)
     uint32_t info = doeNativeQueueSyncInfo(s->queue);
     REQUIRE((info & DOE_NATIVE_QUEUE_SYNC_BACKEND_METAL) && !s->errors);
     unresolved = (info & DOE_NATIVE_QUEUE_SYNC_DEFERRED_SUBMISSIONS) != 0;
-    if (!unresolved) {
-        unsigned done = 0;
-        WGPUQueueWorkDoneCallbackInfo callback = {.mode=WGPUCallbackMode_AllowSpontaneous,
-            .callback=completion_reply,.userdata1=&done};
-        WGPUFuture future = wgpuQueueOnSubmittedWorkDone(s->queue,callback);
-        wait_future(s, future);
-        REQUIRE(done == 1);
-    }
     checkpoint(phase,unresolved ? "unknown" : "completed",unresolved ? 1 : 0,s->errors);
 }
 static void submit_record(state *s, const char *phase, WGPUCommandBuffer command)
@@ -131,15 +123,14 @@ static void submit_record(state *s, const char *phase, WGPUCommandBuffer command
 }
 static void terminal(state *s)
 {
-    struct timespec now, deadline;
-    REQUIRE(doe_monotonic_now(&now).status == DOE_HOST_OK);
-    REQUIRE(doe_time_add(&now,UINT64_C(5000000000),&deadline).status == DOE_HOST_OK);
-    do {
-        observe(s,"completion-poll");
-        if (!unresolved) break;
-        REQUIRE(doe_monotonic_now(&now).status == DOE_HOST_OK && !doe_time_reached(&now,&deadline));
-        REQUIRE(doe_sleep_for(UINT64_C(1000000)).status == DOE_HOST_OK);
-    } while (true);
+    unsigned done = 0;
+    WGPUQueueWorkDoneCallbackInfo callback = {.mode=WGPUCallbackMode_AllowSpontaneous,
+        .callback=completion_reply,.userdata1=&done};
+    WGPUFuture future = wgpuQueueOnSubmittedWorkDone(s->queue,callback);
+    wait_future(s, future);
+    REQUIRE(done == 1 && !s->errors);
+    observe(s,"completion-poll");
+    REQUIRE(!unresolved);
 }
 static void capture(state *s, WGPUBuffer readback, unsigned arm)
 {
