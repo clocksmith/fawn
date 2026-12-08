@@ -4,7 +4,7 @@ Fawn is an experimental Chromium browser for demanding WebGPU work. Its goal is
 to help the apps you already use do more on the same hardware and make GPU
 failures easier to investigate.
 
-**Doe** is Fawn's WebGPU runtime and WGSL compiler. It also runs independently
+**Doe** is Fawn's WebGPU runtime and WGSL compiler: a native WebGPU implementation, an alternative to Dawn and wgpu, whose runtime and compiler are being moved to C (a Zig version is retained). It also runs independently
 in Node, Bun, Deno and native applications. DoeLab tests improvements, and
 DoeProof records execution and qualification evidence. Explore the graphics
 and compute demos at [canvascontext.com](https://canvascontext.com/).
