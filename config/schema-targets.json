@@ -2,10 +2,6 @@
   "schemaVersion": 2,
   "targets": [
     {
-      "schema": "config/fawn-engineering-investigation-suite.schema.json",
-      "data": "config/fawn-engineering-investigation-suite.json"
-    },
-    {
       "schema": "config/csl-quarantine.schema.json",
       "data": "config/csl-quarantine.json"
     },

@@ -688,7 +688,7 @@ classified and cannot be promoted by benchmark results.
 - Fawn workspace behavioral gates are the frozen
   [case set](../config/fawn-workspace-qualification.json). A step's assessment
   may become established only from a full result admitted by
-  [the semantic validator](../browser/workspace/qualification/validate.js) for
+  [the semantic validator](https://github.com/clocksmith/gamma/blob/main/projects/workspace/qualification/validate.js) for
   committed source. That result must have persisted owner generations, identical
   stale-command rejection in every adapter, and completed, failed or unknown
   outcomes retained across restart, consistently across the research,

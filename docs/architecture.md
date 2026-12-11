@@ -220,7 +220,8 @@ The important boundary distinctions are:
 - `doe-gpu` is the package surface over that runtime
 - `doe-gpu/browser` is a browser wrapper, not the Doe runtime running inside the browser
 - `browser/chromium` owns the experimental Chromium runtime integration
-- `browser/workspace` owns the durable workspace service above stock Chromium;
+- the durable workspace service above stock Chromium (Gammatron) lives in
+  [Gamma `projects/workspace`](https://github.com/clocksmith/gamma/tree/main/projects/workspace); `browser/workspace` is a pointer and
   [its status](status/fawn-workspace.md) records the admitted evidence
 - `bench` owns evaluation tooling; its explicitly public ONNX evaluation distribution packages the supported integration without transferring runtime ownership
 

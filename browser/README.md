@@ -1,15 +1,15 @@
 # Browser
 
-`browser/` contains the browser-agnostic **Gammatron** workspace service and
-separate Chromium integration for the **Doe** runtime, both in
+`browser/` contains the Chromium integration for the **Doe** runtime in
 [clocksmith/fawn](https://github.com/clocksmith/fawn). **Fawn** names the custom
-Chromium browser.
+Chromium browser. The browser-agnostic **Gammatron** workspace service lives in
+[clocksmith/gamma `projects/workspace`](https://github.com/clocksmith/gamma/tree/main/projects/workspace).
 
 - `browser/workspace/`
-  - Gammatron: the shared observation, action, and recovery service above stock
-    Chrome/Chromium by default, behavior-qualified on its frozen case
-    set and advantaged only on its frozen differentiation suite (see its
-    [README](workspace/README.md)). The
+  - pointer only: Gammatron moved to Gamma; Fawn keeps the browser integration
+    (runtime selector flag ABI, GPU presentation oracle and capture harness in
+    `bench/external-projects/webgpu-graphics-campaigns/`) and the evidence
+    binding (see the [pointer](workspace/README.md)). The
     [workspace contract](../docs/fawn-workspace-contract.md) owns its
     requirements and [status](../docs/status/fawn-workspace.md) records what is
     established.

@@ -1,7 +1,7 @@
 # Gammatron durable workspace contract
 
 Status: **shared service (`@doe/gammatron`, formerly "Fawn Workspace") implemented in
-[`browser/workspace`](../browser/workspace/README.md); behavioral gates frozen; see
+[Gamma `projects/workspace`](https://github.com/clocksmith/gamma/tree/main/projects/workspace) ([pointer](../browser/workspace/README.md)); behavioral gates frozen; see
 [status](status/fawn-workspace.md) for admitted evidence**.
 (**Naming boundary:** **Doe** is the WebGPU runtime, **Fawn** is the custom
 Chromium browser build, and **Gammatron** is this browser-agnostic workspace layer
@@ -45,7 +45,7 @@ while queued. Attachment and application acceptance are separate observations;
 either can remain uncertain. A site may read attached bytes before form submission,
 and revocation cannot retract prior disclosure. Bounded staged snapshots outlive
 open-page use and retire only after browsers close. The
-[upload API and config migration](../browser/workspace/README.md#explicit-file-uploads)
+[upload API and config migration](https://github.com/clocksmith/gamma/blob/main/projects/workspace/README.md#explicit-file-uploads)
 own the concrete input shapes and development checks.
 
 Add Chromium hooks and browser-runtime integration only when measured benefits
@@ -56,7 +56,7 @@ policy cannot move into the GPU runtime or shared authority machinery.
 
 ## Versioned observations and action admission
 
-The optional [client trace prototype](../browser/workspace/trace-dag.md) reuses
+The optional [client trace prototype](https://github.com/clocksmith/gamma/blob/main/projects/workspace/trace-dag.md) reuses
 completed, slot-bound paths above this service. Its structural fingerprints are
 lookup hints, not authority. Replay binds fresh observations and retains normal
 admission, dispatch and value-retention checks. Final submission is excluded.
@@ -73,7 +73,7 @@ submission. A planner's completion assertion alone does not establish completion
 Admission errors carry `details.neverDispatched: {code}` only after the service
 persists `COMMAND_REJECTED`. A stale-looking error code alone permits no retry.
 
-Opt-in [personal persistence](../browser/workspace/workflow-store.md) isolates
+Opt-in [personal persistence](https://github.com/clocksmith/gamma/blob/main/projects/workspace/workflow-store.md) isolates
 owner/account/template namespaces and adds account context to prefix identity.
 Trusted task definitions check account context and slot disclosure before dispatch.
 Verified learning publishes under a cross-process lock after reloading the latest
@@ -196,7 +196,7 @@ benefits that justify their compatibility and maintenance costs.
 
 The trusted dispatcher, durable ownership generations, versioned-observation
 admission and uncertain-action journal are implemented in
-[`browser/workspace`](../browser/workspace/README.md). Its protocol section
+[Gamma `projects/workspace`](https://github.com/clocksmith/gamma/tree/main/projects/workspace). Its protocol section
 specifies target identity, authorization scope, observation expiry and scope,
 precondition evaluation, migration, adapter credentials, caller authentication
 and mutation coverage.
@@ -205,7 +205,7 @@ The behavioral gates are frozen in
 [`config/fawn-workspace-qualification.json`](../config/fawn-workspace-qualification.json).
 It holds cases, authorization scopes, failure locations, expected outcomes, the
 fixture site's hash and its independent oracles. The
-[qualification harness](../browser/workspace/README.md#qualification) runs every
+[qualification harness](https://github.com/clocksmith/gamma/blob/main/projects/workspace/README.md#qualification) runs every
 case through each adapter and workflow. Its semantic validator admits a full
 result only for committed source matching the frozen identities, after
 re-verifying every journal and reconciling effects with the fixture's own
@@ -236,7 +236,7 @@ action. All action, completion and reconciliation probes address the recorded pa
 Reconciliation derives both the probe and its read grant from the original action's
 page, regardless of an omitted or different caller `pageId`. URL-only and empty
 condition checks still require that page's current read authority. The focused
-[two-adapter regression](../browser/workspace/test/browser/reconciliation-scope.test.js)
+[two-adapter regression](https://github.com/clocksmith/gamma/blob/main/projects/workspace/test/browser/reconciliation-scope.test.js)
 covers wrong-tab grants, revocation, regional limits and recovery without retry.
 Playwright and raw CDP discover popups and retain closed identities. Administrators
 can inspect pages, create a blank tab, focus a tab and select a region through the

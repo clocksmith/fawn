@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://doe.local/schemas/fawn-workspace-service.schema.json",
   "title": "Fawn workspace service configuration",
-  "description": "Tunables and protocol coverage for the Fawn shared observation, action and recovery service in browser/workspace. Implementation existence does not qualify the service; docs/fawn-workspace-contract.md owns acceptance.",
+  "description": "Tunables and protocol coverage for the shared observation, action and recovery service as qualified from Fawn history (browser/workspace before commit e0ef18cbeb152cf86d43b3279b99a2ee85f98010); the frozen case set names this file. The live service and its config are Gammatron in clocksmith/gamma projects/workspace. Implementation existence does not qualify the service; docs/fawn-workspace-contract.md owns acceptance.",
   "type": "object",
   "additionalProperties": false,
   "required": [

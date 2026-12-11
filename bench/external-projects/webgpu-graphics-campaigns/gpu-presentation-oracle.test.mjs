@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { assertSolidPixels, decodePng, extractRenderShaders, presentationReceipt } from '../support/gpu-presentation-oracle.js';
+import { assertSolidPixels, decodePng, extractRenderShaders, presentationReceipt } from './gpu-presentation-oracle.js';
 
 // Independent Pillow RGBA encodings, not produced by the decoder under test.
 const samples = [
@@ -28,7 +28,7 @@ assert.throws(() => presentationReceipt(green, samples[2][1], { queueCompleted: 
 assert.throws(() => presentationReceipt(green, samples[2][1], { queueCompleted: true, sequence: 0 }), /submission sequence/);
 assert.throws(() => presentationReceipt(green, samples[3][1], { queueCompleted: true, sequence: 3 }), /compositor pixel/,
   'queue completion alone cannot qualify a wrong or stale screenshot');
-const fixture = readFileSync(new URL('../fixtures/gpu-composition.html', import.meta.url), 'utf8');
+const fixture = readFileSync(new URL('./fixtures/gpu-composition.html', import.meta.url), 'utf8');
 const shaders = extractRenderShaders(fixture);
 assert.match(shaders.vertex, /@vertex/);
 assert.match(shaders.fragment, /@fragment/);

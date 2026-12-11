@@ -126,8 +126,7 @@
       "runtime/vendor",
       "runtime/bridge",
       "packages/doe-gpu",
-      "browser/chromium",
-      "browser/workspace"
+      "browser/chromium"
     ],
     "grouping": {
       "artifactFields": [

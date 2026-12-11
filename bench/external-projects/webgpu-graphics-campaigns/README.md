@@ -27,3 +27,12 @@ python3 bench/external-projects/webgpu-graphics-campaigns/prepare_sources.py --d
 node bench/external-projects/webgpu-graphics-campaigns/capture_campaign.mjs --backend amd-vulkan --plan-only
 python3 -m bench.gates.webgpu_graphics_campaign_gate
 ```
+
+`gpu-presentation-oracle.js` is the displayed-canvas presentation oracle the
+campaign manifests and `bench/external-projects/d4da-world` use. It and the
+capture harness have unit tests here (they moved from the former
+`browser/workspace`, now Gammatron in clocksmith/gamma):
+
+```bash
+node --test bench/external-projects/webgpu-graphics-campaigns/*.test.mjs
+```

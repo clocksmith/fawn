@@ -54,7 +54,7 @@
       "promotionGate": "A shared implemented service passes authority, uncertainty and workflow fault tests and demonstrates complete-task value against competent stock Chromium/Playwright. Documentation, artwork and GPU/browser receipts do not establish workspace acceptance.",
       "authorityPaths": [
         "docs/fawn-workspace-contract.md",
-        "browser/workspace/CATSCAN.md",
+        "browser/workspace/README.md",
         "docs/status/fawn-workspace.md"
       ]
     },
@@ -359,9 +359,12 @@
   "fawnWorkspace": {
     "contractPath": "docs/fawn-workspace-contract.md",
     "statusPath": "docs/status/fawn-workspace.md",
-    "charterPath": "browser/workspace/CATSCAN.md",
-    "implementationPath": "browser/workspace/src",
-    "developmentTestsPath": "browser/workspace/test",
+    "charterPath": "browser/workspace/README.md",
+    "implementationRepository": "clocksmith/gamma",
+    "implementationRevision": "4f7a1d34eda391f49385b1ee7c8da89c6399c20a",
+    "implementationPath": "projects/workspace/src",
+    "developmentTestsPath": "projects/workspace/test",
+    "fawnHistoryRevision": "e0ef18cbeb152cf86d43b3279b99a2ee85f98010",
     "qualificationEvidence": {
       "caseSetPath": "config/fawn-workspace-qualification.json",
       "validatorPath": "browser/workspace/qualification/validate.js",

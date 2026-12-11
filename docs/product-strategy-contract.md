@@ -246,7 +246,7 @@ No strategy state changes; step 5 stays unestablished until that rule passes.
 Schema version 11 and strategy version 6.4.0 bind workspace assessments to
 evidence. `fawnWorkspace.qualificationEvidence` names:
 - the frozen [case set](../config/fawn-workspace-qualification.json) and the
-  [validator](../browser/workspace/qualification/validate.js)
+  [validator](https://github.com/clocksmith/gamma/blob/main/projects/workspace/qualification/validate.js)
 - the admitted verdict and comparison under `reports/fawn-workspace/`
 - the source commit they ran
 - the scope: the frozen case set on the recorded browser and host, which is not
@@ -302,7 +302,7 @@ No lane, comparator, milestone or assessment changes meaning.
 ## Implemented, unqualified workspace machinery
 
 Schema version 9 and strategy version 6.2.0 record that the shared workspace
-service exists in [`browser/workspace`](../browser/workspace/README.md).
+service exists in [Gamma `projects/workspace`](https://github.com/clocksmith/gamma/tree/main/projects/workspace).
 `fawnWorkspace` adds the required `implementationPath` and
 `developmentTestsPath` fields. Its `implementationStatus` becomes
 `partially-implemented-unqualified`, and steps 1–4 (service, observation/action

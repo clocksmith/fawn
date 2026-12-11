@@ -8,7 +8,7 @@ wins lead to page WebGPU ownership, then separately selected wider GPU paths;
 [maintainability](../browser/chromium/acceptance.md#maintainability-acceptance)
 is mandatory and measured throughout. Stock Chromium+Dawn versus forced-Doe
 Chromium (**Fawn**) isolates the provider with ordinary applications unchanged.
-**Gammatron** (the durable workspace layer in `browser/workspace/`, formerly "Fawn
+**Gammatron** (the durable workspace layer in Gamma `projects/workspace`, formerly "Fawn
 Workspace") has separate acceptance above stock Chrome and cannot stand in for
 that proof.
 
@@ -81,7 +81,7 @@ treatment and a competent Chromium/Playwright baseline. Legacy receipts retain
 their original meaning; neither shell gains nor GPU recovery qualify the service.
 
 In these retained lanes, `Fawn` names the modified-Chromium browser build
-(`Fawn.app`), distinct from **Gammatron** (`browser/workspace/`, the durable
+(`Fawn.app`), distinct from **Gammatron** (Gamma `projects/workspace`, the durable
 workspace service above stock Chrome). The four distinct operational lanes are:
 
 - **Lane A:** Stock Chromium + Playwright + Dawn

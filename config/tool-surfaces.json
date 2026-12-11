@@ -165,31 +165,6 @@
       ]
     },
     {
-      "id": "fawn-workspace-service",
-      "audience": "internal",
-      "kind": "browser_lane",
-      "stability": "experimental",
-      "shipped": false,
-      "summary": "Repo-only Fawn shared observation, action and recovery service above stock Chromium, with Playwright and raw-CDP adapters, qualification harness and baseline comparison. Behavior qualified on its frozen case set and advantaged only on its frozen differentiation suite; no public API.",
-      "rootPaths": [
-        "browser/workspace"
-      ],
-      "entrypoints": [
-        "browser/workspace/src/service.js",
-        "browser/workspace/test/run-tests.js",
-        "browser/workspace/qualification/run.js",
-        "browser/workspace/qualification/validate.js",
-        "browser/workspace/qualification/compare.js",
-        "browser/workspace/qualification/differentiate.js",
-        "browser/workspace/qualification/product-compare.js",
-        "browser/workspace/qualification/held-out-and-live-investigations.js"
-      ],
-      "docs": [
-        "browser/workspace/README.md",
-        "docs/fawn-workspace-contract.md"
-      ]
-    },
-    {
       "id": "cts-provider-tooling",
       "audience": "internal",
       "kind": "operator_cli",

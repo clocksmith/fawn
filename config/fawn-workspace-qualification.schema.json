@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://doe.local/schemas/fawn-workspace-qualification.schema.json",
   "title": "Fawn workspace behavioral qualification case set",
-  "description": "Frozen fixtures, authorization scopes, failure locations, expected outcomes and independent oracles for docs/fawn-workspace-contract.md. browser/workspace/qualification/run.js executes the cases and validate.js admits results; changing a case, oracle or the fixture site hash is a new freeze.",
+  "description": "Frozen fixtures, authorization scopes, failure locations, expected outcomes and independent oracles for docs/fawn-workspace-contract.md. At each verdict's recorded source commit, browser/workspace/qualification/run.js executed the cases and validate.js admitted results (Fawn history; the harness now lives in clocksmith/gamma projects/workspace); changing a case, oracle or the fixture site hash is a new freeze.",
   "type": "object",
   "additionalProperties": false,
   "required": [

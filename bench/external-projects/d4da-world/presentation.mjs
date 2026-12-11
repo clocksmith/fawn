@@ -1,7 +1,7 @@
 // Compositor consistency for one held application frame. This is not a scene oracle.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { decodePng } from '../../../browser/workspace/test/support/gpu-presentation-oracle.js';
+import { decodePng } from '../webgpu-graphics-campaigns/gpu-presentation-oracle.js';
 
 // Evaluated in the page. Hold only the application's next tick; unrelated rAFs
 // keep running so Chromium can composite and Playwright can take its screenshot.
