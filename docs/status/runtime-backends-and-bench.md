@@ -488,8 +488,10 @@ first-token gain, initial tail and control requirements. Experimental production
 policy and ownership metadata are restored. Complete-generation control instability
 prevents attribution of lower completion samples. No new runtime superiority is
 established. Raw cohorts, the patch, failed checks and passing UMAP/rendering
-correctness regressions remain retained. Vulkan is the permitted backend; Metal
-follows and D3D12 stays deferred. Browser discovery remains closed.
+correctness regressions remain retained. Vulkan was the permitted backend for
+this pass. D3D12 is selected for qualification but not qualified
+([strategic constraints](../../GOALS.md#strategic-constraints)). Browser discovery
+remains closed.
 
 The [binding-cache pass](../../reports/benchmarks/amd-vulkan/20261004-binding-attribution/README.md)
 closes the UMAP binding-optimization line without a production candidate.

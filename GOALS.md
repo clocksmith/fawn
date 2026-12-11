@@ -186,6 +186,9 @@ The independent compiler and runtime retain these outcomes:
   across Vulkan, Metal and D3D12. Each physical backend keeps its own evidence;
   shared source and cross-machine synchronization do not transfer qualification.
   The initial Vulkan application proof and integrated browser gates remain open.
+  D3D12 is selected for qualification but not qualified: a Windows package
+  exists, which is a reason to test it, not evidence that it passes. It is not a
+  release gate until the shipped C build passes on physical Windows hardware.
 - Modern-stack scope is an explicit supported OS/GPU/driver/API envelope in the
   [support matrix](docs/doe-support-matrix.md), not a promise to cover historical
   platforms. Prefer simpler owners and fewer compatibility paths within that
