@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -16,6 +17,15 @@ CONTRACT_PATH = REPO_ROOT / "config/fawn-doe-integrated-comparison.json"
 
 def load(relative: str) -> dict:
     return json.loads((REPO_ROOT / relative).read_text(encoding="utf-8"))
+
+
+def held_out_workflows() -> dict:
+    """The frozen held-out specification, read from the Fawn revision that still holds it."""
+    revision = load("config/doe-product-strategy.json")["fawnWorkspace"]["fawnHistoryRevision"]
+    path = load("config/browser-product-comparison-policy.json")["workspaceComparison"]["modelDrivenDifferentiation"]["workflows"]["heldOut"]
+    spec = subprocess.run(["git", "show", f"{revision}:{path}"],
+                          cwd=REPO_ROOT, check=True, stdout=subprocess.PIPE).stdout
+    return json.loads(spec)
 
 
 def sha256(relative: str) -> str:
@@ -52,7 +62,7 @@ class IntegratedComparisonContractTests(unittest.TestCase):
         suite = load(agent["source"]["policyPath"])["workspaceComparison"]["modelDrivenDifferentiation"]
         scenarios = len(load("config/browser-product-comparison-policy.json")["workspaceComparison"]["differentiation"]["scenarios"]) \
             + len(load("config/browser-product-comparison-policy.json")["workspaceComparison"]["revalidatedDifferentiation"]["scenarios"]) \
-            + sum(len(workflow["scenarios"]) for workflow in load("browser/workspace/qualification/model-agent/held-out-workflows.json")["workflows"].values())
+            + sum(len(workflow["scenarios"]) for workflow in held_out_workflows()["workflows"].values())
         tasks = scenarios * agent["repetitions"] * len(agent["armRoles"])
         prices = agent["spend"]["pricesPerMillionTokensUsd"]
         per_task = (suite["agent"]["maxInputTokensPerTask"] * prices["input"]

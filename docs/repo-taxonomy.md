@@ -41,8 +41,9 @@ discovered agent instructions. Supporting archives live with their owning famili
 ### Browser
 
 - `browser/workspace`
-  - Gammatron durable browser workspaces: the shared service above stock
-    Chrome/Chromium by default (implemented; see [its status](status/fawn-workspace.md))
+  - pointer only: Gammatron durable browser workspaces live in
+    [Gamma `projects/workspace`](https://github.com/clocksmith/gamma/tree/main/projects/workspace); Fawn keeps the browser integration
+    and the evidence binding (see [its status](status/fawn-workspace.md))
 - `browser/chromium`
   - the repo-local, optional Chromium runtime-integration layer
 - `browser/chromium_webgpu_lane`

@@ -21,7 +21,7 @@ there is no `deco/doe` alias. The JavaScript package remains `doe-gpu`.
 | Surface | What it does | Start here |
 | --- | --- | --- |
 | Fawn | WebGPU-focused Chromium browser; browser-specific acceptance is tracked separately | [Browser scope](docs/fawn-browser-product-requirements-proposal.md) · [Chromium integration](browser/chromium/README.md) |
-| Gammatron | Browser observation, authorized actions, handoff and recovery | [Workspace service](browser/workspace/README.md) · [Workspace contract](docs/fawn-workspace-contract.md) |
+| Gammatron | Browser observation, authorized actions, handoff and recovery | [Workspace service (Gamma)](https://github.com/clocksmith/gamma/tree/main/projects/workspace) · [Workspace contract](docs/fawn-workspace-contract.md) |
 | Doe | Native WebGPU execution and WGSL compilation | [Runtime](runtime/c/README.md) · [Compiler](runtime/c/compiler/README.md) · [Package API](packages/doe-gpu/README.md) |
 | GPU demos | Artwork rendered by the active browser backend | [Canvas demos](https://canvascontext.com/) · [Source](browser/chromium/resources/) |
 
@@ -37,7 +37,8 @@ Fawn browser or prove that a webpage is running on Doe.
 
 ## Gammatron workspaces
 
-The [workspace service](browser/workspace/README.md) runs above stock Chromium
+The [workspace service](https://github.com/clocksmith/gamma/tree/main/projects/workspace) lives in Gamma `projects/workspace`; Fawn keeps
+the browser integration ([pointer](browser/workspace/README.md)). It runs above stock Chromium
 through Playwright and CDP adapters. It preserves ownership, observations and
 completed, failed or uncertain action outcomes across interruption. Start there
 for the protocol, source layout and developer commands. The

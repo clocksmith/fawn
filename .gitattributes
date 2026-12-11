@@ -4,8 +4,6 @@ runtime/zig/**/*.zig text eol=lf
 runtime/vendor/webgpu-headers/webgpu.h -text
 # Frozen independent reference copy retains the same admitted bytes.
 runtime/zig/vendor/webgpu-headers/webgpu.h -text
-# The workspace's independent fixture is frozen by its exact SHA-256.
-browser/workspace/qualification/fixture-site.js text eol=lf
 # Managed Chromium patches must apply to canonical upstream bytes on every host.
 browser/chromium/patches/*.patch text eol=lf
 # Platform qualification receipts retain the producer's exact bytes and hashes.

@@ -6,9 +6,9 @@ import {
   buildCaptureCampaignPlan,
   resolveGraphicsLaunchArgs,
   startLocalStaticWorkloadServer,
-} from '../../../../bench/external-projects/webgpu-graphics-campaigns/capture_campaign.mjs';
+} from './capture_campaign.mjs';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 const planVk = buildCaptureCampaignPlan({ repoRoot: root, backendId: 'amd-vulkan' });
 assert.equal(planVk.graphicsWorkloads.length, 4);

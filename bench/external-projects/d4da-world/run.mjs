@@ -58,7 +58,7 @@ try {
   result.browserPath = await realpath(values.browser);
   result.browserSha256 = sha256(await readFile(result.browserPath));
   result.harness = await Promise.all(['run.mjs', 'observe.mjs', 'oracle.mjs', 'presentation.mjs',
-    '../../../browser/workspace/test/support/gpu-presentation-oracle.js', 'process-metrics.mjs', 'plan.json'].map(async name =>
+    '../webgpu-graphics-campaigns/gpu-presentation-oracle.js', 'process-metrics.mjs', 'plan.json'].map(async name =>
     ({ name, sha256: sha256(await readFile(resolve(here, name))) })));
   assert.equal(plan.schemaVersion, 2, 'Expected graphics plan v2');
   assert(Object.hasOwn(plan.platformBrowserArgs, process.platform), `Unsupported platform: ${process.platform}`);

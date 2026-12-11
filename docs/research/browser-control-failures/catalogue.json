@@ -3,6 +3,7 @@
   "collectedAt": "2026-11-09",
   "purpose": "Failure discovery and future regression design for Fawn browser control; not a benchmark, product promotion or roadmap change.",
   "sourceRevision": "f49a1f4a7dd93d1dfa9b86e3f99ed8b45aa74f97",
+  "sourcePathNote": "candidateOwner paths name Fawn files at sourceRevision. The browser/workspace service moved to clocksmith/gamma projects/workspace after Fawn commit e0ef18cbeb152cf86d43b3279b99a2ee85f98010; the same subpaths live there.",
   "sources": [
     {
       "id": "github:microsoft/playwright#41874",

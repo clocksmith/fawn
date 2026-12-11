@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import subprocess
 import unittest
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,13 @@ def load_strategy() -> dict[str, Any]:
 
 def load_json(relative: str) -> dict[str, Any]:
     return json.loads((REPO_ROOT / relative).read_text(encoding="utf-8"))
+
+
+def frozen_bytes(revision: str, relative: str) -> bytes:
+    """Read a frozen workspace input from the Fawn revision that still holds it (needs full history)."""
+    return subprocess.run(
+        ["git", "show", f"{revision}:{relative}"], cwd=REPO_ROOT, check=True, stdout=subprocess.PIPE
+    ).stdout
 
 
 ESTABLISHED = "established-on-frozen-case-set"
@@ -172,8 +180,12 @@ class FawnWorkspaceStrategyTests(unittest.TestCase):
             )
         for field in ("contractPath", "statusPath", "charterPath"):
             self.assertTrue((REPO_ROOT / workspace[field]).is_file(), field)
+        # The implementation lives in Gamma; Fawn's pointer must name its owner and revision.
+        pointer = (REPO_ROOT / workspace["charterPath"]).read_text(encoding="utf-8")
+        for field in ("implementationRepository", "implementationRevision"):
+            self.assertIn(workspace[field], pointer, field)
         for field in ("implementationPath", "developmentTestsPath"):
-            self.assertTrue((REPO_ROOT / workspace[field]).is_dir(), field)
+            self.assertFalse((REPO_ROOT / workspace[field]).exists(), field)
         reversed_steps = copy.deepcopy(strategy)
         reversed_steps["fawnWorkspace"]["steps"].reverse()
         self.assertFalse(validator().is_valid(reversed_steps))
@@ -274,14 +286,15 @@ class FawnWorkspaceStrategyTests(unittest.TestCase):
             self.assertTrue(stronger_control_failures(strategy, altered))
 
     def test_model_driven_freeze_matches_its_pinned_artifacts(self) -> None:
+        revision = load_strategy()["fawnWorkspace"]["fawnHistoryRevision"]
         suite = load_json("config/browser-product-comparison-policy.json")["workspaceComparison"]["modelDrivenDifferentiation"]
         for artifact in suite["frozenArtifacts"]:
             with self.subTest(path=artifact["path"]):
-                digest = hashlib.sha256((REPO_ROOT / artifact["path"]).read_bytes()).hexdigest()
+                digest = hashlib.sha256(frozen_bytes(revision, artifact["path"])).hexdigest()
                 self.assertEqual(digest, artifact["sha256"], "a frozen prompt, tool description or held-out specification changed")
         for site in suite["fixtureSites"]["sites"]:
             with self.subTest(path=site["path"]):
-                digest = hashlib.sha256((REPO_ROOT / site["path"]).read_bytes()).hexdigest()
+                digest = hashlib.sha256(frozen_bytes(revision, site["path"])).hexdigest()
                 self.assertEqual(digest, site["sha256"], "an application fixture changed after its hash was bound")
 
     def test_binding_rejects_evidence_that_does_not_establish_a_step(self) -> None:

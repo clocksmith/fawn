@@ -67,7 +67,7 @@ package compatibility advantage, or user preference is established.
 | Sandboxed native Python with browser bindings | Proposed interpreter integration with mediated DOM access | Establish isolation and lifecycle semantics; account for browser installation, bindings, crash containment, and rebasing. Native CPython alone supplies no sandbox. |
 | External Python controller | Supported automation such as [Playwright Python](https://playwright.dev/python/docs/intro); Python executes outside the page | Measure installation and communication costs against reuse of existing Python packages and browser automation. |
 
-[Fawn already provides](../browser/workspace/README.md) durable browser workspaces
+[Gammatron already provides](https://github.com/clocksmith/gamma/tree/main/projects/workspace) durable browser workspaces
 above stock Chromium through a JavaScript service with Playwright and private-pipe
 CDP adapters. Its dispatcher supports navigation, click, fill, select, submit,
 and download with authority and recovery checks. That is existing automation
