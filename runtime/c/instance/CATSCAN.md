@@ -26,7 +26,7 @@ Own instance allocation, identity, references, completion queue lifetime and cle
 - Copied queue views borrow, never silently retain or point to temporary wrappers.
 - Full-call leases outlive callbacks that free payloads and release caller references.
 - Failed or uncertain synchronization cleanup never authorizes freeing live storage.
-- Default Zig, historical evidence and separately qualified owner selections remain available.
+- C is gated default; Zig is a labeled reference; evidence and qualified selections remain.
 - CPU error/unconfigured-surface evidence never qualifies device success or GPU execution.
 - Capability reporting, descriptor admission and bounded timed waits agree under the amendment.
 
@@ -37,7 +37,7 @@ Own instance allocation, identity, references, completion queue lifetime and cle
 
 ## Non-goals
 
-- Production-default promotion, backend parity, physical GPU qualification, new registry/scheduler or performance claims.
+- Backend parity, physical GPU qualification, new registry/scheduler or performance claims.
 
 ## Freedom
 

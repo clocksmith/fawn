@@ -21,7 +21,7 @@ extend historical acceptance.
 - Outputs: bounded scope results and original diagnostics with explicit storage and failure ownership.
 
 ## Invariants
-- Production defaults remain Zig; no hidden allocation, fallback, duplicate classifier or queue.
+- C is the gated default and Zig a labeled reference; no hidden allocation, fallback, duplicate classifier or queue.
 - Callbacks run outside the mutex with no subsequent stack access.
 - Caller lifetime exclusion, final-address initialization and checked cleanup remain explicit.
 - Unknown completion and physical backend obligations stay with existing owners.

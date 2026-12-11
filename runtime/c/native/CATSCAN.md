@@ -41,7 +41,7 @@ compatible views preserve them.
 - Evidence: [Records](README.md) distinguish host, SDK, native/window, browser qualification.
 
 ## Non-goals
-Parallel resource engines, synthetic completion or default cutover.
+Parallel resource engines or synthetic completion.
 
 ## Freedom
 Algorithms vary.

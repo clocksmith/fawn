@@ -28,7 +28,7 @@ PLATFORM = {"os": "macos", "arch": "arm64", "packageFormat": "zip"}
 MEMBERS = {
     "browserExecutable": "Fawn.app/Contents/MacOS/Chromium",
     "appMetadata": "Fawn.app/Contents/Info.plist",
-    "doeRuntime": "Fawn.app/Contents/Frameworks/libwebgpu_doe.so",
+    "doeRuntime": "Fawn.app/Contents/Frameworks/libwebgpu_doe_c.so",
     "dawnFallbackRuntime": "Fawn.app/Contents/Frameworks/libdawn_native.so",
 }
 DOWNLOAD_URL = "https://downloads.doe.dev/Fawn-Doe-macos-arm64.zip"

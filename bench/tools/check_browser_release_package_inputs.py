@@ -20,6 +20,12 @@ except ModuleNotFoundError:
     from _repo_import import ensure_repo_root
 
 REPO_ROOT = ensure_repo_root(__file__)
+
+from bench.lib.doe_c_package import (  # noqa: E402 - needs the repository root on sys.path
+    default_c_compiler_arg,
+    default_c_library_arg,
+    library_flavor,
+)
 PACKER_PATH = (
     REPO_ROOT
     / "browser"
@@ -29,11 +35,13 @@ PACKER_PATH = (
 )
 DEFAULT_PACKAGE_DIR = "browser/chromium/src/out/fawn_release"
 DEFAULT_PACKAGE_ROOT_NAME = "Fawn-Doe-linux-x64"
-DEFAULT_DOE_RUNTIME = "runtime/zig/zig-out/lib/libwebgpu_doe.so"
+# Release inputs qualify the packaged C provider and its compiler (the files the
+# Linux launcher loads from lib/doe/); a retained Zig runtime is reference-only.
+DEFAULT_DOE_RUNTIME = default_c_library_arg("linux")
 DEFAULT_DAWN_FALLBACK_RUNTIME = (
     "browser/chromium/src/out/fawn_release/libdawn_native.so"
 )
-DEFAULT_SHADER_COMPILER = "runtime/zig/zig-out/bin/doe-zig-runtime"
+DEFAULT_SHADER_COMPILER = default_c_compiler_arg("linux")
 RELEASE_PLATFORM_POLICY_PATH = (
     REPO_ROOT / "config" / "browser-release-platform-policy.json"
 )
@@ -972,6 +980,16 @@ def release_candidate_blockers(
                 "release_candidate_channel_required",
                 "browserProduct.channel",
                 "initial browser release artifact must use release_candidate channel",
+            )
+        )
+    doe_runtime_path = str(inputs.get("doeRuntime", {}).get("path", ""))
+    if library_flavor(doe_runtime_path) != "doe-c":
+        blockers.append(
+            failure(
+                "release_candidate_doe_runtime_not_c",
+                "inputs.doeRuntime.path",
+                "release-candidate inputs qualify the packaged C provider (libwebgpu_doe_c); "
+                "a retained Zig runtime is a diagnostic reference only",
             )
         )
     blockers.extend(

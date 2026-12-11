@@ -18,7 +18,7 @@ SCHEMA = REPO_ROOT / "config" / "browser-release-candidate-provenance-report.sch
 MEMBER_PATHS = {
     "browserExecutable": "Fawn.app/Contents/MacOS/Chromium",
     "appMetadata": "Fawn.app/Contents/Info.plist",
-    "doeRuntime": "Fawn.app/Contents/Frameworks/libwebgpu_doe.so",
+    "doeRuntime": "Fawn.app/Contents/Frameworks/libwebgpu_doe_c.so",
     "dawnFallbackRuntime": "Fawn.app/Contents/Frameworks/libdawn_native.so",
 }
 PRODUCT = {

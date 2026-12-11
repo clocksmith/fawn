@@ -47,9 +47,9 @@ def _write_linux_inputs(root: Path) -> dict[str, Path]:
     return {
         "package_dir": package_dir,
         "browser": _write_file(package_dir / "chrome-wrapper", b"browser\n", 0o755),
-        "doe_runtime": _write_file(root / "libwebgpu_doe.so", b"doe runtime\n"),
+        "doe_runtime": _write_file(root / "libwebgpu_doe_c.so", b"doe runtime\n"),
         "dawn_runtime": _write_file(root / "libdawn_native.so", b"dawn runtime\n"),
-        "compiler": _write_file(root / "doe-zig-runtime", b"compiler\n", 0o755),
+        "compiler": _write_file(root / "libdoe_compiler.so", b"compiler\n", 0o755),
     }
 
 
@@ -69,7 +69,7 @@ def _write_linux_candidate_inputs(root: Path) -> dict[str, Path]:
             0o755,
         ),
         "doe_runtime": _write_file(
-            root / "libwebgpu_doe.so",
+            root / "libwebgpu_doe_c.so",
             _elf_x64_payload(),
             0o755,
         ),
@@ -79,7 +79,7 @@ def _write_linux_candidate_inputs(root: Path) -> dict[str, Path]:
             0o755,
         ),
         "compiler": _write_file(
-            root / "doe-zig-runtime",
+            root / "libdoe_compiler.so",
             _elf_x64_payload(),
             0o755,
         ),
@@ -152,9 +152,9 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
             package_dir = root / "fawn-linux"
             browser = _write_file(package_dir / "chrome-wrapper", b"browser\n", 0o755)
             _write_file(package_dir / "libdawn_native.so", b"stale dawn\n", 0o755)
-            doe_runtime = _write_file(root / "libwebgpu_doe.so", b"doe runtime\n", 0o755)
+            doe_runtime = _write_file(root / "libwebgpu_doe_c.so", b"doe runtime\n", 0o755)
             dawn_runtime = _write_file(root / "libdawn_native.so", b"dawn runtime\n", 0o755)
-            compiler = _write_file(root / "doe-zig-runtime", _macho_payload(), 0o755)
+            compiler = _write_file(root / "libdoe_compiler.so", _macho_payload(), 0o755)
 
             report = package_inputs.build_report(
                 package_dir=str(package_dir),
@@ -251,9 +251,9 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
             plist_path.parent.mkdir(parents=True, exist_ok=True)
             with plist_path.open("wb") as handle:
                 plistlib.dump(_macos_plist(), handle)
-            doe_runtime = _write_file(root / "libwebgpu_doe.so", _macho_payload(), 0o755)
+            doe_runtime = _write_file(root / "libwebgpu_doe_c.so", _macho_payload(), 0o755)
             dawn_runtime = _write_file(root / "libdawn_native.so", _macho_payload(), 0o755)
-            compiler = _write_file(root / "doe-zig-runtime", _macho_payload(), 0o755)
+            compiler = _write_file(root / "libdoe_compiler.so", _macho_payload(), 0o755)
 
             report = package_inputs.build_report(
                 package_dir=str(app_dir),
@@ -293,9 +293,9 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
             plist_path.parent.mkdir(parents=True, exist_ok=True)
             with plist_path.open("wb") as handle:
                 plistlib.dump(_macos_plist(), handle)
-            doe_runtime = _write_file(root / "libwebgpu_doe.so", _macho_payload(), 0o755)
+            doe_runtime = _write_file(root / "libwebgpu_doe_c.so", _macho_payload(), 0o755)
             dawn_runtime = _write_file(root / "libdawn_native.so", _macho_payload(), 0o755)
-            compiler = _write_file(root / "doe-zig-runtime", _macho_payload(), 0o755)
+            compiler = _write_file(root / "libdoe_compiler.so", _macho_payload(), 0o755)
 
             report = package_inputs.build_report(
                 package_dir=str(app_dir),
@@ -447,9 +447,9 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
             plist_path.parent.mkdir(parents=True, exist_ok=True)
             with plist_path.open("wb") as handle:
                 plistlib.dump(_macos_plist(), handle)
-            doe_runtime = _write_file(root / "libwebgpu_doe.so", b"\x7fELF\x02\x01" + b"\0" * 12 + b"\xb7\0", 0o755)
+            doe_runtime = _write_file(root / "libwebgpu_doe_c.so", b"\x7fELF\x02\x01" + b"\0" * 12 + b"\xb7\0", 0o755)
             dawn_runtime = _write_file(root / "libdawn_native.so", _macho_payload("x64"), 0o755)
-            compiler = _write_file(root / "doe-zig-runtime", b"compiler\n", 0o755)
+            compiler = _write_file(root / "libdoe_compiler.so", b"compiler\n", 0o755)
 
             report = package_inputs.build_report(
                 package_dir=str(app_dir),
@@ -482,9 +482,9 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
             plist_path.parent.mkdir(parents=True, exist_ok=True)
             with plist_path.open("wb") as handle:
                 plistlib.dump(_macos_plist(display_name="Other Browser"), handle)
-            doe_runtime = _write_file(root / "libwebgpu_doe.so", _macho_payload(), 0o755)
+            doe_runtime = _write_file(root / "libwebgpu_doe_c.so", _macho_payload(), 0o755)
             dawn_runtime = _write_file(root / "libdawn_native.so", _macho_payload(), 0o755)
-            compiler = _write_file(root / "doe-zig-runtime", b"compiler\n", 0o755)
+            compiler = _write_file(root / "libdoe_compiler.so", b"compiler\n", 0o755)
 
             report = package_inputs.build_report(
                 package_dir=str(app_dir),
@@ -522,9 +522,9 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
             plist_path.parent.mkdir(parents=True, exist_ok=True)
             with plist_path.open("wb") as handle:
                 plistlib.dump(_macos_plist(), handle)
-            doe_runtime = _write_file(root / "libwebgpu_doe.so", _macho_payload(), 0o755)
+            doe_runtime = _write_file(root / "libwebgpu_doe_c.so", _macho_payload(), 0o755)
             dawn_runtime = _write_file(root / "libdawn_native.so", _macho_payload(), 0o755)
-            compiler = _write_file(root / "doe-zig-runtime", b"compiler\n", 0o755)
+            compiler = _write_file(root / "libdoe_compiler.so", b"compiler\n", 0o755)
 
             report = package_inputs.build_report(
                 package_dir=str(app_dir),
@@ -564,9 +564,9 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
             root = Path(temp_dir)
             package_dir = root / "fawn-linux"
             _write_file(package_dir / "chrome-wrapper", b"browser\n", 0o644)
-            doe_runtime = _write_file(root / "libwebgpu_doe.so", b"doe runtime\n")
+            doe_runtime = _write_file(root / "libwebgpu_doe_c.so", b"doe runtime\n")
             dawn_runtime = _write_file(root / "libdawn_native.so", b"dawn runtime\n")
-            compiler = _write_file(root / "doe-zig-runtime", b"compiler\n", 0o644)
+            compiler = _write_file(root / "libdoe_compiler.so", b"compiler\n", 0o644)
 
             report = package_inputs.build_report(
                 package_dir=str(package_dir),
@@ -589,9 +589,9 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
             root = Path(temp_dir)
             package_dir = root / "fawn-linux"
             _write_file(package_dir / "chrome-wrapper", b"browser\n", 0o755)
-            doe_runtime = _write_file(root / "libwebgpu_doe.so", b"doe runtime\n", 0o755)
+            doe_runtime = _write_file(root / "libwebgpu_doe_c.so", b"doe runtime\n", 0o755)
             dawn_runtime = _write_file(root / "libdawn_native.so", b"dawn runtime\n", 0o755)
-            compiler = _write_file(root / "doe-zig-runtime", b"compiler\n", 0o755)
+            compiler = _write_file(root / "libdoe_compiler.so", b"compiler\n", 0o755)
 
             report = package_inputs.build_report(
                 package_dir=str(package_dir),
@@ -599,7 +599,7 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
                 doe_runtime=str(doe_runtime),
                 dawn_fallback_runtime=str(dawn_runtime),
                 shader_compiler=str(compiler),
-                doe_runtime_archive_path="Fawn-Doe-linux-x64/./libwebgpu_doe.so",
+                doe_runtime_archive_path="Fawn-Doe-linux-x64/./libwebgpu_doe_c.so",
                 root=root,
             )
 
@@ -611,7 +611,7 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
                     "path": "inputs.doeRuntime.archivePath",
                     "message": (
                         "archive member path must be relative and normalized: "
-                        "Fawn-Doe-linux-x64/./libwebgpu_doe.so"
+                        "Fawn-Doe-linux-x64/./libwebgpu_doe_c.so"
                     ),
                 },
                 report["failures"],
@@ -624,9 +624,9 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
             root = Path(temp_dir)
             package_dir = root / "fawn-linux"
             _write_file(package_dir / "chrome-wrapper", b"browser\n", 0o755)
-            doe_runtime = _write_file(root / "libwebgpu_doe.so", b"doe runtime\n", 0o755)
+            doe_runtime = _write_file(root / "libwebgpu_doe_c.so", b"doe runtime\n", 0o755)
             dawn_runtime = _write_file(root / "libdawn_native.so", b"dawn runtime\n", 0o755)
-            compiler = _write_file(root / "doe-zig-runtime", b"compiler\n", 0o755)
+            compiler = _write_file(root / "libdoe_compiler.so", b"compiler\n", 0o755)
 
             report = package_inputs.build_report(
                 package_dir=str(package_dir),
@@ -659,9 +659,9 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
             root = Path(temp_dir)
             package_dir = root / "fawn-linux"
             _write_file(package_dir / "chrome-wrapper", b"browser\n", 0o755)
-            doe_runtime = _write_file(root / "libwebgpu_doe.so", b"doe runtime\n", 0o755)
+            doe_runtime = _write_file(root / "libwebgpu_doe_c.so", b"doe runtime\n", 0o755)
             dawn_runtime = _write_file(root / "libdawn_native.so", b"dawn runtime\n", 0o755)
-            compiler = _write_file(root / "doe-zig-runtime", b"compiler\n", 0o755)
+            compiler = _write_file(root / "libdoe_compiler.so", b"compiler\n", 0o755)
 
             report = package_inputs.build_report(
                 package_dir=str(package_dir),
@@ -694,9 +694,9 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
             root = Path(temp_dir)
             package_dir = root / "fawn-linux"
             _write_file(package_dir / "chrome-wrapper", b"browser\n", 0o755)
-            doe_runtime = _write_file(root / "libwebgpu_doe.so", b"doe runtime\n", 0o755)
+            doe_runtime = _write_file(root / "libwebgpu_doe_c.so", b"doe runtime\n", 0o755)
             dawn_runtime = _write_file(root / "libdawn_native.so", b"dawn runtime\n", 0o755)
-            compiler = _write_file(root / "doe-zig-runtime", b"compiler\n", 0o755)
+            compiler = _write_file(root / "libdoe_compiler.so", b"compiler\n", 0o755)
 
             report = package_inputs.build_report(
                 package_dir=str(package_dir),
@@ -729,9 +729,9 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
             root = Path(temp_dir)
             package_dir = root / "fawn-linux"
             _write_file(package_dir / "chrome-wrapper", b"browser\n", 0o755)
-            doe_runtime = _write_file(root / "libwebgpu_doe.so", b"doe runtime\n")
+            doe_runtime = _write_file(root / "libwebgpu_doe_c.so", b"doe runtime\n")
             dawn_runtime = _write_file(root / "libdawn_native.so", b"dawn runtime\n")
-            compiler = _write_file(root / "doe-zig-runtime", b"compiler\n", 0o755)
+            compiler = _write_file(root / "libdoe_compiler.so", b"compiler\n", 0o755)
 
             report = package_inputs.build_report(
                 package_dir=str(package_dir),
@@ -761,9 +761,9 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
             root = Path(temp_dir)
             package_dir = root / "fawn-linux"
             _write_file(package_dir / "chrome-wrapper", b"browser\n", 0o755)
-            doe_runtime = _write_file(root / "libwebgpu_doe.so", b"doe runtime\n")
+            doe_runtime = _write_file(root / "libwebgpu_doe_c.so", b"doe runtime\n")
             dawn_runtime = _write_file(root / "libdawn_native.so", b"dawn runtime\n")
-            compiler = _write_file(root / "doe-zig-runtime", b"compiler\n", 0o755)
+            compiler = _write_file(root / "libdoe_compiler.so", b"compiler\n", 0o755)
 
             report = package_inputs.build_report(
                 package_dir=str(package_dir),
@@ -793,9 +793,9 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
             root = Path(temp_dir)
             package_dir = root / "fawn-linux"
             _write_file(package_dir / "chrome-wrapper", b"browser\n", 0o755)
-            doe_runtime = _write_file(root / "libwebgpu_doe.so", b"doe runtime\n")
+            doe_runtime = _write_file(root / "libwebgpu_doe_c.so", b"doe runtime\n")
             dawn_runtime = _write_file(root / "libdawn_native.so", b"dawn runtime\n")
-            compiler = _write_file(root / "doe-zig-runtime", b"compiler\n", 0o755)
+            compiler = _write_file(root / "libdoe_compiler.so", b"compiler\n", 0o755)
 
             report = package_inputs.build_report(
                 package_dir=str(package_dir),
@@ -828,9 +828,9 @@ class BrowserReleasePackageInputsTests(unittest.TestCase):
             root = Path(temp_dir)
             package_dir = root / "fawn-linux"
             _write_file(package_dir / "chrome-wrapper", b"browser\n", 0o755)
-            doe_runtime = _write_file(root / "libwebgpu_doe.so", b"doe runtime\n")
+            doe_runtime = _write_file(root / "libwebgpu_doe_c.so", b"doe runtime\n")
             dawn_runtime = _write_file(root / "libdawn_native.so", b"dawn runtime\n")
-            compiler = _write_file(root / "doe-zig-runtime", b"compiler\n", 0o755)
+            compiler = _write_file(root / "libdoe_compiler.so", b"compiler\n", 0o755)
 
             report = package_inputs.build_report(
                 package_dir=str(package_dir),

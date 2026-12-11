@@ -17,7 +17,7 @@ Own embedded-configuration interpretation and process-once native route decision
 - Output: explicit route/status records without runtime Zig policy delegation.
 
 ## Invariants
-- Default production remains retained Zig; no hidden fallback or duplicate selected policy state.
+- Release and drop-in gates qualify the packaged C provider; retained Zig is a separately labeled reference, never a passing substitute. No hidden fallback or duplicate selected policy state.
 - Borrowed descriptors are immutable for provider-image lifetime; no caller lookup pointer is retained.
 - Deliberate admission/failure differences remain explicit; CPU address lookup does not qualify hardware or cure an unproven Debug failure.
 
@@ -26,7 +26,7 @@ Own embedded-configuration interpretation and process-once native route decision
 - Evidence: [acceptance obligations](ACCEPTANCE.md); current state: [README](README.md).
 
 ## Non-goals
-- Native proc implementation, sidecar ownership, diagnostic storage, device lifetimes, physical backend qualification or production-default promotion.
+- Native proc implementation, sidecar ownership, diagnostic storage, device lifetimes, or physical backend qualification.
 
 ## Freedom
 Any implementation is permitted if it preserves these boundaries and passes the acceptance evidence.

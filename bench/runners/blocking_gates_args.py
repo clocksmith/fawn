@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 
 
+from bench.lib.doe_c_package import default_c_compiler_arg, default_c_library_arg
 from bench.runners.blocking_gates_report import add_report_arguments
 
 
@@ -442,8 +443,8 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--browser-release-package-inputs-doe-runtime",
-        default="runtime/zig/zig-out/lib/libwebgpu_doe.so",
-        help="Doe runtime input passed to the package-input checker.",
+        default=default_c_library_arg("linux"),
+        help="Doe runtime input passed to the package-input checker (packaged C provider).",
     )
     parser.add_argument(
         "--browser-release-package-inputs-dawn-fallback-runtime",
@@ -452,8 +453,8 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--browser-release-package-inputs-shader-compiler",
-        default="runtime/zig/zig-out/bin/doe-zig-runtime",
-        help="Shader compiler input passed to the package-input checker.",
+        default=default_c_compiler_arg("linux"),
+        help="Shader compiler input passed to the package-input checker (packaged C compiler).",
     )
     parser.add_argument(
         "--browser-release-package-inputs-product-version",
@@ -1361,8 +1362,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--dropin-artifact",
-        default="runtime/zig/zig-out/lib/libwebgpu_doe.so",
-        help="Shared library artifact path passed to dropin_gate.py when --with-dropin-gate is set.",
+        default=default_c_library_arg(),
+        help=(
+            "Packaged C provider passed to dropin_gate.py when --with-dropin-gate is set. "
+            "A retained Zig drop-in is refused here; run dropin_gate.py --zig-reference for a labeled reference."
+        ),
     )
     parser.add_argument(
         "--dropin-symbols",
