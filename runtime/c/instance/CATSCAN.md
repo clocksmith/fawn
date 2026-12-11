@@ -1,6 +1,6 @@
-# CATSCAN: Experimental C native instance
+# CATSCAN: C native instance
 
-Parent: [Experimental C migration](../CATSCAN.md)
+Parent: [C compiler and runtime](../CATSCAN.md)
 
 ## Target
 

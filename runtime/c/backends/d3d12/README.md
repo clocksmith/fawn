@@ -1,4 +1,4 @@
-# Experimental C D3D12 backend
+# C D3D12 backend
 
 This is a standalone backend-private C owner, not a production-provider switch
 or a complete WebGPU backend. Windows execution uses the installed SDK's C COM

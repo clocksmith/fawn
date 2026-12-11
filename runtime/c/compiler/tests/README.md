@@ -1,4 +1,4 @@
-# Experimental C compiler developer checks
+# C compiler developer checks
 
 Run `make test SPIRV_VAL=/path/to/already-installed/spirv-val` and `make sanitize`
 from the compiler directory. These commands neither install tools nor invoke Zig.

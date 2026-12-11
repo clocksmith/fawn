@@ -1,6 +1,6 @@
-# CATSCAN: Experimental C D3D12 backend
+# CATSCAN: C D3D12 backend
 
-Parent: [Experimental C migration](../../CATSCAN.md)
+Parent: [C compiler and runtime](../../CATSCAN.md)
 
 ## Target
 

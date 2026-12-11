@@ -1,4 +1,4 @@
-# Experimental C Vulkan backend
+# C Vulkan backend
 
 This private C11 owner implements real Linux LP64 Vulkan 1.2 discovery, device and
 queue selection, capabilities, host-coherent and device-local buffers, sparse

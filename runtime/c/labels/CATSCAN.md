@@ -1,6 +1,6 @@
-# CATSCAN: Experimental C labels
+# CATSCAN: C labels
 
-Parent: [Experimental C migration](../CATSCAN.md)
+Parent: [C compiler and runtime](../CATSCAN.md)
 
 ## Target
 

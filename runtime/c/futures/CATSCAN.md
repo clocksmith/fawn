@@ -1,6 +1,6 @@
-# CATSCAN: Experimental C futures
+# CATSCAN: C futures
 
-Parent: [Experimental C migration](../CATSCAN.md)
+Parent: [C compiler and runtime](../CATSCAN.md)
 
 ## Target
 

@@ -1,4 +1,4 @@
-# Experimental C label-store contract
+# C label-store contract
 
 This is a source/header contract-only snapshot, not an implementation or accepted
 migration. [CONTRACT.sha256](CONTRACT.sha256) binds the reviewed

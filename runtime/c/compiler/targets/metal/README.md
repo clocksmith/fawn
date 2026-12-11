@@ -1,4 +1,4 @@
-# Experimental C Metal target
+# C Metal target
 
 Status: authored, GCC-compiled and developer-exercised. Not independently
 accepted, Metal SDK validated, hardware-qualified or production-selected.
