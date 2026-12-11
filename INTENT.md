@@ -25,6 +25,10 @@ Concrete implementation and qualification contracts refine these requirements.
 ## Execution and lifetime safety
 
 - Fawn-controlled automated browser mutations use the trusted workspace
+  dispatcher. The one exception is the human-operated
+  [Review Inbox](browser/extension/review-inbox/README.md#scope-a-human-operated-review-tool):
+  a person selects and approves one exact target and the extension rechecks the
+  page before clicking. Agent-selected, batched or unattended actions use Gamma's
   dispatcher. Durable owner generations serialize handoff, admission and
   dispatch; stale commands are rejected, and restart restores authority before
   accepting commands.

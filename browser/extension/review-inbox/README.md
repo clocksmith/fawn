@@ -6,6 +6,16 @@ it still looks the same, and tells you what the application did.
 It is an ordinary Manifest V3 extension for stock Chrome. Nothing here needs
 Fawn's browser.
 
+## Scope: a human-operated review tool
+
+This is a narrow exception to Fawn's rule that automated browser actions go
+through the workspace dispatcher ([INTENT](../../../INTENT.md#execution-and-lifetime-safety)).
+It holds only while every click is a person's own decision: the person picks
+one exact target, approves it, and presses **Finish** for that one item, and
+the extension rechecks the page before clicking. No agent picks targets, no
+action is batched, and nothing runs unattended. Agent-selected, batched or
+unattended actions go through Gamma's dispatcher instead.
+
 ## Use
 
 1. Load this directory as an unpacked extension and click its toolbar button to
@@ -21,7 +31,8 @@ Fawn's browser.
    since, and what actually happened. **Approve exactly this** covers those
    pixels only.
 5. **Finish** clicks it. Several approvals can wait at once, each in its own
-   tab, and can be finished in any order from the inbox.
+   tab, but each is finished by its own **Finish** press; there is no
+   finish-all, and a second Finish in a tab that is still clicking is refused.
 6. If the result of a click is not known, the card says so and offers only
    **Reconcile**, which reads the application's own record and clicks nothing.
 
