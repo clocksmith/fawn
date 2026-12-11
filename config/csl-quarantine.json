@@ -1,11 +1,12 @@
 {
   "schemaVersion": 1,
   "status": "quarantined-optional",
-  "scope": "CSL compiler, Cerebras runtime tools and dedicated tests; not native WebGPU parity",
+  "scope": "CSL compiler, Cerebras runtime tools and dedicated tests in Zig and C; parked by owner decision 2026-12-10; not native WebGPU parity",
   "sourceBaseline": "932f5c19e23ab8c985773e6cb1ebecb26d5450ed",
   "sourcePrefixes": [
     "runtime/zig/src/compiler/wgsl/emit/csl/",
-    "runtime/zig/src/spatial/csl/"
+    "runtime/zig/src/spatial/csl/",
+    "runtime/c/compiler/src/csl/"
   ],
   "sourceFiles": [
     "runtime/zig/src/compiler/wgsl/pipeline/translate_csl.zig",
@@ -25,6 +26,7 @@
   "aggregateBuildStep": "csl",
   "testStep": "test-csl",
   "testSuite": "runtime/zig/test_suite_csl.zig",
+  "cOptInTestTarget": "make -C runtime/c/compiler test-csl",
   "preservedSourceBlobs": [
     {
       "path": "runtime/zig/src/cli/entrypoints/main_emit_csl.zig",

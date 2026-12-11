@@ -701,8 +701,10 @@ test-diagnostics: build/test_diagnostics build/test_diagnostics_abi
 # but remain separate from the no-allocator production compiler ABI. Historical
 # target names stay available; a passing subset is not universal parity.
 PARTIAL_CFLAGS = $(CFLAGS) $(EXTRA_CFLAGS)
-# CSL remains a standalone allocating developer owner. Exercise its retained
-# emit, spatial and TSIR consumers without adding it to the production ABI.
+# CSL is parked (owner, 2026-12-10) and quarantined by config/csl-quarantine.json.
+# It is a standalone allocating developer owner outside the production ABI and
+# outside the default `test` target; run its retained emit, spatial and TSIR
+# consumers only by explicit opt-in: `make test-csl`.
 CSL_TEST_HEADERS = $(wildcard src/csl/*.h)
 CSL_EMIT_TEST_SOURCES = src/csl/csl_text.c src/csl/csl_spec.c src/csl/csl_maps.c \
 	src/csl/csl_kernel.c src/csl/csl_emit_common.c src/csl/csl_layout.c \
@@ -722,7 +724,6 @@ test-csl: $(CSL_TEST_BINS)
 	build/csl_emit_smoke
 	build/csl_spatial_tests
 	build/tsir_csl_tests
-test: test-csl
 
 DXIL_PARTIAL_SOURCES = $(wildcard src/dxil/*.c)
 TSIR_PARTIAL_SOURCES = $(filter-out src/tsir/tsir_source%.c src/tsir/tsir_bootstrap_manifest.c,$(wildcard src/tsir/*.c))

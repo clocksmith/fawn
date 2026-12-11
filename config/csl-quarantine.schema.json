@@ -49,6 +49,11 @@
       "type": "string",
       "minLength": 1
     },
+    "cOptInTestTarget": {
+      "description": "Explicit opt-in command for the parked C CSL tests; the default C compiler test target must not run them.",
+      "type": "string",
+      "minLength": 1
+    },
     "historyPolicy": {
       "type": "string",
       "minLength": 1
