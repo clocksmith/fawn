@@ -11,7 +11,8 @@ fi
 
 report="$1"
 windows="${2:-3}"
-dropin_artifact="runtime/zig/zig-out/lib/libwebgpu_doe.so"
+# Gates qualify the packaged C provider (make -C runtime/c package), not Zig.
+dropin_artifact="${DOE_C_STAGE:-.cache/doe-c-packages/$(git rev-parse HEAD)}/lib/libwebgpu_doe_c.so"
 
 echo "[1/5] validating matrix readiness report: $report"
 python3 bench/check_full39_claim_readiness.py --report "$report"

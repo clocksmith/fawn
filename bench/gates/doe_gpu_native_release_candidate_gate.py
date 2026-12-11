@@ -27,8 +27,9 @@ EXPECTED_OUTPUT = [2, 4, 6, 8, 10, 12, 14, 16]
 EXPECTED_OUTPUT_SHA256 = (
     "sha256:9d42cad41af4aaf3ae973e5a48d96f61e4708edc57bf7dd29a497ebd96f506cf"
 )
-# npm package names and drop-in (Zig) library names; Windows packages carry
-# only the C runtime. npm refuses the unscoped Windows name, so it ships under
+# npm package names and retained Zig drop-in library names. Only the C runtime
+# (C_LIBRARY_NAMES) qualifies a candidate; the Zig names serve --zig-reference
+# replays of retained evidence. Windows packages carry only the C runtime. npm refuses the unscoped Windows name, so it ships under
 # the owner's scope; its workspace directory stays packages/doe-gpu-win32-x64.
 PLATFORM_PACKAGES = {
     ("linux", "x64"): ("doe-gpu-linux-x64", "libwebgpu_doe.so"),
@@ -475,6 +476,7 @@ def _validate_candidate(
     source: SourceTree,
     tarballs: Tarballs,
     failures: list[str],
+    zig_reference: bool = False,
 ) -> None:
     label = report_path.name
     runtime = report["runtime"]["host"]
@@ -495,6 +497,13 @@ def _validate_candidate(
     if provider.get("libraryFlavor") not in ("doe-c", "doe-dropin"):
         failures.append(f"{label}: first-kernel provider flavor is unknown")
     is_c = provider.get("libraryFlavor") == "doe-c"
+    if zig_reference and is_c:
+        failures.append(f"{label}: --zig-reference replays retained Zig candidates only")
+    elif not zig_reference and not is_c:
+        failures.append(
+            f"{label}: only the packaged C runtime (doe-c) qualifies; a retained Zig "
+            "drop-in is a separately labeled reference (--zig-reference), not a substitute"
+        )
     metadata_name = "doe-c-manifest.json" if is_c else "doe-build-metadata.json"
     if is_c:
         library_name = C_LIBRARY_NAMES[platform_key]
@@ -655,6 +664,7 @@ def validate_candidate_set(
     expected_platform: str,
     expected_arch: str,
     declared_runtimes: tuple[str, ...],
+    zig_reference: bool = False,
 ) -> list[str]:
     failures: list[str] = []
     runtime_failures = declared_runtime_failures(declared_runtimes)
@@ -688,6 +698,7 @@ def validate_candidate_set(
             source,
             tarballs,
             failures,
+            zig_reference,
         )
 
     runtimes = [report["runtime"]["host"] for _, report in loaded]
@@ -766,6 +777,11 @@ def parse_args() -> argparse.Namespace:
         type=lambda value: tuple(item.strip() for item in value.split(",") if item.strip()),
         help="comma-separated runtimes this candidate declares; node is mandatory",
     )
+    parser.add_argument(
+        "--zig-reference",
+        action="store_true",
+        help="verify retained Zig drop-in candidates as a labeled reference; never a release qualification",
+    )
     return parser.parse_args()
 
 
@@ -777,14 +793,22 @@ def main() -> int:
         args.expected_platform,
         args.expected_arch,
         args.runtimes,
+        zig_reference=args.zig_reference,
     )
     if failures:
         print("doe-gpu native release candidate gate: failed")
         for failure in failures:
             print(f"- {failure}")
         return 1
+    if args.zig_reference:
+        print(
+            "doe-gpu native release candidate gate: Zig reference verified "
+            f"{args.expected_platform}-{args.expected_arch} ({', '.join(args.runtimes)}); "
+            "not a release qualification"
+        )
+        return 0
     print(
-        "doe-gpu native release candidate gate: passed "
+        "doe-gpu native release candidate gate: passed (packaged C runtime) "
         f"{args.expected_platform}-{args.expected_arch} "
         f"({', '.join(args.runtimes)})"
     )

@@ -21,11 +21,16 @@ from datetime import datetime, timezone
 from typing import Any
 
 from bench.lib import output_paths
+from bench.lib.doe_c_package import (
+    default_c_library_arg,
+    library_flavor,
+    provider_role_failure,
+)
 
 
 def default_dropin_artifact() -> str:
-    extension = "dylib" if sys.platform == "darwin" else "so"
-    return f"runtime/zig/zig-out/lib/libwebgpu_doe.{extension}"
+    """The packaged C provider is what this gate qualifies."""
+    return default_c_library_arg()
 
 
 def parse_args() -> argparse.Namespace:
@@ -33,7 +38,18 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--artifact",
         default=default_dropin_artifact(),
-        help="Path to candidate drop-in shared library artifact.",
+        help=(
+            "Candidate drop-in shared library. Defaults to the packaged C provider in "
+            "DOE_C_STAGE or .cache/doe-c-packages/<HEAD> (make -C runtime/c package)."
+        ),
+    )
+    parser.add_argument(
+        "--zig-reference",
+        action="store_true",
+        help=(
+            "Run against a retained Zig drop-in as a separately labeled reference. "
+            "Reference reports never qualify a release."
+        ),
     )
     parser.add_argument(
         "--symbols",
@@ -154,6 +170,11 @@ def main() -> int:
         print("FAIL: --e2e-iterations must be > 0")
         return 1
 
+    role_failure = provider_role_failure(args.artifact, zig_reference=args.zig_reference)
+    if role_failure:
+        print(f"FAIL: {role_failure}")
+        return 1
+    role = "zig-reference" if args.zig_reference else "qualification"
     artifact_path = Path(args.artifact)
     symbols_path = Path(args.symbols)
     symbol_report = Path(args.symbol_report)
@@ -263,6 +284,9 @@ def main() -> int:
         "generatedAtUtc": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "outputTimestamp": output_timestamp,
         "artifact": str(artifact_path),
+        "artifactFlavor": library_flavor(artifact_path),
+        "role": role,
+        "qualifying": overall_pass and role == "qualification",
         "symbols": str(symbols_path),
         "benchmarkHtml": str(benchmark_html),
         "pass": overall_pass,
@@ -278,6 +302,7 @@ def main() -> int:
             "runType": "dropin_gate",
             "config": {
                 "artifact": str(artifact_path),
+                "role": role,
                 "symbols": str(symbols_path),
                 "microIterations": args.micro_iterations,
                 "e2eIterations": args.e2e_iterations,
@@ -291,10 +316,12 @@ def main() -> int:
         },
     )
 
-    if overall_pass:
-        print("PASS: drop-in gate")
+    if overall_pass and role == "zig-reference":
+        print("REFERENCE: Zig drop-in reference checks passed; this does not qualify a release")
+    elif overall_pass:
+        print("PASS: drop-in gate (packaged C provider)")
     else:
-        print("FAIL: drop-in gate")
+        print(f"FAIL: drop-in gate ({role})")
         print("runtime-to-fix (seconds):")
         for step in failing_steps:
             label = str(step.get("label"))

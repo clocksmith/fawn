@@ -93,9 +93,9 @@ def _write_linux_candidate_fixture(root: Path) -> tuple[Path, Path, Path, Path]:
         source.write_bytes(b"support\n")
         source.chmod(0o755 if member["executable"] else 0o644)
     browser = _write_executable(package_dir / "chrome-wrapper", _elf_x64_payload())
-    doe_runtime = _write_executable(root / "libwebgpu_doe.so", _elf_x64_payload())
+    doe_runtime = _write_executable(root / "libwebgpu_doe_c.so", _elf_x64_payload())
     dawn_runtime = _write_executable(root / "libdawn_native.so", _elf_x64_payload())
-    compiler = _write_executable(root / "doe-zig-runtime", _elf_x64_payload())
+    compiler = _write_executable(root / "libdoe_compiler.so", _elf_x64_payload())
     args = root / "args.gn"
     args.write_text(
         "\n".join(

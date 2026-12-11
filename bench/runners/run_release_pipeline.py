@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 from typing import Any
 from bench.lib import output_paths
+from bench.lib.doe_c_package import default_c_library_arg, provider_role_failure
 from bench.lib.bench_utils import load_json_object as load_json
 from bench.runners.release_pipeline_receipts import run_receipt_first_compare
 
@@ -161,7 +162,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--dropin-artifact",
-        default="runtime/zig/zig-out/lib/libwebgpu_doe.so",
+        default=default_c_library_arg(),
         help="Shared library artifact path for drop-in gate when --with-dropin-gate is set.",
     )
     parser.add_argument(
@@ -530,6 +531,9 @@ def main() -> int:
         return 1
     if args.with_dropin_gate and not args.dropin_artifact.strip():
         print("FAIL: --with-dropin-gate requires --dropin-artifact")
+        return 1
+    if args.with_dropin_gate and provider_role_failure(args.dropin_artifact):
+        print(f"FAIL: {provider_role_failure(args.dropin_artifact)}")
         return 1
     if args.with_dropin_gate and not args.dry_run:
         artifact_path = Path(args.dropin_artifact)

@@ -16,6 +16,7 @@ for _path_entry in (str(REPO_ROOT), str(BENCH_ROOT)):
 import subprocess
 from bench.lib import compare_claim_artifacts as artifacts_mod
 from bench.lib import output_paths
+from bench.lib.doe_c_package import provider_role_failure
 from bench.runners.blocking_gates_args import parse_args
 from bench.runners.blocking_gates_report import (
     run_report_backend_timing,
@@ -510,6 +511,13 @@ def main() -> int:
             run_gate("dxil-validate", dxil_validate_command)
 
         run_report_backend_timing(args, report_path, run_gate)
+
+        if args.with_dropin_gate or args.with_dropin_proc_resolution_gate:
+            # Blocking gates qualify the packaged C provider; Zig is reference-only.
+            role_failure = provider_role_failure(args.dropin_artifact)
+            if args.dropin_artifact.strip() and role_failure:
+                print(f"FAIL: {role_failure}")
+                return 1
 
         if args.with_dropin_gate:
             if not args.dropin_artifact.strip():

@@ -24,6 +24,7 @@ for _path_entry in (str(REPO_ROOT), str(BENCH_ROOT)):
 
 from bench.lib import output_paths
 from bench.lib import compare_claim_artifacts as artifacts_mod
+from bench.lib.doe_c_package import default_c_library_arg
 from bench.lib.bench_utils import load_json_object as load_json
 from bench.lib.bench_utils import write_json_object as write_json
 
@@ -36,8 +37,8 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--artifact",
-        default="runtime/zig/zig-out/lib/libwebgpu_doe.dylib",
-        help="Path to the Apple drop-in dylib to publish.",
+        default=default_c_library_arg("darwin"),
+        help="Packaged C provider dylib to publish (make -C runtime/c package); the drop-in gate refuses a Zig dylib.",
     )
     parser.add_argument(
         "--bundle-dir",
@@ -301,7 +302,7 @@ def main() -> int:
         shutil.copy2(source_artifact, raw_artifact)
         outputs.append(raw_artifact)
 
-        stripped_artifact = bundle_dir / "libwebgpu_doe.stripped.dylib"
+        stripped_artifact = bundle_dir / f"{source_artifact.stem}.stripped{source_artifact.suffix}"
         strip_command, strip_exit = strip_copy(source_artifact, stripped_artifact)
         if strip_exit != 0:
             raise RuntimeError("strip failed")

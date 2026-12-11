@@ -19,7 +19,7 @@ from bench.gates.doe_gpu_native_release_candidate_gate import (
     package_directory,
     platform_pin_failures,
     sha256_json,
-    validate_candidate_set,
+    validate_candidate_set as qualify_candidate_set,
 )
 
 
@@ -150,7 +150,27 @@ def build_retained_bundle(bundle_root: Path) -> dict[str, Path]:
 ALL_RUNTIMES = ("node", "bun", "electron")
 
 
+def validate_candidate_set(*args, **kwargs):
+    """The retained 20260828 bundle is a Zig drop-in receipt: replay it only as a labeled reference."""
+    return qualify_candidate_set(*args, zig_reference=True, **kwargs)
+
+
 class DoeGpuNativeReleaseCandidateTests(unittest.TestCase):
+    def test_retained_zig_candidate_does_not_qualify_without_reference_label(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            candidates = build_retained_bundle(Path(temporary))
+            failures = qualify_candidate_set(ROOT, [candidates["node"]], "linux", "x64", ("node",))
+            self.assertTrue(any("only the packaged C runtime (doe-c) qualifies" in item for item in failures))
+
+    def test_reference_mode_refuses_a_c_candidate(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            candidates = build_retained_bundle(Path(temporary))
+            report = json.loads(candidates["node"].read_text(encoding="utf-8"))
+            report["receipt"]["provider"]["libraryFlavor"] = "doe-c"
+            write_json(candidates["node"], report)
+            failures = validate_candidate_set(ROOT, [candidates["node"]], "linux", "x64", ("node",))
+            self.assertTrue(any("replays retained Zig candidates only" in item for item in failures))
+
     def test_node_only_candidate_passes_when_it_declares_only_node(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             candidates = build_retained_bundle(Path(temporary))

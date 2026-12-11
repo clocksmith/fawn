@@ -25,7 +25,6 @@ jobs:
       SMOKE_CONFIG: bench/native-compare/compare.config.amd.vulkan.smoke.gpu.json
       SMOKE_REPORT: bench/out/dawn-vs-doe.amd.vulkan.smoke.gpu.compute.json
       RELEASE_CONFIG: bench/native-compare/compare.config.amd.vulkan.release.json
-      DROPIN_ARTIFACT: runtime/zig/zig-out/lib/libwebgpu_doe.so
     steps:
       - uses: actions/checkout@v7
         with:
@@ -62,7 +61,9 @@ jobs:
             2>&1 | tee "${EVIDENCE_ROOT}/vulkan-host-profile.json"
           git status --short | tee "${EVIDENCE_ROOT}/logs/git-status-after-preflight.txt"
           test ! -s "${EVIDENCE_ROOT}/logs/git-status-after-preflight.txt"
-      - name: Build and test migrated Zig surface
+      # Retained Zig reference: its runtime CLI still drives the native-compare
+      # lanes below. It is not the drop-in artifact these gates qualify.
+      - name: Build and test retained Zig reference surface
         working-directory: runtime/zig
         run: |
           set -o pipefail
@@ -92,14 +93,17 @@ jobs:
             2>&1 | tee "${EVIDENCE_ROOT}/logs/strict-smoke.log"
           git status --short | tee "${EVIDENCE_ROOT}/logs/git-status-after-smoke.txt"
           test ! -s "${EVIDENCE_ROOT}/logs/git-status-after-smoke.txt"
-      - name: Build release drop-in artifact
-        working-directory: runtime/zig
+      - name: Build packaged C release provider
         run: |
-          set -o pipefail
-          zig build dropin -Doptimize=ReleaseFast \
-            2>&1 | tee "${EVIDENCE_ROOT}/logs/zig-dropin-release.log"
-          test -f zig-out/lib/libwebgpu_doe.so
-          cd ../..
+          set -euo pipefail
+          stage="${RUNNER_TEMP}/doe-c-package-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          make -C runtime/c package REVISION=HEAD \
+            BUILD="${RUNNER_TEMP}/doe-c-build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            STAGE="${stage}" \
+            2>&1 | tee "${EVIDENCE_ROOT}/logs/c-package-release.log"
+          test -f "${stage}/lib/libwebgpu_doe_c.so"
+          echo "DOE_C_STAGE=${stage}" >> "${GITHUB_ENV}"
+          echo "DROPIN_ARTIFACT=${stage}/lib/libwebgpu_doe_c.so" >> "${GITHUB_ENV}"
           git status --short | tee "${EVIDENCE_ROOT}/logs/git-status-after-release-build.txt"
           test ! -s "${EVIDENCE_ROOT}/logs/git-status-after-release-build.txt"
       - name: Run canonical native release and claim gates

@@ -74,9 +74,9 @@ def write_macos_candidate_inputs(root: Path, *, version: str = "0.0.0-sample") -
         "package_dir": app_dir,
         "browser": browser,
         "plist": plist_path,
-        "doe_runtime": write_file(root / "libwebgpu_doe.so", macho_payload(), 0o755),
+        "doe_runtime": write_file(root / "libwebgpu_doe_c.so", macho_payload(), 0o755),
         "dawn_runtime": write_file(root / "libdawn_native.so", macho_payload(), 0o755),
-        "compiler": write_file(root / "doe-zig-runtime", macho_payload(), 0o755),
+        "compiler": write_file(root / "libdoe_compiler.so", macho_payload(), 0o755),
     }
 
 
