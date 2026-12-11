@@ -9,8 +9,6 @@ import { fileURLToPath } from 'node:url';
 // owner's scope; the unscoped name is admitted second should it ever publish.
 const PLATFORM_PACKAGE_NAMES = Object.freeze({
   'darwin-arm64': Object.freeze(['doe-gpu-darwin-arm64']),
-  'darwin-x64': Object.freeze(['doe-gpu-darwin-x64']),
-  'linux-arm64': Object.freeze(['doe-gpu-linux-arm64']),
   'linux-x64': Object.freeze(['doe-gpu-linux-x64']),
   'win32-x64': Object.freeze(['@clocksmith/doe-gpu-win32-x64', 'doe-gpu-win32-x64']),
 });

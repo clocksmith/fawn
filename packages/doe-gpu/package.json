@@ -117,6 +117,14 @@
     "build:browser-compiler": "node scripts/build-browser-compiler.js",
     "demo:browser-compiler": "node scripts/serve-browser-compiler.js"
   },
+  "peerDependencies": {
+    "@clocksmith/doe-gpu-js-core": "0.0.0-experimental"
+  },
+  "peerDependenciesMeta": {
+    "@clocksmith/doe-gpu-js-core": {
+      "optional": true
+    }
+  },
   "optionalDependencies": {
     "doe-gpu-darwin-arm64": "0.5.2",
     "doe-gpu-linux-x64": "0.5.2",
