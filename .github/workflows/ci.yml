@@ -44,3 +44,5 @@ jobs:
         run: python bench/gates/schema_gate.py
       - name: Documentation link coverage
         run: python -m unittest bench.tests.test_doc_link_coverage
+      - name: Graphics campaign capture and presentation oracle
+        run: node --test bench/external-projects/webgpu-graphics-campaigns/*.test.mjs
