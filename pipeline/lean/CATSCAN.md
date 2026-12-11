@@ -4,7 +4,7 @@ Parent: [Pipeline](../CATSCAN.md)
 
 ## Target
 
-Zig reference evidence: discharge obligations the retained Zig runtime and comparability tooling mirror ([coverage](README.md#what-the-proofs-cover)). Never gates the shipped C build.
+Zig reference evidence: discharge obligations the retained Zig runtime and comparability tooling mirror. Never gates the shipped C build.
 
 ## Authority
 
