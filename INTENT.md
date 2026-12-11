@@ -116,7 +116,9 @@ transition, invalidation, and acceptance details.
 - Follow [stage order](docs/process.md#stage-order) and
   [blocking gate policy](docs/process.md#gate-policy-and-failure-precedence).
   A later-stage result never excuses an earlier failure; unmet `lean_required`
-  verification blocks release. Advisory performance cannot override that failure.
+  verification blocks the Zig reference it mirrors, not the shipped C build
+  ([Lean coverage](pipeline/lean/README.md#what-the-proofs-cover)). Advisory
+  performance cannot override that failure.
 
 ## Evidence
 

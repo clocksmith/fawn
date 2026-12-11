@@ -1,5 +1,27 @@
 # Doe Lean module
 
+## What the proofs cover
+
+Owner decision (2026-12-10): Lean is reference evidence for the retained Zig
+runtime and the comparability tooling. It does not gate the shipped C build,
+and there is no C port of the proofs.
+
+The current artifact, [`artifacts/proven-conditions.json`](artifacts/proven-conditions.json),
+holds 144 theorems: 75 `lean_required`, 49 `lean_verified`, 10 `tautological`,
+6 `lean_fixture` and 4 `comptime_verified`.
+
+- 30 theorems name a mirrored source. 22 bind bounds elisions in
+  `runtime/zig/src/compiler/wgsl/ir/ir_transform_robustness.zig`, 6 bind quirk
+  dispatch in `runtime/zig/src/quirk/runtime.zig`, 1 binds
+  `runtime/zig/src/compiler/wgsl/pipeline/analysis.zig` and 1 binds
+  `bench/native_compare_modules/comparability.py`.
+- The other 114 are properties of the Lean models themselves (`Doe/Core`,
+  `Doe/Shader`, `Doe/Full`): IR builder soundness, IR semantic and validator
+  contracts, MSL address spaces, render-pass state, buffer dispatch, compute
+  bounds and comparability. They name no runtime source.
+- No theorem mirrors `runtime/c`. A Lean pass therefore says nothing about the
+  shipped C build, and C code may not delete a guard on the strength of a proof.
+
 ## Verification category classification
 
 Current theorem inventory and category counts live in

@@ -66,7 +66,7 @@ should carry a classification comment in one of five categories:
 | `tautological` | Follows from construction (rfl, by-definition) | No |
 | `comptime_verified` | Finite enum exhaustion | No |
 | `lean_verified` | Quantified over unbounded domains | Yes |
-| `lean_required` | Blocking; must pass for runtime gate | Yes |
+| `lean_required` | Blocking for the Zig reference gate it mirrors; never for the shipped C build | Yes |
 | `lean_fixture` | Concrete test case with `native_decide` | Yes |
 
 Place it as a `-- Classification: <category> (<reason>).` comment above or
