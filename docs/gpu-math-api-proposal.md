@@ -2,6 +2,10 @@
 
 ## Status
 
+**Parked (owner, 2026-12-10).** No work on this proposal until the owner
+reopens it. The draft schema and sample stay so the schema gate keeps them
+valid; they authorize no implementation.
+
 This is a design proposal for an experimental `doe-gpu/math` layer. It is not
 a shipped package contract, not a replacement for the current low-level compute
 surface, and not public performance claim language.

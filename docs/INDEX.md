@@ -83,7 +83,8 @@ of repeated prose does not delete them.
 - [`tsir-contract.md`](tsir-contract.md)
 - [`lean-bounds-elimination-design.md`](lean-bounds-elimination-design.md)
 - [`doppler-ingest.md`](doppler-ingest.md)
-- [`gpu-math-api-proposal.md`](gpu-math-api-proposal.md)
+- [`gpu-math-api-proposal.md`](gpu-math-api-proposal.md): parked proposal
+  (owner, 2026-12-10); not a shipped contract
 
 ## Browser
 
