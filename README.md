@@ -20,7 +20,7 @@ there is no `deco/doe` alias. The JavaScript package remains `doe-gpu`.
 
 | Surface | What it does | Start here |
 | --- | --- | --- |
-| Fawn | Custom Chromium browser; browser-specific direction and acceptance are tracked separately | [Browser requirements proposal](docs/fawn-browser-product-requirements-proposal.md) · [Chromium integration](browser/chromium/README.md) |
+| Fawn | WebGPU-focused Chromium browser; browser-specific acceptance is tracked separately | [Browser scope](docs/fawn-browser-product-requirements-proposal.md) · [Chromium integration](browser/chromium/README.md) |
 | Gammatron | Browser observation, authorized actions, handoff and recovery | [Workspace service](browser/workspace/README.md) · [Workspace contract](docs/fawn-workspace-contract.md) |
 | Doe | Native WebGPU execution and WGSL compilation | [Runtime](runtime/c/README.md) · [Compiler](runtime/c/compiler/README.md) · [Package API](packages/doe-gpu/README.md) |
 | GPU demos | Artwork rendered by the active browser backend | [Canvas demos](https://canvascontext.com/) · [Source](browser/chromium/resources/) |

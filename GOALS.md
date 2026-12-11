@@ -263,8 +263,9 @@ The independent compiler and runtime retain these outcomes:
 
 ## Explicit exclusions
 
-Fawn is an experimental browser. General-purpose agent automation and daily-driver
-replacement are outside current scope. Agent branch lookahead was retired
+Fawn is a WebGPU-focused browser: ordinary browsing stays usable for GPU
+workflows. Daily-driver replacement, sync and general-purpose agent automation
+are outside scope. Agent branch lookahead was retired
 after an admission census predicted refusals on 24 of 30 benchmark pages.
 Gammatron supports controlled workspace actions within its own contract. Shared
 workspace machinery excludes workflow-specific planning and model semantics.

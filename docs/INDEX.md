@@ -94,8 +94,9 @@ of repeated prose does not delete them.
   structured local and public browser-control failures, upstream dispositions,
   and proposed reproductions; research, not qualification or a roadmap change
 - [`fawn-browser-product-requirements-proposal.md`](fawn-browser-product-requirements-proposal.md):
-  Fawn browser product proposal; not the adopted workspace contract, acceptance
-  evidence, or release approval
+  Fawn browser scope note: WebGPU-focused, with daily-driver replacement, sync and
+  general-purpose agent automation out of scope; not acceptance evidence or
+  release approval
 - [`python-browser-scripting-incubation.md`](python-browser-scripting-incubation.md):
   parked Python-native scripting stretch goal; documentation only
 - [`fawn-workspace-contract.md`](fawn-workspace-contract.md): Gammatron's adopted

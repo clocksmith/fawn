@@ -66,7 +66,12 @@ hardware, never a synthetic `Doe` GPU vendor.
 - A practical winning threshold larger than noise is release-blocking for any
   promoted speed claim.
 
-### M4: published release
+### M4: published WebGPU-focused release
+
+Paused (owner, 2026-12-10). Publication resumes only when the byline, licence
+and patch release are resolved. The criteria below are release qualification;
+meeting them does not by itself publish a release, and publication does not
+substitute for them.
 
 - A public HTTPS archive binds the browser, Doe runtime, Dawn fallback, and
   compiler bytes.

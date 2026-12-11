@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-24T00:00:00Z",
+  "updatedAt": "2026-12-10T00:00:00Z",
   "statuses": [
     "planned",
     "in_progress",
@@ -23,9 +23,9 @@
           "id": "plan",
           "kind": "doc",
           "path": "browser/chromium/plan.md",
-          "description": "Primary milestone and acceptance plan.",
+          "description": "Primary milestone and acceptance plan. Removed in 5b6b20cec8 when browser plans were consolidated; retained in Git history.",
           "required": true,
-          "mustExist": true
+          "mustExist": false
         },
         {
           "id": "runtime_selector_contract",
@@ -315,10 +315,10 @@
     },
     {
       "id": "M4",
-      "title": "Published Fawn release",
+      "title": "Published WebGPU-focused Fawn release",
       "track": "browser",
-      "status": "in_progress",
-      "summary": "Fawn is the local-first persistent private browser product candidate. The Linux x64 release-candidate lane is governed alongside macOS arm64, but no platform has yet produced a clean-install, forced-Doe, exact-oracle release candidate, and product promotion remains subject to the separate K0 external comparison.",
+      "status": "blocked",
+      "summary": "Fawn is a WebGPU-focused browser: ordinary browsing stays usable for GPU workflows, but daily-driver replacement, sync and general-purpose agent automation are out of scope. Paused by owner decision (2026-12-10): publication resumes only when the byline, licence and patch release are resolved. Release qualification (clean-install, forced-Doe, exact-oracle) is separate work and does not advance this milestone by itself; no platform has yet produced such a release candidate.",
       "dependencies": [
         "M3"
       ],
@@ -429,6 +429,7 @@
         }
       ],
       "exitCriteria": [
+        "The byline, licence and patch release are resolved by the owner.",
         "A cleanly extracted release-candidate archive launches on its declared platform.",
         "Forced Doe is hash-bound, adapter hardware identity is visible, and hidden fallback is absent.",
         "One unchanged application passes an independent oracle plus reload, teardown, concurrency, and memory-growth checks.",
@@ -436,6 +437,7 @@
         "Release-candidate publication grants no Fawn product claim until eligible K0 shared tasks and the local-persistent suite complete under the separate comparison law."
       ],
       "blockers": [
+        "Paused by owner decision (2026-12-10): byline, licence and patch release are unresolved.",
         "The historical compact diagnostic archive manifest is not retained in the repository and cannot be used as evidence.",
         "The retained Linux archive is a compact diagnostic archive and omits required Chromium runtime support files.",
         "The original Chromium checkout and complete build output are not present on this machine.",
@@ -444,10 +446,11 @@
         "No public archive, repeated lifecycle receipt, concurrency receipt, or memory-growth receipt is claimable."
       ],
       "nextActions": [
-        "Restore or rebuild the complete Linux Fawn output with the declared release profile and package every required support member.",
-        "Run the extracted archive in forced Dawn and forced Doe modes before WebGPU application qualification.",
-        "Promote one unchanged exact-oracle application only after lifecycle, fallback, hardware identity, replay, and percentile gates pass.",
-        "Bind the unchanged shared-task application and exact response oracles, then run the implemented K0 connector beside A/B/C/D; retain differentiation rows as ineligible rather than Fawn wins."
+        "Owner: resolve the byline, licence and patch release; resume this milestone only then.",
+        "Separate qualification work, not publication: restore or rebuild the complete Linux Fawn output with the declared release profile and package every required support member.",
+        "Separate qualification work, not publication: run the extracted archive in forced Dawn and forced Doe modes before WebGPU application qualification.",
+        "Separate qualification work, not publication: promote one unchanged exact-oracle application only after lifecycle, fallback, hardware identity, replay, and percentile gates pass.",
+        "Separate qualification work, not publication: bind the unchanged shared-task application and exact response oracles, then run the implemented K0 connector beside A/B/C/D; retain differentiation rows as ineligible rather than Fawn wins."
       ]
     },
     {
