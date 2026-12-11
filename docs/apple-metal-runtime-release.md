@@ -11,13 +11,17 @@ for the current Apple claim language and caveats.
 python3 bench/runners/publish_apple_runtime_release.py --timestamp 20260328T031800Z
 ```
 
-The current published Apple bundle on this host is:
+Since 0ab27a96fe the command packages the C provider (`libwebgpu_doe_c.dylib`)
+and refuses a Zig drop-in. The bundle below predates that: it is a Zig
+reference build and does not qualify the shipped C provider.
+
+The most recent Apple bundle on this host (Zig reference) is:
 
 - `bench/out/apple-runtime-release/20260328T031800Z/apple_runtime_release_manifest.json`
 
-The manifest records:
+That manifest records:
 
-- the raw and stripped `libwebgpu_doe.dylib` paths
+- the raw and stripped `libwebgpu_doe.dylib` (Zig) paths
 - SHA-256 hashes, sizes, strip command, and dependency list under `artifact`
 - the exact build + runner invocations under `invocation`
 - the bound runtime receipts under `artifacts`
