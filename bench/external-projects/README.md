@@ -154,7 +154,9 @@ schema-backed summaries to `reports/ecosystem/<actor-id>/`.
 `bench/runners/run_external_project_release_suite.py` executes every promoted
 harness as a blocking release dependency.
 
-Physical AMD Vulkan continuation is documented in
-[`AMD_VULKAN_HANDOFF.md`](AMD_VULKAN_HANDOFF.md). It keeps host admission,
-external-workload evidence, native smoke evidence, and promotion review as
-separate boundaries.
+The August 2026 physical AMD Vulkan handoff has run. Its cpp-ml diagnostics are
+in [`reports/ecosystem/electronicarts-cpp-ml-intro/`](../../reports/ecosystem/electronicarts-cpp-ml-intro/)
+(`*-amd-vulkan-2026-08-*-diagnostic.json`).
+[`AMD_VULKAN_HANDOFF.md`](AMD_VULKAN_HANDOFF.md) keeps its commands for a cpp-ml
+rerun; current AMD Vulkan reruns follow
+[`docs/amd-vulkan-rerun-runbook.md`](../../docs/amd-vulkan-rerun-runbook.md).

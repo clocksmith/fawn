@@ -1,5 +1,10 @@
 # AMD Vulkan evidence handoff
 
+**Status: closed.** The cpp-ml rerun returned diagnostics on 2026-08-09 and
+2026-08-16 (`reports/ecosystem/electronicarts-cpp-ml-intro/*-amd-vulkan-*-diagnostic.json`).
+Keep this file for a cpp-ml rerun; current AMD Vulkan reruns follow
+[`docs/amd-vulkan-rerun-runbook.md`](../../docs/amd-vulkan-rerun-runbook.md).
+
 This runbook transfers the physical-Vulkan evidence work without transferring
 unreviewed claims. Start from a clean Doe checkout containing this file. Record
 the exact Doe commit used; do not substitute a branch name for that identity in
