@@ -7,16 +7,19 @@ import argparse
 import hashlib
 import json
 import subprocess
+import sys
 import tarfile
 from pathlib import Path, PurePosixPath
 from typing import Any
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 import jsonschema
 
 from bench.lib.c_package_identity import c_manifest_failures
 
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = Path("config/doe-gpu-native-release-candidate.schema.json")
 SUPPORTED_RUNTIMES = ("node", "bun", "electron")
 # Node is the runtime every package candidate must cover; Bun and Electron are
