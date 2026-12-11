@@ -715,7 +715,10 @@ classified and cannot be promoted by benchmark results.
 
 Use the strongest required mechanism declared by the contract:
 
-1. `lean_required` must have current hash-bound Lean evidence.
+1. `lean_required` must have current hash-bound Lean evidence. Lean evidence
+   covers the retained Zig reference and comparability tooling only; it neither
+   qualifies nor blocks the shipped C build
+   ([coverage](../pipeline/lean/README.md#what-the-proofs-cover)).
 2. `lean_preferred` uses current Lean evidence when available and otherwise the
    explicit governed guard/rejection path.
 3. `guard_only` retains the runtime guard and its tests.

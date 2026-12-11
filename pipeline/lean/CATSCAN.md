@@ -4,7 +4,7 @@ Parent: [Pipeline](../CATSCAN.md)
 
 ## Target
 
-Discharge named compiler, runtime, artifact, or comparability obligations and export proof state that removes or gates executable behavior.
+Zig reference evidence: discharge obligations the retained Zig runtime and comparability tooling mirror ([coverage](README.md#what-the-proofs-cover)). Never gates the shipped C build.
 
 ## Authority
 
@@ -27,7 +27,7 @@ Outputs:
 ## Invariants
 
 - Every promoted proof has a named executable or artifact consumer.
-- Lean removes or gates behavior; it does not become a hot-path runtime interpreter.
+- Lean gates only consumers whose source a theorem mirrors; it never becomes a hot-path interpreter.
 - Proof evidence and physical execution evidence remain separate.
 
 ## Acceptance
