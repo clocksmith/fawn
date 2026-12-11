@@ -48,6 +48,22 @@ class CslQuarantineTests(unittest.TestCase):
             self.assertNotIn('b.getInstallStep().dependOn(' + identifier + ')', build)
             self.assertIn('if (enable_csl) ' + identifier + '.dependOn(', build)
 
+    def test_c_csl_sources_are_quarantined_and_opt_in_only(self):
+        repository = ROOT.parents[1]
+        manifest = json.loads((repository / 'config/csl-quarantine.json').read_text())
+        prefix = 'runtime/c/compiler/src/csl/'
+        self.assertIn(prefix, manifest['sourcePrefixes'])
+        self.assertTrue(any((repository / prefix).glob('*.c')))
+        self.assertEqual(manifest['cOptInTestTarget'], 'make -C runtime/c/compiler test-csl')
+        makefile = (repository / 'runtime/c/compiler/Makefile').read_text()
+        self.assertIn('\ntest-csl: $(CSL_TEST_BINS)\n', makefile)
+        test_rules = [line for line in makefile.splitlines() if line.startswith('test:')]
+        self.assertTrue(test_rules)
+        for line in test_rules:
+            self.assertNotIn('csl', line.lower())
+        sources = (repository / 'runtime/c/compiler/src/sources.txt').read_text()
+        self.assertNotIn('csl', sources.lower())
+
     def test_generated_roots_are_current(self):
         for path, content in generate(self.inventory).items():
             self.assertEqual(path.read_text(), content, str(path))
