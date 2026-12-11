@@ -25,3 +25,22 @@ jobs:
         run: |
           make -C runtime/c/compiler -j2 build/native_consumer
           runtime/c/compiler/build/native_consumer bench/inference-pipeline/kernels/residual.wgsl
+
+  governance-gates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install the schema validator
+        run: python -m pip install jsonschema==4.26.0
+      - name: Component charters
+        run: python bench/gates/catscan_gate.py
+      - name: Tool and package surfaces
+        run: python bench/gates/tool_surface_gate.py
+      - name: Config schemas
+        run: python bench/gates/schema_gate.py
+      - name: Documentation link coverage
+        run: python -m unittest bench.tests.test_doc_link_coverage
