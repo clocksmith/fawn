@@ -1,6 +1,6 @@
-# CATSCAN: Experimental C drop-in policy
+# CATSCAN: C drop-in policy
 
-Parent: [Experimental C migration](../CATSCAN.md)
+Parent: [C compiler and runtime](../CATSCAN.md)
 
 ## Target
 Own embedded-configuration interpretation and process-once native route decisions in independently usable C.

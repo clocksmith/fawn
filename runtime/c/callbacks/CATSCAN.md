@@ -1,6 +1,6 @@
-# CATSCAN: Experimental C callback payloads
+# CATSCAN: C callback payloads
 
-Parent: [Experimental C migration](../CATSCAN.md)
+Parent: [C compiler and runtime](../CATSCAN.md)
 
 ## Target
 

@@ -1,6 +1,6 @@
-# CATSCAN: Experimental C Vulkan backend
+# CATSCAN: C Vulkan backend
 
-Parent: [Experimental C migration](../../CATSCAN.md)
+Parent: [C compiler and runtime](../../CATSCAN.md)
 
 ## Target
 

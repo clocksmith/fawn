@@ -1,4 +1,4 @@
-# Experimental C future/completion owner
+# C future/completion owner
 
 The [contract](CONTRACT.md) and [public header](include/doe_futures.h) are frozen.
 The original Linux owner passed focused independent CPU acceptance at the

@@ -1,6 +1,6 @@
-# CATSCAN: Experimental C error scopes
+# CATSCAN: C error scopes
 
-Parent: [Experimental C migration](../CATSCAN.md)
+Parent: [C compiler and runtime](../CATSCAN.md)
 
 ## Target
 Provide independently usable C error-scope capture and synchronous diagnostic delivery.

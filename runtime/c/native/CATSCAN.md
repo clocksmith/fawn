@@ -1,4 +1,4 @@
-# CATSCAN: Experimental C native frontend
+# CATSCAN: C native frontend
 
 Parent: [C migration](../CATSCAN.md)
 

@@ -1,4 +1,4 @@
-# Experimental C drop-in policy owner
+# C drop-in policy owner
 
 Status: contract frozen; implementation and independent acceptance pending.
 Default production routing is unchanged. This is not a Debug crash fix or GPU qualification.

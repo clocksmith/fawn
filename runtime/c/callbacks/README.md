@@ -1,4 +1,4 @@
-# Experimental C callback payload owner
+# C callback payload owner
 
 The [frozen API](include/doe_callbacks.h) and [ownership contract](CONTRACT.md)
 move the actual allocation/publication/retirement responsibility from retained

@@ -1,4 +1,4 @@
-# Experimental C HLSL target
+# C HLSL target
 
 Status: authored and strict-compiled; developer source-emission checks and
 executed scalar/aggregate/image-guard/stage-mapping C++ controls pass. Five public

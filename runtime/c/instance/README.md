@@ -1,4 +1,4 @@
-# Experimental C native-instance owner
+# C native-instance owner
 
 The owner-authorized [capability amendment](CAPABILITIES.md) advertises timed
 waits and multiple devices per adapter after focused C Metal and Vulkan checks.
