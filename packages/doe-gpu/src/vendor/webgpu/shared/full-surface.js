@@ -1500,7 +1500,9 @@ function createFullSurfaceClasses({
 
     async onSubmittedWorkDone() {
       if (isDeviceLost(this._device)) {
-        await this._submittedWorkDone;
+        // A lost device's queue goes inert: a wait that failed while the device
+        // was live is not reported again on every later call.
+        await this._submittedWorkDone?.catch(() => {});
         return;
       }
       const native = assertLiveResource(this, 'GPUQueue.onSubmittedWorkDone', 'GPUQueue');
