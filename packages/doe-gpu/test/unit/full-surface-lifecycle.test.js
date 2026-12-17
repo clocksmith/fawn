@@ -72,6 +72,9 @@ async function assertRejectsOperationError(promise) {
   });
   await assert.rejects(device.queue.onSubmittedWorkDone(), error => error === failure);
   device.destroy();
+  // Once the device is gone its queue is inert: the earlier failure is not reported again.
+  assert.equal(await device.queue.onSubmittedWorkDone(), undefined);
+  assert.equal(await device.queue.onSubmittedWorkDone(), undefined);
 }
 
 {
