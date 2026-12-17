@@ -98,7 +98,7 @@ napi_value doe_canvas_surface_create(napi_env env, napi_callback_info info) {
         NAPI_THROW(env, "native Metal canvas surface support is unavailable in the loaded runtime");
     }
 
-    WGPUInstance instance = unwrap_ptr(env, _args[0]);
+    WGPUInstance instance = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_INSTANCE);
     if (!instance) {
         NAPI_THROW(env, "Invalid instance");
     }
@@ -134,7 +134,7 @@ napi_value doe_canvas_surface_create(napi_env env, napi_callback_info info) {
         pfn_metalBridgeRelease(host);
         NAPI_THROW(env, "failed to track native Metal canvas surface");
     }
-    return wrap_ptr(env, surface);
+    return wrap_typed_ptr(env, surface, DOE_HANDLE_SURFACE);
 }
 
 napi_value doe_canvas_surface_configure(napi_env env, napi_callback_info info) {
@@ -144,8 +144,8 @@ napi_value doe_canvas_surface_configure(napi_env env, napi_callback_info info) {
         NAPI_THROW(env, "native Metal canvas surface support is unavailable in the loaded runtime");
     }
 
-    WGPUSurface surface = unwrap_ptr(env, _args[0]);
-    WGPUDevice device = unwrap_ptr(env, _args[1]);
+    WGPUSurface surface = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_SURFACE);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_DEVICE);
     if (!surface || !device) {
         NAPI_THROW(env, "canvasSurfaceConfigure requires surface and device");
     }
@@ -210,7 +210,7 @@ napi_value doe_canvas_surface_get_current_texture(napi_env env, napi_callback_in
         NAPI_THROW(env, "native Metal canvas surface support is unavailable in the loaded runtime");
     }
 
-    WGPUSurface surface = unwrap_ptr(env, _args[0]);
+    WGPUSurface surface = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_SURFACE);
     if (!surface) {
         NAPI_THROW(env, "Invalid surface");
     }
@@ -221,7 +221,7 @@ napi_value doe_canvas_surface_get_current_texture(napi_env env, napi_callback_in
     if (!canvas_surface_texture_status_ok(surface_texture.status) || !surface_texture.texture) {
         NAPI_THROW(env, "wgpuSurfaceGetCurrentTexture failed");
     }
-    return wrap_ptr(env, surface_texture.texture);
+    return wrap_typed_ptr(env, surface_texture.texture, DOE_HANDLE_TEXTURE);
 }
 
 napi_value doe_canvas_surface_present(napi_env env, napi_callback_info info) {
@@ -231,7 +231,7 @@ napi_value doe_canvas_surface_present(napi_env env, napi_callback_info info) {
         NAPI_THROW(env, "native Metal canvas surface support is unavailable in the loaded runtime");
     }
 
-    WGPUSurface surface = unwrap_ptr(env, _args[0]);
+    WGPUSurface surface = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_SURFACE);
     if (!surface) {
         NAPI_THROW(env, "Invalid surface");
     }
@@ -248,7 +248,7 @@ napi_value doe_canvas_surface_unconfigure(napi_env env, napi_callback_info info)
         NAPI_THROW(env, "native Metal canvas surface support is unavailable in the loaded runtime");
     }
 
-    WGPUSurface surface = unwrap_ptr(env, _args[0]);
+    WGPUSurface surface = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_SURFACE);
     if (!surface) {
         NAPI_THROW(env, "Invalid surface");
     }
@@ -260,7 +260,7 @@ napi_value doe_canvas_surface_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!g_lib) return NULL;
 
-    WGPUSurface surface = unwrap_ptr(env, _args[0]);
+    WGPUSurface surface = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_SURFACE);
     if (!surface) {
         return NULL;
     }

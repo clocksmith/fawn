@@ -36,8 +36,8 @@ static void pending_work_done_finalize(napi_env env, void* data, void* hint) {
 napi_value doe_queue_work_done_begin(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
-    WGPUInstance inst = unwrap_ptr(env, _args[0]);
-    WGPUQueue queue = unwrap_ptr(env, _args[1]);
+    WGPUInstance inst = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_INSTANCE);
+    WGPUQueue queue = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_QUEUE);
     if (!queue) NAPI_THROW(env, "queueWorkDoneBegin requires queue");
     if (!inst || !pfn_wgpuInstanceProcessEvents) {
         napi_throw_error(env, "DOE_QUEUE_UNAVAILABLE", "queueWorkDoneBegin requires an instance that processes events");

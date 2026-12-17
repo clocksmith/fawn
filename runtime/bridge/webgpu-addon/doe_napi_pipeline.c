@@ -60,8 +60,8 @@ void free_override_constants(WGPUConstantEntry* entries, size_t count) {
 napi_value doe_create_compute_pipeline(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 6);
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
-    WGPUShaderModule shader = unwrap_ptr(env, _args[1]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
+    WGPUShaderModule shader = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_SHADER_MODULE);
     if (!device || !shader) NAPI_THROW(env, "Invalid device or shader");
 
     size_t ep_len = 0;
@@ -76,7 +76,7 @@ napi_value doe_create_compute_pipeline(napi_env env, napi_callback_info info) {
     napi_valuetype layout_type;
     napi_typeof(env, _args[3], &layout_type);
     void* layout = NULL;
-    if (layout_type == napi_external) layout = unwrap_ptr(env, _args[3]);
+    if (layout_type == napi_external) layout = unwrap_typed_ptr(env, _args[3], DOE_HANDLE_PIPELINE_LAYOUT);
 
     /* Parse optional override constants (5th arg) */
     WGPUConstantEntry* override_entries = NULL;
@@ -116,7 +116,7 @@ napi_value doe_create_compute_pipeline(napi_env env, napi_callback_info info) {
     if (ep_on_heap) free(ep);
     free_override_constants(override_entries, override_count);
     if (!pipeline) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, pipeline);
+    return wrap_typed_ptr(env, pipeline, DOE_HANDLE_COMPUTE_PIPELINE);
 }
 
 /* webgpu.h WGPUPopErrorScopeCallback: (status, type, message, userdata1, userdata2). */
@@ -185,7 +185,7 @@ bool doe_standard_pop_error_scope(WGPUDevice device, uint32_t* type, char* messa
 napi_value doe_compute_pipeline_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!g_lib) return NULL;
-    void* p = unwrap_ptr(env, _args[0]);
+    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMPUTE_PIPELINE);
     if (p && pfn_wgpuComputePipelineRelease) pfn_wgpuComputePipelineRelease(p);
     return NULL;
 }
@@ -194,13 +194,13 @@ napi_value doe_compute_pipeline_release(napi_env env, napi_callback_info info) {
 napi_value doe_compute_pipeline_get_bind_group_layout(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
-    WGPUComputePipeline pipeline = unwrap_ptr(env, _args[0]);
+    WGPUComputePipeline pipeline = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMPUTE_PIPELINE);
     if (!pipeline) NAPI_THROW(env, "Invalid pipeline");
     uint32_t index;
     napi_get_value_uint32(env, _args[1], &index);
     WGPUBindGroupLayout layout = pfn_wgpuComputePipelineGetBindGroupLayout(pipeline, index);
     if (!layout) NAPI_THROW(env, "getBindGroupLayout failed");
-    return wrap_ptr(env, layout);
+    return wrap_typed_ptr(env, layout, DOE_HANDLE_BIND_GROUP_LAYOUT);
 }
 
 /* pipelineAdoptAutoBindGroupLayout(pipeline, isRender, groupIndex, layout):
@@ -212,8 +212,8 @@ napi_value doe_pipeline_adopt_auto_bind_group_layout(napi_env env, napi_callback
     NAPI_ASSERT_ARGC(env, info, 4);
     CHECK_LIB_LOADED(env);
     if (!pfn_doeNativePipelineAdoptAutoBindGroupLayout) NAPI_THROW(env, "pipelineAdoptAutoBindGroupLayout is not available in the loaded library");
-    void* pipeline = unwrap_ptr(env, _args[0]);
-    WGPUBindGroupLayout layout = unwrap_ptr(env, _args[3]);
+    void* pipeline = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMPUTE_PIPELINE | DOE_HANDLE_RENDER_PIPELINE);
+    WGPUBindGroupLayout layout = unwrap_typed_ptr(env, _args[3], DOE_HANDLE_BIND_GROUP_LAYOUT);
     if (!pipeline || !layout) NAPI_THROW(env, "Invalid pipeline or bind group layout");
     bool is_render = false;
     uint32_t index = 0;
@@ -354,7 +354,7 @@ void doe_parse_bgl_entry_common(napi_env env, napi_value elem, WGPUBindGroupLayo
 napi_value doe_create_bind_group_layout(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 3);
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
     uint32_t entry_count = 0;
@@ -415,7 +415,7 @@ napi_value doe_create_bind_group_layout(napi_env env, napi_callback_info info) {
     free(externals);
     free(heap_entries);
     if (!layout) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, layout);
+    return wrap_typed_ptr(env, layout, DOE_HANDLE_BIND_GROUP_LAYOUT);
 }
 
 napi_value doe_create_buffer_bind_group_layout_flat4(napi_env env, napi_callback_info info) {
@@ -424,7 +424,7 @@ napi_value doe_create_buffer_bind_group_layout_flat4(napi_env env, napi_callback
     /* Optional provider fast path: undefined sends JS to the standard
      * createBindGroupLayout with the complete entry descriptors. */
     if (!pfn_doeNativeDeviceCreateBufferBindGroupLayoutFlat4) return NULL;
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
     uint32_t entry_count = 0;
     uint32_t b0 = 0;
@@ -445,13 +445,13 @@ napi_value doe_create_buffer_bind_group_layout_flat4(napi_env env, napi_callback
         b3
     );
     if (!layout) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, layout);
+    return wrap_typed_ptr(env, layout, DOE_HANDLE_BIND_GROUP_LAYOUT);
 }
 
 napi_value doe_bind_group_layout_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!g_lib) return NULL;
-    void* p = unwrap_ptr(env, _args[0]);
+    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_BIND_GROUP_LAYOUT);
     if (p && pfn_wgpuBindGroupLayoutRelease) pfn_wgpuBindGroupLayoutRelease(p);
     return NULL;
 }
@@ -465,8 +465,8 @@ napi_value doe_bind_group_layout_release(napi_env env, napi_callback_info info) 
 napi_value doe_create_bind_group(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 4);
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
-    WGPUBindGroupLayout layout = unwrap_ptr(env, _args[1]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
+    WGPUBindGroupLayout layout = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_BIND_GROUP_LAYOUT);
     if (!device || !layout) NAPI_THROW(env, "Invalid device or layout");
 
     uint32_t entry_count = 0;
@@ -490,13 +490,13 @@ napi_value doe_create_bind_group(napi_env env, napi_callback_info info) {
         entries[i].binding = get_uint32_prop(env, elem, "binding");
 
         if (has_prop(env, elem, "buffer") && prop_type(env, elem, "buffer") == napi_external)
-            entries[i].buffer = unwrap_ptr(env, get_prop(env, elem, "buffer"));
+            entries[i].buffer = unwrap_typed_ptr(env, get_prop(env, elem, "buffer"), DOE_HANDLE_BUFFER);
 
         if (has_prop(env, elem, "sampler") && prop_type(env, elem, "sampler") == napi_external)
-            entries[i].sampler = unwrap_ptr(env, get_prop(env, elem, "sampler"));
+            entries[i].sampler = unwrap_typed_ptr(env, get_prop(env, elem, "sampler"), DOE_HANDLE_SAMPLER);
 
         if (has_prop(env, elem, "textureView") && prop_type(env, elem, "textureView") == napi_external)
-            entries[i].textureView = unwrap_ptr(env, get_prop(env, elem, "textureView"));
+            entries[i].textureView = unwrap_typed_ptr(env, get_prop(env, elem, "textureView"), DOE_HANDLE_TEXTURE_VIEW);
 
         if (has_prop(env, elem, "offset"))
             entries[i].offset = (uint64_t)get_int64_prop(env, elem, "offset");
@@ -530,7 +530,7 @@ napi_value doe_create_bind_group(napi_env env, napi_callback_info info) {
     WGPUBindGroup group = pfn_wgpuDeviceCreateBindGroup(device, &desc);
     free(heap_entries);
     if (!group) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, group);
+    return wrap_typed_ptr(env, group, DOE_HANDLE_BIND_GROUP);
 }
 
 napi_value doe_create_buffer_bind_group_flat4(napi_env env, napi_callback_info info) {
@@ -538,8 +538,8 @@ napi_value doe_create_buffer_bind_group_flat4(napi_env env, napi_callback_info i
     CHECK_LIB_LOADED(env);
     /* Optional provider fast path: undefined sends JS to the standard createBindGroup. */
     if (!pfn_doeNativeDeviceCreateBufferBindGroupFlat4) return NULL;
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
-    WGPUBindGroupLayout layout = unwrap_ptr(env, _args[1]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
+    WGPUBindGroupLayout layout = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_BIND_GROUP_LAYOUT);
     if (!device || !layout) NAPI_THROW(env, "Invalid device or layout");
     uint32_t entry_count = 0;
     uint32_t b0 = 0;
@@ -552,16 +552,16 @@ napi_value doe_create_buffer_bind_group_flat4(napi_env env, napi_callback_info i
     int64_t offset3 = 0;
     napi_get_value_uint32(env, _args[2], &entry_count);
     napi_get_value_uint32(env, _args[3], &b0);
-    WGPUBuffer buffer0 = unwrap_ptr(env, _args[4]);
+    WGPUBuffer buffer0 = unwrap_typed_ptr(env, _args[4], DOE_HANDLE_BUFFER);
     napi_get_value_int64(env, _args[5], &offset0);
     napi_get_value_uint32(env, _args[6], &b1);
-    WGPUBuffer buffer1 = unwrap_ptr(env, _args[7]);
+    WGPUBuffer buffer1 = unwrap_typed_ptr(env, _args[7], DOE_HANDLE_BUFFER);
     napi_get_value_int64(env, _args[8], &offset1);
     napi_get_value_uint32(env, _args[9], &b2);
-    WGPUBuffer buffer2 = unwrap_ptr(env, _args[10]);
+    WGPUBuffer buffer2 = unwrap_typed_ptr(env, _args[10], DOE_HANDLE_BUFFER);
     napi_get_value_int64(env, _args[11], &offset2);
     napi_get_value_uint32(env, _args[12], &b3);
-    WGPUBuffer buffer3 = unwrap_ptr(env, _args[13]);
+    WGPUBuffer buffer3 = unwrap_typed_ptr(env, _args[13], DOE_HANDLE_BUFFER);
     napi_get_value_int64(env, _args[14], &offset3);
     if (offset0 < 0 || offset1 < 0 || offset2 < 0 || offset3 < 0) {
         NAPI_THROW(env, "createBufferBindGroupFlat4 offsets must be non-negative");
@@ -584,13 +584,13 @@ napi_value doe_create_buffer_bind_group_flat4(napi_env env, napi_callback_info i
         (uint64_t)offset3
     );
     if (!group) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, group);
+    return wrap_typed_ptr(env, group, DOE_HANDLE_BIND_GROUP);
 }
 
 napi_value doe_bind_group_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!g_lib) return NULL;
-    void* p = unwrap_ptr(env, _args[0]);
+    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_BIND_GROUP);
     if (p && pfn_wgpuBindGroupRelease) pfn_wgpuBindGroupRelease(p);
     return NULL;
 }
@@ -603,7 +603,7 @@ napi_value doe_bind_group_release(napi_env env, napi_callback_info info) {
 napi_value doe_create_pipeline_layout(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 4);
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
     uint32_t layout_count = 0;
@@ -622,7 +622,7 @@ napi_value doe_create_pipeline_layout(napi_env env, napi_callback_info info) {
     for (uint32_t i = 0; i < layout_count; i++) {
         napi_value elem;
         napi_get_element(env, _args[1], i, &elem);
-        layouts[i] = unwrap_ptr(env, elem);
+        layouts[i] = unwrap_typed_ptr(env, elem, DOE_HANDLE_BIND_GROUP_LAYOUT);
     }
 
     /* Read optional label / immediateSize */
@@ -658,14 +658,14 @@ napi_value doe_create_pipeline_layout(napi_env env, napi_callback_info info) {
     WGPUPipelineLayout pl = pfn_wgpuDeviceCreatePipelineLayout(device, &desc);
     free(heap_layouts);
     if (!pl) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, pl);
+    return wrap_typed_ptr(env, pl, DOE_HANDLE_PIPELINE_LAYOUT);
 }
 
 napi_value doe_create_pipeline_layout_one(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 3);
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
-    WGPUBindGroupLayout layout = unwrap_ptr(env, _args[1]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
+    WGPUBindGroupLayout layout = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_BIND_GROUP_LAYOUT);
     if (!device || !layout) NAPI_THROW(env, "Invalid device or layout");
     uint32_t immediate_size = 0;
     napi_get_value_uint32(env, _args[2], &immediate_size);
@@ -682,13 +682,13 @@ napi_value doe_create_pipeline_layout_one(napi_env env, napi_callback_info info)
         pipeline_layout = pfn_wgpuDeviceCreatePipelineLayout(device, &desc);
     }
     if (!pipeline_layout) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, pipeline_layout);
+    return wrap_typed_ptr(env, pipeline_layout, DOE_HANDLE_PIPELINE_LAYOUT);
 }
 
 napi_value doe_pipeline_layout_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!g_lib) return NULL;
-    void* p = unwrap_ptr(env, _args[0]);
+    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_PIPELINE_LAYOUT);
     if (p && pfn_wgpuPipelineLayoutRelease) pfn_wgpuPipelineLayoutRelease(p);
     return NULL;
 }

@@ -83,7 +83,7 @@ static char* dup_stage_entry_point(napi_env env, napi_value stage_obj, size_t* o
 napi_value doe_create_render_pipeline(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
     napi_valuetype descriptor_type; napi_typeof(env, _args[1], &descriptor_type);
     if (descriptor_type != napi_object) NAPI_THROW(env, "createRenderPipeline requires a descriptor object");
@@ -107,8 +107,8 @@ napi_value doe_create_render_pipeline(napi_env env, napi_callback_info info) {
             NAPI_THROW(env, "createRenderPipeline: descriptor.fragment.targets exceeds the color attachment limit");
     }
 
-    WGPUShaderModule vertex_module   = unwrap_ptr(env, get_prop(env, vertex, "module"));
-    WGPUShaderModule fragment_module = has_fragment ? unwrap_ptr(env, get_prop(env, fragment, "module")) : NULL;
+    WGPUShaderModule vertex_module   = unwrap_typed_ptr(env, get_prop(env, vertex, "module"), DOE_HANDLE_SHADER_MODULE);
+    WGPUShaderModule fragment_module = has_fragment ? unwrap_typed_ptr(env, get_prop(env, fragment, "module"), DOE_HANDLE_SHADER_MODULE) : NULL;
     if (!vertex_module)   NAPI_THROW(env, "createRenderPipeline: descriptor.vertex.module must be a shader module");
     if (has_fragment && !fragment_module) NAPI_THROW(env, "createRenderPipeline: descriptor.fragment.module must be a shader module");
 
@@ -221,7 +221,7 @@ napi_value doe_create_render_pipeline(napi_env env, napi_callback_info info) {
     desc.label.data = label_str;
     desc.label.length = label_str ? label_len : 0;
     desc.layout = has_prop(env, _args[1], "layout") && prop_type(env, _args[1], "layout") == napi_external
-        ? unwrap_ptr(env, get_prop(env, _args[1], "layout")) : NULL;
+        ? unwrap_typed_ptr(env, get_prop(env, _args[1], "layout"), DOE_HANDLE_PIPELINE_LAYOUT) : NULL;
     desc.vertex.module = vertex_module;
     desc.vertex.entryPoint.data = vertex_entry; desc.vertex.entryPoint.length = vertex_entry_len;
     desc.vertex.bufferCount = vertex_buffer_count; desc.vertex.buffers = vertex_buffers;
@@ -292,12 +292,12 @@ napi_value doe_create_render_pipeline(napi_env env, napi_callback_info info) {
     free(depth_stencil); free(vertex_attributes); free(vertex_buffers);
     free(vertex_entry); free(fragment_entry); free(label_str);
     if (!rp) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, rp);
+    return wrap_typed_ptr(env, rp, DOE_HANDLE_RENDER_PIPELINE);
 }
 
 napi_value doe_render_pipeline_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    void* p = unwrap_ptr(env, _args[0]);
+    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PIPELINE);
     if (p) pfn_wgpuRenderPipelineRelease(p);
     return NULL;
 }
@@ -305,7 +305,7 @@ napi_value doe_render_pipeline_release(napi_env env, napi_callback_info info) {
 napi_value doe_render_pipeline_get_bind_group_layout(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
-    void* pipeline = unwrap_ptr(env, _args[0]);
+    void* pipeline = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PIPELINE);
     if (!pipeline) NAPI_THROW(env, "Invalid render pipeline");
     uint32_t index; napi_get_value_uint32(env, _args[1], &index);
     void* layout;
@@ -315,7 +315,7 @@ napi_value doe_render_pipeline_get_bind_group_layout(napi_env env, napi_callback
     /* null: the provider reports no automatic layout for this group (a Doe
      * backend without shader reflection); the caller derives one. */
     if (!layout) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, layout);
+    return wrap_typed_ptr(env, layout, DOE_HANDLE_BIND_GROUP_LAYOUT);
 }
 
 /* Render Pass */
@@ -323,7 +323,7 @@ napi_value doe_render_pipeline_get_bind_group_layout(napi_env env, napi_callback
 napi_value doe_begin_render_pass(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
-    WGPUCommandEncoder enc = unwrap_ptr(env, _args[0]);
+    WGPUCommandEncoder enc = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMMAND_ENCODER);
     if (!enc) NAPI_THROW(env, "Invalid encoder");
     if (prop_type(env, _args[1], "colorAttachments") != napi_object)
         NAPI_THROW(env, "beginRenderPass requires descriptor.colorAttachments");
@@ -342,9 +342,9 @@ napi_value doe_begin_render_pass(napi_env env, napi_callback_info info) {
             atts[i].depthSlice = UINT32_MAX;
             continue;
         }
-        atts[i].view = unwrap_ptr(env, get_prop(env, elem, "view"));
+        atts[i].view = unwrap_typed_ptr(env, get_prop(env, elem, "view"), DOE_HANDLE_TEXTURE_VIEW);
         if (has_prop(env, elem, "resolveTarget") && prop_type(env, elem, "resolveTarget") == napi_external)
-            atts[i].resolveTarget = unwrap_ptr(env, get_prop(env, elem, "resolveTarget"));
+            atts[i].resolveTarget = unwrap_typed_ptr(env, get_prop(env, elem, "resolveTarget"), DOE_HANDLE_TEXTURE_VIEW);
         atts[i].depthSlice = has_prop(env, elem, "depthSlice")
             ? get_uint32_prop(env, elem, "depthSlice") : UINT32_MAX;
         atts[i].loadOp = has_prop(env, elem, "loadOp")
@@ -365,7 +365,7 @@ napi_value doe_begin_render_pass(napi_env env, napi_callback_info info) {
     }
     if (has_prop(env, _args[1], "depthStencilAttachment") && prop_type(env, _args[1], "depthStencilAttachment") == napi_object) {
         napi_value depth_obj = get_prop(env, _args[1], "depthStencilAttachment");
-        depth_att.view = unwrap_ptr(env, get_prop(env, depth_obj, "view"));
+        depth_att.view = unwrap_typed_ptr(env, get_prop(env, depth_obj, "view"), DOE_HANDLE_TEXTURE_VIEW);
         depth_att.depthLoadOp = op_present(env, depth_obj, "depthLoadOp")
             ? load_op_from_value(env, get_prop(env, depth_obj, "depthLoadOp"))
             : 0;
@@ -393,7 +393,7 @@ napi_value doe_begin_render_pass(napi_env env, napi_callback_info info) {
     if (has_prop(env, _args[1], "timestampWrites") &&
         prop_type(env, _args[1], "timestampWrites") == napi_object) {
         napi_value tw = get_prop(env, _args[1], "timestampWrites");
-        ts_writes.querySet = unwrap_ptr(env, get_prop(env, tw, "querySet"));
+        ts_writes.querySet = unwrap_typed_ptr(env, get_prop(env, tw, "querySet"), DOE_HANDLE_QUERY_SET);
         ts_writes.beginningOfPassWriteIndex = get_uint32_prop(env, tw, "beginningOfPassWriteIndex");
         ts_writes.endOfPassWriteIndex = get_uint32_prop(env, tw, "endOfPassWriteIndex");
         ts_writes_ptr = &ts_writes;
@@ -410,7 +410,7 @@ napi_value doe_begin_render_pass(napi_env env, napi_callback_info info) {
     desc.colorAttachmentCount = att_count; desc.colorAttachments = atts;
     desc.depthStencilAttachment = has_depth_att ? &depth_att : NULL;
     if (has_prop(env, _args[1], "occlusionQuerySet") && prop_type(env, _args[1], "occlusionQuerySet") == napi_external)
-        desc.occlusionQuerySet = unwrap_ptr(env, get_prop(env, _args[1], "occlusionQuerySet"));
+        desc.occlusionQuerySet = unwrap_typed_ptr(env, get_prop(env, _args[1], "occlusionQuerySet"), DOE_HANDLE_QUERY_SET);
     desc.timestampWrites = ts_writes_ptr;
     WGPURenderPassMaxDrawCount max_draw_count = {
         .chain = { .next = NULL, .sType = WGPU_STYPE_RENDER_PASS_MAX_DRAW_COUNT },
@@ -422,12 +422,12 @@ napi_value doe_begin_render_pass(napi_env env, napi_callback_info info) {
     free(atts);
     free(label_str);
     if (!pass) NAPI_THROW(env, "beginRenderPass failed");
-    return wrap_ptr(env, pass);
+    return wrap_typed_ptr(env, pass, DOE_HANDLE_RENDER_PASS);
 }
 
 napi_value doe_render_pass_set_pipeline(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
-    pfn_wgpuRenderPassEncoderSetPipeline(unwrap_ptr(env, _args[0]), unwrap_ptr(env, _args[1]));
+    WGPURenderPassEncoder rp = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS); WGPURenderPipeline pl = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_RENDER_PIPELINE); if (!rp || !pl) NAPI_THROW(env, "renderPassSetPipeline requires pass and pipeline"); pfn_wgpuRenderPassEncoderSetPipeline(rp, pl);
     return NULL;
 }
 
@@ -441,7 +441,7 @@ static napi_value call_encoder_set_immediates(
 ) {
     NAPI_ASSERT_ARGC(env, info, 3);
     if (!native_fn && !std_fn) NAPI_THROW(env, unavail_msg);
-    void* encoder = unwrap_ptr(env, _args[0]);
+    void* encoder = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMPUTE_PASS | DOE_HANDLE_RENDER_PASS | DOE_HANDLE_RENDER_BUNDLE_ENCODER);
     if (!encoder) NAPI_THROW(env, invalid_msg);
     uint32_t index = 0;
     napi_get_value_uint32(env, _args[1], &index);
@@ -461,9 +461,9 @@ napi_value doe_render_pass_set_immediates(napi_env env, napi_callback_info info)
 
 napi_value doe_render_pass_set_vertex_buffer(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 5);
-    WGPURenderPassEncoder pass = unwrap_ptr(env, _args[0]);
+    WGPURenderPassEncoder pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS);
     uint32_t slot = 0; napi_get_value_uint32(env, _args[1], &slot);
-    WGPUBuffer buffer = unwrap_ptr(env, _args[2]);
+    WGPUBuffer buffer = unwrap_typed_ptr(env, _args[2], DOE_HANDLE_BUFFER);
     uint64_t offset = (uint64_t)get_int64_value(env, _args[3]);
     uint64_t size   = (uint64_t)get_int64_value(env, _args[4]);
     pfn_wgpuRenderPassEncoderSetVertexBuffer(pass, slot, buffer, offset, size);
@@ -472,8 +472,8 @@ napi_value doe_render_pass_set_vertex_buffer(napi_env env, napi_callback_info in
 
 napi_value doe_render_pass_set_index_buffer(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 5);
-    WGPURenderPassEncoder pass = unwrap_ptr(env, _args[0]);
-    WGPUBuffer buffer = unwrap_ptr(env, _args[1]);
+    WGPURenderPassEncoder pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS);
+    WGPUBuffer buffer = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_BUFFER);
     uint32_t format = index_format_from_value(env, _args[2]);
     uint64_t offset = (uint64_t)get_int64_value(env, _args[3]);
     uint64_t size   = (uint64_t)get_int64_value(env, _args[4]);
@@ -483,7 +483,7 @@ napi_value doe_render_pass_set_index_buffer(napi_env env, napi_callback_info inf
 
 napi_value doe_render_pass_draw(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 5);
-    WGPURenderPassEncoder pass = unwrap_ptr(env, _args[0]);
+    WGPURenderPassEncoder pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS);
     uint32_t vc, ic, fv, fi;
     napi_get_value_uint32(env, _args[1], &vc); napi_get_value_uint32(env, _args[2], &ic);
     napi_get_value_uint32(env, _args[3], &fv); napi_get_value_uint32(env, _args[4], &fi);
@@ -493,7 +493,7 @@ napi_value doe_render_pass_draw(napi_env env, napi_callback_info info) {
 
 napi_value doe_render_pass_draw_indexed(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 6);
-    WGPURenderPassEncoder pass = unwrap_ptr(env, _args[0]);
+    WGPURenderPassEncoder pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS);
     uint32_t index_count = 0, instance_count = 0, first_index = 0; int32_t base_vertex = 0; uint32_t first_instance = 0;
     napi_get_value_uint32(env, _args[1], &index_count); napi_get_value_uint32(env, _args[2], &instance_count);
     napi_get_value_uint32(env, _args[3], &first_index); napi_get_value_int32(env, _args[4], &base_vertex);
@@ -504,7 +504,7 @@ napi_value doe_render_pass_draw_indexed(napi_env env, napi_callback_info info) {
 
 napi_value doe_render_pass_execute_bundles(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
-    void* pass = unwrap_ptr(env, _args[0]);
+    void* pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS);
     FnDoeNativeRenderPassExecuteBundles fn = pfn_doeNativeRenderPassExecuteBundles;
     if (!pass || !fn) NAPI_THROW(env, "renderPassExecuteBundles not available");
     bool is_array = false;
@@ -519,7 +519,7 @@ napi_value doe_render_pass_execute_bundles(napi_env env, napi_callback_info info
     for (uint32_t i = 0; i < bundle_count; i++) {
         napi_value bundle_value;
         napi_get_element(env, _args[1], i, &bundle_value);
-        bundles[i] = unwrap_ptr(env, bundle_value);
+        bundles[i] = unwrap_typed_ptr(env, bundle_value, DOE_HANDLE_RENDER_BUNDLE);
     }
 
     fn(pass, (size_t)bundle_count, bundles);
@@ -529,20 +529,20 @@ napi_value doe_render_pass_execute_bundles(napi_env env, napi_callback_info info
 
 napi_value doe_render_pass_end(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    pfn_wgpuRenderPassEncoderEnd(unwrap_ptr(env, _args[0]));
+    WGPURenderPassEncoder rp = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS); if (!rp) NAPI_THROW(env, "renderPassEnd requires pass"); pfn_wgpuRenderPassEncoderEnd(rp);
     return NULL;
 }
 
 napi_value doe_render_pass_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    void* p = unwrap_ptr(env, _args[0]);
+    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS);
     if (p) pfn_wgpuRenderPassEncoderRelease(p);
     return NULL;
 }
 
 napi_value doe_render_pass_set_viewport(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 7);
-    void* pass = unwrap_ptr(env, _args[0]);
+    void* pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS);
     if (!pass) NAPI_THROW(env, "setViewport: invalid render pass");
     if (!pfn_doeNativeRenderPassSetViewport && !pfn_wgpuRenderPassEncoderSetViewport)
         NAPI_THROW(env, "setViewport not available in loaded library");
@@ -558,7 +558,7 @@ napi_value doe_render_pass_set_viewport(napi_env env, napi_callback_info info) {
 
 napi_value doe_render_pass_set_scissor_rect(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 5);
-    void* pass = unwrap_ptr(env, _args[0]);
+    void* pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS);
     if (!pass) NAPI_THROW(env, "setScissorRect: invalid render pass");
     if (!pfn_doeNativeRenderPassSetScissorRect && !pfn_wgpuRenderPassEncoderSetScissorRect)
         NAPI_THROW(env, "setScissorRect not available in loaded library");
@@ -572,7 +572,7 @@ napi_value doe_render_pass_set_scissor_rect(napi_env env, napi_callback_info inf
 
 napi_value doe_render_pass_set_blend_constant(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 5);
-    void* pass = unwrap_ptr(env, _args[0]);
+    void* pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS);
     if (!pass) NAPI_THROW(env, "setBlendConstant: invalid render pass");
     if (!pfn_doeNativeRenderPassSetBlendConstant && !pfn_wgpuRenderPassEncoderSetBlendConstant)
         NAPI_THROW(env, "setBlendConstant not available in loaded library");
@@ -589,7 +589,7 @@ napi_value doe_render_pass_set_blend_constant(napi_env env, napi_callback_info i
 
 napi_value doe_render_pass_set_stencil_reference(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
-    void* pass = unwrap_ptr(env, _args[0]);
+    void* pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS);
     if (!pass) NAPI_THROW(env, "setStencilReference: invalid render pass");
     if (!pfn_doeNativeRenderPassSetStencilReference && !pfn_wgpuRenderPassEncoderSetStencilReference)
         NAPI_THROW(env, "setStencilReference not available in loaded library");
@@ -601,7 +601,7 @@ napi_value doe_render_pass_set_stencil_reference(napi_env env, napi_callback_inf
 
 napi_value doe_render_pass_begin_occlusion_query(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
-    void* pass = unwrap_ptr(env, _args[0]);
+    void* pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS);
     if (!pass) NAPI_THROW(env, "beginOcclusionQuery: invalid render pass");
     if (!pfn_doeNativeRenderPassBeginOcclusionQuery && !pfn_wgpuRenderPassEncoderBeginOcclusionQuery)
         NAPI_THROW(env, "beginOcclusionQuery not available in loaded library");
@@ -613,7 +613,7 @@ napi_value doe_render_pass_begin_occlusion_query(napi_env env, napi_callback_inf
 
 napi_value doe_render_pass_end_occlusion_query(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    void* pass = unwrap_ptr(env, _args[0]);
+    void* pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS);
     if (!pass) NAPI_THROW(env, "endOcclusionQuery: invalid render pass");
     if (!pfn_doeNativeRenderPassEndOcclusionQuery && !pfn_wgpuRenderPassEncoderEndOcclusionQuery)
         NAPI_THROW(env, "endOcclusionQuery not available in loaded library");
@@ -634,7 +634,7 @@ static napi_value call_debug_label_op(
     void (*std_fn)(void*, WGPUStringView)
 ) {
     NAPI_ASSERT_ARGC(env, info, 2);
-    void* target = unwrap_ptr(env, _args[0]);
+    void* target = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMMAND_ENCODER | DOE_HANDLE_COMPUTE_PASS | DOE_HANDLE_RENDER_PASS | DOE_HANDLE_RENDER_BUNDLE_ENCODER);
     if (!target) NAPI_THROW(env, invalid_msg ? invalid_msg : unavail_msg);
     if (!native_fn && !std_fn) NAPI_THROW(env, unavail_msg);
     size_t label_len = 0;
@@ -655,7 +655,7 @@ static napi_value call_debug_pop_op(
     void (*std_fn)(void*)
 ) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    void* target = unwrap_ptr(env, _args[0]);
+    void* target = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMMAND_ENCODER | DOE_HANDLE_COMPUTE_PASS | DOE_HANDLE_RENDER_PASS | DOE_HANDLE_RENDER_BUNDLE_ENCODER);
     if (!target) NAPI_THROW(env, invalid_msg ? invalid_msg : unavail_msg);
     if (native_fn) native_fn(target);
     else if (std_fn) std_fn(target);
@@ -670,8 +670,8 @@ static napi_value call_indirect_draw_op(
     const char* unavail_msg
 ) {
     NAPI_ASSERT_ARGC(env, info, 3);
-    void* target = unwrap_ptr(env, _args[0]);
-    WGPUBuffer buffer = unwrap_ptr(env, _args[1]);
+    void* target = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS | DOE_HANDLE_RENDER_BUNDLE_ENCODER);
+    WGPUBuffer buffer = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_BUFFER);
     if (!target || !buffer || !fn) NAPI_THROW(env, unavail_msg);
     uint64_t offset = (uint64_t)get_int64_value(env, _args[2]);
     fn(target, buffer, offset);
@@ -754,7 +754,7 @@ napi_value doe_create_render_bundle_encoder(napi_env env, napi_callback_info inf
     if (argc < 6) NAPI_THROW(env, "createRenderBundleEncoder requires device, formats, depth format, sample count, and read-only flags");
     CHECK_LIB_LOADED(env);
     if (!pfn_doeNativeDeviceCreateRenderBundleEncoder) NAPI_THROW(env, "createRenderBundleEncoder not available");
-    void* device = unwrap_ptr(env, argv[0]);
+    void* device = unwrap_typed_ptr(env, argv[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "createRenderBundleEncoder: invalid device");
     uint32_t fmt_count = 0; bool is_array = false;
     napi_is_array(env, argv[1], &is_array);
@@ -795,12 +795,12 @@ napi_value doe_create_render_bundle_encoder(napi_env env, napi_callback_info inf
     free(label);
     free(fmts);
     if (!enc) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, enc);
+    return wrap_typed_ptr(env, enc, DOE_HANDLE_RENDER_BUNDLE_ENCODER);
 }
 
 napi_value doe_render_bundle_encoder_set_pipeline(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
-    void* enc = unwrap_ptr(env, _args[0]); void* pipeline = unwrap_ptr(env, _args[1]);
+    void* enc = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_BUNDLE_ENCODER); void* pipeline = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_RENDER_PIPELINE);
     if (!enc || !pipeline) return NULL;
     if (!pfn_doeNativeRenderBundleEncoderSetPipeline) NAPI_THROW(env, "renderBundleEncoderSetPipeline not available");
     pfn_doeNativeRenderBundleEncoderSetPipeline(enc, pipeline);
@@ -815,9 +815,9 @@ napi_value doe_render_bundle_encoder_set_immediates(napi_env env, napi_callback_
 
 napi_value doe_render_bundle_encoder_set_vertex_buffer(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 5);
-    void* enc = unwrap_ptr(env, _args[0]); if (!enc) return NULL;
+    void* enc = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_BUNDLE_ENCODER); if (!enc) return NULL;
     uint32_t slot = 0; napi_get_value_uint32(env, _args[1], &slot);
-    void* buf = unwrap_ptr(env, _args[2]); if (!buf) return NULL;
+    void* buf = unwrap_typed_ptr(env, _args[2], DOE_HANDLE_BUFFER); if (!buf) return NULL;
     int64_t offset = 0; napi_get_value_int64(env, _args[3], &offset);
     int64_t size   = 0; napi_get_value_int64(env, _args[4], &size);
     if (!pfn_doeNativeRenderBundleEncoderSetVertexBuffer) NAPI_THROW(env, "renderBundleEncoderSetVertexBuffer not available");
@@ -827,8 +827,8 @@ napi_value doe_render_bundle_encoder_set_vertex_buffer(napi_env env, napi_callba
 
 napi_value doe_render_bundle_encoder_set_index_buffer(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 5);
-    void* enc = unwrap_ptr(env, _args[0]); if (!enc) return NULL;
-    void* buf = unwrap_ptr(env, _args[1]); if (!buf) return NULL;
+    void* enc = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_BUNDLE_ENCODER); if (!enc) return NULL;
+    void* buf = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_BUFFER); if (!buf) return NULL;
     uint32_t format = index_format_from_value(env, _args[2]);
     int64_t offset = 0; napi_get_value_int64(env, _args[3], &offset);
     int64_t size   = 0; napi_get_value_int64(env, _args[4], &size);
@@ -839,7 +839,7 @@ napi_value doe_render_bundle_encoder_set_index_buffer(napi_env env, napi_callbac
 
 napi_value doe_render_bundle_encoder_draw(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 5);
-    void* enc = unwrap_ptr(env, _args[0]); if (!enc) return NULL;
+    void* enc = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_BUNDLE_ENCODER); if (!enc) return NULL;
     uint32_t vertex_count = 0, instance_count = 1, first_vertex = 0, first_instance = 0;
     napi_get_value_uint32(env, _args[1], &vertex_count); napi_get_value_uint32(env, _args[2], &instance_count);
     napi_get_value_uint32(env, _args[3], &first_vertex); napi_get_value_uint32(env, _args[4], &first_instance);
@@ -850,7 +850,7 @@ napi_value doe_render_bundle_encoder_draw(napi_env env, napi_callback_info info)
 
 napi_value doe_render_bundle_encoder_draw_indexed(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 6);
-    void* enc = unwrap_ptr(env, _args[0]); if (!enc) return NULL;
+    void* enc = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_BUNDLE_ENCODER); if (!enc) return NULL;
     uint32_t index_count = 0, instance_count = 1, first_index = 0; int32_t base_vertex = 0; uint32_t first_instance = 0;
     napi_get_value_uint32(env, _args[1], &index_count); napi_get_value_uint32(env, _args[2], &instance_count);
     napi_get_value_uint32(env, _args[3], &first_index);
@@ -886,16 +886,16 @@ napi_value doe_render_bundle_encoder_finish(napi_env env, napi_callback_info inf
     NAPI_ASSERT_ARGC(env, info, 1);
     CHECK_LIB_LOADED(env);
     if (!pfn_doeNativeRenderBundleEncoderFinish) NAPI_THROW(env, "renderBundleEncoderFinish not available");
-    void* enc = unwrap_ptr(env, _args[0]);
+    void* enc = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_BUNDLE_ENCODER);
     if (!enc) NAPI_THROW(env, "renderBundleEncoderFinish: invalid encoder");
     void* bundle = pfn_doeNativeRenderBundleEncoderFinish(enc, NULL);
     if (!bundle) NAPI_THROW(env, "renderBundleEncoderFinish failed");
-    return wrap_ptr(env, bundle);
+    return wrap_typed_ptr(env, bundle, DOE_HANDLE_RENDER_BUNDLE);
 }
 
 napi_value doe_render_bundle_encoder_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    void* enc = unwrap_ptr(env, _args[0]);
+    void* enc = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_BUNDLE_ENCODER);
     if (enc && pfn_doeNativeRenderBundleEncoderRelease) pfn_doeNativeRenderBundleEncoderRelease(enc);
     else if (enc) NAPI_THROW(env, "renderBundleEncoderRelease not available");
     return NULL;
@@ -903,7 +903,7 @@ napi_value doe_render_bundle_encoder_release(napi_env env, napi_callback_info in
 
 napi_value doe_render_bundle_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    void* bundle = unwrap_ptr(env, _args[0]);
+    void* bundle = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_BUNDLE);
     if (bundle && pfn_doeNativeRenderBundleRelease) pfn_doeNativeRenderBundleRelease(bundle);
     else if (bundle) NAPI_THROW(env, "renderBundleRelease not available");
     return NULL;

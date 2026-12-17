@@ -47,8 +47,8 @@ napi_value native_direct_device_create_buffer(napi_env env, napi_callback_info i
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 1) NAPI_THROW(env, "createBuffer requires a descriptor");
-    WGPUDevice device = native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
-    WGPUInstance inst = native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_INSTANCE);
+    WGPUDevice device = native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_DEVICE);
+    WGPUInstance inst = native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_INSTANCE, DOE_HANDLE_INSTANCE);
     napi_value queue_obj = get_prop(env, this_arg, "queue");
     if (!device) NAPI_THROW(env, "Invalid device");
 
@@ -72,7 +72,7 @@ napi_value native_direct_device_create_shader_module(napi_env env, napi_callback
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 1) NAPI_THROW(env, "createShaderModule requires a descriptor");
-    WGPUDevice device = native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUDevice device = native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
     napi_value code_value = has_prop(env, argv[0], "code") ? get_prop(env, argv[0], "code") : get_prop(env, argv[0], "source");
     size_t code_len = 0;
@@ -124,12 +124,12 @@ napi_value native_direct_device_create_compute_pipeline(napi_env env, napi_callb
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 1) NAPI_THROW(env, "createComputePipeline requires a descriptor");
-    WGPUDevice device = native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUDevice device = native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
     napi_value compute = get_prop(env, argv[0], "compute");
     napi_value module_obj = get_prop(env, compute, "module");
-    WGPUShaderModule shader = native_direct_unwrap_external_prop(env, module_obj, DOE_DIRECT_NATIVE);
+    WGPUShaderModule shader = native_direct_unwrap_typed_external_prop(env, module_obj, DOE_DIRECT_NATIVE, DOE_HANDLE_SHADER_MODULE);
     if (!shader) NAPI_THROW(env, "createComputePipeline: compute.module is required");
     napi_value entry_value = has_prop(env, compute, "entryPoint") ? get_prop(env, compute, "entryPoint") : NULL;
     char* entry_point = NULL;
@@ -144,7 +144,7 @@ napi_value native_direct_device_create_compute_pipeline(napi_env env, napi_callb
     if (!entry_point) NAPI_THROW(env, "createComputePipeline: out of memory");
 
     WGPUPipelineLayout layout = has_prop(env, argv[0], "layout")
-        ? native_direct_unwrap_external_prop(env, get_prop(env, argv[0], "layout"), DOE_DIRECT_NATIVE)
+        ? native_direct_unwrap_typed_external_prop(env, get_prop(env, argv[0], "layout"), DOE_DIRECT_NATIVE, DOE_HANDLE_PIPELINE_LAYOUT)
         : NULL;
 
     WGPUConstantEntry* override_entries = NULL;
@@ -182,7 +182,7 @@ napi_value native_direct_device_create_bind_group_layout(napi_env env, napi_call
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 1) NAPI_THROW(env, "createBindGroupLayout requires a descriptor");
-    WGPUDevice device = native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUDevice device = native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
     uint32_t entry_count = 0;
@@ -216,8 +216,8 @@ napi_value native_direct_device_create_bind_group(napi_env env, napi_callback_in
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 1) NAPI_THROW(env, "createBindGroup requires a descriptor");
-    WGPUDevice device = native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
-    WGPUBindGroupLayout layout = native_direct_unwrap_external_prop(env, get_prop(env, argv[0], "layout"), DOE_DIRECT_NATIVE);
+    WGPUDevice device = native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_DEVICE);
+    WGPUBindGroupLayout layout = native_direct_unwrap_typed_external_prop(env, get_prop(env, argv[0], "layout"), DOE_DIRECT_NATIVE, DOE_HANDLE_BIND_GROUP_LAYOUT);
     if (!device || !layout) NAPI_THROW(env, "Invalid device or layout");
 
     napi_value entries_array = get_prop(env, argv[0], "entries");
@@ -232,9 +232,9 @@ napi_value native_direct_device_create_bind_group(napi_env env, napi_callback_in
         napi_get_element(env, entries_array, i, &elem);
         entries[i].binding = get_uint32_prop(env, elem, "binding");
         resource = get_prop(env, elem, "resource");
-        if (has_prop(env, resource, "buffer")) entries[i].buffer = native_direct_unwrap_external_prop(env, get_prop(env, resource, "buffer"), DOE_DIRECT_NATIVE);
-        if (has_prop(env, resource, "sampler")) entries[i].sampler = native_direct_unwrap_external_prop(env, get_prop(env, resource, "sampler"), DOE_DIRECT_NATIVE);
-        if (has_prop(env, resource, "textureView")) entries[i].textureView = native_direct_unwrap_external_prop(env, get_prop(env, resource, "textureView"), DOE_DIRECT_NATIVE);
+        if (has_prop(env, resource, "buffer")) entries[i].buffer = unwrap_typed_ptr(env, get_prop(env, resource, "buffer"), DOE_HANDLE_BUFFER);
+        if (has_prop(env, resource, "sampler")) entries[i].sampler = unwrap_typed_ptr(env, get_prop(env, resource, "sampler"), DOE_HANDLE_SAMPLER);
+        if (has_prop(env, resource, "textureView")) entries[i].textureView = unwrap_typed_ptr(env, get_prop(env, resource, "textureView"), DOE_HANDLE_TEXTURE_VIEW);
         if (has_prop(env, resource, "offset")) entries[i].offset = (uint64_t)get_int64_prop(env, resource, "offset");
         entries[i].size = has_prop(env, resource, "size") ? (uint64_t)get_int64_prop(env, resource, "size") : WGPU_WHOLE_SIZE;
     }
@@ -259,7 +259,7 @@ napi_value native_direct_device_create_pipeline_layout(napi_env env, napi_callba
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 1) NAPI_THROW(env, "createPipelineLayout requires a descriptor");
-    WGPUDevice device = native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUDevice device = native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
     napi_value layouts_array = get_prop(env, argv[0], "bindGroupLayouts");
@@ -270,7 +270,7 @@ napi_value native_direct_device_create_pipeline_layout(napi_env env, napi_callba
     for (uint32_t i = 0; i < layout_count; i++) {
         napi_value elem;
         napi_get_element(env, layouts_array, i, &elem);
-        layouts[i] = native_direct_unwrap_external_prop(env, elem, DOE_DIRECT_NATIVE);
+        layouts[i] = unwrap_typed_ptr(env, elem, DOE_HANDLE_BIND_GROUP_LAYOUT);
     }
 
     char label_buf[256] = {0};
@@ -298,7 +298,7 @@ napi_value native_direct_device_create_command_encoder(napi_env env, napi_callba
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     NativeDirectHandleCache* device_cache = native_direct_get_handle_cache(env, this_arg);
-    WGPUDevice device = device_cache ? (WGPUDevice)device_cache->native : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUDevice device = device_cache ? (WGPUDevice)device_cache->native : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
     char label_buf[256] = {0};
@@ -318,7 +318,7 @@ napi_value native_direct_device_destroy(napi_env env, napi_callback_info info) {
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, NULL, &this_arg, NULL);
     NativeDirectHandleCache* device_cache = native_direct_get_handle_cache(env, this_arg);
-    WGPUDevice device = device_cache ? (WGPUDevice)device_cache->native : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUDevice device = device_cache ? (WGPUDevice)device_cache->native : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_DEVICE);
     if (device) {
         doe_detach_and_release_device(env, device);
         native_direct_set_external_prop(env, this_arg, DOE_DIRECT_NATIVE, NULL);
@@ -327,7 +327,7 @@ napi_value native_direct_device_destroy(napi_env env, napi_callback_info info) {
     if (has_prop(env, this_arg, "queue")) {
         napi_value queue_obj = get_prop(env, this_arg, "queue");
         NativeDirectQueueCache* queue_cache = native_direct_get_queue_cache(env, queue_obj);
-        WGPUQueue queue = queue_cache ? queue_cache->queue : native_direct_unwrap_external_prop(env, queue_obj, DOE_DIRECT_NATIVE);
+        WGPUQueue queue = queue_cache ? queue_cache->queue : native_direct_unwrap_typed_external_prop(env, queue_obj, DOE_DIRECT_NATIVE, DOE_HANDLE_QUEUE);
         native_direct_set_external_prop(env, queue_obj, DOE_DIRECT_NATIVE, NULL);
         native_direct_set_external_prop(env, queue_obj, DOE_DIRECT_QUEUE_NATIVE, NULL);
         if (queue_cache) queue_cache->queue = NULL;

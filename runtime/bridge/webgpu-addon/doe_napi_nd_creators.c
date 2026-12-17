@@ -67,12 +67,12 @@ static void nd_bind_methods(napi_env env, napi_value obj, const NdMethodSpec* sp
     }
 }
 
-static napi_value create_nd_wrapped_handle(napi_env env, WGPUInstance instance, void* native) {
+static napi_value create_nd_wrapped_handle(napi_env env, WGPUInstance instance, void* native, uint32_t kind) {
     napi_value obj;
     napi_create_object(env, &obj);
-    if (instance) native_direct_set_external_prop(env, obj, DOE_DIRECT_INSTANCE, instance);
-    if (native) native_direct_set_external_prop(env, obj, DOE_DIRECT_NATIVE, native);
-    native_direct_wrap_handle_cache(env, obj, instance, native);
+    if (instance) native_direct_set_typed_external_prop(env, obj, DOE_DIRECT_INSTANCE, instance, DOE_HANDLE_INSTANCE);
+    if (native) native_direct_set_typed_external_prop(env, obj, DOE_DIRECT_NATIVE, native, kind);
+    native_direct_wrap_typed_handle_cache(env, obj, instance, native, kind);
     return obj;
 }
 
@@ -84,9 +84,9 @@ static napi_value native_direct_adapter_get_info(napi_env env, napi_callback_inf
     size_t argc = 0;
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, NULL, &this_arg, NULL);
-    NativeDirectHandleCache* cache = native_direct_get_handle_cache(env, this_arg);
+    NativeDirectHandleCache* cache = native_direct_get_typed_handle_cache(env, this_arg, DOE_HANDLE_ADAPTER);
     void* adapter = cache ? cache->native
-        : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+        : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_ADAPTER);
     return create_adapter_info_object(env, adapter);
 }
 
@@ -99,9 +99,9 @@ static napi_value native_direct_shader_module_get_compilation_info(napi_env env,
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, NULL, &this_arg, NULL);
 
-    NativeDirectHandleCache* cache = native_direct_get_handle_cache(env, this_arg);
+    NativeDirectHandleCache* cache = native_direct_get_typed_handle_cache(env, this_arg, DOE_HANDLE_SHADER_MODULE);
     void* module_raw = cache ? cache->native
-                             : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+                             : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_SHADER_MODULE);
 
     napi_value messages = shader_compilation_messages(env, module_raw);
     if (!messages) return NULL;
@@ -121,7 +121,7 @@ static napi_value native_direct_gpu_request_adapter(napi_env env, napi_callback_
     napi_value argv[1];
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
-    WGPUInstance inst = native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_INSTANCE);
+    WGPUInstance inst = native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_INSTANCE, DOE_HANDLE_INSTANCE);
     napi_value options = (argc >= 1) ? argv[0] : NULL;
     WGPUAdapter adapter = native_direct_request_adapter_sync(env, inst, options);
     if (!adapter) return NULL;
@@ -133,8 +133,8 @@ static napi_value native_direct_adapter_request_device(napi_env env, napi_callba
     napi_value argv[1];
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
-    WGPUInstance inst = native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_INSTANCE);
-    WGPUAdapter adapter = native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUInstance inst = native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_INSTANCE, DOE_HANDLE_INSTANCE);
+    WGPUAdapter adapter = native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_ADAPTER);
     WGPUDeviceDescriptor descriptor = {0};
     WGPUFeatureName* required_features = NULL;
     WGPULimits required_limits = {0};
@@ -150,28 +150,13 @@ static napi_value native_direct_adapter_request_device(napi_env env, napi_callba
         }
     }
 
-    DeviceRequestResult result = {0};
-    const WGPURequestDeviceCallbackInfo callback_info = {
-        .nextInChain = NULL,
-        .mode = WGPU_CALLBACK_MODE_ALLOW_PROCESS_EVENTS,
-        .callback = device_callback,
-        .userdata1 = &result,
-        .userdata2 = NULL,
-    };
     /* Providers without the Doe setters take uncaptured-error and lost
      * callbacks only here; without them the device's errors are dropped. */
     void* events = device_events_describe(&descriptor);
     if (events) descriptor_ptr = &descriptor;
-    WGPUFuture future = pfn_doeNativeAdapterRequestDevice
-        ? pfn_doeNativeAdapterRequestDevice(adapter, descriptor_ptr, callback_info)
-        : pfn_wgpuAdapterRequestDevice(adapter, descriptor_ptr, callback_info);
-    if (future.id == 0) {
+    DeviceRequestResult result = {0};
+    if (!request_device_sync_pending(env, inst, adapter, descriptor_ptr, false, &result)) {
         doe_free_device_descriptor_owned(&descriptor, required_features);
-        NAPI_THROW(env, "requestDevice future unavailable");
-    }
-    if (!process_events_until(inst, &result.done, current_timeout_ns(env))) {
-        doe_free_device_descriptor_owned(&descriptor, required_features);
-        throw_status_error(env, "DOE_REQUEST_DEVICE_TIMEOUT", "requestDevice timed out", result.status, result.message);
         return NULL;
     }
     if (result.status != WGPU_REQUEST_STATUS_SUCCESS || !result.device) {
@@ -205,7 +190,7 @@ static napi_value native_direct_adapter_destroy(napi_env env, napi_callback_info
     size_t argc = 0;
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, NULL, &this_arg, NULL);
-    WGPUAdapter adapter = native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUAdapter adapter = native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_ADAPTER);
     if (adapter) {
         pfn_wgpuAdapterRelease(adapter);
         native_direct_set_external_prop(env, this_arg, DOE_DIRECT_NATIVE, NULL);
@@ -259,7 +244,7 @@ static bool native_direct_device_has_feature_value(void* handle, uint32_t featur
     { (js_name), (fn_sym), offsetof(DoeEnvState, ref_field) }
 
 napi_value create_native_direct_gpu_object(napi_env env, WGPUInstance instance) {
-    napi_value obj = create_nd_wrapped_handle(env, instance, NULL);
+    napi_value obj = create_nd_wrapped_handle(env, instance, NULL, DOE_HANDLE_INSTANCE);
     native_direct_add_cached_method(env, obj, "requestAdapter", native_direct_gpu_request_adapter, &doe_env_state(env)->native_direct_method_gpu_request_adapter_ref);
     return obj;
 }
@@ -271,7 +256,7 @@ napi_value create_native_direct_adapter_object(napi_env env, WGPUInstance instan
         ND_METHOD("getPreferredCanvasFormat", doe_get_preferred_canvas_format, native_direct_method_adapter_get_preferred_canvas_format_ref),
         ND_METHOD("getInfo", native_direct_adapter_get_info, native_direct_method_adapter_get_info_ref),
     };
-    napi_value obj = create_nd_wrapped_handle(env, instance, adapter);
+    napi_value obj = create_nd_wrapped_handle(env, instance, adapter, DOE_HANDLE_ADAPTER);
     bool limits_ok = false;
     WGPULimits limits = native_direct_query_adapter_limits(adapter, &limits_ok);
     native_direct_set_object_prop(env, obj, "limits", limits_ok ? create_limits_object(env, &limits) : native_direct_create_empty_object(env));
@@ -293,9 +278,9 @@ napi_value create_native_direct_queue_object(napi_env env, WGPUInstance instance
     napi_value empty_label;
     napi_create_string_utf8(env, "", NAPI_AUTO_LENGTH, &empty_label);
     napi_set_named_property(env, obj, "label", empty_label);
-    native_direct_set_external_prop(env, obj, DOE_DIRECT_INSTANCE, instance);
-    native_direct_set_external_prop(env, obj, DOE_DIRECT_NATIVE, queue);
-    native_direct_set_external_prop(env, obj, DOE_DIRECT_QUEUE_NATIVE, queue);
+    native_direct_set_typed_external_prop(env, obj, DOE_DIRECT_INSTANCE, instance, DOE_HANDLE_INSTANCE);
+    native_direct_set_typed_external_prop(env, obj, DOE_DIRECT_NATIVE, queue, DOE_HANDLE_QUEUE);
+    native_direct_set_typed_external_prop(env, obj, DOE_DIRECT_QUEUE_NATIVE, queue, DOE_HANDLE_QUEUE);
     native_direct_set_uint32_prop(env, obj, DOE_DIRECT_SUBMITTED_SERIAL, 0);
     native_direct_set_uint32_prop(env, obj, DOE_DIRECT_COMPLETED_SERIAL, 0);
     native_direct_set_double_prop(env, obj, DOE_DIRECT_DIAG_SUBMIT_WAIT_MS, 0.0);
@@ -321,7 +306,7 @@ napi_value create_native_direct_device_object(napi_env env, WGPUInstance instanc
         ND_METHOD("importExternalTexture", native_direct_device_import_external_texture, native_direct_method_device_import_external_texture_ref),
     };
     WGPUQueue queue = pfn_wgpuDeviceGetQueue(device);
-    napi_value obj = create_nd_wrapped_handle(env, instance, device);
+    napi_value obj = create_nd_wrapped_handle(env, instance, device, DOE_HANDLE_DEVICE);
     napi_value empty_label;
     napi_create_string_utf8(env, "", NAPI_AUTO_LENGTH, &empty_label);
     napi_set_named_property(env, obj, "label", empty_label);
@@ -356,8 +341,8 @@ napi_value create_native_direct_buffer_object(napi_env env, WGPUInstance instanc
     };
     napi_value obj;
     napi_create_object(env, &obj);
-    native_direct_set_external_prop(env, obj, DOE_DIRECT_INSTANCE, instance);
-    native_direct_set_external_prop(env, obj, DOE_DIRECT_NATIVE, buffer);
+    native_direct_set_typed_external_prop(env, obj, DOE_DIRECT_INSTANCE, instance, DOE_HANDLE_INSTANCE);
+    native_direct_set_typed_external_prop(env, obj, DOE_DIRECT_NATIVE, buffer, DOE_HANDLE_BUFFER);
     native_direct_set_object_prop(env, obj, DOE_DIRECT_QUEUE, queue_obj);
     native_direct_set_double_prop(env, obj, "size", (double)size);
     native_direct_set_double_prop(env, obj, "usage", (double)usage);
@@ -370,30 +355,30 @@ napi_value create_native_direct_buffer_object(napi_env env, WGPUInstance instanc
 }
 
 napi_value create_native_direct_bind_group_layout_object(napi_env env, WGPUBindGroupLayout layout) {
-    return create_nd_wrapped_handle(env, NULL, layout);
+    return create_nd_wrapped_handle(env, NULL, layout, DOE_HANDLE_BIND_GROUP_LAYOUT);
 }
 
 napi_value create_native_direct_bind_group_object(napi_env env, WGPUBindGroup group) {
-    return create_nd_wrapped_handle(env, NULL, group);
+    return create_nd_wrapped_handle(env, NULL, group, DOE_HANDLE_BIND_GROUP);
 }
 
 napi_value create_native_direct_pipeline_layout_object(napi_env env, WGPUPipelineLayout layout) {
-    return create_nd_wrapped_handle(env, NULL, layout);
+    return create_nd_wrapped_handle(env, NULL, layout, DOE_HANDLE_PIPELINE_LAYOUT);
 }
 
 napi_value create_native_direct_shader_module_object(napi_env env, WGPUShaderModule shader_module) {
-    napi_value obj = create_nd_wrapped_handle(env, NULL, shader_module);
+    napi_value obj = create_nd_wrapped_handle(env, NULL, shader_module, DOE_HANDLE_SHADER_MODULE);
     /* GPUShaderModule.getCompilationInfo() — returns a Promise<GPUCompilationInfo>. */
     native_direct_add_cached_method(env, obj, "getCompilationInfo", native_direct_shader_module_get_compilation_info, &doe_env_state(env)->native_direct_method_shader_module_get_compilation_info_ref);
     return obj;
 }
 
 napi_value create_native_direct_compute_pipeline_object(napi_env env, WGPUComputePipeline pipeline) {
-    return create_nd_wrapped_handle(env, NULL, pipeline);
+    return create_nd_wrapped_handle(env, NULL, pipeline, DOE_HANDLE_COMPUTE_PIPELINE);
 }
 
 napi_value create_native_direct_command_buffer_object(napi_env env, WGPUCommandBuffer command_buffer) {
-    return create_nd_wrapped_handle(env, NULL, command_buffer);
+    return create_nd_wrapped_handle(env, NULL, command_buffer, DOE_HANDLE_COMMAND_BUFFER);
 }
 
 napi_value create_native_direct_command_encoder_object(napi_env env, WGPUCommandEncoder encoder) {
@@ -404,7 +389,7 @@ napi_value create_native_direct_command_encoder_object(napi_env env, WGPUCommand
         ND_METHOD("copyTextureToTexture", native_direct_command_encoder_copy_texture_to_texture, native_direct_method_command_encoder_copy_texture_to_texture_ref),
         ND_METHOD("finish", native_direct_command_encoder_finish, native_direct_method_command_encoder_finish_ref),
     };
-    napi_value obj = create_nd_wrapped_handle(env, NULL, encoder);
+    napi_value obj = create_nd_wrapped_handle(env, NULL, encoder, DOE_HANDLE_COMMAND_ENCODER);
     nd_bind_methods(env, obj, kMethods, sizeof(kMethods) / sizeof(kMethods[0]));
     return obj;
 }
@@ -421,7 +406,7 @@ napi_value create_native_direct_compute_pass_object(napi_env env, WGPUComputePas
         ND_METHOD("popDebugGroup", native_direct_compute_pass_pop_debug_group, native_direct_method_compute_pass_pop_debug_group_ref),
         ND_METHOD("insertDebugMarker", native_direct_compute_pass_insert_debug_marker, native_direct_method_compute_pass_insert_debug_marker_ref),
     };
-    napi_value obj = create_nd_wrapped_handle(env, NULL, pass);
+    napi_value obj = create_nd_wrapped_handle(env, NULL, pass, DOE_HANDLE_COMPUTE_PASS);
     nd_bind_methods(env, obj, kMethods, sizeof(kMethods) / sizeof(kMethods[0]));
     return obj;
 }
@@ -441,7 +426,7 @@ napi_value create_native_direct_render_pass_object(napi_env env, WGPURenderPassE
         ND_METHOD("popDebugGroup", native_direct_render_pass_pop_debug_group, native_direct_method_render_pass_pop_debug_group_ref),
         ND_METHOD("insertDebugMarker", native_direct_render_pass_insert_debug_marker, native_direct_method_render_pass_insert_debug_marker_ref),
     };
-    napi_value obj = create_nd_wrapped_handle(env, NULL, pass);
+    napi_value obj = create_nd_wrapped_handle(env, NULL, pass, DOE_HANDLE_RENDER_PASS);
     nd_bind_methods(env, obj, kMethods, sizeof(kMethods) / sizeof(kMethods[0]));
     return obj;
 }

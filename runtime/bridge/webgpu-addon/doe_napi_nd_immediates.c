@@ -11,7 +11,7 @@ static napi_value nd_undefined(napi_env env) {
 
 static WGPUQueue nd_unwrap_queue(napi_env env, napi_value obj) {
     NativeDirectQueueCache* cache = native_direct_get_queue_cache(env, obj);
-    return cache ? cache->queue : native_direct_unwrap_external_prop(env, obj, DOE_DIRECT_NATIVE);
+    return cache ? cache->queue : native_direct_unwrap_typed_external_prop(env, obj, DOE_DIRECT_NATIVE, DOE_HANDLE_QUEUE);
 }
 
 /* Helper: extract a GPUOrigin3D {x,y,z} from a JS object into three uint32 output args. */
@@ -57,7 +57,7 @@ static void native_direct_queue_write_buffer_raw(
 
 static WGPUBuffer native_direct_read_buffer_handle(napi_env env, napi_value value) {
     NativeDirectBufferCache* buffer_cache = native_direct_get_buffer_cache(env, value);
-    return buffer_cache ? buffer_cache->buffer : native_direct_unwrap_external_prop(env, value, DOE_DIRECT_NATIVE);
+    return buffer_cache ? buffer_cache->buffer : unwrap_typed_ptr(env, value, DOE_HANDLE_BUFFER);
 }
 
 napi_value native_direct_queue_write_buffer(napi_env env, napi_callback_info info) {
@@ -101,7 +101,7 @@ napi_value native_direct_queue_write_buffer_batch(napi_env env, napi_callback_in
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 1) NAPI_THROW(env, "queue.writeBufferBatch requires entries");
     NativeDirectQueueCache* queue_cache = native_direct_get_queue_cache(env, this_arg);
-    WGPUQueue queue = queue_cache ? queue_cache->queue : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUQueue queue = queue_cache ? queue_cache->queue : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_QUEUE);
     if (!queue) NAPI_THROW(env, "queue.writeBufferBatch requires queue");
 
     bool is_array = false;
@@ -227,7 +227,7 @@ napi_value native_direct_queue_write_texture(napi_env env, napi_callback_info in
     void* queue = nd_unwrap_queue(env, this_arg);
     if (!queue) NAPI_THROW(env, "writeTexture: invalid queue");
     napi_value tex_obj = get_prop(env, argv[0], "texture");
-    void* texture = native_direct_unwrap_external_prop(env, tex_obj, DOE_DIRECT_NATIVE);
+    void* texture = unwrap_typed_ptr(env, tex_obj, DOE_HANDLE_TEXTURE);
     if (!texture) NAPI_THROW(env, "writeTexture: invalid destination texture");
     uint32_t dst_mip = get_uint32_prop(env, argv[0], "mipLevel");
     uint32_t dst_x = 0, dst_y = 0, dst_z = 0;
@@ -262,14 +262,14 @@ napi_value native_direct_queue_write_texture(napi_env env, napi_callback_info in
 }
 
 static WGPUCommandBuffer native_direct_command_buffer(napi_env env, napi_value object) {
-    NativeDirectHandleCache* cache = native_direct_get_handle_cache(env, object);
+    NativeDirectHandleCache* cache = native_direct_get_typed_handle_cache(env, object, DOE_HANDLE_COMMAND_BUFFER);
     return cache ? (WGPUCommandBuffer)cache->native
-        : native_direct_unwrap_external_prop(env, object, DOE_DIRECT_NATIVE);
+        : native_direct_unwrap_typed_external_prop(env, object, DOE_DIRECT_NATIVE, DOE_HANDLE_COMMAND_BUFFER);
 }
 
 static void native_direct_consume_command_buffer(napi_env env, napi_value object) {
     WGPUCommandBuffer command = native_direct_command_buffer(env, object);
-    NativeDirectHandleCache* cache = native_direct_get_handle_cache(env, object);
+    NativeDirectHandleCache* cache = native_direct_get_typed_handle_cache(env, object, DOE_HANDLE_COMMAND_BUFFER);
     native_direct_set_external_prop(env, object, DOE_DIRECT_NATIVE, NULL);
     if (cache) cache->native = NULL;
     pfn_wgpuCommandBufferRelease(command);
@@ -282,7 +282,7 @@ napi_value native_direct_queue_submit(napi_env env, napi_callback_info info) {
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 1) NAPI_THROW(env, "queue.submit requires command buffers");
     NativeDirectQueueCache* queue_cache = native_direct_get_queue_cache(env, this_arg);
-    WGPUQueue queue = queue_cache ? queue_cache->queue : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUQueue queue = queue_cache ? queue_cache->queue : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_QUEUE);
     if (!queue) NAPI_THROW(env, "Invalid queue");
     uint32_t cmd_count = 0;
     napi_get_array_length(env, argv[0], &cmd_count);
@@ -330,8 +330,8 @@ napi_value native_direct_queue_on_submitted_work_done(napi_env env, napi_callbac
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, NULL, &this_arg, NULL);
     NativeDirectQueueCache* queue_cache = native_direct_get_queue_cache(env, this_arg);
-    WGPUInstance inst = queue_cache ? queue_cache->instance : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_INSTANCE);
-    WGPUQueue queue = queue_cache ? queue_cache->queue : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUInstance inst = queue_cache ? queue_cache->instance : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_INSTANCE, DOE_HANDLE_INSTANCE);
+    WGPUQueue queue = queue_cache ? queue_cache->queue : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_QUEUE);
     if (!queue) NAPI_THROW(env, "Invalid queue");
     double queue_flush_ms = 0.0;
     const uint64_t submit_wait_started_ns = monotonic_now_ns();
@@ -342,43 +342,17 @@ napi_value native_direct_queue_on_submitted_work_done(napi_env env, napi_callbac
             queue_flush_ms = native_direct_elapsed_ms(flush_started_ns);
         } else {
             QueueWorkDoneResult result = {0};
-            WGPUQueueWorkDoneCallbackInfo cb_info = {
-                .nextInChain = NULL,
-                .mode = WGPU_CALLBACK_MODE_ALLOW_PROCESS_EVENTS,
-                .callback = queue_work_done_callback,
-                .userdata1 = &result,
-                .userdata2 = NULL,
-            };
-            WGPUFuture future = pfn_wgpuQueueOnSubmittedWorkDone(queue, cb_info);
-            if (future.id == 0) NAPI_THROW(env, "queue work-done future unavailable");
-            const uint64_t flush_started_ns = monotonic_now_ns();
-            uint64_t start_ns = monotonic_now_ns();
-            while (!result.done) {
-                WGPUFutureWaitInfo wait_info = {
-                    .future = future,
-                    .completed = 0,
-                };
-                uint32_t wait_status = pfn_wgpuInstanceWaitAny(inst, 1, &wait_info, 0);
-                if (wait_status == WGPU_WAIT_STATUS_SUCCESS) {
-                    if (!result.done) pfn_wgpuInstanceProcessEvents(inst);
-                } else if (wait_status == WGPU_WAIT_STATUS_TIMED_OUT) {
-                    pfn_wgpuInstanceProcessEvents(inst);
-                    if (monotonic_now_ns() - start_ns >= gpu_work_timeout_ns(env)) {
-                        napi_throw_error(env, "DOE_QUEUE_TIMEOUT", "queue wait timed out");
-                        return NULL;
-                    }
-                    wait_slice();
-                } else if (wait_status == WGPU_WAIT_STATUS_ERROR) {
-                    napi_throw_error(env, "DOE_QUEUE_UNAVAILABLE", "queue wait failed");
-                    return NULL;
-                } else {
-                    NAPI_THROW(env, "queue wait returned unsupported status");
-                }
+            uint64_t wait_ns = 0;
+            if (!wait_queue_work_done_wait_any(
+                    env, inst, queue, WGPU_CALLBACK_MODE_ALLOW_PROCESS_EVENTS, &result, &wait_ns,
+                    "queue work-done future unavailable", "queue wait timed out",
+                    "queue wait failed", "queue wait returned unsupported status")) {
+                return NULL;
             }
             if (result.status != WGPU_QUEUE_WORK_DONE_STATUS_SUCCESS) {
                 return throw_status_error(env, "DOE_QUEUE_FLUSH_ERROR", "queue work did not complete", result.status, result.message);
             }
-            queue_flush_ms = native_direct_elapsed_ms(flush_started_ns);
+            queue_flush_ms = (double)wait_ns / 1000000.0;
         }
         native_direct_queue_mark_done(env, this_arg);
     }
@@ -394,8 +368,8 @@ napi_value native_direct_buffer_map_async(napi_env env, napi_callback_info info)
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 1) NAPI_THROW(env, "buffer.mapAsync requires a mode");
     NativeDirectBufferCache* buffer_cache = native_direct_get_buffer_cache(env, this_arg);
-    WGPUInstance inst = buffer_cache ? buffer_cache->instance : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_INSTANCE);
-    WGPUBuffer buffer = buffer_cache ? buffer_cache->buffer : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUInstance inst = buffer_cache ? buffer_cache->instance : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_INSTANCE, DOE_HANDLE_INSTANCE);
+    WGPUBuffer buffer = buffer_cache ? buffer_cache->buffer : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_BUFFER);
     napi_value queue_obj = NULL;
     if (buffer_cache && buffer_cache->queue_ref) {
         napi_get_reference_value(env, buffer_cache->queue_ref, &queue_obj);
@@ -412,30 +386,23 @@ napi_value native_direct_buffer_map_async(napi_env env, napi_callback_info info)
     double map_queue_flush_ms = 0.0;
     if (native_direct_queue_has_pending(env, queue_obj)) {
         NativeDirectQueueCache* queue_cache = native_direct_get_queue_cache(env, queue_obj);
-        WGPUQueue queue = queue_cache ? queue_cache->queue : native_direct_unwrap_external_prop(env, queue_obj, DOE_DIRECT_NATIVE);
+        WGPUQueue queue = queue_cache ? queue_cache->queue : native_direct_unwrap_typed_external_prop(env, queue_obj, DOE_DIRECT_NATIVE, DOE_HANDLE_QUEUE);
         if (pfn_doeNativeQueueFlush) {
             const uint64_t flush_started_ns = monotonic_now_ns();
             pfn_doeNativeQueueFlush(queue);
             map_queue_flush_ms = native_direct_elapsed_ms(flush_started_ns);
         } else {
             QueueWorkDoneResult result = {0};
-            WGPUQueueWorkDoneCallbackInfo cb_info = {
-                .nextInChain = NULL,
-                .mode = WGPU_CALLBACK_MODE_ALLOW_PROCESS_EVENTS,
-                .callback = queue_work_done_callback,
-                .userdata1 = &result,
-                .userdata2 = NULL,
-            };
-            WGPUFuture future = pfn_wgpuQueueOnSubmittedWorkDone(queue, cb_info);
-            if (future.id == 0) NAPI_THROW(env, "queue work-done future unavailable");
-            const uint64_t flush_started_ns = monotonic_now_ns();
-            if (!process_events_until(inst, &result.done, gpu_work_timeout_ns(env))) {
-                return throw_status_error(env, "DOE_QUEUE_TIMEOUT", "queue wait timed out", result.status, result.message);
+            uint64_t wait_ns = 0;
+            if (!wait_queue_work_done_events(
+                    env, inst, queue, &result, &wait_ns,
+                    "queue work-done future unavailable", "DOE_QUEUE_TIMEOUT", "queue wait timed out")) {
+                return NULL;
             }
             if (result.status != WGPU_QUEUE_WORK_DONE_STATUS_SUCCESS) {
                 return throw_status_error(env, "DOE_QUEUE_FLUSH_ERROR", "queue work did not complete", result.status, result.message);
             }
-            map_queue_flush_ms = native_direct_elapsed_ms(flush_started_ns);
+            map_queue_flush_ms = (double)wait_ns / 1000000.0;
         }
         native_direct_queue_mark_done(env, queue_obj);
     }
@@ -467,7 +434,7 @@ napi_value native_direct_buffer_get_mapped_range(napi_env env, napi_callback_inf
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     NativeDirectBufferCache* buffer_cache = native_direct_get_buffer_cache(env, this_arg);
-    WGPUBuffer buffer = buffer_cache ? buffer_cache->buffer : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUBuffer buffer = buffer_cache ? buffer_cache->buffer : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_BUFFER);
     if (!buffer) NAPI_THROW(env, "Invalid buffer");
     int64_t offset = 0;
     int64_t size = buffer_cache ? (int64_t)buffer_cache->size : (int64_t)get_double_prop(env, this_arg, "size");
@@ -512,7 +479,7 @@ napi_value native_direct_buffer_read_copy(napi_env env, napi_callback_info info)
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     NativeDirectBufferCache* buffer_cache = native_direct_get_buffer_cache(env, this_arg);
-    WGPUBuffer buffer = buffer_cache ? buffer_cache->buffer : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUBuffer buffer = buffer_cache ? buffer_cache->buffer : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_BUFFER);
     if (!buffer) NAPI_THROW(env, "Invalid buffer");
     int64_t offset = 0;
     int64_t size = buffer_cache ? (int64_t)buffer_cache->size : (int64_t)get_double_prop(env, this_arg, "size");
@@ -559,7 +526,7 @@ napi_value native_direct_buffer_map_read_copy_unmap(napi_env env, napi_callback_
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     NativeDirectBufferCache* buffer_cache = native_direct_get_buffer_cache(env, this_arg);
-    WGPUBuffer buffer = buffer_cache ? buffer_cache->buffer : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUBuffer buffer = buffer_cache ? buffer_cache->buffer : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_BUFFER);
     if (!buffer) NAPI_THROW(env, "Invalid buffer");
     uint32_t mode = DOE_GPU_MAP_READ;
     int64_t offset = 0;
@@ -610,28 +577,21 @@ napi_value native_direct_buffer_map_read_copy_unmap(napi_env env, napi_callback_
             pfn_doeNativeQueueFlush(queue);
             diag_ms[DOE_READBACK_BREAKDOWN_WAIT_COMPLETED] = native_direct_elapsed_ms(flush_started_ns);
         } else {
-            WGPUInstance inst = buffer_cache ? buffer_cache->instance : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_INSTANCE);
+            WGPUInstance inst = buffer_cache ? buffer_cache->instance : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_INSTANCE, DOE_HANDLE_INSTANCE);
             QueueWorkDoneResult qresult = {0};
-            WGPUQueueWorkDoneCallbackInfo cb_info = {
-                .nextInChain = NULL,
-                .mode = WGPU_CALLBACK_MODE_ALLOW_PROCESS_EVENTS,
-                .callback = queue_work_done_callback,
-                .userdata1 = &qresult,
-                .userdata2 = NULL,
-            };
-            WGPUFuture future = pfn_wgpuQueueOnSubmittedWorkDone(queue, cb_info);
-            if (future.id == 0) NAPI_THROW(env, "queue work-done future unavailable");
-            const uint64_t wait_started_ns = monotonic_now_ns();
-            if (!process_events_until(inst, &qresult.done, gpu_work_timeout_ns(env))) {
-                NAPI_THROW(env, "queue wait timed out in mapReadCopyUnmap");
+            uint64_t wait_ns = 0;
+            if (!wait_queue_work_done_events(
+                    env, inst, queue, &qresult, &wait_ns,
+                    "queue work-done future unavailable", NULL, "queue wait timed out in mapReadCopyUnmap")) {
+                return NULL;
             }
-            diag_ms[DOE_READBACK_BREAKDOWN_WAIT_COMPLETED] = native_direct_elapsed_ms(wait_started_ns);
+            diag_ms[DOE_READBACK_BREAKDOWN_WAIT_COMPLETED] = (double)wait_ns / 1000000.0;
         }
         native_direct_queue_mark_done(env, queue_obj);
     }
 
     /* map */
-    WGPUInstance inst = buffer_cache ? buffer_cache->instance : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_INSTANCE);
+    WGPUInstance inst = buffer_cache ? buffer_cache->instance : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_INSTANCE, DOE_HANDLE_INSTANCE);
     const uint64_t map_started_ns = monotonic_now_ns();
     if (!map_buffer_sync(env, inst, buffer, (uint64_t)mode, (size_t)offset, (size_t)size)) return NULL;
     diag_ms[DOE_READBACK_BREAKDOWN_MAP] = native_direct_elapsed_ms(map_started_ns);
@@ -664,7 +624,7 @@ napi_value native_direct_buffer_unmap(napi_env env, napi_callback_info info) {
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, NULL, &this_arg, NULL);
     NativeDirectBufferCache* buffer_cache = native_direct_get_buffer_cache(env, this_arg);
-    WGPUBuffer buffer = buffer_cache ? buffer_cache->buffer : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUBuffer buffer = buffer_cache ? buffer_cache->buffer : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_BUFFER);
     if (!native_direct_flush_mapped_range(env, buffer_cache)) NAPI_THROW(env, "unmap: invalid mapped range");
     native_direct_invalidate_buffer_mapped_range_cache(env, buffer_cache);
     if (buffer_cache) buffer_cache->map_mode = 0;
@@ -677,7 +637,7 @@ napi_value native_direct_buffer_destroy(napi_env env, napi_callback_info info) {
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, NULL, &this_arg, NULL);
     NativeDirectBufferCache* buffer_cache = native_direct_get_buffer_cache(env, this_arg);
-    WGPUBuffer buffer = buffer_cache ? buffer_cache->buffer : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUBuffer buffer = buffer_cache ? buffer_cache->buffer : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_BUFFER);
     native_direct_invalidate_buffer_mapped_range_cache(env, buffer_cache);
     if (buffer) {
         pfn_wgpuBufferDestroy(buffer);

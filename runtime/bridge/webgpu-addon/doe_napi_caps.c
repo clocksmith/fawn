@@ -104,7 +104,7 @@ static napi_value query_handle_limits_object(
 ) {
     NAPI_ASSERT_ARGC(env, info, 1);
     CHECK_LIB_LOADED(env);
-    void* handle = unwrap_ptr(env, _args[0]);
+    void* handle = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_ADAPTER | DOE_HANDLE_DEVICE);
     if (!handle) NAPI_THROW(env, null_msg);
     WGPULimits limits;
     memset(&limits, 0, sizeof(limits));
@@ -133,7 +133,7 @@ static napi_value query_handle_has_feature(
 ) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
-    void* handle = unwrap_ptr(env, _args[0]);
+    void* handle = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_ADAPTER | DOE_HANDLE_DEVICE);
     uint32_t feature = 0;
     napi_get_value_uint32(env, _args[1], &feature);
     napi_value ret;
@@ -159,7 +159,7 @@ napi_value doe_instance_has_wgsl_language_feature(napi_env env, napi_callback_in
     if (!pfn_wgpuInstanceHasWGSLLanguageFeature) {
         NAPI_THROW(env, "instanceHasWGSLLanguageFeature: provider does not export wgpuInstanceHasWGSLLanguageFeature");
     }
-    WGPUInstance instance = unwrap_ptr(env, _args[0]);
+    WGPUInstance instance = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_INSTANCE);
     uint32_t feature;
     napi_get_value_uint32(env, _args[1], &feature);
     napi_value ret;
@@ -180,7 +180,7 @@ napi_value doe_get_preferred_canvas_format(napi_env env, napi_callback_info info
         return result;
     }
     NativeDirectHandleCache* cache = native_direct_get_handle_cache(env, this_arg);
-    void* adapter = cache ? cache->native : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    void* adapter = cache ? cache->native : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_ADAPTER);
     uint32_t fmt = pfn_doeNativeAdapterGetPreferredCanvasFormat(adapter);
     const char* name = texture_format_u32_to_string(fmt);
     if (name) {
@@ -209,7 +209,7 @@ napi_value doe_device_push_error_scope(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
     if (!pfn_doeNativeDevicePushErrorScope && !pfn_wgpuDevicePushErrorScope) NAPI_THROW(env, "devicePushErrorScope not available");
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
     uint32_t filter = 0;
     napi_get_value_uint32(env, _args[1], &filter);
@@ -225,7 +225,7 @@ napi_value doe_device_pop_error_scope(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     CHECK_LIB_LOADED(env);
     if (!pfn_doeNativeDevicePopErrorScope && !pfn_wgpuDevicePopErrorScope) NAPI_THROW(env, "devicePopErrorScope not available");
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
     DevicePopErrorScopeResult result = {0};
@@ -265,7 +265,7 @@ napi_value doe_device_set_uncaptured_error_callback(napi_env env, napi_callback_
         napi_get_boolean(env, false, &result);
         return result;
     }
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
     DeviceCallbackBinding* old = binding_take(&doe_env_state(env)->uncaptured_bindings, device);
@@ -333,7 +333,7 @@ napi_value doe_provider_error_sequence(napi_env env, napi_callback_info info) {
  * the last take, in report order; empty when the device has no binding. */
 napi_value doe_device_take_errors(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    void* device = unwrap_ptr(env, _args[0]);
+    void* device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
     ProviderErrorEntry* entries = NULL;
     for (DeviceCallbackBinding* binding = doe_env_state(env)->uncaptured_bindings; binding; binding = binding->next) {
@@ -363,7 +363,7 @@ napi_value doe_device_register_lost_callback(napi_env env, napi_callback_info in
         napi_get_boolean(env, false, &result);
         return result;
     }
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
     napi_valuetype cb_type;
@@ -418,7 +418,7 @@ static bool adapter_is_cpu(void* adapter) {
 napi_value doe_adapter_get_info(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     CHECK_LIB_LOADED(env);
-    return create_adapter_info_object(env, unwrap_ptr(env, _args[0]));
+    return create_adapter_info_object(env, unwrap_typed_ptr(env, _args[0], DOE_HANDLE_ADAPTER));
 }
 
 /* Report only the standard provider's observed value, including the private-info path. */
@@ -530,7 +530,7 @@ napi_value create_adapter_info_object(napi_env env, void* adapter) {
 napi_value doe_create_sampler(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
     WGPUSamplerDescriptor desc;
@@ -572,12 +572,12 @@ napi_value doe_create_sampler(napi_env env, napi_callback_info info) {
     WGPUSampler sampler = pfn_wgpuDeviceCreateSampler(device, &desc);
     free(label_str);
     if (!sampler) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, sampler);
+    return wrap_typed_ptr(env, sampler, DOE_HANDLE_SAMPLER);
 }
 
 napi_value doe_sampler_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    void* p = unwrap_ptr(env, _args[0]);
+    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_SAMPLER);
     if (p) pfn_wgpuSamplerRelease(p);
     return NULL;
 }
@@ -589,7 +589,7 @@ napi_value doe_sampler_release(napi_env env, napi_callback_info info) {
 napi_value doe_create_texture(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
     char* label_str = NULL;
@@ -648,7 +648,7 @@ napi_value doe_create_texture(napi_env env, napi_callback_info info) {
     free(view_formats);
     free(label_str);
     if (!tex) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, tex);
+    return wrap_typed_ptr(env, tex, DOE_HANDLE_TEXTURE);
 }
 
 napi_value doe_texture_create_view(napi_env env, napi_callback_info info) {
@@ -657,7 +657,7 @@ napi_value doe_texture_create_view(napi_env env, napi_callback_info info) {
     napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
     CHECK_LIB_LOADED(env);
     if (argc < 1) NAPI_THROW(env, "textureCreateView requires texture");
-    WGPUTexture tex = unwrap_ptr(env, argv[0]);
+    WGPUTexture tex = unwrap_typed_ptr(env, argv[0], DOE_HANDLE_TEXTURE);
     if (!tex) NAPI_THROW(env, "Invalid texture");
 
     /* Build a view descriptor when one is provided (argv[1] or argv[2]). */
@@ -710,12 +710,12 @@ napi_value doe_texture_create_view(napi_env env, napi_callback_info info) {
 
     WGPUTextureView view = pfn_wgpuTextureCreateView(tex, view_desc_ptr);
     if (!view) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, view);
+    return wrap_typed_ptr(env, view, DOE_HANDLE_TEXTURE_VIEW);
 }
 
 napi_value doe_texture_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    void* p = unwrap_ptr(env, _args[0]);
+    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_TEXTURE);
     if (p) pfn_wgpuTextureRelease(p);
     return NULL;
 }
@@ -725,14 +725,14 @@ napi_value doe_texture_release(napi_env env, napi_callback_info info) {
 napi_value doe_texture_destroy(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!pfn_wgpuTextureDestroy) NAPI_THROW(env, "textureDestroy not available");
-    void* p = unwrap_ptr(env, _args[0]);
+    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_TEXTURE);
     if (p) pfn_wgpuTextureDestroy(p);
     return NULL;
 }
 
 napi_value doe_texture_view_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    void* p = unwrap_ptr(env, _args[0]);
+    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_TEXTURE_VIEW);
     if (p) pfn_wgpuTextureViewRelease(p);
     return NULL;
 }
@@ -746,7 +746,7 @@ napi_value doe_device_create_query_set(napi_env env, napi_callback_info info) {
     CHECK_LIB_LOADED(env);
     if (!pfn_doeNativeDeviceCreateQuerySet && !pfn_wgpuDeviceCreateQuerySet)
         NAPI_THROW(env, "createQuerySet not available in loaded library");
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
     uint32_t query_type = 0;
     napi_get_value_uint32(env, _args[1], &query_type);
@@ -761,7 +761,7 @@ napi_value doe_device_create_query_set(napi_env env, napi_callback_info info) {
         qs = pfn_wgpuDeviceCreateQuerySet(device, &desc);
     }
     if (!qs) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, qs);
+    return wrap_typed_ptr(env, qs, DOE_HANDLE_QUERY_SET);
 }
 
 napi_value doe_command_encoder_write_timestamp(napi_env env, napi_callback_info info) {
@@ -769,8 +769,8 @@ napi_value doe_command_encoder_write_timestamp(napi_env env, napi_callback_info 
     CHECK_LIB_LOADED(env);
     if (!pfn_doeNativeCommandEncoderWriteTimestamp && !pfn_wgpuCommandEncoderWriteTimestamp)
         NAPI_THROW(env, "writeTimestamp not available in loaded library");
-    WGPUCommandEncoder enc = unwrap_ptr(env, _args[0]);
-    WGPUQuerySet qs = unwrap_ptr(env, _args[1]);
+    WGPUCommandEncoder enc = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMMAND_ENCODER);
+    WGPUQuerySet qs = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_QUERY_SET);
     uint32_t query_index = 0;
     napi_get_value_uint32(env, _args[2], &query_index);
     if (pfn_doeNativeCommandEncoderWriteTimestamp) pfn_doeNativeCommandEncoderWriteTimestamp(enc, qs, query_index);
@@ -783,13 +783,13 @@ napi_value doe_command_encoder_resolve_query_set(napi_env env, napi_callback_inf
     CHECK_LIB_LOADED(env);
     if (!pfn_doeNativeCommandEncoderResolveQuerySet && !pfn_wgpuCommandEncoderResolveQuerySet)
         NAPI_THROW(env, "resolveQuerySet not available in loaded library");
-    WGPUCommandEncoder enc = unwrap_ptr(env, _args[0]);
-    WGPUQuerySet qs = unwrap_ptr(env, _args[1]);
+    WGPUCommandEncoder enc = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMMAND_ENCODER);
+    WGPUQuerySet qs = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_QUERY_SET);
     uint32_t first_query = 0;
     napi_get_value_uint32(env, _args[2], &first_query);
     uint32_t query_count = 0;
     napi_get_value_uint32(env, _args[3], &query_count);
-    WGPUBuffer dst = unwrap_ptr(env, _args[4]);
+    WGPUBuffer dst = unwrap_typed_ptr(env, _args[4], DOE_HANDLE_BUFFER);
     int64_t dst_offset = 0;
     napi_get_value_int64(env, _args[5], &dst_offset);
     if (pfn_doeNativeCommandEncoderResolveQuerySet)
@@ -803,7 +803,7 @@ napi_value doe_query_set_destroy(napi_env env, napi_callback_info info) {
     const bool doe_lifecycle = pfn_doeNativeQuerySetDestroy && pfn_doeNativeQuerySetRelease;
     if (!doe_lifecycle && !(pfn_wgpuQuerySetDestroy && pfn_wgpuQuerySetRelease))
         NAPI_THROW(env, "querySet.destroy: native query lifecycle unavailable; rebuild the native library");
-    WGPUQuerySet qs = unwrap_ptr(env, _args[0]);
+    WGPUQuerySet qs = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_QUERY_SET);
     if (qs) {
         if (doe_lifecycle) {
             pfn_doeNativeQuerySetDestroy(qs);
@@ -820,7 +820,7 @@ napi_value doe_query_set_destroy(napi_env env, napi_callback_info info) {
  * has one, else wgpuQuerySetSetLabel; throws when neither is exported. */
 napi_value doe_query_set_set_label(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
-    WGPUQuerySet query_set = unwrap_ptr(env, _args[0]);
+    WGPUQuerySet query_set = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_QUERY_SET);
     if (!query_set) NAPI_THROW(env, "Invalid query set");
     if (!pfn_doeNativeObjectSetLabel && !pfn_wgpuQuerySetSetLabel)
         NAPI_THROW(env, "querySetSetLabel is not available in the loaded library");
@@ -853,7 +853,7 @@ napi_value doe_package_pipeline_cache_flush(napi_env env, napi_callback_info inf
     }
     CHECK_LIB_LOADED(env);
     if (argc >= 1 && pfn_doeNativeQueuePipelineCacheFlush) {
-        WGPUQueue queue = unwrap_ptr(env, args[0]);
+        WGPUQueue queue = unwrap_typed_ptr(env, args[0], DOE_HANDLE_QUEUE);
         if (queue) {
             pfn_doeNativeQueuePipelineCacheFlush(queue);
         }

@@ -754,7 +754,7 @@ extern bool g_device_events_standard;
 #define DOE_DIRECT_DIAG_MAP_READ_COPY_UNMAP_COPY_MS "__doe_diag_map_read_copy_unmap_copy_ms"
 #define DOE_DIRECT_DIAG_MAP_READ_COPY_UNMAP_UNMAP_MS "__doe_diag_map_read_copy_unmap_unmap_ms"
 
-typedef struct { WGPUInstance instance; void* native; } NativeDirectHandleCache;
+typedef struct { WGPUInstance instance; void* native; uint32_t kind; } NativeDirectHandleCache;
 typedef struct { WGPUInstance instance; WGPUQueue queue; uint32_t submitted_serial; uint32_t completed_serial; } NativeDirectQueueCache;
 typedef struct {
     WGPUInstance instance; WGPUBuffer buffer; uint64_t size; uint64_t usage;
@@ -975,3 +975,5 @@ napi_value create_native_direct_command_encoder_object(napi_env env, WGPUCommand
 napi_value create_native_direct_command_buffer_object(napi_env env, WGPUCommandBuffer command_buffer);
 napi_value create_native_direct_compute_pass_object(napi_env env, WGPUComputePassEncoder pass);
 napi_value create_native_direct_render_pass_object(napi_env env, WGPURenderPassEncoder pass);
+
+#include "doe_napi_handles.h"

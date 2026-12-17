@@ -4,7 +4,7 @@
 #include "doe_napi_internal.h"
 
 static WGPUCommandEncoder encoder_argument(napi_env env, napi_value value, const char* name) {
-    WGPUCommandEncoder encoder = unwrap_ptr(env, value);
+    WGPUCommandEncoder encoder = unwrap_typed_ptr(env, value, DOE_HANDLE_COMMAND_ENCODER);
     if (!encoder) {
         char message[96];
         snprintf(message, sizeof(message), "%s: invalid command encoder", name);

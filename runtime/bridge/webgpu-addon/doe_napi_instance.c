@@ -10,13 +10,13 @@ napi_value doe_create_instance(napi_env env, napi_callback_info info) {
     /* Doe ignores the descriptor — pass NULL for clarity. */
     WGPUInstance inst = pfn_wgpuCreateInstance(NULL);
     if (!inst) NAPI_THROW(env, "wgpuCreateInstance returned NULL");
-    return wrap_ptr(env, inst);
+    return wrap_typed_ptr(env, inst, DOE_HANDLE_INSTANCE);
 }
 
 napi_value doe_instance_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!g_lib) return NULL;
-    void* inst = unwrap_ptr(env, _args[0]);
+    void* inst = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_INSTANCE);
     if (inst && pfn_wgpuInstanceRelease) pfn_wgpuInstanceRelease(inst);
     return NULL;
 }
@@ -65,7 +65,7 @@ napi_value doe_request_adapter(napi_env env, napi_callback_info info) {
     if (napi_get_cb_info(env, info, &actual_argc, args, NULL, NULL) != napi_ok)
         NAPI_THROW(env, "napi_get_cb_info failed");
     CHECK_LIB_LOADED(env);
-    WGPUInstance inst = unwrap_ptr(env, args[0]);
+    WGPUInstance inst = unwrap_typed_ptr(env, args[0], DOE_HANDLE_INSTANCE);
     if (!inst) NAPI_THROW(env, "Invalid instance");
 
     WGPURequestAdapterOptions opts;
@@ -126,33 +126,17 @@ napi_value doe_request_adapter(napi_env env, napi_callback_info info) {
     }
 
     AdapterRequestResult result = {0};
-    WGPUFuture future;
-    if (pfn_doeRequestAdapterFlat) {
-        future = pfn_doeRequestAdapterFlat(
-            inst, opts_ptr, WGPU_CALLBACK_MODE_ALLOW_PROCESS_EVENTS, adapter_callback, &result, NULL);
-    } else {
-        const WGPURequestAdapterCallbackInfo callback_info = {
-            .nextInChain = NULL,
-            .mode = WGPU_CALLBACK_MODE_ALLOW_PROCESS_EVENTS,
-            .callback = adapter_callback,
-            .userdata1 = &result,
-            .userdata2 = NULL,
-        };
-        future = pfn_wgpuInstanceRequestAdapter(inst, opts_ptr, callback_info);
-    }
-    if (future.id == 0) NAPI_THROW(env, "requestAdapter future unavailable");
-    if (!process_events_until(inst, &result.done, current_timeout_ns(env)))
-        return throw_status_error(env, "DOE_REQUEST_ADAPTER_TIMEOUT", "requestAdapter timed out", result.status, result.message);
+    if (!request_adapter_sync_pending(env, inst, opts_ptr, &result)) return NULL;
     if (result.status != WGPU_REQUEST_STATUS_SUCCESS || !result.adapter)
         return throw_status_error(env, "DOE_REQUEST_ADAPTER_ERROR", "requestAdapter failed", result.status, result.message);
 
-    return wrap_ptr(env, result.adapter);
+    return wrap_typed_ptr(env, result.adapter, DOE_HANDLE_ADAPTER);
 }
 
 napi_value doe_adapter_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!g_lib) return NULL;
-    void* adapter = unwrap_ptr(env, _args[0]);
+    void* adapter = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_ADAPTER);
     if (adapter && pfn_wgpuAdapterRelease) pfn_wgpuAdapterRelease(adapter);
     return NULL;
 }
@@ -481,8 +465,8 @@ napi_value doe_request_device(napi_env env, napi_callback_info info) {
     if (napi_get_cb_info(env, info, &actual_argc, args, NULL, NULL) != napi_ok)
         NAPI_THROW(env, "napi_get_cb_info failed");
     if (actual_argc < 2) NAPI_THROW(env, "requestDevice requires instance and adapter");
-    WGPUInstance inst = unwrap_ptr(env, args[0]);
-    WGPUAdapter adapter = unwrap_ptr(env, args[1]);
+    WGPUInstance inst = unwrap_typed_ptr(env, args[0], DOE_HANDLE_INSTANCE);
+    WGPUAdapter adapter = unwrap_typed_ptr(env, args[1], DOE_HANDLE_ADAPTER);
     if (!inst || !adapter) NAPI_THROW(env, "Invalid instance or adapter");
 
     WGPUDeviceDescriptor descriptor = {0};
@@ -503,25 +487,9 @@ napi_value doe_request_device(napi_env env, napi_callback_info info) {
     void* events = pfn_doeRequestDeviceFlat ? NULL : device_events_describe(&descriptor);
     if (events) descriptor_ptr = &descriptor;
     DeviceRequestResult result = {0};
-    const WGPURequestDeviceCallbackInfo callback_info = {
-        .nextInChain = NULL,
-        .mode = WGPU_CALLBACK_MODE_ALLOW_PROCESS_EVENTS,
-        .callback = device_callback,
-        .userdata1 = &result,
-        .userdata2 = NULL,
-    };
-    WGPUFuture future = pfn_doeRequestDeviceFlat
-        ? pfn_doeRequestDeviceFlat(adapter, descriptor_ptr, WGPU_CALLBACK_MODE_ALLOW_PROCESS_EVENTS, device_callback, &result, NULL)
-        : (pfn_doeNativeAdapterRequestDevice
-            ? pfn_doeNativeAdapterRequestDevice(adapter, descriptor_ptr, callback_info)
-            : pfn_wgpuAdapterRequestDevice(adapter, descriptor_ptr, callback_info));
-    if (future.id == 0) {
+    if (!request_device_sync_pending(env, inst, adapter, descriptor_ptr, true, &result)) {
         doe_free_device_descriptor_owned(&descriptor, required_features);
-        NAPI_THROW(env, "requestDevice future unavailable");
-    }
-    if (!process_events_until(inst, &result.done, current_timeout_ns(env))) {
-        doe_free_device_descriptor_owned(&descriptor, required_features);
-        return throw_status_error(env, "DOE_REQUEST_DEVICE_TIMEOUT", "requestDevice timed out", result.status, result.message);
+        return NULL;
     }
     if (result.status != WGPU_REQUEST_STATUS_SUCCESS || !result.device) {
         doe_free_device_descriptor_owned(&descriptor, required_features);
@@ -543,13 +511,13 @@ napi_value doe_request_device(napi_env env, napi_callback_info info) {
     }
 
     doe_free_device_descriptor_owned(&descriptor, required_features);
-    return wrap_ptr(env, result.device);
+    return wrap_typed_ptr(env, result.device, DOE_HANDLE_DEVICE);
 }
 
 napi_value doe_device_release(napi_env env, napi_callback_info info) {
     if (!g_lib) return NULL;
     NAPI_ASSERT_ARGC(env, info, 1);
-    void* device = unwrap_ptr(env, _args[0]);
+    void* device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (device) doe_detach_and_release_device(env, device);
     return NULL;
 }
@@ -557,8 +525,8 @@ napi_value doe_device_release(napi_env env, napi_callback_info info) {
 napi_value doe_device_get_queue(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
     WGPUQueue queue = pfn_wgpuDeviceGetQueue(device);
-    return wrap_ptr(env, queue);
+    return wrap_typed_ptr(env, queue, DOE_HANDLE_QUEUE);
 }
