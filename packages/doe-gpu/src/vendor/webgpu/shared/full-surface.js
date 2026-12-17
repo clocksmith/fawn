@@ -189,6 +189,17 @@ function inferShaderEntryPoint(shader, explicitEntryPoint, stage, path, label) {
 
 const FAST_PATH_NOT_APPLIED = Symbol('fastPathNotApplied');
 
+// Detach an ArrayBuffer that getMappedRange returned. ArrayBuffer.prototype.transfer
+// and .detached arrive in Node 21; the package supports Node 18, where transferring
+// through structuredClone detaches the same way. An empty buffer has nothing to detach.
+function detachArrayBuffer(buffer) {
+  if (typeof buffer.transfer === 'function') {
+    if (!buffer.detached) buffer.transfer(0);
+    return;
+  }
+  if (buffer.byteLength > 0) structuredClone(buffer, { transfer: [buffer] });
+}
+
 function operationError(message) {
   if (typeof DOMException === 'function') {
     return new DOMException(message, 'OperationError');
@@ -1196,7 +1207,7 @@ function createFullSurfaceClasses({
       this._pendingMap = null;
       this._mappedRange = null;
       for (const range of this._returnedRanges ?? []) {
-        if (range.data instanceof ArrayBuffer && !range.data.detached) range.data.transfer(0);
+        if (range.data instanceof ArrayBuffer) detachArrayBuffer(range.data);
       }
       this._returnedRanges = [];
       this._untrackMappedBuffer();

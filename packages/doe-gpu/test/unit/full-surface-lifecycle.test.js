@@ -302,6 +302,44 @@ async function assertRejectsOperationError(promise) {
 }
 
 {
+  // unmap(), destroy() and GPUDevice.destroy() detach the ranges getMappedRange returned and still
+  // release the buffer. This must hold on the oldest supported Node, which has no ArrayBuffer.transfer.
+  const calls = [];
+  const mappableBackend = {
+    deviceLimits() { return { maxBufferSize: 1 << 28 }; },
+    deviceCreateBuffer() { return { kind: 'buffer' }; },
+    bufferMarkMappedAtCreation(buffer) { buffer._mapMode = 2; },
+    bufferGetMappedRange(_wrapper, _native, _offset, size) { return new ArrayBuffer(size); },
+    bufferUnmap() { calls.push('unmap'); },
+    bufferDestroy() { calls.push('destroy'); },
+    deviceDestroy() { calls.push('deviceDestroy'); },
+  };
+  const { globals } = await import('../../src/vendor/webgpu/webgpu-constants.js');
+  const mapped = device => {
+    const buffer = device.createBuffer({ size: 16, usage: globals.GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
+    return { buffer, range: buffer.getMappedRange() };
+  };
+
+  const device = createTestDevice(mappableBackend, globals);
+  const unmapped = mapped(device);
+  unmapped.buffer.unmap();
+  assert.equal(unmapped.range.byteLength, 0, 'unmap detaches the returned range');
+  assert.equal(unmapped.buffer.mapState, 'unmapped');
+  unmapped.buffer.unmap();
+  unmapped.buffer.destroy();
+
+  const destroyedWhileMapped = mapped(device);
+  destroyedWhileMapped.buffer.destroy();
+  assert.equal(destroyedWhileMapped.range.byteLength, 0, 'destroy detaches the returned range');
+  assert.deepEqual(calls.filter(call => call === 'destroy'), ['destroy', 'destroy']);
+
+  const outlived = mapped(device);
+  device.destroy();
+  assert.equal(outlived.range.byteLength, 0, 'device destroy detaches the returned range');
+  assert.ok(calls.includes('deviceDestroy'));
+}
+
+{
   // destroyResource clears _native and _destroyed even if release() throws.
   const { destroyResource } = await import('../../src/vendor/webgpu/shared/resource-lifecycle.js');
   const resource = { _native: { kind: 'native' }, _destroyed: false };
