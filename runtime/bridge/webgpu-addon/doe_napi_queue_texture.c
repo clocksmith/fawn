@@ -35,8 +35,8 @@ bool doe_queue_write_texture_native(void* queue, void* texture, const void* data
 napi_value doe_queue_write_texture(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 14);
     CHECK_LIB_LOADED(env);
-    void* queue   = unwrap_ptr(env, _args[0]);
-    void* texture = unwrap_ptr(env, _args[1]);
+    void* queue   = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_QUEUE);
+    void* texture = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_TEXTURE);
     if (!queue || !texture) NAPI_THROW(env, "queueWriteTexture: invalid queue or texture");
     void* data = NULL; size_t data_len = 0;
     bool is_typedarray = false;

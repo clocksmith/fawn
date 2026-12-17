@@ -33,7 +33,7 @@ static bool bind_group_argument(napi_env env, napi_value value, void** group) {
         *group = NULL;
         return true;
     }
-    *group = unwrap_ptr(env, value);
+    *group = unwrap_typed_ptr(env, value, DOE_HANDLE_BIND_GROUP);
     return *group != NULL;
 }
 
@@ -55,7 +55,7 @@ static bool read_bind_group_call(napi_env env, napi_callback_info info, const ch
         napi_throw_error(env, NULL, message);
         return false;
     }
-    call->encoder = unwrap_ptr(env, args[0]);
+    call->encoder = unwrap_typed_ptr(env, args[0], DOE_HANDLE_COMPUTE_PASS | DOE_HANDLE_RENDER_PASS | DOE_HANDLE_RENDER_BUNDLE_ENCODER);
     call->index = 0;
     if (!call->encoder) {
         snprintf(message, sizeof(message), "%s: invalid encoder", name);
@@ -110,14 +110,14 @@ napi_value native_direct_compute_pass_set_bind_group(napi_env env, napi_callback
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 2) NAPI_THROW(env, "setBindGroup requires an index and bind group");
-    NativeDirectHandleCache* pass_cache = native_direct_get_handle_cache(env, this_arg);
-    WGPUComputePassEncoder pass = pass_cache ? (WGPUComputePassEncoder)pass_cache->native : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    NativeDirectHandleCache* pass_cache = native_direct_get_typed_handle_cache(env, this_arg, DOE_HANDLE_COMPUTE_PASS);
+    WGPUComputePassEncoder pass = pass_cache ? (WGPUComputePassEncoder)pass_cache->native : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_COMPUTE_PASS);
     napi_valuetype group_type = napi_undefined;
     napi_typeof(env, argv[1], &group_type);
     WGPUBindGroup bind_group = NULL;
     if (group_type != napi_null && group_type != napi_undefined) {
-        NativeDirectHandleCache* bind_group_cache = native_direct_get_handle_cache(env, argv[1]);
-        bind_group = bind_group_cache ? (WGPUBindGroup)bind_group_cache->native : native_direct_unwrap_external_prop(env, argv[1], DOE_DIRECT_NATIVE);
+        NativeDirectHandleCache* bind_group_cache = native_direct_get_typed_handle_cache(env, argv[1], DOE_HANDLE_BIND_GROUP);
+        bind_group = bind_group_cache ? (WGPUBindGroup)bind_group_cache->native : native_direct_unwrap_typed_external_prop(env, argv[1], DOE_DIRECT_NATIVE, DOE_HANDLE_BIND_GROUP);
         if (!bind_group) NAPI_THROW(env, "setBindGroup: bind group must be a bind group or null");
     }
     uint32_t index = 0;

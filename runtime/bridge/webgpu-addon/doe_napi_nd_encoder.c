@@ -8,12 +8,12 @@ static napi_value nd_enc_undefined(napi_env env) {
 
 static void* nd_unwrap_handle(napi_env env, napi_value obj) {
     NativeDirectHandleCache* cache = native_direct_get_handle_cache(env, obj);
-    return cache ? cache->native : native_direct_unwrap_external_prop(env, obj, DOE_DIRECT_NATIVE);
+    return cache ? cache->native : native_direct_unwrap_typed_external_prop(env, obj, DOE_DIRECT_NATIVE, DOE_HANDLE_ANY);
 }
 
 static WGPUBuffer nd_unwrap_buffer(napi_env env, napi_value obj) {
     NativeDirectBufferCache* cache = native_direct_get_buffer_cache(env, obj);
-    return cache ? cache->buffer : native_direct_unwrap_external_prop(env, obj, DOE_DIRECT_NATIVE);
+    return cache ? cache->buffer : unwrap_typed_ptr(env, obj, DOE_HANDLE_BUFFER);
 }
 
 static void parse_nd_texel_copy_side(
@@ -22,7 +22,7 @@ static void parse_nd_texel_copy_side(
     WGPUTexelCopyTextureInfo* out
 ) {
     memset(out, 0, sizeof(*out));
-    out->texture = native_direct_unwrap_external_prop(env, get_prop(env, side, "texture"), DOE_DIRECT_NATIVE);
+    out->texture = unwrap_typed_ptr(env, get_prop(env, side, "texture"), DOE_HANDLE_TEXTURE);
     napi_value tmp;
     if (napi_get_named_property(env, side, "mipLevel", &tmp) == napi_ok) {
         napi_get_value_uint32(env, tmp, &out->mipLevel);
@@ -60,7 +60,7 @@ napi_value native_direct_command_encoder_begin_compute_pass(napi_env env, napi_c
             }
             if (has_prop(env, argv[0], "timestampWrites") && prop_type(env, argv[0], "timestampWrites") == napi_object) {
                 napi_value tw = get_prop(env, argv[0], "timestampWrites");
-                ts_writes.querySet = native_direct_unwrap_external_prop(env, get_prop(env, tw, "querySet"), DOE_DIRECT_NATIVE);
+                ts_writes.querySet = unwrap_typed_ptr(env, get_prop(env, tw, "querySet"), DOE_HANDLE_QUERY_SET);
                 ts_writes.beginningOfPassWriteIndex = get_uint32_prop(env, tw, "beginningOfPassWriteIndex");
                 ts_writes.endOfPassWriteIndex = get_uint32_prop(env, tw, "endOfPassWriteIndex");
                 ts_writes_ptr = &ts_writes;
@@ -103,7 +103,7 @@ napi_value native_direct_command_encoder_finish(napi_env env, napi_callback_info
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, NULL, &this_arg, NULL);
     NativeDirectHandleCache* encoder_cache = native_direct_get_handle_cache(env, this_arg);
-    WGPUCommandEncoder encoder = encoder_cache ? (WGPUCommandEncoder)encoder_cache->native : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUCommandEncoder encoder = encoder_cache ? (WGPUCommandEncoder)encoder_cache->native : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_COMMAND_ENCODER);
     if (!encoder) NAPI_THROW(env, "Invalid encoder");
     WGPUCommandBufferDescriptor desc = {
         .nextInChain = NULL,
@@ -330,7 +330,7 @@ napi_value native_direct_compute_pass_end(napi_env env, napi_callback_info info)
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, NULL, &this_arg, NULL);
     NativeDirectHandleCache* pass_cache = native_direct_get_handle_cache(env, this_arg);
-    WGPUComputePassEncoder pass = pass_cache ? (WGPUComputePassEncoder)pass_cache->native : native_direct_unwrap_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
+    WGPUComputePassEncoder pass = pass_cache ? (WGPUComputePassEncoder)pass_cache->native : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_COMPUTE_PASS);
     pfn_wgpuComputePassEncoderEnd(pass);
     pfn_wgpuComputePassEncoderRelease(pass);
     native_direct_set_external_prop(env, this_arg, DOE_DIRECT_NATIVE, NULL);

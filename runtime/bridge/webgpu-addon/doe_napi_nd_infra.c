@@ -27,6 +27,17 @@ napi_value native_direct_resolved_undefined_promise(napi_env env) {
     return promise;
 }
 
+void native_direct_set_typed_external_prop(napi_env env, napi_value obj, const char* key, void* ptr, uint32_t kind) {
+    napi_value value;
+    if (ptr) {
+        value = wrap_typed_ptr(env, ptr, kind);
+        if (!value) return;
+    } else {
+        napi_get_null(env, &value);
+    }
+    napi_set_named_property(env, obj, key, value);
+}
+
 void native_direct_set_external_prop(napi_env env, napi_value obj, const char* key, void* ptr) {
     napi_value value;
     if (ptr) {
@@ -59,13 +70,16 @@ double native_direct_elapsed_ms(uint64_t started_ns) {
     return (double)(ended_ns - started_ns) / 1000000.0;
 }
 
-void* native_direct_unwrap_external_prop(napi_env env, napi_value obj, const char* key) {
+void* native_direct_unwrap_typed_external_prop(napi_env env, napi_value obj, const char* key, uint32_t allowed_mask) {
     if (!has_prop(env, obj, key)) return NULL;
     napi_value value = get_prop(env, obj, key);
     napi_valuetype vt;
-    napi_typeof(env, value, &vt);
-    if (vt != napi_external) return NULL;
-    return unwrap_ptr(env, value);
+    if (napi_typeof(env, value, &vt) != napi_ok || vt != napi_external) return NULL;
+    return unwrap_typed_ptr(env, value, allowed_mask);
+}
+
+void* native_direct_unwrap_external_prop(napi_env env, napi_value obj, const char* key) {
+    return native_direct_unwrap_typed_external_prop(env, obj, key, DOE_HANDLE_ANY);
 }
 
 uint32_t native_direct_get_uint32_prop(napi_env env, napi_value obj, const char* key) {
@@ -155,7 +169,7 @@ static void native_direct_buffer_cache_finalize(napi_env env, void* data, void* 
     free(cache);
 }
 
-void native_direct_wrap_handle_cache(napi_env env, napi_value obj, WGPUInstance instance, void* native) {
+void native_direct_wrap_typed_handle_cache(napi_env env, napi_value obj, WGPUInstance instance, void* native, uint32_t kind) {
     NativeDirectHandleCache* cache = (NativeDirectHandleCache*)calloc(1, sizeof(NativeDirectHandleCache));
     if (!cache) {
         napi_throw_error(env, "DOE_ERROR", "nativeDirect: out of memory");
@@ -163,7 +177,13 @@ void native_direct_wrap_handle_cache(napi_env env, napi_value obj, WGPUInstance 
     }
     cache->instance = instance;
     cache->native = native;
+    cache->kind = kind;
     napi_wrap(env, obj, cache, native_direct_handle_cache_finalize, NULL, NULL);
+    napi_type_tag_object(env, obj, doe_nd_type_tag_handle());
+}
+
+void native_direct_wrap_handle_cache(napi_env env, napi_value obj, WGPUInstance instance, void* native) {
+    native_direct_wrap_typed_handle_cache(env, obj, instance, native, DOE_HANDLE_ANY);
 }
 
 void native_direct_wrap_queue_cache(napi_env env, napi_value obj, WGPUInstance instance, WGPUQueue queue) {
@@ -175,6 +195,7 @@ void native_direct_wrap_queue_cache(napi_env env, napi_value obj, WGPUInstance i
     cache->instance = instance;
     cache->queue = queue;
     napi_wrap(env, obj, cache, native_direct_queue_cache_finalize, NULL, NULL);
+    napi_type_tag_object(env, obj, doe_nd_type_tag_queue());
 }
 
 void native_direct_wrap_buffer_cache(
@@ -197,23 +218,41 @@ void native_direct_wrap_buffer_cache(
     cache->usage = usage;
     napi_create_reference(env, queue_obj, 1, &cache->queue_ref);
     napi_wrap(env, obj, cache, native_direct_buffer_cache_finalize, NULL, NULL);
+    napi_type_tag_object(env, obj, doe_nd_type_tag_buffer());
 }
 
-NativeDirectHandleCache* native_direct_get_handle_cache(napi_env env, napi_value obj) {
+NativeDirectHandleCache* native_direct_get_typed_handle_cache(napi_env env, napi_value obj, uint32_t allowed_mask) {
+    bool matched = false;
+    if (!obj || napi_check_object_type_tag(env, obj, doe_nd_type_tag_handle(), &matched) != napi_ok || !matched) {
+        return NULL;
+    }
     NativeDirectHandleCache* cache = NULL;
-    napi_unwrap(env, obj, (void**)&cache);
+    if (napi_unwrap(env, obj, (void**)&cache) != napi_ok || !cache) return NULL;
+    if (allowed_mask != DOE_HANDLE_ANY && (cache->kind & allowed_mask) == 0) return NULL;
     return cache;
 }
 
+NativeDirectHandleCache* native_direct_get_handle_cache(napi_env env, napi_value obj) {
+    return native_direct_get_typed_handle_cache(env, obj, DOE_HANDLE_ANY);
+}
+
 NativeDirectQueueCache* native_direct_get_queue_cache(napi_env env, napi_value obj) {
+    bool matched = false;
+    if (!obj || napi_check_object_type_tag(env, obj, doe_nd_type_tag_queue(), &matched) != napi_ok || !matched) {
+        return NULL;
+    }
     NativeDirectQueueCache* cache = NULL;
-    napi_unwrap(env, obj, (void**)&cache);
+    if (napi_unwrap(env, obj, (void**)&cache) != napi_ok) return NULL;
     return cache;
 }
 
 NativeDirectBufferCache* native_direct_get_buffer_cache(napi_env env, napi_value obj) {
+    bool matched = false;
+    if (!obj || napi_check_object_type_tag(env, obj, doe_nd_type_tag_buffer(), &matched) != napi_ok || !matched) {
+        return NULL;
+    }
     NativeDirectBufferCache* cache = NULL;
-    napi_unwrap(env, obj, (void**)&cache);
+    if (napi_unwrap(env, obj, (void**)&cache) != napi_ok) return NULL;
     return cache;
 }
 
@@ -306,25 +345,7 @@ WGPUAdapter native_direct_request_adapter_sync(napi_env env, WGPUInstance inst, 
     }
 
     AdapterRequestResult result = {0};
-    WGPUFuture future;
-    if (pfn_doeRequestAdapterFlat) {
-        future = pfn_doeRequestAdapterFlat(
-            inst, opts_ptr, WGPU_CALLBACK_MODE_ALLOW_PROCESS_EVENTS, adapter_callback, &result, NULL);
-    } else {
-        const WGPURequestAdapterCallbackInfo callback_info = {
-            .nextInChain = NULL,
-            .mode = WGPU_CALLBACK_MODE_ALLOW_PROCESS_EVENTS,
-            .callback = adapter_callback,
-            .userdata1 = &result,
-            .userdata2 = NULL,
-        };
-        future = pfn_wgpuInstanceRequestAdapter(inst, opts_ptr, callback_info);
-    }
-    if (future.id == 0) NAPI_THROW(env, "requestAdapter future unavailable");
-    if (!process_events_until(inst, &result.done, current_timeout_ns(env))) {
-        throw_status_error(env, "DOE_REQUEST_ADAPTER_TIMEOUT", "requestAdapter timed out", result.status, result.message);
-        return NULL;
-    }
+    if (!request_adapter_sync_pending(env, inst, opts_ptr, &result)) return NULL;
     if (result.status != WGPU_REQUEST_STATUS_SUCCESS || !result.adapter) {
         throw_status_error(env, "DOE_REQUEST_ADAPTER_ERROR", "requestAdapter failed", result.status, result.message);
         return NULL;
@@ -335,25 +356,10 @@ WGPUAdapter native_direct_request_adapter_sync(napi_env env, WGPUInstance inst, 
 WGPUDevice native_direct_request_device_sync(napi_env env, WGPUInstance inst, WGPUAdapter adapter) {
     if (!inst || !adapter) NAPI_THROW(env, "nativeDirect.requestDevice requires instance and adapter");
 
-    DeviceRequestResult result = {0};
-    const WGPURequestDeviceCallbackInfo cb_info = {
-        .nextInChain = NULL,
-        .mode = WGPU_CALLBACK_MODE_ALLOW_PROCESS_EVENTS,
-        .callback = device_callback,
-        .userdata1 = &result,
-        .userdata2 = NULL,
-    };
-
     WGPUDeviceDescriptor descriptor = {0};
     void* events = device_events_describe(&descriptor);
-    WGPUFuture future = pfn_doeNativeAdapterRequestDevice
-        ? pfn_doeNativeAdapterRequestDevice(adapter, events ? &descriptor : NULL, cb_info)
-        : pfn_wgpuAdapterRequestDevice(adapter, events ? &descriptor : NULL, cb_info);
-    if (future.id == 0) NAPI_THROW(env, "requestDevice future unavailable");
-    if (!process_events_until(inst, &result.done, current_timeout_ns(env))) {
-        throw_status_error(env, "DOE_REQUEST_DEVICE_TIMEOUT", "requestDevice timed out", result.status, result.message);
-        return NULL;
-    }
+    DeviceRequestResult result = {0};
+    if (!request_device_sync_pending(env, inst, adapter, events ? &descriptor : NULL, false, &result)) return NULL;
     if (result.status != WGPU_REQUEST_STATUS_SUCCESS || !result.device) {
         throw_status_error(env, "DOE_REQUEST_DEVICE_ERROR", "requestDevice failed", result.status, result.message);
         return NULL;

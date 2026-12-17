@@ -67,7 +67,7 @@ bool doe_parse_compilation_hints(
             if (layout_type == napi_string) {
                 hints[i].layout = NULL;
             } else if (layout_type == napi_external || layout_type == napi_object) {
-                hints[i].layout = unwrap_ptr(env, layout_val);
+                hints[i].layout = unwrap_typed_ptr(env, layout_val, DOE_HANDLE_PIPELINE_LAYOUT);
             }
         }
     }
@@ -85,7 +85,7 @@ napi_value doe_create_shader_module(napi_env env, napi_callback_info info) {
     }
     if (argc < 2) NAPI_THROW(env, "createShaderModule requires a device and WGSL source");
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, argv[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, argv[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
     /* argv[1] is the WGSL source code string */
@@ -134,7 +134,7 @@ napi_value doe_create_shader_module(napi_env env, napi_callback_info info) {
     if (code_on_heap) free(code);
     doe_free_compilation_hints(hints, hint_entry_points, hint_count);
     if (!mod) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, mod);
+    return wrap_typed_ptr(env, mod, DOE_HANDLE_SHADER_MODULE);
 }
 
 napi_value doe_check_shader_source(napi_env env, napi_callback_info info) {
@@ -208,7 +208,7 @@ napi_value doe_check_shader_source(napi_env env, napi_callback_info info) {
 
 napi_value doe_shader_module_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    void* mod = unwrap_ptr(env, _args[0]);
+    void* mod = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_SHADER_MODULE);
     if (mod) pfn_wgpuShaderModuleRelease(mod);
     return NULL;
 }
@@ -444,7 +444,7 @@ napi_value shader_compilation_messages(napi_env env, void* shader_module) {
 napi_value doe_shader_module_get_compilation_info(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     CHECK_LIB_LOADED(env);
-    void* shader_module = unwrap_ptr(env, _args[0]);
+    void* shader_module = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_SHADER_MODULE);
 
     napi_value messages = shader_compilation_messages(env, shader_module);
     if (!messages) return NULL;
@@ -497,7 +497,7 @@ static napi_value shader_bindings_to_js(napi_env env, const DoeShaderBindingInfo
 
 napi_value doe_shader_module_get_bindings(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    WGPUShaderModule shader_module = unwrap_ptr(env, _args[0]);
+    WGPUShaderModule shader_module = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_SHADER_MODULE);
     if (!shader_module) NAPI_THROW(env, "shaderModuleGetBindings: null shader module");
     /* A provider without Doe reflection returns undefined; JS then uses the
      * pipeline's own auto layout through the standard GetBindGroupLayout. */
@@ -512,7 +512,7 @@ napi_value doe_shader_module_get_bindings(napi_env env, napi_callback_info info)
 
 napi_value doe_shader_module_get_bindings_for_entry_point(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
-    WGPUShaderModule shader_module = unwrap_ptr(env, _args[0]);
+    WGPUShaderModule shader_module = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_SHADER_MODULE);
     if (!shader_module) NAPI_THROW(env, "shaderModuleGetBindingsForEntryPoint: null shader module");
     if (!pfn_doeNativeShaderModuleGetBindingsForEntryPoint) return NULL; /* See GetBindings. */
     size_t entry_len = 0;

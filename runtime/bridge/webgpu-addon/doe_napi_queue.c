@@ -22,7 +22,7 @@ static uint32_t read_bind_group_value(napi_env env, napi_value value, void** bin
     bool is_array = false;
     napi_is_array(env, value, &is_array);
     if (!is_array) {
-        void* bg = unwrap_ptr(env, value);
+        void* bg = unwrap_typed_ptr(env, value, DOE_HANDLE_BIND_GROUP);
         if (!bg) return 0;
         bind_groups[0] = bg;
         return 1;
@@ -33,7 +33,7 @@ static uint32_t read_bind_group_value(napi_env env, napi_value value, void** bin
     for (uint32_t j = 0; j < bg_count; j++) {
         napi_value bg_val;
         napi_get_element(env, value, j, &bg_val);
-        bind_groups[j] = unwrap_ptr(env, bg_val);
+        bind_groups[j] = unwrap_typed_ptr(env, bg_val, DOE_HANDLE_BIND_GROUP);
     }
     return bg_count;
 }
@@ -48,8 +48,8 @@ static uint32_t read_command_bind_groups(napi_env env, napi_value cmd, void** bi
     return read_bind_group_value(env, get_prop(env, cmd, "bg"), bind_groups, max_count);
 }
 
-static inline void* get_command_ptr_prop(napi_env env, napi_value cmd, const char* key) {
-    return unwrap_ptr(env, get_prop(env, cmd, key));
+static inline void* get_command_ptr_prop(napi_env env, napi_value cmd, const char* key, uint32_t kind) {
+    return unwrap_typed_ptr(env, get_prop(env, cmd, key), kind);
 }
 
 static inline uint32_t get_command_type(napi_env env, napi_value cmd) {
@@ -58,7 +58,7 @@ static inline uint32_t get_command_type(napi_env env, napi_value cmd) {
 
 static void read_texel_copy_buffer_args(napi_env env, const napi_value* args, WGPUTexelCopyBufferInfo* out) {
     memset(out, 0, sizeof(*out));
-    out->buffer = unwrap_ptr(env, args[0]);
+    out->buffer = unwrap_typed_ptr(env, args[0], DOE_HANDLE_BUFFER);
     int64_t offset = 0;
     napi_get_value_int64(env, args[1], &offset);
     out->layout.offset = (uint64_t)offset;
@@ -68,7 +68,7 @@ static void read_texel_copy_buffer_args(napi_env env, const napi_value* args, WG
 
 static void read_texel_copy_texture_args(napi_env env, const napi_value* args, WGPUTexelCopyTextureInfo* out) {
     memset(out, 0, sizeof(*out));
-    out->texture = unwrap_ptr(env, args[0]);
+    out->texture = unwrap_typed_ptr(env, args[0], DOE_HANDLE_TEXTURE);
     napi_get_value_uint32(env, args[1], &out->mipLevel);
     napi_get_value_uint32(env, args[2], &out->origin.x);
     napi_get_value_uint32(env, args[3], &out->origin.y);
@@ -92,7 +92,7 @@ static void read_extent_3d_args(napi_env env, const napi_value* args, WGPUExtent
 napi_value doe_create_command_encoder(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
     WGPUStringView label_view = { .data = NULL, .length = 0 };
@@ -111,13 +111,13 @@ napi_value doe_create_command_encoder(napi_env env, napi_callback_info info) {
     WGPUCommandEncoderDescriptor desc = { .nextInChain = NULL, .label = label_view };
     WGPUCommandEncoder enc = pfn_wgpuDeviceCreateCommandEncoder(device, &desc);
     if (!enc) NAPI_THROW(env, "createCommandEncoder failed");
-    return wrap_ptr(env, enc);
+    return wrap_typed_ptr(env, enc, DOE_HANDLE_COMMAND_ENCODER);
 }
 
 napi_value doe_command_encoder_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!g_lib) return NULL;
-    void* p = unwrap_ptr(env, _args[0]);
+    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMMAND_ENCODER);
     if (p && pfn_wgpuCommandEncoderRelease) pfn_wgpuCommandEncoderRelease(p);
     return NULL;
 }
@@ -125,11 +125,12 @@ napi_value doe_command_encoder_release(napi_env env, napi_callback_info info) {
 napi_value doe_command_encoder_copy_buffer_to_buffer(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 6);
     CHECK_LIB_LOADED(env);
-    WGPUCommandEncoder enc = unwrap_ptr(env, _args[0]);
-    WGPUBuffer src = unwrap_ptr(env, _args[1]);
+    WGPUCommandEncoder enc = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMMAND_ENCODER);
+    WGPUBuffer src = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_BUFFER);
     int64_t src_offset, dst_offset, size;
     napi_get_value_int64(env, _args[2], &src_offset);
-    WGPUBuffer dst = unwrap_ptr(env, _args[3]);
+    WGPUBuffer dst = unwrap_typed_ptr(env, _args[3], DOE_HANDLE_BUFFER);
+    if (!enc || !src || !dst) NAPI_THROW(env, "commandEncoderCopyBufferToBuffer requires encoder and buffers");
     napi_get_value_int64(env, _args[4], &dst_offset);
     napi_get_value_int64(env, _args[5], &size);
     pfn_wgpuCommandEncoderCopyBufferToBuffer(
@@ -140,7 +141,7 @@ napi_value doe_command_encoder_copy_buffer_to_buffer(napi_env env, napi_callback
 napi_value doe_command_encoder_copy_buffer_to_texture(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 14);
     CHECK_LIB_LOADED(env);
-    WGPUCommandEncoder enc = unwrap_ptr(env, _args[0]);
+    WGPUCommandEncoder enc = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMMAND_ENCODER);
     WGPUTexelCopyBufferInfo src;
     read_texel_copy_buffer_args(env, &_args[1], &src);
     if (!enc || !src.buffer) NAPI_THROW(env, "commandEncoderCopyBufferToTexture requires encoder and buffer");
@@ -166,7 +167,7 @@ napi_value doe_command_encoder_copy_buffer_to_texture(napi_env env, napi_callbac
 napi_value doe_command_encoder_copy_texture_to_buffer(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 14);
     CHECK_LIB_LOADED(env);
-    WGPUCommandEncoder enc = unwrap_ptr(env, _args[0]);
+    WGPUCommandEncoder enc = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMMAND_ENCODER);
     WGPUTexelCopyTextureInfo src;
     read_texel_copy_texture_args(env, &_args[1], &src);
     if (!enc || !src.texture) NAPI_THROW(env, "commandEncoderCopyTextureToBuffer requires encoder and texture");
@@ -197,8 +198,8 @@ napi_value doe_command_encoder_clear_buffer(napi_env env, napi_callback_info inf
     if (argc < 2) NAPI_THROW(env, "commandEncoderClearBuffer requires encoder and buffer");
     if (!pfn_doeNativeCommandEncoderClearBuffer && !pfn_wgpuCommandEncoderClearBuffer)
         NAPI_THROW(env, "commandEncoderClearBuffer: no implementation available in loaded library");
-    WGPUCommandEncoder enc = unwrap_ptr(env, argv[0]);
-    WGPUBuffer buffer = unwrap_ptr(env, argv[1]);
+    WGPUCommandEncoder enc = unwrap_typed_ptr(env, argv[0], DOE_HANDLE_COMMAND_ENCODER);
+    WGPUBuffer buffer = unwrap_typed_ptr(env, argv[1], DOE_HANDLE_BUFFER);
     if (!enc || !buffer) NAPI_THROW(env, "commandEncoderClearBuffer requires encoder and buffer");
     uint64_t offset = 0;
     uint64_t size = WGPU_WHOLE_SIZE;
@@ -231,7 +232,7 @@ napi_value doe_command_encoder_copy_texture_to_texture(napi_env env, napi_callba
     napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
     CHECK_LIB_LOADED(env);
     if (argc != 16) NAPI_THROW(env, "commandEncoderCopyTextureToTexture requires 16 arguments");
-    WGPUCommandEncoder enc = unwrap_ptr(env, argv[0]);
+    WGPUCommandEncoder enc = unwrap_typed_ptr(env, argv[0], DOE_HANDLE_COMMAND_ENCODER);
     WGPUTexelCopyTextureInfo src, dst;
     WGPUExtent3D size;
     read_texel_copy_texture_args(env, &argv[1], &src);
@@ -263,7 +264,7 @@ napi_value doe_begin_compute_pass(napi_env env, napi_callback_info info) {
     napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
     CHECK_LIB_LOADED(env);
     if (argc < 1) NAPI_THROW(env, "beginComputePass requires encoder");
-    WGPUCommandEncoder enc = unwrap_ptr(env, argv[0]);
+    WGPUCommandEncoder enc = unwrap_typed_ptr(env, argv[0], DOE_HANDLE_COMMAND_ENCODER);
     if (!enc) NAPI_THROW(env, "Invalid encoder");
 
     char* label = NULL;
@@ -281,7 +282,7 @@ napi_value doe_begin_compute_pass(napi_env env, napi_callback_info info) {
             if (has_prop(env, argv[1], "timestampWrites") &&
                 prop_type(env, argv[1], "timestampWrites") == napi_object) {
                 napi_value tw = get_prop(env, argv[1], "timestampWrites");
-                ts_writes.querySet = unwrap_ptr(env, get_prop(env, tw, "querySet"));
+                ts_writes.querySet = unwrap_typed_ptr(env, get_prop(env, tw, "querySet"), DOE_HANDLE_QUERY_SET);
                 ts_writes.beginningOfPassWriteIndex = get_uint32_prop(env, tw, "beginningOfPassWriteIndex");
                 ts_writes.endOfPassWriteIndex = get_uint32_prop(env, tw, "endOfPassWriteIndex");
                 ts_writes_ptr = &ts_writes;
@@ -297,12 +298,12 @@ napi_value doe_begin_compute_pass(napi_env env, napi_callback_info info) {
     WGPUComputePassEncoder pass = pfn_wgpuCommandEncoderBeginComputePass(enc, &desc);
     free(label);
     if (!pass) NAPI_THROW(env, "beginComputePass failed");
-    return wrap_ptr(env, pass);
+    return wrap_typed_ptr(env, pass, DOE_HANDLE_COMPUTE_PASS);
 }
 
 napi_value doe_compute_pass_set_pipeline(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
-    pfn_wgpuComputePassEncoderSetPipeline(unwrap_ptr(env, _args[0]), unwrap_ptr(env, _args[1]));
+    WGPUComputePassEncoder pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMPUTE_PASS); WGPUComputePipeline pl = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_COMPUTE_PIPELINE); if (!pass || !pl) NAPI_THROW(env, "computePassSetPipeline requires pass and pipeline"); pfn_wgpuComputePassEncoderSetPipeline(pass, pl);
     return NULL;
 }
 
@@ -310,7 +311,7 @@ napi_value doe_compute_pass_set_immediates(napi_env env, napi_callback_info info
     NAPI_ASSERT_ARGC(env, info, 3);
     if (!pfn_doeNativeComputePassSetImmediates && !pfn_wgpuComputePassEncoderSetImmediates)
         NAPI_THROW(env, "computePassSetImmediates not available");
-    WGPUComputePassEncoder pass = unwrap_ptr(env, _args[0]);
+    WGPUComputePassEncoder pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMPUTE_PASS);
     if (!pass) NAPI_THROW(env, "Invalid compute pass");
     uint32_t index = 0;
     napi_get_value_uint32(env, _args[1], &index);
@@ -326,7 +327,7 @@ napi_value doe_compute_pass_set_immediates(napi_env env, napi_callback_info info
 
 napi_value doe_compute_pass_dispatch(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 4);
-    WGPUComputePassEncoder pass = unwrap_ptr(env, _args[0]);
+    WGPUComputePassEncoder pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMPUTE_PASS);
     uint32_t x, y, z;
     napi_get_value_uint32(env, _args[1], &x);
     napi_get_value_uint32(env, _args[2], &y);
@@ -337,9 +338,9 @@ napi_value doe_compute_pass_dispatch(napi_env env, napi_callback_info info) {
 
 napi_value doe_compute_pass_dispatch_bound(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 6);
-    WGPUComputePassEncoder pass = unwrap_ptr(env, _args[0]);
-    WGPUComputePipeline pipeline = unwrap_ptr(env, _args[1]);
-    WGPUBindGroup bind_group = unwrap_ptr(env, _args[2]);
+    WGPUComputePassEncoder pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMPUTE_PASS);
+    WGPUComputePipeline pipeline = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_COMPUTE_PIPELINE);
+    WGPUBindGroup bind_group = unwrap_typed_ptr(env, _args[2], DOE_HANDLE_BIND_GROUP);
     uint32_t x, y, z;
     napi_get_value_uint32(env, _args[3], &x);
     napi_get_value_uint32(env, _args[4], &y);
@@ -356,8 +357,8 @@ napi_value doe_compute_pass_dispatch_bound(napi_env env, napi_callback_info info
 
 napi_value doe_compute_pass_dispatch_indirect(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 3);
-    WGPUComputePassEncoder pass = unwrap_ptr(env, _args[0]);
-    WGPUBuffer buffer = unwrap_ptr(env, _args[1]);
+    WGPUComputePassEncoder pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMPUTE_PASS);
+    WGPUBuffer buffer = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_BUFFER);
     int64_t offset;
     napi_get_value_int64(env, _args[2], &offset);
     if (pfn_doeNativeComputePassDispatchIndirect)
@@ -369,14 +370,14 @@ napi_value doe_compute_pass_dispatch_indirect(napi_env env, napi_callback_info i
 
 napi_value doe_compute_pass_end(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    pfn_wgpuComputePassEncoderEnd(unwrap_ptr(env, _args[0]));
+    WGPUComputePassEncoder pass = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMPUTE_PASS); if (!pass) NAPI_THROW(env, "computePassEnd requires pass"); pfn_wgpuComputePassEncoderEnd(pass);
     return NULL;
 }
 
 napi_value doe_compute_pass_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!g_lib) return NULL;
-    void* p = unwrap_ptr(env, _args[0]);
+    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMPUTE_PASS);
     if (p && pfn_wgpuComputePassEncoderRelease) pfn_wgpuComputePassEncoderRelease(p);
     return NULL;
 }
@@ -384,12 +385,12 @@ napi_value doe_compute_pass_release(napi_env env, napi_callback_info info) {
 napi_value doe_command_encoder_finish(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     CHECK_LIB_LOADED(env);
-    WGPUCommandEncoder enc = unwrap_ptr(env, _args[0]);
+    WGPUCommandEncoder enc = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMMAND_ENCODER);
     if (!enc) NAPI_THROW(env, "Invalid encoder");
     WGPUCommandBufferDescriptor desc = { .nextInChain = NULL, .label = { .data = NULL, .length = 0 } };
     WGPUCommandBuffer cmd = pfn_wgpuCommandEncoderFinish(enc, &desc);
     if (!cmd) NAPI_THROW(env, "commandEncoderFinish failed");
-    return wrap_ptr(env, cmd);
+    return wrap_typed_ptr(env, cmd, DOE_HANDLE_COMMAND_BUFFER);
 }
 
 static WGPUCommandBuffer record_single_dispatch_copy_command_buffer(
@@ -446,16 +447,16 @@ napi_value doe_create_compute_dispatch_copy_command_buffer(napi_env env, napi_ca
         NAPI_THROW(env, "createComputeDispatchCopyCommandBuffer requires 11 arguments");
     }
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, args[0]);
-    WGPUComputePipeline pipeline = unwrap_ptr(env, args[1]);
+    WGPUDevice device = unwrap_typed_ptr(env, args[0], DOE_HANDLE_DEVICE);
+    WGPUComputePipeline pipeline = unwrap_typed_ptr(env, args[1], DOE_HANDLE_COMPUTE_PIPELINE);
     uint32_t dx = 0, dy = 0, dz = 0;
     int64_t copy_src_off_i = 0, copy_dst_off_i = 0, copy_size_i = 0;
     napi_get_value_uint32(env, args[3], &dx);
     napi_get_value_uint32(env, args[4], &dy);
     napi_get_value_uint32(env, args[5], &dz);
-    WGPUBuffer copy_src = unwrap_ptr(env, args[6]);
+    WGPUBuffer copy_src = unwrap_typed_ptr(env, args[6], DOE_HANDLE_BUFFER);
     napi_get_value_int64(env, args[7], &copy_src_off_i);
-    WGPUBuffer copy_dst = unwrap_ptr(env, args[8]);
+    WGPUBuffer copy_dst = unwrap_typed_ptr(env, args[8], DOE_HANDLE_BUFFER);
     napi_get_value_int64(env, args[9], &copy_dst_off_i);
     napi_get_value_int64(env, args[10], &copy_size_i);
     if (!device || !pipeline || !copy_src || !copy_dst) {
@@ -470,7 +471,7 @@ napi_value doe_create_compute_dispatch_copy_command_buffer(napi_env env, napi_ca
         "createComputeDispatchCopyCommandBuffer: finish failed",
         device, pipeline, bind_groups, bg_count, dx, dy, dz,
         copy_src, (uint64_t)copy_src_off_i, copy_dst, (uint64_t)copy_dst_off_i, (uint64_t)copy_size_i);
-    return cmd ? wrap_ptr(env, cmd) : NULL;
+    return cmd ? wrap_typed_ptr(env, cmd, DOE_HANDLE_COMMAND_BUFFER) : NULL;
 }
 
 static napi_value throw_batch_cmd_buf_error(
@@ -493,7 +494,7 @@ napi_value doe_create_compute_dispatch_batch_copy_command_buffer(napi_env env, n
         NAPI_THROW(env, "createComputeDispatchBatchCopyCommandBuffer requires 9 arguments");
     }
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, args[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "createComputeDispatchBatchCopyCommandBuffer requires a device");
     uint32_t object_count = 0, slot_count = 0;
     napi_typedarray_type dims_type = napi_int8_array;
@@ -510,8 +511,8 @@ napi_value doe_create_compute_dispatch_batch_copy_command_buffer(napi_env env, n
         NAPI_THROW(env, "createComputeDispatchBatchCopyCommandBuffer requires matching objects and dims");
     }
     const uint32_t* dims = (const uint32_t*)dims_bytes;
-    WGPUBuffer copy_src = unwrap_ptr(env, args[4]);
-    WGPUBuffer copy_dst = unwrap_ptr(env, args[6]);
+    WGPUBuffer copy_src = unwrap_typed_ptr(env, args[4], DOE_HANDLE_BUFFER);
+    WGPUBuffer copy_dst = unwrap_typed_ptr(env, args[6], DOE_HANDLE_BUFFER);
     if (!copy_src || !copy_dst) NAPI_THROW(env, "createComputeDispatchBatchCopyCommandBuffer requires copy buffers");
 
     WGPUCommandEncoder encoder = pfn_wgpuDeviceCreateCommandEncoder(device, NULL);
@@ -526,7 +527,7 @@ napi_value doe_create_compute_dispatch_batch_copy_command_buffer(napi_env env, n
     for (uint32_t i = 0, object = 0; i < dims_length / 3; i++) {
         napi_value value;
         napi_get_element(env, args[1], object++, &value);
-        void* pipeline = unwrap_ptr(env, value);
+        void* pipeline = unwrap_typed_ptr(env, value, DOE_HANDLE_COMPUTE_PIPELINE);
         if (!pipeline) {
             return throw_batch_cmd_buf_error(env, pass, encoder,
                 "createComputeDispatchBatchCopyCommandBuffer requires dispatch pipelines");
@@ -538,7 +539,7 @@ napi_value doe_create_compute_dispatch_batch_copy_command_buffer(napi_env env, n
         }
         for (uint32_t j = 0; j < slot_count; j++) {
             napi_get_element(env, args[1], object++, &value);
-            void* bg = unwrap_ptr(env, value);
+            void* bg = unwrap_typed_ptr(env, value, DOE_HANDLE_BIND_GROUP);
             if (bg && bg != current_bind_groups[j]) {
                 pfn_wgpuComputePassEncoderSetBindGroup(pass, j, bg, 0, NULL);
                 current_bind_groups[j] = bg;
@@ -557,13 +558,13 @@ napi_value doe_create_compute_dispatch_batch_copy_command_buffer(napi_env env, n
         return throw_batch_cmd_buf_error(env, NULL, NULL,
             "createComputeDispatchBatchCopyCommandBuffer: finish failed");
     }
-    return wrap_ptr(env, cmd);
+    return wrap_typed_ptr(env, cmd, DOE_HANDLE_COMMAND_BUFFER);
 }
 
 napi_value doe_command_buffer_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!g_lib) return NULL;
-    void* p = unwrap_ptr(env, _args[0]);
+    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMMAND_BUFFER);
     if (p && pfn_wgpuCommandBufferRelease) pfn_wgpuCommandBufferRelease(p);
     return NULL;
 }
@@ -791,7 +792,7 @@ napi_value doe_native_fast_path_info(napi_env env, napi_callback_info info) {
 napi_value doe_queue_sync_info(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     CHECK_LIB_LOADED(env);
-    WGPUQueue queue = unwrap_ptr(env, _args[0]);
+    WGPUQueue queue = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_QUEUE);
     if (!queue) NAPI_THROW(env, "queueSyncInfo requires queue");
     if (!pfn_doeNativeQueueSyncInfo) {
         napi_value null_value;
@@ -825,7 +826,7 @@ napi_value doe_queue_sync_info(napi_env env, napi_callback_info info) {
 napi_value doe_queue_pipeline_cache_info(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     CHECK_LIB_LOADED(env);
-    WGPUQueue queue = unwrap_ptr(env, _args[0]);
+    WGPUQueue queue = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_QUEUE);
     if (!queue) NAPI_THROW(env, "queuePipelineCacheInfo requires queue");
     if (!pfn_doeNativeQueuePipelineCacheInfo) {
         napi_value null_value;
@@ -855,7 +856,7 @@ napi_value doe_queue_pipeline_cache_info(napi_env env, napi_callback_info info) 
 napi_value doe_queue_pipeline_cache_flush(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     CHECK_LIB_LOADED(env);
-    WGPUQueue queue = unwrap_ptr(env, _args[0]);
+    WGPUQueue queue = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_QUEUE);
     if (!queue) NAPI_THROW(env, "queuePipelineCacheFlush requires queue");
     if (pfn_doeNativeQueuePipelineCacheFlush) pfn_doeNativeQueuePipelineCacheFlush(queue);
     return NULL;
@@ -864,7 +865,7 @@ napi_value doe_queue_pipeline_cache_flush(napi_env env, napi_callback_info info)
 napi_value doe_queue_submit(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
-    WGPUQueue queue = unwrap_ptr(env, _args[0]);
+    WGPUQueue queue = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_QUEUE);
     if (!queue) NAPI_THROW(env, "Invalid queue");
     uint32_t cmd_count = 0;
     napi_get_array_length(env, _args[1], &cmd_count);
@@ -876,7 +877,7 @@ napi_value doe_queue_submit(napi_env env, napi_callback_info info) {
     if (cmd_count == 1) {
         napi_value elem;
         napi_get_element(env, _args[1], 0, &elem);
-        WGPUCommandBuffer cmd = unwrap_ptr(env, elem);
+        WGPUCommandBuffer cmd = unwrap_typed_ptr(env, elem, DOE_HANDLE_COMMAND_BUFFER);
         const uint64_t command_replay_ns = wants_submit_breakdown ? monotonic_now_ns() - command_replay_started_ns : 0;
         const uint64_t queue_submit_started_ns = wants_submit_breakdown ? monotonic_now_ns() : 0;
         pfn_wgpuQueueSubmit(queue, 1, &cmd);
@@ -887,7 +888,7 @@ napi_value doe_queue_submit(napi_env env, napi_callback_info info) {
     for (uint32_t i = 0; i < cmd_count; i++) {
         napi_value elem;
         napi_get_element(env, _args[1], i, &elem);
-        cmds[i] = unwrap_ptr(env, elem);
+        cmds[i] = unwrap_typed_ptr(env, elem, DOE_HANDLE_COMMAND_BUFFER);
     }
     const uint64_t command_replay_ns = wants_submit_breakdown ? monotonic_now_ns() - command_replay_started_ns : 0;
     const uint64_t queue_submit_started_ns = wants_submit_breakdown ? monotonic_now_ns() : 0;
@@ -900,8 +901,8 @@ napi_value doe_queue_submit(napi_env env, napi_callback_info info) {
 napi_value doe_queue_submit_one(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
-    WGPUQueue queue = unwrap_ptr(env, _args[0]);
-    WGPUCommandBuffer cmd = unwrap_ptr(env, _args[1]);
+    WGPUQueue queue = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_QUEUE);
+    WGPUCommandBuffer cmd = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_COMMAND_BUFFER);
     if (!queue || !cmd) NAPI_THROW(env, "queueSubmitOne requires queue and command buffer");
     const int wants_submit_breakdown = submit_breakdown_enabled();
     const uint64_t queue_submit_started_ns = wants_submit_breakdown ? monotonic_now_ns() : 0;
@@ -932,8 +933,8 @@ static inline void write_queue_buffer_single(
 napi_value doe_queue_write_buffer(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 4);
     CHECK_LIB_LOADED(env);
-    WGPUQueue queue = unwrap_ptr(env, _args[0]);
-    WGPUBuffer buf = unwrap_ptr(env, _args[1]);
+    WGPUQueue queue = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_QUEUE);
+    WGPUBuffer buf = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_BUFFER);
     if (!queue || !buf) NAPI_THROW(env, "queueWriteBuffer requires queue and buffer");
     int64_t offset;
     napi_get_value_int64(env, _args[2], &offset);
@@ -996,7 +997,7 @@ static void unpack_write_batch_meta(
 napi_value doe_queue_write_buffer_batch(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 5);
     CHECK_LIB_LOADED(env);
-    WGPUQueue queue = unwrap_ptr(env, _args[0]);
+    WGPUQueue queue = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_QUEUE);
     if (!queue) NAPI_THROW(env, "queueWriteBufferBatch requires queue");
 
     bool is_array = false;
@@ -1036,7 +1037,7 @@ napi_value doe_queue_write_buffer_batch(napi_env env, napi_callback_info info) {
     for (uint32_t i = 0; i < entry_count; i++) {
         napi_value buffer_value;
         napi_get_element(env, _args[1], i, &buffer_value);
-        WGPUBuffer buffer = unwrap_ptr(env, buffer_value);
+        WGPUBuffer buffer = unwrap_typed_ptr(env, buffer_value, DOE_HANDLE_BUFFER);
         if (!buffer) {
             free_queue_write_batch_scratch(&batch);
             NAPI_THROW(env, "queueWriteBufferBatch entry requires buffer");
@@ -1065,7 +1066,7 @@ napi_value doe_queue_write_buffer_batch(napi_env env, napi_callback_info info) {
 napi_value doe_queue_write_buffer_batch_data_ptrs(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 5);
     CHECK_LIB_LOADED(env);
-    WGPUQueue queue = unwrap_ptr(env, _args[0]);
+    WGPUQueue queue = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_QUEUE);
     if (!queue) NAPI_THROW(env, "queueWriteBufferBatchDataPtrs requires queue");
 
     bool buffers_is_array = false, data_is_array = false;
@@ -1098,7 +1099,7 @@ napi_value doe_queue_write_buffer_batch_data_ptrs(napi_env env, napi_callback_in
     for (uint32_t i = 0; i < entry_count; i++) {
         napi_value buffer_value;
         napi_get_element(env, _args[1], i, &buffer_value);
-        WGPUBuffer buffer = unwrap_ptr(env, buffer_value);
+        WGPUBuffer buffer = unwrap_typed_ptr(env, buffer_value, DOE_HANDLE_BUFFER);
         if (!buffer) {
             free_queue_write_batch_scratch(&batch);
             NAPI_THROW(env, "queueWriteBufferBatchDataPtrs entry requires buffer");
@@ -1142,8 +1143,8 @@ napi_value doe_queue_write_buffer_batch_data_ptrs(napi_env env, napi_callback_in
 napi_value doe_queue_flush(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
-    WGPUInstance inst = unwrap_ptr(env, _args[0]);
-    WGPUQueue queue = unwrap_ptr(env, _args[1]);
+    WGPUInstance inst = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_INSTANCE);
+    WGPUQueue queue = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_QUEUE);
     if (!queue) NAPI_THROW(env, "queueFlush requires queue");
     if (pfn_doeNativeQueueFlushBreakdown) {
         uint64_t wait_completed_ns = 0, deferred_copy_ns = 0, deferred_resolve_ns = 0;
@@ -1161,31 +1162,13 @@ napi_value doe_queue_flush(napi_env env, napi_callback_info info) {
         return NULL;
     }
     QueueWorkDoneResult result = {0};
-    WGPUQueueWorkDoneCallbackInfo cb_info = {
-        .nextInChain = NULL, .mode = WGPU_CALLBACK_MODE_WAIT_ANY_ONLY,
-        .callback = queue_work_done_callback, .userdata1 = &result, .userdata2 = NULL,
-    };
-    WGPUFuture future = pfn_wgpuQueueOnSubmittedWorkDone(queue, cb_info);
-    if (future.id == 0) NAPI_THROW(env, "queueFlush: queue work-done future unavailable");
-    uint64_t start_ns = monotonic_now_ns();
-    while (!result.done) {
-        WGPUFutureWaitInfo wait_info = { .future = future, .completed = 0 };
-        uint32_t wait_status = pfn_wgpuInstanceWaitAny(inst, 1, &wait_info, 0);
-        if (wait_status == WGPU_WAIT_STATUS_SUCCESS) {
-            if (!result.done) pfn_wgpuInstanceProcessEvents(inst);
-        } else if (wait_status == WGPU_WAIT_STATUS_TIMED_OUT) {
-            pfn_wgpuInstanceProcessEvents(inst);
-            if (monotonic_now_ns() - start_ns >= gpu_work_timeout_ns(env)) {
-                napi_throw_error(env, "DOE_QUEUE_TIMEOUT", "queueFlush: queue wait timed out");
-                return NULL;
-            }
-            wait_slice();
-        } else if (wait_status == WGPU_WAIT_STATUS_ERROR) {
-            napi_throw_error(env, "DOE_QUEUE_UNAVAILABLE", "queueFlush: wgpuInstanceWaitAny failed");
-            return NULL;
-        } else {
-            NAPI_THROW(env, "queueFlush: unsupported wait status");
-        }
+    if (!wait_queue_work_done_wait_any(
+            env, inst, queue, WGPU_CALLBACK_MODE_WAIT_ANY_ONLY, &result, NULL,
+            "queueFlush: queue work-done future unavailable",
+            "queueFlush: queue wait timed out",
+            "queueFlush: wgpuInstanceWaitAny failed",
+            "queueFlush: unsupported wait status")) {
+        return NULL;
     }
     if (result.status != WGPU_QUEUE_WORK_DONE_STATUS_SUCCESS)
         return throw_status_error(env, "DOE_QUEUE_FLUSH_ERROR", "queueFlush: queue work did not complete", result.status, result.message);
@@ -1240,7 +1223,7 @@ static bool init_dispatch_batch_scratch(DispatchBatchScratch* s, size_t count, b
 static void unpack_dispatch_command_into_scratch(
     napi_env env, napi_value cmd, size_t index, DispatchBatchScratch* s
 ) {
-    s->pipelines[index] = get_command_ptr_prop(env, cmd, "p");
+    s->pipelines[index] = get_command_ptr_prop(env, cmd, "p", DOE_HANDLE_COMPUTE_PIPELINE);
     void* bg_ptrs[BATCH_MAX_BIND_GROUPS] = {NULL};
     const uint32_t bg_count = read_command_bind_groups(env, cmd, bg_ptrs, BATCH_MAX_BIND_GROUPS);
     s->bg_counts[index] = bg_count;
@@ -1257,7 +1240,7 @@ static void unpack_dispatch_command_into_scratch(
 napi_value doe_prewarm_prepared_dispatches(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
-    WGPUQueue queue = unwrap_ptr(env, _args[0]);
+    WGPUQueue queue = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_QUEUE);
     napi_value commands = _args[1];
     if (!queue) NAPI_THROW(env, "prewarmPreparedDispatches requires queue");
     if (!pfn_doeNativeComputePrewarmDispatchBindings) {
@@ -1302,8 +1285,8 @@ napi_value doe_prewarm_prepared_dispatches(napi_env env, napi_callback_info info
 napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 3);
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
-    WGPUQueue queue = unwrap_ptr(env, _args[1]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
+    WGPUQueue queue = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_QUEUE);
     napi_value commands = _args[2];
     if (!device || !queue) NAPI_THROW(env, "submitBatched requires device and queue");
     uint32_t cmd_count = 0;
@@ -1319,7 +1302,7 @@ napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info) {
         uint32_t t1 = UINT32_MAX;
         if (cmd_count == 2) { napi_get_element(env, commands, 1, &cmd1); t1 = get_command_type(env, cmd1); }
         if (t0 == 0 && (cmd_count == 1 || t1 == 1)) {
-            void* pipeline = get_command_ptr_prop(env, cmd0, "p");
+            void* pipeline = get_command_ptr_prop(env, cmd0, "p", DOE_HANDLE_COMPUTE_PIPELINE);
             void* bg_ptrs[BATCH_MAX_BIND_GROUPS] = {NULL};
             uint32_t bg_count = read_command_bind_groups(env, cmd0, bg_ptrs, BATCH_MAX_BIND_GROUPS);
             uint32_t dx = get_uint32_prop(env, cmd0, "x");
@@ -1328,8 +1311,8 @@ napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info) {
             void *copy_src = NULL, *copy_dst = NULL;
             uint64_t copy_src_off = 0, copy_dst_off = 0, copy_size = 0;
             if (cmd_count == 2) {
-                copy_src = get_command_ptr_prop(env, cmd1, "s");
-                copy_dst = get_command_ptr_prop(env, cmd1, "d");
+                copy_src = get_command_ptr_prop(env, cmd1, "s", DOE_HANDLE_BUFFER);
+                copy_dst = get_command_ptr_prop(env, cmd1, "d", DOE_HANDLE_BUFFER);
                 copy_src_off = (uint64_t)get_int64_prop(env, cmd1, "so");
                 copy_dst_off = (uint64_t)get_int64_prop(env, cmd1, "do");
                 copy_size = (uint64_t)get_int64_prop(env, cmd1, "sz");
@@ -1370,8 +1353,8 @@ napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info) {
             if (!dispatch_then_copy) {
                 free_dispatch_batch_scratch(&batch);
             } else {
-                void* copy_src = get_command_ptr_prop(env, copy_cmd, "s");
-                void* copy_dst = get_command_ptr_prop(env, copy_cmd, "d");
+                void* copy_src = get_command_ptr_prop(env, copy_cmd, "s", DOE_HANDLE_BUFFER);
+                void* copy_dst = get_command_ptr_prop(env, copy_cmd, "d", DOE_HANDLE_BUFFER);
                 const uint64_t copy_src_off = (uint64_t)get_int64_prop(env, copy_cmd, "so");
                 const uint64_t copy_dst_off = (uint64_t)get_int64_prop(env, copy_cmd, "do");
                 const uint64_t copy_size = (uint64_t)get_int64_prop(env, copy_cmd, "sz");
@@ -1453,7 +1436,7 @@ napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info) {
                 current_pipeline = NULL;
                 memset(current_bind_groups, 0, sizeof(current_bind_groups));
             }
-            void* pipeline = get_command_ptr_prop(env, cmd, "p");
+            void* pipeline = get_command_ptr_prop(env, cmd, "p", DOE_HANDLE_COMPUTE_PIPELINE);
             if (pipeline != current_pipeline) {
                 pfn_wgpuComputePassEncoderSetPipeline(pass, pipeline);
                 current_pipeline = pipeline;
@@ -1480,8 +1463,8 @@ napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info) {
             }
             pfn_wgpuCommandEncoderCopyBufferToBuffer(
                 encoder,
-                get_command_ptr_prop(env, cmd, "s"), (uint64_t)get_int64_prop(env, cmd, "so"),
-                get_command_ptr_prop(env, cmd, "d"), (uint64_t)get_int64_prop(env, cmd, "do"),
+                get_command_ptr_prop(env, cmd, "s", DOE_HANDLE_BUFFER), (uint64_t)get_int64_prop(env, cmd, "so"),
+                get_command_ptr_prop(env, cmd, "d", DOE_HANDLE_BUFFER), (uint64_t)get_int64_prop(env, cmd, "do"),
                 (uint64_t)get_int64_prop(env, cmd, "sz"));
         }
     }
@@ -1519,17 +1502,17 @@ napi_value doe_queue_submit_compute_dispatch_copy(napi_env env, napi_callback_in
     if (napi_get_cb_info(env, info, &argc, args, NULL, NULL) != napi_ok || argc != 12)
         NAPI_THROW(env, "submitComputeDispatchCopy requires 12 arguments");
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, args[0]);
-    WGPUQueue queue = unwrap_ptr(env, args[1]);
-    void* pipeline = unwrap_ptr(env, args[2]);
+    WGPUDevice device = unwrap_typed_ptr(env, args[0], DOE_HANDLE_DEVICE);
+    WGPUQueue queue = unwrap_typed_ptr(env, args[1], DOE_HANDLE_QUEUE);
+    void* pipeline = unwrap_typed_ptr(env, args[2], DOE_HANDLE_COMPUTE_PIPELINE);
     uint32_t dx = 0, dy = 0, dz = 0;
     int64_t copy_src_off_i = 0, copy_dst_off_i = 0, copy_size_i = 0;
     napi_get_value_uint32(env, args[4], &dx);
     napi_get_value_uint32(env, args[5], &dy);
     napi_get_value_uint32(env, args[6], &dz);
-    void* copy_src = unwrap_ptr(env, args[7]);
+    void* copy_src = unwrap_typed_ptr(env, args[7], DOE_HANDLE_BUFFER);
     napi_get_value_int64(env, args[8], &copy_src_off_i);
-    void* copy_dst = unwrap_ptr(env, args[9]);
+    void* copy_dst = unwrap_typed_ptr(env, args[9], DOE_HANDLE_BUFFER);
     napi_get_value_int64(env, args[10], &copy_dst_off_i);
     napi_get_value_int64(env, args[11], &copy_size_i);
     if (!device || !queue || !pipeline) NAPI_THROW(env, "submitComputeDispatchCopy requires device, queue, and pipeline");
@@ -1558,9 +1541,9 @@ napi_value doe_queue_submit_compute_dispatch_copy(napi_env env, napi_callback_in
 napi_value doe_compute_dispatch_flush_and_map_sync(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 6);
     CHECK_LIB_LOADED(env);
-    WGPUInstance inst = unwrap_ptr(env, _args[0]);
-    WGPUQueue queue = unwrap_ptr(env, _args[1]);
-    WGPUBuffer buf = unwrap_ptr(env, _args[2]);
+    WGPUInstance inst = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_INSTANCE);
+    WGPUQueue queue = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_QUEUE);
+    WGPUBuffer buf = unwrap_typed_ptr(env, _args[2], DOE_HANDLE_BUFFER);
     uint32_t mode;
     napi_get_value_uint32(env, _args[3], &mode);
     int64_t offset_i, size_i;
@@ -1578,7 +1561,7 @@ napi_value doe_compute_dispatch_flush_and_map_sync(napi_env env, napi_callback_i
 napi_value doe_queue_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!g_lib) return NULL;
-    void* p = unwrap_ptr(env, _args[0]);
+    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_QUEUE);
     if (p && pfn_wgpuQueueRelease) pfn_wgpuQueueRelease(p);
     return NULL;
 }

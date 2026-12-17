@@ -24,7 +24,7 @@ static int readback_breakdown_enabled(void) {
 napi_value doe_create_buffer(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_ptr(env, _args[0]);
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
     WGPUBufferDescriptor desc;
@@ -44,13 +44,13 @@ napi_value doe_create_buffer(napi_env env, napi_callback_info info) {
     WGPUBuffer buf = pfn_wgpuDeviceCreateBuffer(device, &desc);
     free(label_str);
     if (!buf) NAPI_RETURN_PROVIDER_REJECTED(env);
-    return wrap_ptr(env, buf);
+    return wrap_typed_ptr(env, buf, DOE_HANDLE_BUFFER);
 }
 
 napi_value doe_buffer_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!g_lib) return NULL;
-    void* buf = unwrap_ptr(env, _args[0]);
+    void* buf = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_BUFFER);
     if (buf && pfn_wgpuBufferRelease) pfn_wgpuBufferRelease(buf);
     return NULL;
 }
@@ -58,7 +58,7 @@ napi_value doe_buffer_release(napi_env env, napi_callback_info info) {
 napi_value doe_buffer_destroy(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!g_lib) return NULL;
-    WGPUBuffer buffer = unwrap_ptr(env, _args[0]);
+    WGPUBuffer buffer = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_BUFFER);
     if (buffer && pfn_wgpuBufferDestroy) pfn_wgpuBufferDestroy(buffer);
     return NULL;
 }
@@ -66,7 +66,7 @@ napi_value doe_buffer_destroy(napi_env env, napi_callback_info info) {
 napi_value doe_buffer_unmap(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!g_lib) return NULL;
-    WGPUBuffer buf = unwrap_ptr(env, _args[0]);
+    WGPUBuffer buf = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_BUFFER);
     if (buf && pfn_wgpuBufferUnmap) pfn_wgpuBufferUnmap(buf);
     return NULL;
 }
@@ -75,8 +75,8 @@ napi_value doe_buffer_unmap(napi_env env, napi_callback_info info) {
 napi_value doe_buffer_map_sync(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 5);
     CHECK_LIB_LOADED(env);
-    WGPUInstance inst = unwrap_ptr(env, _args[0]);
-    WGPUBuffer buf = unwrap_ptr(env, _args[1]);
+    WGPUInstance inst = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_INSTANCE);
+    WGPUBuffer buf = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_BUFFER);
     if (!inst || !buf) NAPI_THROW(env, "bufferMapSync requires instance and buffer");
     uint32_t mode;
     napi_get_value_uint32(env, _args[2], &mode);
@@ -95,7 +95,7 @@ napi_value doe_buffer_map_sync(napi_env env, napi_callback_info info) {
 napi_value doe_buffer_get_mapped_range(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 3);
     CHECK_LIB_LOADED(env);
-    WGPUBuffer buf = unwrap_ptr(env, _args[0]);
+    WGPUBuffer buf = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_BUFFER);
     int64_t offset_i = 0, size_i = 0;
     napi_get_value_int64(env, _args[1], &offset_i);
     napi_get_value_int64(env, _args[2], &size_i);
@@ -134,7 +134,7 @@ napi_value doe_buffer_get_mapped_range(napi_env env, napi_callback_info info) {
 napi_value doe_buffer_read_copy(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 3);
     CHECK_LIB_LOADED(env);
-    WGPUBuffer buf = unwrap_ptr(env, _args[0]);
+    WGPUBuffer buf = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_BUFFER);
     int64_t offset_i = 0, size_i = 0;
     napi_get_value_int64(env, _args[1], &offset_i);
     napi_get_value_int64(env, _args[2], &size_i);
@@ -158,8 +158,8 @@ napi_value doe_buffer_read_copy(napi_env env, napi_callback_info info) {
 napi_value doe_buffer_map_read_copy_unmap(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 7);
     CHECK_LIB_LOADED(env);
-    WGPUInstance inst = unwrap_ptr(env, _args[0]);
-    WGPUBuffer buf = unwrap_ptr(env, _args[2]);
+    WGPUInstance inst = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_INSTANCE);
+    WGPUBuffer buf = unwrap_typed_ptr(env, _args[2], DOE_HANDLE_BUFFER);
     uint32_t mode = 0;
     int64_t offset_i = 0;
     int64_t size_i = 0;
@@ -182,7 +182,7 @@ napi_value doe_buffer_map_read_copy_unmap(napi_env env, napi_callback_info info)
     if (pfn_doeBufferMapReadCopyUnmapFlat) {
         WGPUQueue queue = NULL;
         if (should_flush) {
-            queue = unwrap_ptr(env, _args[1]);
+            queue = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_QUEUE);
             if (!queue) NAPI_THROW(env, "bufferMapReadCopyUnmap requires queue when shouldFlush is true");
         }
 
@@ -230,7 +230,7 @@ napi_value doe_buffer_map_read_copy_unmap(napi_env env, napi_callback_info info)
     }
 
     if (should_flush) {
-        WGPUQueue queue = unwrap_ptr(env, _args[1]);
+        WGPUQueue queue = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_QUEUE);
         if (!queue) NAPI_THROW(env, "bufferMapReadCopyUnmap requires queue when shouldFlush is true");
         if (pfn_doeNativeQueueFlushBreakdown) {
             pfn_doeNativeQueueFlushBreakdown(queue, &wait_completed_ns, &deferred_copy_ns, &deferred_resolve_ns);
@@ -240,20 +240,12 @@ napi_value doe_buffer_map_read_copy_unmap(napi_env env, napi_callback_info info)
             wait_completed_ns = monotonic_now_ns() - flush_started_ns;
         } else {
             QueueWorkDoneResult qresult = {0};
-            WGPUQueueWorkDoneCallbackInfo cb_info = {
-                .nextInChain = NULL,
-                .mode = WGPU_CALLBACK_MODE_ALLOW_PROCESS_EVENTS,
-                .callback = queue_work_done_callback,
-                .userdata1 = &qresult,
-                .userdata2 = NULL,
-            };
-            WGPUFuture future = pfn_wgpuQueueOnSubmittedWorkDone(queue, cb_info);
-            if (future.id == 0) NAPI_THROW(env, "bufferMapReadCopyUnmap: queue work-done future unavailable");
-            const uint64_t wait_started_ns = monotonic_now_ns();
-            if (!process_events_until(inst, &qresult.done, gpu_work_timeout_ns(env))) {
-                NAPI_THROW(env, "bufferMapReadCopyUnmap: queue wait timed out");
+            if (!wait_queue_work_done_events(
+                    env, inst, queue, &qresult, &wait_completed_ns,
+                    "bufferMapReadCopyUnmap: queue work-done future unavailable",
+                    NULL, "bufferMapReadCopyUnmap: queue wait timed out")) {
+                return NULL;
             }
-            wait_completed_ns = monotonic_now_ns() - wait_started_ns;
             if (qresult.status != WGPU_QUEUE_WORK_DONE_STATUS_SUCCESS) {
                 return throw_status_error(env, "DOE_QUEUE_FLUSH_ERROR", "bufferMapReadCopyUnmap: queue work did not complete", qresult.status, qresult.message);
             }
@@ -324,7 +316,7 @@ napi_value doe_buffer_get_staged_range(napi_env env, napi_callback_info info) {
 napi_value doe_buffer_flush_staged_range(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 4);
     CHECK_LIB_LOADED(env);
-    WGPUBuffer buf = unwrap_ptr(env, _args[0]);
+    WGPUBuffer buf = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_BUFFER);
     if (!buf) NAPI_THROW(env, "bufferFlushStagedRange requires buffer");
     void* staged = NULL;
     size_t staged_len = 0;
@@ -349,7 +341,7 @@ napi_value doe_buffer_flush_staged_range(napi_env env, napi_callback_info info) 
 napi_value doe_buffer_write_mapped_range(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 3);
     CHECK_LIB_LOADED(env);
-    WGPUBuffer buf = unwrap_ptr(env, _args[0]);
+    WGPUBuffer buf = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_BUFFER);
     int64_t offset_i = 0;
     napi_get_value_int64(env, _args[1], &offset_i);
     if (!buf || offset_i < 0) NAPI_THROW(env, "bufferWriteMappedRange requires buffer and non-negative offset");
@@ -397,7 +389,7 @@ napi_value doe_buffer_write_mapped_range(napi_env env, napi_callback_info info) 
 napi_value doe_buffer_read_indirect_counts(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
-    WGPUBuffer buf = unwrap_ptr(env, _args[0]);
+    WGPUBuffer buf = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_BUFFER);
     int64_t offset_i = 0;
     napi_get_value_int64(env, _args[1], &offset_i);
     if (!buf) NAPI_THROW(env, "bufferReadIndirectCounts requires buffer");
@@ -424,7 +416,7 @@ napi_value doe_buffer_read_indirect_counts(napi_env env, napi_callback_info info
 napi_value doe_buffer_get_map_state(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     CHECK_LIB_LOADED(env);
-    WGPUBuffer buf = unwrap_ptr(env, _args[0]);
+    WGPUBuffer buf = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_BUFFER);
     if (!buf) NAPI_THROW(env, "bufferGetMapState requires buffer");
     if (!pfn_doeNativeBufferGetMapState) NAPI_THROW(env, "bufferGetMapState unavailable");
 
@@ -442,7 +434,7 @@ napi_value doe_buffer_get_map_state(napi_env env, napi_callback_info info) {
 napi_value doe_buffer_assert_mapped_prefix_f32(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 3);
     CHECK_LIB_LOADED(env);
-    WGPUBuffer buf = unwrap_ptr(env, _args[0]);
+    WGPUBuffer buf = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_BUFFER);
     double expected = 0.0;
     uint32_t count = 0;
     napi_get_value_double(env, _args[1], &expected);
