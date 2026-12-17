@@ -78,6 +78,6 @@ Make Doe faster than Dawn without breaking apples-to-apples methodology.
 - `python3 bench/cli.py run-config --config <compare-config.json> --side baseline`
 - `python3 bench/cli.py run-config --config <compare-config.json> --side comparison`
 - `python3 bench/cli.py compare <baseline.run.json> <comparison.run.json>`
-- `python3 bench/runners/run.py`
-- `zig build -Doptimize=ReleaseFast`
-- `zig build webgpu-plan-executor`
+- `python3 bench/cli.py run --help`
+- From `runtime/zig`: `zig build -Doptimize=ReleaseFast`
+- From `runtime/zig`: `zig build webgpu-plan-executor`
