@@ -15,6 +15,10 @@ for (const file of files) {
     assert(!/\bwrap_ptr\s*\(/.test(source), `${file} still calls untyped wrap_ptr()`);
     assert(!/\bnative_direct_unwrap_external_prop\s*\(/.test(source),
       `${file} still calls untyped native_direct_unwrap_external_prop()`);
+    assert(!/\bnative_direct_get_handle_cache\s*\(/.test(source),
+      `${file} still calls untyped native_direct_get_handle_cache()`);
+    assert(!/\bDOE_HANDLE_ANY\b/.test(source),
+      `${file} still passes untyped DOE_HANDLE_ANY`);
   }
 }
 

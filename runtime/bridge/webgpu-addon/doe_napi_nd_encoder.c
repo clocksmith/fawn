@@ -6,9 +6,9 @@ static napi_value nd_enc_undefined(napi_env env) {
     return v;
 }
 
-static void* nd_unwrap_handle(napi_env env, napi_value obj) {
-    NativeDirectHandleCache* cache = native_direct_get_handle_cache(env, obj);
-    return cache ? cache->native : native_direct_unwrap_typed_external_prop(env, obj, DOE_DIRECT_NATIVE, DOE_HANDLE_ANY);
+static void* nd_unwrap_handle(napi_env env, napi_value obj, uint32_t allowed_mask) {
+    NativeDirectHandleCache* cache = native_direct_get_typed_handle_cache(env, obj, allowed_mask);
+    return cache ? cache->native : native_direct_unwrap_typed_external_prop(env, obj, DOE_DIRECT_NATIVE, allowed_mask);
 }
 
 static WGPUBuffer nd_unwrap_buffer(napi_env env, napi_value obj) {
@@ -45,7 +45,7 @@ napi_value native_direct_command_encoder_begin_compute_pass(napi_env env, napi_c
     napi_value argv[2];
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
-    WGPUCommandEncoder encoder = nd_unwrap_handle(env, this_arg);
+    WGPUCommandEncoder encoder = nd_unwrap_handle(env, this_arg, DOE_HANDLE_COMMAND_ENCODER);
     if (!encoder) NAPI_THROW(env, "Invalid encoder");
     char* label = NULL;
     size_t label_len = 0;
@@ -84,7 +84,7 @@ napi_value native_direct_command_encoder_copy_buffer_to_buffer(napi_env env, nap
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 5) NAPI_THROW(env, "copyBufferToBuffer requires source, sourceOffset, target, targetOffset, and size");
-    WGPUCommandEncoder encoder = nd_unwrap_handle(env, this_arg);
+    WGPUCommandEncoder encoder = nd_unwrap_handle(env, this_arg, DOE_HANDLE_COMMAND_ENCODER);
     WGPUBuffer src = nd_unwrap_buffer(env, argv[0]);
     WGPUBuffer dst = nd_unwrap_buffer(env, argv[2]);
     int64_t src_offset = 0;
@@ -102,7 +102,7 @@ napi_value native_direct_command_encoder_finish(napi_env env, napi_callback_info
     size_t argc = 0;
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, NULL, &this_arg, NULL);
-    NativeDirectHandleCache* encoder_cache = native_direct_get_handle_cache(env, this_arg);
+    NativeDirectHandleCache* encoder_cache = native_direct_get_typed_handle_cache(env, this_arg, DOE_HANDLE_COMMAND_ENCODER);
     WGPUCommandEncoder encoder = encoder_cache ? (WGPUCommandEncoder)encoder_cache->native : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_COMMAND_ENCODER);
     if (!encoder) NAPI_THROW(env, "Invalid encoder");
     WGPUCommandBufferDescriptor desc = {
@@ -125,7 +125,7 @@ napi_value native_direct_command_encoder_clear_buffer(napi_env env, napi_callbac
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 1) NAPI_THROW(env, "clearBuffer requires a buffer");
-    void* encoder = nd_unwrap_handle(env, this_arg);
+    void* encoder = nd_unwrap_handle(env, this_arg, DOE_HANDLE_COMMAND_ENCODER);
     void* buffer = nd_unwrap_buffer(env, argv[0]);
     if (!encoder || !buffer) NAPI_THROW(env, "clearBuffer: invalid encoder or buffer");
     uint64_t offset = 0;
@@ -153,7 +153,7 @@ napi_value native_direct_command_encoder_copy_texture_to_texture(napi_env env, n
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 3) NAPI_THROW(env, "copyTextureToTexture requires source, destination, and copySize");
-    void* encoder = nd_unwrap_handle(env, this_arg);
+    void* encoder = nd_unwrap_handle(env, this_arg, DOE_HANDLE_COMMAND_ENCODER);
     if (!encoder) NAPI_THROW(env, "copyTextureToTexture: invalid encoder");
     WGPUTexelCopyTextureInfo src;
     WGPUTexelCopyTextureInfo dst;
@@ -190,8 +190,9 @@ napi_value native_direct_compute_pass_set_pipeline(napi_env env, napi_callback_i
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 1) NAPI_THROW(env, "setPipeline requires a pipeline");
-    WGPUComputePassEncoder pass = nd_unwrap_handle(env, this_arg);
-    WGPUComputePipeline pipeline = nd_unwrap_handle(env, argv[0]);
+    WGPUComputePassEncoder pass = nd_unwrap_handle(env, this_arg, DOE_HANDLE_COMPUTE_PASS);
+    WGPUComputePipeline pipeline = nd_unwrap_handle(env, argv[0], DOE_HANDLE_COMPUTE_PIPELINE);
+    if (!pass || !pipeline) NAPI_THROW(env, "setPipeline requires a compute pass and pipeline");
     pfn_wgpuComputePassEncoderSetPipeline(pass, pipeline);
     return NULL;
 }
@@ -202,7 +203,8 @@ napi_value native_direct_compute_pass_dispatch_workgroups(napi_env env, napi_cal
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 1) NAPI_THROW(env, "dispatchWorkgroups requires x");
-    WGPUComputePassEncoder pass = nd_unwrap_handle(env, this_arg);
+    WGPUComputePassEncoder pass = nd_unwrap_handle(env, this_arg, DOE_HANDLE_COMPUTE_PASS);
+    if (!pass) NAPI_THROW(env, "Invalid compute pass");
     uint32_t x = 1, y = 1, z = 1;
     napi_get_value_uint32(env, argv[0], &x);
     if (argc >= 2 && argv[1]) napi_get_value_uint32(env, argv[1], &y);
@@ -217,8 +219,9 @@ napi_value native_direct_compute_pass_dispatch_workgroups_indirect(napi_env env,
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 1) NAPI_THROW(env, "dispatchWorkgroupsIndirect requires a buffer");
-    WGPUComputePassEncoder pass = nd_unwrap_handle(env, this_arg);
+    WGPUComputePassEncoder pass = nd_unwrap_handle(env, this_arg, DOE_HANDLE_COMPUTE_PASS);
     WGPUBuffer buffer = nd_unwrap_buffer(env, argv[0]);
+    if (!pass || !buffer) NAPI_THROW(env, "dispatchWorkgroupsIndirect requires a compute pass and buffer");
     int64_t offset = 0;
     if (argc >= 2 && argv[1]) napi_get_value_int64(env, argv[1], &offset);
     if (pfn_doeNativeComputePassDispatchIndirect) {
@@ -232,6 +235,7 @@ napi_value native_direct_compute_pass_dispatch_workgroups_indirect(napi_env env,
 static napi_value nd_call_set_immediates(
     napi_env env,
     napi_callback_info info,
+    uint32_t handle_kind,
     const char* invalid_msg,
     const char* unavail_msg,
     void (*doe_fn)(void*, uint32_t, const uint8_t*, size_t),
@@ -247,7 +251,7 @@ static napi_value nd_call_set_immediates(
     void* data_ptr = NULL;
     size_t data_len = 0;
     extract_buffer_data(env, argv[1], &data_ptr, &data_len);
-    void* pass = nd_unwrap_handle(env, this_arg);
+    void* pass = nd_unwrap_handle(env, this_arg, handle_kind);
     if (!pass) NAPI_THROW(env, invalid_msg);
     if (doe_fn) doe_fn(pass, index, (const uint8_t*)data_ptr, data_len);
     else if (wgpu_fn) wgpu_fn(pass, index, data_ptr, data_len);
@@ -258,6 +262,7 @@ static napi_value nd_call_set_immediates(
 static napi_value nd_call_debug_label(
     napi_env env,
     napi_callback_info info,
+    uint32_t handle_kind,
     const char* missing_arg_msg,
     const char* invalid_msg,
     const char* unavail_msg,
@@ -270,7 +275,7 @@ static napi_value nd_call_debug_label(
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 1) NAPI_THROW(env, missing_arg_msg);
     if (!doe_fn && !wgpu_fn) NAPI_THROW(env, unavail_msg);
-    void* pass = nd_unwrap_handle(env, this_arg);
+    void* pass = nd_unwrap_handle(env, this_arg, handle_kind);
     if (!pass) NAPI_THROW(env, invalid_msg);
     size_t label_len = 0;
     char* label = dup_string_value(env, argv[0], &label_len);
@@ -284,6 +289,7 @@ static napi_value nd_call_debug_label(
 static napi_value nd_call_debug_pop(
     napi_env env,
     napi_callback_info info,
+    uint32_t handle_kind,
     const char* invalid_msg,
     const char* unavail_msg,
     void (*doe_fn)(void*),
@@ -293,7 +299,7 @@ static napi_value nd_call_debug_pop(
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, NULL, &this_arg, NULL);
     if (!doe_fn && !wgpu_fn) NAPI_THROW(env, unavail_msg);
-    void* pass = nd_unwrap_handle(env, this_arg);
+    void* pass = nd_unwrap_handle(env, this_arg, handle_kind);
     if (!pass) NAPI_THROW(env, invalid_msg);
     if (doe_fn) doe_fn(pass);
     else wgpu_fn(pass);
@@ -303,25 +309,25 @@ static napi_value nd_call_debug_pop(
 /* GPUBindingCommandsMixin#setImmediates — registered on compute pass encoders */
 napi_value native_direct_compute_pass_set_immediates(napi_env env, napi_callback_info info) {
     return nd_call_set_immediates(
-        env, info, "Invalid compute pass", "computePassSetImmediates is not available in the loaded library",
+        env, info, DOE_HANDLE_COMPUTE_PASS, "Invalid compute pass", "computePassSetImmediates is not available in the loaded library",
         pfn_doeNativeComputePassSetImmediates, pfn_wgpuComputePassEncoderSetImmediates);
 }
 
 napi_value native_direct_compute_pass_push_debug_group(napi_env env, napi_callback_info info) {
     return nd_call_debug_label(
-        env, info, "pushDebugGroup requires groupLabel", "Invalid compute pass", "computePassPushDebugGroup not available",
+        env, info, DOE_HANDLE_COMPUTE_PASS, "pushDebugGroup requires groupLabel", "Invalid compute pass", "computePassPushDebugGroup not available",
         NULL, pfn_wgpuComputePassEncoderPushDebugGroup);
 }
 
 napi_value native_direct_compute_pass_pop_debug_group(napi_env env, napi_callback_info info) {
     return nd_call_debug_pop(
-        env, info, "Invalid compute pass", "computePassPopDebugGroup not available",
+        env, info, DOE_HANDLE_COMPUTE_PASS, "Invalid compute pass", "computePassPopDebugGroup not available",
         NULL, pfn_wgpuComputePassEncoderPopDebugGroup);
 }
 
 napi_value native_direct_compute_pass_insert_debug_marker(napi_env env, napi_callback_info info) {
     return nd_call_debug_label(
-        env, info, "insertDebugMarker requires markerLabel", "Invalid compute pass", "computePassInsertDebugMarker not available",
+        env, info, DOE_HANDLE_COMPUTE_PASS, "insertDebugMarker requires markerLabel", "Invalid compute pass", "computePassInsertDebugMarker not available",
         NULL, pfn_wgpuComputePassEncoderInsertDebugMarker);
 }
 
@@ -329,8 +335,9 @@ napi_value native_direct_compute_pass_end(napi_env env, napi_callback_info info)
     size_t argc = 0;
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, NULL, &this_arg, NULL);
-    NativeDirectHandleCache* pass_cache = native_direct_get_handle_cache(env, this_arg);
+    NativeDirectHandleCache* pass_cache = native_direct_get_typed_handle_cache(env, this_arg, DOE_HANDLE_COMPUTE_PASS);
     WGPUComputePassEncoder pass = pass_cache ? (WGPUComputePassEncoder)pass_cache->native : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_COMPUTE_PASS);
+    if (!pass) NAPI_THROW(env, "Invalid compute pass");
     pfn_wgpuComputePassEncoderEnd(pass);
     pfn_wgpuComputePassEncoderRelease(pass);
     native_direct_set_external_prop(env, this_arg, DOE_DIRECT_NATIVE, NULL);
@@ -341,14 +348,14 @@ napi_value native_direct_compute_pass_end(napi_env env, napi_callback_info info)
 /* GPURenderPassEncoder#setImmediates */
 napi_value native_direct_render_pass_set_immediates(napi_env env, napi_callback_info info) {
     return nd_call_set_immediates(
-        env, info, "Invalid render pass", "renderPassSetImmediates is not available in the loaded library",
+        env, info, DOE_HANDLE_RENDER_PASS, "Invalid render pass", "renderPassSetImmediates is not available in the loaded library",
         pfn_doeNativeRenderPassSetImmediates, pfn_wgpuRenderPassEncoderSetImmediates);
 }
 
 /* GPURenderBundleEncoder#setImmediates */
 napi_value native_direct_render_bundle_encoder_set_immediates(napi_env env, napi_callback_info info) {
     return nd_call_set_immediates(
-        env, info, "Invalid render bundle encoder", "renderBundleEncoderSetImmediates is not available in the loaded library",
+        env, info, DOE_HANDLE_RENDER_BUNDLE_ENCODER, "Invalid render bundle encoder", "renderBundleEncoderSetImmediates is not available in the loaded library",
         pfn_doeNativeRenderBundleEncoderSetImmediates, pfn_wgpuRenderBundleEncoderSetImmediates);
 }
 
@@ -366,7 +373,7 @@ napi_value native_direct_render_pass_set_viewport(napi_env env, napi_callback_in
     napi_get_value_double(env, argv[3], &height);
     napi_get_value_double(env, argv[4], &min_depth);
     napi_get_value_double(env, argv[5], &max_depth);
-    void* pass = nd_unwrap_handle(env, this_arg);
+    void* pass = nd_unwrap_handle(env, this_arg, DOE_HANDLE_RENDER_PASS);
     if (!pass) NAPI_THROW(env, "Invalid render pass");
     if (pfn_doeNativeRenderPassSetViewport) pfn_doeNativeRenderPassSetViewport(pass, x, y, width, height, min_depth, max_depth);
     else if (pfn_wgpuRenderPassEncoderSetViewport) pfn_wgpuRenderPassEncoderSetViewport(pass, (float)x, (float)y, (float)width, (float)height,
@@ -387,7 +394,7 @@ napi_value native_direct_render_pass_set_scissor_rect(napi_env env, napi_callbac
     napi_get_value_uint32(env, argv[1], &y);
     napi_get_value_uint32(env, argv[2], &width);
     napi_get_value_uint32(env, argv[3], &height);
-    void* pass = nd_unwrap_handle(env, this_arg);
+    void* pass = nd_unwrap_handle(env, this_arg, DOE_HANDLE_RENDER_PASS);
     if (!pass) NAPI_THROW(env, "Invalid render pass");
     if (pfn_doeNativeRenderPassSetScissorRect) pfn_doeNativeRenderPassSetScissorRect(pass, x, y, width, height);
     else if (pfn_wgpuRenderPassEncoderSetScissorRect) pfn_wgpuRenderPassEncoderSetScissorRect(pass, x, y, width, height);
@@ -421,7 +428,7 @@ napi_value native_direct_render_pass_set_blend_constant(napi_env env, napi_callb
             if (napi_get_named_property(env, argv[0], "a", &tmp) == napi_ok) napi_get_value_double(env, tmp, &a);
         }
     }
-    void* pass = nd_unwrap_handle(env, this_arg);
+    void* pass = nd_unwrap_handle(env, this_arg, DOE_HANDLE_RENDER_PASS);
     if (!pass) NAPI_THROW(env, "Invalid render pass");
     const WGPUColor color = {r, g, b, a};
     if (pfn_doeNativeRenderPassSetBlendConstant) pfn_doeNativeRenderPassSetBlendConstant(pass, r, g, b, a);
@@ -439,7 +446,7 @@ napi_value native_direct_render_pass_set_stencil_reference(napi_env env, napi_ca
     if (argc < 1) NAPI_THROW(env, "setStencilReference requires reference");
     uint32_t reference = 0;
     napi_get_value_uint32(env, argv[0], &reference);
-    void* pass = nd_unwrap_handle(env, this_arg);
+    void* pass = nd_unwrap_handle(env, this_arg, DOE_HANDLE_RENDER_PASS);
     if (!pass) NAPI_THROW(env, "Invalid render pass");
     if (pfn_doeNativeRenderPassSetStencilReference) pfn_doeNativeRenderPassSetStencilReference(pass, reference);
     else if (pfn_wgpuRenderPassEncoderSetStencilReference) pfn_wgpuRenderPassEncoderSetStencilReference(pass, reference);
@@ -450,7 +457,7 @@ napi_value native_direct_render_pass_set_stencil_reference(napi_env env, napi_ca
 /* GPURenderPassEncoder#pushDebugGroup(groupLabel) */
 napi_value native_direct_render_pass_push_debug_group(napi_env env, napi_callback_info info) {
     return nd_call_debug_label(
-        env, info, "pushDebugGroup requires groupLabel", "Invalid render pass",
+        env, info, DOE_HANDLE_RENDER_PASS, "pushDebugGroup requires groupLabel", "Invalid render pass",
         "renderPassPushDebugGroup is not available in the loaded library",
         pfn_doeNativeRenderPassPushDebugGroup, pfn_wgpuRenderPassEncoderPushDebugGroup);
 }
@@ -458,7 +465,7 @@ napi_value native_direct_render_pass_push_debug_group(napi_env env, napi_callbac
 /* GPURenderPassEncoder#popDebugGroup() */
 napi_value native_direct_render_pass_pop_debug_group(napi_env env, napi_callback_info info) {
     return nd_call_debug_pop(
-        env, info, "Invalid render pass",
+        env, info, DOE_HANDLE_RENDER_PASS, "Invalid render pass",
         "renderPassPopDebugGroup is not available in the loaded library",
         pfn_doeNativeRenderPassPopDebugGroup, pfn_wgpuRenderPassEncoderPopDebugGroup);
 }
@@ -466,7 +473,7 @@ napi_value native_direct_render_pass_pop_debug_group(napi_env env, napi_callback
 /* GPURenderPassEncoder#insertDebugMarker(markerLabel) */
 napi_value native_direct_render_pass_insert_debug_marker(napi_env env, napi_callback_info info) {
     return nd_call_debug_label(
-        env, info, "insertDebugMarker requires markerLabel", "Invalid render pass",
+        env, info, DOE_HANDLE_RENDER_PASS, "insertDebugMarker requires markerLabel", "Invalid render pass",
         "renderPassInsertDebugMarker is not available in the loaded library",
         pfn_doeNativeRenderPassInsertDebugMarker, pfn_wgpuRenderPassEncoderInsertDebugMarker);
 }
@@ -485,7 +492,7 @@ static napi_value nd_call_indirect_draw(
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
     if (argc < 1) NAPI_THROW(env, missing_msg);
     if (!fn) NAPI_THROW(env, unavail_msg);
-    WGPURenderPassEncoder pass = nd_unwrap_handle(env, this_arg);
+    WGPURenderPassEncoder pass = nd_unwrap_handle(env, this_arg, DOE_HANDLE_RENDER_PASS);
     WGPUBuffer buffer = nd_unwrap_buffer(env, argv[0]);
     if (!pass || !buffer) NAPI_THROW(env, invalid_msg);
     int64_t offset = 0;

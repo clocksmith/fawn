@@ -41,6 +41,21 @@ try {
   }
   assert.throws(() => ndDevice.queue.submit([ndBuf]),
     /requires an unsubmitted command buffer/, 'nativeDirect queue.submit accepted buffer');
+
+  // Mismatched `this` receiver on native-direct encoder/pass/device methods must be rejected.
+  const enc3 = ndDevice.createCommandEncoder();
+  const pass3 = enc3.beginComputePass();
+  assert.throws(() => enc3.copyBufferToBuffer.call(ndShader, ndBuf, 0, ndRead, 0, payload.byteLength),
+    /copyBufferToBuffer requires encoder and buffers/, 'nativeDirect copyBufferToBuffer accepted shader as this');
+  assert.throws(() => enc3.finish.call(ndShader),
+    /Invalid encoder/, 'nativeDirect encoder.finish accepted shader as this');
+  assert.throws(() => pass3.end.call(ndShader),
+    /Invalid compute pass/, 'nativeDirect computePass.end accepted shader as this');
+  assert.throws(() => ndDevice.createCommandEncoder.call(ndAdapter),
+    /Invalid device/, 'nativeDirect device.createCommandEncoder accepted adapter as this');
+  ndDevice.destroy.call(ndAdapter);
+  pass3.end();
+  ndDevice.queue.submit([enc3.finish()]);
 } finally {
   ndBuf.destroy();
   ndRead.destroy();
@@ -66,6 +81,10 @@ try {
     /queueWriteBuffer requires queue and buffer/, 'addon queueWriteBuffer accepted buffer as queue');
   assert.throws(() => addon.commandEncoderCopyBufferToBuffer(fsDevice.queue._native, rawBuf, 0, rawBuf, 0, payload.byteLength),
     /commandEncoderCopyBufferToBuffer requires encoder and buffers/, 'addon copyBufferToBuffer accepted queue as encoder');
+  assert.throws(() => addon.queueSubmit(fsDevice.queue._native, [rawBuf]),
+    /queueSubmit requires valid command buffers/, 'addon queueSubmit accepted buffer as command buffer');
+  assert.throws(() => addon.queueSubmit(fsDevice.queue._native, [rawBuf, rawBuf]),
+    /queueSubmit requires valid command buffers/, 'addon queueSubmit accepted buffers as command buffers');
 
   // Trigger a queue-wait timeout in bufferMapReadCopyUnmap by pumping an unrelated instance, then drain
   // the real instance so the late callback delivers after the timed-out C call frame has returned.
