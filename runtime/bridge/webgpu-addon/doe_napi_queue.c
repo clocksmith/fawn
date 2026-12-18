@@ -878,6 +878,7 @@ napi_value doe_queue_submit(napi_env env, napi_callback_info info) {
         napi_value elem;
         napi_get_element(env, _args[1], 0, &elem);
         WGPUCommandBuffer cmd = unwrap_typed_ptr(env, elem, DOE_HANDLE_COMMAND_BUFFER);
+        if (!cmd) NAPI_THROW(env, "queueSubmit requires valid command buffers");
         const uint64_t command_replay_ns = wants_submit_breakdown ? monotonic_now_ns() - command_replay_started_ns : 0;
         const uint64_t queue_submit_started_ns = wants_submit_breakdown ? monotonic_now_ns() : 0;
         pfn_wgpuQueueSubmit(queue, 1, &cmd);
@@ -889,6 +890,7 @@ napi_value doe_queue_submit(napi_env env, napi_callback_info info) {
         napi_value elem;
         napi_get_element(env, _args[1], i, &elem);
         cmds[i] = unwrap_typed_ptr(env, elem, DOE_HANDLE_COMMAND_BUFFER);
+        if (!cmds[i]) { free(cmds); NAPI_THROW(env, "queueSubmit requires valid command buffers"); }
     }
     const uint64_t command_replay_ns = wants_submit_breakdown ? monotonic_now_ns() - command_replay_started_ns : 0;
     const uint64_t queue_submit_started_ns = wants_submit_breakdown ? monotonic_now_ns() : 0;
@@ -1220,10 +1222,11 @@ static bool init_dispatch_batch_scratch(DispatchBatchScratch* s, size_t count, b
     return true;
 }
 
-static void unpack_dispatch_command_into_scratch(
+static bool unpack_dispatch_command_into_scratch(
     napi_env env, napi_value cmd, size_t index, DispatchBatchScratch* s
 ) {
     s->pipelines[index] = get_command_ptr_prop(env, cmd, "p", DOE_HANDLE_COMPUTE_PIPELINE);
+    if (!s->pipelines[index]) return false;
     void* bg_ptrs[BATCH_MAX_BIND_GROUPS] = {NULL};
     const uint32_t bg_count = read_command_bind_groups(env, cmd, bg_ptrs, BATCH_MAX_BIND_GROUPS);
     s->bg_counts[index] = bg_count;
@@ -1235,6 +1238,7 @@ static void unpack_dispatch_command_into_scratch(
         s->dispatch_dims[(index * 3) + 1] = get_uint32_prop(env, cmd, "y");
         s->dispatch_dims[(index * 3) + 2] = get_uint32_prop(env, cmd, "z");
     }
+    return true;
 }
 
 napi_value doe_prewarm_prepared_dispatches(napi_env env, napi_callback_info info) {
@@ -1267,7 +1271,7 @@ napi_value doe_prewarm_prepared_dispatches(napi_env env, napi_callback_info info
         napi_value cmd;
         napi_get_element(env, commands, i, &cmd);
         if (get_command_type(env, cmd) != 0) continue;
-        unpack_dispatch_command_into_scratch(env, cmd, i, &batch);
+        if (!unpack_dispatch_command_into_scratch(env, cmd, i, &batch)) { free_dispatch_batch_scratch(&batch); NAPI_THROW(env, "prewarmPreparedDispatches requires a valid compute pipeline"); }
     }
 
     const uint32_t prepared = pfn_doeNativeComputePrewarmDispatchBindings(
@@ -1303,6 +1307,7 @@ napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info) {
         if (cmd_count == 2) { napi_get_element(env, commands, 1, &cmd1); t1 = get_command_type(env, cmd1); }
         if (t0 == 0 && (cmd_count == 1 || t1 == 1)) {
             void* pipeline = get_command_ptr_prop(env, cmd0, "p", DOE_HANDLE_COMPUTE_PIPELINE);
+            if (!pipeline) NAPI_THROW(env, "submitBatched requires a valid compute pipeline");
             void* bg_ptrs[BATCH_MAX_BIND_GROUPS] = {NULL};
             uint32_t bg_count = read_command_bind_groups(env, cmd0, bg_ptrs, BATCH_MAX_BIND_GROUPS);
             uint32_t dx = get_uint32_prop(env, cmd0, "x");
@@ -1313,6 +1318,7 @@ napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info) {
             if (cmd_count == 2) {
                 copy_src = get_command_ptr_prop(env, cmd1, "s", DOE_HANDLE_BUFFER);
                 copy_dst = get_command_ptr_prop(env, cmd1, "d", DOE_HANDLE_BUFFER);
+                if (!copy_src || !copy_dst) NAPI_THROW(env, "submitBatched copy requires valid source and destination buffers");
                 copy_src_off = (uint64_t)get_int64_prop(env, cmd1, "so");
                 copy_dst_off = (uint64_t)get_int64_prop(env, cmd1, "do");
                 copy_size = (uint64_t)get_int64_prop(env, cmd1, "sz");
@@ -1348,13 +1354,14 @@ napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info) {
                 napi_value cmd;
                 napi_get_element(env, commands, i, &cmd);
                 if (get_command_type(env, cmd) != 0) { dispatch_then_copy = false; break; }
-                unpack_dispatch_command_into_scratch(env, cmd, i, &batch);
+                if (!unpack_dispatch_command_into_scratch(env, cmd, i, &batch)) { free_dispatch_batch_scratch(&batch); NAPI_THROW(env, "submitBatched requires a valid compute pipeline"); }
             }
             if (!dispatch_then_copy) {
                 free_dispatch_batch_scratch(&batch);
             } else {
                 void* copy_src = get_command_ptr_prop(env, copy_cmd, "s", DOE_HANDLE_BUFFER);
                 void* copy_dst = get_command_ptr_prop(env, copy_cmd, "d", DOE_HANDLE_BUFFER);
+                if (!copy_src || !copy_dst) { free_dispatch_batch_scratch(&batch); NAPI_THROW(env, "submitBatched copy requires valid source and destination buffers"); }
                 const uint64_t copy_src_off = (uint64_t)get_int64_prop(env, copy_cmd, "so");
                 const uint64_t copy_dst_off = (uint64_t)get_int64_prop(env, copy_cmd, "do");
                 const uint64_t copy_size = (uint64_t)get_int64_prop(env, copy_cmd, "sz");
@@ -1388,7 +1395,7 @@ napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info) {
             if (!init_dispatch_batch_scratch(&batch, 1, true))
                 NAPI_THROW(env, "submitBatched: out of memory while packing dispatch batch");
             const uint64_t command_replay_started_ns = wants_submit_breakdown ? monotonic_now_ns() : 0;
-            unpack_dispatch_command_into_scratch(env, cmd0, 0, &batch);
+            if (!unpack_dispatch_command_into_scratch(env, cmd0, 0, &batch)) { free_dispatch_batch_scratch(&batch); NAPI_THROW(env, "submitBatched requires a valid compute pipeline"); }
             const uint64_t command_replay_ns = wants_submit_breakdown ? monotonic_now_ns() - command_replay_started_ns : 0;
             const uint64_t queue_submit_started_ns = wants_submit_breakdown ? monotonic_now_ns() : 0;
             uint64_t breakdown[DOE_DISPATCH_FLUSH_BREAKDOWN_FIELD_COUNT] = {0};
@@ -1437,6 +1444,11 @@ napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info) {
                 memset(current_bind_groups, 0, sizeof(current_bind_groups));
             }
             void* pipeline = get_command_ptr_prop(env, cmd, "p", DOE_HANDLE_COMPUTE_PIPELINE);
+            if (!pipeline) {
+                if (pass) { pfn_wgpuComputePassEncoderEnd(pass); pfn_wgpuComputePassEncoderRelease(pass); }
+                pfn_wgpuCommandEncoderRelease(encoder);
+                NAPI_THROW(env, "submitBatched requires a valid compute pipeline");
+            }
             if (pipeline != current_pipeline) {
                 pfn_wgpuComputePassEncoderSetPipeline(pass, pipeline);
                 current_pipeline = pipeline;
@@ -1461,11 +1473,12 @@ napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info) {
                 current_pipeline = NULL;
                 memset(current_bind_groups, 0, sizeof(current_bind_groups));
             }
+            void* copy_src = get_command_ptr_prop(env, cmd, "s", DOE_HANDLE_BUFFER);
+            void* copy_dst = get_command_ptr_prop(env, cmd, "d", DOE_HANDLE_BUFFER);
+            if (!copy_src || !copy_dst) { pfn_wgpuCommandEncoderRelease(encoder); NAPI_THROW(env, "submitBatched copy requires valid source and destination buffers"); }
             pfn_wgpuCommandEncoderCopyBufferToBuffer(
-                encoder,
-                get_command_ptr_prop(env, cmd, "s", DOE_HANDLE_BUFFER), (uint64_t)get_int64_prop(env, cmd, "so"),
-                get_command_ptr_prop(env, cmd, "d", DOE_HANDLE_BUFFER), (uint64_t)get_int64_prop(env, cmd, "do"),
-                (uint64_t)get_int64_prop(env, cmd, "sz"));
+                encoder, copy_src, (uint64_t)get_int64_prop(env, cmd, "so"),
+                copy_dst, (uint64_t)get_int64_prop(env, cmd, "do"), (uint64_t)get_int64_prop(env, cmd, "sz"));
         }
     }
     if (pass) {

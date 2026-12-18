@@ -297,7 +297,7 @@ napi_value native_direct_device_create_command_encoder(napi_env env, napi_callba
     napi_value argv[1];
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, argv, &this_arg, NULL);
-    NativeDirectHandleCache* device_cache = native_direct_get_handle_cache(env, this_arg);
+    NativeDirectHandleCache* device_cache = native_direct_get_typed_handle_cache(env, this_arg, DOE_HANDLE_DEVICE);
     WGPUDevice device = device_cache ? (WGPUDevice)device_cache->native : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
@@ -317,7 +317,7 @@ napi_value native_direct_device_destroy(napi_env env, napi_callback_info info) {
     size_t argc = 0;
     napi_value this_arg;
     napi_get_cb_info(env, info, &argc, NULL, &this_arg, NULL);
-    NativeDirectHandleCache* device_cache = native_direct_get_handle_cache(env, this_arg);
+    NativeDirectHandleCache* device_cache = native_direct_get_typed_handle_cache(env, this_arg, DOE_HANDLE_DEVICE);
     WGPUDevice device = device_cache ? (WGPUDevice)device_cache->native : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_DEVICE);
     if (device) {
         doe_detach_and_release_device(env, device);

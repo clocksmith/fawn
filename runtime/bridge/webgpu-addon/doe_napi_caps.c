@@ -179,8 +179,9 @@ napi_value doe_get_preferred_canvas_format(napi_env env, napi_callback_info info
         napi_create_string_utf8(env, "bgra8unorm", NAPI_AUTO_LENGTH, &result);
         return result;
     }
-    NativeDirectHandleCache* cache = native_direct_get_handle_cache(env, this_arg);
+    NativeDirectHandleCache* cache = native_direct_get_typed_handle_cache(env, this_arg, DOE_HANDLE_ADAPTER);
     void* adapter = cache ? cache->native : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_ADAPTER);
+    if (!adapter) NAPI_THROW(env, "Invalid adapter");
     uint32_t fmt = pfn_doeNativeAdapterGetPreferredCanvasFormat(adapter);
     const char* name = texture_format_u32_to_string(fmt);
     if (name) {
