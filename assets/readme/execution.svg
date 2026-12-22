@@ -1,128 +1,97 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" role="img" aria-labelledby="title desc">
-<title id="title">Doe compiles a program and binds its data for GPU execution</title>
-<desc id="desc">WGSL enters the program lane and buffers enter the data lane. Doe compiles the program and binds resources for its selected backend. The external platform driver and GPU execute the submitted work and produce particle positions.</desc>
-<style>text{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.mono{font-family:"SFMono-Regular",Consolas,monospace}</style>
-<defs>
-<marker id="red" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#ff1f3d" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
-<marker id="purple" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#8b5cf6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
-<marker id="blue" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#2f6bff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
-<marker id="gray" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#747780" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
-<marker id="ink" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L7 4 L1 7" fill="none" stroke="#08090c" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></marker>
-</defs>
-<rect x="1" y="1" width="1198" height="498" rx="18" fill="#ffffff" stroke="#dedfe5" />
-<text x="48" y="51" font-size="21" fill="#08090c" font-weight="650" letter-spacing="-.6">doe</text>
-<text x="1152" y="51" font-size="12" fill="#747780" font-weight="500" text-anchor="end" letter-spacing="2">PROGRAM / EXECUTION</text>
-<path d="M48 74 H1152" fill="none" stroke="#dedfe5" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<text x="62" y="120" font-size="23" fill="#08090c" font-weight="600" >WGSL</text>
-<rect x="60" y="138" width="196" height="92" rx="10" fill="#fafafa" stroke="#dedfe5" />
-<text x="78" y="164" font-size="15" fill="#8b5cf6" font-weight="500" class="mono">@compute</text>
-<text x="78" y="187" font-size="15" fill="#08090c" font-weight="400" class="mono">fn main() {</text>
-<text x="90" y="210" font-size="15" fill="#ff1f3d" font-weight="500" class="mono">p[i] += v[i];</text>
-<text x="62" y="297" font-size="23" fill="#08090c" font-weight="600" >Data</text>
-<rect x="60" y="315" width="196" height="67" rx="10" fill="#ffffff" stroke="#dedfe5" />
-<rect x="77" y="330" width="17" height="13" rx="3" fill="#2f6bff" stroke="#2f6bff" />
-<rect x="100" y="330" width="17" height="13" rx="3" fill="#2f6bff" stroke="#2f6bff" />
-<rect x="123" y="330" width="17" height="13" rx="3" fill="#2f6bff" stroke="#2f6bff" />
-<rect x="146" y="330" width="17" height="13" rx="3" fill="#2f6bff" stroke="#2f6bff" />
-<rect x="169" y="330" width="17" height="13" rx="3" fill="#2f6bff" stroke="#2f6bff" />
-<rect x="192" y="330" width="17" height="13" rx="3" fill="#2f6bff" stroke="#2f6bff" />
-<rect x="215" y="330" width="17" height="13" rx="3" fill="#2f6bff" stroke="#2f6bff" />
-<rect x="77" y="351" width="17" height="13" rx="3" fill="#e8efff" stroke="#c8d8ff" />
-<rect x="100" y="351" width="17" height="13" rx="3" fill="#e8efff" stroke="#c8d8ff" />
-<rect x="123" y="351" width="17" height="13" rx="3" fill="#e8efff" stroke="#c8d8ff" />
-<rect x="146" y="351" width="17" height="13" rx="3" fill="#e8efff" stroke="#c8d8ff" />
-<rect x="169" y="351" width="17" height="13" rx="3" fill="#e8efff" stroke="#c8d8ff" />
-<rect x="192" y="351" width="17" height="13" rx="3" fill="#e8efff" stroke="#c8d8ff" />
-<rect x="215" y="351" width="17" height="13" rx="3" fill="#e8efff" stroke="#c8d8ff" />
-<rect x="333" y="127" width="410" height="280" rx="16" fill="#fafafa" stroke="#08090c" stroke-width="1.5"/>
-<text x="358" y="158" font-size="24" fill="#08090c" font-weight="650" >Doe</text>
-<text x="718" y="158" font-size="13" fill="#747780" font-weight="450" text-anchor="end">Selected device + backend</text>
-<path d="M333 175 H743" fill="none" stroke="#dedfe5" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="375" y="193" width="226" height="69" rx="8" fill="#ffffff" stroke="#dedfe5" />
-<rect x="375" y="303" width="226" height="69" rx="8" fill="#ffffff" stroke="#dedfe5" />
-<text x="392" y="215" font-size="11" fill="#747780" font-weight="550" letter-spacing="1.5">COMPILE + PREPARE</text>
-<text x="392" y="326" font-size="11" fill="#747780" font-weight="550" letter-spacing="1.2">BIND DATA + COMMANDS</text>
-<rect x="393" y="231" width="16" height="12" rx="2" fill="#e8e1f6" stroke="none" />
-<path d="M393 348 h16" fill="none" stroke="#08090c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="416" y="231" width="16" height="12" rx="2" fill="#8b5cf6" stroke="none" />
-<path d="M416 348 h16" fill="none" stroke="#2f6bff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="439" y="231" width="16" height="12" rx="2" fill="#e8e1f6" stroke="none" />
-<path d="M439 348 h16" fill="none" stroke="#08090c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="462" y="231" width="16" height="12" rx="2" fill="#e8e1f6" stroke="none" />
-<path d="M462 348 h16" fill="none" stroke="#2f6bff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="485" y="231" width="16" height="12" rx="2" fill="#8b5cf6" stroke="none" />
-<path d="M485 348 h16" fill="none" stroke="#08090c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="508" y="231" width="16" height="12" rx="2" fill="#e8e1f6" stroke="none" />
-<path d="M508 348 h16" fill="none" stroke="#2f6bff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="531" y="231" width="16" height="12" rx="2" fill="#8b5cf6" stroke="none" />
-<path d="M531 348 h16" fill="none" stroke="#08090c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="554" y="231" width="16" height="12" rx="2" fill="#e8e1f6" stroke="none" />
-<path d="M554 348 h16" fill="none" stroke="#2f6bff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M256 184 H302 Q312 184 312 194 V228 H375" fill="none" stroke="#8b5cf6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#purple)"/>
-<path d="M256 348 H302 Q312 348 312 338 V338 H375" fill="none" stroke="#2f6bff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#blue)"/>
-<path d="M601 228 H625 Q642 228 653 246 L678 281" fill="none" stroke="#8b5cf6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M601 338 H625 Q642 338 653 319 L678 281" fill="none" stroke="#2f6bff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-<circle cx="678" cy="281" r="23" fill="#ffe8ed" />
-<circle cx="678" cy="281" r="12" fill="#ff1f3d" />
-<path d="M674 276 L683 281 L674 286" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-<rect x="758" y="232" width="110" height="98" rx="10" fill="#08090c" stroke="#08090c" />
-<rect x="770" y="244" width="86" height="74" rx="5" fill="#08090c" stroke="#424550" />
-<path d="M751 250.0 H758" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M868 250.0 H875" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M751 262.4 H758" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M868 262.4 H875" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M751 274.8 H758" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M868 274.8 H875" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M751 287.2 H758" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M868 287.2 H875" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M751 299.6 H758" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M868 299.6 H875" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M751 312.0 H758" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M868 312.0 H875" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M775.0 225 V232" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M775.0 330 V337" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M794.0 225 V232" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M794.0 330 V337" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M813.0 225 V232" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M813.0 330 V337" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M832.0 225 V232" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M832.0 330 V337" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M851.0 225 V232" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<path d="M851.0 330 V337" fill="none" stroke="#747780" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-<text x="813" y="289" font-size="23" fill="#ffffff" font-weight="650" text-anchor="middle">GPU</text>
-<path d="M702 281 H750" fill="none" stroke="#ff1f3d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#red)"/>
-<path d="M875 281 H987" fill="none" stroke="#ff1f3d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#red)"/>
-<text x="1052" y="211" font-size="23" fill="#08090c" font-weight="600" text-anchor="middle">Result</text>
-<rect x="990" y="231" width="126" height="100" rx="10" fill="#ffffff" stroke="#dedfe5" />
-<path d="M1001 251 L1009 245" fill="none" stroke="#8b5cf6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<circle cx="1009" cy="245" r="2.8" fill="#8b5cf6" />
-<path d="M1032 270 L1040 264" fill="none" stroke="#2f6bff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<circle cx="1040" cy="264" r="2.8" fill="#2f6bff" />
-<path d="M1063 289 L1071 283" fill="none" stroke="#8b5cf6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<circle cx="1071" cy="283" r="2.8" fill="#8b5cf6" />
-<path d="M1094 308 L1102 302" fill="none" stroke="#2f6bff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<circle cx="1102" cy="302" r="2.8" fill="#2f6bff" />
-<path d="M1030 259 L1038 253" fill="none" stroke="#8b5cf6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<circle cx="1038" cy="253" r="2.8" fill="#8b5cf6" />
-<path d="M1061 278 L1069 272" fill="none" stroke="#2f6bff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<circle cx="1069" cy="272" r="2.8" fill="#2f6bff" />
-<path d="M1092 297 L1100 291" fill="none" stroke="#8b5cf6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<circle cx="1100" cy="291" r="2.8" fill="#8b5cf6" />
-<path d="M1028 316 L1036 310" fill="none" stroke="#2f6bff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<circle cx="1036" cy="310" r="2.8" fill="#2f6bff" />
-<path d="M1059 267 L1067 261" fill="none" stroke="#8b5cf6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<circle cx="1067" cy="261" r="2.8" fill="#8b5cf6" />
-<path d="M1090 286 L1098 280" fill="none" stroke="#2f6bff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<circle cx="1098" cy="280" r="2.8" fill="#2f6bff" />
-<path d="M1026 305 L1034 299" fill="none" stroke="#8b5cf6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<circle cx="1034" cy="299" r="2.8" fill="#8b5cf6" />
-<path d="M1057 256 L1065 250" fill="none" stroke="#2f6bff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<circle cx="1065" cy="250" r="2.8" fill="#2f6bff" />
-<path d="M1088 275 L1096 269" fill="none" stroke="#8b5cf6" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<circle cx="1096" cy="269" r="2.8" fill="#8b5cf6" />
-<path d="M1024 294 L1032 288" fill="none" stroke="#2f6bff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" />
-<circle cx="1032" cy="288" r="2.8" fill="#2f6bff" />
-<path d="M725 334 V365 Q725 384 706 384 H631 Q617 384 617 369 V359" fill="none" stroke="#747780" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#gray)"/>
-<text x="673" y="376" font-size="11" fill="#747780" font-weight="450" text-anchor="middle">reuse</text>
-<text x="622" y="455" font-size="15" fill="#747780" font-weight="450" text-anchor="middle" class="mono">Vulkan focus · backend support is qualified separately</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="600" viewBox="0 0 1080 600" role="img" aria-labelledby="title desc">
+  <title id="title">Fawn • From a web page to the GPU</title>
+  <desc id="desc">An optional Gammatron workspace authorizes a browser action. A page uses WebGPU via Blink and Dawn wire. This experimental route selects Doe explicitly. The page can display or check the GPU output. Gammatron can record the observed outcome. Full integrated release qualification is open.</desc>
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif }
+      .label { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; letter-spacing: 1px }
+    </style>
+    <marker id="arrow-ink" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#141518"/></marker>
+    <marker id="arrow-red" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#bb3038"/></marker>
+    <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#184eb5"/></marker>
+    <marker id="arrow-purple" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#6539aa"/></marker>
+    <marker id="arrow-gray" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#474b53"/></marker>
+    <marker id="arrow-white" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#fff"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1080" height="600" rx="0" fill="#fff" stroke="#fff" stroke-width="0"/>
+  <text x="40" y="56" font-size="35" font-weight="740" fill="#141518" text-anchor="start">From a web page to the GPU</text>
+  <text x="1040" y="52" font-size="16" font-weight="700" fill="#bb3038" text-anchor="end" class="label">FAWN / EXPERIMENTAL BROWSER PATH</text>
+  <path d="M40 77H1040" fill="none" stroke="#c9cbd1" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <g id="step-0"><title>Web page · Ordinary WebGPU calls</title>
+  <rect x="40" y="99" width="302" height="105" rx="12" fill="#fff" stroke="#141518" stroke-width="1.8"/>
+  <g transform="translate(59 118) scale(1.125)">
+  <path d="M2 3h20v18H2zM2 9h20M6 6h1m3 0h1M8 13l-2 2 2 2m8-4 2 2-2 2" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="99" y="140" font-size="23" font-weight="700" fill="#141518" text-anchor="start">Web page</text>
+  <text x="59" y="178" font-size="18.8" font-weight="470" fill="#474b53" text-anchor="start">Ordinary WebGPU calls</text>
+  </g>
+  <g id="step-1"><title>Blink · Chromium bindings</title>
+  <rect x="389" y="99" width="302" height="105" rx="12" fill="#fff" stroke="#141518" stroke-width="1.8"/>
+  <g transform="translate(408 118) scale(1.125)">
+  <path d="M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="448" y="140" font-size="23" font-weight="700" fill="#141518" text-anchor="start">Blink</text>
+  <text x="408" y="178" font-size="18.8" font-weight="470" fill="#474b53" text-anchor="start">Chromium bindings</text>
+  </g>
+  <g id="step-2"><title>Dawn wire · Validation and transport</title>
+  <rect x="738" y="99" width="302" height="105" rx="12" fill="#fff" stroke="#141518" stroke-width="1.8"/>
+  <g transform="translate(757 118) scale(1.125)">
+  <path d="M10 8l4-4a5 5 0 0 1 7 7l-4 4M14 16l-4 4a5 5 0 0 1-7-7l4-4M8 16l8-8" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="797" y="140" font-size="23" font-weight="700" fill="#141518" text-anchor="start">Dawn wire</text>
+  <text x="757" y="178" font-size="18.8" font-weight="470" fill="#474b53" text-anchor="start">Validation and transport</text>
+  </g>
+  <g id="step-3"><title>Gammatron · Record the page outcome</title>
+  <rect x="40" y="270" width="302" height="105" rx="12" fill="#fff" stroke="#141518" stroke-width="1.8"/>
+  <g transform="translate(59 289) scale(1.125)">
+  <path d="M1 12Q12-4 23 12 12 28 1 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="99" y="311" font-size="23" font-weight="700" fill="#141518" text-anchor="start">Gammatron</text>
+  <text x="59" y="349" font-size="18.8" font-weight="470" fill="#474b53" text-anchor="start">Record the page outcome</text>
+  </g>
+  <g id="step-5"><title>Doe runtime · Selected native provider</title>
+  <rect x="738" y="270" width="302" height="105" rx="12" fill="#141518" stroke="#141518" stroke-width="1.8"/>
+  <g transform="translate(757 289) scale(1.125)">
+  <path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 8v8l6-4z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="797" y="311" font-size="23" font-weight="700" fill="#fff" text-anchor="start">Doe runtime</text>
+  <text x="757" y="349" font-size="18.8" font-weight="470" fill="#fff" text-anchor="start">Selected native provider</text>
+  </g>
+  <g id="step-6"><title>Page result · Read back or present</title>
+  <rect x="40" y="453" width="302" height="105" rx="12" fill="#fff" stroke="#141518" stroke-width="1.8"/>
+  <g transform="translate(59 472) scale(1.125)">
+  <path d="M20 12a9 9 0 1 1-6-8M8 11l4 4L22 4" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="99" y="494" font-size="23" font-weight="700" fill="#141518" text-anchor="start">Page result</text>
+  <text x="59" y="532" font-size="18.8" font-weight="470" fill="#474b53" text-anchor="start">Read back or present</text>
+  </g>
+  <g id="step-7"><title>Driver and GPU · Execute commands</title>
+  <rect x="389" y="453" width="302" height="105" rx="12" fill="#fff" stroke="#141518" stroke-width="1.8"/>
+  <g transform="translate(408 472) scale(1.125)">
+  <path d="M4 4h16v16H4zM8 8h8v8H8zM8 1v3M12 1v3M16 1v3M8 20v3m4-3v3m4-3v3M1 8h3m-3 4h3m-3 4h3m16-8h3m-3 4h3m-3 4h3" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="448" y="494" font-size="23" font-weight="700" fill="#141518" text-anchor="start">Driver and GPU</text>
+  <text x="408" y="532" font-size="18.8" font-weight="470" fill="#474b53" text-anchor="start">Execute commands</text>
+  </g>
+  <g id="step-8"><title>Native backend · Submit compiled work</title>
+  <rect x="738" y="453" width="302" height="105" rx="12" fill="#fff8f7" stroke="#bb3038" stroke-width="1.8"/>
+  <g transform="translate(757 472) scale(1.125)">
+  <path d="M12 2 1 8l11 6 11-6ZM1 12l11 6 11-6M1 16l11 6 11-6" fill="none" stroke="#bb3038" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="797" y="494" font-size="23" font-weight="700" fill="#bb3038" text-anchor="start">Native backend</text>
+  <text x="757" y="532" font-size="18.8" font-weight="470" fill="#474b53" text-anchor="start">Submit compiled work</text>
+  </g>
+  <text x="540" y="294" font-size="16" font-weight="700" fill="#184eb5" text-anchor="middle" class="label">OPTIONAL WORKSPACE</text>
+  <text x="540" y="331" font-size="21" font-weight="640" fill="#141518" text-anchor="middle">Gammatron also runs</text>
+  <text x="540" y="357" font-size="21" font-weight="640" fill="#141518" text-anchor="middle">on stock Chromium.</text>
+  <text x="214" y="243" font-size="15" font-weight="700" fill="#184eb5" text-anchor="start" class="label">NEXT ACTION</text>
+  <text x="912" y="243" font-size="15" font-weight="700" fill="#bb3038" text-anchor="start" class="label">OPT IN</text>
+  <path d="M343 151.5H386" fill="none" stroke="#141518" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M692 151.5H735" fill="none" stroke="#141518" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M889 205V267" fill="none" stroke="#bb3038" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-red)" stroke-dasharray="7 6"/>
+  <path d="M889 376V450" fill="none" stroke="#141518" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M737 505.5H694" fill="none" stroke="#141518" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M388 505.5H345" fill="none" stroke="#141518" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M191 452V378" fill="none" stroke="#184eb5" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <path d="M191 269V207" fill="none" stroke="#184eb5" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" stroke-dasharray="7 6"/>
 </svg>

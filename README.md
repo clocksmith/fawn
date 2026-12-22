@@ -13,6 +13,11 @@ and compute demos at [canvascontext.com](https://canvascontext.com/).
 and recovery. It runs on stock Chromium by default and can use a selected Fawn
 build. Restoring a live GPU-heavy tab remains an [exploratory goal](GOALS.md#desired-outcomes).
 
+<picture>
+  <source media="(max-width: 640px)" srcset="assets/readme/execution-mobile.svg" />
+  <img src="assets/readme/execution.svg" alt="Experimental Fawn path from a page through Blink and Dawn wire to an explicitly selected Doe runtime and the GPU. Gammatron can record the observed result." />
+</picture>
+
 The canonical repository for Fawn and Doe is
 **[clocksmith/fawn](https://github.com/clocksmith/fawn)**. Doe is a component here,
 not a separate current repository. The checkout is `deco/fawn` on every machine;
@@ -69,8 +74,6 @@ boundaries; they do not complete the integrated browser gate. Follow
 
 ## Doe: WebGPU runtime and WGSL compiler
 
-![Doe brings compiled WGSL and bound resources together through its selected native backend.](assets/readme/execution.svg)
-
 Doe can be used without Fawn. Install its package and run a compute kernel:
 
 ```sh
@@ -87,7 +90,10 @@ and follow its installation, verification, and execution guide.
 
 ### Compiler and runtime ownership
 
-![Red preparation branches converge on command recording inside Doe, then reach an external GPU. Completion returns results and gates safe resource retirement.](assets/readme/technical-architecture.svg)
+<picture>
+  <source media="(max-width: 640px)" srcset="assets/readme/technical-architecture-mobile.svg" />
+  <img src="assets/readme/technical-architecture.svg" alt="A pipeline compiled from WGSL and a set of bound resources meet in a command buffer. GPU completion and released references allow safe retirement." />
+</picture>
 
 The compiler is independently callable and remains part of Doe's complete WebGPU
 implementation. Target code and reflection feed device pipelines; bind groups and

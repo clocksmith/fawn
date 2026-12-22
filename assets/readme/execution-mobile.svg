@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="933" viewBox="0 0 460 933" role="img" aria-labelledby="title desc">
+  <title id="title">Fawn • From a web page to the GPU</title>
+  <desc id="desc">An optional Gammatron workspace authorizes a browser action. A page uses WebGPU via Blink and Dawn wire. This experimental route selects Doe explicitly. The page can display or check the GPU output. Gammatron can record the observed outcome. Full integrated release qualification is open.</desc>
+  <defs>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif }
+      .label { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; letter-spacing: 1px }
+    </style>
+    <marker id="arrow-ink" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#141518"/></marker>
+    <marker id="arrow-red" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#bb3038"/></marker>
+    <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#184eb5"/></marker>
+    <marker id="arrow-purple" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#6539aa"/></marker>
+    <marker id="arrow-gray" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#474b53"/></marker>
+    <marker id="arrow-white" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#fff"/></marker>
+  </defs>
+  <rect x="0" y="0" width="460" height="933" rx="0" fill="#fff" stroke="#fff" stroke-width="0"/>
+  <text x="29" y="36" font-size="15" font-weight="700" fill="#bb3038" text-anchor="start" class="label">FAWN / EXPERIMENTAL BROWSER PATH</text>
+  <text x="28" y="76" font-size="23.5" font-weight="750" fill="#141518" text-anchor="start">From a web page to the GPU</text>
+  <g id="step-0"><title>Web page · Ordinary WebGPU calls</title>
+  <rect x="42" y="106" width="376" height="71" rx="10" fill="#fff" stroke="#141518" stroke-width="1.6"/>
+  <g transform="translate(58 127) scale(1.125)">
+  <path d="M2 3h20v18H2zM2 9h20M6 6h1m3 0h1M8 13l-2 2 2 2m8-4 2 2-2 2" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="100" y="135" font-size="20" font-weight="700" fill="#141518" text-anchor="start">Web page</text>
+  <text x="100" y="160" font-size="17.5" font-weight="470" fill="#474b53" text-anchor="start">Ordinary WebGPU calls</text>
+  </g>
+  <g id="step-1"><title>Blink · Chromium bindings</title>
+  <rect x="42" y="203" width="376" height="71" rx="10" fill="#fff" stroke="#141518" stroke-width="1.6"/>
+  <g transform="translate(58 224) scale(1.125)">
+  <path d="M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="100" y="232" font-size="20" font-weight="700" fill="#141518" text-anchor="start">Blink</text>
+  <text x="100" y="257" font-size="17.5" font-weight="470" fill="#474b53" text-anchor="start">Chromium bindings</text>
+  </g>
+  <g id="step-2"><title>Dawn wire · Validation and transport</title>
+  <rect x="42" y="300" width="376" height="71" rx="10" fill="#fff" stroke="#141518" stroke-width="1.6"/>
+  <g transform="translate(58 321) scale(1.125)">
+  <path d="M10 8l4-4a5 5 0 0 1 7 7l-4 4M14 16l-4 4a5 5 0 0 1-7-7l4-4M8 16l8-8" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="100" y="329" font-size="20" font-weight="700" fill="#141518" text-anchor="start">Dawn wire</text>
+  <text x="100" y="354" font-size="17.5" font-weight="470" fill="#474b53" text-anchor="start">Validation and transport</text>
+  </g>
+  <g id="step-5"><title>Doe runtime · Selected native provider</title>
+  <rect x="42" y="397" width="376" height="71" rx="10" fill="#141518" stroke="#141518" stroke-width="1.6"/>
+  <g transform="translate(58 418) scale(1.125)">
+  <path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 8v8l6-4z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="100" y="426" font-size="20" font-weight="700" fill="#fff" text-anchor="start">Doe runtime</text>
+  <text x="100" y="451" font-size="17.5" font-weight="470" fill="#fff" text-anchor="start">Selected native provider</text>
+  </g>
+  <g id="step-8"><title>Native backend · Submit compiled work</title>
+  <rect x="42" y="494" width="376" height="71" rx="10" fill="#fff8f7" stroke="#bb3038" stroke-width="1.6"/>
+  <g transform="translate(58 515) scale(1.125)">
+  <path d="M12 2 1 8l11 6 11-6ZM1 12l11 6 11-6M1 16l11 6 11-6" fill="none" stroke="#bb3038" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="100" y="523" font-size="20" font-weight="700" fill="#bb3038" text-anchor="start">Native backend</text>
+  <text x="100" y="548" font-size="17.5" font-weight="470" fill="#474b53" text-anchor="start">Submit compiled work</text>
+  </g>
+  <g id="step-7"><title>Driver and GPU · Execute commands</title>
+  <rect x="42" y="591" width="376" height="71" rx="10" fill="#fff" stroke="#141518" stroke-width="1.6"/>
+  <g transform="translate(58 612) scale(1.125)">
+  <path d="M4 4h16v16H4zM8 8h8v8H8zM8 1v3M12 1v3M16 1v3M8 20v3m4-3v3m4-3v3M1 8h3m-3 4h3m-3 4h3m16-8h3m-3 4h3m-3 4h3" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="100" y="620" font-size="20" font-weight="700" fill="#141518" text-anchor="start">Driver and GPU</text>
+  <text x="100" y="645" font-size="17.5" font-weight="470" fill="#474b53" text-anchor="start">Execute commands</text>
+  </g>
+  <g id="step-6"><title>Page result · Read back or present</title>
+  <rect x="42" y="688" width="376" height="71" rx="10" fill="#fff" stroke="#141518" stroke-width="1.6"/>
+  <g transform="translate(58 709) scale(1.125)">
+  <path d="M20 12a9 9 0 1 1-6-8M8 11l4 4L22 4" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="100" y="717" font-size="20" font-weight="700" fill="#141518" text-anchor="start">Page result</text>
+  <text x="100" y="742" font-size="17.5" font-weight="470" fill="#474b53" text-anchor="start">Read back or present</text>
+  </g>
+  <g id="step-3"><title>Gammatron · Observe and record the outcome</title>
+  <rect x="42" y="785" width="376" height="71" rx="10" fill="#fff" stroke="#141518" stroke-width="1.6"/>
+  <g transform="translate(58 806) scale(1.125)">
+  <path d="M1 12Q12-4 23 12 12 28 1 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <text x="100" y="814" font-size="20" font-weight="700" fill="#141518" text-anchor="start">Gammatron</text>
+  <text x="100" y="839" font-size="17.5" font-weight="470" fill="#474b53" text-anchor="start">Observe and record the outcome</text>
+  </g>
+  <text x="230" y="903" font-size="18" font-weight="650" fill="#184eb5" text-anchor="middle">Optional Gammatron workspace</text>
+  <path d="M230 178V200" fill="none" stroke="#141518" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M230 275V297" fill="none" stroke="#141518" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M230 372V394" fill="none" stroke="#bb3038" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-red)" stroke-dasharray="7 6"/>
+  <path d="M230 469V491" fill="none" stroke="#141518" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M230 566V588" fill="none" stroke="#141518" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M230 663V685" fill="none" stroke="#141518" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M230 760V782" fill="none" stroke="#184eb5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <path d="M42 821H31Q24 821 24 814V149Q24 142 31 142H39" fill="none" stroke="#184eb5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" stroke-dasharray="7 6"/>
+</svg>
