@@ -98,7 +98,9 @@ visible while using the microphone or recording.
 
 **Mic** starts live audio without recording. The first visit selects **Unison**, which
 plays the second voice through your headphones or speakers as you talk. Only the second
-voice goes to playback. The microphone requests echo cancellation. Headphones work best.
+voice goes to playback; during steady vowels, live playback leads by the browser's
+reported audio latency and drops back to reactive follow or silence on transitions and
+stops, while recordings and calls keep zero lead. The microphone requests echo cancellation. Headphones work best.
 Tap the speaker to mute or restore playback independently of the recording. **Solo**
 keeps just the original microphone in the recording and sends nothing to the speakers.
 Tapping either voice starts the microphone if needed. **Silent** or turning **Mic** off

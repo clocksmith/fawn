@@ -6,7 +6,15 @@ const within = (promise, message) => Promise.race([promise,
   new Promise((resolve, reject) => setTimeout(() => reject(Error(message)), START_LIMIT_MS))]);
 
 function closeAudio(context) {
-  if (context.state !== 'closed') context.close();
+  if (context.state !== 'closed') context.close().catch(() => {});
+}
+
+// Measure the live audio round-trip latency reported by the running browser and microphone.
+function monitorLeadS(context, source) {
+  const base = Number.isFinite(context.baseLatency) ? context.baseLatency : 0;
+  const output = Number.isFinite(context.outputLatency) ? context.outputLatency : 0;
+  const input = Number.isFinite(source.getSettings?.().latency) ? source.getSettings().latency : 0;
+  return Math.max(0, Math.min(0.08, base + output + input));
 }
 
 // Takes ownership of the context, and closes it on failure or close().
@@ -38,8 +46,13 @@ export async function mixVoice(context, source, url, on, { monitor = false } = {
       level.gain.value = 0;
       node.connect(level, 1).connect(context.destination);
     }
-    const listen = enabled => level?.gain.setTargetAtTime(enabled ? MONITOR_GAIN : 0, context.currentTime, MONITOR_FADE_S);
+    const syncLead = () => { if (monitor) node.port.postMessage({ leadS: monitorLeadS(context, source) }); };
+    const listen = enabled => {
+      if (enabled) syncLead();
+      level?.gain.setTargetAtTime(enabled ? MONITOR_GAIN : 0, context.currentTime, MONITOR_FADE_S);
+    };
     const set = value => node.port.postMessage({ on: value });
+    syncLead();
     set(on);
     return { track: output.stream.getAudioTracks()[0], set, listen, close() {
       node.port.postMessage({ close: true });

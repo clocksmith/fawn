@@ -16,6 +16,7 @@ class FawnVoice extends AudioWorkletProcessor {
     this.companion.reset();
     this.port.onmessage = ({ data }) => {
       if (data.close) this.closed = true;
+      if ('leadS' in data) this.companion?.setLead(data.leadS);
       if ('on' in data) {
         if (data.on && !this.on && this.gain === 0) this.companion?.reset();
         this.on = data.on;
@@ -36,8 +37,8 @@ class FawnVoice extends AudioWorkletProcessor {
       for (let i = 0; i < mic.length; i++) {
         this.gain += max(-step, min(step, target - this.gain));
         const companion = this.companion.sample(mic[i]) * this.gain;
-        // Optional second output for the demo. Returning dry speech would echo the speaker.
-        if (speaker) speaker[i] = companion;
+        // Optional second output for live playback: companion only, with steady-vowel lead when leadS > 0.
+        if (speaker) speaker[i] = this.companion.monitorOut * this.gain;
         if (companion !== 0) for (let c = 0; c < output.length; c++) {
           const channel = output[c];
           const sum = channel[i] + companion;

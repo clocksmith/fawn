@@ -59,9 +59,9 @@ vm.runInNewContext(await readFile(path.join(extension, 'voice-worklet.js'), 'utf
   registerProcessor: (name, each) => { Processor = each; },
 });
 const messages = [];
-function run(mic, { on = true, before = () => {}, monitor } = {}) {
+function run(mic, { on = true, leadS = 0, before = () => {}, monitor } = {}) {
   const voice = new Processor(), out = new Float32Array(mic.length), costs = [];
-  voice.port.onmessage({ data: { on } });
+  voice.port.onmessage({ data: { on, leadS } });
   for (let i = 0; i < mic.length; i += 128) {
     before(voice, i);
     const start = performance.now();
@@ -109,7 +109,62 @@ assert.ok(rms(monitor) > 0.005);
 assert.ok(monitored.out.every((mixed, i) => {
   const sum = sample[i] + monitor[i];
   return Math.abs(mixed - (monitor[i] && Math.abs(sum) > 0.92 ? Math.tanh(sum) : sum)) < 1e-5;
-}), 'the monitor contains only the companion');
+}), 'with leadS=0 the monitor equals the reactive companion');
+// With a live device horizon, only output 1 (monitor) predicts through steady vowels; output 0 (recording/call) stays identical.
+{
+  const leadS = 0.054, leadHops = Math.round(leadS * 200);
+  const ledMonitor = new Float32Array(sample.length);
+  const led = run(sample, { leadS, monitor: ledMonitor });
+  assert.deepEqual(led.out, monitored.out, 'monitor lead never alters output 0 (recording/call mix)');
+  assert.ok(rms(ledMonitor) > 0.005);
+  // Voiced vowel gliding 135 -> 205 -> 135 Hz: prediction must beat reactive hold at t + 54 ms and survive the reversal.
+  const glide = join(quiet(0.2), Float32Array.from({ length: Math.ceil(1.8 * RATE / 128) * 128 }, (() => {
+    let phase = 0;
+    return (_, i) => {
+      const t = i / RATE;
+      const f0 = t < 0.4 ? 135 : t < 1.0 ? 135 + 70 * (t - 0.4) / 0.6 : t < 1.6 ? 205 - 70 * (t - 1.0) / 0.6 : 135;
+      phase += 2 * Math.PI * f0 / RATE;
+      let s = 0;
+      for (let h = 1; h <= 8; h++) s += (h === 2 ? 0.85 : h === 3 ? 0.6 : 1 / (h * 1.15)) * Math.sin(h * phase);
+      return s * 0.056;
+    };
+  })()), quiet(0.4));
+  const holdMon = new Float32Array(glide.length), predMon = new Float32Array(glide.length);
+  run(glide, { leadS: 0, monitor: holdMon });
+  run(glide, { leadS, monitor: predMon });
+  const track = buf => {
+    const fe = new MelFrontend(RATE), hops = [];
+    for (let i = 0; i + 240 <= buf.length; i += 240) {
+      const r = fe.push(buf.subarray(i, i + 240));
+      hops.push(r.voicing >= 0.5 && r.hpRms > 0.005 ? r.pitchHz : 0);
+    }
+    return hops;
+  };
+  const hHops = track(holdMon), pHops = track(predMon);
+  let errHold = 0, errPred = 0, revHold = 0, revPred = 0, n = 0, nRev = 0;
+  for (let k = 130; k + leadHops < 340; k++) {
+    const target = hHops[k + leadHops], ch = hHops[k], cp = pHops[k];
+    if (!target || !ch || !cp) continue;
+    const eh = 1200 * Math.log2(ch / target), ep = 1200 * Math.log2(cp / target);
+    errHold += eh * eh; errPred += ep * ep; n++;
+    if (k >= 230 && k <= 270) { revHold += eh * eh; revPred += ep * ep; nRev++; }
+  }
+  const holdCents = Math.sqrt(errHold / n), predCents = Math.sqrt(errPred / n);
+  const revHoldCents = Math.sqrt(revHold / nRev), revPredCents = Math.sqrt(revPred / nRev);
+  assert.ok(predCents < holdCents * 0.75, `steady-vowel glide prediction beats hold (${predCents.toFixed(1)} vs ${holdCents.toFixed(1)} cents)`);
+  assert.ok(revPredCents <= revHoldCents, `pitch reversal does not overshoot hold (${revPredCents.toFixed(1)} vs ${revHoldCents.toFixed(1)} cents)`);
+  // Cutting to silence mid-vowel while steady-vowel prediction is active must still stop within 15 ms.
+  const cut = Math.round(1.15 * RATE / 128) * 128;
+  const cutWave = join(glide.subarray(0, cut), quiet(0.5)), cutMon = new Float32Array(cutWave.length);
+  let steadyAtCut = 0;
+  run(cutWave, { leadS, monitor: cutMon, before(node, at) { if (at === cut - 128) steadyAtCut = node.companion.steady; } });
+  let last = cut;
+  for (let k = cut; k < cutMon.length; k++) if (Math.abs(cutMon[k]) > 0.002) last = k;
+  const vowelStopMs = (last - cut) / RATE * 1000;
+  assert.ok(steadyAtCut >= 0.8, `prediction active before mid-vowel cut (steady=${steadyAtCut.toFixed(2)})`);
+  assert.ok(vowelStopMs <= 15, `mid-vowel stop stays within 15 ms (${vowelStopMs.toFixed(1)} ms)`);
+  console.log(`ok: steady-vowel monitor prediction (${holdCents.toFixed(1)} -> ${predCents.toFixed(1)} cents on glide, ${revHoldCents.toFixed(1)} -> ${revPredCents.toFixed(1)} on reversal, ${vowelStopMs.toFixed(1)} ms mid-vowel stop)`);
+}
 for (const [i, voice] of spoken.entries()) {
   const mic = join(quiet(0.5), voice, quiet(1));
   assert.deepEqual(run(mic, { on: false }).out, mic, 'off: the microphone is untouched, sample for sample');
