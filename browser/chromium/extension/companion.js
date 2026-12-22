@@ -11,6 +11,7 @@ const COMPANION_POLICY = Object.freeze({
   voiced: 0.5, noiseGrainS: 0.004, openRatio: 3, closeRatio: 1.8, floorLevel: 0.0012, floorRiseS: 4,
 });
 const RING = 8192, MASK = RING - 1, GRAINS = 12;
+const { cos, floor, PI } = Math;
 
 export class LiveCompanion {
   constructor(rate) {
@@ -111,13 +112,14 @@ export class LiveCompanion {
     if (this.fill === this.hop) { this.fill = 0; this.listen(); }
     if (this.now >= this.nextMark) this.schedule();
     let sum = 0;
-    for (const grain of this.grains) {
+    for (let index = 0; index < this.grains.length; index++) {
+      const grain = this.grains[index];
       if (!grain.live) continue;
       const offset = (this.now - grain.out) * grain.tract;
       if (offset >= grain.half) { grain.live = false; continue; }
-      const place = grain.in + offset, whole = Math.floor(place), part = place - whole;
+      const place = grain.in + offset, whole = floor(place), part = place - whole;
       const value = this.ring[whole & MASK] * (1 - part) + this.ring[(whole + 1) & MASK] * part;
-      sum += value * grain.gain * (0.5 + 0.5 * Math.cos(Math.PI * offset / grain.half));
+      sum += value * grain.gain * (0.5 + 0.5 * cos(PI * offset / grain.half));
     }
     this.now++;
     return this.gate.processSample(mic, sum);

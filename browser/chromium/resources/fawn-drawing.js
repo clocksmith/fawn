@@ -1,11 +1,11 @@
-import { mixVoice } from './fawn-voice.js';
+import { createMicrophone } from './fawn-voice.js';
 // Ink lives in the same square world as the particles. Only a settled sketch updates the GPU targets.
 const SETTLE_DELAY_MS = 600;
 const GUIDE_FADE_MS = 1850;
 const STROKE_WIDTH = 9;
 const VOICE_CHOICE = 'fawn-voice';
 
-export function createDrawingMode(view, { apply, schedule, isPaused, onModeChange }) {
+export function createDrawingMode(view, { apply, schedule, isPaused, onModeChange, onRecord }) {
   const element = id => document.getElementById(id);
   const pad = element('sketch'), ink = pad.getContext('2d');
   const move = element('move'), draw = element('draw'), undo = element('undo-sketch'), clear = element('clear-sketch');
@@ -20,7 +20,7 @@ export function createDrawingMode(view, { apply, schedule, isPaused, onModeChang
   const canRecord = Boolean(videoType && view.captureStream);
   const soundType = typeof MediaRecorder === 'undefined' ? '' :
     ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/mp4'].find(type => MediaRecorder.isTypeSupported(type));
-  const canVoice = Boolean(canRecord && soundType && navigator.mediaDevices?.getUserMedia && typeof AudioWorkletNode !== 'undefined');
+  const canVoice = Boolean(navigator.mediaDevices?.getUserMedia && typeof AudioWorkletNode !== 'undefined');
 
   function updateControls() {
     document.body.classList.toggle('drawing', Boolean(saved));
@@ -169,120 +169,159 @@ export function createDrawingMode(view, { apply, schedule, isPaused, onModeChang
     still.disabled = true;
     schedule();
   };
-  // Sound for the recording. The microphone is open only while one is being made.
   const voices = element('voices'), voiceButtons = [...voices.children];
-  let voice = '', starting = null, mix = null;
-  try { voice = localStorage.getItem(VOICE_CHOICE) ?? ''; } catch {}
+  const mic = element('mic'), listen = element('listen');
+  let voice = 'unison', lastVoice = voice, monitoring = true, starting = null, ready = false;
+  const microphone = createMicrophone(() => {
+    status.textContent = recorder ? 'The microphone stopped. Still recording.' : 'The microphone stopped.';
+    showVoice();
+  });
+  try { voice = localStorage.getItem(VOICE_CHOICE) ?? voice; } catch {}
   if (!canVoice || !voiceButtons.some(button => button.dataset.voice === voice)) voice = '';
+  if (voice) lastVoice = voice;
+
   function showVoice() {
+    const active = Boolean(microphone.current());
+    const waiting = Boolean(starting && voice);
+    const taking = Boolean(recorder || starting?.record);
+    const fixed = Boolean(recorder && !active);
+    mic.disabled = !ready || !canVoice || fixed;
+    mic.dataset.state = waiting ? 'starting' : active ? 'on' : 'off';
+    mic.setAttribute('aria-pressed', String(active));
+    mic.title = waiting ? 'Cancel microphone' : active ? 'Turn off microphone' : 'Turn on microphone';
+    listen.disabled = !active || voice !== 'unison';
+    listen.setAttribute('aria-pressed', String(!listen.disabled && monitoring));
+    listen.title = monitoring && !listen.disabled ? 'Mute live playback' : 'Hear Unison live · Headphones recommended';
     voices.style.setProperty('--at', voiceButtons.findIndex(button => button.dataset.voice === voice));
     for (const button of voiceButtons) {
-      const id = button.dataset.voice, busy = recorder || starting;
+      const id = button.dataset.voice;
       button.setAttribute('aria-pressed', String(id === voice));
-      // Solo and Unison change places mid-recording; a recording keeps or lacks its sound track throughout.
-      button.disabled = !canRecord || (id && !canVoice) || Boolean(busy && (!mix || !id));
+      button.disabled = !ready || !canVoice || waiting || fixed;
     }
+    video.disabled = !ready || !canRecord || Boolean(starting && !starting.record);
+    video.textContent = recorder ? 'Stop and save' : taking ? 'Cancel' : 'Record';
+    video.toggleAttribute('data-recording', taking);
+    document.body.classList.toggle('using-audio', active || waiting || taking);
   }
-  for (const button of voiceButtons) button.onclick = () => {
-    voice = button.dataset.voice;
-    try { localStorage.setItem(VOICE_CHOICE, voice); } catch {}
+  function routeVoice() {
+    const mix = microphone.current();
     mix?.set(voice === 'unison');
+    mix?.listen(voice === 'unison' && monitoring);
     showVoice();
-  };
+  }
+  function selectVoice(id) {
+    voice = id;
+    if (voice) lastVoice = voice;
+    try { localStorage.setItem(VOICE_CHOICE, voice); } catch {}
+    if (!voice) {
+      starting = null;
+      microphone.close();
+      status.textContent = recorder ? 'Mic off. Still recording.' : '';
+    } else if (!microphone.current()) {
+      start(false);
+      return;
+    } else if (!recorder) status.textContent = '';
+    routeVoice();
+  }
+  for (const button of voiceButtons) button.onclick = () => selectVoice(button.dataset.voice);
+  mic.onclick = () => selectVoice(starting || microphone.current() ? '' : lastVoice);
+  listen.onclick = () => { monitoring = !monitoring; routeVoice(); };
   showVoice();
-  async function openVoice(attempt) {
-    // Made during the click, while the browser still lets sound start.
-    const context = new AudioContext({ latencyHint: 'interactive' });
-    let microphone;
-    try {
-      microphone = await navigator.mediaDevices.getUserMedia({ video: false,
-        audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
-      if (attempt !== starting) throw Error('Recording was stopped.');
-      const [source] = microphone.getAudioTracks();
-      const mixed = await mixVoice(context, source, new URL('./fawn-voice-worklet.js', import.meta.url).href, voice === 'unison');
-      const close = mixed.close;
-      return Object.assign(mixed, { close() { close(); source.stop(); } });
-    } catch (error) {
-      if (context.state !== 'closed') context.close();
-      microphone?.getTracks().forEach(track => track.stop());
-      if (error.name === 'NotAllowedError') throw Error('Microphone access is blocked.');
-      if (error.name === 'NotFoundError') throw Error('No microphone was found.');
-      throw error;
-    }
-  }
-  function endRecording(stream) {
+
+  function endRecording(stream, borrowed) {
     stream?.getTracks().forEach(track => track.stop());
-    mix?.close();
-    recorder = starting = mix = null;
-    video.textContent = 'Record';
-    delete exports.dataset.recording;
-    draw.disabled = restore.disabled = false;
+    if (!borrowed) microphone.close();
+    recorder = starting = null;
+    draw.disabled = restore.disabled = !ready;
     showVoice();
   }
-  video.onclick = async () => {
-    if (recorder || starting) { exports.open = false; stopRecording(); return; }
-    if (isPaused()) { status.textContent = 'Resume the simulation to record motion.'; return; }
-    setMode(false);
+  async function start(record) {
     exports.open = false;
-    const attempt = starting = {};
-    let stream;
+    const borrowed = Boolean(microphone.current());
+    const attempt = starting = { record };
+    let stream, silence = '';
+    status.textContent = '';
     showVoice();
+    // Camera and microphone permission are independent. Preview never opens the camera.
+    if (record) onRecord?.();
     try {
-      if (voice) {
-        const opened = await openVoice(attempt);
-        if (attempt !== starting) { opened.close(); return; }
-        mix = opened;
-        mix.set(voice === 'unison');
+      if (voice && !borrowed) {
+        try { await microphone.open(voice === 'unison'); }
+        catch (error) { silence = error.message; }
+        if (attempt !== starting) return;
+        if (document.hidden) { hide(); return; }
       }
+      if (!record) {
+        starting = null;
+        status.textContent = silence;
+        routeVoice();
+        return;
+      }
+      const mix = microphone.current();
+      if (mix && !soundType) silence = 'This browser cannot record audio.';
       stream = view.captureStream(30);
-      if (mix) stream.addTrack(mix.track);
-      const type = mix ? soundType : videoType;
+      // Stopping the recorder must not stop a microphone opened for live play.
+      if (mix && soundType) stream.addTrack(mix.track.clone());
+      const type = mix && soundType ? soundType : videoType;
       const session = new MediaRecorder(stream, { mimeType: type });
       const chunks = [];
       let failed = false;
       session.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
       session.onerror = () => { failed = true; status.textContent = 'Recording failed.'; };
       session.onstop = () => {
-        endRecording(stream);
+        endRecording(stream, borrowed);
         if (!failed && chunks.length) {
           download(new Blob(chunks, { type }), 'fawn-animation.' + (type.includes('mp4') ? 'mp4' : 'webm'));
-          status.textContent = 'Animation exported.';
+          status.textContent = silence ? 'Animation exported without sound.' : 'Animation exported.';
         } else status.textContent = 'No animation was captured.';
       };
       session.start();
       recorder = session;
       starting = null;
-      video.textContent = 'Stop and save';
-      exports.dataset.recording = '';
       draw.disabled = restore.disabled = true;
-      showVoice();
-      status.textContent = 'Recording';
+      routeVoice();
+      status.textContent = silence ? `Recording without sound. ${silence}` : 'Recording';
     } catch (error) {
       if (attempt !== starting) return;
-      endRecording(stream);
+      endRecording(stream, borrowed);
       status.textContent = 'Recording unavailable. ' + error.message;
     }
+  }
+  video.onclick = () => {
+    if (recorder || starting) { stopRecording(); return; }
+    if (isPaused()) { status.textContent = 'Resume the simulation to record motion.'; return; }
+    setMode(false);
+    start(true);
   };
   function stopRecording() {
     if (recorder?.state === 'recording') recorder.stop();
-    else if (starting) { starting = null; showVoice(); }
+    else if (starting) {
+      starting = null;
+      microphone.close();
+      showVoice();
+    }
+  }
+  function hide() {
+    stopRecording();
+    microphone.close();
+    showVoice();
   }
   function suspend() {
     clearTimeout(settleTimer);
     releasePointer();
-    stopRecording();
+    hide();
   }
   function resume() {
     if (dirty) settleTimer = setTimeout(commit, SETTLE_DELAY_MS);
     else if (!isPaused()) resumeGuide();
   }
   function stop() {
-    still.disabled = video.disabled = true;
+    ready = false;
+    still.disabled = true;
     clearTimeout(settleTimer);
     hideGuide();
     releasePointer();
-    stopRecording();
-    mix?.close();
+    hide();
   }
   function afterDraw() {
     if (!snapshot) return;
@@ -296,8 +335,9 @@ export function createDrawingMode(view, { apply, schedule, isPaused, onModeChang
   }
   function enableExports() {
     still.disabled = false;
-    video.disabled = !canRecord;
+    ready = true;
+    showVoice();
   }
   return { artwork: () => saved || document.querySelector('.brand-logo'), enableExports,
-    active: () => Boolean(saved), editing: () => editing, resumeGuide, suspend, resume, stop, afterDraw };
+    active: () => Boolean(saved), editing: () => editing, resumeGuide, suspend, resume, hide, stop, afterDraw };
 }

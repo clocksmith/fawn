@@ -124,6 +124,7 @@ const drawing = createDrawingMode(canvas, {
   },
   schedule,
   isPaused: () => paused,
+  onRecord: () => openCamera(),
 });
 const dreamvision = createDreamvisionMode();
 const exportStatus = document.querySelector('#export-status');
@@ -140,7 +141,7 @@ const camera = createCameraMode({
   onChange(state) {
     cameraButton.dataset.state = state;
     cameraButton.setAttribute('aria-pressed', String(state !== 'off'));
-    exportStatus.textContent = '';
+    if (state === 'starting') exportStatus.textContent = '';
     wake();
     schedule();
   },
@@ -174,6 +175,7 @@ function wake() {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
     const busy = !played || !running || paused || drawing.editing() || dreamvision.active()
+      || document.body.classList.contains('using-audio')
       || document.querySelector('.chrome details[open]') || document.querySelector('.chrome :focus-visible');
     if (busy) wake();
     else document.body.classList.add('idle');
@@ -431,8 +433,9 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     cancelAnimationFrame(raf);
     raf = 0;
-    reopenCamera = camera.state() === 'on';
+    reopenCamera = camera.state() !== 'off';
     camera.stop();
+    drawing.hide();
   } else {
     schedule();
     if (reopenCamera) openCamera();

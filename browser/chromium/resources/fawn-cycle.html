@@ -36,20 +36,37 @@ header { justify-content: space-between; }
 .dock { display: flex; justify-content: center; align-items: center; gap: 8px; }
 .dock > button, .dock summary { display: grid; place-items: center; width: 48px; min-height: 48px; padding: 0; border-radius: 50%; background: #0b0b0bd9; }
 .dock svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-#camera[aria-pressed="true"] { color: var(--fawn-ink); background: var(--fawn-primary); }
-#camera[aria-pressed="true"] .off { display: none; }
-#camera[data-state="starting"] { animation: waiting 1.2s ease-in-out infinite alternate; }
+#inputs { display: grid; grid-template-columns: 1fr .94fr 1.16fr; gap: 7px; }
+#inputs button { min-width: 0; min-height: 50px; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 26px; padding: 0 6px; background: #0b0b0bec; white-space: nowrap; }
+#inputs button:hover { border-color: #fffb; }
+#inputs svg, #listen svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#inputs [aria-pressed="true"] { color: var(--fawn-ink); background: var(--fawn-primary); }
+#listen[aria-pressed="true"] .off, #inputs [aria-pressed="true"] .off, #listen[aria-pressed="false"] .on { display: none; }
+#inputs [data-state="starting"] { animation: waiting 1.2s ease-in-out infinite alternate; }
+#inputs #video::before { content: ""; background: #ff625e; width: 12px; height: 12px; border-radius: 50%; }
+#inputs #video[data-recording] { background: #bf2b3a; color: white; }
+#inputs #video[data-recording]::before { border-radius: 2px; background: white; }
+#sound { display: flex; gap: 8px; }
+@media (min-width: 712px) {
+ body:not(.dreamvision) .bottom { width: min(666px, 100%); }
+ body:not(.dreamvision) .tool-dock { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+ .tool-dock > :is(.actions, #inputs, #restore-fawn) { grid-column: 1 / -1; width: min(440px, 100%); justify-self: center; }
+}
+#listen { display: grid; place-items: center; width: 48px; padding: 0; border-radius: 50%; background: #0b0b0bd9; }
+#listen[aria-pressed="true"] { color: #a3e5c6; }
+@media (max-width: 390px) {
+ #inputs button { font-size: 13px; gap: 4px; }
+ #inputs svg { width: 17px; }
+ #inputs #video[data-recording]::before { display: none; }
+}
 @keyframes waiting { to { opacity: .45; } }
-#effects { --at: 0; position: relative; display: grid; grid-template-columns: repeat(3, 1fr); flex: 0 1 310px; height: 48px; padding: 4px; border: 1px solid var(--fawn-edge); border-radius: 24px; background: #0b0b0bd9; }
-#effects::before { content: ''; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 20px; background: #ffffff2e; box-shadow: inset 0 0 0 1px #ffffff4d; transform: translateX(calc(var(--at) * 100%)); }
-#effects button { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 20px; background: none; color: #fff; }
-#effects button { transition: opacity .4s ease; }
-#effects button[aria-pressed="false"] { opacity: .72; }
+#effects, #voices { --at: 0; position: relative; display: grid; grid-template-columns: repeat(3, 1fr); flex: 1; height: 48px; padding: 4px; border: 1px solid var(--fawn-edge); border-radius: 24px; background: #0b0b0bd9; }
+#effects::before, #voices::before { content: ''; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 20px; background: #ffffff2e; box-shadow: inset 0 0 0 1px #ffffff4d; transform: translateX(calc(var(--at) * 100%)); }
+#effects button, #voices button { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 20px; background: none; color: #fff; }
+#effects button, #voices button { transition: opacity .4s ease; }
+#effects button[aria-pressed="false"], #voices button[aria-pressed="false"] { opacity: .72; }
 .dock #dream-save { width: auto; padding-inline: 16px; border-radius: 24px; }
-#voices { --at: 0; grid-column: 1 / -1; position: relative; display: grid; grid-template-columns: repeat(3, 1fr); height: 48px; padding: 4px; border: 1px solid var(--fawn-edge); border-radius: 24px; }
-#voices::before { content: ''; position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / 3); border-radius: 20px; background: #ffffff2e; box-shadow: inset 0 0 0 1px #ffffff4d; transform: translateX(calc(var(--at) * 100%)); transition: transform .6s cubic-bezier(.6, 0, .2, 1); }
-#voices button { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 20px; background: none; color: #fff; transition: opacity .4s ease; }
-#voices button[aria-pressed="false"] { opacity: .72; }
+#voices::before { transition: transform .25s ease; }
 #voices button:disabled { opacity: .35; }
 .actions { display: flex; gap: 5px; }
 .actions > * { flex: 1 1 0; min-width: 0; }
@@ -63,9 +80,9 @@ body.idle #view { cursor: none; }
 .details > summary::-webkit-details-marker { display: none; }
 .details[open] > summary { border-color: #fff9; }
 .dock .details { position: static; }
-.details-panel { position: absolute; z-index: 5; right: 0; bottom: calc(100% + 7px); width: min(360px, 100%); max-height: max(88px, calc(100dvh - 190px)); overflow-y: auto; overscroll-behavior: contain; padding: 14px; border: 1px solid var(--fawn-edge); border-radius: 16px; background: var(--fawn-panel); line-height: 1.5; font-size: 13px; }
-#canvas-settings[data-recording] > summary { color: #ff8f9f; border-color: #ff8f9f; }
-#export-status { padding: 6px 10px; border-radius: 8px; background: #101010; font-size: 12px; justify-self: center; }
+.details-panel { position: absolute; z-index: 5; right: 0; bottom: calc(100% + 7px); width: min(360px, 100%); max-height: max(88px, calc(100dvh - 226px)); overflow-y: auto; overscroll-behavior: contain; padding: 14px; border: 1px solid var(--fawn-edge); border-radius: 16px; background: var(--fawn-panel); line-height: 1.5; font-size: 13px; }
+#still { grid-column: 1 / -1; }
+#export-status { text-align: center; padding: 6px 10px; border-radius: 8px; background: #101010; font-size: 12px; justify-self: center; }
 #export-status:empty { display: none; }
 .details-panel p { margin: 0 0 12px; }
 .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
@@ -80,7 +97,7 @@ body.drawing-input #view { cursor: crosshair; }
 #dream-canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max(100vw, calc(100dvh * 16 / 9)); height: max(100dvh, calc(100vw * 9 / 16)); touch-action: none; cursor: crosshair; }
 #dream-canvas[aria-disabled="true"] { cursor: not-allowed; }
 body.dreamvision :is(#view, #sketch) { visibility: hidden; }
-body.dreamvision :is(#camera, #effects, #canvas-actions, #restore-fawn, #drawing-edits, #export-status) { display: none; }
+body.dreamvision :is(#inputs, #sound, #effects, #canvas-actions, #restore-fawn, #drawing-edits, #export-status) { display: none; }
 body:not(.dreamvision) :is(#dream-tools, #dream-status, #dream-save) { display: none; }
 #dream-status { flex: 3 1 0; align-self: center; text-align: center; font-size: 11px; line-height: 1.25; }
 #dream-choices { position: absolute; z-index: 4; left: 0; right: 0; bottom: calc(100% + 7px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 9px; max-height: max(96px, calc(100dvh - 166px)); overflow: auto; pointer-events: auto; background: var(--fawn-panel); border: 1px solid var(--fawn-edge); border-radius: 16px; }
@@ -141,7 +158,6 @@ body:not(.dreamvision) :is(#dream-tools, #dream-status, #dream-save) { display: 
     <button id="dream-reset" disabled>Reset</button>
    </div>
    <div class="dock">
-    <button id="camera" aria-label="Camera" aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.5" width="12.5" height="11" rx="2.5"/><path d="m15.5 10.8 5.5-3v8.4l-5.5-3"/><path class="off" d="M3.5 3.5l17 17"/></svg></button>
     <div id="effects" role="group" aria-label="Effect">
      <button data-effect="flow" disabled>Flows</button><button data-effect="wave" disabled>Magnets</button><button data-effect="particles" disabled>Particles</button>
     </div>
@@ -151,8 +167,6 @@ body:not(.dreamvision) :is(#dream-tools, #dream-status, #dream-save) { display: 
      <summary class="fawn-control" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></summary>
      <div class="details-panel">
       <div class="settings" id="canvas-actions">
-       <div id="voices" role="group" aria-label="Sound"><button data-voice="" aria-pressed="true">Silent</button><button data-voice="solo" aria-pressed="false">Solo</button><button data-voice="unison" aria-pressed="false">Unison</button></div>
-       <button id="video" disabled>Record</button>
        <button id="still" disabled>Save PNG</button>
        <button id="draw" aria-pressed="false" disabled>Draw</button>
        <button id="motion" disabled>Pause</button>
@@ -173,6 +187,15 @@ body:not(.dreamvision) :is(#dream-tools, #dream-status, #dream-save) { display: 
       <canvas id="fps-graph" aria-label="Completed frames per second over time"></canvas>
      </div>
     </details>
+   </div>
+   <div id="sound">
+    <div id="voices" role="group" aria-label="Microphone mode"><button data-voice="" aria-pressed="false">Silent</button><button data-voice="solo" title="Use your microphone alone" aria-pressed="false">Solo</button><button data-voice="unison" title="Hear a second voice as you speak · Headphones recommended" aria-pressed="true">Unison</button></div>
+    <button id="listen" aria-pressed="false" aria-label="Hear Unison live" title="Hear Unison live · Headphones recommended" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="on" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path class="off" d="m16 10 5 5m0-5-5 5"/></svg></button>
+   </div>
+   <div id="inputs" role="group" aria-label="Camera and microphone">
+    <button id="camera" aria-label="Camera" aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.5" width="12.5" height="11" rx="2.5"/><path d="m15.5 10.8 5.5-3v8.4l-5.5-3"/><path class="off" d="M3.5 3.5l17 17"/></svg>Camera</button>
+    <button id="mic" aria-pressed="false" aria-label="Microphone" title="Turn on microphone" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3M9 22h6"/><path class="off" d="M3.5 3.5l17 17"/></svg>Mic</button>
+    <button id="video" disabled>Record</button>
    </div>
   </div>
  </nav>

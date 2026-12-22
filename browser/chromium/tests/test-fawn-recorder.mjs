@@ -19,8 +19,24 @@ try {
   page.on('console', message => ['error', 'warning'].includes(message.type()) && errors.push(message.text()));
   await page.addInitScript(() => {
     window.sounds = []; window.contexts = [];
+    const connect = AudioNode.prototype.connect;
+    // Sample the actual speaker branch, independent of the exported track.
+    AudioNode.prototype.connect = function (destination, ...ports) {
+      if (destination === this.context.destination && this.context instanceof AudioContext) {
+        const tap = this.context.createAnalyser();
+        connect.call(this, tap);
+        const data = new Float32Array(tap.fftSize);
+        window.speakerPeak = () => {
+          tap.getFloatTimeDomainData(data);
+          return Math.max(...data.map(Math.abs));
+        };
+      }
+      return connect.call(this, destination, ...ports);
+    };
     const open = MediaDevices.prototype.getUserMedia, Native = AudioContext;
     MediaDevices.prototype.getUserMedia = async function (options) {
+      if (options.video && window.refuseCamera) throw window.refuseCamera++, new DOMException('no', 'NotAllowedError');
+      if (options.audio && !options.audio.echoCancellation) throw Error('Missing echo cancellation');
       if (options.audio && window.refuse) throw new DOMException('no', 'NotAllowedError');
       if (options.audio && window.hold) await window.hold;
       const stream = await open.call(this, options);
@@ -31,16 +47,34 @@ try {
   });
   await page.goto(url);
   await page.waitForFunction(() => document.querySelector('#status').textContent === 'WebGPU active');
-  const more = page.locator('#canvas-settings > summary'), video = page.locator('#video');
-  const open = async () => { await page.mouse.move(300 + Math.random() * 50, 200); if (!await page.locator('#canvas-settings').evaluate(panel => panel.open)) await more.click(); };
+  const video = page.locator('#video'), mic = page.locator('#mic'), listen = page.locator('#listen');
+  const wake = () => page.mouse.move(300 + Math.random() * 50, 200);
+  const hide = hidden => page.evaluate(value => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  async function controls() {
+    assert.equal(await page.locator('#canvas-settings').evaluate(panel => panel.open), false);
+    for (const selector of ['#camera', '#mic', '#video', '[data-voice=unison]', '#listen']) {
+      const bounds = await page.locator(selector).boundingBox();
+      const { width, height } = page.viewportSize();
+      assert.ok(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width &&
+        bounds.y >= 0 && bounds.y + bounds.height <= height, selector);
+    }
+  }
+  await controls();
+  const pressed = () => page.locator('#voices [aria-pressed=true]').getAttribute('data-voice');
+  assert.equal(await pressed(), 'unison', 'a first visit starts on Unison');
+  assert.equal(await page.evaluate(() => sounds.length), 0, 'without opening the microphone');
   async function record(choice, during) {
-    await open();
+    await wake();
     await page.locator(`[data-voice="${choice}"]`).click();
+    if (choice) await page.waitForFunction(() => document.querySelector('#mic').dataset.state === 'on');
     if (process.env.SHOT && choice === 'unison') { await page.waitForTimeout(700); await page.screenshot({ path: process.env.SHOT }); }
     await video.click();
     await page.waitForFunction(() => document.querySelector('#video').textContent === 'Stop and save');
     await page.waitForTimeout(5200);
-    await open();
+    await wake();
     await during?.();
     const [download] = await Promise.all([page.waitForEvent('download'), video.click()]);
     const bytes = await readFile(await download.path());
@@ -69,30 +103,145 @@ try {
   assert.equal(silent.seconds, 0);
   assert.deepEqual(await page.evaluate(() => [sounds.length, contexts.length]), [0, 0], 'Silent never asks for the microphone');
   page.on('request', request => requests.push(request.url()));
-  const solo = await record('solo'), unison = await record('unison');
+  const solo = await record('solo');
+  assert.deepEqual(await released(), [false, false], 'recording borrows the live input');
+  assert.equal(await page.evaluate(() => speakerPeak()), 0, 'no delayed dry speech on the speaker');
+  await page.locator('[data-voice=unison]').click();
+  await page.waitForFunction(() => speakerPeak() > 0.005);
+  await listen.click();
+  await page.waitForTimeout(250);
+  assert.ok(await page.evaluate(() => speakerPeak() < 0.00001), 'speaker muted');
+  const unison = await record('unison');
+  assert.equal(await page.evaluate(() => sounds.length), 1, 'Solo, Unison and Record share one input');
+  await listen.click();
+  await page.waitForFunction(() => speakerPeak() > 0.005);
+  await hide(true);
+  await hide(false);
   for (const take of [solo, unison]) assert.ok(take.width > 0 && take.seconds > 4.5 && take.level > 0.01, JSON.stringify(take));
   assert.ok(unison.low / unison.level > solo.low / solo.level * 1.3, `the companion is in the file: ${JSON.stringify({ solo, unison })}`);
-  assert.deepEqual(await released(), [true, true], 'the microphone closes with the recording');
+  assert.deepEqual(await released(), [true, true], 'a hidden page releases a live preview');
 
   // Stopping before the microphone answers leaves nothing open.
-  await open();
+  await wake();
   await page.evaluate(() => { window.hold = new Promise(resolve => { window.answer = resolve; }); });
   await video.click();
-  await open();
+  await wake();
   await video.click();
   await page.evaluate(() => { answer(); window.hold = null; });
   await page.waitForTimeout(400);
   assert.deepEqual(await released(), [true, true]);
   assert.equal(await video.textContent(), 'Record');
-  await page.evaluate(() => { window.refuse = true; });
-  await open();
+  // So does stopping after it answers, while the sound is still loading.
+  const holdSound = () => page.evaluate(() => {
+    const add = AudioWorklet.prototype.addModule;
+    AudioWorklet.prototype.addModule = async function (url) { await new Promise(resolve => { window.load = resolve; }); AudioWorklet.prototype.addModule = add; return add.call(this, url); };
+  });
+  await holdSound();
+  const before = await page.evaluate(() => sounds.length);
+  await wake();
   await video.click();
-  await page.waitForFunction(() => document.querySelector('#export-status').textContent.includes('Microphone access is blocked.'));
+  await page.waitForFunction(count => sounds.length > count, before);
+  await page.waitForTimeout(200);
+  await wake();
+  await video.click();
+  assert.deepEqual(await released(), [true, true], 'the microphone does not wait for the sound to load');
+  await page.evaluate(() => load());
+  await page.waitForTimeout(400);
+  assert.equal(await video.textContent(), 'Record');
+  // Hiding the page saves the recording and closes the microphone.
+  await wake();
+  await video.click();
+  await page.waitForFunction(() => document.querySelector('#video').textContent === 'Stop and save');
+  await page.waitForTimeout(1000);
+  await Promise.all([page.waitForEvent('download'), hide(true)]);
+  assert.deepEqual(await released(), [true, true]);
+  // An answer that arrives while the page is hidden is let go too.
+  await hide(false);
+  await page.evaluate(() => { window.hold = new Promise(resolve => { window.answer = resolve; }); });
+  await wake();
+  await video.click();
+  await hide(true);
+  const granted = await page.evaluate(() => { answer(); window.hold = null; return sounds.length; });
+  await page.waitForFunction(count => sounds.length > count, granted);
+  await page.waitForTimeout(400);
+  assert.deepEqual(await released(), [true, true]);
+  assert.equal(await video.textContent(), 'Record');
+  await hide(false);
+  // A microphone lost while the sound loads leaves a recording of the picture alone.
+  await holdSound();
+  await page.evaluate(() => { window.load = null; });
+  await wake();
+  await video.click();
+  await page.waitForFunction(() => window.load);
+  await page.evaluate(() => { sounds.at(-1).stop(); load(); });
+  await page.waitForFunction(() => document.querySelector('#export-status').textContent === 'Recording without sound. The microphone stopped.');
+  assert.deepEqual(await released(), [true, true]);
+  await page.waitForTimeout(1000);
+  await wake();
+  const [mute] = await Promise.all([page.waitForEvent('download'), video.click()]);
+  const muteFilm = await page.evaluate(async data => {
+    const film = document.createElement('video');
+    film.src = `data:video/webm;base64,${data}`;
+    await new Promise((resolve, reject) => { film.onloadeddata = resolve; film.onerror = () => reject(Error('unplayable')); });
+    return { width: film.videoWidth, tracks: film.captureStream().getTracks().map(track => track.kind) };
+  }, (await readFile(await mute.path())).toString('base64'));
+  assert.ok(muteFilm.width > 0);
+  assert.deepEqual(muteFilm.tracks, ['video']);
+  // Losing the microphone keeps the picture and says so.
+  await wake();
+  await video.click();
+  await page.waitForFunction(() => document.querySelector('#video').textContent === 'Stop and save');
+  await page.evaluate(() => sounds.at(-1).dispatchEvent(new Event('ended')));
+  assert.equal(await page.locator('#export-status').textContent(), 'The microphone stopped. Still recording.');
+  await page.waitForTimeout(1000);
+  await wake();
+  await Promise.all([page.waitForEvent('download'), video.click()]);
+  await page.evaluate(() => { window.refuse = true; });
+  await wake();
+  await video.click();
+  await page.waitForFunction(() => document.querySelector('#export-status').textContent === 'Recording without sound. Microphone access is blocked.');
+  assert.deepEqual(await released(), [true, true]);
+  await page.waitForTimeout(1000);
+  await wake();
+  await Promise.all([page.waitForEvent('download'), video.click()]);
+  await page.waitForFunction(() => document.querySelector('#export-status').textContent === 'Animation exported without sound.');
+  // Allowing the microphone again needs no reload, a refused camera does not stop the sound, and a phone has room for it all.
+  await page.evaluate(() => { window.refuse = false; window.refuseCamera = 1; });
+  await page.setViewportSize({ width: 412, height: 915 });
+  await controls();
+  await page.locator('#camera').click();
+  await page.evaluate(() => localStorage.removeItem('fawn-camera'));
+  const phone = await record('unison');
+  assert.ok(phone.seconds > 4.5 && phone.level > 0.01, JSON.stringify(phone));
+  assert.equal(await page.locator('#camera').getAttribute('aria-pressed'), 'false');
+  assert.equal(await page.evaluate(() => refuseCamera), 2, 'Record asks for a camera nobody turned off');
+  await hide(true);
+  await hide(false);
   assert.deepEqual(await released(), [true, true]);
   await page.reload();
   await page.waitForFunction(() => document.querySelector('#status').textContent === 'WebGPU active');
   assert.equal(await page.locator('[data-voice=unison]').getAttribute('aria-pressed'), 'true', 'the choice is remembered');
   assert.equal(await page.evaluate(() => sounds.length), 0, 'and opens nothing by itself');
+  await wake();
+  await mic.click();
+  await page.waitForFunction(() => window.speakerPeak?.() > 0.005);
+  assert.equal(await video.textContent(), 'Record', 'Unison is audible without recording');
+  await mic.click();
+  assert.deepEqual(await released(), [true, true], 'Mic off releases audio without Record');
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('#status').textContent === 'WebGPU active');
+  assert.equal(await pressed(), '', 'a saved Silent stays Silent');
+  // Leaving mid-recording closes everything once.
+  await wake();
+  await page.locator('[data-voice=unison]').click();
+  await page.evaluate(() => { window.hold = null; });
+  await video.click();
+  await page.waitForFunction(() => document.querySelector('#video').textContent === 'Stop and save');
+  await page.waitForTimeout(500);
+  await page.evaluate(() => dispatchEvent(new Event('pagehide')));
+  await page.waitForTimeout(800);
+  assert.equal(await page.evaluate(() => sounds.length), 1);
+  assert.deepEqual(await released(), [true, true]);
   assert.deepEqual(errors, []);
   const origin = new URL(url).origin;
   assert.deepEqual(requests.filter(each => !each.startsWith(origin) && !/^(blob|data):/.test(each)), [], 'nothing leaves the page');

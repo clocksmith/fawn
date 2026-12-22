@@ -93,11 +93,8 @@ try {
   await page.waitForFunction(() => shapes.live > 10);
   assert.equal(await page.evaluate(() => modelBeforeConsent), false, 'the model waits for consent');
   const loaded = requests.length, fawn = await page.evaluate(() => shapes.fawn);
-  const more = page.locator('#canvas-settings > summary');
-  await more.click();
   await page.locator('#video').click();
   await page.waitForTimeout(1200);
-  await more.click();
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#video').click()]);
   assert.ok((await readFile(await download.path())).length > 20000, 'the live portrait records');
   await page.waitForFunction(before => shapes.fawn > before, fawn, { timeout: 20000 });
@@ -108,7 +105,7 @@ try {
   assert.ok(!await page.evaluate(() => document.body.classList.contains('idle')), 'movement restores them');
   assert.deepEqual(requests.slice(loaded).filter(path => !path.includes('blob')), [], 'camera play makes no requests');
   await page.locator('#camera').click();
-  assert.deepEqual(await page.evaluate(() => tracks.map(track => track.readyState)), ['ended']);
+  assert.deepEqual(await page.evaluate(() => tracks.map(track => `${track.kind} ${track.readyState}`)), ['video ended', 'audio ended'], 'one camera, and one microphone for the recording');
   assert.equal(await page.locator('#camera').getAttribute('aria-pressed'), 'false');
   await page.reload();
   await page.waitForFunction(() => document.querySelector('#status').textContent === 'WebGPU active');

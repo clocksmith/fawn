@@ -2,6 +2,7 @@
 // resamples; the companion is added on top.
 import { LiveCompanion } from './companion.js';
 const MIX_POLICY = Object.freeze({ companionGain: 0.8, fadeS: 0.02, warmS: 0.6 });
+const { min, max, tanh } = Math;
 
 class FawnVoice extends AudioWorkletProcessor {
   constructor() {
@@ -22,21 +23,25 @@ class FawnVoice extends AudioWorkletProcessor {
     };
     this.port.postMessage({ ready: true });
   }
-  process([input], [output]) {
+  process([input], [output, monitor]) {
     if (this.closed) return false;
     const mic = input[0];
     if (!mic) return true;
-    output.forEach((channel, index) => channel.set(input[index] ?? mic));
+    for (let c = 0; c < output.length; c++) output[c].set(input[c] ?? mic);
+    const speaker = monitor?.[0];
     const target = this.on && this.companion ? MIX_POLICY.companionGain : 0;
     if (!this.companion || (target === 0 && this.gain === 0)) return true;
     const step = MIX_POLICY.companionGain / (MIX_POLICY.fadeS * sampleRate);
     try {
       for (let i = 0; i < mic.length; i++) {
-        this.gain += Math.max(-step, Math.min(step, target - this.gain));
+        this.gain += max(-step, min(step, target - this.gain));
         const companion = this.companion.sample(mic[i]) * this.gain;
-        if (companion !== 0) for (const channel of output) {
+        // Optional second output for the demo. Returning dry speech would echo the speaker.
+        if (speaker) speaker[i] = companion;
+        if (companion !== 0) for (let c = 0; c < output.length; c++) {
+          const channel = output[c];
           const sum = channel[i] + companion;
-          channel[i] = Math.abs(sum) > 0.92 ? Math.tanh(sum) : sum;
+          channel[i] = sum > 0.92 || sum < -0.92 ? tanh(sum) : sum;
         }
       }
     } catch (error) {

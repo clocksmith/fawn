@@ -59,13 +59,15 @@ vm.runInNewContext(await readFile(path.join(extension, 'voice-worklet.js'), 'utf
   registerProcessor: (name, each) => { Processor = each; },
 });
 const messages = [];
-function run(mic, { on = true, before = () => {} } = {}) {
+function run(mic, { on = true, before = () => {}, monitor } = {}) {
   const voice = new Processor(), out = new Float32Array(mic.length), costs = [];
   voice.port.onmessage({ data: { on } });
   for (let i = 0; i < mic.length; i += 128) {
     before(voice, i);
     const start = performance.now();
-    voice.process([[mic.subarray(i, i + 128)]], [[out.subarray(i, i + 128)]]);
+    const outputs = [[out.subarray(i, i + 128)]];
+    if (monitor) outputs.push([monitor.subarray(i, i + 128)]);
+    voice.process([[mic.subarray(i, i + 128)]], outputs);
     costs.push(performance.now() - start);
   }
   assert.ok(out.every(value => Math.abs(value) <= 1), 'the sum never clips');
@@ -97,6 +99,17 @@ function pitch(samples) {
   return found.sort((a, b) => a - b)[found.length >> 1];
 }
 const results = [];
+// The page has a second, companion-only output. No dry speech may return to the speaker.
+const sample = join(spoken[0]), monitor = new Float32Array(sample.length);
+run(sample, { on: false, monitor });
+assert.equal(rms(monitor), 0, 'Solo sends no samples to the speaker');
+const monitored = run(sample, { monitor });
+assert.deepEqual(monitored.out, run(sample).out, 'monitoring does not alter the mix');
+assert.ok(rms(monitor) > 0.005);
+assert.ok(monitored.out.every((mixed, i) => {
+  const sum = sample[i] + monitor[i];
+  return Math.abs(mixed - (monitor[i] && Math.abs(sum) > 0.92 ? Math.tanh(sum) : sum)) < 1e-5;
+}), 'the monitor contains only the companion');
 for (const [i, voice] of spoken.entries()) {
   const mic = join(quiet(0.5), voice, quiet(1));
   assert.deepEqual(run(mic, { on: false }).out, mic, 'off: the microphone is untouched, sample for sample');

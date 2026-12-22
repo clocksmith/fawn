@@ -54,7 +54,7 @@ gathers the same population into the person in view. A portrait holds its shape
 through every scene and blend. Arrival eases over 6 seconds
 (`CAMERA_POLICY.arrivalMs`). After 0.7 seconds with nobody in view the parcels
 return to the fawn over 5 (`HOST_POLICY.returnS`). **Stop**, Draw, DreamVision, a hidden page and leaving the
-page all release the camera. Coming back to the page reopens it. Frames are processed on this device and never sent;
+page all release the camera. Returning to a hidden tab reopens a previously active camera. Frames are processed on this device and never sent;
 the 222 KB model downloads only after permission. Camera is hidden on `file:`.
 
 The outline raster's third channel holds the artwork mask (at most 1) or, for a
@@ -88,20 +88,30 @@ particles gather where you drew. **Done** applies pending strokes
 immediately. **Undo** and **Clear** edit the sketch. Escape discards pending
 strokes. Scene transitions keep the same sketch and particle population.
 
-The page has a camera button, one effect switcher and a **More** panel. Tapping an effect
-goes there directly over four seconds and holds it; the marker follows the material, so
-changing your mind mid-way reverses or redirects the change without a jump. Until someone
-chooses, or after **More → Effect → Cycle**, the scenes follow their own order. Without a
-camera the fawn stands in for the person. The controls fade after four idle seconds once
-someone has played, and return with any movement or key. In **More**:
-**Save PNG** captures the rendered canvas, including the current
-scene with no sketch or a paused frame. **Record** captures the live
-canvas until **Stop and save**, using WebM or MP4 according to browser support.
-The switch above it chooses the sound: **Silent**, **Solo** (your microphone) or **Unison**
-(your microphone with a second speaker; see "Unison voice" below). The microphone is asked
-for when a recording with sound starts and closes when it ends. You hear the result in the
-saved file, not while recording. `fawn-voice-worklet.js` is built from `extension/` by
-`scripts/build-fawn-call.mjs`; do not edit it by hand.
+The center dock puts **Camera**, **Mic** and **Record** below the visual and sound
+choices. Tap an effect to transition over four seconds and hold there. The marker moves
+with the material, so changing your mind mid-way reverses or redirects the change without
+a jump. **More → Effect → Cycle** returns to automatic changes. **More → Save PNG**
+captures the rendered canvas, including a paused frame. Once someone has played, the
+controls fade after four idle seconds and return with any movement or key. They stay
+visible while using the microphone or recording.
+
+**Mic** starts live audio without recording. The first visit selects **Unison**, which
+plays the second voice through your headphones or speakers as you talk. Only the second
+voice goes to playback. The microphone requests echo cancellation. Headphones work best.
+Tap the speaker to mute or restore playback independently of the recording. **Solo**
+keeps just the original microphone in the recording and sends nothing to the speakers.
+Tapping either voice starts the microphone if needed. **Silent** or turning **Mic** off
+releases it. The mode is remembered, and reloading never opens the microphone by itself.
+
+**Record** saves the canvas to WebM or MP4 on **Stop and save**. A live microphone stays
+on across takes. If Record opens it, the microphone closes at the end of the take.
+Unison records both voices even when playback is muted. Recording continues with just
+video if microphone permission is refused. Turning the microphone off during a take
+silences the rest of it. The camera is requested separately unless turned off. Hiding
+or leaving the page releases both devices and stops recording. The call extension
+keeps its original single output. Rebuild `fawn-voice-worklet.js` from `extension/` with
+`scripts/build-fawn-call.mjs`.
 
 Flows is liquid silk (`fawn-silk.js`). Each grid cell stores how far its material has
 travelled; folds, pigment and light are functions of where it came from, so ribbons stay

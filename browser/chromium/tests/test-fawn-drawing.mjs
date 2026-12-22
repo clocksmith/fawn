@@ -63,7 +63,7 @@ try {
   page.on('pageerror', error => console.error(error.message));
   await page.goto(url);
   await page.waitForFunction(() => document.querySelector('#status').textContent === 'WebGPU active');
-  // Everything but the camera and the effect switcher lives in the More panel.
+  // Drawing and export controls may be in the dock or the More panel.
   const panel = async open => {
     await page.mouse.move(8, 200);
     if (await page.locator('#canvas-settings').evaluate(details => details.open) !== open)
