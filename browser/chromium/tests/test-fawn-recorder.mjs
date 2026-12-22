@@ -228,9 +228,22 @@ try {
   assert.equal(await video.textContent(), 'Record', 'Unison is audible without recording');
   await mic.click();
   assert.deepEqual(await released(), [true, true], 'Mic off releases audio without Record');
+  await page.locator('[data-voice=""]').click();
   await page.reload();
   await page.waitForFunction(() => document.querySelector('#status').textContent === 'WebGPU active');
   assert.equal(await pressed(), '', 'a saved Silent stays Silent');
+  // Turning the microphone off, now or in an older version, does not change where the next visit starts.
+  await page.evaluate(() => { localStorage.removeItem('fawn-voice-mode'); localStorage.setItem('fawn-voice', ''); });
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('#status').textContent === 'WebGPU active');
+  assert.equal(await pressed(), 'unison');
+  await mic.click();
+  await page.waitForFunction(() => document.querySelector('#mic').dataset.state === 'on');
+  await mic.click();
+  assert.equal(await pressed(), '');
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('#status').textContent === 'WebGPU active');
+  assert.equal(await pressed(), 'unison', 'Mic off is not remembered');
   // Leaving mid-recording closes everything once.
   await wake();
   await page.locator('[data-voice=unison]').click();

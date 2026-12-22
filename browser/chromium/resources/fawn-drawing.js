@@ -3,7 +3,8 @@ import { createMicrophone } from './fawn-voice.js';
 const SETTLE_DELAY_MS = 600;
 const GUIDE_FADE_MS = 1850;
 const STROKE_WIDTH = 9;
-const VOICE_CHOICE = 'fawn-voice';
+// Not 'fawn-voice': turning the microphone off used to store Silent there.
+const VOICE_CHOICE = 'fawn-voice-mode';
 
 export function createDrawingMode(view, { apply, schedule, isPaused, onModeChange, onRecord }) {
   const element = id => document.getElementById(id);
@@ -212,7 +213,6 @@ export function createDrawingMode(view, { apply, schedule, isPaused, onModeChang
   function selectVoice(id) {
     voice = id;
     if (voice) lastVoice = voice;
-    try { localStorage.setItem(VOICE_CHOICE, voice); } catch {}
     if (!voice) {
       starting = null;
       microphone.close();
@@ -223,7 +223,11 @@ export function createDrawingMode(view, { apply, schedule, isPaused, onModeChang
     } else if (!recorder) status.textContent = '';
     routeVoice();
   }
-  for (const button of voiceButtons) button.onclick = () => selectVoice(button.dataset.voice);
+  for (const button of voiceButtons) button.onclick = () => {
+    try { localStorage.setItem(VOICE_CHOICE, button.dataset.voice); } catch {}
+    selectVoice(button.dataset.voice);
+  };
+  // The microphone button lasts for this visit; only the mode switch is remembered.
   mic.onclick = () => selectVoice(starting || microphone.current() ? '' : lastVoice);
   listen.onclick = () => { monitoring = !monitoring; routeVoice(); };
   showVoice();

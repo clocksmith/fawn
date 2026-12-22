@@ -102,7 +102,8 @@ voice goes to playback. The microphone requests echo cancellation. Headphones wo
 Tap the speaker to mute or restore playback independently of the recording. **Solo**
 keeps just the original microphone in the recording and sends nothing to the speakers.
 Tapping either voice starts the microphone if needed. **Silent** or turning **Mic** off
-releases it. The mode is remembered, and reloading never opens the microphone by itself.
+releases it. A mode chosen on the switch is remembered; turning **Mic** off is not, so the next visit starts
+on Unison again. Reloading never opens the microphone by itself.
 
 **Record** saves the canvas to WebM or MP4 on **Stop and save**. A live microphone stays
 on across takes. If Record opens it, the microphone closes at the end of the take.
