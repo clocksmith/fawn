@@ -1,11 +1,14 @@
 // Fullscreen cycle: one device, one canvas, one visible-time clock, resident GPU handoffs.
 import { CYCLE_POLICY, createCycleClock } from './fawn-cycle-clock.js';
 import { GPU_POLICY, createCycleGpu } from './fawn-cycle-gpu.js';
+import { createCameraMode } from './fawn-camera.js';
 import { createDrawingMode } from './fawn-drawing.js';
 import { createDreamvisionMode } from './fawn-dreamvision.js';
-import { SCENES } from './fawn-scenes.js';
+import { SCENES, SCENE_ORDER } from './fawn-scenes.js';
 import { createCycleInteraction } from './fawn-cycle-interaction.js';
-const HOST_POLICY = Object.freeze({ version: 3, maxDpr: 2, metricS: 0.5, graphSamples: 60, framesInFlight: 2 });
+import { PARCEL_POLICY } from './fawn-parcels.js';
+const HOST_POLICY = Object.freeze({ version: 3, maxDpr: 2, mobileDpr: 1.5, metricS: 0.5, graphSamples: 60, framesInFlight: 2, idleMs: 4000, returnS: 5, openingS: 2.5,
+  slowMs: 22, slowSamples: 24, settleSamples: 12, scaleStep: 0.8, minScale: 0.75 });
 const canvas = document.querySelector('#view');
 const status = document.querySelector('#status');
 const failure = document.querySelector('#failure');
@@ -17,18 +20,21 @@ const restart = document.querySelector('#restart');
 const forceSelect = document.querySelector('#force-select');
 const sceneLabel = document.querySelector('#effect');
 const sceneSelect = document.querySelector('#drawing-scene');
-const controls = [document.querySelector('#move'), document.querySelector('#draw'),
+const cameraButton = document.querySelector('#camera');
+const effects = document.querySelector('#effects'), effectButtons = [...effects.children];
+const controls = [...effectButtons, document.querySelector('#move'), document.querySelector('#draw'),
   sceneSelect, countSelect, stepsSelect, formationSelect, forceSelect, motion, restart];
 const graph = document.querySelector('#fps-graph'),
   graphContext = graph.getContext('2d');
 const clock = createCycleClock(),
   formation = FawnFormation.transition(CYCLE_POLICY.formation);
 let logoEnabled = FawnFormation.configure(formationSelect);
+const mobile = matchMedia('(max-width: 768px), (pointer: coarse)').matches;
 FawnFormation.configureWorkload(
   countSelect,
   stepsSelect,
   'cycle',
-  matchMedia('(max-width: 768px), (pointer: coarse)').matches,
+  mobile,
 );
 let device, context, gpu, format;
 let configured = false,
@@ -40,6 +46,18 @@ let raf = 0,
   time = 0,
   inFlight = 0,
   shape = 0;
+// Drawing resolution follows the GPU: a device that cannot keep up gets fewer pixels, never slower motion.
+let scaleLimit = mobile ? HOST_POLICY.mobileDpr : HOST_POLICY.maxDpr, waitTotal = 0, waits = 0, firstFrameMs = 0;
+function govern(waitMs) {
+  // The first frames after a change include its own setup.
+  if (++waits <= HOST_POLICY.settleSamples) return;
+  waitTotal += waitMs;
+  if (waits < HOST_POLICY.settleSamples + HOST_POLICY.slowSamples) return;
+  const mean = waitTotal / HOST_POLICY.slowSamples, current = Math.min(devicePixelRatio, scaleLimit);
+  waits = waitTotal = 0;
+  if (mean > HOST_POLICY.slowMs && current > HOST_POLICY.minScale)
+    scaleLimit = Math.max(HOST_POLICY.minScale, current * HOST_POLICY.scaleStep);
+}
 let sampleTime = 0,
   samples = 0,
   lastCompletion = 0,
@@ -52,6 +70,7 @@ const { pointer, burst } = interaction;
 let formationBeforeDrawing;
 const drawing = createDrawingMode(canvas, {
   onModeChange() {
+    if (drawing.editing()) camera.stop();
     interaction.clear();
     showScene(clock.state());
     schedule();
@@ -77,6 +96,61 @@ const drawing = createDrawingMode(canvas, {
   isPaused: () => paused,
 });
 const dreamvision = createDreamvisionMode();
+const exportStatus = document.querySelector('#export-status');
+let returnAge = null;
+const camera = createCameraMode({
+  grid: PARCEL_POLICY.targetGrid,
+  extent: () => FawnFormation.viewport(canvas),
+  apply({ targets, raster, area }, arrived) {
+    returnAge = null;
+    if (arrived) interaction.scatter();
+    gpu?.setTargets(targets, raster, area);
+  },
+  lose() { gpu?.retarget(); gpu?.easeReturn(1); returnAge = 0; },
+  onChange(state) {
+    cameraButton.dataset.state = state;
+    cameraButton.setAttribute('aria-pressed', String(state !== 'off'));
+    exportStatus.textContent = '';
+    wake();
+    schedule();
+  },
+  onError(message) { exportStatus.textContent = message; },
+});
+// The browser remembers the permission for this site; the page only remembers a Stop.
+const CAMERA_CHOICE = 'fawn-camera';
+function cameraChoice(value) {
+  try {
+    if (value) localStorage.setItem(CAMERA_CHOICE, value);
+    return localStorage.getItem(CAMERA_CHOICE);
+  } catch { return value ?? null; }
+}
+async function openCamera() {
+  if (!running || paused || document.hidden || !camera.supported() || cameraChoice() === 'off'
+    || drawing.active() || drawing.editing() || dreamvision.active()) return;
+  await camera.start(device, { quiet: true });
+  if (camera.state() === 'on') played = true;
+}
+cameraButton.addEventListener('click', () => {
+  if (camera.state() !== 'off') { cameraChoice('off'); camera.stop(); return; }
+  document.querySelector('#move').click();
+  if (paused) toggleMotion();
+  played = true;
+  camera.start(device).then(() => { if (camera.state() === 'on') cameraChoice('on'); });
+});
+// The controls leave once someone is playing, and return with any movement or key.
+let played = false, idleTimer = 0;
+function wake() {
+  document.body.classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    const busy = !played || !running || paused || drawing.editing() || dreamvision.active()
+      || document.querySelector('.chrome details[open]') || document.querySelector('.chrome :focus-visible');
+    if (busy) wake();
+    else document.body.classList.add('idle');
+  }, HOST_POLICY.idleMs);
+}
+for (const type of ['pointermove', 'pointerdown', 'keydown', 'focusin']) addEventListener(type, wake, { passive: true });
+canvas.addEventListener('pointerdown', () => { played = true; });
 const fps = [];
 function updateControls() {
   status.textContent = paused ? 'Paused' : 'WebGPU active';
@@ -84,9 +158,25 @@ function updateControls() {
   document.querySelector('#load').textContent =
     `${(Math.ceil(Math.sqrt(Number(countSelect.value))) ** 2).toLocaleString()} cells / ${Number(countSelect.value).toLocaleString()} particles · ${stepsSelect.value} steps`;
 }
-function showScene({ effect, next, transitioning, blend }) {
+// The marker travels with the material, so the switcher always shows where it is.
+function showEffect(weights) {
+  effects.style.setProperty('--at', SCENE_ORDER.reduce((at, id, index) => at + weights[id] * index, 0).toFixed(4));
+  for (const button of effectButtons)
+    button.setAttribute('aria-pressed', String(weights[button.dataset.effect] > 0.5));
+}
+for (const button of effectButtons) button.addEventListener('click', () => {
+  if (paused) toggleMotion();
+  played = true;
+  sceneSelect.value = button.dataset.effect;
+  sceneSelect.dispatchEvent(new Event('change'));
+});
+function showScene({ effect, next, transitioning, blend, weights }) {
+  showEffect(weights);
   const scene = SCENES[effect], incoming = SCENES[next];
-  const title = transitioning ? `${scene.label} → ${incoming.label}` : scene.label;
+  // Choosing the scene being left turns the change around, so name it in the direction it moves.
+  const reversing = transitioning && sceneSelect.value === effect;
+  const title = !transitioning ? scene.label
+    : reversing ? `${incoming.label} → ${scene.label}` : `${scene.label} → ${incoming.label}`;
   const gesture = drawing.editing() ? 'Draw on the canvas. Pause between strokes to let the particles settle'
     : transitioning && blend >= 0.5 ? incoming.gesture : scene.gesture;
   const label = `${title}. ${gesture}.`;
@@ -98,7 +188,7 @@ function resize() {
   const scale = Math.min(
     device.limits.maxTextureDimension2D / side,
     devicePixelRatio,
-    HOST_POLICY.maxDpr,
+    scaleLimit,
   );
   const width = Math.max(1, Math.round(canvas.clientWidth * scale));
   const height = Math.max(1, Math.round(canvas.clientHeight * scale));
@@ -112,17 +202,18 @@ function resize() {
   }
 }
 function reset() {
+  returnAge = null;
   generation++;
   clock.reset();
-  formation.reset(logoEnabled);
-  shape = 0;
+  formation.reset(logoEnabled, true);
+  shape = Number(logoEnabled);
   time = 0;
   interaction.clear();
   if (gpu) {
     gpu.destroy();
     gpu = null;
   }
-  gpu = createCycleGpu(device, canvas, format, Number(countSelect.value), drawing.artwork);
+  gpu = createCycleGpu(device, canvas, format, Number(countSelect.value), drawing.artwork, logoEnabled);
   updateControls();
   lastTime = 0;
   lastCompletion = 0;
@@ -140,7 +231,8 @@ function meter(now) {
   lastCompletion = now;
   if (sampleTime < HOST_POLICY.metricS) return;
   const value = samples / sampleTime;
-  document.querySelector('#frame').textContent = `${Math.round(value)} fps`;
+  document.querySelector('#frame').textContent =
+    `${Math.round(value)} fps · ${canvas.width} × ${canvas.height} · first frame ${(firstFrameMs / 1000).toFixed(1)} s`;
   fps.push(value);
   if (fps.length > HOST_POLICY.graphSamples) fps.shift();
   samples = 0;
@@ -182,20 +274,26 @@ async function frame(now) {
   inFlight++;
   try {
     resize();
-    // A stalled frame must not skip the visible blend or its GPU handoff.
-    const elapsedDt = paused || !lastTime ? 0 :
-      Math.min(CYCLE_POLICY.maxFrameS, Math.max(0, (now - lastTime) / 1000));
-    const dt = Math.min(CYCLE_POLICY.maxDtS, elapsedDt);
+    const dt = paused || !lastTime ? 0 :
+      Math.min(CYCLE_POLICY.maxDtS, Math.max(0, (now - lastTime) / 1000));
     lastTime = now;
-    const cycle = clock.advance(elapsedDt, sceneSelect.value);
+    const cycle = clock.advance(dt, sceneSelect.value);
     const { weights } = cycle;
-    const interacting = interaction.advance(elapsedDt, weights);
+    const interacting = interaction.advance(dt, weights);
     if (cycle.completed) formation.retarget(drawing.active());
     shape = formation.advance(
-      elapsedDt, logoEnabled, cycle.transitioning, interacting, cycle.blend,
+      dt, logoEnabled || camera.visible(), cycle.transitioning, interacting, cycle.blend, camera.visible(),
     );
+    if (!paused && time > HOST_POLICY.openingS) camera.tick(now);
+    if (returnAge !== null) {
+      returnAge += dt;
+      const progress = Math.min(1, returnAge / HOST_POLICY.returnS);
+      gpu.easeReturn(1 - progress ** 3);
+      if (progress === 1) returnAge = null;
+    }
     time += dt;
-    gpu.uniforms(dt, time, shape, pointer, Number(stepsSelect.value), weights, burst, Number(forceSelect.value));
+    gpu.uniforms(dt, time, shape, pointer, Number(stepsSelect.value), weights, burst, Number(forceSelect.value), camera.motion(),
+      cycle.transitioning ? SCENE_ORDER.indexOf(cycle.next) : -1);
     const encoder = device.createCommandEncoder({ label: 'Fawn cycle frame' });
     if (cycle.started) gpu.prepareScene(encoder, cycle.next);
     if (dt > 0) {
@@ -208,13 +306,15 @@ async function frame(now) {
     drawing.afterDraw();
     interaction.consume();
     showScene(cycle);
+    const submitted = performance.now();
     const completion = device.queue.onSubmittedWorkDone();
     // Queue order keeps each simulation update before its draw. Allow the next
     // refresh to be requested without building an unbounded GPU backlog.
     if (!paused) schedule(false);
     await completion;
     if (!running || currentGeneration !== generation) return;
-    if (!paused) meter(performance.now());
+    if (dt > 0 && !firstFrameMs) firstFrameMs = performance.now();
+    if (!paused) { govern(performance.now() - submitted); meter(performance.now()); }
   } catch (error) {
     fail(error);
   } finally {
@@ -230,7 +330,8 @@ function fail(error) {
   status.textContent = 'Unavailable';
   failure.hidden = false;
   failure.textContent = error.message || String(error);
-  for (const control of controls) control.disabled = true;
+  for (const control of [...controls, cameraButton]) control.disabled = true;
+  camera.destroy();
   drawing.stop();
   gpu?.destroy();
   gpu = null;
@@ -270,6 +371,7 @@ sceneSelect.addEventListener('change', () => {
     cancelAnimationFrame(raf);
     raf = 0;
     interaction.clear();
+    camera.stop();
     drawing.suspend();
     dreamvision.enter();
     sceneLabel.textContent = 'DreamVision';
@@ -290,6 +392,7 @@ formationSelect.addEventListener('change', () => {
   formation.retarget(drawing.active());
   schedule();
 });
+let reopenCamera = false;
 document.addEventListener('visibilitychange', () => {
   generation++;
   lastTime = 0;
@@ -298,7 +401,13 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     cancelAnimationFrame(raf);
     raf = 0;
-  } else schedule();
+    reopenCamera = camera.state() === 'on';
+    camera.stop();
+  } else {
+    schedule();
+    if (reopenCamera) openCamera();
+    reopenCamera = false;
+  }
 });
 canvas.addEventListener('keydown', (event) => {
   if (event.code === 'Space') {
@@ -318,6 +427,7 @@ new ResizeObserver(() => schedule()).observe(canvas);
 // A page restored from the back-forward cache has no device left to draw with.
 addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
 addEventListener('pagehide', () => {
+  camera.destroy();
   dreamvision.leave();
   drawing.stop();
   running = false;
@@ -355,10 +465,17 @@ addEventListener('pagehide', () => {
       [adapter.info?.vendor, adapter.info?.architecture].filter(Boolean).join(' · ') ||
       'WebGPU connected';
     for (const control of controls) control.disabled = false;
+    cameraButton.hidden = !camera.supported();
+    cameraButton.disabled = false;
     drawing.enableExports();
     resize();
     running = true;
     reset();
+    if (new URLSearchParams(location.search).get('scene') === 'dreamvision') {
+      sceneSelect.value = 'dreamvision';
+      sceneSelect.dispatchEvent(new Event('change'));
+    }
+    openCamera();
   } catch (error) {
     fail(error);
   }

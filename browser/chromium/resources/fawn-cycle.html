@@ -26,41 +26,46 @@ header { justify-content: space-between; }
 .brand-scene { min-width: 0; }
 .brand { display: inline-flex; align-items: center; flex: none; gap: 7px; font-size: 24px; font-weight: 650; letter-spacing: -.06em; text-decoration: none; }
 .brand-logo { width: 36px; height: 32px; fill: currentColor; flex: none; }
-#effect { min-width: 0; padding-left: 10px; border-left: 1px solid #ffffff40; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .metrics { font: 12px/1.5 ui-monospace, monospace; flex: none; }
-#frame { min-width: 7ch; text-align: right; white-space: nowrap; }
 .project-link { display: inline-flex; align-items: center; min-height: 44px; font: 600 13px/1 system-ui; text-decoration: none; }
 .project-link:hover { text-decoration: underline; }
-#status { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#status, #effect { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .bottom { position: relative; width: min(440px, 100%); align-self: center; }
 .toolbar { display: grid; gap: 6px; }
-.tool-dock { display: flex; flex-direction: column; gap: 6px; padding: 6px; background: #080808f2; border: 1px solid var(--fawn-edge); border-radius: 19px; }
-.primary-actions, .utility-actions { display: grid; gap: 5px; }
-.primary-actions { order: 1; grid-template-columns: 2fr 1fr 1fr; }
-.utility-actions { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.tool-dock :is(button, summary, .scene-control) { padding-inline: 3px; font-size: 13px; border-radius: 11px; white-space: nowrap; }
-.input-mode { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; background: #111; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--fawn-edge); }
-.input-mode button { background: transparent; border: 2px solid transparent; }
-.input-mode button[aria-pressed="true"] {
- color: #111; border-color: transparent;
- background: linear-gradient(#fafafa, #fafafa) padding-box, var(--prism) border-box;
-}
+.tool-dock { display: flex; flex-direction: column; gap: 6px; }
+.dock { display: flex; justify-content: center; align-items: center; gap: 8px; }
+.dock > button, .dock summary { display: grid; place-items: center; width: 48px; min-height: 48px; padding: 0; border-radius: 50%; background: #0b0b0bd9; }
+.dock svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#camera[aria-pressed="true"] { color: var(--fawn-ink); background: var(--fawn-primary); }
+#camera[aria-pressed="true"] .off { display: none; }
+#camera[data-state="starting"] { animation: waiting 1.2s ease-in-out infinite alternate; }
+@keyframes waiting { to { opacity: .45; } }
+#effects { --at: 0; position: relative; display: grid; grid-template-columns: repeat(3, 1fr); flex: 0 1 310px; height: 48px; padding: 4px; border: 1px solid var(--fawn-edge); border-radius: 24px; background: #0b0b0bd9; }
+#effects::before { content: ''; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 20px; background: #ffffff2e; box-shadow: inset 0 0 0 1px #ffffff4d; transform: translateX(calc(var(--at) * 100%)); }
+#effects button { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 20px; background: none; color: #fff; }
+#effects button { transition: opacity .4s ease; }
+#effects button[aria-pressed="false"] { opacity: .72; }
+.dock #dream-save { width: auto; padding-inline: 16px; border-radius: 24px; }
+#voices { --at: 0; grid-column: 1 / -1; position: relative; display: grid; grid-template-columns: repeat(3, 1fr); height: 48px; padding: 4px; border: 1px solid var(--fawn-edge); border-radius: 24px; }
+#voices::before { content: ''; position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 8px) / 3); border-radius: 20px; background: #ffffff2e; box-shadow: inset 0 0 0 1px #ffffff4d; transform: translateX(calc(var(--at) * 100%)); transition: transform .6s cubic-bezier(.6, 0, .2, 1); }
+#voices button { position: relative; min-width: 0; min-height: 0; padding: 0; border: 0; border-radius: 20px; background: none; color: #fff; transition: opacity .4s ease; }
+#voices button[aria-pressed="false"] { opacity: .72; }
+#voices button:disabled { opacity: .35; }
+.actions { display: flex; gap: 5px; }
+.actions > * { flex: 1 1 0; min-width: 0; }
+#draw[aria-pressed="true"] { border-color: #fff9; }
+.chrome { transition: opacity .5s ease; }
+body.idle .chrome { opacity: 0; transition-duration: 1.2s; }
+body.idle .chrome :is(button, details, a, select, label) { pointer-events: none; }
+body.idle #view { cursor: none; }
+@media (prefers-reduced-motion: reduce) { .chrome, body.idle .chrome, #voices::before { transition: none; } }
 .details > summary { display: flex; justify-content: center; cursor: pointer; list-style: none; }
 .details > summary::-webkit-details-marker { display: none; }
 .details[open] > summary { border-color: #fff9; }
-.details-panel { position: absolute; z-index: 5; left: 0; bottom: calc(100% + 7px); width: min(360px, 100%); max-height: max(88px, calc(100dvh - 190px)); overflow-y: auto; overscroll-behavior: contain; padding: 14px; border: 1px solid var(--fawn-edge); border-radius: 16px; background: var(--fawn-panel); line-height: 1.5; font-size: 13px; }
-.export-panel { left: auto; right: 0; width: max-content; max-width: 100%; }
-.export-panel button { padding-inline: 12px; }
-.utility-actions > * { grid-row: 1; }
-.scene-control { grid-column: 1; position: relative; justify-content: center; gap: 4px; }
-.scene-control::after { content: ''; width: 5px; height: 5px; margin-top: -3px; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
-.scene-control select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.scene-control:focus-within { outline: 2px solid var(--fawn-focus); outline-offset: 2px; }
-#restart, #restore-fawn, #drawing-edits { grid-column: 2 / 5; }
-#drawing-edits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-#drawing-export, #dream-export { grid-column: 5; }
-#drawing-export[data-recording] > summary { border-color: #f0a7be; }
-#export-status { padding: 6px 10px; border-radius: 8px; background: #101010; font-size: 12px; justify-self: end; }
+.dock .details { position: static; }
+.details-panel { position: absolute; z-index: 5; right: 0; bottom: calc(100% + 7px); width: min(360px, 100%); max-height: max(88px, calc(100dvh - 190px)); overflow-y: auto; overscroll-behavior: contain; padding: 14px; border: 1px solid var(--fawn-edge); border-radius: 16px; background: var(--fawn-panel); line-height: 1.5; font-size: 13px; }
+#canvas-settings[data-recording] > summary { color: #ff8f9f; border-color: #ff8f9f; }
+#export-status { padding: 6px 10px; border-radius: 8px; background: #101010; font-size: 12px; justify-self: center; }
 #export-status:empty { display: none; }
 .details-panel p { margin: 0 0 12px; }
 .settings { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
@@ -75,10 +80,9 @@ body.drawing-input #view { cursor: crosshair; }
 #dream-canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max(100vw, calc(100dvh * 16 / 9)); height: max(100dvh, calc(100vw * 9 / 16)); touch-action: none; cursor: crosshair; }
 #dream-canvas[aria-disabled="true"] { cursor: not-allowed; }
 body.dreamvision :is(#view, #sketch) { visibility: hidden; }
-body.dreamvision :is(.cycle-controls, #drawing-export, #restart, #restore-fawn, #drawing-edits, #export-status) { display: none; }
-body:not(.dreamvision) :is(#dream-tools, #dream-status, #dream-export) { display: none; }
-#dream-status { grid-column: 2 / 5; align-self: center; text-align: center; font-size: 11px; line-height: 1.25; }
-#dream-reset { grid-column: 3; }
+body.dreamvision :is(#camera, #effects, #canvas-actions, #restore-fawn, #drawing-edits, #export-status) { display: none; }
+body:not(.dreamvision) :is(#dream-tools, #dream-status, #dream-save) { display: none; }
+#dream-status { flex: 3 1 0; align-self: center; text-align: center; font-size: 11px; line-height: 1.25; }
 #dream-choices { position: absolute; z-index: 4; left: 0; right: 0; bottom: calc(100% + 7px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 9px; max-height: max(96px, calc(100dvh - 166px)); overflow: auto; pointer-events: auto; background: var(--fawn-panel); border: 1px solid var(--fawn-edge); border-radius: 16px; }
 #dream-choices figure { min-width: 0; margin: 0; }
 #dream-choices canvas { display: block; width: 100%; border-radius: 8px; }
@@ -116,7 +120,7 @@ body:not(.dreamvision) :is(#dream-tools, #dream-status, #dream-export) { display
 </svg><span>fawn</span></a>
   <span id="effect">Flows</span>
  </div>
- <div class="metrics"><span id="frame">— fps</span><a class="project-link" href="https://github.com/clocksmith/fawn">GitHub</a></div>
+ <div class="metrics"><a class="project-link" href="https://github.com/clocksmith/fawn">GitHub</a></div>
  <span id="status" role="status">Connecting…</span>
 </header>
 <main class="bottom">
@@ -125,52 +129,49 @@ body:not(.dreamvision) :is(#dream-tools, #dream-status, #dream-export) { display
   <section id="dream-choices" aria-label="Gravity previews" hidden></section>
   <template id="dream-card"><figure><figcaption></figcaption><canvas width="448" height="252" role="img"></canvas><p></p><button>Apply</button></figure></template>
   <div class="tool-dock">
-   <div class="primary-actions cycle-controls">
-    <div class="input-mode" role="group" aria-label="Canvas mode">
-     <button id="move" aria-pressed="true" disabled>Move</button>
-     <button id="draw" aria-pressed="false" disabled>Draw</button>
-    </div>
-    <button id="motion" disabled>Pause</button>
-    <details id="canvas-settings" class="details" name="canvas-panel">
-     <summary class="fawn-control">Settings</summary>
-     <div class="details-panel">
-      <p id="adapter">Connecting to your GPU…</p>
-      <div class="settings">
-       <label>Formation<select id="formation-select" disabled><option value="free">Free</option><option value="branded" selected>Branded</option></select></label>
-       <label>Hand force<select id="force-select" disabled><option value="0.5">Gentle · 0.5×</option><option value="1" selected>Standard · 1×</option><option value="2">Strong · 2×</option></select></label>
-       <label>Particles<select id="count-select" disabled></select></label>
-       <label>Steps<select id="steps-select" disabled></select></label>
-      </div>
-      <p id="load">Connecting…</p>
-      <canvas id="fps-graph" aria-label="Completed frames per second over time"></canvas>
-     </div>
-    </details>
+   <div class="actions" id="drawing-edits" hidden>
+    <button id="undo-sketch" disabled>Undo</button>
+    <button id="clear-sketch" disabled>Clear</button>
+    <button id="move" class="fawn-primary" aria-pressed="true" disabled>Done</button>
    </div>
-   <div class="primary-actions" id="dream-tools">
+   <button id="restore-fawn" hidden>Restore Fawn</button>
+   <div class="actions" id="dream-tools">
     <button id="dream-try" class="fawn-primary" disabled>Try gravity</button>
     <button id="dream-resume" hidden>Discard</button>
     <button id="dream-reset" disabled>Reset</button>
    </div>
-   <div class="utility-actions">
-    <label class="scene-control fawn-control">Scene
-     <select id="drawing-scene" disabled>
-      <option value="">Cycle</option><option value="flow">Flows</option><option value="wave">Magnets</option><option value="particles">Particles</option><option value="dreamvision">DreamVision</option>
-     </select>
-    </label>
-    <button id="restart" aria-label="Restart animation" disabled>Restart</button>
-    <div id="drawing-edits" hidden>
-     <button id="undo-sketch" disabled>Undo</button>
-     <button id="clear-sketch" disabled>Clear</button>
+   <div class="dock">
+    <button id="camera" aria-label="Camera" aria-pressed="false" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6.5" width="12.5" height="11" rx="2.5"/><path d="m15.5 10.8 5.5-3v8.4l-5.5-3"/><path class="off" d="M3.5 3.5l17 17"/></svg></button>
+    <div id="effects" role="group" aria-label="Effect">
+     <button data-effect="flow" disabled>Flows</button><button data-effect="wave" disabled>Magnets</button><button data-effect="particles" disabled>Particles</button>
     </div>
-    <button id="restore-fawn" hidden>Restore Fawn</button>
-    <details id="drawing-export" class="details" name="canvas-panel">
-     <summary class="fawn-control">Export</summary>
-     <div class="details-panel export-panel fawn-actions"><button id="still" disabled>Save PNG</button><button id="video" disabled>Record animation</button></div>
-    </details>
     <span id="dream-status" role="status"></span>
-    <details id="dream-export" class="details" name="canvas-panel">
-     <summary class="fawn-control">Export</summary>
-     <div class="details-panel export-panel fawn-actions"><button id="dream-save">Save PNG</button></div>
+    <button id="dream-save">Save PNG</button>
+    <details id="canvas-settings" class="details">
+     <summary class="fawn-control" aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></summary>
+     <div class="details-panel">
+      <div class="settings" id="canvas-actions">
+       <div id="voices" role="group" aria-label="Sound"><button data-voice="" aria-pressed="true">Silent</button><button data-voice="solo" aria-pressed="false">Solo</button><button data-voice="unison" aria-pressed="false">Unison</button></div>
+       <button id="video" disabled>Record</button>
+       <button id="still" disabled>Save PNG</button>
+       <button id="draw" aria-pressed="false" disabled>Draw</button>
+       <button id="motion" disabled>Pause</button>
+      </div>
+      <div class="settings">
+       <label>Effect<select id="drawing-scene" disabled>
+        <option value="">Cycle</option><option value="flow">Flows</option><option value="wave">Magnets</option><option value="particles">Particles</option><option hidden value="dreamvision">DreamVision</option>
+       </select></label>
+       <label>Formation<select id="formation-select" disabled><option value="free">Free</option><option value="branded" selected>Branded</option></select></label>
+       <label>Hand force<select id="force-select" disabled><option value="0.5">Gentle · 0.5×</option><option value="1" selected>Standard · 1×</option><option value="2">Strong · 2×</option></select></label>
+       <label>Particles<select id="count-select" disabled></select></label>
+       <label>Steps<select id="steps-select" disabled></select></label>
+       <button id="restart" aria-label="Restart animation" disabled>Restart</button>
+      </div>
+      <p id="adapter">Connecting to your GPU…</p>
+      <p id="load">Connecting…</p>
+      <p id="frame">— fps</p>
+      <canvas id="fps-graph" aria-label="Completed frames per second over time"></canvas>
+     </div>
     </details>
    </div>
   </div>

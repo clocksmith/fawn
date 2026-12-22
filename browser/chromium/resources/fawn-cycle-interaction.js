@@ -1,6 +1,6 @@
 // Pointer accumulation and scene-weighted release. Consume once after a submitted frame.
 const MAGNETIC_RELEASE = Object.freeze({ chargeS: 1.5, durationS: 0.7,
-  minimumCharge: 0.2, speed: 0.21, radius: 0.65 });
+  minimumCharge: 0.2, speed: 0.21, radius: 0.65, scatterCharge: 3, scatterRadius: 1.4, scatterS: 2.2 });
 function createCycleInteraction(canvas, { schedule, isPaused, weights, isEnabled = () => true }) {
   const pointer = {
     x: 0.5,
@@ -15,7 +15,7 @@ function createCycleInteraction(canvas, { schedule, isPaused, weights, isEnabled
     heldS: 0,
   };
   const burst = { x: 0.5, y: 0.5, age: 0, charge: 0, strength: 0,
-    radius: MAGNETIC_RELEASE.radius };
+    radius: MAGNETIC_RELEASE.radius, durationS: MAGNETIC_RELEASE.durationS };
   function clear() {
     if (pointer.id !== null && canvas.hasPointerCapture(pointer.id))
       canvas.releasePointerCapture(pointer.id);
@@ -69,6 +69,8 @@ function createCycleInteraction(canvas, { schedule, isPaused, weights, isEnabled
       burst.x = pointer.x;
       burst.y = pointer.y;
       burst.age = 0;
+      burst.radius = MAGNETIC_RELEASE.radius;
+      burst.durationS = MAGNETIC_RELEASE.durationS;
       burst.charge = weight * (MAGNETIC_RELEASE.minimumCharge
         + (1 - MAGNETIC_RELEASE.minimumCharge) * pointer.heldS / MAGNETIC_RELEASE.chargeS);
     } else burst.charge = burst.strength = 0;
@@ -96,10 +98,16 @@ function createCycleInteraction(canvas, { schedule, isPaused, weights, isEnabled
   });
   return {
     pointer, burst, clear,
+    // Throw everything outward from the centre, as when the fawn becomes a person.
+    scatter() {
+      Object.assign(burst, { x: 0.5, y: 0.5, age: 0,
+        charge: MAGNETIC_RELEASE.scatterCharge, radius: MAGNETIC_RELEASE.scatterRadius,
+        durationS: MAGNETIC_RELEASE.scatterS });
+    },
     advance(elapsedDt, weights) {
       if (pointer.down)
         pointer.heldS = Math.min(MAGNETIC_RELEASE.chargeS, pointer.heldS + elapsedDt * weights.wave);
-      const releaseProgress = Math.min(1, burst.age / MAGNETIC_RELEASE.durationS);
+      const releaseProgress = Math.min(1, burst.age / burst.durationS);
       burst.strength = burst.charge * MAGNETIC_RELEASE.speed * (1 - releaseProgress) ** 2;
       burst.age += elapsedDt;
       return pointer.down || pointer.moved || burst.strength > 0;

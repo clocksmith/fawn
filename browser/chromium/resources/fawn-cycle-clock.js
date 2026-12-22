@@ -2,70 +2,81 @@
 // gathers late in the hold; input keeps each scene's response through every blend.
 import { SCENES, SCENE_ORDER, sceneWeights } from './fawn-scenes.js';
 const CYCLE_POLICY = Object.freeze({
-  version: 14,
-  formation: Object.freeze({ delayS: 2.5, settleS: 2, responseRate: 4, interaction: 'local' }),
+  version: 15,
+  formation: Object.freeze({ introHoldS: 3.5, delayS: 2.5, settleS: 2, responseRate: 4, interaction: 'local' }),
+  // One step for the clock, the forces and the fields: a stalled frame slows all three together.
   maxDtS: 0.033,
-  maxFrameS: 0.1,
+  chosenS: 4,
+  hurry: 3,
 });
 // Quintic smootherstep: zero velocity and acceleration at each end of the lerp.
 function smootherstep(progress) {
   return progress ** 3 * (progress * (progress * 6 - 15) + 10);
 }
+// Left alone, scenes follow their order. A chosen scene is reached directly from wherever the
+// material is: choosing the scene just left plays the change backwards, and a third choice
+// hurries the current change to its end first, so nothing ever jumps.
 function createCycleClock() {
-  let elapsed = 0, phase = 0, scene = 0, prepared = false;
-  const cycleDuration = SCENE_ORDER.reduce((total, id) =>
-    total + SCENES[id].holdS + SCENES[id].transitionS, 0);
-  const currentScene = () => SCENES[SCENE_ORDER[scene % SCENE_ORDER.length]];
+  let elapsed = 0, held = 0, progress = 0, current = 0, next = 1, durationS = null;
+  const scene = index => SCENES[SCENE_ORDER[index]];
+  function begin(destination, seconds) {
+    next = destination;
+    progress = 0;
+    durationS = seconds;
+  }
+  function settle(index) {
+    current = index;
+    next = SCENE_ORDER.indexOf(scene(index).next);
+    held = progress = 0;
+    durationS = null;
+  }
+  function state() {
+    const transitioning = durationS !== null, effect = SCENE_ORDER[current], arriving = SCENE_ORDER[next];
+    const blend = smootherstep(progress);
+    return {
+      elapsedS: elapsed,
+      phaseS: transitioning ? scene(current).holdS + progress * durationS : held,
+      index: current,
+      effect,
+      next: arriving,
+      transitioning,
+      blend,
+      weights: sceneWeights(effect, arriving, blend, transitioning),
+    };
+  }
   return {
     advance(dt, pinnedScene = null) {
       if (!Number.isFinite(dt) || dt < 0) throw new Error(`Invalid cycle timestep: ${dt}`);
-      const previousScene = scene;
+      const chosen = pinnedScene ? SCENE_ORDER.indexOf(pinnedScene) : -1;
+      let left = dt, started = false, completed = false;
       elapsed += dt;
-      // A scene selected by the user keeps running its solver. Reach it via
-      // the same handoffs as the cycle, skipping only the intervening holds.
-      if (dt > 0 && pinnedScene && phase < currentScene().holdS) {
-        if (pinnedScene === SCENE_ORDER[scene % SCENE_ORDER.length]) dt = 0;
-        else phase = currentScene().holdS;
+      while (left > 0) {
+        if (durationS === null) {
+          if (chosen === current) break;
+          if (chosen >= 0) begin(chosen, CYCLE_POLICY.chosenS);
+          else {
+            const wait = scene(current).holdS - held;
+            if (left < wait) { held += left; break; }
+            left -= wait;
+            begin(next, scene(current).transitionS);
+          }
+          started = true;
+          continue;
+        }
+        const back = chosen === current;
+        const rate = chosen >= 0 && !back && chosen !== next ? CYCLE_POLICY.hurry : 1;
+        const need = (back ? progress : 1 - progress) * durationS / rate;
+        if (left < need) { progress += (back ? -1 : 1) * left * rate / durationS; break; }
+        left -= need;
+        settle(back ? current : next);
+        completed = !back;
       }
-      phase += dt;
-      const cycles = Math.floor(phase / cycleDuration);
-      if (cycles > 0) {
-        phase -= cycles * cycleDuration;
-        scene += cycles * SCENE_ORDER.length;
-        prepared = false;
-      }
-      while (phase >= currentScene().holdS + currentScene().transitionS) {
-        phase -= currentScene().holdS + currentScene().transitionS;
-        scene++;
-        prepared = false;
-      }
-      const state = this.state();
-      const started = state.transitioning && !prepared;
-      if (started) prepared = true;
-      return { ...state, started, completed: scene !== previousScene };
+      return { ...state(), started, completed };
     },
-    state() {
-      const index = scene % SCENE_ORDER.length;
-      const effect = SCENE_ORDER[index];
-      const { next, holdS, transitionS } = currentScene();
-      const progress = Math.max(0, (phase - holdS) / transitionS);
-      const transitioning = phase >= holdS;
-      const blend = smootherstep(progress);
-      return {
-        elapsedS: elapsed,
-        phaseS: phase,
-        index,
-        effect,
-        next,
-        transitioning,
-        blend,
-        weights: sceneWeights(effect, next, blend, transitioning),
-      };
-    },
+    state,
     reset() {
       elapsed = 0;
-      phase = scene = 0;
-      prepared = false;
+      settle(0);
     },
   };
 }

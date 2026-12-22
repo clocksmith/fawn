@@ -13,13 +13,21 @@ population; scenes change the forces and appearance of that material.
 | Parcel forces, retained position/velocity/pigment, gather and release | `fawn-parcels.js` |
 | Shared surface/point footprints, relief, lighting and trails | `fawn-parcel-renderer.js` |
 | Mark geometry, boundary field and formation response | `fawn-formation.js` |
+| Camera consent, frame capture, and person arrival or departure | `fawn-camera.js` |
+| Person mask network, run as WGSL on the page's device | `fawn-person.js`, `fawn-person.bin` |
+| Silk currents, travel, pigment and lighting | `fawn-silk.js` |
+| Camera frame and mask to persistent sites, outline distances and colour | `fawn-portrait.js` |
 | Shared control and focus styling for the start page and Dreamvision | `fawn-ui.css` |
 | Frame submission, page lifecycle, controls and completed-frame meter | `fawn-cycle.js` |
 | DreamVision scene mounting and export | `fawn-dreamvision.js` |
 | GPU transfer kernels | `fawn-cycle-transfers.js` |
 
-The sequence is Flows (8-second hold, 6-second blend), Magnets (8 + 4), then
-Particles (8 + 4): 38 seconds of visible time. The clock returns one set of named
+The sequence is Flows (8-second hold, 6-second blend), Magnets (8 + 6), then
+Particles (8 + 6): 42 seconds of visible time. A blend is a pulse that travels
+out from the centre. Liquid crystallises into facets on its way to Magnets, cracks and
+breaks into drifting shards on its way to Particles, and swells and runs together on its way
+back to liquid: each place belongs to the old scene until the front reaches
+it and to the new one after, in both the forces and the picture. The clock returns one set of named
 weights used by input, parcel forces and rendering. Only uniform packing turns
 those into WGSL `theme.xyz` in flow / wave / particles order. `wave` is the stable
 internal identifier for the scene labelled Magnets.
@@ -36,6 +44,26 @@ when shading the canvas. Only frames with a Particles contribution read and
 write the trail textures. The host allows up to two frame submissions to await
 GPU completion, which is still what the FPS meter counts.
 
+## Opening and camera
+
+The page opens with every parcel on the fawn, holds it for 3.5 seconds, then
+releases it into Flows. The page asks for the camera
+as it opens; the browser remembers the answer for the site, and the page
+remembers **Stop** in `localStorage`. **Camera** turns it back on. It scatters the parcels and
+gathers the same population into the person in view. A portrait holds its shape
+through every scene and blend. Arrival eases over 6 seconds
+(`CAMERA_POLICY.arrivalMs`). After 0.7 seconds with nobody in view the parcels
+return to the fawn over 5 (`HOST_POLICY.returnS`). **Stop**, Draw, DreamVision, a hidden page and leaving the
+page all release the camera. Coming back to the page reopens it. Frames are processed on this device and never sent;
+the 222 KB model downloads only after permission. Camera is hidden on `file:`.
+
+The outline raster's third channel holds the artwork mask (at most 1) or, for a
+portrait, 2 plus a 21-bit colour. The fourth float of each site marks a portrait.
+Portrait sites keep their place while the person still covers them.
+
+`fawn-person.bin` is MediaPipe's selfie segmenter (Apache-2.0), repacked by
+`scripts/build-fawn-person.mjs` from the source file whose hash it checks.
+
 ## Input and the mark
 
 The cycle selects local interaction in its formation policy. Pointer movement
@@ -49,29 +77,39 @@ each scene. Scene blends release the mark and carry every parcel into the next
 field with its velocity intact.
 
 Drag to stir Flows. Hold to attract in Magnets and release to scatter. Press to
-repel in Particles or drag to sweep. Settings offers half, standard and double
+repel in Particles or drag to sweep. **More** offers half, standard and double
 hand force independently of the particle count.
 Standalone demos retain their previous global interaction response.
 
-**Move** uses the scene's forces. **Draw** inks the same canvas immediately.
-Scenes keep cycling in either mode. Choose a scene to hold it or choose
-**Pause** to stop the animation. After 600 ms without another stroke, the
-particles gather where you drew. Switching to **Move** applies pending strokes
+**Draw** inks the same canvas immediately.
+Scenes keep cycling while you draw. Choose a scene to hold it or choose
+**More → Pause** to stop the animation. After 600 ms without another stroke, the
+particles gather where you drew. **Done** applies pending strokes
 immediately. **Undo** and **Clear** edit the sketch. Escape discards pending
 strokes. Scene transitions keep the same sketch and particle population.
 
-The bottom toolbar keeps **Scene** and **Export** in fixed positions as drawing
-actions change. **Move**, **Draw**, **Pause**, and **Settings** share the bottom
-row. The FPS readout sits beside GitHub, with its graph inside Settings. Under
-**Export**, **Save PNG** captures the rendered canvas, including the current
-scene with no sketch or a paused frame. **Record animation** captures the live
+The page has a camera button, one effect switcher and a **More** panel. Tapping an effect
+goes there directly over four seconds and holds it; the marker follows the material, so
+changing your mind mid-way reverses or redirects the change without a jump. Until someone
+chooses, or after **More → Effect → Cycle**, the scenes follow their own order. Without a
+camera the fawn stands in for the person. The controls fade after four idle seconds once
+someone has played, and return with any movement or key. In **More**:
+**Save PNG** captures the rendered canvas, including the current
+scene with no sketch or a paused frame. **Record** captures the live
 canvas until **Stop and save**, using WebM or MP4 according to browser support.
+The switch above it chooses the sound: **Silent**, **Solo** (your microphone) or **Unison**
+(your microphone with a second speaker; see "Unison voice" below). The microphone is asked
+for when a recording with sound starts and closes when it ends. You hear the result in the
+saved file, not while recording. `fawn-voice-worklet.js` is built from `extension/` by
+`scripts/build-fawn-call.mjs`; do not edit it by hand.
 
-Flow relief uses the cell-centred height and central-difference normal treatment
-from the standalone shader before `8e5e6b113`, with current smooth pigment and
-lighting. The renderer's `flowCellRelief` and `flowCellPigment` switches isolate
-that appearance from solver math; they do not change simulation resolution or
-frame scheduling. The alternate full-cell pigment preview is outside the repo.
+Flows is liquid silk (`fawn-silk.js`). Each grid cell stores how far its material has
+travelled; folds, pigment and light are functions of where it came from, so ribbons stay
+sharp as they stretch, and the sheet relaxes over about five seconds. Its pigment also
+feeds the dye field, which is the colour parcels carry into the next scene.
+`fawn-person.js` matches consecutive camera frames on the GPU into a 64 × 64 velocity
+field, which stirs the same fluid. Scene time, forces and fields share one step of at
+most 33 ms, so a stalled frame slows all of them together.
 
 ## Shader editing and packaging
 
@@ -80,6 +118,8 @@ these readable modules; there is no generated shader bundle or source projection
 
 ```sh
 node browser/chromium/tests/test-fawn-cycle.mjs
+node browser/chromium/tests/test-fawn-camera.mjs <chrome> <page URL> <person-then-empty.y4m>
+node browser/chromium/tests/test-fawn-recorder.mjs <chrome> <page URL> <person.y4m>
 python3 browser/chromium/scripts/package-fawn-resources.py --output /tmp/fawn-native
 ```
 
@@ -100,7 +140,7 @@ its shader dependencies. Benchmark fixtures are excluded from product packaging.
 
 ## Interactive Dreamvision trial
 
-Choose **Scene → DreamVision**, then choose **Try gravity**. DreamVision
+Open the page with `?scene=dreamvision`, then choose **Try gravity**. DreamVision
 occupies the canvas area and has its own WebGPU device. The Cycle clock and its
 GPU resources stay in place while you explore. Choose **Cycle** or another
 scene to return to the same Cycle drawing. DreamVision is a manual selection.
@@ -133,3 +173,54 @@ The driver cache is uninstrumented. The test uses sandboxed Chrome and requires
 a hardware adapter. The result describes the tested Chrome run.
 To refresh the vendored renderer, run `dreamvision/vendor/build.py` with the
 pinned upstream source tarball and the path to esbuild 0.28.2.
+
+## Video calls
+
+`extension/` is an unpublished Chrome extension that gives Google Meet and Zoom in the
+browser a camera track made of the same material. It wraps `getUserMedia`, runs the
+page's own modules on each camera frame, and fades between the plain camera and the
+effect chosen in its popup. Frames and the person model stay on the device; the extension
+makes no requests. With an effect already chosen, the call sees black until
+the effect is ready, and black again if it fails, until someone picks Off. The person stays
+recognisable, so this is not a disguise. It uses stock Chrome WebGPU and does not need Fawn.
+
+```bash
+node scripts/build-fawn-call.mjs   # writes out/fawn-call
+node tests/test-fawn-call.mjs <Chromium that loads unpacked extensions> out/fawn-call <person.y4m>
+```
+
+The test uses a stand-in page on Meet's address and a WebRTC loopback, not a real call.
+
+### Unison voice
+
+**Unison** adds a second speaker who says what you are saying, as you say it. It reshapes
+the live microphone: one pitch period at a time, it moves your voice to another register,
+changes the apparent size of the vocal tract, and gives it a calmer melody of its own.
+Low voices get a higher companion and high voices a lower one. It follows about 10 to 20 ms
+behind and stops when you do. It is following, not predicting: it never says a word you
+have not begun.
+
+It is off until chosen. If Voice is on Solo when the call opens its microphone, the call
+gets the original track and Unison starts the next time the microphone is opened. Your own
+voice passes through at its original level, with the companion added at 0.8. Others hear
+it; you do not hear it locally. Nothing is recorded, transcribed or sent anywhere else.
+
+`companion.js` runs in an AudioWorklet and uses Jinxycat's pitch analysis and stop gate from
+the Simulatte checkout. It uses no GPU: waiting for a result would take longer than the work.
+
+```bash
+node tests/test-fawn-voice.mjs <Chromium that loads unpacked extensions> out/fawn-call <person.y4m>
+```
+
+This test uses synthetic sentences and a mock microphone, plus a recording of a person if
+`HUMAN` names one. With `WHISPER` set to a whisper.cpp model it also compares the words.
+It is not a live call.
+
+## Slow GPUs
+
+Phones start with 32,768 particles, two physics steps and a device pixel ratio of at most
+1.5. On any device, when submitted frames take longer than 22 ms on average to complete,
+the canvas drops to 80% of its resolution and is measured again, down to 0.75 pixels per
+CSS pixel; it does not go back up until the page reloads. Settled scenes use smaller
+shaders compiled after the first frame, and free silk skips the particle pass it would
+hide. **More** shows the frame rate, canvas size and time to the first frame on the device.

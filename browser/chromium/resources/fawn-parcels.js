@@ -1,6 +1,9 @@
+import { SCENE_PULSE_WGSL } from './fawn-scenes.js';
 // Persistent moving material. Formation steers momentum, never projects positions onto a mask.
 const PARCEL_POLICY = Object.freeze({
-  version: 13,
+  version: 14,
+  pulseKick: 0.9,
+  shardSpeed: 0.75,
   strideFloats: 16,
   workgroup: 128,
   targetGrid: 384,
@@ -39,6 +42,12 @@ const PARCEL_POLICY = Object.freeze({
   pressReach: 0.35,
   boundaryBand: 0.025,
   particleBoundaryBand: 0.08,
+  portraitDeformation: 0.3,
+  portraitColorResponse: 14,
+  portraitSpring: Object.freeze([5, 1]),
+  portraitArrivalSpring: 0.06,
+  portraitCatchUp: Object.freeze([0.06, 0.4]),
+  portraitScatter: 0.007,
   worldEdge: 1.65,
   initialRadius: 1.65,
 });
@@ -67,6 +76,16 @@ fn mark_at(pos:vec2<f32>)->vec4<f32> {
    mix(logoBoundary[q.y*u32(size)+b.x],logoBoundary[q.y*u32(size)+q.x],f.x),f.y);
  return vec4<f32>(mark.xyz,mark.w*2.0);
 }
+// A camera portrait stores 2 plus a 7-bit-per-channel colour where artwork stores its mask.
+fn portrait_at(pos:vec2<f32>)->vec4<f32> {
+ let size=${PARCEL_POLICY.targetGrid}u;
+ let p=vec2<u32>(clamp((pos*0.5+0.5)*f32(size),vec2<f32>(0),vec2<f32>(f32(size)-1.0)));
+ let stored=logoBoundary[p.y*size+p.x].z;
+ if(stored<2.0){return vec4<f32>(0);}
+ let packed=u32(stored)-2u;
+ return vec4<f32>(vec3<f32>(vec3<u32>(packed>>14u,packed>>7u,packed)&vec3<u32>(127u))/127.0,1);
+}
+${SCENE_PULSE_WGSL}
 fn cell(p:vec2<i32>)->u32 {
  let q=clamp(p,vec2<i32>(0),vec2<i32>(i32(u.grid.x)-1));return u32(q.y)*u32(u.grid.x)+u32(q.x);
 }
@@ -98,18 +117,18 @@ fn particle_spiral(pos:vec2<f32>)->vec2<f32> {
 fn velocity_at(pos:vec2<f32>)->vec2<f32> {
  var v=vec2<f32>(0);
  // Keep the orbital field active as the particles gather.
- let free=u.theme.z*mix(1.0,${PARCEL_POLICY.formedParticleField},u.theme.w);
- if(u.theme.x>0.0){v+=flow_at(pos).xy*2.0*u.theme.x;}
- if(u.theme.y>0.0){
+ let free=scene.z*mix(1.0,${PARCEL_POLICY.formedParticleField},scene.w);
+ if(scene.x>0.0){v+=flow_at(pos).xy*2.0*scene.x;}
+ if(scene.y>0.0){
   let delta=2.0/u.grid.x;
   let gradient=vec2<f32>(wave_at(pos+vec2<f32>(delta,0)).x-wave_at(pos-vec2<f32>(delta,0)).x,
     wave_at(pos+vec2<f32>(0,delta)).x-wave_at(pos-vec2<f32>(0,delta)).x)*u.grid.x*0.025;
   // Material circulates around the magnets and is drawn into them, leaving no stray fluid between;
   // the forming mark keeps the circulation but not the pull, so it stays one whole film.
-  v+=(vec2<f32>(-gradient.y,gradient.x)+gradient*${PARCEL_POLICY.magneticPull}*(1.0-u.theme.w))*u.theme.y;
+  v+=(vec2<f32>(-gradient.y,gradient.x)+gradient*${PARCEL_POLICY.magneticPull}*(1.0-scene.w))*scene.y;
  }
  let drift=${PARCEL_POLICY.particleDriftGain}*free
-   +${PARCEL_POLICY.formationCirculation}*u.theme.w*u.theme.x;
+   +${PARCEL_POLICY.formationCirculation}*scene.w*scene.x;
  if(drift>0.0){v+=particle_flow(pos)*drift;}
  if(free>0.0){v+=particle_spiral(pos)*free;}
  // The outer boundary is circular and outside every supported viewport, not a visible box.
@@ -125,6 +144,7 @@ fn advectGuides(@builtin(global_invocation_id) gid:vec3<u32>){
  let i=gid.x;if(i>=guideSide*guideSide){return;}
  let rest=vec2<f32>(f32(i%guideSide),f32(i/guideSide))*2.0/f32(guideSide-1u)-1.0;
  let prev=logoBoundary[guideBase+i].xy;
+ enterScene(rest+prev,u.theme,u.grid.w,u.grid.y);
  let current=velocity_at(rest+prev);
  let travel=current*${PARCEL_POLICY.guideTravelS};
  let bounded=travel/max(1.0,length(travel)/${PARCEL_POLICY.maxGuideTravel});
@@ -142,10 +162,10 @@ fn hand_at(pos:vec2<f32>)->vec2<f32> {
  let pointerDelta=u.pointer.xy-pos;
  let reach=0.012/max(dot(pointerDelta,pointerDelta),0.018);
  // Magnets attract and Particles repel; where they cancel mid-blend a held press swirls instead.
- let swirl=u.pointer.w*min(u.theme.y,u.theme.z)*${PARCEL_POLICY.pressSwirl}.0;
- var v=(pointerDelta*u.pointer.z*(u.theme.y+u.theme.z)+vec2<f32>(-pointerDelta.y,pointerDelta.x)*swirl)*reach;
+ let swirl=u.pointer.w*min(scene.y,scene.z)*${PARCEL_POLICY.pressSwirl}.0;
+ var v=(pointerDelta*u.pointer.z*(scene.y+scene.z)+vec2<f32>(-pointerDelta.y,pointerDelta.x)*swirl)*reach;
  // A held drag sweeps nearby magnetic and particle material along with the hand.
- v+=u.view.zw*${PARCEL_POLICY.pressSweep}*(u.theme.y+u.theme.z)
+ v+=u.view.zw*${PARCEL_POLICY.pressSweep}*(scene.y+scene.z)
    *exp(-dot(pointerDelta,pointerDelta)/(${PARCEL_POLICY.pressSweepRadius}*${PARCEL_POLICY.pressSweepRadius}));
  return v/max(1.0,length(v)/${PARCEL_POLICY.speedLimit});
 }
@@ -154,10 +174,19 @@ fn spectral(phase:f32)->vec3<f32> { return 0.5+0.5*cos(vec3<f32>(0,2,4)+phase*6.
 fn main(@builtin(global_invocation_id) gid:vec3<u32>) {
  let i=gid.x;if(i>=arrayLength(&src)){return;}
  var p=src[i];let dt=u.grid.z;let shape=u.theme.w;
+ enterScene(p.pos,u.theme,u.grid.w,u.grid.y);
  let hash=(i*1664525u+1013904223u)^(i>>9u);
  let v0=velocity_at(p.pos);let midpoint=p.pos+v0*(dt*0.5);
  var targetVelocity=velocity_at(midpoint);
  targetVelocity/=max(1.0,length(targetVelocity)/${PARCEL_POLICY.speedLimit});
+ // The front of a scene change shoves material outward as it converts it.
+ targetVelocity+=p.pos/max(length(p.pos),0.05)*pulseRim*${PARCEL_POLICY.pulseKick};
+ // Turning to particles, the material breaks: each shard leaves as one piece, then crumbles.
+ if(pulseInto.z>0.0&&pulseAge>-0.03&&pulseAge<0.55){
+  let shard=shardAt(p.pos);let heading=shard.w*6.2831853;
+  let away=normalize(p.pos+0.0001)*0.55+vec2<f32>(cos(heading),sin(heading));
+  targetVelocity+=away*${PARCEL_POLICY.shardSpeed}*(0.4+shard.w)*smoothstep(-0.03,0.05,pulseAge)*(1.0-smoothstep(0.12,0.55,pulseAge));
+ }
  if(u.burst.z>0.0){
   let away=p.pos-u.burst.xy;let distance=length(away);
   // Coincident gathered parcels need distinct directions when the magnet releases.
@@ -170,10 +199,12 @@ fn main(@builtin(global_invocation_id) gid:vec3<u32>) {
  var before=vec4<f32>(0,0,0,1);
  // Sites are ordered by row. Scale the displacement to the on-screen mark.
  let lastSite=arrayLength(&goals)-1u;
- let deformation=shape*min(1.0,goals[lastSite].y-goals[0].y);
+ // Above 0 is a live portrait; below 0 eases the parcels back to the artwork.
+ let live=max(0.0,goals[0].w);let returning=max(0.0,-goals[0].w);
+ let deformation=shape*min(1.0,goals[lastSite].y-goals[0].y)*mix(1.0,${PARCEL_POLICY.portraitDeformation},live);
  if(shape>0.0){before=mark_at(p.pos-deformation*guideOffset(p.pos));}
  let inward=before.xy/max(length(before.xy),0.000001);
- let velocityResponse=mix(${PARCEL_POLICY.velocityResponse}.0,${PARCEL_POLICY.particleVelocityResponse},u.theme.z);
+ let velocityResponse=mix(${PARCEL_POLICY.velocityResponse}.0,${PARCEL_POLICY.particleVelocityResponse},scene.z);
  // Stratify the slots in the silhouette. Cycle counts are powers of two, so
  // an odd multiplier visits every parcel index once, including at low counts.
  let count=arrayLength(&src);
@@ -181,17 +212,20 @@ fn main(@builtin(global_invocation_id) gid:vec3<u32>) {
  let site=goals[min(u32((f32(rank)+0.5)*f32(arrayLength(&goals))/f32(count)),arrayLength(&goals)-1u)];
  var goal=site.xy;
  if(shape>0.0){
+  // Several parcels share each live site; spread them so skin and cloth have no gaps.
+  let around=f32((hash>>8u)&65535u)*(6.2831853/65535.0);
+  goal+=live*vec2<f32>(cos(around),sin(around))*sqrt(f32((hash>>3u)&1023u)/1023.0)*${PARCEL_POLICY.portraitScatter};
   goal+=deformation*guideOffset(site.xy);
-  if(u.theme.z>0.0){
+  if(scene.z>0.0){
    // Orbit within the thickness of this feature, at the local galaxy's angular speed.
    let radius=min(site.z*0.5,${PARCEL_POLICY.maxGatheredOrbit});
    let omega=clamp(length(particle_spiral(site.xy))/max(length(site.xy),0.05),0.8,4.0);
    let angle=f32(hash&65535u)*(6.2831853/65535.0)+u.grid.w*omega;
-   goal+=vec2<f32>(cos(angle),sin(angle))*radius*shape*u.theme.z;
+   goal+=vec2<f32>(cos(angle),sin(angle))*radius*shape*scene.z;
   }
  }
  let arrival=0.35+1.65*f32((hash>>16u)&65535u)/65535.0;
- let boundaryBand=mix(${PARCEL_POLICY.boundaryBand},${PARCEL_POLICY.particleBoundaryBand},u.theme.z);
+ let boundaryBand=mix(${PARCEL_POLICY.boundaryBand},${PARCEL_POLICY.particleBoundaryBand},scene.z);
  let inside=smoothstep(-boundaryBand,0.0,before.w);
  // Recruit distant parcels strongly. Inside the mark allow free travel around
  // each guide before its spring tightens, weighted by the thickness of this part.
@@ -204,21 +238,25 @@ fn main(@builtin(global_invocation_id) gid:vec3<u32>) {
  let homeDistance=length(p.home-p.pos);
  let arrived=1.0-smoothstep(0.0,${PARCEL_POLICY.releaseDistance},homeDistance);
  release*=exp(-dt*(${PARCEL_POLICY.releaseResponse}.0*(arrived+shape)
-   +${PARCEL_POLICY.particleReleaseDecay}.0*u.theme.z));
+   +${PARCEL_POLICY.particleReleaseDecay}.0*scene.z));
  let releaseWeight=release*(1.0-shape);
  // Material under a held press follows the hand; formation and return resume on release.
  let held=u.pointer.w*(1.0-smoothstep(0.0,${PARCEL_POLICY.pressReach},length(u.pointer.xy-p.pos)));
  // Particles retain their free-flight momentum longer before the gather force builds.
- let gather=shape*mix(1.0,shape,u.theme.z)*(1.0-held);
- let spring=${PARCEL_POLICY.formationSpring}.0*arrival*gather*pull*(u.theme.x
-   +${PARCEL_POLICY.magneticFormationGain}*u.theme.y+${PARCEL_POLICY.particleFormationGain}.0*u.theme.z);
+ let gather=shape*mix(1.0,shape,scene.z)*(1.0-held);
+ let spring=${PARCEL_POLICY.formationSpring}.0*arrival*gather*pull*(scene.x
+   +${PARCEL_POLICY.magneticFormationGain}*scene.y+${PARCEL_POLICY.particleFormationGain}.0*scene.z)
+   // Keep up with a moving person nearby; distant material still streams in.
+   // A new portrait gathers slowly: its sites carry the arrival from just above 0 to 1.
+   *select(mix(1.0,${PARCEL_POLICY.portraitArrivalSpring},returning),mix(${PARCEL_POLICY.portraitArrivalSpring},mix(${PARCEL_POLICY.portraitSpring[0]}.0,${PARCEL_POLICY.portraitSpring[1]}.0,
+     smoothstep(${PARCEL_POLICY.portraitCatchUp.join(',')},guideDistance)),live),live>0.0);
  // Material spirals in while the live field keeps carrying it, rather than taking straight lines.
  let toGoal=goal-p.pos;
  // The outline only catches material that has reached it; distant material is not squeezed inward.
  let edge=max(0.0,-before.w)*(1.0-smoothstep(0.0,${PARCEL_POLICY.boundaryReach},-before.w));
  // Released particles disperse on their own momentum and field instead of retracing home.
  let spread=${PARCEL_POLICY.releaseSpring}.0*releaseWeight*(1.0-held)
-   *mix(1.0,${PARCEL_POLICY.particleReleaseSpring},u.theme.z);
+   *mix(1.0,${PARCEL_POLICY.particleReleaseSpring},scene.z);
  let fieldResponse=mix(velocityResponse,${PARCEL_POLICY.formationFieldResponse}.0,gather*(1.0-inside));
  // The hand acts quickly on every material, independent of the particles' slow field response.
  let hand=hand_at(p.pos);let handResponse=${PARCEL_POLICY.pressResponse}.0
@@ -243,12 +281,12 @@ fn main(@builtin(global_invocation_id) gid:vec3<u32>) {
  p.formation=vec2<f32>(shape,release);
  let index=cell(vec2<i32>((p.pos*0.5+0.5)*u.grid.x));
  var dye=vec3<f32>(0);var flow=vec4<f32>(0);var film=vec4<f32>(0);var curl=0.0;
- if(u.theme.x>0.0){
+ if(scene.x>0.0){
   dye=clamp(flowDye[index].rgb,vec3<f32>(0),vec3<f32>(8));
   flow=flow_at(p.pos);curl=flowCurl[index].y;
  }
  var tilt=vec2<f32>(0);
- if(u.theme.y>0.0){
+ if(scene.y>0.0){
   film=wave_at(p.pos);let d=2.0/u.grid.x;
   tilt=-vec2<f32>(wave_at(p.pos+vec2<f32>(d,0)).x-wave_at(p.pos-vec2<f32>(d,0)).x,
     wave_at(p.pos+vec2<f32>(0,d)).x-wave_at(p.pos-vec2<f32>(0,d)).x)*u.grid.x*0.06;
@@ -266,10 +304,16 @@ fn main(@builtin(global_invocation_id) gid:vec3<u32>) {
  let palette=vec3<f32>(0.55,0.64,0.63)+vec3<f32>(0.34,0.27,0.32)
    *cos(vec3<f32>(0.0,2.1,4.2)+(goal.x*0.65+goal.y*0.35)*3.14159);
  let particleColor=mix(p.color.rgb,palette,shape);
- let wantedColor=carriedDye*u.theme.x+carriedFilm*u.theme.y+particleColor*u.theme.z;
- let wantedMaterial=vec4<f32>((dot(dye,vec3<f32>(0.333))+length(flow.xy)*0.18)*u.theme.x+film.x*u.theme.y,
+ var wantedColor=carriedDye*scene.x+carriedFilm*scene.y+particleColor*scene.z;
+ var colorRate=${PARCEL_POLICY.colorResponse}.0;
+ if(live>0.0){
+  let portrait=portrait_at(p.pos-deformation*guideOffset(p.pos));
+  wantedColor=mix(wantedColor,portrait.rgb,portrait.a*shape);
+  colorRate=mix(colorRate,${PARCEL_POLICY.portraitColorResponse}.0,portrait.a*shape);
+ }
+ let wantedMaterial=vec4<f32>((dot(dye,vec3<f32>(0.333))+length(flow.xy)*0.18)*scene.x+film.x*scene.y,
    reflection,sign(curl)*log(1.0+abs(curl)),length(p.vel));
- let colorResponse=1.0-exp(-${PARCEL_POLICY.colorResponse}.0*dt);
+ let colorResponse=1.0-exp(-colorRate*dt);
  p.color=vec4<f32>(mix(p.color.rgb,wantedColor,colorResponse),1.0);
  p.material=clamp(mix(p.material,wantedMaterial,colorResponse),vec4<f32>(-8),vec4<f32>(8));
  dst[i]=p;
@@ -296,4 +340,18 @@ function createParcelData(grid, seed, count = grid * grid) {
   }
   return data;
 }
-export { PARCEL_POLICY, PARCEL_STRUCT, PARCEL_UPDATE, createParcelData };
+// Open on the finished mark: place each parcel on the site its shader rank selects.
+function gatherParcelData(data, targets) {
+  const count = data.length / PARCEL_POLICY.strideFloats, sites = targets.length / 4;
+  const { base, span, phase } = FawnFormation.PALETTE;
+  for (let i = 0; i < count; i++) {
+    const at = i * PARCEL_POLICY.strideFloats, rank = Math.imul(i, 2654435761 | 0) & (count - 1);
+    const site = Math.min(sites - 1, Math.floor((rank + 0.5) * sites / count)) * 4;
+    const x = targets[site], y = targets[site + 1];
+    data.set([x, y, 0, 0], at);
+    for (let c = 0; c < 3; c++) data[at + 4 + c] = base[c] + span[c] * Math.cos(c * phase + (x * 0.65 + y * 0.35) * Math.PI);
+    data[at + 14] = 1;
+  }
+  return data;
+}
+export { PARCEL_POLICY, PARCEL_STRUCT, PARCEL_UPDATE, createParcelData, gatherParcelData };

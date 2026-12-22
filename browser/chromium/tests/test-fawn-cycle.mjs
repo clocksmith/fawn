@@ -1,6 +1,6 @@
 // Focused CPU contracts: visible-time lerps, one-shot handoffs, and pointer consumption.
 import assert from 'node:assert/strict';
-import { createCycleClock, smootherstep } from '../resources/fawn-cycle-clock.js';
+import { CYCLE_POLICY, createCycleClock, smootherstep } from '../resources/fawn-cycle-clock.js';
 import { packSceneWeights } from '../resources/fawn-scenes.js';
 import { createCycleInteraction, MAGNETIC_RELEASE } from '../resources/fawn-cycle-interaction.js';
 
@@ -10,9 +10,9 @@ const clock = createCycleClock();
 for (const [time, effect, next, blend] of [
   [0, 'flow', 'wave', 0], [8, 'flow', 'wave', 0], [9.5, 'flow', 'wave', 0.103515625],
   [11, 'flow', 'wave', 0.5], [14, 'wave', 'particles', 0],
-  [22, 'wave', 'particles', 0], [24, 'wave', 'particles', 0.5],
-  [26, 'particles', 'flow', 0], [34, 'particles', 'flow', 0],
-  [36, 'particles', 'flow', 0.5], [38, 'flow', 'wave', 0],
+  [22, 'wave', 'particles', 0], [25, 'wave', 'particles', 0.5],
+  [28, 'particles', 'flow', 0], [36, 'particles', 'flow', 0],
+  [39, 'particles', 'flow', 0.5], [42, 'flow', 'wave', 0],
 ]) {
   const state = clock.advance(time - clock.state().elapsedS);
   assert.equal(state.effect, effect); assert.equal(state.next, next);
@@ -28,18 +28,18 @@ const frozen = clock.state();
 assert.deepEqual(clock.advance(0), { ...frozen, started: false, completed: false });
 assert.equal(clock.advance(3).completed, true);
 assert.equal(clock.advance(8).started, true);
-assert.equal(clock.advance(4).completed, true);
+assert.equal(clock.advance(6).completed, true);
 assert.equal(clock.advance(8).started, true);
-assert.equal(clock.advance(4).completed, true);
+assert.equal(clock.advance(6).completed, true);
 clock.reset();
-assert.equal(clock.advance(38 * 20).effect, 'flow');
+assert.equal(clock.advance(42 * 20).effect, 'flow');
 assert.equal(clock.state().phaseS, 0);
 for (const dt of [-1, NaN, Infinity]) assert.throws(() => clock.advance(dt));
 near(smootherstep(0), 0); near(smootherstep(1), 1);
 near(smootherstep(0.25), 1 - smootherstep(0.75));
 near(smootherstep(0.000001), 0);
 assert.deepEqual(packSceneWeights({ particles: 0.2, flow: 0.3, wave: 0.5 }), [0.3, 0.5, 0.2]);
-console.log('ok: 38-second cadence, asymmetric arrivals, smootherstep, pause, loop, one-shot handoffs');
+console.log('ok: 42-second cadence, smootherstep, pause, loop, one-shot handoffs');
 
 const listeners = new Map();
 let captured = null, paused = false, weights = { flow: 0.5, wave: 0.5, particles: 0 };
@@ -128,15 +128,25 @@ assert.deepEqual(Array.from(sites), Array.from(new Float32Array([
 ])));
 console.log('ok: formation sites preserve row order, clearance and holes');
 
-// Selecting a drawing scene uses the normal destination preparation on each
-// handoff. Elapsed time still advances for lighting and animation while held.
+// A chosen effect is reached directly, held, and never jumps, even when the choice changes midway.
 const pin = createCycleClock();
 assert.equal(pin.advance(0.01, 'particles').started, true);
-assert.equal(pin.advance(6, 'particles').effect, 'wave');
-assert.equal(pin.advance(0.01, 'particles').started, true);
-assert.equal(pin.advance(4, 'particles').effect, 'particles');
+assert.equal(pin.state().next, 'particles');
+assert.equal(pin.advance(CYCLE_POLICY.chosenS, 'particles').effect, 'particles');
 const pinned = pin.state();
 assert.equal(pin.advance(12, 'particles').phaseS, pinned.phaseS);
 near(pin.state().elapsedS, pinned.elapsedS + 12);
+let previous = pin.state().weights;
+const visited = new Set();
+for (let i = 0; i < 1200; i++) {
+  const choice = i < 90 ? 'flow' : i < 150 ? 'particles' : i < 600 ? 'wave' : 'flow';
+  const { weights, effect } = pin.advance(1 / 60, choice);
+  for (const id of Object.keys(weights)) assert.ok(Math.abs(weights[id] - previous[id]) < 0.03, `${id} jumped at ${i}`);
+  near(Object.values(weights).reduce((a, b) => a + b), 1);
+  previous = weights;
+  visited.add(effect);
+}
+assert.deepEqual([...visited].sort(), ['flow', 'particles', 'wave']);
+assert.equal(pin.state().effect, 'flow');
 assert.equal(pin.advance(8).started, true);
-console.log('ok: a manually selected scene uses live transitions and holds only the scene clock');
+console.log('ok: chosen effects are direct, reversible, continuous, and held');

@@ -63,11 +63,20 @@ try {
   page.on('pageerror', error => console.error(error.message));
   await page.goto(url);
   await page.waitForFunction(() => document.querySelector('#status').textContent === 'WebGPU active');
-  const click = id => page.locator('#' + id).click();
-  await page.locator('#canvas-settings > summary').click();
-  await page.selectOption('#count-select', '4096');
-  await page.selectOption('#steps-select', '1');
-  await page.locator('#canvas-settings > summary').click();
+  // Everything but the camera and the effect switcher lives in the More panel.
+  const panel = async open => {
+    await page.mouse.move(8, 200);
+    if (await page.locator('#canvas-settings').evaluate(details => details.open) !== open)
+      await page.locator('#canvas-settings > summary').click();
+  };
+  const click = async id => {
+    await panel(await page.locator('#canvas-settings #' + id).count() > 0);
+    await page.locator('#' + id).click();
+  };
+  const choose = async (id, value) => { await panel(true); await page.selectOption('#' + id, value); await panel(false); };
+  const motion = async () => { await click('motion'); await panel(false); };
+  await choose('count-select', '4096');
+  await choose('steps-select', '1');
   const before = await page.evaluate(() => ({ parcelAllocations, trailAllocations, targetWrites, simFrames }));
   assert.equal(await page.locator('#move').getAttribute('aria-pressed'), 'true');
   await click('draw');
@@ -140,14 +149,12 @@ try {
       assert.equal(await page.locator('#draw').getAttribute('aria-pressed'), 'true');
       await page.locator('#view').press('Escape');
       await page.mouse.up();
-      await page.locator('#canvas-settings > summary').click();
-      await page.selectOption('#steps-select', '4');
+      await choose('steps-select', '4');
       await page.waitForFunction(() => lastFramePasses.waveSteps === 4);
       assert.deepEqual(await page.evaluate(() => lastFramePasses), {
         forces: 1, waveSteps: 4, lighting: 1, outputAttachments: 1,
       });
-      await page.selectOption('#steps-select', '1');
-      await page.locator('#canvas-settings > summary').click();
+      await choose('steps-select', '1');
     } else if (name === 'Particles') {
       assert.equal(await page.evaluate(() => lastFramePasses.outputAttachments), 2);
     }
@@ -174,8 +181,7 @@ try {
     assert.equal(await download.failure(), null);
     return { name: download.suggestedFilename(), data: (await readFile(await download.path())).toString('base64') };
   }
-  await click('motion');
-  await page.locator('#drawing-export > summary').click();
+  await motion();
   const png = await exported('still');
   assert.equal(png.name, 'fawn-drawing.png');
   const visible = await page.evaluate(async data => {
@@ -191,7 +197,7 @@ try {
   }, png.data);
   assert.deepEqual(visible.slice(0, 2), [720, 540]);
   assert.ok(visible[2] > 32, 'PNG should contain visible artwork');
-  await click('motion');
+  await motion();
   await click('video');
   const start = await page.evaluate(() => simFrames);
   await page.waitForFunction(n => simFrames > n + 20, start);
@@ -228,27 +234,26 @@ try {
   assert.deepEqual(movie, [720, 540, true]);
   await click('draw');
   await click('clear-sketch');
-  assert.equal(await page.locator('#drawing-export').isVisible(), true);
+  assert.equal(await page.locator('#canvas-settings').isVisible(), true);
   const beforeSettle = await page.evaluate(() => targetWrites);
   await page.mouse.click(260, 151);
   await page.waitForFunction(previous => targetWrites > previous, beforeSettle);
   assert.equal(await page.evaluate(() => targetWrites), beforeSettle + 1);
   await click('move');
   await click('restore-fawn');
-  assert.equal(await page.locator('#drawing-export').isVisible(), true);
-  await page.locator('#drawing-export > summary').click();
+  assert.equal(await page.locator('#canvas-settings').isVisible(), true);
   assert.equal((await exported('still')).name, 'fawn.png');
   assert.equal(await page.evaluate(() => parcelAllocations), before.parcelAllocations);
-  await click('motion');
+  await motion();
   await click('draw');
   const pausedWrites = await page.evaluate(() => targetWrites);
   await page.mouse.click(260, 151);
   await page.waitForFunction(previous => targetWrites > previous, pausedWrites);
   assert.equal(await page.locator('#status').textContent(), 'Paused');
   assert.equal(await page.locator('#sketch').evaluate(pad => pad.classList.contains('settled')), false);
-  await click('motion');
+  await motion();
   assert.equal(await page.locator('#sketch').getAttribute('class'), 'settled');
-  await page.selectOption('#drawing-scene', 'wave');
+  await choose('drawing-scene', 'wave');
   await click('move');
   await click('draw');
   assert.equal(await page.locator('#drawing-scene').inputValue(), 'wave');

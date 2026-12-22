@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Fawn",
+  "version": "0.1.0",
+  "description": "Turns your camera into flowing silk, magnetic film or particles in Google Meet and Zoom, with an optional second voice.",
+  "minimum_chrome_version": "121",
+  "permissions": ["storage"],
+  "icons": { "128": "icon-128.png" },
+  "web_accessible_resources": [
+    { "resources": ["voice-worklet.js"], "matches": ["https://meet.google.com/*", "https://*.zoom.us/*"], "use_dynamic_url": true }
+  ],
+  "action": { "default_popup": "popup.html", "default_icon": "icon-128.png" },
+  "content_scripts": [
+    { "matches": ["https://meet.google.com/*", "https://*.zoom.us/*"], "js": ["call.js"], "run_at": "document_start", "world": "MAIN", "all_frames": true },
+    { "matches": ["https://meet.google.com/*", "https://*.zoom.us/*"], "js": ["bridge.js"], "run_at": "document_start", "all_frames": true }
+  ]
+}

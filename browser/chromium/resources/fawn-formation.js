@@ -10,14 +10,14 @@
 
   const WORKLOAD = Object.freeze({ version: 2, counts: [1024, 4096, 16384, 65536, 262144, 1048576, 4194304, 16777216],
     cycleCounts: [1024, 4096, 16384, 32768, 65536, 262144],
-    steps: [1, 2, 4, 8], defaultCount: 65536, defaultSteps: 4, mobileCycleCount: 32768,
+    steps: [1, 2, 4, 8], defaultCount: 65536, defaultSteps: 4, mobileCycleCount: 32768, mobileSteps: 2,
     defaultCounts: Object.freeze({ flow: 65536, wave: 65536, particles: 4096, cycle: 65536 }) });
 
   function configureWorkload(count, steps, kind, mobile = false) {
     if (!(kind in WORKLOAD.defaultCounts)) throw Error(`Unknown Fawn workload: ${kind}`);
     count.replaceChildren(...(kind === 'cycle' ? WORKLOAD.cycleCounts : WORKLOAD.counts).map(value => new Option(value.toLocaleString(), String(value))));
     steps.replaceChildren(...WORKLOAD.steps.map(value => new Option(String(value), String(value))));
-    count.value = String(kind === 'cycle' && mobile ? WORKLOAD.mobileCycleCount : WORKLOAD.defaultCounts[kind]); steps.value = String(WORKLOAD.defaultSteps);
+    count.value = String(kind === 'cycle' && mobile ? WORKLOAD.mobileCycleCount : WORKLOAD.defaultCounts[kind]); steps.value = String(kind === 'cycle' && mobile ? WORKLOAD.mobileSteps : WORKLOAD.defaultSteps);
   }
 
   function limitCount(select, maximum) {
@@ -68,6 +68,7 @@
 
   function transition(schedule = POLICY) {
     const responseRate = schedule.responseRate ?? TRANSITION.responseRate;
+    const introHoldS = schedule.introHoldS ?? TRANSITION.holdS;
     let age = 0, idle = 0, opening = false, quiet = 0, value = 0, velocity = 0;
     let releaseStart = null;
     return Object.freeze({
@@ -75,7 +76,8 @@
         age = idle = velocity = 0; quiet = 0; releaseStart = null;
         opening = enabled && intro; value = opening ? 1 : 0;
       },
-      advance(dt, enabled, active, interacting = active, releaseProgress = 1) {
+      // A held shape, such as a live portrait, gathers through every scene and blend.
+      advance(dt, enabled, active, interacting = active, releaseProgress = 1, held = false) {
         if (dt <= 0) return value;
         const previousQuiet = quiet;
         quiet = interacting ? POLICY.interactionQuietS : Math.max(0, quiet - dt);
@@ -87,8 +89,8 @@
         age += dt;
         let target;
         if (opening) {
-          const t = Math.min(1, Math.max(0, (age - TRANSITION.holdS) / TRANSITION.disperseS));
-          idle = Math.max(0, age - TRANSITION.holdS - TRANSITION.disperseS);
+          const t = Math.min(1, Math.max(0, (age - introHoldS) / TRANSITION.disperseS));
+          idle = Math.max(0, age - introHoldS - TRANSITION.disperseS);
           target = Math.max(1 - ease(t), strength(idle, true, schedule));
         } else {
           if (!active && enabled) idle += settlingDt;
@@ -100,6 +102,7 @@
           // Scheduled release follows the appearance blend; input still releases immediately.
           if (releaseStart !== null) target = releaseStart * (1 - releaseProgress);
         }
+        if (held) { target = 1; opening = false; releaseStart = null; }
         // Preserve value and velocity as targets change, including interruptions.
         const offset = value - target, rate = velocity + responseRate * offset;
         const decay = Math.exp(-responseRate * dt);
@@ -112,7 +115,7 @@
       },
       disperse() {
         if (!opening) return 0;
-        const t = (age - TRANSITION.holdS) / TRANSITION.disperseS;
+        const t = (age - introHoldS) / TRANSITION.disperseS;
         return t > 0 && t < 1 ? Math.sin(t * Math.PI) ** 2 * TRANSITION.disperseForce : 0;
       },
       retarget(immediate = false) {
