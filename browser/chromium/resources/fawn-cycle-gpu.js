@@ -155,8 +155,12 @@ function createCycleGpu(device, canvas, format, count, artwork = () => document.
     setTargets(targets, raster, targets.length / (4 * PARCEL_POLICY.targetGrid ** 2));
     return targets;
   }
+  let shownSize = '';
   function resize() {
-    const targets = retarget();
+    // A change of resolution alone keeps the shape that is standing.
+    const size = `${canvas.clientWidth} ${canvas.clientHeight}`;
+    const targets = size === shownSize ? null : retarget();
+    shownSize = size;
     renderer.resize();
     return targets;
   }

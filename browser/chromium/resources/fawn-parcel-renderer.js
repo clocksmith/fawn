@@ -4,7 +4,7 @@ import { SCENE_PULSE_WGSL, packSceneWeights } from './fawn-scenes.js';
 import { SILK_POLICY, SILK_SURFACE_WGSL } from './fawn-silk.js';
 import { WORKGROUP_SIZE } from './fawn-wave-shaders.js';
 const PARCEL_RENDER_POLICY = Object.freeze({
-  version: 14,
+  version: 15,
   accumulationCapacity: 4096,
   materialBound: 8,
   fluidRadiusCells: 2.2,
@@ -33,9 +33,13 @@ const PARCEL_RENDER_POLICY = Object.freeze({
   portraitPrism: Object.freeze([0.22, 0.45]),
   portraitLight: 1.25,
   portraitSettleS: 0.4,
+  // Broad footprints need few texels: draw parcels so the smallest radius is this many.
+  splatRadiusTexels: 4,
+  splatLevels: 8,
+  minimumSplatScale: 0.25,
 });
 const HEADER = `
-struct Params { view:vec4<f32>, screen:vec4<f32>, theme:vec4<f32>, material:vec4<f32>, trail:vec4<f32> }
+struct Params { view:vec4<f32>, screen:vec4<f32>, theme:vec4<f32>, material:vec4<f32>, trail:vec4<f32>, splat:vec4<f32> }
 @group(0) @binding(0) var<uniform> u:Params;
 ${SCENE_PULSE_WGSL}`;
 function parcelSplats(colorOnly = false) {
@@ -114,12 +118,14 @@ struct Out { @builtin(position) position:vec4<f32>,@location(0) uv:vec2<f32> }
  let quad=array<vec2<f32>,4>(vec2<f32>(-1,-1),vec2<f32>(1,-1),vec2<f32>(-1,1),vec2<f32>(1,1));
  var out:Out;out.position=vec4<f32>(quad[i],0,1);out.uv=quad[i]*vec2<f32>(0.5,-0.5)+0.5;return out;
 }
+// Parcels fill the top-left part of their textures; stay half a texel inside it.
+fn splatUV(uv:vec2<f32>)->vec2<f32> {return clamp(uv*u.splat.xy,u.screen.xy*0.5,u.splat.xy-u.screen.xy*0.5);}
 fn materialAt(uv:vec2<f32>)->vec4<f32> {
- let weight=textureSampleLevel(colorField,imageSampler,uv,0.0).a;
- return textureSampleLevel(geometryField,imageSampler,uv,0.0)/max(weight,0.000001);
+ let at=splatUV(uv);let weight=textureSampleLevel(colorField,imageSampler,at,0.0).a;
+ return textureSampleLevel(geometryField,imageSampler,at,0.0)/max(weight,0.000001);
 }
 fn spectral(t:f32)->vec3<f32> {return 0.5+0.5*cos(vec3<f32>(0,2,4)+t*6.28318);}
-fn densityAt(uv:vec2<f32>)->f32 {return textureSampleLevel(colorField,imageSampler,uv,0.0).a/max(u.view.w,0.000001);}
+fn densityAt(uv:vec2<f32>)->f32 {return textureSampleLevel(colorField,imageSampler,splatUV(uv),0.0).a/max(u.view.w,0.000001);}
 fn shade(in:Out)->vec4<f32> {
  if(kind==0){enterScene((in.uv*vec2<f32>(2,-2)+vec2<f32>(-1,1))*u.view.xy,u.theme,u.screen.w,u.trail.w);}
  else if(kind==3){scene=vec4<f32>(0,1,0,u.theme.w);}
@@ -128,7 +134,7 @@ fn shade(in:Out)->vec4<f32> {
   let free=(in.uv*vec2<f32>(2,-2)+vec2<f32>(-1,1))*u.view.xy*0.5+0.5;
   return vec4<f32>(1.0-exp(-silkSurface(free,max(u.view.x,u.view.y)*u.screen.x,u.screen.w)*${PARCEL_RENDER_POLICY.exposure}),1);
  }
- let color=textureSampleLevel(colorField,imageSampler,in.uv,0.0);let density=color.a/max(u.view.w,0.000001);
+ let color=textureSampleLevel(colorField,imageSampler,splatUV(in.uv),0.0);let density=color.a/max(u.view.w,0.000001);
  let pigment=color.rgb/max(color.a,0.000001);let material=materialAt(in.uv);
  let pointColor=clamp(pigment*(0.85+material.w*0.15),vec3<f32>(0),vec3<f32>(1.0-${PARCEL_RENDER_POLICY.radianceFloor}));
  let carried=1.0-exp(-density*${PARCEL_RENDER_POLICY.coverageGain});
@@ -139,11 +145,12 @@ fn shade(in:Out)->vec4<f32> {
  }
  var gradient=vec2<f32>(0);
  if(scene.x>0.0){
-  let l=materialAt(in.uv-vec2<f32>(u.screen.x,0)).x;
-  let r=materialAt(in.uv+vec2<f32>(u.screen.x,0)).x;
-  let b=materialAt(in.uv+vec2<f32>(0,u.screen.y)).x;
-  let t=materialAt(in.uv-vec2<f32>(0,u.screen.y)).x;
-  gradient=vec2<f32>(r-l,t-b)*(u.screen.z*0.25);
+  let texel=u.screen.xy/u.splat.xy;
+  let l=materialAt(in.uv-vec2<f32>(texel.x,0)).x;
+  let r=materialAt(in.uv+vec2<f32>(texel.x,0)).x;
+  let b=materialAt(in.uv+vec2<f32>(0,texel.y)).x;
+  let t=materialAt(in.uv-vec2<f32>(0,texel.y)).x;
+  gradient=vec2<f32>(r-l,t-b)*(u.screen.z*0.25)*u.splat.xy;
  }
  let fieldUV=(in.uv*vec2<f32>(2,-2)+vec2<f32>(-1,1))*u.view.xy*0.5+0.5;
  let fluidWeight=scene.x+scene.y;
@@ -262,7 +269,7 @@ struct Surface { @location(0) color:vec4<f32>, @location(1) trail:vec4<f32> }
 function createParcelRenderer(device, canvas, format, count, parcels, waves, grid, flow) {
   const uniform = device.createBuffer({
     label: 'Cycle parcel rendering uniforms',
-    size: 80,
+    size: 96,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
   const magneticField = device.createBuffer({
@@ -387,6 +394,12 @@ function createParcelRenderer(device, canvas, format, count, parcels, waves, gri
     const particleRadius = (PARCEL_RENDER_POLICY.particleRadiusPx * 2) / side;
     const freeRadius = fluidRadius + (particleRadius - fluidRadius) * weights.particles;
     const radius = freeRadius + (Math.min(freeRadius, formedRadius) - freeRadius) * shape;
+    // Particles are drawn at full resolution whenever any are in view.
+    const smallest = weights.particles > 0 ? particleRadius : fluidRadius + (Math.min(fluidRadius, formedRadius) - fluidRadius) * shape;
+    const wanted = PARCEL_RENDER_POLICY.splatRadiusTexels / (smallest * Math.max(canvas.width, canvas.height) * 0.5);
+    const level = Math.max(PARCEL_RENDER_POLICY.minimumSplatScale,
+      Math.min(1, Math.ceil(wanted * PARCEL_RENDER_POLICY.splatLevels) / PARCEL_RENDER_POLICY.splatLevels));
+    const splatSize = [Math.ceil(canvas.width * level), Math.ceil(canvas.height * level)];
     const normalization = Math.min(1, PARCEL_RENDER_POLICY.accumulationCapacity / count);
     const trailRetention = haveTrail ? Math.exp(-Math.max(0, time - lastTime) / PARCEL_RENDER_POLICY.particleTrailS) : 0;
     const settle = 1 - Math.exp(-Math.max(0, time - (lastTime ?? time)) / PARCEL_RENDER_POLICY.portraitSettleS);
@@ -413,6 +426,7 @@ function createParcelRenderer(device, canvas, format, count, parcels, waves, gri
         portrait * shape,
         formedRadius,
         arriving,
+        splatSize[0] / canvas.width, splatSize[1] / canvas.height, 0, 0,
       ]),
     );
     if (weights.wave > 0) {
@@ -427,7 +441,7 @@ function createParcelRenderer(device, canvas, format, count, parcels, waves, gri
     // Free silk hides every parcel, so nothing needs to be splatted under it.
     const still = arriving < 0 ? (weights.flow === 1 ? (shape <= 0.02 ? 1 : 2) : magnetic ? 3 : 0) : 0;
     const surface = settled[still];
-    if (!surface || still !== 1) splat(encoder, index, magnetic);
+    if (!surface || still !== 1) splat(encoder, index, magnetic, splatSize);
     const trail = weights.particles > 0 ? 1 : 0;
     const colorAttachments = [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }];
     if (trail) colorAttachments.push({
@@ -444,7 +458,7 @@ function createParcelRenderer(device, canvas, format, count, parcels, waves, gri
     if (trail) trailIndex = 1 - trailIndex;
     haveTrail = Boolean(trail);
   }
-  function splat(encoder, index, magnetic) {
+  function splat(encoder, index, magnetic, [width, height]) {
     const pass = encoder.beginRenderPass({
       label: 'Fawn per-parcel material',
       colorAttachments: (magnetic ? textureViews.slice(0, 1) : textureViews).map((view) => ({
@@ -454,6 +468,7 @@ function createParcelRenderer(device, canvas, format, count, parcels, waves, gri
         clearValue: [0, 0, 0, 0],
       })),
     });
+    pass.setViewport(0, 0, width, height, 0, 1);
     pass.setPipeline(splats[magnetic]);
     pass.setBindGroup(0, groups[magnetic][index]);
     pass.draw(4, count);

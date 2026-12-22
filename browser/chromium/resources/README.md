@@ -219,8 +219,13 @@ It is not a live call.
 ## Slow GPUs
 
 Phones start with 32,768 particles, two physics steps and a device pixel ratio of at most
-1.5. On any device, when submitted frames take longer than 22 ms on average to complete,
-the canvas drops to 80% of its resolution and is measured again, down to 0.75 pixels per
-CSS pixel; it does not go back up until the page reloads. Settled scenes use smaller
-shaders compiled after the first frame, and free silk skips the particle pass it would
-hide. **More** shows the frame rate, canvas size and time to the first frame on the device.
+1.5. When frames arrive more than 17.6 ms apart, and the GPU is what they wait for, in two
+measurements running, the page gives up camera rate, then canvas pixels (down to 0.75 per
+CSS pixel, remembered for the next visit and undone if it does not help), then half its physics steps. Motion never slows.
+
+The camera network is timed when it loads. A slow GPU runs it in up to six slices, one per
+drawn frame, so the person updates less often but drawing does not wait. Reading the camera
+and shaping the person happen in `fawn-portrait-worker.js`. Parcels are drawn at the lowest
+resolution that keeps their radius at four texels. Settled scenes use smaller shaders
+compiled after the first frame, and free silk skips the particle pass it would hide.
+**More** shows the frame rate, canvas size and time to the first frame on the device.

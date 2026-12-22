@@ -115,7 +115,7 @@ function createPortrait(grid, frame, random = Math.random) {
         const gx = (column + 0.5) / step - 0.5, cx = Math.floor(gx), fx = gx - cx, i = (row * grid + column) * 4;
         const a = signed(cx, cy), b = signed(cx + 1, cy), c = signed(cx, cy + 1), d = signed(cx + 1, cy + 1);
         const dx = (b - a) * (1 - fy) + (d - c) * fy, dy = (c - a) * (1 - fx) + (d - b) * fx;
-        const norm = Math.max(Math.hypot(dx, dy), 1e-6);
+        const norm = Math.max(Math.sqrt(dx * dx + dy * dy), 1e-6);
         raster[i] = dx / norm;
         raster[i + 1] = dy / norm;
         raster[i + 3] = (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy;

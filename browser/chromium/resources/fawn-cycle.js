@@ -8,7 +8,7 @@ import { SCENES, SCENE_ORDER } from './fawn-scenes.js';
 import { createCycleInteraction } from './fawn-cycle-interaction.js';
 import { PARCEL_POLICY } from './fawn-parcels.js';
 const HOST_POLICY = Object.freeze({ version: 3, maxDpr: 2, mobileDpr: 1.5, metricS: 0.5, graphSamples: 60, framesInFlight: 2, idleMs: 4000, returnS: 5, openingS: 2.5,
-  slowMs: 22, slowSamples: 24, settleSamples: 12, scaleStep: 0.8, minScale: 0.75 });
+  slowMs: 17.6, busyMs: 12, slowSamples: 20, settleSamples: 8, breakMs: 250, targetMs: 14, scaleSteps: Object.freeze([0.6, 0.9]), minScale: 0.75, helped: 0.95 });
 const canvas = document.querySelector('#view');
 const status = document.querySelector('#status');
 const failure = document.querySelector('#failure');
@@ -46,18 +46,48 @@ let raf = 0,
   time = 0,
   inFlight = 0,
   shape = 0;
-// Drawing resolution follows the GPU: a device that cannot keep up gets fewer pixels, never slower motion.
-let scaleLimit = mobile ? HOST_POLICY.mobileDpr : HOST_POLICY.maxDpr, waitTotal = 0, waits = 0, firstFrameMs = 0;
-function govern(waitMs) {
+// The page follows the GPU: one that misses frames gives up camera rate, then pixels, then solver steps.
+let scaleLimit = mobile ? HOST_POLICY.mobileDpr : HOST_POLICY.maxDpr, firstFrameMs = 0, fewerSteps = false, sharper = null, pixelsHelp = true;
+// A device that needed fewer pixels last time starts a little above what it settled on.
+const SCALE_CHOICE = 'fawn-scale';
+try { scaleLimit = Math.min(scaleLimit, Math.max(HOST_POLICY.minScale, Number(localStorage.getItem(SCALE_CHOICE)) * 1.15 || scaleLimit)); } catch {}
+let waitTotal = 0, waits = 0, governedFrom = 0, governedAt = 0, slowWindows = 0;
+function govern(waitMs, now) {
+  // A pause or a hidden tab is not a slow frame.
+  if (now - governedAt > HOST_POLICY.breakMs) waits = waitTotal = slowWindows = 0;
+  governedAt = now;
   // The first frames after a change include its own setup.
-  if (++waits <= HOST_POLICY.settleSamples) return;
+  if (++waits <= HOST_POLICY.settleSamples) { governedFrom = now; return; }
   waitTotal += waitMs;
-  if (waits < HOST_POLICY.settleSamples + HOST_POLICY.slowSamples) return;
-  const mean = waitTotal / HOST_POLICY.slowSamples, current = Math.min(devicePixelRatio, scaleLimit);
+  const count = waits - HOST_POLICY.settleSamples;
+  if (count < HOST_POLICY.slowSamples) return;
+  const wait = waitTotal / count, interval = (now - governedFrom) / count;
+  const current = Math.min(devicePixelRatio, scaleLimit);
   waits = waitTotal = 0;
-  if (mean > HOST_POLICY.slowMs && current > HOST_POLICY.minScale)
-    scaleLimit = Math.max(HOST_POLICY.minScale, current * HOST_POLICY.scaleStep);
+  // Late frames with a quick GPU are the display's own rate or another tab's work.
+  if (interval < HOST_POLICY.slowMs || wait < HOST_POLICY.busyMs) { slowWindows = 0; return; }
+  // One stall is not a slow GPU; act when it lasts.
+  if (++slowWindows < 2) return;
+  slowWindows = 0;
+  if (camera.yieldTime()) return;
+  // Fewer pixels that did not help the same scene mean something else is slow: put them back.
+  const { effect, transitioning } = clock.state(), scene = `${effect} ${transitioning}`;
+  if (sharper?.scene === scene && interval > sharper.interval * HOST_POLICY.helped) {
+    pixelsHelp = false;
+    keepScale(sharper.scale);
+  }
+  sharper = null;
+  if (pixelsHelp && current > HOST_POLICY.minScale) {
+    const [most, least] = HOST_POLICY.scaleSteps, step = Math.sqrt(HOST_POLICY.targetMs / interval);
+    sharper = { scale: current, interval, scene };
+    keepScale(Math.max(HOST_POLICY.minScale, current * Math.min(least, Math.max(most, step))));
+  } else fewerSteps = true;
 }
+function keepScale(scale) {
+  scaleLimit = scale;
+  try { localStorage.setItem(SCALE_CHOICE, scale.toFixed(2)); } catch {}
+}
+const solverSteps = () => Math.max(1, Number(stepsSelect.value) / (fewerSteps ? 2 : 1));
 let sampleTime = 0,
   samples = 0,
   lastCompletion = 0,
@@ -284,7 +314,7 @@ async function frame(now) {
     shape = formation.advance(
       dt, logoEnabled || camera.visible(), cycle.transitioning, interacting, cycle.blend, camera.visible(),
     );
-    if (!paused && time > HOST_POLICY.openingS) camera.tick(now);
+    if (!paused && time > HOST_POLICY.openingS) camera.tick(now, cycle.transitioning);
     if (returnAge !== null) {
       returnAge += dt;
       const progress = Math.min(1, returnAge / HOST_POLICY.returnS);
@@ -292,13 +322,13 @@ async function frame(now) {
       if (progress === 1) returnAge = null;
     }
     time += dt;
-    gpu.uniforms(dt, time, shape, pointer, Number(stepsSelect.value), weights, burst, Number(forceSelect.value), camera.motion(),
+    gpu.uniforms(dt, time, shape, pointer, solverSteps(), weights, burst, Number(forceSelect.value), camera.motion(),
       cycle.transitioning ? SCENE_ORDER.indexOf(cycle.next) : -1);
     const encoder = device.createCommandEncoder({ label: 'Fawn cycle frame' });
     if (cycle.started) gpu.prepareScene(encoder, cycle.next);
     if (dt > 0) {
-      gpu.simulate(encoder, cycle.effect, Number(stepsSelect.value));
-      if (cycle.transitioning) gpu.simulate(encoder, cycle.next, Number(stepsSelect.value));
+      gpu.simulate(encoder, cycle.effect, solverSteps());
+      if (cycle.transitioning) gpu.simulate(encoder, cycle.next, solverSteps());
     }
     if (dt > 0) gpu.advanceParcels(encoder);
     gpu.draw(encoder, context.getCurrentTexture().createView(), weights, time, cycle.elapsedS, shape);
@@ -314,7 +344,7 @@ async function frame(now) {
     await completion;
     if (!running || currentGeneration !== generation) return;
     if (dt > 0 && !firstFrameMs) firstFrameMs = performance.now();
-    if (!paused) { govern(performance.now() - submitted); meter(performance.now()); }
+    if (!paused) { const done = performance.now(); govern(done - submitted, done); meter(done); }
   } catch (error) {
     fail(error);
   } finally {

@@ -1,17 +1,15 @@
 // Camera mode: frames stay on this device and become particle targets, never an upload.
 import { INPUT_SIZE, createPersonModel } from './fawn-person.js';
-import { createPortrait } from './fawn-portrait.js';
-const CAMERA_POLICY = Object.freeze({ version: 1, width: 640, height: 480, minimumIntervalMs: 33, lostMs: 700, motionHoldS: 0.08, motionGapS: 0.25, arrivalMs: 6000 });
+const CAMERA_POLICY = Object.freeze({ version: 2, width: 640, height: 480, minimumIntervalMs: 33, lostMs: 700, motionHoldS: 0.08, motionGapS: 0.25, arrivalMs: 6000,
+  sliceMs: 5, maxSlices: 6 });
 
 export function createCameraMode({ grid, extent, apply, lose, onChange, onError }) {
   const video = document.createElement('video');
   video.muted = video.playsInline = true;
-  const frame = document.createElement('canvas');
-  frame.width = frame.height = INPUT_SIZE;
-  const context = frame.getContext('2d', { willReadFrequently: true });
-  let model, portrait, stream = null, state = 'off', session = 0;
+  let model, worker = null, answer = null, stream = null, state = 'off', session = 0;
   let motion = null, motionAt = 0;
-  let busy = false, lastRun = 0, lastSeen = 0, arrivedAt = 0, visible = false;
+  let slices = 1, turn = null, spare = null;
+  let reading = false, shaping = null, lastRun = 0, lastSeen = 0, arrivedAt = 0, visible = false;
 
   function set(next) {
     state = next;
@@ -35,11 +33,25 @@ export function createCameraMode({ grid, extent, apply, lose, onChange, onError 
       model ??= (async () => {
         const response = await fetch(new URL('./fawn-person.bin', import.meta.url));
         if (!response.ok) throw Error('Could not load the camera model.');
-        return createPersonModel(device, await response.arrayBuffer());
+        const network = await createPersonModel(device, await response.arrayBuffer());
+        // Time it on this GPU: a slow one spreads each frame of the network over several drawn frames.
+        const blank = new Float32Array(INPUT_SIZE * INPUT_SIZE * 4);
+        let fastest = Infinity;
+        for (let i = 0; i < 3; i++) {
+          const began = performance.now();
+          await network.segment(blank);
+          fastest = Math.min(fastest, performance.now() - began);
+        }
+        slices = Math.max(1, Math.min(CAMERA_POLICY.maxSlices, Math.round(fastest / CAMERA_POLICY.sliceMs)));
+        return network;
       })();
       await model;
       if (current !== session) return;
-      portrait = createPortrait(grid, INPUT_SIZE);
+      worker ??= new Worker(new URL('./fawn-portrait-worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }) => { const reply = answer; answer = null; data.error ? reply.reject(Error(data.error)) : reply.resolve(data); };
+      worker.onerror = () => { answer?.reject(Error('The camera could not be read.')); answer = null; };
+      await shaping;
+      worker.postMessage({ reset: true, grid, frame: INPUT_SIZE });
       visible = false;
       set('on');
     } catch (error) {
@@ -60,29 +72,49 @@ export function createCameraMode({ grid, extent, apply, lose, onChange, onError 
     if (visible) { visible = false; lose(); }
     set('off');
   }
-  // Mirror the camera and crop it to the visible canvas, stretched to the model's square.
-  function capture([width, height]) {
-    const scale = Math.max(width / video.videoWidth, height / video.videoHeight);
-    const w = width / scale, h = height / scale;
-    context.setTransform(-1, 0, 0, 1, INPUT_SIZE, 0);
-    context.drawImage(video, (video.videoWidth - w) / 2, (video.videoHeight - h) / 2, w, h, 0, 0, INPUT_SIZE, INPUT_SIZE);
-    return context.getImageData(0, 0, INPUT_SIZE, INPUT_SIZE).data;
+  // The worker does one job at a time.
+  function ask(message, transfer) {
+    return new Promise((resolve, reject) => { answer = { resolve, reject }; worker.postMessage(message, transfer); });
   }
-  async function tick(now) {
-    if (state !== 'on' || busy || now - lastRun < CAMERA_POLICY.minimumIntervalMs || !video.videoWidth) return;
-    busy = true;
+  const nextFrame = () => new Promise(resolve => { turn = resolve; });
+  function failed(error, current) {
+    if (current === session) { stop(); onError(error.message || 'Camera unavailable.'); }
+  }
+  // Called once per drawn frame. A blend draws two scenes, so the network takes smaller slices then.
+  async function tick(now, blending = false) {
+    const waiting = turn;
+    turn = null;
+    waiting?.();
+    if (state !== 'on' || reading || now - lastRun < CAMERA_POLICY.minimumIntervalMs || !video.videoWidth) return;
+    reading = true;
     const gapS = (now - lastRun) / 1000;
     lastRun = now;
     const current = session;
     try {
-      const area = extent(), pixels = capture(area);
-      const network = await model;
-      const mask = await network.segment(pixels, gapS < CAMERA_POLICY.motionGapS ? gapS : 0);
+      const area = extent(), network = await model, image = await createImageBitmap(video);
+      await shaping;
+      if (current !== session) return;
+      const { input, pixels } = await ask({ image, extent: area }, [image]);
+      const mask = await network.segment(input, gapS < CAMERA_POLICY.motionGapS ? gapS : 0,
+        blending && slices > 1 ? CAMERA_POLICY.maxSlices : slices, nextFrame);
       if (current !== session) return;
       motion = network.motion;
       motionAt = performance.now();
+      await shaping;
+      if (current !== session) return;
+      // The next frame can enter the network while the worker shapes this one.
+      shaping = shapeFrame(pixels, mask, area, now, current);
+    } catch (error) { failed(error, current); } finally { reading = false; }
+  }
+  async function shapeFrame(pixels, mask, area, now, current) {
+    try {
       const progress = visible ? Math.min(1, (now - arrivedAt) / CAMERA_POLICY.arrivalMs) : 0;
-      const shape = portrait.update(pixels, mask, area, progress ** 3);
+      const returned = spare;
+      spare = null;
+      const { shape } = await ask({ pixels, mask, extent: area, arrival: progress ** 3, spare: returned },
+        [pixels.buffer, mask.buffer, ...(returned ?? []).map(array => array.buffer)]);
+      if (shape) spare = [shape.targets, shape.raster];
+      if (current !== session) return;
       if (shape) {
         const arrived = !visible;
         lastSeen = now;
@@ -93,13 +125,17 @@ export function createCameraMode({ grid, extent, apply, lose, onChange, onError 
         visible = false;
         lose();
       }
-    } catch (error) {
-      if (current === session) { stop(); onError(error.message || 'Camera unavailable.'); }
-    } finally { busy = false; }
+    } catch (error) { failed(error, current); }
   }
   return {
     supported: () => location.protocol !== 'file:' && Boolean(navigator.mediaDevices?.getUserMedia),
     start, stop, tick, state: () => state,
+    // Give drawing more of a busy GPU. False when there is nothing left to give.
+    yieldTime() {
+      if (state !== 'on' || slices >= CAMERA_POLICY.maxSlices) return false;
+      slices = Math.min(CAMERA_POLICY.maxSlices, slices + 2);
+      return true;
+    },
     // The person's movement, fading quickly when frames stop arriving.
     motion: () => (state === 'on' && motion
       ? { buffer: motion, strength: Math.exp(-(performance.now() - motionAt) / 1000 / CAMERA_POLICY.motionHoldS) } : null), visible: () => visible,
@@ -108,6 +144,8 @@ export function createCameraMode({ grid, extent, apply, lose, onChange, onError 
       model?.then(created => created.destroy(), () => {});
       model = undefined;
       motion = null;
+      worker?.terminate();
+      worker = null;
     },
   };
 }

@@ -116,6 +116,16 @@ function stepWeights(step, shapes, data) {
   return result;
 }
 
+// Multiply-adds per step, to cut the network into slices of similar length.
+function work(step, shapes) {
+  const [h, w, c] = shapes[step.out], [ih, iw, ic] = shapes[step.in[0]];
+  if (step.op === 'conv') return h * w * quads(c) * step.kernel ** 2 * quads(ic) * 4;
+  if (step.op === 'depthwise') return h * w * quads(c) * step.kernel ** 2;
+  if (step.op === 'pool') return ih * iw * quads(ic);
+  if (step.op === 'transpose') return h * w * quads(ic);
+  return h * w * quads(c) * (step.op === 'resize' ? 4 : 1);
+}
+
 async function createPersonModel(device, bytes) {
   const headerLength = new DataView(bytes).getUint32(0, true);
   const graph = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 4, headerLength)));
@@ -162,17 +172,36 @@ async function createPersonModel(device, bytes) {
   const motionGroup = device.createBindGroup({ layout: motionPipeline.getBindGroupLayout(0),
     entries: [input, previous, motion, rate].map((resource, binding) => ({ binding, resource: { buffer: resource } })) });
   const pixels = new Float32Array(maskBytes * 4);
+  // Each step also carries the cost of starting it.
+  const costs = steps.map(step => work(step, shapes) + 40000), total = costs.reduce((sum, cost) => sum + cost, 0);
   return {
     // Returns one byte of confidence per pixel of a 256 × 256 RGBA frame. One call at a time.
     motion,
     // elapsedS is the time since the previous frame, or 0 when there is none to compare.
-    async segment(rgba, elapsedS = 0) {
-      for (let i = 0; i < pixels.length; i++) pixels[i] = (i & 3) === 3 ? 0 : rgba[i] / 255;
-      device.queue.writeBuffer(input, 0, pixels);
+    // Slices are submitted one per turn(), so a slow GPU can draw between them.
+    async segment(rgba, elapsedS = 0, slices = 1, turn = null) {
+      let values = rgba;
+      if (!(rgba instanceof Float32Array)) {
+        values = pixels;
+        for (let i = 0; i < pixels.length; i++) pixels[i] = (i & 3) === 3 ? 0 : rgba[i] / 255;
+      }
+      device.queue.writeBuffer(input, 0, values);
       device.queue.writeBuffer(rate, 0, new Float32Array([elapsedS > 0 ? 1 / elapsedS : 0, 0, 0, 0]));
-      const encoder = device.createCommandEncoder({ label: 'Fawn person mask' });
-      const pass = encoder.beginComputePass({ label: 'Fawn person mask' });
-      for (const { pipeline, group, size } of passes) {
+      let encoder, pass, done = 0, slice = 1;
+      const begin = () => {
+        encoder = device.createCommandEncoder({ label: 'Fawn person mask' });
+        pass = encoder.beginComputePass({ label: 'Fawn person mask' });
+      };
+      begin();
+      for (const [index, { pipeline, group, size }] of passes.entries()) {
+        if (turn && slice < slices && done >= total * slice / slices) {
+          pass.end();
+          device.queue.submit([encoder.finish()]);
+          slice++;
+          await turn();
+          begin();
+        }
+        done += costs[index];
         pass.setPipeline(pipeline);
         pass.setBindGroup(0, group);
         pass.dispatchWorkgroups(...size);
