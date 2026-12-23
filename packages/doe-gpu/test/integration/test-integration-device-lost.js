@@ -5,7 +5,7 @@
 // generates an error.
 
 import assert from 'node:assert/strict';
-import { requestNativeDeviceOrSkip } from './native-device-test-helper.js';
+import { interfaceName, isCRuntime, isInvalidObject, requestNativeDeviceOrSkip } from './native-device-test-helper.js';
 
 const device = await requestNativeDeviceOrSkip('device lost');
 const { GPUBufferUsage, GPUTextureUsage, GPUShaderStage, GPUMapMode } = globalThis;
@@ -41,16 +41,18 @@ const created = [
   device.createRenderBundleEncoder({ colorFormats: ['rgba8unorm'] }),
 ];
 for (const object of created) {
-  assert.equal(object._invalid, true, `${object._resourceLabel} on a lost device is invalid`);
+  // Only finish(), checked below, shows whether an encoder is invalid; the C runtime also marks it.
+  if (!isCRuntime() && object instanceof GPURenderBundleEncoder) continue;
+  assert.equal(isInvalidObject(object), true, `${interfaceName(object)} on a lost device is invalid`);
 }
 const layout = created[4];
-assert.equal(device.createBindGroup({ layout, entries: [] })._invalid, true);
+assert.equal(isInvalidObject(device.createBindGroup({ layout, entries: [] })), true);
 const module = created[6];
-assert.equal(device.createComputePipeline({ layout: 'auto', compute: { module } })._invalid, true);
-assert.equal(device.createRenderPipeline({
+assert.equal(isInvalidObject(device.createComputePipeline({ layout: 'auto', compute: { module } })), true);
+assert.equal(isInvalidObject(device.createRenderPipeline({
   layout: 'auto', vertex: { module }, fragment: { module, targets: [{ format: 'rgba8unorm' }] },
-})._invalid, true);
-assert.equal((await device.createComputePipelineAsync({ layout: 'auto', compute: { module } }))._invalid, true);
+})), true);
+assert.equal(isInvalidObject((await device.createComputePipelineAsync({ layout: 'auto', compute: { module } }))), true);
 console.log('ok: creation on a lost device returns invalid objects');
 
 const mapped = device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_WRITE | GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
@@ -61,7 +63,7 @@ console.log('ok: mappedAtCreation maps host memory and mapAsync rejects with Abo
 
 const bundleEncoder = created[8];
 bundleEncoder.draw(3);
-assert.equal(bundleEncoder.finish()._invalid, true);
+assert.equal(isInvalidObject(bundleEncoder.finish()), true);
 const encoder = device.createCommandEncoder();
 encoder.copyBufferToBuffer(buffer, 0, buffer, 32, 16);
 encoder.clearBuffer(buffer);
@@ -73,9 +75,9 @@ render.setViewport(0, 0, 1, 1, 0, 1);
 render.draw(3);
 render.end();
 const commands = encoder.finish();
-assert.equal(commands._invalid, true);
-assert.equal(recordedBefore.finish()._invalid, true, 'an encoder recorded before loss finishes invalid');
-assert.equal(recordedBefore.finish()._invalid, true, 'a second finish() on a lost device does not throw');
+assert.equal(isInvalidObject(commands), true);
+assert.equal(isInvalidObject(recordedBefore.finish()), true, 'an encoder recorded before loss finishes invalid');
+assert.equal(isInvalidObject(recordedBefore.finish()), true, 'a second finish() on a lost device does not throw');
 compute.end();
 render.end();
 device.queue.submit([commands]);

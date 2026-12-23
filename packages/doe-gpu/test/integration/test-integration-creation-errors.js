@@ -10,7 +10,7 @@
 // sometimes rejects without reporting, and the package then reports it).
 
 import assert from 'node:assert/strict';
-import { requestNativeDeviceOrSkip } from './native-device-test-helper.js';
+import { interfaceName, isCRuntime, isInvalidObject, requestNativeDeviceOrSkip } from './native-device-test-helper.js';
 
 const device = await requestNativeDeviceOrSkip('creation errors');
 const {
@@ -103,13 +103,13 @@ for (const [name, label, action] of failures) {
   assert.equal(thrown, null, `${name} must not throw inside a validation scope: ${thrown?.message}`);
   assert(error instanceof GPUValidationError, `${name} reports a GPUValidationError, got ${error}`);
   assert(error.message.length > 0, `${name} reports a message`);
-  assert.equal(value._resourceLabel, label, `${name} returns a ${label}`);
-  assert.equal(value._invalid, true, `${name} returns an invalid object`);
+  assert.equal(interfaceName(value), label, `${name} returns a ${label}`);
+  assert.equal(isInvalidObject(value), true, `${name} returns an invalid object`);
 }
 console.log(`ok: ${failures.length} creators report one validation error and return an invalid object`);
 const stencilOnly = await scoped(() => device.createRenderPipeline(depthPipeline('stencil8')));
 assert.equal(stencilOnly.error, null, `a stencil-only format needs no depthWriteEnabled: ${stencilOnly.error?.message}`);
-assert.equal(stencilOnly.value._invalid, false);
+assert.equal(isInvalidObject(stencilOnly.value), false);
 
 // Every later use of an invalid object is a validation error.
 async function invalidObject(action) {
@@ -165,7 +165,7 @@ for (const [name, action] of uses) {
   assert.equal(thrown, null, `${name} must not throw inside a validation scope: ${thrown?.message}`);
   assert(error instanceof GPUValidationError, `${name} is a validation error, got ${error}`);
   if (value && typeof value === 'object') {
-    assert.equal(value._invalid, true, `${name} returns an invalid object`);
+    assert.equal(isInvalidObject(value), true, `${name} returns an invalid object`);
   }
 }
 const invalidCommands = await invalidObject(() => {
@@ -193,12 +193,14 @@ for (const [name, , action] of failures) {
 device.removeEventListener('uncapturederror', listener);
 console.log('ok: each failed creation is reported exactly once');
 
-// With no scope and no listener, creation and use throw as before.
-for (const [name, , action] of failures) {
-  assert.throws(action, Error, `${name} throws without a scope or listener`);
+// With no scope and no listener the C runtime throws; WebGPU leaves the error to the device.
+if (isCRuntime()) {
+  for (const [name, , action] of failures) {
+    assert.throws(action, Error, `${name} throws without a scope or listener`);
+  }
+  assert.throws(() => device.queue.writeBuffer(invalidBuffer, 0, new Uint32Array(4)), /invalid/);
+  console.log('ok: without a scope or listener, failed creations still throw');
 }
-assert.throws(() => device.queue.writeBuffer(invalidBuffer, 0, new Uint32Array(4)), /invalid/);
-console.log('ok: without a scope or listener, failed creations still throw');
 
 // Async pipeline creation rejects with GPUPipelineError and reports nothing.
 const asyncResult = await scoped(() => device.createComputePipelineAsync({

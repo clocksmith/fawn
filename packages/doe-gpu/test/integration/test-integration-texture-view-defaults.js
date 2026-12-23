@@ -4,7 +4,7 @@
 // depth/stencil format takes that aspect's format. Checked on every provider.
 
 import assert from 'node:assert/strict';
-import { requestNativeDeviceOrSkip } from './native-device-test-helper.js';
+import { isCRuntime, requestNativeDeviceOrSkip } from './native-device-test-helper.js';
 
 const device = await requestNativeDeviceOrSkip('texture view defaults');
 const { GPUTextureUsage: T } = globalThis;
@@ -44,8 +44,12 @@ async function noValidationError(label, create) {
     texture.createView({ aspect: 'depth-only', format: 'depth24plus' });
     texture.createView({ aspect: 'stencil-only', format: 'stencil8' });
   });
-  assert.throws(() => texture.createView({ aspect: 'depth-only', format: 'depth24plus-stencil8' }),
-    /depth-only format/);
+  const wholeFormat = () => texture.createView({ aspect: 'depth-only', format: 'depth24plus-stencil8' });
+  // The C runtime throws an error nobody observes; WebGPU leaves it to the device.
+  if (isCRuntime()) assert.throws(wholeFormat, /depth-only format/);
+  device.pushErrorScope('validation');
+  wholeFormat();
+  assert.ok(await device.popErrorScope(), 'a depth-only view cannot keep the combined format');
   console.log('ok: single-aspect views take the aspect format');
 }
 

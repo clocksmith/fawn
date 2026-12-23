@@ -13,6 +13,7 @@ import { GPUCommandBuffer, GPUCommandEncoder } from './gpu-encoder.js';
 import * as sharedErrors from './gpu-errors.js';
 import { GPUBindGroupLayout, GPUPipelineLayout } from './gpu-layouts.js';
 import { GPUSupportedFeatures, GPUSupportedLimits, WGSLLanguageFeatures } from './gpu-limits.js';
+import { readState } from './gpu-object.js';
 import { GPUComputePipeline, GPURenderPipeline } from './gpu-pipeline.js';
 import { GPUQuerySet } from './gpu-query.js';
 import { GPUQueue } from './gpu-queue.js';
@@ -162,4 +163,14 @@ function isDevice(value) {
   return value instanceof GPUDevice || value instanceof sharedDevice.GPUDevice;
 }
 
-export { createGPU, createHostGPU, hostInterfaces, isDevice, preflightShaderSource, requestRawDevice, resolveHost };
+/**
+ * Whether a WebGPU object of the shared frontend is invalid. WebGPU shows this
+ * only through the errors a later use reports; recording has to know at once.
+ */
+function isInvalid(object) {
+  const state = readState(object);
+  // An encoder's recorder keeps its first problem until finish() reports it.
+  return state !== undefined && (state.valid === false || (state.recorder?.problem ?? state.problem ?? null) !== null);
+}
+
+export { createGPU, createHostGPU, hostInterfaces, isDevice, isInvalid, preflightShaderSource, requestRawDevice, resolveHost };

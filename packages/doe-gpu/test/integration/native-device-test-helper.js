@@ -1,6 +1,7 @@
 // Shared native-device admission for integration entrypoints.
 
 import { providerInfo, setupGlobals } from '../../src/index.js';
+import { isInvalid } from '../../src/js-runtime.js';
 
 const SKIPPABLE_PROVIDER_FAILURE_REASON = 'native_addon_unavailable';
 const NATIVE_BACKENDS = Object.freeze({ darwin: 'metal', linux: 'vulkan', win32: 'd3d12' });
@@ -15,6 +16,16 @@ function nativeTestBackend(platform = process.platform) {
 // first; the WebGPU behaviour around it runs on every runtime.
 function isCRuntime() {
   return providerInfo().runtime === 'c';
+}
+
+/** Whether the runtime holds this WebGPU object to be invalid, which WebGPU itself never shows directly. */
+function isInvalidObject(object) {
+  return isCRuntime() ? object._invalid === true : isInvalid(object);
+}
+
+/** The WebGPU interface an object belongs to. */
+function interfaceName(object) {
+  return isCRuntime() ? object._resourceLabel : object[Symbol.toStringTag];
 }
 
 function isSkippableNativeAvailabilityError(error) {
@@ -43,7 +54,9 @@ async function requestNativeDeviceOrSkip(label) {
 }
 
 export {
+  interfaceName,
   isCRuntime,
+  isInvalidObject,
   nativeTestBackend,
   isSkippableNativeAvailabilityError,
   requestNativeDeviceOrSkip,

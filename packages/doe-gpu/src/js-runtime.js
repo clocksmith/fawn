@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 import { PACKAGE_ROOT, WORKSPACE_ROOT, isInstalledPackageRoot } from './vendor/webgpu/platform-package.js';
 import { globals } from './vendor/webgpu/webgpu-constants.js';
 import { setupGlobalsOnTarget, buildProviderInfo } from './vendor/webgpu/shared/public-surface.js';
+import { addValidityCheck } from './command-recording.js';
 import { createOptions, runtimeError } from './webgpu-runtime.js';
 
 const ENGINE_PACKAGE = '@clocksmith/doe-gpu-js-core';
@@ -20,6 +21,7 @@ let engineSource = '';
 // The host of the first GPU created here; providerInfo() reports it.
 let running = null;
 const hosts = new WeakMap();
+addValidityCheck(object => isInvalid(object));
 
 // A source checkout runs its own engine; an installed package runs the
 // installed companion. Neither stands in for the other.
@@ -86,6 +88,11 @@ function providerInfo() {
   };
 }
 
+/** Whether the engine knows this WebGPU object to be invalid. */
+function isInvalid(object) {
+  return engine !== null && engine.isInvalid(object);
+}
+
 /** Whether `device` came from the JavaScript engine in this process. */
 function ownsDevice(device) {
   return engine !== null && engine.isDevice(device);
@@ -95,4 +102,4 @@ function preflightShaderSource(code) {
   return loadEngine().preflightShaderSource(code);
 }
 
-export { create, ownsDevice, preflightShaderSource, providerInfo, setupGlobals };
+export { create, isInvalid, ownsDevice, preflightShaderSource, providerInfo, setupGlobals };
