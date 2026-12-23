@@ -17,6 +17,7 @@ static bool interpolation(Parser *p, InterfaceAttribute *attribute) {
     ++p->cursor;
     if (parser_peek(p)->kind != ',') return true;
     ++p->cursor;
+    if (parser_peek(p)->kind == ')') return true;
     if (parser_spelled(p, parser_peek(p), "center")) attribute->sampling = DOE_COMPILER_SAMPLING_CENTER;
     else if (parser_spelled(p, parser_peek(p), "centroid")) attribute->sampling = DOE_COMPILER_SAMPLING_CENTROID;
     else if (parser_spelled(p, parser_peek(p), "sample")) attribute->sampling = DOE_COMPILER_SAMPLING_SAMPLE;
@@ -54,8 +55,7 @@ bool parse_interface_attribute(Parser *p, Syntax *syntax, uint32_t owner, uint32
             return source_error(p->source, DOE_COMPILER_UNSUPPORTED, parser_peek(p)->offset, "unsupported graphics builtin");
         ++p->cursor;
     } else if (!interpolation(p, attribute)) return false;
-    if (parser_peek(p)->kind == ',') ++p->cursor;
-    return parser_punctuation(p, ')', ")");
+    return parser_argument_end(p);
 }
 bool parse_graphics_parameters(Parser *p, Syntax *syntax) {
     StageEntry *entry = &p->source->stages->entries[syntax->entry_count];

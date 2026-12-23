@@ -15,7 +15,9 @@ instructions/functions and module-wide helper declarations through the closed
 typed subset in `profile.c`. Unknown features or exhausted certification work
 retain SM6; native16 remains SM6.2. Never certify from zero flags or WGSL patterns.
 Every new target helper/syntax path must preserve that classification and actual
-FXC corpus controls before acquiring SM5.1 certification. SDK compilation and
+FXC corpus controls before acquiring SM5.1 certification. A store to a function
+variable's array or vector element at a computed index is not certified: FXC
+rejects it (X3500) because Doe's arrays are structure members. SDK compilation and
 device/numeric execution remain separate evidence.
 
 - Resource identity is the resolved declaration index. A selected entry emits

@@ -140,6 +140,20 @@ class ComponentMath(unittest.TestCase):
         for expression in ['sign(1u)','abs(true)','sin(1i)','floor(vec2u(1))','log(mat2x2f())']:
             self.compile(ENTRY+'{return;let invalid='+expression+';}', 'builtin')
         self.compile(ENTRY+'{let skipped=false && (sin(missing)==0.0);}', 'name does not resolve')
+
+    def test_short_circuit_guards_division_and_shift(self):
+        """An operand that is never evaluated cannot fail: neither a constant nor an override may stop it."""
+        names = 'const zero=0i;const wide=32u;'
+        for rhs, error in [('(1/zero)==0', 'zero const expression'), ('(1%(zero+0))==0', 'zero const expression'),
+                           ('(vec2i(4)/vec2i(1,zero)).x==0', 'zero const expression'), ('(1i<<wide)==0', 'below 32')]:
+            for skipping, evaluating in [('false&&', 'true&&'), ('true||', 'false||')]:
+                with self.subTest(rhs=rhs, operator=skipping):
+                    self.compile(names+'const skipped='+skipping+'('+rhs+');'+ENTRY+'{let a=skipped;let b='+skipping+rhs+';}')
+                    self.compile(names+ENTRY+'{let b='+evaluating+rhs+';}', error)
+        source = ('@id(1) override a:bool;@id(2) override b:bool;@id(3) override zero=0i;'
+                  +ENTRY+'{let x=(a&&b)&&(1/zero)==0;}')
+        self.compile(source, overrides='1=1,2=0')
+        self.compile(source, 'zero const expression', overrides='1=1,2=1')
         self.compile(ENTRY+'{sin(0.0);}', 'used result')
         self.compile('fn sin(x:u32)->u32{return x+1u;}'+ENTRY+'{let x=sin(4u);}')
 

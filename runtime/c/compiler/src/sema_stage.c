@@ -117,8 +117,8 @@ static bool append_leaf(Source *source, StageInterface leaf, const InterfaceAttr
             leaf.interpolation = DOE_COMPILER_INTERPOLATION_PERSPECTIVE;
             leaf.sampling = DOE_COMPILER_SAMPLING_CENTER;
         }
-    } else if ((attribute->flags & STAGE_HAS_INTERPOLATION) != 0u)
-        return source_error(source, DOE_COMPILER_SEMANTIC_ERROR, attribute->offset, "interpolation requires vertex output or fragment input");
+    }
+    /* On a vertex input or fragment output, @interpolate is legal and has no effect. */
     leaf.target_type = leaf.type;
     /* Native stage carriers are f32; WGSL values and reflection stay f16.
      * No optional 16-bit Input/Output storage capability is required. */

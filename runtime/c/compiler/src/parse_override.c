@@ -31,8 +31,7 @@ bool parse_override(Parser *p, Syntax *c) {
         ++p->cursor;
         if (!parser_word(p, "id") || !parser_punctuation(p, '(', "(") ||
             !expression(p, c, 0u, 0u, &record->id_expression)) return false;
-        if (parser_peek(p)->kind == ',') ++p->cursor;
-        if (!parser_punctuation(p, ')', ")")) return false;
+        if (!parser_argument_end(p)) return false;
         record->flags |= DOE_COMPILER_OVERRIDE_HAS_ID;
     }
     if (!parser_word(p, "override") || !parser_name_span(p, &declaration->name)) return false;
