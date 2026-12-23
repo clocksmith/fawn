@@ -1,10 +1,12 @@
 // Opens the D3D12 addon and describes the GPU. This is the host module of DRIVER.md for Node and Bun.
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { isAbsolute } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { D3D12Driver } from './d3d12-driver.js';
 import { FEATURE, PROVEN, supportedFeatures } from './d3d12-features.js';
 
+const DXC_FILE = 'dxcompiler.dll';
 const PREFERENCE = Object.freeze({ HIGH_PERFORMANCE: 2, WARP: 3 });
 const INFO_WORDS = 12, NAME_BYTES = 256;
 const INFO = Object.freeze({ vendor: 0, device: 1, flags: 4, driver: 7, featureLevel: 11 });
@@ -79,14 +81,24 @@ function createAdapter(native, { adapterType = 'hardware', dxcPath, isDebug = fa
   };
 }
 
+/** An explicit path is used or refused. Without one, DXC is beside the addon, as it is beside the C library. */
+function findDXC(abiPath, dxcPath = process.env.DOE_JS_DXC_DLL) {
+  const path = dxcPath || join(dirname(abiPath), DXC_FILE);
+  if (!isAbsolute(path) || !existsSync(path)) {
+    throw Object.assign(new Error(`${DXC_FILE} must be an existing absolute path: ${path}. Put it beside the addon or set DOE_JS_DXC_DLL.`),
+      { code: 'DOE_JS_LIBRARY_MISSING' });
+  }
+  return path;
+}
+
 /** The host module entry of DRIVER.md. Returns null when Windows has no matching adapter. */
-function openAdapter({ abiPath = process.env.DOE_JS_D3D12_NODE_ABI, dxcPath = process.env.DOE_JS_DXC_DLL, adapterType = 'hardware', isDebug } = {}) {
+function openAdapter({ abiPath = process.env.DOE_JS_D3D12_NODE_ABI, dxcPath, adapterType = 'hardware', isDebug } = {}) {
   if (process.platform !== 'win32' || !['hardware', 'software'].includes(adapterType)) return null;
   if (!abiPath || !isAbsolute(abiPath)) throw new TypeError('Supply abiPath or set DOE_JS_D3D12_NODE_ABI to an absolute path');
-  if (!dxcPath || !isAbsolute(dxcPath)) throw new TypeError('Supply dxcPath or set DOE_JS_DXC_DLL to the absolute path of dxcompiler.dll');
+  const compiler = findDXC(abiPath, dxcPath);
   const native = createRequire(import.meta.url)(abiPath).openTransport();
   try {
-    const adapter = createAdapter(native, { adapterType, dxcPath, isDebug });
+    const adapter = createAdapter(native, { adapterType, dxcPath: compiler, isDebug });
     if (!adapter) native.close();
     return adapter;
   } catch (error) {
@@ -95,4 +107,4 @@ function openAdapter({ abiPath = process.env.DOE_JS_D3D12_NODE_ABI, dxcPath = pr
   }
 }
 
-export { createAdapter, openAdapter };
+export { createAdapter, findDXC, openAdapter };

@@ -1,7 +1,11 @@
 // The D3D12 driver against a fake device that checks resource states, descriptors and alignment, and moves real bytes.
 // No shader runs here. d3d12-hardware.test.js covers the real API on Windows.
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { findDXC } from './d3d12-adapter.js';
 import { COPY_CASES } from './tests/d3d12-copy-cases.js';
 import { C, GENERAL, USAGE, bufferOf, computeSetup, createBuffer, createTexture, dispatch, inPass, readBytes, readWords, submit,
   withFake } from './tests/d3d12-fixture.js';
@@ -104,6 +108,20 @@ test('indirect dispatch', async () => {
 });
 
 for (const [name, body] of COPY_CASES) test(name, () => withFake(body));
+
+test('DXC is the selected file, or the one beside the addon', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'doe-dxc-')), addon = join(folder, 'addon.node'), beside = join(folder, 'dxcompiler.dll');
+  try {
+    assert.throws(() => findDXC(addon, ''), { code: 'DOE_JS_LIBRARY_MISSING', message: /beside the addon or set DOE_JS_DXC_DLL/ });
+    writeFileSync(beside, '');
+    assert.equal(findDXC(addon, ''), beside);
+    // A wrong selection is refused, not replaced by the one beside the addon.
+    for (const path of [join(folder, 'other.dll'), 'dxcompiler.dll']) assert.throws(() => findDXC(addon, path), { code: 'DOE_JS_LIBRARY_MISSING' });
+  } finally {
+    rmSync(beside, { force: true });
+    rmSync(folder, { recursive: true });
+  }
+});
 
 // === Failures ===
 
