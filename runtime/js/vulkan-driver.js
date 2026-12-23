@@ -24,6 +24,7 @@ class VulkanDriver {
     this.name = 'vulkan';
     this.traits = Object.freeze({ timestampPeriod: adapter.timestampPeriod, checksIndirectDispatch: false, checksIndirectDraw: false });
     this.queue = new VulkanQueue(native, adapter, onLost);
+    this.clampsDepth = ['depthClamp', 'depthClipEnable'].every(name => adapter.features.has(name));
     this.buffers = new VulkanBuffers(this.queue);
     this.bindings = new VulkanBindings(this.queue);
     this.images = new VulkanImages(this.queue, adapter);
@@ -68,7 +69,7 @@ class VulkanDriver {
   releaseBindGroup(group) { this.bindings.releaseBindGroup(group); }
   createComputePipeline(descriptor) { return createComputePipeline(this.queue.objects, descriptor); }
   releaseComputePipeline(pipeline) { this.queue.retire(pipeline.slot); }
-  createRenderPipeline(descriptor) { return createRenderPipeline(this.queue, this.images.formats, descriptor); }
+  createRenderPipeline(descriptor) { return createRenderPipeline(this.queue, this.images.formats, this.clampsDepth, descriptor); }
   releaseRenderPipeline(pipeline) { this.queue.retire(pipeline.slot); }
 
   // === Queries ===

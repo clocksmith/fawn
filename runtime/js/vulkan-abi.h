@@ -47,7 +47,7 @@ const char *doe_js_vk_error(DoeVulkan *vk);
 /* Adapters. `words` and `limits` are described by vulkan-adapter.js, in the order adapter() in vulkan-abi.c writes. */
 uint32_t doe_js_vk_adapter_count(DoeVulkan *vk);
 int32_t doe_js_vk_adapter(DoeVulkan *vk, uint32_t index, uint32_t *words, double *limits, uint8_t *name, uint32_t name_bytes);
-int32_t doe_js_vk_format(DoeVulkan *vk, uint32_t index, uint32_t format, uint32_t *words); /* linear, optimal, buffer features */
+int32_t doe_js_vk_format(DoeVulkan *vk, uint32_t index, uint32_t format, uint32_t *words); /* with optimal tiling: features, sample counts, 3D */
 int32_t doe_js_vk_device(DoeVulkan *vk, uint32_t index, uint32_t queue_family, const uint32_t *features);
 
 /* Objects. */
