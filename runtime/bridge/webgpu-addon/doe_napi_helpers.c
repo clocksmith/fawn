@@ -55,13 +55,14 @@ void wait_slice(void) {
 }
 
 int process_events_until(WGPUInstance inst, volatile uint32_t* done, uint64_t timeout_ns) {
-    uint64_t start_ns = monotonic_now_ns();
-    uint32_t spins = 0;
+    const uint64_t start_ns = monotonic_now_ns();
     while (!*done) {
         pfn_wgpuInstanceProcessEvents(inst);
-        if (monotonic_now_ns() - start_ns >= timeout_ns) return 0;
-        spins += 1;
-        if (spins > 1000) wait_slice();
+        const uint64_t waited_ns = monotonic_now_ns() - start_ns;
+        if (waited_ns >= timeout_ns) return 0;
+        /* Spin by time, not by call count: a sleep outlasts short GPU work,
+         * and how long one call takes depends on the runtime. */
+        if (waited_ns >= DOE_WAIT_SPIN_NS) wait_slice();
     }
     return 1;
 }
