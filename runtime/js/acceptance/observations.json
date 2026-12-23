@@ -460,9 +460,7 @@
       "files": [
         "runtime/js/render-parity.js",
         "runtime/js/render-device.js",
-        "runtime/js/vulkan-render-abi.c",
-        "runtime/js/texture-device.test.js",
-        "runtime/js/node-vulkan-render-abi.h"
+        "runtime/js/texture-device.test.js"
       ],
       "entries": [
         "w3c-webidl/GPUCommandEncoder.beginRenderPass(descriptor)",

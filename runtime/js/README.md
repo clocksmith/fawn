@@ -36,12 +36,9 @@ the package's [JavaScript style guide](../../packages/doe-gpu/STYLE.md).
   synchronous and asynchronous pipelines, sets viewport and scissor, draws and reads back.
   Node and Bun on SwiftShader each matched 1,024 expected bytes using a position-based
   fragment shader and again using an interpolated vertex output.
-* **Standalone Vulkan graphics.** [The graphics comparison](vulkan-graphics-parity.js)
-  runs JavaScript with prebuilt SPIR-V and Doe C with WGSL. It exercises direct,
-  indexed and indirect draws. [The recorded run](https://github.com/clocksmith/fawn/commit/db82baef914e6c4e97ce0e16a3778afb894905b7)
-  reports that both providers matched all 9,216 bytes of the independent CPU
-  oracle on llvmpipe and Intel UHD (TGL GT2). General WGSL graphics compilation
-  in JavaScript and unchanged-app Chromium integration remain open.
+* **Earlier Vulkan graphics comparison.** [The recorded run](https://github.com/clocksmith/fawn/commit/db82baef914e6c4e97ce0e16a3778afb894905b7)
+  of the driver this one replaced reports that JavaScript with prebuilt SPIR-V and Doe C with WGSL
+  both matched all 9,216 bytes of the independent CPU oracle on llvmpipe and Intel UHD (TGL GT2).
 * **Vulkan software control.** Four WGSL kernels covered floating-point, signed and unsigned operations
   and a loop-based dot product on SwiftShader. The policy fixture checks
   A→B→rejected candidate→A on one device. The four runs issued 4, 1, 1 and 4
