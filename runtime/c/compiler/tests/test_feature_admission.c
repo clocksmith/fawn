@@ -3,6 +3,7 @@
 #include "../include/doe_compiler_specialization.h"
 #include <assert.h>
 #include <errno.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -12,8 +13,10 @@ int main(void) {
         {"enable","primitive_index",DOE_COMPILER_DISABLE_PRIMITIVE_INDEX},
         {"enable","dual_source_blending",DOE_COMPILER_DISABLE_DUAL_SOURCE_BLENDING},
         {"enable","subgroups",DOE_COMPILER_DISABLE_SUBGROUPS},
-        {"requires","subgroup_id",DOE_COMPILER_DISABLE_SUBGROUPS},
-        {"requires","subgroup_uniformity",DOE_COMPILER_DISABLE_SUBGROUPS}
+        /* Language features do not depend on the device. */
+        {"requires","subgroup_id",0u},
+        {"requires","subgroup_uniformity",0u},
+        {"requires","readonly_and_readwrite_storage_textures",0u}
     };
     DoeCompilerSpecializationCapacities caps = {.target=hlsl_capacities(),.overrides=16u};
     DoeCompilerWorkspaceRequirements requirements;
@@ -28,11 +31,12 @@ int main(void) {
             DoeCompilerValidationResult result;
             errno = ERANGE;
             const DoeCompilerStatus status = doe_compiler_validate_module(13u,&caps,sizeof(caps),workspace,requirements.size_bytes,
-                source,(size_t)length,disabled != 0u ? features[i].flag : 0u,NULL,0u,&result,sizeof(result));
+                source,(size_t)length,disabled == 0u ? 0u : features[i].flag != 0u ? features[i].flag : DOE_COMPILER_DISABLE_SUBGROUPS,NULL,0u,&result,sizeof(result));
             assert(errno == ERANGE);
-            assert(status == (disabled != 0u ? DOE_COMPILER_UNSUPPORTED : DOE_COMPILER_OK));
+            const bool rejected = disabled != 0u && features[i].flag != 0u;
+            assert(status == (rejected ? DOE_COMPILER_UNSUPPORTED : DOE_COMPILER_OK));
             assert(result.published_entries == 0u);
-            if (disabled != 0u) assert(strstr(result.diagnostic.message,"not enabled by the compiler consumer") != NULL);
+            if (rejected) assert(strstr(result.diagnostic.message,"not enabled by the compiler consumer") != NULL);
         }
     }
     free(workspace);

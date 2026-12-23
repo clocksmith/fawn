@@ -347,7 +347,9 @@ static bool wgsl_feature_reported(WGPUWGSLLanguageFeatureName feature)
 {
     switch (feature) {
     case WGPUWGSLLanguageFeatureName_ReadonlyAndReadwriteStorageTextures:
-        return false; /* Usage compiles and pipelines; `requires` is rejected. */
+    case WGPUWGSLLanguageFeatureName_SubgroupId:
+    case WGPUWGSLLanguageFeatureName_SubgroupUniformity: /* Usable once a device enables subgroups. */
+        return true;
     case WGPUWGSLLanguageFeatureName_UniformBufferStandardLayout:
         return (native_shader_semantic_flags() & DOE_COMPILER_UNIFORM_BUFFER_STANDARD_LAYOUT) != 0;
     case WGPUWGSLLanguageFeatureName_Packed4x8IntegerDotProduct:
@@ -357,8 +359,6 @@ static bool wgsl_feature_reported(WGPUWGSLLanguageFeatureName feature)
     case WGPUWGSLLanguageFeatureName_TextureAndSamplerLet:
     case WGPUWGSLLanguageFeatureName_ImmediateAddressSpace:
         return true; /* Canonical references/aliases and all three native immediate transports. */
-    case WGPUWGSLLanguageFeatureName_SubgroupId: /* Global language exposure pending complete target composition. */
-    case WGPUWGSLLanguageFeatureName_SubgroupUniformity: /* Uniformity language contract not yet admitted. */
     case WGPUWGSLLanguageFeatureName_TextureFormatsTier1: /* Extended storage formats rejected. */
     case WGPUWGSLLanguageFeatureName_LinearIndexing: /* Linear index builtins rejected. */
     case WGPUWGSLLanguageFeatureName_BufferView: /* Untyped buffers rejected. */

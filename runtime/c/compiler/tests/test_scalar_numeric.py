@@ -66,7 +66,8 @@ class ScalarTests(unittest.TestCase):
     def test_short_circuit_and_invalid(self):
         self.check('const ok=false && (10i<i32(5*1000*1000*1000)); out[0]=u32(ok);',[0])
         self.check('let bits=0x7f800000u;let f=bitcast<f32>(bits);out[0]=bitcast<u32>(f);',[0x7f800000])
-        invalid=['const bad=true && (10i<i32(5*1000*1000*1000));','let f=bitcast<f32>(0x7f800000u);','out[0]=out[1]/0u;','out[0]=out[1]<<32u;','if(false && (1u/0u==0u)){}','let x=f32(4294967295);','let x=0x1.000001p0f;','out[-1]=1u;','let x=true^false;','let u32=3u;let x=u32(4);']
+        self.check('if(false && (1u/0u==0u)){out[0]=1u;}out[1]=bitcast<u32>(f32(4294967295));',[0,0x4f800000])
+        invalid=['const bad=true && (10i<i32(5*1000*1000*1000));','let f=bitcast<f32>(0x7f800000u);','out[0]=out[1]/0u;','out[0]=out[1]<<32u;','let x=0x1.000001p0f;','out[-1]=1u;','let x=true^false;','let u32=3u;let x=u32(4);']
         for body in invalid:
             with self.subTest(body=body):self.compile(HEADER+body+'}',4)
         for prefix in ('const A=B;const B=A;','const A=false && B;const B=A;','const A=missing;','const A=1u/0u;'):

@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (c) 2026 Doe contributors */
+#include "override.h"
+#include "sema.h"
 #include "stage.h"
 #include <string.h>
 
@@ -135,6 +137,13 @@ static bool append_reference(Source *s, const EntryRecord *entry, uint32_t index
     c->entry_references[c->entry_reference_count++]=index;
     return true;
 }
+bool resource_numbers(Source *s, const ResourceRecord *r) {
+    const uint32_t maximum_binding = (s->compiler->module_flags & MODULE_CORE_BINDINGS) != 0u ? 999u : 31u;
+    if (r->group <= 3u && r->binding <= maximum_binding) return true;
+    return source_error(s, DOE_COMPILER_UNSUPPORTED, r->source_offset,
+        maximum_binding == 31u ? "storage requires group 0..3 and binding 0..31" :
+        "resource requires group 0..3 and binding 0..999");
+}
 static bool publish_closure(Source *s, EntryRecord *entry, ClosureWork *work,
                             const unsigned char *marks) {
     CompilerWorkspace *c=s->compiler;
@@ -142,6 +151,7 @@ static bool publish_closure(Source *s, EntryRecord *entry, ClosureWork *work,
     for (uint32_t i=0u;i<c->resource_count;++i) {
         if (!closure_charge(s,work,3u)) return false;
         if (marks[i]==0u) continue;
+        if (s->specialization!=NULL && s->specialization->specializing && !resource_numbers(s,&c->resources[i])) return false;
         if (!append_reference(s,entry,i)) return false;
         ++entry->state.resolved.resource_count;
     }

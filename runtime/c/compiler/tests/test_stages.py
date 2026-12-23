@@ -165,6 +165,44 @@ class Stages(unittest.TestCase):
             with self.subTest(source=source):
                 self.compile(source + entry, 'expected')
 
+    def test_compute_builtins_in_structures_and_aliases(self):
+        """WGSL 'Built-in Inputs and Outputs': a builtin may be a structure member."""
+        code = self.compile('''alias V=vec3u;alias U=u32;
+            struct I{@builtin(global_invocation_id,) g:V,@builtin(local_invocation_index) i:U,}
+            struct K{@builtin(workgroup_id) w:vec3<u32>}
+            alias J=I;
+            @group(0) @binding(0) var<storage,read_write> b:array<u32>;
+            fn sum(v:I)->u32{return v.g.x+v.i;}
+            @compute @workgroup_size(4) fn main(@builtin(num_workgroups) n:vec3u,in:J,k:K){
+                let c=in;var d=in;d.i+=1u;
+                if(k.w.x==0u){workgroupBarrier();}
+                b[c.i]=sum(in)+d.i+in.g[n.x]+k.w.y;}
+            @compute @workgroup_size(2) fn other(k:K,@builtin(local_invocation_id) l:V){b[0]=k.w.z+l.x;}''')
+        builtins = sorted(args[2] for op, args in code if op == 71 and args[1] == 11 and args[2] != 25)
+        self.assertEqual(builtins, [24, 26, 26, 27, 28, 29])
+        head = '@group(0) @binding(0) var<storage,read_write> b:array<u32>;'
+        entry = '@compute @workgroup_size(4) fn main(in:I%s){b[0]=u32(%s);}'
+        for member, rest, use, error in [
+                ('g:vec3u', '', 'in.g.x', 'requires a compute builtin'),
+                ('@location(0) g:vec3u', '', 'in.g.x', 'requires a compute builtin'),
+                ('@builtin(vertex_index) g:u32', '', 'in.g', 'requires a compute builtin'),
+                ('@builtin(global_invocation_id) g:vec3i', '', 'in.g.x', 'type is incorrect'),
+                ('@builtin(local_invocation_index) g:vec3u', '', 'in.g.x', 'type is incorrect'),
+                ('@builtin(subgroup_size) g:u32', '', 'in.g', 'require enable subgroups'),
+                ('@builtin(workgroup_id) g:vec3u,@builtin(workgroup_id) h:vec3u', '', 'in.g.x', 'duplicate'),
+                ('@builtin(workgroup_id) g:vec3u', ',@builtin(workgroup_id) h:vec3u', 'in.g.x', 'duplicate'),
+                ('@builtin(workgroup_id) g:vec3u', ',@builtin(num_workgroups) in:vec3u', 'in.g.x', 'duplicate'),
+                ('@builtin(workgroup_id) g:vec3u', '', 'in.h.x', 'unknown struct member')]:
+            with self.subTest(member=member, rest=rest):
+                self.compile(head + 'struct I{' + member + '}' + entry % (rest, use), error)
+        self.compile('@compute @workgroup_size(4) fn main(g:vec3u){}', 'requires a compute builtin')
+        self.compile('struct I{@builtin(global_invocation_id) g:vec3u}'
+                     '@fragment fn main(in:I){}', 'unavailable for this entry stage')
+        for declaration, use in [('struct I{@builtin(local_invocation_index) i:u32}', 'in.i'), ('alias I=u32;', 'in')]:
+            attribute = '@builtin(local_invocation_index) ' if use == 'in' else ''
+            self.compile(declaration + '@compute @workgroup_size(4) fn main(' + attribute + 'in:I){'
+                         'if(' + use + '==0u){workgroupBarrier();}}', 'uniform')
+
 
 if __name__ == '__main__':
     unittest.main()

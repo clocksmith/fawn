@@ -59,7 +59,7 @@ uint32_t sema_find_formal(const Source *s, NameSpan name) {
     const CompilerWorkspace *c = s->compiler;
     if (c->current_function >= c->function_count) return NO_ID;
     const FunctionRecord *f = &c->functions[c->current_function];
-    if (stage_graphics(f)) return stage_parameter(s, name);
+    if ((f->flags & FUNCTION_ENTRY) != 0u) return stage_parameter(s, name);
     for (uint32_t i = 0u;i<f->formal_count;++i) if (source_spans_equal(s, name, c->formals[f->formal_start+i].name)) return f->formal_start+i;
     return NO_ID;
 }
@@ -87,7 +87,8 @@ bool sema_value_identity(Source *s,const LocalScope *scope,NameSpan name,Uniform
             if (same) {*out=(ValueIdentity){IDENTITY_FORMAL,f->formal_start+i};return true;}
         }
     }
-    if (budget != NULL && c->current_function < c->function_count && stage_graphics(&c->functions[c->current_function]) &&
+    if (budget != NULL && s->stages != NULL && c->current_function < c->function_count &&
+        (c->functions[c->current_function].flags & FUNCTION_ENTRY) != 0u &&
         !uniformity_charge(s, budget, s->stages->entries[c->functions[c->current_function].entry_index].formal_count)) return false;
     const uint32_t stage_formal = stage_parameter(s, name);
     if (stage_formal != NO_ID) {*out = (ValueIdentity){IDENTITY_STAGE_INPUT, stage_formal}; return true;}
@@ -171,11 +172,12 @@ static bool base_type(Source *s, NameSpan name, const LocalScope *scope, TypeId 
         return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, name.offset, "f16 requires enable f16");
     return true;
 }
-bool integer_attribute(Source *s, uint32_t expression, const LocalScope *scope, bool count, uint32_t *out) {
+/* An abstract integer converts to i32, the preferred of the two types allowed. */
+bool integer_attribute(Source *s, uint32_t expression, const LocalScope *scope, uint32_t *out) {
     ExpressionValue v;
     if (!sema_expression(s, expression, scope, true, false, &v)) return false;
-    if (count && v.constant.type == IR_ABSTRACT_INT && !sema_materialize(s, &v, IR_I32)) return false;
-    if (v.runtime || v.overridable || !v.known || (v.constant.type != IR_U32 && v.constant.type != IR_I32 && v.constant.type != IR_ABSTRACT_INT) || (v.constant.type == IR_I32 && (v.constant.bits&UINT64_C(0x80000000)) != 0u) || v.constant.bits>UINT32_MAX)
+    if (v.constant.type == IR_ABSTRACT_INT && !sema_materialize(s, &v, IR_I32)) return false;
+    if (v.runtime || v.overridable || !v.known || (v.constant.type != IR_U32 && v.constant.type != IR_I32) || (v.constant.type == IR_I32 && (v.constant.bits&UINT64_C(0x80000000)) != 0u))
         return source_error_cause(s, DOE_COMPILER_SEMANTIC_ERROR, SOURCE_CAUSE_INVALID_ATTRIBUTE, v.value.source_offset, "attribute or array count requires a nonnegative 32-bit integer constant");
     *out = (uint32_t)v.constant.bits;
     return true;
@@ -221,7 +223,7 @@ bool sema_type_reference(Source *s, TypeRef ref, const LocalScope *scope, TypeId
                 continue;
             }
             if (g->count_expression != NO_ID && ((s->specialization == NULL &&
-                !integer_attribute(s, g->count_expression, scope, true, &count)) || count == 0u)) {
+                !integer_attribute(s, g->count_expression, scope, &count)) || count == 0u)) {
                 if (s->diagnostic->status == DOE_COMPILER_OK) (void)source_error_cause(s, DOE_COMPILER_SEMANTIC_ERROR, SOURCE_CAUSE_INVALID_TYPE, g->name.offset, "array count must be positive");
                 return false;
             }
@@ -443,8 +445,8 @@ static bool finish_declaration(Source *s, uint32_t kind, uint32_t id, LocalScope
         for (uint32_t i = 0u;i<t->count;++i) {
             MemberRecord *m = &c->members[t->element+i];
             if (!sema_type_reference(s, m->annotation, scope, &m->type)) return false;
-            if ((m->flags&1u) != 0u && !integer_attribute(s, m->align_expression, scope, false, &m->align_expression)) return false;
-            if ((m->flags&2u) != 0u && !integer_attribute(s, m->size_expression, scope, false, &m->size_expression)) return false;
+            if ((m->flags&1u) != 0u && !integer_attribute(s, m->align_expression, scope, &m->align_expression)) return false;
+            if ((m->flags&2u) != 0u && !integer_attribute(s, m->size_expression, scope, &m->size_expression)) return false;
         }
         if (!type_layout_struct(s, id+IR_PRIMITIVE_COUNT)) return false;
     }
@@ -539,7 +541,8 @@ static bool resolve_signatures(Source *s, const LocalScope *scope) {
         if (fn->annotation.offset != NO_ID && !sema_type_reference(s, fn->annotation, scope, &result)) return false;
         if ((result != IR_VOID && !type_constructible(c, result)) || ((fn->flags&FUNCTION_ENTRY) != 0u && !stage_graphics(fn) && result != IR_VOID) || ((fn->flags&FUNCTION_MUST_USE) != 0u && result == IR_VOID)) return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, fn->name.offset, "invalid function result declaration");
         fn->result_type = result;
-        const StageEntry *stage = stage_graphics(fn) ? &s->stages->entries[fn->entry_index] : NULL;
+        const StageEntry *stage = (fn->flags & FUNCTION_ENTRY) != 0u && s->stages != NULL ?
+            &s->stages->entries[fn->entry_index] : NULL;
         const uint32_t first = stage != NULL ? stage->formal_first : fn->formal_start;
         const uint32_t count = stage != NULL ? stage->formal_count : fn->formal_count;
         if (count>UINT16_MAX-3u) return source_error(s, DOE_COMPILER_UNSUPPORTED, fn->name.offset, "SPIR-V instruction word-count format capacity exceeded");
@@ -584,7 +587,7 @@ bool sema_resolve_declarations(Source *s, LocalScope *scope) {
         for (uint32_t i=0u;i<3u;++i) {
             const Integer *v=&entry->state.dimensions[i];
             dimensions[i]=v->value;
-            if (v->expression!=NO_ID && !integer_attribute(s,v->expression,scope,false,&dimensions[i])) return false;
+            if (v->expression!=NO_ID && !integer_attribute(s,v->expression,scope, &dimensions[i])) return false;
             if (dimensions[i]==0u || dimensions[i]>UINT32_MAX/product)
                 return source_error(s,DOE_COMPILER_UNSUPPORTED,v->offset,"workgroup dimensions must be positive and their product must fit u32");
             product*=dimensions[i];
@@ -594,12 +597,10 @@ bool sema_resolve_declarations(Source *s, LocalScope *scope) {
     }
     for (uint32_t i = 0u;i<c->resource_count;++i) {
         ResourceRecord *r = &c->resources[i];
-        if ((r->group_expression != NO_ID && !integer_attribute(s, r->group_expression, scope, false, &r->group)) || (r->binding_expression != NO_ID && !integer_attribute(s, r->binding_expression, scope, false, &r->binding)) || !sema_type_reference(s, r->annotation, scope, &r->type) || !type_resource_layout(s, r)) return false;
-        const uint32_t maximum_binding = (c->module_flags & MODULE_CORE_BINDINGS) != 0u ? 999u : 31u;
-        if (r->group > 3u || r->binding > maximum_binding)
-            return source_error(s, DOE_COMPILER_UNSUPPORTED, r->source_offset,
-                maximum_binding == 31u ? "storage requires group 0..3 and binding 0..31" :
-                "resource requires group 0..3 and binding 0..999");
+        if ((r->group_expression != NO_ID && !integer_attribute(s, r->group_expression, scope, &r->group)) || (r->binding_expression != NO_ID && !integer_attribute(s, r->binding_expression, scope, &r->binding)) || !sema_type_reference(s, r->annotation, scope, &r->type) || !type_resource_layout(s, r)) return false;
+        /* A device limit, so a module may exceed it: only a pipeline whose entry
+         * uses the resource is invalid, and module_closures checks that. */
+        if (s->specialization == NULL && !resource_numbers(s, r)) return false;
     }
     for (uint32_t i = 0u; i < c->workgroup_count; ++i) {
         WorkgroupRoot *root = &c->workgroups[i];
@@ -630,7 +631,7 @@ bool sema_resolve_declarations(Source *s, LocalScope *scope) {
              (flags & (TYPE_ARRAY_CONTENT | TYPE_ATOMIC_CONTENT)) != 0u || type_size(c,root->type) > UINT32_MAX))
             return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, root->name.offset,
                 "immediate data requires a fixed host-shareable constructible type without arrays");
-        if ((flags & TYPE_DEFERRED) != 0u && s->specialization != NULL) continue;
+        if ((flags & TYPE_DEFERRED) != 0u && address == MODULE_WORKGROUP && s->specialization != NULL) continue;
         if ((flags & TYPE_FIXED) == 0u || (flags & TYPE_ABSTRACT) != 0u ||
             (address == MODULE_PRIVATE ? (flags & TYPE_CONSTRUCTIBLE) == 0u :
              (flags & (TYPE_CONSTRUCTIBLE | TYPE_ATOMIC_CONTENT)) == 0u))
@@ -642,10 +643,11 @@ bool sema_resolve_declarations(Source *s, LocalScope *scope) {
     c->current_function=entry->function;
     for (uint32_t i=entry->input_first;i<entry->input_first+entry->input_count;++i) {
         const EntryInput *p=&c->entry_inputs[i];
-        if (!sema_valid_name(s, p->name)) return false;
-        for (uint32_t j = entry->input_first;j<i;++j) if (source_spans_equal(s, p->name, c->entry_inputs[j].name) || p->kind == c->entry_inputs[j].kind)
+        const bool named = p->name.length != 0u;
+        if (named && !sema_valid_name(s, p->name)) return false;
+        for (uint32_t j = entry->input_first;j<i;++j) if ((named && source_spans_equal(s, p->name, c->entry_inputs[j].name)) || p->kind == c->entry_inputs[j].kind)
                 return source_error_cause(s, DOE_COMPILER_SEMANTIC_ERROR, SOURCE_CAUSE_DUPLICATE_SYMBOL, p->name.offset, "duplicate compute input name or builtin");
-        for (uint32_t category = 0u;category<5u;++category) {
+        for (uint32_t category = 0u;named && category<5u;++category) {
             const uint32_t count = category == 0u?c->constant_decl_count:category == 1u?c->function_count:category == 2u?c->resource_count:category == 3u?c->type_count:c->workgroup_count;
             for (uint32_t j = 0u;j<count;++j) {
                 if (category == 0u && (c->constant_decls[j].state & DECLARATION_ASSERT) != 0u) continue;

@@ -5,6 +5,9 @@
 #include "internal.h"
 #include "../include/doe_compiler_stages.h"
 enum { STAGE_ATTRIBUTE_MEMBER, STAGE_ATTRIBUTE_PARAMETER, STAGE_ATTRIBUTE_RESULT };
+/* A builtin that only a compute stage has is this plus its InputKind. It never
+ * reaches a public record: compute inputs are reflected as a mask of kinds. */
+enum { STAGE_COMPUTE_BUILTIN = 32u };
 enum { STAGE_HAS_BUILTIN = 1u, STAGE_HAS_LOCATION = 2u, STAGE_HAS_INTERPOLATION = 4u,
     STAGE_HAS_INVARIANT = 8u, STAGE_HAS_BLEND_SRC = 16u };
 typedef struct {

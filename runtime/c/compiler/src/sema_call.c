@@ -2,7 +2,7 @@
  * Copyright (c) 2026 Doe contributors */
 #include "sema.h"
 #include <string.h>
-static bool reserve_operands(Source *s, uint32_t count, uint32_t offset, uint32_t *first) {
+bool sema_reserve_operands(Source *s, uint32_t count, uint32_t offset, uint32_t *first) {
     CompilerWorkspace *c = s->compiler;
     if (count>c->limits.operands-c->operand_count)
         return source_pool_error(s, DOE_COMPILER_POOL_IR_OPERANDS, (size_t)c->operand_count+count, offset, "typed operand capacity exceeded");
@@ -70,9 +70,10 @@ static bool convert_value(Source *s, ExpressionValue *a, TypeId target, uint32_t
         return half_bitcast(s, a, target, offset, evaluate, emit, out);
     if (type_vector_width(c, a->constant.type) != n || leaf == IR_VOID || (leaf>IR_F32 && leaf != IR_F16) || original == IR_VOID || (a->constant.type >= IR_PRIMITIVE_COUNT && c->types[a->constant.type-IR_PRIMITIVE_COUNT].kind != TYPE_VECTOR) || (bitcast && (leaf == IR_BOOL || original == IR_BOOL)))
         return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, offset, "no matching scalar or vector conversion");
-    if (type_abstract(c, a->constant.type) && (leaf == IR_F32 || bitcast)) {
+    /* A conversion takes an abstract integer whole: f32(3000000000) is valid. */
+    if (type_abstract(c, a->constant.type) && bitcast) {
         TypeId input = original == IR_ABSTRACT_INT?IR_I32:IR_F32;
-        if (bitcast && leaf == IR_U32 && original == IR_ABSTRACT_INT) input = IR_U32;
+        if (leaf == IR_U32 && original == IR_ABSTRACT_INT) input = IR_U32;
         if (n != 1u && !type_intern(s, TYPE_VECTOR, input, n, &input)) return false;
         if (!sema_materialize(s, a, input)) return false;
     }
@@ -99,7 +100,7 @@ static bool convert_value(Source *s, ExpressionValue *a, TypeId target, uint32_t
     if (!sema_ensure_value(s, a, emit)) return false;
     if (emit) {
         uint32_t first = 0u;
-        if (!reserve_operands(s, 1u, offset, &first)) return false;
+        if (!sema_reserve_operands(s, 1u, offset, &first)) return false;
         c->typed_operands[first] = a->value.id;
     }
     if (a->constant.type == target) {
@@ -118,7 +119,7 @@ static bool user_call(Source *s, uint32_t id, const LocalScope *scope, uint32_t 
     if (node->right>UINT16_MAX-4u) return source_error(s, DOE_COMPILER_UNSUPPORTED, node->source_offset, "SPIR-V instruction word-count format capacity exceeded");
     if (!source_reference_record(s,&c->expression_references[id],SOURCE_FUNCTION,callee,node->source_offset)) return false;
     uint32_t first = 0u;
-    if (emit && !reserve_operands(s, node->right, node->source_offset, &first)) return false;
+    if (emit && !sema_reserve_operands(s, node->right, node->source_offset, &first)) return false;
     uint32_t link = node->left;
     for (uint32_t i = 0u;i<node->right;++i) {
         ExpressionValue a;
@@ -146,10 +147,7 @@ static bool aggregate_call(Source *s, const Expression *node, const LocalScope *
         if (!type_matrix(c, a.constant.type) || c->types[a.constant.type - IR_PRIMITIVE_COUNT].count != n ||
             type_vector_width(c, c->types[a.constant.type - IR_PRIMITIVE_COUNT].element) != rows)
             return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, node->source_offset, "matrix conversion requires identical dimensions");
-        if (inferred == 3u) target = a.constant.type;
-        if (!sema_materialize(s, &a, target)) return false;
-        *out = a;
-        return true;
+        return sema_matrix_convert(s, &a, inferred == 3u ? a.constant.type : target, node->source_offset, evaluate, emit, out);
     }
     if (kind == TYPE_RUNTIME_ARRAY || (inferred == 2u && n == 0u) || (target != IR_VOID && !type_constructible(c, target)))
         return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, node->source_offset, "constructor requires a fixed constructible type");
@@ -202,7 +200,7 @@ static bool aggregate_call(Source *s, const Expression *node, const LocalScope *
         if (inferred == 1u) {
             if (a.runtime && emit) {
                 uint32_t first = 0u;
-                if (!sema_ensure_value(s, &a, true) || !reserve_operands(s, 1u, node->source_offset, &first)) return false;
+                if (!sema_ensure_value(s, &a, true) || !sema_reserve_operands(s, 1u, node->source_offset, &first)) return false;
                 c->typed_operands[first] = a.value.id;
             }
             *out = a;
@@ -224,7 +222,7 @@ static bool aggregate_call(Source *s, const Expression *node, const LocalScope *
         .runtime = runtime, .overridable = overridable, .known = evaluate && !runtime, .constant.type = target, .value = {.type = target, .source_offset = node->source_offset}
     };
     uint32_t first = 0u;
-    if (runtime && emit && !reserve_operands(s, node->right, node->source_offset, &first)) return false;
+    if (runtime && emit && !sema_reserve_operands(s, node->right, node->source_offset, &first)) return false;
     if (!runtime && out->known && !constant_reserve(s, target, splat?CONSTANT_REPEAT:CONSTANT_COMPOSITE, n, &out->constant, &first)) return false;
     link = node->left;
     uint32_t lane_index = 0u, column_first = 0u;

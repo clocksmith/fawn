@@ -53,7 +53,7 @@ bool override_finish(Source *s, uint32_t declaration, const LocalScope *scope) {
         return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, syntax->name.offset,
                             "override requires a concrete scalar type");
     if (record->id_expression != NO_ID) {
-        if (!integer_attribute(s, record->id_expression, scope, true, &record->id)) return false;
+        if (!integer_attribute(s, record->id_expression, scope, &record->id)) return false;
         if (record->id > 65535u)
             return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, syntax->name.offset,
                                 "override id must be between 0 and 65535");
@@ -102,17 +102,27 @@ bool override_integer(Source *s, uint32_t expression, const LocalScope *scope,
     return true;
 }
 
+/* Two override-sized arrays have the same count when both counts name the same
+ * override, or are the same expression in the source. */
+static bool same_count(const Source *s, uint32_t left, uint32_t right) {
+    const CompilerWorkspace *c = s->compiler;
+    if (left == right) return true;
+    const uint32_t a = c->generic_syntax[left].count_expression, b = c->generic_syntax[right].count_expression;
+    return c->expressions[a].kind == EXPRESSION_NAME && c->expressions[b].kind == EXPRESSION_NAME &&
+        c->expression_references[a].kind == SOURCE_OVERRIDE && c->expression_references[b].kind == SOURCE_OVERRIDE &&
+        c->expression_references[a].index == c->expression_references[b].index;
+}
 bool override_array_type(Source *s, TypeId element, uint32_t syntax, TypeId *out) {
     CompilerWorkspace *c = s->compiler;
     const uint32_t expression = c->generic_syntax[syntax].count_expression;
     if ((type_flags(c, element) & TYPE_FIXED) == 0u || type_abstract(c, element))
         return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, c->expressions[expression].source_offset,
                             "override-sized array element requires a creation-fixed footprint");
-    /* Expression identity is significant for override-sized array equivalence.
-     * No element count, byte size or constructible value is fabricated. */
+    /* No element count, byte size or constructible value is fabricated. */
     for (uint32_t i = 0u; i < c->type_count; ++i) {
         const TypeRecord *type = &c->types[i];
-        if ((type->flags & TYPE_DEFERRED) != 0u && type->element == element && type->aux == syntax) {
+        if ((type->flags & TYPE_DEFERRED) != 0u && type->element == element && type->kind == TYPE_ARRAY &&
+            same_count(s, type->aux, syntax)) {
             *out = i + IR_PRIMITIVE_COUNT;
             return true;
         }

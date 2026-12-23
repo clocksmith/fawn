@@ -86,6 +86,20 @@ static void expect(uint32_t target, const char *source, const char *entry,
     free(words);
     free(storage);
 }
+static void validates(const char *source, bool valid) {
+    const DoeCompilerSpecializationCapacities caps = capacities();
+    DoeCompilerWorkspaceRequirements requirements;
+    assert(doe_compiler_specialization_requirements(13u, DOE_COMPILER_TARGET_SPIRV, &caps, sizeof(caps),
+        &requirements, sizeof(requirements)) == DOE_COMPILER_OK);
+    void *workspace = malloc(requirements.size_bytes);
+    assert(workspace != NULL);
+    DoeCompilerValidationResult result;
+    const DoeCompilerStatus status = doe_compiler_validate_module(13u, &caps, sizeof(caps), workspace,
+        requirements.size_bytes, source, strlen(source), DOE_COMPILER_CORE_BINDING_NUMBERS, NULL, 0u, &result, sizeof(result));
+    if ((status == DOE_COMPILER_OK) != valid) fprintf(stderr, "validation: %s\n%s\n", result.diagnostic.message, source);
+    assert((status == DOE_COMPILER_OK) == valid);
+    free(workspace);
+}
 static void artifact(const char *directory, const char *name, const void *bytes, size_t size) {
     if (directory == NULL) return;
     char path[1024];
@@ -164,6 +178,27 @@ int main(int argc, char **argv) {
         const char *divergent="@compute @workgroup_size(4) fn main(@builtin(local_invocation_index) i:u32){"
             "if(i>0u){storageBarrier();}}";
         expect(target,divergent,"main",NULL,0u,false);
+        /* Group and binding limits belong to the device: only a pipeline whose
+         * entry uses the resource is invalid. */
+        const char *numbers="@group(4) @binding(0) var<uniform> group:vec4u;"
+            "@group(0) @binding(1000) var<storage,read_write> binding:array<u32>;"
+            "@compute @workgroup_size(1) fn uses_group(){_=group;}"
+            "@compute @workgroup_size(1) fn uses_binding(){binding[0]=1u;}"
+            "@compute @workgroup_size(1) fn main(){}";
+        expect(target,numbers,"main",NULL,0u,true);
+        expect(target,numbers,"uses_group",NULL,0u,false);
+        expect(target,numbers,"uses_binding",NULL,0u,false);
+        validates(numbers,true);
+        /* Two override-sized arrays are one type when both counts name one override. */
+        const char *sized="override n:u32=3u;override m:u32=3u;var<workgroup> v:array<u32,n>;"
+            "fn put(p:ptr<workgroup,array<u32,n>>){(*p)[1]=3u;}"
+            "@compute @workgroup_size(1) fn main(){let p=&v;put(p);put(&v);}";
+        expect(target,sized,"main",NULL,0u,true);
+        validates(sized,true);
+        validates("override n:u32=3u;override m:u32=3u;var<workgroup> v:array<u32,n>;"
+            "fn put(p:ptr<workgroup,array<u32,m>>){}@compute @workgroup_size(1) fn main(){put(&v);}",false);
+        validates("override n:u32=3u;var<private> v:array<u32,n>;@compute @workgroup_size(1) fn main(){}",false);
+        validates("struct S{@align(2147483648) a:u32}@compute @workgroup_size(1) fn main(){}",false);
         const char *limits="override n:u32; @compute @workgroup_size(n,2) fn main(){}";
         const DoeCompilerOverrideValueV13 wider={"n",1u,512.0};
         const DoeCompilerOverrideValueV13 too_big={"n",1u,2147483648.0};
