@@ -4,7 +4,7 @@ Fawn is an experimental Chromium browser for demanding WebGPU work. Its goal is
 to help the apps you already use do more on the same hardware and make GPU
 failures easier to investigate.
 
-**Doe** is Fawn's WebGPU runtime and WGSL compiler: a native WebGPU implementation, an alternative to Dawn and wgpu, whose runtime and compiler are being moved to C (a Zig version is retained). It also runs independently
+**Doe** is Fawn's WebGPU runtime and WGSL compiler: a native WebGPU implementation, an alternative to Dawn and wgpu, with a runtime and compiler written in C. It also runs independently
 in Node, Bun, Deno and native applications. DoeLab tests improvements, and
 DoeProof records execution and qualification evidence. Explore the graphics
 and compute demos at [canvascontext.com](https://canvascontext.com/).
@@ -63,7 +63,7 @@ The complete integrated path is an authorized Gammatron action, a Chromium webpa
 ordinary WebGPU request, the explicitly selected Doe C runtime and C compiler,
 physical GPU execution, checked output or presentation, and Gammatron's durable record
 of the outcome. It must also handle callbacks, cancellation, resource retirement
-and browser shutdown. A missing C library must fail rather than select Zig or
+and browser shutdown. A missing C library must fail rather than select
 Dawn; switching back to Dawn is a separate explicit choice.
 
 That complete path needs its own source-bound browser and workspace evidence.
@@ -109,10 +109,9 @@ to make them understandable, and executable enforcement to make them dependable.
 C is the selected means; a better Doe is the result that must still be earned.**
 
 C is the chosen migration direction, not an ongoing language contest or a claim
-that C is universally safer or faster. The current source package, compiler build and
-runtime CLI routes select C by default; retained Zig requires explicit legacy
-selection, without silent cross-provider fallback. That routing choice is not a
-full-parity or hardware-qualification certificate. The
+that C is universally safer or faster. The package, compiler build and runtime CLI
+use C, without silent fallback to another provider. That is not a hardware
+qualification certificate. The
 [C migration](docs/c-migration/MIGRATION.md) remains incremental: compiler and
 native owners have bounded evidence, and the
 [consistency ledger](docs/c-migration/CONSISTENCY_AUDIT.md) records known gaps and

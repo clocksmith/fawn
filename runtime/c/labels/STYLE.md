@@ -1,7 +1,7 @@
 # C label-owner style
 
 Follow [common C style](../STYLE.md), the [frozen contract](CONTRACT.md) and
-[native adapter subset](../../zig/STYLE.md#native-adapter-subset).
+[native adapter subset](../STYLE.md#native-adapter-subset).
 
 - Keep one typed entry/map owner; share native/static and standalone storage
   mechanics without a registry, macro framework, second map or object refcount.

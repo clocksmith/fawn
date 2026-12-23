@@ -32,14 +32,13 @@ implementation. Current C implementation navigation starts at the
 [component index](component-index.md), [C compiler map](../runtime/c/compiler/README.md#storage-and-owner-map),
 [native frontend](../runtime/c/native/README.md#actual-ownership-and-execution-path),
 and [resource owner](../runtime/c/resources/README.md#owner-and-use).
-The [retained Zig source map](../runtime/zig/src/README.md) governs its explicit
-legacy and reference implementation. Repository health glue belongs in `scripts/`.
+Repository health glue belongs in `scripts/`.
 
-`python3 scripts/check-health.py` delegates Zig size policy to
-`runtime/zig/tools/check_line_limits.py` and config schema coverage and validation to
+`python3 scripts/check-health.py` delegates config schema coverage and validation to
 `bench/gates/schema_gate.py`. It separately checks Python sizes and retired
 root directories. Generated output and dependency trees are outside
-the owned Python source scan. There is no second Zig line-limit policy.
+the owned Python source scan. C size and style rules belong to
+`make -C runtime/c check-style`.
 
 Vulkan is the current engineering focus. The [browser integration](../browser/chromium/README.md),
 [hosted demonstration pages](../browser/chromium/resources/), [demos](../demos/),
@@ -51,7 +50,7 @@ campaign. Proof and trace tools remain consumers of governed artifacts.
 Unless the manifest says otherwise, these are contributor/operator tooling:
 
 - `bench/` compare, claim, release, and reporting commands;
-- `runtime/c/` build, compiler and developer checks, plus `runtime/zig/` reference/legacy tools;
+- `runtime/c/` build, compiler and developer checks;
 - `browser/chromium/` browser contracts, scripts, and diagnostics;
 - `pipeline/` trace, proof, and upstream-intelligence tooling;
 - top-level `scripts/`, `examples/`, and `demos/`;

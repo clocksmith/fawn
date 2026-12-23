@@ -179,8 +179,7 @@ policy runs in the package. Older libraries reject resident declarations before
 allocation. The native command ABI has not changed.
 `gpu-recorded` requires the library to report support for the program's device:
 `doeNativeComputeProgramSupported(device)` answers from that device's backend.
-The C library reports a Vulkan device on any OS. The retained Zig provider
-reports a Vulkan device on Linux. Metal, D3D12, unknown backends and a missing
+The C library reports a Vulkan device on any OS. Metal, D3D12, unknown backends and a missing
 device report no support, and a missing symbol in an older library reads as
 unsupported. The addon and library ship as one package build: an addon older
 than this per-device signature must not load a newer library.
@@ -190,34 +189,9 @@ an allocation invalidates the recording. Programs own private descriptor state;
 ordinary cache replacement cannot invalidate their commands.
 Preparation does not dispatch the program; newly allocated resident state is
 zeroed once and drained before preparation returns. Native pipeline creation costs are
-included in preparation. Replacement records new GPU commands while retaining
-unchanged public resources and compatible live native compute pipelines.
-
-[`vulkan-compute-pipeline-policy.json`](../config/vulkan-compute-pipeline-policy.json)
-selects `share-live-exact` at build time. The device registry checks complete
-SPIR-V words, entry point, ordered descriptor layout definitions, and effective
-required subgroup size before sharing a pipeline. Resource handles, buffer
-extents, and dispatch counts remain private recording inputs; changing them
-requires a new recording but can preserve its pipeline. Changed shader code,
-layout, entry point, or subgroup requirement creates another pipeline. Another
-device has another registry. The last active, cached, retired, or prepared owner
-releases the pipeline; the registry does not retain unused pipeline history.
-The shared owner also retains its creation layout for Vulkan implementations
-without maintenance4 lifetime guarantees.
-The `private` policy builds independent pipelines for controlled comparisons.
-Local active and cached pipeline selection applies the same exact identity
-checks. Hashes locate candidates; collisions retain distinct owning entries,
-including pipelines already referenced by recorded commands. Effective subgroup
-policy is resolved before lookup. Layout reuse also checks the layout definition.
-Descriptor caches compare complete binding declarations, native resource handles,
-allocation generations, buffer extents, and image layouts. New native resources
-receive distinct generations even if a driver recycles a handle; image views
-also require their original parent image. Collisions retain independent pools,
-and failed preparation restores the previous descriptor owner. Buffer aliases
-resolve their final allocation before descriptors capture handles. Prepared
-programs validate retained resources before submission. These are internal
-correctness checks; public descriptor, native ABI, and receipt versions remain
-unchanged.
+included in preparation. The program holds leases on every resource it uses, and
+each submission revalidates them; see the
+[compute-program extension](../runtime/c/native/README.md#doe-compute-program-extension).
 Program close releases owned bind groups, layouts, pipelines, shaders, and
 buffers when their last program or output lease ends. Buffer destruction drains
 submitted work and releases backing storage even while native handles remain
@@ -304,7 +278,7 @@ wall time continues to include those operations and their instrumentation cost.
 Requested buffer accounting includes public timing buffers and alignment padding;
 it does not measure internal query scratch or peak device allocation.
 
-`native-recorded` records host commands and replays them in Zig. The WebGPU
+`native-recorded` records host commands and replays them in the native runtime. The WebGPU
 control keeps allocations, pipelines, and bindings resident and encodes each
 invocation. These are explicit modes, with no fallback between them.
 
@@ -766,9 +740,7 @@ the shared helper clears the covered tracking state. Indirect dispatches retain
 their separate argument-read dependency before that bookkeeping is cleared.
 This removes duplicate barriers without claiming proof-driven elimination.
 
-Vulkan MAP_READ allocations now use
-[`vulkan-buffer-memory-policy.json`](../config/vulkan-buffer-memory-policy.json).
-The policy prefers CPU-cached memory while requiring host visibility and
+Vulkan MAP_READ allocations prefer CPU-cached memory while requiring host visibility and
 coherence. If no supported cached coherent type exists, selection retains the
 required properties. This changes allocation policy for ordinary WebGPU and
 prepared programs alike. GPU copies, completion waits, mapping, and numerical

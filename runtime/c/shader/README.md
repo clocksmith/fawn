@@ -23,7 +23,7 @@ in the same owned allocation,
 not represented as fabricated buffer layouts. Static-library consumers rebuild
 with this internal view header; the retained versioned compiler records do not grow. It follows the allocation,
 clone/deinit and entry-binding responsibility of the retained
-[TranslationInfo owner](../../zig/src/compiler/wgsl/runtime/runtime_translation_info.zig),
+TranslationInfo owner,
 without pretending that standalone reflection supplies its dispatch/texture
 preconditions or complete production cache semantics. Metal slots and per-entry
 size-buffer facts are retained directly from compiler ABI12, not recomputed.

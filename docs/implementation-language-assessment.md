@@ -4,6 +4,8 @@ Zig, C, C++, Rust, Python, JavaScript, TypeScript, Dart, Java, and Kotlin.
 
 Decision report · 17 October 2026 · Prepared for Anthony Robledo.
 
+*Dated report. Doe has since moved to C; see the [decision](../README.md#selected-direction-a-better-doe-in-c).*
+
 **Assessment, not a migration decision.** Zig has a defensible role in Doe;
 this report does not establish a universally best language. The engineering
 judgment is that Rust is the strongest safety-oriented native challenger and
@@ -20,7 +22,7 @@ owns implementation boundaries; [GOALS.md](../GOALS.md) owns priorities;
 ## The current job
 
 Doe documents a native WebGPU runtime and independently usable WGSL compiler in
-[`runtime/zig`](../runtime/zig/README.md), with JavaScript integration in
+`runtime/zig`, with JavaScript integration in
 [`packages/doe-gpu`](../packages/doe-gpu/README.md). Fawn is a distinct durable
 browser-workspace service. The browser wrapper uses the browser's provider;
 it does not install Doe beneath Chromium. [Current evidence routing](status.md)
@@ -62,7 +64,7 @@ Safety checks do not make Zig memory-safe, and their availability depends on bui
 configuration. C interoperability is not arbitrary C++ class compatibility.
 Measure toolchain pinning, upgrades, debugging, and upstream build integration.
 Existing working code reduces migration cost; it does not prove intrinsic
-superiority. Doe's [restricted implementation style](../runtime/zig/STYLE.md#restricted-implementation-style)
+superiority. Doe's restricted implementation style
 remains the baseline.
 
 ### Rust: the strongest safety-oriented challenger — engineering judgment
@@ -93,7 +95,7 @@ Risks include lifetime and aliasing errors, undefined behavior, complex interfac
 and expensive builds. RAII closes host scopes; asynchronous GPU destruction still
 needs completion-aware retention. A narrow Chromium bridge or reuse of compiler
 infrastructure may benefit from C++; a whole-repository rewrite needs a separate
-benefit case. Use Doe's [native adapter subset](../runtime/zig/STYLE.md#native-adapter-subset)
+benefit case. Use Doe's [native adapter subset](../runtime/c/STYLE.md#native-adapter-subset)
 for the existing bridge boundary.
 
 ### C: a strong boundary, not necessarily the full compiler

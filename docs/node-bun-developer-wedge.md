@@ -230,7 +230,7 @@ microbenchmarks may explain a result but cannot replace it.
 
 The package release must test clean installation and first-kernel execution for
 every promoted JavaScript runtime, operating-system, architecture, and backend
-tuple. No local Zig build or undocumented environment configuration belongs in
+tuple. No local native build or undocumented environment configuration belongs in
 the supported path.
 
 For a staged host platform, `npm run test:integration:native-clean-install`

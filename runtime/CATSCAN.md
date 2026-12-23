@@ -30,13 +30,11 @@ Outputs:
 - Provider, backend, lifecycle, and failure state remain observable.
 - Compatibility bridges do not silently become canonical implementations.
 - Shared pinned interface inputs and distribution notices live in `vendor/`.
-  Frozen copies under `zig/vendor/` retain their independent reference and
-  historical receipt identities; live builds consume the neutral owner.
 
 ## Acceptance
 
 - Native surfaces remain within the declared architecture and import boundaries.
-- Evidence: [`zig/reports/architecture/reachability-views.json`](zig/reports/architecture/reachability-views.json).
+- Evidence: [migration gates](../docs/c-migration/MIGRATION.md).
 
 ## Non-goals
 

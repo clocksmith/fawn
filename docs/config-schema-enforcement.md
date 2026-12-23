@@ -96,24 +96,3 @@ The existing compute-program final-summary glob now routes matrices and package
 qualification separately. Its scope is unchanged, preserving historical
 observations rather than rewriting them to satisfy a different report contract.
 Current accepted package and application summaries are registered explicitly.
-
-## Zig review log introduction
-
-`zig-review-log.schema.json` introduces versioned append-only review records for
-files, directories, internal relationships, cross-directory relationships, and
-system behavior. Each entry binds its source scope, reviewer, prerequisite
-reviews, findings, additional inputs, and verification evidence. The generated
-queue derives current coverage and invalidation; it does not own architecture
-policy or convert old module decisions into completed code reviews. No runtime,
-public API, or existing artifact field changes meaning.
-
-## Zig review planning introduction
-
-`config/zig-review-plan.json` adds schema-versioned scheduling to the existing
-review tool. It declares active/ready limits and ordered batches with outcomes,
-scope references, finding review IDs, acceptance, environment, and stop conditions.
-`review_log.py --next` derives current coverage from the ledger; `--check` also
-validates plan references and capacity. The log and TSV contracts are unchanged.
-Plan edits do not grant review credit or enter source-review fingerprints. Review
-protocol and checker changes retain their existing invalidation behavior; stale
-reviews are not automatically renewed. There is no runtime behavior change.

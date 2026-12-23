@@ -21,8 +21,7 @@ does not mean a general browser benchmark win or qualified workspace authority.
 
 - The external Chromium checkout/build workspace is selected separately by the
   lane tooling.
-- C compiler/native runtime behavior belongs under `runtime/c/`; retained Zig
-  behavior belongs under `runtime/zig/`.
+- Compiler and native runtime behavior belongs under `runtime/c/`.
 - Browser schemas and shared policy belong under `config/`.
 - Browser execution and release results belong in lane artifacts.
 - Package evidence cannot promote this lane.

@@ -78,11 +78,6 @@ failure or backend has passed physical acceptance.
 Source owners in the default C runtime: [native frontend ownership and execution path](../runtime/c/native/README.md#actual-ownership-and-execution-path),
 [resource and command owner](../runtime/c/resources/README.md#owner-and-use), and
 [Vulkan backend ownership](../runtime/c/backends/vulkan/README.md#ownership-and-unsupported-work).
-The retained Zig reference, an explicit legacy route rather than the default, keeps
-the same sequence in [command references](../runtime/zig/src/native/command/doe_command_references.zig),
-[queue dispatch](../runtime/zig/src/native/queue/doe_queue_submit_native.zig),
-[Vulkan command submission](../runtime/zig/src/native/queue/doe_queue_submit_vulkan.zig)
-and [queue lifecycle](../runtime/zig/src/native/queue/doe_queue_lifecycle.zig).
 
 ### Optional prepared-program resource lifetime
 
@@ -139,7 +134,7 @@ native installation front door is the
 Optional integrations and qualification tooling support compilation and
 execution.
 
-1. `runtime/c` (with `runtime/zig` retained as the reference and explicit legacy route)
+1. `runtime/c`
    The native Doe runtime and compiler: WGSL pipeline, native objects, resource
    admission, backend execution, runtime artifacts, and shared-library outputs.
 2. `packages/doe-gpu`
@@ -178,8 +173,7 @@ work that can be prepared and retained. The decomposition is:
    hashes and contracts.
 2. **Independent native runtime surface**
    The native WebGPU runtime path remains its own product surface:
-   `runtime/c` (`libwebgpu_doe` and the default CLI/compiler binaries, with
-   `runtime/zig` / `doe-zig-runtime` retained as the explicit legacy route), the
+   `runtime/c` (`libwebgpu_doe_c`, the command line runtime and the compiler), the
    JavaScript package bindings, and native/drop-in lanes. Chromium integration
    should prove this runtime in a browser process model; it should not collapse
    the runtime product into a browser fork.
@@ -198,9 +192,7 @@ and binds specialized evidence through typed extensions; see
 ## Architectural law: Hexagonal inside, vertically integrated outside
 
 1. **Inside the Native Runtime:** Decoupled, contract-governed, and acyclic
-   (`common`/`resources`/`compiler`/`native` -> leaf `backends` in `runtime/c`;
-   `src/contracts/` -> `src/backend/ports/` -> `src/app/` -> leaf backends in the
-   retained `runtime/zig` reference). No browser-specific globals, no direct
+   (`common`/`resources`/`compiler`/`native` -> leaf `backends` in `runtime/c`). No browser-specific globals, no direct
    cross-backend imports.
 2. **Outside the Native Runtime:** Applications select `DoeRuntime` through the
    package or native embedding. `DoeLab` tests improvements offline and
@@ -215,7 +207,7 @@ and binds specialized evidence through typed extensions; see
 
 The important boundary distinctions are:
 
-- `runtime/c` is the default-selected native runtime and compiler implementation; `runtime/zig` retains the reference and explicit legacy runtime route
+- `runtime/c` is the native runtime and compiler implementation
 - `runtime/bridge/onnxruntime-ep` retains a historical repo-only plugin experiment and routes to the qualified existing-provider ONNX Vulkan integration
 - `doe-gpu` is the package surface over that runtime
 - `doe-gpu/browser` is a browser wrapper, not the Doe runtime running inside the browser
@@ -250,9 +242,8 @@ At a high level, Doe works like this:
 3. `pipeline/lean`
    Formalizes selected obligations and emits proof artifacts when enabled.
 4. `runtime/c`
-   Owns the default-selected compiler, native objects, resource admission and
-   backend execution. `runtime/zig` retains explicit legacy and reference routes;
-   neither selection nor authored backend code establishes qualification.
+   Owns the compiler, native objects, resource admission and backend execution.
+   Authored backend code does not establish qualification.
 5. `bench` and `pipeline/trace`
    Verify correctness, comparability, replayability, and claimability from
    emitted artifacts.
@@ -285,20 +276,14 @@ interpreter is not required for architectural symmetry.
 
 ### Implementation language and native boundary
 
-C is the selected migration direction. The [recorded decision](../README.md#selected-direction-a-better-doe-in-c)
-separates dependency removal, engineering quality and product benefit. This is not
-an ongoing language contest, a universal language ranking, or a claim of parity.
-Current package, compiler-build, runtime CLI and Linux browser-launcher selectors
-default to C behind the native C ABI. Retained Zig is an explicit legacy and
-reference route, with shared inputs still consumed by C. Default selection does
-not complete [owner and qualification gates](c-migration/MIGRATION.md): real
-consumer behavior, lifetime and each physical backend remain independently gated.
+The native runtime and compiler are written in C. The
+[recorded decision](../README.md#selected-direction-a-better-doe-in-c) says why.
+[Owner and qualification gates](c-migration/MIGRATION.md) still apply: real
+consumer behavior, lifetime and each physical backend are gated separately.
 
 Use one semantic owner with small typed operations, consistent representations,
 explicit ownership and failure contracts, and independently tested composition.
-[Common C style](../runtime/c/STYLE.md) applies to new C work; the
-[retained Zig style](../runtime/zig/STYLE.md#restricted-implementation-style) still
-applies to retained code. Structural checks, boundary validation and independent
+[Common C style](../runtime/c/STYLE.md) applies to new C work. Structural checks, boundary validation and independent
 semantic/lifetime evidence remain necessary. Neither C nor agents make those
 obligations disappear.
 
@@ -370,30 +355,15 @@ alone does not establish numerical agreement.
 
 ### Existing execution contracts
 
-Command ingestion takes stable identity and canonical names from
-`contracts/command.zig`. Parsing and payload cleanup switch exhaustively over
-that contract. Compile-time alias checks reject missing owners and ambiguous
-spellings; allocation and lifetime tests remain independent evidence. The
-native WebGPU object API retains its own narrow adapters.
-
-Operation accounting also belongs to command metadata. Every command declares
-a single operation or a payload count, with the existing minimum-one
-normalization. Compilation checks that a selected count field exists and is
-`u32`, and that dynamic async capability selection belongs to the async
-diagnostics command. Execution receipts and independent validation still decide
-whether work ran; an accounting count is not proof of dispatch or completion.
-
-Internal Zig migration: `Metadata` initializers now require `operation_count`;
-the contract declares `single`, `repeat`, `draw_count`, or `iterations` explicitly.
-No serialized command, trace, or requirements field changes, and existing command
-counts and capability sets retain their meaning. Compile-time structural checks
-do not prove that a declared accounting rule is semantically correct.
+The command line runtime takes command names and their aliases from
+`runtime/c/runtime-cli/src/stream.c`, and `bench/gates/split_coverage_gate.py`
+checks them against the command coverage ledgers. Execution receipts and
+independent validation decide whether work ran; a command count is not proof of
+dispatch or completion.
 
 Current C ownership is routed by the [component index](component-index.md),
 [C guide](../runtime/c/AGENTS.md), and the compiler, native and resource owner
-maps linked above. The retained Zig [source-layout manifest](../runtime/zig/source-layout.json)
-and [generated source map](../runtime/zig/src/README.md) govern that reference and
-explicit legacy implementation. Applications exercise these owners rather than
+maps linked above. Applications exercise these owners rather than
 defining separate product subsystems. An
 image-processing integration supplies shaders, declared work, and acceptance
 tests; image-editor policy does not belong in resource management.
@@ -402,7 +372,7 @@ The optional `doe-gpu/compute-program` contract binds inline WGSL, fixed buffer
 sizes and roles, ordered dispatches, and a readback output. Preparation retains
 private allocations, shaders, pipelines, and bindings. Explicit `gpu-recorded`
 execution owns compiled Vulkan commands and their pipeline and descriptor
-lifetimes. `native-recorded` retains host commands and replays them through the native runtime (`runtime/c` by default; `runtime/zig` on the legacy route);
+lifetimes. `native-recorded` retains host commands and replays them through the native runtime;
 `webgpu` retains resources and encodes each invocation as an explicit control.
 GPU recordings validate native buffer identities before submission and own
 private descriptor state. A device-local registry shares live Vulkan compute
@@ -418,18 +388,12 @@ Source, shape, resource changes, and device loss therefore cannot silently reuse
 stale command assumptions. See [`reusable-compute-programs.md`](reusable-compute-programs.md).
 
 Keep immutable program descriptions, device-specific prepared resources, and
-mutable invocation state distinct. A borrowed `PreparedOperation` is valid only
-within its synchronous execution and callback scope. Deferred use owns an
-`OwnedPreparedOperation` snapshot. CPU scope exit cannot establish GPU
+mutable invocation state distinct. CPU scope exit cannot establish GPU
 completion: command recording, submission, completion, and final resource
 release must each preserve the owner's lifetime obligations. Updates prepare
 replacement state before publishing it, and failure preserves the old owner.
-Snapshot cloning preserves slice alignment and sentinels and rejects typed data
-pointers without an ownership rule. Opaque handles and callback addresses remain
-externally owned identities; copying them does not extend a resource lifetime.
-The registered snapshot tests cover source-owner release and partial-allocation
-rollback. This is structural coverage and lifetime testing, not general ownership
-proof or protection against copying an owning Zig struct.
+Opaque handles and callback addresses remain externally owned identities; copying
+them does not extend a resource lifetime.
 
 Compatibility adapters translate host values, C layouts, callbacks, and errors
 at explicit interfaces. They consume native ownership rules and expose the
@@ -584,6 +548,5 @@ trace or an output oracle.
 - [`bench/README.md`](../bench/README.md) for compare and claim workflows
 - [`docs/workload-system.md`](./workload-system.md) for the shared workload,
   executor, oracle, and ledger contract
-- [`runtime/c/README.md`](../runtime/c/README.md) for the default-selected C runtime
-- [`runtime/zig/README.md`](../runtime/zig/README.md) for retained reference and explicit legacy routes
+- [`runtime/c/README.md`](../runtime/c/README.md) for the C runtime
 - [`browser/chromium/README.md`](../browser/chromium/README.md) for the Chromium lane

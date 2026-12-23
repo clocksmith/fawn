@@ -612,13 +612,11 @@ and [independent evidence](../../runtime/c/instance/independent_tests/FINAL_REPO
 ## Existing authority, not a parallel policy
 
 Owner paths and layer labels come from
-[the existing source-layout policy](../../runtime/zig/source-layout.json), with
-nearest inherited charters for files outside its production root. The manifest
+the nearest component charters. The manifest
 contains references and observations, not copied dependency rules. Consult the
-[generated source map](../../runtime/zig/src/README.md),
 [compiler architecture](../shader-compiler-architecture.md),
 [runtime architecture](../architecture.md),
-[style and native boundary rules](../../runtime/zig/STYLE.md), and
+[style and native boundary rules](../../runtime/c/STYLE.md), and
 [charter protocol](../component-charters.md) when an implementation changes.
 A changed boundary must update its actual owner and checks together; this plan
 cannot silently authorize a different architecture or excuse a failure.
@@ -724,15 +722,12 @@ restrictions and test support entries in
 `test` counts and literal imports are inspection aids, not AST coverage, executed
 counts, a complete consumer graph or permission to delete code. Generated suite
 membership does not override platform conditions or nested suite includes.
-Use the [canonical runtime test entrypoints](../../runtime/zig/README.md#build-and-test):
-`test-wgsl`, `test-core`, `test-full` and the affected backend target. Focused
-filters must execute matching tests. Native lifecycle/callback/readback fixtures,
+Use `make -C runtime/c/compiler test`, `make -C runtime/c/native check` and the
+affected backend target. Focused filters must execute matching tests. Native lifecycle/callback/readback fixtures,
 [device lifecycle](../native-device-lifecycle-contract.md),
 [callback](../native-callback-contract.md), and
 [reusable-program](../reusable-compute-programs.md) contracts remain necessary.
-Existing C fixtures include `runtime/zig/tests/native_recorded_compute.c`,
-`native_async_pipeline.c`, and the `d3d12_*_readback.c` family; a host-only pass
-cannot satisfy their physical acceptance.
+A host-only pass cannot satisfy the physical acceptance of a backend.
 
 Three baseline source-bound fixtures extend the initial scalar increment:
 

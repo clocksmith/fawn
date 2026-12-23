@@ -6,7 +6,8 @@ This runbook is for final strict apples-to-apples Metal proof on Apple Silicon h
 
 1. Host is macOS on Apple Silicon (`arm64`) with Metal capability.
 2. The Dawn delegate shared library is present under `bench/vendor/dawn/out/Release`.
-3. Zig runtime binary exists at `runtime/zig/zig-out/bin/doe-zig-runtime`.
+3. `make -C runtime/c/runtime-cli bench-bin bench-bin-dawn` has built the C runtime
+   CLIs for Doe and Dawn.
 
 ## 1. Host preflight
 

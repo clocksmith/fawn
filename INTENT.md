@@ -77,22 +77,18 @@ transition, invalidation, and acceptance details.
   config/schema. Production policy changes cannot rely on undocumented manual
   toggles. Runtime-visible field changes include schemas and migration notes;
   process/gate documentation and status tracking change with the contract.
-- Structural checks, including retained Zig compile-time checks and C boundary
-  checks, establish only their declared properties, not behavioral or lifetime
+- Structural checks, including C boundary checks, establish only their declared properties, not behavioral or lifetime
   correctness. Explicit allocators, checked arithmetic, initialization,
   acquisition rollback, bounded caches, and backend-private state require
   independent behavioral and lifetime tests.
 - Runtime behavior placeholders and synthetic backend timing/capability state
   are forbidden. Implement native behavior or explicit unsupported taxonomy.
-  Any native/runtime import or file matching `*_runtime_state.zig` is rejected by
-  `runtime/zig/tools/check_core_import_fence.py`.
 - Only benchmark/gate bootstrap thresholds may be placeholders, explicitly
   flagged in config and tracked in gate policy and the relevant live status shard.
 - Latency-critical behavior remains deterministic under its selected native owner.
-  C is the selected default in current package, compiler-build, runtime CLI
-  and Linux browser-launcher routes; retained Zig is an explicit legacy route.
-  Selection does not discharge the declared qualification gates. Both must
-  preserve these invariants.
+  C is the implementation in the package, compiler build, runtime CLI and Linux
+  browser launcher. Using it by default does not discharge the declared
+  qualification gates.
   A runtime condition may
   be removed only when current proof/config discharges its actual preconditions;
   otherwise retain and measure the guard. Elimination never moves hot-path
@@ -120,7 +116,7 @@ transition, invalidation, and acceptance details.
 - Follow [stage order](docs/process.md#stage-order) and
   [blocking gate policy](docs/process.md#gate-policy-and-failure-precedence).
   A later-stage result never excuses an earlier failure; unmet `lean_required`
-  verification blocks the Zig reference it mirrors, not the shipped C build
+  verification blocks the tooling it covers, not the shipped C build
   ([Lean coverage](pipeline/lean/README.md#what-the-proofs-cover)). Advisory
   performance cannot override that failure.
 

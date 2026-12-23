@@ -13,7 +13,7 @@ Run retained module requests through independently compiled C and preserve their
 The five retained policy models and the numeric stability matmul service, exposed through `doe-c-module-runner`.
 
 ## Contracts
-- Inputs: retained [module runner](../../zig/src/cli/module_runner_cli.zig) request and policy types.
+- Inputs: retained module runner request and policy types.
 - Outputs: result JSON, canonical request/policy/result hashes, numeric receipts and trace metadata consumed by the public package.
 
 ## Invariants

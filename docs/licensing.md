@@ -48,7 +48,7 @@ The BSD 3-Clause license (`bench/vendor/dawn/LICENSE`) governs all Dawn source i
 
 ### What to watch
 
-If any verbatim Dawn source code were copied into Doe runtime paths (`runtime/zig/src/`),
+If any verbatim Dawn source code were copied into Doe runtime paths (`runtime/c/`),
 that code would carry the BSD 3-Clause attribution requirement. As of this writing,
 no Dawn source has been copied -- Doe calls native APIs directly, and the
 dawn_delegate paths link against Dawn as a separate binary.
@@ -75,22 +75,17 @@ Doe vendors the public WebGPU C header at
 `runtime/vendor/webgpu-headers/webgpu.h` as the deterministic live source for
 generated runtime ABI aliases and loader metadata. Its exact upstream commit
 and content hash are declared in `config/webgpu-abi-source.json`; the upstream
-license is retained at `runtime/vendor/webgpu-headers/LICENSE`. The earlier
-header (webgpu-headers `01addc4ba8`) and its license under
-`runtime/zig/vendor/webgpu-headers/` remain frozen inputs for sealed independent
-tests and historical receipts.
+license is retained at `runtime/vendor/webgpu-headers/LICENSE`.
 
 This header is an interface definition only. It is intentionally independent
 of the mutable Dawn benchmark checkout under `bench/vendor/dawn/`.
 
 ## Khronos GLSL extended instructions (MIT)
 
-`runtime/zig/vendor/spirv-headers/` retains the pinned Khronos
-`GLSL.std.450.h`, its license, and source identity. The authenticated header
-generates `glsl_std450.zig`; it supplies instruction definitions, not compiler
-implementation. Preserve its notice and license in distributions containing
-these definitions. C native package archives take the same notice bytes from
-the shared `runtime/vendor/spirv-headers/LICENSE` distribution input.
+The SPIR-V writer uses the instruction numbers of the Khronos `GLSL.std.450`
+extended instruction set. They are instruction definitions, not compiler
+implementation. C native package archives include the Khronos notice from
+`runtime/vendor/spirv-headers/LICENSE`.
 
 ## ONNX Runtime plugin EP headers (MIT)
 

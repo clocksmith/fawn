@@ -5,9 +5,8 @@ This directory implements **Doe in C** inside the
 WebGPU runtime and their explicit host adapters. Fawn's workspace service owns
 browser actions and recovery; it is a separate JavaScript component.
 
-Current package, compiler-build, runtime CLI and Linux browser-launcher routes
-select this C provider by default. Retained Zig requires explicit legacy selection.
-Default routing is not full parity, completed migration or backend qualification. Read [the common guide](STYLE.md),
+The package, compiler build, runtime CLI and Linux browser launcher use this C
+provider. Using it by default is not backend qualification. Read [the common guide](STYLE.md),
 [migration status](../../docs/c-migration/MIGRATION.md), and the
 [native owner's support boundary](native/README.md).
 
@@ -23,7 +22,7 @@ Both paths must be fresh and disjoint. Requires Python3.12+, Git, Make and
 C11/C++17 compilers. Linux uses GCC/G++14-compatible compilation, binutils and
 ordinary system libc/libm/pthreads/dl. Darwin uses Apple Clang, the macOS SDK
 and cctools (`otool`/`nm`); pass `CC=clang CXX=clang++` to the command above.
-Linux/Darwin staging performs no Zig build, external shader compilation, installation,
+Linux/Darwin staging performs no external shader compilation, installation,
 package download, GPU work or system configuration change. Vulkan is loaded only by actual
 backend consumers; this packaging check creates an instance but no device.
 
@@ -124,7 +123,7 @@ integration test with `DOE_WEBGPU_LIB` pointing at the staged
 physical GPU; it is developer evidence on the adapter the receipt names.
 
 The addon prefers Doe-specific `doeNative*` fast paths when a provider exports them
-(the Zig provider) and otherwise calls the exact standard `wgpu*` procedure; a
+and otherwise calls the exact standard `wgpu*` procedure; a
 missing implementation throws rather than doing nothing. Binding reflection is
 optional: without it the pipeline's own auto layout is used. The package reports
 this provider as `libraryFlavor: "doe-c"`.
@@ -133,13 +132,12 @@ On 2026-10-23 on Jupiter (Radeon 8060S, RADV, Node 22.22.1), with the package
 staged at 2cd557c9f, `npm run test:integration` (node runtime, 33 entrypoints)
 passed 29. The four failures need compiler coverage (`var<private>`, builtin calls
 in const initializers, zero-iteration loops, `unpack4xU8`, identifier admission);
-native-reflection also tests the Zig-only Doe binding-reflection extension. The
+native-reflection also tests the Doe binding-reflection extension, which that build did not export. The
 installed-package tests skip under a `DOE_WEBGPU_LIB` override, since they check
 the platform package's own library. This is not npm packaging, a published
 prebuild, or release evidence.
 
 [Apple public compute evidence](DEVELOPER_RECEIPT_NODE_METAL.json) records the
 unchanged Node first-kernel example through staged C source `00bbd786d` and real
-Metal dispatch/readback: 16 checks, zero failures or skips. The selected C artifact
-does not borrow Zig prebuild proof metadata. This one compute case does not
+Metal dispatch/readback: 16 checks, zero failures or skips. This one compute case does not
 qualify later native source, graphics, presentation, performance or production use.

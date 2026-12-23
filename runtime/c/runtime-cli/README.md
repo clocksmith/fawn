@@ -3,10 +3,9 @@
 `doe-c-runtime` executes a runtime command stream (`examples/*_commands.json`)
 through the public WebGPU C ABI of the C native library (`libwebgpu_doe_c`,
 built by [the native owner](../native/README.md)) and writes the same trace
-JSONL rows and trace meta that `doe-zig-runtime` writes. It is the first C
-replacement for a [stage 6](../../../docs/c-migration/MIGRATION.md) consumer:
-the `doe-zig-runtime` CLI that `createDoeRuntime().runBench` in
-`packages/doe-gpu` and the bench modules call. The package's
+JSONL rows and trace meta as the retired `doe-zig-runtime`, which the sections
+below compare against. `createDoeRuntime().runBench` in
+`packages/doe-gpu` and the bench modules call it. The package's
 `createDoeRuntime()` runs it when the selected provider is the C library
 (`libraryFlavor` `doe-c`) or when `{ runtime: "c" }` is passed, from `DOE_BIN`
 or `runtime/c/runtime-cli/bin/doe-c-runtime` (`make bench-bin`); it never falls

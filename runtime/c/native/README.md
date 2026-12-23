@@ -1163,8 +1163,7 @@ Vulkan driver version and zeros for NULL; doe-gpu's
 
 `include/doe_native_commands.h` declares
 `doeNativeCreateComputeDispatchCopyCommandBuffer` and
-`doeNativeCreateComputeDispatchBatchCopyCommandBuffer` with the retained Zig
-signatures that `runtime/zig/tests/native_recorded_compute.c` calls (listed in
+`doeNativeCreateComputeDispatchBatchCopyCommandBuffer` (listed in
 `EXTENSION_SYMBOLS.txt`; the addon resolves neither). Each records, under one device
 lock, a compute pass with one or more dispatches (bind group slots 0..count-1, at
 most 4 per dispatch, NULL slots unbound) and then `copyBufferToBuffer`, through the
@@ -1179,7 +1178,7 @@ caller release before submit and each rejection.
 ## Doe binding-reflection extension
 
 `include/doe_native_reflection.h` declares `doeNativeShaderModuleGetBindings` and
-`doeNativeShaderModuleGetBindingsForEntryPoint`, the retained Zig exports the addon's
+`doeNativeShaderModuleGetBindingsForEntryPoint`, which the addon's
 `shaderModuleGetBindings*` resolve, with the same five-field record and value codes
 (listed in `EXTENSION_SYMBOLS.txt`). An entry's bindings are the compiler's resource
 closure from the same `doe_shader_specialize` selection pipeline creation uses; the
@@ -1210,8 +1209,7 @@ size; real sizes belong with that feature once a backend offers it.
 
 ## Doe compute-program extension
 
-`include/doe_native_programs.h` declares the doe-gpu native program contract the
-retained Zig provider exports, listed separately in `EXTENSION_SYMBOLS.txt` (never
+`include/doe_native_programs.h` declares the doe-gpu native program contract, listed separately in `EXTENSION_SYMBOLS.txt` (never
 webgpu.h names, never resolved by `wgpuGetProcAddress`; `tests/audit-exports.py`
 checks both inventories). The contract version is
 `config/compute-program.schema.json` `$defs.nativeContractVersion`, read at build time.

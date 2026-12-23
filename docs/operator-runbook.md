@@ -12,14 +12,12 @@ python3 -m unittest bench.tests.test_doc_link_coverage
 python3 scripts/check-public-claim-surfaces.py
 ```
 
-From `runtime/zig/`:
+For the C runtime and compiler:
 
 ```bash
-zig build test
-zig build test-wgsl
-zig build import-fence
-zig build source-layout
-zig build line-limits
+make -C runtime/c check-style check-tools check-platform
+make -C runtime/c/compiler test
+make -C runtime/c/native check
 ```
 
 Run platform-dependent checks only on a host that satisfies their declared
