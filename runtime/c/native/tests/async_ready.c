@@ -245,6 +245,9 @@ static size_t count(native_device *device, native_pending_kind kind)
 static WGPUCommandBuffer copy(state *s, WGPUBuffer source, WGPUBuffer target)
 {
     WGPUCommandEncoder encoder=wgpuDeviceCreateCommandEncoder(s->device,NULL);
+    /* The clear keeps this on the queue: a lone copy between idle buffers may
+     * finish on the CPU and leave no pending record. */
+    wgpuCommandEncoderClearBuffer(encoder,target,0,16);
     wgpuCommandEncoderCopyBufferToBuffer(encoder,source,0,target,0,16);
     WGPUCommandBuffer command=wgpuCommandEncoderFinish(encoder,NULL);
     wgpuCommandEncoderRelease(encoder);
