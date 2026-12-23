@@ -86,12 +86,12 @@ through the same entry points.
 
 Node, Bun and Electron (main-process) entry points are wired; C (`doe-c`) is
 enabled by default on supported host tuples, and hardware verification is
-per-tuple (`Deno` remains experimental and unverified on hardware).
+per-tuple. Deno is experimental and tested on macOS only.
 
 | Import | Use it for |
 | --- | --- |
 | `doe-gpu` | The default runtime for the current host |
-| `doe-gpu/js` | Experimental independent JavaScript buffer and compute provider, with its local companion package |
+| `doe-gpu/js` | The experimental JavaScript runtime by itself |
 | `doe-gpu/native` | Doe's native provider, explicitly |
 | `doe-gpu/node-webgpu-loader` | Running unchanged `webgpu`-package code on Doe |
 | `doe-gpu/compute` | The compute helper |
@@ -106,40 +106,17 @@ CLI, and build-from-source instructions are in
 ## Choosing the runtime
 
 Doe has two WebGPU runtimes: one in C, the default, and an experimental one in
-JavaScript over a thin native binding. Choose with an environment variable, and
-the app stays as it is:
+JavaScript over a thin native layer. The same app can run on either one:
 
 ```sh
 DOE_WEBGPU_RUNTIME=js node app.js
 ```
 
-or in code, before the first device:
-
-```js
-import { create, providerInfo } from 'doe-gpu';
-
-const gpu = create({ runtime: 'js' });
-console.log(providerInfo().runtime); // "js"
-```
-
-`setupGlobals(globalThis, { runtime: 'js' })` takes the same option. One process
-uses one runtime. An unknown name, or a runtime that cannot start, is an error;
-Doe never switches to the other one.
-
-The JavaScript runtime needs Node 20.19 or newer, or Bun, and its companion
-package `@clocksmith/doe-gpu-js-core`, which is not published yet. In a source
-checkout, build its binding once:
-
-```sh
-node runtime/js/build-host-library.js
-```
-
-It uses Metal on macOS, Vulkan on Linux and D3D12 on Windows, with a hardware
-adapter unless `DOE_JS_ADAPTER_TYPE=software`. D3D12 does not start through this
-route yet. Large parts of WebGPU and WGSL are still missing:
-[the integration tables](https://github.com/clocksmith/fawn/tree/main/packages/doe-gpu/test/runtime-scoreboard)
-list what each runtime passes. `npm run test:runtimes` makes such a table and
-`npm run bench:runtimes` times both runtimes on the same work.
+An unknown name, or a runtime that cannot start, is an error; Doe never
+switches to the other one.
+[C or JavaScript](https://github.com/clocksmith/fawn/blob/main/packages/doe-gpu/RUNTIMES.md)
+says how to set it up, what works on each platform and what JavaScript still
+lacks.
 
 ## Choosing a native library
 

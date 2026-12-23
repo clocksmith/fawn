@@ -1,5 +1,5 @@
-c: Apple M3; libwebgpu_doe_c.dylib, sha256 de684e079855, source commit 9062375bde28d881eefe803c56644fb8bcfd5f20
-js: Apple M3; doe-js-metal-node-b64aded193c8ae86.node, sha256 19209aef6567, source commit 46bfc91b7eab0d6e36236c17325b91fe70a83ac9
+c: Apple M3; libwebgpu_doe_c.dylib, sha256 dffc68e87b40, source commit 60780df5f6bc595910dd4e0117ddfb735cac7812
+js: Apple M3; doe-js-metal-3179e1bcc3ab6d3a.node, sha256 a2fc770424eb, source commit a0591ed9da634661071c989736ffd81e6a1a4586
 
 ## Pass on both: 85
 3d-color-attachment              c pass  js pass

@@ -92,7 +92,8 @@
     "!src/vendor/build/",
     "scripts/",
     "binding.gyp",
-    "README.md"
+    "README.md",
+    "RUNTIMES.md"
   ],
   "scripts": {
     "build:addon": "node scripts/build-addon.js",

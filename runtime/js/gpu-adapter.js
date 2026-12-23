@@ -15,6 +15,9 @@ const FEATURE_LEVELS = Object.freeze(new Set(['core', 'compatibility']));
 const PREFERRED_CANVAS_FORMAT = 'bgra8unorm';
 const DEFAULT_SUBGROUP_SIZES = Object.freeze({ min: 4, max: 128 });
 
+/** A name as a "normalized identifier string": lowercase words of letters and digits with dashes between. */
+const toIdentifier = name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 class GPUAdapterInfo {
   #info;
 
@@ -25,7 +28,7 @@ class GPUAdapterInfo {
 
   get vendor() { return this.#info.vendor ?? ''; }
   get architecture() { return this.#info.architecture ?? ''; }
-  get device() { return this.#info.device ?? ''; }
+  get device() { return toIdentifier(this.#info.device ?? ''); }
   get description() { return this.#info.description ?? ''; }
   get subgroupMinSize() { return this.#info.subgroupMinSize ?? DEFAULT_SUBGROUP_SIZES.min; }
   get subgroupMaxSize() { return this.#info.subgroupMaxSize ?? DEFAULT_SUBGROUP_SIZES.max; }
@@ -72,7 +75,7 @@ class GPUAdapter {
     if (this.#isConsumed) throw operationError('This adapter already gave out its device; request a new adapter');
     this.#isConsumed = true;
     try {
-      const device = await openDevice(this.#adapter, { features: resolveFeatures(requested), limits, adapterInfo: this.#info, label, queueLabel });
+      const device = await openDevice(this.#adapter, { features: resolveFeatures(requested), limits, adapterInfo: new GPUAdapterInfo(CREATE, this.#adapter.info), label, queueLabel });
       unusedAdapters.unregister(this); // the driver owns the native side now
       return device;
     } catch (error) {

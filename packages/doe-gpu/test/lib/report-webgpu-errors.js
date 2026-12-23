@@ -22,7 +22,9 @@ if (process.env.DOE_WEBGPU_RUNTIME === 'js') {
   const { report } = DeviceCore.prototype;
   DeviceCore.prototype.report = function reportThenRoute(kind, message) {
     if (kind === 'internal') process.stderr.write(`internal error: ${message}\n`);
-    if (message.startsWith(SHADER_ERROR_PREFIX)) process.stderr.write(`refused shader: ${message.slice(SHADER_ERROR_PREFIX.length)}\n`);
+    if (message.startsWith(SHADER_ERROR_PREFIX)) {
+      process.stderr.write(`refused shader: ${message.slice(SHADER_ERROR_PREFIX.length)}\n`);
+    }
     return report.call(this, kind, message);
   };
 }

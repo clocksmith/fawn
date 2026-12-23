@@ -1,1 +1,1 @@
-export * from '@clocksmith/doe-gpu-js-core';
+export { createGPU, type JSHostOptions } from '@clocksmith/doe-gpu-js-core';

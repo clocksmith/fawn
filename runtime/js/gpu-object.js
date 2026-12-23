@@ -44,8 +44,14 @@ function requireState(object, kind, path) {
   return state;
 }
 
-/** Give a class the property shape of a WebIDL interface: enumerable members and a string tag. */
+const LABEL = Object.getOwnPropertyDescriptor(GPUObjectBase.prototype, 'label');
+
+/**
+ * Give a class the property shape of a WebIDL interface: enumerable members and a string tag. GPUObjectBase is a mixin
+ * in WebIDL, so each interface has its own `label`.
+ */
 function defineInterface(Class, name = Class.name) {
+  if (Object.getPrototypeOf(Class) === GPUObjectBase) Object.defineProperty(Class.prototype, 'label', LABEL);
   for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(Class.prototype))) {
     if (key !== 'constructor') Object.defineProperty(Class.prototype, key, { ...descriptor, enumerable: true });
   }

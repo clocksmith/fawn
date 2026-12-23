@@ -15,11 +15,12 @@ const MAX_FRACTION_BITS = 31;
 const CONVERT_WORKGROUP = 64;
 const VALUE_BYTES = 8;
 const UNLIMITED = 0xffffffff;
-const MODE = Object.freeze({ DISPATCH: 0, DRAW: 1, DRAW_INDEXED: 2, ALLOW_FIRST_INSTANCE: 4 });
+const MODE = Object.freeze({ DISPATCH: 0, DRAW: 1, DRAW_INDEXED: 2, ALLOW_FIRST_INSTANCE: 4, LIMIT_WORKGROUPS: 8 });
 
-// A record is: first argument word in the app's buffer, limit, mode, instance limit, and from word 8 the checked
-// arguments. The limit is the largest workgroup count, or how many vertices or indices the bound buffers hold. One
-// dispatch checks a run of records.
+// A record is: first argument word in the app's buffer, limit, mode, second limit, and from word 8 the checked arguments.
+// For a dispatch the limits are the largest count per dimension and, in the mode LIMIT_WORKGROUPS, in total. For a draw
+// they are how many vertices or indices, and how many instances, the bound buffers hold. One dispatch checks a run of
+// records.
 const CHECK_SHADER = `
 @group(0) @binding(0) var<storage, read> source: array<u32>;
 @group(0) @binding(1) var<storage, read_write> records: array<u32>;
@@ -29,8 +30,9 @@ const CHECK_SHADER = `
   let start = records[record];
   let limit = records[record + 1u];
   let kind = records[record + 2u] & 3u;
-  let allowsFirstInstance = (records[record + 2u] & 4u) != 0u;
-  let instances = records[record + 3u];
+  let allowsFirstInstance = (records[record + 2u] & ${MODE.ALLOW_FIRST_INSTANCE}u) != 0u;
+  let limitsWorkgroups = (records[record + 2u] & ${MODE.LIMIT_WORKGROUPS}u) != 0u;
+  let secondLimit = records[record + 3u];
   var a = source[start];
   var b = source[start + 1u];
   var c = source[start + 2u];
@@ -39,6 +41,9 @@ const CHECK_SHADER = `
   var allowed = true;
   if (kind == 0u) {
     allowed = a <= limit && b <= limit && c <= limit;
+    if (limitsWorkgroups && a != 0u && b != 0u) { // divides, because the product may not fit
+      allowed = allowed && b <= secondLimit / a && c <= secondLimit / max(a * b, 1u);
+    }
   } else {
     d = source[start + 3u];
     var firstInstance = d;
@@ -46,7 +51,8 @@ const CHECK_SHADER = `
       e = source[start + 4u];
       firstInstance = e;
     }
-    allowed = c <= limit && a <= limit - min(c, limit) && firstInstance <= instances && b <= instances - min(firstInstance, instances);
+    allowed = c <= limit && a <= limit - min(c, limit);
+    allowed = allowed && firstInstance <= secondLimit && b <= secondLimit - min(firstInstance, secondLimit);
     allowed = allowed && (allowsFirstInstance || firstInstance == 0u);
   }
   if (!allowed) {
@@ -212,13 +218,15 @@ class InternalPasses {
   writeRecord(page, index, ...words) { page.words.set(words, index * RECORD_WORDS); }
 
   /** Check one dispatch inside its compute pass. Replaces the pipeline and bind group 0. */
-  checkDispatch(recorder, commands, buffer, offset) {
+  checkDispatch(recorder, commands, buffer, offset, maxWorkgroups) {
     const pipeline = this.checkPipeline();
     const pages = this.pagesOf(recorder);
     const index = pages.reserve(this.runAlignment);
     const { page } = pages;
     const window = this.windowOf(buffer, offset);
-    this.writeRecord(page, index, (offset - window.start) / BYTES_PER_WORD, this.core.limits.maxComputeWorkgroupsPerDimension, MODE.DISPATCH);
+    const isLimited = maxWorkgroups !== Infinity;
+    this.writeRecord(page, index, (offset - window.start) / BYTES_PER_WORD, this.core.limits.maxComputeWorkgroupsPerDimension,
+      isLimited ? MODE.DISPATCH | MODE.LIMIT_WORKGROUPS : MODE.DISPATCH, isLimited ? maxWorkgroups : 0);
     commands.push(COMMAND.SET_COMPUTE_PIPELINE, pipeline.native,
       COMMAND.SET_BIND_GROUP, 0, this.bindGroup(pipeline, buffer, window, page, 1), 1, index * RECORD_BYTES, COMMAND.DISPATCH, 1, 1, 1);
     return { buffer: page.native, offset: index * RECORD_BYTES + CHECKED_OFFSET };

@@ -29,7 +29,9 @@ function run(command, args, options = {}) {
 /** The folder of Node's C headers. DOE_JS_NODE_SDK names one where Node was installed without them. */
 function nodeHeaders(...required) {
   const node = currentHost() === 'node' ? process.execPath : run('node', ['-p', 'process.execPath']).trim();
-  const candidates = [process.env.DOE_JS_NODE_SDK, resolve(dirname(node), '../include/node'), '/usr/include/node'].filter(Boolean);
+  const candidates = [
+    process.env.DOE_JS_NODE_SDK, resolve(dirname(node), '../include/node'), '/usr/include/node',
+  ].filter(Boolean);
   const isComplete = folder => ['node_api.h', ...required].every(name => existsSync(join(folder, name)));
   const found = candidates.find(isComplete);
   if (!found) {

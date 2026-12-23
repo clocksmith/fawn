@@ -18,6 +18,8 @@ const device = await requestNativeDeviceOrSkip('long submitted work');
 const THREADS = 64 * 256;
 const SUBMITS = 8;
 const TARGET_MS = 3200;
+const LONG_ENOUGH_MS = 2100;
+const CALIBRATIONS = 5;
 
 // A rejected shader or binding runs nothing, which looks like very fast work.
 device.pushErrorScope('validation');
@@ -104,9 +106,13 @@ while (elapsed < 50 && iterations < (1 << 30)) {
   iterations *= 4;
   elapsed = await run(iterations, 1);
 }
-iterations = Math.min(2 ** 31, Math.ceil(iterations * (TARGET_MS / SUBMITS) / Math.max(elapsed, 1)));
-const waited = await run(iterations, SUBMITS);
-if (waited < 2100) {
+// Other work on the machine can slow the calibration down, so a queue that ends too early is measured again.
+let waited = elapsed * SUBMITS;
+for (let round = 0; round === 0 || (waited < LONG_ENOUGH_MS && round < CALIBRATIONS); round += 1) {
+  iterations = Math.min(2 ** 31, Math.ceil(iterations * TARGET_MS / Math.max(waited, 1)));
+  waited = await run(iterations, SUBMITS);
+}
+if (waited < LONG_ENOUGH_MS) {
   console.log(`skip: calibrated queue ran ${waited.toFixed(0)} ms, under the 2 s deadline being tested`);
   process.exit(0);
 }

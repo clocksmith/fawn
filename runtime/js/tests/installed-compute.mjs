@@ -1,9 +1,9 @@
-// Copy this file into a clean consumer containing the two packed npm packages.
+// Copy this file into a project that has the two packed npm packages. DOE_JS_ADAPTER_TYPE=software selects a CPU device.
 import assert from 'node:assert/strict';
 import { createGPU } from 'doe-gpu/js';
 
-const adapter = await createGPU({ backend: 'vulkan', adapterType: 'software' }).requestAdapter();
-assert.equal(adapter.info.isFallbackAdapter, true);
+const adapter = await createGPU().requestAdapter();
+assert.equal(adapter.info.isFallbackAdapter, process.env.DOE_JS_ADAPTER_TYPE === 'software');
 const device = await adapter.requestDevice();
 try {
   const expected = Uint32Array.from({ length: 29 }, (_, i) => i * 21 + 9);
