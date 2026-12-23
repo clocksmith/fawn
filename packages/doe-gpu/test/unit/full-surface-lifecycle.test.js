@@ -285,6 +285,27 @@ async function assertRejectsOperationError(promise) {
 }
 
 {
+  // A provider error raised by a creation names the call: an uncaptured one has no stack to show it.
+  let mark = 1;
+  const errors = [];
+  const device = createTestDevice({
+    providerErrorMark() { return mark; },
+    deviceTakeProviderErrors() { return errors.splice(0); },
+    deviceCreateSampler() {
+      mark += 1;
+      errors.push(Object.assign(new Error('unsupported filter'), { type: 'validation' }));
+      return null;
+    },
+  });
+  device._providerErrorLog = true;
+  device._providerErrorSeen = mark;
+  device.pushErrorScope('validation');
+  assert.equal(device.createSampler()._invalid, true);
+  assert.equal((await device.popErrorScope()).message, 'GPUDevice.createSampler: unsupported filter');
+  device.destroy();
+}
+
+{
   // _collectErrors restores outer _errorCollection and preserves primary errors.
   let mark = 1;
   const device = createTestDevice({

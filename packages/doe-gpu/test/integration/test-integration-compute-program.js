@@ -54,17 +54,10 @@ try {
   const firstProgram = await prepareComputeProgram(firstDevice, descriptor, { execution: 'webgpu' });
   const secondProgram = await prepareComputeProgram(secondDevice, descriptor, { execution: 'webgpu' });
   try {
-    const foreignPipeline = () => secondDevice.createComputePipeline({ layout: 'auto',
-      compute: { module: firstShader, entryPoint: 'main' } });
-    if (isCRuntime()) {
-      assert.throws(foreignPipeline,
-        (error) => error.reason === 'validation' && /shader (created by|from) this device/.test(error.message));
-    } else {
-      // WebGPU reports it on the device and returns an invalid pipeline.
-      secondDevice.pushErrorScope('validation');
-      foreignPipeline();
-      assert.ok(await secondDevice.popErrorScope(), 'a shader of another device is a validation error');
-    }
+    // WebGPU reports it on the device and returns an invalid pipeline.
+    secondDevice.pushErrorScope('validation');
+    secondDevice.createComputePipeline({ layout: 'auto', compute: { module: firstShader, entryPoint: 'main' } });
+    assert.match((await secondDevice.popErrorScope())?.message ?? '', /device/);
     firstDevice.destroy();
     await firstProgram.close();
     // WebGPU lets this resolve after the device is gone; the C runtime refuses it.
