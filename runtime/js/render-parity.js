@@ -1,6 +1,7 @@
 // Compare every texel and untouched byte between rows after real Vulkan render passes.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { openDevice } from './tests/open-device.js';
 
 const mode = process.argv[2];
 assert.ok(
@@ -10,11 +11,10 @@ assert.ok(
 const control = mode.startsWith('c-vulkan-');
 const fallback = mode === 'c-vulkan-software';
 if (control) assert.ok(process.env.DOE_WEBGPU_LIB, 'select the C control library explicitly');
-const provider = await import(control ? '../../packages/doe-gpu/src/native.js' : './provider.js');
-const options = control
-  ? { adapterOptions: { backend: 'vulkan', forceFallbackAdapter: fallback } }
-  : { backend: 'vulkan', adapterType: mode };
-const device = await provider.requestRawDevice(options);
+const provider = control ? await import('../../packages/doe-gpu/src/native.js') : null;
+const device = control
+  ? await provider.requestDevice({ adapterOptions: { backend: 'vulkan', forceFallbackAdapter: fallback } })
+  : await openDevice({ backend: 'vulkan', adapterType: mode });
 try {
   if (control) {
     assert.equal(provider.providerInfo().libraryFlavor, 'doe-c');

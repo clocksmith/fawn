@@ -124,8 +124,8 @@ function initResource(target, label, owner = null, release = null) {
   return target;
 }
 
-// An invalid object (WebGPU "invalid" state) results from a creation whose
-// validation error was reported to an error scope or uncapturederror listener.
+// An invalid object (WebGPU "invalid" state) results from a creation that
+// failed validation.
 // Every later use of it is itself a validation error.
 function markInvalid(target, label = '') {
   target._invalid = true;

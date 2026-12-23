@@ -64,8 +64,49 @@ static void expect_uav(const sdk_list *list, unsigned index, const ID3D12Resourc
     assert(list->barriers[index].UAV.pResource == resource);
 }
 
+/* A pass attaches mip 1 of a combined depth/stencil texture and samples mips 0
+ * and 2 of its depth plane: the draw's transitions leave the attached mip to the
+ * pass, in both planes, and return exactly what they moved. */
+static void same_depth_texture(void)
+{
+    const D3D12_RESOURCE_STATES copy = D3D12_RESOURCE_STATE_COPY_DEST;
+    const D3D12_RESOURCE_STATES read = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE |
+        D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    sdk_list list = {.iface={.lpVtbl=&list_methods}};
+    doe_dx_native_context context = {0};
+    doe_dx_native_commands commands = {.context=&context,.list=&list.iface};
+    ID3D12Resource resource = {0};
+    doe_dx_native_texture texture = {.resource=&resource,.format=DOE_DX_D32_FLOAT_S8_UINT,
+        .description={.Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D,.MipLevels=3,.DepthOrArraySize=1}};
+    const doe_dx_native_render_depth depth = {.texture=&texture,.view={.dimension=2,.base_mip=1,.mip_count=1,.layer_count=1}};
+    doe_dx_native_resources resources = {.textures={&texture,&texture},.texture_count=2,.texture_views={
+        {.dimension=2,.base_mip=0,.mip_count=1,.layer_count=1,.aspect=1},
+        {.dimension=2,.base_mip=2,.mip_count=1,.layer_count=1,.aspect=1}}};
+    assert(!doe_dx_attached_planes(&depth,&resources));
+    doe_dx_texture_binding_layout layouts[2] = {{.access=DOE_DX_READ_ONLY},{.access=DOE_DX_READ_ONLY}};
+    const doe_dx_resource_set set = {NULL,layouts,&resources};
+    const doe_dx_native_render_draw draw = {0};
+    for (unsigned restore = 0; restore < 2; ++restore) {
+        doe_dx_transition_render_sets(&commands,&set,1,&draw,&depth,restore != 0);
+        assert(list.barrier_count == 2 * (restore + 1));
+        for (unsigned i = 0; i < 2; ++i) {
+            const D3D12_RESOURCE_TRANSITION_BARRIER *moved = &list.barriers[restore * 2 + i].Transition;
+            assert(moved->pResource == &resource && moved->Subresource == i * 2);
+            assert(moved->StateBefore == (restore ? read : copy) && moved->StateAfter == (restore ? copy : read));
+        }
+    }
+    /* The attached mip itself, read-only: the pass owns its state, no draw moves it. */
+    resources.texture_views[0].base_mip = 1;
+    resources.texture_views[1] = resources.texture_views[0];
+    resources.texture_views[1].aspect = 2;
+    assert(doe_dx_attached_planes(&depth,&resources) == 3);
+    doe_dx_transition_render_sets(&commands,&set,1,&draw,&depth,false);
+    assert(list.barrier_count == 4);
+}
+
 int main(void)
 {
+    same_depth_texture();
     const D3D12_RESOURCE_STATES copy = D3D12_RESOURCE_STATE_COPY_DEST, uav = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
     const D3D12_RESOURCE_STATES srv = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     const D3D12_RESOURCE_STATES cbv = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;

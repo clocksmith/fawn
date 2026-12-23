@@ -1,8 +1,8 @@
 // Exercise the public Vulkan texture frontend on the explicitly selected adapter.
 import assert from 'node:assert/strict';
-import { requestRawDevice } from '../provider.js';
+import { openDevice } from './open-device.js';
 
-const device = await requestRawDevice({ backend: 'vulkan', adapterType: process.argv[2] });
+const device = await openDevice({ backend: 'vulkan', adapterType: process.argv[2] });
 try {
   for (const dimension of ['2d', '3d']) {
     device.pushErrorScope('validation');

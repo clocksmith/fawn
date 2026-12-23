@@ -2,10 +2,10 @@
 // submissions, sparse descriptor sets and destruction while work is in flight.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { requestRawDevice } from './provider.js';
+import { openDevice } from './tests/open-device.js';
 
 const adapterType = process.argv[2];
-const device = await requestRawDevice({ backend: 'vulkan', adapterType });
+const device = await openDevice({ backend: 'vulkan', adapterType });
 try {
   const source = device.createBuffer({ size: 256, usage: 4 | 8 });
   const result = device.createBuffer({ size: 256, usage: 1 | 8 });

@@ -1,0 +1,125 @@
+// doe-gpu — the JavaScript engine behind the package's provider functions.
+//
+// create() is synchronous, so the engine is loaded with createRequire, which
+// shares the module instances an ordinary import of the engine would get.
+import { createRequire } from 'node:module';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { PACKAGE_ROOT, WORKSPACE_ROOT, isInstalledPackageRoot } from './vendor/webgpu/platform-package.js';
+import { globals } from './vendor/webgpu/webgpu-constants.js';
+import { setupGlobalsOnTarget, buildProviderInfo } from './vendor/webgpu/shared/public-surface.js';
+import { addValidityCheck } from './command-recording.js';
+import { createOptions, runtimeError } from './webgpu-runtime.js';
+
+const ENGINE_PACKAGE = '@clocksmith/doe-gpu-js-core';
+const WORKSPACE_ENGINE = resolve(WORKSPACE_ROOT, 'runtime/js/provider.js');
+const LIBRARY_FLAVOR = 'doe-js';
+const require = createRequire(import.meta.url);
+
+let engine = null;
+let engineSource = '';
+// The host of the first GPU created here; providerInfo() reports it.
+let running = null;
+addValidityCheck(object => isInvalid(object));
+
+// A source checkout runs its own engine; an installed package runs the
+// installed companion. Neither stands in for the other.
+function loadEngine() {
+  if (engine) return engine;
+  const source = !isInstalledPackageRoot(PACKAGE_ROOT) && existsSync(WORKSPACE_ENGINE) ? WORKSPACE_ENGINE : ENGINE_PACKAGE;
+  try {
+    engine = require(source);
+  } catch (cause) {
+    const missing = cause?.code === 'MODULE_NOT_FOUND' && source === ENGINE_PACKAGE;
+    const outdated = cause?.code === 'ERR_REQUIRE_ESM';
+    const reason = missing ? `it is not installed; run \`npm install ${ENGINE_PACKAGE}\``
+      : outdated ? 'this Node.js cannot load ES modules synchronously; use 20.19, 22.12 or newer' : cause.message;
+    throw Object.assign(runtimeError('DOE_RUNTIME_UNAVAILABLE', `the JavaScript runtime cannot start: ${reason}.`), { cause });
+  }
+  engineSource = source;
+  return engine;
+}
+
+function startEngine(use) {
+  const loaded = loadEngine();
+  try {
+    return use(loaded);
+  } catch (cause) {
+    throw Object.assign(runtimeError('DOE_RUNTIME_UNAVAILABLE', `the JavaScript runtime cannot start: ${cause.message}`), { cause });
+  }
+}
+
+function create(createArgs = null) {
+  return startEngine(({ createGPU, resolveHost }) => {
+    const host = resolveHost(createOptions(createArgs));
+    const gpu = createGPU({ ...host, abiPath: host.libraryPath });
+    running ??= host;
+    return gpu;
+  });
+}
+
+function setupGlobals(target, gpu, options) {
+  return setupGlobalsOnTarget(target, gpu, { ...globals, ...loadEngine().interfaces }, options);
+}
+
+function providerInfo() {
+  let host = running;
+  let loadError = '';
+  try {
+    host ??= startEngine(({ resolveHost }) => resolveHost());
+  } catch (error) {
+    loadError = error.message;
+  }
+  return {
+    ...buildProviderInfo({
+      loaded: host !== null,
+      loadError,
+      doeNative: false,
+      libraryFlavor: LIBRARY_FLAVOR,
+      doeLibraryPath: host?.libraryPath ?? '',
+      buildMetadataSource: 'none',
+      buildMetadataPath: '',
+      leanVerifiedBuild: null,
+      proofArtifactSha256: null,
+    }),
+    javascriptEngine: { source: engineSource, backend: host?.backend ?? null, adapterType: host?.adapterType ?? null },
+  };
+}
+
+/** Whether the engine knows this WebGPU object to be invalid. */
+function isInvalid(object) {
+  return engine !== null && engine.isInvalid(object);
+}
+
+/** Whether a device of this engine is lost. */
+function isLost(device) {
+  return engine.isLost(device);
+}
+
+/** Run a finished command buffer without using it up. False when it was refused; the device has the error. */
+function submitRecorded(device, commandBuffer) {
+  return engine.submitRecorded(device.queue, [commandBuffer]);
+}
+
+/** Whether the device's driver compiles commands once and runs them many times. */
+function canRecordCommands(device) {
+  return engine.canRecordCommands(device.queue);
+}
+
+/** Compile a command buffer for repeated runs, which spends it. Null when it was refused; the device has the error. */
+function recordCommands(device, commandBuffer) {
+  return engine.recordCommands(device.queue, [commandBuffer]);
+}
+
+/** Whether `device` came from the JavaScript engine in this process. */
+function ownsDevice(device) {
+  return engine !== null && engine.isDevice(device);
+}
+
+function preflightShaderSource(code) {
+  return loadEngine().preflightShaderSource(code);
+}
+
+export {
+  canRecordCommands, create, isInvalid, isLost, ownsDevice, preflightShaderSource, providerInfo, recordCommands, setupGlobals, submitRecorded,
+};

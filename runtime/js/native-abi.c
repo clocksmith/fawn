@@ -14,6 +14,8 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+enum { LAST_FEATURE = WGPUFeatureName_AtomicVec2uMinMax }; /* as FEATURE_NAMES in native-abi-bridge.js */
+
 enum {
     ABI_MAX_PAYLOAD = 262144,
     ABI_MAX_FUTURES = 256,
@@ -821,21 +823,37 @@ WGPUStatus wgpuAdapterGetLimits(WGPUAdapter a, WGPULimits *limits)
     return a ? read_limits_from_rpc("adapter_limits", obj_id(a), limits) : WGPUStatus_Error;
 }
 
-void wgpuAdapterGetFeatures(WGPUAdapter a, WGPUSupportedFeatures *features)
+/* `operation` names the kind of object that is asked: an adapter or a device. */
+static WGPUBool has_feature(const char *operation, const void *handle, WGPUFeatureName feature)
 {
-    (void)a;
-    if (features)
-        *features = (WGPUSupportedFeatures)WGPU_SUPPORTED_FEATURES_INIT;
+    if (!handle) return WGPU_FALSE;
+    abi_reply r = rpc_call(operation, obj_id(handle), (uint32_t)feature, 0, 0, 0, NULL, 0);
+    free(r.bytes);
+    return r.ok && r.value;
+}
+
+static void get_features(const char *operation, const void *handle, WGPUSupportedFeatures *features)
+{
+    if (!features) return;
+    *features = (WGPUSupportedFeatures)WGPU_SUPPORTED_FEATURES_INIT;
+    WGPUFeatureName *names = malloc(LAST_FEATURE * sizeof(*names));
+    if (!names) return;
+    for (uint32_t name = 1; name <= LAST_FEATURE; ++name)
+        if (has_feature(operation, handle, (WGPUFeatureName)name)) names[features->featureCount++] = (WGPUFeatureName)name;
+    features->features = names;
 }
 
 WGPUBool wgpuAdapterHasFeature(WGPUAdapter a, WGPUFeatureName feature)
 {
-    (void)a;
-    (void)feature;
-    return WGPU_FALSE;
+    return has_feature("adapter_has_feature", a, feature);
 }
 
-void wgpuSupportedFeaturesFreeMembers(WGPUSupportedFeatures features) { (void)features; }
+void wgpuAdapterGetFeatures(WGPUAdapter a, WGPUSupportedFeatures *features)
+{
+    get_features("adapter_has_feature", a, features);
+}
+
+void wgpuSupportedFeaturesFreeMembers(WGPUSupportedFeatures features) { free((void *)features.features); }
 void wgpuSupportedWGSLLanguageFeaturesFreeMembers(WGPUSupportedWGSLLanguageFeatures features) { (void)features; }
 
 static abi_reply request_device(uint32_t adapter, const WGPUDeviceDescriptor *desc)
@@ -935,15 +953,11 @@ WGPUStatus wgpuDeviceGetLimits(WGPUDevice d, WGPULimits *limits)
 }
 void wgpuDeviceGetFeatures(WGPUDevice d, WGPUSupportedFeatures *features)
 {
-    (void)d;
-    if (features)
-        *features = (WGPUSupportedFeatures)WGPU_SUPPORTED_FEATURES_INIT;
+    get_features("device_has_feature", d, features);
 }
 WGPUBool wgpuDeviceHasFeature(WGPUDevice d, WGPUFeatureName feature)
 {
-    (void)d;
-    (void)feature;
-    return WGPU_FALSE;
+    return has_feature("device_has_feature", d, feature);
 }
 static uint32_t label_call(const char *operation, const void *handle, WGPUStringView label)
 {
@@ -1272,8 +1286,16 @@ void wgpuCommandBufferSetLabel(WGPUCommandBuffer handle, WGPUStringView label) {
 
 WGPUComputePassEncoder wgpuCommandEncoderBeginComputePass(WGPUCommandEncoder e, const WGPUComputePassDescriptor *desc)
 {
-    (void)desc;
-    return e ? (WGPUComputePassEncoder)wrap_object(rpc_simple("comp_begin", obj_id(e), 0, 0, 0, 0), 8) : NULL;
+    if (!e) return NULL;
+    if (desc && (desc->nextInChain || desc->timestampWrites)) {
+        set_last_error("unsupported_timestamp_writes");
+        return NULL;
+    }
+    WGPUStringView label = desc ? desc->label : (WGPUStringView)WGPU_STRING_VIEW_INIT;
+    abi_reply r = rpc_call("comp_begin", obj_id(e), 0, 0, 0, 0, label.data, string_view_len(label));
+    uint32_t id = r.ok ? r.value : 0;
+    free(r.bytes);
+    return (WGPUComputePassEncoder)wrap_object(id, 8);
 }
 void wgpuComputePassEncoderAddRef(WGPUComputePassEncoder p) { add_ref(p); }
 void wgpuComputePassEncoderRelease(WGPUComputePassEncoder p) { release_obj(p); }
@@ -1364,6 +1386,21 @@ WGPUFuture wgpuShaderModuleGetCompilationInfo(WGPUShaderModule m, WGPUCompilatio
     return (WGPUFuture){f->id};
 }
 
+/* The bridge carries buffer bindings only. Anything else is refused here, never read as a buffer. */
+static bool is_buffer_layout_entry(const WGPUBindGroupLayoutEntry *entry)
+{
+    return !entry->nextInChain && !entry->buffer.nextInChain && entry->bindingArraySize <= 1 &&
+           entry->buffer.type != WGPUBufferBindingType_BindingNotUsed &&
+           entry->sampler.type == WGPUSamplerBindingType_BindingNotUsed &&
+           entry->texture.sampleType == WGPUTextureSampleType_BindingNotUsed &&
+           entry->storageTexture.access == WGPUStorageTextureAccess_BindingNotUsed;
+}
+
+static bool is_buffer_entry(const WGPUBindGroupEntry *entry)
+{
+    return !entry->nextInChain && entry->buffer && !entry->sampler && !entry->textureView;
+}
+
 WGPUBindGroupLayout wgpuDeviceCreateBindGroupLayout(WGPUDevice d, const WGPUBindGroupLayoutDescriptor *desc)
 {
     if (!d || !desc)
@@ -1375,6 +1412,11 @@ WGPUBindGroupLayout wgpuDeviceCreateBindGroupLayout(WGPUDevice d, const WGPUBind
         return NULL;
     for (size_t i = 0; i < count; ++i) {
         const WGPUBindGroupLayoutEntry *e = &desc->entries[i];
+        if (!is_buffer_layout_entry(e)) {
+            free(buf);
+            set_last_error("unsupported_binding_kind");
+            return NULL;
+        }
         uint32_t binding = e->binding;
         uint32_t visibility = (uint32_t)e->visibility;
         uint32_t buf_type = (uint32_t)e->buffer.type;
@@ -1492,6 +1534,11 @@ WGPUBindGroup wgpuDeviceCreateBindGroup(WGPUDevice d, const WGPUBindGroupDescrip
         return NULL;
     for (size_t i = 0; i < count; ++i) {
         const WGPUBindGroupEntry *e = &desc->entries[i];
+        if (!is_buffer_entry(e)) {
+            free(buf);
+            set_last_error("unsupported_binding_kind");
+            return NULL;
+        }
         uint32_t binding = e->binding;
         uint32_t buf_id = obj_id(e->buffer);
         uint64_t off = e->offset;

@@ -57,6 +57,7 @@ typedef struct doe_mtl_native_render_attachment {
     uint32_t stencil;
     void *resolve;
     uint32_t resolve_filter;
+    uint32_t depth_plane;
 } doe_mtl_native_render_attachment;
 typedef struct doe_mtl_native_render_pass {
     doe_mtl_native_render_attachment colors[DOE_MTL_COLOR_ATTACHMENTS];

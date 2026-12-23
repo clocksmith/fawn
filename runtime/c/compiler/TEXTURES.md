@@ -10,8 +10,9 @@ parser, semantic pipeline, resource identity domain and SPIR-V emitter.
 
 The shared type owner represents sampled 1D/2D/2D-array/3D/cube/cube-array textures,
 multisampled 2D textures, corresponding depth textures, storage 1D/2D/2D-array/3D
-textures, samplers and comparison samplers. The sixteen explicit storage formats
-in the ABI header support read, write and read_write declarations. Handles have
+textures, samplers and comparison samplers. Every storage format in the
+ABI header supports read, write and read_write declarations; whether a device
+admits the pair is the pipeline's check, not the module's. Handles have
 no host-shareable layout, cannot be fabricated with constructors, and cannot be
 stored in structs, arrays, workgroup variables or function variables. Typed helper
 parameters can receive handles. Handle-valued returns and texture_and_sampler_let
@@ -150,8 +151,10 @@ but insufficient when the exact count is nonzero.
 Runtime admission must check actual native view dimension, sample count, access,
 format storage/sample/filter properties and enabled device features. Emitted
 capabilities are Shader1, ImageQuery50 where needed, Sampled1D43/Image1D44 for 1D,
-SampledCubeArray45 for cube arrays, and StorageImageExtendedFormats49 for rg32
-storage formats. Explicit formats avoid read/write-without-format capabilities.
+SampledCubeArray45 for cube arrays, and StorageImageExtendedFormats49 for storage
+formats outside the SPIR-V base set. Explicit formats avoid the
+read/write-without-format capabilities, except bgra8unorm: SPIR-V has no name for
+it, so it takes StorageImageWriteWithoutFormat56 (or ReadWithoutFormat55).
 Compiler validation does not enable any physical device feature. Other targets
 must implement the same typed operations or explicitly reject them.
 

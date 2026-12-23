@@ -121,7 +121,41 @@ static void run(uint32_t target, const char *entry, size_t staging, size_t outpu
     free(fixture);
     free(workspace);
 }
+/* Option admission: at most one Metal pipeline fact, only for Metal, and a mask
+ * only with fragment coverage. A point size belongs to a vertex entry. */
+static void options_admission(void) {
+    static const char vertex[] = "@vertex fn main()->@builtin(position) vec4f{return vec4f(0.0);}";
+    static const char fragment[] = "@fragment fn main()->@location(0) vec4f{return vec4f(0.0);}";
+    const uint32_t point = DOE_COMPILER_SAMPLING_METAL_POINT_SIZE, mask = DOE_COMPILER_SAMPLING_METAL_PIPELINE;
+    const struct { uint32_t target; const char *source; DoeCompilerSamplingOptionsV16 options; bool accepted; } cases[] = {
+        {DOE_COMPILER_TARGET_METAL,vertex,{UINT32_MAX,point},true},
+        {DOE_COMPILER_TARGET_METAL,fragment,{UINT32_MAX,point},false},
+        {DOE_COMPILER_TARGET_METAL,vertex,{5u,point},false},
+        {DOE_COMPILER_TARGET_METAL,vertex,{UINT32_MAX,mask},false},
+        {DOE_COMPILER_TARGET_METAL,fragment,{5u,mask},true},
+        {DOE_COMPILER_TARGET_METAL,fragment,{5u,mask|point},false},
+        {DOE_COMPILER_TARGET_METAL,vertex,{UINT32_MAX,4u},false},
+        {DOE_COMPILER_TARGET_SPIRV,vertex,{UINT32_MAX,point},false},
+        {DOE_COMPILER_TARGET_HLSL,vertex,{UINT32_MAX,point},false}};
+    for (size_t i=0u;i<sizeof(cases)/sizeof(cases[0]);++i) {
+        const DoeCompilerSamplingCapacitiesV16 caps = {{hlsl_capacities(),8u},8u};
+        DoeCompilerWorkspaceRequirements requirements;
+        assert(doe_compiler_sampling_requirements(16u,cases[i].target,&caps,sizeof(caps),
+            &requirements,sizeof(requirements)) == DOE_COMPILER_OK);
+        void *workspace = malloc(requirements.size_bytes);
+        assert(workspace != NULL);
+        const DoeCompilerEntrySelectionV5 selection = {DOE_COMPILER_SELECT_NAME,0u,"main",4u};
+        DoeCompilerSamplingResultV16 result;
+        const DoeCompilerStatus status = doe_compiler_specialize_sampling(16u,cases[i].target,&cases[i].options,
+            sizeof(cases[i].options),&caps,sizeof(caps),workspace,requirements.size_bytes,cases[i].source,
+            strlen(cases[i].source),&selection,sizeof(selection),NULL,0u,sizeof(DoeCompilerOverrideValueV13),
+            3u | 4u,NULL,0u,&result,sizeof(result));
+        assert((status == DOE_COMPILER_OK) == cases[i].accepted);
+        free(workspace);
+    }
+}
 int main(void) {
+    options_admission();
     for (uint32_t target=0u;target<3u;++target) {
         run(target,"main",8u,8u,false,DOE_COMPILER_OK,2u);
         run(target,"main",8u,8u,true,DOE_COMPILER_OK,2u);

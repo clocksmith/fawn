@@ -25,7 +25,7 @@ doe_shader *native_shader_cache_module(native_shader_cache *cache, const doe_sha
 
 doe_shader *native_shader_cache_stage(native_shader_cache *cache, const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection, const DoeCompilerOverrideValueV13 *values, size_t count,
-    const DoeCompilerMetalPipelineOptionsV15 *pipeline)
+    const doe_shader_metal_pipeline *pipeline)
 {
     if (!cache || !native_shader_cache_admits(module)) return NULL;
     for (size_t i = 0; i < NATIVE_SHADER_CACHE_SLOTS; ++i) {

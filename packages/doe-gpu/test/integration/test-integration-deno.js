@@ -2,7 +2,11 @@
 
 import { providerInfo, setupGlobals } from '../../src/deno.js';
 
-setupGlobals();
+// Deno has a WebGPU of its own, which would pass everything below.
+const gpu = setupGlobals(globalThis, { globals: 'replace' });
+if (navigator.gpu !== gpu || providerInfo().navigatorGpu !== 'doe') {
+  throw new Error('setupGlobals() left another WebGPU in navigator.gpu');
+}
 
 const adapter = await navigator.gpu.requestAdapter();
 if (!adapter) {

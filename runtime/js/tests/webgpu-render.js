@@ -1,7 +1,7 @@
 // The application uses only ordinary WebGPU methods after adapter selection.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createGPU } from '../provider-adapter.js';
+import { createGPU } from '../provider.js';
 import { graphics, interpolatedGraphics } from './wgsl-graphics.js';
 
 const hardware = process.argv.includes('--hardware');
@@ -10,8 +10,7 @@ const gpu = createGPU({ backend: 'vulkan', adapterType });
 const adapter = await gpu.requestAdapter({ forceFallbackAdapter: !hardware });
 assert.ok(adapter, 'The explicitly selected ' + adapterType + ' Vulkan adapter is required');
 const device = await adapter.requestDevice();
-assert.equal(device.adapterInfo.adapterType, adapterType);
-if (hardware) assert.ok([1, 2].includes(device.adapterInfo.deviceType), 'Expected an integrated or discrete GPU');
+assert.equal(adapter.info.isFallbackAdapter, !hardware);
 try {
   device.pushErrorScope('validation');
   const formatArg = process.argv.find(arg => arg.startsWith('--format='));
@@ -137,7 +136,7 @@ try {
   assert.throws(() => device.createRenderPipeline({ layout: 'auto' }), TypeError);
   device.pushErrorScope('validation');
   device.createRenderPipeline({ ...descriptor, vertex: { module: shader, buffers: [] } });
-  assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+  assert.equal((await device.popErrorScope())?.constructor.name, 'GPUValidationError');
   if (process.argv.includes('--expect-no-indexed-indirect')) {
     const target = device.createTexture({ size: [4, 4], format, usage: 16 });
     const args = device.createBuffer({ size: 20, usage: 256 });
@@ -173,10 +172,10 @@ try {
   badPass.end();
   device.pushErrorScope('validation');
   const invalidCommands = invalid.finish();
-  assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+  assert.equal((await device.popErrorScope())?.constructor.name, 'GPUValidationError');
   device.pushErrorScope('validation');
   device.queue.submit([invalidCommands]);
-  assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+  assert.equal((await device.popErrorScope())?.constructor.name, 'GPUValidationError');
   if (bundled) {
     const unused = device.createBuffer({ size: 24, usage: 32 });
     const recorder = device.createRenderBundleEncoder({ colorFormats: [format] });
@@ -192,7 +191,7 @@ try {
     unused.destroy();
     device.pushErrorScope('validation');
     device.queue.submit([commands]);
-    assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+    assert.equal((await device.popErrorScope())?.constructor.name, 'GPUValidationError');
   }
   invalidTexture.destroy();
   const otherFormat = format === 'bgra8unorm' ? 'rgba8unorm' : 'bgra8unorm';
@@ -204,7 +203,7 @@ try {
   wrongPass.end();
   device.pushErrorScope('validation');
   mismatched.finish();
-  assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+  assert.equal((await device.popErrorScope())?.constructor.name, 'GPUValidationError');
   otherTexture.destroy();
   await assert.rejects(device.createRenderPipelineAsync({ ...descriptor,
     vertex: { ...descriptor.vertex, entryPoint: 'colors' } }), e => e.name === 'GPUPipelineError' && e.reason === 'validation');

@@ -1,5 +1,5 @@
-// Verify the shader interfaces, independently compile each target, and exercise both generated
-// stages through the standalone Vulkan driver when a software ICD and binding are selected.
+// Verify the shader interfaces, compile each target with an independent compiler where one is
+// installed, and draw with both generated stages where a device can open.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -9,6 +9,8 @@ import { spawnSync, execFileSync } from 'node:child_process';
 import { compileWGSL, validateWGSL, validateWGSLEntryPoints, WGSLError } from './wgsl.js';
 import { compileWGSLToHLSL } from './wgsl-hlsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
+import { GPUBufferUsage, GPUTextureUsage } from './gpu-constants.js';
+import { deviceTest, readPixels, submit } from './tests/frontend-fixture.js';
 import { arrayGraphics, graphics, interpolatedGraphics } from './tests/wgsl-graphics.js';
 
 const stages = [['vertices', 'vertex'], ['colors', 'fragment']];
@@ -96,43 +98,29 @@ for (const { kind, program, args } of programs) {
   });
 }
 
-const bun = Boolean(process.versions.bun);
-const abiPath = bun ? process.env.DOE_JS_VULKAN_ABI : process.env.DOE_JS_VULKAN_NODE_ABI;
-const renderTest = process.env.VK_DRIVER_FILES && abiPath ? test : test.skip;
 for (const [code, split] of [[graphics, 'row'], [interpolatedGraphics, 'interpolated column'], [arrayGraphics, 'local array']]) {
-  renderTest(`JS-compiled WGSL renders exact foreground and background pixels by ${split}`, async () => {
-    const { openTransport } = await (bun ? import('./bun-vulkan.js') : import('./node-vulkan.js'));
-    const { openVulkanBufferDriver } = await import('./vulkan-buffer-driver.js');
-    const driver = openVulkanBufferDriver(openTransport({}), 'software');
-    try {
-      const vertices = Float32Array.of(-1, -1, 0, -1, -1, 1, 0, -1, 0, 1, -1, 1);
-      const vertexBuffer = driver.allocate(vertices.byteLength, 32 | 8);
-      driver.write(vertexBuffer, 0, new Uint8Array(vertices.buffer));
-      const texture = driver.createTexture({ format: 'rgba8unorm', width: 4, height: 4, usage: 16 | 1 });
-      const readback = driver.allocate(4 * 256, 1 | 8);
-      driver.write(readback, 0, new Uint8Array(4 * 256).fill(0x5a));
-      const pipeline = driver.createRenderPipeline({
-        layout: driver.createPipelineLayout([]),
-        vertex: { ...compileWGSLToSPIRV(code, 'vertices', 'vertex'),
-          buffers: [{ arrayStride: 8, attributes: [{ format: 'float32x2', offset: 0, shaderLocation: 0 }] }] },
-        fragment: { ...compileWGSLToSPIRV(code, 'colors', 'fragment'), targets: [{ format: 'rgba8unorm' }] },
-        primitive: { topology: 'triangle-list' },
-      });
-      await driver.submitCommands([
-        { renderPass: { colorAttachments: [{ view: driver.createView(texture), loadOp: 'clear', storeOp: 'store',
-          clearValue: [0, 0, 1, 1] }], commands: [['setPipeline', pipeline], ['setVertexBuffer', 0, vertexBuffer],
-          ['draw', split === 'local array' ? 3 : 6, 1, 0, 0]] } },
-        { textureCopy: { texture, buffer: readback, offset: 0, pitch: 256, width: 4, height: 4, upload: false } },
-      ]);
-      const expected = new Uint8Array(4 * 256).fill(0x5a);
-      for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-        const red = split === 'interpolated column' ? x === 0 : y < 2;
-        // With positions (-1,-1),(-1,3),(1,-1), the right edge moves half a pixel per row.
-        const outside = split === 'local array' ? x + 0.5 > 2 + (y + 0.5) / 2 : x >= 2;
-        const rgb = outside ? [0, 0, 255] : red ? [255, 0, 0] : [0, 255, 0];
-        expected.set([...rgb, 255], y * 256 + x * 4);
-      }
-      assert.deepEqual(new Uint8Array(driver.read(readback, 0, expected.byteLength)), expected);
-    } finally { await driver.close(); }
+  deviceTest(`JS-compiled WGSL renders exact foreground and background pixels by ${split}`, async device => {
+    const vertices = Float32Array.of(-1, -1, 0, -1, -1, 1, 0, -1, 0, 1, -1, 1);
+    const vertexBuffer = device.createBuffer({ size: vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(vertexBuffer, 0, vertices);
+    const texture = device.createTexture({ format: 'rgba8unorm', size: [4, 4], usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+    const module = device.createShaderModule({ code });
+    const pipeline = device.createRenderPipeline({ layout: 'auto',
+      vertex: { module, entryPoint: 'vertices', buffers: [{ arrayStride: 8, attributes: [{ format: 'float32x2', offset: 0, shaderLocation: 0 }] }] },
+      fragment: { module, entryPoint: 'colors', targets: [{ format: 'rgba8unorm' }] } });
+    submit(device, encoder => {
+      const pass = encoder.beginRenderPass({ colorAttachments: [{ view: texture.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 1, 1] }] });
+      pass.setPipeline(pipeline);
+      pass.setVertexBuffer(0, vertexBuffer);
+      pass.draw(split === 'local array' ? 3 : 6);
+      pass.end();
+    });
+    const pixel = await readPixels(device, texture);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      const red = split === 'interpolated column' ? x === 0 : y < 2;
+      // With positions (-1,-1),(-1,3),(1,-1), the right edge moves half a pixel per row.
+      const outside = split === 'local array' ? x + 0.5 > 2 + (y + 0.5) / 2 : x >= 2;
+      assert.deepEqual(pixel(x, y), [...(outside ? [0, 0, 255] : red ? [255, 0, 0] : [0, 255, 0]), 255], `pixel ${x}, ${y}`);
+    }
   });
 }

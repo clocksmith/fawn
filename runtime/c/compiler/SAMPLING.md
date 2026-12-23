@@ -20,8 +20,10 @@ retain no pointers. Traversal uses the existing bounded walk pool and a bounded
 semantic-work format; it cannot recurse on the native stack.
 
 Set `DOE_COMPILER_SAMPLING_METAL_PIPELINE` only when invoking the existing ABI15
-fragment-coverage policy. Ordinary Metal compute/vertex specialization uses flags0
-and mask `UINT32_MAX`. Non-Metal calls also use those ordinary options. This keeps
+fragment-coverage policy. Set `DOE_COMPILER_SAMPLING_METAL_POINT_SIZE` alone, with
+mask `UINT32_MAX`, only for a vertex entry of a point-list pipeline; its wrapper then
+writes the one-pixel point size Metal requires. Ordinary Metal compute/vertex
+specialization uses flags0 and mask `UINT32_MAX`. Non-Metal calls also use those ordinary options. This keeps
 explicit fragment absence and sample-mask behavior with their existing owners.
 
 ## Developer verification

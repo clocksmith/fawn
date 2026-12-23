@@ -1,10 +1,11 @@
 // Copy this file into a clean consumer containing the two packed npm packages.
 import assert from 'node:assert/strict';
-import { requestRawDevice } from 'doe-gpu/js';
+import { createGPU } from 'doe-gpu/js';
 
-const device = await requestRawDevice({ backend: 'vulkan', adapterType: 'software' });
+const adapter = await createGPU({ backend: 'vulkan', adapterType: 'software' }).requestAdapter();
+assert.equal(adapter.info.isFallbackAdapter, true);
+const device = await adapter.requestDevice();
 try {
-  assert.equal(device.adapterInfo.adapterType, 'software');
   const expected = Uint32Array.from({ length: 29 }, (_, i) => i * 21 + 9);
   const values = device.createBuffer({ size: expected.byteLength, usage: 128 | 4, mappedAtCreation: true });
   const read = device.createBuffer({ size: expected.byteLength, usage: 1 | 8 });
@@ -36,7 +37,7 @@ try {
     read.unmap();
   }
   console.log(JSON.stringify({ host: process.versions.electron ?? process.versions.bun ?? process.versions.deno ?? process.version,
-    processType: process.type, backend: device.adapterInfo, wordsChecked: 87 }));
+    processType: process.type, adapter: adapter.info.description, wordsChecked: 87 }));
 } finally {
   device.destroy();
 }

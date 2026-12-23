@@ -249,7 +249,7 @@ data[23]=u32(c7);
     code: `const INITIAL: u32 = 13u;
       struct PrivateState { values: array<u32, 2>, flag: bool }
       @group(0) @binding(0) var<storage, read_write> data: array<u32>;
-      var state = PrivateState(array<u32, 2>(11u, INITIAL), true);
+      var<private> state = PrivateState(array<u32, 2>(11u, INITIAL), true);
       var<private> inferred = 3;
       var<workgroup> sharedValue: u32;
       fn mutate(value: u32) -> u32 { state.values[1] += value; return state.values[1]; }
@@ -267,6 +267,15 @@ data[23]=u32(c7);
     dispatch: 2,
     expected: [12, 13, 7, 3, 12, 14, 7, 3, 12, 15, 7, 3, 12, 16, 7, 3,
       12, 17, 7, 3, 12, 18, 7, 3, 12, 19, 7, 3, 12, 20, 7, 3],
+  },
+  {
+    label: 'an override-expression initializes a private variable',
+    code: `override N: u32 = 6u;
+      var<private> value: u32 = N;
+      var<private> derived = N * 2u + 1u;
+      @group(0) @binding(0) var<storage, read_write> data: array<u32>;
+      @compute @workgroup_size(1) fn main() { value += 1u; data[0] = value; data[1] = derived; }`,
+    expected: [7, 13],
   },
   {
     label: 'contextual member names and valid aliases remain executable',
@@ -433,7 +442,6 @@ async function runIdentifierAdmissionCase() {
     'const value = mix(vec3f(1.0), vec3f(2.0), vec2f(0.5));',
     'const value = mix(1.0, 2.0, true);',
     'var<private> value: atomic<u32>;',
-    'override N: u32 = 1u; var<private> value: u32 = N;',
     'var<private> first: u32; var<private> second: u32 = first;',
     'var<workgroup> value: u32 = 0u;',
     'var<private, read_write> value: u32;',

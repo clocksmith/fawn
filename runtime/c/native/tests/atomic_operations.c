@@ -10,7 +10,9 @@ enum { RESULT_WORDS = 336, TOTAL_WORDS = 348, READBACK_BYTES = 1408, PREFIX_WORD
  * Six storage cells give every lane its own cell under the storage clamp on
  * every target (compiler/targets/hlsl/AGENTS.md, compiler/src/spirv_clamp.c,
  * compiler/targets/metal/AGENTS.md): lanes 1..5 use cells 0..4 and lane 0's -1
- * clamps to the last cell, 5. Workgroup indices keep their guard. */
+ * clamps to the last cell, 5. Workgroup indices keep their guard. When storage
+ * accesses are dropped instead, cell 5 keeps its seed and WGSL leaves lane 0's
+ * storage results open. */
 static void expected_words(size_t binding,uint32_t *words,size_t count)
 {
     if (binding < 2) {
@@ -88,15 +90,20 @@ int main(int argc,char **argv)
     wgpuBindGroupRelease(bindings);
     submit(&s,encoder);
     const uint32_t *actual = map(&s,readback,READBACK_BYTES);
+    const bool dropped = adapter_class_may_drop() && actual[PREFIX_WORDS + 5] == (uint32_t)-3;
     for (size_t i = 0; i < READBACK_BYTES / 4; ++i) {
-        const uint32_t wanted = i < PREFIX_WORDS || i >= PREFIX_WORDS + TOTAL_WORDS ?
-            UINT32_C(0xdeadbeef) : expected[i - PREFIX_WORDS];
+        const size_t word = i - PREFIX_WORDS;
+        uint32_t wanted = i < PREFIX_WORDS || i >= PREFIX_WORDS + TOTAL_WORDS ?
+            UINT32_C(0xdeadbeef) : expected[word];
+        if (dropped && word == 5) wanted = (uint32_t)-3;
+        if (dropped && word == 11) wanted = 15u;
+        if (dropped && word >= 12 && word < 12 + 2 * 14) continue;
         if (actual[i] != wanted) fprintf(stderr,"atomic word%zu: %08x != %08x\n",i,actual[i],wanted);
         assert(actual[i] == wanted);
     }
     wgpuBufferUnmap(readback);
     wgpuBufferRelease(readback);
     consumer_finish(&s);
-    printf("PASS public all11 atomics: unchanged retained WGSL, signed/unsigned storage/workgroup old values, wrap, min/max, exchange success/failure, clamped storage and guarded workgroup OOB, 348 exact words, prefix/suffix and early releases %s\n",adapter_class_scope());
+    printf("PASS public all11 atomics: unchanged retained WGSL, signed/unsigned storage/workgroup old values, wrap, min/max, exchange success/failure, clamped or dropped storage and guarded workgroup OOB, 348 exact words, prefix/suffix and early releases %s\n",adapter_class_scope());
     return 0;
 }

@@ -46,6 +46,9 @@ static doe_resource_status normalize_entry(uint32_t features, const doe_resource
         bool read_write = false;
         if (!doe_resource_format_storage(input->storage_format, features, &read_write) ||
             (input->storage_access == WGPUStorageTextureAccess_ReadWrite && !read_write)) return DOE_RESOURCE_LAYOUT;
+        /* https://gpuweb.github.io/gpuweb/#plain-color-formats: the one write-only storage format. */
+        if (input->storage_format == WGPUTextureFormat_BGRA8Unorm &&
+            input->storage_access != WGPUStorageTextureAccess_WriteOnly) return DOE_RESOURCE_LAYOUT;
         result.storage_access = input->storage_access;
         result.storage_format = input->storage_format;
         result.view_dimension = input->view_dimension;

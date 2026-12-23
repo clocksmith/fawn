@@ -1,21 +1,14 @@
-// Runs one compute shader on a device for the tests that compare what shaders write. Needs a native library: the
-// one build-host-library.js makes, or DOE_JS_VULKAN_ABI (Bun) or DOE_JS_VULKAN_NODE_ABI (Node) with
-// DOE_JS_VULKAN_ADAPTER_TYPE=software.
+// Runs one compute shader on this machine's device, for the tests that compare what shaders write.
 import assert from 'node:assert/strict';
-import * as provider from '../provider.js';
+import { createGPU } from '../provider.js';
+import { skipReason } from './frontend-fixture.js';
 
 const USAGE = Object.freeze({ mapRead: 0x1, copySource: 0x4, copyTarget: 0x8, uniform: 0x40, storage: 0x80 });
 const MAP_READ_MODE = 1;
 
-/** A device, or null when this machine has no native library. */
+/** A device, or null when `skipReason()` says why there is none. */
 async function openDevice() {
-  const library = process.versions.bun ? process.env.DOE_JS_VULKAN_ABI : process.env.DOE_JS_VULKAN_NODE_ABI;
-  if (library && process.env.DOE_JS_VULKAN_ADAPTER_TYPE === 'software') {
-    return provider.requestRawDevice({ backend: 'vulkan', adapterType: 'software' });
-  }
-  if (!provider.createHostGPU) return null;
-  try { if (!provider.resolveHost().isShared) return null; } catch { return null; }
-  return (await provider.createHostGPU().requestAdapter()).requestDevice();
+  return skipReason() ? null : (await createGPU().requestAdapter()).requestDevice();
 }
 
 /**

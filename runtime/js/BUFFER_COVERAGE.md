@@ -53,106 +53,29 @@ filtered error scopes, uncaptured errors and a loss promise. Consumers should aw
 
 Run `node --test runtime/js/buffer-device.test.js` from the repository root.
 
-## Vulkan transfer and compute control
+## Vulkan
 
-`bun-vulkan.js` exports `requestRawDevice({ abiPath, adapterType })`. Specify
-`software` for a Vulkan CPU device or `hardware` for a Vulkan integrated or
-discrete GPU. The driver records the selected device name, type, IDs, Vulkan
-versions and queue family in `device.adapterInfo`. It requires a Vulkan 1.1
-compute queue and host-visible coherent memory. Software runs qualify only
-the software path.
-
-JavaScript owns device selection, allocations, compute layouts, descriptors,
-barriers, command submission and fence completion. The C ABI translates
-individual Vulkan calls and structs. The compute driver emits SPIR-V through
-the independent WGSL subset compiler. Compute bindings may select an aligned storage or uniform buffer range. The
-driver binds that range directly and preserves prefix and suffix bytes. Transfer
-and compute commands execute in queue order. Node, Bun and Deno
-can also record single-color render passes on graphics-capable Vulkan queues.
-[Render-pass readback and C control](acceptance/README.md)
-
-Run `tests/compute-binding-ranges.js vulkan-software` from `runtime/js` with Node
-or Bun to check partial storage and uniform bindings, runtime array length,
-disjoint writes and untouched bytes. The same fixture accepts `d3d12-warp` or
-`d3d12-hardware`. D3D12 rejects an interior uniform range when rounding the
-constant buffer view to 256 bytes would expose data beyond the selected range.
-
-With a Vulkan SDK, its loader and an explicit software ICD available, build
-and exercise the native ABI from the Fawn root. The example uses Homebrew's
-macOS arm64 include and library directories. For Linux, compile the same
-file with `cc -fPIC -shared -std=c11 -Wall -Wextra -Werror` and link
-`-lvulkan` against the host SDK.
+`node runtime/js/build-host-library.js` builds one Node-API addon that Node, Bun and Deno load. It
+needs the Vulkan headers and loader, and the headers of the running Node. `VK_DRIVER_FILES` selects
+the Vulkan implementation, and `DOE_JS_ADAPTER_TYPE=software` or `hardware` the kind of device. A
+device needs Vulkan 1.3. [The driver contract](DRIVER.md) says what the shared frontend checks before
+the driver is called.
 
 ```sh
-stage="$(mktemp -d)"
-cc -std=c11 -dynamiclib -Wall -Wextra -Werror -I/opt/homebrew/include \
-  -L/opt/homebrew/lib -Wl,-rpath,/opt/homebrew/lib runtime/js/vulkan-abi.c \
-  -lvulkan -o "$stage/libdoe_js_vk.dylib"
-export DOE_JS_VULKAN_ABI="$stage/libdoe_js_vk.dylib"
-export VK_DRIVER_FILES=/absolute/path/to/vk_swiftshader_icd.json
-bun runtime/js/compute-parity.js vulkan-software
-bun runtime/js/vulkan-order.js software
-```
-
-The SwiftShader CPU control reproduced the 256-byte Metal buffer oracle hash
-`ceded48b914b212d108e8cc6fa6a5bb67d884161b4cbe87718e46fcff7b1a582`.
-The three shared `f32`, `u32`, and `i32` compute workloads matched their
-independent byte oracles. Two additional dispatches with sparse descriptor
-groups, ordered across submissions and followed by a GPU copy, returned
-`[4, 13, 22, 31, 40]`. Hardware-mode selection rejected this CPU-only ICD.
-
-## Node Vulkan transport
-
-On Node, the same provider entry selects a Vulkan-specific Node-API addon.
-`requestRawDevice({ backend: 'vulkan', adapterType: 'software', abiPath })`
-expects the absolute path of a compiled `.node` file. The environment
-default is `DOE_JS_VULKAN_NODE_ABI`. Adapter selection, WGSL lowering,
-memory-type choice, ordering, resource lifetime and fence polling use the
-same JavaScript driver as Bun. The addon checks typed-array lengths, handle
-ownership and mapped ranges. Readback copies into ordinary JS storage.
-
-The public JavaScript render pass accepts GPU-produced indirect draw buffers. A compute
-pass checks the first instance and the bound vertex, instance, or index ranges before
-the driver reads the argument block. The Node addon enables indexed indirect draws on
-devices offering `VK_EXT_robustness2` with `robustBufferAccess2`. It checks the device
-feature again at the native entry point. Node on Mesa llvmpipe and Bun on SwiftShader
-each matched a 1,024-byte pixel and padding oracle with `webgpu-render.js --indexed-indirect`.
-On SwiftShader without robustness2, the Node control uses `--expect-no-indexed-indirect`
-to check the rejection and still exercises ordinary indirect draws.
-
-On Windows, Node 22.23.4 ran `tests/webgpu-render.js --hardware --bundled
---indexed-indirect` on a physical AMD Radeon (PCI `1002:1681`, driver
-`32.0.21030.2001`). Both the position-based and `--interpolated` fixtures matched
-all 1,024 expected bytes, including untouched padding. Both retained their output
-after the submitted resources were destroyed. At readback, the 54 loaded modules
-included the Node binding, Vulkan loader and AMD driver. The observation lists
-module names, provider and ABI identities, and both output hashes for integrated
-revision `a77ebc98bc`. [Hardware evidence](acceptance/observations.json)
-
-With the macOS Vulkan SDK and the headers matching the Node executable,
-build the addon alongside the existing C shim from the Fawn root.
-
-```sh
-stage="$(mktemp -d)"
-node_headers="$(node -p "require('node:path').resolve(require('node:path').dirname(process.execPath), '../include/node')")"
-clang -std=c11 -fPIC -Wall -Wextra -Werror -I/opt/homebrew/include \
-  -c runtime/js/vulkan-abi.c -o "$stage/vulkan-abi.o"
-clang++ -std=c++17 -bundle -undefined dynamic_lookup -Wall -Wextra -Werror \
-  -I"$node_headers" -I/opt/homebrew/include runtime/js/node-vulkan-abi.cpp \
-  "$stage/vulkan-abi.o" -L/opt/homebrew/lib -Wl,-rpath,/opt/homebrew/lib \
-  -lvulkan -o "$stage/doe_vulkan.node"
-export DOE_JS_VULKAN_NODE_ABI="$stage/doe_vulkan.node"
-export VK_DRIVER_FILES=/absolute/path/to/vk_swiftshader_icd.json
-node --test runtime/js/node-vulkan-abi.test.js
+export VK_DRIVER_FILES=/absolute/path/to/lvp_icd.json DOE_JS_ADAPTER_TYPE=software
+node runtime/js/build-host-library.js
+node --test runtime/js/gpu-*.test.js runtime/js/node-vulkan-abi.test.js
 node runtime/js/compute-parity.js vulkan-software
 node runtime/js/vulkan-order.js software
 ```
 
-Node 22.20.0 and Bun 1.3.10 returned identical bytes for the three compute
-kernels, the 256-byte copy check and the chained sparse-group dispatch on
-the same SwiftShader software adapter. Each executable loaded its own
-transport. Electron main also ran the installed compute fixture on Linux Mesa Vulkan.
-Physical Vulkan and Electron renderer qualification remain open.
+Run `tests/compute-binding-ranges.js vulkan-software` from `runtime/js` with Node or Bun to check
+partial storage and uniform bindings, runtime array length, disjoint writes and untouched bytes. The
+same fixture accepts `d3d12-warp` or `d3d12-hardware`. D3D12 rejects an interior uniform range when
+rounding the constant buffer view to 256 bytes would expose data beyond the selected range.
+
+Runs of the driver this one replaced, on SwiftShader, Mesa and a physical AMD Radeon, stay in
+[the observations](acceptance/observations.json) with the revision each of them tested.
 
 ## D3D12 compute
 

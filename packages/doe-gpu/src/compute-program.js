@@ -1,4 +1,5 @@
-// Node entry for managed compute programs and optional Doe native recordings.
+// Node entry for managed compute programs and optional Doe recordings.
+import { javascriptProgramProvider } from './compute-program-javascript.js';
 import { nativeProgramProvider } from './compute-program-native.js';
 import {
   DEFAULT_DISPATCH_POLICY, normalizeDispatchPolicy, planDispatchBatches,
@@ -6,7 +7,10 @@ import {
 import { nodeProgramPlatform } from './compute-program-platform-node.js';
 import { identifyComputeProgram, planProgram, prepareProgram } from './compute-program-session.js';
 
-const platform = Object.freeze({ ...nodeProgramPlatform, nativeProgramProvider });
+const platform = Object.freeze({
+  ...nodeProgramPlatform,
+  nativeProgramProvider: device => nativeProgramProvider(device) ?? javascriptProgramProvider(device),
+});
 
 function planComputeProgram(descriptor) {
   return planProgram(descriptor, platform.schema);

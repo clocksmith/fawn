@@ -76,11 +76,11 @@ backend. Before retiring a path:
    Use individual microbenchmarks to diagnose regressions. Apply the predeclared
    acceptance criteria to the supported path as a whole.
 
-Keep the Apple M3 Node fallback. A
-[2026-12-23 comparison](../../reports/maintenance/20261223-m3-c-zig-node/README.md)
-retested uploads, pipeline creation and queue completion, but its large shader did
-not give both runtimes equal work, so the result is withdrawn until it is repeated.
-Linux and Windows still need their own comparison.
+The [2026-12-23 comparison](../../reports/maintenance/20261223-c-zig-node/README.md)
+of the Node package passes on an Apple M3, a Radeon on Linux and a Radeon on Windows:
+speed, peak memory and outputs. None of its 24 texture and rendering operations works
+on Zig only. The WebGPU conformance suite still has validation, shader and Metal cases
+that only Zig passes. Settle every one of them before removing Zig.
 The separate matched software Vulkan run established trace comparability for its workload on lavapipe.
 [Software Vulkan run record](https://github.com/clocksmith/fawn/commit/6345d59959f1cf5f71de66e2820fb66cb9c93585)
 

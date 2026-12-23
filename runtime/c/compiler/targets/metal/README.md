@@ -39,7 +39,7 @@ integer formatting and bit-pattern floating constants, not host float evaluation
   Depth sampling returns scalar float;
   comparison sampling uses a comparison sampler and the saved reference.
   Optional 2D depth offsets retain their checked constant DAG identity.
-  The shared sampled/depth/multisampled dimensions and sixteen storage formats
+  The shared sampled/depth/multisampled dimensions and every storage format
   are covered. MSL supplies storage format conversion and absent-channel defaults;
   this target does not reimplement those conversions.
 - Independent signed/unsigned texel coordinate, array-layer, mip and sample

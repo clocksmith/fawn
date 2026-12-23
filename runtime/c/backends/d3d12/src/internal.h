@@ -161,6 +161,9 @@ void doe_dx_binding_plan_copy(doe_dx_binding_plan *,const doe_dx_dynamic_pipelin
 doe_dx_status doe_dx_check_immediates(const doe_dx_binding_plan *,const doe_dx_dynamic_resources *,doe_dx_error *);
 doe_dx_status doe_dx_prepare_binding_plan(doe_dx_commands *,const doe_dx_binding_plan *,
     const doe_dx_dynamic_resources *,doe_dx_native_resources *,doe_dx_reservation *,doe_dx_error *);
+/* Common mips and layers of two views of one texture; aspects are the caller's.
+ * A 3D mip is one subresource: every 3D view has layer span 0..1. */
+bool doe_dx_texture_spans_overlap(const doe_dx_texture_view_desc *,const doe_dx_texture_view_desc *);
 doe_dx_status doe_dx_stage_aliases(const doe_dx_binding_plan *,const doe_dx_dynamic_resources *,
     const doe_dx_binding_plan *,const doe_dx_dynamic_resources *);
 doe_dx_status doe_dx_render_query_preflight(doe_dx_commands *,doe_dx_queries *,uint32_t,doe_dx_reservation *);

@@ -219,6 +219,9 @@ typedef struct doe_vk_caps {
     /* Enabled shaderStorageImageExtendedFormats (SPIR-V StorageImageExtendedFormats,
      * e.g. rg32 storage formats), not merely advertised. */
     bool storage_image_extended_formats;
+    /* Enabled shaderStorageImage{Read,Write}WithoutFormat: SPIR-V has no BGRA
+     * image format, so a bgra8unorm storage image is declared without one. */
+    bool storage_image_read_without_format, storage_image_write_without_format;
     /* Enabled fragmentStoresAndAtomics: fragment-stage storage writes. Vertex-stage
      * stores stay disabled. */
     bool fragment_stores_and_atomics;

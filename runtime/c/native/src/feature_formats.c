@@ -68,7 +68,8 @@ uint32_t native_format_adapter_features(const native_backend *backend, native_fo
         tier2=tier1 && caps->texture_formats_tier2;
     } else if (backend->kind==WGPUBackendType_Vulkan) {
         doe_vk_format_caps caps;
-        bgra=native_query_format(queries,DOE_VK_FORMAT_BGRA8_UNORM,&caps) &&
+        bgra=backend->value.vulkan.caps.storage_image_write_without_format &&
+            native_query_format(queries,DOE_VK_FORMAT_BGRA8_UNORM,&caps) &&
             caps.storage && caps.sampled && caps.copy_src && caps.copy_dst;
         const bool rg11=native_query_format(queries,DOE_VK_FORMAT_RG11B10_UFLOAT,&caps) &&
             caps.color_attachment && caps.blendable && (caps.attachment_sample_counts & 4u);

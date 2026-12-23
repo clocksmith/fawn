@@ -27,10 +27,8 @@ static bool options_valid(const DoeCompilerPrepareOptionsV20 *options)
         (options->kind == DOE_COMPILER_PREPARE_SPECIALIZED || (!options->values && !options->value_count)) &&
         (options->kind != DOE_COMPILER_PREPARE_MODULE || options->selection.mode == DOE_COMPILER_SELECT_NONE) &&
         (options->kind != DOE_COMPILER_PREPARE_SPECIALIZED || options->selection.mode != DOE_COMPILER_SELECT_NONE) &&
-        !(options->sampling.flags & ~DOE_COMPILER_SAMPLING_METAL_PIPELINE) &&
-        (!options->sampling.flags || (options->kind == DOE_COMPILER_PREPARE_SPECIALIZED &&
-            options->target == DOE_COMPILER_TARGET_METAL)) &&
-        (options->sampling.flags || options->sampling.metal_sample_mask == UINT32_MAX) &&
+        sampling_options_valid(&options->sampling, options->target) &&
+        (!options->sampling.flags || options->kind == DOE_COMPILER_PREPARE_SPECIALIZED) &&
         options->capacities.sampling.specialization.target.text_bytes == 0u;
 }
 static bool layout(const DoeCompilerPrepareOptionsV20 *options, size_t *offset,

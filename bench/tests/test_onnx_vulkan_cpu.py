@@ -58,7 +58,7 @@ class TestCpuAttribution(unittest.TestCase):
             f"{campaign}/raw/execution-harness/application-provider.h",
             f"{campaign}/raw/bridge-matched/adapter.zig",
         ]
-        stage_historical_files(cls.source, REPO, "a6e72c29fcde06b90eaa78dbbc98f9059b9f7c14", paths)
+        stage_historical_files(cls.source, REPO, "446337046e3e3b9ed8df095e2ca3853866942120", paths)
 
     def test_completed_no_patch_decision_replays(self) -> None:
         self.assertEqual(VERIFY.verify(REPORT, self.source)["candidate"], "none")

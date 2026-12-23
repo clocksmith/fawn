@@ -49,6 +49,9 @@ export function createFakeGPU(...args) {
               compiledEntries.push(compute.entryPoint);
               return Object.freeze({ label: `test-pipeline:${compute.entryPoint}` });
             },
+            async createComputePipelineAsync(descriptor) {
+              return this.createComputePipeline(descriptor);
+            },
             destroy() {
               destroyedDevice = true;
             },

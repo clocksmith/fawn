@@ -28,7 +28,7 @@ bool spirv_image_type(Emitter *e, const TypeRecord *t, uint32_t id) {
          (image.flags & DOE_COMPILER_HANDLE_DEPTH) != 0u ? 1u : 0u,
          image_arrayed(image.dimension) ? 1u : 0u,
          (image.flags & DOE_COMPILER_HANDLE_MULTISAMPLED) != 0u ? 1u : 0u,
-         image.format != 0u ? 2u : 1u, image.format);
+         image.format != 0u ? 2u : 1u, image.format == DOE_COMPILER_FORMAT_BGRA8UNORM ? 0u : image.format);
     return true;
 }
 bool spirv_image_plan(Emitter *e, const IrInstruction *ir) {

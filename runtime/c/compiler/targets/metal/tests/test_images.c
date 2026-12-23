@@ -61,13 +61,16 @@ static void test_shapes(void) {
 }
 static void test_storage_formats(void) {
     static const char *const formats[] = {"rgba32float", "rgba16float", "r32float", "rgba8unorm", "rgba8snorm", "rg32float",
-        "rgba32sint", "rgba16sint", "rgba8sint", "r32sint", "rg32sint", "rgba32uint", "rgba16uint", "rgba8uint", "r32uint", "rg32uint"};
+        "bgra8unorm", "r8unorm", "r8snorm", "rg8unorm", "rg8snorm", "r16unorm", "r16snorm", "r16float", "rg16unorm", "rg16snorm",
+        "rg16float", "rgba16unorm", "rgba16snorm", "rgb10a2unorm", "rg11b10ufloat",
+        "rgba32sint", "rgba16sint", "rgba8sint", "r32sint", "rg32sint", "r8sint", "rg8sint", "r16sint", "rg16sint",
+        "rgba32uint", "rgba16uint", "rgba8uint", "r32uint", "rg32uint", "r8uint", "rg8uint", "r16uint", "rg16uint", "rgb10a2uint"};
     static const char *const dimensions[] = {"1d", "2d", "2d_array", "3d"};
     static const char *const coordinates[] = {"0", "vec2i(0)", "vec2i(0),0", "vec3i(0)"};
     static const char *const access[] = {"read", "write", "read_write"};
-    for (size_t f = 0u; f < 16u; ++f) for (size_t d = 0u; d < 4u; ++d) for (size_t a = 0u; a < 3u; ++a) {
+    for (size_t f = 0u; f < sizeof(formats) / sizeof(formats[0]); ++f) for (size_t d = 0u; d < 4u; ++d) for (size_t a = 0u; a < 3u; ++a) {
         char source[1024], operation[256];
-        const char *value = f < 6u ? "vec4f(1)" : f < 11u ? "vec4i(1)" : "vec4u(1)";
+        const char *value = strstr(formats[f], "sint") ? "vec4i(1)" : strstr(formats[f], "uint") ? "vec4u(1)" : "vec4f(1)";
         int length = snprintf(operation, sizeof(operation), a == 0u ? "let v=textureLoad(t,%s);" :
             "textureStore(t,%s,%s);", coordinates[d], value);
         assert(length > 0 && (size_t)length < sizeof(operation));
@@ -83,6 +86,9 @@ static void test_storage_formats(void) {
         assert(length > 0 && (size_t)length < sizeof(expected));
         has(text, expected);
         has(text, a == 0u ? ".read(" : ".write(");
+        /* Only read_write access can read its own store back; Metal shows that
+         * store to the same thread after a fence. */
+        assert((strstr(text, ".fence()") != NULL) == (a == 2u));
         /* Writable handles are function parameters, never local zero values. */
         assert(strstr(text, "ctx.r0") == NULL);
         free(text);
@@ -219,6 +225,6 @@ int main(int argc, char **argv) {
     test_bindings_and_handles();
     test_mutations();
     host_fixture(argc > 1 ? argv[1] : NULL);
-    puts("Metal image developer controls passed: seven typed operations, 16 formats, dimensions, closures, atomic rejection.");
+    puts("Metal image developer controls passed: seven typed operations, every storage format, dimensions, closures, atomic rejection.");
     return 0;
 }

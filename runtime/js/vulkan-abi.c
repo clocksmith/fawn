@@ -1,311 +1,321 @@
-/* Vulkan 1.1 struct/ABI translation for Bun, Deno and the Node-API bridge on 64-bit hosts. Each operation
- * forwards one Vulkan call. JS selects the device, queues and memory types,
- * records transfers, sequences submission and owns allocations. */
-#include "vulkan-abi.h"
-#include <stdint.h>
-#include <stdlib.h>
-#include <string.h>
+/* Loader, adapters, device, memory and queue of the transport in vulkan-abi.h. */
+#include "vulkan-internal-abi.h"
+#include "vulkan-features-abi.h"
+#include "vulkan-objects-abi.c"
+#include "vulkan-pipelines-abi.c"
+#include "vulkan-stream-abi.c"
 
-_Static_assert(sizeof(void *) == 8 && sizeof(VkBuffer) == 8, "64-bit Vulkan ABI required");
+#ifdef _WIN32
+#include <windows.h>
+static void *open_library(void) { return (void *)LoadLibraryA("vulkan-1.dll"); }
+static void *find_symbol(void *library, const char *name) { return (void *)GetProcAddress((HMODULE)library, name); }
+static void close_library(void *library) { FreeLibrary((HMODULE)library); }
+#else
+#include <dlfcn.h>
+static void *open_library(void) {
+#ifdef __APPLE__
+    return dlopen("libvulkan.1.dylib", RTLD_NOW | RTLD_LOCAL);
+#else
+    return dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
+#endif
+}
+static void *find_symbol(void *library, const char *name) { return dlsym(library, name); }
+static void close_library(void *library) { dlclose(library); }
+#endif
 
-VkResult doe_vk_instance(VkInstance *out) {
-    const VkApplicationInfo app = { .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .apiVersion = VK_API_VERSION_1_1 };
-    const VkInstanceCreateInfo info = { .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &app };
-    return vkCreateInstance(&info, NULL, out);
+const char *doe_js_vk_error(DoeVulkan *vk) { return vk->error ? vk->error : ""; }
+
+static bool create_instance(DoeVulkan *vk, PFN_vkGetInstanceProcAddr get) {
+    PFN_vkCreateInstance create = (PFN_vkCreateInstance)get(NULL, "vkCreateInstance");
+    if (!create) return false;
+    const VkApplicationInfo app = {.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO, .pEngineName = "doe-js", .apiVersion = VK_API_VERSION_1_3};
+    const VkInstanceCreateInfo info = {.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO, .pApplicationInfo = &app};
+    if (create(&info, NULL, &vk->instance) != VK_SUCCESS) return false;
+#define LOAD(NAME) if (!(vk->NAME = (PFN_vk##NAME)get(vk->instance, "vk" #NAME))) return false;
+    INSTANCE_FUNCTIONS(LOAD)
+#undef LOAD
+    vk->adapter_count = MAX_ADAPTERS;
+    const VkResult result = vk->EnumeratePhysicalDevices(vk->instance, &vk->adapter_count, vk->adapters);
+    return result == VK_SUCCESS || result == VK_INCOMPLETE;
 }
 
-void doe_vk_destroy_instance(VkInstance instance) { vkDestroyInstance(instance, NULL); }
-
-VkResult doe_vk_physical_devices(VkInstance instance, uint32_t *count, VkPhysicalDevice *out) {
-    return vkEnumeratePhysicalDevices(instance, count, out);
+DoeVulkan *doe_js_vk_open(void) {
+    DoeVulkan *vk = calloc(1, sizeof *vk);
+    if (!vk) return NULL;
+    vk->library = open_library();
+    PFN_vkGetInstanceProcAddr get = vk->library ? (PFN_vkGetInstanceProcAddr)find_symbol(vk->library, "vkGetInstanceProcAddr") : NULL;
+    if (get && create_instance(vk, get)) return vk;
+    doe_js_vk_close(vk);
+    return NULL;
 }
 
-void doe_vk_properties(VkPhysicalDevice gpu, uint32_t *values, char *name) {
-    VkPhysicalDeviceProperties p;
-    vkGetPhysicalDeviceProperties(gpu, &p);
-    values[0] = p.deviceType;
-    values[1] = p.vendorID;
-    values[2] = p.deviceID;
-    values[3] = p.apiVersion;
-    values[4] = p.driverVersion;
-    for (uint32_t i = 0; i < 3; i++) {
-        values[5 + i] = p.limits.maxComputeWorkGroupSize[i];
-        values[8 + i] = p.limits.maxComputeWorkGroupCount[i];
+void doe_js_vk_close(DoeVulkan *vk) {
+    /* The last function is loaded only when all are. */
+    if (vk->device && vk->CmdCopyQueryPoolResults) {
+        vk->DeviceWaitIdle(vk->device);
+        /* Kinds are declared in an order in which users come before what they use. */
+        for (uint32_t kind = DOE_VK_NONE + 1; kind < DOE_VK_KIND_COUNT; ++kind)
+            for (uint32_t slot = 1; slot < vk->capacity; ++slot)
+                if (vk->kinds[slot] == kind) destroy_slot(vk, slot);
+        vk->DestroySemaphore(vk->device, vk->timeline, NULL);
+        vk->DestroyPipelineCache(vk->device, vk->cache, NULL);
+        vk->DestroyDevice(vk->device, NULL);
     }
-    values[11] = p.limits.maxComputeWorkGroupInvocations;
-    values[12] = p.limits.maxPerStageDescriptorStorageBuffers;
-    values[13] = p.limits.maxStorageBufferRange;
-    values[14] = p.limits.maxBoundDescriptorSets;
-    values[15] = (uint32_t)p.limits.minUniformBufferOffsetAlignment;
-    values[16] = (uint32_t)p.limits.minStorageBufferOffsetAlignment;
-    values[17] = p.limits.maxUniformBufferRange;
-    values[18] = p.limits.maxImageDimension2D;
-    values[19] = p.limits.maxImageArrayLayers;
-    values[20] = p.limits.framebufferColorSampleCounts & p.limits.framebufferDepthSampleCounts;
-    values[21] = p.limits.maxColorAttachments;
-    values[22] = p.limits.maxVertexInputBindings;
-    values[23] = p.limits.maxVertexInputAttributes;
-    memcpy(name, p.deviceName, VK_MAX_PHYSICAL_DEVICE_NAME_SIZE);
+    if (vk->instance && vk->DestroyInstance) vk->DestroyInstance(vk->instance, NULL);
+    if (vk->library) close_library(vk->library);
+    free(vk->handles);
+    free(vk->mapped);
+    free(vk->sizes);
+    free(vk->incoherent);
+    free(vk->kinds);
+    free(vk);
 }
 
-void doe_vk_queue_families(VkPhysicalDevice gpu, uint32_t *count, VkQueueFamilyProperties *out) {
-    vkGetPhysicalDeviceQueueFamilyProperties(gpu, count, out);
-}
-uint32_t doe_vk_queue_family_stride(void) { return sizeof(VkQueueFamilyProperties); }
-uint32_t doe_vk_queue_family_flags(const VkQueueFamilyProperties *families, uint32_t index) {
-    return families[index].queueCount ? families[index].queueFlags : 0;
-}
+/* === Adapters === */
 
-uint32_t doe_vk_memory_types(VkPhysicalDevice gpu, uint32_t *flags) {
-    VkPhysicalDeviceMemoryProperties p;
-    vkGetPhysicalDeviceMemoryProperties(gpu, &p);
-    for (uint32_t i = 0; i < p.memoryTypeCount; ++i) flags[i] = p.memoryTypes[i].propertyFlags;
-    return p.memoryTypeCount;
-}
+uint32_t doe_js_vk_adapter_count(DoeVulkan *vk) { return vk->adapter_count; }
 
-/* Optional features the JavaScript driver may rely on when the adapter reports them. */
-static VkPhysicalDeviceFeatures doe_vk_supported(VkPhysicalDevice gpu) {
-    VkPhysicalDeviceFeatures have, want = {0};
-    vkGetPhysicalDeviceFeatures(gpu, &have);
-    want.robustBufferAccess = have.robustBufferAccess;
-    want.independentBlend = have.independentBlend;
-    want.imageCubeArray = have.imageCubeArray;
-    want.sampleRateShading = have.sampleRateShading;
-    want.depthClamp = have.depthClamp;
-    want.depthBiasClamp = have.depthBiasClamp;
-    want.fullDrawIndexUint32 = have.fullDrawIndexUint32;
-    want.drawIndirectFirstInstance = have.drawIndirectFirstInstance;
-    want.samplerAnisotropy = have.samplerAnisotropy;
-    want.fragmentStoresAndAtomics = have.fragmentStoresAndAtomics;
-    want.vertexPipelineStoresAndAtomics = have.vertexPipelineStoresAndAtomics;
-    want.shaderStorageImageExtendedFormats = have.shaderStorageImageExtendedFormats;
-    return want;
-}
-static VkBool32 doe_vk_robust_indexing(VkPhysicalDevice gpu) {
-    VkPhysicalDeviceRobustness2FeaturesEXT robust = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT };
-    VkPhysicalDeviceFeatures2 features = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &robust };
-    vkGetPhysicalDeviceFeatures2(gpu, &features);
-    if (!robust.robustBufferAccess2) return VK_FALSE;
+static bool has_extension(DoeVulkan *vk, VkPhysicalDevice adapter, const char *name) {
     uint32_t count = 0;
-    if (vkEnumerateDeviceExtensionProperties(gpu, NULL, &count, NULL) != VK_SUCCESS || !count) return VK_FALSE;
-    VkExtensionProperties *extensions = calloc(count, sizeof(*extensions));
-    if (!extensions) return VK_FALSE;
-    VkBool32 available = VK_FALSE;
-    if (vkEnumerateDeviceExtensionProperties(gpu, NULL, &count, extensions) == VK_SUCCESS) {
-        for (uint32_t i = 0; i < count; ++i) {
-            if (strcmp(extensions[i].extensionName, VK_EXT_ROBUSTNESS_2_EXTENSION_NAME) == 0) {
-                available = VK_TRUE;
-                break;
-            }
-        }
+    if (vk->EnumerateDeviceExtensionProperties(adapter, NULL, &count, NULL) != VK_SUCCESS) return false;
+    VkExtensionProperties *list = calloc(count ? count : 1, sizeof *list);
+    bool found = false;
+    if (list && vk->EnumerateDeviceExtensionProperties(adapter, NULL, &count, list) == VK_SUCCESS)
+        for (uint32_t i = 0; i < count && !found; ++i) found = strcmp(list[i].extensionName, name) == 0;
+    free(list);
+    return found;
+}
+
+static void link_features(DoeVulkan *vk, VkPhysicalDevice adapter, FeatureChain *chain) {
+    link_core_features(chain);
+    if (has_extension(vk, adapter, VK_EXT_ROBUSTNESS_2_EXTENSION_NAME)) append_feature(chain, &chain->robustness2);
+    if (has_extension(vk, adapter, VK_EXT_DEPTH_CLIP_ENABLE_EXTENSION_NAME)) append_feature(chain, &chain->depth_clip);
+    if (has_extension(vk, adapter, VK_KHR_MAINTENANCE_5_EXTENSION_NAME)) append_feature(chain, &chain->maintenance5);
+}
+
+int32_t doe_js_vk_adapter(DoeVulkan *vk, uint32_t index, uint32_t *words, double *limits, uint8_t *name, uint32_t name_bytes) {
+    if (index >= vk->adapter_count) return malformed(vk, "adapter index");
+    VkPhysicalDevice adapter = vk->adapters[index];
+    VkPhysicalDeviceSubgroupSizeControlProperties subgroups = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_PROPERTIES};
+    VkPhysicalDeviceSubgroupProperties subgroup = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES, .pNext = &subgroups};
+    VkPhysicalDeviceMaintenance3Properties maintenance3 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES, .pNext = &subgroup};
+    VkPhysicalDeviceProperties2 properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &maintenance3};
+    vk->GetPhysicalDeviceProperties2(adapter, &properties);
+    const VkPhysicalDeviceProperties *p = &properties.properties;
+    memset(words, 0, DOE_VK_ADAPTER_WORDS * sizeof *words);
+    memset(limits, 0, DOE_VK_ADAPTER_LIMITS * sizeof *limits);
+    uint32_t *w = words;
+    *w++ = p->apiVersion; *w++ = p->driverVersion; *w++ = p->vendorID; *w++ = p->deviceID; *w++ = (uint32_t)p->deviceType;
+    *w++ = subgroups.minSubgroupSize; *w++ = subgroups.maxSubgroupSize; *w++ = subgroup.supportedStages; *w++ = subgroup.supportedOperations;
+    /* A 1.2 device cannot run this driver, and has no features to ask for in the 1.3 structure. */
+    if (p->apiVersion >= VK_API_VERSION_1_3) {
+        FeatureChain chain;
+        link_features(vk, adapter, &chain);
+        vk->GetPhysicalDeviceFeatures2(adapter, &chain.core);
+        read_features(&chain, w);
     }
-    free(extensions);
-    return available;
+    w += DOE_VK_FEATURE_WORDS;
+    VkPhysicalDeviceMemoryProperties memory;
+    vk->GetPhysicalDeviceMemoryProperties(adapter, &memory);
+    *w++ = memory.memoryTypeCount;
+    for (uint32_t i = 0; i < VK_MAX_MEMORY_TYPES; ++i) { *w++ = memory.memoryTypes[i].propertyFlags; *w++ = memory.memoryTypes[i].heapIndex; }
+    for (uint32_t i = 0; i < VK_MAX_MEMORY_HEAPS; ++i) { *w++ = (uint32_t)memory.memoryHeaps[i].size; *w++ = (uint32_t)(memory.memoryHeaps[i].size >> 32); }
+    enum { FAMILIES = 8 };
+    uint32_t family_count = FAMILIES;
+    VkQueueFamilyProperties families[FAMILIES];
+    vk->GetPhysicalDeviceQueueFamilyProperties(adapter, &family_count, families);
+    *w++ = family_count;
+    for (uint32_t i = 0; i < family_count; ++i) { *w++ = families[i].queueFlags; *w++ = families[i].timestampValidBits; }
+    const VkPhysicalDeviceLimits *l = &p->limits;
+    const double values[] = {
+        l->maxImageDimension1D, l->maxImageDimension2D, l->maxImageDimension3D, l->maxImageDimensionCube, l->maxImageArrayLayers,
+        l->maxBoundDescriptorSets, l->maxPerStageDescriptorSamplers, l->maxPerStageDescriptorUniformBuffers,
+        l->maxPerStageDescriptorStorageBuffers, l->maxPerStageDescriptorSampledImages, l->maxPerStageDescriptorStorageImages,
+        l->maxPerStageResources, l->maxDescriptorSetUniformBuffersDynamic, l->maxDescriptorSetStorageBuffersDynamic,
+        l->maxUniformBufferRange, l->maxStorageBufferRange, l->maxPushConstantsSize, (double)l->minUniformBufferOffsetAlignment,
+        (double)l->minStorageBufferOffsetAlignment, l->maxVertexInputBindings, l->maxVertexInputAttributes, l->maxVertexInputBindingStride,
+        l->maxVertexInputAttributeOffset, l->maxVertexOutputComponents, l->maxFragmentInputComponents, l->maxColorAttachments,
+        l->maxComputeSharedMemorySize, l->maxComputeWorkGroupInvocations, l->maxComputeWorkGroupSize[0], l->maxComputeWorkGroupSize[1],
+        l->maxComputeWorkGroupSize[2], l->maxComputeWorkGroupCount[0], l->maxComputeWorkGroupCount[1], l->maxComputeWorkGroupCount[2],
+        l->maxSamplerAnisotropy, l->timestampPeriod, l->framebufferColorSampleCounts & l->framebufferDepthSampleCounts,
+        (double)l->optimalBufferCopyOffsetAlignment, (double)maintenance3.maxMemoryAllocationSize, l->maxFragmentCombinedOutputResources,
+        l->maxMemoryAllocationCount, (double)l->bufferImageGranularity,
+    };
+    memcpy(limits, values, sizeof values);
+    if (name_bytes) {
+        const char *end = memchr(p->deviceName, 0, VK_MAX_PHYSICAL_DEVICE_NAME_SIZE);
+        const size_t length = end ? (size_t)(end - p->deviceName) : VK_MAX_PHYSICAL_DEVICE_NAME_SIZE;
+        const size_t kept = length < name_bytes - 1 ? length : name_bytes - 1;
+        memcpy(name, p->deviceName, kept);
+        name[kept] = 0;
+    }
+    return VK_SUCCESS;
 }
 
-/* Bit i reports the i-th optional feature enabled by doe_vk_supported, in declaration order. */
-uint32_t doe_vk_features(VkPhysicalDevice gpu) {
-    const VkPhysicalDeviceFeatures f = doe_vk_supported(gpu);
-    const VkBool32 bits[] = {f.robustBufferAccess, f.independentBlend, f.imageCubeArray, f.sampleRateShading,
-        f.depthClamp, f.depthBiasClamp, f.fullDrawIndexUint32, f.drawIndirectFirstInstance, f.samplerAnisotropy,
-        f.fragmentStoresAndAtomics, f.vertexPipelineStoresAndAtomics, f.shaderStorageImageExtendedFormats,
-        doe_vk_robust_indexing(gpu)};
-    uint32_t mask = 0;
-    for (uint32_t i = 0; i < sizeof bits / sizeof bits[0]; i++) mask |= bits[i] ? 1u << i : 0;
-    return mask;
+int32_t doe_js_vk_format(DoeVulkan *vk, uint32_t index, uint32_t format, uint32_t *words) {
+    if (index >= vk->adapter_count) return malformed(vk, "adapter index");
+    VkFormatProperties properties;
+    words[0] = words[1] = words[2] = 0;
+    if (format == VK_FORMAT_UNDEFINED) return VK_SUCCESS;
+    vk->GetPhysicalDeviceFormatProperties(vk->adapters[index], (VkFormat)format, &properties);
+    words[0] = properties.optimalTilingFeatures;
+    VkImageFormatProperties image;
+    if (words[0] & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT &&
+        vk->GetPhysicalDeviceImageFormatProperties(vk->adapters[index], (VkFormat)format, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL,
+            VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, 0, &image) == VK_SUCCESS) words[1] = image.sampleCounts;
+    if (words[0] & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT)
+        words[2] = vk->GetPhysicalDeviceImageFormatProperties(vk->adapters[index], (VkFormat)format, VK_IMAGE_TYPE_3D, VK_IMAGE_TILING_OPTIMAL,
+            VK_IMAGE_USAGE_SAMPLED_BIT, 0, &image) == VK_SUCCESS;
+    return VK_SUCCESS;
 }
 
-static VkResult create_device(VkPhysicalDevice gpu, uint32_t family, VkBool32 robust_index, VkDevice *out) {
-    const float priority = 1.0f;
-    const VkPhysicalDeviceFeatures features = doe_vk_supported(gpu);
-    const VkDeviceQueueCreateInfo queue = { .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
-        .queueFamilyIndex = family, .queueCount = 1, .pQueuePriorities = &priority };
-    const char *extension = VK_EXT_ROBUSTNESS_2_EXTENSION_NAME;
-    const VkPhysicalDeviceRobustness2FeaturesEXT robust = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT,
-        .robustBufferAccess2 = VK_TRUE };
-    const VkDeviceCreateInfo info = { .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
-        .pNext = robust_index ? &robust : NULL, .enabledExtensionCount = robust_index ? 1 : 0,
-        .ppEnabledExtensionNames = robust_index ? &extension : NULL,
-        .queueCreateInfoCount = 1, .pQueueCreateInfos = &queue, .pEnabledFeatures = &features };
-    return vkCreateDevice(gpu, &info, NULL, out);
-}
-VkResult doe_vk_device(VkPhysicalDevice gpu, uint32_t family, VkDevice *out) {
-    return create_device(gpu, family, VK_FALSE, out);
-}
-VkResult doe_vk_device_robust(VkPhysicalDevice gpu, uint32_t family, VkDevice *out) {
-    return create_device(gpu, family, VK_TRUE, out);
-}
-void doe_vk_destroy_device(VkDevice device) { vkDestroyDevice(device, NULL); }
-void doe_vk_queue(VkDevice device, uint32_t family, VkQueue *out) { vkGetDeviceQueue(device, family, 0, out); }
-
-VkResult doe_vk_buffer(VkDevice device, VkDeviceSize size, uint32_t usage, VkBuffer *out) {
-    const VkBufferCreateInfo info = { .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-        .size = size, .usage = usage, .sharingMode = VK_SHARING_MODE_EXCLUSIVE };
-    return vkCreateBuffer(device, &info, NULL, out);
-}
-void doe_vk_destroy_buffer(VkDevice device, VkBuffer buffer) { vkDestroyBuffer(device, buffer, NULL); }
-
-void doe_vk_requirements(VkDevice device, VkBuffer buffer, VkDeviceSize *size, uint32_t *bits) {
-    VkMemoryRequirements req;
-    vkGetBufferMemoryRequirements(device, buffer, &req);
-    *size = req.size;
-    *bits = req.memoryTypeBits;
-}
-
-VkResult doe_vk_allocate(VkDevice device, VkDeviceSize size, uint32_t type, VkDeviceMemory *out) {
-    const VkMemoryAllocateInfo info = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
-        .allocationSize = size, .memoryTypeIndex = type };
-    return vkAllocateMemory(device, &info, NULL, out);
-}
-void doe_vk_free(VkDevice device, VkDeviceMemory memory) { vkFreeMemory(device, memory, NULL); }
-VkResult doe_vk_bind(VkDevice device, VkBuffer buffer, VkDeviceMemory memory) {
-    return vkBindBufferMemory(device, buffer, memory, 0);
-}
-VkResult doe_vk_map(VkDevice device, VkDeviceMemory memory, VkDeviceSize size, void **out) {
-    return vkMapMemory(device, memory, 0, size, 0, out);
-}
-void doe_vk_unmap(VkDevice device, VkDeviceMemory memory) { vkUnmapMemory(device, memory); }
-
-VkResult doe_vk_pool(VkDevice device, uint32_t family, VkCommandPool *out) {
-    const VkCommandPoolCreateInfo info = { .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
-        .flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT, .queueFamilyIndex = family };
-    return vkCreateCommandPool(device, &info, NULL, out);
-}
-void doe_vk_destroy_pool(VkDevice device, VkCommandPool pool) { vkDestroyCommandPool(device, pool, NULL); }
-VkResult doe_vk_command(VkDevice device, VkCommandPool pool, VkCommandBuffer *out) {
-    const VkCommandBufferAllocateInfo info = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
-        .commandPool = pool, .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY, .commandBufferCount = 1 };
-    return vkAllocateCommandBuffers(device, &info, out);
-}
-void doe_vk_free_command(VkDevice device, VkCommandPool pool, VkCommandBuffer command) {
-    vkFreeCommandBuffers(device, pool, 1, &command);
-}
-VkResult doe_vk_begin(VkCommandBuffer command) {
-    const VkCommandBufferBeginInfo info = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
-        .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT };
-    return vkBeginCommandBuffer(command, &info);
+int32_t doe_js_vk_device(DoeVulkan *vk, uint32_t index, uint32_t queue_family, const uint32_t *features) {
+    if (index >= vk->adapter_count || vk->device) return malformed(vk, "adapter index");
+    VkPhysicalDevice adapter = vk->adapters[index];
+    FeatureChain chain;
+    link_features(vk, adapter, &chain);
+    write_features(&chain, features);
+    const char *extensions[3];
+    uint32_t extension_count = 0;
+    if (chain.robustness2.robustBufferAccess2 || chain.robustness2.robustImageAccess2) extensions[extension_count++] = VK_EXT_ROBUSTNESS_2_EXTENSION_NAME;
+    else unlink_feature(&chain, &chain.robustness2);
+    if (chain.depth_clip.depthClipEnable) extensions[extension_count++] = VK_EXT_DEPTH_CLIP_ENABLE_EXTENSION_NAME;
+    else unlink_feature(&chain, &chain.depth_clip);
+    if (chain.maintenance5.maintenance5) extensions[extension_count++] = VK_KHR_MAINTENANCE_5_EXTENSION_NAME;
+    else unlink_feature(&chain, &chain.maintenance5);
+    const float priority = 1;
+    const VkDeviceQueueCreateInfo queue = {.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = queue_family,
+        .queueCount = 1, .pQueuePriorities = &priority};
+    const VkDeviceCreateInfo info = {.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pNext = &chain.core, .queueCreateInfoCount = 1,
+        .pQueueCreateInfos = &queue, .enabledExtensionCount = extension_count, .ppEnabledExtensionNames = extensions};
+    VkResult result = vk->CreateDevice(adapter, &info, NULL, &vk->device);
+    if (result != VK_SUCCESS) return checked(vk, result, "vkCreateDevice");
+#define LOAD(NAME) \
+    if (!(vk->NAME = (PFN_vk##NAME)vk->GetDeviceProcAddr(vk->device, "vk" #NAME))) return malformed(vk, "vk" #NAME " is missing");
+    DEVICE_FUNCTIONS(LOAD)
+#undef LOAD
+    if (chain.maintenance5.maintenance5)
+        vk->CmdBindIndexBuffer2 = (PFN_vkCmdBindIndexBuffer2KHR)vk->GetDeviceProcAddr(vk->device, "vkCmdBindIndexBuffer2KHR");
+    vk->has_index_buffer_size = vk->CmdBindIndexBuffer2 != NULL;
+    vk->GetDeviceQueue(vk->device, queue_family, 0, &vk->queue);
+    VkPhysicalDeviceProperties2 properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
+    vk->GetPhysicalDeviceProperties2(adapter, &properties);
+    vk->atom_size = properties.properties.limits.nonCoherentAtomSize;
+    const VkPipelineCacheCreateInfo cache = {.sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO};
+    result = vk->CreatePipelineCache(vk->device, &cache, NULL, &vk->cache);
+    if (result != VK_SUCCESS) return checked(vk, result, "vkCreatePipelineCache");
+    const VkSemaphoreTypeCreateInfo type = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE};
+    const VkSemaphoreCreateInfo semaphore = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, .pNext = &type};
+    return checked(vk, vk->CreateSemaphore(vk->device, &semaphore, NULL, &vk->timeline), "vkCreateSemaphore");
 }
 
-void doe_vk_copy(VkCommandBuffer command, VkBuffer src, VkBuffer dst,
-                 VkDeviceSize src_offset, VkDeviceSize dst_offset, VkDeviceSize size) {
-    const VkBufferCopy region = { .srcOffset = src_offset, .dstOffset = dst_offset, .size = size };
-    vkCmdCopyBuffer(command, src, dst, 1, &region);
-}
-void doe_vk_barrier(VkCommandBuffer command, uint32_t src_stage, uint32_t dst_stage,
-                    uint32_t src_access, uint32_t dst_access) {
-    const VkMemoryBarrier barrier = { .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER,
-        .srcAccessMask = src_access, .dstAccessMask = dst_access };
-    vkCmdPipelineBarrier(command, src_stage, dst_stage, 0, 1, &barrier, 0, NULL, 0, NULL);
-}
-VkResult doe_vk_end(VkCommandBuffer command) { return vkEndCommandBuffer(command); }
-VkResult doe_vk_fence(VkDevice device, VkFence *out) {
-    const VkFenceCreateInfo info = { .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
-    return vkCreateFence(device, &info, NULL, out);
-}
-void doe_vk_destroy_fence(VkDevice device, VkFence fence) { vkDestroyFence(device, fence, NULL); }
-VkResult doe_vk_submit(VkQueue queue, VkCommandBuffer command, VkFence fence) {
-    const VkSubmitInfo info = { .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
-        .commandBufferCount = 1, .pCommandBuffers = &command };
-    return vkQueueSubmit(queue, 1, &info, fence);
-}
-VkResult doe_vk_status(VkDevice device, VkFence fence) { return vkGetFenceStatus(device, fence); }
+/* === Memory === */
 
-VkResult doe_vk_shader(VkDevice device, const uint32_t *words, size_t bytes, VkShaderModule *out) {
-    const VkShaderModuleCreateInfo info = { .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
-        .codeSize = bytes, .pCode = words };
-    return vkCreateShaderModule(device, &info, NULL, out);
+void doe_js_vk_requirements(DoeVulkan *vk, uint32_t slot, uint32_t *words) {
+    VkMemoryDedicatedRequirements dedicated = {.sType = VK_STRUCTURE_TYPE_MEMORY_DEDICATED_REQUIREMENTS};
+    VkMemoryRequirements2 result = {.sType = VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2, .pNext = &dedicated};
+    if (slot < vk->capacity && vk->kinds[slot] == DOE_VK_BUFFER) {
+        const VkBufferMemoryRequirementsInfo2 info = {.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_REQUIREMENTS_INFO_2, .buffer = HANDLE(VkBuffer, slot)};
+        vk->GetBufferMemoryRequirements2(vk->device, &info, &result);
+    } else if (slot < vk->capacity && vk->kinds[slot] == DOE_VK_IMAGE) {
+        const VkImageMemoryRequirementsInfo2 info = {.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_REQUIREMENTS_INFO_2, .image = HANDLE(VkImage, slot)};
+        vk->GetImageMemoryRequirements2(vk->device, &info, &result);
+    }
+    const VkMemoryRequirements *r = &result.memoryRequirements;
+    words[0] = (uint32_t)r->size; words[1] = (uint32_t)(r->size >> 32);
+    words[2] = (uint32_t)r->alignment; words[3] = (uint32_t)(r->alignment >> 32);
+    words[4] = r->memoryTypeBits;
+    words[5] = dedicated.prefersDedicatedAllocation || dedicated.requiresDedicatedAllocation;
 }
-void doe_vk_destroy_shader(VkDevice device, VkShaderModule shader) { vkDestroyShaderModule(device, shader, NULL); }
 
-/* entries: per binding index, descriptor type and shader stage flags. */
-VkResult doe_vk_set_layout(VkDevice device, const uint32_t *entries, uint32_t count, VkDescriptorSetLayout *out) {
-    VkDescriptorSetLayoutBinding bindings[32];
-    if (count > 32) return VK_ERROR_FEATURE_NOT_PRESENT;
-    for (uint32_t i = 0; i < count; i++)
-        bindings[i] = (VkDescriptorSetLayoutBinding){ .binding = entries[3 * i], .descriptorCount = 1,
-            .descriptorType = (VkDescriptorType)entries[3 * i + 1], .stageFlags = entries[3 * i + 2] };
-    const VkDescriptorSetLayoutCreateInfo info = { .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
-        .bindingCount = count, .pBindings = bindings };
-    return vkCreateDescriptorSetLayout(device, &info, NULL, out);
+int32_t doe_js_vk_bind(DoeVulkan *vk, uint32_t slot, uint32_t memory, double offset) {
+    if (slot >= vk->capacity) return malformed(vk, "bind slot");
+    if (vk->kinds[slot] == DOE_VK_BUFFER)
+        return checked(vk, vk->BindBufferMemory(vk->device, HANDLE(VkBuffer, slot), HANDLE(VkDeviceMemory, memory), (VkDeviceSize)offset), "vkBindBufferMemory");
+    if (vk->kinds[slot] == DOE_VK_IMAGE)
+        return checked(vk, vk->BindImageMemory(vk->device, HANDLE(VkImage, slot), HANDLE(VkDeviceMemory, memory), (VkDeviceSize)offset), "vkBindImageMemory");
+    return malformed(vk, "bind slot");
 }
-void doe_vk_destroy_set_layout(VkDevice device, VkDescriptorSetLayout layout) {
-    vkDestroyDescriptorSetLayout(device, layout, NULL);
-}
-VkResult doe_vk_pipeline_layout(VkDevice device, const VkDescriptorSetLayout *sets,
-                                uint32_t count, VkPipelineLayout *out) {
-    const VkPipelineLayoutCreateInfo info = { .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-        .setLayoutCount = count, .pSetLayouts = sets };
-    return vkCreatePipelineLayout(device, &info, NULL, out);
-}
-void doe_vk_destroy_pipeline_layout(VkDevice device, VkPipelineLayout layout) { vkDestroyPipelineLayout(device, layout, NULL); }
-VkResult doe_vk_compute_pipeline(VkDevice device, VkShaderModule shader, const char *entry,
-                                 VkPipelineLayout layout, VkPipeline *out) {
-    const VkPipelineShaderStageCreateInfo stage = { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
-        .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = shader, .pName = entry };
-    const VkComputePipelineCreateInfo info = { .sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
-        .stage = stage, .layout = layout };
-    return vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &info, NULL, out);
-}
-void doe_vk_destroy_pipeline(VkDevice device, VkPipeline pipeline) { vkDestroyPipeline(device, pipeline, NULL); }
-/* sizes: per pool entry descriptor type and count. */
-VkResult doe_vk_descriptor_pool(VkDevice device, uint32_t sets, const uint32_t *sizes, uint32_t count,
-                                VkDescriptorPool *out) {
-    VkDescriptorPoolSize pool[16];
-    if (count > 16) return VK_ERROR_FEATURE_NOT_PRESENT;
-    for (uint32_t i = 0; i < count; i++)
-        pool[i] = (VkDescriptorPoolSize){ (VkDescriptorType)sizes[2 * i], sizes[2 * i + 1] };
-    const VkDescriptorPoolCreateInfo info = { .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-        .maxSets = sets, .poolSizeCount = count, .pPoolSizes = pool };
-    return vkCreateDescriptorPool(device, &info, NULL, out);
-}
-void doe_vk_destroy_descriptor_pool(VkDevice device, VkDescriptorPool pool) { vkDestroyDescriptorPool(device, pool, NULL); }
-VkResult doe_vk_sets(VkDevice device, VkDescriptorPool pool, const VkDescriptorSetLayout *layouts,
-                     uint32_t count, VkDescriptorSet *sets) {
-    const VkDescriptorSetAllocateInfo info = { .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
-        .descriptorPool = pool, .descriptorSetCount = count, .pSetLayouts = layouts };
-    return vkAllocateDescriptorSets(device, &info, sets);
-}
-void doe_vk_write_buffer(VkDevice device, VkDescriptorSet set, uint32_t binding, uint32_t type,
-                         VkBuffer buffer, VkDeviceSize offset, VkDeviceSize size) {
-    const VkDescriptorBufferInfo value = { .buffer = buffer, .offset = offset, .range = size };
-    const VkWriteDescriptorSet write = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-        .dstSet = set, .dstBinding = binding, .descriptorCount = 1,
-        .descriptorType = (VkDescriptorType)type, .pBufferInfo = &value };
-    vkUpdateDescriptorSets(device, 1, &write, 0, NULL);
-}
-/* Sampler, sampled-image, storage-image or combined descriptors in the GENERAL layout. */
-void doe_vk_write_image(VkDevice device, VkDescriptorSet set, uint32_t binding, uint32_t type,
-                        VkImageView view, VkSampler sampler) {
-    const VkDescriptorImageInfo value = { .sampler = sampler, .imageView = view,
-        .imageLayout = view ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_UNDEFINED };
-    const VkWriteDescriptorSet write = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-        .dstSet = set, .dstBinding = binding, .descriptorCount = 1,
-        .descriptorType = (VkDescriptorType)type, .pImageInfo = &value };
-    vkUpdateDescriptorSets(device, 1, &write, 0, NULL);
-}
-void doe_vk_bind_pipeline(VkCommandBuffer cmd, uint32_t point, VkPipeline pipeline) {
-    vkCmdBindPipeline(cmd, (VkPipelineBindPoint)point, pipeline);
-}
-void doe_vk_bind_sets(VkCommandBuffer cmd, uint32_t point, VkPipelineLayout layout, uint32_t first,
-                      const VkDescriptorSet *sets, uint32_t count, const uint32_t *offsets, uint32_t offsetCount) {
-    vkCmdBindDescriptorSets(cmd, (VkPipelineBindPoint)point, layout, first, count, sets, offsetCount, offsets);
-}
-void doe_vk_dispatch(VkCommandBuffer cmd, uint32_t x, uint32_t y, uint32_t z) { vkCmdDispatch(cmd, x, y, z); }
 
-#include "vulkan-texture-abi.c"
-#include "vulkan-render-abi.c"
-
-/* Deno can copy mapped host memory through the selected library with path-scoped
- * FFI permission. The JS buffer owner supplies its allocated mapping length. */
-int32_t doe_vk_mapped_write(void *mapping, size_t capacity, size_t offset,
-                            const uint8_t *source, size_t length) {
-    if (!mapping || offset > capacity || length > capacity - offset || (!source && length)) return 0;
-    if (length) memcpy((uint8_t *)mapping + offset, source, length);
-    return 1;
+static uint8_t *mapping(const DoeVulkan *vk, uint32_t memory, double offset, double length) {
+    if (memory >= vk->capacity || !vk->mapped[memory] || !(offset >= 0) || !(length >= 0) || offset + length > (double)vk->sizes[memory]) return NULL;
+    return (uint8_t *)vk->mapped[memory] + (size_t)offset;
 }
-int32_t doe_vk_mapped_read(const void *mapping, size_t capacity, size_t offset,
-                           uint8_t *target, size_t length) {
-    if (!mapping || offset > capacity || length > capacity - offset || (!target && length)) return 0;
-    if (length) memcpy(target, (const uint8_t *)mapping + offset, length);
-    return 1;
+/* The whole atoms around a range of mapped memory. */
+static VkMappedMemoryRange atoms_of(const DoeVulkan *vk, uint32_t memory, double offset, double length) {
+    const uint64_t first = (uint64_t)offset / vk->atom_size * vk->atom_size;
+    const uint64_t end = ((uint64_t)offset + (uint64_t)length + vk->atom_size - 1) / vk->atom_size * vk->atom_size;
+    return (VkMappedMemoryRange){.sType = VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE, .memory = HANDLE(VkDeviceMemory, memory), .offset = first,
+        .size = (end < vk->sizes[memory] ? end : vk->sizes[memory]) - first};
+}
+static void flush(DoeVulkan *vk, uint32_t memory, double offset, double length) {
+    if (!vk->incoherent[memory]) return;
+    const VkMappedMemoryRange range = atoms_of(vk, memory, offset, length);
+    checked(vk, vk->FlushMappedMemoryRanges(vk->device, 1, &range), "vkFlushMappedMemoryRanges");
+}
+void doe_js_vk_write(DoeVulkan *vk, uint32_t memory, double offset, const uint8_t *bytes, uint32_t length) {
+    uint8_t *target = mapping(vk, memory, offset, length);
+    if (!target) return;
+    memcpy(target, bytes, length);
+    flush(vk, memory, offset, length);
+}
+void doe_js_vk_read(DoeVulkan *vk, uint32_t memory, double offset, uint8_t *bytes, uint32_t length) {
+    const uint8_t *source = mapping(vk, memory, offset, length);
+    if (!source) return;
+    if (vk->incoherent[memory]) {
+        const VkMappedMemoryRange range = atoms_of(vk, memory, offset, length);
+        checked(vk, vk->InvalidateMappedMemoryRanges(vk->device, 1, &range), "vkInvalidateMappedMemoryRanges");
+    }
+    memcpy(bytes, source, length);
+}
+void doe_js_vk_zero(DoeVulkan *vk, uint32_t memory, double offset, double length) {
+    uint8_t *target = mapping(vk, memory, offset, length);
+    if (!target) return;
+    memset(target, 0, (size_t)length);
+    flush(vk, memory, offset, length);
+}
+
+/* === Queue === */
+
+static int32_t encode(DoeVulkan *vk, uint32_t command_buffer, VkCommandBufferUsageFlags usage, const uint32_t *words, uint32_t count) {
+    VkCommandBuffer commands = HANDLE(VkCommandBuffer, command_buffer);
+    if (!commands) return malformed(vk, "submit slot");
+    const VkCommandBufferBeginInfo begin = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .flags = usage};
+    int32_t result = checked(vk, vk->BeginCommandBuffer(commands, &begin), "vkBeginCommandBuffer");
+    if (result) return result;
+    const int32_t replayed = replay(vk, commands, words, count);
+    result = checked(vk, vk->EndCommandBuffer(commands), "vkEndCommandBuffer");
+    return replayed ? replayed : result;
+}
+
+int32_t doe_js_vk_submit_recorded(DoeVulkan *vk, uint32_t command_buffer, double value) {
+    VkCommandBuffer commands = HANDLE(VkCommandBuffer, command_buffer);
+    if (!commands) return malformed(vk, "submit slot");
+    const uint64_t target = (uint64_t)value;
+    const VkTimelineSemaphoreSubmitInfo timeline_info = {.sType = VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO,
+        .signalSemaphoreValueCount = 1, .pSignalSemaphoreValues = &target};
+    const VkSubmitInfo submit = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .pNext = &timeline_info, .commandBufferCount = 1,
+        .pCommandBuffers = &commands, .signalSemaphoreCount = 1, .pSignalSemaphores = &vk->timeline};
+    return checked(vk, vk->QueueSubmit(vk->queue, 1, &submit, VK_NULL_HANDLE), "vkQueueSubmit");
+}
+
+int32_t doe_js_vk_record(DoeVulkan *vk, uint32_t command_buffer, const uint32_t *words, uint32_t count) {
+    return encode(vk, command_buffer, VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT, words, count);
+}
+
+int32_t doe_js_vk_submit(DoeVulkan *vk, uint32_t command_buffer, double value, const uint32_t *words, uint32_t count) {
+    const int32_t result = encode(vk, command_buffer, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, words, count);
+    return result ? result : doe_js_vk_submit_recorded(vk, command_buffer, value);
+}
+
+double doe_js_vk_completed(DoeVulkan *vk) {
+    uint64_t value = 0;
+    return checked(vk, vk->GetSemaphoreCounterValue(vk->device, vk->timeline, &value), "vkGetSemaphoreCounterValue") ? -1 : (double)value;
+}
+
+/* The waiting thread calls this too, so it reads only what doe_js_vk_device set and leaves `error` alone. */
+int32_t doe_js_vk_wait(DoeVulkan *vk, double value, double timeout_ns) {
+    const uint64_t target = (uint64_t)value;
+    const VkSemaphoreWaitInfo info = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO, .semaphoreCount = 1, .pSemaphores = &vk->timeline, .pValues = &target};
+    return (int32_t)vk->WaitSemaphores(vk->device, &info, (uint64_t)timeout_ns);
 }

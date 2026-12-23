@@ -247,18 +247,6 @@ function abortError(message) {
   return error;
 }
 
-function shouldRouteDeviceError(device) {
-  if (Array.isArray(device._errorScopes) && device._errorScopes.length > 0) {
-    return true;
-  }
-  if (typeof device._onuncapturederror === 'function') {
-    return true;
-  }
-  const listeners = device._eventListeners;
-  const uncapturedListeners = listeners instanceof Map ? listeners.get('uncapturederror') : null;
-  return uncapturedListeners instanceof Map && uncapturedListeners.size > 0;
-}
-
 // Reports an error the package detected. Provider errors reported before it
 // are delivered first, so every scope keeps the first error in call order.
 function captureDeviceError(device, filter, error) {
@@ -293,19 +281,22 @@ function deliverDeviceError(device, filter, error) {
   return false;
 }
 
-// uncapturederror fires from a queued task (WebGPU), so no GPU call runs a
-// listener: a listener that throws cannot interrupt the call that generated
-// the error, nor drop errors still being delivered.
+function uncapturedErrorKind(error) {
+  if (error instanceof GPUOutOfMemoryError) return 'out of memory';
+  return error instanceof GPUInternalError ? 'internal' : 'validation';
+}
+
+// uncapturederror fires after the call that generated the error, so a listener
+// that throws cannot interrupt that call, nor drop errors still being
+// delivered. It fires before anything the app awaits: the error is on the
+// console before the wrong result it causes. preventDefault() silences the
+// console (https://gpuweb.github.io/gpuweb/#abstract-opdef-dispatch-error).
 function queueUncapturedError(device, error) {
-  const fire = () => {
+  queueMicrotask(() => {
     const event = new GPUUncapturedErrorEvent('uncapturederror', { error, cancelable: true });
     dispatchDeviceEvent(device, 'uncapturederror', event);
-  };
-  if (typeof setImmediate === 'function') {
-    setImmediate(fire);
-  } else {
-    setTimeout(fire, 0);
-  }
+    if (!event.defaultPrevented) console.warn(`WebGPU uncaptured ${uncapturedErrorKind(error)} error: ${error.message}`);
+  });
 }
 
 // A listener's exception is reported as uncaught, as EventTarget does, and
@@ -324,12 +315,7 @@ function invokeListener(device, listener, event) {
   }
 }
 
-// A validation error outside creation: reported where an error scope or
-// uncapturederror listener observes it, thrown otherwise.
 function reportValidationError(device, message) {
-  if (!shouldRouteDeviceError(device)) {
-    throw new Error(message);
-  }
   captureDeviceError(device, 'validation', new GPUValidationError(message));
 }
 
@@ -397,10 +383,6 @@ function normalizePipelineConstants(constants, path, label) {
 
 function labelOf(descriptor) {
   return typeof descriptor?.label === 'string' ? descriptor.label : '';
-}
-
-function passThrough(error) {
-  return error;
 }
 
 // Attributes an invalid texture still reports, taken from its descriptor.
@@ -712,10 +694,9 @@ function createFullSurfaceClasses({
   }
 
   // === WebGPU error semantics for synchronous creation ===
-  // With an error scope or an uncapturederror listener, a creation that fails
-  // validation reports exactly one error and returns an invalid object; with
-  // neither, it throws as it always has. `create` returns the new object, or
-  // null when the provider rejected the descriptor.
+  // A creation that fails validation reports exactly one error and returns an
+  // invalid object; it never throws, observed or not. `create` returns the new
+  // object, or null when the provider rejected the descriptor.
   //
   // One ordered owner: every provider error reaches the package's log through
   // the native uncaptured-error callback (no native error scopes are pushed),
@@ -724,7 +705,7 @@ function createFullSurfaceClasses({
   // so a successful creation costs two reads. Errors the provider reported
   // during the call make the result invalid and are delivered as they are; a
   // rejection without a report gets one package error.
-  function createReportingErrors(device, path, create, makeInvalid, toThrown = passThrough) {
+  function createReportingErrors(device, path, create, makeInvalid) {
     if (isDeviceLost(device)) {
       return makeInvalid();
     }
@@ -733,33 +714,21 @@ function createFullSurfaceClasses({
       device._drainProviderErrors();
     }
     const mark = logged ? backend.providerErrorMark() : null;
-    if (!shouldRouteDeviceError(device)) {
-      let created;
-      try {
-        created = create();
-      } catch (error) {
-        if (logged) device._takeProviderErrorsSince(mark);
-        throw toThrown(error);
-      }
-      const reported = logged ? device._takeProviderErrorsSince(mark) : [];
-      if (created !== null) {
-        if (reported.length > 0) markInvalid(created, created.label);
-        return created;
-      }
-      throw toThrown(reported.length > 0 ? new Error(`${path}: ${reported[0].message}`) : providerRejection(path));
-    }
     let created;
     try {
       created = create();
     } catch (error) {
       if (!isReportableCreationError(error)) {
-        throw toThrown(error);
+        throw error;
       }
       captureDeviceError(device, 'validation', gpuErrorFromCreationFailure('validation', error));
       return makeInvalid();
     }
     const reported = logged ? device._takeProviderErrorsSince(mark) : [];
     for (const error of reported) {
+      // The provider does not know which call it serves, and an uncaptured
+      // error has no stack to show it.
+      if (!error.message.startsWith(path)) error.message = `${path}: ${error.message}`;
       deliverDeviceError(device, error.type, error);
     }
     if (created !== null) {
@@ -779,9 +748,8 @@ function createFullSurfaceClasses({
     return new Error(`${path}: the provider rejected the descriptor`);
   }
 
-  // Creates and throws the provider's error instead of reporting it: where
-  // WebGPU throws or rejects (async pipeline creation, and synchronous
-  // pipeline creation that no error scope or listener observes).
+  // Creates and throws the provider's error instead of reporting it, for async
+  // pipeline creation: its promise rejects and no error is dispatched.
   function createWithProviderMessage(device, path, create) {
     if (device?._providerErrorLog !== true) {
       const value = create();
@@ -1451,7 +1419,6 @@ function createFullSurfaceClasses({
       }
       const bufferNative = assertLiveResource(buffer, 'GPUQueue.writeBuffer', 'GPUBuffer');
       if (bufferOffset + view.byteLength > buffer.size) {
-        // A device-timeline validation error: reported, or thrown unobserved.
         reportValidationError(this._device, `GPUQueue.writeBuffer: write range ${bufferOffset}+${view.byteLength} exceeds buffer size ${buffer.size}`);
         return;
       }
@@ -2218,10 +2185,8 @@ function createFullSurfaceClasses({
       const path = 'GPUDevice.createComputePipeline';
       return createReportingErrors(this, path, () => {
         const request = this._computePipelineRequest(descriptor, path);
-        return request.wrap(shouldRouteDeviceError(this)
-          ? request.create()
-          : createWithProviderMessage(this, path, request.create));
-      }, () => markInvalid(new DoeGPUComputePipeline(null, this, null, null), labelOf(descriptor)), wrapPipelineError);
+        return request.wrap(request.create());
+      }, () => markInvalid(new DoeGPUComputePipeline(null, this, null, null), labelOf(descriptor)));
     }
 
     // Rejects with GPUPipelineError for every failure; no error reaches a scope.
@@ -2440,10 +2405,8 @@ function createFullSurfaceClasses({
       const path = 'GPUDevice.createRenderPipeline';
       return createReportingErrors(this, path, () => {
         const request = this._renderPipelineRequest(descriptor, path);
-        return request.wrap(shouldRouteDeviceError(this)
-          ? request.create()
-          : createWithProviderMessage(this, path, request.create));
-      }, () => markInvalid(new DoeGPURenderPipeline(null, this, null, null), labelOf(descriptor)), wrapPipelineError);
+        return request.wrap(request.create());
+      }, () => markInvalid(new DoeGPURenderPipeline(null, this, null, null), labelOf(descriptor)));
     }
 
     // Rejects with GPUPipelineError for every failure; no error reaches a scope.
@@ -2742,7 +2705,6 @@ function createFullSurfaceClasses({
 
 export {
   createFullSurfaceClasses,
-  shouldRouteDeviceError,
   isDeviceLost,
   deliverDeviceError,
   collectDeviceErrors,

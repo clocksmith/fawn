@@ -527,7 +527,7 @@ bool sema_binary(Source *s, ExpressionKind op, Comparison cmp, ExpressionValue *
     const TypeId leaf = type_leaf(s->compiler, a->constant.type);
     const uint32_t n = type_vector_width(s->compiler, type), wa = type_vector_width(s->compiler, a->constant.type), wb = type_vector_width(s->compiler, b->constant.type);
     const bool shift = op == EXPRESSION_SHIFT_LEFT || op == EXPRESSION_SHIFT_RIGHT;
-    if (!b->runtime && b->known && (shift || ((op == EXPRESSION_DIVIDE || op == EXPRESSION_REMAINDER) && is_integer(leaf)))) {
+    if (evaluate && !b->runtime && b->known && (shift || ((op == EXPRESSION_DIVIDE || op == EXPRESSION_REMAINDER) && is_integer(leaf)))) {
         for (uint32_t i = 0u;i<wb;++i) {
             NumericValue rhs;
             if (!sema_constant_lane(s, b->constant, i, &rhs)) return false;
@@ -636,7 +636,8 @@ bool sema_expression(Source *s, uint32_t id, const LocalScope *scope, bool evalu
         if (!sema_emit(s, emit, (IrInstruction){.opcode = IR_SHORT_END, .type = IR_BOOL, .source_offset = e->source_offset, .operands.scalar = {.left = a.value.id, .right = b.value.id}}, &out->value)) return false;
         goto resolved;
     }
-    const bool mandatory = e->kind == EXPRESSION_SHIFT_LEFT || e->kind == EXPRESSION_SHIFT_RIGHT || ((e->kind == EXPRESSION_DIVIDE || e->kind == EXPRESSION_REMAINDER) && is_integer(type_leaf(c, a.constant.type)));
+    /* An operand that a short-circuiting operator skips is never evaluated. */
+    const bool mandatory = evaluate && (e->kind == EXPRESSION_SHIFT_LEFT || e->kind == EXPRESSION_SHIFT_RIGHT || ((e->kind == EXPRESSION_DIVIDE || e->kind == EXPRESSION_REMAINDER) && is_integer(type_leaf(c, a.constant.type))));
     if (mandatory && !b.runtime && !b.known && !sema_expression(s, e->right, scope, true, false, &b)) return false;
     if (!sema_binary(s, e->kind, e->value.comparison, &a, &b, e->source_offset, evaluate, emit, out)) return false;
 resolved:

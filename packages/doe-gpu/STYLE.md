@@ -4,7 +4,7 @@ This guide is the JavaScript style contract for `packages/doe-gpu`.
 
 ## Core principles
 
-- Pure ESM throughout. No CommonJS, no dynamic `require()`.
+- Pure ESM throughout. No CommonJS; `createRequire` only where a synchronous `create()` loads its addon or runtime.
 - Runtime validation over static types; JSDoc for public API intent.
 - Fail fast with path-based error context.
 - The checked-in `src/vendor/` is maintained source; its name grants no review exemption.

@@ -190,14 +190,35 @@ static size_t subresource_index(const doe_vk_texture_view *view) {
     return (size_t)view->desc.base_mip * view->texture->desc.depth_or_layers + view->desc.base_layer;
 }
 
+/* A bound attachment's image is in GENERAL around the pass, so only the attached
+ * subresources move. Slices of one 3D mip are one subresource and move once. */
+static void move_bound(doe_vk_commands *commands, const doe_vk_render_use *use, bool attach) {
+    const uint32_t color_from = attach ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    const uint32_t color_to = attach ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_GENERAL;
+    for (uint32_t i = 0; i < use->color_count; ++i) {
+        if ((use->bound.colors & (1u << i)) != 0) {
+            bool moved = false;
+            for (uint32_t j = 0; j < i; ++j)
+                if (use->colors[j] != NULL && doe_vk_texture_views_overlap(use->colors[j], use->colors[i])) moved = true;
+            if (!moved) doe_vk_texture_view_transition(commands, use->colors[i], color_from, color_to);
+        }
+        if ((use->bound.resolves & (1u << i)) != 0)
+            doe_vk_texture_view_transition(commands, use->resolves[i], color_from, color_to);
+    }
+    if (use->bound.depth_stencil)
+        doe_vk_texture_view_transition(commands, use->depth_stencil,
+            attach ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+            attach ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_GENERAL);
+}
+
 doe_vk_status doe_vk_render_attachments_prepare(doe_vk_commands *commands, const doe_vk_render_pass_desc *desc,
-    const doe_vk_render_colors *colors, uint32_t width, uint32_t height, bool depth_stencil_sampled,
+    const doe_vk_render_colors *colors, uint32_t width, uint32_t height, const doe_vk_render_bound *bound,
     doe_vk_render_use **out) {
     doe_vk_texture_use *color[DOE_VK_MAX_COLOR_ATTACHMENTS] = {0}, *resolve[DOE_VK_MAX_COLOR_ATTACHMENTS] = {0};
     doe_vk_texture_use *depth = NULL;
     doe_vk_status status = DOE_VK_OK;
     doe_vk_render_layout layout = {.color_count = colors->count,
-        .depth_stencil_sampled = desc->depth_stencil != NULL && depth_stencil_sampled};
+        .depth_stencil_sampled = desc->depth_stencil != NULL && bound->depth_stencil_sampled};
     for (uint32_t i = 0; i < colors->count; ++i) {
         const doe_vk_color_attachment *slot = &colors->slots[i];
         if (slot->view == NULL) continue;
@@ -231,6 +252,7 @@ doe_vk_status doe_vk_render_attachments_prepare(doe_vk_commands *commands, const
     use->next = commands->renders;
     commands->renders = use;
     use->color_count = colors->count;
+    use->bound = *bound;
     /* Each retained view is recorded immediately, so release on failure is exact. */
     for (uint32_t i = 0; i < colors->count; ++i) {
         if (colors->slots[i].view != NULL) {
@@ -265,11 +287,14 @@ doe_vk_status doe_vk_render_attachments_prepare(doe_vk_commands *commands, const
     if (status != DOE_VK_OK) return status;
     doe_vk_barrier(commands);
     for (uint32_t i = 0; i < colors->count; ++i) {
-        if (color[i] != NULL) doe_vk_texture_transition(commands, color[i], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
-        if (resolve[i] != NULL) doe_vk_texture_transition(commands, resolve[i], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+        if (color[i] != NULL && !(bound->colors & (1u << i)))
+            doe_vk_texture_transition(commands, color[i], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+        if (resolve[i] != NULL && !(bound->resolves & (1u << i)))
+            doe_vk_texture_transition(commands, resolve[i], VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
     }
-    if (depth != NULL) doe_vk_texture_transition(commands, depth, layout.depth_stencil_sampled ?
-        VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+    if (depth != NULL && !bound->depth_stencil) doe_vk_texture_transition(commands, depth,
+        layout.depth_stencil_sampled ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+    move_bound(commands, use, true);
     /* These are speculative final aspect states, published only on successful
      * command completion. Discard cannot become initialized through a draw. */
     for (uint32_t i = 0; i < colors->count; ++i) {
@@ -288,6 +313,10 @@ doe_vk_status doe_vk_render_attachments_prepare(doe_vk_commands *commands, const
     }
     *out = use;
     return DOE_VK_OK;
+}
+
+void doe_vk_render_attachments_end(doe_vk_commands *commands, const doe_vk_render_use *use) {
+    move_bound(commands, use, false);
 }
 
 void doe_vk_render_attachments_begin(doe_vk_commands *commands, const doe_vk_render_use *use,

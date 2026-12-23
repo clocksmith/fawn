@@ -10,16 +10,22 @@ static bool combined(const doe_mtl_texture_view *view) {
     return view != NULL && doe_mtl_format_aspects(view->desc.format) ==
         (DOE_MTL_ASPECT_DEPTH | DOE_MTL_ASPECT_STENCIL);
 }
+static bool volume(const doe_mtl_texture_view *view) {
+    return view->texture->desc.type == DOE_MTL_TEXTURE_3D;
+}
+/* Only a color source has a slice to select; `slice` is NULL for a resolve. */
 static doe_mtl_status view_check(doe_mtl_commands *commands, doe_mtl_texture_view *view,
-    uint8_t aspect, uint32_t *width, uint32_t *height) {
+    uint8_t aspect, const uint32_t *slice, uint32_t *width, uint32_t *height) {
     doe_mtl_texture *texture = view->texture;
     doe_mtl_format_info format;
     uint32_t w, h;
     doe_mtl_status status = doe_mtl_texture_preflight(commands, texture, DOE_MTL_TEXTURE_RENDER_TARGET);
     if (status != DOE_MTL_OK) return status;
     if (view->desc.mip_count != 1 || view->desc.layer_count != 1 ||
-        texture->desc.type == DOE_MTL_TEXTURE_3D || texture->desc.type == DOE_MTL_TEXTURE_1D ||
-        texture->desc.type == DOE_MTL_TEXTURE_1D_ARRAY) return DOE_MTL_UNSUPPORTED;
+        texture->desc.type == DOE_MTL_TEXTURE_1D || texture->desc.type == DOE_MTL_TEXTURE_1D_ARRAY ||
+        (volume(view) && (slice == NULL || aspect != DOE_MTL_ASPECT_COLOR))) return DOE_MTL_UNSUPPORTED;
+    if (slice != NULL && *slice >= (volume(view) ?
+        doe_mtl_mip_extent(texture->desc.depth_or_layers, view->desc.base_mip) : 1)) return DOE_MTL_RANGE;
     if (view->desc.red != DOE_MTL_SWIZZLE_RED || view->desc.green != DOE_MTL_SWIZZLE_GREEN ||
         view->desc.blue != DOE_MTL_SWIZZLE_BLUE || view->desc.alpha != DOE_MTL_SWIZZLE_ALPHA)
         return DOE_MTL_UNSUPPORTED;
@@ -41,7 +47,7 @@ static doe_mtl_status attachment_check(doe_mtl_commands *commands,
     doe_mtl_texture_view *resolve = attachment->resolve_view;
     doe_mtl_status status;
     if (view == NULL) return resolve == NULL ? DOE_MTL_OK : DOE_MTL_INVALID_ARGUMENT;
-    status = view_check(commands, view, aspect, &pass->width, &pass->height);
+    status = view_check(commands, view, aspect, &attachment->depth_slice, &pass->width, &pass->height);
     if (status != DOE_MTL_OK) return status;
     if (pass->samples != 0 && pass->samples != view->texture->desc.sample_count) return DOE_MTL_INVALID_ARGUMENT;
     pass->samples = view->texture->desc.sample_count;
@@ -52,15 +58,18 @@ static doe_mtl_status attachment_check(doe_mtl_commands *commands,
           !isfinite(attachment->clear_color.blue) || !isfinite(attachment->clear_color.alpha))) ||
          (aspect == DOE_MTL_ASPECT_DEPTH && (!isfinite(attachment->clear_depth) || attachment->clear_depth < 0 || attachment->clear_depth > 1)) ||
          (aspect == DOE_MTL_ASPECT_STENCIL && attachment->clear_stencil > 255))) return DOE_MTL_RANGE;
-    if (attachment->load == DOE_MTL_LOAD && !doe_mtl_texture_aspect_initialized(commands, view, aspect))
-        return DOE_MTL_UNINITIALIZED;
+    /* One bit covers every slice of a 3D mip, so writing one slice cannot
+     * initialize it: the mip must already hold defined contents. */
+    if (volume(view) && attachment->load == DOE_MTL_LOAD_DISCARD) return DOE_MTL_UNSUPPORTED;
+    if ((attachment->load == DOE_MTL_LOAD || volume(view)) &&
+        !doe_mtl_texture_aspect_initialized(commands, view, aspect)) return DOE_MTL_UNINITIALIZED;
     if ((attachment->store >= DOE_MTL_RESOLVE) != (resolve != NULL)) return DOE_MTL_INVALID_ARGUMENT;
     if (attachment->store == DOE_MTL_STORE_RESOLVE && !commands->context->caps.store_and_resolve)
         return DOE_MTL_UNSUPPORTED;
     if (resolve != NULL) {
         if (pass->samples <= 1 || resolve->texture->desc.sample_count != 1 || resolve->desc.format != view->desc.format)
             return DOE_MTL_INVALID_ARGUMENT;
-        status = view_check(commands, resolve, aspect, &pass->width, &pass->height);
+        status = view_check(commands, resolve, aspect, NULL, &pass->width, &pass->height);
         if (status != DOE_MTL_OK) return status;
         if ((aspect == DOE_MTL_ASPECT_COLOR && attachment->resolve_filter != 0) ||
             (aspect == DOE_MTL_ASPECT_DEPTH && attachment->resolve_filter > 2) ||
@@ -77,6 +86,7 @@ static doe_mtl_status attachment_check(doe_mtl_commands *commands,
     native->color = attachment->clear_color;
     native->depth = attachment->clear_depth;
     native->stencil = attachment->clear_stencil;
+    native->depth_plane = attachment->depth_slice;
     return DOE_MTL_OK;
 }
 static doe_mtl_status alias_check(const doe_mtl_commands *commands, const doe_mtl_render_pass_desc *pass,
@@ -105,7 +115,9 @@ static doe_mtl_status alias_check(const doe_mtl_commands *commands, const doe_mt
         for (j = 0; j < 10; ++j)
             if (same_subresource(source[i], resolve[j])) return DOE_MTL_INVALID_ARGUMENT;
         for (j = 0; j < i; ++j) {
-            if (same_subresource(source[i], source[j]) && !(i == 9 && j == 8 && combined(source[i])))
+            /* Different slices of one 3D mip are different targets. */
+            if (same_subresource(source[i], source[j]) && !(i == 9 && j == 8 && combined(source[i])) &&
+                (i >= 8 || pass->colors[i].depth_slice == pass->colors[j].depth_slice))
                 return DOE_MTL_INVALID_ARGUMENT;
             if (same_subresource(resolve[i], resolve[j]) && !(i == 9 && j == 8 && combined(resolve[i])))
                 return DOE_MTL_INVALID_ARGUMENT;
@@ -166,9 +178,26 @@ doe_mtl_status doe_mtl_render_pass_retain(doe_mtl_commands *commands, const doe_
 static void attachment_publish(doe_mtl_commands *commands,
     const doe_mtl_render_attachment *attachment, uint8_t aspect) {
     const bool initialized = attachment->load != DOE_MTL_LOAD_DISCARD;
-    const bool stored = attachment->store == DOE_MTL_STORE || attachment->store == DOE_MTL_STORE_RESOLVE;
+    /* doe_mtl_render_discarded_slices zeroes a slice instead of losing its mip. */
+    const bool stored = attachment->store == DOE_MTL_STORE || attachment->store == DOE_MTL_STORE_RESOLVE ||
+        (attachment->view != NULL && volume(attachment->view));
     doe_mtl_texture_aspect_publish(commands, attachment->view, aspect, initialized && stored);
     doe_mtl_texture_aspect_publish(commands, attachment->resolve_view, aspect, initialized);
+}
+bool doe_mtl_render_discarded_slices(const doe_mtl_render_pass_desc *pass,
+    const doe_mtl_native_render_pass *rendered, doe_mtl_native_render_pass *zero) {
+    bool any = false;
+    uint32_t i;
+    *zero = (doe_mtl_native_render_pass){.color_count = rendered->color_count,
+        .width = rendered->width, .height = rendered->height, .samples = rendered->samples};
+    for (i = 0; i < pass->color_count; ++i) {
+        if (pass->colors[i].view == NULL || !volume(pass->colors[i].view) ||
+            pass->colors[i].store != DOE_MTL_STORE_DISCARD) continue;
+        zero->colors[i] = (doe_mtl_native_render_attachment){.texture = rendered->colors[i].texture,
+            .depth_plane = rendered->colors[i].depth_plane, .load = DOE_MTL_CLEAR, .store = DOE_MTL_STORE};
+        any = true;
+    }
+    return any;
 }
 void doe_mtl_render_pass_publish(doe_mtl_commands *commands, const doe_mtl_render_pass_desc *pass) {
     uint32_t i;

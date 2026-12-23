@@ -66,7 +66,7 @@ subtree. Retirement changes storage and navigation, never historical verdicts.
 
 Raw run output over 100 KB under `bench/out/` that no code, configuration, test or
 report names by path was retired on 2026-12-23: 415 files, 616 MB. They remain in
-[the preceding source tree](https://github.com/clocksmith/fawn/tree/9d1cdc13a/bench/out).
+[the preceding source tree](https://github.com/clocksmith/fawn/tree/3d0479d23/bench/out).
 Kept summaries still name 173 of them; restore one with
 `git checkout 9d1cdc13a -- <path>`. No verdict or claim changed.
 
@@ -78,7 +78,7 @@ Do not force-add a run directory or duplicate source/package downloads.
 
 The retired tracked `.cache/fawn-m3-current` and `.cache/fawn-m3-proc-fix`
 libraries remain retrievable from the
-[retained source revision](https://github.com/clocksmith/fawn/tree/bd4aaf55944df1085227b78b8c67b3f228266281/.cache).
+[retained source revision](https://github.com/clocksmith/fawn/tree/f8bac849db7c68295cc3ef58240bf0e6204bed5c/.cache).
 The rejected browser comparison in
 `browser/chromium/artifacts/20261016-m3-current/` keeps its original library
 paths, hashes, lookup observations and rejection verdict. Those records are

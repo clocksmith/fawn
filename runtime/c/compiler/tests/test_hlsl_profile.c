@@ -164,7 +164,40 @@ int main(void)
     run("struct R{first:u32,rest:array<u32,2>} @group(0)@binding(0)var<storage,read_write>r:R;"
         "@compute @workgroup_size(1)fn main(){var c=r;let p=&c;(*p).first=(*p).rest[1];r=c;}",
         "main",600u,DOE_COMPILER_STAGE_COMPUTE);
+    /* FXC X3500 rejects a store to a function variable's array or vector element
+     * at a computed index. Literal indices, reads and storage stores remain
+     * certified, so the SDK control compiles those with FXC. */
+    static const char *const computed_stores[] = {
+        "var a=array<u32,3>();a[i]=7u;b[0]=a[1];",
+        "var a=array<array<vec2u,2>,3>();a[1][i]=vec2u(7u);b[0]=a[1][1].x;",
+        "var s=S();s.x[i]=vec3u(7u);b[0]=s.x[1].y;",
+        "var s=array<S,2>();s[i].y=7u;b[0]=s[1].y;",
+        "var s=S();fill(&s.x[i]);b[0]=s.x[1].y;",
+        "var s=S();fill(&s.x[1]);b[0]=s.x[1].y;", /* The callee takes the index as a parameter. */
+        "var s=S();part(&s,i);b[0]=s.x[1].y;",
+        "var v=vec4u();v[i]=7u;b[0]=v.y;"};
+    static const char *const certified_accesses[] = {
+        "var s=S();s.x[1]=vec3u(i);s.x[2].y=i;b[0]=s.x[1].y+s.x[2].y;",
+        "var v=vec4u();v[1]=i;b[0]=v.y;",
+        "var s=S();s.x[1]=vec3u(i);b[0]=s.x[i].y;",
+        "b[i]=7u;"};
+    static const char access_types[] = "struct S{y:u32,x:array<vec3u,3>}"
+        "@group(0)@binding(0)var<storage,read_write>b:array<u32>;"
+        "fn fill(p:ptr<function,vec3u>){*p=vec3u(7u);}"
+        "fn part(p:ptr<function,S>,i:u32){(*p).x[i]=vec3u(7u);}"
+        "@compute @workgroup_size(1)fn main(){let i=b[1];";
+    char source[1024];
+    for (size_t i=0u;i<sizeof(computed_stores)/sizeof(*computed_stores);++i) {
+        const int length = snprintf(source,sizeof(source),"%s%s}",access_types,computed_stores[i]);
+        assert(length > 0 && (size_t)length < sizeof(source));
+        run(source,"main",600u,DOE_COMPILER_STAGE_COMPUTE);
+    }
+    for (size_t i=0u;i<sizeof(certified_accesses)/sizeof(*certified_accesses);++i) {
+        const int length = snprintf(source,sizeof(source),"%s%s}",access_types,certified_accesses[i]);
+        assert(length > 0 && (size_t)length < sizeof(source));
+        run(source,"main",501u,DOE_COMPILER_STAGE_COMPUTE);
+    }
     run("@vertex fn main()->@builtin(position)vec4f{return vec4f(0,0,0,1);}","main",600u,DOE_COMPILER_STAGE_VERTEX);
-    puts("PASS explicit HLSL profile ABI19: closed typed subset, FXC negative-zero and aggregate-load exclusions, emitted unused half helpers, pruned functions, legacy bytes/workspace, measure/fill and failure publication");
+    puts("PASS explicit HLSL profile ABI19: closed typed subset, FXC negative-zero, aggregate-load and computed-index store exclusions, emitted unused half helpers, pruned functions, legacy bytes/workspace, measure/fill and failure publication");
     return 0;
 }

@@ -95,7 +95,6 @@ static void return_rows(doe_dx_context *context,doe_dx_native_render_draw *rows)
  * one binding_set index, and so one descriptor range. Immediates stay per draw. */
 typedef struct render_set {
     const doe_dx_render_draw *first; /* Its pipeline and stage arrays are the key. */
-    doe_dx_native_texture *attachment_depth;
     size_t index;
     doe_dx_native_resources stages[DOE_DX_RENDER_STAGES];
 } render_set;
@@ -177,8 +176,8 @@ static void free_sets(render_sets *sets)
  * check their immediates. Resource checks read only the shared arrays and the
  * pass, which are the same for every draw with the key. */
 static doe_dx_status prepare_set(doe_dx_commands *commands,render_sets *sets,const doe_dx_render_draw *draw,
-    doe_dx_texture *depth,bool depth_read_only,bool stencil_read_only,const doe_dx_render_color *colors,uint32_t color_count,
-    render_set **out,doe_dx_reservation *needed,doe_dx_error *error)
+    doe_dx_texture *depth,const doe_dx_texture_view_desc *depth_view,bool depth_read_only,bool stencil_read_only,
+    const doe_dx_render_color *colors,uint32_t color_count,render_set **out,doe_dx_reservation *needed,doe_dx_error *error)
 {
     doe_dx_pipeline *pipeline=draw->pipeline;
     for (size_t stage=0;stage<DOE_DX_RENDER_STAGES;++stage) {
@@ -198,17 +197,20 @@ static doe_dx_status prepare_set(doe_dx_commands *commands,render_sets *sets,con
         if (status!=DOE_DX_OK) break;
         for (size_t i=0;status==DOE_DX_OK && i<draw->stages[stage].resources.texture_count;++i) {
             doe_dx_texture *bound=draw->stages[stage].resources.textures[i];
-            if (bound==depth) {
+            const doe_dx_texture_view_desc *view=&set->stages[stage].texture_views[i];
+            /* WebGPU usage scopes are per subresource: other mips and layers of
+             * an attachment's texture may be bound, and so may the attached
+             * depth/stencil planes the pass only reads. */
+            if (bound==depth && doe_dx_texture_spans_overlap(view,depth_view)) {
                 const doe_dx_binding_plan *plan=&pipeline->render->stages[stage];
-                const doe_dx_texture_view_desc *view=&set->stages[stage].texture_views[i];
                 bool read_only=view->aspect==2 ? stencil_read_only : depth_read_only;
                 if (!read_only || plan->textures[i].access!=DOE_DX_READ_ONLY || plan->texture_contracts[i].storage)
                     status=doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.depth_write_alias",error);
-                else set->attachment_depth=depth->native;
             }
             for (uint32_t slot=0;status==DOE_DX_OK && slot<color_count;++slot)
-                if (bound==colors[slot].texture || bound==colors[slot].resolve)
-                    status=doe_dx_fail(DOE_DX_UNSUPPORTED,0,"render.attachment_alias",error);
+                if ((bound==colors[slot].texture && doe_dx_texture_spans_overlap(view,&colors[slot].view)) ||
+                    (bound==colors[slot].resolve && doe_dx_texture_spans_overlap(view,&colors[slot].resolve_view)))
+                    status=doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.attachment_alias",error);
         }
         if (status==DOE_DX_OK && (!add(&needed->buffers,extra.buffers) || !add(&needed->textures,extra.textures)))
             status=doe_dx_fail(DOE_DX_RANGE,0,"render.reservation.range",error);
@@ -274,7 +276,7 @@ static doe_dx_status prepare_draw(doe_dx_commands *commands,render_sets *sets,co
         s[1]>height || s[3]>height-s[1])
         return doe_dx_fail(DOE_DX_RANGE,0,"render.scissor",error);
     render_set *set=NULL;
-    doe_dx_status status=prepare_set(commands,sets,draw,depth,depth_read_only,stencil_read_only,colors,color_count,
+    doe_dx_status status=prepare_set(commands,sets,draw,depth,depth_view,depth_read_only,stencil_read_only,colors,color_count,
         &set,needed,error);
     if (status!=DOE_DX_OK) return status;
     for (size_t stage=0;stage<DOE_DX_RENDER_STAGES;++stage) {
@@ -282,7 +284,6 @@ static doe_dx_status prepare_draw(doe_dx_commands *commands,render_sets *sets,co
         memcpy(out->immediate_words[stage],draw->stages[stage].immediate_words,sizeof(out->immediate_words[stage]));
     }
     out->binding_set=set->index;
-    out->attachment_depth=set->attachment_depth;
     status=doe_dx_prepare_render_vertices(commands,pipeline,draw,out,needed,error);
     if (status!=DOE_DX_OK) return status;
     status=prepare_indirect(commands,draw,out,needed,error);
@@ -308,9 +309,8 @@ static doe_dx_status prepare_targets(doe_dx_commands *commands,const doe_dx_rend
     doe_dx_texture *seen[DOE_DX_MAX_COLOR_TARGETS*2+1];
     doe_dx_texture_view_desc seen_views[DOE_DX_MAX_COLOR_TARGETS*2+1]={0};
     uint32_t seen_slices[DOE_DX_MAX_COLOR_TARGETS*2+1]={0};
-    bool seen_colors[DOE_DX_MAX_COLOR_TARGETS*2+1]={0};
     size_t seen_count=0;
-    if (pass->depth) seen[seen_count++]=pass->depth;
+    if (pass->depth) { seen_views[0]=pass->depth_view; seen[seen_count++]=pass->depth; }
     for (uint32_t i=0;i<count;++i) {
         const doe_dx_render_color *color=&colors[i];
         if (!color->texture) {
@@ -335,12 +335,11 @@ static doe_dx_status prepare_targets(doe_dx_commands *commands,const doe_dx_rend
         for (size_t j=0;j<2;++j) if (resources[j]) {
             const doe_dx_texture_view_desc *view=j ? &color->resolve_view : &color->view;
             for (size_t prior=0;prior<seen_count;++prior) if (seen[prior]==resources[j]) {
-                bool disjoint=seen_views[prior].base_mip!=view->base_mip || seen_views[prior].base_layer!=view->base_layer ||
+                bool disjoint=!doe_dx_texture_spans_overlap(&seen_views[prior],view) ||
                     (view->dimension==6 && seen_slices[prior]!=color->depth_slice);
-                if (j || !seen_colors[prior] || !disjoint)
-                    return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.attachment_alias",error);
+                if (!disjoint) return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.attachment_alias",error);
             }
-            seen_views[seen_count]=*view; seen_slices[seen_count]=color->depth_slice; seen_colors[seen_count]=j==0;
+            seen_views[seen_count]=*view; seen_slices[seen_count]=color->depth_slice;
             seen[seen_count++]=resources[j];
             if (!doe_dx_find_texture(commands,resources[j])) ++needed->textures;
         }

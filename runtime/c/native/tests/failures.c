@@ -27,14 +27,14 @@ doe_vk_status __wrap_doe_vk_pipeline_create_blob(doe_vk_context *context,const u
     return __real_doe_vk_pipeline_create_blob(context,words,count,entry,bindings,binding_count,
         subgroup,immediate_bytes,blob,out,error);
 }
-doe_vk_status __real_doe_vk_render_pipeline_create_blob(doe_vk_context *,
-    const doe_vk_render_pipeline_desc *, struct doe_vk_pipeline_blob *, doe_vk_pipeline **, doe_vk_error *);
-doe_vk_status __wrap_doe_vk_render_pipeline_create_blob(doe_vk_context *context,
-    const doe_vk_render_pipeline_desc *descriptor, struct doe_vk_pipeline_blob *blob, doe_vk_pipeline **out,
-    doe_vk_error *error)
+doe_vk_status __real_doe_vk_render_pipeline_create_with_vertex_source(doe_vk_context *,
+    const doe_vk_render_pipeline_desc *, bool, struct doe_vk_pipeline_blob *, doe_vk_pipeline **, doe_vk_error *);
+doe_vk_status __wrap_doe_vk_render_pipeline_create_with_vertex_source(doe_vk_context *context,
+    const doe_vk_render_pipeline_desc *descriptor, bool wgsl_vertex, struct doe_vk_pipeline_blob *blob,
+    doe_vk_pipeline **out, doe_vk_error *error)
 {
     if (injected_pipeline_status != DOE_VK_OK) return injected_pipeline_status;
-    return __real_doe_vk_render_pipeline_create_blob(context,descriptor,blob,out,error);
+    return __real_doe_vk_render_pipeline_create_with_vertex_source(context,descriptor,wgsl_vertex,blob,out,error);
 }
 static bool fail_normalizer;
 doe_vk_status __real_doe_vk_timestamp_normalizer_create(doe_vk_context *,

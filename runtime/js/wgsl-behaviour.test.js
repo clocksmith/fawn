@@ -1,16 +1,16 @@
 // Runs compiled shaders on a device and compares every word they write.
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
+import { skipReason } from './tests/frontend-fixture.js';
 import { BEHAVIOURS, DATA, FILL } from './tests/wgsl-behaviour.js';
 import { openDevice, runCompute } from './tests/wgsl-device.js';
 import { wholeObjectCases } from './tests/wgsl-whole-objects.js';
 
-const NO_LIBRARY = 'no native library for this machine';
 const INPUT_BINDING = /\bdata\b/;
 
 const device = await openDevice();
 after(() => device?.destroy());
-const skip = device ? false : NO_LIBRARY;
+const skip = skipReason();
 
 for (const { name, code, expected } of BEHAVIOURS) {
   test(name, { skip }, async () => {

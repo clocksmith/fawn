@@ -1,0 +1,15 @@
+c: Apple M3; libwebgpu_doe_c.dylib, sha256 2189052b5511, source commit 25c0c4ed4288a1f06729234f4c55e6498eecf23d
+js: Apple M3; doe-js-metal-node-b27f122edb3c32a4.node, sha256 e0c250721da8, source commit 2d440cd4acdee31d561700aca402a9af44928679
+node, 7 processes of each, 5 rounds in each; load 8.3 before, 15.9 after
+Microseconds per operation: median of the processes (fastest-slowest). "calls" is time inside WebGPU calls; "total" is until the result was ready.
+
+work              one operation              C calls              JS calls             JS/C  C total              JS total             JS/C
+small dispatches  submit of one dispatch     57.4 (42.8-160.7)    34.5 (21.1-80.3)     0.60  60.1 (44.4-167.9)    36.0 (22.2-80.7)     0.60
+many dispatches   dispatch in one pass       2.75 (2.03-3.64)     1.10 (0.70-1.77)     0.40  4.15 (3.32-13.3)     3.07 (1.86-6.23)     0.74
+small uploads     writeBuffer of 4 KiB       0.90 (0.71-1.43)     0.72 (0.43-2.01)     0.80  0.93 (0.73-1.45)     0.75 (0.45-2.07)     0.80
+large upload      writeBuffer of 16 MiB      1038 (623.7-2436)    982.8 (549.3-1680)   0.95  1073 (643.6-2482)    1180 (685.2-1724)    1.10
+mapped write      map, fill and copy 1 MiB   492.2 (322.3-770.7)  263.0 (136.9-549.5)  0.53  759.7 (445.9-1716)   978.3 (474.5-1666)   1.29
+small readback    copy, map and read 4 KiB   26.1 (20.6-43.8)     51.3 (25.2-100.0)    1.97  27.1 (21.4-45.4)     301.3 (215.7-616.1)  11.1
+large readback    copy, map and read 16 MiB  2483 (1343-9722)     2477 (1264-3339)     1.00  2492 (1347-9736)     3667 (2308-7840)     1.47
+pipelines         new shader and pipeline    17369 (15770-36389)  18352 (15088-28718)  1.06  17409 (15809-36513)  18379 (15336-28805)  1.06
+many draws        draw in one pass           0.83 (0.75-1.85)     0.44 (0.36-0.55)     0.53  1.16 (0.92-4.00)     0.62 (0.50-0.95)     0.53

@@ -1,0 +1,140 @@
+c: Apple M3; libwebgpu_doe_c.dylib, sha256 de684e079855, source commit 9062375bde28d881eefe803c56644fb8bcfd5f20
+js: Apple M3; doe-js-metal-node-b64aded193c8ae86.node, sha256 19209aef6567, source commit 46bfc91b7eab0d6e36236c17325b91fe70a83ac9
+
+## Pass on both: 85
+3d-color-attachment              c pass  js pass
+adapter-pci-identity             c pass  js pass
+auto-layout-exclusivity          c pass  js pass
+bind-group-entry-rules           c pass  js pass
+binding-number-limit             c pass  js pass
+binding-resource-shorthand       c pass  js pass
+bundle-state                     c pass  js pass
+color-bytes-per-sample           c pass  js pass
+command-recording                c pass  js pass
+compute-copy-readback-coherence  c pass  js pass
+compute-overrides-bun            c pass  js pass
+compute-program                  c pass  js pass
+creation-errors-bun              c pass  js pass
+creation-errors                  c pass  js pass
+debug-groups                     c pass  js pass
+destroyed-buffer-bind-group      c pass  js pass
+destroyed-texture                c pass  js pass
+device-collect                   c pass  js pass
+device-lost                      c pass  js pass
+dispatch-finish-validation       c pass  js pass
+doe-proof-cli-clean-install      c pass  js pass
+draw-bind-groups                 c pass  js pass
+dynamic-offsets                  c pass  js pass
+encoder-open-state               c pass  js pass
+encoder-validation               c pass  js pass
+error-routing                    c pass  js pass
+explicit-layout-overdispatch     c pass  js pass
+external-texture-view            c pass  js pass
+fallback-adapter                 c pass  js pass
+feature-dependencies             c pass  js pass
+first-kernel-bun                 c pass  js pass
+first-kernel                     c pass  js pass
+governed-first-kernel            c pass  js pass
+gpu-namespace                    c pass  js pass
+high-binding-numbers             c pass  js pass
+high-compute-bindings            c pass  js pass
+indirect-dispatch-limits         c pass  js pass
+indirect-draw-limits             c pass  js pass
+indirect-texture-bindings        c pass  js pass
+labeled-compute-pass             c pass  js pass
+live-simulation                  c pass  js pass
+long-submitted-work              c pass  js pass
+metal-buffer-limits              c pass  js pass
+multi-target-bundle              c pass  js pass
+multidispatch-submit-coherence   c pass  js pass
+multipass-compute-chain          c pass  js pass
+native-texture-commands          c pass  js pass
+nested-blocks                    c pass  js pass
+null-bind-group-layouts          c pass  js pass
+occlusion-query                  c pass  js pass
+one-shot-resources               c pass  js pass
+overdispatch-robust-storage      c pass  js pass
+pipeline-layout-bindings         c pass  js pass
+program-bundle-errors            c pass  js pass
+queue-write-work-done            c pass  js pass
+render-bind-groups               c pass  js pass
+render-pass-admission            c pass  js pass
+render-pass-descriptor           c pass  js pass
+render-pipeline-entry-points     c pass  js pass
+render-raster-state              c pass  js pass
+render-state-values              c pass  js pass
+set-immediates                   c pass  js pass
+setup-globals                    c pass  js pass
+shader-preflight                 c pass  js pass
+srgb-view-formats                c pass  js pass
+stage-storage-limits             c pass  js pass
+stencil-binding                  c pass  js pass
+storage-texture-visibility       c pass  js pass
+strip-index-format               c pass  js pass
+texture-copy-aspects             c pass  js pass
+texture-copy-same-texture        c pass  js pass
+texture-copy-then-compute        c pass  js pass
+texture-view-defaults            c pass  js pass
+texture-view-swizzle             c pass  js pass
+texture-write-layout             c pass  js pass
+timestamp-normalization          c pass  js pass
+timestamp-query                  c pass  js pass
+uncaptured-console               c pass  js pass
+unobserved-errors                c pass  js pass
+usage-scope                      c pass  js pass
+webgpu-globals                   c pass  js pass
+webgpu-runtime-bun               c pass  js pass
+wgsl-language-features           c pass  js pass
+wrapper-internals                c pass  js pass
+zero-size-buffers                c pass  js pass
+
+## JavaScript only: 1
+shader-semantics  c fail  js pass
+    c: FAIL: an override-expression initializes a private variable / batched: AssertionError [ERR_ASSERTION]: an override-expression initializes a private v…
+    c known: the C compiler rejects `override N: u32 = 6u; var<private> value: u32 = N;`, which WGSL allows
+
+## Not applicable on this machine: 3
+adapter-release            c skip  js skip
+    c: adapter release: skipped (needs /proc/self/fd)
+    js: adapter release: skipped (needs /proc/self/fd)
+native-resource-retention  c skip  js skip
+    c: native resource retention: skipped Linux DRM checkpoints on this platform
+    js: native resource retention: skipped Linux DRM checkpoints on this platform
+texture-destroy-memory     c skip  js skip
+    c: texture destroy memory: skipped (needs /proc/self/status)
+    js: texture destroy memory: skipped (needs /proc/self/status)
+
+## About the C runtime itself (runs the C command-line programs): 2
+c-modules              c fail
+    c: error: Could not locate doe-c-runtime. Build it (make -C runtime/c/runtime-cli bench-bin), set DOE_BIN, or pass { binPath }.
+runtime-cli-selection  c skip
+    c: runtime CLI selection: skipped (Could not locate doe-c-runtime)
+
+## About the C runtime itself (installs the C platform package): 4
+c-package-install                 c skip
+    c: C package install: skipped (set DOE_C_STAGE to a runtime/c package stage)
+native-clean-install-reliability  c skip
+    c: native clean install reliability: skipped (DOE_WEBGPU_LIB overrides installed package resolution)
+native-clean-install              c skip
+    c: native clean install: skipped (DOE_WEBGPU_LIB overrides installed package resolution)
+native-installed-resolution       c skip
+    c: installed native resolution: skipped (DOE_WEBGPU_LIB overrides installed package resolution)
+
+## About the C runtime itself (calls the C runtime's Node addon directly): 10
+device-descriptor-parity       c pass
+native-buffer-map              c pass
+native-command-ownership       c pass
+native-concurrent-devices-bun  c skip
+    c: skip: concurrent device regression requires Linux Vulkan
+native-concurrent-devices      c skip
+    c: skip: concurrent device regression requires Linux Vulkan
+native-direct-setters          c pass
+native-handle-types            c pass
+native-map-access              c pass
+native-reflection              c pass
+native-render-ownership        c pass
+
+## About the C runtime itself (selects between the C provider's two Bun bindings): 1
+provider-selection-bun  c pass
+
+89 tests of WebGPU behaviour: C passes 85, JavaScript passes 86. 17 more test the C runtime itself.

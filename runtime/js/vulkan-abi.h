@@ -1,103 +1,86 @@
-#pragma once
-#include <vulkan/vulkan.h>
-
+/* Thin Vulkan 1.3 transport for the JavaScript driver. Each function forwards to one Vulkan call, or replays one
+ * command per record. All decisions are made in JavaScript.
+ *
+ * Objects live in a table. JavaScript picks a slot number for each new object and passes slot numbers as handles.
+ * Slot 0 is VK_NULL_HANDLE. Words are uint32_t; 64-bit values take two, low word first; floats keep their bits.
+ * Functions return a VkResult, 0 for success. doe_js_vk_error names the call that failed last.
+ *
+ * One thread uses a transport, except doe_js_vk_wait, which another thread may call between doe_js_vk_device and
+ * doe_js_vk_close. A device has one queue and one timeline semaphore that counts its submissions. */
+#ifndef DOE_JS_VULKAN_ABI_H
+#define DOE_JS_VULKAN_ABI_H
+#include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
-VkResult doe_vk_instance(VkInstance *out);
-void doe_vk_destroy_instance(VkInstance instance);
-VkResult doe_vk_physical_devices(VkInstance instance, uint32_t *count, VkPhysicalDevice *out);
-void doe_vk_properties(VkPhysicalDevice gpu, uint32_t *values, char *name);
-void doe_vk_queue_families(VkPhysicalDevice gpu, uint32_t *count, VkQueueFamilyProperties *out);
-uint32_t doe_vk_queue_family_stride(void);
-uint32_t doe_vk_queue_family_flags(const VkQueueFamilyProperties *families, uint32_t index);
-uint32_t doe_vk_memory_types(VkPhysicalDevice gpu, uint32_t *flags);
-VkResult doe_vk_device(VkPhysicalDevice gpu, uint32_t family, VkDevice *out);
-VkResult doe_vk_device_robust(VkPhysicalDevice gpu, uint32_t family, VkDevice *out);
-void doe_vk_destroy_device(VkDevice device);
-void doe_vk_queue(VkDevice device, uint32_t family, VkQueue *out);
-VkResult doe_vk_buffer(VkDevice device, VkDeviceSize size, uint32_t usage, VkBuffer *out);
-void doe_vk_destroy_buffer(VkDevice device, VkBuffer buffer);
-void doe_vk_requirements(VkDevice device, VkBuffer buffer, VkDeviceSize *size, uint32_t *bits);
-VkResult doe_vk_allocate(VkDevice device, VkDeviceSize size, uint32_t type, VkDeviceMemory *out);
-void doe_vk_free(VkDevice device, VkDeviceMemory memory);
-VkResult doe_vk_bind(VkDevice device, VkBuffer buffer, VkDeviceMemory memory);
-VkResult doe_vk_map(VkDevice device, VkDeviceMemory memory, VkDeviceSize size, void **out);
-void doe_vk_unmap(VkDevice device, VkDeviceMemory memory);
-VkResult doe_vk_pool(VkDevice device, uint32_t family, VkCommandPool *out);
-void doe_vk_destroy_pool(VkDevice device, VkCommandPool pool);
-VkResult doe_vk_command(VkDevice device, VkCommandPool pool, VkCommandBuffer *out);
-void doe_vk_free_command(VkDevice device, VkCommandPool pool, VkCommandBuffer command);
-VkResult doe_vk_begin(VkCommandBuffer command);
-void doe_vk_copy(VkCommandBuffer command, VkBuffer src, VkBuffer dst,
-                 VkDeviceSize src_offset, VkDeviceSize dst_offset, VkDeviceSize size);
-void doe_vk_barrier(VkCommandBuffer command, uint32_t src_stage, uint32_t dst_stage,
-                    uint32_t src_access, uint32_t dst_access);
-VkResult doe_vk_end(VkCommandBuffer command);
-VkResult doe_vk_fence(VkDevice device, VkFence *out);
-void doe_vk_destroy_fence(VkDevice device, VkFence fence);
-VkResult doe_vk_submit(VkQueue queue, VkCommandBuffer command, VkFence fence);
-VkResult doe_vk_status(VkDevice device, VkFence fence);
-VkResult doe_vk_shader(VkDevice device, const uint32_t *words, size_t bytes, VkShaderModule *out);
-void doe_vk_destroy_shader(VkDevice device, VkShaderModule shader);
-VkResult doe_vk_set_layout(VkDevice device, const uint32_t *entries, uint32_t count, VkDescriptorSetLayout *out);
-void doe_vk_destroy_set_layout(VkDevice device, VkDescriptorSetLayout layout);
-VkResult doe_vk_pipeline_layout(VkDevice device, const VkDescriptorSetLayout *sets,
-                                uint32_t count, VkPipelineLayout *out);
-void doe_vk_destroy_pipeline_layout(VkDevice device, VkPipelineLayout layout);
-VkResult doe_vk_compute_pipeline(VkDevice device, VkShaderModule shader, const char *entry,
-                                 VkPipelineLayout layout, VkPipeline *out);
-void doe_vk_destroy_pipeline(VkDevice device, VkPipeline pipeline);
-VkResult doe_vk_descriptor_pool(VkDevice device, uint32_t sets, const uint32_t *sizes, uint32_t count,
-                                VkDescriptorPool *out);
-void doe_vk_destroy_descriptor_pool(VkDevice device, VkDescriptorPool pool);
-VkResult doe_vk_sets(VkDevice device, VkDescriptorPool pool, const VkDescriptorSetLayout *layouts,
-                     uint32_t count, VkDescriptorSet *sets);
-void doe_vk_write_buffer(VkDevice device, VkDescriptorSet set, uint32_t binding, uint32_t type,
-                         VkBuffer buffer, VkDeviceSize offset, VkDeviceSize size);
-void doe_vk_write_image(VkDevice device, VkDescriptorSet set, uint32_t binding, uint32_t type,
-                        VkImageView view, VkSampler sampler);
-void doe_vk_bind_pipeline(VkCommandBuffer cmd, uint32_t point, VkPipeline pipeline);
-void doe_vk_bind_sets(VkCommandBuffer cmd, uint32_t point, VkPipelineLayout layout, uint32_t first,
-                      const VkDescriptorSet *sets, uint32_t count, const uint32_t *offsets, uint32_t offsetCount);
-void doe_vk_dispatch(VkCommandBuffer cmd, uint32_t x, uint32_t y, uint32_t z);
-uint32_t doe_vk_features(VkPhysicalDevice gpu);
-uint32_t doe_vk_format_features(VkPhysicalDevice gpu, uint32_t format);
-VkResult doe_vk_texture_image(VkDevice device, const uint32_t *desc, VkImage *out);
-VkResult doe_vk_image_supported(VkPhysicalDevice gpu, const uint32_t *desc);
-void doe_vk_destroy_image(VkDevice device, VkImage image);
-void doe_vk_image_requirements(VkDevice device, VkImage image, uint64_t *size, uint32_t *bits);
-VkResult doe_vk_bind_image(VkDevice device, VkImage image, VkDeviceMemory memory);
-VkResult doe_vk_texture_view(VkDevice device, VkImage image, const uint32_t *desc, VkImageView *out);
-void doe_vk_destroy_view(VkDevice device, VkImageView view);
-VkResult doe_vk_texture_sampler(VkDevice device, const uint32_t *desc, const float *lod, VkSampler *out);
-void doe_vk_destroy_sampler(VkDevice device, VkSampler sampler);
-void doe_vk_subresource_barrier(VkCommandBuffer command, VkImage image, const uint32_t *desc);
-void doe_vk_clear_image(VkCommandBuffer command, VkImage image, const uint32_t *range);
-void doe_vk_copy_buffer_image(VkCommandBuffer command, VkBuffer buffer, VkImage image,
-                              uint32_t upload, const uint32_t *desc);
-VkResult doe_vk_graphics_pass(VkDevice device, const uint32_t *attachments, uint32_t count,
-                              const uint32_t *refs, uint32_t colors, VkRenderPass *out);
-void doe_vk_destroy_render_pass(VkDevice device, VkRenderPass pass);
-VkResult doe_vk_framebuffer_views(VkDevice device, VkRenderPass pass, const VkImageView *views, uint32_t count,
-                                  uint32_t width, uint32_t height, VkFramebuffer *out);
-void doe_vk_destroy_framebuffer(VkDevice device, VkFramebuffer framebuffer);
-void doe_vk_begin_pass(VkCommandBuffer command, VkRenderPass pass, VkFramebuffer framebuffer,
-                       uint32_t width, uint32_t height, const uint32_t *clears, uint32_t count);
-void doe_vk_end_render(VkCommandBuffer command);
-VkResult doe_vk_graphics_pipeline(VkDevice device, const VkShaderModule *modules, const char *names,
-                                  VkPipelineLayout layout, VkRenderPass pass,
-                                  const uint32_t *state, uint32_t length, VkPipeline *out);
-void doe_vk_vertex_buffer(VkCommandBuffer command, uint32_t slot, VkBuffer buffer, VkDeviceSize offset);
-void doe_vk_index_buffer(VkCommandBuffer command, VkBuffer buffer, VkDeviceSize offset, uint32_t type);
-void doe_vk_draw(VkCommandBuffer command, uint32_t vertices, uint32_t instances, uint32_t first, uint32_t base);
-void doe_vk_draw_indexed(VkCommandBuffer command, uint32_t indices, uint32_t instances, uint32_t first,
-                         int32_t vertex, uint32_t base);
-void doe_vk_draw_indirect(VkCommandBuffer command, VkBuffer buffer, VkDeviceSize offset, uint32_t indexed);
-void doe_vk_viewport(VkCommandBuffer command, const float *v);
-void doe_vk_scissor(VkCommandBuffer command, const uint32_t *r);
-void doe_vk_blend_constants(VkCommandBuffer command, const float *c);
-void doe_vk_stencil_reference(VkCommandBuffer command, uint32_t reference);
+
+typedef struct DoeVulkan DoeVulkan;
+
+/* Object kinds and their words for doe_js_vk_create. */
+enum {
+    DOE_VK_NONE,
+    DOE_VK_PIPELINE, /* made by the pipeline functions only */
+    DOE_VK_SHADER, /* made by doe_js_vk_shader only */
+    DOE_VK_PIPELINE_LAYOUT, /* set count, push constant bytes, push constant stages, set layouts */
+    DOE_VK_SET_LAYOUT, /* binding count, then binding, descriptor type, stages */
+    DOE_VK_DESCRIPTOR_POOL, /* largest set count, size count, then descriptor type, count */
+    DOE_VK_SET, /* made by doe_js_vk_allocate_sets, freed with its pool */
+    DOE_VK_VIEW, /* image, view type, format, aspects, base level, levels, base layer, layers, swizzle x4, usage */
+    DOE_VK_SAMPLER, /* mag, min, mip filter, address u, v, w, compare enable, compare op, anisotropy (float, 0 off), lod range x2 */
+    DOE_VK_QUERY_POOL, /* query type, count */
+    DOE_VK_BUFFER, /* size x2, usage */
+    DOE_VK_IMAGE, /* flags, type, format, width, height, depth, levels, layers, samples, usage, view format count, formats */
+    DOE_VK_MEMORY, /* size x2, memory type, map (0 no, 1 coherent, 2 not coherent), dedicated buffer, dedicated image */
+    DOE_VK_COMMAND_POOL, /* queue family */
+    DOE_VK_COMMAND_BUFFER, /* command pool; freed with it */
+    DOE_VK_KIND_COUNT
+};
+
+#define DOE_VK_ADAPTER_WORDS 192
+#define DOE_VK_ADAPTER_LIMITS 64
+#define DOE_VK_FEATURE_WORDS 2
+
+DoeVulkan *doe_js_vk_open(void); /* NULL when this machine has no usable Vulkan loader or instance */
+void doe_js_vk_close(DoeVulkan *vk); /* waits for the device, then destroys everything still in the table */
+const char *doe_js_vk_error(DoeVulkan *vk);
+
+/* Adapters. `words` and `limits` are described by vulkan-adapter.js, in the order adapter() in vulkan-abi.c writes. */
+uint32_t doe_js_vk_adapter_count(DoeVulkan *vk);
+int32_t doe_js_vk_adapter(DoeVulkan *vk, uint32_t index, uint32_t *words, double *limits, uint8_t *name, uint32_t name_bytes);
+int32_t doe_js_vk_format(DoeVulkan *vk, uint32_t index, uint32_t format, uint32_t *words); /* with optimal tiling: features, sample counts, 3D */
+int32_t doe_js_vk_device(DoeVulkan *vk, uint32_t index, uint32_t queue_family, const uint32_t *features);
+
+/* Objects. */
+int32_t doe_js_vk_reserve(DoeVulkan *vk, uint32_t slots);
+int32_t doe_js_vk_create(DoeVulkan *vk, uint32_t kind, uint32_t slot, const uint32_t *words, uint32_t count);
+void doe_js_vk_destroy(DoeVulkan *vk, const uint32_t *slots, uint32_t count);
+int32_t doe_js_vk_shader(DoeVulkan *vk, uint32_t slot, const uint32_t *spirv, uint32_t count);
+/* words: layout, shader, required subgroup size or 0. `names` is the zero-terminated entry point. */
+int32_t doe_js_vk_compute_pipeline(DoeVulkan *vk, uint32_t slot, const uint32_t *words, uint32_t count, const uint8_t *names, uint32_t name_bytes);
+/* words: see render_pipeline in vulkan-pipelines-abi.c. `names` holds both zero-terminated entry points. */
+int32_t doe_js_vk_render_pipeline(DoeVulkan *vk, uint32_t slot, const uint32_t *words, uint32_t count, const uint8_t *names, uint32_t name_bytes);
+int32_t doe_js_vk_allocate_sets(DoeVulkan *vk, uint32_t pool, uint32_t layout, const uint32_t *slots, uint32_t count);
+/* Records of eight words: set, binding, descriptor type, resource, offset x2, size x2. A view or sampler uses no range. */
+void doe_js_vk_write_sets(DoeVulkan *vk, const uint32_t *words, uint32_t count);
+
+/* Memory. requirements: size x2, alignment x2, memory type bits, 1 when a dedicated allocation is wanted. */
+void doe_js_vk_requirements(DoeVulkan *vk, uint32_t slot, uint32_t *words);
+int32_t doe_js_vk_bind(DoeVulkan *vk, uint32_t slot, uint32_t memory, double offset);
+/* These do nothing outside the mapped range. They flush and invalidate memory mapped as not coherent. */
+void doe_js_vk_write(DoeVulkan *vk, uint32_t memory, double offset, const uint8_t *bytes, uint32_t length);
+void doe_js_vk_read(DoeVulkan *vk, uint32_t memory, double offset, uint8_t *bytes, uint32_t length);
+void doe_js_vk_zero(DoeVulkan *vk, uint32_t memory, double offset, double length);
+
+/* Queue. submit begins `command_buffer`, replays the records of vulkan-stream-abi.c, ends it, and submits it so that
+ * the timeline reaches `value` when it completes. Nothing is submitted when a call before that fails. */
+int32_t doe_js_vk_submit(DoeVulkan *vk, uint32_t command_buffer, double value, const uint32_t *words, uint32_t count);
+/* The two halves of submit, for a command buffer that runs many times, also while an earlier run is pending. */
+int32_t doe_js_vk_record(DoeVulkan *vk, uint32_t command_buffer, const uint32_t *words, uint32_t count);
+int32_t doe_js_vk_submit_recorded(DoeVulkan *vk, uint32_t command_buffer, double value);
+double doe_js_vk_completed(DoeVulkan *vk); /* negative when the device is lost */
+int32_t doe_js_vk_wait(DoeVulkan *vk, double value, double timeout_ns); /* 2 (VK_TIMEOUT) when the value is not reached */
+
 #ifdef __cplusplus
 }
+#endif
 #endif

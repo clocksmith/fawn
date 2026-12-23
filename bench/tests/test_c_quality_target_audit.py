@@ -136,7 +136,7 @@ class CQualityTargetAuditTest(unittest.TestCase):
         self.assertEqual(audit.main([*args, "--require-achieved"]), 1)
 
     def test_retained_span_audit_matches_its_reviewed_source(self) -> None:
-        revision = "c6b05a0f328ebab29f23b1f7e4141d0875ca5df0"
+        revision = "34c62ea3a7e3d54282e87cccaaec370f3ff283e7"
         path = "docs/c-migration/test-span-audit.json"
         _, receipt_bytes = next(historical_files(REPO_ROOT, revision, [path]))
         receipt = json.loads(receipt_bytes)

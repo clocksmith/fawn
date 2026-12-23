@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "metal_graphics_internal.h"
+#include <stdio.h>
 #include <stdlib.h>
 
 static void release_graphics(void *userdata, void *handle)
@@ -134,6 +135,20 @@ static doe_mtl_stencil_face stencil(doe_vk_stencil_face face)
         face.depth_fail_operation, face.pass_operation};
 }
 
+/* Metal applies a sample mask only through a fragment function. A pipeline that
+ * has none gets this fixed one, which writes the mask and nothing else. */
+enum { COVERAGE_STAGE_CAPACITY = 192 };
+static const char coverage_entry[] = "doe_coverage";
+static doe_mtl_shader_stage coverage_stage(uint32_t sample_mask, char text[COVERAGE_STAGE_CAPACITY])
+{
+    const int length = snprintf(text, COVERAGE_STAGE_CAPACITY,
+        "#include <metal_stdlib>\nusing namespace metal;\n"
+        "struct Coverage { uint mask [[sample_mask]]; };\n"
+        "fragment Coverage %s() { return Coverage{0x%08xu}; }\n", coverage_entry, sample_mask);
+    if (length < 0 || length >= COVERAGE_STAGE_CAPACITY) abort();
+    return (doe_mtl_shader_stage){text, (size_t)length, coverage_entry, UINT32_MAX};
+}
+
 WGPURenderPipeline native_metal_create_render_pipeline(native_device *device,
     const WGPURenderPipelineDescriptor *descriptor, const native_stage *stages, size_t stage_count,
     native_pipeline_error *error)
@@ -158,12 +173,16 @@ WGPURenderPipeline native_metal_create_render_pipeline(native_device *device,
             descriptor->multisample.alphaToCoverageEnabled, fixed.topology == DOE_VK_POINTS,
             &interfaces, &device->backend.limits) ||
         !native_render_fragment_depth(stages, stage_count, descriptor->depthStencil)) return NULL;
+    const uint32_t samples = (UINT32_C(1) << fixed.sample_count) - 1;
+    const bool coverage_only = !fragment && (fixed.sample_mask & samples) != samples;
     doe_mtl_render_pipeline_desc native = {.sample_count=fixed.sample_count,
         .alpha_to_coverage=fixed.alpha_to_coverage,
-        .override_sample_mask=!(fragment && stage_count == 2 && !stages[1].imported &&
+        .override_sample_mask=!coverage_only && !(fragment && stage_count == 2 && !stages[1].imported &&
             stages[1].view.metal_sample_mask == fixed.sample_mask),
         .sample_mask=fixed.sample_mask,
         .color_count=resource.color_count};
+    char coverage_text[COVERAGE_STAGE_CAPACITY];
+    if (coverage_only) native.fragment = coverage_stage(fixed.sample_mask, coverage_text);
     for (uint32_t i = 0; i < resource.color_count; ++i) {
         resource.color_formats[i] = fragment->targets[i].format;
         if (!resource.color_formats[i]) continue;

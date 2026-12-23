@@ -60,4 +60,4 @@ describes its fixture boundary.
   requires direct Doe wire ownership and complete-application correctness and
   performance against stock Chromium and Dawn.
 
-[Previous detailed status, development chronology and evidence pointers](https://github.com/clocksmith/fawn/blob/e07ff1f67ce9c506a024e4b3520675c11be6c197/docs/status/fawn-workspace.md).
+[Previous detailed status, development chronology and evidence pointers](https://github.com/clocksmith/fawn/blob/20ec54d3cdfcedb67cb4bcd5ed6df8daf089b6cc/docs/status/fawn-workspace.md).

@@ -169,7 +169,7 @@ int main(void)
 
     WGPUAdapterInfo info = WGPU_ADAPTER_INFO_INIT;
     assert(wgpuAdapterGetInfo(s.adapter, &info) == WGPUStatus_Success);
-    assert(info.vendor.length == 6 && memcmp(info.vendor.data, "doe-js", 6) == 0);
+    assert(info.description.length > 0);
     wgpuAdapterInfoFreeMembers(info);
 
     WGPULimits adapter_limits = WGPU_LIMITS_INIT;
@@ -197,7 +197,17 @@ int main(void)
     dev_desc.requiredLimits = &required;
     wait_one(instance, wgpuAdapterRequestDevice(s.adapter, &dev_desc, refused_cb));
     required.maxBindGroups = 1;
-    WGPUFeatureName feature = WGPUFeatureName_TimestampQuery;
+    /* The first standard feature this adapter lacks: every real one lacks some. */
+    WGPUFeatureName feature = WGPUFeatureName_CoreFeaturesAndLimits;
+    size_t present = 0;
+    for (uint32_t name = 1; name <= WGPUFeatureName_AtomicVec2uMinMax; ++name) present += wgpuAdapterHasFeature(s.adapter, (WGPUFeatureName)name);
+    while (wgpuAdapterHasFeature(s.adapter, feature)) feature = (WGPUFeatureName)(feature + 1);
+    assert(feature <= WGPUFeatureName_AtomicVec2uMinMax);
+    WGPUSupportedFeatures supported;
+    wgpuAdapterGetFeatures(s.adapter, &supported);
+    assert(supported.featureCount == present);
+    for (size_t i = 0; i < supported.featureCount; ++i) assert(wgpuAdapterHasFeature(s.adapter, supported.features[i]));
+    wgpuSupportedFeaturesFreeMembers(supported);
     dev_desc.requiredFeatures = &feature;
     dev_desc.requiredFeatureCount = 1;
     refused_cb.mode = WGPUCallbackMode_AllowSpontaneous;
@@ -211,6 +221,8 @@ int main(void)
     assert(s.device_calls == 0);
     wait_one(instance, dev_future);
     assert(s.device_calls == 1 && s.device);
+    /* A device has only what was asked for, and always the core feature. */
+    assert(wgpuDeviceHasFeature(s.device, WGPUFeatureName_CoreFeaturesAndLimits) && !wgpuDeviceHasFeature(s.device, feature));
 
     test_state other = {0};
     adapter_cb.userdata1 = &other;
@@ -486,6 +498,22 @@ int main(void)
     wgpuSamplerRelease(sampler);
     wait_one(instance, wgpuDevicePopErrorScope(s.device, pop_cb));
     assert(s.scope_calls == 3 && s.last_scope_error == WGPUErrorType_Validation);
+
+    /* Only buffers cross the bridge: another kind of binding is refused, and an unset buffer type means uniform. */
+    WGPUBindGroupLayoutEntry sampler_entry = {.binding = 0, .visibility = WGPUShaderStage_Compute, .sampler.type = WGPUSamplerBindingType_Filtering};
+    assert(!wgpuDeviceCreateBindGroupLayout(s.device, &(WGPUBindGroupLayoutDescriptor){.entryCount = 1, .entries = &sampler_entry}));
+    WGPUBindGroupLayoutEntry unset_entry = {.binding = 0, .visibility = WGPUShaderStage_Compute, .buffer.type = WGPUBufferBindingType_Undefined};
+    WGPUBuffer uniform = wgpuDeviceCreateBuffer(s.device, &(WGPUBufferDescriptor){.size = 16, .usage = WGPUBufferUsage_Uniform});
+    wgpuDevicePushErrorScope(s.device, WGPUErrorFilter_Validation);
+    WGPUBindGroupLayout unset = wgpuDeviceCreateBindGroupLayout(s.device, &(WGPUBindGroupLayoutDescriptor){.entryCount = 1, .entries = &unset_entry});
+    WGPUBindGroup uniform_group = wgpuDeviceCreateBindGroup(s.device, &(WGPUBindGroupDescriptor){
+        .layout = unset, .entryCount = 1, .entries = &(WGPUBindGroupEntry){.binding = 0, .buffer = uniform, .size = WGPU_WHOLE_SIZE}});
+    assert(unset && uniform_group);
+    wait_one(instance, wgpuDevicePopErrorScope(s.device, pop_cb));
+    assert(s.scope_calls == 4 && s.last_scope_error == WGPUErrorType_NoError);
+    wgpuBindGroupRelease(uniform_group);
+    wgpuBindGroupLayoutRelease(unset);
+    wgpuBufferRelease(uniform);
 
     wgpuCommandBufferRelease(cmd);
     wgpuBindGroupRelease(bg);

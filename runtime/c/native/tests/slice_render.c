@@ -2,7 +2,8 @@
  * Public rendering into 3D texture depth slices (colorAttachments[i].depthSlice):
  * two slices of one mip as two color attachments of one pass, one drawn by a
  * two-target fragment shader over the left half; a slice of mip 1; a discarded
- * slice that reads back as zeros; untouched slices keep their creation zeros.
+ * slice that reads back as zeros; a loaded slice; untouched slices keep their
+ * creation zeros. Then a volume mip chain, each slice drawn from the mip above.
  * Every slice is read back with one texture-to-buffer copy per mip. Admission
  * negatives: a missing or out-of-range slice and a repeated slice. */
 #include "consumer.h"
@@ -76,6 +77,98 @@ static void expect_texel(const unsigned char *bytes, uint32_t z, uint32_t height
     }
 }
 
+enum { CUBE = 4, CUBE_LEVELS = 3, CUBE_TEXEL = 4 * sizeof(float) };
+
+/* The first instance index names the slice being rendered. */
+static const char halve[] =
+    "@group(0) @binding(0) var above: texture_3d<f32>;"
+    "struct V { @builtin(position) at: vec4f, @location(0) @interpolate(flat) slice: u32 }"
+    "@vertex fn vertex(@builtin(vertex_index) i: u32, @builtin(instance_index) slice: u32) -> V {"
+    "var p = array(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));"
+    "return V(vec4f(p[i], 0.0, 1.0), slice); }"
+    "@fragment fn fragment(v: V) -> @location(0) vec4f {"
+    "let t = vec3i(vec2i(v.at.xy), i32(v.slice)) * 2; var sum = vec4f();"
+    "for (var i = 0; i < 8; i++) { sum += textureLoad(above, t + vec3i(i & 1, (i >> 1) & 1, i >> 2), 0); }"
+    "return sum / 8.0; }";
+
+/* Passes render slices of one mip while they sample the mip above it. */
+static void volume_chain(state *s)
+{
+    WGPUTextureDescriptor descriptor = WGPU_TEXTURE_DESCRIPTOR_INIT;
+    descriptor.dimension = WGPUTextureDimension_3D;
+    descriptor.format = WGPUTextureFormat_RGBA32Float;
+    descriptor.size = (WGPUExtent3D){CUBE, CUBE, CUBE};
+    descriptor.mipLevelCount = CUBE_LEVELS;
+    descriptor.usage = WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding |
+        WGPUTextureUsage_CopyDst | WGPUTextureUsage_CopySrc;
+    WGPUTexture volume = wgpuDeviceCreateTexture(s->device, &descriptor);
+    assert(volume);
+    float texels[CUBE * CUBE * CUBE][4];
+    for (uint32_t i = 0; i < CUBE * CUBE * CUBE; ++i) {
+        const float value[4] = {(float)(i % CUBE), (float)(i / CUBE % CUBE), (float)(i / (CUBE * CUBE)), 1.0f};
+        memcpy(texels[i], value, sizeof(value));
+    }
+    const WGPUTexelCopyTextureInfo to = {.texture = volume, .aspect = WGPUTextureAspect_All};
+    const WGPUTexelCopyBufferLayout layout = {.bytesPerRow = CUBE * CUBE_TEXEL, .rowsPerImage = CUBE};
+    wgpuQueueWriteTexture(s->queue, &to, texels, sizeof(texels), &layout, &descriptor.size);
+
+    WGPUShaderModule shader = module(s, halve);
+    const WGPUColorTargetState target = {.format = descriptor.format, .writeMask = WGPUColorWriteMask_All};
+    const WGPUFragmentState fragment = {.module = shader, .targetCount = 1, .targets = &target};
+    WGPURenderPipelineDescriptor pipeline_descriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
+    pipeline_descriptor.vertex.module = shader;
+    pipeline_descriptor.fragment = &fragment;
+    WGPURenderPipeline pipeline = wgpuDeviceCreateRenderPipeline(s->device, &pipeline_descriptor);
+    assert(pipeline);
+    WGPUBindGroupLayout group_layout = wgpuRenderPipelineGetBindGroupLayout(pipeline, 0);
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
+    WGPUBuffer readback = buffer(s, CUBE_LEVELS * CUBE * CUBE * PITCH, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
+    for (uint32_t level = 1; level < CUBE_LEVELS; ++level) {
+        WGPUTextureView above = mip_view(volume, level - 1), drawn = mip_view(volume, level);
+        const WGPUBindGroupEntry entry = {.binding = 0, .textureView = above};
+        const WGPUBindGroupDescriptor group_descriptor = {.layout = group_layout, .entryCount = 1, .entries = &entry};
+        WGPUBindGroup group = wgpuDeviceCreateBindGroup(s->device, &group_descriptor);
+        assert(group);
+        for (uint32_t z = 0; z < (uint32_t)CUBE >> level; ++z) {
+            const WGPURenderPassColorAttachment color = slice(drawn, z, (WGPUColor){0}, WGPUStoreOp_Store);
+            const WGPURenderPassDescriptor pass_descriptor = {.colorAttachmentCount = 1, .colorAttachments = &color};
+            WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder, &pass_descriptor);
+            wgpuRenderPassEncoderSetPipeline(pass, pipeline);
+            wgpuRenderPassEncoderSetBindGroup(pass, 0, group, 0, NULL);
+            wgpuRenderPassEncoderDraw(pass, 3, 1, 0, z);
+            wgpuRenderPassEncoderEnd(pass);
+            wgpuRenderPassEncoderRelease(pass);
+        }
+        wgpuBindGroupRelease(group);
+        wgpuTextureViewRelease(drawn);
+        wgpuTextureViewRelease(above);
+    }
+    for (uint32_t level = 0; level < CUBE_LEVELS; ++level) {
+        const uint32_t size = (uint32_t)CUBE >> level;
+        const WGPUTexelCopyTextureInfo from = {.texture = volume, .mipLevel = level};
+        const WGPUTexelCopyBufferInfo into = {.buffer = readback,
+            .layout = {.offset = (uint64_t)level * CUBE * CUBE * PITCH, .bytesPerRow = PITCH, .rowsPerImage = CUBE}};
+        wgpuCommandEncoderCopyTextureToBuffer(encoder, &from, &into, &(WGPUExtent3D){size, size, size});
+    }
+    submit(s, encoder);
+    const unsigned char *bytes = map(s, readback, CUBE_LEVELS * CUBE * CUBE * PITCH);
+    /* The mean of a linear ramp over a block is the value at its center. */
+    for (uint32_t level = 0; level < CUBE_LEVELS; ++level) for (uint32_t z = 0; z < (uint32_t)CUBE >> level; ++z)
+        for (uint32_t y = 0; y < (uint32_t)CUBE >> level; ++y) for (uint32_t x = 0; x < (uint32_t)CUBE >> level; ++x) {
+            const float center = (float)((1u << level) - 1u) / 2.0f;
+            const float expected[4] = {(float)(x << level) + center, (float)(y << level) + center,
+                (float)(z << level) + center, 1.0f};
+            assert(!memcmp(bytes + (((size_t)level * CUBE + z) * CUBE + y) * PITCH + (size_t)x * CUBE_TEXEL,
+                expected, sizeof(expected)));
+        }
+    wgpuBufferUnmap(readback);
+    wgpuBufferRelease(readback);
+    wgpuBindGroupLayoutRelease(group_layout);
+    wgpuRenderPipelineRelease(pipeline);
+    wgpuShaderModuleRelease(shader);
+    wgpuTextureRelease(volume);
+}
+
 int main(void)
 {
     state s = {0};
@@ -121,6 +214,12 @@ int main(void)
     pass = wgpuCommandEncoderBeginRenderPass(encoder, &pass_descriptor);
     wgpuRenderPassEncoderEnd(pass);
     wgpuRenderPassEncoderRelease(pass);
+    /* Slice 3 keeps what the first pass drew. */
+    single = slice(mip0, 3, white, WGPUStoreOp_Store);
+    single.loadOp = WGPULoadOp_Load;
+    pass = wgpuCommandEncoderBeginRenderPass(encoder, &pass_descriptor);
+    wgpuRenderPassEncoderEnd(pass);
+    wgpuRenderPassEncoderRelease(pass);
     WGPUBuffer readback = buffer(&s, 2 * DEPTH * HEIGHT * PITCH, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
     const uint64_t mip1_offset = (uint64_t)DEPTH * HEIGHT * PITCH;
     for (uint32_t mip = 0; mip < 2; ++mip) {
@@ -159,6 +258,7 @@ int main(void)
         slice(mip0, 2, green, WGPUStoreOp_Store)};
     rejected(&s, repeated, 2);
 
+    volume_chain(&s);
     wgpuBufferRelease(readback);
     wgpuRenderPipelineRelease(pipeline);
     wgpuShaderModuleRelease(shader);
@@ -166,6 +266,6 @@ int main(void)
     wgpuTextureViewRelease(mip1);
     wgpuTextureRelease(volume);
     consumer_finish(&s);
-    printf("PASS 3D depth-slice attachments: two slices of one mip in one pass with a two-target draw, a mip-1 slice, a discarded slice reading zeros and untouched slices keeping creation zeros; missing, out-of-range and repeated slices rejected %s\n",
+    printf("PASS 3D depth-slice attachments: two slices of one mip in one pass with a two-target draw, a mip-1 slice, a discarded slice reading zeros, a loaded slice, untouched slices keeping creation zeros and a mip chain drawn slice by slice; missing, out-of-range and repeated slices rejected %s\n",
         adapter_class_scope());
 }

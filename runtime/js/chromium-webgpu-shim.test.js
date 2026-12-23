@@ -5,82 +5,15 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { createBufferDevice } from './buffer-device.js';
-import { createComputeSurface } from './compute-device.js';
 import { serveNativeAbiSocket } from './native-abi-bridge.js';
+import { createGPU } from './provider.js';
+import { skipReason } from './tests/frontend-fixture.js';
+import { withOwnAdapter } from './tests/open-device.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '../..');
-
-function createSoftwareJsGpu() {
-  const driver = {
-    allocate(size) {
-      return new Uint8Array(size);
-    },
-    release() {},
-    createTexture() { throw new Error('unexpected texture allocation'); },
-    createSampler(descriptor) { return descriptor; },
-    releaseSampler() {},
-    write(buf, offset, bytes) {
-      buf.set(bytes, offset);
-    },
-    read(buf, offset, length) {
-      return buf.slice(offset, offset + length);
-    },
-    async copy(batch) {
-      for (const { src, srcOffset, dst, dstOffset, length } of batch) {
-        dst.set(src.subarray(srcOffset, srcOffset + length), dstOffset);
-      }
-    },
-    compileShader(code, entryPoint) {
-      assert.equal(entryPoint, 'main');
-      assert.ok(code.includes('dst[gid.x] = src[gid.x] + 100u'));
-      return {
-        workgroupSize: [1, 1, 1],
-        bindings: [
-          { index: 0, group: 0, binding: 0, access: 'read' },
-          { index: 1, group: 0, binding: 1, access: 'read_write' },
-        ],
-      };
-    },
-    createComputePipeline(shader) {
-      return shader;
-    },
-    releaseComputePipeline() {},
-    async dispatchCompute(pipeline, buffers, _lengths, counts) {
-      void pipeline;
-      const src = new Uint32Array(buffers[0].buffer, buffers[0].byteOffset, buffers[0].byteLength / 4);
-      const dst = new Uint32Array(buffers[1].buffer, buffers[1].byteOffset, buffers[1].byteLength / 4);
-      for (let i = 0; i < counts[0]; i++) {
-        dst[i] = (src[i] + 100) >>> 0;
-      }
-    },
-    close() {},
-  };
-
-  return {
-    async requestAdapter() {
-      const sample = createBufferDevice(driver, createComputeSurface);
-      const limits = sample.limits;
-      sample.destroy();
-      return Object.freeze({
-        info: Object.freeze({
-          vendor: 'doe-js',
-          architecture: 'js-software',
-          device: '0',
-          description: 'Doe JS Chromium Bridge Adapter',
-          isFallbackAdapter: true,
-        }),
-        limits,
-        async requestDevice() {
-          return createBufferDevice(driver, createComputeSurface);
-        },
-      });
-    },
-  };
-}
 
 const PROBE_C_SOURCE = `
 #include "js-webgpu-shim.h"
@@ -290,96 +223,63 @@ function compileProbeBinary(stage) {
   return probeBin;
 }
 
-function runProbe(probeBin, args, env) {
+/** Run the probe in one mode. `hostSocket` is the path of the JavaScript host, if there is one. */
+function runProbe(probe, mode, provider, hostSocket) {
+  const env = { ...process.env, DOE_CHROMIUM_WEBGPU_PROVIDER: provider, DOE_JS_WEBGPU_HOST_SOCK: hostSocket };
+  for (const name of Object.keys(env)) if (env[name] === undefined) delete env[name];
   return new Promise((resolvePromise, rejectPromise) => {
-    execFile(probeBin, args, { env }, (error, stdout, stderr) => {
-      if (error) {
-        error.stdout = stdout;
-        error.stderr = stderr;
-        rejectPromise(error);
-        return;
-      }
-      resolvePromise({ stdout, stderr });
+    execFile(probe, [mode], { env }, (error, stdout, stderr) => {
+      if (error) rejectPromise(Object.assign(error, { stdout, stderr }));
+      else resolvePromise(stdout);
     });
   });
 }
 
-test('chromium webgpu.h shim fails closed without opt-in or JS host and routes wgpuCreateInstance -> doe-js when opted-in', async () => {
-  const stage = mkdtempSync(join(tmpdir(), 'doe-chromium-shim-'));
+/** Serve the JavaScript host on a socket while `run(path)` runs. Returns what the host counted, for each connection. */
+async function withHost(stage, options, run) {
+  const path = join(stage, 'host.sock');
+  const sessions = [];
+  const server = createServer(socket => {
+    const session = serveNativeAbiSocket(socket, options);
+    session.catch(() => {}); // a refused client ends its session with an error; whoever awaits the session still sees it
+    sessions.push(session);
+  });
+  await new Promise(resolvePromise => server.listen(path, resolvePromise));
   try {
-    const probeBin = compileProbeBinary(stage);
-
-    // Negative 1: no opt-in (unset, doe-c, dawn) fails closed.
-    for (const provider of [undefined, 'doe-c', 'dawn']) {
-      const env = { ...process.env };
-      if (provider === undefined) delete env.DOE_CHROMIUM_WEBGPU_PROVIDER;
-      else env.DOE_CHROMIUM_WEBGPU_PROVIDER = provider;
-      delete env.DOE_JS_WEBGPU_HOST_SOCK;
-      const res = await runProbe(probeBin, ['expect-opt-in-fail'], env);
-      assert.match(res.stdout, /PASS opt-in-fail: opt_in_required/);
-    }
-
-    // Negative 2: opted-in doe-js with missing or dead JS host socket fails closed.
-    {
-      const env = { ...process.env, DOE_CHROMIUM_WEBGPU_PROVIDER: 'doe-js' };
-      delete env.DOE_JS_WEBGPU_HOST_SOCK;
-      const res1 = await runProbe(probeBin, ['expect-host-fail'], env);
-      assert.match(res1.stdout, /PASS host-fail: missing_js_host_socket/);
-
-      env.DOE_JS_WEBGPU_HOST_SOCK = join(stage, 'missing.sock');
-      const res2 = await runProbe(probeBin, ['expect-host-fail'], env);
-      assert.match(res2.stdout, /PASS host-fail: js_host_connect_failed/);
-    }
-
-    // Negative 3: provider identity mismatch ("doe-c" instead of "doe-js") fails closed.
-    {
-      const badSock = join(stage, 'bad-identity.sock');
-      const server = createServer((socket) => {
-        serveNativeAbiSocket(socket, {
-          createGpu: createSoftwareJsGpu,
-          providerIdentity: 'doe-c',
-        }).catch(() => {});
-      });
-      await new Promise((res) => server.listen(badSock, res));
-      try {
-        const res = await runProbe(probeBin, ['expect-host-fail'], {
-          ...process.env,
-          DOE_CHROMIUM_WEBGPU_PROVIDER: 'doe-js',
-          DOE_JS_WEBGPU_HOST_SOCK: badSock,
-        });
-        assert.match(res.stdout, /PASS host-fail: provider_identity_mismatch/);
-      } finally {
-        await new Promise((res) => server.close(res));
-      }
-    }
-
-    // Positive: opted-in doe-js routes wgpuCreateInstance -> Doe JS host via Unix socket.
-    {
-      const sockPath = join(stage, 'doe-js.sock');
-      let summaryPromise;
-      const server = createServer((socket) => {
-        summaryPromise = serveNativeAbiSocket(socket, {
-          createGpu: createSoftwareJsGpu,
-          providerIdentity: 'doe-js',
-        });
-      });
-      await new Promise((res) => server.listen(sockPath, res));
-      try {
-        const res = await runProbe(probeBin, ['run'], {
-          ...process.env,
-          DOE_CHROMIUM_WEBGPU_PROVIDER: 'doe-js',
-          DOE_JS_WEBGPU_HOST_SOCK: sockPath,
-        });
-        assert.match(res.stdout, /PASS chromium-shim identity=doe-js/);
-        const summary = await summaryPromise;
-        assert.equal(summary.objectsRemaining, 0);
-        assert.equal(summary.futuresRemaining, 0);
-        assert.equal(summary.stats.submitted, 1);
-      } finally {
-        await new Promise((res) => server.close(res));
-      }
-    }
+    await run(path);
   } finally {
-    rmSync(stage, { recursive: true, force: true });
+    await new Promise(resolvePromise => server.close(resolvePromise));
   }
+  return sessions;
+}
+
+const stage = mkdtempSync(join(tmpdir(), 'doe-chromium-shim-'));
+const probe = compileProbeBinary(stage);
+after(() => rmSync(stage, { recursive: true, force: true }));
+
+test('the Chromium shim refuses to start unless the JavaScript provider was asked for', async () => {
+  for (const provider of [undefined, 'doe-c', 'dawn']) {
+    assert.match(await runProbe(probe, 'expect-opt-in-fail', provider), /PASS opt-in-fail: opt_in_required/);
+  }
+});
+
+test('the Chromium shim creates no instance without a JavaScript host', async () => {
+  assert.match(await runProbe(probe, 'expect-host-fail', 'doe-js'), /PASS host-fail: missing_js_host_socket/);
+  const missing = join(stage, 'missing.sock');
+  assert.match(await runProbe(probe, 'expect-host-fail', 'doe-js', missing), /PASS host-fail: js_host_connect_failed/);
+});
+
+test('the Chromium shim refuses a host that says it is another provider', async () => {
+  await withHost(stage, { createGpu: createGPU, providerIdentity: 'doe-c' }, async path => {
+    assert.match(await runProbe(probe, 'expect-host-fail', 'doe-js', path), /PASS host-fail: provider_identity_mismatch/);
+  });
+});
+
+test('the Chromium shim computes on the JavaScript host', { skip: skipReason() }, async () => {
+  const host = { createGpu: () => withOwnAdapter(createGPU()), providerIdentity: 'doe-js' };
+  const [session] = await withHost(stage, host, async path => {
+    assert.match(await runProbe(probe, 'run', 'doe-js', path), /PASS chromium-shim identity=doe-js/);
+  });
+  const { objectsRemaining, futuresRemaining, stats } = await session;
+  assert.deepEqual([objectsRemaining, futuresRemaining, stats.submitted], [0, 0, 1]);
 });

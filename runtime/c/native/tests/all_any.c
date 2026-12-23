@@ -12,9 +12,9 @@ static const uint32_t retained_expected[RETAINED_WORDS] = {3,CANARY,CANARY,CANAR
  * Traces1234/5678 distinguish eager evaluation from short-circuit reduction;
  * counts1/2 distinguish one vector argument from repeated scalar arguments.
  * Words 16, 17 and 19 read data[32u] and data[0xffffffffu] past the 32-word
- * binding; every target clamps them to data[31] (seed 99), giving 1, 0, 1
+ * binding. Clamped to data[31] (seed 99) they give 1, 0, 1
  * (compiler/targets/hlsl/AGENTS.md, compiler/src/spirv_clamp.c,
- * compiler/targets/metal/AGENTS.md). */
+ * compiler/targets/metal/AGENTS.md); dropped, they load zero and give 0, 1, 0. */
 static const uint32_t cases_expected[2][CASE_WORDS] = {
     {0,1,0,1,0,0,0,0,0,1,1,0,0,1,0,1,1,0,1,1,5678,0,1234,1,5678,1,1,2,0,7,0,99},
     {0,1,0,1,1,1,1,1,0,1,1,0,0,1,1,1,1,0,1,1,5678,0,1234,1,5678,1,1,2,1,7,0,99}
@@ -73,8 +73,11 @@ static void run_case(state *s,const char *label,const char *source,bool retained
     submit(s,encoder);
     const uint32_t *actual = map(s,readback,bytes);
     const uint32_t *expected = retained ? retained_expected : cases_expected[flag];
+    const bool dropped = !retained && adapter_class_may_drop() && actual[prefix + 16] == 0;
     for (size_t i = 0; i < total; ++i) {
-        const uint32_t wanted = i < prefix || i >= prefix + count ? CANARY : expected[i - prefix];
+        const size_t word = i - prefix;
+        uint32_t wanted = i < prefix || i >= prefix + count ? CANARY : expected[word];
+        if (dropped && (word == 16 || word == 17 || word == 19)) wanted ^= 1u;
         if (actual[i] != wanted)
             fprintf(stderr,"all/any %s allocation word%zu: %08x != %08x\n",label,i,actual[i],wanted);
         assert(actual[i] == wanted);

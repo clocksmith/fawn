@@ -1,0 +1,111 @@
+// The D3D12 driver on a real device. tests/run-d3d12-windows.ps1 builds the addon and runs this for WARP and the GPU.
+//
+// DOE_JS_D3D12_ADAPTERS lists `software` (WARP) and `hardware`. DOE_JS_D3D12_DEBUG=1 turns on the debug layer, and then
+// any error or warning it reports fails the test. Expected values are worked out from the WebGPU spec.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { CANDIDATES, PROVEN, supportedFeatures } from './d3d12-features.js';
+import { COPY_CASES } from './tests/d3d12-copy-cases.js';
+import { C, USAGE, bufferOf, computeSetup, createBuffer, createTexture, createView, dispatch, inPass, readBytes, readWords, submit, wgslStage,
+  withDevice } from './tests/d3d12-fixture.js';
+import { NO_BLEND, PRIMITIVE, color, pass, picture, pixels } from './tests/d3d12-hlsl.js';
+import { RENDER_CASES } from './tests/d3d12-render-cases.js';
+import { FEATURE_CASES, TEXTURE_CASES } from './tests/d3d12-texture-cases.js';
+import { createWGSLModule } from './wgsl.js';
+
+const ADAPTERS = process.platform === 'win32' ? (process.env.DOE_JS_D3D12_ADAPTERS ?? '').split(',').filter(Boolean) : [];
+const DOUBLE = `@group(0) @binding(0) var<storage, read> source: array<u32>;
+@group(0) @binding(1) var<storage, read_write> target_: array<u32>;
+@compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) { target_[id.x] = source[id.x] * 2u; }`;
+const TIMEOUT = 120_000; // milliseconds for one case. GPU validation on WARP is slow.
+const TRIANGLE = `@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+    if (i == 0u) { return vec4f(-1.0, -1.0, 0.0, 1.0); } if (i == 1u) { return vec4f(3.0, -1.0, 0.0, 1.0); } return vec4f(-1.0, 3.0, 0.0, 1.0); }
+  @fragment fn fs() -> @location(0) vec4f { return vec4f(1.0, 0.0, 0.2, 1.0); }`;
+
+function triangle(driver) {
+  const module = createWGSLModule(TRIANGLE);
+  return driver.createRenderPipeline({ label: '', layout: driver.createPipelineLayout({ label: '', bindGroupLayouts: [], immediateSize: 0 }),
+    vertex: { stage: wgslStage(module, 'vertex', 'vs'), buffers: [] }, primitive: PRIMITIVE, depthStencil: null,
+    multisample: { count: 1, mask: 0xffffffff, alphaToCoverageEnabled: false }, fragment: { stage: wgslStage(module, 'fragment', 'fs'), targets: [NO_BLEND] } });
+}
+
+const CASES = [
+  // The addon reads typed arrays through a pointer. Small ones, and views with an offset, have gone wrong in a host before.
+  ['typed array views reach the addon at the right offset', async (driver) => {
+    const { native } = driver, upload = createBuffer(driver, 4096, USAGE.MAP_WRITE | USAGE.COPY_SRC), large = Uint8Array.from({ length: 3000 }, (_, i) => i * 3 + 1);
+    for (const [offset, length] of [[0, 3000], [0, 4], [1, 7], [5, 64], [1023, 65], [2996, 4]]) {
+      const target = new Uint8Array(length + 16).fill(0xee);
+      assert.equal(native.write(upload.handle, 8, large.subarray(offset, offset + length), length), 0, native.error());
+      assert.equal(native.read(upload.handle, 8, target.subarray(8, 8 + length), length), 0, native.error());
+      assert.deepEqual([...target], [...Array(8).fill(0xee), ...large.subarray(offset, offset + length), ...Array(8).fill(0xee)], `${length} bytes at ${offset}`);
+    }
+    assert.equal(native.write(upload.handle, 0, Uint8Array.of(1, 2, 3, 4), 4), 0);
+    const small = new Uint8Array(4);
+    native.read(upload.handle, 0, small, 4);
+    assert.deepEqual([...small], [1, 2, 3, 4]);
+  }],
+  ['buffers: zeros, ordered writes, copies, clears and mapping', async (driver) => {
+    const a = createBuffer(driver, 20), b = createBuffer(driver, 20);
+    driver.writeBuffer(a, 4, Uint8Array.of(1, 2, 3, 4));
+    submit(driver, C.COPY_BUFFER_TO_BUFFER, a, 4, b, 8, 4, C.CLEAR_BUFFER, a, 0, 8);
+    driver.writeBuffer(a, 16, Uint8Array.of(9, 9, 9, 9));
+    assert.deepEqual([...await readBytes(driver, b, 20)], [0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 0]);
+    assert.deepEqual([...await readBytes(driver, a, 20)], [...Array(16).fill(0), 9, 9, 9, 9]);
+    const large = Uint8Array.from({ length: 3 << 20 }, (_, i) => i * 7 + (i >> 8)), target = createBuffer(driver, large.length);
+    driver.writeBuffer(target, 0, large);
+    assert.equal(Buffer.compare(await readBytes(driver, target, large.length), large), 0);
+  }],
+  ['one dispatch doubles its input, and later ones see earlier results', async (driver) => {
+    const source = bufferOf(driver, [1, 2, 3, 4]), target = createBuffer(driver, 16);
+    const { pipeline, createGroup, group } = computeSetup(driver, DOUBLE, [{ buffer: source, type: 'read-only-storage' }, { buffer: target }]);
+    submit(driver, ...inPass(...dispatch(pipeline, group, [4])));
+    assert.deepEqual(await readWords(driver, target, 4), [2, 4, 6, 8]);
+    const back = createGroup([{ buffer: target }, { buffer: source }]);
+    submit(driver, ...inPass(...dispatch(pipeline, back, [4]), ...dispatch(pipeline, group, [3]), ...dispatch(pipeline, back, [2])));
+    assert.deepEqual([await readWords(driver, source, 4), await readWords(driver, target, 4)], [[16, 32, 12, 16], [8, 16, 24, 8]]);
+  }],
+  ['dynamic offsets, ranges and an indirect dispatch', async (driver) => {
+    const source = createBuffer(driver, 768), target = createBuffer(driver, 768), args = bufferOf(driver, [7, 2, 1, 1]);
+    driver.writeBuffer(source, 256, new Uint8Array(Uint32Array.of(10, 20, 30).buffer));
+    driver.writeBuffer(source, 512, new Uint8Array(Uint32Array.of(100, 200, 300).buffer));
+    const { pipeline, group } = computeSetup(driver, DOUBLE, [{ buffer: source, type: 'read-only-storage', size: 8, isDynamic: true }, { buffer: target, size: 256, isDynamic: true }]);
+    submit(driver, ...inPass(...dispatch(pipeline, group, [3], [256, 0]), C.SET_BIND_GROUP, 0, group, 2, 512, 256, C.DISPATCH_INDIRECT, args, 4));
+    assert.deepEqual(await readWords(driver, target, 3), [20, 40, 0], 'the third word is outside the bound range');
+    assert.deepEqual(await readWords(driver, target, 3, 256), [200, 400, 0]);
+  }],
+  ['a WGSL triangle, viewport, scissor and exact clears', async (driver) => {
+    const pipeline = triangle(driver), texture = createTexture(driver, 'rgba8unorm', [4, 4], { usage: 0x17 }), view = createView(driver, texture);
+    submit(driver, C.BEGIN_RENDER_PASS, pass([color(view, { clearValue: [0, 1, 0, 1] })]), C.SET_RENDER_PIPELINE, pipeline, C.SET_VIEWPORT, 1, 0, 3, 4, 0, 1,
+      C.SET_SCISSOR_RECT, 0, 1, 3, 2, C.DRAW, 3, 1, 0, 0, C.SET_SCISSOR_RECT, 0, 0, 0, 4, C.DRAW, 3, 1, 0, 0, C.END_RENDER_PASS);
+    const bytes = await pixels(driver, texture);
+    assert.deepEqual(picture(bytes, 4), ['....', '.##.', '.##.', '....']);
+    assert.deepEqual([...bytes.subarray(0, 4), ...bytes.subarray(20, 24)], [0, 255, 0, 255, 255, 0, 51, 255]);
+    for (const [format, clearValue, Type, expected] of [['r32uint', [4294967295, 0, 0, 0], Uint32Array, [4294967295]],
+      ['rg32sint', [-2147483648, 16777217, 0, 0], Int32Array, [-2147483648, 16777217]], ['rgba32float', [0.5, -2, 1e30, 0], Float32Array, [0.5, -2, Math.fround(1e30), 0]]]) {
+      const exact = createTexture(driver, format, [1, 1], { usage: 0x17 });
+      submit(driver, C.BEGIN_RENDER_PASS, pass([color(createView(driver, exact), { clearValue })], { width: 1, height: 1 }), C.END_RENDER_PASS);
+      assert.deepEqual([...new Type((await pixels(driver, exact)).buffer)], expected, format);
+    }
+  }],
+  ...RENDER_CASES, ...TEXTURE_CASES, ...COPY_CASES,
+];
+
+for (const adapterType of ADAPTERS) {
+  test(`${adapterType}: adapter`, { timeout: TIMEOUT }, async () => {
+    await withDevice(adapterType, async (driver, { info }) => {
+      console.log(JSON.stringify({ ...info, timestampPeriod: driver.traits.timestampPeriod }));
+      assert.equal(info.adapterType, adapterType);
+    });
+  });
+  for (const [name, body, options] of CASES) test(`${adapterType}: ${name}`, { timeout: TIMEOUT }, () => withDevice(adapterType, body, options));
+  for (const [name, body] of Object.entries(FEATURE_CASES)) {
+    test(`${adapterType}: feature ${name}`, { timeout: TIMEOUT }, (t) => withDevice(adapterType, async (driver, { features }) => {
+      const isSupported = supportedFeatures(driver.native, driver.device, [name]).length === 1;
+      assert.equal(features.has(name), isSupported && PROVEN.includes(name), 'the adapter offers what the device can do and a test has proven');
+      if (isSupported) await body(driver);
+      else t.skip('the device does not have it');
+    }, { features: [name] }));
+  }
+}
+test('every optional feature has a test', () => assert.deepEqual([...CANDIDATES].sort(), Object.keys(FEATURE_CASES).sort()));
+if (!ADAPTERS.length) test('D3D12 on Windows', { skip: 'set DOE_JS_D3D12_ADAPTERS on Windows' }, () => {});
