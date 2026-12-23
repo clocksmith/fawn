@@ -5,17 +5,44 @@ import { BOOL, F16, I32, U32, elementOf, withElement } from './wgsl-type-system.
 const LANES = 'xyzw';
 // WGSL built-ins that have another name in Metal. The rest keep theirs.
 const NAMES = Object.freeze({
-  faceForward: 'faceforward', inverseSqrt: 'rsqrt', round: 'rint', countLeadingZeros: 'clz', countTrailingZeros: 'ctz',
-  countOneBits: 'popcount', reverseBits: 'reverse_bits', dpdx: 'dfdx', dpdy: 'dfdy', dpdxFine: 'dfdx', dpdyFine: 'dfdy',
-  fwidthFine: 'fwidth', dpdxCoarse: 'dfdx', dpdyCoarse: 'dfdy', fwidthCoarse: 'fwidth',
-  pack4x8snorm: 'pack_float_to_snorm4x8', pack4x8unorm: 'pack_float_to_unorm4x8', pack2x16snorm: 'pack_float_to_snorm2x16',
-  pack2x16unorm: 'pack_float_to_unorm2x16', unpack4x8snorm: 'unpack_snorm4x8_to_float', unpack4x8unorm: 'unpack_unorm4x8_to_float',
-  unpack2x16snorm: 'unpack_snorm2x16_to_float', unpack2x16unorm: 'unpack_unorm2x16_to_float',
-  subgroupAdd: 'simd_sum', subgroupMul: 'simd_product', subgroupMin: 'simd_min', subgroupMax: 'simd_max', subgroupAnd: 'simd_and',
-  subgroupOr: 'simd_or', subgroupXor: 'simd_xor', subgroupInclusiveAdd: 'simd_prefix_inclusive_sum',
-  subgroupExclusiveAdd: 'simd_prefix_exclusive_sum', subgroupInclusiveMul: 'simd_prefix_inclusive_product',
-  subgroupExclusiveMul: 'simd_prefix_exclusive_product', subgroupElect: 'simd_is_first', subgroupAll: 'simd_all',
-  subgroupAny: 'simd_any', subgroupBroadcastFirst: 'simd_broadcast_first',
+  faceForward: 'faceforward',
+  inverseSqrt: 'rsqrt',
+  round: 'rint',
+  countLeadingZeros: 'clz',
+  countTrailingZeros: 'ctz',
+  countOneBits: 'popcount',
+  reverseBits: 'reverse_bits',
+  dpdx: 'dfdx',
+  dpdy: 'dfdy',
+  dpdxFine: 'dfdx',
+  dpdyFine: 'dfdy',
+  fwidthFine: 'fwidth',
+  dpdxCoarse: 'dfdx',
+  dpdyCoarse: 'dfdy',
+  fwidthCoarse: 'fwidth',
+  pack4x8snorm: 'pack_float_to_snorm4x8',
+  pack4x8unorm: 'pack_float_to_unorm4x8',
+  pack2x16snorm: 'pack_float_to_snorm2x16',
+  pack2x16unorm: 'pack_float_to_unorm2x16',
+  unpack4x8snorm: 'unpack_snorm4x8_to_float',
+  unpack4x8unorm: 'unpack_unorm4x8_to_float',
+  unpack2x16snorm: 'unpack_snorm2x16_to_float',
+  unpack2x16unorm: 'unpack_unorm2x16_to_float',
+  subgroupAdd: 'simd_sum',
+  subgroupMul: 'simd_product',
+  subgroupMin: 'simd_min',
+  subgroupMax: 'simd_max',
+  subgroupAnd: 'simd_and',
+  subgroupOr: 'simd_or',
+  subgroupXor: 'simd_xor',
+  subgroupInclusiveAdd: 'simd_prefix_inclusive_sum',
+  subgroupExclusiveAdd: 'simd_prefix_exclusive_sum',
+  subgroupInclusiveMul: 'simd_prefix_inclusive_product',
+  subgroupExclusiveMul: 'simd_prefix_exclusive_product',
+  subgroupElect: 'simd_is_first',
+  subgroupAll: 'simd_all',
+  subgroupAny: 'simd_any',
+  subgroupBroadcastFirst: 'simd_broadcast_first',
 });
 // Built-ins whose second argument is an invocation number or distance, which Metal takes as ushort.
 const LANE_NAMES = Object.freeze({
@@ -71,7 +98,11 @@ class MetalExpressions extends MetalTypes {
   /** The variable a path starts at, as an lvalue. */
   rootText(root) {
     const name = this.nameOf(root);
-    return root.kind !== 'global' || root.space === 'constant' ? name : root.space === 'handle' ? `doe.${name}` : `(*doe.${name})`;
+    return root.kind !== 'global' || root.space === 'constant'
+      ? name
+      : root.space === 'handle'
+      ? `doe.${name}`
+      : `(*doe.${name})`;
   }
   stepText(text, { kind, index, of }) {
     if (kind === 'member') return `${text}.${this.memberName(of.members[index])}`;
@@ -132,7 +163,8 @@ class MetalExpressions extends MetalTypes {
   binary({ op, type, left, right }) {
     const a = this.value(left), b = this.value(right);
     const element = elementOf(left.type);
-    if (element === I32 && WRAPPING.has(op)) return this.wrapped(type, `${this.unsigned(left, a)} ${op} ${this.unsigned(right, b)}`);
+    if (element === I32 && WRAPPING.has(op))
+      return this.wrapped(type, `${this.unsigned(left, a)} ${op} ${this.unsigned(right, b)}`);
     if (element === I32 && op === '<<') return this.wrapped(type, `${this.unsigned(left, a)} << ${b}`);
     if (element.float && op === '%') return `fmod(${this.filled(type, left, a)}, ${this.filled(type, right, b)})`;
     if (type === BOOL && (op === '&' || op === '|')) return `bool(${a} ${op} ${b})`; // Metal gives an int.

@@ -16,7 +16,8 @@ function integerLiteral(text, fail) {
 }
 
 function hexValue(text) {
-  const [, whole, fraction = '', exponent = '0'] = /^0[xX]([0-9a-fA-F]*)(?:\.([0-9a-fA-F]*))?(?:[pP]([+-]?\d+))?/.exec(text);
+  const [, whole, fraction = '', exponent = '0'] =
+    /^0[xX]([0-9a-fA-F]*)(?:\.([0-9a-fA-F]*))?(?:[pP]([+-]?\d+))?/.exec(text);
   let digits = (whole + fraction).replace(/^0+/, '');
   let power = Number(exponent) - fraction.length * HEX_BITS;
   if (!digits) return { value: 0, exact: true };

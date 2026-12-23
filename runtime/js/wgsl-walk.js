@@ -70,4 +70,4 @@ function visitStatement(node, visit) {
 
 function visitFunction(declaration, visit) { visitStatement(declaration.body, visit); }
 
-export { visitExpression, visitFunction };
+export { visitFunction };

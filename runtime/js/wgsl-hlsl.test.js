@@ -1,3 +1,4 @@
+// The HLSL details a D3D12 driver relies on: hidden constants, interstageMask, snorm10Mask and texture views.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { WGSLError, createWGSLModule, generateHLSL } from './wgsl.js';

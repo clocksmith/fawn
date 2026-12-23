@@ -4,12 +4,24 @@ import { F32, TEXEL_FORMATS, vectorOf } from './wgsl-type-system.js';
 
 // A Direct3D view of a plain 2D texture cannot choose a layer, and a WebGPU view can. The driver therefore binds
 // every 2D and cube view as an array view, and the shader reads its layer 0.
-const SHAPES = Object.freeze({ '1d': '1D', '2d': '2DArray', '2d-array': '2DArray', '3d': '3D', cube: 'CubeArray', 'cube-array': 'CubeArray' });
+const SHAPES = Object.freeze({
+  '1d': '1D',
+  '2d': '2DArray',
+  '2d-array': '2DArray',
+  '3d': '3D',
+  cube: 'CubeArray',
+  'cube-array': 'CubeArray',
+});
 const FIRST_LAYER = '0';
 const GATHERS = Object.freeze(['GatherRed', 'GatherGreen', 'GatherBlue', 'GatherAlpha']);
 const SAMPLES = Object.freeze({
-  textureSample: 'Sample', textureSampleBias: 'SampleBias', textureSampleLevel: 'SampleLevel', textureSampleGrad: 'SampleGrad',
-  textureSampleCompare: 'SampleCmp', textureSampleCompareLevel: 'SampleCmpLevelZero', textureGatherCompare: 'GatherCmp',
+  textureSample: 'Sample',
+  textureSampleBias: 'SampleBias',
+  textureSampleLevel: 'SampleLevel',
+  textureSampleGrad: 'SampleGrad',
+  textureSampleCompare: 'SampleCmp',
+  textureSampleCompareLevel: 'SampleCmpLevelZero',
+  textureGatherCompare: 'GatherCmp',
 });
 const isWritable = type => type.shape === 'storage' && type.access !== 'read';
 const isLone = type => type.dimension === '1d';
@@ -30,9 +42,19 @@ class HlslTextures extends HlslExpressions {
     const third = type.arrayed || type.dimension === '3d' || addsLayer(type);
     const hasLevels = !isWritable(type) && !type.multisampled;
     const last = hasLevels || type.multisampled;
-    const outputs = ['size.x', ...(isLone(type) ? [] : ['size.y']), ...(third ? ['size.z'] : []), ...(last ? ['size.w'] : [])];
-    return this.helper(`sizes_${name}`, [`uint4 doe_sizes_${name}(uint level) {`, '  uint4 size = uint4(1u, 1u, 1u, 1u);',
-      `  ${name}.GetDimensions(${[...(hasLevels ? ['level'] : []), ...outputs].join(', ')});`, '  return size;', '}']);
+    const outputs = [
+      'size.x',
+      ...(isLone(type) ? [] : ['size.y']),
+      ...(third ? ['size.z'] : []),
+      ...(last ? ['size.w'] : []),
+    ];
+    return this.helper(`sizes_${name}`, [
+      `uint4 doe_sizes_${name}(uint level) {`,
+      '  uint4 size = uint4(1u, 1u, 1u, 1u);',
+      `  ${name}.GetDimensions(${[...(hasLevels ? ['level'] : []), ...outputs].join(', ')});`,
+      '  return size;',
+      '}',
+    ]);
   }
 
   texture(node) {
@@ -69,7 +91,11 @@ class HlslTextures extends HlslExpressions {
   sample({ name, type, texture, sampler, args }) {
     const { coords, array, reference, bias, level, ddx, ddy, offset, component } = args;
     const at = array || addsLayer(texture.type) ? this.joined('float', texture.type, coords, array) : this.bare(coords);
-    const list = [this.nameOf(sampler), at, ...[reference, bias, level, ddx, ddy, offset].filter(Boolean).map(item => this.bare(item))];
+    const list = [
+      this.nameOf(sampler),
+      at,
+      ...[reference, bias, level, ddx, ddy, offset].filter(Boolean).map(item => this.bare(item)),
+    ];
     const method = SAMPLES[name] ?? GATHERS[component ?? 0];
     const text = `${this.nameOf(texture)}.${method}(${list.join(', ')})`;
     return type === F32 && !reference ? `${text}.x` : text;

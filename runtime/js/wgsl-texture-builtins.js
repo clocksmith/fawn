@@ -1,5 +1,14 @@
 // Signatures of the texture built-in functions. Parameters after the texture depend only on its type.
-import { F32, I32, SAMPLER, SAMPLER_COMPARISON, TEXEL_FORMATS, U32, conversionRank, vectorOf } from './wgsl-type-system.js';
+import {
+  F32,
+  I32,
+  SAMPLER,
+  SAMPLER_COMPARISON,
+  TEXEL_FORMATS,
+  U32,
+  conversionRank,
+  vectorOf,
+} from './wgsl-type-system.js';
 
 const INDEX = [I32, U32];
 const SAMPLED = new Set(['sampled', 'depth']);
@@ -41,7 +50,12 @@ function sampling({ accepts, sampler, extra = () => [], result, component = fals
   return types => {
     const at = component && types[0]?.kind !== 'texture' ? 1 : 0;
     const texture = types[at];
-    if (texture?.kind !== 'texture' || !accepts(texture) || (component && at !== (texture.depthTexture ? 0 : 1))) return null;
+    if (
+      texture?.kind !== 'texture' ||
+      !accepts(texture) ||
+      (component && at !== (texture.depthTexture ? 0 : 1))
+    )
+      return null;
     const hasOffset = !isCube(texture) && texture.dimension !== '1d';
     const params = layout(texture, [
       ['component', at ? INDEX : null], ['texture', [texture]], ['sampler', [sampler]], ['coords', floats(texture)],
@@ -61,7 +75,12 @@ function dimensions(types) {
   if (texture?.kind !== 'texture' || types.length > 2 || (level && !SAMPLED.has(texture.shape))) return null;
   const params = layout(texture, [['texture', [texture]], ['level', level ? INDEX : null]]);
   const match = matches(types, params, false);
-  return match && { ...match, result: shaped(U32, texture.dimension === '1d' ? 1 : texture.dimension === '3d' ? 3 : 2) };
+  return (
+    match && {
+      ...match,
+      result: shaped(U32, texture.dimension === '1d' ? 1 : texture.dimension === '3d' ? 3 : 2),
+    }
+  );
 }
 function query(accepts) {
   return ([texture, ...rest]) => (texture?.kind === 'texture' && !rest.length && accepts(texture) ?
@@ -78,7 +97,12 @@ function load(types) {
     ['level', SAMPLED.has(texture.shape) ? INDEX : null], ['sample', texture.multisampled ? INDEX : null],
   ]);
   const match = matches(types, params, false);
-  return match && { ...match, result: storage ? vectorOf(TEXEL_FORMATS.get(texture.format).channel, 4) : texel(texture) };
+  return (
+    match && {
+      ...match,
+      result: storage ? vectorOf(TEXEL_FORMATS.get(texture.format).channel, 4) : texel(texture),
+    }
+  );
 }
 
 function store(types) {
@@ -94,7 +118,11 @@ function store(types) {
 
 function clampToEdge(types) {
   const [texture] = types;
-  if (texture?.kind !== 'texture' || !(texture.shape === 'external' || (colorFloat(texture) && texture.dimension === '2d'))) return null;
+  if (
+    texture?.kind !== 'texture' ||
+    !(texture.shape === 'external' || (colorFloat(texture) && texture.dimension === '2d'))
+  )
+    return null;
   const params = layout(texture, [['texture', [texture]], ['sampler', [SAMPLER]], ['coords', [vectorOf(F32, 2)]]]);
   const match = matches(types, params, false);
   return match && { ...match, result: vectorOf(F32, 4) };
@@ -109,23 +137,72 @@ const TEXTURE_BUILTINS = {
   textureNumSamples: texture(query(type => type.multisampled)),
   textureLoad: texture(load, { reads: true }),
   textureStore: texture(store, { mustUse: false, effect: true, writes: true }),
-  textureSample: texture(sampling({ accepts: sampledFloat, sampler: SAMPLER, result: texel }),
-    { stages: FRAGMENT, derivative: true }),
-  textureSampleBias: texture(sampling({ accepts: type => colorFloat(type) && type.dimension !== '1d', sampler: SAMPLER,
-    extra: () => [['bias', [F32]]], result: texel }), { stages: FRAGMENT, derivative: true }),
-  textureSampleLevel: texture(sampling({ accepts: sampledFloat, sampler: SAMPLER,
-    extra: type => [['level', type.depthTexture ? INDEX : [F32]]], result: texel })),
-  textureSampleGrad: texture(sampling({ accepts: type => colorFloat(type) && type.dimension !== '1d', sampler: SAMPLER,
-    extra: type => [['ddx', floats(type)], ['ddy', floats(type)]], result: texel })),
-  textureSampleCompare: texture(sampling({ accepts: depthOnly, sampler: SAMPLER_COMPARISON,
-    extra: () => [['reference', [F32]]], result: () => F32 }), { stages: FRAGMENT, derivative: true }),
-  textureSampleCompareLevel: texture(sampling({ accepts: depthOnly, sampler: SAMPLER_COMPARISON,
-    extra: () => [['reference', [F32]]], result: () => F32 })),
+  textureSample: texture(sampling({ accepts: sampledFloat, sampler: SAMPLER, result: texel }), {
+    stages: FRAGMENT,
+    derivative: true,
+  }),
+  textureSampleBias: texture(
+    sampling({
+      accepts: type => colorFloat(type) && type.dimension !== '1d',
+      sampler: SAMPLER,
+      extra: () => [['bias', [F32]]],
+      result: texel,
+    }),
+    { stages: FRAGMENT, derivative: true }
+  ),
+  textureSampleLevel: texture(
+    sampling({
+      accepts: sampledFloat,
+      sampler: SAMPLER,
+      extra: type => [['level', type.depthTexture ? INDEX : [F32]]],
+      result: texel,
+    })
+  ),
+  textureSampleGrad: texture(
+    sampling({
+      accepts: type => colorFloat(type) && type.dimension !== '1d',
+      sampler: SAMPLER,
+      extra: type => [
+        ['ddx', floats(type)],
+        ['ddy', floats(type)],
+      ],
+      result: texel,
+    })
+  ),
+  textureSampleCompare: texture(
+    sampling({
+      accepts: depthOnly,
+      sampler: SAMPLER_COMPARISON,
+      extra: () => [['reference', [F32]]],
+      result: () => F32,
+    }),
+    { stages: FRAGMENT, derivative: true }
+  ),
+  textureSampleCompareLevel: texture(
+    sampling({
+      accepts: depthOnly,
+      sampler: SAMPLER_COMPARISON,
+      extra: () => [['reference', [F32]]],
+      result: () => F32,
+    })
+  ),
   textureSampleBaseClampToEdge: texture(clampToEdge),
-  textureGather: texture(sampling({ accepts: type => SAMPLED.has(type.shape) && coordinateWidth(type) > 1 && type.dimension !== '3d',
-    sampler: SAMPLER, component: true, result: type => vectorOf(type.sampled ?? F32, 4) })),
-  textureGatherCompare: texture(sampling({ accepts: depthOnly, sampler: SAMPLER_COMPARISON,
-    extra: () => [['reference', [F32]]], result: () => vectorOf(F32, 4) })),
+  textureGather: texture(
+    sampling({
+      accepts: type => SAMPLED.has(type.shape) && coordinateWidth(type) > 1 && type.dimension !== '3d',
+      sampler: SAMPLER,
+      component: true,
+      result: type => vectorOf(type.sampled ?? F32, 4),
+    })
+  ),
+  textureGatherCompare: texture(
+    sampling({
+      accepts: depthOnly,
+      sampler: SAMPLER_COMPARISON,
+      extra: () => [['reference', [F32]]],
+      result: () => vectorOf(F32, 4),
+    })
+  ),
 };
 
-export { TEXTURE_BUILTINS, coordinateWidth };
+export { TEXTURE_BUILTINS };

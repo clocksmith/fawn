@@ -27,12 +27,24 @@ function bindingOf(root, sampled) {
   const common = { group, binding, name };
   if (space === 'uniform') return { ...common, kind: 'buffer', type: 'uniform', minBindingSize: minimumSize(type) };
   if (space === 'storage') {
-    return { ...common, kind: 'buffer', type: access === 'read' ? 'read-only-storage' : 'storage', minBindingSize: minimumSize(type) };
+    return {
+      ...common,
+      kind: 'buffer',
+      type: access === 'read' ? 'read-only-storage' : 'storage',
+      minBindingSize: minimumSize(type),
+    };
   }
-  if (type.kind === 'sampler') return { ...common, kind: 'sampler', type: type.comparison ? 'comparison' : 'filtering' };
+  if (type.kind === 'sampler')
+    return { ...common, kind: 'sampler', type: type.comparison ? 'comparison' : 'filtering' };
   if (type.shape === 'external') return { ...common, kind: 'external-texture' };
   if (type.shape === 'storage') {
-    return { ...common, kind: 'storage-texture', access: STORAGE_ACCESS[type.access], format: type.format, viewDimension: type.dimension };
+    return {
+      ...common,
+      kind: 'storage-texture',
+      access: STORAGE_ACCESS[type.access],
+      format: type.format,
+      viewDimension: type.dimension,
+    };
   }
   return { ...common, kind: 'texture', sampleType: sampleType(root, sampled.has(root)), viewDimension: type.dimension,
     multisampled: type.multisampled };
@@ -44,7 +56,8 @@ function interfaceOf({ builtin, location, type, interpolation, sampling, blendSr
 
 /** One bit for each 4-byte word that holds data, leaving out padding. */
 function wordMask(type, offset = 0) {
-  if (type.kind === 'struct') return type.members.reduce((mask, member) => mask | wordMask(member.type, offset + member.offset), 0);
+  if (type.kind === 'struct')
+    return type.members.reduce((mask, member) => mask | wordMask(member.type, offset + member.offset), 0);
   if (type.kind === 'matrix') {
     let mask = 0;
     for (let i = 0; i < type.columns; i++) mask |= wordMask(type.column, offset + i * type.stride);

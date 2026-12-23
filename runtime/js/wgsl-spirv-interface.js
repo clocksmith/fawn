@@ -3,23 +3,87 @@ import { STORAGE, SpirvModule } from './wgsl-spirv-binary.js';
 import { BOOL, F16, F32, TEXEL_FORMATS, U32, arrayOf, elementOf, vectorOf, withElement } from './wgsl-type-system.js';
 
 const BUILTIN = Object.freeze({
-  position: 0, point_size: 1, clip_distances: 3, primitive_index: 7, front_facing: 17, sample_index: 18, sample_mask: 20,
-  frag_depth: 22, num_workgroups: 24, workgroup_id: 26, local_invocation_id: 27, global_invocation_id: 28,
-  local_invocation_index: 29, subgroup_size: 36, num_subgroups: 38, subgroup_id: 40, subgroup_invocation_id: 41,
-  vertex_index: 42, instance_index: 43,
+  position: 0,
+  point_size: 1,
+  clip_distances: 3,
+  primitive_index: 7,
+  front_facing: 17,
+  sample_index: 18,
+  sample_mask: 20,
+  frag_depth: 22,
+  num_workgroups: 24,
+  workgroup_id: 26,
+  local_invocation_id: 27,
+  global_invocation_id: 28,
+  local_invocation_index: 29,
+  subgroup_size: 36,
+  num_subgroups: 38,
+  subgroup_id: 40,
+  subgroup_invocation_id: 41,
+  vertex_index: 42,
+  instance_index: 43,
 });
 const FRAG_COORD = 15;
 const DIMENSION = Object.freeze({ '1d': 0, '2d': 1, '2d-array': 1, '3d': 2, cube: 3, 'cube-array': 3 });
 const FORMAT = Object.freeze({
-  rgba32float: 1, rgba16float: 2, r32float: 3, rgba8unorm: 4, rgba8snorm: 5, rg32float: 6, rg16float: 7, rg11b10ufloat: 8,
-  r16float: 9, rgba16unorm: 10, rgb10a2unorm: 11, rg16unorm: 12, rg8unorm: 13, r16unorm: 14, r8unorm: 15, rgba16snorm: 16,
-  rg16snorm: 17, rg8snorm: 18, r16snorm: 19, r8snorm: 20, rgba32sint: 21, rgba16sint: 22, rgba8sint: 23, r32sint: 24,
-  rg32sint: 25, rg16sint: 26, rg8sint: 27, r16sint: 28, r8sint: 29, rgba32uint: 30, rgba16uint: 31, rgba8uint: 32,
-  r32uint: 33, rgb10a2uint: 34, rg32uint: 35, rg16uint: 36, rg8uint: 37, r16uint: 38, r8uint: 39, bgra8unorm: 0,
+  rgba32float: 1,
+  rgba16float: 2,
+  r32float: 3,
+  rgba8unorm: 4,
+  rgba8snorm: 5,
+  rg32float: 6,
+  rg16float: 7,
+  rg11b10ufloat: 8,
+  r16float: 9,
+  rgba16unorm: 10,
+  rgb10a2unorm: 11,
+  rg16unorm: 12,
+  rg8unorm: 13,
+  r16unorm: 14,
+  r8unorm: 15,
+  rgba16snorm: 16,
+  rg16snorm: 17,
+  rg8snorm: 18,
+  r16snorm: 19,
+  r8snorm: 20,
+  rgba32sint: 21,
+  rgba16sint: 22,
+  rgba8sint: 23,
+  r32sint: 24,
+  rg32sint: 25,
+  rg16sint: 26,
+  rg8sint: 27,
+  r16sint: 28,
+  r8sint: 29,
+  rgba32uint: 30,
+  rgba16uint: 31,
+  rgba8uint: 32,
+  r32uint: 33,
+  rgb10a2uint: 34,
+  rg32uint: 35,
+  rg16uint: 36,
+  rg8uint: 37,
+  r16uint: 38,
+  r8uint: 39,
+  bgra8unorm: 0,
 });
 // Formats every Vulkan implementation with storage images supports without an extra capability.
-const BASIC_FORMATS = new Set(['rgba32float', 'rgba16float', 'r32float', 'rgba8unorm', 'rgba8snorm', 'rgba32sint', 'rgba16sint',
-  'rgba8sint', 'r32sint', 'rgba32uint', 'rgba16uint', 'rgba8uint', 'r32uint', 'bgra8unorm']);
+const BASIC_FORMATS = new Set([
+  'rgba32float',
+  'rgba16float',
+  'r32float',
+  'rgba8unorm',
+  'rgba8snorm',
+  'rgba32sint',
+  'rgba16sint',
+  'rgba8sint',
+  'r32sint',
+  'rgba32uint',
+  'rgba16uint',
+  'rgba8uint',
+  'r32uint',
+  'bgra8unorm',
+]);
 const WORDS_STRIDE = 16;
 const VEC4U = vectorOf(U32, 4);
 const HALF_ACCESS = Object.freeze({ storage: 'StorageBuffer16BitAccess', uniform: 'UniformAndStorageBuffer16BitAccess',
@@ -48,11 +112,20 @@ class SpirvInterface extends SpirvModule {
     const { space, type, init } = root;
     const storage = STORAGE[space];
     if (space === 'handle') { this.declareHandle(root); return; }
-    if (space === 'storage' || space === 'uniform' || space === 'immediate') { this.declareBuffer(root, storage); return; }
+    if (space === 'storage' || space === 'uniform' || space === 'immediate') {
+      this.declareBuffer(root, storage);
+      return;
+    }
     const pointer = this.pointer(storage, this.type(type));
     const operands = [storage];
-    if (storage === STORAGE.private) operands.push(init === null || init === undefined ? this.zero(type) : this.constant(type, init));
-    this.roots.set(root.id, { id: this.declareTyped('Variable', pointer, ...operands), storage, explicit: false, wrapped: false });
+    if (storage === STORAGE.private)
+      operands.push(init === null || init === undefined ? this.zero(type) : this.constant(type, init));
+    this.roots.set(root.id, {
+      id: this.declareTyped('Variable', pointer, ...operands),
+      storage,
+      explicit: false,
+      wrapped: false,
+    });
   }
 
   // Buffer memory is a Block structure. Only a structure that ends in a runtime-sized array is its own block.
@@ -113,7 +186,8 @@ class SpirvInterface extends SpirvModule {
   }
   sampledImageType(imageType) {
     this.sampledImages ??= new Map();
-    if (!this.sampledImages.has(imageType)) this.sampledImages.set(imageType, this.declare('TypeSampledImage', imageType));
+    if (!this.sampledImages.has(imageType))
+      this.sampledImages.set(imageType, this.declare('TypeSampledImage', imageType));
     return this.sampledImages.get(imageType);
   }
 
@@ -126,7 +200,8 @@ class SpirvInterface extends SpirvModule {
   declareInterface() {
     this.inputVariables = this.program.interface.map(item => this.interfaceVariable(item, 'input'));
     this.outputVariables = this.program.outputs.map(item => this.interfaceVariable(item, 'output'));
-    if (this.stage === 'vertex') this.pointSize = this.interfaceVariable({ builtin: 'point_size', type: F32 }, 'output');
+    if (this.stage === 'vertex')
+      this.pointSize = this.interfaceVariable({ builtin: 'point_size', type: F32 }, 'output');
   }
   interfaceVariable(item, direction) {
     const storage = STORAGE[direction];

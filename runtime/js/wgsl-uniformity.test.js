@@ -54,18 +54,28 @@ test('variables keep what every path left in them', () => {
     ['var x = 0u; if (id == 1) { x = 1; } if (x == 1) { workgroupBarrier(); }'],
     ['var x = 0u; loop { if (x == 1) { workgroupBarrier(); } x = id; if (same == 1) { break; } }'],
     ['var x = 0u; loop { if (same == 1) { break; } x = id; } if (x == 1) { workgroupBarrier(); }'],
-    ['var x = 0u; switch same { case 1: { x = id; break; } default: {} } if (x == 1) { workgroupBarrier(); }'],
+    [
+      'var x = 0u; switch same { case 1: { x = id; break; } default: {} } if (x == 1) { workgroupBarrier(); }',
+    ],
     ['var a = array<u32, 4>(); a[id] = 1; if (a[0] == 1) { workgroupBarrier(); }'],
     ['var v = vec2u(id); v.y = same; if (v.y == 1) { workgroupBarrier(); }'],
-    ['var x = 0u; loop { let y = x; if (same == 1) { continue; } x = id; continuing { if (x == 1) { workgroupBarrier(); } break if y == 1; } }'],
+    [
+      'var x = 0u; loop { let y = x; if (same == 1) { continue; } x = id; continuing { if (x == 1) { workgroupBarrier(); } break if y == 1; } }',
+    ],
   ]);
 });
 
 test('functions pass requirements and varying values to their callers', () => {
   expect(true, [
     ['if (id == 1) { put(&data[0]); }', 'fn put(p: ptr<storage, u32, read_write>) { *p = 1; }'],
-    ['var x = same; read(&x); if (id == 1) { _ = read(&x); } if (x == 1) { workgroupBarrier(); }', 'fn read(p: ptr<function, u32>) -> u32 { return *p; }'],
-    ['var x = id; clear(&x); if (x == 1) { workgroupBarrier(); }', 'fn clear(p: ptr<function, u32>) { *p = 0; }'],
+    [
+      'var x = same; read(&x); if (id == 1) { _ = read(&x); } if (x == 1) { workgroupBarrier(); }',
+      'fn read(p: ptr<function, u32>) -> u32 { return *p; }',
+    ],
+    [
+      'var x = id; clear(&x); if (x == 1) { workgroupBarrier(); }',
+      'fn clear(p: ptr<function, u32>) { *p = 0; }',
+    ],
     ['if (first(same, id) == 1) { workgroupBarrier(); }', 'fn first(a: u32, b: u32) -> u32 { return a; }'],
     ['if (workgroupUniformLoad(&shared_count) == 1) { workgroupBarrier(); }'],
   ]);
@@ -73,9 +83,18 @@ test('functions pass requirements and varying values to their callers', () => {
     ['if (id == 1) { sync(); }', 'fn sync() { inner(); } fn inner() { workgroupBarrier(); }'],
     ['maybe(id);', 'fn maybe(x: u32) { if (x == 1) { workgroupBarrier(); } }'],
     ['var x = id; maybe(&x);', 'fn maybe(p: ptr<function, u32>) { if (*p == 1) { workgroupBarrier(); } }'],
-    ['var x = 0u; fill(&x, id); if (x == 1) { workgroupBarrier(); }', 'fn fill(p: ptr<function, u32>, v: u32) { *p = v; }'],
-    ['var x = 0u; if (id == 1) { one(&x); } if (x == 1) { workgroupBarrier(); }', 'fn one(p: ptr<function, u32>) { *p = 1; }'],
-    ['var x = 0u; var y = id; copy(&x, &y); if (x == 1) { workgroupBarrier(); }', 'fn copy(a: ptr<function, u32>, b: ptr<function, u32>) { *a = *b; }'],
+    [
+      'var x = 0u; fill(&x, id); if (x == 1) { workgroupBarrier(); }',
+      'fn fill(p: ptr<function, u32>, v: u32) { *p = v; }',
+    ],
+    [
+      'var x = 0u; if (id == 1) { one(&x); } if (x == 1) { workgroupBarrier(); }',
+      'fn one(p: ptr<function, u32>) { *p = 1; }',
+    ],
+    [
+      'var x = 0u; var y = id; copy(&x, &y); if (x == 1) { workgroupBarrier(); }',
+      'fn copy(a: ptr<function, u32>, b: ptr<function, u32>) { *a = *b; }',
+    ],
     ['if (second(same, id) == 1) { workgroupBarrier(); }', 'fn second(a: u32, b: u32) -> u32 { return b; }'],
     ['_ = workgroupUniformLoad(&shared_list[id]);'],
     ['load(&shared_list[id]);', 'fn load(p: ptr<workgroup, u32>) { _ = workgroupUniformLoad(p); }'],
@@ -96,7 +115,10 @@ test('diagnostic filters choose the severity, and the message names the call', (
   }
   assert.deepEqual(fragment('diagnostic(off, derivative_uniformity);').messages, []);
   assert.deepEqual(fragment('', '@diagnostic(off, derivative_uniformity)').messages, []);
-  assert.equal(fragment('diagnostic(off, derivative_uniformity);', '@diagnostic(error, derivative_uniformity)').valid, false);
+  assert.equal(
+    fragment('diagnostic(off, derivative_uniformity);', '@diagnostic(error, derivative_uniformity)').valid,
+    false
+  );
 });
 
 test('subgroup operations only need their own subgroup to agree', () => {

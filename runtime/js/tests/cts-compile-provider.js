@@ -13,13 +13,19 @@ class GPUValidationError extends GPUError {}
 class GPUInternalError extends GPUError {}
 class GPUOutOfMemoryError extends GPUError {}
 
-const FEATURES = [...Object.values(ENABLES), 'core-features-and-limits', 'texture-formats-tier1', 'texture-formats-tier2'];
+const FEATURES = [
+  ...Object.values(ENABLES),
+  'core-features-and-limits',
+  'texture-formats-tier1',
+  'texture-formats-tier2',
+];
 // Large enough for every shader in the suite; the compiler does not read limits.
 const LIMITS = new Proxy({}, { get: (_, name) => (typeof name === 'string' && name.startsWith('min') ? 256 : 65536) });
 const unsupported = name => { throw new Error(`the compile-only provider has no ${name}`); };
 const closed = object => new Proxy(object, {
   get(target, name) {
-    if (name in target || typeof name === 'symbol' || name === 'then' || name === 'toJSON') return Reflect.get(target, name);
+    if (name in target || typeof name === 'symbol' || name === 'then' || name === 'toJSON')
+      return Reflect.get(target, name);
     return unsupported(name);
   },
 });

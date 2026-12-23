@@ -1,3 +1,4 @@
+// A uniform array of vec3u with nonzero padding between elements, and the sums it must produce.
 export const uniformArray = `
   const entries = 2;
   @group(0) @binding(0) var<uniform> coefficients: array<vec3u, entries>;

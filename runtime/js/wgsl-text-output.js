@@ -95,7 +95,11 @@ class TextOutput {
   }
   declare(variable, text) {
     const name = this.nameOf(variable);
-    this.write(this.early.has(variable.id) ? `${name} = ${text};` : `${this.declaration(variable.type, name)} = ${text};`);
+    this.write(
+      this.early.has(variable.id)
+        ? `${name} = ${text};`
+        : `${this.declaration(variable.type, name)} = ${text};`
+    );
   }
   call({ target, args, result }) {
     const text = this.callText(target, args);

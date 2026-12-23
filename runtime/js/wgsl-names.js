@@ -27,7 +27,8 @@ for (const element of [I32, U32, F32, F16]) {
 }
 for (const element of [F32, F16]) {
   for (let columns = 2; columns <= 4; columns++) {
-    for (let rows = 2; rows <= 4; rows++) TYPES.set(`mat${columns}x${rows}${element.short}`, matrixOf(element, columns, rows));
+    for (let rows = 2; rows <= 4; rows++)
+      TYPES.set(`mat${columns}x${rows}${element.short}`, matrixOf(element, columns, rows));
   }
 }
 
@@ -57,6 +58,15 @@ const SEVERITIES = new Set(['error', 'warning', 'info', 'off']);
 const UNIFORMITY_SCOPE = Object.freeze({ WHOLE: 'whole', SUBGROUP: 'subgroup' });
 
 export {
-  ACCESS_MODES, ADDRESS_SPACES, DIAGNOSTIC_RULES, ENABLES, GENERATORS, LANGUAGE_FEATURES, PLAIN_TEXTURES, SEVERITIES, UNIFORMITY_SCOPE,
-  TEXEL_FORMATS, TYPES,
+  ACCESS_MODES,
+  ADDRESS_SPACES,
+  DIAGNOSTIC_RULES,
+  ENABLES,
+  GENERATORS,
+  LANGUAGE_FEATURES,
+  PLAIN_TEXTURES,
+  SEVERITIES,
+  UNIFORMITY_SCOPE,
+  TEXEL_FORMATS,
+  TYPES,
 };

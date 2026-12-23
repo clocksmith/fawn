@@ -59,7 +59,11 @@ class InterfaceChecker extends StatementChecker {
     const { builtin, location, blend_src: blend, interpolate, invariant } = found;
     if (!builtin && !location) {
       const stray = blend ?? interpolate ?? invariant;
-      if (stray) this.fail(stray.pos, `@${stray.name} needs ${stray === invariant ? '@builtin(position)' : '@location'}`);
+      if (stray)
+        this.fail(
+          stray.pos,
+          `@${stray.name} needs ${stray === invariant ? '@builtin(position)' : '@location'}`
+        );
       return null;
     }
     if (builtin && location) this.fail(location.pos, '@location and @builtin cannot be combined');
@@ -87,7 +91,8 @@ class InterfaceChecker extends StatementChecker {
   }
 
   interpolation(io, { args: [kind, sampling], pos }) {
-    if (!Object.hasOwn(INTERPOLATION_SAMPLING, kind.name)) this.fail(kind.pos, `unknown interpolation type '${kind.name}'`);
+    if (!Object.hasOwn(INTERPOLATION_SAMPLING, kind.name))
+      this.fail(kind.pos, `unknown interpolation type '${kind.name}'`);
     const allowed = INTERPOLATION_SAMPLING[kind.name];
     if (sampling && !allowed.includes(sampling.name)) {
       this.fail(sampling.pos, `interpolation sampling of '${kind.name}' must be one of ${allowed.join(', ')}`);
@@ -102,9 +107,16 @@ class InterfaceChecker extends StatementChecker {
     const located = members.filter(member => member.io?.location !== undefined);
     const blended = located.filter(member => member.io.blendSrc !== null);
     if (blended.length) {
-      const pair = located.length === 2 && located.every(member => member.io.location === 0 && member.io.blendSrc !== null) &&
-        located[0].io.blendSrc !== located[1].io.blendSrc && located[0].type === located[1].type;
-      if (!pair) this.fail(blended[0].pos, 'dual source blending needs two members of one type, @location(0) @blend_src(0) and @location(0) @blend_src(1)');
+      const pair =
+        located.length === 2 &&
+        located.every(member => member.io.location === 0 && member.io.blendSrc !== null) &&
+        located[0].io.blendSrc !== located[1].io.blendSrc &&
+        located[0].type === located[1].type;
+      if (!pair)
+        this.fail(
+          blended[0].pos,
+          'dual source blending needs two members of one type, @location(0) @blend_src(0) and @location(0) @blend_src(1)'
+        );
       return;
     }
     const seen = new Set();
@@ -123,12 +135,15 @@ class InterfaceChecker extends StatementChecker {
     if (stages.length > 1) this.fail(found[stages[1]].pos, 'a function can have only one shader stage');
     declaration.stage = stages[0] ?? null;
     declaration.mustUse = Boolean(found.must_use);
-    if (found.must_use && !declaration.result) this.fail(found.must_use.pos, '@must_use needs a function that returns a value');
+    if (found.must_use && !declaration.result)
+      this.fail(found.must_use.pos, '@must_use needs a function that returns a value');
     const { workgroup_size: size, subgroup_size: subgroup } = found;
     for (const attribute of [size, subgroup]) {
-      if (attribute && declaration.stage !== 'compute') this.fail(attribute.pos, `@${attribute.name} needs a compute entry point`);
+      if (attribute && declaration.stage !== 'compute')
+        this.fail(attribute.pos, `@${attribute.name} needs a compute entry point`);
     }
-    if (declaration.stage === 'compute' && !size) this.fail(syntax.namePos, 'a compute entry point needs @workgroup_size');
+    if (declaration.stage === 'compute' && !size)
+      this.fail(syntax.namePos, 'a compute entry point needs @workgroup_size');
     if (size) declaration.workgroupSize = this.workgroupSize(size);
     if (subgroup) {
       this.requireExtension('subgroup_size_control', subgroup.pos, '@subgroup_size');
@@ -141,7 +156,8 @@ class InterfaceChecker extends StatementChecker {
     const values = args.map(arg => this.value(arg));
     for (const { stage, type, value, pos } of values) {
       if (stage > OVERRIDE) this.fail(pos, `@${name} needs const-expressions or override-expressions`);
-      if (type !== I32 && type !== U32 && type !== ABSTRACT_INT) this.fail(pos, `@${name} needs i32 or u32, not ${type.name}`);
+      if (type !== I32 && type !== U32 && type !== ABSTRACT_INT)
+        this.fail(pos, `@${name} needs i32 or u32, not ${type.name}`);
       if (stage === CONST && value <= 0) this.fail(pos, `@${name} must be positive`);
     }
     const typed = values.find(value => value.type !== ABSTRACT_INT)?.type ?? I32;
@@ -157,11 +173,14 @@ class InterfaceChecker extends StatementChecker {
       if (!io) this.fail(pos, 'every entry point input and output needs @builtin or @location');
       items.push({ ...io, type, pos, ...path });
     };
-    const sources = direction === 'input' ? params : result ? [{ type: result, io: resultIO, pos: syntax.result.pos }] : [];
+    const sources =
+      direction === 'input' ? params : result ? [{ type: result, io: resultIO, pos: syntax.result.pos }] : [];
     sources.forEach(({ type, io, pos }, param) => {
       if (type.kind !== 'struct') return add(io, type, pos, { param, member: null });
       if (io) this.fail(pos, 'IO attributes cannot be applied to a structure');
-      return type.members.forEach(member => add(member.io, member.type, member.pos ?? pos, { param, member: member.index }));
+      return type.members.forEach(member =>
+        add(member.io, member.type, member.pos ?? pos, { param, member: member.index })
+      );
     });
     const seen = new Set();
     for (const item of items) this.checkItem(item, stage, direction, seen);
@@ -172,16 +191,24 @@ class InterfaceChecker extends StatementChecker {
     const { type, pos } = item;
     if (item.builtin) {
       const known = BUILTIN_VALUES[item.builtin];
-      if (!known[direction]?.includes(stage)) this.fail(pos, `@builtin(${item.builtin}) is not a ${stage} ${direction}`);
+      if (!known[direction]?.includes(stage))
+        this.fail(pos, `@builtin(${item.builtin}) is not a ${stage} ${direction}`);
       if (known.type ? type !== known.type : !this.isClipDistances(type)) {
-        this.fail(pos, `@builtin(${item.builtin}) has type ${known.type?.name ?? 'array<f32, N>, N up to 8'}, not ${type.name}`);
+        this.fail(
+          pos,
+          `@builtin(${item.builtin}) has type ${known.type?.name ?? 'array<f32, N>, N up to 8'}, not ${
+            type.name
+          }`
+        );
       }
     } else {
       if (stage === 'compute') this.fail(pos, 'a compute entry point has no @location inputs or outputs');
       const varying = (stage === 'vertex') === (direction === 'output');
-      if (item.blendSrc !== null && (stage !== 'fragment' || varying)) this.fail(pos, '@blend_src is only for fragment outputs');
+      if (item.blendSrc !== null && (stage !== 'fragment' || varying))
+        this.fail(pos, '@blend_src is only for fragment outputs');
       if (varying) {
-        if (type.integer && item.interpolation !== 'flat') this.fail(pos, 'integer values between stages need @interpolate(flat)');
+        if (type.integer && item.interpolation !== 'flat')
+          this.fail(pos, 'integer values between stages need @interpolate(flat)');
         item.interpolation ??= 'perspective';
         item.sampling ??= 'center';
       } else item.interpolation = item.sampling = null;
@@ -191,12 +218,18 @@ class InterfaceChecker extends StatementChecker {
     seen.add(key);
   }
   isClipDistances(type) {
-    return type.kind === 'array' && type.count !== null && type.count <= MAX_CLIP_DISTANCES && type === arrayOf(F32, type.count);
+    return (
+      type.kind === 'array' &&
+      type.count !== null &&
+      type.count <= MAX_CLIP_DISTANCES &&
+      type === arrayOf(F32, type.count)
+    );
   }
 
   checkEntryPoint(declaration) {
     const { stage, name, syntax } = declaration;
-    if (stage === 'compute' && declaration.result) this.fail(syntax.result.pos, 'a compute entry point cannot return a value');
+    if (stage === 'compute' && declaration.result)
+      this.fail(syntax.result.pos, 'a compute entry point cannot return a value');
     declaration.inputs = this.stageItems(declaration, 'input');
     declaration.outputs = this.stageItems(declaration, 'output');
     if (stage === 'vertex' && !declaration.outputs.some(item => item.builtin === 'position')) {
@@ -215,14 +248,22 @@ class InterfaceChecker extends StatementChecker {
       for (const used of item.uses) reached.add(used);
       if (item.kind === 'fn') {
         for (const { stages, what, pos } of item.requirements) {
-          if (!stages.includes(stage)) this.fail(pos, `${what} cannot be used by ${stage} entry point '${declaration.name}'`);
+          if (!stages.includes(stage))
+            this.fail(pos, `${what} cannot be used by ${stage} entry point '${declaration.name}'`);
         }
       }
       if (item.kind !== 'var') continue;
       const { space, access, type, pos } = item;
-      const mutable = (space === 'storage' && access !== 'read') || (type.kind === 'texture' && type.access && type.access !== 'read');
-      if (stage === 'vertex' && mutable) this.fail(pos, `writable '${item.name}' cannot be used by vertex entry point '${declaration.name}'`);
-      if (stage !== 'compute' && space === 'workgroup') this.fail(pos, `workgroup variable '${item.name}' is used by ${stage} entry point '${declaration.name}'`);
+      const mutable =
+        (space === 'storage' && access !== 'read') ||
+        (type.kind === 'texture' && type.access && type.access !== 'read');
+      if (stage === 'vertex' && mutable)
+        this.fail(pos, `writable '${item.name}' cannot be used by vertex entry point '${declaration.name}'`);
+      if (stage !== 'compute' && space === 'workgroup')
+        this.fail(
+          pos,
+          `workgroup variable '${item.name}' is used by ${stage} entry point '${declaration.name}'`
+        );
       if (space === 'immediate') {
         if (immediate) this.fail(pos, `entry point '${declaration.name}' uses more than one immediate variable`);
         immediate = item;
@@ -230,7 +271,12 @@ class InterfaceChecker extends StatementChecker {
       if (item.group === undefined) continue;
       const slot = `${item.group}/${item.binding}`;
       if (slots.has(slot)) {
-        this.fail(pos, `'${item.name}' and '${slots.get(slot).name}' share @group(${item.group}) @binding(${item.binding}) in entry point '${declaration.name}'`);
+        this.fail(
+          pos,
+          `'${item.name}' and '${slots.get(slot).name}' share @group(${item.group}) @binding(${
+            item.binding
+          }) in entry point '${declaration.name}'`
+        );
       }
       slots.set(slot, item);
     }
@@ -238,4 +284,4 @@ class InterfaceChecker extends StatementChecker {
   }
 }
 
-export { BUILTIN_VALUES, IO_ATTRIBUTES, InterfaceChecker, isPowerOfTwo };
+export { IO_ATTRIBUTES, InterfaceChecker, isPowerOfTwo };

@@ -8,7 +8,8 @@ const WORD_COUNT_SHIFT = 16;
 
 const OP = Object.freeze({
   Extension: 10, ExtInstImport: 11, ExtInst: 12, MemoryModel: 14, EntryPoint: 15, ExecutionMode: 16, Capability: 17,
-  TypeVoid: 19, TypeBool: 20, TypeInt: 21, TypeFloat: 22, TypeVector: 23, TypeMatrix: 24, TypeImage: 25, TypeSampler: 26,
+  TypeVoid: 19, TypeBool: 20, TypeInt: 21, TypeFloat: 22, TypeVector: 23, TypeMatrix: 24, TypeImage: 25,
+  TypeSampler: 26,
   TypeSampledImage: 27, TypeArray: 28, TypeRuntimeArray: 29, TypeStruct: 30, TypePointer: 32, TypeFunction: 33,
   ConstantTrue: 41, ConstantFalse: 42, Constant: 43, ConstantComposite: 44, ConstantNull: 46,
   Function: 54, FunctionParameter: 55, FunctionEnd: 56, FunctionCall: 57, Variable: 59, Load: 61, Store: 62,
@@ -17,7 +18,8 @@ const OP = Object.freeze({
   ImageSampleExplicitLod: 88, ImageSampleDrefImplicitLod: 89, ImageSampleDrefExplicitLod: 90, ImageFetch: 95,
   ImageGather: 96, ImageDrefGather: 97, ImageRead: 98, ImageWrite: 99, ImageQuerySizeLod: 103, ImageQuerySize: 104,
   ImageQueryLevels: 106, ImageQuerySamples: 107, ConvertFToU: 109, ConvertFToS: 110, ConvertSToF: 111, ConvertUToF: 112,
-  FConvert: 115, QuantizeToF16: 116, Bitcast: 124, SNegate: 126, FNegate: 127, IAdd: 128, FAdd: 129, ISub: 130, FSub: 131,
+  FConvert: 115, QuantizeToF16: 116, Bitcast: 124, SNegate: 126, FNegate: 127, IAdd: 128, FAdd: 129, ISub: 130,
+  FSub: 131,
   IMul: 132, FMul: 133, UDiv: 134, SDiv: 135, FDiv: 136, UMod: 137, SRem: 138, FRem: 140, VectorTimesScalar: 142,
   MatrixTimesScalar: 143, VectorTimesMatrix: 144, MatrixTimesVector: 145, MatrixTimesMatrix: 146, Dot: 148, Any: 154,
   All: 155, LogicalEqual: 164, LogicalNotEqual: 165, LogicalOr: 166, LogicalAnd: 167, LogicalNot: 168, Select: 169,
@@ -29,7 +31,8 @@ const OP = Object.freeze({
   DPdxCoarse: 213, DPdyCoarse: 214, FwidthCoarse: 215, ControlBarrier: 224, AtomicLoad: 227, AtomicStore: 228,
   AtomicExchange: 229, AtomicCompareExchange: 230, AtomicIAdd: 234, AtomicISub: 235, AtomicSMin: 236, AtomicUMin: 237,
   AtomicSMax: 238, AtomicUMax: 239, AtomicAnd: 240, AtomicOr: 241, AtomicXor: 242, LoopMerge: 246, SelectionMerge: 247,
-  Label: 248, Branch: 249, BranchConditional: 250, Switch: 251, Kill: 252, Return: 253, ReturnValue: 254, Unreachable: 255,
+  Label: 248, Branch: 249, BranchConditional: 250, Switch: 251, Kill: 252, Return: 253, ReturnValue: 254,
+  Unreachable: 255,
   GroupNonUniformElect: 333, GroupNonUniformAll: 334, GroupNonUniformAny: 335, GroupNonUniformBroadcast: 337,
   GroupNonUniformBroadcastFirst: 338, GroupNonUniformBallot: 339, GroupNonUniformShuffle: 345,
   GroupNonUniformShuffleXor: 346, GroupNonUniformShuffleUp: 347, GroupNonUniformShuffleDown: 348,
@@ -40,7 +43,8 @@ const OP = Object.freeze({
 });
 
 const CAPABILITY = Object.freeze({
-  Shader: 1, Geometry: 2, Float16: 9, ClipDistance: 32, SampleRateShading: 35, Sampled1D: 43, Image1D: 44, SampledCubeArray: 45,
+  Shader: 1, Geometry: 2, Float16: 9, ClipDistance: 32, SampleRateShading: 35, Sampled1D: 43, Image1D: 44,
+  SampledCubeArray: 45,
   StorageImageExtendedFormats: 49, ImageQuery: 50, DerivativeControl: 51, StorageImageWriteWithoutFormat: 56,
   GroupNonUniform: 61, GroupNonUniformVote: 62, GroupNonUniformArithmetic: 63, GroupNonUniformBallot: 64,
   GroupNonUniformShuffle: 65, GroupNonUniformShuffleRelative: 66, GroupNonUniformQuad: 68,
@@ -49,8 +53,10 @@ const CAPABILITY = Object.freeze({
 const STORAGE = Object.freeze({ handle: 0, input: 1, uniform: 2, output: 3, workgroup: 4, private: 6, constant: 6,
   function: 7, immediate: 9, storage: 12 });
 const DECORATION = Object.freeze({
-  Block: 2, ColMajor: 5, ArrayStride: 6, MatrixStride: 7, BuiltIn: 11, NoPerspective: 13, Flat: 14, Centroid: 16, Sample: 17,
-  Invariant: 18, Coherent: 23, NonWritable: 24, NonReadable: 25, Location: 30, Index: 32, Binding: 33, DescriptorSet: 34, Offset: 35,
+  Block: 2, ColMajor: 5, ArrayStride: 6, MatrixStride: 7, BuiltIn: 11, NoPerspective: 13, Flat: 14,
+  Centroid: 16, Sample: 17,
+  Invariant: 18, Coherent: 23, NonWritable: 24, NonReadable: 25, Location: 30, Index: 32, Binding: 33,
+  DescriptorSet: 34, Offset: 35,
 });
 
 const textEncoder = new TextEncoder();

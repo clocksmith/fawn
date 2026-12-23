@@ -1,8 +1,7 @@
 // Evaluation of typed expressions whose operands are all known. The checker folds const-expressions
 // with it; pipeline creation folds override-expressions with it once the override values are known.
-import {
-  bitcastValue, checkBitRange, convertValue, evaluateBinary, evaluateBuiltin, evaluateUnary, narrowToF16,
-} from './wgsl-const.js';
+import { convertValue, evaluateBinary, evaluateUnary, narrowToF16 } from './wgsl-const.js';
+import { bitcastValue, checkBitRange, evaluateBuiltin } from './wgsl-const-builtins.js';
 import { ABSTRACT_INT, F16, F32, elementOf } from './wgsl-type-system.js';
 
 const CONST = 0, OVERRIDE = 1, RUNTIME = 2;
@@ -87,7 +86,8 @@ const PARTIAL = {
 };
 for (const name of ['subgroupShuffle', 'subgroupShuffleXor', 'subgroupShuffleUp', 'subgroupShuffleDown']) {
   PARTIAL[name] = (known, args, fail) => {
-    if (known(1) < 0 || known(1) > MAX_SUBGROUP_INDEX) fail(`the second argument of '${name}' must be from 0 to ${MAX_SUBGROUP_INDEX}`);
+    if (known(1) < 0 || known(1) > MAX_SUBGROUP_INDEX)
+      fail(`the second argument of '${name}' must be from 0 to ${MAX_SUBGROUP_INDEX}`);
   };
 }
 
@@ -108,7 +108,8 @@ function checkPartialBinary(op, element, right, fail) {
 function checkIndex(index, count, fail) {
   if (index === undefined) return;
   const at = Number(index);
-  if (at < 0 || (count !== null && at >= count)) fail(`index ${at} is out of range${count === null ? '' : ` for ${count} elements`}`);
+  if (at < 0 || (count !== null && at >= count))
+    fail(`index ${at} is out of range${count === null ? '' : ` for ${count} elements`}`);
 }
 
 export { CONST, OVERRIDE, RUNTIME, checkIndex, checkPartialBinary, checkPartialBuiltin, evaluate };

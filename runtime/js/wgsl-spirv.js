@@ -115,7 +115,11 @@ class SpirvGenerator extends SpirvTextures {
   }
   variable({ variable, init }) {
     const id = this.id();
-    this.write(this.functions, 'Variable', [this.pointer(STORAGE.function, this.type(variable.type)), id, STORAGE.function]);
+    this.write(this.functions, 'Variable', [
+      this.pointer(STORAGE.function, this.type(variable.type)),
+      id,
+      STORAGE.function,
+    ]);
     this.roots.set(variable.id, { id, storage: STORAGE.function, explicit: false, wrapped: false });
     this.emit('Store', id, init ? this.value(init) : this.zero(variable.type));
   }

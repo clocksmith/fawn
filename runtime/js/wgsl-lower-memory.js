@@ -20,7 +20,9 @@ function constant(type, value) { return { kind: 'const', type, value, reads: fal
 const u32 = value => constant(U32, value);
 const anyReads = list => list.some(item => item.reads);
 
-function binary(op, type, left, right) { return { kind: 'binary', op, type, left, right, reads: left.reads || right.reads }; }
+function binary(op, type, left, right) {
+  return { kind: 'binary', op, type, left, right, reads: left.reads || right.reads };
+}
 function unary(op, value) { return { kind: 'unary', op, type: value.type, value, reads: value.reads }; }
 function native(name, type, args) { return { kind: 'native', name, type, args, reads: anyReads(args) }; }
 function construct(type, args) {
@@ -47,7 +49,8 @@ function raw(kind, type, value) {
 function asUnsigned(value) {
   if (elementOf(value.type) === U32) return value;
   const type = withElement(value.type, U32);
-  if (isConst(value)) return constant(type, Array.isArray(value.value) ? value.value.map(x => x >>> 0) : value.value >>> 0);
+  if (isConst(value))
+    return constant(type, Array.isArray(value.value) ? value.value.map(x => x >>> 0) : value.value >>> 0);
   return raw('convert', type, value);
 }
 
@@ -69,8 +72,11 @@ function hasGaps(type) {
   if (type.kind !== 'struct' && type.kind !== 'array') return false;
   let known = gaps.get(type);
   if (known === undefined) {
-    known = type.kind === 'array' ? type.stride !== type.element.size || hasGaps(type.element) :
-      type.members.some(member => hasGaps(member.type)) || type.members.reduce((sum, member) => sum + member.type.size, 0) !== type.size;
+    known =
+      type.kind === 'array'
+        ? type.stride !== type.element.size || hasGaps(type.element)
+        : type.members.some(member => hasGaps(member.type)) ||
+          type.members.reduce((sum, member) => sum + member.type.size, 0) !== type.size;
     gaps.set(type, known);
   }
   return known;
@@ -187,12 +193,22 @@ class MemoryLowering {
     const { root, steps, type } = path;
     const [step] = steps;
     const offset = step ? step.of.members[step.index].offset : 0;
-    return { kind: 'arrayLength', type: U32, root, member: step ? step.index : null, offset, stride: type.stride, reads: false };
+    return {
+      kind: 'arrayLength',
+      type: U32,
+      root,
+      member: step ? step.index : null,
+      offset,
+      stride: type.stride,
+      reads: false,
+    };
   }
   /** A path that can be used again later: its indices are computed now. */
   stablePath(path) {
     if (path.steps.every(step => typeof step.index === 'number' || isStable(step.index))) return path;
-    const steps = path.steps.map(step => (typeof step.index === 'number' ? step : { ...step, index: this.once(step.index) }));
+    const steps = path.steps.map(step =>
+      typeof step.index === 'number' ? step : { ...step, index: this.once(step.index) }
+    );
     return { ...path, steps };
   }
 
@@ -212,7 +228,12 @@ class MemoryLowering {
   }
   canChange(root) {
     const { space, access } = root;
-    return space !== 'uniform' && space !== 'immediate' && space !== 'constant' && !(space === 'storage' && access === 'read');
+    return (
+      space !== 'uniform' &&
+      space !== 'immediate' &&
+      space !== 'constant' &&
+      !(space === 'storage' && access === 'read')
+    );
   }
 
   // Structures and arrays are read member by member where the memory type differs from the value type.
@@ -285,13 +306,18 @@ class MemoryLowering {
     const words = Math.ceil(width * element.size / WORD);
     let bits;
     if (words === 4) bits = row;
-    else if (words === 3) bits = { kind: 'swizzle', type: vectorOf(U32, 3), value: row, indices: [0, 1, 2], reads: false };
+    else if (words === 3)
+      bits = { kind: 'swizzle', type: vectorOf(U32, 3), value: row, indices: [0, 1, 2], reads: false };
     else if (words === 2) bits = this.halfRow(row, offset);
     else bits = this.wordOf(row, this.divided(this.masked(offset, UNIFORM_ROW - 1), WORD));
     if (element !== F16) return raw('bitcast', type, bits);
     if (width === 1) {
       const shift = binary('*', U32, this.masked(offset, HALF), u32(8));
-      const pair = raw('bitcast', vectorOf(F16, 2), binary('>>', U32, bits, isConst(offset) ? u32((offset.value & HALF) * 8) : shift));
+      const pair = raw(
+        'bitcast',
+        vectorOf(F16, 2),
+        binary('>>', U32, bits, isConst(offset) ? u32((offset.value & HALF) * 8) : shift)
+      );
       return extract(F16, pair, 0);
     }
     if (width === 3) {
@@ -338,7 +364,9 @@ class MemoryLowering {
     const { type } = path;
     const stable = this.stablePath(path);
     if (type.kind === 'array' && type.count > INLINE_LEAVES) {
-      const from = this.rootPath(isConst(value) ? this.program.constantRoot(type, value.value) : this.variable(type, value));
+      const from = this.rootPath(
+        isConst(value) ? this.program.constantRoot(type, value.value) : this.variable(type, value)
+      );
       this.eachPart(from, stable, (source, target) => this.store(target, this.load(source)));
       return;
     }
@@ -348,6 +376,6 @@ class MemoryLowering {
 }
 
 export {
-  MemoryLowering, anyReads, asUnsigned, binary, constant, construct, extract, isConst, isStable, native, raw, splat, u32,
+  MemoryLowering, asUnsigned, binary, constant, construct, extract, isConst, native, raw, splat, u32,
   unary,
 };

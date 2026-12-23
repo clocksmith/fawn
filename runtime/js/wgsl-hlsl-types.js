@@ -40,10 +40,17 @@ class HlslTypes extends TextOutput {
     const name = this.structure(type);
     if (!this.makers.has(type)) {
       this.makers.add(type);
-      const parts = type.kind === 'array' ? Array.from({ length: type.count }, (_, i) => [type.element, `items[${i}]`]) :
-        type.members.map(member => [member.type, this.memberName(member)]);
-      this.definitions.push(`${name} make_${name}(${parts.map(([part], i) => `${this.type(part)} p${i}`).join(', ')}) {`,
-        `  ${name} made;`, ...parts.map(([, field], i) => `  made.${field} = p${i};`), '  return made;', '}');
+      const parts =
+        type.kind === 'array'
+          ? Array.from({ length: type.count }, (_, i) => [type.element, `items[${i}]`])
+          : type.members.map(member => [member.type, this.memberName(member)]);
+      this.definitions.push(
+        `${name} make_${name}(${parts.map(([part], i) => `${this.type(part)} p${i}`).join(', ')}) {`,
+        `  ${name} made;`,
+        ...parts.map(([, field], i) => `  made.${field} = p${i};`),
+        '  return made;',
+        '}'
+      );
     }
     return `make_${name}`;
   }
@@ -85,7 +92,8 @@ class HlslTypes extends TextOutput {
   }
   initializer(type, value) {
     if (type.kind === 'array') return `{ { ${value.map(item => this.initializer(type.element, item)).join(', ')} } }`;
-    if (type.kind === 'struct') return `{ ${value.map((item, i) => this.initializer(type.members[i].type, item)).join(', ')} }`;
+    if (type.kind === 'struct')
+      return `{ ${value.map((item, i) => this.initializer(type.members[i].type, item)).join(', ')} }`;
     return this.constant(type, value);
   }
 }

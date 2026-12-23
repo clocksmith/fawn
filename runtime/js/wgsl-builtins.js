@@ -28,14 +28,17 @@ function overloads(elements, count, shape) {
     for (const element of elements) {
       if (element.abstract && !constant) continue;
       const candidate = shape(element, types);
-      if (candidate && candidate.params.every((type, i) => conversionRank(types[i], type) !== Infinity)) return candidate;
+      if (candidate && candidate.params.every((type, i) => conversionRank(types[i], type) !== Infinity))
+        return candidate;
     }
     return null;
   };
 }
 function fixed(params, result) {
-  return types => (types.length === params.length && params.every((type, i) => conversionRank(types[i], type) !== Infinity) ?
-    { params, result } : null);
+  return types =>
+    types.length === params.length && params.every((type, i) => conversionRank(types[i], type) !== Infinity)
+      ? { params, result }
+      : null;
 }
 function isValue(type) { return isScalar(type) || isVector(type); }
 // A scalar or vector function whose parameters all have the type of the first argument.
@@ -108,86 +111,136 @@ function uniformLoad([pointer, ...rest]) {
   return store.constructible ? { params: [pointer], result: store } : null;
 }
 function arrayLength([pointer, ...rest]) {
-  if (rest.length || pointer?.kind !== 'pointer' || !pointer.store.runtime || pointer.store.kind !== 'array') return null;
+  if (rest.length || pointer?.kind !== 'pointer' || !pointer.store.runtime || pointer.store.kind !== 'array')
+    return null;
   return { params: [pointer], result: U32 };
 }
 
 const constant = resolve => ({ resolve, mustUse: true, constant: true });
 const BUILTINS = {
   // Logical
-  all: constant(types => (types.length === 1 && isValue(types[0]) && elementOf(types[0]) === BOOL ? { params: types, result: BOOL } : null)),
-  any: constant(types => (types.length === 1 && isValue(types[0]) && elementOf(types[0]) === BOOL ? { params: types, result: BOOL } : null)),
+  all: constant(types =>
+    types.length === 1 && isValue(types[0]) && elementOf(types[0]) === BOOL
+      ? { params: types, result: BOOL }
+      : null
+  ),
+  any: constant(types =>
+    types.length === 1 && isValue(types[0]) && elementOf(types[0]) === BOOL
+      ? { params: types, result: BOOL }
+      : null
+  ),
   select: constant((types, isConstant) => {
-    const of = condition => overloads(VALUES, 3, (element, [first]) => {
-      if (!isValue(first)) return null;
-      const type = withElement(first, element);
-      return { params: [type, type, condition(type)], result: type };
-    })(types, isConstant);
+    const of = condition =>
+      overloads(VALUES, 3, (element, [first]) => {
+        if (!isValue(first)) return null;
+        const type = withElement(first, element);
+        return { params: [type, type, condition(type)], result: type };
+      })(types, isConstant);
     return of(() => BOOL) ?? of(type => withElement(type, BOOL));
   }),
   arrayLength: { resolve: arrayLength, mustUse: true },
 
   // Numeric
-  abs: constant(componentwise(NUMERIC, 1)), min: constant(componentwise(NUMERIC, 2)),
-  max: constant(componentwise(NUMERIC, 2)), clamp: constant(componentwise(NUMERIC, 3)),
+  abs: constant(componentwise(NUMERIC, 1)),
+  min: constant(componentwise(NUMERIC, 2)),
+  max: constant(componentwise(NUMERIC, 2)),
+  clamp: constant(componentwise(NUMERIC, 3)),
   sign: constant(componentwise(SIGNED, 1)),
   dot: constant(vectors(NUMERIC, 2, elementType)),
-  cross: constant(overloads(FLOATS, 2, element => {
-    const type = vectorOf(element, 3);
-    return { params: [type, type], result: type };
-  })),
-  normalize: constant(vectors(FLOATS, 1, sameType)), faceForward: constant(vectors(FLOATS, 3, sameType)),
+  cross: constant(
+    overloads(FLOATS, 2, element => {
+      const type = vectorOf(element, 3);
+      return { params: [type, type], result: type };
+    })
+  ),
+  normalize: constant(vectors(FLOATS, 1, sameType)),
+  faceForward: constant(vectors(FLOATS, 3, sameType)),
   reflect: constant(vectors(FLOATS, 2, sameType)),
-  refract: constant(overloads(FLOATS, 3, (element, [first]) => {
-    if (!isVector(first)) return null;
-    const type = withElement(first, element);
-    return { params: [type, type, element], result: type };
-  })),
-  length: constant(overloads(FLOATS, 1, (element, [first]) =>
-    (isValue(first) ? { params: [withElement(first, element)], result: element } : null))),
-  distance: constant(overloads(FLOATS, 2, (element, [first]) => {
-    if (!isValue(first)) return null;
-    const type = withElement(first, element);
-    return { params: [type, type], result: element };
-  })),
-  mix: constant((types, isConstant) => componentwise(FLOATS, 3)(types, isConstant) ??
+  refract: constant(
     overloads(FLOATS, 3, (element, [first]) => {
       if (!isVector(first)) return null;
       const type = withElement(first, element);
       return { params: [type, type, element], result: type };
-    })(types, isConstant)),
-  ldexp: constant(overloads(FLOATS, 2, (element, [first]) => {
-    if (!isValue(first)) return null;
-    const type = withElement(first, element);
-    return { params: [type, withElement(type, element.abstract ? ABSTRACT_INT : I32)], result: type };
-  })),
-  frexp: constant(decomposition('frexp')), modf: constant(decomposition('modf')),
+    })
+  ),
+  length: constant(
+    overloads(FLOATS, 1, (element, [first]) =>
+      isValue(first) ? { params: [withElement(first, element)], result: element } : null
+    )
+  ),
+  distance: constant(
+    overloads(FLOATS, 2, (element, [first]) => {
+      if (!isValue(first)) return null;
+      const type = withElement(first, element);
+      return { params: [type, type], result: element };
+    })
+  ),
+  mix: constant(
+    (types, isConstant) =>
+      componentwise(FLOATS, 3)(types, isConstant) ??
+      overloads(FLOATS, 3, (element, [first]) => {
+        if (!isVector(first)) return null;
+        const type = withElement(first, element);
+        return { params: [type, type, element], result: type };
+      })(types, isConstant)
+  ),
+  ldexp: constant(
+    overloads(FLOATS, 2, (element, [first]) => {
+      if (!isValue(first)) return null;
+      const type = withElement(first, element);
+      return { params: [type, withElement(type, element.abstract ? ABSTRACT_INT : I32)], result: type };
+    })
+  ),
+  frexp: constant(decomposition('frexp')),
+  modf: constant(decomposition('modf')),
   quantizeToF16: constant(componentwise([F32], 1)),
-  determinant: constant(overloads(FLOATS, 1, (element, [m]) =>
-    (m.kind === 'matrix' && m.columns === m.rows ? { params: [withElement(m, element)], result: element } : null))),
-  transpose: constant(overloads(FLOATS, 1, (element, [m]) =>
-    (m.kind === 'matrix' ? { params: [withElement(m, element)], result: matrixOf(element, m.rows, m.columns) } : null))),
-  extractBits: constant(overloads(INTEGERS, 3, (element, [first]) => {
-    if (!isValue(first)) return null;
-    const type = withElement(first, element);
-    return { params: [type, U32, U32], result: type };
-  })),
-  insertBits: constant(overloads(INTEGERS, 4, (element, [first]) => {
-    if (!isValue(first)) return null;
-    const type = withElement(first, element);
-    return { params: [type, type, U32, U32], result: type };
-  })),
-  dot4U8Packed: constant(fixed([U32, U32], U32)), dot4I8Packed: constant(fixed([U32, U32], I32)),
+  determinant: constant(
+    overloads(FLOATS, 1, (element, [m]) =>
+      m.kind === 'matrix' && m.columns === m.rows
+        ? { params: [withElement(m, element)], result: element }
+        : null
+    )
+  ),
+  transpose: constant(
+    overloads(FLOATS, 1, (element, [m]) =>
+      m.kind === 'matrix'
+        ? { params: [withElement(m, element)], result: matrixOf(element, m.rows, m.columns) }
+        : null
+    )
+  ),
+  extractBits: constant(
+    overloads(INTEGERS, 3, (element, [first]) => {
+      if (!isValue(first)) return null;
+      const type = withElement(first, element);
+      return { params: [type, U32, U32], result: type };
+    })
+  ),
+  insertBits: constant(
+    overloads(INTEGERS, 4, (element, [first]) => {
+      if (!isValue(first)) return null;
+      const type = withElement(first, element);
+      return { params: [type, type, U32, U32], result: type };
+    })
+  ),
+  dot4U8Packed: constant(fixed([U32, U32], U32)),
+  dot4I8Packed: constant(fixed([U32, U32], I32)),
 
   // Packing
-  pack4x8snorm: constant(fixed([vectorOf(F32, 4)], U32)), pack4x8unorm: constant(fixed([vectorOf(F32, 4)], U32)),
-  pack4xI8: constant(fixed([vectorOf(I32, 4)], U32)), pack4xU8: constant(fixed([vectorOf(U32, 4)], U32)),
-  pack4xI8Clamp: constant(fixed([vectorOf(I32, 4)], U32)), pack4xU8Clamp: constant(fixed([vectorOf(U32, 4)], U32)),
-  pack2x16snorm: constant(fixed([vectorOf(F32, 2)], U32)), pack2x16unorm: constant(fixed([vectorOf(F32, 2)], U32)),
+  pack4x8snorm: constant(fixed([vectorOf(F32, 4)], U32)),
+  pack4x8unorm: constant(fixed([vectorOf(F32, 4)], U32)),
+  pack4xI8: constant(fixed([vectorOf(I32, 4)], U32)),
+  pack4xU8: constant(fixed([vectorOf(U32, 4)], U32)),
+  pack4xI8Clamp: constant(fixed([vectorOf(I32, 4)], U32)),
+  pack4xU8Clamp: constant(fixed([vectorOf(U32, 4)], U32)),
+  pack2x16snorm: constant(fixed([vectorOf(F32, 2)], U32)),
+  pack2x16unorm: constant(fixed([vectorOf(F32, 2)], U32)),
   pack2x16float: constant(fixed([vectorOf(F32, 2)], U32)),
-  unpack4x8snorm: constant(fixed([U32], vectorOf(F32, 4))), unpack4x8unorm: constant(fixed([U32], vectorOf(F32, 4))),
-  unpack4xI8: constant(fixed([U32], vectorOf(I32, 4))), unpack4xU8: constant(fixed([U32], vectorOf(U32, 4))),
-  unpack2x16snorm: constant(fixed([U32], vectorOf(F32, 2))), unpack2x16unorm: constant(fixed([U32], vectorOf(F32, 2))),
+  unpack4x8snorm: constant(fixed([U32], vectorOf(F32, 4))),
+  unpack4x8unorm: constant(fixed([U32], vectorOf(F32, 4))),
+  unpack4xI8: constant(fixed([U32], vectorOf(I32, 4))),
+  unpack4xU8: constant(fixed([U32], vectorOf(U32, 4))),
+  unpack2x16snorm: constant(fixed([U32], vectorOf(F32, 2))),
+  unpack2x16unorm: constant(fixed([U32], vectorOf(F32, 2))),
   unpack2x16float: constant(fixed([U32], vectorOf(F32, 2))),
 
   // Synchronization and workgroup memory
@@ -206,24 +259,64 @@ const BUILTINS = {
 for (const name of ['Add', 'Sub', 'Max', 'Min', 'And', 'Or', 'Xor', 'Exchange']) {
   BUILTINS['atomic' + name] = { resolve: atomic(1, sameType), effect: true, atomic: true, writes: true };
 }
-for (const name of ['acos', 'acosh', 'asin', 'asinh', 'atan', 'atanh', 'ceil', 'cos', 'cosh', 'degrees', 'exp', 'exp2',
-  'floor', 'fract', 'inverseSqrt', 'log', 'log2', 'radians', 'round', 'saturate', 'sin', 'sinh', 'sqrt', 'tan', 'tanh', 'trunc']) {
+for (const name of [
+  'acos',
+  'acosh',
+  'asin',
+  'asinh',
+  'atan',
+  'atanh',
+  'ceil',
+  'cos',
+  'cosh',
+  'degrees',
+  'exp',
+  'exp2',
+  'floor',
+  'fract',
+  'inverseSqrt',
+  'log',
+  'log2',
+  'radians',
+  'round',
+  'saturate',
+  'sin',
+  'sinh',
+  'sqrt',
+  'tan',
+  'tanh',
+  'trunc',
+]) {
   BUILTINS[name] = constant(componentwise(FLOATS, 1));
 }
 for (const name of ['atan2', 'pow', 'step']) BUILTINS[name] = constant(componentwise(FLOATS, 2));
 for (const name of ['fma', 'smoothstep']) BUILTINS[name] = constant(componentwise(FLOATS, 3));
-for (const name of ['countLeadingZeros', 'countOneBits', 'countTrailingZeros', 'firstLeadingBit', 'firstTrailingBit', 'reverseBits']) {
+for (const name of [
+  'countLeadingZeros',
+  'countOneBits',
+  'countTrailingZeros',
+  'firstLeadingBit',
+  'firstTrailingBit',
+  'reverseBits',
+]) {
   BUILTINS[name] = constant(componentwise(INTEGERS, 1));
 }
 for (const name of ['dpdx', 'dpdy', 'fwidth']) {
   for (const precision of ['', 'Coarse', 'Fine']) {
-    BUILTINS[name + precision] = { resolve: componentwise([F32], 1), stages: FRAGMENT, mustUse: true, derivative: true };
+    BUILTINS[name + precision] = {
+      resolve: componentwise([F32], 1),
+      stages: FRAGMENT,
+      mustUse: true,
+      derivative: true,
+    };
   }
 }
 
 const subgroup = (resolve, extra) => ({ resolve, stages: SUBGROUP_STAGES, mustUse: true, subgroup: true, ...extra });
-const byIndex = (types, elements) => overloads(elements, 1, (element, [first]) =>
-  (isValue(first) ? { params: [withElement(first, element)], result: withElement(first, element) } : null))(types.slice(0, 1), false);
+const byIndex = (types, elements) =>
+  overloads(elements, 1, (element, [first]) =>
+    isValue(first) ? { params: [withElement(first, element)], result: withElement(first, element) } : null
+  )(types.slice(0, 1), false);
 // A value and an index of type i32 or u32.
 const indexed = indices => types => {
   if (types.length !== 2) return null;
@@ -231,7 +324,17 @@ const indexed = indices => types => {
   const index = indices.find(type => conversionRank(types[1], type) !== Infinity);
   return value && index ? { params: [value.params[0], index], result: value.result } : null;
 };
-for (const name of ['Add', 'Mul', 'Max', 'Min', 'ExclusiveAdd', 'ExclusiveMul', 'InclusiveAdd', 'InclusiveMul', 'BroadcastFirst']) {
+for (const name of [
+  'Add',
+  'Mul',
+  'Max',
+  'Min',
+  'ExclusiveAdd',
+  'ExclusiveMul',
+  'InclusiveAdd',
+  'InclusiveMul',
+  'BroadcastFirst',
+]) {
   BUILTINS['subgroup' + name] = subgroup(componentwise(CONCRETE, 1));
 }
 for (const name of ['And', 'Or', 'Xor']) BUILTINS['subgroup' + name] = subgroup(componentwise(INTEGERS, 1));

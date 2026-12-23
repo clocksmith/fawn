@@ -1,3 +1,4 @@
+// Invocations exchange values through workgroup memory sized by an override, across a barrier.
 export const workgroupMemory = `
 override width: u32 = 4;
 var<workgroup> exchange: array<u32, width>;

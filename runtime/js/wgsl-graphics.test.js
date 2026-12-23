@@ -98,29 +98,55 @@ for (const { kind, program, args } of programs) {
   });
 }
 
-for (const [code, split] of [[graphics, 'row'], [interpolatedGraphics, 'interpolated column'], [arrayGraphics, 'local array']]) {
+for (const [code, split] of [
+  [graphics, 'row'],
+  [interpolatedGraphics, 'interpolated column'],
+  [arrayGraphics, 'local array'],
+]) {
   deviceTest(`JS-compiled WGSL renders exact foreground and background pixels by ${split}`, async device => {
     const vertices = Float32Array.of(-1, -1, 0, -1, -1, 1, 0, -1, 0, 1, -1, 1);
-    const vertexBuffer = device.createBuffer({ size: vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    const vertexBuffer = device.createBuffer({
+      size: vertices.byteLength,
+      usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+    });
     device.queue.writeBuffer(vertexBuffer, 0, vertices);
-    const texture = device.createTexture({ format: 'rgba8unorm', size: [4, 4], usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+    const texture = device.createTexture({
+      format: 'rgba8unorm',
+      size: [4, 4],
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+    });
     const module = device.createShaderModule({ code });
-    const pipeline = device.createRenderPipeline({ layout: 'auto',
-      vertex: { module, entryPoint: 'vertices', buffers: [{ arrayStride: 8, attributes: [{ format: 'float32x2', offset: 0, shaderLocation: 0 }] }] },
-      fragment: { module, entryPoint: 'colors', targets: [{ format: 'rgba8unorm' }] } });
+    const pipeline = device.createRenderPipeline({
+      layout: 'auto',
+      vertex: {
+        module,
+        entryPoint: 'vertices',
+        buffers: [{ arrayStride: 8, attributes: [{ format: 'float32x2', offset: 0, shaderLocation: 0 }] }],
+      },
+      fragment: { module, entryPoint: 'colors', targets: [{ format: 'rgba8unorm' }] },
+    });
     submit(device, encoder => {
-      const pass = encoder.beginRenderPass({ colorAttachments: [{ view: texture.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 1, 1] }] });
+      const pass = encoder.beginRenderPass({
+        colorAttachments: [
+          { view: texture.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 1, 1] },
+        ],
+      });
       pass.setPipeline(pipeline);
       pass.setVertexBuffer(0, vertexBuffer);
       pass.draw(split === 'local array' ? 3 : 6);
       pass.end();
     });
     const pixel = await readPixels(device, texture);
-    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
-      const red = split === 'interpolated column' ? x === 0 : y < 2;
-      // With positions (-1,-1),(-1,3),(1,-1), the right edge moves half a pixel per row.
-      const outside = split === 'local array' ? x + 0.5 > 2 + (y + 0.5) / 2 : x >= 2;
-      assert.deepEqual(pixel(x, y), [...(outside ? [0, 0, 255] : red ? [255, 0, 0] : [0, 255, 0]), 255], `pixel ${x}, ${y}`);
-    }
+    for (let y = 0; y < 4; y++)
+      for (let x = 0; x < 4; x++) {
+        const red = split === 'interpolated column' ? x === 0 : y < 2;
+        // With positions (-1,-1),(-1,3),(1,-1), the right edge moves half a pixel per row.
+        const outside = split === 'local array' ? x + 0.5 > 2 + (y + 0.5) / 2 : x >= 2;
+        assert.deepEqual(
+          pixel(x, y),
+          [...(outside ? [0, 0, 255] : red ? [255, 0, 0] : [0, 255, 0]), 255],
+          `pixel ${x}, ${y}`
+        );
+      }
   });
 }

@@ -1,6 +1,6 @@
 // Statement checking. Produces typed statements { kind, pos, behavior, ... }. `behavior` is the WGSL
 // behavior set: how control can leave the statement.
-import { ExpressionChecker } from './wgsl-check-expressions.js';
+import { CallChecker } from './wgsl-check-calls.js';
 import { CONST, RUNTIME } from './wgsl-fold.js';
 import { DIAGNOSTIC_RULES, SEVERITIES } from './wgsl-names.js';
 import { BOOL, I32, U32, concretize } from './wgsl-type-system.js';
@@ -9,7 +9,7 @@ const NEXT = 1, BREAK = 2, CONTINUE = 4, RETURN = 8;
 const MAX_CASE_SELECTORS = 1023;
 const FUNCTION_SPACE = 'function';
 
-class StatementChecker extends ExpressionChecker {
+class StatementChecker extends CallChecker {
   // === Diagnostic filters ===
   checkControl({ severity, severityPos, rule, rulePos }) {
     if (!SEVERITIES.has(severity)) this.fail(severityPos, `unknown severity '${severity}'`);
@@ -150,7 +150,9 @@ class StatementChecker extends ExpressionChecker {
     let value = this.value(syntax.value);
     const type = this.declaredType(syntax, value);
     value = this.convert(value, type, 'use');
-    const handle = value.kind === 'handle' || (value.kind === 'value' && (type.kind === 'texture' || type.kind === 'sampler'));
+    const handle =
+      value.kind === 'handle' ||
+      (value.kind === 'value' && (type.kind === 'texture' || type.kind === 'sampler'));
     if (!type.constructible && type.kind !== 'pointer' && !handle) {
       this.fail(syntax.namePos, `'let' cannot hold a value of type ${type.name}`);
     }
@@ -167,7 +169,8 @@ class StatementChecker extends ExpressionChecker {
   }
   constInitializer(syntax) {
     let value = this.value(syntax.value);
-    if (value.stage !== CONST) this.fail(syntax.value.pos, `the initializer of '${syntax.name}' must be a const-expression`);
+    if (value.stage !== CONST)
+      this.fail(syntax.value.pos, `the initializer of '${syntax.name}' must be a const-expression`);
     if (syntax.type) value = this.convert(value, this.type(syntax.type), 'use');
     if (!value.type.constructible) this.fail(syntax.namePos, `'const' cannot hold a value of type ${value.type.name}`);
     return value;
@@ -214,7 +217,8 @@ class StatementChecker extends ExpressionChecker {
   }
   step(syntax) {
     const { store } = this.target(syntax.target, 'read_write');
-    if (store !== I32 && store !== U32) this.fail(syntax.pos, `'${syntax.op}${syntax.op}' needs i32 or u32, not ${store.name}`);
+    if (store !== I32 && store !== U32)
+      this.fail(syntax.pos, `'${syntax.op}${syntax.op}' needs i32 or u32, not ${store.name}`);
     return this.compound(syntax, syntax.op, this.constant(store, 1, syntax.pos), syntax.target);
   }
 
@@ -266,14 +270,18 @@ class StatementChecker extends ExpressionChecker {
     const { pos, clauses } = syntax;
     let selector = this.value(syntax.selector);
     return this.filtered(syntax.bodyAttributes, () => {
-      const lists = clauses.map(clause => clause.selectors.map(item => (item.kind === 'default' ? null : this.value(item))));
+      const lists = clauses.map(clause =>
+        clause.selectors.map(item => (item.kind === 'default' ? null : this.value(item)))
+      );
       const values = lists.flat().filter(Boolean);
       const isDefault = lists.flat().filter(item => !item).length;
       if (isDefault !== 1) this.fail(pos, `a switch needs exactly one default clause, not ${isDefault}`);
       if (values.length + 1 > MAX_CASE_SELECTORS) this.fail(pos, 'the switch has too many case selectors');
-      for (const value of values) if (value.stage !== CONST) this.fail(value.pos, 'a case selector must be a const-expression');
+      for (const value of values)
+        if (value.stage !== CONST) this.fail(value.pos, 'a case selector must be a const-expression');
       const concreteType = [selector, ...values].find(value => !value.type.abstract)?.type ?? I32;
-      if (concreteType !== I32 && concreteType !== U32) this.fail(pos, `a switch needs i32 or u32, not ${concreteType.name}`);
+      if (concreteType !== I32 && concreteType !== U32)
+        this.fail(pos, `a switch needs i32 or u32, not ${concreteType.name}`);
       selector = this.convert(selector, concreteType, 'select on');
       const seen = new Set();
       this.flow = { kind: 'switch', parent: this.flow };
@@ -311,7 +319,9 @@ class StatementChecker extends ExpressionChecker {
       const body = this.sequence(syntax.body, pos);
       let continuing = null, breakIf = null;
       if (syntax.continuing) {
-        ({ continuing, breakIf } = this.filtered(syntax.continuing.attributes, () => this.continuingBlock(syntax.continuing, flow)));
+        ({ continuing, breakIf } = this.filtered(syntax.continuing.attributes, () =>
+          this.continuingBlock(syntax.continuing, flow)
+        ));
       }
       this.flow = flow.parent;
       this.leaveScope();

@@ -1,3 +1,4 @@
+// Uniform buffers: array stride, sizes, read-only access and values on a device.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GPUBufferUsage as B, GPUShaderStage } from './gpu-constants.js';
@@ -27,11 +28,18 @@ deviceTest('public layout and buffer usage validation distinguish uniforms from 
   ] });
   for (const buffer of [storage, small]) assert.notEqual(await validationError(device, bind(buffer)), null);
   assert.equal(await validationError(device, bind(uniform)), null);
-  for (const [type, minBindingSize, pass] of [['uniform', 0, true], ['uniform', 32, true], ['uniform', 16, false], ['read-only-storage', 32, false]]) {
-    const group = device.createBindGroupLayout({ entries: [
-      { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type, minBindingSize } },
-      { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
-    ] });
+  for (const [type, minBindingSize, pass] of [
+    ['uniform', 0, true],
+    ['uniform', 32, true],
+    ['uniform', 16, false],
+    ['read-only-storage', 32, false],
+  ]) {
+    const group = device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type, minBindingSize } },
+        { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+      ],
+    });
     const layout = device.createPipelineLayout({ bindGroupLayouts: [group] });
     const result = device.createComputePipelineAsync({ layout, compute: { module } });
     if (pass) await result;
