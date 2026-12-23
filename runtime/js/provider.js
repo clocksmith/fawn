@@ -6,7 +6,8 @@ import { GPUComputePassEncoder } from './gpu-compute-pass.js';
 import { GPUDevice } from './gpu-device.js';
 import { GPUCommandBuffer, GPUCommandEncoder } from './gpu-encoder.js';
 import {
-  GPUDeviceLostInfo, GPUError, GPUInternalError, GPUOutOfMemoryError, GPUPipelineError, GPUUncapturedErrorEvent, GPUValidationError,
+  GPUDeviceLostInfo, GPUError, GPUInternalError, GPUOutOfMemoryError, GPUPipelineError, GPUUncapturedErrorEvent,
+  GPUValidationError,
 } from './gpu-errors.js';
 import { GPUBindGroupLayout, GPUPipelineLayout } from './gpu-layouts.js';
 import { GPUSupportedFeatures, GPUSupportedLimits, WGSLLanguageFeatures } from './gpu-limits.js';
@@ -77,12 +78,12 @@ function preflightShaderSource(code) {
 
 /** The interface objects WebGPU code expects as globals. */
 const interfaces = Object.freeze({
-  GPU: adapters.GPU, GPUAdapter: adapters.GPUAdapter, GPUAdapterInfo: adapters.GPUAdapterInfo, GPUBindGroup, GPUBindGroupLayout,
-  GPUBuffer, GPUCommandBuffer, GPUCommandEncoder, GPUCompilationInfo, GPUCompilationMessage, GPUComputePassEncoder,
-  GPUComputePipeline, GPUDevice, GPUDeviceLostInfo, GPUError, GPUExternalTexture, GPUInternalError, GPUOutOfMemoryError, GPUPipelineError,
-  GPUPipelineLayout, GPUQuerySet, GPUQueue, GPURenderBundle, GPURenderBundleEncoder, GPURenderPassEncoder, GPURenderPipeline,
-  GPUSampler, GPUShaderModule, GPUSupportedFeatures, GPUSupportedLimits, GPUTexture, GPUTextureView, GPUUncapturedErrorEvent,
-  GPUValidationError, WGSLLanguageFeatures,
+  GPU: adapters.GPU, GPUAdapter: adapters.GPUAdapter, GPUAdapterInfo: adapters.GPUAdapterInfo, GPUBindGroup,
+  GPUBindGroupLayout, GPUBuffer, GPUCommandBuffer, GPUCommandEncoder, GPUCompilationInfo, GPUCompilationMessage,
+  GPUComputePassEncoder, GPUComputePipeline, GPUDevice, GPUDeviceLostInfo, GPUError, GPUExternalTexture,
+  GPUInternalError, GPUOutOfMemoryError, GPUPipelineError, GPUPipelineLayout, GPUQuerySet, GPUQueue, GPURenderBundle,
+  GPURenderBundleEncoder, GPURenderPassEncoder, GPURenderPipeline, GPUSampler, GPUShaderModule, GPUSupportedFeatures,
+  GPUSupportedLimits, GPUTexture, GPUTextureView, GPUUncapturedErrorEvent, GPUValidationError, WGSLLanguageFeatures,
 });
 
 /** Whether `value` is a device this engine opened. */
@@ -106,5 +107,6 @@ function isInvalid(object) {
 }
 
 export {
-  canRecordCommands, createGPU, interfaces, isDevice, isInvalid, isLost, preflightShaderSource, recordCommands, resolveHost, submitRecorded,
+  canRecordCommands, createGPU, interfaces, isDevice, isInvalid, isLost, preflightShaderSource, recordCommands,
+  resolveHost, submitRecorded,
 };

@@ -48,9 +48,12 @@ const lastLine = text => text.trim().split('\n').at(-1) ?? '';
 
 function runWorker(host, runtime, request) {
   const child = spawnSync(hostCommand(host), [WORKER, JSON.stringify(request)], {
-    env: { ...environmentFor(runtime), ...DISK_CACHES_OFF }, encoding: 'utf8', timeout: PROCESS_TIMEOUT_MS, maxBuffer: OUTPUT_LIMIT_BYTES,
+    env: { ...environmentFor(runtime), ...DISK_CACHES_OFF },
+    encoding: 'utf8', timeout: PROCESS_TIMEOUT_MS, maxBuffer: OUTPUT_LIMIT_BYTES,
   });
-  if (child.status !== 0) throw new Error(`the ${runtime} process ended with ${child.signal ?? child.status}: ${child.stderr.trim()}`);
+  if (child.status !== 0) {
+    throw new Error(`the ${runtime} process ended with ${child.signal ?? child.status}: ${child.stderr.trim()}`);
+  }
   const report = JSON.parse(lastLine(child.stdout));
   if (report.runtime !== runtime) throw new Error(`asked for the ${runtime} runtime, but ${report.runtime} ran`);
   return report.results;
@@ -69,7 +72,8 @@ function summarize(processes, key, operations) {
 }
 
 function collect(options) {
-  const samples = new Map(options.workloads.map(({ name }) => [name, Object.fromEntries(RUNTIMES.map(runtime => [runtime, []]))]));
+  const noSamples = () => Object.fromEntries(RUNTIMES.map(runtime => [runtime, []]));
+  const samples = new Map(options.workloads.map(({ name }) => [name, noSamples()]));
   const request = { workloads: options.workloads.map(({ name }) => name), rounds: options.rounds, warmups: WARMUPS };
   for (let pair = 0; pair < options.processes; pair += 1) {
     for (const runtime of pair % 2 ? RUNTIMES.toReversed() : RUNTIMES) {

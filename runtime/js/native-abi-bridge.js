@@ -5,8 +5,9 @@
 import assert from 'node:assert/strict';
 import { createInterface } from 'node:readline';
 import {
-  ERROR_FILTERS, ERROR_TYPE, FEATURE_LEVELS, FEATURE_NAMES, PIPELINE_STATUS, STATUS, errorTypeOf, packCompilationMessages, packError,
-  packFuture, packLimits, readConstants, readDeviceDescriptor, readGroupEntries, readLayoutEntries, readSamplerDescriptor, readWords,
+  ERROR_FILTERS, ERROR_TYPE, FEATURE_LEVELS, FEATURE_NAMES, PIPELINE_STATUS, STATUS, errorTypeOf,
+  packCompilationMessages, packError, packFuture, packLimits, readConstants, readDeviceDescriptor, readGroupEntries,
+  readLayoutEntries, readSamplerDescriptor, readWords,
 } from './native-abi-wire.js';
 import { admitNativeRange, nativeMapping, readNativeMapping, unmapNativeBuffer, uploadNativeMapping } from './native-mapping.js';
 
@@ -159,7 +160,8 @@ const DEVICE_OPERATIONS = {
   shader_info(session, { a }) {
     const { source, module } = session.get(a, 'shaderModule');
     return session.track(module.getCompilationInfo(),
-      ({ messages }) => (messages.length === 0 ? {} : { resultId: session.save('diagnostics', packCompilationMessages(source, messages)) }),
+      ({ messages }) => (messages.length === 0 ? {}
+        : { resultId: session.save('diagnostics', packCompilationMessages(source, messages)) }),
       () => ({ status: STATUS.CANCELLED }));
   },
   diagnostics(session, { a, x, y }) {
@@ -184,7 +186,7 @@ const DEVICE_OPERATIONS = {
     const descriptor = pipelineDescriptor(session, call);
     return session.track(Promise.resolve().then(() => device.createComputePipelineAsync(descriptor)),
       pipeline => ({ resultId: session.save('computePipeline', pipeline) }),
-      ({ reason, message }) => ({ status: reason === 'validation' ? PIPELINE_STATUS.VALIDATION : PIPELINE_STATUS.INTERNAL, message }));
+      ({ reason, message }) => ({ status: PIPELINE_STATUS[reason === 'validation' ? 'VALIDATION' : 'INTERNAL'], message }));
   },
   cpipeline_bgl: (session, { a, b }) => session.save('bindGroupLayout', session.get(a, 'computePipeline').getBindGroupLayout(b)),
 };
@@ -246,17 +248,21 @@ const QUEUE_OPERATIONS = {
 };
 
 const ENCODER_OPERATIONS = {
-  encoder: (session, { a, payload }) => session.save('encoder', session.get(a, 'device').createCommandEncoder({ label: text(payload) })),
+  encoder: (session, { a, payload }) =>
+    session.save('encoder', session.get(a, 'device').createCommandEncoder({ label: text(payload) })),
   copy(session, { a, b: source, x: target, y: sourceOffset, z: targetOffset, payload }) {
     session.get(a, 'encoder').copyBufferToBuffer(session.get(source, 'buffer').buffer, sourceOffset,
       session.get(target, 'buffer').buffer, targetOffset, Number(payload.readBigUInt64LE()));
   },
-  clear(session, { a, b, x: offset, y: size }) { session.get(a, 'encoder').clearBuffer(session.get(b, 'buffer').buffer, offset, size); },
+  clear(session, { a, b, x: offset, y: size }) {
+    session.get(a, 'encoder').clearBuffer(session.get(b, 'buffer').buffer, offset, size);
+  },
   enc_dbg_push(session, { a, payload }) { session.get(a, 'encoder').pushDebugGroup(text(payload)); },
   enc_dbg_pop(session, { a }) { session.get(a, 'encoder').popDebugGroup(); },
   enc_dbg_mark(session, { a, payload }) { session.get(a, 'encoder').insertDebugMarker(text(payload)); },
   finish: (session, { a, payload }) => session.save('commandBuffer', session.get(a, 'encoder').finish({ label: text(payload) })),
-  comp_begin: (session, { a, payload }) => session.save('computePass', session.get(a, 'encoder').beginComputePass({ label: text(payload) })),
+  comp_begin: (session, { a, payload }) =>
+    session.save('computePass', session.get(a, 'encoder').beginComputePass({ label: text(payload) })),
   comp_pipeline(session, { a, b }) { session.get(a, 'computePass').setPipeline(session.get(b, 'computePipeline')); },
   comp_bind(session, { a, b, x: index, payload }) {
     session.get(a, 'computePass').setBindGroup(index, b ? session.get(b, 'bindGroup') : null, readWords(payload));

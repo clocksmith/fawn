@@ -29,16 +29,24 @@ import { providerInfo, setupGlobals } from 'doe-gpu';
 setupGlobals();
 const adapter = await navigator.gpu.requestAdapter();
 const device = await adapter.requestDevice();
-const code = '@group(0) @binding(0) var<storage, read_write> d: array<u32>; @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g: vec3u) { d[g.x] = d[g.x] * 2u + 1u; }';
-const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code }) } });
+const module = device.createShaderModule({ code: [
+  '@group(0) @binding(0) var<storage, read_write> d: array<u32>;',
+  '@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g: vec3u) {',
+  '  d[g.x] = d[g.x] * 2u + 1u;',
+  '}',
+].join('\\n') });
+const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module } });
 const count = 256;
-const data = device.createBuffer({ size: count * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST });
-const readback = device.createBuffer({ size: count * 4, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+const { COPY_DST, COPY_SRC, MAP_READ, STORAGE } = GPUBufferUsage;
+const data = device.createBuffer({ size: count * 4, usage: STORAGE | COPY_SRC | COPY_DST });
+const readback = device.createBuffer({ size: count * 4, usage: MAP_READ | COPY_DST });
 device.queue.writeBuffer(data, 0, Uint32Array.from({ length: count }, (_, index) => index));
 const encoder = device.createCommandEncoder();
 const pass = encoder.beginComputePass();
 pass.setPipeline(pipeline);
-pass.setBindGroup(0, device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: data } }] }));
+pass.setBindGroup(0, device.createBindGroup({
+  layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: data } }],
+}));
 pass.dispatchWorkgroups(count / 64);
 pass.end();
 encoder.copyBufferToBuffer(data, 0, readback, 0, count * 4);
@@ -53,15 +61,20 @@ device.destroy();
 
 function parseHosts(argv) {
   const host = argv[0] === '--host' ? argv[1] : undefined;
-  if (argv.length > 0 && !Object.hasOwn(HOST_ARGUMENTS, host)) throw new Error('Usage: javascript-clean-install.js [--host node|bun|deno]');
+  if (argv.length > 0 && !Object.hasOwn(HOST_ARGUMENTS, host)) {
+    throw new Error('Usage: javascript-clean-install.js [--host node|bun|deno]');
+  }
   return host ? [host] : ['node'];
 }
 
-const environment = Object.fromEntries(Object.entries(process.env).filter(([name]) => !REMOVED_VARIABLES.test(name)));
+const environment = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !REMOVED_VARIABLES.test(name)),
+);
 Object.assign(environment, { DOE_WEBGPU_LIB: '/no-c-library-in-this-test', NO_COLOR: '1' });
 
 function run(command, args, cwd, extra = {}) {
-  const result = spawnSync(command, args, { cwd, env: { ...environment, ...extra }, encoding: 'utf8', timeout: COMMAND_TIMEOUT_MS });
+  const env = { ...environment, ...extra };
+  const result = spawnSync(command, args, { cwd, env, encoding: 'utf8', timeout: COMMAND_TIMEOUT_MS });
   if (result.error) throw result.error;
   return result;
 }
@@ -79,22 +92,29 @@ try {
   const tarballs = join(scratch, 'tarballs');
   const app = join(scratch, 'app');
   for (const directory of [tarballs, app]) mkdirSync(directory);
-  for (const directory of PACKAGES) runChecked(node, [...npm, 'pack', '--ignore-scripts', '--pack-destination', tarballs, '-q'], directory);
-  writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'javascript-install-check', version: '1.0.0', type: 'module', private: true }));
+  for (const directory of PACKAGES) {
+    runChecked(node, [...npm, 'pack', '--ignore-scripts', '--pack-destination', tarballs, '-q'], directory);
+  }
+  const manifest = { name: 'javascript-install-check', version: '1.0.0', type: 'module', private: true };
+  writeFileSync(join(app, 'package.json'), JSON.stringify(manifest));
   writeFileSync(join(app, 'app.js'), APP);
   copyFileSync(DIRECT_APP, join(app, 'direct.mjs'));
   const install = names => runChecked(node, [...npm, 'install', '--offline', '--omit=optional', '--no-audit', '--no-fund', '-q',
     ...names.map(name => join(tarballs, name))], app);
-  const start = (host, file, extra) => run(host === 'node' ? node : host, [...HOST_ARGUMENTS[host], file], app, extra);
+  const start = (host, file, extra) =>
+    run(host === 'node' ? node : host, [...HOST_ARGUMENTS[host], file], app, extra);
   const startApp = host => start(host, 'app.js', { DOE_WEBGPU_RUNTIME: 'js' });
-  const [wrapper, engine] = ['doe-gpu-0', 'clocksmith-'].map(prefix => readdirSync(tarballs).find(name => name.startsWith(prefix)));
+  const [wrapper, engine] = ['doe-gpu-0', 'clocksmith-']
+    .map(prefix => readdirSync(tarballs).find(name => name.startsWith(prefix)));
 
   install([wrapper]);
-  assert.match(startApp('node').stderr, /cannot start: @clocksmith\/doe-gpu-js-core is not installed\. .*RUNTIMES\.md says how to install it from source/);
+  assert.match(startApp('node').stderr,
+    /cannot start: @clocksmith\/doe-gpu-js-core is not installed\. .*RUNTIMES\.md says how to install it from source/);
   console.log('ok: without the engine package, the error says where to read how to install it');
 
   install([wrapper, engine]);
-  assert.match(startApp('node').stderr, /cannot start: .*is not built for these sources\. Build it with: node .*build-host-library\.js/);
+  assert.match(startApp('node').stderr,
+    /cannot start: .*is not built for these sources\. Build it with: node .*build-host-library\.js/);
   console.log('ok: without the binding, the error says how to build it');
 
   runChecked(node, [...npm, 'exec', '--offline', '--', 'doe-js-build'], app);

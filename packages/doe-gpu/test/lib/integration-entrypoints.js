@@ -26,11 +26,13 @@ async function discoverEntrypoints(hosts) {
 
 /** The command that runs a file on a host, after `preload` when one is given. */
 function hostInvocation(host, filePath, preload) {
+  const preloading = preload ? ['--preload', preload] : [];
   if (host === 'bun') {
-    return { command: typeof Bun !== 'undefined' ? process.execPath : 'bun', args: [...(preload ? ['--preload', preload] : []), filePath] };
+    return { command: typeof Bun !== 'undefined' ? process.execPath : 'bun', args: [...preloading, filePath] };
   }
   if (host === 'deno') {
-    return { command: typeof Deno !== 'undefined' ? Deno.execPath() : 'deno', args: ['run', '--allow-all', '--v8-flags=--expose-gc', ...(preload ? ['--preload', preload] : []), filePath] };
+    const command = typeof Deno !== 'undefined' ? Deno.execPath() : 'deno';
+    return { command, args: ['run', '--allow-all', '--v8-flags=--expose-gc', ...preloading, filePath] };
   }
   return { command: typeof Bun === 'undefined' ? process.execPath : 'node',
     args: [...(preload ? ['--import', pathToFileURL(preload).href] : []), filePath] };

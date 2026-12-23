@@ -263,7 +263,8 @@ function manyDraws({ device }) {
   return async () => {
     const time = await timed(device.queue, () => {
       const encoder = device.createCommandEncoder();
-      const pass = encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 1, 1] }] });
+      const target = { view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 1, 1] };
+      const pass = encoder.beginRenderPass({ colorAttachments: [target] });
       pass.setPipeline(pipeline);
       for (let pixel = 0; pixel < TARGET_PIXELS; pixel += 1) pass.draw(3, 1, 0, pixel);
       pass.end();
@@ -286,7 +287,10 @@ const WORKLOADS = Object.freeze([
   { name: 'small uploads', unit: 'writeBuffer of 4 KiB', operations: SMALL_WRITES, prepare: smallUploads },
   { name: 'large upload', unit: 'writeBuffer of 16 MiB', operations: 1, prepare: largeUpload },
   { name: 'mapped write', unit: 'map, fill and copy 1 MiB', operations: 1, prepare: mappedWrite },
-  { name: 'small readback', unit: 'copy, map and read 4 KiB', operations: SMALL_READBACKS, prepare: gpu => readbacks(gpu, SMALL_BYTES, SMALL_READBACKS) },
+  {
+    name: 'small readback', unit: 'copy, map and read 4 KiB', operations: SMALL_READBACKS,
+    prepare: gpu => readbacks(gpu, SMALL_BYTES, SMALL_READBACKS),
+  },
   { name: 'large readback', unit: 'copy, map and read 16 MiB', operations: 1, prepare: gpu => readbacks(gpu, LARGE_BYTES, 1) },
   { name: 'pipelines', unit: 'new shader and pipeline', operations: PIPELINES, prepare: pipelines },
   { name: 'many draws', unit: 'draw in one pass', operations: TARGET_PIXELS, prepare: manyDraws },

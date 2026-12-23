@@ -33,8 +33,13 @@ function loadEngine() {
   } catch (cause) {
     const missing = cause?.code === 'MODULE_NOT_FOUND' && source === ENGINE_PACKAGE;
     const outdated = cause?.code === 'ERR_REQUIRE_ESM';
-    const reason = missing ? `${ENGINE_PACKAGE} is not installed. It is not on npm yet; ${SETUP_PAGE} says how to install it from source`
-      : outdated ? 'this Node.js cannot load ES modules synchronously; use 20.19, 22.12 or newer' : cause.message;
+    let reason = cause.message;
+    if (missing) {
+      reason = `${ENGINE_PACKAGE} is not installed. `
+        + `It is not on npm yet; ${SETUP_PAGE} says how to install it from source`;
+    } else if (outdated) {
+      reason = 'this Node.js cannot load ES modules synchronously; use 20.19, 22.12 or newer';
+    }
     throw Object.assign(runtimeError('DOE_RUNTIME_UNAVAILABLE', `the JavaScript runtime cannot start: ${reason}.`), { cause });
   }
   engineSource = source;
@@ -46,7 +51,8 @@ function startEngine(use) {
   try {
     return use(loaded);
   } catch (cause) {
-    throw Object.assign(runtimeError('DOE_RUNTIME_UNAVAILABLE', `the JavaScript runtime cannot start: ${cause.message}`), { cause });
+    const message = `the JavaScript runtime cannot start: ${cause.message}`;
+    throw Object.assign(runtimeError('DOE_RUNTIME_UNAVAILABLE', message), { cause });
   }
 }
 
@@ -122,5 +128,6 @@ function preflightShaderSource(code) {
 }
 
 export {
-  canRecordCommands, create, isInvalid, isLost, ownsDevice, preflightShaderSource, providerInfo, recordCommands, setupGlobals, submitRecorded,
+  canRecordCommands, create, isInvalid, isLost, ownsDevice, preflightShaderSource, providerInfo,
+  recordCommands, setupGlobals, submitRecorded,
 };

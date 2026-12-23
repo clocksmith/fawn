@@ -168,18 +168,21 @@ function packRecord(words, text) {
 }
 
 const packError = ({ deviceId, type, message }) => packRecord([deviceId, type], message);
-const packFuture = ({ token, status, errorType, resultId, message }) => packRecord([token, 1, status, errorType, resultId], message);
+const packFuture = ({ token, status, errorType, resultId, message }) =>
+  packRecord([token, 1, status, errorType, resultId], message);
 
 // JavaScript locates diagnostics in UTF-16 code units, webgpu.h in UTF-8 bytes.
 function packCompilationMessages(source, messages) {
   return Buffer.concat(messages.map(({ type, message, lineNum, linePos, offset, length }) => {
     const column = linePos ? 1 + Buffer.byteLength(source.slice(offset - linePos + 1, offset)) : 0;
     const start = Buffer.byteLength(source.slice(0, offset));
-    return packRecord([MESSAGE_TYPE[type], lineNum, column, start, Buffer.byteLength(source.slice(offset, offset + length))], message);
+    const size = Buffer.byteLength(source.slice(offset, offset + length));
+    return packRecord([MESSAGE_TYPE[type], lineNum, column, start, size], message);
   }));
 }
 
 export {
-  ERROR_FILTERS, ERROR_TYPE, FEATURE_LEVELS, FEATURE_NAMES, PIPELINE_STATUS, STATUS, errorTypeOf, packCompilationMessages, packError,
-  packFuture, packLimits, readConstants, readDeviceDescriptor, readGroupEntries, readLayoutEntries, readSamplerDescriptor, readWords,
+  ERROR_FILTERS, ERROR_TYPE, FEATURE_LEVELS, FEATURE_NAMES, PIPELINE_STATUS, STATUS, errorTypeOf,
+  packCompilationMessages, packError, packFuture, packLimits, readConstants, readDeviceDescriptor, readGroupEntries,
+  readLayoutEntries, readSamplerDescriptor, readWords,
 };

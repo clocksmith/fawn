@@ -38,7 +38,9 @@ const GROUPS = Object.freeze([
 ]);
 
 function parseArguments(argv) {
-  const options = { host: typeof Bun === 'undefined' ? 'node' : 'bun', jobs: '1', filter: '', timeout: String(DEFAULT_TIMEOUT_SECONDS), json: '' };
+  const options = {
+    host: typeof Bun === 'undefined' ? 'node' : 'bun', jobs: '1', filter: '', timeout: String(DEFAULT_TIMEOUT_SECONDS), json: '',
+  };
   for (let index = 0; index < argv.length; index += 2) {
     const name = argv[index].replace(/^--/, '');
     if (!Object.hasOwn(options, name) || argv[index + 1] === undefined) {
@@ -72,7 +74,9 @@ function outcome(result) {
   }
   // Many tests watch validation errors only. A pipeline the runtime could not build is no pass.
   const internal = result.stderr.match(INTERNAL_ERROR_PATTERN)?.[1];
-  if (internal) return { status: 'fail', message: `the test ended well, but with an internal error: ${withoutLocalPaths(internal)}` };
+  if (internal) {
+    return { status: 'fail', message: `the test ended well, but with an internal error: ${withoutLocalPaths(internal)}` };
+  }
   const last = result.stdout.trimEnd().split('\n').at(-1);
   return SKIP_PATTERN.test(last) ? { status: 'skip', message: last.trim() } : { status: 'pass', message: '' };
 }
@@ -109,7 +113,8 @@ function printGroup(title, tests, runtimes) {
       if (test[runtime].refusedShader) console.log(`    ${runtime} first refused shader: ${clip(test[runtime].refusedShader)}`);
       if (test[runtime].uncaptured) console.log(`    ${runtime} first WebGPU error: ${clip(test[runtime].uncaptured)}`);
       const known = knownFailure(test.fileName, runtime);
-      if (known) console.log(`    ${runtime} known: ${test[runtime].status === 'fail' ? known : 'listed as failing, but it did not fail'}`);
+      const note = test[runtime].status === 'fail' ? known : 'listed as failing, but it did not fail';
+      if (known) console.log(`    ${runtime} known: ${note}`);
     }
   }
 }
