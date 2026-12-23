@@ -54,9 +54,10 @@ WGPUBindGroupLayout wgpuDeviceCreateBindGroupLayout(WGPUDevice handle,
                 WGPUTextureSampleType_Float : entry->texture.sampleType;
             converted.view_dimension = entry->texture.viewDimension;
             converted.multisampled = entry->texture.multisampled != 0;
-            /* Multisampled layouts follow the resource owner's float/dimension rules. */
-            if ((converted.view_dimension == WGPUTextureViewDimension_CubeArray &&
-                (device->backend.kind != WGPUBackendType_Vulkan || !device->backend.value.vulkan.caps.image_cube_array)))
+            /* Multisampled layouts follow the resource owner's float/dimension rules.
+             * Metal and Direct3D 12 have cube arrays on every device; Vulkan makes them optional. */
+            if (converted.view_dimension == WGPUTextureViewDimension_CubeArray &&
+                device->backend.kind == WGPUBackendType_Vulkan && !device->backend.value.vulkan.caps.image_cube_array)
                 valid = false;
         } else {
             converted.kind = DOE_BIND_STORAGE_TEXTURE;
