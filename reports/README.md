@@ -64,6 +64,12 @@ Active configuration, release and fixture consumers remain tracked, including
 the calibration-bound `20260907-command-storage-applications/fixtures/holoscript_lif/`
 subtree. Retirement changes storage and navigation, never historical verdicts.
 
+Raw run output over 100 KB under `bench/out/` that no code, configuration, test or
+report names by path was retired on 2026-12-23: 415 files, 616 MB. They remain in
+[the preceding source tree](https://github.com/clocksmith/fawn/tree/9d1cdc13a/bench/out).
+Kept summaries still name 173 of them; restore one with
+`git checkout 9d1cdc13a -- <path>`. No verdict or claim changed.
+
 New local output stays ignored. The existing ignore-policy checker runs in CI
 against the event's commit range and locally against staged additions:
 `python3 bench/tools/check_no_new_tracked_under_gitignore.py`.
