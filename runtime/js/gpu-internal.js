@@ -1,6 +1,6 @@
 // Compute work the frontend adds to an app's commands: bounds checks of indirect arguments, and conversion of
 // timestamp ticks to nanoseconds. Parameters travel as immediates, so a recording can be submitted again as is.
-import { COMMAND } from './driver-contract.js';
+import { COMMAND, DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { GPUBufferUsage, GPUShaderStage } from './gpu-constants.js';
 import { createWGSLModule, reflectWGSL } from './wgsl.js';
 
@@ -13,7 +13,6 @@ const MAX_FRACTION_BITS = 31;
 const NOT_INDEXED = 0;
 
 const CHECK_SHADER = `
-requires immediate_address_space;
 struct Parameters { source: u32, output: u32, limit: u32, mode: u32 }
 @group(0) @binding(0) var<storage, read> arguments: array<u32>;
 @group(0) @binding(1) var<storage, read_write> checked: array<u32>;
@@ -38,9 +37,8 @@ var<immediate> parameters: Parameters;
 `;
 
 const TIMESTAMP_SHADER = `
-requires immediate_address_space;
 struct Parameters { first: u32, count: u32, multiplier: u32, shift: u32 }
-@group(0) @binding(0) var<storage, read_write> values: array<vec2u>;
+@group(0) @binding(0) var<storage, read_write> values: array<u32>;
 var<immediate> parameters: Parameters;
 
 fn multiply(a: u32, b: u32) -> vec2u {
@@ -53,14 +51,19 @@ fn multiply(a: u32, b: u32) -> vec2u {
 // value * multiplier / 2^shift, with 96 bits in between.
 @compute @workgroup_size(64) fn convert(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= parameters.count) { return; }
-  let ticks = values[parameters.first + id.x];
-  let low = multiply(ticks.x, parameters.multiplier);
-  let high = multiply(ticks.y, parameters.multiplier);
+  let at = (parameters.first + id.x) * 2u;
+  let low = multiply(values[at], parameters.multiplier);
+  let high = multiply(values[at + 1u], parameters.multiplier);
   let middle = low.y + high.x;
   let top = high.y + select(0u, 1u, middle < low.y);
   let shift = parameters.shift;
-  if (shift == 0u) { values[parameters.first + id.x] = vec2u(low.x, middle); return; }
-  values[parameters.first + id.x] = vec2u((low.x >> shift) | (middle << (32u - shift)), (middle >> shift) | (top << (32u - shift)));
+  if (shift == 0u) {
+    values[at] = low.x;
+    values[at + 1u] = middle;
+    return;
+  }
+  values[at] = (low.x >> shift) | (middle << (32u - shift));
+  values[at + 1u] = (middle >> shift) | (top << (32u - shift));
 }
 `;
 const CONVERT_WORKGROUP = 64;
@@ -87,7 +90,7 @@ class InternalPasses {
   createPipelines(code, entryPoints, bufferTypes) {
     const { driver, features } = this.core;
     const module = createWGSLModule(code, { features: new Set(features) });
-    if (!module.valid) throw new Error(`internal shader: ${module.messages[0].message}`);
+    if (!module.valid) throw new DriverError(DRIVER_ERROR.UNSUPPORTED, `a check shader of the frontend does not compile yet: ${module.messages[0].message}`);
     const entries = bufferTypes.map((type, binding) => (
       { binding, visibility: GPUShaderStage.COMPUTE, kind: 'buffer', type, hasDynamicOffset: false, minBindingSize: 0 }));
     const groupLayout = driver.createBindGroupLayout({ label: '', entries });
