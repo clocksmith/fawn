@@ -1,4 +1,5 @@
 // WGSL syntax admitted by the independent compiler. Nodes retain source offsets.
+import { UNSUPPORTED, WGSLError } from './wgsl-error.js';
 import { vectorType, vectorTypes } from './wgsl-types.js';
 
 const reserved = new Set(
@@ -21,18 +22,11 @@ using varying virtual volatile wgsl where with writeonly yield
     .split(/\s+/),
 );
 
-export class WGSLError extends Error {
-  constructor(source, offset, message, code = 'DOE_JS_WGSL_UNSUPPORTED') {
-    const lines = source.slice(0, offset).split(/\r\n|\n|\r/);
-    const column = lines.at(-1).length + 1;
-    super(`WGSL ${lines.length}:${column}: ${message}`);
-    this.name = 'WGSLError';
-    this.code = code;
-    this.offset = offset;
-    this.line = lines.length;
-    this.column = column;
-  }
+// The first compiler reports what it does not know as unsupported unless it says otherwise.
+export class SyntaxFailure extends WGSLError {
+  constructor(source, offset, message, code = UNSUPPORTED) { super(source, offset, message, code); }
 }
+export { WGSLError };
 
 const typeNames = new Set(['array', 'bool', 'f32', 'i32', 'u32', 'vec2', 'vec3', 'vec4', ...vectorTypes.keys()]);
 const identifier = /^[_\p{XID_Start}][_\p{XID_Continue}]*$/u;
@@ -65,14 +59,14 @@ function lex(source) {
         } else i++;
       }
       if (depth)
-        throw new WGSLError(source, start, 'unterminated block comment', 'DOE_JS_WGSL_INVALID');
+        throw new SyntaxFailure(source, start, 'unterminated block comment', 'DOE_JS_WGSL_INVALID');
       continue;
     }
     tokenPattern.lastIndex = i;
     const match = tokenPattern.exec(source);
-    if (!match) throw new WGSLError(source, i, 'unsupported token');
+    if (!match) throw new SyntaxFailure(source, i, 'unsupported token');
     tokens.push({ text: match[0], pos: i });
-    if (tokens.length > 16000) throw new WGSLError(source, i, 'module exceeds token limit');
+    if (tokens.length > 16000) throw new SyntaxFailure(source, i, 'module exceeds token limit');
     i = tokenPattern.lastIndex;
   }
   tokens.push({ text: '<end>', pos: source.length });
@@ -100,12 +94,12 @@ const precedence = new Map([
 
 export function parseWGSL(source) {
   if (typeof source !== 'string') throw new TypeError('WGSL source must be a string');
-  if (source.length > 256 * 1024) throw new WGSLError(source, 0, 'module exceeds source limit');
+  if (source.length > 256 * 1024) throw new SyntaxFailure(source, 0, 'module exceeds source limit');
   const tokens = lex(source);
   let at = 0;
   const token = () => tokens[at];
   const fail = (message, pos = token().pos) => {
-    throw new WGSLError(source, pos, message);
+    throw new SyntaxFailure(source, pos, message);
   };
   const take = (text) => {
     if (token().text !== text) return false;

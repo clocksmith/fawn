@@ -249,10 +249,10 @@ test('runtime array indices lower to guarded access; a nested comment cannot cha
   const metal = compileWGSL(source).msl;
   assert.equal(metal, compileWGSL(indexed).msl);
   assert.match(metal, /buffer\(30\)/);
-  assert.match(metal, /i < count \? p\[i\] : T\(0\)/);
-  assert.match(metal, /if \(i < count\) p\[i\] = v/);
-  assert.match(metal, /doe_sizes\[0\]/);
-  assert.match(metal, /doe_sizes\[1\]/);
+  // Every access goes through the last element at most, taken from the bound size of its own buffer.
+  const accesses = [...metal.matchAll(/\(\*doe\.(\w+?)_\d+\)\.items\[min\(\w+, \(\(doe\.sizes\[(\d)\] \/ 4u\) - 1u\)\)\]/g)];
+  assert.deepEqual(accesses.map(([, name, slot]) => [name, slot]), [['src', '0'], ['src', '0'], ['dst', '1']]);
+  assert.equal(metal.split('.items[').length - 1, accesses.length);
   assert.deepEqual(compileWGSLToSPIRV(source).spirv, compileWGSLToSPIRV(indexed).spirv);
 });
 
@@ -275,7 +275,7 @@ test('invalid or unsupported shaders produce a source diagnostic on every target
     scale.replace('* 2.0', '* unknown'),
     scale.replace('id.x >= arrayLength(&source)', 'true || false && true'),
     scale.replace('id.x >= arrayLength(&source)', 'id.x < 3u == true'),
-    scale.replace('source[id.x] * 2.0', 'source[id.x]--2.0'),
+    scale.replace('source[id.x] * 2.0', 'source[id.x]++2.0'),
     scale.replace('@compute', '@fragment'),
     scale.replace('@workgroup_size(8)', '@workgroup_size(0)'),
     scale.replace('source[id.x] * 2.0', '1.0 / f32(0u)'),
@@ -288,9 +288,11 @@ test('invalid or unsupported shaders produce a source diagnostic on every target
     scale.replace('dest[id.x] = source[id.x] * 2.0;', 'let q = 1u / 0u;'),
     scale.replace(
       'dest[id.x] = source[id.x] * 2.0;',
-      'let q = ' + '('.repeat(100) + '1u' + ')'.repeat(100) + ';',
+      'let q = ' + '('.repeat(100000) + '1u' + ')'.repeat(100000) + ';', // Refused instead of overflowing the stack.
     ),
   ];
+  // `--` is no valid token inside an expression, so WGSL reads two minus signs there.
+  assert.deepEqual(validateWGSL(scale.replace('source[id.x] * 2.0', 'source[id.x]--2.0')), ['main']);
   for (const compile of [compileWGSL, compileWGSLToSPIRV, compileWGSLToHLSL])
     for (const source of rejected)
       assert.throws(

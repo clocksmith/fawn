@@ -1,6 +1,7 @@
 // Module-scope checking: directives, declarations in any order, and the call graph.
 // checkWGSL(source, features) returns the typed module that reflection and code generation read.
 import { checkAliases } from './wgsl-alias.js';
+import { BUILTINS } from './wgsl-builtins.js';
 import { InterfaceChecker, IO_ATTRIBUTES, isPowerOfTwo } from './wgsl-check-interface.js';
 import { DEFAULT_ACCESS, ENABLES, LANGUAGE_FEATURE_SET, RESOLVED, UNRESOLVED } from './wgsl-check-types.js';
 import { UNSUPPORTED } from './wgsl-error.js';
@@ -157,7 +158,6 @@ class ModuleChecker extends InterfaceChecker {
       if (template.length > 2) this.fail(template[2].pos, "'var' takes an address space and an access mode");
       space = this.enumerant(template[0], ADDRESS_SPACES, 'an address space');
       if (space === 'function') this.fail(template[0].pos, "address space 'function' is only for variables in a function");
-      if (space === 'immediate') this.fail(template[0].pos, 'immediate variables are not supported yet', UNSUPPORTED);
       if (template[1] && space !== 'storage') this.fail(template[1].pos, `address space '${space}' takes no access mode`);
       access = template[1] ? this.enumerant(template[1], ACCESS_MODES, 'an access mode') : DEFAULT_ACCESS[space];
     }
@@ -235,9 +235,9 @@ class ModuleChecker extends InterfaceChecker {
   }
 }
 
-/** Parse and check WGSL. Throws WGSLError at the first problem. */
-function checkWGSL(source, features = null) {
-  return new ModuleChecker(source, features).module();
+/** Parse and check WGSL. Throws WGSLError at the first problem. `builtins` is only for the compiler's own code. */
+function checkWGSL(source, features = null, builtins = BUILTINS) {
+  return new ModuleChecker(source, features, builtins).module();
 }
 
 export { checkWGSL };

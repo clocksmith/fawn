@@ -1,7 +1,6 @@
 // Expression typing. Every result is a node { kind, type, stage, pos, ... } where `stage` says when its
 // value is known. Const-expressions always collapse to { kind: 'const', value }, so no other node ever has
 // an abstract type. Expressions of reference type stay references until `value` applies the load rule.
-import { BUILTINS } from './wgsl-builtins.js';
 import { TypeChecker } from './wgsl-check-types.js';
 import { convertValue, zeroValue } from './wgsl-const.js';
 import { CONST, OVERRIDE, RUNTIME, checkIndex, checkPartialBinary, checkPartialBuiltin, evaluate } from './wgsl-fold.js';
@@ -134,7 +133,7 @@ class ExpressionChecker extends TypeChecker {
     if (!declaration || syntax.template) {
       if (this.isTypeName(syntax)) this.fail(pos, `'${name}' is a type, not a value`);
       if (declaration) this.fail(pos, `'${name}' does not take a template list`);
-      if (Object.hasOwn(BUILTINS, name)) this.fail(pos, `built-in function '${name}' must be called`);
+      if (Object.hasOwn(this.builtins, name)) this.fail(pos, `built-in function '${name}' must be called`);
       this.fail(pos, `unresolved name '${name}'`);
     }
     switch (declaration.kind) {
@@ -371,9 +370,9 @@ class ExpressionChecker extends TypeChecker {
     if (type) return this.construct(type, this.values(syntax.args), pos);
     if (!declaration && GENERATORS.has(name)) return this.constructInferred(GENERATORS.get(name), name, this.values(syntax.args), pos);
     if (!declaration && name === 'bitcast') return this.bitcast(callee, syntax);
-    if (!declaration && Object.hasOwn(BUILTINS, name)) {
+    if (!declaration && Object.hasOwn(this.builtins, name)) {
       if (callee.template) this.fail(pos, `'${name}' does not take a template list`);
-      return this.builtinCall(BUILTINS[name], this.values(syntax.args), pos);
+      return this.builtinCall(this.builtins[name], this.values(syntax.args), pos);
     }
     return this.fail(pos, `unresolved function '${name}'`);
   }

@@ -14,6 +14,7 @@ const LANGUAGE_FEATURES = Object.freeze([
   'readonly_and_readwrite_storage_textures', 'packed_4x8_integer_dot_product', 'unrestricted_pointer_parameters',
   'pointer_composite_access', 'uniform_buffer_standard_layout', 'texture_and_sampler_let', 'subgroup_id',
   'subgroup_uniformity', 'swizzle_assignment', 'linear_indexing', 'texture_formats_tier1',
+  'immediate_address_space',
 ]);
 
 const ADDRESS_SPACES = new Set(['function', 'private', 'workgroup', 'uniform', 'storage', 'immediate']);
