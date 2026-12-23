@@ -5,7 +5,6 @@ import {
   GPUDeviceLostInfo, GPUError, GPUInternalError, GPUOutOfMemoryError, GPUUncapturedErrorEvent, GPUValidationError,
 } from './device-errors.js';
 import { currentHost, hostLibrary, platformBackend, resolveHostLibrary } from './host-library.js';
-import { loadVulkanHost } from './vulkan-host.js';
 import { WGSLError, parseWGSL } from './wgsl-parse.js';
 import { validateWGSL } from './wgsl.js';
 
@@ -15,18 +14,18 @@ const ADAPTER_TYPES = Object.freeze(['hardware', 'software']);
 const SOFTWARE_BACKENDS = Object.freeze(['vulkan', 'd3d12']);
 const PREFERRED_CANVAS_FORMAT = 'bgra8unorm';
 
-// Explicit provider selection before device creation; each backend owns its device.
+/** The host module that opens `backend` on this JavaScript host. */
+async function loadHostModule(backend) {
+  return import(`./${hostLibrary(backend, currentHost()).module}`);
+}
+
+/** Open a device on an explicitly selected backend; `options` go to its host module. */
 async function requestRawDevice(options) {
   if (!options || !BACKENDS.includes(options.backend)) {
     throw new TypeError('Select a Doe JS backend: metal, vulkan, or d3d12');
   }
-  if (options.backend === 'vulkan') return (await loadVulkanHost()).requestRawDevice(options);
-  if (options.backend === 'd3d12') {
-    if (typeof Bun === 'undefined') return (await import('./node-d3d12.js')).requestRawDevice(options);
-    return (await import('./bun-d3d12.js')).requestRawDevice(options);
-  }
-  if (typeof Bun === 'undefined') throw new Error('Metal currently requires Bun');
-  return (await import('./bun-metal.js')).requestRawDevice(options);
+  const host = await loadHostModule(options.backend);
+  return host.requestRawDevice({ ...options, abiPath: resolveHostLibrary(options) });
 }
 
 /**

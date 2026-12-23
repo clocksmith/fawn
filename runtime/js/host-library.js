@@ -1,4 +1,4 @@
-// The thin native ABI library each backend and JavaScript host needs, and where its build is kept.
+// The host module and thin native ABI library for each backend and JavaScript host.
 //
 // A build is named by the digest of the sources it was compiled from, so a
 // library left over from older sources is never loaded: it is simply not found.
@@ -13,25 +13,26 @@ const DIGEST_LENGTH = 16;
 const PLATFORM_BACKENDS = Object.freeze({ darwin: 'metal', linux: 'vulkan', win32: 'd3d12' });
 const SHARED_EXTENSION = Object.freeze({ darwin: 'dylib', linux: 'so', win32: 'dll' });
 
-// `variable` names an explicit path that replaces the package's own build,
-// `sources` selects every ABI file in the library and `entry` the one compiled
-// last. A binding whose entry source is absent does not exist on that host yet.
+// `module` is the JavaScript side of the binding, `variable` names an explicit
+// path that replaces the package's own build, `sources` selects every ABI file
+// in the library and `entry` the one compiled last. A binding whose module or
+// entry source is absent does not exist on that host yet.
 const HOST_LIBRARIES = Object.freeze({
   metal: Object.freeze({
-    bun: Object.freeze({ variable: 'DOE_JS_METAL_ABI', sources: /^metal-.*abi\.(m|h)$/, entry: /^metal-abi\.m$/ }),
-    node: Object.freeze({ variable: 'DOE_JS_METAL_NODE_ABI', addon: true,
+    bun: Object.freeze({ module: 'bun-metal.js', variable: 'DOE_JS_METAL_ABI', sources: /^metal-.*abi\.(m|h)$/, entry: /^metal-abi\.m$/ }),
+    node: Object.freeze({ module: 'node-metal.js', variable: 'DOE_JS_METAL_NODE_ABI', addon: true,
       sources: /^(node-)?metal-.*abi\.(c|cpp|h|m|mm)$/, entry: /^node-metal-abi\.(cpp|m|mm)$/ }),
   }),
   vulkan: Object.freeze({
-    bun: Object.freeze({ variable: 'DOE_JS_VULKAN_ABI', sources: /^vulkan-.*abi\.(c|h)$/, entry: /^vulkan-abi\.c$/ }),
-    deno: Object.freeze({ variable: 'DOE_JS_VULKAN_ABI', sources: /^vulkan-.*abi\.(c|h)$/, entry: /^vulkan-abi\.c$/,
+    bun: Object.freeze({ module: 'bun-vulkan.js', variable: 'DOE_JS_VULKAN_ABI', sources: /^vulkan-.*abi\.(c|h)$/, entry: /^vulkan-abi\.c$/ }),
+    deno: Object.freeze({ module: 'deno-vulkan.js', variable: 'DOE_JS_VULKAN_ABI', sources: /^vulkan-.*abi\.(c|h)$/, entry: /^vulkan-abi\.c$/,
       sharedWith: 'bun' }),
-    node: Object.freeze({ variable: 'DOE_JS_VULKAN_NODE_ABI', addon: true,
+    node: Object.freeze({ module: 'node-vulkan.js', variable: 'DOE_JS_VULKAN_NODE_ABI', addon: true,
       sources: /^(node-)?vulkan-.*abi\.(c|cpp|h)$/, entry: /^node-vulkan-abi\.cpp$/ }),
   }),
   d3d12: Object.freeze({
-    bun: Object.freeze({ variable: 'DOE_JS_D3D12_ABI', sources: /^d3d12-.*abi\.(cpp|h)$/, entry: /^d3d12-abi\.cpp$/ }),
-    node: Object.freeze({ variable: 'DOE_JS_D3D12_NODE_ABI', addon: true,
+    bun: Object.freeze({ module: 'bun-d3d12.js', variable: 'DOE_JS_D3D12_ABI', sources: /^d3d12-.*abi\.(cpp|h)$/, entry: /^d3d12-abi\.cpp$/ }),
+    node: Object.freeze({ module: 'node-d3d12.js', variable: 'DOE_JS_D3D12_NODE_ABI', addon: true,
       sources: /^(node-)?d3d12-.*abi\.(cpp|h)$/, entry: /^node-d3d12-abi\.cpp$/ }),
   }),
 });
@@ -61,7 +62,7 @@ function hostLibrary(backend, host) {
       `Unknown Doe JS backend ${JSON.stringify(backend)}; select ${Object.keys(HOST_LIBRARIES).join(', ')}`);
   }
   const names = readdirSync(PACKAGE_DIRECTORY);
-  const entryOf = name => names.find(file => hosts[name]?.entry.test(file));
+  const entryOf = name => names.includes(hosts[name]?.module) && names.find(file => hosts[name].entry.test(file));
   if (!entryOf(host)) {
     throw hostError('DOE_JS_UNSUPPORTED_HOST',
       `Doe JS has no ${backend} binding for ${host} yet; ${backend} runs on ${Object.keys(hosts).filter(entryOf).join(', ')}`);
