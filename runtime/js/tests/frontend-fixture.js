@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { GPUBufferUsage, GPUMapMode } from '../gpu-constants.js';
-import { createHostGPU, resolveHost } from '../provider.js';
+import { createGPU, resolveHost } from '../provider.js';
 
 const { MAP_READ, COPY_DST } = GPUBufferUsage;
 const ROW_BYTES = 256;
@@ -11,7 +11,8 @@ const ROW_BYTES = 256;
 /** Why these tests cannot run here, or false. */
 function skipReason() {
   try {
-    return resolveHost().isShared ? false : 'this host does not follow DRIVER.md yet';
+    resolveHost();
+    return false;
   } catch (error) {
     return error.message;
   }
@@ -20,7 +21,7 @@ function skipReason() {
 /** A test that gets its own device. Any uncaptured error fails it, unless the test expects some. */
 function deviceTest(name, body, descriptor, { allowsUncaptured = false } = {}) {
   test(name, { skip: skipReason() }, async () => {
-    const adapter = await createHostGPU().requestAdapter();
+    const adapter = await createGPU().requestAdapter();
     assert.notEqual(adapter, null);
     const device = await adapter.requestDevice(descriptor);
     const uncaptured = [];

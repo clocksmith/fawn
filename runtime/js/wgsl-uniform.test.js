@@ -33,7 +33,7 @@ test('public layout and buffer usage validation distinguish uniforms from storag
     for (const buffer of [storage, small]) {
       device.pushErrorScope('validation');
       bind(buffer);
-      assert.equal((await device.popErrorScope()).name, 'GPUValidationError');
+      assert.equal((await device.popErrorScope())?.constructor.name, 'GPUValidationError');
     }
     device.pushErrorScope('validation');
     bind(uniform);

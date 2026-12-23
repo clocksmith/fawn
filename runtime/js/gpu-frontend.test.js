@@ -5,7 +5,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { GPUBufferUsage as B, GPUMapMode } from './gpu-constants.js';
 import { isValidCommandBuffer, submitRecorded } from './gpu-queue.js';
-import { createHostGPU } from './provider.js';
+import { createGPU } from './provider.js';
 import { deviceTest, readWords, skipReason, submit, validationError } from './tests/frontend-fixture.js';
 
 const COUNT = 64;
@@ -173,7 +173,7 @@ deviceTest('an uncaptured error reported just before destroy() is still delivere
 }, undefined, { allowsUncaptured: true });
 
 test('destroy() frees the native device without waiting for the event loop', { skip: skipReason() || !existsSync(DESCRIPTORS) }, async () => {
-  const gpu = createHostGPU(), openDescriptors = () => readdirSync(DESCRIPTORS).length;
+  const gpu = createGPU(), openDescriptors = () => readdirSync(DESCRIPTORS).length;
   const cycle = async () => (await (await gpu.requestAdapter()).requestDevice()).destroy();
   await cycle();
   const before = openDescriptors();

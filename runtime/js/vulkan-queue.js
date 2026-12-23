@@ -14,6 +14,7 @@ const STAGED_LIMIT_BYTES = 32 << 20; // submit early rather than hold more stagi
 const COMPACT_AFTER = 1024;
 // Most readbacks finish within this time, and handing the wait to the other thread costs about as much.
 const SHORT_WAIT_NS = 50_000;
+const FINISH_LIMIT_NS = 10e9;
 
 class VulkanQueue {
   constructor(native, adapter, onLost) {
@@ -151,6 +152,11 @@ class VulkanQueue {
       if (this.waiters.length === 1) this.native.hold(1);
       this.native.arm(this.waiters[0].serial);
     });
+  }
+
+  /** Block until the submitted work has completed. Only a workaround may need this. */
+  finish() {
+    if (!this.isIdle(this.submitted) && !this.lost) this.native.wait(this.submitted, FINISH_LIMIT_NS);
   }
 
   /** Take in what the GPU has finished: waiting promises and retired objects. */

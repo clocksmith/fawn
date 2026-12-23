@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { createBufferDevice } from '../buffer-device.js';
 import { createComputeSurface } from '../compute-device.js';
 import { serveNativeAbiSocket } from '../native-abi-bridge.js';
-import { createGPU } from '../provider-adapter.js';
+import { createGPU } from '../provider.js';
 
 const require = createRequire(import.meta.url);
 const __dirname = dirname(fileURLToPath(import.meta.url));

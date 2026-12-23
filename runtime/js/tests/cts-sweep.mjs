@@ -17,21 +17,19 @@ const terminalCounts = [
 export function identifySweepHost(host, backend, adapterType) {
   const provider = new URL('../provider.js', import.meta.url).href;
   const script = `
-    import { requestRawDevice } from ${JSON.stringify(provider)};
-    const device = await requestRawDevice({ backend: ${JSON.stringify(backend)}, adapterType: ${JSON.stringify(adapterType)} });
-    try {
-      console.log(JSON.stringify({ provider: 'doe-js', platform: process.platform,
-        arch: process.arch, version: process.versions.bun ?? process.version, adapter: device.adapterInfo }));
-    } finally { device.destroy(); }
+    import { createGPU, resolveHost } from ${JSON.stringify(provider)};
+    const options = ${JSON.stringify({ backend, adapterType })};
+    const { info } = await createGPU(options).requestAdapter();
+    console.log(JSON.stringify({ provider: 'doe-js', platform: process.platform, arch: process.arch,
+      version: process.versions.bun ?? process.version, libraryPath: resolveHost(options).libraryPath,
+      adapter: { backend: options.backend, description: info.description, isFallbackAdapter: info.isFallbackAdapter } }));
+    process.exit();
   `;
   const result = spawnSync(host, ['--input-type=module', '-e', script], { encoding: 'utf8', timeout: 30_000 });
   if (result.status !== 0) throw new Error(`${backend} host identity probe failed: ` + (result.stderr || result.error));
-  const identity = JSON.parse(result.stdout);
-  if (identity.adapter.adapterType !== adapterType) throw new Error('CTS adapter type differs from requested type');
-  const abi = backend === 'metal'
-    ? process.env.DOE_JS_METAL_ABI
-    : host === 'node' ? process.env.DOE_JS_VULKAN_NODE_ABI : process.env.DOE_JS_VULKAN_ABI;
-  identity.abiSha256 = createHash('sha256').update(readFileSync(abi)).digest('hex');
+  const { libraryPath, ...identity } = JSON.parse(result.stdout);
+  if (identity.adapter.isFallbackAdapter !== (adapterType === 'software')) throw new Error('CTS adapter type differs from requested type');
+  identity.abiSha256 = createHash('sha256').update(readFileSync(libraryPath)).digest('hex');
   return identity;
 }
 

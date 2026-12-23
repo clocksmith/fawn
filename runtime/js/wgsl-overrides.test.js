@@ -4,6 +4,7 @@ import { convertPipelineStage } from './pipeline-stage.js';
 import { compileWGSL, validateWGSL } from './wgsl.js';
 import { compileWGSLToHLSL } from './wgsl-hlsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
+import { deviceTest } from './tests/frontend-fixture.js';
 
 const source = `
   const base = 2;
@@ -62,42 +63,38 @@ test('API constants are finite WebIDL doubles before shader-specific conversion'
     assert.throws(() => convertPipelineStage({ constants: invalid }), TypeError);
 });
 
-for (const backend of ['spirv', 'hlsl']) {
-  const enabled = process.env.DOE_JS_VULKAN_ADAPTER_TYPE === 'software' &&
-    (backend === 'hlsl' ? !process.versions.bun && process.env.DOE_JS_GLSLANG && process.env.DOE_JS_VULKAN_NODE_ABI :
-      process.versions.bun ? process.env.DOE_JS_VULKAN_ABI : process.env.DOE_JS_VULKAN_NODE_ABI);
-  const driverTest = enabled ? test : test.skip;
-  driverTest(`${backend} executes specialized code with runtime casts and fixed-array bounds`, async () => {
-    const provider = backend === 'hlsl' ? await import('./tests/hlsl-vulkan.js') : await import('./provider.js');
-    const device = await provider.requestRawDevice({ backend: 'vulkan', adapterType: 'software' });
-    try {
-      const module = device.createShaderModule({ code: `
-        override offset: u32;
-        @group(0) @binding(0) var<storage> src: array<f32>;
-        @group(0) @binding(1) var<storage, read_write> dst: array<u32, 3>;
-        @compute @workgroup_size(4) fn main(@builtin(local_invocation_index) i: u32) {
-          dst[i] = u32(src[i]) + offset + u32(bool(src[i]));
-        }` });
-      const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, constants: { offset: 1 } } });
-      const input = device.createBuffer({ size: 16, usage: 128 | 8 });
-      const output = device.createBuffer({ size: 16, usage: 128 | 4 | 8 });
-      const read = device.createBuffer({ size: 16, usage: 8 | 1 });
-      device.queue.writeBuffer(input, 0, Float32Array.of(-100, 0, 1e20, 4.5));
-      device.queue.writeBuffer(output, 0, Uint32Array.of(0, 0, 0, 31415));
-      const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
-        { binding: 0, resource: { buffer: input } }, { binding: 1, resource: { buffer: output } },
-      ] });
-      const encoder = device.createCommandEncoder();
-      const pass = encoder.beginComputePass();
-      pass.setPipeline(pipeline);
-      pass.setBindGroup(0, group);
-      pass.dispatchWorkgroups(1);
-      pass.end();
-      encoder.copyBufferToBuffer(output, 0, read, 0, 16);
-      device.queue.submit([encoder.finish()]);
-      await read.mapAsync(1);
-      assert.deepEqual([...new Uint32Array(read.getMappedRange())], [2, 1, 4294967042, 31415]);
-      read.unmap();
-    } finally { device.destroy(); }
-  });
-}
+deviceTest('specialized code runs with runtime casts and fixed-array bounds', async device => {
+  const module = device.createShaderModule({ code: `
+    override offset: u32;
+    @group(0) @binding(0) var<storage> src: array<f32>;
+    @group(0) @binding(1) var<storage, read_write> dst: array<u32, 3>;
+    @compute @workgroup_size(4) fn main(@builtin(local_invocation_index) i: u32) {
+      dst[i] = u32(src[i]) + offset + u32(bool(src[i]));
+    }` });
+  const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, constants: { offset: 1 } } });
+  const input = device.createBuffer({ size: 16, usage: 128 | 8 });
+  const output = device.createBuffer({ size: 16, usage: 128 | 4 | 8 });
+  const read = device.createBuffer({ size: 16, usage: 8 | 1 });
+  device.queue.writeBuffer(input, 0, Float32Array.of(-100, 0, 1e20, 4.5));
+  device.queue.writeBuffer(output, 0, Uint32Array.of(0, 0, 0, 31415));
+  const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [
+    { binding: 0, resource: { buffer: input } }, { binding: 1, resource: { buffer: output } },
+  ] });
+  const encoder = device.createCommandEncoder();
+  const pass = encoder.beginComputePass();
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(0, group);
+  pass.dispatchWorkgroups(1);
+  pass.end();
+  encoder.copyBufferToBuffer(output, 0, read, 0, 16);
+  device.queue.submit([encoder.finish()]);
+  await read.mapAsync(1);
+  const words = [...new Uint32Array(read.getMappedRange())];
+  // The fourth invocation stores past the array. WGSL 6.5.7 lets that change an element of it or nothing, so its 6 may
+  // replace one of them. The word after the array must stay as it was.
+  const exact = [2, 1, 4294967042];
+  exact.forEach((value, index) => assert.ok([value, 6].includes(words[index]), `word ${index} is ${words[index]}`));
+  assert.ok(exact.filter((value, index) => words[index] !== value).length <= 1);
+  assert.equal(words[3], 31415);
+  read.unmap();
+});

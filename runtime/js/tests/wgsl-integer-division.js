@@ -4,6 +4,8 @@ export const integerDivision = `
 @group(0) @binding(1) var<storage, read_write> dst: array<u32>;
 @compute @workgroup_size(4) fn main(@builtin(global_invocation_id) gid: vec3u) {
   let i = gid.x;
+  // The last workgroup is partly past the end, where WGSL lets a store change any element.
+  if (2u * i >= arrayLength(&src)) { return; }
   let a = src[2u * i];
   let b = src[2u * i + 1u];
   dst[4u * i] = u32(i32(a) / i32(b));

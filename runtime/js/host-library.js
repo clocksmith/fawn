@@ -17,27 +17,25 @@ const SHARED_EXTENSION = Object.freeze({ darwin: 'dylib', linux: 'so', win32: 'd
 // path that replaces the package's own build, `sources` selects every ABI file
 // in the library and `entry` the one compiled last. Without its entry source a
 // library cannot be built; without its module a backend cannot run on the host.
-// `contract` marks a module that exports openAdapter() of DRIVER.md, and
-// `sharedWith` names the host whose library this one loads.
+// Every module exports openAdapter() of DRIVER.md. `sharedWith` names the host
+// whose library this one loads: one addon serves every host.
 const HOST_LIBRARIES = Object.freeze({
-  // One Metal addon serves every host. The sources left out are of the older library that bun-metal.js opens.
   metal: Object.freeze({
-    bun: Object.freeze({ module: 'node-metal.js', contract: true, sharedWith: 'node' }),
-    deno: Object.freeze({ module: 'node-metal.js', contract: true, sharedWith: 'node' }),
-    node: Object.freeze({ module: 'node-metal.js', contract: true, variable: 'DOE_JS_METAL_NODE_ABI', addon: true, entry: /^node-metal-abi\.cpp$/,
+    bun: Object.freeze({ module: 'node-metal.js', sharedWith: 'node' }),
+    deno: Object.freeze({ module: 'node-metal.js', sharedWith: 'node' }),
+    node: Object.freeze({ module: 'node-metal.js', variable: 'DOE_JS_METAL_NODE_ABI', addon: true, entry: /^node-metal-abi\.cpp$/,
       sources: /^(?!metal-(?:compute-|texture-)?abi\.m$)(?:node-transport-abi\.h|(?:node-)?metal-.*abi\.(?:cpp|h|m))$/ }),
   }),
-  // One Vulkan addon serves every host.
   vulkan: Object.freeze({
-    bun: Object.freeze({ module: 'node-vulkan.js', contract: true, sharedWith: 'node' }),
-    deno: Object.freeze({ module: 'node-vulkan.js', contract: true, sharedWith: 'node' }),
-    node: Object.freeze({ module: 'node-vulkan.js', contract: true, variable: 'DOE_JS_VULKAN_NODE_ABI', addon: true,
+    bun: Object.freeze({ module: 'node-vulkan.js', sharedWith: 'node' }),
+    deno: Object.freeze({ module: 'node-vulkan.js', sharedWith: 'node' }),
+    node: Object.freeze({ module: 'node-vulkan.js', variable: 'DOE_JS_VULKAN_NODE_ABI', addon: true,
       sources: /^(node-)?vulkan-.*abi\.(c|cpp|h)$/, entry: /^node-vulkan-abi\.cpp$/ }),
   }),
   d3d12: Object.freeze({
-    bun: Object.freeze({ module: 'bun-d3d12.js', variable: 'DOE_JS_D3D12_ABI', sources: /^d3d12-.*abi\.(cpp|h)$/, entry: /^d3d12-abi\.cpp$/ }),
-    node: Object.freeze({ module: 'node-d3d12.js', variable: 'DOE_JS_D3D12_NODE_ABI', addon: true,
-      sources: /^(node-)?d3d12-.*abi\.(cpp|h)$/, entry: /^node-d3d12-abi\.cpp$/ }),
+    bun: Object.freeze({ module: 'd3d12-adapter.js', sharedWith: 'node' }),
+    node: Object.freeze({ module: 'd3d12-adapter.js', variable: 'DOE_JS_D3D12_NODE_ABI', addon: true, entry: /^node-d3d12-transport-abi\.cpp$/,
+      sources: /^(?:node-transport-abi\.h|node-d3d12-transport-abi\.cpp|d3d12-(?:core|resource|pipeline|stream|internal|transport)-abi\.(?:cpp|h))$/ }),
   }),
 });
 

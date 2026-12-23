@@ -2,15 +2,12 @@
 // complete destination, including the bytes outside the selected binding.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { requestRawDevice } from '../provider.js';
+import { hostOptions, openDevice } from './open-device.js';
 import { uniformArray } from './wgsl-uniform-array.js';
 
 const route = process.argv[2];
-assert.ok(['vulkan-software', 'vulkan-hardware', 'd3d12-warp', 'd3d12-hardware', 'metal'].includes(route));
-const d3d = route.startsWith('d3d12-');
-const options = d3d ? { backend: 'd3d12', adapterKind: route.slice(6), dxcPath: process.env.DOE_JS_DXC_DLL }
-  : { backend: route.split('-')[0], adapterType: route.slice(7) };
-const device = await requestRawDevice(options);
+assert.ok(['vulkan-software', 'vulkan-hardware', 'd3d12-software', 'd3d12-hardware', 'metal'].includes(route));
+const device = await openDevice(hostOptions(route));
 const used = [];
 const hashes = [];
 const storage = `
@@ -39,7 +36,7 @@ async function expectError(run, pattern) {
   device.pushErrorScope('validation');
   run();
   const e = await device.popErrorScope();
-  assert.equal(e?.name, 'GPUValidationError');
+  assert.equal(e?.constructor.name, 'GPUValidationError');
   assert.match(e.message, pattern);
 }
 const size = 1024;
@@ -88,7 +85,7 @@ try {
   await exercise(compute, { buffer: src, offset: 768 }, { buffer: dst, offset: 256, size: 16 },
     [64, 4, input[192] + input[255]]);
   device.queue.writeBuffer(src, 256, Uint32Array.of(11, 12, 13, poison, 21, 22, 23, poison));
-  await exercise(uniforms, { buffer: src, offset: 256, size: d3d ? 256 : 32 }, { buffer: dst, offset: 256, size: 8 },
+  await exercise(uniforms, { buffer: src, offset: 256, size: 32 }, { buffer: dst, offset: 256, size: 8 },
     [74, 134]);
   const writable = await pipeline(`
     @group(0) @binding(0) var<storage, read_write> a: array<u32>;
@@ -105,7 +102,7 @@ try {
   expected[129] = 8;
   await readAndCheck(recordDispatch(writable, aliased), expected);
   const overlap = bind(writable, scoped(256, 260), scoped(512, 16));
-  await expectError(() => recordDispatch(writable, overlap).finish(), /overlapping/);
+  await expectError(() => recordDispatch(writable, overlap).finish(), /overlap/);
 
   const explicit = device.createBindGroupLayout({ entries: [
     { binding: 0, visibility: 4, buffer: { type: 'uniform' } },
@@ -117,12 +114,11 @@ try {
   });
   const tail = buffer(272, 64);
   const undersized = bind(explicitUniform, { buffer: tail, offset: 256 }, { buffer: dst, size: 8 });
-  await expectError(() => recordDispatch(explicitUniform, undersized).finish(), /size/);
+  await expectError(() => recordDispatch(explicitUniform, undersized).finish(), /size|smaller/);
   for (const bad of [{ offset: 4 }, { offset: 256, size: 772 }, { offset: 1024 }, { offset: 256, size: 6 }]) {
     await expectError(() => bind(compute, { buffer: src, ...bad }, { buffer: dst }), /range|size|aligned/);
   }
-  await expectError(() => bind(uniforms, { buffer: src, offset: 256, size: 16 }, { buffer: dst }), /size/);
-  if (d3d) await expectError(() => bind(uniforms, { buffer: src, offset: 256, size: 32 }, { buffer: dst }), /CBV boundary/);
+  await expectError(() => bind(uniforms, { buffer: src, offset: 256, size: 16 }, { buffer: dst }), /size|smaller/);
   const destroyed = buffer(128, 128);
   destroyed.destroy();
   const invalidAtSubmit = recordDispatch(compute, bind(compute, destroyed, { buffer: dst, size: 16 })).finish();
