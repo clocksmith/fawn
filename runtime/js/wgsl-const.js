@@ -200,12 +200,12 @@ function evaluateBinary(op, left, right, a, b, fail) {
   return right.kind === 'vector' ? b.map(y => each(a, y)) : each(a, b);
 }
 
-function evaluateUnary(op, type, value, fail) {
-  if (type.kind === 'matrix') return value.map(column => evaluateUnary(op, type.column, column, fail));
-  if (type.kind === 'vector') return value.map(item => evaluateUnary(op, type.element, item, fail));
+function evaluateUnary(op, type, value) {
+  if (type.kind === 'matrix') return value.map(column => evaluateUnary(op, type.column, column));
+  if (type.kind === 'vector') return value.map(item => evaluateUnary(op, type.element, item));
   if (op === '!') return !value;
   if (op === '~') return type === ABSTRACT_INT ? ~value : type === U32 ? ~value >>> 0 : ~value;
-  if (type === ABSTRACT_INT) return checkAbstractInt(-value, fail);
+  if (type === ABSTRACT_INT) return BigInt.asIntN(64, -value); // The lowest value negates to itself.
   return type === I32 ? -value | 0 : -value;
 }
 
@@ -341,7 +341,7 @@ function bitcastValue(from, to, value, fail) {
 const COMPONENT = {
   abs(type, [x]) {
     if (type.float) return Math.abs(x);
-    return type === ABSTRACT_INT ? (x < 0n ? -x : x) : type === I32 ? Math.abs(x) | 0 : x;
+    return type === ABSTRACT_INT ? (x < 0n ? BigInt.asIntN(64, -x) : x) : type === I32 ? Math.abs(x) | 0 : x;
   },
   sign: (type, [x]) => (type === ABSTRACT_INT ? (x > 0n ? 1n : x < 0n ? -1n : 0n) : x > 0 ? 1 : x < 0 ? -1 : 0),
   min: (type, [a, b]) => (b < a ? b : a),

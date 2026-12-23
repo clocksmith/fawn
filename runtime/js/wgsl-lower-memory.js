@@ -85,7 +85,26 @@ class MemoryLowering {
   fail(pos, message) { this.program.fail(pos, message); }
 
   // === Temporaries ===
-  emit(statement) { this.out.push(statement); }
+  /** Writes to variables are numbered. A loop whose counter is written once in each round is a counting loop. */
+  emit(statement) {
+    this.out.push(statement);
+    switch (statement.kind) {
+      case 'store': this.noteWrite(statement.path.root); return;
+      case 'var': this.noteWrite(statement.variable); return;
+      case 'call':
+        for (const { kind, root } of statement.args) {
+          if (kind !== 'reference') continue;
+          this.noteWrite(root); // The function may write any number of times.
+          this.noteWrite(root);
+        }
+        return;
+      default:
+    }
+  }
+  noteWrite(root) {
+    root.earlierWrite = root.lastWrite;
+    root.lastWrite = this.program.writes++;
+  }
   temporary(type, name = 't') { return { kind: 'temp', type, id: this.program.nextId++, name, reads: false }; }
   /** Compute a value now and name it. */
   hoist(value, name) {
@@ -230,7 +249,7 @@ class MemoryLowering {
     const counter = this.rootPath(this.variable(U32, start, 'i'));
     const condition = binary('<', BOOL, this.load(counter), u32(count));
     this.emit({
-      kind: 'loop', condition, breakIf: null,
+      kind: 'loop', condition, breakIf: null, continues: false, isBounded: true,
       body: this.nested(() => body(this.hoist(this.load(counter)))),
       continuing: this.nested(() => this.store(counter, binary('+', U32, this.load(counter), u32(by)))),
     });

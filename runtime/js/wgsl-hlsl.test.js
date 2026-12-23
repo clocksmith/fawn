@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { WGSLError, createWGSLModule, generateHLSL } from './wgsl.js';
+
+const hlslOf = (source, stage, options, features) => {
+  const module = createWGSLModule(source, { features });
+  assert.ok(module.valid, module.messages[0]?.message);
+  return generateHLSL(module, { stage, entryPoint: 'main' }, options).hlsl;
+};
+const VERTEX = `
+struct Out { @builtin(position) p: vec4f, @location(0) a: vec2f, @location(3) @interpolate(flat) b: u32, @location(1) c: f32 }
+@vertex fn main(@location(2) v: vec3f) -> Out { return Out(vec4f(v, 1), v.xy, 7, v.z); }`;
+
+test('the first vertex and instance come from hidden constants, only when a shader reads them', () => {
+  const both = hlslOf(`@vertex fn main(@builtin(vertex_index) v: u32, @builtin(instance_index) i: u32) -> @builtin(position) vec4f {
+    return vec4f(f32(v), f32(i), 0, 1); }`, 'vertex');
+  assert.match(both, /cbuffer \w+ : register\(b1, space7\) \{ uint2 doe_first; \};/);
+  assert.match(both, /doe_in\.vertex_index \+ doe_first\.x/);
+  assert.match(both, /doe_in\.instance_index \+ doe_first\.y/);
+  assert.doesNotMatch(hlslOf(VERTEX, 'vertex'), /space7/);
+});
+
+test('interstageMask leaves out the outputs that the fragment stage skips', () => {
+  const all = hlslOf(VERTEX, 'vertex');
+  for (const location of [0, 1, 3]) assert.match(all, new RegExp(`: TEXCOORD${location};`));
+  const some = hlslOf(VERTEX, 'vertex', { interstageMask: 0b10 });
+  const outputs = /struct DoeOutputs \{[^}]*\}/.exec(some)[0];
+  assert.deepEqual(outputs.match(/SV_Position|TEXCOORD\d+/g), ['TEXCOORD1', 'SV_Position']);
+  assert.doesNotMatch(some, /doe_out\.location_[03]/);
+  assert.throws(() => hlslOf('@fragment fn main() {}', 'fragment', { interstageMask: 1 }), TypeError);
+});
+
+test('snorm10Mask decodes an attribute from its bits', () => {
+  const text = hlslOf(VERTEX, 'vertex', { snorm10Mask: 1 << 2 });
+  assert.match(text, /uint4 location_2 : TEXCOORD2;/);
+  assert.match(text, /float3\(doe_snorm10\(doe_in\.location_2\)\.xyz\)/);
+  assert.match(hlslOf(VERTEX, 'vertex', { snorm10Mask: 1 }), /float3 location_2 : TEXCOORD2;/);
+  assert.throws(() => hlslOf('@vertex fn main(@location(0) a: vec4u) -> @builtin(position) vec4f { return vec4f(a); }',
+    'vertex', { snorm10Mask: 1 }), WGSLError);
+});
+
+test('workgroup counts and immediates use hidden constants', () => {
+  const text = hlslOf(`requires immediate_address_space;
+    var<immediate> scale: vec4f; @group(0) @binding(0) var<storage, read_write> o: vec4f;
+    @compute @workgroup_size(1) fn main(@builtin(num_workgroups) n: vec3u) { o = scale * f32(n.x); }`, 'compute');
+  assert.match(text, /register\(b0, space7\) \{ uint3 doe_num_workgroups; \};/);
+  assert.match(text, /register\(b3, space7\) \{ uint4 \w+\[1\]; \};/);
+  assert.match(text, /RWByteAddressBuffer \w+ : register\(u0, space0\);/);
+});
+
+test('2D and cube textures are arrays, whose first layer is read', () => {
+  const text = hlslOf(`@group(2) @binding(1) var t: texture_2d<f32>; @group(2) @binding(2) var c: texture_cube<f32>;
+    @group(2) @binding(3) var s: sampler; @group(2) @binding(4) var m: texture_multisampled_2d<f32>;
+    @fragment fn main(@location(0) uv: vec2f) -> @location(0) vec4f {
+      return textureSample(t, s, uv) + textureSample(c, s, vec3f(uv, 1)) + textureLoad(t, vec2u(1), 0) + textureLoad(m, vec2u(1), 0);
+    }`, 'fragment');
+  assert.match(text, /Texture2DArray<float4> \w+ : register\(t1, space2\);/);
+  assert.match(text, /TextureCubeArray<float4> \w+ : register\(t2, space2\);/);
+  assert.match(text, /Texture2DMS<float4> \w+ : register\(t4, space2\);/);
+  assert.match(text, /\.Sample\(\w+, float3\(\w+, 0\)\)/);
+  assert.match(text, /\.Load\(int4\(.*, 0, .*\)\)/);
+});
+
+test('a helper that returns early does not return the outputs of the entry point', () => {
+  const text = hlslOf(`var<private> p: f32; fn f(x: f32) { if (x > 1) { return; } p = x; }
+    @fragment fn main(@location(0) x: f32) -> @location(0) vec4f { f(x); return vec4f(p); }`, 'fragment');
+  assert.equal(text.match(/return doe_out;/g).length, 1);
+  assert.match(text, /\n +return;\n/);
+});

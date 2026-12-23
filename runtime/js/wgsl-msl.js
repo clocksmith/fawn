@@ -91,7 +91,7 @@ class MetalGenerator extends MetalTextures {
       this.interfaceStructure('DoeInputs', located.map(item => this.locationField(item, 'input')));
     }
     if (this.hasOutputs) this.outputStructure();
-    this.returnText = this.hasOutputs ? 'return doe_out;' : 'return;';
+    if (this.hasOutputs) this.returnText = 'return doe_out;';
     // The body is printed first, because it decides whether the buffer sizes are needed.
     const lines = this.takeLines(() => this.statements(program.body));
     if (this.usesSizes) {

@@ -1,11 +1,11 @@
 // A CTS provider that only compiles. It runs `webgpu:shader,validation,*` without a GPU: the compiler decides
 // every result, and anything that would need a device throws, so such a case fails instead of passing.
 // Creating a pipeline evaluates its overrides and generates code. With `--gpu-provider-flag emit=DIR` every
-// entry point of every valid module also goes through each generator, and the SPIR-V is written to DIR.
+// entry point of every valid module also goes through each generator, and the output is written to DIR.
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { WGSLError, createWGSLModule, generateMSL, generateSPIRV } from '../wgsl.js';
+import { WGSLError, createWGSLModule, generateHLSL, generateMSL, generateSPIRV } from '../wgsl.js';
 import { ENABLES, LANGUAGE_FEATURES } from '../wgsl-names.js';
 
 class GPUError { constructor(message) { this.message = message; } }
@@ -28,10 +28,12 @@ const closed = object => new Proxy(object, {
 function generate(module, stage, directory) {
   const { spirv } = generateSPIRV(module, stage);
   const { msl } = generateMSL(module, stage);
+  const { hlsl, targetProfile } = generateHLSL(module, stage);
   if (!directory) return;
   const name = createHash('sha256').update(spirv).digest('hex').slice(0, 24);
   writeFileSync(join(directory, `${name}.spv`), spirv);
   writeFileSync(join(directory, `${name}.metal`), msl);
+  writeFileSync(join(directory, `${name}.${targetProfile}.hlsl`), hlsl);
 }
 function generateAll(module, directory) {
   const constants = Object.fromEntries(module.overrides.filter(item => !item.hasDefault)
