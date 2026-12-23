@@ -1,7 +1,7 @@
 // Resolve references and types before choosing a target or a Metal buffer index.
 import { publicIO, resolveInterface } from './wgsl-interfaces.js';
 import { textTypes, vectorType, vectorTypes } from './wgsl-types.js';
-import { parseWGSL, WGSLError } from './wgsl-parse.js';
+import { SyntaxFailure, parseWGSL } from './wgsl-parse.js';
 
 const scalars = new Set(['u32', 'i32', 'f32']);
 const integers = new Set(['u32', 'i32', 'abstract-int']);
@@ -16,10 +16,10 @@ function defaultType(type) {
 function resolveModule(source, selection) {
   const module = parseWGSL(source);
   const fail = (node, message) => {
-    throw new WGSLError(source, node.pos, message, 'DOE_JS_WGSL_INVALID');
+    throw new SyntaxFailure(source, node.pos, message, 'DOE_JS_WGSL_INVALID');
   };
   const unsupported = (node, message) => {
-    throw new WGSLError(source, node.pos, message);
+    throw new SyntaxFailure(source, node.pos, message);
   };
   const moduleNames = new Set();
   const structures = new Map(module.structures.map(item => [item.name, item]));

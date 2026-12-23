@@ -304,9 +304,9 @@ class Parser {
 
   additive(first) {
     let left = this.multiplicative(first);
-    while (this.kind === '+' || this.kind === '-') {
-      const { kind: op, pos } = this;
-      this.at++;
+    while (this.kind === '+' || this.kind === '-' || this.kind === '--') {
+      const { pos } = this;
+      const op = this.takeOperator();
       left = { kind: 'binary', pos, op, left, right: this.multiplicative(this.unary()) };
     }
     return left;
@@ -322,10 +322,24 @@ class Parser {
     return left;
   }
 
+  // `--` is not a valid token inside an expression, so WGSL reads it as two minus signs there. Taking the
+  // first one leaves the second in its place.
+  takeOperator() {
+    const { at, kind } = this;
+    if (kind !== '--') {
+      this.at++;
+      return kind;
+    }
+    this.kinds[at] = this.texts[at] = '-';
+    this.positions[at]++;
+    return '-';
+  }
+
   unary() {
-    const { kind: op, pos } = this;
+    const { pos } = this;
+    const op = this.kind === '--' ? '-' : this.kind;
     if (op !== '-' && op !== '!' && op !== '~' && op !== '*' && op !== '&') return this.postfix(this.primary());
-    this.at++;
+    this.takeOperator();
     const value = this.nested(() => this.unary());
     return { kind: 'unary', pos, op, value };
   }

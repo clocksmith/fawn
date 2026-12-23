@@ -41,8 +41,9 @@ It throws `WGSLError` for an invalid module, an unknown entry point, or an unkno
 `immediateMask` covers every word of the immediate variable the entry point statically uses, even when it reads only
 one member. Padding between members and at the end of structures is left out, so the mask can have gaps and can be
 shorter than `immediateSize`. For `struct { a: vec3u, @align(32) b: vec2u }` the size is 64 and the mask is `0x307`.
-A pipeline needs the OR of the masks of its stages. `var<immediate>` itself is not implemented yet, so today a module
-that declares one is invalid and both fields are 0.
+A pipeline needs the OR of the masks of its stages. The SPIR-V and Metal generators support `var<immediate>`; the HLSL
+generator does not yet. Its type may be a scalar, vector, matrix or structure of those, but not hold an array, as WGSL
+requires.
 
 Every binding has `group`, `binding`, `name` and `kind`, plus the layout fields of [`DRIVER.md`](DRIVER.md):
 
@@ -71,7 +72,7 @@ The returned `entryPoint` is the name in the generated code.
 
 | Option | Stage | Default | Status |
 | --- | --- | --- | --- |
-| `sampleMask` | `fragment` | `0xffffffff` | Not implemented. Any other value throws `WGSLError`. |
+| `sampleMask` | `fragment` | `0xffffffff` | Implemented. |
 | `interstageMask` | `vertex` | every output | Not implemented. Any value throws `WGSLError`. |
 
 Both are unsigned 32-bit numbers. Passing one for another stage, or a value that is not one, throws `TypeError`.
@@ -100,12 +101,11 @@ explicit layout makes more entries visible than the shader uses. `bindings` in t
 | 0 to 20 | Bind group buffers. At most 12 uniform and 8 storage buffers per stage by default. |
 | 28 down to 21 | Vertex buffer `i` at `28 - i`. The shader only names attributes. |
 | 29 | Immediates. |
-| 30 | `constant uint *`: the bound byte size of each buffer, indexed by its buffer slot. Needed only when `usesBufferSizes` is true. |
+| 30 | `constant uint *`: the bound byte size of each buffer, indexed by its buffer slot. Needed only when `usesBufferSizes` is true, which is when the stage uses the length of a runtime-sized array. |
 
 Vertex input `@location(n)` is `[[attribute(n)]]`.
 
-Texture built-ins are not implemented yet. When they are, `textureStore` on a `read_write` storage texture must be
-followed directly by `texture.fence()`. WGSL lets an invocation read back its own store, and Metal does not promise
+`textureStore` on a `read_write` storage texture is followed directly by `texture.fence()`. WGSL lets an invocation read back its own store, and Metal does not promise
 that without the fence: on an Apple M3 a `textureLoad` after a `textureStore` returned `0,0,0,1`. A `write` texture
 needs no fence, because it cannot be read.
 
