@@ -55,12 +55,20 @@ inputs and fragment outputs. `blendSrc` is `null`, 0 or 1.
 ## Generators
 
 ```js
-generateSPIRV(module, stage)          // { spirv: Uint32Array, entryPoint }
-generateMSL(module, stage, { slot })  // { msl, entryPoint, bindings, usesBufferSizes }
-generateHLSL(module, stage)           // { hlsl, entryPoint, targetProfile }
+generateSPIRV(module, stage)                      // { spirv: Uint32Array, entryPoint }
+generateMSL(module, stage, { slot, sampleMask })  // { msl, entryPoint, bindings, usesBufferSizes }
+generateHLSL(module, stage, { interstageMask })   // { hlsl, entryPoint, targetProfile }
 ```
 
 The returned `entryPoint` is the name in the generated code.
+
+| Option | Stage | Default | Status |
+| --- | --- | --- | --- |
+| `sampleMask` | `fragment` | `0xffffffff` | Not implemented. Any other value throws `WGSLError`. |
+| `interstageMask` | `vertex` | every output | Not implemented. Any value throws `WGSLError`. |
+
+Both are unsigned 32-bit numbers. Passing one for another stage, or a value that is not one, throws `TypeError`.
+Neither changes `reflectWGSL`, which describes the WGSL interface.
 
 ### SPIR-V
 
@@ -89,8 +97,24 @@ explicit layout makes more entries visible than the shader uses. `bindings` in t
 
 Vertex input `@location(n)` is `[[attribute(n)]]`.
 
+`sampleMask` is WebGPU's `multisample.mask`, which a Metal pipeline descriptor cannot hold. The generated fragment
+function runs the whole shader, then ANDs the mask into its `sample_mask` output, or adds that output when the shader
+has none. A mask of 0 still runs the shader, so its storage writes happen. A pipeline without a fragment stage has no
+function to carry the mask, so the driver must handle or reject that case itself.
+
 ### HLSL
 
 A resource uses register `b`, `t`, `u` or `s` with the number of its binding, in the space of its group. Vertex input
 `@location(n)` has the semantic `TEXCOORDn`. Space 7 is reserved for hidden constants, so `maxBindGroups` must stay at
 7 or less.
+
+D3D12 matches vertex outputs to fragment inputs by register, so both stages must declare the same fields in the same
+order. This is the rule for `interstageMask`; today the generator keeps source order and every output.
+
+- Vertex outputs and fragment inputs are declared by ascending location, then builtins. This does not depend on the
+  option.
+- Bit `n` of `interstageMask` is set when the fragment stage reads `@location(n)`, taken from the `inputs` of its
+  reflection. The vertex stage leaves out user outputs whose bit is clear. Builtins always stay, and 0 is valid.
+- The shader still computes its complete return value. Only the declared outputs change.
+- With the option, an output location above 31 throws `WGSLError`. Without it, every output is declared.
+- Compile both stages with DXC `-pack-prefix-stable`, so that a builtin after the user fields does not move them.

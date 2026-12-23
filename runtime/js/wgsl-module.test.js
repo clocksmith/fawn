@@ -84,3 +84,26 @@ test('default Metal slots count each kind from zero in every entry point', () =>
       [{ group: 0, binding, table: 'buffer', slot: 0 }]);
   }
 });
+
+test('mask options are checked and never ignored', () => {
+  const module = createWGSLModule(`
+    struct Out { @builtin(position) position: vec4f, @location(0) color: vec4f }
+    @vertex fn vs(@builtin(vertex_index) i: u32) -> Out {
+      var out: Out;
+      out.position = vec4f(f32(i), 0.0, 0.0, 1.0);
+      out.color = vec4f(1.0, 0.0, 0.0, 1.0);
+      return out;
+    }
+    @fragment fn fs(@location(0) color: vec4f) -> @location(0) vec4f { return color; }`);
+  assert.deepEqual(module.messages, []);
+  const vertex = { stage: 'vertex', entryPoint: 'vs' }, fragment = { stage: 'fragment', entryPoint: 'fs' };
+  assert.equal(generateMSL(module, fragment, { sampleMask: 0xffffffff }).msl, generateMSL(module, fragment).msl);
+  assert.throws(() => generateMSL(module, fragment, { sampleMask: 5 }), { name: 'WGSLError', code: 'DOE_JS_WGSL_UNSUPPORTED' });
+  assert.throws(() => generateHLSL(module, vertex, { interstageMask: 0 }), { name: 'WGSLError', code: 'DOE_JS_WGSL_UNSUPPORTED' });
+  assert.throws(() => generateMSL(module, vertex, { sampleMask: 5 }), TypeError);
+  assert.throws(() => generateHLSL(module, fragment, { interstageMask: 1 }), TypeError);
+  for (const value of [-1, 0.5, 2 ** 32, '1']) {
+    assert.throws(() => generateMSL(module, fragment, { sampleMask: value }), TypeError);
+    assert.throws(() => generateHLSL(module, vertex, { interstageMask: value }), TypeError);
+  }
+});

@@ -1,6 +1,7 @@
 // Metal Shading Language output.
-import { entryProgram } from './wgsl-module.js';
+import { entryProgram, stageMask } from './wgsl-module.js';
 import { emitProgram, stageOutput, textStructures, textTypes } from './wgsl-text.js';
+import { WGSLError } from './wgsl-parse.js';
 
 const METAL_INPUTS = Object.freeze({
   position: 'position',
@@ -15,6 +16,7 @@ const METAL_INPUTS = Object.freeze({
 
 // Bytes bound at each Metal buffer slot, as an array of uint indexed by that slot.
 const BUFFER_SIZES_SLOT = 30;
+const ALL_SAMPLES = 0xffffffff;
 
 // The Metal argument table of each resource kind. Everything else is a buffer.
 const TABLES = Object.freeze({ sampler: 'sampler', texture: 'texture', 'storage-texture': 'texture', 'external-texture': 'texture' });
@@ -98,9 +100,13 @@ function emitMetal(ir, slots) {
 /**
  * Metal source for one stage of a parsed module. `slot(group, binding)` returns the index of a resource in
  * the Metal table of its kind (buffer, texture or sampler) for this stage. Without it, the bindings this
- * stage uses are numbered from zero in (group, binding) order, each kind on its own. The returned `bindings` list the slots that were used.
+ * stage uses are numbered from zero in (group, binding) order, each kind on its own. The returned `bindings`
+ * list the slots that were used. `sampleMask` is the fixed mask of a fragment stage; see WGSL.md.
  */
-function generateMSL(module, stage, { slot } = {}) {
+function generateMSL(module, stage, { slot, sampleMask } = {}) {
+  if ((stageMask(stage, 'fragment', 'sampleMask', sampleMask) ?? ALL_SAMPLES) !== ALL_SAMPLES) {
+    throw new WGSLError(module.code, 0, 'sampleMask is not implemented in the Metal generator yet');
+  }
   const program = entryProgram(module, stage);
   const slots = slot ? new Map(program.bindings.map(item => [item, slot(item.group, item.binding)])) :
     denseSlots(program.bindings);
