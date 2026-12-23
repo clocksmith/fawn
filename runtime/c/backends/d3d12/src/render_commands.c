@@ -18,6 +18,9 @@ static doe_dx_status attachment_view(doe_dx_commands *commands,doe_dx_texture *t
         normalized.dimension!=2 && normalized.dimension!=3 && normalized.dimension!=6)) return DOE_DX_INVALID_ARGUMENT;
     if (normalized.dimension==6 ? slice>=mip_extent(texture->shape.depth_or_layers,normalized.base_mip) : slice!=0)
         return DOE_DX_RANGE;
+    /* The first clear may still run in another command list: that is busy, not uninitialized. */
+    status=doe_dx_texture_preflight(commands,texture,0,false);
+    if (status!=DOE_DX_OK) return status;
     const doe_dx_texture_use *use=doe_dx_find_texture(commands,texture);
     bool initialized=use ? use->initialized : texture->initialized;
     /* Clearing one selected view cannot initialize untouched mip/layer/slices. */
