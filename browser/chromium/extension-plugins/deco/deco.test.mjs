@@ -130,11 +130,11 @@ window.fake = (text) => add('user-query', text, true);
   // Movies: the switch starts it, opens its page once it is listening, and stops it.
   const flip = (name) => menu.evaluate((name) => [...document.querySelectorAll('#deco-movies button')].find((b) => b.textContent === name).click(), name);
   const state = (want) => menu.waitForFunction((want) => document.querySelector('#deco-movies').dataset.state === want, want, { timeout: 15000 });
-  const [wall] = await Promise.all([context.waitForEvent('page'), flip('Movies')]);
+  const [wall] = await Promise.all([context.waitForEvent('page'), flip('Movies & food')]);
   await state('on');
   await wall.waitForFunction(() => document.body.textContent === `--page --movie ${location.origin}`, null, { timeout: 5000 });
   assert.equal(wall.url(), `chrome-extension://${id}/movies/index.html?port=18460`, 'the wall is a page of the extension');
-  await flip('Movies');
+  await flip('Movies & food');
   await menu.waitForTimeout(800);
   assert.equal(context.pages().filter((each) => each.url().includes('/movies/')).length, 1, 'one wall, however often it is pressed');
   await flip('Off');
@@ -143,7 +143,7 @@ window.fake = (text) => add('user-query', text, true);
   // Another program on that port is reported, and left alone.
   const other = createServer((q, s) => s.end('mine')).listen(18460, '127.0.0.1');
   t.after(() => other.close());
-  await flip('Movies');
+  await flip('Movies & food');
   await state('bad');
   assert.match(await menu.textContent('.deco-why'), /Something else is using port/);
   assert.equal(await (await fetch('http://127.0.0.1:18460/')).text(), 'mine');
