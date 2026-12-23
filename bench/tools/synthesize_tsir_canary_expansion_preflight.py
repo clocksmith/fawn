@@ -178,7 +178,7 @@ def main() -> int:
                     "config/doe-tsir-semantic.schema.json: extend "
                     "bodyOp enum, bindingRole enum, and axisRole enum "
                     "with the attention vocabulary captured in "
-                    "runtime/zig/tests/tsir/real/attention_head256_f16kv/"
+                    "runtime/c/compiler/tests/tsir/real/attention_head256_f16kv/"
                     "attention_head256_f16kv.notes.md."
                 ),
                 "blocksKernels": [

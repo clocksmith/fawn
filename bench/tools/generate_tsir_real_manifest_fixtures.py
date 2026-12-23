@@ -5,7 +5,7 @@ Real-kernel entries follow the same schema as bootstrap entries
 (`doe-tsir-manifest-lowering.schema.json`) but are keyed under the
 `doe.tsir.real.<kernel>` ref namespace and source their TSIR
 semantic/realization digests from canonical serialization of the
-hand-authored fixtures under `runtime/zig/tests/tsir/real/`.
+hand-authored fixtures under `runtime/c/compiler/tests/tsir/real/`.
 
 The generator is fail-closed: any zero-sentinel digest raises before
 writing an entry, so manifest rows never bind a sentinel identity.
@@ -39,7 +39,7 @@ from bench.tools.tsir_manifest_lowering import (
 
 
 SENTINEL_DIGEST = "0" * 64
-REAL_FIXTURES_DIR = REPO_ROOT / "runtime" / "zig" / "tests" / "tsir" / "real"
+REAL_FIXTURES_DIR = REPO_ROOT / "runtime" / "c" / "compiler" / "tests" / "tsir" / "real"
 BOOTSTRAP_ENTRIES_DIR = REPO_ROOT / "bench" / "fixtures" / "tsir-manifest-entries"
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "bench" / "fixtures" / "tsir-real-entries"
 

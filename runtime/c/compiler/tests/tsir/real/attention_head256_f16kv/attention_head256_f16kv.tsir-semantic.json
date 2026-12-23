@@ -1,0 +1,70 @@
+{
+  "contractVersion": 1,
+  "frontendVersion": "frontend-real-pipeline-v0-preliminary",
+  "functions": [
+    {
+      "name": "main",
+      "familyHint": "attention_tiled",
+      "axes": [
+        { "name": "q", "lowerBound": "0", "upperBound": "query_len", "step": "1" },
+        { "name": "h", "lowerBound": "0", "upperBound": "num_heads", "step": "1" },
+        { "name": "k", "lowerBound": "0", "upperBound": "kv_len", "step": "1" },
+        { "name": "d", "lowerBound": "0", "upperBound": "head_dim", "step": "1" }
+      ],
+      "bindings": [
+        { "name": "u",              "group": 0, "binding": 0, "logicalShape": [1],    "elem": "u32", "readWrite": false },
+        { "name": "Q",              "group": 0, "binding": 1, "logicalShape": [0, 0], "elem": "f32", "readWrite": false },
+        { "name": "K",              "group": 0, "binding": 2, "logicalShape": [0, 0], "elem": "f16", "readWrite": false },
+        { "name": "V",              "group": 0, "binding": 3, "logicalShape": [0, 0], "elem": "f16", "readWrite": false },
+        { "name": "output",         "group": 0, "binding": 4, "logicalShape": [0, 0], "elem": "f32", "readWrite": true  },
+        { "name": "kv_len_buffer",  "group": 0, "binding": 5, "logicalShape": [1],    "elem": "u32", "readWrite": false },
+        { "name": "page_table",     "group": 0, "binding": 6, "logicalShape": [0],    "elem": "u32", "readWrite": false }
+      ],
+      "body": {
+        "op": "attention_scores",
+        "bindingRoles": [
+          { "bindingIndex": 0, "role": "input" },
+          { "bindingIndex": 1, "role": "query" },
+          { "bindingIndex": 2, "role": "key" },
+          { "bindingIndex": 3, "role": "value" },
+          { "bindingIndex": 4, "role": "output" },
+          { "bindingIndex": 5, "role": "kv_len_buffer" },
+          { "bindingIndex": 6, "role": "page_table" }
+        ],
+        "axisRoles": [
+          { "axisIndex": 0, "role": "query_sequence" },
+          { "axisIndex": 1, "role": "head" },
+          { "axisIndex": 2, "role": "key_sequence" },
+          { "axisIndex": 3, "role": "hidden" }
+        ],
+        "attentionScores": {
+          "softmaxMode": "streaming_online",
+          "headDim": 256,
+          "keySequenceAxis": 2,
+          "scaleSource": "uniform_field",
+          "scaleBindingIndex": 0,
+          "scaleByteOffset": 20,
+          "scaleLiteralF32": null,
+          "hasSoftcap": true,
+          "causalMode": "causal",
+          "slidingWindowSize": null
+        }
+      },
+      "reductions": [
+        {
+          "axis": 2,
+          "op": "softmax_stable",
+          "contract": {
+            "accumulation": "f32",
+            "associativity": "strict_ordered",
+            "nanInf": "propagate"
+          },
+          "targetBinding": 4
+        }
+      ],
+      "collectives": [],
+      "sourceDigest": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "rejections": []
+}

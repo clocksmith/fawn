@@ -12,7 +12,7 @@ the oracle's identity to:
       execution.graphHash from
       bench/out/r3-1-31b-doppler-reference/gemma-4-31b-program-bundle.json.
   (2) source.hash — the per-kernel source identity. We use the sha256
-      of the WGSL pinned at runtime/zig/tests/tsir/real/<kernel>/<kernel>.wgsl,
+      of the WGSL pinned at runtime/c/compiler/tests/tsir/real/<kernel>/<kernel>.wgsl,
       which is what the Doe-side TSIR semantic was lowered against. The
       pinned snapshot moves only when Doppler updates the kernel and
       the Doe side intentionally re-pins.
@@ -49,7 +49,7 @@ DEFAULT_BUNDLE = (
 DEFAULT_OUT_DIR = (
     REPO_ROOT / "bench/out/r3-1-doppler-real-kernel-transcripts"
 )
-REAL_DIR = REPO_ROOT / "runtime/zig/tests/tsir/real"
+REAL_DIR = REPO_ROOT / "runtime/c/compiler/tests/tsir/real"
 TRANSCRIPT_SCHEMA = "doppler.reference-transcript/v1"
 
 KERNELS_AND_WGSL: tuple[tuple[str, str], ...] = (

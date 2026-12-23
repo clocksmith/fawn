@@ -24,9 +24,9 @@
     },
     "referenceHash": { "type": ["string", "null"] },
     "referenceSource": {
-      "description": "Names the oracle regime that produced the reference hash. Bootstrap kernels use the Zig scalar interpreter; real kernels use Doppler's browser reference transcript. Absent receipts pre-date the re-scope.",
+      "description": "Names the oracle regime that produced the reference hash. Bootstrap kernels use the C scalar interpreter (zig-tsir-oracle in older receipts); real kernels use Doppler's browser reference transcript. Absent receipts pre-date the re-scope.",
       "oneOf": [
-        { "$ref": "#/$defs/referenceSourceZig" },
+        { "$ref": "#/$defs/referenceSourceScalar" },
         { "$ref": "#/$defs/referenceSourceDoppler" }
       ]
     },
@@ -56,12 +56,12 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
-    "referenceSourceZig": {
+    "referenceSourceScalar": {
       "type": "object",
       "additionalProperties": false,
       "required": ["kind"],
       "properties": {
-        "kind": { "type": "string", "const": "zig-tsir-oracle" },
+        "kind": { "type": "string", "enum": ["c-tsir-oracle", "zig-tsir-oracle"] },
         "detail": { "type": ["string", "null"] }
       }
     },

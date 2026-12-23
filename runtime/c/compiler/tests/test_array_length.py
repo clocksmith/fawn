@@ -39,7 +39,7 @@ class ArrayLength(unittest.TestCase):
         constants = ('const MANTISSA=10485760u; const PERIOD_SHIFT=-22i; '
                      'const MASK_LOW=4294967295u; const MASK_HIGH=65535u; '
                      'const WORKGROUP_SIZE=64u;\n')
-        kernel = ROOT / 'runtime/zig/src/backend/vulkan/vk_timestamp_normalize.wgsl'
+        kernel = ROOT / 'runtime/c/backends/vulkan/reference/vk_timestamp_normalize.wgsl'
         code = self.compile(constants + kernel.read_text())
         self.assertTrue(any(op == 68 for op, _ in code))
 

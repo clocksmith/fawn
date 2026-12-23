@@ -15,7 +15,7 @@ static void check(bool value, const char *message) {
 }
 static char *read_fixture(const char *name, size_t *length) {
     char path[256];
-    int count = snprintf(path, sizeof(path), "runtime/zig/tests/tsir/bootstrap/%s.wgsl", name);
+    int count = snprintf(path, sizeof(path), "runtime/c/compiler/tests/tsir/bootstrap/%s.wgsl", name);
     check(count > 0 && (size_t)count < sizeof(path), "fixture path");
     FILE *file = fopen(path, "rb");
     check(file != NULL, "open fixture");

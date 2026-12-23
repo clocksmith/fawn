@@ -16,7 +16,7 @@ KERNEL_ALIASES = {
 
 # Reference-source taxonomy under the re-scope (see docs/tsir-contract.md
 # Numerical and oracle contract, and Parity and promotion).
-REFERENCE_SOURCE_ZIG = "zig-tsir-oracle"
+REFERENCE_SOURCE_C = "c-tsir-oracle"
 REFERENCE_SOURCE_DOPPLER = "doppler-reference-transcript"
 REFERENCE_TRANSCRIPT_SCHEMA_ID = "doppler.reference-transcript/v1"
 
@@ -60,8 +60,8 @@ class ReferenceSource:
     detail: str | None = None
 
     def to_json(self) -> dict[str, Any]:
-        if self.kind == REFERENCE_SOURCE_ZIG:
-            doc: dict[str, Any] = {"kind": REFERENCE_SOURCE_ZIG}
+        if self.kind == REFERENCE_SOURCE_C:
+            doc: dict[str, Any] = {"kind": REFERENCE_SOURCE_C}
             if self.detail is not None:
                 doc["detail"] = self.detail
             return doc

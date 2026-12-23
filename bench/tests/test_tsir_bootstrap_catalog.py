@@ -2,7 +2,7 @@
 
 Step 1.5 of `docs/tsir-contract.md` pins a small catalog of WGSL
 snapshots with hand-sketched TSIR under
-`runtime/zig/tests/tsir/bootstrap/`. This module's tests fail closed
+`runtime/c/compiler/tests/tsir/bootstrap/`. This module's tests fail closed
 on any break in those artifacts' internal contracts:
 
 * every `.tsir-semantic.json` / `.tsir-realization.*.json` validates
@@ -28,7 +28,7 @@ from pathlib import Path
 import jsonschema
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-BOOTSTRAP_DIR = REPO_ROOT / "runtime" / "zig" / "tests" / "tsir" / "bootstrap"
+BOOTSTRAP_DIR = REPO_ROOT / "runtime" / "c" / "compiler" / "tests" / "tsir" / "bootstrap"
 SEMANTIC_SCHEMA_PATH = REPO_ROOT / "config" / "doe-tsir-semantic.schema.json"
 REALIZATION_SCHEMA_PATH = REPO_ROOT / "config" / "doe-tsir-realization.schema.json"
 

@@ -899,39 +899,39 @@
     },
     {
       "schema": "config/doe-tsir-semantic.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/fused_gemv.tsir-semantic.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/fused_gemv.tsir-semantic.json"
     },
     {
       "schema": "config/doe-tsir-semantic.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/rms_norm.tsir-semantic.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/rms_norm.tsir-semantic.json"
     },
     {
       "schema": "config/doe-tsir-semantic.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/gather.tsir-semantic.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/gather.tsir-semantic.json"
     },
     {
       "schema": "config/doe-tsir-realization.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/fused_gemv.tsir-realization.webgpu-generic.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/fused_gemv.tsir-realization.webgpu-generic.json"
     },
     {
       "schema": "config/doe-tsir-realization.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/fused_gemv.tsir-realization.wse3.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/fused_gemv.tsir-realization.wse3.json"
     },
     {
       "schema": "config/doe-tsir-realization.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/rms_norm.tsir-realization.webgpu-generic.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/rms_norm.tsir-realization.webgpu-generic.json"
     },
     {
       "schema": "config/doe-tsir-realization.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/rms_norm.tsir-realization.wse3.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/rms_norm.tsir-realization.wse3.json"
     },
     {
       "schema": "config/doe-tsir-realization.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/gather.tsir-realization.webgpu-generic.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/gather.tsir-realization.webgpu-generic.json"
     },
     {
       "schema": "config/doe-tsir-realization.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/gather.tsir-realization.wse3.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/gather.tsir-realization.wse3.json"
     },
     {
       "schema": "config/doppler-int4ple-reference-export.schema.json",

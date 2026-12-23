@@ -11,7 +11,7 @@ assert(moduleArgument && libraryArgument && outputArgument,
 const digest = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const outputRoot = resolve(outputArgument);
 await mkdir(outputRoot, { recursive: true });
-const shader = await readFile(new URL('../../runtime/zig/tests/wgsl/glsl_instruction_runtime.wgsl', import.meta.url), 'utf8');
+const shader = await readFile(new URL('../fixtures/glsl_instruction_runtime.wgsl', import.meta.url), 'utf8');
 const isDoe = libraryArgument !== 'dawn';
 if (isDoe) process.env.DOE_WEBGPU_LIB = resolve(libraryArgument);
 const provider = await import(pathToFileURL(resolve(moduleArgument)).href);

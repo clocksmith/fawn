@@ -251,7 +251,7 @@ def main() -> int:
                     ROOT / 'config/vulkan-timestamp-policy.json',
                     ROOT / 'config/spirv-compute-arithmetic-policy.json',
                     ROOT / 'config/spirv-compute-arithmetic-policy.schema.json',
-                    ROOT / 'runtime/zig/src/backend/vulkan/vk_timestamp_normalize.wgsl',
+                    ROOT / 'runtime/c/backends/vulkan/reference/vk_timestamp_normalize.wgsl',
                     ROOT / 'runtime/zig/build.zig',
                     ROOT / 'packages/doe-gpu/examples/compute-programs.js']
     source_paths += list((ROOT / 'packages/doe-gpu/src').rglob('*.js'))

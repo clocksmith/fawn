@@ -1,17 +1,31 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Differential retained-Zig target/emitter identities and bounded I/O failures."""
+"""Pinned target/emitter identities and bounded I/O failures.
+
+The pinned digests are the last ones the retired Zig implementation produced;
+published manifests carry the same values.
+"""
 import hashlib
 import os
 from pathlib import Path
-import shutil
 import signal
 import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[6]
 TSIR = ROOT / "runtime/c/compiler/src/tsir"
-ZIG_TSIR = ROOT / "runtime/zig/src/compiler/tsir"
+EMITTER_DIR = "runtime/c/compiler/src/tsir/reference_emitters"
+# Descriptor hashes for webgpu-generic, msl and spir-v, then emitter digests for
+# webgpu, msl, spir-v and dxil.
+PINNED_IDENTITIES = [
+    "1bb3a7dc6a798e8cc9eae1e660800b9163469cbda67e14c75fe6a10ef342ade9",
+    "4c9fff2b7ad274f8364cc2d57e68583011948992b865731d15b917c9c08cff2b",
+    "401c8879b3e684854fe5052127aba26f626846fe005df5e144a3d88e4be14ec3",
+    "a4cdc3b914ec02b859b0f1178613d0568051075abe0313db66df48747bf0654c",
+    "3bbb36b80e653499efa6ee730abf5edf8dd495e21f86c467e518534f5aab222b",
+    "02a59837d4f9810f334c94eaabb7bb7e56ec7377dcc275028b899045aad640c9",
+    "746ac8ad47f580d6c43ae63ba012686c6b886ff80e9e5496511abeafc3cce316",
+]
 
 
 def run(args, cwd=ROOT):
@@ -29,11 +43,6 @@ def run(args, cwd=ROOT):
 
 
 def main():
-    zig = shutil.which("zig")
-    if not zig:
-        raise SystemExit("Zig 0.15.2 is required for this differential check")
-    if run([zig, "version"]).strip() != "0.15.2":
-        raise SystemExit("differential check requires pinned Zig 0.15.2")
     with tempfile.TemporaryDirectory(prefix="tsir-targets-") as directory:
         temp = Path(directory)
         binary = temp / "targets"
@@ -44,36 +53,7 @@ def main():
              str(TSIR / "tsir_sha256.c"), str(TSIR / "tsir_text.c"), str(TSIR / "tsir_file.c"), "-o", str(binary)])
         print(run([str(binary)]), end="")
         c_digests = run([str(binary), "--digests", str(ROOT)]).splitlines()
-        # The reference imports sibling compiler modules. Keep this temporary
-        # root at their common module boundary; it is always removed afterward.
-        with tempfile.NamedTemporaryFile(mode="w", suffix=".zig", prefix="identity_oracle_",
-                                         dir=ROOT / "runtime/zig/src/compiler") as source:
-            source.write('''const std = @import("std");
-const targets = @import("targets/mod.zig");
-const webgpu = @import("tsir/emit_webgpu.zig");
-const msl = @import("tsir/emit_msl.zig");
-const spirv = @import("tsir/emit_spir_v.zig");
-const dxil = @import("tsir/emit_dxil.zig");
-pub fn main() !void {
-    const stdout = std.fs.File.stdout().deprecatedWriter();
-    for ([_][32]u8{
-        targets.descriptorHash(targets.webgpu_generic.descriptor),
-        targets.descriptorHash(targets.msl.descriptor),
-        targets.descriptorHash(targets.spir_v.descriptor),
-        webgpu.emitterCodeDigest(), msl.emitterCodeDigest(), spirv.emitterCodeDigest(),
-        dxil.emitterCodeDigest(),
-    }) |digest| {
-        for (digest) |byte| try stdout.print("{x:0>2}", .{byte});
-        try stdout.writeAll("\\n");
-    }
-}
-''')
-            source.flush()
-            zig_digests = run([zig, "run", "--cache-dir", str(temp / "cache"),
-                               "--global-cache-dir", str(temp / "global"),
-                               source.name]).splitlines()
-        assert c_digests == zig_digests, (c_digests, zig_digests)
-        assert len(c_digests) == 7
+        assert c_digests == PINNED_IDENTITIES, c_digests
         missing = temp / "missing"
         untouched = "a5" * 32
         assert run([str(binary), "--emitter", "0", str(missing)]).strip() == "2 " + untouched
@@ -82,7 +62,7 @@ pub fn main() !void {
         assert run([str(binary), "--backend", "99", str(ROOT)]).strip() == "2 " + untouched
         assert run([str(binary), "--invalid-utf8"]).strip() == "2 " + untouched
         source_root = temp / "sources-λ"
-        source_dir = source_root / "runtime/zig/src/compiler/tsir"
+        source_dir = source_root / EMITTER_DIR
         source_dir.mkdir(parents=True)
         content = {"emit_webgpu.zig": b"emitter", "emit_kernel_body.zig": b"body",
                    "emit_semantic_metadata.zig": b"metadata"}
@@ -105,7 +85,7 @@ pub fn main() !void {
         first.rmdir()
         os.mkfifo(first)
         assert run([str(binary), "--emitter", "0", str(source_root)]).strip() == "2 " + untouched
-        print("targets differential: 7 Zig identities, 11 source/error checks (including non-ASCII path and invalid UTF-8) passed")
+        print("targets: 7 pinned identities, 11 source/error checks (including non-ASCII path and invalid UTF-8) passed")
 
 
 if __name__ == "__main__":

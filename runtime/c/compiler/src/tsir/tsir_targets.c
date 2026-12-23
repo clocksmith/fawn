@@ -140,7 +140,7 @@ TsirStatus tsir_target_descriptor_hash(const TsirTargetIdentity *descriptor,
 
 static TsirStatus hash_source_file(TsirSha256 *hash, const char *root,
     const char *name) {
-    static const char directory[] = "/runtime/zig/src/compiler/tsir/";
+    static const char directory[] = "/runtime/c/compiler/src/tsir/reference_emitters/";
     const size_t source_limit = 1024u * 1024u;
     size_t root_len = strlen(root);
     size_t name_len = strlen(name);

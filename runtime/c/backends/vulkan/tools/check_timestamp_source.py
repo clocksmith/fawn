@@ -17,7 +17,7 @@ for name, expected in provenance['sha256'].items():
 embedded = ''.join(json.loads(line.strip().removesuffix(';')) for line in
                    (args.repo / 'runtime/c/common/include/doe_timestamp_kernel.h').read_text().splitlines()
                    if line.lstrip().startswith('"'))
-original = (args.repo / 'runtime/zig/src/backend/vulkan/vk_timestamp_normalize.wgsl').read_text()
+original = (args.repo / 'runtime/c/backends/vulkan/reference/vk_timestamp_normalize.wgsl').read_text()
 if embedded != original:
     raise SystemExit('embedded timestamp kernel differs from pinned retained WGSL')
 print('PASS retained timestamp policy hashes and verbatim embedded WGSL body')

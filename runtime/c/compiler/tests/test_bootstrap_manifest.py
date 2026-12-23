@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Exercise real C bootstrap manifest lowering and retained Zig equivalence."""
+"""Exercise real C bootstrap manifest lowering."""
 from __future__ import annotations
 
 import json
@@ -22,10 +22,8 @@ C_BINARY = Path(os.environ.get(
     "DOE_TSIR_MANIFEST_CLI",
     ROOT / "runtime/c/compiler/build/doe-tsir-bootstrap-manifest-inputs-c",
 )).resolve()
-ZIG_BINARY = Path(os.environ.get(
-    "DOE_TSIR_MANIFEST_ZIG",
-    ROOT / "runtime/zig/zig-out/bin/doe-tsir-bootstrap-manifest-inputs",
-)).resolve()
+KERNEL_DIR = "runtime/c/compiler/tests/tsir/bootstrap"
+EMITTER_DIR = "runtime/c/compiler/src/tsir/reference_emitters"
 KERNEL_NAMES = ("fused_gemv", "rms_norm", "gather")
 
 
@@ -51,17 +49,17 @@ class BootstrapManifestTest(unittest.TestCase):
         self.root = Path(self.directory.name) / "sources-λ"
         # These are the tool's explicit input sets; never recursively scan or
         # copy benchmark/results trees into a fixture.
-        source_dir = self.root / "runtime/zig/src/compiler/tsir"
+        source_dir = self.root / EMITTER_DIR
         source_dir.mkdir(parents=True)
         for name in ("emit_webgpu.zig", "emit_msl.zig", "emit_spir_v.zig",
                      "emit_text_skeleton.zig", "emit_kernel_body.zig",
                      "emit_semantic_metadata.zig"):
-            shutil.copyfile(ROOT / "runtime/zig/src/compiler/tsir" / name,
+            shutil.copyfile(ROOT / EMITTER_DIR / name,
                             source_dir / name)
-        kernel_dir = self.root / "runtime/zig/tests/tsir/bootstrap"
+        kernel_dir = self.root / KERNEL_DIR
         kernel_dir.mkdir(parents=True)
         for name in KERNEL_NAMES:
-            shutil.copyfile(ROOT / "runtime/zig/tests/tsir/bootstrap" / f"{name}.wgsl",
+            shutil.copyfile(ROOT / KERNEL_DIR / f"{name}.wgsl",
                             kernel_dir / f"{name}.wgsl")
 
     def tearDown(self) -> None:
@@ -105,19 +103,9 @@ class BootstrapManifestTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
         self.assertEqual(result.stdout, self.c_manifest())
 
-    def compare_zig(self, actual: bytes) -> None:
-        if not ZIG_BINARY.is_file():
-            self.skipTest("retained Zig executable unavailable")
-        result = run_tool(ZIG_BINARY, self.root)
-        self.assertEqual(result.returncode, 0, result.stderr.decode(errors="replace"))
-        self.assertEqual(actual, result.stdout)
-
-    def test_source_pipeline_and_zig_differential(self) -> None:
-        self.compare_zig(self.c_manifest())
-
     def test_source_bytes_and_semantics_change_identity(self) -> None:
         baseline = json.loads(self.c_manifest())
-        path = self.root / "runtime/zig/tests/tsir/bootstrap/gather.wgsl"
+        path = self.root / KERNEL_DIR / "gather.wgsl"
         source = path.read_text()
         # Parameter/axis names flow through typed IR, rather than choosing a
         # hand-written shape based on the fixed filename or kernel label.
@@ -130,10 +118,9 @@ class BootstrapManifestTest(unittest.TestCase):
         self.assertNotEqual(baseline[6]["tsirSemanticDigest"],
                             entries[6]["tsirSemanticDigest"])
         self.assertEqual(baseline[:6], entries[:6])
-        self.compare_zig(changed)
 
     def test_module_globals_are_lowered_through_typed_owner(self) -> None:
-        path = self.root / "runtime/zig/tests/tsir/bootstrap/gather.wgsl"
+        path = self.root / KERNEL_DIR / "gather.wgsl"
         original = path.read_text()
         cases = [
             ("const zero: u32 = 0u;\n", "let h: u32 = gid.x + zero;"),
@@ -145,10 +132,10 @@ class BootstrapManifestTest(unittest.TestCase):
         for declarations, statement in cases:
             with self.subTest(declarations=declarations):
                 path.write_text(declarations + original.replace("let h: u32 = gid.x;", statement))
-                self.compare_zig(self.c_manifest())
+                self.c_manifest()
 
     def test_wrong_typed_input_is_rejected(self) -> None:
-        path = self.root / "runtime/zig/tests/tsir/bootstrap/gather.wgsl"
+        path = self.root / KERNEL_DIR / "gather.wgsl"
         path.write_text(path.read_text().replace("let row: u32 = indices[t];",
                                                 "let row: u32 = false;"))
         result = run_tool(C_BINARY, self.root)
@@ -157,8 +144,7 @@ class BootstrapManifestTest(unittest.TestCase):
         self.assertIn(b"WGSL analysis", result.stderr)
 
     def test_missing_source_and_missing_emitter_fail_without_publication(self) -> None:
-        for path in ("runtime/zig/tests/tsir/bootstrap/gather.wgsl",
-                     "runtime/zig/src/compiler/tsir/emit_webgpu.zig"):
+        for path in (KERNEL_DIR + "/gather.wgsl", EMITTER_DIR + "/emit_webgpu.zig"):
             target = self.root / path
             saved = target.read_bytes()
             target.unlink()
@@ -169,7 +155,7 @@ class BootstrapManifestTest(unittest.TestCase):
             target.write_bytes(saved)
 
     def test_input_cap(self) -> None:
-        path = self.root / "runtime/zig/tests/tsir/bootstrap/gather.wgsl"
+        path = self.root / KERNEL_DIR / "gather.wgsl"
         path.write_bytes(b" " * ((1 << 20) + 1))
         result = run_tool(C_BINARY, self.root)
         self.assertNotEqual(result.returncode, 0)
@@ -177,7 +163,7 @@ class BootstrapManifestTest(unittest.TestCase):
 
     def test_emitter_identity_comes_from_actual_reference_source(self) -> None:
         baseline = json.loads(self.c_manifest())
-        path = self.root / "runtime/zig/src/compiler/tsir/emit_webgpu.zig"
+        path = self.root / EMITTER_DIR / "emit_webgpu.zig"
         path.write_bytes(path.read_bytes() + b"\n// identity mutation\n")
         entries = json.loads(self.c_manifest())
         self.assertNotEqual(baseline[0]["emitterDigest"], entries[0]["emitterDigest"])

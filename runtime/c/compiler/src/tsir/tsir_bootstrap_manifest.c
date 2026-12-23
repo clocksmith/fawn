@@ -19,9 +19,9 @@ static const struct {
     const char *kernel;
     const char *path;
 } bootstrap_kernels[] = {
-    { "fused_gemv", "runtime/zig/tests/tsir/bootstrap/fused_gemv.wgsl" },
-    { "rms_norm", "runtime/zig/tests/tsir/bootstrap/rms_norm.wgsl" },
-    { "gather", "runtime/zig/tests/tsir/bootstrap/gather.wgsl" }
+    { "fused_gemv", "runtime/c/compiler/tests/tsir/bootstrap/fused_gemv.wgsl" },
+    { "rms_norm", "runtime/c/compiler/tests/tsir/bootstrap/rms_norm.wgsl" },
+    { "gather", "runtime/c/compiler/tests/tsir/bootstrap/gather.wgsl" }
 };
 
 static void digest_hex(const uint8_t bytes[32], char text[65]) {

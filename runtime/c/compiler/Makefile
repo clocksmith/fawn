@@ -823,10 +823,9 @@ test-tsir-bootstrap: build/test_tsir_source_control build/test_tsir_source_expr 
 	cd ../../.. && runtime/c/compiler/build/test_manifest_alloc
 	python3 tools/test_bootstrap_oracle.py --c-oracle build/doe-tsir-bootstrap-oracle-c
 	cd ../../.. && DOE_TSIR_MANIFEST_CLI='$(CURDIR)/build/doe-tsir-bootstrap-manifest-inputs-c' python3 -m runtime.c.compiler.tests.test_bootstrap_manifest
+	python3 src/tsir/tests/test_targets.py
 test-tsir-bootstrap-differential: test-tsir-bootstrap build/test_source_differential
 	python3 tools/test_bootstrap_oracle.py --c-oracle build/doe-tsir-bootstrap-oracle-c --zig-oracle ../../zig/zig-out/bin/doe-tsir-bootstrap-oracle
-	cd ../../.. && DOE_TSIR_MANIFEST_CLI='$(CURDIR)/build/doe-tsir-bootstrap-manifest-inputs-c' DOE_TSIR_MANIFEST_ZIG='$(abspath ../../zig/zig-out/bin/doe-tsir-bootstrap-manifest-inputs)' python3 -m runtime.c.compiler.tests.test_bootstrap_manifest
-	cd ../../.. && python3 runtime/c/compiler/src/tsir/tests/test_targets.py
 	python3 src/tsir/tests/test_source_differential.py
 	python3 src/tsir/tests/test_f64_format.py
 	python3 src/tsir/tests/test_numeric_parity.py
