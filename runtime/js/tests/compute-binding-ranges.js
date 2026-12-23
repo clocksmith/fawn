@@ -7,6 +7,7 @@ import { uniformArray } from './wgsl-uniform-array.js';
 
 const route = process.argv[2];
 assert.ok(['vulkan-software', 'vulkan-hardware', 'd3d12-software', 'd3d12-hardware', 'metal'].includes(route));
+const d3d = route.startsWith('d3d12-');
 const device = await openDevice(hostOptions(route));
 const used = [];
 const hashes = [];
@@ -36,7 +37,7 @@ async function expectError(run, pattern) {
   device.pushErrorScope('validation');
   run();
   const e = await device.popErrorScope();
-  assert.equal(e?.name, 'GPUValidationError');
+  assert.equal(e?.constructor.name, 'GPUValidationError');
   assert.match(e.message, pattern);
 }
 const size = 1024;

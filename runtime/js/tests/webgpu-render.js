@@ -136,7 +136,7 @@ try {
   assert.throws(() => device.createRenderPipeline({ layout: 'auto' }), TypeError);
   device.pushErrorScope('validation');
   device.createRenderPipeline({ ...descriptor, vertex: { module: shader, buffers: [] } });
-  assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+  assert.equal((await device.popErrorScope())?.constructor.name, 'GPUValidationError');
   if (process.argv.includes('--expect-no-indexed-indirect')) {
     const target = device.createTexture({ size: [4, 4], format, usage: 16 });
     const args = device.createBuffer({ size: 20, usage: 256 });
@@ -172,10 +172,10 @@ try {
   badPass.end();
   device.pushErrorScope('validation');
   const invalidCommands = invalid.finish();
-  assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+  assert.equal((await device.popErrorScope())?.constructor.name, 'GPUValidationError');
   device.pushErrorScope('validation');
   device.queue.submit([invalidCommands]);
-  assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+  assert.equal((await device.popErrorScope())?.constructor.name, 'GPUValidationError');
   if (bundled) {
     const unused = device.createBuffer({ size: 24, usage: 32 });
     const recorder = device.createRenderBundleEncoder({ colorFormats: [format] });
@@ -191,7 +191,7 @@ try {
     unused.destroy();
     device.pushErrorScope('validation');
     device.queue.submit([commands]);
-    assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+    assert.equal((await device.popErrorScope())?.constructor.name, 'GPUValidationError');
   }
   invalidTexture.destroy();
   const otherFormat = format === 'bgra8unorm' ? 'rgba8unorm' : 'bgra8unorm';
@@ -203,7 +203,7 @@ try {
   wrongPass.end();
   device.pushErrorScope('validation');
   mismatched.finish();
-  assert.equal((await device.popErrorScope())?.name, 'GPUValidationError');
+  assert.equal((await device.popErrorScope())?.constructor.name, 'GPUValidationError');
   otherTexture.destroy();
   await assert.rejects(device.createRenderPipelineAsync({ ...descriptor,
     vertex: { ...descriptor.vertex, entryPoint: 'colors' } }), e => e.name === 'GPUPipelineError' && e.reason === 'validation');

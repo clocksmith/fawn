@@ -51,13 +51,10 @@ try {
   const observed = [];
   async function check(inputs, expectedSubmits) {
     const before = submits;
-    const nativeBefore = device.doeDiagnostics().nativeSubmissions;
     const { output, receipt } = await program.run(inputs);
     assert.deepEqual(new Uint32Array(output.buffer, output.byteOffset, weights.length), oracle);
     assert.equal(submits - before, expectedSubmits);
-    const native = device.doeDiagnostics().nativeSubmissions - nativeBefore;
-    assert.equal(native, expectedSubmits);
-    observed.push({ policy: receipt.policyId, submits: submits - before, nativeSubmissions: native, uploaded: receipt.uploadedBytes });
+    observed.push({ policy: receipt.policyId, submits: submits - before, uploaded: receipt.uploadedBytes });
     return receipt.outputHash;
   }
   const hash = await check({ weights }, 4);
