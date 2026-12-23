@@ -138,13 +138,40 @@ They must never reach other memory. Use the compiler's bounds checks unless the 
 
 ## Shader stages and pipelines
 
-A stage is `{ module, entryPoint, constants, reflection }`:
+A stage is `{ stage, module, entryPoint, constants, reflection }`. [`WGSL.md`](WGSL.md) describes the compiler.
 
-* `module` is what the WGSL front end returned for the source. It has `code`, the original text. The driver
-  passes it to its own code generator (`wgsl-spirv.js`, `wgsl-msl.js`, `wgsl-hlsl.js`) and may cache by its identity.
+* `stage` is `vertex`, `fragment` or `compute`.
+* `module` is what `createWGSLModule` returned. It is always valid. Hand the whole stage to the backend's generator:
+  `generateSPIRV(module, stage)`, `generateMSL(module, stage, { slot })` or `generateHLSL(module, stage)`. A driver may
+  cache by the identity of `module`.
 * `entryPoint` is always a resolved name.
 * `constants` is an object without a prototype, keyed by override name or by the decimal override id.
-* `reflection` describes the entry point after override evaluation: `workgroupSize`, `bindings`, `inputs`, `outputs`.
+* `reflection` is what `reflectWGSL` returned: workgroup size, bindings, inputs and outputs after override
+  evaluation. Bindings of kind `external-texture` are `texture` entries in the driver's layout.
+
+### Where resources live in the generated code
+
+**Vulkan.** Descriptor set = group, binding = binding. Immediates are the push constant block at offset 0.
+
+**Metal.** Buffers, textures and samplers have separate tables, and each shader stage has its own set of tables. The
+driver supplies `slot(group, binding)` to the generator. For one stage, walk the groups of the pipeline layout and
+their sorted entries, skip entries whose `visibility` does not include that stage, and count each kind from zero.
+Count per stage, not once for the whole layout: WebGPU limits resources per stage, so a valid layout can hold 24
+uniform buffers or 32 samplers across two stages, more than one Metal table has room for.
+
+| Metal buffer slot | Use |
+| --- | --- |
+| 0 to 20 | Bind group buffers. At most 12 uniform and 8 storage buffers per stage by default. |
+| 28 down to 21 | Vertex buffer `i` at `28 - i`. |
+| 29 | Immediates. |
+| 30 | `constant uint *`: the bound byte size of each buffer, indexed by its buffer slot in that stage. |
+
+An adapter that reports higher limits must keep uniform, storage and vertex buffers of one stage within 29 slots.
+
+**D3D12.** Register = binding, space = group. Hidden constants use space 7: `b0` the workgroup count, `b1` the first
+vertex and first instance, `b3` immediates. `maxBindGroups` must therefore stay at 7 or less.
+
+### Creating pipelines
 
 | Method | Contract |
 | --- | --- |
@@ -154,7 +181,7 @@ A stage is `{ module, entryPoint, constants, reflection }`:
 | `releaseComputePipeline(pipeline)`, `releaseRenderPipeline(pipeline)` | See Ownership. |
 
 ```js
-vertex:       { stage, buffers: [{ arrayStride, stepMode, attributes: [{ format, offset, shaderLocation }] } | null] }
+vertex:       { stage /* the object above */, buffers: [{ arrayStride, stepMode, attributes: [{ format, offset, shaderLocation }] } | null] }
 primitive:    { topology, stripIndexFormat /* or null */, frontFace, cullMode, unclippedDepth }
 depthStencil: null | { format, depthWriteEnabled, depthCompare, stencilFront, stencilBack, stencilReadMask,
                        stencilWriteMask, depthBias, depthBiasSlopeScale, depthBiasClamp }
@@ -244,8 +271,8 @@ pass = {
   timestampWrites,          // as for compute passes
   occlusionQuerySet,        // or null
   occlusionQueries: [],     // query indices this pass writes, in order
-  bindGroups: [],           // every distinct bind group a draw in this pass uses, bundles included
-  buffers: [],              // every distinct vertex, index and indirect buffer it uses, bundles included
+  bindGroups: [],           // every distinct bind group set in this pass, bundles included
+  buffers: [],              // every distinct vertex, index and indirect buffer in it, bundles included
 }
 ```
 
