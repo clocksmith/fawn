@@ -72,6 +72,7 @@ const frame = (value) => {
 if (import.meta.main) {
   console.log = console.error; // Only framed answers may reach stdout.
   mkdirSync(LOGS, { recursive: true, mode: 0o700 });
+  process.env.DECO_BUS_NAME ||= 'web-gemini-unknown-1'; // How other sessions see it.
   const { MeshMcpServer } = await import(pathToFileURL(join(DECO, 'ouroboros/deco/mesh/tools/mcp.mjs')).href);
   const mesh = new MeshMcpServer({ mode: 'owner' });
   mesh.bus.start({ name: 'gemini-web' });

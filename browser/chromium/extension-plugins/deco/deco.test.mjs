@@ -1,7 +1,7 @@
 // node --test deco.test.mjs   (BROWSER=<Chromium that loads unpacked extensions> also runs it on a stand-in Gemini page)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,8 +32,18 @@ test('on a stand-in Gemini page', { skip: !process.env.BROWSER }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'deco-link-'));
   const base = join(dir, 'base');
   mkdirSync(base);
-  writeFileSync(join(base, 'manifest.json'), JSON.stringify({ manifest_version: 3, name: 'Fawn', version: '1', content_scripts: [] }));
-  const copy = execFileSync(process.execPath, [join(import.meta.dirname, 'install.mjs'), base, join(dir, 'copy'), join(dir, 'profile/NativeMessagingHosts')], { encoding: 'utf8' }).trim();
+  // With FAWN=<built extension folder>, the real one, so both sets of controls share its menu.
+  if (process.env.FAWN) cpSync(process.env.FAWN, base, { recursive: true });
+  else {
+    writeFileSync(join(base, 'manifest.json'), JSON.stringify({ manifest_version: 3, name: 'Fawn', version: '1', action: { default_popup: 'popup.html' } }));
+    writeFileSync(join(base, 'popup.html'), '<!DOCTYPE html><body style="background:#0b0b0b">\n</html>\n');
+  }
+  const install = () => execFileSync(process.execPath, [join(import.meta.dirname, 'install.mjs'), base, join(dir, 'profile/NativeMessagingHosts')], { encoding: 'utf8' }).trim();
+  const copy = realpathSync(base);
+  const id = install();
+  const once = readFileSync(join(copy, 'popup.html'), 'utf8') + readFileSync(join(copy, 'manifest.json'), 'utf8');
+  install();
+  assert.equal(readFileSync(join(copy, 'popup.html'), 'utf8') + readFileSync(join(copy, 'manifest.json'), 'utf8'), once, 'installing twice changes nothing');
   // The test has to reach the buttons, which the page itself never can.
   const script = join(copy, 'deco-gemini.js');
   writeFileSync(script, readFileSync(script, 'utf8').replace("mode: 'closed'", "mode: 'open'"));
@@ -41,7 +51,7 @@ test('on a stand-in Gemini page', { skip: !process.env.BROWSER }, async (t) => {
   const context = await chromium.launchPersistentContext(join(dir, 'profile'), {
     executablePath: process.env.BROWSER, headless: false, viewport: { width: 900, height: 700 },
     env: { ...process.env, DECO_LINK_LOGS: join(dir, 'logs'), DECO_BUS_HOME: join(dir, 'bus') },
-    args: ['--headless=new', `--disable-extensions-except=${copy}`, `--load-extension=${copy}`],
+    args: ['--headless=new', '--host-resolver-rules=MAP * ~NOTFOUND', `--disable-extensions-except=${copy}`, `--load-extension=${copy}`],
   });
   t.after(() => context.close());
   await context.route('https://gemini.google.com/**', (route) => route.fulfill({ contentType: 'text/html', headers: { 'Content-Security-Policy': "default-src 'none'; script-src 'nonce-page' 'strict-dynamic'; style-src 'nonce-page'; require-trusted-types-for 'script'" }, body: `<!doctype html><main></main><rich-textarea><div contenteditable="true" role="textbox" style="min-height:40px;white-space:pre-wrap"></div></rich-textarea><button aria-label="Send message">Send</button>
@@ -63,11 +73,26 @@ window.fake = (text) => add('user-query', text, true);
 
   await page.evaluate(() => say('{"deco":"guess","id":0,"tool":"mesh_session","input":{"op":"peers"}}'));
   await quiet(0);
-  await press('Connect');
+  // The menu, opened as a page: it acts on the tab in front, so Gemini's is brought there first.
+  const menu = await context.newPage();
+  await menu.setViewportSize({ width: 340, height: 260 });
+  await menu.goto(`chrome-extension://${id}/popup.html`);
+  if (process.env.SHOT) await menu.screenshot({ path: `${process.env.SHOT}.menu.png` });
+  const [opened] = await Promise.all([context.waitForEvent('page'), menu.getByRole('button', { name: 'Gemini', exact: true }).click()]);
+  assert.ok(await menu.evaluate(() => chrome.storage.local.get('decoStart').then(({ decoStart }) => Date.now() - decoStart < 60000)));
+  await opened.close();
+  const fresh = await context.newPage();
+  await fresh.goto('https://gemini.google.com/app');
+  await fresh.waitForFunction(() => window.sent.length === 1, null, { timeout: 20000 });
+  await fresh.close();
+  await page.bringToFront();
+  const choose = (name) => menu.evaluate((name) => [...document.querySelectorAll('#deco button')].find((b) => b.textContent === name).click(), name);
+  await choose('Gemini');
   const primer = await sent(1);
+  assert.ok(primer.length < 6000, `the first message is short (${primer.length})`);
   assert.match(primer, /mesh_task/);
   assert.match(primer, /github_read/);
-  const key = /always "([^"]+)"/.exec(primer)[1];
+  const key = /"deco":"([^"]+)"/.exec(primer)[1];
   const call = (id, tool, input) => page.evaluate((text) => say(text), JSON.stringify({ deco: key, id, tool, input }));
 
   await call(1, 'mesh_session', { op: 'whoami' });
@@ -91,7 +116,8 @@ window.fake = (text) => add('user-query', text, true);
   await call(5, 'mesh_approve', { id: 'none' });
   await press('Don’t');
   await sent(6);
-  await press('Disconnect');
+  await choose('Off');
+  await page.waitForFunction(() => [...document.documentElement.children].at(-1).hidden);
   await call(6, 'mesh_session', { op: 'whoami' });
   await quiet(6);
   assert.deepEqual(problems, []);
