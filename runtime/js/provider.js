@@ -23,8 +23,9 @@ import { GPUSampler } from './gpu-sampler.js';
 import { GPUCompilationInfo, GPUCompilationMessage, GPUShaderModule } from './gpu-shader.js';
 import { GPUTexture, GPUTextureView } from './gpu-texture.js';
 import { currentHost, hostLibrary, hostModule, platformBackend, resolveHostLibrary } from './host-library.js';
-import { WGSLError, parseWGSL } from './wgsl-parse.js';
-import { validateWGSL } from './wgsl.js';
+import { WGSLError } from './wgsl-error.js';
+import { parseWGSL } from './wgsl-syntax.js';
+import { WGSL_LANGUAGE_FEATURES, validateWGSL } from './wgsl.js';
 
 const BACKENDS = Object.freeze(['metal', 'vulkan', 'd3d12']);
 const ADAPTER_TYPES = Object.freeze(['hardware', 'software']);
@@ -32,8 +33,7 @@ const ADAPTER_TYPES = Object.freeze(['hardware', 'software']);
 const SOFTWARE_BACKENDS = Object.freeze(['vulkan', 'd3d12']);
 const PREFERRED_CANVAS_FORMAT = 'bgra8unorm';
 // `navigator.gpu.wgslLanguageFeatures` is one object for the life of the GPU.
-// The compiler does not publish its list yet, so none is claimed.
-const WGSL_LANGUAGE_FEATURES = Object.freeze(new Set());
+const languageFeatures = Object.freeze(new Set(WGSL_LANGUAGE_FEATURES));
 
 /** The host module that opens `backend` on this JavaScript host. */
 async function loadHostModule(backend) {
@@ -89,7 +89,7 @@ class GPU {
   }
 
   get wgslLanguageFeatures() {
-    return WGSL_LANGUAGE_FEATURES;
+    return languageFeatures;
   }
 
   getPreferredCanvasFormat() {
@@ -119,7 +119,7 @@ function createHostGPU(options) {
   return shared.createGPUObject(async ({ forceFallbackAdapter, powerPreference }) => {
     const { openAdapter } = await loadHostModule(host.backend);
     return openAdapter({ abiPath: host.libraryPath, powerPreference, adapterType: forceFallbackAdapter ? 'software' : host.adapterType });
-  }, WGSL_LANGUAGE_FEATURES);
+  }, languageFeatures);
 }
 
 /** Check WGSL without a device, in the package's preflight result shape. */

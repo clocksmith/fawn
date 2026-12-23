@@ -20,6 +20,7 @@ const SKIP_PATTERN = /^skip: |: skipped |^Results: 0 passed, 0 failed/i;
 const ERROR_PATTERN = /^(?:Uncaught )?(?:[A-Za-z]*(?:Error|Exception)\b.*|error: .*|FAIL\b.*|Fatal: .*)$/m;
 const ERROR_REPORTER = fileURLToPath(new URL('./lib/report-webgpu-errors.js', import.meta.url));
 const UNCAPTURED_PATTERN = /^uncaptured: (.*)$/m;
+const INTERNAL_ERROR_PATTERN = /^(?:internal error|uncaptured: GPUInternalError): (.*)$/m;
 const REFUSED_SHADER_PATTERN = /^refused shader: (.*)$/m;
 const MESSAGE_WIDTH = 150;
 const NAME_PREFIX = /^test-integration-|\.js$/g;
@@ -65,6 +66,9 @@ function outcome(result) {
     const uncaptured = refusedShader ? '' : result.stderr.match(UNCAPTURED_PATTERN)?.[1] ?? '';
     return { status: 'fail', message: firstError(result), refusedShader, uncaptured: withoutLocalPaths(uncaptured) };
   }
+  // Many tests watch validation errors only. A pipeline the runtime could not build is no pass.
+  const internal = result.stderr.match(INTERNAL_ERROR_PATTERN)?.[1];
+  if (internal) return { status: 'fail', message: `the test ended well, but with an internal error: ${withoutLocalPaths(internal)}` };
   const last = result.stdout.trimEnd().split('\n').at(-1);
   return SKIP_PATTERN.test(last) ? { status: 'skip', message: last.trim() } : { status: 'pass', message: '' };
 }
