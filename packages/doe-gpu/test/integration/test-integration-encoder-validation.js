@@ -219,8 +219,8 @@ console.log('ok 5: GPUCommandEncoder debug groups reach the provider');
   console.log('ok 8: doe-gpu/compute forwards dynamic offsets');
 }
 
-// 9: the addon rejects a bind group argument that is not a bind group.
-{
+// 9: the C runtime's addon rejects a bind group argument that is not a bind group.
+if (providerInfo().runtime === 'c') {
   const addon = createRequire(import.meta.url)('../../build/Release/doe_napi.node');
   const encoder = device.createCommandEncoder();
   nativeEncoder(encoder);

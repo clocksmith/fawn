@@ -1,5 +1,5 @@
 // Physical-device regressions for command ordering, reset, and program lifetime.
-import { nativeTestBackend } from './native-device-test-helper.js';
+import { isCRuntime, nativeTestBackend } from './native-device-test-helper.js';
 import assert from 'node:assert/strict';
 import { requestAdapter } from '../../src/native.js';
 import { prepareComputeProgram, validateComputeProgram } from '../../src/compute-program.js';
@@ -54,12 +54,21 @@ try {
   const firstProgram = await prepareComputeProgram(firstDevice, descriptor, { execution: 'webgpu' });
   const secondProgram = await prepareComputeProgram(secondDevice, descriptor, { execution: 'webgpu' });
   try {
-    assert.throws(() => secondDevice.createComputePipeline({ layout: 'auto',
-      compute: { module: firstShader, entryPoint: 'main' } }),
-    (error) => error.reason === 'validation' && /shader (created by|from) this device/.test(error.message));
+    const foreignPipeline = () => secondDevice.createComputePipeline({ layout: 'auto',
+      compute: { module: firstShader, entryPoint: 'main' } });
+    if (isCRuntime()) {
+      assert.throws(foreignPipeline,
+        (error) => error.reason === 'validation' && /shader (created by|from) this device/.test(error.message));
+    } else {
+      // WebGPU reports it on the device and returns an invalid pipeline.
+      secondDevice.pushErrorScope('validation');
+      foreignPipeline();
+      assert.ok(await secondDevice.popErrorScope(), 'a shader of another device is a validation error');
+    }
     firstDevice.destroy();
     await firstProgram.close();
-    await assert.rejects(firstShader.getCompilationInfo(), /GPUDevice was destroyed/);
+    // WebGPU lets this resolve after the device is gone; the C runtime refuses it.
+    if (isCRuntime()) await assert.rejects(firstShader.getCompilationInfo(), /GPUDevice was destroyed/);
     firstShader.destroy?.();
     const result = await secondProgram.run({ input: new Uint32Array([2, 3, 5, 7]) });
     assert.deepEqual([...new Uint32Array(result.output.buffer)], [2, 3, 5, 7]);

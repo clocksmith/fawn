@@ -100,12 +100,16 @@ export async function runFirstKernelReceiptTest({ runtimeHost, command, exampleF
     check("runtime host", receipt.runtimeHost === runtimeHost, receipt.runtimeHost);
     check("provider module", receipt.provider?.module === "doe-gpu", JSON.stringify(receipt.provider));
     check("provider loaded", receipt.provider?.loaded === true, JSON.stringify(receipt.provider));
-    check("provider uses Doe native runtime", receipt.provider?.doeNative === true, JSON.stringify(receipt.provider));
-    check(
-      "provider exposes native fast-path identity",
-      receipt.provider?.nativeFastPaths != null && typeof receipt.provider.nativeFastPaths === "object",
-      JSON.stringify(receipt.provider),
-    );
+    const runtime = process.env.DOE_WEBGPU_RUNTIME || "c";
+    check("provider names the chosen runtime", receipt.provider?.runtime === runtime, JSON.stringify(receipt.provider));
+    check("only the C runtime is native", receipt.provider?.doeNative === (runtime === "c"), JSON.stringify(receipt.provider));
+    if (runtime === "c") {
+      check(
+        "provider exposes native fast-path identity",
+        receipt.provider?.nativeFastPaths != null && typeof receipt.provider.nativeFastPaths === "object",
+        JSON.stringify(receipt.provider),
+      );
+    }
     check("workload id", receipt.workload?.id === "vector-scale-f32", receipt.workload?.id);
     check("workload element count", receipt.workload?.elementCount === EXPECTED_OUTPUT.length, String(receipt.workload?.elementCount));
     check("WGSL hash", receipt.workload?.wgslSha256 === EXPECTED_WGSL_SHA256, receipt.workload?.wgslSha256);

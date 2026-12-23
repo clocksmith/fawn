@@ -7,8 +7,8 @@ import { globals } from '../../src/vendor/webgpu/webgpu-constants.js';
 import { nativeTestBackend } from './native-device-test-helper.js';
 
 const runtime = process.versions.bun
-  ? await import('../../src/vendor/webgpu/bun.js')
-  : await import('../../src/vendor/webgpu/index.js');
+  ? await import('../../src/bun.js')
+  : await import('../../src/index.js');
 const { GPUBufferUsage: U, GPUMapMode: M, GPUShaderStage: S } = globals;
 const device = await runtime.requestDevice({ backend: nativeTestBackend() });
 const buffers = [];

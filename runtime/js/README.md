@@ -21,9 +21,10 @@ The [acceptance ledger](acceptance/README.md) inventories the frontend, compiler
 | 5. Queues, completion and errors | Queue ordering, asynchronous fence progress, deferred release, error scopes, uncaptured events and a device-loss promise on the scoped frontend. | All error/loss timelines, cancellation and shutdown races across hosts, real device loss and recovery. |
 | 6. Backend execution | Metal shared buffers, blits and compute encoding. Vulkan buffer transfers, compute and graphics, including the public WGSL bundle and indirect draw fixtures measured on Radeon. D3D12 staging, copies, compute dispatch, transitions and fences, including nine measured Radeon and WARP compute kernels. | Physical qualification of new paths, full graphics and presentation, platform interop, native caller and Chromium integration. |
 
-The opt-in package entry is `doe-gpu/js`. It resolves the local
-`@clocksmith/doe-gpu-js-core` companion. Build the selected binding and pass an
-absolute `abiPath`. Bun uses the platform ABI library. Node Vulkan uses a
+An app runs on this core through any `doe-gpu` entry with `DOE_WEBGPU_RUNTIME=js`.
+`node runtime/js/build-host-library.js` builds the binding for this machine, which
+is then found by itself. The lower-level entry is `doe-gpu/js`, where the caller
+names the backend. Both resolve the local `@clocksmith/doe-gpu-js-core` companion. Bun uses the platform ABI library. Node Vulkan uses a
 Node-API addon. Deno Vulkan uses its path-scoped FFI permission. The [buffer and Vulkan guide](BUFFER_COVERAGE.md) includes
 runnable fixtures and pinned upstream test cases. The implementation follows
 the package's [JavaScript style guide](../../packages/doe-gpu/STYLE.md).
