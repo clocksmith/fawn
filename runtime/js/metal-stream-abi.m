@@ -44,6 +44,13 @@ static float real(Stream *s) {
     memcpy(&value, &bits, sizeof(value));
     return value;
 }
+static double precise(Stream *s) {
+    uint64_t bits = word(s);
+    bits |= (uint64_t)word(s) << 32;
+    double value;
+    memcpy(&value, &bits, sizeof(value));
+    return value;
+}
 static void *object(Stream *s, DoeKind kind) {
     void *value = doe_get(s->metal, word(s), kind);
     if (!value) s->bad = true;
@@ -96,7 +103,7 @@ static void attach(MTLRenderPassAttachmentDescriptor *attachment, NSUInteger pla
 }
 
 // counters or 0, first sample, last sample, visibility buffer or 0, width, height, layers, samples, colors,
-// then per color: texture or 0, plane, resolve or 0, load, store, red, green, blue, alpha,
+// then per color: texture or 0, plane, resolve or 0, load, store, and red, green, blue, alpha as doubles,
 // then depth: texture or 0, load, store, clear; then stencil: texture or 0, load, store, clear.
 static void begin_render(Stream *s) {
     MTLRenderPassDescriptor *d = [MTLRenderPassDescriptor renderPassDescriptor];
@@ -121,7 +128,7 @@ static void begin_render(Stream *s) {
         const uint32_t plane = word(s);
         id<MTLTexture> resolve = optional(s, DOE_TEXTURE);
         const uint32_t load = word(s), store = word(s);
-        const float red = real(s), green = real(s), blue = real(s), alpha = real(s);
+        const double red = precise(s), green = precise(s), blue = precise(s), alpha = precise(s);
         if (!texture) continue;
         d.colorAttachments[i].texture = texture;
         attach(d.colorAttachments[i], plane, resolve, load, store);

@@ -84,7 +84,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
 }
 
 const entries = {
-  js: './bun-metal.js',
+  js: typeof Bun === 'undefined' ? './node-metal.js' : './bun-metal.js',
   c: '../../packages/doe-gpu/src/native.js',
   'c-vulkan-software': '../../packages/doe-gpu/src/native.js',
   'vulkan-software': './provider.js',
