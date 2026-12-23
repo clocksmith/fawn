@@ -13,7 +13,7 @@ import { GPUSupportedFeatures, GPUSupportedLimits, WGSLLanguageFeatures } from '
 import { readState } from './gpu-object.js';
 import { GPUComputePipeline, GPURenderPipeline } from './gpu-pipeline.js';
 import { GPUQuerySet } from './gpu-query.js';
-import { GPUQueue, submitRecorded } from './gpu-queue.js';
+import { GPUQueue, canRecordCommands, recordCommands, submitRecorded } from './gpu-queue.js';
 import { GPURenderBundle, GPURenderBundleEncoder } from './gpu-render-bundle.js';
 import { GPURenderPassEncoder } from './gpu-render-pass.js';
 import { GPUSampler } from './gpu-sampler.js';
@@ -107,4 +107,6 @@ function isInvalid(object) {
   return state !== undefined && (state.valid === false || (state.recorder?.problem ?? state.problem ?? null) !== null);
 }
 
-export { createGPU, interfaces, isDevice, isInvalid, isLost, preflightShaderSource, resolveHost, submitRecorded };
+export {
+  canRecordCommands, createGPU, interfaces, isDevice, isInvalid, isLost, preflightShaderSource, recordCommands, resolveHost, submitRecorded,
+};

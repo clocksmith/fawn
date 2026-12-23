@@ -277,21 +277,35 @@ void doe_js_vk_zero(DoeVulkan *vk, uint32_t memory, double offset, double length
 
 /* === Queue === */
 
-int32_t doe_js_vk_submit(DoeVulkan *vk, uint32_t command_buffer, double value, const uint32_t *words, uint32_t count) {
+static int32_t encode(DoeVulkan *vk, uint32_t command_buffer, VkCommandBufferUsageFlags usage, const uint32_t *words, uint32_t count) {
     VkCommandBuffer commands = HANDLE(VkCommandBuffer, command_buffer);
     if (!commands) return malformed(vk, "submit slot");
-    const VkCommandBufferBeginInfo begin = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+    const VkCommandBufferBeginInfo begin = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .flags = usage};
     int32_t result = checked(vk, vk->BeginCommandBuffer(commands, &begin), "vkBeginCommandBuffer");
     if (result) return result;
     const int32_t replayed = replay(vk, commands, words, count);
     result = checked(vk, vk->EndCommandBuffer(commands), "vkEndCommandBuffer");
-    if (replayed || result) return replayed ? replayed : result;
+    return replayed ? replayed : result;
+}
+
+int32_t doe_js_vk_submit_recorded(DoeVulkan *vk, uint32_t command_buffer, double value) {
+    VkCommandBuffer commands = HANDLE(VkCommandBuffer, command_buffer);
+    if (!commands) return malformed(vk, "submit slot");
     const uint64_t target = (uint64_t)value;
     const VkTimelineSemaphoreSubmitInfo timeline_info = {.sType = VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO,
         .signalSemaphoreValueCount = 1, .pSignalSemaphoreValues = &target};
     const VkSubmitInfo submit = {.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .pNext = &timeline_info, .commandBufferCount = 1,
         .pCommandBuffers = &commands, .signalSemaphoreCount = 1, .pSignalSemaphores = &vk->timeline};
     return checked(vk, vk->QueueSubmit(vk->queue, 1, &submit, VK_NULL_HANDLE), "vkQueueSubmit");
+}
+
+int32_t doe_js_vk_record(DoeVulkan *vk, uint32_t command_buffer, const uint32_t *words, uint32_t count) {
+    return encode(vk, command_buffer, VK_COMMAND_BUFFER_USAGE_SIMULTANEOUS_USE_BIT, words, count);
+}
+
+int32_t doe_js_vk_submit(DoeVulkan *vk, uint32_t command_buffer, double value, const uint32_t *words, uint32_t count) {
+    const int32_t result = encode(vk, command_buffer, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, words, count);
+    return result ? result : doe_js_vk_submit_recorded(vk, command_buffer, value);
 }
 
 double doe_js_vk_completed(DoeVulkan *vk) {

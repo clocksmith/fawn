@@ -8,6 +8,7 @@ import { VulkanCopies } from './vulkan-copies.js';
 import { VulkanImages } from './vulkan-images.js';
 import { VulkanQueries } from './vulkan-queries.js';
 import { VulkanQueue } from './vulkan-queue.js';
+import { VulkanRecording } from './vulkan-recording.js';
 import { VulkanSamplers } from './vulkan-samplers.js';
 import { createRenderPipeline } from './vulkan-render-pipeline.js';
 import { VulkanRenderRecorder } from './vulkan-render.js';
@@ -98,6 +99,10 @@ class VulkanDriver {
     this.images.endRecording();
     queue.flush();
   }
+
+  recordCommands(commandBuffers) { return new VulkanRecording(this, commandBuffers); }
+  submitRecording(recording) { recording.submit(); }
+  releaseRecording(recording) { recording.release(); }
 
   record(commands) {
     const { compute, copies, queries, render, queue: { stream } } = this;

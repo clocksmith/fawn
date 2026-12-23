@@ -20,7 +20,7 @@ function skipReason() {
 
 /** A test that gets its own device. Any uncaptured error fails it, unless the test expects some. */
 function deviceTest(name, body, descriptor, { allowsUncaptured = false } = {}) {
-  test(name, { skip: skipReason() }, async () => {
+  test(name, { skip: skipReason() }, async context => {
     const adapter = await createGPU().requestAdapter();
     assert.notEqual(adapter, null);
     const device = await adapter.requestDevice(descriptor);
@@ -30,7 +30,7 @@ function deviceTest(name, body, descriptor, { allowsUncaptured = false } = {}) {
       uncaptured.push(event.error.message);
     });
     try {
-      await body(device);
+      await body(device, context);
       await device.queue.onSubmittedWorkDone();
       await new Promise(resolve => { setImmediate(resolve); }); // uncaptured errors arrive in a task of their own
       if (!allowsUncaptured) assert.deepEqual(uncaptured, []);

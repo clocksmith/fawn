@@ -106,6 +106,7 @@ const DRIVER_METHODS = Object.freeze([
 ]);
 const OPTIONAL_DRIVER_METHODS = Object.freeze([
   'createComputePipelineAsync', 'createRenderPipelineAsync', 'releaseRenderBundle', 'diagnostics',
+  'recordCommands', 'submitRecording', 'releaseRecording', // all three or none
 ]);
 const DRIVER_TRAITS = Object.freeze({
   timestampPeriod: 'number', // nanoseconds per timestamp tick
@@ -128,6 +129,8 @@ function checkDriver(driver) {
     requireContract(driver[method] === undefined || typeof driver[method] === 'function',
       `driver.${method} must be a function when present`);
   }
+  requireContract((driver.recordCommands === undefined) === (driver.submitRecording === undefined) &&
+    (driver.recordCommands === undefined) === (driver.releaseRecording === undefined), 'recording needs all three of its methods');
   for (const [trait, type] of Object.entries(DRIVER_TRAITS)) {
     requireContract(typeof driver.traits?.[trait] === type, `driver.traits.${trait} must be a ${type}`);
   }

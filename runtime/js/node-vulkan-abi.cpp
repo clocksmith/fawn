@@ -192,7 +192,7 @@ const Method methods[] = {
     METHOD(destroy, count_in(1)), METHOD(shader, 0, count_in(2)), METHOD(compute_pipeline, 0, count_in(2), 0, count_in(4)),
     METHOD(render_pipeline, 0, count_in(2), 0, count_in(4)), METHOD(allocate_sets, 0, 0, count_in(3)), METHOD(write_sets, count_in(1)),
     METHOD(requirements, 0, 6), METHOD(bind), METHOD(write, 0, 0, count_in(3)), METHOD(read, 0, 0, count_in(3)), METHOD(zero),
-    METHOD(submit, 0, 0, count_in(3)), METHOD(completed), METHOD(wait),
+    METHOD(submit, 0, 0, count_in(3)), METHOD(record, 0, count_in(2)), METHOD(submit_recorded), METHOD(completed), METHOD(wait),
     {"on_wake", on_wake, {}}, {"arm", arm, {}}, {"hold", hold, {}}, {"close", close, {}},
 };
 constexpr size_t MethodCount = sizeof(methods) / sizeof(methods[0]);
