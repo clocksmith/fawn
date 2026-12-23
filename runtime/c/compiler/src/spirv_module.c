@@ -150,6 +150,8 @@ uint32_t spirv_pointer_type(Emitter *e, TypeId type, uint32_t storage) {
     if (d == NULL) return 0u;
     d->storage = storage;
     d->payload = (storage == MODULE_WORKGROUP || storage == MODULE_PRIVATE) ? spirv_workgroup_type(e, type) : spirv_target_type(e, type);
+    /* Stop here, where the cause is known: a driver only rejects the pipeline. */
+    if (d->payload == 0u) { (void)spirv_emit_error(e, 0u, "pointer target type was not planned"); return 0u; }
     return d->id;
 }
 uint32_t spirv_zero_constant(Emitter *e, TypeId type) {
@@ -365,6 +367,11 @@ bool spirv_plan_module(Emitter *e) {
     for (uint32_t i = 0u; i < c->type_count; ++i) { c->types[i].target = 0u; c->types[i].aux = 0u; }
     for (uint32_t i = 0u; i < c->constant_count; ++i) c->constants[i].target = 0u;
     for (uint32_t i = 0u; i < c->type_count; ++i) {
+        /* Private and workgroup memory hold an undecorated copy of an array or
+         * struct. A pointer names that copy, so it has to be planned first. */
+        if (c->types[i].kind == TYPE_POINTER && (c->types[i].flags & TYPE_DEFERRED) == 0u &&
+            (c->types[i].count == POINTER_PRIVATE || c->types[i].count == POINTER_WORKGROUP) &&
+            (!plan_type(e, c->types[i].element) || !spirv_workgroup_plan(e, c->types[i].element))) return false;
         if ((c->types[i].flags & TYPE_DEFERRED) == 0u &&
             !type_abstract(c, i + IR_PRIMITIVE_COUNT) && !plan_type(e, i + IR_PRIMITIVE_COUNT)) return false;
         const TypeRecord *t = &c->types[i];
