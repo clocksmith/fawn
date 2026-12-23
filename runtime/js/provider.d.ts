@@ -192,6 +192,8 @@ export interface JSHost {
   readonly adapterType: JSAdapterType;
   readonly host: 'node' | 'bun' | 'deno';
   readonly libraryPath: string;
+  /** Whether the host runs on the shared WebGPU frontend. */
+  readonly isShared: boolean;
 }
 export function createGPU(options: { backend: JSBackend; adapterType: JSAdapterType; abiPath?: string }): JSGPU;
 export function resolveHost(options?: JSHostOptions): JSHost;
@@ -200,7 +202,8 @@ export function createHostGPU(options?: JSHostOptions): JSGPU & {
   getPreferredCanvasFormat(): 'bgra8unorm' | 'rgba8unorm';
 };
 /** The WebGPU interface objects an app expects as globals. */
-export const interfaces: Readonly<Record<string, Function>>;
+export function hostInterfaces(host: JSHost): Readonly<Record<string, Function>>;
+export function isDevice(value: unknown): boolean;
 export function preflightShaderSource(code: string): {
   ok: boolean; stage: string; kind: string; message: string; reasons: string[]; line?: number; column?: number;
 };

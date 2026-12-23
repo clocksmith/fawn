@@ -4,7 +4,24 @@ import { GPUDevice } from './buffer-device.js';
 import {
   GPUDeviceLostInfo, GPUError, GPUInternalError, GPUOutOfMemoryError, GPUUncapturedErrorEvent, GPUValidationError,
 } from './device-errors.js';
-import { currentHost, hostModule, platformBackend, resolveHostLibrary } from './host-library.js';
+import * as shared from './gpu-adapter.js';
+import { GPUBindGroup } from './gpu-bind-group.js';
+import { GPUBuffer } from './gpu-buffer.js';
+import { GPUComputePassEncoder } from './gpu-compute-pass.js';
+import * as sharedDevice from './gpu-device.js';
+import { GPUCommandBuffer, GPUCommandEncoder } from './gpu-encoder.js';
+import * as sharedErrors from './gpu-errors.js';
+import { GPUBindGroupLayout, GPUPipelineLayout } from './gpu-layouts.js';
+import { GPUSupportedFeatures, GPUSupportedLimits, WGSLLanguageFeatures } from './gpu-limits.js';
+import { GPUComputePipeline, GPURenderPipeline } from './gpu-pipeline.js';
+import { GPUQuerySet } from './gpu-query.js';
+import { GPUQueue } from './gpu-queue.js';
+import { GPURenderBundle, GPURenderBundleEncoder } from './gpu-render-bundle.js';
+import { GPURenderPassEncoder } from './gpu-render-pass.js';
+import { GPUSampler } from './gpu-sampler.js';
+import { GPUCompilationInfo, GPUCompilationMessage, GPUShaderModule } from './gpu-shader.js';
+import { GPUTexture, GPUTextureView } from './gpu-texture.js';
+import { currentHost, hostLibrary, hostModule, platformBackend, resolveHostLibrary } from './host-library.js';
 import { WGSLError, parseWGSL } from './wgsl-parse.js';
 import { validateWGSL } from './wgsl.js';
 
@@ -55,10 +72,13 @@ function resolveHost(options = {}) {
   }
   const host = currentHost();
   hostModule(backend, host);
-  return Object.freeze({ backend, adapterType, host, libraryPath: resolveHostLibrary({ backend, host, abiPath: options.abiPath }) });
+  return Object.freeze({ backend, adapterType, host, isShared: hostLibrary(backend, host).contract === true, libraryPath: resolveHostLibrary({ backend, host, abiPath: options.abiPath }) });
 }
 
-/** Hardware adapters unless the host or the request asks for software. */
+/**
+ * The first frontend's GPU, for host modules that do not follow the driver contract yet.
+ * Hardware adapters unless the host or the request asks for software.
+ */
 class GPU {
   #host;
   #adapters = new Map();
@@ -93,7 +113,12 @@ class GPU {
 
 /** A GPU for this machine. Options: backend, adapterType ("hardware" or "software") and abiPath. */
 function createHostGPU(options) {
-  return new GPU(resolveHost(options));
+  const host = resolveHost(options);
+  if (!host.isShared) return new GPU(host);
+  return shared.createGPUObject(async ({ forceFallbackAdapter, powerPreference }) => {
+    const { openAdapter } = await loadHostModule(host.backend);
+    return openAdapter({ abiPath: host.libraryPath, powerPreference, adapterType: forceFallbackAdapter ? 'software' : host.adapterType });
+  }, WGSL_LANGUAGE_FEATURES);
 }
 
 /** Check WGSL without a device, in the package's preflight result shape. */
@@ -111,10 +136,30 @@ function preflightShaderSource(code) {
   }
 }
 
-/** The interface objects WebGPU code expects as globals. */
-const interfaces = Object.freeze({
+const firstInterfaces = Object.freeze({
   GPU, GPUAdapterInfo, GPUDevice, GPUDeviceLostInfo, GPUError, GPUInternalError, GPUOutOfMemoryError,
   GPUUncapturedErrorEvent, GPUValidationError,
 });
+const sharedInterfaces = Object.freeze({
+  GPU: shared.GPU, GPUAdapter: shared.GPUAdapter, GPUAdapterInfo: shared.GPUAdapterInfo, GPUBindGroup, GPUBindGroupLayout,
+  GPUBuffer, GPUCommandBuffer, GPUCommandEncoder, GPUCompilationInfo, GPUCompilationMessage, GPUComputePassEncoder,
+  GPUComputePipeline, GPUDevice: sharedDevice.GPUDevice, GPUDeviceLostInfo: sharedErrors.GPUDeviceLostInfo,
+  GPUError: sharedErrors.GPUError, GPUInternalError: sharedErrors.GPUInternalError,
+  GPUOutOfMemoryError: sharedErrors.GPUOutOfMemoryError, GPUPipelineError: sharedErrors.GPUPipelineError, GPUPipelineLayout,
+  GPUQuerySet, GPUQueue, GPURenderBundle, GPURenderBundleEncoder, GPURenderPassEncoder, GPURenderPipeline, GPUSampler,
+  GPUShaderModule, GPUSupportedFeatures, GPUSupportedLimits, GPUTexture, GPUTextureView,
+  GPUUncapturedErrorEvent: sharedErrors.GPUUncapturedErrorEvent, GPUValidationError: sharedErrors.GPUValidationError,
+  WGSLLanguageFeatures,
+});
 
-export { createGPU, createHostGPU, interfaces, preflightShaderSource, requestRawDevice, resolveHost };
+/** The interface objects WebGPU code expects as globals, for a host that resolveHost() returned. */
+function hostInterfaces({ isShared }) {
+  return isShared ? sharedInterfaces : firstInterfaces;
+}
+
+/** Whether `value` is a device this engine opened. */
+function isDevice(value) {
+  return value instanceof GPUDevice || value instanceof sharedDevice.GPUDevice;
+}
+
+export { createGPU, createHostGPU, hostInterfaces, isDevice, preflightShaderSource, requestRawDevice, resolveHost };

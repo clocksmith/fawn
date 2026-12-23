@@ -19,6 +19,7 @@ let engine = null;
 let engineSource = '';
 // The host of the first GPU created here; providerInfo() reports it.
 let running = null;
+const hosts = new WeakMap();
 
 // A source checkout runs its own engine; an installed package runs the
 // installed companion. Neither stands in for the other.
@@ -52,12 +53,13 @@ function create(createArgs = null) {
     const host = resolveHost(createOptions(createArgs));
     const gpu = createHostGPU({ ...host, abiPath: host.libraryPath });
     running ??= host;
+    hosts.set(gpu, host);
     return gpu;
   });
 }
 
 function setupGlobals(target, gpu) {
-  return setupGlobalsOnTarget(target, gpu, { ...globals, ...loadEngine().interfaces });
+  return setupGlobalsOnTarget(target, gpu, { ...globals, ...loadEngine().hostInterfaces(hosts.get(gpu)) });
 }
 
 function providerInfo() {
@@ -86,7 +88,7 @@ function providerInfo() {
 
 /** Whether `device` came from the JavaScript engine in this process. */
 function ownsDevice(device) {
-  return engine !== null && device instanceof engine.interfaces.GPUDevice;
+  return engine !== null && engine.isDevice(device);
 }
 
 function preflightShaderSource(code) {
