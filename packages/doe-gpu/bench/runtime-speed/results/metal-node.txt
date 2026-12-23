@@ -1,15 +1,15 @@
-c: Apple M3; libwebgpu_doe_c.dylib, sha256 2189052b5511, source commit 25c0c4ed4288a1f06729234f4c55e6498eecf23d
-js: Apple M3; doe-js-metal-node-b27f122edb3c32a4.node, sha256 e0c250721da8, source commit 2d440cd4acdee31d561700aca402a9af44928679
-node, 7 processes of each, 5 rounds in each; load 8.3 before, 15.9 after
+c: Apple M3; libwebgpu_doe_c.dylib, sha256 dffc68e87b40, source commit 60780df5f6bc595910dd4e0117ddfb735cac7812
+js: Apple M3; doe-js-metal-3179e1bcc3ab6d3a.node, sha256 a2fc770424eb, source commit 9807155297a0b6b49408125505319ed517122693
+node, 7 processes of each, 5 rounds in each; load 4.5 before, 4.0 after
 Microseconds per operation: median of the processes (fastest-slowest). "calls" is time inside WebGPU calls; "total" is until the result was ready.
 
 work              one operation              C calls              JS calls             JS/C  C total              JS total             JS/C
-small dispatches  submit of one dispatch     57.4 (42.8-160.7)    34.5 (21.1-80.3)     0.60  60.1 (44.4-167.9)    36.0 (22.2-80.7)     0.60
-many dispatches   dispatch in one pass       2.75 (2.03-3.64)     1.10 (0.70-1.77)     0.40  4.15 (3.32-13.3)     3.07 (1.86-6.23)     0.74
-small uploads     writeBuffer of 4 KiB       0.90 (0.71-1.43)     0.72 (0.43-2.01)     0.80  0.93 (0.73-1.45)     0.75 (0.45-2.07)     0.80
-large upload      writeBuffer of 16 MiB      1038 (623.7-2436)    982.8 (549.3-1680)   0.95  1073 (643.6-2482)    1180 (685.2-1724)    1.10
-mapped write      map, fill and copy 1 MiB   492.2 (322.3-770.7)  263.0 (136.9-549.5)  0.53  759.7 (445.9-1716)   978.3 (474.5-1666)   1.29
-small readback    copy, map and read 4 KiB   26.1 (20.6-43.8)     51.3 (25.2-100.0)    1.97  27.1 (21.4-45.4)     301.3 (215.7-616.1)  11.1
-large readback    copy, map and read 16 MiB  2483 (1343-9722)     2477 (1264-3339)     1.00  2492 (1347-9736)     3667 (2308-7840)     1.47
-pipelines         new shader and pipeline    17369 (15770-36389)  18352 (15088-28718)  1.06  17409 (15809-36513)  18379 (15336-28805)  1.06
-many draws        draw in one pass           0.83 (0.75-1.85)     0.44 (0.36-0.55)     0.53  1.16 (0.92-4.00)     0.62 (0.50-0.95)     0.53
+small dispatches  submit of one dispatch     39.3 (38.7-43.1)     20.0 (19.5-20.6)     0.51  41.4 (40.8-45.5)     21.1 (20.7-21.7)     0.51
+many dispatches   dispatch in one pass       1.19 (1.17-1.32)     0.43 (0.40-0.47)     0.36  2.35 (2.32-4.69)     1.89 (1.52-2.15)     0.80
+small uploads     writeBuffer of 4 KiB       0.36 (0.35-0.39)     0.33 (0.29-0.34)     0.90  0.37 (0.36-0.40)     0.34 (0.30-0.36)     0.92
+large upload      writeBuffer of 16 MiB      505.8 (442.5-572.4)  487.3 (463.5-573.0)  0.96  520.0 (460.3-593.8)  710.0 (684.3-805.3)  1.37
+mapped write      map, fill and copy 1 MiB   180.2 (165.4-246.3)  111.4 (100.0-181.3)  0.62  242.0 (205.3-833.0)  545.3 (518.1-770.4)  2.25
+small readback    copy, map and read 4 KiB   9.94 (9.21-10.4)     180.4 (178.2-183.0)  18.2  10.4 (9.71-10.8)     181.7 (180.5-186.8)  17.5
+large readback    copy, map and read 16 MiB  1490 (1395-1670)     1187 (1154-1502)     0.80  1492 (1396-1672)     1936 (1854-2185)     1.30
+pipelines         new shader and pipeline    8145 (7863-9948)     7174 (7013-8145)     0.88  8174 (7905-9981)     7198 (7038-8172)     0.88
+many draws        draw in one pass           0.32 (0.31-0.36)     0.15 (0.14-0.16)     0.47  0.56 (0.55-0.57)     0.36 (0.26-0.39)     0.65
