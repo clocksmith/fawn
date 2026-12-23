@@ -136,9 +136,10 @@ uint32_t doe_js_mtl_queue(DoeMetal *metal, uint32_t handle) {
     @autoreleasepool { return doe_save(metal, "command queue", [device newCommandQueue], DOE_QUEUE, nil); }
 }
 
+// Shared, because only a shared event makes later work wait until the timestamps of earlier encoders are written.
 uint32_t doe_js_mtl_event(DoeMetal *metal, uint32_t handle) {
     id<MTLDevice> device = doe_get(metal, handle, DOE_DEVICE);
-    @autoreleasepool { return doe_save(metal, "event", [device newEvent], DOE_EVENT, nil); }
+    @autoreleasepool { return doe_save(metal, "event", [device newSharedEvent], DOE_EVENT, nil); }
 }
 
 uint32_t doe_js_mtl_buffer(DoeMetal *metal, uint32_t handle, double size, uint32_t options) {
