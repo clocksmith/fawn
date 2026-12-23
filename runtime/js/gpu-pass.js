@@ -215,4 +215,4 @@ function dispatchConflict({ pipeline: { requiredGroups }, groups }, stage, indir
   return conflict;
 }
 
-export { NO_OFFSETS, PassState, bindingProblem, dispatchConflict, emitBindGroup, setBindGroup, setImmediates, useBindGroup, wordMask };
+export { NO_OFFSETS, PassState, bindingProblem, dispatchConflict, emitBindGroup, setBindGroup, setImmediates, useBindGroup };

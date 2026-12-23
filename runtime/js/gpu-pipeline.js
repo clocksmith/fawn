@@ -4,7 +4,6 @@ import { requireUsable } from './gpu-core.js';
 import { GPUPipelineError, ValidationFailure, errorKind, failValidation } from './gpu-errors.js';
 import { layoutState, sharedLayout, wrapLayout } from './gpu-layouts.js';
 import { CONSTRUCT, GPUObjectBase, KIND, defineInterface, requireState, stateOf } from './gpu-object.js';
-import { wordMask } from './gpu-pass.js';
 import {
   convertRenderState, resolveDepthStencil, validateInterStage, validateMultisample, validatePrimitive, validateTargets, validateVertexBuffers,
 } from './gpu-render-state.js';
@@ -70,16 +69,11 @@ function pipelineState(kind, core, label) {
   return { kind, label, device: core, valid: false, native: null, layout: null, requiredGroups: [], sizeChecks: [], immediateMask: 0 };
 }
 
-/** Immediate words a stage reads, one bit each. Without `immediateMask` every word up to its size counts. */
-function immediateWords({ immediateMask, immediateSize }) {
-  return immediateMask ?? (immediateSize === 0 ? 0 : wordMask(0, immediateSize));
-}
-
 function adoptLayout(state, layout, stages) {
   state.layout = layout;
   state.requiredGroups = layout.groups.flatMap((group, index) => (group === null ? [] : [{ index, token: group.token }]));
   state.sizeChecks = lateSizeChecks(layout, stages);
-  state.immediateMask = stages.reduce((mask, { reflection }) => (mask | immediateWords(reflection)) >>> 0, 0);
+  state.immediateMask = stages.reduce((mask, { reflection }) => (mask | reflection.immediateMask) >>> 0, 0);
 }
 
 // === Compute ===
