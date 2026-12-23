@@ -1,4 +1,4 @@
-// Carries calls from Gemini's page to the helper on this Mac, and nothing from anywhere else.
+// Carries calls from Gemini's page, and Fawn's own menu, to the helper on this Mac. Nothing else may ask.
 const HELPER = 'one.fawn.deco';
 let port = null;
 let next = 0;
@@ -17,6 +17,37 @@ function connect() {
   });
   return mine;
 }
+// The Movies switch. Starting takes a while and the menu may close, so this waits and then opens her wall.
+const helper = (input) => new Promise((done, fail) => {
+  const id = ++next;
+  const to = connect();
+  waiting.set(id, Object.assign(({ value, error }) => (error ? fail(new Error(error)) : done(value)), { port: to }));
+  to.postMessage({ id, op: 'lucia', input });
+});
+const note = (movies) => {
+  chrome.action.setBadgeText({ text: movies.state === 'starting' ? '…' : movies.state === 'bad' ? '!' : '' });
+  return chrome.storage.local.set({ movies });
+};
+async function wall(url) {
+  const [open] = await chrome.tabs.query({ url: `${url}*` });
+  if (!open) return chrome.tabs.create({ url });
+  await chrome.tabs.update(open.id, { active: true });
+  return chrome.windows.update(open.windowId, { focused: true });
+}
+async function movies(what) {
+  try {
+    if (what === 'on') await note({ state: 'starting' });
+    const { on, url } = await helper(what);
+    if (what === 'on') await wall(url);
+    await note({ state: on ? 'on' : 'off' });
+  } catch (error) {
+    await note({ state: 'bad', why: error.message });
+  }
+}
+chrome.runtime.onMessage.addListener((message, sender) => {
+  if (message?.to !== 'movies' || sender.id !== chrome.runtime.id || !sender.url?.startsWith(chrome.runtime.getURL('popup.html'))) return;
+  if (['on', 'off', 'state'].includes(message.what)) movies(message.what);
+});
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
   if (message?.to !== 'deco') return;
   if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || new URL(sender.url).origin !== 'https://gemini.google.com') return;

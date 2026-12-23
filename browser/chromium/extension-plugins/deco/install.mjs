@@ -23,6 +23,7 @@ if (end < 0) throw new Error('I can’t find the end of popup.html');
 for (const [file, name] of [['gemini.js', 'deco-gemini.js'], ['worker.js', 'deco-worker.js'], ['popup.js', 'deco-popup.js']]) copyFileSync(join(here, file), join(folder, name));
 writeFileSync(join(folder, 'popup.html'), `${popup.slice(0, end)}${TAG}\n${popup.slice(end)}`);
 manifest.permissions = [...new Set([...(manifest.permissions ?? []), 'storage', 'nativeMessaging'])];
+manifest.host_permissions = [...new Set([...(manifest.host_permissions ?? []), 'http://127.0.0.1/*'])];
 manifest.background = { service_worker: 'deco-worker.js' };
 manifest.content_scripts = [...(manifest.content_scripts ?? []).filter(({ js }) => !js.includes('deco-gemini.js')), { matches: ['https://gemini.google.com/*'], js: ['deco-gemini.js'], run_at: 'document_idle' }];
 writeFileSync(join(folder, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);

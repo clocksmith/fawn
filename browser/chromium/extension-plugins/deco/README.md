@@ -1,6 +1,6 @@
 # Deco in the Fawn extension
 
-Adds a **Gemini** switch to Fawn's own menu. Turn it on and Gemini can use Deco
+Adds **Gemini** and **Movies** switches to Fawn's own menu. Turn Gemini on and Gemini can use Deco
 Mesh and read GitHub through this Mac. There is no second extension, public
 address, account link or code. **Checked on 2026-12-22 with the real Gemini page,
 signed out: it asked who was connected, got the answer and explained it.** Changes
@@ -14,6 +14,13 @@ node extension-plugins/deco/install.mjs   # adds Deco to that build, in place
 Press Reload on Fawn in `chrome://extensions` afterwards. Run the second line after
 every build, since a build removes it. **A build for other people must not have it**:
 it adds a permission, and it is only of use on a Mac with Deco.
+
+## Movies
+
+The **Movies** switch starts [Lucia](https://github.com/clocksmith/hatch/tree/main/lucia)
+on this Mac, waits until she is listening, and opens her wall. **Off stops her**, however
+she was started. It needs the `hatch` checkout beside this one. The film picker itself is
+hers; `lucia.mjs` only starts and stops it.
 
 ## An agent for a room
 

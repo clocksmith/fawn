@@ -6,6 +6,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { lucia } from './lucia.mjs';
 
 const run = promisify(execFile);
 const DECO = process.env.DECO_ROOT || resolve(import.meta.dirname, '../../../../..');
@@ -90,7 +91,7 @@ if (import.meta.main) {
       const size = held.readUInt32LE(0);
       const message = JSON.parse(held.subarray(4, 4 + size).toString());
       held = held.subarray(4 + size);
-      link(message).then((value) => ({ value: value ?? null }), (error) => ({ error: error.message })).then((answer) => process.stdout.write(frame({ id: message.id, ...answer })));
+      (message.op === 'lucia' ? lucia(message.input) : link(message)).then((value) => ({ value: value ?? null }), (error) => ({ error: error.message })).then((answer) => process.stdout.write(frame({ id: message.id, ...answer })));
     }
   });
   process.stdin.on('end', () => { link.stop(); process.exit(0); });

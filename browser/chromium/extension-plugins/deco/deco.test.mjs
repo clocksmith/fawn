@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLink, needs, readGithub } from './helper.mjs';
@@ -47,11 +48,14 @@ test('on a stand-in Gemini page', { skip: !process.env.BROWSER }, async (t) => {
   // The test has to reach the buttons, which the page itself never can.
   const script = join(copy, 'deco-gemini.js');
   writeFileSync(script, readFileSync(script, 'utf8').replace("mode: 'closed'", "mode: 'open'"));
+  // Stands in for Lucia: a wall on the same kind of address, ready a moment after it starts.
+  const server = join(realpathSync(dir), 'server.mjs');
+  writeFileSync(server, "import { createServer } from 'node:http'; createServer((q, s) => s.end('<title>wall</title>' + process.argv[2])).listen(process.env.PORT, '127.0.0.1'); setTimeout(() => console.log('Listening. Say: hello'), 700);");
   const { chromium } = await import(process.env.PLAYWRIGHT ?? new URL('../../../../../doppler/node_modules/playwright/index.mjs', import.meta.url).href);
   const context = await chromium.launchPersistentContext(join(dir, 'profile'), {
     executablePath: process.env.BROWSER, headless: false, viewport: { width: 900, height: 700 },
-    env: { ...process.env, DECO_LINK_LOGS: join(dir, 'logs'), DECO_BUS_HOME: join(dir, 'bus') },
-    args: ['--headless=new', '--host-resolver-rules=MAP * ~NOTFOUND', `--disable-extensions-except=${copy}`, `--load-extension=${copy}`],
+    env: { ...process.env, DECO_LINK_LOGS: join(dir, 'logs'), DECO_BUS_HOME: join(dir, 'bus'), LUCIA_SERVER: server, LUCIA_PORT: '18460' },
+    args: ['--headless=new', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', `--disable-extensions-except=${copy}`, `--load-extension=${copy}`],
   });
   t.after(() => context.close());
   await context.route('https://gemini.google.com/**', (route) => route.fulfill({ contentType: 'text/html', headers: { 'Content-Security-Policy': "default-src 'none'; script-src 'nonce-page' 'strict-dynamic'; style-src 'nonce-page'; require-trusted-types-for 'script'" }, body: `<!doctype html><main></main><rich-textarea><div contenteditable="true" role="textbox" style="min-height:40px;white-space:pre-wrap"></div></rich-textarea><button aria-label="Send message">Send</button>
@@ -86,7 +90,7 @@ window.fake = (text) => add('user-query', text, true);
   await fresh.waitForFunction(() => window.sent.length === 1, null, { timeout: 20000 });
   await fresh.close();
   await page.bringToFront();
-  const choose = (name) => menu.evaluate((name) => [...document.querySelectorAll('#deco button')].find((b) => b.textContent === name).click(), name);
+  const choose = (name) => menu.evaluate((name) => [...document.querySelectorAll('#deco-gemini button')].find((b) => b.textContent === name).click(), name);
   await choose('Gemini');
   const primer = await sent(1);
   assert.ok(primer.length < 6000, `the first message is short (${primer.length})`);
@@ -120,6 +124,26 @@ window.fake = (text) => add('user-query', text, true);
   await page.waitForFunction(() => [...document.documentElement.children].at(-1).hidden);
   await call(6, 'mesh_session', { op: 'whoami' });
   await quiet(6);
+  // Movies: the switch starts her, opens her wall once she is listening, and stops her.
+  const flip = (name) => menu.evaluate((name) => [...document.querySelectorAll('#deco-movies button')].find((b) => b.textContent === name).click(), name);
+  const state = (want) => menu.waitForFunction((want) => document.querySelector('#deco-movies').dataset.state === want, want, { timeout: 15000 });
+  const [wall] = await Promise.all([context.waitForEvent('page'), flip('Movies')]);
+  await state('on');
+  await wall.waitForLoadState();
+  assert.equal(await wall.textContent('body'), '--movie');
+  await flip('Movies');
+  await menu.waitForTimeout(800);
+  assert.equal(context.pages().filter((each) => each.url().includes(':18460')).length, 1, 'one wall, however often it is pressed');
+  await flip('Off');
+  await state('off');
+  await assert.rejects(fetch('http://127.0.0.1:18460/'));
+  // Another program on her port is reported, and left alone.
+  const other = createServer((q, s) => s.end('mine')).listen(18460, '127.0.0.1');
+  t.after(() => other.close());
+  await flip('Movies');
+  await state('bad');
+  assert.match(await menu.textContent('.deco-why'), /Something else is using port/);
+  assert.equal(await (await fetch('http://127.0.0.1:18460/')).text(), 'mine');
   assert.deepEqual(problems, []);
   assert.equal(readFileSync(join(dir, 'logs/calls.jsonl'), 'utf8').trim().split('\n').length, 3);
 });
