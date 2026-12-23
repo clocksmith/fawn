@@ -5,15 +5,22 @@
 //   generateSPIRV(module, stage), generateMSL(module, stage, options), generateHLSL(module, stage, options)
 //
 // `stage` is { stage: 'vertex' | 'fragment' | 'compute', entryPoint, constants }.
-import { WGSLError } from './wgsl-parse.js';
-import { inspectWGSL, resolveWGSL } from './wgsl-resolve.js';
+import { checkWGSL } from './wgsl-check.js';
+import { WGSLError, sourcePosition } from './wgsl-error.js';
+import { buildProgram } from './wgsl-program.js';
+import { reflectProgram } from './wgsl-reflect.js';
+import { SPIRV_TARGET } from './wgsl-spirv-target.js';
+import { resolveWGSL } from './wgsl-resolve.js';
 
-const SCALAR_BYTES = 4;
-const UNIFORM_STRIDE = 16;
 const PROGRAM_CACHE_LIMIT = 16;
 const MAX_U32 = 0xffffffff;
+const NO_MODULE = 'expected a module from createWGSLModule';
 const state = new WeakMap();
 
+function diagnostic(code, { type, pos, message }) {
+  return Object.freeze({ type, message: `WGSL ${Object.values(sourcePosition(code, pos)).join(':')}: ${message}`,
+    ...sourcePosition(code, pos), offset: pos, length: pos < code.length ? 1 : 0 });
+}
 function errorMessage(error, code) {
   return Object.freeze({ type: 'error', message: error.message, line: error.line, column: error.column,
     offset: error.offset, length: error.offset < code.length ? 1 : 0 });
@@ -25,15 +32,20 @@ function errorMessage(error, code) {
  */
 function createWGSLModule(code, { features = [] } = {}) {
   if (typeof code !== 'string') throw new TypeError('WGSL source must be a string');
-  let messages = [], entryPoints = [], overrides = [];
-  try { ({ entryPoints, overrides } = inspectWGSL(code)); }
-  catch (error) {
+  let checked = null, messages;
+  try {
+    checked = checkWGSL(code, new Set(features));
+    messages = checked.messages.map(item => diagnostic(code, item));
+  } catch (error) {
     if (!(error instanceof WGSLError)) throw error;
     messages = [errorMessage(error, code)];
   }
-  const module = Object.freeze({ code, valid: messages.length === 0, messages: Object.freeze(messages),
+  const entryPoints = (checked?.entryPoints ?? []).map(({ name, stage }) => ({ name, stage }));
+  const overrides = (checked?.overrides ?? []).map(({ name, id, type, init }) =>
+    ({ name, id, type: type.name, hasDefault: Boolean(init) }));
+  const module = Object.freeze({ code, valid: checked !== null, messages: Object.freeze(messages),
     entryPoints: Object.freeze(entryPoints), overrides: Object.freeze(overrides) });
-  state.set(module, { features: new Set(features), programs: new Map() });
+  state.set(module, { checked, programs: new Map(), target: SPIRV_TARGET });
   return module;
 }
 
@@ -42,19 +54,30 @@ function constantsKey(constants) {
   return Object.keys(constants).sort().map(key => `${JSON.stringify(key)}=${constants[key]}`).join();
 }
 
-// Reflection and the generators of one pipeline stage share one evaluated program.
-function entryProgram(module, { stage, entryPoint, constants }) {
+// One pipeline stage as one target sees it. The last few are kept, so that reflection and a generator, or
+// two pipelines, share the work.
+function cachedProgram(module, { stage, entryPoint, constants }, name, build) {
   const owned = state.get(module);
-  if (!owned) throw new TypeError('expected a module from createWGSLModule');
+  if (!owned) throw new TypeError(NO_MODULE);
   if (!module.valid) throw new WGSLError(module.code, module.messages[0].offset, module.messages[0].message);
-  const key = `${stage}/${entryPoint}/${constantsKey(constants)}`;
+  const key = `${name}/${stage}/${entryPoint}/${constantsKey(constants)}`;
   let program = owned.programs.get(key);
   if (!program) {
-    program = resolveWGSL(module.code, entryPoint, stage, constants);
+    program = build(owned);
     if (owned.programs.size >= PROGRAM_CACHE_LIMIT) owned.programs.delete(owned.programs.keys().next().value);
     owned.programs.set(key, program);
   }
   return program;
+}
+function entryProgram(module, stage, target) {
+  return cachedProgram(module, stage, target.name, owned => {
+    owned.target = target;
+    return buildProgram(owned.checked, stage, target);
+  });
+}
+// The Metal and HLSL generators still use the first compiler.
+function legacyProgram(module, stage) {
+  return cachedProgram(module, stage, 'legacy', () => resolveWGSL(module.code, stage.entryPoint, stage.stage, stage.constants));
 }
 
 // A 32-bit generator option that only makes sense for one stage. Returns undefined when it was not given.
@@ -67,37 +90,15 @@ function stageMask({ stage }, required, name, value) {
   return value;
 }
 
-function bindingReflection({ group, binding, name, access, elementCount, bufferType }) {
-  const stride = bufferType === 'uniform' ? UNIFORM_STRIDE : SCALAR_BYTES;
-  const type = bufferType === 'uniform' ? 'uniform' : access === 'read' ? 'read-only-storage' : 'storage';
-  return { group, binding, name, kind: 'buffer', type, minBindingSize: (elementCount ?? 1) * stride };
-}
-
-function ioReflection({ builtin, location, type }, varying) {
-  if (builtin !== undefined) return { builtin, type };
-  return { location, type, interpolation: varying ? 'perspective' : null, sampling: varying ? 'center' : null,
-    blendSrc: null };
-}
-
 /**
  * The interface of one entry point after override evaluation. Throws WGSLError for an unknown, missing or
  * out-of-range constant.
  */
 function reflectWGSL(module, stage) {
-  const program = entryProgram(module, stage);
-  const memory = [...program.variables.values()].filter(variable => variable.space === 'workgroup');
-  return {
-    name: program.name,
-    stage: program.stage,
-    workgroupSize: program.workgroupSize ?? null,
-    workgroupMemorySize: memory.reduce((sum, { bytes }) => sum + Math.ceil(bytes / 16) * 16, 0),
-    bindings: program.bindings.map(bindingReflection),
-    samplingPairs: [],
-    inputs: program.inputs.map(io => ioReflection(io, program.stage === 'fragment')),
-    outputs: program.outputs.map(io => ioReflection(io, program.stage === 'vertex')),
-    immediateSize: 0,
-    immediateMask: 0,
-  };
+  const owned = state.get(module);
+  if (!owned) throw new TypeError(NO_MODULE);
+  // Any target gives the same answer, so use the one whose program is most likely needed next.
+  return reflectProgram(entryProgram(module, stage, owned.target));
 }
 
-export { createWGSLModule, entryProgram, reflectWGSL, stageMask };
+export { createWGSLModule, entryProgram, legacyProgram, reflectWGSL, stageMask };

@@ -15,9 +15,10 @@ const DEFAULT_ACCESS = Object.freeze({ function: 'read_write', private: 'read_wr
 const LANGUAGE_FEATURE_SET = new Set(LANGUAGE_FEATURES);
 
 class TypeChecker {
-  constructor(source, features) {
+  constructor(source, features, builtins) {
     this.source = source;
     this.features = features; // Set of WebGPU feature names, or null to allow all of them.
+    this.builtins = builtins;
     this.enabled = new Set();
     this.messages = [];
     this.globals = new Map();
@@ -25,7 +26,7 @@ class TypeChecker {
     this.owner = null; // Declaration whose `uses` collects the module-scope names it mentions.
     this.unevaluated = 0; // Inside an operand that a short circuit skips.
     this.filters = null; // Innermost diagnostic filter: { rule, severity, parent }.
-    this.nextId = 0;
+    this.sizedArrays = new Map(); // override declaration -> element type -> array type
   }
 
   // Declarations are functions of this arrow so that evaluation can pass it around.
@@ -202,7 +203,14 @@ class TypeChecker {
       this.fail(elementNode.pos, `${element.name} cannot be an array element`);
     }
     if (element.depth >= MAX_NESTING) this.fail(node.pos, 'types are nested too deeply');
-    return arrayOf(element, countNode ? this.elementCount(countNode) : null);
+    const count = countNode ? this.elementCount(countNode) : null;
+    // Two override-sized arrays are the same type only when both name the same override.
+    if (!count?.declaration) return arrayOf(element, count);
+    const { sizedArrays } = this;
+    if (!sizedArrays.has(count.declaration)) sizedArrays.set(count.declaration, new Map());
+    const known = sizedArrays.get(count.declaration);
+    if (!known.has(element)) known.set(element, arrayOf(element, count));
+    return known.get(element);
   }
 
   /** A positive count, or an override expression that is evaluated at pipeline creation. */
@@ -221,10 +229,8 @@ class TypeChecker {
       if (size > 0x7fffffff) this.fail(node.pos, 'the array is too large');
       return size;
     }
-    // Two override-sized arrays are the same type only when both name the same override.
-    const named = node.kind === 'name' && count.kind === 'override' ? count.declaration : null;
-    const key = named ? `override ${named.name}` : `expression ${this.nextId++}`;
-    return { key, name: named?.name ?? '<override expression>', expression: count, pos: node.pos };
+    const declaration = node.kind === 'name' && count.kind === 'override' ? count.declaration : null;
+    return { declaration, name: declaration?.name ?? '<override expression>', expression: count, pos: node.pos };
   }
 }
 

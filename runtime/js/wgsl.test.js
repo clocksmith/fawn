@@ -288,7 +288,7 @@ test('invalid or unsupported shaders produce a source diagnostic on every target
     scale.replace('dest[id.x] = source[id.x] * 2.0;', 'let q = 1u / 0u;'),
     scale.replace(
       'dest[id.x] = source[id.x] * 2.0;',
-      'let q = ' + '('.repeat(100) + '1u' + ')'.repeat(100) + ';',
+      'let q = ' + '('.repeat(100000) + '1u' + ')'.repeat(100000) + ';', // Refused instead of overflowing the stack.
     ),
   ];
   for (const compile of [compileWGSL, compileWGSLToSPIRV, compileWGSLToHLSL])

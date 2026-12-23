@@ -1,9 +1,9 @@
 // Produces Shader Model 6 HLSL. The native DXC toolchain owns final DXIL generation.
 import { vectorTypes } from './wgsl-types.js';
-import { entryProgram, stageMask } from './wgsl-module.js';
+import { legacyProgram, stageMask } from './wgsl-module.js';
 import { entryMetadata, resolveWGSL } from './wgsl-resolve.js';
 import { emitProgram, stageOutput, textStructures, textTypes } from './wgsl-text.js';
-import { WGSLError } from './wgsl-parse.js';
+import { SyntaxFailure } from './wgsl-parse.js';
 
 const HLSL_INPUTS = Object.freeze({
   position: 'SV_Position',
@@ -23,9 +23,9 @@ const HLSL_INPUTS = Object.freeze({
  */
 export function generateHLSL(module, stage, { interstageMask } = {}) {
   if (stageMask(stage, 'vertex', 'interstageMask', interstageMask) !== undefined) {
-    throw new WGSLError(module.code, 0, 'interstageMask is not implemented in the HLSL generator yet');
+    throw new SyntaxFailure(module.code, 0, 'interstageMask is not implemented in the HLSL generator yet');
   }
-  const { hlsl, targetProfile } = emitHLSL(entryProgram(module, stage));
+  const { hlsl, targetProfile } = emitHLSL(legacyProgram(module, stage));
   return { hlsl, targetProfile, entryPoint: 'doe_main' };
 }
 
