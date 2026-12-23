@@ -91,4 +91,4 @@ line-only sharding is not sufficient.
 
 ## History
 
-[Previous detailed architecture status, checkpoints and evidence pointers](https://github.com/clocksmith/fawn/blob/a64904d8db5f85b5e3740f6482496c6bf3b8ce84/docs/status/runtime-architecture-audit.md).
+[Previous detailed architecture status, checkpoints and evidence pointers](https://github.com/clocksmith/fawn/blob/b9bbddf2810bd56c34dfafd4bf45d93442559d51/docs/status/runtime-architecture-audit.md).

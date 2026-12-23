@@ -42,4 +42,4 @@ remain the comparison required by the [three proofs](../thesis.md#three-proofs).
   candidate evaluation. The [runtime status](runtime-backends-and-bench.md)
   owns the application and browser acceptance boundaries.
 
-[Previous detailed status, failed experiments, unavailable artifacts and evidence pointers](https://github.com/clocksmith/fawn/blob/a64904d8db5f85b5e3740f6482496c6bf3b8ce84/docs/status/reusable-compute-programs.md).
+[Previous detailed status, failed experiments, unavailable artifacts and evidence pointers](https://github.com/clocksmith/fawn/blob/b9bbddf2810bd56c34dfafd4bf45d93442559d51/docs/status/reusable-compute-programs.md).
