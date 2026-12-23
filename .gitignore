@@ -12,12 +12,6 @@ pipeline/dawn-research/data/raw_changes.ndjson
 .zig-cache/
 .zig-cache-local/
 .zig-global-cache/
-zig/.zig-cache/
-zig/.zig-cache-global/
-zig/.zig-cache-test/
-zig/.zig-cache-sandbox/
-zig/.zig-global-cache-sandbox/
-zig/zig-out/
 runtime/zig/.zig-cache/
 runtime/zig/.zig-cache-global/
 runtime/zig/zig-cache/
@@ -110,10 +104,6 @@ doe_pipeline_archive.metallib
 tmp_head.json
 tmp_node_unsupported.meta.json
 tmp_node_unsupported.ndjson
-
-# Compiled Zig artifacts (not part of source)
-zig/*.a
-zig/.tmp_*.zig
 
 # Chromium lane local artifacts (large and machine-specific)
 nursery/chromium_webgpu_lane/

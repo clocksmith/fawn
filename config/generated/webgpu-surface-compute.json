@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "reportKind": "webgpu-surface-report",
   "surfaceId": "doe-compute",
-  "generatedAt": "2026-09-07T02:51:43.560785+00:00",
+  "generatedAt": "2026-12-23T23:34:23.741174+00:00",
   "derivedFrom": {
     "commandCoverage": "config/webgpu-command-coverage-core.json",
     "capabilityInventory": "config/webgpu-capability-inventory.json",
@@ -133,7 +133,7 @@
         "status": "implemented",
         "priority": "p0",
         "owner": "runtime-core",
-        "contract": "runtime/zig/src/cli/entrypoints/main.zig --queue-sync-mode, runtime/zig/src/backend/runtime_types.zig QueueSyncMode",
+        "contract": "runtime/c/runtime-cli/src/cli_options.c --queue-sync-mode, runtime/c/runtime-cli/src/queue.c",
         "notes": "per-command and deferred queue sync modes are available; trace-meta records queueSyncMode."
       },
       {
@@ -142,8 +142,8 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "runtime/zig/src/core/abi/procs/wgpu_async_procs.zig + runtime/zig/src/full/render/wgpu_render_commands.zig async pipeline path",
-        "notes": "render pipeline creation now uses DeviceCreateRenderPipelineAsync with explicit wait, push/pop error scopes, and shader compilation-info retrieval before pipeline cache insert."
+        "contract": "runtime/c/runtime-cli/src/diagnostics.c async_diagnostics",
+        "notes": "The diagnostic creates a render pipeline with DeviceCreateRenderPipelineAsync, waits for it, and reads shader compilation info inside error scopes."
       },
       {
         "capabilityId": "timestamp_query_claimability",
@@ -169,8 +169,8 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "runtime/zig/src/core/abi/procs/wgpu_p1_capability_procs.zig + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig + runtime/zig/src/backend/webgpu_backend_support.zig",
-        "notes": "instance/adapter/device capability introspection APIs are dynamically loaded and exercised with explicit status checks, including feature/limits/info/proc-address paths and related free-members contracts."
+        "contract": "runtime/c/runtime-cli/src/diagnostics.c capability queries",
+        "notes": "The diagnostic calls the instance, adapter and device feature, limit, info and proc-address queries and frees their members."
       },
       {
         "capabilityId": "p1_resource_table_immediates_surface",
@@ -178,8 +178,8 @@
         "status": "partial",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "runtime/zig/src/core/abi/procs/wgpu_p1_resource_table_procs.zig + runtime/zig/src/full/lifecycle/wgpu_async_diagnostics_command.zig",
-        "notes": "ABI wrappers expose the resource-table and immediate-data entrypoints. Native immediate-data payloads and non-zero immediateSize layouts reject with explicit unsupported validation; proc-surface diagnostics do not execute shader-visible payloads. Provider-backed feature-gated wrappers retain their separate admission contract."
+        "contract": "runtime/c/native/src/commands.c, runtime/c/native/src/render_pass.c and runtime/c/native/src/render_bundles.c SetImmediates; runtime/c/runtime-cli/src/diagnostics.c",
+        "notes": "Immediate data works in compute passes, render passes and bundles, up to maxImmediateSize 64. The pinned WebGPU header has no resource tables, so the diagnostic reports diagnostic_extension_unavailable unless the command asks for the recorded fallback."
       },
       {
         "capabilityId": "p2_lifecycle_addref_surface",
@@ -187,8 +187,8 @@
         "status": "implemented",
         "priority": "p2",
         "owner": "runtime-core",
-        "contract": "runtime/zig/src/core/abi/procs/wgpu_p2_lifecycle_procs.zig + runtime/zig/src/full/lifecycle/wgpu_async_diagnostics_command.zig + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig",
-        "notes": "all requested AddRef entry points are loaded and wired; lifecycle diagnostics execute balanced addref/release touch paths for available object classes and skip unsupported object families deterministically."
+        "contract": "runtime/c/runtime-cli/src/diagnostics_lifecycle.c",
+        "notes": "The lifecycle diagnostic takes and drops an extra reference on each available object type."
       },
       {
         "capabilityId": "p0_buffer_destroy_and_barrier_clear",
@@ -196,8 +196,8 @@
         "status": "implemented",
         "priority": "p0",
         "owner": "runtime-core",
-        "contract": "runtime/zig/src/core/abi/procs/wgpu_p0_procs.zig + runtime/zig/src/core/resource/wgpu_resources.zig + runtime/zig/src/full/command/wgpu_commands.zig barrier lowering",
-        "notes": "buffer replacement and teardown now call wgpuBufferDestroy before release; barrier commands lower through wgpuCommandEncoderClearBuffer with deterministic scratch-buffer sizing."
+        "contract": "runtime/c/runtime-cli/src/render.c, runtime/c/runtime-cli/src/map.c, runtime/c/runtime-cli/src/execute.c barrier",
+        "notes": "Replaced buffers are destroyed before release. WebGPU has no barrier call, so a barrier command waits for the queue."
       },
       {
         "capabilityId": "p0_compute_indirect_async_timestamp",
@@ -205,8 +205,8 @@
         "status": "implemented",
         "priority": "p0",
         "owner": "runtime-core",
-        "contract": "runtime/zig/src/core/abi/procs/wgpu_p0_procs.zig + runtime/zig/src/core/resource/wgpu_resources.zig + runtime/zig/src/full/command/wgpu_commands.zig",
-        "notes": "compute pipelines use wgpuDeviceCreateComputePipelineAsync when available; dispatch path stages indirect args with wgpuCommandEncoderWriteBuffer, dispatches with wgpuComputePassEncoderDispatchWorkgroupsIndirect, and uses pass timestamps with wgpuComputePassEncoderWriteTimestamp when pass timestamps are available."
+        "contract": "runtime/c/runtime-cli/src/kernel.c, runtime/c/runtime-cli/src/timestamps.c, runtime/c/native/src/pipeline_callbacks.c",
+        "notes": "Dispatches run directly or from an indirect argument buffer, and compute passes write begin and end timestamps when asked. The runtime exports DeviceCreateComputePipelineAsync; the command line tool creates compute pipelines synchronously."
       },
       {
         "capabilityId": "p0_query_set_introspection_lifecycle",
@@ -214,8 +214,8 @@
         "status": "implemented",
         "priority": "p0",
         "owner": "runtime-core",
-        "contract": "runtime/zig/src/core/abi/procs/wgpu_p0_procs.zig querySetMatches + destroyQuerySet; compute/render query setup paths",
-        "notes": "query sets now validate count/type via wgpuQuerySetGetCount/wgpuQuerySetGetType and call wgpuQuerySetDestroy before release in compute and render P0 helper paths."
+        "contract": "runtime/c/native/src/queries.c, runtime/c/runtime-cli/src/timestamps.c, runtime/c/runtime-cli/src/diagnostics_lifecycle.c",
+        "notes": "The runtime exports query-set count, type and destroy. Timestamp runs resolve and release their query set, and the lifecycle diagnostic destroys one."
       },
       {
         "capabilityId": "p0_device_destroy_lifecycle",
@@ -223,8 +223,8 @@
         "status": "implemented",
         "priority": "p0",
         "owner": "runtime-core",
-        "contract": "runtime/zig/src/backend/webgpu_backend_lifecycle.zig deinit",
-        "notes": "device teardown now explicitly calls wgpuDeviceDestroy before wgpuDeviceRelease."
+        "contract": "runtime/c/runtime-cli/src/execute.c doe_runtime_close",
+        "notes": "Closing the runtime calls wgpuDeviceDestroy before wgpuDeviceRelease."
       },
       {
         "capabilityId": "feature_core_features_and_limits",
@@ -232,9 +232,9 @@
         "status": "implemented",
         "priority": "p0",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_texture_compression_bc",
@@ -242,9 +242,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_texture_compression_bc_sliced_3d",
@@ -252,9 +252,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_texture_compression_etc2",
@@ -262,9 +262,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_texture_compression_astc",
@@ -272,9 +272,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_texture_compression_astc_sliced_3d",
@@ -282,9 +282,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_timestamp_query",
@@ -292,9 +292,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "comparable",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_indirect_first_instance",
@@ -302,9 +302,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shader_f16",
@@ -312,9 +312,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "comparable",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_bgra8_unorm_storage",
@@ -322,9 +322,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_float32_filterable",
@@ -332,9 +332,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_clip_distances",
@@ -342,9 +342,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_subgroups",
@@ -352,9 +352,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "comparable",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_texture_formats_tier1",
@@ -362,9 +362,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_texture_formats_tier2",
@@ -372,9 +372,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_primitive_index",
@@ -382,9 +382,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_texture_component_swizzle",
@@ -392,9 +392,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "comparable",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_dawn_internal_usages",
@@ -402,9 +402,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_dawn_multi_planar_formats",
@@ -412,9 +412,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_dawn_native",
@@ -422,9 +422,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_chromium_experimental_timestamp_query_inside_passes",
@@ -432,9 +432,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_implicit_device_synchronization",
@@ -442,9 +442,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_transient_attachments",
@@ -452,9 +452,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_d3d11_multithread_protected",
@@ -462,9 +462,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_angle_texture_sharing",
@@ -472,9 +472,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_pixel_local_storage_coherent",
@@ -482,9 +482,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "comparable",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_pixel_local_storage_non_coherent",
@@ -492,9 +492,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "comparable",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_unorm16_texture_formats",
@@ -502,9 +502,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_multi_planar_format_extended_usages",
@@ -512,9 +512,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_multi_planar_format_p010",
@@ -522,9 +522,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_host_mapped_pointer",
@@ -532,9 +532,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_multi_planar_format_nv12a",
@@ -542,9 +542,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_buffer_map_extended_usages",
@@ -552,9 +552,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "comparable",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_adapter_properties_memory_heaps",
@@ -562,9 +562,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_adapter_properties_d3d",
@@ -572,9 +572,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_adapter_properties_vk",
@@ -582,9 +582,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_dawn_format_capabilities",
@@ -592,9 +592,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_dawn_drm_format_capabilities",
@@ -602,9 +602,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_multi_planar_format_nv16",
@@ -612,9 +612,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_multi_planar_format_nv24",
@@ -622,9 +622,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_multi_planar_format_p210",
@@ -632,9 +632,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_multi_planar_format_p410",
@@ -642,9 +642,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_texture_memory_vk_dedicated_allocation",
@@ -652,9 +652,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_texture_memory_a_hardware_buffer",
@@ -662,9 +662,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_texture_memory_dma_buf",
@@ -672,9 +672,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_texture_memory_opaque_fd",
@@ -682,9 +682,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_texture_memory_zircon_handle",
@@ -692,9 +692,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_texture_memory_dxgi_shared_handle",
@@ -702,9 +702,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_texture_memory_d3d11_texture_2d",
@@ -712,9 +712,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_texture_memory_egl_image",
@@ -722,9 +722,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_fence_vk_semaphore_opaque_fd",
@@ -732,9 +732,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_fence_sync_fd",
@@ -742,9 +742,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_fence_vk_semaphore_zircon_handle",
@@ -752,9 +752,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_fence_dxgi_shared_handle",
@@ -762,9 +762,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_fence_mtl_shared_event",
@@ -772,9 +772,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_buffer_memory_d3d12_resource",
@@ -782,9 +782,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_static_samplers",
@@ -792,9 +792,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_y_cb_cr_vulkan_samplers",
@@ -802,9 +802,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shader_module_compilation_options",
@@ -812,9 +812,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_dawn_load_resolve_texture",
@@ -822,9 +822,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_dawn_partial_load_resolve_texture",
@@ -832,9 +832,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_multi_draw_indirect",
@@ -842,9 +842,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "comparable",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_dawn_texel_copy_buffer_row_alignment",
@@ -852,9 +852,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_flexible_texture_views",
@@ -862,9 +862,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_chromium_experimental_subgroup_matrix",
@@ -872,9 +872,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_fence_egl_sync",
@@ -882,9 +882,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_dawn_device_allocator_control",
@@ -892,9 +892,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_adapter_properties_wgpu",
@@ -902,9 +902,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_buffer_memory_d3d12_shared_memory_file_mapping_handle",
@@ -912,9 +912,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_shared_texture_memory_d3d12_resource",
@@ -922,9 +922,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_chromium_experimental_sampling_resource_table",
@@ -932,9 +932,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       },
       {
         "capabilityId": "feature_chromium_experimental_subgroup_size_control",
@@ -942,9 +942,9 @@
         "status": "implemented",
         "priority": "p1",
         "owner": "runtime-core",
-        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/zig/src/core/runtime/wgpu_capability_runtime.zig adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
+        "contract": "bench/vendor/dawn/src/dawn/dawn.json feature name enum + runtime/c/runtime-cli/src/diagnostics.c adapter/device feature-list introspection (wgpuAdapterGetFeatures/wgpuDeviceGetFeatures) + bench/workloads/workloads.amd.vulkan.json capability_introspection",
         "benchmarkClass": "directional",
-        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, Zig capability introspection runtime path, and benchmark mapping contract."
+        "notes": "Inventory completion (2026-02-23): implemented via explicit Dawn feature-enum inventory contract, capability introspection runtime path, and benchmark mapping contract."
       }
     ]
   },

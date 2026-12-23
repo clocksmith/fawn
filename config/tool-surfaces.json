@@ -63,22 +63,22 @@
       ]
     },
     {
-      "id": "doe-runtime-zig",
+      "id": "doe-runtime-c",
       "audience": "internal",
       "kind": "runtime_binary",
       "stability": "repo_only",
       "shipped": false,
-      "summary": "Contributor/runtime binary and build surface for the Zig runtime. Product behavior reaches users through packaged or drop-in artifacts, not this repo-only CLI by itself.",
+      "summary": "Contributor build surface and command line runtime for the C runtime. Product behavior reaches users through packaged or drop-in artifacts, not this repo-only CLI by itself.",
       "rootPaths": [
-        "runtime/zig"
+        "runtime/c"
       ],
       "entrypoints": [
-        "runtime/zig/build.zig",
-        "runtime/zig/tools/check_line_limits.py",
-        "runtime/zig/src/cli/entrypoints/main.zig"
+        "runtime/c/Makefile",
+        "runtime/c/runtime-cli/Makefile",
+        "runtime/c/runtime-cli/src/main.c"
       ],
       "docs": [
-        "runtime/zig/README.md",
+        "runtime/c/README.md",
         "docs/internal-tooling.md"
       ]
     },

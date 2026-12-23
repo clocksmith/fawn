@@ -720,7 +720,7 @@ benefits remain unclaimed; a lower line count or preferred language proves none.
 
 The manifest references each cataloged suite membership, including platform
 restrictions and test support entries in
-[the test inventory](../../config/zig-test-inventory.json). Its lexical inline
+`config/zig-test-inventory.json` (now only in Git history). Its lexical inline
 `test` counts and literal imports are inspection aids, not AST coverage, executed
 counts, a complete consumer graph or permission to delete code. Generated suite
 membership does not override platform conditions or nested suite includes.

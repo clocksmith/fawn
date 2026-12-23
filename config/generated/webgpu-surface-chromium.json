@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "reportKind": "webgpu-surface-report",
   "surfaceId": "doe-chromium",
-  "generatedAt": "2026-09-07T02:51:43.561620+00:00",
+  "generatedAt": "2026-12-23T23:34:23.743381+00:00",
   "derivedFrom": {
     "commandCoverage": "config/webgpu-command-coverage-full.json",
     "capabilityInventory": "config/webgpu-capability-inventory.json",
@@ -23,8 +23,9 @@
   "capabilityInventory": {
     "entryCount": 101,
     "statusSummary": {
-      "implemented": 100,
-      "partial": 1
+      "blocked": 1,
+      "implemented": 97,
+      "partial": 3
     }
   },
   "integrationOverlay": {

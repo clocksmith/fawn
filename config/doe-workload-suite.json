@@ -117,12 +117,12 @@
       }
     },
     {
-      "workloadId": "native_dropin_build",
-      "description": "Build the native WebGPU drop-in library from the declared Doe runtime source.",
+      "workloadId": "native_package_build",
+      "description": "Build the C package of HEAD into the stage that the packages and tools read.",
       "inputs": [
         {
           "kind": "repository-tree",
-          "path": "runtime/zig"
+          "path": "runtime/c"
         }
       ],
       "oracle": {
@@ -131,29 +131,18 @@
         "expectedExitCode": 0
       },
       "executor": {
-        "executorId": "zig_dropin_build",
+        "executorId": "c_package_build",
         "executorKind": "native",
-        "workingDirectory": "runtime/zig",
+        "workingDirectory": ".",
         "command": [
-          "zig",
-          "build",
-          "dropin",
-          "-Doptimize=ReleaseFast",
-          "--summary",
-          "all"
+          "python3",
+          "bench/tools/stage_doe_c_package.py"
         ]
       },
       "policy": {
         "policyId": "correctness-only/v1",
         "kind": "correctness-only"
-      },
-      "evidenceExtensions": [
-        {
-          "extensionType": "native_dropin_artifact",
-          "path": "runtime/zig/zig-out/lib/libwebgpu_doe.dylib",
-          "required": true
-        }
-      ]
+      }
     },
     {
       "workloadId": "node_addon_build",
@@ -279,8 +268,8 @@
           "path": "packages/doe-gpu/build/Release/doe_napi.node"
         },
         {
-          "kind": "file",
-          "path": "runtime/zig/zig-out/lib/libwebgpu_doe.dylib"
+          "kind": "repository-tree",
+          "path": "runtime/c"
         }
       ],
       "oracle": {
@@ -313,8 +302,8 @@
           "path": "packages/doe-gpu"
         },
         {
-          "kind": "file",
-          "path": "runtime/zig/zig-out/lib/libwebgpu_doe.dylib"
+          "kind": "repository-tree",
+          "path": "runtime/c"
         }
       ],
       "oracle": {
@@ -331,258 +320,6 @@
           "test/integration/run-integration.js",
           "--runtime",
           "bun"
-        ]
-      },
-      "policy": {
-        "policyId": "correctness-only/v1",
-        "kind": "correctness-only"
-      }
-    },
-    {
-      "workloadId": "metal_staged_write_benchmark_build",
-      "description": "Build the correctness-bearing Metal staged-write benchmark executable.",
-      "inputs": [
-        {
-          "kind": "repository-tree",
-          "path": "runtime/zig"
-        }
-      ],
-      "oracle": {
-        "oracleId": "process/exit-zero-v1",
-        "kind": "process-exit",
-        "expectedExitCode": 0
-      },
-      "executor": {
-        "executorId": "zig_metal_staged_write_benchmark_build",
-        "executorKind": "native",
-        "workingDirectory": "runtime/zig",
-        "command": [
-          "zig",
-          "build",
-          "bench-metal-staged-write",
-          "-Doptimize=ReleaseFast",
-          "--summary",
-          "all"
-        ]
-      },
-      "policy": {
-        "policyId": "correctness-only/v1",
-        "kind": "correctness-only"
-      },
-      "evidenceExtensions": [
-        {
-          "extensionType": "metal_staged_write_benchmark",
-          "path": "runtime/zig/zig-out/bin/doe-metal-staged-write-bench",
-          "required": true
-        }
-      ]
-    },
-    {
-      "workloadId": "metal_staged_write_exact_bytes",
-      "description": "Measure staged Metal writes while proving exact destination bytes on every iteration.",
-      "inputs": [
-        {
-          "kind": "file",
-          "path": "runtime/zig/zig-out/bin/doe-metal-staged-write-bench"
-        },
-        {
-          "kind": "file",
-          "path": "runtime/zig/bench/entrypoints/metal_staged_write_bench.zig"
-        },
-        {
-          "kind": "file",
-          "path": "config/doe-metal-staged-write-benchmark.schema.json"
-        }
-      ],
-      "oracle": {
-        "oracleId": "metal/staged-write-exact-bytes-v2",
-        "kind": "process-json",
-        "expectedExitCode": 0,
-        "schemaPath": "config/doe-metal-staged-write-benchmark.schema.json",
-        "expectedStatus": "pass"
-      },
-      "executor": {
-        "executorId": "metal_staged_write_correctness_benchmark",
-        "executorKind": "native",
-        "workingDirectory": "runtime/zig",
-        "command": [
-          "./zig-out/bin/doe-metal-staged-write-bench",
-          "--iterations",
-          "8",
-          "--bytes",
-          "2097152"
-        ]
-      },
-      "policy": {
-        "policyId": "correctness-only/v1",
-        "kind": "correctness-only"
-      }
-    },
-    {
-      "workloadId": "metal_staged_write_oracle_rejects_corruption",
-      "description": "Prove the staged-write benchmark rejects deliberately corrupted device-buffer contents.",
-      "inputs": [
-        {
-          "kind": "file",
-          "path": "runtime/zig/zig-out/bin/doe-metal-staged-write-bench"
-        },
-        {
-          "kind": "file",
-          "path": "runtime/zig/bench/entrypoints/metal_staged_write_bench.zig"
-        },
-        {
-          "kind": "file",
-          "path": "config/doe-metal-staged-write-benchmark.schema.json"
-        }
-      ],
-      "oracle": {
-        "oracleId": "metal/staged-write-detects-corruption-v1",
-        "kind": "process-json",
-        "expectedExitCode": 2,
-        "schemaPath": "config/doe-metal-staged-write-benchmark.schema.json",
-        "expectedStatus": "oracle_rejected_corruption"
-      },
-      "executor": {
-        "executorId": "metal_staged_write_corruption_probe",
-        "executorKind": "native",
-        "workingDirectory": "runtime/zig",
-        "command": [
-          "./zig-out/bin/doe-metal-staged-write-bench",
-          "--iterations",
-          "2",
-          "--bytes",
-          "2097152",
-          "--inject-corruption"
-        ]
-      },
-      "policy": {
-        "policyId": "correctness-only/v1",
-        "kind": "correctness-only"
-      }
-    },
-    {
-      "workloadId": "metal_compute_benchmark_build",
-      "description": "Build the correctness-bearing Metal compute benchmark executable.",
-      "inputs": [
-        {
-          "kind": "repository-tree",
-          "path": "runtime/zig"
-        },
-        {
-          "kind": "file",
-          "path": "bench/kernels/concurrent_execution_runsingle_u32.metal"
-        }
-      ],
-      "oracle": {
-        "oracleId": "process/exit-zero-v1",
-        "kind": "process-exit",
-        "expectedExitCode": 0
-      },
-      "executor": {
-        "executorId": "zig_metal_compute_benchmark_build",
-        "executorKind": "native",
-        "workingDirectory": "runtime/zig",
-        "command": [
-          "zig",
-          "build",
-          "bench-metal-compute",
-          "-Doptimize=ReleaseFast",
-          "--summary",
-          "all"
-        ]
-      },
-      "policy": {
-        "policyId": "correctness-only/v1",
-        "kind": "correctness-only"
-      },
-      "evidenceExtensions": [
-        {
-          "extensionType": "metal_compute_benchmark",
-          "path": "runtime/zig/zig-out/bin/doe-metal-compute-bench",
-          "required": true
-        }
-      ]
-    },
-    {
-      "workloadId": "metal_compute_exact_output",
-      "description": "Measure native Metal compute while proving the exact output buffer after every dispatch.",
-      "inputs": [
-        {
-          "kind": "file",
-          "path": "runtime/zig/zig-out/bin/doe-metal-compute-bench"
-        },
-        {
-          "kind": "file",
-          "path": "runtime/zig/bench/entrypoints/metal_compute_bench.zig"
-        },
-        {
-          "kind": "file",
-          "path": "bench/kernels/concurrent_execution_runsingle_u32.metal"
-        },
-        {
-          "kind": "file",
-          "path": "config/doe-metal-compute-benchmark.schema.json"
-        }
-      ],
-      "oracle": {
-        "oracleId": "metal/compute-exact-output-v1",
-        "kind": "process-json",
-        "expectedExitCode": 0,
-        "schemaPath": "config/doe-metal-compute-benchmark.schema.json",
-        "expectedStatus": "pass"
-      },
-      "executor": {
-        "executorId": "metal_compute_correctness_benchmark",
-        "executorKind": "native",
-        "workingDirectory": "runtime/zig",
-        "command": [
-          "./zig-out/bin/doe-metal-compute-bench",
-          "--iterations",
-          "3"
-        ]
-      },
-      "policy": {
-        "policyId": "correctness-only/v1",
-        "kind": "correctness-only"
-      }
-    },
-    {
-      "workloadId": "metal_compute_oracle_rejects_corruption",
-      "description": "Prove the compute benchmark rejects deliberately corrupted device-buffer output.",
-      "inputs": [
-        {
-          "kind": "file",
-          "path": "runtime/zig/zig-out/bin/doe-metal-compute-bench"
-        },
-        {
-          "kind": "file",
-          "path": "runtime/zig/bench/entrypoints/metal_compute_bench.zig"
-        },
-        {
-          "kind": "file",
-          "path": "bench/kernels/concurrent_execution_runsingle_u32.metal"
-        },
-        {
-          "kind": "file",
-          "path": "config/doe-metal-compute-benchmark.schema.json"
-        }
-      ],
-      "oracle": {
-        "oracleId": "metal/compute-detects-corruption-v1",
-        "kind": "process-json",
-        "expectedExitCode": 2,
-        "schemaPath": "config/doe-metal-compute-benchmark.schema.json",
-        "expectedStatus": "oracle_rejected_corruption"
-      },
-      "executor": {
-        "executorId": "metal_compute_corruption_probe",
-        "executorKind": "native",
-        "workingDirectory": "runtime/zig",
-        "command": [
-          "./zig-out/bin/doe-metal-compute-bench",
-          "--iterations",
-          "1",
-          "--inject-corruption"
         ]
       },
       "policy": {
@@ -807,24 +544,12 @@
       }
     },
     {
-      "workloadId": "zig_runtime_contracts",
-      "description": "Execute Doe runtime contracts through the Zig build mechanism.",
+      "workloadId": "c_runtime_contracts",
+      "description": "Check the style, tools and platform rules of the C runtime.",
       "inputs": [
         {
-          "kind": "file",
-          "path": "runtime/zig/build.zig"
-        },
-        {
-          "kind": "tree",
-          "path": "runtime/zig/src"
-        },
-        {
-          "kind": "tree",
-          "path": "runtime/zig/tests"
-        },
-        {
-          "kind": "tree",
-          "path": "runtime/zig/tools"
+          "kind": "repository-tree",
+          "path": "runtime/c"
         }
       ],
       "oracle": {
@@ -833,16 +558,46 @@
         "expectedExitCode": 0
       },
       "executor": {
-        "executorId": "zig_runtime_native",
+        "executorId": "c_runtime_checks",
         "executorKind": "native",
-        "workingDirectory": "runtime/zig",
+        "workingDirectory": ".",
         "command": [
-          "zig",
-          "build",
-          "test",
-          "-Doptimize=ReleaseFast",
-          "--summary",
-          "all"
+          "make",
+          "-C",
+          "runtime/c",
+          "check-style",
+          "check-tools",
+          "check-platform"
+        ]
+      },
+      "policy": {
+        "policyId": "correctness-only/v1",
+        "kind": "correctness-only"
+      }
+    },
+    {
+      "workloadId": "c_compiler_contracts",
+      "description": "Run the C shader compiler tests on Linux.",
+      "inputs": [
+        {
+          "kind": "repository-tree",
+          "path": "runtime/c/compiler"
+        }
+      ],
+      "oracle": {
+        "oracleId": "process/exit-zero-v1",
+        "kind": "process-exit",
+        "expectedExitCode": 0
+      },
+      "executor": {
+        "executorId": "c_compiler_tests",
+        "executorKind": "native",
+        "workingDirectory": ".",
+        "command": [
+          "make",
+          "-C",
+          "runtime/c/compiler",
+          "test"
         ]
       },
       "policy": {

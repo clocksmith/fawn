@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Run canonical Doe line/schema gates and repository health checks.
+"""Run the schema gate and repository health checks.
 
-Zig policy belongs to runtime/zig/source-layout.json and its checker.
+The C runtime owns its own style and size checks (make -C runtime/c check-style).
 Schema coverage and validation belong to bench/gates/schema_gate.py. This entry
 point owns Python size and retired root-directory checks.
 """
@@ -73,11 +73,7 @@ def run_gate(relative_path: str) -> list[str]:
     return [detail or f"{relative_path} exited {completed.returncode}"]
 
 
-def check_zig_sizes() -> list[str]:
-    return run_gate("runtime/zig/tools/check_line_limits.py")
-
-
-# ---------- check 2: Python file sizes ----------
+# ---------- check 1: Python file sizes ----------
 
 def check_python_sizes() -> list[str]:
     failures: list[str] = []
@@ -105,13 +101,13 @@ def check_python_sizes() -> list[str]:
     return failures
 
 
-# ---------- check 3: Config schema coverage and validation ----------
+# ---------- check 2: Config schema coverage and validation ----------
 
 def check_schema_validation() -> list[str]:
     return run_gate("bench/gates/schema_gate.py")
 
 
-# ---------- check 4: Orphaned directories ----------
+# ---------- check 3: Orphaned directories ----------
 
 def check_orphaned_dirs() -> list[str]:
     failures: list[str] = []
@@ -128,7 +124,6 @@ def main() -> int:
     all_pass = True
 
     checks: list[tuple[str, Callable[[], list[str]]]] = [
-        ("Zig source-layout line policy", check_zig_sizes),
         ("Python file sizes (bench/ + pipeline/, max 1200 lines)", check_python_sizes),
         ("Schema validation", check_schema_validation),
         ("Orphaned top-level directories", check_orphaned_dirs),

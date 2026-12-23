@@ -20,8 +20,8 @@
       "contracts": ["proof_level", "invariant_pack"]
     },
     {
-      "moduleId": "zig",
-      "modulePath": "zig",
+      "moduleId": "runtime",
+      "modulePath": "runtime/c",
       "status": "active",
       "owner": "runtime-core",
       "inputs": ["validator_artifacts", "quirk_set"],
@@ -66,7 +66,7 @@
     },
     {
       "moduleId": "compute_services_module",
-      "modulePath": "runtime/zig/src/full/modules/services",
+      "modulePath": "runtime/c/modules",
       "status": "active",
       "owner": "runtime-core",
       "inputs": ["compute-services request", "compute-services policy"],
@@ -75,7 +75,7 @@
     },
     {
       "moduleId": "effects_pipeline_module",
-      "modulePath": "runtime/zig/src/full/modules/rendering",
+      "modulePath": "runtime/c/modules",
       "status": "active",
       "owner": "runtime-core",
       "inputs": ["effects-pipeline request", "effects-pipeline policy"],
@@ -84,7 +84,7 @@
     },
     {
       "moduleId": "path_engine_module",
-      "modulePath": "runtime/zig/src/full/modules/rendering",
+      "modulePath": "runtime/c/modules",
       "status": "active",
       "owner": "runtime-core",
       "inputs": ["path-engine request", "path-engine policy"],
@@ -93,7 +93,7 @@
     },
     {
       "moduleId": "sdf_renderer_module",
-      "modulePath": "runtime/zig/src/full/modules/rendering",
+      "modulePath": "runtime/c/modules",
       "status": "active",
       "owner": "runtime-core",
       "inputs": ["sdf-renderer request", "sdf-renderer policy"],
@@ -102,7 +102,7 @@
     },
     {
       "moduleId": "resource_scheduler_module",
-      "modulePath": "runtime/zig/src/full/modules/services",
+      "modulePath": "runtime/c/modules",
       "status": "active",
       "owner": "runtime-core",
       "inputs": ["resource-scheduler request", "resource-scheduler policy"],
