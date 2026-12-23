@@ -1,5 +1,5 @@
 c: llvmpipe (LLVM 21.1.8, 256 bits); libwebgpu_doe_c.so, sha256 c0635a94d2ac, source commit bc4e9ef047477c2c8b2549b2c7343c981fd9d87c
-js: llvmpipe (LLVM 21.1.8, 256 bits); doe-js-vulkan-node-f7510021f39d722f.node, sha256 f5f6a70f6900, source commit a24e2903f5
+js: llvmpipe (LLVM 21.1.8, 256 bits); doe-js-vulkan-node-f7510021f39d722f.node, sha256 f5f6a70f6900, source commit 64edfdaf03
 node, 5 processes of each, 5 rounds in each; load 7.4 before, 8.0 after
 Microseconds per operation: median of the processes (fastest-slowest). "calls" is time inside WebGPU calls; "total" is until the result was ready.
 
