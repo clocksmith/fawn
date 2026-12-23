@@ -17,7 +17,7 @@ for (let i = 0; i < rest.length; i++) {
 if (
   !checkout || !['bun', 'node'].includes(host) || !['software', 'hardware'].includes(adapterType) ||
   !['vulkan', 'metal'].includes(backend) ||
-  (backend === 'metal' && (host !== 'bun' || adapterType !== 'hardware'))
+  (backend === 'metal' && adapterType !== 'hardware')
 ) {
   throw new Error(
     'Usage: node runtime/js/tests/run-cts.mjs <release CTS checkout> <bun|node> <software|hardware> [--all] [--backend <vulkan|metal>]',

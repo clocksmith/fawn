@@ -1,0 +1,71 @@
+// The module, reflection and generator interface used by the WebGPU frontend and the drivers.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createWGSLModule, generateHLSL, generateMSL, generateSPIRV, reflectWGSL } from './wgsl.js';
+
+const source = `
+@id(7) override count: u32;
+override scale = 2.0;
+@group(1) @binding(3) var<storage, read_write> data: array<f32>;
+@group(0) @binding(2) var<uniform> offsets: array<vec4f, 2>;
+var<workgroup> shared_sum: array<u32, 4>;
+@compute @workgroup_size(count, 2) fn main(@builtin(local_invocation_index) i: u32) {
+  shared_sum[i % 4u] = i;
+  data[i] = offsets[i % 2u].x * scale;
+}`;
+
+test('one module lists messages, entry points and overrides without throwing', () => {
+  const module = createWGSLModule(source, { features: new Set(['shader-f16']) });
+  assert.equal(module.code, source);
+  assert.equal(module.valid, true);
+  assert.deepEqual(module.messages, []);
+  assert.deepEqual(module.entryPoints, [{ name: 'main', stage: 'compute' }]);
+  assert.deepEqual(module.overrides, [
+    { name: 'count', id: 7, type: 'u32', hasDefault: false },
+    { name: 'scale', id: null, type: 'f32', hasDefault: true },
+  ]);
+  const broken = createWGSLModule('const a = 1;\nconst b = c;');
+  assert.equal(broken.valid, false);
+  assert.deepEqual(broken.entryPoints, []);
+  const [message] = broken.messages;
+  assert.deepEqual([message.type, message.line, message.column, message.offset, message.length], ['error', 2, 11, 23, 1]);
+  assert.throws(() => reflectWGSL(broken, { stage: 'compute', entryPoint: 'main' }), { name: 'WGSLError' });
+});
+
+test('reflection evaluates overrides and lists every used binding', () => {
+  const module = createWGSLModule(source);
+  const stage = { stage: 'compute', entryPoint: 'main', constants: { 7: 4 } };
+  assert.deepEqual(reflectWGSL(module, stage), {
+    name: 'main', stage: 'compute', workgroupSize: [4, 2, 1], workgroupMemorySize: 16,
+    bindings: [
+      { group: 0, binding: 2, name: 'offsets', kind: 'buffer', type: 'uniform', minBindingSize: 32 },
+      { group: 1, binding: 3, name: 'data', kind: 'buffer', type: 'storage', minBindingSize: 4 },
+    ],
+    samplingPairs: [],
+    inputs: [{ builtin: 'local_invocation_index', type: 'u32' }],
+    outputs: [],
+    immediateSize: 0,
+  });
+  assert.throws(() => reflectWGSL(module, { ...stage, constants: undefined }), /missing pipeline constant/);
+  assert.throws(() => reflectWGSL(module, { ...stage, constants: { count: 4 } }), /unknown pipeline constant/);
+});
+
+test('generators share the module and honour driver slots', () => {
+  const module = createWGSLModule(source);
+  const stage = { stage: 'compute', entryPoint: 'main', constants: { 7: 4 } };
+  const { spirv, entryPoint } = generateSPIRV(module, stage);
+  assert.equal(spirv[0], 0x07230203);
+  assert.equal(entryPoint, 'doe_main');
+  assert.deepEqual(generateMSL(module, stage).bindings.map(item => item.slot), [0, 1]);
+  const metal = generateMSL(module, stage, { slot: (group, binding) => group * 8 + binding });
+  assert.deepEqual(metal.bindings, [
+    { group: 0, binding: 2, table: 'buffer', slot: 2 }, { group: 1, binding: 3, table: 'buffer', slot: 11 },
+  ]);
+  assert.match(metal.msl, /\[\[buffer\(2\)\]\]/);
+  assert.match(metal.msl, /\[\[buffer\(11\)\]\]/);
+  assert.match(metal.msl, /doe_sizes\[11\]/);
+  const { hlsl, targetProfile } = generateHLSL(module, stage);
+  assert.match(hlsl, /register\(b2, space0\)/);
+  assert.match(hlsl, /register\(u3, space1\)/);
+  assert.equal(targetProfile, 'cs_6_0');
+});

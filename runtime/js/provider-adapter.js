@@ -96,7 +96,7 @@ for (const field of ['vendor', 'architecture', 'device', 'description', 'isFallb
 
 /** Select a host backend once. requestAdapter probes the actual backend driver. */
 async function loadBackendHost(backend) {
-  if (backend === 'metal') return import('./bun-metal.js');
+  if (backend === 'metal') return typeof Bun === 'undefined' ? import('./node-metal.js') : import('./bun-metal.js');
   return loadVulkanHost();
 }
 
@@ -110,8 +110,8 @@ export function createGPU({ backend, adapterType, abiPath }) {
   if (!['vulkan', 'metal'].includes(backend) || !['software', 'hardware'].includes(adapterType)) {
     throw new TypeError('Adapter discovery requires vulkan or metal and an explicit adapterType');
   }
-  if (backend === 'metal' && (adapterType !== 'hardware' || process.platform !== 'darwin' || typeof Bun === 'undefined')) {
-    throw new TypeError('Metal adapter discovery requires macOS, Bun, and adapterType=hardware');
+  if (backend === 'metal' && (adapterType !== 'hardware' || process.platform !== 'darwin')) {
+    throw new TypeError('Metal adapter discovery requires macOS and adapterType=hardware');
   }
   const options = Object.freeze({ backend, adapterType, abiPath });
   return {
