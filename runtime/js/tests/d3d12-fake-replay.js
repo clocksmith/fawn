@@ -315,11 +315,13 @@ class Replay {
   }
 }
 
+const FLOAT32_FORMATS = Object.freeze([41, 16, 2]);
 /** Only the formats the tests clear to something other than zero. */
 function encodeColor(format, color, bytes) {
   if (color.every((value) => value === 0)) return new Uint8Array(bytes);
   if (format === 28) return Uint8Array.from(color, (value) => Math.round(value * 255));
   if (format === 42) return new Uint8Array(Uint32Array.of(color[0]).buffer);
+  if (FLOAT32_FORMATS.includes(format)) return new Uint8Array(Float32Array.from(color).buffer, 0, bytes);
   return assert.fail(`the fake does not clear format ${format} to a color`);
 }
 
