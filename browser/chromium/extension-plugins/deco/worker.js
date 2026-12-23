@@ -28,17 +28,18 @@ const note = (movies) => {
   chrome.action.setBadgeText({ text: movies.state === 'starting' ? '…' : movies.state === 'bad' ? '!' : '' });
   return chrome.storage.local.set({ movies });
 };
-async function wall(url) {
-  const [open] = await chrome.tabs.query({ url: `${url}*` });
+async function wall() {
+  const url = chrome.runtime.getURL('lucia/index.html');
+  const open = (await chrome.runtime.getContexts({ contextTypes: ['TAB'] })).find(({ documentUrl }) => documentUrl?.startsWith(url));
   if (!open) return chrome.tabs.create({ url });
-  await chrome.tabs.update(open.id, { active: true });
+  await chrome.tabs.update(open.tabId, { active: true });
   return chrome.windows.update(open.windowId, { focused: true });
 }
 async function movies(what) {
   try {
     if (what === 'on') await note({ state: 'starting' });
-    const { on, url } = await helper(what);
-    if (what === 'on') await wall(url);
+    const { on } = await helper(what);
+    if (what === 'on') await wall();
     await note({ state: on ? 'on' : 'off' });
   } catch (error) {
     await note({ state: 'bad', why: error.message });

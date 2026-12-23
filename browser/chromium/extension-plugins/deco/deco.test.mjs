@@ -39,7 +39,13 @@ test('on a stand-in Gemini page', { skip: !process.env.BROWSER }, async (t) => {
     writeFileSync(join(base, 'manifest.json'), JSON.stringify({ manifest_version: 3, name: 'Fawn', version: '1', action: { default_popup: 'popup.html' } }));
     writeFileSync(join(base, 'popup.html'), '<!DOCTYPE html><body style="background:#0b0b0b">\n</html>\n');
   }
-  const install = () => execFileSync(process.execPath, [join(import.meta.dirname, 'install.mjs'), base, join(dir, 'profile/NativeMessagingHosts')], { encoding: 'utf8' }).trim();
+  // Stands in for Lucia: a server ready a moment after it starts, and a page that shows what it streams.
+  const server = join(realpathSync(dir), 'lucia/server.mjs');
+  mkdirSync(join(dir, 'lucia/public'), { recursive: true });
+  writeFileSync(server, "import { createServer } from 'node:http'; createServer((q, s) => { s.writeHead(200, { 'content-type': 'text/event-stream' }); s.write('data: ' + process.argv[2] + '\\n\\n'); }).listen(process.env.PORT, '127.0.0.1'); setTimeout(() => console.log('Listening. Say: hello'), 700);");
+  writeFileSync(join(dir, 'lucia/public/index.html'), '<!doctype html><body><script type="module" src="wall.mjs"></script>');
+  writeFileSync(join(dir, 'lucia/public/wall.mjs'), "new EventSource('http://127.0.0.1:18460/wall').onmessage = ({ data }) => (document.body.textContent = data);");
+  const install = () => execFileSync(process.execPath, [join(import.meta.dirname, 'install.mjs'), base, join(dir, 'profile/NativeMessagingHosts')], { encoding: 'utf8', env: { ...process.env, LUCIA_SERVER: server } }).trim();
   const copy = realpathSync(base);
   const id = install();
   const once = readFileSync(join(copy, 'popup.html'), 'utf8') + readFileSync(join(copy, 'manifest.json'), 'utf8');
@@ -48,9 +54,6 @@ test('on a stand-in Gemini page', { skip: !process.env.BROWSER }, async (t) => {
   // The test has to reach the buttons, which the page itself never can.
   const script = join(copy, 'deco-gemini.js');
   writeFileSync(script, readFileSync(script, 'utf8').replace("mode: 'closed'", "mode: 'open'"));
-  // Stands in for Lucia: a wall on the same kind of address, ready a moment after it starts.
-  const server = join(realpathSync(dir), 'server.mjs');
-  writeFileSync(server, "import { createServer } from 'node:http'; createServer((q, s) => s.end('<title>wall</title>' + process.argv[2])).listen(process.env.PORT, '127.0.0.1'); setTimeout(() => console.log('Listening. Say: hello'), 700);");
   const { chromium } = await import(process.env.PLAYWRIGHT ?? new URL('../../../../../doppler/node_modules/playwright/index.mjs', import.meta.url).href);
   const context = await chromium.launchPersistentContext(join(dir, 'profile'), {
     executablePath: process.env.BROWSER, headless: false, viewport: { width: 900, height: 700 },
@@ -129,11 +132,11 @@ window.fake = (text) => add('user-query', text, true);
   const state = (want) => menu.waitForFunction((want) => document.querySelector('#deco-movies').dataset.state === want, want, { timeout: 15000 });
   const [wall] = await Promise.all([context.waitForEvent('page'), flip('Movies')]);
   await state('on');
-  await wall.waitForLoadState();
-  assert.equal(await wall.textContent('body'), '--movie');
+  await wall.waitForFunction(() => document.body.textContent === '--movie', null, { timeout: 5000 });
+  assert.equal(wall.url(), `chrome-extension://${id}/lucia/index.html`, 'her wall is a page of the extension');
   await flip('Movies');
   await menu.waitForTimeout(800);
-  assert.equal(context.pages().filter((each) => each.url().includes(':18460')).length, 1, 'one wall, however often it is pressed');
+  assert.equal(context.pages().filter((each) => each.url().includes('/lucia/')).length, 1, 'one wall, however often it is pressed');
   await flip('Off');
   await state('off');
   await assert.rejects(fetch('http://127.0.0.1:18460/'));

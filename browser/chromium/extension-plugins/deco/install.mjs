@@ -2,7 +2,7 @@
 //   node install.mjs [built extension folder] [folder for Chrome's helper file]
 // A build for other people must not be put through this.
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -21,6 +21,10 @@ const end = popup.lastIndexOf('</html>');
 if (end < 0) throw new Error('I can’t find the end of popup.html');
 
 for (const [file, name] of [['gemini.js', 'deco-gemini.js'], ['worker.js', 'deco-worker.js'], ['popup.js', 'deco-popup.js']]) copyFileSync(join(here, file), join(folder, name));
+// Lucia's wall opens as a page of this extension. Her server on this Mac feeds it.
+const wall = join(process.env.LUCIA_SERVER || join(here, '../../../../../hatch/lucia/server.mjs'), '../public');
+rmSync(join(folder, 'lucia'), { recursive: true, force: true });
+if (existsSync(wall)) cpSync(wall, join(folder, 'lucia'), { recursive: true });
 writeFileSync(join(folder, 'popup.html'), `${popup.slice(0, end)}${TAG}\n${popup.slice(end)}`);
 manifest.permissions = [...new Set([...(manifest.permissions ?? []), 'storage', 'nativeMessaging'])];
 manifest.host_permissions = [...new Set([...(manifest.host_permissions ?? []), 'http://127.0.0.1/*'])];

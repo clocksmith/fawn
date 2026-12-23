@@ -18,7 +18,8 @@ it adds a permission, and it is only of use on a Mac with Deco.
 ## Movies
 
 The **Movies** switch starts [Lucia](https://github.com/clocksmith/hatch/tree/main/lucia)
-on this Mac, waits until she is listening, and opens her wall. **Off stops her**, however
+on this Mac, waits until she is listening, and opens her wall as a page of this
+extension, copied from her `public/` folder at install. **Off stops her**, however
 she was started. It needs the `hatch` checkout beside this one. The film picker itself is
 hers; `lucia.mjs` only starts and stops it.
 
