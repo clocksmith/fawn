@@ -157,19 +157,21 @@ class FunctionLowering extends ExpressionLowering {
     return item;
   }
   loop({ body, continuing, breakIf }) {
-    const item = this.newLoop(), start = this.program.writes;
+    const { nextId, writes } = this.program;
+    const item = this.newLoop();
     item.body = this.nested(() => this.block(body));
     this.loops.pop();
     item.continuing = this.nested(() => {
       if (continuing) this.block(continuing);
       if (breakIf) item.breakIf = this.expression(breakIf);
     });
-    item.isBounded = mustEnd(item, start);
+    item.isBounded = !this.target.countsRounds || mustEnd(item, { nextId, writes });
     this.emit(item);
   }
   forLoop({ init, condition, update, body }) {
     if (init) this.statement(init);
-    const item = this.newLoop(), start = this.program.writes;
+    const { nextId, writes } = this.program;
+    const item = this.newLoop();
     item.body = this.nested(() => {
       if (condition) {
         const value = this.expression(condition);
@@ -181,7 +183,7 @@ class FunctionLowering extends ExpressionLowering {
     });
     this.loops.pop();
     item.continuing = this.nested(() => { if (update) this.statement(update); });
-    item.isBounded = mustEnd(item, start);
+    item.isBounded = !this.target.countsRounds || mustEnd(item, { nextId, writes });
     this.emit(item);
   }
 

@@ -1,53 +1,29 @@
-// Runs compiled shaders on a device and compares every word they write. Needs the native library that
-// build-host-library.js makes. DOE_JS_ADAPTER_TYPE=software selects a CPU device.
+// Runs compiled shaders on a device and compares every word they write.
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
-import { createGPU } from './provider.js';
 import { skipReason } from './tests/frontend-fixture.js';
 import { BEHAVIOURS, DATA, FILL } from './tests/wgsl-behaviour.js';
+import { openDevice, runCompute } from './tests/wgsl-device.js';
+import { wholeObjectCases } from './tests/wgsl-whole-objects.js';
 
-const USAGE = Object.freeze({ mapRead: 0x1, copySource: 0x4, copyTarget: 0x8, storage: 0x80 });
-const MAP_READ_MODE = 1;
 const INPUT_BINDING = /\bdata\b/;
-
-async function openDevice() {
-  if (skipReason()) return null;
-  return (await createGPU().requestAdapter()).requestDevice();
-}
 
 const device = await openDevice();
 after(() => device?.destroy());
-
-async function run(code, words) {
-  const module = device.createShaderModule({ code });
-  assert.deepEqual((await module.getCompilationInfo()).messages, []);
-  const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module } });
-  const size = words * Uint32Array.BYTES_PER_ELEMENT;
-  const out = device.createBuffer({ size, usage: USAGE.storage | USAGE.copySource | USAGE.copyTarget });
-  const data = device.createBuffer({ size: DATA.byteLength, usage: USAGE.storage | USAGE.copyTarget });
-  const read = device.createBuffer({ size, usage: USAGE.mapRead | USAGE.copyTarget });
-  device.queue.writeBuffer(out, 0, new Uint32Array(words).fill(FILL));
-  device.queue.writeBuffer(data, 0, DATA);
-  const body = code.slice(code.indexOf('array<u32>;') + 'array<u32>;'.length);
-  const buffers = INPUT_BINDING.test(body) ? [out, data] : [out];
-  const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0),
-    entries: buffers.map((buffer, binding) => ({ binding, resource: { buffer } })) });
-  const encoder = device.createCommandEncoder();
-  const pass = encoder.beginComputePass();
-  pass.setPipeline(pipeline);
-  pass.setBindGroup(0, group);
-  pass.dispatchWorkgroups(1);
-  pass.end();
-  encoder.copyBufferToBuffer(out, 0, read, 0, size);
-  device.queue.submit([encoder.finish()]);
-  await read.mapAsync(MAP_READ_MODE);
-  const result = [...new Uint32Array(read.getMappedRange())];
-  for (const buffer of [out, data, read]) buffer.destroy();
-  return result;
-}
+const skip = skipReason();
 
 for (const { name, code, expected } of BEHAVIOURS) {
-  test(name, { skip: device ? false : 'no native library for this machine' }, async () => {
-    assert.deepEqual(await run(code, expected.length), expected);
+  test(name, { skip }, async () => {
+    const out = new Uint32Array(expected.length).fill(FILL);
+    const body = code.slice(code.indexOf('array<u32>;') + 'array<u32>;'.length);
+    assert.deepEqual(await runCompute(device, code, INPUT_BINDING.test(body) ? [out, DATA] : [out]), expected);
+  });
+}
+
+for (const { space, cases } of wholeObjectCases()) {
+  test(`whole objects pass through ${space} pointers`, { skip }, async () => {
+    for (const { type, code, buffers, options, wrongSlots } of cases) {
+      assert.deepEqual(wrongSlots(await runCompute(device, code, buffers, options)), [], type);
+    }
   });
 }

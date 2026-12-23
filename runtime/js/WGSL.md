@@ -160,9 +160,14 @@ D3D12 matches vertex outputs to fragment inputs by register, so both stages decl
 
 ## Loops
 
-Metal and Direct3D compilers may assume that every loop ends, and then remove code around one that does not. The
-lowering marks counting loops that must end. In MSL and HLSL every other loop also counts its rounds and stops after
-2^64.
+Metal and Direct3D compilers may assume that every loop ends. For `while (i >= 4) {}` before `a[min(i, 3)]`, Metal drops
+the loop and then assumes `i < 4`, which can remove the bounds check. So loops that may never end stop after 2^64 rounds
+in MSL and HLSL.
+
+`wgsl-loop-bounds.js` finds the loops that must end, and those have no counter: one variable changes by a constant in
+every round and a comparison with it ends the loop. Where only a limit near the end of the integer range could make such
+a loop endless, the limit is lowered a little instead. On an Apple M3 these loops cost nothing extra. A loop that only
+its data can end paid 29% in a binary search and 86% with a body of three operations.
 
 ## Known gaps
 
