@@ -1,6 +1,6 @@
 // The microphone plus one optional companion. The microphone path never waits, scales or
 // resamples; the companion is added on top.
-import { LiveCompanion } from './companion.js';
+import { LiveCompanion } from './live.mjs';
 const MIX_POLICY = Object.freeze({ companionGain: 0.8, fadeS: 0.02, warmS: 0.6 });
 const { min, max, tanh } = Math;
 

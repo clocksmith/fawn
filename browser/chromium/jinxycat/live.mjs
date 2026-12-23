@@ -3,7 +3,7 @@
 // and calls) reshapes only sound already spoken. When the live speaker monitor supplies a device
 // latency horizon, output 1 extrapolates pitch and level trends only during steady vowels and falls
 // back immediately to reactive follow or silence on transitions, consonants, and stops.
-import { MelFrontend, SmoothStopGate } from 'jinxycat-unison';
+import { MelFrontend, SmoothStopGate } from './unison.mjs';
 const COMPANION_POLICY = Object.freeze({
   // Speakers below the split get a higher companion, the others a lower one.
   splitHz: 165, higher: { pitch: 1.6, tract: 1.16 }, lower: { pitch: 0.62, tract: 0.86 },

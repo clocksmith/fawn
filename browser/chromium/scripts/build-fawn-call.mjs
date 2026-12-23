@@ -10,13 +10,14 @@ const page = await readFile(path.join(root, 'resources/fawn-cycle.html'), 'utf8'
 const logo = page.match(/<svg class="brand-logo" viewBox="([^"]+)"[\s\S]*?<\/svg>/);
 const mark = { viewBox: logo[1], paths: [...logo[0].matchAll(/ d="([^"]+)"/g)].map(match => match[1]) };
 await mkdir(output, { recursive: true });
-// The companion listens with Jinxycat's own analysis and stop gate, bundled from the Simulatte checkout.
-const unison = path.resolve(process.env.JINXYCAT ?? path.join(root, '../../../simulatte/public/jinxycat'), 'unison.mjs');
+// Every voice here is Jinxycat's. The page is served from resources/, so it gets copies.
+const jinxycat = path.join(root, 'jinxycat');
+await copyFile(path.join(jinxycat, 'mic.mjs'), path.join(root, 'resources/fawn-voice.js'));
 const worklet = path.join(root, 'resources/fawn-voice-worklet.js');
-for (const [name, outfile] of [...['call.js', 'bridge.js', 'popup.js'].map(name => [name, path.join(output, name)]), ['voice-worklet.js', worklet]]) await build({
-  entryPoints: [path.join(root, 'extension', name)], outfile,
+for (const [entry, outfile] of [...['call.js', 'bridge.js', 'popup.js'].map(name => [path.join(root, 'extension', name), path.join(output, name)]), [path.join(jinxycat, 'worklet.js'), worklet]]) await build({
+  entryPoints: [entry], outfile,
   bundle: true, format: 'iife', target: 'chrome121', minify: true, loader: { '.bin': 'binary' },
-  legalComments: 'none', alias: { 'jinxycat-unison': unison }, logLevel: 'warning',
+  legalComments: 'none', logLevel: 'warning',
   plugins: [{ name: 'fawn-logo', setup(b) {
     b.onResolve({ filter: /^fawn-logo$/ }, () => ({ path: 'fawn-logo', namespace: 'fawn' }));
     b.onLoad({ filter: /.*/, namespace: 'fawn' }, () => ({ contents: JSON.stringify(mark), loader: 'json' }));
@@ -24,7 +25,7 @@ for (const [name, outfile] of [...['call.js', 'bridge.js', 'popup.js'].map(name 
 });
 for (const file of ['manifest.json', 'popup.html', 'icon-128.png']) await copyFile(path.join(root, 'extension', file), path.join(output, file));
 const license = path.join(root, 'resources/fawn-voice-worklet.LICENSE.txt');
-await copyFile(path.resolve(path.dirname(unison), '../../LICENSE'), license);
+await copyFile(path.join(jinxycat, 'LICENSE'), license);
 await copyFile(license, path.join(output, 'jinxycat.LICENSE.txt'));
 await copyFile(worklet, path.join(output, 'voice-worklet.js'));
 await copyFile(path.join(root, 'resources/fawn-person.LICENSE.txt'), path.join(output, 'fawn-person.LICENSE.txt'));

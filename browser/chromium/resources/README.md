@@ -113,8 +113,8 @@ Unison records both voices even when playback is muted. Recording continues with
 video if microphone permission is refused. Turning the microphone off during a take
 silences the rest of it. The camera is requested separately unless turned off. Hiding
 or leaving the page releases both devices and stops recording. The call extension
-keeps its original single output. Rebuild `fawn-voice-worklet.js` from `extension/` with
-`scripts/build-fawn-call.mjs`.
+keeps its original single output. The voice is the [Jinxycat library](../jinxycat/README.md);
+`fawn-voice.js` and `fawn-voice-worklet.js` are its copies, written by `scripts/build-fawn-call.mjs`.
 
 Flows is liquid silk (`fawn-silk.js`). Each grid cell stores how far its material has
 travelled; folds, pigment and light are functions of where it came from, so ribbons stay
@@ -226,8 +226,7 @@ goes through the audio worklet; on Solo it comes out sample for sample. If the w
 start, the call gets the original microphone. Your own voice passes through at its original level, with the companion added at 0.8. Others hear
 it; you do not hear it locally. Nothing is recorded, transcribed or sent anywhere else.
 
-`companion.js` runs in an AudioWorklet and uses Jinxycat's pitch analysis and stop gate from
-the Simulatte checkout. It uses no GPU: waiting for a result would take longer than the work.
+The voice is the [Jinxycat library](../jinxycat/README.md), running in an AudioWorklet. It uses no GPU: waiting for a result would take longer than the work.
 
 ```bash
 node tests/test-fawn-voice.mjs <Chromium that loads unpacked extensions> out/fawn-call <person.y4m>

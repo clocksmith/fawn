@@ -10,8 +10,7 @@ import vm from 'node:vm';
 const [executablePath, extension, clip] = process.argv.slice(2);
 const RATE = 48000, folder = await mkdtemp(path.join(os.tmpdir(), 'fawn-voice-'));
 const root = path.resolve(import.meta.dirname, '..');
-const { MelFrontend } = await import(process.env.JINXYCAT ? path.join(process.env.JINXYCAT, 'unison.mjs')
-  : path.join(root, '../../../simulatte/public/jinxycat/unison.mjs'));
+const { MelFrontend } = await import(path.join(root, 'jinxycat/unison.mjs'));
 async function speak(name, voice, words, speed) {
   const file = path.join(folder, `${name}.aiff`);
   execFileSync('say', ['-v', voice, '-r', String(speed), '-o', file, words]);

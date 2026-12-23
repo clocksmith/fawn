@@ -1,5 +1,5 @@
 // Unison: a second speaker made from the live microphone the call has already opened.
-import { mixVoice } from '../resources/fawn-voice.js';
+import { mixVoice } from '../jinxycat/mic.mjs';
 import { dress } from './track.js';
 let settings = { on: false, url: '' };
 const mixes = new Set();
