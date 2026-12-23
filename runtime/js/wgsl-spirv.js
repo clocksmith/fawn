@@ -2,6 +2,7 @@
 // from the Khronos SPIR-V unified grammar and GLSL.std.450 instruction set.
 import { ioKey } from './wgsl-interfaces.js';
 import { vectorTypes } from './wgsl-types.js';
+import { entryProgram } from './wgsl-module.js';
 import { resolveWGSL, entryMetadata } from './wgsl-resolve.js';
 
 const OP = Object.freeze({
@@ -143,8 +144,18 @@ function stringWords(text) {
   return words;
 }
 
+/** SPIR-V 1.3 for one stage of a parsed module. Descriptor sets and bindings keep their WGSL numbers. */
+export function generateSPIRV(module, stage) {
+  return { spirv: emitSPIRV(entryProgram(module, stage)), entryPoint: 'doe_main' };
+}
+
 export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute', overrides) {
   const ir = resolveWGSL(source, entryPoint, stage, overrides);
+  return { spirv: emitSPIRV(ir), ...entryMetadata(ir) };
+}
+
+function emitSPIRV(ir) {
+  const { stage } = ir;
   const preamble = [],
     decorations = [],
     types = [],
@@ -604,7 +615,7 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
   }
   for (const fn of ir.functions.values()) writeFunction(functions.get(fn.id), fn.body, fn.temporaries, fn);
   writeFunction(main, ir.body, ir.arrayTemporaries);
-  const spirv = Uint32Array.from([
+  return Uint32Array.from([
     0x07230203,
     0x00010300,
     0,
@@ -616,8 +627,4 @@ export function compileWGSLToSPIRV(source, entryPoint = 'main', stage = 'compute
     ...variables,
     ...body,
   ]);
-  return {
-    spirv,
-    ...entryMetadata(ir),
-  };
 }

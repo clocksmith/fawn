@@ -823,7 +823,10 @@ function resolveModule(source, selection) {
   }
   resolveEntry(moduleScope, false);
   for (const entry of module.entries) resolved.push(resolveEntry(entry, false));
-  if (!selection) return resolved;
+  if (!selection) {
+    return { entries: resolved, overrides: module.declarations.filter(decl => decl.overridable).map(decl => ({
+      name: decl.name, id: decl.id ?? null, type: declarationTypes.get(decl), hasDefault: decl.value !== null })) };
+  }
   const selected = module.entries.find(e => e.name === selection.entryName && e.stage === selection.stage);
   if (!selected) fail(moduleScope, `${selection.stage} entry point '${selection.entryName}' does not exist`);
   for (const [key, number] of Object.entries(selection.constants ?? {})) {
@@ -841,9 +844,15 @@ function resolveModule(source, selection) {
   return validated.referenced.size ? resolveEntry(selected, true) : validated;
 }
 
+/** Validate the whole module and list what a pipeline can select. */
+export function inspectWGSL(source) {
+  const { entries, overrides } = resolveModule(source);
+  return { entryPoints: entries.map(({ name, stage }) => ({ name, stage })), overrides };
+}
+
 /** Validate all stages and expose the entries available for pipeline selection. */
 export function validateWGSLEntryPoints(source) {
-  return resolveModule(source).map(({ name, stage }) => ({ name, stage }));
+  return inspectWGSL(source).entryPoints;
 }
 
 export function validateWGSL(source) {
