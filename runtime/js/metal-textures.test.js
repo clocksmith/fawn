@@ -192,11 +192,13 @@ run('storage textures: zeroed before use, written, and read back in the same inv
   });
 });
 
+const UNKNOWN_COMMAND = 9999;
+
 run('a failed submission forgets the clears it recorded', async () => {
   await withDriver(async (driver) => {
     const texture = createTexture(driver, 'r8unorm', [4, 1], { usage: 0x7 }), buffer = createBuffer(driver, 256);
     const copy = { ...at(texture), width: 4, height: 1, depth: 1, buffer, offset: 0, bytesPerRow: 256, rowsPerImage: 1 };
-    assert.throws(() => submit(driver, C.COPY_TEXTURE_TO_BUFFER, copy, C.RESOLVE_QUERY_SET, {}, 0, 0, buffer, 0), { code: 'DOE_JS_UNSUPPORTED' });
+    assert.throws(() => submit(driver, C.COPY_TEXTURE_TO_BUFFER, copy, UNKNOWN_COMMAND), { code: 'DOE_JS_UNSUPPORTED' });
     assert.equal(texture.missing, 1);
     assert.deepEqual(await readTexture(driver, texture, { width: 4 }), new Uint8Array(4));
     assert.equal(texture.missing, 0);

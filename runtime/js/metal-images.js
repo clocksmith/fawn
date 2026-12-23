@@ -1,7 +1,7 @@
 // Textures, views, samplers, and the zero contents WebGPU promises.
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
-import { ADDRESS_MODE, COMPARE, FILTER, MIP_FILTER, PIXEL_FORMAT, STENCIL_VIEW_FORMAT, SWIZZLE, TEXTURE_FORMATS, TEXTURE_TYPE,
-  copyBlockBytes } from './metal-formats.js';
+import { ADDRESS_MODE, COMPARE, FILTER, LOAD_ACTION, MIP_FILTER, PIXEL_FORMAT, STENCIL_VIEW_FORMAT, STORE_ACTION, SWIZZLE,
+  TEXTURE_FORMATS, TEXTURE_TYPE, copyBlockBytes } from './metal-formats.js';
 import { OP } from './metal-stream.js';
 
 const TEXTURE_USAGE = Object.freeze({ TEXTURE_BINDING: 0x4, STORAGE_BINDING: 0x8, RENDER_ATTACHMENT: 0x10 });
@@ -30,11 +30,10 @@ class MetalImages {
   }
 
   createTexture({ dimension, format, width, height, depthOrArrayLayers, mipLevelCount, sampleCount, usage }) {
-    if (sampleCount > 1) throw new DriverError(DRIVER_ERROR.UNSUPPORTED, 'The Metal driver does not support multisampled textures yet');
     const info = TEXTURE_FORMATS[format], is3D = dimension === '3d';
     const isCombined = info.hasDepth && info.hasStencil;
     const slices = is3D ? 1 : depthOrArrayLayers;
-    const type = TEXTURE_TYPE[dimension === '2d' && slices > 1 ? '2d-array' : dimension];
+    const type = TEXTURE_TYPE[sampleCount > 1 ? '2d-multisampled' : dimension === '2d' && slices > 1 ? '2d-array' : dimension];
     const metalUsage = (usage & TEXTURE_USAGE.TEXTURE_BINDING ? METAL_USAGE.SHADER_READ : 0) |
       (usage & TEXTURE_USAGE.STORAGE_BINDING ? METAL_USAGE.SHADER_READ | METAL_USAGE.SHADER_WRITE : 0) |
       (usage & TEXTURE_USAGE.RENDER_ATTACHMENT ? METAL_USAGE.RENDER_TARGET : 0) |
@@ -43,7 +42,7 @@ class MetalImages {
     const handle = this.made(this.native.texture(this.device, Uint32Array.of(type, metalFormat, width, height,
       is3D ? depthOrArrayLayers : 1, mipLevelCount, sampleCount, slices, metalUsage, PRIVATE_STORAGE)), DRIVER_ERROR.OUT_OF_MEMORY);
     return { handle, format, metalFormat, info, type, is3D, isCombined, width, height, depth: is3D ? depthOrArrayLayers : 1, slices,
-      mipLevelCount, aspects: isCombined ? ASPECT.MAIN | ASPECT.STENCIL : ASPECT.MAIN, use: 0, aliases: null,
+      mipLevelCount, sampleCount, aspects: isCombined ? ASPECT.MAIN | ASPECT.STENCIL : ASPECT.MAIN, use: 0, aliases: null,
       contents: new Uint8Array(mipLevelCount * slices), missing: mipLevelCount * slices };
   }
 
@@ -56,7 +55,7 @@ class MetalImages {
     const isStencil = aspect === 'stencil-only' && texture.isCombined;
     // Metal reads depth through the texture's own format. Only stencil needs a different one.
     const metalFormat = isStencil ? STENCIL_VIEW_FORMAT : texture.info.hasColor ? PIXEL_FORMAT[format] : texture.metalFormat;
-    const type = TEXTURE_TYPE[dimension];
+    const type = TEXTURE_TYPE[texture.sampleCount > 1 ? '2d-multisampled' : dimension];
     const view = { texture, baseMipLevel, mipLevelCount, baseArrayLayer: texture.is3D ? 0 : baseArrayLayer,
       arrayLayerCount: texture.is3D ? 1 : arrayLayerCount, isOwned: true, handle: 0,
       aspects: aspect === 'all' || !texture.isCombined ? texture.aspects : isStencil ? ASPECT.STENCIL : ASPECT.MAIN };
@@ -102,8 +101,11 @@ class MetalImages {
     for (let i = slice; i < slice + count; i++) {
       const lacking = aspects & ~texture.contents[level * texture.slices + i];
       if (!lacking) continue;
-      if (lacking & ASPECT.MAIN) this.zero(texture, level, i, 'depth-only');
-      if (lacking & ASPECT.STENCIL) this.zero(texture, level, i, 'stencil-only');
+      if (texture.sampleCount > 1) this.zeroSamples(texture, lacking);
+      else {
+        if (lacking & ASPECT.MAIN) this.zero(texture, level, i, 'depth-only');
+        if (lacking & ASPECT.STENCIL) this.zero(texture, level, i, 'stencil-only');
+      }
       this.mark(texture, level, i, 1, lacking);
     }
   }
@@ -125,6 +127,15 @@ class MetalImages {
     }
   }
 
+  /** A pass discarded these aspects, so they read as zero from now on. */
+  unmark(texture, level, slice, aspects) {
+    const at = level * texture.slices + slice, before = texture.contents[at];
+    if (!(before & aspects)) return;
+    this.journal?.push(texture, at, before);
+    if (before === texture.aspects) texture.missing++;
+    texture.contents[at] = before & ~aspects;
+  }
+
   beginRecording() { this.journal = []; }
   endRecording() { this.journal = null; }
 
@@ -133,20 +144,33 @@ class MetalImages {
     const { journal } = this;
     this.journal = null;
     for (let i = journal.length - 3; i >= 0; i -= 3) {
-      const texture = journal[i], at = journal[i + 1];
-      if (texture.contents[at] === texture.aspects) texture.missing++;
-      texture.contents[at] = journal[i + 2];
+      const texture = journal[i], at = journal[i + 1], before = journal[i + 2];
+      texture.missing += (texture.contents[at] === texture.aspects) - (before === texture.aspects);
+      texture.contents[at] = before;
     }
   }
 
-  zero(texture, level, slice, aspect) {
+  /** Only a render pass can write every sample. */
+  zeroSamples(texture, aspects) {
+    const { hasColor, hasDepth, hasStencil } = texture.info, { handle } = texture;
+    const action = (aspect) => (aspects & aspect ? LOAD_ACTION.clear : LOAD_ACTION.load);
+    texture.use = this.queue.serial;
+    this.queue.stream.beginRender({
+      colors: hasColor ? [{ texture: handle, load: LOAD_ACTION.clear, store: STORE_ACTION.store }] : [],
+      depth: hasDepth ? { texture: handle, load: action(ASPECT.MAIN), store: STORE_ACTION.store } : null,
+      stencil: hasStencil ? { texture: handle, load: action(texture.isCombined ? ASPECT.STENCIL : ASPECT.MAIN), store: STORE_ACTION.store } : null,
+    });
+    this.queue.stream.end();
+  }
+
+  zero(texture, level, slice, aspect, firstPlane = 0, planes = mipSize(texture.depth, level)) {
     const { info } = texture;
-    const width = mipSize(texture.width, level), height = mipSize(texture.height, level), depth = mipSize(texture.depth, level);
+    const width = mipSize(texture.width, level), height = mipSize(texture.height, level);
     const row = Math.ceil(width / info.blockWidth) * copyBlockBytes(info, aspect);
     const rows = Math.ceil(height / info.blockHeight), rowsPerCall = Math.min(rows, Math.floor(ZERO_BYTES / row));
     this.zeros ||= this.queue.buffer(ZERO_BYTES);
     texture.use = this.queue.serial;
-    for (let z = 0; z < depth; z++) {
+    for (let z = firstPlane; z < firstPlane + planes; z++) {
       for (let first = 0; first < rows; first += rowsPerCall) {
         const y = first * info.blockHeight;
         this.queue.stream.bufferTexture(OP.BUFFER_TO_TEXTURE, this.zeros, 0, row, row * rowsPerCall, texture.handle, slice, level,
@@ -166,4 +190,4 @@ function aspectBits(texture, aspect) {
   return aspect === 'stencil-only' ? ASPECT.STENCIL : ASPECT.MAIN;
 }
 
-export { MetalImages, TEXTURE_USAGE, aspectBits, blitOption, mipSize };
+export { ASPECT, MetalImages, TEXTURE_USAGE, aspectBits, blitOption, mipSize };

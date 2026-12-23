@@ -1,7 +1,7 @@
 // Lets the first JavaScript frontend (buffer-core.js, compute-command.js) run on the Metal driver.
 // Delete this file with that frontend. It covers buffers, copies and compute.
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
-import { OP } from './metal-stream.js';
+import { NO_STAGE, OP } from './metal-stream.js';
 import { compileWGSL } from './wgsl.js';
 
 const BUFFER_WORDS = 3;
@@ -51,8 +51,8 @@ function createLegacyDriver(adapter, driver) {
     stream.open(OP.COMPUTE);
     stream.one(OP.COMPUTE_PIPELINE, pipeline.handle);
     if (buffers.length) {
-      stream.range(OP.COMPUTE_BUFFERS, 0, buffers.length, words);
-      stream.bytes(OP.COMPUTE_BYTES, SIZES_SLOT, lengths, lengths.length);
+      stream.range(OP.COMPUTE_BUFFERS, NO_STAGE, 0, buffers.length, words);
+      stream.bytes(OP.COMPUTE_BYTES, NO_STAGE, SIZES_SLOT, lengths, lengths.length);
     }
     stream.dispatch(...counts, pipeline.workgroupSize);
   }

@@ -38,11 +38,35 @@ const FILTER = Object.freeze({ nearest: 0, linear: 1 });
 const MIP_FILTER = Object.freeze({ nearest: 1, linear: 2 });
 const SWIZZLE = Object.freeze({ 0: 0, 1: 1, r: 2, g: 3, b: 4, a: 5 });
 
+const LOAD_ACTION = Object.freeze({ discard: 0, load: 1, clear: 2 });
+const STORE_ACTION = Object.freeze({ discard: 0, store: 1, resolve: 2, storeAndResolve: 3 });
+const PRIMITIVE = Object.freeze({ 'point-list': 0, 'line-list': 1, 'line-strip': 2, 'triangle-list': 3, 'triangle-strip': 4 });
+const TOPOLOGY_CLASS = Object.freeze({ 'point-list': 1, 'line-list': 2, 'line-strip': 2, 'triangle-list': 3, 'triangle-strip': 3 });
+const CULL_MODE = Object.freeze({ none: 0, front: 1, back: 2 });
+const FRONT_FACE = Object.freeze({ cw: 0, ccw: 1 });
+const INDEX_TYPE = Object.freeze({ uint16: 0, uint32: 1 });
+const STEP_FUNCTION = Object.freeze({ constant: 0, vertex: 1, instance: 2 });
+const STENCIL_OPERATION = Object.freeze(Object.fromEntries(['keep', 'zero', 'replace', 'increment-clamp', 'decrement-clamp',
+  'invert', 'increment-wrap', 'decrement-wrap'].map((name, i) => [name, i])));
+const BLEND_OPERATION = Object.freeze({ add: 0, subtract: 1, 'reverse-subtract': 2, min: 3, max: 4 });
+const BLEND_FACTOR = Object.freeze({ zero: 0, one: 1, src: 2, 'one-minus-src': 3, 'src-alpha': 4, 'one-minus-src-alpha': 5,
+  dst: 6, 'one-minus-dst': 7, 'dst-alpha': 8, 'one-minus-dst-alpha': 9, 'src-alpha-saturated': 10, constant: 11,
+  'one-minus-constant': 12, src1: 15, 'one-minus-src1': 16, 'src1-alpha': 17, 'one-minus-src1-alpha': 18 });
+const VERTEX_FORMAT = Object.freeze({
+  uint8x2: 1, uint8x4: 3, sint8x2: 4, sint8x4: 6, unorm8x2: 7, unorm8x4: 9, snorm8x2: 10, snorm8x4: 12,
+  uint16x2: 13, uint16x4: 15, sint16x2: 16, sint16x4: 18, unorm16x2: 19, unorm16x4: 21, snorm16x2: 22, snorm16x4: 24,
+  float16x2: 25, float16x4: 27, float32: 28, float32x2: 29, float32x3: 30, float32x4: 31,
+  sint32: 32, sint32x2: 33, sint32x3: 34, sint32x4: 35, uint32: 36, uint32x2: 37, uint32x3: 38, uint32x4: 39,
+  'snorm10-10-10-2': 40, 'unorm10-10-10-2': 41, 'unorm8x4-bgra': 42, uint8: 45, sint8: 46, unorm8: 47, snorm8: 48,
+  uint16: 49, sint16: 50, unorm16: 51, snorm16: 52, float16: 53,
+});
+
 /** Bytes of one block of an aspect in a buffer copy. */
 function copyBlockBytes(info, aspect) {
   if (info.hasColor) return info.bytes;
   return aspect === 'stencil-only' || !info.hasDepth ? info.stencil.bytes : info.depth.bytes;
 }
 
-export { ADDRESS_MODE, COMPARE, FILTER, MIP_FILTER, PIXEL_FORMAT, STENCIL_VIEW_FORMAT, SWIZZLE, TEXTURE_FORMATS, TEXTURE_TYPE,
-  copyBlockBytes };
+export { ADDRESS_MODE, BLEND_FACTOR, BLEND_OPERATION, COMPARE, CULL_MODE, FILTER, FRONT_FACE, INDEX_TYPE, LOAD_ACTION, MIP_FILTER,
+  PIXEL_FORMAT, PRIMITIVE, STENCIL_OPERATION, STENCIL_VIEW_FORMAT, STEP_FUNCTION, STORE_ACTION, SWIZZLE, TEXTURE_FORMATS,
+  TEXTURE_TYPE, TOPOLOGY_CLASS, VERTEX_FORMAT, copyBlockBytes };
