@@ -550,6 +550,12 @@ IR capacity and publishes no outputs. `test-global-pointers`,
 negative tests are not rewritten into new oracles. Target compilation and SPIR-V
 validation do not establish Metal/Windows SDK or physical-device qualification.
 
+In SPIR-V, Private and Workgroup memory hold an undecorated copy of an array or
+struct type, so the planner declares that copy before any pointer to it. A pointer
+whose pointee has no type fails the compile. The native client
+`native/tests/whole_object_pointers.c` checks whole arrays, structs and matrices
+through Private, Workgroup, Function and Storage pointers by value, on every backend.
+
 `test_pointer_vulkan.c` consumes `tests/pointer_operations.wgsl` through the real
 ABI9 library and the C Vulkan backend. Run `make test-pointer-vulkan
 SOFTWARE_VULKAN_ICD=/path/to/software-icd.json`; the compiler Makefile delegates

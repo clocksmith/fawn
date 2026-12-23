@@ -90,6 +90,24 @@ class WorkgroupTypes(unittest.TestCase):
             self.assertNotIn(typ, decorated)
             pending.extend(operands if op == 30 else [operands[0]] if op in (23, 24, 28) else [])
 
+    def test_pointers_name_the_undecorated_aggregate(self):
+        """A pointer planned before its pointee named type 0; some drivers then gave zeros."""
+        for space, storage in [('private', 6), ('workgroup', 4)]:
+            for declaration, aggregate in [('', 'array<vec4f,3>'), ('', 'array<array<vec2u,3>,2>'),
+                                           ('struct S { a:u32, b:vec3f, c:array<mat2x3f,2> }', 'S')]:
+                code = self.compile(declaration + 'alias T=' + aggregate + ';alias P=ptr<' + space + ',T>;'
+                    '@group(0) @binding(0) var<storage,read> src:T;'
+                    '@group(0) @binding(1) var<storage,read_write> dst:T;'
+                    'fn read(p:P){dst=*p;} fn write(p:P){*p=src;} fn copy(p:P,q:P){*p=*q;}'
+                    'var<' + space + '> first:T; var<' + space + '> second:T;'
+                    '@compute @workgroup_size(1) fn main(){write(&first);copy(&second,&first);read(&second);}')
+                pointers = {a[0]: a[2] for op, a in code if op == 32}
+                self.assertNotIn(0, pointers.values())
+                roots = {pointers[a[0]] for op, a in code if op == 59 and a[2] == storage}
+                decorated = {a[0] for op, a in code if op in (71, 72)}
+                self.assertEqual(len(roots), 1)
+                self.assertFalse(roots & decorated)
+
     def test_shared_source_type_has_separate_undecorated_workgroup_graph(self):
         code = self.compile('''
             struct Record { tag:u32, values:array<vec2u,2> }
