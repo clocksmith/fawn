@@ -114,12 +114,13 @@ deviceTest('indirect draws are checked one by one, in a pass and in a bundle', a
   const { draw, pipeline, vertices } = scene(device);
   const indices = device.createBuffer({ size: 24, usage: B.INDEX | B.COPY_DST });
   device.queue.writeBuffer(indices, 0, Uint16Array.from([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]));
-  const indirect = device.createBuffer({ size: 72, usage: B.INDIRECT | B.COPY_DST });
+  const indirect = device.createBuffer({ size: 88, usage: B.INDIRECT | B.COPY_DST });
   device.queue.writeBuffer(indirect, 0, Uint32Array.of(
     6, 1, 6, 0, // the far blue quad
     6, 1, 0, 1, // a first instance, which needs a feature this device lacks: draws nothing
     6, 1, 0, 0, 0, // the near red quad, indexed
-    6, 1, 7, 0, 0)); // one index past the end: draws nothing
+    6, 1, 7, 0, 0, // one index past the end: draws nothing
+    7, 1, 6, 0)); // one vertex past the end: draws nothing
   const record = pass => {
     pass.setPipeline(pipeline);
     pass.setVertexBuffer(0, vertices);
@@ -134,6 +135,7 @@ deviceTest('indirect draws are checked one by one, in a pass and in a bundle', a
     pass.setIndexBuffer(indices, 'uint16');
     pass.drawIndirect(indirect, 16);
     pass.drawIndexedIndirect(indirect, 52);
+    pass.drawIndirect(indirect, 72);
   });
   assert.deepEqual([untouched(0, 0), untouched(15, 15)], [GREEN, GREEN]);
   const encoder = device.createRenderBundleEncoder(LAYOUT);

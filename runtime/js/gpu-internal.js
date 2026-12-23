@@ -6,18 +6,20 @@ import { GPUBufferUsage, GPUShaderStage } from './gpu-constants.js';
 import { createWGSLModule, reflectWGSL } from './wgsl.js';
 
 const BYTES_PER_WORD = 4;
-const RECORD_WORDS = 8;
+const RECORD_WORDS = 16;
 const RECORD_BYTES = RECORD_WORDS * BYTES_PER_WORD;
-const RECORDS_PER_PAGE = 2048;
+const RECORDS_PER_PAGE = 1024;
 const PAGE_BYTES = RECORD_BYTES * RECORDS_PER_PAGE;
-const CHECKED_OFFSET = 3 * BYTES_PER_WORD; // the checked arguments inside a record
+const CHECKED_OFFSET = 8 * BYTES_PER_WORD; // the checked arguments inside a record
 const MAX_FRACTION_BITS = 31;
 const CONVERT_WORKGROUP = 64;
 const VALUE_BYTES = 8;
+const UNLIMITED = 0xffffffff;
 const MODE = Object.freeze({ DISPATCH: 0, DRAW: 1, DRAW_INDEXED: 2, ALLOW_FIRST_INSTANCE: 4 });
 
-// A record is: first argument word in the app's buffer, limit, mode, then five words of checked arguments. The limit is
-// the largest workgroup count, or the number of indices. One dispatch checks a run of records.
+// A record is: first argument word in the app's buffer, limit, mode, instance limit, and from word 8 the checked
+// arguments. The limit is the largest workgroup count, or how many vertices or indices the bound buffers hold. One
+// dispatch checks a run of records.
 const CHECK_SHADER = `
 @group(0) @binding(0) var<storage, read> source: array<u32>;
 @group(0) @binding(1) var<storage, read_write> records: array<u32>;
@@ -28,6 +30,7 @@ const CHECK_SHADER = `
   let limit = records[record + 1u];
   let kind = records[record + 2u] & 3u;
   let allowsFirstInstance = (records[record + 2u] & 4u) != 0u;
+  let instances = records[record + 3u];
   var a = source[start];
   var b = source[start + 1u];
   var c = source[start + 2u];
@@ -42,8 +45,8 @@ const CHECK_SHADER = `
     if (kind == 2u) {
       e = source[start + 4u];
       firstInstance = e;
-      allowed = c <= limit && a <= limit - min(c, limit);
     }
+    allowed = c <= limit && a <= limit - min(c, limit) && firstInstance <= instances && b <= instances - min(firstInstance, instances);
     allowed = allowed && (allowsFirstInstance || firstInstance == 0u);
   }
   if (!allowed) {
@@ -53,11 +56,11 @@ const CHECK_SHADER = `
     d = 0u;
     e = 0u;
   }
-  records[record + 3u] = a;
-  records[record + 4u] = b;
-  records[record + 5u] = c;
-  records[record + 6u] = d;
-  records[record + 7u] = e;
+  records[record + 8u] = a;
+  records[record + 9u] = b;
+  records[record + 10u] = c;
+  records[record + 11u] = d;
+  records[record + 12u] = e;
 }
 `;
 
@@ -224,7 +227,7 @@ class InternalPasses {
   /** Checks for one render pass run in a compute pass before it, one dispatch per run of draws from the same buffer. */
   beginChecks(recorder) { return { recorder, runs: [] }; }
 
-  checkDraw({ recorder, runs }, { buffer, offset, isIndexed, indexCount }) {
+  checkDraw({ recorder, runs }, { buffer, offset, isIndexed, limit, instances }) {
     this.checkPipeline(); // fails here, at the draw, when it cannot be made
     const pages = this.pagesOf(recorder);
     const window = this.windowOf(buffer, offset);
@@ -238,7 +241,7 @@ class InternalPasses {
     }
     run.count++;
     const mode = (isIndexed ? MODE.DRAW_INDEXED : MODE.DRAW) | (this.core.features.has('indirect-first-instance') ? MODE.ALLOW_FIRST_INSTANCE : 0);
-    this.writeRecord(run.page, index, (offset - window.start) / BYTES_PER_WORD, indexCount, mode);
+    this.writeRecord(run.page, index, (offset - window.start) / BYTES_PER_WORD, limit, mode, instances);
     return { buffer: run.page.native, offset: index * RECORD_BYTES + CHECKED_OFFSET };
   }
 
@@ -270,4 +273,4 @@ class InternalPasses {
   }
 }
 
-export { InternalPasses, fixedPoint };
+export { InternalPasses, UNLIMITED, fixedPoint };
