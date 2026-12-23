@@ -84,8 +84,13 @@ function providerInfo() {
   };
 }
 
+/** Whether `device` came from the JavaScript engine in this process. */
+function ownsDevice(device) {
+  return engine !== null && device instanceof engine.interfaces.GPUDevice;
+}
+
 function preflightShaderSource(code) {
   return loadEngine().preflightShaderSource(code);
 }
 
-export { create, preflightShaderSource, providerInfo, setupGlobals };
+export { create, ownsDevice, preflightShaderSource, providerInfo, setupGlobals };

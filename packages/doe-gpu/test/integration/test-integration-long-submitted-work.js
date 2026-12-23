@@ -19,6 +19,8 @@ const THREADS = 64 * 256;
 const SUBMITS = 8;
 const TARGET_MS = 3200;
 
+// A rejected shader or binding runs nothing, which looks like very fast work.
+device.pushErrorScope('validation');
 const module = device.createShaderModule({
   code: `
     @group(0) @binding(0) var<storage, read_write> state: array<u32>;
@@ -42,6 +44,8 @@ const bindGroup = device.createBindGroup({
   layout: pipeline.getBindGroupLayout(0),
   entries: [{ binding: 0, resource: { buffer: state } }, { binding: 1, resource: { buffer: iterationsBuffer } }],
 });
+const setupError = await device.popErrorScope();
+if (setupError) throw new Error(`the workload was rejected: ${setupError.message}`);
 const seeds = Uint32Array.from({ length: THREADS }, (_, i) => i + 1);
 
 function submit(count) {
@@ -76,9 +80,26 @@ function xorshift(seed, steps) {
   return x;
 }
 
+const readback = device.createBuffer({ size: THREADS * 4, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+
+async function assertState(steps) {
+  const encoder = device.createCommandEncoder();
+  encoder.copyBufferToBuffer(state, 0, readback, 0, THREADS * 4);
+  device.queue.submit([encoder.finish()]);
+  await readback.mapAsync(GPUMapMode.READ);
+  const actual = new Uint32Array(readback.getMappedRange().slice(0));
+  readback.unmap();
+  for (const index of [0, 777, THREADS - 1]) {
+    const expected = xorshift(seeds[index], steps);
+    if (actual[index] !== expected) throw new Error(`thread ${index}: ${actual[index]} != ${expected}`);
+  }
+}
+
 // Calibrate one submission, then size the queue to exceed the old deadline.
+// The exact result proves that a short time means fast work, not missing work.
 let iterations = 1 << 16;
 let elapsed = await run(iterations, 1);
+await assertState(iterations);
 while (elapsed < 50 && iterations < (1 << 30)) {
   iterations *= 4;
   elapsed = await run(iterations, 1);
@@ -112,20 +133,7 @@ if (lateWaited < TARGET_MS / 8) {
   throw new Error(`work submitted during a wait was marked done early (second wait ${lateWaited.toFixed(0)} ms)`);
 }
 const totalSteps = iterations * SUBMITS * 2;
-
-const readback = device.createBuffer({ size: THREADS * 4, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
-const encoder = device.createCommandEncoder();
-encoder.copyBufferToBuffer(state, 0, readback, 0, THREADS * 4);
-device.queue.submit([encoder.finish()]);
-await readback.mapAsync(GPUMapMode.READ);
-const actual = new Uint32Array(readback.getMappedRange().slice(0));
-readback.unmap();
-for (const index of [0, 777, THREADS - 1]) {
-  const expected = xorshift(seeds[index], totalSteps);
-  if (actual[index] !== expected) {
-    throw new Error(`thread ${index}: ${actual[index]} != ${expected}`);
-  }
-}
+await assertState(totalSteps);
 for (const buffer of [state, iterationsBuffer, readback]) buffer.destroy();
 device.destroy();
 console.log(`ok: ${SUBMITS} submissions of ${iterations} iterations waited ${waited.toFixed(0)} ms; `

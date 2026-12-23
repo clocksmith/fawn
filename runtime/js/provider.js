@@ -13,6 +13,9 @@ const ADAPTER_TYPES = Object.freeze(['hardware', 'software']);
 // Metal exposes no CPU device, so a fallback adapter cannot exist there.
 const SOFTWARE_BACKENDS = Object.freeze(['vulkan', 'd3d12']);
 const PREFERRED_CANVAS_FORMAT = 'bgra8unorm';
+// `navigator.gpu.wgslLanguageFeatures` is one object for the life of the GPU.
+// The compiler does not publish its list yet, so none is claimed.
+const WGSL_LANGUAGE_FEATURES = Object.freeze(new Set());
 
 /** The host module that opens `backend` on this JavaScript host. */
 async function loadHostModule(backend) {
@@ -65,7 +68,7 @@ class GPU {
   }
 
   get wgslLanguageFeatures() {
-    return this.#source(this.#host.adapterType).wgslLanguageFeatures ?? new Set();
+    return WGSL_LANGUAGE_FEATURES;
   }
 
   getPreferredCanvasFormat() {

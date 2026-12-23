@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INTEGRATION_DIRECTORY, discoverEntrypoints, runEntrypoint } from './lib/integration-entrypoints.js';
-import { cRuntimeOnlyReason } from './lib/runtime-scope.js';
+import { cRuntimeOnlyReason, knownFailure } from './lib/runtime-scope.js';
 
 const RUNTIMES = Object.freeze(['c', 'js']);
 const DISABLED_PATH = '/runtime-disabled-by-scoreboard';
@@ -114,6 +114,8 @@ function printGroup(title, tests, runtimes) {
     console.log(`${shortName(test.fileName).padEnd(width)}  ${statuses}`);
     for (const runtime of runtimes) {
       if (test[runtime].message) console.log(`    ${runtime}: ${clip(test[runtime].message)}`);
+      const known = knownFailure(test.fileName, runtime);
+      if (known) console.log(`    ${runtime} known: ${test[runtime].status === 'fail' ? known : 'listed as failing, but it did not fail'}`);
     }
   }
 }

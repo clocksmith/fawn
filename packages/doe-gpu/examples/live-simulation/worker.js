@@ -46,7 +46,7 @@ async function command(type, input) {
     case 'close':
       await program?.close();
       device?.destroy();
-      adapter?.destroy();
+      adapter?.destroy?.();
       return null;
     default: throw new Error(`unknown worker operation ${type}`);
   }
