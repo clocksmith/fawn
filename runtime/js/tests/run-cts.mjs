@@ -25,7 +25,14 @@ if (
 }
 const cwd = resolve(checkout);
 const { ctsRevision } = JSON.parse(readFileSync(new URL('../../../config/webgpu-cts-evidence.json', import.meta.url)));
-const tree = '201059ca423676b11d721107f3f3dbb48d4c997f';
+// The Git tree of the release revision. A checkout is known by its tree, because a mirror has commits of its own.
+const RELEASE = Object.freeze({ revision: '09fdb847d90d0b5bfe57068ce2eb9283cb77fc7f', tree: '201059ca423676b11d721107f3f3dbb48d4c997f' });
+const { tree } = RELEASE;
+if (ctsRevision !== RELEASE.revision) {
+  throw new Error(`config/webgpu-cts-evidence.json names CTS ${ctsRevision}, but this runner knows the tree of ${RELEASE.revision}`);
+}
+const SUITE_ROOT = 'src/webgpu/';
+const SUITE_SUFFIX = '.spec.ts';
 function git(...args) {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
   if (result.status !== 0) throw new Error(result.stderr);
@@ -33,6 +40,12 @@ function git(...args) {
 }
 if (git('rev-parse', 'HEAD^{tree}') !== tree || git('status', '--porcelain')) {
   throw new Error('Expected the clean Fawn release CTS tree for ' + ctsRevision);
+}
+
+/** A query for every suite file of the checkout. */
+function everySuite() {
+  return git('ls-files', SUITE_ROOT).split('\n').filter(path => path.endsWith(SUITE_SUFFIX))
+    .map(path => `webgpu:${path.slice(SUITE_ROOT.length, -SUITE_SUFFIX.length).replaceAll('/', ',')}:*`).sort();
 }
 
 const provider = fileURLToPath(new URL('cts-provider.js', import.meta.url));
@@ -89,17 +102,14 @@ const args = [
 if (allMode) {
   const { identifySweepHost, runSweep } = await import('./cts-sweep.mjs');
   const identity = identifySweepHost(host, backend, adapterType);
-  const inventory = JSON.parse(readFileSync(new URL('../acceptance/inventory.json', import.meta.url)));
-  if (inventory.upstreamSources['cts-release'].revision !== ctsRevision) {
-    throw new Error('The suite inventory and checkout must have the same release revision');
-  }
+  const queries = everySuite();
   const workers = Number(process.env.DOE_JS_CTS_WORKERS ?? 3);
   const timeout = Number(process.env.DOE_JS_CTS_TIMEOUT_MS ?? 30_000);
   if (![workers, timeout].every(n => Number.isSafeInteger(n) && n > 0) || timeout > 2147483647) {
     throw new RangeError('Expected positive integer CTS worker and timeout settings');
   }
-  const options = { workers: Math.min(workers, inventory.domains['cts-release'].length), timeout };
-  const results = await runSweep(inventory.domains['cts-release'], host, args, cwd, options);
+  const options = { workers: Math.min(workers, queries.length), timeout };
+  const results = await runSweep(queries, host, args, cwd, options);
   const report = { ctsRevision, tree, host, backend, adapterType, identity, ...options, suites: results };
   console.log(JSON.stringify(report));
   process.exitCode = results.every(result => result.status === 'passed') ? 0 : 1;
