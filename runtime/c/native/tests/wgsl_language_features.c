@@ -197,6 +197,13 @@ int main(void)
 {
     state s = {0};
     consumer_init(&s);
+    const WGPUFeatureName subgroups = WGPUFeatureName_Subgroups;
+    const bool has_subgroups = wgpuAdapterHasFeature(s.adapter, subgroups);
+    if (has_subgroups) {
+        consumer_finish(&s);
+        s = (state){0};
+        consumer_init_features(&s, &subgroups, 1);
+    }
     WGPUSupportedWGSLLanguageFeatures reported = WGPU_SUPPORTED_WGSL_LANGUAGE_FEATURES_INIT;
     wgpuInstanceGetWGSLLanguageFeatures(s.instance, &reported);
     assert(reported.featureCount == 0 || reported.features);
@@ -209,8 +216,11 @@ int main(void)
         outcome control = run_source(&s, "", NULL, p->control, &control_diagnostic);
         if (control != ACCEPTED) fprintf(stderr, "%s control: %s\n", p->name, control_diagnostic.text);
         assert(control == ACCEPTED);
-        outcome plain = run_source(&s, p->directives, NULL, p->body, &plain_diagnostic);
-        outcome directive = run_source(&s, p->directives, p->name, p->body, &directive_diagnostic);
+        /* The device decides what `enable` allows; without it only the directive can be checked. */
+        const bool usable = !p->directives[0] || has_subgroups;
+        const char *enables = usable ? p->directives : "", *body = usable ? p->body : p->control;
+        outcome plain = run_source(&s, enables, NULL, body, &plain_diagnostic);
+        outcome directive = run_source(&s, enables, p->name, body, &directive_diagnostic);
         bool listed = false;
         for (size_t j = 0; j < reported.featureCount; ++j) listed |= reported.features[j] == p->feature;
         bool has = wgpuInstanceHasWGSLLanguageFeature(s.instance, p->feature);

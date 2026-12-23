@@ -81,6 +81,8 @@ static bool identity_value(Source *s,NameSpan name,const LocalScope *scope,Value
             return true;
         }
         case IDENTITY_STAGE_INPUT:
+            if (!stage_graphics(&c->functions[c->current_function]))
+                return sema_compute_input_value(s, identity.index, name.offset, emit, out);
             out->runtime = true;
             out->constant.type = c->formals[identity.index].type.resolved.type;
             return sema_emit(s, emit, (IrInstruction){.opcode = IR_STAGE_INPUT, .type = out->constant.type,
@@ -264,6 +266,14 @@ static bool postfix_value(Source *s, const Expression *node, const LocalScope *s
             *reference = false;
             *out = (ExpressionValue){.runtime = true, .constant.type = IR_U32};
             return sema_emit(s, emit, (IrInstruction){.opcode = IR_INPUT, .type = IR_U32, .source_offset = node->source_offset, .operands.scalar = {.binding = p, .literal = mask}}, &out->value);
+        }
+    }
+    if (node->kind == EXPRESSION_MEMBER && node->left == NO_ID && sema_find_local(s, scope, node->value.member.object) == NULL) {
+        bool found;
+        if (!sema_compute_input_member(s, node, emit, out, &found)) return false;
+        if (found) {
+            *reference = false;
+            return source_reference_record(s, slot, SOURCE_NONE, 0u, node->source_offset);
         }
     }
     if (!access_base(s, node, scope, evaluate, emit, ref, &base, &is_ref, slot)) return false;

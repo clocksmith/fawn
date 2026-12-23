@@ -33,7 +33,7 @@ static void test_shared_call_dag(void) {
 static void test_helper_closure(void) {
     Fixture *f = prepare(target_closure_source);
     char *text = emit(f, 0u);
-    has(text, "doe_store3(device uchar* p");
+    has(text, "((device uint*)ctx.r0)[");
     assert(strstr(text, "doe_load3(device const uchar* p") == NULL);
     assert(strstr(text, "doe_store4(device uchar* p") == NULL);
     assert(strstr(text, "doe_fn1(") == NULL);
@@ -42,8 +42,8 @@ static void test_helper_closure(void) {
     text = emit(f, 1u);
     has(text, "doe_load3(device const uchar* p");
     has(text, "doe_load4(device const uchar* p");
-    has(text, "doe_store4(device uchar* p");
-    assert(strstr(text, "doe_store3(device uchar* p") == NULL);
+    has(text, "((device float*)ctx.r2)[");
+    assert(strstr(text, "((device uint*)ctx.r0)[") == NULL);
     assert(strstr(text, "doe_fn0(") == NULL);
     assert(strstr(text, "uchar* r0;") == NULL);
     free(text);
@@ -62,9 +62,9 @@ static void test_residual(void) {
     has(text, "host_name(\"residual\")");
     has(text, "sizes [[buffer(30)]]");
     has(text, "constant uchar* r3 [[buffer(3)]]");
-    has(text, "doe_load4(ctx.r0");
-    has(text, "doe_load4(ctx.r1");
-    has(text, "doe_store4(ctx.r2");
+    has(text, "((device const float*)ctx.r0)[min(");
+    has(text, "((device const float*)ctx.r1)[min(");
+    has(text, "((device float*)ctx.r2)[min(");
     has(text, "thread_position_in_grid");
     free(text);
     release(f);
@@ -79,8 +79,7 @@ static void test_layout(void) {
     has(text, "r0 [[buffer(18)]]");
     has(text, "packed_float3");
     has(text, "value.m1 = doe_load4(p + 12ul)");
-    has(text, "ulong(ctx.sizes[18]) >= 16ul");
-    has(text, ") / 32ul : 0ul)");
+    has(text, "(ctx.sizes[18] - min(ctx.sizes[18], 16u)) / 32u");
     free(text);
     release(f);
 }
@@ -181,7 +180,6 @@ static void test_control_and_host_fixture(const char *output_path) {
     assert(loops == 10u && funnels == 5u);
     has(text, "doe_div(");
     has(text, "as_type<int>((as_type<uint>(");
-    has(text, " >= 0)");
     if (output_path != NULL) {
         FILE *file = fopen(output_path, "wb");
         assert(file != NULL);
@@ -218,41 +216,37 @@ static void test_aggregate_host_fixture(const char *output_path) {
     free(text);
     release(f);
 }
-static void test_unimplemented_subgroups(void) {
-    static const char *const operations[] = {
-        "subgroupAdd", "subgroupMin", "subgroupMax", "subgroupMul", "subgroupAnd",
-        "subgroupOr", "subgroupXor", "subgroupExclusiveAdd", "subgroupInclusiveAdd",
-        "subgroupExclusiveMul", "subgroupInclusiveMul"
+static void test_subgroups(void) {
+    static const struct { const char *wgsl, *metal; } operations[] = {
+        {"subgroupAdd", "simd_sum("}, {"subgroupMin", "simd_min("}, {"subgroupMax", "simd_max("},
+        {"subgroupMul", "simd_product("}, {"subgroupAnd", "simd_and("}, {"subgroupOr", "simd_or("},
+        {"subgroupXor", "simd_xor("}, {"subgroupExclusiveAdd", "simd_prefix_exclusive_sum("},
+        {"subgroupInclusiveAdd", "simd_prefix_inclusive_sum("},
+        {"subgroupExclusiveMul", "simd_prefix_exclusive_product("},
+        {"subgroupInclusiveMul", "simd_prefix_inclusive_product("}
+    }, inputs[] = {
+        {"subgroup_size", "[[threads_per_simdgroup]]"},
+        {"subgroup_invocation_id", "[[thread_index_in_simdgroup]]"},
+        {"num_subgroups", "[[simdgroups_per_threadgroup]]"},
+        {"subgroup_id", "[[simdgroup_index_in_threadgroup]]"}
     };
-    static const char *const inputs[] = {
-        "subgroup_size", "subgroup_invocation_id", "num_subgroups", "subgroup_id"
-    };
-    for (size_t i = 0u; i < 15u; ++i) {
+    enum { OPERATIONS = sizeof(operations) / sizeof(operations[0]), INPUTS = sizeof(inputs) / sizeof(inputs[0]) };
+    for (size_t i = 0u; i < OPERATIONS + INPUTS; ++i) {
+        const bool operation = i < OPERATIONS;
         char source[512];
-        int length;
-        if (i < 11u) {
-            length = snprintf(source, sizeof(source),
+        const int length = operation ?
+            snprintf(source, sizeof(source),
                 "enable subgroups; @compute @workgroup_size(4) fn main(){let value=%s(1u);}",
-                operations[i]);
-        } else {
-            length = snprintf(source, sizeof(source),
+                operations[i].wgsl) :
+            snprintf(source, sizeof(source),
                 "enable subgroups; @group(0) @binding(0) var<storage,read_write> out:array<u32>;"
                 "@compute @workgroup_size(4) fn main(@builtin(%s) value:u32){out[0]=value;}",
-                inputs[i - 11u]);
-        }
+                inputs[i - OPERATIONS].wgsl);
         assert(length > 0 && (size_t)length < sizeof(source));
         Fixture *f = prepare(source);
-        char untouched[64];
-        memset(untouched, 0x5a, sizeof(untouched));
-        DoeMetalResult result;
-        const DoeCompilerStatus status = doe_metal_emit(&f->source, f->module, NO_ID, f->scratch,
-                                                       untouched, sizeof(untouched), &result);
-        if (status != DOE_COMPILER_UNSUPPORTED)
-            fprintf(stderr, "subgroup rejection %zu returned %d: %s\n", i, (int)status, f->diagnostic.message);
-        assert(status == DOE_COMPILER_UNSUPPORTED);
-        assert(result.required_bytes == 0u && result.written_bytes == 0u);
-        for (size_t j = 0u; j < sizeof(untouched); ++j) assert(untouched[j] == 0x5a);
-        has(f->diagnostic.message, "no implemented lowering");
+        char *text = emit(f, NO_ID);
+        has(text, operation ? operations[i].metal : inputs[i - OPERATIONS].metal);
+        free(text);
         release(f);
     }
 }
@@ -268,7 +262,8 @@ static void test_array_length(const char *path) {
     free(text);
     release(f);
 }
-static void test_pointer_rejection(void) {
+/* Function pointers reach the target as references or as the variable itself. */
+static void test_function_pointers(void) {
     static const char *const sources[] = {
         "fn write(p:ptr<function,u32>){*p=7u;}"
         "@compute @workgroup_size(1) fn main(){var value=0u;write(&value);}",
@@ -276,12 +271,10 @@ static void test_pointer_rejection(void) {
     };
     for (size_t i = 0u; i < sizeof(sources) / sizeof(sources[0]); ++i) {
         Fixture *f = prepare(sources[i]);
-        char output[16] = "intact";
-        DoeMetalResult result;
-        assert(doe_metal_emit(&f->source, f->module, 0u, f->scratch,
-            output, sizeof(output), &result) == DOE_COMPILER_UNSUPPORTED);
-        assert(result.written_bytes == 0u && result.required_bytes == 0u);
-        assert(strcmp(output, "intact") == 0);
+        char *text = emit(f, 0u);
+        assert(strstr(text, "0x00000007u") != NULL);
+        assert((strstr(text, "doe_fn0(thread DoeContext& ctx, thread uint* ") != NULL) == (i == 0u));
+        free(text);
         release(f);
     }
 }
@@ -315,14 +308,14 @@ static void test_workgroup_storage_total(void) {
 }
 int main(int argc, char **argv) {
     test_workgroup_storage_total();
-    test_pointer_rejection();
+    test_function_pointers();
     test_array_length(argc > 3 ? argv[3] : NULL);
     uint32_t slot = NO_ID;
     assert(doe_metal_binding_slot(1u, 13u, &slot) && slot == 29u);
     assert(!doe_metal_binding_slot(1u, 14u, &slot));
     assert(!doe_metal_binding_slot(0u, 16u, &slot));
     assert(!doe_metal_binding_slot(UINT32_MAX, UINT32_MAX, &slot));
-    test_unimplemented_subgroups();
+    test_subgroups();
     test_shared_call_dag();
     test_helper_closure();
     test_residual();

@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: MIT
 """Typed floating decomposition controls, distinct from SDK/device qualification."""
 import os
+import re
 from pathlib import Path
 import struct
 import subprocess
 import tempfile
+
+from dxc_check import compile_hlsl
 
 ROOT = Path(__file__).resolve().parents[4]
 CLI = os.environ.get("DOE_COMPILER_CLI", str(ROOT / "runtime/c/compiler/build/doe-compiler-c"))
@@ -20,7 +23,20 @@ def compile_source(directory, name, source, target, extra=()):
     assert result.returncode == 0, result.stderr
     if target == "spirv":
         subprocess.run([VALIDATOR, "--target-env", "vulkan1.1", str(output)], check=True)
+    elif target == "hlsl":
+        compile_hlsl(output)
     return output
+
+
+def check_declarations(text, target):
+    """Each helper's result struct is declared before the helper; scalars need no vector intrinsic."""
+    helpers = {match[1]: match.start() for match in re.finditer(r"doe_decompose(\d+)\(", text)}
+    assert helpers, target
+    for identity in helpers:
+        declared = text.find(f"struct DoeT{identity} {{")
+        assert 0 <= declared < text.find(f"doe_decompose{identity}("), (target, identity)
+    if target == "hlsl":
+        assert "(sign(value)) * frexp(" in text  # HLSL frexp loses the sign
 
 
 def main():
@@ -34,9 +50,12 @@ def main():
 @group(0) @binding(0) var<storage,read_write> a:array<{value_type}>;
 @compute @workgroup_size(1) fn main(){{let x=a[0];let f=frexp(x);var m=modf(x);
 a[1]=f.fract;a[2]={value_type}(f.exp);a[3]=m.fract;a[4]=m.whole;
-a[5]=ldexp(x,{exponent}(1));}}"""
+a[5]=ldexp(x,{exponent}(1));a[6]={value_type}(length(x)+distance(x,a[0]));}}"""
                 for target in ("spirv", "msl", "hlsl"):
-                    compile_source(directory, f"runtime-{leaf}-{width}-{target}", source, target)
+                    output = compile_source(directory, f"runtime-{leaf}-{width}-{target}", source, target)
+                    if target != "spirv":
+                        check_declarations(output.read_text(), target)
+                        assert width != 1 or not re.search(r"\b(length|distance)\(", output.read_text())
         constant = """const f=frexp(11.5);const m=modf(-11.5);
 @group(0) @binding(0) var<storage,read_write> a:array<vec4f>;
 @compute @workgroup_size(1) fn main(){let v=frexp(vec2(1.5,-4.0));

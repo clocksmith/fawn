@@ -74,6 +74,18 @@ class Images(unittest.TestCase):
                     self.assertNotIn(55, capabilities)
                     self.assertNotIn(56, capabilities)
 
+    def test_stored_value_has_the_channel_type_of_the_format(self):
+        values = {'vec4<f32>(1)': {'f32'}, 'vec4<i32>(1)': {'i32'}, 'vec4<u32>(1)': {'u32'},
+                  'vec4(1)': {'f32', 'i32', 'u32'}, 'vec4(1.0)': {'f32'}, 'vec4<bool>(true)': set(),
+                  'vec3<f32>(1)': set(), 'vec3<i32>(1)': set()}
+        channels = {name: scalar for name, (_, scalar) in FORMATS.items()} | {'bgra8unorm': 'f32'}
+        for name, channel in channels.items():
+            for value, accepted in values.items():
+                with self.subTest(format=name, value=value):
+                    source = (texture('t', f'texture_storage_2d<{name},write>') + ENTRY +
+                              f'{{textureStore(t,vec2u(0),{value});}}')
+                    self.compile(source, None if channel in accepted else 'no implicit conversion')
+
     def test_bgra_storage_declares_no_format(self):
         store = 'textureStore(t,vec2i(0),vec4f(1));'
         load = 'let x=textureLoad(t,vec2i(0));'

@@ -132,6 +132,13 @@ static bool name_bit(Uniformity *a,NameSpan name,uint32_t cf,uint32_t *out) {
                 a->compiler->resources[identity.index].access==DOE_COMPILER_READ_WRITE) *out=varying(a);
             return true;
         case IDENTITY_STAGE_INPUT:
+            if (!stage_graphics(&a->compiler->functions[a->compiler->current_function])) {
+                /* The analysis does not separate the members of a structure. */
+                const uint32_t kinds = sema_compute_input_mask(a->source, identity.index);
+                for (uint32_t kind = INPUT_GLOBAL_INVOCATION; kind <= INPUT_SUBGROUP_ID; ++kind)
+                    if ((kinds & 1u << kind) != 0u && !uniform_input(a, (InputKind)kind)) *out = varying(a);
+                return true;
+            }
             if (a->source->stages != NULL) {
                 for (uint32_t i = 0u; i < a->source->stages->interface_count; ++i) {
                     if (!charge(a,1u)) return false;

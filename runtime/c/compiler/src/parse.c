@@ -610,16 +610,8 @@ static bool entry_parameter(Parser *p, EntryInput *parameter) {
     if (!parser_punctuation(p, '@', "@builtin") || !parser_word(p, "builtin") ||
         !parser_punctuation(p, '(', "(")) return false;
     const Token *builtin = parser_peek(p);
-    if (parser_spelled(p, builtin, "global_invocation_id")) parameter->kind = INPUT_GLOBAL_INVOCATION;
-    else if (parser_spelled(p, builtin, "local_invocation_id")) parameter->kind = INPUT_LOCAL_INVOCATION;
-    else if (parser_spelled(p, builtin, "workgroup_id")) parameter->kind = INPUT_WORKGROUP;
-    else if (parser_spelled(p, builtin, "num_workgroups")) parameter->kind = INPUT_NUM_WORKGROUPS;
-    else if (parser_spelled(p, builtin, "local_invocation_index")) parameter->kind = INPUT_LOCAL_INDEX;
-    else if (parser_spelled(p, builtin, "subgroup_size")) parameter->kind = INPUT_SUBGROUP_SIZE;
-    else if (parser_spelled(p, builtin, "subgroup_invocation_id")) parameter->kind = INPUT_SUBGROUP_INVOCATION;
-    else if (parser_spelled(p, builtin, "num_subgroups")) parameter->kind = INPUT_NUM_SUBGROUPS;
-    else if (parser_spelled(p, builtin, "subgroup_id")) parameter->kind = INPUT_SUBGROUP_ID;
-    else return source_error(p->source, DOE_COMPILER_UNSUPPORTED, builtin->offset,
+    if (!parser_compute_builtin(p, &parameter->kind))
+        return source_error(p->source, DOE_COMPILER_UNSUPPORTED, builtin->offset,
                              "unsupported compute input builtin");
     if (input_subgroup(parameter->kind) && (p->tokens->module_flags & MODULE_SUBGROUPS) == 0u)
         return source_error(p->source, DOE_COMPILER_SEMANTIC_ERROR, builtin->offset,
@@ -636,9 +628,25 @@ static bool entry_parameter(Parser *p, EntryInput *parameter) {
     return parser_word(p, "vec3") && parser_punctuation(p, '<', "<u32>") &&
            parser_word(p, "u32") && parser_punctuation(p, '>', ">");
 }
+/* One builtin with its predeclared type spelled out. A structure of builtins or
+ * an alias of the type needs the shared stage parameter and its type graph. */
+static bool plain_compute_input(const Parser *p) {
+    const Token *t = &p->tokens->tokens[p->cursor];
+    const size_t left = p->tokens->token_count - p->cursor;
+    if (left < 8u || t[0].kind != '@' || !parser_spelled(p, &t[1], "builtin")) return false;
+    const Token *type = &t[t[4].kind == ',' ? 8 : 7];
+    return parser_spelled(p, type, "u32") || parser_spelled(p, type, "vec3u") || parser_spelled(p, type, "vec3");
+}
 static bool entry_parameters(Parser *p, Syntax *s) {
+    if (p->source->stages != NULL) p->source->stages->entries[s->entry_count].formal_first = s->formal_count;
     if (!parser_punctuation(p, '(', "(")) return false;
     while (parser_peek(p)->kind != ')') {
+        if (p->source->stages != NULL && !plain_compute_input(p)) {
+            if (!parse_stage_parameter(p, s)) return false;
+            if (parser_peek(p)->kind != ',') break;
+            ++p->cursor;
+            continue;
+        }
         if (s->entry_input_count == s->limits.entry_inputs)
             return source_pool_error(p->source, DOE_COMPILER_POOL_ENTRY_INPUTS,
                 (size_t)s->entry_input_count+1u, parser_peek(p)->offset, "entry input capacity exceeded");
@@ -887,6 +895,7 @@ static bool module_directive(Parser *p, bool enable) {
         }
         else if (!enable && (parser_spelled(p, extension, "texture_and_sampler_let") ||
                  parser_spelled(p, extension, "pointer_composite_access") ||
+                 parser_spelled(p, extension, "readonly_and_readwrite_storage_textures") ||
                  parser_spelled(p, extension, "unrestricted_pointer_parameters"))) {
             /* Shared SSA aliases, reference paths and native target contracts. */
         }
@@ -895,10 +904,8 @@ static bool module_directive(Parser *p, bool enable) {
         }
         else if (!enable && (parser_spelled(p, extension, "subgroup_id") ||
                  parser_spelled(p, extension, "subgroup_uniformity"))) {
-            /* Both describe subgroup values, so they follow the consumer's subgroup
-             * admission. Uniformity analysis covers workgroup and subgroup scopes. */
-            if ((p->tokens->module_flags & MODULE_DISABLE_SUBGROUPS) != 0u)
-                return source_error(p->source,DOE_COMPILER_UNSUPPORTED,extension->offset,"subgroup language features are not enabled by the compiler consumer");
+            /* A language feature is the same on every device. Using a subgroup
+             * value still needs `enable subgroups`, which the device decides. */
         } else return source_error(p->source, DOE_COMPILER_UNSUPPORTED, extension->offset,
                                     "unsupported enable or language extension");
         ++p->cursor;

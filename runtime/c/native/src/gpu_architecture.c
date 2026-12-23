@@ -7,7 +7,8 @@
  * WebGPU unknown value); there are no ID ranges or vendor-wide defaults, since
  * neighbouring IDs belong to different families (0x73F0 is Navi 33, not Navi 23).
  * Family strings are the accurate published family in the lowercase
- * "<family>-<generation>" form WebGPU adapters commonly report. Routing aliases
+ * "<family>-<generation>" form WebGPU adapters commonly report, as a normalized
+ * identifier (WebGPU: [a-z0-9]+(-[a-z0-9]+)*), so RDNA 3.5 is "rdna-3-5". Routing aliases
  * (a consumer treating RDNA 3.5 like RDNA 3) belong to the consumer, not here.
  *
  * Sources (facts only; no other implementation's table or code was consulted):
@@ -93,7 +94,7 @@ static const char *gpu_family_name(gpu_family family)
     switch (family) {
     case GPU_FAMILY_RDNA_2: return "rdna-2";
     case GPU_FAMILY_RDNA_3: return "rdna-3";
-    case GPU_FAMILY_RDNA_3_5: return "rdna-3.5";
+    case GPU_FAMILY_RDNA_3_5: return "rdna-3-5";
     case GPU_FAMILY_RDNA_4: return "rdna-4";
     case GPU_FAMILY_GEN_12LP: return "gen-12lp";
     }

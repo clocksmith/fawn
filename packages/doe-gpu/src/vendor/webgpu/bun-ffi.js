@@ -60,6 +60,7 @@ import {
   pipelineErrorFromError,
   pipelineErrorFromMessage,
 } from "./shared/compiler-errors.js";
+import { compilationInfoInCodeUnits } from "./shared/compilation-positions.js";
 import {
   createFullSurfaceClasses,
   dispatchDeviceEvent,
@@ -4551,7 +4552,7 @@ const fullSurfaceBackend = {
     },
     // The drop-in's compilation messages as JSON, each completed with the
     // GPUCompilationMessage fields it omits (as the Node addon does).
-    shaderModuleGetCompilationInfo(_module, native) {
+    shaderModuleGetCompilationInfo(module, native) {
         const json = String(wgpu.symbols.doeNativeShaderModuleGetCompilationInfo(native) ?? "[]");
         let messages;
         try {
@@ -4559,7 +4560,7 @@ const fullSurfaceBackend = {
         } catch {
             messages = [];
         }
-        return {
+        return compilationInfoInCodeUnits(module._code, {
             messages: (Array.isArray(messages) ? messages : []).map((message) => ({
                 lineNum: 0,
                 linePos: 0,
@@ -4568,7 +4569,7 @@ const fullSurfaceBackend = {
                 type: "error",
                 ...message,
             })),
-        };
+        });
     },
     deviceTakeProviderErrors(device) {
         return device._providerErrorEntries?.splice(0) ?? [];

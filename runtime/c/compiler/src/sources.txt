@@ -20,7 +20,7 @@ src/sema_atomic.c
 src/sema_pointer.c
 src/stage.c
 src/parse_interface.c
-src/sema_stage.c
+src/sema_stage.c src/sema_compute_input.c
 src/spirv_stage.c
 src/sema_finalize.c
 src/image.c

@@ -40,16 +40,19 @@ static bool attribute_valid(Source *source, const LocalScope *scope, InterfaceAt
     if (binding == STAGE_HAS_LOCATION) {
         if (scalar == IR_BOOL)
             return source_error(source, DOE_COMPILER_SEMANTIC_ERROR, attribute->offset, "location type must be numeric");
-        if (!integer_attribute(source, attribute->location_expression, scope, false, &attribute->location_expression)) return false;
+        if (!integer_attribute(source, attribute->location_expression, scope, &attribute->location_expression)) return false;
         if (attribute->location_expression == NO_ID)
             return source_error(source, DOE_COMPILER_UNSUPPORTED, attribute->offset, "location exceeds interface metadata format");
     } else {
-        if ((attribute->builtin == DOE_COMPILER_BUILTIN_SUBGROUP_SIZE || attribute->builtin == DOE_COMPILER_BUILTIN_SUBGROUP_INVOCATION_ID) && (source->compiler->module_flags & MODULE_SUBGROUPS) == 0u)
+        const bool compute = attribute->builtin >= STAGE_COMPUTE_BUILTIN;
+        const InputKind kind = compute ? (InputKind)(attribute->builtin - STAGE_COMPUTE_BUILTIN) : INPUT_GLOBAL_INVOCATION;
+        if ((attribute->builtin == DOE_COMPILER_BUILTIN_SUBGROUP_SIZE || attribute->builtin == DOE_COMPILER_BUILTIN_SUBGROUP_INVOCATION_ID ||
+             (compute && input_subgroup(kind))) && (source->compiler->module_flags & MODULE_SUBGROUPS) == 0u)
             return source_error(source, DOE_COMPILER_SEMANTIC_ERROR, attribute->offset, "subgroup stage inputs require enable subgroups");
         if ((clip && !(source->compiler->module_flags & MODULE_CLIP_DISTANCES)) ||
             (attribute->builtin==DOE_COMPILER_BUILTIN_PRIMITIVE_INDEX && !(source->compiler->module_flags & MODULE_PRIMITIVE_INDEX)))
             return source_error(source,DOE_COMPILER_SEMANTIC_ERROR,attribute->offset,"builtin requires its enable directive");
-        const bool valid = clip ? clip_shape : attribute->builtin == DOE_COMPILER_BUILTIN_POSITION ? scalar == IR_F32 && lanes == 4u :
+        const bool valid = clip ? clip_shape : compute ? scalar == IR_U32 && lanes == (input_scalar(kind) ? 1u : 3u) : attribute->builtin == DOE_COMPILER_BUILTIN_POSITION ? scalar == IR_F32 && lanes == 4u :
             attribute->builtin == DOE_COMPILER_BUILTIN_FRONT_FACING ? scalar == IR_BOOL && lanes == 1u :
             attribute->builtin == DOE_COMPILER_BUILTIN_FRAG_DEPTH ? scalar == IR_F32 && lanes == 1u :
             scalar == IR_U32 && lanes == 1u;
@@ -61,7 +64,7 @@ static bool attribute_valid(Source *source, const LocalScope *scope, InterfaceAt
         if (!(source->compiler->module_flags & MODULE_DUAL_SOURCE_BLENDING) || binding!=STAGE_HAS_LOCATION ||
             attribute->owner!=STAGE_ATTRIBUTE_MEMBER || attribute->location_expression!=0)
             return source_error(source,DOE_COMPILER_SEMANTIC_ERROR,attribute->offset,"blend_src requires enabled dual-source location-zero structure member");
-        if (!integer_attribute(source,attribute->blend_expression,scope,false,&attribute->blend_expression)) return false;
+        if (!integer_attribute(source,attribute->blend_expression,scope, &attribute->blend_expression)) return false;
         if (attribute->blend_expression>1) return source_error(source,DOE_COMPILER_SEMANTIC_ERROR,attribute->offset,"blend_src must be zero or one");
     }
     if ((attribute->flags & STAGE_HAS_INVARIANT) != 0u && attribute->builtin != DOE_COMPILER_BUILTIN_POSITION)
@@ -197,7 +200,10 @@ bool sema_stage_interfaces(Source *source, const LocalScope *scope) {
     if (!dual_source_structures(source)) return false;
     for (uint32_t i = 0u; i < c->entry_count; ++i) {
         const FunctionRecord *function = &c->functions[c->entries[i].function];
-        if (!stage_graphics(function)) continue;
+        if (!stage_graphics(function)) {
+            if (!sema_compute_inputs(source, i)) return false;
+            continue;
+        }
         StageEntry *entry = &stages->entries[i];
         entry->interface_first = stages->interface_count;
         for (uint32_t p = 0u; p < entry->formal_count; ++p) {

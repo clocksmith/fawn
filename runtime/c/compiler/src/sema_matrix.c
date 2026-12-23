@@ -112,6 +112,68 @@ invalid:
     return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, offset, "operator has no matching matrix dimensions or floating-point overload");
 }
 
+static bool converted_column(Source *s, const ExpressionValue *a, uint32_t column, TypeId target,
+    uint32_t offset, bool emit, uint32_t *out) {
+    CompilerWorkspace *c = s->compiler;
+    const TypeId original = c->types[a->constant.type - IR_PRIMITIVE_COUNT].element;
+    ExpressionValue index = {.known = true, .constant = {.type = IR_U32, .bits = column},
+        .value = {.type = IR_U32, .source_offset = offset}};
+    ExpressionValue value;
+    IrValue converted;
+    if (!sema_ensure_value(s, &index, emit)) return false;
+    if (emit && c->access_count == c->limits.accesses)
+        return source_pool_error(s, DOE_COMPILER_POOL_ACCESS_STEPS, (size_t)c->access_count + 1u, offset, "access step capacity exceeded");
+    ValueReference ref = {a->value.id, NO_ID, ROOT_VALUE, original, false, false};
+    if (emit) {
+        ref.path = c->access_count++;
+        c->accesses[ref.path] = (AccessStep){NO_ID, offset, a->constant.type, original, ACCESS_INDEX_U32, index.value.id};
+    }
+    if (!sema_reference_load(s, ref, offset, emit, &value) ||
+        !sema_emit(s, emit, (IrInstruction){.opcode = IR_CONVERT, .type = target, .source_offset = offset,
+            .operands.scalar = {.left = value.value.id, .binding = original}}, &converted)) return false;
+    *out = converted.id;
+    return true;
+}
+/* matCxR<T>(e: matCxR<S>) converts every element. Targets only ever convert
+ * scalars and vectors, so a value known at run time goes column by column. */
+bool sema_matrix_convert(Source *s, ExpressionValue *a, TypeId target, uint32_t offset, bool evaluate, bool emit,
+    ExpressionValue *out) {
+    CompilerWorkspace *c = s->compiler;
+    if (a->constant.type == target || type_abstract(c, a->constant.type)) {
+        if (!sema_materialize(s, a, target)) return false;
+        *out = *a;
+        return true;
+    }
+    const uint32_t columns = c->types[target - IR_PRIMITIVE_COUNT].count;
+    const TypeId column_type = c->types[target - IR_PRIMITIVE_COUNT].element, scalar = type_leaf(c, column_type);
+    const uint32_t rows = type_vector_width(c, column_type);
+    *out = (ExpressionValue){.runtime = a->runtime, .overridable = a->overridable, .known = evaluate && a->known && !a->runtime,
+        .constant.type = target, .value = {.type = target, .source_offset = offset}};
+    uint32_t first = 0u;
+    if (a->runtime) {
+        if (!sema_ensure_value(s, a, emit) || (emit && !sema_reserve_operands(s, columns, offset, &first))) return false;
+        for (uint32_t column = 0u; column < columns; ++column) {
+            uint32_t value = 0u;
+            if (!converted_column(s, a, column, column_type, offset, emit, &value)) return false;
+            if (emit) c->typed_operands[first + column] = value;
+        }
+        return sema_emit(s, emit, (IrInstruction){.opcode = IR_COMPOSITE, .type = target, .source_offset = offset,
+            .operands.composite = {first, columns, 0u, 0u}}, &out->value);
+    }
+    if (!out->known) return true;
+    if (!constant_reserve(s, target, CONSTANT_COMPOSITE, columns, &out->constant, &first)) return false;
+    for (uint32_t column = 0u; column < columns; ++column) {
+        uint32_t lanes;
+        if (!constant_reserve(s, column_type, CONSTANT_COMPOSITE, rows, &c->constant_edges[first + column], &lanes)) return false;
+        for (uint32_t row = 0u; row < rows; ++row) {
+            NumericValue input, value;
+            if (!component(s, a->constant, column, row, &input) || !numeric_convert(s, offset, input, (IrType)scalar, &value)) return false;
+            c->constant_edges[lanes + row] = (ConstantValue){.type = scalar, .bits = value.bits};
+        }
+    }
+    return true;
+}
+
 bool sema_matrix_result(Source *s, NumericBuiltinKind kind, TypeId argument,
     uint32_t offset, TypeId *result) {
     if (!type_matrix(s->compiler, argument))

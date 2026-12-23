@@ -82,8 +82,7 @@ void hlsl_types(HlslEmitter *e) {
                 (t->flags & (TYPE_CONSTRUCTIBLE | TYPE_ATOMIC_CONTENT)) == 0u || (t->flags & TYPE_ABSTRACT) != 0u ||
                 ((t->flags & TYPE_ATOMIC_CONTENT) != 0u && (t->flags & TYPE_FIXED) == 0u)) continue;
             unsigned d;
-            if (t->kind == TYPE_ATOMIC_RESULT) d = 1u; /* Two canonical scalar children. */
-            else if (!target_type_depth(c, &e->closure, i + IR_PRIMITIVE_COUNT, &d, &e->traversal_left, &error)) {
+            if (!target_type_depth(c, &e->closure, i + IR_PRIMITIVE_COUNT, &d, &e->traversal_left, &error)) {
                 hlsl_error(e, error);
                 return;
             }

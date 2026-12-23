@@ -122,14 +122,13 @@ class Pointers(unittest.TestCase):
             self.compile(ENTRY + '{' + body + '}', error)
         self.compile('fn f()->ptr<function,u32>{var x=0u;return &x;}' + ENTRY + '{}', 'result declaration')
         self.compile('struct S{p:ptr<function,u32>}' + ENTRY + '{}', 'struct member')
-        self.compile('fn f(p:ptr<function,u32>){}' + ENTRY + '{var a=array(1u,2u);f(&a[0]);}', 'unrestricted')
         self.compile('fn f(p:ptr<function,u32>){}' + ENTRY + '{var a=1i;f(&a);}', 'implicit conversion')
-        self.compile('fn f(p:ptr<function,u32,read_write>){}' + ENTRY + '{}', 'access mode')
+        self.compile('fn f(p:ptr<function,u32,read_write>){}' + ENTRY + '{}', 'only storage pointers accept')
 
     def test_collective_boundary_and_independent_entries(self):
-        self.compile(ENTRY + '{var x=0u;let p=&x;workgroupBarrier();}', 'dependency analysis')
+        self.compile(ENTRY + '{var x=0u;let p=&x;workgroupBarrier();}')
         self.compile('fn f(p:ptr<function,u32>){*p=1u;}' + ENTRY +
-                     '{var x=0u;f(&x);workgroupBarrier();}', 'dependency analysis')
+                     '{var a=array(1u,2u);f(&a[0]);workgroupBarrier();}')
         self.compile('fn f(p:ptr<function,u32>){*p=1u;}' + ENTRY + '{var x=0u;f(&x);}' +
                      '@compute @workgroup_size(1) fn sibling(){workgroupBarrier();}')
 

@@ -399,13 +399,17 @@ static void test_subgroup_inputs(void) {
     has(text, "uint input5;");
     assert(strstr(text, "ctx.input5[") == NULL);
     free(text);
-    f->module->entry_inputs[0].kind = INPUT_NUM_SUBGROUPS;
-    DoeHlslResult result;
-    char output[8] = "intact";
-    assert(doe_hlsl_emit(&f->source, f->module, 0u, f->scratch, output, sizeof(output), &result) == DOE_COMPILER_UNSUPPORTED);
-    assert(strcmp(output, "intact") == 0);
-    f->module->entry_inputs[0].kind = INPUT_SUBGROUP_ID;
-    assert(doe_hlsl_emit(&f->source, f->module, 0u, f->scratch, output, sizeof(output), &result) == DOE_COMPILER_UNSUPPORTED);
+    release(f);
+    /* HLSL has no intrinsic for these two: the lanes count their waves. */
+    f = prepare("enable subgroups;"
+        "@group(0) @binding(0) var<storage,read_write> output:array<u32>;"
+        "@compute @workgroup_size(32) fn wave_ids(@builtin(num_subgroups) count:u32,"
+        "@builtin(subgroup_id) id:u32){output[id]=count;}");
+    text = emit(f, 0u);
+    has(text, "if (WaveIsFirstLane()) InterlockedAdd(doe_wave_count, 1u, doe_wave_id);");
+    has(text, "ctx.input8 = WaveReadLaneFirst(doe_wave_id);");
+    has(text, "ctx.input7 = ");
+    free(text);
     release(f);
 }
 static void test_subgroups(void) {
@@ -466,7 +470,8 @@ static void test_array_length(const char *path) {
     free(text);
     release(f);
 }
-static void test_pointer_rejection(void) {
+/* Function pointers reach the target as references or as the variable itself. */
+static void test_function_pointers(void) {
     static const char *const sources[] = {
         "fn write(p:ptr<function,u32>){*p=7u;}"
         "@compute @workgroup_size(1) fn main(){var value=0u;write(&value);}",
@@ -474,12 +479,10 @@ static void test_pointer_rejection(void) {
     };
     for (size_t i = 0u; i < sizeof(sources) / sizeof(sources[0]); ++i) {
         Fixture *f = prepare(sources[i]);
-        char output[16] = "intact";
-        DoeHlslResult result;
-        assert(doe_hlsl_emit(&f->source, f->module, 0u, f->scratch,
-            output, sizeof(output), &result) == DOE_COMPILER_UNSUPPORTED);
-        assert(result.written_bytes == 0u && result.required_bytes == 0u);
-        assert(strcmp(output, "intact") == 0);
+        char *text = emit(f, 0u);
+        assert(strstr(text, "0x00000007u") != NULL);
+        assert((strstr(text, "doe_fn0(inout DoeContext ctx, inout uint ") != NULL) == (i == 0u));
+        free(text);
         release(f);
     }
 }
@@ -488,7 +491,7 @@ int main(int argc, char **argv) {
     test_readonly_images(argc > 10 ? argv[10] : NULL);
     test_atomics(argc > 9 ? argv[9] : NULL);
     test_component_math(argc > 8 ? argv[8] : NULL);
-    test_pointer_rejection();
+    test_function_pointers();
     test_matrices(argc > 7 ? argv[7] : NULL);
     test_array_length(argc > 6 ? argv[6] : NULL);
     test_graphics(argc > 5 ? argv[5] : NULL);

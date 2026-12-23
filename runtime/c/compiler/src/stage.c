@@ -67,7 +67,7 @@ InterfaceAttribute *stage_attribute(Source *source, uint32_t owner, uint32_t ind
 uint32_t stage_parameter(const Source *source, NameSpan name) {
     const CompilerWorkspace *c = source->compiler;
     if (source->stages == NULL || c->current_function >= c->function_count ||
-        !stage_graphics(&c->functions[c->current_function])) return NO_ID;
+        (c->functions[c->current_function].flags & FUNCTION_ENTRY) == 0u) return NO_ID;
     const StageEntry *entry = &source->stages->entries[c->functions[c->current_function].entry_index];
     for (uint32_t i = 0u; i < entry->formal_count; ++i) {
         const uint32_t index = entry->formal_first + i;

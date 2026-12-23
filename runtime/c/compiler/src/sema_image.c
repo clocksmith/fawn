@@ -196,7 +196,8 @@ bool sema_image_argument(Source *s, const TypeRecord *texture, ImageOperation op
     TypeId scalar = data ? texture->element :
         ((level && (compare || !depth)) || (is_coordinate && sampling) || gradient) ? IR_F32 : IR_I32;
     const TypeId original = type_leaf(s->compiler, value->constant.type);
-    if (!offset && scalar == IR_I32 && original == IR_U32) scalar = IR_U32;
+    /* Coordinates, layers and levels are i32 or u32; a stored value has the format's channel type. */
+    if (!offset && !data && scalar == IR_I32 && original == IR_U32) scalar = IR_U32;
     TypeId expected = scalar;
     if (width != 1u && !type_intern(s, TYPE_VECTOR, scalar, width, &expected)) return false;
     if (!sema_materialize(s, value, expected)) return false;

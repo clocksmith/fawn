@@ -16,6 +16,9 @@
  * any output, so Windows clients run unbuffered instead. */
 static inline void consumer_line_output(void)
 {
+    static bool done;
+    if (done) return; /* Only the first call may come before any output. */
+    done = true;
 #if defined(_WIN32)
     setvbuf(stdout, NULL, _IONBF, 0);
 #else
@@ -58,6 +61,7 @@ static inline void error_reply(WGPUDevice const *device, WGPUErrorType type, WGP
 static inline void consumer_init_device(state *s, const WGPUFeatureName *features, size_t count,
     const WGPULimits *limits)
 {
+    consumer_line_output(); /* An abort must not lose the lines before it. */
     s->instance = wgpuCreateInstance(NULL);
     WGPURequestAdapterOptions options = WGPU_REQUEST_ADAPTER_OPTIONS_INIT;
     adapter_class_options(&options);

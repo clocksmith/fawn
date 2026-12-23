@@ -151,7 +151,7 @@ static void color_resolve(void) {
     doe_mtl_render_pass_desc pass = color_pass(source, target);
     doe_mtl_commands *commands = commands_new(context);
     assert(doe_mtl_commands_render(commands, &pass, NULL, 0, NULL) == DOE_MTL_OK);
-    assert(mock.render_pass.samples == 4 && mock.render_pass.colors[0].resolve == target->native);
+    assert(mock.render_pass.samples == 4 && mock.render_pass.colors[0].resolve == target->texture->native);
     assert(!doe_mtl_texture_aspect_initialized(commands, source, DOE_MTL_ASPECT_COLOR));
     assert(doe_mtl_texture_aspect_initialized(commands, target, DOE_MTL_ASPECT_COLOR));
     assert(target->texture->initialized[0] == 0);
@@ -187,7 +187,7 @@ static void combined_resolve_lifetime(void) {
     context->caps.separate_depth_stencil = false;
     assert(doe_mtl_commands_render(commands, &pass, NULL, 0, NULL) == DOE_MTL_OK);
     assert(mock.render_pass.depth.texture == mock.render_pass.stencil.texture);
-    assert(mock.render_pass.depth.resolve == target->native && mock.render_pass.stencil.resolve == target->native);
+    assert(mock.render_pass.depth.resolve == target->texture->native && mock.render_pass.stencil.resolve == target->texture->native);
     assert(mock.render_pass.depth.resolve_filter == 1 && mock.render_pass.stencil.resolve_filter == 1);
     assert(doe_mtl_texture_aspect_initialized(commands, source, DOE_MTL_ASPECT_STENCIL));
     assert(!doe_mtl_texture_aspect_initialized(commands, source, DOE_MTL_ASPECT_DEPTH));

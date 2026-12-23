@@ -134,12 +134,13 @@ bool type_intern(Source *s, uint32_t kind, TypeId element, uint32_t count, TypeI
         const bool host = (flags & TYPE_HOST) != 0u;
         const bool atomic = (flags & TYPE_ATOMIC_CONTENT) != 0u;
         const bool valid = count == POINTER_FUNCTION || count == POINTER_PRIVATE ? type_constructible(c, element) :
-            count == POINTER_WORKGROUP ? (flags & TYPE_FIXED) != 0u && (type_constructible(c, element) || atomic) :
+            count == POINTER_WORKGROUP ? (flags & TYPE_DEFERRED) != 0u || ((flags & TYPE_FIXED) != 0u && (type_constructible(c, element) || atomic)) :
             count == POINTER_STORAGE_WRITE ? host :
             count == POINTER_STORAGE_READ ? host && !atomic :
             (count == POINTER_UNIFORM || count == POINTER_IMMEDIATE) ? host && type_constructible(c, element) : false;
         if (!valid || type_abstract(c, element))
             return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, s->length, "pointer store type is invalid for its address space and access");
+        t.flags |= flags & TYPE_DEFERRED;
         t.state.layout.alignment = 1u;
     }
     else if (kind == TYPE_ATOMIC || kind == TYPE_ATOMIC_RESULT) {

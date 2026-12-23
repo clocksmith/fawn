@@ -6,7 +6,8 @@
 // checkout; run this from that checkout. The caller chooses the library (DOE_WEBGPU_LIB) and the
 // Vulkan driver (VK_ICD_FILENAMES).
 // A failure named in outdated.json is the suite's own: it stays in `fail`, and `outdated` counts it.
-import { spawn } from 'node:child_process';
+// outdated.json was judged against one revision of the suite, so no other revision runs.
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +32,12 @@ const caseTimeout = Number(values['case-timeout']);
 const sliceSize = Number(values.slice);
 const output = resolve(outputFolder);
 mkdirSync(output, { recursive: true });
+
+const suiteIsWrong = JSON.parse(readFileSync(new URL('outdated.json', import.meta.url), 'utf8'));
+const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+if (revision !== suiteIsWrong.suiteRevision) {
+  throw new Error(`This checkout of the suite is at ${revision}; outdated.json was judged against ${suiteIsWrong.suiteRevision}`);
+}
 
 const RESTART_LIMIT = 200;
 const STARTUP_TIMEOUT = 120_000;
@@ -93,8 +100,9 @@ const jobs = [];
 await pool(queries, workers, async query => {
   const path = join(output, fileName(query) + '.list');
   if (!existsSync(path)) await runWorker([...base, path, query, '0', '1', '0', 'list'], path);
-  const cases = readLines(path)[0]?.cases ?? 0;
-  const slices = Math.max(1, Math.ceil(cases / sliceSize));
+  // A file that could not be listed still gets one slice, which reports the error.
+  const cases = readLines(path)[0]?.cases ?? 1;
+  const slices = Math.ceil(cases / sliceSize);
   for (let slice = 0; slice < slices; slice++) jobs.push({ query, slice, slices });
 });
 jobs.sort((a, b) => a.query < b.query ? -1 : a.query > b.query ? 1 : a.slice - b.slice);
@@ -126,18 +134,41 @@ await pool(jobs, workers, async ({ query, slice, slices }) => {
 
 const statuses = ['pass', 'warn', 'skip', 'fail', 'crash', 'timeout'];
 const total = Object.fromEntries(statuses.map(status => [status, 0]));
-const suiteErrors = new Set(JSON.parse(readFileSync(new URL('outdated.json', import.meta.url), 'utf8')).groups.flatMap(group => group.cases));
+
+// The conditions of outdated.json that decide whether a failure is still the suite's own.
+const BYTES_PER_WORD = 4;
+const conditions = {
+  'storage-binding-below-largest-dispatch': ({ limits }) => limits.maxStorageBufferBindingSize <
+    BYTES_PER_WORD * limits.maxComputeWorkgroupsPerDimension *
+    Math.max(limits.maxComputeWorkgroupSizeX, limits.maxComputeWorkgroupSizeY, limits.maxComputeWorkgroupSizeZ),
+  // An earlier case left the process changed, so the runtime is only cleared by a pass in a fresh one.
+  'passes-alone': async line => {
+    const path = join(output, 'alone.jsonl');
+    writeFileSync(path, '');
+    await runWorker([...base, path, line.case, '0', '1', '0'], path);
+    return readLines(path).some(result => result.case === line.case && result.status === 'pass');
+  },
+};
+const suiteErrors = new Map(suiteIsWrong.groups.flatMap(group => group.cases.map(name => [name, conditions[group.when]])));
+async function isSuiteError(line) {
+  if (line.status !== 'fail' || !suiteErrors.has(line.case)) return false;
+  return await suiteErrors.get(line.case)?.(line) ?? true;
+}
+for (const { when } of suiteIsWrong.groups) {
+  if (when !== undefined && !conditions[when]) throw new Error(`outdated.json has an unknown condition: ${when}`);
+}
 let outdated = 0;
-const files = queries.map(query => {
+const files = [];
+for (const query of queries) {
   const counts = Object.fromEntries(statuses.map(status => [status, 0]));
   for (const name of readdirSync(output)) {
     if (!name.startsWith(fileName(query) + '.') || !name.endsWith('.jsonl')) continue;
     for (const line of readLines(join(output, name))) {
       if (line.status) { counts[line.status] += 1; total[line.status] += 1; }
-      if (line.status === 'fail' && suiteErrors.has(line.case)) outdated += 1;
+      if (await isSuiteError(line)) outdated += 1;
     }
   }
-  return { query, ...counts };
-});
+  files.push({ query, ...counts });
+}
 writeFileSync(join(output, 'summary.json'), JSON.stringify({ total, outdated, files }, null, 1) + '\n');
 console.log(JSON.stringify({ ...total, outdated }));

@@ -1177,12 +1177,12 @@ when unknown, `mesa` for lavapipe), the architecture family, and the driver's
 device name as both `device` and `description`; `vendorID` and `deviceID` stay the
 PCI IDs. Metal names its highest supported family. Vulkan and D3D12 hardware
 adapters name the family that `src/gpu_architecture.c` lists for their exact PCI
-vendor/device ID (`rdna-2`, `rdna-3`, `rdna-3.5`, `rdna-4`, `gen-12lp`), built from
+vendor/device ID (`rdna-2`, `rdna-3`, `rdna-3-5`, `rdna-4`, `gen-12lp`), built from
 the public PCI ID database, libdrm `amdgpu.ids` and vendor product pages cited
 there. An unlisted ID or a software adapter reports an empty architecture (WebGPU's
 unknown); the table has no ranges or vendor defaults, so it never names a broader
 or guessed family. Names are the accurate published family (Strix Halo 0x1586 is
-`rdna-3.5`); mapping a family to a consumer's routing profile is the consumer's
+`rdna-3-5`); mapping a family to a consumer's routing profile is the consumer's
 job. The strings share one
 allocation that `wgpuAdapterInfoFreeMembers` releases (`tests/adapter_info.c`).
 No C backend offers the `subgroups` feature, so `subgroupMinSize` and

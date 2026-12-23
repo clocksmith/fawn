@@ -312,6 +312,17 @@ static void builtin_expression(MetalEmitter *e, const IrInstruction *ir) {
     }
     const TypeId operand_type = metal_value_type(e, ir->operands.scalar.left);
     const TypeId leaf = type_leaf(e->module, operand_type);
+    /* MSL has these two for vectors only; of a scalar they are magnitudes. */
+    if ((builtin->kind == BUILTIN_LENGTH || builtin->kind == BUILTIN_DISTANCE) && operand_type < IR_PRIMITIVE_COUNT) {
+        metal_text(e, "fabs(");
+        metal_value(e, ir->operands.scalar.left);
+        if (builtin->kind == BUILTIN_DISTANCE) {
+            metal_text(e, " - ");
+            metal_value(e, ir->operands.scalar.right);
+        }
+        metal_text(e, ")");
+        return;
+    }
     if (builtin->kind == BUILTIN_DOT && (leaf != IR_F32 && leaf != IR_F16)) {
         const uint32_t width = type_vector_width(e->module, operand_type);
         if (leaf == IR_I32) metal_text(e, "as_type<int>(");

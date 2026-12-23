@@ -389,6 +389,37 @@ static void read_only_depth_sampling(void)
     assert(doe_dx_context_destroy(context)==DOE_DX_OK);
     mock_reset();
 }
+/* A new texture is cleared by a submission of its own. Rendering to one of its
+ * mips or layers while that still runs waits for it; it is not an error. */
+static void pending_attachment_views(void)
+{
+    static const struct { doe_dx_format format; uint32_t usage; } cases[]={
+        {DOE_DX_RGBA8_UNORM,DOE_DX_TEXTURE_RENDER_ATTACHMENT},{DOE_DX_D32_FLOAT_S8_UINT,DOE_DX_TEXTURE_DEPTH_ATTACHMENT}};
+    doe_dx_context *context=NULL;
+    assert(doe_dx_context_create(NULL,&context,NULL)==DOE_DX_OK);
+    for (size_t i=0;i<sizeof(cases)/sizeof(*cases);++i) {
+        const doe_dx_texture_shape shape={.image={8,8,cases[i].format,cases[i].usage},
+            .dimension=2,.depth_or_layers=2,.mip_levels=2,.samples=1};
+        const doe_dx_texture_view_desc view={.format=cases[i].format,.dimension=3,.base_mip=1,.mip_count=1,.base_layer=1,.layer_count=1};
+        doe_dx_texture *texture=NULL;
+        doe_dx_commands *clear=NULL,*commands=NULL;
+        assert(doe_dx_texture_create_shape(context,&shape,&texture,NULL)==DOE_DX_OK);
+        assert(doe_dx_commands_create(context,&clear,NULL)==DOE_DX_OK);
+        assert(doe_dx_commands_initialize_texture(clear,texture,NULL)==DOE_DX_OK);
+        assert(doe_dx_commands_submit(clear,NULL)==DOE_DX_OK);
+        assert(doe_dx_commands_create(context,&commands,NULL)==DOE_DX_OK);
+        const doe_dx_render_color color={.texture=texture,.clear=true,.view=view};
+        const doe_dx_render_pass pass=i ? (doe_dx_render_pass){.colors_explicit=true,.depth=texture,.depth_view=view,.clear_depth=true} :
+            (doe_dx_render_pass){.colors_explicit=true,.colors=&color,.color_count=1};
+        assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_BUSY && doe_dx_commands_conflict(commands)==clear);
+        mock.completed=i+1;
+        assert(doe_dx_context_poll(context,0,NULL)==DOE_DX_OK);
+        assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_OK);
+        doe_dx_commands_release(clear); doe_dx_commands_release(commands); doe_dx_texture_release(texture);
+    }
+    assert(doe_dx_context_destroy(context)==DOE_DX_OK);
+    mock_reset();
+}
 static void selected_attachment_views(void)
 {
     doe_dx_context *context=NULL;
@@ -580,6 +611,7 @@ int main(void)
     depth_only_pass();
     multisample_pass();
     multiple_targets_stencil();
+    pending_attachment_views();
     selected_attachment_views();
     same_texture_views();
     read_only_depth_sampling();

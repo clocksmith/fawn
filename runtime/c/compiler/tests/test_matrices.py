@@ -55,6 +55,24 @@ class Matrices(unittest.TestCase):
             code = self.compile(ENTRY + f'{{let m=mat{size}x{size}f();let d=determinant(m);}}')
             self.assertTrue(any(op == 12 and args[3] == 33 for op, args in code))
 
+    def test_conversion_between_half_and_full_precision(self):
+        """WGSL matCxR: "mat2x2<T>(e: mat2x2<S>)" converts every element."""
+        for columns in range(2, 5):
+            for rows in range(2, 5):
+                for source, target in [('f32', 'f16'), ('f16', 'f32')]:
+                    with self.subTest(columns=columns, rows=rows, source=source):
+                        shape = f'mat{columns}x{rows}'
+                        code = self.compile(f'''enable f16;
+                            @group(0) @binding(0) var<storage> a:{shape}<{source}>;
+                            @group(0) @binding(1) var<storage,read_write> o:{shape}<{target}>;
+                            {ENTRY}{{o={shape}<{target}>(a);}}''')
+                        self.assertEqual(sum(op == 115 for op, _ in code), columns * rows)  # OpFConvert
+        self.compile('''enable f16; const full=mat2x3f(1,2,3,4,5,6); const half=mat2x3h(full);
+            const_assert half[1][2]==6h; const_assert mat2x3f(half)[0][1]==2f;
+            const_assert mat2x2h(mat2x2(1,2,3,4.5))[1].y==4.5h;''' + ENTRY + '{let h=half*2h;}')
+        self.compile('enable f16; const m=mat2x2h(mat2x2f(70000,2,3,4));' + ENTRY + '{}', 'f16 finite range')
+        self.compile('enable f16;' + ENTRY + '{let m=mat2x3f();let h=mat3x2h(m);}', 'identical dimensions')
+
     def test_constant_values_column_order_and_rectangular_product(self):
         expressions = [('M[1][0]', 3.0), ('transpose(M)[0][1]', 3.0),
                        ('determinant(M)', -2.0), ('(M*M)[0][0]', 7.0),

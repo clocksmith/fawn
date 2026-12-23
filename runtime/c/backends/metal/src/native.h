@@ -50,12 +50,14 @@ typedef struct doe_mtl_native_texture_copy {
 
 typedef struct doe_mtl_native_render_attachment {
     void *texture;
+    uint32_t mip, layer; /* Within `texture`; zero when it is a view of one subresource. */
     doe_mtl_load_action load;
     doe_mtl_store_action store;
     doe_mtl_clear_color color;
     double depth;
     uint32_t stencil;
     void *resolve;
+    uint32_t resolve_mip, resolve_layer;
     uint32_t resolve_filter;
     uint32_t depth_plane;
 } doe_mtl_native_render_attachment;

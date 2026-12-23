@@ -1,6 +1,6 @@
 {
- "note": "Cases of the pinned suite that contradict the current WebGPU or WGSL text, or that fail inside the suite. The runtime follows the spec, so these stay failures: do not change it to pass them. Remove a group when the pinned suite is updated.",
- "suiteRevision": "c354d28170af04797c053d223ff53dbdb9e17b8d",
+ "note": "Cases of the pinned suite where the suite is wrong: it contradicts the current WebGPU or WGSL text, or it fails by itself. The runtime follows the spec, so these stay failures and are never counted as passes: do not change the runtime to pass them. A group with a `condition` applies only where that holds; run.mjs checks the ones that have a `when`. Remove a group when the pinned suite is updated.",
+ "suiteRevision": "09fdb847d90d0b5bfe57068ce2eb9283cb77fc7f",
  "groups": [
   {
    "reason": "The suite expects a RangeError. The spec throws an OperationError when the data range or its size in bytes is invalid.",
@@ -163,6 +163,45 @@
     "webgpu:api,validation,encoding,encoder_open_state:compute_pass_commands:command=\"setImmediates\"",
     "webgpu:api,validation,encoding,encoder_open_state:render_bundle_commands:command=\"setImmediates\"",
     "webgpu:api,validation,encoding,encoder_open_state:render_pass_commands:command=\"setImmediates\""
+   ]
+  },
+  {
+   "reason": "The suite expects an error when a device asks for texture-compression-bc-sliced-3d without texture-compression-bc. Enabling the first also enables the second, so the texture is valid.",
+   "spec": "https://gpuweb.github.io/gpuweb/#feature-dependencies",
+   "condition": "Adapters that support texture-compression-bc-sliced-3d.",
+   "cases": [
+    "webgpu:api,validation,capability_checks,features,texture_formats:texture_compression_bc_sliced_3d:format=\"bc1-rgba-unorm-srgb\";supportsBC=false;supportsBCSliced3D=true",
+    "webgpu:api,validation,capability_checks,features,texture_formats:texture_compression_bc_sliced_3d:format=\"bc1-rgba-unorm\";supportsBC=false;supportsBCSliced3D=true",
+    "webgpu:api,validation,capability_checks,features,texture_formats:texture_compression_bc_sliced_3d:format=\"bc2-rgba-unorm-srgb\";supportsBC=false;supportsBCSliced3D=true",
+    "webgpu:api,validation,capability_checks,features,texture_formats:texture_compression_bc_sliced_3d:format=\"bc2-rgba-unorm\";supportsBC=false;supportsBCSliced3D=true",
+    "webgpu:api,validation,capability_checks,features,texture_formats:texture_compression_bc_sliced_3d:format=\"bc3-rgba-unorm-srgb\";supportsBC=false;supportsBCSliced3D=true",
+    "webgpu:api,validation,capability_checks,features,texture_formats:texture_compression_bc_sliced_3d:format=\"bc3-rgba-unorm\";supportsBC=false;supportsBCSliced3D=true",
+    "webgpu:api,validation,capability_checks,features,texture_formats:texture_compression_bc_sliced_3d:format=\"bc4-r-snorm\";supportsBC=false;supportsBCSliced3D=true",
+    "webgpu:api,validation,capability_checks,features,texture_formats:texture_compression_bc_sliced_3d:format=\"bc4-r-unorm\";supportsBC=false;supportsBCSliced3D=true",
+    "webgpu:api,validation,capability_checks,features,texture_formats:texture_compression_bc_sliced_3d:format=\"bc5-rg-snorm\";supportsBC=false;supportsBCSliced3D=true",
+    "webgpu:api,validation,capability_checks,features,texture_formats:texture_compression_bc_sliced_3d:format=\"bc5-rg-unorm\";supportsBC=false;supportsBCSliced3D=true",
+    "webgpu:api,validation,capability_checks,features,texture_formats:texture_compression_bc_sliced_3d:format=\"bc6h-rgb-float\";supportsBC=false;supportsBCSliced3D=true",
+    "webgpu:api,validation,capability_checks,features,texture_formats:texture_compression_bc_sliced_3d:format=\"bc6h-rgb-ufloat\";supportsBC=false;supportsBCSliced3D=true",
+    "webgpu:api,validation,capability_checks,features,texture_formats:texture_compression_bc_sliced_3d:format=\"bc7-rgba-unorm-srgb\";supportsBC=false;supportsBCSliced3D=true",
+    "webgpu:api,validation,capability_checks,features,texture_formats:texture_compression_bc_sliced_3d:format=\"bc7-rgba-unorm\";supportsBC=false;supportsBCSliced3D=true"
+   ]
+  },
+  {
+   "reason": "The suite binds 4 * maxComputeWorkgroupsPerDimension * maxComputeWorkgroupSize bytes (src/webgpu/api/operation/compute/basic.spec.ts, bufferByteSize) without checking the binding limit, so the bind group is invalid.",
+   "spec": "https://gpuweb.github.io/gpuweb/#dom-supported-limits-maxstoragebufferbindingsize",
+   "condition": "Only when maxStorageBufferBindingSize is smaller than those bytes, as on software Vulkan (128 MiB against 268 MB).",
+   "when": "storage-binding-below-largest-dispatch",
+   "cases": [
+    "webgpu:api,operation,compute,basic:large_dispatch:dispatchSize=\"maximum\""
+   ]
+  },
+  {
+   "reason": "method_replacement restores inherited methods by assigning them to GPUDevice.prototype (src/webgpu/idl/javascript.spec.ts, ctorPrototype[method] = origFunc). That own copy hides the later patch of EventTarget.prototype.",
+   "spec": "https://gpuweb.github.io/gpuweb/#gpudevice",
+   "condition": "Only when method_replacement ran earlier in the same process. Run alone, the case must pass.",
+   "when": "passes-alone",
+   "cases": [
+    "webgpu:idl,javascript:device,EventTarget:test=\"patchingEventTargetAffectsDevice\""
    ]
   }
  ]

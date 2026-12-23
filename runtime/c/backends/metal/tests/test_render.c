@@ -125,7 +125,7 @@ static void clear_load_store(void) {
     doe_mtl_commands *commands = commands_new(context);
     assert(doe_mtl_commands_render(commands, &pass, NULL, 0, NULL) == DOE_MTL_OK);
     assert(mock.render_draw_count == 0 && mock.render_pass.width == 16 && !view->texture->initialized[0]);
-    assert(mock.render_pass.colors[0].texture == view->native && mock.render_pass.colors[0].color.blue == 0.75);
+    assert(mock.render_pass.colors[0].texture == view->texture->native && mock.render_pass.colors[0].color.blue == 0.75);
     assert(doe_mtl_commands_release(commands) == DOE_MTL_OK && !view->texture->initialized[0]);
     commands = commands_new(context); pass.colors[0].load = DOE_MTL_LOAD;
     assert(doe_mtl_commands_render(commands, &pass, NULL, 0, NULL) == DOE_MTL_UNINITIALIZED);
@@ -142,6 +142,37 @@ static void clear_load_store(void) {
     assert(doe_mtl_commands_render(commands, &pass, NULL, 0, NULL) == DOE_MTL_OK);
     complete(&mock, commands); assert(!view->texture->initialized[0]);
     doe_mtl_texture_view_release(view); doe_mtl_context_release(context); mock_assert_closed(&mock);
+}
+/* An attachment is the texture itself plus a mip and a layer; only a view that
+ * reinterprets the format is attached as a view. */
+static void attachment_subresource(void) {
+    mock_native mock;
+    doe_mtl_context *context = context_new(&mock);
+    const doe_mtl_texture_desc desc = {.type = DOE_MTL_TEXTURE_2D_ARRAY, .format = DOE_MTL_RGBA8_UNORM,
+        .width = 16, .height = 16, .depth_or_layers = 4, .mip_levels = 3, .sample_count = 1,
+        .usage = DOE_MTL_TEXTURE_RENDER_TARGET | DOE_MTL_TEXTURE_COPY_SRC, .allow_format_views = true};
+    doe_mtl_texture *texture = NULL;
+    assert(doe_mtl_texture_create(context, &desc, &texture, NULL) == DOE_MTL_OK);
+    const doe_mtl_format formats[] = {DOE_MTL_RGBA8_UNORM, DOE_MTL_RGBA8_SRGB};
+    for (unsigned i = 0; i < 2; ++i) {
+        const doe_mtl_texture_view_desc span = {.type = DOE_MTL_TEXTURE_2D, .format = formats[i], .base_mip = 2,
+            .mip_count = 1, .base_layer = 3, .layer_count = 1, .red = DOE_MTL_SWIZZLE_RED,
+            .green = DOE_MTL_SWIZZLE_GREEN, .blue = DOE_MTL_SWIZZLE_BLUE, .alpha = DOE_MTL_SWIZZLE_ALPHA};
+        doe_mtl_texture_view *view = NULL;
+        assert(doe_mtl_texture_view_create(texture, &span, &view, NULL) == DOE_MTL_OK);
+        doe_mtl_render_pass_desc pass = pass_new(view);
+        doe_mtl_commands *commands = commands_new(context);
+        assert(doe_mtl_commands_render(commands, &pass, NULL, 0, NULL) == DOE_MTL_OK);
+        const doe_mtl_native_render_attachment *color = &mock.render_pass.colors[0];
+        const bool reinterpreted = i == 1;
+        assert(color->texture == (reinterpreted ? view->native : texture->native));
+        assert(color->mip == (reinterpreted ? 0u : 2u) && color->layer == (reinterpreted ? 0u : 3u));
+        assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
+        doe_mtl_texture_view_release(view);
+    }
+    doe_mtl_texture_release(texture);
+    doe_mtl_context_release(context);
+    mock_assert_closed(&mock);
 }
 static void mixed_draw_lifetime(void) {
     mock_native mock;
@@ -505,9 +536,9 @@ int main(void) {
     viewport_device_bounds();
     dual_source();
     coverage_and_empty_raster();
-    constructors(); clear_load_store(); mixed_draw_lifetime(); depth_stencil();
+    constructors(); clear_load_store(); attachment_subresource(); mixed_draw_lifetime(); depth_stencil();
     preflight_atomicity(); fetch_bounds_and_faults();
     aliases_devices_and_leases(); same_texture_sampling(); volume_slices(); index_and_attachment_ranges();
-    puts("Metal render ownership controls: 11 groups passed; no shader/raster/GPU execution");
+    puts("Metal render ownership controls: 12 groups passed; no shader/raster/GPU execution");
     return 0;
 }

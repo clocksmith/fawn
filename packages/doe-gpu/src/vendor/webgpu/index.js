@@ -62,6 +62,7 @@ import {
   enrichNativeCompilerError,
   pipelineErrorFromError,
 } from './shared/compiler-errors.js';
+import { compilationInfoInCodeUnits } from './shared/compilation-positions.js';
 import {
   createFullSurfaceClasses,
   setUncapturedErrorAttribute,
@@ -2372,8 +2373,9 @@ const fullSurfaceBackend = {
   shaderModuleDestroy(native) {
     addon.shaderModuleRelease(native);
   },
-  shaderModuleGetCompilationInfo(_shaderModule, native) {
-    return addon.shaderModuleGetCompilationInfo(native);
+  async shaderModuleGetCompilationInfo(shaderModule, native) {
+    const info = await addon.shaderModuleGetCompilationInfo(native);
+    return compilationInfoInCodeUnits(shaderModule._code, info);
   },
   computePipelineGetBindGroupLayout(pipeline, index, classes) {
     if (pipeline._autoLayoutEntriesByGroup) {
