@@ -8,11 +8,16 @@ Edit voice code here and nowhere else.
 | `unison.mjs` | Hears pitch, voicing and loudness every 5 ms, stops when the person stops, and speaks a known sentence with them |
 | `live.mjs` | A second voice for any words, made from what was just said. Live monitoring leads slightly on steady vowels |
 | `worklet.js` | Runs `live.mjs` on the browser's audio thread |
+| `room.mjs` | Works out when people in a room start and finish a line, even while the app is talking, and spots the app's own words in a transcript |
 | `mic.mjs` | Opens the microphone and mixes in the second voice |
 | `index.mjs` | Everything above, for import |
 
 Prediction in `live.mjs` happens only in `LiveCompanion.listen()`, and reaches only the live monitor.
 Recordings and calls never contain predicted sound.
+
+`room.mjs` waits for a pause of up to 600 ms before a line ends, so it never decides when a live second voice
+stops. Run it outside the audio thread. Its levels were set with computer voices and noise, not with real people
+in a room. `createEcho` compares words; it does not remove sound.
 
 After a change:
 
