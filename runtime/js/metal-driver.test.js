@@ -115,13 +115,14 @@ run('destroying a buffer in use, upload reuse and completion order', async () =>
   });
 });
 
+const UNKNOWN_COMMAND = 9999;
+
 run('a failed submission records nothing and names what is missing', async () => {
   await withDriver(async (driver) => {
     const a = buffer(driver, 16);
     driver.writeBuffer(a, 0, bytesOf(1, 2, 3, 4));
-    assert.throws(() => driver.submit([{ label: '', commands: [C.CLEAR_BUFFER, a, 0, 16, C.BEGIN_RENDER_PASS, {}] }]),
-      { code: 'DOE_JS_UNSUPPORTED', message: /BEGIN_RENDER_PASS/ });
-    assert.throws(() => driver.createTexture({}), { code: 'DOE_JS_UNSUPPORTED', message: /textures/ });
+    assert.throws(() => driver.submit([{ label: '', commands: [C.CLEAR_BUFFER, a, 0, 16, UNKNOWN_COMMAND] }]),
+      { code: 'DOE_JS_UNSUPPORTED', message: /9999/ });
     assert.throws(() => buffer(driver, 2 ** 50), { code: 'DOE_JS_OUT_OF_MEMORY' });
     assert.deepEqual(await read(driver, a, 4), [1, 2, 3, 4]);
   });

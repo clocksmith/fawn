@@ -13,7 +13,7 @@ const NO_GROUP = Object.freeze({ buffers: [], textures: [], samplers: [] });
 function createBindGroupLayout({ entries }) {
   let dynamicCount = 0;
   const items = entries.map(({ binding, visibility, kind, type, hasDynamicOffset }) => ({
-    binding, visibility, table: TABLE_OF_KIND[kind], isWritten: type === 'storage',
+    binding, visibility, table: TABLE_OF_KIND[kind], isWritten: kind === 'buffer' && type === 'storage',
     dynamicIndex: hasDynamicOffset ? dynamicCount++ : -1,
   }));
   const stages = STAGE_BITS.map((bit) => {

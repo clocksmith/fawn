@@ -2,14 +2,10 @@
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { STAGE } from './metal-bindings.js';
 import { OP } from './metal-stream.js';
+import { BoundState, StageTables } from './metal-tables.js';
 import { generateMSL } from './wgsl.js';
 
-const MAX_BIND_GROUPS = 8;
-const IMMEDIATE_WORDS = 16;
-const IMMEDIATES_SLOT = 29;
-const SIZES_SLOT = 30;
 const FUNCTION_CACHE_LIMIT = 128;
-const TWO_32 = 2 ** 32;
 const encoder = new TextEncoder();
 
 /** Compiled shader functions by their Metal source. Metal keeps what a pipeline needs, so eviction is safe. */
@@ -24,10 +20,11 @@ class MetalFunctions {
     const slots = layout.slots[STAGE[stage.stage]];
     const slot = (group, binding) => slots.get(`${group}/${binding}`);
     const { msl, entryPoint, usesBufferSizes } = generateMSL(stage.module, stage, { slot });
-    let handle = this.cache.get(msl);
-    if (!handle) handle = this.compile(msl, entryPoint);
-    return { handle, usesBufferSizes };
+    return { handle: this.source(msl, entryPoint), usesBufferSizes };
   }
+
+  /** The function of one Metal source text. The driver's own small shaders come through here too. */
+  source(msl, entryPoint) { return this.cache.get(msl) ?? this.compile(msl, entryPoint); }
 
   compile(msl, entryPoint) {
     const { native } = this;
@@ -61,106 +58,51 @@ function createComputePipeline(native, device, functions, { layout, compute }) {
   return { handle, layout, usesBufferSizes, workgroupSize };
 }
 
-/** Compute state that is bound in the open encoder, so that repeated state costs nothing. */
+/** Encodes compute passes. Passes that follow each other share one native encoder. */
 class MetalComputeEncoder {
-  constructor(queue) {
+  constructor(queue, images) {
     this.queue = queue;
-    this.groups = Array(MAX_BIND_GROUPS).fill(null);
-    this.offsets = Array.from({ length: MAX_BIND_GROUPS }, () => []);
-    this.isDirty = Array(MAX_BIND_GROUPS).fill(true);
-    this.boundBases = Array(MAX_BIND_GROUPS).fill(null);
-    this.sizes = new Uint32Array(SIZES_SLOT);
-    this.immediates = new Uint32Array(IMMEDIATE_WORDS);
+    this.images = images;
+    this.state = new BoundState();
+    this.tables = new StageTables(queue.stream, STAGE.compute);
     this.pipeline = null;
     this.boundPipeline = null;
   }
 
-  /** Start a WebGPU pass. A compute encoder that is still open keeps its native state. */
   begin() {
-    if (this.queue.stream.open(OP.COMPUTE)) {
-      this.boundPipeline = null;
-      this.boundBases.fill(null);
-      this.areSizesDirty = true;
-    }
+    this.state.clear();
     this.pipeline = null;
-    this.immediates.fill(0);
-    this.areImmediatesDirty = true;
   }
 
-  setPipeline(pipeline) { this.pipeline = pipeline; }
-
-  setGroup(index, group, commands, first, count) {
-    const offsets = this.offsets[index];
-    let isSame = group === this.groups[index] && offsets.length === count;
-    for (let i = 0; i < count; i++) {
-      isSame &&= offsets[i] === commands[first + i];
-      offsets[i] = commands[first + i];
-    }
-    offsets.length = count;
-    this.groups[index] = group;
-    if (!isSame) this.isDirty[index] = true;
+  /** Forget native state, because the encoder that held it is gone. */
+  reset() {
+    this.boundPipeline = null;
+    this.tables.reset();
   }
 
-  setImmediates(offset, words) {
-    this.immediates.set(words, offset / 4);
-    this.areImmediatesDirty = true;
-  }
-
-  /** Bring the encoder up to date with the pipeline and bind groups before a dispatch. */
   prepare() {
-    const { pipeline, queue: { stream, serial } } = this;
+    const { pipeline, state, queue: { stream, serial } } = this;
     const { layout } = pipeline;
+    for (let i = 0; i < layout.groupCount; i++) {
+      const group = state.groups[i];
+      if (!group) continue;
+      for (const view of group.views) {
+        // A clear ends the compute encoder in the middle of the pass.
+        if (view.texture.missing) this.images.ensureView(view);
+        view.texture.use = serial;
+      }
+      for (const buffer of group.buffers) buffer.use = serial;
+      for (const buffer of group.written) {
+        buffer.version++;
+        buffer.gpuWrite = serial;
+      }
+    }
+    if (stream.open(OP.COMPUTE)) this.reset();
     if (pipeline !== this.boundPipeline) {
       stream.one(OP.COMPUTE_PIPELINE, pipeline.handle);
-      this.areSizesDirty = true;
       this.boundPipeline = pipeline;
     }
-    const bases = layout.bases[STAGE.compute];
-    for (let i = 0; i < layout.groupCount; i++) {
-      const group = this.groups[i], base = bases[i];
-      if (!group) continue;
-      const bound = this.boundBases[i];
-      const isPlaced = bound && bound.buffers === base.buffers && bound.textures === base.textures && bound.samplers === base.samplers;
-      if (this.isDirty[i] || !isPlaced) this.bind(group.stages[STAGE.compute], base, this.offsets[i]);
-      this.isDirty[i] = false;
-      this.boundBases[i] = base;
-      for (const buffer of group.buffers) buffer.use = serial;
-      for (const buffer of group.written) buffer.version++;
-      for (const view of group.views) view.texture.use = serial;
-    }
-    if (pipeline.usesBufferSizes && this.areSizesDirty) {
-      stream.bytes(OP.COMPUTE_BYTES, SIZES_SLOT, this.sizes, this.countSizes(bases));
-      this.areSizesDirty = false;
-    }
-    if (layout.immediateSize && this.areImmediatesDirty) {
-      stream.bytes(OP.COMPUTE_BYTES, IMMEDIATES_SLOT, this.immediates, layout.immediateSize / 4);
-      this.areImmediatesDirty = false;
-    }
-  }
-
-  bind({ buffers, sizes, dynamic, textures, samplers }, base, offsets) {
-    const { stream } = this.queue;
-    if (sizes.length) {
-      stream.range(OP.COMPUTE_BUFFERS, base.buffers, sizes.length, buffers);
-      const first = stream.length - buffers.length;
-      for (const { word, index, offset } of dynamic) {
-        const total = offset + offsets[index];
-        stream.words[first + word] = total % TWO_32;
-        stream.words[first + word + 1] = total / TWO_32;
-      }
-      this.sizes.set(sizes, base.buffers);
-      this.areSizesDirty = true;
-    }
-    if (textures.length) stream.range(OP.COMPUTE_TEXTURES, base.textures, textures.length, textures);
-    if (samplers.length) stream.range(OP.COMPUTE_SAMPLERS, base.samplers, samplers.length, samplers);
-  }
-
-  countSizes(bases) {
-    let count = 0;
-    bases.forEach((base, i) => {
-      if (this.groups[i]) count = Math.max(count, base.buffers + this.groups[i].stages[STAGE.compute].sizes.length);
-    });
-    return count;
+    this.tables.apply(layout, state, pipeline.usesBufferSizes);
   }
 
   dispatch(x, y, z) {
