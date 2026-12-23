@@ -76,11 +76,12 @@ backend. Before retiring a path:
    Use individual microbenchmarks to diagnose regressions. Apply the predeclared
    acceptance criteria to the supported path as a whole.
 
-Keep the Apple M3 Node fallback until current builds retest uploads, pipeline
-creation and queue completion. In the reported October 2026 Node package snapshot,
-Zig had lower medians in 25 of 27 cases, and the geometric mean of the C/Zig latency
-ratios was 1.63. That snapshot sets the retest scope. The separate matched software
-Vulkan run established trace comparability for its workload on lavapipe.
+The Apple M3 Node path has passed both steps. The
+[2026-12-23 comparison](../../reports/maintenance/20261223-m3-c-zig-node/README.md)
+retested uploads, pipeline creation and queue completion under rules fixed before
+timing. It replaces the October 2026 snapshot, in which the geometric mean of the
+C/Zig latency ratios was 1.63. Linux and Windows still need their own comparison.
+The separate matched software Vulkan run established trace comparability for its workload on lavapipe.
 [Software Vulkan run record](https://github.com/clocksmith/fawn/commit/6345d59959f1cf5f71de66e2820fb66cb9c93585)
 
 Remove the runtime selector after the last supported path qualifies. Preserve a

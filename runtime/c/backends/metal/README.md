@@ -263,6 +263,11 @@ Other formats' creation-time staged initialization remains in its existing owner
 exercise allocation/identity and direct staging boundaries; these host controls
 and this owner's call ledgers do not establish GPU execution or speedups.
 
+A frontend submission holding only copies between idle Shared buffers, at most
+4 MiB in total, runs as a CPU copy (`native/src/metal_host_copies.c`). A buffer
+that recorded or running commands still own keeps the encoded copy. The physical
+`copy-order` client checks queue order around it.
+
 A context may carry one completion sink, set before any command escapes it.
 Each submission then registers one native completed handler after its last
 fallible encode, so a command that is never committed never owns one; a failed
