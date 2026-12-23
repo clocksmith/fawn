@@ -14,6 +14,7 @@ const DOUBLE = `@group(0) @binding(0) var<storage, read> source: array<u32>;
 @group(0) @binding(1) var<storage, read_write> target_: array<u32>;
 @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) { target_[id.x] = source[id.x] * 2u; }`;
 const TIMEOUT = 120_000; // milliseconds for one case. GPU validation on WARP is slow.
+const EMPTY_SAMPLE_MASK = 1352; // a warning. WebGPU allows a mask of zero.
 const NO_BLEND = Object.freeze({ format: 'rgba8unorm', writeMask: 15, blend: null });
 const PRIMITIVE = Object.freeze({ topology: 'triangle-list', stripIndexFormat: null, frontFace: 'ccw', cullMode: 'none', unclippedDepth: false });
 
@@ -109,7 +110,7 @@ const CASES = [
       const bytes = await pixels(driver, one);
       assert.deepEqual([bytes[0], bytes[4]], [red, red], `mask ${mask}`);
     }
-  }],
+  }, { allowed: [EMPTY_SAMPLE_MASK] }],
   ['occlusion and timestamp queries', async (driver) => {
     const occlusion = driver.createQuerySet({ label: '', type: 'occlusion', count: 4 }), times = driver.createQuerySet({ label: '', type: 'timestamp', count: 4 });
     const texture = createTexture(driver, 'rgba8unorm', [4, 4], { usage: 0x17 }), out = createBuffer(driver, 64, USAGE.QUERY_RESOLVE | USAGE.COPY_SRC);
@@ -132,6 +133,6 @@ for (const adapterType of ADAPTERS) {
       assert.equal(info.adapterType, adapterType);
     });
   });
-  for (const [name, body] of CASES) test(`${adapterType}: ${name}`, { timeout: TIMEOUT }, () => withDevice(adapterType, body));
+  for (const [name, body, options] of CASES) test(`${adapterType}: ${name}`, { timeout: TIMEOUT }, () => withDevice(adapterType, body, options));
 }
 if (!ADAPTERS.length) test('D3D12 on Windows', { skip: 'set DOE_JS_D3D12_ADAPTERS on Windows' }, () => {});

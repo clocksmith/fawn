@@ -3,7 +3,8 @@ import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { generateHLSL } from './wgsl.js';
 
 const SHADER_CACHE_LIMIT = 128;
-const OPTIONS = Object.freeze(['-HV', '2021', '-Ges', '-WX', '-Gis', '-O3']);
+// Generated code may put a comparison in two pairs of parentheses, which is a warning and so an error here.
+const OPTIONS = Object.freeze(['-HV', '2021', '-Ges', '-WX', '-Wno-parentheses-equality', '-Gis', '-O3']);
 const FIRST_CONSTANTS = /register\(b1, space7\)/;
 const ARGUMENT = Object.freeze({ draw: 0, 'draw-indexed': 1, dispatch: 2, constants: 5 });
 const ARGUMENT_BYTES = Object.freeze({ draw: 16, 'draw-indexed': 20, dispatch: 12 });

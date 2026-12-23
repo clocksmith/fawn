@@ -18,14 +18,17 @@ async function withFake(body, features = []) {
   assert.ok(fake.isClosed);
 }
 
-/** Run `body(driver)` on Windows. `adapterType` is `hardware` or `software`, which is WARP. */
-async function withDevice(adapterType, body, features = []) {
+/**
+ * Run `body(driver)` on Windows. `adapterType` is `hardware` or `software`, which is WARP. `allowed` lists the numbers of
+ * debug layer warnings that this body causes on purpose.
+ */
+async function withDevice(adapterType, body, { features = [], allowed = [] } = {}) {
   const adapter = openAdapter({ adapterType, isDebug: process.env.DOE_JS_D3D12_DEBUG === '1' });
   assert.ok(adapter, `no ${adapterType} D3D12 adapter that this driver supports`);
   checkAdapter(adapter);
   const driver = checkDriver(adapter.openDevice({ features: new Set(features), limits: adapter.limits, onLost: (message) => assert.fail(message) }));
   try { await body(driver, adapter); } finally {
-    const messages = debugMessages(driver);
+    const messages = debugMessages(driver, allowed);
     await driver.close();
     assert.deepEqual(messages, [], 'the debug layer reported errors');
   }
@@ -33,13 +36,15 @@ async function withDevice(adapterType, body, features = []) {
 
 const SEVERITY_WARNING = 2;
 // Warnings about things WebGPU allows: a clear value is only known in the pass, and a scissor may be empty.
-const ALLOWED_WARNINGS = Object.freeze([/^2\/(?:820|821):/, /^2\/695:/]);
+const ALLOWED_WARNINGS = Object.freeze([820, 821, 695]);
 /** Errors and other warnings of the debug layer. Empty when it is off. */
-function debugMessages({ native, device }) {
+function debugMessages({ native, device }, allowed = []) {
   const text = new Uint8Array(4096), messages = [];
   for (let length; (length = native.message(device, text, text.length));) {
     const message = new TextDecoder().decode(text.subarray(0, Math.min(length, text.length)));
-    if (Number.parseInt(message, 10) <= SEVERITY_WARNING && !ALLOWED_WARNINGS.some((allowed) => allowed.test(message))) messages.push(message);
+    const [severity, id] = message.split(/[/:]/, 2).map(Number); // corruption, error, warning, then information
+    const isAllowed = severity === SEVERITY_WARNING && (ALLOWED_WARNINGS.includes(id) || allowed.includes(id));
+    if (severity <= SEVERITY_WARNING && !isAllowed) messages.push(message);
   }
   return messages;
 }
