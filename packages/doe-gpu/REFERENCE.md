@@ -128,9 +128,8 @@ including Bun's Node addon support. `gpu-recorded` retains compiled Vulkan
 commands and their native pipeline/descriptor ownership. `native-recorded`
 replays host commands through the selected native provider (`runtime/c` by
 default; `runtime/zig` on explicit legacy selection). Unsupported GPU
-recording fails explicitly. The JavaScript runtime has `native-recorded` and
-`webgpu`; it refuses `gpu-recorded`, because it encodes a new GPU command
-buffer for every submission.
+recording fails explicitly. The JavaScript runtime has the same three modes;
+`gpu-recorded` needs Vulkan there too.
 The standard WebGPU mode
 is an explicit persistent-resource control. See `examples/compute-program.js`
 and `examples/compute-programs.js` for grayscale image processing and heat

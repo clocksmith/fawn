@@ -29,6 +29,10 @@ export function isInvalid(object: unknown): boolean;
 export function isLost(device: GPUDevice): boolean;
 /** Submit command buffers that can run again. False when they were refused; the device has the error. */
 export function submitRecorded(queue: GPUQueue, commandBuffers: readonly GPUCommandBuffer[]): boolean;
+/** Whether this queue's driver compiles commands once and runs them many times. */
+export function canRecordCommands(queue: GPUQueue): boolean;
+/** Compile command buffers for repeated runs, which spends them. Null when they were refused; the device has the error. */
+export function recordCommands(queue: GPUQueue, commandBuffers: readonly GPUCommandBuffer[]): { submit(): boolean; release(): void } | null;
 export function preflightShaderSource(code: string): {
   ok: boolean; stage: string; kind: string; message: string; reasons: string[]; line?: number; column?: number;
 };
