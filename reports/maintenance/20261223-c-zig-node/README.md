@@ -34,8 +34,9 @@ All 93 Node integration tests, on both runtimes and the same source:
 | Linux | 91 | 1 | 86 | 6 | none |
 | Windows | 87 | 4 | 25 | 66 | none |
 
-The rest were skipped. With the fixes described below, C passes 89 on macOS, 91 on
-Linux and 88 on Windows. Nothing that passed before fails now. This table compares whole test files, so it can hide a
+The rest were skipped. With the fixes described below and three new tests, C passes 91
+of 96 on macOS, 93 on Linux and 91 on Windows. Nothing that passed before fails now.
+This table compares whole test files, so it can hide a
 difference inside a file that fails on both. Each of those files was also compared by
 where it stops:
 
@@ -62,9 +63,9 @@ Metal clients that aborted on C, plus close variants:
 
 | Correct out of 24 | C before the fixes | C after | Zig | Works on Zig only |
 |---|---|---|---|---|
-| Apple M3, Metal | 8 | 23 | 5 | none |
-| Radeon 8060S, Vulkan | 20 | 23 | 12 | none |
-| Radeon laptop GPU, D3D12 | 19 | 23 | 0 | none |
+| Apple M3, Metal | 8 | 24 | 5 | none |
+| Radeon 8060S, Vulkan | 20 | 24 | 12 | none |
+| Radeon laptop GPU, D3D12 | 19 | 24 | 0 | none |
 
 The first version of this table said 23 operations. The script always had 24, and the
 count was wrong. On Metal, the column before the fixes already has the swizzle fix.
@@ -72,30 +73,61 @@ count was wrong. On Metal, the column before the fixes already has the swizzle f
 The fixes: reading one part of a texture while rendering to another, on all three;
 point lists, slices of 3D textures, reading an attached depth or stencil texture,
 reading a storage texture after a write, and sample masks without a color target, on
-Metal; and clamping anisotropy above 16 on Metal and D3D12. They came after the timed
+Metal; clamping anisotropy above 16 on Metal and D3D12; and every storage texture
+format, including `bgra8unorm`, on all three. They came after the timed
 rounds, which were not repeated. No timed case renders or samples a texture.
 
-`bgra8unorm-storage` is offered by C on all three platforms and works on neither
-runtime.
-
-After the fixes, all 88 native clients that build on macOS pass on the M3, and all 90
-Linux GPU clients pass on the Radeon. On Windows, only the nine clients that cover this
-work were run. They pass.
+After the fixes, all 89 native clients that build on macOS pass on the M3, and all 91
+Linux GPU clients pass on the Radeon. On Windows, only the eleven clients that cover
+this work were run. They pass. `whole-object-pointers` first failed there, because
+Microsoft's FXC compiler refuses a write to an array element with a computed index in a
+function variable (error X3500). Those shaders now go to DXC. Zig was not tested on them.
 
 ## Conformance suite
 
-The first part of the WebGPU conformance suite was run on both runtimes, case by case:
-`webgpu:api,operation,*` on Linux with software Vulkan.
+Parts of the WebGPU conformance suite were run on both runtimes, case by case.
 
-| 10,013 cases | Pass | Fail | Skip | Crash | Warning |
+`webgpu:api,operation,*` on Linux with software Vulkan:
+
+| 10,010 cases | Pass | Fail | Skip | Crash | Warning |
 |---|---|---|---|---|---|
-| C | 7,176 | 80 | 2,754 | 3 | 0 |
-| Zig | 6,508 | 1,696 | 1,787 | 21 | 1 |
+| C | 7,176 | 80 | 2,754 | 0 | 0 |
+| Zig | 6,508 | 1,696 | 1,787 | 18 | 1 |
+
+An earlier version of this table counted three spec files without tests as crashes on
+both runtimes.
 
 Zig passes 342 cases that C skips. All of them need `texture-formats-tier1`, which
 requires blending on the snorm formats. That driver cannot blend them, so C does not
-offer the feature. Zig offers it anyway. Validation, shaders and other GPUs have not
-been compared yet.
+offer the feature. Zig offers it anyway. The cases that need these features were then
+run on the Radeon, which has them:
+
+| 1,374 cases, Radeon on Linux | Pass | Fail | Skip |
+|---|---|---|---|
+| C | 1,039 | 0 | 335 |
+| Zig | 415 | 624 | 335 |
+
+Nothing in that list passes on Zig only. All of `webgpu:api,operation,*` was then run on
+the Radeon as well:
+
+| 10,010 cases, Radeon on Linux | Pass | Fail | Skip | Timeout | Warning |
+|---|---|---|---|---|---|
+| C | 8,163 | 57 | 1,790 | 0 | 0 |
+| Zig | 6,526 | 1,691 | 1,790 | 2 | 1 |
+
+No case passes on Zig only, and the 57 that fail on C fail on Zig too. Inside three of
+them, all `textureGather` on depth formats, 102 subcases passed on Zig and failed on C.
+They have not been repeated one by one. In software and on the M3, subcases like these
+also failed on Zig when run alone.
+
+Zig is still ahead in some places. On software Vulkan, 99 validation and shader cases
+passed on Zig and failed on C. Most are valid shaders that C refused. Pointers to whole
+arrays or structs in private memory, trailing commas, `@interpolate` on more values and
+division by zero behind `&&` or `||` are fixed since. In 219 more subcases C accepts
+shaders it should reject. On the M3, C refuses 53 valid shaders that convert whole
+matrices between `f16` and `f32`, and a few depth and stencil cases are open. Zig also
+allows larger storage bindings on the M3 and finer storage offsets on D3D12. Zig stays
+until each of these is fixed or explained.
 
 ## Where C is slower
 
@@ -132,8 +164,8 @@ which it had ignored for both runtimes.
 
 - It measures compute, uploads and readback in Node. It does not time rendering, Bun
   or a browser.
-- Another feature could still work on Zig and fail on C. The part of the conformance
-  suite compared so far does not contain the mipmap case above.
+- Another feature could still work on Zig and fail on C. The conformance suite does not
+  contain the mipmap case above, and shaders have not been compared on real GPUs.
 - The Mac was shared: its one-minute load was 4 to 15 during the round. The Linux
   machine was idle. No load was recorded on Windows.
 - Windows used explicit bind group layouts, because Zig's D3D12 backend rejects
