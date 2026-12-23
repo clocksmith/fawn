@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { COMMAND as C, checkAdapter, checkDriver } from '../driver-contract.js';
 import { openAdapter } from '../metal-adapter.js';
+import { reflectWGSL } from '../wgsl.js';
 
 const MAP_READ = 1;
 const ALL_BUFFER_USAGE = 0x1 | 0x4 | 0x8 | 0x80 | 0x100;
@@ -56,4 +57,10 @@ function runMetal(driver, body, entries, { workgroupSize = [1, 1, 1], passes = 1
   submit(driver, ...Array(passes).fill(pass).flat());
 }
 
-export { C, COMPUTE_PASS, createBuffer, createSampler, createTexture, createView, readBytes, run, runMetal, submit, withDriver };
+/** A shader stage of DRIVER.md for one entry point of a WGSL module. */
+function wgslStage(module, stage, entryPoint) {
+  const description = { stage, module, entryPoint, constants: Object.create(null) };
+  return { ...description, reflection: reflectWGSL(module, description) };
+}
+
+export { C, COMPUTE_PASS, createBuffer, createSampler, createTexture, createView, readBytes, run, runMetal, submit, wgslStage, withDriver };

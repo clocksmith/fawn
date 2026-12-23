@@ -16,10 +16,11 @@ class MetalFunctions {
     this.cache = new Map();
   }
 
-  get(stage, layout) {
+  /** `sampleMask` is only for a fragment stage of a pipeline with a partial mask. */
+  get(stage, layout, sampleMask) {
     const slots = layout.slots[STAGE[stage.stage]];
     const slot = (group, binding) => slots.get(`${group}/${binding}`);
-    const { msl, entryPoint, usesBufferSizes } = generateMSL(stage.module, stage, { slot });
+    const { msl, entryPoint, usesBufferSizes } = generateMSL(stage.module, stage, { slot, sampleMask });
     return { handle: this.source(msl, entryPoint), usesBufferSizes };
   }
 
