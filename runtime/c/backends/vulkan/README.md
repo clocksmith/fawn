@@ -487,11 +487,14 @@ color-only calls construct that descriptor and delegate. Initialization bytes ar
 per-aspect masks, so discarding depth does not discard stencil and an abandoned
 clear does not publish either. A read-only aspect cannot clear/discard or use a
 pipeline that may write it; a read-only flag on an aspect the format lacks is
-admitted (WebGPU). A draw may sample the depth/stencil attachment's texture
-through another subresource or through aspects the pass only reads; the
-attachment then stays in GENERAL for the pass (`tests/readonly_depth_sampling.c`
-in the native owner). Sampling a written aspect, a color attachment or any
-storage binding of an attachment remains unsupported. LOAD requires prior
+admitted (WebGPU). WebGPU usage scopes are per subresource, so a draw may bind
+other mips and layers of an attachment's texture (`tests/same_texture.c` in the
+native owner). The bound ones stay in GENERAL, the layout their descriptors name;
+the attached one alone moves to its attachment layout and back
+(`tests/attachment_subresources_contract.c`). A draw may also sample the attached
+depth/stencil aspects the pass only reads; the whole image then stays in GENERAL
+(`tests/readonly_depth_sampling.c` there). Binding any other attached subresource
+is refused. LOAD requires prior
 initialization, including empty passes. Views and native framebuffers stay retained through unresolved work.
 Depth/stencil images admit 2D attachment, copy and/or sampled usage (cube
 compatibility only when sampled); storage remains unsupported. Views carry an

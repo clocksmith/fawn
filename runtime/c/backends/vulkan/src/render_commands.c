@@ -52,7 +52,6 @@ typedef struct prepared_draw {
     VkBuffer index_buffer;
     VkBuffer indirect;
     VkDeviceSize indirect_offset;
-    bool samples_depth_stencil; /* Samples the depth/stencil attachment's texture. */
 } prepared_draw;
 
 /* Vulkan render-pass compatibility: equal per-slot formats, where missing
@@ -67,31 +66,6 @@ static bool colors_compatible(const doe_vk_render_colors *colors, const doe_vk_p
     return true;
 }
 
-static bool attached(const doe_vk_render_pass_desc *desc, const doe_vk_render_colors *colors,
-    const doe_vk_texture *texture) {
-    if (desc->depth_stencil != NULL && desc->depth_stencil->texture == texture) return true;
-    for (uint32_t i = 0; i < colors->count; ++i) {
-        const doe_vk_color_attachment *slot = &colors->slots[i];
-        if ((slot->view != NULL && slot->view->texture == texture) ||
-            (slot->resolve_target != NULL && slot->resolve_target->texture == texture)) return true;
-    }
-    return false;
-}
-
-static bool attached_color(const doe_vk_render_colors *colors, const doe_vk_texture *texture) {
-    for (uint32_t i = 0; i < colors->count; ++i) {
-        const doe_vk_color_attachment *slot = &colors->slots[i];
-        if ((slot->view != NULL && slot->view->texture == texture) ||
-            (slot->resolve_target != NULL && slot->resolve_target->texture == texture)) return true;
-    }
-    return false;
-}
-
-static bool same_subresource(const doe_vk_texture_view *a, const doe_vk_texture_view *b) {
-    return a->desc.base_mip < b->desc.base_mip + b->desc.mip_count && b->desc.base_mip < a->desc.base_mip + a->desc.mip_count &&
-        a->desc.base_layer < b->desc.base_layer + b->desc.layer_count && b->desc.base_layer < a->desc.base_layer + a->desc.layer_count;
-}
-
 /* Aspects the pass never writes: read-only ones and those the format lacks. */
 static uint32_t read_only_aspects(const doe_vk_render_pass_desc *desc) {
     uint32_t present = doe_vk_format_aspects(desc->depth_stencil->texture->desc.format);
@@ -100,9 +74,35 @@ static uint32_t read_only_aspects(const doe_vk_render_pass_desc *desc) {
     return read_only | ~present;
 }
 
+/* WebGPU usage scopes are per subresource: a draw may bind other mips and
+ * layers of an attachment's texture, and the attached depth/stencil aspects the
+ * pass only reads. Binding an attached color subresource is refused. */
+static bool admit_bound_view(const doe_vk_render_pass_desc *desc, const doe_vk_render_colors *colors,
+    const doe_vk_texture_view *view, bool sampled, doe_vk_render_bound *bound) {
+    for (uint32_t i = 0; i < colors->count; ++i) {
+        const doe_vk_color_attachment *slot = &colors->slots[i];
+        if (slot->view != NULL && slot->view->texture == view->texture) {
+            if (doe_vk_texture_views_overlap(view, slot->view)) return false;
+            bound->colors |= 1u << i;
+        }
+        if (slot->resolve_target != NULL && slot->resolve_target->texture == view->texture) {
+            if (doe_vk_texture_views_overlap(view, slot->resolve_target)) return false;
+            bound->resolves |= 1u << i;
+        }
+    }
+    if (desc->depth_stencil == NULL || desc->depth_stencil->texture != view->texture) return true;
+    if (!doe_vk_texture_views_overlap(view, desc->depth_stencil)) {
+        bound->depth_stencil = true;
+        return true;
+    }
+    if (!sampled || (view->aspects & ~read_only_aspects(desc)) != 0) return false;
+    bound->depth_stencil_sampled = true;
+    return true;
+}
+
 static doe_vk_status validate_pass_draw(doe_vk_commands *commands, const doe_vk_render_pass_desc *desc,
     const doe_vk_render_colors *colors, const doe_vk_render_pass_draw *draw, uint32_t width, uint32_t height,
-    prepared_draw *prepared) {
+    prepared_draw *prepared, doe_vk_render_bound *bound) {
     doe_vk_pipeline *pipeline = draw->pipeline;
     if (!pipeline || draw->immediate_bytes != pipeline->immediate_bytes ||
         (draw->immediate_bytes && (!draw->immediates || !commands->context->vk.vkCmdPushConstants)))
@@ -155,19 +155,10 @@ static doe_vk_status validate_pass_draw(doe_vk_commands *commands, const doe_vk_
             return DOE_VK_INVALID_ARGUMENT;
     }
     for (size_t i = 0; i < draw->binding_count; ++i) {
+        const bool sampled = draw->bindings[i].kind == DOE_VK_BINDING_SAMPLED_TEXTURE;
+        if (!sampled && draw->bindings[i].kind != DOE_VK_BINDING_STORAGE_TEXTURE) continue;
         const doe_vk_texture_view *view = draw->bindings[i].value.view;
-        if ((draw->bindings[i].kind != DOE_VK_BINDING_SAMPLED_TEXTURE &&
-            draw->bindings[i].kind != DOE_VK_BINDING_STORAGE_TEXTURE) ||
-            view == NULL || !attached(desc, colors, view->texture)) continue;
-        /* Sampling the depth/stencil attachment's texture: another subresource,
-         * or aspects the pass only reads (WebGPU read-only depth/stencil). */
-        if (draw->bindings[i].kind == DOE_VK_BINDING_SAMPLED_TEXTURE && desc->depth_stencil != NULL &&
-            view->texture == desc->depth_stencil->texture && !attached_color(colors, view->texture) &&
-            (!same_subresource(view, desc->depth_stencil) || (view->aspects & ~read_only_aspects(desc)) == 0)) {
-            prepared->samples_depth_stencil = true;
-            continue;
-        }
-        return DOE_VK_UNSUPPORTED;
+        if (view != NULL && !admit_bound_view(desc, colors, view, sampled, bound)) return DOE_VK_INVALID_ARGUMENT;
     }
     prepared->scissor = (VkRect2D){
         .offset = {(int32_t)draw->draw.scissor[0], (int32_t)draw->draw.scissor[1]},
@@ -314,12 +305,13 @@ doe_vk_status doe_vk_commands_render_pass_full(doe_vk_commands *commands,
     if (status != DOE_VK_OK) return doe_vk_poison(commands, status);
     prepared_draw *prepared = count != 0 ? calloc(count, sizeof(*prepared)) : NULL;
     if (count != 0 && prepared == NULL) return doe_vk_poison(commands, DOE_VK_OUT_OF_MEMORY);
+    doe_vk_render_bound bound = {0};
     doe_vk_draw_indirect_request *requests=NULL;
     size_t indirect_count=0;
     for (size_t i = 0; i < count; ++i) {
         if (ops[i].kind != DOE_VK_RENDER_DRAW) continue;
         if (ops[i].value.draw.indirect) ++indirect_count;
-        status = validate_pass_draw(commands, desc, &colors, &ops[i].value.draw, width, height, &prepared[i]);
+        status = validate_pass_draw(commands, desc, &colors, &ops[i].value.draw, width, height, &prepared[i], &bound);
         if (status != DOE_VK_OK) goto failed;
     }
     doe_vk_query_use *queries = NULL;
@@ -354,13 +346,13 @@ doe_vk_status doe_vk_commands_render_pass_full(doe_vk_commands *commands,
         }
         free(requests); requests=NULL;
     }
-    bool depth_stencil_sampled = false;
-    for (size_t i = 0; i < count; ++i)
-        if (ops[i].kind == DOE_VK_RENDER_DRAW && prepared[i].samples_depth_stencil) depth_stencil_sampled = true;
+    /* One draw samples the attached aspects and another a different mip: the
+     * whole image stays in GENERAL, which serves both. */
+    if (bound.depth_stencil_sampled) bound.depth_stencil = false;
     doe_vk_render_use *use = NULL;
     /* Attachment preparation owns the aggregate pass-boundary dependency after
      * every draw/guard is prepared. Compute synchronization remains unchanged. */
-    status = doe_vk_render_attachments_prepare(commands, desc, &colors, width, height, depth_stencil_sampled, &use);
+    status = doe_vk_render_attachments_prepare(commands, desc, &colors, width, height, &bound, &use);
     if (status != DOE_VK_OK) goto failed;
     doe_vk_render_attachments_begin(commands, use, desc, &colors, width, height);
     render_state state={0};
@@ -377,6 +369,7 @@ doe_vk_status doe_vk_commands_render_pass_full(doe_vk_commands *commands,
         }
     }
     context->vk.vkCmdEndRenderPass(commands->command);
+    doe_vk_render_attachments_end(commands, use);
     free(prepared);
     /* WebGPU discard leaves zeros. One slice of a 3D mip cannot be marked
      * undefined on its own, so a discarded slice is cleared to zero now. */
