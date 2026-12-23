@@ -2,15 +2,12 @@
 // complete destination, including the bytes outside the selected binding.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { requestRawDevice } from '../provider.js';
+import { hostOptions, openDevice } from './open-device.js';
 import { uniformArray } from './wgsl-uniform-array.js';
 
 const route = process.argv[2];
-assert.ok(['vulkan-software', 'vulkan-hardware', 'd3d12-warp', 'd3d12-hardware', 'metal'].includes(route));
-const d3d = route.startsWith('d3d12-');
-const options = d3d ? { backend: 'd3d12', adapterKind: route.slice(6), dxcPath: process.env.DOE_JS_DXC_DLL }
-  : { backend: route.split('-')[0], adapterType: route.slice(7) };
-const device = await requestRawDevice(options);
+assert.ok(['vulkan-software', 'vulkan-hardware', 'd3d12-software', 'd3d12-hardware', 'metal'].includes(route));
+const device = await openDevice(hostOptions(route));
 const used = [];
 const hashes = [];
 const storage = `

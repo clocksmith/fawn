@@ -19,7 +19,7 @@ something this backend cannot do yet (`DOE_JS_UNSUPPORTED`, with a message that 
 openAdapter(options) // -> adapter, null when no matching adapter exists, or a promise of either
 ```
 
-`options` is what the app passed to `createGPU` or `requestRawDevice` (`backend`, `adapterType`, `abiPath`, …).
+`options` holds `adapterType`, `powerPreference` and `abiPath`, as `createGPU` settled them.
 
 | Adapter member | Meaning |
 | --- | --- |

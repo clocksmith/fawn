@@ -1,7 +1,7 @@
 c: Apple M3; libwebgpu_doe_c.dylib, sha256 de684e079855, source commit 9062375bde28d881eefe803c56644fb8bcfd5f20
-js: Apple M3; doe-js-metal-node-b27f122edb3c32a4.node, sha256 e0c250721da8, source commit 7a2d6f89ac878368add2272bed505e3ab0c36e45
+js: Apple M3; doe-js-metal-node-b64aded193c8ae86.node, sha256 19209aef6567, source commit 46bfc91b7eab0d6e36236c17325b91fe70a83ac9
 
-## Pass on both: 77
+## Pass on both: 85
 3d-color-attachment              c pass  js pass
 adapter-pci-identity             c pass  js pass
 auto-layout-exclusivity          c pass  js pass
@@ -13,6 +13,7 @@ color-bytes-per-sample           c pass  js pass
 command-recording                c pass  js pass
 compute-copy-readback-coherence  c pass  js pass
 compute-overrides-bun            c pass  js pass
+compute-program                  c pass  js pass
 creation-errors-bun              c pass  js pass
 creation-errors                  c pass  js pass
 debug-groups                     c pass  js pass
@@ -26,6 +27,7 @@ draw-bind-groups                 c pass  js pass
 dynamic-offsets                  c pass  js pass
 encoder-open-state               c pass  js pass
 encoder-validation               c pass  js pass
+error-routing                    c pass  js pass
 explicit-layout-overdispatch     c pass  js pass
 external-texture-view            c pass  js pass
 fallback-adapter                 c pass  js pass
@@ -53,12 +55,16 @@ occlusion-query                  c pass  js pass
 one-shot-resources               c pass  js pass
 overdispatch-robust-storage      c pass  js pass
 pipeline-layout-bindings         c pass  js pass
+program-bundle-errors            c pass  js pass
 queue-write-work-done            c pass  js pass
 render-bind-groups               c pass  js pass
 render-pass-admission            c pass  js pass
 render-pass-descriptor           c pass  js pass
 render-pipeline-entry-points     c pass  js pass
+render-raster-state              c pass  js pass
+render-state-values              c pass  js pass
 set-immediates                   c pass  js pass
+setup-globals                    c pass  js pass
 shader-preflight                 c pass  js pass
 srgb-view-formats                c pass  js pass
 stage-storage-limits             c pass  js pass
@@ -73,6 +79,8 @@ texture-view-swizzle             c pass  js pass
 texture-write-layout             c pass  js pass
 timestamp-normalization          c pass  js pass
 timestamp-query                  c pass  js pass
+uncaptured-console               c pass  js pass
+unobserved-errors                c pass  js pass
 usage-scope                      c pass  js pass
 webgpu-globals                   c pass  js pass
 webgpu-runtime-bun               c pass  js pass
@@ -80,38 +88,19 @@ wgsl-language-features           c pass  js pass
 wrapper-internals                c pass  js pass
 zero-size-buffers                c pass  js pass
 
-## C only: 4
-compute-program      c pass  js fail
-    js: AssertionError: false == true
-    js first refused shader: WGSL 2:1: expected a declaration, found 'not'
-error-routing        c pass  js fail
-    js: AssertionError: the error raised before destroy() is delivered, got 0
-    js first refused shader: WGSL 1:54: cannot use a value of type abstract-float as u32
-render-raster-state  c pass  js fail
-    js: AssertionError: Expected values to be strictly equal:
-    js first WebGPU error: GPUInternalError: The Metal driver does not support a sample mask with a fragment stage yet
-render-state-values  c pass  js fail
-    js: AssertionError: writeTexture range error reaches the scope, got GPUValidationError: destination: [3, 0, 0] + [4, 4, 1] is outside level 0 ([4, 4, 1])
-
-## JavaScript only: 2
-shader-semantics   c fail  js pass
-    c: FAIL: an override-expression initializes a private variable / batched: undefined
+## JavaScript only: 1
+shader-semantics  c fail  js pass
+    c: FAIL: an override-expression initializes a private variable / batched: AssertionError [ERR_ASSERTION]: an override-expression initializes a private v…
     c known: the C compiler rejects `override N: u32 = 6u; var<private> value: u32 = N;`, which WGSL allows
-unobserved-errors  c fail  js pass
-    c: AssertionError: no validation error throws
-    c known: without an error scope or listener the C wrapper throws a validation error; WebGPU section 22.3 never does
 
-## Not applicable on this machine: 4
-adapter-release                c skip  js skip
+## Not applicable on this machine: 3
+adapter-release            c skip  js skip
     c: adapter release: skipped (needs /proc/self/fd)
     js: adapter release: skipped (needs /proc/self/fd)
-native-concurrent-devices-bun  c skip  js skip
-    c: skip: concurrent device regression requires Linux Vulkan
-    js: skip: concurrent device regression requires Linux Vulkan
-native-resource-retention      c skip  js skip
+native-resource-retention  c skip  js skip
     c: native resource retention: skipped Linux DRM checkpoints on this platform
     js: native resource retention: skipped Linux DRM checkpoints on this platform
-texture-destroy-memory         c skip  js skip
+texture-destroy-memory     c skip  js skip
     c: texture destroy memory: skipped (needs /proc/self/status)
     js: texture destroy memory: skipped (needs /proc/self/status)
 
@@ -131,19 +120,21 @@ native-clean-install              c skip
 native-installed-resolution       c skip
     c: installed native resolution: skipped (DOE_WEBGPU_LIB overrides installed package resolution)
 
-## About the C runtime itself (calls the C runtime's Node addon directly): 9
-device-descriptor-parity   c pass
-native-buffer-map          c pass
-native-command-ownership   c pass
-native-concurrent-devices  c skip
+## About the C runtime itself (calls the C runtime's Node addon directly): 10
+device-descriptor-parity       c pass
+native-buffer-map              c pass
+native-command-ownership       c pass
+native-concurrent-devices-bun  c skip
     c: skip: concurrent device regression requires Linux Vulkan
-native-direct-setters      c pass
-native-handle-types        c pass
-native-map-access          c pass
-native-reflection          c pass
-native-render-ownership    c pass
+native-concurrent-devices      c skip
+    c: skip: concurrent device regression requires Linux Vulkan
+native-direct-setters          c pass
+native-handle-types            c pass
+native-map-access              c pass
+native-reflection              c pass
+native-render-ownership        c pass
 
 ## About the C runtime itself (selects between the C provider's two Bun bindings): 1
 provider-selection-bun  c pass
 
-87 tests of WebGPU behaviour: C passes 81, JavaScript passes 79. 16 more test the C runtime itself.
+89 tests of WebGPU behaviour: C passes 85, JavaScript passes 86. 17 more test the C runtime itself.

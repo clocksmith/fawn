@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { Socket } from 'node:net';
 import { endianness } from 'node:os';
 import { createInterface } from 'node:readline';
-import { createGPU } from '../../provider-adapter.js';
+import { createGPU } from '../../provider.js';
 
 assert.equal(endianness(), 'LE');
 const addon = createRequire(import.meta.url)(process.argv[2]);

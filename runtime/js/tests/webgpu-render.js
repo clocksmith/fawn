@@ -1,7 +1,7 @@
 // The application uses only ordinary WebGPU methods after adapter selection.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { createGPU } from '../provider-adapter.js';
+import { createGPU } from '../provider.js';
 import { graphics, interpolatedGraphics } from './wgsl-graphics.js';
 
 const hardware = process.argv.includes('--hardware');
@@ -10,8 +10,7 @@ const gpu = createGPU({ backend: 'vulkan', adapterType });
 const adapter = await gpu.requestAdapter({ forceFallbackAdapter: !hardware });
 assert.ok(adapter, 'The explicitly selected ' + adapterType + ' Vulkan adapter is required');
 const device = await adapter.requestDevice();
-assert.equal(device.adapterInfo.adapterType, adapterType);
-if (hardware) assert.ok([1, 2].includes(device.adapterInfo.deviceType), 'Expected an integrated or discrete GPU');
+assert.equal(adapter.info.isFallbackAdapter, !hardware);
 try {
   device.pushErrorScope('validation');
   const formatArg = process.argv.find(arg => arg.startsWith('--format='));

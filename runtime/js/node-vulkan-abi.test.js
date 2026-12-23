@@ -3,13 +3,11 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
-import { requestRawDevice } from './provider.js';
 
 const abiPath = process.env.DOE_JS_VULKAN_NODE_ABI;
 const run = abiPath && !process.versions.bun && !process.versions.deno ? test : test.skip;
 
-run('Node Vulkan enforces adapter selection and owns its transport handles', async () => {
-  await assert.rejects(requestRawDevice({ backend: 'vulkan', abiPath }), /Choose adapterType/);
+run('Node Vulkan owns its transport handles', async () => {
   const { openTransport } = createRequire(import.meta.url)(abiPath);
   const first = openTransport(), second = openTransport();
   const instance = new BigUint64Array(1);

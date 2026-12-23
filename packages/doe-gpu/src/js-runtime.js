@@ -20,7 +20,6 @@ let engine = null;
 let engineSource = '';
 // The host of the first GPU created here; providerInfo() reports it.
 let running = null;
-const hosts = new WeakMap();
 addValidityCheck(object => isInvalid(object));
 
 // A source checkout runs its own engine; an installed package runs the
@@ -51,17 +50,16 @@ function startEngine(use) {
 }
 
 function create(createArgs = null) {
-  return startEngine(({ createHostGPU, resolveHost }) => {
+  return startEngine(({ createGPU, resolveHost }) => {
     const host = resolveHost(createOptions(createArgs));
-    const gpu = createHostGPU({ ...host, abiPath: host.libraryPath });
+    const gpu = createGPU({ ...host, abiPath: host.libraryPath });
     running ??= host;
-    hosts.set(gpu, host);
     return gpu;
   });
 }
 
 function setupGlobals(target, gpu, options) {
-  return setupGlobalsOnTarget(target, gpu, { ...globals, ...loadEngine().hostInterfaces(hosts.get(gpu)) }, options);
+  return setupGlobalsOnTarget(target, gpu, { ...globals, ...loadEngine().interfaces }, options);
 }
 
 function providerInfo() {

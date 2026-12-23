@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { compileWGSL, validateWGSL, WGSLError } from './wgsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
 import { resolveWGSL } from './wgsl-resolve.js';
+import { deviceTest } from './tests/frontend-fixture.js';
 import { storageValues, vectorValues } from './tests/wgsl-vector-values.js';
 import { storageStruct } from './tests/wgsl-storage-struct.js';
 import { bitwise } from './tests/wgsl-bitwise.js';
@@ -411,57 +412,44 @@ hostTest(
   },
 );
 
-// Exercise both declared arrays past their end in an over-dispatch. Equivalent to the public
-// provider entry points, with explicit ABI and adapter selection for opt-in host execution.
-for (const backend of ['metal', 'vulkan']) {
-  const abiPath = process.env[`DOE_JS_${backend.toUpperCase()}_ABI`];
-  hostTest(
-    `the ${backend} provider preserves the eight-word arithmetic and bounds oracle`,
-    { skip: !process.versions.bun || !abiPath },
-    async () => {
-      const { requestRawDevice } = await import('./provider.js');
-      const device = await requestRawDevice({
-        backend,
-        abiPath,
-        adapterType: process.env.DOE_JS_VULKAN_ADAPTER_TYPE,
-      });
-      try {
-        const module = device.createShaderModule({ code: indexed });
-        const pipeline = device.createComputePipeline({
-          layout: 'auto',
-          compute: { module, entryPoint: 'main' },
-        });
-        const input = device.createBuffer({ size: 20, usage: 0x80 | 0x08 });
-        const output = device.createBuffer({ size: 32, usage: 0x80 | 0x04 });
-        const readback = device.createBuffer({ size: 32, usage: 0x01 | 0x08 });
-        device.queue.writeBuffer(input, 0, Uint32Array.of(0xffffffff, 7, 0, 11, 42));
-        const group = device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(0),
-          entries: [
-            { binding: 0, resource: { buffer: input } },
-            { binding: 1, resource: { buffer: output } },
-          ],
-        });
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginComputePass();
-        pass.setPipeline(pipeline);
-        pass.setBindGroup(0, group);
-        pass.dispatchWorkgroups(2);
-        pass.end();
-        encoder.copyBufferToBuffer(output, 0, readback, 0, 32);
-        device.queue.submit([encoder.finish()]);
-        await readback.mapAsync(1);
-        assert.deepEqual(
-          [...new Uint32Array(readback.getMappedRange())],
-          [6, 22, 2, 45, 139, 5, 6, 7],
-        );
-        readback.unmap();
-        input.destroy();
-        output.destroy();
-        readback.destroy();
-      } finally {
-        await device.destroy();
-      }
-    },
-  );
-}
+// The dispatch runs past the end of both arrays. WGSL 6.5.7 lets a load there return any value of the buffer or zero,
+// and a store there change any element or none, so those words have a set of right answers. The others have one.
+deviceTest('arithmetic is exact inside both arrays and stays in the buffer past their end', async device => {
+  const module = device.createShaderModule({ code: indexed });
+  const pipeline = device.createComputePipeline({
+    layout: 'auto',
+    compute: { module, entryPoint: 'main' },
+  });
+  const input = device.createBuffer({ size: 20, usage: 0x80 | 0x08 });
+  const output = device.createBuffer({ size: 32, usage: 0x80 | 0x04 });
+  const readback = device.createBuffer({ size: 32, usage: 0x01 | 0x08 });
+  const source = Uint32Array.of(0xffffffff, 7, 0, 11, 42);
+  device.queue.writeBuffer(input, 0, source);
+  const group = device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: input } },
+      { binding: 1, resource: { buffer: output } },
+    ],
+  });
+  const encoder = device.createCommandEncoder();
+  const pass = encoder.beginComputePass();
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(0, group);
+  pass.dispatchWorkgroups(2);
+  pass.end();
+  encoder.copyBufferToBuffer(output, 0, readback, 0, 32);
+  device.queue.submit([encoder.finish()]);
+  await readback.mapAsync(1);
+  const words = [...new Uint32Array(readback.getMappedRange())];
+  assert.deepEqual(words.slice(0, source.length), [6, 22, 2, 45, 139]);
+  const stored = index => [...source, 0].map(value => (value * 3 + index + (value > 10 ? 9 : 0)) >>> 0);
+  const strayStores = [8, 9, 10, 11, 12, 13, 14, 15].flatMap(stored);
+  for (let index = source.length; index < words.length; index++) {
+    assert.ok([...stored(index), ...strayStores].includes(words[index]), `word ${index} is ${words[index]}`);
+  }
+  readback.unmap();
+  input.destroy();
+  output.destroy();
+  readback.destroy();
+});

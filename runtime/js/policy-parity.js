@@ -1,11 +1,11 @@
 // Exercise the existing managed-compute policy on a single independent JS device.
 import assert from 'node:assert/strict';
 import { prepareComputeProgram } from '../../packages/doe-gpu/src/compute-program.js';
-import { requestRawDevice } from './provider.js';
+import { openDevice } from './tests/open-device.js';
 
 const adapterType = process.argv[2];
 assert.ok(['software', 'hardware'].includes(adapterType), 'select software or hardware explicitly');
-const device = await requestRawDevice({ backend: 'vulkan', adapterType });
+const device = await openDevice({ backend: 'vulkan', adapterType });
 const weights = Uint32Array.from({ length: 16 }, (_, i) => i + 3);
 const stepCount = 8;
 const oracle = Uint32Array.from(weights, (x) => (x + 1) * stepCount);
