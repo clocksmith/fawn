@@ -309,10 +309,13 @@ void native_device_release(void *identity)
         return;
     }
     bool last = native_release_count(&device->references);
-    /* A live Metal worker sleeps until only its own lease remains: completed
+    /* With nothing pending the worker sleeps until only its own lease remains,
+     * so any other lease drop would wake it, and contend for this mutex, for
+     * nothing. A live Metal worker also sleeps through pending work: completed
      * handlers, not lease drops, report Metal completion (metal_progress.c). */
-    if (!last && (device->backend.kind != WGPUBackendType_Metal || native_metal_completion_armed(device) ||
-            atomic_load_explicit(&device->references, memory_order_acquire) == 1))
+    const bool worker_waits = device->backend.kind == WGPUBackendType_Metal ?
+        native_metal_completion_armed(device) : device->pending != NULL;
+    if (!last && (worker_waits || atomic_load_explicit(&device->references, memory_order_acquire) == 1))
         native_pending_progress_wake(device);
     native_unlock(device);
     if (!last) return;

@@ -318,12 +318,38 @@ static native_failure staged_queue_write(native_buffer *destination, uint64_t of
         (native_command_handle){.kind = WGPUBackendType_Vulkan, .value.vulkan = commands});
 }
 
+/* A small write costs less than the failure records and leases of the general
+ * path. With nothing pending and no failure to report, a Vulkan or Metal write
+ * is only a validated copy under the mutex: no callback runs and the mutex is
+ * never dropped, so the caller's own handles are lease enough. Anything else
+ * returns false with nothing written: every error, a buffer that open Metal
+ * writes own, and an upload that may be shared. */
+static bool idle_queue_write(native_device *device, doe_resource_buffer *buffer,
+    uint64_t offset, const void *bytes, size_t size)
+{
+    const WGPUBackendType kind = device->backend.kind;
+    if ((kind != WGPUBackendType_Vulkan && kind != WGPUBackendType_Metal) ||
+        device->backend.upload_policy != DOE_NATIVE_UPLOAD_DEFAULT || !bytes) return false;
+    native_lock(device);
+    bool written = !device->pending && device->retired_failure.status == NATIVE_OK && !device->snapshot &&
+        doe_resource_buffer_write_validate(buffer, device, offset, size) == DOE_RESOURCE_OK;
+    if (written) {
+        const native_buffer *payload = doe_resource_buffer_native(buffer);
+        written = kind == WGPUBackendType_Vulkan ?
+            doe_vk_buffer_write(payload->handle.vulkan, offset, bytes, size) == DOE_VK_OK :
+            !native_shared_upload_candidate(buffer, payload, offset, size) &&
+                doe_mtl_buffer_write(payload->handle.metal, offset, bytes, size) == DOE_MTL_OK;
+    }
+    native_unlock(device);
+    return written;
+}
+
 void wgpuQueueWriteBuffer(WGPUQueue handle, WGPUBuffer buffer_handle,
     uint64_t offset, const void *bytes, size_t size)
 {
     native_device *device = (native_device *)handle;
     doe_resource_buffer *buffer = (doe_resource_buffer *)buffer_handle;
-    if (!device) return;
+    if (!device || idle_queue_write(device, buffer, offset, bytes, size)) return;
     native_device_retain(device);
     doe_resource_buffer_retain(buffer);
     native_lock(device);
