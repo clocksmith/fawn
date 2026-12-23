@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const INTEGRATION_DIRECTORY = fileURLToPath(new URL('../integration/', import.meta.url));
 const INTEGRATION_HOSTS = Object.freeze(['node', 'bun', 'deno']);
@@ -24,19 +24,21 @@ async function discoverEntrypoints(hosts) {
     .sort();
 }
 
-function hostInvocation(host, filePath) {
+/** The command that runs a file on a host, after `preload` when one is given. */
+function hostInvocation(host, filePath, preload) {
   if (host === 'bun') {
-    return { command: typeof Bun !== 'undefined' ? process.execPath : 'bun', args: [filePath] };
+    return { command: typeof Bun !== 'undefined' ? process.execPath : 'bun', args: [...(preload ? ['--preload', preload] : []), filePath] };
   }
   if (host === 'deno') {
     return { command: typeof Deno !== 'undefined' ? Deno.execPath() : 'deno', args: ['run', '--allow-all', filePath] };
   }
-  return { command: typeof Bun === 'undefined' ? process.execPath : 'node', args: [filePath] };
+  return { command: typeof Bun === 'undefined' ? process.execPath : 'node',
+    args: [...(preload ? ['--import', pathToFileURL(preload).href] : []), filePath] };
 }
 
 /** Run one entrypoint to completion. `code` is null when a signal or the timeout ended it. */
-function runEntrypoint(host, fileName, { env = process.env, timeoutMs = 0 } = {}) {
-  const { command, args } = hostInvocation(host, join(INTEGRATION_DIRECTORY, fileName));
+function runEntrypoint(host, fileName, { env = process.env, timeoutMs = 0, preload } = {}) {
+  const { command, args } = hostInvocation(host, join(INTEGRATION_DIRECTORY, fileName), preload);
   return new Promise((resolve) => {
     const child = spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
     const result = { fileName, code: null, signal: null, timedOut: false, stdout: '', stderr: '' };

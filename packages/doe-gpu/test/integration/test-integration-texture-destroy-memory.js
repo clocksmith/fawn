@@ -10,11 +10,15 @@
 // (/proc/self/fdinfo), so device memory counts on CPU and physical adapters.
 
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { setupGlobals } from '../../src/index.js';
 
+if (!existsSync('/proc/self/status')) {
+  console.log('texture destroy memory: skipped (needs /proc/self/status)');
+  process.exit(0);
+}
 setFlagsFromString('--expose-gc');
 const collectGarbage = runInNewContext('gc');
 

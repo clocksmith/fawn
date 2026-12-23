@@ -33,16 +33,20 @@ zero-size-buffers                c pass  js pass
 ## C only: 51
 3d-color-attachment           c pass  js fail
     js: AssertionError [ERR_ASSERTION]: 3d attachments with in-range depth slices are valid
+    js first WebGPU error: GPUValidationError: WGSL 6:5: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
 adapter-pci-identity          c pass  js fail
     js: AssertionError [ERR_ASSERTION]: doe-js: vendorID is an integer
 auto-layout-exclusivity       c pass  js fail
     js: AssertionError [ERR_ASSERTION]: compute: its own automatic layout is valid
+    js first WebGPU error: GPUValidationError: WGSL 2:5: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
 bind-group-entry-rules        c pass  js fail
     js: AssertionError [ERR_ASSERTION]: sampled texture
+    js first WebGPU error: GPUValidationError: Unsupported texture usage
 binding-number-limit          c pass  js fail
     js: AssertionError [ERR_ASSERTION]: @binding(999) shader modules
 binding-resource-shorthand    c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    js first WebGPU error: GPUValidationError: WGSL 2:29: expected '<', found 'tex'
 color-bytes-per-sample        c pass  js fail
     js: AssertionError [ERR_ASSERTION]: a bundle encoder with color formats at the limit is valid
 command-recording             c pass  js fail
@@ -51,50 +55,64 @@ compute-program               c pass  js fail
     js: Error: shaders.ordered: expected valid WGSL; received WGSL 4:32: invalid or reserved name '='
 creation-errors               c pass  js fail
     js: AssertionError [ERR_ASSERTION]: createBuffer returns a GPUBuffer
+    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
 destroyed-texture             c pass  js fail
     js: AssertionError [ERR_ASSERTION]: createView of a destroyed texture is valid
 device-lost                   c pass  js fail
     js: DOMException [OperationError]: Device has been destroyed
 draw-bind-groups              c pass  js fail
     js: AssertionError [ERR_ASSERTION]: pass draw with an equal explicit layout is valid
+    js first WebGPU error: GPUValidationError: WGSL 2:5: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
 dynamic-offsets               c pass  js fail
     js: AssertionError [ERR_ASSERTION]: compute dynamic offsets encode without errors
+    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
 encoder-open-state            c pass  js fail
     js: AssertionError [ERR_ASSERTION]: draw on an ended render pass
 encoder-validation            c pass  js fail
     js: AssertionError [ERR_ASSERTION]: 7 "256" and 256.75 convert to 256; undefined unbinds
+    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
 error-routing                 c pass  js fail
     js: AssertionError [ERR_ASSERTION]: misaligned copy then invalid-object copy: finish() returns an invalid command buffer
+    js first WebGPU error: GPUValidationError: copy.size: expected a nonnegative four-byte-aligned integer
 explicit-layout-overdispatch  c pass  js fail
     js: Error: explicit-layout overdispatch produced [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; expected first nine near 0.7310585786300049
+    js first WebGPU error: GPUValidationError: WGSL 11:43: unsupported function or constructor 'exp'
 external-texture-view         c pass  js fail
     js: AssertionError [ERR_ASSERTION]: externalTexture layout
 gpu-namespace                 c pass  js fail
     js: FAIL: command encoder finish with open compute pass is a validation error -- Encoder is finished or a pass is open
 high-binding-numbers          c pass  js fail
     js: AssertionError [ERR_ASSERTION]: 40: matching layout
+    js first WebGPU error: GPUValidationError: WGSL 2:1: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
 high-compute-bindings         c pass  js fail
     js: Error: high compute bindings produced 0; expected 6
+    js first WebGPU error: GPUValidationError: WGSL 3:32: expected '<', found 'sampled'
 indirect-dispatch-limits      c pass  js fail
     js: TypeError: pass.dispatchWorkgroupsIndirect is not a function
+    js first WebGPU error: GPUValidationError: WGSL 1:60: expected ';', found '<'
 indirect-texture-bindings     c pass  js fail
     js: TypeError: indirectPass.dispatchWorkgroupsIndirect is not a function
+    js first WebGPU error: GPUValidationError: WGSL 3:31: expected '<', found 'sampled'
 live-simulation               c pass  js fail
     js: Error: device.gpuRecording: expected Vulkan GPU recording with a current addon and library; received unavailable
 long-submitted-work           c pass  js fail
     js: Error: the workload was rejected: WGSL 3:5: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
 multi-target-bundle           c pass  js fail
     js: AssertionError [ERR_ASSERTION]: a bundle with the pass layout executes without errors
+    js first WebGPU error: GPUValidationError: renderPipeline.fragment.targets: expected one supported color target
 native-texture-commands       c pass  js fail
     js: Error: storage texture dispatch/readback iteration 0 produced [0, 0, 0, 0]; expected [64, 128, 191, 255]
+    js first WebGPU error: GPUValidationError: Unsupported texture usage
 nested-blocks                 c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
 occlusion-query               c pass  js fail
     js: TypeError: device.createQuerySet is not a function
 pipeline-layout-bindings      c pass  js fail
     js: AssertionError [ERR_ASSERTION]: compute pipeline with a matching layout is valid
+    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
 render-bind-groups            c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    js first WebGPU error: GPUValidationError: WGSL 2:3: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
 render-pass-admission         c pass  js fail
     js: AssertionError [ERR_ASSERTION]: a pass with both aspects with all ops is valid
 render-pass-descriptor        c pass  js fail
@@ -103,32 +121,41 @@ render-pipeline-entry-points  c pass  js fail
     js: TypeError: Right-hand side of 'instanceof' is not an object
 render-raster-state           c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    js first WebGPU error: GPUValidationError: Invalid mip or sample count
 render-state-values           c pass  js fail
     js: AssertionError [ERR_ASSERTION]: linear filtering read 0, expected 0.5
+    js first WebGPU error: GPUValidationError: WGSL 6:51: graphics locations currently require f32 elements
 set-immediates                c pass  js fail
     js: AssertionError [ERR_ASSERTION]: 3-byte content
 srgb-view-formats             c pass  js fail
     js: AssertionError [ERR_ASSERTION]: rgba8unorm texel 0: srgb view decoded as unorm
+    js first WebGPU error: GPUValidationError: WGSL 2:29: expected '<', found 'as_srgb'
 stage-storage-limits          c pass  js fail
     js: AssertionError [ERR_ASSERTION]: 9 fragment entries exceed maxStorageBuffersInFragmentStage
 stencil-binding               c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
 storage-texture-visibility    c pass  js fail
     js: Error: storage texture visibility produced [0, 0]; expected [11, 29]
+    js first WebGPU error: GPUValidationError: WGSL 2:31: expected '<', found 'source'
 texture-copy-aspects          c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+    js first WebGPU error: GPUValidationError: Unsupported texture dimension or format
 texture-view-defaults         c pass  js fail
     js: AssertionError [ERR_ASSERTION]: 2d-array default view binds: bindGroup.layout: expected a layout on this device
+    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
 texture-view-swizzle          c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
 texture-write-layout          c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    js first WebGPU error: GPUValidationError: Unsupported texture dimension or format
 timestamp-normalization       c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
 timestamp-query               c pass  js fail
     js: AssertionError [ERR_ASSERTION]: selected adapter must support timestamp-query
 usage-scope                   c pass  js fail
     js: AssertionError [ERR_ASSERTION]: sampling another layer than the attachment is valid
+    js first WebGPU error: GPUValidationError: Unsupported texture usage
 webgpu-globals                c pass  js fail
     js: AssertionError [ERR_ASSERTION]: GPUAdapter is installed
 wrapper-internals             c pass  js fail
@@ -139,6 +166,7 @@ shader-semantics  c fail  js fail
     c: FAIL: an override-expression initializes a private variable / batched: GPUPipelineError: GPUDevice.createComputePipeline: GPUShaderModule is invalid …
     c known: the C compiler rejects `override N: u32 = 6u; var<private> value: u32 = N;`, which WGSL allows
     js: FAIL: declaration identifier diagnostics: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+    js first WebGPU error: GPUValidationError: WGSL 1:15: unsupported function or constructor 'mix'
 
 ## Not applicable on this machine: 2
 metal-buffer-limits        c skip  js skip
