@@ -54,9 +54,10 @@ try {
   const firstProgram = await prepareComputeProgram(firstDevice, descriptor, { execution: 'webgpu' });
   const secondProgram = await prepareComputeProgram(secondDevice, descriptor, { execution: 'webgpu' });
   try {
-    assert.throws(() => secondDevice.createComputePipeline({ layout: 'auto',
-      compute: { module: firstShader, entryPoint: 'main' } }),
-    (error) => error.reason === 'validation' && /shader (created by|from) this device/.test(error.message));
+    // WebGPU reports it on the device and returns an invalid pipeline.
+    secondDevice.pushErrorScope('validation');
+    secondDevice.createComputePipeline({ layout: 'auto', compute: { module: firstShader, entryPoint: 'main' } });
+    assert.match((await secondDevice.popErrorScope())?.message ?? '', /device/);
     firstDevice.destroy();
     await firstProgram.close();
     await assert.rejects(firstShader.getCompilationInfo(), /GPUDevice was destroyed/);

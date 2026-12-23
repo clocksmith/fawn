@@ -65,14 +65,35 @@ shader, pipeline, bindings, and commands after completion or failure. Buffers
 supplied by the caller remain caller-owned. Concurrent one-shot calls retain
 their own temporary commands and resources.
 
-While an error scope is pushed or an `uncapturederror` handler or listener is
-registered, a synchronous creation that fails validation reports one
-`GPUValidationError` there and returns an invalid object, as WebGPU specifies.
+A synchronous creation that fails validation does not throw. As WebGPU
+specifies, it reports one `GPUValidationError` and returns an invalid object.
 Every later use of that object is a validation error; an encoder that used one
-reports at `finish()` and returns an invalid command buffer. With no scope and
-no handler, the creation throws instead; a missing descriptor or an argument
-of the wrong type always throws `TypeError`. `createComputePipelineAsync` and
-`createRenderPipelineAsync` reject with `GPUPipelineError` and report nothing.
+reports at `finish()` and returns an invalid command buffer. Catch these errors
+in one of two ways:
+
+```js
+device.pushErrorScope('validation');
+const pipeline = device.createComputePipeline(descriptor);
+const error = await device.popErrorScope(); // null, or what was wrong
+
+device.addEventListener('uncapturederror', (event) => {
+  report(event.error); // every error that no scope caught
+  event.preventDefault(); // keep it off the console
+});
+```
+
+An error that no scope catches is also written to the console as
+`WebGPU uncaptured validation error: <message>`, unless a listener calls
+`preventDefault()`. Earlier versions threw the error from the call when there was
+neither a scope nor a listener: code that relied on `try`/`catch` needs one of the
+two forms above.
+
+These still throw or reject: a missing descriptor or an argument of the wrong
+type throws `TypeError`; `createComputePipelineAsync` and
+`createRenderPipelineAsync` reject with `GPUPipelineError` and report nothing;
+and Doe's own helpers that return a promise, such as `gpu.bind(device).compute()`,
+`kernel.run()` and `buffer.read()`, reject with the first validation error of
+their work.
 
 ## Repeated computation
 

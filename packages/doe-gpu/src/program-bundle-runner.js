@@ -231,7 +231,8 @@ async function compileWgslModules(device, loaded) {
         throw new Error(`Program Bundle WGSL compile failed for "${declaration.id}": ${errors.map((error) => error.message).join('; ')}`);
       }
     }
-    device.createComputePipeline({
+    // Rejects when the module has no such entry point; the synchronous call only reports it.
+    await device.createComputePipelineAsync({
       layout: 'auto',
       compute: { module: shaderModule, entryPoint: declaration.entry },
     });
