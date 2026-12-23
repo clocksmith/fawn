@@ -153,11 +153,14 @@ const uint8_t *get_bytes(napi_env env, napi_value v, size_t *length) {
     void *data = nullptr;
     napi_value ab = nullptr;
     size_t offset = 0;
-    require(napi_get_typedarray_info(env, v, &type, length, &data, &ab, &offset) == napi_ok,
+    require(napi_get_typedarray_info(env, v, &type, length, nullptr, &ab, &offset) == napi_ok,
             "invalid TypedArray");
     bool ordinary = false;
     require(ab && napi_is_arraybuffer(env, ab, &ordinary) == napi_ok && ordinary,
             "SharedArrayBuffer is unsupported");
+    // Asking for the ArrayBuffer moves a small array's storage in Bun, so take the data pointer after it.
+    require(napi_get_typedarray_info(env, v, nullptr, nullptr, &data, nullptr, nullptr) == napi_ok,
+            "invalid TypedArray");
     if (type == napi_uint32_array) *length *= sizeof(uint32_t);
     else if (type == napi_uint8_array) {}
     else throw std::invalid_argument("expected Uint8Array or Uint32Array");
