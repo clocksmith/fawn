@@ -104,10 +104,12 @@ test('subgroup operations only need their own subgroup to agree', () => {
     fn main(@builtin(subgroup_id) id: u32, @builtin(subgroup_invocation_id) lane: u32) { ${body} }`,
     { features: ['subgroups'] }).messages.map(({ message }) => message);
   assert.deepEqual(messages('if (id == 1) { _ = subgroupAdd(lane); }'), []);
-  assert.deepEqual(messages('if (subgroupAny(lane == 3)) { _ = subgroupAdd(lane); }'), []);
+  assert.deepEqual(messages('if (subgroupAny(id == 3)) { _ = subgroupAdd(lane); }'), []);
+  // WGSL counts the argument too, although every invocation gets the same result.
+  assert.match(messages('if (subgroupAny(lane == 3)) { _ = subgroupAdd(lane); }')[0], /'subgroupAdd' needs uniform/);
   assert.deepEqual(messages('_ = subgroupShuffleUp(lane, id); workgroupBarrier();'), []);
   assert.match(messages('if (id == 1) { workgroupBarrier(); }')[0], /'workgroupBarrier' needs uniform/);
-  assert.match(messages('if (subgroupAny(lane == 3)) { workgroupBarrier(); }')[0], /'workgroupBarrier' needs uniform/);
+  assert.match(messages('if (subgroupAny(id == 3)) { workgroupBarrier(); }')[0], /'workgroupBarrier' needs uniform/);
   assert.match(messages('if (lane == 1) { _ = subgroupAdd(lane); }')[0], /'subgroupAdd' needs uniform/);
   assert.match(messages('_ = subgroupShuffleUp(id, lane);')[0], /'subgroupShuffleUp' needs the same value/);
 });
