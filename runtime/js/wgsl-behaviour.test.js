@@ -16,7 +16,7 @@ async function openDevice() {
     return provider.requestRawDevice({ backend: 'vulkan', adapterType: 'software' });
   }
   if (!provider.createHostGPU) return null;
-  try { provider.resolveHost(); } catch { return null; }
+  try { if (!provider.resolveHost().isShared) return null; } catch { return null; }
   return (await provider.createHostGPU().requestAdapter()).requestDevice();
 }
 

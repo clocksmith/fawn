@@ -45,7 +45,7 @@ class Program {
     this.name = declaration.name;
     this.stage = declaration.stage;
     this.nextId = 1;
-    this.functions = []; // Callees before callers.
+    this.waiting = []; // Bodies still to lower.
     this.constants = []; // Constant arrays and matrices that are indexed dynamically.
     this.specialized = new Map();
     this.known = new Map(); // Variable declaration -> global.
@@ -111,7 +111,10 @@ class Program {
       this.discarded = { kind: 'global', id: this.nextId++, name: 'discarded', space: 'private', access: 'read_write', type: BOOL, init: false };
       this.variables.push(this.discarded);
     }
-    this.body = new EntryLowering(this, declaration).entry();
+    const lowering = new EntryLowering(this, declaration);
+    this.body = lowering.entry();
+    while (this.waiting.length) this.waiting.pop()();
+    this.functions = calleesFirst(lowering.calls);
     this.bindings = this.variables.filter(item => item.group !== null && item.group !== undefined)
       .sort((a, b) => a.group - b.group || a.binding - b.binding);
   }
@@ -172,11 +175,12 @@ class Program {
     if (!this.specialized.has(declaration)) this.specialized.set(declaration, new Map());
     const versions = this.specialized.get(declaration);
     const key = shape.join(' ');
-    if (!versions.has(key)) versions.set(key, this.lowerFunction(declaration, args));
+    if (!versions.has(key)) versions.set(key, this.declareFunction(declaration, args));
     return { lowered: versions.get(key), values };
   }
 
-  lowerFunction(declaration, args) {
+  /** Give a function its parameters now. Its body waits, so a long chain of calls does not nest here. */
+  declareFunction(declaration, args) {
     const lowering = new FunctionLowering(this, declaration);
     const params = [];
     const parameter = (type, name) => {
@@ -198,9 +202,9 @@ class Program {
       } else if (arg.kind === 'global') lowering.values.set(param, arg);
       else lowering.bind(param, parameter(arg.type, param.name));
     });
-    lowering.block(declaration.body);
-    const lowered = { id: this.nextId++, name: declaration.name, params, result: declaration.result, body: lowering.out };
-    this.functions.push(lowered);
+    const { name, result } = declaration;
+    const lowered = { id: this.nextId++, name, params, result, body: lowering.out, calls: lowering.calls, pure: false };
+    this.waiting.push(() => lowering.block(declaration.body));
     return lowered;
   }
   polyfill(name, type) {
@@ -268,6 +272,24 @@ class Program {
         this.clear(lowering, lowering.step(path, { kind: 'index', index, of: type })));
     }
   }
+}
+
+/** Every function reached from `calls`, each after the functions it calls. */
+function calleesFirst(calls) {
+  const ordered = [], seen = new Set();
+  const stack = [{ fn: null, next: calls.values() }];
+  while (stack.length) {
+    const { fn, next } = stack[stack.length - 1];
+    const { value, done } = next.next();
+    if (done) {
+      if (fn) ordered.push(fn);
+      stack.pop();
+    } else if (!seen.has(value)) {
+      seen.add(value);
+      stack.push({ fn: value, next: value.calls.values() });
+    }
+  }
+  return ordered;
 }
 
 /** Build the program of one entry point, or throw WGSLError when it or a constant does not exist. */

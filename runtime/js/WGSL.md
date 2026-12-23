@@ -130,3 +130,10 @@ order. This is the rule for `interstageMask`; today the generator keeps source o
 - The shader still computes its complete return value. Only the declared outputs change.
 - With the option, an output location above 31 throws `WGSLError`. Without it, every output is declared.
 - Compile both stages with DXC `-pack-prefix-stable`, so that a builtin after the user fields does not move them.
+
+## Known gaps
+
+- Uniformity analysis is missing. A barrier, a derivative or an implicit-level texture sample in non-uniform control
+  flow is accepted, although WGSL refuses it. The test "workgroup, private, pointer and barrier restrictions are checked
+  before emission" in `wgsl-workgroup-memory.test.js` fails for this reason.
+- The HLSL generator still uses the first compiler and accepts a much smaller part of WGSL.
