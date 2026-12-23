@@ -43,9 +43,9 @@ class Recorder {
 
   fail(message) { this.problem ??= message; }
 
-  /** Keep a validation failure for finish(). Anything else is a bug and is rethrown. */
+  /** Keep a validation failure for finish(). A driver error is also reported at once; anything else is a bug and is rethrown. */
   capture(error) {
-    if (!(error instanceof ValidationFailure)) throw error;
+    if (!(error instanceof ValidationFailure)) this.device.capture(error);
     this.fail(error.message);
   }
 }

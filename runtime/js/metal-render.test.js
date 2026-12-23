@@ -1,53 +1,9 @@
 // Exact pixels of render pipelines and passes, worked out from the WebGPU spec. Run it as metal-driver.test.js says.
 // Most shaders are hand-written Metal, because the WGSL compiler has no textures and few stage inputs yet.
 import assert from 'node:assert/strict';
-import { buildRenderPipeline } from './metal-render-pipeline.js';
 import { C, createBuffer, createTexture, createView, readBytes, run, runMetal, submit, withDriver } from './tests/metal-fixture.js';
+import { FULL, HEADER, KEEP, NO_BLEND, PRIMITIVE, color, depth, depthState, floatBuffer, pass, picture, pipeline, pixels, render, target } from './tests/metal-render-fixture.js';
 import { createWGSLModule, reflectWGSL } from './wgsl.js';
-
-const HEADER = '#include <metal_stdlib>\nusing namespace metal;\n';
-const FULL = 'vertex float4 doe_v(uint i [[vertex_id]]) { return float4(i == 1 ? 3 : -1, i == 2 ? 3 : -1, 0.5, 1); }';
-const WHITE = 'fragment float4 doe_f() { return float4(1); }';
-const NO_BLEND = { format: 'rgba8unorm', writeMask: 15, blend: null };
-const KEEP = Object.freeze({ compare: 'always', failOp: 'keep', depthFailOp: 'keep', passOp: 'keep' });
-const PRIMITIVE = Object.freeze({ topology: 'triangle-list', stripIndexFormat: null, frontFace: 'ccw', cullMode: 'none', unclippedDepth: false });
-const depthState = (rest) => ({ format: 'depth32float', depthWriteEnabled: false, depthCompare: 'always', stencilFront: KEEP, stencilBack: KEEP,
-  stencilReadMask: 0xffffffff, stencilWriteMask: 0xffffffff, depthBias: 0, depthBiasSlopeScale: 0, depthBiasClamp: 0, ...rest });
-
-function pipeline(driver, { vertex = FULL, fragment = WHITE, buffers = [], targets = [NO_BLEND], primitive = {}, depthStencil = null, multisample = {}, layouts = [] }) {
-  const compile = (source, name) => ({ handle: driver.functions.source(HEADER + source, name), usesBufferSizes: false });
-  return buildRenderPipeline(driver, { layout: driver.createPipelineLayout({ label: '', bindGroupLayouts: layouts, immediateSize: 0 }),
-    vertex: { buffers }, primitive: { ...PRIMITIVE, ...primitive }, depthStencil, multisample: { count: 1, mask: 0xffffffff, alphaToCoverageEnabled: false, ...multisample },
-    fragment: fragment && { targets } }, { vertex: compile(vertex, 'doe_v'), fragment: fragment && compile(fragment, 'doe_f') });
-}
-
-const color = (view, rest = {}) => ({ view, depthSlice: 0, resolveTarget: null, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0], ...rest });
-const depth = (view, rest = {}) => ({ view, depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1, depthReadOnly: false,
-  stencilLoadOp: 'clear', stencilStoreOp: 'store', stencilClearValue: 0, stencilReadOnly: false, ...rest });
-const pass = (colorAttachments, rest = {}) => ({ label: '', width: 4, height: 4, sampleCount: 1, colorAttachments, depthStencilAttachment: null,
-  timestampWrites: null, occlusionQuerySet: null, occlusionQueries: [], bindGroups: [], buffers: [], ...rest });
-const render = (driver, description, ...commands) => submit(driver, C.BEGIN_RENDER_PASS, description, ...commands, C.END_RENDER_PASS);
-
-/** Tight bytes of one mip of a color texture. */
-async function pixels(driver, texture, [width, height, layers = 1] = [texture.width, texture.height], mipLevel = 0) {
-  const row = width * texture.info.bytes, buffer = createBuffer(driver, 256 * height * layers);
-  submit(driver, C.COPY_TEXTURE_TO_BUFFER, { texture, mipLevel, aspect: 'all', x: 0, y: 0, z: 0, width, height, depth: layers, buffer, offset: 0,
-    bytesPerRow: 256, rowsPerImage: height });
-  const bytes = await readBytes(driver, buffer, 256 * height * layers);
-  return Uint8Array.from(Array.from({ length: height * layers }, (_, y) => [...bytes.subarray(y * 256, y * 256 + row)]).flat());
-}
-/** Which RGBA8 pixels have red, drawn as rows of # and dots. */
-const picture = (bytes, width) => Array.from({ length: bytes.length / 4 / width }, (_, y) =>
-  Array.from({ length: width }, (_, x) => (bytes[(y * width + x) * 4] ? '#' : '.')).join(''));
-const floatBuffer = (driver, ...values) => {
-  const buffer = createBuffer(driver, values.length * 4);
-  driver.writeBuffer(buffer, 0, new Uint8Array(Float32Array.from(values).buffer));
-  return buffer;
-};
-const target = (driver, size = [4, 4], format = 'rgba8unorm', rest = {}) => {
-  const texture = createTexture(driver, format, size, { usage: 0x17, ...rest });
-  return { texture, view: createView(driver, texture) };
-};
 
 run('a WGSL triangle, viewport, scissor, and exact clears', async () => {
   await withDriver(async (driver) => {
@@ -242,5 +198,76 @@ run('indirect draws, bundles and occlusion queries', async () => {
     // A later pass on the same set keeps results it does not name, and clears a query that draws nothing.
     queried([0, 4], ...query(0, ...draw), ...query(4));
     assert.deepEqual(await results(), [true, true, false, false, false, false]);
+  });
+});
+
+// Each quad covers one pixel of an 8-pixel row. Its instance attribute names the pixel.
+const QUAD_ROW = Object.freeze({ vertex: `struct In { float2 corner [[attribute(0)]]; float pixel [[attribute(1)]]; };
+  vertex float4 doe_v(In in [[stage_in]]) { return float4((in.pixel + in.corner.x) / 4 - 1, in.corner.y * 2 - 1, 0, 1); }`,
+buffers: [{ arrayStride: 8, stepMode: 'vertex', attributes: [{ format: 'float32x2', offset: 0, shaderLocation: 0 }] },
+  { arrayStride: 4, stepMode: 'instance', attributes: [{ format: 'float32', offset: 0, shaderLocation: 1 }] }] });
+const words = (driver, Type, ...values) => {
+  const buffer = createBuffer(driver, Math.ceil(values.length * Type.BYTES_PER_ELEMENT / 4) * 4);
+  driver.writeBuffer(buffer, 0, new Uint8Array(Type.from(values).buffer));
+  return buffer;
+};
+
+run('indirect draws that leave a buffer draw nothing', async () => {
+  for (const features of [[], ['indirect-first-instance']]) await withDriver(async (driver) => {
+    const { texture, view } = target(driver, [8, 1]), row = pipeline(driver, QUAD_ROW), strip = pipeline(driver, { ...QUAD_ROW, primitive: { topology: 'triangle-strip' } });
+    const corners = floatBuffer(driver, 0, 0, 1, 0, 0, 1, 1, 1, 9, 9), at = floatBuffer(driver, 0, 1, 2, 3, 4, 5, 6, 7);
+    const short = words(driver, Uint16Array, 0, 1, 2, 2, 1, 3, 5, 4, 0xffff, 0), long = words(driver, Uint32Array, 0, 1, 2, 0xffffffff, 2, 1, 3, 4);
+    const draw = async (format, args, { state = row, offset = 4 } = {}) => {
+      const indirect = words(driver, Uint32Array, ...Array(offset / 4).fill(77), ...args), indices = format === 'uint16' ? short : long;
+      render(driver, pass([color(view)], { width: 8, height: 1, buffers: [corners, at, indirect, indices] }), C.SET_RENDER_PIPELINE, state,
+        C.SET_VERTEX_BUFFER, 0, corners, 0, 40, C.SET_VERTEX_BUFFER, 1, at, 4, 16, ...(format ? [C.SET_INDEX_BUFFER, indices, format, 0, indices.size] : []),
+        format ? C.DRAW_INDEXED_INDIRECT : C.DRAW_INDIRECT, indirect, offset);
+      return picture(await pixels(driver, texture), 8)[0];
+    };
+    const NOTHING = '........', first = features.length ? '...##...' : NOTHING;
+    assert.equal(await draw(null, [4, 4, 0, 0], { state: strip }), '.####...'); // instances 0 to 3 are at pixels 1 to 4
+    assert.equal(await draw(null, [4, 2, 0, 2], { state: strip }), first, 'first instance');
+    assert.equal(await draw(null, [4, 5, 0, 0], { state: strip }), NOTHING, 'too many instances');
+    assert.equal(await draw(null, [4, 1, 2, 0], { state: strip }), NOTHING, 'too many vertices');
+    assert.equal(await draw(null, [4, 1, 0xffffffff, 0], { state: strip }), NOTHING, 'a sum above 32 bits');
+    assert.equal(await draw('uint16', [6, 2, 0, 0, 0]), '.##.....');
+    assert.equal(await draw('uint16', [6, 2, 0, 0, 2]), first, 'first instance');
+    assert.equal(await draw('uint16', [6, 1, 0, 2, 0]), NOTHING, 'base vertex too high');
+    assert.equal(await draw('uint16', [6, 1, 0, 0xffffffff, 0]), NOTHING, 'negative vertex');
+    assert.equal(await draw('uint16', [3, 1, 5, 0, 0]), NOTHING, 'index 5 of five vertices');
+    assert.equal(await draw('uint16', [6, 1, 5, 0, 0]), NOTHING, 'more indices than the buffer has');
+    assert.equal(await draw('uint32', [7, 1, 0, 0, 0], { state: strip }), '.#......', 'a restart is not an index');
+    assert.equal(await draw('uint32', [3, 1, 3, 0, 0]), NOTHING, 'in a list it is one');
+  }, features);
+});
+
+run('indexed draws right after the GPU wrote the indices', async () => {
+  await withDriver(async (driver) => {
+    const { texture, view } = target(driver, [8, 1]), row = pipeline(driver, QUAD_ROW), COUNT = 6 * 3000; // several scan workgroups
+    const corners = floatBuffer(driver, 9, 9, 0, 0, 1, 0, 0, 1, 1, 1), at = floatBuffer(driver, 6, 2), indices = createBuffer(driver, COUNT * 2);
+    const setup = [C.SET_RENDER_PIPELINE, row, C.SET_VERTEX_BUFFER, 0, corners, 0, 40, C.SET_VERTEX_BUFFER, 1, at, 0, 8, C.SET_INDEX_BUFFER, indices, 'uint16', 0, COUNT * 2];
+    for (const [last, expected] of [[3, '..#.....'], [4, '........']]) { // base vertex 1 makes 3 the last good index
+      const values = Array.from({ length: COUNT }, (_, i) => (i === COUNT - 1 ? last : [0, 1, 2, 2, 1, 3][i % 6]));
+      const source = words(driver, Uint16Array, ...values);
+      submit(driver, C.COPY_BUFFER_TO_BUFFER, source, 0, indices, 0, COUNT * 2, C.BEGIN_RENDER_PASS, pass([color(view)], { width: 8, height: 1, buffers: [corners, at, indices] }),
+        ...setup, C.DRAW_INDEXED, COUNT, 1, 0, 1, 1, C.END_RENDER_PASS);
+      assert.equal(picture(await pixels(driver, texture), 8)[0], expected);
+    }
+    await driver.onSubmittedWorkDone();
+    render(driver, pass([color(view)], { width: 8, height: 1, buffers: [corners, at, indices] }), ...setup, C.DRAW_INDEXED, 6, 1, 0, 1, 1);
+    assert.equal(picture(await pixels(driver, texture), 8)[0], '..#.....', 'the processor scans once the GPU is done');
+  });
+});
+
+run('0xffff is an ordinary index in a list', async () => {
+  await withDriver(async (driver) => {
+    const corners = new Float32Array(2 * 65536);
+    corners.set([-1, 3, -1, -1, 3, -1], 2 * 65533);
+    const vertices = createBuffer(driver, corners.byteLength), indices = words(driver, Uint16Array, 65533, 65534, 65535, 0), { texture, view } = target(driver);
+    driver.writeBuffer(vertices, 0, new Uint8Array(corners.buffer));
+    const list = pipeline(driver, { vertex: 'struct In { float2 p [[attribute(0)]]; }; vertex float4 doe_v(In in [[stage_in]]) { return float4(in.p, 0, 1); }',
+      buffers: [{ arrayStride: 8, stepMode: 'vertex', attributes: [{ format: 'float32x2', offset: 0, shaderLocation: 0 }] }] });
+    render(driver, pass([color(view)]), C.SET_RENDER_PIPELINE, list, C.SET_VERTEX_BUFFER, 0, vertices, 0, corners.byteLength, C.SET_INDEX_BUFFER, indices, 'uint16', 0, 8, C.DRAW_INDEXED, 3, 1, 0, 0, 0);
+    assert.deepEqual(picture(await pixels(driver, texture), 4), ['####', '####', '####', '####']);
   });
 });

@@ -22,7 +22,7 @@ function vertexLayout(buffers) {
     const step = arrayStride ? STEP_FUNCTION[stepMode] : STEP_FUNCTION.constant;
     layouts.push(slot, arrayStride || Math.ceil(end / VERTEX_ALIGNMENT) * VERTEX_ALIGNMENT, step, step === STEP_FUNCTION.constant ? 0 : 1);
     for (const { format, offset, shaderLocation } of buffer.attributes) attributes.push(shaderLocation, VERTEX_FORMAT[format], offset, slot);
-    if (step === STEP_FUNCTION.vertex) fetches.push({ buffer: i, stride: arrayStride, end });
+    fetches.push({ buffer: i, stride: arrayStride, end, isPerInstance: stepMode === 'instance' });
   });
   return { layouts, attributes, fetches };
 }

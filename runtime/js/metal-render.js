@@ -1,15 +1,16 @@
 // Encodes render passes.
-import { COMMAND, DRIVER_ERROR, DriverError, commandLength } from './driver-contract.js';
+import { COMMAND, commandLength } from './driver-contract.js';
+import { STAGE } from './metal-bindings.js';
+import { MetalDrawGuard, NO_LIMIT, fetchLimits } from './metal-draw-guard.js';
 import { INDEX_TYPE, LOAD_ACTION, STORE_ACTION } from './metal-formats.js';
 import { ASPECT, mipSize } from './metal-images.js';
 import { INDEX_BYTES, indexRange } from './metal-index-ranges.js';
-import { STAGE } from './metal-bindings.js';
 import { FIRST_VERTEX_SLOT } from './metal-render-pipeline.js';
-import { OP } from './metal-stream.js';
+import { QUERY_BYTES } from './metal-queries.js';
+import { MetalStream, OP } from './metal-stream.js';
 import { BoundState, StageTables } from './metal-tables.js';
 
 const MAX_VERTEX_BUFFERS = 8;
-const QUERY_BYTES = 8;
 const TWO_32 = 2 ** 32;
 const VISIBILITY = Object.freeze({ off: 0, any: 1 });
 // State that a pipeline sets in the encoder, with the values a new encoder starts with.
@@ -20,11 +21,12 @@ const hasContents = ({ texture, baseMipLevel, baseArrayLayer }, aspect) =>
   (texture.contents[baseMipLevel * texture.slices + baseArrayLayer] & aspect) !== 0;
 
 class MetalRenderEncoder {
-  constructor(driver) {
+  constructor(driver, { allowsFirstInstance }) {
     this.driver = driver;
     this.queue = driver.queue;
     this.images = driver.images;
-    this.stream = driver.queue.stream;
+    this.stream = new MetalStream(); // apart, because draw checks found during the pass must run before it
+    this.guard = new MetalDrawGuard(driver, { allowsFirstInstance });
     this.state = new BoundState();
     this.vertexTables = new StageTables(this.stream, STAGE.vertex);
     this.fragmentTables = new StageTables(this.stream, STAGE.fragment);
@@ -52,7 +54,7 @@ class MetalRenderEncoder {
     const visibility = this.beginQueries(pass);
     const colors = pass.colorAttachments.map((attachment) => attachment && this.color(attachment));
     const { depth, stencil } = this.depthStencil(pass.depthStencilAttachment);
-    this.stream.beginRender({ colors, depth, stencil, visibility });
+    this.stream.beginRender({ colors, depth, stencil, visibility, ...this.driver.queries.passSamples(pass.timestampWrites) });
 
     this.vertexTables.reset();
     this.fragmentTables.reset();
@@ -65,7 +67,7 @@ class MetalRenderEncoder {
     if (!set) return 0;
     set.use = this.queue.serial;
     // A query without any draw writes nothing, and it may hold an older result.
-    for (const index of occlusionQueries) this.stream.fillBuffer(set.handle, index * QUERY_BYTES, QUERY_BYTES, 0);
+    for (const index of occlusionQueries) this.queue.stream.fillBuffer(set.handle, index * QUERY_BYTES, QUERY_BYTES, 0);
     return set.handle;
   }
 
@@ -105,8 +107,16 @@ class MetalRenderEncoder {
     };
   }
 
+  /** Drop a pass that failed part way. */
+  abandon() {
+    this.stream.length = 0;
+    this.stream.encoder = 0;
+    this.pass = null;
+  }
+
   end() {
     this.stream.end();
+    this.queue.stream.append(this.stream);
     for (const attachment of this.pass.colorAttachments) {
       if (!attachment || attachment.storeOp !== 'discard') continue;
       const { texture, baseMipLevel, baseArrayLayer } = attachment.view;
@@ -155,6 +165,9 @@ class MetalRenderEncoder {
     if (!this.isViewportEmpty) this.stream.floats(OP.VIEWPORT, x, y, width, height, near, far);
   }
 
+  /** True while no draw can reach a pixel. */
+  get isEmpty() { return this.isViewportEmpty || this.isScissorEmpty; }
+
   setScissor(x, y, width, height) {
     this.isScissorEmpty = width === 0 || height === 0; // Metal has no empty scissor
     if (!this.isScissorEmpty) this.stream.record(OP.SCISSOR, x, y, width, height);
@@ -184,56 +197,56 @@ class MetalRenderEncoder {
     }
   }
 
-  /** Returns false when nothing can be drawn. */
+  /** Bring the encoder up to date before a draw. */
   prepare() {
-    if (this.isViewportEmpty || this.isScissorEmpty) return false;
     const { pipeline, state } = this;
     this.bindPipeline(pipeline);
     this.vertexTables.apply(pipeline.layout, state, pipeline.usesVertexSizes);
     this.fragmentTables.apply(pipeline.layout, state, pipeline.usesFragmentSizes);
     this.bindVertexBuffers();
-    return true;
   }
 
   // === Draws ===
 
   draw(count, instances, first, firstInstance) {
-    if (this.prepare()) this.stream.draw(this.pipeline.primitive, first, count, instances, firstInstance);
+    this.prepare();
+    this.stream.draw(this.pipeline.primitive, first, count, instances, firstInstance);
   }
 
+  /** A draw that would fetch outside a vertex buffer draws nothing. */
   drawIndexed(count, instances, firstIndex, baseVertex, firstInstance) {
-    const { buffer, format, offset } = this.index, start = offset + firstIndex * INDEX_BYTES[format];
-    if (!this.areFetchesInside(buffer, format, start, count, baseVertex)) return;
-    if (this.prepare()) {
-      this.stream.drawIndexed(this.pipeline.primitive, count, INDEX_TYPE[format], buffer.handle, start, instances, baseVertex, firstInstance);
+    const { index, pipeline, vertexBuffers } = this, { buffer, format } = index;
+    const start = index.offset + firstIndex * INDEX_BYTES[format], { vertices } = fetchLimits(pipeline.fetches, vertexBuffers);
+    if (vertices !== NO_LIMIT) {
+      if (!this.queue.isIdle(buffer.gpuWrite)) {
+        const checked = this.guard.checkDirect(pipeline, vertexBuffers, index, count, instances, firstIndex, baseVertex, firstInstance);
+        this.drawIndexedChecked(checked.handle, checked.offset);
+        return;
+      }
+      const { low, high } = indexRange(this.driver.native, buffer, format, start, count, pipeline.isStrip);
+      if (low <= high && (low + baseVertex < 0 || high + baseVertex >= vertices)) return;
     }
-  }
-
-  /** A draw that would fetch outside a vertex buffer draws nothing, as in the C runtime. */
-  areFetchesInside(buffer, format, start, count, baseVertex) {
-    const { fetches, isStrip } = this.pipeline;
-    if (!fetches.length) return true;
-    let vertices = Infinity;
-    for (const { buffer: slot, stride, end } of fetches) {
-      const { size } = this.vertexBuffers[slot];
-      vertices = Math.min(vertices, size < end ? 0 : Math.floor((size - end) / stride) + 1);
-    }
-    if (!this.queue.isIdle(buffer.gpuWrite)) {
-      throw new DriverError(DRIVER_ERROR.UNSUPPORTED, 'The Metal driver does not support indexed draws while the GPU is still writing the index buffer yet');
-    }
-    const { low, high } = indexRange(this.driver.native, buffer, format, start, count, isStrip);
-    return low > high || (low + baseVertex >= 0 && high + baseVertex < vertices);
+    this.prepare();
+    this.stream.drawIndexed(pipeline.primitive, count, INDEX_TYPE[format], buffer.handle, start, instances, baseVertex, firstInstance);
   }
 
   drawIndirect(buffer, offset) {
-    if (this.prepare()) this.stream.drawIndirect(this.pipeline.primitive, buffer.handle, offset);
+    const { pipeline, guard } = this;
+    const checked = guard.isAlwaysSafe(pipeline) ? { handle: buffer.handle, offset } :
+      guard.check(pipeline, this.vertexBuffers, null, buffer.handle, offset);
+    this.prepare();
+    this.stream.drawIndirect(pipeline.primitive, checked.handle, checked.offset);
   }
 
   drawIndexedIndirect(buffer, offset) {
+    const checked = this.guard.check(this.pipeline, this.vertexBuffers, this.index, buffer.handle, offset);
+    this.drawIndexedChecked(checked.handle, checked.offset);
+  }
+
+  drawIndexedChecked(handle, offset) {
     const { index } = this;
-    if (this.prepare()) {
-      this.stream.drawIndexedIndirect(this.pipeline.primitive, INDEX_TYPE[index.format], index.buffer.handle, index.offset, buffer.handle, offset);
-    }
+    this.prepare();
+    this.stream.drawIndexedIndirect(this.pipeline.primitive, INDEX_TYPE[index.format], index.buffer.handle, index.offset, handle, offset);
   }
 
   /** Encode the command at `i` and return the index of the next one. */
@@ -246,12 +259,12 @@ class MetalRenderEncoder {
       case COMMAND.SET_IMMEDIATES: this.state.setImmediates(commands[i + 1], commands[i + 2]); return i + 3;
       case COMMAND.SET_VERTEX_BUFFER: this.setVertexBuffer(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4]); return i + 5;
       case COMMAND.SET_INDEX_BUFFER: this.setIndexBuffer(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4]); return i + 5;
-      case COMMAND.DRAW: this.draw(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4]); return i + 5;
+      case COMMAND.DRAW: if (!this.isEmpty) this.draw(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4]); return i + 5;
       case COMMAND.DRAW_INDEXED:
-        this.drawIndexed(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4], commands[i + 5]);
+        if (!this.isEmpty) this.drawIndexed(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4], commands[i + 5]);
         return i + 6;
-      case COMMAND.DRAW_INDIRECT: this.drawIndirect(commands[i + 1], commands[i + 2]); return i + 3;
-      case COMMAND.DRAW_INDEXED_INDIRECT: this.drawIndexedIndirect(commands[i + 1], commands[i + 2]); return i + 3;
+      case COMMAND.DRAW_INDIRECT: if (!this.isEmpty) this.drawIndirect(commands[i + 1], commands[i + 2]); return i + 3;
+      case COMMAND.DRAW_INDEXED_INDIRECT: if (!this.isEmpty) this.drawIndexedIndirect(commands[i + 1], commands[i + 2]); return i + 3;
       case COMMAND.SET_VIEWPORT:
         this.setViewport(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4], commands[i + 5], commands[i + 6]);
         return i + 7;
@@ -274,4 +287,4 @@ class MetalRenderEncoder {
   }
 }
 
-export { MetalRenderEncoder, QUERY_BYTES };
+export { MetalRenderEncoder };
