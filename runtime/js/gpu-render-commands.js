@@ -176,7 +176,7 @@ function drawIndirect(state, buffer, offset, isIndexed) {
 
 /** Queue a check of the draw's arguments before the pass. Returns where the checked copy will be. */
 function checkIndirectDraw(state, draw) {
-  state.prologue ??= state.device.internal.beginChecks();
+  state.prologue ??= state.device.internal.beginChecks(state.recorder);
   return state.device.internal.checkDraw(state.prologue, draw);
 }
 

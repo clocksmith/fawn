@@ -1,73 +1,98 @@
 // Compute work the frontend adds to an app's commands: bounds checks of indirect arguments, and conversion of
-// timestamp ticks to nanoseconds. Parameters travel as immediates, so a recording can be submitted again as is.
+// timestamp ticks to nanoseconds. Parameters live in pages that belong to one command buffer, written once when it
+// is finished, so a recording can be submitted again as is.
 import { COMMAND, DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { GPUBufferUsage, GPUShaderStage } from './gpu-constants.js';
 import { createWGSLModule, reflectWGSL } from './wgsl.js';
 
 const BYTES_PER_WORD = 4;
-const DRAW_INDEXED_WORDS = 5;
-const SLOT_BYTES = DRAW_INDEXED_WORDS * BYTES_PER_WORD;
-const SLOTS_PER_BUFFER = 3072;
-const PARAMETER_BYTES = 16;
+const RECORD_WORDS = 8;
+const RECORD_BYTES = RECORD_WORDS * BYTES_PER_WORD;
+const RECORDS_PER_PAGE = 2048;
+const PAGE_BYTES = RECORD_BYTES * RECORDS_PER_PAGE;
+const CHECKED_OFFSET = 3 * BYTES_PER_WORD; // the checked arguments inside a record
 const MAX_FRACTION_BITS = 31;
-const NOT_INDEXED = 0;
+const CONVERT_WORKGROUP = 64;
+const VALUE_BYTES = 8;
+const MODE = Object.freeze({ DISPATCH: 0, DRAW: 1, DRAW_INDEXED: 2, ALLOW_FIRST_INSTANCE: 4 });
 
+// A record is: first argument word in the app's buffer, limit, mode, then five words of checked arguments. The limit is
+// the largest workgroup count, or the number of indices. One dispatch checks a run of records.
 const CHECK_SHADER = `
-struct Parameters { source: u32, output: u32, limit: u32, mode: u32 }
-@group(0) @binding(0) var<storage, read> arguments: array<u32>;
-@group(0) @binding(1) var<storage, read_write> checked: array<u32>;
-var<immediate> parameters: Parameters;
+@group(0) @binding(0) var<storage, read> source: array<u32>;
+@group(0) @binding(1) var<storage, read_write> records: array<u32>;
 
-@compute @workgroup_size(1) fn checkDispatch() {
-  let count = vec3u(arguments[parameters.source], arguments[parameters.source + 1u], arguments[parameters.source + 2u]);
-  let allowed = all(count <= vec3u(parameters.limit));
-  for (var i = 0u; i < 3u; i++) { checked[parameters.output + i] = select(0u, count[i], allowed); }
-}
-
-// mode bit 0: indexed, with limit as the number of indices. Bit 1: a first instance is allowed.
-@compute @workgroup_size(1) fn checkDraw() {
-  let indexed = (parameters.mode & 1u) != 0u;
-  let words = select(4u, 5u, indexed);
-  let count = arguments[parameters.source];
-  let first = arguments[parameters.source + 2u];
-  var allowed = (parameters.mode & 2u) != 0u || arguments[parameters.source + words - 1u] == 0u;
-  if (indexed) { allowed = allowed && first <= parameters.limit && count <= parameters.limit - first; }
-  for (var i = 0u; i < words; i++) { checked[parameters.output + i] = select(0u, arguments[parameters.source + i], allowed); }
+@compute @workgroup_size(1) fn check(@builtin(global_invocation_id) id: vec3u) {
+  let record = id.x * ${RECORD_WORDS}u;
+  let start = records[record];
+  let limit = records[record + 1u];
+  let kind = records[record + 2u] & 3u;
+  let allowsFirstInstance = (records[record + 2u] & 4u) != 0u;
+  var a = source[start];
+  var b = source[start + 1u];
+  var c = source[start + 2u];
+  var d = 0u;
+  var e = 0u;
+  var allowed = true;
+  if (kind == 0u) {
+    allowed = a <= limit && b <= limit && c <= limit;
+  } else {
+    d = source[start + 3u];
+    var firstInstance = d;
+    if (kind == 2u) {
+      e = source[start + 4u];
+      firstInstance = e;
+      allowed = c <= limit && a <= limit - min(c, limit);
+    }
+    allowed = allowed && (allowsFirstInstance || firstInstance == 0u);
+  }
+  if (!allowed) {
+    a = 0u;
+    b = 0u;
+    c = 0u;
+    d = 0u;
+    e = 0u;
+  }
+  records[record + 3u] = a;
+  records[record + 4u] = b;
+  records[record + 5u] = c;
+  records[record + 6u] = d;
+  records[record + 7u] = e;
 }
 `;
 
+// The record is: first value, count, multiplier, shift. A value becomes value * multiplier / 2^shift, with 96 bits between.
 const TIMESTAMP_SHADER = `
-struct Parameters { first: u32, count: u32, multiplier: u32, shift: u32 }
 @group(0) @binding(0) var<storage, read_write> values: array<u32>;
-var<immediate> parameters: Parameters;
+@group(0) @binding(1) var<storage, read> parameters: array<u32>;
 
-fn multiply(a: u32, b: u32) -> vec2u {
+fn multiplyLow(a: u32, b: u32) -> u32 { return a * b; }
+fn multiplyHigh(a: u32, b: u32) -> u32 {
   let low = (a & 0xffffu) * (b & 0xffffu);
   let middle = (a >> 16u) * (b & 0xffffu) + (low >> 16u);
   let other = (a & 0xffffu) * (b >> 16u) + (middle & 0xffffu);
-  return vec2u((other << 16u) | (low & 0xffffu), (a >> 16u) * (b >> 16u) + (middle >> 16u) + (other >> 16u));
+  return (a >> 16u) * (b >> 16u) + (middle >> 16u) + (other >> 16u);
 }
 
-// value * multiplier / 2^shift, with 96 bits in between.
-@compute @workgroup_size(64) fn convert(@builtin(global_invocation_id) id: vec3u) {
-  if (id.x >= parameters.count) { return; }
-  let at = (parameters.first + id.x) * 2u;
-  let low = multiply(values[at], parameters.multiplier);
-  let high = multiply(values[at + 1u], parameters.multiplier);
-  let middle = low.y + high.x;
-  let top = high.y + select(0u, 1u, middle < low.y);
-  let shift = parameters.shift;
-  if (shift == 0u) {
-    values[at] = low.x;
-    values[at + 1u] = middle;
-    return;
+@compute @workgroup_size(${CONVERT_WORKGROUP}) fn convert(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x < parameters[1u]) {
+    let at = (parameters[0u] + id.x) * 2u;
+    let multiplier = parameters[2u];
+    let shift = parameters[3u];
+    let low = multiplyLow(values[at], multiplier);
+    let carried = multiplyHigh(values[at], multiplier);
+    let middle = carried + multiplyLow(values[at + 1u], multiplier);
+    let top = multiplyHigh(values[at + 1u], multiplier) + select(0u, 1u, middle < carried);
+    if (shift == 0u) {
+      values[at] = low;
+      values[at + 1u] = middle;
+    } else {
+      values[at] = (low >> shift) | (middle << (32u - shift));
+      values[at + 1u] = (middle >> shift) | (top << (32u - shift));
+    }
   }
-  values[at] = (low.x >> shift) | (middle << (32u - shift));
-  values[at + 1u] = (middle >> shift) | (top << (32u - shift));
 }
 `;
-const CONVERT_WORKGROUP = 64;
-const VALUE_BYTES = 8;
 
 /** Nanoseconds per tick as multiplier / 2^shift, with as many bits as fit in 32. */
 function fixedPoint(period) {
@@ -76,111 +101,171 @@ function fixedPoint(period) {
   return { multiplier: Math.round(period * 2 ** shift), shift };
 }
 
+/** The pages one recording uses. They return to the pool when the recording is spent or collected. */
+class RecordPages {
+  constructor(passes) {
+    this.passes = passes;
+    this.pages = [];
+    this.next = 0; // records used in the last page
+    passes.leases.register(this, this.pages, this);
+  }
+
+  get page() { return this.pages[this.pages.length - 1]; }
+
+  /** Room for one record at a multiple of `alignment` records. Returns its index in `page`. */
+  reserve(alignment) {
+    let index = Math.ceil(this.next / alignment) * alignment;
+    if (this.pages.length === 0 || index >= RECORDS_PER_PAGE) {
+      this.pages.push(this.passes.takePage());
+      index = 0;
+    }
+    this.next = index + 1;
+    this.page.used = this.next;
+    return index;
+  }
+
+  /** Send the parameters. The queue runs this before any later submission. */
+  upload() {
+    const { driver } = this.passes.core;
+    for (const { native, words, used } of this.pages) driver.writeBuffer(native, 0, new Uint8Array(words.buffer, 0, used * RECORD_BYTES));
+  }
+
+  release() {
+    this.passes.leases.unregister(this);
+    this.passes.freePages.push(...this.pages);
+    this.pages = [];
+  }
+}
+
 class InternalPasses {
   constructor(core) {
     this.core = core;
-    this.groupCount = 1; // bind groups a check replaces
     this.checks = null;
     this.timestamps = null;
-    this.outputs = []; // buffers of checked arguments, shared by every pass
+    this.freePages = [];
+    this.leases = new FinalizationRegistry(pages => { this.freePages.push(...pages); });
+    // Records per bind offset step: a run of records starts at an offset the device can bind.
+    this.runAlignment = Math.max(1, core.limits.minStorageBufferOffsetAlignment / RECORD_BYTES);
   }
 
   // === Pipelines, made on first use ===
 
-  createPipelines(code, entryPoints, bufferTypes) {
+  createPipeline(code, entryPoint, types) {
     const { driver, features } = this.core;
-    const module = createWGSLModule(code, { features: new Set(features) });
-    if (!module.valid) throw new DriverError(DRIVER_ERROR.UNSUPPORTED, `a check shader of the frontend does not compile yet: ${module.messages[0].message}`);
-    const entries = bufferTypes.map((type, binding) => (
-      { binding, visibility: GPUShaderStage.COMPUTE, kind: 'buffer', type, hasDynamicOffset: false, minBindingSize: 0 }));
+    const module = createWGSLModule(code, { features });
+    if (!module.valid) throw new DriverError(DRIVER_ERROR.UNSUPPORTED, `the frontend's ${entryPoint} shader does not compile: ${module.messages[0].message}`);
+    const entries = types.map((type, binding) => ({
+      binding, visibility: GPUShaderStage.COMPUTE, kind: 'buffer', type, hasDynamicOffset: binding === 1, minBindingSize: 0,
+    }));
     const groupLayout = driver.createBindGroupLayout({ label: '', entries });
-    const layout = driver.createPipelineLayout({ label: '', bindGroupLayouts: [groupLayout], immediateSize: PARAMETER_BYTES });
-    const pipelines = entryPoints.map(entryPoint => {
-      const stage = { stage: 'compute', module, entryPoint, constants: Object.create(null), reflection: null };
-      stage.reflection = reflectWGSL(module, stage);
-      return driver.createComputePipeline({ label: '', layout, compute: stage });
-    });
-    return { groupLayout, pipelines };
+    const layout = driver.createPipelineLayout({ label: '', bindGroupLayouts: [groupLayout], immediateSize: 0 });
+    const stage = { stage: 'compute', module, entryPoint, constants: Object.create(null), reflection: null };
+    stage.reflection = reflectWGSL(module, stage);
+    return { groupLayout, native: driver.createComputePipeline({ label: '', layout, compute: stage }) };
   }
 
-  checkPipelines() {
-    this.checks ??= this.createPipelines(CHECK_SHADER, ['checkDispatch', 'checkDraw'], ['read-only-storage', 'storage']);
-    return this.checks;
-  }
+  checkPipeline() { return this.checks ??= this.createPipeline(CHECK_SHADER, 'check', ['read-only-storage', 'storage']); }
+  timestampPipeline() { return this.timestamps ??= this.createPipeline(TIMESTAMP_SHADER, 'convert', ['storage', 'read-only-storage']); }
 
-  // === Bind groups, cached per buffer ===
+  // === Pages and bind groups ===
+
+  takePage() {
+    return this.freePages.pop() ?? {
+      native: this.core.driver.createBuffer({
+        label: '', size: PAGE_BYTES, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT | GPUBufferUsage.COPY_DST, mappedAtCreation: false }),
+      words: new Uint32Array(PAGE_BYTES / BYTES_PER_WORD), used: 0,
+    };
+  }
 
   /** The part of a buffer that one storage binding covers around `offset`. */
   windowOf(buffer, offset) {
-    const largest = this.core.limits.maxStorageBufferBindingSize;
-    const step = Math.floor(largest / 2 / this.core.limits.minStorageBufferOffsetAlignment) * this.core.limits.minStorageBufferOffsetAlignment;
+    const { maxStorageBufferBindingSize: largest, minStorageBufferOffsetAlignment: alignment } = this.core.limits;
+    const step = Math.floor(largest / 2 / alignment) * alignment;
     const start = Math.floor(offset / step) * step;
     return { start, size: Math.floor(Math.min(largest, buffer.size - start) / BYTES_PER_WORD) * BYTES_PER_WORD };
   }
 
-  cachedGroup(buffer, key, groupLayout, bindings) {
+  /** The app's buffer at binding 0 and a page at binding 1 with a dynamic offset. Cached with the app's buffer. */
+  bindGroup(pipeline, buffer, { start, size }, page, boundRecords) {
     buffer.internalGroups ??= new Map();
-    let group = buffer.internalGroups.get(key);
+    const groups = buffer.internalGroups.get(page) ?? new Map();
+    buffer.internalGroups.set(page, groups);
+    const key = `${pipeline === this.checks ? 'check' : 'convert'},${start},${boundRecords}`;
+    let group = groups.get(key);
     if (group === undefined) {
-      const entries = bindings.map(({ native, offset, size }, binding) => ({ binding, buffer: native, offset, size, sampler: null, view: null }));
-      group = this.core.driver.createBindGroup({ label: '', layout: groupLayout, entries });
-      buffer.internalGroups.set(key, group);
+      const entry = (binding, native, offset, bytes) => ({ binding, buffer: native, offset, size: bytes, sampler: null, view: null });
+      group = this.core.driver.createBindGroup({ label: '', layout: pipeline.groupLayout, entries: [
+        entry(0, buffer.native, start, size), entry(1, page.native, 0, boundRecords * RECORD_BYTES)] });
+      groups.set(key, group);
       this.core.releaseWhenUnused(buffer, 'releaseBindGroup', group);
     }
     return group;
   }
 
-  outputBuffer(index) {
-    const size = SLOT_BYTES * SLOTS_PER_BUFFER;
-    this.outputs[index] ??= this.core.driver.createBuffer({
-      label: '', size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.INDIRECT, mappedAtCreation: false });
-    return { native: this.outputs[index], offset: 0, size };
-  }
+  pagesOf(recorder) { return recorder.pages ??= new RecordPages(this); }
 
   // === Indirect arguments ===
 
-  pushCheck(commands, pipeline, buffer, offset, slot, limit, mode) {
-    const { groupLayout } = this.checkPipelines();
-    const { start, size } = this.windowOf(buffer, offset);
-    const page = Math.floor(slot / SLOTS_PER_BUFFER);
-    const output = this.outputBuffer(page);
-    const outputOffset = (slot % SLOTS_PER_BUFFER) * SLOT_BYTES;
-    const group = this.cachedGroup(buffer, `check,${start},${page}`, groupLayout, [{ native: buffer.native, offset: start, size }, output]);
-    commands.push(COMMAND.SET_COMPUTE_PIPELINE, pipeline, COMMAND.SET_BIND_GROUP, 0, group, 0,
-      COMMAND.SET_IMMEDIATES, 0, Uint32Array.of((offset - start) / BYTES_PER_WORD, outputOffset / BYTES_PER_WORD, limit, mode),
-      COMMAND.DISPATCH, 1, 1, 1);
-    return { buffer: output.native, offset: outputOffset };
+  writeRecord(page, index, ...words) { page.words.set(words, index * RECORD_WORDS); }
+
+  /** Check one dispatch inside its compute pass. Replaces the pipeline and bind group 0. */
+  checkDispatch(recorder, commands, buffer, offset) {
+    const pipeline = this.checkPipeline();
+    const pages = this.pagesOf(recorder);
+    const index = pages.reserve(this.runAlignment);
+    const { page } = pages;
+    const window = this.windowOf(buffer, offset);
+    this.writeRecord(page, index, (offset - window.start) / BYTES_PER_WORD, this.core.limits.maxComputeWorkgroupsPerDimension, MODE.DISPATCH);
+    commands.push(COMMAND.SET_COMPUTE_PIPELINE, pipeline.native,
+      COMMAND.SET_BIND_GROUP, 0, this.bindGroup(pipeline, buffer, window, page, 1), 1, index * RECORD_BYTES, COMMAND.DISPATCH, 1, 1, 1);
+    return { buffer: page.native, offset: index * RECORD_BYTES + CHECKED_OFFSET };
   }
 
-  /** Inside a compute pass, right before the dispatch. One slot is enough: each check runs before the next. */
-  checkDispatch(commands, buffer, offset) {
-    return this.pushCheck(commands, this.checkPipelines().pipelines[0], buffer, offset, 0, this.core.limits.maxComputeWorkgroupsPerDimension, 0);
+  /** Checks for one render pass run in a compute pass before it, one dispatch per run of draws from the same buffer. */
+  beginChecks(recorder) { return { recorder, runs: [] }; }
+
+  checkDraw({ recorder, runs }, { buffer, offset, isIndexed, indexCount }) {
+    this.checkPipeline(); // fails here, at the draw, when it cannot be made
+    const pages = this.pagesOf(recorder);
+    const window = this.windowOf(buffer, offset);
+    let run = runs[runs.length - 1];
+    const extendsRun = run !== undefined && run.buffer === buffer && run.window.start === window.start && run.page === pages.page &&
+      pages.next < RECORDS_PER_PAGE && run.first + run.count === pages.next;
+    const index = pages.reserve(extendsRun ? 1 : this.runAlignment);
+    if (!extendsRun) {
+      run = { buffer, window, page: pages.page, first: index, count: 0 };
+      runs.push(run);
+    }
+    run.count++;
+    const mode = (isIndexed ? MODE.DRAW_INDEXED : MODE.DRAW) | (this.core.features.has('indirect-first-instance') ? MODE.ALLOW_FIRST_INSTANCE : 0);
+    this.writeRecord(run.page, index, (offset - window.start) / BYTES_PER_WORD, indexCount, mode);
+    return { buffer: run.page.native, offset: index * RECORD_BYTES + CHECKED_OFFSET };
   }
 
-  /** Checks for one render pass run in a compute pass of their own before it. */
-  beginChecks() { return { slots: 0, commands: [COMMAND.BEGIN_COMPUTE_PASS, { label: '', timestampWrites: null }] }; }
-
-  checkDraw(checks, { buffer, offset, isIndexed, indexCount }) {
-    const mode = (isIndexed ? 1 : 0) | (this.core.features.has('indirect-first-instance') ? 2 : 0);
-    return this.pushCheck(checks.commands, this.checkPipelines().pipelines[1], buffer, offset, checks.slots++, isIndexed ? indexCount : NOT_INDEXED, mode);
-  }
-
-  endChecks({ commands }) {
+  endChecks({ runs }) {
+    const pipeline = this.checkPipeline();
+    const commands = [COMMAND.BEGIN_COMPUTE_PASS, { label: '', timestampWrites: null }, COMMAND.SET_COMPUTE_PIPELINE, pipeline.native];
+    for (const { buffer, window, page, first, count } of runs) {
+      // Bound sizes come in powers of two, so that few bind groups serve all run lengths.
+      const bound = Math.min(2 ** Math.ceil(Math.log2(count)), RECORDS_PER_PAGE - first);
+      commands.push(COMMAND.SET_BIND_GROUP, 0, this.bindGroup(pipeline, buffer, window, page, bound), 1, first * RECORD_BYTES, COMMAND.DISPATCH, count, 1, 1);
+    }
     commands.push(COMMAND.END_COMPUTE_PASS);
     return commands;
   }
 
   // === Timestamps ===
 
-  convertTimestamps(commands, buffer, offset, count) {
-    this.timestamps ??= this.createPipelines(TIMESTAMP_SHADER, ['convert'], ['storage']);
-    const { groupLayout, pipelines: [pipeline] } = this.timestamps;
-    const { start, size } = this.windowOf(buffer, offset);
-    const wholeValues = Math.floor(size / VALUE_BYTES) * VALUE_BYTES;
-    const group = this.cachedGroup(buffer, `timestamps,${start}`, groupLayout, [{ native: buffer.native, offset: start, size: wholeValues }]);
+  convertTimestamps(recorder, commands, buffer, offset, count) {
+    const pipeline = this.timestampPipeline();
+    const pages = this.pagesOf(recorder);
+    const index = pages.reserve(this.runAlignment);
+    const { page } = pages;
+    const window = this.windowOf(buffer, offset);
     const { multiplier, shift } = fixedPoint(this.core.driver.traits.timestampPeriod);
-    commands.push(COMMAND.BEGIN_COMPUTE_PASS, { label: '', timestampWrites: null }, COMMAND.SET_COMPUTE_PIPELINE, pipeline,
-      COMMAND.SET_BIND_GROUP, 0, group, 0, COMMAND.SET_IMMEDIATES, 0, Uint32Array.of((offset - start) / VALUE_BYTES, count, multiplier, shift),
+    this.writeRecord(page, index, (offset - window.start) / VALUE_BYTES, count, multiplier, shift);
+    commands.push(COMMAND.BEGIN_COMPUTE_PASS, { label: '', timestampWrites: null }, COMMAND.SET_COMPUTE_PIPELINE, pipeline.native,
+      COMMAND.SET_BIND_GROUP, 0, this.bindGroup(pipeline, buffer, window, page, 1), 1, index * RECORD_BYTES,
       COMMAND.DISPATCH, Math.ceil(count / CONVERT_WORKGROUP), 1, 1, COMMAND.END_COMPUTE_PASS);
   }
 }

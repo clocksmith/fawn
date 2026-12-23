@@ -1,0 +1,137 @@
+// The shared WebGPU frontend on a real driver: buffers, compute, errors. Every expected value is exact.
+//   node build-host-library.js && node --test gpu-frontend.test.js
+import assert from 'node:assert/strict';
+import { GPUBufferUsage as B, GPUMapMode } from './gpu-constants.js';
+import { isValidCommandBuffer, submitRecorded } from './gpu-queue.js';
+import { deviceTest, readWords, submit, validationError } from './tests/frontend-fixture.js';
+
+const COUNT = 64;
+const BYTES = COUNT * 4;
+const input = Uint32Array.from({ length: COUNT }, (_, i) => i * 3);
+const STEP = `
+@group(0) @binding(0) var<storage, read_write> data: array<u32>;
+@compute @workgroup_size(8) fn main(@builtin(global_invocation_id) id: vec3u) { data[id.x] = data[id.x] * 2u + 1u; }`;
+const once = value => value * 2 + 1;
+
+/** A buffer holding `input`, and what it takes to run STEP over it. */
+function stepSetup(device) {
+  const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code: STEP }) } });
+  const buffer = device.createBuffer({ size: BYTES, usage: B.STORAGE | B.COPY_SRC | B.COPY_DST });
+  device.queue.writeBuffer(buffer, 0, input);
+  const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer } }] });
+  const pass = (encoder, dispatch) => {
+    const compute = encoder.beginComputePass();
+    compute.setPipeline(pipeline);
+    compute.setBindGroup(0, group);
+    dispatch(compute);
+    compute.end();
+  };
+  return { buffer, group, pass, pipeline };
+}
+
+deviceTest('writes, mapped creation and write mapping arrive in queue order', async device => {
+  const written = device.createBuffer({ size: BYTES, usage: B.COPY_SRC | B.COPY_DST });
+  device.queue.writeBuffer(written, 0, input);
+  device.queue.writeBuffer(written, 8, Uint32Array.of(1000, 1001, 1002), 1, 2);
+  const expected = [...input];
+  expected.splice(2, 2, 1001, 1002);
+  assert.deepEqual(await readWords(device, written), expected);
+
+  const created = device.createBuffer({ size: BYTES, usage: B.COPY_SRC, mappedAtCreation: true });
+  const range = created.getMappedRange();
+  new Uint32Array(range).set(input);
+  created.unmap();
+  assert.equal(range.byteLength, 0);
+  assert.deepEqual(await readWords(device, created), [...input]);
+
+  const mapped = device.createBuffer({ size: BYTES, usage: B.COPY_SRC | B.MAP_WRITE });
+  await mapped.mapAsync(GPUMapMode.WRITE, 8, 16);
+  new Uint32Array(mapped.getMappedRange(8, 16)).set([7, 8, 9, 10]);
+  mapped.unmap();
+  assert.deepEqual((await readWords(device, mapped)).slice(0, 8), [0, 0, 7, 8, 9, 10, 0, 0]);
+});
+
+deviceTest('a new buffer reads as zero, and clearBuffer clears its range', async device => {
+  const buffer = device.createBuffer({ size: 32, usage: B.COPY_SRC | B.COPY_DST });
+  assert.deepEqual(await readWords(device, buffer), Array(8).fill(0));
+  device.queue.writeBuffer(buffer, 0, new Uint32Array(8).fill(5));
+  submit(device, encoder => encoder.clearBuffer(buffer, 4, 8));
+  assert.deepEqual(await readWords(device, buffer), [5, 0, 0, 5, 5, 5, 5, 5]);
+});
+
+deviceTest('each dispatch sees the one before it', async device => {
+  const { buffer, pass } = stepSetup(device);
+  submit(device, encoder => pass(encoder, compute => {
+    compute.dispatchWorkgroups(8);
+    compute.dispatchWorkgroups(8);
+    compute.dispatchWorkgroups(0);
+    compute.dispatchWorkgroups(1);
+  }));
+  assert.deepEqual(await readWords(device, buffer), [...input].map((value, i) => (i < 8 ? once(once(once(value))) : once(once(value)))));
+});
+
+deviceTest('indirect dispatch runs in range and does nothing above the limit', async device => {
+  const { buffer, pass } = stepSetup(device);
+  const tooMany = device.limits.maxComputeWorkgroupsPerDimension + 1;
+  const indirect = device.createBuffer({ size: 28, usage: B.INDIRECT | B.COPY_DST });
+  device.queue.writeBuffer(indirect, 4, Uint32Array.of(8, 1, 1, tooMany, 1, 1));
+  const encoder = device.createCommandEncoder();
+  pass(encoder, compute => {
+    compute.dispatchWorkgroupsIndirect(indirect, 4);
+    compute.dispatchWorkgroupsIndirect(indirect, 16);
+    compute.dispatchWorkgroups(1); // the app's pipeline and bind group are back after the check
+  });
+  const recording = encoder.finish();
+  assert.equal(submitRecorded(device.queue, [recording]), true);
+  const first = [...input].map((value, i) => (i < 8 ? once(once(value)) : once(value)));
+  assert.deepEqual(await readWords(device, buffer), first);
+  // A recording runs again with its checks, and reads the arguments of that time.
+  device.queue.writeBuffer(indirect, 4, Uint32Array.of(tooMany, 1, 1, 8, 1, 1));
+  assert.equal(submitRecorded(device.queue, [recording]), true);
+  assert.deepEqual(await readWords(device, buffer), first.map((value, i) => (i < 8 ? once(once(value)) : once(value))));
+  device.queue.submit([recording]);
+  assert.equal(isValidCommandBuffer(recording), false);
+  assert.match(await validationError(device, () => device.queue.submit([recording])), /already submitted/);
+});
+
+deviceTest('errors reach the innermost matching scope, and invalid objects stay invalid', async device => {
+  let bad;
+  assert.match(await validationError(device, () => { bad = device.createBuffer({ size: 4, usage: B.MAP_READ | B.STORAGE }); }), /MAP_READ can only be combined/);
+  assert.match(await validationError(device, () => device.queue.writeBuffer(bad, 0, Uint32Array.of(1))), /is invalid/);
+  device.pushErrorScope('validation');
+  device.pushErrorScope('out-of-memory');
+  device.createBuffer({ size: 4, usage: 0 });
+  assert.equal(await device.popErrorScope(), null);
+  assert.match((await device.popErrorScope()).message, /not a valid usage/);
+
+  const { buffer, group, pass } = stepSetup(device);
+  let commands;
+  assert.match(await validationError(device, () => {
+    const encoder = device.createCommandEncoder();
+    const compute = encoder.beginComputePass();
+    compute.setBindGroup(0, group);
+    compute.dispatchWorkgroups(1);
+    compute.end();
+    commands = encoder.finish();
+  }), /no pipeline is set/);
+  assert.equal(isValidCommandBuffer(commands), false);
+  assert.match(await validationError(device, () => device.queue.submit([commands])), /is invalid/);
+  const encoder = device.createCommandEncoder();
+  pass(encoder, compute => compute.dispatchWorkgroups(1));
+  const late = encoder.finish();
+  buffer.destroy();
+  assert.match(await validationError(device, () => device.queue.submit([late])), /is destroyed/);
+});
+
+deviceTest('unmap cancels a pending map, and destroy() loses the device', async device => {
+  const buffer = device.createBuffer({ size: 16, usage: B.MAP_READ | B.COPY_DST });
+  const pending = buffer.mapAsync(GPUMapMode.READ);
+  assert.equal(buffer.mapState, 'pending');
+  buffer.unmap();
+  await assert.rejects(pending, { name: 'AbortError' });
+  await buffer.mapAsync(GPUMapMode.READ);
+  assert.equal(buffer.mapState, 'mapped');
+  device.destroy();
+  assert.equal(buffer.mapState, 'unmapped');
+  assert.equal((await device.lost).reason, 'destroyed');
+});

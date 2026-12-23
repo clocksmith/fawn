@@ -39,6 +39,7 @@ class Recorder {
     this.commands = [];
     this.debugDepth = 0;
     this.resources = new ResourceList();
+    this.pages = null; // parameters of internal passes
   }
 
   fail(message) { this.problem ??= message; }
