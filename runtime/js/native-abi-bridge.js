@@ -239,6 +239,10 @@ export async function serveNativeAbiSocket(socket, { createGpu, providerIdentity
         });
         return deviceId;
       }
+      case 'adapter_has_feature':
+        return Number(object(a, 'adapter').features.has(FEATURE_NAMES[b]));
+      case 'device_has_feature':
+        return Number(object(a, 'device').features.has(FEATURE_NAMES[b]));
       case 'device_limits':
         return [1, packLimits(object(a, 'device').limits)];
       case 'device_destroy':
