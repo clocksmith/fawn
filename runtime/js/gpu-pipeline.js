@@ -11,6 +11,8 @@ import { convertStage, lateSizeChecks, resolveStage, validateStageLayout } from 
 import { TEXTURE_FORMATS, VERTEX_FORMATS } from './texture-formats.js';
 import { requireArguments, required, toDictionary, toLabel, toU32 } from './webidl.js';
 
+const MAX_U32 = 0xffffffff;
+
 function bindGroupLayoutOf(state, index) {
   const core = state.device;
   let layout = layoutState(core, '', null, null);
@@ -66,7 +68,10 @@ function settleLayout(core, label, requested, stages, paths) {
 
 /** Fields that draws and dispatches read. `requiredGroups` lists the groups that must be bound. */
 function pipelineState(kind, core, label) {
-  return { kind, label, device: core, valid: false, native: null, layout: null, requiredGroups: [], sizeChecks: [], immediateMask: 0 };
+  return {
+    kind, label, device: core, valid: false, native: null, layout: null, requiredGroups: [], sizeChecks: [], immediateMask: 0,
+    maxWorkgroups: Infinity,
+  };
 }
 
 function adoptLayout(state, layout, stages) {
@@ -77,6 +82,13 @@ function adoptLayout(state, layout, stages) {
 }
 
 // === Compute ===
+
+/** How many workgroups a dispatch may have before a linear index that the shader reads no longer fits in a u32. */
+function linearIndexLimit({ inputs, workgroupSize: [x, y, z] }) {
+  const reads = name => inputs.some(({ builtin }) => builtin === name);
+  if (reads('global_invocation_index')) return Math.floor(MAX_U32 / (x * y * z));
+  return reads('workgroup_index') ? MAX_U32 : Infinity;
+}
 
 function prepareCompute(core, state, { label, layout, compute }) {
   const stage = resolveStage(core, 'compute', compute);
@@ -89,6 +101,7 @@ function prepareCompute(core, state, { label, layout, compute }) {
   if (x * y * z > limits.maxComputeInvocationsPerWorkgroup) failValidation(path, `${x * y * z} invocations exceed maxComputeInvocationsPerWorkgroup`);
   if (workgroupMemorySize > limits.maxComputeWorkgroupStorageSize) failValidation(path, `${workgroupMemorySize} bytes of workgroup memory exceed maxComputeWorkgroupStorageSize`);
   adoptLayout(state, settleLayout(core, label, layout, [stage], [path]), [stage]);
+  state.maxWorkgroups = linearIndexLimit(stage.reflection);
   return { label, layout: state.layout.native, compute: stage };
 }
 
@@ -214,8 +227,9 @@ async function createPipelineAsync(core, flavor, descriptor) {
     }
     if (!core.isLost) finishPipeline(core, flavor, state, native);
   } catch (error) {
-    if (core.isLost) return new flavor.Class(CONSTRUCT, state);
     await new Promise(resolve => { setImmediate(resolve); });
+    // A lost device reports no errors, also when it was lost while the app waited.
+    if (core.isLost) return new flavor.Class(CONSTRUCT, state);
     throw pipelineError(error);
   }
   return new flavor.Class(CONSTRUCT, state);

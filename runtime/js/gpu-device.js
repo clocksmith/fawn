@@ -29,7 +29,7 @@ class GPUDevice extends EventTarget {
   #queue;
   #label;
   #handler = null;
-  #isListening = false;
+  #listener = null;
 
   constructor(key, core, adapterInfo, label, queueLabel) {
     if (key !== CREATE) throw new TypeError('Illegal constructor');
@@ -53,12 +53,16 @@ class GPUDevice extends EventTarget {
   get onuncapturederror() { return this.#handler; }
   set onuncapturederror(value) {
     this.#handler = typeof value === 'function' || (typeof value === 'object' && value !== null) ? value : null;
-    // One listener for the object's life keeps the handler's place among the others, as event handler attributes do.
-    if (this.#isListening || this.#handler === null) return;
-    this.#isListening = true;
-    this.addEventListener(UNCAPTURED_ERROR, event => {
-      if (typeof this.#handler === 'function' && this.#handler.call(this, event) === false) event.preventDefault();
-    });
+    if (this.#handler === null) {
+      if (this.#listener !== null) this.removeEventListener(UNCAPTURED_ERROR, this.#listener);
+      this.#listener = null;
+    } else if (this.#listener === null) {
+      // A replaced handler keeps its place among the listeners; one set after null goes to the end.
+      this.#listener = event => {
+        if (typeof this.#handler === 'function' && this.#handler.call(this, event) === false) event.preventDefault();
+      };
+      this.addEventListener(UNCAPTURED_ERROR, this.#listener);
+    }
   }
 
   createBuffer(descriptor) { return create(this.#core, createBuffer, 'createBuffer', arguments); }
