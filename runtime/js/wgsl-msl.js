@@ -1,100 +1,196 @@
 // Metal Shading Language output.
-import { legacyProgram, stageMask } from './wgsl-module.js';
-import { emitProgram, stageOutput, textStructures, textTypes } from './wgsl-text.js';
-import { SyntaxFailure } from './wgsl-parse.js';
+import { SPACES } from './wgsl-msl-expressions.js';
+import { MSL_TARGET } from './wgsl-msl-target.js';
+import { MetalTextures } from './wgsl-msl-textures.js';
+import { entryProgram, stageMask } from './wgsl-module.js';
 
-const METAL_INPUTS = Object.freeze({
-  position: 'position',
-  front_facing: 'front_facing',
-  vertex_index: 'vertex_id',
-  instance_index: 'instance_id',
-  global_invocation_id: 'thread_position_in_grid',
-  local_invocation_id: 'thread_position_in_threadgroup',
-  local_invocation_index: 'thread_index_in_threadgroup',
-  workgroup_id: 'threadgroup_position_in_grid',
+const ENTRY_NAME = 'doe_main';
+const FUNCTIONS = Object.freeze({ vertex: 'vertex', fragment: 'fragment', compute: 'kernel' });
+const INPUTS = Object.freeze({
+  position: 'position', front_facing: 'front_facing', sample_index: 'sample_id', sample_mask: 'sample_mask', primitive_index: 'primitive_id',
+  vertex_index: 'vertex_id', instance_index: 'instance_id', global_invocation_id: 'thread_position_in_grid',
+  local_invocation_id: 'thread_position_in_threadgroup', local_invocation_index: 'thread_index_in_threadgroup',
+  workgroup_id: 'threadgroup_position_in_grid', num_workgroups: 'threadgroups_per_grid', subgroup_id: 'simdgroup_index_in_threadgroup',
+  subgroup_invocation_id: 'thread_index_in_simdgroup', subgroup_size: 'threads_per_simdgroup', num_subgroups: 'simdgroups_per_threadgroup',
 });
+const OUTPUTS = Object.freeze({ position: 'position', frag_depth: 'depth(any)', sample_mask: 'sample_mask', clip_distances: 'clip_distance' });
+const INTERPOLATION = Object.freeze({ perspective: 'perspective', linear: 'no_perspective' });
+const BARRIERS = Object.freeze({ workgroup: 'mem_threadgroup', storage: 'mem_device', texture: 'mem_texture' });
 
-// Bytes bound at each Metal buffer slot, as an array of uint indexed by that slot.
-const BUFFER_SIZES_SLOT = 30;
+const IMMEDIATES_SLOT = 29;
+const BUFFER_SIZES_SLOT = 30; // Bytes bound at each Metal buffer slot, as an array of uint indexed by that slot.
 const ALL_SAMPLES = 0xffffffff;
 
-// The Metal argument table of each resource kind. Everything else is a buffer.
-const TABLES = Object.freeze({ sampler: 'sampler', texture: 'texture', 'storage-texture': 'texture', 'external-texture': 'texture' });
-function tableOf({ kind }) { return TABLES[kind] ?? 'buffer'; }
+// The Metal argument table of each resource. Everything that is not a texture or sampler is a buffer.
+const tableOf = ({ type }) => (type.kind === 'sampler' || type.kind === 'texture' ? type.kind : 'buffer');
 
 // Number the bindings one stage uses from zero, separately for each table.
 function denseSlots(bindings) {
   const next = { buffer: 0, texture: 0, sampler: 0 };
-  return new Map(bindings.map(binding => [binding, next[tableOf(binding)]++]));
+  return new Map(bindings.map(root => [root, next[tableOf(root)]++]));
 }
 
-function emitMetal(ir, slots) {
-  const bufferParameter = (binding, i) => {
-    const qualifier = binding.bufferType === 'uniform' ? 'constant' : binding.access === 'read' ? 'device const' : 'device';
-    return `${qualifier} ${textTypes[binding.type]} *b${i}`;
-  };
-  const length = (binding) => {
-    const available = `(doe_sizes[${slots.get(binding)}] / ${binding.bufferType === 'uniform' ? 16 : 4}u)`;
-    return binding.elementCount === undefined ? available : `min(${available}, ${binding.elementCount}u)`;
-  };
-  const memory = [...ir.variables.values()];
-  const memoryType = v => `${v.space === 'workgroup' ? 'threadgroup' : 'thread'} ${textTypes[v.type] ?? v.type}`;
-  const parameters = ir.bindings.map(binding => bufferParameter(binding, slots.get(binding)));
-  const { statements, helpers } = emitProgram(ir, {
-    extraParams: parameters
-      .concat(ir.bindings.length ? ['constant uint *doe_sizes'] : [], memory.map(v => `${memoryType(v)} &${v.id}`)),
-    extraArgs: ir.bindings.map(binding => 'b' + slots.get(binding)).concat(ir.bindings.length ? ['doe_sizes'] : [], memory.map(v => v.id)),
-    workgroupBarrier: 'threadgroup_barrier(mem_flags::mem_threadgroup)',
-    returnValue: value => `return doe_pack_output(${value});`,
-    length,
-    load: (binding, index) => `doe_load(b${slots.get(binding)}, ${index}, ${length(binding)})`,
-    store: (binding, index, value) =>
-      `doe_store(b${slots.get(binding)}, ${index}, ${length(binding)}, ${value});`,
-    bitcast: (type, value) => `as_type<${textTypes[type]}>(${value})`,
-    asInt: (value) => `as_type<int>(${value})`,
-    asUint: (value) => `as_type<uint>(${value})`,
-  });
-  const args = ir.bindings.map((binding, i) => `${parameters[i]} [[buffer(${slots.get(binding)})]]`);
-  if (args.length) args.push(`constant uint *doe_sizes [[buffer(${BUFFER_SIZES_SLOT})]]`);
-  const definitions = [];
-  const locations = ir.inputs.filter(input => input.location !== undefined);
-  if (locations.length) {
-    definitions.push('struct DoeInputs {');
-    for (const { location, type } of locations) {
-      const attribute = ir.stage === 'vertex' ? `attribute(${location})` : `user(locn${location})`;
-      definitions.push(`  ${textTypes[type]} location_${location} [[${attribute}]];`);
-    }
-    definitions.push('};');
-    args.push('DoeInputs doe_inputs [[stage_in]]');
+class MetalGenerator extends MetalTextures {
+  constructor(program, slots, sampleMask) {
+    super(program);
+    this.stage = program.stage;
+    this.slots = slots;
+    this.sampleMask = sampleMask === ALL_SAMPLES ? undefined : sampleMask;
+    this.discardText = 'discard_fragment()';
+    this.addsMask = this.sampleMask !== undefined && !program.outputs.some(item => item.builtin === 'sample_mask');
+    this.hasOutputs = program.outputs.length > 0 || this.addsMask;
   }
-  for (const { builtin, type } of ir.inputs.filter(input => input.builtin))
-    args.push(`${textTypes[type]} doe_${builtin} [[${METAL_INPUTS[builtin]}]]`);
-  definitions.push(...stageOutput(ir, ({ builtin, location }) => {
-    if (builtin === 'position') return '[[position]]';
-    return ir.stage === 'vertex' ? `[[user(locn${location})]]` : `[[color(${location})]]`;
-  }));
-  return [
-    '#include <metal_stdlib>',
-    'using namespace metal;',
-    'template<typename T> inline T doe_load(device const T *p, uint i, uint count) {',
-    '  return i < count ? p[i] : T(0);',
-    '}',
-    'template<typename T> inline T doe_load(constant T *p, uint i, uint count) {',
-    '  return i < count ? p[i] : T(0);',
-    '}',
-    'template<typename T> inline void doe_store(device T *p, uint i, uint count, T v) {',
-    '  if (i < count) p[i] = v;',
-    '}',
-    ...textStructures(ir),
-    ...helpers,
-    ...definitions,
-    `${ir.stage === 'compute' ? 'kernel' : ir.stage} ${ir.output ? 'DoeOutput' : 'void'} doe_main(${args.join(',\n    ')}) {`,
-    ...locations.map(({ location }) => `  auto doe_location_${location} = doe_inputs.location_${location};`),
-    ...memory.map(v => `  ${memoryType(v)} ${v.id};`),
-    ...statements,
-    '}',
-    '',
-  ].join('\n');
+  slotOf(root) { return this.slots.get(root); }
+
+  generate() {
+    const { program } = this;
+    for (const root of program.constants) {
+      this.write(`constant ${this.declaration(root.type, this.nameOf(root))} = ${this.constant(root.type, root.init)};`);
+    }
+    for (const fn of program.functions) this.function(fn);
+    this.entry();
+    const context = this.contextLines(); // Names types, so it comes before the header is complete.
+    return [...this.header(), ...context, ''].concat(this.lines, '').join('\n');
+  }
+
+  // === Module variables: every function that may need them gets them in one structure ===
+  memberType(root) {
+    const { type, space, access } = root;
+    if (space !== 'handle') return `${space === 'storage' && access === 'read' ? 'const ' : ''}${SPACES[space]} ${this.type(type)}*`;
+    return type.kind === 'sampler' ? 'sampler' : this.textureType(type);
+  }
+  contextLines() {
+    const members = this.program.variables.map(root => `  ${this.memberType(root)} ${this.nameOf(root)};`);
+    if (this.usesSizes) members.push('  constant uint* sizes;');
+    return ['struct DoeModule {', ...members, '};'];
+  }
+
+  function({ params, result, body, pure, ...fn }) {
+    const list = params.map(param => (param.kind === 'reference' ? `thread ${this.declaration(param.root.type, `&${this.nameOf(param.root)}`)}` :
+      this.declaration(param.variable.type, this.nameOf(param.variable))));
+    if (!pure) list.unshift('thread DoeModule& doe');
+    this.open(`${result ? this.type(result) : 'void'} ${this.nameOf(fn)}(${list.join(', ')})`);
+    this.statements(body);
+    this.close();
+  }
+  callText(target, args) {
+    const texts = args.map(arg => (arg.kind === 'reference' ? this.nameOf(arg.root) : this.bare(arg)));
+    if (!target.pure) texts.unshift('doe');
+    return `${this.nameOf(target)}(${texts.join(', ')})`;
+  }
+
+  // === Entry point ===
+  entry() {
+    const { program, stage } = this;
+    const params = [];
+    for (const item of program.interface) this.inputParameter(item, params);
+    const members = program.variables.map(root => this.resource(root, params));
+    const located = program.interface.filter(item => !item.builtin);
+    if (located.length) {
+      params.unshift('DoeInputs doe_in [[stage_in]]');
+      this.interfaceStructure('DoeInputs', located.map(item => this.locationField(item, 'input')));
+    }
+    if (this.hasOutputs) this.outputStructure();
+    this.returnText = this.hasOutputs ? 'return doe_out;' : 'return;';
+    // The body is printed first, because it decides whether the buffer sizes are needed.
+    const lines = this.takeLines(() => this.statements(program.body));
+    if (this.usesSizes) {
+      members.push('doe_sizes');
+      params.push(`constant uint* doe_sizes [[buffer(${BUFFER_SIZES_SLOT})]]`);
+    }
+    this.open(`${FUNCTIONS[stage]} ${this.hasOutputs ? 'DoeOutputs' : 'void'} ${ENTRY_NAME}(${params.join(',\n    ')})`);
+    if (this.hasOutputs) this.write('DoeOutputs doe_out{};');
+    if (this.addsMask) this.write(`doe_out.sample_mask = ${this.sampleMask}u;`);
+    this.declareMemory();
+    this.write(`DoeModule doe{${members.join(', ')}};`);
+    for (const line of lines) this.lines.push(line);
+    this.close();
+  }
+  /** The pointer or handle of a module variable. Resources become arguments; `declareMemory` adds the others. */
+  resource(root, params) {
+    const { space, type } = root;
+    const name = this.nameOf(root);
+    if (space === 'workgroup' || space === 'private') return `&${name}`;
+    const slot = space === 'immediate' ? IMMEDIATES_SLOT : this.slotOf(root);
+    params.push(`${this.memberType(root)} ${name} [[${space === 'handle' ? tableOf({ type }) : 'buffer'}(${slot})]]`);
+    return name;
+  }
+  declareMemory() {
+    for (const root of this.program.variables) {
+      const { space, type, init } = root;
+      if (space === 'workgroup') this.write(`threadgroup ${this.declaration(type, this.nameOf(root))};`);
+      if (space !== 'private') continue;
+      const value = init === null || init === undefined ? this.zero(type) : this.constant(type, init);
+      this.write(`${this.declaration(type, this.nameOf(root))} = ${value};`);
+    }
+  }
+
+  // === Stage interface ===
+  inputParameter({ builtin, type }, params) {
+    if (builtin) params.push(`${this.type(type)} doe_${builtin} [[${INPUTS[builtin]}]]`);
+  }
+  inputText({ index }) {
+    const { builtin, location } = this.program.interface[index];
+    return builtin ? `doe_${builtin}` : `doe_in.location_${location}`;
+  }
+  interfaceStructure(name, fields) {
+    this.open(`struct ${name}`);
+    for (const field of fields) this.write(field);
+    this.close('};');
+  }
+  locationField({ location, type, interpolation, sampling, blendSrc }, direction) {
+    const name = `${this.type(type)} location_${location}`;
+    if (this.stage === 'vertex' && direction === 'input') return `${name} [[attribute(${location})]];`;
+    if (this.stage === 'fragment' && direction === 'output') {
+      const second = blendSrc === null || blendSrc === undefined ? '' : `, index(${blendSrc})`;
+      return `${name}${second && `_${blendSrc}`} [[color(${location})${second}]];`;
+    }
+    const how = interpolation === 'flat' ? 'flat' : interpolation && `${sampling ?? 'center'}_${INTERPOLATION[interpolation]}`;
+    return `${name} [[user(locn${location})${how ? `, ${how}` : ''}]];`;
+  }
+  outputStructure() {
+    const { outputs } = this.program;
+    const fields = outputs.map(item => {
+      const { builtin, type, invariant } = item;
+      if (!builtin) return this.locationField(item, 'output');
+      if (builtin === 'clip_distances') return `float ${builtin} [[clip_distance]] [${type.count}];`;
+      return `${this.type(type)} ${builtin} [[${OUTPUTS[builtin]}${invariant ? ', invariant' : ''}]];`;
+    });
+    if (this.addsMask) fields.push('uint sample_mask [[sample_mask]];');
+    this.interfaceStructure('DoeOutputs', fields);
+  }
+  output({ index, value }) {
+    const { builtin, location, blendSrc, type } = this.program.outputs[index];
+    const text = this.value(value);
+    if (builtin === 'clip_distances') {
+      for (let i = 0; i < type.count; i++) this.write(`doe_out.${builtin}[${i}] = ${text}.items[${i}];`);
+      return;
+    }
+    const second = blendSrc === null || blendSrc === undefined ? '' : `_${blendSrc}`;
+    const masked = builtin === 'sample_mask' && this.sampleMask !== undefined ? `${text} & ${this.sampleMask}u` : text;
+    this.write(`doe_out.${builtin ?? `location_${location}${second}`} = ${masked};`);
+  }
+
+  // === Effects ===
+  store(node) { this.write(`${this.storeText(node)};`); }
+  atomic({ op, path, args, result }) {
+    const memory = `&${this.pathText(path)}`;
+    const values = args.map(arg => this.bare(arg));
+    const relaxed = 'memory_order_relaxed';
+    if (op === 'compareExchange') {
+      const [comparator, value] = values;
+      const name = this.nameOf(result);
+      const [old, exchanged] = result.type.members.map(member => `${name}.${this.memberName(member)}`);
+      this.declare(result, this.zero(result.type));
+      this.write(`${old} = ${comparator};`);
+      this.write(`${exchanged} = atomic_compare_exchange_weak_explicit(${memory}, &${old}, ${value}, ${relaxed}, ${relaxed});`);
+      return;
+    }
+    const verb = op === 'load' || op === 'store' || op === 'exchange' ? op : `fetch_${op}`;
+    const text = `atomic_${verb}_explicit(${[memory, ...values, relaxed].join(', ')})`;
+    if (result) this.declare(result, text); else this.write(`${text};`);
+  }
+  barrier(memory) { this.write(`threadgroup_barrier(mem_flags::${BARRIERS[memory]});`); }
 }
 
 /**
@@ -104,18 +200,19 @@ function emitMetal(ir, slots) {
  * list the slots that were used. `sampleMask` is the fixed mask of a fragment stage; see WGSL.md.
  */
 function generateMSL(module, stage, { slot, sampleMask } = {}) {
-  if ((stageMask(stage, 'fragment', 'sampleMask', sampleMask) ?? ALL_SAMPLES) !== ALL_SAMPLES) {
-    throw new SyntaxFailure(module.code, 0, 'sampleMask is not implemented in the Metal generator yet');
-  }
-  const program = legacyProgram(module, stage);
-  const slots = slot ? new Map(program.bindings.map(item => [item, slot(item.group, item.binding)])) :
-    denseSlots(program.bindings);
+  const mask = stageMask(stage, 'fragment', 'sampleMask', sampleMask);
+  return emitMetal(entryProgram(module, stage, MSL_TARGET), slot, mask);
+}
+
+function emitMetal(program, slot, sampleMask) {
+  const { bindings } = program;
+  const slots = slot ? new Map(bindings.map(root => [root, slot(root.group, root.binding)])) : denseSlots(bindings);
+  const generator = new MetalGenerator(program, slots, sampleMask);
   return {
-    msl: emitMetal(program, slots),
-    entryPoint: 'doe_main',
-    bindings: program.bindings.map(item =>
-      ({ group: item.group, binding: item.binding, table: tableOf(item), slot: slots.get(item) })),
-    usesBufferSizes: program.bindings.some(item => tableOf(item) === 'buffer'),
+    msl: generator.generate(),
+    entryPoint: ENTRY_NAME,
+    bindings: bindings.map(root => ({ group: root.group, binding: root.binding, table: tableOf(root), slot: slots.get(root) })),
+    usesBufferSizes: generator.usesSizes,
   };
 }
 

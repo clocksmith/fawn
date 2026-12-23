@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compileWGSL, validateWGSL } from './wgsl.js';
+import { compileWGSLToSPIRV } from './wgsl-spirv.js';
 
 import { storageStruct } from './tests/wgsl-storage-struct.js';
 import { storageValues as code } from './tests/wgsl-vector-values.js';
@@ -73,9 +74,10 @@ test('fixed storage structures reflect padded size and require typed writable me
     storageStruct.replace('dst.tag = src.tag', 'dst.tag = src.weight'),
     storageStruct.replace('dst.tag = src.tag', 'dst.tag = arrayLength(&src)'),
     storageStruct.replace('dst.tag = src.tag', 'dst.tag = src[0]'),
-    storageStruct.replace('tag: u32', '@size(16) tag: u32'),
-    storageStruct.replace('tag: u32', 'tag: array<u32, 2>'),
   ]) assert.throws(() => validateWGSL(source), { name: 'WGSLError' }, source);
+  for (const [tag, size] of [['@size(16) tag: u32', 48], ['tag: array<u32, 2>', 48], ['@size(20) tag: u32', 64]]) {
+    assert.deepEqual(compileWGSLToSPIRV(storageStruct.replace('tag: u32', tag)).bindings.map(b => b.minBindingSize), [size, size]);
+  }
 });
 
 storageTest('fixed storage member writes preserve the gaps and every byte beyond the structure', async () => {

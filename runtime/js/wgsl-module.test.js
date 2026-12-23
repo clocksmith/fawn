@@ -65,7 +65,8 @@ test('generators share the module and honour driver slots', () => {
   ]);
   assert.match(metal.msl, /\[\[buffer\(2\)\]\]/);
   assert.match(metal.msl, /\[\[buffer\(11\)\]\]/);
-  assert.match(metal.msl, /doe_sizes\[11\]/);
+  assert.match(metal.msl, /sizes\[11\]/);
+  assert.equal(metal.usesBufferSizes, true);
   const { hlsl, targetProfile } = generateHLSL(module, stage);
   assert.match(hlsl, /register\(b2, space0\)/);
   assert.match(hlsl, /register\(u3, space1\)/);
@@ -73,8 +74,8 @@ test('generators share the module and honour driver slots', () => {
 });
 
 test('default Metal slots count each kind from zero in every entry point', () => {
-  const kinds = ['buffer', 'texture', 'sampler', 'storage-texture', 'buffer', 'external-texture', 'sampler'];
-  assert.deepEqual([...denseSlots(kinds.map(kind => ({ kind }))).values()], [0, 0, 0, 1, 1, 2, 1]);
+  const kinds = ['array', 'texture', 'sampler', 'texture', 'struct', 'texture', 'sampler'];
+  assert.deepEqual([...denseSlots(kinds.map(kind => ({ type: { kind } }))).values()], [0, 0, 0, 1, 1, 2, 1]);
   const module = createWGSLModule(`
     @group(0) @binding(0) var<storage, read_write> a: array<u32>;
     @group(0) @binding(1) var<storage, read_write> b: array<u32>;
@@ -99,7 +100,10 @@ test('mask options are checked and never ignored', () => {
   assert.deepEqual(module.messages, []);
   const vertex = { stage: 'vertex', entryPoint: 'vs' }, fragment = { stage: 'fragment', entryPoint: 'fs' };
   assert.equal(generateMSL(module, fragment, { sampleMask: 0xffffffff }).msl, generateMSL(module, fragment).msl);
-  assert.throws(() => generateMSL(module, fragment, { sampleMask: 5 }), { name: 'WGSLError', code: 'DOE_JS_WGSL_UNSUPPORTED' });
+  assert.match(generateMSL(module, fragment, { sampleMask: 5 }).msl, /sample_mask = 5u/);
+  assert.match(generateMSL(module, fragment, { sampleMask: 0 }).msl, /sample_mask = 0u/);
+  const masked = createWGSLModule('@fragment fn fs() -> @builtin(sample_mask) u32 { return 3u; }');
+  assert.match(generateMSL(masked, fragment, { sampleMask: 6 }).msl, /sample_mask = 3u & 6u/);
   assert.throws(() => generateHLSL(module, vertex, { interstageMask: 0 }), { name: 'WGSLError', code: 'DOE_JS_WGSL_UNSUPPORTED' });
   assert.throws(() => generateMSL(module, vertex, { sampleMask: 5 }), TypeError);
   assert.throws(() => generateHLSL(module, fragment, { interstageMask: 1 }), TypeError);

@@ -2,7 +2,7 @@
 //
 // let{variable,value} var{variable,init} store{path,value} storeBytes{root,offset,value} call{target,args,result}
 // atomic{op,path,args,result} textureStore{texture,args} barrier{memory} if{condition,yes,no}
-// switch{selector,clauses} loop{condition,body,continuing,breakIf} break continue return{value} output{index,value} kill
+// switch{selector,clauses} loop{condition,body,continuing,breakIf,continues} break continue return{value} output{index,value} kill
 import { visitFunction } from './wgsl-walk.js';
 import { ExpressionLowering } from './wgsl-lower-expressions.js';
 import { constant, construct, extract, isConst, u32, unary } from './wgsl-lower-memory.js';
@@ -30,6 +30,7 @@ class FunctionLowering extends ExpressionLowering {
     super(program);
     this.declaration = declaration;
     this.inMemory = dynamicallyIndexed(declaration);
+    this.loops = [];
   }
 
   /** Bind a let or parameter to its value, in a variable when it is indexed dynamically. */
@@ -84,6 +85,7 @@ class FunctionLowering extends ExpressionLowering {
       case 'for': this.forLoop(node); return;
       case 'return': this.returnStatement(node); return;
       case 'discard': this.discard(); return;
+      case 'continue': this.loops[this.loops.length - 1].continues = true; // Falls through.
       default: this.emit({ kind: node.kind }); // break, continue
     }
   }
@@ -111,13 +113,13 @@ class FunctionLowering extends ExpressionLowering {
     const stable = this.stablePath(path), whole = this.once(value);
     indices.forEach((index, i) => this.store(this.element(stable, u32(index)), extract(whole.type.element, whole, i)));
   }
-  // The old value is read before the right side runs.
+  // The old value is the first operand, so it is read before the right side runs. It is used exactly once.
   compound({ target, operation }) {
     const swizzle = target.kind === 'swizzle';
     const path = this.stablePath(this.path(swizzle ? target.base : target));
     const outer = this.current;
     const old = this.load(path);
-    this.current = this.hoist(swizzle ? this.swizzle(operation.type, old, target.indices) : old);
+    this.current = swizzle ? this.swizzle(operation.type, old, target.indices) : old;
     const value = this.expression(operation);
     this.current = outer;
     if (swizzle) this.storeComponents(path, target.indices, value);
@@ -147,9 +149,16 @@ class FunctionLowering extends ExpressionLowering {
     this.emit({ kind: 'switch', selector: value, clauses: clauses.map(({ values, isDefault, body }) =>
       ({ values, isDefault, body: this.nested(() => this.block(body)) })) });
   }
+  /** `continues` says whether the body holds a `continue` for this loop. */
+  newLoop() {
+    const item = { kind: 'loop', condition: null, breakIf: null, continues: false };
+    this.loops.push(item);
+    return item;
+  }
   loop({ body, continuing, breakIf }) {
-    const item = { kind: 'loop', condition: null, breakIf: null };
+    const item = this.newLoop();
     item.body = this.nested(() => this.block(body));
+    this.loops.pop();
     item.continuing = this.nested(() => {
       if (continuing) this.block(continuing);
       if (breakIf) item.breakIf = this.expression(breakIf);
@@ -158,7 +167,7 @@ class FunctionLowering extends ExpressionLowering {
   }
   forLoop({ init, condition, update, body }) {
     if (init) this.statement(init);
-    const item = { kind: 'loop', condition: null, breakIf: null };
+    const item = this.newLoop();
     item.body = this.nested(() => {
       if (condition) {
         const value = this.expression(condition);
@@ -168,6 +177,7 @@ class FunctionLowering extends ExpressionLowering {
       }
       this.block(body);
     });
+    this.loops.pop();
     item.continuing = this.nested(() => { if (update) this.statement(update); });
     this.emit(item);
   }
