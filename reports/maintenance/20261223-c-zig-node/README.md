@@ -34,7 +34,7 @@ All 93 Node integration tests, on both runtimes and the same source:
 | Linux | 91 | 1 | 86 | 6 | none |
 | Windows | 87 | 4 | 25 | 66 | none |
 
-The rest were skipped. With the fixes described below and three new tests, C passes 91
+The rest were skipped. With the fixes described below and three new tests, C passes 92
 of 96 on macOS, 93 on Linux and 91 on Windows. Nothing that passed before fails now.
 This table compares whole test files, so it can hide a
 difference inside a file that fails on both. Each of those files was also compared by
@@ -77,11 +77,17 @@ Metal; clamping anisotropy above 16 on Metal and D3D12; and every storage textur
 format, including `bgra8unorm`, on all three. They came after the timed
 rounds, which were not repeated. No timed case renders or samples a texture.
 
-After the fixes, all 89 native clients that build on macOS pass on the M3, and all 91
-Linux GPU clients pass on the Radeon. On Windows, only the eleven clients that cover
-this work were run. They pass. `whole-object-pointers` first failed there, because
-Microsoft's FXC compiler refuses a write to an array element with a computed index in a
-function variable (error X3500). Those shaders now go to DXC. Zig was not tested on them.
+After the fixes, all 93 native clients that build on macOS pass on the M3, and all 95
+Linux GPU clients pass on the Radeon. On Windows, only the 17 clients that cover this
+work were run. They pass. Their first runs there found three D3D12 bugs, now fixed:
+
+- FXC refuses a write to an array element with a computed index in a function variable
+  (error X3500). Those shaders now go to DXC.
+- A pass that followed the creation of its texture directly was refused, if the texture
+  had mips or layers.
+- Compute shaders that read `subgroup_id` did not compile.
+
+Zig was not tested on these clients.
 
 ## Conformance suite
 
@@ -116,18 +122,42 @@ the Radeon as well:
 | Zig | 6,526 | 1,691 | 1,790 | 2 | 1 |
 
 No case passes on Zig only, and the 57 that fail on C fail on Zig too. Inside three of
-them, all `textureGather` on depth formats, 102 subcases passed on Zig and failed on C.
-They have not been repeated one by one. In software and on the M3, subcases like these
-also failed on Zig when run alone.
+them, all `textureGather` on depth formats, 102 subcases first passed on Zig and failed
+on C. Run one by one, Zig fails all of them.
 
-Zig is still ahead in some places. On software Vulkan, 99 validation and shader cases
-passed on Zig and failed on C. Most are valid shaders that C refused. Pointers to whole
-arrays or structs in private memory, trailing commas, `@interpolate` on more values and
-division by zero behind `&&` or `||` are fixed since. In 219 more subcases C accepts
-shaders it should reject. On the M3, C refuses 53 valid shaders that convert whole
-matrices between `f16` and `f32`, and a few depth and stencil cases are open. Zig also
-allows larger storage bindings on the M3 and finer storage offsets on D3D12. Zig stays
-until each of these is fixed or explained.
+Then came 3,652 validation and shader cases on the Radeon: the ones that need the same
+format features, and the open ones from the software run.
+
+| 3,652 cases, Radeon on Linux | Pass | Fail | Skip |
+|---|---|---|---|
+| C | 3,537 | 4 | 111 |
+| Zig | 3,434 | 107 | 111 |
+
+One case and two subcases pass on Zig only. They are in the list below.
+
+Zig was still ahead in some places. On software Vulkan, 99 validation and shader cases
+passed on Zig and failed on C. On the M3, C refused 53 valid shaders that convert whole
+matrices between `f16` and `f32`, and the stencil of some new textures was not cleared
+before a copy. All but the cases below are fixed.
+
+Open are:
+
+- on the M3, six cases where the depth that a shader writes is not kept inside the
+  viewport's range, and storage bindings above 4 GB;
+- on Linux and the M3, one shader with very deeply nested braces;
+- on Linux, two subcases about pointers that may refer to the same variable.
+
+Zig stays until each of these is fixed or explained.
+
+C also accepted invalid shaders in 219 subcases where Zig did not. In 96 they used a
+language feature that C does not list, and C rejects those now. The other 123 are
+constant values for `pow`, `mix` and `textureStore`. There Zig also refuses valid
+shaders, so they do not keep it. `textureStore` is fixed. `pow` and `mix` are not.
+
+C has a larger gap of its own on Metal. Of the first 70,900 `shader,execution` cases run
+on the M3, it fails 17,682. Most of them sample or gather from a texture with an offset.
+Others use cube array textures. All that were looked at report an error, and they pass
+on Linux. Zig was run on 1,688 of these cases and passed none.
 
 ## Where C is slower
 
