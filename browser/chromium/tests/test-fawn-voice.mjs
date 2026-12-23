@@ -107,7 +107,8 @@ assert.deepEqual(monitored.out, run(sample).out, 'monitoring does not alter the 
 assert.ok(rms(monitor) > 0.005);
 assert.ok(monitored.out.every((mixed, i) => {
   const sum = sample[i] + monitor[i];
-  return Math.abs(mixed - (monitor[i] && Math.abs(sum) > 0.92 ? Math.tanh(sum) : sum)) < 1e-5;
+  const over = Math.abs(sum) - 0.8, limited = monitor[i] && over > 0 ? Math.sign(sum) * (0.8 + 0.2 * Math.tanh(over / 0.2)) : sum;
+  return Math.abs(mixed - limited) < 1e-5 && Math.abs(mixed) <= 1;
 }), 'with leadS=0 the monitor equals the reactive companion');
 // With a live device horizon, only output 1 (monitor) predicts through steady vowels; output 0 (recording/call) stays identical.
 {

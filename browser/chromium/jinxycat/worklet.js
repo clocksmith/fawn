@@ -1,8 +1,13 @@
 // The microphone plus one optional companion. The microphone path never waits, scales or
 // resamples; the companion is added on top.
 import { LiveCompanion } from './live.mjs';
-const MIX_POLICY = Object.freeze({ companionGain: 0.8, fadeS: 0.02, warmS: 0.6 });
-const { min, max, tanh } = Math;
+const MIX_POLICY = Object.freeze({ companionGain: 1.2, limitFrom: 0.8, fadeS: 0.02, warmS: 0.6 });
+const { min, max, tanh, abs, sign } = Math;
+// Two loud voices together bend smoothly towards full scale; nothing below limitFrom changes.
+function limit(sum) {
+  const from = MIX_POLICY.limitFrom, over = abs(sum) - from;
+  return over > 0 ? sign(sum) * (from + (1 - from) * tanh(over / (1 - from))) : sum;
+}
 
 class FawnVoice extends AudioWorkletProcessor {
   constructor() {
@@ -40,9 +45,7 @@ class FawnVoice extends AudioWorkletProcessor {
         // Optional second output for live playback: companion only, with steady-vowel lead when leadS > 0.
         if (speaker) speaker[i] = this.companion.monitorOut * this.gain;
         if (companion !== 0) for (let c = 0; c < output.length; c++) {
-          const channel = output[c];
-          const sum = channel[i] + companion;
-          channel[i] = sum > 0.92 || sum < -0.92 ? tanh(sum) : sum;
+          output[c][i] = limit(output[c][i] + companion);
         }
       }
     } catch (error) {
