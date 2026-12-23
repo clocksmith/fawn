@@ -19,8 +19,12 @@ if (!existsSync('/proc/self/status')) {
   console.log('texture destroy memory: skipped (needs /proc/self/status)');
   process.exit(0);
 }
-setFlagsFromString('--expose-gc');
-const collectGarbage = runInNewContext('gc');
+function garbageCollector() {
+  if (typeof Bun !== 'undefined') return () => Bun.gc(true);
+  setFlagsFromString('--expose-gc');
+  return runInNewContext('gc');
+}
+const collectGarbage = garbageCollector();
 
 const target = {};
 setupGlobals(target);
