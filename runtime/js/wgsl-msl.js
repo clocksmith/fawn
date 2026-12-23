@@ -1,7 +1,7 @@
 // Metal Shading Language output.
-import { entryProgram, stageMask } from './wgsl-module.js';
+import { legacyProgram, stageMask } from './wgsl-module.js';
 import { emitProgram, stageOutput, textStructures, textTypes } from './wgsl-text.js';
-import { WGSLError } from './wgsl-parse.js';
+import { SyntaxFailure } from './wgsl-parse.js';
 
 const METAL_INPUTS = Object.freeze({
   position: 'position',
@@ -105,9 +105,9 @@ function emitMetal(ir, slots) {
  */
 function generateMSL(module, stage, { slot, sampleMask } = {}) {
   if ((stageMask(stage, 'fragment', 'sampleMask', sampleMask) ?? ALL_SAMPLES) !== ALL_SAMPLES) {
-    throw new WGSLError(module.code, 0, 'sampleMask is not implemented in the Metal generator yet');
+    throw new SyntaxFailure(module.code, 0, 'sampleMask is not implemented in the Metal generator yet');
   }
-  const program = entryProgram(module, stage);
+  const program = legacyProgram(module, stage);
   const slots = slot ? new Map(program.bindings.map(item => [item, slot(item.group, item.binding)])) :
     denseSlots(program.bindings);
   return {

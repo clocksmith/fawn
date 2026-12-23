@@ -63,12 +63,12 @@ for (const element of [F32, F16, ABSTRACT_FLOAT]) {
   for (let columns = 2; columns <= 4; columns++) for (let rows = 2; rows <= 4; rows++) matrixOf(element, columns, rows);
 }
 
-// `count` is a number, null for a runtime-sized array, or an override expression `{ key, ... }`.
+// `count` is a number, null for a runtime-sized array, or an override expression `{ name, expression }`.
+// Arrays sized by an override belong to one module, so the caller keeps them and they are not cached here.
 function arrayOf(element, count) {
   const symbolic = count !== null && typeof count === 'object';
-  const key = symbolic ? count.key : count;
   element.arrays ??= new Map();
-  const known = element.arrays.get(key);
+  const known = element.arrays.get(count);
   if (known) return known;
   const stride = roundUp(element.align || 1, element.size);
   const sized = typeof count === 'number';
@@ -79,7 +79,7 @@ function arrayOf(element, count) {
     plain: true, storable: element.storable, hostShareable: element.hostShareable && !symbolic,
     fixed: count !== null && element.fixed, creationFixed: sized && element.creationFixed,
     constructible: sized && element.constructible, abstract: element.abstract, hasAtomic: element.hasAtomic });
-  element.arrays.set(key, type);
+  if (!symbolic) element.arrays.set(count, type);
   return type;
 }
 

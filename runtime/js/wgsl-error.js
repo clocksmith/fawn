@@ -28,4 +28,4 @@ class WGSLError extends Error {
   }
 }
 
-export { INVALID, UNSUPPORTED, WGSLError };
+export { INVALID, UNSUPPORTED, WGSLError, sourcePosition };
