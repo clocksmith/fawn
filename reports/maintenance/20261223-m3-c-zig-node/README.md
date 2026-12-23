@@ -1,8 +1,15 @@
 # C against Zig in Node on Apple M3, 2026-12-23
 
-The C runtime passes the Apple M3 Node retest that `docs/c-migration/MIGRATION.md`
-required before the Zig fallback for that path could retire. The pass rules in
-[CRITERIA.md](CRITERIA.md) were written before any timing.
+**This result is withdrawn while it is repeated.** The large test shader ended in
+`s != s`, which Zig compiles to a comparison that is always false. A driver can then
+delete the shader's work, so the large pipeline case did not compare equal work. A
+first look with a corrected shader has C about 1.6 times slower on that case, which
+would fail the single-case rule. The Zig fallback for this path stays until a
+corrected run passes. The other cases do not use that shader.
+
+As first reported, the C runtime passed the Apple M3 Node retest that
+`docs/c-migration/MIGRATION.md` requires. The pass rules in [CRITERIA.md](CRITERIA.md)
+were written before any timing.
 
 | Rule | Limit | Round 1 | Round 2 |
 |---|---|---|---|
