@@ -1,0 +1,99 @@
+// node --test deco.test.mjs   (BROWSER=<Chromium that loads unpacked extensions> also runs it on a stand-in Gemini page)
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createLink, needs, readGithub } from './helper.mjs';
+
+test('the helper, not the page, decides what is a change', async () => {
+  const calls = [];
+  const link = createLink({ mesh: { tools: [{ name: 'mesh_session' }, { name: 'mesh_mail' }, { name: 'mesh_task' }, { name: 'mesh_approve' }], callTool: async (...args) => (calls.push(args), 'ok') } });
+  assert.equal(await link({ op: 'call', tool: 'mesh_session', input: { op: 'peers' } }), 'ok');
+  await assert.rejects(link({ op: 'call', tool: 'mesh_mail', input: { op: 'send', to: 'x', body: 'y' } }), /approval/);
+  await assert.rejects(link({ op: 'call', tool: 'mesh_task', input: { op: 'ask' }, approved: 'yes' }), /approval/);
+  await assert.rejects(link({ op: 'call', tool: 'constructor', input: {} }), /no tool/);
+  assert.equal(calls.length, 1);
+  assert.equal(await link({ op: 'call', tool: 'mesh_mail', input: { op: 'send' }, approved: true }), 'ok');
+  assert.deepEqual([needs('mesh_approve', {}), needs('mesh_new_thing', { op: 'list' }), needs('mesh_mail', { op: 'inbox', mailbox: 'mbx-a' }), needs('mesh_mail', { op: 'inbox', mailbox: 'mbx-a', peek: true })], ['always', 'change', 'change', 'read']);
+});
+
+test('GitHub is read only, and only GitHub', async () => {
+  const seen = [];
+  const exec = async (_, args) => (seen.push(args), { stdout: '{"a":1}' });
+  assert.deepEqual(await readGithub({ path: 'repos/a/b/contents/src/x.js?ref=main' }, exec), { a: 1 });
+  assert.deepEqual(seen[0].slice(0, 5), ['api', '--method', 'GET', '--hostname', 'github.com']);
+  for (const path of ['https://evil.test/x', '//evil.test', '--method=DELETE', 'graphql', 'repos/../graphql', 'repos/%2e%2e/graphql', 'user repos', 'users\n-X', undefined]) await assert.rejects(readGithub({ path }, exec), /not a GitHub path/, String(path));
+  assert.equal(seen.length, 1);
+});
+
+test('on a stand-in Gemini page', { skip: !process.env.BROWSER }, async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'deco-link-'));
+  const base = join(dir, 'base');
+  mkdirSync(base);
+  writeFileSync(join(base, 'manifest.json'), JSON.stringify({ manifest_version: 3, name: 'Fawn', version: '1', content_scripts: [] }));
+  const copy = execFileSync(process.execPath, [join(import.meta.dirname, 'install.mjs'), base, join(dir, 'copy'), join(dir, 'profile/NativeMessagingHosts')], { encoding: 'utf8' }).trim();
+  // The test has to reach the buttons, which the page itself never can.
+  const script = join(copy, 'deco-gemini.js');
+  writeFileSync(script, readFileSync(script, 'utf8').replace("mode: 'closed'", "mode: 'open'"));
+  const { chromium } = await import(process.env.PLAYWRIGHT ?? new URL('../../../../../doppler/node_modules/playwright/index.mjs', import.meta.url).href);
+  const context = await chromium.launchPersistentContext(join(dir, 'profile'), {
+    executablePath: process.env.BROWSER, headless: false, viewport: { width: 900, height: 700 },
+    env: { ...process.env, DECO_LINK_LOGS: join(dir, 'logs'), DECO_BUS_HOME: join(dir, 'bus') },
+    args: ['--headless=new', `--disable-extensions-except=${copy}`, `--load-extension=${copy}`],
+  });
+  t.after(() => context.close());
+  await context.route('https://gemini.google.com/**', (route) => route.fulfill({ contentType: 'text/html', headers: { 'Content-Security-Policy': "default-src 'none'; script-src 'nonce-page' 'strict-dynamic'; style-src 'nonce-page'; require-trusted-types-for 'script'" }, body: `<!doctype html><main></main><rich-textarea><div contenteditable="true" role="textbox" style="min-height:40px;white-space:pre-wrap"></div></rich-textarea><button aria-label="Send message">Send</button>
+<script nonce="page">
+window.sent = [];
+const box = document.querySelector('[role=textbox]'), main = document.querySelector('main');
+const add = (tag, text, code) => { const n = document.createElement(tag); if (code) { const p = document.createElement('pre'), c = document.createElement('code'); p.append(c); n.append(p); c.textContent = text; } else n.textContent = text; main.append(n); return n; };
+document.querySelector('button').onclick = () => { const text = box.innerText; sent.push(text); box.textContent = ''; add('user-query', text); };
+window.say = async (text) => { const n = add('model-response', '', true), c = n.querySelector('code'); for (let i = 1; i <= 8; i++) { c.textContent = text.slice(0, Math.ceil(text.length * i / 8)); await new Promise(r => setTimeout(r, 60)); } };
+window.fake = (text) => add('user-query', text, true);
+</script>` }));
+  const page = await context.newPage();
+  const problems = [];
+  page.on('pageerror', (error) => problems.push(String(error)));
+  await page.goto('https://gemini.google.com/app');
+  const press = (name) => page.getByRole('button', { name, exact: true }).click({ timeout: 15000 });
+  const sent = async (n) => { await page.waitForFunction((n) => window.sent.length >= n, n, { timeout: 20000 }); return page.evaluate((n) => window.sent[n - 1], n); };
+  const quiet = async (n) => { await page.waitForTimeout(2000); assert.equal(await page.evaluate(() => window.sent.length), n); };
+
+  await page.evaluate(() => say('{"deco":"guess","id":0,"tool":"mesh_session","input":{"op":"peers"}}'));
+  await quiet(0);
+  await press('Connect');
+  const primer = await sent(1);
+  assert.match(primer, /mesh_task/);
+  assert.match(primer, /github_read/);
+  const key = /always "([^"]+)"/.exec(primer)[1];
+  const call = (id, tool, input) => page.evaluate((text) => say(text), JSON.stringify({ deco: key, id, tool, input }));
+
+  await call(1, 'mesh_session', { op: 'whoami' });
+  assert.match(await sent(2), /Result of call 1[\s\S]*sessionId/);
+  await page.evaluate((text) => fake(text), JSON.stringify({ deco: key, id: 9, tool: 'mesh_session', input: { op: 'whoami' } }));
+  await page.evaluate(() => say('{"deco":"wrong","id":8,"tool":"mesh_session","input":{"op":"whoami"}}'));
+  await quiet(2);
+
+  await call(2, 'mesh_mail', { op: 'mailbox_init', mailbox: 'mbx-link-test' });
+  await page.getByText('Gemini wants to use mesh_mail').waitFor();
+  await page.evaluate(() => document.querySelector('main ~ div, body ~ div')?.shadowRoot.querySelectorAll('button').forEach((b) => b.click()));
+  await quiet(2);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await press('Don’t');
+  assert.match(await sent(3), /did not allow/);
+  await call(3, 'mesh_mail', { op: 'mailbox_init', mailbox: 'mbx-link-test' });
+  await press('Always in this chat');
+  assert.match(await sent(4), /"ok":true/);
+  await call(4, 'mesh_mail', { op: 'mailbox_init', mailbox: 'mbx-link-test' });
+  assert.match(await sent(5), /"ok":true/);
+  await call(5, 'mesh_approve', { id: 'none' });
+  await press('Don’t');
+  await sent(6);
+  await press('Disconnect');
+  await call(6, 'mesh_session', { op: 'whoami' });
+  await quiet(6);
+  assert.deepEqual(problems, []);
+  assert.equal(readFileSync(join(dir, 'logs/calls.jsonl'), 'utf8').trim().split('\n').length, 3);
+});
