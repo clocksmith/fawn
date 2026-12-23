@@ -47,9 +47,8 @@ No shader-execution or native-runtime advantage follows from attractive pixels.
 The same compiler core emits WGSL offline for static shaders:
 
 ```sh
-# From runtime/zig:
-zig build emit-wgsl -Doptimize=ReleaseFast
-zig-out/bin/doe-emit-wgsl source.wgsl optimized.wgsl
+make -C runtime/c/compiler build/doe-emit-wgsl-c
+runtime/c/compiler/build/doe-emit-wgsl-c source.wgsl optimized.wgsl
 ```
 
 Use the output directly with browser WebGPU; a static application need not ship

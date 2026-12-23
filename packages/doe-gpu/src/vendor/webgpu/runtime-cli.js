@@ -5,12 +5,6 @@ import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { libraryFlavor } from "./shared/public-surface.js";
 
-const LIB_EXTENSION_BY_PLATFORM = {
-    darwin: "dylib",
-    linux: "so",
-    win32: "dll",
-};
-
 const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const REPO_ROOT = resolve(PACKAGE_ROOT, "../..");
 const DEFAULT_NUMERIC_STABILITY_POLICY_REGISTRY_PATH = "config/numeric-stability-policy.json";
@@ -135,14 +129,21 @@ export function resolveDoeRepoRoot(explicitPath) {
     return resolve(resolved, "..", "..");
 }
 
-// The runtime CLI of each implementation: its binary name and the repo path
-// its owner builds (runtime/c/runtime-cli: `make bench-bin`).
+// The programs of each implementation: the runtime CLI, the module runner and
+// the repo paths their owners build. The Zig ones are retired, so nothing here
+// builds them and only an explicitly configured path selects one.
 const RUNTIME_CLIS = Object.freeze({
-    zig: Object.freeze({ binary: "doe-zig-runtime", path: "runtime/zig/zig-out/bin/doe-zig-runtime",
-        build: "cd runtime/zig && zig build doe-runtime" }),
-    c: Object.freeze({ binary: "doe-c-runtime", path: "runtime/c/runtime-cli/bin/doe-c-runtime",
-        build: "make -C runtime/c/runtime-cli bench-bin" }),
+    zig: Object.freeze({ binary: "doe-zig-runtime", moduleRunner: "module-core-runner" }),
+    c: Object.freeze({ binary: "doe-c-runtime", path: "runtime/c/runtime-cli/bin",
+        build: "make -C runtime/c/runtime-cli bench-bin",
+        moduleRunner: "doe-c-module-runner", moduleRunnerPath: "runtime/c/modules/bin" }),
 });
+
+function builtProgram(directory, binary) {
+    if (!directory) return null;
+    const relativePath = join(directory, binary + (process.platform === "win32" ? ".exe" : ""));
+    return firstExistingPath([resolve(process.cwd(), relativePath), resolve(REPO_ROOT, relativePath)]);
+}
 
 function implementationOfBinary(path) {
     const name = basename(path);
@@ -197,39 +198,20 @@ export function resolveDoeBinaryPath(explicitPath, implementation = "c") {
         if (!existsSync(configured)) throw new Error(`The configured runtime binary does not exist: ${configured}`);
         return configured;
     }
-    const resolved = firstExistingPath([
-        resolve(process.cwd(), cli.path + (process.platform === "win32" ? ".exe" : "")),
-        resolve(REPO_ROOT, cli.path + (process.platform === "win32" ? ".exe" : "")),
-    ]);
+    const resolved = builtProgram(cli.path, cli.binary);
     if (!resolved) {
-        throw new Error(
-            `Could not locate ${cli.binary}. Build it (${cli.build}), set DOE_BIN, or pass { binPath }.`
-        );
+        const build = cli.build ? `Build it (${cli.build}), set` : "It is retired and not built here; set";
+        throw new Error(`Could not locate ${cli.binary}. ${build} DOE_BIN, or pass { binPath }.`);
     }
     return resolved;
 }
 
 export function resolveDoeLibraryPath(explicitPath) {
-    const preferredExt = LIB_EXTENSION_BY_PLATFORM[process.platform] ?? "so";
-    return firstExistingPath([
-        explicitPath,
-        process.env.DOE_LIB,
-        resolve(process.cwd(), `runtime/zig/zig-out/lib/libwebgpu_doe.${preferredExt}`),
-        resolve(REPO_ROOT, `runtime/zig/zig-out/lib/libwebgpu_doe.${preferredExt}`),
-        resolve(process.cwd(), "runtime/zig/zig-out/lib/libwebgpu_doe.dylib"),
-        resolve(process.cwd(), "runtime/zig/zig-out/lib/libwebgpu_doe.so"),
-        resolve(process.cwd(), "runtime/zig/zig-out/lib/libwebgpu_doe.dll"),
-        resolve(REPO_ROOT, "runtime/zig/zig-out/lib/libwebgpu_doe.dylib"),
-        resolve(REPO_ROOT, "runtime/zig/zig-out/lib/libwebgpu_doe.so"),
-        resolve(REPO_ROOT, "runtime/zig/zig-out/lib/libwebgpu_doe.dll"),
-    ]);
+    return firstExistingPath([explicitPath, process.env.DOE_LIB]);
 }
 
 export function resolveDoeModuleRunnerPath(explicitPath, { required = true, implementation = "c" } = {}) {
-    const binary = implementation === "c" ? "doe-c-module-runner" : "module-core-runner";
-    const executable = binary + (process.platform === "win32" ? ".exe" : "");
-    const relativePath = implementation === "c"
-        ? `runtime/c/modules/bin/${executable}` : `runtime/zig/zig-out/bin/${executable}`;
+    const { moduleRunner: binary, moduleRunnerPath } = RUNTIME_CLIS[implementation];
     const configured = explicitPath ?? process.env.DOE_MODULE_RUNNER ?? null;
     if (configured) {
         const name = basename(configured).replace(/\.exe$/u, "");
@@ -239,10 +221,7 @@ export function resolveDoeModuleRunnerPath(explicitPath, { required = true, impl
         if (!existsSync(configured)) throw new Error(`The configured module runner does not exist: ${configured}`);
         return configured;
     }
-    const resolved = firstExistingPath([
-        resolve(process.cwd(), relativePath),
-        resolve(REPO_ROOT, relativePath),
-    ]);
+    const resolved = builtProgram(moduleRunnerPath, binary);
     if (!resolved && required) {
         throw new Error(
             `Could not locate ${binary}. Set DOE_MODULE_RUNNER or pass { moduleRunnerPath }.`

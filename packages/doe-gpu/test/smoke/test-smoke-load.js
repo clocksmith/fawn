@@ -66,8 +66,7 @@ function shouldSkipOptionalRuntimeExercise(err) {
     message.includes('FileNotFound') ||
     message.includes('ENOENT') ||
     message.includes('EPERM') ||
-    /^Could not locate (?:doe-c-module-runner|module-core-runner)\./u.test(message) ||
-    message.includes('doe-zig-runtime binary not found')
+    /^Could not locate (?:doe-c-module-runner|module-core-runner)\./u.test(message)
   );
 }
 
@@ -572,9 +571,9 @@ try {
     }
   }
 } catch {
-  // createDoeRuntime throws when doe-zig-runtime binary is not built/found.
+  // createDoeRuntime throws when the doe-c-runtime binary is not built.
   // This is expected in CI or before building the runtime — skip gracefully.
-  console.log('  skip: createDoeRuntime (doe-zig-runtime binary not found)');
+  console.log('  skip: createDoeRuntime (doe-c-runtime is not built)');
 }
 
 // ── Results ─────────────────────────────────────────────────────────────

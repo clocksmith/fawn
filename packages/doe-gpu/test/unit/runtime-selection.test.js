@@ -55,6 +55,10 @@ try {
     assert.equal(runtime.runtimeSelectionReason, 'provider-doe-dropin');
     assert.equal(runtime.runRaw([]).runtimeImplementation, 'zig');
   });
+  withEnv({ DOE_WEBGPU_LIB: zigLibrary }, () => {
+    // Nothing here builds the retired CLI, so only a configured path can name it.
+    assert.throws(() => createDoeRuntime(), /Could not locate doe-zig-runtime\. It is retired/);
+  });
   withEnv({ DOE_BIN: c }, () => {
     assert.equal(createDoeRuntime().runtimeSelectionReason, 'provider-default');
     assert.equal(createDoeRuntime().runtimeImplementation, 'c');

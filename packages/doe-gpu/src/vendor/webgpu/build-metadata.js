@@ -103,8 +103,7 @@ function stringOrNull(value) {
 // build-native-package.py): next to the library as doe-c-manifest.json in the
 // platform package, or the stage root's MANIFEST.json above lib/. A manifest
 // describes the selected library only when its artifacts["lib/<name>"] digest
-// equals that file's sha256. Its lean_proof record (from the same Lean inputs
-// runtime/zig/build.zig reads) states whether the build is Lean-verified and its
+// equals that file's sha256. Its lean_proof record states whether the build is Lean-verified and its
 // proof artifact digest; a manifest without that record leaves both null.
 function loadDoeCManifest(libraryPath) {
   const libraryDir = dirname(libraryPath);

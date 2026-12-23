@@ -126,8 +126,8 @@ the scientific meaning of bytes from WGSL.
 The recorded modes use the Node addon provider exported by `doe-gpu/native`,
 including Bun's Node addon support. `gpu-recorded` retains compiled Vulkan
 commands and their native pipeline/descriptor ownership. `native-recorded`
-replays host commands through the selected native provider (`runtime/c` by
-default; `runtime/zig` on explicit legacy selection). Unsupported GPU
+replays host commands through the selected native provider (`runtime/c`
+by default). Unsupported GPU
 recording fails explicitly.
 The standard WebGPU mode
 is an explicit persistent-resource control. See `examples/compute-program.js`
@@ -180,9 +180,8 @@ the selected library's sha256; otherwise the fields stay unknown (`none`). It
 maps to `buildIdentity` (`sourceCommit` from `source_commit`, `sourceTree` from
 `source_tree`, `artifactSha256` as verified, `qualification`). `leanVerifiedBuild`
 and `proofArtifactSha256` come from the manifest's `lean_proof` record, which the
-packaging tool derives from the Lean inputs `runtime/zig/build.zig` reads: today
-`false` and `null`, because no C build step embeds or validates the proof
-artifact. A manifest without that record leaves both `null`. `buildIdentity` is
+packaging tool writes: today `false` and `null`, because no C build step embeds or
+validates the proof artifact. A manifest without that record leaves both `null`. `buildIdentity` is
 `null` for every other library. Delegated libraries have no sidecar contract.
 
 Use the strict provider-v1 API when the application owns provider selection and
@@ -415,7 +414,7 @@ provider list and consume its receipt.
 The package may resolve a matching optional platform package, a workspace
 build, or an explicitly configured native library path. The selected binary
 and provider must appear in diagnostics. A supported installation must not
-require a local Zig build.
+require a local native build.
 
 Platform packages are named per tuple: `doe-gpu-darwin-arm64`,
 `doe-gpu-linux-x64` and, on Windows x64, `@clocksmith/doe-gpu-win32-x64`.
@@ -449,8 +448,8 @@ DLL-directory plus System32 dependency search. Keep the C compiler, DXC runtime
 and FXC (`d3dcompiler_47.dll`) DLLs beside the selected provider; no PATH or working-directory change is needed.
 `scripts/check-provider-loader.js` runs the separate CPU-only loader controls:
 Windows builds a real sibling-import fixture with Unicode/relative paths and an
-ambient-directory rejection case; POSIX checks explicitly supplied C and retained
-Zig provider libraries without invoking a device. Its output directory must be new.
+ambient-directory rejection case; POSIX checks two explicitly supplied
+provider libraries without invoking a device. Its output directory must be new.
 
 The explicit developer control
 `node test/integration/test-c-provider-warp.js` requires actual Windows and an
@@ -542,8 +541,8 @@ outside the bundle, and partial runtime sets. Version-1 reports remain readable
 diagnostics but cannot satisfy the retained-package candidate gate.
 
 Node 18 or newer is required for the default entrypoint. Bun and Deno use their
-declared package export conditions. Under Bun the package uses its FFI backend with the Zig
-drop-in and the Node addon (N-API) with other providers such as the C runtime,
+declared package export conditions. Under Bun the package uses its FFI backend with an older Zig-built
+library and the Node addon (N-API) with other providers such as the C runtime,
 because webgpu.h passes callback structs by value, which Bun FFI cannot. An explicit
 `DOE_BUN_WEBGPU_BACKEND=ffi` with such a provider is refused with that reason rather
 than silently replaced. `DOE_WEBGPU_LIB` (or `DOE_LIB`) selects exactly one provider:
@@ -718,18 +717,18 @@ from [Runtime resolution](#runtime-resolution).
 Legacy `@simulatte/webgpu` and `@simulatte/webgpu-doe` names are migration
 history. The package is licensed under Apache-2.0.
 
-### Native source staging without Zig
+### Native source staging
 
-Native rebuild/staging scripts now default to the committed C package built by
+Native rebuild/staging scripts default to the committed C package built by
 `runtime/c/tools/build-native-package.py`. The default stage is
 `.cache/doe-c-packages/<HEAD>`; `DOE_C_STAGE` selects another completed stage.
 The builder requires a fresh destination and uses C/C++ tools (Windows additionally
 requires `DXC_ROOT` and optionally `CLANG_CL`). Commit source changes before
 rebuilding: staging checks the canonical manifest's source inventory and file
-hashes plus both runtime/compiler artifact digests, not a Zig compiler hash.
+hashes plus both runtime/compiler artifact digests.
 C libraries retain their `_c` identity and travel with their compiler sibling and
-`doe-c-manifest.json`. Explicit legacy library overrides remain supported; there
-is no automatic fallback to a stale Zig build. These are staging defaults, not
+`doe-c-manifest.json`. `DOE_WEBGPU_LIB` may still name an older Zig-built
+library; nothing selects one automatically. These are staging defaults, not
 new platform, browser or physical-GPU qualification claims.
 
 `npm run build:browser-compiler` and `scripts/stage-platform-package.js` also
