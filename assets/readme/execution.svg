@@ -6,51 +6,51 @@
       text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif }
       .label { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; letter-spacing: 1px }
     </style>
-    <marker id="arrow-ink" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#141518"/></marker>
-    <marker id="arrow-red" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#bb3038"/></marker>
-    <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#184eb5"/></marker>
-    <marker id="arrow-purple" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#6539aa"/></marker>
-    <marker id="arrow-gray" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#474b53"/></marker>
+    <marker id="arrow-ink" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#000000"/></marker>
+    <marker id="arrow-red" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#c62828"/></marker>
+    <marker id="arrow-blue" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#174ea6"/></marker>
+    <marker id="arrow-purple" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#673ab7"/></marker>
+    <marker id="arrow-gray" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#000000"/></marker>
     <marker id="arrow-white" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse" viewBox="0 0 10 10"><path d="M0 0L10 5 0 10Z" fill="#fff"/></marker>
   </defs>
   <rect x="0" y="0" width="1080" height="600" rx="0" fill="#fff" stroke="#fff" stroke-width="0"/>
-  <text x="40" y="56" font-size="35" font-weight="740" fill="#141518" text-anchor="start">From a web page to the GPU</text>
-  <text x="1040" y="52" font-size="16" font-weight="700" fill="#bb3038" text-anchor="end" class="label">FAWN / EXPERIMENTAL BROWSER PATH</text>
-  <path d="M40 77H1040" fill="none" stroke="#c9cbd1" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="40" y="56" font-size="35" font-weight="740" fill="#000000" text-anchor="start">From a web page to the GPU</text>
+  <text x="1040" y="52" font-size="16" font-weight="700" fill="#c62828" text-anchor="end" class="label">FAWN / EXPERIMENTAL BROWSER PATH</text>
+  <path d="M40 77H1040" fill="none" stroke="#000000" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
   <g id="step-0"><title>Web page · Ordinary WebGPU calls</title>
-  <rect x="40" y="99" width="302" height="105" rx="12" fill="#fff" stroke="#141518" stroke-width="1.8"/>
+  <rect x="40" y="99" width="302" height="105" rx="12" fill="#fff" stroke="#000000" stroke-width="1.8"/>
   <g transform="translate(59 118) scale(1.125)">
-  <path d="M2 3h20v18H2zM2 9h20M6 6h1m3 0h1M8 13l-2 2 2 2m8-4 2 2-2 2" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M2 3h20v18H2zM2 9h20M6 6h1m3 0h1M8 13l-2 2 2 2m8-4 2 2-2 2" fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <text x="99" y="140" font-size="23" font-weight="700" fill="#141518" text-anchor="start">Web page</text>
-  <text x="59" y="178" font-size="18.8" font-weight="470" fill="#474b53" text-anchor="start">Ordinary WebGPU calls</text>
+  <text x="99" y="140" font-size="23" font-weight="700" fill="#000000" text-anchor="start">Web page</text>
+  <text x="59" y="178" font-size="18.8" font-weight="470" fill="#000000" text-anchor="start">Ordinary WebGPU calls</text>
   </g>
   <g id="step-1"><title>Blink · Chromium bindings</title>
-  <rect x="389" y="99" width="302" height="105" rx="12" fill="#fff" stroke="#141518" stroke-width="1.8"/>
+  <rect x="389" y="99" width="302" height="105" rx="12" fill="#fff" stroke="#000000" stroke-width="1.8"/>
   <g transform="translate(408 118) scale(1.125)">
-  <path d="M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M7 6l-6 6 6 6M17 6l6 6-6 6M14 3l-4 18" fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <text x="448" y="140" font-size="23" font-weight="700" fill="#141518" text-anchor="start">Blink</text>
-  <text x="408" y="178" font-size="18.8" font-weight="470" fill="#474b53" text-anchor="start">Chromium bindings</text>
+  <text x="448" y="140" font-size="23" font-weight="700" fill="#000000" text-anchor="start">Blink</text>
+  <text x="408" y="178" font-size="18.8" font-weight="470" fill="#000000" text-anchor="start">Chromium bindings</text>
   </g>
   <g id="step-2"><title>Dawn wire · Validation and transport</title>
-  <rect x="738" y="99" width="302" height="105" rx="12" fill="#fff" stroke="#141518" stroke-width="1.8"/>
+  <rect x="738" y="99" width="302" height="105" rx="12" fill="#fff" stroke="#000000" stroke-width="1.8"/>
   <g transform="translate(757 118) scale(1.125)">
-  <path d="M10 8l4-4a5 5 0 0 1 7 7l-4 4M14 16l-4 4a5 5 0 0 1-7-7l4-4M8 16l8-8" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M10 8l4-4a5 5 0 0 1 7 7l-4 4M14 16l-4 4a5 5 0 0 1-7-7l4-4M8 16l8-8" fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <text x="797" y="140" font-size="23" font-weight="700" fill="#141518" text-anchor="start">Dawn wire</text>
-  <text x="757" y="178" font-size="18.8" font-weight="470" fill="#474b53" text-anchor="start">Validation and transport</text>
+  <text x="797" y="140" font-size="23" font-weight="700" fill="#000000" text-anchor="start">Dawn wire</text>
+  <text x="757" y="178" font-size="18.8" font-weight="470" fill="#000000" text-anchor="start">Validation and transport</text>
   </g>
   <g id="step-3"><title>Gammatron · Record the page outcome</title>
-  <rect x="40" y="270" width="302" height="105" rx="12" fill="#fff" stroke="#141518" stroke-width="1.8"/>
+  <rect x="40" y="270" width="302" height="105" rx="12" fill="#fff" stroke="#000000" stroke-width="1.8"/>
   <g transform="translate(59 289) scale(1.125)">
-  <path d="M1 12Q12-4 23 12 12 28 1 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M1 12Q12-4 23 12 12 28 1 12ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0" fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <text x="99" y="311" font-size="23" font-weight="700" fill="#141518" text-anchor="start">Gammatron</text>
-  <text x="59" y="349" font-size="18.8" font-weight="470" fill="#474b53" text-anchor="start">Record the page outcome</text>
+  <text x="99" y="311" font-size="23" font-weight="700" fill="#000000" text-anchor="start">Gammatron</text>
+  <text x="59" y="349" font-size="18.8" font-weight="470" fill="#000000" text-anchor="start">Record the page outcome</text>
   </g>
   <g id="step-5"><title>Doe runtime · Selected native provider</title>
-  <rect x="738" y="270" width="302" height="105" rx="12" fill="#141518" stroke="#141518" stroke-width="1.8"/>
+  <rect x="738" y="270" width="302" height="105" rx="12" fill="#000000" stroke="#000000" stroke-width="1.8"/>
   <g transform="translate(757 289) scale(1.125)">
   <path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 8v8l6-4z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
@@ -58,40 +58,40 @@
   <text x="757" y="349" font-size="18.8" font-weight="470" fill="#fff" text-anchor="start">Selected native provider</text>
   </g>
   <g id="step-6"><title>Page result · Read back or present</title>
-  <rect x="40" y="453" width="302" height="105" rx="12" fill="#fff" stroke="#141518" stroke-width="1.8"/>
+  <rect x="40" y="453" width="302" height="105" rx="12" fill="#fff" stroke="#000000" stroke-width="1.8"/>
   <g transform="translate(59 472) scale(1.125)">
-  <path d="M20 12a9 9 0 1 1-6-8M8 11l4 4L22 4" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M20 12a9 9 0 1 1-6-8M8 11l4 4L22 4" fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <text x="99" y="494" font-size="23" font-weight="700" fill="#141518" text-anchor="start">Page result</text>
-  <text x="59" y="532" font-size="18.8" font-weight="470" fill="#474b53" text-anchor="start">Read back or present</text>
+  <text x="99" y="494" font-size="23" font-weight="700" fill="#000000" text-anchor="start">Page result</text>
+  <text x="59" y="532" font-size="18.8" font-weight="470" fill="#000000" text-anchor="start">Read back or present</text>
   </g>
   <g id="step-7"><title>Driver and GPU · Execute commands</title>
-  <rect x="389" y="453" width="302" height="105" rx="12" fill="#fff" stroke="#141518" stroke-width="1.8"/>
+  <rect x="389" y="453" width="302" height="105" rx="12" fill="#fff" stroke="#000000" stroke-width="1.8"/>
   <g transform="translate(408 472) scale(1.125)">
-  <path d="M4 4h16v16H4zM8 8h8v8H8zM8 1v3M12 1v3M16 1v3M8 20v3m4-3v3m4-3v3M1 8h3m-3 4h3m-3 4h3m16-8h3m-3 4h3m-3 4h3" fill="none" stroke="#141518" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M4 4h16v16H4zM8 8h8v8H8zM8 1v3M12 1v3M16 1v3M8 20v3m4-3v3m4-3v3M1 8h3m-3 4h3m-3 4h3m16-8h3m-3 4h3m-3 4h3" fill="none" stroke="#000000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <text x="448" y="494" font-size="23" font-weight="700" fill="#141518" text-anchor="start">Driver and GPU</text>
-  <text x="408" y="532" font-size="18.8" font-weight="470" fill="#474b53" text-anchor="start">Execute commands</text>
+  <text x="448" y="494" font-size="23" font-weight="700" fill="#000000" text-anchor="start">Driver and GPU</text>
+  <text x="408" y="532" font-size="18.8" font-weight="470" fill="#000000" text-anchor="start">Execute commands</text>
   </g>
   <g id="step-8"><title>Native backend · Submit compiled work</title>
-  <rect x="738" y="453" width="302" height="105" rx="12" fill="#fff8f7" stroke="#bb3038" stroke-width="1.8"/>
+  <rect x="738" y="453" width="302" height="105" rx="12" fill="#ffffff" stroke="#c62828" stroke-width="1.8"/>
   <g transform="translate(757 472) scale(1.125)">
-  <path d="M12 2 1 8l11 6 11-6ZM1 12l11 6 11-6M1 16l11 6 11-6" fill="none" stroke="#bb3038" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M12 2 1 8l11 6 11-6ZM1 12l11 6 11-6M1 16l11 6 11-6" fill="none" stroke="#c62828" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
-  <text x="797" y="494" font-size="23" font-weight="700" fill="#bb3038" text-anchor="start">Native backend</text>
-  <text x="757" y="532" font-size="18.8" font-weight="470" fill="#474b53" text-anchor="start">Submit compiled work</text>
+  <text x="797" y="494" font-size="23" font-weight="700" fill="#c62828" text-anchor="start">Native backend</text>
+  <text x="757" y="532" font-size="18.8" font-weight="470" fill="#000000" text-anchor="start">Submit compiled work</text>
   </g>
-  <text x="540" y="294" font-size="16" font-weight="700" fill="#184eb5" text-anchor="middle" class="label">OPTIONAL WORKSPACE</text>
-  <text x="540" y="331" font-size="21" font-weight="640" fill="#141518" text-anchor="middle">Gammatron also runs</text>
-  <text x="540" y="357" font-size="21" font-weight="640" fill="#141518" text-anchor="middle">on stock Chromium.</text>
-  <text x="214" y="243" font-size="15" font-weight="700" fill="#184eb5" text-anchor="start" class="label">NEXT ACTION</text>
-  <text x="912" y="243" font-size="15" font-weight="700" fill="#bb3038" text-anchor="start" class="label">OPT IN</text>
-  <path d="M343 151.5H386" fill="none" stroke="#141518" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
-  <path d="M692 151.5H735" fill="none" stroke="#141518" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
-  <path d="M889 205V267" fill="none" stroke="#bb3038" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-red)" stroke-dasharray="7 6"/>
-  <path d="M889 376V450" fill="none" stroke="#141518" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
-  <path d="M737 505.5H694" fill="none" stroke="#141518" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
-  <path d="M388 505.5H345" fill="none" stroke="#141518" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
-  <path d="M191 452V378" fill="none" stroke="#184eb5" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
-  <path d="M191 269V207" fill="none" stroke="#184eb5" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" stroke-dasharray="7 6"/>
+  <text x="540" y="294" font-size="16" font-weight="700" fill="#174ea6" text-anchor="middle" class="label">OPTIONAL WORKSPACE</text>
+  <text x="540" y="331" font-size="21" font-weight="640" fill="#000000" text-anchor="middle">Gammatron also runs</text>
+  <text x="540" y="357" font-size="21" font-weight="640" fill="#000000" text-anchor="middle">on stock Chromium.</text>
+  <text x="214" y="243" font-size="15" font-weight="700" fill="#174ea6" text-anchor="start" class="label">NEXT ACTION</text>
+  <text x="912" y="243" font-size="15" font-weight="700" fill="#c62828" text-anchor="start" class="label">OPT IN</text>
+  <path d="M343 151.5H386" fill="none" stroke="#000000" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M692 151.5H735" fill="none" stroke="#000000" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M889 205V267" fill="none" stroke="#c62828" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-red)" stroke-dasharray="7 6"/>
+  <path d="M889 376V450" fill="none" stroke="#000000" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M737 505.5H694" fill="none" stroke="#000000" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M388 505.5H345" fill="none" stroke="#000000" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-ink)"/>
+  <path d="M191 452V378" fill="none" stroke="#174ea6" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)"/>
+  <path d="M191 269V207" fill="none" stroke="#174ea6" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow-blue)" stroke-dasharray="7 6"/>
 </svg>
