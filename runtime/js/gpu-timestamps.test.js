@@ -3,12 +3,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { COMMAND } from './driver-contract.js';
-import { createGPUObject } from './gpu-adapter.js';
 import { GPUBufferUsage as B } from './gpu-constants.js';
 import { fixedPoint } from './gpu-internal.js';
 import { readState } from './gpu-object.js';
-import { canRecordCommands, recordCommands, resolveHost } from './provider.js';
-import { deviceTest, readWords, skipReason, submit } from './tests/frontend-fixture.js';
+import { canRecordCommands, recordCommands } from './provider.js';
+import { deviceTest, gpuWithDriver, readWords, skipReason, submit } from './tests/frontend-fixture.js';
 
 const FEATURES = { requiredFeatures: ['timestamp-query'] };
 const QUERIES = 4;
@@ -18,28 +17,18 @@ const PERIODS = [10, 52.083333, 80, 41.666668, 0.25];
 
 const toTimes = words => Array.from({ length: words.length / 2 }, (_, i) => BigInt(words[i * 2]) + (BigInt(words[i * 2 + 1]) << 32n));
 
-/** This machine's adapter, whose devices claim another tick length. The ticks themselves stay what the GPU writes. */
-function gpuWithPeriod(period, seen) {
-  const { module, libraryPath, adapterType } = resolveHost();
-  return createGPUObject(async () => {
-    const { openAdapter } = await import(`./${module}`);
-    const adapter = await openAdapter({ abiPath: libraryPath, adapterType });
-    const openDevice = async options => {
-      seen.driver = await adapter.openDevice(options);
-      seen.driver.traits = Object.freeze({ ...seen.driver.traits, timestampPeriod: period });
-      return seen.driver;
-    };
-    return { ...adapter, openDevice };
-  }, new Set());
-}
-
 const passes = (encoder, querySet) => {
   for (const first of [0, 2]) encoder.beginComputePass({ timestampWrites: { querySet, beginningOfPassWriteIndex: first, endOfPassWriteIndex: first + 1 } }).end();
 };
 
 for (const period of PERIODS) {
   test(`ticks of ${period} ns become nanoseconds`, { skip: skipReason() }, async context => {
-    const seen = {}, adapter = await gpuWithPeriod(period, seen).requestAdapter();
+    // The device claims another tick length. The ticks themselves stay what the GPU writes.
+    let driver;
+    const adapter = await gpuWithDriver(opened => {
+      driver = opened;
+      driver.traits = Object.freeze({ ...driver.traits, timestampPeriod: period });
+    }).requestAdapter();
     if (!adapter.features.has('timestamp-query')) {
       context.skip('this device has no timestamps');
       return;
@@ -55,7 +44,7 @@ for (const period of PERIODS) {
         encoder.resolveQuerySet(querySet, 0, QUERIES, converted, 256);
       });
       // The driver's own command leaves the ticks as they are.
-      seen.driver.submit([{ commands: [COMMAND.RESOLVE_QUERY_SET, readState(querySet).native, 0, QUERIES, readState(raw).native, 0] }]);
+      driver.submit([{ commands: [COMMAND.RESOLVE_QUERY_SET, readState(querySet).native, 0, QUERIES, readState(raw).native, 0] }]);
       const ticks = toTimes(await readWords(device, raw, BYTES)), words = await readWords(device, converted);
       const { multiplier, shift } = fixedPoint(period);
       const times = toTimes(words.slice(64));

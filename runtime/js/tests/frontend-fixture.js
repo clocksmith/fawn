@@ -2,6 +2,7 @@
 // DOE_JS_BACKEND and DOE_JS_ADAPTER_TYPE select. Build the library first: node build-host-library.js
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createGPUObject } from '../gpu-adapter.js';
 import { GPUBufferUsage, GPUMapMode } from '../gpu-constants.js';
 import { createGPU, resolveHost } from '../provider.js';
 
@@ -16,6 +17,21 @@ function skipReason() {
   } catch (error) {
     return error.message;
   }
+}
+
+/** A GPU on this machine's real driver, after `change(driver, options)` replaced some of its methods or traits. */
+function gpuWithDriver(change) {
+  const { module, libraryPath, adapterType } = resolveHost();
+  return createGPUObject(async () => {
+    const { openAdapter } = await import(`../${module}`);
+    const adapter = await openAdapter({ abiPath: libraryPath, adapterType });
+    const openDevice = async options => {
+      const driver = await adapter.openDevice(options);
+      change(driver, options);
+      return driver;
+    };
+    return { ...adapter, openDevice };
+  }, new Set());
 }
 
 /** A test that gets its own device. Any uncaptured error fails it, unless the test expects some. */
@@ -73,4 +89,4 @@ async function readPixels(device, texture) {
   return (x, y) => [...bytes.subarray(y * ROW_BYTES + x * 4, y * ROW_BYTES + x * 4 + 4)];
 }
 
-export { deviceTest, readPixels, readWords, skipReason, submit, validationError };
+export { deviceTest, gpuWithDriver, readPixels, readWords, skipReason, submit, validationError };
