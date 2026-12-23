@@ -17,7 +17,7 @@ class NativeDriver {
   // === Resources ===
 
   destroyBuffer(buffer) { this.queue.retire(buffer.handle); }
-  mapBuffer(buffer) { return this.queue.wait(buffer.use); }
+  mapBuffer(buffer) { return this.queue.wait(buffer.use, true); }
 
   readMapped(buffer, offset, target) {
     if (target.length && this.native.read(buffer.handle, offset, target, target.length)) throw this.queue.nativeError();

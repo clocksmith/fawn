@@ -8,6 +8,7 @@ const UPLOAD_BYTES = 1 << 20;
 const UPLOAD_ALIGNMENT = 16; // the largest texel block. A caller can ask for more.
 const STAGED_LIMIT = 32 << 20; // submit early rather than hold more staging memory than this
 const REASON_BYTES = 512;
+const SPIN_MS = 0.2; // the C runtime's limit. Longer waits are worth a sleep.
 
 /** A subclass adds `buffer(size)`, `uploadBuffer(size)` and `send()`, which submits the stream under `serial`. */
 class NativeQueue {
@@ -124,11 +125,15 @@ class NativeQueue {
     if (this.upload && this.isIdle(this.upload.serial)) this.upload.used = 0;
   }
 
-  /** Resolves when work `serial` has completed. Rejects only when the device is lost. */
-  wait(serial) {
+  /**
+   * Resolves when work `serial` has completed. Rejects only when the device is lost. With `isUrgent` this first watches
+   * for the end of short work, because waking up costs far more than a small copy.
+   */
+  wait(serial, isUrgent = false) {
     if (serial > this.submitted) this.flush();
     // A failed submission leaves its number on the objects it touched, but no such work exists.
     serial = Math.min(serial, this.submitted);
+    if (isUrgent && !this.waiters.length) this.spin(serial);
     this.settle();
     if (this.lost) return Promise.reject(this.lost);
     if (serial <= this.completed) return Promise.resolve();
@@ -139,6 +144,12 @@ class NativeQueue {
       if (this.waiters.length === 1) this.native.hold(1);
       if (this.native.arm(this.waiters[0].serial)) this.settle();
     });
+  }
+
+  /** Watch for `serial` to complete, for a short time. Callers that already wait would only be held up. */
+  spin(serial) {
+    const end = performance.now() + SPIN_MS;
+    while (!this.isIdle(serial) && performance.now() < end) {}
   }
 
   /** Take in what the GPU has finished: failures, waiting promises and retired objects. */
