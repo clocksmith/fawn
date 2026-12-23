@@ -119,6 +119,8 @@ doe_vk_status doe_vk_prepare_features(doe_vk_context *context, const doe_vk_opti
     if (features.features.dualSrcBlend) selection.base.dualSrcBlend = 1;
     /* Optional storage-image formats and fragment stores, enabled only when offered. */
     if (features.features.shaderStorageImageExtendedFormats) selection.base.shaderStorageImageExtendedFormats = 1;
+    if (features.features.shaderStorageImageReadWithoutFormat) selection.base.shaderStorageImageReadWithoutFormat = 1;
+    if (features.features.shaderStorageImageWriteWithoutFormat) selection.base.shaderStorageImageWriteWithoutFormat = 1;
     if (features.features.fragmentStoresAndAtomics) selection.base.fragmentStoresAndAtomics = 1;
     /* Optional nonzero firstInstance in indirect draws and depth clamping without
      * clipping (WebGPU indirect-first-instance and unclippedDepth). */

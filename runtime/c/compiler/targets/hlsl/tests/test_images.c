@@ -103,7 +103,9 @@ static void storage_formats(void) {
     static const struct { const char *format, *scalar, *native; } cases[] = {
         {"r32float", "f", "float"}, {"rg32float", "f", "float2"}, {"rgba32float", "f", "float4"},
         {"r32sint", "i", "int"}, {"rg32sint", "i", "int2"}, {"rgba8sint", "i", "int4"},
-        {"r32uint", "u", "uint"}, {"rg32uint", "u", "uint2"}, {"rgba16uint", "u", "uint4"}
+        {"r32uint", "u", "uint"}, {"rg32uint", "u", "uint2"}, {"rgba16uint", "u", "uint4"},
+        {"bgra8unorm", "f", "float4"}, {"r8unorm", "f", "float"}, {"rg16snorm", "f", "float2"}, {"rgb10a2unorm", "f", "float4"},
+        {"rg11b10ufloat", "f", "float3"}, {"r16sint", "i", "int"}, {"rg8uint", "u", "uint2"}, {"rgb10a2uint", "u", "uint4"}
     };
     for (size_t i = 0u; i < sizeof(cases) / sizeof(cases[0]); ++i) {
         char source[512], expected[64];
@@ -117,6 +119,8 @@ static void storage_formats(void) {
         char *text = emit(f, 0u);
         assert(snprintf(expected, sizeof(expected), "RWTexture2DArray<%s> r0", cases[i].native) > 0);
         has(text, expected);
+        /* A three-channel texel stores its own channels and loads alpha as one. */
+        if (!strcmp(cases[i].native, "float3")) { has(text, ".xyz;"); has(text, "float4(image_texel, 1)"); }
         free(text);
         release(f);
     }

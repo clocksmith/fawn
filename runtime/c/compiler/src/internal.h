@@ -343,6 +343,8 @@ uint32_t image_sample_arity(ImageType,ImageOperation);
 uint32_t image_offset_width(ImageType,ImageOperation);
 enum { SOURCE_IMAGE_VARYING = 256u, SOURCE_IMAGE_DERIVATIVE = 512u };
 bool image_format(const Source *, NameSpan, uint32_t *, TypeId *);
+/* Channels a storage texture's texel stores; 0 when its format and scalar disagree. */
+uint32_t image_format_channels(const TypeRecord *);
 size_t reflect_handle_count(const CompilerWorkspace *);
 bool reflect_buffers_only(Source *);
 void reflect_handles(const CompilerWorkspace *, DoeCompilerHandleV6 *);

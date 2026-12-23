@@ -7,12 +7,18 @@ CFLAGS = -std=c11 -O2 -fno-fast-math -ffp-contract=off -frounding-math -Wall -We
 include sources.mk
 SOURCES = $(HLSL_SOURCE_NAMES)
 TESTS = tests/test_linkage.c tests/test_readonly_images.c tests/test_atomics.c tests/test_component_math.c tests/test_hlsl.c tests/test_images.c tests/test_graphics.c tests/test_matrices.c
-CORE = $(filter-out ../../src/specialization.c ../../src/specialization_compile.c ../../src/cli.c ../../src/cli_%.c ../../src/compile_text.c ../../src/text_metal.c ../../src/text_hlsl.c,$(wildcard ../../src/*.c))
+CORE = ../../build/libdoe_compiler_core.a
 .PHONY: all check style clean
 all: $(OUT)/test_hlsl
+# Link the compiler's own archive, as the Metal target does: a list of its
+# sources kept here misses each new one.
+.PHONY: compiler-core-check
+compiler-core-check:
+	$(MAKE) -C ../.. CC="$(CC)" build/libdoe_compiler_core.a
+$(CORE): | compiler-core-check
 $(OUT)/test_hlsl: $(SOURCES) hlsl.h private.h ../ir_view.h ../closure.h ../scratch.h ../stage_view.h ../tests/array_length_source.h ../tests/closure_source.h ../tests/stage_source.h ../tests/matrix_source.h ../tests/component_math_source.h $(TESTS) tests/test_support.h $(CORE) $(wildcard ../../src/*.h ../../include/*.h)
 	mkdir -p $(OUT)
-	$(CC) $(CFLAGS) $(SOURCES) $(CORE) $(TESTS) -lm -o $@
+	$(CC) $(CFLAGS) $(SOURCES) $(TESTS) $(CORE) -lm -o $@
 check: all style $(OUT)/test_ir_view $(OUT)/test_closure
 	$(OUT)/test_hlsl
 	$(OUT)/test_ir_view
@@ -54,7 +60,7 @@ $(OUT)/test_hlsl_current.c: tests/test_hlsl.c tests/derive_current.py
 	mkdir -p $(OUT)
 	python3 tests/derive_current.py $@
 $(OUT)/test_hlsl_current: $(SOURCES) $(CORE) $(filter-out tests/test_hlsl.c,$(TESTS)) $(OUT)/test_hlsl_current.c $(wildcard ../../src/*.h ../../include/*.h) private.h
-	$(CC) $(CFLAGS) -Itests $(SOURCES) $(CORE) $(filter-out tests/test_hlsl.c,$(TESTS)) $(OUT)/test_hlsl_current.c -lm -o $@
+	$(CC) $(CFLAGS) -Itests $(SOURCES) $(filter-out tests/test_hlsl.c,$(TESTS)) $(OUT)/test_hlsl_current.c $(CORE) -lm -o $@
 .PHONY: check-current
 check-current: $(OUT)/test_hlsl_current
 	$(OUT)/test_hlsl_current
