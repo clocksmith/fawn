@@ -31,11 +31,29 @@ const cases = {
   'draw on an ended pass': () => pass.draw(1),
   'a command on a finished encoder': () => encoder.clearBuffer(buffer),
 };
+
+/** The messages of the uncapturederror events that `action` causes. */
+async function uncaptured(action) {
+  const events = [];
+  const listener = event => {
+    event.preventDefault();
+    events.push([event.error.constructor.name, event.error.message]);
+  };
+  device.addEventListener('uncapturederror', listener);
+  action();
+  assert.deepEqual(events, [], 'the event comes after the call');
+  await device.queue.onSubmittedWorkDone();
+  device.removeEventListener('uncapturederror', listener);
+  return events;
+}
+
 const thrown = [];
 for (const [name, action] of Object.entries(cases)) {
   device.pushErrorScope('validation');
   action();
-  assert(await device.popErrorScope(), `${name} is a validation error`);
+  const scoped = await device.popErrorScope();
+  assert(scoped, `${name} is a validation error`);
+  assert.deepEqual(await uncaptured(action), [['GPUValidationError', scoped.message]], `${name} is reported once, as in a scope`);
   try {
     action();
   } catch (error) {
@@ -43,5 +61,8 @@ for (const [name, action] of Object.entries(cases)) {
   }
 }
 assert.deepEqual(thrown, [], 'no validation error throws');
-console.log(`ok: ${Object.keys(cases).length} unobserved validation errors do not throw`);
+device.pushErrorScope('validation');
+device.createBuffer({ size: 16, usage: GPUBufferUsage.COPY_DST });
+assert.equal(await device.popErrorScope(), null, 'the device still works');
+console.log(`ok: ${Object.keys(cases).length} unobserved validation errors are reported once and do not throw`);
 device.destroy();
