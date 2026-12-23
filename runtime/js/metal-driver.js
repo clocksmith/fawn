@@ -1,0 +1,163 @@
+// The Metal driver behind DRIVER.md. The frontend has already validated everything that arrives here.
+import { COMMAND, DRIVER_ERROR, DriverError, commandLength } from './driver-contract.js';
+import { createBindGroup, createBindGroupLayout, createPipelineLayout } from './metal-bindings.js';
+import { MetalComputeEncoder, MetalFunctions, createComputePipeline } from './metal-compute.js';
+import { MetalQueue } from './metal-queue.js';
+
+const BUFFER_ALIGNMENT = 16; // a uniform binding may be read in whole 16-byte rows
+const COMMAND_NAMES = Object.freeze(Object.fromEntries(Object.entries(COMMAND).map(([name, code]) => [code, name])));
+const TRAITS = Object.freeze({
+  timestampPeriod: 1, // one Apple GPU tick is one nanosecond
+  checksIndirectDispatch: false,
+  checksIndirectDraw: false,
+});
+const NOT_YET = Object.freeze({
+  createTexture: 'textures', createTextureView: 'texture views', createSampler: 'samplers',
+  createRenderPipeline: 'render pipelines', createQuerySet: 'query sets', writeTexture: 'texture writes',
+});
+
+function unsupported(what) {
+  return new DriverError(DRIVER_ERROR.UNSUPPORTED, `The Metal driver does not support ${what} yet`);
+}
+
+class MetalDriver {
+  constructor(native, device, { onLost }) {
+    this.name = 'metal';
+    this.traits = TRAITS;
+    this.native = native;
+    this.device = device;
+    this.queue = new MetalQueue(native, device, onLost);
+    this.functions = new MetalFunctions(native, device);
+    this.compute = new MetalComputeEncoder(this.queue);
+  }
+
+  // === Buffers ===
+
+  createBuffer({ size, usage }) {
+    // Shared memory. Metal hands out new buffers filled with zeros.
+    const bytes = Math.max(BUFFER_ALIGNMENT, Math.ceil(size / BUFFER_ALIGNMENT) * BUFFER_ALIGNMENT);
+    return { handle: this.queue.buffer(bytes), size, usage, use: 0, version: 0 };
+  }
+
+  destroyBuffer(buffer) { this.queue.retire(buffer.handle); }
+
+  mapBuffer(buffer) { return this.queue.wait(buffer.use); }
+
+  readMapped(buffer, offset, target) {
+    if (target.length && this.native.read(buffer.handle, offset, target, target.length)) {
+      throw new DriverError(DRIVER_ERROR.INTERNAL, this.native.error());
+    }
+  }
+
+  writeMapped(buffer, offset, source) {
+    this.queue.write(buffer.handle, offset, source);
+    buffer.version++;
+  }
+
+  unmapBuffer() {} // shared memory needs no flush
+
+  writeBuffer(buffer, offset, bytes) {
+    const { queue } = this;
+    if (!bytes.length) return;
+    if (queue.isIdle(buffer.use)) {
+      queue.write(buffer.handle, offset, bytes);
+      queue.counters.directWrites++;
+    } else {
+      const staged = queue.stage(bytes);
+      queue.stream.copyBuffer(staged.handle, staged.offset, buffer.handle, offset, bytes.length);
+      buffer.use = queue.serial;
+      queue.counters.stagedWrites++;
+    }
+    buffer.version++;
+  }
+
+  // === Bindings and pipelines ===
+
+  createBindGroupLayout(descriptor) { return createBindGroupLayout(descriptor); }
+  releaseBindGroupLayout() {}
+  createPipelineLayout(descriptor) { return createPipelineLayout(descriptor); }
+  releasePipelineLayout() {}
+  createBindGroup(descriptor) { return createBindGroup(descriptor); }
+  releaseBindGroup() {}
+
+  createComputePipeline(descriptor) {
+    return createComputePipeline(this.native, this.device, this.functions, descriptor);
+  }
+
+  releaseComputePipeline(pipeline) { this.queue.retire(pipeline.handle); }
+
+  // === Queue ===
+
+  submit(commandBuffers) {
+    const { stream } = this.queue;
+    const { length, encoder } = stream;
+    try {
+      for (const { commands } of commandBuffers) this.encode(commands);
+    } catch (error) {
+      stream.length = length; // none of this submission is recorded
+      stream.encoder = encoder;
+      this.compute.boundPipeline = null;
+      this.compute.boundBases.fill(null);
+      throw error;
+    }
+    this.queue.flush();
+  }
+
+  encode(commands) {
+    const { compute, queue } = this;
+    for (let i = 0; i < commands.length;) {
+      switch (commands[i]) {
+        case COMMAND.CLEAR_BUFFER:
+          this.touch(commands[i + 1], true);
+          queue.stream.fillBuffer(commands[i + 1].handle, commands[i + 2], commands[i + 3], 0);
+          i += 4;
+          break;
+        case COMMAND.COPY_BUFFER_TO_BUFFER:
+          this.touch(commands[i + 1], false);
+          this.touch(commands[i + 3], true);
+          queue.stream.copyBuffer(commands[i + 1].handle, commands[i + 2], commands[i + 3].handle, commands[i + 4], commands[i + 5]);
+          i += 6;
+          break;
+        case COMMAND.BEGIN_COMPUTE_PASS:
+          if (commands[i + 1].timestampWrites) throw unsupported('timestamps');
+          compute.begin();
+          i += 2;
+          break;
+        case COMMAND.END_COMPUTE_PASS: i += 1; break; // the next pass may share the encoder
+        case COMMAND.SET_COMPUTE_PIPELINE: compute.setPipeline(commands[i + 1]); i += 2; break;
+        case COMMAND.SET_BIND_GROUP:
+          compute.setGroup(commands[i + 1], commands[i + 2], commands, i + 4, commands[i + 3]);
+          i += 4 + commands[i + 3];
+          break;
+        case COMMAND.SET_IMMEDIATES: compute.setImmediates(commands[i + 1], commands[i + 2]); i += 3; break;
+        case COMMAND.DISPATCH: compute.dispatch(commands[i + 1], commands[i + 2], commands[i + 3]); i += 4; break;
+        case COMMAND.DISPATCH_INDIRECT: compute.dispatchIndirect(commands[i + 1], commands[i + 2]); i += 3; break;
+        case COMMAND.PUSH_DEBUG_GROUP:
+        case COMMAND.POP_DEBUG_GROUP:
+        case COMMAND.INSERT_DEBUG_MARKER:
+          i += commandLength(commands, i);
+          break;
+        default: throw unsupported(`the ${COMMAND_NAMES[commands[i]] ?? commands[i]} command`);
+      }
+    }
+  }
+
+  /** Record that the work being encoded uses a buffer. */
+  touch(buffer, isWritten) {
+    buffer.use = this.queue.serial;
+    if (isWritten) buffer.version++;
+  }
+
+  onSubmittedWorkDone() { return this.queue.wait(this.queue.stream.length ? this.queue.serial : this.queue.submitted); }
+  close() { return this.queue.close(); }
+  diagnostics() { return { ...this.queue.counters, submitted: this.queue.submitted, retired: this.queue.retired.length }; }
+
+  destroyTexture() {}
+  releaseTextureView() {}
+  releaseSampler() {}
+  releaseRenderPipeline() {}
+  destroyQuerySet() {}
+}
+for (const [method, what] of Object.entries(NOT_YET)) MetalDriver.prototype[method] = () => { throw unsupported(what); };
+
+export { MetalDriver };

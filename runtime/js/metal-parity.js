@@ -5,10 +5,12 @@ import { createBufferCore, MAP_READ, COPY_DST, COPY_SRC } from './buffer-core.js
 
 const [mode, count = '1'] = process.argv.slice(2);
 assert.ok(['js', 'c'].includes(mode) && ['1', '2', '3'].includes(count),
-  'usage: bun metal-parity.js js [1|2|3] | node metal-parity.js c [1|2|3]');
+  'usage: bun metal-parity.js js [1|2|3] | node metal-parity.js js|c [1|2|3]');
 assert.equal(process.platform, 'darwin');
 const depth = Number(count);
 const size = 256;
+// The shared addon runs on Node and Bun. The older dylib runs on Bun only.
+const usesAddon = Boolean(process.env.DOE_JS_METAL_NODE_ABI);
 
 function inputBytes(frame) {
   return Uint8Array.from({ length: size }, (_, i) => (17 * i + 7 + frame * 13) & 255);
@@ -60,8 +62,9 @@ async function runSlots(createBuffer, submit, read) {
 }
 
 async function fromJs() {
-  const { openMetalBufferDriver } = await import('./metal-buffer-driver.js');
-  const core = createBufferCore(openMetalBufferDriver(process.env.DOE_JS_METAL_ABI));
+  const driver = usesAddon ? (await import('./node-metal.js')).openLegacyDriver() :
+    (await import('./metal-buffer-driver.js')).openMetalBufferDriver(process.env.DOE_JS_METAL_ABI);
+  const core = createBufferCore(driver);
   try {
     return await runSlots(
       usage => core.createBuffer(size, usage),
@@ -97,7 +100,7 @@ async function fromC() {
 
 const actual = await (mode === 'js' ? fromJs() : fromC());
 console.log(JSON.stringify({
-  provider: mode === 'js' ? 'js-direct-metal' : 'doe-c', backend: 'metal',
+  provider: mode === 'c' ? 'doe-c' : usesAddon ? 'js-metal-addon' : 'js-direct-metal', backend: 'metal',
   depth, frames: actual.length / size, byteCount: actual.length,
   sha256: createHash('sha256').update(actual).digest('hex'),
 }));
