@@ -64,7 +64,8 @@ inputs and fragment outputs. `blendSrc` is `null`, 0 or 1.
 
 ```js
 generateSPIRV(module, stage)                      // { spirv: Uint32Array, entryPoint }
-generateMSL(module, stage, { slot, sampleMask })  // { msl, entryPoint, bindings, usesBufferSizes }
+generateMSL(module, stage, { slot, sampleMask, depthRangeSlot })
+                                                  // { msl, entryPoint, bindings, usesBufferSizes, usesDepthRange }
 generateHLSL(module, stage, { interstageMask, snorm10Mask })
                                                   // { hlsl, entryPoint, targetProfile, needs16BitTypes }
 ```
@@ -74,6 +75,7 @@ The returned `entryPoint` is the name in the generated code.
 | Option | Stage | Default |
 | --- | --- | --- |
 | `sampleMask` | `fragment` | `0xffffffff` |
+| `depthRangeSlot` | `fragment` | `frag_depth` is not clamped |
 | `interstageMask` | `vertex` | every output |
 | `snorm10Mask` | `vertex` | 0 |
 
@@ -115,6 +117,12 @@ needs no fence, because it cannot be read.
 function runs the whole shader, then ANDs the mask into its `sample_mask` output, or adds that output when the shader
 has none. A mask of 0 still runs the shader, so its storage writes happen. A pipeline without a fragment stage has no
 function to carry the mask, so the driver must handle or reject that case itself.
+
+WebGPU clamps `frag_depth` to the depth range of the viewport. Metal only clamps it to 0 and 1, so the shader must do
+it. `depthRangeSlot` is a free buffer slot of the fragment stage, for example 28, which only vertex stages use. When
+`usesDepthRange` is true, bind two floats there, `minDepth` and `maxDepth`, and bind them again after each
+`setViewport`. SPIR-V and HLSL have no such option. A Vulkan pipeline needs `depthClampEnable`, and Direct3D always
+clamps.
 
 ### HLSL
 
@@ -177,4 +185,4 @@ its data can end paid 29% in a binary search and 86% with a body of three operat
 
 ## Known gaps
 
-- `frag_depth` is not clamped to the viewport's depth range.
+- On Metal, `frag_depth` is clamped to the viewport's depth range only when the driver passes `depthRangeSlot`.

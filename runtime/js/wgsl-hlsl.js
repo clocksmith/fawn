@@ -2,7 +2,7 @@
 import { checkWGSL } from './wgsl-check.js';
 import { HLSL_TARGET } from './wgsl-hlsl-target.js';
 import { HlslTextures, LANES, isWritable } from './wgsl-hlsl-textures.js';
-import { entryProgram, stageMask } from './wgsl-module.js';
+import { entryProgram, stageOption } from './wgsl-module.js';
 import { buildProgram } from './wgsl-program.js';
 import { entryMetadata } from './wgsl-reflect.js';
 import { BOOL, F16, F32, I32, elementOf, withElement } from './wgsl-type-system.js';
@@ -317,8 +317,8 @@ function emitHLSL(program, options) {
  * snorm10-10-10-2; see WGSL.md.
  */
 function generateHLSL(module, stage, { interstageMask, snorm10Mask } = {}) {
-  const options = { interstageMask: stageMask(stage, 'vertex', 'interstageMask', interstageMask),
-    snorm10Mask: stageMask(stage, 'vertex', 'snorm10Mask', snorm10Mask) };
+  const options = { interstageMask: stageOption(stage, 'vertex', 'interstageMask', interstageMask),
+    snorm10Mask: stageOption(stage, 'vertex', 'snorm10Mask', snorm10Mask) };
   return { ...emitHLSL(entryProgram(module, stage, HLSL_TARGET), options), entryPoint: ENTRY_NAME };
 }
 

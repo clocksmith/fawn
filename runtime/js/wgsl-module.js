@@ -77,7 +77,7 @@ function entryProgram(module, stage, target) {
 }
 
 // A 32-bit generator option that only makes sense for one stage. Returns undefined when it was not given.
-function stageMask({ stage }, required, name, value) {
+function stageOption({ stage }, required, name, value) {
   if (value === undefined) return undefined;
   if (stage !== required) throw new TypeError(`${name} applies to the ${required} stage, not ${stage}`);
   if (!Number.isInteger(value) || value < 0 || value > MAX_U32) {
@@ -97,4 +97,4 @@ function reflectWGSL(module, stage) {
   return reflectProgram(entryProgram(module, stage, owned.target));
 }
 
-export { createWGSLModule, entryProgram, reflectWGSL, stageMask };
+export { createWGSLModule, entryProgram, reflectWGSL, stageOption };

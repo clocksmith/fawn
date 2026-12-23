@@ -2,7 +2,7 @@
 import { SPACES } from './wgsl-msl-expressions.js';
 import { MSL_TARGET } from './wgsl-msl-target.js';
 import { MetalTextures } from './wgsl-msl-textures.js';
-import { entryProgram, stageMask } from './wgsl-module.js';
+import { entryProgram, stageOption } from './wgsl-module.js';
 
 const ENTRY_NAME = 'doe_main';
 const FUNCTIONS = Object.freeze({ vertex: 'vertex', fragment: 'fragment', compute: 'kernel' });
@@ -54,11 +54,14 @@ const ROUND_COUNTER = Object.freeze({
 });
 
 class MetalGenerator extends MetalTextures {
-  constructor(program, slots, sampleMask) {
+  constructor(program, slots, { sampleMask, depthRangeSlot }) {
     super(program);
     this.stage = program.stage;
     this.slots = slots;
     this.sampleMask = sampleMask === ALL_SAMPLES ? undefined : sampleMask;
+    this.depthRangeSlot = depthRangeSlot;
+    this.clampsDepth =
+      depthRangeSlot !== undefined && program.outputs.some(item => item.builtin === 'frag_depth');
     this.discardText = 'discard_fragment()';
     this.counterText = ROUND_COUNTER;
     this.addsMask = this.sampleMask !== undefined && !program.outputs.some(item => item.builtin === 'sample_mask');
@@ -130,6 +133,7 @@ class MetalGenerator extends MetalTextures {
       members.push('doe_sizes');
       params.push(`constant uint* doe_sizes [[buffer(${BUFFER_SIZES_SLOT})]]`);
     }
+    if (this.clampsDepth) params.push(`constant float2& doe_depth_range [[buffer(${this.depthRangeSlot})]]`);
     const returned = this.hasOutputs ? 'DoeOutputs' : 'void';
     this.open(`${FUNCTIONS[stage]} ${returned} ${ENTRY_NAME}(${params.join(',\n    ')})`);
     if (this.hasOutputs) this.write('DoeOutputs doe_out{};');
@@ -203,8 +207,13 @@ class MetalGenerator extends MetalTextures {
       return;
     }
     const second = blendSrc === null || blendSrc === undefined ? '' : `_${blendSrc}`;
-    const masked = builtin === 'sample_mask' && this.sampleMask !== undefined ? `${text} & ${this.sampleMask}u` : text;
-    this.write(`doe_out.${builtin ?? `location_${location}${second}`} = ${masked};`);
+    this.write(`doe_out.${builtin ?? `location_${location}${second}`} = ${this.limited(builtin, text)};`);
+  }
+  /** An output as WebGPU limits it: samples by the mask of the pipeline, depth by the range of the viewport. */
+  limited(builtin, text) {
+    if (builtin === 'sample_mask' && this.sampleMask !== undefined) return `${text} & ${this.sampleMask}u`;
+    if (builtin === 'frag_depth' && this.clampsDepth) return `clamp(${text}, doe_depth_range.x, doe_depth_range.y)`;
+    return text;
   }
 
   // === Effects ===
@@ -235,17 +244,21 @@ class MetalGenerator extends MetalTextures {
  * Metal source for one stage of a parsed module. `slot(group, binding)` returns the index of a resource in
  * the Metal table of its kind (buffer, texture or sampler) for this stage. Without it, the bindings this
  * stage uses are numbered from zero in (group, binding) order, each kind on its own. The returned `bindings`
- * list the slots that were used. `sampleMask` is the fixed mask of a fragment stage; see WGSL.md.
+ * list the slots that were used. `sampleMask` is the fixed mask of a fragment stage, and `depthRangeSlot` is the
+ * buffer slot of the viewport's depth range; see WGSL.md.
  */
-function generateMSL(module, stage, { slot, sampleMask } = {}) {
-  const mask = stageMask(stage, 'fragment', 'sampleMask', sampleMask);
-  return emitMetal(entryProgram(module, stage, MSL_TARGET), slot, mask);
+function generateMSL(module, stage, { slot, sampleMask, depthRangeSlot } = {}) {
+  const limits = {
+    sampleMask: stageOption(stage, 'fragment', 'sampleMask', sampleMask),
+    depthRangeSlot: stageOption(stage, 'fragment', 'depthRangeSlot', depthRangeSlot),
+  };
+  return emitMetal(entryProgram(module, stage, MSL_TARGET), slot, limits);
 }
 
-function emitMetal(program, slot, sampleMask) {
+function emitMetal(program, slot, limits = {}) {
   const { bindings } = program;
   const slots = slot ? new Map(bindings.map(root => [root, slot(root.group, root.binding)])) : denseSlots(bindings);
-  const generator = new MetalGenerator(program, slots, sampleMask);
+  const generator = new MetalGenerator(program, slots, limits);
   return {
     msl: generator.generate(),
     entryPoint: ENTRY_NAME,
@@ -256,6 +269,7 @@ function emitMetal(program, slot, sampleMask) {
       slot: slots.get(root),
     })),
     usesBufferSizes: generator.usesSizes,
+    usesDepthRange: generator.clampsDepth,
   };
 }
 

@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { compileWGSL, validateWGSL, WGSLError } from './wgsl.js';
+import { compileWGSL, createWGSLModule, validateWGSL, WGSLError } from './wgsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
 import { deviceTest } from './tests/frontend-fixture.js';
 import { storageValues, vectorValues } from './tests/wgsl-vector-values.js';
@@ -144,6 +144,19 @@ test('bitwise operators respect WGSL grouping and operand types', () => {
     assert.throws(() => check(expr), WGSLError);
   for (const expr of ['1 & (2 | 3)', '(1 ^ 2) + 3', '~3u', '~3i', 'true | (false && true)'])
     assert.deepEqual(check(expr), ['main']);
+});
+
+test('bitcast keeps a value of the same type, and otherwise needs the same number of 32-bit words', () => {
+  const messages = expression => createWGSLModule(
+    `enable f16; @compute @workgroup_size(1) fn main() { var h = 1h; var h3 = vec3h(); var v = vec2f(); _ = ${expression}; }`,
+    { features: ['shader-f16'] },
+  ).messages.map(({ message }) => message);
+  for (const valid of ['bitcast<f16>(h)', 'bitcast<vec3h>(h3)', 'bitcast<f16>(1h)', 'bitcast<vec4h>(v)']) {
+    assert.deepEqual(messages(valid), [], valid);
+  }
+  for (const invalid of ['bitcast<u32>(h)', 'bitcast<vec3f>(h3)', 'bitcast<f32>(v)', 'bitcast<bool>(true)']) {
+    assert.match(messages(invalid)[0] ?? '', /cannot bitcast/, invalid);
+  }
 });
 
 test('vector constructors and swizzles reject invalid widths, types and components', () => {

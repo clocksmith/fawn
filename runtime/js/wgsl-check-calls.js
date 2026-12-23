@@ -11,6 +11,7 @@ import {
 const MAX_ARRAY_ARGUMENTS = 2047;
 const OFFSET_MINIMUM = -8, OFFSET_MAXIMUM = 7;
 const MAX_COMPONENT = 3;
+const WORD_BYTES = 4;
 
 class CallChecker extends ExpressionChecker {
   // === Calls ===
@@ -61,7 +62,8 @@ class CallChecker extends ExpressionChecker {
       value = this.convert(value, withElement(value.type, U32));
     } else value = this.concrete(value);
     const from = value.type;
-    if (!isNumericValue(type) || !isNumericValue(from) || type.size !== from.size || type.size % 4) {
+    const sameWords = type.size === from.size && type.size % WORD_BYTES === 0;
+    if (!isNumericValue(type) || !isNumericValue(from) || (from !== type && !sameWords)) {
       this.fail(pos, `cannot bitcast ${from.name} to ${type.name}`);
     }
     if (from === type) return value;

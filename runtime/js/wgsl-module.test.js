@@ -90,7 +90,7 @@ test('default Metal slots count each kind from zero in every entry point', () =>
   }
 });
 
-test('mask options are checked and never ignored', () => {
+test('generator options are checked and never ignored', () => {
   const module = createWGSLModule(`
     struct Out { @builtin(position) position: vec4f, @location(0) color: vec4f }
     @vertex fn vs(@builtin(vertex_index) i: u32) -> Out {
@@ -107,12 +107,20 @@ test('mask options are checked and never ignored', () => {
   assert.match(generateMSL(module, fragment, { sampleMask: 0 }).msl, /sample_mask = 0u/);
   const masked = createWGSLModule('@fragment fn fs() -> @builtin(sample_mask) u32 { return 3u; }');
   assert.match(generateMSL(masked, fragment, { sampleMask: 6 }).msl, /sample_mask = 3u & 6u/);
+  const deep = createWGSLModule('@fragment fn fs(@location(0) d: f32) -> @builtin(frag_depth) f32 { return d; }');
+  const clamped = generateMSL(deep, fragment, { depthRangeSlot: 28 });
+  assert.equal(clamped.usesDepthRange, true);
+  assert.match(clamped.msl, /constant float2& doe_depth_range \[\[buffer\(28\)\]\]/);
+  assert.match(clamped.msl, /frag_depth = clamp\([^,]+, doe_depth_range\.x, doe_depth_range\.y\);/);
+  assert.equal(generateMSL(deep, fragment).usesDepthRange, false);
+  assert.equal(generateMSL(module, fragment, { depthRangeSlot: 28 }).msl, generateMSL(module, fragment).msl);
   assert.match(generateHLSL(module, vertex, { interstageMask: 1 }).hlsl, /TEXCOORD0/);
   assert.doesNotMatch(generateHLSL(module, vertex, { interstageMask: 0 }).hlsl, /TEXCOORD0/);
   assert.throws(() => generateMSL(module, vertex, { sampleMask: 5 }), TypeError);
   assert.throws(() => generateHLSL(module, fragment, { interstageMask: 1 }), TypeError);
   for (const value of [-1, 0.5, 2 ** 32, '1']) {
     assert.throws(() => generateMSL(module, fragment, { sampleMask: value }), TypeError);
+    assert.throws(() => generateMSL(module, fragment, { depthRangeSlot: value }), TypeError);
     assert.throws(() => generateHLSL(module, vertex, { interstageMask: value }), TypeError);
   }
 });
