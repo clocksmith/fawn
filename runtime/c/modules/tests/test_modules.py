@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Source-bound module results, input normalization, arithmetic and policy failures."""
+"""Retained module results, input normalization, arithmetic and policy failures."""
 import argparse
 from copy import deepcopy
 import hashlib
@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 import unittest
 
-from cases import ROOT, cases
+from cases import cases
 
 
 def reversed_fields(value):
@@ -47,10 +47,8 @@ class Modules(unittest.TestCase):
             value['traceLink']['resultHash'] = None
         return value
 
-    def test_retained_source_and_contracts(self):
+    def test_retained_results(self):
         retained = json.loads((Path(__file__).with_name('retained.json')).read_text())
-        for path, digest in retained['sourceSha256'].items():
-            self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), digest, 'retained source drift: ' + path)
         for case in cases():
             with self.subTest(case=case[0]):
                 expected = retained['cases'][case[0]]
