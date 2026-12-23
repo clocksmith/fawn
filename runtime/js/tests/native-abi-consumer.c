@@ -499,6 +499,22 @@ int main(void)
     wait_one(instance, wgpuDevicePopErrorScope(s.device, pop_cb));
     assert(s.scope_calls == 3 && s.last_scope_error == WGPUErrorType_Validation);
 
+    /* Only buffers cross the bridge: another kind of binding is refused, and an unset buffer type means uniform. */
+    WGPUBindGroupLayoutEntry sampler_entry = {.binding = 0, .visibility = WGPUShaderStage_Compute, .sampler.type = WGPUSamplerBindingType_Filtering};
+    assert(!wgpuDeviceCreateBindGroupLayout(s.device, &(WGPUBindGroupLayoutDescriptor){.entryCount = 1, .entries = &sampler_entry}));
+    WGPUBindGroupLayoutEntry unset_entry = {.binding = 0, .visibility = WGPUShaderStage_Compute, .buffer.type = WGPUBufferBindingType_Undefined};
+    WGPUBuffer uniform = wgpuDeviceCreateBuffer(s.device, &(WGPUBufferDescriptor){.size = 16, .usage = WGPUBufferUsage_Uniform});
+    wgpuDevicePushErrorScope(s.device, WGPUErrorFilter_Validation);
+    WGPUBindGroupLayout unset = wgpuDeviceCreateBindGroupLayout(s.device, &(WGPUBindGroupLayoutDescriptor){.entryCount = 1, .entries = &unset_entry});
+    WGPUBindGroup uniform_group = wgpuDeviceCreateBindGroup(s.device, &(WGPUBindGroupDescriptor){
+        .layout = unset, .entryCount = 1, .entries = &(WGPUBindGroupEntry){.binding = 0, .buffer = uniform, .size = WGPU_WHOLE_SIZE}});
+    assert(unset && uniform_group);
+    wait_one(instance, wgpuDevicePopErrorScope(s.device, pop_cb));
+    assert(s.scope_calls == 4 && s.last_scope_error == WGPUErrorType_NoError);
+    wgpuBindGroupRelease(uniform_group);
+    wgpuBindGroupLayoutRelease(unset);
+    wgpuBufferRelease(uniform);
+
     wgpuCommandBufferRelease(cmd);
     wgpuBindGroupRelease(bg);
     wgpuBufferDestroy(src_buf);

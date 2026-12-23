@@ -1286,8 +1286,16 @@ void wgpuCommandBufferSetLabel(WGPUCommandBuffer handle, WGPUStringView label) {
 
 WGPUComputePassEncoder wgpuCommandEncoderBeginComputePass(WGPUCommandEncoder e, const WGPUComputePassDescriptor *desc)
 {
-    (void)desc;
-    return e ? (WGPUComputePassEncoder)wrap_object(rpc_simple("comp_begin", obj_id(e), 0, 0, 0, 0), 8) : NULL;
+    if (!e) return NULL;
+    if (desc && (desc->nextInChain || desc->timestampWrites)) {
+        set_last_error("unsupported_timestamp_writes");
+        return NULL;
+    }
+    WGPUStringView label = desc ? desc->label : (WGPUStringView)WGPU_STRING_VIEW_INIT;
+    abi_reply r = rpc_call("comp_begin", obj_id(e), 0, 0, 0, 0, label.data, string_view_len(label));
+    uint32_t id = r.ok ? r.value : 0;
+    free(r.bytes);
+    return (WGPUComputePassEncoder)wrap_object(id, 8);
 }
 void wgpuComputePassEncoderAddRef(WGPUComputePassEncoder p) { add_ref(p); }
 void wgpuComputePassEncoderRelease(WGPUComputePassEncoder p) { release_obj(p); }
@@ -1378,6 +1386,21 @@ WGPUFuture wgpuShaderModuleGetCompilationInfo(WGPUShaderModule m, WGPUCompilatio
     return (WGPUFuture){f->id};
 }
 
+/* The bridge carries buffer bindings only. Anything else is refused here, never read as a buffer. */
+static bool is_buffer_layout_entry(const WGPUBindGroupLayoutEntry *entry)
+{
+    return !entry->nextInChain && !entry->buffer.nextInChain && entry->bindingArraySize <= 1 &&
+           entry->buffer.type != WGPUBufferBindingType_BindingNotUsed &&
+           entry->sampler.type == WGPUSamplerBindingType_BindingNotUsed &&
+           entry->texture.sampleType == WGPUTextureSampleType_BindingNotUsed &&
+           entry->storageTexture.access == WGPUStorageTextureAccess_BindingNotUsed;
+}
+
+static bool is_buffer_entry(const WGPUBindGroupEntry *entry)
+{
+    return !entry->nextInChain && entry->buffer && !entry->sampler && !entry->textureView;
+}
+
 WGPUBindGroupLayout wgpuDeviceCreateBindGroupLayout(WGPUDevice d, const WGPUBindGroupLayoutDescriptor *desc)
 {
     if (!d || !desc)
@@ -1389,6 +1412,11 @@ WGPUBindGroupLayout wgpuDeviceCreateBindGroupLayout(WGPUDevice d, const WGPUBind
         return NULL;
     for (size_t i = 0; i < count; ++i) {
         const WGPUBindGroupLayoutEntry *e = &desc->entries[i];
+        if (!is_buffer_layout_entry(e)) {
+            free(buf);
+            set_last_error("unsupported_binding_kind");
+            return NULL;
+        }
         uint32_t binding = e->binding;
         uint32_t visibility = (uint32_t)e->visibility;
         uint32_t buf_type = (uint32_t)e->buffer.type;
@@ -1506,6 +1534,11 @@ WGPUBindGroup wgpuDeviceCreateBindGroup(WGPUDevice d, const WGPUBindGroupDescrip
         return NULL;
     for (size_t i = 0; i < count; ++i) {
         const WGPUBindGroupEntry *e = &desc->entries[i];
+        if (!is_buffer_entry(e)) {
+            free(buf);
+            set_last_error("unsupported_binding_kind");
+            return NULL;
+        }
         uint32_t binding = e->binding;
         uint32_t buf_id = obj_id(e->buffer);
         uint64_t off = e->offset;
