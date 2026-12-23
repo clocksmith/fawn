@@ -5,6 +5,7 @@
 // The compiled CTS is `tsc --project node.tsconfig.json --outDir <compiled CTS>` of the pinned
 // checkout; run this from that checkout. The caller chooses the library (DOE_WEBGPU_LIB) and the
 // Vulkan driver (VK_ICD_FILENAMES).
+// A failure named in outdated.json is the suite's own: it stays in `fail`, and `outdated` counts it.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
@@ -125,15 +126,18 @@ await pool(jobs, workers, async ({ query, slice, slices }) => {
 
 const statuses = ['pass', 'warn', 'skip', 'fail', 'crash', 'timeout'];
 const total = Object.fromEntries(statuses.map(status => [status, 0]));
+const suiteErrors = new Set(JSON.parse(readFileSync(new URL('outdated.json', import.meta.url), 'utf8')).groups.flatMap(group => group.cases));
+let outdated = 0;
 const files = queries.map(query => {
   const counts = Object.fromEntries(statuses.map(status => [status, 0]));
   for (const name of readdirSync(output)) {
     if (!name.startsWith(fileName(query) + '.') || !name.endsWith('.jsonl')) continue;
     for (const line of readLines(join(output, name))) {
       if (line.status) { counts[line.status] += 1; total[line.status] += 1; }
+      if (line.status === 'fail' && suiteErrors.has(line.case)) outdated += 1;
     }
   }
   return { query, ...counts };
 });
-writeFileSync(join(output, 'summary.json'), JSON.stringify({ total, files }, null, 1) + '\n');
-console.log(JSON.stringify(total));
+writeFileSync(join(output, 'summary.json'), JSON.stringify({ total, outdated, files }, null, 1) + '\n');
+console.log(JSON.stringify({ ...total, outdated }));
