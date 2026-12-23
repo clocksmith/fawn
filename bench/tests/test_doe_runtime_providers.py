@@ -210,7 +210,6 @@ class DoeRuntimeProvidersTests(unittest.TestCase):
         lane = doe_runtime_providers.execution_backends_for_lane
         self.assertEqual(lane("doe_vulkan", "vulkan"), frozenset({"doe_vulkan", "doe_c_vulkan"}))
         self.assertEqual(lane("dawn_delegate", "metal"), frozenset({"dawn_delegate", "dawn_c_metal"}))
-        self.assertEqual(lane("webkit_delegate", "metal"), frozenset({"webkit_delegate"}))
 
     def test_every_doe_runtime_product_takes_the_doe_role(self) -> None:
         self.assertEqual(doe_runtime_providers.doe_product_ids(), frozenset({"doe", "doe-c"}))
