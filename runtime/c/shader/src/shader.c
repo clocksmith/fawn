@@ -12,14 +12,15 @@ doe_shader_status doe_shader_create(const doe_shader_options *options,
 doe_shader_status shader_compile(const doe_shader_options *options,
     const char *source, size_t source_size, const doe_shader *module,
     const DoeCompilerOverrideValueV13 *values, size_t value_count,
-    const DoeCompilerMetalPipelineOptionsV15 *pipeline, doe_shader **out, doe_shader_error *error)
+    const doe_shader_metal_pipeline *pipeline, doe_shader **out, doe_shader_error *error)
 {
     if (!shader_options_valid(options) || !out || (!source && source_size))
         return shader_fail(error, DOE_SHADER_INVALID_ARGUMENT, DOE_COMPILER_INPUT_ERROR, NULL);
     if (pipeline && (!module || options->target != DOE_SHADER_METAL))
         return shader_fail(error,DOE_SHADER_INVALID_ARGUMENT,DOE_COMPILER_INPUT_ERROR,NULL);
-    const DoeCompilerMetalPipelineOptionsV15 policy = {pipeline ? pipeline->sample_mask : UINT32_MAX};
-    const DoeCompilerMetalPipelineOptionsV15 *saved_pipeline = pipeline ? &policy : NULL;
+    const doe_shader_metal_pipeline policy = pipeline ? *pipeline :
+        (doe_shader_metal_pipeline){.sample_mask=UINT32_MAX};
+    const doe_shader_metal_pipeline *saved_pipeline = pipeline ? &policy : NULL;
     doe_shader_options saved = *options;
     if (saved.selection.name_length > source_size ||
         (!saved.selection.name && saved.selection.name_length))
@@ -224,7 +225,7 @@ doe_shader_status shader_compile(const doe_shader_options *options,
     if (status == DOE_COMPILER_OK) {
         shader->view = (doe_shader_view) {
             .target = saved.target, .target_language_version = text_result.language_version,
-            .metal_sample_mask = policy.sample_mask,
+            .metal_sample_mask = policy.sample_mask, .metal_point_size = policy.point_size,
             .text = target_text, .text_size = text_result.published_text_bytes,
             .metal_bindings = text_outputs.bindings,
             .metal_binding_count = saved.target == DOE_SHADER_METAL ? text_result.published_bindings : 0,

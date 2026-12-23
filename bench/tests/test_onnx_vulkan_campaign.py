@@ -37,7 +37,7 @@ class TestCampaignEvidence(unittest.TestCase):
             *manifest["sources"],
             manifest["historicalReport"]["path"],
         ]
-        stage_historical_files(cls.source, REPO, "474190acb077a0d1f58dd59a114e26148277ee58", paths)
+        stage_historical_files(cls.source, REPO, "b418accac9b801604a7213a74e692f7e6da49e63", paths)
 
     def test_completed_negative_decision_verifies(self) -> None:
         result = VERIFY.verify(REPORT, self.source)

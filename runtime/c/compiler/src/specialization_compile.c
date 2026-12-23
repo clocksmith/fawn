@@ -20,7 +20,7 @@ static bool output_records(uint32_t target, const DoeCompilerSpecializationOutpu
             outputs->hlsl.entry_record_size == sizeof(DoeCompilerHlslEntryV11);
     return true;
 }
-static DoeCompilerStatus specialize(bool all_entries, bool metal_pipeline, uint32_t sample_mask,
+static DoeCompilerStatus specialize(bool all_entries, bool metal_pipeline, bool point_size, uint32_t sample_mask,
     uint32_t version, uint32_t target,
     const DoeCompilerSpecializationCapacities *caps, size_t capacities_size,
     void *workspace, size_t workspace_size, const char *source, size_t length,
@@ -55,7 +55,7 @@ static DoeCompilerStatus specialize(bool all_entries, bool metal_pipeline, uint3
     }
     SpecializationContext context = {.sampling=sampling, .values=values, .value_count=value_count,
         .capacities=caps, .selection=selection, .all_entries=all_entries,
-        .metal_pipeline=metal_pipeline, .metal_sample_mask=sample_mask};
+        .metal_pipeline=metal_pipeline, .metal_point_size=point_size, .metal_sample_mask=sample_mask};
     specialization_bind(&context, workspace, base, caps);
     DoeCompilerStatus status;
     if (target == DOE_COMPILER_TARGET_SPIRV) {
@@ -77,7 +77,7 @@ DoeCompilerStatus doe_compiler_specialize(uint32_t version, uint32_t target,
     const DoeCompilerOverrideValueV13 *values, size_t value_count, size_t value_record_size,
     uint32_t flags, const DoeCompilerSpecializationOutputs *outputs, size_t outputs_size,
     DoeCompilerTextResult *result, size_t result_size) {
-    return specialize(false, false, UINT32_MAX, version, target, caps, capacities_size, workspace, workspace_size,
+    return specialize(false, false, false, UINT32_MAX, version, target, caps, capacities_size, workspace, workspace_size,
         source, length, selection, selection_size, values, value_count, value_record_size,
         flags, outputs, outputs_size, result, result_size, NULL, NULL);
 }
@@ -88,7 +88,7 @@ DoeCompilerStatus doe_compiler_specialize_module(uint32_t version, uint32_t targ
     uint32_t flags, const DoeCompilerSpecializationOutputs *outputs, size_t outputs_size,
     DoeCompilerTextResult *result, size_t result_size) {
     const DoeCompilerEntrySelectionV5 selection = {.mode = DOE_COMPILER_SELECT_NONE};
-    return specialize(true, false, UINT32_MAX, version, target, caps, capacities_size, workspace, workspace_size,
+    return specialize(true, false, false, UINT32_MAX, version, target, caps, capacities_size, workspace, workspace_size,
         source, length, &selection, sizeof(selection), values, value_count, value_record_size,
         flags, outputs, outputs_size, result, result_size, NULL, NULL);
 }
@@ -104,11 +104,16 @@ DoeCompilerStatus doe_compiler_specialize_metal_pipeline(uint32_t version,
     if (options_size != sizeof(*options)) return DOE_COMPILER_ABI_MISMATCH;
     if (options == NULL) return DOE_COMPILER_INPUT_ERROR;
     const uint32_t sample_mask = options->sample_mask;
-    return specialize(false, true, sample_mask, version, DOE_COMPILER_TARGET_METAL,
+    return specialize(false, true, false, sample_mask, version, DOE_COMPILER_TARGET_METAL,
         caps, capacities_size, workspace, workspace_size, source, length, selection, selection_size,
         values, value_count, value_record_size, flags, outputs, outputs_size, result, result_size, NULL, NULL);
 }
 
+bool sampling_options_valid(const DoeCompilerSamplingOptionsV16 *options, uint32_t target) {
+    return options->flags <= DOE_COMPILER_SAMPLING_METAL_POINT_SIZE &&
+        (options->flags == 0u || target == DOE_COMPILER_TARGET_METAL) &&
+        (options->flags == DOE_COMPILER_SAMPLING_METAL_PIPELINE || options->metal_sample_mask == UINT32_MAX);
+}
 static DoeCompilerStatus sampling_compile(uint32_t version, uint32_t target,
     const DoeCompilerSamplingOptionsV16 *options, size_t options_size,
     const DoeCompilerSamplingCapacitiesV16 *caps, size_t capacities_size,
@@ -128,9 +133,7 @@ static DoeCompilerStatus sampling_compile(uint32_t version, uint32_t target,
     memset(result, 0, sizeof(*result));
     DoeCompilerWorkspaceRequirements requirements;
     size_t base;
-    if (options == NULL || (options->flags & ~DOE_COMPILER_SAMPLING_METAL_PIPELINE) != 0u ||
-        (options->flags != 0u && target != DOE_COMPILER_TARGET_METAL) ||
-        (options->flags == 0u && options->metal_sample_mask != UINT32_MAX) ||
+    if (options == NULL || !sampling_options_valid(options, target) ||
         (flags & DOE_COMPILER_MODULE_REFLECTION) == 0u ||
         !sampling_layout(target, caps, &base, &requirements) || workspace == NULL ||
         workspace_size < requirements.size_bytes || (uintptr_t)workspace % requirements.alignment_bytes != 0u ||
@@ -145,7 +148,8 @@ static DoeCompilerStatus sampling_compile(uint32_t version, uint32_t target,
     SamplingContext sampling = {.staging=(DoeCompilerSamplingPairV16 *)((unsigned char *)workspace + base),
         .capacity=caps->sampling_pairs, .outputs=outputs, .translation=translation};
     const bool metal = (options->flags & DOE_COMPILER_SAMPLING_METAL_PIPELINE) != 0u;
-    const DoeCompilerStatus status = specialize(false, metal, options->metal_sample_mask,
+    const DoeCompilerStatus status = specialize(false, metal,
+        (options->flags & DOE_COMPILER_SAMPLING_METAL_POINT_SIZE) != 0u, options->metal_sample_mask,
         metal ? DOE_COMPILER_METAL_PIPELINE_ABI_VERSION : DOE_COMPILER_SPECIALIZATION_ABI_VERSION,
         target, &caps->specialization, sizeof(caps->specialization), workspace, workspace_size,
         source, length, selection, selection_size, values, value_count, value_record_size,

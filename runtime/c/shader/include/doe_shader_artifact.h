@@ -13,12 +13,12 @@ extern "C" {
  * The shader owner has no filesystem, environment, device or cache policy. */
 bool doe_shader_artifact_key(const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *, const DoeCompilerOverrideValueV13 *, size_t,
-    const DoeCompilerMetalPipelineOptionsV15 *, uint8_t key[32]);
+    const doe_shader_metal_pipeline *, uint8_t key[32]);
 size_t doe_shader_artifact_size(const doe_shader *shader);
 bool doe_shader_artifact_write(const doe_shader *, void *bytes, size_t size);
 doe_shader_status doe_shader_artifact_read(const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *, const DoeCompilerOverrideValueV13 *, size_t,
-    const DoeCompilerMetalPipelineOptionsV15 *, const void *bytes, size_t size, doe_shader **out);
+    const doe_shader_metal_pipeline *, const void *bytes, size_t size, doe_shader **out);
 #ifdef __cplusplus
 }
 #endif

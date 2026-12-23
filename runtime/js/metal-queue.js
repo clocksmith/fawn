@@ -66,26 +66,28 @@ class MetalQueue {
   stage(bytes) {
     const { length } = bytes;
     this.stagedBytes += length;
-    if (length > UPLOAD_BYTES / 2) {
-      const handle = this.buffer(length);
-      this.write(handle, 0, bytes);
-      this.retired.push({ serial: this.serial, handle });
-      return { handle, offset: 0 };
-    }
+    const place = length > UPLOAD_BYTES / 2 ? { handle: this.scratch(length), offset: 0 } : this.reserve(length);
+    this.write(place.handle, place.offset, bytes);
+    return place;
+  }
+
+  /** A small range that the work being recorded can use until it completes. */
+  reserve(length) {
     if (!this.upload || this.upload.used + length > UPLOAD_BYTES) this.nextUpload();
     const { handle, used } = this.upload;
-    this.write(handle, used, bytes);
     this.upload.used = Math.ceil((used + length) / UPLOAD_ALIGNMENT) * UPLOAD_ALIGNMENT;
     this.upload.serial = this.serial;
     return { handle, offset: used };
   }
 
-  /** Memory only the GPU touches, for the work being recorded. */
+  /** A buffer that lives until the work being recorded has completed. */
   scratch(size) {
     const handle = this.buffer(size);
     this.retired.push({ serial: this.serial, handle });
     return handle;
   }
+
+  nativeError() { return new DriverError(DRIVER_ERROR.INTERNAL, this.native.error()); }
 
   /** Queue writes call this after recording, so that a long run of them cannot pile up. */
   limitStaging() {

@@ -731,9 +731,10 @@ rg32uint/sint/float and rgba32uint/sint/float. All admit write-only and read-onl
 access; read-write is limited to the three r32 formats. Layouts with other formats
 or read-write on other formats are Validation errors, as is StorageBinding usage on
 a non-storage format; storage bindings need StorageBinding usage, one mip and the
-exact format. bgra8unorm storage (bgra8unorm-storage) is not offered: the C compiler
-has no bgra8unorm storage format. The compiler's sixteen storage formats map to
-these names; 1D, 2D, 2D-array and 3D storage views are admitted. A `read-write`
+exact format. A module may name any storage format, with or without its feature; the
+pipeline or layout that uses one the device does not enable is the error.
+bgra8unorm (bgra8unorm-storage) is write-only: SPIR-V has no name for it, so the
+Vulkan adapter offers it only with shaderStorageImageWriteWithoutFormat. 1D, 2D, 2D-array and 3D storage views are admitted. A `read-write`
 layout entry admits a shader declaring `read_write` or `write` access; `write-only`
 and `read-only` entries require the same shader access (validating shader binding).
 Fragment-stage writes (write-only/read-write) use the device's enabled
@@ -1723,9 +1724,9 @@ BGRA storage and Tier1 use the canonical resource format predicates for texture,
 layout, and render admission. Six normalized-16 formats map through the normal
 Vulkan/Metal/D3D12 format owners. Tier1's 23 additional storage formats and nine
 additional render formats are enabled only for a requested feature. Their
-backend support is independent of compiler vocabulary: retained and C WGSL both
-accept the same 16 core storage format spellings; this change adds no WGSL
-format syntax. Native pretranslated inputs retain their documented contracts.
+backend support is independent of compiler vocabulary: C WGSL accepts all 40
+storage format spellings, and `tests/optional_formats.c` stores a texel through a
+shader and checks its bytes for BGRA and each of the 23. Native pretranslated inputs retain their documented contracts.
 
 Tier2 now has meaningful, requested-feature admission for its specified 15
 read-write formats. Baseline r32 read-write remains available. This deliberately

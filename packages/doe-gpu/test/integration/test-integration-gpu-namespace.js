@@ -13,6 +13,7 @@
 
 import { readFileSync } from 'node:fs';
 
+import { submitError } from './native-device-test-helper.js';
 import { DOE_DETERMINISM_POLICY_REGISTRY } from '../../src/vendor/doe-determinism-policy.js';
 import { DOE_NUMERIC_STABILITY_POLICY_REGISTRY } from '../../src/vendor/doe-numeric-stability-policy.js';
 
@@ -587,13 +588,16 @@ try {
   const invalid = locked.finish();
   const lockedError = await bound.device.popErrorScope();
   check('command encoder finish with open compute pass is a validation error',
-    lockedError?.message?.includes('open pass') === true && invalid._invalid === true,
+    lockedError !== null && await submitError(bound.device, invalid) !== null,
     lockedError?.message);
   const encoder = bound.device.createCommandEncoder();
   const pass = encoder.beginComputePass();
   pass.end();
+  bound.device.pushErrorScope('validation');
   const commandBuffer = encoder.finish();
-  check('command encoder finish after compute pass end succeeds', commandBuffer != null && !commandBuffer._invalid);
+  const endedError = await bound.device.popErrorScope();
+  check('command encoder finish after compute pass end succeeds',
+    endedError === null && await submitError(bound.device, commandBuffer) === null, endedError?.message);
   commandBuffer.destroy?.();
   bound.device.destroy();
 } catch (err) {

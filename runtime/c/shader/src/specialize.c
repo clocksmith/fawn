@@ -48,7 +48,7 @@ static doe_shader_status snapshot_values(const doe_shader *module,
 static doe_shader_status specialize(const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection,
     const DoeCompilerOverrideValueV13 *values, size_t value_count,
-    const DoeCompilerMetalPipelineOptionsV15 *pipeline, doe_shader **out, doe_shader_error *error)
+    const doe_shader_metal_pipeline *pipeline, doe_shader **out, doe_shader_error *error)
 {
     if (!module || module->kind != SHADER_MODULE || !selection || !out || selection->reserved ||
         (selection->mode != DOE_COMPILER_SELECT_AUTO && selection->mode != DOE_COMPILER_SELECT_NAME) ||
@@ -57,7 +57,8 @@ static doe_shader_status specialize(const doe_shader *module,
         return shader_fail(error,DOE_SHADER_INVALID_ARGUMENT,DOE_COMPILER_INPUT_ERROR,NULL);
     if (pipeline && module->options.target != DOE_SHADER_METAL)
         return shader_fail(error,DOE_SHADER_INVALID_ARGUMENT,DOE_COMPILER_INPUT_ERROR,NULL);
-    const DoeCompilerMetalPipelineOptionsV15 policy = {pipeline ? pipeline->sample_mask : UINT32_MAX};
+    const doe_shader_metal_pipeline policy = pipeline ? *pipeline :
+        (doe_shader_metal_pipeline){.sample_mask=UINT32_MAX};
     doe_shader_options options = module->options;
     options.selection = *selection;
     /* Resolve into immutable module storage before allocator callbacks. */
@@ -117,7 +118,7 @@ doe_shader_status doe_shader_specialize(const doe_shader *module,
 doe_shader_status doe_shader_specialize_metal_pipeline(const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection,
     const DoeCompilerOverrideValueV13 *values, size_t count,
-    const DoeCompilerMetalPipelineOptionsV15 *options, doe_shader **out, doe_shader_error *error)
+    const doe_shader_metal_pipeline *options, doe_shader **out, doe_shader_error *error)
 {
     if (!options) return shader_fail(error,DOE_SHADER_INVALID_ARGUMENT,DOE_COMPILER_INPUT_ERROR,NULL);
     return specialize(module,selection,values,count,options,out,error);
@@ -126,14 +127,15 @@ bool doe_shader_specialization_matches(const doe_shader *shader, const doe_shade
     const DoeCompilerEntrySelectionV5 *selection,
     const DoeCompilerOverrideValueV13 *values, size_t count)
 {
-    return shader && shader->view.metal_sample_mask == UINT32_MAX &&
+    return shader && shader->view.metal_sample_mask == UINT32_MAX && !shader->view.metal_point_size &&
         specialization_matches(shader,module,selection,values,count);
 }
 bool doe_shader_metal_pipeline_matches(const doe_shader *shader, const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection,
-    const DoeCompilerOverrideValueV13 *values, size_t count, const DoeCompilerMetalPipelineOptionsV15 *options)
+    const DoeCompilerOverrideValueV13 *values, size_t count, const doe_shader_metal_pipeline *options)
 {
     return options && shader && shader->view.target == DOE_SHADER_METAL &&
         shader->view.metal_sample_mask == options->sample_mask &&
+        shader->view.metal_point_size == options->point_size &&
         specialization_matches(shader,module,selection,values,count);
 }

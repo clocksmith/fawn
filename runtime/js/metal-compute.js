@@ -1,7 +1,7 @@
 // Compute pipelines and compute pass encoding.
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { STAGE } from './metal-bindings.js';
-import { OP } from './metal-stream.js';
+import { OP, OPEN_WORDS } from './metal-stream.js';
 import { BoundState, StageTables } from './metal-tables.js';
 import { generateMSL } from './wgsl.js';
 
@@ -58,20 +58,46 @@ function createComputePipeline(native, device, functions, { layout, compute }) {
   return { handle, layout, usesBufferSizes, workgroupSize };
 }
 
+const NOT_OPENED = -1;
+
 /** Encodes compute passes. Passes that follow each other share one native encoder. */
 class MetalComputeEncoder {
-  constructor(queue, images) {
+  constructor(queue, images, queries) {
     this.queue = queue;
     this.images = images;
+    this.queries = queries;
     this.state = new BoundState();
     this.tables = new StageTables(queue.stream, STAGE.compute);
     this.pipeline = null;
     this.boundPipeline = null;
   }
 
-  begin() {
+  begin(samples) {
     this.state.clear();
     this.pipeline = null;
+    this.samples = samples.counters ? samples : null;
+    this.firstEncoder = this.lastEncoder = NOT_OPENED;
+    if (this.samples) this.queue.stream.end(); // a timed pass shares no encoder
+  }
+
+  open() {
+    const { stream } = this.queue;
+    if (!stream.open(OP.COMPUTE)) return;
+    this.reset();
+    this.lastEncoder = stream.length - OPEN_WORDS;
+    if (this.firstEncoder === NOT_OPENED) this.firstEncoder = this.lastEncoder;
+  }
+
+  end() {
+    if (!this.samples) return; // the next pass may share the encoder
+    if (this.firstEncoder === NOT_OPENED) {
+      this.queries.sampleEmptyPass(this.samples);
+      return;
+    }
+    const { counters, first, last } = this.samples, { stream } = this.queue;
+    stream.sampleEncoder(this.firstEncoder, counters, first, null);
+    stream.sampleEncoder(this.lastEncoder, counters, null, last);
+    stream.end();
   }
 
   /** Forget native state, because the encoder that held it is gone. */
@@ -97,7 +123,7 @@ class MetalComputeEncoder {
         buffer.gpuWrite = serial;
       }
     }
-    if (stream.open(OP.COMPUTE)) this.reset();
+    this.open();
     if (pipeline !== this.boundPipeline) {
       stream.one(OP.COMPUTE_PIPELINE, pipeline.handle);
       this.boundPipeline = pipeline;

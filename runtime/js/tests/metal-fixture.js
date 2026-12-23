@@ -10,9 +10,9 @@ const COMPUTE = 4;
 const COMPUTE_PASS = Object.freeze({ label: '', timestampWrites: null });
 const run = process.env.DOE_JS_METAL_NODE_ABI && process.platform === 'darwin' ? test : test.skip;
 
-async function withDriver(body) {
+async function withDriver(body, features = []) {
   const adapter = checkAdapter(openAdapter());
-  const driver = checkDriver(adapter.openDevice({ features: new Set(), limits: adapter.limits,
+  const driver = checkDriver(adapter.openDevice({ features: new Set(features), limits: adapter.limits,
     onLost: (message) => assert.fail(message) }));
   try { await body(driver); } finally { await driver.close(); }
 }

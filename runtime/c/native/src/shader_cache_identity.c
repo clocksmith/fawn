@@ -422,7 +422,7 @@ bool native_shader_cache_identity(uint8_t digest[32])
 #endif
     doe_shader_status (*shader_function)(const doe_shader *,
         const DoeCompilerEntrySelectionV5 *, const DoeCompilerOverrideValueV13 *, size_t,
-        const DoeCompilerMetalPipelineOptionsV15 *, const void *, size_t, doe_shader **) =
+        const doe_shader_metal_pipeline *, const void *, size_t, doe_shader **) =
         doe_shader_artifact_read;
     _Static_assert(sizeof(shader_function) == sizeof(shader_address), "shader function address size");
     _Static_assert(sizeof(native_function) == sizeof(native_address), "native function address size");

@@ -5,7 +5,8 @@ import { MetalCopies } from './metal-copies.js';
 import { MetalImages } from './metal-images.js';
 import { MetalComputeEncoder, MetalFunctions, createComputePipeline } from './metal-compute.js';
 import { MetalQueue } from './metal-queue.js';
-import { MetalRenderEncoder, QUERY_BYTES } from './metal-render.js';
+import { MetalQueries } from './metal-queries.js';
+import { MetalRenderEncoder } from './metal-render.js';
 import { createRenderPipeline } from './metal-render-pipeline.js';
 
 const BUFFER_ALIGNMENT = 16; // a uniform binding may be read in whole 16-byte rows
@@ -13,7 +14,7 @@ const COMMAND_NAMES = Object.freeze(Object.fromEntries(Object.entries(COMMAND).m
 const TRAITS = Object.freeze({
   timestampPeriod: 1, // one Apple GPU tick is one nanosecond
   checksIndirectDispatch: false,
-  checksIndirectDraw: false,
+  checksIndirectDraw: true, // see metal-draw-guard.js
 });
 
 function unsupported(what) {
@@ -21,7 +22,7 @@ function unsupported(what) {
 }
 
 class MetalDriver {
-  constructor(native, device, { onLost }) {
+  constructor(native, device, { onLost, features }) {
     this.name = 'metal';
     this.traits = TRAITS;
     this.native = native;
@@ -29,9 +30,10 @@ class MetalDriver {
     this.queue = new MetalQueue(native, device, onLost);
     this.functions = new MetalFunctions(native, device);
     this.images = new MetalImages(native, device, this.queue);
+    this.queries = new MetalQueries(native, device, this.queue);
     this.copies = new MetalCopies(this.queue, this.images);
-    this.compute = new MetalComputeEncoder(this.queue, this.images);
-    this.render = new MetalRenderEncoder(this);
+    this.compute = new MetalComputeEncoder(this.queue, this.images, this.queries);
+    this.render = new MetalRenderEncoder(this, { allowsFirstInstance: features.has('indirect-first-instance') });
   }
 
   // === Buffers ===
@@ -113,10 +115,7 @@ class MetalDriver {
 
   // === Queries ===
 
-  createQuerySet({ type, count }) {
-    if (type !== 'occlusion') throw unsupported('timestamp queries');
-    return { handle: this.queue.buffer(count * QUERY_BYTES), use: 0 };
-  }
+  createQuerySet(descriptor) { return this.queries.create(descriptor); }
 
   destroyQuerySet(querySet) { this.queue.retire(querySet.handle); }
 
@@ -128,12 +127,15 @@ class MetalDriver {
     this.images.beginRecording();
     try {
       for (const { commands } of commandBuffers) this.encode(commands);
+      this.queries.collect();
       this.images.endRecording();
     } catch (error) {
       this.images.rollBack();
+      this.queries.rollBack();
       stream.length = length; // none of this submission is recorded
       stream.encoder = encoder;
       this.compute.reset();
+      this.render.abandon();
       throw error;
     }
     this.queue.flush();
@@ -172,26 +174,21 @@ class MetalDriver {
           break;
         }
         case COMMAND.COPY_TEXTURE_TO_TEXTURE: this.copies.textureTexture(commands[i + 1]); i += 2; break;
-        case COMMAND.RESOLVE_QUERY_SET: {
-          const [, set, first, count, target, offset] = commands.slice(i, i + 6);
-          set.use = queue.serial;
-          this.touch(target, true);
-          queue.stream.copyBuffer(set.handle, first * QUERY_BYTES, target.handle, offset, count * QUERY_BYTES);
+        case COMMAND.RESOLVE_QUERY_SET:
+          this.touch(commands[i + 4], true);
+          this.queries.resolve(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4], commands[i + 5]);
           i += 6;
           break;
-        }
         case COMMAND.BEGIN_RENDER_PASS:
-          if (commands[i + 1].timestampWrites) throw unsupported('timestamps');
           render.begin(commands[i + 1]);
           isRendering = true;
           i += 2;
           break;
         case COMMAND.BEGIN_COMPUTE_PASS:
-          if (commands[i + 1].timestampWrites) throw unsupported('timestamps');
-          compute.begin();
+          compute.begin(this.queries.passSamples(commands[i + 1].timestampWrites));
           i += 2;
           break;
-        case COMMAND.END_COMPUTE_PASS: i += 1; break; // the next pass may share the encoder
+        case COMMAND.END_COMPUTE_PASS: compute.end(); i += 1; break;
         case COMMAND.SET_COMPUTE_PIPELINE: compute.pipeline = commands[i + 1]; i += 2; break;
         case COMMAND.SET_BIND_GROUP:
           compute.state.setGroup(commands[i + 1], commands[i + 2], commands, i + 4, commands[i + 3]);

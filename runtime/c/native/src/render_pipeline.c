@@ -185,8 +185,8 @@ WGPURenderPipeline native_create_render_pipeline(native_device *device,
     const WGPUFragmentState *fragment = descriptor->fragment;
     size_t count = fragment ? 2 : 1;
     WGPURenderPipeline pipeline = NULL;
-    if (native_stage_load(device,descriptor->vertex.module,descriptor->vertex.entryPoint,
-        DOE_COMPILER_STAGE_VERTEX,descriptor->vertex.constants,descriptor->vertex.constantCount,&stages[0],error) &&
+    if (native_vertex_load(device,&descriptor->vertex,
+        descriptor->primitive.topology == WGPUPrimitiveTopology_PointList,&stages[0],error) &&
         (!fragment || native_fragment_load(device,fragment,descriptor->multisample.mask,&stages[1],error))) {
         pipeline = device->backend.kind == WGPUBackendType_Metal ?
             native_metal_create_render_pipeline(device,descriptor,stages,count,error) :

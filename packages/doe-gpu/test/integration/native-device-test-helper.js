@@ -17,6 +17,16 @@ function isCRuntime() {
   return providerInfo().runtime === 'c';
 }
 
+/**
+ * The error of submitting `commandBuffer`, or null. WebGPU has no attribute for
+ * an invalid object; only the error of using it shows it.
+ */
+async function submitError(device, commandBuffer) {
+  device.pushErrorScope('validation');
+  device.queue.submit([commandBuffer]);
+  return device.popErrorScope();
+}
+
 function isSkippableNativeAvailabilityError(error) {
   return error?.providerFailureReason === SKIPPABLE_PROVIDER_FAILURE_REASON;
 }
@@ -44,6 +54,7 @@ async function requestNativeDeviceOrSkip(label) {
 
 export {
   isCRuntime,
+  submitError,
   nativeTestBackend,
   isSkippableNativeAvailabilityError,
   requestNativeDeviceOrSkip,

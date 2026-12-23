@@ -155,6 +155,9 @@ bool override_plan(Source *s) {
     if (context->metal_pipeline && context->selected != NO_ID &&
         (c->functions[c->entries[context->selected].function].flags & FUNCTION_FRAGMENT) == 0u)
         return source_error(s, DOE_COMPILER_INPUT_ERROR, 0u, "Metal pipeline specialization requires a fragment entry");
+    if (context->metal_point_size && context->selected != NO_ID &&
+        (c->functions[c->entries[context->selected].function].flags & FUNCTION_VERTEX) == 0u)
+        return source_error(s, DOE_COMPILER_INPUT_ERROR, 0u, "Metal point size requires a vertex entry");
     if (c->entry_count == 0u || (!context->all_entries && context->selected == NO_ID))
         return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, 0u, "specialization requires a shader entry");
     memset(context->functions, 0, (size_t)c->function_count * sizeof(*context->functions));

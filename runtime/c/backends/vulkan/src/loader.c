@@ -280,6 +280,8 @@ static void record_caps(doe_vk_context *context, const doe_vk_options *options,
     context->caps.dual_source_blend = features->base.dualSrcBlend != 0;
     context->caps.sampler_anisotropy = features->base.samplerAnisotropy != 0;
     context->caps.storage_image_extended_formats = features->base.shaderStorageImageExtendedFormats != 0;
+    context->caps.storage_image_read_without_format = features->base.shaderStorageImageReadWithoutFormat != 0;
+    context->caps.storage_image_write_without_format = features->base.shaderStorageImageWriteWithoutFormat != 0;
     context->caps.fragment_stores_and_atomics = features->base.fragmentStoresAndAtomics != 0;
     context->caps.draw_indirect_first_instance = features->base.drawIndirectFirstInstance != 0;
     context->caps.depth_clamp = features->base.depthClamp != 0;

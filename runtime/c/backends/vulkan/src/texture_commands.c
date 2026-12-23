@@ -184,26 +184,52 @@ doe_vk_status doe_vk_use_texture(doe_vk_commands *commands, doe_vk_texture *text
     return DOE_VK_OK;
 }
 
-void doe_vk_texture_transition(doe_vk_commands *commands, doe_vk_texture_use *use,
-    uint32_t layout) {
-    const doe_vk_texture *texture = use->texture;
+static void image_barrier(doe_vk_commands *commands, const doe_vk_texture *texture,
+    uint32_t from, uint32_t to, VkImageSubresourceRange range) {
     const VkImageMemoryBarrier barrier = {
         .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-        .srcAccessMask = use->layout == VK_IMAGE_LAYOUT_UNDEFINED ? 0 :
+        .srcAccessMask = from == VK_IMAGE_LAYOUT_UNDEFINED ? 0 :
             VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT,
         .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT,
-        .oldLayout = use->layout,
-        .newLayout = layout,
+        .oldLayout = from,
+        .newLayout = to,
         .srcQueueFamilyIndex = UINT32_MAX,
         .dstQueueFamilyIndex = UINT32_MAX,
         .image = texture->image,
-        .subresourceRange = { doe_vk_format_aspects(texture->desc.format), 0, texture->desc.mip_levels,
-            0, texture->desc.dimension == DOE_VK_TEXTURE_3D ? 1 : texture->desc.depth_or_layers }
+        .subresourceRange = range
     };
     commands->context->vk.vkCmdPipelineBarrier(commands->command,
-        use->layout == VK_IMAGE_LAYOUT_UNDEFINED ? VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT : VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
+        from == VK_IMAGE_LAYOUT_UNDEFINED ? VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT : VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
         VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, NULL, 0, NULL, 1, &barrier);
+}
+
+void doe_vk_texture_transition(doe_vk_commands *commands, doe_vk_texture_use *use,
+    uint32_t layout) {
+    const doe_vk_texture *texture = use->texture;
+    image_barrier(commands, texture, use->layout, layout, (VkImageSubresourceRange){
+        doe_vk_format_aspects(texture->desc.format), 0, texture->desc.mip_levels,
+        0, texture->desc.dimension == DOE_VK_TEXTURE_3D ? 1 : texture->desc.depth_or_layers });
     use->layout = layout;
+}
+
+void doe_vk_texture_view_transition(doe_vk_commands *commands, const doe_vk_texture_view *view,
+    uint32_t from, uint32_t to) {
+    const doe_vk_texture *texture = view->texture;
+    const bool volume = texture->desc.dimension == DOE_VK_TEXTURE_3D;
+    image_barrier(commands, texture, from, to, (VkImageSubresourceRange){
+        doe_vk_format_aspects(texture->desc.format), view->desc.base_mip, view->desc.mip_count,
+        volume ? 0 : view->desc.base_layer, volume ? 1 : view->desc.layer_count });
+}
+
+static bool spans_overlap(uint32_t a, uint32_t a_count, uint32_t b, uint32_t b_count) {
+    return a < b + b_count && b < a + a_count;
+}
+
+bool doe_vk_texture_views_overlap(const doe_vk_texture_view *a, const doe_vk_texture_view *b) {
+    return a->texture == b->texture &&
+        spans_overlap(a->desc.base_mip, a->desc.mip_count, b->desc.base_mip, b->desc.mip_count) &&
+        (a->texture->desc.dimension == DOE_VK_TEXTURE_3D ||
+         spans_overlap(a->desc.base_layer, a->desc.layer_count, b->desc.base_layer, b->desc.layer_count));
 }
 
 /* Only full writes initialize previously undefined subresources. This prevents

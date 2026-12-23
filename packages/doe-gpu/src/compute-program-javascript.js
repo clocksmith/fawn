@@ -4,10 +4,10 @@
 // into a new command buffer on each run. That is the `native-recorded` mode.
 // `gpu-recorded` needs command buffers the GPU can run again; the drivers do not
 // offer them yet, so the mode is refused.
-import { observeEncoder } from './command-recording.js';
+import { capturedWebGpuCommands, observeEncoder } from './command-recording.js';
 import { programError } from './compute-program-contract.js';
 import { ownsDevice } from './js-runtime.js';
-import { capturedWebGpuCommands, replayWebGpuCommandRecording } from './vendor/webgpu/shared/command-replay-webgpu.js';
+import { replayWebGpuCommandRecording } from './vendor/webgpu/shared/command-replay-webgpu.js';
 
 // The highest `nativeContractVersion` whose rules this provider follows.
 const PROGRAM_CONTRACT_VERSION = 2;

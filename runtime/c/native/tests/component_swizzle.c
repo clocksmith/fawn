@@ -5,7 +5,10 @@
  * device without the feature accepts only identity swizzles; with it, an
  * unknown source value rejects. A swizzled view may carry RenderAttachment or
  * StorageBinding usage; using it as a color attachment or a storage binding is
- * the validation error (WebGPU checks the swizzle where the view is used). */
+ * the validation error (WebGPU checks the swizzle where the view is used).
+ * The same reads on a texture nothing has written return zero-initialized
+ * contents through the swizzle. A depth or stencil aspect reads as (V,0,0,1)
+ * before its swizzle (WebGPU "Reading and Sampling Depth/Stencil Textures"). */
 #include "consumer.h"
 #include <stdlib.h>
 
@@ -169,6 +172,151 @@ static void swizzled(state *s)
     wgpuTextureRelease(texture);
 }
 
+/* One dispatch of `code` over entries plus the vec4f results at binding 9. */
+static void read_vectors(state *s, const char *code, WGPUBindGroupEntry *entries, size_t count, float *out,
+    size_t floats)
+{
+    const uint64_t bytes = floats * sizeof(float);
+    WGPUComputePipeline reader = pipeline(s,code);
+    WGPUBuffer output = buffer(s,bytes,WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
+    WGPUBuffer readback = buffer(s,bytes,WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
+    entries[count] = (WGPUBindGroupEntry){.binding=9,.buffer=output,.size=bytes};
+    WGPUBindGroup bound = group(s,reader,entries,count + 1);
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device,NULL);
+    WGPUComputePassEncoder pass = wgpuCommandEncoderBeginComputePass(encoder,NULL);
+    wgpuComputePassEncoderSetPipeline(pass,reader);
+    wgpuComputePassEncoderSetBindGroup(pass,0,bound,0,NULL);
+    wgpuComputePassEncoderDispatchWorkgroups(pass,1,1,1);
+    wgpuComputePassEncoderEnd(pass);
+    wgpuComputePassEncoderRelease(pass);
+    wgpuCommandEncoderCopyBufferToBuffer(encoder,output,0,readback,0,bytes);
+    submit(s,encoder);
+    memcpy(out,map(s,readback,(size_t)bytes),(size_t)bytes);
+    wgpuBufferUnmap(readback);
+    wgpuBindGroupRelease(bound);
+    wgpuBufferRelease(readback);
+    wgpuBufferRelease(output);
+    wgpuComputePipelineRelease(reader);
+}
+static void expect_vector(const char *what, const float *actual, float r, float g, float b, float a)
+{
+    if (actual[0] == r && actual[1] == g && actual[2] == b && actual[3] == a) return;
+    fprintf(stderr,"%s: read (%g,%g,%g,%g), expected (%g,%g,%g,%g)\n",what,(double)actual[0],(double)actual[1],
+        (double)actual[2],(double)actual[3],(double)r,(double)g,(double)b,(double)a);
+    abort();
+}
+/* A swizzle over a texture no command has written reads its zero contents. */
+static void unwritten_color(state *s)
+{
+    WGPUTexture texture = source(s,WGPUTextureUsage_TextureBinding);
+    WGPUTextureView view = swizzled_view(texture,0,WGPUComponentSwizzle_One,WGPUComponentSwizzle_R,
+        WGPUComponentSwizzle_A,WGPUComponentSwizzle_One);
+    WGPUSamplerDescriptor nearest = WGPU_SAMPLER_DESCRIPTOR_INIT;
+    WGPUSampler sampler = wgpuDeviceCreateSampler(s->device,&nearest);
+    assert(view && sampler);
+    WGPUBindGroupEntry entries[3] = {{.binding=0,.textureView=view},{.binding=1,.sampler=sampler}};
+    float v[8];
+    read_vectors(s,"@group(0) @binding(0) var t:texture_2d<f32>;@group(0) @binding(1) var p:sampler;"
+        "@group(0) @binding(9) var<storage,read_write> o:array<vec4f,2>;"
+        "@compute @workgroup_size(1) fn main(){o[0]=textureLoad(t,vec2i(1,0),0);"
+        "o[1]=textureSampleLevel(t,p,vec2f(0.75,0.5),0.0);}",entries,2,v,8);
+    expect_vector("unwritten color textureLoad",v,1,0,0,1);
+    expect_vector("unwritten color textureSampleLevel",v + 4,1,0,0,1);
+    wgpuSamplerRelease(sampler);
+    wgpuTextureViewRelease(view);
+    wgpuTextureRelease(texture);
+}
+static WGPUTextureView aspect_view(WGPUTexture texture, WGPUTextureAspect aspect, WGPUComponentSwizzle r,
+    WGPUComponentSwizzle g, WGPUComponentSwizzle b, WGPUComponentSwizzle a)
+{
+    WGPUTextureComponentSwizzleDescriptor chain = {.chain={.sType=WGPUSType_TextureComponentSwizzleDescriptor},
+        .swizzle={r,g,b,a}};
+    WGPUTextureViewDescriptor descriptor = WGPU_TEXTURE_VIEW_DESCRIPTOR_INIT;
+    descriptor.nextInChain = &chain.chain;
+    descriptor.aspect = aspect;
+    WGPUTextureView view = wgpuTextureCreateView(texture,&descriptor);
+    assert(view);
+    return view;
+}
+static void clear_depth_stencil(state *s, WGPUTexture texture, bool depth, bool stencil)
+{
+    WGPUTextureView view = wgpuTextureCreateView(texture,NULL);
+    WGPURenderPassDepthStencilAttachment attachment = WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_INIT;
+    attachment.view = view;
+    if (depth) {
+        attachment.depthLoadOp = WGPULoadOp_Clear;
+        attachment.depthStoreOp = WGPUStoreOp_Store;
+        attachment.depthClearValue = 0.25f;
+    }
+    if (stencil) {
+        attachment.stencilLoadOp = WGPULoadOp_Clear;
+        attachment.stencilStoreOp = WGPUStoreOp_Store;
+        attachment.stencilClearValue = 7;
+    }
+    WGPURenderPassDescriptor descriptor = {.depthStencilAttachment=&attachment};
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device,NULL);
+    WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder,&descriptor);
+    wgpuRenderPassEncoderEnd(pass);
+    wgpuRenderPassEncoderRelease(pass);
+    submit(s,encoder);
+    wgpuTextureViewRelease(view);
+}
+static void depth_stencil_aspects(state *s, WGPUTextureFormat format, bool depth, bool stencil, bool written)
+{
+    WGPUTexture target = texture(s,format,WGPUTextureUsage_RenderAttachment | WGPUTextureUsage_TextureBinding,1);
+    if (written) clear_depth_stencil(s,target,depth,stencil);
+    if (depth) {
+        const float value = written ? 0.25f : 0.0f;
+        WGPUTextureView plain = aspect_view(target,WGPUTextureAspect_DepthOnly,WGPUComponentSwizzle_R,
+            WGPUComponentSwizzle_G,WGPUComponentSwizzle_B,WGPUComponentSwizzle_A);
+        WGPUTextureView reversed = aspect_view(target,WGPUTextureAspect_DepthOnly,WGPUComponentSwizzle_A,
+            WGPUComponentSwizzle_B,WGPUComponentSwizzle_G,WGPUComponentSwizzle_R);
+        WGPUTextureView green = aspect_view(target,WGPUTextureAspect_DepthOnly,WGPUComponentSwizzle_G,
+            WGPUComponentSwizzle_R,WGPUComponentSwizzle_R,WGPUComponentSwizzle_R);
+        WGPUSamplerDescriptor nearest = WGPU_SAMPLER_DESCRIPTOR_INIT;
+        WGPUSampler sampler = wgpuDeviceCreateSampler(s->device,&nearest);
+        WGPUBindGroupEntry entries[7] = {{.binding=0,.textureView=plain},{.binding=1,.textureView=reversed},
+            {.binding=2,.textureView=plain},{.binding=3,.textureView=reversed},{.binding=4,.textureView=green},
+            {.binding=5,.sampler=sampler}};
+        float v[16];
+        read_vectors(s,"@group(0) @binding(0) var plain:texture_2d<f32>;@group(0) @binding(1) var reversed:texture_2d<f32>;"
+            "@group(0) @binding(2) var d:texture_depth_2d;@group(0) @binding(3) var one:texture_depth_2d;"
+            "@group(0) @binding(4) var zero:texture_depth_2d;@group(0) @binding(5) var p:sampler;"
+            "@group(0) @binding(9) var<storage,read_write> o:array<vec4f,4>;"
+            "@compute @workgroup_size(1) fn main(){let at=vec2i(1,1);let uv=vec2f(0.75);"
+            "o[0]=textureLoad(plain,at,0);o[1]=textureLoad(reversed,at,0);"
+            "o[2]=vec4f(textureLoad(d,at,0),textureLoad(one,at,0),textureLoad(zero,at,0),1.0);"
+            "o[3]=vec4f(textureSampleLevel(d,p,uv,0),textureSampleLevel(one,p,uv,0),"
+            "textureSampleLevel(zero,p,uv,0),1.0);}",entries,6,v,16);
+        expect_vector("depth through rgba",v,value,0,0,1);
+        expect_vector("depth through abgr",v + 4,1,0,0,value);
+        expect_vector("texture_depth_2d textureLoad through r, a and g",v + 8,value,1,0,1);
+        expect_vector("texture_depth_2d textureSampleLevel through r, a and g",v + 12,value,1,0,1);
+        wgpuSamplerRelease(sampler);
+        wgpuTextureViewRelease(green);
+        wgpuTextureViewRelease(reversed);
+        wgpuTextureViewRelease(plain);
+    }
+    if (stencil) {
+        const float value = written ? 7.0f : 0.0f;
+        WGPUTextureView plain = aspect_view(target,WGPUTextureAspect_StencilOnly,WGPUComponentSwizzle_R,
+            WGPUComponentSwizzle_G,WGPUComponentSwizzle_B,WGPUComponentSwizzle_A);
+        WGPUTextureView reversed = aspect_view(target,WGPUTextureAspect_StencilOnly,WGPUComponentSwizzle_A,
+            WGPUComponentSwizzle_B,WGPUComponentSwizzle_G,WGPUComponentSwizzle_R);
+        WGPUBindGroupEntry entries[3] = {{.binding=0,.textureView=plain},{.binding=1,.textureView=reversed}};
+        float v[8];
+        read_vectors(s,"@group(0) @binding(0) var plain:texture_2d<u32>;@group(0) @binding(1) var reversed:texture_2d<u32>;"
+            "@group(0) @binding(9) var<storage,read_write> o:array<vec4f,2>;"
+            "@compute @workgroup_size(1) fn main(){o[0]=vec4f(textureLoad(plain,vec2i(1,1),0));"
+            "o[1]=vec4f(textureLoad(reversed,vec2i(1,1),0));}",entries,2,v,8);
+        expect_vector("stencil through rgba",v,value,0,0,1);
+        expect_vector("stencil through abgr",v + 4,1,0,0,value);
+        wgpuTextureViewRelease(reversed);
+        wgpuTextureViewRelease(plain);
+    }
+    wgpuTextureRelease(target);
+}
+
 int main(void)
 {
     state s = {0};
@@ -186,10 +334,18 @@ int main(void)
     consumer_init_features(&enabled,&feature,1);
     assert(wgpuDeviceHasFeature(enabled.device,feature));
     swizzled(&enabled);
+    unwritten_color(&enabled);
+    for (unsigned written = 0; written < 2; ++written) {
+        depth_stencil_aspects(&enabled,WGPUTextureFormat_Depth32Float,true,false,written != 0);
+        depth_stencil_aspects(&enabled,WGPUTextureFormat_Depth24PlusStencil8,true,true,written != 0);
+        depth_stencil_aspects(&enabled,WGPUTextureFormat_Stencil8,false,true,written != 0);
+    }
     consumer_finish(&enabled);
     printf("PASS public component swizzle: (b,a,0,r) and (1,g,r,g) sampled views return the identity view's "
         "rgba8unorm components rearranged exactly through textureLoad and nearest textureSampleLevel; identity "
         "swizzles need no feature, a non-identity swizzle without the feature or with an unknown source "
-        "rejects, and a swizzled view used as a color attachment or storage binding rejects %s\n", adapter_class_scope());
+        "rejects, and a swizzled view used as a color attachment or storage binding rejects; an unwritten texture "
+        "reads zeros through its swizzle, and depth and stencil aspects read (V,0,0,1) before theirs, written and "
+        "unwritten %s\n", adapter_class_scope());
     return 0;
 }

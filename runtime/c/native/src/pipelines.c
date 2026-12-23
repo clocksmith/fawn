@@ -68,6 +68,8 @@ bool native_shader_capabilities(const doe_shader_view *view, const doe_vk_caps *
                 !subgroup_capability(view, caps, capability) &&
                 !(capability == 45 && caps->image_cube_array) &&
                 !(capability == 49 && caps->storage_image_extended_formats) &&
+                !(capability == 55 && caps->storage_image_read_without_format) &&
+                !(capability == 56 && caps->storage_image_write_without_format) &&
                 !(capability == 35 && caps->sample_rate_shading) &&
                 !(capability == 5379 && caps->shader_demote_to_helper_invocation)) return false;
         }

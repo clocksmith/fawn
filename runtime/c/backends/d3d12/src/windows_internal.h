@@ -200,7 +200,7 @@ size_t doe_dx_set_buffer_states(const doe_dx_resource_set *sets, size_t count, b
  * is unavailable; the caller then keeps per-draw transitions. */
 typedef struct doe_dx_pass_states doe_dx_pass_states;
 bool doe_dx_pass_states_begin(doe_dx_native_commands *commands, const doe_dx_native_render_draw *draws,
-    size_t count, doe_dx_native_texture *attachment_depth, doe_dx_pass_states **out);
+    size_t count, const doe_dx_native_render_depth *depth, doe_dx_pass_states **out);
 void doe_dx_pass_states_draw(doe_dx_native_commands *commands, doe_dx_pass_states *pass,
     const doe_dx_native_render_draw *draw);
 void doe_dx_pass_states_end(doe_dx_native_commands *commands, doe_dx_pass_states *pass);
@@ -243,8 +243,11 @@ void doe_dx_transition_resources(doe_dx_native_commands *commands, doe_dx_native
 doe_dx_status doe_dx_input_layout_rows(doe_dx_native_context *,const doe_dx_vertex_layout *,size_t,
     const doe_dx_vertex_attribute *,size_t,doe_dx_native_pipeline *,D3D12_INPUT_ELEMENT_DESC *,doe_dx_error *);
 void doe_dx_bind_vertex_views(doe_dx_native_commands *,doe_dx_native_pipeline *,const doe_dx_native_binding *,size_t);
+/* Planes (bit 0 depth, bit 1 stencil) of the attached subresource that are bound. */
+uint32_t doe_dx_attached_planes(const doe_dx_native_render_depth *,const doe_dx_native_resources *);
+/* depth: the pass's attachment (or NULL), whose subresource the pass moves. */
 void doe_dx_transition_render_sets(doe_dx_native_commands *,const doe_dx_resource_set *,size_t,
-    const doe_dx_native_render_draw *,bool);
+    const doe_dx_native_render_draw *,const doe_dx_native_render_depth *depth,bool);
 void doe_dx_transition_vertex_sets(doe_dx_native_commands *,const doe_dx_resource_set *,size_t,
     const doe_dx_native_binding *,size_t,bool);
 doe_dx_status doe_dx_input_layout(doe_dx_native_context *context, const doe_dx_mesh_pipeline_desc *desc,

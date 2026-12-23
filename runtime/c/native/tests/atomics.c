@@ -36,12 +36,13 @@ int main(void)
     wgpuBufferRelease(results);
     submit(&s,encoder);
     const uint32_t *words = map(&s,readback,112);
-    /* Storage indices clamp on every target (compiler/targets/hlsl/AGENTS.md,
+    /* Clamped storage indices (compiler/targets/hlsl/AGENTS.md,
      * compiler/src/spirv_clamp.c, compiler/targets/metal/AGENTS.md): lanes -1
      * and 4 act on cells[3], so each of the four workgroups adds 1 to
-     * cells[0..2] and 3 to cells[3]. Workgroup indices keep their guard, so
+     * cells[0..2] and 3 to cells[3]; dropped, it adds 1 to every cell. Workgroup indices keep their guard, so
      * results below still see dropped out-of-range operations. */
-    for (size_t i = 0; i < 4; ++i) assert(words[i] == (i == 3 ? 12u : 4u));
+    const bool dropped = adapter_class_may_drop() && words[3] == 4u;
+    for (size_t i = 0; i < 4; ++i) assert(words[i] == (i == 3 && !dropped ? 12u : 4u));
     for (size_t i = 0; i < 12; ++i) {
         assert(words[4+i] == 0);
         assert(words[16+i] == (i%6 > 0 && i%6 < 5 ? 17u : 0u));
@@ -49,6 +50,6 @@ int main(void)
     wgpuBufferUnmap(readback);
     wgpuBufferRelease(readback);
     consumer_finish(&s);
-    printf("PASS public ABI9 atomics: storage accumulation, signed storage OOB clamp and workgroup OOB suppression, compare-exchange result identity, fresh workgroup initialization across two groups and two dispatches, early releases %s\n", adapter_class_scope());
+    printf("PASS public ABI9 atomics: storage accumulation, signed storage OOB clamp or drop and workgroup OOB suppression, compare-exchange result identity, fresh workgroup initialization across two groups and two dispatches, early releases %s\n", adapter_class_scope());
     return 0;
 }

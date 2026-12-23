@@ -7,7 +7,7 @@ typedef struct {
     const TypeRecord *type;
     ImageOperation operation;
     uint32_t texture, coordinates, layer, level, sample, sampler, data, reference, offset, gradient_x, gradient_y, bias, component, width;
-    bool storage, multisampled, arrayed, cube, one_dimensional, depth;
+    bool storage, multisampled, arrayed, cube, one_dimensional, depth, read_write;
 } MetalImage;
 
 static bool integer_operand(MetalEmitter *e, uint32_t value, uint32_t width) {
@@ -34,6 +34,7 @@ static bool decode(MetalEmitter *e, const IrInstruction *ir, MetalImage *image) 
         .sample = NO_ID, .sampler = NO_ID, .data = NO_ID, .reference = NO_ID, .offset = NO_ID, .gradient_x = NO_ID, .gradient_y = NO_ID, .bias = NO_ID, .component = NO_ID,
         .width = image_coordinate_width(shape.dimension), .storage = shape.format != 0u,
         .depth = (shape.flags & DOE_COMPILER_HANDLE_DEPTH) != 0u,
+        .read_write = shape.format != 0u && shape.access == DOE_COMPILER_READ_WRITE,
         .multisampled = (shape.flags & DOE_COMPILER_HANDLE_MULTISAMPLED) != 0u,
         .arrayed = image_arrayed(shape.dimension), .one_dimensional = shape.dimension == DOE_COMPILER_VIEW_1D,
         .cube = shape.dimension == DOE_COMPILER_VIEW_CUBE || shape.dimension == DOE_COMPILER_VIEW_CUBE_ARRAY};
@@ -227,6 +228,13 @@ static void texel(MetalEmitter *e, const IrInstruction *ir, const MetalImage *im
         unsigned_value(e, image->sample != NO_ID ? image->sample : image->level);
     }
     metal_text(e, ");\n");
+    /* WGSL lets an invocation read back its own store. Metal guarantees that
+     * for a read_write texture only after a fence. */
+    if (image->operation == IMAGE_STORE && image->read_write) {
+        metal_indent(e);
+        metal_value(e, image->texture);
+        metal_text(e, ".fence();\n");
+    }
     --e->indent;
     metal_line(e, "}");
 }

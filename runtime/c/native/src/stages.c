@@ -68,7 +68,7 @@ static bool constant_values(const WGPUConstantEntry *constants, size_t count,
 
 static bool stage_load(native_device *device, WGPUShaderModule module, WGPUStringView name,
     uint32_t stage, const WGPUConstantEntry *constants, size_t count,
-    const DoeCompilerMetalPipelineOptionsV15 *pipeline, native_stage *out, native_pipeline_error *error)
+    const doe_shader_metal_pipeline *pipeline, native_stage *out, native_pipeline_error *error)
 {
     if (!device || !module || doe_resource_shader_device((doe_resource_shader *)module) != device)
         return reject(error,WGPUErrorType_Validation,"pipeline stage requires a shader from this device");
@@ -198,10 +198,18 @@ bool native_stage_load(native_device *device, WGPUShaderModule module, WGPUStrin
 {
     return stage_load(device,module,name,stage,constants,count,NULL,out,error);
 }
+bool native_vertex_load(native_device *device, const WGPUVertexState *vertex, bool points,
+    native_stage *out, native_pipeline_error *error)
+{
+    const doe_shader_metal_pipeline options = {.sample_mask=UINT32_MAX,.point_size=true};
+    return stage_load(device,vertex->module,vertex->entryPoint,DOE_COMPILER_STAGE_VERTEX,
+        vertex->constants,vertex->constantCount,
+        points && device->backend.kind == WGPUBackendType_Metal ? &options : NULL,out,error);
+}
 bool native_fragment_load(native_device *device, const WGPUFragmentState *fragment, uint32_t sample_mask,
     native_stage *out, native_pipeline_error *error)
 {
-    const DoeCompilerMetalPipelineOptionsV15 options = {sample_mask};
+    const doe_shader_metal_pipeline options = {.sample_mask=sample_mask};
     return stage_load(device,fragment->module,fragment->entryPoint,DOE_COMPILER_STAGE_FRAGMENT,
         fragment->constants,fragment->constantCount,
         device->backend.kind == WGPUBackendType_Metal ? &options : NULL,out,error);

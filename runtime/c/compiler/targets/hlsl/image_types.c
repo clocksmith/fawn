@@ -10,19 +10,10 @@ bool hlsl_image_uav(const TypeRecord *type) {
 }
 uint32_t hlsl_image_components(HlslEmitter *e, const TypeRecord *t) {
     if ((t->state.image.flags & DOE_COMPILER_HANDLE_DEPTH) != 0u) return 1u;
-    switch (t->state.image.format) {
-        case 0u: return 4u;
-        case DOE_COMPILER_FORMAT_R32FLOAT: case DOE_COMPILER_FORMAT_R32SINT:
-        case DOE_COMPILER_FORMAT_R32UINT: return 1u;
-        case DOE_COMPILER_FORMAT_RG32FLOAT: case DOE_COMPILER_FORMAT_RG32SINT:
-        case DOE_COMPILER_FORMAT_RG32UINT: return 2u;
-        case DOE_COMPILER_FORMAT_RGBA32FLOAT: case DOE_COMPILER_FORMAT_RGBA16FLOAT:
-        case DOE_COMPILER_FORMAT_RGBA8UNORM: case DOE_COMPILER_FORMAT_RGBA8SNORM:
-        case DOE_COMPILER_FORMAT_RGBA32SINT: case DOE_COMPILER_FORMAT_RGBA16SINT:
-        case DOE_COMPILER_FORMAT_RGBA8SINT: case DOE_COMPILER_FORMAT_RGBA32UINT:
-        case DOE_COMPILER_FORMAT_RGBA16UINT: case DOE_COMPILER_FORMAT_RGBA8UINT: return 4u;
-        default: hlsl_error(e, "HLSL storage image format has no exact component mapping"); return 0u;
-    }
+    if (t->state.image.format == 0u) return 4u;
+    const uint32_t channels = image_format_channels(t);
+    if (channels == 0u) hlsl_error(e, "HLSL storage image format has no exact component mapping");
+    return channels;
 }
 void hlsl_handle_type(HlslEmitter *e, TypeId type) {
     const CompilerWorkspace *c = e->module;

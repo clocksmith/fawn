@@ -31,6 +31,13 @@ static inline WGPUBackendType adapter_class_backend(void)
     abort();
 }
 
+/* WGSL lets an out-of-range storage access be clamped or dropped. Every target
+ * clamps, except Vulkan with robustBufferAccess2, where the driver skips the
+ * store and loads zero (compiler/README.md). */
+static inline bool adapter_class_may_drop(void)
+{
+    return adapter_class_backend() == WGPUBackendType_Vulkan;
+}
 static inline void adapter_class_options(WGPURequestAdapterOptions *options)
 {
     options->backendType = adapter_class_backend();

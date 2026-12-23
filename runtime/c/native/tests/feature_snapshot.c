@@ -32,7 +32,8 @@ static native_adapter discover(format_driver *driver)
     adapter.backend.value.vulkan.context = (doe_vk_context *)driver;
     adapter.backend.value.vulkan.caps = (doe_vk_caps){.shader_f16=true,
         .texture_compression_bc=true,.texture_compression_etc2=true,
-        .texture_compression_astc=true,.storage_image_extended_formats=true};
+        .texture_compression_astc=true,.storage_image_extended_formats=true,
+        .storage_image_write_without_format=true};
     adapter.features = native_adapter_features(&adapter.backend);
     assert(driver->calls[DOE_VK_FORMAT_R32_FLOAT] == 1);
     for (unsigned i = 0; i < NATIVE_FORMAT_QUERY_COUNT; ++i) assert(driver->calls[i] <= 1);

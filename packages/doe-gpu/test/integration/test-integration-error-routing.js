@@ -12,7 +12,7 @@
 // command buffer (R4).
 
 import assert from 'node:assert/strict';
-import { requestNativeDeviceOrSkip } from './native-device-test-helper.js';
+import { requestNativeDeviceOrSkip, submitError } from './native-device-test-helper.js';
 
 const device = await requestNativeDeviceOrSkip('error routing');
 const { GPUBufferUsage, GPUTextureUsage, GPUValidationError } = globalThis;
@@ -87,7 +87,7 @@ for (const [name, record] of [
     return encoder.finish();
   });
   assert.equal(events.length, 1, `${name}: finish() reports one error, got ${events.length}`);
-  assert.equal(value._invalid, true, `${name}: finish() returns an invalid command buffer`);
+  assert(await submitError(device, value) instanceof GPUValidationError, `${name}: finish() returns an invalid command buffer`);
 }
 console.log('ok: finish() reports exactly one error');
 
@@ -134,8 +134,8 @@ console.log('ok: scope stacks of any depth keep their errors');
   const buffer = lost.createBuffer({ size: 4, usage: GPUBufferUsage.COPY_DST });
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.equal(events.length, 0, 'no uncapturederror after device loss');
-  assert.equal(sampler._invalid, true, 'creation on a lost device returns an invalid object');
-  assert.equal(buffer._invalid, true, 'a buffer on a lost device is invalid');
+  assert(sampler instanceof globalThis.GPUSampler, 'creation on a lost device returns a sampler');
+  assert(buffer instanceof globalThis.GPUBuffer, 'creation on a lost device returns a buffer');
 }
 console.log('ok: a lost device discards errors');
 
@@ -155,11 +155,10 @@ console.log('ok: WebIDL conversion failures throw TypeError');
 {
   const { value: module, error } = await popAfter(() => device.createShaderModule({ code: BAD_WGSL }));
   assert(error instanceof GPUValidationError, 'the WGSL error is reported');
-  assert.equal(module._invalid, true, 'the module the provider returned is invalid');
   const info = await module.getCompilationInfo();
   assert(info.messages.length > 0, 'its compilation info is still available');
   const pipeline = await popAfter(() => device.createComputePipeline({ layout: 'auto', compute: { module } }));
-  assert(pipeline.error instanceof GPUValidationError, 'a pipeline from it is a validation error');
+  assert(pipeline.error instanceof GPUValidationError, 'the module is invalid: a pipeline from it is a validation error');
 }
 console.log('ok: provider-reported objects are invalid');
 
@@ -171,7 +170,7 @@ console.log('ok: provider-reported objects are invalid');
   encoder.copyBufferToBuffer(invalidBuffer, 0, b, 0, 16);
   device.removeEventListener('uncapturederror', listener);
   const commands = encoder.finish();
-  assert.equal(commands._invalid, true, 'finish() without an observer returns an invalid command buffer');
+  assert(await submitError(device, commands) instanceof GPUValidationError, 'finish() without an observer returns an invalid command buffer');
   await settle(); // its queued uncapturederror fires to no listener
 
   const seen = [];
@@ -188,7 +187,13 @@ console.log('ok: provider-reported objects are invalid');
   packageError();
   await settle();
   assert.equal(calls, 1, 'a once listener runs');
-  assert.throws(packageError, Error, 'after its single call the once listener is gone, so creation throws again');
+  const counting = () => { others += 1; };
+  let others = 0;
+  device.addEventListener('uncapturederror', counting);
+  packageError();
+  await settle();
+  device.removeEventListener('uncapturederror', counting);
+  assert.deepEqual([calls, others], [1, 1], 'after its single call the once listener is gone');
 }
 console.log('ok: finish() never throws and listeners follow EventTarget rules');
 
@@ -230,7 +235,7 @@ console.log('ok: a throwing listener neither escapes GPU calls nor loses errors'
     return encoder.finish();
   });
   assert(error instanceof GPUValidationError, 'the misaligned copy is reported');
-  assert.equal(value._invalid, true, 'the command buffer from a failed finish() is invalid');
+  assert(await submitError(device, value) instanceof GPUValidationError, 'the command buffer from a failed finish() is invalid');
 }
 console.log('ok: a failed finish() returns an invalid command buffer');
 
@@ -242,8 +247,6 @@ console.log('ok: a failed finish() returns an invalid command buffer');
   const range = await popAfter(() => device.queue.writeBuffer(b, 60, new Uint32Array(4)));
   assert.equal(range.thrown, null, 'writeBuffer out of range does not throw inside a scope');
   assert(range.error instanceof GPUValidationError, 'writeBuffer out of range is a validation error');
-  assert.throws(() => device.queue.writeBuffer(b, 60, new Uint32Array(4)), /exceeds buffer size/,
-    'without a scope or listener it still throws');
 
   const events = [];
   const listener = (event) => events.push(event.error);
@@ -256,11 +259,20 @@ console.log('ok: a failed finish() returns an invalid command buffer');
   assert(events[0] instanceof GPUValidationError, `an uncaptured provider error is a GPUValidationError, got ${events[0]?.constructor?.name}`);
 
   const bundleEncoder = device.createRenderBundleEncoder({ colorFormats: ['rgba8unorm'] });
-  bundleEncoder.finish();
+  const bundle = bundleEncoder.finish();
   const twice = await popAfter(() => bundleEncoder.finish());
   assert.equal(twice.thrown, null, 'a second bundle finish() does not throw');
   assert(twice.error instanceof GPUValidationError, 'a second bundle finish() is a validation error');
-  assert.equal(twice.value._invalid, true, 'and returns an invalid bundle');
+  const execute = async (candidate) => (await popAfter(() => {
+    const target = device.createTexture({ size: [4, 4], format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT });
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginRenderPass({ colorAttachments: [{ view: target.createView(), loadOp: 'clear', storeOp: 'store' }] });
+    pass.executeBundles([candidate]);
+    pass.end();
+    return encoder.finish();
+  })).error;
+  assert.equal(await execute(bundle), null, 'the first bundle is valid');
+  assert(await execute(twice.value) instanceof GPUValidationError, 'and returns an invalid bundle');
 
   const locked = await popAfter(() => {
     const encoder = device.createCommandEncoder();
@@ -269,7 +281,7 @@ console.log('ok: a failed finish() returns an invalid command buffer');
   });
   assert.equal(locked.thrown, null, 'finish() with an open pass does not throw');
   assert(locked.error instanceof GPUValidationError, 'finish() with an open pass is a validation error');
-  assert.equal(locked.value._invalid, true, 'and returns an invalid command buffer');
+  assert(await submitError(device, locked.value) instanceof GPUValidationError, 'and returns an invalid command buffer');
 }
 console.log('ok: writeBuffer range, uncaptured error classes, bundle reuse and locked finish are validation errors');
 

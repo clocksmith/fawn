@@ -69,7 +69,7 @@ typedef struct fixture {
     size_t timestamp_begin, timestamp_end, timestamp_vertex_end, timestamp_fragment_begin;
     size_t load[10], store[10], level[10], slice[10];
     void *attachment_texture[10], *resolve_texture[10], *visibility_buffer;
-    size_t resolve_level[10], resolve_slice[10], resolve_filter[10];
+    size_t resolve_level[10], resolve_slice[10], resolve_filter[10], depth_plane[10];
     size_t visibility_modes[8], visibility_offsets[8];
     unsigned visibility_sets;
     doe_mtl_clear_color clear;
@@ -162,6 +162,7 @@ static void set_size(void *object, void *sel, size_t value) {
         else if (named(sel, "setLevel:")) active->level[t->index] = value;
         else if (named(sel, "setResolveLevel:")) active->resolve_level[t->index] = value;
         else if (named(sel, "setResolveSlice:")) active->resolve_slice[t->index] = value;
+        else if (named(sel, "setDepthPlane:")) active->depth_plane[t->index] = value;
         else if (named(sel, "setDepthResolveFilter:") || named(sel, "setStencilResolveFilter:"))
             active->resolve_filter[t->index] = value;
         else { assert(named(sel, "setSlice:")); active->slice[t->index] = value; }
@@ -300,9 +301,9 @@ static void initialize(fixture *f) {
 static doe_mtl_native_render_pass pass_new(fixture *f) {
     doe_mtl_native_render_pass pass = {0};
     pass.width = 64; pass.height = 32; pass.color_count = 2;
-    pass.colors[0] = (doe_mtl_native_render_attachment){&f->texture, DOE_MTL_CLEAR, DOE_MTL_STORE, {1, 0.5, 0.25, 0}, 0, 0, NULL, 0};
-    pass.depth = (doe_mtl_native_render_attachment){&f->texture, DOE_MTL_CLEAR, DOE_MTL_STORE_DISCARD, {0, 0, 0, 0}, 0.75, 0, NULL, 0};
-    pass.stencil = (doe_mtl_native_render_attachment){&f->texture, DOE_MTL_CLEAR, DOE_MTL_STORE, {0, 0, 0, 0}, 0, 254, NULL, 0};
+    pass.colors[0] = (doe_mtl_native_render_attachment){&f->texture, DOE_MTL_CLEAR, DOE_MTL_STORE, {1, 0.5, 0.25, 0}, 0, 0, NULL, 0, 5};
+    pass.depth = (doe_mtl_native_render_attachment){&f->texture, DOE_MTL_CLEAR, DOE_MTL_STORE_DISCARD, {0, 0, 0, 0}, 0.75, 0, NULL, 0, 0};
+    pass.stencil = (doe_mtl_native_render_attachment){&f->texture, DOE_MTL_CLEAR, DOE_MTL_STORE, {0, 0, 0, 0}, 0, 254, NULL, 0, 0};
     return pass;
 }
 static void encoding(void) {
@@ -326,6 +327,7 @@ static void encoding(void) {
     assert(f.draws == 1 && f.indexed_draws == 1 && f.index_offset == 24 && f.base_vertex == -11 && f.first_instance == 8);
     assert(f.clear.red == 1 && f.clear.blue == 0.25 && f.clear_depth == 0.75 && f.clear_stencil == 254);
     assert(f.store[8] == 0 && f.load[0] == 2 && f.attachment_texture[1] == NULL && f.level[0] == 0 && f.slice[0] == 0);
+    assert(f.depth_plane[0] == 5 && f.depth_plane[8] == 0);
     assert(f.buffer_sets[0] == 3 && f.texture_sets[0] == 2 && f.sampler_sets[1] == 2);
     assert(f.bytes_sets[0] == 1 && f.sizes[0][4] == 20 && f.sizes[0][3] == 0);
     assert(f.viewport.width == 64 && f.viewport.min_depth == 0 && f.scissor.width == 64 && f.scissor.height == 32);

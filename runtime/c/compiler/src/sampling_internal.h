@@ -19,6 +19,7 @@ typedef struct {
 } SamplingContext;
 bool sampling_layout(uint32_t, const DoeCompilerSamplingCapacitiesV16 *,
     size_t *, DoeCompilerWorkspaceRequirements *);
+bool sampling_options_valid(const DoeCompilerSamplingOptionsV16 *, uint32_t target);
 SamplingContext *sampling_context(Source *);
 bool sampling_prepare(Source *);
 bool translation_prepare(Source *);

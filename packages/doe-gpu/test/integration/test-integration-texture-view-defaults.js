@@ -44,8 +44,9 @@ async function noValidationError(label, create) {
     texture.createView({ aspect: 'depth-only', format: 'depth24plus' });
     texture.createView({ aspect: 'stencil-only', format: 'stencil8' });
   });
-  assert.throws(() => texture.createView({ aspect: 'depth-only', format: 'depth24plus-stencil8' }),
-    /depth-only format/);
+  device.pushErrorScope('validation');
+  texture.createView({ aspect: 'depth-only', format: 'depth24plus-stencil8' });
+  assert.ok(await device.popErrorScope(), 'a depth-only view cannot keep the combined format');
   console.log('ok: single-aspect views take the aspect format');
 }
 

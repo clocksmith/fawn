@@ -1,6 +1,7 @@
 // Opens the Metal addon and describes the GPU. Node and Bun load the same addon.
 import { createRequire } from 'node:module';
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
+import { FEATURES } from './metal-features.js';
 import { MetalDriver } from './metal-driver.js';
 
 const INFO_WORDS = 24;
@@ -51,9 +52,9 @@ function openAdapter({ abiPath = process.env.DOE_JS_METAL_NODE_ABI, adapterType 
         device: description, description,
         registryId: (BigInt(words[INFO.registryHigh]) << 32n | BigInt(words[INFO.registryLow])).toString(16),
         subgroupMinSize: SUBGROUP_SIZE, subgroupMaxSize: SUBGROUP_SIZE }),
-      features: [],
+      features: [...FEATURES],
       limits: adapterLimits(words),
-      openDevice: ({ onLost }) => new MetalDriver(native, device, { onLost }),
+      openDevice: ({ features, onLost }) => new MetalDriver(native, device, { features, onLost }),
       close: () => native.close(),
     };
   } catch (error) {

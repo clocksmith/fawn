@@ -2,15 +2,26 @@
 #include "render_internal.h"
 #include <math.h>
 
-static bool attachment_alias(const doe_mtl_render_pass_desc *pass, const doe_mtl_texture *texture) {
+/* An attachment is one mip and one layer; a 3D texture counts as one layer. */
+static bool overlaps(const doe_mtl_texture_view *attached, const doe_mtl_texture_view *bound) {
+    return attached != NULL && attached->texture == bound->texture &&
+        attached->desc.base_mip >= bound->desc.base_mip &&
+        attached->desc.base_mip - bound->desc.base_mip < bound->desc.mip_count &&
+        attached->desc.base_layer >= bound->desc.base_layer &&
+        attached->desc.base_layer - bound->desc.base_layer < bound->desc.layer_count;
+}
+/* A draw cannot read what its pass writes. Other mips and layers of the same
+ * texture, and a depth or stencil aspect the pass only reads, are no conflict. */
+static bool attachment_alias(const doe_mtl_render_pass_desc *pass, const doe_mtl_texture_binding *binding) {
+    const doe_mtl_texture_view *bound = binding->view;
+    const doe_mtl_format format = bound->desc.format;
+    const bool stencil = format == DOE_MTL_STENCIL8 || format == DOE_MTL_X24_STENCIL8 || format == DOE_MTL_X32_STENCIL8;
+    const doe_mtl_render_attachment *aspect = stencil ? &pass->stencil : &pass->depth;
     uint32_t i;
     for (i = 0; i < pass->color_count; ++i)
-        if ((pass->colors[i].view != NULL && pass->colors[i].view->texture == texture) ||
-            (pass->colors[i].resolve_view != NULL && pass->colors[i].resolve_view->texture == texture)) return true;
-    return (pass->depth.view != NULL && pass->depth.view->texture == texture) ||
-        (pass->stencil.view != NULL && pass->stencil.view->texture == texture) ||
-        (pass->depth.resolve_view != NULL && pass->depth.resolve_view->texture == texture) ||
-        (pass->stencil.resolve_view != NULL && pass->stencil.resolve_view->texture == texture);
+        if (overlaps(pass->colors[i].view, bound) || overlaps(pass->colors[i].resolve_view, bound)) return true;
+    return overlaps(pass->depth.resolve_view, bound) || overlaps(pass->stencil.resolve_view, bound) ||
+        (overlaps(aspect->view, bound) && (binding->storage || !aspect->read_only));
 }
 /* The checks below read only the slots these bindings name (duplicate
  * detection) and the counts: clearing those replaces zeroing every slot. */
@@ -41,7 +52,7 @@ static doe_mtl_status bindings_check(doe_mtl_commands *commands, const doe_mtl_r
     status = doe_mtl_immediates_preflight(bindings->immediates, sizes_slot, native);
     if (status != DOE_MTL_OK) return status;
     for (i = 0; i < bindings->texture_count; ++i)
-        if (attachment_alias(pass, bindings->textures[i].view->texture)) return DOE_MTL_INVALID_ARGUMENT;
+        if (attachment_alias(pass, &bindings->textures[i])) return DOE_MTL_INVALID_ARGUMENT;
     return DOE_MTL_OK;
 }
 static doe_mtl_status vertex_fetch(const doe_mtl_render_draw *draw) {

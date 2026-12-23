@@ -218,6 +218,7 @@ static void texel(HlslEmitter *e, const IrInstruction *ir, const HlslImage *imag
         hlsl_value(e, image->data);
         if (components == 1u) hlsl_text(e, ".x");
         if (components == 2u) hlsl_text(e, ".xy");
+        if (components == 3u) hlsl_text(e, ".xyz");
         hlsl_text(e, ";\n");
     } else {
         hlsl_text(e, ";\n");

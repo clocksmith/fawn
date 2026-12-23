@@ -34,9 +34,9 @@ BWRAP_REPORT = (
 
 # Reviewed Fawn snapshots containing both the diagnostic and the source blobs
 # it hashes. The upstream HoloScript commit identifies a different repository.
-CLI_SNAPSHOT = "1c189b1f6dd44b887bfa58450c490586452c7960"
+CLI_SNAPSHOT = "5ee02716ac53ab5866e3ffa42a377d309b35d503"
 REVIEWED_SNAPSHOTS = {
-    REPORT: "929ca998b1ef6414d2db09d2f06ffc85f6d05e77",
+    REPORT: "2d8bd04b9fa3f7b752bb6b0e552cf74758e51370",
     CLI_REPORT: CLI_SNAPSHOT,
     FILESYSTEM_REPORT: CLI_SNAPSHOT,
     BWRAP_REPORT: CLI_SNAPSHOT,

@@ -16,19 +16,37 @@ static bool includes(const texture_use *use,uint32_t mip,uint32_t layer,uint32_t
     return (!view->mip_count || (mip>=view->base_mip && mip-view->base_mip<view->mip_count)) &&
         (!view->layer_count || (layer>=view->base_layer && layer-view->base_layer<view->layer_count));
 }
+/* The pass owns the states of its depth attachment's subresource, both planes;
+ * a zero view is the legacy entry's first mip and layer. */
+static bool attached(const doe_dx_native_render_depth *depth,const doe_dx_native_texture *texture,uint32_t mip,uint32_t layer)
+{
+    return depth && depth->texture==texture && depth->view.base_mip==mip && depth->view.base_layer==layer;
+}
+uint32_t doe_dx_attached_planes(const doe_dx_native_render_depth *depth,const doe_dx_native_resources *resources)
+{
+    const uint32_t count=doe_dx_format_stencil(depth->texture->format) ? 2u : 1u;
+    uint32_t planes=0;
+    for (size_t i=0;i<resources->texture_count;++i) {
+        if (resources->textures[i]!=depth->texture) continue;
+        const texture_use use={.texture=resources->textures[i],.view=resources->texture_views[i]};
+        for (uint32_t plane=0;plane<count;++plane)
+            if (includes(&use,depth->view.base_mip,depth->view.base_layer,plane)) planes|=1u<<plane;
+    }
+    return planes;
+}
 static void transition_textures(ID3D12GraphicsCommandList *list,const texture_use *uses,size_t count,
-    doe_dx_native_texture *attachment_depth,D3D12_RESOURCE_STATES read,bool restore)
+    const doe_dx_native_render_depth *depth,D3D12_RESOURCE_STATES read,bool restore)
 {
     for (size_t i=0;i<count;++i) {
         doe_dx_native_texture *texture=uses[i].texture;
         bool repeated=false;
         for (size_t j=0;j<i;++j) if (uses[j].texture==texture) repeated=true;
-        if (repeated || texture==attachment_depth) continue;
+        if (repeated) continue;
         uint32_t mips=texture->description.MipLevels ? texture->description.MipLevels : 1u;
         uint32_t layers=texture->description.Dimension==D3D12_RESOURCE_DIMENSION_TEXTURE3D ? 1u :
             texture->description.DepthOrArraySize ? texture->description.DepthOrArraySize : 1u;
         uint32_t planes=doe_dx_format_stencil(texture->format) ? 2u : 1u;
-        bool whole=planes==1;
+        bool whole=planes==1 && !(depth && depth->texture==texture);
         for (size_t j=i;j<count;++j) if (uses[j].texture==texture) {
             const doe_dx_texture_view_desc *view=&uses[j].view;
             if (uses[j].access!=uses[i].access || view->base_mip || view->base_layer ||
@@ -48,7 +66,7 @@ static void transition_textures(ID3D12GraphicsCommandList *list,const texture_us
                     active=true;
                     state|=uses[j].access==DOE_DX_READ_ONLY ? read : D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
                 }
-                if (!active) continue;
+                if (!active || attached(depth,texture,mip,layer)) continue;
                 D3D12_RESOURCE_BARRIER barrier={0}; barrier.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
                 barrier.Transition.pResource=texture->resource; barrier.Transition.Subresource=mip+layer*mips+plane*mips*layers;
                 barrier.Transition.StateBefore=restore ? state : doe_dx_texture_rest(texture);
@@ -92,7 +110,7 @@ static size_t set_textures(const doe_dx_resource_set *sets,size_t count,texture_
 }
 static void transition_sets(doe_dx_native_commands *commands,const doe_dx_resource_set *sets,
     size_t count,bool graphics,const doe_dx_native_binding *vertices,size_t vertex_count,
-    const doe_dx_native_binding *indices,const doe_dx_native_binding *indirect,doe_dx_native_texture *attachment_depth,bool restore)
+    const doe_dx_native_binding *indices,const doe_dx_native_binding *indirect,const doe_dx_native_render_depth *depth,bool restore)
 {
     doe_dx_buffer_state buffers[DOE_DX_RENDER_DESCRIPTORS+DOE_DX_MAX_VERTEX_BUFFERS+2];
     texture_use textures[DOE_DX_RENDER_DESCRIPTORS];
@@ -104,7 +122,7 @@ static void transition_sets(doe_dx_native_commands *commands,const doe_dx_resour
     if (indirect && indirect->buffer)
         buffer_count=doe_dx_add_buffer_state(buffers,buffer_count,indirect->buffer,D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT);
     doe_dx_apply_buffer_states(commands->list,buffers,buffer_count,restore);
-    transition_textures(commands->list,textures,set_textures(sets,count,textures),attachment_depth,shader_read(graphics),restore);
+    transition_textures(commands->list,textures,set_textures(sets,count,textures),depth,shader_read(graphics),restore);
 }
 void doe_dx_transition_set_textures(doe_dx_native_commands *commands,const doe_dx_resource_set *sets,
     size_t count,bool graphics,bool restore)
@@ -124,9 +142,9 @@ void doe_dx_transition_vertex_sets(doe_dx_native_commands *commands,const doe_dx
     transition_sets(commands,sets,count,true,vertices,vertex_count,NULL,NULL,NULL,restore);
 }
 void doe_dx_transition_render_sets(doe_dx_native_commands *commands,const doe_dx_resource_set *sets,
-    size_t count,const doe_dx_native_render_draw *draw,bool restore)
+    size_t count,const doe_dx_native_render_draw *draw,const doe_dx_native_render_depth *depth,bool restore)
 {
-    transition_sets(commands,sets,count,true,draw->vertices,draw->vertex_buffer_count,&draw->indices,&draw->indirect,draw->attachment_depth,restore);
+    transition_sets(commands,sets,count,true,draw->vertices,draw->vertex_buffer_count,&draw->indices,&draw->indirect,depth,restore);
 }
 void doe_dx_transition_resources(doe_dx_native_commands *commands,doe_dx_native_pipeline *pipeline,
     const doe_dx_native_resources *resources,bool graphics,bool restore)
@@ -148,7 +166,7 @@ struct doe_dx_pass_states {
     bool *texture_written;
     size_t texture_count;
     bool any_uav;
-    doe_dx_native_texture *attachment_depth;
+    const doe_dx_native_render_depth *depth; /* Borrowed for the pass. */
 };
 static bool recorded_draw(const doe_dx_native_render_draw *draw)
 {
@@ -227,7 +245,7 @@ static void pass_states_free(doe_dx_pass_states *pass)
     free(pass);
 }
 bool doe_dx_pass_states_begin(doe_dx_native_commands *commands,const doe_dx_native_render_draw *draws,size_t count,
-    doe_dx_native_texture *attachment_depth,doe_dx_pass_states **out)
+    const doe_dx_native_render_depth *depth,doe_dx_pass_states **out)
 {
     *out=NULL;
     size_t set_count=0;
@@ -255,7 +273,7 @@ bool doe_dx_pass_states_begin(doe_dx_native_commands *commands,const doe_dx_nati
     if (set_count) memset(owners,0,set_count*sizeof(*owners));
     doe_dx_pass_states *pass=calloc(1,sizeof(*pass));
     if (!pass) { free(owners); return false; }
-    pass->attachment_depth=attachment_depth;
+    pass->depth=depth;
     pass->buffers=buffers ? calloc(buffers,sizeof(*pass->buffers)) : NULL;
     pass->buffer_written=buffers ? calloc(buffers,sizeof(*pass->buffer_written)) : NULL;
     pass->textures=textures ? calloc(textures,sizeof(*pass->textures)) : NULL;
@@ -268,7 +286,7 @@ bool doe_dx_pass_states_begin(doe_dx_native_commands *commands,const doe_dx_nati
     }
     free(owners);
     doe_dx_apply_buffer_states(commands->list,pass->buffers,pass->buffer_count,false);
-    transition_textures(commands->list,pass->textures,pass->texture_count,attachment_depth,shader_read(true),false);
+    transition_textures(commands->list,pass->textures,pass->texture_count,depth,shader_read(true),false);
     *out=pass;
     return true;
 }
@@ -316,7 +334,7 @@ void doe_dx_pass_states_draw(doe_dx_native_commands *commands,doe_dx_pass_states
 void doe_dx_pass_states_end(doe_dx_native_commands *commands,doe_dx_pass_states *pass)
 {
     doe_dx_apply_buffer_states(commands->list,pass->buffers,pass->buffer_count,true);
-    transition_textures(commands->list,pass->textures,pass->texture_count,pass->attachment_depth,shader_read(true),true);
+    transition_textures(commands->list,pass->textures,pass->texture_count,pass->depth,shader_read(true),true);
     pass_states_free(pass);
 }
 #endif

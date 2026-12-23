@@ -16,6 +16,7 @@ const TWO_32 = 2 ** 32;
 const NO_ENCODER = 0;
 const WORD_BYTES = 4;
 const NO_SAMPLE = 0xffffffff; // no timestamp
+const OPEN_WORDS = 4; // the record that opens a compute or blit encoder
 const NO_STAGE = -1; // compute records name no stage
 const floatValue = new Float32Array(1), floatBits = new Uint32Array(floatValue.buffer);
 const doubleValue = new Float64Array(1), doubleBits = new Uint32Array(doubleValue.buffer);
@@ -49,6 +50,14 @@ class MetalStream {
     this.words.fill(0, this.length, this.length += 3); // no timestamp counters
     this.encoder = encoder;
     return true;
+  }
+
+  /** Add timestamps to a compute encoder that `open` recorded at `at`. Null leaves that end as it is. */
+  sampleEncoder(at, counters, first, last) {
+    if (this.words[at + 1] === 0) this.words.fill(NO_SAMPLE, at + 2, at + 4);
+    this.words[at + 1] = counters;
+    if (first !== null) this.words[at + 2] = first;
+    if (last !== null) this.words[at + 3] = last;
   }
 
   end() {
@@ -186,14 +195,14 @@ class MetalStream {
    * Open a render encoder. Attachments are `{ texture, load, store }` with Metal actions, and may add `plane`,
    * `resolve` and `clear`: four numbers for color, one for depth or stencil. Color entries can be null.
    */
-  beginRender({ colors, depth, stencil, visibility = 0, samples = 0, width = 0, height = 0 }) {
+  beginRender({ colors, depth, stencil, visibility = 0, counters = 0, first = NO_SAMPLE, last = NO_SAMPLE }) {
     this.end();
     this.reserve(18 + colors.length * 13);
     this.words[this.length++] = OP.RENDER;
-    this.size(0, NO_SAMPLE, NO_SAMPLE);
+    this.size(counters, first, last);
     this.words[this.length++] = visibility;
-    this.size(width, height, 0);
-    this.words[this.length++] = samples;
+    this.size(0, 0, 0); // attachments give the size and the sample count
+    this.words[this.length++] = 0;
     this.words[this.length++] = colors.length;
     for (const color of colors) {
       this.words[this.length++] = color?.texture ?? 0;
@@ -255,4 +264,4 @@ class MetalStream {
   }
 }
 
-export { MetalStream, NO_STAGE, OP, OPCODES };
+export { MetalStream, NO_SAMPLE, NO_STAGE, OPEN_WORDS, OP, OPCODES };
