@@ -12,6 +12,7 @@ import { addValidityCheck } from './command-recording.js';
 import { createOptions, runtimeError } from './webgpu-runtime.js';
 
 const ENGINE_PACKAGE = '@clocksmith/doe-gpu-js-core';
+const SETUP_PAGE = 'https://github.com/clocksmith/fawn/blob/main/packages/doe-gpu/RUNTIMES.md';
 const WORKSPACE_ENGINE = resolve(WORKSPACE_ROOT, 'runtime/js/provider.js');
 const LIBRARY_FLAVOR = 'doe-js';
 const require = createRequire(import.meta.url);
@@ -32,7 +33,7 @@ function loadEngine() {
   } catch (cause) {
     const missing = cause?.code === 'MODULE_NOT_FOUND' && source === ENGINE_PACKAGE;
     const outdated = cause?.code === 'ERR_REQUIRE_ESM';
-    const reason = missing ? `it is not installed; run \`npm install ${ENGINE_PACKAGE}\``
+    const reason = missing ? `${ENGINE_PACKAGE} is not installed. It is not on npm yet; ${SETUP_PAGE} says how to install it from source`
       : outdated ? 'this Node.js cannot load ES modules synchronously; use 20.19, 22.12 or newer' : cause.message;
     throw Object.assign(runtimeError('DOE_RUNTIME_UNAVAILABLE', `the JavaScript runtime cannot start: ${reason}.`), { cause });
   }

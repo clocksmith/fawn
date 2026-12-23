@@ -90,8 +90,8 @@ try {
   const [wrapper, engine] = ['doe-gpu-0', 'clocksmith-'].map(prefix => readdirSync(tarballs).find(name => name.startsWith(prefix)));
 
   install([wrapper]);
-  assert.match(startApp('node').stderr, /cannot start: it is not installed; run `npm install @clocksmith\/doe-gpu-js-core`/);
-  console.log('ok: without the engine package, the error says what to install');
+  assert.match(startApp('node').stderr, /cannot start: @clocksmith\/doe-gpu-js-core is not installed\. .*RUNTIMES\.md says how to install it from source/);
+  console.log('ok: without the engine package, the error says where to read how to install it');
 
   install([wrapper, engine]);
   assert.match(startApp('node').stderr, /cannot start: .*is not built for these sources\. Build it with: node .*build-host-library\.js/);

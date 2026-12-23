@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Status | The default | Experimental |
 | What does the work | A native library in C | JavaScript, with a thin native layer over the graphics API |
-| Install | Comes with `doe-gpu` on supported platforms | A second package, not on npm yet, and one build command |
+| Install | Comes with `doe-gpu` on supported platforms | From a source checkout, with one build command |
 
 Stay with C unless you want to try or change the JavaScript one.
 
@@ -41,16 +41,27 @@ the console says so. `setupGlobals(globalThis, { globals: 'replace' })` takes Do
 
 ## Set up the JavaScript runtime
 
-It is the package `@clocksmith/doe-gpu-js-core`, which is not on npm yet. In a source checkout, `doe-gpu` finds it by itself.
-For your own project, pack both folders and install them:
+It is not on npm yet, so it comes from a source checkout. Without a project of your own, build it there and run any script of the
+checkout:
 
 ```sh
-npm pack ./packages/doe-gpu ./runtime/js      # in the checkout
-npm install ../fawn/doe-gpu-*.tgz ../fawn/clocksmith-doe-gpu-js-core-*.tgz   # in your project
-npx doe-js-build
+git clone https://github.com/clocksmith/fawn
+cd fawn
+node runtime/js/build-host-library.js
+DOE_WEBGPU_RUNTIME=js node packages/doe-gpu/examples/first-kernel.js
 ```
 
-In a checkout the last step is `node runtime/js/build-host-library.js`. One build serves Node, Bun and Deno. It needs:
+For your own project, install both packages from the checkout, then build. `--install-links` copies them, so the project does not
+depend on the checkout afterwards:
+
+```sh
+cd my-app
+npm install --install-links ../fawn/packages/doe-gpu ../fawn/runtime/js
+npx doe-js-build
+DOE_WEBGPU_RUNTIME=js node app.js
+```
+
+One build serves Node, Bun and Deno. It needs:
 
 | Platform | To build | To run |
 | --- | --- | --- |
@@ -83,9 +94,12 @@ For the JavaScript runtime:
 - **Some limits are lower.** Read `adapter.limits` and request what you need, as in any WebGPU app.
 - **Canvas output** with `createCanvasContext()`, and the other functions that reach into the C library, such as
   `createNativeDirect()`. They throw `DOE_RUNTIME_UNSUPPORTED`.
+- **Mapped ranges under Bun.** Transferring one to a worker with `postMessage` should fail. Node refuses it; under Bun it goes
+  through, and what is written there never reaches the buffer. Copy the bytes first.
 - **`gpu-recorded` compute programs outside Vulkan.** This is the same in C.
-- **Speed of small readbacks on Metal.** A copy, map and read of 4 KiB takes about 0.2 ms, against about 0.01 ms in C. Dispatches,
-  draws and uploads are as fast as in C or faster.
+- **Speed of small readbacks on Metal.** This is the known slower case: a copy, map and read of 4 KiB takes about 0.18 ms, against
+  about 0.01 ms in C. Mapping a buffer to write 1 MiB takes two to three times as long as in C. Dispatches, draws and small
+  uploads are faster than in C.
   [Measurements](https://github.com/clocksmith/fawn/tree/main/packages/doe-gpu/bench/runtime-speed/results).
 
 ## What can differ between the two
