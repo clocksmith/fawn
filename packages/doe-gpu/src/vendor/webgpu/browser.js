@@ -408,6 +408,7 @@ function create_browser_backend({ native_gpu, canvasBackend, commandRecording })
     },
 
     queueCopyExternalImageToTexture(queue, native, source, destination, copySize) {
+      queue._pendingSubmissions += 1;
       return canvasBackend.queueCopyExternalImageToTexture(
         queue,
         native,
@@ -445,11 +446,14 @@ function create_browser_backend({ native_gpu, canvasBackend, commandRecording })
       return submitted;
     },
 
-    queueWriteBuffer(_queue, native, buffer_native, bufferOffset, view) {
+    // A write is queue work that onSubmittedWorkDone must wait for.
+    queueWriteBuffer(queue, native, buffer_native, bufferOffset, view) {
+      queue._pendingSubmissions += 1;
       return native.writeBuffer(buffer_native, bufferOffset, view);
     },
 
-    queueWriteTexture(_queue, native, destination, view, layout, size) {
+    queueWriteTexture(queue, native, destination, view, layout, size) {
+      queue._pendingSubmissions += 1;
       return native.writeTexture(destination, view, layout, size);
     },
 

@@ -4089,7 +4089,9 @@ const fullSurfaceBackend = {
         }
         accumulateQueueSubmitBreakdown(queue, "submitPostSubmitBookkeepingTotalNs", bookkeepingStartedAt);
     },
-    queueWriteBuffer(_queue, native, bufferNative, bufferOffset, view) {
+    // A write is queue work that onSubmittedWorkDone must wait for.
+    queueWriteBuffer(queue, native, bufferNative, bufferOffset, view) {
+        queue._pendingSubmissions += 1;
         const writeBuffer = wgpu.symbols.doeNativeQueueWriteBuffer ?? wgpu.symbols.wgpuQueueWriteBuffer;
         writeBuffer(native, bufferNative, hotU64(bufferOffset), view, hotU64(view.byteLength));
     },
@@ -4097,6 +4099,7 @@ const fullSurfaceBackend = {
         if (!entries.length) {
             return;
         }
+        queue._pendingSubmissions += 1;
         const writeBatchDataPtrs = wgpu.symbols.doeNativeQueueWriteBufferBatchDataPtrs;
         const writeBatch = wgpu.symbols.doeNativeQueueWriteBufferBatch;
         if (typeof writeBatchDataPtrs !== "function" && typeof writeBatch !== "function") {
@@ -4156,7 +4159,8 @@ const fullSurfaceBackend = {
             scratch.data,
         );
     },
-    queueWriteTexture(_queue, native, destination, data, dataLayout, size) {
+    queueWriteTexture(queue, native, destination, data, dataLayout, size) {
+        queue._pendingSubmissions += 1;
         const { desc: dstDesc, srcRefs: _dstRefs } = buildTexelCopyTextureInfo(destination);
         const layoutBytes = buildTexelCopyBufferLayout(dataLayout);
         const extent = buildExtent3D(size);

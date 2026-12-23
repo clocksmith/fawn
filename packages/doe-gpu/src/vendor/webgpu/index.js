@@ -800,6 +800,11 @@ function invalidNodeCommandBuffer(encoder, message) {
   return { _commands: [{ t: 99, message }], _batched: true };
 }
 
+// A submission that ran nothing is finished only if everything before it is.
+function finishEmptySubmission(queue) {
+  if (queue._completedSerial === queue._submittedSerial - 1) queue._completedSerial = queue._submittedSerial;
+}
+
 function captureDeferredValidationCommand(queue, commands, commandBuffers) {
   if (!Array.isArray(commands)) {
     return false;
@@ -808,7 +813,7 @@ function captureDeferredValidationCommand(queue, commands, commandBuffers) {
   if (invalid) {
     const message = invalid.message ?? 'deferred command validation failed';
     reportNodeValidationError(queue._device, message);
-    queue.markSubmittedWorkDone();
+    finishEmptySubmission(queue);
     consumeSubmittedCommandBuffers(commandBuffers);
     presentPendingCanvasContexts(queue);
     return true;
@@ -1130,7 +1135,7 @@ function submitNodeOneBatchedCommandBuffer(queue, deviceNative, queueNative, buf
   accumulateQueueSubmitBreakdown(queue, 'submitCommandPrepTotalNs', prepStartedAt);
   if (cmds.length === 0) {
     const bookkeepingStartedAt = submitTimingStart();
-    queue.markSubmittedWorkDone();
+    finishEmptySubmission(queue);
     consumeSubmittedCommandBuffers(buffers);
     presentPendingCanvasContexts(queue);
     accumulateQueueSubmitBreakdown(queue, 'submitPostSubmitBookkeepingTotalNs', bookkeepingStartedAt);
@@ -1167,7 +1172,7 @@ function submitNodeAllBatchedCommandBuffers(queue, deviceNative, queueNative, bu
   accumulateQueueSubmitBreakdown(queue, 'submitCommandPrepTotalNs', prepStartedAt);
   if (allCommands.length === 0) {
     const bookkeepingStartedAt = submitTimingStart();
-    queue.markSubmittedWorkDone();
+    finishEmptySubmission(queue);
     consumeSubmittedCommandBuffers(buffers);
     presentPendingCanvasContexts(queue);
     accumulateQueueSubmitBreakdown(queue, 'submitPostSubmitBookkeepingTotalNs', bookkeepingStartedAt);
@@ -2188,20 +2193,24 @@ const fullSurfaceBackend = {
       submitNodeMixedCommandBuffers(queue, deviceNative, queueNative, buffers);
     }
   },
-  queueWriteBuffer(_queue, queueNative, bufferNative, bufferOffset, view) {
+  // A write is queue work: the runtime may stage it, so onSubmittedWorkDone must
+  // wait for it as it does for a submission.
+  queueWriteBuffer(queue, queueNative, bufferNative, bufferOffset, view) {
     if (view.byteLength === 0) {
       return;
     }
+    queue._submittedSerial += 1;
     providerDiagnosticStats.queueWriteBufferCalls += 1;
     providerDiagnosticStats.queueWriteBufferBytes += view.byteLength;
     const writeStartedAt = submitTimingStart();
     addon.queueWriteBuffer(queueNative, bufferNative, bufferOffset, view);
     accumulateProviderDiagnosticTime('queueWriteBufferTotalNs', writeStartedAt);
   },
-  queueWriteBufferBatch(_queue, queueNative, entries) {
-    if (!entries.length) {
+  queueWriteBufferBatch(queue, queueNative, entries) {
+    if (!entries.some(entry => entry.view.byteLength > 0)) {
       return;
     }
+    queue._submittedSerial += 1;
     const batchStartedAt = submitTimingStart();
     providerDiagnosticStats.queueWriteBufferBatchCalls += 1;
     for (const entry of entries) {
@@ -2265,7 +2274,8 @@ const fullSurfaceBackend = {
     addon.queueWriteBufferBatch(queueNative, buffers, offsets, sizes, data);
     accumulateProviderDiagnosticTime('queueWriteBufferBatchTotalNs', batchStartedAt);
   },
-  queueWriteTexture(_queue, queueNative, destination, data, dataLayout, size) {
+  queueWriteTexture(queue, queueNative, destination, data, dataLayout, size) {
+    queue._submittedSerial += 1;
     addon.queueWriteTexture(
       queueNative,
       destination.texture,
