@@ -25,10 +25,27 @@ const { setBaseResourcePath } = load('common/framework/resources.js');
 
 const record = value => appendFileSync(resultPath, JSON.stringify(value) + '\n');
 
+// The suite throws for a file whose tests are all still to be written.
+async function loadCases() {
+  try {
+    return [...await new DefaultTestFileLoader().loadCases(parseQuery(query))];
+  } catch (error) {
+    if (String(error?.message).includes('does not match any cases')) return [];
+    throw error;
+  }
+}
+
+async function adapterLimits(gpu) {
+  const { limits } = await gpu.requestAdapter();
+  const names = ['maxStorageBufferBindingSize', 'maxComputeWorkgroupsPerDimension',
+    'maxComputeWorkgroupSizeX', 'maxComputeWorkgroupSizeY', 'maxComputeWorkgroupSizeZ'];
+  return Object.fromEntries(names.map(name => [name, limits[name]]));
+}
+
 async function main() {
   Colors.enabled = false;
   setBaseResourcePath(process.env.DOE_CTS_RESOURCES ?? 'src/resources');
-  const cases = [...await new DefaultTestFileLoader().loadCases(parseQuery(query))];
+  const cases = await loadCases();
   if (listOnly === 'list') {
     record({ list: query, cases: cases.length });
     return;
@@ -39,6 +56,7 @@ async function main() {
   setGPUProvider(() => gpu);
   globalTestConfig.casesBetweenReplacingDevice = 100;
   const logger = new Logger();
+  let limits;
   for (let index = skip; index < mine.length; index++) {
     const name = mine[index].query.toString();
     record({ start: index, name });
@@ -50,6 +68,8 @@ async function main() {
       line.log = result.logs.map(entry => prettyPrintLog(entry))
         .filter(text => !text.includes('INFO: subcase ran')).join('\n').slice(0, LOG_LIMIT);
     }
+    // Some failures belong to the suite only on an adapter with small limits.
+    if (result.status === 'fail') line.limits = limits ??= await adapterLimits(gpu);
     record(line);
     logger.results.delete(name);
   }
