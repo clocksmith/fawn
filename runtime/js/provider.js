@@ -1,10 +1,10 @@
 // Doe JS entry: explicit raw devices, and a GPU object that picks this machine's backend.
-import { createGPU, GPUAdapterInfo } from './provider-adapter.js';
+import { createGPU as createAdapterGPU, GPUAdapterInfo } from './provider-adapter.js';
 import { GPUDevice } from './buffer-device.js';
 import {
   GPUDeviceLostInfo, GPUError, GPUInternalError, GPUOutOfMemoryError, GPUUncapturedErrorEvent, GPUValidationError,
 } from './device-errors.js';
-import { currentHost, hostLibrary, platformBackend, resolveHostLibrary } from './host-library.js';
+import { currentHost, hostModule, platformBackend, resolveHostLibrary } from './host-library.js';
 import { WGSLError, parseWGSL } from './wgsl-parse.js';
 import { validateWGSL } from './wgsl.js';
 
@@ -16,7 +16,7 @@ const PREFERRED_CANVAS_FORMAT = 'bgra8unorm';
 
 /** The host module that opens `backend` on this JavaScript host. */
 async function loadHostModule(backend) {
-  return import(`./${hostLibrary(backend, currentHost()).module}`);
+  return import(`./${hostModule(backend)}`);
 }
 
 /** Open a device on an explicitly selected backend; `options` go to its host module. */
@@ -26,6 +26,12 @@ async function requestRawDevice(options) {
   }
   const host = await loadHostModule(options.backend);
   return host.requestRawDevice({ ...options, abiPath: resolveHostLibrary(options) });
+}
+
+/** Adapter discovery on an explicitly selected backend and adapter type. */
+function createGPU(options) {
+  if (BACKENDS.includes(options?.backend)) hostModule(options.backend);
+  return createAdapterGPU(options);
 }
 
 /**
@@ -45,7 +51,7 @@ function resolveHost(options = {}) {
     throw new TypeError(`Doe JS has no software adapter on ${backend}`);
   }
   const host = currentHost();
-  hostLibrary(backend, host);
+  hostModule(backend, host);
   return Object.freeze({ backend, adapterType, host, libraryPath: resolveHostLibrary({ backend, host, abiPath: options.abiPath }) });
 }
 

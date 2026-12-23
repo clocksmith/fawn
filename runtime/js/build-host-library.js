@@ -48,14 +48,15 @@ const sharedFlags = () => (process.platform === 'darwin' ? ['-dynamiclib'] : ['-
 const addonFlags = () => (process.platform === 'darwin' ? ['-bundle', '-undefined', 'dynamic_lookup'] : ['-shared']);
 
 function buildMetal({ library, output, work }) {
+  const objectiveC = ['-fno-objc-arc', '-fblocks', ...STRICT];
   if (!library.addon) {
-    run(compilerC(), ['-fno-objc-arc', ...STRICT, ...sharedFlags(), ...METAL_FRAMEWORKS, source(library.entry), '-o', output]);
+    run(compilerC(), [...objectiveC, ...sharedFlags(), ...METAL_FRAMEWORKS, source(library.entry), '-o', output]);
     return;
   }
-  const object = join(work, 'metal-abi.o');
-  run(compilerC(), ['-fno-objc-arc', ...STRICT, '-c', source('metal-abi.m'), '-o', object]);
-  run(compilerCxx(), ['-fno-objc-arc', ...STRICT, ...addonFlags(), `-I${nodeHeaders()}`, ...METAL_FRAMEWORKS,
-    source(library.entry), object, '-o', output]);
+  const object = join(work, 'metal-core-abi.o');
+  run(compilerC(), [...objectiveC, '-c', source('metal-core-abi.m'), '-o', object]);
+  run(compilerCxx(), ['-std=c++17', ...STRICT, '-fvisibility=hidden', ...addonFlags(), `-I${nodeHeaders()}`, source(library.entry),
+    object, ...METAL_FRAMEWORKS, '-framework', 'QuartzCore', '-o', output]);
 }
 
 function buildVulkan({ library, output, work }) {

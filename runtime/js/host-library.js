@@ -15,13 +15,15 @@ const SHARED_EXTENSION = Object.freeze({ darwin: 'dylib', linux: 'so', win32: 'd
 
 // `module` is the JavaScript side of the binding, `variable` names an explicit
 // path that replaces the package's own build, `sources` selects every ABI file
-// in the library and `entry` the one compiled last. A binding whose module or
-// entry source is absent does not exist on that host yet.
+// in the library and `entry` the one compiled last. Without its entry source a
+// library cannot be built; without its module a backend cannot run on the host.
 const HOST_LIBRARIES = Object.freeze({
+  // Bun still drives Metal through the older library; the addon is a separate, newer set of files.
   metal: Object.freeze({
-    bun: Object.freeze({ module: 'bun-metal.js', variable: 'DOE_JS_METAL_ABI', sources: /^metal-.*abi\.(m|h)$/, entry: /^metal-abi\.m$/ }),
-    node: Object.freeze({ module: 'node-metal.js', variable: 'DOE_JS_METAL_NODE_ABI', addon: true,
-      sources: /^(node-)?metal-.*abi\.(c|cpp|h|m|mm)$/, entry: /^node-metal-abi\.(cpp|m|mm)$/ }),
+    bun: Object.freeze({ module: 'bun-metal.js', variable: 'DOE_JS_METAL_ABI', entry: /^metal-abi\.m$/,
+      sources: /^metal-(?:compute-|texture-)?abi\.m$/ }),
+    node: Object.freeze({ module: 'node-metal.js', variable: 'DOE_JS_METAL_NODE_ABI', addon: true, entry: /^node-metal-abi\.cpp$/,
+      sources: /^(?!metal-(?:compute-|texture-)?abi\.m$)(?:node-)?metal-.*abi\.(?:cpp|h|m)$/ }),
   }),
   vulkan: Object.freeze({
     bun: Object.freeze({ module: 'bun-vulkan.js', variable: 'DOE_JS_VULKAN_ABI', sources: /^vulkan-.*abi\.(c|h)$/, entry: /^vulkan-abi\.c$/ }),
@@ -55,6 +57,12 @@ function platformBackend(platform = process.platform) {
   return backend;
 }
 
+function unsupportedHost(backend, host, hosts, detail, isSupported) {
+  return hostError('DOE_JS_UNSUPPORTED_HOST',
+    `Doe JS cannot run ${backend} on ${host} yet: ${detail}. ${backend} runs on ${hosts.filter(isSupported).join(', ')}.`);
+}
+
+/** The library of one backend and host, with its source files resolved. */
 function hostLibrary(backend, host) {
   const hosts = HOST_LIBRARIES[backend];
   if (!hosts) {
@@ -62,12 +70,20 @@ function hostLibrary(backend, host) {
       `Unknown Doe JS backend ${JSON.stringify(backend)}; select ${Object.keys(HOST_LIBRARIES).join(', ')}`);
   }
   const names = readdirSync(PACKAGE_DIRECTORY);
-  const entryOf = name => names.includes(hosts[name]?.module) && names.find(file => hosts[name].entry.test(file));
-  if (!entryOf(host)) {
-    throw hostError('DOE_JS_UNSUPPORTED_HOST',
-      `Doe JS has no ${backend} binding for ${host} yet; ${backend} runs on ${Object.keys(hosts).filter(entryOf).join(', ')}`);
-  }
+  const entryOf = name => names.find(file => hosts[name]?.entry.test(file));
+  if (!entryOf(host)) throw unsupportedHost(backend, host, Object.keys(hosts), 'it has no native binding there', entryOf);
   return { ...hosts[host], entry: entryOf(host), sources: names.filter(name => hosts[host].sources.test(name)).sort() };
+}
+
+/** The file name of the module that opens `backend` on `host`; throws while there is none. */
+function hostModule(backend, host = currentHost()) {
+  const { module } = hostLibrary(backend, host);
+  const hosts = HOST_LIBRARIES[backend];
+  const isPresent = name => existsSync(join(PACKAGE_DIRECTORY, hosts[name].module));
+  if (!isPresent(host)) {
+    throw unsupportedHost(backend, host, Object.keys(hosts), `its driver, ${module}, does not exist`, isPresent);
+  }
+  return module;
 }
 
 /** Where the build of the current sources belongs, whether or not it exists. */
@@ -110,6 +126,7 @@ export {
   builtLibraryPath,
   currentHost,
   hostLibrary,
+  hostModule,
   platformBackend,
   resolveHostLibrary,
 };
