@@ -9,6 +9,7 @@ const HLSL_TARGET = Object.freeze({
     'dot4U8Packed', 'dot4I8Packed', 'subgroupInclusiveAdd', 'subgroupInclusiveMul']),
   clampsTexels: false, // Direct3D reads zero outside a texture and drops writes there.
   writesPadding: false,
+  countsRounds: true,
   emulatesDiscard: false, // `discard` keeps the invocation as a helper and drops its writes.
 });
 

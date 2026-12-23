@@ -27,8 +27,6 @@ function integer(value, type) {
 const isSubnormal = value => value !== 0 && Math.abs(value) < SMALLEST_NORMAL;
 const sameValues = list => list.every(item => Object.is(item, list[0]));
 
-const LAST_ROUND = '4294967295u';
-
 class TextOutput {
   constructor(program) {
     this.program = program;
@@ -165,14 +163,11 @@ class TextOutput {
   /** A loop that may never end stops after 2^64 rounds, so that no compiler can call its behavior undefined. */
   roundCounter() {
     const name = `rounds_${this.program.nextId++}`;
-    this.write(`uint2 ${name} = uint2(${LAST_ROUND}, ${LAST_ROUND});`);
+    this.write(this.counterText.declare(name));
     return name;
   }
   countRound(name) {
-    if (!name) return;
-    this.write(`if (all(${name} == uint2(0u, 0u))) { break; }`);
-    this.write(`${name}.y -= uint(${name}.x == 0u);`);
-    this.write(`${name}.x -= 1u;`);
+    if (name) for (const line of this.counterText.next(name)) this.write(line);
   }
   nextRound(continuing, breakIf) {
     this.statements(continuing);

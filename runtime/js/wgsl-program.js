@@ -5,6 +5,7 @@
 //   layout(space, type)  how a buffer is read: 'direct', 'explicit' (no whole structures), 'words', 'bytes'
 //   missing              built-in functions to replace by WGSL code
 //   clampsTexels         texel coordinates must be kept inside the texture
+//   countsRounds         loops need `isBounded`, because the compiler assumes that every loop ends
 //   writesPadding        storing a whole structure or matrix can change the unused bytes inside it
 //   emulatesDiscard      `discard` must not end the invocation, so a flag records it
 import { WGSLError } from './wgsl-error.js';

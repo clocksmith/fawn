@@ -7,6 +7,7 @@ const MSL_TARGET = Object.freeze({
   clampsTexels: true,
   emulatesDiscard: true, // `discard_fragment` lets the invocation go on, with its writes undefined.
   writesPadding: true,
+  countsRounds: true,
 });
 
 export { MSL_TARGET };

@@ -31,6 +31,7 @@ const SPIRV_TARGET = Object.freeze({
   missing: new Set(['countLeadingZeros', 'countTrailingZeros', 'extractBits', 'insertBits', 'smoothstep', 'pack4xI8', 'pack4xU8',
     'pack4xI8Clamp', 'pack4xU8Clamp', 'unpack4xI8', 'unpack4xU8', 'dot4U8Packed', 'dot4I8Packed', 'ldexp']),
   clampsTexels: true,
+  countsRounds: false, // SPIR-V does not let a compiler assume that a loop ends.
   emulatesDiscard: true, // Vulkan 1.1 can only end the invocation, which breaks derivatives.
 });
 
