@@ -38,8 +38,12 @@ function colorWords(target) {
 
 const blendWords = ({ operation, srcFactor, dstFactor }, factors) => [factors[srcFactor], factors[dstFactor], BLEND_OPERATION[operation]];
 
-const attributeWords = (buffers) => buffers.flatMap((buffer, slot) => (buffer?.attributes ?? []).flatMap(({ format, offset, shaderLocation }) =>
-  [shaderLocation, VERTEX_FORMAT[format], slot, offset, buffer.stepMode === 'instance' ? 1 : 0]));
+function attributeWords(buffers) {
+  return buffers.flatMap((buffer, slot) => (buffer?.attributes ?? []).flatMap(({ format, offset, shaderLocation }) => {
+    if (!(format in VERTEX_FORMAT)) throw new DriverError(DRIVER_ERROR.UNSUPPORTED, `D3D12 has no vertex format for ${format}`);
+    return [shaderLocation, VERTEX_FORMAT[format], slot, offset, buffer.stepMode === 'instance' ? 1 : 0];
+  }));
+}
 
 /** D3D12 pairs the stages by register. Outputs the fragment stage skips would shift the ones it reads. */
 function interstageOptions(vertex, fragment) {

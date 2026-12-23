@@ -27,6 +27,7 @@ const DEPTH_FORMAT = Object.freeze({
   'depth24plus-stencil8': FLOAT_STENCIL, 'depth32float-stencil8': FLOAT_STENCIL,
 });
 
+/** Without snorm10-10-10-2, which DXGI lacks. The shader would have to decode it from integers. */
 const VERTEX_FORMAT = Object.freeze({
   uint8: 62, uint8x2: 50, uint8x4: 30, sint8: 64, sint8x2: 52, sint8x4: 32, unorm8: 61, unorm8x2: 49, unorm8x4: 28,
   snorm8: 63, snorm8x2: 51, snorm8x4: 31, uint16: 57, uint16x2: 36, uint16x4: 12, sint16: 59, sint16x2: 38, sint16x4: 14,

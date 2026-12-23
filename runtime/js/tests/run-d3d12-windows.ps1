@@ -84,9 +84,10 @@ $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer
 if (!(Test-Path $vswhere)) { throw 'no Visual Studio installer, so no build tools' }
 $studio = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
 if (!$studio) { throw 'no x64 C++ build tools' }
+$shell = "call `"$studio\Common7\Tools\VsDevCmd.bat`" -arch=x64 -host_arch=x64 >nul 2>&1 || exit /b 1"
 $addon = Join-Path $Work 'doe_js_d3d12.node'
 Invoke-Batch 'build' @(
-  "call `"$studio\Common7\Tools\VsDevCmd.bat`" -arch=x64 -host_arch=x64 >nul 2>&1 || exit /b 1",
+  $shell,
   "cd /d `"$Work`"",
   ("cl /nologo /std:c++17 /O2 /W4 /EHsc /LD /DNAPI_VERSION=8 /I`"$NodeSdk`" `"$Source\node-d3d12-transport-abi.cpp`"" +
     " /link d3d12.lib dxgi.lib dxguid.lib `"$NodeSdk\node.lib`" /OUT:`"$addon`" 2>&1"))
@@ -101,6 +102,8 @@ $env:DOE_JS_D3D12_NODE_ABI = $addon
 $env:DOE_JS_DXC_DLL = $Dxc
 $env:DOE_JS_D3D12_DEBUG = [string][int]$debug
 $results = [ordered]@{}
+Invoke-Batch 'constants' @($shell, "node --test-reporter=spec `"$Source\d3d12-formats.test.js`" 2>&1") # against this SDK's headers
+$results['constants'] = $BatchExit
 Invoke-Batch 'fake-device' @("node --test-reporter=spec `"$Source\d3d12-driver.test.js`" 2>&1")
 $results['fake device'] = $BatchExit
 foreach ($adapter in $Adapters) { # one process each, so a crash on one still leaves the other's results
