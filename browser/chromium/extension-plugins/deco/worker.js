@@ -17,19 +17,19 @@ function connect() {
   });
   return mine;
 }
-// The Movies switch. Starting takes a while and the menu may close, so this waits and then opens her wall.
+// The Movies switch. Starting takes a while and the menu may close, so this waits and then opens the page.
 const helper = (input) => new Promise((done, fail) => {
   const id = ++next;
   const to = connect();
   waiting.set(id, Object.assign(({ value, error }) => (error ? fail(new Error(error)) : done(value)), { port: to }));
-  to.postMessage({ id, op: 'lucia', input });
+  to.postMessage({ id, op: 'movies', input });
 });
 const note = (movies) => {
   chrome.action.setBadgeText({ text: movies.state === 'starting' ? '…' : movies.state === 'bad' ? '!' : '' });
   return chrome.storage.local.set({ movies });
 };
-async function wall() {
-  const url = chrome.runtime.getURL('lucia/index.html');
+async function wall(server) {
+  const url = chrome.runtime.getURL(`movies/index.html?port=${new URL(server).port}`);
   const open = (await chrome.runtime.getContexts({ contextTypes: ['TAB'] })).find(({ documentUrl }) => documentUrl?.startsWith(url));
   if (!open) return chrome.tabs.create({ url });
   await chrome.tabs.update(open.tabId, { active: true });
@@ -38,8 +38,8 @@ async function wall() {
 async function movies(what) {
   try {
     if (what === 'on') await note({ state: 'starting' });
-    const { on } = await helper(what);
-    if (what === 'on') await wall();
+    const { on, url } = await helper(what);
+    if (what === 'on') await wall(url);
     await note({ state: on ? 'on' : 'off' });
   } catch (error) {
     await note({ state: 'bad', why: error.message });

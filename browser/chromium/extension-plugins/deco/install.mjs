@@ -1,7 +1,6 @@
 // Adds Deco to the Fawn extension built on this Mac: same extension, one menu. Run it after each build.
 //   node install.mjs [built extension folder] [folder for Chrome's helper file]
 // A build for other people must not be put through this.
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -22,10 +21,10 @@ const end = popup.lastIndexOf('</html>');
 if (end < 0) throw new Error('I can’t find the end of popup.html');
 
 for (const [file, name] of [['gemini.js', 'deco-gemini.js'], ['worker.js', 'deco-worker.js'], ['popup.js', 'deco-popup.js']]) copyFileSync(join(here, file), join(folder, name));
-// Lucia's wall opens as a page of this extension. Her server on this Mac feeds it.
-const wall = join(process.env.LUCIA_SERVER || join(here, '../../../../../hatch/lucia/server.mjs'), '../public');
-rmSync(join(folder, 'lucia'), { recursive: true, force: true });
-if (existsSync(wall)) cpSync(wall, join(folder, 'lucia'), { recursive: true });
+// The Movies page. A server on this Mac feeds it, and takes sound only from this extension.
+const wall = join(process.env.FAWN_MOVIES || join(here, '../../../../../hatch/fawn/server.mjs'), '../public');
+rmSync(join(folder, 'movies'), { recursive: true, force: true });
+if (existsSync(wall)) cpSync(wall, join(folder, 'movies'), { recursive: true });
 writeFileSync(join(folder, 'popup.html'), `${popup.slice(0, end)}${TAG}\n${popup.slice(end)}`);
 manifest.permissions = [...new Set([...(manifest.permissions ?? []), 'storage', 'nativeMessaging'])];
 manifest.host_permissions = [...new Set([...(manifest.host_permissions ?? []), 'http://127.0.0.1/*'])];
@@ -33,33 +32,10 @@ manifest.background = { service_worker: 'deco-worker.js' };
 manifest.content_scripts = [...(manifest.content_scripts ?? []).filter(({ js }) => !js.includes('deco-gemini.js')), { matches: ['https://gemini.google.com/*'], js: ['deco-gemini.js'], run_at: 'document_idle' }];
 writeFileSync(join(folder, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 
-// Built only when it changes: macOS ties the microphone answer to this exact build.
-const app = join(folder, '../Lucia.app');
-const source = readFileSync(join(here, 'lucia-app.c'), 'utf8');
-const built = join(app, 'Contents/Resources/source.c');
-if (process.platform === 'darwin' && (!existsSync(built) || readFileSync(built, 'utf8') !== source)) {
-  rmSync(app, { recursive: true, force: true });
-  for (const each of ['MacOS', 'Resources']) mkdirSync(join(app, 'Contents', each), { recursive: true });
-  writeFileSync(join(app, 'Contents/Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>one.fawn.lucia</string>
-<key>CFBundleName</key><string>Lucia</string>
-<key>CFBundleExecutable</key><string>Lucia</string>
-<key>CFBundlePackageType</key><string>APPL</string>
-<key>LSUIElement</key><true/>
-<key>NSMicrophoneUsageDescription</key><string>Lucia listens so you can talk to her.</string>
-</dict></plist>
-`);
-  execFileSync('cc', ['-O2', '-o', join(app, 'Contents/MacOS/Lucia'), join(here, 'lucia-app.c')]);
-  copyFileSync(join(here, 'lucia-app.c'), built);
-  execFileSync('codesign', ['--force', '--sign', '-', app], { stdio: 'ignore' });
-}
-
 // Chrome starts helpers with a bare PATH, so the launcher carries this one.
 const launcher = join(folder, '..', 'fawn-deco-helper.sh');
 const quote = (text) => `'${text.replaceAll("'", `'\\''`)}'`;
-writeFileSync(launcher, `#!/bin/sh\nexport PATH=${quote(process.env.PATH)}\nexport LUCIA_APP=${quote(app)}\nexec ${quote(process.execPath)} ${quote(join(here, 'helper.mjs'))}\n`);
+writeFileSync(launcher, `#!/bin/sh\nexport PATH=${quote(process.env.PATH)}\nexport FAWN_ORIGIN=chrome-extension://${id}\nexec ${quote(process.execPath)} ${quote(join(here, 'helper.mjs'))}\n`);
 chmodSync(launcher, 0o755);
 mkdirSync(chrome, { recursive: true });
 writeFileSync(join(chrome, 'one.fawn.deco.json'), `${JSON.stringify({ name: 'one.fawn.deco', description: 'Deco for the Fawn extension', path: launcher, type: 'stdio', allowed_origins: [`chrome-extension://${id}/`] }, null, 2)}\n`);

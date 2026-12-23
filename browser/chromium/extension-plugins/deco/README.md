@@ -17,16 +17,17 @@ it adds a permission, and it is only of use on a Mac with Deco.
 
 ## Movies
 
-The **Movies** switch starts [Lucia](https://github.com/clocksmith/hatch/tree/main/lucia)
-on this Mac, waits until she is listening, and opens her wall as a page of this
-extension, copied from her `public/` folder at install. **Off stops her**, however
-she was started. It needs the `hatch` checkout beside this one. The film picker itself is
-hers; `lucia.mjs` only starts and stops it.
+Turn on **Movies** and a page of this extension opens. Talk, and films appear. That page is the
+microphone and the speaker: Chrome asks the first time, and closing the tab stops the listening.
+**Off** stops everything. The words people say go to Claude, which can use every tool below.
+
+The conversation runs from `hatch/fawn`, which must be beside this checkout. `movies.mjs` only
+starts and stops it, and the installer copies its page in.
 
 ## An agent for a room
 
 `agent.mjs` answers something said out loud, using the same tools, through Claude
-Code on this Mac. It is for Lucia, which does not use it yet. **Nothing asks before
+Code on this Mac. It answers for Movies. **Nothing asks before
 a change:** the owner chose full access, so anyone the microphone hears has it. The
 words, and whatever the tools return, go to Claude.
 
@@ -34,7 +35,7 @@ words, and whatever the tools return, go to Claude.
 node extension-plugins/deco/agent.mjs "who is working on this Mac right now?"
 ```
 
-`LUCIA_AGENT` picks the model (default `sonnet`). How to call it is at the top of the file.
+`FAWN_AGENT` picks the model (default `sonnet`). How to call it is at the top of the file.
 
 ## What happens
 

@@ -1,4 +1,4 @@
-// Fawn's one menu, under the call controls: Gemini's access to Deco, and Lucia's movie picker.
+// Fawn's one menu, under the call controls: Gemini's access to Deco, and the movie picker.
 (() => {
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(`.deco { --at: 0; position: relative; display: grid; grid-template-columns: repeat(2, 76px); width: max-content; height: 48px; margin: 12px 0 0; padding: 4px; box-sizing: border-box; border: 1px solid #ffffff26; border-radius: 24px; }

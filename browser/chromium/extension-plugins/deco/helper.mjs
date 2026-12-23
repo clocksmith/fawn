@@ -6,7 +6,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
-import { lucia } from './lucia.mjs';
+import { movies } from './movies.mjs';
 
 const run = promisify(execFile);
 const DECO = process.env.DECO_ROOT || resolve(import.meta.dirname, '../../../../..');
@@ -94,7 +94,7 @@ export async function openLink(name) {
 
 if (import.meta.main) {
   console.log = console.error; // Only framed answers may reach stdout.
-  let link = null; // Opened for Gemini's first call. Lucia's switch never needs it.
+  let link = null; // Opened for Gemini's first call. The Movies switch never needs it.
   const deco = async (message) => (await (link ??= openLink('web-gemini-unknown-1')))(message);
   let held = Buffer.alloc(0);
   process.stdin.on('data', (part) => {
@@ -103,7 +103,7 @@ if (import.meta.main) {
       const size = held.readUInt32LE(0);
       const message = JSON.parse(held.subarray(4, 4 + size).toString());
       held = held.subarray(4 + size);
-      (message.op === 'lucia' ? lucia(message.input) : deco(message)).then((value) => ({ value: value ?? null }), (error) => ({ error: error.message })).then((answer) => process.stdout.write(frame({ id: message.id, ...answer })));
+      (message.op === 'movies' ? movies(message.input) : deco(message)).then((value) => ({ value: value ?? null }), (error) => ({ error: error.message })).then((answer) => process.stdout.write(frame({ id: message.id, ...answer })));
     }
   });
   process.stdin.on('end', async () => { (await link?.catch(() => null))?.stop(); process.exit(0); });
