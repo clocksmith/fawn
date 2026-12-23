@@ -123,7 +123,28 @@ export interface NativePipelineCacheInfo {
   warmupNs: number;
 }
 
+/** The WebGPU implementation: the native C library or the JavaScript engine. */
+export type WebGPURuntime = 'c' | 'js';
+
+/**
+ * Chooses the runtime for the whole process, before the first device. Without
+ * `runtime`, DOE_WEBGPU_RUNTIME decides, then "c". The other fields belong to
+ * the JavaScript runtime and default to this machine's backend and hardware.
+ */
+export interface CreateOptions {
+  runtime?: WebGPURuntime;
+  backend?: 'metal' | 'vulkan' | 'd3d12';
+  adapterType?: 'hardware' | 'software';
+  abiPath?: string;
+}
+
+/** Options, or the string flags other Node WebGPU packages take. */
+export type CreateArgs = string[] | CreateOptions | null;
+
 export interface ProviderInfo {
+  /** The runtime this process uses, or would start next. */
+  runtime: WebGPURuntime;
+  runtimeSelectionReason: 'explicit-option' | 'environment' | 'default';
   module: string;
   loaded: boolean;
   loadError: string;
@@ -138,6 +159,12 @@ export interface ProviderInfo {
   /** C runtime provenance from its verified package-stage manifest; null otherwise. */
   buildIdentity: ProviderBuildIdentity | null;
   nativeFastPaths: NativeFastPathInfo | null;
+  /** Present when `runtime` is "js". */
+  javascriptEngine?: {
+    source: string;
+    backend: 'metal' | 'vulkan' | 'd3d12' | null;
+    adapterType: 'hardware' | 'software' | null;
+  };
 }
 
 export interface ProviderBuildIdentity {
@@ -245,7 +272,7 @@ export interface DoeRuntime {
 export interface RequestDeviceOptions {
   adapterOptions?: GPURequestAdapterOptions;
   deviceDescriptor?: GPUDeviceDescriptor;
-  createArgs?: string[] | null;
+  createArgs?: CreateArgs;
 }
 
 export interface FullDoeKernelCreateOptions extends DoeKernelCreateOptions<GPUBuffer> {}
@@ -275,8 +302,8 @@ export interface CanvasLike {
 }
 
 export const globals: Record<string, unknown>;
-export function create(createArgs?: string[] | null): GPU;
-export function createNativeDirect(createArgs?: string[] | null): GPU;
+export function create(createArgs?: CreateArgs): GPU;
+export function createNativeDirect(createArgs?: CreateArgs): GPU;
 export function createCanvasContext(canvas: CanvasLike): GPUCanvasContext;
 export function createBrowserSurfaceClasses(
   options: import("./browser.js").BrowserSurfaceFactoryOptions
@@ -284,11 +311,11 @@ export function createBrowserSurfaceClasses(
 export function createNativeBrowserCanvasBackend(options?: {
   contextFactory?: (canvas: unknown, context: unknown) => unknown;
 }): import("./browser.js").NativeBrowserCanvasBackend;
-export function createInstance(createArgs?: string[] | null): GPU;
-export function setupGlobals(target?: object, createArgs?: string[] | null): GPU;
+export function createInstance(createArgs?: CreateArgs): GPU;
+export function setupGlobals(target?: object, createArgs?: CreateArgs): GPU;
 export function requestAdapter(
   adapterOptions?: GPURequestAdapterOptions,
-  createArgs?: string[] | null
+  createArgs?: CreateArgs
 ): Promise<GPUAdapter | null>;
 export function requestDevice(options?: RequestDeviceOptions): Promise<GPUDevice>;
 /** Explicit raw-device alias for the compatibility `requestDevice` export. */

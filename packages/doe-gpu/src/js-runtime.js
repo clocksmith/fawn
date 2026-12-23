@@ -1,0 +1,91 @@
+// doe-gpu — the JavaScript engine behind the package's provider functions.
+//
+// create() is synchronous, so the engine is loaded with createRequire, which
+// shares the module instances an ordinary import of the engine would get.
+import { createRequire } from 'node:module';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { PACKAGE_ROOT, WORKSPACE_ROOT, isInstalledPackageRoot } from './vendor/webgpu/platform-package.js';
+import { globals } from './vendor/webgpu/webgpu-constants.js';
+import { setupGlobalsOnTarget, buildProviderInfo } from './vendor/webgpu/shared/public-surface.js';
+import { createOptions, runtimeError } from './webgpu-runtime.js';
+
+const ENGINE_PACKAGE = '@clocksmith/doe-gpu-js-core';
+const WORKSPACE_ENGINE = resolve(WORKSPACE_ROOT, 'runtime/js/provider.js');
+const LIBRARY_FLAVOR = 'doe-js';
+const require = createRequire(import.meta.url);
+
+let engine = null;
+let engineSource = '';
+// The host of the first GPU created here; providerInfo() reports it.
+let running = null;
+
+// A source checkout runs its own engine; an installed package runs the
+// installed companion. Neither stands in for the other.
+function loadEngine() {
+  if (engine) return engine;
+  const source = !isInstalledPackageRoot(PACKAGE_ROOT) && existsSync(WORKSPACE_ENGINE) ? WORKSPACE_ENGINE : ENGINE_PACKAGE;
+  try {
+    engine = require(source);
+  } catch (cause) {
+    const missing = cause?.code === 'MODULE_NOT_FOUND' && source === ENGINE_PACKAGE;
+    const outdated = cause?.code === 'ERR_REQUIRE_ESM';
+    const reason = missing ? `it is not installed; run \`npm install ${ENGINE_PACKAGE}\``
+      : outdated ? 'this Node.js cannot load ES modules synchronously; use 20.19, 22.12 or newer' : cause.message;
+    throw Object.assign(runtimeError('DOE_RUNTIME_UNAVAILABLE', `the JavaScript runtime cannot start: ${reason}.`), { cause });
+  }
+  engineSource = source;
+  return engine;
+}
+
+function startEngine(use) {
+  const loaded = loadEngine();
+  try {
+    return use(loaded);
+  } catch (cause) {
+    throw Object.assign(runtimeError('DOE_RUNTIME_UNAVAILABLE', `the JavaScript runtime cannot start: ${cause.message}`), { cause });
+  }
+}
+
+function create(createArgs = null) {
+  return startEngine(({ createHostGPU, resolveHost }) => {
+    const host = resolveHost(createOptions(createArgs));
+    const gpu = createHostGPU({ ...host, abiPath: host.libraryPath });
+    running ??= host;
+    return gpu;
+  });
+}
+
+function setupGlobals(target, gpu) {
+  return setupGlobalsOnTarget(target, gpu, { ...globals, ...loadEngine().interfaces });
+}
+
+function providerInfo() {
+  let host = running;
+  let loadError = '';
+  try {
+    host ??= startEngine(({ resolveHost }) => resolveHost());
+  } catch (error) {
+    loadError = error.message;
+  }
+  return {
+    ...buildProviderInfo({
+      loaded: host !== null,
+      loadError,
+      doeNative: false,
+      libraryFlavor: LIBRARY_FLAVOR,
+      doeLibraryPath: host?.libraryPath ?? '',
+      buildMetadataSource: 'none',
+      buildMetadataPath: '',
+      leanVerifiedBuild: null,
+      proofArtifactSha256: null,
+    }),
+    javascriptEngine: { source: engineSource, backend: host?.backend ?? null, adapterType: host?.adapterType ?? null },
+  };
+}
+
+function preflightShaderSource(code) {
+  return loadEngine().preflightShaderSource(code);
+}
+
+export { create, preflightShaderSource, providerInfo, setupGlobals };
