@@ -26,10 +26,11 @@ const HOST_LIBRARIES = Object.freeze({
     node: Object.freeze({ module: 'node-metal.js', contract: true, variable: 'DOE_JS_METAL_NODE_ABI', addon: true, entry: /^node-metal-abi\.cpp$/,
       sources: /^(?!metal-(?:compute-|texture-)?abi\.m$)(?:node-)?metal-.*abi\.(?:cpp|h|m)$/ }),
   }),
+  // One Vulkan addon serves every host.
   vulkan: Object.freeze({
-    bun: Object.freeze({ module: 'bun-vulkan.js', variable: 'DOE_JS_VULKAN_ABI', sources: /^vulkan-.*abi\.(c|h)$/, entry: /^vulkan-abi\.c$/ }),
-    deno: Object.freeze({ module: 'deno-vulkan.js', sharedWith: 'bun' }),
-    node: Object.freeze({ module: 'node-vulkan.js', variable: 'DOE_JS_VULKAN_NODE_ABI', addon: true,
+    bun: Object.freeze({ module: 'node-vulkan.js', contract: true, sharedWith: 'node' }),
+    deno: Object.freeze({ module: 'node-vulkan.js', contract: true, sharedWith: 'node' }),
+    node: Object.freeze({ module: 'node-vulkan.js', contract: true, variable: 'DOE_JS_VULKAN_NODE_ABI', addon: true,
       sources: /^(node-)?vulkan-.*abi\.(c|cpp|h)$/, entry: /^node-vulkan-abi\.cpp$/ }),
   }),
   d3d12: Object.freeze({
