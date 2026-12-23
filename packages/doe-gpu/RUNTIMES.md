@@ -110,9 +110,12 @@ For the JavaScript runtime:
 
 ## Compare them yourself
 
-In a source checkout, with both runtimes built:
+The same tests and measurements run on both from a source checkout, once the JavaScript library above and the C runtime are built.
+[Build the C library](https://github.com/clocksmith/fawn/blob/main/runtime/c/README.md), then in `packages/doe-gpu`:
 
 ```sh
+npm run build:addon
+export DOE_WEBGPU_LIB=/path/to/stage/lib/libwebgpu_doe_c.so      # .dylib on macOS
 npm run test:runtimes      # the integration tests on both, side by side
 npm run bench:runtimes     # the same measurements on both
 ```
