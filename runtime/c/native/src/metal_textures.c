@@ -5,6 +5,13 @@
 /* Metal's maxAnisotropy range is 1..16; WebGPU clamps a larger request. */
 enum { METAL_MAX_ANISOTROPY = 16 };
 
+/* A volume clears no slice lazily: it takes the staged zero upload even when
+ * it is an attachment, because one bit tracks all the slices of a mip. */
+static bool clears_lazily(const doe_mtl_texture_desc *desc)
+{
+    return (desc->usage & DOE_MTL_TEXTURE_RENDER_TARGET) != 0 && desc->type != DOE_MTL_TEXTURE_3D;
+}
+
 native_failure native_metal_initialize_texture(native_device *device, native_texture *texture,
     const doe_mtl_texture_desc *desc, bool wait)
 {
@@ -14,7 +21,7 @@ native_failure native_metal_initialize_texture(native_device *device, native_tex
     doe_mtl_texture_view *view = NULL;
     doe_mtl_buffer *zero = NULL;
     if (failure.status != NATIVE_OK) return failure;
-    if (desc->usage & DOE_MTL_TEXTURE_RENDER_TARGET) {
+    if (clears_lazily(desc)) {
         doe_mtl_texture_view_desc span = {.type=desc->type,.format=desc->format,
             .mip_count=desc->mip_levels,.layer_count=desc->depth_or_layers,
             .red=DOE_MTL_SWIZZLE_RED,.green=DOE_MTL_SWIZZLE_GREEN,
@@ -123,6 +130,8 @@ static WGPUTexture create_texture(native_device *device, const WGPUTextureDescri
         native.usage |= DOE_MTL_TEXTURE_RENDER_TARGET;
     else if (snapshot) return NULL; /* Capture cannot queue an eager zero upload. */
     else native.usage |= DOE_MTL_TEXTURE_COPY_DST;
+    if (native.type == DOE_MTL_TEXTURE_3D && (desc.usage & WGPUTextureUsage_RenderAttachment))
+        native.usage |= DOE_MTL_TEXTURE_RENDER_TARGET;
     native_texture *payload = calloc(1, sizeof(*payload));
     if (!payload) {
         if (!snapshot) native_error(device, WGPUErrorType_OutOfMemory, "Metal texture payload allocation failed");
@@ -140,14 +149,14 @@ static WGPUTexture create_texture(native_device *device, const WGPUTextureDescri
         failure = native_failure_metal(status, &detail);
     }
     /* Zero initialization stays a real GPU clear before any access, but nothing
-     * waits for it. An attachment-capable texture starts with every subresource
+     * waits for it. An attachment-capable 2D texture starts with every subresource
      * uninitialized; every recording path (render attachments, bindings,
      * transfers, copies) first clears its missing aspects in the same command
-     * buffer (doe_mtl_commands_initialize_attachment). Other formats queue their
+     * buffer (doe_mtl_commands_initialize_attachment). Other textures queue their
      * staged zero upload without waiting: that command owns the texture, so the
      * first use settles exactly that owner before recording (BUSY conflict), and
      * a failed upload poisons the texture. */
-    if (failure.status == NATIVE_OK && !(native.usage & DOE_MTL_TEXTURE_RENDER_TARGET))
+    if (failure.status == NATIVE_OK && !clears_lazily(&native))
         failure = native_metal_initialize_texture(device, payload, &native, false);
     doe_resource_status adopted = DOE_RESOURCE_INVALID_ARGUMENT;
     if (failure.status == NATIVE_OK)

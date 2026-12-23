@@ -43,7 +43,7 @@ typedef struct doe_mtl_objc_graphics {
     void *layouts, *attributes, *set_stride, *set_step, *set_rate, *set_attribute_format, *set_offset, *set_buffer_index;
     void *set_depth_compare, *set_depth_write, *set_front_stencil, *set_back_stencil;
     void *set_stencil_compare, *set_stencil_fail, *set_depth_fail, *set_stencil_pass, *set_read_mask, *set_stencil_write_mask;
-    void *depth_attachment, *stencil_attachment, *set_texture, *set_load, *set_store, *set_level, *set_slice;
+    void *depth_attachment, *stencil_attachment, *set_texture, *set_load, *set_store, *set_level, *set_slice, *set_depth_plane;
     void *set_clear_color, *set_clear_depth, *set_clear_stencil;
     void *set_resolve, *set_resolve_level, *set_resolve_slice, *set_depth_resolve, *set_stencil_resolve;
     void *set_pipeline, *set_depth_state;

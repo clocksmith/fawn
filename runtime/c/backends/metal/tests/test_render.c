@@ -283,7 +283,9 @@ static void aliases_devices_and_leases(void) {
 }
 static doe_mtl_texture_view *span_new(doe_mtl_texture *texture, uint32_t mip, uint32_t mips, uint32_t layer, uint32_t layers) {
     const doe_mtl_texture_desc *desc = doe_mtl_texture_description(texture);
-    doe_mtl_texture_view_desc vd = {layers > 1 ? DOE_MTL_TEXTURE_2D_ARRAY : DOE_MTL_TEXTURE_2D, desc->format, mip, mips, layer, layers,
+    const doe_mtl_texture_type type = desc->type == DOE_MTL_TEXTURE_3D ? desc->type :
+        layers > 1 ? DOE_MTL_TEXTURE_2D_ARRAY : DOE_MTL_TEXTURE_2D;
+    doe_mtl_texture_view_desc vd = {type, desc->format, mip, mips, layer, layers,
         DOE_MTL_SWIZZLE_RED, DOE_MTL_SWIZZLE_GREEN, DOE_MTL_SWIZZLE_BLUE, DOE_MTL_SWIZZLE_ALPHA};
     doe_mtl_texture_view *view = NULL;
     assert(doe_mtl_texture_view_create(texture, &vd, &view, NULL) == DOE_MTL_OK);
@@ -446,13 +448,66 @@ static void viewport_device_bounds(void) {
     doe_mtl_texture_view_release(view); doe_mtl_render_pipeline_release(pipeline);
     doe_mtl_context_release(context); mock_assert_closed(&mock);
 }
+/* A 3D color view renders one slice. Its mip has one initialization bit, so
+ * only a defined mip is attachable and a discard zeroes just its own slice. */
+static void volume_slices(void) {
+    mock_native mock;
+    doe_mtl_context *context = context_new(&mock);
+    doe_mtl_texture_desc desc = {DOE_MTL_TEXTURE_3D, DOE_MTL_RGBA8_UNORM, 16, 8, 4, 2,
+        DOE_MTL_TEXTURE_RENDER_TARGET | DOE_MTL_TEXTURE_SAMPLED | DOE_MTL_TEXTURE_COPY_DST, false, 1};
+    doe_mtl_texture *texture = NULL;
+    assert(doe_mtl_texture_create(context, &desc, &texture, NULL) == DOE_MTL_OK);
+    doe_mtl_texture_view *mips[2] = {span_new(texture, 0, 1, 0, 1), span_new(texture, 1, 1, 0, 1)};
+    const struct { uint32_t mip, first, second; doe_mtl_load_action load; bool initialized; doe_mtl_status expected; } cases[] = {
+        {0, 1, 3, DOE_MTL_CLEAR, true, DOE_MTL_OK}, {0, 0, 2, DOE_MTL_LOAD, true, DOE_MTL_OK},
+        {1, 0, 1, DOE_MTL_CLEAR, true, DOE_MTL_OK}, {0, 2, 2, DOE_MTL_CLEAR, true, DOE_MTL_INVALID_ARGUMENT},
+        {0, 0, 4, DOE_MTL_CLEAR, true, DOE_MTL_RANGE}, {1, 0, 2, DOE_MTL_CLEAR, true, DOE_MTL_RANGE},
+        {0, 0, 1, DOE_MTL_LOAD_DISCARD, true, DOE_MTL_UNSUPPORTED},
+        {0, 0, 1, DOE_MTL_CLEAR, false, DOE_MTL_UNINITIALIZED}};
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        doe_mtl_render_pass_desc pass = pass_new(mips[cases[i].mip]);
+        texture->initialized[0] = texture->initialized[1] = cases[i].initialized ? DOE_MTL_ASPECT_COLOR : 0;
+        pass.color_count = 2;
+        pass.colors[1] = pass.colors[0];
+        pass.colors[0].load = pass.colors[1].load = cases[i].load;
+        pass.colors[0].depth_slice = cases[i].first; pass.colors[1].depth_slice = cases[i].second;
+        doe_mtl_commands *commands = commands_new(context);
+        const unsigned renders = mock.renders;
+        assert(doe_mtl_commands_render(commands, &pass, NULL, 0, NULL) == cases[i].expected);
+        assert(mock.renders == renders + (cases[i].expected == DOE_MTL_OK));
+        if (cases[i].expected == DOE_MTL_OK) assert(mock.render_pass.colors[0].depth_plane == cases[i].first &&
+            mock.render_pass.colors[1].depth_plane == cases[i].second);
+        assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
+    }
+    texture->initialized[0] = DOE_MTL_ASPECT_COLOR;
+    doe_mtl_render_pass_desc pass = pass_new(mips[0]);
+    pass.color_count = 2;
+    pass.colors[1] = pass.colors[0];
+    pass.colors[1].depth_slice = 3; pass.colors[1].store = DOE_MTL_STORE_DISCARD;
+    doe_mtl_commands *commands = commands_new(context);
+    const unsigned renders = mock.renders;
+    assert(doe_mtl_commands_render(commands, &pass, NULL, 0, NULL) == DOE_MTL_OK && mock.renders == renders + 2);
+    const doe_mtl_native_render_attachment *zeroed = &mock.render_pass.colors[1];
+    assert(mock.render_pass.colors[0].texture == NULL && zeroed->texture != NULL && zeroed->depth_plane == 3);
+    assert(zeroed->load == DOE_MTL_CLEAR && zeroed->store == DOE_MTL_STORE && zeroed->color.red == 0 && zeroed->color.alpha == 0);
+    assert(doe_mtl_texture_aspect_initialized(commands, mips[0], DOE_MTL_ASPECT_COLOR));
+    assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
+    /* A layered view has no slice to select. */
+    doe_mtl_texture_view *flat = view_new(context, DOE_MTL_RGBA8_UNORM);
+    pass = pass_new(flat); pass.colors[0].depth_slice = 1;
+    commands = commands_new(context);
+    assert(doe_mtl_commands_render(commands, &pass, NULL, 0, NULL) == DOE_MTL_RANGE);
+    assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
+    doe_mtl_texture_view_release(flat); doe_mtl_texture_view_release(mips[0]); doe_mtl_texture_view_release(mips[1]);
+    doe_mtl_texture_release(texture); doe_mtl_context_release(context); mock_assert_closed(&mock);
+}
 int main(void) {
     viewport_device_bounds();
     dual_source();
     coverage_and_empty_raster();
     constructors(); clear_load_store(); mixed_draw_lifetime(); depth_stencil();
     preflight_atomicity(); fetch_bounds_and_faults();
-    aliases_devices_and_leases(); same_texture_sampling(); index_and_attachment_ranges();
-    puts("Metal render ownership controls: 10 groups passed; no shader/raster/GPU execution");
+    aliases_devices_and_leases(); same_texture_sampling(); volume_slices(); index_and_attachment_ranges();
+    puts("Metal render ownership controls: 11 groups passed; no shader/raster/GPU execution");
     return 0;
 }

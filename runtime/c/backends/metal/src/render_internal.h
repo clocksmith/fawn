@@ -27,6 +27,9 @@ doe_mtl_status doe_mtl_render_pass_preflight(doe_mtl_commands *commands,
     const doe_mtl_render_pass_desc *pass, doe_mtl_native_render_pass *native);
 doe_mtl_status doe_mtl_render_pass_retain(doe_mtl_commands *commands,
     const doe_mtl_render_pass_desc *pass);
+/* Builds the pass that zeroes the 3D slices `pass` discards; false when none. */
+bool doe_mtl_render_discarded_slices(const doe_mtl_render_pass_desc *pass,
+    const doe_mtl_native_render_pass *rendered, doe_mtl_native_render_pass *zero);
 void doe_mtl_render_pass_publish(doe_mtl_commands *commands, const doe_mtl_render_pass_desc *pass);
 /* admitted: an earlier draw of this pass that passed preflight, or NULL. */
 doe_mtl_status doe_mtl_render_draw_preflight(doe_mtl_commands *commands,

@@ -30,6 +30,7 @@ static bool attachment(doe_mtl_objc *r, void *descriptor,
     /* The retained view already rebases its single mip/layer to zero. */
     r->set_size_call(descriptor, g->set_level, 0);
     r->set_size_call(descriptor, g->set_slice, 0);
+    if (attachment->depth_plane != 0) r->set_size_call(descriptor, g->set_depth_plane, attachment->depth_plane);
     r->set_size_call(descriptor, g->set_load, (size_t)attachment->load);
     r->set_size_call(descriptor, g->set_store, (size_t)attachment->store);
     if (attachment->resolve != NULL) {

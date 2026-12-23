@@ -69,6 +69,7 @@ bool doe_mtl_objc_load_render(doe_mtl_objc *r, doe_objc_message message) {
     g->set_store = r->selector("setStoreAction:");
     g->set_level = r->selector("setLevel:");
     g->set_slice = r->selector("setSlice:");
+    g->set_depth_plane = r->selector("setDepthPlane:");
     g->set_resolve = r->selector("setResolveTexture:");
     g->set_resolve_level = r->selector("setResolveLevel:");
     g->set_resolve_slice = r->selector("setResolveSlice:");
@@ -116,7 +117,7 @@ bool doe_mtl_objc_load_render(doe_mtl_objc *r, doe_objc_message message) {
         g->set_depth_fail != NULL && g->set_stencil_pass != NULL && g->set_read_mask != NULL &&
         g->set_stencil_write_mask != NULL && g->depth_attachment != NULL && g->stencil_attachment != NULL &&
         g->set_texture != NULL && g->set_load != NULL && g->set_store != NULL && g->set_level != NULL &&
-        g->set_slice != NULL && g->set_clear_color != NULL && g->set_clear_depth != NULL &&
+        g->set_slice != NULL && g->set_depth_plane != NULL && g->set_clear_color != NULL && g->set_clear_depth != NULL &&
         g->set_clear_stencil != NULL && g->set_pipeline != NULL && g->set_depth_state != NULL &&
         g->set_vertex_buffer != NULL && g->set_fragment_buffer != NULL && g->set_vertex_bytes != NULL &&
         g->set_fragment_bytes != NULL && g->set_vertex_texture != NULL && g->set_fragment_texture != NULL &&

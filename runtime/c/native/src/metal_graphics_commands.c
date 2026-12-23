@@ -122,7 +122,8 @@ static bool same_targets(const doe_resource_render_targets *a, const doe_resourc
     if (a->color_count != b->color_count || a->depth_stencil != b->depth_stencil ||
         a->occlusion_queries != b->occlusion_queries) return false;
     for (uint32_t i = 0; i < a->color_count; ++i)
-        if (a->colors[i].view != b->colors[i].view || a->colors[i].resolve_target != b->colors[i].resolve_target) return false;
+        if (a->colors[i].view != b->colors[i].view || a->colors[i].resolve_target != b->colors[i].resolve_target ||
+            a->colors[i].depth_slice != b->colors[i].depth_slice) return false;
     return true;
 }
 
@@ -245,7 +246,7 @@ native_failure native_metal_render_timed(doe_mtl_commands *commands,
             .load=source->load == WGPULoadOp_Clear ? DOE_MTL_CLEAR : DOE_MTL_LOAD,
             .store=resolve ? (source->store == WGPUStoreOp_Store ? DOE_MTL_STORE_RESOLVE : DOE_MTL_RESOLVE) :
                 source->store == WGPUStoreOp_Store ? DOE_MTL_STORE : DOE_MTL_STORE_DISCARD,
-            .resolve_view=resolve ? resolve->metal : NULL};
+            .resolve_view=resolve ? resolve->metal : NULL,.depth_slice=source->depth_slice};
         if (source->load == WGPULoadOp_Clear && !clear_color(source, &target->clear_color))
             failure = native_failure_status(NATIVE_INVALID_ARGUMENT);
         /* A Clear load overwrites the whole single-subresource attachment, so

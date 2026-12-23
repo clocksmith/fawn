@@ -44,9 +44,6 @@ doe_mtl_status doe_mtl_commands_initialize_attachment(doe_mtl_commands *commands
     status = doe_mtl_texture_preflight(commands, view->texture, DOE_MTL_TEXTURE_RENDER_TARGET);
     if (status == DOE_MTL_OK) status = doe_mtl_texture_format_info(view->desc.format, &format);
     if (status != DOE_MTL_OK) return doe_mtl_poison(commands, status, "initialize attachment texture", error);
-    if (view->texture->desc.type == DOE_MTL_TEXTURE_3D || view->texture->desc.type == DOE_MTL_TEXTURE_1D ||
-        view->texture->desc.type == DOE_MTL_TEXTURE_1D_ARRAY || format.compressed)
-        return doe_mtl_poison(commands, DOE_MTL_UNSUPPORTED, "initialize attachment shape/aspects", error);
     const bool stencil_view = view->desc.format == DOE_MTL_X24_STENCIL8 || view->desc.format == DOE_MTL_X32_STENCIL8;
     const bool swizzled = view->desc.red != DOE_MTL_SWIZZLE_RED || view->desc.green != DOE_MTL_SWIZZLE_GREEN ||
         view->desc.blue != DOE_MTL_SWIZZLE_BLUE || view->desc.alpha != DOE_MTL_SWIZZLE_ALPHA;
@@ -58,6 +55,9 @@ doe_mtl_status doe_mtl_commands_initialize_attachment(doe_mtl_commands *commands
     aspects = doe_mtl_format_aspects(stencil_view ? view->texture->desc.format : view->desc.format);
     if (doe_mtl_texture_aspect_initialized(commands, view, aspects))
         return doe_mtl_fail(DOE_MTL_OK, "initialized attachment", error);
+    if (view->texture->desc.type == DOE_MTL_TEXTURE_3D || view->texture->desc.type == DOE_MTL_TEXTURE_1D ||
+        view->texture->desc.type == DOE_MTL_TEXTURE_1D_ARRAY || format.compressed)
+        return doe_mtl_poison(commands, DOE_MTL_UNSUPPORTED, "initialize attachment shape/aspects", error);
     if (view->desc.mip_count > SIZE_MAX / view->desc.layer_count)
         return doe_mtl_poison(commands, DOE_MTL_OUT_OF_MEMORY, "attachment clear count", error);
     count = (size_t)view->desc.mip_count * view->desc.layer_count;

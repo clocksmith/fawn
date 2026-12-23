@@ -97,7 +97,7 @@ typedef enum doe_mtl_store_action {
 } doe_mtl_store_action;
 typedef struct doe_mtl_clear_color { double red, green, blue, alpha; } doe_mtl_clear_color;
 typedef struct doe_mtl_render_attachment {
-    doe_mtl_texture_view *view; /* Exactly one mip and one 2D/array/cube layer. */
+    doe_mtl_texture_view *view; /* Exactly one mip and one 2D/array/cube layer, or one 3D mip. */
     doe_mtl_load_action load;
     doe_mtl_store_action store;
     doe_mtl_clear_color clear_color;
@@ -106,6 +106,7 @@ typedef struct doe_mtl_render_attachment {
     doe_mtl_texture_view *resolve_view; /* Required only for resolve store actions. */
     uint32_t resolve_filter; /* Depth sample0/min/max=0/1/2; stencil sample0/depth=0/1. */
     bool read_only; /* Depth/stencil only: no draw writes this aspect, so shaders may sample it. */
+    uint32_t depth_slice; /* The slice a 3D color view renders; zero for every other view. */
 } doe_mtl_render_attachment;
 typedef struct doe_mtl_render_pass_desc {
     doe_mtl_render_attachment colors[DOE_MTL_COLOR_ATTACHMENTS];
