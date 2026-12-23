@@ -41,14 +41,14 @@ the console says so. `setupGlobals(globalThis, { globals: 'replace' })` takes Do
 
 ## Set up the JavaScript runtime
 
-It is not on npm yet, so it comes from a source checkout. Without a project of your own, build it there and run any script of the
-checkout:
+It is not on npm yet, so it comes from a source checkout. To try it without a project of your own, build it there and run an
+example:
 
 ```sh
 git clone https://github.com/clocksmith/fawn
 cd fawn
 node runtime/js/build-host-library.js
-DOE_WEBGPU_RUNTIME=js node packages/doe-gpu/examples/first-kernel.js
+DOE_WEBGPU_RUNTIME=js node packages/doe-gpu/examples/node-first-kernel.mjs
 ```
 
 For your own project, install both packages from the checkout, then build. `--install-links` copies them, so the project does not
