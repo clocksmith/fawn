@@ -4,7 +4,7 @@
 Sister to ``attention_head256_f16kv_sim_runner.py`` but dispatches
 through the TSIR-CSL emit body instead of the hand-authored
 bootstrap-shape kernel. Source CSL comes from
-``doe-emit-tsir-attention-canary``, which only the retired Zig runtime
+``doe-emit-tsir-attention-canary``, which only the Zig runtime
 builds (docs/csl-quarantine.md); compile output lands at
 ``bench/out/csl-real-canary-compile-tsir/attention_head256_f16kv/...``.
 

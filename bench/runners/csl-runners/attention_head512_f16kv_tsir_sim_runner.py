@@ -8,7 +8,7 @@ head_dim=256, kv_len=15). This runner closes the head_dim=512 canary
 lane through the TSIR-CSL emit body.
 
 Source CSL comes from ``doe-emit-tsir-attention-canary --head-dim 512
---out-dir <dir>``, which only the retired Zig runtime builds
+--out-dir <dir>``, which only the Zig runtime builds
 (docs/csl-quarantine.md).
 
 Single-PE memory budget: at head_dim=512, the f32 K and V buffers are

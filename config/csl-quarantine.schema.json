@@ -7,21 +7,54 @@
     "schemaVersion",
     "status",
     "scope",
-    "sourcePrefixes",
-    "cOptInTestTarget",
-    "retiredZigTools",
     "sourceBaseline",
-    "preservedSourceBlobs",
-    "historyPolicy"
+    "optInBuildOption",
+    "aggregateBuildStep",
+    "testStep",
+    "testSuite",
+    "historyPolicy",
+    "sourcePrefixes",
+    "sourceFiles",
+    "buildSteps",
+    "preservedSourceBlobs"
   ],
   "properties": {
     "schemaVersion": {
-      "const": 2
+      "const": 1
     },
     "status": {
       "const": "quarantined-optional"
     },
     "scope": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sourceBaseline": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "optInBuildOption": {
+      "type": "string",
+      "minLength": 1
+    },
+    "aggregateBuildStep": {
+      "type": "string",
+      "minLength": 1
+    },
+    "testStep": {
+      "type": "string",
+      "minLength": 1
+    },
+    "testSuite": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cOptInTestTarget": {
+      "description": "Explicit opt-in command for the parked C CSL tests; the default C compiler test target must not run them.",
+      "type": "string",
+      "minLength": 1
+    },
+    "historyPolicy": {
       "type": "string",
       "minLength": 1
     },
@@ -33,49 +66,21 @@
       },
       "uniqueItems": true
     },
-    "cOptInTestTarget": {
-      "description": "Explicit opt-in command for the parked C CSL tests; the default C compiler test target must not run them.",
-      "type": "string",
-      "minLength": 1
+    "sourceFiles": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
     },
-    "retiredZigTools": {
-      "description": "Tools that only the retired Zig runtime builds. Runners find them through directoryVariable and fail without them.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "names",
-        "lastSourceTree",
-        "buildCommand",
-        "directoryVariable"
-      ],
-      "properties": {
-        "names": {
-          "type": "array",
-          "items": {
-            "type": "string",
-            "minLength": 1
-          },
-          "minItems": 1,
-          "uniqueItems": true
-        },
-        "lastSourceTree": {
-          "description": "Git tree ID of runtime/zig when it was retired.",
-          "type": "string",
-          "pattern": "^[0-9a-f]{40}$"
-        },
-        "buildCommand": {
-          "type": "string",
-          "minLength": 1
-        },
-        "directoryVariable": {
-          "type": "string",
-          "minLength": 1
-        }
-      }
-    },
-    "sourceBaseline": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{40}$"
+    "buildSteps": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
     },
     "preservedSourceBlobs": {
       "type": "array",
@@ -97,10 +102,6 @@
           }
         }
       }
-    },
-    "historyPolicy": {
-      "type": "string",
-      "minLength": 1
     }
   }
 }

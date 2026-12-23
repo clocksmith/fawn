@@ -1,7 +1,7 @@
 # Doe ↔ Cerebras
 
 **Optional quarantine:** CSL code is preserved outside default builds. See
-[what runs today and what needs a retired tool](csl-quarantine.md).
+[what runs today and what needs a Zig tool](csl-quarantine.md).
 
 
 Index for the Doppler → Doe → Cerebras lane: current status, source locations,

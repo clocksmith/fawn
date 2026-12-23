@@ -1,8 +1,8 @@
-"""Find the CSL tools that only the retired Zig runtime can build.
+"""Find the CSL tools, which exist only in Zig.
 
-Nothing in this repository builds them any more. docs/csl-quarantine.md says how
-to build them from history; DOE_CSL_TOOLS_DIR then names the directory that holds
-them. Callers fail when a tool is absent, they never substitute another one.
+docs/csl-quarantine.md says how to build them; DOE_CSL_TOOLS_DIR then names the
+directory that holds them. Callers fail when a tool is absent, they never
+substitute another one.
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def require_csl_tool(name: str, explicit: str | Path | None = None) -> Path:
     path = REPO_ROOT / explicit if explicit else find_csl_tool(name)
     if path is None or not path.is_file():
         raise FileNotFoundError(
-            f"{name} not found{f' at {path}' if path else ''}. Only the retired Zig runtime "
-            f"builds it; set {TOOLS_DIR_ENV} as docs/csl-quarantine.md describes."
+            f"{name} not found{f' at {path}' if path else ''}. It exists only in "
+            f"Zig; build it and set {TOOLS_DIR_ENV} as docs/csl-quarantine.md describes."
         )
     return path
