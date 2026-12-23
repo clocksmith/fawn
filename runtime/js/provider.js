@@ -10,7 +10,7 @@ export async function requestRawDevice(options) {
     if (typeof Bun === 'undefined') return (await import('./node-d3d12.js')).requestRawDevice(options);
     return (await import('./bun-d3d12.js')).requestRawDevice(options);
   }
-  if (typeof Bun === 'undefined') throw new Error('Metal currently requires Bun');
+  if (typeof Bun === 'undefined') return (await import('./node-metal.js')).requestRawDevice(options);
   return (await import('./bun-metal.js')).requestRawDevice(options);
 }
 
