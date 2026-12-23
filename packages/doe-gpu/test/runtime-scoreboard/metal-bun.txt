@@ -1,7 +1,7 @@
-c: Apple M3; libwebgpu_doe_c.dylib, sha256 2189052b5511, source commit 20b0c9bb47bbf8978d156b70f12acb1025f060e7
-js: Apple M3; doe-js-metal-node-b27f122edb3c32a4.node, sha256 e0c250721da8, source commit 404473689fe760304a4803a796994044c238b664
+c: Apple M3; libwebgpu_doe_c.dylib, sha256 2189052b5511, source commit 25c0c4ed4288a1f06729234f4c55e6498eecf23d
+js: Apple M3; doe-js-metal-node-b27f122edb3c32a4.node, sha256 e0c250721da8, source commit 6b4f5276b36d61306414d796afdaeb0305f6d0ed
 
-## Pass on both: 51
+## Pass on both: 50
 adapter-pci-identity             c pass  js pass
 bind-group-entry-rules           c pass  js pass
 bundle-state                     c pass  js pass
@@ -50,91 +50,90 @@ texture-view-defaults            c pass  js pass
 texture-write-layout             c pass  js pass
 webgpu-globals                   c pass  js pass
 webgpu-runtime-bun               c pass  js pass
-wgsl-language-features           c pass  js pass
 wrapper-internals                c pass  js pass
 zero-size-buffers                c pass  js pass
 
-## C only: 27
+## C only: 29
 auto-layout-exclusivity       c pass  js fail
     js: AssertionError: compute: its own automatic layout is valid
-    js first refused shader: WGSL 2:5: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
+    js first WebGPU error: GPUInternalError: WGSL 2:5: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
 binding-number-limit          c pass  js fail
-    js: AssertionError: @binding(999) shader modules
-    js first refused shader: WGSL 1:1: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
+    js: the test ended well, but with an internal error: WGSL 1:1: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
 binding-resource-shorthand    c pass  js fail
     js: AssertionError: Expected values to be strictly equal:
-    js first refused shader: WGSL 2:29: expected '<', found 'tex'
+    js first WebGPU error: GPUInternalError: WGSL 2:29: expected '<', found 'tex'
 color-bytes-per-sample        c pass  js fail
-    js: AssertionError: a render pipeline with color targets at the limit (rgba32uint + rg32uint = 24) is valid
-    js first refused shader: WGSL 2:20: graphics locations currently require f32 elements
+    js: the test ended well, but with an internal error: WGSL 2:20: graphics locations currently require f32 elements
 command-recording             c pass  js fail
     js: TypeError: undefined is not an object (evaluating 'recording.commands')
-    js first refused shader: WGSL 3:55: invalid or reserved name '='
 compute-program               c pass  js fail
-    js: error: shaders.ordered: expected valid WGSL; received WGSL 4:32: invalid or reserved name '='
-    js first refused shader: WGSL 4:32: invalid or reserved name '='
+    js: error: program.execution: expected successful GPU work; received getBindGroupLayout: the pipeline is invalid
 draw-bind-groups              c pass  js fail
     js: AssertionError: pass draw with the automatic layout group is valid
-    js first refused shader: WGSL 2:5: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
+    js first WebGPU error: GPUInternalError: WGSL 2:5: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
 dynamic-offsets               c pass  js fail
     js: AssertionError: compute dynamic offsets encode without errors
-    js first refused shader: WGSL 2:11: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
+    js first WebGPU error: GPUInternalError: WGSL 2:11: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
 error-routing                 c pass  js fail
     js: AssertionError: the error raised before destroy() is delivered, got 0
-    js first refused shader: WGSL 1:54: expected u32, got abstract-float
+    js first refused shader: WGSL 1:54: cannot use a value of type abstract-float as u32
 explicit-layout-overdispatch  c pass  js fail
     js: error: explicit-layout overdispatch produced [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; expected first nine near 0.7310585786300049
-    js first refused shader: WGSL 11:43: unsupported function or constructor 'exp'
+    js first WebGPU error: GPUInternalError: WGSL 11:43: unsupported function or constructor 'exp'
 high-binding-numbers          c pass  js fail
-    js: AssertionError: 40: matching layout
-    js first refused shader: WGSL 2:1: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
+    js: AssertionError: 40: valid dispatch
+    js first WebGPU error: GPUInternalError: WGSL 2:1: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
 high-compute-bindings         c pass  js fail
     js: error: high compute bindings produced 0; expected 6
-    js first refused shader: WGSL 3:32: expected '<', found 'sampled'
+    js first WebGPU error: GPUInternalError: WGSL 3:32: expected '<', found 'sampled'
 indirect-dispatch-limits      c pass  js fail
     js: AssertionError: indirect dispatches encode without validation errors
-    js first refused shader: WGSL 1:60: expected ';', found '<'
+    js first WebGPU error: GPUInternalError: WGSL 1:60: expected ';', found '<'
 indirect-texture-bindings     c pass  js fail
     js: error: indirect texture binding produced 0; expected 6
-    js first refused shader: WGSL 3:31: expected '<', found 'sampled'
+    js first WebGPU error: GPUInternalError: WGSL 3:31: expected '<', found 'sampled'
 live-simulation               c pass  js fail
-    js: error: shaders.diffuse: expected valid WGSL; received WGSL 5:1: uniform bindings currently support fixed arrays of three- or four-component numeric v…
+    js: error: program: expected a command recording that can be replayed; received none
+long-submitted-work           c pass  js fail
+    js: error: the workload was rejected: getBindGroupLayout: the pipeline is invalid
+    js first WebGPU error: GPUInternalError: WGSL 3:5: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
 native-texture-commands       c pass  js fail
     js: error: storage texture dispatch/readback iteration 0 produced [0, 0, 0, 0]; expected [64, 128, 191, 255]
-    js first refused shader: WGSL 3:9: expected '<', found 'output'
+    js first WebGPU error: GPUInternalError: WGSL 3:9: expected '<', found 'output'
 nested-blocks                 c pass  js fail
     js: AssertionError: Expected values to be strictly deep-equal:
-    js first refused shader: WGSL 6:7: invalid or reserved name 'for'
+    js first WebGPU error: GPUInternalError: WGSL 6:7: invalid or reserved name 'for'
 pipeline-layout-bindings      c pass  js fail
-    js: AssertionError: compute pipeline with a matching layout is valid
-    js first refused shader: WGSL 1:1: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
+    js: the test ended well, but with an internal error: WGSL 1:1: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
 render-bind-groups            c pass  js fail
     js: AssertionError: Expected values to be strictly equal:
-    js first refused shader: WGSL 2:3: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
+    js first WebGPU error: GPUInternalError: WGSL 2:3: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
 render-raster-state           c pass  js fail
     js: AssertionError: Expected values to be strictly equal:
     js first WebGPU error: GPUInternalError: The Metal driver does not support a sample mask with a fragment stage yet
 render-state-values           c pass  js fail
     js: AssertionError: linear filtering read 0, expected 0.5
-    js first refused shader: WGSL 6:51: graphics locations currently require f32 elements
+    js first WebGPU error: GPUInternalError: WGSL 2:31: expected '<', found 't'
 srgb-view-formats             c pass  js fail
     js: AssertionError: rgba8unorm texel 0: srgb view decoded as unorm
-    js first refused shader: WGSL 2:29: expected '<', found 'as_srgb'
+    js first WebGPU error: GPUInternalError: WGSL 2:29: expected '<', found 'as_srgb'
 storage-texture-visibility    c pass  js fail
     js: error: storage texture visibility produced [0, 0]; expected [11, 29]
-    js first refused shader: WGSL 2:31: expected '<', found 'source'
+    js first WebGPU error: GPUInternalError: WGSL 2:31: expected '<', found 'source'
 texture-view-swizzle          c pass  js fail
     js: AssertionError: Expected values to be strictly deep-equal:
-    js first refused shader: WGSL 2:29: expected '<', found 't'
+    js first WebGPU error: GPUInternalError: WGSL 2:29: expected '<', found 't'
 timestamp-normalization       c pass  js fail
     js: AssertionError: Expected values to be strictly equal:
-    js first refused shader: WGSL 5:75: storage array requires a numeric scalar
+    js first WebGPU error: GPUInternalError: WGSL 5:75: storage array requires a numeric scalar
 timestamp-query               c pass  js fail
     js: AssertionError: Expected values to be strictly equal:
-    js first refused shader: WGSL 6:7: invalid or reserved name 'for'
+    js first WebGPU error: GPUInternalError: WGSL 6:7: invalid or reserved name 'for'
 usage-scope                   c pass  js fail
     js: AssertionError: a dispatch sampling one layer and writing another is valid
-    js first refused shader: WGSL 2:29: expected '<', found 'sampledTexture'
+    js first WebGPU error: GPUInternalError: WGSL 2:29: expected '<', found 'sampledTexture'
+wgsl-language-features        c pass  js fail
+    js: AssertionError: requires readonly_and_readwrite_storage_textures is accepted
 
 ## JavaScript only: 2
 render-pass-descriptor  c fail  js pass
@@ -143,20 +142,16 @@ unobserved-errors       c fail  js pass
     c: AssertionError: no validation error throws
     c known: without an error scope or listener the C wrapper throws a validation error; WebGPU section 22.3 never does
 
-## Neither: 3
+## Neither: 2
 3d-color-attachment  c fail  js fail
     c: AssertionError: 3d attachments with in-range depth slices are valid
     js: AssertionError: 3d attachments with in-range depth slices are valid
-    js first refused shader: WGSL 6:5: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
-long-submitted-work  c skip  js fail
-    c: skip: calibrated queue ran 1711 ms, under the 2 s deadline being tested
-    js: error: the workload was rejected: descriptor.code: WGSL 3:5: uniform bindings currently support fixed arrays of three- or four-component numeric vect…
-    js first refused shader: WGSL 3:5: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
+    js first WebGPU error: GPUInternalError: WGSL 6:5: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
 shader-semantics     c fail  js fail
     c: FAIL: an override-expression initializes a private variable / batched: undefined
     c known: the C compiler rejects `override N: u32 = 6u; var<private> value: u32 = N;`, which WGSL allows
-    js: FAIL: declaration identifier diagnostics: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-    js first refused shader: WGSL 1:15: unsupported function or constructor 'mix'
+    js: FAIL: integer bit scans preserve signed edges, vectors, constants and saved effects / batched: AssertionError [ERR_ASSERTION]: integer bit scans pres…
+    js first refused shader: WGSL 1:15: no form of 'mix' takes (u32, u32, u32)
 
 ## Not applicable on this machine: 4
 adapter-release                c skip  js skip
@@ -203,4 +198,4 @@ native-render-ownership    c pass
 ## About the C runtime itself (selects between the C provider's two Bun bindings): 1
 provider-selection-bun  c pass
 
-87 tests of WebGPU behaviour: C passes 78, JavaScript passes 53. 16 more test the C runtime itself.
+87 tests of WebGPU behaviour: C passes 79, JavaScript passes 52. 16 more test the C runtime itself.
