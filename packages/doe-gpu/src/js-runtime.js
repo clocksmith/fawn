@@ -98,6 +98,11 @@ function isLost(device) {
   return engine.isLost(device);
 }
 
+/** Run a finished command buffer without using it up. False when it was refused; the device has the error. */
+function submitRecorded(device, commandBuffer) {
+  return engine.submitRecorded(device.queue, [commandBuffer]);
+}
+
 /** Whether `device` came from the JavaScript engine in this process. */
 function ownsDevice(device) {
   return engine !== null && engine.isDevice(device);
@@ -107,4 +112,4 @@ function preflightShaderSource(code) {
   return loadEngine().preflightShaderSource(code);
 }
 
-export { create, isInvalid, isLost, ownsDevice, preflightShaderSource, providerInfo, setupGlobals };
+export { create, isInvalid, isLost, ownsDevice, preflightShaderSource, providerInfo, setupGlobals, submitRecorded };
