@@ -13,9 +13,10 @@ import { createDoeRuntime, providerInfo } from '../../src/index.js';
 
 const repo = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 const flavor = providerInfo().libraryFlavor;
+const api = { darwin: 'metal', win32: 'd3d12' }[process.platform] ?? 'vulkan';
 const expected = flavor === 'doe-c'
-  ? { implementation: 'c', module: 'doe-c-runtime', backend: 'doe_c_vulkan' }
-  : { implementation: 'zig', module: 'doe-zig-runtime', backend: 'doe_vulkan' };
+  ? { implementation: 'c', module: 'doe-c-runtime', backend: `doe_c_${api}` }
+  : { implementation: 'zig', module: 'doe-zig-runtime', backend: `doe_${api}` };
 let runtime;
 try {
   runtime = createDoeRuntime();
