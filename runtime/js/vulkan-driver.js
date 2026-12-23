@@ -8,6 +8,7 @@ import { VulkanCopies } from './vulkan-copies.js';
 import { VulkanImages } from './vulkan-images.js';
 import { VulkanQueries } from './vulkan-queries.js';
 import { VulkanQueue } from './vulkan-queue.js';
+import { VulkanSamplers } from './vulkan-samplers.js';
 import { createRenderPipeline } from './vulkan-render-pipeline.js';
 import { VulkanRenderRecorder } from './vulkan-render.js';
 
@@ -26,6 +27,7 @@ class VulkanDriver {
     this.buffers = new VulkanBuffers(this.queue);
     this.bindings = new VulkanBindings(this.queue);
     this.images = new VulkanImages(this.queue, adapter);
+    this.samplers = new VulkanSamplers(this.queue, adapter);
     this.copies = new VulkanCopies(this);
     this.queries = new VulkanQueries(this.queue);
     this.compute = new VulkanComputeRecorder(this);
@@ -48,8 +50,8 @@ class VulkanDriver {
   destroyTexture(texture) { this.images.destroyTexture(texture); }
   createTextureView(texture, descriptor) { return this.images.createView(texture, descriptor); }
   releaseTextureView(view) { this.images.releaseView(view); }
-  createSampler(descriptor) { return this.images.createSampler(descriptor); }
-  releaseSampler(sampler) { this.queue.retire(sampler.slot); }
+  createSampler(descriptor) { return this.samplers.create(descriptor); }
+  releaseSampler(sampler) { this.samplers.release(sampler); }
 
   writeTexture(destination, bytes, layout) {
     this.copies.write(destination, bytes, layout);
