@@ -1,15 +1,15 @@
-c: Apple M3; libwebgpu_doe_c.dylib, sha256 eba7b57ad245, source commit bc4e9ef047477c2c8b2549b2c7343c981fd9d87c
-js: Apple M3; doe-js-metal-node-4e0cfdd37a4acf40.node, sha256 59b84583f6ea, source commit 64edfdaf03
-node, 5 processes of each, 5 rounds in each; load 7.6 before, 6.8 after
+c: Apple M3; libwebgpu_doe_c.dylib, sha256 2189052b5511, source commit 25c0c4ed4288a1f06729234f4c55e6498eecf23d
+js: Apple M3; doe-js-metal-node-b27f122edb3c32a4.node, sha256 e0c250721da8, source commit 2d440cd4acdee31d561700aca402a9af44928679
+node, 7 processes of each, 5 rounds in each; load 8.3 before, 15.9 after
 Microseconds per operation: median of the processes (fastest-slowest). "calls" is time inside WebGPU calls; "total" is until the result was ready.
 
 work              one operation              C calls              JS calls             JS/C  C total              JS total             JS/C
-small dispatches  submit of one dispatch     88.2 (86.3-147.7)    5.59 (4.81-6.65)     0.06  95.5 (91.1-149.6)    64.9 (59.7-65.9)     0.68
-many dispatches   dispatch in one pass       3.48 (2.37-3.77)     1.28 (1.13-1.83)     0.37  13.6 (7.81-15.8)     11.0 (8.00-15.1)     0.80
-small uploads     writeBuffer of 4 KiB       1.12 (0.98-1.38)     61.0 (57.7-191.2)    54.3  1.15 (1.02-1.40)     122.0 (109.5-441.0)  106.2
-large upload      writeBuffer of 16 MiB      968.2 (716.1-1077)   1271 (1137-2050)     1.31  1002 (739.4-1122)    2331 (1913-3635)     2.33
-mapped write      map, fill and copy 1 MiB   509.3 (390.6-575.8)  669.4 (442.7-846.6)  1.31  687.9 (606.4-807.3)  1923 (1228-2046)     2.79
-small readback    copy, map and read 4 KiB   24.6 (18.6-65.7)     65.1 (46.8-106.1)    2.65  25.7 (19.3-67.7)     715.2 (617.1-987.9)  27.8
-large readback    copy, map and read 16 MiB  2561 (2364-3091)     2757 (2434-2940)     1.08  2570 (2370-3100)     5345 (5146-6417)     2.08
-pipelines         new shader and pipeline    17508 (15039-28385)  17209 (14509-19452)  0.98  17550 (15067-28450)  17231 (14540-19483)  0.98
-many draws: JavaScript could not run it: device.createRenderPipeline is not a function
+small dispatches  submit of one dispatch     57.4 (42.8-160.7)    34.5 (21.1-80.3)     0.60  60.1 (44.4-167.9)    36.0 (22.2-80.7)     0.60
+many dispatches   dispatch in one pass       2.75 (2.03-3.64)     1.10 (0.70-1.77)     0.40  4.15 (3.32-13.3)     3.07 (1.86-6.23)     0.74
+small uploads     writeBuffer of 4 KiB       0.90 (0.71-1.43)     0.72 (0.43-2.01)     0.80  0.93 (0.73-1.45)     0.75 (0.45-2.07)     0.80
+large upload      writeBuffer of 16 MiB      1038 (623.7-2436)    982.8 (549.3-1680)   0.95  1073 (643.6-2482)    1180 (685.2-1724)    1.10
+mapped write      map, fill and copy 1 MiB   492.2 (322.3-770.7)  263.0 (136.9-549.5)  0.53  759.7 (445.9-1716)   978.3 (474.5-1666)   1.29
+small readback    copy, map and read 4 KiB   26.1 (20.6-43.8)     51.3 (25.2-100.0)    1.97  27.1 (21.4-45.4)     301.3 (215.7-616.1)  11.1
+large readback    copy, map and read 16 MiB  2483 (1343-9722)     2477 (1264-3339)     1.00  2492 (1347-9736)     3667 (2308-7840)     1.47
+pipelines         new shader and pipeline    17369 (15770-36389)  18352 (15088-28718)  1.06  17409 (15809-36513)  18379 (15336-28805)  1.06
+many draws        draw in one pass           0.83 (0.75-1.85)     0.44 (0.36-0.55)     0.53  1.16 (0.92-4.00)     0.62 (0.50-0.95)     0.53
