@@ -262,12 +262,12 @@ native_failure native_metal_render_timed(doe_mtl_commands *commands,
             pass.depth = (doe_mtl_render_attachment){.view=depth->metal,
                 .load=source->depth_load == WGPULoadOp_Clear ? DOE_MTL_CLEAR : DOE_MTL_LOAD,
                 .store=source->depth_read_only || source->depth_store == WGPUStoreOp_Store ? DOE_MTL_STORE : DOE_MTL_STORE_DISCARD,
-                .clear_depth=source->clear_depth};
+                .clear_depth=source->clear_depth,.read_only=source->depth_read_only};
         if (doe_resource_format_aspect_format(view->format, WGPUTextureAspect_StencilOnly, &aspect) == DOE_RESOURCE_OK)
             pass.stencil = (doe_mtl_render_attachment){.view=depth->metal,
                 .load=source->stencil_load == WGPULoadOp_Clear ? DOE_MTL_CLEAR : DOE_MTL_LOAD,
                 .store=source->stencil_read_only || source->stencil_store == WGPUStoreOp_Store ? DOE_MTL_STORE : DOE_MTL_STORE_DISCARD,
-                .clear_stencil=source->clear_stencil};
+                .clear_stencil=source->clear_stencil,.read_only=source->stencil_read_only};
         if (!(!pass.depth.view || pass.depth.load == DOE_MTL_CLEAR) || !(!pass.stencil.view || pass.stencil.load == DOE_MTL_CLEAR))
             failure = native_failure_metal(doe_mtl_commands_initialize_attachment(commands, depth->metal, &detail), &detail);
     }

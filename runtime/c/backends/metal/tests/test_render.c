@@ -281,6 +281,73 @@ static void aliases_devices_and_leases(void) {
     doe_mtl_texture_view_release(view); doe_mtl_context_release(context); doe_mtl_context_release(other_context);
     mock_assert_closed(&mock); mock_assert_closed(&foreign);
 }
+static doe_mtl_texture_view *span_new(doe_mtl_texture *texture, uint32_t mip, uint32_t mips, uint32_t layer, uint32_t layers) {
+    const doe_mtl_texture_desc *desc = doe_mtl_texture_description(texture);
+    doe_mtl_texture_view_desc vd = {layers > 1 ? DOE_MTL_TEXTURE_2D_ARRAY : DOE_MTL_TEXTURE_2D, desc->format, mip, mips, layer, layers,
+        DOE_MTL_SWIZZLE_RED, DOE_MTL_SWIZZLE_GREEN, DOE_MTL_SWIZZLE_BLUE, DOE_MTL_SWIZZLE_ALPHA};
+    doe_mtl_texture_view *view = NULL;
+    assert(doe_mtl_texture_view_create(texture, &vd, &view, NULL) == DOE_MTL_OK);
+    return view;
+}
+/* A pass may sample the subresources of its own attachment's texture that it
+ * does not write (mip generation), and a depth/stencil aspect it only reads. */
+static void same_texture_sampling(void) {
+    mock_native mock;
+    doe_mtl_context *context = context_new(&mock);
+    doe_mtl_texture_desc desc = {DOE_MTL_TEXTURE_2D_ARRAY, DOE_MTL_RGBA8_UNORM, 16, 8, 2, 2,
+        DOE_MTL_TEXTURE_RENDER_TARGET | DOE_MTL_TEXTURE_SAMPLED | DOE_MTL_TEXTURE_STORAGE, false, 1};
+    doe_mtl_texture *texture = NULL;
+    assert(doe_mtl_texture_create(context, &desc, &texture, NULL) == DOE_MTL_OK);
+    for (uint32_t i = 0; i < 4; ++i) texture->initialized[i] = DOE_MTL_ASPECT_COLOR;
+    const struct { uint32_t mip, mips, layer, layers; bool storage; doe_mtl_status expected; } cases[] = {
+        {0, 1, 1, 1, false, DOE_MTL_OK}, {1, 1, 0, 1, false, DOE_MTL_OK}, {0, 1, 0, 1, true, DOE_MTL_OK},
+        {1, 1, 1, 1, false, DOE_MTL_INVALID_ARGUMENT}, {0, 2, 1, 1, false, DOE_MTL_INVALID_ARGUMENT},
+        {1, 1, 0, 2, false, DOE_MTL_INVALID_ARGUMENT}, {1, 1, 1, 1, true, DOE_MTL_INVALID_ARGUMENT}};
+    doe_mtl_render_pipeline *pipeline = pipeline_new(context, pipeline_desc());
+    doe_mtl_texture_view *target = span_new(texture, 1, 1, 1, 1);
+    doe_mtl_render_pass_desc pass = pass_new(target);
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        doe_mtl_texture_view *bound = span_new(texture, cases[i].mip, cases[i].mips, cases[i].layer, cases[i].layers);
+        doe_mtl_texture_binding binding = {7, bound, cases[i].storage};
+        doe_mtl_render_draw draw = draw_new(pipeline);
+        draw.fragment.textures = &binding; draw.fragment.texture_count = 1;
+        doe_mtl_commands *commands = commands_new(context);
+        assert(doe_mtl_commands_render(commands, &pass, &draw, 1, NULL) == cases[i].expected);
+        assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
+        doe_mtl_texture_view_release(bound);
+    }
+    doe_mtl_texture_view_release(target); doe_mtl_texture_release(texture); doe_mtl_render_pipeline_release(pipeline);
+    /* Each aspect of a combined attachment is admitted by its own read-only
+     * flag. A combined-format view samples depth; the X32 view stencil. */
+    desc = (doe_mtl_texture_desc){DOE_MTL_TEXTURE_2D, DOE_MTL_DEPTH32_STENCIL8, 16, 8, 1, 1,
+        DOE_MTL_TEXTURE_RENDER_TARGET | DOE_MTL_TEXTURE_SAMPLED, true, 1};
+    assert(doe_mtl_texture_create(context, &desc, &texture, NULL) == DOE_MTL_OK);
+    texture->initialized[0] = DOE_MTL_ASPECT_DEPTH | DOE_MTL_ASPECT_STENCIL;
+    doe_mtl_render_pipeline_desc depth_desc = pipeline_desc();
+    depth_desc.color_count = 0;
+    depth_desc.depth_stencil.depth_format = depth_desc.depth_stencil.stencil_format = DOE_MTL_DEPTH32_STENCIL8;
+    pipeline = pipeline_new(context, depth_desc);
+    doe_mtl_texture_view *attached = span_new(texture, 0, 1, 0, 1), *stencil = NULL;
+    doe_mtl_texture_view_desc span = {DOE_MTL_TEXTURE_2D, DOE_MTL_X32_STENCIL8, 0, 1, 0, 1,
+        DOE_MTL_SWIZZLE_RED, DOE_MTL_SWIZZLE_GREEN, DOE_MTL_SWIZZLE_BLUE, DOE_MTL_SWIZZLE_ALPHA};
+    assert(doe_mtl_texture_view_create(texture, &span, &stencil, NULL) == DOE_MTL_OK);
+    for (unsigned i = 0; i < 8; ++i) {
+        const bool depth_read_only = i & 1u, stencil_read_only = i & 2u, reads_stencil = i & 4u;
+        doe_mtl_render_pass_desc reading = {
+            .depth = {.view = attached, .load = DOE_MTL_LOAD, .store = DOE_MTL_STORE, .read_only = depth_read_only},
+            .stencil = {.view = attached, .load = DOE_MTL_LOAD, .store = DOE_MTL_STORE, .read_only = stencil_read_only}};
+        doe_mtl_texture_binding binding = {7, reads_stencil ? stencil : attached, false};
+        doe_mtl_render_draw draw = draw_new(pipeline);
+        draw.fragment.textures = &binding; draw.fragment.texture_count = 1;
+        doe_mtl_commands *commands = commands_new(context);
+        assert(doe_mtl_commands_render(commands, &reading, &draw, 1, NULL) ==
+            ((reads_stencil ? stencil_read_only : depth_read_only) ? DOE_MTL_OK : DOE_MTL_INVALID_ARGUMENT));
+        assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
+    }
+    doe_mtl_texture_view_release(stencil); doe_mtl_texture_view_release(attached);
+    doe_mtl_texture_release(texture); doe_mtl_render_pipeline_release(pipeline);
+    doe_mtl_context_release(context); mock_assert_closed(&mock);
+}
 static void index_and_attachment_ranges(void) {
     mock_native mock;
     doe_mtl_context *context = context_new(&mock);
@@ -385,7 +452,7 @@ int main(void) {
     coverage_and_empty_raster();
     constructors(); clear_load_store(); mixed_draw_lifetime(); depth_stencil();
     preflight_atomicity(); fetch_bounds_and_faults();
-    aliases_devices_and_leases(); index_and_attachment_ranges();
+    aliases_devices_and_leases(); same_texture_sampling(); index_and_attachment_ranges();
     puts("Metal render ownership controls: 10 groups passed; no shader/raster/GPU execution");
     return 0;
 }

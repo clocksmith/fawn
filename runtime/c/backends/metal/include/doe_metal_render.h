@@ -104,6 +104,7 @@ typedef struct doe_mtl_render_attachment {
     uint32_t clear_stencil;
     doe_mtl_texture_view *resolve_view; /* Required only for resolve store actions. */
     uint32_t resolve_filter; /* Depth sample0/min/max=0/1/2; stencil sample0/depth=0/1. */
+    bool read_only; /* Depth/stencil only: no draw writes this aspect, so shaders may sample it. */
 } doe_mtl_render_attachment;
 typedef struct doe_mtl_render_pass_desc {
     doe_mtl_render_attachment colors[DOE_MTL_COLOR_ATTACHMENTS];
