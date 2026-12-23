@@ -90,11 +90,10 @@ void metal_types(MetalEmitter *e) {
         for (uint32_t i = 0u; i < c->type_count && !e->failed; ++i) {
             const TypeRecord *t = &c->types[i];
             if ((t->kind != TYPE_STRUCT && t->kind != TYPE_ATOMIC_RESULT && t->kind != TYPE_FREXP_RESULT && t->kind != TYPE_MODF_RESULT) ||
-                (t->flags & (TYPE_CONSTRUCTIBLE | TYPE_ATOMIC_CONTENT)) == 0u ||
+                (t->flags & (TYPE_CONSTRUCTIBLE | TYPE_ATOMIC_CONTENT)) == 0u || (t->flags & TYPE_ABSTRACT) != 0u ||
                 ((t->flags & TYPE_ATOMIC_CONTENT) != 0u && (t->flags & TYPE_FIXED) == 0u)) continue;
             unsigned d;
-            if (t->kind == TYPE_ATOMIC_RESULT) d = 1u;
-            else if (!target_type_depth(c, &e->closure, i + IR_PRIMITIVE_COUNT, &d, &e->traversal_left, &error)) {
+            if (!target_type_depth(c, &e->closure, i + IR_PRIMITIVE_COUNT, &d, &e->traversal_left, &error)) {
                 metal_error(e, error);
                 return;
             }

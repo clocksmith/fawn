@@ -23,7 +23,13 @@ static void decomposition_helpers(HlslEmitter *e) {
         wide_float(e, width);
         hlsl_text(e, " second; result.m0 = ");
         hlsl_type(e, t->element);
-        hlsl_format(e, "(%s(", t->kind == TYPE_FREXP_RESULT ? "frexp" : "modf");
+        hlsl_text(e, "(");
+        if (t->kind == TYPE_FREXP_RESULT) {
+            /* HLSL frexp returns the magnitude of the fraction. */
+            wide_float(e, width);
+            hlsl_text(e, "(sign(value)) * ");
+        }
+        hlsl_format(e, "%s(", t->kind == TYPE_FREXP_RESULT ? "frexp" : "modf");
         wide_float(e, width);
         hlsl_text(e, "(value), second)); result.m1 = ");
         hlsl_type(e, t->state.result.second);
@@ -535,6 +541,18 @@ static void builtin_expression(HlslEmitter *e, const IrInstruction *ir) {
         case BUILTIN_SUBGROUP_INCLUSIVE_ADD: case BUILTIN_SUBGROUP_EXCLUSIVE_MUL:
         case BUILTIN_SUBGROUP_INCLUSIVE_MUL:
         default: hlsl_error(e, "HLSL builtin has no explicitly mapped intrinsic"); return;
+    }
+    /* The vector forms square a scalar and may overflow; its magnitude does not. */
+    if ((builtin->kind == BUILTIN_LENGTH || builtin->kind == BUILTIN_DISTANCE) &&
+        hlsl_value_type(e, ir->operands.scalar.left) < IR_PRIMITIVE_COUNT) {
+        hlsl_text(e, "abs(");
+        hlsl_value(e, ir->operands.scalar.left);
+        if (builtin->kind == BUILTIN_DISTANCE) {
+            hlsl_text(e, " - ");
+            hlsl_value(e, ir->operands.scalar.right);
+        }
+        hlsl_text(e, ")");
+        return;
     }
     hlsl_format(e, "%s(", intrinsic);
     hlsl_value(e, ir->operands.scalar.left);

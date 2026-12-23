@@ -172,13 +172,16 @@ static inline bool target_type_depth(const CompilerWorkspace *c, TargetClosure *
         const bool sequential = t != NULL &&
             (t->kind == TYPE_ARRAY || t->kind == TYPE_RUNTIME_ARRAY || t->kind == TYPE_MATRIX);
         const bool structure = t != NULL && t->kind == TYPE_STRUCT;
+        /* Builtin results are declared too, with scalars and vectors inside. */
+        const bool result = t != NULL && (t->kind == TYPE_ATOMIC_RESULT || t->kind == TYPE_FREXP_RESULT ||
+            t->kind == TYPE_MODF_RESULT);
         const uint32_t children = structure ? t->count : sequential ? 1u : 0u;
         if (structure && (t->element > c->member_count || t->count > c->member_count - t->element)) {
             *error = "target declaration member range is invalid";
             return false;
         }
         if (frames[depth].child == children) {
-            const uint32_t value = frames[depth].maximum + (sequential || structure ? 1u : 0u);
+            const uint32_t value = frames[depth].maximum + (sequential || structure || result ? 1u : 0u);
             if (value >= TARGET_CLOSURE_DEPTH) {
                 *error = "target declaration type exceeds bounded nesting";
                 return false;
