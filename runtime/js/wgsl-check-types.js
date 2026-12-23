@@ -26,6 +26,7 @@ class TypeChecker {
     this.owner = null; // Declaration whose `uses` collects the module-scope names it mentions.
     this.unevaluated = 0; // Inside an operand that a short circuit skips.
     this.filters = null; // Innermost diagnostic filter: { rule, severity, parent }.
+    this.uniformScopes = new Set(); // The UNIFORMITY_SCOPEs that some call depends on.
     this.sizedArrays = new Map(); // override declaration -> element type -> array type
   }
 

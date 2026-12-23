@@ -5,7 +5,7 @@ import { TypeChecker } from './wgsl-check-types.js';
 import { convertValue, zeroValue } from './wgsl-const.js';
 import { CONST, OVERRIDE, RUNTIME, checkIndex, checkPartialBinary, checkPartialBuiltin, evaluate } from './wgsl-fold.js';
 import { floatLiteral, integerLiteral } from './wgsl-literals.js';
-import { GENERATORS } from './wgsl-names.js';
+import { GENERATORS, UNIFORMITY_SCOPE } from './wgsl-names.js';
 import {
   ABSTRACT_FLOAT, ABSTRACT_INT, BOOL, F16, I32, U32, arrayOf, concretize, conversionRank, elementOf,
   isBoolValue, isIntegerValue, isMatrix, isNumericValue, isScalar, isVector, matrixOf, pointerTo, referenceTo,
@@ -433,6 +433,8 @@ class ExpressionChecker extends TypeChecker {
     if (builtin.stages) this.owner.requirements.push({ stages: builtin.stages, what: `'${builtin.name}'`, pos });
     if (builtin.derivative) node.severity = this.severity('derivative_uniformity');
     if (builtin.subgroup) node.severity = this.severity('subgroup_uniformity');
+    if (builtin.barrier) node.severity = 'error'; // No diagnostic rule covers these.
+    if (node.severity && node.severity !== 'off') this.uniformScopes.add(builtin.subgroup ? UNIFORMITY_SCOPE.SUBGROUP : UNIFORMITY_SCOPE.WHOLE);
     if (builtin.texture) this.owner.textureCalls.push(node);
   }
 
