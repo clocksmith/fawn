@@ -2,6 +2,7 @@
 // checks made at each draw or dispatch. Checks are repeated only after state they depend on has changed.
 import { COMMAND } from './driver-contract.js';
 import { describe } from './gpu-core.js';
+import { operationError } from './gpu-errors.js';
 import { STATUS, canRecord } from './gpu-recorder.js';
 import { KIND, requireState } from './gpu-object.js';
 import { UsageScope, aliasesWritable } from './gpu-usage.js';
@@ -27,6 +28,7 @@ class PassState {
     this.offsets = new Array(core.limits.maxBindGroups).fill(NO_OFFSETS);
     this.bindingsChecked = false;
     this.immediateMask = 0; // one bit per 4-byte word that has been set
+    this.immediates = null; // current words, to restore after an internal pass used the same range
     this.scope = null; // render passes and bundles: one usage scope for the whole pass
     this.boundGroups = null; // render passes and bundles: driver handles for the pass descriptor
   }
@@ -147,8 +149,8 @@ function setImmediates(state, argumentCount, rawOffset, data, rawDataOffset, raw
   const dataOffset = rawDataOffset === undefined ? 0 : toU64(rawDataOffset, 'dataOffset');
   const start = dataOffset * unit;
   const size = rawSize === undefined ? data.byteLength - start : toU64(rawSize, 'size') * unit;
-  if (size < 0 || start + size > data.byteLength) throw new RangeError('setImmediates: the source range is outside the data');
-  if (size % BYTES_PER_WORD !== 0) throw new RangeError('setImmediates: the size must be a multiple of 4');
+  if (size < 0 || start + size > data.byteLength) throw operationError('setImmediates: the source range is outside the data');
+  if (size % BYTES_PER_WORD !== 0) throw operationError('setImmediates: the size must be a multiple of 4');
   const { recorder } = state;
   if (!canRecord(state, recorder, 'setImmediates')) return;
   const { maxImmediateSize } = state.device.limits;
@@ -160,7 +162,10 @@ function setImmediates(state, argumentCount, rawOffset, data, rawDataOffset, raw
     bytes.set(isView ? new Uint8Array(data.buffer, data.byteOffset + start, size) : new Uint8Array(data, start, size));
     if ((state.immediateMask | wordMask(offset, size)) >>> 0 !== state.immediateMask) state.bindingsChecked = false;
     state.immediateMask = (state.immediateMask | wordMask(offset, size)) >>> 0;
-    state.commands.push(COMMAND.SET_IMMEDIATES, offset, new Uint32Array(bytes.buffer));
+    const words = new Uint32Array(bytes.buffer);
+    state.immediates ??= new Uint32Array(maxImmediateSize / BYTES_PER_WORD);
+    state.immediates.set(words, offset / BYTES_PER_WORD);
+    state.commands.push(COMMAND.SET_IMMEDIATES, offset, words);
   }
 }
 

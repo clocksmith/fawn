@@ -39,8 +39,6 @@ class Recorder {
     this.commands = [];
     this.debugDepth = 0;
     this.resources = new ResourceList();
-    this.uploads = null; // parameter blocks for internal passes, written just before submit
-    this.checkSlots = 0; // indirect argument copies used so far
   }
 
   fail(message) { this.problem ??= message; }

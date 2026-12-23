@@ -19,6 +19,7 @@ class DeviceCore {
     this.lost = new Promise(resolve => { this.resolveLost = resolve; });
     this.scopes = [];
     this.isClosed = false;
+    this.onClose = null;
     // Changes whenever a resource is destroyed, mapped or unmapped, so passed submit checks can be cached.
     this.resourceEpoch = 1;
     this.formats = new Map();
@@ -26,7 +27,7 @@ class DeviceCore {
     this.registries = new Map();
     this.pendingMaps = new Set();
     this.mappedBuffers = new Set();
-    this.internalPasses = null; // created on first use by indirect checks and timestamp conversion
+    this.internal = null; // InternalPasses, set with the public device
   }
 
   get isLost() { return this.lostInfo !== null; }
@@ -89,6 +90,7 @@ class DeviceCore {
   close() {
     if (this.isClosed) return;
     this.isClosed = true;
+    this.onClose?.();
     this.driver.close().catch(error => console.warn(`Closing the device failed: ${error.message}`));
   }
 

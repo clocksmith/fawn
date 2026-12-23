@@ -75,7 +75,9 @@ defineInterface(GPUComputePassEncoder);
 /** Close a pass and unlock its encoder. False when the pass cannot be ended. */
 function endPass(state, name) {
   const { recorder } = state;
-  if (state.status !== STATUS.OPEN) {
+  // The encoder is no longer locked when it was finished with this pass still open.
+  if (state.status !== STATUS.OPEN || recorder.status !== STATUS.LOCKED) {
+    state.status = STATUS.ENDED;
     state.device.report('validation', `${name}: the pass has already ended or never began`);
     return false;
   }
@@ -117,12 +119,20 @@ function dispatchIndirect(state, buffer, offset) {
       commands.push(COMMAND.DISPATCH_INDIRECT, buffer.native, offset);
       return;
     }
-    const checked = core.internal.checkDispatch(recorder, commands, buffer, offset);
-    // The check used the pipeline and the first two groups; put the app's back.
-    commands.push(COMMAND.SET_COMPUTE_PIPELINE, state.pipeline.native);
-    for (let i = 0; i < core.internal.groupCount; i++) if (state.groups[i] !== null) emitBindGroup(commands, i, state.groups[i], state.offsets[i]);
+    const checked = core.internal.checkDispatch(commands, buffer, offset);
+    restoreState(state, core.internal.groupCount);
     commands.push(COMMAND.DISPATCH_INDIRECT, checked.buffer, checked.offset);
   }
+}
+
+/** Put back what an internal dispatch in this pass replaced: pipeline, first bind groups and immediates. */
+function restoreState({ commands, pipeline, groups, offsets, immediates }, groupCount) {
+  commands.push(COMMAND.SET_COMPUTE_PIPELINE, pipeline.native);
+  for (let i = 0; i < groupCount; i++) {
+    if (groups[i] === null) commands.push(COMMAND.SET_BIND_GROUP, i, null, 0);
+    else emitBindGroup(commands, i, groups[i], offsets[i]);
+  }
+  if (immediates !== null) commands.push(COMMAND.SET_IMMEDIATES, 0, immediates.slice());
 }
 
 function convertComputePassDescriptor(value) {

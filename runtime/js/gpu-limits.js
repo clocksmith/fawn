@@ -42,6 +42,9 @@ const DEFAULT_LIMITS = Object.freeze({
 const LIMIT_NAMES = Object.freeze(Object.keys(DEFAULT_LIMITS));
 const ALIGNMENT_LIMITS = Object.freeze(new Set(['minUniformBufferOffsetAlignment', 'minStorageBufferOffsetAlignment']));
 const MAX_ALIGNMENT = 2 ** 31;
+// Core devices have no separate vertex and fragment stage limits: raising one of a group raises the others.
+const STAGE_LIMITS = Object.freeze(['maxStorageBuffers', 'maxStorageTextures'].map(name =>
+  [`${name}PerShaderStage`, `${name}InVertexStage`, `${name}InFragmentStage`]));
 
 const CORE_FEATURE = 'core-features-and-limits';
 /** Every feature name the frontend knows how to validate. */
@@ -93,6 +96,10 @@ function resolveLimits(requested, supported) {
       if (value > supported[name]) return { problem: `requiredLimits.${name} is ${value}, the adapter has ${supported[name]}` };
       limits[name] = Math.max(limits[name], value);
     }
+  }
+  for (const names of STAGE_LIMITS) {
+    const value = Math.max(...names.map(name => limits[name]));
+    for (const name of names) limits[name] = Math.min(value, supported[name]);
   }
   return { limits: Object.freeze(limits) };
 }

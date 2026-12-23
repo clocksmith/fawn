@@ -176,8 +176,8 @@ function drawIndirect(state, buffer, offset, isIndexed) {
 
 /** Queue a check of the draw's arguments before the pass. Returns where the checked copy will be. */
 function checkIndirectDraw(state, draw) {
-  state.prologue ??= [];
-  return state.device.internal.checkDraw(state.recorder, state.prologue, draw);
+  state.prologue ??= state.device.internal.beginChecks();
+  return state.device.internal.checkDraw(state.prologue, draw);
 }
 
 /** Add the shared command methods to a class whose objects have the state kind `kind`. */

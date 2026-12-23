@@ -391,7 +391,14 @@ function finishPass(state) {
   descriptor.bindGroups = Array.from(state.boundGroups, group => group.native);
   descriptor.buffers = Array.from(state.fixedBuffers, buffer => buffer.native);
   commands.push(COMMAND.END_RENDER_PASS);
-  if (state.prologue !== null) recorder.commands.splice(state.start, 0, ...state.device.internal.wrapPrologue(state.prologue));
+  if (state.prologue !== null) insertPrologue(commands, state.start, state.device.internal.endChecks(state.prologue));
+}
+
+/** Move the pass back and put `prologue` before it. A spread call would overflow the stack for large passes. */
+function insertPrologue(commands, start, prologue) {
+  const pass = commands.splice(start);
+  for (const item of prologue) commands.push(item);
+  for (const item of pass) commands.push(item);
 }
 
 const wrapRenderPass = state => new GPURenderPassEncoder(CONSTRUCT, state);
