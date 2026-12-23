@@ -241,12 +241,12 @@ mutation. Shared malformed-graph tests and multi-entry helper-absence tests run 
 `make check`; source-level unused declarations do not become resource accesses.
 
 The private emitter now requires `DoeTargetScratch`, sized by
-`doe_target_scratch_bytes(module, &bytes)`. The caller owns that exclusive byte
+`doe_target_scratch_bytes(module, false, &bytes)`. The caller owns that exclusive byte
 span, disjoint from inputs/results/output, and may reuse it after any return
 without resetting. One byte per function holds the selected completed closure;
-one per type (including seven primitives) prevents repeated aggregate subtrees.
-No allocation, fixed function-count cap, IR mutation or larger work budget was
-introduced. Each selected entry closure visits each reachable function once;
+one per type (including seven primitives) marks which helpers a type needs, in
+one pass over the instructions per bound resource. No allocation, fixed
+function-count cap, IR mutation or larger work budget was introduced. Each selected entry closure visits each reachable function once;
 MSL's all-entry mode resolves the union once. Shared call DAGs are not unrolled.
 
 ## Matrix value representation

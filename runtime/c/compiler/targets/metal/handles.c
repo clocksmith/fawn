@@ -115,56 +115,14 @@ void metal_resource_parameter(MetalEmitter *e, uint32_t index, bool attribute) {
 }
 /* MSL forbids local writable texture variables. Pass the already resolved
  * global handles through ordinary function parameters, not mutable context
- * fields or nullable copies. This walk reads only typed IR_CALL/IR_HANDLE edges.
- * Functions without entry callers still get valid signatures. */
-static bool function_resource(MetalEmitter *e, uint32_t function, uint32_t resource) {
-    struct { uint32_t function, cursor; } stack[DOE_METAL_MAX_DEPTH];
-    const CompilerWorkspace *c = e->module;
-    if (function >= c->function_count) {
-        metal_error(e, "Metal handle closure function identity is invalid");
-        return false;
-    }
-    unsigned depth = 0u;
-    stack[0].function = function;
-    stack[0].cursor = c->functions[function].instruction_start;
-    for (;;) {
-        if (e->handle_work_left == 0u) {
-            metal_error(e, "Metal handle closure exceeds its composed traversal budget");
-            return false;
-        }
-        --e->handle_work_left;
-        const FunctionRecord *f = &c->functions[stack[depth].function];
-        if (f->instruction_start > f->instruction_end || f->instruction_end > c->instruction_count) {
-            metal_error(e, "Metal handle closure instruction range is invalid");
-            return false;
-        }
-        if (stack[depth].cursor == f->instruction_end) {
-            if (depth == 0u) return false;
-            --depth;
-            continue;
-        }
-        const IrInstruction *ir = &c->instructions[stack[depth].cursor++];
-        if (ir->opcode == IR_HANDLE && ir->operands.scalar.binding == resource) return true;
-        if (ir->opcode != IR_CALL) continue;
-        const uint32_t callee = ir->operands.scalar.binding;
-        if (callee >= c->function_count || depth + 1u == DOE_METAL_MAX_DEPTH) {
-            metal_error(e, "Metal handle closure call identity or depth is invalid");
-            return false;
-        }
-        for (unsigned i = 0u; i <= depth; ++i) {
-            if (stack[i].function == callee) {
-                metal_error(e, "Metal handle closure contains a recursive call");
-                return false;
-            }
-        }
-        ++depth;
-        stack[depth].function = callee;
-        stack[depth].cursor = c->functions[callee].instruction_start;
-    }
-}
+ * fields or nullable copies. The function closure knows which each one needs. */
 void metal_handle_arguments(MetalEmitter *e, uint32_t function, bool declaration) {
+    if (function >= e->closure.function_count) {
+        metal_error(e, "Metal handle closure function identity is invalid");
+        return;
+    }
     for (uint32_t i = 0u; i < e->module->resource_count && !e->failed; ++i) {
-        if (!type_handle(e->module, e->module->resources[i].type) || !function_resource(e, function, i)) continue;
+        if (!target_function_handle(&e->closure, function, i)) continue;
         metal_text(e, ", ");
         if (declaration) {
             metal_handle_type(e, e->module->resources[i].type);

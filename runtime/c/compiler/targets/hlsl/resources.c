@@ -72,26 +72,28 @@ void hlsl_inline_store_open(HlslEmitter *e, uint32_t resource) {
 void hlsl_inline_store_close(HlslEmitter *e, uint32_t resource) {
     hlsl_text(e, hlsl_raw_storage(e->module, resource) ? "));\n" : ");\n");
 }
-/* A scalar helper is still needed when an aggregate helper's recursion reaches
- * it; direct accesses of that scalar type are inlined at their sites. */
-static bool helper_needed(HlslEmitter *e, uint32_t resource, TypeId type, bool store, const char **error) {
+/* Mark the types that one resource's load (bit 0) and store (bit 1) helpers
+ * serve. A scalar helper is still needed when an aggregate helper's recursion
+ * reaches it; direct accesses of that scalar type are inlined at their sites. */
+static bool mark_accesses(HlslEmitter *e, uint32_t category, uint32_t root) {
     const CompilerWorkspace *c = e->module;
-    if (!hlsl_inline_scalar(c, type))
-        return target_access_helper_used(c, &e->closure, ROOT_RESOURCE, resource, type, store, &e->traversal_left, error);
-    for (uint32_t function = 0u; function < c->function_count; ++function) {
-        if (!target_spend(&e->traversal_left, error)) return false;
-        if (!target_function_used(&e->closure, function)) continue;
+    const char *error = NULL;
+    bool ok = target_marks_begin(&e->closure, &e->traversal_left, &error);
+    for (uint32_t function = 0u; ok && function < c->function_count; ++function) {
         const FunctionRecord *f = &c->functions[function];
-        for (uint32_t i = f->instruction_start; i < f->instruction_end; ++i) {
-            if (!target_spend(&e->traversal_left, error)) return false;
+        ok = target_spend(&e->traversal_left, &error);
+        if (!ok || !target_function_used(&e->closure, function)) continue;
+        for (uint32_t i = f->instruction_start; ok && i < f->instruction_end; ++i) {
             const IrInstruction *ir = &c->instructions[i];
-            if (ir->opcode != (store ? IR_ACCESS_STORE : IR_ACCESS_LOAD) || ir->type == type ||
-                ir->operands.access.category != ROOT_RESOURCE || ir->operands.access.root != resource) continue;
-            if (target_memory_dependency(c, &e->closure, ir->type, type, &e->traversal_left, error)) return true;
-            if (*error != NULL) return false;
+            const bool store = ir->opcode == IR_ACCESS_STORE;
+            ok = target_spend(&e->traversal_left, &error);
+            if (!ok || (!store && ir->opcode != IR_ACCESS_LOAD) || ir->operands.access.category != category ||
+                ir->operands.access.root != root || (category == ROOT_RESOURCE && hlsl_inline_scalar(c, ir->type))) continue;
+            ok = target_mark_memory(c, &e->closure, ir->type, store ? 2u : 1u, &e->traversal_left, &error);
         }
     }
-    return false;
+    if (!ok) hlsl_error(e, error);
+    return ok;
 }
 /* Constant-buffer carriers are padded by the native binding owner. Storage
  * half accesses, unlike CBV carriers, are individually two-byte native ops. */
@@ -246,13 +248,10 @@ static void immediate_resource(HlslEmitter *e) {
     for (uint32_t i = 0u; i < words && !e->failed; ++i)
         hlsl_format(e,"    if (index == %uu) return r%u_word%u;\n",i,key,i);
     hlsl_text(e,"    return 0u;\n}\n");
+    if (!mark_accesses(e, ROOT_WORKGROUP, root)) return;
     for (unsigned pass = 0u; pass < 2u; ++pass) {
         for (TypeId type = IR_I32; type < IR_PRIMITIVE_COUNT+c->type_count && !e->failed; ++type) {
-            if (!memory_type(c,type)) continue;
-            const char *error = NULL;
-            const bool used = target_access_helper_used(c,&e->closure,ROOT_WORKGROUP,root,type,false,&e->traversal_left,&error);
-            if (error != NULL) { hlsl_error(e,error); return; }
-            if (!used) continue;
+            if (!memory_type(c,type) || !target_type_marked(&e->closure,type,1u)) continue;
             if (pass == 0u) { signature(e,key,type,false); hlsl_text(e,";\n"); }
             else body(e,key,type,false);
         }
@@ -283,14 +282,12 @@ void hlsl_resources(HlslEmitter *e) {
         declare_resource(e, resource);
         const bool writable = c->resources[resource].kind == DOE_COMPILER_STORAGE_BUFFER &&
             c->resources[resource].access == DOE_COMPILER_READ_WRITE;
+        if (!mark_accesses(e, ROOT_RESOURCE, resource)) return;
         for (unsigned pass = 0u; pass < 2u; ++pass) {
             for (TypeId type = IR_I32; type < IR_PRIMITIVE_COUNT + c->type_count && !e->failed; ++type) {
                 if (!memory_type(c, type)) continue;
                 for (unsigned mode = 0u; mode < (writable ? 2u : 1u); ++mode) {
-                    const char *error = NULL;
-                    const bool used = helper_needed(e, resource, type, mode != 0u, &error);
-                    if (error != NULL) { hlsl_error(e, error); return; }
-                    if (!used) continue;
+                    if (!target_type_marked(&e->closure, type, 1u << mode)) continue;
                     if (type_size(c, type) > UINT32_MAX) {
                         hlsl_error(e, "HLSL value layout exceeds 32-bit byte addressing");
                         return;

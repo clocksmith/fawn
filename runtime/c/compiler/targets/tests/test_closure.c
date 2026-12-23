@@ -26,14 +26,19 @@ static void shared_dags(void) {
         .types = types, .type_count = 25u, .members = members, .member_count = 50u};
     unsigned char bytes[27u + 25u + IR_PRIMITIVE_COUNT];
     TargetClosure closure;
-    assert(target_closure_bind(&c, (DoeTargetScratch){bytes, sizeof(bytes)}, &closure));
+    assert(target_closure_bind(&c, (DoeTargetScratch){bytes, sizeof(bytes)}, false, &closure));
     uint64_t work = 1000u;
     const char *error = NULL;
     assert(target_closure_build(&c, 0u, &closure, &work, &error) && error == NULL);
     assert(work >= 800u && target_function_used(&closure, 0u));
     assert(!target_function_used(&closure, 26u));
-    assert(!target_memory_dependency(&c, &closure, 24u + IR_PRIMITIVE_COUNT, IR_F32, &work, &error) && error == NULL);
+    assert(target_marks_begin(&closure, &work, &error));
+    /* 25 roots whose graphs overlap: every type is walked once, and a second bit is independent. */
+    for (TypeId root = IR_PRIMITIVE_COUNT; root < IR_PRIMITIVE_COUNT + 25u; ++root)
+        assert(target_mark_memory(&c, &closure, root, 1u, &work, &error) && error == NULL);
     assert(work >= 600u && target_function_used(&closure, 0u));
+    assert(target_type_marked(&closure, IR_U32, 1u) && !target_type_marked(&closure, IR_F32, 1u));
+    assert(!target_type_marked(&closure, IR_U32, 2u));
     assert(target_type_order_begin(&closure, &work, &error));
     unsigned type_depth;
     assert(target_type_depth(&c, &closure, 24u + IR_PRIMITIVE_COUNT, &type_depth, &work, &error));
@@ -50,6 +55,46 @@ static void shared_dags(void) {
     assert(target_closure_build(&c, 0u, &closure, &work, &error));
     work = 0u;
     assert(!target_closure_build(&c, 0u, &closure, &work, &error));
+}
+/* A function needs the textures of everything it calls, through shared callees as well. */
+static void function_handles(void) {
+    enum { LEVELS = 25, FUNCTIONS = LEVELS + 1, RESOURCES = 20 };
+    FunctionRecord functions[FUNCTIONS] = {0};
+    IrInstruction ir[2 * LEVELS + 2] = {0};
+    ResourceRecord resources[RESOURCES] = {0};
+    EntryRecord entry = {.function = LEVELS};
+    functions[0].instruction_end = 1u;
+    ir[0].opcode = IR_HANDLE;
+    ir[0].operands.scalar.binding = 17u;
+    for (uint32_t i = 1u; i <= LEVELS; ++i) {
+        functions[i].instruction_start = 2u * i - 1u;
+        functions[i].instruction_end = 2u * i + 1u;
+        for (uint32_t call = 0u; call < 2u; ++call) {
+            ir[2u * i - 1u + call].opcode = IR_CALL;
+            ir[2u * i - 1u + call].operands.scalar.binding = i - 1u;
+        }
+    }
+    functions[LEVELS].instruction_end = 2u * LEVELS + 2u;
+    ir[2 * LEVELS + 1].opcode = IR_HANDLE;
+    ir[2 * LEVELS + 1].operands.scalar.binding = 3u;
+    CompilerWorkspace c = {.functions = functions, .function_count = FUNCTIONS, .instructions = ir,
+        .instruction_count = 2u * LEVELS + 2u, .entries = &entry, .entry_count = 1u,
+        .resources = resources, .resource_count = RESOURCES};
+    unsigned char bytes[FUNCTIONS + IR_PRIMITIVE_COUNT + FUNCTIONS * (RESOURCES / 8 + 1)];
+    size_t needed;
+    TargetClosure closure;
+    uint64_t work = 1000u;
+    const char *error = NULL;
+    assert(doe_target_scratch_bytes(&c, true, &needed) && needed == sizeof(bytes));
+    assert(target_closure_bind(&c, (DoeTargetScratch){bytes, sizeof(bytes)}, true, &closure));
+    assert(target_closure_build(&c, 0u, &closure, &work, &error) && error == NULL);
+    for (uint32_t i = 0u; i < FUNCTIONS; ++i) {
+        assert(target_function_handle(&closure, i, 17u));
+        assert(target_function_handle(&closure, i, 3u) == (i == LEVELS));
+        assert(!target_function_handle(&closure, i, 16u));
+    }
+    ir[0].operands.scalar.binding = RESOURCES;
+    assert(!target_closure_build(&c, 0u, &closure, &work, &error) && error != NULL);
 }
 int main(void) {
     shared_dags();
@@ -68,25 +113,28 @@ int main(void) {
         .types = types, .type_count = 2u, .members = members, .member_count = 2u};
     unsigned char scratch[32];
     TargetClosure closure;
-    assert(!target_closure_bind(&c, (DoeTargetScratch){scratch, 1u}, &closure));
-    assert(target_closure_bind(&c, (DoeTargetScratch){scratch, sizeof(scratch)}, &closure));
+    assert(!target_closure_bind(&c, (DoeTargetScratch){scratch, 1u}, false, &closure));
+    assert(target_closure_bind(&c, (DoeTargetScratch){scratch, sizeof(scratch)}, false, &closure));
     uint64_t work = 10000u;
     const char *error = NULL;
     assert(target_closure_build(&c, 0u, &closure, &work, &error));
     assert(target_function_used(&closure, 1u));
     assert(!target_function_used(&closure, 2u));
-    assert(target_access_helper_used(&c, &closure, ROOT_RESOURCE, 0u, IR_F32, true, &work, &error));
-    assert(!target_access_helper_used(&c, &closure, ROOT_RESOURCE, 0u, IR_F32, false, &work, &error));
-    assert(!target_access_helper_used(&c, &closure, ROOT_RESOURCE, 1u, IR_F32, true, &work, &error));
-    assert(!target_memory_dependency(&c, &closure, IR_PRIMITIVE_COUNT, IR_I32, &work, &error) && error == NULL);
+    assert(target_marks_begin(&closure, &work, &error));
+    assert(target_mark_memory(&c, &closure, IR_PRIMITIVE_COUNT, 4u, &work, &error) && error == NULL);
+    assert(target_type_marked(&closure, IR_F32, 4u) && target_type_marked(&closure, IR_U32, 4u));
+    assert(target_type_marked(&closure, IR_PRIMITIVE_COUNT + 1u, 4u) && !target_type_marked(&closure, IR_I32, 4u));
+    assert(target_marks_begin(&closure, &work, &error) && !target_type_marked(&closure, IR_F32, 4u));
     types[1].kind = TYPE_VECTOR;
     types[1].element = IR_F32;
     types[1].count = 4u;
-    assert(!target_memory_dependency(&c, &closure, IR_PRIMITIVE_COUNT, IR_F32, &work, &error) && error == NULL);
-    assert(target_memory_dependency(&c, &closure, IR_PRIMITIVE_COUNT, IR_PRIMITIVE_COUNT + 1u, &work, &error));
+    assert(target_mark_memory(&c, &closure, IR_PRIMITIVE_COUNT, 1u, &work, &error) && error == NULL);
+    assert(target_type_marked(&closure, IR_PRIMITIVE_COUNT + 1u, 1u) && !target_type_marked(&closure, IR_F32, 1u));
+    /* A malformed cyclic graph ends, because a marked type is not walked again. */
     types[1].kind = TYPE_ARRAY;
     types[1].element = IR_PRIMITIVE_COUNT;
-    assert(!target_memory_dependency(&c, &closure, IR_PRIMITIVE_COUNT, IR_F32, &work, &error) && error != NULL);
+    assert(target_mark_memory(&c, &closure, IR_PRIMITIVE_COUNT, 2u, &work, &error) && error == NULL);
+    assert(!target_mark_memory(&c, &closure, 99u, 1u, &work, &error) && error != NULL);
     error = NULL;
     ir[0].operands.scalar.binding = 0u;
     assert(!target_closure_build(&c, 0u, &closure, &work, &error) && error != NULL);
@@ -95,7 +143,8 @@ int main(void) {
     assert(!target_closure_build(&c, 0u, &closure, &work, &error) && error != NULL);
     error = NULL;
     work = 0u;
-    assert(!target_memory_dependency(&c, &closure, IR_U32, IR_U32, &work, &error) && error != NULL);
-    puts("Shared target closure: transitive calls, exact root/mode, aggregate dependencies, cycles and work bounds passed.");
+    assert(!target_mark_memory(&c, &closure, IR_U32, 1u, &work, &error) && error != NULL);
+    function_handles();
+    puts("Shared target closure: transitive calls, texture parameters, helper marks, cycles and work bounds passed.");
     return 0;
 }

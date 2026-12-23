@@ -222,53 +222,51 @@ static void memory_body(MetalEmitter *e, TypeId type, unsigned mode) {
     }
     metal_text(e, "}\n");
 }
+/* Which helpers a type needs, one bit each: resource loads, uniform loads and
+ * resource stores in that order, then workgroup loads and stores. */
+enum { MARK_LOAD = 1u, MARK_UNIFORM = 2u, MARK_STORE = 4u, MARK_WORKGROUP_LOAD = 8u, MARK_WORKGROUP_STORE = 16u };
 /* A 32-bit scalar resource helper is needed only when an aggregate helper's
  * recursion reaches it; direct accesses of that scalar are written at their site. */
-static bool resource_helper_used(MetalEmitter *e, uint32_t resource, TypeId type, bool store, const char **error) {
+static unsigned access_mark(MetalEmitter *e, const IrInstruction *ir) {
     const CompilerWorkspace *c = e->module;
-    if (!metal_direct_scalar(type))
-        return target_access_helper_used(c, &e->closure, ROOT_RESOURCE, resource, type, store, &e->traversal_left, error);
-    for (uint32_t function = 0u; function < c->function_count; ++function) {
-        if (!target_spend(&e->traversal_left, error)) return false;
-        if (!target_function_used(&e->closure, function)) continue;
+    const bool store = ir->opcode == IR_ACCESS_STORE;
+    const uint32_t root = ir->operands.access.root;
+    if (!store && ir->opcode != IR_ACCESS_LOAD) return 0u;
+    if (ir->operands.access.category == ROOT_RESOURCE && root < c->resource_count) {
+        if (metal_direct_scalar(ir->type)) return 0u;
+        if (c->resources[root].kind == DOE_COMPILER_UNIFORM_BUFFER) return store ? 0u : MARK_UNIFORM;
+        return c->resources[root].kind != DOE_COMPILER_STORAGE_BUFFER ? 0u : store ? MARK_STORE : MARK_LOAD;
+    }
+    if (ir->operands.access.category != ROOT_WORKGROUP || root >= c->workgroup_count) return 0u;
+    const uint32_t space = c->workgroups[root].state.resolved.address_space;
+    if (space == MODULE_IMMEDIATE) return store ? 0u : MARK_UNIFORM;
+    if (space != MODULE_WORKGROUP) return 0u;
+    return store ? MARK_WORKGROUP_STORE : MARK_WORKGROUP_LOAD;
+}
+static void mark_accesses(MetalEmitter *e) {
+    const CompilerWorkspace *c = e->module;
+    const char *error = NULL;
+    bool ok = target_marks_begin(&e->closure, &e->traversal_left, &error);
+    for (uint32_t function = 0u; ok && function < c->function_count; ++function) {
         const FunctionRecord *f = &c->functions[function];
-        for (uint32_t i = f->instruction_start; i < f->instruction_end; ++i) {
-            if (!target_spend(&e->traversal_left, error)) return false;
-            const IrInstruction *ir = &c->instructions[i];
-            if (ir->opcode != (store ? IR_ACCESS_STORE : IR_ACCESS_LOAD) || ir->type == type ||
-                ir->operands.access.category != ROOT_RESOURCE || ir->operands.access.root != resource) continue;
-            if (target_memory_dependency(c, &e->closure, ir->type, type, &e->traversal_left, error)) return true;
-            if (*error != NULL) return false;
+        ok = target_spend(&e->traversal_left, &error);
+        if (!ok || !target_function_used(&e->closure, function)) continue;
+        for (uint32_t i = f->instruction_start; ok && i < f->instruction_end; ++i) {
+            const unsigned mark = access_mark(e, &c->instructions[i]);
+            ok = target_spend(&e->traversal_left, &error) && (mark == 0u ||
+                target_mark_memory(c, &e->closure, c->instructions[i].type, mark, &e->traversal_left, &error));
         }
     }
-    return false;
+    if (!ok) metal_error(e, error);
 }
-static bool memory_helper_used(MetalEmitter *e, TypeId type, unsigned mode) {
-    const CompilerWorkspace *c = e->module;
-    for (uint32_t i = 0u; i < c->resource_count; ++i) {
-        const uint32_t kind = c->resources[i].kind;
-        if ((mode == 1u && kind != DOE_COMPILER_UNIFORM_BUFFER) ||
-            (mode != 1u && kind != DOE_COMPILER_STORAGE_BUFFER)) continue;
-        const char *error = NULL;
-        const bool used = resource_helper_used(e, i, type, mode == 2u, &error);
-        if (error != NULL) { metal_error(e, error); return false; }
-        if (used) return true;
-    }
-    if (mode == 1u) for (uint32_t i = 0u; i < c->workgroup_count; ++i) {
-        if (c->workgroups[i].state.resolved.address_space != MODULE_IMMEDIATE) continue;
-        const char *error = NULL;
-        const bool used = target_access_helper_used(c,&e->closure,ROOT_WORKGROUP,i,type,false,&e->traversal_left,&error);
-        if (error != NULL) { metal_error(e,error); return false; }
-        if (used) return true;
-    }
-    return false;
-}
+/* Leaves the marks of both kinds of helper for metal_workgroup_helpers. */
 void metal_memory_helpers(MetalEmitter *e) {
+    mark_accesses(e);
     for (unsigned pass = 0u; pass < 2u; ++pass) {
         for (TypeId type = IR_I32; type < IR_PRIMITIVE_COUNT + e->module->type_count && !e->failed; ++type) {
             if (!memory_type(e->module, type)) continue;
             for (unsigned mode = 0u; mode < 3u; ++mode) {
-                if (!memory_helper_used(e, type, mode)) continue;
+                if (!target_type_marked(&e->closure, type, (unsigned)MARK_LOAD << mode)) continue;
                 if (pass == 0u) {
                     memory_signature(e, type, mode);
                     metal_text(e, ";\n");
@@ -321,18 +319,6 @@ static void workgroup_body(MetalEmitter *e, TypeId type, bool store) {
     }
     metal_text(e, "}\n");
 }
-static bool workgroup_helper_used(MetalEmitter *e, TypeId type, bool store) {
-    const CompilerWorkspace *c = e->module;
-    for (uint32_t i = 0u; i < c->workgroup_count; ++i) {
-        if (!metal_selected_workgroup(e, i) || c->workgroups[i].state.resolved.address_space != MODULE_WORKGROUP) continue;
-        const char *error = NULL;
-        const bool used = target_access_helper_used(c, &e->closure,
-            ROOT_WORKGROUP, i, type, store, &e->traversal_left, &error);
-        if (error != NULL) { metal_error(e, error); return false; }
-        if (used) return true;
-    }
-    return false;
-}
 void metal_workgroup_helpers(MetalEmitter *e) {
     if (e->module->workgroup_count == 0u) return;
     for (unsigned pass = 0u; pass < 2u; ++pass) {
@@ -341,7 +327,7 @@ void metal_workgroup_helpers(MetalEmitter *e) {
             if (type >= IR_PRIMITIVE_COUNT && ((type_flags(e->module, type) & TYPE_CONSTRUCTIBLE) == 0u ||
                 (type_flags(e->module, type) & TYPE_ABSTRACT) != 0u)) continue;
             for (unsigned mode = 0u; mode < 2u; ++mode) {
-                if (!workgroup_helper_used(e, type, mode != 0u)) continue;
+                if (!target_type_marked(&e->closure, type, (unsigned)MARK_WORKGROUP_LOAD << mode)) continue;
                 if (pass == 0u) {
                     workgroup_signature(e, type, mode != 0u);
                     metal_text(e, ";\n");

@@ -19,12 +19,10 @@ void metal_zero(MetalEmitter *e, TypeId type) {
     metal_type(e, type);
     metal_text(e, type_matrix(e->module, type) ? "(0.0f)" : "{}");
 }
-static bool zero_dependency(MetalEmitter *e, TypeId root, TypeId wanted) {
+enum { ZERO_NEEDED = 1u }; /* The only bit of the type map in use here. */
+static void zero_mark(MetalEmitter *e, TypeId root) {
     const char *error = NULL;
-    const bool used = target_memory_dependency(e->module, &e->closure, root, wanted,
-        &e->traversal_left, &error);
-    if (error != NULL) metal_error(e, error);
-    return used;
+    if (!target_mark_memory(e->module, &e->closure, root, ZERO_NEEDED, &e->traversal_left, &error)) metal_error(e, error);
 }
 static bool zero_spend(MetalEmitter *e) {
     const char *error = NULL;
@@ -32,34 +30,37 @@ static bool zero_spend(MetalEmitter *e) {
     metal_error(e, error);
     return false;
 }
-static bool zero_used(MetalEmitter *e, TypeId type) {
+/* Private variables, locals and values may all need an initializer. */
+static void zero_mark_all(MetalEmitter *e) {
     const CompilerWorkspace *c = e->module;
+    const char *error = NULL;
+    if (!target_marks_begin(&e->closure, &e->traversal_left, &error)) { metal_error(e, error); return; }
     for (uint32_t i = 0u; i < c->workgroup_count && zero_spend(e); ++i)
-        if (metal_selected_workgroup(e, i) && c->workgroups[i].state.resolved.address_space == MODULE_PRIVATE &&
-            zero_dependency(e, c->workgroups[i].type, type)) return true;
+        if (metal_selected_workgroup(e, i) && c->workgroups[i].state.resolved.address_space == MODULE_PRIVATE)
+            zero_mark(e, c->workgroups[i].type);
     for (uint32_t i = 0u; i < c->function_count && !e->failed && zero_spend(e); ++i) {
         if (!target_function_used(&e->closure, i)) continue;
         const FunctionRecord *f = &c->functions[i];
         if (f->instruction_start > f->instruction_end || f->instruction_end > c->instruction_count ||
             f->local_start > c->local_count || f->local_count > c->local_count - f->local_start) {
             metal_error(e, "Metal zero root function range is invalid");
-            return false;
+            return;
         }
         for (uint32_t j = f->local_start; j < f->local_start + f->local_count && !e->failed; ++j)
-            if (zero_dependency(e, c->locals[j].type, type)) return true;
+            zero_mark(e, c->locals[j].type);
         for (uint32_t j = f->instruction_start; j < f->instruction_end && !e->failed; ++j)
-            if (c->instructions[j].result != 0u && zero_dependency(e, c->instructions[j].type, type)) return true;
+            if (c->instructions[j].result != 0u) zero_mark(e, c->instructions[j].type);
     }
-    return false;
 }
 void metal_zero_helpers(MetalEmitter *e) {
     const CompilerWorkspace *c = e->module;
+    zero_mark_all(e);
     for (unsigned pass = 0u; pass < 2u; ++pass) {
         for (uint32_t i = 0u; i < c->type_count && !e->failed; ++i) {
             const TypeRecord *t = &c->types[i];
             if ((t->kind != TYPE_ARRAY && t->kind != TYPE_STRUCT) ||
                 (t->flags & TYPE_CONSTRUCTIBLE) == 0u || (t->flags & TYPE_ABSTRACT) != 0u ||
-                !zero_used(e, i + IR_PRIMITIVE_COUNT)) continue;
+                !target_type_marked(&e->closure, i + IR_PRIMITIVE_COUNT, ZERO_NEEDED)) continue;
             metal_text(e, "inline ");
             metal_type(e, i + IR_PRIMITIVE_COUNT);
             metal_format(e, " doe_zero%u()", i + IR_PRIMITIVE_COUNT);

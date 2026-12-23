@@ -103,7 +103,7 @@ static void emit_entry(HlslEmitter *e, uint32_t entry) {
     e->uses_indexed_object_stores = false;
     e->entry = entry;
     e->traversal_left = 4096u * ((uint64_t)e->module->type_count +
-        e->module->member_count + e->module->instruction_count + 1u);
+        e->module->member_count + e->module->instruction_count + e->module->function_count + 1u);
     const char *closure_error = NULL;
     if (!target_closure_build(e->module, entry, &e->closure,
             &e->traversal_left, &closure_error)) {
@@ -177,7 +177,7 @@ DoeCompilerStatus doe_hlsl_emit(Source *source, const CompilerWorkspace *module,
         return DOE_COMPILER_INPUT_ERROR;
     }
     TargetClosure closure;
-    if (!target_closure_bind(module, scratch, &closure)) {
+    if (!target_closure_bind(module, scratch, false, &closure)) {
         (void)source_error(source, DOE_COMPILER_INPUT_ERROR, 0u, "invalid target closure scratch span");
         errno = saved_errno;
         return DOE_COMPILER_INPUT_ERROR;
@@ -223,7 +223,7 @@ DoeCompilerStatus doe_hlsl_emit_metadata(Source *source, const CompilerWorkspace
     *result = (DoeHlslResult){0};
     TargetClosure closure;
     if ((selected_entry != NO_ID && selected_entry >= module->entry_count) ||
-        !target_closure_bind(module, scratch, &closure)) {
+        !target_closure_bind(module, scratch, false, &closure)) {
         (void)source_error(source, DOE_COMPILER_INPUT_ERROR, 0u, "invalid HLSL metadata entry or scratch");
         errno = saved_errno;
         return DOE_COMPILER_INPUT_ERROR;

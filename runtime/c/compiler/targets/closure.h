@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: MIT
- * Resolve selected function closure once; query memory dependencies with a
- * completed-type map. Shared DAG edges never expand into repeated subtrees. */
+ * Resolve the selected function closure once, and mark the types that helpers
+ * are needed for in one pass. Shared DAG edges never expand into repeated
+ * subtrees, so the work grows with the size of the module and not with a
+ * product of its types, instructions and calls. */
 #ifndef DOE_TARGET_CLOSURE_H
 #define DOE_TARGET_CLOSURE_H
 #include "scratch.h"
@@ -8,7 +10,8 @@
 enum { TARGET_CLOSURE_DEPTH = 96 };
 typedef struct {
     unsigned char *functions, *types;
-    uint32_t function_count, type_count;
+    unsigned char *handles; /* Textures and samplers each function reaches, or NULL. */
+    uint32_t function_count, type_count, handle_stride;
 } TargetClosure;
 static inline bool target_spend_count(uint64_t *work, uint64_t count, const char **error) {
     if (*work < count) {
@@ -22,19 +25,39 @@ static inline bool target_spend(uint64_t *work, const char **error) {
     return target_spend_count(work, 1u, error);
 }
 static inline bool target_closure_bind(const CompilerWorkspace *c, DoeTargetScratch scratch,
-        TargetClosure *closure) {
+        bool handles, TargetClosure *closure) {
     size_t bytes;
-    if (!doe_target_scratch_bytes(c, &bytes) || scratch.data == NULL ||
+    if (!doe_target_scratch_bytes(c, handles, &bytes) || scratch.data == NULL ||
         scratch.capacity < bytes) return false;
-    *closure = (TargetClosure){scratch.data, scratch.data + c->function_count,
-        c->function_count, c->type_count + IR_PRIMITIVE_COUNT};
+    unsigned char *types = scratch.data + c->function_count;
+    *closure = (TargetClosure){.functions = scratch.data, .types = types,
+        .handles = handles ? types + c->type_count + IR_PRIMITIVE_COUNT : NULL,
+        .function_count = c->function_count, .type_count = c->type_count + IR_PRIMITIVE_COUNT,
+        .handle_stride = doe_target_handle_stride(c->resource_count)};
     return true;
+}
+/* A caller reaches every texture and sampler that its callee does. */
+static inline bool target_handles_inherit(TargetClosure *closure, uint32_t caller, uint32_t callee,
+        uint64_t *work, const char **error) {
+    if (closure->handles == NULL) return true;
+    if (!target_spend_count(work, closure->handle_stride, error)) return false;
+    unsigned char *into = closure->handles + (size_t)caller * closure->handle_stride;
+    const unsigned char *from = closure->handles + (size_t)callee * closure->handle_stride;
+    for (uint32_t i = 0u; i < closure->handle_stride; ++i) into[i] |= from[i];
+    return true;
+}
+static inline bool target_function_handle(const TargetClosure *closure, uint32_t function, uint32_t resource) {
+    return (closure->handles[(size_t)function * closure->handle_stride + resource / 8u] >> (resource % 8u) & 1u) != 0u;
 }
 static inline bool target_closure_build(const CompilerWorkspace *c, uint32_t selected,
         TargetClosure *closure, uint64_t *work, const char **error) {
     struct { uint32_t function, cursor; } frames[TARGET_CLOSURE_DEPTH];
     if (!target_spend_count(work, closure->function_count, error)) return false;
     memset(closure->functions, 0, closure->function_count);
+    if (closure->handles != NULL) {
+        if (!target_spend_count(work, (uint64_t)closure->function_count * closure->handle_stride, error)) return false;
+        memset(closure->handles, 0, (size_t)closure->function_count * closure->handle_stride);
+    }
     for (uint32_t entry = 0u; entry < c->entry_count; ++entry) {
         if (selected != NO_ID && selected != entry) continue;
         uint32_t depth = 0u, function = c->entries[entry].function;
@@ -58,16 +81,30 @@ static inline bool target_closure_build(const CompilerWorkspace *c, uint32_t sel
                 closure->functions[function] = 2u;
                 if (depth == 0u) break;
                 --depth;
+                if (!target_handles_inherit(closure, frames[depth].function, function, work, error)) return false;
                 continue;
             }
             const IrInstruction *ir = &c->instructions[frames[depth].cursor++];
+            if (ir->opcode == IR_HANDLE && closure->handles != NULL) {
+                const uint32_t resource = ir->operands.scalar.binding;
+                if (resource >= c->resource_count) {
+                    *error = "target handle does not identify its declared typed resource";
+                    return false;
+                }
+                closure->handles[(size_t)function * closure->handle_stride + resource / 8u] |=
+                    (unsigned char)(1u << (resource % 8u));
+                continue;
+            }
             if (ir->opcode != IR_CALL) continue;
             const uint32_t callee = ir->operands.scalar.binding;
             if (callee >= closure->function_count) {
                 *error = "target call graph has an invalid function identity";
                 return false;
             }
-            if (closure->functions[callee] == 2u) continue;
+            if (closure->functions[callee] == 2u) {
+                if (!target_handles_inherit(closure, function, callee, work, error)) return false;
+                continue;
+            }
             if (closure->functions[callee] == 1u) {
                 *error = "target call graph is cyclic";
                 return false;
@@ -87,56 +124,60 @@ static inline bool target_closure_build(const CompilerWorkspace *c, uint32_t sel
 static inline bool target_function_used(const TargetClosure *closure, uint32_t function) {
     return function < closure->function_count && closure->functions[function] == 2u;
 }
-/* Arrays/structures call child helpers; vector transfers are leaves. The type
- * map is independent of live function closure and reset for each dependency. */
-static inline bool target_memory_dependency(const CompilerWorkspace *c, TargetClosure *closure,
-        TypeId root, TypeId wanted, uint64_t *work, const char **error) {
+/* Bits in the type map answer "is a helper for this type needed?" for up to
+ * eight kinds of helper. Clear once, mark every root, then read. */
+static inline bool target_marks_begin(TargetClosure *closure, uint64_t *work, const char **error) {
+    if (!target_spend_count(work, closure->type_count, error)) return false;
+    memset(closure->types, 0, closure->type_count);
+    return true;
+}
+static inline bool target_type_marked(const TargetClosure *closure, TypeId type, unsigned bit) {
+    return (closure->types[type] & bit) != 0u;
+}
+/* Mark a type and all it contains. Array and structure helpers call those of
+ * their children; vectors are leaves. The children of a marked type are marked
+ * too, so each type is walked at most once per bit however many roots there are. */
+static inline bool target_mark_memory(const CompilerWorkspace *c, TargetClosure *closure,
+        TypeId root, unsigned bit, uint64_t *work, const char **error) {
     struct { TypeId type; uint32_t child; } frames[TARGET_CLOSURE_DEPTH];
-    if (root >= closure->type_count || wanted >= closure->type_count) {
+    if (root >= closure->type_count) {
         *error = "target memory type identity is invalid";
         return false;
     }
-    if (!target_spend_count(work, closure->type_count, error)) return false;
-    memset(closure->types, 0, closure->type_count);
+    if (!target_spend(work, error)) return false;
+    if (target_type_marked(closure, root, bit)) return true;
     uint32_t depth = 0u;
     frames[0].type = root;
     frames[0].child = 0u;
-    closure->types[root] = 1u;
+    closure->types[root] = (unsigned char)(closure->types[root] | bit);
     for (;;) {
         if (!target_spend(work, error)) return false;
         const TypeId type = frames[depth].type;
-        if (type == wanted) return true;
         const TypeRecord *t = type >= IR_PRIMITIVE_COUNT ? &c->types[type - IR_PRIMITIVE_COUNT] : NULL;
-        const uint32_t children = t != NULL && t->kind == TYPE_STRUCT ? t->count :
+        const bool structure = t != NULL && t->kind == TYPE_STRUCT;
+        const uint32_t children = structure ? t->count :
             t != NULL && (t->kind == TYPE_ARRAY || t->kind == TYPE_MATRIX) ? 1u : 0u;
-        if (t != NULL && t->kind == TYPE_STRUCT &&
-            (t->element > c->member_count || t->count > c->member_count - t->element)) {
+        if (structure && (t->element > c->member_count || t->count > c->member_count - t->element)) {
             *error = "target memory member range is invalid";
             return false;
         }
         if (frames[depth].child == children) {
-            closure->types[type] = 2u;
-            if (depth == 0u) return false;
+            if (depth == 0u) return true;
             --depth;
             continue;
         }
-        const TypeId child = (t->kind == TYPE_ARRAY || t->kind == TYPE_MATRIX) ? t->element :
-            c->members[t->element + frames[depth].child].type;
+        const TypeId child = structure ? c->members[t->element + frames[depth].child].type : t->element;
         ++frames[depth].child;
         if (child >= closure->type_count) {
             *error = "target memory type identity is invalid";
             return false;
         }
-        if (closure->types[child] == 2u) continue;
-        if (closure->types[child] == 1u) {
-            *error = "target memory type graph is cyclic";
-            return false;
-        }
+        if (target_type_marked(closure, child, bit)) continue;
         if (depth + 1u == TARGET_CLOSURE_DEPTH) {
             *error = "target memory type exceeds bounded nesting";
             return false;
         }
-        closure->types[child] = 1u;
+        closure->types[child] = (unsigned char)(closure->types[child] | bit);
         ++depth;
         frames[depth].type = child;
         frames[depth].child = 0u;
@@ -211,23 +252,5 @@ static inline bool target_type_depth(const CompilerWorkspace *c, TargetClosure *
         frames[depth].type = child;
         frames[depth].child = frames[depth].maximum = 0u;
     }
-}
-static inline bool target_access_helper_used(const CompilerWorkspace *c, TargetClosure *closure,
-        uint32_t category, uint32_t root, TypeId type, bool store,
-        uint64_t *work, const char **error) {
-    for (uint32_t function = 0u; function < c->function_count; ++function) {
-        if (!target_spend(work, error)) return false;
-        if (!target_function_used(closure, function)) continue;
-        const FunctionRecord *f = &c->functions[function];
-        for (uint32_t i = f->instruction_start; i < f->instruction_end; ++i) {
-            if (!target_spend(work, error)) return false;
-            const IrInstruction *ir = &c->instructions[i];
-            if (ir->opcode != (store ? IR_ACCESS_STORE : IR_ACCESS_LOAD) ||
-                ir->operands.access.category != category || ir->operands.access.root != root) continue;
-            if (target_memory_dependency(c, closure, ir->type, type, work, error)) return true;
-            if (*error != NULL) return false;
-        }
-    }
-    return false;
 }
 #endif
