@@ -9,6 +9,7 @@ const run = promisify(execFile);
 const SERVER = process.env.LUCIA_SERVER || resolve(import.meta.dirname, '../../../../../hatch/lucia/server.mjs');
 const PORT = Number(process.env.LUCIA_PORT || 8460);
 const LOGS = process.env.DECO_LINK_LOGS || join(homedir(), '.local/share/deco/chrome-link');
+const APP = process.env.LUCIA_APP; // Lucia.app, so macOS can ask about the microphone in her name.
 const url = `http://127.0.0.1:${PORT}/`;
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 let starting = null;
@@ -32,7 +33,10 @@ async function start() {
   const file = join(LOGS, 'lucia.log');
   const log = openSync(file, 'w', 0o600);
   // On its own, so she stays when Chrome lets the helper go.
-  const child = spawn(process.execPath, [SERVER, '--movie'], { cwd: resolve(SERVER, '..'), env: { ...process.env, PORT: String(PORT) }, detached: true, stdio: ['ignore', log, log] });
+  const [command, args] = APP && existsSync(APP)
+    ? ['open', ['-W', '-n', '-g', '-o', file, '--stderr', file, '--env', `PORT=${PORT}`, '--env', `PATH=${process.env.PATH}`, APP, '--args', process.execPath, SERVER, '--movie']]
+    : [process.execPath, [SERVER, '--movie']];
+  const child = spawn(command, args, { cwd: resolve(SERVER, '..'), env: { ...process.env, PORT: String(PORT) }, detached: true, stdio: ['ignore', log, log] });
   closeSync(log);
   let ended = false;
   child.on('error', () => (ended = true));
@@ -45,7 +49,8 @@ async function start() {
     if (/^Listening\b/m.test(said)) return { on: true, url };
     await pause(250);
   }
-  process.kill(child.pid, 'SIGTERM');
+  const pid = await find();
+  process.kill(pid ?? child.pid, 'SIGTERM');
   throw new Error('Lucia did not start listening');
 }
 

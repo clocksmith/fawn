@@ -73,17 +73,29 @@ const frame = (value) => {
 // The full Deco tool set, under the name other sessions will see.
 export async function openLink(name) {
   mkdirSync(LOGS, { recursive: true, mode: 0o700 });
-  process.env.DECO_BUS_NAME = name;
   const { MeshMcpServer } = await import(pathToFileURL(join(DECO, 'ouroboros/deco/mesh/tools/mcp.mjs')).href);
-  const mesh = new MeshMcpServer({ mode: 'owner' });
-  mesh.bus.start({ name });
+  // Another window, or a helper that has only just closed, may still hold the first number.
+  const open = (n) => {
+    const free = name.replace(/\d+$/, n);
+    process.env.DECO_BUS_NAME = free;
+    const mesh = new MeshMcpServer({ mode: 'owner' });
+    try {
+      mesh.bus.start({ name: free });
+      return mesh;
+    } catch (error) {
+      if (error.code !== 'name_taken' || n >= 20) throw error;
+      return open(n + 1);
+    }
+  };
+  const mesh = open(1);
   const link = createLink({ mesh, log: (entry) => appendFileSync(join(LOGS, 'calls.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`, { mode: 0o600 }) });
   return Object.assign(link, { stop: () => mesh.stop() });
 }
 
 if (import.meta.main) {
   console.log = console.error; // Only framed answers may reach stdout.
-  const link = await openLink('web-gemini-unknown-1');
+  let link = null; // Opened for Gemini's first call. Lucia's switch never needs it.
+  const deco = async (message) => (await (link ??= openLink('web-gemini-unknown-1')))(message);
   let held = Buffer.alloc(0);
   process.stdin.on('data', (part) => {
     held = Buffer.concat([held, part]);
@@ -91,8 +103,8 @@ if (import.meta.main) {
       const size = held.readUInt32LE(0);
       const message = JSON.parse(held.subarray(4, 4 + size).toString());
       held = held.subarray(4 + size);
-      (message.op === 'lucia' ? lucia(message.input) : link(message)).then((value) => ({ value: value ?? null }), (error) => ({ error: error.message })).then((answer) => process.stdout.write(frame({ id: message.id, ...answer })));
+      (message.op === 'lucia' ? lucia(message.input) : deco(message)).then((value) => ({ value: value ?? null }), (error) => ({ error: error.message })).then((answer) => process.stdout.write(frame({ id: message.id, ...answer })));
     }
   });
-  process.stdin.on('end', () => { link.stop(); process.exit(0); });
+  process.stdin.on('end', async () => { (await link?.catch(() => null))?.stop(); process.exit(0); });
 }
