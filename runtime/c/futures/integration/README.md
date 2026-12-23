@@ -1,51 +1,16 @@
-# Experimental retained native futures integration
+# Futures bridge archive
 
-This is the default-off retained Zig consumer of the accepted independent C
-futures owner. It is **not** a Zig-free runtime, a production-default switch,
-GPU completion qualification, or a speed claim. The frozen [contract](CONTRACT.md)
-and [source seals](CONTRACT.sha256) remain unchanged.
-
-## Build with existing tools
-
-Requirements: native Linux x86-64, GCC/G++, ar, Python 3, the repository-pinned
-Zig 0.15.2, and an installed Vulkan loader for retained native linking. No device
-is created by these checks. Nothing downloads a compiler or driver.
-
-From the repository root, with absolute paths supplied by the caller:
+[build_archive.sh](build_archive.sh) compiles the C futures owner and its layout
+bridge into `libdoe_futures_zig.a`, which the C instance and callback checks link:
 
 ```sh
 sh runtime/c/futures/integration/build_archive.sh "$OUTPUT/archive"
-cd runtime/zig
-"$ZIG" build dropin test-c-futures-integration -j1 -Doptimize=ReleaseFast \
-  -Dexperimental-c-futures-archive="$OUTPUT/archive/libdoe_futures_zig.a" \
-  --search-prefix "$VULKAN_LOADER_PREFIX" --cache-dir "$OUTPUT/cache" \
-  --global-cache-dir "$OUTPUT/global-cache" --prefix "$OUTPUT/install"
 ```
 
-Omitting the archive flag selects the unchanged `doe_future_ids.zig`, introduces
-no C header/bridge/archive dependency, and preserves existing default tests.
-The selected generic native test suites deliberately reject the flag: their
-unchanged stack fixtures and direct original-owner imports are not a selected C
-suite. Use `test-c-futures-integration` for the explicitly adapted integration
-cases. Selected non-native targets, the browser-Wasm artifact, and absent or
-relative archives are rejected instead of compiling C through Zig or falling back.
-The main, compute and full native module closures receive matching archive/header
-wiring; only the headless shared artifact is exercised in this increment.
-
-For fresh source-only reproduction of strict C/C++ consumers, selected/default
-native artifacts, focused tests, original-owner regressions, and real pthread
-setup/cleanup fault subprocesses:
-
-```sh
-sh runtime/c/futures/integration/run_checks.sh \
-  "$NEW_OUTPUT_DIRECTORY" "$ZIG" "$VULKAN_LOADER_PREFIX"
-```
-
-The script requires a new output directory and records commands, outputs, exit
-codes and observed costs. Plan enough disk for compiler caches and both artifacts.
-Do not substitute old binary results for a fresh source build. C archive sources
-are compiled by GCC only; retained platform stubs still follow the existing Zig
-build. No library test or link check establishes physical GPU support.
+The bridge was written for a Zig consumer that has been retired; see
+[MIGRATION.md](../../../../docs/c-migration/MIGRATION.md). The frozen
+[contract](CONTRACT.md) and [source seals](CONTRACT.sha256) are unchanged. The
+sections below describe that consumer's accepted behaviour.
 
 ## Lifetime and failure boundary
 

@@ -193,19 +193,7 @@ static void real_source(void) {
     }
     CHECK(found);
 }
-int main(int argc, char **argv) {
-    if (argc == 3 && strcmp(argv[1], "--case") == 0) {
-        unsigned which = (unsigned)strtoul(argv[2], NULL, 10);
-        if (which >= 16u) return 2;
-        fixture(which);
-        if (!dxil_source_native_optimize(&bridge, &function)) return 1;
-        const DxilIrExpr *e = result();
-        printf("%s %llu\n", e->kind == DXIL_IR_EXPR_INT_LIT ? "int_lit" :
-            e->kind == DXIL_IR_EXPR_PARAM_REF ? "param_ref" : "binary",
-            (unsigned long long)(e->kind == DXIL_IR_EXPR_INT_LIT ? e->uint_value : 0u));
-        return 0;
-    }
-    if (argc != 1) return 2;
+int main(void) {
     cases(); numeric_contract(); nested_effects(); references_and_failures(); real_source();
     TEST_SUMMARY("dxil_native_opt");
 }

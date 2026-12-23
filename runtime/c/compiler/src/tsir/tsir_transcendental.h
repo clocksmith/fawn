@@ -7,8 +7,8 @@
  * exp and tanh preserve its actual operation ordering and coefficients rather
  * than assuming host double/float libm returns identical bits. The source file
  * retains upstream attribution. sqrt retains its independently checked path.
- * Compile without fast math or contraction. Runtime-bit differential coverage
- * lives in tests/test_numeric_parity.py; it is not universal GPU qualification.
+ * Compile without fast math or contraction. Bit-exact agreement was checked
+ * until that interpreter was retired; it is not universal GPU qualification.
  * Darwin exp uses the same native expf entrypoint as retained Zig @exp;
  * its target-specific rounding is not the portable compiler_rt algorithm.
  * No function changes the caller's floating-point rounding mode. */

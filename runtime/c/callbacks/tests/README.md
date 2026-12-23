@@ -35,7 +35,6 @@ operation and status; a normal return is never acceptance. The author receipt
 records exact link flags and subprocess results. Fault wrappers do not implement
 a second completion queue.
 
-Selected native tests are separately registered through the existing Zig test
-inventory. Actual Metal-unavailable RequestAdapter and ownerless native error APIs
+Actual Metal-unavailable RequestAdapter and ownerless native error APIs
 are exercised by `integration/native_consumer.c`, not by fake backend objects.
 Successful adapter/device/resource or physical completion is not established.

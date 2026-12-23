@@ -22,35 +22,6 @@ select an explicit output or dependency. Link the callback archive before one ac
 another queue or ID domain. Public headers are C11/C++17 compatible. See
 [developer checks](tests/README.md). The C path never invokes or links Zig.
 
-## Selected retained native build
-
-Use existing tools and absolute caller-owned output paths:
-
-```
-sh runtime/c/futures/integration/build_archive.sh "$OUTPUT/futures"
-sh runtime/c/callbacks/integration/build_archive.sh "$OUTPUT/callbacks"
-cd runtime/zig
-DOE_BACKEND=metal "$ZIG" build dropin test-c-futures-integration test-c-callbacks-integration -j1 \
-  -Doptimize=ReleaseFast \
-  -Dexperimental-c-futures-archive="$OUTPUT/futures/libdoe_futures_zig.a" \
-  -Dexperimental-c-callbacks-archive="$OUTPUT/callbacks/libdoe_callbacks.a" \
-  --search-prefix "$EXISTING_LOADER_PREFIX" --cache-dir "$OUTPUT/cache" \
-  --global-cache-dir "$OUTPUT/global-cache" --prefix "$OUTPUT/selected"
-```
-
-The native Linux x86-64 artifact uses approved Zig for retained consumers and
-existing backend stubs; GCC compiles the C owners. Omit the callback option for
-accepted futures-only selection. Omit both for original default Zig with no C
-owner/header/archive dependency. Callbacks without C futures, missing/relative
-archives and unsupported selected targets reject explicitly.
-
-The real native consumer uses a fresh process and existing DOE_BACKEND=metal.
-Linux's preexisting Metal bridge rejects adapter creation with status3, NULL
-adapter and `metal default device unavailable`. This exercises real owned reply
-allocation/retirement; null-handle API cases are separately ownerless. Neither
-proves successful backend/GPU execution. Production/default replacements remain
-zero; native adapters are transitional Zig, not an omitted migration obligation.
-
 [Provenance](PROVENANCE.md) preserves the source identities. No performance,
 whole-runtime sanitizer, release or complete language-migration claim is made.
 

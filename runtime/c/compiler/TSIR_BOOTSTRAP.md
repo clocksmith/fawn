@@ -1,9 +1,9 @@
 # Non-CSL TSIR bootstrap tools
 
 These tools implement the remaining facade, manifest-input and oracle
-responsibilities from the three named Zig files. The CSL exclusion and production provider selection are unchanged. Retained
-Zig correctness fixes are separately identified; source identity receipts always
-refer to the actual reference inputs at test time.
+responsibilities for the non-CSL TSIR targets. Results below that name Zig were
+measured against the Zig runtime before it was retired; see
+[MIGRATION.md](../../../docs/c-migration/MIGRATION.md).
 
 From the repository root:
 
@@ -12,19 +12,19 @@ make -C runtime/c/compiler tsir-bootstrap-tools -j2
 runtime/c/compiler/build/doe-tsir-bootstrap-manifest-inputs-c
 runtime/c/compiler/build/doe-tsir-bootstrap-oracle-c --kernel gather --inputs INPUT.json
 make -C runtime/c/compiler test-tsir
-make -C runtime/c/compiler test-tsir-bootstrap-differential -j2
+make -C runtime/c/compiler test-tsir-bootstrap -j2
 ```
 
-The differential target requires the pinned Zig 0.15.2 reference tools, built
-with `zig build tsir-bootstrap-oracle tsir-bootstrap-manifest-inputs -j2` from
-`runtime/zig`. Normal C tool builds and execution invoke no Zig compiler.
+The bootstrap target also checks pinned descriptor, emitter, source and text
+identities. They equalled the Zig implementation's when they were pinned.
 Both tools consume `src/tsir/tsir.h`; behavior remains in the included owners.
 
 The manifest reads the three actual WGSL fixtures, invokes the existing C
 parser and semantic validator, adapts typed syntax to the shared TSIR frontend,
 plans WebGPU/MSL/SPIR-V, then computes the actual digests. Kernel names select
 exactness metadata only. There is no source-pattern shader substitution.
-The format's emitter identity hashes actual retained reference emitter sources;
+The format's emitter identity hashes the files in
+[reference_emitters](src/tsir/reference_emitters/README.md);
 it identifies those reference inputs, rather than claiming identical C source.
 The existing Python manifest-lowering schema consumer accepts all nine rows.
 
@@ -143,7 +143,7 @@ call; frontend/planner outputs duplicate and own the full bytes. New span entry
 points cover opaque versions and emitter names. Internal bound helpers now
 return lengths alongside owned bytes. C/C++ consumers must rebuild for appended
 record fields; this is not binary compatibility with the former layout.
-`test-tsir-text` passes 33 controls and six actual Zig embedded-NUL semantic,
+`test-tsir-text` passes 33 controls and six pinned embedded-NUL semantic,
 realization, emitter-version, manifest, target and skeleton identities. WGSL
 identifier syntax remains separate from arbitrary opaque TSIR schema text.
 
@@ -174,11 +174,9 @@ single-component and struct accesses retain reference categories. Direct
 struct/vector/matrix/array tests complement actual nested-source differentials;
 this is not a general WGSL-IR structural-equivalence certificate.
 
-Focused completion checks are `make -C runtime/c/compiler test-tsir-bootstrap test-tsir-text`, the target/source differential scripts named above, and the
-allocation-failure binaries included by the bootstrap target. They exercise
+Focused completion checks are `make -C runtime/c/compiler test-tsir-bootstrap`, which includes the
+allocation-failure binaries. They exercise
 source lowering, control/expression projection, manifest API publication,
 oracle behavior, exact byte spans, target/emitter identities, owned-name
-cleanup, and rejected-plan cleanup. Byte-span controls also pass UBSan. The
-bootstrap Python tests explicitly report unavailable retained-Zig executable
-subcases as skipped; they are not a cross-platform qualification. Cross-owner
+cleanup, and rejected-plan cleanup. Byte-span controls also pass UBSan. Cross-owner
 clean integration and physical-platform receipts remain separate.

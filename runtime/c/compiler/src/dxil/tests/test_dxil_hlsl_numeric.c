@@ -100,16 +100,7 @@ static void check_errors(void) {
     emitter.out_len = 1u;
     CHECK_STATUS(dxil_hlsl_emit_numeric_helpers(&emitter), DXIL_OUTPUT_TOO_LARGE);
 }
-int main(int argc, char **argv) {
-    if (argc == 3 && strcmp(argv[1], "--case") == 0) {
-        char *end = NULL;
-        unsigned long value = strtoul(argv[2], &end, 10);
-        if (end == argv[2] || *end != '\0' || value > 10u) return 2;
-        fixture((unsigned)value);
-        size_t written = 0u;
-        if (dxil_hlsl_emit(&module, output, sizeof(output), &written) != DXIL_OK) return 1;
-        return fwrite(output, 1u, written, stdout) == written ? 0 : 1;
-    }
+int main(void) {
     for (unsigned i = 0u; i < 11u; ++i) check_output(i);
     check_errors();
     TEST_SUMMARY("dxil_hlsl_numeric");

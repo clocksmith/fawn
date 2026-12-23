@@ -33,30 +33,6 @@ C++ consumers use the same opaque C boundary, without exceptions or RTTI.
 The private fault-test build reduces only the test reference maximum; production
 remains UINT32_MAX and exposes no reference-count mutation API.
 
-## Select the mixed-language native consumer
-
-```sh
-sh runtime/c/callbacks/integration/build_archive.sh "$OUTPUT/callbacks"
-cd runtime/zig
-DOE_BACKEND=metal "$ZIG" build dropin test-c-instance-integration -j1 \
-  -Doptimize=ReleaseFast \
-  -Dexperimental-c-futures-archive="$OUTPUT/futures/libdoe_futures_zig.a" \
-  -Dexperimental-c-callbacks-archive="$OUTPUT/callbacks/libdoe_callbacks.a" \
-  -Dexperimental-c-instance-archive="$OUTPUT/instance/libdoe_instance.a" \
-  --search-prefix "$EXISTING_LOADER_PREFIX" --cache-dir "$OUTPUT/cache" \
-  --global-cache-dir "$OUTPUT/global" --prefix "$OUTPUT/selected"
-```
-
-Native consumers remain Zig and platform bridges: this is honestly a
-mixed-language artifact. All three archive paths must be absolute, existing and
-explicit; the selection requires native Linux x86-64. Omit the instance flag for
-retained instance plus C futures/callbacks; omit callbacks too for futures-only;
-omit all flags for unchanged default owners. Incompatible old selected fixtures
-reject explicitly under the opaque instance flag and remain separately runnable.
-The generated instance suite adapts all eleven future and five callback
-obligations, then adds actual copied-view, loss-event and unconfigured-surface
-ownership/failure checks. It is not a blanket retained-suite pass.
-
 [Instrumentation](INSTRUMENTATION.md) restricts host allocation observation to
 non-owning, test-only bindings. [Author requirements](EVALUATION.md) are not the
 independent evaluator's cases or verdict. Preserve first failures and source

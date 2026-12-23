@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT
- * Native source differential driver; no DXC process or device is involved. */
+ * Translates one WGSL file for test_dxil_source_cases.py; no DXC process or device is involved. */
 #include "../dxil_translate.h"
 #include "../dxil_validate.h"
 #include <stdio.h>

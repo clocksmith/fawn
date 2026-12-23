@@ -20,7 +20,7 @@ def main() -> int:
     parser.add_argument("--makefile", type=Path, help="Optional historical Makefile preimage")
     parser.add_argument("--expect-stale", action="store_true", help="Require the historical stale result")
     args = parser.parse_args()
-    source = Path(__file__).resolve().parents[3]
+    source = Path(__file__).resolve().parents[4]
     with tempfile.TemporaryDirectory(prefix="doe-header-dependency-") as temporary:
         root = Path(temporary)
         owner = root / "runtime/c/error-scopes"

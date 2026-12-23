@@ -735,7 +735,7 @@ TSIR_PARTIAL_TEST_FILES = src/tsir/tests/test_sha_scalar.c src/tsir/tests/test_d
 DXIL_PARTIAL_BINS = $(addprefix build/,$(DXIL_PARTIAL_TESTS))
 # Every focused executable is a real dependency-tracked target, including the
 # historical tests formerly compiled only inside the aggregate shell loop.
-$(DXIL_PARTIAL_BINS) build/test_dxil_source_differential: build/%: src/dxil/tests/%.c build/libdoe_dxil.a build/libdoe_compiler_core.a $(wildcard src/dxil/tests/*.h) Makefile
+$(DXIL_PARTIAL_BINS) build/test_dxil_source_cases: build/%: src/dxil/tests/%.c build/libdoe_dxil.a build/libdoe_compiler_core.a $(wildcard src/dxil/tests/*.h) Makefile
 	$(CC) $(PARTIAL_CFLAGS) -Isrc/dxil -Isrc/dxil/tests $< build/libdoe_dxil.a build/libdoe_compiler_core.a -lm -o $@
 test-dxil-tsir-partial: $(DXIL_PARTIAL_TEST_FILES) $(TSIR_PARTIAL_TEST_FILES) $(DXIL_PARTIAL_BINS) | build/.ready
 	@for t in $(DXIL_PARTIAL_TESTS); do build/$$t || exit 1; done
@@ -787,7 +787,7 @@ build/test_bootstrap_manifest: src/tsir/tests/test_bootstrap_manifest.c build/li
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) -Isrc/tsir $< build/libdoe_tsir.a build/libdoe_compiler_core.a -lm -o $@
 build/test_bootstrap_writer: src/tsir/tests/test_bootstrap_writer.c build/libdoe_tsir.a
 	$(CC) $(TSIR_TOOL_CFLAGS) -Isrc/tsir $< build/libdoe_tsir.a -lm -o $@
-.PHONY: tsir-bootstrap-tools test-tsir-bootstrap test-tsir-bootstrap-differential
+.PHONY: tsir-bootstrap-tools test-tsir-bootstrap
 tsir-bootstrap-tools: build/doe-tsir-bootstrap-oracle-c build/doe-tsir-bootstrap-manifest-inputs-c
 all: tsir-bootstrap-tools
 build/test_tsir_source: src/tsir/tests/test_source.c build/libdoe_tsir.a build/libdoe_compiler_core.a $(HEADERS)
@@ -796,7 +796,7 @@ build/test_tsir_source_control: src/tsir/tests/test_source_control.c build/libdo
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) -Isrc/tsir $< build/libdoe_tsir.a build/libdoe_compiler_core.a -lm -o $@
 build/test_tsir_source_expr: src/tsir/tests/test_source_expr.c build/libdoe_tsir.a build/libdoe_compiler_core.a $(HEADERS)
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) -Isrc/tsir $< build/libdoe_tsir.a build/libdoe_compiler_core.a -lm -o $@
-build/test_source_differential: src/tsir/tests/test_source_differential.c build/libdoe_tsir.a build/libdoe_compiler_core.a $(HEADERS)
+build/test_source_digests: src/tsir/tests/test_source_digests.c build/libdoe_tsir.a build/libdoe_compiler_core.a $(HEADERS)
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) -Isrc/tsir $< build/libdoe_tsir.a build/libdoe_compiler_core.a -lm -o $@
 ORACLE_FAULT_NAMES = bootstrap bootstrap_oracle json reference reference_bodies schema sha256 scalar extended extended_ops digest format transcendental text
 ORACLE_FAULT_OBJECTS = $(addprefix build/tsir-fault/tsir_,$(addsuffix .o,$(ORACLE_FAULT_NAMES)))
@@ -813,7 +813,7 @@ test-tsir: $(TSIR_PARTIAL_TEST_FILES) | build/.ready
 		$(CC) $(PARTIAL_CFLAGS) -Isrc/tsir -Isrc/tsir/tests src/tsir/tests/$$t.c $(TSIR_PARTIAL_SOURCES) -lm -o build/$$t || exit 1; \
 		build/$$t || exit 1; \
 	done
-test-tsir-bootstrap: build/test_tsir_source_control build/test_tsir_source_expr tsir-bootstrap-tools build/test_bootstrap_manifest build/test_bootstrap_writer build/test_tsir_source build/test_oracle_alloc build/test_manifest_alloc
+test-tsir-bootstrap: build/test_tsir_source_control build/test_tsir_source_expr tsir-bootstrap-tools build/test_bootstrap_manifest build/test_bootstrap_writer build/test_tsir_source build/test_oracle_alloc build/test_manifest_alloc build/test_source_digests test-tsir-text
 	cd ../../.. && runtime/c/compiler/build/test_bootstrap_manifest
 	build/test_bootstrap_writer
 	build/test_tsir_source_control
@@ -824,11 +824,8 @@ test-tsir-bootstrap: build/test_tsir_source_control build/test_tsir_source_expr 
 	python3 tools/test_bootstrap_oracle.py --c-oracle build/doe-tsir-bootstrap-oracle-c
 	cd ../../.. && DOE_TSIR_MANIFEST_CLI='$(CURDIR)/build/doe-tsir-bootstrap-manifest-inputs-c' python3 -m runtime.c.compiler.tests.test_bootstrap_manifest
 	python3 src/tsir/tests/test_targets.py
-test-tsir-bootstrap-differential: test-tsir-bootstrap build/test_source_differential
-	python3 tools/test_bootstrap_oracle.py --c-oracle build/doe-tsir-bootstrap-oracle-c --zig-oracle ../../zig/zig-out/bin/doe-tsir-bootstrap-oracle
-	python3 src/tsir/tests/test_source_differential.py
+	python3 src/tsir/tests/test_source_digests.py
 	python3 src/tsir/tests/test_f64_format.py
-	python3 src/tsir/tests/test_numeric_parity.py
 
 # Allocating host companion. Keep its filesystem/process/allocator dependencies
 # outside src/sources.txt, the no-heap compiler ABI, and the WASI reactor.
@@ -904,7 +901,6 @@ test-compiler-host-dxil: compiler-host build/test_dxil_io
 	python3 tools/test_host_dxil.py --library '$(HOST_SHARED_LIBRARY)' --child build/test_dxil_io
 test-tsir-text: src/tsir/tests/test_text.c src/tsir/tests/test_text.py
 	python3 src/tsir/tests/test_text.py
-test-tsir-bootstrap-differential: test-tsir-text
 
 .PHONY: test-dxil-native-projection-expr
 test-dxil-native-projection-expr: build/test_dxil_native_projection_expr
@@ -938,19 +934,17 @@ $(PARTIAL_SANITIZE_ROOT)/sources: compiler-inventory-force | build/.ready
 test-dxil-native-projection: build/test_dxil_native_projection
 	build/test_dxil_native_projection
 
-ZIG ?= zig
-.PHONY: test-dxil-source-differential
-test-dxil-source-differential: build/test_dxil_source_differential src/dxil/tests/test_dxil_source_differential.c src/dxil/tests/test_dxil_source_differential.py
-	python3 src/dxil/tests/test_dxil_source_differential.py --zig '$(ZIG)'
+.PHONY: test-dxil-source-cases
+test-dxil-source-cases: build/test_dxil_source_cases src/dxil/tests/test_dxil_source_cases.c src/dxil/tests/test_dxil_source_cases.py
+	python3 src/dxil/tests/test_dxil_source_cases.py
 
 .PHONY: test-dxil-hlsl-texture
 test-dxil-hlsl-texture: build/test_dxil_hlsl_texture
 	build/test_dxil_hlsl_texture
 
 .PHONY: test-dxil-hlsl-numeric
-test-dxil-hlsl-numeric: build/test_dxil_hlsl_numeric src/dxil/tests/test_hlsl_numeric.py
+test-dxil-hlsl-numeric: build/test_dxil_hlsl_numeric
 	build/test_dxil_hlsl_numeric
-	python3 src/dxil/tests/test_hlsl_numeric.py --zig "$(ZIG)"
 
 .PHONY: test-dxil-hlsl-complete
 test-dxil-hlsl-complete: build/test_dxil_hlsl_complete
@@ -961,6 +955,5 @@ test-dxil-hlsl-access: build/test_dxil_hlsl_access
 	build/test_dxil_hlsl_access
 
 .PHONY: test-dxil-native-opt
-test-dxil-native-opt: build/test_dxil_native_opt src/dxil/tests/test_native_opt.py
+test-dxil-native-opt: build/test_dxil_native_opt
 	build/test_dxil_native_opt
-	python3 src/dxil/tests/test_native_opt.py --zig "$(ZIG)"

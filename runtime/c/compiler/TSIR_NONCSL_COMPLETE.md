@@ -38,7 +38,6 @@ hint cutoff while retaining the reference's eight-local alias rule.
 
 Schema/IR/descriptor text carries optional exact byte lengths. Frontend owned
 copies, canonical JSON, planning, lookup and emission preserve embedded NUL and
-nonterminated spans. `test-tsir-text` compares six actual retained Zig slice
-identities, not a rewritten serializer. See `src/tsir/gaps.md` for API contracts
+nonterminated spans. `test-tsir-text` checks six pinned identities. See `src/tsir/gaps.md` for API contracts
 and remaining evidence boundaries; the 103-row capability registry does not
 turn TSIR-local tests into exhaustive native/browser parity.
