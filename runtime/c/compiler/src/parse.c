@@ -877,15 +877,18 @@ static bool module_directive(Parser *p, bool enable) {
         }
         else if (!enable && (parser_spelled(p, extension, "texture_and_sampler_let") ||
                  parser_spelled(p, extension, "pointer_composite_access") ||
-                 parser_spelled(p, extension, "unrestricted_pointer_parameters") ||
-                 parser_spelled(p, extension, "subgroup_id"))) {
+                 parser_spelled(p, extension, "unrestricted_pointer_parameters"))) {
             /* Shared SSA aliases, reference paths and native target contracts. */
         }
         else if (!enable && parser_spelled(p, extension, "packed_4x8_integer_dot_product")) {
             /* Portable typed integer lowering provides the complete packed family. */
         }
-        else if (!enable && parser_spelled(p, extension, "subgroup_uniformity")) {
-            /* This implementation analyzes both workgroup and subgroup scopes. */
+        else if (!enable && (parser_spelled(p, extension, "subgroup_id") ||
+                 parser_spelled(p, extension, "subgroup_uniformity"))) {
+            /* Both describe subgroup values, so they follow the consumer's subgroup
+             * admission. Uniformity analysis covers workgroup and subgroup scopes. */
+            if ((p->tokens->module_flags & MODULE_DISABLE_SUBGROUPS) != 0u)
+                return source_error(p->source,DOE_COMPILER_UNSUPPORTED,extension->offset,"subgroup language features are not enabled by the compiler consumer");
         } else return source_error(p->source, DOE_COMPILER_UNSUPPORTED, extension->offset,
                                     "unsupported enable or language extension");
         ++p->cursor;

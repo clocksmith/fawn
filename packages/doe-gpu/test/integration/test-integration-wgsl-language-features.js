@@ -27,15 +27,8 @@ async function accepted(name) {
   }
   return (await device.popErrorScope()) === null;
 }
-// Known compiler gap: the C compiler accepts `requires subgroup_uniformity`
-// (runtime/c/compiler/src/parse.c) while the C instance reports it unsupported.
-const knownGaps = providerInfo().libraryFlavor === 'doe-c' ? new Set(['subgroup_uniformity']) : new Set();
 for (const name of pinned) {
   const result = await accepted(name);
-  if (knownGaps.has(name) && result && !advertised.has(name)) {
-    console.log(`known gap: ${providerInfo().libraryFlavor} accepts requires ${name} without advertising it`);
-    continue;
-  }
   assert.equal(result, advertised.has(name), `requires ${name} is ${advertised.has(name) ? 'accepted' : 'rejected'}`);
 }
 console.log(`ok: ${providerInfo().libraryFlavor} advertises [${[...advertised].join(', ')}] and its compiler agrees`);

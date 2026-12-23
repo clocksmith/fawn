@@ -57,11 +57,17 @@ static void memory(VkPhysicalDevice device, VkPhysicalDeviceMemoryProperties *ou
     (void)device;
     *out = (VkPhysicalDeviceMemoryProperties){.memoryTypeCount=1,.memoryHeapCount=1};
 }
+/* No optional format support: optional format features stay unoffered. */
+static void format_properties(VkPhysicalDevice device, uint32_t format, VkFormatProperties *out) {
+    (void)device; (void)format;
+    *out = (VkFormatProperties){0};
+}
 static doe_vk_context context(void) {
     doe_vk_context result = {.instance=(VkInstance)&instances[generation]};
     result.vk.vkEnumeratePhysicalDevices = enumerate;
     result.vk.vkGetPhysicalDeviceProperties2 = properties;
     result.vk.vkGetPhysicalDeviceMemoryProperties = memory;
+    result.vk.vkGetPhysicalDeviceFormatProperties = format_properties;
     return result;
 }
 #endif

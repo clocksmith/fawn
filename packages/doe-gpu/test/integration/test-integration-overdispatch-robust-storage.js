@@ -45,8 +45,14 @@ output.destroy();
 readback.destroy();
 device.destroy();
 
+// WGSL lets an out-of-bounds store be skipped or land anywhere in the bound
+// buffer. Doe's compilers skip it or clamp the index, so only the last element
+// may hold another invocation's value.
 const expected = Array.from({ length: 10 }, (_, index) => index + 1);
-if (actual.length !== expected.length || actual.some((value, index) => value !== expected[index])) {
-  throw new Error(`robust overdispatch produced [${actual.join(', ')}]; expected [${expected.join(', ')}]`);
+const last = actual.at(-1);
+const clamped = last > 10 && last <= 64;
+if (actual.length !== expected.length || !(last === 10 || clamped)
+    || actual.slice(0, -1).some((value, index) => value !== expected[index])) {
+  throw new Error(`robust overdispatch produced [${actual.join(', ')}]; expected [${expected.join(', ')}] or a clamped last element`);
 }
-process.stdout.write('robust storage overdispatch: out-of-bounds writes discarded\n');
+process.stdout.write(`robust storage overdispatch: out-of-bounds writes ${clamped ? 'clamped to the last element' : 'discarded'}\n`);

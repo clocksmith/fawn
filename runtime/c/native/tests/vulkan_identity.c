@@ -73,7 +73,8 @@ static WGPUAdapter request(WGPUInstance instance)
 }
 /* Public adapter requests on one instance: the first opens a VkInstance and a
  * private source that borrows it; later requests borrow the source's instance
- * and still run selection. The source closes with the instance. */
+ * and still run selection. The source closes with the last adapter, so an idle
+ * instance holds no VkInstance, and the next request opens a fresh one. */
 static void instance_adapter_source(void)
 {
     available = 3;
@@ -85,12 +86,17 @@ static void instance_adapter_source(void)
     assert(fresh_instances == fresh + 1 && shared_instances == shared + 1 && live_contexts == 2);
     const doe_vk_context *source = last_share_source;
     assert(source == ((native_adapter *)first)->backend.value.vulkan.context);
-    wgpuAdapterRelease(first);
     WGPUAdapter second = request(instance);
-    assert(fresh_instances == fresh + 1 && shared_instances == shared + 2 && live_contexts == 2);
+    assert(fresh_instances == fresh + 1 && shared_instances == shared + 2 && live_contexts == 3);
     assert(last_share_source != source && ((native_adapter *)second)->backend.value.vulkan.caps.adapter_ordinal == 1);
+    wgpuAdapterRelease(first);
+    assert(live_contexts == 2);
     wgpuAdapterRelease(second);
-    assert(live_contexts == 1);
+    assert(live_contexts == 0);
+    WGPUAdapter third = request(instance);
+    assert(fresh_instances == fresh + 2 && shared_instances == shared + 3 && live_contexts == 2);
+    wgpuAdapterRelease(third);
+    assert(live_contexts == 0);
     wgpuInstanceRelease(instance);
     assert(live_contexts == 0);
     available = 3;
@@ -192,7 +198,7 @@ int main(int argc, char **argv)
     instance_adapter_source();
     puts("PASS native Vulkan identity bridge: changed order/handles, explicit CPU fallback, missing identity and mismatch rollback, "
         "refused adapter without fragmentStoresAndAtomics, default CPU-only selection in one adapter-only context, "
-        "later public adapter requests borrowing one instance-owned source closed with the instance");
+        "later public adapter requests borrowing one instance-owned source closed with the last adapter");
     if (argc == 2) {
         actual_contexts = true;
         assert(native_backend_open(WGPUBackendType_Vulkan, true, 0, &adapter) == NATIVE_OK);

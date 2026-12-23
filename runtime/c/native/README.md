@@ -646,8 +646,9 @@ qualification:
 | buffer_view | module rejected | module rejected | expected ASCII WGSL identifier |
 
 The compiler's `requires` directive admits standard uniform layout when the native
-semantic policy selects it, as well as `subgroup_uniformity`. No device here
-admits `enable subgroups`, so the subgroup features cannot create pipelines.
+semantic policy selects it. `subgroup_id` and `subgroup_uniformity` follow the
+device's `subgroups` feature: without it both `requires` directives are rejected;
+with it both are accepted, although the instance does not report them yet.
 Read-only/read-write storage textures already compile and create pipelines; that
 feature becomes reportable once the compiler admits its `requires` directive (and an
 executed read/write image check is added). The `buffer_view` probe uses the

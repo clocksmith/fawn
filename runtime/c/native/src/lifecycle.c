@@ -11,9 +11,12 @@
 /* Instance-owned adapter source. Its private Vulkan adapter context lends the
  * loader and VkInstance to later adapter requests with the same surface
  * platforms, as each device already borrows its adapter's instance. Physical
- * selection, identity, caps and admission still run for every request. */
+ * selection, identity, caps and admission still run for every request. An open
+ * VkInstance holds the driver's device files, so the source closes with the
+ * instance's last adapter; devices hold their adapter. */
 typedef struct native_instance_state {
     doe_mutex mutex;
+    uint32_t adapters;
     bool has_source;
     native_backend source;
 } native_instance_state;
@@ -25,6 +28,20 @@ static void instance_state_remove(void *userdata, doe_instance *instance)
     if (state->has_source) native_backend_close(&state->source);
     if (doe_mutex_destroy(&state->mutex).status != DOE_HOST_OK) abort();
     free(state);
+}
+
+/* change: +1 published an adapter, -1 closed one, 0 abandoned an opened backend. */
+static void instance_adapters_changed(doe_instance *instance, int change)
+{
+    native_instance_state *state = doe_instance_hook_userdata(instance);
+    if (doe_mutex_lock(&state->mutex).status != DOE_HOST_OK) abort();
+    if (change < 0 && !state->adapters) abort();
+    state->adapters += (uint32_t)change;
+    if (!state->adapters && state->has_source) {
+        native_backend_close(&state->source);
+        state->has_source = false;
+    }
+    if (doe_mutex_unlock(&state->mutex).status != DOE_HOST_OK) abort();
 }
 
 static native_result open_adapter(doe_instance *instance, WGPUBackendType kind, bool fallback,
@@ -97,6 +114,7 @@ void wgpuAdapterRelease(WGPUAdapter handle)
     if (!adapter || !native_release_count(&adapter->references)) return;
     doe_instance *instance = adapter->instance;
     native_backend_close(&adapter->backend);
+    instance_adapters_changed(instance, -1);
     native_shared_identity_finish(adapter->identity);
     if (doe_mutex_destroy(&adapter->mutex).status != DOE_HOST_OK) abort();
     free(adapter);
@@ -194,7 +212,10 @@ WGPUFuture wgpuInstanceRequestAdapter(WGPUInstance handle,
         }
         if (status == NATIVE_OK && compatible) {
             status = native_surface_compatible(compatible, &backend);
-            if (status != NATIVE_OK) native_backend_close(&backend);
+            if (status != NATIVE_OK) {
+                native_backend_close(&backend);
+                instance_adapters_changed(instance, 0);
+            }
         }
         if (status == NATIVE_OK) {
             native_adapter *adapter = calloc(1, sizeof(*adapter));
@@ -207,6 +228,7 @@ WGPUFuture wgpuInstanceRequestAdapter(WGPUInstance handle,
                 atomic_init(&adapter->references, 1);
                 adapter->instance = instance;
                 doe_instance_retain(instance);
+                instance_adapters_changed(instance, 1);
                 adapter->backend = backend;
                 adapter->features = native_adapter_features(&adapter->backend);
                 adapter->identity = identity;
@@ -217,6 +239,7 @@ WGPUFuture wgpuInstanceRequestAdapter(WGPUInstance handle,
                 receipt_adapter(adapter);
             } else {
                 native_backend_close(&backend);
+                instance_adapters_changed(instance, 0);
                 delivery.status = WGPURequestAdapterStatus_Error;
                 delivery.message = "adapter allocation failed";
             }

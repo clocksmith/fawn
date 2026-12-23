@@ -7,10 +7,13 @@
 #include <stdlib.h>
 
 int main(void) {
-    static const struct { const char *name; uint32_t flag; } features[] = {
-        {"clip_distances",DOE_COMPILER_DISABLE_CLIP_DISTANCES},
-        {"primitive_index",DOE_COMPILER_DISABLE_PRIMITIVE_INDEX},
-        {"dual_source_blending",DOE_COMPILER_DISABLE_DUAL_SOURCE_BLENDING}
+    static const struct { const char *directive, *name; uint32_t flag; } features[] = {
+        {"enable","clip_distances",DOE_COMPILER_DISABLE_CLIP_DISTANCES},
+        {"enable","primitive_index",DOE_COMPILER_DISABLE_PRIMITIVE_INDEX},
+        {"enable","dual_source_blending",DOE_COMPILER_DISABLE_DUAL_SOURCE_BLENDING},
+        {"enable","subgroups",DOE_COMPILER_DISABLE_SUBGROUPS},
+        {"requires","subgroup_id",DOE_COMPILER_DISABLE_SUBGROUPS},
+        {"requires","subgroup_uniformity",DOE_COMPILER_DISABLE_SUBGROUPS}
     };
     DoeCompilerSpecializationCapacities caps = {.target=hlsl_capacities(),.overrides=16u};
     DoeCompilerWorkspaceRequirements requirements;
@@ -19,7 +22,7 @@ int main(void) {
     assert(workspace != NULL);
     for (size_t i=0u;i<sizeof(features)/sizeof(features[0]);++i) {
         char source[160];
-        const int length = snprintf(source,sizeof(source),"enable %s; @compute @workgroup_size(1) fn main(){}",features[i].name);
+        const int length = snprintf(source,sizeof(source),"%s %s; @compute @workgroup_size(1) fn main(){}",features[i].directive,features[i].name);
         assert(length > 0 && (size_t)length < sizeof(source));
         for (uint32_t disabled=0u;disabled<2u;++disabled) {
             DoeCompilerValidationResult result;
@@ -33,6 +36,6 @@ int main(void) {
         }
     }
     free(workspace);
-    puts("optional graphics features require explicit compiler-consumer authorization");
+    puts("optional features require explicit compiler-consumer authorization");
     return 0;
 }
