@@ -1,11 +1,15 @@
 // The shared WebGPU frontend on a real driver: buffers, compute, errors. Every expected value is exact.
 //   node build-host-library.js && node --test gpu-frontend.test.js
 import assert from 'node:assert/strict';
+import { existsSync, readdirSync } from 'node:fs';
+import { test } from 'node:test';
 import { GPUBufferUsage as B, GPUMapMode } from './gpu-constants.js';
 import { isValidCommandBuffer, submitRecorded } from './gpu-queue.js';
-import { deviceTest, readWords, submit, validationError } from './tests/frontend-fixture.js';
+import { createHostGPU } from './provider.js';
+import { deviceTest, readWords, skipReason, submit, validationError } from './tests/frontend-fixture.js';
 
 const COUNT = 64;
+const DESCRIPTORS = '/proc/self/fd'; // Linux only
 const BYTES = COUNT * 4;
 const input = Uint32Array.from({ length: COUNT }, (_, i) => i * 3);
 const STEP = `
@@ -134,4 +138,24 @@ deviceTest('unmap cancels a pending map, and destroy() loses the device', async 
   device.destroy();
   assert.equal(buffer.mapState, 'unmapped');
   assert.equal((await device.lost).reason, 'destroyed');
+});
+
+deviceTest('an uncaptured error reported just before destroy() is still delivered', async device => {
+  const messages = [];
+  device.onuncapturederror = event => { messages.push(event.error.message); };
+  device.createBuffer({ size: 4, usage: 0 });
+  device.destroy();
+  device.createBuffer({ size: 4, usage: 0 }); // a lost device reports nothing more
+  await device.lost;
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /not a valid usage/);
+}, undefined, { allowsUncaptured: true });
+
+test('destroy() frees the native device without waiting for the event loop', { skip: skipReason() || !existsSync(DESCRIPTORS) }, async () => {
+  const gpu = createHostGPU(), openDescriptors = () => readdirSync(DESCRIPTORS).length;
+  const cycle = async () => (await (await gpu.requestAdapter()).requestDevice()).destroy();
+  await cycle();
+  const before = openDescriptors();
+  for (let i = 0; i < 20; i++) await cycle();
+  assert.ok(openDescriptors() - before < 10, `${before} open descriptors became ${openDescriptors()}`);
 });
