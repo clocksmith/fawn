@@ -4,9 +4,13 @@
 // any error or warning it reports fails the test. Expected values are worked out from the WebGPU spec.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { CANDIDATES, PROVEN, supportedFeatures } from './d3d12-features.js';
 import { COPY_CASES } from './tests/d3d12-copy-cases.js';
 import { C, USAGE, bufferOf, computeSetup, createBuffer, createTexture, createView, dispatch, inPass, readBytes, readWords, submit, wgslStage,
   withDevice } from './tests/d3d12-fixture.js';
+import { NO_BLEND, PRIMITIVE, color, pass, picture, pixels } from './tests/d3d12-hlsl.js';
+import { RENDER_CASES } from './tests/d3d12-render-cases.js';
+import { FEATURE_CASES, TEXTURE_CASES } from './tests/d3d12-texture-cases.js';
 import { createWGSLModule } from './wgsl.js';
 
 const ADAPTERS = process.platform === 'win32' ? (process.env.DOE_JS_D3D12_ADAPTERS ?? '').split(',').filter(Boolean) : [];
@@ -14,33 +18,15 @@ const DOUBLE = `@group(0) @binding(0) var<storage, read> source: array<u32>;
 @group(0) @binding(1) var<storage, read_write> target_: array<u32>;
 @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) { target_[id.x] = source[id.x] * 2u; }`;
 const TIMEOUT = 120_000; // milliseconds for one case. GPU validation on WARP is slow.
-const EMPTY_SAMPLE_MASK = 1352; // a warning. WebGPU allows a mask of zero.
-const NO_BLEND = Object.freeze({ format: 'rgba8unorm', writeMask: 15, blend: null });
-const PRIMITIVE = Object.freeze({ topology: 'triangle-list', stripIndexFormat: null, frontFace: 'ccw', cullMode: 'none', unclippedDepth: false });
-
-const color = (view, rest = {}) => ({ view, depthSlice: 0, resolveTarget: null, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0], ...rest });
-const pass = (colorAttachments, rest = {}) => ({ label: '', width: 4, height: 4, sampleCount: 1, colorAttachments, depthStencilAttachment: null,
-  timestampWrites: null, occlusionQuerySet: null, occlusionQueries: [], bindGroups: [], buffers: [], ...rest });
-
-/** Tight bytes of the first mip of a small color texture. */
-async function pixels(driver, texture) {
-  const { width, height, info } = texture, buffer = createBuffer(driver, 256 * height);
-  submit(driver, C.COPY_TEXTURE_TO_BUFFER, { texture, mipLevel: 0, aspect: 'all', x: 0, y: 0, z: 0, width, height, depth: 1, buffer, offset: 0, bytesPerRow: 256, rowsPerImage: height });
-  const bytes = await readBytes(driver, buffer, 256 * height);
-  return Uint8Array.from(Array.from({ length: height }, (_, y) => [...bytes.subarray(y * 256, y * 256 + width * info.bytes)]).flat());
-}
-/** Which RGBA8 pixels have red, as rows of # and dots. */
-const picture = (bytes, width) => Array.from({ length: bytes.length / 4 / width }, (_, y) => Array.from({ length: width }, (_, x) => (bytes[(y * width + x) * 4] ? '#' : '.')).join(''));
-
 const TRIANGLE = `@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
     if (i == 0u) { return vec4f(-1.0, -1.0, 0.0, 1.0); } if (i == 1u) { return vec4f(3.0, -1.0, 0.0, 1.0); } return vec4f(-1.0, 3.0, 0.0, 1.0); }
   @fragment fn fs() -> @location(0) vec4f { return vec4f(1.0, 0.0, 0.2, 1.0); }`;
 
-function triangle(driver, multisample = {}) {
+function triangle(driver) {
   const module = createWGSLModule(TRIANGLE);
   return driver.createRenderPipeline({ label: '', layout: driver.createPipelineLayout({ label: '', bindGroupLayouts: [], immediateSize: 0 }),
     vertex: { stage: wgslStage(module, 'vertex', 'vs'), buffers: [] }, primitive: PRIMITIVE, depthStencil: null,
-    multisample: { count: 1, mask: 0xffffffff, alphaToCoverageEnabled: false, ...multisample }, fragment: { stage: wgslStage(module, 'fragment', 'fs'), targets: [NO_BLEND] } });
+    multisample: { count: 1, mask: 0xffffffff, alphaToCoverageEnabled: false }, fragment: { stage: wgslStage(module, 'fragment', 'fs'), targets: [NO_BLEND] } });
 }
 
 const CASES = [
@@ -101,29 +87,7 @@ const CASES = [
       assert.deepEqual([...new Type((await pixels(driver, exact)).buffer)], expected, format);
     }
   }],
-  ['multisampling: resolve and a partial sample mask', async (driver) => {
-    const many = createTexture(driver, 'rgba8unorm', [2, 1], { sampleCount: 4, usage: 0x14 }), one = createTexture(driver, 'rgba8unorm', [2, 1], { usage: 0x17 });
-    const attachment = () => color(createView(driver, many), { resolveTarget: createView(driver, one), clearValue: [0.2, 0.2, 0.2, 0.2] });
-    // Two of four samples keep the clear value 51, so red is (2 * 255 + 2 * 51) / 4 = 153.
-    for (const [mask, red] of [[0xffffffff, 255], [0b0101, 153], [0, 51]]) {
-      submit(driver, C.BEGIN_RENDER_PASS, pass([attachment()], { width: 2, height: 1, sampleCount: 4 }), C.SET_RENDER_PIPELINE, triangle(driver, { count: 4, mask }), C.DRAW, 3, 1, 0, 0, C.END_RENDER_PASS);
-      const bytes = await pixels(driver, one);
-      assert.deepEqual([bytes[0], bytes[4]], [red, red], `mask ${mask}`);
-    }
-  }, { allowed: [EMPTY_SAMPLE_MASK] }],
-  ['occlusion and timestamp queries', async (driver) => {
-    const occlusion = driver.createQuerySet({ label: '', type: 'occlusion', count: 4 }), times = driver.createQuerySet({ label: '', type: 'timestamp', count: 4 });
-    const texture = createTexture(driver, 'rgba8unorm', [4, 4], { usage: 0x17 }), out = createBuffer(driver, 64, USAGE.QUERY_RESOLVE | USAGE.COPY_SRC);
-    submit(driver, C.BEGIN_RENDER_PASS, pass([color(createView(driver, texture))], { occlusionQuerySet: occlusion, occlusionQueries: [1, 2],
-      timestampWrites: { querySet: times, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 2 } }), C.SET_RENDER_PIPELINE, triangle(driver),
-      C.BEGIN_OCCLUSION_QUERY, 1, C.DRAW, 3, 1, 0, 0, C.END_OCCLUSION_QUERY, C.BEGIN_OCCLUSION_QUERY, 2, C.END_OCCLUSION_QUERY, C.END_RENDER_PASS,
-      C.RESOLVE_QUERY_SET, occlusion, 0, 4, out, 0, C.RESOLVE_QUERY_SET, times, 0, 4, out, 32);
-    const values = new BigUint64Array((await readBytes(driver, out, 64)).buffer);
-    assert.deepEqual([values[0], values[1] !== 0n, values[2], values[3]], [0n, true, 0n, 0n]);
-    assert.ok(values[4] > 0n && values[6] >= values[4], `${values[4]} then ${values[6]}`);
-    assert.deepEqual([values[5], values[7]], [0n, 0n]);
-  }],
-  ...COPY_CASES,
+  ...RENDER_CASES, ...TEXTURE_CASES, ...COPY_CASES,
 ];
 
 for (const adapterType of ADAPTERS) {
@@ -134,5 +98,14 @@ for (const adapterType of ADAPTERS) {
     });
   });
   for (const [name, body, options] of CASES) test(`${adapterType}: ${name}`, { timeout: TIMEOUT }, () => withDevice(adapterType, body, options));
+  for (const [name, body] of Object.entries(FEATURE_CASES)) {
+    test(`${adapterType}: feature ${name}`, { timeout: TIMEOUT }, (t) => withDevice(adapterType, async (driver, { features }) => {
+      const isSupported = supportedFeatures(driver.native, driver.device, [name]).length === 1;
+      assert.equal(features.has(name), isSupported && PROVEN.includes(name), 'the adapter offers what the device can do and a test has proven');
+      if (isSupported) await body(driver);
+      else t.skip('the device does not have it');
+    }, { features: [name] }));
+  }
 }
+test('every optional feature has a test', () => assert.deepEqual([...CANDIDATES].sort(), Object.keys(FEATURE_CASES).sort()));
 if (!ADAPTERS.length) test('D3D12 on Windows', { skip: 'set DOE_JS_D3D12_ADAPTERS on Windows' }, () => {});

@@ -14,8 +14,16 @@ const COMPUTE_PASS = Object.freeze({ label: '', timestampWrites: null });
 async function withFake(body, features = []) {
   const fake = new FakeD3D12(), adapter = checkAdapter(createAdapter(fake, { dxcPath: 'C:\\dxcompiler.dll' }));
   const driver = checkDriver(adapter.openDevice({ features: new Set(features), limits: adapter.limits, onLost: (message) => { fake.lost = message; } }));
-  try { await body(driver, fake); } finally { await driver.close(); }
+  await runAndClose(() => body(driver, fake), () => driver.close());
   assert.ok(fake.isClosed);
+}
+
+/** Run both. An error in `body` is the cause of one in `close`, so it is the one to report. */
+async function runAndClose(body, close) {
+  let failure = null;
+  try { await body(); } catch (error) { failure = { error }; }
+  try { await close(); } catch (error) { failure ??= { error }; }
+  if (failure) throw failure.error;
 }
 
 /**
@@ -27,11 +35,12 @@ async function withDevice(adapterType, body, { features = [], allowed = [] } = {
   assert.ok(adapter, `no ${adapterType} D3D12 adapter that this driver supports`);
   checkAdapter(adapter);
   const driver = checkDriver(adapter.openDevice({ features: new Set(features), limits: adapter.limits, onLost: (message) => assert.fail(message) }));
-  try { await body(driver, adapter); } finally {
+  await runAndClose(() => body(driver, adapter), async () => {
     const messages = debugMessages(driver, allowed);
     await driver.close();
+    if (messages.length) console.log(messages.join('\n')); // the cause of a failure is often here
     assert.deepEqual(messages, [], 'the debug layer reported errors');
-  }
+  });
 }
 
 const SEVERITY_WARNING = 2;

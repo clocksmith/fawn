@@ -27,13 +27,13 @@ const DEPTH_FORMAT = Object.freeze({
   'depth24plus-stencil8': FLOAT_STENCIL, 'depth32float-stencil8': FLOAT_STENCIL,
 });
 
-/** Without snorm10-10-10-2, which DXGI lacks. The shader would have to decode it from integers. */
+const SHADER_DECODED = 'snorm10-10-10-2'; // DXGI has no such format, so the shader takes integers and decodes them
 const VERTEX_FORMAT = Object.freeze({
   uint8: 62, uint8x2: 50, uint8x4: 30, sint8: 64, sint8x2: 52, sint8x4: 32, unorm8: 61, unorm8x2: 49, unorm8x4: 28,
   snorm8: 63, snorm8x2: 51, snorm8x4: 31, uint16: 57, uint16x2: 36, uint16x4: 12, sint16: 59, sint16x2: 38, sint16x4: 14,
   unorm16: 56, unorm16x2: 35, unorm16x4: 11, snorm16: 58, snorm16x2: 37, snorm16x4: 13, float16: 54, float16x2: 34, float16x4: 10,
   float32: 41, float32x2: 16, float32x3: 6, float32x4: 2, uint32: 42, uint32x2: 17, uint32x3: 7, uint32x4: 3,
-  sint32: 43, sint32x2: 18, sint32x3: 8, sint32x4: 4, 'unorm10-10-10-2': 24, 'unorm8x4-bgra': 87,
+  sint32: 43, sint32x2: 18, sint32x3: 8, sint32x4: 4, 'unorm10-10-10-2': 24, 'unorm8x4-bgra': 87, [SHADER_DECODED]: 25,
 });
 const INDEX_FORMAT = Object.freeze({ uint16: FORMAT.R16_UINT, uint32: FORMAT.R32_UINT });
 const STRIP_CUT = Object.freeze({ uint16: 1, uint32: 2 });
@@ -87,6 +87,6 @@ const isKnownFormat = (name) => name in COLOR_FORMAT || name in DEPTH_FORMAT;
 const UNSUPPORTED_FORMATS = Object.freeze(Object.keys(TEXTURE_FORMATS).filter((name) => !isKnownFormat(name)));
 
 export { ADDRESS_MODE, ALPHA_BLEND_FACTOR, BLEND_FACTOR, BLEND_OPERATION, CLEAR, COLOR_FORMAT, COMPARE, CULL_MODE, DEPTH_DIMENSION,
-  DEPTH_FORMAT, FILTER, FORMAT, INDEX_FORMAT, QUERY, QUERY_HEAP, READ_DIMENSION, READ_ONLY, RESOURCE_DIMENSION, STENCIL_OPERATION,
+  DEPTH_FORMAT, FILTER, FORMAT, INDEX_FORMAT, QUERY, QUERY_HEAP, READ_DIMENSION, READ_ONLY, RESOURCE_DIMENSION, SHADER_DECODED, STENCIL_OPERATION,
   STRIP_CUT, TARGET_DIMENSION, TOPOLOGY, TOPOLOGY_TYPE, UNSUPPORTED_FORMATS, VERTEX_FORMAT, WRITE_DIMENSION, componentMapping,
   copyFormat, isKnownFormat };

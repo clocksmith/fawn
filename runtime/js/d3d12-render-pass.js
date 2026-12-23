@@ -251,13 +251,8 @@ class D3D12RenderEncoder extends NativeRenderEncoder {
 
   setFirst(vertex, instance) {
     const { pipeline } = this;
-    if (!pipeline.readsFirst) return;
-    if (!pipeline.lacksFirst) this.tables.setHidden(pipeline.layout.constants.first, vertex >>> 0, instance);
-    else if (vertex || instance) this.refuseFirst();
+    if (pipeline.readsFirst) this.tables.setHidden(pipeline.layout.constants.first, vertex >>> 0, instance);
   }
-
-  /** The shader would see indices that start at zero, so this must not draw. */
-  refuseFirst() { throw this.driver.unsupported('a first vertex or first instance other than zero in shaders that read vertex_index or instance_index'); }
 
   draw(count, instances, first, firstInstance) {
     this.prepare();
@@ -282,7 +277,6 @@ class D3D12RenderEncoder extends NativeRenderEncoder {
   /** The first vertex or base vertex and the first instance are the last two words of either kind of arguments. */
   indirect(command, buffer, offset, count) {
     const { driver, pipeline } = this;
-    if (pipeline.lacksFirst) this.refuseFirst();
     let place = { handle: buffer.handle, offset };
     if (pipeline.readsFirst) {
       place = driver.indirect.compose(buffer, offset, count - FIRST_WORDS, FIRST_WORDS, count);

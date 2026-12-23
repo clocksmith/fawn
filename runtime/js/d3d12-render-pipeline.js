@@ -1,8 +1,7 @@
 // Render pipelines: shaders, vertex layout, blending, depth-stencil state and rasterization.
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { ALPHA_BLEND_FACTOR, BLEND_FACTOR, BLEND_OPERATION, COLOR_FORMAT, COMPARE, CULL_MODE, DEPTH_FORMAT, FORMAT, STENCIL_OPERATION,
-  STRIP_CUT, TOPOLOGY, TOPOLOGY_TYPE, VERTEX_FORMAT } from './d3d12-formats.js';
-import { readsBuiltin } from './d3d12-shaders.js';
+  SHADER_DECODED, STRIP_CUT, TOPOLOGY, TOPOLOGY_TYPE, VERTEX_FORMAT } from './d3d12-formats.js';
 import { TEXTURE_FORMATS } from './texture-formats.js';
 
 const REPLACE_BLEND = Object.freeze({ operation: 'add', srcFactor: 'one', dstFactor: 'zero' });
@@ -38,23 +37,25 @@ function colorWords(target) {
 
 const blendWords = ({ operation, srcFactor, dstFactor }, factors) => [factors[srcFactor], factors[dstFactor], BLEND_OPERATION[operation]];
 
-function attributeWords(buffers) {
-  return buffers.flatMap((buffer, slot) => (buffer?.attributes ?? []).flatMap(({ format, offset, shaderLocation }) => {
-    if (!(format in VERTEX_FORMAT)) throw new DriverError(DRIVER_ERROR.UNSUPPORTED, `D3D12 has no vertex format for ${format}`);
-    return [shaderLocation, VERTEX_FORMAT[format], slot, offset, buffer.stepMode === 'instance' ? 1 : 0];
-  }));
-}
+const attributeWords = (buffers) => buffers.flatMap((buffer, slot) => (buffer?.attributes ?? []).flatMap(({ format, offset, shaderLocation }) =>
+  [shaderLocation, VERTEX_FORMAT[format], slot, offset, buffer.stepMode === 'instance' ? 1 : 0]));
+
+const maskOf = (locations) => locations.reduce((mask, location) => mask | 1 << location, 0) >>> 0;
+
+/** The locations that the shader must decode, because DXGI has no format for them. */
+const snorm10Options = (buffers) => ({ snorm10Mask: maskOf(buffers.flatMap((buffer) => (buffer?.attributes ?? [])
+  .filter(({ format }) => format === SHADER_DECODED).map(({ shaderLocation }) => shaderLocation))) });
 
 /** D3D12 pairs the stages by register. Outputs the fragment stage skips would shift the ones it reads. */
 function interstageOptions(vertex, fragment) {
   const written = vertex.reflection.outputs.filter(({ location }) => location !== undefined).map(({ location }) => location);
   const read = new Set((fragment?.reflection.inputs ?? []).filter(({ location }) => location !== undefined).map(({ location }) => location));
   if (!fragment || written.every((location) => read.has(location))) return {};
-  return { interstageMask: [...read].reduce((mask, location) => mask | 1 << location, 0) >>> 0 };
+  return { interstageMask: maskOf([...read]) };
 }
 
 function createRenderPipeline({ native, device, shaders }, { layout, vertex, primitive, depthStencil, multisample, fragment }) {
-  const code = shaders.get(vertex.stage, interstageOptions(vertex.stage, fragment?.stage));
+  const code = shaders.get(vertex.stage, { ...interstageOptions(vertex.stage, fragment?.stage), ...snorm10Options(vertex.buffers) });
   const { depthBias, depthBiasClamp, depthBiasSlopeScale } = depthStencil ?? NO_DEPTH;
   const targets = fragment?.targets ?? [], attributes = attributeWords(vertex.buffers);
   const words = Uint32Array.of(layout.root, code.handle, fragment ? shaders.get(fragment.stage).handle : 0,
@@ -65,9 +66,8 @@ function createRenderPipeline({ native, device, shaders }, { layout, vertex, pri
   const handle = native.render_pipeline(device, words, words.length);
   if (!handle) throw new DriverError(DRIVER_ERROR.INTERNAL, native.error());
   // SV_VertexID and SV_InstanceID start at zero in every draw, so shaders add hidden constants.
-  const readsFirst = readsBuiltin(vertex.stage.reflection, 'vertex_index', 'instance_index');
-  const hidden = readsFirst && code.hasFirst ? [layout, layout.constants.first, FIRST_WORDS] : [];
-  return { handle, layout, readsFirst, lacksFirst: readsFirst && !code.hasFirst, topology: TOPOLOGY[primitive.topology],
+  const { readsFirst } = code, hidden = readsFirst ? [layout, layout.constants.first, FIRST_WORDS] : [];
+  return { handle, layout, readsFirst, topology: TOPOLOGY[primitive.topology],
     strides: vertex.buffers.flatMap((buffer, slot) => (buffer?.attributes.length ? [{ slot, stride: buffer.arrayStride }] : [])),
     commands: { draw: shaders.command('draw', ...hidden), drawIndexed: shaders.command('draw-indexed', ...hidden) } };
 }
