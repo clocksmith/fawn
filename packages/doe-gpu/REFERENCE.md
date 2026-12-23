@@ -418,7 +418,7 @@ provider list and consume its receipt.
 default. The choice is final once a runtime has started. `providerInfo()`
 reports `runtime` and `runtimeSelectionReason`. With `js`, `create()` also takes
 `backend`, `adapterType` and `abiPath`, whose variables are `DOE_JS_BACKEND`,
-`DOE_JS_ADAPTER_TYPE` and one library path per backend and host, such as
+`DOE_JS_ADAPTER_TYPE` and one library path per backend, such as
 `DOE_JS_METAL_NODE_ABI`. Functions about the C provider's own internals return
 `null` there, and actions on it, such as `createNativeDirect()`, throw
 `DOE_RUNTIME_UNSUPPORTED`.
