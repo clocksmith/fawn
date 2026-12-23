@@ -18,8 +18,9 @@ const DEFAULT_TIMEOUT_SECONDS = 120;
 // "skip" line belongs to one case of a test that did run.
 const SKIP_PATTERN = /^skip: |: skipped |^Results: 0 passed, 0 failed/i;
 const ERROR_PATTERN = /^(?:Uncaught )?(?:[A-Za-z]*(?:Error|Exception)\b.*|error: .*|FAIL\b.*|Fatal: .*)$/m;
-const ERROR_REPORTER = fileURLToPath(new URL('./lib/report-uncaptured-errors.js', import.meta.url));
+const ERROR_REPORTER = fileURLToPath(new URL('./lib/report-webgpu-errors.js', import.meta.url));
 const UNCAPTURED_PATTERN = /^uncaptured: (.*)$/m;
+const REFUSED_SHADER_PATTERN = /^refused shader: (.*)$/m;
 const MESSAGE_WIDTH = 150;
 const NAME_PREFIX = /^test-integration-|\.js$/g;
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -60,8 +61,9 @@ function firstError({ stdout, stderr, timedOut, signal }) {
 
 function outcome(result) {
   if (result.timedOut || result.code !== 0) {
-    const uncaptured = result.stderr.match(UNCAPTURED_PATTERN)?.[1] ?? '';
-    return { status: 'fail', message: firstError(result), uncaptured: withoutLocalPaths(uncaptured) };
+    const refusedShader = result.stderr.match(REFUSED_SHADER_PATTERN)?.[1] ?? '';
+    const uncaptured = refusedShader ? '' : result.stderr.match(UNCAPTURED_PATTERN)?.[1] ?? '';
+    return { status: 'fail', message: firstError(result), refusedShader, uncaptured: withoutLocalPaths(uncaptured) };
   }
   const last = result.stdout.trimEnd().split('\n').at(-1);
   return SKIP_PATTERN.test(last) ? { status: 'skip', message: last.trim() } : { status: 'pass', message: '' };
@@ -96,6 +98,7 @@ function printGroup(title, tests, runtimes) {
     console.log(`${shortName(test.fileName).padEnd(width)}  ${statuses}`);
     for (const runtime of runtimes) {
       if (test[runtime].message) console.log(`    ${runtime}: ${clip(test[runtime].message)}`);
+      if (test[runtime].refusedShader) console.log(`    ${runtime} first refused shader: ${clip(test[runtime].refusedShader)}`);
       if (test[runtime].uncaptured) console.log(`    ${runtime} first WebGPU error: ${clip(test[runtime].uncaptured)}`);
       const known = knownFailure(test.fileName, runtime);
       if (known) console.log(`    ${runtime} known: ${test[runtime].status === 'fail' ? known : 'listed as failing, but it did not fail'}`);

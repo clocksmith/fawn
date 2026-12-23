@@ -10,8 +10,8 @@ import { providerInfo, setupGlobals } from '../../src/index.js';
 const LARGE_BUFFER_BYTES = 512 * 1024 * 1024;
 const WORD_BYTES = Uint32Array.BYTES_PER_ELEMENT;
 const EXPECTED = 0x12345678;
-// The C runtime addresses one binding with 32-bit byte offsets, as Chrome does.
-const C_MAX_BINDING_BYTES = 2 ** 32 - WORD_BYTES;
+// The C and JavaScript runtimes address one binding with 32-bit byte offsets, as Chrome does.
+const MAX_32_BIT_BINDING_BYTES = 2 ** 32 - WORD_BYTES;
 
 if (process.platform !== 'darwin') {
   console.log('SKIP: physical Metal buffer limits require macOS');
@@ -31,8 +31,8 @@ try {
   assert.ok(adapter, 'Metal adapter required');
   const requiredLimits = {
     maxBufferSize: hardwareLimit,
-    maxStorageBufferBindingSize: providerInfo().libraryFlavor === 'doe-c'
-      ? Math.min(hardwareLimit, C_MAX_BINDING_BYTES) : hardwareLimit,
+    maxStorageBufferBindingSize: providerInfo().runtime === 'js' || providerInfo().libraryFlavor === 'doe-c'
+      ? Math.min(hardwareLimit, MAX_32_BIT_BINDING_BYTES) : hardwareLimit,
   };
   for (const [key, value] of Object.entries(requiredLimits)) assert.equal(adapter.limits[key], value, `adapter ${key}`);
   device = await adapter.requestDevice({ requiredLimits });
