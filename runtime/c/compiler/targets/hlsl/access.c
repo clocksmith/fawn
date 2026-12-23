@@ -49,6 +49,18 @@ static bool path_guarded(HlslEmitter *e, const HlslPath *path, bool *runtime_out
     }
     return any;
 }
+static bool literal_index(const CompilerWorkspace *c, uint32_t id) {
+    return id != 0u && id <= c->instruction_count && c->instructions[id - 1u].result == id &&
+        hlsl_inline_constant(&c->instructions[id - 1u]);
+}
+/* True when a step's index is known only when the shader runs. */
+static bool path_computed(const HlslEmitter *e, const HlslPath *path) {
+    for (uint32_t i = 0u; i < path->count; ++i) {
+        const AccessStep *step = &e->module->accesses[path->steps[i]];
+        if (step->kind != ACCESS_MEMBER && step->kind != ACCESS_COMPONENT && !literal_index(e->module, step->index)) return true;
+    }
+    return false;
+}
 /* Emits the conjunction of every indexed step's guard, joined by " && ". */
 static void bounds(HlslEmitter *e, const IrInstruction *ir, const HlslPath *path) {
     bool first = true;
@@ -399,6 +411,7 @@ void hlsl_access(HlslEmitter *e, const IrInstruction *ir) {
         return;
     }
     if (!atomic && direct_scalar(e, ir, &path, store)) return;
+    if (store && resource == NULL && path_computed(e, &path)) e->uses_indexed_object_stores = true;
     hlsl_line(e, "{");
     ++e->indent;
     /* Storage and uniform resources clamp every index to its last valid

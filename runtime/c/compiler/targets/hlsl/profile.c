@@ -91,6 +91,11 @@ uint32_t hlsl_profile(HlslEmitter *emitter)
      * X3550 (array l-value not natively addressable, loop forced to unroll) as a
      * warning that the retained strict WX flags reject. Keep such modules on DXC. */
     if (emitter->uses_indexed_aggregate_loads) return 600u;
+    /* For the same reason FXC rejects a store to a function variable's array or
+     * vector element at a computed index (X3500): it gives indexable registers
+     * only to a bare array, and Doe's arrays are structure members. Copying the
+     * array around each store would cost its whole size; DXC indexes it in place. */
+    if (emitter->uses_indexed_object_stores) return 600u;
     /* Charge a conservative linear upper bound to the existing composed work
      * budget. Insufficient certification budget preserves the SM6 baseline. */
     const uint64_t items = (uint64_t)emitter->closure.type_count+module->type_count+
