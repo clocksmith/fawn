@@ -65,3 +65,17 @@ test('a pause inside a line shows where somebody else may have taken over', () =
   assert.deepEqual(pauses(join(tone(1200, 4000), tone(90, 20), tone(1200, 4000))), []); // between words
   assert.deepEqual(pauses(join(tone(300, 4000), tone(300, 20), tone(1200, 4000))), []); // too little to know a voice by
 });
+
+test('a short pause is told once, with what was said so far, and the line can be ended there', () => {
+  const [told, found] = [[], []];
+  const ears = createSegmenter({ onSpeech: (pcm) => found.push(pcm.length), onPause: (pcm) => told.push(pcm.length) });
+  for (const [ms, rms] of [[600, 20], [900, 4000], [330, 20]]) ears.push(tone(ms, rms));
+  assert.equal(told.length, 1);
+  assert.equal(found.length, 0);
+  assert.ok(ears.quietMs >= 240);
+  ears.flush();
+  assert.equal(found.length, 1);
+  ears.push(tone(900, 4000)); // the next person is heard from the start
+  ears.push(tone(700, 20));
+  assert.equal(found.length, 2);
+});

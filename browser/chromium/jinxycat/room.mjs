@@ -4,7 +4,7 @@
 export const RATE = 16000;
 const FRAME = 480; // 30 ms
 
-export function createSegmenter({ onSpeech, onStart = () => {}, onLevel = () => {}, isTalking = () => false, isAsking = () => false, startMs = 90, endMs = 600, padMs = 300, maxMs = 4800 }) {
+export function createSegmenter({ onSpeech, onStart = () => {}, onLevel = () => {}, isTalking = () => false, isAsking = () => false, onPause = null, pauseMs = 240, startMs = 90, endMs = 600, padMs = 300, maxMs = 4800 }) {
   let rest = new Int16Array(0);
   let floor = 120;
   let loud = 0;
@@ -57,6 +57,7 @@ export function createSegmenter({ onSpeech, onStart = () => {}, onLevel = () => 
     // When people take turns quickly the gaps are short. A short line, such as a yes, still gets the full wait.
     const long = clock - began;
     if (quiet >= (long > 4000 ? endMs * 0.4 : long > 1800 ? endMs * 0.6 : endMs)) finish();
+    else if (onPause && quiet === pauseMs && !over && clock - began - quiet >= 500) onPause(joined(held));
     else if (full) {
       floor = Math.max(floor, [...levels].sort((a, b) => a - b)[Math.floor(levels.length / 20)]);
       cut();
@@ -86,18 +87,22 @@ export function createSegmenter({ onSpeech, onStart = () => {}, onLevel = () => 
     levels = after;
     began = clock - later.length * 30;
   }
-  function finish() {
-    if (!speaking) return;
-    const pcm = new Int16Array(held.reduce((n, part) => n + part.length, 0));
+  function joined(parts) {
+    const pcm = new Int16Array(parts.reduce((n, part) => n + part.length, 0));
     let at = 0;
-    for (const part of held) {
+    for (const part of parts) {
       pcm.set(part, at);
       at += part.length;
     }
+    return pcm;
+  }
+  function finish() {
+    if (!speaking) return;
+    const pcm = joined(held);
     speaking = false;
     loud = 0;
     held = [];
-    onSpeech(pcm, { beganMs: began, endedMs: clock });
+    onSpeech(pcm, { beganMs: began, endedMs: clock, quietMs: quiet });
   }
   return {
     push(chunk) {
@@ -111,6 +116,11 @@ export function createSegmenter({ onSpeech, onStart = () => {}, onLevel = () => 
     flush: finish,
     get speaking() {
       return speaking;
+    },
+    // How long it has been quiet inside the line being heard. With `onPause`, a line that is already whole can be ended here
+    // with `flush` instead of after the full wait.
+    get quietMs() {
+      return speaking ? quiet : 0;
     },
     // Drop whatever was being heard, such as our own voice.
     reset() {
