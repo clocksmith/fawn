@@ -1,6 +1,8 @@
 // The Metal driver behind DRIVER.md. The frontend has already validated everything that arrives here.
 import { COMMAND, DRIVER_ERROR, DriverError, commandLength } from './driver-contract.js';
 import { createBindGroup, createBindGroupLayout, createPipelineLayout } from './metal-bindings.js';
+import { MetalCopies } from './metal-copies.js';
+import { MetalImages } from './metal-images.js';
 import { MetalComputeEncoder, MetalFunctions, createComputePipeline } from './metal-compute.js';
 import { MetalQueue } from './metal-queue.js';
 
@@ -12,8 +14,7 @@ const TRAITS = Object.freeze({
   checksIndirectDraw: false,
 });
 const NOT_YET = Object.freeze({
-  createTexture: 'textures', createTextureView: 'texture views', createSampler: 'samplers',
-  createRenderPipeline: 'render pipelines', createQuerySet: 'query sets', writeTexture: 'texture writes',
+  createRenderPipeline: 'render pipelines', createQuerySet: 'query sets',
 });
 
 function unsupported(what) {
@@ -28,7 +29,9 @@ class MetalDriver {
     this.device = device;
     this.queue = new MetalQueue(native, device, onLost);
     this.functions = new MetalFunctions(native, device);
-    this.compute = new MetalComputeEncoder(this.queue);
+    this.images = new MetalImages(native, device, this.queue);
+    this.copies = new MetalCopies(this.queue, this.images);
+    this.compute = new MetalComputeEncoder(this.queue, this.images);
   }
 
   // === Buffers ===
@@ -67,8 +70,23 @@ class MetalDriver {
       queue.stream.copyBuffer(staged.handle, staged.offset, buffer.handle, offset, bytes.length);
       buffer.use = queue.serial;
       queue.counters.stagedWrites++;
+      queue.limitStaging();
     }
     buffer.version++;
+  }
+
+  // === Textures and samplers ===
+
+  createTexture(descriptor) { return this.images.createTexture(descriptor); }
+  destroyTexture(texture) { this.images.destroyTexture(texture); }
+  createTextureView(texture, descriptor) { return this.images.createView(texture, descriptor); }
+  releaseTextureView(view) { this.images.releaseView(view); }
+  createSampler(descriptor) { return this.images.createSampler(descriptor); }
+  releaseSampler(sampler) { this.queue.retire(sampler.handle); }
+
+  writeTexture(destination, bytes, layout) {
+    this.copies.write(destination, bytes, layout);
+    this.queue.limitStaging();
   }
 
   // === Bindings and pipelines ===
@@ -91,9 +109,12 @@ class MetalDriver {
   submit(commandBuffers) {
     const { stream } = this.queue;
     const { length, encoder } = stream;
+    this.images.beginRecording();
     try {
       for (const { commands } of commandBuffers) this.encode(commands);
+      this.images.endRecording();
     } catch (error) {
+      this.images.rollBack();
       stream.length = length; // none of this submission is recorded
       stream.encoder = encoder;
       this.compute.boundPipeline = null;
@@ -118,6 +139,15 @@ class MetalDriver {
           queue.stream.copyBuffer(commands[i + 1].handle, commands[i + 2], commands[i + 3].handle, commands[i + 4], commands[i + 5]);
           i += 6;
           break;
+        case COMMAND.COPY_BUFFER_TO_TEXTURE:
+        case COMMAND.COPY_TEXTURE_TO_BUFFER: {
+          const isUpload = commands[i] === COMMAND.COPY_BUFFER_TO_TEXTURE, copy = commands[i + 1];
+          this.touch(copy.buffer, !isUpload);
+          this.copies.bufferTexture(isUpload, copy, copy.buffer.handle, copy.offset);
+          i += 2;
+          break;
+        }
+        case COMMAND.COPY_TEXTURE_TO_TEXTURE: this.copies.textureTexture(commands[i + 1]); i += 2; break;
         case COMMAND.BEGIN_COMPUTE_PASS:
           if (commands[i + 1].timestampWrites) throw unsupported('timestamps');
           compute.begin();
@@ -152,9 +182,6 @@ class MetalDriver {
   close() { return this.queue.close(); }
   diagnostics() { return { ...this.queue.counters, submitted: this.queue.submitted, retired: this.queue.retired.length }; }
 
-  destroyTexture() {}
-  releaseTextureView() {}
-  releaseSampler() {}
   releaseRenderPipeline() {}
   destroyQuerySet() {}
 }

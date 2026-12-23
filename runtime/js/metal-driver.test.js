@@ -121,7 +121,7 @@ run('a failed submission records nothing and names what is missing', async () =>
     driver.writeBuffer(a, 0, bytesOf(1, 2, 3, 4));
     assert.throws(() => driver.submit([{ label: '', commands: [C.CLEAR_BUFFER, a, 0, 16, C.BEGIN_RENDER_PASS, {}] }]),
       { code: 'DOE_JS_UNSUPPORTED', message: /BEGIN_RENDER_PASS/ });
-    assert.throws(() => driver.createTexture({}), { code: 'DOE_JS_UNSUPPORTED', message: /textures/ });
+    assert.throws(() => driver.createQuerySet({}), { code: 'DOE_JS_UNSUPPORTED', message: /query sets/ });
     assert.throws(() => buffer(driver, 2 ** 50), { code: 'DOE_JS_OUT_OF_MEMORY' });
     assert.deepEqual(await read(driver, a, 4), [1, 2, 3, 4]);
   });

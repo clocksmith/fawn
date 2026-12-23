@@ -6,7 +6,8 @@ import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { MetalStream } from './metal-stream.js';
 
 const UPLOAD_BYTES = 1 << 20;
-const UPLOAD_ALIGNMENT = 16;
+const UPLOAD_ALIGNMENT = 16; // the largest texel block
+const STAGED_LIMIT = 32 << 20; // submit early rather than hold more staging memory than this
 const REASON_BYTES = 512;
 const SHARED_STORAGE = 0;
 
@@ -25,6 +26,7 @@ class MetalQueue {
     this.retired = []; // { serial, handle }, oldest first
     this.upload = null; // the staging chunk being filled
     this.uploads = []; // full or submitted chunks, oldest first
+    this.stagedBytes = 0; // recorded but not yet submitted
     this.counters = { submissions: 0, directWrites: 0, stagedWrites: 0, uploadChunks: 0 };
     native.on_wake(() => this.settle());
   }
@@ -63,6 +65,7 @@ class MetalQueue {
   /** Copy bytes into staging memory that lives until the work being recorded completes. */
   stage(bytes) {
     const { length } = bytes;
+    this.stagedBytes += length;
     if (length > UPLOAD_BYTES / 2) {
       const handle = this.buffer(length);
       this.write(handle, 0, bytes);
@@ -75,6 +78,18 @@ class MetalQueue {
     this.upload.used = Math.ceil((used + length) / UPLOAD_ALIGNMENT) * UPLOAD_ALIGNMENT;
     this.upload.serial = this.serial;
     return { handle, offset: used };
+  }
+
+  /** Memory only the GPU touches, for the work being recorded. */
+  scratch(size) {
+    const handle = this.buffer(size);
+    this.retired.push({ serial: this.serial, handle });
+    return handle;
+  }
+
+  /** Queue writes call this after recording, so that a long run of them cannot pile up. */
+  limitStaging() {
+    if (this.stagedBytes > STAGED_LIMIT) this.flush();
   }
 
   nextUpload() {
@@ -102,6 +117,7 @@ class MetalQueue {
     stream.end();
     const failed = this.native.submit(this.handle, stream.words, stream.length, this.serial);
     stream.length = 0;
+    this.stagedBytes = 0;
     if (failed) throw new DriverError(DRIVER_ERROR.INTERNAL, this.native.error());
     this.submitted++;
     this.counters.submissions++;

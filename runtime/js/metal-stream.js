@@ -85,7 +85,7 @@ class MetalStream {
     words[this.length++] = x;
     words[this.length++] = y;
     words[this.length++] = z;
-    this.threads(size);
+    this.size(size[0], size[1], size[2]);
   }
 
   dispatchIndirect(buffer, offset, size) {
@@ -93,13 +93,7 @@ class MetalStream {
     this.words[this.length++] = OP.DISPATCH_INDIRECT;
     this.words[this.length++] = buffer;
     this.wide(offset);
-    this.threads(size);
-  }
-
-  threads(size) {
-    this.words[this.length++] = size[0];
-    this.words[this.length++] = size[1];
-    this.words[this.length++] = size[2];
+    this.size(size[0], size[1], size[2]);
   }
 
   copyBuffer(source, sourceOffset, target, targetOffset, size) {
@@ -111,6 +105,42 @@ class MetalStream {
     this.words[this.length++] = target;
     this.wide(targetOffset);
     this.wide(size);
+  }
+
+  /** One call copies one slice, or a box of a 3D texture. `row` and `image` are bytes. */
+  bufferTexture(op, buffer, offset, row, image, texture, slice, level, x, y, z, width, height, depth, options) {
+    this.open(OP.BLIT);
+    this.reserve(18);
+    this.words[this.length++] = op;
+    this.words[this.length++] = buffer;
+    this.wide(offset);
+    this.wide(row);
+    this.wide(image);
+    this.place(texture, slice, level, x, y, z);
+    this.size(width, height, depth);
+    this.words[this.length++] = options;
+  }
+
+  copyTexture(source, sourceSlice, sourceLevel, sx, sy, sz, target, targetSlice, targetLevel, tx, ty, tz, width, height, depth) {
+    this.open(OP.BLIT);
+    this.reserve(16);
+    this.words[this.length++] = OP.COPY_TEXTURE;
+    this.place(source, sourceSlice, sourceLevel, sx, sy, sz);
+    this.place(target, targetSlice, targetLevel, tx, ty, tz);
+    this.size(width, height, depth);
+  }
+
+  place(texture, slice, level, x, y, z) {
+    this.words[this.length++] = texture;
+    this.words[this.length++] = slice;
+    this.words[this.length++] = level;
+    this.size(x, y, z);
+  }
+
+  size(x, y, z) {
+    this.words[this.length++] = x;
+    this.words[this.length++] = y;
+    this.words[this.length++] = z;
   }
 
   fillBuffer(target, offset, size, value) {

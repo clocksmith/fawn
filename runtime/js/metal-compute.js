@@ -63,8 +63,9 @@ function createComputePipeline(native, device, functions, { layout, compute }) {
 
 /** Compute state that is bound in the open encoder, so that repeated state costs nothing. */
 class MetalComputeEncoder {
-  constructor(queue) {
+  constructor(queue, images) {
     this.queue = queue;
+    this.images = images;
     this.groups = Array(MAX_BIND_GROUPS).fill(null);
     this.offsets = Array.from({ length: MAX_BIND_GROUPS }, () => []);
     this.isDirty = Array(MAX_BIND_GROUPS).fill(true);
@@ -77,14 +78,18 @@ class MetalComputeEncoder {
 
   /** Start a WebGPU pass. A compute encoder that is still open keeps its native state. */
   begin() {
-    if (this.queue.stream.open(OP.COMPUTE)) {
-      this.boundPipeline = null;
-      this.boundBases.fill(null);
-      this.areSizesDirty = true;
-    }
+    this.open();
     this.pipeline = null;
     this.immediates.fill(0);
     this.areImmediatesDirty = true;
+  }
+
+  /** Clears of new textures can end the encoder in the middle of a pass. A new one starts with nothing bound. */
+  open() {
+    if (!this.queue.stream.open(OP.COMPUTE)) return;
+    this.boundPipeline = null;
+    this.boundBases.fill(null);
+    this.areSizesDirty = this.areImmediatesDirty = true;
   }
 
   setPipeline(pipeline) { this.pipeline = pipeline; }
@@ -110,6 +115,10 @@ class MetalComputeEncoder {
   prepare() {
     const { pipeline, queue: { stream, serial } } = this;
     const { layout } = pipeline;
+    for (let i = 0; i < layout.groupCount; i++) {
+      if (this.groups[i]) for (const view of this.groups[i].views) if (view.texture.missing) this.images.ensureView(view);
+    }
+    this.open();
     if (pipeline !== this.boundPipeline) {
       stream.one(OP.COMPUTE_PIPELINE, pipeline.handle);
       this.areSizesDirty = true;
