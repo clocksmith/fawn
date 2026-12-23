@@ -1,6 +1,6 @@
 // GPUComputePassEncoder.
 import { COMMAND } from './driver-contract.js';
-import { GPUBufferUsage, GPUShaderStage } from './gpu-constants.js';
+import { GPUBufferUsage } from './gpu-constants.js';
 import { requireBuffer } from './gpu-buffer.js';
 import { describe } from './gpu-core.js';
 import { failValidation } from './gpu-errors.js';
@@ -50,6 +50,11 @@ class GPUComputePassEncoder extends GPUObjectBase {
       state.recorder.fail(`dispatchWorkgroups: [${x}, ${y}, ${z}] exceeds maxComputeWorkgroupsPerDimension (${max})`);
       return;
     }
+    const { maxWorkgroups } = state.pipeline;
+    if (x * y * z > maxWorkgroups) {
+      state.recorder.fail(`dispatchWorkgroups: [${x}, ${y}, ${z}] exceeds the ${maxWorkgroups} workgroups that the shader's linear index can count`);
+      return;
+    }
     if (x !== 0 && y !== 0 && z !== 0) state.commands.push(COMMAND.DISPATCH, x, y, z);
   }
 
@@ -95,7 +100,7 @@ function endPass(state, name) {
 
 function checkBindings(state, name) {
   if (state.bindingsChecked) return true;
-  const problem = bindingProblem(state) ?? dispatchConflict(state, GPUShaderStage.COMPUTE, null);
+  const problem = bindingProblem(state) ?? dispatchConflict(state, null);
   if (problem !== null) {
     state.recorder.fail(`${name}: ${problem}`);
     return false;
@@ -110,14 +115,15 @@ function dispatchIndirect(state, buffer, offset) {
   requireBuffer(buffer, core, GPUBufferUsage.INDIRECT, 'INDIRECT', path);
   if (offset % INDIRECT_ALIGNMENT !== 0) failValidation(path, 'the offset must be a multiple of 4');
   if (offset + DISPATCH_INDIRECT_BYTES > buffer.size) failValidation(path, 'the arguments reach past the buffer');
-  const conflict = dispatchConflict(state, GPUShaderStage.COMPUTE, buffer);
+  const conflict = dispatchConflict(state, buffer);
   if (conflict !== null) failValidation(path, conflict);
   recorder.resources.buffers.add(buffer);
-  if (core.driver.traits.checksIndirectDispatch || buffer.destroyed) {
+  const { maxWorkgroups } = state.pipeline;
+  if (buffer.destroyed || (core.driver.traits.checksIndirectDispatch && maxWorkgroups === Infinity)) {
     commands.push(COMMAND.DISPATCH_INDIRECT, buffer.native, offset);
     return;
   }
-  const checked = core.internal.checkDispatch(recorder, commands, buffer, offset);
+  const checked = core.internal.checkDispatch(recorder, commands, buffer, offset, maxWorkgroups);
   // The check replaced the pipeline and bind group 0; put the app's back.
   commands.push(COMMAND.SET_COMPUTE_PIPELINE, state.pipeline.native);
   if (state.groups[0] === null) commands.push(COMMAND.SET_BIND_GROUP, 0, null, 0);

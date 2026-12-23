@@ -199,12 +199,12 @@ function hasAliases({ pipeline: { requiredGroups }, groups, offsets }) {
 const dispatchScope = new UsageScope();
 
 /** Conflict inside one dispatch, which is a usage scope of its own. */
-function dispatchConflict({ pipeline: { requiredGroups }, groups }, stage, indirect) {
+function dispatchConflict({ pipeline: { requiredGroups }, groups }, indirect) {
   let hasWritable = false;
   for (let i = 0; i < requiredGroups.length; i++) hasWritable ||= groups[requiredGroups[i].index].hasWritable;
   if (!hasWritable) return null;
   dispatchScope.clear();
-  for (const { index } of requiredGroups) dispatchScope.addBindGroup(groups[index], stage);
+  for (const { index } of requiredGroups) dispatchScope.addBindGroup(groups[index]);
   if (indirect !== null) dispatchScope.addIndirect(indirect);
   const { conflict } = dispatchScope;
   dispatchScope.clear();

@@ -18,7 +18,7 @@ import { GPURenderBundle, GPURenderBundleEncoder } from './gpu-render-bundle.js'
 import { GPURenderPassEncoder } from './gpu-render-pass.js';
 import { GPUSampler } from './gpu-sampler.js';
 import { GPUCompilationInfo, GPUCompilationMessage, GPUShaderModule } from './gpu-shader.js';
-import { GPUTexture, GPUTextureView } from './gpu-texture.js';
+import { GPUExternalTexture, GPUTexture, GPUTextureView } from './gpu-texture.js';
 import { BACKENDS, currentHost, hostBackend, platformBackend, resolveHostLibrary } from './host-library.js';
 import { WGSLError } from './wgsl-error.js';
 import { parseWGSL } from './wgsl-syntax.js';
@@ -79,7 +79,7 @@ function preflightShaderSource(code) {
 const interfaces = Object.freeze({
   GPU: adapters.GPU, GPUAdapter: adapters.GPUAdapter, GPUAdapterInfo: adapters.GPUAdapterInfo, GPUBindGroup, GPUBindGroupLayout,
   GPUBuffer, GPUCommandBuffer, GPUCommandEncoder, GPUCompilationInfo, GPUCompilationMessage, GPUComputePassEncoder,
-  GPUComputePipeline, GPUDevice, GPUDeviceLostInfo, GPUError, GPUInternalError, GPUOutOfMemoryError, GPUPipelineError,
+  GPUComputePipeline, GPUDevice, GPUDeviceLostInfo, GPUError, GPUExternalTexture, GPUInternalError, GPUOutOfMemoryError, GPUPipelineError,
   GPUPipelineLayout, GPUQuerySet, GPUQueue, GPURenderBundle, GPURenderBundleEncoder, GPURenderPassEncoder, GPURenderPipeline,
   GPUSampler, GPUShaderModule, GPUSupportedFeatures, GPUSupportedLimits, GPUTexture, GPUTextureView, GPUUncapturedErrorEvent,
   GPUValidationError, WGSLLanguageFeatures,

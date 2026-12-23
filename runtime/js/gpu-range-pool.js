@@ -1,8 +1,27 @@
 // Memory of unmapped buffer ranges, kept for later mappings of the same size on the same device.
 //
 // Fresh memory for a large range costs more than filling it, because the system hands it out page by page.
+import { markAsUntransferable } from 'node:worker_threads';
+
 const MIN_BYTES = 64 << 10; // below this a new ArrayBuffer is just as fast
 const LIMIT_BYTES = 64 << 20;
+
+/** Whether this host can refuse to transfer an ArrayBuffer. Bun has the function, but it throws. */
+const canProtect = (() => {
+  if (typeof ArrayBuffer.prototype.transfer !== 'function') return false; // retire() then needs a transfer itself
+  try {
+    markAsUntransferable(new ArrayBuffer(0));
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+/** Stop the app from sending mapped memory to a worker, where its writes would never reach the buffer. */
+function protectRange(arrayBuffer) {
+  if (canProtect) markAsUntransferable(arrayBuffer);
+  return arrayBuffer;
+}
 
 class RangePool {
   #spares = []; // detached from the app, oldest first
@@ -38,4 +57,4 @@ class RangePool {
   }
 }
 
-export { RangePool };
+export { RangePool, protectRange };

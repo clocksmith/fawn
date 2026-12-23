@@ -243,9 +243,13 @@ function resolveView(core, view, value, path) {
   const target = attachmentView(core, value, path);
   if (view.texture.sampleCount === 1) failValidation(path, 'needs a multisampled color attachment');
   if (target.texture.sampleCount !== 1) failValidation(path, 'must not be multisampled');
+  if ((target.usage & TRANSIENT_ATTACHMENT) !== 0) failValidation(path, 'cannot be a transient attachment');
   if (target.dimension === '3d') failValidation(path, 'cannot be a 3d view');
   if (target.width !== view.width || target.height !== view.height) failValidation(path, 'must have the size of the color attachment');
   if (target.format !== view.format) failValidation(path, `is ${target.format}, the color attachment is ${view.format}`);
+  if (target.texture.format !== view.texture.format) {
+    failValidation(path, `is a view of a ${target.texture.format} texture, the color attachment of a ${view.texture.format} one`);
+  }
   if (!core.format(target.format).resolvable) failValidation(path, `${target.format} cannot be resolved`);
   return target;
 }
@@ -256,10 +260,16 @@ function clearColor(info, color) {
   return range === undefined ? color : color.map(value => Math.min(range[1], Math.max(range[0], Math.trunc(value))));
 }
 
-function requireTransientOps({ texture }, loadOp, storeOp, path) {
-  if ((texture.usage & TRANSIENT_ATTACHMENT) !== 0 && (loadOp !== 'clear' || storeOp !== 'discard')) {
+function requireTransientOps({ usage }, loadOp, storeOp, path) {
+  if ((usage & TRANSIENT_ATTACHMENT) !== 0 && (loadOp !== 'clear' || storeOp !== 'discard')) {
     failValidation(path, 'a transient attachment must use loadOp "clear" and storeOp "discard"');
   }
+}
+
+/** A transient depth-stencil attachment clears and discards every aspect it has, so none can be read-only. */
+function requireTransientDepthStencil({ path, view, depthLoadOp, depthStoreOp, stencilLoadOp, stencilStoreOp }, { hasDepth, hasStencil }) {
+  if (hasDepth) requireTransientOps(view, depthLoadOp, depthStoreOp, path);
+  if (hasStencil) requireTransientOps(view, stencilLoadOp, stencilStoreOp, path);
 }
 
 /** Slices of one 3d mip level count as separate subresources; the usage scope does not know about them. */
@@ -305,7 +315,6 @@ function requireAspectOps(attachment, aspect, isWritable) {
   const store = attachment[`${aspect}StoreOp`];
   if (isWritable) {
     if (load === null || store === null) failValidation(attachment.path, `${aspect}LoadOp and ${aspect}StoreOp are required`);
-    requireTransientOps(attachment.view, load, store, attachment.path);
   } else if (load !== null || store !== null) {
     failValidation(attachment.path, `${aspect}LoadOp and ${aspect}StoreOp are not allowed when the aspect is absent or read-only`);
   }
@@ -324,6 +333,7 @@ function prepareDepthStencil(core, state, target, converted) {
   const attachment = { ...converted, view };
   requireAspectOps(attachment, 'depth', info.hasDepth && !depthReadOnly);
   requireAspectOps(attachment, 'stencil', info.hasStencil && !stencilReadOnly);
+  requireTransientDepthStencil(attachment, info);
   if (depthLoadOp === 'clear' && !(depthClearValue >= 0 && depthClearValue <= 1)) failValidation(`${path}.depthClearValue`, 'must be between 0 and 1');
   if (info.hasDepth) addAttachment(state, view, depthReadOnly ? USAGE.READ : USAGE.ATTACHMENT, ASPECT.DEPTH, `${path}.view`);
   if (info.hasStencil) addAttachment(state, view, stencilReadOnly ? USAGE.READ : USAGE.ATTACHMENT, ASPECT.STENCIL, `${path}.view`);

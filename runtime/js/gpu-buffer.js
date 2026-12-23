@@ -4,6 +4,7 @@ import { requireUsable } from './gpu-core.js';
 import { GPUBufferUsage, GPUMapMode } from './gpu-constants.js';
 import { abortError, failValidation, operationError } from './gpu-errors.js';
 import { CONSTRUCT, GPUObjectBase, KIND, defineInterface, stateOf } from './gpu-object.js';
+import { protectRange } from './gpu-range-pool.js';
 import { requireArguments, required, toDictionary, toLabel, toU32, toU64 } from './webidl.js';
 
 const { MAP_READ, MAP_WRITE, COPY_SRC, COPY_DST, INDIRECT, QUERY_RESOLVE, STORAGE } = GPUBufferUsage;
@@ -45,10 +46,8 @@ function validateDescriptor(core, { size, usage }) {
 
 /** Usages the driver sees. The frontend's own compute passes read or write some buffers as storage. */
 function driverUsage(core, usage) {
-  const { traits } = core.driver;
-  const checksIndirect = (usage & INDIRECT) !== 0 && !(traits.checksIndirectDispatch && traits.checksIndirectDraw);
-  const convertsTimestamps = (usage & QUERY_RESOLVE) !== 0 && traits.timestampPeriod !== 1;
-  return checksIndirect || convertsTimestamps ? usage | STORAGE : usage;
+  const convertsTimestamps = (usage & QUERY_RESOLVE) !== 0 && core.driver.traits.timestampPeriod !== 1;
+  return (usage & INDIRECT) !== 0 || convertsTimestamps ? usage | STORAGE : usage;
 }
 
 class GPUBuffer extends GPUObjectBase {
@@ -194,7 +193,7 @@ function mappedRange(state, offset, requestedSize) {
     const overlaps = offset < range.offset + range.size && offset + size > range.offset;
     if (overlaps) throw operationError('getMappedRange: the range overlaps one returned earlier');
   }
-  const arrayBuffer = mapping.atCreation ? new ArrayBuffer(size) : state.device.ranges.take(size);
+  const arrayBuffer = protectRange(mapping.atCreation ? new ArrayBuffer(size) : state.device.ranges.take(size));
   if (!mapping.atCreation && size > 0) {
     state.device.driver.readMapped(state.native, offset, new Uint8Array(arrayBuffer));
   }

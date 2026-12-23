@@ -3,7 +3,6 @@
 /** Uses inside one scope. Reads combine with reads, a storage use only with the same storage use. */
 const USAGE = Object.freeze({ READ: 1, STORAGE: 2, WRITE_ONLY_STORAGE: 4, ATTACHMENT: 8 });
 
-const ALL_STAGES = 7;
 const ANY_ASPECT = 1;
 
 const isCompatible = bits => (bits & (bits - 1)) === 0;
@@ -65,10 +64,10 @@ class UsageScope {
 
   addIndirect(buffer) { this.addBuffer(buffer, USAGE.READ); }
 
-  /** `stages` limits the uses to bindings visible in those shader stages. */
-  addBindGroup(group, stages = ALL_STAGES) {
-    for (const { buffer, usage, visibility } of group.buffers) if ((visibility & stages) !== 0) this.addBuffer(buffer, usage);
-    for (const { view, usage, visibility } of group.views) if ((visibility & stages) !== 0) this.addView(view, usage);
+  /** Every binding counts, also one that no shader stage can see. */
+  addBindGroup(group) {
+    for (const { buffer, usage } of group.buffers) this.addBuffer(buffer, usage);
+    for (const { view, usage } of group.views) this.addView(view, usage);
   }
 
   /** Take over the uses a render bundle recorded. */

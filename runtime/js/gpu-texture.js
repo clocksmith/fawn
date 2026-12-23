@@ -128,6 +128,10 @@ defineInterface(GPUTexture);
 class GPUTextureView extends GPUObjectBase {}
 defineInterface(GPUTextureView);
 
+/** Exists so that code can test for it. No host here has a video source to import. */
+class GPUExternalTexture extends GPUObjectBase {}
+defineInterface(GPUExternalTexture);
+
 function createTexture(core, rawDescriptor) {
   const raw = toDictionary(rawDescriptor, 'descriptor');
   const label = toLabel(raw);
@@ -230,6 +234,9 @@ function validateView(core, texture, view) {
     failValidation('descriptor.format', `the ${aspect} aspect of ${texture.format} is ${aspectFormat}, not ${format}`);
   }
   if ((usage & ~texture.usage) !== 0) failValidation('descriptor.usage', "must be a subset of the texture's usage");
+  if ((texture.usage & TRANSIENT_ATTACHMENT) !== 0 && usage !== texture.usage) {
+    failValidation('descriptor.usage', 'a view of a transient attachment must keep all its usages');
+  }
   const caps = core.format(format);
   if ((usage & RENDER_ATTACHMENT) !== 0 && !caps.renderable) failValidation('descriptor.usage', `${format} is not renderable`);
   if ((usage & STORAGE_BINDING) !== 0 && !caps.storage['write-only'] && !caps.storage['read-only'] && !caps.storage['read-write']) {
@@ -287,6 +294,6 @@ function viewAspects(info, aspect) {
 }
 
 export {
-  ASPECT, ASPECTS, GPUTexture, GPUTextureView, IDENTITY_SWIZZLE, VIEW_DIMENSIONS, createTexture, createView, defaultView,
+  ASPECT, ASPECTS, GPUExternalTexture, GPUTexture, GPUTextureView, IDENTITY_SWIZZLE, VIEW_DIMENSIONS, createTexture, createView, defaultView,
   mipExtent, physicalExtent,
 };

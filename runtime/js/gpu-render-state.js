@@ -184,13 +184,18 @@ function validatePrimitive(core, { topology, stripIndexFormat, unclippedDepth })
   if (unclippedDepth && !core.features.has('depth-clip-control')) failValidation('descriptor.primitive.unclippedDepth', 'needs the feature "depth-clip-control"');
 }
 
-function validateMultisample({ count, alphaToCoverageEnabled }, fragment) {
+/** `fragment` is the reflection of the fragment stage, or null. */
+function validateMultisample(core, { count, alphaToCoverageEnabled }, fragment, targets) {
   if (count !== 1 && count !== MULTISAMPLE_COUNT) failValidation('descriptor.multisample.count', 'must be 1 or 4');
   if (!alphaToCoverageEnabled) return;
   const path = 'descriptor.multisample.alphaToCoverageEnabled';
   if (count === 1) failValidation(path, 'needs a multisampled pipeline');
   if (fragment === null) failValidation(path, 'needs a fragment stage');
   if (fragment.outputs.some(({ builtin }) => builtin === 'sample_mask')) failValidation(path, 'cannot be used when the shader writes sample_mask');
+  const caps = targets[0] ? core.format(targets[0].format) : null;
+  if (caps === null || !caps.blendable || caps.info.channels < FULL_COMPONENTS) {
+    failValidation(path, 'needs a first color target that can be blended and has an alpha channel');
+  }
 }
 
 const isDefaultStencil = ({ compare, failOp, depthFailOp, passOp }) =>
@@ -257,10 +262,25 @@ function usesDualSource({ blend }) {
   return blend !== null && [blend.color, blend.alpha].some(({ srcFactor, dstFactor }) => DUAL_SOURCE_FACTORS.has(srcFactor) || DUAL_SOURCE_FACTORS.has(dstFactor));
 }
 
+/** Check one shader output against the target it is written to. */
+function validateOutput({ info }, blend, { type }, path) {
+  const { kind, components } = shaderType(type);
+  const wanted = info.sampleType === 'unfilterable-float' ? 'float' : info.sampleType;
+  if (kind !== wanted || components < info.channels) failValidation(path, `${type} cannot be written to ${info.name}`);
+  if (blend !== null && readsSourceAlpha(blend.color) && components < FULL_COMPONENTS) {
+    failValidation(path, 'blending reads source alpha, so the shader must output four components');
+  }
+}
+
 function validateTargets(core, targets, outputs) {
   const path = 'descriptor.fragment.targets';
   validateColorFormats(core, targets.map(target => target && target.format), path);
-  const written = new Map(outputs.filter(({ location, blendSrc }) => location !== undefined && blendSrc !== 1).map(output => [output.location, output]));
+  const { maxColorAttachments } = core.limits;
+  for (const { location } of outputs) {
+    if (location >= maxColorAttachments) {
+      failValidation('descriptor.fragment', `@location(${location}) must be below maxColorAttachments (${maxColorAttachments})`);
+    }
+  }
   const hasSecondSource = outputs.some(({ blendSrc }) => blendSrc === 1);
   targets.forEach((target, i) => {
     if (target === null) return;
@@ -269,24 +289,20 @@ function validateTargets(core, targets, outputs) {
     if (writeMask > GPUColorWrite.ALL) failValidation(`${at}.writeMask`, `0x${writeMask.toString(16)} is not a color write mask`);
     const caps = core.format(format);
     if (blend !== null) validateBlend(caps, blend, at);
-    if (usesDualSource(target) && (i !== 0 || targets.length !== 1 || !hasSecondSource)) {
+    if (usesDualSource(target) && (targets.length !== 1 || !hasSecondSource)) {
       failValidation(`${at}.blend`, 'second source factors need a single target and a shader output with @blend_src(1)');
     }
-    const output = written.get(i);
-    if (output === undefined) {
-      if (writeMask !== 0) failValidation(at, `the shader has no output @location(${i}); set writeMask to 0`);
-      return;
-    }
-    const { kind, components } = shaderType(output.type);
-    const wanted = caps.info.sampleType === 'unfilterable-float' ? 'float' : caps.info.sampleType;
-    if (writeMask !== 0 && (kind !== wanted || components < caps.info.channels)) failValidation(at, `${output.type} cannot be written to ${format}`);
-    if (blend !== null && readsSourceAlpha(blend.color) && components < FULL_COMPONENTS) failValidation(at, 'blending reads source alpha, so the shader must output four components');
+    // The types must match even when nothing is written.
+    const written = outputs.filter(({ location }) => location === i);
+    for (const output of written) validateOutput(caps, blend, output, at);
+    if (written.length === 0 && writeMask !== 0) failValidation(at, `the shader has no output @location(${i}); set writeMask to 0`);
   });
-  if (hasSecondSource && targets.length !== 1) failValidation(path, 'a shader with @blend_src needs exactly one target');
 }
 
-// Built-in fragment inputs that take one inter-stage slot between them.
-const SLOT_BUILTINS = Object.freeze(new Set(['front_facing', 'sample_index', 'sample_mask', 'primitive_index', 'subgroup_invocation_id', 'subgroup_size']));
+// Built-in fragment inputs that each take the place of one user-defined variable.
+const INTER_STAGE_BUILTINS = Object.freeze(new Set([
+  'front_facing', 'sample_index', 'sample_mask', 'primitive_index', 'subgroup_invocation_id', 'subgroup_size',
+]));
 const CLIP_DISTANCES_PER_SLOT = 4;
 
 function clipDistanceSlots(outputs) {
@@ -296,17 +312,23 @@ function clipDistanceSlots(outputs) {
 
 function validateInterStage(core, outputs, inputs, topology) {
   const max = core.limits.maxInterStageShaderVariables;
-  const outputLimit = max - (topology === 'point-list' ? 1 : 0) - clipDistanceSlots(outputs);
+  const clipSlots = clipDistanceSlots(outputs);
+  const outputLimit = max - clipSlots - (topology === 'point-list' ? 1 : 0);
   const supplied = new Map(outputs.filter(({ location }) => location !== undefined).map(output => [output.location, output]));
-  if (supplied.size > outputLimit) failValidation('descriptor.vertex', `${supplied.size} outputs exceed the ${outputLimit} inter-stage variables available`);
-  for (const location of supplied.keys()) if (location >= max) failValidation('descriptor.vertex', `@location(${location}) must be below maxInterStageShaderVariables`);
+  if (supplied.size > outputLimit) {
+    failValidation('descriptor.vertex', `${supplied.size} outputs exceed the ${outputLimit} inter-stage variables available`);
+  }
+  for (const location of supplied.keys()) {
+    if (location >= max - clipSlots) failValidation('descriptor.vertex', `@location(${location}) must be below ${max - clipSlots}`);
+  }
   if (inputs === null) return;
-  const inputLimit = max - (inputs.some(({ builtin }) => SLOT_BUILTINS.has(builtin)) ? 1 : 0);
+  const inputLimit = max - inputs.filter(({ builtin }) => INTER_STAGE_BUILTINS.has(builtin)).length;
   const wanted = inputs.filter(({ location }) => location !== undefined);
-  if (wanted.length > inputLimit) failValidation('descriptor.fragment', `${wanted.length} inputs exceed the ${inputLimit} inter-stage variables available`);
+  if (wanted.length > inputLimit) {
+    failValidation('descriptor.fragment', `${wanted.length} inputs exceed the ${inputLimit} inter-stage variables available`);
+  }
   for (const { location, type, interpolation, sampling } of wanted) {
     const at = `descriptor.fragment: @location(${location})`;
-    if (location >= max) failValidation(at, 'must be below maxInterStageShaderVariables');
     const output = supplied.get(location);
     if (output === undefined) failValidation(at, 'is not written by the vertex stage');
     if (output.type !== type) failValidation(at, `is ${type}, the vertex stage writes ${output.type}`);
