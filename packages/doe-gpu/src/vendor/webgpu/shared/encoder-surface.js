@@ -17,7 +17,6 @@ import {
 } from './resource-lifecycle.js';
 import { normalizeGpuColor } from './validation.js';
 import {
-  shouldRouteDeviceError,
   isDeviceLost,
   deliverDeviceError,
   collectDeviceErrors,
@@ -115,13 +114,12 @@ function normalizeBindGroup(bindGroup, path) {
 // === Invalid objects in encoders ===
 // A command that names an invalid object makes its encoder invalid (WebGPU
 // "invalidate the encoder"): it records nothing, later binding, draw and
-// dispatch commands record nothing, and finish() reports the error. With no
-// error scope or uncapturederror listener the use throws at once instead.
+// dispatch commands record nothing, and finish() reports the error.
 // finish() generates one validation error at most and never throws: the
 // first validation error reported while it ran (package or provider), else
 // the invalid-object use that invalidated the encoder. An out-of-memory or
 // internal error is a different error and still reaches its own scope (first
-// of each). Unobserved errors are dropped (WebGPU).
+// of each).
 function reportFinishError(device, errors, invalidMessage) {
   if (errors.length === 0 && invalidMessage == null) return;
   const reported = new Set();
@@ -143,21 +141,14 @@ function invalidUseMessage(path, first, second) {
 }
 
 function invalidateEncoder(encoder, message) {
-  if (!shouldRouteDeviceError(encoder._device)) {
-    throw new Error(message);
-  }
   if (encoder._invalidMessage == null) {
     encoder._invalidMessage = message;
   }
 }
 
 // WebGPU "validate the encoder state" for an ended encoder: the command
-// generates a validation error now and records nothing. With no error scope or
-// uncapturederror listener it throws at once instead.
+// generates a validation error now and records nothing.
 function encoderEnded(device, message) {
-  if (!shouldRouteDeviceError(device)) {
-    throw new Error(message);
-  }
   deliverDeviceError(device, 'validation', new GPUValidationError(message));
   return true;
 }
@@ -1286,7 +1277,8 @@ function createEncoderClasses(backend) {
       const querySetNative = assertLiveResource(querySet, 'GPUCommandEncoder.writeTimestamp', 'GPUQuerySet');
       assertIntegerInRange(queryIndex, 'GPUCommandEncoder.writeTimestamp', 'queryIndex', UINT32_RANGE);
       if (queryIndex >= querySet.count) {
-        failValidation('GPUCommandEncoder.writeTimestamp', `queryIndex ${queryIndex} exceeds querySet count ${querySet.count}`);
+        invalidateEncoder(this, `GPUCommandEncoder.writeTimestamp: queryIndex ${queryIndex} exceeds querySet count ${querySet.count}`);
+        return;
       }
       backend.commandEncoderWriteTimestamp(this, querySetNative, queryIndex);
     }

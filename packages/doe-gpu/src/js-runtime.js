@@ -20,7 +20,6 @@ let engine = null;
 let engineSource = '';
 // The host of the first GPU created here; providerInfo() reports it.
 let running = null;
-const hosts = new WeakMap();
 addValidityCheck(object => isInvalid(object));
 
 // A source checkout runs its own engine; an installed package runs the
@@ -51,17 +50,16 @@ function startEngine(use) {
 }
 
 function create(createArgs = null) {
-  return startEngine(({ createHostGPU, resolveHost }) => {
+  return startEngine(({ createGPU, resolveHost }) => {
     const host = resolveHost(createOptions(createArgs));
-    const gpu = createHostGPU({ ...host, abiPath: host.libraryPath });
+    const gpu = createGPU({ ...host, abiPath: host.libraryPath });
     running ??= host;
-    hosts.set(gpu, host);
     return gpu;
   });
 }
 
-function setupGlobals(target, gpu) {
-  return setupGlobalsOnTarget(target, gpu, { ...globals, ...loadEngine().hostInterfaces(hosts.get(gpu)) });
+function setupGlobals(target, gpu, options) {
+  return setupGlobalsOnTarget(target, gpu, { ...globals, ...loadEngine().interfaces }, options);
 }
 
 function providerInfo() {
@@ -93,6 +91,16 @@ function isInvalid(object) {
   return engine !== null && engine.isInvalid(object);
 }
 
+/** Whether a device of this engine is lost. */
+function isLost(device) {
+  return engine.isLost(device);
+}
+
+/** Run a finished command buffer without using it up. False when it was refused; the device has the error. */
+function submitRecorded(device, commandBuffer) {
+  return engine.submitRecorded(device.queue, [commandBuffer]);
+}
+
 /** Whether `device` came from the JavaScript engine in this process. */
 function ownsDevice(device) {
   return engine !== null && engine.isDevice(device);
@@ -102,4 +110,4 @@ function preflightShaderSource(code) {
   return loadEngine().preflightShaderSource(code);
 }
 
-export { create, isInvalid, ownsDevice, preflightShaderSource, providerInfo, setupGlobals };
+export { create, isInvalid, isLost, ownsDevice, preflightShaderSource, providerInfo, setupGlobals, submitRecorded };

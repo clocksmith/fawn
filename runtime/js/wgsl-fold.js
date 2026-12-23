@@ -37,7 +37,7 @@ function evaluate(node, override, fail) {
   switch (node.kind) {
     case 'const': return node.value;
     case 'override': return override(node.declaration);
-    case 'unary': return evaluateUnary(node.op, node.value.type, of(node.value), at);
+    case 'unary': return evaluateUnary(node.op, node.value.type, of(node.value));
     case 'binary': {
       const left = of(node.left);
       if (node.op === '&&' && !left) return false;
@@ -73,10 +73,10 @@ const PARTIAL = {
     if (pairs(known(0), known(1), (low, high) => low === high)) fail('smoothstep edges must differ');
   },
   extractBits(known, args, fail) {
-    checkBitRange(known(1) ?? 0, known(2) ?? 0, fail);
+    if (known(1) !== undefined && known(2) !== undefined) checkBitRange(known(1), known(2), fail);
   },
   insertBits(known, args, fail) {
-    checkBitRange(known(2) ?? 0, known(3) ?? 0, fail);
+    if (known(2) !== undefined && known(3) !== undefined) checkBitRange(known(2), known(3), fail);
   },
   ldexp(known, args, fail) {
     const limit = EXPONENT_LIMIT.get(elementOf(args[0].type));

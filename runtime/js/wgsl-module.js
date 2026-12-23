@@ -10,7 +10,6 @@ import { WGSLError, sourcePosition } from './wgsl-error.js';
 import { buildProgram } from './wgsl-program.js';
 import { reflectProgram } from './wgsl-reflect.js';
 import { SPIRV_TARGET } from './wgsl-spirv-target.js';
-import { resolveWGSL } from './wgsl-resolve.js';
 
 const PROGRAM_CACHE_LIMIT = 16;
 const MAX_U32 = 0xffffffff;
@@ -32,12 +31,13 @@ function errorMessage(error, code) {
  */
 function createWGSLModule(code, { features = [] } = {}) {
   if (typeof code !== 'string') throw new TypeError('WGSL source must be a string');
-  let checked = null, messages;
+  let checked = null, invalid = null, messages;
   try {
     checked = checkWGSL(code, new Set(features));
     messages = checked.messages.map(item => diagnostic(code, item));
   } catch (error) {
     if (!(error instanceof WGSLError)) throw error;
+    invalid = error;
     messages = [errorMessage(error, code)];
   }
   const entryPoints = (checked?.entryPoints ?? []).map(({ name, stage }) => ({ name, stage }));
@@ -45,7 +45,7 @@ function createWGSLModule(code, { features = [] } = {}) {
     ({ name, id, type: type.name, hasDefault: Boolean(init) }));
   const module = Object.freeze({ code, valid: checked !== null, messages: Object.freeze(messages),
     entryPoints: Object.freeze(entryPoints), overrides: Object.freeze(overrides) });
-  state.set(module, { checked, programs: new Map(), target: SPIRV_TARGET });
+  state.set(module, { checked, error: invalid, programs: new Map(), target: SPIRV_TARGET });
   return module;
 }
 
@@ -59,7 +59,7 @@ function constantsKey(constants) {
 function cachedProgram(module, { stage, entryPoint, constants }, name, build) {
   const owned = state.get(module);
   if (!owned) throw new TypeError(NO_MODULE);
-  if (!module.valid) throw new WGSLError(module.code, module.messages[0].offset, module.messages[0].message);
+  if (!module.valid) throw owned.error;
   const key = `${name}/${stage}/${entryPoint}/${constantsKey(constants)}`;
   let program = owned.programs.get(key);
   if (!program) {
@@ -74,10 +74,6 @@ function entryProgram(module, stage, target) {
     owned.target = target;
     return buildProgram(owned.checked, stage, target);
   });
-}
-// The Metal and HLSL generators still use the first compiler.
-function legacyProgram(module, stage) {
-  return cachedProgram(module, stage, 'legacy', () => resolveWGSL(module.code, stage.entryPoint, stage.stage, stage.constants));
 }
 
 // A 32-bit generator option that only makes sense for one stage. Returns undefined when it was not given.
@@ -101,4 +97,4 @@ function reflectWGSL(module, stage) {
   return reflectProgram(entryProgram(module, stage, owned.target));
 }
 
-export { createWGSLModule, entryProgram, legacyProgram, reflectWGSL, stageMask };
+export { createWGSLModule, entryProgram, reflectWGSL, stageMask };

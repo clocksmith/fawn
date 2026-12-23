@@ -1,16 +1,15 @@
 // Encodes render passes.
-import { COMMAND, commandLength } from './driver-contract.js';
 import { STAGE } from './metal-bindings.js';
 import { MetalDrawGuard, NO_LIMIT, fetchLimits } from './metal-draw-guard.js';
 import { INDEX_TYPE, LOAD_ACTION, STORE_ACTION } from './metal-formats.js';
-import { ASPECT, mipSize } from './metal-images.js';
 import { INDEX_BYTES, indexRange } from './metal-index-ranges.js';
 import { FIRST_VERTEX_SLOT } from './metal-render-pipeline.js';
 import { QUERY_BYTES } from './metal-queries.js';
 import { MetalStream, OP } from './metal-stream.js';
-import { BoundState, StageTables } from './metal-tables.js';
+import { StageTables } from './metal-tables.js';
+import { ASPECT, mipSize } from './native-contents.js';
+import { NativeRenderEncoder } from './native-render-encoder.js';
 
-const MAX_VERTEX_BUFFERS = 8;
 const TWO_32 = 2 ** 32;
 const VISIBILITY = Object.freeze({ off: 0, any: 1 });
 // State that a pipeline sets in the encoder, with the values a new encoder starts with.
@@ -20,18 +19,16 @@ const FRESH_ENCODER = Object.freeze({ handle: 0, depthState: 0, cullMode: 0, fro
 const hasContents = ({ texture, baseMipLevel, baseArrayLayer }, aspect) =>
   (texture.contents[baseMipLevel * texture.slices + baseArrayLayer] & aspect) !== 0;
 
-class MetalRenderEncoder {
+class MetalRenderEncoder extends NativeRenderEncoder {
   constructor(driver, { allowsFirstInstance }) {
+    super();
     this.driver = driver;
     this.queue = driver.queue;
     this.images = driver.images;
     this.stream = new MetalStream(); // apart, because draw checks found during the pass must run before it
     this.guard = new MetalDrawGuard(driver, { allowsFirstInstance });
-    this.state = new BoundState();
     this.vertexTables = new StageTables(this.stream, STAGE.vertex);
     this.fragmentTables = new StageTables(this.stream, STAGE.fragment);
-    this.vertexBuffers = Array.from({ length: MAX_VERTEX_BUFFERS }, () => ({ buffer: null, offset: 0, size: 0 }));
-    this.index = { buffer: null, format: 'uint16', offset: 0, size: 0 };
   }
 
   // === The pass ===
@@ -120,7 +117,7 @@ class MetalRenderEncoder {
     for (const attachment of this.pass.colorAttachments) {
       if (!attachment || attachment.storeOp !== 'discard') continue;
       const { texture, baseMipLevel, baseArrayLayer } = attachment.view;
-      if (texture.is3D && mipSize(texture.depth, baseMipLevel) > 1) this.images.zero(texture, baseMipLevel, 0, 'all', attachment.depthSlice, 1);
+      if (texture.is3D && mipSize(texture.depth, baseMipLevel) > 1) this.images.zeroPlanes(texture, baseMipLevel, 0, 'all', attachment.depthSlice, 1);
       else this.images.unmark(texture, baseMipLevel, baseArrayLayer, ASPECT.MAIN);
     }
     const depth = this.pass.depthStencilAttachment;
@@ -135,43 +132,20 @@ class MetalRenderEncoder {
 
   // === State ===
 
-  /** What WebGPU unsets at the start of a pass and around each bundle. */
-  clearState() {
-    this.state.clear();
-    this.pipeline = null;
-    for (const slot of this.vertexBuffers) slot.buffer = null;
-    this.index.buffer = null;
-    this.dirtyVertexBuffers = 0;
-  }
-
-  setVertexBuffer(slot, buffer, offset, size) {
-    const bound = this.vertexBuffers[slot];
-    if (bound.buffer === buffer && bound.offset === offset && bound.size === size) return;
-    bound.buffer = buffer;
-    bound.offset = offset;
-    bound.size = size;
-    this.dirtyVertexBuffers |= 1 << slot;
-  }
-
-  setIndexBuffer(buffer, format, offset, size) {
-    this.index.buffer = buffer;
-    this.index.format = format;
-    this.index.offset = offset;
-    this.index.size = size;
-  }
-
   setViewport(x, y, width, height, near, far) {
     this.isViewportEmpty = width === 0 || height === 0;
     if (!this.isViewportEmpty) this.stream.floats(OP.VIEWPORT, x, y, width, height, near, far);
   }
 
-  /** True while no draw can reach a pixel. */
-  get isEmpty() { return this.isViewportEmpty || this.isScissorEmpty; }
-
   setScissor(x, y, width, height) {
     this.isScissorEmpty = width === 0 || height === 0; // Metal has no empty scissor
     if (!this.isScissorEmpty) this.stream.record(OP.SCISSOR, x, y, width, height);
   }
+
+  setBlendConstant(red, green, blue, alpha) { this.stream.floats(OP.BLEND_COLOR, red, green, blue, alpha); }
+  setStencilReference(reference) { this.stream.one(OP.STENCIL_REFERENCE, reference); }
+  beginQuery(index) { this.stream.record(OP.VISIBILITY, VISIBILITY.any, index * QUERY_BYTES, 0); }
+  endQuery() { this.stream.record(OP.VISIBILITY, VISIBILITY.off, 0, 0); }
 
   bindPipeline(pipeline) {
     const { stream, bound } = this;
@@ -249,42 +223,6 @@ class MetalRenderEncoder {
     this.stream.drawIndexedIndirect(this.pipeline.primitive, INDEX_TYPE[index.format], index.buffer.handle, index.offset, handle, offset);
   }
 
-  /** Encode the command at `i` and return the index of the next one. */
-  encode(commands, i) {
-    switch (commands[i]) {
-      case COMMAND.SET_RENDER_PIPELINE: this.pipeline = commands[i + 1]; return i + 2;
-      case COMMAND.SET_BIND_GROUP:
-        this.state.setGroup(commands[i + 1], commands[i + 2], commands, i + 4, commands[i + 3]);
-        return i + 4 + commands[i + 3];
-      case COMMAND.SET_IMMEDIATES: this.state.setImmediates(commands[i + 1], commands[i + 2]); return i + 3;
-      case COMMAND.SET_VERTEX_BUFFER: this.setVertexBuffer(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4]); return i + 5;
-      case COMMAND.SET_INDEX_BUFFER: this.setIndexBuffer(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4]); return i + 5;
-      case COMMAND.DRAW: if (!this.isEmpty) this.draw(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4]); return i + 5;
-      case COMMAND.DRAW_INDEXED:
-        if (!this.isEmpty) this.drawIndexed(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4], commands[i + 5]);
-        return i + 6;
-      case COMMAND.DRAW_INDIRECT: if (!this.isEmpty) this.drawIndirect(commands[i + 1], commands[i + 2]); return i + 3;
-      case COMMAND.DRAW_INDEXED_INDIRECT: if (!this.isEmpty) this.drawIndexedIndirect(commands[i + 1], commands[i + 2]); return i + 3;
-      case COMMAND.SET_VIEWPORT:
-        this.setViewport(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4], commands[i + 5], commands[i + 6]);
-        return i + 7;
-      case COMMAND.SET_SCISSOR_RECT: this.setScissor(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4]); return i + 5;
-      case COMMAND.SET_BLEND_CONSTANT:
-        this.stream.floats(OP.BLEND_COLOR, commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4]);
-        return i + 5;
-      case COMMAND.SET_STENCIL_REFERENCE: this.stream.one(OP.STENCIL_REFERENCE, commands[i + 1]); return i + 2;
-      case COMMAND.BEGIN_OCCLUSION_QUERY: this.stream.record(OP.VISIBILITY, VISIBILITY.any, commands[i + 1] * QUERY_BYTES, 0); return i + 2;
-      case COMMAND.END_OCCLUSION_QUERY: this.stream.record(OP.VISIBILITY, VISIBILITY.off, 0, 0); return i + 1;
-      case COMMAND.EXECUTE_BUNDLE: this.executeBundle(commands[i + 1]); return i + 2;
-      default: return i + commandLength(commands, i); // debug groups and markers
-    }
-  }
-
-  executeBundle({ commands }) {
-    this.clearState();
-    for (let i = 0; i < commands.length;) i = this.encode(commands, i);
-    this.clearState();
-  }
 }
 
 export { MetalRenderEncoder };

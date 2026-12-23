@@ -4688,9 +4688,9 @@ function webgpuInterfaceGlobals() {
     return { ...interfaces, GPUError, GPUPipelineError };
 }
 
-export function setupGlobals(target = globalThis, createArgs = null) {
+export function setupGlobals(target = globalThis, createArgs = null, { replace = false } = {}) {
     const gpu = create(createArgs);
-    return setupGlobalsOnTarget(target, gpu, { ...WEBGPU_GLOBALS, ...webgpuInterfaceGlobals() });
+    return setupGlobalsOnTarget(target, gpu, { ...WEBGPU_GLOBALS, ...webgpuInterfaceGlobals() }, { replace });
 }
 
 export async function requestAdapter(adapterOptions = undefined, createArgs = null) {

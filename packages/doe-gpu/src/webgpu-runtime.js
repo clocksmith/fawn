@@ -8,6 +8,8 @@ const DEFAULT_RUNTIME = 'c';
 const WEBGPU_RUNTIMES = Object.freeze(['c', 'js']);
 const JS_ONLY_OPTIONS = Object.freeze(['backend', 'adapterType', 'abiPath']);
 
+const GLOBAL_MODES = Object.freeze(['install-missing', 'replace']);
+
 let selected = null;
 
 function runtimeError(code, message) {
@@ -62,4 +64,17 @@ function startWebgpuRuntime(createArgs, start) {
   return gpu;
 }
 
-export { RUNTIME_VARIABLE, WEBGPU_RUNTIMES, createOptions, runtimeError, startWebgpuRuntime, webgpuRuntime };
+/**
+ * Whether setupGlobals() takes the place of another WebGPU: as its `globals`
+ * option says, else only when the app chose a runtime. An app that chose
+ * nothing keeps the WebGPU its host has.
+ */
+function replacesGlobals(createArgs) {
+  const { globals, runtime } = createOptions(createArgs);
+  if (globals === undefined) return runtime !== undefined || webgpuRuntime().reason !== 'default';
+  if (GLOBAL_MODES.includes(globals)) return globals === 'replace';
+  throw runtimeError('DOE_RUNTIME_OPTION',
+    `the globals option must be ${GLOBAL_MODES.map(name => `"${name}"`).join(' or ')}; got ${JSON.stringify(globals)}.`);
+}
+
+export { RUNTIME_VARIABLE, WEBGPU_RUNTIMES, createOptions, replacesGlobals, runtimeError, startWebgpuRuntime, webgpuRuntime };

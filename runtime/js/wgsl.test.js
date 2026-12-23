@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { compileWGSL, validateWGSL, WGSLError } from './wgsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
-import { resolveWGSL } from './wgsl-resolve.js';
+import { deviceTest } from './tests/frontend-fixture.js';
 import { storageValues, vectorValues } from './tests/wgsl-vector-values.js';
 import { storageStruct } from './tests/wgsl-storage-struct.js';
 import { bitwise } from './tests/wgsl-bitwise.js';
@@ -120,7 +120,7 @@ test('compute entry parameters are typed and unique by name and builtin', () => 
     assert.throws(() => validateWGSL(workgroupInputs.replace(before, after)), WGSLError);
   }
   assert.match(compileWGSL(workgroupInputs).msl, /uint doe_local_invocation_index \[\[thread_index_in_threadgroup\]\]/);
-  assert.match(compileWGSLToHLSL(workgroupInputs).hlsl, /uint doe_local_invocation_index : SV_GroupIndex/);
+  assert.match(compileWGSLToHLSL(workgroupInputs).hlsl, /uint local_invocation_index : SV_GroupIndex/);
 });
 
 test('constant integer division errors are detected before target emission', () => {
@@ -213,12 +213,12 @@ test('bound arrays follow selected entry, stable bind coordinates and WGSL types
   assert.deepEqual(compileWGSLToSPIRV(indexed).bindings, reference);
   assert.deepEqual(compileWGSLToHLSL(indexed).bindings, reference);
   const hlsl = compileWGSLToHLSL(signed, 'first');
-  assert.match(hlsl.hlsl, /RWStructuredBuffer<int> b0 : register\(u4, space2\)/);
+  assert.match(hlsl.hlsl, /RWByteAddressBuffer \w+ : register\(u4, space2\)/);
   assert.match(hlsl.hlsl, /numthreads\(2, 3, 1\)/);
-  assert.match(hlsl.hlsl, /GetDimensions\(count, stride\)/);
+  assert.match(compileWGSLToHLSL(indexed).hlsl, /GetDimensions\(bytes\)/);
   assert.match(
     compileWGSLToHLSL(indexed).hlsl,
-    /StructuredBuffer<uint> b0 : register\(t0, space0\)/,
+    /(?<!RW)ByteAddressBuffer \w+ : register\(t0, space0\)/,
   );
   assert.equal(hlsl.targetProfile, 'cs_6_0');
 });
@@ -232,16 +232,15 @@ test('while resolves its boolean condition in the enclosing scope and rebinds bo
     }
     x = 4u;
   }`;
-  const [outer, loop, assign] = resolveWGSL(source, 'main').body;
-  const [inner, branch] = loop.body;
-  assert.equal(loop.condition.type, 'bool');
-  assert.equal(loop.condition.left.id, outer.variable.id);
-  assert.equal(inner.value.left.id, outer.variable.id);
-  assert.notEqual(inner.variable.id, outer.variable.id);
-  assert.equal(branch.condition.left.id, inner.variable.id);
-  assert.equal(branch.yes[0].kind, 'break');
-  assert.equal(branch.no[0].kind, 'continue');
-  assert.equal(assign.target.id, outer.variable.id);
+  const lines = compileWGSL(source).msl.split('\n').map(line => line.trim());
+  const name = pattern => pattern.exec(lines.find(line => pattern.test(line)))[1];
+  const outer = name(/^uint (x_\d+) = 0u;$/), inner = name(/^uint (x_\d+) = x_\d+ \+ 1u;$/);
+  assert.notEqual(inner, outer);
+  assert.ok(lines.includes(`for (; ${outer} < 3u; ) {`));
+  assert.ok(lines.includes(`uint ${inner} = ${outer} + 1u;`));
+  const branch = lines.indexOf(`if (${inner} == 1u) {`);
+  assert.deepEqual(lines.slice(branch + 1, branch + 4), ['break;', '} else {', 'continue;']);
+  assert.ok(lines.includes(`${outer} = 4u;`));
 });
 
 test('runtime array indices lower to guarded access; a nested comment cannot change the module', () => {
@@ -411,57 +410,44 @@ hostTest(
   },
 );
 
-// Exercise both declared arrays past their end in an over-dispatch. Equivalent to the public
-// provider entry points, with explicit ABI and adapter selection for opt-in host execution.
-for (const backend of ['metal', 'vulkan']) {
-  const abiPath = process.env[`DOE_JS_${backend.toUpperCase()}_ABI`];
-  hostTest(
-    `the ${backend} provider preserves the eight-word arithmetic and bounds oracle`,
-    { skip: !process.versions.bun || !abiPath },
-    async () => {
-      const { requestRawDevice } = await import('./provider.js');
-      const device = await requestRawDevice({
-        backend,
-        abiPath,
-        adapterType: process.env.DOE_JS_VULKAN_ADAPTER_TYPE,
-      });
-      try {
-        const module = device.createShaderModule({ code: indexed });
-        const pipeline = device.createComputePipeline({
-          layout: 'auto',
-          compute: { module, entryPoint: 'main' },
-        });
-        const input = device.createBuffer({ size: 20, usage: 0x80 | 0x08 });
-        const output = device.createBuffer({ size: 32, usage: 0x80 | 0x04 });
-        const readback = device.createBuffer({ size: 32, usage: 0x01 | 0x08 });
-        device.queue.writeBuffer(input, 0, Uint32Array.of(0xffffffff, 7, 0, 11, 42));
-        const group = device.createBindGroup({
-          layout: pipeline.getBindGroupLayout(0),
-          entries: [
-            { binding: 0, resource: { buffer: input } },
-            { binding: 1, resource: { buffer: output } },
-          ],
-        });
-        const encoder = device.createCommandEncoder();
-        const pass = encoder.beginComputePass();
-        pass.setPipeline(pipeline);
-        pass.setBindGroup(0, group);
-        pass.dispatchWorkgroups(2);
-        pass.end();
-        encoder.copyBufferToBuffer(output, 0, readback, 0, 32);
-        device.queue.submit([encoder.finish()]);
-        await readback.mapAsync(1);
-        assert.deepEqual(
-          [...new Uint32Array(readback.getMappedRange())],
-          [6, 22, 2, 45, 139, 5, 6, 7],
-        );
-        readback.unmap();
-        input.destroy();
-        output.destroy();
-        readback.destroy();
-      } finally {
-        await device.destroy();
-      }
-    },
-  );
-}
+// The dispatch runs past the end of both arrays. WGSL 6.5.7 lets a load there return any value of the buffer or zero,
+// and a store there change any element or none, so those words have a set of right answers. The others have one.
+deviceTest('arithmetic is exact inside both arrays and stays in the buffer past their end', async device => {
+  const module = device.createShaderModule({ code: indexed });
+  const pipeline = device.createComputePipeline({
+    layout: 'auto',
+    compute: { module, entryPoint: 'main' },
+  });
+  const input = device.createBuffer({ size: 20, usage: 0x80 | 0x08 });
+  const output = device.createBuffer({ size: 32, usage: 0x80 | 0x04 });
+  const readback = device.createBuffer({ size: 32, usage: 0x01 | 0x08 });
+  const source = Uint32Array.of(0xffffffff, 7, 0, 11, 42);
+  device.queue.writeBuffer(input, 0, source);
+  const group = device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: input } },
+      { binding: 1, resource: { buffer: output } },
+    ],
+  });
+  const encoder = device.createCommandEncoder();
+  const pass = encoder.beginComputePass();
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(0, group);
+  pass.dispatchWorkgroups(2);
+  pass.end();
+  encoder.copyBufferToBuffer(output, 0, readback, 0, 32);
+  device.queue.submit([encoder.finish()]);
+  await readback.mapAsync(1);
+  const words = [...new Uint32Array(readback.getMappedRange())];
+  assert.deepEqual(words.slice(0, source.length), [6, 22, 2, 45, 139]);
+  const stored = index => [...source, 0].map(value => (value * 3 + index + (value > 10 ? 9 : 0)) >>> 0);
+  const strayStores = [8, 9, 10, 11, 12, 13, 14, 15].flatMap(stored);
+  for (let index = source.length; index < words.length; index++) {
+    assert.ok([...stored(index), ...strayStores].includes(words[index]), `word ${index} is ${words[index]}`);
+  }
+  readback.unmap();
+  input.destroy();
+  output.destroy();
+  readback.destroy();
+});

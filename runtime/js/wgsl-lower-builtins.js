@@ -28,6 +28,15 @@ function select(lower, [no, yes, condition], type) {
 
 function mix(lower, [a, b, t], type) { return native('mix', type, [a, b, splat(type, t)]); }
 
+/** An inclusive scan, made from the exclusive one on targets that only have that. */
+function inclusive(exclusive, op) {
+  return (lower, [value], type, { name }) => {
+    if (!lower.target.missing.has(name)) return lower.hoist(native(name, type, [value]));
+    const own = lower.once(value);
+    return binary(op, type, lower.hoist(native(exclusive, type, [own])), own);
+  };
+}
+
 // === Memory ===
 function barrier(kind) {
   return lower => {
@@ -114,8 +123,8 @@ function load(lower, args, type, node) {
     if (found.level) found.level = lower.once(levelInside(lower, texture, found.level));
     found.coords = below(found.coords, query('textureDimensions', texture, shapedInteger(texture), found.level));
     if (found.array) found.array = below(found.array, query('textureNumLayers', texture, U32));
-    if (found.sample) found.sample = below(found.sample, query('textureNumSamples', texture, U32));
   }
+  if (found.sample) found.sample = below(found.sample, query('textureNumSamples', texture, U32));
   return { kind: 'texture', name: 'textureLoad', type, texture, args: found,
     reads: texture.type.access === 'read_write' || Object.values(found).some(arg => arg?.reads) };
 }
@@ -162,6 +171,7 @@ const BUILTIN_LOWERING = {
     return construct(type, [lower.polyfill('frexpFraction', x.type, [x]), lower.polyfill('frexpExponent', x.type, [x])]);
   },
 
+  subgroupInclusiveAdd: inclusive('subgroupExclusiveAdd', '+'), subgroupInclusiveMul: inclusive('subgroupExclusiveMul', '*'),
   workgroupBarrier: barrier('workgroup'), storageBarrier: barrier('storage'), textureBarrier: barrier('texture'),
   workgroupUniformLoad,
   atomicLoad: atomic('load'), atomicStore: atomic('store'), atomicExchange: atomic('exchange'),

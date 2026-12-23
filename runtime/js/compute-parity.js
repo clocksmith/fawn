@@ -7,6 +7,7 @@ import { integerDivisionCase } from './tests/wgsl-integer-division.js';
 import { workgroupCase } from './tests/wgsl-workgroup-inputs.js';
 import { uniformArrayCase } from './tests/wgsl-uniform-array.js';
 import { dotProduct } from './tests/wgsl-dot-product.js';
+import { hostOptions, openDevice } from './tests/open-device.js';
 
 const scope = process.argv[2];
 const READ = 1;
@@ -83,37 +84,24 @@ fn main(@builtin(global_invocation_id) id: vec3u) {
   }
 }
 
-const entries = {
-  js: typeof Bun === 'undefined' ? './node-metal.js' : './bun-metal.js',
-  c: '../../packages/doe-gpu/src/native.js',
-  'c-vulkan-software': '../../packages/doe-gpu/src/native.js',
-  'vulkan-software': './provider.js',
-  'vulkan-hardware': './provider.js',
-  'hlsl-vulkan-software': './tests/hlsl-vulkan.js',
-  'd3d12-warp': './provider.js',
-  'd3d12-hardware': './provider.js',
-};
-assert.ok(Object.hasOwn(entries, scope), `select one of ${Object.keys(entries).join(', ')}`);
-const provider = await import(entries[scope]);
-const cControl = scope === 'c' || scope === 'c-vulkan-software';
+const C_SCOPES = Object.freeze({
+  c: undefined,
+  'c-vulkan-software': { adapterOptions: { backend: 'vulkan', forceFallbackAdapter: true } },
+});
+const JS_SCOPES = Object.freeze(['metal', 'vulkan-software', 'vulkan-hardware', 'd3d12-software', 'd3d12-hardware']);
+const cControl = Object.hasOwn(C_SCOPES, scope);
+assert.ok(cControl || JS_SCOPES.includes(scope), `select one of ${[...Object.keys(C_SCOPES), ...JS_SCOPES].join(', ')}`);
 if (cControl) assert.ok(process.env.DOE_WEBGPU_LIB, 'select the C control library explicitly');
-let options;
-if (scope === 'c-vulkan-software') options = { adapterOptions: { backend: 'vulkan', forceFallbackAdapter: true } };
-if (scope.startsWith('vulkan-')) options = { backend: 'vulkan', adapterType: scope.slice('vulkan-'.length) };
-if (scope.startsWith('d3d12-')) {
-  assert.ok(process.env.DOE_JS_DXC_DLL, 'select an absolute DXC DLL path');
-  options = { backend: 'd3d12', adapterKind: scope.slice('d3d12-'.length), dxcPath: process.env.DOE_JS_DXC_DLL };
-}
-const device = await provider.requestRawDevice(options);
+const control = cControl ? await import('../../packages/doe-gpu/src/native.js') : null;
+const device = await (cControl ? control.requestDevice(C_SCOPES[scope]) : openDevice(hostOptions(scope)));
 try {
   if (scope === 'c-vulkan-software') {
     assert.equal(device.adapterInfo.backendType, 6);
     assert.equal(device.adapterInfo.isFallbackAdapter, true);
   }
-  if (cControl) assert.equal(provider.providerInfo().libraryFlavor, 'doe-c');
+  if (cControl) assert.equal(control.providerInfo().libraryFlavor, 'doe-c');
   const digests = [];
   for (const item of cases) digests.push(await exercise(device, item));
   await device.queue.onSubmittedWorkDone();
-  console.log(JSON.stringify({ provider: scope, backend: device.adapterInfo?.backend ?? (scope === 'c-vulkan-software' ? 'vulkan' : 'requested-metal'),
-    adapter: device.adapterInfo, digests }));
+  console.log(JSON.stringify({ scope, adapter: device.adapterInfo?.description ?? device.adapterInfo?.device ?? '', digests }));
 } finally { device.destroy(); }

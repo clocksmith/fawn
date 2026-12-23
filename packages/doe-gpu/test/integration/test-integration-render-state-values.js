@@ -136,7 +136,7 @@ for (const constant of [[0.25, 0.5, 0.75, 1], { r: 0.25, g: 0.5, b: 0.75, a: 1 }
   device.pushErrorScope('validation');
   device.queue.writeTexture({ texture, origin: { x: 3 } }, new Uint8Array(64), { bytesPerRow: 16 }, SIZE);
   const error = await device.popErrorScope();
-  assert(error instanceof Error && error.message.length > 0, `writeTexture range error reaches the scope, got ${error}`);
+  assert(error instanceof GPUValidationError && error.message.length > 0, `writeTexture range error reaches the scope, got ${error}`);
   console.log('ok: error scopes capture provider validation errors');
 }
 
@@ -146,7 +146,7 @@ for (const constant of [[0.25, 0.5, 0.75, 1], { r: 0.25, g: 0.5, b: 0.75, a: 1 }
   device.pushErrorScope('validation');
   const invalid = device.createShaderModule({ code: 'not WGSL' });
   const error = await device.popErrorScope();
-  assert(error instanceof Error && error.message.length > 0, `invalid WGSL reaches the validation scope, got ${error}`);
+  assert(error instanceof GPUValidationError && error.message.length > 0, `invalid WGSL reaches the validation scope, got ${error}`);
   const messages = (await invalid.getCompilationInfo()).messages;
   assert(messages.some((message) => message.type === 'error' && message.message.length > 0), 'invalid WGSL reports an error message');
   device.pushErrorScope('validation');

@@ -1,6 +1,7 @@
 // Node-hosted WebGPU C ABI dispatcher for runtime/js/native-abi.c.
 import assert from 'node:assert/strict';
 import { createInterface } from 'node:readline';
+import { GPUInternalError, GPUOutOfMemoryError, GPUValidationError } from './gpu-errors.js';
 import { readNativeSamplerDescriptor } from './sampler-descriptor.js';
 import { admitNativeRange, nativeMapping, readNativeMapping, unmapNativeBuffer, uploadNativeMapping } from './native-mapping.js';
 
@@ -101,9 +102,9 @@ function unpackDeviceDescriptor(payload, featureCount, labelSize, queueLabelSize
 
 function errorTypeOf(error) {
   if (!error) return WGPU_ERROR_TYPE.NoError;
-  if (error.name === 'GPUValidationError') return WGPU_ERROR_TYPE.Validation;
-  if (error.name === 'GPUOutOfMemoryError') return WGPU_ERROR_TYPE.OutOfMemory;
-  if (error.name === 'GPUInternalError') return WGPU_ERROR_TYPE.Internal;
+  if (error instanceof GPUValidationError) return WGPU_ERROR_TYPE.Validation;
+  if (error instanceof GPUOutOfMemoryError) return WGPU_ERROR_TYPE.OutOfMemory;
+  if (error instanceof GPUInternalError) return WGPU_ERROR_TYPE.Internal;
   return WGPU_ERROR_TYPE.Unknown;
 }
 

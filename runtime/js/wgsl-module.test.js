@@ -104,7 +104,8 @@ test('mask options are checked and never ignored', () => {
   assert.match(generateMSL(module, fragment, { sampleMask: 0 }).msl, /sample_mask = 0u/);
   const masked = createWGSLModule('@fragment fn fs() -> @builtin(sample_mask) u32 { return 3u; }');
   assert.match(generateMSL(masked, fragment, { sampleMask: 6 }).msl, /sample_mask = 3u & 6u/);
-  assert.throws(() => generateHLSL(module, vertex, { interstageMask: 0 }), { name: 'WGSLError', code: 'DOE_JS_WGSL_UNSUPPORTED' });
+  assert.match(generateHLSL(module, vertex, { interstageMask: 1 }).hlsl, /TEXCOORD0/);
+  assert.doesNotMatch(generateHLSL(module, vertex, { interstageMask: 0 }).hlsl, /TEXCOORD0/);
   assert.throws(() => generateMSL(module, vertex, { sampleMask: 5 }), TypeError);
   assert.throws(() => generateHLSL(module, fragment, { interstageMask: 1 }), TypeError);
   for (const value of [-1, 0.5, 2 ** 32, '1']) {

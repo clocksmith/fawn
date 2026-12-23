@@ -53,8 +53,9 @@ test('integer operators wrap, and overflow only where WGSL says so', () => {
   assert.equal(binary('<<', I32, -1, 4, U32), -16);
   assert.throws(() => binary('<<', I32, 1, 31, U32), RangeError);
   assert.throws(() => binary('>>', U32, 1, 32), RangeError);
-  assert.equal(evaluateUnary('~', U32, 0, fail), 4294967295);
-  assert.equal(evaluateUnary('-', I32, -2147483648, fail), -2147483648);
+  assert.equal(evaluateUnary('~', U32, 0), 4294967295);
+  assert.equal(evaluateUnary('-', I32, -2147483648), -2147483648);
+  assert.equal(evaluateUnary('-', ABSTRACT_INT, -(1n << 63n)), -(1n << 63n));
 });
 
 test('float results are rounded to their type and must be finite', () => {

@@ -3,6 +3,8 @@
 //
 // A test whose shader was refused usually fails later, on bytes nobody wrote.
 // These lines tell that apart from a wrong result.
+import './remove-host-webgpu.js';
+
 const SHADER_ERROR_PREFIX = 'descriptor.code: ';
 const dispatchEvent = EventTarget.prototype.dispatchEvent;
 

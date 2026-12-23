@@ -7,6 +7,7 @@ import { visitFunction } from './wgsl-walk.js';
 import { ExpressionLowering } from './wgsl-lower-expressions.js';
 import { constant, construct, extract, isConst, u32, unary } from './wgsl-lower-memory.js';
 import { RUNTIME } from './wgsl-fold.js';
+import { mustEnd } from './wgsl-loop-bounds.js';
 import { BOOL } from './wgsl-type-system.js';
 
 // Memory that other invocations or the API can see. A helper invocation must not change it.
@@ -151,23 +152,24 @@ class FunctionLowering extends ExpressionLowering {
   }
   /** `continues` says whether the body holds a `continue` for this loop. */
   newLoop() {
-    const item = { kind: 'loop', condition: null, breakIf: null, continues: false };
+    const item = { kind: 'loop', condition: null, breakIf: null, continues: false, isBounded: false };
     this.loops.push(item);
     return item;
   }
   loop({ body, continuing, breakIf }) {
-    const item = this.newLoop();
+    const item = this.newLoop(), start = this.program.writes;
     item.body = this.nested(() => this.block(body));
     this.loops.pop();
     item.continuing = this.nested(() => {
       if (continuing) this.block(continuing);
       if (breakIf) item.breakIf = this.expression(breakIf);
     });
+    item.isBounded = mustEnd(item, start);
     this.emit(item);
   }
   forLoop({ init, condition, update, body }) {
     if (init) this.statement(init);
-    const item = this.newLoop();
+    const item = this.newLoop(), start = this.program.writes;
     item.body = this.nested(() => {
       if (condition) {
         const value = this.expression(condition);
@@ -179,6 +181,7 @@ class FunctionLowering extends ExpressionLowering {
     });
     this.loops.pop();
     item.continuing = this.nested(() => { if (update) this.statement(update); });
+    item.isBounded = mustEnd(item, start);
     this.emit(item);
   }
 

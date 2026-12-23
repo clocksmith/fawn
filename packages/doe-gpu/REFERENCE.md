@@ -65,14 +65,35 @@ shader, pipeline, bindings, and commands after completion or failure. Buffers
 supplied by the caller remain caller-owned. Concurrent one-shot calls retain
 their own temporary commands and resources.
 
-While an error scope is pushed or an `uncapturederror` handler or listener is
-registered, a synchronous creation that fails validation reports one
-`GPUValidationError` there and returns an invalid object, as WebGPU specifies.
+A synchronous creation that fails validation does not throw. As WebGPU
+specifies, it reports one `GPUValidationError` and returns an invalid object.
 Every later use of that object is a validation error; an encoder that used one
-reports at `finish()` and returns an invalid command buffer. With no scope and
-no handler, the creation throws instead; a missing descriptor or an argument
-of the wrong type always throws `TypeError`. `createComputePipelineAsync` and
-`createRenderPipelineAsync` reject with `GPUPipelineError` and report nothing.
+reports at `finish()` and returns an invalid command buffer. Catch these errors
+in one of two ways:
+
+```js
+device.pushErrorScope('validation');
+const pipeline = device.createComputePipeline(descriptor);
+const error = await device.popErrorScope(); // null, or what was wrong
+
+device.addEventListener('uncapturederror', (event) => {
+  report(event.error); // every error that no scope caught
+  event.preventDefault(); // keep it off the console
+});
+```
+
+An error that no scope catches is also written to the console as
+`WebGPU uncaptured validation error: <message>`, unless a listener calls
+`preventDefault()`. Earlier versions threw the error from the call when there was
+neither a scope nor a listener: code that relied on `try`/`catch` needs one of the
+two forms above.
+
+These still throw or reject: a missing descriptor or an argument of the wrong
+type throws `TypeError`; `createComputePipelineAsync` and
+`createRenderPipelineAsync` reject with `GPUPipelineError` and report nothing;
+and Doe's own helpers that return a promise, such as `gpu.bind(device).compute()`,
+`kernel.run()` and `buffer.read()`, reject with the first validation error of
+their work.
 
 ## Repeated computation
 
@@ -107,7 +128,9 @@ including Bun's Node addon support. `gpu-recorded` retains compiled Vulkan
 commands and their native pipeline/descriptor ownership. `native-recorded`
 replays host commands through the selected native provider (`runtime/c` by
 default; `runtime/zig` on explicit legacy selection). Unsupported GPU
-recording fails explicitly.
+recording fails explicitly. The JavaScript runtime has `native-recorded` and
+`webgpu`; it refuses `gpu-recorded`, because it encodes a new GPU command
+buffer for every submission.
 The standard WebGPU mode
 is an explicit persistent-resource control. See `examples/compute-program.js`
 and `examples/compute-programs.js` for grayscale image processing and heat
@@ -399,7 +422,22 @@ reports `runtime` and `runtimeSelectionReason`. With `js`, `create()` also takes
 `DOE_JS_ADAPTER_TYPE` and one library path per backend and host, such as
 `DOE_JS_METAL_NODE_ABI`. Functions about the C provider's own internals return
 `null` there, and actions on it, such as `createNativeDirect()`, throw
-`DOE_RUNTIME_UNSUPPORTED`. The rest of this section is about the C runtime.
+`DOE_RUNTIME_UNSUPPORTED`.
+
+`setupGlobals()` on a host that already has WebGPU, such as Deno:
+
+- An app that chose a runtime, by option or variable, gets it: Doe replaces
+  `navigator.gpu` and the `GPU*` globals it provides. When the host does not
+  allow that, the call throws `DOE_GLOBAL_CONFLICT` and changes nothing.
+- An app that chose nothing keeps the host's WebGPU, and one line on the console
+  says so. Pass `{ globals: 'replace' }` to use Doe's default runtime instead.
+- `{ globals: 'install-missing' }` keeps the host's in every case.
+
+`providerInfo().navigatorGpu` says whose WebGPU `navigator.gpu` is: `"doe"`,
+`"host"`, or `null` without one. In a browser, `doe-gpu` always runs on the
+browser's own WebGPU, so none of this applies there.
+
+The rest of this section is about the C runtime.
 
 The package may resolve a matching optional platform package, a workspace
 build, or an explicitly configured native library path. The selected binary

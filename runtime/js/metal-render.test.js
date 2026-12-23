@@ -1,22 +1,18 @@
 // Exact pixels of render pipelines and passes, worked out from the WebGPU spec. Run it as metal-driver.test.js says.
 // Most shaders are hand-written Metal, because the WGSL compiler has no textures and few stage inputs yet.
 import assert from 'node:assert/strict';
-import { C, createBuffer, createTexture, createView, readBytes, run, runMetal, submit, withDriver } from './tests/metal-fixture.js';
+import { C, COMPUTE_PASS, createBuffer, createTexture, createView, readBytes, run, runMetal, submit, wgslStage, withDriver } from './tests/metal-fixture.js';
 import { FULL, HEADER, KEEP, NO_BLEND, PRIMITIVE, color, depth, depthState, floatBuffer, pass, picture, pipeline, pixels, render, target } from './tests/metal-render-fixture.js';
-import { createWGSLModule, reflectWGSL } from './wgsl.js';
+import { createWGSLModule } from './wgsl.js';
 
 run('a WGSL triangle, viewport, scissor, and exact clears', async () => {
   await withDriver(async (driver) => {
     const module = createWGSLModule(`@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
       if (i == 0u) { return vec4f(-1.0, -1.0, 0.0, 1.0); } if (i == 1u) { return vec4f(3.0, -1.0, 0.0, 1.0); } return vec4f(-1.0, 3.0, 0.0, 1.0); }
       @fragment fn fs() -> @location(0) vec4f { return vec4f(1.0, 0.0, 0.2, 1.0); }`);
-    const stage = (name, entryPoint) => {
-      const result = { stage: name, module, entryPoint, constants: Object.create(null) };
-      return { ...result, reflection: reflectWGSL(module, result) };
-    };
     const triangle = driver.createRenderPipeline({ label: '', layout: driver.createPipelineLayout({ label: '', bindGroupLayouts: [], immediateSize: 0 }),
-      vertex: { stage: stage('vertex', 'vs'), buffers: [] }, primitive: PRIMITIVE, depthStencil: null,
-      multisample: { count: 1, mask: 0xffffffff, alphaToCoverageEnabled: false }, fragment: { stage: stage('fragment', 'fs'), targets: [NO_BLEND] } });
+      vertex: { stage: wgslStage(module, 'vertex', 'vs'), buffers: [] }, primitive: PRIMITIVE, depthStencil: null,
+      multisample: { count: 1, mask: 0xffffffff, alphaToCoverageEnabled: false }, fragment: { stage: wgslStage(module, 'fragment', 'fs'), targets: [NO_BLEND] } });
     const { texture, view } = target(driver);
     render(driver, pass([color(view, { clearValue: [0, 1, 0, 1] })]), C.SET_RENDER_PIPELINE, triangle, C.SET_VIEWPORT, 1, 0, 3, 4, 0, 1,
       C.SET_SCISSOR_RECT, 0, 1, 3, 2, C.DRAW, 3, 1, 0, 0, C.SET_SCISSOR_RECT, 0, 0, 0, 4, C.DRAW, 3, 1, 0, 0,
@@ -116,7 +112,7 @@ run('depth and stencil tests, and a read-only attachment that the shader also re
   });
 });
 
-run('multisampling: coverage, resolve, and a sample mask with and without a fragment stage', async () => {
+run('multisampling: shader coverage, resolve and discarded samples', async () => {
   await withDriver(async (driver) => {
     const many = createTexture(driver, 'rgba8unorm', [2, 1], { sampleCount: 4, usage: 0x14 }), manyView = createView(driver, many), one = target(driver, [2, 1]);
     const half = pipeline(driver, { multisample: { count: 4 }, fragment: 'struct Out { float4 c [[color(0)]]; uint m [[sample_mask]]; }; fragment Out doe_f(float4 at [[position]]) { return {float4(1), at.x < 1 ? 1u : 15u}; }' });
@@ -128,18 +124,70 @@ run('multisampling: coverage, resolve, and a sample mask with and without a frag
       return [...new Float32Array((await readBytes(driver, out, 16)).buffer)];
     };
     assert.deepEqual(await samples(many, manyView), [0, 0, 0, 0], 'discarded samples read as zero');
+  });
+});
 
-    const deep = createTexture(driver, 'depth32float', [1, 1], { sampleCount: 4, usage: 0x14 }), deepView = createView(driver, deep);
-    const { functions } = driver, vertexOnly = { stage: 'vertex' }, get = functions.get;
-    functions.get = () => ({ handle: functions.source(HEADER + FULL, 'doe_v'), usesBufferSizes: false });
-    const layout = driver.createPipelineLayout({ label: '', bindGroupLayouts: [], immediateSize: 0 });
-    for (const [mask, expected] of [[0b0101, [0.5, 1, 0.5, 1]], [0xffffffff, [0.5, 0.5, 0.5, 0.5]], [0, [1, 1, 1, 1]]]) {
-      const masked = driver.createRenderPipeline({ label: '', layout, vertex: { stage: vertexOnly, buffers: [] }, primitive: PRIMITIVE, fragment: null,
-        depthStencil: depthState({ depthWriteEnabled: true }), multisample: { count: 4, mask, alphaToCoverageEnabled: false } });
-      render(driver, pass([], { width: 1, height: 1, sampleCount: 4, depthStencilAttachment: depth(deepView) }), C.SET_RENDER_PIPELINE, masked, C.DRAW, 3, 1, 0, 0);
-      assert.deepEqual(await samples(deep, deepView), expected, `mask ${mask}`);
+// The final coverage of a fragment is its rasterized samples AND the pipeline mask AND the shader's own mask.
+run('a partial sample mask, with and without a fragment stage', async () => {
+  await withDriver(async (driver) => {
+    const module = createWGSLModule(`
+      @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+        return vec4f(select(-1.0, 3.0, i == 1u), select(-1.0, 3.0, i == 2u), 0.5, 1.0); }
+      @fragment fn plain() -> @location(0) vec4f { return vec4f(1.0); }
+      @fragment fn clear_alpha() -> @location(0) vec4f { return vec4f(1.0, 1.0, 1.0, 0.0); }
+      struct Out { @location(0) color: vec4f, @builtin(sample_mask) mask: u32 }
+      @fragment fn own_mask() -> Out { return Out(vec4f(1.0), 0x3u); }
+      @group(0) @binding(0) var color: texture_multisampled_2d<f32>;
+      @group(0) @binding(0) var deep: texture_depth_multisampled_2d;
+      @group(0) @binding(1) var<storage, read_write> out: array<f32, 4>;
+      @compute @workgroup_size(1) fn read_color() { for (var i = 0; i < 4; i++) { out[i] = textureLoad(color, vec2i(1, 0), i).r; } }
+      @compute @workgroup_size(1) fn read_depth() { for (var i = 0; i < 4; i++) { out[i] = textureLoad(deep, vec2i(1, 0), i); } }`);
+    const layoutOf = (entries) => {
+      const group = driver.createBindGroupLayout({ label: '', entries });
+      return { group, pipeline: driver.createPipelineLayout({ label: '', bindGroupLayouts: entries.length ? [group] : [], immediateSize: 0 }) };
+    };
+    const out = createBuffer(driver, 16), empty = layoutOf([]).pipeline, size = [2, 1];
+    const samples = async (view, entryPoint) => {
+      const layout = layoutOf([{ binding: 0, visibility: 4, kind: 'texture', sampleType: 'unfilterable-float', viewDimension: '2d', multisampled: true },
+        { binding: 1, visibility: 4, kind: 'buffer', type: 'storage', hasDynamicOffset: false, minBindingSize: 16 }]);
+      const none = { buffer: null, offset: 0, size: 0, sampler: null, view: null };
+      const group = driver.createBindGroup({ label: '', layout: layout.group, entries: [{ ...none, binding: 0, view }, { ...none, binding: 1, buffer: out, size: 16 }] });
+      const reader = driver.createComputePipeline({ label: '', layout: layout.pipeline, compute: wgslStage(module, 'compute', entryPoint) });
+      submit(driver, C.BEGIN_COMPUTE_PASS, COMPUTE_PASS, C.SET_COMPUTE_PIPELINE, reader, C.SET_BIND_GROUP, 0, group, 0, C.DISPATCH, 1, 1, 1, C.END_COMPUTE_PASS);
+      return [...new Float32Array((await readBytes(driver, out, 16)).buffer)];
+    };
+    const drawWith = (mask, { fragment = null, count = 4, alphaToCoverageEnabled = false, depthStencil = null }) => [C.SET_RENDER_PIPELINE, driver.createRenderPipeline({
+      label: '', layout: empty, vertex: { stage: wgslStage(module, 'vertex', 'vs'), buffers: [] }, primitive: PRIMITIVE, depthStencil,
+      multisample: { count, mask, alphaToCoverageEnabled }, fragment: fragment && { stage: wgslStage(module, 'fragment', fragment), targets: [NO_BLEND] } }), C.DRAW, 3, 1, 0, 0];
+
+    const many = createTexture(driver, 'rgba8unorm', size, { sampleCount: 4, usage: 0x14 }), manyView = createView(driver, many), one = target(driver, size);
+    // The clear value is 51, so two drawn samples of four resolve to (2 * 255 + 2 * 51) / 4 = 153.
+    for (const [mask, options, covered, resolved] of [
+      [0b0101, { fragment: 'plain' }, [1, 0, 1, 0], 153], [0b1000, { fragment: 'plain' }, [0, 0, 0, 1], 102],
+      [0b0110, { fragment: 'own_mask' }, [0, 1, 0, 0], 102], [0xffffffff, { fragment: 'own_mask' }, [1, 1, 0, 0], 153],
+      [0, { fragment: 'plain' }, [0, 0, 0, 0], 51], [0xfffffff0, { fragment: 'plain' }, [0, 0, 0, 0], 51], [0xffffffff, { fragment: 'plain' }, [1, 1, 1, 1], 255],
+      [0b0101, { fragment: 'plain', alphaToCoverageEnabled: true }, [1, 0, 1, 0], 153],
+      [0b0101, { fragment: 'clear_alpha', alphaToCoverageEnabled: true }, [0, 0, 0, 0], 51],
+    ]) {
+      const attachment = color(manyView, { resolveTarget: one.view, clearValue: [0.2, 0.2, 0.2, 0.2] });
+      render(driver, pass([attachment], { width: 2, height: 1, sampleCount: 4 }), ...drawWith(mask, options));
+      const what = `mask ${mask.toString(2)} with ${JSON.stringify(options)}`;
+      assert.deepEqual(await samples(manyView, 'read_color'), covered.map((isDrawn) => (isDrawn ? 1 : Math.fround(0.2))), what);
+      assert.deepEqual([(await pixels(driver, one.texture))[0], (await pixels(driver, one.texture))[4]], [resolved, resolved], what);
     }
-    functions.get = get;
+
+    const deep = createTexture(driver, 'depth32float', size, { sampleCount: 4, usage: 0x14 }), deepView = createView(driver, deep);
+    for (const [mask, expected] of [[0b0101, [0.5, 1, 0.5, 1]], [0b1000, [1, 1, 1, 0.5]], [0xffffffff, [0.5, 0.5, 0.5, 0.5]], [0, [1, 1, 1, 1]]]) {
+      render(driver, pass([], { width: 2, height: 1, sampleCount: 4, depthStencilAttachment: depth(deepView) }),
+        ...drawWith(mask, { depthStencil: depthState({ depthWriteEnabled: true }) }));
+      assert.deepEqual(await samples(deepView, 'read_depth'), expected, `mask ${mask.toString(2)} without a fragment stage`);
+    }
+
+    // With one sample the mask has one bit.
+    for (const [mask, expected] of [[0xfffffffe, 0], [1, 255]]) {
+      render(driver, pass([color(one.view)], { width: 2, height: 1 }), ...drawWith(mask, { fragment: 'plain', count: 1 }));
+      assert.equal((await pixels(driver, one.texture))[0], expected, `mask ${mask} with one sample`);
+    }
   });
 });
 

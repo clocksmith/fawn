@@ -18,8 +18,14 @@ const NATIVE_ENTRY = new URL('../../src/native.js', import.meta.url).href;
 
 /** The environment that runs `runtime` and cannot load the other one. */
 function environmentFor(runtime) {
-  return { ...process.env, ...DISABLED[runtime], DOE_WEBGPU_RUNTIME: runtime };
+  // Deno colours its errors even in a pipe, which hides them from the patterns that read them.
+  return { ...process.env, ...DISABLED[runtime], DOE_WEBGPU_RUNTIME: runtime, NO_COLOR: '1' };
 }
+
+// How each host runs a module given as text.
+const EVALUATE = Object.freeze({
+  node: ['--input-type=module', '-e'], bun: ['-e'], deno: ['eval'],
+});
 
 /** The executable of `host`: this process's own when it is that host. */
 function hostCommand(host) {
@@ -63,8 +69,7 @@ function requireRuntime(host, runtime, describe) {
     if (!adapter) throw new Error('no GPU adapter; set DOE_JS_ADAPTER_TYPE=software where only a CPU device exists');
     const { runtime, doeLibraryPath } = doe.providerInfo();
     console.log(JSON.stringify({ runtime, doeLibraryPath, adapter: adapter.info.description || adapter.info.device }));`;
-  const args = host === 'bun' ? ['-e', source] : ['--input-type=module', '-e', source];
-  const child = spawnSync(hostCommand(host), args, { env: environmentFor(runtime), encoding: 'utf8' });
+  const child = spawnSync(hostCommand(host), [...EVALUATE[host], source], { env: environmentFor(runtime), encoding: 'utf8' });
   if (child.status !== 0) throw new Error(`the ${runtime} runtime does not start on ${host}: ${describe(child)}`);
   return describeRuntime(JSON.parse(child.stdout.trim().split('\n').at(-1)));
 }

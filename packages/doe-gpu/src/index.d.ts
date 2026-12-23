@@ -138,6 +138,11 @@ export interface CreateOptions {
   abiPath?: string;
 }
 
+export interface SetupGlobalsOptions extends CreateOptions {
+  /** What to do with a WebGPU the host already has. Without it, a chosen runtime replaces it and the default keeps it. */
+  globals?: 'install-missing' | 'replace';
+}
+
 /** Options, or the string flags other Node WebGPU packages take. */
 export type CreateArgs = string[] | CreateOptions | null;
 
@@ -145,6 +150,8 @@ export interface ProviderInfo {
   /** The runtime this process uses, or would start next. */
   runtime: WebGPURuntime;
   runtimeSelectionReason: 'explicit-option' | 'environment' | 'default';
+  /** Whose WebGPU `navigator.gpu` is now: this package's, the host's own, or null when there is none. */
+  navigatorGpu: 'doe' | 'host' | null;
   module: string;
   loaded: boolean;
   loadError: string;
@@ -312,7 +319,7 @@ export function createNativeBrowserCanvasBackend(options?: {
   contextFactory?: (canvas: unknown, context: unknown) => unknown;
 }): import("./browser.js").NativeBrowserCanvasBackend;
 export function createInstance(createArgs?: CreateArgs): GPU;
-export function setupGlobals(target?: object, createArgs?: CreateArgs): GPU;
+export function setupGlobals(target?: object, createArgs?: string[] | SetupGlobalsOptions | null): GPU;
 export function requestAdapter(
   adapterOptions?: GPURequestAdapterOptions,
   createArgs?: CreateArgs

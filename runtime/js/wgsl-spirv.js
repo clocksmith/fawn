@@ -11,7 +11,7 @@ import { F32, I32, U32, elementOf } from './wgsl-type-system.js';
 const ENTRY_NAME = 'doe_main';
 const MODEL = Object.freeze({ vertex: 0, fragment: 4, compute: 5 });
 const MODE = Object.freeze({ OriginUpperLeft: 7, DepthReplacing: 12, LocalSize: 17 });
-const SCOPE = Object.freeze({ workgroup: 2, queueFamily: 5 });
+const SCOPE = Object.freeze({ device: 1, workgroup: 2 });
 const ACQUIRE_RELEASE = 0x8;
 const MEMORY = Object.freeze({ storage: 0x40, workgroup: 0x100, texture: 0x800 });
 const NO_HINT = 0;
@@ -135,7 +135,7 @@ class SpirvGenerator extends SpirvTextures {
 
   atomic({ op, path, args, result, element }) {
     const { pointer, typeId } = this.address(path);
-    const scope = this.constant(U32, path.root.space === 'workgroup' ? SCOPE.workgroup : SCOPE.queueFamily);
+    const scope = this.constant(U32, path.root.space === 'workgroup' ? SCOPE.workgroup : SCOPE.device);
     const relaxed = this.constant(U32, 0);
     const values = this.values(args);
     if (op === 'store') { this.emit('AtomicStore', pointer, scope, relaxed, ...values); return; }

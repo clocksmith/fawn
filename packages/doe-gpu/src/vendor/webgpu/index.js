@@ -2854,13 +2854,13 @@ export function setNativeTimeoutMs(timeoutMs) {
  * const adapter = await navigator.gpu.requestAdapter();
  * ```
  *
- * - Existing properties are preserved; this only fills in missing globals.
+ * - Existing properties are preserved unless `replace` is set; doe-gpu's entry points decide that (REFERENCE.md).
  * - If `target.navigator` exists without `gpu`, only `navigator.gpu` is added.
  * - The returned GPU is still headless/package-owned, not browser DOM ownership or browser-process parity.
  */
-export function setupGlobals(target = globalThis, createArgs = null) {
+export function setupGlobals(target = globalThis, createArgs = null, { replace = false } = {}) {
   const gpu = create(createArgs);
-  return setupGlobalsOnTarget(target, gpu, { ...WEBGPU_GLOBALS, ...webgpuInterfaceGlobals() });
+  return setupGlobalsOnTarget(target, gpu, { ...WEBGPU_GLOBALS, ...webgpuInterfaceGlobals() }, { replace });
 }
 
 // WebGPU interface objects (GPUAdapter, GPUDevice, ...) as browsers expose them,

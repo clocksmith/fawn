@@ -1333,6 +1333,21 @@ function resolvePassTarget(target, label) {
   throw new Error('Doe kernel.encode(...) requires a Doe compute batch or Doe compute pass target.');
 }
 
+// WebGPU reports a validation error and goes on, so a helper that promises a
+// result would resolve with bytes no shader wrote. This rejects instead, with
+// the first validation error of `work`. All of its WebGPU calls must come
+// before its first await: the scope closes there, so concurrent calls on one
+// device cannot take each other's errors.
+async function rejectOnValidationError(device, work) {
+  if (typeof device.pushErrorScope !== 'function') return work();
+  device.pushErrorScope('validation');
+  const result = work();
+  const [scope, outcome] = await Promise.allSettled([device.popErrorScope(), result]);
+  if (scope.value) throw new Error(scope.value.message, { cause: scope.value });
+  if (outcome.status === 'rejected') throw outcome.reason;
+  return outcome.value;
+}
+
 function submitCommands(device, encoder, owned = null) {
   const command = encoder.finish();
   if (owned) {
@@ -1526,7 +1541,8 @@ class DoeComputeBatch {
       this._pass.end();
       this._pass = null;
     }
-    submitCommands(this.device, this._encoder, this._ownedResources);
+    await rejectOnValidationError(this.device,
+      async () => submitCommands(this.device, this._encoder, this._ownedResources));
   }
 }
 
@@ -1712,7 +1728,7 @@ class DoeCommandEncoder {
       throw new Error('Doe command encoder submit() requires all passes to be ended first.');
     }
     this._submitted = true;
-    submitCommands(this.device, this._encoder);
+    await rejectOnValidationError(this.device, async () => submitCommands(this.device, this._encoder));
   }
 }
 
@@ -1900,9 +1916,13 @@ function createBufferFromData(device, data, options = {}) {
   return buffer;
 }
 
-async function readBuffer(device, buffer, type, options = {}, owned = null) {
+function readBuffer(device, ...request) {
+  return rejectOnValidationError(device, () => copyBufferToHost(device, ...request));
+}
+
+async function copyBufferToHost(device, buffer, type, options = {}, owned = null) {
   if (arguments.length === 2 && buffer && typeof buffer === 'object') {
-    return readBuffer(device, buffer.buffer, buffer.type, buffer);
+    return copyBufferToHost(device, buffer.buffer, buffer.type, buffer);
   }
   if (!buffer || typeof buffer !== 'object') {
     throw new Error('Doe buffer.read requires a buffer.');
@@ -1965,7 +1985,11 @@ async function readBuffer(device, buffer, type, options = {}, owned = null) {
   return new type(copy);
 }
 
-async function runKernel(device, options, owned = null) {
+function runKernel(device, options) {
+  return rejectOnValidationError(device, () => dispatchNewKernel(device, options));
+}
+
+async function dispatchNewKernel(device, options, owned = null) {
   const kernel = createKernel(device, options, owned);
   const bindings = owned ? createBindingSet(kernel, options.bindings ?? [], options) : options.bindings ?? [];
   if (owned && bindings.bindGroup) owned.resources.push(bindings.bindGroup);
@@ -2069,25 +2093,30 @@ function normalizeOnceOutput(device, output, inputs) {
   };
 }
 
+async function dispatchOnce(device, options, owned) {
+  const inputs = (options.inputs ?? []).map((input, index) => {
+    const normalized = normalizeOnceInput(device, input, index);
+    if (normalized.owned) owned.resources.push(normalized.buffer);
+    return normalized;
+  });
+  const output = normalizeOnceOutput(device, options.output, inputs);
+  owned.resources.push(output.buffer);
+  validateWorkgroups(device, options.workgroups);
+  await dispatchNewKernel(device, {
+    code: options.code,
+    entryPoint: options.entryPoint,
+    bindings: [...inputs.map((input) => input.binding), output.binding],
+    workgroups: options.workgroups,
+    label: options.label,
+  }, owned);
+  return output;
+}
+
 async function computeOnce(device, options) {
   const owned = { resources: [], commands: [] };
   let primaryFailed = false;
   try {
-    const inputs = (options.inputs ?? []).map((input, index) => {
-      const normalized = normalizeOnceInput(device, input, index);
-      if (normalized.owned) owned.resources.push(normalized.buffer);
-      return normalized;
-    });
-    const output = normalizeOnceOutput(device, options.output, inputs);
-    owned.resources.push(output.buffer);
-    validateWorkgroups(device, options.workgroups);
-    await runKernel(device, {
-      code: options.code,
-      entryPoint: options.entryPoint,
-      bindings: [...inputs.map((input) => input.binding), output.binding],
-      workgroups: options.workgroups,
-      label: options.label,
-    }, owned);
+    const output = await rejectOnValidationError(device, () => dispatchOnce(device, options, owned));
     return await readBuffer(device, output.buffer, output.type, output.read_options, owned);
   } catch (error) {
     primaryFailed = true;

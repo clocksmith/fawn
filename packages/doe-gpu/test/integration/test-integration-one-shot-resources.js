@@ -34,6 +34,33 @@ try {
   } finally {
     device.createComputePipeline = original;
   }
+  // WebGPU reports a validation error and goes on. A helper that returns the
+  // output must reject, or its caller gets zeros that no shader wrote.
+  const run = (code) => ({ code, bindings: [], workgroups: 1 });
+  const helpers = {
+    'compute() with a shader that does not compile': () => bound.compute({
+      code: 'not a shader', inputs: [INPUT], output: { type: Float32Array, size: INPUT.byteLength }, workgroups: 1,
+    }),
+    'compute() with a binding the shader lacks': () => bound.compute({
+      code: CODE, inputs: [INPUT, INPUT], output: { type: Float32Array, size: INPUT.byteLength }, workgroups: 1,
+    }),
+    'kernel.run() with a shader that does not compile': () => bound.kernel.run(run('not a shader')),
+    'buffer.read() past the end': async () => {
+      const buffer = bound.buffer.create({ data: INPUT, usage: ['storageRead', 'readback'] });
+      try {
+        return await bound.buffer.read({ buffer, type: Float32Array, offset: INPUT.byteLength, size: INPUT.byteLength });
+      } finally {
+        buffer.destroy();
+      }
+    },
+  };
+  for (const [name, helper] of Object.entries(helpers)) {
+    await assert.rejects(helper, (error) => error instanceof Error && error.message.length > 0, name);
+  }
+  // A concurrent call keeps its own result: neither takes the other's error.
+  const [bad, good] = await Promise.allSettled([helpers['compute() with a shader that does not compile'](), compute(INPUT)]);
+  assert.equal(bad.status, 'rejected');
+  assert.deepEqual(Array.from(good.value), [2, 4, 6, 8]);
   await assert.rejects(bound.compute({ inputs: [INPUT, null] }));
   assert.deepEqual(Array.from(await compute(INPUT)), [2, 4, 6, 8]);
   borrowed = device.createBuffer({
@@ -48,4 +75,4 @@ try {
   device?.destroy();
   adapter.destroy?.();
 }
-console.log('ok: one-shot outputs, concurrent calls, rejected creation, recovery, and borrowed-buffer reuse');
+console.log('ok: one-shot outputs, concurrent calls, rejected creation and validation errors, recovery, and borrowed-buffer reuse');

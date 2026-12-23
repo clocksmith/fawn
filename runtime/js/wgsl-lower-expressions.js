@@ -23,6 +23,7 @@ class ExpressionLowering extends MemoryLowering {
     super(program);
     this.values = new Map(); // let or param -> lowered value, or path for one kept in memory or a pointer
     this.current = null; // Old value of a compound assignment.
+    this.calls = new Set(); // Lowered functions this one calls.
   }
 
   /** Lower several operands in order. Each is a value, a pointer's path or a handle's variable. */
@@ -182,6 +183,9 @@ class ExpressionLowering extends MemoryLowering {
         binary('&', right.type, right, splat(right.type, u32(SHIFT_MASK)));
       return binary(op, type, left, amount);
     }
+    if (op === '%' && element.float && this.target.missing.has('floatRemainder')) {
+      return this.polyfill('floatRemainder', type, [splat(type, left), splat(type, right)]);
+    }
     if ((op !== '/' && op !== '%') || !element.integer) return binary(op, type, left, right);
     const safe = isConst(right) && !scalars(right.value).some(x => isZero(x) || (element === I32 && x === -1));
     if (safe && (op === '/' || element === U32)) return binary(op, type, splat(type, left), splat(type, right));
@@ -214,6 +218,7 @@ class ExpressionLowering extends MemoryLowering {
   /** Call a function written in WGSL that stands in for something the target lacks. It has no effects. */
   polyfill(name, type, args) {
     const target = this.program.polyfill(name, type);
+    this.calls.add(target);
     return { kind: 'invoke', type: target.result, target, args, reads: args.some(arg => arg.reads) };
   }
 
@@ -236,6 +241,7 @@ class ExpressionLowering extends MemoryLowering {
     const { target, args: nodes, type } = node;
     const args = this.list(nodes).map(arg => (arg.steps ? this.stablePath(arg) : arg));
     const { lowered, values } = this.program.specialize(target, args);
+    this.calls.add(lowered);
     const result = type ? this.temporary(type, target.name) : null;
     this.emit({ kind: 'call', target: lowered, args: values, result });
     return result;

@@ -1,13 +1,11 @@
 // Recorded compute programs on the JavaScript runtime.
 //
-// The runtime keeps the encoder calls of a prepared program and encodes them
-// into a new command buffer on each run. That is the `native-recorded` mode.
-// `gpu-recorded` needs command buffers the GPU can run again; the drivers do not
-// offer them yet, so the mode is refused.
-import { capturedWebGpuCommands, observeEncoder } from './command-recording.js';
+// The runtime keeps a finished command buffer and encodes its commands for the
+// GPU again on each run. That is the `native-recorded` mode. `gpu-recorded`
+// needs a compiled GPU command buffer that runs again as it is; the drivers
+// encode a new one for every submission, so the mode is refused.
 import { programError } from './compute-program-contract.js';
-import { ownsDevice } from './js-runtime.js';
-import { replayWebGpuCommandRecording } from './vendor/webgpu/shared/command-replay-webgpu.js';
+import { isInvalid, isLost, ownsDevice, submitRecorded } from './js-runtime.js';
 
 // The highest `nativeContractVersion` whose rules this provider follows.
 const PROGRAM_CONTRACT_VERSION = 2;
@@ -16,21 +14,21 @@ const TIMESTAMPS = Object.freeze({ periodNs: 1, validBits: 64, source: 'webgpu-n
 const providers = new WeakMap();
 
 function createProvider(device) {
-  let lost = false;
-  device.lost.then(() => { lost = true; });
   return Object.freeze({
     contractVersion: PROGRAM_CONTRACT_VERSION,
     gpuRecorded: false,
     timestampInfo: () => TIMESTAMPS,
-    isLost: () => lost,
-    materializeEncoder: encoder => observeEncoder(encoder, 'command'),
+    isLost: () => isLost(device),
+    materializeEncoder: encoder => encoder,
     prepare(commandBuffer) {
-      let recording = capturedWebGpuCommands(commandBuffer);
-      if (!recording) {
-        throw programError('DOE_PROGRAM_UNSUPPORTED', 'program', 'a command recording that can be replayed', 'none');
-      }
+      let recording = isInvalid(commandBuffer) ? null : commandBuffer;
+      if (!recording) throw programError('DOE_PROGRAM_UNSUPPORTED', 'program', 'a valid command buffer', 'an invalid one');
       return {
-        submit() { device.queue.submit([replayWebGpuCommandRecording(device, recording)]); },
+        submit() {
+          if (!submitRecorded(device, recording)) {
+            throw programError('DOE_PROGRAM_INVALIDATED', 'program.submission', 'live resources', 'a refused submission');
+          }
+        },
         destroy() { recording = null; },
       };
     },

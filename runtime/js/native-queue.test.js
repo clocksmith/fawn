@@ -1,0 +1,46 @@
+// Waiting for a native queue, with a stand-in for the addon that completes work when the test says so.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { NativeQueue } from './native-queue.js';
+import { WordStream } from './native-stream.js';
+
+class FakeQueue extends NativeQueue {
+  constructor() {
+    const host = { polls: 0, armed: [], done: () => 0, wake: null };
+    const native = { queue: () => 1, on_wake: (wake) => { host.wake = wake; }, completed: () => { host.polls++; return host.done(); },
+      failed: () => 0, hold() {}, arm: (serial) => { host.armed.push(serial); return 0; }, release() {}, error: () => '' };
+    super(native, 1, new WordStream(), { name: 'Fake', onLost() {} });
+    this.host = host;
+  }
+
+  send() { return 0; }
+  record() { this.stream.record(1); return this.serial; }
+}
+
+test('an urgent wait watches short work and does not sleep, but still settles later', async () => {
+  const queue = new FakeQueue(), { host } = queue, order = [];
+  host.done = () => (host.polls >= 5 ? 1 : 0);
+  const done = queue.wait(queue.record(), true).then(() => order.push('settled'));
+  order.push('returned');
+  await done;
+  assert.deepEqual([order, host.armed], [['returned', 'settled'], []]);
+});
+
+test('an urgent wait gives up and sleeps when the work is long, and one behind it does not watch', async () => {
+  const queue = new FakeQueue(), { host } = queue, started = performance.now();
+  const first = queue.wait(queue.record(), true), watched = performance.now() - started, { polls } = host;
+  assert.ok(watched >= 0.2 && host.armed.length === 1, `${watched} ms`);
+  const second = queue.wait(queue.record(), true);
+  assert.ok(host.polls - polls <= 3, 'the second wait polled in a loop');
+  host.done = () => 2;
+  host.wake();
+  await Promise.all([first, second]);
+});
+
+test('an ordinary wait sleeps at once', async () => {
+  const queue = new FakeQueue(), { host } = queue, wait = queue.wait(queue.record());
+  assert.ok(host.polls <= 2 && host.armed.length === 1);
+  host.done = () => 1;
+  host.wake();
+  await wait;
+});

@@ -1,9 +1,9 @@
-// Runs compiled shaders on a device and compares every word they write. Needs a native library: the one
-// build-host-library.js makes, or DOE_JS_VULKAN_ABI (Bun) or DOE_JS_VULKAN_NODE_ABI (Node) with
-// DOE_JS_VULKAN_ADAPTER_TYPE=software.
+// Runs compiled shaders on a device and compares every word they write. Needs the native library that
+// build-host-library.js makes. DOE_JS_ADAPTER_TYPE=software selects a CPU device.
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
-import * as provider from './provider.js';
+import { createGPU } from './provider.js';
+import { skipReason } from './tests/frontend-fixture.js';
 import { BEHAVIOURS, DATA, FILL } from './tests/wgsl-behaviour.js';
 
 const USAGE = Object.freeze({ mapRead: 0x1, copySource: 0x4, copyTarget: 0x8, storage: 0x80 });
@@ -11,13 +11,8 @@ const MAP_READ_MODE = 1;
 const INPUT_BINDING = /\bdata\b/;
 
 async function openDevice() {
-  const library = process.versions.bun ? process.env.DOE_JS_VULKAN_ABI : process.env.DOE_JS_VULKAN_NODE_ABI;
-  if (library && process.env.DOE_JS_VULKAN_ADAPTER_TYPE === 'software') {
-    return provider.requestRawDevice({ backend: 'vulkan', adapterType: 'software' });
-  }
-  if (!provider.createHostGPU) return null;
-  try { provider.resolveHost(); } catch { return null; }
-  return (await provider.createHostGPU().requestAdapter()).requestDevice();
+  if (skipReason()) return null;
+  return (await createGPU().requestAdapter()).requestDevice();
 }
 
 const device = await openDevice();

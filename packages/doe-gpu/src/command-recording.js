@@ -45,4 +45,4 @@ function enableWebGpuCommandRecording(device) {
   }
 }
 
-export { addValidityCheck, capturedWebGpuCommands, enableWebGpuCommandRecording, observeEncoder };
+export { addValidityCheck, capturedWebGpuCommands, enableWebGpuCommandRecording };

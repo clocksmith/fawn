@@ -1,6 +1,6 @@
 import * as full from './index.js';
 import { createDoeNamespace } from '../doe-namespace.js';
-import { requestDeviceFromRequestAdapter } from './shared/public-surface.js';
+import { requestDeviceFromRequestAdapter, setupGlobalsOnTarget } from './shared/public-surface.js';
 import { hideInternalFields } from './shared/resource-lifecycle.js';
 
 function unwrap(value) {
@@ -865,37 +865,11 @@ export function create(createArgs = null) {
  * const device = await navigator.gpu.requestAdapter().then((a) => a.requestDevice());
  * ```
  *
- * - Existing globals are preserved.
+ * - Existing globals are preserved unless `replace` is set.
  * - The installed `navigator.gpu` still yields the compute-only facade, so render APIs remain intentionally absent.
  */
-export function setupGlobals(target = globalThis, createArgs = null) {
-  for (const [name, value] of Object.entries(globals)) {
-    if (target[name] === undefined) {
-      Object.defineProperty(target, name, {
-        value,
-        writable: true,
-        configurable: true,
-        enumerable: false,
-      });
-    }
-  }
-  const gpu = create(createArgs);
-  if (typeof target.navigator === 'undefined') {
-    Object.defineProperty(target, 'navigator', {
-      value: { gpu },
-      writable: true,
-      configurable: true,
-      enumerable: false,
-    });
-  } else if (!target.navigator.gpu) {
-    Object.defineProperty(target.navigator, 'gpu', {
-      value: gpu,
-      writable: true,
-      configurable: true,
-      enumerable: false,
-    });
-  }
-  return gpu;
+export function setupGlobals(target = globalThis, createArgs = null, { replace = false } = {}) {
+  return setupGlobalsOnTarget(target, create(createArgs), globals, { replace });
 }
 
 /**

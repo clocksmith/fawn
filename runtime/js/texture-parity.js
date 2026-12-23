@@ -1,7 +1,7 @@
 // Upload two rows with source padding and copy a subregion; compare every output byte including untouched rows/gaps.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { requestRawDevice } from './provider.js';
+import { openDevice } from './tests/open-device.js';
 
 const backend = process.argv[2], adapterType = process.argv[3] ?? 'software';
 let device;
@@ -15,7 +15,7 @@ if (backend === 'c-vulkan') {
   assert.equal(device.adapterInfo.backendType, 6);
   assert.equal(device.adapterInfo.isFallbackAdapter, fallback);
 } else {
-  device = await requestRawDevice({ backend, adapterType });
+  device = await openDevice({ backend, adapterType });
 }
 try {
   device.pushErrorScope('validation');

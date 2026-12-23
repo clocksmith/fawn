@@ -27,6 +27,8 @@ function integer(value, type) {
 const isSubnormal = value => value !== 0 && Math.abs(value) < SMALLEST_NORMAL;
 const sameValues = list => list.every(item => Object.is(item, list[0]));
 
+const LAST_ROUND = '4294967295u';
+
 class TextOutput {
   constructor(program) {
     this.program = program;
@@ -35,6 +37,7 @@ class TextOutput {
     this.structures = new Map(); // Structure type -> name.
     this.definitions = []; // Lines that define types, in the order they are needed.
     this.early = new Set(); // Variables declared before the loop that sets them.
+    this.returnText = 'return;'; // A return without a value. An entry point with outputs replaces it.
   }
 
   // === Lines ===
@@ -134,12 +137,13 @@ class TextOutput {
    * continuing block at the top of every round but the first.
    */
   loop(node) {
-    const { condition, body, continuing, breakIf, continues } = node;
+    const { condition, body, continuing, breakIf, continues, isBounded } = node;
+    const rounds = isBounded ? null : this.roundCounter();
     const test = condition ? this.bare(condition) : '';
     const update = continues && !breakIf && continuing.length < 2 ? this.updateText(continuing, body) : null;
     if (!continues || update !== null) {
       this.open(update === null ? `while (${test || 'true'})` : `for (; ${test}; ${update})`);
-      this.enterLoop();
+      this.countRound(rounds);
       this.statements(body);
       if (update === null && !leaves(body)) this.nextRound(continuing, breakIf);
       this.close();
@@ -149,7 +153,7 @@ class TextOutput {
     const first = `first_${this.program.nextId++}`;
     this.write(`bool ${first} = true;`);
     this.open('while (true)');
-    this.enterLoop();
+    this.countRound(rounds);
     this.open(`if (!${first})`);
     this.nextRound(continuing, breakIf);
     this.close();
@@ -158,7 +162,18 @@ class TextOutput {
     this.statements(body);
     this.close();
   }
-  enterLoop() {}
+  /** A loop that may never end stops after 2^64 rounds, so that no compiler can call its behavior undefined. */
+  roundCounter() {
+    const name = `rounds_${this.program.nextId++}`;
+    this.write(`uint2 ${name} = uint2(${LAST_ROUND}, ${LAST_ROUND});`);
+    return name;
+  }
+  countRound(name) {
+    if (!name) return;
+    this.write(`if (all(${name} == uint2(0u, 0u))) { break; }`);
+    this.write(`${name}.y -= uint(${name}.x == 0u);`);
+    this.write(`${name}.x -= 1u;`);
+  }
   nextRound(continuing, breakIf) {
     this.statements(continuing);
     if (breakIf) this.write(`if (${this.bare(breakIf)}) { break; }`);

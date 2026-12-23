@@ -71,13 +71,15 @@ function buildVulkan({ library, output, work }) {
     source(library.entry), object, ...vulkan.link, '-o', output]);
 }
 
-// Run from a Visual Studio developer shell. DOE_JS_DXC_INCLUDE holds dxcapi.h.
+// Run from a Visual Studio developer shell. Node's installer for Windows has no headers and no node.lib, so
+// DOE_JS_NODE_SDK names a folder with node_api.h and node.lib of the same Node version.
 function buildD3D12({ library, output, work }) {
-  const include = process.env.DOE_JS_DXC_INCLUDE ? [`/I${process.env.DOE_JS_DXC_INCLUDE}`] : [];
-  if (library.addon) include.push(`/I${nodeHeaders()}`);
-  const link = ['d3d12.lib', 'dxgi.lib', ...(library.addon ? [join(dirname(process.execPath), 'node.lib')] : [])];
-  run('cl', ['/nologo', '/std:c++17', '/O2', '/EHsc', '/LD', ...include, source(library.entry), '/link', ...link, `/OUT:${output}`],
-    { cwd: work });
+  const sdk = process.env.DOE_JS_NODE_SDK;
+  for (const name of ['node_api.h', 'node.lib']) {
+    if (!sdk || !existsSync(join(sdk, name))) throw new Error(`${name} not found. Set DOE_JS_NODE_SDK to a folder that has it.`);
+  }
+  run('cl', ['/nologo', '/std:c++17', '/O2', '/EHsc', '/LD', '/DNAPI_VERSION=8', `/I${sdk}`, source(library.entry),
+    '/link', 'd3d12.lib', 'dxgi.lib', 'dxguid.lib', join(sdk, 'node.lib'), `/OUT:${output}`], { cwd: work });
 }
 
 const BUILDERS = Object.freeze({ metal: buildMetal, vulkan: buildVulkan, d3d12: buildD3D12 });
