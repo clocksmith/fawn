@@ -2,7 +2,7 @@
 //
 //   const module = createWGSLModule(code, { features });   // once per shader module
 //   const reflection = reflectWGSL(module, stage);          // once per pipeline stage
-//   generateSPIRV(module, stage), generateMSL(module, stage, options), generateHLSL(module, stage)
+//   generateSPIRV(module, stage), generateMSL(module, stage, options), generateHLSL(module, stage, options)
 //
 // `stage` is { stage: 'vertex' | 'fragment' | 'compute', entryPoint, constants }.
 import { WGSLError } from './wgsl-parse.js';
@@ -11,6 +11,7 @@ import { inspectWGSL, resolveWGSL } from './wgsl-resolve.js';
 const SCALAR_BYTES = 4;
 const UNIFORM_STRIDE = 16;
 const PROGRAM_CACHE_LIMIT = 16;
+const MAX_U32 = 0xffffffff;
 const state = new WeakMap();
 
 function errorMessage(error, code) {
@@ -56,6 +57,16 @@ function entryProgram(module, { stage, entryPoint, constants }) {
   return program;
 }
 
+// A 32-bit generator option that only makes sense for one stage. Returns undefined when it was not given.
+function stageMask({ stage }, required, name, value) {
+  if (value === undefined) return undefined;
+  if (stage !== required) throw new TypeError(`${name} applies to the ${required} stage, not ${stage}`);
+  if (!Number.isInteger(value) || value < 0 || value > MAX_U32) {
+    throw new TypeError(`${name} must be an unsigned 32-bit integer`);
+  }
+  return value;
+}
+
 function bindingReflection({ group, binding, name, access, elementCount, bufferType }) {
   const stride = bufferType === 'uniform' ? UNIFORM_STRIDE : SCALAR_BYTES;
   const type = bufferType === 'uniform' ? 'uniform' : access === 'read' ? 'read-only-storage' : 'storage';
@@ -88,4 +99,4 @@ function reflectWGSL(module, stage) {
   };
 }
 
-export { createWGSLModule, entryProgram, reflectWGSL };
+export { createWGSLModule, entryProgram, reflectWGSL, stageMask };
