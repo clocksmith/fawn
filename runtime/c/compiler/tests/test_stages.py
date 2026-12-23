@@ -102,7 +102,7 @@ class Stages(unittest.TestCase):
             ('@fragment fn bad(@location(0) x:f32,@location(0) y:f32){}', 'duplicate builtin or location'),
             ('@fragment fn bad(@builtin(front_facing) x:bool,@builtin(front_facing) y:bool){}', 'duplicate builtin or location'),
             ('@fragment fn bad(@location(0) @interpolate(flat,center) x:f32){}', 'invalid interpolation'),
-            ('@fragment fn bad()->@location(0) @interpolate(flat) u32{return 0u;}', 'interpolation requires'),
+            ('@fragment fn bad()->@interpolate(flat) @builtin(frag_depth) f32{return 0.0;}', 'cannot have interpolation'),
             ('@fragment fn bad(@location(0) @invariant x:f32){}', 'invariant requires'),
             ('struct A{@location(0) x:f32} @fragment fn bad(@location(1) x:A){}', 'scalar or vector leaf'),
             ('struct A{x:f32} @fragment fn bad(x:A){}', 'missing builtin or location'),
@@ -134,6 +134,36 @@ class Stages(unittest.TestCase):
         self.assertTrue(any(op == 71 and args[1:] == (30, 3) for op, args in code))
         self.assertTrue(any(op == 71 and args[1:] == (18,) for op, args in code))
         self.assertTrue(any(op == 71 and args[1:] == (16,) for op, args in code))
+
+    def test_interpolation_is_legal_and_ignored_outside_interstage_io(self):
+        """WGSL 'interpolate': it "is only significant on user-defined vertex outputs and fragment inputs"."""
+        code = self.compile('''struct In{@location(0) @interpolate(flat,either) a:vec4f,@location(1) @interpolate(linear,sample) b:u32}
+            @vertex fn vertex(input:In,@location(2) @interpolate(perspective) c:vec2i)->@builtin(position) vec4f{
+                return input.a+f32(input.b)+f32(c.x);}
+            @fragment fn fragment()->@location(0) @interpolate(flat) vec4u{return vec4u(1);}''')
+        interpolation = {14, 13, 16, 17}  # Flat, NoPerspective, Centroid, Sample
+        self.assertFalse(any(op == 71 and args[1] in interpolation for op, args in code))
+
+    def test_trailing_commas(self):
+        code = self.compile('''struct S{@align(16,) a:u32,@size(32,) b:array<vec2<f32,>,2,>,c:atomic<u32,>}
+            @id(3,) override N:u32=4u;
+            @group(0,) @binding(1,) var<storage,read_write,> data:S;
+            var<private,> scratch:mat2x2<f32,>;
+            fn put(p:ptr<private,mat2x2<f32,>,>){*p=mat2x2<f32,>(vec2<f32,>(1.0),vec2f(2.0));}
+            @compute @workgroup_size(2,) fn main(@builtin(local_invocation_index,) i:u32){
+                var<function,> v=array<u32,2,>(i,N);put(&scratch);
+                data.a=v[1]+bitcast<u32,>(scratch[1].y)+select(1u,2u,i<v[0],);}''', overrides='3=2')
+        self.assertTrue(any(op == 71 and args[1:] == (33, 1) for op, args in code))  # Binding 1
+        self.compile('''struct O{@builtin(position,) p:vec4f,@location(0,) @interpolate(flat,) id:u32,
+                @location(1,) @interpolate(linear,center,) x:f32}
+            @vertex fn main()->O{return O(vec4f(),1u,1.0);}''')
+        entry = '@compute @workgroup_size(1) fn main(){}'
+        for source in ['var<private> a:vec2<f32,,>;', 'var<private> a:vec2<,>;',
+                       'struct S{@align(16,,) a:u32}', 'struct S{@size(,) a:u32}',
+                       '@group(0,,) @binding(0) var<uniform> a:u32;',
+                       'struct S{@location(0) @interpolate(flat,,) a:u32}']:
+            with self.subTest(source=source):
+                self.compile(source + entry, 'expected')
 
 
 if __name__ == '__main__':

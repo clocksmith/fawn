@@ -27,6 +27,11 @@ bool parser_punctuation(Parser *p, unsigned kind, const char *expectation) {
     ++p->cursor;
     return true;
 }
+/* The ')' of an attribute's last argument, after an optional comma. */
+bool parser_argument_end(Parser *p) {
+    if (parser_peek(p)->kind == ',') ++p->cursor;
+    return parser_punctuation(p, ')', ")");
+}
 bool parser_word(Parser *p, const char *text) {
     if (parser_peek(p)->kind != TOKEN_WORD || !parser_spelled(p, parser_peek(p), text)) return parser_reject(p, text);
     ++p->cursor;
@@ -81,7 +86,7 @@ static bool attribute_value(Parser *p, Syntax *s, Integer *out) {
     return expression(p, s, 0u, 0u, &out->expression);
 }
 static bool parenthesized_integer(Parser *p, Syntax *s, Integer *out) {
-    return parser_punctuation(p, '(', "(") && attribute_value(p, s, out) && parser_punctuation(p, ')', ")");
+    return parser_punctuation(p, '(', "(") && attribute_value(p, s, out) && parser_argument_end(p);
 }
 static bool resource_attributes(Parser *p, Syntax *syntax, ResourceRecord *s) {
     unsigned seen=0u;
@@ -117,7 +122,12 @@ static bool workgroup_dimensions(Parser *p, Syntax *s) {
     return parser_punctuation(p, ')', ")");
 }
 bool type_reference(Parser *,Syntax *,TypeRef *);
+static bool template_ends(unsigned kind) {
+    return kind=='>' || kind==TOKEN_SHIFT_RIGHT || kind==TOKEN_GREATER_EQUAL || kind==TOKEN_SHIFT_RIGHT_ASSIGN;
+}
+/* The '>' of a template list, after an optional comma. */
 static bool template_close(Parser *p) {
+    if (parser_peek(p)->kind==',') ++p->cursor;
     Token *t=&p->tokens->tokens[p->cursor];
     if (t->kind==TOKEN_SHIFT_RIGHT || t->kind==TOKEN_GREATER_EQUAL || t->kind==TOKEN_SHIFT_RIGHT_ASSIGN) {
         t->kind=t->kind==TOKEN_SHIFT_RIGHT ? '>' : t->kind==TOKEN_GREATER_EQUAL ? '=' : TOKEN_GREATER_EQUAL;
@@ -157,7 +167,6 @@ static bool generic_reference(Parser *p,Syntax *s,NameSpan name,TypeRef *out) {
                     return source_error(p->source, DOE_COMPILER_SEMANTIC_ERROR, access.offset,
                         "only storage pointers accept read or read_write access");
                 if (source_span_is(p->source, access, "read_write")) g->flags = POINTER_STORAGE_WRITE;
-                if (parser_peek(p)->kind == ',') ++p->cursor;
             }
         }
         if (!template_close(p)) return false;
@@ -166,12 +175,11 @@ static bool generic_reference(Parser *p,Syntax *s,NameSpan name,TypeRef *out) {
         return true;
     }
     if (!type_reference(p,s,&g->element)) return false;
-    if (parser_peek(p)->kind==',') {
+    if (parser_peek(p)->kind==',' && !template_ends(p->tokens->tokens[p->cursor+1u].kind)) {
         ++p->cursor; ++p->template_count;
         g->flags = s->expression_count;
         const bool ok=expression(p,s,0u,0u,&g->count_expression);
         --p->template_count; if (!ok) return false;
-        if (parser_peek(p)->kind==',') ++p->cursor;
     }
     if (!template_close(p)) return false;
     --p->active_type; *out=(TypeRef){name.offset,id}; return true;
@@ -207,7 +215,7 @@ static bool struct_declaration(Parser *p,Syntax *s) {
             else return source_error(p->source,DOE_COMPILER_UNSUPPORTED,parser_peek(p)->offset,"unsupported struct member attribute");
             if ((m->flags&flag)!=0u) return source_error(p->source,DOE_COMPILER_SEMANTIC_ERROR,parser_peek(p)->offset,"duplicate member attribute");
             m->flags|=flag; ++p->cursor;
-            if (!parser_punctuation(p,'(',"(") || !expression(p,s,0u,0u,value) || !parser_punctuation(p,')',")")) return false;
+            if (!parser_punctuation(p,'(',"(") || !expression(p,s,0u,0u,value) || !parser_argument_end(p)) return false;
         }
         if (!parser_name_span(p,&m->name) || !parser_punctuation(p,':',":") || !type_reference(p,s,&m->annotation)) return false;
         ++s->member_count; ++t->count;
@@ -244,7 +252,7 @@ static bool resource_declaration(Parser *p,Syntax *s,ResourceRecord *r) {
         r->kind=DOE_COMPILER_STORAGE_BUFFER;
         if (!parser_word(p,"storage")) return false;
         r->access=DOE_COMPILER_READ;
-        if (parser_peek(p)->kind==',') {
+        if (parser_peek(p)->kind==',' && !template_ends(p->tokens->tokens[p->cursor+1u].kind)) {
             ++p->cursor;
             if (parser_spelled(p,parser_peek(p),"read")) r->access=DOE_COMPILER_READ;
             else if (parser_spelled(p,parser_peek(p),"read_write")) r->access=DOE_COMPILER_READ_WRITE;
@@ -266,7 +274,7 @@ static bool workgroup_declaration(Parser *p, Syntax *s) {
         else if (!parser_spelled(p, parser_peek(p), "private"))
             return source_error(p->source, DOE_COMPILER_UNSUPPORTED, offset, "unsupported module variable address space");
         ++p->cursor;
-        if (parser_peek(p)->kind == ',')
+        if (parser_peek(p)->kind == ',' && !template_ends(p->tokens->tokens[p->cursor + 1u].kind))
             return source_error(p->source, DOE_COMPILER_SEMANTIC_ERROR, parser_peek(p)->offset,
                                 "private and workgroup variables cannot specify an access mode");
         if (!template_close(p)) return false;
@@ -310,7 +318,7 @@ bool expression(Parser *p, Syntax *s, unsigned minimum, unsigned nesting, uint32
 /* Recognize only name<single_type>(...), without reserving syntax or changing
  * tokens. Each candidate examines at most three tokens per allowed type depth
  * plus one over-depth level, so the existing parser can diagnose that boundary.
- * Commas, value operators and comparison delimiters return to ordinary parsing.
+ * Other commas, value operators and comparison delimiters return to ordinary parsing.
  * No recursive lookahead or speculative type/constant graph is constructed. */
 bool parser_single_type_call(const Parser *p, size_t cursor) {
     if (cursor >= p->tokens->token_count || p->tokens->tokens[cursor].kind != '<') return false;
@@ -326,6 +334,8 @@ bool parser_single_type_call(const Parser *p, size_t cursor) {
         } else if (kind == '<') {
             if (++depth > maximum_depth) return false;
             need_name = true;
+        } else if (kind == ',' && template_ends(p->tokens->tokens[cursor + 1u].kind)) {
+            continue;
         } else if (kind == '>' || kind == TOKEN_SHIFT_RIGHT) {
             const size_t closed = kind == '>' ? 1u : 2u;
             if (closed > depth) return false;
@@ -615,7 +625,7 @@ static bool entry_parameter(Parser *p, EntryInput *parameter) {
         return source_error(p->source, DOE_COMPILER_SEMANTIC_ERROR, builtin->offset,
                             "subgroup inputs require enable subgroups");
     ++p->cursor;
-    if (!parser_punctuation(p, ')', ")") || !parser_name_span(p, &parameter->name) ||
+    if (!parser_argument_end(p) || !parser_name_span(p, &parameter->name) ||
         !parser_punctuation(p, ':', ":")) return false;
     if (input_scalar(parameter->kind)) return parser_word(p, "u32");
     if (parser_spelled(p, parser_peek(p), "vec3u")) {

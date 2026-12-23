@@ -14,6 +14,7 @@ const Token *parser_peek(const Parser *);
 bool parser_spelled(const Parser *, const Token *, const char *);
 bool parser_reject(Parser *, const char *);
 bool parser_punctuation(Parser *, unsigned, const char *);
+bool parser_argument_end(Parser *);
 bool parser_word(Parser *, const char *);
 bool parser_name_span(Parser *, NameSpan *);
 bool expression(Parser *, Syntax *, unsigned, unsigned, uint32_t *);
