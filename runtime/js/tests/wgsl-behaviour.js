@@ -30,7 +30,8 @@ const BEHAVIOURS = [
   { name: 'stores leave padding alone', code: `${HEAD}
     struct Inner { v: vec3f, }
     struct Out { a: vec3f, @align(16) b: Inner, m: mat2x3f, c: vec3u, d: u32, }
-    ${main('let one = f32(data[5]); var whole: Out; whole.a = vec3f(one); whole.b.v = vec3f(one); whole.m = mat2x3f(vec3f(one), vec3f(one)); whole.c = vec3u(1); whole.d = 2; out = whole;')}`,
+    ${main(`let one = f32(data[5]); var whole: Out; whole.a = vec3f(one); whole.b.v = vec3f(one);
+    whole.m = mat2x3f(vec3f(one), vec3f(one)); whole.c = vec3u(1); whole.d = 2; out = whole;`)}`,
   expected: [bits(1), bits(1), bits(1), FILL, bits(1), bits(1), bits(1), FILL, bits(1), bits(1), bits(1), FILL,
     bits(1), bits(1), bits(1), FILL, 1, 1, 1, 2] },
 
