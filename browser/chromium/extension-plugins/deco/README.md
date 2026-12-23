@@ -1,6 +1,6 @@
 # Deco in the Fawn extension
 
-Adds **Gemini** and **Movies & food** switches to Fawn's own menu. Turn Gemini on and Gemini can use Deco
+Adds **Gemini** and **Dinner and a show** switches to Fawn's own menu. Turn Gemini on and Gemini can use Deco
 Mesh and read GitHub through this Mac. There is no second extension, public
 address, account link or code. **Checked on 2026-12-22 with the real Gemini page,
 signed out: it asked who was connected, got the answer and explained it.** Changes
@@ -15,9 +15,9 @@ Press Reload on Fawn in `chrome://extensions` afterwards. Run the second line af
 every build, since a build removes it. **A build for other people must not have it**:
 it adds a permission, and it is only of use on a Mac with Deco.
 
-## Movies & food
+## Dinner and a show
 
-Turn on **Movies & food** and a page of this extension opens. Talk, and films or places to eat appear. That page is the
+Turn on **Dinner and a show** and a page of this extension opens. Talk, and films or places to eat appear. That page is the
 microphone and the speaker: Chrome asks the first time, and closing the tab stops the listening.
 **Off** stops everything. The words people say go to Claude, which can use every tool below.
 
@@ -27,7 +27,7 @@ starts and stops it, and the installer copies its page in.
 ## An agent for a room
 
 `agent.mjs` answers something said out loud, using the same tools, through Claude
-Code on this Mac. It answers for Movies & food. **Nothing asks before
+Code on this Mac. It answers for Dinner and a show. **Nothing asks before
 a change:** the owner chose full access, so anyone the microphone hears has it. The
 words, and whatever the tools return, go to Claude.
 

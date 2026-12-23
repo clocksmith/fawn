@@ -39,7 +39,7 @@
   tell('state').then((answer) => gemini.show(Boolean(answer?.on)));
 
   const ask = (what) => chrome.runtime.sendMessage({ to: 'movies', what }).catch(() => {});
-  const movies = row('movies', 'Movies & food', 'Pick a movie or a place to eat together, out loud', (on) => ask(on ? 'on' : 'off'));
+  const movies = row('movies', 'Dinner and a show', 'Pick a movie or a place to eat together, out loud', (on) => ask(on ? 'on' : 'off'));
   const why = document.body.appendChild(Object.assign(document.createElement('p'), { className: 'deco-why' }));
   why.setAttribute('role', 'status');
   const draw = ({ state = 'off', why: text = '' } = {}) => {

@@ -21,7 +21,7 @@ const end = popup.lastIndexOf('</html>');
 if (end < 0) throw new Error('I can’t find the end of popup.html');
 
 for (const [file, name] of [['gemini.js', 'deco-gemini.js'], ['worker.js', 'deco-worker.js'], ['popup.js', 'deco-popup.js']]) copyFileSync(join(here, file), join(folder, name));
-// The Movies page. A server on this Mac feeds it, and takes sound only from this extension.
+// The page of Dinner and a show. A server on this Mac feeds it, and takes sound only from this extension.
 const wall = join(process.env.FAWN_MOVIES || join(here, '../../../../../hatch/fawn/server.mjs'), '../public');
 rmSync(join(folder, 'movies'), { recursive: true, force: true });
 if (existsSync(wall)) cpSync(wall, join(folder, 'movies'), { recursive: true });

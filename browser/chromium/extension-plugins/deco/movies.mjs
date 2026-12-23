@@ -1,4 +1,4 @@
-// Starts and stops Fawn's movie picker, a server on this Mac that listens, talks and feeds the Movies page.
+// Starts and stops Fawn's movie picker, a server on this Mac that listens, talks and feeds its page.
 import { execFile, spawn } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -27,7 +27,7 @@ async function find() {
 
 async function start() {
   if (await find()) return { on: true, url };
-  if (!existsSync(SERVER)) throw new Error('Movies is not on this Mac');
+  if (!existsSync(SERVER)) throw new Error('Dinner and a show is not on this Mac');
   mkdirSync(LOGS, { recursive: true, mode: 0o700 });
   const file = join(LOGS, 'movies.log');
   const log = openSync(file, 'w', 0o600);
@@ -41,13 +41,13 @@ async function start() {
   child.unref();
   for (let i = 0; i < 240; i++) {
     const said = readFileSync(file, 'utf8');
-    if (ended) throw new Error(said.trim().split('\n').at(-1)?.slice(0, 160) || 'Movies stopped');
+    if (ended) throw new Error(said.trim().split('\n').at(-1)?.slice(0, 160) || 'Dinner and a show stopped');
     if (/^Listening\b/m.test(said)) return { on: true, url };
     await pause(250);
   }
   const pid = await find();
   process.kill(pid ?? child.pid, 'SIGTERM');
-  throw new Error('Movies did not start listening');
+  throw new Error('Dinner and a show did not start listening');
 }
 
 export async function movies(what) {
