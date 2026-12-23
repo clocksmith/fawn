@@ -19,7 +19,7 @@ function run(source, environment = {}, name = 'index') {
      process.stdout.write(JSON.stringify(await (${source})(doe, attempt)));`], {
     encoding: 'utf8',
     env: { ...process.env, DOE_WEBGPU_RUNTIME: '', DOE_WEBGPU_LIB: `${MISSING}/libwebgpu_doe_c.so`,
-      DOE_JS_BACKEND: 'vulkan', DOE_JS_VULKAN_ABI: `${MISSING}/vulkan.so`, DOE_JS_VULKAN_NODE_ABI: `${MISSING}/vulkan.node`,
+      DOE_JS_BACKEND: 'vulkan', DOE_JS_VULKAN_NODE_ABI: `${MISSING}/vulkan.node`,
       ...environment },
   });
   assert.equal(child.status, 0, child.stderr);

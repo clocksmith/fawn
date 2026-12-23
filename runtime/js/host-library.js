@@ -1,7 +1,7 @@
-// The host module and thin native ABI library for each backend and JavaScript host.
+// The native library and driver module of each backend.
 //
-// A build is named by the digest of the sources it was compiled from, so a
-// library left over from older sources is never loaded: it is simply not found.
+// One Node-API addon per backend serves every JavaScript host. Its file name has the digest of the sources it was
+// compiled from, so a library left over from older sources is never loaded: it is simply not found.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
@@ -11,31 +11,19 @@ const PACKAGE_DIRECTORY = dirname(fileURLToPath(import.meta.url));
 const BUILD_COMMAND = `node ${join(PACKAGE_DIRECTORY, 'build-host-library.js')}`;
 const DIGEST_LENGTH = 16;
 const PLATFORM_BACKENDS = Object.freeze({ darwin: 'metal', linux: 'vulkan', win32: 'd3d12' });
-const SHARED_EXTENSION = Object.freeze({ darwin: 'dylib', linux: 'so', win32: 'dll' });
 
-// `module` is the JavaScript side of the binding, `variable` names an explicit
-// path that replaces the package's own build, `sources` selects every ABI file
-// in the library and `entry` the one compiled last. Without its entry source a
-// library cannot be built; without its module a backend cannot run on the host.
-// Every module exports openAdapter() of DRIVER.md. `sharedWith` names the host
-// whose library this one loads: one addon serves every host.
-const HOST_LIBRARIES = Object.freeze({
+// `module` exports openAdapter() of DRIVER.md, `entry` is the source compiled
+// last, `variable` names an explicit path that replaces the package's own
+// build, and `hosts` are the ones the backend was made for.
+const BACKENDS = Object.freeze({
   metal: Object.freeze({
-    bun: Object.freeze({ module: 'node-metal.js', sharedWith: 'node' }),
-    deno: Object.freeze({ module: 'node-metal.js', sharedWith: 'node' }),
-    node: Object.freeze({ module: 'node-metal.js', variable: 'DOE_JS_METAL_NODE_ABI', addon: true, entry: /^node-metal-abi\.cpp$/,
-      sources: /^(?!metal-(?:compute-|texture-)?abi\.m$)(?:node-transport-abi\.h|(?:node-)?metal-.*abi\.(?:cpp|h|m))$/ }),
+    module: 'node-metal.js', entry: 'node-metal-abi.cpp', variable: 'DOE_JS_METAL_NODE_ABI', hosts: Object.freeze(['node', 'bun', 'deno']),
   }),
   vulkan: Object.freeze({
-    bun: Object.freeze({ module: 'node-vulkan.js', sharedWith: 'node' }),
-    deno: Object.freeze({ module: 'node-vulkan.js', sharedWith: 'node' }),
-    node: Object.freeze({ module: 'node-vulkan.js', variable: 'DOE_JS_VULKAN_NODE_ABI', addon: true,
-      sources: /^(node-)?vulkan-.*abi\.(c|cpp|h)$/, entry: /^node-vulkan-abi\.cpp$/ }),
+    module: 'node-vulkan.js', entry: 'node-vulkan-abi.cpp', variable: 'DOE_JS_VULKAN_NODE_ABI', hosts: Object.freeze(['node', 'bun', 'deno']),
   }),
   d3d12: Object.freeze({
-    bun: Object.freeze({ module: 'd3d12-adapter.js', sharedWith: 'node' }),
-    node: Object.freeze({ module: 'd3d12-adapter.js', variable: 'DOE_JS_D3D12_NODE_ABI', addon: true, entry: /^node-d3d12-transport-abi\.cpp$/,
-      sources: /^(?:node-transport-abi\.h|node-d3d12-transport-abi\.cpp|d3d12-(?:core|resource|pipeline|stream|internal|transport)-abi\.(?:cpp|h))$/ }),
+    module: 'd3d12-adapter.js', entry: 'node-d3d12-transport-abi.cpp', variable: 'DOE_JS_D3D12_NODE_ABI', hosts: Object.freeze(['node', 'bun']),
   }),
 });
 
@@ -57,56 +45,37 @@ function platformBackend(platform = process.platform) {
   return backend;
 }
 
-function unsupportedHost(backend, host, hosts, detail, isSupported) {
-  return hostError('DOE_JS_UNSUPPORTED_HOST',
-    `Doe JS cannot run ${backend} on ${host} yet: ${detail}. ${backend} runs on ${hosts.filter(isSupported).join(', ')}.`);
+/** The driver module and entry source of a backend. Throws when it cannot run on `host`. */
+function hostBackend(backend, host = currentHost()) {
+  const { hosts } = BACKENDS[backend];
+  if (!hosts.includes(host)) {
+    throw hostError('DOE_JS_UNSUPPORTED_HOST', `Doe JS cannot run ${backend} on ${host} yet; it runs on ${hosts.join(', ')}`);
+  }
+  return BACKENDS[backend];
 }
 
-/** The library of one backend and host, with its source files resolved. */
-function hostLibrary(backend, host) {
-  const hosts = HOST_LIBRARIES[backend];
-  if (!hosts) {
-    throw hostError('DOE_JS_UNSUPPORTED_HOST',
-      `Unknown Doe JS backend ${JSON.stringify(backend)}; select ${Object.keys(HOST_LIBRARIES).join(', ')}`);
-  }
-  const names = readdirSync(PACKAGE_DIRECTORY);
-  const libraryOf = name => hosts[hosts[name]?.sharedWith ?? name];
-  const entryOf = name => names.find(file => libraryOf(name)?.entry.test(file));
-  if (!entryOf(host)) throw unsupportedHost(backend, host, Object.keys(hosts), 'it has no native binding there', entryOf);
-  const library = libraryOf(host);
-  return { ...library, ...hosts[host], entry: entryOf(host), sources: names.filter(name => library.sources.test(name)).sort() };
-}
-
-/** The file name of the module that opens `backend` on `host`; throws while there is none. */
-function hostModule(backend, host = currentHost()) {
-  const { module } = hostLibrary(backend, host);
-  const hosts = HOST_LIBRARIES[backend];
-  const isPresent = name => existsSync(join(PACKAGE_DIRECTORY, hosts[name].module));
-  if (!isPresent(host)) {
-    throw unsupportedHost(backend, host, Object.keys(hosts), `its driver, ${module}, does not exist`, isPresent);
-  }
-  return module;
+/** Every native source file of a backend's library. */
+function librarySources(backend) {
+  const pattern = new RegExp(`^(?:node-transport-abi\\.h|(?:node-)?${backend}-(?:.+-)?abi\\.(?:c|cpp|h|m))$`);
+  return readdirSync(PACKAGE_DIRECTORY).filter(name => pattern.test(name)).sort();
 }
 
 /** Where the build of the current sources belongs, whether or not it exists. */
-function builtLibraryPath(backend, host) {
-  const library = hostLibrary(backend, host);
+function builtLibraryPath(backend) {
   const digest = createHash('sha256');
-  for (const name of library.sources) {
+  for (const name of librarySources(backend)) {
     digest.update(name).update('\0').update(readFileSync(join(PACKAGE_DIRECTORY, name))).update('\0');
   }
-  const extension = library.addon ? 'node' : SHARED_EXTENSION[process.platform];
-  const file = `doe-js-${backend}-${library.sharedWith ?? host}-${digest.digest('hex').slice(0, DIGEST_LENGTH)}.${extension}`;
+  const file = `doe-js-${backend}-${digest.digest('hex').slice(0, DIGEST_LENGTH)}.node`;
   return join(PACKAGE_DIRECTORY, 'build', `${process.platform}-${process.arch}`, file);
 }
 
 /**
- * The absolute path of the ABI library for one backend and host. An explicit
- * path (the argument, then the environment) is used or refused, never replaced.
+ * The absolute path of a backend's library. An explicit path (the argument,
+ * then the environment) is used or refused, never replaced.
  */
-function resolveHostLibrary({ backend = platformBackend(), host = currentHost(), abiPath } = {}) {
-  const library = hostLibrary(backend, host);
-  const explicit = abiPath ?? process.env[library.variable];
+function resolveHostLibrary(backend, abiPath) {
+  const explicit = abiPath ?? process.env[BACKENDS[backend].variable];
   if (explicit) {
     if (!isAbsolute(explicit) || !existsSync(explicit)) {
       throw hostError('DOE_JS_LIBRARY_MISSING',
@@ -114,21 +83,12 @@ function resolveHostLibrary({ backend = platformBackend(), host = currentHost(),
     }
     return explicit;
   }
-  const path = builtLibraryPath(backend, host);
+  const path = builtLibraryPath(backend);
   if (!existsSync(path)) {
     throw hostError('DOE_JS_LIBRARY_MISSING',
-      `The Doe JS ${backend} library for ${host} is not built for these sources. Build it with: ${BUILD_COMMAND}`);
+      `The Doe JS ${backend} library is not built for these sources. Build it with: ${BUILD_COMMAND}`);
   }
   return path;
 }
 
-export {
-  HOST_LIBRARIES,
-  PACKAGE_DIRECTORY,
-  builtLibraryPath,
-  currentHost,
-  hostLibrary,
-  hostModule,
-  platformBackend,
-  resolveHostLibrary,
-};
+export { BACKENDS, PACKAGE_DIRECTORY, builtLibraryPath, currentHost, hostBackend, platformBackend, resolveHostLibrary };

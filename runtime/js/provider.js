@@ -19,12 +19,11 @@ import { GPURenderPassEncoder } from './gpu-render-pass.js';
 import { GPUSampler } from './gpu-sampler.js';
 import { GPUCompilationInfo, GPUCompilationMessage, GPUShaderModule } from './gpu-shader.js';
 import { GPUTexture, GPUTextureView } from './gpu-texture.js';
-import { currentHost, hostModule, platformBackend, resolveHostLibrary } from './host-library.js';
+import { BACKENDS, currentHost, hostBackend, platformBackend, resolveHostLibrary } from './host-library.js';
 import { WGSLError } from './wgsl-error.js';
 import { parseWGSL } from './wgsl-syntax.js';
 import { WGSL_LANGUAGE_FEATURES, validateWGSL } from './wgsl.js';
 
-const BACKENDS = Object.freeze(['metal', 'vulkan', 'd3d12']);
 const ADAPTER_TYPES = Object.freeze(['hardware', 'software']);
 // Metal exposes no CPU device, so a fallback adapter cannot exist there.
 const SOFTWARE_BACKENDS = Object.freeze(['vulkan', 'd3d12']);
@@ -37,8 +36,8 @@ const languageFeatures = Object.freeze(new Set(WGSL_LANGUAGE_FEATURES));
  */
 function resolveHost(options = {}) {
   const backend = options.backend ?? (process.env.DOE_JS_BACKEND || platformBackend());
-  if (!BACKENDS.includes(backend)) {
-    throw new TypeError(`Doe JS backend must be one of ${BACKENDS.join(', ')}; got ${JSON.stringify(backend)}`);
+  if (!Object.hasOwn(BACKENDS, backend)) {
+    throw new TypeError(`Doe JS backend must be one of ${Object.keys(BACKENDS).join(', ')}; got ${JSON.stringify(backend)}`);
   }
   const adapterType = options.adapterType ?? (process.env.DOE_JS_ADAPTER_TYPE || 'hardware');
   if (!ADAPTER_TYPES.includes(adapterType)) {
@@ -48,9 +47,8 @@ function resolveHost(options = {}) {
     throw new TypeError(`Doe JS has no software adapter on ${backend}`);
   }
   const host = currentHost();
-  return Object.freeze({
-    backend, adapterType, host, module: hostModule(backend, host), libraryPath: resolveHostLibrary({ backend, host, abiPath: options.abiPath }),
-  });
+  const { module } = hostBackend(backend, host);
+  return Object.freeze({ backend, adapterType, host, module, libraryPath: resolveHostLibrary(backend, options.abiPath) });
 }
 
 /** A GPU for this machine. Options: backend, adapterType ("hardware" or "software") and abiPath. */
