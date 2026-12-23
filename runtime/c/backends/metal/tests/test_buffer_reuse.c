@@ -5,6 +5,7 @@
 #include "../src/progress.h"
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 static doe_mtl_context *open_context(mock_native *mock) {
     doe_mtl_context *context = NULL;
@@ -61,6 +62,42 @@ static void submitted_reuse(void) {
     assert(doe_mtl_commands_release(a) == DOE_MTL_OK);
     assert(doe_mtl_commands_release(b) == DOE_MTL_OK);
     doe_mtl_buffer_release(source); doe_mtl_buffer_release(output);
+    doe_mtl_context_release(context); mock_assert_closed(&mock);
+}
+
+/* A CPU copy is offered only while neither buffer has an owner, committed or not. */
+static void host_copy_ownership(void) {
+    mock_native mock;
+    doe_mtl_context *context = open_context(&mock);
+    doe_mtl_buffer *source = buffer_create(context, DOE_MTL_SHARED);
+    doe_mtl_buffer *output = buffer_create(context, DOE_MTL_SHARED);
+    doe_mtl_buffer *hidden = buffer_create(context, DOE_MTL_PRIVATE);
+    unsigned char bytes[64], got[64];
+    memset(bytes, 0x5a, sizeof(bytes));
+    memset(got, 0, sizeof(got));
+    assert(doe_mtl_buffer_write(output, 0, got, 64) == DOE_MTL_OK);
+    assert(doe_mtl_buffer_write(source, 0, bytes, 64) == DOE_MTL_OK);
+    assert(!doe_mtl_buffer_host_copy_ready(source, 0, hidden, 0, 64));
+    assert(doe_mtl_buffer_host_copy(source, 0, output, 32, 32) == DOE_MTL_OK && !mock.copies);
+    assert(doe_mtl_buffer_read(output, 0, got, 64) == DOE_MTL_OK);
+    assert(got[31] == 0 && !memcmp(got + 32, bytes, 32));
+    assert(!doe_mtl_buffer_host_copy_ready(source, 0, output, 36, 32)); /* Range. */
+    assert(!doe_mtl_buffer_host_copy_ready(source, 2, output, 0, 4));   /* Alignment. */
+    assert(!doe_mtl_buffer_host_copy_ready(source, 0, source, 16, 32)); /* Overlap. */
+    assert(doe_mtl_buffer_host_copy_ready(source, 0, source, 32, 32));
+    for (int side = 0; side < 2; ++side) {
+        doe_mtl_commands *owner = commands_create(context);
+        assert(doe_mtl_commands_fill(owner, side ? output : source, 0, 64, 1, NULL) == DOE_MTL_OK);
+        assert(!doe_mtl_buffer_host_copy_ready(source, 0, output, 0, 64)); /* Recorded. */
+        assert(doe_mtl_commands_submit(owner, NULL) == DOE_MTL_OK);
+        assert(!doe_mtl_buffer_host_copy_ready(source, 0, output, 0, 64)); /* Running. */
+        assert(doe_mtl_buffer_host_copy(source, 0, output, 0, 64) == DOE_MTL_INVALID_STATE);
+        mock_command_result(owner->native, 4, 0);
+        assert(doe_mtl_commands_poll(owner, NULL) == DOE_MTL_OK);
+        assert(doe_mtl_buffer_host_copy_ready(source, 0, output, 0, 64)); /* Retired. */
+        assert(doe_mtl_commands_release(owner) == DOE_MTL_OK);
+    }
+    doe_mtl_buffer_release(source); doe_mtl_buffer_release(output); doe_mtl_buffer_release(hidden);
     doe_mtl_context_release(context); mock_assert_closed(&mock);
 }
 
@@ -223,7 +260,7 @@ static void unknown_commit_never_lends_order(void) {
 }
 
 int main(void) {
-    submitted_reuse(); dependent_publication(false); dependent_publication(true);
+    submitted_reuse(); host_copy_ownership(); dependent_publication(false); dependent_publication(true);
     mixed_predecessors(); failed_before_submit_and_eviction(); unknown_commit_never_lends_order();
     puts("PASS Metal submitted buffer reuse: no admission waits, committed initialization, dependent failure/unknown retention, host exclusion, predecessor retirement and final-use eviction; host call ledger only");
     return 0;

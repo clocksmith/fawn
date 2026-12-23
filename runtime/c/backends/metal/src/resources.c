@@ -377,3 +377,32 @@ doe_mtl_status doe_mtl_shader_validate(doe_mtl_context *context, const char *sou
         return doe_mtl_fail(DOE_MTL_UNSUPPORTED, "shader source validation unavailable", error);
     return context->native.shader_validate(context->native.userdata, context->device, source, length, error);
 }
+
+bool doe_mtl_buffer_host_copy_ready(const doe_mtl_buffer *source, uint64_t source_offset,
+    const doe_mtl_buffer *destination, uint64_t destination_offset, uint64_t size) {
+    if (source == NULL || destination == NULL || source->context != destination->context) return false;
+    if (source->memory != DOE_MTL_SHARED || destination->memory != DOE_MTL_SHARED ||
+        source->native == NULL || destination->native == NULL ||
+        source->evict_requested || destination->evict_requested ||
+        source->owner != NULL || destination->owner != NULL) return false;
+    if (source->poisoned || !source->initialized || destination->poisoned || !destination->initialized) return false;
+    if (!doe_mtl_range(source->size, source_offset, size) ||
+        !doe_mtl_range(destination->size, destination_offset, size) ||
+        (source_offset | destination_offset | size) % 4 != 0) return false;
+    return source != destination || size == 0 ||
+        source_offset >= destination_offset + size || destination_offset >= source_offset + size;
+}
+
+doe_mtl_status doe_mtl_buffer_host_copy(doe_mtl_buffer *source, uint64_t source_offset,
+    doe_mtl_buffer *destination, uint64_t destination_offset, uint64_t size) {
+    const void *from = NULL;
+    void *to = NULL;
+    if (!doe_mtl_buffer_host_copy_ready(source, source_offset, destination, destination_offset, size))
+        return DOE_MTL_INVALID_STATE;
+    if (size == 0) return DOE_MTL_OK;
+    doe_mtl_status status = doe_mtl_buffer_host_range(source, source_offset, (size_t)size, &from);
+    if (status == DOE_MTL_OK)
+        status = doe_mtl_buffer_host_write_range(destination, destination_offset, (size_t)size, &to);
+    if (status == DOE_MTL_OK) memcpy(to, from, (size_t)size);
+    return status;
+}

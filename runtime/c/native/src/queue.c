@@ -678,6 +678,12 @@ void wgpuQueueSubmit(WGPUQueue handle, size_t count, const WGPUCommandBuffer *ha
         if (resource_status != DOE_RESOURCE_OK) failure = native_failure_status(NATIVE_INVALID_ARGUMENT);
         else ++pending->count;
     }
+    if (failure.status == NATIVE_OK && native_metal_host_copies(device, pending->resources, count)) {
+        settle_resources(pending, true);
+        native_unlock(device);
+        native_device_release(device);
+        return;
+    }
     bool adopted_writes = false;
     /* D3D12 materializes zero fills itself and adopts, not flushes, open writes. */
     if (failure.status == NATIVE_OK && device->backend.kind != WGPUBackendType_D3D12)

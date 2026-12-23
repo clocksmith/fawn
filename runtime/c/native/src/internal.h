@@ -438,6 +438,9 @@ void native_release_initialization(native_device *device);
  * release, discards the unsubmitted shared-memory acquire. Taking it hands the
  * recording to the caller, who records after the acquire and submits it. */
 native_failure native_flush_access_batch(native_device *device);
+/* Runs an admitted batch of small copies between idle Metal buffers on the CPU
+ * (metal_host_copies.c). False means nothing ran and the batch must be recorded. */
+bool native_metal_host_copies(native_device *, doe_resource_commands *const *, size_t);
 /* Metal staged queue writes (metal_writes.c); caller holds the device mutex. */
 native_failure native_metal_write_record(native_device *, native_buffer *, uint64_t, const void *, size_t);
 native_failure native_flush_metal_writes(native_device *device);

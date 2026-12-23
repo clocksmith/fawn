@@ -142,6 +142,13 @@ void *doe_mtl_buffer_native(const doe_mtl_buffer *buffer);
  * recovers them. Read outputs are untouched on any failure. */
 doe_mtl_status doe_mtl_buffer_write(doe_mtl_buffer *buffer, uint64_t offset,
     const void *bytes, size_t size);
+/* CPU copy between two idle shared buffers of one context. ready changes
+ * nothing and accepts exactly what doe_mtl_commands_copy accepts, minus any
+ * buffer an uncommitted or unretired command still uses. */
+bool doe_mtl_buffer_host_copy_ready(const doe_mtl_buffer *source, uint64_t source_offset,
+    const doe_mtl_buffer *destination, uint64_t destination_offset, uint64_t size);
+doe_mtl_status doe_mtl_buffer_host_copy(doe_mtl_buffer *source, uint64_t source_offset,
+    doe_mtl_buffer *destination, uint64_t destination_offset, uint64_t size);
 doe_mtl_status doe_mtl_buffer_read(doe_mtl_buffer *buffer, uint64_t offset,
     void *bytes, size_t size);
 /* The shared allocation's host range under exactly the admission of a read.
