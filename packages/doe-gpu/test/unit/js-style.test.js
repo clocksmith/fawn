@@ -42,5 +42,13 @@ for (const path of files) {
     failures.push(`${path}: no CommonJS require() in package sources`);
   }
 }
+// An entry that lost its exports still imports without an error.
+const { exports: entries } = JSON.parse(readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8'));
+for (const [entry, target] of Object.entries(entries)) {
+  const path = target.default ?? target;
+  if (String(path).endsWith('.js') && !/^export\b/m.test(readFileSync(join(PACKAGE_ROOT, path), 'utf8'))) {
+    failures.push(`${path}: the package entry "${entry}" exports nothing`);
+  }
+}
 assert.deepEqual(failures, [], `JavaScript style violations:\n${failures.join('\n')}`);
 console.log(`ok: ${files.length} package JavaScript files follow the mechanical style rules`);

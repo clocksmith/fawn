@@ -8,7 +8,7 @@
 // Needs a C++ compiler and a GPU, or DOE_JS_ADAPTER_TYPE=software.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +17,8 @@ import { npmInvocation } from './lib/npm-invocation.js';
 const PACKAGES = ['../', '../../../runtime/js/'].map(path => fileURLToPath(new URL(path, import.meta.url)));
 const ENGINE = 'node_modules/@clocksmith/doe-gpu-js-core';
 const HOST_ARGUMENTS = Object.freeze({ node: [], bun: [], deno: ['run', '--allow-all'] });
+// Computes through the `doe-gpu/js` entry, which needs no choice of runtime.
+const DIRECT_APP = fileURLToPath(new URL('../../../runtime/js/tests/installed-compute.mjs', import.meta.url));
 const COMMAND_TIMEOUT_MS = 180_000;
 // Nothing of the checkout may help: no library path, and no C library to fall back to.
 const REMOVED_VARIABLES = /^DOE_(?:JS_\w+_ABI|LIB|WEBGPU_RUNTIME)$/;
@@ -80,9 +82,11 @@ try {
   for (const directory of PACKAGES) runChecked(node, [...npm, 'pack', '--ignore-scripts', '--pack-destination', tarballs, '-q'], directory);
   writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'javascript-install-check', version: '1.0.0', type: 'module', private: true }));
   writeFileSync(join(app, 'app.js'), APP);
+  copyFileSync(DIRECT_APP, join(app, 'direct.mjs'));
   const install = names => runChecked(node, [...npm, 'install', '--offline', '--omit=optional', '--no-audit', '--no-fund', '-q',
     ...names.map(name => join(tarballs, name))], app);
-  const startApp = host => run(host === 'node' ? node : host, [...HOST_ARGUMENTS[host], 'app.js'], app, { DOE_WEBGPU_RUNTIME: 'js' });
+  const start = (host, file, extra) => run(host === 'node' ? node : host, [...HOST_ARGUMENTS[host], file], app, extra);
+  const startApp = host => start(host, 'app.js', { DOE_WEBGPU_RUNTIME: 'js' });
   const [wrapper, engine] = ['doe-gpu-0', 'clocksmith-'].map(prefix => readdirSync(tarballs).find(name => name.startsWith(prefix)));
 
   install([wrapper]);
@@ -102,6 +106,10 @@ try {
     assert.equal(report.engine, '@clocksmith/doe-gpu-js-core', 'the engine is the installed package');
     assert.ok(report.library.startsWith(join(app, ENGINE)), `the binding is the installed one: ${report.library}`);
     console.log(`ok: an installed app computes on JavaScript under ${host}, on ${report.adapter}`);
+
+    const direct = start(host, 'direct.mjs');
+    assert.equal(direct.status, 0, `${host}\n${direct.stdout}${direct.stderr}`);
+    console.log(`ok: the doe-gpu/js entry computes under ${host}`);
   }
 } finally {
   rmSync(scratch, { recursive: true, force: true });

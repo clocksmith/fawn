@@ -81,6 +81,6 @@ jobs:
           node "$stage/runner/node_modules/electron/install.js"
           cp runtime/js/tests/{installed-compute.mjs,electron-main.cjs} "$stage/consumer/"
           node "$stage/consumer/node_modules/@clocksmith/doe-gpu-js-core/build-host-library.js"
-          export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json)"
+          export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json)" DOE_JS_ADAPTER_TYPE=software
           node "$stage/consumer/installed-compute.mjs"
           xvfb-run -a "$stage/runner/node_modules/electron/dist/electron" "$stage/consumer/electron-main.cjs"
