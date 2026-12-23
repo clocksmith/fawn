@@ -69,14 +69,20 @@ const frame = (value) => {
   return Buffer.concat([size, body]);
 };
 
-if (import.meta.main) {
-  console.log = console.error; // Only framed answers may reach stdout.
+// The full Deco tool set, under the name other sessions will see.
+export async function openLink(name) {
   mkdirSync(LOGS, { recursive: true, mode: 0o700 });
-  process.env.DECO_BUS_NAME ||= 'web-gemini-unknown-1'; // How other sessions see it.
+  process.env.DECO_BUS_NAME = name;
   const { MeshMcpServer } = await import(pathToFileURL(join(DECO, 'ouroboros/deco/mesh/tools/mcp.mjs')).href);
   const mesh = new MeshMcpServer({ mode: 'owner' });
-  mesh.bus.start({ name: 'gemini-web' });
+  mesh.bus.start({ name });
   const link = createLink({ mesh, log: (entry) => appendFileSync(join(LOGS, 'calls.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`, { mode: 0o600 }) });
+  return Object.assign(link, { stop: () => mesh.stop() });
+}
+
+if (import.meta.main) {
+  console.log = console.error; // Only framed answers may reach stdout.
+  const link = await openLink('web-gemini-unknown-1');
   let held = Buffer.alloc(0);
   process.stdin.on('data', (part) => {
     held = Buffer.concat([held, part]);
@@ -87,5 +93,5 @@ if (import.meta.main) {
       link(message).then((value) => ({ value: value ?? null }), (error) => ({ error: error.message })).then((answer) => process.stdout.write(frame({ id: message.id, ...answer })));
     }
   });
-  process.stdin.on('end', () => { mesh.stop(); process.exit(0); });
+  process.stdin.on('end', () => { link.stop(); process.exit(0); });
 }

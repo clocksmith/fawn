@@ -15,6 +15,19 @@ Press Reload on Fawn in `chrome://extensions` afterwards. Run the second line af
 every build, since a build removes it. **A build for other people must not have it**:
 it adds a permission, and it is only of use on a Mac with Deco.
 
+## An agent for a room
+
+`agent.mjs` answers something said out loud, using the same tools, through Claude
+Code on this Mac. It is for Lucia, which does not use it yet. **Nothing asks before
+a change:** the owner chose full access, so anyone the microphone hears has it. The
+words, and whatever the tools return, go to Claude.
+
+```bash
+node extension-plugins/deco/agent.mjs "who is working on this Mac right now?"
+```
+
+`LUCIA_AGENT` picks the model (default `sonnet`). How to call it is at the top of the file.
+
 ## What happens
 
 1. The switch opens Gemini if needed and sends one message that lists the tools and
