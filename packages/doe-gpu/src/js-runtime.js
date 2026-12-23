@@ -101,6 +101,16 @@ function submitRecorded(device, commandBuffer) {
   return engine.submitRecorded(device.queue, [commandBuffer]);
 }
 
+/** Whether the device's driver compiles commands once and runs them many times. */
+function canRecordCommands(device) {
+  return engine.canRecordCommands(device.queue);
+}
+
+/** Compile a command buffer for repeated runs, which spends it. Null when it was refused; the device has the error. */
+function recordCommands(device, commandBuffer) {
+  return engine.recordCommands(device.queue, [commandBuffer]);
+}
+
 /** Whether `device` came from the JavaScript engine in this process. */
 function ownsDevice(device) {
   return engine !== null && engine.isDevice(device);
@@ -110,4 +120,6 @@ function preflightShaderSource(code) {
   return loadEngine().preflightShaderSource(code);
 }
 
-export { create, isInvalid, isLost, ownsDevice, preflightShaderSource, providerInfo, setupGlobals, submitRecorded };
+export {
+  canRecordCommands, create, isInvalid, isLost, ownsDevice, preflightShaderSource, providerInfo, recordCommands, setupGlobals, submitRecorded,
+};

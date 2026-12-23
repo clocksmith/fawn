@@ -105,6 +105,7 @@
     "sync:program-bundle-schema": "node scripts/sync-program-bundle-schema.js",
     "test:smoke": "node test/smoke/test-smoke-load.js",
     "test:integration": "node test/integration/run-integration.js --runtime node",
+    "test:javascript-install": "node test/javascript-clean-install.js",
     "test:runtimes": "node test/run-runtime-scoreboard.js",
     "test:runtimes:bun": "bun test/run-runtime-scoreboard.js",
     "bench:runtimes": "node bench/runtime-speed/run.js",

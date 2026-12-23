@@ -114,11 +114,11 @@ try {
   });
   const tail = buffer(272, 64);
   const undersized = bind(explicitUniform, { buffer: tail, offset: 256 }, { buffer: dst, size: 8 });
-  await expectError(() => recordDispatch(explicitUniform, undersized).finish(), /size|smaller/);
+  await expectError(() => recordDispatch(explicitUniform, undersized).finish(), /size|smaller/i);
   for (const bad of [{ offset: 4 }, { offset: 256, size: 772 }, { offset: 1024 }, { offset: 256, size: 6 }]) {
-    await expectError(() => bind(compute, { buffer: src, ...bad }, { buffer: dst }), /range|size|aligned/);
+    await expectError(() => bind(compute, { buffer: src, ...bad }, { buffer: dst }), /range|size|multiple/);
   }
-  await expectError(() => bind(uniforms, { buffer: src, offset: 256, size: 16 }, { buffer: dst }), /size|smaller/);
+  await expectError(() => bind(uniforms, { buffer: src, offset: 256, size: 16 }, { buffer: dst }), /size|smaller/i);
   const destroyed = buffer(128, 128);
   destroyed.destroy();
   const invalidAtSubmit = recordDispatch(compute, bind(compute, destroyed, { buffer: dst, size: 16 })).finish();

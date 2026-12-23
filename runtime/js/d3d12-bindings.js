@@ -14,8 +14,7 @@ const HIDDEN_REGISTER = Object.freeze({ WORKGROUPS: 0, FIRST: 1, IMMEDIATES: 3 }
 const ALLOW_INPUT_LAYOUT = 1;
 const CONSTANT_ALIGNMENT = 256;
 const LARGEST_VIEW = TWO_32 - 4;
-// The HLSL generator still declares storage buffers as structured buffers of one word. A raw view has stride 0.
-const STORAGE_STRIDE = 4;
+const RAW = 0; // the stride of a view that is no structured buffer
 const NO_TABLE = -1;
 
 function rangeOf({ kind, type, access }) {
@@ -74,7 +73,7 @@ function describe(words, item, { buffer, offset, size, view, sampler }, heap, sl
       words.push(DESCRIBE.CONSTANTS, heap, slot, buffer.handle, start % TWO_32, start / TWO_32, Math.ceil(bytes / CONSTANT_ALIGNMENT) * CONSTANT_ALIGNMENT);
     } else {
       words.push(item.range === RANGE.WRITE ? DESCRIBE.WRITE_BUFFER : DESCRIBE.READ_BUFFER, heap, slot, buffer.handle, start % TWO_32,
-        start / TWO_32, bytes, STORAGE_STRIDE);
+        start / TWO_32, bytes, RAW);
     }
   } else if (item.isSampler) words.push(DESCRIBE.SAMPLER, heap, slot, ...sampler.words);
   else if (item.range === RANGE.WRITE) words.push(DESCRIBE.WRITE_TEXTURE, heap, slot, ...view.writeWords);

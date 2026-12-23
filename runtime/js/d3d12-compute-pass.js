@@ -1,6 +1,5 @@
 // Compute pipelines and compute pass encoding.
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
-import { readsBuiltin } from './d3d12-shaders.js';
 import { STATE } from './d3d12-states.js';
 import { RootTables } from './d3d12-tables.js';
 import { BoundState } from './native-bound-state.js';
@@ -8,9 +7,8 @@ import { BoundState } from './native-bound-state.js';
 const DISPATCH_WORDS = 3;
 
 function createComputePipeline({ native, device, shaders }, { layout, compute }) {
-  const handle = native.compute_pipeline(device, layout.root, shaders.get(compute).handle);
+  const code = shaders.get(compute), handle = native.compute_pipeline(device, layout.root, code.handle), { readsCount } = code;
   if (!handle) throw new DriverError(DRIVER_ERROR.INTERNAL, native.error());
-  const readsCount = readsBuiltin(compute.reflection, 'num_workgroups');
   return { handle, layout, readsCount, command: shaders.command('dispatch', ...(readsCount ? [layout, layout.constants.workgroups, DISPATCH_WORDS] : [])) };
 }
 

@@ -39,6 +39,11 @@ jobs:
           bun render-parity.js software
           bun vulkan-order.js software
           bun policy-parity.js software
+      - name: Install the packed packages in an empty project and run on JavaScript
+        working-directory: packages/doe-gpu
+        run: |
+          node test/javascript-clean-install.js --host node
+          node test/javascript-clean-install.js --host bun
   warp:
     runs-on: windows-2022
     timeout-minutes: 10

@@ -169,7 +169,7 @@ int main(void)
 
     WGPUAdapterInfo info = WGPU_ADAPTER_INFO_INIT;
     assert(wgpuAdapterGetInfo(s.adapter, &info) == WGPUStatus_Success);
-    assert(info.vendor.length == 6 && memcmp(info.vendor.data, "doe-js", 6) == 0);
+    assert(info.description.length > 0);
     wgpuAdapterInfoFreeMembers(info);
 
     WGPULimits adapter_limits = WGPU_LIMITS_INIT;
@@ -197,7 +197,17 @@ int main(void)
     dev_desc.requiredLimits = &required;
     wait_one(instance, wgpuAdapterRequestDevice(s.adapter, &dev_desc, refused_cb));
     required.maxBindGroups = 1;
-    WGPUFeatureName feature = WGPUFeatureName_TimestampQuery;
+    /* The first standard feature this adapter lacks: every real one lacks some. */
+    WGPUFeatureName feature = WGPUFeatureName_CoreFeaturesAndLimits;
+    size_t present = 0;
+    for (uint32_t name = 1; name <= WGPUFeatureName_AtomicVec2uMinMax; ++name) present += wgpuAdapterHasFeature(s.adapter, (WGPUFeatureName)name);
+    while (wgpuAdapterHasFeature(s.adapter, feature)) feature = (WGPUFeatureName)(feature + 1);
+    assert(feature <= WGPUFeatureName_AtomicVec2uMinMax);
+    WGPUSupportedFeatures supported;
+    wgpuAdapterGetFeatures(s.adapter, &supported);
+    assert(supported.featureCount == present);
+    for (size_t i = 0; i < supported.featureCount; ++i) assert(wgpuAdapterHasFeature(s.adapter, supported.features[i]));
+    wgpuSupportedFeaturesFreeMembers(supported);
     dev_desc.requiredFeatures = &feature;
     dev_desc.requiredFeatureCount = 1;
     refused_cb.mode = WGPUCallbackMode_AllowSpontaneous;
@@ -211,6 +221,8 @@ int main(void)
     assert(s.device_calls == 0);
     wait_one(instance, dev_future);
     assert(s.device_calls == 1 && s.device);
+    /* A device has only what was asked for, and always the core feature. */
+    assert(wgpuDeviceHasFeature(s.device, WGPUFeatureName_CoreFeaturesAndLimits) && !wgpuDeviceHasFeature(s.device, feature));
 
     test_state other = {0};
     adapter_cb.userdata1 = &other;

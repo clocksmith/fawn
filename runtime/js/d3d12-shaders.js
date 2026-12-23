@@ -5,15 +5,14 @@ import { generateHLSL } from './wgsl.js';
 const SHADER_CACHE_LIMIT = 128;
 // Generated code may put a comparison in two pairs of parentheses, which is a warning and so an error here.
 const OPTIONS = Object.freeze(['-HV', '2021', '-Ges', '-WX', '-Wno-parentheses-equality', '-Gis', '-O3']);
-const FIRST_CONSTANTS = /register\(b1, space7\)/;
+// The generator declares a hidden constant only when the shader reads it.
+const HIDDEN = Object.freeze({ readsCount: 'register(b0, space7)', readsFirst: 'register(b1, space7)' });
 const ARGUMENT = Object.freeze({ draw: 0, 'draw-indexed': 1, dispatch: 2, constants: 5 });
 const ARGUMENT_BYTES = Object.freeze({ draw: 16, 'draw-indexed': 20, dispatch: 12 });
 const encoder = new TextEncoder();
 
 /** Text arguments as DXC takes them, each ending in a zero byte. */
 const zeroTerminated = (words) => encoder.encode(words.map((word) => `${word}\0`).join(''));
-
-const readsBuiltin = ({ inputs }, ...names) => inputs.some(({ builtin }) => names.includes(builtin));
 
 class D3D12Shaders {
   constructor(native, device) {
@@ -25,17 +24,22 @@ class D3D12Shaders {
   }
 
   get(stage, options) {
-    const { hlsl, entryPoint, targetProfile } = generateHLSL(stage.module, stage, options);
-    return { handle: this.source(hlsl, entryPoint, targetProfile), hasFirst: FIRST_CONSTANTS.test(hlsl) };
+    return this.translated(generateHLSL(stage.module, stage, options));
+  }
+
+  translated({ hlsl, entryPoint, targetProfile, needs16BitTypes = false }) {
+    return { handle: this.source(hlsl, entryPoint, targetProfile, needs16BitTypes), readsCount: hlsl.includes(HIDDEN.readsCount),
+      readsFirst: hlsl.includes(HIDDEN.readsFirst) };
   }
 
   /** The DXIL of one HLSL text. */
-  source(hlsl, entryPoint, profile) {
+  source(hlsl, entryPoint, profile, needs16BitTypes) {
     const key = `${profile} ${entryPoint}\n${hlsl}`, known = this.code.get(key);
     if (known) return known;
     const text = encoder.encode(hlsl);
     // Signature packing exists only in graphics stages.
-    const options = zeroTerminated(['-E', entryPoint, '-T', profile, ...OPTIONS, ...(profile.startsWith('cs') ? [] : ['-pack-prefix-stable'])]);
+    const options = zeroTerminated(['-E', entryPoint, '-T', profile, ...OPTIONS,
+      ...(needs16BitTypes ? ['-enable-16bit-types'] : []), ...(profile.startsWith('cs') ? [] : ['-pack-prefix-stable'])]);
     const handle = this.native.compile(text, text.length, options, options.length);
     if (!handle) throw this.failure();
     if (this.code.size >= SHADER_CACHE_LIMIT) { // pipelines hold no reference to their code
@@ -70,4 +74,4 @@ class D3D12Shaders {
   }
 }
 
-export { D3D12Shaders, readsBuiltin };
+export { D3D12Shaders };

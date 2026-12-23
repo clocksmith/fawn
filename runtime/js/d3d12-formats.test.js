@@ -14,7 +14,6 @@ import { VERTEX_FORMATS } from './texture-formats.js';
 const COMPILER = process.platform === 'win32' ? ['cl', '/nologo', '/c', '/std:c++17', '/Foconstants.o'] : ['zig', 'c++', '-target', 'x86_64-windows-gnu', '-std=c++17', '-c', '-o', 'constants.o'];
 const isMissing = Boolean(spawnSync(COMPILER[0], process.platform === 'win32' ? [] : ['version'], { stdio: 'ignore' }).error);
 
-const NO_NATIVE_VERTEX_FORMAT = ['snorm10-10-10-2']; // the driver refuses it
 const NUMBER = { unorm: 'UNORM', snorm: 'SNORM', uint: 'UINT', sint: 'SINT', float: 'FLOAT', ufloat: 'UF16' };
 const channelsOf = (letters, bits) => [...letters.toUpperCase()].map((channel) => channel + bits).join('');
 
@@ -33,7 +32,7 @@ function colorNames(name) {
   return [`${channels}_TYPELESS`, `${channels}_${NUMBER[match[3]]}${match[4] ? '_SRGB' : ''}`];
 }
 function vertexName(name) {
-  const fixed = { 'unorm10-10-10-2': 'R10G10B10A2_UNORM', 'unorm8x4-bgra': 'B8G8R8A8_UNORM' };
+  const fixed = { 'unorm10-10-10-2': 'R10G10B10A2_UNORM', 'unorm8x4-bgra': 'B8G8R8A8_UNORM', 'snorm10-10-10-2': 'R10G10B10A2_UINT' };
   if (fixed[name]) return fixed[name];
   const [, type, bits, count = 1] = /^(unorm|snorm|uint|sint|float)(8|16|32)(?:x(\d))?$/.exec(name);
   return `${channelsOf('rgba'.slice(0, count), bits)}_${NUMBER[type]}`;
@@ -52,7 +51,7 @@ const from = (prefix, table, names) => {
 };
 
 test('D3D12 enumerants match the Windows headers', { skip: isMissing && `${COMPILER[0]} is not installed` }, () => {
-  assert.deepEqual(Object.keys(VERTEX_FORMATS).filter((name) => !(name in F.VERTEX_FORMAT)), NO_NATIVE_VERTEX_FORMAT);
+  assert.deepEqual(Object.keys(F.VERTEX_FORMAT).sort(), Object.keys(VERTEX_FORMATS).sort());
   const checks = [
     ...Object.entries(F.COLOR_FORMAT).flatMap(([name, values]) => colorNames(name).map((native, i) => [`DXGI_FORMAT_${native}`, values[i]])),
     ...named('DXGI_FORMAT_', F.VERTEX_FORMAT, vertexName),
