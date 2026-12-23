@@ -1,0 +1,191 @@
+// Submission order, completion and delayed release for the one Vulkan queue of a device.
+//
+// All work is numbered. `submitted` is the last number handed to Vulkan, and work being recorded has the next one.
+// The device's timeline semaphore counts the same numbers. An object whose last use is at or below `completed` is idle.
+import { DRIVER_ERROR, DriverError } from './driver-contract.js';
+import { KIND, RESULT } from './vulkan-constants.js';
+import { VulkanMemory } from './vulkan-memory.js';
+import { VulkanObjects } from './vulkan-objects.js';
+import { VulkanStaging } from './vulkan-staging.js';
+import { VulkanStream } from './vulkan-stream.js';
+import { VulkanTracker } from './vulkan-tracker.js';
+
+const STAGED_LIMIT_BYTES = 32 << 20; // submit early rather than hold more staging memory than this
+const COMPACT_AFTER = 1024;
+// Most readbacks finish within this time, and handing the wait to the other thread costs about as much.
+const SHORT_WAIT_NS = 50_000;
+
+class VulkanQueue {
+  constructor(native, adapter, onLost) {
+    this.native = native;
+    this.onLost = onLost;
+    this.objects = new VulkanObjects(native);
+    this.memory = new VulkanMemory(this.objects, adapter);
+    this.stream = new VulkanStream();
+    this.tracker = new VulkanTracker(this.stream);
+    this.submitted = 0;
+    this.completed = 0;
+    this.lost = null;
+    this.waiters = [];
+    this.retired = []; // oldest first, from `retiredStart`
+    this.retiredStart = 0;
+    this.commandBuffers = []; // { slot, serial }, oldest first
+    this.counters = { submissions: 0, directWrites: 0, stagedWrites: 0, stagingChunks: 0 };
+    this.staging = new VulkanStaging(this);
+    this.commandPool = this.objects.create(KIND.COMMAND_POOL, Uint32Array.of(adapter.queueFamily));
+    native.on_wake(() => this.settle());
+  }
+
+  /** The number of the work being recorded now. */
+  get serial() { return this.submitted + 1; }
+
+  isIdle(serial) {
+    if (serial <= this.completed) return true;
+    if (serial > this.submitted) return false;
+    this.poll();
+    return serial <= this.completed;
+  }
+
+  poll() {
+    const completed = this.native.completed();
+    if (completed < 0) this.lose();
+    else this.completed = completed;
+  }
+
+  // === Delayed release ===
+
+  /** Destroy an object, and free its memory, once everything recorded so far has completed. */
+  retire(slot, slice = null) { this.retireLater(slot, slice, null); }
+
+  /** Hand a descriptor set back to its layout at that time. */
+  retireSet(slot, layout) { this.retireLater(slot, null, layout); }
+
+  retireLater(slot, slice, layout) {
+    const serial = this.stream.length ? this.serial : this.submitted;
+    if (serial <= this.completed) this.release(slot, slice, layout);
+    else this.retired.push({ serial, slot, slice, layout });
+  }
+
+  release(slot, slice, layout) {
+    if (layout) {
+      layout.recycle(slot);
+      return;
+    }
+    this.objects.destroy(slot);
+    if (slice) this.memory.release(slice);
+  }
+
+  collect() {
+    const { retired, completed } = this;
+    let i = this.retiredStart;
+    for (; i < retired.length && retired[i].serial <= completed; i++) {
+      const { slot, slice, layout } = retired[i];
+      retired[i] = null;
+      this.release(slot, slice, layout);
+    }
+    this.retiredStart = i;
+    if (i === retired.length) {
+      retired.length = 0;
+      this.retiredStart = 0;
+    } else if (i > COMPACT_AFTER && i * 2 > retired.length) {
+      retired.splice(0, i);
+      this.retiredStart = 0;
+    }
+    this.staging.collect();
+    this.objects.sweep();
+  }
+
+  // === Submission ===
+
+  /** Queue writes call this after recording, so that a long run of them cannot pile up. */
+  limitStaging() {
+    if (this.staging.recordedBytes > STAGED_LIMIT_BYTES) this.flush();
+  }
+
+  /** Hand everything recorded so far to Vulkan. */
+  flush() {
+    const { stream } = this;
+    if (!stream.length) return;
+    this.tracker.finish();
+    const commandBuffer = this.nextCommandBuffer();
+    const result = this.native.submit(commandBuffer.slot, this.serial, stream.words, stream.length);
+    stream.length = 0;
+    this.staging.recordedBytes = 0;
+    if (result !== RESULT.SUCCESS) {
+      this.commandBuffers.unshift(commandBuffer);
+      this.tracker.recover();
+      if (result === RESULT.DEVICE_LOST) this.lose();
+      throw this.objects.failure(result);
+    }
+    this.submitted++;
+    commandBuffer.serial = this.submitted;
+    this.commandBuffers.push(commandBuffer);
+    this.counters.submissions++;
+    this.collect();
+  }
+
+  nextCommandBuffer() {
+    if (this.commandBuffers.length && this.isIdle(this.commandBuffers[0].serial)) return this.commandBuffers.shift();
+    return { slot: this.objects.create(KIND.COMMAND_BUFFER, Uint32Array.of(this.commandPool)), serial: 0 };
+  }
+
+  // === Completion ===
+
+  /** Resolves when work `serial` has completed. Rejects when the device is lost or the work cannot be submitted. */
+  wait(serial) {
+    try {
+      if (serial > this.submitted) this.flush();
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    // A failed submission leaves its number on the objects it touched, but no such work exists.
+    serial = Math.min(serial, this.submitted);
+    if (serial > this.completed && !this.lost && !this.waiters.length) this.native.wait(serial, SHORT_WAIT_NS);
+    this.settle();
+    if (this.lost) return Promise.reject(this.lost);
+    if (serial <= this.completed) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      this.waiters.push({ serial, resolve, reject });
+      // Equal numbers keep their order, because sort is stable.
+      this.waiters.sort((a, b) => a.serial - b.serial);
+      if (this.waiters.length === 1) this.native.hold(1);
+      this.native.arm(this.waiters[0].serial);
+    });
+  }
+
+  /** Take in what the GPU has finished: waiting promises and retired objects. */
+  settle() {
+    if (!this.lost && this.completed < this.submitted) this.poll();
+    const { waiters } = this;
+    let count = 0;
+    while (count < waiters.length && (this.lost || waiters[count].serial <= this.completed)) {
+      const { resolve, reject } = waiters[count++];
+      if (this.lost) reject(this.lost);
+      else resolve();
+    }
+    if (count) {
+      waiters.splice(0, count);
+      if (waiters.length) this.native.arm(waiters[0].serial);
+      else this.native.hold(0);
+    }
+    this.collect();
+  }
+
+  lose() {
+    if (this.lost) return;
+    this.lost = new DriverError(DRIVER_ERROR.DEVICE_LOST, 'Vulkan: the device was lost');
+    this.onLost(this.lost.message);
+  }
+
+  async close() {
+    try {
+      if (!this.lost) await this.wait(this.stream.length ? this.serial : this.submitted);
+    } catch (error) {
+      if (error !== this.lost) throw error;
+    } finally {
+      this.native.close();
+    }
+  }
+}
+
+export { VulkanQueue };
