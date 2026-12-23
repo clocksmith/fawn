@@ -1,4 +1,4 @@
-c: Apple M3; libwebgpu_doe_c.dylib, sha256 eba7b57ad245, source commit 969ce34e978e98c0a1c2fd9b67a396c9efca4e8e
+c: Apple M3; libwebgpu_doe_c.dylib, sha256 eba7b57ad245, source commit bc4e9ef047477c2c8b2549b2c7343c981fd9d87c
 js: Apple M3; doe-js-metal-node-4e0cfdd37a4acf40.node, sha256 59b84583f6ea, source commit a24e2903f5
 node, 5 processes of each, 5 rounds in each; load 7.6 before, 6.8 after
 Microseconds per operation: median of the processes (fastest-slowest). "calls" is time inside WebGPU calls; "total" is until the result was ready.
