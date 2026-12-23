@@ -115,12 +115,30 @@ class VulkanQueue {
     if (result !== RESULT.SUCCESS) {
       this.commandBuffers.unshift(commandBuffer);
       this.tracker.recover();
-      if (result === RESULT.DEVICE_LOST) this.lose();
-      throw this.objects.failure(result);
+      this.fail(result);
     }
+    this.commandBuffers.push(commandBuffer);
+    this.hasSubmitted(commandBuffer);
+  }
+
+  /** Run a compiled command buffer after everything recorded so far. It begins and ends with a full barrier. */
+  submitRecording(commandBuffer) {
+    if (this.lost) throw this.lost;
+    this.flush();
+    const result = this.native.submit_recorded(commandBuffer.slot, this.serial);
+    if (result !== RESULT.SUCCESS) this.fail(result);
+    this.tracker.begin();
+    this.hasSubmitted(commandBuffer);
+  }
+
+  fail(result) {
+    if (result === RESULT.DEVICE_LOST) this.lose();
+    throw this.objects.failure(result);
+  }
+
+  hasSubmitted(commandBuffer) {
     this.submitted++;
     commandBuffer.serial = this.submitted;
-    this.commandBuffers.push(commandBuffer);
     this.counters.submissions++;
     this.collect();
   }

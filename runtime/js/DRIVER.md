@@ -213,6 +213,9 @@ A query that was never written resolves to zero. Occlusion results are zero or a
 | `onSubmittedWorkDone()` | Promise. Resolves when all queue work issued before the call has completed. Rejects only when the device is lost. |
 | `close()` | Promise. Waits for the GPU, then frees everything. The last call. |
 | `releaseRenderBundle(bundle)` | Optional. See `EXECUTE_BUNDLE`. |
+| `recordCommands(commandBuffers)` | Optional, with the next two. Compile the commands once for many runs, and return an opaque recording. Throw `UNSUPPORTED` for commands it cannot compile that way; never fall back to encoding them again. |
+| `submitRecording(recording)` | Run it in queue order, like `submit`. An earlier run may still be pending. The frontend has checked the resources again. |
+| `releaseRecording(recording)` | See Ownership. Runs already submitted still complete. |
 | `diagnostics()` | Optional. Counters for tests. |
 
 Completion promises (`mapBuffer`, `onSubmittedWorkDone`) resolve in the order their work completes. Those that wait

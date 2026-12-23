@@ -74,6 +74,9 @@ void doe_js_vk_zero(DoeVulkan *vk, uint32_t memory, double offset, double length
 /* Queue. submit begins `command_buffer`, replays the records of vulkan-stream-abi.c, ends it, and submits it so that
  * the timeline reaches `value` when it completes. Nothing is submitted when a call before that fails. */
 int32_t doe_js_vk_submit(DoeVulkan *vk, uint32_t command_buffer, double value, const uint32_t *words, uint32_t count);
+/* The two halves of submit, for a command buffer that runs many times, also while an earlier run is pending. */
+int32_t doe_js_vk_record(DoeVulkan *vk, uint32_t command_buffer, const uint32_t *words, uint32_t count);
+int32_t doe_js_vk_submit_recorded(DoeVulkan *vk, uint32_t command_buffer, double value);
 double doe_js_vk_completed(DoeVulkan *vk); /* negative when the device is lost */
 int32_t doe_js_vk_wait(DoeVulkan *vk, double value, double timeout_ns); /* 2 (VK_TIMEOUT) when the value is not reached */
 

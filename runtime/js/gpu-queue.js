@@ -205,4 +205,73 @@ function submitRecorded(queue, commandBuffers) {
   return submit(core, toSequence(commandBuffers, 'commandBuffers', toCommandBuffer));
 }
 
-export { GPUQueue, createQueue, isValidCommandBuffer, submitRecorded };
+/** Whether this device's driver can compile commands once and run them many times. */
+const canRecordCommands = queue => typeof requireState(queue, KIND.QUEUE, 'queue').device.driver.recordCommands === 'function';
+
+/** Commands the driver has compiled. All submit checks apply at each run. */
+class CommandRecording {
+  #core;
+  #state; // what the commands use: `{ resources, pages }` of each command buffer
+  #native;
+
+  constructor(core, state, native) {
+    this.#core = core;
+    this.#state = state;
+    this.#native = native;
+    core.releaseWhenUnused(state, 'releaseRecording', native);
+  }
+
+  /** Run the commands again. True when the driver took the work, otherwise the reason went to the error scopes. */
+  submit() {
+    const core = this.#core;
+    if (core.isLost) return false;
+    if (this.#state === null) throw operationError('The recording was released');
+    for (const { resources } of this.#state.parts) {
+      const problem = resourceProblem(core, resources);
+      if (problem === null) continue;
+      core.report('validation', `submit: ${problem}`);
+      return false;
+    }
+    try {
+      core.driver.submitRecording(this.#native);
+      return true;
+    } catch (error) {
+      core.capture(error);
+      return false;
+    }
+  }
+
+  release() {
+    if (this.#state === null) return;
+    this.#core.releaseNow(this.#state, 'releaseRecording', this.#native);
+    for (const { pages } of this.#state.parts) pages?.release();
+    this.#state = null;
+  }
+}
+
+/** Compile command buffers for repeated runs, which spends them. Null when they are refused; see the error scopes. */
+function recordCommands(queue, commandBuffers) {
+  const { device: core } = requireState(queue, KIND.QUEUE, 'queue');
+  if (!canRecordCommands(queue)) throw new DOMException(`The ${core.driver.name} driver cannot record commands`, 'NotSupportedError');
+  const buffers = toSequence(commandBuffers, 'commandBuffers', toCommandBuffer);
+  if (core.isLost) return null;
+  const problem = submitProblem(core, buffers);
+  if (problem !== null) {
+    core.report('validation', `recordCommands: ${problem}`);
+    return null;
+  }
+  try {
+    const native = core.driver.recordCommands(buffers);
+    const parts = buffers.map(({ resources, pages }) => ({ resources, pages }));
+    for (const buffer of buffers) {
+      buffer.pages = null; // they belong to the recording now
+      consume(buffer);
+    }
+    return new CommandRecording(core, { parts }, native);
+  } catch (error) {
+    core.capture(error);
+    return null;
+  }
+}
+
+export { GPUQueue, canRecordCommands, createQueue, isValidCommandBuffer, recordCommands, submitRecorded };
