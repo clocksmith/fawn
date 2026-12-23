@@ -6,6 +6,7 @@ import { InterfaceChecker, IO_ATTRIBUTES, isPowerOfTwo } from './wgsl-check-inte
 import { DEFAULT_ACCESS, ENABLES, LANGUAGE_FEATURE_SET, RESOLVED, UNRESOLVED } from './wgsl-check-types.js';
 import { UNSUPPORTED } from './wgsl-error.js';
 import { OVERRIDE } from './wgsl-fold.js';
+import { checkUniformity } from './wgsl-uniformity.js';
 import { ACCESS_MODES, ADDRESS_SPACES } from './wgsl-names.js';
 import { parseWGSL } from './wgsl-syntax.js';
 import { MAX_NESTING, isScalar, structureOf } from './wgsl-type-system.js';
@@ -35,6 +36,7 @@ class ModuleChecker extends InterfaceChecker {
     for (const declaration of functions) this.functionBody(declaration);
     const ordered = this.callOrder(functions);
     for (const declaration of ordered) checkAliases(this, declaration);
+    checkUniformity(this, ordered, this.uniformScopes);
     const entryPoints = functions.filter(declaration => declaration.stage);
     for (const declaration of entryPoints) this.checkEntryPoint(declaration);
     return { source: this.source, messages: this.messages, entryPoints, functions: ordered,

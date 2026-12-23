@@ -158,6 +158,12 @@ D3D12 matches vertex outputs to fragment inputs by register, so both stages decl
 - With the option, an output location above 31 throws `WGSLError`. Without it, every output is declared.
 - Compile both stages with DXC `-pack-prefix-stable`, so that a builtin after the user fields does not move them.
 
+## Uniformity
+
+`wgsl-uniformity.js` refuses barriers, derivatives and subgroup operations that invocations may not reach together, as
+the WGSL section "Uniformity" describes. Subgroup operations are checked for one subgroup and the others for the whole
+workgroup or draw, which is the language feature `subgroup_uniformity`. A module without such calls skips the analysis.
+
 ## Loops
 
 Metal and Direct3D compilers may assume that every loop ends. For `while (i >= 4) {}` before `a[min(i, 3)]`, Metal drops
@@ -171,7 +177,4 @@ its data can end paid 29% in a binary search and 86% with a body of three operat
 
 ## Known gaps
 
-- Uniformity analysis is missing. A barrier, a derivative or an implicit-level texture sample in non-uniform control
-  flow is accepted, although WGSL refuses it. The test "workgroup, private, pointer and barrier restrictions are checked
-  before emission" in `wgsl-workgroup-memory.test.js` fails for this reason.
 - `frag_depth` is not clamped to the viewport's depth range.

@@ -53,8 +53,10 @@ const PLAIN_TEXTURES = new Map([
 
 const DIAGNOSTIC_RULES = new Set(['derivative_uniformity', 'subgroup_uniformity']);
 const SEVERITIES = new Set(['error', 'warning', 'info', 'off']);
+// Which invocations must agree: those of one subgroup, or of the whole workgroup or draw.
+const UNIFORMITY_SCOPE = Object.freeze({ WHOLE: 'whole', SUBGROUP: 'subgroup' });
 
 export {
-  ACCESS_MODES, ADDRESS_SPACES, DIAGNOSTIC_RULES, ENABLES, GENERATORS, LANGUAGE_FEATURES, PLAIN_TEXTURES, SEVERITIES,
+  ACCESS_MODES, ADDRESS_SPACES, DIAGNOSTIC_RULES, ENABLES, GENERATORS, LANGUAGE_FEATURES, PLAIN_TEXTURES, SEVERITIES, UNIFORMITY_SCOPE,
   TEXEL_FORMATS, TYPES,
 };
