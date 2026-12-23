@@ -72,6 +72,11 @@ class GPUUncapturedErrorEvent extends Event {
   get error() { return this.#error; }
 }
 defineInterface(GPUUncapturedErrorEvent);
+// Deno's Event constructor writes a tag on each event, which a read-only tag on this class would refuse.
+if (Object.hasOwn(new Event('probe'), Symbol.toStringTag)) {
+  Object.defineProperty(GPUUncapturedErrorEvent.prototype, Symbol.toStringTag,
+    { value: 'GPUUncapturedErrorEvent', writable: true, configurable: true });
+}
 
 /**
  * A failed device-side check. Validators throw it and the calling API method turns it into an error scope

@@ -157,7 +157,10 @@ export interface ComputeDoeNamespace
 
 export const globals: Record<string, unknown>;
 export function create(createArgs?: import("./index.js").CreateArgs): ComputeGPU;
-export function setupGlobals(target?: object, createArgs?: import("./index.js").CreateArgs): ComputeGPU;
+export function setupGlobals(
+  target?: object,
+  createArgs?: string[] | import("./index.js").SetupGlobalsOptions | null
+): ComputeGPU;
 export function requestAdapter(
   adapterOptions?: GPURequestAdapterOptions,
   createArgs?: import("./index.js").CreateArgs

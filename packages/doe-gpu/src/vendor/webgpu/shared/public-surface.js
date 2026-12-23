@@ -1,30 +1,25 @@
 import { libraryFlavor } from '../platform-package.js';
 
-function setupGlobalsOnTarget(target, gpu, globals) {
-  for (const [name, value] of Object.entries(globals)) {
-    if (target[name] === undefined) {
-      Object.defineProperty(target, name, {
-        value,
-        writable: true,
-        configurable: true,
-        enumerable: false,
-      });
-    }
+const isReplaceable = (owner, name) => {
+  const property = Object.getOwnPropertyDescriptor(owner, name);
+  return property ? property.configurable : Object.isExtensible(owner);
+};
+
+/** Install `globals` and `navigator.gpu` on `target`. What is there already stays, unless `replace` is set. */
+function setupGlobalsOnTarget(target, gpu, globals, { replace = false } = {}) {
+  const properties = Object.entries(globals).map(([name, value]) => ({ owner: target, name, value }));
+  properties.push(typeof target.navigator === 'undefined'
+    ? { owner: target, name: 'navigator', value: { gpu } }
+    : { owner: target.navigator, name: 'gpu', value: gpu });
+  const installed = properties.filter(({ owner, name }) => replace || (owner[name] ?? undefined) === undefined);
+  // Checked first, so that a refusal leaves no mixture of two implementations.
+  const fixed = installed.find(({ owner, name }) => !isReplaceable(owner, name));
+  if (fixed) {
+    throw Object.assign(new Error(`doe-gpu: setupGlobals() cannot define "${fixed.name}"; the host does not allow it.`),
+      { code: 'DOE_GLOBAL_CONFLICT' });
   }
-  if (typeof target.navigator === 'undefined') {
-    Object.defineProperty(target, 'navigator', {
-      value: { gpu },
-      writable: true,
-      configurable: true,
-      enumerable: false,
-    });
-  } else if (!target.navigator.gpu) {
-    Object.defineProperty(target.navigator, 'gpu', {
-      value: gpu,
-      writable: true,
-      configurable: true,
-      enumerable: false,
-    });
+  for (const { owner, name, value } of installed) {
+    Object.defineProperty(owner, name, { value, writable: true, configurable: true, enumerable: false });
   }
   return gpu;
 }

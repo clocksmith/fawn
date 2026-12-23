@@ -18,7 +18,8 @@ const NATIVE_ENTRY = new URL('../../src/native.js', import.meta.url).href;
 
 /** The environment that runs `runtime` and cannot load the other one. */
 function environmentFor(runtime) {
-  return { ...process.env, ...DISABLED[runtime], DOE_WEBGPU_RUNTIME: runtime };
+  // Deno colours its errors even in a pipe, which hides them from the patterns that read them.
+  return { ...process.env, ...DISABLED[runtime], DOE_WEBGPU_RUNTIME: runtime, NO_COLOR: '1' };
 }
 
 // How each host runs a module given as text.

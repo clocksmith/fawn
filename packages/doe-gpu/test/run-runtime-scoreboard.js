@@ -25,6 +25,10 @@ const REFUSED_SHADER_PATTERN = /^refused shader: (.*)$/m;
 const MESSAGE_WIDTH = 150;
 const NAME_PREFIX = /^test-integration-|\.js$/g;
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+// What a reader must know about a host before trusting its table.
+const HOST_NOTES = Object.freeze({
+  deno: "Deno's own WebGPU is removed before each test, so no result can come from it. Deno is tested on macOS only.",
+});
 const GROUPS = Object.freeze([
   ['Pass on both', (c, js) => c === 'pass' && js === 'pass'],
   ['C only', (c, js) => c === 'pass' && js !== 'pass'],
@@ -110,7 +114,8 @@ function printGroup(title, tests, runtimes) {
   }
 }
 
-function printScoreboard(tests, hosts) {
+function printScoreboard(tests, hosts, host) {
+  if (HOST_NOTES[host]) console.log(HOST_NOTES[host]);
   for (const runtime of RUNTIMES) console.log(runtimeHeading(hosts[runtime]));
   const shared = tests.filter(test => !test.cOnly);
   for (const [title, belongs] of GROUPS) {
@@ -135,7 +140,7 @@ async function main() {
     fileName, cOnly: cRuntimeOnlyReason(fileName, name => readFileSync(join(INTEGRATION_DIRECTORY, name), 'utf8')),
   }));
   await runAll(tests, options);
-  printScoreboard(tests, hosts);
+  printScoreboard(tests, hosts, options.host);
   if (options.json) writeFileSync(options.json, `${JSON.stringify({ host: options.host, hosts, tests }, null, 2)}\n`);
 }
 

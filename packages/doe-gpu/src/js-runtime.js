@@ -60,8 +60,8 @@ function create(createArgs = null) {
   });
 }
 
-function setupGlobals(target, gpu) {
-  return setupGlobalsOnTarget(target, gpu, { ...globals, ...loadEngine().hostInterfaces(hosts.get(gpu)) });
+function setupGlobals(target, gpu, options) {
+  return setupGlobalsOnTarget(target, gpu, { ...globals, ...loadEngine().hostInterfaces(hosts.get(gpu)) }, options);
 }
 
 function providerInfo() {
