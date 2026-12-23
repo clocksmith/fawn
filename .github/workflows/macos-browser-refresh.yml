@@ -18,12 +18,8 @@ jobs:
           node-version: "22"
       - name: Install bench browser dependencies
         run: npm --prefix bench ci
-      - name: Build local Doe/browser prerequisites
-        working-directory: runtime/zig
-        run: |
-          zig build dropin
-          zig build module-core-runner
-          zig build test test-device
+      - name: Build the C package
+        run: python3 bench/tools/stage_doe_c_package.py --cc clang --cxx clang++
       - name: Run promoted blocking gates
         run: |
           STAMP="$(date -u +%Y%m%dT%H%M%SZ)"

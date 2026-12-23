@@ -62,10 +62,9 @@ privacy lint with `python3 scripts/check-publication-hygiene.py --base-ref <comm
 omit the option for the full scan. Existing path patterns and exemptions are
 unchanged; this is a private-path lint, not a credential/secret detector.
 
-The existing Zig compiler, Lean proof, JavaScript package surface, Windows
-package and upstream quirk-mining workflows are now manually dispatched; their
-commands and assertions are retained. They no longer run automatically on
-push/PR or the mining schedule. Explicitly run the relevant workflow or focused
+The full C compiler tests, Lean proof, JavaScript package surface, Windows
+package and upstream quirk-mining workflows are dispatched by hand; they do not
+run on push, PR or a schedule. Explicitly run the relevant workflow or focused
 owner command when changing that surface. Full compiler/runtime suites,
 JavaScript package contracts/packing, Lean verified builds, Windows SDK/package
 checks, browser/platform matrices, physical GPUs and performance remain outside
