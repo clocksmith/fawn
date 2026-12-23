@@ -11,7 +11,7 @@ import { spawnSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { RUNTIMES, environmentFor, hostCommand, requireRuntime } from '../../test/lib/runtime-isolation.js';
+import { RUNTIMES, environmentFor, hostCommand, requireRuntime, runtimeHeading } from '../../test/lib/runtime-isolation.js';
 import { WORKLOADS } from './workloads.js';
 
 const WORKER = fileURLToPath(new URL('./worker.js', import.meta.url));
@@ -113,13 +113,16 @@ function main() {
   const loadBefore = loadavg()[0];
   const rows = collect(options);
   const loadAfter = loadavg()[0];
-  for (const runtime of RUNTIMES) console.log(`${runtime}: ${hosts[runtime].adapter}`);
+  for (const runtime of RUNTIMES) console.log(runtimeHeading(hosts[runtime]));
   console.log(`${options.host}, ${options.processes} processes of each, ${options.rounds} rounds in each; `
     + `load ${loadBefore.toFixed(1)} before, ${loadAfter.toFixed(1)} after`);
   console.log('Microseconds per operation: median of the processes (fastest-slowest). "calls" is time inside WebGPU calls; '
     + '"total" is until the result was ready.\n');
   printTable(rows);
-  if (options.json) writeFileSync(options.json, `${JSON.stringify({ hosts, loadBefore, loadAfter, options, rows }, null, 2)}\n`);
+  const { host, processes, rounds } = options;
+  if (options.json) {
+    writeFileSync(options.json, `${JSON.stringify({ hosts, loadBefore, loadAfter, host, processes, rounds, rows }, null, 2)}\n`);
+  }
 }
 
 main();

@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { setupGlobals, providerInfo } from '../../src/index.js';
+import { nativeTestBackend } from './native-device-test-helper.js';
 
 const target = {};
 setupGlobals(target);
@@ -20,7 +21,11 @@ const flavor = providerInfo?.()?.libraryFlavor ?? 'unknown';
 assert(Number.isInteger(info.vendorID) && info.vendorID >= 0, `${flavor}: vendorID is an integer`);
 assert(Number.isInteger(info.deviceID) && info.deviceID >= 0, `${flavor}: deviceID is an integer`);
 if (info.driverVersion !== undefined) {
-  assert(Number.isInteger(info.driverVersion) && info.driverVersion > 0, `${flavor}: driverVersion is a positive integer`);
+  // Zero means the backend records no version (doe_native_adapter.h): Metal has
+  // none to give and D3D12 does not keep it. Vulkan always has one.
+  const least = nativeTestBackend() === 'vulkan' ? 1 : 0;
+  assert(Number.isInteger(info.driverVersion) && info.driverVersion >= least,
+    `${flavor}: driverVersion is an integer of at least ${least}`);
 }
 console.log(`ok: ${flavor} reports vendorID 0x${info.vendorID.toString(16)}, deviceID 0x${info.deviceID.toString(16)}` +
   (info.driverVersion === undefined ? ', no driverVersion' : `, driverVersion 0x${info.driverVersion.toString(16)}`));

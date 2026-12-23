@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INTEGRATION_DIRECTORY, discoverEntrypoints, runEntrypoint } from './lib/integration-entrypoints.js';
-import { RUNTIMES, environmentFor, requireRuntime } from './lib/runtime-isolation.js';
+import { RUNTIMES, environmentFor, requireRuntime, runtimeHeading } from './lib/runtime-isolation.js';
 import { cRuntimeOnlyReason, knownFailure } from './lib/runtime-scope.js';
 
 const DEFAULT_TIMEOUT_SECONDS = 120;
@@ -104,9 +104,7 @@ function printGroup(title, tests, runtimes) {
 }
 
 function printScoreboard(tests, hosts) {
-  for (const runtime of RUNTIMES) {
-    console.log(`${runtime}: ${hosts[runtime].adapter} through ${hosts[runtime].doeLibraryPath.split(/[\\/]/).at(-1)}`);
-  }
+  for (const runtime of RUNTIMES) console.log(runtimeHeading(hosts[runtime]));
   const shared = tests.filter(test => !test.cOnly);
   for (const [title, belongs] of GROUPS) {
     printGroup(title, shared.filter(test => belongs(test.c.status, test.js.status)), RUNTIMES);
