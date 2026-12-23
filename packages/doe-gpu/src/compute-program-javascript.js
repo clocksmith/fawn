@@ -6,7 +6,7 @@
 // offer them yet, so the mode is refused.
 import { capturedWebGpuCommands, observeEncoder } from './command-recording.js';
 import { programError } from './compute-program-contract.js';
-import { ownsDevice } from './js-runtime.js';
+import { isLost, ownsDevice } from './js-runtime.js';
 import { replayWebGpuCommandRecording } from './vendor/webgpu/shared/command-replay-webgpu.js';
 
 // The highest `nativeContractVersion` whose rules this provider follows.
@@ -16,13 +16,11 @@ const TIMESTAMPS = Object.freeze({ periodNs: 1, validBits: 64, source: 'webgpu-n
 const providers = new WeakMap();
 
 function createProvider(device) {
-  let lost = false;
-  device.lost.then(() => { lost = true; });
   return Object.freeze({
     contractVersion: PROGRAM_CONTRACT_VERSION,
     gpuRecorded: false,
     timestampInfo: () => TIMESTAMPS,
-    isLost: () => lost,
+    isLost: () => isLost(device),
     materializeEncoder: encoder => observeEncoder(encoder, 'command'),
     prepare(commandBuffer) {
       let recording = capturedWebGpuCommands(commandBuffer);

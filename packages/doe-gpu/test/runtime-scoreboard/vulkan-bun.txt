@@ -1,16 +1,16 @@
-c: llvmpipe (LLVM 21.1.8, 256 bits); libwebgpu_doe_c.so, sha256 c0635a94d2ac, source commit bc4e9ef047477c2c8b2549b2c7343c981fd9d87c
-js: llvmpipe (LLVM 21.1.8, 256 bits); doe-js-vulkan-bun-b76f8d2f000c6f28.so, sha256 cfa0aabbcdfc, source commit 6b4f5276b36d61306414d796afdaeb0305f6d0ed
+c: llvmpipe (LLVM 21.1.8, 256 bits); libwebgpu_doe_c.so, sha256 61e4afca471c, source commit 9062375bde28d881eefe803c56644fb8bcfd5f20
+js: llvmpipe (LLVM 21.1.8, 256 bits); doe-js-vulkan-node-eac6f0a87cb0b6be.node, sha256 3ab44ca237de, source commit 7a2d6f89ac878368add2272bed505e3ab0c36e45
 
-## Pass on both: 36
-adapter-release                  c pass  js pass
-bundle-state                     c pass  js pass
+## Pass on both: 31
+adapter-pci-identity             c pass  js pass
+command-recording                c pass  js pass
 compute-copy-readback-coherence  c pass  js pass
 compute-overrides-bun            c pass  js pass
-debug-groups                     c pass  js pass
 destroyed-buffer-bind-group      c pass  js pass
 device-collect                   c pass  js pass
 dispatch-finish-validation       c pass  js pass
 doe-proof-cli-clean-install      c pass  js pass
+encoder-validation               c pass  js pass
 explicit-layout-overdispatch     c pass  js pass
 fallback-adapter                 c pass  js pass
 feature-dependencies             c pass  js pass
@@ -18,158 +18,176 @@ first-kernel-bun                 c pass  js pass
 first-kernel                     c pass  js pass
 governed-first-kernel            c pass  js pass
 gpu-namespace                    c pass  js pass
-high-binding-numbers             c pass  js pass
-indirect-draw-limits             c pass  js pass
+indirect-dispatch-limits         c pass  js pass
 labeled-compute-pass             c pass  js pass
-long-submitted-work              c pass  js pass
 multidispatch-submit-coherence   c pass  js pass
 multipass-compute-chain          c pass  js pass
 nested-blocks                    c pass  js pass
 null-bind-group-layouts          c pass  js pass
 one-shot-resources               c pass  js pass
 overdispatch-robust-storage      c pass  js pass
-queue-write-work-done            c pass  js pass
+set-immediates                   c pass  js pass
 shader-preflight                 c pass  js pass
-strip-index-format               c pass  js pass
-texture-copy-same-texture        c pass  js pass
-texture-copy-then-compute        c pass  js pass
-texture-destroy-memory           c pass  js pass
+stage-storage-limits             c pass  js pass
 timestamp-normalization          c pass  js pass
+webgpu-globals                   c pass  js pass
 webgpu-runtime-bun               c pass  js pass
 wgsl-language-features           c pass  js pass
-zero-size-buffers                c pass  js pass
 
-## C only: 47
+## C only: 52
 3d-color-attachment            c pass  js fail
     js: AssertionError: 3d attachments with in-range depth slices are valid
-    js first WebGPU error: GPUValidationError: renderPipeline.layout: graphics bindings are unsupported
-adapter-pci-identity           c pass  js fail
-    js: AssertionError: doe-js: vendorID is an integer
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support render pipelines yet
+adapter-release                c pass  js fail
+    js: AssertionError: 100 adapter/device cycles grew open descriptors from 18 to 518
 auto-layout-exclusivity        c pass  js fail
-    js: AssertionError: compute: its own equal groups swapped is valid
+    js: AssertionError: render: its own automatic layout is valid
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 bind-group-entry-rules         c pass  js fail
     js: AssertionError: sampled texture
-    js first WebGPU error: GPUValidationError: Unsupported texture usage
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 binding-number-limit           c pass  js fail
-    js: AssertionError: @binding(999) render pipeline
+    js: the test ended well, but with an internal error: The Vulkan driver does not support render pipelines yet
 binding-resource-shorthand     c pass  js fail
     js: AssertionError: Expected values to be strictly equal:
-    js first WebGPU error: GPUValidationError: renderPipeline.layout: graphics bindings are unsupported
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support render pipelines yet
+bundle-state                   c pass  js fail
+    js: AssertionError: Expected values to be strictly equal:
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support render pipelines yet
 color-bytes-per-sample         c pass  js fail
-    js: AssertionError: a bundle encoder with color formats at the limit is valid
-command-recording              c pass  js fail
-    js: TypeError: undefined is not an object (evaluating 'recording.commands')
+    js: the test ended well, but with an internal error: The Vulkan driver does not support render pipelines yet
 compute-program                c pass  js fail
-    js: error: program: expected a command recording that can be replayed; received none
+    js: error: device.gpuRecording: expected Vulkan GPU recording with a current addon and library; received unavailable
 creation-errors-bun            c pass  js fail
     js: AssertionError: a valid view binds
-    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 creation-errors                c pass  js fail
-    js: TypeError: Right hand side of instanceof is not an object
-    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
+    js: AssertionError: createTexture: using a valid object is clean: texture: GPUTexture is invalid
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
+debug-groups                   c pass  js fail
+    js: AssertionError: render pass: 0 balanced debug groups are valid
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 destroyed-texture              c pass  js fail
-    js: AssertionError: createView of a destroyed texture is valid
+    js: AssertionError: Expected values to be strictly equal:
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 device-lost                    c pass  js fail
-    js: OperationError: Device has been destroyed
+    js: the test ended well, but with an internal error: The Vulkan driver does not support textures yet
 draw-bind-groups               c pass  js fail
     js: AssertionError: pass draw with an equal explicit layout is valid
-    js first WebGPU error: GPUValidationError: renderPipeline.layout: graphics bindings are unsupported
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 dynamic-offsets                c pass  js fail
-    js: AssertionError: compute dynamic offsets encode without errors
-    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
+    js: AssertionError: render dynamic offsets encode without errors
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support render pipelines yet
 encoder-open-state             c pass  js fail
-    js: AssertionError: draw on an ended render pass
-encoder-validation             c pass  js fail
-    js: AssertionError: 7 "256" and 256.75 convert to 256; undefined unbinds
-    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
+    js: AssertionError: Expected values to be strictly equal:
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 error-routing                  c pass  js fail
-    js: TypeError: Right hand side of instanceof is not an object
-    js first WebGPU error: GPUValidationError: copy.size: expected a nonnegative four-byte-aligned integer
+    js: AssertionError: render pass without RENDER_ATTACHMENT then invalid-object copy: finish() reports one error, got 3
+    js first WebGPU error: GPUValidationError: size: must be a multiple of 4
 external-texture-view          c pass  js fail
-    js: AssertionError: externalTexture layout
+    js: AssertionError: rgba8unorm view
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
+high-binding-numbers           c pass  js fail
+    js: the test ended well, but with an internal error: The Vulkan driver does not support samplers yet
 high-compute-bindings          c pass  js fail
     js: error: high compute bindings produced 0; expected 6
-    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
-indirect-dispatch-limits       c pass  js fail
-    js: TypeError: pass.dispatchWorkgroupsIndirect is not a function. (In 'pass.dispatchWorkgroupsIndirect(indirect, 0)', 'pass.dispatchWorkgroupsIndirect' i…
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
+indirect-draw-limits           c pass  js fail
+    js: AssertionError: indirect draws encode without validation errors
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support render pipelines yet
 indirect-texture-bindings      c pass  js fail
-    js: TypeError: indirectPass.dispatchWorkgroupsIndirect is not a function. (In 'indirectPass.dispatchWorkgroupsIndirect(indirect, 0)', 'indirectPass.dispa…
-    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
+    js: error: indirect texture binding produced 0; expected 6
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 live-simulation                c pass  js fail
     js: error: device.gpuRecording: expected Vulkan GPU recording with a current addon and library; received unavailable
+long-submitted-work            c pass  js skip
+    js: skip: calibrated queue ran 2003 ms, under the 2 s deadline being tested
 multi-target-bundle            c pass  js fail
     js: AssertionError: a bundle with the pass layout executes without errors
-    js first WebGPU error: GPUValidationError: renderPipeline.fragment.targets: expected one supported color target
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support render pipelines yet
 native-concurrent-devices-bun  c pass  js fail
     js: error: doe-gpu: createNativeDirect belongs to the C runtime; this process runs WebGPU on JavaScript (runtime "js").
 native-texture-commands        c pass  js fail
-    js: error: storage texture dispatch/readback iteration 0 produced [0, 0, 0, 0]; expected [64, 128, 191, 255]
-    js first WebGPU error: GPUValidationError: Unsupported texture usage
+    js: error: writeTexture followed by copyTextureToBuffer produced [0, 0, 0, 0]; expected [17, 34, 51, 68]
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 occlusion-query                c pass  js fail
-    js: TypeError: device.createQuerySet is not a function. (In 'device.createQuerySet({ type: "occlusion", count: 2 })', 'device.createQuerySet' is undefine…
+    js: AssertionError: occlusion queries encode without errors
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support render pipelines yet
 pipeline-layout-bindings       c pass  js fail
-    js: AssertionError: render pipeline with a matching layout is valid
-    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
+    js: the test ended well, but with an internal error: The Vulkan driver does not support render pipelines yet
+queue-write-work-done          c pass  js fail
+    js: the test ended well, but with an internal error: The Vulkan driver does not support textures yet
 render-bind-groups             c pass  js fail
     js: AssertionError: Expected values to be strictly equal:
-    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support render pipelines yet
 render-pass-admission          c pass  js fail
     js: AssertionError: a pass with both aspects with all ops is valid
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 render-pass-descriptor         c pass  js fail
-    js: TypeError: device.createQuerySet is not a function. (In 'device.createQuerySet({ type: "occlusion", count: 2 })', 'device.createQuerySet' is undefine…
+    js: AssertionError: a valid pass is valid
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support query sets yet
 render-pipeline-entry-points   c pass  js fail
-    js: TypeError: Right hand side of instanceof is not an object
+    js: AssertionError: createRenderPipelineAsync with existing entry points resolves
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support render pipelines yet
 render-raster-state            c pass  js fail
     js: AssertionError: Expected values to be strictly equal:
-    js first WebGPU error: GPUValidationError: Invalid mip or sample count
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 render-state-values            c pass  js fail
     js: AssertionError: linear filtering read 0, expected 0.5
-    js first WebGPU error: GPUValidationError: Expected a buffer from this device
-set-immediates                 c pass  js fail
-    js: AssertionError: 3-byte content
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 srgb-view-formats              c pass  js fail
     js: AssertionError: rgba8unorm texel 0: srgb view decoded as unorm
-    js first WebGPU error: GPUValidationError: Alternate view formats are unsupported
-stage-storage-limits           c pass  js fail
-    js: AssertionError: 9 fragment entries exceed maxStorageBuffersInFragmentStage
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 stencil-binding                c pass  js fail
     js: AssertionError: Expected values to be strictly equal:
-    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 storage-texture-visibility     c pass  js fail
     js: error: storage texture visibility produced [0, 0]; expected [11, 29]
-    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
+strip-index-format             c pass  js fail
+    js: AssertionError: a strip pipeline draws with its declared index format
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support render pipelines yet
 texture-copy-aspects           c pass  js fail
     js: AssertionError: Expected values to be strictly deep-equal:
-    js first WebGPU error: GPUValidationError: Unsupported texture dimension or format
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
+texture-copy-same-texture      c pass  js fail
+    js: AssertionError: mip 0 to mip 1: copy within one texture is valid
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
+texture-copy-then-compute      c pass  js fail
+    js: error: texture-copy then compute produced 0; expected 42
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
+texture-destroy-memory         c pass  js fail
+    js: the test ended well, but with an internal error: The Vulkan driver does not support textures yet
 texture-view-defaults          c pass  js fail
-    js: AssertionError: 2d-array default view binds: bindGroup.layout: expected a layout on this device
-    js first WebGPU error: GPUValidationError: bindGroupLayout.entries: expected one static buffer binding
+    js: AssertionError: 2d-array default view binds: descriptor.entries[0]: object is invalid
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 texture-view-swizzle           c pass  js fail
     js: AssertionError: Expected values to be strictly equal:
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 texture-write-layout           c pass  js fail
     js: AssertionError: Expected values to be strictly equal:
-    js first WebGPU error: GPUValidationError: Unsupported texture dimension or format
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 timestamp-query                c pass  js fail
     js: AssertionError: selected adapter must support timestamp-query
 usage-scope                    c pass  js fail
     js: AssertionError: sampling another layer than the attachment is valid
-    js first WebGPU error: GPUValidationError: Unsupported texture usage
-webgpu-globals                 c pass  js fail
-    js: AssertionError: GPUAdapter is installed
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support textures yet
 wrapper-internals              c pass  js fail
-    js: TypeError: device.createQuerySet is not a function. (In 'device.createQuerySet({ type: "occlusion", count: 2 })', 'device.createQuerySet' is undefine…
+    js: the test ended well, but with an internal error: The Vulkan driver does not support textures yet
+zero-size-buffers              c pass  js fail
+    js: AssertionError: an empty draw from an empty index buffer is valid
+    js first WebGPU error: GPUInternalError: The Vulkan driver does not support render pipelines yet
 
-## JavaScript only: 1
-unobserved-errors  c fail  js pass
-    c: AssertionError: no validation error throws
-    c known: without an error scope or listener the C wrapper throws a validation error; WebGPU section 22.3 never does
-
-## Neither: 1
-shader-semantics  c fail  js fail
+## Neither: 2
+shader-semantics   c fail  js fail
     c: FAIL: an override-expression initializes a private variable / batched: undefined
     c known: the C compiler rejects `override N: u32 = 6u; var<private> value: u32 = N;`, which WGSL allows
     js: FAIL: texture gather preserves selected components and four-texel order / batched: AssertionError [ERR_ASSERTION]: texture gather preserves selected …
-    js first WebGPU error: GPUValidationError: WGSL 1:15: no form of 'mix' takes (u32, u32, u32)
+    js first refused shader: WGSL 1:15: no form of 'mix' takes (u32, u32, u32)
+unobserved-errors  c fail  js fail
+    c: AssertionError: no validation error throws
+    c known: without an error scope or listener the C wrapper throws a validation error; WebGPU section 22.3 never does
+    js: the test ended well, but with an internal error: The Vulkan driver does not support textures yet
 
 ## Not applicable on this machine: 2
 metal-buffer-limits        c skip  js skip
@@ -209,4 +227,4 @@ native-render-ownership    c pass
 ## About the C runtime itself (selects between the C provider's two Bun bindings): 1
 provider-selection-bun  c pass
 
-87 tests of WebGPU behaviour: C passes 83, JavaScript passes 37. 16 more test the C runtime itself.
+87 tests of WebGPU behaviour: C passes 83, JavaScript passes 31. 16 more test the C runtime itself.

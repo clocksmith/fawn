@@ -93,6 +93,11 @@ function isInvalid(object) {
   return engine !== null && engine.isInvalid(object);
 }
 
+/** Whether a device of this engine is lost. */
+function isLost(device) {
+  return engine.isLost(device);
+}
+
 /** Whether `device` came from the JavaScript engine in this process. */
 function ownsDevice(device) {
   return engine !== null && engine.isDevice(device);
@@ -102,4 +107,4 @@ function preflightShaderSource(code) {
   return loadEngine().preflightShaderSource(code);
 }
 
-export { create, isInvalid, ownsDevice, preflightShaderSource, providerInfo, setupGlobals };
+export { create, isInvalid, isLost, ownsDevice, preflightShaderSource, providerInfo, setupGlobals };

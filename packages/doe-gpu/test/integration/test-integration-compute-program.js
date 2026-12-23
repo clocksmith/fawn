@@ -188,17 +188,18 @@ try {
     } finally { await program.close(); }
   }
   console.log('ok: multi-step compute pipeline with scratch buffers passes across execution modes');
-  for (const [code, kind] of [
-    ['// source line one\nnot valid WGSL', /UnexpectedToken|expected fn; unsupported or malformed WGSL subset/],
-    ['@compute @workgroup_size(1) fn main() {\n let value: u32 = missing_value;\n}', /UnknownIdentifier|name does not resolve to an available value/],
-    ['@vertex fn main() -> @builtin(position) vec4f {\n return missing_value;\n}', /UnknownIdentifier|name does not resolve to an available value/],
+  // The wording is the compiler's own (WebGPU leaves it open), so the position shows that the cause is right.
+  for (const [code, culprit] of [
+    ['// source line one\nnot valid WGSL', 'not'],
+    ['@compute @workgroup_size(1) fn main() {\n let value: u32 = missing_value;\n}', 'missing_value'],
+    ['@vertex fn main() -> @builtin(position) vec4f {\n return missing_value;\n}', 'missing_value'],
   ]) {
     const bad = device.createShaderModule({ code });
     const info = await bad.getCompilationInfo();
     const diagnostic = info.messages.find((message) => message.type === 'error');
-    assert(diagnostic && kind.test(diagnostic.message));
+    assert(diagnostic?.message.length > 0, 'an error is reported');
     assert.equal(diagnostic.lineNum, 2);
-    assert(diagnostic.linePos > 0);
+    assert.equal(diagnostic.linePos, code.split('\n')[1].indexOf(culprit) + 1, `the error points at ${culprit}`);
     const good = device.createShaderModule({ code: '@compute @workgroup_size(1) fn main() {}' });
     assert.deepEqual((await bad.getCompilationInfo()).messages, info.messages);
     assert.equal((await good.getCompilationInfo()).messages.length, 0);
@@ -584,7 +585,7 @@ try {
     await program.close();
     await program.close();
     ownedDevice.destroy();
-    ownedAdapter.destroy();
+    ownedAdapter.destroy?.();
   }
   console.log('ok: each recording mode releases live resources safely after its owning device is destroyed');
 } finally {

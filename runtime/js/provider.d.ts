@@ -205,6 +205,7 @@ export function createHostGPU(options?: JSHostOptions): JSGPU & {
 export function hostInterfaces(host: JSHost): Readonly<Record<string, Function>>;
 export function isDevice(value: unknown): boolean;
 export function isInvalid(object: unknown): boolean;
+export function isLost(device: unknown): boolean;
 export function preflightShaderSource(code: string): {
   ok: boolean; stage: string; kind: string; message: string; reasons: string[]; line?: number; column?: number;
 };

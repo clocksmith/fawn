@@ -132,7 +132,7 @@ async function main() {
   // Bun runs the Node files too: they only use built-in modules.
   const names = await discoverEntrypoints(options.host === 'bun' ? ['node', 'bun'] : ['node']);
   const tests = names.filter(name => name.includes(options.filter)).map(fileName => ({
-    fileName, cOnly: cRuntimeOnlyReason(readFileSync(join(INTEGRATION_DIRECTORY, fileName), 'utf8')),
+    fileName, cOnly: cRuntimeOnlyReason(fileName, name => readFileSync(join(INTEGRATION_DIRECTORY, name), 'utf8')),
   }));
   await runAll(tests, options);
   printScoreboard(tests, hosts);

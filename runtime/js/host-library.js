@@ -20,9 +20,10 @@ const SHARED_EXTENSION = Object.freeze({ darwin: 'dylib', linux: 'so', win32: 'd
 // `contract` marks a module that exports openAdapter() of DRIVER.md, and
 // `sharedWith` names the host whose library this one loads.
 const HOST_LIBRARIES = Object.freeze({
-  // Node and Bun load the same Metal addon. The sources left out are of the older library that bun-metal.js opens.
+  // One Metal addon serves every host. The sources left out are of the older library that bun-metal.js opens.
   metal: Object.freeze({
     bun: Object.freeze({ module: 'node-metal.js', contract: true, sharedWith: 'node' }),
+    deno: Object.freeze({ module: 'node-metal.js', contract: true, sharedWith: 'node' }),
     node: Object.freeze({ module: 'node-metal.js', contract: true, variable: 'DOE_JS_METAL_NODE_ABI', addon: true, entry: /^node-metal-abi\.cpp$/,
       sources: /^(?!metal-(?:compute-|texture-)?abi\.m$)(?:node-)?metal-.*abi\.(?:cpp|h|m)$/ }),
   }),

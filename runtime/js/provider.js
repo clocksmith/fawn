@@ -163,6 +163,11 @@ function isDevice(value) {
   return value instanceof GPUDevice || value instanceof sharedDevice.GPUDevice;
 }
 
+/** Whether a device is lost, known here before its `lost` promise settles. */
+function isLost(device) {
+  return readState(device.queue)?.device.isLost === true;
+}
+
 /**
  * Whether a WebGPU object of the shared frontend is invalid. WebGPU shows this
  * only through the errors a later use reports; recording has to know at once.
@@ -173,4 +178,4 @@ function isInvalid(object) {
   return state !== undefined && (state.valid === false || (state.recorder?.problem ?? state.problem ?? null) !== null);
 }
 
-export { createGPU, createHostGPU, hostInterfaces, isDevice, isInvalid, preflightShaderSource, requestRawDevice, resolveHost };
+export { createGPU, createHostGPU, hostInterfaces, isDevice, isInvalid, isLost, preflightShaderSource, requestRawDevice, resolveHost };

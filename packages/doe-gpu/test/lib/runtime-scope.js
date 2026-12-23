@@ -11,6 +11,8 @@ const C_RUNTIME_RULES = Object.freeze([
   { pattern: /DOE_BUN_WEBGPU_BACKEND/, reason: "selects between the C provider's two Bun bindings" },
 ]);
 
+const WRAPPED_TEST = /^import '\.\/(test-integration-[\w-]+\.js)';$/m;
+
 // Failures whose cause is known and whose fix is still to come. A note explains
 // the result in the table; it never changes it.
 const KNOWN_FAILURES = Object.freeze([
@@ -25,9 +27,13 @@ function knownFailure(test, runtime) {
   return KNOWN_FAILURES.find(entry => entry.test === test && entry.runtime === runtime)?.reason ?? null;
 }
 
-/** The reason a test's source is specific to the C runtime, or null. */
-function cRuntimeOnlyReason(source) {
-  return C_RUNTIME_RULES.find(({ pattern }) => pattern.test(source))?.reason ?? null;
+/** The reason a test is specific to the C runtime, or null. `readTest` returns the source of a test file. */
+function cRuntimeOnlyReason(fileName, readTest) {
+  const source = readTest(fileName);
+  const reason = C_RUNTIME_RULES.find(({ pattern }) => pattern.test(source))?.reason;
+  // A test that only runs another test under a second host is about the same thing.
+  const wrapped = source.match(WRAPPED_TEST)?.[1];
+  return reason ?? (wrapped ? cRuntimeOnlyReason(wrapped, readTest) : null);
 }
 
 export { C_RUNTIME_RULES, KNOWN_FAILURES, cRuntimeOnlyReason, knownFailure };
