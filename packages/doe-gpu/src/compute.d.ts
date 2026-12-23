@@ -132,7 +132,7 @@ export interface ComputeGPU {
 export interface RequestDeviceOptions {
   adapterOptions?: GPURequestAdapterOptions;
   deviceDescriptor?: GPUDeviceDescriptor;
-  createArgs?: string[] | null;
+  createArgs?: import("./index.js").CreateArgs;
 }
 
 export interface ComputeDoeKernelCreateOptions extends DoeKernelCreateOptions<ComputeGPUBuffer> {}
@@ -156,11 +156,11 @@ export interface ComputeDoeNamespace
   > {}
 
 export const globals: Record<string, unknown>;
-export function create(createArgs?: string[] | null): ComputeGPU;
-export function setupGlobals(target?: object, createArgs?: string[] | null): ComputeGPU;
+export function create(createArgs?: import("./index.js").CreateArgs): ComputeGPU;
+export function setupGlobals(target?: object, createArgs?: import("./index.js").CreateArgs): ComputeGPU;
 export function requestAdapter(
   adapterOptions?: GPURequestAdapterOptions,
-  createArgs?: string[] | null
+  createArgs?: import("./index.js").CreateArgs
 ): Promise<ComputeGPUAdapter | null>;
 export function requestDevice(options?: RequestDeviceOptions): Promise<ComputeGPUDevice>;
 export function providerInfo(): ProviderInfo;

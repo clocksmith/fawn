@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PACKAGE_ROOT = fileURLToPath(new URL('../..', import.meta.url));
-// ESM cannot import a .node addon; this loader uses createRequire for it alone.
-const REQUIRE_ALLOWED = new Set(['src/vendor/webgpu/index.js']);
+// ESM cannot import a .node addon, and create() is synchronous, so the module of
+// the runtime it starts cannot come from import(). These loaders use createRequire.
+const REQUIRE_ALLOWED = new Set(['src/vendor/webgpu/index.js', 'src/js-runtime.js', 'src/bun.js']);
 const TEST_NAMES = [
   [/^test\/unit\//, /^[a-z0-9]+(-[a-z0-9]+)*\.test\.js$/],
   [/^test\/(smoke|integration)\//, /^(test-[a-z0-9]+(-[a-z0-9]+)*|run-integration|[a-z0-9]+(-[a-z0-9]+)*-helper|first-kernel-receipt-test)\.js$/],
