@@ -73,8 +73,8 @@ package surface.
 program-identity journal. Its schema lives at
 `config/native-program-identity-trace-row.schema.json`; exact compute, vertex,
 and fragment SPIR-V bytes are materialized next to the journal under their
-digest. Direct-render rows record the native internal submit-and-wait completion
-boundary; compute rows remain joined to later outer queue submissions.
+digest. Direct-render rows are written once the runtime has seen their submission
+complete; compute rows remain joined to later outer queue submissions.
 Application gates, not the runtime alone, must join those rows to public
 observations and an independent output oracle.
 

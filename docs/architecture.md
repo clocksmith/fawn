@@ -570,8 +570,8 @@ application-visible source, command shape, synchronization, readback, and
 output. The native journal independently binds exact WGSL and SPIR-V digests to
 encoded compute dispatches and direct render draws. Compute completion is bound
 to a later outer queue-submission row. Direct Vulkan render completion is bound
-to `internal_submit_and_wait_succeeded`, emitted only after the render backend's
-own submit-and-wait returns. A reviewed gate must join those layers explicitly;
+to `internal_submit_and_wait_succeeded`, written only after the runtime has seen
+the submission's fence complete. A reviewed gate must join those layers explicitly;
 neither layer is treated as proof of the other, and the journal is not a driver
 trace or an output oracle.
 

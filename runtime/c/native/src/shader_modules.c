@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "internal.h"
+#include "program_journal.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -165,6 +166,8 @@ static WGPUShaderModule create_shader_module(native_device *device, const WGPUSh
         native_error(device, WGPUErrorType_OutOfMemory, "shader payload allocation failed");
         return NULL;
     }
+    if (device->backend.kind == WGPUBackendType_Vulkan && native_journal_enabled())
+        native_journal_source(payload, source->code.data, size);
     doe_shader_target target = device->backend.kind == WGPUBackendType_Metal ? DOE_SHADER_METAL :
         device->backend.kind == WGPUBackendType_D3D12 ? DOE_SHADER_HLSL : DOE_SHADER_SPIRV;
     doe_shader_options options = shader_options(target, size);
