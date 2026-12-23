@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: MIT */
 #include "d3d12_binding_internal.h"
 
+/* D3D12_MAX_MAXANISOTROPY; WebGPU clamps a larger request. */
+enum { D3D12_MAX_ANISOTROPY = 16 };
+
 static bool compare(WGPUCompareFunction value,doe_dx_sampler_compare *out)
 {
     switch (value) {
@@ -35,7 +38,8 @@ bool native_d3d12_sampler_descriptor(const WGPUSamplerDescriptor *normalized,doe
     doe_dx_sampler_desc result = {.min_filter=normalized->minFilter == WGPUFilterMode_Linear ? DOE_DX_LINEAR : DOE_DX_NEAREST,
         .mag_filter=normalized->magFilter == WGPUFilterMode_Linear ? DOE_DX_LINEAR : DOE_DX_NEAREST,
         .mip_filter=normalized->mipmapFilter == WGPUMipmapFilterMode_Linear ? DOE_DX_LINEAR : DOE_DX_NEAREST,
-        .min_lod=normalized->lodMinClamp,.max_lod=normalized->lodMaxClamp,.max_anisotropy=normalized->maxAnisotropy};
+        .min_lod=normalized->lodMinClamp,.max_lod=normalized->lodMaxClamp,
+        .max_anisotropy=normalized->maxAnisotropy > D3D12_MAX_ANISOTROPY ? D3D12_MAX_ANISOTROPY : normalized->maxAnisotropy};
     if (!address(normalized->addressModeU,&result.address_u) || !address(normalized->addressModeV,&result.address_v) ||
         !address(normalized->addressModeW,&result.address_w) || !compare(normalized->compare,&result.compare)) return false;
     *out = result;

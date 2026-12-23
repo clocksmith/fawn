@@ -42,6 +42,14 @@ static void samplers(void)
     assert(desc.min_filter==DOE_DX_NEAREST && desc.mag_filter==DOE_DX_LINEAR && desc.mip_filter==DOE_DX_LINEAR &&
         desc.address_u==DOE_DX_CLAMP && desc.address_v==DOE_DX_REPEAT && desc.address_w==DOE_DX_MIRROR &&
         desc.min_lod==2 && desc.max_lod==7 && desc.max_anisotropy==1 && desc.compare==DOE_DX_SAMPLER_NO_COMPARE);
+    /* WebGPU clamps maxAnisotropy to the platform maximum, 16 in D3D12. */
+    WGPUSamplerDescriptor anisotropic=input;
+    anisotropic.minFilter=WGPUFilterMode_Linear;
+    const uint16_t requested[]={4,16,17,1000}, used[]={4,16,16,16};
+    for (size_t i=0;i<sizeof(requested)/sizeof(*requested);++i) {
+        anisotropic.maxAnisotropy=requested[i];
+        assert(native_d3d12_sampler_descriptor(&anisotropic,&desc) && desc.max_anisotropy==used[i]);
+    }
     const WGPUCompareFunction comparisons[] = {WGPUCompareFunction_Never,WGPUCompareFunction_Less,
         WGPUCompareFunction_Equal,WGPUCompareFunction_LessEqual,WGPUCompareFunction_Greater,
         WGPUCompareFunction_NotEqual,WGPUCompareFunction_GreaterEqual,WGPUCompareFunction_Always};

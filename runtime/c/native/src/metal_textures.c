@@ -2,6 +2,9 @@
 #include "metal_frontend.h"
 #include <stdlib.h>
 
+/* Metal's maxAnisotropy range is 1..16; WebGPU clamps a larger request. */
+enum { METAL_MAX_ANISOTROPY = 16 };
+
 native_failure native_metal_initialize_texture(native_device *device, native_texture *texture,
     const doe_mtl_texture_desc *desc, bool wait)
 {
@@ -299,7 +302,8 @@ WGPUSampler native_metal_create_sampler(native_device *device, const WGPUSampler
     doe_mtl_sampler_desc native = {.min_filter=resolved.minFilter == WGPUFilterMode_Linear ? DOE_MTL_FILTER_LINEAR : DOE_MTL_FILTER_NEAREST,
         .mag_filter=resolved.magFilter == WGPUFilterMode_Linear ? DOE_MTL_FILTER_LINEAR : DOE_MTL_FILTER_NEAREST,
         .mip_filter=resolved.mipmapFilter == WGPUMipmapFilterMode_Linear ? DOE_MTL_FILTER_LINEAR : DOE_MTL_FILTER_NEAREST,
-        .min_lod=resolved.lodMinClamp,.max_lod=resolved.lodMaxClamp,.max_anisotropy=resolved.maxAnisotropy};
+        .min_lod=resolved.lodMinClamp,.max_lod=resolved.lodMaxClamp,
+        .max_anisotropy=resolved.maxAnisotropy > METAL_MAX_ANISOTROPY ? METAL_MAX_ANISOTROPY : resolved.maxAnisotropy};
     const WGPUAddressMode modes[3] = {resolved.addressModeU,resolved.addressModeV,resolved.addressModeW};
     doe_mtl_address *targets[3] = {&native.address_u,&native.address_v,&native.address_w};
     for (size_t i=0;i<3;++i) *targets[i] = modes[i] == WGPUAddressMode_Repeat ? DOE_MTL_ADDRESS_REPEAT :
