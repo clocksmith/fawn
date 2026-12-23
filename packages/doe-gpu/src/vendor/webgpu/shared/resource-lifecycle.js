@@ -137,10 +137,24 @@ function isInvalidResource(value) {
   return value?._invalid === true;
 }
 
+// A pipeline owns the layouts it produced. They keep the provider's device
+// alive, so releasing the pipeline releases them instead of leaving them to be
+// collected. Bind groups made from them hold their own native reference.
 function releaseOwnedResource(resource) {
   const release = RESOURCE_RELEASES.get(resource);
-  if (release) destroyResource(resource, release);
-  else resource.destroy?.();
+  if (!release) {
+    resource.destroy?.();
+    return;
+  }
+  const layouts = resource._cachedLayouts;
+  try {
+    destroyResource(resource, release);
+  } finally {
+    for (const layout of layouts?.values() ?? []) {
+      if (layout) releaseOwnedResource(layout);
+    }
+    layouts?.clear();
+  }
 }
 
 function assertObject(value, path, label) {

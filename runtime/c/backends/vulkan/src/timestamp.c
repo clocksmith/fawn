@@ -57,6 +57,9 @@ doe_vk_status doe_vk_timestamp_normalizer_create(doe_vk_context *context,
         doe_vk_timestamp_normalizer_release(normalizer);
         return status;
     }
+    /* Private scratch: each resolve writes the exact range that its dispatch and
+     * copy then read, so no recording, reusable ones included, clears it first. */
+    normalizer->scratch->needs_zero = false;
     *out = normalizer;
     return doe_vk_fail(DOE_VK_OK, "timestamp normalizer ready", error);
 }
