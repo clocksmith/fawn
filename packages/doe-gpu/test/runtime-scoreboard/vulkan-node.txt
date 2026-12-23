@@ -1,145 +1,144 @@
 c: llvmpipe (LLVM 21.1.8, 256 bits) through libwebgpu_doe_c.so
 js: llvmpipe (LLVM 21.1.8, 256 bits) through doe-js-vulkan-node-f7510021f39d722f.node
 
-## Pass on both: 22
-adapter-release                 c pass  js pass
-bundle-state                    c pass  js pass
-debug-groups                    c pass  js pass
-destroyed-buffer-bind-group     c pass  js pass
-device-collect                  c pass  js pass
-dispatch-finish-validation      c pass  js pass
-doe-proof-cli-clean-install     c pass  js pass
-fallback-adapter                c pass  js pass
-feature-dependencies            c pass  js pass
-indirect-draw-limits            c pass  js pass
-labeled-compute-pass            c pass  js pass
-multidispatch-submit-coherence  c pass  js pass
-multipass-compute-chain         c pass  js pass
-null-bind-group-layouts         c pass  js pass
-one-shot-resources              c pass  js pass
-overdispatch-robust-storage     c pass  js pass
-shader-preflight                c pass  js pass
-strip-index-format              c pass  js pass
-texture-copy-same-texture       c pass  js pass
-texture-copy-then-compute       c pass  js pass
-texture-destroy-memory          c pass  js pass
-zero-size-buffers               c pass  js pass
+## Pass on both: 27
+adapter-release                  c pass  js pass
+bundle-state                     c pass  js pass
+compute-copy-readback-coherence  c pass  js pass
+debug-groups                     c pass  js pass
+destroyed-buffer-bind-group      c pass  js pass
+device-collect                   c pass  js pass
+dispatch-finish-validation       c pass  js pass
+doe-proof-cli-clean-install      c pass  js pass
+fallback-adapter                 c pass  js pass
+feature-dependencies             c pass  js pass
+first-kernel                     c pass  js pass
+governed-first-kernel            c pass  js pass
+indirect-draw-limits             c pass  js pass
+labeled-compute-pass             c pass  js pass
+multidispatch-submit-coherence   c pass  js pass
+multipass-compute-chain          c pass  js pass
+null-bind-group-layouts          c pass  js pass
+one-shot-resources               c pass  js pass
+overdispatch-robust-storage      c pass  js pass
+queue-write-work-done            c pass  js pass
+shader-preflight                 c pass  js pass
+strip-index-format               c pass  js pass
+texture-copy-same-texture        c pass  js pass
+texture-copy-then-compute        c pass  js pass
+texture-destroy-memory           c pass  js pass
+wgsl-language-features           c pass  js pass
+zero-size-buffers                c pass  js pass
 
-## C only: 57
-3d-color-attachment              c pass  js fail
+## C only: 51
+3d-color-attachment           c pass  js fail
     js: AssertionError [ERR_ASSERTION]: 3d attachments with in-range depth slices are valid
-adapter-pci-identity             c pass  js fail
+adapter-pci-identity          c pass  js fail
     js: AssertionError [ERR_ASSERTION]: doe-js: vendorID is an integer
-auto-layout-exclusivity          c pass  js fail
+auto-layout-exclusivity       c pass  js fail
     js: AssertionError [ERR_ASSERTION]: compute: its own automatic layout is valid
-bind-group-entry-rules           c pass  js fail
+bind-group-entry-rules        c pass  js fail
     js: AssertionError [ERR_ASSERTION]: sampled texture
-binding-number-limit             c pass  js fail
+binding-number-limit          c pass  js fail
     js: AssertionError [ERR_ASSERTION]: @binding(999) shader modules
-binding-resource-shorthand       c pass  js fail
+binding-resource-shorthand    c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-color-bytes-per-sample           c pass  js fail
+color-bytes-per-sample        c pass  js fail
     js: AssertionError [ERR_ASSERTION]: a bundle encoder with color formats at the limit is valid
-command-recording                c pass  js fail
-    js: Error: doe-gpu: the selected provider /runtime-disabled-by-scoreboard does not exist (DOE_WEBGPU_LIB/DOE_LIB); an explicit override never falls back …
-compute-copy-readback-coherence  c pass  js fail
-    js: TypeError: staging._mapReadCopyUnmap is not a function
-compute-program                  c pass  js fail
-    js: AssertionError [ERR_ASSERTION]: Missing expected exception.
-creation-errors                  c pass  js fail
+command-recording             c pass  js fail
+    js: TypeError: Cannot read properties of undefined (reading 'commands')
+compute-program               c pass  js fail
+    js: Error: shaders.ordered: expected valid WGSL; received WGSL 4:32: invalid or reserved name '='
+creation-errors               c pass  js fail
     js: AssertionError [ERR_ASSERTION]: createBuffer returns a GPUBuffer
-destroyed-texture                c pass  js fail
+destroyed-texture             c pass  js fail
     js: AssertionError [ERR_ASSERTION]: createView of a destroyed texture is valid
-device-lost                      c pass  js fail
+device-lost                   c pass  js fail
     js: DOMException [OperationError]: Device has been destroyed
-draw-bind-groups                 c pass  js fail
+draw-bind-groups              c pass  js fail
     js: AssertionError [ERR_ASSERTION]: pass draw with an equal explicit layout is valid
-dynamic-offsets                  c pass  js fail
+dynamic-offsets               c pass  js fail
     js: AssertionError [ERR_ASSERTION]: compute dynamic offsets encode without errors
-encoder-open-state               c pass  js fail
+encoder-open-state            c pass  js fail
     js: AssertionError [ERR_ASSERTION]: draw on an ended render pass
-encoder-validation               c pass  js fail
+encoder-validation            c pass  js fail
     js: AssertionError [ERR_ASSERTION]: 7 "256" and 256.75 convert to 256; undefined unbinds
-error-routing                    c pass  js fail
+error-routing                 c pass  js fail
     js: AssertionError [ERR_ASSERTION]: misaligned copy then invalid-object copy: finish() returns an invalid command buffer
-explicit-layout-overdispatch     c pass  js fail
+explicit-layout-overdispatch  c pass  js fail
     js: Error: explicit-layout overdispatch produced [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; expected first nine near 0.7310585786300049
-external-texture-view            c pass  js fail
+external-texture-view         c pass  js fail
     js: AssertionError [ERR_ASSERTION]: externalTexture layout
-first-kernel                     c pass  js fail
-    js: FAIL: provider uses Doe native runtime -- {"module":"doe-gpu","loaded":true,"loadError":"","defaultCreateArgs":[],"doeNative":false,"libraryFlavor":"…
-governed-first-kernel            c pass  js fail
-    js: {
-gpu-namespace                    c pass  js fail
+gpu-namespace                 c pass  js fail
     js: FAIL: command encoder finish with open compute pass is a validation error -- Encoder is finished or a pass is open
-high-binding-numbers             c pass  js fail
+high-binding-numbers          c pass  js fail
     js: AssertionError [ERR_ASSERTION]: 40: matching layout
-high-compute-bindings            c pass  js fail
+high-compute-bindings         c pass  js fail
     js: Error: high compute bindings produced 0; expected 6
-indirect-dispatch-limits         c pass  js fail
+indirect-dispatch-limits      c pass  js fail
     js: TypeError: pass.dispatchWorkgroupsIndirect is not a function
-indirect-texture-bindings        c pass  js fail
+indirect-texture-bindings     c pass  js fail
     js: TypeError: indirectPass.dispatchWorkgroupsIndirect is not a function
-live-simulation                  c pass  js fail
-    js: Error: adapter?.destroy is not a function
-long-submitted-work              c pass  js skip
-    js: skip: calibrated queue ran 1 ms, under the 2 s deadline being tested
-multi-target-bundle              c pass  js fail
+live-simulation               c pass  js fail
+    js: Error: device.gpuRecording: expected Vulkan GPU recording with a current addon and library; received unavailable
+long-submitted-work           c pass  js fail
+    js: Error: the workload was rejected: WGSL 3:5: uniform bindings currently support fixed arrays of three- or four-component numeric vectors
+multi-target-bundle           c pass  js fail
     js: AssertionError [ERR_ASSERTION]: a bundle with the pass layout executes without errors
-native-texture-commands          c pass  js fail
+native-texture-commands       c pass  js fail
     js: Error: storage texture dispatch/readback iteration 0 produced [0, 0, 0, 0]; expected [64, 128, 191, 255]
-nested-blocks                    c pass  js fail
+nested-blocks                 c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
-occlusion-query                  c pass  js fail
+occlusion-query               c pass  js fail
     js: TypeError: device.createQuerySet is not a function
-pipeline-layout-bindings         c pass  js fail
+pipeline-layout-bindings      c pass  js fail
     js: AssertionError [ERR_ASSERTION]: compute pipeline with a matching layout is valid
-queue-write-work-done            c pass  js fail
-    js: TypeError: queue.hasPendingSubmissions is not a function
-render-bind-groups               c pass  js fail
+render-bind-groups            c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-render-pass-admission            c pass  js fail
+render-pass-admission         c pass  js fail
     js: AssertionError [ERR_ASSERTION]: a pass with both aspects with all ops is valid
-render-pass-descriptor           c pass  js fail
+render-pass-descriptor        c pass  js fail
     js: TypeError: device.createQuerySet is not a function
-render-pipeline-entry-points     c pass  js fail
+render-pipeline-entry-points  c pass  js fail
     js: TypeError: Right-hand side of 'instanceof' is not an object
-render-raster-state              c pass  js fail
+render-raster-state           c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-render-state-values              c pass  js fail
+render-state-values           c pass  js fail
     js: AssertionError [ERR_ASSERTION]: linear filtering read 0, expected 0.5
-set-immediates                   c pass  js fail
+set-immediates                c pass  js fail
     js: AssertionError [ERR_ASSERTION]: 3-byte content
-shader-semantics                 c pass  js fail
-    js: FAIL: declaration identifier diagnostics: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-srgb-view-formats                c pass  js fail
+srgb-view-formats             c pass  js fail
     js: AssertionError [ERR_ASSERTION]: rgba8unorm texel 0: srgb view decoded as unorm
-stage-storage-limits             c pass  js fail
+stage-storage-limits          c pass  js fail
     js: AssertionError [ERR_ASSERTION]: 9 fragment entries exceed maxStorageBuffersInFragmentStage
-stencil-binding                  c pass  js fail
+stencil-binding               c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-storage-texture-visibility       c pass  js fail
+storage-texture-visibility    c pass  js fail
     js: Error: storage texture visibility produced [0, 0]; expected [11, 29]
-texture-copy-aspects             c pass  js fail
+texture-copy-aspects          c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
-texture-view-defaults            c pass  js fail
+texture-view-defaults         c pass  js fail
     js: AssertionError [ERR_ASSERTION]: 2d-array default view binds: bindGroup.layout: expected a layout on this device
-texture-view-swizzle             c pass  js fail
+texture-view-swizzle          c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-texture-write-layout             c pass  js fail
+texture-write-layout          c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-timestamp-normalization          c pass  js fail
+timestamp-normalization       c pass  js fail
     js: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
-timestamp-query                  c pass  js fail
+timestamp-query               c pass  js fail
     js: AssertionError [ERR_ASSERTION]: selected adapter must support timestamp-query
-usage-scope                      c pass  js fail
+usage-scope                   c pass  js fail
     js: AssertionError [ERR_ASSERTION]: sampling another layer than the attachment is valid
-webgpu-globals                   c pass  js fail
+webgpu-globals                c pass  js fail
     js: AssertionError [ERR_ASSERTION]: GPUAdapter is installed
-wgsl-language-features           c pass  js fail
-    js: AssertionError [ERR_ASSERTION]: wgslLanguageFeatures is the same object on every read
-wrapper-internals                c pass  js fail
+wrapper-internals             c pass  js fail
     js: TypeError: device.createQuerySet is not a function
+
+## Neither: 1
+shader-semantics  c fail  js fail
+    c: FAIL: an override-expression initializes a private variable / batched: GPUPipelineError: GPUDevice.createComputePipeline: GPUShaderModule is invalid …
+    c known: the C compiler rejects `override N: u32 = 6u; var<private> value: u32 = N;`, which WGSL allows
+    js: FAIL: declaration identifier diagnostics: AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
 
 ## Not applicable on this machine: 2
 metal-buffer-limits        c skip  js skip
@@ -176,4 +175,4 @@ native-map-access          c pass
 native-reflection          c pass
 native-render-ownership    c pass
 
-81 tests of WebGPU behaviour: C passes 79, JavaScript passes 22. 15 more test the C runtime itself.
+81 tests of WebGPU behaviour: C passes 78, JavaScript passes 27. 15 more test the C runtime itself.
