@@ -3,7 +3,7 @@
 import { failValidation } from './gpu-errors.js';
 import { requireUsable } from './gpu-core.js';
 import { CONSTRUCT, GPUObjectBase, KIND, defineInterface, requireState, stateOf } from './gpu-object.js';
-import { WGSLError } from './wgsl-parse.js';
+import { WGSLError } from './wgsl.js';
 import { createWGSLModule, reflectWGSL } from './wgsl.js';
 import { required, toDictionary, toDouble, toLabel, toRecord, toUSVString } from './webidl.js';
 

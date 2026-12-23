@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { compileWGSL, validateWGSL, WGSLError } from './wgsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
-import { resolveWGSL } from './wgsl-resolve.js';
 import { deviceTest } from './tests/frontend-fixture.js';
 import { storageValues, vectorValues } from './tests/wgsl-vector-values.js';
 import { storageStruct } from './tests/wgsl-storage-struct.js';
@@ -121,7 +120,7 @@ test('compute entry parameters are typed and unique by name and builtin', () => 
     assert.throws(() => validateWGSL(workgroupInputs.replace(before, after)), WGSLError);
   }
   assert.match(compileWGSL(workgroupInputs).msl, /uint doe_local_invocation_index \[\[thread_index_in_threadgroup\]\]/);
-  assert.match(compileWGSLToHLSL(workgroupInputs).hlsl, /uint doe_local_invocation_index : SV_GroupIndex/);
+  assert.match(compileWGSLToHLSL(workgroupInputs).hlsl, /uint local_invocation_index : SV_GroupIndex/);
 });
 
 test('constant integer division errors are detected before target emission', () => {
@@ -214,12 +213,12 @@ test('bound arrays follow selected entry, stable bind coordinates and WGSL types
   assert.deepEqual(compileWGSLToSPIRV(indexed).bindings, reference);
   assert.deepEqual(compileWGSLToHLSL(indexed).bindings, reference);
   const hlsl = compileWGSLToHLSL(signed, 'first');
-  assert.match(hlsl.hlsl, /RWStructuredBuffer<int> b0 : register\(u4, space2\)/);
+  assert.match(hlsl.hlsl, /RWByteAddressBuffer \w+ : register\(u4, space2\)/);
   assert.match(hlsl.hlsl, /numthreads\(2, 3, 1\)/);
-  assert.match(hlsl.hlsl, /GetDimensions\(count, stride\)/);
+  assert.match(compileWGSLToHLSL(indexed).hlsl, /GetDimensions\(bytes\)/);
   assert.match(
     compileWGSLToHLSL(indexed).hlsl,
-    /StructuredBuffer<uint> b0 : register\(t0, space0\)/,
+    /(?<!RW)ByteAddressBuffer \w+ : register\(t0, space0\)/,
   );
   assert.equal(hlsl.targetProfile, 'cs_6_0');
 });
@@ -233,16 +232,15 @@ test('while resolves its boolean condition in the enclosing scope and rebinds bo
     }
     x = 4u;
   }`;
-  const [outer, loop, assign] = resolveWGSL(source, 'main').body;
-  const [inner, branch] = loop.body;
-  assert.equal(loop.condition.type, 'bool');
-  assert.equal(loop.condition.left.id, outer.variable.id);
-  assert.equal(inner.value.left.id, outer.variable.id);
-  assert.notEqual(inner.variable.id, outer.variable.id);
-  assert.equal(branch.condition.left.id, inner.variable.id);
-  assert.equal(branch.yes[0].kind, 'break');
-  assert.equal(branch.no[0].kind, 'continue');
-  assert.equal(assign.target.id, outer.variable.id);
+  const lines = compileWGSL(source).msl.split('\n').map(line => line.trim());
+  const name = pattern => pattern.exec(lines.find(line => pattern.test(line)))[1];
+  const outer = name(/^uint (x_\d+) = 0u;$/), inner = name(/^uint (x_\d+) = x_\d+ \+ 1u;$/);
+  assert.notEqual(inner, outer);
+  assert.ok(lines.includes(`for (; ${outer} < 3u; ) {`));
+  assert.ok(lines.includes(`uint ${inner} = ${outer} + 1u;`));
+  const branch = lines.indexOf(`if (${inner} == 1u) {`);
+  assert.deepEqual(lines.slice(branch + 1, branch + 4), ['break;', '} else {', 'continue;']);
+  assert.ok(lines.includes(`${outer} = 4u;`));
 });
 
 test('runtime array indices lower to guarded access; a nested comment cannot change the module', () => {

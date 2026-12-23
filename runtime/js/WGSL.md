@@ -65,18 +65,20 @@ inputs and fragment outputs. `blendSrc` is `null`, 0 or 1.
 ```js
 generateSPIRV(module, stage)                      // { spirv: Uint32Array, entryPoint }
 generateMSL(module, stage, { slot, sampleMask })  // { msl, entryPoint, bindings, usesBufferSizes }
-generateHLSL(module, stage, { interstageMask })   // { hlsl, entryPoint, targetProfile }
+generateHLSL(module, stage, { interstageMask, snorm10Mask })
+                                                  // { hlsl, entryPoint, targetProfile, needs16BitTypes }
 ```
 
 The returned `entryPoint` is the name in the generated code.
 
-| Option | Stage | Default | Status |
-| --- | --- | --- | --- |
-| `sampleMask` | `fragment` | `0xffffffff` | Implemented. |
-| `interstageMask` | `vertex` | every output | Not implemented. Any value throws `WGSLError`. |
+| Option | Stage | Default |
+| --- | --- | --- |
+| `sampleMask` | `fragment` | `0xffffffff` |
+| `interstageMask` | `vertex` | every output |
+| `snorm10Mask` | `vertex` | 0 |
 
-Both are unsigned 32-bit numbers. Passing one for another stage, or a value that is not one, throws `TypeError`.
-Neither changes `reflectWGSL`, which describes the WGSL interface.
+All are unsigned 32-bit numbers. Passing one for another stage, or a value that is not one, throws `TypeError`.
+None changes `reflectWGSL`, which describes the WGSL interface.
 
 ### SPIR-V
 
@@ -105,8 +107,8 @@ explicit layout makes more entries visible than the shader uses. `bindings` in t
 
 Vertex input `@location(n)` is `[[attribute(n)]]`.
 
-`textureStore` on a `read_write` storage texture is followed directly by `texture.fence()`. WGSL lets an invocation read back its own store, and Metal does not promise
-that without the fence: on an Apple M3 a `textureLoad` after a `textureStore` returned `0,0,0,1`. A `write` texture
+`textureStore` on a `read_write` storage texture is followed directly by `texture.fence()`. WGSL lets an invocation
+read back its own store, and Metal does not promise that without the fence: on an Apple M3 a `textureLoad` after a `textureStore` returned `0,0,0,1`. A `write` texture
 needs no fence, because it cannot be read.
 
 `sampleMask` is WebGPU's `multisample.mask`, which a Metal pipeline descriptor cannot hold. The generated fragment
@@ -117,11 +119,36 @@ function to carry the mask, so the driver must handle or reject that case itself
 ### HLSL
 
 A resource uses register `b`, `t`, `u` or `s` with the number of its binding, in the space of its group. Vertex input
-`@location(n)` has the semantic `TEXCOORDn`. Space 7 is reserved for hidden constants, so `maxBindGroups` must stay at
-7 or less.
+`@location(n)` has the semantic `TEXCOORDn`. Compile with DXC `-HV 2021`, and `-enable-16bit-types` when
+`needs16BitTypes` is true. The profile is then Shader Model 6.2 instead of 6.0.
 
-D3D12 matches vertex outputs to fragment inputs by register, so both stages must declare the same fields in the same
-order. This is the rule for `interstageMask`; today the generator keeps source order and every output.
+| Resource | HLSL | View |
+| --- | --- | --- |
+| `var<uniform>` | `cbuffer` of `uint4` rows | CBV |
+| `var<storage, read>` | `ByteAddressBuffer` | raw SRV: `R32_TYPELESS`, stride 0 |
+| `var<storage, read_write>` | `RWByteAddressBuffer` | raw UAV: `R32_TYPELESS`, stride 0 |
+| `texture_2d`, `texture_depth_2d`, `texture_storage_2d` | `Texture2DArray`, `RWTexture2DArray` | array view, layer 0 is read |
+| `texture_cube`, `texture_depth_cube` | `TextureCubeArray` | array view, cube 0 is read |
+| other textures | the type of the same shape | that shape |
+
+Storage textures with `read` access are SRVs, the others are UAVs. A raw view starts at a multiple of 16 bytes and its
+size is a multiple of 4, both of which WebGPU offsets already meet.
+
+Space 7 holds hidden constants, so `maxBindGroups` must stay at 7 or less. The shader declares each only when it needs
+it.
+
+| Register | Content |
+| --- | --- |
+| `b0` | `num_workgroups`, three words |
+| `b1` | first vertex (the base vertex of an indexed draw), then first instance |
+| `b3` | immediates |
+
+`subgroup_id` and `num_subgroups` have no HLSL equivalent and throw `WGSLError`.
+
+Bit `n` of `snorm10Mask` is set when the attribute at `@location(n)` has the format `snorm10-10-10-2`, which DXGI does
+not have. The shader then takes the bits as `uint4`, so bind the attribute as `R10G10B10A2_UINT`.
+
+D3D12 matches vertex outputs to fragment inputs by register, so both stages declare the same fields in the same order.
 
 - Vertex outputs and fragment inputs are declared by ascending location, then builtins. This does not depend on the
   option.
@@ -131,9 +158,15 @@ order. This is the rule for `interstageMask`; today the generator keeps source o
 - With the option, an output location above 31 throws `WGSLError`. Without it, every output is declared.
 - Compile both stages with DXC `-pack-prefix-stable`, so that a builtin after the user fields does not move them.
 
+## Loops
+
+Metal and Direct3D compilers may assume that every loop ends, and then remove code around one that does not. The
+lowering marks counting loops that must end. In MSL and HLSL every other loop also counts its rounds and stops after
+2^64.
+
 ## Known gaps
 
 - Uniformity analysis is missing. A barrier, a derivative or an implicit-level texture sample in non-uniform control
   flow is accepted, although WGSL refuses it. The test "workgroup, private, pointer and barrier restrictions are checked
   before emission" in `wgsl-workgroup-memory.test.js` fails for this reason.
-- The HLSL generator still uses the first compiler and accepts a much smaller part of WGSL.
+- `frag_depth` is not clamped to the viewport's depth range.

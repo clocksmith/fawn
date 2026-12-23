@@ -45,6 +45,7 @@ class Program {
     this.name = declaration.name;
     this.stage = declaration.stage;
     this.nextId = 1;
+    this.writes = 0; // Number of writes to variables so far.
     this.waiting = []; // Bodies still to lower.
     this.constants = []; // Constant arrays and matrices that are indexed dynamically.
     this.specialized = new Map();
