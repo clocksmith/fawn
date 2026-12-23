@@ -8,18 +8,25 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from bench.lib.doe_c_package import packaged_c_library  # noqa: E402
+
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--doe-bin",
-        default="runtime/zig/zig-out/bin/doe-zig-runtime",
+        default="runtime/c/runtime-cli/bin/doe-c-runtime",
         help="Doe runtime binary path.",
     )
     parser.add_argument(
@@ -163,15 +170,8 @@ def stripped_size_bytes(path: Path) -> int | None:
 
 
 def resolve_default_doe_lib() -> Path | None:
-    candidates = [
-        Path("runtime/zig/zig-out/lib/libwebgpu_doe.dylib"),
-        Path("runtime/zig/zig-out/lib/libwebgpu_doe.so"),
-        Path("runtime/zig/zig-out/lib/libwebgpu_doe.dll"),
-    ]
-    for candidate in candidates:
-        if candidate.exists():
-            return candidate
-    return None
+    library = packaged_c_library()
+    return library if library.exists() else None
 
 
 def measure_artifact(label: str, path: Path) -> dict[str, Any]:

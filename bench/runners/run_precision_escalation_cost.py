@@ -30,7 +30,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from bench.lib.bench_utils import load_json
 from bench.runners.run_determinism_probe import (
-    RUNTIME_BIN,
+    runtime_binary,
     runtime_env,
 )
 
@@ -298,7 +298,7 @@ def run_runtime(
     This includes CPU overhead from process launch; document this limitation.
     """
     command = [
-        str(RUNTIME_BIN),
+        str(runtime_binary(backend_lane)),
         "--commands", str(commands_path),
         "--quirk-mode", "trace",
         "--vendor", "apple",
@@ -320,7 +320,7 @@ def run_runtime(
     completed = subprocess.run(
         command,
         cwd=REPO_ROOT,
-        env=runtime_env(backend_lane),
+        env=runtime_env(),
         capture_output=True,
         text=True,
         check=False,
@@ -600,9 +600,6 @@ def build_pareto_curve(
 def main() -> int:
     args = parse_args()
 
-    if not RUNTIME_BIN.exists():
-        print(f"ERROR: runtime binary missing: {RUNTIME_BIN}", file=sys.stderr)
-        return 1
 
     # Find exercise report
     if args.exercise_report:

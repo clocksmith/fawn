@@ -53,7 +53,7 @@ def _refresh_smoke_hashes(payload: dict[str, Any]) -> None:
 def _source_smoke_report(root: Path) -> dict[str, Any]:
     payload = json.loads(SMOKE_SAMPLE_PATH.read_text(encoding="utf-8"))
     chrome_path = str(root / "browser/chromium/src/out/fawn_release/Chromium")
-    doe_lib_path = str(root / "runtime/zig/zig-out/lib/libwebgpu_doe.dylib")
+    doe_lib_path = str(root / "runtime/c/native/lib/libwebgpu_doe_c.dylib")
     payload["chromePath"] = chrome_path
     for row in payload["modeResults"]:
         artifact = row["runtimeSelection"]["artifactIdentity"]

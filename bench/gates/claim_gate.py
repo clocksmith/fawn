@@ -38,7 +38,7 @@ from native_compare_modules.config_support import (
 
 # Doe-side execution: every registered runtime CLI backend plus legacy names.
 _DOE_EXECUTION_BACKENDS = doe_runtime_providers.native_execution_backends() | {"webgpu-ffi", "native"}
-# Dawn execution: the Zig Dawn delegate, dawn-perf-tests, and the Dawn-role
+# Dawn execution: the delegate of old receipts, dawn-perf-tests, and the Dawn-role
 # runtime CLIs of config/doe-runtime-providers.json (dawn_direct_vulkan).
 _DAWN_EXECUTION_BACKENDS = frozenset({"dawn_delegate", "dawn-perf-tests"}) | doe_runtime_providers.dawn_execution_backends()
 VALID_COMPARISON_STATUSES = {"comparable", "diagnostic"}

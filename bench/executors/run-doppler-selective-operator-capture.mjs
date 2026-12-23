@@ -7,6 +7,7 @@ import { extname, resolve } from 'node:path';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { packagedCLibrary } from '../lib/doe-c-library.mjs';
 import { loadVendorNodeScenario } from './vendor-node/scenario.js';
 import { importFromPath, resolvePrompt, resolveRepoPath } from './vendor-node/shared.js';
 
@@ -223,7 +224,7 @@ async function main() {
   const providerModulePath = resolveRepoPath('packages/doe-gpu/src/compute.js');
   const providerContractPath = resolveRepoPath('packages/doe-gpu/src/node-webgpu.js');
   const nativeAddonPath = resolve(repoRoot, 'packages/doe-gpu/build/Release/doe_napi.node');
-  const nativeLibraryPath = resolve(repoRoot, 'runtime/zig/zig-out/lib/libwebgpu_doe_full.so');
+  const nativeLibraryPath = packagedCLibrary(repoRoot);
   process.env.DOPPLER_NODE_WEBGPU_MODULE = providerModulePath;
   process.env.DOE_WEBGPU_LIB = nativeLibraryPath;
 

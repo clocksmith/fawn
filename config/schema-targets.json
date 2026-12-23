@@ -590,10 +590,6 @@
       "data": "config/webgpu-integration-chromium.json"
     },
     {
-      "schema": "config/doe-chromium-proc-surface.schema.json",
-      "data": "config/doe-chromium-proc-surface.json"
-    },
-    {
       "schema": "config/webgpu-spec-index.schema.json",
       "data": "config/webgpu-spec-index.jsonl"
     },
@@ -1508,10 +1504,6 @@
     {
       "schema": "config/tool-surfaces.schema.json",
       "data": "config/tool-surfaces.json"
-    },
-    {
-      "schema": "config/spec-diff-targets.schema.json",
-      "data": "config/spec-diff-targets.json"
     },
     {
       "schema": "config/doe-determinism-receipt.schema.json",

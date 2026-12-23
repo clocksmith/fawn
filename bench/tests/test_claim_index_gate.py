@@ -252,7 +252,7 @@ def _write_browser_release_artifacts(
         "kind": "browser_binary",
     }
     doe_runtime = {
-        "path": "runtime/zig/zig-out/lib/libwebgpu_doe.so",
+        "path": "runtime/c/native/lib/libwebgpu_doe_c.so",
         "sha256": UNIT_DOE_RUNTIME_SHA256,
         "kind": "doe_runtime",
     }
@@ -262,7 +262,7 @@ def _write_browser_release_artifacts(
         "kind": "dawn_fallback_runtime",
     }
     shader_compiler = {
-        "path": "runtime/zig/zig-out/bin/doe-zig-runtime",
+        "path": "runtime/c/compiler/build/doe-compiler-c",
         "sha256": UNIT_SHADER_COMPILER_SHA256,
         "kind": "shader_compiler",
     }
@@ -694,7 +694,7 @@ def _write_browser_release_artifacts(
         "activeRuntime": "doe",
         "activeBackend": "webgpu-doe",
         "webgpuAvailable": True,
-        "compilerPath": "runtime/zig/zig-out/bin/doe-zig-runtime",
+        "compilerPath": "runtime/c/compiler/build/doe-compiler-c",
         "tsirStatus": "available",
         "hostPlanStatus": "not_applicable",
         "cslStatus": "not_applicable",
@@ -706,7 +706,7 @@ def _write_browser_release_artifacts(
     proof_page_path = root / proof_page_rel_path
     proof_page_path.parent.mkdir(parents=True, exist_ok=True)
     proof_page_path.write_text(
-        f"<html><body>about:doe webgpu-doe runtime/zig/zig-out/bin/doe-zig-runtime available not_applicable hidden_fallback_disabled Fawn Doe 0.0.0-unit release_candidate release-candidate macos arm64 zip Fawn.app/Contents/MacOS/Chromium Fawn.app/Contents/Info.plist Fawn.app/Contents/Frameworks/libwebgpu_doe.so Fawn.app/Contents/Frameworks/libdawn_native.so {paths['releaseArchivePath']} {paths['releaseArchiveSha256']} {paths['downloadUrl']} {paths['releaseArchiveManifestPath']} {paths['releaseArchiveManifestSha256']} {paths['publicDownloadReceiptPath']} {' '.join(proof_page_recent_receipt_ids)} {' '.join(artifact['path'] for row in gallery_pages for artifact in row['receiptArtifacts'])} bench/out/unit/browser-dawn-execution-receipt.json bench/out/unit/browser-doe-execution-receipt.json</body></html>",
+        f"<html><body>about:doe webgpu-doe runtime/c/compiler/build/doe-compiler-c available not_applicable hidden_fallback_disabled Fawn Doe 0.0.0-unit release_candidate release-candidate macos arm64 zip Fawn.app/Contents/MacOS/Chromium Fawn.app/Contents/Info.plist Fawn.app/Contents/Frameworks/libwebgpu_doe.so Fawn.app/Contents/Frameworks/libdawn_native.so {paths['releaseArchivePath']} {paths['releaseArchiveSha256']} {paths['downloadUrl']} {paths['releaseArchiveManifestPath']} {paths['releaseArchiveManifestSha256']} {paths['publicDownloadReceiptPath']} {' '.join(proof_page_recent_receipt_ids)} {' '.join(artifact['path'] for row in gallery_pages for artifact in row['receiptArtifacts'])} bench/out/unit/browser-dawn-execution-receipt.json bench/out/unit/browser-doe-execution-receipt.json</body></html>",
         encoding="utf-8",
     )
     proof_page_artifact = {
@@ -3340,7 +3340,7 @@ def test_browser_chromium_claim_indexed_release_requires_proof_page_compiler_rel
         proof_surface = json.loads(proof_surface_path.read_text(encoding="utf-8"))
         proof_surface["proofPage"]["diagnostics"][
             "compilerPath"
-        ] = "runtime/zig/zig-out/bin/other-doe-compiler"
+        ] = "runtime/c/compiler/build/other-doe-compiler"
         _write_json(proof_surface_path, proof_surface)
 
         result = gate.evaluate_index(

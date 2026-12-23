@@ -14,6 +14,7 @@ from typing import Any
 
 import jsonschema
 
+from bench.lib import doe_runtime_providers
 from bench.lib.bench_utils import load_json_object as load_json
 from bench.lib.hash_utils import file_sha256 as artifact_sha256
 from native_compare_modules.reporting import safe_int, valid_sync_mode
@@ -99,8 +100,11 @@ def backend_telemetry_errors(trace_meta: dict[str, Any]) -> list[str]:
     if not isinstance(fallback_used, bool):
         errors.append("fallbackUsed missing/invalid")
 
+    # A fixed-backend CLI has no lane policy to hash.
     policy_hash = trace_meta.get("selectionPolicyHash")
-    if not isinstance(policy_hash, str) or not policy_hash:
+    if doe_runtime_providers.requires_selection_policy(str(backend_id or "")) and (
+        not isinstance(policy_hash, str) or not policy_hash
+    ):
         errors.append("selectionPolicyHash missing/invalid")
 
     return errors

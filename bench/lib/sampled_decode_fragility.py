@@ -13,10 +13,7 @@ from bench.lib.bench_utils import load_json as load_bench_json
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_RUNTIME_CANDIDATES = [
-    REPO_ROOT / "runtime" / "zig" / "zig-out" / "bin" / "doe-zig-runtime",
-    REPO_ROOT / "runtime" / "zig-out" / "bin" / "doe-zig-runtime",
-]
+DEFAULT_RUNTIME_BIN = REPO_ROOT / "runtime" / "c" / "runtime-cli" / "bin" / "doe-c-runtime"
 RECEIPT_FILE_NAME = "sampled-decode.trace-meta.json.numeric-stability.jsonl"
 TRACE_META_FILE_NAME = "sampled-decode.trace-meta.json"
 TRACE_JSONL_FILE_NAME = "sampled-decode.trace.jsonl"
@@ -114,12 +111,12 @@ def find_runtime_bin(explicit_path: str | None) -> Path:
     candidates: list[Path] = []
     if explicit_path:
         candidates.append(Path(explicit_path))
-    candidates.extend(DEFAULT_RUNTIME_CANDIDATES)
+    candidates.append(DEFAULT_RUNTIME_BIN)
     for candidate in candidates:
         if candidate.exists():
             return candidate
     raise FileNotFoundError(
-        "doe-zig-runtime not found; build it with `zig build doe-runtime` or pass --runtime-bin"
+        "doe-c-runtime not found; build it with `make -C runtime/c/runtime-cli bench-bin` or pass --runtime-bin"
     )
 
 

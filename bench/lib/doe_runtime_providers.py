@@ -83,6 +83,18 @@ def dawn_execution_backends_for_api(api: str) -> frozenset[str]:
     return frozenset(b for p in _providers_with_role("dawn") for b, a in p.execution_backends if a == api)
 
 
+def execution_backends_for_lane(policy_backend: str, api: str) -> frozenset[str]:
+    """Backend ids a trace may report for a lane of backend-runtime-policy.json.
+
+    The policy names a product (`dawn_delegate`, `doe_<api>`); each runtime CLI
+    reports its own id for that product and API."""
+    if policy_backend == "dawn_delegate":
+        return dawn_execution_backends_for_api(api) | {policy_backend}
+    if policy_backend == f"doe_{api}":
+        return native_execution_backends_for_api(api)
+    return frozenset({policy_backend})
+
+
 def provider_for_execution_backend(execution_backend: str) -> DoeRuntimeProvider | None:
     for provider in load_providers():
         if any(b == execution_backend for b, _ in provider.execution_backends):

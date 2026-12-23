@@ -21,36 +21,32 @@ from bench.native_compare_modules.executor_registry import (
 
 
 class ExecutorRegistryTests(unittest.TestCase):
-    def test_resolves_doe_direct_executor(self) -> None:
-        template = resolve_executor_command_template("doe_direct_metal")
-        self.assertIn("doe-zig-runtime", template)
-        self.assertIn("--backend-lane metal_doe_comparable", template)
-        self.assertIn("--no-pipeline-cache", template)
-        self.assertEqual(resolve_executor_boundary("doe_direct_metal"), "commands")
+    def check_native(self, executor_id: str, runtime: str, boundary: str, *flags: str) -> None:
+        template = resolve_executor_command_template(executor_id)
+        self.assertIn(f"runtime/c/runtime-cli/bin/{runtime} ", template)
+        self.assertIn({"commands": "--commands {commands}", "plan": "--plan {plan}"}[boundary], template)
+        self.assertIn("--trace-meta {trace_meta}", template)
+        for flag in flags:
+            self.assertIn(flag, template)
+        self.assertEqual(resolve_executor_boundary(executor_id), boundary)
 
-    def test_resolves_cache_opt_in_metal_executors(self) -> None:
-        doe_template = resolve_executor_command_template("doe_direct_metal_cache")
-        dawn_template = resolve_executor_command_template("dawn_delegate_metal_cache")
-        self.assertIn("--backend-lane metal_doe_comparable", doe_template)
-        self.assertIn("--backend-lane metal_dawn_release", dawn_template)
-        self.assertNotIn("--no-pipeline-cache", doe_template)
-        self.assertNotIn("--no-pipeline-cache", dawn_template)
-        self.assertEqual(resolve_executor_boundary("doe_direct_metal_cache"), "commands")
-        self.assertEqual(resolve_executor_boundary("dawn_delegate_metal_cache"), "commands")
+    def test_resolves_doe_direct_executors(self) -> None:
+        for api in ("metal", "vulkan"):
+            with self.subTest(api=api):
+                self.check_native(f"doe_c_direct_{api}", "doe-c-runtime", "commands", "--execute")
+                self.check_native(f"doe_c_direct_plan_{api}", "doe-c-runtime", "plan")
 
-    def test_resolves_doe_direct_plan_executor(self) -> None:
-        template = resolve_executor_command_template("doe_direct_plan_metal")
-        self.assertIn("doe-plan-executor", template)
-        self.assertIn("--plan {plan}", template)
-        self.assertIn("--backend-lane metal_doe_comparable", template)
-        self.assertEqual(resolve_executor_boundary("doe_direct_plan_metal"), "plan")
+    def test_resolves_dawn_direct_executors(self) -> None:
+        self.check_native("dawn_direct_vulkan", "dawn-c-runtime", "commands", "--execute")
+        self.check_native("dawn_c_direct_metal", "dawn-c-runtime", "commands", "--execute")
+        self.check_native("dawn_direct_plan_vulkan", "dawn-c-runtime", "plan")
+        self.check_native("dawn_c_direct_plan_metal", "dawn-c-runtime", "plan")
 
-    def test_resolves_doe_direct_plan_vulkan_executor(self) -> None:
-        template = resolve_executor_command_template("doe_direct_plan_vulkan")
-        self.assertIn("doe-plan-executor", template)
-        self.assertIn("--plan {plan}", template)
-        self.assertIn("--backend-lane vulkan_doe_comparable", template)
-        self.assertEqual(resolve_executor_boundary("doe_direct_plan_vulkan"), "plan")
+    def test_resolves_cache_opt_in_metal_executor(self) -> None:
+        self.check_native(
+            "doe_c_direct_metal_cache", "doe-c-runtime", "commands",
+            "--pipeline-cache-dir {pipeline_cache_dir}",
+        )
 
     def test_resolves_node_webgpu_executor(self) -> None:
         template = resolve_executor_command_template("node_webgpu_package")
@@ -161,20 +157,6 @@ class ExecutorRegistryTests(unittest.TestCase):
             "--provider doe-ffi",
             resolve_executor_command_template("doe_bun_package_ffi_prepared_resident_buffer_loads"),
         )
-
-    def test_resolves_direct_dawn_executor(self) -> None:
-        template = resolve_executor_command_template("dawn_direct_metal")
-        self.assertIn("webgpu-plan-executor", template)
-        self.assertIn("--plan {plan}", template)
-        self.assertIn("--trace-meta {trace_meta}", template)
-        self.assertEqual(resolve_executor_boundary("dawn_direct_metal"), "plan")
-
-    def test_resolves_dawn_delegate_plan_vulkan_executor(self) -> None:
-        template = resolve_executor_command_template("dawn_delegate_plan_vulkan")
-        self.assertIn("doe-plan-executor", template)
-        self.assertIn("--plan {plan}", template)
-        self.assertIn("--backend-lane vulkan_dawn_release", template)
-        self.assertEqual(resolve_executor_boundary("dawn_delegate_plan_vulkan"), "plan")
 
     def test_resolves_native_ort_doe_ep_executor(self) -> None:
         template = resolve_executor_command_template("ort_native_doe_ep")

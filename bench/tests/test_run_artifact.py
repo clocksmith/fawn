@@ -62,7 +62,7 @@ def _make_run_result() -> dict:
             {
                 "runIndex": 0,
                 "command": [
-                    "runtime/zig/zig-out/bin/doe-zig-runtime",
+                    "runtime/c/runtime-cli/bin/doe-c-runtime",
                     "--backend",
                     "native",
                 ],
@@ -109,7 +109,7 @@ def _make_run_result() -> dict:
         ],
         "stats": {"count": 1, "p50Ms": 8.0, "p95Ms": 8.0, "meanMs": 8.0},
         "timingsMs": [8.0],
-        "lastMeta": {"module": "doe-zig-runtime"},
+        "lastMeta": {"module": "doe-c-runtime"},
         "timingSources": ["doe-execution-total-ns"],
         "timingClasses": ["operation"],
         "resourceStats": {},
@@ -124,7 +124,7 @@ def _make_command_only_run_result() -> dict:
             {
                 "runIndex": 0,
                 "command": [
-                    "runtime/zig/zig-out/bin/doe-zig-runtime",
+                    "runtime/c/runtime-cli/bin/doe-c-runtime",
                     "--backend",
                     "native",
                 ],
@@ -178,7 +178,7 @@ class TestRunReceiptRoundTrip(unittest.TestCase):
         artifact = build_run_artifact(
             run_result=_make_run_result(),
             product="doe",
-            executor_id="doe_direct_vulkan",
+            executor_id="doe_c_direct_vulkan",
             workload_spec=_make_spec(),
             run_config=_make_run_config(),
             iterations=2,
@@ -188,7 +188,7 @@ class TestRunReceiptRoundTrip(unittest.TestCase):
         self.assertEqual(artifact["schemaVersion"], RUN_ARTIFACT_SCHEMA_VERSION)
         self.assertEqual(artifact["artifactKind"], RUN_ARTIFACT_KIND)
         self.assertEqual(artifact["product"], "doe")
-        self.assertEqual(artifact["executorId"], "doe_direct_vulkan")
+        self.assertEqual(artifact["executorId"], "doe_c_direct_vulkan")
         self.assertEqual(artifact["workloadManifest"]["ownership"], "standalone")
         self.assertEqual(artifact["workload"]["id"], "compute_test")
         self.assertEqual(artifact["invocation"]["iterations"], 2)
@@ -201,7 +201,7 @@ class TestRunReceiptRoundTrip(unittest.TestCase):
         artifact = build_run_artifact(
             run_result=_make_command_only_run_result(),
             product="doe",
-            executor_id="doe_direct_vulkan",
+            executor_id="doe_c_direct_vulkan",
             workload_spec=_make_spec(),
             run_config=_make_run_config(),
             iterations=1,
@@ -221,7 +221,7 @@ class TestRunReceiptRoundTrip(unittest.TestCase):
         return build_run_artifact(
             run_result=run_result,
             product="doe",
-            executor_id="doe_direct_vulkan",
+            executor_id="doe_c_direct_vulkan",
             workload_spec=_make_spec(),
             run_config=_make_run_config(),
             iterations=1,
@@ -325,7 +325,7 @@ class TestRunReceiptRoundTrip(unittest.TestCase):
                 execution_backend="doe_metal",
             ),
             product="doe",
-            executor_id="doe_direct_metal",
+            executor_id="doe_c_direct_metal",
             workload_spec=_make_spec(),
             run_config=_make_run_config(),
             iterations=2,
@@ -339,10 +339,19 @@ class TestRunReceiptRoundTrip(unittest.TestCase):
         )
         self.assertNotIn("nativeDelegate", artifact["runtimeIdentity"])
 
-    def test_dawn_delegate_receipt_pins_delegate_library(self) -> None:
+    def test_dawn_receipt_pins_the_dawn_library(self) -> None:
+        for backend, executor_id in (
+            ("dawn_c_metal", "dawn_c_direct_metal"),
+            ("dawn_direct_vulkan", "dawn_direct_vulkan"),
+            ("dawn_delegate", "dawn_delegate_metal"),
+        ):
+            with self.subTest(backend=backend):
+                self.check_dawn_library(backend, executor_id)
+
+    def check_dawn_library(self, backend: str, executor_id: str) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             library_path = Path(tmpdir) / "libwebgpu_dawn.dylib"
-            library_path.write_bytes(b"test-dawn-delegate-library")
+            library_path.write_bytes(b"test-dawn-library")
             artifact = build_run_artifact(
                 run_result=_with_sample_command_and_backend(
                     _make_run_result(),
@@ -353,10 +362,10 @@ class TestRunReceiptRoundTrip(unittest.TestCase):
                         "--backend",
                         "native",
                     ],
-                    execution_backend="dawn_delegate",
+                    execution_backend=backend,
                 ),
-                product="dawn_delegate",
-                executor_id="dawn_delegate_metal",
+                product="dawn-c",
+                executor_id=executor_id,
                 workload_spec=_make_spec(),
                 run_config=_make_run_config(),
                 iterations=2,
@@ -397,7 +406,7 @@ class TestRunReceiptRoundTrip(unittest.TestCase):
         artifact = build_run_artifact(
             run_result=_make_run_result(),
             product="doe",
-            executor_id="doe_direct_vulkan",
+            executor_id="doe_c_direct_vulkan",
             workload_spec=_make_spec(),
             run_config=_make_run_config(),
             iterations=2,
@@ -428,7 +437,7 @@ class TestRunReceiptRoundTrip(unittest.TestCase):
             "artifactKind": "run",
             "generatedAt": "2026-04-05T12:00:00+00:00",
             "product": "doe",
-            "executorId": "doe_direct_vulkan",
+            "executorId": "doe_c_direct_vulkan",
             "workloadContract": {
                 "path": str(WORKLOAD_MANIFEST_PATH),
                 "sha256": "a" * 64,

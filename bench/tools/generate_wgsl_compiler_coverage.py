@@ -171,6 +171,9 @@ def validate_spirv_report(entry: dict[str, Any]) -> dict[str, Any]:
         }
     payload = load_json_object(report_path)
     passed, reason = spirv_report_pass(payload)
+    # A report describes one compiler build; it says nothing about another.
+    if passed and payload.get("emitterSha256") != tools["emitter"]["sha256"]:
+        passed, reason = False, "SPIR-V validation report was made with another emitter"
     return {
         "pass": passed,
         "reason": reason,
@@ -310,7 +313,7 @@ def iter_search_files(path: Path) -> list[Path]:
     return sorted(
         candidate
         for candidate in path.rglob("*")
-        if candidate.is_file() and candidate.suffix in {".c", ".h", ".js", ".json", ".zig"}
+        if candidate.is_file() and candidate.suffix in {".c", ".h", ".js", ".json"}
     )
 
 

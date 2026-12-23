@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Split coverage gate: validates core and full command-coverage ledgers against
-the canonical Zig command contract and surface schemas.
+the command kinds the C runtime CLI executes and the surface schemas.
 
 Checks:
 1. Schema validation for both ledger files.
-2. Command-kind completeness: every scoped Zig command kind has a ledger entry.
-3. Count invariant: ledger counts match the canonical scope metadata.
-4. Superset invariant: full coreCoverage is a strict superset of core coverage.
+2. Command-kind completeness: core and full-only entries together are exactly the
+   kinds in runtime/c/runtime-cli/src/stream.c.
+3. Count invariant: each ledger's counts match its entries.
+4. The full ledger's coreCoverage has the core ledger's kinds.
 5. Domain classification consistency between core and full ledgers.
 6. No overlap: core and full-only command kinds are disjoint.
 7. Total count: full totalCommandCount == coreCommandCount + fullOnlyCommandCount.
@@ -23,56 +24,24 @@ import sys
 from pathlib import Path
 
 
-def extract_kind_fields(contract_path: Path) -> list[str]:
-    """Extract fields from the canonical ``pub const Kind`` Zig enum."""
-    text = contract_path.read_text(encoding="utf-8")
-    fields: list[str] = []
-    in_enum = False
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("pub const Kind"):
-            in_enum = True
-            continue
-        if in_enum and stripped.startswith("};"):
-            break
-        if in_enum:
-            # Match "upload," or "upload = 0," or ".upload,"
-            m = re.match(r"\.?([a-z_][a-z0-9_]*)\s*[,=]", stripped)
-            if not m:
-                m = re.match(r"([a-z_][a-z0-9_]*)\s*,?\s*$", stripped)
-            if m:
-                fields.append(m.group(1))
-    return fields
+COMMAND_TAG = re.compile(r'case DOE_COMMAND_[A-Z_]+: return "([a-z_]+)";')
 
 
-def extract_scoped_kinds(contract_path: Path) -> dict[str, list[str]]:
-    """Read command scopes from the canonical metadata table.
+def extract_command_kinds(contract_path: Path) -> set[str]:
+    """The names doe_command_tag gives the kinds the runtime CLI executes."""
+    kinds = COMMAND_TAG.findall(contract_path.read_text(encoding="utf-8"))
+    if not kinds:
+        raise ValueError(f"no command kinds extracted from {contract_path}")
+    if len(kinds) != len(set(kinds)):
+        raise ValueError(f"duplicate command kinds in {contract_path}")
+    return set(kinds)
 
-    The command enum owns stable identity and the metadata table owns surface
-    membership. Requiring both prevents a deleted compatibility partition from
-    becoming a second command authority.
-    """
-    text = contract_path.read_text(encoding="utf-8")
-    enum_fields = extract_kind_fields(contract_path)
-    entry_pattern = re.compile(
-        r"\.\{\s*\.scope\s*=\s*\.(core|full)\s*,"
-        r"\s*\.trace_name\s*=\s*\"([a-z_][a-z0-9_]*)\""
-    )
-    scoped = {"core": [], "full": []}
-    seen: set[str] = set()
-    for scope, kind in entry_pattern.findall(text):
-        if kind in seen:
-            raise ValueError(f"duplicate command metadata for {kind}")
-        scoped[scope].append(kind)
-        seen.add(kind)
-    enum_set = set(enum_fields)
-    if seen != enum_set:
-        missing = sorted(enum_set - seen)
-        extra = sorted(seen - enum_set)
-        raise ValueError(
-            f"command metadata does not match Kind enum: missing={missing}, extra={extra}"
-        )
-    return scoped
+
+def ledger_kinds(entries: list[dict], label: str, errors: list[str]) -> set[str]:
+    kinds = [entry["commandKind"] for entry in entries]
+    if len(kinds) != len(set(kinds)):
+        errors.append(f"{label} lists a command kind twice")
+    return set(kinds)
 
 
 def validate_schema(ledger: dict, schema_path: Path) -> list[str]:
@@ -87,118 +56,40 @@ def validate_schema(ledger: dict, schema_path: Path) -> list[str]:
     return errors
 
 
-def validate_core(
-    core_ledger: dict,
-    core_schema_path: Path,
-    command_contract_path: Path,
-) -> list[str]:
-    errors: list[str] = []
-    errors.extend(validate_schema(core_ledger, core_schema_path))
-
-    try:
-        zig_fields = extract_scoped_kinds(command_contract_path)["core"]
-    except (OSError, ValueError) as exc:
-        errors.append(str(exc))
-        return errors
-    if not zig_fields:
-        errors.append(f"no core command kinds extracted from {command_contract_path}")
-        return errors
-
-    ledger_kinds = {entry["commandKind"] for entry in core_ledger.get("coverage", [])}
-    zig_set = set(zig_fields)
-
-    # Count invariant.
-    expected_count = core_ledger.get("commandCount", 0)
-    if expected_count != len(zig_fields):
-        errors.append(
-            f"core commandCount ({expected_count}) != Zig partition enum size ({len(zig_fields)})"
-        )
-
-    # Completeness: every Zig field has a ledger entry.
-    missing = zig_set - ledger_kinds
-    if missing:
-        errors.append(f"core ledger missing Zig command kinds: {sorted(missing)}")
-
-    # No extras: ledger should not have kinds not in the partition.
-    extra = ledger_kinds - zig_set
-    if extra:
-        errors.append(f"core ledger has extra command kinds not in partition: {sorted(extra)}")
-
+def validate_core(core_ledger: dict, core_schema_path: Path, runtime_kinds: set[str]) -> list[str]:
+    errors = validate_schema(core_ledger, core_schema_path)
+    kinds = ledger_kinds(core_ledger.get("coverage", []), "core coverage", errors)
+    if core_ledger.get("commandCount") != len(kinds):
+        errors.append(f"core commandCount ({core_ledger.get('commandCount')}) != {len(kinds)} entries")
+    if kinds - runtime_kinds:
+        errors.append(f"core ledger has kinds the runtime does not execute: {sorted(kinds - runtime_kinds)}")
     return errors
 
 
 def validate_full(
-    full_ledger: dict,
-    full_schema_path: Path,
-    command_contract_path: Path,
-    core_ledger: dict,
+    full_ledger: dict, full_schema_path: Path, runtime_kinds: set[str], core_ledger: dict
 ) -> list[str]:
-    errors: list[str] = []
-    errors.extend(validate_schema(full_ledger, full_schema_path))
-
-    try:
-        scoped_kinds = extract_scoped_kinds(command_contract_path)
-    except (OSError, ValueError) as exc:
-        errors.append(str(exc))
-        return errors
-    core_zig_fields = scoped_kinds["core"]
-    full_zig_fields = scoped_kinds["full"]
-    if not core_zig_fields:
-        errors.append(f"no core command kinds extracted from {command_contract_path}")
-    if not full_zig_fields:
-        errors.append(f"no full command kinds extracted from {command_contract_path}")
-    if errors:
-        return errors
-
-    core_zig_set = set(core_zig_fields)
-    full_zig_set = set(full_zig_fields)
-
-    # Disjoint check.
-    overlap = core_zig_set & full_zig_set
-    if overlap:
-        errors.append(f"core and full-only partitions overlap: {sorted(overlap)}")
-
-    # Count invariants.
-    core_count = full_ledger.get("coreCommandCount", 0)
-    full_only_count = full_ledger.get("fullOnlyCommandCount", 0)
-    total_count = full_ledger.get("totalCommandCount", 0)
-
-    if core_count != len(core_zig_fields):
-        errors.append(
-            f"full coreCommandCount ({core_count}) != core Zig partition size ({len(core_zig_fields)})"
-        )
-    if full_only_count != len(full_zig_fields):
-        errors.append(
-            f"full fullOnlyCommandCount ({full_only_count}) != full Zig partition size ({len(full_zig_fields)})"
-        )
-    if total_count != core_count + full_only_count:
-        errors.append(
-            f"full totalCommandCount ({total_count}) != core ({core_count}) + full-only ({full_only_count})"
-        )
-
-    # Completeness: coreCoverage.
-    core_coverage_kinds = {
-        entry["commandKind"] for entry in full_ledger.get("coreCoverage", [])
+    errors = validate_schema(full_ledger, full_schema_path)
+    core = ledger_kinds(full_ledger.get("coreCoverage", []), "full coreCoverage", errors)
+    full_only = ledger_kinds(full_ledger.get("fullOnlyCoverage", []), "fullOnlyCoverage", errors)
+    if core & full_only:
+        errors.append(f"core and full-only kinds overlap: {sorted(core & full_only)}")
+    counts = {
+        "coreCommandCount": len(core),
+        "fullOnlyCommandCount": len(full_only),
+        "totalCommandCount": len(core) + len(full_only),
     }
-    missing_core = core_zig_set - core_coverage_kinds
-    if missing_core:
-        errors.append(f"full coreCoverage missing core kinds: {sorted(missing_core)}")
-
-    # Completeness: fullOnlyCoverage.
-    full_coverage_kinds = {
-        entry["commandKind"] for entry in full_ledger.get("fullOnlyCoverage", [])
-    }
-    missing_full = full_zig_set - full_coverage_kinds
-    if missing_full:
-        errors.append(f"full fullOnlyCoverage missing full-only kinds: {sorted(missing_full)}")
-
-    # Superset invariant: full coreCoverage command kinds must exactly match
-    # the core ledger command kinds.
+    for field, count in counts.items():
+        if full_ledger.get(field) != count:
+            errors.append(f"full {field} ({full_ledger.get(field)}) != {count} entries")
+    covered = core | full_only
+    if runtime_kinds - covered:
+        errors.append(f"full ledger missing runtime command kinds: {sorted(runtime_kinds - covered)}")
+    if covered - runtime_kinds:
+        errors.append(f"full ledger has kinds the runtime does not execute: {sorted(covered - runtime_kinds)}")
     core_ledger_kinds = {entry["commandKind"] for entry in core_ledger.get("coverage", [])}
-    if core_coverage_kinds != core_ledger_kinds:
-        drift = core_coverage_kinds.symmetric_difference(core_ledger_kinds)
-        errors.append(f"full coreCoverage drifted from core ledger: {sorted(drift)}")
-
+    if core != core_ledger_kinds:
+        errors.append(f"full coreCoverage drifted from core ledger: {sorted(core ^ core_ledger_kinds)}")
     return errors
 
 
@@ -226,8 +117,8 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--command-contract",
-        default="runtime/zig/src/contracts/command.zig",
-        help="Canonical Zig command contract path.",
+        default="runtime/c/runtime-cli/src/stream.c",
+        help="C source that names every command kind.",
     )
     parser.add_argument(
         "--surface",
@@ -242,6 +133,7 @@ def main() -> int:
     args = parse_args()
     root = Path(__file__).resolve().parents[2]
     all_errors: list[str] = []
+    runtime_kinds = extract_command_kinds(root / args.command_contract)
 
     core_ledger = json.loads((root / args.core_ledger).read_text(encoding="utf-8"))
     full_ledger = json.loads((root / args.full_ledger).read_text(encoding="utf-8"))
@@ -250,7 +142,7 @@ def main() -> int:
         errs = validate_core(
             core_ledger,
             root / args.core_schema,
-            root / args.command_contract,
+            runtime_kinds,
         )
         if errs:
             print("CORE COVERAGE GATE FAILED:", file=sys.stderr)
@@ -264,7 +156,7 @@ def main() -> int:
         errs = validate_full(
             full_ledger,
             root / args.full_schema,
-            root / args.command_contract,
+            runtime_kinds,
             core_ledger,
         )
         if errs:

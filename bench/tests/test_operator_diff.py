@@ -27,7 +27,7 @@ class OperatorDiffTests(unittest.TestCase):
             "returnCode": 0,
             "traceMetaPath": str(manifest_path.with_suffix(".meta.json")),
             "traceMeta": {
-                "module": "doe-zig-runtime",
+                "module": "doe-c-runtime",
                 "operatorRecordManifestPath": str(manifest_path),
             },
         }

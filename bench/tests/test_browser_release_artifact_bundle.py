@@ -440,7 +440,7 @@ def _write_release_package_inputs(
             "generated": False,
             "sha256": builder.sha256_file(source),
             "byteLength": source.stat().st_size,
-            "executable": role == "browserExecutable" or source.name == "doe-zig-runtime",
+            "executable": role == "browserExecutable" or source.name == "doe-compiler-c",
         }
         if role in {"browserExecutable", "doeRuntime", "dawnFallbackRuntime", "shaderCompiler"}:
             payload["detectedFormat"] = "macho"
@@ -787,7 +787,7 @@ def _release_bundle_inputs(tmp_path: Path, *, release_status: str = "diagnostic"
     browser_binary = _write_file(tmp_path / "chrome", _macho_payload())
     doe_runtime = _write_file(tmp_path / "libwebgpu_doe.dylib", _macho_payload())
     dawn_fallback_runtime = _write_file(tmp_path / "libdawn_native.so", _macho_payload())
-    shader_compiler = _write_file(tmp_path / "doe-zig-runtime", _macho_payload())
+    shader_compiler = _write_file(tmp_path / "doe-compiler-c", _macho_payload())
     package_inputs = None
     if release_status == "release_candidate":
         package_inputs = _write_release_package_inputs(
@@ -1520,7 +1520,7 @@ def test_browser_release_artifact_bundle_builder_hashes_artifacts(tmp_path: Path
     browser_binary = _write_file(tmp_path / "chrome", "browser")
     doe_runtime = _write_file(tmp_path / "libwebgpu_doe.dylib", "runtime")
     dawn_fallback_runtime = _write_file(tmp_path / "libdawn_native.so", "dawn")
-    shader_compiler = _write_file(tmp_path / "doe-zig-runtime", "compiler")
+    shader_compiler = _write_file(tmp_path / "doe-compiler-c", "compiler")
     release_archive_manifest = _write_release_archive_manifest(
         tmp_path / "browser-release-archive-manifest.json",
         release_archive,
@@ -2332,7 +2332,7 @@ def test_browser_release_artifact_bundle_builder_verifies_diagnostic_when_root_i
 def test_browser_release_artifact_bundle_verifies_artifact_hash(tmp_path: Path) -> None:
     browser_binary = _write_file(tmp_path / "chrome", "browser")
     doe_runtime = _write_file(tmp_path / "libwebgpu_doe.dylib", "runtime")
-    shader_compiler = _write_file(tmp_path / "doe-zig-runtime", "compiler")
+    shader_compiler = _write_file(tmp_path / "doe-compiler-c", "compiler")
     contract = _write_file(tmp_path / "browser-claim-methodology.contract.md", "contract")
     claim_report = _write_file(tmp_path / "browser-claim-report.json", "{}\n")
     promotion_receipt = _write_promotion_receipt(tmp_path / "browser-claim-report.promotion-receipt.json", claim_report)
@@ -2386,7 +2386,7 @@ def test_browser_release_artifact_bundle_rejects_artifact_path_escape(tmp_path: 
 def test_browser_release_artifact_bundle_verifies_promotion_receipt_covers_claim(tmp_path: Path) -> None:
     browser_binary = _write_file(tmp_path / "chrome", "browser")
     doe_runtime = _write_file(tmp_path / "libwebgpu_doe.dylib", "runtime")
-    shader_compiler = _write_file(tmp_path / "doe-zig-runtime", "compiler")
+    shader_compiler = _write_file(tmp_path / "doe-compiler-c", "compiler")
     contract = _write_file(tmp_path / "browser-claim-methodology.contract.md", "contract")
     claim_report = _write_file(tmp_path / "browser-claim-report.json", "{}\n")
     other_claim_report = _write_file(tmp_path / "other-browser-claim-report.json", "{\"other\": true}\n")

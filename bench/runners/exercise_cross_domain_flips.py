@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise cross-domain f16 flip cases through the Zig numeric stability runtime."""
+"""Exercise cross-domain f16 flip cases through the Doe numeric stability runtime."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from bench.runners.run_real_lm_head_slice_hunt import (
     resolve_tensor_name,
 )
 
-MODULE_RUNNER = REPO_ROOT / "runtime" / "zig" / "zig-out" / "bin" / "module-core-runner"
+MODULE_RUNNER = REPO_ROOT / "runtime" / "c" / "modules" / "bin" / "doe-c-module-runner"
 POLICY_PATH = REPO_ROOT / "config" / "numeric-stability-policy.json"
 
 TRIGGER_POLICY_ID = "numeric-instability/selected-token-disagreement-with-reference-improvement-v1"
@@ -127,7 +127,7 @@ def run_request(request: dict[str, Any], case_dir: Path) -> dict[str, Any]:
         capture_output=True,
     )
     if result.returncode != 0:
-        raise RuntimeError(f"module-core-runner failed: {result.stderr or result.stdout}")
+        raise RuntimeError(f"doe-c-module-runner failed: {result.stderr or result.stdout}")
     return json.loads(result.stdout)
 
 

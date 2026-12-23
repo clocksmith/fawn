@@ -14,7 +14,9 @@ reentry restrictions. Reentrant release is exercised during WaitAny delivery.
 
 ## Execution
 
-Build the native drop-in library with the pinned Zig toolchain. Supply immutable
+Stage the C package with `python3 bench/tools/stage_doe_c_package.py`. (The
+retained run used the retired Zig runtime, whose sources `bundle.py` seals.)
+Supply immutable
 native, preceding native, source-built Dawn, bridge and generated-header paths:
 
 ```bash

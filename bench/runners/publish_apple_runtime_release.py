@@ -38,7 +38,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--artifact",
         default=default_c_library_arg("darwin"),
-        help="Packaged C provider dylib to publish (make -C runtime/c package); the drop-in gate refuses a Zig dylib.",
+        help="Packaged C provider dylib to publish (make -C runtime/c package); build it before this tool.",
     )
     parser.add_argument(
         "--bundle-dir",
@@ -289,14 +289,6 @@ def main() -> int:
     outputs: list[Path] = []
 
     try:
-        build_step = run_step(
-            "build-dropin",
-            ["zig", "build", "dropin"],
-            cwd=REPO_ROOT / "runtime" / "zig",
-        )
-        steps.append(build_step)
-        ensure_step_ok(build_step)
-
         source_artifact = artifact_path.resolve()
         raw_artifact = bundle_dir / source_artifact.name
         shutil.copy2(source_artifact, raw_artifact)
@@ -505,7 +497,7 @@ def main() -> int:
                 "dependencies": dependency_list(raw_artifact),
             },
             "invocation": {
-                "buildCommand": ["zig", "build", "dropin"],
+                "buildCommand": ["make", "-C", "runtime/c", "package"],
                 "runnerCommand": [sys.executable, "bench/runners/publish_apple_runtime_release.py", *sys.argv[1:]],
             },
             "artifacts": {

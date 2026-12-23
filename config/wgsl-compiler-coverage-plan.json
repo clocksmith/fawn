@@ -7,12 +7,12 @@
   "testCommands": [
     {
       "id": "test-wgsl",
-      "workdir": "runtime/zig",
-      "command": ["../../.tooling/zig-0.15.2/zig", "build", "test-wgsl"]
+      "workdir": "runtime/c/compiler",
+      "command": ["make", "test"]
     }
   ],
   "spirvValidator": {
-    "emitterPath": "runtime/zig/zig-out/bin/doe-emit-spirv",
+    "emitterPath": "runtime/c/compiler/build/doe-emit-spirv-c",
     "validatorPath": "/usr/bin/spirv-val",
     "reportPath": "bench/out/qualification/gemma270m-amd/spirv-val-fixed.json",
     "reportSha256": "b92fb1c32e115633a04a0f9a3ee4cbb6de30e0a9cc21cbc6d60ee7623faa618a"
@@ -93,10 +93,10 @@
       "id": "subgroup-capability-removal",
       "forbiddenPattern": "DOE_DISABLE_SUBGROUPS",
       "searchPaths": [
-        "runtime/zig/src/backend/vulkan/vk_feature_caps.zig",
-        "runtime/zig/src/backend/vulkan"
+        "runtime/c/backends/vulkan/src",
+        "runtime/c/native"
       ]
     }
   ],
-  "supportViewPath": "runtime/zig/src/compiler/wgsl/WGSL_COVERAGE.md"
+  "supportViewPath": "runtime/c/compiler/WGSL_COVERAGE.md"
 }

@@ -108,7 +108,6 @@ python3 bench/cli.py compare --help
 python3 bench/cli.py claim --help
 python3 bench/cli.py external --help
 python3 bench/cli.py program --help
-python3 bench/cli.py c-vs-zig --help
 python3 bench/cli.py phase-cohort --help
 python3 bench/cli.py browser --help
 python3 bench/cli.py browser-analyze --help
@@ -178,7 +177,7 @@ discoverable without opening parallel campaigns.
 | Doppler Node generation: does provider replacement improve inference? | [Generation harness](external-projects/doppler-generation/README.md); `generation` for installed qualification, `generation-memory` for the existing memory cohort; the owner documents latency cohorts | `bench/out/doppler-generation/`, reviewed `reports/benchmarks/amd-vulkan/` and `reports/maintenance/`; primary application confirmation |
 | ONNX: does the same correction transfer outside Doppler? | [Source-matched campaign](external-projects/onnx-vulkan-campaign/README.md); `onnx-measure` after its preparation and safety recipes | `bench/out/onnx-vulkan-campaign/`, reviewed `reports/benchmarks/amd-vulkan/`; independent transfer through existing operators |
 | Compiler/runtime attribution: which mechanism causes the difference? | [Matrix recipe](../reports/maintenance/20261011-intel-vulkan-projection/README.md) and [AMD projection recipe](../reports/maintenance/20261012-amd-projection-cost/README.md); `projection-cost` with explicit policy and retained inputs | Caller-selected new output directory under `bench/out/`; reviewed `reports/maintenance/`; focused diagnosis, not inference acceptance |
-| Standalone compiler: are compilation and diagnostics useful independently? | [Compiler comparator](native-compare/compare_doe_vs_tint_compilation.py); `compile-compare --config bench/native-compare/compare_doe_vs_tint.config.json`; semantic tests remain in `runtime/zig/` | Configured report path; compilation cost separate from generated-program speed |
+| Standalone compiler: are compilation and diagnostics useful independently? | [Compiler comparator](native-compare/compare_doe_vs_tint_compilation.py); `compile-compare --config bench/native-compare/compare_doe_vs_tint.config.json`; semantic tests remain in `runtime/c/compiler/` | Configured report path; compilation cost separate from generated-program speed |
 | Runtime primitives: which application cost can be removed? | [Native profiles](native-compare/) and [promoted catalog](../config/promoted-compare-catalog.json); `compare --list-promoted --backend amd-vulkan`, then explicit one-side runs | Configured `bench/out/` receipts; allocation, binding, submission, synchronization and readback attribution |
 | General compute/rendering: does the correction preserve other users? | [UMAP harness](external-projects/umap-gpu/sgd-output-correctness.harness.json), [workload suite](../config/doe-workload-suite.json); `external reproduce --dry-run` with the selected harness or `workload --workload-id <id>` | `bench/out/external-projects/`, `bench/out/workloads/`; affected-path correctness now, separately qualified application value later |
 
@@ -235,15 +234,22 @@ See the [scoreboard recipe](workloads/release-scoreboard/README.md).
 
 ## Available backend recipes
 
-Use the physical backend runner matching the host. It performs host preflight,
-separate Doe and Dawn runs, strict receipt comparison, output-oracle checks,
-and cumulative recomposition evidence capture:
+Build both C runtime CLIs, then run each side of the config for the host by
+itself and compare the two run artifacts:
 
-| Host/backend | Command |
+| Host/backend | Config |
 | --- | --- |
-| Linux / AMD Vulkan | `python3 bench/runners/run_recomposition_backend_evidence.py --backend vulkan` |
-| macOS / Apple Metal | `python3 bench/runners/run_recomposition_backend_evidence.py --backend metal` |
-| Windows / D3D12 | `python3 bench/runners/run_recomposition_backend_evidence.py --backend d3d12` |
+| Linux / AMD Vulkan | `bench/native-compare/compare.config.amd.vulkan.smoke.json` |
+| macOS / Apple Metal | `bench/native-compare/compare.config.apple.metal.smoke.json` |
+| Windows / D3D12 | `bench/native-compare/compare.config.local.d3d12.smoke.json` |
+
+```bash
+make -C runtime/c/runtime-cli bench-bin
+make -C runtime/c/runtime-cli bench-bin-dawn DAWN_LIBRARY=<path to the Dawn library>
+python3 bench/cli.py run-config --side baseline --config <config>
+python3 bench/cli.py run-config --side comparison --config <config>
+python3 bench/cli.py compare --help
+```
 
 Inspect the full promoted surface before choosing a broader run:
 
@@ -251,8 +257,7 @@ Inspect the full promoted surface before choosing a broader run:
 python3 bench/cli.py compare --list-promoted
 ```
 
-The runner requires built Doe and Dawn native artifacts. It fails preflight
-with the missing dependency instead of substituting another backend.
+A run whose CLI or library is missing fails; no other backend is substituted.
 
 ## Evidence flow
 
@@ -266,32 +271,6 @@ The required order is:
 6. publish only reviewed, claim-eligible artifacts.
 
 Timing from an invalid or unequal execution is diagnostic.
-
-## C versus retained Zig
-
-`c-vs-zig --backend metal|vulkan|d3d12 --out <fresh-directory>` attempts every
-runtime row of the selected catalog through the existing independent `run` and
-post-hoc `compare` owners. Supply each actual linked provider/compiler library
-with repeated `--input-artifact <path>` arguments, using the build's resolved
-dependency receipt. C and Zig receive the same requested command parameters and
-Doe-side normalization; this alone does not establish equivalent executed work.
-Both use fresh processes; persistent C translation artifacts are disabled, the
-filesystem is warm, and driver caches are not purged. Provider blocks alternate
-by row. Original workload oracles and comparability rules remain unchanged.
-An independent successful output oracle is required in every timed sample before
-the tool requests a performance comparison. Rows without that evidence retain
-their raw timing receipts as diagnostics. The coverage ledger is never a speed
-claim. In particular, native render proxies may implement different shaders or
-command semantics despite matching reported draw counts.
-
-Every failure stays in the coverage ledger; later rows still run after an ordinary
-rejection. A timeout stops the cohort because killing the host does not establish
-GPU completion. Source, binary, library and harness hashes must remain unchanged.
-Run on an admitted idle host without simultaneous builds or other GPU work.
-Compiler-only rows are enumerated separately and use
-[`compare_c_vs_zig_compilation.py`](tools/compare_c_vs_zig_compilation.py), which
-measures fresh translation processes and validates each target artifact outside
-timing. Neither tool grants release admission or turns unsupported rows into wins.
 
 ## Core contracts
 
@@ -399,7 +378,6 @@ that a check protected the release.
 ## Focused references
 
 - [`bench/docs/benchmark-writing-guide.md`](docs/benchmark-writing-guide.md)
-- [`bench/docs/dawn-delegate-cache-integration.md`](docs/dawn-delegate-cache-integration.md)
 - [`bench/docs/vulkan-pipeline-cache-integration.md`](docs/vulkan-pipeline-cache-integration.md)
 - [`bench/docs/operator-diff-demo-runbook.md`](docs/operator-diff-demo-runbook.md)
 - [`bench/tools/cerebras-evidence-bundle-tools.md`](tools/cerebras-evidence-bundle-tools.md)

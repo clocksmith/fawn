@@ -7,6 +7,8 @@ import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { packagedCLibrary } from '../../lib/doe-c-library.mjs';
+
 const harnessDir = dirname(fileURLToPath(import.meta.url));
 const doeRoot = resolve(harnessDir, '../../..');
 const upstreamRoot = resolve(
@@ -132,11 +134,9 @@ async function runtimePathsFor(provider) {
       ].map((path) => resolve(doeRoot, 'packages/doe-gpu/src', path)),
       resolve(doeRoot, 'packages/doe-gpu/build/Release/doe_napi.node'),
       resolve(doeRoot, 'packages/doe-gpu-linux-x64/package.json'),
-      resolve(doeRoot, 'packages/doe-gpu-linux-x64/bin/doe-build-metadata.json'),
       resolve(doeRoot, 'packages/doe-gpu-linux-x64/bin/doe_napi.node'),
-      resolve(doeRoot, 'packages/doe-gpu-linux-x64/bin/libwebgpu_doe.so'),
       resolve(doeRoot, 'packages/doe-gpu-linux-x64/bin/metadata.json'),
-      resolve(doeRoot, 'runtime/zig/zig-out/lib/libwebgpu_doe.so'),
+      packagedCLibrary(doeRoot),
     );
   }
   return [...new Set(paths)].sort();

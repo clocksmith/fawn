@@ -43,7 +43,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan", default=str(DEFAULT_PLAN_PATH), help="Harvest plan JSON path.")
     parser.add_argument("--timestamp", default=None, help="UTC timestamp label.")
-    parser.add_argument("--runtime-bin", default=None, help="Explicit doe-zig-runtime path.")
+    parser.add_argument("--runtime-bin", default=None, help="Explicit doe-c-runtime path.")
     parser.add_argument("--output-root", default=str(DEFAULT_OUTPUT_ROOT), help="Output root.")
     return parser.parse_args()
 
@@ -122,7 +122,7 @@ def run_runtime(
     elapsed_ns = time.perf_counter_ns() - start_ns
     if result.returncode != 0:
         raise RuntimeError(
-            f"doe-zig-runtime failed ({result.returncode})\nstdout:\n{result.stdout}\n\nstderr:\n{result.stderr}"
+            f"doe-c-runtime failed ({result.returncode})\nstdout:\n{result.stdout}\n\nstderr:\n{result.stderr}"
         )
     return elapsed_ns
 

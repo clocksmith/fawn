@@ -25,7 +25,7 @@ Notable modules:
   distinct legacy contract, not the registered benchmark inventory dashboard.
 - `doe_c_package.py` — resolves the packaged C provider and compiler
   (`DOE_C_STAGE` or `.cache/doe-c-packages/<HEAD>`) that release and drop-in
-  gates qualify, and labels a retained Zig drop-in as a non-qualifying reference.
+  gates qualify.
 - `adhoc_claim_gating.py` — claim-policy evaluation shared between the
   CLI `claim` subcommand and the gate runner.
 

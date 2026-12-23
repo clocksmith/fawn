@@ -1109,7 +1109,7 @@ def test_browser_chromium_claim_indexed_release_requires_proof_page_visible_diag
         _write_browser_release_artifacts(root)
         proof_page_path = root / "bench/out/unit/browser-proof-page.html"
         proof_page_path.write_text(
-            "<html><body>about:doe runtime/zig/zig-out/bin/doe-zig-runtime "
+            "<html><body>about:doe runtime/c/compiler/build/doe-compiler-c "
             "diagnostic hidden_fallback_disabled unit-dawn-receipt unit-doe-receipt "
             "bench/out/unit/browser-dawn-execution-receipt.json "
             "bench/out/unit/browser-doe-execution-receipt.json</body></html>",
@@ -1151,7 +1151,7 @@ def test_browser_chromium_claim_indexed_release_requires_proof_page_visible_rele
         proof_page_path = root / "bench/out/unit/browser-proof-page.html"
         proof_page_path.write_text(
             "<html><body>about:doe webgpu-doe "
-            "runtime/zig/zig-out/bin/doe-zig-runtime diagnostic "
+            "runtime/c/compiler/build/doe-compiler-c diagnostic "
             "hidden_fallback_disabled unit-dawn-receipt unit-doe-receipt "
             "bench/out/unit/browser-dawn-execution-receipt.json "
             "bench/out/unit/browser-doe-execution-receipt.json</body></html>",

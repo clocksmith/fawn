@@ -258,9 +258,9 @@ def compare_assessment(
     )
     is_left_dawn = is_left_dawn_delegate or is_left_dawn_direct or is_left_dawn_perf
     is_right_dawn = is_right_dawn_delegate or is_right_dawn_direct or is_right_dawn_perf
-    # Dawn driven by a runtime CLI harness (the Zig delegate, or dawn-c-runtime's
-    # dawn_direct_vulkan) writes Doe-runtime timing sources and policies, so the
-    # timing checks hold it to the Doe-native expectations.
+    # Dawn driven by a runtime CLI (dawn-c-runtime, or the delegate of old
+    # receipts) writes Doe-runtime timing sources and policies, so the timing
+    # checks hold it to the Doe-native expectations.
     dawn_harness_backends = doe_runtime_providers.dawn_execution_backends()
     is_left_dawn_harness = is_left_dawn_delegate or bool(left_execution_backends & dawn_harness_backends)
     is_right_dawn_harness = is_right_dawn_delegate or bool(right_execution_backends & dawn_harness_backends)

@@ -24,9 +24,10 @@ python3 bench/external-projects/onnx-vulkan-callbacks/run.py \
   --out bench/out/onnx-vulkan-callbacks/reproduction
 ```
 
-Build the native arm with the pinned Zig toolchain from `runtime/zig`:
-`zig build dropin -Doptimize=ReleaseFast --prefix ../../bench/out/onnx-vulkan-callbacks/20261008/native`.
-Finish that build before starting qualification. Reuse the completed campaign's
+The retained run used a native library from the retired Zig runtime, and
+`bundle.py` seals that library's sources. A new run stages the C package with
+`python3 bench/tools/stage_doe_c_package.py` and needs its own source list.
+Finish the build before starting qualification. Reuse the completed campaign's
 `safety.py` and `run_application.py` with the corrected native library; qualification
 must bind the same bytes. No measurement runner is part of this campaign.
 

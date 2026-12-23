@@ -5,6 +5,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { packagedCLibrary } from '../../lib/doe-c-library.mjs';
+
 const harnessDir = dirname(fileURLToPath(import.meta.url));
 const runnerPath = fileURLToPath(import.meta.url);
 const doeRoot = resolve(harnessDir, '../../..');
@@ -232,7 +234,7 @@ const immutablePaths = [
   dawnModule,
   resolve(dirname(dawnModule), 'dist/linux-x64.dawn.node'),
   doeModule,
-  resolve(doeRoot, 'runtime/zig/zig-out/lib/libwebgpu_doe.so'),
+  packagedCLibrary(doeRoot),
 ];
 const immutableInputs = await Promise.all(immutablePaths.map(async (path) => ({
   path: path.startsWith(`${doeRoot}/`) ? path.slice(doeRoot.length + 1) : path,

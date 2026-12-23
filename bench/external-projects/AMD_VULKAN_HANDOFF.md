@@ -30,8 +30,7 @@ Required software and access:
 - Python 3;
 - `git`, `npm`, `vulkaninfo`, and `sha256sum`;
 - read and write access to at least one `/dev/dri/renderD*` node; and
-- network access to the schema-pinned Zig archive declared in
-  `config/toolchains.json`.
+- a C and C++ compiler (`gcc` and `g++`).
 
 From the Doe checkout, set explicit paths and a stable run identifier:
 
@@ -47,8 +46,7 @@ sha256sum "$DOE_AMD_VULKAN_ICD"
 git status --short
 git rev-parse HEAD
 node --version
-python3 bench/tools/bootstrap_zig.py
-./.tooling/zig-0.15.2/zig version
+gcc --version
 vulkaninfo --summary
 ls -l /dev/dri/renderD*
 ```
@@ -59,18 +57,14 @@ the device is CPU/llvmpipe, `vulkaninfo` does not identify the AMD adapter and
 driver, or no render node is both readable and writable. Preserve the command
 output as diagnostic host evidence instead of running comparisons.
 
-Create the run directory and capture host/backend identity without overwriting
-the checked-in recomposition report:
+Create the run directory and capture the host's Vulkan identity:
 
 ```bash
 mkdir -p "$DOE_ROOT/bench/out/external-projects/electronicarts-cpp-ml-intro/$DOE_RUN_ID"
 vulkaninfo --summary > "$DOE_ROOT/bench/out/external-projects/electronicarts-cpp-ml-intro/$DOE_RUN_ID/vulkaninfo-summary.txt" 2>&1
-python3 runtime/zig/tools/capture_backend_evidence.py \
-  --output "bench/out/external-projects/electronicarts-cpp-ml-intro/$DOE_RUN_ID/backend-evidence.json"
 ```
 
-The generated `backend-evidence.json` must report
-`backends.vulkan.physicalGpuEligible=true`. That proves host eligibility, not a
+The summary must name a physical GPU. That proves host eligibility, not a
 representative compute output.
 
 The canonical end-to-end command is:
@@ -94,10 +88,9 @@ isolating a failure.
 Build the exact runtime consumed by `packages/doe-gpu`:
 
 ```bash
-cd "$DOE_ROOT/runtime/zig"
-../../.tooling/zig-0.15.2/zig build
-../../.tooling/zig-0.15.2/zig build test-wgsl
 cd "$DOE_ROOT"
+python3 bench/tools/stage_doe_c_package.py
+make -C runtime/c/compiler test
 ```
 
 Create or verify the ignored upstream clone at the manifest-pinned commit:
@@ -134,7 +127,7 @@ known Doe Presentation-WGSL failure remains; the runner still writes:
 
 Accept the physical run only when both provider probes have matching provider
 identity and `hardwareEligible=true`, no software fallback is present, and the
-paired `vulkaninfo` and backend-evidence artifacts supply a complete AMD
+paired `vulkaninfo` output supplies a complete AMD
 adapter/driver identity, and the recorded `VK_ICD_FILENAMES` contains only the
 hashed AMD ICD. Correctness requires both providers to complete all ten inputs
 in every clean process, match the independent CPU argmax, emit finite outputs,
@@ -149,8 +142,7 @@ or receipt-overhead evidence required by
 
 ## Run the canonical native Vulkan smoke lane
 
-The recomposition capability script does not execute a representative kernel.
-Use the same native smoke command as the self-hosted AMD workflow:
+`vulkaninfo` does not execute a representative kernel. Use the same native smoke command as the self-hosted AMD workflow:
 
 ```bash
 cd "$DOE_ROOT"
@@ -164,8 +156,7 @@ python3 bench/runners/run_release_pipeline.py \
 ```
 
 Return the report, its run workspace, trace/receipt artifacts, and the strict
-preflight output. Do not check the recomposition physical-backend item merely
-because preflight passed: the reviewed evidence must bind physical adapter and
+preflight output. Passing preflight is not enough: the reviewed evidence must bind physical adapter and
 driver identity to successful representative output. Metal and D3D12 remain
 separate host obligations.
 
@@ -177,13 +168,12 @@ Hash every result before transfer:
 sha256sum \
   "bench/out/external-projects/electronicarts-cpp-ml-intro/$DOE_RUN_ID/raw-suite.json" \
   "bench/out/external-projects/electronicarts-cpp-ml-intro/$DOE_RUN_ID/receipt-summary.json" \
-  "bench/out/external-projects/electronicarts-cpp-ml-intro/$DOE_RUN_ID/backend-evidence.json" \
   "bench/out/external-projects/electronicarts-cpp-ml-intro/$DOE_RUN_ID/vulkaninfo-summary.txt"
 ```
 
 The receiving reviewer needs the exact Doe commit, clean-worktree assertion,
 tool versions, `vulkaninfo` summary, render-node permissions, raw cpp-ml suite,
-receipt summary, backend capability output, AMD ICD path and hash, native smoke
+receipt summary, AMD ICD path and hash, native smoke
 report/workspace, process exit codes, and SHA-256 values. Keep generated evidence under
 `bench/out/`; promote only a reviewed schema-backed summary under
 `reports/ecosystem/`. Do not add a claim-index entry unless all correctness,

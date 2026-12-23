@@ -3380,7 +3380,7 @@ def test_browser_readiness_flags_proof_surface_compiler_identity_mismatch() -> N
         custom_path = Path(tmpdir) / "browser-published-proof-surface.json"
         custom_rel = custom_path.relative_to(REPO_ROOT)
         payload = _load(REPO_ROOT / "examples" / "browser-published-proof-surface.sample.json")
-        payload["proofPage"]["diagnostics"]["compilerPath"] = "runtime/zig/zig-out/bin/other-compiler"
+        payload["proofPage"]["diagnostics"]["compilerPath"] = "runtime/c/compiler/build/other-compiler"
         custom_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
         report = report_builder.build_report(

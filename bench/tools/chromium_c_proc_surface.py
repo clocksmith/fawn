@@ -270,18 +270,18 @@ def unsupported_buffer_controls(library: Any) -> list[str]:
 
 
 def check(payload: dict[str, Any], *, root: Path, config_path_text: str,
-          library_override: str = "", **_legacy_callbacks: Any) -> dict[str, Any]:
-    from bench.tools import check_doe_chromium_proc_surface as legacy
+          library_override: str = "") -> dict[str, Any]:
+    from bench.tools import check_doe_chromium_proc_surface as shared
 
     checks = []
     inputs: dict[str, str] = {}
     inventory = []
 
     def add(name: str, ok: bool, message: str, required: bool = True) -> None:
-        checks.append(legacy.check_row(name, "pass" if ok else "fail", message, required=required))
+        checks.append(shared.check_row(name, "pass" if ok else "fail", message, required=required))
 
     def source(name: str) -> bytes:
-        path = legacy.resolve_path(root, name)
+        path = shared.resolve_path(root, name)
         if path is None:
             raise ValueError(f"invalid source path: {name}")
         data = path.read_bytes()
@@ -295,14 +295,14 @@ def check(payload: dict[str, Any], *, root: Path, config_path_text: str,
     if not errors:
         try:
             selector = payload["requiredSelector"]
-            patch = legacy.resolve_path(root, selector["sourcePath"])
+            patch = shared.resolve_path(root, selector["sourcePath"])
             patch_bytes = source(selector["sourcePath"])
             if hashlib.sha256(patch_bytes).hexdigest() != selector["sourceSha256"]:
                 raise ValueError("owning forced-selector patch differs from the configured hash")
             names = required_names(patch)
-            header = legacy.resolve_path(root, payload["wireProcTable"]["tableHeaderPath"])
+            header = shared.resolve_path(root, payload["wireProcTable"]["tableHeaderPath"])
             source(payload["wireProcTable"]["tableHeaderPath"])
-            generated, error = legacy.parse_dawn_proc_table_symbols(header)
+            generated, error = shared.parse_dawn_proc_table_symbols(header)
             if error:
                 raise ValueError(error)
             missing_header = set(names) - set(generated)
@@ -320,23 +320,23 @@ def check(payload: dict[str, Any], *, root: Path, config_path_text: str,
             add("c_shared_memory_source", not failures, "; ".join(failures) or
                 "C error-object/IOSurface dependency wiring present; shared buffer imports reject; "
                 "source audit only, not runtime lifetime proof")
-            library_path = legacy.resolve_path(root, library_text)
+            library_path = shared.resolve_path(root, library_text)
             if library_path is None:
                 raise ValueError("invalid selected C library path")
             if library_path.name not in ("libwebgpu_doe_c.dylib", "libwebgpu_doe_c.so", "webgpu_doe_c.dll"):
-                raise ValueError("C configuration requires the explicit C provider library; use the v1 config for Zig")
+                raise ValueError("the surface check requires the explicit C provider library")
             library_bytes = library_path.read_bytes()
             inputs[str(library_path.resolve())] = hashlib.sha256(library_bytes).hexdigest()
-            library, error = legacy.load_ctypes_library(library_path.resolve())
+            library, error = shared.load_ctypes_library(library_path.resolve())
             if error:
                 raise ValueError(error)
             lookup = library.wgpuGetProcAddress
-            lookup.argtypes = [legacy.WGPUStringView]
+            lookup.argtypes = [shared.WGPUStringView]
             lookup.restype = ctypes.c_void_p
             for name in sorted(set(generated) | set(names)):
                 encoded = name.encode("ascii")
-                address = lookup(legacy.WGPUStringView(encoded, len(encoded)))
-                terminated = lookup(legacy.WGPUStringView(encoded, ctypes.c_size_t(-1).value))
+                address = lookup(shared.WGPUStringView(encoded, len(encoded)))
+                terminated = lookup(shared.WGPUStringView(encoded, ctypes.c_size_t(-1).value))
                 exported = getattr(library, name, None)
                 direct = ctypes.cast(exported, ctypes.c_void_p).value if exported else None
                 image = address_image(address)
@@ -351,12 +351,12 @@ def check(payload: dict[str, Any], *, root: Path, config_path_text: str,
                         "explicit and terminated names resolve to the selected C export" if is_local else
                         "required selector proc is absent, foreign, or inconsistent")
             unknown = b"wgpuDefinitelyUnknownFawnProcedure"
-            add("unknown_proc_rejects", not lookup(legacy.WGPUStringView(unknown, len(unknown))),
+            add("unknown_proc_rejects", not lookup(shared.WGPUStringView(unknown, len(unknown))),
                 "unknown procedure must return NULL")
             failures = unsupported_buffer_controls(library)
             add("unsupported_buffer_cpu_controls", not failures,
                 "CPU-only null-handle imports/create/access/property queries reject; failures=" + str(failures))
-            ok, message = legacy.bootstrap_ctypes_instance(library)
+            ok, message = shared.bootstrap_ctypes_instance(library)
             add("instance_bootstrap", ok, message)
         except (OSError, ValueError, AttributeError) as error:
             add("c_surface_inputs", False, str(error))

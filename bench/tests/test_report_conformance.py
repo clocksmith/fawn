@@ -96,13 +96,13 @@ class TestReportConformance(unittest.TestCase):
             "participants": {
                 "left": {
                     "product": "doe",
-                    "executorId": "doe_direct_vulkan",
+                    "executorId": "doe_c_direct_vulkan",
                     "runtimeIdentity": {},
                     "hostIdentity": {},
                 },
                 "right": {
                     "product": "dawn",
-                    "executorId": "dawn_delegate_vulkan",
+                    "executorId": "dawn_direct_vulkan",
                     "runtimeIdentity": {},
                     "hostIdentity": {},
                 },

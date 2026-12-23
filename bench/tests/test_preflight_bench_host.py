@@ -92,7 +92,7 @@ class VulkanHostProfileTests(unittest.TestCase):
             "linux_intel_tiger_lake_vulkan",
         )
         with tempfile.TemporaryDirectory() as tmpdir:
-            runtime_bin = Path(tmpdir) / "doe-zig-runtime"
+            runtime_bin = Path(tmpdir) / "doe-c-runtime"
             runtime_bin.write_bytes(b"runtime")
 
             def fake_run(command: list[str], **_: object) -> subprocess.CompletedProcess[str]:

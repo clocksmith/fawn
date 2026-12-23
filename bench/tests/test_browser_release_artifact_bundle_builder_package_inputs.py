@@ -35,7 +35,7 @@ class BrowserReleaseArtifactBundleBuilderPackageInputsTests(unittest.TestCase):
             _write_file(package_dir / "chrome-wrapper", b"linux browser\n", 0o755)
             doe_runtime = _write_file(root / "libwebgpu_doe.so", b"doe runtime\n", 0o755)
             dawn_runtime = _write_file(root / "libdawn_native.so", b"dawn runtime\n", 0o755)
-            compiler = _write_file(root / "doe-zig-runtime", b"compiler\n", 0o755)
+            compiler = _write_file(root / "doe-compiler-c", b"compiler\n", 0o755)
             package_inputs_path = root / "browser-release-package-inputs.json"
             archive = root / "Fawn-Doe-linux-x64.zip"
             manifest = root / "Fawn-Doe-linux-x64.manifest.json"
@@ -197,7 +197,7 @@ class BrowserReleaseArtifactBundleBuilderPackageInputsTests(unittest.TestCase):
             _write_file(package_dir / "chrome-wrapper", b"linux browser\n", 0o755)
             doe_runtime = _write_file(root / "libwebgpu_doe.so", b"doe runtime\n", 0o755)
             dawn_runtime = _write_file(root / "libdawn_native.so", b"dawn runtime\n", 0o755)
-            compiler = _write_file(root / "doe-zig-runtime", b"compiler\n", 0o755)
+            compiler = _write_file(root / "doe-compiler-c", b"compiler\n", 0o755)
             package_inputs_path = root / "browser-release-package-inputs.json"
             report = package_inputs.build_report(
                 package_dir=str(package_dir),

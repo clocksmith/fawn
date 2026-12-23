@@ -162,13 +162,13 @@ def _measure_dawn_header_api_surface_coverage() -> tuple[int, int, float]:
     header = Path("bench/vendor/dawn/third_party/webgpu-headers/src/webgpu.h")
     header_text = header.read_text(errors="ignore")
     header_symbols = set(re.findall(r"\b(wgpu[A-Za-z0-9_]+)\s*\(", header_text))
-    zig_symbols: set[str] = set()
-    for source in Path("runtime/zig/src").glob("*.zig"):
+    doe_symbols: set[str] = set()
+    for source in Path("runtime/c/native").rglob("*.[ch]"):
         text = source.read_text(errors="ignore")
-        zig_symbols.update(re.findall(r"\b(wgpu[A-Za-z0-9_]+)\b", text))
+        doe_symbols.update(re.findall(r"\b(wgpu[A-Za-z0-9_]+)\b", text))
     if not header_symbols:
         return (0, 0, 0.0)
-    covered = len(header_symbols & zig_symbols)
+    covered = len(header_symbols & doe_symbols)
     total = len(header_symbols)
     percent = (covered * 100.0) / total
     return covered, total, percent
@@ -286,7 +286,7 @@ def main() -> int:
             done=implemented,
             total=total_capabilities,
         ),
-        "| Dawn header API-surface reference coverage (estimate) | {percent:.2f}% ({done}/{total}) | Dawn header `bench/vendor/dawn/third_party/webgpu-headers/src/webgpu.h` vs `wgpu*` symbols referenced in `runtime/zig/src` |".format(
+        "| Dawn header API-surface reference coverage (estimate) | {percent:.2f}% ({done}/{total}) | Dawn header `bench/vendor/dawn/third_party/webgpu-headers/src/webgpu.h` vs `wgpu*` symbols referenced in `runtime/c/native` |".format(
             percent=dawn_header_percent,
             done=dawn_header_covered,
             total=dawn_header_total,

@@ -32,10 +32,7 @@ from bench.runners.promote_numeric_fragility_signatures import (
 
 
 DEFAULT_PLAN_PATH = REPO_ROOT / "config" / "runtime-numeric-stability-exercise.json"
-DEFAULT_MODULE_RUNNER_CANDIDATES = [
-    REPO_ROOT / "runtime" / "zig" / "zig-out" / "bin" / "module-core-runner",
-    REPO_ROOT / "runtime" / "zig-out" / "bin" / "module-core-runner",
-]
+DEFAULT_MODULE_RUNNER = REPO_ROOT / "runtime" / "c" / "modules" / "bin" / "doe-c-module-runner"
 CASE_REPORT_NAME = "runtime-numeric-stability.case.json"
 RESULT_FILE_NAME = "runtime-numeric-stability.result.json"
 REQUEST_FILE_NAME = "runtime-numeric-stability.request.json"
@@ -124,12 +121,12 @@ def find_module_runner_path(explicit_path: str | None) -> Path:
     env_path = os.environ.get("DOE_MODULE_RUNNER")
     if env_path:
         candidates.append(Path(env_path))
-    candidates.extend(DEFAULT_MODULE_RUNNER_CANDIDATES)
+    candidates.append(DEFAULT_MODULE_RUNNER)
     for candidate in candidates:
         if candidate.exists():
             return candidate
     raise FileNotFoundError(
-        "module-core-runner not found; build it with `zig build module-core-runner` or pass --module-runner"
+        "doe-c-module-runner not found; build it with `make -C runtime/c/modules bench-bin` or pass --module-runner"
     )
 
 
@@ -330,7 +327,7 @@ def update_signature_from_result(
     updated = dict(signature)
     updated["contractStage"] = "runtime-exercised"
     updated["notes"] = (
-        "Runtime-exercised through the live Zig numeric-stability service; "
+        "Runtime-exercised through the live Doe numeric-stability service; "
         f"see `{case_report_rel}` for route and overhead details."
     )
     updated["relatedArtifactPaths"] = unique_paths(
@@ -466,7 +463,7 @@ def build_synthetic_signature(
         },
         "notes": (
             "Synthetic live runtime control used to prove the `accept-fast` route "
-            f"on the explicit Zig numeric-stability service; see `{case_report_rel}`."
+            f"on the explicit Doe numeric-stability service; see `{case_report_rel}`."
         ),
     }
     if receipt.get("firstDivergence") is not None:

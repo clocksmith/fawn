@@ -17,6 +17,7 @@ from typing import Any
 
 import jsonschema
 
+from bench.lib.doe_c_package import c_stage_root
 from bench.lib.ecosystem_registry import load_json_object
 
 
@@ -33,7 +34,7 @@ REPRODUCTION_SCHEMA_PATH = Path(
 REGISTRY_SCHEMA_PATH = Path("config/ecosystem-registry.schema.json")
 RUN_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 TEMPLATE_PATTERN = re.compile(
-    r"\{(actorId|harnessId|runId|runRoot|upstreamRoot|preparationReceipt)\}"
+    r"\{(actorId|harnessId|runId|runRoot|upstreamRoot|preparationReceipt|doeCStage)\}"
 )
 
 
@@ -891,12 +892,15 @@ def prepare_external_project(
         artifact_specs = list(doe_policy["commonArtifacts"]) + list(
             doe_policy["platformArtifacts"][platform_id]
         )
+        stage = {"doeCStage": _display_path(selection.root, c_stage_root(selection.root))}
         for spec in artifact_specs:
             payload["artifacts"].append(
                 _artifact(
                     selection.root,
                     str(spec["id"]),
-                    _resolve_repo_path(selection.root, str(spec["path"])),
+                    _resolve_repo_path(
+                        selection.root, _render_template(str(spec["path"]), stage)
+                    ),
                 )
             )
         provider_module_path = _resolve_repo_path(

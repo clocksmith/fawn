@@ -31,7 +31,6 @@
     "workloadCommandTimeoutSeconds": { "type": "integer", "minimum": 1 },
     "bootstrapCommands": {
       "type": "array",
-      "minItems": 1,
       "items": { "$ref": "#/$defs/command" }
     },
     "versionCommands": {
@@ -125,6 +124,11 @@
       "type": "string",
       "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))[^{}]+$"
     },
+    "artifactPath": {
+      "description": "A repository path; {doeCStage} is the C package stage of HEAD.",
+      "type": "string",
+      "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$))(?:\\{doeCStage\\}/)?[^{}]+$"
+    },
     "command": {
       "type": "object",
       "additionalProperties": false,
@@ -163,7 +167,7 @@
       "required": ["id", "path"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
-        "path": { "$ref": "#/$defs/repoPath" }
+        "path": { "$ref": "#/$defs/artifactPath" }
       }
     }
   }

@@ -1,16 +1,11 @@
 """Metal pipeline cache manifest reader and workload-membership detector.
 
-The Doe Metal native runtime can open an MTLBinaryArchive at startup
-(`runtime/zig/src/backend/metal/metal_native_runtime.zig:380-402`) when running
-on macOS, pre-warming PSOs for the kernels enumerated in
-`bench/kernels/doe_pipeline_archive.manifest`. The Dawn delegate path does not
-have an equivalent cache, so cache-enabled Apple Metal diagnostics whose
-dispatched kernel is in the manifest must surface the asymmetry.
-
-Default Apple Metal Doe-vs-Dawn compare lanes are fair-cold and pass
-`--no-pipeline-cache`; in those lanes trace metadata reports
-`pipelineCache.state=disabled`, so manifest membership alone does not create a
-path-asymmetry flag. See `bench/docs/metal-pipeline-cache-policy.md`.
+Receipts of the retired Zig runtime do not always say whether a pipeline cache was
+active. That runtime preloaded the kernels listed in
+`bench/kernels/doe_pipeline_archive.manifest`, so for those receipts membership in
+the manifest is what discloses the setup-time advantage over Dawn. The C runtime
+reports its cache state in every receipt and caches only with `--pipeline-cache-dir`.
+See `bench/docs/metal-pipeline-cache-policy.md`.
 
 Manifest format (line-oriented):
     R:N           # N render entries (not enumerated)
@@ -31,19 +26,22 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MANIFEST_PATH = REPO_ROOT / "bench" / "kernels" / "doe_pipeline_archive.manifest"
-DEFAULT_ARCHIVE_PATH = REPO_ROOT / "bench" / "kernels" / "doe_pipeline_archive.metallib"
 
-# Kept in sync with metal_native_runtime.zig:380 (HAS_PIPELINE_CACHE gate).
 APPLE_METAL_API = "metal"
 APPLE_METAL_VENDOR = "apple"
 
 PATH_ASYMMETRY_NOTE = (
     "Doe Metal cache opt-in lane serves PSO from pre-built MTLBinaryArchive "
-    "(bench/kernels/doe_pipeline_archive.metallib, opened by "
-    "runtime/zig/src/backend/metal/metal_native_runtime.zig); the Dawn "
+    "(doe_pipeline_archive.metallib, opened by the Zig runtime); the Dawn "
     "delegate path does not have an equivalent archive. Treat this as "
     "cache-specific diagnostic evidence, not apples-to-apples Dawn-vs-Doe "
     "speed evidence."
+)
+
+PIPELINE_CACHE_NOTE = (
+    "Doe Metal ran with a persistent pipeline cache (--pipeline-cache-dir); the Dawn "
+    "side has no equivalent. Treat this as cache-specific diagnostic evidence, not "
+    "apples-to-apples Dawn-vs-Doe speed evidence."
 )
 
 
@@ -102,8 +100,8 @@ def _kernel_base_name(value: Any) -> str:
 def commands_dispatched_kernel_names(commands: list[dict[str, Any]]) -> set[str]:
     """Walk a command list and return the set of dispatched compute kernel base names.
 
-    Recognizes both 'kernel' and 'kernel_name' fields per
-    `runtime/zig/src/command/command_parse_dispatch.zig` aliasing.
+    Recognizes both 'kernel' and 'kernel_name' fields as the
+    runtime CLI does.
     """
     names: set[str] = set()
     if not isinstance(commands, list):
@@ -122,7 +120,7 @@ def commands_dispatched_kernel_names(commands: list[dict[str, Any]]) -> set[str]
 
 
 def is_apple_metal_workload(workload_api: str, workload_vendor: str) -> bool:
-    """True for workloads that route through Doe's Metal native runtime."""
+    """True for workloads that run on Doe's Metal backend."""
     api = (workload_api or "").strip().lower()
     vendor = (workload_vendor or "").strip().lower()
     return api == APPLE_METAL_API and vendor == APPLE_METAL_VENDOR
@@ -138,8 +136,7 @@ def workload_dispatches_cached_kernel(
     """True iff this is an Apple Metal workload whose commands.json dispatches
     at least one kernel in the manifest set.
 
-    Non-Metal lanes always return False because the cache code path is gated
-    by `if (builtin.os.tag == .macos)` in metal_native_runtime.zig:380.
+    Non-Metal lanes always return False: the archive existed only on macOS.
     """
     if not is_apple_metal_workload(workload_api, workload_vendor):
         return False

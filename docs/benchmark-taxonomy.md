@@ -177,12 +177,12 @@ You want an apples-to-apples backend compare for the same workload.
 
 - workload: `render_draw_throughput_200k`
 - surface: `backend`
-- Doe executor: `doe_direct_metal`
-- Dawn executor: `dawn_delegate_metal`
+- Doe executor: `doe_c_direct_metal`
+- Dawn executor: `dawn_c_direct_metal`
 
 Run both products independently, then compare the two run artifacts.
 
-Without Zig on Vulkan, the same backend compare uses `doe_c_direct_vulkan`
+On Vulkan, the same backend compare uses `doe_c_direct_vulkan`
 (product `doe-c`) against `dawn_direct_vulkan` (product `dawn-c`): one C
 runtime CLI linked once against the C library and once against Dawn
 (`runtime/c/runtime-cli`, `make bench-bin bench-bin-dawn`). Both compile the
@@ -260,8 +260,8 @@ Examples:
 
 - browser smoke
 - ABI drop-in validation
-- `zig build test`
-- `zig build test-wgsl`
+- `make -C runtime/c/native check`
+- `make -C runtime/c/compiler test`
 
 These produce correctness artifacts, not benchmark comparisons.
 

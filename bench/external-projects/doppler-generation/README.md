@@ -105,8 +105,8 @@ origin metadata pins the upstream model revision. Re-conversion alone does not
 guarantee identical quantized bytes; authenticate the recorded artifacts.
 
 The provider manifest declares installed module paths, provider archives, native
-files and build metadata. Build the native library with the existing Zig drop-in
-target, rebuild the existing NAPI addon, and archive the explicit provider files.
+files and build metadata. Stage the C package with
+`python3 bench/tools/stage_doe_c_package.py`, rebuild the existing NAPI addon, and archive the explicit provider files.
 Authenticate every archive and loaded native file before qualification. Source
 metadata on a published Dawn archive is distinct from building Dawn from source.
 The recorded Doppler dependency symlink is explicit and prevents isolated-package

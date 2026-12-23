@@ -661,7 +661,7 @@ class BrowserRuntimeFrontierBundleTests(unittest.TestCase):
             "browserBinary": self._artifact("chrome", "browser_binary"),
             "doeRuntime": self._artifact("libwebgpu_doe.so", "doe_runtime"),
             "dawnFallbackRuntime": self._artifact("libdawn_native.so", "dawn_fallback_runtime"),
-            "shaderCompiler": self._artifact("doe-zig-runtime", "shader_compiler"),
+            "shaderCompiler": self._artifact("doe-compiler-c", "shader_compiler"),
             "proofSurface": self._artifact(
                 "browser-published-proof-surface.json",
                 "browser_published_proof_surface",
@@ -714,7 +714,7 @@ class BrowserRuntimeFrontierBundleTests(unittest.TestCase):
         browser_binary = self._write_artifact_file(root, "chrome", "browser_binary", self._macho_payload())
         doe_runtime = self._write_artifact_file(root, "libwebgpu_doe.so", "doe_runtime", self._macho_payload())
         dawn_runtime = self._write_artifact_file(root, "libdawn_native.so", "dawn_fallback_runtime", self._macho_payload())
-        shader_compiler = self._write_artifact_file(root, "doe-zig-runtime", "shader_compiler", self._macho_payload())
+        shader_compiler = self._write_artifact_file(root, "doe-compiler-c", "shader_compiler", self._macho_payload())
         package_inputs = self._write_artifact_json(
             root,
             "browser-release-package-inputs-check.json",
@@ -1160,7 +1160,7 @@ class BrowserRuntimeFrontierBundleTests(unittest.TestCase):
                     "<main>",
                     "<p>doe</p>",
                     "<p>webgpu-doe</p>",
-                    "<p>doe-zig-runtime</p>",
+                    "<p>doe-compiler-c</p>",
                     "<p>webgpuAvailable</p>",
                     "<p>true</p>",
                     "<p>available</p>",
@@ -1500,7 +1500,7 @@ class BrowserRuntimeFrontierBundleTests(unittest.TestCase):
                 "diagnostics": {
                     "activeRuntime": "doe",
                     "activeBackend": "webgpu-doe",
-                    "compilerPath": "doe-zig-runtime",
+                    "compilerPath": "doe-compiler-c",
                     **CONCRETE_RELEASE_PROOF_DIAGNOSTICS,
                     "fallbackPolicyState": "hidden_fallback_disabled",
                 },
@@ -1668,7 +1668,7 @@ class BrowserRuntimeFrontierBundleTests(unittest.TestCase):
             "diagnostics": {
                 "activeRuntime": "doe",
                 "activeBackend": "webgpu-doe",
-                "compilerPath": "doe-zig-runtime",
+                "compilerPath": "doe-compiler-c",
                 **CONCRETE_RELEASE_PROOF_DIAGNOSTICS,
                 "fallbackPolicyState": "hidden_fallback_disabled",
             },

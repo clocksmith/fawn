@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
 
 import { buildRuntimeOwnership } from '../../lib/runtime-ownership-matrix.mjs';
+import { packagedCLibrary, packagedCManifest } from '../../lib/doe-c-library.mjs';
 
 const harnessDir = dirname(fileURLToPath(import.meta.url));
 const doeRoot = resolve(harnessDir, '../../..');
@@ -200,8 +201,8 @@ const immutablePathSpecs = [
   ['provider-entrypoint', dawnModule],
   ['provider-entrypoint', doeModule],
   ['provider-runtime', resolve(dirname(dawnModule), 'dist/linux-x64.dawn.node')],
-  ['provider-runtime', resolve(doeRoot, 'runtime/zig/zig-out/lib/libwebgpu_doe.so')],
-  ['provider-runtime', resolve(doeRoot, 'runtime/zig/zig-out/share/doe-build-metadata.json')],
+  ['provider-runtime', packagedCLibrary(doeRoot)],
+  ['provider-runtime', packagedCManifest(doeRoot)],
 ];
 const immutableInputs = await Promise.all(immutablePathSpecs.map(async ([scope, path]) => ({
   scope,

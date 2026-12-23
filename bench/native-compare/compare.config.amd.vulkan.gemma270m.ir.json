@@ -2,11 +2,11 @@
   "workloads": "bench/workloads/workloads.amd.vulkan.gemma270m.json",
   "baseline": {
     "name": "doe_direct_backend",
-    "executorId": "doe_direct_plan_vulkan"
+    "executorId": "doe_c_direct_plan_vulkan"
   },
   "comparison": {
-    "name": "dawn_delegate",
-    "executorId": "dawn_delegate_plan_vulkan"
+    "name": "dawn",
+    "executorId": "dawn_direct_plan_vulkan"
   },
   "run": {
     "iterations": 16,

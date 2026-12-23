@@ -32,7 +32,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--support-view",
-        default="runtime/zig/src/compiler/wgsl/WGSL_COVERAGE.md",
+        default="runtime/c/compiler/WGSL_COVERAGE.md",
     )
     return parser.parse_args()
 

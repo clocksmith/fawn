@@ -28,9 +28,6 @@ from bench.native_compare_modules.runner import (
     trace_meta_records_terminal_execution_outcome,
     workload_unit_wall_from_trace_meta,
 )
-from bench.native_compare_modules.comparability_upload_contract import (
-    verify_fawn_upload_runtime_contract,
-)
 from bench.native_compare_modules.executor_registry import resolve_executor_command_template
 from bench.native_compare_modules.workload_validation import (
     infer_workload_queue_sync_mode,
@@ -49,14 +46,6 @@ class _Workload:
     dawn_filter = "alpha"
 
 
-class _UploadWorkload(_Workload):
-    id = "upload_alpha"
-    domain = "upload"
-    commands_path = "bench/commands/upload_alpha.commands.json"
-    plan_path = "bench/plans/upload_alpha.plan.json"
-    extra_args: list[str] = []
-    baseline_upload_buffer_usage = "copy-dst"
-    baseline_upload_submit_every = 1
 
 
 class _PlanOnlyWorkload(_Workload):
@@ -154,23 +143,6 @@ class RunnerPlanSupportTests(unittest.TestCase):
         self.assertIn("5", command)
         self.assertIn(_PlanOnlyWorkload.plan_path, command)
 
-    def test_verify_fawn_upload_runtime_contract_passes_plan_path_to_command_builder(self) -> None:
-        captured: dict[str, object] = {}
-
-        def fake_command_for(template: str, **kwargs: object) -> list[str]:
-            captured["template"] = template
-            captured.update(kwargs)
-            return ["echo", "not-a-runtime"]
-
-        verify_fawn_upload_runtime_contract(
-            template="runtime/zig/zig-out/bin/doe-zig-runtime --plan {plan}",
-            workload=_UploadWorkload(),
-            command_for_fn=fake_command_for,
-            runtime_source_paths=(),
-        )
-
-        self.assertEqual(captured["plan_path"], "bench/plans/upload_alpha.plan.json")
-
     def test_infer_workload_queue_sync_mode_defaults_uploads_to_deferred(self) -> None:
         upload = SimpleNamespace(domain="upload", extra_args=[])
         compute = SimpleNamespace(domain="compute", extra_args=[])
@@ -193,8 +165,8 @@ class RunnerPlanSupportTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "plan-backed workload requires plan executors"):
             enforce_strict_plan_boundary_symmetry(
                 workloads=[workload],
-                baseline_command_template="runtime/zig/zig-out/bin/doe-zig-runtime --commands {commands}",
-                comparison_command_template="runtime/zig/zig-out/bin/webgpu-plan-executor --plan {plan}",
+                baseline_command_template="runtime/c/runtime-cli/bin/doe-c-runtime --commands {commands}",
+                comparison_command_template="runtime/c/runtime-cli/bin/dawn-c-runtime --plan {plan}",
                 comparability_mode="strict",
             )
 

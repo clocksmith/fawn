@@ -172,7 +172,7 @@ def run_receipt_compare(
             "--baseline-product",
             "doe",
             "--comparison-product",
-            "dawn_delegate",
+            "dawn",
             "--out",
             str(report),
         ],

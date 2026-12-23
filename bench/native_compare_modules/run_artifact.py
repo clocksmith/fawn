@@ -251,7 +251,9 @@ def _native_delegate_identity(
     command: list[str],
 ) -> dict[str, str] | None:
     identity_key = f"{executor_id} {execution_backend}".lower()
-    if not any(marker in identity_key for marker in DAWN_BACKEND_MARKERS):
+    if execution_backend not in doe_runtime_providers.dawn_execution_backends() and not any(
+        marker in identity_key for marker in DAWN_BACKEND_MARKERS
+    ):
         return None
     resolved = _resolve_dawn_delegate_library(command)
     if resolved is None:
@@ -394,7 +396,7 @@ def _runtime_identity(
     if native_delegate is not None:
         payload["nativeDelegate"] = native_delegate
     payload.update(_package_identity(provider_name, trace_meta))
-    # Native pipeline cache state + warmup telemetry. The Zig runtime
+    # Native pipeline cache state + warmup telemetry. The runtime CLI
     # emits a nested `pipelineCache` object in trace_meta containing state
     # (enabled|disabled), reason (default|cli-flag|non-doe-backend|platform-
     # unsupported), warmupCount, and warmupNs. Surfacing it inside
@@ -411,7 +413,7 @@ def _runtime_identity(
 def _pipeline_cache_telemetry(trace_meta: dict[str, Any]) -> dict[str, Any] | None:
     """Read native pipeline cache state + warmup telemetry from trace_meta.
 
-    Prefers the nested `pipelineCache` object emitted by the Zig runtime today
+    Prefers the nested `pipelineCache` object the runtime CLI emits
     (state, reason, warmupCount, warmupNs). Falls back to legacy top-level
     `pipelineCacheWarmupCount` / `pipelineCacheWarmupNs` for older artifacts;
     in that path the state/reason are reported as "unknown" so a reader can
@@ -541,31 +543,28 @@ def _resolve_metal_cache_asymmetry(
     pipeline_cache_state: str = "",
     pipeline_cache_reason: str = "",
 ) -> tuple[bool, str]:
-    """Auto-set Apple Metal pathAsymmetry for cache-membership workloads.
+    """Set pathAsymmetry when Doe ran Apple Metal with a pipeline cache.
 
-    Returns the (path_asymmetry, path_asymmetry_note) the artifact should
-    carry. When the workload spec already declared pathAsymmetry=true (e.g.
-    UMA upload workloads), the declared note is preserved (auto-detection
-    only ever escalates to true; it never demotes a declared asymmetry).
-
-    Skips the cache-manifest auto-flag when the trace_meta indicates the cache
-    was not active on this side. Concretely:
-      - state="disabled" reason="cli-flag"             — fair-cold lane
-      - state="disabled" reason="non-doe-backend"      — dawn_delegate Metal
-      - state="disabled" reason="platform-unsupported" — non-Mac build
-    In these cases the workload may be in the Doe Metal manifest but no Doe
-    cache was loaded, so flagging pathAsymmetry would be incorrect. Workloads
-    that explicitly declared pathAsymmetry (e.g. UMA upload) still keep it.
+    Returns the (path_asymmetry, path_asymmetry_note) the artifact should carry. A
+    declared asymmetry (e.g. UMA upload) keeps its note; detection only ever raises
+    the flag. A run that reports its cache state decides by that state: enabled means
+    Doe could reuse pipelines from disk, which the Dawn side cannot. Receipts without
+    a state come from the Zig runtime, which preloaded the kernels of the committed
+    archive manifest, so there the manifest decides.
     """
     if declared:
         return True, declared_note
+    if pipeline_cache_state == "disabled":
+        return declared, declared_note
+    if pipeline_cache_state == "enabled" and metal_cache_manifest.is_apple_metal_workload(
+        workload_spec.api, workload_spec.vendor
+    ):
+        return True, metal_cache_manifest.PIPELINE_CACHE_NOTE
     if not metal_cache_manifest.workload_dispatches_cached_kernel(
         workload_api=workload_spec.api,
         workload_vendor=workload_spec.vendor,
         commands_path=workload_spec.commands_path,
     ):
-        return declared, declared_note
-    if pipeline_cache_state == "disabled":
         return declared, declared_note
     return True, metal_cache_manifest.auto_path_asymmetry_note()
 
@@ -594,17 +593,9 @@ def build_run_artifact(
     invocation_command = samples[0]["command"] if samples else []
     workload_manifest = workload_manifest_provenance(workload_contract_path).to_dict()
 
-    # Auto-detect Apple Metal pipeline-cache asymmetry. The Doe Metal native
-    # runtime opens an MTLBinaryArchive at startup and pre-warms PSOs for any
-    # kernel listed in `bench/kernels/doe_pipeline_archive.manifest`; the Dawn
-    # delegate path has no equivalent cache, so any Apple Metal workload that
-    # dispatches one of those kernels enjoys an undisclosed setup-time
-    # advantage. CLAUDE.md non-negotiable #7 requires explicit transferability
-    # caveats for hardware-path asymmetries; we set them here regardless of
-    # what the workload manifest declared, because the asymmetry is determined
-    # by the runtime, not the workload spec. The trace_meta pipelineCache
-    # state is consulted to skip auto-flagging when the cache wasn't actually
-    # active on this side (--no-pipeline-cache, dawn_delegate, non-Mac).
+    # Doe can load Apple Metal pipelines from a cache on disk and the Dawn side cannot,
+    # so an active cache is a setup-time advantage that the receipt has to disclose
+    # whatever the workload manifest declared.
     sample_trace_meta: dict[str, Any] = {}
     if samples:
         first = samples[0].get("traceMeta", {})

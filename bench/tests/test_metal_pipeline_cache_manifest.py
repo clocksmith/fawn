@@ -154,11 +154,11 @@ class TestIsAppleMetal(unittest.TestCase):
 
 
 class TestCanonicalNote(unittest.TestCase):
-    def test_note_mentions_archive_path_and_runtime_file(self) -> None:
+    def test_note_mentions_archive_and_runtime(self) -> None:
         note = auto_path_asymmetry_note()
         self.assertIn("MTLBinaryArchive", note)
         self.assertIn("doe_pipeline_archive.metallib", note)
-        self.assertIn("metal_native_runtime.zig", note)
+        self.assertIn("Zig runtime", note)
         self.assertIn("Dawn delegate", note)
 
 

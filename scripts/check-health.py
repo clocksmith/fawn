@@ -28,6 +28,7 @@ def count_lines(path: Path) -> int:
 
 GOVERNED_OVERSIZE_PYTHON = {
     "bench/browser/browser_gate.py",
+    "bench/csl/tools/csl_sdk_driver.py",
     "bench/gates/claim_index_browser_release.py",
     "bench/gates/claim_index_browser_release_proof.py",
     "bench/lib/ecosystem_registry.py",

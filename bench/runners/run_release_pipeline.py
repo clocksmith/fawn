@@ -917,7 +917,7 @@ def main() -> int:
                         [
                             "--claim-require-backend-telemetry",
                             "--claim-expected-backend-id",
-                            "doe_metal",
+                            "doe_c_metal",
                         ]
                     )
                 if (
@@ -928,7 +928,7 @@ def main() -> int:
                         [
                             "--claim-require-backend-telemetry",
                             "--claim-expected-backend-id",
-                            "doe_vulkan",
+                            "doe_c_vulkan",
                         ]
                     )
             run_step("gates", gates_cmd, dry_run=args.dry_run)

@@ -9,6 +9,7 @@ import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { buildRuntimeOwnership } from '../../lib/runtime-ownership-matrix.mjs';
+import { packagedCLibrary, packagedCManifest } from '../../lib/doe-c-library.mjs';
 import {
   evidenceSha256,
   semanticLaneEvidence,
@@ -268,8 +269,8 @@ async function immutableInputs(options, suiteRoot, providerPaths) {
     ['incumbent-entrypoint', providerPaths.pinnedDawn],
     ['incumbent-runtime', resolve(dirname(providerPaths.pinnedDawn), 'dist/linux-x64.dawn.node')],
     ['doe-entrypoint', providerPaths.doe],
-    ['doe-runtime', resolve(repoRoot, 'runtime/zig/zig-out/lib/libwebgpu_doe.so')],
-    ['doe-runtime', resolve(repoRoot, 'runtime/zig/zig-out/share/doe-build-metadata.json')],
+    ['doe-runtime', packagedCLibrary(repoRoot)],
+    ['doe-runtime', packagedCManifest(repoRoot)],
   ];
   const files = await Promise.all(pathSpecs.map(async ([scope, path]) => ({
     scope,

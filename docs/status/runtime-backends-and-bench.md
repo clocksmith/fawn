@@ -107,7 +107,7 @@ include directional scaffolding; their presence is neither native feature
 acceptance nor a measured comparison. The Windows smoke view shares atomic
 compute and buffer upload with the Vulkan/Metal smoke views, substitutes pipeline
 stress for their render row, and does not establish coverage of either extended
-catalog. The [shared evidence runner](../../bench/runners/run_recomposition_backend_evidence.py)
+catalog. The shared evidence runner (`run_recomposition_backend_evidence.py`, since removed)
 selects only the atomic-compute row. Public-ABI correctness fixtures above and
 these native CLI workloads exercise different consumers.
 

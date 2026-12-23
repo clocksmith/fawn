@@ -14,7 +14,7 @@
     },
     "compareConfig": {
       "path": "bench/native-compare/compare.config.amd.vulkan.release.json",
-      "sha256": "d2c80054ea448a37cea568170422f9c3b1b88d75d9e0fa67719332858acd7ca9"
+      "sha256": "81f926513b290c81a46032fdd1112e9e757e22da0db029af0866396ad6c19904"
     },
     "substantiationPolicy": {
       "path": "config/substantiation-policy.json",

@@ -2,7 +2,7 @@
 
 Covers:
 - _pipeline_cache_telemetry reader (nested object, legacy fallback, absent)
-- _resolve_metal_cache_asymmetry skips auto-flag when cache state=disabled
+- _resolve_metal_cache_asymmetry follows the reported cache state
 - default Apple Metal executor templates disable the pipeline cache
 - explicit cache opt-in and no-cache executor templates
 """
@@ -92,30 +92,26 @@ class CacheAsymmetryResolverTests(unittest.TestCase):
         self.mock_manifest = patcher.start()
         self.addCleanup(patcher.stop)
         self.mock_manifest.auto_path_asymmetry_note.return_value = "<auto note>"
+        self.mock_manifest.PIPELINE_CACHE_NOTE = "<cache note>"
+        self.mock_manifest.is_apple_metal_workload.return_value = True
 
-    def test_non_manifest_workload_not_flagged(self) -> None:
-        self.mock_manifest.workload_dispatches_cached_kernel.return_value = False
-        flag, note = _resolve_metal_cache_asymmetry(
-            workload_spec=_FakeWorkloadSpec(in_manifest=False),
+    def resolve(self, *, in_manifest: bool, state: str) -> tuple[bool, str]:
+        self.mock_manifest.workload_dispatches_cached_kernel.return_value = in_manifest
+        return _resolve_metal_cache_asymmetry(
+            workload_spec=_FakeWorkloadSpec(in_manifest=in_manifest),
             declared=False,
             declared_note="",
-            pipeline_cache_state="enabled",
+            pipeline_cache_state=state,
             pipeline_cache_reason="default",
         )
-        self.assertFalse(flag)
-        self.assertEqual(note, "")
 
-    def test_manifest_workload_with_cache_active_is_flagged(self) -> None:
-        self.mock_manifest.workload_dispatches_cached_kernel.return_value = True
-        flag, note = _resolve_metal_cache_asymmetry(
-            workload_spec=_FakeWorkloadSpec(in_manifest=True),
-            declared=False,
-            declared_note="",
-            pipeline_cache_state="enabled",
-            pipeline_cache_reason="default",
-        )
-        self.assertTrue(flag)
-        self.assertEqual(note, "<auto note>")
+    def test_unknown_state_follows_the_archive_manifest(self) -> None:
+        self.assertEqual(self.resolve(in_manifest=False, state="unknown"), (False, ""))
+        self.assertEqual(self.resolve(in_manifest=True, state="unknown"), (True, "<auto note>"))
+
+    def test_active_cache_is_flagged_for_every_workload(self) -> None:
+        for in_manifest in (False, True):
+            self.assertEqual(self.resolve(in_manifest=in_manifest, state="enabled"), (True, "<cache note>"))
 
     def test_manifest_workload_with_cli_flag_not_flagged(self) -> None:
         self.mock_manifest.workload_dispatches_cached_kernel.return_value = True
@@ -177,41 +173,21 @@ class CacheAsymmetryResolverTests(unittest.TestCase):
 
 
 class NoCacheExecutorTemplateTests(unittest.TestCase):
-    def test_doe_direct_metal_no_cache_template(self) -> None:
-        template = resolve_executor_command_template("doe_direct_metal_no_cache")
-        self.assertIn("doe-zig-runtime", template)
-        self.assertIn("--backend-lane metal_doe_comparable", template)
-        self.assertIn("--no-pipeline-cache", template)
-        self.assertEqual(
-            resolve_executor_boundary("doe_direct_metal_no_cache"), "commands"
-        )
-
-    def test_dawn_delegate_metal_no_cache_template(self) -> None:
-        template = resolve_executor_command_template("dawn_delegate_metal_no_cache")
-        self.assertIn("doe-zig-runtime", template)
-        self.assertIn("--backend-lane metal_dawn_release", template)
-        self.assertIn("--no-pipeline-cache", template)
-        self.assertEqual(
-            resolve_executor_boundary("dawn_delegate_metal_no_cache"), "commands"
-        )
-
-    def test_default_metal_executors_disable_pipeline_cache(self) -> None:
-        for executor_id in ("doe_direct_metal", "dawn_delegate_metal"):
+    def test_default_metal_executors_run_without_a_pipeline_cache(self) -> None:
+        for executor_id, runtime in (
+            ("doe_c_direct_metal", "doe-c-runtime"),
+            ("dawn_c_direct_metal", "dawn-c-runtime"),
+        ):
             template = resolve_executor_command_template(executor_id)
-            self.assertIn(
-                "--no-pipeline-cache",
-                template,
-                msg=f"{executor_id} must disable pipeline cache by default",
-            )
+            self.assertIn(runtime, template)
+            # Both CLIs cache pipelines only in a directory they are given.
+            self.assertNotIn("--pipeline-cache-dir", template)
+            self.assertEqual(resolve_executor_boundary(executor_id), "commands")
 
-    def test_cache_opt_in_executors_omit_no_cache_flag(self) -> None:
-        for executor_id in ("doe_direct_metal_cache", "dawn_delegate_metal_cache"):
-            template = resolve_executor_command_template(executor_id)
-            self.assertNotIn(
-                "--no-pipeline-cache",
-                template,
-                msg=f"{executor_id} unexpectedly carries --no-pipeline-cache",
-            )
+    def test_cache_opt_in_executor_names_its_directory(self) -> None:
+        template = resolve_executor_command_template("doe_c_direct_metal_cache")
+        self.assertNotIn("--no-pipeline-cache", template)
+        self.assertIn("--pipeline-cache-dir {pipeline_cache_dir}", template)
 
     def test_vulkan_package_cache_executors_set_explicit_cache_dir(self) -> None:
         for executor_id in (

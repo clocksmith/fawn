@@ -51,6 +51,26 @@ class ShaderArtifactGateTests(unittest.TestCase):
         path.chmod(path.stat().st_mode | stat.S_IEXEC)
         return path
 
+    def test_c_cli_traces_carry_source_receipts_instead_of_a_manifest(self) -> None:
+        receipts = [{"moduleId": "k", "sourceKind": "wgsl", "byteLength": 1, "sha256": "a" * 64}]
+        receipts_hash = self.sha256(json.dumps(receipts, separators=(",", ":")).encode())
+        good = {
+            "executionBackend": "doe_c_vulkan",
+            "executionDispatchCount": 1,
+            "shaderSourceReceipts": receipts,
+            "shaderSourceReceiptsHash": receipts_hash,
+        }
+        self.assertEqual(self.module.source_receipt_errors(good), [])
+        no_shader = {"shaderSourceReceipts": [], "shaderSourceReceiptsHash": self.sha256(b"[]")}
+        self.assertEqual(self.module.source_receipt_errors(no_shader), [])
+        for change in (
+            {"shaderSourceReceipts": None},
+            {"shaderSourceReceiptsHash": "0" * 64},
+            {"shaderSourceReceipts": [], "shaderSourceReceiptsHash": self.sha256(b"[]")},
+        ):
+            with self.subTest(change=change):
+                self.assertTrue(self.module.source_receipt_errors({**good, **change}))
+
     def test_spirv_manifest_validates_when_validator_is_provided(self) -> None:
         with tempfile.TemporaryDirectory(prefix="fawn-shader-artifact-gate-") as tmpdir:
             root = Path(tmpdir)

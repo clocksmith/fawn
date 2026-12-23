@@ -25,9 +25,8 @@ from bench.lib.bench_utils import load_json
 
 DEFAULT_FIXTURE = REPO_ROOT / "bench" / "fixtures" / "determinism" / "apple-metal-gemma3-270m-decode1tok.json"
 DEFAULT_OUTPUT_ROOT = REPO_ROOT / "bench" / "out" / "apple-metal-determinism"
-RUNTIME_BIN = REPO_ROOT / "runtime" / "zig" / "zig-out" / "bin" / "doe-zig-runtime"
+RUNTIME_CLI_DIR = REPO_ROOT / "runtime" / "c" / "runtime-cli" / "bin"
 DAWN_LIB_DIR = REPO_ROOT / "bench" / "vendor" / "dawn" / "out" / "Release"
-WEBKIT_SHIM_DIR = REPO_ROOT / "bench" / "vendor" / "webkit-webgpu" / "out" / "shim"
 
 
 def parse_args() -> argparse.Namespace:
@@ -42,7 +41,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--timestamp", default=None, help="UTC timestamp label (default: current UTC time).")
     parser.add_argument("--output-root", default=str(DEFAULT_OUTPUT_ROOT), help="Output root for probe artifacts.")
-    parser.add_argument("--build", action="store_true", help="Build doe-zig-runtime before running the probe.")
+    parser.add_argument("--build", action="store_true", help="Build doe-c-runtime before running the probe.")
     return parser.parse_args()
 
 
@@ -267,40 +266,27 @@ def resolve_captures(
 
 def build_runtime() -> None:
     subprocess.run(
-        ["zig", "build", "doe-zig-runtime"],
-        cwd=REPO_ROOT / "runtime" / "zig",
+        ["make", "-C", str(RUNTIME_CLI_DIR.parent), "bench-bin"],
         check=True,
         capture_output=True,
         text=True,
     )
 
 
-WEBKIT_RUNTIME_STATE = REPO_ROOT / "bench" / "fixtures" / "webkit_webgpu_runtime_state.json"
+def runtime_binary(backend_lane: str) -> Path:
+    """The runtime CLI that owns the lane: linked against Doe, or against Dawn."""
+    if backend_lane.startswith("metal_webkit_"):
+        raise SystemExit(f"{backend_lane}: no runtime CLI drives WebKit's WebGPU")
+    path = RUNTIME_CLI_DIR / ("dawn-c-runtime" if "_dawn_" in backend_lane else "doe-c-runtime")
+    if not path.is_file():
+        raise SystemExit(f"runtime binary missing: {path}")
+    return path
 
 
-def _webkit_framework_dir() -> str | None:
-    """Resolve the DerivedData products dir for the WebKit WebGPU build."""
-    if not WEBKIT_RUNTIME_STATE.is_file():
-        return None
-    state = json.loads(WEBKIT_RUNTIME_STATE.read_text())
-    dd = state.get("derivedData", "")
-    if dd:
-        return str(Path(dd) / "Build" / "Products" / state.get("configuration", "Release"))
-    return None
-
-
-def runtime_env(backend_lane: str = "") -> dict[str, str]:
+def runtime_env() -> dict[str, str]:
     env = os.environ.copy()
     existing = env.get("DYLD_LIBRARY_PATH", "")
-    if backend_lane.startswith("metal_webkit_"):
-        lib_dir = str(WEBKIT_SHIM_DIR)
-        fw_dir = _webkit_framework_dir()
-        if fw_dir:
-            existing_fw = env.get("DYLD_FRAMEWORK_PATH", "")
-            env["DYLD_FRAMEWORK_PATH"] = fw_dir if not existing_fw else f"{fw_dir}:{existing_fw}"
-    else:
-        lib_dir = str(DAWN_LIB_DIR)
-    env["DYLD_LIBRARY_PATH"] = lib_dir if not existing else f"{lib_dir}:{existing}"
+    env["DYLD_LIBRARY_PATH"] = str(DAWN_LIB_DIR) if not existing else f"{DAWN_LIB_DIR}:{existing}"
     return env
 
 
@@ -316,7 +302,7 @@ def lane_command(
     queue_sync_mode: str,
 ) -> list[str]:
     return [
-        str(RUNTIME_BIN),
+        str(runtime_binary(backend_lane)),
         "--commands",
         str(commands_path),
         "--quirk-mode",
@@ -568,7 +554,7 @@ def run_lane(
         completed = subprocess.run(
             command,
             cwd=REPO_ROOT,
-            env=runtime_env(backend_lane),
+            env=runtime_env(),
             capture_output=True,
             text=True,
             check=False,
@@ -680,8 +666,6 @@ def main() -> None:
     args = parse_args()
     if args.build:
         build_runtime()
-    if not RUNTIME_BIN.exists():
-        raise SystemExit(f"runtime binary missing: {RUNTIME_BIN}")
 
     fixture_path = resolve_repo_path(args.fixture)
     fixture = load_json(fixture_path)

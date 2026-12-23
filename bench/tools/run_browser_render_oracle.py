@@ -15,6 +15,10 @@ from typing import Any
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from bench.lib.doe_c_package import packaged_c_library  # noqa: E402
 RUNNER_PATH = REPO_ROOT / "browser/chromium/scripts/webgpu-playwright-layered-bench.mjs"
 WORKFLOWS_PATH = REPO_ROOT / "browser/chromium/bench/workflows/browser-workflow-manifest.json"
 WORKLOAD_ID = "render_draw_state_bindings"
@@ -73,11 +77,9 @@ def default_doe_chrome() -> Path:
 
 def default_doe_lib() -> Path:
     configured = os.environ.get("FAWN_DOE_LIB")
-    extension = "dylib" if sys.platform == "darwin" else "dll" if os.name == "nt" else "so"
     candidates = [
         Path(configured) if configured else Path("/__missing_fawn_doe_lib__"),
-        REPO_ROOT / f"runtime/zig/zig-out/lib/libwebgpu_doe_full.{extension}",
-        REPO_ROOT / f"runtime/zig/zig-out/lib/libwebgpu_doe.{extension}",
+        packaged_c_library(),
     ]
     return first_existing(candidates)
 

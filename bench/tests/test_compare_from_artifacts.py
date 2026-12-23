@@ -37,7 +37,7 @@ def _make_receipt(product: str, manifest_hash: str = "a" * 64) -> dict:
         "product": product,
         "executorId": f"{product}_direct_vulkan",
         "invocation": {
-            "command": ["runtime/zig/zig-out/bin/doe-zig-runtime"],
+            "command": ["runtime/c/runtime-cli/bin/doe-c-runtime"],
             "iterations": 4,
             "warmup": 0,
             "resourceProbe": "none",
@@ -83,9 +83,9 @@ def _make_receipt(product: str, manifest_hash: str = "a" * 64) -> dict:
         },
         "runtimeIdentity": {
             "runtimeHost": "native",
-            "binaryPath": "runtime/zig/zig-out/bin/doe-zig-runtime",
+            "binaryPath": "runtime/c/runtime-cli/bin/doe-c-runtime",
             "binarySha256": "b" * 64,
-            "executionBackend": "doe_metal" if product == "doe" else "dawn_delegate",
+            "executionBackend": "doe_c_metal" if product == "doe" else "dawn_c_metal",
             "providerId": product,
             "providerName": product,
             "packageName": "",
@@ -116,7 +116,7 @@ def _make_receipt(product: str, manifest_hash: str = "a" * 64) -> dict:
         "samples": [
             {
                 "runIndex": index,
-                "command": ["runtime/zig/zig-out/bin/doe-zig-runtime"],
+                "command": ["runtime/c/runtime-cli/bin/doe-c-runtime"],
                 "wallMs": wall_ms + index * 0.1,
                 "measuredRawMs": measured_ms + index * 0.1,
                 "measuredMs": (measured_ms + index * 0.1) / 2.0,
@@ -159,7 +159,7 @@ def _make_receipt(product: str, manifest_hash: str = "a" * 64) -> dict:
                     "executionSetupTotalNs": 1_000_000,
                     "executionEncodeTotalNs": 2_000_000,
                     "executionSubmitWaitTotalNs": 3_000_000,
-                    "executionBackend": "doe_metal" if product == "doe" else "dawn_delegate",
+                    "executionBackend": "doe_c_metal" if product == "doe" else "dawn_c_metal",
                 },
             }
             for index in range(4)

@@ -24,8 +24,8 @@ DEFAULT_PROVIDER_NAME = "WebGPU"
 
 
 def _default_smoke_binary_path() -> Path:
-    executable = "doe-ort-incumbent-session-smoke.exe" if sys.platform == "win32" else "doe-ort-incumbent-session-smoke"
-    return REPO_ROOT / "runtime" / "zig" / "zig-out" / "bin" / executable
+    executable = "ort-incumbent-session-smoke.exe" if sys.platform == "win32" else "ort-incumbent-session-smoke"
+    return REPO_ROOT / "runtime" / "bridge" / "onnxruntime-ep" / "build" / executable
 
 
 def _default_ort_lib_path() -> Path:

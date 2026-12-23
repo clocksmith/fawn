@@ -7,54 +7,13 @@ compatibility for the existing compare stack.
 from __future__ import annotations
 
 from dataclasses import dataclass
-import os
 
 
-_NATIVE_ENV_PREFIX = ("" if os.name == "nt" else
-                      "env DYLD_LIBRARY_PATH=bench/vendor/dawn/out/Release:$DYLD_LIBRARY_PATH ")
-_NATIVE_EXE_SUFFIX = ".exe" if os.name == "nt" else ""
-_DOE_RUNTIME_PREFIX = (
-    _NATIVE_ENV_PREFIX
-    + "runtime/zig/zig-out/bin/doe-zig-runtime" + _NATIVE_EXE_SUFFIX
-    + " --commands {commands} --quirks {quirks} "
-    "--vendor {vendor} --api {api} --family {family} --driver {driver} "
-    "--backend native --execute --trace --queue-sync-mode {queue_sync_mode} "
-    "--upload-buffer-usage {upload_buffer_usage} --upload-submit-every {upload_submit_every} "
-    "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --gpu-timestamp-mode off "
-    "--kernel-root bench/kernels {extra_args}"
-)
-
-_DOE_PLAN_PREFIX = (
-    _NATIVE_ENV_PREFIX
-    + "runtime/zig/zig-out/bin/doe-plan-executor" + _NATIVE_EXE_SUFFIX + " --plan {plan} "
-    "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --workload {workload} "
-    "--vendor {vendor} --api {api} --family {family} --driver {driver} "
-    "--queue-sync-mode {queue_sync_mode} --upload-buffer-usage {upload_buffer_usage} "
-    "--upload-submit-every {upload_submit_every} --gpu-timestamp-mode off {extra_args}"
-)
-
-_DAWN_DIRECT_PREFIX = (
-    "env DYLD_LIBRARY_PATH=bench/vendor/dawn/out/Release:$DYLD_LIBRARY_PATH "
-    "runtime/zig/zig-out/bin/webgpu-plan-executor --plan {plan} "
-    "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --workload {workload}"
-)
-
-_APPLE_WEBKIT_DIRECT_PREFIX = (
-    "env DYLD_LIBRARY_PATH=bench/vendor/webkit-webgpu/out/shim:$DYLD_LIBRARY_PATH "
-    "runtime/zig/zig-out/bin/webgpu-plan-executor --plan {plan} "
-    "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --workload {workload} "
-    "--backend-id webkit_direct_metal"
-)
-
-_WEBKIT_RUNTIME_PREFIX = (
-    "env DYLD_LIBRARY_PATH=bench/vendor/webkit-webgpu/out/shim:bench/vendor/dawn/out/Release:$DYLD_LIBRARY_PATH "
-    "runtime/zig/zig-out/bin/doe-zig-runtime --commands {commands} --quirks {quirks} "
-    "--vendor {vendor} --api {api} --family {family} --driver {driver} "
-    "--backend native --execute --trace --queue-sync-mode {queue_sync_mode} "
-    "--upload-buffer-usage {upload_buffer_usage} --upload-submit-every {upload_submit_every} "
-    "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --gpu-timestamp-mode off "
-    "--kernel-root bench/kernels {extra_args}"
-)
+# Dawn's library must come ahead of the build's own search path, and the run
+# receipt records the file found there.
+_DAWN_LINUX_ENV = "env LD_LIBRARY_PATH=bench/vendor/dawn/out/Release:$LD_LIBRARY_PATH "
+_DAWN_DARWIN_ENV = "env DYLD_LIBRARY_PATH=bench/vendor/dawn/out/Release:$DYLD_LIBRARY_PATH "
+_RUNTIME_CLI_DIRECTORY = "runtime/c/runtime-cli/bin/"
 
 
 @dataclass(frozen=True)
@@ -130,6 +89,36 @@ _DOE_DENO_PACKAGE_PREPARED_TEMPLATE = (
     "--command-repeat {command_repeat}"
 )
 
+def _commands_spec(executor_id: str, binary: str, environment: str = "") -> ExecutorSpec:
+    return ExecutorSpec(
+        executor_id=executor_id,
+        command_template=(
+            f"{environment}{_RUNTIME_CLI_DIRECTORY}{binary} "
+            "--commands {commands} --quirks {quirks} "
+            "--vendor {vendor} --api {api} --family {family} --driver {driver} "
+            "--backend native --execute --trace --queue-sync-mode {queue_sync_mode} "
+            "--upload-buffer-usage {upload_buffer_usage} --upload-submit-every {upload_submit_every} "
+            "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --gpu-timestamp-mode off "
+            "--kernel-root bench/kernels {extra_args}"
+        ),
+        execution_boundary="commands",
+    )
+
+
+def _plan_spec(executor_id: str, binary: str, environment: str = "") -> ExecutorSpec:
+    return ExecutorSpec(
+        executor_id=executor_id,
+        command_template=(
+            f"{environment}{_RUNTIME_CLI_DIRECTORY}{binary} --plan {{plan}} "
+            "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --workload {workload} "
+            "--vendor {vendor} --api {api} --family {family} --driver {driver} "
+            "--queue-sync-mode {queue_sync_mode} --upload-buffer-usage {upload_buffer_usage} "
+            "--upload-submit-every {upload_submit_every} --gpu-timestamp-mode off {extra_args}"
+        ),
+        execution_boundary="plan",
+    )
+
+
 def _resident_buffer_load_template(command_template: str) -> str:
     return f"{command_template} --resident-buffer-loads"
 
@@ -139,266 +128,35 @@ def _vulkan_pipeline_cache_template(command_template: str) -> str:
 
 
 _REGISTRY: dict[str, ExecutorSpec] = {
-    "doe_direct_metal": ExecutorSpec(
-        executor_id="doe_direct_metal",
-        command_template=_DOE_RUNTIME_PREFIX.replace(
-            "--backend native --execute",
-            "--backend native --backend-lane metal_doe_comparable --execute --no-pipeline-cache",
-        ),
-        execution_boundary="commands",
-    ),
-    "doe_direct_metal_cache": ExecutorSpec(
-        executor_id="doe_direct_metal_cache",
-        command_template=_DOE_RUNTIME_PREFIX.replace(
-            "--backend native --execute",
-            "--backend native --backend-lane metal_doe_comparable --execute",
-        ),
-        execution_boundary="commands",
-    ),
-    "doe_direct_vulkan": ExecutorSpec(
-        executor_id="doe_direct_vulkan",
-        command_template=_DOE_RUNTIME_PREFIX.replace(
-            "--backend native --execute",
-            "--backend native --backend-lane vulkan_doe_comparable --execute",
-        ),
-        execution_boundary="commands",
-    ),
-    # The C runtime CLI (runtime/c/runtime-cli) is its own provider: its traces
-    # carry executionBackend doe_c_vulkan and are never relabeled as Zig. It
-    # matches quirks in doe-zig-runtime's default trace mode.
-    "doe_c_direct_vulkan": ExecutorSpec(
-        executor_id="doe_c_direct_vulkan",
+    # The runtime CLI (runtime/c/runtime-cli) linked against Doe and against
+    # Dawn. Each trace carries its own executionBackend from
+    # config/doe-runtime-providers.json. Without a cache directory neither
+    # keeps a pipeline cache on disk, so these lanes are cold on both sides.
+    **{
+        spec.executor_id: spec
+        for spec in (
+            _commands_spec("doe_c_direct_vulkan", "doe-c-runtime"),
+            _commands_spec("doe_c_direct_metal", "doe-c-runtime"),
+            _commands_spec("doe_c_direct_d3d12", "doe-c-runtime.exe"),
+            _commands_spec("dawn_direct_vulkan", "dawn-c-runtime", _DAWN_LINUX_ENV),
+            _commands_spec("dawn_c_direct_metal", "dawn-c-runtime", _DAWN_DARWIN_ENV),
+            _commands_spec("dawn_c_direct_d3d12", "dawn-c-runtime.exe"),
+            _plan_spec("doe_c_direct_plan_vulkan", "doe-c-runtime"),
+            _plan_spec("doe_c_direct_plan_metal", "doe-c-runtime"),
+            _plan_spec("doe_c_direct_plan_d3d12", "doe-c-runtime.exe"),
+            _plan_spec("dawn_direct_plan_vulkan", "dawn-c-runtime", _DAWN_LINUX_ENV),
+            _plan_spec("dawn_c_direct_plan_metal", "dawn-c-runtime", _DAWN_DARWIN_ENV),
+        )
+    },
+    # Doe-versus-Doe cache diagnostics only, see
+    # bench/docs/metal-pipeline-cache-policy.md.
+    "doe_c_direct_metal_cache": ExecutorSpec(
+        executor_id="doe_c_direct_metal_cache",
         command_template=(
-            "runtime/c/runtime-cli/bin/doe-c-runtime --commands {commands} --quirks {quirks} "
-            "--vendor {vendor} --api {api} --family {family} --driver {driver} "
-            "--backend native --execute --trace --queue-sync-mode {queue_sync_mode} "
-            "--upload-buffer-usage {upload_buffer_usage} --upload-submit-every {upload_submit_every} "
-            "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --gpu-timestamp-mode off "
-            "--kernel-root bench/kernels {extra_args}"
+            _commands_spec("doe_c_direct_metal_cache", "doe-c-runtime").command_template
+            + " --pipeline-cache-dir {pipeline_cache_dir}"
         ),
         execution_boundary="commands",
-    ),
-    # dawn-c-runtime is the same C runtime CLI linked against Dawn's webgpu.h
-    # library (runtime/c/runtime-cli `make bench-bin-dawn`): a Dawn lane with
-    # no Zig. Its traces carry executionBackend dawn_direct_vulkan, a Dawn-role
-    # provider in config/doe-runtime-providers.json, distinct from the Zig
-    # runtime's dawn_delegate. LD_LIBRARY_PATH names the Dawn library the run
-    # receipt records and the dynamic loader takes ahead of the build RUNPATH.
-    "dawn_direct_vulkan": ExecutorSpec(
-        executor_id="dawn_direct_vulkan",
-        command_template=(
-            "env LD_LIBRARY_PATH=bench/vendor/dawn/out/Release:$LD_LIBRARY_PATH "
-            "runtime/c/runtime-cli/bin/dawn-c-runtime --commands {commands} --quirks {quirks} "
-            "--vendor {vendor} --api {api} --family {family} --driver {driver} "
-            "--backend native --execute --trace --queue-sync-mode {queue_sync_mode} "
-            "--upload-buffer-usage {upload_buffer_usage} --upload-submit-every {upload_submit_every} "
-            "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --gpu-timestamp-mode off "
-            "--kernel-root bench/kernels {extra_args}"
-        ),
-        execution_boundary="commands",
-    ),
-    # doe-c-runtime's plan mode lowers the same normalized plans as
-    # doe-plan-executor (rows chain identically) and executes them through the
-    # C runtime; its traces carry executionBackend doe_c_vulkan.
-    "doe_c_direct_plan_vulkan": ExecutorSpec(
-        executor_id="doe_c_direct_plan_vulkan",
-        command_template=(
-            "runtime/c/runtime-cli/bin/doe-c-runtime --plan {plan} "
-            "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --workload {workload} "
-            "--vendor {vendor} --api {api} --family {family} --driver {driver} "
-            "--queue-sync-mode {queue_sync_mode} --upload-buffer-usage {upload_buffer_usage} "
-            "--upload-submit-every {upload_submit_every} --gpu-timestamp-mode off {extra_args}"
-        ),
-        execution_boundary="plan",
-    ),
-    # dawn-c-runtime's plan mode: the same normalized plans over Dawn, so the
-    # plan-boundary C-vs-Dawn compare needs no Zig (traces: dawn_direct_vulkan).
-    "dawn_direct_plan_vulkan": ExecutorSpec(
-        executor_id="dawn_direct_plan_vulkan",
-        command_template=(
-            "env LD_LIBRARY_PATH=bench/vendor/dawn/out/Release:$LD_LIBRARY_PATH "
-            "runtime/c/runtime-cli/bin/dawn-c-runtime --plan {plan} "
-            "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --workload {workload} "
-            "--vendor {vendor} --api {api} --family {family} --driver {driver} "
-            "--queue-sync-mode {queue_sync_mode} --upload-buffer-usage {upload_buffer_usage} "
-            "--upload-submit-every {upload_submit_every} --gpu-timestamp-mode off {extra_args}"
-        ),
-        execution_boundary="plan",
-    ),
-
-    # Platform-specific C artifacts keep both provider identity and boundary.
-    "doe_c_direct_metal": ExecutorSpec(
-        executor_id="doe_c_direct_metal",
-        command_template=(
-            "runtime/c/runtime-cli/bin/doe-c-runtime --commands {commands} --quirks {quirks} "
-            "--vendor {vendor} --api {api} --family {family} --driver {driver} "
-            "--backend native --execute --trace --queue-sync-mode {queue_sync_mode} "
-            "--upload-buffer-usage {upload_buffer_usage} --upload-submit-every {upload_submit_every} "
-            "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --gpu-timestamp-mode off "
-            "--kernel-root bench/kernels {extra_args}"
-        ),
-        execution_boundary="commands",
-    ),
-    "dawn_c_direct_metal": ExecutorSpec(
-        executor_id="dawn_c_direct_metal",
-        command_template=(
-            "env DYLD_LIBRARY_PATH=bench/vendor/dawn/out/Release:$DYLD_LIBRARY_PATH "
-            "runtime/c/runtime-cli/bin/dawn-c-runtime --commands {commands} --quirks {quirks} "
-            "--vendor {vendor} --api {api} --family {family} --driver {driver} "
-            "--backend native --execute --trace --queue-sync-mode {queue_sync_mode} "
-            "--upload-buffer-usage {upload_buffer_usage} --upload-submit-every {upload_submit_every} "
-            "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --gpu-timestamp-mode off "
-            "--kernel-root bench/kernels {extra_args}"
-        ),
-        execution_boundary="commands",
-    ),
-    "doe_c_direct_plan_metal": ExecutorSpec(
-        executor_id="doe_c_direct_plan_metal",
-        command_template=(
-            "runtime/c/runtime-cli/bin/doe-c-runtime --plan {plan} "
-            "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --workload {workload} "
-            "--vendor {vendor} --api {api} --family {family} --driver {driver} "
-            "--queue-sync-mode {queue_sync_mode} --upload-buffer-usage {upload_buffer_usage} "
-            "--upload-submit-every {upload_submit_every} --gpu-timestamp-mode off {extra_args}"
-        ),
-        execution_boundary="plan",
-    ),
-    "dawn_c_direct_plan_metal": ExecutorSpec(
-        executor_id="dawn_c_direct_plan_metal",
-        command_template=(
-            "env DYLD_LIBRARY_PATH=bench/vendor/dawn/out/Release:$DYLD_LIBRARY_PATH "
-            "runtime/c/runtime-cli/bin/dawn-c-runtime --plan {plan} "
-            "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --workload {workload} "
-            "--vendor {vendor} --api {api} --family {family} --driver {driver} "
-            "--queue-sync-mode {queue_sync_mode} --upload-buffer-usage {upload_buffer_usage} "
-            "--upload-submit-every {upload_submit_every} --gpu-timestamp-mode off {extra_args}"
-        ),
-        execution_boundary="plan",
-    ),
-    "doe_c_direct_d3d12": ExecutorSpec(
-        executor_id="doe_c_direct_d3d12",
-        command_template=(
-            "runtime/c/runtime-cli/bin/doe-c-runtime.exe --commands {commands} --quirks {quirks} "
-            "--vendor {vendor} --api {api} --family {family} --driver {driver} "
-            "--backend native --execute --trace --queue-sync-mode {queue_sync_mode} "
-            "--upload-buffer-usage {upload_buffer_usage} --upload-submit-every {upload_submit_every} "
-            "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --gpu-timestamp-mode off "
-            "--kernel-root bench/kernels {extra_args}"
-        ),
-        execution_boundary="commands",
-    ),
-    "doe_c_direct_plan_d3d12": ExecutorSpec(
-        executor_id="doe_c_direct_plan_d3d12",
-        command_template=(
-            "runtime/c/runtime-cli/bin/doe-c-runtime.exe --plan {plan} "
-            "--trace-jsonl {trace_jsonl} --trace-meta {trace_meta} --workload {workload} "
-            "--vendor {vendor} --api {api} --family {family} --driver {driver} "
-            "--queue-sync-mode {queue_sync_mode} --upload-buffer-usage {upload_buffer_usage} "
-            "--upload-submit-every {upload_submit_every} --gpu-timestamp-mode off {extra_args}"
-        ),
-        execution_boundary="plan",
-    ),
-    "doe_direct_d3d12": ExecutorSpec(
-        executor_id="doe_direct_d3d12",
-        command_template=_DOE_RUNTIME_PREFIX.replace(
-            "--backend native --execute",
-            "--backend native --backend-lane d3d12_doe_comparable --execute",
-        ),
-        execution_boundary="commands",
-    ),
-    "doe_direct_plan_metal": ExecutorSpec(
-        executor_id="doe_direct_plan_metal",
-        command_template=_DOE_PLAN_PREFIX + " --backend-lane metal_doe_comparable",
-        execution_boundary="plan",
-    ),
-    "doe_direct_plan_vulkan": ExecutorSpec(
-        executor_id="doe_direct_plan_vulkan",
-        command_template=_DOE_PLAN_PREFIX + " --backend-lane vulkan_doe_comparable",
-        execution_boundary="plan",
-    ),
-    "dawn_delegate_metal": ExecutorSpec(
-        executor_id="dawn_delegate_metal",
-        command_template=_DOE_RUNTIME_PREFIX.replace(
-            "--backend native --execute",
-            "--backend native --backend-lane metal_dawn_release --execute --no-pipeline-cache",
-        ),
-        execution_boundary="commands",
-    ),
-    "dawn_delegate_metal_cache": ExecutorSpec(
-        executor_id="dawn_delegate_metal_cache",
-        command_template=_DOE_RUNTIME_PREFIX.replace(
-            "--backend native --execute",
-            "--backend native --backend-lane metal_dawn_release --execute",
-        ),
-        execution_boundary="commands",
-    ),
-    # Fair-cold lanes: --no-pipeline-cache disables Doe's MTLBinaryArchive at
-    # backend init so a Doe-vs-Dawn comparison on cache-asymmetric kernels
-    # measures runtime engineering, not pre-built archive savings. Dawn-side
-    # template carries the same flag for command symmetry; the flag is a no-op
-    # there because Dawn's Metal backend doesn't open Doe's archive. Pair these
-    # two executors when comparing workloads listed in
-    # bench/kernels/doe_pipeline_archive.manifest. See
-    # docs/status/2026-04.md "Apple Metal pipeline-cache asymmetry" entry and
-    # CLAUDE.md non-negotiable #7.
-    "doe_direct_metal_no_cache": ExecutorSpec(
-        executor_id="doe_direct_metal_no_cache",
-        command_template=(
-            _DOE_RUNTIME_PREFIX.replace(
-                "--backend native --execute",
-                "--backend native --backend-lane metal_doe_comparable --execute --no-pipeline-cache",
-            )
-        ),
-        execution_boundary="commands",
-    ),
-    "dawn_delegate_metal_no_cache": ExecutorSpec(
-        executor_id="dawn_delegate_metal_no_cache",
-        command_template=(
-            _DOE_RUNTIME_PREFIX.replace(
-                "--backend native --execute",
-                "--backend native --backend-lane metal_dawn_release --execute --no-pipeline-cache",
-            )
-        ),
-        execution_boundary="commands",
-    ),
-    "webkit_delegate_metal": ExecutorSpec(
-        executor_id="webkit_delegate_metal",
-        command_template=_WEBKIT_RUNTIME_PREFIX.replace(
-            "--backend native --execute",
-            "--backend native --backend-lane metal_webkit_comparable --execute",
-        ),
-        execution_boundary="commands",
-    ),
-    "dawn_delegate_vulkan": ExecutorSpec(
-        executor_id="dawn_delegate_vulkan",
-        command_template=_DOE_RUNTIME_PREFIX.replace(
-            "--backend native --execute",
-            "--backend native --backend-lane vulkan_dawn_release --execute",
-        ),
-        execution_boundary="commands",
-    ),
-    "dawn_delegate_plan_vulkan": ExecutorSpec(
-        executor_id="dawn_delegate_plan_vulkan",
-        command_template=_DOE_PLAN_PREFIX + " --backend-lane vulkan_dawn_release",
-        execution_boundary="plan",
-    ),
-    "dawn_delegate_d3d12": ExecutorSpec(
-        executor_id="dawn_delegate_d3d12",
-        command_template=_DOE_RUNTIME_PREFIX.replace(
-            "--backend native --execute",
-            "--backend native --backend-lane d3d12_dawn_release --execute",
-        ),
-        execution_boundary="commands",
-    ),
-    "dawn_direct_metal": ExecutorSpec(
-        executor_id="dawn_direct_metal",
-        command_template=_DAWN_DIRECT_PREFIX,
-        execution_boundary="plan",
-    ),
-    "webkit_webgpu_native_metal": ExecutorSpec(
-        executor_id="webkit_webgpu_native_metal",
-        command_template=_APPLE_WEBKIT_DIRECT_PREFIX,
-        execution_boundary="plan",
     ),
     "ort_native_doe_ep": ExecutorSpec(
         executor_id="ort_native_doe_ep",

@@ -115,7 +115,6 @@ def main() -> int:
     claim_index_gate = gates_dir / "claim_index_gate.py"
     dawn_replacement_frontier_gate = gates_dir / "dawn_replacement_frontier_gate.py"
     tool_surface_gate = gates_dir / "tool_surface_gate.py"
-    file_size_gate = gates_dir / "file_size_gate.py"
     split_coverage_gate = gates_dir / "split_coverage_gate.py"
     backend_workload_catalog_gate = tools_dir / "generate_backend_workloads.py"
     workload_overlap_map = tools_dir / "generate_workload_overlap_map.py"
@@ -131,7 +130,6 @@ def main() -> int:
         tools_dir / "check_tint_compiler_frontier_bundle.py"
     )
     spirv_val_gate = gates_dir / "spirv_val_gate.py"
-    dxil_validate_gate = gates_dir / "dxil_validate_gate.py"
     dropin_gate = dropin_dir / "dropin_gate.py"
     dropin_proc_resolution_tests = dropin_dir / "dropin_proc_resolution_tests.py"
     cts_baseline_compare = tools_dir / "cts_baseline_compare.py"
@@ -245,8 +243,6 @@ def main() -> int:
             )
         if args.with_pilot_evidence_gate:
             run_gate("pilot-evidence", [sys.executable, str(pilot_evidence_gate)])
-        if args.with_file_size_gate:
-            run_gate("file-size", [sys.executable, str(file_size_gate)])
         if args.with_split_coverage_gate:
             run_gate(
                 "split-coverage",
@@ -496,24 +492,13 @@ def main() -> int:
             if args.spirv_val_require:
                 spirv_val_command.append("--require")
             if args.spirv_val_compile:
-                spirv_val_command.append("--compile")
+                spirv_val_command.append("--discover-wgsl")
             run_gate("spirv-val", spirv_val_command)
-
-        if args.with_dxil_validate_gate:
-            dxil_validate_command = [
-                sys.executable,
-                str(dxil_validate_gate),
-                "--zig",
-                args.dxil_validate_zig,
-            ]
-            if args.dxil_validate_skip_zig_tests:
-                dxil_validate_command.append("--skip-zig-tests")
-            run_gate("dxil-validate", dxil_validate_command)
 
         run_report_backend_timing(args, report_path, run_gate)
 
         if args.with_dropin_gate or args.with_dropin_proc_resolution_gate:
-            # Blocking gates qualify the packaged C provider; Zig is reference-only.
+            # Blocking gates qualify the packaged C provider only.
             role_failure = provider_role_failure(args.dropin_artifact)
             if args.dropin_artifact.strip() and role_failure:
                 print(f"FAIL: {role_failure}")
