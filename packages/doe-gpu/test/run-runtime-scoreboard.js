@@ -25,6 +25,7 @@ const SKIP_PATTERN = /\bskipped \(|^skip: /m;
 const ERROR_PATTERN = /^(?:Uncaught )?(?:[A-Za-z]*(?:Error|Exception)\b.*|error: .*|FAIL\b.*|Fatal: .*)$/m;
 const MESSAGE_WIDTH = 150;
 const NAME_PREFIX = /^test-integration-|\.js$/g;
+const REPOSITORY_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const GROUPS = Object.freeze([
   ['pass', 'pass', 'Pass on both'],
   ['pass', 'other', 'C only'],
@@ -73,7 +74,8 @@ function firstError({ stdout, stderr, timedOut, signal }) {
   if (timedOut) return 'timed out';
   const text = stderr.match(ERROR_PATTERN)?.[0] ?? stdout.match(ERROR_PATTERN)?.[0]
     ?? stderr.split('\n').find(line => line.trim()) ?? `ended by ${signal ?? 'a non-zero exit code'}`;
-  return text.trim();
+  // Results are committed and shared; where this checkout lives is nobody's business.
+  return text.trim().replaceAll(REPOSITORY_ROOT, '');
 }
 
 function outcome(result) {
