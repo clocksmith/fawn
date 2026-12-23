@@ -256,7 +256,7 @@ int main(int argc, char **argv)
     value.value = 3;
     assert(!native_shader_cache_stage(&first,module,&selection,&value,1,NULL));
     value.value = 2;
-    DoeCompilerMetalPipelineOptionsV15 mask = {.sample_mask=0};
+    doe_shader_metal_pipeline mask = {.sample_mask=0};
     assert(!native_shader_cache_stage(&first,module,&selection,&value,1,&mask));
     selection.name = "other"; selection.name_length = 5;
     assert(!native_shader_cache_stage(&first,module,&selection,&value,1,NULL));

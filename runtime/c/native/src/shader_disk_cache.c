@@ -12,7 +12,7 @@
  * engine. Native driver pipeline data and compiler artifacts remain separate. */
 static char *cache_path(const uint8_t image_identity[32], const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection, const DoeCompilerOverrideValueV13 *values, size_t count,
-    const DoeCompilerMetalPipelineOptionsV15 *pipeline, bool create)
+    const doe_shader_metal_pipeline *pipeline, bool create)
 {
     uint8_t key[32], combined[64];
     if (!image_identity || !doe_shader_artifact_key(module,selection,values,count,pipeline,key)) return NULL;
@@ -38,7 +38,7 @@ static char *cache_path(const uint8_t image_identity[32], const doe_shader *modu
 
 doe_shader *native_shader_disk_lookup(const uint8_t image_identity[32], const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection, const DoeCompilerOverrideValueV13 *values, size_t count,
-    const DoeCompilerMetalPipelineOptionsV15 *pipeline)
+    const doe_shader_metal_pipeline *pipeline)
 {
     char *path = cache_path(image_identity,module,selection,values,count,pipeline,false);
     if (!path) return NULL;
@@ -54,7 +54,7 @@ doe_shader *native_shader_disk_lookup(const uint8_t image_identity[32], const do
 
 void native_shader_disk_store(const uint8_t image_identity[32], const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection, const DoeCompilerOverrideValueV13 *values, size_t count,
-    const DoeCompilerMetalPipelineOptionsV15 *pipeline, const doe_shader *shader)
+    const doe_shader_metal_pipeline *pipeline, const doe_shader *shader)
 {
     const size_t profiled_size = doe_shader_hlsl_artifact_size(shader);
     size_t size = profiled_size ? profiled_size : doe_shader_artifact_size(shader);

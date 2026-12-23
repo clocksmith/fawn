@@ -9,20 +9,20 @@
 static unsigned lookups, stores;
 doe_shader *__real_native_shader_disk_lookup(const uint8_t [32], const doe_shader *,
     const DoeCompilerEntrySelectionV5 *, const DoeCompilerOverrideValueV13 *, size_t,
-    const DoeCompilerMetalPipelineOptionsV15 *);
+    const doe_shader_metal_pipeline *);
 void __real_native_shader_disk_store(const uint8_t [32], const doe_shader *,
     const DoeCompilerEntrySelectionV5 *, const DoeCompilerOverrideValueV13 *, size_t,
-    const DoeCompilerMetalPipelineOptionsV15 *, const doe_shader *);
+    const doe_shader_metal_pipeline *, const doe_shader *);
 doe_shader *__wrap_native_shader_disk_lookup(const uint8_t image[32], const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection, const DoeCompilerOverrideValueV13 *values,
-    size_t count, const DoeCompilerMetalPipelineOptionsV15 *options)
+    size_t count, const doe_shader_metal_pipeline *options)
 {
     ++lookups;
     return __real_native_shader_disk_lookup(image,module,selection,values,count,options);
 }
 void __wrap_native_shader_disk_store(const uint8_t image[32], const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection, const DoeCompilerOverrideValueV13 *values,
-    size_t count, const DoeCompilerMetalPipelineOptionsV15 *options, const doe_shader *compiled)
+    size_t count, const doe_shader_metal_pipeline *options, const doe_shader *compiled)
 {
     ++stores;
     __real_native_shader_disk_store(image,module,selection,values,count,options,compiled);
