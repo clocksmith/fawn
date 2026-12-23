@@ -16,11 +16,6 @@ const MAX_ARRAY_BUFFER = 2 ** 33;
 /** Buffer state while no mapping, a pending mapping, or an active mapping exists. */
 const MAP_STATE = Object.freeze({ UNMAPPED: 'unmapped', PENDING: 'pending', MAPPED: 'mapped' });
 
-function detach(arrayBuffer) {
-  if (typeof arrayBuffer.transfer === 'function') arrayBuffer.transfer(0);
-  else structuredClone(arrayBuffer, { transfer: [arrayBuffer] });
-}
-
 /** Remember a mapped buffer for device.destroy(), without keeping a dropped buffer alive. */
 function trackMapped(state) {
   state.weakRef ??= new WeakRef(state);
@@ -199,7 +194,7 @@ function mappedRange(state, offset, requestedSize) {
     const overlaps = offset < range.offset + range.size && offset + size > range.offset;
     if (overlaps) throw operationError('getMappedRange: the range overlaps one returned earlier');
   }
-  const arrayBuffer = new ArrayBuffer(size);
+  const arrayBuffer = mapping.atCreation ? new ArrayBuffer(size) : state.device.ranges.take(size);
   if (!mapping.atCreation && size > 0) {
     state.device.driver.readMapped(state.native, offset, new Uint8Array(arrayBuffer));
   }
@@ -242,7 +237,7 @@ function unmap(state) {
   } catch (error) {
     core.capture(error);
   }
-  for (const { arrayBuffer } of mapping.ranges) if (arrayBuffer.byteLength > 0) detach(arrayBuffer);
+  for (const { arrayBuffer } of mapping.ranges) if (arrayBuffer.byteLength > 0) core.ranges.retire(arrayBuffer);
 }
 
 /** Why a submission may not use this buffer, or null. */

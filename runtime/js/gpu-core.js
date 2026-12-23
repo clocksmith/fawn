@@ -5,6 +5,7 @@ import {
   ERROR_CLASSES, GPUUncapturedErrorEvent, ValidationFailure, createLostInfo, errorKind, failValidation, operationError,
 } from './gpu-errors.js';
 import { formatCapabilities, TEXTURE_FORMATS } from './texture-formats.js';
+import { RangePool } from './gpu-range-pool.js';
 
 const INTERFACE_LABELS = Object.freeze({ validation: 'validation', 'out-of-memory': 'out of memory', internal: 'internal' });
 
@@ -27,6 +28,7 @@ class DeviceCore {
     this.registries = new Map();
     this.pendingMaps = new Set();
     this.mappedBuffers = new Set();
+    this.ranges = new RangePool();
     this.internal = null; // InternalPasses, set with the public device
   }
 
@@ -93,6 +95,7 @@ class DeviceCore {
   close() {
     if (this.isClosed) return;
     this.isClosed = true;
+    this.ranges.clear();
     this.onClose?.();
     this.driver.close().catch(error => console.warn(`Closing the device failed: ${error.message}`));
   }

@@ -140,6 +140,27 @@ deviceTest('unmap cancels a pending map, and destroy() loses the device', async 
   assert.equal((await device.lost).reason, 'destroyed');
 });
 
+deviceTest('mapping a large buffer again gives current bytes in a new range, whatever the app did to the old one', async device => {
+  const size = 1 << 18;
+  const source = device.createBuffer({ size, usage: B.COPY_SRC | B.COPY_DST });
+  const staging = device.createBuffer({ size, usage: B.MAP_READ | B.COPY_DST });
+  const ranges = [];
+  for (const value of [7, 8, 9]) {
+    device.queue.writeBuffer(source, 0, new Uint32Array(size / 4).fill(value));
+    submit(device, encoder => encoder.copyBufferToBuffer(source, 0, staging, 0, size));
+    await staging.mapAsync(GPUMapMode.READ);
+    const words = new Uint32Array(staging.getMappedRange());
+    assert.ok(words.every(word => word === value));
+    words.fill(1); // a write to a range mapped for reading is discarded
+    ranges.push(words);
+    staging.unmap();
+    await staging.mapAsync(GPUMapMode.READ);
+    assert.ok(new Uint32Array(staging.getMappedRange()).every(word => word === value));
+    staging.unmap();
+  }
+  assert.deepEqual(ranges.map(({ length }) => length), [0, 0, 0]);
+});
+
 deviceTest('an uncaptured error reported just before destroy() is still delivered', async device => {
   const messages = [];
   device.onuncapturederror = event => { messages.push(event.error.message); };
