@@ -81,15 +81,18 @@ const COMPRESSED_ROWS = [
     .flatMap(([w, h]) => ['unorm', 'unorm-srgb'].map(kind => [`astc-${w}x${h}-${kind}`, 16, w, h, FEATURE.ASTC])),
 ];
 
+/** Channels a fragment output must supply. The name lists them: r, rg, rgb, rgba or bgra. */
+const channelCount = name => /^(rgba|bgra|rgb10a2)/.test(name) ? 4 : name.startsWith('rgb') || name.startsWith('rg11b10') ? 3 : name.startsWith('rg') ? 2 : 1;
+
 function colorFormat([name, bytes, sampleType, renderCost, renderAlignment, caps, extra = {}, feature = null]) {
-  return { name, bytes, sampleType, renderCost, renderAlignment, caps, extra, feature, blockWidth: 1, blockHeight: 1,
+  return { name, bytes, sampleType, renderCost, renderAlignment, caps, extra, feature, blockWidth: 1, blockHeight: 1, channels: channelCount(name),
     hasColor: true, hasDepth: false, hasStencil: false, depth: null, stencil: null, baseFormat: name.replace(/-srgb$/, ''),
     isCompressed: false, sliced3DFeature: null };
 }
 function depthStencilFormat([name, depth, stencil, feature = null]) {
   const aspect = row => row && { bytes: row[0], copySource: row[1], copyDestination: row[2] };
   return { name, bytes: 0, sampleType: depth ? 'depth' : 'uint', renderCost: 0, renderAlignment: 0, caps: 'RM', extra: {},
-    feature, blockWidth: 1, blockHeight: 1, hasColor: false, hasDepth: Boolean(depth), hasStencil: Boolean(stencil),
+    feature, blockWidth: 1, blockHeight: 1, channels: 1, hasColor: false, hasDepth: Boolean(depth), hasStencil: Boolean(stencil),
     depth: aspect(depth), stencil: aspect(stencil), baseFormat: name, isCompressed: false, sliced3DFeature: null };
 }
 function compressedFormat([name, bytes, blockWidth, blockHeight, feature]) {

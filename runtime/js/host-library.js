@@ -17,12 +17,13 @@ const SHARED_EXTENSION = Object.freeze({ darwin: 'dylib', linux: 'so', win32: 'd
 // path that replaces the package's own build, `sources` selects every ABI file
 // in the library and `entry` the one compiled last. Without its entry source a
 // library cannot be built; without its module a backend cannot run on the host.
+// `contract` marks a module that exports openAdapter() of DRIVER.md.
 const HOST_LIBRARIES = Object.freeze({
   // Bun still drives Metal through the older library; the addon is a separate, newer set of files.
   metal: Object.freeze({
     bun: Object.freeze({ module: 'bun-metal.js', variable: 'DOE_JS_METAL_ABI', entry: /^metal-abi\.m$/,
       sources: /^metal-(?:compute-|texture-)?abi\.m$/ }),
-    node: Object.freeze({ module: 'node-metal.js', variable: 'DOE_JS_METAL_NODE_ABI', addon: true, entry: /^node-metal-abi\.cpp$/,
+    node: Object.freeze({ module: 'node-metal.js', contract: true, variable: 'DOE_JS_METAL_NODE_ABI', addon: true, entry: /^node-metal-abi\.cpp$/,
       sources: /^(?!metal-(?:compute-|texture-)?abi\.m$)(?:node-)?metal-.*abi\.(?:cpp|h|m)$/ }),
   }),
   vulkan: Object.freeze({

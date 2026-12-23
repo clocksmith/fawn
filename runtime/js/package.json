@@ -9,6 +9,12 @@
       "default": "./provider.js"
     }
   },
+  "bin": {
+    "doe-js-build": "./build-host-library.js"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
   "files": [
     "*.js",
     "*.d.ts",
@@ -20,6 +26,8 @@
     "!*-parity.js",
     "!vulkan-order.js",
     "README.md",
-    "BUFFER_COVERAGE.md"
+    "BUFFER_COVERAGE.md",
+    "DRIVER.md",
+    "WGSL.md"
   ]
 }

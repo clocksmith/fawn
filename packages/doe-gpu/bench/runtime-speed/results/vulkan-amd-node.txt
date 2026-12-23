@@ -1,0 +1,15 @@
+c: a physical AMD GPU; libwebgpu_doe_c.so, sha256 c0635a94d2ac, source commit 969ce34e978e98c0a1c2fd9b67a396c9efca4e8e
+js: a physical AMD GPU; doe-js-vulkan-node-f7510021f39d722f.node, sha256 f5f6a70f6900, source commit a24e2903f5
+node, 3 processes of each, 5 rounds in each; load 18.6 before, 16.5 after
+Microseconds per operation: median of the processes (fastest-slowest). "calls" is time inside WebGPU calls; "total" is until the result was ready.
+
+work              one operation              C calls              JS calls             JS/C  C total              JS total             JS/C
+small dispatches  submit of one dispatch     21.1 (20.7-25.5)     4.23 (3.80-4.28)     0.20  21.1 (20.7-25.5)     116.5 (105.6-121.2)  5.51
+many dispatches   dispatch in one pass       1.52 (1.42-1.54)     0.57 (0.52-0.76)     0.37  3.61 (3.36-3.75)     61.7 (58.0-62.6)     17.1
+small uploads     writeBuffer of 4 KiB       0.51 (0.46-0.51)     40.1 (37.7-45.5)     79.0  0.52 (0.47-0.53)     96.2 (92.0-111.3)    185.4
+large upload      writeBuffer of 16 MiB      535.3 (525.2-634.0)  1177 (1173-1185)     2.20  561.2 (555.6-669.9)  1838 (1775-1955)     3.27
+mapped write      map, fill and copy 1 MiB   421.2 (382.3-470.3)  220.9 (217.0-341.3)  0.52  681.0 (587.8-689.7)  5417 (5344-5654)     7.96
+small readback    copy, map and read 4 KiB   47.5 (43.7-53.2)     18.7 (18.2-32.6)     0.39  48.0 (44.3-53.5)     1122 (1120-1209)     23.4
+large readback    copy, map and read 16 MiB  1365 (1340-1430)     2604 (2115-5488)     1.91  1368 (1343-1433)     30006 (23682-76662)  21.9
+pipelines         new shader and pipeline    151.3 (143.1-164.9)  497.2 (392.6-514.6)  3.29  176.1 (168.7-193.0)  573.4 (464.3-596.4)  3.26
+many draws        draw in one pass           0.40 (0.36-0.42)     0.16 (0.16-0.21)     0.41  0.44 (0.39-0.46)     1.05 (0.83-1.33)     2.39

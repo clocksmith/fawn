@@ -48,8 +48,8 @@ const provider = externalModule
       module: new URL("../src/native.js", import.meta.url).href,
       gpu: {
         kind: "factory",
-        path: "createNativeDirect",
-        args: [["enable-dawn-features=allow_unsafe_apis"]],
+        path: "create",
+        args: [],
       },
       globals: {
         GPUBufferUsage: "globals.GPUBufferUsage",

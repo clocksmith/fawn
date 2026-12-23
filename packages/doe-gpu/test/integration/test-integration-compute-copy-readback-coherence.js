@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { checkComputeStageBindings } from './compute-bindings-helper.js';
-import { requestNativeDeviceOrSkip } from './native-device-test-helper.js';
+import { isCRuntime, requestNativeDeviceOrSkip } from './native-device-test-helper.js';
 
 const device = await requestNativeDeviceOrSkip('compute-copy-readback coherence');
 
@@ -29,7 +29,8 @@ async function readBuffer(source, combined) {
   encoder.copyBufferToBuffer(source, 0, staging, 0, 8);
   device.queue.submit([encoder.finish()]);
   try {
-    if (combined) {
+    // The C runtime's one-call readback, which its own helpers use.
+    if (combined && isCRuntime()) {
       const copied = staging._mapReadCopyUnmap(GPUMapMode.READ, 0, 8);
       assert.equal(staging.mapState, 'unmapped');
       return Array.from(new Uint32Array(copied));

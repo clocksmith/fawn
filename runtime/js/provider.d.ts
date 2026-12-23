@@ -171,7 +171,7 @@ interface JSAdapterInfo {
   readonly description: string;
   readonly isFallbackAdapter: boolean;
 }
-export function createGPU(options: { backend: 'vulkan'; adapterType: 'software' | 'hardware'; abiPath?: string }): {
+interface JSGPU {
   requestAdapter(options?: { forceFallbackAdapter?: boolean; featureLevel?: string; powerPreference?: 'high-performance' | 'low-power' }): Promise<null | {
     readonly info: JSAdapterInfo;
     readonly limits: JSBufferDevice['limits'];
@@ -182,4 +182,28 @@ export function createGPU(options: { backend: 'vulkan'; adapterType: 'software' 
       defaultQueue?: Label;
     }): Promise<JSVulkanDevice & { readonly adapterInfo: JSAdapterInfo }>;
   }>;
+}
+type JSBackend = 'metal' | 'vulkan' | 'd3d12';
+type JSAdapterType = 'hardware' | 'software';
+/** Options left out come from DOE_JS_BACKEND and DOE_JS_ADAPTER_TYPE, then from this machine. */
+export interface JSHostOptions { backend?: JSBackend; adapterType?: JSAdapterType; abiPath?: string }
+export interface JSHost {
+  readonly backend: JSBackend;
+  readonly adapterType: JSAdapterType;
+  readonly host: 'node' | 'bun' | 'deno';
+  readonly libraryPath: string;
+  /** Whether the host runs on the shared WebGPU frontend. */
+  readonly isShared: boolean;
+}
+export function createGPU(options: { backend: JSBackend; adapterType: JSAdapterType; abiPath?: string }): JSGPU;
+export function resolveHost(options?: JSHostOptions): JSHost;
+export function createHostGPU(options?: JSHostOptions): JSGPU & {
+  readonly wgslLanguageFeatures: ReadonlySet<string>;
+  getPreferredCanvasFormat(): 'bgra8unorm' | 'rgba8unorm';
+};
+/** The WebGPU interface objects an app expects as globals. */
+export function hostInterfaces(host: JSHost): Readonly<Record<string, Function>>;
+export function isDevice(value: unknown): boolean;
+export function preflightShaderSource(code: string): {
+  ok: boolean; stage: string; kind: string; message: string; reasons: string[]; line?: number; column?: number;
 };

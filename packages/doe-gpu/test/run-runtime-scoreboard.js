@@ -6,25 +6,20 @@
 // Each runtime runs with the other one made unusable, so no result can come
 // from the wrong implementation. Needs DOE_WEBGPU_LIB (or another C library the
 // package finds) and `node runtime/js/build-host-library.js`.
-import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INTEGRATION_DIRECTORY, discoverEntrypoints, runEntrypoint } from './lib/integration-entrypoints.js';
-import { cRuntimeOnlyReason } from './lib/runtime-scope.js';
+import { RUNTIMES, environmentFor, requireRuntime, runtimeHeading } from './lib/runtime-isolation.js';
+import { cRuntimeOnlyReason, knownFailure } from './lib/runtime-scope.js';
 
-const RUNTIMES = Object.freeze(['c', 'js']);
-const DISABLED_PATH = '/runtime-disabled-by-scoreboard';
-const DISABLED = Object.freeze({
-  c: { DOE_JS_METAL_ABI: DISABLED_PATH, DOE_JS_METAL_NODE_ABI: DISABLED_PATH, DOE_JS_VULKAN_ABI: DISABLED_PATH,
-    DOE_JS_VULKAN_NODE_ABI: DISABLED_PATH, DOE_JS_D3D12_ABI: DISABLED_PATH, DOE_JS_D3D12_NODE_ABI: DISABLED_PATH },
-  js: { DOE_WEBGPU_LIB: DISABLED_PATH, DOE_LIB: DISABLED_PATH },
-});
 const DEFAULT_TIMEOUT_SECONDS = 120;
 // A test that did not run its subject says so in its last line; an earlier
 // "skip" line belongs to one case of a test that did run.
 const SKIP_PATTERN = /^skip: |: skipped |^Results: 0 passed, 0 failed/i;
 const ERROR_PATTERN = /^(?:Uncaught )?(?:[A-Za-z]*(?:Error|Exception)\b.*|error: .*|FAIL\b.*|Fatal: .*)$/m;
+const ERROR_REPORTER = fileURLToPath(new URL('./lib/report-uncaptured-errors.js', import.meta.url));
+const UNCAPTURED_PATTERN = /^uncaptured: (.*)$/m;
 const MESSAGE_WIDTH = 150;
 const NAME_PREFIX = /^test-integration-|\.js$/g;
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -53,36 +48,21 @@ function parseArguments(argv) {
   return { ...options, jobs, timeoutMs };
 }
 
-function environmentFor(runtime) {
-  return { ...process.env, ...DISABLED[runtime], DOE_WEBGPU_RUNTIME: runtime };
-}
-
-// A scoreboard of failures to start would say nothing, so both must start first.
-function requireRuntime(host, runtime) {
-  const entry = new URL('../src/native.js', import.meta.url).href;
-  const command = host === 'bun' ? (typeof Bun === 'undefined' ? 'bun' : process.execPath)
-    : (typeof Bun === 'undefined' ? process.execPath : 'node');
-  const source = `const doe = await import(${JSON.stringify(entry)});
-    const adapter = await doe.create().requestAdapter();
-    if (!adapter) throw new Error('no GPU adapter; set DOE_JS_ADAPTER_TYPE=software where only a CPU device exists');
-    const { runtime, doeLibraryPath } = doe.providerInfo();
-    console.log(JSON.stringify({ runtime, doeLibraryPath, adapter: adapter.info.description || adapter.info.device }));`;
-  const args = host === 'bun' ? ['-e', source] : ['--input-type=module', '-e', source];
-  const child = spawnSync(command, args, { env: environmentFor(runtime), encoding: 'utf8' });
-  if (child.status !== 0) throw new Error(`the ${runtime} runtime does not start on ${host}: ${firstError(child)}`);
-  return JSON.parse(child.stdout.trim().split('\n').at(-1));
-}
+// Results are committed and shared; where this checkout lives is nobody's business.
+const withoutLocalPaths = text => text.trim().replaceAll(REPOSITORY_ROOT, '');
 
 function firstError({ stdout, stderr, timedOut, signal }) {
   if (timedOut) return 'timed out';
   const text = stderr.match(ERROR_PATTERN)?.[0] ?? stdout.match(ERROR_PATTERN)?.[0]
     ?? stderr.split('\n').find(line => line.trim()) ?? `ended by ${signal ?? 'a non-zero exit code'}`;
-  // Results are committed and shared; where this checkout lives is nobody's business.
-  return text.trim().replaceAll(REPOSITORY_ROOT, '');
+  return withoutLocalPaths(text);
 }
 
 function outcome(result) {
-  if (result.timedOut || result.code !== 0) return { status: 'fail', message: firstError(result) };
+  if (result.timedOut || result.code !== 0) {
+    const uncaptured = result.stderr.match(UNCAPTURED_PATTERN)?.[1] ?? '';
+    return { status: 'fail', message: firstError(result), uncaptured: withoutLocalPaths(uncaptured) };
+  }
   const last = result.stdout.trimEnd().split('\n').at(-1);
   return SKIP_PATTERN.test(last) ? { status: 'skip', message: last.trim() } : { status: 'pass', message: '' };
 }
@@ -94,7 +74,9 @@ async function runAll(tests, { host, jobs, timeoutMs }) {
     while (next < work.length) {
       const { test, runtime } = work[next];
       next += 1;
-      test[runtime] = outcome(await runEntrypoint(host, test.fileName, { env: environmentFor(runtime), timeoutMs }));
+      test[runtime] = outcome(await runEntrypoint(host, test.fileName, {
+        env: environmentFor(runtime), timeoutMs, preload: ERROR_REPORTER,
+      }));
       if (process.stderr.isTTY) process.stderr.write(`\r${next}/${work.length}`);
     }
   }
@@ -114,14 +96,15 @@ function printGroup(title, tests, runtimes) {
     console.log(`${shortName(test.fileName).padEnd(width)}  ${statuses}`);
     for (const runtime of runtimes) {
       if (test[runtime].message) console.log(`    ${runtime}: ${clip(test[runtime].message)}`);
+      if (test[runtime].uncaptured) console.log(`    ${runtime} first WebGPU error: ${clip(test[runtime].uncaptured)}`);
+      const known = knownFailure(test.fileName, runtime);
+      if (known) console.log(`    ${runtime} known: ${test[runtime].status === 'fail' ? known : 'listed as failing, but it did not fail'}`);
     }
   }
 }
 
 function printScoreboard(tests, hosts) {
-  for (const runtime of RUNTIMES) {
-    console.log(`${runtime}: ${hosts[runtime].adapter} through ${hosts[runtime].doeLibraryPath.split(/[\\/]/).at(-1)}`);
-  }
+  for (const runtime of RUNTIMES) console.log(runtimeHeading(hosts[runtime]));
   const shared = tests.filter(test => !test.cOnly);
   for (const [title, belongs] of GROUPS) {
     printGroup(title, shared.filter(test => belongs(test.c.status, test.js.status)), RUNTIMES);
@@ -136,7 +119,9 @@ function printScoreboard(tests, hosts) {
 
 async function main() {
   const options = parseArguments(process.argv.slice(2));
-  const hosts = Object.fromEntries(RUNTIMES.map(runtime => [runtime, requireRuntime(options.host, runtime)]));
+  const hosts = Object.fromEntries(
+    // A table of failures to start would say nothing, so both must start first.
+    RUNTIMES.map(runtime => [runtime, requireRuntime(options.host, runtime, firstError)]));
   // Bun runs the Node files too: they only use built-in modules.
   const names = await discoverEntrypoints(options.host === 'bun' ? ['node', 'bun'] : ['node']);
   const tests = names.filter(name => name.includes(options.filter)).map(fileName => ({

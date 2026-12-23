@@ -20,9 +20,8 @@ import {
   createBrowserSurfaceClasses,
   createNativeBrowserCanvasBackend,
 } from './vendor/webgpu/browser.js';
-import {
-  capturedWebGpuCommands, enableWebGpuCommandRecording, replayWebGpuCommandRecording,
-} from './vendor/webgpu/shared/command-replay-webgpu.js';
+import { enableWebGpuCommandRecording } from './command-recording.js';
+import { capturedWebGpuCommands, replayWebGpuCommandRecording } from './vendor/webgpu/shared/command-replay-webgpu.js';
 import { createFawnCommandBackend } from './vendor/webgpu/fawn-native.js';
 import { createBrowserCommandFrontend } from './vendor/webgpu/browser-command-frontend.js';
 import { createDoeNamespace } from './vendor/doe-namespace.js';
