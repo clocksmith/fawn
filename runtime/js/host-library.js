@@ -17,19 +17,18 @@ const SHARED_EXTENSION = Object.freeze({ darwin: 'dylib', linux: 'so', win32: 'd
 // path that replaces the package's own build, `sources` selects every ABI file
 // in the library and `entry` the one compiled last. Without its entry source a
 // library cannot be built; without its module a backend cannot run on the host.
-// `contract` marks a module that exports openAdapter() of DRIVER.md.
+// `contract` marks a module that exports openAdapter() of DRIVER.md, and
+// `sharedWith` names the host whose library this one loads.
 const HOST_LIBRARIES = Object.freeze({
-  // Bun still drives Metal through the older library; the addon is a separate, newer set of files.
+  // Node and Bun load the same Metal addon. The sources left out are of the older library that bun-metal.js opens.
   metal: Object.freeze({
-    bun: Object.freeze({ module: 'bun-metal.js', variable: 'DOE_JS_METAL_ABI', entry: /^metal-abi\.m$/,
-      sources: /^metal-(?:compute-|texture-)?abi\.m$/ }),
+    bun: Object.freeze({ module: 'node-metal.js', contract: true, sharedWith: 'node' }),
     node: Object.freeze({ module: 'node-metal.js', contract: true, variable: 'DOE_JS_METAL_NODE_ABI', addon: true, entry: /^node-metal-abi\.cpp$/,
       sources: /^(?!metal-(?:compute-|texture-)?abi\.m$)(?:node-)?metal-.*abi\.(?:cpp|h|m)$/ }),
   }),
   vulkan: Object.freeze({
     bun: Object.freeze({ module: 'bun-vulkan.js', variable: 'DOE_JS_VULKAN_ABI', sources: /^vulkan-.*abi\.(c|h)$/, entry: /^vulkan-abi\.c$/ }),
-    deno: Object.freeze({ module: 'deno-vulkan.js', variable: 'DOE_JS_VULKAN_ABI', sources: /^vulkan-.*abi\.(c|h)$/, entry: /^vulkan-abi\.c$/,
-      sharedWith: 'bun' }),
+    deno: Object.freeze({ module: 'deno-vulkan.js', sharedWith: 'bun' }),
     node: Object.freeze({ module: 'node-vulkan.js', variable: 'DOE_JS_VULKAN_NODE_ABI', addon: true,
       sources: /^(node-)?vulkan-.*abi\.(c|cpp|h)$/, entry: /^node-vulkan-abi\.cpp$/ }),
   }),
@@ -71,9 +70,11 @@ function hostLibrary(backend, host) {
       `Unknown Doe JS backend ${JSON.stringify(backend)}; select ${Object.keys(HOST_LIBRARIES).join(', ')}`);
   }
   const names = readdirSync(PACKAGE_DIRECTORY);
-  const entryOf = name => names.find(file => hosts[name]?.entry.test(file));
+  const libraryOf = name => hosts[hosts[name]?.sharedWith ?? name];
+  const entryOf = name => names.find(file => libraryOf(name)?.entry.test(file));
   if (!entryOf(host)) throw unsupportedHost(backend, host, Object.keys(hosts), 'it has no native binding there', entryOf);
-  return { ...hosts[host], entry: entryOf(host), sources: names.filter(name => hosts[host].sources.test(name)).sort() };
+  const library = libraryOf(host);
+  return { ...library, ...hosts[host], entry: entryOf(host), sources: names.filter(name => library.sources.test(name)).sort() };
 }
 
 /** The file name of the module that opens `backend` on `host`; throws while there is none. */
