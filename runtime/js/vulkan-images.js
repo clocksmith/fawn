@@ -1,10 +1,10 @@
-// Textures, views, samplers, and the zero contents WebGPU promises.
+// Textures, views, and the zero contents WebGPU promises.
 //
 // An image goes from UNDEFINED to GENERAL before its first use and stays there. Each mip level of each layer remembers
 // which aspects have contents. What a command is about to read, or to leave partly unwritten, is cleared right before.
 import { GPUTextureUsage } from './gpu-constants.js';
 import { ACCESS, KIND, STAGE } from './vulkan-constants.js';
-import { ADDRESS_MODE, ASPECT, COMPARE, FILTER, FORMATS, IMAGE_TYPE, SWIZZLE, VIEW_TYPE, aspectsOf, selectAspects } from './vulkan-names.js';
+import { ASPECT, FORMATS, IMAGE_TYPE, SWIZZLE, VIEW_TYPE, aspectsOf, selectAspects } from './vulkan-names.js';
 import { PLACEMENT } from './vulkan-memory.js';
 import { OP } from './vulkan-stream.js';
 
@@ -14,14 +14,8 @@ const UNDEFINED_LAYOUT = 0;
 const CUBE_FACES = 6;
 const IDENTITY_SWIZZLE = Object.freeze([0, 0, 0, 0]);
 const JOURNAL_STEP = 3;
-const floatValue = new Float32Array(1), floatBits = new Uint32Array(floatValue.buffer);
 
 const mipSize = (size, level) => Math.max(1, size >>> level);
-
-function bitsOf(value) {
-  floatValue[0] = value;
-  return floatBits[0];
-}
 
 /** Image usage without the transfers that every image allows. */
 function viewUsage(usage, info) {
@@ -60,8 +54,6 @@ class VulkanImages {
   constructor(queue, adapter) {
     this.queue = queue;
     this.formats = adapter.formats;
-    this.maxAnisotropy = adapter.native.anisotropy;
-    this.hasAnisotropy = adapter.features.has('samplerAnisotropy');
     this.journal = null; // changes of the submission being recorded, for rollback
   }
 
@@ -118,13 +110,6 @@ class VulkanImages {
   releaseView(view) {
     if (view.slot) this.queue.retire(view.slot);
     if (view.planes) for (const slot of view.planes.values()) this.queue.retire(slot);
-  }
-
-  createSampler({ addressModeU, addressModeV, addressModeW, magFilter, minFilter, mipmapFilter, lodMinClamp, lodMaxClamp, compare, maxAnisotropy }) {
-    const anisotropy = this.hasAnisotropy && maxAnisotropy > 1 ? Math.min(maxAnisotropy, this.maxAnisotropy) : 0;
-    return { slot: this.queue.objects.create(KIND.SAMPLER, Uint32Array.of(FILTER[magFilter], FILTER[minFilter], FILTER[mipmapFilter],
-      ADDRESS_MODE[addressModeU], ADDRESS_MODE[addressModeV], ADDRESS_MODE[addressModeW], compare ? 1 : 0, COMPARE[compare ?? 'never'],
-      bitsOf(anisotropy), bitsOf(lodMinClamp), bitsOf(lodMaxClamp))) };
   }
 
   // === Contents ===
