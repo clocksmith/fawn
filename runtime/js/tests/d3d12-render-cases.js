@@ -165,7 +165,7 @@ async function indirectBundlesAndQueries(driver) {
 }
 
 /** A strip of four vertices, numbered from 10, that covers the pixel its instance index names in a row of eight. */
-const NUMBERED = Object.freeze({ inputs: ['vertex_index', 'instance_index'], primitive: { topology: 'triangle-strip' },
+const NUMBERED = Object.freeze({ primitive: { topology: 'triangle-strip' },
   vertex: `${FIRST}float4 main(uint v : SV_VertexID, uint i : SV_InstanceID) : SV_Position {
     uint corner = v + first_vertex - 10, pixel = i + first_instance;
     return float4(float(pixel + (corner & 1)) / 4 - 1, float((corner >> 1) * 2) - 1, 0, 1); }` });

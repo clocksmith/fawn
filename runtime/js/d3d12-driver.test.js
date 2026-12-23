@@ -99,10 +99,10 @@ test('indirect dispatch', async () => {
     submit(driver, ...inPass(C.SET_COMPUTE_PIPELINE, pipeline, C.SET_BIND_GROUP, 0, group, 0, C.DISPATCH_INDIRECT, args, 4));
     assert.deepEqual(fake.work.map(({ values }) => values), [[5, 6, 7]]);
     // A shader that reads the workgroup count gets it as constants, from a record made of the same arguments.
-    pipeline.readsCount = true;
-    pipeline.command = driver.shaders.command('dispatch', pipeline.layout, pipeline.layout.constants.workgroups, 3);
-    submit(driver, ...inPass(...dispatch(pipeline, group, [2, 3, 4]), C.DISPATCH_INDIRECT, args, 4, ...dispatch(pipeline, group, [2, 3, 4])));
-    const counts = fake.work.slice(1).map(({ values, bound }) => [values, bound[pipeline.layout.constants.workgroups]]);
+    const counting = computeSetup(driver, `@group(0) @binding(0) var<storage, read_write> out: vec3u;
+      @compute @workgroup_size(1) fn main(@builtin(num_workgroups) count: vec3u) { out = count; }`, [{ buffer: target }]);
+    submit(driver, ...inPass(...dispatch(counting.pipeline, counting.group, [2, 3, 4]), C.DISPATCH_INDIRECT, args, 4, ...dispatch(counting.pipeline, counting.group, [2, 3, 4])));
+    const counts = fake.work.slice(1).map(({ values, bound }) => [values, bound[counting.pipelineLayout.constants.workgroups]]);
     assert.deepEqual(counts, [[[2, 3, 4], [2, 3, 4]], [[5, 6, 7], [5, 6, 7]], [[2, 3, 4], [2, 3, 4]]]);
   });
 });

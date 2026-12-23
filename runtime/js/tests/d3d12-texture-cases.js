@@ -75,7 +75,7 @@ async function storageTextures(driver) {
   runHLSL(driver, 'RWTexture3D<uint> w : register(u0);', 'w[uint3(0, 0, 1)] = 7;', [{ kind: 'storage-texture', access, view: createView(driver, volume) }]);
   assert.deepEqual([...new Uint32Array((await pixels(driver, volume, [1, 1, 2])).buffer)], [0, 7], '3D');
   const out = createBuffer(driver, 4);
-  runHLSL(driver, 'RWStructuredBuffer<uint> o : register(u0); Texture2DArray<uint> t : register(t1);', 'o[0] = t.Load(int4(0, 0, 0, 0));',
+  runHLSL(driver, 'RWByteAddressBuffer o : register(u0); Texture2DArray<uint> t : register(t1);', 'o.Store(0, t.Load(int4(0, 0, 0, 0)));',
     [{ kind: 'buffer', buffer: out }, { kind: 'storage-texture', access: 'read-only', view: top }]);
   assert.deepEqual([...new Uint32Array((await readBytes(driver, out, 4)).buffer)], [15], 'read-only');
 }

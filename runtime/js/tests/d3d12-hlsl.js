@@ -1,5 +1,5 @@
-// Helpers for D3D12 tests with hand-written HLSL. The WGSL compiler has no HLSL for textures and few stage inputs yet, so
-// these tests check the driver and not the compiler. The register is the binding, the space is the group, and vertex
+// Helpers for D3D12 tests with hand-written HLSL, so that a wrong result is the driver's and not the compiler's.
+// d3d12-hardware.test.js also runs WGSL. The register is the binding, the space is the group, and vertex
 // attributes and values between stages are TEXCOORD0 and up. 2D and cube textures are arrays, as DRIVER.md's views are bound.
 import { createComputePipeline } from '../d3d12-compute-pass.js';
 import { createRenderPipeline } from '../d3d12-render-pipeline.js';
@@ -15,19 +15,18 @@ const VERTEX = 1, FRAGMENT = 2, COMPUTE = 4;
 
 /** The parts of a driver that pipelines use, with shaders that are HLSL already. */
 function withHLSL({ native, device, shaders }) {
-  const get = ({ hlsl, profile }) => ({ handle: shaders.source(hlsl, 'main', profile), hasFirst: hlsl.includes('register(b1, space7)') });
+  const get = ({ hlsl, profile }) => shaders.translated({ hlsl, entryPoint: 'main', targetProfile: profile });
   return { native, device, shaders: { get, command: (...words) => shaders.command(...words) } };
 }
-/** `inputs` lists the WGSL builtins that the shader reads. */
-const stageOf = (hlsl, profile, inputs = []) => ({ stage: { hlsl, profile, reflection: { inputs: inputs.map((builtin) => ({ builtin })), outputs: [] } } });
+const stageOf = (hlsl, profile) => ({ stage: { hlsl, profile, reflection: { inputs: [], outputs: [] } } });
 
 const depthState = (rest) => ({ format: 'depth32float', depthWriteEnabled: false, depthCompare: 'always', stencilFront: KEEP, stencilBack: KEEP,
   stencilReadMask: 0xffffffff, stencilWriteMask: 0xffffffff, depthBias: 0, depthBiasSlopeScale: 0, depthBiasClamp: 0, ...rest });
 
-function pipeline(driver, { vertex = FULL, fragment = WHITE, inputs = [], buffers = [], targets = [NO_BLEND], primitive = {}, depthStencil = null,
+function pipeline(driver, { vertex = FULL, fragment = WHITE, buffers = [], targets = [NO_BLEND], primitive = {}, depthStencil = null,
   multisample = {}, layouts = [], immediateSize = 0 } = {}) {
   return createRenderPipeline(withHLSL(driver), { layout: driver.createPipelineLayout({ label: '', bindGroupLayouts: layouts, immediateSize }),
-    vertex: { ...stageOf(vertex, 'vs_6_0', inputs), buffers }, primitive: { ...PRIMITIVE, ...primitive }, depthStencil,
+    vertex: { ...stageOf(vertex, 'vs_6_0'), buffers }, primitive: { ...PRIMITIVE, ...primitive }, depthStencil,
     multisample: { count: 1, mask: 0xffffffff, alphaToCoverageEnabled: false, ...multisample },
     fragment: fragment && { ...stageOf(fragment, 'ps_6_0'), targets } });
 }
@@ -53,8 +52,8 @@ function runHLSL(driver, declarations, body, entries) {
 async function evaluate(driver, { view, sampler, type = 'Texture2DArray<float4>' }, expressions) {
   const buffer = createBuffer(driver, expressions.length * 4), entries = [{ kind: 'buffer', buffer }, { kind: 'texture', view }];
   if (sampler) entries.push({ kind: 'sampler', sampler });
-  runHLSL(driver, `RWStructuredBuffer<float> o : register(u0); ${type} t : register(t1);${sampler ? ` ${sampler.isComparison ? 'SamplerComparisonState' : 'SamplerState'} s : register(s2);` : ''}`,
-    expressions.map((expression, i) => `o[${i}] = ${expression};`).join(' '), entries);
+  runHLSL(driver, `RWByteAddressBuffer o : register(u0); ${type} t : register(t1);${sampler ? ` ${sampler.isComparison ? 'SamplerComparisonState' : 'SamplerState'} s : register(s2);` : ''}`,
+    expressions.map((expression, i) => `o.Store(${i * 4}, asuint(float(${expression})));`).join(' '), entries);
   return [...new Float32Array((await readBytes(driver, buffer, buffer.size)).buffer)];
 }
 const createSampler = (driver, rest = {}) => ({ ...driver.createSampler({ label: '', addressModeU: 'clamp-to-edge', addressModeV: 'clamp-to-edge',
