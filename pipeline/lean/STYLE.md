@@ -22,7 +22,7 @@ Doe/
 ```
 
 - The diagram is representative, not exhaustive.
-- `Core/` holds types and theorems mirroring `runtime/zig/src/` runtime logic;
+- `Core/` holds types and theorems about runtime logic;
   `Full/` higher-level obligation models and fixture tests; `Shader/` bounds
   proofs for WGSL/IR transforms.
 - `Generated/` holds `pipeline/lean/generate_comparability_contract.py`
@@ -66,7 +66,7 @@ should carry a classification comment in one of five categories:
 | `tautological` | Follows from construction (rfl, by-definition) | No |
 | `comptime_verified` | Finite enum exhaustion | No |
 | `lean_verified` | Quantified over unbounded domains | Yes |
-| `lean_required` | Blocking for the Zig reference gate it mirrors; never for the shipped C build | Yes |
+| `lean_required` | Theorem that needs a Lean proof; never blocking for the shipped C build | Yes |
 | `lean_fixture` | Concrete test case with `native_decide` | Yes |
 
 Place it as a `-- Classification: <category> (<reason>).` comment above or
@@ -151,17 +151,16 @@ theorem applyPass_is_prefix (arr : ExprTypeArray) (pass : TransformPass) :
 -- Doe/Shader/ComputeBounds.lean
 --
 -- Bounds safety for global_invocation_id indexing into runtime-sized arrays.
--- Mirrors: runtime/zig/src/compiler/wgsl/ir/ir_transform_robustness.zig
 -- Classification: lean_required.
 ```
 
 ## Runtime mirror contract
 
 - Every extracted theorem has one generated `theoremMetadata` row.
-- Runtime-elimination metadata binds the Zig source path, mirrored symbol, and
-  source SHA-256; extraction fails when a source or symbol is absent.
+- When a target names a `runtimePath`, its metadata binds that source path, the
+  symbol, and the source SHA-256; extraction fails when either is absent.
 - Comments may explain the model but are not the runtime mirror authority.
-- When a mirrored Zig source changes, update the Lean model in the same change
+- When a mirrored source changes, update the Lean model in the same change
   or flag it stale in the status log (`docs/status.md`, with dated entries in
   the current `docs/status/*.md` shard).
 
@@ -172,7 +171,7 @@ theorem applyPass_is_prefix (arr : ExprTypeArray) (pass : TransformPass) :
 - Artifact provenance: toolchain ref, source tree hash, generated contract
   hash, and theorem-metadata generator hash. Schema:
   `config/proof-artifact.schema.json`.
-- Zig consumes the artifact at compile time via `-Dlean-verified=true`.
+- No build consumes the artifact; the C package records its input hashes.
 
 ## Toolchain
 

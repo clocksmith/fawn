@@ -1,6 +1,6 @@
 # Doe full proofs
 
-Theorem packs for the full runtime layer (`runtime/zig/src/full/`), covering extended operations beyond core: render, surface, lifecycle, and benchmark comparability methodology.
+Theorem packs for the full runtime model, covering extended operations beyond core: render, surface, lifecycle, and benchmark comparability methodology.
 
 ## Modules
 
@@ -17,4 +17,4 @@ Full proofs depend on `Doe.Core.Model` for shared types but do not depend on `Do
 
 ## Scope
 
-This pack currently covers benchmark comparability methodology proofs. As render pass, surface lifecycle, and broader object-model proofs are formalized, they will be added here following the same `runtime/zig/src/full/` boundary.
+This pack currently covers benchmark comparability methodology proofs. As render pass, surface lifecycle, and broader object-model proofs are formalized, they will be added here.
