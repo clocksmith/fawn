@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import unittest
 
-from bench.gates.command_storage_review_gate import verify_execution_sequence
+from bench.lib.compute_program_resolution import verify_execution_sequence
 
 
-class ReviewFreshnessTests(unittest.TestCase):
+class ExecutionSequenceTests(unittest.TestCase):
     def setUp(self) -> None:
         self.evaluation = {'bootId': 'boot-a', 'pid': 1, 'startedMonotonicNs': 10,
                            'completedMonotonicNs': 20, 'exitCode': 0}

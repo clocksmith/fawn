@@ -12,6 +12,24 @@ METRICS = ('wallMs', 'cpuMs', *PHASES, 'gpuMs',
            'outsideReceiptMs', 'unassignedReceiptMs')
 
 
+def verify_execution_sequence(executions: list[dict[str, Any]]) -> None:
+    """Reject reused children and overlapping/reversed execution boundaries."""
+    if not executions:
+        raise ValueError('Review requires actual application child executions')
+    seen = set()
+    completed_by_boot: dict[str, int] = {}
+    for item in executions:
+        key = (item['bootId'], item['pid'], item['startedMonotonicNs'])
+        if key in seen:
+            raise ValueError('Evaluation and confirmation must use distinct physical processes')
+        if (item['exitCode'] != 0 or
+                item['completedMonotonicNs'] <= item['startedMonotonicNs'] or
+                item['startedMonotonicNs'] < completed_by_boot.get(item['bootId'], 0)):
+            raise ValueError('Application executions overlap, fail, or violate the declared order')
+        seen.add(key)
+        completed_by_boot[item['bootId']] = item['completedMonotonicNs']
+
+
 def sample_costs(sample: dict[str, Any]) -> dict[str, float | None]:
     """Keep overlapping GPU time separate from host timing decomposition."""
     timing = sample['receipt']['timingMs']

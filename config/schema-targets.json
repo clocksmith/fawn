@@ -2117,23 +2117,8 @@
       "allowEmpty": true
     },
     {
-      "schema": "config/compute-program-uncertainty.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-experiment*/*/uncertainty.json",
-      "allowEmpty": true
-    },
-    {
       "schema": "config/compute-program-host-observation.schema.json",
       "glob": "bench/out/compute-program/*command-storage-calibration*/*.host-*.json",
-      "allowEmpty": true
-    },
-    {
-      "schema": "config/compute-program-host-observation.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-experiment*/*/*.host-*.json",
-      "allowEmpty": true
-    },
-    {
-      "schema": "config/command-storage-experiment.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-experiment*/report.json",
       "allowEmpty": true
     },
     {
@@ -2144,31 +2129,6 @@
     {
       "schema": "config/compute-program-output-retention.schema.json",
       "glob": "bench/out/compute-program/*command-storage-calibration*/round-*/process-output-retention.json",
-      "allowEmpty": true
-    },
-    {
-      "schema": "config/compute-program-output-retention.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-experiment*/*/round-*/process-output-retention.json",
-      "allowEmpty": true
-    },
-    {
-      "schema": "config/compute-program-process.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-experiment*/*/round-*/*.process.json",
-      "allowEmpty": true
-    },
-    {
-      "schema": "config/compute-program-output-retention.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-experiment*/*/*.retention.json",
-      "allowEmpty": true
-    },
-    {
-      "schema": "config/command-storage-candidate.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-completion/candidate.json",
-      "allowEmpty": true
-    },
-    {
-      "schema": "config/compute-program-package.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-completion/qualified-*/summary.json",
       "allowEmpty": true
     },
     {

@@ -445,6 +445,81 @@ New run artifacts retain the loaded native addon and physical clock profile.
 Preparation break-even uses mean preparation cost and median
 invocation savings; no break-even is asserted when invocation does not improve.
 
+### Calibration before candidate decisions
+
+```bash
+python3 -m bench.runners.run_compute_program_calibration \
+  --output bench/out/compute-program/<new-calibration-run>
+python3 -m bench.gates.compute_program_calibration_gate \
+  --report bench/out/compute-program/<new-calibration-run>/report.json
+```
+
+[`compute-program-calibration.json`](../config/compute-program-calibration.json)
+selects the accepted qualification and repeated cohorts. Both labels install the
+same archives. Fresh processes alternate execution order; successive cohorts
+reverse their initial order. The original startup and tail policies own sample
+counts and regression limits. Nothing is tuned to admit a preferred candidate.
+
+Calibration passes its referenced tail policy explicitly to the executor's
+`--policy` argument. The default remains the canonical repository policy.
+Each cohort retains the selected policy and derived invocation policy. Review
+requires both to match calibration, including warmup, timed samples, work,
+and thresholds; a calibrated candidate cannot select a different procedure.
+
+The calibration retains the existing regression checks in both label directions.
+Its metric rows retain apparent improvements as well as losses. The report
+binds inputs, package bytes, logs, raw outputs, and available boundary hwmon
+temperature observations. Storage policy version 2 checks free space before each
+cohort and shares identical numerical outputs through hash-verified hard links.
+The executor also checks the same configured free-space bound before each child
+and retains outputs immediately afterward, including failed children. A cohort
+owns its content index, with one immutable representative per distinct output
+among its declared processes and invocations; allocation or I/O failure aborts
+the run. Representatives are verified before sharing, and fresh child paths
+prevent overwriting an earlier execution. Every original path and byte remains
+available to replay. The process-retention receipt accumulates sharing operations
+over the cohort. Atomic report and observer-sidecar replacement preserves the
+last valid receipt if a write fails; calibration writes an initial incomplete
+report before launching a cohort. Existing
+per-process Linux DRM admission still rejects
+observed foreign GPU activity. Boundary sampling does not establish an isolated
+machine, and builds must not run during the physical measurement cohort.
+
+Calibration version 3 uses the separately versioned
+[`compute-program-decision.json`](../config/compute-program-decision.json).
+Each matched pair contributes one ratio for each process cost and each
+within-process invocation percentile. The executor records the actual child
+identity, report hash, and start/completion boundaries. Replayed processes,
+missing pairs, overlapping pairs, and reversed execution order fail admission.
+Repeating invocations cannot increase the number of independent observations.
+
+The decision layer computes non-interpolated binomial order-statistic intervals
+for the median paired ratio, with a Bonferroni correction across applications,
+metrics, and both execution orders. The orders remain separate. The interval
+construction is based on the sign test; see
+[NIST median confidence limits](https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/mediancl.htm).
+The configured family error budget applies to one complete assessment, assuming
+independent pairs with a common median within each order stratum. Boundary host
+observations retain CPU pressure, load, frequency governors, affinity, and
+available temperatures. They neither prove statistical independence nor isolate
+the host. This workflow currently requires Linux child-process identity sources.
+
+`consistent` means all finite adjusted A/A intervals include the identity ratio.
+It establishes no improvement and does not assert tight equivalence. The
+separate `promotionResolutionPassed` field requires every interval to fit within
+the unchanged regression band in both directions. Missing bounds or unresolved
+precision cannot permit promotion. A consistent but imprecise calibration can
+admit an experiment that ends in rejection or an inconclusive result.
+
+These intervals describe typical paired processes. A within-process tail ratio
+is not a confidence bound on pooled invocation tails or population startup p99.
+All original pooled and process-quantile guards remain necessary for candidate
+acceptance, including extreme observed samples. The gate verifies input
+freshness, actual executions, package equality, numerical results, and native
+work before recomputing the uncertainty assessment. Historical procedure
+versions keep their original verdicts; a new procedure requires a fresh accepted
+baseline run before evaluating a candidate.
+
 ### Tail experiment and diagnostic sidecars
 
 `config/compute-program-tail-experiment.json` freezes the retained package
@@ -479,19 +554,6 @@ Diagnostic TSV sidecar contract version 1:
 - `correlated-invocations.tsv`: receipt and wall/CPU timings joined to that
   invocation's GC overlap, heap/switch observations, and longest synchronous
   API calls. Settlement intervals overlap synchronous calls and are not summed.
-
-The optional Linux x86-64 GDB observer
-`bench/tools/trace_compute_program_storage.py` uses retained library debug
-information. Its TSV records encoder identity, reuse reason, requested and
-returned command/reference capacity, actual allocator allocation/resize/remap
-calls and successes, contended mutex slow-path calls, and debugger-perturbed
-lock-wait duration. It observes out-of-line array-growth entrypoints; inlined
-sites remain outside its scope. Records are buffered until process exit.
-`correlated-storage.tsv` joins serial native encoder loans to invocation IDs
-only after verifying one host encoder per invocation and matching counts/order.
-Debugger timing cannot establish application latency or the uninstrumented
-duration of an allocation or lock wait. An empty reuse pool, actual array
-growth, and observed lock contention are distinct observations.
 
 Comparison TSVs retain complete invocation rows, process costs, p50/p95/p99
 statistics, raw control/treatment ratios, and the predeclared acceptance

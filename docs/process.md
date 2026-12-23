@@ -579,29 +579,10 @@ classified and cannot be promoted by benchmark results.
   use the same parser and retain their owned policy identity. This source repair
   does not promote newly built binaries or establish a performance improvement;
   see the [policy migration and evidence](../bench/out/maintenance/20260915-zig-file-reviews/backend-policy/README.md).
-- Native host command storage uses `config/native-command-storage-policy.json`.
-  Validate exclusive loans, allocator identity, idle byte bounds, reference release,
-  concurrent access, and final device cleanup. Retain the policy with application
-  evidence; compare ordinary operation latency and process memory against the
-  previous qualified binary before interpreting removed allocations as a gain.
-  Build-selected observations derive their identity and units from the typed
-  storage contract and export only after device storage cleanup. Validate actual
-  reuse, growth, allocator failures, exclusive loans, and unavailable clocks;
-  inspect ordinary builds for removed observation code. The additive policies
-  and journal migration are in [command storage development](command-storage-development.md).
-  New command-storage candidate decisions require a passing A/A calibration
-  gate under the frozen evaluation procedure. Versioned uncertainty checks use
-  actual fresh child identities, paired process observations, separate orders,
-  and a correction for the complete metric family. A/A null consistency and
-  resolution of the regression bands are separate results. Consistent but
-  imprecise calibration permits rejection or an inconclusive experiment, never
-  promotion. Original raw guards remain necessary. A potential accepted proposal
-  must also pass a separate complete confirmation series and the physical replay
-  gate. Final review through `bench.gates.command_storage_review_gate` also
-  rejects child identities reused between series and overlapping or reversed
-  execution boundaries. Evidence replay and execution independence are both
-  required; an identity-only check cannot assert acceptance. Previous candidates
-  and limits retain their historical meaning.
+- Package candidate decisions require a passing A/A
+  [calibration](reusable-compute-programs.md#calibration-before-candidate-decisions)
+  under the frozen evaluation procedure. A consistent but imprecise calibration
+  permits a rejection or an inconclusive result, never promotion.
 - Application tail experiments preserve the original comparison and freeze
   thresholds before tuning. Diagnose complete, identified invocations; keep
   allocation growth separate from reuse misses and contended lock waits.
