@@ -106,7 +106,7 @@ CLI, and build-from-source instructions are in
 ## Choosing the runtime
 
 Doe has two WebGPU runtimes: one in C, the default, and an experimental one in
-JavaScript over a thin native layer. An app runs on either one unchanged:
+JavaScript over a thin native layer. The same app can run on either one:
 
 ```sh
 DOE_WEBGPU_RUNTIME=js node app.js

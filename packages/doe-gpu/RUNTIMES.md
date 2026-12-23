@@ -1,6 +1,7 @@
 # C or JavaScript: choosing the WebGPU runtime
 
-`doe-gpu` can run WebGPU in two ways. The same app runs on either one without a change.
+`doe-gpu` can run WebGPU in two ways. The same app runs on either one without a change, unless it uses
+something [JavaScript still lacks](#what-javascript-still-lacks).
 
 | | C runtime | JavaScript runtime |
 | --- | --- | --- |
