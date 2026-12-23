@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { DEVICE_TYPE, QUEUE_FLAG } from './vulkan-constants.js';
 import { VulkanDriver } from './vulkan-driver.js';
+import { selectFormats } from './vulkan-names.js';
 import { wide } from './vulkan-objects.js';
 
 // Sizes and order of what doe_js_vk_adapter in vulkan-abi.c writes.
@@ -10,6 +11,8 @@ const ADAPTER_WORDS = 192;
 const LIMIT_COUNT = 64;
 const NAME_BYTES = 256;
 const FEATURE_WORDS = 2;
+const FORMAT_WORDS = 3;
+const OPTIMAL_TILING = 1;
 const MAX_MEMORY_TYPES = 32;
 const WORD = Object.freeze({
   API_VERSION: 0, VENDOR: 2, DEVICE: 3, TYPE: 4, MIN_SUBGROUP: 5, MAX_SUBGROUP: 6, FEATURES: 9, TYPE_COUNT: 11, TYPES: 12, HEAPS: 76, FAMILY_COUNT: 108,
@@ -126,6 +129,11 @@ function openAdapter({ abiPath = process.env.DOE_JS_VULKAN_NODE_ABI, adapterType
       native.close();
       return null;
     }
+    const formatWords = new Uint32Array(FORMAT_WORDS);
+    adapter.formats = selectFormats((format, features) => {
+      check(native, native.format(adapter.index, format, formatWords));
+      return (formatWords[OPTIMAL_TILING] & features) === features;
+    });
     return {
       info: describe(adapter, adapterType),
       features: [],

@@ -1,12 +1,12 @@
 // Entry point for the upstream CTS --gpu-provider option in its isolated test process.
-import { createGPU, GPUAdapterInfo } from '../provider-adapter.js';
-import { GPUDevice } from '../buffer-device.js';
-import { GPUValidationError, GPUInternalError, GPUOutOfMemoryError } from '../device-errors.js';
-import { globals } from '../../../packages/doe-gpu/src/vendor/webgpu/webgpu-constants.js';
+import * as constants from '../gpu-constants.js';
+import { createHostGPU, hostInterfaces, resolveHost } from '../provider.js';
+
+/** The value of a `name=value` provider flag, or undefined. */
+const flagValue = (flags, name) => flags.find(flag => flag.startsWith(`${name}=`))?.slice(name.length + 1);
 
 export function create(flags) {
-  const backend = flags.find(flag => flag.startsWith('backend='))?.slice('backend='.length) ?? 'vulkan';
-  const adapterType = flags.find(flag => flag.startsWith('adapterType='))?.slice('adapterType='.length);
-  Object.assign(globalThis, globals, { GPUDevice, GPUAdapterInfo, GPUValidationError, GPUInternalError, GPUOutOfMemoryError });
-  return createGPU({ backend, adapterType });
+  const options = { backend: flagValue(flags, 'backend') ?? 'vulkan', adapterType: flagValue(flags, 'adapterType') };
+  Object.assign(globalThis, constants, hostInterfaces(resolveHost(options)));
+  return createHostGPU(options);
 }

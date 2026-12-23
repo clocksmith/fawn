@@ -52,12 +52,12 @@ class VulkanStaging {
   create(size) {
     const { memory, objects, counters } = this.queue;
     setWide(this.words, 0, size);
-    this.words[2] = BUFFER_USAGE.TRANSFER_SRC;
+    this.words[2] = BUFFER_USAGE.TRANSFER_SRC | BUFFER_USAGE.TRANSFER_DST; // also serves as scratch space of the GPU
     const slot = objects.create(KIND.BUFFER, this.words);
     try {
       const slice = memory.allocate(slot, PLACEMENT.UPLOAD);
       counters.stagingChunks++;
-      return { slot, slice, memory: slice.block.memory, base: slice.offset, size, used: 0, offset: 0, serial: 0 };
+      return { slot, slice, memory: slice.block.memory, base: slice.offset, size, used: 0, offset: 0, serial: 0, readEpoch: 0, writeEpoch: 0 };
     } catch (error) {
       objects.destroy(slot);
       throw error;
