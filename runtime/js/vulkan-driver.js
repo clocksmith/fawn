@@ -4,8 +4,14 @@ import { VulkanBindings } from './vulkan-bindings.js';
 import { VulkanBuffers } from './vulkan-buffers.js';
 import { VulkanComputeRecorder, createComputePipeline } from './vulkan-compute.js';
 import { ACCESS, STAGE } from './vulkan-constants.js';
+import { VulkanCopies } from './vulkan-copies.js';
+import { VulkanImages } from './vulkan-images.js';
+import { VulkanQueries } from './vulkan-queries.js';
 import { VulkanQueue } from './vulkan-queue.js';
+import { createRenderPipeline } from './vulkan-render-pipeline.js';
+import { VulkanRenderRecorder } from './vulkan-render.js';
 
+const QUERY_BYTES = 8;
 const COMMAND_NAMES = Object.freeze(Object.fromEntries(Object.entries(COMMAND).map(([name, code]) => [code, name])));
 
 function unsupported(what) {
@@ -19,7 +25,11 @@ class VulkanDriver {
     this.queue = new VulkanQueue(native, adapter, onLost);
     this.buffers = new VulkanBuffers(this.queue);
     this.bindings = new VulkanBindings(this.queue);
+    this.images = new VulkanImages(this.queue, adapter);
+    this.copies = new VulkanCopies(this);
+    this.queries = new VulkanQueries(this.queue);
     this.compute = new VulkanComputeRecorder(this);
+    this.render = new VulkanRenderRecorder(this);
   }
 
   // === Buffers ===
@@ -34,13 +44,17 @@ class VulkanDriver {
 
   // === Textures and samplers ===
 
-  createTexture() { throw unsupported('textures'); }
-  destroyTexture() {}
-  createTextureView() { throw unsupported('texture views'); }
-  releaseTextureView() {}
-  createSampler() { throw unsupported('samplers'); }
-  releaseSampler() {}
-  writeTexture() { throw unsupported('textures'); }
+  createTexture(descriptor) { return this.images.createTexture(descriptor); }
+  destroyTexture(texture) { this.images.destroyTexture(texture); }
+  createTextureView(texture, descriptor) { return this.images.createView(texture, descriptor); }
+  releaseTextureView(view) { this.images.releaseView(view); }
+  createSampler(descriptor) { return this.images.createSampler(descriptor); }
+  releaseSampler(sampler) { this.queue.retire(sampler.slot); }
+
+  writeTexture(destination, bytes, layout) {
+    this.copies.write(destination, bytes, layout);
+    this.queue.limitStaging();
+  }
 
   // === Bindings and pipelines ===
 
@@ -52,32 +66,39 @@ class VulkanDriver {
   releaseBindGroup(group) { this.bindings.releaseBindGroup(group); }
   createComputePipeline(descriptor) { return createComputePipeline(this.queue.objects, descriptor); }
   releaseComputePipeline(pipeline) { this.queue.retire(pipeline.slot); }
-  createRenderPipeline() { throw unsupported('render pipelines'); }
+  createRenderPipeline(descriptor) { return createRenderPipeline(this.queue, this.images.formats, descriptor); }
   releaseRenderPipeline(pipeline) { this.queue.retire(pipeline.slot); }
 
   // === Queries ===
 
-  createQuerySet() { throw unsupported('query sets'); }
-  destroyQuerySet() {}
+  createQuerySet(descriptor) { return this.queries.create(descriptor); }
+  destroyQuerySet(querySet) { this.queries.destroy(querySet); }
 
   // === Queue ===
 
   submit(commandBuffers) {
     const { queue } = this, { stream } = queue, { length } = stream;
+    this.images.beginRecording();
+    this.queries.beginRecording();
     try {
       for (const { commands } of commandBuffers) this.record(commands);
     } catch (error) {
       stream.length = length; // none of this submission is recorded
       queue.tracker.recover();
       this.buffers.settleZeroing(false);
+      this.queries.endRecording(false);
+      this.images.rollBack();
       throw error;
     }
     this.buffers.settleZeroing(true);
+    this.queries.endRecording(true);
+    this.images.endRecording();
     queue.flush();
   }
 
   record(commands) {
-    const { compute, queue: { stream } } = this;
+    const { compute, copies, queries, render, queue: { stream } } = this;
+    let timestampWrites = null; // of the open compute pass
     for (let i = 0; i < commands.length;) {
       switch (commands[i]) {
         case COMMAND.CLEAR_BUFFER:
@@ -90,12 +111,27 @@ class VulkanDriver {
           stream.copyBuffer(commands[i + 1].slot, commands[i + 2], commands[i + 3].slot, commands[i + 4], commands[i + 5]);
           i += 6;
           break;
+        case COMMAND.COPY_BUFFER_TO_TEXTURE:
+        case COMMAND.COPY_TEXTURE_TO_BUFFER: this.copyBufferTexture(commands[i] === COMMAND.COPY_BUFFER_TO_TEXTURE, commands[i + 1]); i += 2; break;
+        case COMMAND.COPY_TEXTURE_TO_TEXTURE: copies.textureTexture(commands[i + 1]); i += 2; break;
+        case COMMAND.RESOLVE_QUERY_SET:
+          this.writeWithCopy(commands[i + 4], commands[i + 5], commands[i + 3] * QUERY_BYTES);
+          queries.resolve(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4], commands[i + 5]);
+          i += 6;
+          break;
+        case COMMAND.BEGIN_RENDER_PASS:
+          render.begin(commands[i + 1]);
+          for (i += 2; commands[i] !== COMMAND.END_RENDER_PASS;) i = render.record(commands, i);
+          render.end();
+          i += 1;
+          break;
         case COMMAND.BEGIN_COMPUTE_PASS:
-          if (commands[i + 1].timestampWrites) throw unsupported('timestamps');
+          ({ timestampWrites } = commands[i + 1]);
+          queries.beginPass(timestampWrites);
           compute.begin();
           i += 2;
           break;
-        case COMMAND.END_COMPUTE_PASS: i += 1; break;
+        case COMMAND.END_COMPUTE_PASS: queries.endPass(timestampWrites); i += 1; break;
         case COMMAND.SET_COMPUTE_PIPELINE: compute.state.pipeline = commands[i + 1]; i += 2; break;
         case COMMAND.SET_BIND_GROUP:
           compute.state.setGroup(commands[i + 1], commands[i + 2], commands, i + 4, commands[i + 3]);
@@ -123,6 +159,13 @@ class VulkanDriver {
     target.use = serial;
   }
 
+  copyBufferTexture(isUpload, region) {
+    const { buffer, offset, bytesPerRow, rowsPerImage } = region;
+    if (buffer.needsZero) this.buffers.zero(buffer);
+    this.copies.bufferTexture(isUpload, region, buffer, offset, bytesPerRow, rowsPerImage);
+    buffer.use = this.queue.serial;
+  }
+
   /** `length` bytes at `offset` are about to be written by a transfer command. */
   writeWithCopy(buffer, offset, length) {
     if (buffer.needsZero) this.buffers.overwrite(buffer, offset, length);
@@ -135,9 +178,10 @@ class VulkanDriver {
     if (buffer.needsZero) this.buffers.zero(buffer);
   }
 
-  prepareGroup({ reads, writes }) {
+  prepareGroup({ reads, writes, views }) {
     for (let i = 0; i < reads.length; i++) if (reads[i].needsZero) this.buffers.zero(reads[i]);
     for (let i = 0; i < writes.length; i++) if (writes[i].needsZero) this.buffers.zero(writes[i]);
+    for (let i = 0; i < views.length; i++) if (views[i].texture.missing) this.images.ensureView(views[i]);
   }
 
   onSubmittedWorkDone() { return this.queue.wait(this.queue.stream.length ? this.queue.serial : this.queue.submitted); }

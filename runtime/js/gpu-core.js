@@ -49,8 +49,8 @@ class DeviceCore {
     queueMicrotask(() => this.dispatchUncaptured(kind, error));
   }
 
+  /** Also delivers an error that was reported just before the device was lost. */
   dispatchUncaptured(kind, error) {
-    if (this.lostInfo !== null) return;
     const event = new GPUUncapturedErrorEvent('uncapturederror', { error, cancelable: true });
     this.target.dispatchEvent(event);
     if (!event.defaultPrevented) console.warn(`WebGPU uncaptured ${INTERFACE_LABELS[kind]} error: ${error.message}`);
@@ -83,8 +83,10 @@ class DeviceCore {
     this.resolveLost(this.lostInfo);
     for (const cancel of [...this.pendingMaps]) cancel(message);
     this.pendingMaps.clear();
-    // The driver may be in the middle of the call that found the loss.
-    setImmediate(() => this.close());
+    // The driver may be in the middle of the call that found a loss, but never of destroy(). Closing at once then
+    // matters: a loop that awaits nothing slower than a promise gets no later turn, and its devices would pile up.
+    if (reason === 'destroyed') this.close();
+    else setImmediate(() => this.close());
   }
 
   /** Free the driver. Later finalizers must not call into it. */
