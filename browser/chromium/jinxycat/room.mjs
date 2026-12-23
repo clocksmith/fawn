@@ -123,6 +123,32 @@ export function createSegmenter({ onSpeech, onStart = () => {}, onLevel = () => 
   };
 }
 
+// Where in a line somebody else may have taken over: the middle of each pause, in samples. A line ends only after a long
+// pause, so people who take turns quickly end up in one. Both sides must hold enough of a voice to tell whose it is.
+export function pauses(pcm, { pauseMs = 210, sideMs = 600 } = {}) {
+  const levels = Array.from({ length: Math.floor(pcm.length / FRAME) }, (_, i) => {
+    let sum = 0;
+    for (let k = i * FRAME; k < (i + 1) * FRAME; k++) sum += pcm[k] * pcm[k];
+    return Math.sqrt(sum / FRAME);
+  });
+  const top = [...levels].sort((a, b) => a - b)[Math.floor(levels.length * 0.9)] ?? 0;
+  const voiced = levels.map((level) => level > Math.max(150, top * 0.08));
+  const cuts = [];
+  let side = 0; // how much voice since the last cut
+  let end = -1; // the last frame with a voice
+  voiced.forEach((on, i) => {
+    if (!on) return;
+    const after = voiced.slice(i).filter(Boolean).length * 30;
+    if (end >= 0 && (i - end - 1) * 30 >= pauseMs && side >= sideMs && after >= sideMs) {
+      cuts.push(Math.round((end + 1 + i) / 2) * FRAME);
+      side = 0;
+    }
+    side += 30;
+    end = i;
+  });
+  return cuts;
+}
+
 // Remembers what she said last, to recognise a scrap of it coming back through the microphone.
 export function createEcho(now = () => Date.now()) {
   let line = new Set();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEcho, createSegmenter, RATE } from '../jinxycat/room.mjs';
+import { createEcho, createSegmenter, pauses, RATE } from '../jinxycat/room.mjs';
 
 const tone = (ms, rms) => Int16Array.from({ length: (RATE * ms) / 1000 }, (_, i) => Math.sin(i / 3) * rms * Math.SQRT2);
 test('speech is cut out of silence', () => {
@@ -55,4 +55,13 @@ test('a fan that starts up is learned, and a voice over it is still heard', () =
   ears.push(tone(1500, 280));
   assert.equal(found.length, 2);
   assert.ok(found[1] < 3);
+});
+
+test('a pause inside a line shows where somebody else may have taken over', () => {
+  const join = (...parts) => Int16Array.from(parts.flatMap((part) => [...part]));
+  const [cut, ...more] = pauses(join(tone(1200, 4000), tone(300, 20), tone(1200, 4000)));
+  assert.equal(more.length, 0);
+  assert.ok(Math.abs(cut / RATE - 1.35) < 0.05);
+  assert.deepEqual(pauses(join(tone(1200, 4000), tone(90, 20), tone(1200, 4000))), []); // between words
+  assert.deepEqual(pauses(join(tone(300, 4000), tone(300, 20), tone(1200, 4000))), []); // too little to know a voice by
 });

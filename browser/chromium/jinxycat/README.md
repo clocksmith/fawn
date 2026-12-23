@@ -8,7 +8,7 @@ Edit voice code here and nowhere else.
 | `unison.mjs` | Hears pitch, voicing and loudness every 5 ms, stops when the person stops, and speaks a known sentence with them |
 | `live.mjs` | A second voice for any words, made from what was just said. Live monitoring leads slightly on steady vowels |
 | `worklet.js` | Runs `live.mjs` on the browser's audio thread |
-| `room.mjs` | Works out when people in a room start and finish a line, even while the app is talking, and spots the app's own words in a transcript |
+| `room.mjs` | Works out when people in a room start and finish a line, even while the app is talking, and spots the app's own words in a transcript. `pauses` finds where in a line somebody else may have taken over |
 | `mic.mjs` | Opens the microphone and mixes in the second voice |
 | `index.mjs` | Everything above, for import |
 
