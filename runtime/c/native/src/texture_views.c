@@ -10,7 +10,10 @@ void native_view_release(void *userdata, void *handle)
     (void)userdata;
     native_view *payload = handle;
     native_lock(payload->device);
-    if (payload->device->backend.kind == WGPUBackendType_Metal) doe_mtl_texture_view_release(payload->metal);
+    if (payload->device->backend.kind == WGPUBackendType_Metal) {
+        doe_mtl_texture_view_release(payload->metal_sampled);
+        doe_mtl_texture_view_release(payload->metal);
+    }
     else if (payload->device->backend.kind != WGPUBackendType_D3D12) doe_vk_texture_view_release(payload->view);
     native_unlock(payload->device);
     free(payload);

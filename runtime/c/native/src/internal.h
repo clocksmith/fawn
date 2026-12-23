@@ -143,6 +143,8 @@ typedef struct native_texture {
 typedef struct native_view {
     native_device *device;
     union { doe_vk_texture_view *view; doe_mtl_texture_view *metal; };
+    /* What shaders read when metal must stay an identity attachment, or NULL. */
+    doe_mtl_texture_view *metal_sampled;
     doe_dx_swizzle d3d12_swizzle[4];
 } native_view;
 typedef struct native_sampler {

@@ -175,6 +175,15 @@ static doe_mtl_swizzle metal_swizzle(WGPUComponentSwizzle source)
     }
 }
 
+/* A depth or stencil aspect reads as (V, 0, 0, 1) before the view's swizzle
+ * (WebGPU "Reading and Sampling Depth/Stencil Textures"). Metal repeats V in
+ * the other channels, so the native swizzle selects the constants itself. */
+static doe_mtl_swizzle metal_aspect_swizzle(WGPUComponentSwizzle source)
+{
+    if (source == WGPUComponentSwizzle_G || source == WGPUComponentSwizzle_B) return DOE_MTL_SWIZZLE_ZERO;
+    return source == WGPUComponentSwizzle_A ? DOE_MTL_SWIZZLE_ONE : metal_swizzle(source);
+}
+
 WGPUTexture native_metal_create_texture(native_device *device, const WGPUTextureDescriptor *descriptor)
 {
     return create_texture(device, descriptor, false);
@@ -198,7 +207,8 @@ static WGPUTextureView create_view(doe_resource_texture *texture, const WGPUText
     doe_resource_status status = !descriptor->mipLevelCount || !descriptor->arrayLayerCount ? DOE_RESOURCE_RANGE :
         doe_resource_view_validate(texture, &desc, &resolved);
     doe_mtl_texture_view_desc native = {.red=DOE_MTL_SWIZZLE_RED,.green=DOE_MTL_SWIZZLE_GREEN,
-        .blue=DOE_MTL_SWIZZLE_BLUE,.alpha=DOE_MTL_SWIZZLE_ALPHA};
+        .blue=DOE_MTL_SWIZZLE_BLUE,.alpha=DOE_MTL_SWIZZLE_ALPHA}, sampled = native;
+    bool split = false; /* The attachment and shader forms of this view differ. */
     WGPUComponentSwizzle channels[4];
     if (status == DOE_RESOURCE_OK && !native_view_swizzle(device, descriptor->nextInChain, channels, &resolved.swizzled))
         status = DOE_RESOURCE_UNSUPPORTED;
@@ -219,6 +229,11 @@ static WGPUTextureView create_view(doe_resource_texture *texture, const WGPUText
                 native.format = resolved.aspect == WGPUTextureAspect_DepthOnly ? parent_format :
                     parent_format == DOE_MTL_DEPTH24_STENCIL8 ? DOE_MTL_X24_STENCIL8 : DOE_MTL_X32_STENCIL8;
         }
+        /* Shaders read one aspect; a combined view is an attachment only. */
+        WGPUTextureFormat aspect;
+        const bool depth = doe_resource_format_aspect_format(resolved.format, WGPUTextureAspect_DepthOnly, &aspect) == DOE_RESOURCE_OK;
+        const bool stencil = doe_resource_format_aspect_format(resolved.format, WGPUTextureAspect_StencilOnly, &aspect) == DOE_RESOURCE_OK;
+        const bool sampled_aspect = depth != stencil && (resolved.usage & WGPUTextureUsage_TextureBinding) != 0;
         switch (resolved.dimension) {
         case WGPUTextureViewDimension_1D: native.type=DOE_MTL_TEXTURE_1D; break;
         case WGPUTextureViewDimension_2D: native.type=parent->samples > 1 ? DOE_MTL_TEXTURE_2D_MS : DOE_MTL_TEXTURE_2D; break;
@@ -227,6 +242,14 @@ static WGPUTextureView create_view(doe_resource_texture *texture, const WGPUText
         case WGPUTextureViewDimension_Cube: native.type=DOE_MTL_TEXTURE_CUBE; break;
         case WGPUTextureViewDimension_CubeArray: native.type=DOE_MTL_TEXTURE_CUBE_ARRAY; break;
         default: status=DOE_RESOURCE_UNSUPPORTED; break;
+        }
+        if (status == DOE_RESOURCE_OK && sampled_aspect) {
+            sampled = native;
+            sampled.red = metal_aspect_swizzle(channels[0]); sampled.green = metal_aspect_swizzle(channels[1]);
+            sampled.blue = metal_aspect_swizzle(channels[2]); sampled.alpha = metal_aspect_swizzle(channels[3]);
+            /* Only an identity view can be attached; any other is read only. */
+            split = !resolved.swizzled && (resolved.usage & WGPUTextureUsage_RenderAttachment) != 0;
+            if (!split) native = sampled;
         }
     }
     native_view *payload = status == DOE_RESOURCE_OK ? calloc(1,sizeof(*payload)) : NULL;
@@ -237,6 +260,8 @@ static WGPUTextureView create_view(doe_resource_texture *texture, const WGPUText
         native_texture *parent = doe_resource_texture_native(texture);
         doe_mtl_error detail = {0};
         doe_mtl_status created = doe_mtl_texture_view_create(parent->metal, &native, &payload->metal, &detail);
+        if (created == DOE_MTL_OK && split)
+            created = doe_mtl_texture_view_create(parent->metal, &sampled, &payload->metal_sampled, &detail);
         failure = native_failure_metal(created, &detail);
         if (failure.status == NATIVE_OK)
             status = doe_resource_view_create(texture, &resolved,
