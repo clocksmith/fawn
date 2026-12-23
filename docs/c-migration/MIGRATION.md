@@ -78,8 +78,10 @@ backend. Before retiring a path:
 
 The [2026-12-23 comparison](../../reports/maintenance/20261223-c-zig-node/README.md)
 of the Node package passes on an Apple M3, a Radeon on Linux and a Radeon on Windows:
-speed, peak memory and outputs. One feature blocks retirement on macOS: views with a
-component swizzle work on Zig and fail on C. Keep Zig on macOS until C passes it.
+speed, peak memory and outputs. Keep Zig on macOS and Linux: C still refuses to sample
+one mip level or array layer of a texture while rendering to another, and Zig does it.
+Run the WebGPU conformance suite on both runtimes and settle every case that only Zig
+passes before removing it.
 The separate matched software Vulkan run established trace comparability for its workload on lavapipe.
 [Software Vulkan run record](https://github.com/clocksmith/fawn/commit/6345d59959f1cf5f71de66e2820fb66cb9c93585)
 

@@ -2,8 +2,9 @@
 
 The C runtime passes the speed, memory and output rules that
 `docs/c-migration/MIGRATION.md` requires before Zig can be retired, on all three
-platforms. One feature still blocks retirement on macOS: views with a component
-swizzle work on Zig and fail on C. Every limit in [CRITERIA.md](CRITERIA.md) was set before the first run
+platforms. Zig cannot be retired on macOS or Linux yet. C refuses to sample one mip
+level or array layer of a texture while it renders to another, which is how mipmaps
+are usually made. Zig does this correctly on both. Every limit in [CRITERIA.md](CRITERIA.md) was set before the first run
 and none was changed. This replaces the withdrawn
 [Apple M3 comparison](../20261223-m3-c-zig-node/README.md).
 
@@ -35,7 +36,7 @@ difference inside a file that fails on both. Each of those files was also compar
 where it stops:
 
 - `texture-view-swizzle` on macOS: Zig reads swizzled views correctly and fails later,
-  on color attachments. C refuses to bind them. This is the blocking feature.
+  on color attachments. C refused to bind them. It now passes the whole file.
 - `3d-color-attachment` on macOS: C refuses a valid depth slice. Zig accepts it and
   writes to the wrong slice.
 - `render-pass-descriptor` on macOS: C gets further than Zig.
@@ -46,14 +47,31 @@ where it stops:
 - `adapter-pci-identity` and `texture-destroy-memory` expect Linux and stop at the same
   line on both runtimes.
 
-Six native Metal clients, which run only on C, also abort. The same operations were
-tried on both runtimes through the package: the swizzle works on Zig, and the other
-five fail there too. They are point lists, rendering to a slice of a 3D texture,
-reading a depth attachment while it is attached, anisotropy above the hardware
-maximum, and a storage texture read after a write.
+A packed `doe-gpu` with its platform package also installs into a clean project, loads
+C and gives the right shader output on all three.
 
-A packed `doe-gpu` with its platform package also installs
-into a clean project, loads C and gives the right shader output on all three.
+## Texture and rendering operations
+
+Six native Metal clients, which run only on C, aborted. [operations.mjs](operations.mjs)
+tries those operations and close variants on both runtimes through the package, with
+expected values taken from the specification:
+
+| Correct out of 23 | C | Zig | Works on Zig only |
+|---|---|---|---|
+| Apple M3, Metal | 8 | 5 | `mipgen`, `layergen` |
+| Radeon 8060S, Vulkan | 20 | 12 | `mipgen`, `layergen` |
+| Radeon laptop GPU, D3D12 | 19 | 0 | none |
+
+`mipgen` and `layergen` sample one mip level or layer while rendering to another. C
+refuses both on all three platforms.
+
+C on Metal also gets these wrong: point lists, rendering to or clearing a slice of a
+3D texture, reading a depth or stencil attachment while it is attached, and a storage
+texture read after a write. It also rejects anisotropy above 16 on Metal and D3D12,
+where WebGPU clamps it. `bgra8unorm-storage` is offered on all three and works on none.
+
+The Metal column uses C with the swizzle fix, which came after the timed round. That
+fix changes only Metal texture views, which no timed case uses.
 
 ## Where C is slower
 
@@ -90,7 +108,7 @@ which it had ignored for both runtimes.
 
 - It measures compute, uploads and readback in Node. It does not time rendering, Bun
   or a browser.
-- Features were compared through these tests and six operations only. Another feature
+- Features were compared through these tests and 23 operations only. Another feature
   could still work on Zig and fail on C.
 - The Mac was shared: its one-minute load was 4 to 15 during the round. The Linux
   machine was idle. No load was recorded on Windows.
