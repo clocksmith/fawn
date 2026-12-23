@@ -91,7 +91,7 @@ class WorkgroupTypes(unittest.TestCase):
             pending.extend(operands if op == 30 else [operands[0]] if op in (23, 24, 28) else [])
 
     def test_pointers_name_the_undecorated_aggregate(self):
-        """A pointer planned before its pointee named type 0; some drivers then gave zeros."""
+        """A pointer planned before its pointee named type 0, and pipeline creation failed."""
         for space, storage in [('private', 6), ('workgroup', 4)]:
             for declaration, aggregate in [('', 'array<vec4f,3>'), ('', 'array<array<vec2u,3>,2>'),
                                            ('struct S { a:u32, b:vec3f, c:array<mat2x3f,2> }', 'S')]:

@@ -150,7 +150,7 @@ uint32_t spirv_pointer_type(Emitter *e, TypeId type, uint32_t storage) {
     if (d == NULL) return 0u;
     d->storage = storage;
     d->payload = (storage == MODULE_WORKGROUP || storage == MODULE_PRIVATE) ? spirv_workgroup_type(e, type) : spirv_target_type(e, type);
-    /* A driver may run a module with a missing type and give zeros. */
+    /* Stop here, where the cause is known: a driver only rejects the pipeline. */
     if (d->payload == 0u) { (void)spirv_emit_error(e, 0u, "pointer target type was not planned"); return 0u; }
     return d->id;
 }

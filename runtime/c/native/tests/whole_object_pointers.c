@@ -1,8 +1,6 @@
 /* SPDX-License-Identifier: MIT
  * Whole arrays, structs and matrices read, written and copied through pointers
- * to private, workgroup, function and storage memory, with exact values. A
- * driver can run a module with a wrong pointer type and give zeros without an
- * error, so only the values show that a copy arrived. */
+ * to private, workgroup, function and storage memory, with exact values. */
 #include "consumer.h"
 #include <stdlib.h>
 
