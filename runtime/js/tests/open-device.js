@@ -15,4 +15,12 @@ async function openDevice(options, descriptor) {
   return adapter.requestDevice(descriptor);
 }
 
-export { hostOptions, openDevice };
+/**
+ * A GPU for C programs that ask for a software adapter, which Metal does not have.
+ * DOE_JS_ADAPTER_TYPE decides which adapter they get instead.
+ */
+function withOwnAdapter(gpu) {
+  return { requestAdapter: ({ powerPreference } = {}) => gpu.requestAdapter({ powerPreference }) };
+}
+
+export { hostOptions, openDevice, withOwnAdapter };

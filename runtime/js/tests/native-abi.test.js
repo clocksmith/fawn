@@ -14,6 +14,7 @@ import { createGPUObject } from '../gpu-adapter.js';
 import { serveNativeAbiSocket } from '../native-abi-bridge.js';
 import { createGPU, resolveHost } from '../provider.js';
 import { skipReason } from './frontend-fixture.js';
+import { withOwnAdapter } from './open-device.js';
 
 const require = createRequire(import.meta.url);
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -85,14 +86,11 @@ async function runConsumerAddon(addonPath, createGpu) {
   }
 }
 
-// The C programs ask for a software adapter, which Metal does not have. DOE_JS_ADAPTER_TYPE decides here instead.
-const ownAdapter = gpu => ({ requestAdapter: ({ powerPreference } = {}) => gpu.requestAdapter({ powerPreference }) });
-
 /** Compile one C program against the bridge and run it on `createGpu`. Returns the bridge's counts. */
 async function runConsumer(source, gpu = createGPU()) {
   const stage = mkdtempSync(join(tmpdir(), 'doe-native-abi-'));
   try {
-    const { stats } = await runConsumerAddon(compileConsumerAddon(stage, join(REPO_ROOT, source)), () => ownAdapter(gpu));
+    const { stats } = await runConsumerAddon(compileConsumerAddon(stage, join(REPO_ROOT, source)), () => withOwnAdapter(gpu));
     return stats;
   } finally {
     rmSync(stage, { recursive: true, force: true });
