@@ -200,7 +200,8 @@ WGPUStatus native_metal_limits(const doe_mtl_caps *caps, WGPULimits *out)
     if (!caps || !out || out->nextInChain || !caps->max_threads_per_workgroup) return WGPUStatus_Error;
     /* Frontend admission envelope, not queried hardware guarantees. Real per-
      * pipeline maxTotalThreadsPerThreadgroup remains checked by the backend.
-     * 256-byte offsets are an explicit conservative subset across Metal families. */
+     * 256-byte uniform offsets are an explicit conservative subset across Metal
+     * families: constant-address offsets have stricter rules than device ones. */
     uint64_t binding_size = (caps->max_buffer_length < UINT32_MAX ?
         caps->max_buffer_length : UINT32_MAX) & ~(uint64_t)3;
     uint32_t dimensions[3];
@@ -234,7 +235,10 @@ WGPUStatus native_metal_limits(const doe_mtl_caps *caps, WGPULimits *out)
         /* MSL constant buffers have no documented binding-size limit. */
         .maxUniformBufferBindingSize=binding_size,
         .maxStorageBufferBindingSize=binding_size,
-        .minUniformBufferOffsetAlignment=256,.minStorageBufferOffsetAlignment=256,
+        .minUniformBufferOffsetAlignment=256,
+        /* A device-address binding needs only the alignment of its data type,
+         * at most 16 bytes; WebGPU's lowest value is above that. */
+        .minStorageBufferOffsetAlignment=MIN_OFFSET_ALIGNMENT,
         .maxComputeWorkgroupStorageSize=caps->max_threadgroup_memory_length > UINT32_MAX ?
             UINT32_MAX : (uint32_t)caps->max_threadgroup_memory_length,
         .maxComputeInvocationsPerWorkgroup=caps->max_threads_per_workgroup,.maxComputeWorkgroupSizeX=dimensions[0],
@@ -284,7 +288,9 @@ WGPUStatus native_d3d12_limits(const doe_dx_caps *caps, WGPULimits *out)
         /* The largest SRV/UAV buffer view the backend creates also bounds it. */
         .maxStorageBufferBindingSize = min64(buffer, DOE_DX_MAX_STORAGE_VIEW_BYTES),
         .minUniformBufferOffsetAlignment = native->uniform_offset_alignment,
-        .minStorageBufferOffsetAlignment = 256,
+        /* Raw views need 16 bytes (D3D12_RAW_UAV_SRV_BYTE_ALIGNMENT) and structured
+         * views their 4-byte stride, so WebGPU's lowest value holds. */
+        .minStorageBufferOffsetAlignment = MIN_OFFSET_ALIGNMENT,
         .maxComputeWorkgroupStorageSize = native->max_compute_shared_bytes,
         .maxComputeInvocationsPerWorkgroup = native->max_compute_threads,
         .maxComputeWorkgroupSizeX = native->max_compute_size[0],

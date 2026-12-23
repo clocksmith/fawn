@@ -69,8 +69,8 @@ static void expect_architecture(uint32_t vendor_id, uint32_t device_id, const ch
 
 static void architecture_mapping(void)
 {
-    expect_architecture(0x1002, 0x1586, "rdna-3.5"); /* Strix Halo: RDNA 3.5, not RDNA 3 */
-    expect_architecture(0x1002, 0x150E, "rdna-3.5");
+    expect_architecture(0x1002, 0x1586, "rdna-3-5"); /* Strix Halo: RDNA 3.5, not RDNA 3 */
+    expect_architecture(0x1002, 0x150E, "rdna-3-5");
     expect_architecture(0x1002, 0x744C, "rdna-3");
     expect_architecture(0x1002, 0x15BF, "rdna-3");
     expect_architecture(0x1002, 0x73F0, "rdna-3"); /* Navi 33 among Navi 2x IDs */
