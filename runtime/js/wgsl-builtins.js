@@ -105,7 +105,7 @@ function uniformLoad([pointer, ...rest]) {
   if (rest.length || pointer?.kind !== 'pointer' || pointer.space !== 'workgroup') return null;
   const { store } = pointer;
   if (store.kind === 'atomic') return { params: [pointer], result: store.element };
-  return store.constructible || (store.fixed && !store.hasAtomic) ? { params: [pointer], result: store } : null;
+  return store.constructible ? { params: [pointer], result: store } : null;
 }
 function arrayLength([pointer, ...rest]) {
   if (rest.length || pointer?.kind !== 'pointer' || !pointer.store.runtime || pointer.store.kind !== 'array') return null;

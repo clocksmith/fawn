@@ -189,6 +189,7 @@ class ModuleChecker extends InterfaceChecker {
     const io = (attributes, type, pos, where) => {
       const found = this.attributes(attributes, IO_ATTRIBUTES, where);
       if (!isEntry && attributes.length) this.fail(attributes[0].pos, 'only entry points have IO attributes');
+      if (found.blend_src) this.fail(found.blend_src.pos, '@blend_src is only for structure members');
       return this.ioAttributes(found, type, pos);
     };
     declaration.params = syntax.params.map((param, index) => {

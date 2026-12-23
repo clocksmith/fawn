@@ -417,13 +417,11 @@ class ExpressionChecker extends TypeChecker {
     const converted = args.map((arg, i) => this.convert(arg, match.params[i], 'pass'));
     const node = { kind: 'builtin', name, builtin, type: match.result, pos, args: converted, roles: match.roles };
     if (builtin.texture || builtin.constantArgument !== undefined) this.checkConstantArguments(node);
-    if (builtin.constant) {
-      if (!allConstant) {
-        this.check(pos, fail => checkPartialBuiltin(name, converted,
-          i => (converted[i].stage === CONST ? converted[i].value : undefined), fail));
-      }
-      return this.finish(node, converted);
+    if (!allConstant || !builtin.constant) {
+      this.check(pos, fail => checkPartialBuiltin(name, converted,
+        i => (converted[i].stage === CONST ? converted[i].value : undefined), fail));
     }
+    if (builtin.constant) return this.finish(node, converted);
     node.stage = RUNTIME;
     this.useRuntimeBuiltin(node);
     return node;

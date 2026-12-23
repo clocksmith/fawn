@@ -97,6 +97,11 @@ explicit layout makes more entries visible than the shader uses. `bindings` in t
 
 Vertex input `@location(n)` is `[[attribute(n)]]`.
 
+Texture built-ins are not implemented yet. When they are, `textureStore` on a `read_write` storage texture must be
+followed directly by `texture.fence()`. WGSL lets an invocation read back its own store, and Metal does not promise
+that without the fence: on an Apple M3 a `textureLoad` after a `textureStore` returned `0,0,0,1`. A `write` texture
+needs no fence, because it cannot be read.
+
 `sampleMask` is WebGPU's `multisample.mask`, which a Metal pipeline descriptor cannot hold. The generated fragment
 function runs the whole shader, then ANDs the mask into its `sample_mask` output, or adds that output when the shader
 has none. A mask of 0 still runs the shader, so its storage writes happen. A pipeline without a fragment stage has no

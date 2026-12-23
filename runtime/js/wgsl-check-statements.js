@@ -59,17 +59,18 @@ class StatementChecker extends ExpressionChecker {
     }
   }
 
-  // Statements after one that never completes are checked but not kept.
+  // Statements after one that never completes do not run, but static rules still apply to them.
   sequence(list, pos) {
-    const body = [];
+    const body = [], unreachable = [];
     let behavior = NEXT;
     for (const syntax of list) {
       const statement = this.statement(syntax);
-      if (!(behavior & NEXT) || !statement) continue;
+      if (!statement) continue;
+      if (!(behavior & NEXT)) { unreachable.push(statement); continue; }
       behavior = (behavior & ~NEXT) | statement.behavior;
       body.push(statement);
     }
-    return { kind: 'block', pos, body, behavior };
+    return { kind: 'block', pos, body, unreachable, behavior };
   }
   block(syntax) {
     return this.filtered(syntax.attributes, () => {

@@ -60,6 +60,12 @@ function roundTo(type, x, fail) {
   return result;
 }
 
+// Packing rejects every value beyond the largest f16, even one that would round down to it.
+function narrowToF16(x, fail) {
+  if (Math.abs(x) > MAX_F16) fail('the value is outside the range of f16');
+  return toF16(x);
+}
+
 function checkAbstractInt(value, fail) {
   if (value < MIN_I64 || value > MAX_I64) fail('integer overflow in a constant expression');
   return value;
@@ -259,7 +265,7 @@ const PACKING = {
   pack4xI8: ([v]) => packLanes(v, 8), pack4xU8: ([v]) => packLanes(v, 8),
   pack4xI8Clamp: ([v]) => packLanes(v.map(x => integerClamp(x, -128, 127)), 8),
   pack4xU8Clamp: ([v]) => packLanes(v.map(x => integerClamp(x, 0, 255)), 8),
-  pack2x16float: ([v], fail) => packLanes(v.map(x => f16Bits(roundTo(F16, x, fail))), 16),
+  pack2x16float: ([v], fail) => packLanes(v.map(x => f16Bits(narrowToF16(x, fail))), 16),
   unpack4x8snorm: normalizedUnpack(8, true, 127), unpack4x8unorm: normalizedUnpack(8, false, 255),
   unpack2x16snorm: normalizedUnpack(16, true, 32767), unpack2x16unorm: normalizedUnpack(16, false, 65535),
   unpack4xI8: ([x]) => lanes(x, 8, true), unpack4xU8: ([x]) => lanes(x, 8, false),
@@ -346,7 +352,8 @@ const COMPONENT = {
   },
   atan2: (type, [y, x], fail) => roundTo(type, Math.atan2(y, x), fail),
   pow(type, [x, y], fail) {
-    if (x < 0) fail('pow requires a base that is not negative');
+    // The result may be computed as exp2(y * log2(x)), so a zero base needs a positive exponent.
+    if (x < 0 || (x === 0 && y <= 0)) fail('pow requires a positive base, or a zero base with a positive exponent');
     return roundTo(type, x ** y, fail);
   },
   step: (type, [edge, x]) => (edge <= x ? 1 : 0),
@@ -361,7 +368,7 @@ const COMPONENT = {
     const t = clampFloat(op('/', op('-', x, low), op('-', high, low)), 0, 1);
     return op('*', op('*', t, t), op('-', 3, op('*', 2, t)));
   },
-  quantizeToF16: (type, [x], fail) => roundTo(F16, x, fail),
+  quantizeToF16: (type, [x], fail) => narrowToF16(x, fail),
 };
 for (const [name, evaluate] of Object.entries(FLOAT_UNARY)) {
   COMPONENT[name] = (type, [x], fail) => roundTo(type, evaluate(x), fail);
@@ -456,5 +463,5 @@ function evaluateBuiltin(name, types, values, fail) {
 
 export {
   bitcastValue, checkAbstractInt, checkBitRange, convertScalar, convertValue, evaluateBinary, evaluateBuiltin,
-  evaluateUnary, f16Bits, f32Bits, hasConstantForm, isZeroValue, roundTo, zeroValue,
+  evaluateUnary, f16Bits, f32Bits, hasConstantForm, isZeroValue, narrowToF16, roundTo, zeroValue,
 };

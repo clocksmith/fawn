@@ -22,15 +22,22 @@ const closed = object => new Proxy(object, {
 
 class CompileDevice extends EventTarget {
   #scopes = [];
-  features = new Set(FEATURES);
   limits = LIMITS;
   label = '';
-  lost = new Promise(() => {});
+  #lose;
+  lost = new Promise(resolve => { this.#lose = resolve; });
   queue = closed({ onSubmittedWorkDone: async () => {}, label: '' });
   onuncapturederror = null;
-  destroy() {}
+  constructor(features) {
+    super();
+    this.features = new Set(['core-features-and-limits', ...features]);
+  }
+  destroy() { this.#lose({ reason: 'destroyed', message: '' }); }
   pushErrorScope(filter) { this.#scopes.push({ filter, error: null }); }
-  async popErrorScope() { return this.#scopes.pop().error; }
+  async popErrorScope() {
+    if (!this.#scopes.length) throw new DOMException('no error scope to pop', 'OperationError');
+    return this.#scopes.pop().error;
+  }
   #report(message) {
     const scope = this.#scopes.findLast(item => item.filter === 'validation');
     if (!scope) throw new Error(`uncaptured validation error: ${message}`);
@@ -58,7 +65,7 @@ export function create() {
     features: new Set(FEATURES), limits: LIMITS, isFallbackAdapter: false,
     info: { vendor: 'doe', architecture: 'none', device: 'compile-only', description: '', isFallbackAdapter: false,
       subgroupMinSize: 4, subgroupMaxSize: 128 },
-    requestDevice: async () => closed(new CompileDevice()),
+    requestDevice: async ({ requiredFeatures = [] } = {}) => new CompileDevice(requiredFeatures),
   });
   return closed({ requestAdapter: async () => adapter, getPreferredCanvasFormat: () => 'bgra8unorm',
     wgslLanguageFeatures: new Set(LANGUAGE_FEATURES) });

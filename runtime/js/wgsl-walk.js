@@ -28,7 +28,10 @@ function visitExpression(node, visit) {
 function visitStatement(node, visit) {
   if (!node) return;
   switch (node.kind) {
-    case 'block': for (const item of node.body) visitStatement(item, visit); return;
+    case 'block':
+      for (const item of node.body) visitStatement(item, visit);
+      for (const item of node.unreachable) visitStatement(item, visit);
+      return;
     case 'var': visitExpression(node.init, visit); break;
     case 'let': case 'phony': case 'return': visitExpression(node.value, visit); break;
     case 'assign': visitExpression(node.target, visit); visitExpression(node.value, visit); break;

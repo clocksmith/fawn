@@ -1,10 +1,13 @@
 // Evaluation of typed expressions whose operands are all known. The checker folds const-expressions
 // with it; pipeline creation folds override-expressions with it once the override values are known.
-import { bitcastValue, checkBitRange, convertValue, evaluateBinary, evaluateBuiltin, evaluateUnary, f16Bits, roundTo } from './wgsl-const.js';
+import {
+  bitcastValue, checkBitRange, convertValue, evaluateBinary, evaluateBuiltin, evaluateUnary, narrowToF16,
+} from './wgsl-const.js';
 import { ABSTRACT_INT, F16, F32, elementOf } from './wgsl-type-system.js';
 
 const CONST = 0, OVERRIDE = 1, RUNTIME = 2;
 const WORD_BITS = 32;
+const MAX_SUBGROUP_INDEX = 127;
 const EXPONENT_LIMIT = new Map([[F16, 16], [F32, 128]]);
 
 const scalars = value => (Array.isArray(value) ? value : [value]);
@@ -79,9 +82,14 @@ const PARTIAL = {
     const limit = EXPONENT_LIMIT.get(elementOf(args[0].type));
     if (some(known(1), exponent => exponent > limit)) fail('the ldexp exponent is too large');
   },
-  pack2x16float(known, args, fail) { scalars(known(0) ?? 0).forEach(x => f16Bits(roundTo(F16, x, fail))); },
-  quantizeToF16(known, args, fail) { scalars(known(0) ?? 0).forEach(x => roundTo(F16, x, fail)); },
+  pack2x16float(known, args, fail) { scalars(known(0) ?? 0).forEach(x => narrowToF16(x, fail)); },
+  quantizeToF16(known, args, fail) { scalars(known(0) ?? 0).forEach(x => narrowToF16(x, fail)); },
 };
+for (const name of ['subgroupShuffle', 'subgroupShuffleXor', 'subgroupShuffleUp', 'subgroupShuffleDown']) {
+  PARTIAL[name] = (known, args, fail) => {
+    if (known(1) < 0 || known(1) > MAX_SUBGROUP_INDEX) fail(`the second argument of '${name}' must be from 0 to ${MAX_SUBGROUP_INDEX}`);
+  };
+}
 
 function checkPartialBuiltin(name, args, known, fail) {
   if (Object.hasOwn(PARTIAL, name)) PARTIAL[name](known, args, fail);
