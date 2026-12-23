@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Run the integration tests on the C and the JavaScript WebGPU runtime and print both results side by side.
 //
-//   node test/run-runtime-scoreboard.js [--host node|bun] [--jobs N] [--filter text] [--timeout seconds] [--json file]
+//   node test/run-runtime-scoreboard.js [--host node|bun|deno] [--jobs N] [--filter text] [--timeout seconds] [--json file]
 //
 // Each runtime runs with the other one made unusable, so no result can come
 // from the wrong implementation. Needs DOE_WEBGPU_LIB (or another C library the
@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { INTEGRATION_DIRECTORY, discoverEntrypoints, runEntrypoint } from './lib/integration-entrypoints.js';
+import { INTEGRATION_DIRECTORY, INTEGRATION_HOSTS, discoverEntrypoints, runEntrypoint } from './lib/integration-entrypoints.js';
 import { RUNTIMES, environmentFor, requireRuntime, runtimeHeading } from './lib/runtime-isolation.js';
 import { cRuntimeOnlyReason, knownFailure } from './lib/runtime-scope.js';
 
@@ -44,7 +44,7 @@ function parseArguments(argv) {
   }
   const jobs = Number(options.jobs);
   const timeoutMs = Number(options.timeout) * 1000;
-  if (!['node', 'bun'].includes(options.host)) throw new Error('--host must be node or bun');
+  if (!INTEGRATION_HOSTS.includes(options.host)) throw new Error(`--host must be ${INTEGRATION_HOSTS.join(', ')}`);
   if (!Number.isInteger(jobs) || jobs < 1) throw new Error('--jobs must be a positive integer');
   if (!(timeoutMs > 0)) throw new Error('--timeout must be a positive number of seconds');
   return { ...options, jobs, timeoutMs };
@@ -129,8 +129,8 @@ async function main() {
   const hosts = Object.fromEntries(
     // A table of failures to start would say nothing, so both must start first.
     RUNTIMES.map(runtime => [runtime, requireRuntime(options.host, runtime, firstError)]));
-  // Bun runs the Node files too: they only use built-in modules.
-  const names = await discoverEntrypoints(options.host === 'bun' ? ['node', 'bun'] : ['node']);
+  // Bun and Deno run the Node files too: they only use built-in modules.
+  const names = await discoverEntrypoints([...new Set(['node', options.host])]);
   const tests = names.filter(name => name.includes(options.filter)).map(fileName => ({
     fileName, cOnly: cRuntimeOnlyReason(fileName, name => readFileSync(join(INTEGRATION_DIRECTORY, name), 'utf8')),
   }));

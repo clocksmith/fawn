@@ -25,7 +25,7 @@ const HOST_LIBRARIES = Object.freeze({
     bun: Object.freeze({ module: 'node-metal.js', contract: true, sharedWith: 'node' }),
     deno: Object.freeze({ module: 'node-metal.js', contract: true, sharedWith: 'node' }),
     node: Object.freeze({ module: 'node-metal.js', contract: true, variable: 'DOE_JS_METAL_NODE_ABI', addon: true, entry: /^node-metal-abi\.cpp$/,
-      sources: /^(?!metal-(?:compute-|texture-)?abi\.m$)(?:node-)?metal-.*abi\.(?:cpp|h|m)$/ }),
+      sources: /^(?!metal-(?:compute-|texture-)?abi\.m$)(?:node-transport-abi\.h|(?:node-)?metal-.*abi\.(?:cpp|h|m))$/ }),
   }),
   // One Vulkan addon serves every host.
   vulkan: Object.freeze({
