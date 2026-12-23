@@ -21,16 +21,19 @@ const DISABLED = Object.freeze({
   js: { DOE_WEBGPU_LIB: DISABLED_PATH, DOE_LIB: DISABLED_PATH },
 });
 const DEFAULT_TIMEOUT_SECONDS = 120;
-const SKIP_PATTERN = /\bskipped \(|^skip: /m;
+// A test that did not run its subject says so in its last line; an earlier
+// "skip" line belongs to one case of a test that did run.
+const SKIP_PATTERN = /^skip: |: skipped |^Results: 0 passed, 0 failed/i;
 const ERROR_PATTERN = /^(?:Uncaught )?(?:[A-Za-z]*(?:Error|Exception)\b.*|error: .*|FAIL\b.*|Fatal: .*)$/m;
 const MESSAGE_WIDTH = 150;
 const NAME_PREFIX = /^test-integration-|\.js$/g;
 const REPOSITORY_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const GROUPS = Object.freeze([
-  ['pass', 'pass', 'Pass on both'],
-  ['pass', 'other', 'C only'],
-  ['other', 'pass', 'JavaScript only'],
-  ['other', 'other', 'Neither'],
+  ['Pass on both', (c, js) => c === 'pass' && js === 'pass'],
+  ['C only', (c, js) => c === 'pass' && js !== 'pass'],
+  ['JavaScript only', (c, js) => c !== 'pass' && js === 'pass'],
+  ['Neither', (c, js) => c !== 'pass' && js !== 'pass' && !(c === 'skip' && js === 'skip')],
+  ['Not applicable on this machine', (c, js) => c === 'skip' && js === 'skip'],
 ]);
 
 function parseArguments(argv) {
@@ -80,8 +83,8 @@ function firstError({ stdout, stderr, timedOut, signal }) {
 
 function outcome(result) {
   if (result.timedOut || result.code !== 0) return { status: 'fail', message: firstError(result) };
-  const skip = result.stdout.split('\n').find(line => SKIP_PATTERN.test(line));
-  return skip ? { status: 'skip', message: skip.trim() } : { status: 'pass', message: '' };
+  const last = result.stdout.trimEnd().split('\n').at(-1);
+  return SKIP_PATTERN.test(last) ? { status: 'skip', message: last.trim() } : { status: 'pass', message: '' };
 }
 
 async function runAll(tests, { host, jobs, timeoutMs }) {
@@ -101,7 +104,6 @@ async function runAll(tests, { host, jobs, timeoutMs }) {
 
 const shortName = fileName => fileName.replace(NAME_PREFIX, '');
 const clip = text => (text.length > MESSAGE_WIDTH ? `${text.slice(0, MESSAGE_WIDTH - 1)}…` : text);
-const matches = (wanted, status) => (wanted === 'pass' ? status === 'pass' : status !== 'pass');
 
 function printGroup(title, tests, runtimes) {
   if (tests.length === 0) return;
@@ -121,8 +123,8 @@ function printScoreboard(tests, hosts) {
     console.log(`${runtime}: ${hosts[runtime].adapter} through ${hosts[runtime].doeLibraryPath.split(/[\\/]/).at(-1)}`);
   }
   const shared = tests.filter(test => !test.cOnly);
-  for (const [c, js, title] of GROUPS) {
-    printGroup(title, shared.filter(test => matches(c, test.c.status) && matches(js, test.js.status)), RUNTIMES);
+  for (const [title, belongs] of GROUPS) {
+    printGroup(title, shared.filter(test => belongs(test.c.status, test.js.status)), RUNTIMES);
   }
   for (const reason of new Set(tests.map(test => test.cOnly).filter(Boolean))) {
     printGroup(`About the C runtime itself (${reason})`, tests.filter(test => test.cOnly === reason), ['c']);
