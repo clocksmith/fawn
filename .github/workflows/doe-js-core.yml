@@ -4,7 +4,10 @@ on:
     branches: [main]
     paths:
       - 'runtime/js/**'
-      - 'packages/doe-gpu/src/js.*'
+      - 'packages/doe-gpu/src/js*.js'
+      - 'packages/doe-gpu/src/*runtime*.js'
+      - 'packages/doe-gpu/src/compute-program-javascript.js'
+      - 'packages/doe-gpu/test/javascript-clean-install.js'
       - '.github/workflows/doe-js-core.yml'
   workflow_dispatch:
 permissions:
@@ -30,7 +33,7 @@ jobs:
       - name: Run contracts and completed Vulkan workloads
         working-directory: runtime/js
         run: |
-          node --test ./*.test.js
+          node --test ./*.test.js ./tests/native-abi.test.js
           bun test ./*.test.js
           bun compute-parity.js vulkan-software
           bun texture-parity.js vulkan software
