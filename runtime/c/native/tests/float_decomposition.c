@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT
- * frexp and modf for every width, with negative inputs, and the scalar forms of
- * length and distance. Every result here is exact. */
+ * frexp and modf for every width, with negative inputs, the scalar forms of
+ * length and distance, and ldexp up to the largest exponent of each type. Every
+ * result here is exact. */
 #include "consumer.h"
 #include <math.h>
 #include <string.h>
@@ -11,7 +12,8 @@ static const float inputs[VALUES] = {-11.5f, 0.75f, 6.0f, -0.25f};
 static unsigned run(state *s, unsigned width, bool half)
 {
     const char *leaf = half ? "f16" : "f32";
-    char type[16], integers[16], code[1024];
+    const int largest = half ? 16 : 128; /* One above the exponent bias. */
+    char type[16], integers[16], code[1200];
     if (width == 1) {
         snprintf(type, sizeof(type), "%s", leaf);
         snprintf(integers, sizeof(integers), "f32");
@@ -29,13 +31,15 @@ static unsigned run(state *s, unsigned width, bool half)
         "let parts = frexp(x); put(0u, %s(parts.fract)); put(1u, %s(parts.exp));"
         "var split = modf(x); put(2u, %s(split.fract)); put(3u, %s(split.whole));"
         "let a = %s(source[0]); let b = %s(source[2]);"
-        "results[16] = f32(length(a)); results[17] = f32(distance(a, b)); }",
+        "results[16] = f32(length(a)); results[17] = f32(distance(a, b));"
+        "let zero = i32(source[1]); let c = %s(source[1]);"
+        "results[18] = f32(ldexp(c, zero + %d)); results[19] = f32(ldexp(b, zero - 3)); }",
         half ? "enable f16;" : "", RESULTS, integers, width,
         width == 1 ? "values" : width == 2 ? "values.x, values.y" : width == 3 ? "values.x, values.y, values.z" :
             "values.x, values.y, values.z, values.w",
         width, type, width == 1 ? "source[0]" : width == 2 ? "vec2f(source[0], source[1])" :
             width == 3 ? "vec3f(source[0], source[1], source[2])" : "vec4f(source[0], source[1], source[2], source[3])",
-        integers, integers, integers, integers, leaf, leaf);
+        integers, integers, integers, integers, leaf, leaf, leaf, largest);
     assert(length > 0 && (size_t)length < sizeof(code));
 
     WGPUBuffer source = buffer(s, sizeof(inputs), WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst);
@@ -60,6 +64,8 @@ static unsigned run(state *s, unsigned width, bool half)
     }
     expected[16] = fabsf(inputs[0]);
     expected[17] = fabsf(inputs[0] - inputs[2]);
+    expected[18] = ldexpf(inputs[1], largest);
+    expected[19] = ldexpf(inputs[2], -3);
     const float *found = map(s, staging, BYTES);
     unsigned wrong = 0;
     for (unsigned i = 0; i < RESULTS; ++i)

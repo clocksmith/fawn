@@ -7,6 +7,8 @@ import struct
 import subprocess
 import tempfile
 
+from dxc_check import compile_hlsl
+
 ROOT = Path(__file__).resolve().parents[4]
 CLI = os.environ.get("DOE_COMPILER_CLI", str(ROOT / "runtime/c/compiler/build/doe-compiler-c"))
 VALIDATOR = os.environ.get("SPIRV_VAL", "spirv-val")
@@ -21,6 +23,8 @@ def compile_source(directory, name, source, target, extra=()):
     assert result.returncode == 0, result.stderr
     if target == "spirv":
         subprocess.run([VALIDATOR, "--target-env", "vulkan1.1", str(output)], check=True)
+    elif target == "hlsl":
+        compile_hlsl(output)
     return output
 
 

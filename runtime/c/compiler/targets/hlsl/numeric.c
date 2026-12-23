@@ -333,6 +333,31 @@ static void integer_builtin(HlslEmitter *e, const IrInstruction *ir, NumericBuil
     if (kind == BUILTIN_COUNT_TRAILING_ZEROS) hlsl_text(e, ", 32u)");
     hlsl_text(e, ")");
 }
+/* DXC's ldexp multiplies by exp2(exponent), which overflows for the largest
+ * exponents WGSL allows although the product does not. Two halves of the
+ * exponent fit; f16 has room in a 32-bit product, rounded once. */
+static void ldexp_expression(HlslEmitter *e, const IrInstruction *ir) {
+    const uint32_t value = ir->operands.scalar.left, exponent = ir->operands.scalar.right;
+    if (type_leaf(e->module, ir->type) == IR_F16) {
+        const uint32_t width = type_vector_width(e->module, ir->type);
+        hlsl_type(e, ir->type);
+        hlsl_format(e, width > 1u ? "(ldexp(float%u(" : "(ldexp(float(", width);
+        hlsl_value(e, value);
+        hlsl_text(e, "), ");
+        hlsl_value(e, exponent);
+        hlsl_text(e, "))");
+        return;
+    }
+    hlsl_text(e, "ldexp(ldexp(");
+    hlsl_value(e, value);
+    hlsl_text(e, ", (");
+    hlsl_value(e, exponent);
+    hlsl_text(e, ") >> 1), (");
+    hlsl_value(e, exponent);
+    hlsl_text(e, ") - ((");
+    hlsl_value(e, exponent);
+    hlsl_text(e, ") >> 1))");
+}
 static void builtin_expression(HlslEmitter *e, const IrInstruction *ir) {
     const NumericBuiltin *builtin = builtin_kind((NumericBuiltinKind)ir->operands.scalar.literal);
     if (builtin == NULL) {
@@ -452,7 +477,7 @@ static void builtin_expression(HlslEmitter *e, const IrInstruction *ir) {
     }
     const char *intrinsic = NULL;
     switch (builtin->kind) {
-        case BUILTIN_LDEXP: intrinsic = "ldexp"; break;
+        case BUILTIN_LDEXP: ldexp_expression(e, ir); return;
         case BUILTIN_FLOOR: intrinsic = "floor"; break;
         case BUILTIN_ROUND: intrinsic = "round"; break;
         case BUILTIN_TRUNC: intrinsic = "trunc"; break;

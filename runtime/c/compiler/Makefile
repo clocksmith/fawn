@@ -284,7 +284,7 @@ build/test_stages_cpp: tests/test_stages_cpp.cpp $(HEADERS) build/libdoe_compile
 test-stages: compiler-core build/test_stage_api build/test_stages_cpp
 	build/test_stage_api
 	build/test_stages_cpp
-	cd tests && DOE_COMPILER_CLI="$(CURDIR)/build/doe-compiler-c" SPIRV_VAL="$(SPIRV_VAL)" python3 -m unittest test_stages
+	cd tests && DOE_COMPILER_CLI="$(CURDIR)/build/doe-compiler-c" SPIRV_VAL="$(SPIRV_VAL)" python3 -m unittest test_stages test_compute_inputs
 
 # ABI8 uses the existing stage front door, with an explicit matrix schema.
 build/test_matrix_api: build/libdoe_compiler_core.a tests/test_matrix_api.c $(HEADERS) | build/.ready

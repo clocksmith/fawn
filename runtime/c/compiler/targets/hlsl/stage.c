@@ -323,9 +323,12 @@ static void entry_wrapper(HlslEmitter *e) {
         hlsl_line(e, "GroupMemoryBarrierWithGroupSync();");
         hlsl_line(e, "uint doe_wave_id = 0u;");
         hlsl_line(e, "if (WaveIsFirstLane()) InterlockedAdd(doe_wave_count, 1u, doe_wave_id);");
-        hlsl_format(e, "    ctx.input%u = WaveReadLaneFirst(doe_wave_id);\n", INPUT_SUBGROUP_ID);
+        /* The context declares only the inputs the entry has. */
+        if ((mask & (1u << INPUT_SUBGROUP_ID)) != 0u)
+            hlsl_format(e, "    ctx.input%u = WaveReadLaneFirst(doe_wave_id);\n", INPUT_SUBGROUP_ID);
         hlsl_line(e, "GroupMemoryBarrierWithGroupSync();");
-        hlsl_format(e, "    ctx.input%u = doe_wave_count;\n", INPUT_NUM_SUBGROUPS);
+        if ((mask & (1u << INPUT_NUM_SUBGROUPS)) != 0u)
+            hlsl_format(e, "    ctx.input%u = doe_wave_count;\n", INPUT_NUM_SUBGROUPS);
     }
     if (entry->state.resolved.workgroup_storage_bytes != 0u) {
         uint32_t stride = 1u;
