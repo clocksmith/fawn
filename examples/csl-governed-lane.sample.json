@@ -4,7 +4,7 @@
   "outputTimestamp": "20260324T120000Z",
   "fixture": {
     "id": "gemma-3-270m-manifest-smoke",
-    "inputJsonPath": "runtime/zig/examples/execution-v1/gemma-3-270m-manifest-smoke.json"
+    "inputJsonPath": "bench/csl/examples/execution-v1/gemma-3-270m-manifest-smoke.json"
   },
   "laneStatus": "blocked",
   "compile": {
@@ -25,7 +25,7 @@
   },
   "artifacts": {
     "actualHostPlanPath": "bench/out/csl-governed/20260324T120000Z/host-plan.actual.json",
-    "expectedHostPlanPath": "runtime/zig/examples/doe-wgsl-host-plan.gemma-3-270m-manifest-smoke.json",
+    "expectedHostPlanPath": "bench/csl/examples/doe-wgsl-host-plan.gemma-3-270m-manifest-smoke.json",
     "simulatorPlanPath": "bench/out/csl-governed/20260324T120000Z/simulator-plan.json",
     "simulatorResultPath": "bench/out/csl-governed/20260324T120000Z/sim.trace.json.result.json",
     "driverResultPath": "bench/out/csl-governed/20260324T120000Z/sim.trace.json.driver-result.json"

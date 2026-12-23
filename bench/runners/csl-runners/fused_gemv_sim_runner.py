@@ -18,7 +18,7 @@ transcript's `kernelProbe.hash` for fused_gemv. The reference output
 is computed in source order (k = 0, 1, 2) so the in-order accumulation
 in this CSL kernel matches bit-for-bit; algorithm_exact passes.
 
-Usage (via runtime/zig/tools/cs_python_singularity.sh):
+Usage (via bench/csl/tools/cs_python_singularity.sh):
 
   cs_python_singularity.sh fused_gemv_sim_runner.py \\
     --compile-dir bench/out/csl-real-canary-compile/fused_gemv/fused_gemv \\

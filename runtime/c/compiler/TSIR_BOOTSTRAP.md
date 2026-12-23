@@ -94,8 +94,7 @@ core ABI forbids allocator dependencies. The current
 [host companion](host/README.md) exposes allocating TSIR and explicit-DXC paths
 without changing that core contract. External C/C++ consumers, installed-layout
 and owned-buffer checks are distinct from physical GPU qualification. The
-benchmark generator offers an explicit C-only nine-pair `--native-only` route;
-its CSL-inclusive path and independent Zig oracle are not silently replaced.
+benchmark generator writes the nine native pairs from the C tool.
 
 ## Dot v3 bounded parity batch
 

@@ -77,7 +77,7 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument(
         "--manifest",
-        default="runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json",
+        default="bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json",
     )
     p.add_argument(
         "--receipt-out",

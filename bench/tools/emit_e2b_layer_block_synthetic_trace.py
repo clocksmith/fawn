@@ -75,7 +75,7 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument(
         "--manifest",
-        default="runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json",
+        default="bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json",
         help="execution-v1 manifest. Parametric so the same emitter "
              "can produce an E2B or 31B synthetic trace.",
     )

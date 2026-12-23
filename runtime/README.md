@@ -21,7 +21,7 @@ Treat `runtime/` as several surfaces:
 
 - Authored runtime implementation: `runtime/c/` and bridge source under
   `runtime/bridge/`; retained Zig owners remain under `runtime/zig/`.
-- Runtime tests and examples: `runtime/zig/tests/` and `runtime/zig/examples/`.
+- Runtime tests and examples: `runtime/zig/tests/` and `bench/csl/examples/`.
   DRY repeated setup and assertions, but preserve behavioral coverage.
 - Vendor surface: pinned third-party headers under bridge vendor directories
   are dependency inputs, not authored Doe runtime logic.

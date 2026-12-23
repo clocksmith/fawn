@@ -18,7 +18,7 @@
  *
  * Usage:
  *   node bench/tools/doppler_webgpu_reference_export.js \
- *     --manifest runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json \
+ *     --manifest bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json \
  *     --graph   bench/out/e2b-full-graph/gemma-4-e2b-stream-execution-plan.json \
  *     --size 1024 --num-layers 1 \
  *     --initial-rows-seed 1000 --per-layer-base 2000 \
@@ -40,7 +40,7 @@ const REPO_ROOT = path.resolve(__dirname, '..', '..');
 function parseArgs() {
   const argv = process.argv.slice(2);
   const opts = {
-    manifest: 'runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json',
+    manifest: 'bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json',
     graph: 'bench/out/e2b-full-graph/gemma-4-e2b-stream-execution-plan.json',
     size: 1024,
     numLayers: 1,

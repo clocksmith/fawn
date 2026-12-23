@@ -156,9 +156,9 @@ bench/tools/run_gemma4_31b_af16_hardware_path.sh \
 `clocksmith/rdrr` is publicly fetchable. Pass `--hf-token <token>` only if the
 host wants authenticated Hugging Face access.
 
-The default path does not require `zig`; it uses the bundled HostPlan source
-and compiles it with `cslc`. To regenerate HostPlan/CSL from the execution-v1
-input instead, pass `--rebuild-hostplan`:
+The default path uses the bundled HostPlan source and compiles it with `cslc`.
+To regenerate HostPlan/CSL from the execution-v1 input instead, set
+`DOE_CSL_TOOLS_DIR` ([how](csl-quarantine.md)) and pass `--rebuild-hostplan`:
 
 ```bash
 bench/tools/run_gemma4_31b_af16_hardware_path.sh \
@@ -186,9 +186,9 @@ bench/tools/run_qwen3_6_27b_af16_hardware_path.sh \
 `clocksmith/rdrr` is publicly fetchable. Pass `--hf-token <token>` only if the
 host wants authenticated Hugging Face access.
 
-The default path does not require `zig`; it uses the bundled HostPlan source
-and compiles it with `cslc`. To regenerate HostPlan/CSL from the execution-v1
-input instead, pass `--rebuild-hostplan`:
+The default path uses the bundled HostPlan source and compiles it with `cslc`.
+To regenerate HostPlan/CSL from the execution-v1 input instead, set
+`DOE_CSL_TOOLS_DIR` ([how](csl-quarantine.md)) and pass `--rebuild-hostplan`:
 
 ```bash
 bench/tools/run_qwen3_6_27b_af16_hardware_path.sh \
@@ -228,15 +228,14 @@ Build the generated HostPlan/CSL bundle from source, then compile every target
 with the SDK driver:
 
 ```bash
-zig build csl-host-plan-tool
-
-runtime/zig/zig-out/bin/doe-csl-host-plan-tool \
-  --input runtime/zig/examples/execution-v1/gemma-4-31b-af16-smoke.json \
+# DOE_CSL_TOOLS_DIR: see docs/csl-quarantine.md
+"$DOE_CSL_TOOLS_DIR/doe-csl-host-plan-tool" \
+  --input bench/csl/examples/execution-v1/gemma-4-31b-af16-smoke.json \
   --bundle-root bench/out/hardware-run/gemma4-31b-af16-hostplan \
   --mode steps \
   --cslc-executable cslc
 
-python3 runtime/zig/tools/csl_sdk_driver.py \
+python3 bench/csl/tools/csl_sdk_driver.py \
   bench/out/hardware-run/gemma4-31b-af16-hostplan/simulator-plan.json \
   --cslc-executable cslc
 ```
@@ -250,7 +249,7 @@ are `<bos>The color of the sky is`; the Doppler reference continuation is token
 ```bash
 python3 bench/runners/csl-runners/gemma4_31b_af16_hostplan_streaming_runner.py \
   --source-doppler-manifest "$DOE_GEMMA4_31B_AF16_MANIFEST" \
-  --smoke-config runtime/zig/examples/execution-v1/gemma-4-31b-af16-smoke.json \
+  --smoke-config bench/csl/examples/execution-v1/gemma-4-31b-af16-smoke.json \
   --host-plan bench/out/hardware-run/gemma4-31b-af16-hostplan/host-plan.json \
   --simulator-plan bench/out/hardware-run/gemma4-31b-af16-hostplan/simulator-plan.json \
   --runtime-config bench/out/hardware-run/gemma4-31b-af16-hostplan/runtime-config.json \
@@ -389,15 +388,14 @@ Build the generated HostPlan/CSL bundle from source, then compile every target
 with the SDK driver:
 
 ```bash
-zig build csl-host-plan-tool
-
-runtime/zig/zig-out/bin/doe-csl-host-plan-tool \
-  --input runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json \
+# DOE_CSL_TOOLS_DIR: see docs/csl-quarantine.md
+"$DOE_CSL_TOOLS_DIR/doe-csl-host-plan-tool" \
+  --input bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json \
   --bundle-root bench/out/hardware-run/qwen3-6-27b-af16-hostplan \
   --mode steps \
   --cslc-executable cslc
 
-python3 runtime/zig/tools/csl_sdk_driver.py \
+python3 bench/csl/tools/csl_sdk_driver.py \
   bench/out/hardware-run/qwen3-6-27b-af16-hostplan/simulator-plan.json \
   --cslc-executable cslc
 ```
@@ -411,7 +409,7 @@ reference continuation starts with token `760` (`The`).
 ```bash
 python3 bench/runners/csl-runners/qwen3_6_27b_af16_hostplan_streaming_runner.py \
   --source-doppler-manifest "$DOE_QWEN3_6_27B_AF16_MANIFEST" \
-  --smoke-config runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json \
+  --smoke-config bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json \
   --host-plan bench/out/hardware-run/qwen3-6-27b-af16-hostplan/host-plan.json \
   --simulator-plan bench/out/hardware-run/qwen3-6-27b-af16-hostplan/simulator-plan.json \
   --runtime-config bench/out/hardware-run/qwen3-6-27b-af16-hostplan/runtime-config.json \

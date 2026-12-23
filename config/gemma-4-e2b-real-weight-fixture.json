@@ -9,7 +9,7 @@
 
   "bundle": {
     "manifest": {
-      "path": "runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json",
+      "path": "bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json",
       "sha256": "71181791b2dcab1e4c8d24ab36b16c7900231c3bf294773d5ebed4001fa69a0c"
     },
     "graph": {

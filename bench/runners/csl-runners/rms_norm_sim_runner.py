@@ -20,7 +20,7 @@ algorithm_exact contract: same reduction order + same dtype (f32) =>
 bit-identical output bytes to the numpy reference. Probe hash:
 8ad3e84903b3f0eca62a7ea22ed988839aef0bb554e27a945f34ab6ec682297f.
 
-Usage (via runtime/zig/tools/cs_python_singularity.sh):
+Usage (via bench/csl/tools/cs_python_singularity.sh):
 
   cs_python_singularity.sh rms_norm_sim_runner.py \\
     --compile-dir bench/out/csl-real-canary-compile/rms_norm/rms_norm \\

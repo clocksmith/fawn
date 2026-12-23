@@ -681,7 +681,7 @@ _CSL_REAL_CANARY_COMPILE_ROOT_TSIR = (
     REPO_ROOT / "bench" / "out" / "csl-real-canary-compile-tsir"
 )
 _CSL_RUNNERS_ROOT = REPO_ROOT / "bench" / "runners" / "csl-runners"
-_CS_PYTHON_SINGULARITY = REPO_ROOT / "runtime" / "zig" / "tools" / "cs_python_singularity.sh"
+_CS_PYTHON_SINGULARITY = REPO_ROOT / "bench" / "csl" / "tools" / "cs_python_singularity.sh"
 
 
 def _resolve_csl_runner(

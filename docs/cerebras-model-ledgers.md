@@ -108,7 +108,7 @@ and Cerebras WSE with the same source-identity chain discipline as Gemma.
 ### Current artifact fronts
 
 - Smoke-config and architecture declaration:
-  `runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json`
+  `bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json`
 - Compile-target inventory:
   `bench/tools/synthesize_qwen_3_6_27b_full_graph_compile_attempt_receipt.py`
 - Per-kernel cells: `bench/runners/csl-runners/qwen-3-6-27b-cells/`

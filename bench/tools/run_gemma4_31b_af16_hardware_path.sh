@@ -7,7 +7,7 @@ readonly RDRR_REPO="clocksmith/rdrr"
 readonly RDRR_REVISION="e6f36589da5f860d9da9b10efdc945434f1f1be2"
 readonly AF16_MODEL_PATH="models/gemma-4-31b-it-text-q4k-ehf16-af16"
 readonly AF32_WEIGHT_PATH="models/gemma-4-31b-it-text-q4k-ehf16-af32"
-readonly SMOKE_CONFIG="runtime/zig/examples/execution-v1/gemma-4-31b-af16-smoke.json"
+readonly SMOKE_CONFIG="bench/csl/examples/execution-v1/gemma-4-31b-af16-smoke.json"
 readonly RUNNER="bench/runners/csl-runners/gemma4_31b_af16_hostplan_streaming_runner.py"
 readonly DEFAULT_OUT_ROOT="bench/out/hardware-run"
 readonly DEFAULT_HOSTPLAN_DIR="bench/fixtures/cerebras-hostplans/gemma4-31b-af16"
@@ -54,7 +54,7 @@ HostPlan options:
                              and compile/.
                              Default: bundled Gemma af16 HostPlan source.
   --rebuild-hostplan         Regenerate HostPlan/CSL from execution-v1 input.
-                             Requires zig.
+                             Requires DOE_CSL_TOOLS_DIR.
   --skip-sdk-compile         Do not run csl_sdk_driver.py. Use only when
                              --hostplan-root already contains SDK compile
                              outputs under compile/.
@@ -271,13 +271,12 @@ validate_hostplan_dir() {
 }
 
 if [[ "$rebuild_hostplan" -eq 1 ]]; then
-  if ! command -v zig >/dev/null 2>&1; then
-    die "zig is required with --rebuild-hostplan; omit --rebuild-hostplan to use the bundled HostPlan source"
+  host_plan_tool="${DOE_CSL_TOOLS_DIR:-}/doe-csl-host-plan-tool"
+  if [[ ! -x "$host_plan_tool" ]]; then
+    die "--rebuild-hostplan needs doe-csl-host-plan-tool in DOE_CSL_TOOLS_DIR (docs/csl-quarantine.md); omit it to use the bundled HostPlan source"
   fi
 
-  zig build csl-host-plan-tool
-
-  runtime/zig/zig-out/bin/doe-csl-host-plan-tool \
+  "$host_plan_tool" \
     --input "$SMOKE_CONFIG" \
     --bundle-root "$(rel_path "$hostplan_dir")" \
     --mode steps \
@@ -288,7 +287,7 @@ validate_hostplan_dir "$hostplan_dir"
 
 if [[ "$skip_sdk_compile" -eq 0 ]]; then
   need_cmd "$cslc_executable"
-  "$python_bin" runtime/zig/tools/csl_sdk_driver.py \
+  "$python_bin" bench/csl/tools/csl_sdk_driver.py \
     "$(rel_path "$hostplan_dir")/simulator-plan.json" \
     --cslc-executable "$cslc_executable"
 fi

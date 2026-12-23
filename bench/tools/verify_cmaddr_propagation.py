@@ -37,7 +37,7 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument(
         "--driver",
-        default="runtime/zig/tools/csl_sdk_driver.py",
+        default="bench/csl/tools/csl_sdk_driver.py",
     )
     p.add_argument("--fake-cmaddr", default="10.255.255.1:9999")
     p.add_argument(

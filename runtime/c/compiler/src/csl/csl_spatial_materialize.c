@@ -95,7 +95,7 @@ CslErr csl_spatial_materialize_default_driver_path(const char *cwd,
     }
     err = csl_buf_puts(&candidate, cwd);
     if (!err) {
-        err = csl_buf_puts(&candidate, "/runtime/zig/tools/csl_sdk_driver.py");
+        err = csl_buf_puts(&candidate, "/bench/csl/tools/csl_sdk_driver.py");
     }
     if (err) {
         csl_buf_free(&candidate);

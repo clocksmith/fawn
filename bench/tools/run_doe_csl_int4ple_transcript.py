@@ -25,6 +25,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.csl_tools import HOST_PLAN_TOOL, require_csl_tool
 from bench.tools.doe_csl_host_io_layout import attach_host_io_layout
 from bench.tools.int4ple_manifest_compile_params import (
     apply_manifest_compile_params,
@@ -40,12 +41,11 @@ from bench.tools.int4ple_runtime_weight_mappings import (
 )
 
 FIXTURE_REGISTRY = Path("config/csl-runtime-fixtures.json")
-HOST_PLAN_TOOL = Path("runtime/zig/zig-out/bin/doe-csl-host-plan-tool")
 DEFAULT_HOSTPLAN_BUNDLE_ROOT = Path(
     "bench/out/doppler-reference/"
     "gemma-3-1b-doe-csl-hostplan"
 )
-CSL_SDK_DRIVER = Path("runtime/zig/tools/csl_sdk_driver.py")
+CSL_SDK_DRIVER = Path("bench/csl/tools/csl_sdk_driver.py")
 MIN_REAL_INT4PLE_RUNTIME_TIMEOUT_MS = 3_600_000
 INT4PLE_COMPILE_TIMEOUT_SECONDS = 60
 INT4PLE_RUNTIME_RUNNER = Path(
@@ -133,8 +133,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--hostplan-tool",
-        default=str(HOST_PLAN_TOOL),
-        help="Doe execution-v1 HostPlan lowering tool.",
+        help="Execution-v1 HostPlan lowering tool; default: DOE_CSL_TOOLS_DIR.",
     )
     parser.add_argument(
         "--hostplan-bundle-root",
@@ -2621,7 +2620,7 @@ def main() -> int:
             export,
             reference_export_path,
             resolve(args.hostplan_bundle_root),
-            resolve(args.hostplan_tool),
+            require_csl_tool(HOST_PLAN_TOOL, args.hostplan_tool),
             num_layers_override=num_layers_override,
         )
         simulator_evidence = load_simulator_evidence(

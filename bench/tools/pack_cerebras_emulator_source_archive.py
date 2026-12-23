@@ -96,11 +96,11 @@ INCLUDE_FILES: tuple[SourceEntry, ...] = (
         "qwen-cell-tool",
     ),
     SourceEntry(
-        "runtime/zig/examples/execution-v1/gemma-4-31b-af16-smoke.json",
+        "bench/csl/examples/execution-v1/gemma-4-31b-af16-smoke.json",
         "manifest-contract",
     ),
     SourceEntry(
-        "runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json",
+        "bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json",
         "manifest-contract",
     ),
     *(
@@ -228,7 +228,7 @@ correctness/governance bundle made of receipts and claim-scope documents.
 - Qwen 3.6 27B bounded per-kernel cells:
   `bench/runners/csl-runners/qwen-3-6-27b-cells/`
 - Manifest contracts:
-  `runtime/zig/examples/execution-v1/*smoke.json`
+  `bench/csl/examples/execution-v1/*smoke.json`
 
 `MANIFEST.txt` records sha256, role, and path for every payload.
 `BUNDLE_META.json` records the git commit and dirty-tree flag.

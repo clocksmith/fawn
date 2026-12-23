@@ -54,7 +54,7 @@ DEFAULT_SOURCE_MANIFEST = (
     / "doppler/models/local/gemma-4-31b-it-text-q4k-ehf16-af16/manifest.json"
 )
 DEFAULT_SMOKE_CONFIG = (
-    REPO_ROOT / "runtime/zig/examples/execution-v1/gemma-4-31b-af16-smoke.json"
+    REPO_ROOT / "bench/csl/examples/execution-v1/gemma-4-31b-af16-smoke.json"
 )
 DEFAULT_HOST_PLAN = (
     REPO_ROOT
@@ -93,7 +93,7 @@ DEFAULT_SOURCE_GRAPH_INVENTORY = (
 MANIFEST_KERNEL_PROBE_RUNNER = (
     REPO_ROOT / "bench/runners/csl-runners/manifest_kernel_probe_runner.py"
 )
-CS_PYTHON = REPO_ROOT / "runtime/zig/tools/cs_python_singularity.sh"
+CS_PYTHON = REPO_ROOT / "bench/csl/tools/cs_python_singularity.sh"
 CHAIN_STEP_ADAPTER = (
     REPO_ROOT / "bench/runners/csl-runners/chain_step_adapter.py"
 )

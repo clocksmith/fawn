@@ -89,9 +89,9 @@ Backends do not validate themselves by agreeing with another unqualified path.
 
 Scalar fold helpers admit only sum, product, min and max. Passing the compound
 `softmax_stable` operator to an otherwise matched simple-reduction path is an
-invalid reduction contract: Zig returns `InvalidReductionOp`, and C returns
-`TSIR_ERR_INVALID`. Neither traps nor substitutes a scalar identity. This is
-distinct from `NotImplemented`/`TSIR_ERR_UNSUPPORTED` for an unsupported oracle
+invalid reduction contract that returns `TSIR_ERR_INVALID`. It neither traps
+nor substitutes a scalar identity. This is
+distinct from `TSIR_ERR_UNSUPPORTED` for an unsupported oracle
 shape and does not claim a general softmax implementation.
 
 ## Emission
@@ -147,6 +147,6 @@ inference or a performance advantage.
 
 - [Shader compiler architecture](shader-compiler-architecture.md)
 - [CSL architecture](csl-architecture.md) and [Doppler ingest](doppler-ingest.md)
-- [Schemas](../config/) and [TSIR source](../runtime/zig/src/compiler/tsir/)
+- [Schemas](../config/) and [TSIR source](../runtime/c/compiler/src/tsir/)
 - [Parity CLI](../bench/tools/doe_parity.py) and `reports/parity/`
 - [Current TSIR status](status/tsir.md) and [Cerebras acceptance](cerebras-model-ledgers.md)

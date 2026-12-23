@@ -582,8 +582,8 @@ def main() -> int:
         "hostPlanHash": host_plan_hash,
         "sourceDriverResult": source_driver_result,
         "layoutMaterialization": {
-            "tool": "runtime/zig/zig-out/bin/doe-csl-host-plan-tool",
-            "invocation": "--input runtime/zig/examples/execution-v1/gemma-4-31b-smoke.json --bundle-root bench/out/r3-1-31b-manifest-fullgraph-compile-steps --mode steps",
+            "tool": "doe-csl-host-plan-tool",
+            "invocation": "--input bench/csl/examples/execution-v1/gemma-4-31b-smoke.json --bundle-root bench/out/r3-1-31b-manifest-fullgraph-compile-steps --mode steps",
             "status": "succeeded",
         },
         "compileTargetCount": len(target_records),
@@ -643,8 +643,8 @@ def main() -> int:
                 )
             ),
             "hostPlanToolFailure": {
-                "tool": "runtime/zig/zig-out/bin/doe-csl-host-plan-tool",
-                "invocation": "--input runtime/zig/examples/execution-v1/gemma-4-31b-smoke.json --bundle-root bench/out/r3-1-31b-manifest-fullgraph-compile-steps --mode steps",
+                "tool": "doe-csl-host-plan-tool",
+                "invocation": "--input bench/csl/examples/execution-v1/gemma-4-31b-smoke.json --bundle-root bench/out/r3-1-31b-manifest-fullgraph-compile-steps --mode steps",
                 "exitClass": "none",
                 "site": None,
                 "implication": "The previous malformed-manifest preflight is closed for the steps-mode path; layout.csl and pe_program.csl files now materialize before cslc runs.",

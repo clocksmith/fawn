@@ -14,7 +14,7 @@ matching the Doppler reference probe hash
 374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb at
 bench/fixtures/tsir-real-doppler-transcripts/embed.doppler-transcript.json.
 
-Usage (via runtime/zig/tools/cs_python_singularity.sh):
+Usage (via bench/csl/tools/cs_python_singularity.sh):
 
   cs_python_singularity.sh embed_sim_runner.py \\
     --compile-dir bench/out/csl-real-canary-compile/embed/embed \\

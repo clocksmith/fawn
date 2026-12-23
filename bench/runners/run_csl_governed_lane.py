@@ -27,9 +27,14 @@ import jsonschema
 from bench.lib import output_paths
 from bench.lib.bench_utils import load_json_object as load_json
 from bench.lib.bench_utils import write_json_object as write_json
+from bench.lib.csl_tools import (
+    BUNDLE_EMITTER,
+    HOST_PLAN_TOOL,
+    SIM_RUNNER,
+    require_csl_tool,
+)
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-RUNTIME_ZIG_ROOT = REPO_ROOT / "runtime" / "zig"
 LANE_SCHEMA = REPO_ROOT / "config" / "csl-governed-lane-report.schema.json"
 HOST_PLAN_SCHEMA = REPO_ROOT / "config" / "doe-wgsl-host-plan.schema.json"
 SIM_PLAN_SCHEMA = REPO_ROOT / "config" / "doe-wgsl-simulator-plan.schema.json"
@@ -45,23 +50,23 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--input-json",
-        default="runtime/zig/examples/execution-v1/gemma-3-270m-manifest-smoke.json",
+        default="bench/csl/examples/execution-v1/gemma-3-270m-manifest-smoke.json",
     )
     parser.add_argument(
         "--expected-host-plan",
-        default="runtime/zig/examples/doe-wgsl-host-plan.gemma-3-270m-manifest-smoke.json",
+        default="bench/csl/examples/doe-wgsl-host-plan.gemma-3-270m-manifest-smoke.json",
     )
     parser.add_argument(
         "--host-plan-tool",
-        default="runtime/zig/zig-out/bin/doe-csl-host-plan-tool",
+        help="Path of doe-csl-host-plan-tool; default: DOE_CSL_TOOLS_DIR.",
     )
     parser.add_argument(
         "--sim-runner",
-        default="runtime/zig/zig-out/bin/doe-csl-sim-runner",
+        help="Path of doe-csl-sim-runner; default: DOE_CSL_TOOLS_DIR.",
     )
     parser.add_argument(
         "--simulator-plan-template",
-        default="runtime/zig/examples/simulator/gemma-3-270m-manifest-smoke/simulator-plan.template.json",
+        default="bench/csl/examples/simulator/gemma-3-270m-manifest-smoke/simulator-plan.template.json",
     )
     parser.add_argument(
         "--driver-executable",
@@ -204,9 +209,6 @@ def resolve_sdk_tool(sdk_root: str, tool_name: str) -> str:
     )
 
 
-BUNDLE_EMITTER = REPO_ROOT / "runtime" / "zig" / "zig-out" / "bin" / "doe-csl-bundle-emitter"
-
-
 def regenerate_compile_target_from_wgsl(
     *,
     wgsl_path: Path,
@@ -224,10 +226,8 @@ def regenerate_compile_target_from_wgsl(
     if target_dir.exists():
         shutil.rmtree(target_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
-    if not BUNDLE_EMITTER.exists():
-        raise FileNotFoundError(f"missing bundle emitter: {BUNDLE_EMITTER}")
     subprocess.run(
-        [str(BUNDLE_EMITTER), "--wgsl", str(wgsl_path), "--out-dir", str(target_dir)],
+        [str(require_csl_tool(BUNDLE_EMITTER)), "--wgsl", str(wgsl_path), "--out-dir", str(target_dir)],
         check=True,
     )
 
@@ -315,8 +315,8 @@ def main() -> int:
 
     fixture_input = resolve_repo_path(args.input_json)
     expected_host_plan = resolve_repo_path(args.expected_host_plan)
-    host_plan_tool = resolve_repo_path(args.host_plan_tool)
-    sim_runner = resolve_repo_path(args.sim_runner)
+    host_plan_tool = require_csl_tool(HOST_PLAN_TOOL, args.host_plan_tool)
+    sim_runner = require_csl_tool(SIM_RUNNER, args.sim_runner)
     simulator_plan_template = resolve_repo_path(args.simulator_plan_template)
     actual_host_plan = (run_dir / "host-plan.actual.json").resolve()
 
@@ -331,7 +331,7 @@ def main() -> int:
             "--mode",
             "manifest",
         ],
-        cwd=RUNTIME_ZIG_ROOT,
+        cwd=REPO_ROOT,
     )
 
     parity_status = "not-run"

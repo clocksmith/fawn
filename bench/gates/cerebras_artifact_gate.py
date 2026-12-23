@@ -66,7 +66,7 @@ def tracked_files(root: Path) -> list[str]:
 
 def is_runtime_compiled_output(path: PurePosixPath) -> bool:
     parts = path.parts
-    prefix = ("runtime", "zig", "examples", "simulator")
+    prefix = ("bench", "csl", "examples", "simulator")
     if len(parts) < len(prefix) + 3 or parts[: len(prefix)] != prefix:
         return False
     return "compile" in parts and "compiled" in parts

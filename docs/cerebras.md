@@ -1,7 +1,7 @@
 # Doe ↔ Cerebras
 
-**Optional quarantine:** CSL code is preserved outside default builds and native
-Zig-to-C parity. See [the opt-in boundary](csl-quarantine.md).
+**Optional quarantine:** CSL code is preserved outside default builds. See
+[what runs today and what needs a retired tool](csl-quarantine.md).
 
 
 Index for the Doppler → Doe → Cerebras lane: current status, source locations,
@@ -30,8 +30,8 @@ Per-model evidence checklists with acceptance bars and active blocker queues:
 
 | Surface | Path |
 |---|---|
-| TSIR (semantic + planner + emitters) | `runtime/zig/src/compiler/tsir/` |
-| CSL emit (classifier/template path) | `runtime/zig/src/compiler/wgsl/emit/csl/` |
+| TSIR (semantic + planner + emitters) | `runtime/c/compiler/src/tsir/` |
+| CSL emit (classifier/template path) | `runtime/c/compiler/src/csl/` |
 | Hardware runners (Gemma/Qwen HostPlan + bounded cells) | `bench/runners/csl-runners/` |
 | Bundle / verify / status tools | `bench/tools/cerebras_*`, `bench/tools/*evidence*`, `bench/tools/synthesize_*` |
 | TSIR lowering contract | [`docs/tsir-contract.md`](tsir-contract.md) |

@@ -19,7 +19,7 @@ Two CLI shapes are supported, dispatched by which flags are present:
      --trace-out <trace_path>
      --cmaddr <optional CS endpoint>
    Pre-existing behavior — runs against
-   `runtime/zig/examples/simulator/gather-runtime/...` with width=4,
+   `bench/csl/examples/simulator/gather-runtime/...` with width=4,
    rows_per_pe=8, hidden_size=64, num_tokens=4 and emits an
    explicit_simulator_trace JSON.
 

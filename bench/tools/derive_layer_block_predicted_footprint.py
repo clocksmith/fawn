@@ -48,13 +48,13 @@ GOVERNED_LANE_ROOT = REPO_ROOT / "bench/out/dual-compile-evidence/governed-lane-
 # shared layer-block-runner helper.
 TARGETS: dict[str, dict[str, str]] = {
     "e2b": {
-        "manifestPath": "runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json",
+        "manifestPath": "bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json",
         "smokeTracePath": "bench/out/streaming-executor/e2b-layer-block-smoke-trace.json",
         "outPath": "bench/out/layer-block-predicted-footprint/e2b-predicted-footprint.json",
         "modelReceiptPath": "bench/out/e2b-full-graph/gemma-4-e2b-runtime-receipt.json",
     },
     "31b": {
-        "manifestPath": "runtime/zig/examples/execution-v1/gemma-4-31b-smoke.json",
+        "manifestPath": "bench/csl/examples/execution-v1/gemma-4-31b-smoke.json",
         "smokeTracePath": "",  # no 31B smoke runner yet
         "outPath": "bench/out/layer-block-predicted-footprint/31b-predicted-footprint.json",
         "modelReceiptPath": "bench/out/31b-full-graph/gemma-4-31b-runtime-receipt.json",

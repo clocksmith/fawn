@@ -629,7 +629,7 @@ cs_python bench/runners/csl-runners/e2b_layer_block_smoke.py \
 WSC appliance:
 
 ```bash
-python3 runtime/zig/tools/csl_appliance_driver.py \
+python3 bench/csl/tools/csl_appliance_driver.py \
   --code-dir bench/out/streaming-executor/e2b-layer-block-source \
   --layout layout.csl \
   --compiler-args "<operator-supplied cslc args>" \
@@ -748,9 +748,9 @@ bench/tools/run_gemma4_31b_af16_hardware_path.sh \
 ```
 
 `clocksmith/rdrr` is publicly fetchable. Pass `--hf-token <token>` only if the
-host wants authenticated Hugging Face access. The default path does not require
-`zig`; use `--rebuild-hostplan` only when regenerating HostPlan/CSL from the
-execution-v1 input:
+host wants authenticated Hugging Face access. Use
+`--rebuild-hostplan` only when regenerating HostPlan/CSL from the execution-v1
+input; it needs `DOE_CSL_TOOLS_DIR` ([how](csl-quarantine.md)):
 
 ```bash
 bench/tools/run_gemma4_31b_af16_hardware_path.sh \
@@ -841,15 +841,14 @@ PY
 Build the generated HostPlan/CSL bundle and compile the targets:
 
 ```bash
-zig build csl-host-plan-tool
-
-runtime/zig/zig-out/bin/doe-csl-host-plan-tool \
-  --input runtime/zig/examples/execution-v1/gemma-4-31b-af16-smoke.json \
+# DOE_CSL_TOOLS_DIR: see docs/csl-quarantine.md
+"$DOE_CSL_TOOLS_DIR/doe-csl-host-plan-tool" \
+  --input bench/csl/examples/execution-v1/gemma-4-31b-af16-smoke.json \
   --bundle-root bench/out/hardware-run/gemma4-31b-af16-hostplan \
   --mode steps \
   --cslc-executable cslc
 
-python3 runtime/zig/tools/csl_sdk_driver.py \
+python3 bench/csl/tools/csl_sdk_driver.py \
   bench/out/hardware-run/gemma4-31b-af16-hostplan/simulator-plan.json \
   --cslc-executable cslc
 ```
@@ -863,7 +862,7 @@ token `3730` (` blue`).
 ```bash
 python3 bench/runners/csl-runners/gemma4_31b_af16_hostplan_streaming_runner.py \
   --source-doppler-manifest "$DOE_GEMMA4_31B_AF16_MANIFEST" \
-  --smoke-config runtime/zig/examples/execution-v1/gemma-4-31b-af16-smoke.json \
+  --smoke-config bench/csl/examples/execution-v1/gemma-4-31b-af16-smoke.json \
   --host-plan bench/out/hardware-run/gemma4-31b-af16-hostplan/host-plan.json \
   --simulator-plan bench/out/hardware-run/gemma4-31b-af16-hostplan/simulator-plan.json \
   --runtime-config bench/out/hardware-run/gemma4-31b-af16-hostplan/runtime-config.json \

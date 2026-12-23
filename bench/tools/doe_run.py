@@ -53,7 +53,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 DEFAULT_BUNDLE = {
-    "manifest": "runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json",
+    "manifest": "bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json",
     "graph": "bench/out/e2b-full-graph/gemma-4-e2b-stream-execution-plan.json",
 }
 
@@ -74,12 +74,12 @@ TARGETS: dict[str, Target] = {
     ),
     "doe-metal": Target(
         name="doe-metal",
-        description="Doe's own Metal WebGPU backend (identity probe via doe-plan-executor)",
+        description="Doe's own Metal WebGPU backend (identity probe via doe-c-runtime)",
         is_real=True,
     ),
     "doe-vulkan": Target(
         name="doe-vulkan",
-        description="Doe's own Vulkan WebGPU backend (identity probe via doe-plan-executor)",
+        description="Doe's own Vulkan WebGPU backend (identity probe via doe-c-runtime)",
         is_real=True,
     ),
     "csl-sdklayout": Target(
@@ -302,16 +302,15 @@ def run_doe_native_probe(
     out_dir: Path,
 ) -> dict:
     # Backend-identity probe against Doe's own WebGPU runtime. Dispatches
-    # a representative Doe plan in dry-run through doe-plan-executor with
-    # a backend-lane override, to emit compile-success + backendId +
-    # adapter details. This is explicitly NOT Gemma-4 execution on Doe's
+    # a representative Doe plan in dry-run through doe-c-runtime, to emit
+    # compile-success + backendId + adapter details. This is explicitly NOT Gemma-4 execution on Doe's
     # native backend — that is roadmap item #4 follow-up (WGSL + Doe
     # runtime integration for the layer-block shader).
-    doe_bin = REPO_ROOT / "runtime/zig/zig-out/bin/doe-plan-executor"
+    doe_bin = REPO_ROOT / "runtime/c/runtime-cli/bin/doe-c-runtime"
     if not doe_bin.is_file():
         return {
             "status": "blocked",
-            "error": "doe-plan-executor binary missing; run `zig build` in runtime/zig",
+            "error": "doe-c-runtime binary missing; run `make -C runtime/c/runtime-cli bench-bin`",
             "blocker": "doe_runtime_not_built",
         }
     plan_path = REPO_ROOT / DOE_NATIVE_PROBE_PLAN
@@ -322,10 +321,10 @@ def run_doe_native_probe(
             "blocker": "probe_plan_absent",
         }
     lane_profile = {
-        "doe-metal":  ("metal_doe_release",  "apple", "metal",  "dry_run_metal_probe"),
-        "doe-vulkan": ("vulkan_doe_release", "amd",   "vulkan", "dry_run_vulkan_probe"),
+        "doe-metal":  ("apple", "metal",  "dry_run_metal_probe"),
+        "doe-vulkan": ("amd",   "vulkan", "dry_run_vulkan_probe"),
     }[target]
-    backend_lane, vendor, api, family_label = lane_profile
+    vendor, api, family_label = lane_profile
     trace_meta = out_dir / (
         "trace-meta.json" if num_layers == 1
         else f"trace-meta-L{num_layers}.json"
@@ -343,7 +342,6 @@ def run_doe_native_probe(
             "--trace-jsonl", str(trace_jsonl.relative_to(REPO_ROOT))
             if trace_jsonl.is_relative_to(REPO_ROOT) else str(trace_jsonl),
             "--workload", DOE_NATIVE_PROBE_WORKLOAD,
-            "--backend-lane", backend_lane,
             "--vendor", vendor,
             "--api", api,
             "--family", family_label,
@@ -383,7 +381,7 @@ def run_doe_native_probe(
                 "in dry-run. It proves backend identity and compile-side "
                 "plumbing. It does NOT prove Gemma-4 output parity on "
                 "Doe's native backend — that requires wiring the "
-                "transformer layer-block WGSL through doe-plan-executor "
+                "transformer layer-block WGSL through doe-c-runtime "
                 "with full execution (roadmap item #4 follow-up)."
             ),
         },

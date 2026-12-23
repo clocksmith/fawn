@@ -79,7 +79,7 @@ Each claim below is backed by a specific on-disk artifact or gate.
 
 Evidence:
 
-- execution-v1 manifests at `runtime/zig/examples/execution-v1/*.json`
+- execution-v1 manifests at `bench/csl/examples/execution-v1/*.json`
 - E2B + 31B host-plan, memory-plan, runtime-config, stream-graph at
   `bench/out/e2b-full-graph/`, `bench/out/31b-full-graph/`
 - 17-kernel CSL compile coverage recorded in each model-runtime receipt
@@ -388,7 +388,7 @@ and memory budgets are unverified.
 ### "Doe runs Gemma 4 on real Cerebras hardware"
 
 Gate: hardware receipt (item #8). Runner supports `--cmaddr` and
-`runtime/zig/tools/csl_appliance_driver.py` exists, but no
+`bench/csl/tools/csl_appliance_driver.py` exists, but no
 `hardware_success` receipt has been produced.
 
 ### Any hardware performance or efficiency claim

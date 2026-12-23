@@ -42,7 +42,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--cslc", default=DEFAULT_CSLC)
     p.add_argument(
         "--layout",
-        default="runtime/zig/examples/simulator/elementwise-double-runtime/compile/elementwise-double/layout.csl",
+        default="bench/csl/examples/simulator/elementwise-double-runtime/compile/elementwise-double/layout.csl",
     )
     p.add_argument("--widths", default=",".join(str(w) for w in DEFAULT_WIDTHS))
     p.add_argument(
@@ -75,7 +75,7 @@ def compute_fabric(width: int, height: int = 1) -> tuple[int, int, int, int]:
 
     The memcpy driver needs a fabric with a 4-column west margin + 4-column
     east slack for memcpy colors, and 1-row north slack. This mirrors the
-    driver's default derivation in runtime/zig/tools/csl_sdk_driver.py.
+    driver's default derivation in bench/csl/tools/csl_sdk_driver.py.
     """
     fabric_w = width + 4 + 3
     fabric_h = height + 1 + 1

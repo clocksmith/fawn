@@ -21,7 +21,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "runtime" / "zig" / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "bench" / "csl" / "tools"))
 
 from csl_sdk_driver import (  # type: ignore[import-not-found]
     load_host_plan_kernels,

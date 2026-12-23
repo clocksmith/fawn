@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "runtime" / "zig" / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "bench" / "csl" / "tools"))
 
 from csl_sdk_driver import parse_wgsl_storage_bindings  # type: ignore[import-not-found]
 

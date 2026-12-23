@@ -20,7 +20,7 @@ DEFAULT_SOURCE_MANIFEST = (
     / "doppler/models/local/qwen-3-6-27b-q4k-eaf16/manifest.json"
 )
 DEFAULT_SMOKE_CONFIG = (
-    REPO_ROOT / "runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json"
+    REPO_ROOT / "bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json"
 )
 DEFAULT_HOSTPLAN_ROOT = (
     REPO_ROOT / "bench/fixtures/cerebras-hostplans/qwen3-6-27b-af16"

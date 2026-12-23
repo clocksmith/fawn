@@ -22,17 +22,21 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from bench.lib.csl_tools import HOST_PLAN_TOOL, require_csl_tool  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument(
         "--execution-manifest",
-        default="runtime/zig/examples/execution-v1/gemma-4-31b-smoke.json",
+        default="bench/csl/examples/execution-v1/gemma-4-31b-smoke.json",
     )
     p.add_argument(
         "--host-plan-tool",
-        default="runtime/zig/zig-out/bin/doe-csl-host-plan-tool",
+        help="Path of doe-csl-host-plan-tool; default: DOE_CSL_TOOLS_DIR.",
     )
     p.add_argument(
         "--bundle-root",
@@ -66,7 +70,7 @@ def main() -> int:
     bundle_root.mkdir(parents=True, exist_ok=True)
 
     run([
-        str(REPO_ROOT / args.host_plan_tool),
+        str(require_csl_tool(HOST_PLAN_TOOL, args.host_plan_tool)),
         "--input", str(REPO_ROOT / args.execution_manifest),
         "--bundle-root", str(bundle_root),
         "--mode", "steps",

@@ -213,7 +213,7 @@ def main() -> int:
     if not args.skip_sdk_compile:
         sdk_compile = run_command([
             args.python,
-            "runtime/zig/tools/csl_sdk_driver.py",
+            "bench/csl/tools/csl_sdk_driver.py",
             rel(HOSTPLAN_ROOT / "simulator-plan.json"),
             "--cslc-executable",
             args.cslc_executable,

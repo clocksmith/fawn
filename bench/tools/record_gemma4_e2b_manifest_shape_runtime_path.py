@@ -18,7 +18,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 DEFAULT_EXECUTION_MANIFEST = (
-    "runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json"
+    "bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json"
 )
 DEFAULT_PROBE = (
     "bench/out/manifest-shape/gemma-4-e2b-manifest-shape-probe.json"

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "artifactKind": "csl_simulator_trace",
+  "target": "wse3",
+  "contract": "explicit_simulator_trace",
+  "kernel": "gather",
+  "executionTarget": "simfabric",
+  "width": 4,
+  "chunkSize": 64,
+  "totalElements": 256,
+  "runtimePassed": true,
+  "runtimeMaxAbsErr": 0.0,
+  "sampleInput": [
+    3.0,
+    0.0,
+    27.0,
+    25.0
+  ],
+  "sampleExpected": [
+    2.011885166168213,
+    1.3047758340835571,
+    -1.9165111780166626,
+    0.39451324939727783
+  ],
+  "sampleActual": [
+    2.011885166168213,
+    1.3047758340835571,
+    -1.9165111780166626,
+    0.39451324939727783
+  ]
+}

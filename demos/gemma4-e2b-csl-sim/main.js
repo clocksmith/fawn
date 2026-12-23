@@ -5,7 +5,7 @@ const tolerance = 1e-3;
 const defaultNumLayers = 1;
 
 const paths = {
-  manifest: "runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json",
+  manifest: "bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json",
   graph: "bench/out/e2b-full-graph/gemma-4-e2b-stream-execution-plan.json",
   shaderSource: "bench/tools/doppler_webgpu_reference_export.cjs",
   initialRows: "bench/out/doppler-reference/inputs/input_seed1000_size1024.f32",
@@ -23,7 +23,7 @@ const paths = {
   int4PleParityPending:
     "bench/out/doppler-reference/gemma-4-e2b-int4ple-doe-csl-reference-parity.pending.json",
   vendorBenchmarkDigest: "config/generated/doppler-vs-tjs-20260421-digest.json",
-  hostPlan: "runtime/zig/examples/doe-wgsl-host-plan.gemma-4-e2b-smoke.json",
+  hostPlan: "bench/csl/examples/doe-wgsl-host-plan.gemma-4-e2b-smoke.json",
   thirtyOneBReceipt: "bench/out/31b-full-graph/gemma-4-31b-runtime-receipt.json",
 };
 

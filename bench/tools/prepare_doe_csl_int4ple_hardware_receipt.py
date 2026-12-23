@@ -159,7 +159,7 @@ def hardware_command(args: argparse.Namespace) -> list[str]:
     if args.execution_target == "wsc_appliance":
         return [
             "python3",
-            "runtime/zig/tools/csl_appliance_driver.py",
+            "bench/csl/tools/csl_appliance_driver.py",
             "--system",
             "--runner-command",
             " ".join(base).replace("$DOE_CSL_CMADDR", "%CMADDR%"),

@@ -1,25 +1,19 @@
 #!/usr/bin/env python3
-"""Exercise the committed WGSL-backed governed-lane fixture end to end.
+"""Check the committed WGSL-backed governed-lane fixture.
 
 The fixture lives at:
-  runtime/zig/examples/simulator/gelu-wgsl-backed/simulator-plan.template.json
+  bench/csl/examples/simulator/gelu-wgsl-backed/simulator-plan.template.json
 
 It declares `sourceWgslPath` on its one compile target, pointing at the
-already-committed csl-gelu-smoke WGSL. Running materialize_plan against
-this committed template is the durable proof that the WGSL→CSL
-regeneration path is backed by a real fixture, not just in-memory unit
-tests.
-
-If the test skips because the bundle emitter is not built, the
-committed schema-validated template still serves as reviewable evidence
-that the pattern is wired through the config plumbing.
+already-committed csl-gelu-smoke WGSL. These checks cover the committed
+files and their schemas; regenerating CSL from the WGSL needs a tool that
+only the retired Zig runtime builds.
 """
 
 from __future__ import annotations
 
 import json
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -28,15 +22,12 @@ import jsonschema
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "bench"))
 
-from runners.run_csl_governed_lane import materialize_plan  # type: ignore[import-not-found]
-
-FIXTURE_DIR = REPO_ROOT / "runtime" / "zig" / "examples" / "simulator" / "gelu-wgsl-backed"
+FIXTURE_DIR = REPO_ROOT / "bench" / "csl" / "examples" / "simulator" / "gelu-wgsl-backed"
 FIXTURE_TEMPLATE = FIXTURE_DIR / "simulator-plan.template.json"
 FIXTURE_HOST_PLAN = FIXTURE_DIR / "host-plan.json"
 FIXTURE_RUNTIME_CONFIG = FIXTURE_DIR / "runtime-config.json"
-FIXTURE_WGSL = REPO_ROOT / "runtime" / "zig" / "examples" / "wgsl" / "csl-gelu-smoke.wgsl"
+FIXTURE_WGSL = REPO_ROOT / "bench" / "csl" / "examples" / "wgsl" / "csl-gelu-smoke.wgsl"
 
-BUNDLE_EMITTER = REPO_ROOT / "runtime" / "zig" / "zig-out" / "bin" / "doe-csl-bundle-emitter"
 
 SIM_PLAN_SCHEMA = REPO_ROOT / "config" / "doe-wgsl-simulator-plan.schema.json"
 HOST_PLAN_SCHEMA = REPO_ROOT / "config" / "doe-wgsl-host-plan.schema.json"
@@ -90,32 +81,6 @@ class GeluWgslBackedFixtureTests(unittest.TestCase):
             target_names.issubset(kernel_names),
             f"compile targets {target_names - kernel_names} have no matching HostPlan kernel",
         )
-
-    def test_materialize_plan_regenerates_compile_bundle(self) -> None:
-        """End-to-end: materialize_plan reads the committed template,
-        invokes doe-csl-bundle-emitter on the referenced WGSL, and writes
-        layout.csl + pe_program.csl under run_dir/compile/gelu/. Skips
-        when the emitter binary is not built; the schema validation tests
-        above still demonstrate the fixture is structurally sound."""
-        if not BUNDLE_EMITTER.exists():
-            self.skipTest(f"bundle emitter not built at {BUNDLE_EMITTER}")
-        with tempfile.TemporaryDirectory() as td:
-            run_dir = Path(td)
-            materialize_plan(
-                template_path=FIXTURE_TEMPLATE,
-                host_plan_path=FIXTURE_HOST_PLAN,
-                run_dir=run_dir,
-            )
-            compile_root = run_dir / "compile"
-            self.assertTrue((compile_root / "gelu" / "layout.csl").exists())
-            self.assertTrue((compile_root / "gelu" / "pe_program.csl").exists())
-            # The materialized plan still validates against the simulator
-            # plan schema (with resolved absolute paths).
-            materialized = run_dir / "simulator-plan.json"
-            self.assertTrue(materialized.exists())
-            payload = json.loads(materialized.read_text(encoding="utf-8"))
-            schema = json.loads(SIM_PLAN_SCHEMA.read_text(encoding="utf-8"))
-            jsonschema.Draft202012Validator(schema).validate(payload)
 
 
 if __name__ == "__main__":

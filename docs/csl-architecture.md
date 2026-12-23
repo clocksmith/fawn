@@ -1,7 +1,7 @@
 # Doe CSL architecture
 
 **Quarantined optional component:** see [scope and explicit opt-in](csl-quarantine.md).
-Not part of default native Zig-to-C parity or installation.
+Not part of default builds or installation.
 
 Status: the Doppler → Doe → Cerebras lane is not in Doe's current selection ([GOALS.md](../GOALS.md#strategic-constraints)). It proceeds only under the accelerator admission rule linked from [the lane front door](cerebras.md); this page describes the lane, not selected work.
 
@@ -90,7 +90,7 @@ with a parity oracle defined against TSIR rather than against any backend.
 That architecture is documented in
 [`docs/tsir-contract.md`](./tsir-contract.md); live status is in
 [`docs/status/tsir.md`](./status/tsir.md). The in-tree
-`runtime/zig/src/compiler/tsir/` surface is the Phase A compiler surface for that
+`runtime/c/compiler/src/tsir/` surface is the Phase A compiler surface for that
 plan — schema, digests, frontend, residency planner, reference interpreter,
 collective-synthesis pass, and five backend emitters (including a
 TSIR-to-CSL emitter). Realization-only entry points still serialize
@@ -283,7 +283,7 @@ toolchain.
 The active emitter constraints are:
 
 - *Tasks must be activated, not called.* All task invocations emitted by
-  `runtime/zig/src/compiler/wgsl/emit/csl/` use `@activate(task_id)` form.
+  `runtime/c/compiler/src/csl/` use `@activate(task_id)` form.
 - *Config-space pointer access is illegal; `@get_config` / `@set_config` are
   required.* The emitters do not construct pointers into config space.
 - *`comptime_struct` and `@concat_struct` / `@concat_structs` are removed.*
@@ -432,30 +432,26 @@ matches the question, not a nearby one:
 | Runtime/API/operational docs | This repo under `docs/` | Doe's canonical public documentation. Cross-project product framing is intentionally not kept here. |
 | CSL abstraction and contract boundary | This file (`docs/csl-architecture.md`) | Architecture only; does not enumerate individual stages, pattern-family templates, or SDK flags. |
 | Artifact contracts (host-plan, memory-plan, runtime-config, simulator-plan/result/trace, governed-lane report) | `config/*.schema.json` registered in `config/schema-targets.json` | Cross-validated by `python3 bench/gates/schema_gate.py`. Schema is authoritative even where prose disagrees. |
-| CSL target constants, fabric limits, architecture enums | `runtime/zig/src/compiler/wgsl/emit/csl/csl_spec.zig` | Self-declared single source of truth; `emit_csl_*.zig` must consume constants from here rather than redefining them. |
+| CSL target constants, fabric limits, architecture enums | `runtime/c/compiler/src/csl/csl_spec.c` | Self-declared single source of truth; the emitters must consume constants from here rather than redefining them. |
 | Taxonomy: outcome codes + `laneContracts.doe_csl` | `config/shader-error-taxonomy.schema.json` and `config/shader-error-taxonomy.json` | Defines the three-outcomes contract below and the allow-list of failure-code prefixes. |
 | CSL host operation graphs | `config/csl-operation-graph.schema.json` and `examples/csl-operation-graph.*.json` | Validated by `python3 bench/gates/csl_operation_graph_gate.py`; binds compile shape, exported symbols, ordered host operations, and SdkLayout references. |
 | CSL WebGPU emulator input/result | `config/csl-webgpu-emulator-input.schema.json`, `config/csl-webgpu-emulator-result.schema.json`, `bench/tools/build_csl_webgpu_emulator_input.py`, and `bench/tools/run_csl_webgpu_emulator.mjs` | Binds `layout.csl`, `pe_program.csl`, HostPlan/runtime/simulator plans, operation graph, and optional Doppler RDRR or raw fixture source identity. The runner executes the restricted semantic subset (`gather`, `residual_add`, `elementwise_identity`, `gelu`, `rms_norm`, tiled SUMMA matmul, RoPE, tiled/decode attention, Q4K fused GEMV, KV write, sample, and no-op unblock) on the CPU semantic backend or generated WGSL/WebGPU when available, can write D2H byte artifacts, records source-defined internal state hashes, and emits a fail-closed receipt for unsupported CSL. |
-| Classifier: which WGSL kernel patterns are recognized | `runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_classify.zig` | Pattern coverage changes here, not in prose. |
-| Doppler `execution-v1` → CSL pattern mapping | `runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_exec_v1.zig` | |
-| HostPlan emission | `runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_host_plan.zig` | Schema-backed; HostPlan is the contract boundary. |
-| External SDK driver seam | `runtime/zig/tools/csl_sdk_driver.py` | Fail-closed behavior; no fabricated traces. |
+| Classifier: which WGSL kernel patterns are recognized | `runtime/c/compiler/src/csl/csl_classify.c` | Pattern coverage changes here, not in prose. |
+| Doppler `execution-v1` → CSL pattern mapping | `runtime/c/compiler/src/csl/csl_exec_v1.c` | |
+| HostPlan emission | `runtime/c/compiler/src/csl/csl_host_plan.c` | Schema-backed; HostPlan is the contract boundary. |
+| External SDK driver seam | `bench/csl/tools/csl_sdk_driver.py` | Fail-closed behavior; no fabricated traces. |
 | Fixture canonicity | `config/csl-fixture-mirrors.json` | Validated by `python3 bench/gates/csl_fixture_mirror_gate.py`; canonical fixture copies remain under `examples/` and schema-registered in `config/schema-targets.json`. |
 
 Related pattern and surface modules (implementation SSoT for the specific
 family they cover):
 
-- `runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_host.zig`
-- `runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_maps.zig`
-- `runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_matmul.zig`
-- `runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_host_runtime.zig`
-- `runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_attention.zig`, `emit_csl_fused_ffn.zig`,
-  `emit_csl_fused.zig`, `emit_csl_reduce_dist.zig`, `emit_csl_sample.zig`
+- `runtime/c/compiler/src/csl/csl_host.c` and `csl_host_runtime.c`
+- `runtime/c/compiler/src/csl/csl_maps.c`
+- `runtime/c/compiler/src/csl/csl_kernels_a.c` and `csl_kernels_b.c`
 
 Related user-facing entrypoints:
 
-- [`runtime/zig/README.md`](../runtime/zig/README.md)
-- [`runtime/zig/examples/csl-runtime-smoke.json`](../runtime/zig/examples/csl-runtime-smoke.json)
+- [`bench/csl/examples/csl-runtime-smoke.json`](../bench/csl/examples/csl-runtime-smoke.json)
 - [`docs/tsir-contract.md`](./tsir-contract.md)
 - [`docs/status/cerebras-csl.md`](./status/cerebras-csl.md) — live
   status for the CSL lane (INT4 PLE progress, active blockers,
@@ -463,14 +459,13 @@ Related user-facing entrypoints:
 - [`docs/status/tsir.md`](./status/tsir.md) — live status for the
   TSIR generalization path described in §TSIR generalization path
 
-## Fixture mirrors: `examples/` vs `runtime/zig/examples/`
+## Fixture mirrors: `examples/` vs `bench/csl/examples/`
 
 Some CSL fixture files appear at both `examples/<name>.json` and
-`runtime/zig/examples/<name>.json`. The canonical copy is the one under
+`bench/csl/examples/<name>.json`. The canonical copy is the one under
 `examples/` — that is the path registered in `config/schema-targets.json` and
-cross-validated by the schema hard gate. The `runtime/zig/examples/` copy is
-a runtime-local mirror kept path-adjacent to the Zig build so the runtime can
-resolve fixtures relative to its own tree without reaching up the repo.
+cross-validated by the schema hard gate. The `bench/csl/examples/` copy is
+a mirror beside the CSL tools, whose fixtures resolve paths relative to it.
 
 Mirror pairs and intentional runtime-only fixtures are declared in
 `config/csl-fixture-mirrors.json` and checked by
@@ -484,7 +479,7 @@ Rules when modifying a mirrored fixture:
 
 - Edit `examples/<name>.json` first; re-run `python3 bench/gates/schema_gate.py`.
 - Re-run `python3 bench/gates/csl_fixture_mirror_gate.py`.
-- Update the `runtime/zig/examples/<name>.json` mirror in the same change so
+- Update the `bench/csl/examples/<name>.json` mirror in the same change so
   byte-identical pairs stay bytewise identical.
 - For path-context mirrors, keep every field identical except the registry's
   declared JSON pointers.

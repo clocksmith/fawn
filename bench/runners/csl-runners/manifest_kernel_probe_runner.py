@@ -81,7 +81,7 @@ from manifest_dense_gemv_tiles import (  # noqa: E402
 
 
 CS_PYTHON_SINGULARITY = (
-    REPO_ROOT / "runtime/zig/tools/cs_python_singularity.sh"
+    REPO_ROOT / "bench/csl/tools/cs_python_singularity.sh"
 )
 CHAIN_STEP_ADAPTER = (
     REPO_ROOT / "bench/runners/csl-runners/chain_step_adapter.py"
