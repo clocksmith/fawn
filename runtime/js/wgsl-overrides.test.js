@@ -4,11 +4,7 @@ import { convertPipelineStage } from './pipeline-stage.js';
 import { compileWGSL, validateWGSL } from './wgsl.js';
 import { compileWGSLToHLSL } from './wgsl-hlsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
-<<<<<<< HEAD
-import { resolveWGSL } from './wgsl-resolve.js';
 import { deviceTest } from './tests/frontend-fixture.js';
-=======
->>>>>>> js-wgsl
 
 const source = `
   const base = 2;
