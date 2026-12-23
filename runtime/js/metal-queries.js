@@ -26,6 +26,8 @@ class MetalQueries {
 
   create({ count }) { return { handle: this.queue.buffer(count * QUERY_BYTES) }; }
 
+  beginRecording() {}
+  endRecording() {}
   rollBack() { this.pending.length = 0; }
 
   nextPool() {

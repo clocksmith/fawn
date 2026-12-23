@@ -1,47 +1,12 @@
-// What is bound in a pass, and the Metal table calls that bring one shader stage up to date with it.
+// The Metal table calls that bring one shader stage up to date with what is bound.
 import { STAGE } from './metal-bindings.js';
 import { NO_STAGE, OP } from './metal-stream.js';
+import { MAX_BIND_GROUPS } from './native-bound-state.js';
 
-const MAX_BIND_GROUPS = 8;
-const IMMEDIATE_WORDS = 16;
 const IMMEDIATES_SLOT = 29;
 const SIZES_SLOT = 30;
 const TWO_32 = 2 ** 32;
 const NEVER = -1;
-
-/** Bind groups and immediates as WebGPU sees them. A version changes whenever its value does. */
-class BoundState {
-  constructor() {
-    this.groups = Array(MAX_BIND_GROUPS).fill(null);
-    this.offsets = Array.from({ length: MAX_BIND_GROUPS }, () => []);
-    this.versions = Array(MAX_BIND_GROUPS).fill(0);
-    this.immediates = new Uint32Array(IMMEDIATE_WORDS);
-    this.immediatesVersion = 0;
-  }
-
-  setGroup(index, group, commands, first, count) {
-    const offsets = this.offsets[index];
-    let isSame = group === this.groups[index] && offsets.length === count;
-    for (let i = 0; i < count; i++) {
-      isSame &&= offsets[i] === commands[first + i];
-      offsets[i] = commands[first + i];
-    }
-    offsets.length = count;
-    this.groups[index] = group;
-    if (!isSame) this.versions[index]++;
-  }
-
-  setImmediates(offset, words) {
-    this.immediates.set(words, offset / 4);
-    this.immediatesVersion++;
-  }
-
-  clear() {
-    this.groups.fill(null);
-    this.immediates.fill(0);
-    this.immediatesVersion++;
-  }
-}
 
 const COMPUTE_OPS = Object.freeze({ stage: NO_STAGE, buffers: OP.COMPUTE_BUFFERS, textures: OP.COMPUTE_TEXTURES,
   samplers: OP.COMPUTE_SAMPLERS, bytes: OP.COMPUTE_BYTES });
@@ -110,4 +75,4 @@ class StageTables {
   }
 }
 
-export { BoundState, StageTables };
+export { StageTables };

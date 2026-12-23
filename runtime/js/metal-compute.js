@@ -2,7 +2,8 @@
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { STAGE } from './metal-bindings.js';
 import { OP, OPEN_WORDS } from './metal-stream.js';
-import { BoundState, StageTables } from './metal-tables.js';
+import { StageTables } from './metal-tables.js';
+import { BoundState } from './native-bound-state.js';
 import { generateMSL } from './wgsl.js';
 
 const FUNCTION_CACHE_LIMIT = 128;
