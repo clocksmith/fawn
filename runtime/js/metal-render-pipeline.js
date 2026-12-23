@@ -83,15 +83,12 @@ function buildRenderPipeline(driver, { layout, vertex, primitive, depthStencil, 
 }
 
 function createRenderPipeline(driver, descriptor) {
-  const { layout, vertex, fragment, multisample: { count, mask } } = descriptor;
-  const everySample = 2 ** count - 1, isPartial = (mask & everySample) !== everySample;
-  if (fragment && isPartial) {
-    throw new DriverError(DRIVER_ERROR.UNSUPPORTED, 'The Metal driver does not support a sample mask with a fragment stage yet');
-  }
-  const { functions } = driver;
+  const { layout, vertex, fragment, multisample: { count, mask } } = descriptor, { functions } = driver;
+  // Metal pipelines have no sample mask, so a partial one goes into the fragment function.
+  const everySample = 2 ** count - 1, covered = mask & everySample, partialMask = covered === everySample ? undefined : covered;
   let fragmentFunction = null;
-  if (fragment) fragmentFunction = functions.get(fragment.stage, layout);
-  else if (isPartial) fragmentFunction = { handle: functions.source(maskOnlySource(mask & everySample), 'doe_mask'), usesBufferSizes: false };
+  if (fragment) fragmentFunction = functions.get(fragment.stage, layout, partialMask);
+  else if (partialMask !== undefined) fragmentFunction = { handle: functions.source(maskOnlySource(partialMask), 'doe_mask'), usesBufferSizes: false };
   return buildRenderPipeline(driver, descriptor, { vertex: functions.get(vertex.stage, layout), fragment: fragmentFunction });
 }
 

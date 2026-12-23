@@ -2,20 +2,12 @@
 //
 // Metal wants logical sizes at the edge of a small compressed mip, where WebGPU gives whole blocks. It also limits the
 // bytes per row by the widest texture, copies one array slice per call, and copies between equal formats only.
-import { aspectBits, blitOption, mipSize } from './metal-images.js';
+import { blitOption } from './metal-images.js';
 import { copyBlockBytes } from './metal-formats.js';
 import { OP } from './metal-stream.js';
+import { aspectBits, coversMip, firstSlice, mipSize, sliceCount } from './native-contents.js';
 
 const MAX_WIDTH = 16384, MAX_WIDTH_3D = 2048;
-
-/** True when a region covers its whole mip level (of each slice it names). */
-function coversMip(texture, { mipLevel, x, y, z, width, height, depth }) {
-  return x === 0 && y === 0 && width >= mipSize(texture.width, mipLevel) && height >= mipSize(texture.height, mipLevel) &&
-    (!texture.is3D || (z === 0 && depth === mipSize(texture.depth, mipLevel)));
-}
-
-const firstSlice = (texture, z) => (texture.is3D ? 0 : z);
-const sliceCount = (texture, depth) => (texture.is3D ? 1 : depth);
 
 function largestRow({ is3D, info }, blockBytes) {
   return Math.floor((is3D ? MAX_WIDTH_3D : MAX_WIDTH) / info.blockWidth) * blockBytes;
@@ -27,8 +19,8 @@ class MetalCopies {
     this.images = images;
   }
 
-  /** `region` is a buffer copy of DRIVER.md. `buffer` overrides its buffer handle for staged data. */
-  bufferTexture(isUpload, region, buffer, offset) {
+  /** `region` is a buffer copy of DRIVER.md. `buffer` is anything with a handle, such as staging memory. */
+  bufferTexture(isUpload, region, { handle: buffer }, offset) {
     const { texture, mipLevel, aspect, x, y, z, depth, bytesPerRow, rowsPerImage } = region;
     const { info } = texture, { stream, serial } = this.queue;
     const slice = firstSlice(texture, z), slices = sliceCount(texture, depth), bits = aspectBits(texture, aspect);
@@ -86,7 +78,7 @@ class MetalCopies {
   throughBuffer(source, destination, width, height, depth) {
     const { info } = source.texture;
     const bytesPerRow = Math.ceil(width / info.blockWidth) * info.bytes, rowsPerImage = Math.ceil(height / info.blockHeight);
-    const buffer = this.queue.scratch(bytesPerRow * rowsPerImage * depth);
+    const buffer = { handle: this.queue.scratch(bytesPerRow * rowsPerImage * depth) };
     const region = { width, height, depth, bytesPerRow, rowsPerImage };
     this.bufferTexture(false, { ...source, ...region }, buffer, 0);
     this.bufferTexture(true, { ...destination, ...region }, buffer, 0);
@@ -114,7 +106,7 @@ class MetalCopies {
       }
     }
     const staged = this.queue.stage(source);
-    this.bufferTexture(true, { ...destination, ...layout }, staged.handle, staged.offset);
+    this.bufferTexture(true, { ...destination, ...layout }, staged, staged.offset);
   }
 }
 

@@ -1,4 +1,6 @@
 // Writes the command stream that metal-stream-abi.m replays. Keep the opcodes in the same order as that file.
+import { WordStream } from './native-stream.js';
+
 const OPCODES = Object.freeze([
   'END', 'COMPUTE', 'BLIT', 'RENDER',
   'COMPUTE_PIPELINE', 'COMPUTE_BUFFERS', 'COMPUTE_TEXTURES', 'COMPUTE_SAMPLERS', 'COMPUTE_BYTES',
@@ -11,34 +13,16 @@ const OPCODES = Object.freeze([
 ]);
 const OP = Object.freeze(Object.fromEntries(OPCODES.map((name, i) => [name, i + 1])));
 
-const INITIAL_WORDS = 4096;
-const TWO_32 = 2 ** 32;
 const NO_ENCODER = 0;
 const WORD_BYTES = 4;
 const NO_SAMPLE = 0xffffffff; // no timestamp
 const OPEN_WORDS = 4; // the record that opens a compute or blit encoder
 const NO_STAGE = -1; // compute records name no stage
-const floatValue = new Float32Array(1), floatBits = new Uint32Array(floatValue.buffer);
-const doubleValue = new Float64Array(1), doubleBits = new Uint32Array(doubleValue.buffer);
 
-class MetalStream {
+class MetalStream extends WordStream {
   constructor() {
-    this.words = new Uint32Array(INITIAL_WORDS);
-    this.length = 0;
+    super();
     this.encoder = NO_ENCODER;
-  }
-
-  /** Make room for `count` more words. Every method below reserves before it writes. */
-  reserve(count) {
-    if (this.length + count <= this.words.length) return;
-    const larger = new Uint32Array(Math.max(this.words.length * 2, this.length + count));
-    larger.set(this.words.subarray(0, this.length));
-    this.words = larger;
-  }
-
-  wide(value) {
-    this.words[this.length++] = value % TWO_32;
-    this.words[this.length++] = value / TWO_32;
   }
 
   /** Open a plain compute or blit encoder, or keep the one that is open. */
@@ -67,43 +51,16 @@ class MetalStream {
     this.encoder = NO_ENCODER;
   }
 
-  one(op, word) {
-    this.reserve(2);
-    this.words[this.length++] = op;
-    this.words[this.length++] = word;
+  mark() { return { length: this.length, encoder: this.encoder }; }
+
+  restore({ length, encoder }) {
+    this.length = length;
+    this.encoder = encoder;
   }
 
-  /** Any record given as whole words. For state changes, not for hot paths. */
-  record(...words) {
-    this.reserve(words.length);
-    for (const word of words) this.words[this.length++] = word;
-  }
-
-  float(value) {
-    floatValue[0] = value;
-    this.words[this.length++] = floatBits[0];
-  }
-
-  double(value) {
-    doubleValue[0] = value;
-    this.words[this.length++] = doubleBits[0];
-    this.words[this.length++] = doubleBits[1];
-  }
-
-  floats(op, ...values) {
-    this.reserve(1 + values.length);
-    this.words[this.length++] = op;
-    for (const value of values) this.float(value);
-  }
-
-  /** Take over everything another stream recorded, and empty it. */
   append(other) {
-    if (!other.length) return;
     this.end();
-    this.reserve(other.length);
-    this.words.set(other.words.subarray(0, other.length), this.length);
-    this.length += other.length;
-    other.length = 0;
+    super.append(other);
   }
 
   /** A table range: `words` holds `count` ready-made entries starting at slot `first`. */
@@ -183,12 +140,6 @@ class MetalStream {
     this.words[this.length++] = slice;
     this.words[this.length++] = level;
     this.size(x, y, z);
-  }
-
-  size(x, y, z) {
-    this.words[this.length++] = x;
-    this.words[this.length++] = y;
-    this.words[this.length++] = z;
   }
 
   /**

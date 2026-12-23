@@ -2,7 +2,8 @@
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { STAGE } from './metal-bindings.js';
 import { OP, OPEN_WORDS } from './metal-stream.js';
-import { BoundState, StageTables } from './metal-tables.js';
+import { StageTables } from './metal-tables.js';
+import { BoundState } from './native-bound-state.js';
 import { generateMSL } from './wgsl.js';
 
 const FUNCTION_CACHE_LIMIT = 128;
@@ -16,10 +17,11 @@ class MetalFunctions {
     this.cache = new Map();
   }
 
-  get(stage, layout) {
+  /** `sampleMask` is only for a fragment stage of a pipeline with a partial mask. */
+  get(stage, layout, sampleMask) {
     const slots = layout.slots[STAGE[stage.stage]];
     const slot = (group, binding) => slots.get(`${group}/${binding}`);
-    const { msl, entryPoint, usesBufferSizes } = generateMSL(stage.module, stage, { slot });
+    const { msl, entryPoint, usesBufferSizes } = generateMSL(stage.module, stage, { slot, sampleMask });
     return { handle: this.source(msl, entryPoint), usesBufferSizes };
   }
 

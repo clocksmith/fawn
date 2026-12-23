@@ -3,25 +3,24 @@ import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { ADDRESS_MODE, COMPARE, FILTER, LOAD_ACTION, MIP_FILTER, PIXEL_FORMAT, STENCIL_VIEW_FORMAT, STORE_ACTION, SWIZZLE,
   TEXTURE_FORMATS, TEXTURE_TYPE, copyBlockBytes } from './metal-formats.js';
 import { OP } from './metal-stream.js';
+import { ASPECT, TextureContents, emptyContents, mipSize } from './native-contents.js';
 
 const TEXTURE_USAGE = Object.freeze({ TEXTURE_BINDING: 0x4, STORAGE_BINDING: 0x8, RENDER_ATTACHMENT: 0x10 });
 const METAL_USAGE = Object.freeze({ SHADER_READ: 1, SHADER_WRITE: 2, RENDER_TARGET: 4, PIXEL_FORMAT_VIEW: 16 });
 const PRIVATE_STORAGE = 2;
-const ASPECT = Object.freeze({ MAIN: 1, STENCIL: 2 }); // MAIN is color or depth
 const BLIT_OPTION = Object.freeze({ NONE: 0, DEPTH: 1, STENCIL: 2 });
 const IDENTITY_SWIZZLE = 'rgba';
 const ZERO_BYTES = 4 << 20;
 const MAX_ANISOTROPY = 16;
 
-const mipSize = (size, level) => Math.max(1, size >> level);
 
-class MetalImages {
+class MetalImages extends TextureContents {
   constructor(native, device, queue) {
+    super();
     this.native = native;
     this.device = device;
     this.queue = queue;
     this.zeros = 0; // a buffer nothing ever writes
-    this.journal = null; // initialization marks of the submission being recorded, for rollback
   }
 
   made(handle, code = DRIVER_ERROR.INTERNAL) {
@@ -42,8 +41,7 @@ class MetalImages {
     const handle = this.made(this.native.texture(this.device, Uint32Array.of(type, metalFormat, width, height,
       is3D ? depthOrArrayLayers : 1, mipLevelCount, sampleCount, slices, metalUsage, PRIVATE_STORAGE)), DRIVER_ERROR.OUT_OF_MEMORY);
     return { handle, format, metalFormat, info, type, is3D, isCombined, width, height, depth: is3D ? depthOrArrayLayers : 1, slices,
-      mipLevelCount, sampleCount, aspects: isCombined ? ASPECT.MAIN | ASPECT.STENCIL : ASPECT.MAIN, use: 0, aliases: null,
-      contents: new Uint8Array(mipLevelCount * slices), missing: mipLevelCount * slices };
+      mipLevelCount, sampleCount, use: 0, aliases: null, ...emptyContents(isCombined, mipLevelCount, slices) };
   }
 
   destroyTexture(texture) {
@@ -93,60 +91,12 @@ class MetalImages {
       Float32Array.of(lodMinClamp, lodMaxClamp))) };
   }
 
-  // === Contents ===
-
-  /** Zero whatever a use is about to read, or leave partly unwritten. */
-  ensure(texture, level, slice, count, aspects) {
-    if (!texture.missing) return;
-    for (let i = slice; i < slice + count; i++) {
-      const lacking = aspects & ~texture.contents[level * texture.slices + i];
-      if (!lacking) continue;
-      if (texture.sampleCount > 1) this.zeroSamples(texture, lacking);
-      else {
-        if (lacking & ASPECT.MAIN) this.zero(texture, level, i, 'depth-only');
-        if (lacking & ASPECT.STENCIL) this.zero(texture, level, i, 'stencil-only');
-      }
-      this.mark(texture, level, i, 1, lacking);
-    }
-  }
-
-  ensureView({ texture, baseMipLevel, mipLevelCount, baseArrayLayer, arrayLayerCount, aspects }) {
-    for (let level = baseMipLevel; level < baseMipLevel + mipLevelCount && texture.missing; level++) {
-      this.ensure(texture, level, baseArrayLayer, arrayLayerCount, aspects);
-    }
-  }
-
-  /** Record that these aspects now have contents. */
-  mark(texture, level, slice, count, aspects) {
-    for (let i = slice; texture.missing && i < slice + count; i++) {
-      const at = level * texture.slices + i, before = texture.contents[at];
-      if ((before & aspects) === aspects) continue;
-      this.journal?.push(texture, at, before);
-      texture.contents[at] = before | aspects;
-      if (texture.contents[at] === texture.aspects) texture.missing--;
-    }
-  }
-
-  /** A pass discarded these aspects, so they read as zero from now on. */
-  unmark(texture, level, slice, aspects) {
-    const at = level * texture.slices + slice, before = texture.contents[at];
-    if (!(before & aspects)) return;
-    this.journal?.push(texture, at, before);
-    if (before === texture.aspects) texture.missing++;
-    texture.contents[at] = before & ~aspects;
-  }
-
-  beginRecording() { this.journal = []; }
-  endRecording() { this.journal = null; }
-
-  /** A submission failed, so the clears and writes it recorded never ran. */
-  rollBack() {
-    const { journal } = this;
-    this.journal = null;
-    for (let i = journal.length - 3; i >= 0; i -= 3) {
-      const texture = journal[i], at = journal[i + 1], before = journal[i + 2];
-      texture.missing += (texture.contents[at] === texture.aspects) - (before === texture.aspects);
-      texture.contents[at] = before;
+  /** Zero the given aspects of one slice of one mip. */
+  zero(texture, level, slice, aspects) {
+    if (texture.sampleCount > 1) this.zeroSamples(texture, aspects);
+    else {
+      if (aspects & ASPECT.MAIN) this.zeroPlanes(texture, level, slice, 'depth-only');
+      if (aspects & ASPECT.STENCIL) this.zeroPlanes(texture, level, slice, 'stencil-only');
     }
   }
 
@@ -163,7 +113,7 @@ class MetalImages {
     this.queue.stream.end();
   }
 
-  zero(texture, level, slice, aspect, firstPlane = 0, planes = mipSize(texture.depth, level)) {
+  zeroPlanes(texture, level, slice, aspect, firstPlane = 0, planes = mipSize(texture.depth, level)) {
     const { info } = texture;
     const width = mipSize(texture.width, level), height = mipSize(texture.height, level);
     const row = Math.ceil(width / info.blockWidth) * copyBlockBytes(info, aspect);
@@ -185,9 +135,4 @@ function blitOption(texture, aspect) {
   return aspect === 'stencil-only' ? BLIT_OPTION.STENCIL : BLIT_OPTION.DEPTH;
 }
 
-function aspectBits(texture, aspect) {
-  if (aspect === 'all' || !texture.isCombined) return texture.aspects;
-  return aspect === 'stencil-only' ? ASPECT.STENCIL : ASPECT.MAIN;
-}
-
-export { ASPECT, MetalImages, TEXTURE_USAGE, aspectBits, blitOption, mipSize };
+export { MetalImages, TEXTURE_USAGE, blitOption };
