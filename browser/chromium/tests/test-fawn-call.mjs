@@ -49,6 +49,29 @@ try {
       const stats = [...(await b.getStats()).values()].find(report => report.type === 'inbound-rtp' && report.kind === 'video');
       return { frames: stats?.framesDecoded ?? 0, width: video.videoWidth, height: video.videoHeight, light: light / (data.length / 4), at: performance.now() };
     };
+    // The largest change between neighbouring frames of the call's own picture.
+    window.jumps = async ms => {
+      const copy = camera.getVideoTracks()[0].clone(), reader = new MediaStreamTrackProcessor({ track: copy }).readable.getReader();
+      const context = new OffscreenCanvas(64, 36).getContext('2d', { willReadFrequently: true }), stamps = [], sizes = new Set(), changes = [];
+      let before = null;
+      for (const end = performance.now() + ms; performance.now() < end;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        context.drawImage(value, 0, 0, 64, 36);
+        sizes.add(`${value.displayWidth}x${value.displayHeight}`);
+        stamps.push(value.timestamp);
+        value.close();
+        const { data } = context.getImageData(0, 0, 64, 36);
+        if (before) changes.push(data.reduce((sum, each, i) => sum + Math.abs(each - before[i]), 0) / data.length);
+        before = data;
+      }
+      await reader.cancel();
+      copy.stop();
+      return { fps: (stamps.length - 1) / (stamps.at(-1) - stamps[0]) * 1e6, ordered: stamps.every((each, i) => !i || each > stamps[i - 1]), most: Math.max(...changes), sizes: [...sizes] };
+    };
+    window.devices = 0;
+    const makeDevice = GPUAdapter.prototype.requestDevice;
+    GPUAdapter.prototype.requestDevice = function (...args) { devices++; return makeDevice.apply(this, args); };
     return { kinds: camera.getTracks().map(each => each.kind).sort(), label: track.label, deviceId: track.getSettings().deviceId, isTrack: track instanceof MediaStreamTrack };
   });
   assert.deepEqual(joined.kinds, ['audio', 'video']);
@@ -59,12 +82,18 @@ try {
   const plain = await look();
   assert.ok(plain.frames > 30, 'the call works while the effect is off');
   await shot('off');
+  // The controls are on the call itself, and work there.
+  const dock = page.locator('[aria-label=Fawn]');
+  assert.equal(await dock.getAttribute('aria-expanded'), 'true', 'the controls open with the call');
+  await dock.click();
+  assert.equal(await page.locator('[data-effect=flow]').isVisible(), false, 'and fold away');
+  await dock.click();
 
   const extensions = await context.newPage();
   await extensions.goto('chrome://extensions');
   const id = await extensions.evaluate(async () => (await chrome.developerPrivate.getExtensionsInfo())[0].id);
   await extensions.goto(`chrome-extension://${id}/popup.html`);
-  if (shots) await extensions.locator('#effects').screenshot({ path: path.join(shots, 'call-popup.png') });
+  if (shots) await extensions.locator('body').screenshot({ path: path.join(shots, 'call-popup.png') });
   const session = await context.newCDPSession(page);
   await session.send('Performance.enable');
   const busy = async () => (await session.send('Performance.getMetrics')).metrics.find(metric => metric.name === 'TaskDuration').value;
@@ -76,14 +105,47 @@ try {
   };
   const seen = { off: await measure(2000) };
   for (const effect of ['flow', 'wave', 'particles']) {
-    await extensions.locator(`[data-effect=${effect}]`).click();
+    // From the call itself, then from the toolbar popup with the call's tab in front.
+    if (effect === 'particles') await extensions.locator(`[data-effect=${effect}]`).click();
+    else await page.locator(`[data-effect=${effect}]`).click();
+    await page.bringToFront();
     await page.waitForTimeout(effect === 'flow' ? 6500 : 5000);
+    seen[`${effect} drawn`] = await page.evaluate(() => jumps(1500));
     seen[effect] = await measure(2000);
     await shot(effect);
     assert.ok(seen[effect].fps > 12, `${effect} reaches the far side at ${seen[effect].fps.toFixed(1)} fps ${problems.join(' | ')}`);
   }
   for (const effect of ['flow', 'wave', 'particles'])
     assert.ok(seen[effect].light < plain.light * 0.75 && seen[effect].light > 4, `the far side receives ${effect}`);
+  const drawn = Object.entries(seen).filter(([key]) => key.endsWith('drawn')).map(([, value]) => value);
+  assert.ok(drawn.every(each => each.fps > 50), `drawn at the screen's pace, not the camera's: ${drawn.map(each => each.fps.toFixed(1))}`);
+  assert.ok(drawn.every(each => each.ordered), 'time never goes back');
+  // Lobby to call: another size, then a new track once the old one has closed. The material carries on.
+  // Both sizes have one shape: a new shape changes the crop, so that picture must differ.
+  const made = await page.evaluate(() => devices);
+  await page.evaluate(() => camera.getVideoTracks()[0].applyConstraints({ width: { exact: 640 }, height: { exact: 360 } }));
+  await page.waitForTimeout(1500);
+  const usual = await page.evaluate(() => jumps(1500));
+  const moved = await page.evaluate(async () => {
+    const watched = jumps(3000);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    await camera.getVideoTracks()[0].applyConstraints({ width: { exact: 320 }, height: { exact: 180 } });
+    return watched;
+  });
+  assert.equal(moved.sizes.length, 2, moved.sizes.join());
+  assert.ok(moved.most < usual.most * 2 + 5, `no restart on a new size: ${moved.most.toFixed(1)} against ${usual.most.toFixed(1)}`);
+  const rejoined = await page.evaluate(async () => {
+    const [old] = camera.getVideoTracks();
+    camera.removeTrack(old);
+    old.stop();
+    await new Promise(resolve => setTimeout(resolve, 300));
+    const [track] = (await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720 } })).getVideoTracks();
+    camera.addTrack(track);
+    await sender.getSenders().find(each => each.track?.kind === 'video').replaceTrack(track);
+    return jumps(1500);
+  });
+  assert.equal(await page.evaluate(() => devices), made, 'neither a new size nor a new track starts the effect again');
+  assert.ok(rejoined.fps > 50 && rejoined.ordered, `the new track is live: ${rejoined.fps.toFixed(1)}`);
   // The call may resize its camera while the effect is on.
   const resized = await page.evaluate(async () => {
     const [track] = camera.getVideoTracks();
@@ -150,17 +212,24 @@ try {
       return seen;
     };
     const start = await watch(5000);
+    // In a hidden tab the screen's clock stops. The camera must keep the picture coming.
+    const next = window.requestAnimationFrame;
+    window.requestAnimationFrame = () => 0;
+    await watch(300);
+    const still = (await watch(1500)).length / 1.5;
+    window.requestAnimationFrame = next;
     GPUAdapter.prototype.requestDevice = async () => { throw Error('no device'); };
     device.destroy();
-    return { start, failed: await watch(1500) };
+    return { start, still, failed: await watch(1500) };
   });
+  assert.ok(lights.still > 12, `a hidden tab keeps sending: ${lights.still.toFixed(1)} fps`);
   assert.ok(lights.start[0] < 2, 'the first frame is covered');
   assert.ok(Math.max(...lights.start) < plain.light * 0.75 && lights.start.at(-1) > 10, 'only the effect follows');
   assert.ok(lights.failed.length > 15 && lights.failed.at(-1) < 2 && Math.max(...lights.failed) < plain.light * 0.75, 'a failure stays covered');
   assert.deepEqual(problems, []);
   assert.deepEqual(requests, [], 'the extension makes no requests');
-  console.log('PASS', JSON.stringify({ size: [off.width, off.height], hidden,
-    ...Object.fromEntries(Object.entries(seen).map(([key, value]) => [key, `${value.fps.toFixed(1)} fps, brightness ${value.light.toFixed(0)}, main thread ${Math.round(value.load * 100)}%`])) }));
+  console.log('PASS', JSON.stringify({ hiddenTab: `${lights.still.toFixed(1)} fps`, resize: `${moved.most.toFixed(1)} against ${usual.most.toFixed(1)}`, size: [off.width, off.height], hidden,
+    ...Object.fromEntries(Object.entries(seen).map(([key, value]) => [key, value.light === undefined ? `${value.fps.toFixed(1)} fps` : `${value.fps.toFixed(1)} fps, brightness ${value.light.toFixed(0)}, main thread ${Math.round(value.load * 100)}%`])) }));
 } finally {
   await Promise.race([context.close(), new Promise(resolve => setTimeout(resolve, 3000))]);
 }

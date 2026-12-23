@@ -259,11 +259,17 @@ try {
   await popup.goto('chrome://extensions');
   const id = await popup.evaluate(async () => (await chrome.developerPrivate.getExtensionsInfo())[0].id);
   await popup.goto(`chrome-extension://${id}/popup.html`);
-  // Solo: the call gets the microphone itself, and no audio processing starts.
+  // A call that begins on Solo: only the microphone, until Unison is chosen on the call itself.
   const solo = await call({ audio });
-  assert.deepEqual(await solo.evaluate(() => [contexts.length, media.getTracks().length, Object.hasOwn(media.getAudioTracks()[0], 'stop')]), [0, 1, false]);
-  await popup.locator('[data-voice=unison]').click();
-  assert.equal(await solo.evaluate(() => contexts.length), 0, 'an open plain microphone is never taken over');
+  const [before, real] = await solo.evaluate(s => level(s), cycle);
+  assert.ok(Math.abs(before / real - 1) < 0.06, `Solo sends only the microphone: ${(before / real).toFixed(3)}`);
+  await solo.locator('[data-voice=unison]').click();
+  await solo.waitForTimeout(300);
+  const [joined, still] = await solo.evaluate(s => level(s), cycle * 2);
+  assert.ok(joined > still * 1.12, `Unison joins a call already under way: ${(joined / still).toFixed(2)}`);
+  // The person must not fall silent if the browser suspends the audio.
+  const woken = await solo.evaluate(async () => { await contexts[0].suspend(); await new Promise(resolve => setTimeout(resolve, 500)); return contexts[0].state; });
+  assert.equal(woken, 'running');
   await solo.close();
 
   const both = await call({ audio, video: true });

@@ -5,14 +5,7 @@
 <style>
 :root { color-scheme: dark; font: 550 14px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 body { width: max-content; margin: 0; padding: 12px; background: #0b0b0b; }
-[role=group] { --at: 0; position: relative; width: max-content; margin: 0; display: grid; grid-template-columns: repeat(var(--n, 4), 76px); height: 48px; padding: 4px; box-sizing: border-box; border: 1px solid #ffffff26; border-radius: 24px; }
-[role=group]::before { content: ''; position: absolute; inset: 4px auto 4px 4px; width: 76px; border-radius: 20px; background: #ffffff2e; box-shadow: inset 0 0 0 1px #ffffff4d; transform: translateX(calc(var(--at) * 100%)); transition: transform .6s cubic-bezier(.6, 0, .2, 1); }
-button { position: relative; padding: 0; border: 0; border-radius: 20px; background: none; color: #fff; font: inherit; cursor: pointer; transition: opacity .4s; }
-button[aria-pressed="false"] { opacity: .72; }
-#voices { --n: 2; margin-top: 12px; }
-:focus-visible { outline: 2px solid #b4c8ff; }
 </style>
-<div id="effects" role="group" aria-label="Effect"><button data-effect="">Off</button><button data-effect="flow">Flows</button><button data-effect="wave">Magnets</button><button data-effect="particles">Particles</button></div>
-<div id="voices" role="group" aria-label="Voice"><button data-voice="">Solo</button><button data-voice="unison">Unison</button></div>
+<body>
 <script src="popup.js"></script>
 </html>

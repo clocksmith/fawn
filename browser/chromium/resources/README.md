@@ -191,8 +191,16 @@ pinned upstream source tarball and the path to esbuild 0.28.2.
 
 `extension/` is an unpublished Chrome extension that gives Google Meet and Zoom in the
 browser a camera track made of the same material. It wraps `getUserMedia`, runs the
-page's own modules on each camera frame, and fades between the plain camera and the
-effect chosen in its popup. Frames and the person model stay on the device; the extension
+page's own modules, and fades between the plain camera and the effect chosen. While a call
+holds a camera or microphone, the fawn on the call page opens the same two switches as the
+toolbar popup; drag it out of the way, or tap it to fold them. Both start on Off and Solo.
+
+The picture is drawn at the screen's pace, up to 60 frames a second, whatever the camera
+gives. Finding the person runs beside it, once per camera frame. In a hidden tab the
+camera sets the pace. One body of material per camera carries on through a new size and from
+the lobby into the call. The call chooses its own bitrate, which still softens fine detail.
+
+Frames and the person model stay on the device; the extension
 makes no requests. With an effect already chosen, the call sees black until
 the effect is ready, and black again if it fails, until someone picks Off. The person stays
 recognisable, so this is not a disguise. It uses stock Chrome WebGPU and does not need Fawn.
@@ -213,9 +221,9 @@ Low voices get a higher companion and high voices a lower one. It follows about 
 behind and stops when you do. It is following, not predicting: it never says a word you
 have not begun.
 
-It is off until chosen. If Voice is on Solo when the call opens its microphone, the call
-gets the original track and Unison starts the next time the microphone is opened. Your own
-voice passes through at its original level, with the companion added at 0.8. Others hear
+It is off until chosen, and can be turned on or off during a call. The microphone always
+goes through the audio worklet; on Solo it comes out sample for sample. If the worklet cannot
+start, the call gets the original microphone. Your own voice passes through at its original level, with the companion added at 0.8. Others hear
 it; you do not hear it locally. Nothing is recorded, transcribed or sent anywhere else.
 
 `companion.js` runs in an AudioWorklet and uses Jinxycat's pitch analysis and stop gate from
