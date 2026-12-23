@@ -2,10 +2,13 @@
 
 The C runtime passes the speed, memory and output rules that
 `docs/c-migration/MIGRATION.md` requires before Zig can be retired, on all three
-platforms. Zig cannot be retired on macOS or Linux yet. C refuses to sample one mip
-level or array layer of a texture while it renders to another, which is how mipmaps
-are usually made. Zig does this correctly on both. Every limit in [CRITERIA.md](CRITERIA.md) was set before the first run
-and none was changed. This replaces the withdrawn
+platforms. Zig stays until the WebGPU conformance suite has been compared on both
+runtimes. The first version of this report found one thing only Zig could do: sample
+one mip level or array layer of a texture while rendering to another, which is how
+mipmaps are usually made. C now does it on all three platforms.
+
+Every limit in [CRITERIA.md](CRITERIA.md) was set before the first run and none was
+changed. This replaces the withdrawn
 [Apple M3 comparison](../20261223-m3-c-zig-node/README.md).
 
 | Rule | Limit | Apple M3, Metal | Radeon 8060S, Vulkan | Radeon laptop GPU, D3D12 |
@@ -31,15 +34,16 @@ All 93 Node integration tests, on both runtimes and the same source:
 | Linux | 91 | 1 | 86 | 6 | none |
 | Windows | 87 | 4 | 25 | 66 | none |
 
-The rest were skipped. This table compares whole test files, so it can hide a
+The rest were skipped. With the fixes described below, C passes 89 on macOS, 91 on
+Linux and 88 on Windows. Nothing that passed before fails now. This table compares whole test files, so it can hide a
 difference inside a file that fails on both. Each of those files was also compared by
 where it stops:
 
 - `texture-view-swizzle` on macOS: Zig reads swizzled views correctly and fails later,
   on color attachments. C refused to bind them. It now passes the whole file.
-- `3d-color-attachment` on macOS: C refuses a valid depth slice. Zig accepts it and
-  writes to the wrong slice.
-- `render-pass-descriptor` on macOS: C gets further than Zig.
+- `3d-color-attachment` on macOS: C refused a valid depth slice. Zig accepts it and
+  writes to the wrong slice. C now passes.
+- `render-pass-descriptor` on macOS: C got further than Zig, and now passes.
 - `c-modules` needs a C program that had not been built, and does not use either
   runtime. Built, it passes on macOS and Linux. It was not repeated on Windows.
 - `timestamp-normalization` on Windows lacked a source file. With it, C passes and Zig
@@ -52,26 +56,46 @@ C and gives the right shader output on all three.
 
 ## Texture and rendering operations
 
-Six native Metal clients, which run only on C, aborted. [operations.mjs](operations.mjs)
-tries those operations and close variants on both runtimes through the package, with
-expected values taken from the specification:
+[operations.mjs](operations.mjs) runs 24 operations on both runtimes through the
+package, with expected values taken from the specification. They come from six native
+Metal clients that aborted on C, plus close variants:
 
-| Correct out of 23 | C | Zig | Works on Zig only |
-|---|---|---|---|
-| Apple M3, Metal | 8 | 5 | `mipgen`, `layergen` |
-| Radeon 8060S, Vulkan | 20 | 12 | `mipgen`, `layergen` |
-| Radeon laptop GPU, D3D12 | 19 | 0 | none |
+| Correct out of 24 | C before the fixes | C after | Zig | Works on Zig only |
+|---|---|---|---|---|
+| Apple M3, Metal | 8 | 23 | 5 | none |
+| Radeon 8060S, Vulkan | 20 | 23 | 12 | none |
+| Radeon laptop GPU, D3D12 | 19 | 23 | 0 | none |
 
-`mipgen` and `layergen` sample one mip level or layer while rendering to another. C
-refuses both on all three platforms.
+The first version of this table said 23 operations. The script always had 24, and the
+count was wrong. On Metal, the column before the fixes already has the swizzle fix.
 
-C on Metal also gets these wrong: point lists, rendering to or clearing a slice of a
-3D texture, reading a depth or stencil attachment while it is attached, and a storage
-texture read after a write. It also rejects anisotropy above 16 on Metal and D3D12,
-where WebGPU clamps it. `bgra8unorm-storage` is offered on all three and works on none.
+The fixes: reading one part of a texture while rendering to another, on all three;
+point lists, slices of 3D textures, reading an attached depth or stencil texture,
+reading a storage texture after a write, and sample masks without a color target, on
+Metal; and clamping anisotropy above 16 on Metal and D3D12. They came after the timed
+rounds, which were not repeated. No timed case renders or samples a texture.
 
-The Metal column uses C with the swizzle fix, which came after the timed round. That
-fix changes only Metal texture views, which no timed case uses.
+`bgra8unorm-storage` is offered by C on all three platforms and works on neither
+runtime.
+
+After the fixes, all 88 native clients that build on macOS pass on the M3, and all 90
+Linux GPU clients pass on the Radeon. On Windows, only the nine clients that cover this
+work were run. They pass.
+
+## Conformance suite
+
+The first part of the WebGPU conformance suite was run on both runtimes, case by case:
+`webgpu:api,operation,*` on Linux with software Vulkan.
+
+| 10,013 cases | Pass | Fail | Skip | Crash | Warning |
+|---|---|---|---|---|---|
+| C | 7,176 | 80 | 2,754 | 3 | 0 |
+| Zig | 6,508 | 1,696 | 1,787 | 21 | 1 |
+
+Zig passes 342 cases that C skips. All of them need `texture-formats-tier1`, which
+requires blending on the snorm formats. That driver cannot blend them, so C does not
+offer the feature. Zig offers it anyway. Validation, shaders and other GPUs have not
+been compared yet.
 
 ## Where C is slower
 
@@ -108,8 +132,8 @@ which it had ignored for both runtimes.
 
 - It measures compute, uploads and readback in Node. It does not time rendering, Bun
   or a browser.
-- Features were compared through these tests and 23 operations only. Another feature
-  could still work on Zig and fail on C.
+- Another feature could still work on Zig and fail on C. The part of the conformance
+  suite compared so far does not contain the mipmap case above.
 - The Mac was shared: its one-minute load was 4 to 15 during the round. The Linux
   machine was idle. No load was recorded on Windows.
 - Windows used explicit bind group layouts, because Zig's D3D12 backend rejects
@@ -122,9 +146,13 @@ which it had ignored for both runtimes.
 ## Repeat it
 
 C, the addon and the package come from Fawn tree
-`c2b086da6a11deb2026daf841d7e4cc78e34c397`. Zig comes from `9ccf435e90`, built with
+`c2b086da6a11deb2026daf841d7e4cc78e34c397`. Zig comes from `ec304d749f`, built with
 Zig 0.15.2: `zig build dropin -Doptimize=ReleaseFast`, plus
 `-Dtarget=x86_64-windows` for Windows. Library digests are in each results file.
+
+The repository's commits were renumbered on 2026-12-23, with no file changed.
+CRITERIA.md keeps the old numbers: `9ccf435e90` is now `ec304d749f`, and `5a4b4337d6`
+is now `edb95f4729`.
 
 Build `nocache.c` as a Node addon, set `NOCACHE` to its path and `DOE_WEBGPU_LIB` to
 one library, and on Windows set `EXPLICIT_LAYOUT=1`. Then run

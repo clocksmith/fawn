@@ -54,3 +54,6 @@ in the order above, save each output as `run-NN-c.json` or `run-NN-z.json`, and 
 The packed `doe-gpu` and `doe-gpu-darwin-arm64` packages, staged from that C build in
 a checkout with no `runtime/zig`, also pass the required clean-install test: a new
 project loads the C library with the digest above and its shader output matches.
+
+Commits in this folder were renumbered on 2026-12-23, with no file changed:
+`9ccf435e90` is now `ec304d749f`, and `c98a666a11` is now `6d34b9a1b6`.
