@@ -1,6 +1,7 @@
 # C against Zig in Node on Apple M3, 2026-12-23
 
-**This result is withdrawn while it is repeated.** The large test shader ended in
+**This result is withdrawn.** The
+[repeated comparison](../20261223-c-zig-node/README.md) replaces it. The large test shader ended in
 `s != s`, which Zig compiles to a comparison that is always false. A driver can then
 delete the shader's work, so the large pipeline case did not compare equal work. A
 first look with a corrected shader has C about 1.6 times slower on that case, which
