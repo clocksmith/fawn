@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { DEVICE_TYPE, QUEUE_FLAG } from './vulkan-constants.js';
 import { VulkanDriver } from './vulkan-driver.js';
+import { webgpuFeatures } from './vulkan-features.js';
 import { selectFormats } from './vulkan-names.js';
 import { wide } from './vulkan-objects.js';
 
@@ -12,10 +13,10 @@ const LIMIT_COUNT = 64;
 const NAME_BYTES = 256;
 const FEATURE_WORDS = 2;
 const FORMAT_WORDS = 3;
-const OPTIMAL_TILING = 1;
+const FORMAT_WORD = Object.freeze({ FEATURES: 0, SAMPLE_COUNTS: 1, IS_3D: 2 });
 const MAX_MEMORY_TYPES = 32;
 const WORD = Object.freeze({
-  API_VERSION: 0, VENDOR: 2, DEVICE: 3, TYPE: 4, MIN_SUBGROUP: 5, MAX_SUBGROUP: 6, FEATURES: 9, TYPE_COUNT: 11, TYPES: 12, HEAPS: 76, FAMILY_COUNT: 108,
+  API_VERSION: 0, VENDOR: 2, DEVICE: 3, TYPE: 4, MIN_SUBGROUP: 5, MAX_SUBGROUP: 6, SUBGROUP_STAGES: 7, SUBGROUP_OPERATIONS: 8, FEATURES: 9, TYPE_COUNT: 11, TYPES: 12, HEAPS: 76, FAMILY_COUNT: 108,
   FAMILIES: 109,
 });
 const HEAP_COUNT = 16;
@@ -33,7 +34,7 @@ const NATIVE_FEATURES = Object.freeze([
   'drawIndirectFirstInstance', 'depthClamp', 'depthBiasClamp', 'samplerAnisotropy', 'textureCompressionETC2', 'textureCompressionASTC_LDR',
   'textureCompressionBC', 'vertexPipelineStoresAndAtomics', 'fragmentStoresAndAtomics', 'shaderStorageImageExtendedFormats',
   'shaderStorageImageReadWithoutFormat', 'shaderStorageImageWriteWithoutFormat', 'shaderClipDistance', 'geometryShader', 'shaderInt16',
-  'storageBuffer16BitAccess', 'uniformAndStorageBuffer16BitAccess', 'storageInputOutput16', 'shaderFloat16', 'timelineSemaphore',
+  'storageBuffer16BitAccess', 'uniformAndStorageBuffer16BitAccess', 'storageInputOutput16', 'storagePushConstant16', 'shaderFloat16', 'timelineSemaphore',
   'vulkanMemoryModel', 'shaderSubgroupExtendedTypes', 'robustImageAccess', 'dynamicRendering', 'shaderZeroInitializeWorkgroupMemory',
   'shaderDemoteToHelperInvocation', 'subgroupSizeControl', 'computeFullSubgroups', 'shaderIntegerDotProduct', 'maintenance4',
   'robustBufferAccess2', 'robustImageAccess2', 'depthClipEnable', 'maintenance5',
@@ -63,6 +64,7 @@ function readAdapter(native, index) {
   return {
     index, apiVersion: words[WORD.API_VERSION], vendorID: words[WORD.VENDOR], deviceID: words[WORD.DEVICE], type: words[WORD.TYPE],
     subgroupMinSize: words[WORD.MIN_SUBGROUP], subgroupMaxSize: words[WORD.MAX_SUBGROUP],
+    subgroups: { stages: words[WORD.SUBGROUP_STAGES], operations: words[WORD.SUBGROUP_OPERATIONS] },
     name: new TextDecoder().decode(name.subarray(0, name.indexOf(0))),
     featureWords, features: new Set(NATIVE_FEATURES.filter((_, bit) => featureWords[bit >>> 5] >>> (bit & 31) & 1)),
     types: Array.from({ length: Math.min(words[WORD.TYPE_COUNT], MAX_MEMORY_TYPES) }, (_, i) =>
@@ -130,13 +132,15 @@ function openAdapter({ abiPath = process.env.DOE_JS_VULKAN_NODE_ABI, adapterType
       return null;
     }
     const formatWords = new Uint32Array(FORMAT_WORDS);
-    adapter.formats = selectFormats((format, features) => {
+    const query = format => {
       check(native, native.format(adapter.index, format, formatWords));
-      return (formatWords[OPTIMAL_TILING] & features) === features;
-    });
+      return { features: formatWords[FORMAT_WORD.FEATURES], sampleCounts: formatWords[FORMAT_WORD.SAMPLE_COUNTS], is3D: formatWords[FORMAT_WORD.IS_3D] === 1 };
+    };
+    adapter.formats = selectFormats((format, features) => (query(format).features & features) === features);
+    const features = webgpuFeatures(adapter, name => query(adapter.formats[name]));
     return {
       info: describe(adapter, adapterType),
-      features: [],
+      features,
       limits: webgpuLimits(adapter),
       openDevice({ onLost }) {
         // Everything the driver knows how to use is enabled. The frontend decides what an app may use.

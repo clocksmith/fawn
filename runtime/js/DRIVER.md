@@ -92,6 +92,9 @@ the app created with only `INDIRECT` or `QUERY_RESOLVE`.
 | `unmapBuffer(buffer)` | Ends the mapping. Later queue work sees the written bytes. Also called for a mapping the app cancelled after `mapBuffer` resolved. |
 | `writeBuffer(buffer, offset, bytes)` | Queue-ordered write. `offset` and length are multiples of four. The frontend also uses it for `mappedAtCreation` contents of buffers without a map usage, so `COPY_DST` may be missing from `usage`. |
 
+The extra copy per mapping is deliberate: a range over live device memory would let writes to a `READ` mapping change
+the buffer, and a range moved to another owner would outlive its memory. Do not replace it with external memory.
+
 The frontend gives the app its own `ArrayBuffer`s for mapped ranges and moves the bytes with `readMapped` and
 `writeMapped`. A driver never detaches anything.
 

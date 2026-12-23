@@ -155,10 +155,17 @@ int32_t doe_js_vk_adapter(DoeVulkan *vk, uint32_t index, uint32_t *words, double
 int32_t doe_js_vk_format(DoeVulkan *vk, uint32_t index, uint32_t format, uint32_t *words) {
     if (index >= vk->adapter_count) return malformed(vk, "adapter index");
     VkFormatProperties properties;
+    words[0] = words[1] = words[2] = 0;
+    if (format == VK_FORMAT_UNDEFINED) return VK_SUCCESS;
     vk->GetPhysicalDeviceFormatProperties(vk->adapters[index], (VkFormat)format, &properties);
-    words[0] = properties.linearTilingFeatures;
-    words[1] = properties.optimalTilingFeatures;
-    words[2] = properties.bufferFeatures;
+    words[0] = properties.optimalTilingFeatures;
+    VkImageFormatProperties image;
+    if (words[0] & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT &&
+        vk->GetPhysicalDeviceImageFormatProperties(vk->adapters[index], (VkFormat)format, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL,
+            VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, 0, &image) == VK_SUCCESS) words[1] = image.sampleCounts;
+    if (words[0] & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT)
+        words[2] = vk->GetPhysicalDeviceImageFormatProperties(vk->adapters[index], (VkFormat)format, VK_IMAGE_TYPE_3D, VK_IMAGE_TILING_OPTIMAL,
+            VK_IMAGE_USAGE_SAMPLED_BIT, 0, &image) == VK_SUCCESS;
     return VK_SUCCESS;
 }
 

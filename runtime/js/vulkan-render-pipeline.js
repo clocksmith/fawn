@@ -37,7 +37,8 @@ function targetWords(target, formats) {
     ...[color, alpha].flatMap(({ operation, srcFactor, dstFactor }) => [BLEND_FACTOR[srcFactor], BLEND_FACTOR[dstFactor], BLEND_OPERATION[operation]])];
 }
 
-function createRenderPipeline({ objects }, formats, { layout, vertex, primitive, depthStencil, multisample, fragment }) {
+/** `clampsDepth`: the device can clamp depth and clip it, or not, independently. */
+function createRenderPipeline({ objects }, formats, clampsDepth, { layout, vertex, primitive, depthStencil, multisample, fragment }) {
   const buffers = [], attributes = [];
   vertex.buffers.forEach((buffer, i) => {
     if (!buffer?.attributes.length) return;
@@ -49,9 +50,10 @@ function createRenderPipeline({ objects }, formats, { layout, vertex, primitive,
   try {
     shaders.push(createShader(objects, vertex.stage));
     if (fragment) shaders.push(createShader(objects, fragment.stage));
+    // WebGPU clamps the depth a fragment shader writes to the viewport's range, whether or not primitives are clipped.
     const isStrip = primitive.topology.endsWith('strip');
     const words = Uint32Array.of(layout.slot, shaders[0].slot, shaders[1]?.slot ?? 0, TOPOLOGY[primitive.topology], flag(isStrip), CULL_MODE[primitive.cullMode],
-      FRONT_FACE[primitive.frontFace], flag(primitive.unclippedDepth), flag(!primitive.unclippedDepth), multisample.count, multisample.mask,
+      FRONT_FACE[primitive.frontFace], flag(clampsDepth), flag(!primitive.unclippedDepth), multisample.count, multisample.mask,
       flag(multisample.alphaToCoverageEnabled), ...depthStencilWords(depthStencil, formats), buffers.length / 3, attributes.length / 4, targets.length,
       ...buffers, ...attributes, ...targets.flatMap(target => targetWords(target, formats)));
     const names = entryPointNames(shaders), slot = objects.take();
