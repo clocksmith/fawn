@@ -62,6 +62,20 @@ function leafCount(type, limit) {
   return type.kind === 'matrix' ? type.columns : 1;
 }
 
+const gaps = new WeakMap();
+/** Whether a value of this type leaves bytes of its memory unused. A store must not change those bytes. */
+function hasGaps(type) {
+  if (type.kind === 'matrix') return type.stride !== type.column.size;
+  if (type.kind !== 'struct' && type.kind !== 'array') return false;
+  let known = gaps.get(type);
+  if (known === undefined) {
+    known = type.kind === 'array' ? type.stride !== type.element.size || hasGaps(type.element) :
+      type.members.some(member => hasGaps(member.type)) || type.members.reduce((sum, member) => sum + member.type.size, 0) !== type.size;
+    gaps.set(type, known);
+  }
+  return known;
+}
+
 class MemoryLowering {
   constructor(program) {
     this.program = program;
@@ -196,7 +210,7 @@ class MemoryLowering {
   parts(path) {
     const { type } = path;
     if (type.kind === 'struct') return type.members.map((_, i) => this.member(path, i));
-    return Array.from({ length: type.count }, (_, i) => this.element(path, u32(i)));
+    return Array.from({ length: type.columns ?? type.count }, (_, i) => this.element(path, u32(i)));
   }
   /** Visit matching parts of two paths of one composite type. Long arrays use a loop. */
   eachPart(a, b, action) {
@@ -285,6 +299,9 @@ class MemoryLowering {
     if (root.layout === 'bytes' || root.layout === 'explicit') {
       if (type.kind === 'struct' || type.kind === 'array') { this.storeComposite(path, value); return; }
       if (root.layout === 'bytes') { this.storeBytes(path, value); return; }
+    } else if (root.space === 'storage' && this.target.writesPadding && hasGaps(type)) {
+      this.storeComposite(path, value);
+      return;
     }
     this.emit({ kind: 'store', path, value });
   }

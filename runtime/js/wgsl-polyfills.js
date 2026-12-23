@@ -54,10 +54,10 @@ const TEMPLATES = {
   asinh: () => 'fn f(x: T) -> T { return sign(x) * log(abs(x) + sqrt(x * x + T(1))); }',
   acosh: () => 'fn f(x: T) -> T { return log(x + sqrt(x * x - T(1))); }',
   atanh: () => 'fn f(x: T) -> T { return T(0.5) * log((T(1) + x) / (T(1) - x)); }',
-  // Two steps, so that neither power of two leaves the range of the exponent field.
+  // Three steps, because the exponent field cannot hold the power that takes the largest float to zero.
   ldexp: ({ element }) => (element === F16 ? 'fn f(x: T, n: I) -> T { return T(ldexp(F(x), n)); }' :
-    `fn f(x: T, n: I) -> T { let e = clamp(n, I(-252), I(254)); let half = e >> U(1);
-      return x * bitcast<T>((half + I(127)) << U(23)) * bitcast<T>((e - half + I(127)) << U(23)); }`),
+    `fn f(x: T, n: I) -> T { let e = clamp(n, I(-280), I(280)); let a = e / I(3); let b = (e - a) / I(2);
+      return x * bitcast<T>((a + I(127)) << U(23)) * bitcast<T>((b + I(127)) << U(23)) * bitcast<T>((e - a - b + I(127)) << U(23)); }`),
   frexpExponent: ({ element }) => (element === F16 ? 'fn f(x: T) -> I { return frexp(F(x)).exp; }' :
     `fn f(x: T) -> I { ${floatBits} return select(I(e) - I(126), I(0), e == U(0)); }`),
   frexpFraction: ({ element }) => (element === F16 ? 'fn f(x: T) -> T { return T(frexp(F(x)).fract); }' :

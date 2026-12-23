@@ -5,6 +5,7 @@
 //   layout(space, type)  how a buffer is read: 'direct', 'explicit' (no whole structures), 'words', 'bytes'
 //   missing              built-in functions to replace by WGSL code
 //   clampsTexels         texel coordinates must be kept inside the texture
+//   writesPadding        storing a whole structure or matrix can change the unused bytes inside it
 //   emulatesDiscard      `discard` must not end the invocation, so a flag records it
 import { WGSLError } from './wgsl-error.js';
 import { convertValue } from './wgsl-const.js';
@@ -204,7 +205,9 @@ class Program {
   }
   polyfill(name, type) {
     const declaration = polyfillFunction(name, type);
-    return this.specialize(declaration, declaration.params.map(param => ({ kind: 'temp', type: param.type }))).lowered;
+    const { lowered } = this.specialize(declaration, declaration.params.map(param => ({ kind: 'temp', type: param.type })));
+    lowered.pure = true; // It uses no variables of the module.
+    return lowered;
   }
 
   // === Stage inputs ===
