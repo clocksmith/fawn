@@ -44,8 +44,9 @@ class DeviceCore {
       return;
     }
     const error = new ERROR_CLASSES[kind](message);
-    // A task of its own: the event must not run inside the call that failed.
-    setImmediate(() => this.dispatchUncaptured(kind, error));
+    // Not inside the call that failed, but before anything the app awaits, so that a refused shader is on the console
+    // before the wrong result it causes.
+    queueMicrotask(() => this.dispatchUncaptured(kind, error));
   }
 
   dispatchUncaptured(kind, error) {

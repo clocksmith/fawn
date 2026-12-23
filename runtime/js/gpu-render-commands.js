@@ -3,6 +3,7 @@ import { COMMAND } from './driver-contract.js';
 import { requireBuffer } from './gpu-buffer.js';
 import { GPUBufferUsage } from './gpu-constants.js';
 import { describe } from './gpu-core.js';
+import { UNLIMITED } from './gpu-internal.js';
 import { KIND, requireState, stateOf } from './gpu-object.js';
 import { PassState, bindingProblem, setBindGroup, setImmediates } from './gpu-pass.js';
 import { canRecord, insertDebugMarker, popDebugGroup, pushDebugGroup } from './gpu-recorder.js';
@@ -163,7 +164,10 @@ function drawIndirect(state, buffer, offset, isIndexed) {
       commands.push(opcode, buffer.native, offset);
       return;
     }
-    const draw = { position: commands.length, buffer, offset, isIndexed, indexCount: isIndexed ? state.indexBuffer.count : 0 };
+    const draw = {
+      position: commands.length, buffer, offset, isIndexed,
+      limit: Math.min(isIndexed ? state.indexBuffer.count : state.maxVertex, UNLIMITED), instances: Math.min(state.maxInstance, UNLIMITED),
+    };
     if (state.kind === KIND.BUNDLE_ENCODER) {
       (state.indirects ??= []).push(draw);
       commands.push(opcode, buffer.native, offset);
@@ -176,7 +180,7 @@ function drawIndirect(state, buffer, offset, isIndexed) {
 
 /** Queue a check of the draw's arguments before the pass. Returns where the checked copy will be. */
 function checkIndirectDraw(state, draw) {
-  state.prologue ??= state.device.internal.beginChecks();
+  state.prologue ??= state.device.internal.beginChecks(state.recorder);
   return state.device.internal.checkDraw(state.prologue, draw);
 }
 

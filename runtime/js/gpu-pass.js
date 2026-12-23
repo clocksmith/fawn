@@ -28,7 +28,6 @@ class PassState {
     this.offsets = new Array(core.limits.maxBindGroups).fill(NO_OFFSETS);
     this.bindingsChecked = false;
     this.immediateMask = 0; // one bit per 4-byte word that has been set
-    this.immediates = null; // current words, to restore after an internal pass used the same range
     this.scope = null; // render passes and bundles: one usage scope for the whole pass
     this.boundGroups = null; // render passes and bundles: driver handles for the pass descriptor
   }
@@ -162,10 +161,7 @@ function setImmediates(state, argumentCount, rawOffset, data, rawDataOffset, raw
     bytes.set(isView ? new Uint8Array(data.buffer, data.byteOffset + start, size) : new Uint8Array(data, start, size));
     if ((state.immediateMask | wordMask(offset, size)) >>> 0 !== state.immediateMask) state.bindingsChecked = false;
     state.immediateMask = (state.immediateMask | wordMask(offset, size)) >>> 0;
-    const words = new Uint32Array(bytes.buffer);
-    state.immediates ??= new Uint32Array(maxImmediateSize / BYTES_PER_WORD);
-    state.immediates.set(words, offset / BYTES_PER_WORD);
-    state.commands.push(COMMAND.SET_IMMEDIATES, offset, words);
+    state.commands.push(COMMAND.SET_IMMEDIATES, offset, new Uint32Array(bytes.buffer));
   }
 }
 

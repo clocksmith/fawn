@@ -180,7 +180,7 @@ function resolveQuerySet(state, querySet, firstQuery, queryCount, destination, d
   commands.push(COMMAND.RESOLVE_QUERY_SET, querySet.native, firstQuery, queryCount, destination.native, destinationOffset);
   const needsConversion = querySet.type === 'timestamp' && core.driver.traits.timestampPeriod !== 1;
   // A destroyed destination cannot be submitted, and cannot be bound either.
-  if (needsConversion && !destination.destroyed) core.internal.convertTimestamps(commands, destination, destinationOffset, queryCount);
+  if (needsConversion && !destination.destroyed) core.internal.convertTimestamps(state, commands, destination, destinationOffset, queryCount);
 }
 
 // === Creation and finish ===
@@ -192,7 +192,7 @@ function createCommandEncoder(core, rawDescriptor) {
 
 function finish(state, label) {
   const { device: core } = state;
-  const buffer = { kind: KIND.COMMAND_BUFFER, label, device: core, valid: false, isConsumed: false, commands: null, resources: null };
+  const buffer = { kind: KIND.COMMAND_BUFFER, label, device: core, valid: false, isConsumed: false, commands: null, resources: null, pages: null };
   if (state.status === STATUS.ENDED) {
     core.report('validation', 'finish: the encoder has already finished');
     return buffer;
@@ -200,12 +200,28 @@ function finish(state, label) {
   if (state.status === STATUS.LOCKED) state.fail('finish: a pass is still open');
   if (state.debugDepth !== 0) state.fail(`finish: ${state.debugDepth} debug groups are still open`);
   state.status = STATUS.ENDED;
-  if (state.problem !== null) core.report('validation', state.problem);
-  else Object.assign(buffer, { valid: true, commands: state.commands, resources: state.resources });
+  if (state.problem !== null) {
+    core.report('validation', state.problem);
+    state.pages?.release();
+  } else if (uploadPages(core, state.pages)) {
+    Object.assign(buffer, { valid: true, commands: state.commands, resources: state.resources, pages: state.pages });
+  }
   // The command buffer owns the recording now. An app may keep the encoder object around.
   state.commands = null;
   state.resources = null;
+  state.pages = null;
   return buffer;
+}
+
+function uploadPages(core, pages) {
+  if (pages === null || core.isLost) return true;
+  try {
+    pages.upload();
+    return true;
+  } catch (error) {
+    core.capture(error);
+    return false;
+  }
 }
 
 export { GPUCommandBuffer, GPUCommandEncoder, createCommandEncoder };

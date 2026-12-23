@@ -117,19 +117,12 @@ function dispatchIndirect(state, buffer, offset) {
     commands.push(COMMAND.DISPATCH_INDIRECT, buffer.native, offset);
     return;
   }
-  const checked = core.internal.checkDispatch(commands, buffer, offset);
-  restoreState(state, core.internal.groupCount);
+  const checked = core.internal.checkDispatch(recorder, commands, buffer, offset);
+  // The check replaced the pipeline and bind group 0; put the app's back.
+  commands.push(COMMAND.SET_COMPUTE_PIPELINE, state.pipeline.native);
+  if (state.groups[0] === null) commands.push(COMMAND.SET_BIND_GROUP, 0, null, 0);
+  else emitBindGroup(commands, 0, state.groups[0], state.offsets[0]);
   commands.push(COMMAND.DISPATCH_INDIRECT, checked.buffer, checked.offset);
-}
-
-/** Put back what an internal dispatch in this pass replaced: pipeline, first bind groups and immediates. */
-function restoreState({ commands, pipeline, groups, offsets, immediates }, groupCount) {
-  commands.push(COMMAND.SET_COMPUTE_PIPELINE, pipeline.native);
-  for (let i = 0; i < groupCount; i++) {
-    if (groups[i] === null) commands.push(COMMAND.SET_BIND_GROUP, i, null, 0);
-    else emitBindGroup(commands, i, groups[i], offsets[i]);
-  }
-  if (immediates !== null) commands.push(COMMAND.SET_IMMEDIATES, 0, immediates.slice());
 }
 
 function convertComputePassDescriptor(value) {

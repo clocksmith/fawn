@@ -185,6 +185,8 @@ function consume(buffer) {
   buffer.isConsumed = true;
   buffer.commands = null;
   buffer.resources = null;
+  buffer.pages?.release(); // later writes to these pages are ordered after this submission
+  buffer.pages = null;
 }
 
 const createQueue = (core, label) => new GPUQueue(CONSTRUCT, { kind: KIND.QUEUE, label, device: core });

@@ -110,7 +110,8 @@ class GPUTexture extends GPUObjectBase {
   get dimension() { return stateOf(this, KIND.TEXTURE).dimension; }
   get format() { return stateOf(this, KIND.TEXTURE).format; }
   get usage() { return stateOf(this, KIND.TEXTURE).usage; }
-  get textureBindingViewDimension() { return stateOf(this, KIND.TEXTURE).bindingViewDimension; }
+  // Only compatibility-mode devices use the value; a core device always reports undefined.
+  get textureBindingViewDimension() { return undefined; }
 
   createView(descriptor) { return new GPUTextureView(CONSTRUCT, createView(stateOf(this, KIND.TEXTURE), descriptor)); }
 
@@ -138,14 +139,13 @@ function createTexture(core, rawDescriptor) {
   const usage = toU32(required(raw.usage, 'descriptor.usage'), 'descriptor.usage');
   const viewFormats = raw.viewFormats === undefined ? [] : toSequence(raw.viewFormats, 'descriptor.viewFormats',
     (item, path) => toEnum(item, TEXTURE_FORMAT_NAMES, path));
-  const bindingViewDimension = raw.textureBindingViewDimension === undefined ? undefined
-    : toEnum(raw.textureBindingViewDimension, VIEW_DIMENSIONS, 'descriptor.textureBindingViewDimension');
+  if (raw.textureBindingViewDimension !== undefined) toEnum(raw.textureBindingViewDimension, VIEW_DIMENSIONS, 'descriptor.textureBindingViewDimension');
   requireFormatFeature(core, format, 'descriptor.format');
   viewFormats.forEach((name, i) => requireFormatFeature(core, name, `descriptor.viewFormats[${i}]`));
   const descriptor = { label, dimension, format, width, height, depthOrArrayLayers, mipLevelCount, sampleCount, usage, viewFormats };
   const state = {
     kind: KIND.TEXTURE, label, device: core, valid: false, native: null, width, height, depthOrArrayLayers, mipLevelCount,
-    sampleCount, dimension, format, usage, viewFormats, bindingViewDimension, info: core.format(format).info,
+    sampleCount, dimension, format, usage, viewFormats, info: core.format(format).info,
     layers: dimension === '2d' ? depthOrArrayLayers : 1, destroyed: false,
   };
   if (core.isLost) return new GPUTexture(CONSTRUCT, state);

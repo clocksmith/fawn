@@ -103,26 +103,33 @@ function create(core, action, name, args) {
   return action(core, args[0]);
 }
 
-// Closes the driver of a device that the app dropped without destroy(). Nothing the driver holds may point
-// back at the core, or the core would never be collected.
+// Closes the driver of a device that the app dropped without destroy(). Nothing the driver holds may point back at the
+// core, or neither would ever be collected. Closures of one function share their variables, so the loss callback
+// is made in a function that never sees the core itself.
 const abandoned = new FinalizationRegistry(driver => { driver.close().catch(() => {}); });
+
+/** Where a driver reports loss. `core` is a WeakRef once the device exists; a loss before that is kept in `early`. */
+function createLossReceiver() {
+  const receiver = { core: null, early: null, onLost: null };
+  receiver.onLost = message => {
+    if (receiver.core === null) receiver.early = message;
+    else receiver.core.deref()?.lose('unknown', message);
+  };
+  return receiver;
+}
 
 /** Open a device on a contract adapter. `features` and `limits` have been checked against it. */
 async function openDevice(adapter, { features, limits, adapterInfo, label = '', queueLabel = '' }) {
-  let core;
-  let early = null; // a loss reported before the core exists
-  const driver = checkDriver(await adapter.openDevice({ features, limits, onLost(message) {
-    if (core === undefined) early = message;
-    else core.deref()?.lose('unknown', message);
-  } }));
-  const state = new DeviceCore({ driver, features, limits, isSoftware: adapter.info.adapterType === 'software' });
-  core = new WeakRef(state);
-  state.internal = new InternalPasses(state);
-  state.target = new GPUDevice(CREATE, state, adapterInfo, label, queueLabel);
-  state.onClose = () => abandoned.unregister(state);
-  abandoned.register(state, driver, state);
-  if (early !== null) state.lose('unknown', early);
-  return state.target;
+  const receiver = createLossReceiver();
+  const driver = checkDriver(await adapter.openDevice({ features, limits, onLost: receiver.onLost }));
+  const core = new DeviceCore({ driver, features, limits, isSoftware: adapter.info.adapterType === 'software' });
+  receiver.core = new WeakRef(core);
+  core.internal = new InternalPasses(core);
+  core.target = new GPUDevice(CREATE, core, adapterInfo, label, queueLabel);
+  core.onClose = () => abandoned.unregister(core);
+  abandoned.register(core, driver, core);
+  if (receiver.early !== null) core.lose('unknown', receiver.early);
+  return core.target;
 }
 
 export { GPUDevice, openDevice };
