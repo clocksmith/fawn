@@ -1,6 +1,7 @@
 // The module, reflection and generator interface used by the WebGPU frontend and the drivers.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { denseSlots } from './wgsl-msl.js';
 import { createWGSLModule, generateHLSL, generateMSL, generateSPIRV, reflectWGSL } from './wgsl.js';
 
 const source = `
@@ -68,4 +69,18 @@ test('generators share the module and honour driver slots', () => {
   assert.match(hlsl, /register\(b2, space0\)/);
   assert.match(hlsl, /register\(u3, space1\)/);
   assert.equal(targetProfile, 'cs_6_0');
+});
+
+test('default Metal slots count each kind from zero in every entry point', () => {
+  const kinds = ['buffer', 'texture', 'sampler', 'storage-texture', 'buffer', 'external-texture', 'sampler'];
+  assert.deepEqual([...denseSlots(kinds.map(kind => ({ kind }))).values()], [0, 0, 0, 1, 1, 2, 1]);
+  const module = createWGSLModule(`
+    @group(0) @binding(0) var<storage, read_write> a: array<u32>;
+    @group(0) @binding(1) var<storage, read_write> b: array<u32>;
+    @compute @workgroup_size(1) fn first() { a[0] = 1u; }
+    @compute @workgroup_size(1) fn second() { b[0] = 1u; }`);
+  for (const [entryPoint, binding] of [['first', 0], ['second', 1]]) {
+    assert.deepEqual(generateMSL(module, { stage: 'compute', entryPoint }).bindings,
+      [{ group: 0, binding, table: 'buffer', slot: 0 }]);
+  }
 });

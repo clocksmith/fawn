@@ -69,16 +69,21 @@ Immediates are the push constant block at offset 0.
 
 ### Metal
 
-Metal numbers buffers, textures and samplers separately. `slot(group, binding)` returns the index in the table of
-that resource's kind. Derive it from the pipeline layout: walk the groups and their sorted entries, and count each
-kind from zero. A bind group then keeps its slots across every pipeline with that layout, in both stages. Without
-`slot`, the used bindings are numbered the same way. `bindings` in the result is
+Metal numbers buffers, textures and samplers separately, and separately again for each shader stage.
+`slot(group, binding)` returns the index in the table of that resource's kind, for the stage being generated. For one
+stage, walk the groups of the pipeline layout and their entries sorted by binding, skip entries that stage cannot
+see, and count each kind from zero. A bind group then keeps its slots in that stage across every pipeline with the
+same layout. Do not count once over the whole layout: WebGPU limits resources per stage, so a valid render layout can
+hold 32 samplers while Metal has 16 sampler slots in each stage.
+
+Without `slot`, the same count runs over the bindings the entry point uses. That differs from the rule above when an
+explicit layout makes more entries visible than the shader uses. `bindings` in the result is
 `{ group, binding, table: 'buffer' | 'texture' | 'sampler', slot }`.
 
 | Buffer slot | Use |
 | --- | --- |
-| 0 to 19 | Bind group buffers (at most 12 uniform and 8 storage buffers per stage). |
-| 28 down to 21 | Suggested for vertex buffers: buffer `i` at `28 - i`. The shader only names attributes. |
+| 0 to 20 | Bind group buffers. At most 12 uniform and 8 storage buffers per stage by default. |
+| 28 down to 21 | Vertex buffer `i` at `28 - i`. The shader only names attributes. |
 | 29 | Immediates. |
 | 30 | `constant uint *`: the bound byte size of each buffer, indexed by its buffer slot. Needed only when `usesBufferSizes` is true. |
 
@@ -87,4 +92,5 @@ Vertex input `@location(n)` is `[[attribute(n)]]`.
 ### HLSL
 
 A resource uses register `b`, `t`, `u` or `s` with the number of its binding, in the space of its group. Vertex input
-`@location(n)` has the semantic `TEXCOORDn`.
+`@location(n)` has the semantic `TEXCOORDn`. Space 7 is reserved for hidden constants, so `maxBindGroups` must stay at
+7 or less.
