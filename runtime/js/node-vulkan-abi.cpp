@@ -132,6 +132,10 @@ struct Call {
         bool ordinary = false;
         require(napi_is_arraybuffer(env, backing, &ordinary) == napi_ok && ordinary,
                 "shared backing stores are not accepted by the Vulkan transport");
+        // Bun can move a small array's storage when it hands out the ArrayBuffer above, which leaves
+        // the first pointer stale. Ask again now that the storage has settled.
+        require(napi_get_typedarray_info(env, args[i], nullptr, nullptr, &data, nullptr, nullptr) == napi_ok,
+                "typed array has no storage");
         if (length)
             *length = count;
         return static_cast<T *>(data);
