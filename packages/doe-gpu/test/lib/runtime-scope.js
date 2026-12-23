@@ -14,6 +14,8 @@ const C_RUNTIME_RULES = Object.freeze([
 // Failures whose cause is known and whose fix is still to come. A note explains
 // the result in the table; it never changes it.
 const KNOWN_FAILURES = Object.freeze([
+  { test: 'test-integration-unobserved-errors.js', runtime: 'c',
+    reason: 'without an error scope or listener the C wrapper throws a validation error; WebGPU section 22.3 never does' },
   { test: 'test-integration-shader-semantics.js', runtime: 'c',
     reason: 'the C compiler rejects `override N: u32 = 6u; var<private> value: u32 = N;`, which WGSL allows' },
 ]);

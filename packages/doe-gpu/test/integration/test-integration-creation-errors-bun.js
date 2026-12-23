@@ -20,7 +20,16 @@ device.pushErrorScope('validation');
 const view = texture.createView({ baseMipLevel: 3 });
 const error = await device.popErrorScope();
 assert(error instanceof globalThis.GPUValidationError, `the rejected view is reported, got ${error}`);
-assert.equal(view._invalid, true, 'the view is invalid');
+const layout = device.createBindGroupLayout({
+  entries: [{ binding: 0, visibility: globalThis.GPUShaderStage.FRAGMENT, texture: {} }],
+});
+const bindError = async (resource) => {
+  device.pushErrorScope('validation');
+  device.createBindGroup({ layout, entries: [{ binding: 0, resource }] });
+  return device.popErrorScope();
+};
+assert.equal(await bindError(texture.createView()), null, 'a valid view binds');
+assert(await bindError(view) instanceof globalThis.GPUValidationError, 'the view is invalid');
 
 const events = [];
 device.addEventListener('uncapturederror', (event) => events.push(event.error));
