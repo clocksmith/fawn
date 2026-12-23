@@ -36,6 +36,13 @@ It throws `WGSLError` for an invalid module, an unknown entry point, or an unkno
 | `samplingPairs` | `[textureIndex, samplerIndex]` pairs used together, as indices into `bindings`. |
 | `inputs`, `outputs` | Flattened stage interface. |
 | `immediateSize` | Bytes of `var<immediate>` the entry point uses. |
+| `immediateMask` | Unsigned 32-bit number. Bit `n` is set when 4-byte word `n` of the immediate data must be set before a draw or dispatch. |
+
+`immediateMask` covers every word of the immediate variable the entry point statically uses, even when it reads only
+one member. Padding between members and at the end of structures is left out, so the mask can have gaps and can be
+shorter than `immediateSize`. For `struct { a: vec3u, @align(32) b: vec2u }` the size is 64 and the mask is `0x307`.
+A pipeline needs the OR of the masks of its stages. `var<immediate>` itself is not implemented yet, so today a module
+that declares one is invalid and both fields are 0.
 
 Every binding has `group`, `binding`, `name` and `kind`, plus the layout fields of [`DRIVER.md`](DRIVER.md):
 
@@ -96,6 +103,11 @@ explicit layout makes more entries visible than the shader uses. `bindings` in t
 | 30 | `constant uint *`: the bound byte size of each buffer, indexed by its buffer slot. Needed only when `usesBufferSizes` is true. |
 
 Vertex input `@location(n)` is `[[attribute(n)]]`.
+
+Texture built-ins are not implemented yet. When they are, `textureStore` on a `read_write` storage texture must be
+followed directly by `texture.fence()`. WGSL lets an invocation read back its own store, and Metal does not promise
+that without the fence: on an Apple M3 a `textureLoad` after a `textureStore` returned `0,0,0,1`. A `write` texture
+needs no fence, because it cannot be read.
 
 `sampleMask` is WebGPU's `multisample.mask`, which a Metal pipeline descriptor cannot hold. The generated fragment
 function runs the whole shader, then ANDs the mask into its `sample_mask` output, or adds that output when the shader
