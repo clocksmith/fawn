@@ -150,9 +150,11 @@ function validateStageLayout(layout, { stage, reflection }, path) {
     return entry;
   });
   for (const [texture, sampler] of reflection.samplingPairs) {
-    if (entries[sampler].type === 'filtering' && entries[texture].sampleType === 'unfilterable-float') {
+    const { sampleType } = entries[texture];
+    if (entries[sampler].type === 'filtering' && sampleType !== 'float') {
       const { group, binding } = reflection.bindings[texture];
-      failValidation(`${path}: @group(${group}) @binding(${binding})`, 'an unfilterable-float texture is sampled with a filtering sampler');
+      failValidation(`${path}: @group(${group}) @binding(${binding})`,
+        `a texture with sampleType "${sampleType}" cannot be used with a filtering sampler`);
     }
   }
   if (reflection.immediateSize > layout.immediateSize) {

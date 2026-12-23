@@ -59,6 +59,7 @@ const FEATURE_NAMES = Object.freeze(new Set([
 const IMPLIED_FEATURES = Object.freeze([
   ['texture-formats-tier2', 'texture-formats-tier1'], ['texture-formats-tier1', 'rg11b10ufloat-renderable'],
   ['texture-compression-bc-sliced-3d', 'texture-compression-bc'], ['texture-compression-astc-sliced-3d', 'texture-compression-astc'],
+  ['subgroup-size-control', 'subgroups'],
 ]);
 
 function isPowerOfTwo(value) {

@@ -57,10 +57,10 @@ function convertLayout(value) {
 }
 
 /** The explicit layout checked against every stage, or a new automatic one. */
-function settleLayout(core, label, layout, stages, paths) {
-  if (layout === null) return createAutoLayout(core, label, stages);
-  requireUsable(layout, core, 'descriptor.layout');
-  stages.forEach((stage, i) => validateStageLayout(layout, stage, paths[i]));
+function settleLayout(core, label, requested, stages, paths) {
+  if (requested !== null) requireUsable(requested, core, 'descriptor.layout');
+  const layout = requested ?? createAutoLayout(core, label, stages);
+  stages.forEach((stage, i) => validateStageLayout(layout, stage, paths[i])); // an automatic one can also be wrong
   return layout;
 }
 
@@ -131,8 +131,8 @@ function prepareRender(core, state, { label, layout, vertex, fragment, primitive
   const targets = fragment?.targets ?? [];
   validateVertexBuffers(core, vertex.buffers, vertexStage.reflection.inputs);
   validatePrimitive(core, primitive);
-  validateMultisample(multisample, fragmentStage && fragmentStage.reflection);
   validateTargets(core, targets, outputs);
+  validateMultisample(core, multisample, fragmentStage && fragmentStage.reflection, targets);
   validateInterStage(core, vertexStage.reflection.outputs, inputs, primitive.topology);
   if (depthStencil === null && targets.every(target => target === null)) failValidation('descriptor', 'needs a color target or depthStencil');
   const depthState = depthStencil && resolveDepthStencil(core, depthStencil, primitive.topology);
