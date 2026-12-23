@@ -6,11 +6,15 @@ static bool overlapping(const doe_dx_buffer_binding *a, const doe_dx_buffer_bind
         a->offset - b->offset < b->size;
 }
 
+bool doe_dx_texture_spans_overlap(const doe_dx_texture_view_desc *a,const doe_dx_texture_view_desc *b)
+{
+    return a->base_mip<b->base_mip+b->mip_count && b->base_mip<a->base_mip+a->mip_count &&
+        a->base_layer<b->base_layer+b->layer_count && b->base_layer<a->base_layer+a->layer_count;
+}
 static bool texture_overlap(const doe_dx_texture_view_desc *a,const doe_dx_texture_view_desc *b)
 {
     if (a->aspect && b->aspect && a->aspect!=b->aspect) return false;
-    return a->base_mip<b->base_mip+b->mip_count && b->base_mip<a->base_mip+a->mip_count &&
-        a->base_layer<b->base_layer+b->layer_count && b->base_layer<a->base_layer+a->layer_count;
+    return doe_dx_texture_spans_overlap(a,b);
 }
 
 /* Every recorded use of a plan initializes the immediate bytes it reads. */

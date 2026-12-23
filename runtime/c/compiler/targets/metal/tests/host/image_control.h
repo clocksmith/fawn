@@ -32,6 +32,7 @@ template<class T, access A> struct image_base {
     uint get_num_mip_levels() const { ++state->queries; return state->levels; }
     uint get_array_size() const { ++state->queries; return state->layers; }
     uint get_num_samples() const { ++state->queries; return state->samples; }
+    void fence() const { static_assert(A == access::read_write); }
     host_vector<T, 4> read_value(uint x, uint y, uint z, uint layer, uint lod, uint sample) const {
         assert(lod < state->levels && layer < state->layers && sample < state->samples);
         assert(x < std::max(1u, state->width >> lod));

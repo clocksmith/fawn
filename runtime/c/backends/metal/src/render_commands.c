@@ -49,7 +49,7 @@ doe_mtl_status doe_mtl_commands_render(doe_mtl_commands *commands,
     const doe_mtl_render_pass_desc *pass, const doe_mtl_render_draw *draws,
     size_t draw_count, doe_mtl_error *error) {
     doe_mtl_status status = doe_mtl_recording(commands, error);
-    doe_mtl_native_render_pass native_pass = {0};
+    doe_mtl_native_render_pass native_pass = {0}, zero_pass;
     doe_mtl_native_render_draw *native_draws = NULL;
     doe_mtl_native *native;
     doe_mtl_error detail = {0};
@@ -103,6 +103,8 @@ doe_mtl_status doe_mtl_commands_render(doe_mtl_commands *commands,
     }
     status = native->render(native->userdata, commands->native, &native_pass, native_draws, draw_count, &detail);
     free(native_draws);
+    if (status == DOE_MTL_OK && doe_mtl_render_discarded_slices(pass, &native_pass, &zero_pass))
+        status = native->render(native->userdata, commands->native, &zero_pass, NULL, 0, &detail);
     if (status == DOE_MTL_OK) {
         if (timestamp_use) doe_mtl_pass_timestamps_publish(timestamp_use, &pass->timestamps);
         doe_mtl_render_pass_publish(commands, pass);

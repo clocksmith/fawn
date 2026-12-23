@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "doe_shader.h"
+#include "doe_shader_artifact.h"
 #include <assert.h>
 #include <errno.h>
 #include <fenv.h>
@@ -14,7 +15,7 @@ typedef struct allocation_state {
     char *source, *identity, *entry;
     const char *replacement;
     DoeCompilerOverrideValueV13 *row;
-    DoeCompilerMetalPipelineOptionsV15 *pipeline;
+    doe_shader_metal_pipeline *pipeline;
     struct { void *memory; size_t size, alignment; } blocks[16];
 } allocation_state;
 static void *allocate(void *userdata, size_t size, size_t alignment)
@@ -356,7 +357,7 @@ static void metal_pipeline(void)
     doe_shader_error error;
     assert(doe_shader_create_module(&opts,0,code,sizeof(code)-1,&module,&error) == DOE_SHADER_OK);
     const DoeCompilerEntrySelectionV5 chosen = selection("chosen");
-    DoeCompilerMetalPipelineOptionsV15 policy = {5};
+    doe_shader_metal_pipeline policy = {.sample_mask=5};
     state.calls = 0;
     state.mutate_at = 1;
     state.pipeline = &policy;
@@ -386,6 +387,46 @@ static void metal_pipeline(void)
     doe_shader_release(module);
     assert(doe_shader_borrow(artifact,&view) == DOE_SHADER_OK && view.metal_sample_mask == UINT32_MAX);
     doe_shader_release(artifact);
+    assert(!state.live);
+}
+static bool contains(const char *text, size_t size, const char *wanted)
+{
+    const size_t length = strlen(wanted);
+    for (size_t i = 0; length <= size && i <= size-length; ++i) if (!memcmp(text+i,wanted,length)) return true;
+    return false;
+}
+/* A point-list pipeline's vertex stage is its own artifact: the same entry for
+ * another topology must not reuse it, and a fragment entry cannot ask for it. */
+static void metal_point_size(void)
+{
+    allocation_state state = {0};
+    doe_shader_options opts = options(&state,DOE_SHADER_METAL);
+    const char code[] = "@vertex fn chosen()->@builtin(position) vec4f{return vec4f(0.0);}"
+        "@fragment fn shade()->@location(0) vec4f{return vec4f(1.0);}";
+    doe_shader *module = NULL, *plain = NULL, *points = NULL;
+    doe_shader_error error;
+    assert(doe_shader_create_module(&opts,0,code,sizeof(code)-1,&module,&error) == DOE_SHADER_OK);
+    const DoeCompilerEntrySelectionV5 chosen = selection("chosen"), shade = selection("shade");
+    const doe_shader_metal_pipeline policy = {.sample_mask=UINT32_MAX,.point_size=true};
+    assert(doe_shader_specialize(module,&chosen,NULL,0,&plain,&error) == DOE_SHADER_OK);
+    assert(doe_shader_specialize_metal_pipeline(module,&chosen,NULL,0,&policy,&points,&error) == DOE_SHADER_OK);
+    doe_shader_view view;
+    static const char attribute[] = "float fixed_point_size [[point_size]];", value[] = "output.fixed_point_size = 1.0f;";
+    assert(doe_shader_borrow(points,&view) == DOE_SHADER_OK && view.metal_point_size && view.interface_count == 1);
+    assert(contains(view.text,view.text_size,attribute) && contains(view.text,view.text_size,value));
+    assert(doe_shader_metal_pipeline_matches(points,module,&chosen,NULL,0,&policy));
+    assert(!doe_shader_specialization_matches(points,module,&chosen,NULL,0));
+    assert(doe_shader_borrow(plain,&view) == DOE_SHADER_OK && !view.metal_point_size);
+    assert(!contains(view.text,view.text_size,"point_size"));
+    assert(!doe_shader_metal_pipeline_matches(plain,module,&chosen,NULL,0,&policy));
+    uint8_t keys[2][32];
+    assert(doe_shader_artifact_key(module,&chosen,NULL,0,NULL,keys[0]) &&
+        doe_shader_artifact_key(module,&chosen,NULL,0,&policy,keys[1]) && memcmp(keys[0],keys[1],sizeof(keys[0])));
+    doe_shader *untouched = NULL;
+    assert(doe_shader_specialize_metal_pipeline(module,&shade,NULL,0,&policy,&untouched,&error) != DOE_SHADER_OK && !untouched);
+    doe_shader_release(points);
+    doe_shader_release(plain);
+    doe_shader_release(module);
     assert(!state.live);
 }
 static void sampling_pairs(void)
@@ -477,6 +518,7 @@ int main(void)
     sampling_pairs();
     immediate_metadata();
     metal_pipeline();
+    metal_point_size();
     allocator_reentry();
     int original = fegetround();
     const int modes[] = {FE_TONEAREST,FE_UPWARD,FE_DOWNWARD,FE_TOWARDZERO};

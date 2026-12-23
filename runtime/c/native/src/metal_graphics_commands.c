@@ -122,7 +122,8 @@ static bool same_targets(const doe_resource_render_targets *a, const doe_resourc
     if (a->color_count != b->color_count || a->depth_stencil != b->depth_stencil ||
         a->occlusion_queries != b->occlusion_queries) return false;
     for (uint32_t i = 0; i < a->color_count; ++i)
-        if (a->colors[i].view != b->colors[i].view || a->colors[i].resolve_target != b->colors[i].resolve_target) return false;
+        if (a->colors[i].view != b->colors[i].view || a->colors[i].resolve_target != b->colors[i].resolve_target ||
+            a->colors[i].depth_slice != b->colors[i].depth_slice) return false;
     return true;
 }
 
@@ -245,7 +246,7 @@ native_failure native_metal_render_timed(doe_mtl_commands *commands,
             .load=source->load == WGPULoadOp_Clear ? DOE_MTL_CLEAR : DOE_MTL_LOAD,
             .store=resolve ? (source->store == WGPUStoreOp_Store ? DOE_MTL_STORE_RESOLVE : DOE_MTL_RESOLVE) :
                 source->store == WGPUStoreOp_Store ? DOE_MTL_STORE : DOE_MTL_STORE_DISCARD,
-            .resolve_view=resolve ? resolve->metal : NULL};
+            .resolve_view=resolve ? resolve->metal : NULL,.depth_slice=source->depth_slice};
         if (source->load == WGPULoadOp_Clear && !clear_color(source, &target->clear_color))
             failure = native_failure_status(NATIVE_INVALID_ARGUMENT);
         /* A Clear load overwrites the whole single-subresource attachment, so
@@ -262,12 +263,12 @@ native_failure native_metal_render_timed(doe_mtl_commands *commands,
             pass.depth = (doe_mtl_render_attachment){.view=depth->metal,
                 .load=source->depth_load == WGPULoadOp_Clear ? DOE_MTL_CLEAR : DOE_MTL_LOAD,
                 .store=source->depth_read_only || source->depth_store == WGPUStoreOp_Store ? DOE_MTL_STORE : DOE_MTL_STORE_DISCARD,
-                .clear_depth=source->clear_depth};
+                .clear_depth=source->clear_depth,.read_only=source->depth_read_only};
         if (doe_resource_format_aspect_format(view->format, WGPUTextureAspect_StencilOnly, &aspect) == DOE_RESOURCE_OK)
             pass.stencil = (doe_mtl_render_attachment){.view=depth->metal,
                 .load=source->stencil_load == WGPULoadOp_Clear ? DOE_MTL_CLEAR : DOE_MTL_LOAD,
                 .store=source->stencil_read_only || source->stencil_store == WGPUStoreOp_Store ? DOE_MTL_STORE : DOE_MTL_STORE_DISCARD,
-                .clear_stencil=source->clear_stencil};
+                .clear_stencil=source->clear_stencil,.read_only=source->stencil_read_only};
         if (!(!pass.depth.view || pass.depth.load == DOE_MTL_CLEAR) || !(!pass.stencil.view || pass.stencil.load == DOE_MTL_CLEAR))
             failure = native_failure_metal(doe_mtl_commands_initialize_attachment(commands, depth->metal, &detail), &detail);
     }

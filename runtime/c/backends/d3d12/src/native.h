@@ -71,7 +71,6 @@ typedef struct doe_dx_native_render_depth {
     bool depth_read_only,stencil_read_only;
 } doe_dx_native_render_depth;
 typedef struct doe_dx_native_render_draw {
-    doe_dx_native_texture *attachment_depth; /* Plane states owned by enclosing pass. */
     doe_dx_native_timestamps *query;
     uint32_t query_index;
     bool query_begin;

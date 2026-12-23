@@ -20,7 +20,17 @@ FORMATS = {
     'r32sint': (24, 'i32'), 'rg32sint': (25, 'i32'), 'rgba32uint': (30, 'u32'),
     'rgba16uint': (31, 'u32'), 'rgba8uint': (32, 'u32'), 'r32uint': (33, 'u32'),
     'rg32uint': (35, 'u32'),
+    'rg16float': (7, 'f32'), 'rg11b10ufloat': (8, 'f32'), 'r16float': (9, 'f32'),
+    'rgba16unorm': (10, 'f32'), 'rgb10a2unorm': (11, 'f32'), 'rg16unorm': (12, 'f32'),
+    'rg8unorm': (13, 'f32'), 'r16unorm': (14, 'f32'), 'r8unorm': (15, 'f32'),
+    'rgba16snorm': (16, 'f32'), 'rg16snorm': (17, 'f32'), 'rg8snorm': (18, 'f32'),
+    'r16snorm': (19, 'f32'), 'r8snorm': (20, 'f32'), 'rg16sint': (26, 'i32'),
+    'rg8sint': (27, 'i32'), 'r16sint': (28, 'i32'), 'r8sint': (29, 'i32'),
+    'rgb10a2uint': (34, 'u32'), 'rg16uint': (36, 'u32'), 'rg8uint': (37, 'u32'),
+    'r16uint': (38, 'u32'), 'r8uint': (39, 'u32'),
 }
+# The formats SPIR-V allows with the Shader capability alone.
+PLAIN_FORMATS = {1, 2, 3, 4, 5, 21, 22, 23, 24, 30, 31, 32, 33}
 
 
 def texture(name, type_name, binding=0):
@@ -60,9 +70,19 @@ class Images(unittest.TestCase):
                     self.assertTrue(any(op == 99 for op, _ in code))
                     capabilities = [args[0] for op, args in code if op == 17]
                     self.assertIn(50, capabilities)
-                    self.assertEqual(49 in capabilities, name.startswith('rg32'))
+                    self.assertEqual(49 in capabilities, format_code not in PLAIN_FORMATS)
                     self.assertNotIn(55, capabilities)
                     self.assertNotIn(56, capabilities)
+
+    def test_bgra_storage_declares_no_format(self):
+        store = 'textureStore(t,vec2i(0),vec4f(1));'
+        load = 'let x=textureLoad(t,vec2i(0));'
+        for access, body, expected in [('write', store, {56}), ('read', load, {55}), ('read_write', load + store, {55, 56})]:
+            with self.subTest(access=access):
+                code = self.compile(texture('t', f'texture_storage_2d<bgra8unorm,{access}>') + ENTRY + '{' + body + '}')
+                self.assertEqual([args[-1] for op, args in code if op == 25], [0])
+                capabilities = {args[0] for op, args in code if op == 17}
+                self.assertEqual(capabilities & {49, 55, 56}, expected)
 
     def test_sampled_dimensions_types_and_sampling(self):
         for dimension, coordinate, layer in [('1d', '-1i', ''), ('2d', 'vec2i(-1,0)', ''),
@@ -197,7 +217,7 @@ class Images(unittest.TestCase):
                 self.compile(declaration + ENTRY + '{' + body + '}', error)
         self.compile('struct Bad { image:texture_2d<f32>, }' + ENTRY + '{}', 'member type')
         self.compile('@group(0) @binding(0) var<storage> t:texture_2d<f32>;' + ENTRY + '{}', 'handle address space')
-        self.compile(texture('t', 'texture_storage_2d<bgra8unorm,write>') + ENTRY + '{}', 'unsupported storage texture format')
+        self.compile(texture('t', 'texture_storage_2d<rgb9e5ufloat,write>') + ENTRY + '{}', 'unsupported storage texture format')
         for access, error in [('read', None), ('read_write', 'uniform')]:
             self.compile(texture('t', f'texture_storage_2d<rgba8unorm,{access}>') + ENTRY +
                 '{if(textureLoad(t,vec2i(0)).x>0.0){workgroupBarrier();}}', error)

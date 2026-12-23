@@ -46,6 +46,11 @@ static void tier2_access(void)
   doe_resource_layout *layout=NULL; c.format_features=DOE_RESOURCE_FORMAT_TIER2|DOE_RESOURCE_FORMAT_BGRA8_STORAGE;
   assert(doe_resource_layout_create(&c,&entry,1,false,&layout)==DOE_RESOURCE_LAYOUT && !layout);
  }
+ /* bgra8unorm is write-only: its feature admits no load. */
+ doe_resource_layout_entry bgra={.visibility=WGPUShaderStage_Compute,.kind=DOE_BIND_STORAGE_TEXTURE,
+  .storage_access=WGPUStorageTextureAccess_ReadOnly,.storage_format=WGPUTextureFormat_BGRA8Unorm};
+ doe_resource_layout *layout=NULL; c.format_features=DOE_RESOURCE_FORMAT_BGRA8_STORAGE;
+ assert(doe_resource_layout_create(&c,&bgra,1,false,&layout)==DOE_RESOURCE_LAYOUT && !layout);
  empty(&f);
 }
 static void properties_query(void)

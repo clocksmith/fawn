@@ -354,6 +354,12 @@ static void plan_scalar_guards(Emitter *e, const IrInstruction *ir) {
         }
     }
 }
+/* The ranges SPIR-V puts behind StorageImageExtendedFormats. */
+static bool extended_format(uint32_t format) {
+    return (format >= DOE_COMPILER_FORMAT_RG32FLOAT && format <= DOE_COMPILER_FORMAT_R8SNORM) ||
+        (format >= DOE_COMPILER_FORMAT_RG32SINT && format <= DOE_COMPILER_FORMAT_R8SINT) ||
+        (format >= DOE_COMPILER_FORMAT_RGB10A2UINT && format <= DOE_COMPILER_FORMAT_R8UINT);
+}
 bool spirv_plan_module(Emitter *e) {
     CompilerWorkspace *c = e->program;
     for (uint32_t i = 0u; i < c->type_count; ++i) { c->types[i].target = 0u; c->types[i].aux = 0u; }
@@ -366,9 +372,10 @@ bool spirv_plan_module(Emitter *e) {
         const ImageType image = t->state.image;
         if (image.dimension == DOE_COMPILER_VIEW_1D) e->image_capabilities |= image.format != 0u ? 4u : 2u;
         if (image.dimension == DOE_COMPILER_VIEW_CUBE_ARRAY) e->image_capabilities |= 8u;
-        if (image.format == DOE_COMPILER_FORMAT_RG32FLOAT ||
-            image.format == DOE_COMPILER_FORMAT_RG32SINT ||
-            image.format == DOE_COMPILER_FORMAT_RG32UINT) e->image_capabilities |= 16u;
+        if (extended_format(image.format)) e->image_capabilities |= 16u;
+        if (image.format == DOE_COMPILER_FORMAT_BGRA8UNORM)
+            e->image_capabilities |= (image.access != DOE_COMPILER_WRITE ? 32u : 0u) |
+                (image.access != DOE_COMPILER_READ ? 64u : 0u);
     }
     for (uint32_t f = 0u; f < c->function_count; ++f) {
         FunctionRecord *function = &c->functions[f];
@@ -715,6 +722,9 @@ bool spirv_module_declarations(Emitter *e) {
     if ((e->image_capabilities & 4u) != 0u) { EMIT(OP_CAPABILITY, 44u); }
     if ((e->image_capabilities & 8u) != 0u) { EMIT(OP_CAPABILITY, 45u); }
     if ((e->image_capabilities & 16u) != 0u) { EMIT(OP_CAPABILITY, 49u); }
+    /* StorageImageReadWithoutFormat and StorageImageWriteWithoutFormat. */
+    if ((e->image_capabilities & 32u) != 0u) { EMIT(OP_CAPABILITY, 55u); }
+    if ((e->image_capabilities & 64u) != 0u) { EMIT(OP_CAPABILITY, 56u); }
     if (e->subgroup_capabilities != 0u) {
         EMIT(OP_CAPABILITY, 61u); /* GroupNonUniform, SPIR-V 1.3. */
         if ((e->subgroup_capabilities & 1u) != 0u) { EMIT(OP_CAPABILITY, 63u); }

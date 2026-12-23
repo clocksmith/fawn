@@ -143,6 +143,8 @@ typedef struct native_texture {
 typedef struct native_view {
     native_device *device;
     union { doe_vk_texture_view *view; doe_mtl_texture_view *metal; };
+    /* What shaders read when metal must stay an identity attachment, or NULL. */
+    doe_mtl_texture_view *metal_sampled;
     doe_dx_swizzle d3d12_swizzle[4];
 } native_view;
 typedef struct native_sampler {
@@ -320,6 +322,8 @@ bool native_vulkan_binding_layout(const native_pipeline *pipeline, doe_vk_bindin
 doe_resource_status native_resolve_resources(const native_pipeline *pipeline,
     doe_resource_pipeline_layout *layout, doe_resource_bind_group *const *groups,
     const doe_resource_dispatch_offsets *offsets, doe_resource_binding *out);
+bool native_vertex_load(native_device *, const WGPUVertexState *, bool points,
+    native_stage *, native_pipeline_error *);
 bool native_fragment_load(native_device *, const WGPUFragmentState *, uint32_t sample_mask,
     native_stage *, native_pipeline_error *);
 bool native_stage_load(native_device *device, WGPUShaderModule module, WGPUStringView name,

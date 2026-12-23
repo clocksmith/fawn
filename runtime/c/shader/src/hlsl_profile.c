@@ -51,7 +51,7 @@ bool doe_shader_hlsl_artifact_write(const doe_shader *shader, void *bytes, size_
 
 doe_shader_status doe_shader_hlsl_artifact_read(const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection, const DoeCompilerOverrideValueV13 *values, size_t count,
-    const DoeCompilerMetalPipelineOptionsV15 *pipeline, const void *bytes, size_t size, doe_shader **out)
+    const doe_shader_metal_pipeline *pipeline, const void *bytes, size_t size, doe_shader **out)
 {
     if (!module || !out || !bytes || module->options.target != DOE_SHADER_HLSL ||
         size < sizeof(shader_hlsl_artifact_header) ||

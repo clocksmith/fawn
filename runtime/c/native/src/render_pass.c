@@ -39,13 +39,6 @@ WGPURenderPassEncoder wgpuCommandEncoderBeginRenderPass(WGPUCommandEncoder handl
             valid = !color->nextInChain && parent &&
                 (color->storeOp == WGPUStoreOp_Store || color->storeOp == WGPUStoreOp_Discard);
             const bool sliced = color->depthSlice != WGPU_DEPTH_SLICE_UNDEFINED;
-            /* Vulkan and D3D12 render 3D slices (D3D12 through a Texture3D RTV
-             * with FirstWSlice); Metal keeps rejecting a defined depthSlice. */
-            if (valid && sliced && device->backend.kind != WGPUBackendType_Vulkan &&
-                device->backend.kind != WGPUBackendType_D3D12) {
-                valid = false;
-                rejected = DOE_RESOURCE_UNSUPPORTED;
-            }
             targets.colors[i] = (doe_resource_color_attachment){.view=(doe_resource_view *)color->view,
                 .resolve_target=(doe_resource_view *)color->resolveTarget,.load=color->loadOp,.store=color->storeOp,
                 .clear={color->clearValue.r,color->clearValue.g,color->clearValue.b,color->clearValue.a},

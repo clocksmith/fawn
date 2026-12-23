@@ -58,22 +58,64 @@ bool type_image_intern(Source *s, uint32_t kind, TypeId scalar, ImageType image,
     c->types[c->type_count++] = t;
     return true;
 }
+/* Every WGSL texel format. The device decides at pipeline creation which of
+ * them its features admit; a module may name any. */
+static const struct { const char *name; uint32_t format; TypeId scalar; uint32_t channels; } image_formats[] = {
+    {"rgba32float", DOE_COMPILER_FORMAT_RGBA32FLOAT, IR_F32, 4u},
+    {"rgba16float", DOE_COMPILER_FORMAT_RGBA16FLOAT, IR_F32, 4u},
+    {"r32float", DOE_COMPILER_FORMAT_R32FLOAT, IR_F32, 1u},
+    {"rgba8unorm", DOE_COMPILER_FORMAT_RGBA8UNORM, IR_F32, 4u},
+    {"rgba8snorm", DOE_COMPILER_FORMAT_RGBA8SNORM, IR_F32, 4u},
+    {"rg32float", DOE_COMPILER_FORMAT_RG32FLOAT, IR_F32, 2u},
+    {"rg16float", DOE_COMPILER_FORMAT_RG16FLOAT, IR_F32, 2u},
+    {"rg11b10ufloat", DOE_COMPILER_FORMAT_RG11B10UFLOAT, IR_F32, 3u},
+    {"r16float", DOE_COMPILER_FORMAT_R16FLOAT, IR_F32, 1u},
+    {"rgba16unorm", DOE_COMPILER_FORMAT_RGBA16UNORM, IR_F32, 4u},
+    {"rgb10a2unorm", DOE_COMPILER_FORMAT_RGB10A2UNORM, IR_F32, 4u},
+    {"rg16unorm", DOE_COMPILER_FORMAT_RG16UNORM, IR_F32, 2u},
+    {"rg8unorm", DOE_COMPILER_FORMAT_RG8UNORM, IR_F32, 2u},
+    {"r16unorm", DOE_COMPILER_FORMAT_R16UNORM, IR_F32, 1u},
+    {"r8unorm", DOE_COMPILER_FORMAT_R8UNORM, IR_F32, 1u},
+    {"rgba16snorm", DOE_COMPILER_FORMAT_RGBA16SNORM, IR_F32, 4u},
+    {"rg16snorm", DOE_COMPILER_FORMAT_RG16SNORM, IR_F32, 2u},
+    {"rg8snorm", DOE_COMPILER_FORMAT_RG8SNORM, IR_F32, 2u},
+    {"r16snorm", DOE_COMPILER_FORMAT_R16SNORM, IR_F32, 1u},
+    {"r8snorm", DOE_COMPILER_FORMAT_R8SNORM, IR_F32, 1u},
+    {"rgba32sint", DOE_COMPILER_FORMAT_RGBA32SINT, IR_I32, 4u},
+    {"rgba16sint", DOE_COMPILER_FORMAT_RGBA16SINT, IR_I32, 4u},
+    {"rgba8sint", DOE_COMPILER_FORMAT_RGBA8SINT, IR_I32, 4u},
+    {"r32sint", DOE_COMPILER_FORMAT_R32SINT, IR_I32, 1u},
+    {"rg32sint", DOE_COMPILER_FORMAT_RG32SINT, IR_I32, 2u},
+    {"rg16sint", DOE_COMPILER_FORMAT_RG16SINT, IR_I32, 2u},
+    {"rg8sint", DOE_COMPILER_FORMAT_RG8SINT, IR_I32, 2u},
+    {"r16sint", DOE_COMPILER_FORMAT_R16SINT, IR_I32, 1u},
+    {"r8sint", DOE_COMPILER_FORMAT_R8SINT, IR_I32, 1u},
+    {"rgba32uint", DOE_COMPILER_FORMAT_RGBA32UINT, IR_U32, 4u},
+    {"rgba16uint", DOE_COMPILER_FORMAT_RGBA16UINT, IR_U32, 4u},
+    {"rgba8uint", DOE_COMPILER_FORMAT_RGBA8UINT, IR_U32, 4u},
+    {"r32uint", DOE_COMPILER_FORMAT_R32UINT, IR_U32, 1u},
+    {"rgb10a2uint", DOE_COMPILER_FORMAT_RGB10A2UINT, IR_U32, 4u},
+    {"rg32uint", DOE_COMPILER_FORMAT_RG32UINT, IR_U32, 2u},
+    {"rg16uint", DOE_COMPILER_FORMAT_RG16UINT, IR_U32, 2u},
+    {"rg8uint", DOE_COMPILER_FORMAT_RG8UINT, IR_U32, 2u},
+    {"r16uint", DOE_COMPILER_FORMAT_R16UINT, IR_U32, 1u},
+    {"r8uint", DOE_COMPILER_FORMAT_R8UINT, IR_U32, 1u},
+    {"bgra8unorm", DOE_COMPILER_FORMAT_BGRA8UNORM, IR_F32, 4u},
+};
 bool image_format(const Source *s, NameSpan name, uint32_t *format, TypeId *scalar) {
-    static const struct { const char *name; uint32_t format; TypeId scalar; } formats[] = {
-        {"rgba32float", DOE_COMPILER_FORMAT_RGBA32FLOAT, IR_F32}, {"rgba16float", DOE_COMPILER_FORMAT_RGBA16FLOAT, IR_F32}, {"r32float", DOE_COMPILER_FORMAT_R32FLOAT, IR_F32},
-        {"rgba8unorm", DOE_COMPILER_FORMAT_RGBA8UNORM, IR_F32}, {"rgba8snorm", DOE_COMPILER_FORMAT_RGBA8SNORM, IR_F32}, {"rg32float", DOE_COMPILER_FORMAT_RG32FLOAT, IR_F32},
-        {"rgba32sint", DOE_COMPILER_FORMAT_RGBA32SINT, IR_I32}, {"rgba16sint", DOE_COMPILER_FORMAT_RGBA16SINT, IR_I32}, {"rgba8sint", DOE_COMPILER_FORMAT_RGBA8SINT, IR_I32},
-        {"r32sint", DOE_COMPILER_FORMAT_R32SINT, IR_I32}, {"rg32sint", DOE_COMPILER_FORMAT_RG32SINT, IR_I32}, {"rgba32uint", DOE_COMPILER_FORMAT_RGBA32UINT, IR_U32},
-        {"rgba16uint", DOE_COMPILER_FORMAT_RGBA16UINT, IR_U32}, {"rgba8uint", DOE_COMPILER_FORMAT_RGBA8UINT, IR_U32}, {"r32uint", DOE_COMPILER_FORMAT_R32UINT, IR_U32},
-        {"rg32uint", DOE_COMPILER_FORMAT_RG32UINT, IR_U32}
-    };
-    for (size_t i = 0u; i < sizeof(formats) / sizeof(formats[0]); ++i)
-        if (source_span_is(s, name, formats[i].name)) {
-            *format = formats[i].format;
-            *scalar = formats[i].scalar;
+    for (size_t i = 0u; i < sizeof(image_formats) / sizeof(image_formats[0]); ++i)
+        if (source_span_is(s, name, image_formats[i].name)) {
+            *format = image_formats[i].format;
+            *scalar = image_formats[i].scalar;
             return true;
         }
     return false;
+}
+uint32_t image_format_channels(const TypeRecord *storage) {
+    for (size_t i = 0u; i < sizeof(image_formats) / sizeof(image_formats[0]); ++i)
+        if (image_formats[i].format == storage->state.image.format && image_formats[i].scalar == storage->element)
+            return image_formats[i].channels;
+    return 0u;
 }
 size_t reflect_handle_count(const CompilerWorkspace *c) {
     size_t count = 0u;

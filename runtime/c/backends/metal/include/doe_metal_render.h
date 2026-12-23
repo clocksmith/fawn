@@ -82,7 +82,8 @@ typedef struct doe_mtl_render_pipeline_desc {
     uint32_t sample_count; /* Explicit device-admitted sample count. */
     bool alpha_to_coverage; /* Native pipeline state; requires MSAA + color/fragment. */
     bool override_sample_mask;
-    uint32_t sample_mask; /* Only all-active-samples masks are admitted here. */
+    uint32_t sample_mask; /* Only all-active-samples masks are admitted here;
+                           * a fragment function applies any other mask. */
 } doe_mtl_render_pipeline_desc;
 doe_mtl_status doe_mtl_render_pipeline_create(doe_mtl_context *context,
     const doe_mtl_render_pipeline_desc *desc, doe_mtl_render_pipeline **out, doe_mtl_error *error);
@@ -96,7 +97,7 @@ typedef enum doe_mtl_store_action {
 } doe_mtl_store_action;
 typedef struct doe_mtl_clear_color { double red, green, blue, alpha; } doe_mtl_clear_color;
 typedef struct doe_mtl_render_attachment {
-    doe_mtl_texture_view *view; /* Exactly one mip and one 2D/array/cube layer. */
+    doe_mtl_texture_view *view; /* Exactly one mip and one 2D/array/cube layer, or one 3D mip. */
     doe_mtl_load_action load;
     doe_mtl_store_action store;
     doe_mtl_clear_color clear_color;
@@ -104,6 +105,8 @@ typedef struct doe_mtl_render_attachment {
     uint32_t clear_stencil;
     doe_mtl_texture_view *resolve_view; /* Required only for resolve store actions. */
     uint32_t resolve_filter; /* Depth sample0/min/max=0/1/2; stencil sample0/depth=0/1. */
+    bool read_only; /* Depth/stencil only: no draw writes this aspect, so shaders may sample it. */
+    uint32_t depth_slice; /* The slice a 3D color view renders; zero for every other view. */
 } doe_mtl_render_attachment;
 typedef struct doe_mtl_render_pass_desc {
     doe_mtl_render_attachment colors[DOE_MTL_COLOR_ATTACHMENTS];

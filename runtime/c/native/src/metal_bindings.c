@@ -34,7 +34,8 @@ native_failure native_metal_binding_snapshot_into(doe_mtl_commands *commands,
                 if (status != DOE_MTL_OK) return native_failure_metal(status, &detail);
             }
             out->textures[out->bindings.texture_count++] = (doe_mtl_texture_binding){slot,
-                view->metal, resolved[i].kind == DOE_BIND_STORAGE_TEXTURE};
+                view->metal_sampled ? view->metal_sampled : view->metal,
+                resolved[i].kind == DOE_BIND_STORAGE_TEXTURE};
         } else if (table == DOE_COMPILER_TEXT_TABLE_SAMPLER) {
             if (out->bindings.sampler_count == out->sampler_capacity || resolved[i].kind != DOE_BIND_SAMPLER)
                 return native_failure_status(NATIVE_UNSUPPORTED);

@@ -2,28 +2,6 @@
  * Copyright (c) 2026 Doe contributors */
 #include "private.h"
 
-static bool storage_format(const TypeRecord *t) {
-    TypeId scalar;
-    switch (t->state.image.format) {
-        case DOE_COMPILER_FORMAT_RGBA32FLOAT: case DOE_COMPILER_FORMAT_RGBA16FLOAT:
-        case DOE_COMPILER_FORMAT_R32FLOAT: case DOE_COMPILER_FORMAT_RGBA8UNORM:
-        case DOE_COMPILER_FORMAT_RGBA8SNORM: case DOE_COMPILER_FORMAT_RG32FLOAT:
-            scalar = IR_F32;
-            break;
-        case DOE_COMPILER_FORMAT_RGBA32SINT: case DOE_COMPILER_FORMAT_RGBA16SINT:
-        case DOE_COMPILER_FORMAT_RGBA8SINT: case DOE_COMPILER_FORMAT_R32SINT:
-        case DOE_COMPILER_FORMAT_RG32SINT:
-            scalar = IR_I32;
-            break;
-        case DOE_COMPILER_FORMAT_RGBA32UINT: case DOE_COMPILER_FORMAT_RGBA16UINT:
-        case DOE_COMPILER_FORMAT_RGBA8UINT: case DOE_COMPILER_FORMAT_R32UINT:
-        case DOE_COMPILER_FORMAT_RG32UINT:
-            scalar = IR_U32;
-            break;
-        default: return false;
-    }
-    return scalar == t->element;
-}
 void metal_handle_type(MetalEmitter *e, TypeId type) {
     const CompilerWorkspace *c = e->module;
     if (type < IR_PRIMITIVE_COUNT || type - IR_PRIMITIVE_COUNT >= c->type_count) {
@@ -45,7 +23,7 @@ void metal_handle_type(MetalEmitter *e, TypeId type) {
     const bool storage = image.format != 0u;
     if (t->kind != TYPE_TEXTURE || t->element < IR_I32 || t->element > IR_F32 ||
         (image.flags & ~(uint32_t)(DOE_COMPILER_HANDLE_DEPTH | DOE_COMPILER_HANDLE_MULTISAMPLED | DOE_COMPILER_HANDLE_EXTERNAL)) != 0u ||
-        (depth && t->element != IR_F32) || (storage && (depth || multisampled || !storage_format(t))) ||
+        (depth && t->element != IR_F32) || (storage && (depth || multisampled || image_format_channels(t) == 0u)) ||
         (multisampled && image.dimension != DOE_COMPILER_VIEW_2D)) {
         metal_error(e, "Metal texture flags, scalar or storage format have no supported mapping");
         return;

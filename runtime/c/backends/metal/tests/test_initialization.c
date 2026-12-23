@@ -196,6 +196,40 @@ static void sampled_stencil_initializes_parent(void) {
     mock_assert_closed(&mock);
 }
 
+/* A sampled swizzle reorders what a shader reads; it is never an attachment.
+ * Missing contents clear through an identity view of the same subresource. */
+static void swizzled_view_initializes_identity(void) {
+    mock_native mock;
+    doe_mtl_context *context = context_new(&mock);
+    doe_mtl_texture *texture = NULL;
+    doe_mtl_texture_view *view = NULL;
+    doe_mtl_texture_desc desc = {DOE_MTL_TEXTURE_2D_ARRAY, DOE_MTL_RGBA8_UNORM,
+        8, 8, 2, 2, DOE_MTL_TEXTURE_RENDER_TARGET | DOE_MTL_TEXTURE_SAMPLED, false, 1};
+    doe_mtl_texture_view_desc span = {DOE_MTL_TEXTURE_2D, DOE_MTL_RGBA8_UNORM, 1, 1, 1, 1,
+        DOE_MTL_SWIZZLE_BLUE, DOE_MTL_SWIZZLE_ALPHA, DOE_MTL_SWIZZLE_ZERO, DOE_MTL_SWIZZLE_RED};
+    assert(doe_mtl_texture_create(context, &desc, &texture, NULL) == DOE_MTL_OK);
+    assert(doe_mtl_texture_view_create(texture, &span, &view, NULL) == DOE_MTL_OK);
+    doe_mtl_commands *commands = commands_new(context);
+    assert(doe_mtl_commands_initialize_attachment(commands, view, NULL) == DOE_MTL_OK);
+    assert(mock.renders == 1 && mock.render_pass.colors[0].load == DOE_MTL_CLEAR);
+    assert(mock.view_desc.base_mip == 1 && mock.view_desc.base_layer == 1);
+    assert(mock.view_desc.red == DOE_MTL_SWIZZLE_RED && mock.view_desc.green == DOE_MTL_SWIZZLE_GREEN &&
+        mock.view_desc.blue == DOE_MTL_SWIZZLE_BLUE && mock.view_desc.alpha == DOE_MTL_SWIZZLE_ALPHA);
+    complete(&mock, commands);
+    assert(texture->initialized[3] == DOE_MTL_ASPECT_COLOR && texture->initialized[2] == 0);
+    /* Initialized contents need no clear, and the view stays no attachment. */
+    commands = commands_new(context);
+    assert(doe_mtl_commands_initialize_attachment(commands, view, NULL) == DOE_MTL_OK && mock.renders == 1);
+    doe_mtl_render_pass_desc pass = {.color_count = 1,
+        .colors[0] = {.view = view, .load = DOE_MTL_CLEAR, .store = DOE_MTL_STORE}};
+    assert(doe_mtl_commands_render(commands, &pass, NULL, 0, NULL) == DOE_MTL_UNSUPPORTED && mock.renders == 1);
+    assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
+    doe_mtl_texture_view_release(view);
+    doe_mtl_texture_release(texture);
+    doe_mtl_context_release(context);
+    mock_assert_closed(&mock);
+}
+
 static void queued_discard(void) {
     for (unsigned failed = 0; failed < 2; ++failed) {
         mock_native mock;
@@ -303,5 +337,6 @@ int main(void) {
     ranges_and_preparation_failure();
     terminal_failure_and_early_release();
     sampled_stencil_initializes_parent();
+    swizzled_view_initializes_identity();
     puts("PASS Metal attachment initialization: selected ranges, missing aspects, discard preservation, preflight, speculative/unknown/failure ownership");
 }

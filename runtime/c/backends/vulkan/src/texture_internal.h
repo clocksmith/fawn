@@ -94,6 +94,13 @@ doe_vk_status doe_vk_use_texture(doe_vk_commands *commands, doe_vk_texture *text
     doe_vk_texture_use **out);
 void doe_vk_texture_transition(doe_vk_commands *commands, doe_vk_texture_use *use,
     uint32_t layout);
+/* Moves only the view's subresources. The caller moves them back, so the use's
+ * one layout stays true for the whole image outside that span. */
+void doe_vk_texture_view_transition(doe_vk_commands *commands, const doe_vk_texture_view *view,
+    uint32_t from, uint32_t to);
+/* Views of one texture naming a common mip and layer. The depth slices of a 3D
+ * mip are one subresource, so they always overlap. Aspects are the caller's. */
+bool doe_vk_texture_views_overlap(const doe_vk_texture_view *a, const doe_vk_texture_view *b);
 void doe_vk_textures_complete(doe_vk_commands *commands, doe_vk_status status);
 void doe_vk_textures_release(doe_vk_commands *commands);
 doe_vk_status doe_vk_texture_transfer_region(const doe_vk_context *context,

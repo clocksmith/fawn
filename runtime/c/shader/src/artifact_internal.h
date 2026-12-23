@@ -28,7 +28,7 @@ enum { SHADER_ARTIFACT_SPAN_COUNT = 17, SHADER_ARTIFACT_MAX_BYTES = 1024 * 1024 
 typedef struct shader_artifact_header {
     uint8_t digest[32];
     uint8_t key[32];
-    uint32_t magic, version, byte_order, target, language, sample_mask;
+    uint32_t magic, version, byte_order, target, language, sample_mask, point_size, reserved;
     DoeCompilerModuleV5 module;
     uint64_t counts[SHADER_ARTIFACT_SPAN_COUNT];
 } shader_artifact_header;

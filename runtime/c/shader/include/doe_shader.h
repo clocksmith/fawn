@@ -53,10 +53,16 @@ typedef struct doe_shader_error {
     DoeCompilerStatus compiler_status;
     DoeCompilerDiagnostic diagnostic;
 } doe_shader_error;
+/* Render-pipeline facts Metal expresses inside its shader functions. */
+typedef struct doe_shader_metal_pipeline {
+    uint32_t sample_mask; /* ABI15 fragment coverage; UINT32_MAX for a vertex entry. */
+    bool point_size; /* Vertex entry of a point-list pipeline; false for a fragment entry. */
+} doe_shader_metal_pipeline;
 typedef struct doe_shader_view {
     doe_shader_target target;
     uint32_t target_language_version;
     uint32_t metal_sample_mask; /* UINT32_MAX for ordinary artifacts; ABI15 fragment coverage otherwise. */
+    bool metal_point_size; /* The vertex wrapper writes a one-pixel point size. */
     const char *text; /* Exact owned bytes, not NUL terminated; NULL for SPIR-V. */
     size_t text_size;
     const DoeCompilerTextBindingV10 *target_bindings;
@@ -164,17 +170,18 @@ doe_shader_status doe_shader_specialize(const doe_shader *module,
 bool doe_shader_specialization_matches(const doe_shader *shader, const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection,
     const DoeCompilerOverrideValueV13 *values, size_t value_count);
-/* Metal fragment pipeline policy is snapshotted before allocator callbacks and
+/* Metal pipeline policy is snapshotted before allocator callbacks and
  * participates in exact artifact identity. Ordinary matching accepts only the
- * UINT32_MAX policy; the explicit matcher includes all 32 mask bits. */
+ * UINT32_MAX mask without a point size; the explicit matcher includes all 32
+ * mask bits and the point size. */
 doe_shader_status doe_shader_specialize_metal_pipeline(const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection,
     const DoeCompilerOverrideValueV13 *values, size_t value_count,
-    const DoeCompilerMetalPipelineOptionsV15 *, doe_shader **out, doe_shader_error *error);
+    const doe_shader_metal_pipeline *, doe_shader **out, doe_shader_error *error);
 bool doe_shader_metal_pipeline_matches(const doe_shader *shader, const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection,
     const DoeCompilerOverrideValueV13 *values, size_t value_count,
-    const DoeCompilerMetalPipelineOptionsV15 *);
+    const doe_shader_metal_pipeline *);
 doe_shader_status doe_shader_retain(doe_shader *shader);
 void doe_shader_release(doe_shader *shader);
 /* Module-only borrow rejects without touching *out. */

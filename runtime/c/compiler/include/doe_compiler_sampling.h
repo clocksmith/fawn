@@ -8,6 +8,7 @@ extern "C" {
 #define DOE_COMPILER_SAMPLING_ABI_VERSION 16u
 #define DOE_COMPILER_POOL_SAMPLING_PAIRS 27u
 #define DOE_COMPILER_SAMPLING_METAL_PIPELINE 1u
+#define DOE_COMPILER_SAMPLING_METAL_POINT_SIZE 2u
 
 typedef struct {
     uint32_t entry_index, texture_resource_index, sampler_resource_index, reserved;
@@ -34,8 +35,11 @@ typedef struct {
  * with formal handles substituted at each call site. Only sample/gather
  * operations create pairs. Duplicate pairs are removed in first-use order.
  * Reflection is required. The options' mask is the ABI15 Metal coverage mask;
- * set METAL_PIPELINE only for ABI15 fragment specialization. Ordinary compilation
- * uses flags0 and mask UINT32_MAX; other flag bits reject.
+ * set METAL_PIPELINE only for ABI15 fragment specialization. METAL_POINT_SIZE
+ * is only for a vertex entry of a point-list pipeline: its wrapper also writes
+ * the one-pixel [[point_size]] Metal needs to rasterize a point. The two flags
+ * exclude each other. Ordinary compilation uses flags0; without METAL_PIPELINE
+ * the mask is UINT32_MAX. Other flag bits reject.
  * Existing ABI1-15 records/calls are unchanged. Explicit staging capacity is a
  * caller budget, not a language limit. Measurement reports required_pairs;
  * insufficient staging reports pool27 and minimum required capacity. All code,

@@ -5,6 +5,30 @@
 _Static_assert(DOE_DX_VIEWPORT_BOUNDS_MIN==D3D12_VIEWPORT_BOUNDS_MIN && DOE_DX_VIEWPORT_BOUNDS_MAX==D3D12_VIEWPORT_BOUNDS_MAX,
     "portable viewport admission must use the SDK viewport bounds");
 
+/* A color attachment moves only its own mip and layer, so a draw may read the
+ * texture's others. The slices of a 3D mip share one subresource. */
+static uint32_t color_subresource(const doe_dx_native_texture *texture,const doe_dx_texture_view_desc *view)
+{
+    const D3D12_RESOURCE_DESC *desc=&texture->description;
+    const uint32_t mips=desc->MipLevels ? desc->MipLevels : 1u;
+    const uint32_t layers=desc->Dimension==D3D12_RESOURCE_DIMENSION_TEXTURE3D || !desc->DepthOrArraySize ? 1u : desc->DepthOrArraySize;
+    if (mips*layers==1) return D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+    return view->base_mip+(layers==1 ? 0u : view->base_layer)*mips;
+}
+static void color_transition(ID3D12GraphicsCommandList *list,const doe_dx_native_render_color *color,
+    D3D12_RESOURCE_STATES from,D3D12_RESOURCE_STATES to)
+{
+    D3D12_RESOURCE_BARRIER barrier={0}; barrier.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+    barrier.Transition.pResource=color->texture->resource;
+    barrier.Transition.Subresource=color_subresource(color->texture,&color->view);
+    barrier.Transition.StateBefore=from; barrier.Transition.StateAfter=to;
+    ID3D12GraphicsCommandList_ResourceBarrier(list,1,&barrier);
+}
+static bool same_color_subresource(const doe_dx_native_render_color *a,const doe_dx_native_render_color *b)
+{
+    return a->texture==b->texture && color_subresource(a->texture,&a->view)==color_subresource(b->texture,&b->view);
+}
+
 typedef struct exact_clear_view {
     ID3D12DescriptorHeap *heap;
     D3D12_GPU_DESCRIPTOR_HANDLE gpu;
@@ -42,16 +66,17 @@ static doe_dx_status prepare_exact_clear(doe_dx_native_commands *commands,doe_dx
     cpu->next=*head; gpu->next=cpu; *head=gpu;
     return DOE_DX_OK;
 }
-static void clear_color(doe_dx_native_commands *commands,doe_dx_native_texture *texture,
+static void clear_color(doe_dx_native_commands *commands,const doe_dx_native_render_color *color,
     D3D12_CPU_DESCRIPTOR_HANDLE target,const exact_clear_view *exact,const float value[4])
 {
     ID3D12GraphicsCommandList *list=commands->list;
+    doe_dx_native_texture *texture=color->texture;
     if (exact->heap) {
         UINT values[4]; memcpy(values,value,sizeof(values));
-        doe_dx_transition(list,texture->resource,D3D12_RESOURCE_STATE_RENDER_TARGET,D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        color_transition(list,color,D3D12_RESOURCE_STATE_RENDER_TARGET,D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
         doe_dx_bind_heaps(commands,&exact->heap,1);
         ID3D12GraphicsCommandList_ClearUnorderedAccessViewUint(list,exact->gpu,exact->cpu,texture->resource,values,0,NULL);
-        doe_dx_transition(list,texture->resource,D3D12_RESOURCE_STATE_UNORDERED_ACCESS,D3D12_RESOURCE_STATE_RENDER_TARGET);
+        color_transition(list,color,D3D12_RESOURCE_STATE_UNORDERED_ACCESS,D3D12_RESOURCE_STATE_RENDER_TARGET);
         return;
     }
     doe_dx_format_info info;
@@ -120,12 +145,13 @@ static bool same_index_view(const doe_dx_native_render_draw *a,const doe_dx_nati
  * and input-assembler state it already set is not set again. Root constants,
  * tables and pipeline go through the bound-state owner. */
 static void draw_packet(doe_dx_native_commands *commands,const doe_dx_native_render_draw *draw,
-    doe_dx_descriptor_use *bindings,const doe_dx_native_render_draw *previous,doe_dx_pass_states *pass)
+    doe_dx_descriptor_use *bindings,const doe_dx_native_render_draw *previous,
+    const doe_dx_native_render_depth *depth,doe_dx_pass_states *pass)
 {
     doe_dx_resource_set sets[DOE_DX_RENDER_STAGES];
     resource_sets(draw,sets);
     if (pass) doe_dx_pass_states_draw(commands,pass,draw);
-    else doe_dx_transition_render_sets(commands,sets,DOE_DX_RENDER_STAGES,draw,false);
+    else doe_dx_transition_render_sets(commands,sets,DOE_DX_RENDER_STAGES,draw,depth,false);
     ID3D12GraphicsCommandList *list=commands->list;
     const doe_dx_windows_render_layout *layout=draw->pipeline->render;
     const bool root_changed=doe_dx_bind_graphics_root(commands,draw->pipeline->root);
@@ -185,7 +211,7 @@ static void draw_packet(doe_dx_native_commands *commands,const doe_dx_native_ren
             draw->indirect.offset,NULL,0);
     } else ID3D12GraphicsCommandList_DrawInstanced(list,draw->vertex_count,draw->instance_count,
         draw->first_vertex,draw->first_instance);
-    if (!pass) doe_dx_transition_render_sets(commands,sets,DOE_DX_RENDER_STAGES,draw,true);
+    if (!pass) doe_dx_transition_render_sets(commands,sets,DOE_DX_RENDER_STAGES,draw,depth,true);
 }
 
 static doe_dx_status prepare_draw_signature(doe_dx_native_context *context,doe_dx_native_pipeline *pipeline,bool indexed,doe_dx_error *error)
@@ -215,24 +241,23 @@ static doe_dx_status prepare_draw_signature(doe_dx_native_context *context,doe_d
     return DOE_DX_OK;
 }
 
+/* Moves the attached mip and layer of each plane; draws move the others they read. */
 static void depth_transitions(ID3D12GraphicsCommandList *list,const doe_dx_native_render_depth *depth,
     uint32_t sampled_planes,bool restore)
 {
     const doe_dx_native_texture *texture=depth->texture;
-    uint32_t layers=texture->description.DepthOrArraySize;
-    uint32_t slices=layers*texture->description.MipLevels;
+    uint32_t slices=texture->description.DepthOrArraySize*texture->description.MipLevels;
+    uint32_t slice=depth->view.base_mip+depth->view.base_layer*texture->description.MipLevels;
     uint32_t planes=doe_dx_format_stencil(texture->format) ? 2u : 1u;
     for (uint32_t plane=0;plane<planes;++plane) {
         bool read_only=plane ? depth->stencil_read_only : depth->depth_read_only;
         D3D12_RESOURCE_STATES state=read_only ? D3D12_RESOURCE_STATE_DEPTH_READ : D3D12_RESOURCE_STATE_DEPTH_WRITE;
         if (sampled_planes & (1u<<plane)) state|=D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE|D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-        for (uint32_t slice=0;slice<slices;++slice) {
-            D3D12_RESOURCE_BARRIER barrier={0}; barrier.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-            barrier.Transition.pResource=texture->resource; barrier.Transition.Subresource=plane*slices+slice;
-            barrier.Transition.StateBefore=restore ? state : doe_dx_texture_rest(texture);
-            barrier.Transition.StateAfter=restore ? doe_dx_texture_rest(texture) : state;
-            ID3D12GraphicsCommandList_ResourceBarrier(list,1,&barrier);
-        }
+        D3D12_RESOURCE_BARRIER barrier={0}; barrier.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+        barrier.Transition.pResource=texture->resource; barrier.Transition.Subresource=plane*slices+slice;
+        barrier.Transition.StateBefore=restore ? state : doe_dx_texture_rest(texture);
+        barrier.Transition.StateAfter=restore ? doe_dx_texture_rest(texture) : state;
+        ID3D12GraphicsCommandList_ResourceBarrier(list,1,&barrier);
     }
 }
 doe_dx_status doe_dx_native_render(doe_dx_native_commands *commands,doe_dx_native_texture *color,
@@ -338,16 +363,14 @@ doe_dx_status doe_dx_native_render_targets(doe_dx_native_commands *commands,
     ID3D12GraphicsCommandList *list=commands->list;
     for (uint32_t i=0;i<color_count;++i) if (colors[i].texture) {
         bool prior=false;
-        for (uint32_t j=0;j<i;++j) if (colors[j].texture==colors[i].texture) prior=true;
-        if (!prior) doe_dx_transition(list,colors[i].texture->resource,doe_dx_texture_rest(colors[i].texture),D3D12_RESOURCE_STATE_RENDER_TARGET);
+        for (uint32_t j=0;j<i;++j) if (same_color_subresource(&colors[j],&colors[i])) prior=true;
+        if (!prior) color_transition(list,&colors[i],doe_dx_texture_rest(colors[i].texture),D3D12_RESOURCE_STATE_RENDER_TARGET);
     }
     uint32_t sampled_planes=0;
     if (depth) {
         for (size_t i=0;i<count;++i) if (!draws[i].query)
             for (size_t stage=0;stage<DOE_DX_RENDER_STAGES;++stage)
-                for (size_t j=0;j<draws[i].stages[stage]->texture_count;++j)
-                    if (draws[i].stages[stage]->textures[j]==depth->texture)
-                        sampled_planes|=draws[i].stages[stage]->texture_views[j].aspect==2 ? 2u : 1u;
+                sampled_planes|=doe_dx_attached_planes(depth,draws[i].stages[stage]);
         depth_transitions(list,depth,sampled_planes,false);
     }
     ID3D12GraphicsCommandList_OMSetRenderTargets(list,color_count,color_count ? targets : NULL,FALSE,depth ? &depth_handle : NULL);
@@ -357,11 +380,11 @@ doe_dx_status doe_dx_native_render_targets(doe_dx_native_commands *commands,
         ID3D12GraphicsCommandList_ClearDepthStencilView(list,depth_handle,flags,depth->value,(UINT8)depth->stencil,0,NULL);
     }
     for (uint32_t i=0;i<color_count;++i) if (colors[i].texture && colors[i].clear)
-        clear_color(commands,colors[i].texture,targets[i],&clears[i],colors[i].value);
+        clear_color(commands,&colors[i],targets[i],&clears[i],colors[i].value);
     /* Without whole-pass states (conflicting uses or no memory) each draw
      * transitions and restores its own resources, as before. */
     doe_dx_pass_states *pass=NULL;
-    (void)doe_dx_pass_states_begin(commands,draws,count,depth ? depth->texture : NULL,&pass);
+    (void)doe_dx_pass_states_begin(commands,draws,count,depth,&pass);
     const doe_dx_native_render_draw *previous=NULL;
     for (size_t i=0;i<count;++i) {
         const doe_dx_native_render_draw *draw=&draws[i];
@@ -369,7 +392,7 @@ doe_dx_status doe_dx_native_render_targets(doe_dx_native_commands *commands,
             if (draw->query_begin) ID3D12GraphicsCommandList_BeginQuery(list,draw->query->heap,D3D12_QUERY_TYPE_OCCLUSION,draw->query_index);
             else ID3D12GraphicsCommandList_EndQuery(list,draw->query->heap,D3D12_QUERY_TYPE_OCCLUSION,draw->query_index);
         } else if (draw->indirect.buffer || (draw->vertex_count && draw->instance_count)) {
-            draw_packet(commands,draw,bindings[i],previous,pass);
+            draw_packet(commands,draw,bindings[i],previous,depth,pass);
             previous=draw;
         }
     }
@@ -378,22 +401,22 @@ doe_dx_status doe_dx_native_render_targets(doe_dx_native_commands *commands,
         const doe_dx_native_render_color *color=&colors[i];
         if (!color->texture) continue;
         if (color->resolve) {
-            doe_dx_transition(list,color->texture->resource,D3D12_RESOURCE_STATE_RENDER_TARGET,D3D12_RESOURCE_STATE_RESOLVE_SOURCE);
+            color_transition(list,color,D3D12_RESOURCE_STATE_RENDER_TARGET,D3D12_RESOURCE_STATE_RESOLVE_SOURCE);
             doe_dx_transition(list,color->resolve->resource,doe_dx_texture_rest(color->resolve),D3D12_RESOURCE_STATE_RESOLVE_DEST);
             ID3D12GraphicsCommandList_ResolveSubresource(list,color->resolve->resource,
                 color->resolve_view.base_mip+color->resolve_view.base_layer*color->resolve->description.MipLevels,
                 color->texture->resource,color->view.base_mip+color->view.base_layer*color->texture->description.MipLevels,
                 doe_dx_texture_format(color->view.dimension ? color->view.format : color->texture->format));
             doe_dx_transition(list,color->resolve->resource,D3D12_RESOURCE_STATE_RESOLVE_DEST,doe_dx_texture_rest(color->resolve));
-            doe_dx_transition(list,color->texture->resource,D3D12_RESOURCE_STATE_RESOLVE_SOURCE,D3D12_RESOURCE_STATE_RENDER_TARGET);
+            color_transition(list,color,D3D12_RESOURCE_STATE_RESOLVE_SOURCE,D3D12_RESOURCE_STATE_RENDER_TARGET);
         }
         if (color->discard) {
             const float zero[4]={0};
-            clear_color(commands,color->texture,targets[i],&clears[i],zero);
+            clear_color(commands,color,targets[i],&clears[i],zero);
         }
         bool later=false;
-        for (uint32_t j=i+1;j<color_count;++j) if (colors[j].texture==color->texture) later=true;
-        if (!later) doe_dx_transition(list,color->texture->resource,D3D12_RESOURCE_STATE_RENDER_TARGET,doe_dx_texture_rest(color->texture));
+        for (uint32_t j=i+1;j<color_count;++j) if (colors[j].texture && same_color_subresource(&colors[j],color)) later=true;
+        if (!later) color_transition(list,color,D3D12_RESOURCE_STATE_RENDER_TARGET,doe_dx_texture_rest(color->texture));
     }
     if (depth) {
         if (depth->discard || depth->discard_stencil) {

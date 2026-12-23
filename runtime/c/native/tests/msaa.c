@@ -129,6 +129,71 @@ static void depth_only(state *s)
     wgpuBufferUnmap(readback);
     wgpuBufferRelease(readback);
 }
+/* A pipeline without a fragment stage still applies multisample.mask: each
+ * sample keeps its cleared depth unless its mask bit is set (WebGPU "Sample
+ * Masking"). Every sample is read back in compute. */
+static void masked_depth_only(state *s, WGPUShaderModule module, uint32_t mask)
+{
+    enum { SAMPLES = 4 };
+    WGPURenderPipelineDescriptor desc = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
+    WGPUDepthStencilState state = WGPU_DEPTH_STENCIL_STATE_INIT;
+    state.format = WGPUTextureFormat_Depth32Float;
+    state.depthWriteEnabled = WGPUOptionalBool_True;
+    state.depthCompare = WGPUCompareFunction_Less;
+    desc.vertex.module = module;
+    desc.depthStencil = &state;
+    desc.multisample.count = SAMPLES;
+    desc.multisample.mask = mask;
+    WGPURenderPipeline masked = wgpuDeviceCreateRenderPipeline(s->device,&desc);
+    assert(masked);
+    WGPUTextureDescriptor image_desc = WGPU_TEXTURE_DESCRIPTOR_INIT;
+    image_desc.format = WGPUTextureFormat_Depth32Float;
+    image_desc.size = (WGPUExtent3D){2,2,1};
+    image_desc.usage = WGPUTextureUsage_RenderAttachment|WGPUTextureUsage_TextureBinding;
+    image_desc.sampleCount = SAMPLES;
+    WGPUTexture image = wgpuDeviceCreateTexture(s->device,&image_desc);
+    WGPUTextureView view = wgpuTextureCreateView(image,NULL);
+    assert(image && view);
+    WGPURenderPassDepthStencilAttachment depth = WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_INIT;
+    depth.view = view;
+    depth.depthLoadOp = WGPULoadOp_Clear;
+    depth.depthStoreOp = WGPUStoreOp_Store;
+    depth.depthClearValue = 1;
+    WGPURenderPassDescriptor pass_desc = {.depthStencilAttachment=&depth};
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device,NULL);
+    WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder,&pass_desc);
+    wgpuRenderPassEncoderSetPipeline(pass,masked);
+    wgpuRenderPassEncoderDraw(pass,3,1,0,0);
+    wgpuRenderPassEncoderEnd(pass);
+    wgpuRenderPassEncoderRelease(pass);
+    WGPUComputePipeline reader = pipeline(s,"@group(0) @binding(0) var t:texture_depth_multisampled_2d;"
+        "@group(0) @binding(1) var<storage,read_write> o:array<f32,4>;@compute @workgroup_size(1) fn main(){"
+        "for(var i=0u;i<4u;i++){o[i]=textureLoad(t,vec2u(1u),i);}}");
+    WGPUBuffer output = buffer(s,SAMPLES*sizeof(float),WGPUBufferUsage_Storage|WGPUBufferUsage_CopySrc);
+    WGPUBuffer readback = buffer(s,SAMPLES*sizeof(float),WGPUBufferUsage_MapRead|WGPUBufferUsage_CopyDst);
+    WGPUBindGroupEntry entries[] = {{.binding=0,.textureView=view},
+        {.binding=1,.buffer=output,.size=SAMPLES*sizeof(float)}};
+    WGPUBindGroup bound = group(s,reader,entries,2);
+    dispatch(encoder,reader,bound);
+    wgpuCommandEncoderCopyBufferToBuffer(encoder,output,0,readback,0,SAMPLES*sizeof(float));
+    submit(s,encoder);
+    const float *actual = map(s,readback,SAMPLES*sizeof(float));
+    for (uint32_t i = 0; i < SAMPLES; ++i) {
+        const float expected = mask >> i & 1u ? .5f : 1;
+        if (actual[i] != expected) {
+            fprintf(stderr,"depth-only mask 0x%x sample %u: %g, expected %g\n",mask,i,(double)actual[i],(double)expected);
+            abort();
+        }
+    }
+    wgpuBufferUnmap(readback);
+    wgpuBufferRelease(readback);
+    wgpuBufferRelease(output);
+    wgpuBindGroupRelease(bound);
+    wgpuComputePipelineRelease(reader);
+    wgpuRenderPipelineRelease(masked);
+    wgpuTextureViewRelease(view);
+    wgpuTextureRelease(image);
+}
 static void negatives(state *s)
 {
     WGPUTextureDescriptor image_desc = WGPU_TEXTURE_DESCRIPTOR_INIT;
@@ -188,10 +253,12 @@ int main(void)
     image_case(&s,module,UINT32_MAX,true,true,true,false,(const unsigned char[]){0,0,255,255});
     image_case(&s,module,UINT32_MAX,false,true,true,false,(const unsigned char[]){255,0,0,0});
     depth_only(&s);
+    static const uint32_t masks[] = {UINT32_MAX,0x5,0xa,0,0xfffffff1u};
+    for (size_t i = 0; i < sizeof(masks)/sizeof(*masks); ++i) masked_depth_only(&s,module,masks[i]);
     negatives(&s);
     assert(s.validation_errors == 3);
     wgpuShaderModuleRelease(module);
     consumer_finish(&s);
-    printf("PASS public MSAA: actual 4x color/depth, exact resolve pixels, mask0/zero-and-full alpha coverage, empty resolve, same-batch discard-zero and depth-only empty/query/bundle passes %s\n", adapter_class_scope());
+    printf("PASS public MSAA: actual 4x color/depth, exact resolve pixels, mask0/zero-and-full alpha coverage, empty resolve, same-batch discard-zero and depth-only empty/query/bundle passes and fragment-less sample masks %s\n", adapter_class_scope());
     return 0;
 }

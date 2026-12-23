@@ -12,7 +12,7 @@ static void key_add(uint8_t key[32], const void *bytes, size_t size)
 
 bool doe_shader_artifact_key(const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection, const DoeCompilerOverrideValueV13 *values, size_t count,
-    const DoeCompilerMetalPipelineOptionsV15 *pipeline, uint8_t key[32])
+    const doe_shader_metal_pipeline *pipeline, uint8_t key[32])
 {
     if (!key || !module || module->kind != SHADER_MODULE || !selection || selection->reserved ||
         (selection->mode != DOE_COMPILER_SELECT_AUTO && selection->mode != DOE_COMPILER_SELECT_NAME) ||
@@ -20,10 +20,11 @@ bool doe_shader_artifact_key(const doe_shader *module,
         (selection->mode == DOE_COMPILER_SELECT_AUTO && (selection->name || selection->name_length)) ||
         (count && !values) || count > module->override_count ||
         (pipeline && module->options.target != DOE_SHADER_METAL)) return false;
-    static const char domain[] = "doe.c.shader.artifact.specialization.v1";
+    static const char domain[] = "doe.c.shader.artifact.specialization.v2";
     doe_common_sha256(domain,sizeof(domain)-1,key);
     const uint32_t policy[] = {(uint32_t)module->options.target,module->semantic_flags,
-        selection->mode,pipeline ? pipeline->sample_mask : UINT32_MAX};
+        selection->mode,pipeline ? pipeline->sample_mask : UINT32_MAX,
+        pipeline && pipeline->point_size};
     key_add(key,policy,sizeof(policy));
     key_add(key,module->source,module->source_size);
     key_add(key,module->identity,module->identity_size);
@@ -51,13 +52,15 @@ static bool header_for(const doe_shader *shader, shader_artifact_header *header)
 {
     if (!shader || shader->kind != SHADER_SPECIALIZED || !shader->view.translation_complete ||
         !shader->view.sampling_pairs_complete) return false;
-    *header = (shader_artifact_header){.magic=0x53434f44u,.version=1,.byte_order=0x01020304u,
+    *header = (shader_artifact_header){.magic=0x53434f44u,.version=2,.byte_order=0x01020304u,
         .target=(uint32_t)shader->view.target,.language=shader->view.target_language_version,
-        .sample_mask=shader->view.metal_sample_mask,.module=shader->view.module};
+        .sample_mask=shader->view.metal_sample_mask,.point_size=shader->view.metal_point_size,
+        .module=shader->view.module};
     const DoeCompilerEntrySelectionV5 selection = {.mode=shader->selection_mode,
         .name=shader->selection_mode == DOE_COMPILER_SELECT_AUTO ? NULL : shader->selection_name,
         .name_length=shader->selection_size};
-    const DoeCompilerMetalPipelineOptionsV15 pipeline = {.sample_mask=shader->view.metal_sample_mask};
+    const doe_shader_metal_pipeline pipeline = {.sample_mask=shader->view.metal_sample_mask,
+        .point_size=shader->view.metal_point_size};
     if (!doe_shader_artifact_key(shader->module,&selection,shader->values,shader->value_count,
             shader->view.target == DOE_SHADER_METAL ? &pipeline : NULL,header->key)) return false;
     size_t i = 0;
@@ -93,7 +96,7 @@ bool doe_shader_artifact_write(const doe_shader *shader, void *bytes, size_t siz
 
 doe_shader_status doe_shader_artifact_read(const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection, const DoeCompilerOverrideValueV13 *values, size_t count,
-    const DoeCompilerMetalPipelineOptionsV15 *pipeline, const void *bytes, size_t size, doe_shader **out)
+    const doe_shader_metal_pipeline *pipeline, const void *bytes, size_t size, doe_shader **out)
 {
     uint8_t key[32], digest[32];
     shader_artifact_header header;
@@ -103,8 +106,9 @@ doe_shader_status doe_shader_artifact_read(const doe_shader *module,
     memcpy(&header,bytes,sizeof(header));
     doe_common_sha256((const uint8_t *)bytes+32,size-32,digest);
     if (memcmp(header.digest,digest,32) || memcmp(header.key,key,32) || header.magic != 0x53434f44u ||
-        header.version != 1 || header.byte_order != 0x01020304u || header.target != (uint32_t)module->options.target ||
+        header.version != 2 || header.reserved || header.byte_order != 0x01020304u || header.target != (uint32_t)module->options.target ||
         header.sample_mask != (pipeline ? pipeline->sample_mask : UINT32_MAX) ||
+        header.point_size != (uint32_t)(pipeline && pipeline->point_size) ||
         !artifact_layout(&header,offsets,&required) || required != size) return DOE_SHADER_INVALID_ARGUMENT;
     size_t total = sizeof(doe_shader), data_offset, values_offset, selection_offset, keys_offset, key_bytes = 0;
     size_t colors_offset, walk_offset;
@@ -153,7 +157,7 @@ doe_shader_status doe_shader_artifact_read(const doe_shader *module,
     uint8_t *data = (uint8_t *)shader+data_offset;
     memcpy(data,bytes,size);
     shader->view = (doe_shader_view){.target=module->options.target,.target_language_version=header.language,
-        .metal_sample_mask=header.sample_mask,.module=header.module,.sampling_pairs_complete=true,.translation_complete=true};
+        .metal_sample_mask=header.sample_mask,.metal_point_size=header.point_size != 0,.module=header.module,.sampling_pairs_complete=true,.translation_complete=true};
     size_t i = 0;
 #define READ(field,type,count_field) \
     shader->view.count_field = (size_t)header.counts[i]; \

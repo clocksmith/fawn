@@ -157,6 +157,23 @@ static void vulkan_tier1_filter_admission(void)
     assert(!(native_format_adapter_features(&backend, &queries) & tier1));
 }
 
+/* Vulkan writes bgra8unorm through an image without a format, so the format's
+ * own storage support is not enough to offer the feature. */
+static void vulkan_bgra_storage_admission(void)
+{
+    native_backend backend = {.kind = WGPUBackendType_Vulkan};
+    native_format_queries queries = {0};
+    for (size_t i = 0; i < NATIVE_FORMAT_QUERY_COUNT; ++i) queries.state[i] = 2;
+    queries.state[DOE_VK_FORMAT_BGRA8_UNORM] = 1;
+    queries.formats[DOE_VK_FORMAT_BGRA8_UNORM] = (doe_vk_format_caps){.sampled=true, .storage=true, .copy_src=true, .copy_dst=true};
+    const uint32_t bgra = NATIVE_FEATURE(WGPUFeatureName_BGRA8UnormStorage);
+    assert(!(native_format_adapter_features(&backend, &queries) & bgra));
+    backend.value.vulkan.caps.storage_image_write_without_format = true;
+    assert(native_format_adapter_features(&backend, &queries) & bgra);
+    queries.formats[DOE_VK_FORMAT_BGRA8_UNORM].storage = false;
+    assert(!(native_format_adapter_features(&backend, &queries) & bgra));
+}
+
 static void blend_format_admission(void)
 {
     const WGPUTextureFormat integers[] = {
@@ -196,6 +213,7 @@ int main(void)
     metal_graphics_features();
     optional_format_features();
     vulkan_tier1_filter_admission();
+    vulkan_bgra_storage_admission();
     blend_format_admission();
     puts("PASS independent pointer capability gates and queried D3D12 half/format feature composition; host only");
     return 0;

@@ -16,7 +16,7 @@ typedef struct native_shader_cache {
 doe_shader *native_shader_cache_module(native_shader_cache *, const doe_shader_options *, const char *, size_t);
 doe_shader *native_shader_cache_stage(native_shader_cache *, const doe_shader *,
     const DoeCompilerEntrySelectionV5 *, const DoeCompilerOverrideValueV13 *, size_t,
-    const DoeCompilerMetalPipelineOptionsV15 *);
+    const doe_shader_metal_pipeline *);
 doe_shader *native_shader_cache_insert(native_shader_cache *, doe_shader *);
 bool native_shader_cache_admits(const doe_shader *);
 void native_shader_cache_clear(native_shader_cache *);
