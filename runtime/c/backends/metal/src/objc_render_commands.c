@@ -27,16 +27,15 @@ static bool attachment(doe_mtl_objc *r, void *descriptor,
     if (descriptor == NULL) return false;
     r->set_object_call(descriptor, g->set_texture, attachment->texture);
     if (attachment->texture == NULL) return true;
-    /* The retained view already rebases its single mip/layer to zero. */
-    r->set_size_call(descriptor, g->set_level, 0);
-    r->set_size_call(descriptor, g->set_slice, 0);
+    r->set_size_call(descriptor, g->set_level, attachment->mip);
+    r->set_size_call(descriptor, g->set_slice, attachment->layer);
     if (attachment->depth_plane != 0) r->set_size_call(descriptor, g->set_depth_plane, attachment->depth_plane);
     r->set_size_call(descriptor, g->set_load, (size_t)attachment->load);
     r->set_size_call(descriptor, g->set_store, (size_t)attachment->store);
     if (attachment->resolve != NULL) {
         r->set_object_call(descriptor, g->set_resolve, attachment->resolve);
-        r->set_size_call(descriptor, g->set_resolve_level, 0);
-        r->set_size_call(descriptor, g->set_resolve_slice, 0);
+        r->set_size_call(descriptor, g->set_resolve_level, attachment->resolve_mip);
+        r->set_size_call(descriptor, g->set_resolve_slice, attachment->resolve_layer);
         if (aspect != 0) r->set_size_call(descriptor,
             aspect == 1 ? g->set_depth_resolve : g->set_stencil_resolve, attachment->resolve_filter);
     }

@@ -322,8 +322,9 @@ int main(void)
     read_aspect(encoder,&f,s8,WGPUTextureAspect_StencilOnly,5);
 
     view = view_of(d24s8);
-    pass = depth_pass(encoder,view,true,WGPULoadOp_Clear,true,WGPULoadOp_Clear,3);
-    wgpuRenderPassEncoderSetStencilReference(pass,7);
+    /* Stencil values keep their low eight bits: 3 and 7. */
+    pass = depth_pass(encoder,view,true,WGPULoadOp_Clear,true,WGPULoadOp_Clear,65536 + 3);
+    wgpuRenderPassEncoderSetStencilReference(pass,256 + 7);
     quad(pass,d24s8_replace,&f,0);
     finish(pass);
     wgpuTextureViewRelease(view);

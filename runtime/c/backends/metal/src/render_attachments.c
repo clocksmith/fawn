@@ -40,6 +40,15 @@ static doe_mtl_status view_check(doe_mtl_commands *commands, doe_mtl_texture_vie
     *height = h;
     return DOE_MTL_OK;
 }
+/* An attachment names the texture itself unless its view reinterprets the
+ * format. On Apple GPUs, writing a one-layer depth-stencil texture through a
+ * 2D array view leaves its stencil unreadable for a later buffer copy. */
+static void *attachment_target(const doe_mtl_texture_view *view, uint32_t *mip, uint32_t *layer) {
+    const bool reinterpreted = view->desc.format != view->texture->desc.format;
+    *mip = reinterpreted ? 0 : view->desc.base_mip;
+    *layer = reinterpreted ? 0 : view->desc.base_layer;
+    return reinterpreted ? view->native : view->texture->native;
+}
 static doe_mtl_status attachment_check(doe_mtl_commands *commands,
     const doe_mtl_render_attachment *attachment, uint8_t aspect,
     doe_mtl_native_render_attachment *native, doe_mtl_native_render_pass *pass) {
@@ -77,10 +86,10 @@ static doe_mtl_status attachment_check(doe_mtl_commands *commands,
         if ((aspect == DOE_MTL_ASPECT_DEPTH && !commands->context->caps.depth_resolve) ||
             (aspect == DOE_MTL_ASPECT_STENCIL && !commands->context->caps.stencil_resolve))
             return DOE_MTL_UNSUPPORTED;
-        native->resolve = resolve->native;
+        native->resolve = attachment_target(resolve, &native->resolve_mip, &native->resolve_layer);
         native->resolve_filter = attachment->resolve_filter;
     } else if (attachment->resolve_filter != 0) return DOE_MTL_INVALID_ARGUMENT;
-    native->texture = view->native;
+    native->texture = attachment_target(view, &native->mip, &native->layer);
     native->load = attachment->load;
     native->store = attachment->store;
     native->color = attachment->clear_color;
@@ -126,10 +135,18 @@ static doe_mtl_status alias_check(const doe_mtl_commands *commands, const doe_mt
     if (pass->stencil.resolve_filter == 1 &&
         (!same_subresource(source[8], source[9]) || !same_subresource(resolve[8], resolve[9])))
         return DOE_MTL_INVALID_ARGUMENT;
-    /* Equivalent parent-backed views must present one native combined texture
+    /* Two views of one subresource must present one native combined texture
      * identity to Metal while both wrapper leases remain in the command owner. */
-    if (same_subresource(source[8], source[9])) native->stencil.texture = native->depth.texture;
-    if (same_subresource(resolve[8], resolve[9])) native->stencil.resolve = native->depth.resolve;
+    if (same_subresource(source[8], source[9])) {
+        native->stencil.texture = native->depth.texture;
+        native->stencil.mip = native->depth.mip;
+        native->stencil.layer = native->depth.layer;
+    }
+    if (same_subresource(resolve[8], resolve[9])) {
+        native->stencil.resolve = native->depth.resolve;
+        native->stencil.resolve_mip = native->depth.resolve_mip;
+        native->stencil.resolve_layer = native->depth.resolve_layer;
+    }
     return DOE_MTL_OK;
 }
 doe_mtl_status doe_mtl_render_pass_preflight(doe_mtl_commands *commands,
@@ -194,6 +211,7 @@ bool doe_mtl_render_discarded_slices(const doe_mtl_render_pass_desc *pass,
         if (pass->colors[i].view == NULL || !volume(pass->colors[i].view) ||
             pass->colors[i].store != DOE_MTL_STORE_DISCARD) continue;
         zero->colors[i] = (doe_mtl_native_render_attachment){.texture = rendered->colors[i].texture,
+            .mip = rendered->colors[i].mip,
             .depth_plane = rendered->colors[i].depth_plane, .load = DOE_MTL_CLEAR, .store = DOE_MTL_STORE};
         any = true;
     }

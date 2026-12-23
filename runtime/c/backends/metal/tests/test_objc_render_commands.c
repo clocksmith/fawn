@@ -301,9 +301,12 @@ static void initialize(fixture *f) {
 static doe_mtl_native_render_pass pass_new(fixture *f) {
     doe_mtl_native_render_pass pass = {0};
     pass.width = 64; pass.height = 32; pass.color_count = 2;
-    pass.colors[0] = (doe_mtl_native_render_attachment){&f->texture, DOE_MTL_CLEAR, DOE_MTL_STORE, {1, 0.5, 0.25, 0}, 0, 0, NULL, 0, 5};
-    pass.depth = (doe_mtl_native_render_attachment){&f->texture, DOE_MTL_CLEAR, DOE_MTL_STORE_DISCARD, {0, 0, 0, 0}, 0.75, 0, NULL, 0, 0};
-    pass.stencil = (doe_mtl_native_render_attachment){&f->texture, DOE_MTL_CLEAR, DOE_MTL_STORE, {0, 0, 0, 0}, 0, 254, NULL, 0, 0};
+    pass.colors[0] = (doe_mtl_native_render_attachment){.texture = &f->texture, .load = DOE_MTL_CLEAR,
+        .store = DOE_MTL_STORE, .color = {1, 0.5, 0.25, 0}, .depth_plane = 5};
+    pass.depth = (doe_mtl_native_render_attachment){.texture = &f->texture, .load = DOE_MTL_CLEAR,
+        .store = DOE_MTL_STORE_DISCARD, .depth = 0.75};
+    pass.stencil = (doe_mtl_native_render_attachment){.texture = &f->texture, .load = DOE_MTL_CLEAR,
+        .store = DOE_MTL_STORE, .stencil = 254};
     return pass;
 }
 static void encoding(void) {
@@ -359,6 +362,8 @@ static void resolves_and_visibility(void) {
     pass.samples = 4;
     pass.colors[0].resolve = &f.buffer;
     pass.colors[0].store = DOE_MTL_STORE_RESOLVE;
+    pass.colors[0].mip = 3; pass.colors[0].layer = 5;
+    pass.colors[0].resolve_mip = 2; pass.colors[0].resolve_layer = 7;
     pass.depth.resolve = &f.buffer;
     pass.depth.store = DOE_MTL_RESOLVE;
     pass.depth.resolve_filter = 2;
@@ -382,6 +387,7 @@ static void resolves_and_visibility(void) {
     draws[3].values.visibility_mode = 1;
     draws[3].values.visibility_offset = 48;
     assert(fixture_render(&f.runtime, &f.command, &pass, draws, 4, NULL) == DOE_MTL_OK);
+    assert(f.level[0] == 3 && f.slice[0] == 5 && f.resolve_level[0] == 2 && f.resolve_slice[0] == 7);
     assert(f.resolve_texture[0] == &f.buffer && f.resolve_texture[8] == &f.buffer && f.resolve_texture[9] == &f.buffer);
     assert(f.resolve_level[8] == 0 && f.resolve_slice[9] == 0 && f.resolve_filter[8] == 2 && f.resolve_filter[9] == 1);
     assert(f.store[0] == 3 && f.store[8] == 2 && f.store[9] == 3);

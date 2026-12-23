@@ -58,7 +58,7 @@ WGPURenderPassEncoder wgpuCommandEncoderBeginRenderPass(WGPUCommandEncoder handl
             targets.depth_read_only = depth->depthReadOnly;
             targets.stencil_load = depth->stencilLoadOp;
             targets.stencil_store = depth->stencilStoreOp;
-            targets.clear_stencil = depth->stencilClearValue;
+            targets.clear_stencil = depth->stencilClearValue & NATIVE_STENCIL_MASK;
             targets.stencil_read_only = depth->stencilReadOnly;
             if (!targets.depth_stencil) valid = false;
         }
@@ -211,7 +211,7 @@ void wgpuRenderPassEncoderSetStencilReference(WGPURenderPassEncoder handle, uint
     native_lock(device);
     const bool ended = doe_resource_render_pass_ended(pass);
     doe_resource_render_state state = *doe_resource_render_pass_state(pass);
-    state.stencil_reference = reference;
+    state.stencil_reference = reference & NATIVE_STENCIL_MASK;
     doe_resource_status status = doe_resource_render_pass_set_state(pass,&state);
     native_unlock(device);
     native_encoding_error(device, ended, status, "render stencil reference failed");
