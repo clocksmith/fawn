@@ -25,7 +25,7 @@ for (const [runtime, expected] of [['c', 'runtime_library_unavailable'], ['js', 
   const child = spawnSync(process.execPath, ['-e', probe], {
     cwd: new URL('../..', import.meta.url).pathname,
     env: { ...process.env, DOE_WEBGPU_RUNTIME: runtime, DOE_WEBGPU_LIB: missing,
-      DOE_JS_METAL_ABI: missing, DOE_JS_VULKAN_ABI: missing, DOE_JS_D3D12_ABI: missing },
+      DOE_JS_METAL_NODE_ABI: missing, DOE_JS_VULKAN_ABI: missing, DOE_JS_D3D12_ABI: missing },
     encoding: 'utf8',
   });
   assert.equal(child.stdout.trim(), expected, child.stderr);
