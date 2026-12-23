@@ -2,7 +2,8 @@
 //
 // let{variable,value} var{variable,init} store{path,value} storeBytes{root,offset,value} call{target,args,result}
 // atomic{op,path,args,result} textureStore{texture,args} barrier{memory} if{condition,yes,no}
-// switch{selector,clauses} loop{condition,body,continuing,breakIf,continues} break continue return{value} output{index,value} kill
+// switch{selector,clauses} loop{condition,body,continuing,breakIf,continues} break continue return{value}
+// output{index,value} kill
 import { visitFunction } from './wgsl-walk.js';
 import { ExpressionLowering } from './wgsl-lower-expressions.js';
 import { constant, construct, extract, isConst, u32, unary } from './wgsl-lower-memory.js';
@@ -17,7 +18,13 @@ const SHARED = new Set(['storage', 'handle']);
 function dynamicallyIndexed(declaration) {
   const found = new Set();
   visitFunction(declaration, node => {
-    if (node.kind !== 'index' || node.stage !== RUNTIME || node.index.stage !== RUNTIME || node.base.type.kind === 'reference') return;
+    if (
+      node.kind !== 'index' ||
+      node.stage !== RUNTIME ||
+      node.index.stage !== RUNTIME ||
+      node.base.type.kind === 'reference'
+    )
+      return;
     if (node.base.type.kind === 'vector') return;
     let base = node.base;
     while (base.kind === 'member' || base.kind === 'index') base = base.base;

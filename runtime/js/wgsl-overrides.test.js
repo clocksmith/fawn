@@ -1,3 +1,4 @@
+// Pipeline-overridable constants: defaults, per-entry specialization and conversion of API values.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { convertPipelineStage } from './pipeline-stage.js';
@@ -71,7 +72,10 @@ deviceTest('specialized code runs with runtime casts and fixed-array bounds', as
     @compute @workgroup_size(4) fn main(@builtin(local_invocation_index) i: u32) {
       dst[i] = u32(src[i]) + offset + u32(bool(src[i]));
     }` });
-  const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, constants: { offset: 1 } } });
+  const pipeline = await device.createComputePipelineAsync({
+    layout: 'auto',
+    compute: { module, constants: { offset: 1 } },
+  });
   const input = device.createBuffer({ size: 16, usage: 128 | 8 });
   const output = device.createBuffer({ size: 16, usage: 128 | 4 | 8 });
   const read = device.createBuffer({ size: 16, usage: 8 | 1 });

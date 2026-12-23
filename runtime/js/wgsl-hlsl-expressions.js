@@ -6,16 +6,43 @@ import { BOOL, F16, F32, I32, U32, elementOf, withElement } from './wgsl-type-sy
 const LANES = 'xyzw';
 // WGSL built-ins that have another name in HLSL. The rest keep theirs.
 const NAMES = Object.freeze({
-  faceForward: 'faceforward', inverseSqrt: 'rsqrt', fract: 'frac', mix: 'lerp', fma: 'mad', countOneBits: 'countbits',
-  reverseBits: 'reversebits', dpdx: 'ddx', dpdy: 'ddy', dpdxFine: 'ddx_fine', dpdyFine: 'ddy_fine', dpdxCoarse: 'ddx_coarse',
-  dpdyCoarse: 'ddy_coarse', fwidthCoarse: 'fwidth', subgroupAdd: 'WaveActiveSum', subgroupMul: 'WaveActiveProduct',
-  subgroupMin: 'WaveActiveMin', subgroupMax: 'WaveActiveMax', subgroupExclusiveAdd: 'WavePrefixSum',
-  subgroupExclusiveMul: 'WavePrefixProduct', subgroupElect: 'WaveIsFirstLane', subgroupAll: 'WaveActiveAllTrue',
-  subgroupAny: 'WaveActiveAnyTrue', subgroupBallot: 'WaveActiveBallot', subgroupBroadcast: 'WaveReadLaneAt',
-  subgroupBroadcastFirst: 'WaveReadLaneFirst', subgroupShuffle: 'WaveReadLaneAt', quadBroadcast: 'QuadReadLaneAt',
-  quadSwapX: 'QuadReadAcrossX', quadSwapY: 'QuadReadAcrossY', quadSwapDiagonal: 'QuadReadAcrossDiagonal',
+  faceForward: 'faceforward',
+  inverseSqrt: 'rsqrt',
+  fract: 'frac',
+  mix: 'lerp',
+  fma: 'mad',
+  countOneBits: 'countbits',
+  reverseBits: 'reversebits',
+  dpdx: 'ddx',
+  dpdy: 'ddy',
+  dpdxFine: 'ddx_fine',
+  dpdyFine: 'ddy_fine',
+  dpdxCoarse: 'ddx_coarse',
+  dpdyCoarse: 'ddy_coarse',
+  fwidthCoarse: 'fwidth',
+  subgroupAdd: 'WaveActiveSum',
+  subgroupMul: 'WaveActiveProduct',
+  subgroupMin: 'WaveActiveMin',
+  subgroupMax: 'WaveActiveMax',
+  subgroupExclusiveAdd: 'WavePrefixSum',
+  subgroupExclusiveMul: 'WavePrefixProduct',
+  subgroupElect: 'WaveIsFirstLane',
+  subgroupAll: 'WaveActiveAllTrue',
+  subgroupAny: 'WaveActiveAnyTrue',
+  subgroupBallot: 'WaveActiveBallot',
+  subgroupBroadcast: 'WaveReadLaneAt',
+  subgroupBroadcastFirst: 'WaveReadLaneFirst',
+  subgroupShuffle: 'WaveReadLaneAt',
+  quadBroadcast: 'QuadReadLaneAt',
+  quadSwapX: 'QuadReadAcrossX',
+  quadSwapY: 'QuadReadAcrossY',
+  quadSwapDiagonal: 'QuadReadAcrossDiagonal',
 });
-const WAVE_BITS = Object.freeze({ subgroupAnd: 'WaveActiveBitAnd', subgroupOr: 'WaveActiveBitOr', subgroupXor: 'WaveActiveBitXor' });
+const WAVE_BITS = Object.freeze({
+  subgroupAnd: 'WaveActiveBitAnd',
+  subgroupOr: 'WaveActiveBitOr',
+  subgroupXor: 'WaveActiveBitXor',
+});
 const LANE_MOVES = Object.freeze({ subgroupShuffleXor: '^', subgroupShuffleUp: '-', subgroupShuffleDown: '+' });
 // These return an integer type of their own in HLSL.
 const NEEDS_CAST = new Set(['sign', 'firstLeadingBit', 'firstTrailingBit']);
@@ -23,12 +50,35 @@ const BIT_SEARCH = Object.freeze({ firstLeadingBit: 'firstbithigh', firstTrailin
 const WRAPPING = new Set(['+', '-', '*']);
 // Functions that use an argument twice, written out when they are needed.
 const HELPERS = Object.freeze({
-  packHalves: ['uint doe_packHalves(float2 v) {', '  uint2 bits = f32tof16(v);', '  return bits.x | (bits.y << 16u);', '}'],
+  packHalves: [
+    'uint doe_packHalves(float2 v) {',
+    '  uint2 bits = f32tof16(v);',
+    '  return bits.x | (bits.y << 16u);',
+    '}',
+  ],
   unpackHalves: ['float2 doe_unpackHalves(uint v) {', '  return f16tof32(uint2(v & 65535u, v >> 16u));', '}'],
-  bits2: ['uint doe_bits2(float16_t2 v) {', '  uint2 bits = uint2(asuint16(v));', '  return bits.x | (bits.y << 16u);', '}'],
-  bits4: ['uint2 doe_bits4(float16_t4 v) {', '  uint4 bits = uint4(asuint16(v));', '  return bits.xz | (bits.yw << 16u);', '}'],
-  halves2: ['float16_t2 doe_halves2(uint v) {', '  return asfloat16(uint16_t2(uint2(v & 65535u, v >> 16u)));', '}'],
-  halves4: ['float16_t4 doe_halves4(uint2 v) {', '  return asfloat16(uint16_t4(uint4(v.x & 65535u, v.x >> 16u, v.y & 65535u, v.y >> 16u)));', '}'],
+  bits2: [
+    'uint doe_bits2(float16_t2 v) {',
+    '  uint2 bits = uint2(asuint16(v));',
+    '  return bits.x | (bits.y << 16u);',
+    '}',
+  ],
+  bits4: [
+    'uint2 doe_bits4(float16_t4 v) {',
+    '  uint4 bits = uint4(asuint16(v));',
+    '  return bits.xz | (bits.yw << 16u);',
+    '}',
+  ],
+  halves2: [
+    'float16_t2 doe_halves2(uint v) {',
+    '  return asfloat16(uint16_t2(uint2(v & 65535u, v >> 16u)));',
+    '}',
+  ],
+  halves4: [
+    'float16_t4 doe_halves4(uint2 v) {',
+    '  return asfloat16(uint16_t4(uint4(v.x & 65535u, v.x >> 16u, v.y & 65535u, v.y >> 16u)));',
+    '}',
+  ],
 });
 const BITS = new Map([[F32, 'asfloat'], [I32, 'asint'], [U32, 'asuint']]);
 
@@ -95,8 +145,13 @@ class HlslExpressions extends HlslTypes {
 
   // === Memory ===
   pathText({ root, steps }) {
-    return steps.reduce((text, { kind, index, of }) => (kind === 'member' ? `${text}.${this.memberName(of.members[index])}` :
-      `${text}${of.kind === 'array' ? '.items' : ''}[${this.bare(index)}]`), this.nameOf(root));
+    return steps.reduce(
+      (text, { kind, index, of }) =>
+        kind === 'member'
+          ? `${text}.${this.memberName(of.members[index])}`
+          : `${text}${of.kind === 'array' ? '.items' : ''}[${this.bare(index)}]`,
+      this.nameOf(root)
+    );
   }
   loadBytes({ root, offset, type }) {
     const name = this.nameOf(root), at = this.bare(offset);
@@ -107,7 +162,13 @@ class HlslExpressions extends HlslTypes {
   }
   arrayLength({ root, offset, stride }) {
     const name = this.nameOf(root);
-    const size = `${this.helper(`size_${name}`, [`uint doe_size_${name}() {`, '  uint bytes;', `  ${name}.GetDimensions(bytes);`, '  return bytes;', '}'])}()`;
+    const size = `${this.helper(`size_${name}`, [
+      `uint doe_size_${name}() {`,
+      '  uint bytes;',
+      `  ${name}.GetDimensions(bytes);`,
+      '  return bytes;',
+      '}',
+    ])}()`;
     return `(${offset ? `(${size} - ${offset}u)` : size} / ${stride}u)`;
   }
 
@@ -126,7 +187,8 @@ class HlslExpressions extends HlslTypes {
     const element = elementOf(left.type);
     if (op === '*' && (left.type.kind === 'matrix' || right.type.kind === 'matrix') &&
       left.type.kind !== 'scalar' && right.type.kind !== 'scalar') return `mul(${b}, ${a})`;
-    if (element === I32 && WRAPPING.has(op)) return this.wrapped(type, `${this.unsigned(left.type, a)} ${op} ${this.unsigned(right.type, b)}`);
+    if (element === I32 && WRAPPING.has(op))
+      return this.wrapped(type, `${this.unsigned(left.type, a)} ${op} ${this.unsigned(right.type, b)}`);
     if (element === I32 && op === '<<') return this.wrapped(type, `${this.unsigned(left.type, a)} << ${b}`);
     if (element === BOOL && (op === '&' || op === '|')) {
       return type === BOOL ? `bool(${a} ${op} ${b})` : `${op === '&' ? 'and' : 'or'}(${a}, ${b})`;
@@ -138,7 +200,8 @@ class HlslExpressions extends HlslTypes {
   native({ name, type, args }) {
     const texts = this.values(args);
     const [a, b] = texts;
-    if (name === 'select') return args[2].type === BOOL ? `(${texts[2]} ? ${b} : ${a})` : `select(${texts[2]}, ${b}, ${a})`;
+    if (name === 'select')
+      return args[2].type === BOOL ? `(${texts[2]} ? ${b} : ${a})` : `select(${texts[2]}, ${b}, ${a})`;
     if (name === 'quantizeToF16') return `f16tof32(f32tof16(${a}))`;
     if (name === 'pack2x16float') return `${this.helper('packHalves')}(${a})`;
     if (name === 'unpack2x16float') return `${this.helper('unpackHalves')}(${a})`;

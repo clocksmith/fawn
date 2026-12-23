@@ -59,7 +59,10 @@ function checkCall(checker, { target, args, pos }, { reads, writes, note }) {
     const written = target.writes.has(param), read = target.reads.has(param);
     const other = roots.get(root);
     if (other && ((written && (other.read || other.written)) || (other.written && read))) {
-      checker.fail(arg.pos ?? pos, `'${root.name}' is passed twice to '${target.name}', which writes through one of the pointers`);
+      checker.fail(
+        arg.pos ?? pos,
+        `'${root.name}' is passed twice to '${target.name}', which writes through one of the pointers`
+      );
     }
     roots.set(root, { written: written || other?.written, read: read || other?.read });
     if (root.kind !== 'param' && root.space !== 'function' &&
@@ -73,4 +76,4 @@ function checkCall(checker, { target, args, pos }, { reads, writes, note }) {
   for (const root of target.writes) if (root.kind !== 'param') writes.add(root);
 }
 
-export { checkAliases, rootOf };
+export { checkAliases };

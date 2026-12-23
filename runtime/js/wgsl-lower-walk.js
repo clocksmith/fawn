@@ -2,8 +2,16 @@
 
 // Keys that hold child expressions, by node kind.
 const CHILDREN = Object.freeze({
-  unary: ['value'], binary: ['left', 'right'], convert: ['value'], splat: ['value'], bitcast: ['value'], extract: ['value'],
-  component: ['value', 'index'], swizzle: ['value'], uniformRow: ['index'], loadBytes: ['offset'],
+  unary: ['value'],
+  binary: ['left', 'right'],
+  convert: ['value'],
+  splat: ['value'],
+  bitcast: ['value'],
+  extract: ['value'],
+  component: ['value', 'index'],
+  swizzle: ['value'],
+  uniformRow: ['index'],
+  loadBytes: ['offset'],
 });
 
 function visitExpression(node, found) {

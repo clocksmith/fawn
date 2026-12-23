@@ -1,3 +1,4 @@
+// The compiler's public entry points: names, types, operators, bindings and the output for each target.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -249,7 +250,9 @@ test('runtime array indices lower to guarded access; a nested comment cannot cha
   assert.equal(metal, compileWGSL(indexed).msl);
   assert.match(metal, /buffer\(30\)/);
   // Every access goes through the last element at most, taken from the bound size of its own buffer.
-  const accesses = [...metal.matchAll(/\(\*doe\.(\w+?)_\d+\)\.items\[min\(\w+, \(\(doe\.sizes\[(\d)\] \/ 4u\) - 1u\)\)\]/g)];
+  const accesses = [
+    ...metal.matchAll(/\(\*doe\.(\w+?)_\d+\)\.items\[min\(\w+, \(\(doe\.sizes\[(\d)\] \/ 4u\) - 1u\)\)\]/g),
+  ];
   assert.deepEqual(accesses.map(([, name, slot]) => [name, slot]), [['src', '0'], ['src', '0'], ['dst', '1']]);
   assert.equal(metal.split('.items[').length - 1, accesses.length);
   assert.deepEqual(compileWGSLToSPIRV(source).spirv, compileWGSLToSPIRV(indexed).spirv);

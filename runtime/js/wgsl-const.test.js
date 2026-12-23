@@ -2,9 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BUILTINS } from './wgsl-builtins.js';
-import {
-  bitcastValue, convertScalar, evaluateBinary, evaluateBuiltin, evaluateUnary, f16Bits, hasConstantForm, roundTo,
-} from './wgsl-const.js';
+import { convertScalar, evaluateBinary, evaluateUnary, f16Bits, roundTo } from './wgsl-const.js';
+import { bitcastValue, evaluateBuiltin, hasConstantForm } from './wgsl-const-builtins.js';
 import { evaluate } from './wgsl-fold.js';
 import { parseWGSL } from './wgsl-syntax.js';
 import {
@@ -160,8 +159,14 @@ test('invalid names are reported at the name', () => {
 });
 
 test('operators group as the grammar says', () => {
-  const show = node => (node.kind === 'binary' ? `(${show(node.left)}${node.op}${show(node.right)})` :
-    node.kind === 'unary' ? `${node.op}${show(node.value)}` : node.kind === 'paren' ? show(node.value) : node.name ?? node.text);
+  const show = node =>
+    node.kind === 'binary'
+      ? `(${show(node.left)}${node.op}${show(node.right)})`
+      : node.kind === 'unary'
+      ? `${node.op}${show(node.value)}`
+      : node.kind === 'paren'
+      ? show(node.value)
+      : node.name ?? node.text;
   const parse = text => show(parseWGSL(`const x = ${text};`).declarations[0].value);
   assert.equal(parse('a + b * c - d'), '((a+(b*c))-d)');
   assert.equal(parse('-a * b < c + d && e == f'), '(((-a*b)<(c+d))&&(e==f))');
@@ -169,6 +174,8 @@ test('operators group as the grammar says', () => {
   for (const text of ['a & b | c', 'a && b || c', 'a < b < c', 'a << b + c', 'a + b << c', 'a == b & c']) {
     assert.throws(() => parse(text), { name: 'WGSLError' }, text);
   }
-  const { value } = parseWGSL('const x = a < b, c > (d);'.replace('const x = ', 'const x = f(') .replace(';', ');')).declarations[0];
+  const { value } = parseWGSL(
+    'const x = a < b, c > (d);'.replace('const x = ', 'const x = f(').replace(';', ');')
+  ).declarations[0];
   assert.equal(value.args.length, 1, 'a<b, c>(d) is one templated call');
 });

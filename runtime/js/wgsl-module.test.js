@@ -29,7 +29,10 @@ test('one module lists messages, entry points and overrides without throwing', (
   assert.equal(broken.valid, false);
   assert.deepEqual(broken.entryPoints, []);
   const [message] = broken.messages;
-  assert.deepEqual([message.type, message.line, message.column, message.offset, message.length], ['error', 2, 11, 23, 1]);
+  assert.deepEqual(
+    [message.type, message.line, message.column, message.offset, message.length],
+    ['error', 2, 11, 23, 1]
+  );
   assert.throws(() => reflectWGSL(broken, { stage: 'compute', entryPoint: 'main' }), { name: 'WGSLError' });
 });
 

@@ -11,12 +11,23 @@ const ENTRY_NAME = 'doe_main';
 const PROFILES = Object.freeze({ compute: 'cs', vertex: 'vs', fragment: 'ps' });
 const MODEL = Object.freeze({ base: '6_0', half: '6_2', waveSize: '6_6' });
 const INPUTS = Object.freeze({
-  position: 'SV_Position', front_facing: 'SV_IsFrontFace', sample_index: 'SV_SampleIndex', sample_mask: 'SV_Coverage',
-  primitive_index: 'SV_PrimitiveID', vertex_index: 'SV_VertexID', instance_index: 'SV_InstanceID', global_invocation_id: 'SV_DispatchThreadID',
-  local_invocation_id: 'SV_GroupThreadID', local_invocation_index: 'SV_GroupIndex', workgroup_id: 'SV_GroupID',
+  position: 'SV_Position',
+  front_facing: 'SV_IsFrontFace',
+  sample_index: 'SV_SampleIndex',
+  sample_mask: 'SV_Coverage',
+  primitive_index: 'SV_PrimitiveID',
+  vertex_index: 'SV_VertexID',
+  instance_index: 'SV_InstanceID',
+  global_invocation_id: 'SV_DispatchThreadID',
+  local_invocation_id: 'SV_GroupThreadID',
+  local_invocation_index: 'SV_GroupIndex',
+  workgroup_id: 'SV_GroupID',
 });
 const OUTPUTS = Object.freeze({ position: 'SV_Position', frag_depth: 'SV_Depth', sample_mask: 'SV_Coverage' });
-const COMPUTED_INPUTS = Object.freeze({ subgroup_size: 'WaveGetLaneCount()', subgroup_invocation_id: 'WaveGetLaneIndex()' });
+const COMPUTED_INPUTS = Object.freeze({
+  subgroup_size: 'WaveGetLaneCount()',
+  subgroup_invocation_id: 'WaveGetLaneIndex()',
+});
 // Constants the driver supplies for values Direct3D does not give a shader.
 const HIDDEN_SPACE = 7;
 const HIDDEN = Object.freeze({
@@ -27,25 +38,45 @@ const IMMEDIATES_REGISTER = 3;
 const FIRST = Object.freeze({ vertex_index: 'x', instance_index: 'y' });
 const ROW_BYTES = 16;
 // Direct3D has no snorm10-10-10-2 format. The driver binds its bits as unsigned integers and the shader decodes them.
-const SNORM10 = ['float4 doe_snorm10(uint4 v) {', '  int4 lanes = int4(v << uint4(22u, 22u, 22u, 30u)) >> uint4(22u, 22u, 22u, 30u);',
-  '  return max(float4(lanes) / float4(511.0f, 511.0f, 511.0f, 1.0f), -1.0f);', '}'];
+const SNORM10 = [
+  'float4 doe_snorm10(uint4 v) {',
+  '  int4 lanes = int4(v << uint4(22u, 22u, 22u, 30u)) >> uint4(22u, 22u, 22u, 30u);',
+  '  return max(float4(lanes) / float4(511.0f, 511.0f, 511.0f, 1.0f), -1.0f);',
+  '}',
+];
 const CLIP_ROW = 4; // Clip distances travel in vectors of up to four.
 const MASK_LOCATIONS = 32;
 
 const INTERLOCKED = Object.freeze({
-  exchange: 'Exchange', store: 'Exchange', load: 'Or', add: 'Add', sub: 'Add', min: 'Min', max: 'Max', and: 'And', or: 'Or', xor: 'Xor',
+  exchange: 'Exchange',
+  store: 'Exchange',
+  load: 'Or',
+  add: 'Add',
+  sub: 'Add',
+  min: 'Min',
+  max: 'Max',
+  and: 'And',
+  or: 'Or',
+  xor: 'Xor',
 });
 // Counts the rounds of a loop in 64 bits, which HLSL has as one type only on some devices.
 const ROUND_COUNTER = Object.freeze({
   declare: name => `uint2 ${name} = uint2(4294967295u, 4294967295u);`,
-  next: name => [`if (all(${name} == uint2(0u, 0u))) { break; }`, `${name}.y -= uint(${name}.x == 0u);`, `${name}.x -= 1u;`],
+  next: name => [
+    `if (all(${name} == uint2(0u, 0u))) { break; }`,
+    `${name}.y -= uint(${name}.x == 0u);`,
+    `${name}.x -= 1u;`,
+  ],
 });
 const BARRIERS = Object.freeze({
-  workgroup: 'GroupMemoryBarrierWithGroupSync()', storage: 'DeviceMemoryBarrierWithGroupSync()', texture: 'DeviceMemoryBarrierWithGroupSync()',
+  workgroup: 'GroupMemoryBarrierWithGroupSync()',
+  storage: 'DeviceMemoryBarrierWithGroupSync()',
+  texture: 'DeviceMemoryBarrierWithGroupSync()',
 });
 
 /** Direct3D pairs stages by register, so both declare locations in order and then built-ins. */
-const byRegister = (a, b) => (a.location ?? Infinity) - (b.location ?? Infinity) || (a.blendSrc ?? 0) - (b.blendSrc ?? 0) || 0;
+const byRegister = (a, b) =>
+  (a.location ?? Infinity) - (b.location ?? Infinity) || (a.blendSrc ?? 0) - (b.blendSrc ?? 0) || 0;
 const isFlat = ({ type, interpolation }) => interpolation === 'flat' || (type !== BOOL && elementOf(type).integer);
 
 class HlslGenerator extends HlslTextures {
@@ -62,7 +93,8 @@ class HlslGenerator extends HlslTextures {
   generate() {
     const { program } = this;
     for (const root of program.constants) {
-      this.definitions.push(`static const ${this.declaration(root.type, this.nameOf(root))} = ${this.initializer(root.type, root.init)};`);
+      const value = this.initializer(root.type, root.init);
+      this.definitions.push(`static const ${this.declaration(root.type, this.nameOf(root))} = ${value};`);
     }
     const resources = program.variables.map(root => this.variable(root));
     for (const fn of program.functions) this.function(fn);
@@ -86,45 +118,72 @@ class HlslGenerator extends HlslTextures {
     const at = letter => `register(${letter}${binding}, space${group})`;
     switch (space) {
       case 'private': {
-        const value = init === null || init === undefined ? this.zero(type) :
-          type.kind === 'array' || type.kind === 'struct' ? this.initializer(type, init) : this.constant(type, init);
+        const value =
+          init === null || init === undefined
+            ? this.zero(type)
+            : type.kind === 'array' || type.kind === 'struct'
+            ? this.initializer(type, init)
+            : this.constant(type, init);
         return `static ${this.declaration(type, name)} = ${value};`;
       }
-      case 'workgroup': return `groupshared ${this.declaration(type, name)};`;
-      case 'uniform': case 'immediate': {
-        const place = space === 'uniform' ? at('b') : `register(b${IMMEDIATES_REGISTER}, space${HIDDEN_SPACE})`;
-        return `cbuffer doe_buffer_${name} : ${place} { uint4 ${name}[${Math.ceil(type.size / ROW_BYTES)}]; };`;
+      case 'workgroup':
+        return `groupshared ${this.declaration(type, name)};`;
+      case 'uniform':
+      case 'immediate': {
+        const place =
+          space === 'uniform' ? at('b') : `register(b${IMMEDIATES_REGISTER}, space${HIDDEN_SPACE})`;
+        const rows = Math.ceil(type.size / ROW_BYTES);
+        return `cbuffer doe_buffer_${name} : ${place} { uint4 ${name}[${rows}]; };`;
       }
-      case 'storage': return access === 'read' ? `ByteAddressBuffer ${name} : ${at('t')};` : `RWByteAddressBuffer ${name} : ${at('u')};`;
+      case 'storage':
+        return access === 'read'
+          ? `ByteAddressBuffer ${name} : ${at('t')};`
+          : `RWByteAddressBuffer ${name} : ${at('u')};`;
       default:
-        if (type.kind === 'sampler') return `${type.comparison ? 'SamplerComparisonState' : 'SamplerState'} ${name} : ${at('s')};`;
+        if (type.kind === 'sampler')
+          return `${type.comparison ? 'SamplerComparisonState' : 'SamplerState'} ${name} : ${at('s')};`;
         return `${this.textureType(type)} ${name} : ${at(isWritable(type) ? 'u' : 't')};`;
     }
   }
 
   // === Functions ===
   function({ params, result, body, ...fn }) {
-    const list = params.map(param => (param.kind === 'reference' ? `inout ${this.declaration(param.root.type, this.nameOf(param.root))}` :
-      this.declaration(param.variable.type, this.nameOf(param.variable))));
+    const list = params.map(param =>
+      param.kind === 'reference'
+        ? `inout ${this.declaration(param.root.type, this.nameOf(param.root))}`
+        : this.declaration(param.variable.type, this.nameOf(param.variable))
+    );
     this.open(`${result ? this.type(result) : 'void'} ${this.nameOf(fn)}(${list.join(', ')})`);
     this.statements(body);
     this.close();
   }
   callText(target, args) {
-    return `${this.nameOf(target)}(${args.map(arg => (arg.kind === 'reference' ? this.nameOf(arg.root) : this.bare(arg))).join(', ')})`;
+    return `${this.nameOf(target)}(${args
+      .map(arg => (arg.kind === 'reference' ? this.nameOf(arg.root) : this.bare(arg)))
+      .join(', ')})`;
   }
 
   // === Entry point ===
   entry() {
     const { program, stage } = this;
-    const inputs = program.interface.filter(({ builtin }) => !builtin || Object.hasOwn(INPUTS, builtin)).sort(byRegister);
+    const inputs = program.interface
+      .filter(({ builtin }) => !builtin || Object.hasOwn(INPUTS, builtin))
+      .sort(byRegister);
     if (inputs.length) this.structureOf('DoeInputs', inputs.flatMap(item => this.inputField(item)));
-    if (program.outputs.length) this.structureOf('DoeOutputs', [...program.outputs].sort(byRegister).flatMap(item => this.outputField(item)));
+    if (program.outputs.length)
+      this.structureOf(
+        'DoeOutputs',
+        [...program.outputs].sort(byRegister).flatMap(item => this.outputField(item))
+      );
     if (stage === 'compute') {
       this.write(`[numthreads(${program.workgroupSize.join(', ')})]`);
       if (program.subgroupSize) this.write(`[WaveSize(${program.subgroupSize})]`);
     }
-    this.open(`${program.outputs.length ? 'DoeOutputs' : 'void'} ${ENTRY_NAME}(${inputs.length ? 'DoeInputs doe_in' : ''})`);
+    this.open(
+      `${program.outputs.length ? 'DoeOutputs' : 'void'} ${ENTRY_NAME}(${
+        inputs.length ? 'DoeInputs doe_in' : ''
+      })`
+    );
     if (program.outputs.length) {
       this.write('DoeOutputs doe_out = (DoeOutputs)0;');
       this.returnText = 'return doe_out;';
@@ -142,13 +201,17 @@ class HlslGenerator extends HlslTextures {
   modifiers(item) {
     if (isFlat(item)) return 'nointerpolation ';
     const { interpolation, sampling } = item;
-    return `${interpolation === 'linear' ? 'noperspective ' : ''}${sampling === 'centroid' || sampling === 'sample' ? `${sampling} ` : ''}`;
+    return `${interpolation === 'linear' ? 'noperspective ' : ''}${
+      sampling === 'centroid' || sampling === 'sample' ? `${sampling} ` : ''
+    }`;
   }
   inputField(item) {
     const { builtin, location } = item;
     if (builtin) return `${this.type(item.type)} ${builtin} : ${INPUTS[builtin]};`;
     const type = this.isSnorm10(item) ? 'uint4' : this.interfaceType(item);
-    return `${this.stage === 'fragment' ? this.modifiers(item) : ''}${type} location_${location} : TEXCOORD${location};`;
+    return `${
+      this.stage === 'fragment' ? this.modifiers(item) : ''
+    }${type} location_${location} : TEXCOORD${location};`;
   }
   isSnorm10({ location }) { return location < MASK_LOCATIONS && Boolean(this.snorm10Mask >>> location & 1); }
   inputText({ index, type }) {
@@ -188,7 +251,10 @@ class HlslGenerator extends HlslTextures {
         `float${Math.min(CLIP_ROW, type.count - row * CLIP_ROW)} clip_${row} : SV_ClipDistance${row};`);
     }
     if (builtin) return `${item.invariant ? 'precise ' : ''}${this.type(type)} ${builtin} : ${OUTPUTS[builtin]};`;
-    if (this.stage === 'fragment') return `${this.interfaceType(item)} ${this.outputName(item)} : SV_Target${blendSrc ? blendSrc : location};`;
+    if (this.stage === 'fragment')
+      return `${this.interfaceType(item)} ${this.outputName(item)} : SV_Target${
+        blendSrc ? blendSrc : location
+      };`;
     return `${this.modifiers(item)}${this.interfaceType(item)} ${this.outputName(item)} : TEXCOORD${location};`;
   }
   outputName({ location, blendSrc }) { return `location_${location}${blendSrc ? `_${blendSrc}` : ''}`; }
@@ -229,7 +295,9 @@ class HlslGenerator extends HlslTextures {
     const old = result && op !== 'compareExchange' ? this.nameOf(result) : `old_${this.program.nextId++}`;
     this.write(`${this.type(element)} ${old};`);
     const where = offset ? this.bare(offset) : this.pathText(path);
-    const method = `${offset ? `${this.nameOf(path.root)}.` : ''}Interlocked${op === 'compareExchange' ? 'CompareExchange' : INTERLOCKED[op]}`;
+    const method = `${offset ? `${this.nameOf(path.root)}.` : ''}Interlocked${
+      op === 'compareExchange' ? 'CompareExchange' : INTERLOCKED[op]
+    }`;
     this.write(`${method}(${[where, ...values, old].join(', ')});`);
     if (op === 'compareExchange') this.declare(result, `${this.maker(result.type)}(${old}, ${old} == ${values[0]})`);
   }

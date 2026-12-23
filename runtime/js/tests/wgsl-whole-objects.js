@@ -1,7 +1,18 @@
 // Shaders that read, write and copy whole vectors, matrices, arrays and structures through pointers, for each
 // address space. The C runtime has the same cases in runtime/c/native/tests/whole_object_pointers.c.
-const SLOTS = ['before any write', 'let pointer', 'forwarded parameter', 'written by a function', 'returned by a function',
-  'pointer to pointer', 'copy in a local', 'one part written', 'one part returned', 'the part before', 'the part after'];
+const SLOTS = [
+  'before any write',
+  'let pointer',
+  'forwarded parameter',
+  'written by a function',
+  'returned by a function',
+  'pointer to pointer',
+  'copy in a local',
+  'one part written',
+  'one part returned',
+  'the part before',
+  'the part after',
+];
 const STAYS_ZERO = new Set(['before any write', 'the part before', 'the part after']);
 const POISON = 0x5a5a5a5a;
 const PARTS = 3, SELECTED_PART = 1;
@@ -10,11 +21,20 @@ const ROW_WORDS = 4;
 // Each type with a map of its words: 'x' holds data and '.' is padding, which a copy may skip.
 const ITEM = 'xxx.xxx.xxx.x...';
 const SHAPES = [
-  ['vec3u', 'xxx.'], ['mat4x2f', 'xxxxxxxx'], ['mat3x3f', 'xxx.xxx.xxx.'], ['array<u32, 5>', 'xxxxx'],
-  ['array<vec4f, 3>', 'xxxxxxxxxxxx'], ['array<vec3u, 2>', 'xxx.xxx.'], ['array<array<vec2u, 3>, 2>', 'xxxxxxxxxxxx'],
+  ['vec3u', 'xxx.'],
+  ['mat4x2f', 'xxxxxxxx'],
+  ['mat3x3f', 'xxx.xxx.xxx.'],
+  ['array<u32, 5>', 'xxxxx'],
+  ['array<vec4f, 3>', 'xxxxxxxxxxxx'],
+  ['array<vec3u, 2>', 'xxx.xxx.'],
+  ['array<array<vec2u, 3>, 2>', 'xxxxxxxxxxxx'],
   ['array<mat2x3f, 2>', 'xxx.xxx.xxx.xxx.'],
   ['Flat', 'x...xxx.xxxx', 'struct Flat { a: u32, b: vec3f, c: array<vec2u, 2> }'],
-  ['Nested', `x...${ITEM}${ITEM}xxxx`, 'struct Item { m: mat3x3f, k: u32 } struct Nested { a: u32, items: array<Item, 2>, m: mat2x2f }'],
+  [
+    'Nested',
+    `x...${ITEM}${ITEM}xxxx`,
+    'struct Item { m: mat3x3f, k: u32 } struct Nested { a: u32, items: array<Item, 2>, m: mat2x2f }',
+  ],
 ];
 
 const declare = prefix => `${prefix} first: T; ${prefix} second: T; ${prefix} third: T; ${prefix} outer: Outer;`;
@@ -60,6 +80,7 @@ function wholeObjectCase({ space, pointer, module, local }, [type, map, declarat
   return { type, code, buffers, options: { result: 1, uniforms: [2] }, wrongSlots };
 }
 
-const wholeObjectCases = () => SPACES.map(item => ({ space: item.space, cases: SHAPES.map(shape => wholeObjectCase(item, shape)) }));
+const wholeObjectCases = () =>
+  SPACES.map(item => ({ space: item.space, cases: SHAPES.map(shape => wholeObjectCase(item, shape)) }));
 
 export { wholeObjectCases };

@@ -1,3 +1,4 @@
+// Which loops the compiler proves to end, and which get a round counter.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createWGSLModule, generateHLSL, generateMSL } from './wgsl.js';

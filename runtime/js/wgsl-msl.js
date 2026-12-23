@@ -7,13 +7,29 @@ import { entryProgram, stageMask } from './wgsl-module.js';
 const ENTRY_NAME = 'doe_main';
 const FUNCTIONS = Object.freeze({ vertex: 'vertex', fragment: 'fragment', compute: 'kernel' });
 const INPUTS = Object.freeze({
-  position: 'position', front_facing: 'front_facing', sample_index: 'sample_id', sample_mask: 'sample_mask', primitive_index: 'primitive_id',
-  vertex_index: 'vertex_id', instance_index: 'instance_id', global_invocation_id: 'thread_position_in_grid',
-  local_invocation_id: 'thread_position_in_threadgroup', local_invocation_index: 'thread_index_in_threadgroup',
-  workgroup_id: 'threadgroup_position_in_grid', num_workgroups: 'threadgroups_per_grid', subgroup_id: 'simdgroup_index_in_threadgroup',
-  subgroup_invocation_id: 'thread_index_in_simdgroup', subgroup_size: 'threads_per_simdgroup', num_subgroups: 'simdgroups_per_threadgroup',
+  position: 'position',
+  front_facing: 'front_facing',
+  sample_index: 'sample_id',
+  sample_mask: 'sample_mask',
+  primitive_index: 'primitive_id',
+  vertex_index: 'vertex_id',
+  instance_index: 'instance_id',
+  global_invocation_id: 'thread_position_in_grid',
+  local_invocation_id: 'thread_position_in_threadgroup',
+  local_invocation_index: 'thread_index_in_threadgroup',
+  workgroup_id: 'threadgroup_position_in_grid',
+  num_workgroups: 'threadgroups_per_grid',
+  subgroup_id: 'simdgroup_index_in_threadgroup',
+  subgroup_invocation_id: 'thread_index_in_simdgroup',
+  subgroup_size: 'threads_per_simdgroup',
+  num_subgroups: 'simdgroups_per_threadgroup',
 });
-const OUTPUTS = Object.freeze({ position: 'position', frag_depth: 'depth(any)', sample_mask: 'sample_mask', clip_distances: 'clip_distance' });
+const OUTPUTS = Object.freeze({
+  position: 'position',
+  frag_depth: 'depth(any)',
+  sample_mask: 'sample_mask',
+  clip_distances: 'clip_distance',
+});
 const INTERPOLATION = Object.freeze({ perspective: 'perspective', linear: 'no_perspective' });
 const BARRIERS = Object.freeze({ workgroup: 'mem_threadgroup', storage: 'mem_device', texture: 'mem_texture' });
 
@@ -53,7 +69,9 @@ class MetalGenerator extends MetalTextures {
   generate() {
     const { program } = this;
     for (const root of program.constants) {
-      this.write(`constant ${this.declaration(root.type, this.nameOf(root))} = ${this.constant(root.type, root.init)};`);
+      this.write(
+        `constant ${this.declaration(root.type, this.nameOf(root))} = ${this.constant(root.type, root.init)};`
+      );
     }
     for (const fn of program.functions) this.function(fn);
     this.entry();
@@ -64,7 +82,10 @@ class MetalGenerator extends MetalTextures {
   // === Module variables: every function that may need them gets them in one structure ===
   memberType(root) {
     const { type, space, access } = root;
-    if (space !== 'handle') return `${space === 'storage' && access === 'read' ? 'const ' : ''}${SPACES[space]} ${this.type(type)}*`;
+    if (space !== 'handle') {
+      const constant = space === 'storage' && access === 'read' ? 'const ' : '';
+      return `${constant}${SPACES[space]} ${this.type(type)}*`;
+    }
     return type.kind === 'sampler' ? 'sampler' : this.textureType(type);
   }
   contextLines() {
@@ -74,8 +95,11 @@ class MetalGenerator extends MetalTextures {
   }
 
   function({ params, result, body, pure, ...fn }) {
-    const list = params.map(param => (param.kind === 'reference' ? `thread ${this.declaration(param.root.type, `&${this.nameOf(param.root)}`)}` :
-      this.declaration(param.variable.type, this.nameOf(param.variable))));
+    const list = params.map(param =>
+      param.kind === 'reference'
+        ? `thread ${this.declaration(param.root.type, `&${this.nameOf(param.root)}`)}`
+        : this.declaration(param.variable.type, this.nameOf(param.variable))
+    );
     if (!pure) list.unshift('thread DoeModule& doe');
     this.open(`${result ? this.type(result) : 'void'} ${this.nameOf(fn)}(${list.join(', ')})`);
     this.statements(body);
@@ -106,7 +130,8 @@ class MetalGenerator extends MetalTextures {
       members.push('doe_sizes');
       params.push(`constant uint* doe_sizes [[buffer(${BUFFER_SIZES_SLOT})]]`);
     }
-    this.open(`${FUNCTIONS[stage]} ${this.hasOutputs ? 'DoeOutputs' : 'void'} ${ENTRY_NAME}(${params.join(',\n    ')})`);
+    const returned = this.hasOutputs ? 'DoeOutputs' : 'void';
+    this.open(`${FUNCTIONS[stage]} ${returned} ${ENTRY_NAME}(${params.join(',\n    ')})`);
     if (this.hasOutputs) this.write('DoeOutputs doe_out{};');
     if (this.addsMask) this.write(`doe_out.sample_mask = ${this.sampleMask}u;`);
     this.declareMemory();
@@ -153,7 +178,10 @@ class MetalGenerator extends MetalTextures {
       const second = blendSrc === null || blendSrc === undefined ? '' : `, index(${blendSrc})`;
       return `${name}${second && `_${blendSrc}`} [[color(${location})${second}]];`;
     }
-    const how = interpolation === 'flat' ? 'flat' : interpolation && `${sampling ?? 'center'}_${INTERPOLATION[interpolation]}`;
+    const how =
+      interpolation === 'flat'
+        ? 'flat'
+        : interpolation && `${sampling ?? 'center'}_${INTERPOLATION[interpolation]}`;
     return `${name} [[user(locn${location})${how ? `, ${how}` : ''}]];`;
   }
   outputStructure() {
@@ -191,7 +219,9 @@ class MetalGenerator extends MetalTextures {
       const [old, exchanged] = result.type.members.map(member => `${name}.${this.memberName(member)}`);
       this.declare(result, this.zero(result.type));
       this.write(`${old} = ${comparator};`);
-      this.write(`${exchanged} = atomic_compare_exchange_weak_explicit(${memory}, &${old}, ${value}, ${relaxed}, ${relaxed});`);
+      this.write(
+        `${exchanged} = atomic_compare_exchange_weak_explicit(${memory}, &${old}, ${value}, ${relaxed}, ${relaxed});`
+      );
       return;
     }
     const verb = op === 'load' || op === 'store' || op === 'exchange' ? op : `fetch_${op}`;
@@ -219,9 +249,14 @@ function emitMetal(program, slot, sampleMask) {
   return {
     msl: generator.generate(),
     entryPoint: ENTRY_NAME,
-    bindings: bindings.map(root => ({ group: root.group, binding: root.binding, table: tableOf(root), slot: slots.get(root) })),
+    bindings: bindings.map(root => ({
+      group: root.group,
+      binding: root.binding,
+      table: tableOf(root),
+      slot: slots.get(root),
+    })),
     usesBufferSizes: generator.usesSizes,
   };
 }
 
-export { BUFFER_SIZES_SLOT, denseSlots, emitMetal, generateMSL };
+export { denseSlots, emitMetal, generateMSL };

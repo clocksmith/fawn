@@ -15,7 +15,9 @@ class MetalTextures extends MetalExpressions {
     const { shape, dimension, multisampled, depthTexture, sampled, format, access } = type;
     const channel = CHANNELS.get(shape === 'storage' ? TEXEL_FORMATS.get(format).channel : sampled ?? F32);
     const how = shape === 'storage' ? access : multisampled ? 'read' : 'sample';
-    return `${depthTexture ? 'depth' : 'texture'}${SHAPES[dimension]}${multisampled ? '_ms' : ''}<${channel}, access::${how}>`;
+    return `${depthTexture ? 'depth' : 'texture'}${SHAPES[dimension]}${
+      multisampled ? '_ms' : ''
+    }<${channel}, access::${how}>`;
   }
 
   texture(node) {

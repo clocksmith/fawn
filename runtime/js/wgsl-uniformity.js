@@ -18,10 +18,18 @@ const LOCAL = 'function';
 const SEVERITIES = ['error', 'warning', 'info'];
 const UNIFORM_INPUTS = new Set(['workgroup_id', 'num_workgroups', 'num_subgroups']);
 // Every invocation of a subgroup gets the same result from these.
-const SUBGROUP_RESULTS = new Set(['Add', 'All', 'And', 'Any', 'Ballot', 'Broadcast', 'BroadcastFirst', 'Max', 'Min', 'Mul', 'Or', 'Xor']
-  .map(name => `subgroup${name}`));
+const SUBGROUP_RESULTS = new Set(
+  ['Add', 'All', 'And', 'Any', 'Ballot', 'Broadcast', 'BroadcastFirst', 'Max', 'Min', 'Mul', 'Or', 'Xor'].map(
+    name => `subgroup${name}`
+  )
+);
 // The argument that every invocation must agree on.
-const UNIFORM_ARGUMENT = Object.freeze({ workgroupUniformLoad: 0, subgroupShuffleUp: 1, subgroupShuffleDown: 1, subgroupShuffleXor: 1 });
+const UNIFORM_ARGUMENT = Object.freeze({
+  workgroupUniformLoad: 0,
+  subgroupShuffleUp: 1,
+  subgroupShuffleDown: 1,
+  subgroupShuffleXor: 1,
+});
 
 const isPointer = type => type.kind === 'pointer';
 const isLocal = root => (root.kind === 'param' ? root.type.space : root.space) === LOCAL;
@@ -221,7 +229,14 @@ class FunctionUniformity {
   choose({ selector, clauses, behavior }, control) {
     const inside = this.value(selector, control);
     const outer = this.scope;
-    const flow = this.flow = { isLoop: false, breaks: [], continues: null, outer, level: outer.level, parent: this.flow };
+    const flow = (this.flow = {
+      isLoop: false,
+      breaks: [],
+      continues: null,
+      outer,
+      level: outer.level,
+      parent: this.flow,
+    });
     const ends = clauses.map(({ body }) => {
       this.enter();
       const end = this.block(body, inside);
@@ -291,19 +306,34 @@ class FunctionUniformity {
   /** What a reference or pointer stands for: its variable, whether it covers all of it, and its indices. */
   view(node, control) {
     switch (node.kind) {
-      case 'var': return { root: node.variable, isWhole: true, index: null };
-      case 'value': return node.variable.kind === 'param' ? { root: node.variable, isWhole: true, index: null } : this.lets.get(node.variable);
-      case 'address': return this.view(node.reference, control);
-      case 'deref': return this.view(node.pointer, control);
+      case 'var':
+        return { root: node.variable, isWhole: true, index: null };
+      case 'value':
+        return node.variable.kind === 'param'
+          ? { root: node.variable, isWhole: true, index: null }
+          : this.lets.get(node.variable);
+      case 'address':
+        return this.view(node.reference, control);
+      case 'deref':
+        return this.view(node.pointer, control);
       case 'swizzle': {
         const { root, isWhole, index } = this.view(node.base, control);
-        return { root, isWhole: isWhole && node.indices.length === (node.base.type.store ?? node.base.type.value).width, index };
+        return {
+          root,
+          isWhole: isWhole && node.indices.length === (node.base.type.store ?? node.base.type.value).width,
+          index,
+        };
       }
-      default: { // member or index
+      default: {
+        // member or index
         const { root, index } = this.view(node.base, control);
         if (node.kind === 'member') return { root, isWhole: false, index };
         const own = this.value(node.index, control);
-        return { root, isWhole: false, index: own === control ? index : index === null ? own : this.all([index, own]) };
+        return {
+          root,
+          isWhole: false,
+          index: own === control ? index : index === null ? own : this.all([index, own]),
+        };
       }
     }
   }
@@ -371,9 +401,13 @@ class FunctionUniformity {
     if (severity && severity !== 'off' && isSubgroupCall === this.isSubgroup) {
       this.require(severity, control, pos, `'${name}'`, true);
       const argument = values[UNIFORM_ARGUMENT[name]];
-      if (argument !== undefined) this.require(severity, argument, args[UNIFORM_ARGUMENT[name]].pos ?? pos, `'${name}'`, false);
+      if (argument !== undefined)
+        this.require(severity, argument, args[UNIFORM_ARGUMENT[name]].pos ?? pos, `'${name}'`, false);
     }
-    const varies = builtin.derivative || builtin.atomic || (isSubgroupCall && !(this.isSubgroup && SUBGROUP_RESULTS.has(name))) ||
+    const varies =
+      builtin.derivative ||
+      builtin.atomic ||
+      (isSubgroupCall && !(this.isSubgroup && SUBGROUP_RESULTS.has(name))) ||
       (name === 'textureLoad' && args[0].type.access === 'read_write');
     return varies ? NON_UNIFORM : this.all([control, ...values]);
   }
@@ -389,8 +423,14 @@ class FunctionUniformity {
       if (param.value) this.require(param.value.severity, values[i], at, param.value.cause, false);
       if (param.contents) this.require(param.contents.severity, contents[i], at, param.contents.cause, false);
     });
-    const resolve = ({ isNonUniform, needsStart, values: byValue, contents: byContents }) => (isNonUniform ? NON_UNIFORM :
-      this.all([...(needsStart ? [control] : []), ...byValue.map(i => values[i]), ...byContents.map(i => contents[i])]));
+    const resolve = ({ isNonUniform, needsStart, values: byValue, contents: byContents }) =>
+      isNonUniform
+        ? NON_UNIFORM
+        : this.all([
+            ...(needsStart ? [control] : []),
+            ...byValue.map(i => values[i]),
+            ...byContents.map(i => contents[i]),
+          ]);
     params.forEach(({ output }, i) => {
       if (output && !output.isUnchanged) this.store(views[i], resolve(output));
     });
@@ -453,7 +493,12 @@ class FunctionUniformity {
     for (const [param, node] of this.outputs) {
       const output = params[param.index].output = dependencies(node);
       const { isNonUniform, needsStart, values, contents } = output;
-      output.isUnchanged = !isNonUniform && !needsStart && !values.length && contents.length === 1 && contents[0] === param.index;
+      output.isUnchanged =
+        !isNonUniform &&
+        !needsStart &&
+        !values.length &&
+        contents.length === 1 &&
+        contents[0] === param.index;
     }
     declaration.uniformity = { site, returned: declaration.result ? dependencies(this.result) : null, params };
   }
@@ -471,8 +516,9 @@ class FunctionUniformity {
   }
 
   report({ severity, pos, cause, isControl }) {
-    const message = isControl ? `${cause} needs uniform control flow, and invocations may not reach this call together` :
-      `${cause} needs the same value here in every invocation`;
+    const message = isControl
+      ? `${cause} needs uniform control flow, and invocations may not reach this call together`
+      : `${cause} needs the same value here in every invocation`;
     if (severity === 'error') this.checker.fail(pos, message);
     this.checker.warn(pos, message, severity);
   }
@@ -480,7 +526,8 @@ class FunctionUniformity {
 
 /** Check functions, callees first, for each scope in `scopes`. */
 function checkUniformity(checker, functions, scopes) {
-  for (const scope of scopes) for (const declaration of functions) new FunctionUniformity(checker, declaration, scope).run();
+  for (const scope of scopes)
+    for (const declaration of functions) new FunctionUniformity(checker, declaration, scope).run();
 }
 
 export { checkUniformity };

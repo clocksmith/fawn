@@ -57,7 +57,9 @@ class Program {
     this.discarded = null;
     this.barriers = new Set(); // Kinds of memory some barrier orders: workgroup, storage or texture.
     this.samplingPairs = new Map();
-    this.pairs = { add: (texture, sampler) => this.samplingPairs.set(`${texture.id}/${sampler.id}`, [texture, sampler]) };
+    this.pairs = {
+      add: (texture, sampler) => this.samplingPairs.set(`${texture.id}/${sampler.id}`, [texture, sampler]),
+    };
     this.setOverrides(constants ?? {});
     this.build();
   }
@@ -70,7 +72,10 @@ class Program {
     for (const [key, number] of Object.entries(constants)) {
       const declaration = known.get(key);
       if (!declaration) this.fail(this.declaration.pos, `unknown pipeline constant '${key}'`);
-      this.overrides.set(declaration, pipelineConstant(declaration, number, message => this.fail(declaration.pos, message)));
+      this.overrides.set(
+        declaration,
+        pipelineConstant(declaration, number, message => this.fail(declaration.pos, message))
+      );
     }
   }
   overrideValue = declaration => {
@@ -81,7 +86,9 @@ class Program {
     return this.overrides.get(declaration);
   };
   evaluate(node) {
-    return node.kind === 'const' ? node.value : evaluate(node, this.overrideValue, (message, pos) => this.fail(pos, message));
+    return node.kind === 'const'
+      ? node.value
+      : evaluate(node, this.overrideValue, (message, pos) => this.fail(pos, message));
   }
   /** The converted value, or undefined when it does not fit. */
   convertConstant({ value, type }, to) {
@@ -104,13 +111,26 @@ class Program {
     if (stage === 'compute') {
       const size = declaration.workgroupSize.map(node => this.positive(node, 'the workgroup size'));
       this.workgroupSize = [size[0], size[1] ?? DEFAULT_SIZE, size[2] ?? DEFAULT_SIZE];
-      this.subgroupSize = declaration.subgroupSize ? this.positive(declaration.subgroupSize, 'the subgroup size') : null;
+      this.subgroupSize = declaration.subgroupSize
+        ? this.positive(declaration.subgroupSize, 'the subgroup size')
+        : null;
     }
     this.inputs = declaration.inputs;
     this.outputs = declaration.outputs;
-    this.variables = reached.filter(item => item.kind === 'var').sort((a, b) => a.pos - b.pos).map(item => this.global(item));
+    this.variables = reached
+      .filter(item => item.kind === 'var')
+      .sort((a, b) => a.pos - b.pos)
+      .map(item => this.global(item));
     if (this.target.emulatesDiscard && reached.some(item => item.kind === 'fn' && item.discards)) {
-      this.discarded = { kind: 'global', id: this.nextId++, name: 'discarded', space: 'private', access: 'read_write', type: BOOL, init: false };
+      this.discarded = {
+        kind: 'global',
+        id: this.nextId++,
+        name: 'discarded',
+        space: 'private',
+        access: 'read_write',
+        type: BOOL,
+        init: false,
+      };
       this.variables.push(this.discarded);
     }
     const lowering = new EntryLowering(this, declaration);
@@ -211,7 +231,10 @@ class Program {
   }
   polyfill(name, type) {
     const declaration = polyfillFunction(name, type);
-    const { lowered } = this.specialize(declaration, declaration.params.map(param => ({ kind: 'temp', type: param.type })));
+    const { lowered } = this.specialize(
+      declaration,
+      declaration.params.map(param => ({ kind: 'temp', type: param.type }))
+    );
     lowered.pure = true; // It uses no variables of the module.
     return lowered;
   }
@@ -266,7 +289,14 @@ class Program {
   clear(lowering, path) {
     const { type } = path;
     if (type.kind === 'atomic') {
-      lowering.emit({ kind: 'atomic', op: 'store', path, args: [constant(type.element, 0)], result: null, element: type.element });
+      lowering.emit({
+        kind: 'atomic',
+        op: 'store',
+        path,
+        args: [constant(type.element, 0)],
+        result: null,
+        element: type.element,
+      });
     } else if (!type.hasAtomic) lowering.emit({ kind: 'store', path, value: { kind: 'zero', type, reads: false } });
     else if (type.kind === 'struct') type.members.forEach((_, i) => this.clear(lowering, lowering.member(path, i)));
     else {

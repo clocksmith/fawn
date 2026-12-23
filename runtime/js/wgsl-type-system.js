@@ -84,8 +84,19 @@ function arrayOf(element, count) {
 }
 
 function atomicOf(element) {
-  element.atomic ??= makeType({ kind: 'atomic', name: `atomic<${element.name}>`, element, align: element.size,
-    size: element.size, plain: true, storable: true, hostShareable: true, fixed: true, creationFixed: true, hasAtomic: true });
+  element.atomic ??= makeType({
+    kind: 'atomic',
+    name: `atomic<${element.name}>`,
+    element,
+    align: element.size,
+    size: element.size,
+    plain: true,
+    storable: true,
+    hostShareable: true,
+    fixed: true,
+    creationFixed: true,
+    hasAtomic: true,
+  });
   return element.atomic;
 }
 
@@ -150,22 +161,59 @@ function textureOf(fields) {
     external: () => 'texture_external',
   }[shape]();
   if (!textures.has(name)) {
-    textures.set(name, makeType({ kind: 'texture', name, shape, dimension, sampled, format, access, storable: true,
-      arrayed: dimension.endsWith('-array'), multisampled: shape.endsWith('multisampled'), depthTexture: shape.startsWith('depth'),
-    }));
+    textures.set(
+      name,
+      makeType({
+        kind: 'texture',
+        name,
+        shape,
+        dimension,
+        sampled,
+        format,
+        access,
+        storable: true,
+        arrayed: dimension.endsWith('-array'),
+        multisampled: shape.endsWith('multisampled'),
+        depthTexture: shape.startsWith('depth'),
+      })
+    );
   }
   return textures.get(name);
 }
 
 // Texel format -> [channel type, needs the texture-formats-tier1 language feature].
 const TEXEL_FORMATS = new Map([
-  ...['rgba8unorm', 'rgba8snorm', 'rgba16float', 'rgba32float', 'rg32float', 'r32float', 'bgra8unorm']
-    .map(name => [name, { channel: F32, tier1: false }]),
-  ...['rgba8uint', 'rgba16uint', 'rgba32uint', 'rg32uint', 'r32uint'].map(name => [name, { channel: U32, tier1: false }]),
-  ...['rgba8sint', 'rgba16sint', 'rgba32sint', 'rg32sint', 'r32sint'].map(name => [name, { channel: I32, tier1: false }]),
-  ...['rgba16unorm', 'rgba16snorm', 'rg8unorm', 'rg8snorm', 'rg16unorm', 'rg16snorm', 'rg16float', 'r8unorm', 'r8snorm',
-    'r16unorm', 'r16snorm', 'r16float', 'rgb10a2unorm', 'rg11b10ufloat'].map(name => [name, { channel: F32, tier1: true }]),
-  ...['rg8uint', 'rg16uint', 'r8uint', 'r16uint', 'rgb10a2uint'].map(name => [name, { channel: U32, tier1: true }]),
+  ...['rgba8unorm', 'rgba8snorm', 'rgba16float', 'rgba32float', 'rg32float', 'r32float', 'bgra8unorm'].map(
+    name => [name, { channel: F32, tier1: false }]
+  ),
+  ...['rgba8uint', 'rgba16uint', 'rgba32uint', 'rg32uint', 'r32uint'].map(name => [
+    name,
+    { channel: U32, tier1: false },
+  ]),
+  ...['rgba8sint', 'rgba16sint', 'rgba32sint', 'rg32sint', 'r32sint'].map(name => [
+    name,
+    { channel: I32, tier1: false },
+  ]),
+  ...[
+    'rgba16unorm',
+    'rgba16snorm',
+    'rg8unorm',
+    'rg8snorm',
+    'rg16unorm',
+    'rg16snorm',
+    'rg16float',
+    'r8unorm',
+    'r8snorm',
+    'r16unorm',
+    'r16snorm',
+    'r16float',
+    'rgb10a2unorm',
+    'rg11b10ufloat',
+  ].map(name => [name, { channel: F32, tier1: true }]),
+  ...['rg8uint', 'rg16uint', 'r8uint', 'r16uint', 'rgb10a2uint'].map(name => [
+    name,
+    { channel: U32, tier1: true },
+  ]),
   ...['rg8sint', 'rg16sint', 'r8sint', 'r16sint'].map(name => [name, { channel: I32, tier1: true }]),
 ]);
 
@@ -177,7 +225,6 @@ function isMatrix(type) { return type.kind === 'matrix'; }
 // Scalar or vector of the given element predicate.
 function isNumericValue(type) { return (type.kind === 'scalar' || type.kind === 'vector') && type.numeric; }
 function isIntegerValue(type) { return (type.kind === 'scalar' || type.kind === 'vector') && type.integer; }
-function isFloatValue(type) { return (type.kind === 'scalar' || type.kind === 'vector') && type.float; }
 function isBoolValue(type) { return elementOf(type) === BOOL && (type.kind === 'scalar' || type.kind === 'vector'); }
 
 /** The same shape with another scalar element. */
@@ -220,7 +267,7 @@ function concretize(type) {
 
 export {
   ABSTRACT_FLOAT, ABSTRACT_INT, BOOL, F16, F32, I32, MAX_NESTING, SAMPLER, SAMPLER_COMPARISON, TEXEL_FORMATS, U32,
-  arrayOf, atomicOf, concretize, conversionRank, elementOf, isBoolValue, isFloatValue, isIntegerValue, isMatrix,
+  arrayOf, atomicOf, concretize, conversionRank, elementOf, isBoolValue, isIntegerValue, isMatrix,
   isNumericValue, isScalar, isVector, matrixOf, pointerTo, referenceTo, roundUp, structureOf, swizzleOf, textureOf,
   vectorOf, withElement,
 };

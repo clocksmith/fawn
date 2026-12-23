@@ -1,6 +1,6 @@
 // SPIR-V for texture built-ins.
 import { SpirvExpressions } from './wgsl-spirv-expressions.js';
-import { F32, U32, elementOf, vectorOf, withElement } from './wgsl-type-system.js';
+import { F32, U32, elementOf, vectorOf } from './wgsl-type-system.js';
 
 const OPERAND = Object.freeze({ Bias: 0x1, Lod: 0x2, Grad: 0x4, ConstOffset: 0x8, Sample: 0x40 });
 
@@ -47,7 +47,10 @@ class SpirvTextures extends SpirvExpressions {
     const result = sizeType(type, type.arrayed);
     const withLevels = type.shape === 'sampled' || type.shape === 'depth' || type.shape === 'external';
     if (!withLevels) return { result, id: this.query('ImageQuerySize', result, texture) };
-    return { result, id: this.query('ImageQuerySizeLod', result, texture, level ? this.value(level) : this.constant(U32, 0)) };
+    return {
+      result,
+      id: this.query('ImageQuerySizeLod', result, texture, level ? this.value(level) : this.constant(U32, 0)),
+    };
   }
   dimensions({ texture, type, args: { level } }) {
     const { result, id } = this.size(texture, level);
@@ -99,11 +102,21 @@ class SpirvTextures extends SpirvExpressions {
     }
     const explicit = mask & (OPERAND.Lod | OPERAND.Grad);
     if (reference) {
-      return this.op(explicit ? 'ImageSampleDrefExplicitLod' : 'ImageSampleDrefImplicitLod', this.type(F32), image, at, reference, ...extra);
+      return this.op(
+        explicit ? 'ImageSampleDrefExplicitLod' : 'ImageSampleDrefImplicitLod',
+        this.type(F32),
+        image,
+        at,
+        reference,
+        ...extra
+      );
     }
     const texel = this.type(type === F32 ? vectorOf(F32, 4) : type);
-    return this.finish(type, this.op(explicit ? 'ImageSampleExplicitLod' : 'ImageSampleImplicitLod', texel, image, at, ...extra));
+    return this.finish(
+      type,
+      this.op(explicit ? 'ImageSampleExplicitLod' : 'ImageSampleImplicitLod', texel, image, at, ...extra)
+    );
   }
 }
 
-export { SpirvTextures, withElement };
+export { SpirvTextures };

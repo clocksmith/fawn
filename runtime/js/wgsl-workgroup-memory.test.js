@@ -1,3 +1,4 @@
+// Workgroup and private memory: where each is allowed, zero initialization and barriers on a device.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { validateWGSL } from './wgsl.js';
@@ -18,7 +19,10 @@ test('workgroup, private, pointer and barrier restrictions are checked before em
 deviceTest('independently specialized workgroups are initialized and synchronized', async device => {
   const module = device.createShaderModule({ code: workgroupMemory });
   for (const width of [3, 4]) {
-    const pipeline = await device.createComputePipelineAsync({ layout: 'auto', compute: { module, constants: { width } } });
+    const pipeline = await device.createComputePipelineAsync({
+      layout: 'auto',
+      compute: { module, constants: { width } },
+    });
     const size = width * 2 * 4;
     const output = device.createBuffer({ size, usage: 128 | 4 });
     const read = device.createBuffer({ size, usage: 1 | 8 });

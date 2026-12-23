@@ -122,7 +122,12 @@ class TypeChecker {
   templateCount(node, minimum, maximum = minimum) {
     const { length } = node.template;
     if (length < minimum || length > maximum) {
-      this.fail(node.pos, `'${node.name}' takes ${minimum === maximum ? minimum : `${minimum} or ${maximum}`} template arguments`);
+      this.fail(
+        node.pos,
+        `'${node.name}' takes ${
+          minimum === maximum ? minimum : `${minimum} or ${maximum}`
+        } template arguments`
+      );
     }
   }
 
@@ -220,7 +225,8 @@ class TypeChecker {
     this.unevaluated = 0; // A type is always needed, even in a skipped operand.
     const count = this.value(node);
     this.unevaluated = unevaluated;
-    if (count.stage > OVERRIDE) this.fail(node.pos, 'an array size must be a const-expression or an override-expression');
+    if (count.stage > OVERRIDE)
+      this.fail(node.pos, 'an array size must be a const-expression or an override-expression');
     if (count.type !== I32 && count.type !== U32 && count.type !== ABSTRACT_INT) {
       this.fail(node.pos, `an array size must be i32 or u32, not ${count.type.name}`);
     }

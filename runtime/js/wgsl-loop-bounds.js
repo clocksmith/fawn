@@ -72,9 +72,10 @@ function comparisons(list) {
   const found = [];
   while (list.length) {
     const [node, negated] = list.pop();
+    const both = negated ? ['||', '|'] : ['&&', '&'];
     if (node.kind === 'unary' && node.op === '!') list.push([node.value, !negated]);
     else if (node.kind !== 'binary') continue;
-    else if (node.op === (negated ? '||' : '&&') || node.op === (negated ? '|' : '&')) list.push([node.left, negated], [node.right, negated]);
+    else if (both.includes(node.op)) list.push([node.left, negated], [node.right, negated]);
     else if (Object.hasOwn(NEGATED, node.op)) found.push({ test: node, op: negated ? NEGATED[node.op] : node.op });
   }
   return found;

@@ -1,3 +1,4 @@
+// Storage buffers: scalar, vector and structure layouts, access modes and stores on a device.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compileWGSL, validateWGSL } from './wgsl.js';
@@ -71,7 +72,10 @@ test('fixed storage structures reflect padded size and require typed writable me
     storageStruct.replace('dst.tag = src.tag', 'dst.tag = src[0]'),
   ]) assert.throws(() => validateWGSL(source), { name: 'WGSLError' }, source);
   for (const [tag, size] of [['@size(16) tag: u32', 48], ['tag: array<u32, 2>', 48], ['@size(20) tag: u32', 64]]) {
-    assert.deepEqual(compileWGSLToSPIRV(storageStruct.replace('tag: u32', tag)).bindings.map(b => b.minBindingSize), [size, size]);
+    assert.deepEqual(
+      compileWGSLToSPIRV(storageStruct.replace('tag: u32', tag)).bindings.map(b => b.minBindingSize),
+      [size, size]
+    );
   }
 });
 

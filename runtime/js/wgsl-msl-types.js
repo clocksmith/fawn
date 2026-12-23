@@ -49,7 +49,9 @@ class MetalTypes extends TextOutput {
     let align = 1;
     for (const member of type.members) {
       const text = this.isPacked(type, member) ? `packed_${this.type(member.type)}` : this.type(member.type);
-      const layout = this.isPacked(type, member) ? { size: member.type.size, align: member.type.element.size } : this.layoutOf(member.type);
+      const layout = this.isPacked(type, member)
+        ? { size: member.type.size, align: member.type.element.size }
+        : this.layoutOf(member.type);
       if (type.hostShareable) pad(member.offset - roundUp(layout.align, end));
       lines.push(`  ${text} ${this.memberName(member)};`);
       end = (type.hostShareable ? member.offset : roundUp(layout.align, end)) + layout.size;
@@ -96,7 +98,8 @@ class MetalTypes extends TextOutput {
   scalar(type, value) {
     if (type === BOOL) return String(value);
     if (type.integer) return integer(value, type);
-    if (type === F32 && isSubnormal(value)) return `as_type<float>(${new Uint32Array(Float32Array.of(value).buffer)[0]}u)`;
+    if (type === F32 && isSubnormal(value))
+      return `as_type<float>(${new Uint32Array(Float32Array.of(value).buffer)[0]}u)`;
     const text = decimal(value) + (type === F16 ? 'h' : 'f');
     return text.startsWith('-') ? `(${text})` : text;
   }
@@ -115,14 +118,23 @@ class MetalTypes extends TextOutput {
   arrayText(type, items) { return `${this.type(type)}{{${items.join(', ')}}}`; }
   structText(type, items) {
     const name = this.structure(type);
-    const fields = type.members.map((member, i) =>
-      `.${this.memberName(member)} = ${this.isPacked(type, member) ? `packed_${this.type(member.type)}(${items[i]})` : items[i]}`);
+    const fields = type.members.map(
+      (member, i) =>
+        `.${this.memberName(member)} = ${
+          this.isPacked(type, member) ? `packed_${this.type(member.type)}(${items[i]})` : items[i]
+        }`
+    );
     return `${name}{${fields.join(', ')}}`;
   }
 
   /** The lines that come before the first function. */
   header() {
-    return ['#include <metal_stdlib>', 'using namespace metal;', ...(this.usesArrays ? ARRAY_DEFINITION : []), ...this.definitions];
+    return [
+      '#include <metal_stdlib>',
+      'using namespace metal;',
+      ...(this.usesArrays ? ARRAY_DEFINITION : []),
+      ...this.definitions,
+    ];
   }
 }
 
