@@ -37,6 +37,8 @@ const TEMPLATES = {
   // A remainder of negative numbers is undefined on some targets, so signed values use the quotient.
   remainder: t => (t.signed ? `fn f(a: T, b: T) -> T { let d = ${divisor(t)}; return a - rawQuotient(a, d) * d; }` :
     `fn f(a: T, b: T) -> T { return rawRemainder(a, ${divisor(t)}); }`),
+  floatRemainder: () => 'fn f(a: T, b: T) -> T { return a - b * trunc(a / b); }',
+  fwidthFine: () => 'fn f(x: T) -> T { return abs(dpdxFine(x)) + abs(dpdyFine(x)); }',
   sign: () => 'fn f(x: T) -> T { return select(select(T(0), T(1), x > T(0)), T(-1), x < T(0)); }',
   firstLeadingBit: ({ signed }) => `fn f(x: T) -> T { let y = ${signed ? 'select(x, ~x, x < T(0))' : 'x'};
     return select(T(31) - countLeadingZeros(y), ~T(0), y == T(0)); }`,

@@ -37,7 +37,7 @@ function evaluate(node, override, fail) {
   switch (node.kind) {
     case 'const': return node.value;
     case 'override': return override(node.declaration);
-    case 'unary': return evaluateUnary(node.op, node.value.type, of(node.value), at);
+    case 'unary': return evaluateUnary(node.op, node.value.type, of(node.value));
     case 'binary': {
       const left = of(node.left);
       if (node.op === '&&' && !left) return false;

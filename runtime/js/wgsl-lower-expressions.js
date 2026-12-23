@@ -183,6 +183,9 @@ class ExpressionLowering extends MemoryLowering {
         binary('&', right.type, right, splat(right.type, u32(SHIFT_MASK)));
       return binary(op, type, left, amount);
     }
+    if (op === '%' && element.float && this.target.missing.has('floatRemainder')) {
+      return this.polyfill('floatRemainder', type, [splat(type, left), splat(type, right)]);
+    }
     if ((op !== '/' && op !== '%') || !element.integer) return binary(op, type, left, right);
     const safe = isConst(right) && !scalars(right.value).some(x => isZero(x) || (element === I32 && x === -1));
     if (safe && (op === '/' || element === U32)) return binary(op, type, splat(type, left), splat(type, right));

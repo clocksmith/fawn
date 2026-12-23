@@ -10,7 +10,6 @@ import { WGSLError, sourcePosition } from './wgsl-error.js';
 import { buildProgram } from './wgsl-program.js';
 import { reflectProgram } from './wgsl-reflect.js';
 import { SPIRV_TARGET } from './wgsl-spirv-target.js';
-import { resolveWGSL } from './wgsl-resolve.js';
 
 const PROGRAM_CACHE_LIMIT = 16;
 const MAX_U32 = 0xffffffff;
@@ -76,10 +75,6 @@ function entryProgram(module, stage, target) {
     return buildProgram(owned.checked, stage, target);
   });
 }
-// The Metal and HLSL generators still use the first compiler.
-function legacyProgram(module, stage) {
-  return cachedProgram(module, stage, 'legacy', () => resolveWGSL(module.code, stage.entryPoint, stage.stage, stage.constants));
-}
 
 // A 32-bit generator option that only makes sense for one stage. Returns undefined when it was not given.
 function stageMask({ stage }, required, name, value) {
@@ -102,4 +97,4 @@ function reflectWGSL(module, stage) {
   return reflectProgram(entryProgram(module, stage, owned.target));
 }
 
-export { createWGSLModule, entryProgram, legacyProgram, reflectWGSL, stageMask };
+export { createWGSLModule, entryProgram, reflectWGSL, stageMask };

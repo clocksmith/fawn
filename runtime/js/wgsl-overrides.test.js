@@ -4,7 +4,6 @@ import { convertPipelineStage } from './pipeline-stage.js';
 import { compileWGSL, validateWGSL } from './wgsl.js';
 import { compileWGSLToHLSL } from './wgsl-hlsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
-import { resolveWGSL } from './wgsl-resolve.js';
 
 const source = `
   const base = 2;
@@ -32,8 +31,8 @@ test('each pipeline specializes its selected entry, including transitive module 
     assert.throws(() => compile(source, 'first', 'compute', { 7: -1 }), /outside u32 range/);
     assert.doesNotThrow(() => compile(source, 'second', 'compute', { unused: -7 }));
   }
-  const ir = resolveWGSL(source, 'first', 'compute', { 7: 3, visible: 0 });
-  assert.deepEqual(ir.body.map(store => store.value.value), [6n, 0n]);
+  const { msl } = compileWGSL(source, 'first', 'compute', { 7: 3, visible: 0 });
+  assert.deepEqual([...msl.matchAll(/items\[\d+u?\] = (\d+)u;/g)].map(([, value]) => value), ['6', '0']);
   const dependent = 'override a: u32; override b = a; @compute @workgroup_size(1) fn main() { _ = b; }';
   assert.throws(() => compileWGSL(dependent, 'main', 'compute', { b: 1 }), /missing pipeline constant 'a'/);
 });
