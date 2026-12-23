@@ -5,11 +5,12 @@ import { MetalDriver } from './metal-driver.js';
 
 const INFO_WORDS = 24;
 const NAME_BYTES = 256;
-const INFO = Object.freeze({ bufferLow: 2, bufferHigh: 3, appleFamily: 5, threadgroupMemory: 10 });
+const INFO = Object.freeze({ registryLow: 0, registryHigh: 1, bufferLow: 2, bufferHigh: 3, appleFamily: 5, threadgroupMemory: 10, metal3: 17 });
 const APPLE_FAMILY_M1 = 7;
 const TWO_32 = 2 ** 32;
 const LARGEST_BOUND_SIZE = TWO_32 - 4; // shaders read bound sizes as 32-bit numbers
 const WORKGROUP_THREADS = 1024;
+const SUBGROUP_SIZE = 32; // every Apple GPU, and what the C runtime reports
 
 // The WebGPU defaults, except where every supported Apple GPU allows more. Buffers of one stage must fit 29 slots.
 function adapterLimits(words) {
@@ -46,8 +47,10 @@ function openAdapter({ abiPath = process.env.DOE_JS_METAL_NODE_ABI, adapterType 
     if (words[INFO.appleFamily] < APPLE_FAMILY_M1) { native.close(); return null; }
     const description = new TextDecoder().decode(name.subarray(0, name.indexOf(0)));
     return {
-      info: Object.freeze({ backend: 'metal', adapterType, vendor: 'apple', architecture: `apple-${words[INFO.appleFamily]}`,
-        device: description, description, subgroupMinSize: 4, subgroupMaxSize: 64 }),
+      info: Object.freeze({ backend: 'metal', adapterType, vendor: 'apple', architecture: words[INFO.metal3] ? 'metal-3' : 'common-3',
+        device: description, description,
+        registryId: (BigInt(words[INFO.registryHigh]) << 32n | BigInt(words[INFO.registryLow])).toString(16),
+        subgroupMinSize: SUBGROUP_SIZE, subgroupMaxSize: SUBGROUP_SIZE }),
       features: [],
       limits: adapterLimits(words),
       openDevice: ({ onLost }) => new MetalDriver(native, device, { onLost }),
