@@ -1,0 +1,98 @@
+// Opens the D3D12 addon and describes the GPU. This is the host module of DRIVER.md for Node and Bun.
+import { createRequire } from 'node:module';
+import { isAbsolute } from 'node:path';
+import { DRIVER_ERROR, DriverError } from './driver-contract.js';
+import { D3D12Driver } from './d3d12-driver.js';
+import { FEATURE, PROVEN, supportedFeatures } from './d3d12-features.js';
+
+const PREFERENCE = Object.freeze({ HIGH_PERFORMANCE: 2, WARP: 3 });
+const INFO_WORDS = 12, NAME_BYTES = 256;
+const INFO = Object.freeze({ vendor: 0, device: 1, flags: 4, driver: 7, featureLevel: 11 });
+const SOFTWARE_FLAG = 2;
+const OPTIONS_WORDS = 15, OPTIONS1_WORDS = 6, BINDING_TIER = 4;
+const SMALLEST_BINDING_TIER = 2; // the first one with room for eight storage buffers and four storage textures in each stage
+const SHADER_MODEL_6 = 0x60;
+const VENDORS = Object.freeze({ 0x1002: 'amd', 0x10de: 'nvidia', 0x8086: 'intel', 0x1414: 'microsoft', 0x5143: 'qualcomm' });
+const DEFAULT_SUBGROUPS = Object.freeze({ min: 4, max: 128 }); // the range WebGPU assumes when nothing is known
+const encoder = new TextEncoder();
+
+// The WebGPU defaults, except where Direct3D 12 guarantees more on every device this driver accepts.
+const LIMITS = Object.freeze({
+  maxTextureDimension1D: 16384, maxTextureDimension2D: 16384, maxTextureDimension3D: 2048, maxTextureArrayLayers: 2048,
+  maxBindGroups: 4, maxBindGroupsPlusVertexBuffers: 24, maxBindingsPerBindGroup: 1000,
+  maxDynamicUniformBuffersPerPipelineLayout: 8, maxDynamicStorageBuffersPerPipelineLayout: 4,
+  maxSampledTexturesPerShaderStage: 16, maxSamplersPerShaderStage: 16,
+  maxStorageBuffersPerShaderStage: 8, maxStorageBuffersInVertexStage: 8, maxStorageBuffersInFragmentStage: 8,
+  maxStorageTexturesPerShaderStage: 4, maxStorageTexturesInVertexStage: 4, maxStorageTexturesInFragmentStage: 4,
+  maxUniformBuffersPerShaderStage: 12, maxUniformBufferBindingSize: 65536, maxStorageBufferBindingSize: 134217728,
+  minUniformBufferOffsetAlignment: 256, minStorageBufferOffsetAlignment: 256,
+  maxVertexBuffers: 8, maxBufferSize: 268435456, maxVertexAttributes: 16, maxVertexBufferArrayStride: 2048,
+  maxInterStageShaderVariables: 16, maxColorAttachments: 8, maxColorAttachmentBytesPerSample: 32,
+  maxComputeWorkgroupStorageSize: 32768, maxComputeInvocationsPerWorkgroup: 1024, maxComputeWorkgroupSizeX: 1024,
+  maxComputeWorkgroupSizeY: 1024, maxComputeWorkgroupSizeZ: 64, maxComputeWorkgroupsPerDimension: 65535, maxImmediateSize: 64,
+});
+
+/** The first adapter of the wanted kind, or null. */
+function findAdapter(native, isSoftware) {
+  for (let index = 0; ; index++) {
+    const handle = native.adapter(index, isSoftware ? PREFERENCE.WARP : PREFERENCE.HIGH_PERFORMANCE);
+    if (!handle) return null;
+    const words = new Uint32Array(INFO_WORDS), name = new Uint8Array(NAME_BYTES);
+    if (native.adapter_info(handle, words, name, NAME_BYTES)) throw new DriverError(DRIVER_ERROR.INTERNAL, native.error());
+    const isWanted = isSoftware || !(words[INFO.flags] & SOFTWARE_FLAG);
+    if (isWanted && words[INFO.featureLevel]) return { handle, words, description: new TextDecoder().decode(name.subarray(0, name.indexOf(0))) };
+    native.release(handle);
+  }
+}
+
+/** What the device has, or null when it lacks something every pipeline needs. */
+function inspect(native, device) {
+  const model = Uint32Array.of(SHADER_MODEL_6), options = new Uint32Array(OPTIONS_WORDS), waves = new Uint32Array(OPTIONS1_WORDS);
+  if (native.feature(device, FEATURE.SHADER_MODEL, model, 1) || model[0] < SHADER_MODEL_6) return null;
+  if (native.feature(device, FEATURE.OPTIONS, options, OPTIONS_WORDS) || options[BINDING_TIER] < SMALLEST_BINDING_TIER) return null;
+  const hasWaves = native.feature(device, FEATURE.OPTIONS1, waves, OPTIONS1_WORDS) === 0 && waves[0] !== 0;
+  return hasWaves ? { min: waves[1], max: waves[2] } : DEFAULT_SUBGROUPS;
+}
+
+function describe(native, { words, description }, adapterType, subgroups) {
+  const hex = (word) => `0x${word.toString(16).padStart(4, '0')}`;
+  return Object.freeze({ backend: 'd3d12', adapterType, vendor: VENDORS[words[INFO.vendor]] ?? hex(words[INFO.vendor]), architecture: '',
+    device: hex(words[INFO.device]), description, driverVersion: [...words.subarray(INFO.driver, INFO.driver + 4)].join('.'),
+    subgroupMinSize: subgroups.min, subgroupMaxSize: subgroups.max });
+}
+
+/** Build the adapter from an opened transport. Tests pass their own. */
+function createAdapter(native, { adapterType = 'hardware', dxcPath, isDebug = false }) {
+  if (isDebug && native.debug()) throw new DriverError(DRIVER_ERROR.INTERNAL, native.error());
+  const found = findAdapter(native, adapterType === 'software');
+  if (!found) return null;
+  const device = native.device(found.handle), subgroups = device ? inspect(native, device) : null;
+  if (!subgroups) return null;
+  const path = encoder.encode(dxcPath);
+  if (native.dxc(path, path.length)) throw new DriverError(DRIVER_ERROR.INTERNAL, `${native.error()} (${dxcPath})`);
+  return {
+    info: describe(native, found, adapterType, subgroups),
+    features: supportedFeatures(native, device, PROVEN),
+    limits: LIMITS,
+    openDevice: ({ features, onLost }) => new D3D12Driver(native, device, { features, onLost }),
+    close: () => native.close(),
+  };
+}
+
+/** The host module entry of DRIVER.md. Returns null when Windows has no matching adapter. */
+function openAdapter({ abiPath = process.env.DOE_JS_D3D12_NODE_ABI, dxcPath = process.env.DOE_JS_DXC_DLL, adapterType = 'hardware', isDebug } = {}) {
+  if (process.platform !== 'win32' || !['hardware', 'software'].includes(adapterType)) return null;
+  if (!abiPath || !isAbsolute(abiPath)) throw new TypeError('Supply abiPath or set DOE_JS_D3D12_NODE_ABI to an absolute path');
+  if (!dxcPath || !isAbsolute(dxcPath)) throw new TypeError('Supply dxcPath or set DOE_JS_DXC_DLL to the absolute path of dxcompiler.dll');
+  const native = createRequire(import.meta.url)(abiPath).openTransport();
+  try {
+    const adapter = createAdapter(native, { adapterType, dxcPath, isDebug });
+    if (!adapter) native.close();
+    return adapter;
+  } catch (error) {
+    native.close();
+    throw error;
+  }
+}
+
+export { createAdapter, openAdapter };
