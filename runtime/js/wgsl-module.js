@@ -96,6 +96,7 @@ function reflectWGSL(module, stage) {
     inputs: program.inputs.map(io => ioReflection(io, program.stage === 'fragment')),
     outputs: program.outputs.map(io => ioReflection(io, program.stage === 'vertex')),
     immediateSize: 0,
+    immediateMask: 0,
   };
 }
 

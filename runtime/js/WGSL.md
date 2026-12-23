@@ -36,6 +36,13 @@ It throws `WGSLError` for an invalid module, an unknown entry point, or an unkno
 | `samplingPairs` | `[textureIndex, samplerIndex]` pairs used together, as indices into `bindings`. |
 | `inputs`, `outputs` | Flattened stage interface. |
 | `immediateSize` | Bytes of `var<immediate>` the entry point uses. |
+| `immediateMask` | Unsigned 32-bit number. Bit `n` is set when 4-byte word `n` of the immediate data must be set before a draw or dispatch. |
+
+`immediateMask` covers every word of the immediate variable the entry point statically uses, even when it reads only
+one member. Padding between members and at the end of structures is left out, so the mask can have gaps and can be
+shorter than `immediateSize`. For `struct { a: vec3u, @align(32) b: vec2u }` the size is 64 and the mask is `0x307`.
+A pipeline needs the OR of the masks of its stages. `var<immediate>` itself is not implemented yet, so today a module
+that declares one is invalid and both fields are 0.
 
 Every binding has `group`, `binding`, `name` and `kind`, plus the layout fields of [`DRIVER.md`](DRIVER.md):
 

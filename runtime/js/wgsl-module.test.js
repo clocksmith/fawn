@@ -46,6 +46,7 @@ test('reflection evaluates overrides and lists every used binding', () => {
     inputs: [{ builtin: 'local_invocation_index', type: 'u32' }],
     outputs: [],
     immediateSize: 0,
+    immediateMask: 0,
   });
   assert.throws(() => reflectWGSL(module, { ...stage, constants: undefined }), /missing pipeline constant/);
   assert.throws(() => reflectWGSL(module, { ...stage, constants: { count: 4 } }), /unknown pipeline constant/);
