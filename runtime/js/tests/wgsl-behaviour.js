@@ -109,11 +109,14 @@ const BEHAVIOURS = [
     var<private> g: P; var<workgroup> w: array<P, 2>;
     fn bump(p: ptr<function, vec2u>, k: u32) { (*p).y += k; }
     fn put(p: ptr<private, P>, i: u32, v: u32) -> u32 { (*p).list[i].x = v; return (*p).list[2].x; }
+    fn whole(f: ptr<function, P>, h: ptr<private, P>, s: ptr<workgroup, P>) { let t = *f; *f = *h; *h = *s; *s = t; }
     fn deep(p: ptr<workgroup, array<P, 2>>, i: u32) { let q = &(*p)[i]; (*q).n = 31; (*q).list[i] = vec2u(8, 9); }
     fn total(p: P, i: u32) -> u32 { return p.list[i].x + p.n; }
     ${main(`var v = vec2u(1, 2); bump(&v, 5); bump(&v, 1); out[0] = v.y; out[1] = put(&g, data[7], 12); out[2] = g.list[2].x;
-    let copy = g; g.n = 100; out[3] = total(copy, data[7]); out[4] = total(g, 2); deep(&w, data[5]); out[5] = w[1].n + w[0].n; out[6] = w[1].list[1].y;`)}`,
-  expected: [8, 12, 12, 12, 112, 31, 9] },
+    let copy = g; g.n = 100; out[3] = total(copy, data[7]); out[4] = total(g, 2); deep(&w, data[5]); out[5] = w[1].n + w[0].n; out[6] = w[1].list[1].y;
+    var f = P(array(vec2u(1, 2), vec2u(3, 4), vec2u(5, 6)), 7); whole(&f, &g, &w[1]);
+    out[7] = f.n + f.list[2].x; out[8] = g.n + g.list[1].x; out[9] = w[1].n + w[1].list[2].y;`)}`,
+  expected: [8, 12, 12, 12, 112, 31, 9, 112, 39, 13] },
 
   { name: 'a barrier publishes workgroup memory that starts as zero', code: `${WORDS}
     var<workgroup> slots: array<u32, 8>; var<workgroup> flag: u32;

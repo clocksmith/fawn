@@ -32,12 +32,13 @@ function errorMessage(error, code) {
  */
 function createWGSLModule(code, { features = [] } = {}) {
   if (typeof code !== 'string') throw new TypeError('WGSL source must be a string');
-  let checked = null, messages;
+  let checked = null, invalid = null, messages;
   try {
     checked = checkWGSL(code, new Set(features));
     messages = checked.messages.map(item => diagnostic(code, item));
   } catch (error) {
     if (!(error instanceof WGSLError)) throw error;
+    invalid = error;
     messages = [errorMessage(error, code)];
   }
   const entryPoints = (checked?.entryPoints ?? []).map(({ name, stage }) => ({ name, stage }));
@@ -45,7 +46,7 @@ function createWGSLModule(code, { features = [] } = {}) {
     ({ name, id, type: type.name, hasDefault: Boolean(init) }));
   const module = Object.freeze({ code, valid: checked !== null, messages: Object.freeze(messages),
     entryPoints: Object.freeze(entryPoints), overrides: Object.freeze(overrides) });
-  state.set(module, { checked, programs: new Map(), target: SPIRV_TARGET });
+  state.set(module, { checked, error: invalid, programs: new Map(), target: SPIRV_TARGET });
   return module;
 }
 
@@ -59,7 +60,7 @@ function constantsKey(constants) {
 function cachedProgram(module, { stage, entryPoint, constants }, name, build) {
   const owned = state.get(module);
   if (!owned) throw new TypeError(NO_MODULE);
-  if (!module.valid) throw new WGSLError(module.code, module.messages[0].offset, module.messages[0].message);
+  if (!module.valid) throw owned.error;
   const key = `${name}/${stage}/${entryPoint}/${constantsKey(constants)}`;
   let program = owned.programs.get(key);
   if (!program) {
