@@ -46,13 +46,6 @@ function denseSlots(bindings) {
   return new Map(bindings.map(root => [root, next[tableOf(root)]++]));
 }
 
-// Counts the rounds of a loop. An empty `asm` would be cheaper, but it crashes the Metal compiler when shader
-// validation is on, and a volatile variable gives wrong results after a discard (both found by WebKit).
-const ROUND_COUNTER = Object.freeze({
-  declare: name => `ulong ${name} = 0ul;`,
-  next: name => [`if (${name} == ~0ul) { break; }`, `${name} += 1ul;`],
-});
-
 class MetalGenerator extends MetalTextures {
   constructor(program, slots, { sampleMask, depthRangeSlot }) {
     super(program);
@@ -63,7 +56,6 @@ class MetalGenerator extends MetalTextures {
     this.clampsDepth =
       depthRangeSlot !== undefined && program.outputs.some(item => item.builtin === 'frag_depth');
     this.discardText = 'discard_fragment()';
-    this.counterText = ROUND_COUNTER;
     this.addsMask = this.sampleMask !== undefined && !program.outputs.some(item => item.builtin === 'sample_mask');
     this.hasOutputs = program.outputs.length > 0 || this.addsMask;
   }

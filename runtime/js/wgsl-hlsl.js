@@ -59,15 +59,6 @@ const INTERLOCKED = Object.freeze({
   or: 'Or',
   xor: 'Xor',
 });
-// Counts the rounds of a loop in 64 bits, which HLSL has as one type only on some devices.
-const ROUND_COUNTER = Object.freeze({
-  declare: name => `uint2 ${name} = uint2(4294967295u, 4294967295u);`,
-  next: name => [
-    `if (all(${name} == uint2(0u, 0u))) { break; }`,
-    `${name}.y -= uint(${name}.x == 0u);`,
-    `${name}.x -= 1u;`,
-  ],
-});
 const BARRIERS = Object.freeze({
   workgroup: 'GroupMemoryBarrierWithGroupSync()',
   storage: 'DeviceMemoryBarrierWithGroupSync()',
@@ -86,7 +77,6 @@ class HlslGenerator extends HlslTextures {
     this.stage = program.stage;
     this.interstageMask = interstageMask;
     this.discardText = 'discard';
-    this.counterText = ROUND_COUNTER;
     this.hidden = new Set();
   }
 

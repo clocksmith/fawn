@@ -174,14 +174,37 @@ workgroup or draw, which is the language feature `subgroup_uniformity`. A module
 
 ## Loops
 
-Metal and Direct3D compilers may assume that every loop ends. For `while (i >= 4) {}` before `a[min(i, 3)]`, Metal drops
-the loop and then assumes `i < 4`, which can remove the bounds check. So loops that may never end stop after 2^64 rounds
-in MSL and HLSL.
+Metal and Direct3D compilers may assume that every loop ends. An Apple M3 ran `while (i >= 4) {}` and then `t[i] = 1`
+on an array of 4 with `i` 9. The compiler dropped the loop, concluded that `i < 4`, removed the bounds check and stored
+past the end of the array. So in MSL and HLSL a loop that may never end stops after almost 2^64 rounds, which keeps the
+check.
 
-`wgsl-loop-bounds.js` finds the loops that must end, and those have no counter: one variable changes by a constant in
+`wgsl-loop-bounds.js` finds the loops that must end, and those are not counted: one variable changes by a constant in
 every round and a comparison with it ends the loop. Where only a limit near the end of the integer range could make such
-a loop endless, the limit is lowered a little instead. On an Apple M3 these loops cost nothing extra. A loop that only
-its data can end paid 29% in a binary search and 86% with a body of three operations.
+a loop endless, the limit is lowered a little instead.
+
+The other loops get a 32-bit counter, inside a second loop that holds the upper half of the count. Added time on an
+Apple M3, from the fastest of 25 to 30 runs:
+
+| Loop | One 64-bit counter | Two nested loops |
+| --- | --- | --- |
+| Counts to a limit | not counted | not counted |
+| Binary search in a buffer | 1 to 5% | none measured |
+| Linked list in a buffer | none measured | none measured |
+| Tree walk with a stack | 6 to 8% | 1% |
+| Ray march | 31 to 38% | 19 to 20% |
+| Collatz, three operations a round | 85% | 18% |
+
+Other ways to do this were slower or unsafe:
+
+- Two 32-bit counters in one loop, the second touched only when the first wraps: 9 to 11% in the binary search, 114 to
+  123% in the Collatz loop.
+- Reading a `volatile` variable every round: 23% and 126%. WebKit also found wrong results with it after a `discard`.
+- An empty `asm`: WebKit found that it crashes the Metal compiler when shader validation is on.
+- No counter where no bounds check follows the loop: an endless loop without effects is undefined behavior in Metal's
+  language, so nothing limits what the compiler may do with the rest of the shader.
+- Proving that a binary search ends: `(lo + hi) / 2` can wrap, and then the range grows again. A proof needs a limit on
+  the first `hi`, which is more than a small rule, and there is no cost left to save.
 
 ## Known gaps
 

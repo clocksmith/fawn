@@ -6,6 +6,7 @@ import { I32, elementOf } from './wgsl-type-system.js';
 const INDENT = '  ';
 const MIN_I32 = -2147483648;
 const SMALLEST_NORMAL = 2 ** -126;
+const MAX_ROUNDS = '4294967295u'; // for each of the two counters of a loop
 const UNSAFE_IN_NAMES = /[^A-Za-z0-9_]/g;
 
 // Statements that name a new variable, and the key that holds it.
@@ -139,39 +140,50 @@ class TextOutput {
    * continuing block at the top of every round but the first.
    */
   loop(node) {
-    const { condition, body, continuing, breakIf, continues, isBounded } = node;
-    const rounds = isBounded ? null : this.roundCounter();
+    const { condition, body, continuing, breakIf, continues } = node;
     const test = condition ? this.bare(condition) : '';
     const update = continues && !breakIf && continuing.length < 2 ? this.updateText(continuing, body) : null;
     if (!continues || update !== null) {
-      this.open(update === null ? `while (${test || 'true'})` : `for (; ${test}; ${update})`);
-      this.countRound(rounds);
-      this.statements(body);
-      if (update === null && !leaves(body)) this.nextRound(continuing, breakIf);
-      this.close();
+      this.rounds(node, update === null ? `while (${test || 'true'})` : `for (; ${test}; ${update})`, () => {
+        this.statements(body);
+        if (update === null && !leaves(body)) this.nextRound(continuing, breakIf);
+      });
       return;
     }
     this.declareEarly(body, usedVariables(continuing, breakIf));
     const first = `first_${this.program.nextId++}`;
     this.write(`bool ${first} = true;`);
-    this.open('while (true)');
-    this.countRound(rounds);
-    this.open(`if (!${first})`);
-    this.nextRound(continuing, breakIf);
-    this.close();
-    this.write(`${first} = false;`);
-    if (condition) this.write(`if (!${this.value(condition)}) { break; }`);
-    this.statements(body);
-    this.close();
+    this.rounds(node, 'while (true)', () => {
+      this.open(`if (!${first})`);
+      this.nextRound(continuing, breakIf);
+      this.close();
+      this.write(`${first} = false;`);
+      if (condition) this.write(`if (!${this.value(condition)}) { break; }`);
+      this.statements(body);
+    });
   }
-  /** A loop that may never end stops after 2^64 rounds, so that no compiler can call its behavior undefined. */
-  roundCounter() {
-    const name = `rounds_${this.program.nextId++}`;
-    this.write(this.counterText.declare(name));
-    return name;
-  }
-  countRound(name) {
-    if (name) for (const line of this.counterText.next(name)) this.write(line);
+  /**
+   * Print a loop. One that may never end stops after almost 2^64 rounds, so that no compiler can call its behavior
+   * undefined. A second loop around it holds the upper half of the count, because a 64-bit counter in the loop
+   * itself makes small loops much slower. Stopping halfway changes nothing: the head only tests a condition.
+   */
+  rounds({ isBounded }, head, printBody) {
+    if (isBounded) {
+      this.open(head);
+      printBody();
+      this.close();
+      return;
+    }
+    const name = `rounds_${this.program.nextId++}`, outer = `outer_${name}`;
+    this.open(`for (uint ${outer} = 0u; ${outer} != ${MAX_ROUNDS}; ${outer}++)`);
+    this.write(`uint ${name} = 0u;`);
+    this.open(head);
+    this.write(`if (${name} == ${MAX_ROUNDS}) { break; }`);
+    this.write(`${name}++;`);
+    printBody();
+    this.close();
+    this.write(`if (${name} != ${MAX_ROUNDS}) { break; }`);
+    this.close();
   }
   nextRound(continuing, breakIf) {
     this.statements(continuing);
