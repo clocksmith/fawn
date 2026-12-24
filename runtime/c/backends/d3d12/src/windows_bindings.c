@@ -2,8 +2,7 @@
 #include "windows_internal.h"
 #ifdef _WIN32
 
-static void write_set(ID3D12Device *device,const doe_dx_resource_set *set,
-    D3D12_CPU_DESCRIPTOR_HANDLE handle,D3D12_CPU_DESCRIPTOR_HANDLE sampler_handle) {
+static void write_set(ID3D12Device *device,const doe_dx_resource_set *set,D3D12_CPU_DESCRIPTOR_HANDLE handle) {
     const doe_dx_native_resources *resources=set->resources;
     UINT increment = ID3D12Device_GetDescriptorHandleIncrementSize(device,
         D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
@@ -53,27 +52,18 @@ static void write_set(ID3D12Device *device,const doe_dx_resource_set *set,
         }
         handle.ptr += increment;
     }
-    if (resources->sampler_count) {
-        handle=sampler_handle;
-        increment = ID3D12Device_GetDescriptorHandleIncrementSize(device,D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER);
-        for (size_t index = 0; index < resources->sampler_count; ++index) {
-            D3D12_SAMPLER_DESC sampler;
-            doe_dx_sampler_native(&resources->samplers[index],&sampler);
-            ID3D12Device_CreateSampler(device,&sampler,handle);
-            handle.ptr += increment;
-        }
-    }
 }
 
 /* Long-lived shader-visible CBV/SRV/UAV heaps owned by the context. A use
  * borrows one contiguous range; it returns only through
  * doe_dx_descriptor_ring_free when its command can no longer reach the GPU.
- * The first ring stays for the context lifetime; extra rings release when empty.
+ * The oldest rings stay for the context lifetime; others release when empty.
  * A ring also owns one persistently mapped UPLOAD arena of 256-byte root-CBV
  * slots (the first ring's with the device, overflow rings' on first need); a
  * use borrows its storage-size table slots from the same ring and returns them
  * with its descriptor range. */
 #define DOE_DX_RING_DESCRIPTORS 4096u
+#define DOE_DX_KEPT_RINGS 8u
 #define DOE_DX_RING_CONSTANT_SLOTS 256u /* 64 KiB: one maximal 16384-row table. */
 typedef struct doe_dx_ring_bits {
     uint64_t *used; /* One bit per descriptor or constant slot. */
@@ -131,6 +121,17 @@ static void ring_destroy(struct doe_dx_descriptor_ring *ring) {
     free(ring->constants.used);
     free(ring);
 }
+/* The first ring, and the next few of the usual size: frames with many draws
+ * take the same rings again instead of creating them. */
+static bool ring_kept(const struct doe_dx_descriptor_ring *ring) {
+    if (!ring->context) return false;
+    const struct doe_dx_descriptor_ring *older = ring->context->descriptor_rings;
+    if (ring == older) return true;
+    if (ring->descriptors.capacity != DOE_DX_RING_DESCRIPTORS) return false;
+    for (UINT i = 0; i < DOE_DX_KEPT_RINGS && older; ++i, older = older->next)
+        if (ring == older) return true;
+    return false;
+}
 void doe_dx_descriptor_ring_free(doe_dx_descriptor_use *use) {
     struct doe_dx_descriptor_ring *ring = use->ring;
     bits_mark(&ring->descriptors, use->ring_first, use->ring_count, false);
@@ -138,9 +139,7 @@ void doe_dx_descriptor_ring_free(doe_dx_descriptor_use *use) {
     use->ring = NULL;
     use->heap = NULL;
     use->constant_count = 0;
-    /* Keep only the oldest ring; a detached or extra empty ring releases. */
-    if (!ring->descriptors.live && !ring->constants.live &&
-        (!ring->context || ring != ring->context->descriptor_rings)) ring_destroy(ring);
+    if (!ring->descriptors.live && !ring->constants.live && !ring_kept(ring)) ring_destroy(ring);
 }
 void doe_dx_descriptor_rings_close(doe_dx_native_context *context) {
     while (context->descriptor_rings) {
@@ -339,30 +338,22 @@ doe_dx_status doe_dx_prepare_sets(doe_dx_native_commands *commands,
     doe_dx_descriptor_use *use = calloc(1, sizeof(*use));
     if (!use) return doe_dx_fail(DOE_DX_OUT_OF_MEMORY, 0, "descriptors.allocate", error);
     ID3D12Device *device = commands->context->device;
-    D3D12_DESCRIPTOR_HEAP_DESC description = {0};
-    description.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
-    description.NumDescriptors = (UINT)resource_count;
-    D3D12_CPU_DESCRIPTOR_HANDLE handle={0},samplers={0};
-    if (description.NumDescriptors) {
-        doe_dx_status status = doe_dx_descriptor_ring_take_slots(commands->context,description.NumDescriptors,slots,use,&handle,error);
+    D3D12_CPU_DESCRIPTOR_HANDLE handle={0};
+    if (resource_count) {
+        doe_dx_status status = doe_dx_descriptor_ring_take_slots(commands->context,(UINT)resource_count,slots,use,&handle,error);
         if (status != DOE_DX_OK) {
             doe_dx_release_descriptors(use);
             return status;
         }
     }
     if (sampler_count) {
-        description.Type = D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER;
-        description.NumDescriptors = (UINT)sampler_count;
-        HRESULT result = ID3D12Device_CreateDescriptorHeap(device,&description,
-            &IID_ID3D12DescriptorHeap,(void **)&use->sampler_heap);
-        if (FAILED(result)) {
+        doe_dx_status status = doe_dx_sampler_table(commands->context,sets,count,sampler_count,&use->sampler_heap,error);
+        if (status != DOE_DX_OK) {
             doe_dx_release_descriptors(use);
-            return doe_dx_hresult(result,"ID3D12Device.CreateDescriptorHeap.samplers",error);
+            return status;
         }
     }
-    if (use->sampler_heap) use->sampler_heap->lpVtbl->GetCPUDescriptorHandleForHeapStart(use->sampler_heap,&samplers);
     UINT resource_stride=ID3D12Device_GetDescriptorHandleIncrementSize(device,D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
-    UINT sampler_stride=ID3D12Device_GetDescriptorHandleIncrementSize(device,D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER);
     UINT slot=use->constant_first;
     int latest=-1; /* Last one-slot table written here; becomes the cache on success. */
     for (size_t i=0;i<count;++i) {
@@ -381,9 +372,8 @@ doe_dx_status doe_dx_prepare_sets(doe_dx_native_commands *commands,
             slot+=set_slots[i];
             if (cache && set_slots[i]==1) latest=(int)i;
         }
-        write_set(device,&sets[i],handle,samplers);
+        write_set(device,&sets[i],handle);
         handle.ptr+=(values->buffer_count+values->texture_count)*resource_stride;
-        samplers.ptr+=values->sampler_count*sampler_stride;
     }
     if (latest>=0) {
         cache->address=use->storage_sizes[latest];

@@ -355,13 +355,8 @@ static void alias_transitions(void) {
     doe_dx_native_buffer first = {0}, second = {0};
     first.resource = &first_resource;
     second.resource = &second_resource;
-    doe_dx_native_resources resources = {0};
-    resources.buffer_count = 5;
-    resources.buffers[0] = (doe_dx_native_binding){&first,0,256};
-    resources.buffers[1] = (doe_dx_native_binding){&first,64,256};
-    resources.buffers[2] = (doe_dx_native_binding){&first,256,256};
-    resources.buffers[3] = (doe_dx_native_binding){&second,0,64};
-    resources.buffers[4] = (doe_dx_native_binding){&second,64,64};
+    const doe_dx_native_binding bound[5] = {{&first,0,256},{&first,64,256},{&first,256,256},{&second,0,64},{&second,64,64}};
+    const doe_dx_native_resources resources = {.buffers=bound,.buffer_count=5};
     doe_dx_native_pipeline pipeline = {0};
     pipeline.bindings[0] = (doe_dx_binding_layout){0,0,0,DOE_DX_READ_ONLY,DOE_DX_UNIFORM};
     pipeline.bindings[1] = (doe_dx_binding_layout){0,0,4,DOE_DX_READ_ONLY,DOE_DX_STRUCTURED};

@@ -241,28 +241,32 @@ bool doe_dx_same_resources(const doe_dx_native_resources *a, const doe_dx_native
 {
     return a->buffer_count == b->buffer_count && a->texture_count == b->texture_count &&
         a->sampler_count == b->sampler_count && a->logical_size_count == b->logical_size_count &&
-        a->buffer_count <= DOE_DX_MAX_BINDINGS && a->texture_count <= DOE_DX_MAX_BINDINGS &&
-        a->sampler_count <= DOE_DX_MAX_DYNAMIC_SAMPLERS && a->logical_size_count <= DOE_DX_MAX_BINDINGS &&
         !memcmp(a->buffers, b->buffers, a->buffer_count * sizeof(a->buffers[0])) &&
         !memcmp(a->textures, b->textures, a->texture_count * sizeof(a->textures[0])) &&
         !memcmp(a->texture_views, b->texture_views, a->texture_count * sizeof(a->texture_views[0])) &&
         !memcmp(a->samplers, b->samplers, a->sampler_count * sizeof(a->samplers[0])) &&
-        !memcmp(a->logical_size_indices, b->logical_size_indices,
-            a->logical_size_count * sizeof(a->logical_size_indices[0]));
+        !memcmp(a->logical_size_indices, b->logical_size_indices, a->buffer_count * sizeof(a->logical_size_indices[0]));
 }
 
-/* Copies only the fields doe_dx_same_resources compares. */
-void doe_dx_copy_resources(doe_dx_native_resources *to, const doe_dx_native_resources *from)
+/* The same resources on rows of the caller. */
+doe_dx_native_resources doe_dx_copy_resources(doe_dx_native_rows *to, const doe_dx_native_resources *from)
 {
-    to->buffer_count = from->buffer_count;
-    to->texture_count = from->texture_count;
-    to->sampler_count = from->sampler_count;
-    to->logical_size_count = from->logical_size_count;
-    memcpy(to->buffers, from->buffers, from->buffer_count * sizeof(from->buffers[0]));
-    memcpy(to->textures, from->textures, from->texture_count * sizeof(from->textures[0]));
-    memcpy(to->texture_views, from->texture_views, from->texture_count * sizeof(from->texture_views[0]));
-    memcpy(to->samplers, from->samplers, from->sampler_count * sizeof(from->samplers[0]));
-    memcpy(to->logical_size_indices, from->logical_size_indices,
-        from->logical_size_count * sizeof(from->logical_size_indices[0]));
+    doe_dx_native_resources copy = *from;
+    if (from->buffer_count) {
+        memcpy(to->buffers, from->buffers, from->buffer_count * sizeof(from->buffers[0]));
+        memcpy(to->logical_size_indices, from->logical_size_indices,
+            from->buffer_count * sizeof(from->logical_size_indices[0]));
+    }
+    if (from->texture_count) {
+        memcpy(to->textures, from->textures, from->texture_count * sizeof(from->textures[0]));
+        memcpy(to->texture_views, from->texture_views, from->texture_count * sizeof(from->texture_views[0]));
+    }
+    if (from->sampler_count) memcpy(to->samplers, from->samplers, from->sampler_count * sizeof(from->samplers[0]));
+    copy.buffers = to->buffers;
+    copy.textures = to->textures;
+    copy.texture_views = to->texture_views;
+    copy.samplers = to->samplers;
+    copy.logical_size_indices = to->logical_size_indices;
+    return copy;
 }
 #endif

@@ -46,6 +46,81 @@ void doe_dx_sampler_native(const doe_dx_sampler_desc *sampler,D3D12_SAMPLER_DESC
     out->ComparisonFunc = compare(sampler->compare);
 }
 
+enum { KEPT_SAMPLER_TABLES = 64 };
+struct doe_dx_sampler_table {
+    struct doe_dx_sampler_table *next;
+    ID3D12DescriptorHeap *heap;
+    size_t count;
+    doe_dx_sampler_desc samplers[DOE_DX_RENDER_SAMPLERS];
+};
+static bool same_samplers(const struct doe_dx_sampler_table *table,const doe_dx_resource_set *sets,size_t count,
+    size_t sampler_count)
+{
+    if (table->count!=sampler_count) return false;
+    const doe_dx_sampler_desc *row=table->samplers;
+    for (size_t i=0;i<count;++i) {
+        const doe_dx_native_resources *values=sets[i].resources;
+        if (values->sampler_count && memcmp(row,values->samplers,values->sampler_count*sizeof(*row))) return false;
+        row+=values->sampler_count;
+    }
+    return true;
+}
+static void drop_table(struct doe_dx_sampler_table *table)
+{
+    ID3D12DescriptorHeap_Release(table->heap);
+    free(table);
+}
+doe_dx_status doe_dx_sampler_table(doe_dx_native_context *context,const doe_dx_resource_set *sets,size_t count,
+    size_t sampler_count,ID3D12DescriptorHeap **out,doe_dx_error *error)
+{
+    if (sampler_count>DOE_DX_RENDER_SAMPLERS) return doe_dx_fail(DOE_DX_RANGE,0,"descriptors.samplers",error);
+    size_t kept=0;
+    struct doe_dx_sampler_table **link=&context->sampler_tables;
+    for (;*link;link=&(*link)->next) {
+        if (same_samplers(*link,sets,count,sampler_count)) {
+            *out=(*link)->heap;
+            ID3D12DescriptorHeap_AddRef(*out);
+            return DOE_DX_OK;
+        }
+        if (++kept==KEPT_SAMPLER_TABLES) break;
+    }
+    struct doe_dx_sampler_table *table=calloc(1,sizeof(*table));
+    if (!table) return doe_dx_fail(DOE_DX_OUT_OF_MEMORY,0,"descriptors.samplers",error);
+    D3D12_DESCRIPTOR_HEAP_DESC description={0};
+    description.Type=D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER;
+    description.Flags=D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+    description.NumDescriptors=(UINT)sampler_count;
+    HRESULT result=ID3D12Device_CreateDescriptorHeap(context->device,&description,
+        &IID_ID3D12DescriptorHeap,(void **)&table->heap);
+    if (FAILED(result)) {
+        free(table);
+        return doe_dx_hresult(result,"ID3D12Device.CreateDescriptorHeap.samplers",error);
+    }
+    if (*link) { drop_table(*link); *link=NULL; } /* The oldest; a use in flight has its own reference. */
+    D3D12_CPU_DESCRIPTOR_HANDLE handle;
+    table->heap->lpVtbl->GetCPUDescriptorHandleForHeapStart(table->heap,&handle);
+    const UINT stride=ID3D12Device_GetDescriptorHandleIncrementSize(context->device,D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER);
+    for (size_t i=0;i<count;++i) for (size_t j=0;j<sets[i].resources->sampler_count;++j,handle.ptr+=stride) {
+        D3D12_SAMPLER_DESC sampler;
+        table->samplers[table->count]=sets[i].resources->samplers[j];
+        doe_dx_sampler_native(&table->samplers[table->count++],&sampler);
+        ID3D12Device_CreateSampler(context->device,&sampler,handle);
+    }
+    table->next=context->sampler_tables;
+    context->sampler_tables=table;
+    *out=table->heap;
+    ID3D12DescriptorHeap_AddRef(*out);
+    return DOE_DX_OK;
+}
+void doe_dx_sampler_tables_close(doe_dx_native_context *context)
+{
+    for (struct doe_dx_sampler_table *table=context->sampler_tables,*next;table;table=next) {
+        next=table->next;
+        drop_table(table);
+    }
+    context->sampler_tables=NULL;
+}
+
 void doe_dx_release_descriptors(doe_dx_descriptor_use *use)
 {
     if (!use) return;

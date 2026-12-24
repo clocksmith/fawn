@@ -2,6 +2,7 @@
 #ifndef DOE_DX_INTERNAL_H
 #define DOE_DX_INTERNAL_H
 #include "native.h"
+#include "../../../common/include/doe_pass_rows.h"
 #include "../include/doe_d3d12_surface.h"
 #include <stdlib.h>
 #include <string.h>
@@ -22,6 +23,7 @@ struct doe_dx_context {
      * only during one caller-serialized render call; bounded, freed at destroy. */
     doe_dx_native_render_draw *render_rows;
     size_t render_row_capacity;
+    doe_pass_rows pass_rows; /* The binding sets of that call. */
 };
 struct doe_dx_buffer {
     doe_dx_context *context;
@@ -159,8 +161,9 @@ doe_dx_status doe_dx_validate_layout(const doe_dx_context *,const doe_dx_resourc
     const doe_dx_dynamic_pipeline_desc *);
 void doe_dx_binding_plan_copy(doe_dx_binding_plan *,const doe_dx_dynamic_pipeline_desc *);
 doe_dx_status doe_dx_check_immediates(const doe_dx_binding_plan *,const doe_dx_dynamic_resources *,doe_dx_error *);
+/* On success the native resources borrow the rows. */
 doe_dx_status doe_dx_prepare_binding_plan(doe_dx_commands *,const doe_dx_binding_plan *,
-    const doe_dx_dynamic_resources *,doe_dx_native_resources *,doe_dx_reservation *,doe_dx_error *);
+    const doe_dx_dynamic_resources *,doe_dx_native_rows *,doe_dx_native_resources *,doe_dx_reservation *,doe_dx_error *);
 /* Common mips and layers of two views of one texture; aspects are the caller's.
  * A 3D mip is one subresource: every 3D view has layer span 0..1. */
 bool doe_dx_texture_spans_overlap(const doe_dx_texture_view_desc *,const doe_dx_texture_view_desc *);
@@ -178,10 +181,10 @@ doe_dx_status doe_dx_prepare_geometry(doe_dx_commands *commands, doe_dx_pipeline
     doe_dx_native_geometry *native, doe_dx_reservation *needed, doe_dx_error *error);
 void doe_dx_use_geometry(doe_dx_commands *commands, const doe_dx_mesh_draw_desc *draw);
 doe_dx_status doe_dx_prepare_resources(doe_dx_commands *commands, doe_dx_pipeline *pipeline,
-    const doe_dx_compute_resources *resources, doe_dx_native_resources *native,
+    const doe_dx_compute_resources *resources, doe_dx_native_rows *rows, doe_dx_native_resources *native,
     doe_dx_reservation *needed, doe_dx_error *error);
 doe_dx_status doe_dx_prepare_dynamic_resources(doe_dx_commands *commands,doe_dx_pipeline *pipeline,
-    const doe_dx_dynamic_resources *values,doe_dx_native_resources *native,
+    const doe_dx_dynamic_resources *values,doe_dx_native_rows *rows,doe_dx_native_resources *native,
     doe_dx_reservation *needed,doe_dx_error *error);
 void doe_dx_use_resources(doe_dx_commands *commands, doe_dx_pipeline *pipeline,
     const doe_dx_compute_resources *resources);

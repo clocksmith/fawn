@@ -20,6 +20,11 @@ The source builder publishes neither text nor length on failure.
 through the public C HLSL facade and checks typed binding/entry metadata. Those
 are CPU source/metadata controls, not SDK or GPU execution evidence.
 
+`include/doe_pass_rows.h` holds the rows that the recorder of one render pass makes
+and nothing needs after it. Rows never move; the owner starts over after each pass
+and keeps up to 128 blocks. The D3D12 frontend and backend each own one.
+`tests/test_pass_rows.c` checks alignment, reuse, the bound and a failed allocation.
+
 `include/doe_sha256.h` is the shared immutable SHA-256 byte-digest leaf, moved
 without algorithm changes from the runtime CLI. CLI trace/output digests retain
 the same public wrappers and independent tests. Vulkan cache files use this leaf

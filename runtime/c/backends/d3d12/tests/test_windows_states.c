@@ -8,14 +8,14 @@
 
 typedef struct sdk_list {
     ID3D12GraphicsCommandList iface;
-    D3D12_RESOURCE_BARRIER barriers[64];
+    D3D12_RESOURCE_BARRIER barriers[256];
     unsigned barrier_count, barrier_calls, pipelines, compute_roots, graphics_roots, heap_sets, copies;
 } sdk_list;
 
 static void STDMETHODCALLTYPE barrier(ID3D12GraphicsCommandList *raw, UINT count, const D3D12_RESOURCE_BARRIER *values)
 {
     sdk_list *list = (sdk_list *)raw;
-    assert(count && list->barrier_count + count <= 64);
+    assert(count && list->barrier_count + count <= 256);
     for (UINT i = 0; i < count; ++i) list->barriers[list->barrier_count++] = values[i];
     list->barrier_calls++;
 }
@@ -79,9 +79,11 @@ static void same_depth_texture(void)
     doe_dx_native_texture texture = {.resource=&resource,.format=DOE_DX_D32_FLOAT_S8_UINT,
         .description={.Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D,.MipLevels=3,.DepthOrArraySize=1}};
     const doe_dx_native_render_depth depth = {.texture=&texture,.view={.dimension=2,.base_mip=1,.mip_count=1,.layer_count=1}};
-    doe_dx_native_resources resources = {.textures={&texture,&texture},.texture_count=2,.texture_views={
+    doe_dx_native_texture *const textures[2] = {&texture,&texture};
+    doe_dx_texture_view_desc views[2] = {
         {.dimension=2,.base_mip=0,.mip_count=1,.layer_count=1,.aspect=1},
-        {.dimension=2,.base_mip=2,.mip_count=1,.layer_count=1,.aspect=1}}};
+        {.dimension=2,.base_mip=2,.mip_count=1,.layer_count=1,.aspect=1}};
+    const doe_dx_native_resources resources = {.textures=textures,.texture_count=2,.texture_views=views};
     assert(!doe_dx_attached_planes(&depth,&resources));
     doe_dx_texture_binding_layout layouts[2] = {{.access=DOE_DX_READ_ONLY},{.access=DOE_DX_READ_ONLY}};
     const doe_dx_resource_set set = {NULL,layouts,&resources};
@@ -96,17 +98,91 @@ static void same_depth_texture(void)
         }
     }
     /* The attached mip itself, read-only: the pass owns its state, no draw moves it. */
-    resources.texture_views[0].base_mip = 1;
-    resources.texture_views[1] = resources.texture_views[0];
-    resources.texture_views[1].aspect = 2;
+    views[0].base_mip = 1;
+    views[1] = views[0];
+    views[1].aspect = 2;
     assert(doe_dx_attached_planes(&depth,&resources) == 3);
     doe_dx_transition_render_sets(&commands,&set,1,&draw,&depth,false);
     assert(list.barrier_count == 4);
 }
 
+/* Forty draws, each with a buffer and a texture of its own, read two mips of a
+ * common texture; two of them write a common buffer. The pass moves each
+ * resource once, in few calls, orders the writes, and moves everything back. */
+static void whole_pass(void)
+{
+    enum { DRAWS = 40, MOVED = DRAWS * 2 + 3 };
+    static ID3D12Resource resources[DRAWS * 2 + 2];
+    static doe_dx_native_buffer buffers[DRAWS];
+    static doe_dx_native_texture textures[DRAWS];
+    static doe_dx_native_render_draw draws[DRAWS];
+    static doe_dx_native_resources stages[DRAWS][2];
+    static doe_dx_native_binding bound[DRAWS][2];
+    static doe_dx_native_texture *sampled[DRAWS][2];
+    static doe_dx_texture_view_desc views[DRAWS][2];
+    static doe_dx_windows_render_layout layouts[2];
+    static doe_dx_native_pipeline pipelines[2];
+    static sdk_list list;
+    list.iface.lpVtbl = &list_methods;
+    doe_dx_native_context context = {0};
+    doe_dx_native_commands commands = {.context=&context,.list=&list.iface};
+    doe_dx_native_buffer written = {.resource=&resources[DRAWS * 2]};
+    doe_dx_native_texture common = {.resource=&resources[DRAWS * 2 + 1],.format=DOE_DX_RGBA8_UNORM,
+        .description={.Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D,.MipLevels=3,.DepthOrArraySize=1}};
+    for (unsigned i = 0; i < 2; ++i) {
+        pipelines[i].render = &layouts[i];
+        layouts[i].stages[0].bindings[0] = (doe_dx_binding_layout){.view=DOE_DX_UNIFORM};
+        layouts[i].stages[0].bindings[1] = (doe_dx_binding_layout){.view=DOE_DX_RAW,.access=DOE_DX_READ_WRITE};
+        for (unsigned j = 0; j < 2; ++j) layouts[i].stages[1].textures[j].access = DOE_DX_READ_ONLY;
+    }
+    for (unsigned i = 0; i < DRAWS; ++i) {
+        const bool writes = i == 7 || i == 30;
+        buffers[i].resource = &resources[i * 2];
+        textures[i] = (doe_dx_native_texture){.resource=&resources[i * 2 + 1],.format=DOE_DX_RGBA8_UNORM,
+            .description={.Dimension=D3D12_RESOURCE_DIMENSION_TEXTURE2D,.MipLevels=1,.DepthOrArraySize=1}};
+        bound[i][0] = (doe_dx_native_binding){&buffers[i], 0, 256};
+        bound[i][1] = (doe_dx_native_binding){&written, 0, 4};
+        sampled[i][0] = &textures[i];
+        sampled[i][1] = &common;
+        views[i][0] = (doe_dx_texture_view_desc){.dimension=2,.mip_count=1,.layer_count=1};
+        views[i][1] = (doe_dx_texture_view_desc){.dimension=2,.base_mip=i & 1u,.mip_count=1,.layer_count=1};
+        stages[i][0] = (doe_dx_native_resources){.buffers=bound[i],.buffer_count=writes ? 2u : 1u};
+        stages[i][1] = (doe_dx_native_resources){.textures=sampled[i],.texture_views=views[i],.texture_count=2};
+        draws[i] = (doe_dx_native_render_draw){.pipeline=&pipelines[i & 1u],.stages={&stages[i][0],&stages[i][1]},
+            .binding_set=i,.vertex_count=3,.instance_count=1,.vertex_buffer_count=1,.vertices={{&buffers[0],0,64}}};
+    }
+    for (unsigned repeat = 1; repeat <= 2; ++repeat) { /* A second pass starts from nothing. */
+        list.barrier_count = list.barrier_calls = 0;
+        doe_dx_pass_states *pass = NULL;
+        assert(doe_dx_pass_states_begin(&commands, draws, DRAWS, NULL, &pass) && pass);
+        assert(list.barrier_count == MOVED && list.barrier_calls == 4);
+        for (unsigned i = 0; i < DRAWS; ++i) {
+            doe_dx_pass_states_draw(&commands, pass, &draws[i]);
+            assert(list.barrier_count == MOVED + (i >= 30 ? 1u : 0u));
+        }
+        expect_uav(&list, MOVED, written.resource);
+        doe_dx_pass_states_end(&commands, pass);
+        assert(list.barrier_count == MOVED * 2 + 1);
+        for (unsigned i = 0; i < MOVED; ++i) {
+            const D3D12_RESOURCE_TRANSITION_BARRIER *out = &list.barriers[i].Transition;
+            const D3D12_RESOURCE_TRANSITION_BARRIER *back = &list.barriers[MOVED + 1 + i].Transition;
+            assert(out->pResource == back->pResource && out->Subresource == back->Subresource);
+            assert(out->StateBefore == back->StateAfter && out->StateAfter == back->StateBefore);
+            for (unsigned j = 0; j < i; ++j)
+                assert(list.barriers[j].Transition.pResource != out->pResource ||
+                    list.barriers[j].Transition.Subresource != out->Subresource);
+        }
+    }
+    /* One texture cannot be read and written in the pass: draws move their own. */
+    layouts[1].stages[1].textures[1].access = DOE_DX_READ_WRITE;
+    doe_dx_pass_states *pass = NULL;
+    assert(!doe_dx_pass_states_begin(&commands, draws, DRAWS, NULL, &pass) && !pass);
+}
+
 int main(void)
 {
     same_depth_texture();
+    whole_pass();
     const D3D12_RESOURCE_STATES copy = D3D12_RESOURCE_STATE_COPY_DEST, uav = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
     const D3D12_RESOURCE_STATES srv = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     const D3D12_RESOURCE_STATES cbv = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
@@ -256,23 +332,28 @@ int main(void)
     assert(doe_dx_bind_compute_root(&third, other_root) && !third.bound.compute_use);
 
     /* Descriptor reuse compares exactly the fields descriptor writing reads. */
-    doe_dx_native_resources x = {0}, y = {0};
-    x.buffer_count = 2;
-    x.buffers[0] = (doe_dx_native_binding){&a, 0, 256};
-    x.buffers[1] = (doe_dx_native_binding){&b, 256, 512};
-    x.immediate_words[0] = 7;
-    doe_dx_copy_resources(&y, &x);
-    assert(doe_dx_same_resources(&x, &y) && !y.immediate_words[0]);
-    y.buffers[1].offset = 0;
+    static doe_dx_native_rows from, to;
+    from.buffers[0] = (doe_dx_native_binding){&a, 0, 256};
+    from.buffers[1] = (doe_dx_native_binding){&b, 256, 512};
+    const doe_dx_native_resources x = {.buffers=from.buffers,.textures=from.textures,.texture_views=from.texture_views,
+        .samplers=from.samplers,.logical_size_indices=from.logical_size_indices,.buffer_count=2};
+    doe_dx_native_resources y = doe_dx_copy_resources(&to, &x);
+    assert(y.buffers == to.buffers && doe_dx_same_resources(&x, &y));
+    y.immediate_words[0] = 7; /* Not in a descriptor. */
+    assert(doe_dx_same_resources(&x, &y));
+    to.buffers[1].offset = 0;
     assert(!doe_dx_same_resources(&x, &y));
-    doe_dx_copy_resources(&y, &x);
-    y.buffers[5] = (doe_dx_native_binding){&c, 0, 4}; /* Beyond the counts: ignored. */
+    y = doe_dx_copy_resources(&to, &x);
+    to.logical_size_indices[1] = 3;
+    assert(!doe_dx_same_resources(&x, &y));
+    y = doe_dx_copy_resources(&to, &x);
+    to.buffers[5] = (doe_dx_native_binding){&c, 0, 4}; /* Beyond the counts: ignored. */
     assert(doe_dx_same_resources(&x, &y));
     y.buffer_count = 1;
     assert(!doe_dx_same_resources(&x, &y));
     puts("PASS actual SDK CPU tracked buffer states (implicit first-use promotion, UAV->UAV barrier, read unions, "
         "write->read, indirect arguments, single-call batching, copy-named and full settles, untracked fallback, "
-        "barrier-free row copies from one source, "
+        "barrier-free row copies from one source, whole-pass unions of many draws, "
         "barrier-free Close, stale serial), unheld round trip, recorded binding skips and descriptor reuse "
         "keys; no device/GPU");
     return 0;

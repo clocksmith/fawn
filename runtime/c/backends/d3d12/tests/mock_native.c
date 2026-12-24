@@ -356,7 +356,7 @@ static void record_resources(doe_dx_native_commands *commands,
     mock.texture_count = resources->texture_count;
     memcpy(mock.immediate_words,resources->immediate_words,sizeof(mock.immediate_words));
     mock.logical_size_count=resources->logical_size_count;
-    memcpy(mock.logical_size_indices,resources->logical_size_indices,sizeof(mock.logical_size_indices));
+    for (size_t i = 0; i < resources->buffer_count; ++i) mock.logical_size_indices[i] = resources->logical_size_indices[i];
     mock.dynamic_sampler_count = resources->sampler_count;
     for (size_t i = 0; i < resources->sampler_count; ++i) mock.dynamic_values[i] = resources->samplers[i];
 }
@@ -623,7 +623,19 @@ doe_dx_status doe_dx_native_render_targets(doe_dx_native_commands *commands,
         /* The pass owns the stage sets only during this call: keep copies. */
         mock.last_render_draw=draws[i];
         for (size_t stage=0;stage<DOE_DX_RENDER_STAGES;++stage) {
-            mock.last_render_stages[stage]=*draws[i].stages[stage];
+            const doe_dx_native_resources *from=draws[i].stages[stage];
+            doe_dx_native_rows *rows=&mock.last_render_rows[stage];
+            for (size_t j=0;j<from->buffer_count;++j) rows->buffers[j]=from->buffers[j];
+            for (size_t j=0;j<from->texture_count;++j) {
+                rows->textures[j]=from->textures[j];
+                rows->texture_views[j]=from->texture_views[j];
+            }
+            for (size_t j=0;j<from->sampler_count;++j) rows->samplers[j]=from->samplers[j];
+            mock.last_render_stages[stage]=*from;
+            mock.last_render_stages[stage].buffers=rows->buffers;
+            mock.last_render_stages[stage].textures=rows->textures;
+            mock.last_render_stages[stage].texture_views=rows->texture_views;
+            mock.last_render_stages[stage].samplers=rows->samplers;
             mock.last_render_draw.stages[stage]=&mock.last_render_stages[stage];
         }
     }

@@ -38,8 +38,10 @@ struct doe_dx_native_context {
     uint32_t idle_pairs;
     struct doe_dx_buffer_heap *buffer_heaps; /* Placed-buffer heaps, one memory class each. */
     struct doe_dx_descriptor_ring *descriptor_rings; /* Shader-visible CBV/SRV/UAV ranges. */
+    struct doe_dx_sampler_table *sampler_tables; /* Most recently made first. */
     doe_dx_limits limits;
     uint64_t recording_serial; /* Last native recording identity; never zero once used. */
+    uint64_t pass_serial; /* Likewise for the states of a render pass. */
 };
 struct doe_dx_native_buffer {
     ID3D12Resource *resource;
@@ -55,6 +57,9 @@ struct doe_dx_native_buffer {
      * buffer rests at COPY_DEST. The holding recording owns a buffer lease. */
     uint64_t held_serial;
     D3D12_RESOURCE_STATES held_state;
+    /* This buffer's row in the states of the render pass that pass_serial names. */
+    uint64_t pass_serial;
+    size_t pass_row;
 };
 struct doe_dx_native_texture {
     ID3D12Resource *resource;
@@ -71,6 +76,9 @@ struct doe_dx_native_texture {
     D3D12_PLACED_SUBRESOURCE_FOOTPRINT *footprints;
     uint32_t footprint_count;
     uint64_t upload_bytes;
+    /* As for a buffer: the first of this texture's rows in one render pass. */
+    uint64_t pass_serial;
+    size_t pass_row;
 };
 struct doe_dx_native_timestamps { ID3D12QueryHeap *heap; D3D12_QUERY_TYPE kind; };
 typedef struct doe_dx_windows_render_layout {
@@ -114,6 +122,11 @@ void doe_dx_descriptor_gpu_start(const doe_dx_descriptor_use *use, D3D12_GPU_DES
  * terminally lost or successfully retired, never while GPU use may remain. */
 void doe_dx_descriptor_ring_free(doe_dx_descriptor_use *use);
 void doe_dx_descriptor_rings_close(doe_dx_native_context *context);
+/* A shader-visible heap with the samplers of the sets in order. The context
+ * keeps the heaps of the last different lists; the caller gets a reference. */
+doe_dx_status doe_dx_sampler_table(doe_dx_native_context *context, const doe_dx_resource_set *sets, size_t count,
+    size_t sampler_count, ID3D12DescriptorHeap **out, doe_dx_error *error);
+void doe_dx_sampler_tables_close(doe_dx_native_context *context);
 #define DOE_DX_DESCRIPTOR_CONSTANT_SLOT 256u /* Root-CBV alignment. */
 /* A storage-size table a published use of the recording owns (address 0:
  * none). prepare_sets reuses it for an equal one-slot table and records the
@@ -155,7 +168,8 @@ typedef struct doe_dx_bound_state {
 typedef struct doe_dx_compute_reuse {
     const doe_dx_native_pipeline *pipeline;
     doe_dx_descriptor_use *use;
-    doe_dx_native_resources resources;
+    doe_dx_native_rows rows;
+    doe_dx_native_resources resources; /* Borrows the rows. */
 } doe_dx_compute_reuse;
 struct doe_dx_native_commands {
     doe_dx_native_context *context; /* Context cannot close with live commands. */
@@ -212,7 +226,7 @@ bool doe_dx_bind_compute_root(doe_dx_native_commands *commands, ID3D12RootSignat
 bool doe_dx_bind_graphics_root(doe_dx_native_commands *commands, ID3D12RootSignature *root);
 void doe_dx_bind_heaps(doe_dx_native_commands *commands, ID3D12DescriptorHeap *const *heaps, UINT count);
 bool doe_dx_same_resources(const doe_dx_native_resources *a, const doe_dx_native_resources *b);
-void doe_dx_copy_resources(doe_dx_native_resources *to, const doe_dx_native_resources *from);
+doe_dx_native_resources doe_dx_copy_resources(doe_dx_native_rows *to, const doe_dx_native_resources *from);
 ID3D12Fence *doe_dx_shared_fence_native(const doe_dx_shared_fence *);
 doe_dx_status doe_dx_shared_waits_execute(doe_dx_native_context *,doe_dx_native_commands *,doe_dx_error *);
 void doe_dx_shared_waits_close(doe_dx_native_commands *);

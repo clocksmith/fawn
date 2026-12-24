@@ -39,3 +39,11 @@ $(BUILD)/test_draw_guard: tests/test_draw_guard.c include/doe_draw_guard.h
 check-draw-guard: $(BUILD)/test_draw_guard
 	$(BUILD)/test_draw_guard
 check: check-draw-guard
+
+$(BUILD)/test_pass_rows: tests/test_pass_rows.c include/doe_pass_rows.h
+	mkdir -p $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< -o $@
+.PHONY: check-pass-rows
+check-pass-rows: $(BUILD)/test_pass_rows
+	$(BUILD)/test_pass_rows
+check: check-pass-rows

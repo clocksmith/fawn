@@ -30,8 +30,14 @@ typedef struct sdk_list {
 static ULONG STDMETHODCALLTYPE release_heap(ID3D12DescriptorHeap *raw)
 {
     sdk_heap *heap = (sdk_heap *)raw;
-    assert(heap->references == 1);
+    assert(heap->references);
     return --heap->references;
+}
+static ULONG STDMETHODCALLTYPE add_heap(ID3D12DescriptorHeap *raw)
+{
+    sdk_heap *heap = (sdk_heap *)raw;
+    assert(heap->references);
+    return ++heap->references;
 }
 static D3D12_CPU_DESCRIPTOR_HANDLE *STDMETHODCALLTYPE cpu_start(ID3D12DescriptorHeap *raw,D3D12_CPU_DESCRIPTOR_HANDLE *out)
 {
@@ -48,7 +54,7 @@ static D3D12_GPU_DESCRIPTOR_HANDLE *STDMETHODCALLTYPE gpu_start(ID3D12Descriptor
     return out;
 }
 static CONST_VTBL ID3D12DescriptorHeapVtbl heap_methods = {
-    .Release=release_heap,.GetCPUDescriptorHandleForHeapStart=cpu_start,.GetGPUDescriptorHandleForHeapStart=gpu_start};
+    .AddRef=add_heap,.Release=release_heap,.GetCPUDescriptorHandleForHeapStart=cpu_start,.GetGPUDescriptorHandleForHeapStart=gpu_start};
 static ULONG STDMETHODCALLTYPE release_root(ID3D12RootSignature *raw)
 {
     sdk_root *root = (sdk_root *)raw;
@@ -182,8 +188,10 @@ static void STDMETHODCALLTYPE set_table(ID3D12GraphicsCommandList *raw,UINT inde
 static void STDMETHODCALLTYPE barriers(ID3D12GraphicsCommandList *raw,UINT count,const D3D12_RESOURCE_BARRIER *values)
 {
     sdk_list *list = (sdk_list *)raw;
-    assert(count == 1 && list->barriers < 4);
-    list->transitions[list->barriers++] = *values;
+    for (UINT i = 0; i < count; ++i) {
+        assert(list->barriers < 4);
+        list->transitions[list->barriers++] = values[i];
+    }
 }
 static CONST_VTBL ID3D12GraphicsCommandListVtbl list_methods = {
     .SetDescriptorHeaps=set_heaps,.SetComputeRootDescriptorTable=set_table,.ResourceBarrier=barriers};
@@ -237,11 +245,14 @@ int main(void)
     doe_dx_native_texture source = {.resource=&source_resource,.format=DOE_DX_R32_UINT},
         writable = {.resource=&destination_resource,.format=DOE_DX_R32_UINT};
     source.description.Format = writable.description.Format = DXGI_FORMAT_R32_UINT;
-    doe_dx_native_resources values = {.textures={&source,&source,&writable},.texture_count=3,.sampler_count=2};
-    values.samplers[0] = (doe_dx_sampler_desc){.min_filter=DOE_DX_LINEAR,.mag_filter=DOE_DX_NEAREST,
+    static doe_dx_native_rows rows;
+    rows.textures[0] = rows.textures[1] = &source; rows.textures[2] = &writable;
+    doe_dx_native_resources values = {.textures=rows.textures,.texture_views=rows.texture_views,.samplers=rows.samplers,
+        .texture_count=3,.sampler_count=2};
+    rows.samplers[0] = (doe_dx_sampler_desc){.min_filter=DOE_DX_LINEAR,.mag_filter=DOE_DX_NEAREST,
         .mip_filter=DOE_DX_LINEAR,.address_u=DOE_DX_REPEAT,.address_v=DOE_DX_MIRROR,.address_w=DOE_DX_CLAMP,
         .min_lod=0.25f,.max_lod=4,.max_anisotropy=1};
-    values.samplers[1] = (doe_dx_sampler_desc){.min_filter=DOE_DX_LINEAR,.mag_filter=DOE_DX_LINEAR,
+    rows.samplers[1] = (doe_dx_sampler_desc){.min_filter=DOE_DX_LINEAR,.mag_filter=DOE_DX_LINEAR,
         .mip_filter=DOE_DX_LINEAR,.address_u=DOE_DX_CLAMP,.address_v=DOE_DX_REPEAT,.address_w=DOE_DX_MIRROR,
         .min_lod=1,.max_lod=8,.max_anisotropy=16,.compare=DOE_DX_SAMPLER_LESS_EQUAL};
     doe_dx_descriptor_use *use = NULL;
@@ -276,7 +287,7 @@ int main(void)
         list.transitions[1].Transition.StateAfter == D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
     doe_dx_release_descriptors(use);
     doe_dx_native_pipeline_destroy(pipeline);
-    assert(!device.root.references && !device.state.references && device.heaps[0].references==1 && !device.heaps[1].references);
+    assert(!device.root.references && !device.state.references && device.heaps[0].references==1 && device.heaps[1].references==1);
     device.resources = 0;
     desc.resources.texture_count = 0;
     assert(doe_dx_native_pipeline_create_dynamic(&context,&desc,&pipeline,NULL) == DOE_DX_OK);
@@ -285,11 +296,13 @@ int main(void)
     device.samplers = 0;
     memset(&list,0,sizeof(list)); list.iface.lpVtbl = &list_methods;
     assert(doe_dx_prepare_descriptors(&commands,pipeline,&values,&use,NULL) == DOE_DX_OK);
+    assert(!device.samplers && device.heaps[1].references==2); /* The same samplers: the same heap. */
     doe_dx_bind_descriptors(&commands,pipeline,use,false);
     assert(list.heaps == 1 && list.tables == 1 && list.table_indices[0] == 0 && list.handles[0].ptr == 11000);
     doe_dx_release_descriptors(use);
     doe_dx_native_pipeline_destroy(pipeline);
     doe_dx_descriptor_rings_close(&context);
+    doe_dx_sampler_tables_close(&context);
     assert(!device.heaps[0].references && !device.heaps[1].references);
     puts("PASS actual SDK CPU root serialization, sampled/storage SRVs, dynamic sampler heaps, exact fields/table handles, alias barriers, heap OOM rollback and release; no device/GPU");
 }

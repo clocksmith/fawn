@@ -140,7 +140,6 @@ static render_set *find_set(const render_sets *sets,const doe_dx_render_draw *dr
         if (same_set(sets->slots[at]->first,draw)) return sets->slots[at];
     return NULL;
 }
-/* Takes ownership of set only on success. */
 static bool insert_set(render_sets *sets,render_set *set)
 {
     if (sets->count==sets->ordered_capacity) {
@@ -174,9 +173,21 @@ static bool insert_set(render_sets *sets,render_set *set)
     sets->ordered[sets->count++]=set;
     return true;
 }
-static void free_sets(render_sets *sets)
+/* The resources with only the rows in use, for as long as the pass. */
+static doe_dx_native_resources keep_resources(doe_pass_rows *rows,const doe_dx_native_resources *from)
 {
-    for (size_t i=0;i<sets->count;++i) free(sets->ordered[i]);
+    doe_dx_native_resources kept=*from;
+    kept.buffers=doe_pass_rows_copy(rows,from->buffers,from->buffer_count*sizeof(from->buffers[0]));
+    kept.textures=doe_pass_rows_copy(rows,from->textures,from->texture_count*sizeof(from->textures[0]));
+    kept.texture_views=doe_pass_rows_copy(rows,from->texture_views,from->texture_count*sizeof(from->texture_views[0]));
+    kept.samplers=doe_pass_rows_copy(rows,from->samplers,from->sampler_count*sizeof(from->samplers[0]));
+    kept.logical_size_indices=doe_pass_rows_copy(rows,from->logical_size_indices,
+        from->buffer_count*sizeof(from->logical_size_indices[0]));
+    return kept;
+}
+static void free_sets(doe_dx_context *context,render_sets *sets)
+{
+    doe_pass_rows_start_over(&context->pass_rows);
     free(sets->ordered);
     free(sets->slots);
 }
@@ -194,18 +205,21 @@ static doe_dx_status prepare_set(doe_dx_commands *commands,render_sets *sets,con
     }
     render_set *set=find_set(sets,draw);
     if (set) { *out=set; return DOE_DX_OK; }
-    set=calloc(1,sizeof(*set));
+    doe_pass_rows *memory=&commands->context->pass_rows;
+    set=doe_pass_rows_take(memory,sizeof(*set));
     if (!set) return doe_dx_fail(DOE_DX_OUT_OF_MEMORY,0,"render.binding_set",error);
-    set->first=draw;
+    *set=(render_set){.first=draw};
     doe_dx_status status=DOE_DX_OK;
     for (size_t stage=0;status==DOE_DX_OK && stage<DOE_DX_RENDER_STAGES;++stage) {
         doe_dx_reservation extra;
+        doe_dx_native_rows rows;
+        doe_dx_native_resources native;
         status=doe_dx_prepare_binding_plan(commands,&pipeline->render->stages[stage],
-            &draw->stages[stage],&set->stages[stage],&extra,error);
+            &draw->stages[stage],&rows,&native,&extra,error);
         if (status!=DOE_DX_OK) break;
         for (size_t i=0;status==DOE_DX_OK && i<draw->stages[stage].resources.texture_count;++i) {
             doe_dx_texture *bound=draw->stages[stage].resources.textures[i];
-            const doe_dx_texture_view_desc *view=&set->stages[stage].texture_views[i];
+            const doe_dx_texture_view_desc *view=&rows.texture_views[i];
             /* WebGPU usage scopes are per subresource: other mips and layers of
              * an attachment's texture may be bound, and so may the attached
              * depth/stencil planes the pass only reads. */
@@ -222,15 +236,16 @@ static doe_dx_status prepare_set(doe_dx_commands *commands,render_sets *sets,con
         }
         if (status==DOE_DX_OK && (!add(&needed->buffers,extra.buffers) || !add(&needed->textures,extra.textures)))
             status=doe_dx_fail(DOE_DX_RANGE,0,"render.reservation.range",error);
+        if (status==DOE_DX_OK) set->stages[stage]=keep_resources(memory,&native);
     }
     if (status==DOE_DX_OK) {
         status=doe_dx_stage_aliases(&pipeline->render->stages[0],&draw->stages[0],
             &pipeline->render->stages[1],&draw->stages[1]);
         if (status!=DOE_DX_OK) status=doe_dx_fail(status,0,"render.stage_alias",error);
     }
-    if (status==DOE_DX_OK && !insert_set(sets,set))
+    if (status==DOE_DX_OK && (memory->failed || !insert_set(sets,set)))
         status=doe_dx_fail(DOE_DX_OUT_OF_MEMORY,0,"render.binding_set",error);
-    if (status!=DOE_DX_OK) { free(set); return status; }
+    if (status!=DOE_DX_OK) return status;
     *out=set;
     return DOE_DX_OK;
 }
@@ -499,6 +514,6 @@ doe_dx_status doe_dx_commands_render(doe_dx_commands *commands,const doe_dx_rend
         }
     } else for (size_t i=0;i<retained;++i) doe_dx_pipeline_release(pass->draws[i].pipeline);
     if (draws) return_rows(commands->context,draws);
-    free_sets(&sets);
+    free_sets(commands->context,&sets);
     return status==DOE_DX_OK ? doe_dx_fail(status,0,"render.pass",error) : doe_dx_context_result(commands->context,status,error);
 }

@@ -384,7 +384,9 @@ and exact exports; absent platform loaders remain explicitly unavailable.
   do. Indexed indirect uses the same backend guard owner and distinct scratch: a
   GPU-read firstIndex+indexCount beyond the bound range, a wrapping sum, zero
   counts, instance-step overrun or (without indirect-first-instance) nonzero
-  firstInstance becomes a native no-op.
+  firstInstance becomes a native no-op. Direct3D 12 checks every indirect draw of
+  a pass in one dispatch before it, and relies on its own zero reads for an index
+  or vertex past the bound view, so a direct indexed draw needs no check.
   Uint32 indices require the enabled native fullDrawIndexUint32 feature. Index
   values are never read on the host; vertex-step fetches through arbitrary GPU
   indices rely on enabled robustBufferAccess. Metal instead uses the shared
@@ -930,7 +932,7 @@ also requires RGBA32 float/uint/sint targets. Eight MRT slots, broader color
 formats, depth/stencil, MSAA, blend/cull, public fragment UAV writes and GPU-guarded
 indexed/indirect graphics remain concrete migration work toward retained parity. Read-only storage binds as SRV while retaining logical StorageBinding
 admission; compatible sampled/read-storage aliases use one private allocation
-lease and transition. Sampler values are copied into command-owned sampler heaps.
+lease and transition. Sampler values are copied into sampler heaps that equal lists share.
 `tests/texture_bindings.c` is the focused public execution control for nearest and
 linear sampler replacement, direct/guarded-indirect work, GPU num_workgroups,
 read aliases, writable-alias rejection, pixels, padding and early caller release.
@@ -1982,6 +1984,11 @@ shader owner's separate profile envelope for HLSL; fresh, memory and disk hits
 retain the same immutable producer requirement. Legacy artifacts remain readable
 without gaining certification. Cache identity, opt-out, lifetime, compiler entry
 indices and all native resource/output gates remain with their existing owners.
+
+A D3D12 device keeps the stages it compiled, by everything that went into them, so
+a pipeline that shares a stage with an earlier one does not compile it again
+(`src/d3d12_code_cache.c`: 512 stages or 32 MiB, least recently used first to go).
+`check-d3d12-code-cache` checks lookup, order, limits and references.
 
 The Windows builder also links `d3d12_async_signal.exe`. Run
 `C:\doe-build\native\d3d12_async_signal.exe --signal-fault --warp` explicitly.

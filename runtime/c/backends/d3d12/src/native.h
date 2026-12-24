@@ -21,16 +21,24 @@ typedef struct doe_dx_native_binding {
     doe_dx_native_buffer *buffer;
     uint64_t offset, size;
 } doe_dx_native_binding;
+/* What one stage of a draw or a dispatch binds. The rows belong to somebody else. */
 typedef struct doe_dx_native_resources {
+    const doe_dx_native_binding *buffers;
+    doe_dx_native_texture *const *textures;
+    const doe_dx_texture_view_desc *texture_views; /* One for each texture. */
+    const doe_dx_sampler_desc *samplers;
+    const uint32_t *logical_size_indices; /* One for each buffer. */
+    size_t buffer_count, texture_count, sampler_count;
+    uint32_t logical_size_count,immediate_words[16];
+} doe_dx_native_resources;
+/* Room for the rows of any stage. */
+typedef struct doe_dx_native_rows {
     doe_dx_native_binding buffers[DOE_DX_MAX_BINDINGS];
     doe_dx_native_texture *textures[DOE_DX_MAX_BINDINGS];
     doe_dx_texture_view_desc texture_views[DOE_DX_MAX_BINDINGS];
-    size_t buffer_count, texture_count;
     doe_dx_sampler_desc samplers[DOE_DX_MAX_DYNAMIC_SAMPLERS];
-    size_t sampler_count;
-    uint32_t immediate_words[16];
-    uint32_t logical_size_count,logical_size_indices[DOE_DX_MAX_BINDINGS];
-} doe_dx_native_resources;
+    uint32_t logical_size_indices[DOE_DX_MAX_BINDINGS];
+} doe_dx_native_rows;
 
 /* Plain copied layout, not a pipeline/refcount/resource owner. */
 typedef struct doe_dx_binding_plan {

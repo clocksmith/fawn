@@ -27,15 +27,16 @@ doe_dx_status doe_dx_check_immediates(const doe_dx_binding_plan *plan,const doe_
 
 /* Shared graphics/compute resource rules: validation only, no publication. */
 doe_dx_status doe_dx_prepare_binding_plan(doe_dx_commands *commands,const doe_dx_binding_plan *plan,
-    const doe_dx_dynamic_resources *values, doe_dx_native_resources *native,
+    const doe_dx_dynamic_resources *values, doe_dx_native_rows *rows, doe_dx_native_resources *native,
     doe_dx_reservation *needed, doe_dx_error *error) {
     if (!plan || !values)
         return doe_dx_fail(DOE_DX_INVALID_ARGUMENT, 0, "commands.resources", error);
     doe_dx_status status=doe_dx_check_immediates(plan,values,error);
     if (status!=DOE_DX_OK) return status;
+    *native=(doe_dx_native_resources){.buffers=rows->buffers,.textures=rows->textures,.texture_views=rows->texture_views,
+        .samplers=rows->samplers,.logical_size_indices=rows->logical_size_indices,.logical_size_count=plan->logical_size_count};
     memcpy(native->immediate_words,values->immediate_words,sizeof(native->immediate_words));
-    native->logical_size_count=plan->logical_size_count;
-    for (size_t i=0;i<plan->binding_count;++i) native->logical_size_indices[i]=
+    for (size_t i=0;i<plan->binding_count;++i) rows->logical_size_indices[i]=
         plan->logical_size_count && doe_dx_buffer_descriptor_kind(&plan->bindings[i])!=DOE_DX_DESCRIPTOR_CBV ? plan->logical_size_indices[i] : UINT32_MAX;
     const doe_dx_compute_resources *resources = &values->resources;
     const doe_dx_buffer_binding *bindings = resources->buffers;
@@ -51,7 +52,7 @@ doe_dx_status doe_dx_prepare_binding_plan(doe_dx_commands *commands,const doe_dx
         if (status != DOE_DX_OK) return doe_dx_fail(status,0,"commands.sampler.values",error);
         if ((values->samplers[index].compare != DOE_DX_SAMPLER_NO_COMPARE) != plan->samplers[index].comparison)
             return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"commands.sampler.comparison",error);
-        native->samplers[index] = values->samplers[index];
+        rows->samplers[index] = values->samplers[index];
     }
     native->sampler_count = values->sampler_count;
     native->buffer_count = binding_count;
@@ -98,7 +99,7 @@ doe_dx_status doe_dx_prepare_binding_plan(doe_dx_commands *commands,const doe_dx
                 return doe_dx_fail(DOE_DX_UNSUPPORTED, 0, "commands.bindings.alias", error);
         }
         if (!repeated && !doe_dx_find_buffer(commands, buffer)) needed->buffers++;
-        native->buffers[index] = (doe_dx_native_binding){buffer->native, binding->offset, binding->size};
+        rows->buffers[index] = (doe_dx_native_binding){buffer->native, binding->offset, binding->size};
     }
     for (size_t index = 0; index < resources->texture_count; index++) {
         doe_dx_texture *texture = resources->textures[index];
@@ -130,24 +131,24 @@ doe_dx_status doe_dx_prepare_binding_plan(doe_dx_commands *commands,const doe_dx
             (contract->sample_class == DOE_DX_SAMPLE_UINT || contract->sample_class == DOE_DX_SAMPLE_UINT_MS) ? info.kind==2 :
             (contract->sample_class == DOE_DX_SAMPLE_SINT || contract->sample_class == DOE_DX_SAMPLE_SINT_MS) ? info.kind==3 : info.kind>=4;
         if (!matches) return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"commands.bindings.texture_format_class",error);
-        native->texture_views[index]=view;
-        if (!values->texture_views && !contract->dimension) native->texture_views[index].dimension=0;
+        rows->texture_views[index]=view;
+        if (!values->texture_views && !contract->dimension) rows->texture_views[index].dimension=0;
         bool repeated = false;
         for (size_t prior = 0; prior < index; prior++) {
             if (resources->textures[prior] != texture) continue;
             repeated = true;
             if ((layout->access != DOE_DX_READ_ONLY || plan->textures[prior].access != DOE_DX_READ_ONLY) &&
-                texture_overlap(&view,&native->texture_views[prior]))
+                texture_overlap(&view,&rows->texture_views[prior]))
                 return doe_dx_fail(DOE_DX_UNSUPPORTED,0,"commands.bindings.texture_alias",error);
         }
         if (!repeated && !doe_dx_find_texture(commands, texture)) needed->textures++;
-        native->textures[index] = texture->native;
+        rows->textures[index] = texture->native;
     }
     return DOE_DX_OK;
 }
 
 doe_dx_status doe_dx_prepare_dynamic_resources(doe_dx_commands *commands,doe_dx_pipeline *pipeline,
-    const doe_dx_dynamic_resources *values,doe_dx_native_resources *native,
+    const doe_dx_dynamic_resources *values,doe_dx_native_rows *rows,doe_dx_native_resources *native,
     doe_dx_reservation *needed,doe_dx_error *error) {
     if (!pipeline || pipeline->render) return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"commands.pipeline",error);
     if (pipeline->context != commands->context) return doe_dx_fail(DOE_DX_DEVICE_MISMATCH,0,"commands.pipeline",error);
@@ -159,17 +160,17 @@ doe_dx_status doe_dx_prepare_dynamic_resources(doe_dx_commands *commands,doe_dx_
         .logical_size_count=pipeline->logical_size_count,.logical_size_indices=pipeline->logical_size_indices};
     doe_dx_binding_plan plan;
     doe_dx_binding_plan_copy(&plan,&desc);
-    doe_dx_status status = doe_dx_prepare_binding_plan(commands,&plan,values,native,needed,error);
+    doe_dx_status status = doe_dx_prepare_binding_plan(commands,&plan,values,rows,native,needed,error);
     if (status == DOE_DX_OK) needed->pipelines=1;
     return status;
 }
 
 doe_dx_status doe_dx_prepare_resources(doe_dx_commands *commands,doe_dx_pipeline *pipeline,
-    const doe_dx_compute_resources *resources,doe_dx_native_resources *native,
+    const doe_dx_compute_resources *resources,doe_dx_native_rows *rows,doe_dx_native_resources *native,
     doe_dx_reservation *needed,doe_dx_error *error) {
     if (!resources) return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"commands.resources",error);
     const doe_dx_dynamic_resources values = {.resources=*resources};
-    return doe_dx_prepare_dynamic_resources(commands,pipeline,&values,native,needed,error);
+    return doe_dx_prepare_dynamic_resources(commands,pipeline,&values,rows,native,needed,error);
 }
 
 void doe_dx_use_resources(doe_dx_commands *commands, doe_dx_pipeline *pipeline,

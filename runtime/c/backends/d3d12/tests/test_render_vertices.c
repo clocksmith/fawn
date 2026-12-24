@@ -132,6 +132,6 @@ int main(void)
     assert(!mock.buffers && !mock.textures && !mock.pipelines && !mock.commands);
     assert(doe_dx_context_destroy(context)==DOE_DX_OK);
     mock_reset();
-    puts("PASS direct render vertices: 41 typed formats, immutable strides, holes/zero-stride instancing, fetch spans/alignment, shared-read aliases, writable rejection and early-release unknown retirement; no SDK/GPU");
+    puts("PASS direct render vertices: 42 typed formats, immutable strides, holes/zero-stride instancing, fetch spans/alignment, shared-read aliases, writable rejection and early-release unknown retirement; no SDK/GPU");
     return 0;
 }

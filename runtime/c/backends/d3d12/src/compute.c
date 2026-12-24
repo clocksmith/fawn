@@ -13,9 +13,10 @@ doe_dx_status doe_dx_commands_dispatch_dynamic(doe_dx_commands *commands,
     if (x > limits->max_dispatch_groups[0] || y > limits->max_dispatch_groups[1] ||
         z > limits->max_dispatch_groups[2])
         return doe_dx_fail(DOE_DX_RANGE, 0, "commands.dispatch", error);
+    doe_dx_native_rows rows;
     doe_dx_native_resources native = {0};
     doe_dx_reservation needed = {0};
-    status = doe_dx_prepare_dynamic_resources(commands, pipeline, values, &native, &needed, error);
+    status = doe_dx_prepare_dynamic_resources(commands, pipeline, values, &rows, &native, &needed, error);
     if (status != DOE_DX_OK) return status;
     status = doe_dx_reserve_uses(commands, needed, error);
     if (status != DOE_DX_OK) return status;
@@ -57,9 +58,10 @@ doe_dx_status doe_dx_commands_dispatch_indirect_dynamic(doe_dx_commands *command
         return doe_dx_fail(DOE_DX_RANGE, 0, "commands.indirect.range", error);
     if (offset & 3u)
         return doe_dx_fail(DOE_DX_ALIGNMENT, 0, "commands.indirect.alignment", error);
+    doe_dx_native_rows rows;
     doe_dx_native_resources native = {0};
     doe_dx_reservation needed = {0};
-    status = doe_dx_prepare_dynamic_resources(commands, pipeline, values, &native, &needed, error);
+    status = doe_dx_prepare_dynamic_resources(commands, pipeline, values, &rows, &native, &needed, error);
     if (status != DOE_DX_OK) return status;
     for (size_t index = 0; index < values->resources.buffer_count; index++)
         if (values->resources.buffers[index].buffer == arguments)

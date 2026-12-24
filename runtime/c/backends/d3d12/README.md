@@ -73,9 +73,13 @@ a C ABI. No retained Zig bridge is linked, invoked or removed.
   as Dawn creates its shader-visible heap), not in the first submission, and lives
   with the context; a range returns only when its command is discarded,
   terminally lost or successfully retired, so no CPU descriptor write overlaps GPU
-  use. Overflow creates another heap that releases once empty. Sampler heaps and
-  RTV/DSV/clear views keep their per-use owners. `test_windows_descriptor_ring.c`
-  is the official-SDK CPU control.
+  use. Overflow creates another heap; the context keeps the first eight of the
+  usual size for later frames and releases others once empty. A sampler heap is
+  written once for each different list of samplers and shared by every use that
+  binds the same list; the context keeps the last 64 lists, and a use holds its
+  own reference. RTV/DSV/clear views keep their per-use owners.
+  `test_windows_descriptor_ring.c` and `test_windows_sampled.c` are the
+  official-SDK CPU controls.
 - Entries that read binding sizes (compiler flags STORAGE_SIZES or RAW_STORAGE)
   get one root CBV at b2, space7 holding a uint per canonical resource: each
   storage binding's exact bound range size, zero elsewhere. The table is written
@@ -121,7 +125,7 @@ a C ABI. No retained Zig bridge is linked, invoked or removed.
 The additive [whole-pass render API](include/doe_d3d12_render.h) composes
 independent VS/PS layouts with stage-visible root tables. Its two immutable stage
 maps preserve 64 resource rows and 16 runtime sampler rows each, packing 128/32 into
-one resource heap and one sampler heap per command descriptor use. Compute keeps
+one resource range and one sampler heap per command descriptor use. Compute keeps
 its existing 64/16 limits. Module-local resource ordinals never identify another
 stage's resource. Compatible read aliases share allocation leases and transitions.
 
@@ -648,7 +652,10 @@ snapshots on pipeline, bind groups and dynamic offsets (bind groups are
 immutable and retained by the command record), so draws that rebind the same
 groups share arrays and therefore one backend set. Per-pass draw rows are kept
 by the context (backend) and device (frontend) between submissions, up to
-16384 rows each, so large passes do not fault in fresh pages every frame.
+16384 rows each, so large passes do not fault in fresh pages every frame. A set
+keeps only the binding rows it uses, in memory that starts over with each pass
+(`../../common/include/doe_pass_rows.h`). In the state union each buffer and
+texture carries its row, so a pass costs the same per draw whatever its size.
 Buffer-to-texture and texture-to-buffer copies whose image offsets are 512-byte
 aligned and whose row pitch is a 256-byte multiple are one native
 CopyTextureRegion per image straight to or from the caller's buffer (the native
@@ -748,33 +755,33 @@ entry selector, legacy absence, wrong-stage/reserved/null failures and preserved
 host state. Its authored source has not yet run on the SDK; compiler DXIL controls
 and later source-bound Windows pipeline/pixel results are separate evidence.
 
-### Guarded indexed and indirect whole-pass source checkpoint
+### Indexed and indirect draws
 
-The whole-pass API accepts caller-normalized DRAW/DRAW_INDEXED argument records
-and bounded index views. The native bridge compiles the exact shared V2 argument
-normalizer and atomic index scanner through the C compiler and selected DXC
-provider before entering the device lock. Guard pipelines belong to the existing
-graphics pipeline; scratch, parameters, input allocations and command signatures
-use existing pipeline/command/context retirement. No CPU mapping or interpretation
-of user arguments or index values occurs. Fetch capacities are exact 64-bit layout
-bounds; uint16 alignment, negative base vertex, instance bounds and strip restart
-are handled by the shared guard contract. Indexed strips carry the matching SDK
-strip-cut format. Compatible IA/indirect/shader reads aggregate native transitions;
-a writable alias is rejected before pass mutation.
+A direct indexed draw is recorded as it is: Direct3D 12 reads zero for an index
+past the index view and a vertex past the vertex view, so nothing has to look at
+the indices first. The owner checks the index span the caller names, uint16
+alignment and that an indexed strip carries the matching strip-cut format.
 
-Guard dispatches precede the whole native render pass. A preparation failure
-causes the existing submission path to discard the unsubmitted command, including
-any earlier guard dispatches; unknown submitted work retains every ordinary lease.
-All render descriptor heaps and required command signatures still prepare before
-attachment transitions or clears. Empty/direct behavior remains unchanged.
+Indirect draws are checked on the GPU, together, before their pass. The frontend
+(`native/src/d3d12_draw_prepare.c`) uploads one record for each draw of the pass,
+copies the arguments, and runs one dispatch of the shared V2 argument check
+(at most 65535 draws each; a larger pass takes more). A draw outside its bound
+vertex, instance or index range becomes a draw of nothing. For shaders that read
+the vertex or instance index, the same step writes the first vertex and instance
+where the command signature sets them as root constants. The device owns the one
+check pipeline. No CPU reads user arguments or index values.
 
-Portable owner tests cover indirect/index view shape, uninitialized arguments,
-alignment/range failures and early release. The registered
-`check-d3d12-indirect-layout` control compiles both shared guard sources to actual
-HLSL and verifies compiler-owned register/stride/access metadata and failure
-nonpublication. This newer checkpoint has **not** yet had SDK compilation, DXC
-execution, GPU guard execution, indexed pixels or WARP/physical-device validation.
-Earlier source-bound SDK receipts do not qualify it.
+Compatible vertex, index, indirect and shader reads aggregate native transitions;
+a writable alias is rejected before pass mutation. A preparation failure discards
+the unsubmitted command with the checks it already holds; unknown submitted work
+retains every ordinary lease. All render descriptor heaps and required command
+signatures are prepared before attachment transitions or clears.
+
+Portable owner tests cover index and indirect view shape, uninitialized arguments,
+alignment and range failures and early release. `check-d3d12-indirect-layout`
+compiles the shared check to HLSL and verifies its register, stride and access
+metadata. `test-integration-mixed-draws.js` and
+`test-integration-indirect-draw-limits.js` in `packages/doe-gpu` compare pixels.
 
 ### Public query source checkpoint
 

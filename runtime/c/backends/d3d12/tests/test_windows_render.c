@@ -27,10 +27,16 @@ typedef struct cpu_list {
     UINT table_indices[4];
     UINT64 table_handles[4];
 } cpu_list;
+static ULONG STDMETHODCALLTYPE heap_add(ID3D12DescriptorHeap *raw)
+{
+    cpu_heap *heap=(cpu_heap *)raw;
+    assert(heap->refs);
+    return ++heap->refs;
+}
 static ULONG STDMETHODCALLTYPE heap_release(ID3D12DescriptorHeap *raw)
 {
     cpu_heap *heap=(cpu_heap *)raw;
-    assert(heap->refs==1);
+    assert(heap->refs);
     return --heap->refs;
 }
 static D3D12_CPU_DESCRIPTOR_HANDLE *STDMETHODCALLTYPE cpu_handle(ID3D12DescriptorHeap *raw,D3D12_CPU_DESCRIPTOR_HANDLE *out)
@@ -47,7 +53,7 @@ static D3D12_GPU_DESCRIPTOR_HANDLE *STDMETHODCALLTYPE gpu_handle(ID3D12Descripto
     *out=(D3D12_GPU_DESCRIPTOR_HANDLE){10000+10000*heap->kind};
     return out;
 }
-static CONST_VTBL ID3D12DescriptorHeapVtbl heap_methods={.Release=heap_release,
+static CONST_VTBL ID3D12DescriptorHeapVtbl heap_methods={.AddRef=heap_add,.Release=heap_release,
     .GetCPUDescriptorHandleForHeapStart=cpu_handle,.GetGPUDescriptorHandleForHeapStart=gpu_handle};
 static ULONG STDMETHODCALLTYPE root_release(ID3D12RootSignature *raw)
 {
@@ -343,11 +349,12 @@ static void vertex_formats(cpu_device *device,doe_dx_native_context *context,doe
         assert(pipeline->vertex_buffers[1].stride==0 && pipeline->vertex_buffers[1].step==DOE_DX_PER_INSTANCE);
         doe_dx_native_pipeline_destroy(pipeline);
     }
-    assert(device->format_queries==before+41);
+    const UINT formats=(UINT)(sizeof(cases)/sizeof(*cases));
+    assert(device->format_queries==before+formats);
     device->deny_vertex=true;
     doe_dx_native_pipeline *rejected=NULL;
     assert(doe_dx_native_render_create(context,desc,&rejected,NULL)==DOE_DX_UNSUPPORTED && !rejected);
-    assert(!device->root.refs && !device->state.refs && device->format_queries==before+42);
+    assert(!device->root.refs && !device->state.refs && device->format_queries==before+formats+1);
 }
 int main(void)
 {
@@ -373,13 +380,15 @@ int main(void)
     doe_dx_native_texture color={.resource=&color_resource};
     color.description.Width=color.description.Height=4; color.description.Format=DXGI_FORMAT_R8G8B8A8_UNORM;
     doe_dx_native_buffer buffer={.resource=&buffer_resource};
+    static doe_dx_native_rows bound[2];
     doe_dx_native_resources stages[2]={0};
     doe_dx_native_render_draw packet={.pipeline=pipeline,.stages={&stages[0],&stages[1]},.vertex_count=3,.instance_count=1,
         .viewport={0,0,4,4,0,1},.scissor={0,0,4,4},.blend_constant={0.25f,0.5f,0.75f,1}};
     for (size_t stage=0;stage<2;++stage) {
-        stages[stage].buffer_count=64; stages[stage].sampler_count=16;
-        for (size_t i=0;i<64;++i) stages[stage].buffers[i]=(doe_dx_native_binding){&buffer,0,256};
-        for (size_t i=0;i<16;++i) stages[stage].samplers[i]=(doe_dx_sampler_desc){
+        stages[stage]=(doe_dx_native_resources){.buffers=bound[stage].buffers,.samplers=bound[stage].samplers,
+            .logical_size_indices=bound[stage].logical_size_indices,.buffer_count=64,.sampler_count=16};
+        for (size_t i=0;i<64;++i) bound[stage].buffers[i]=(doe_dx_native_binding){&buffer,0,256};
+        for (size_t i=0;i<16;++i) bound[stage].samplers[i]=(doe_dx_sampler_desc){
             .min_filter=DOE_DX_NEAREST,.mag_filter=DOE_DX_NEAREST,.mip_filter=DOE_DX_NEAREST,
             .address_u=DOE_DX_CLAMP,.address_v=DOE_DX_CLAMP,.address_w=DOE_DX_CLAMP,
             .min_lod=(float)stage,.max_lod=8,.max_anisotropy=1};
@@ -404,8 +413,10 @@ int main(void)
     for (UINT i=0;i<4;++i) assert(list.table_indices[i]==i && list.table_handles[i]==expected[i]);
     doe_dx_native_commands_destroy(commands);
     assert(list.releases==1);
-    assert(device.heaps[0].refs==1); /* Context ring survives use rollback/retirement. */
+    /* The context keeps the ring and the heap of these samplers. */
+    assert(device.heaps[0].refs==1 && device.heaps[1].refs==1);
     doe_dx_descriptor_rings_close(&context);
+    doe_dx_sampler_tables_close(&context);
     for (size_t i=0;i<3;++i) assert(!device.heaps[i].refs);
     doe_dx_native_pipeline_destroy(pipeline);
     assert(!device.root.refs && !device.state.refs);

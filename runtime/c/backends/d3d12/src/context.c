@@ -124,6 +124,7 @@ doe_dx_status doe_dx_context_destroy(doe_dx_context *context) {
     doe_dx_status status = doe_dx_native_close(context->native);
     if (status != DOE_DX_OK) return status;
     free(context->render_rows);
+    doe_pass_rows_free(&context->pass_rows);
     free(context);
     return DOE_DX_OK;
 }

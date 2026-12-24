@@ -184,7 +184,7 @@ static doe_dx_status dispatch_descriptors(doe_dx_native_commands *commands,
     commands->descriptors = use;
     reuse->pipeline = pipeline;
     reuse->use = use;
-    doe_dx_copy_resources(&reuse->resources, resources);
+    reuse->resources = doe_dx_copy_resources(&reuse->rows, resources);
     *out = use;
     return DOE_DX_OK;
 }

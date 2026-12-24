@@ -23,9 +23,10 @@ doe_dx_status doe_dx_commands_draw_mesh(doe_dx_commands *commands, doe_dx_pipeli
     if (status != DOE_DX_OK) return doe_dx_fail(status, 0, "commands.draw.attachment", error);
     if (draw->color->samples!=1 || draw->color->desc.format != pipeline->color_format)
         return doe_dx_fail(DOE_DX_INVALID_ARGUMENT, 0, "commands.draw.format", error);
+    doe_dx_native_rows rows;
     doe_dx_native_resources native = {0};
     doe_dx_reservation needed = {0};
-    status = doe_dx_prepare_resources(commands, pipeline, resources, &native, &needed, error);
+    status = doe_dx_prepare_resources(commands, pipeline, resources, &rows, &native, &needed, error);
     if (status != DOE_DX_OK) return status;
     for (size_t index = 0; index < resources->texture_count; index++)
         if (resources->textures[index] == draw->color)

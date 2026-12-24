@@ -66,7 +66,8 @@ typedef struct mock_state {
     doe_dx_native_render_depth render_depth;
     bool render_clear,render_discard;
     doe_dx_native_render_draw last_render_draw; /* stages point at last_render_stages. */
-    doe_dx_native_resources last_render_stages[DOE_DX_RENDER_STAGES];
+    doe_dx_native_resources last_render_stages[DOE_DX_RENDER_STAGES]; /* With their rows in last_render_rows. */
+    doe_dx_native_rows last_render_rows[DOE_DX_RENDER_STAGES];
     size_t draws, timestamp_writes, timestamp_resolves;
     doe_dx_native_texture *draw_color;
     doe_dx_draw_desc draw;

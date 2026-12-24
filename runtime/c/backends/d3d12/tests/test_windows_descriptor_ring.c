@@ -152,20 +152,28 @@ static void ranges_are_disjoint_and_return_only_on_release(void)
     assert(c->ring == b->ring && c->ring_first == 8 && device.creates == 1);
     doe_dx_descriptor_use *d = take(&context,3,&cpu); /* Wraps to the released prefix. */
     assert(d->ring == b->ring && d->ring_first == 0);
-    /* Full ring: a second, larger-if-needed ring is created, then released once empty. */
+    /* Full ring: a second one is created, and stays for the next frame. */
     doe_dx_descriptor_use *e = take(&context,2,&cpu);
-    assert(device.creates == 2 && e->ring != b->ring && !device.heaps[1].releases);
+    assert(device.creates == 2 && e->ring != b->ring);
     doe_dx_release_descriptors(e);
-    assert(device.heaps[1].releases == 1);
+    assert(!device.heaps[1].releases);
+    e = take(&context,2,&cpu);
+    assert(device.creates == 2);
+    /* A range larger than a ring gets one of its own, released once empty. */
+    doe_dx_descriptor_use *large = take(&context,5000,&cpu);
+    assert(device.creates == 3 && device.heaps[2].count == 5000);
+    doe_dx_release_descriptors(large);
+    assert(device.heaps[2].releases == 1);
+    doe_dx_release_descriptors(e);
     doe_dx_release_descriptors(b);
     doe_dx_release_descriptors(c);
     doe_dx_release_descriptors(d);
     assert(!device.heaps[0].releases); /* The first ring is long-lived. */
     doe_dx_descriptor_use *f = take(&context,4096,&cpu);
-    assert(device.creates == 2 && f->ring_first == 0);
+    assert(device.creates == 3 && f->ring_first == 0);
     doe_dx_release_descriptors(f);
     doe_dx_descriptor_rings_close(&context);
-    assert(device.heaps[0].releases == 1 && !context.descriptor_rings);
+    assert(device.heaps[0].releases == 1 && device.heaps[1].releases == 1 && !context.descriptor_rings);
 }
 
 static void device_open_prepares_once(void)
@@ -238,7 +246,7 @@ static void constant_slots_follow_descriptor_ranges(void)
     doe_dx_descriptor_use *c = take_slots(&context,1,1);
     assert(device.creates == 2 && device.arena_creates == 2 && c->ring != a->ring && !c->constant_first);
     doe_dx_release_descriptors(c);
-    assert(device.heaps[1].releases == 1 && device.arenas[1].unmaps == 1 && device.arenas[1].releases == 1);
+    assert(!device.heaps[1].releases && !device.arenas[1].unmaps); /* Kept with its arena. */
     doe_dx_release_descriptors(a); /* Slots return only with their range. */
     doe_dx_descriptor_use *d = take_slots(&context,1,2);
     assert(d->ring == b->ring && d->constant_first == 0 && device.arena_creates == 2);
@@ -252,7 +260,8 @@ static void constant_slots_follow_descriptor_ranges(void)
     doe_dx_release_descriptors(d);
     assert(!device.arenas[0].unmaps); /* The long-lived ring keeps its arena. */
     doe_dx_descriptor_rings_close(&context);
-    assert(device.heaps[0].releases == 1 && device.arenas[0].unmaps == 1 && device.arenas[0].releases == 1);
+    for (unsigned i = 0; i < 2; ++i)
+        assert(device.heaps[i].releases == 1 && device.arenas[i].unmaps == 1 && device.arenas[i].releases == 1);
     /* Arena creation failure is exact and leaves no borrowed range or ring,
      * whether at device open or for a ring created on demand. */
     initialize(&device,&context);
@@ -273,6 +282,6 @@ int main(void)
     ranges_are_disjoint_and_return_only_on_release();
     failure_and_detached_close();
     device_open_prepares_once();
-    puts("PASS official SDK CPU descriptor ring: one long-lived 4096-entry heap prepared once at device open, disjoint live ranges, offsets in CPU/GPU handles, release-only return, extra ring for overflow released when empty, exact creation failure, detached close; storage-size slots from one mapped UPLOAD arena per ring (the first at device open), returned only with their range; no GPU");
+    puts("PASS official SDK CPU descriptor ring: one long-lived 4096-entry heap prepared once at device open, disjoint live ranges, offsets in CPU/GPU handles, release-only return, an extra ring kept for the next frame and an oversized one released when empty, exact creation failure, detached close; storage-size slots from one mapped UPLOAD arena per ring (the first at device open), returned only with their range; no GPU");
     return 0;
 }
