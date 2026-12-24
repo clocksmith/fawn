@@ -78,6 +78,11 @@ class GPUBuffer extends GPUObjectBase {
     if (state.destroyed) return;
     state.destroyed = true;
     state.device.resourceEpoch++;
+    // Bind groups the engine made for its own passes over this buffer. No work that needs them can be submitted now.
+    for (const groups of state.internalGroups?.values() ?? []) {
+      for (const group of groups.values()) state.device.releaseNow(state, 'releaseBindGroup', group);
+    }
+    state.internalGroups = null;
     if (state.native !== null) state.device.releaseNow(state, 'destroyBuffer', state.native);
   }
 }

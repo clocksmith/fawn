@@ -180,4 +180,7 @@ testUnless(uncounted)('destroy() frees the native device without waiting for the
   const before = openDescriptors();
   for (let i = 0; i < 20; i++) await cycle();
   assert.ok(openDescriptors() - before < 10, `${before} open descriptors became ${openDescriptors()}`);
+  const device = await (await gpu.requestAdapter()).requestDevice(), open = openDescriptors();
+  device.destroy();
+  assert.ok(openDescriptors() < open, 'an idle device is closed when destroy() returns');
 });

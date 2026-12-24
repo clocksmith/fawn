@@ -201,9 +201,11 @@ class VulkanQueue {
     this.onLost(this.lost.message);
   }
 
+  /** Close the native side when the GPU is done: at once if it already is, so that destroy() leaves nothing open. */
   async close() {
     try {
-      if (!this.lost) await this.wait(this.stream.length ? this.serial : this.submitted);
+      const last = this.stream.length ? this.serial : this.submitted;
+      if (!this.lost && !this.isIdle(last)) await this.wait(last);
     } catch (error) {
       if (error !== this.lost) throw error;
     } finally {

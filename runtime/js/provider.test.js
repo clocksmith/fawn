@@ -102,3 +102,30 @@ testUnless(skipReason())('a released bind group goes back to the driver once, an
     assert.equal(new Uint32Array(read.getMappedRange())[0], ROUNDS);
   } finally { device.destroy(); }
 });
+
+testUnless(skipReason())('destroying a buffer releases the bind groups that the engine made for it', async () => {
+  let made = 0, returned = 0;
+  const adapter = await gpuWithDriver(driver => {
+    const create = driver.createBindGroup, release = driver.releaseBindGroup;
+    driver.createBindGroup = options => { made++; return create.call(driver, options); };
+    driver.releaseBindGroup = group => { returned++; release.call(driver, group); };
+  }).requestAdapter();
+  const device = await adapter.requestDevice();
+  try {
+    const module = device.createShaderModule({ code: '@compute @workgroup_size(1) fn main() {}' });
+    const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module } });
+    const ROUNDS = 5;
+    for (let round = 0; round < ROUNDS; round++) {
+      const counts = device.createBuffer({ size: 12, usage: 0x100 | 0x8 });
+      const encoder = device.createCommandEncoder(), pass = encoder.beginComputePass();
+      pass.setPipeline(pipeline);
+      pass.dispatchWorkgroupsIndirect(counts, 0); // checked by a pass of the engine, which binds the buffer
+      pass.end();
+      device.queue.submit([encoder.finish()]);
+      counts.destroy();
+    }
+    await device.queue.onSubmittedWorkDone();
+    assert.equal(made, ROUNDS);
+    assert.equal(returned, ROUNDS);
+  } finally { device.destroy(); }
+});
