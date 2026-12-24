@@ -234,4 +234,26 @@ await assert.rejects(asyncResult.value, (error) => error.name === 'GPUPipelineEr
 assert.equal(asyncResult.error, null, 'async pipeline failures do not reach the error scope');
 console.log('ok: async pipeline creation rejects with GPUPipelineError');
 
+// Without a name, a module must have exactly one entry point for the stage.
+// Entry points inside comments do not count.
+const moduleOf = (code) => device.createShaderModule({ code });
+const ENTRY = '@compute @workgroup_size(1) fn';
+const unnamed = (module) => ({ layout: 'auto', compute: { module } });
+const twoEntryPoints = unnamed(moduleOf(`${ENTRY} main() {} ${ENTRY} other() {}`));
+const commented = unnamed(moduleOf(
+  `// ${ENTRY} first() {}\n/* /* ${ENTRY} second() {} */ ${ENTRY} third() {} */ ${ENTRY} last() {}`,
+));
+const ambiguous = await scoped(() => device.createComputePipeline(twoEntryPoints));
+assert.ok(ambiguous.error instanceof GPUValidationError, 'two entry points need a name');
+await assert.rejects(device.createComputePipelineAsync(twoEntryPoints), { name: 'GPUPipelineError', reason: 'validation' });
+const twoVertexEntryPoints = moduleOf(['a', 'b']
+  .map((name) => `@vertex fn ${name}() -> @builtin(position) vec4f { return vec4f(0.0); }`).join('\n'));
+const ambiguousVertex = await scoped(() => device.createRenderPipeline({
+  layout: 'auto', vertex: { module: twoVertexEntryPoints }, depthStencil: { format: 'depth32float', depthWriteEnabled: true, depthCompare: 'always' },
+}));
+assert.ok(ambiguousVertex.error instanceof GPUValidationError, 'two vertex entry points need a name');
+assert.equal((await scoped(() => device.createComputePipeline(commented))).error, null);
+await device.createComputePipelineAsync(commented);
+console.log('ok: a module with several entry points for a stage needs a name');
+
 device.destroy();

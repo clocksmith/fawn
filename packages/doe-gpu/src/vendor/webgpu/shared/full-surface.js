@@ -167,23 +167,45 @@ function assertShaderEntryPoint(shader, entryPoint, path) {
   }
 }
 
+// WGSL block comments nest, so one pattern cannot remove them.
+function withoutShaderComments(code) {
+  let kept = '';
+  let depth = 0;
+  let from = 0;
+  const marks = /\/\/|\/\*|\*\//g;
+  for (let mark = marks.exec(code); mark !== null; mark = marks.exec(code)) {
+    if (mark[0] === '*/') {
+      if (depth > 0 && --depth === 0) from = marks.lastIndex;
+    } else if (mark[0] === '/*') {
+      if (depth++ === 0) kept += `${code.slice(from, mark.index)} `;
+    } else if (depth === 0) {
+      kept += code.slice(from, mark.index);
+      const end = code.indexOf('\n', mark.index);
+      from = end === -1 ? code.length : end;
+      marks.lastIndex = from;
+    }
+  }
+  return depth === 0 ? kept + code.slice(from) : kept;
+}
+
+// https://gpuweb.github.io/gpuweb/#abstract-opdef-get-the-entry-point: without
+// a name, the module must have exactly one entry point for the stage.
 function inferShaderEntryPoint(shader, explicitEntryPoint, stage, path, label) {
   if (explicitEntryPoint !== undefined && explicitEntryPoint !== null) {
     return assertNonEmptyString(explicitEntryPoint, path, label);
   }
   const code = shader?._code;
   if (typeof code === 'string' && code.length > 0) {
-    const names = [];
     const pattern = new RegExp(
       `@${escapeRegexLiteral(stage)}\\b(?:\\s+@\\w+(?:\\([^)]*\\))?)*\\s+fn\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(`,
       'g',
     );
-    let match;
-    while ((match = pattern.exec(code)) !== null) {
-      names.push(match[1]);
-    }
+    const names = Array.from(withoutShaderComments(code).matchAll(pattern), (match) => match[1]);
     if (names.length === 1) {
       return names[0];
+    }
+    if (names.length > 1) {
+      failValidation(path, `${label} is required: the module has ${names.length} ${stage} entry points`);
     }
   }
   return 'main';
