@@ -134,6 +134,7 @@ static bool loop_body_direct(const MetalEmitter *e, uint32_t loop) {
  * itself makes a small loop much slower. The round that wraps the counter to 0
  * does nothing else, so each way out of the body leaves it above 0. */
 static void rounds_open(MetalEmitter *e, uint32_t loop) {
+    e->counted_loop = true;
     metal_indent(e);
     metal_format(e, "for (uint outer%u = 0u; outer%u != 0xffffffffu; ++outer%u) {\n", loop, loop, loop);
     ++e->indent;

@@ -87,9 +87,17 @@ static void function_body(HlslEmitter *e, uint32_t index) {
         hlsl_text(e, ";\n");
     }
     e->function_end = f->instruction_end;
+    e->counted_loop = false;
     uint32_t cursor = f->instruction_start;
     hlsl_block(e, &cursor, 0u, NO_ID, false);
     if (cursor != f->instruction_end) hlsl_error(e, "HLSL function has an unmatched structured boundary");
+    /* In WGSL a function may return only from inside a loop. A counter gives that loop another way out. */
+    if (e->counted_loop && f->result_type != IR_VOID && !e->failed && c->instructions[cursor - 1u].opcode != IR_RETURN) {
+        hlsl_indent(e);
+        hlsl_text(e, "return ");
+        hlsl_zero(e, f->result_type);
+        hlsl_text(e, ";\n");
+    }
     e->indent = 0u;
     hlsl_text(e, "}\n");
 }

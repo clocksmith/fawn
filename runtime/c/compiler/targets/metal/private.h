@@ -30,6 +30,7 @@ typedef struct {
     unsigned indent;
     bool failed, needs_sizes;
     const TargetLoopBound *loop_bound; /* Of the innermost loop being written, or NULL. */
+    bool counted_loop; /* The function being written has a loop that stops when its counter runs out. */
     MetalAssignment *assignment; /* Non-NULL only during a function's analysis walk. */
 } MetalEmitter;
 /* Records value id's first assignment, written unconditionally where it stands. */

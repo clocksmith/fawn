@@ -116,6 +116,7 @@ static void short_circuit(HlslEmitter *e, uint32_t *cursor, unsigned depth, uint
  * itself makes a small loop much slower. The round that wraps the counter to 0
  * does nothing else, so each way out of the body leaves it above 0. */
 static void rounds_open(HlslEmitter *e, uint32_t loop) {
+    e->counted_loop = true;
     hlsl_indent(e);
     hlsl_format(e, "for (uint outer%u = 0u; outer%u != 0xffffffffu; ++outer%u) {\n", loop, loop, loop);
     ++e->indent;

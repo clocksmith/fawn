@@ -31,6 +31,7 @@ typedef struct {
     uint32_t shader_model;
     DoeHlslMetadata metadata;
     const TargetLoopBound *loop_bound; /* Of the innermost loop being written, or NULL. */
+    bool counted_loop; /* The function being written has a loop that stops when its counter runs out. */
     HlslAssignment *assignment; /* Non-NULL only during a function's analysis walk. */
 } HlslEmitter;
 /* Records value id's first assignment, written unconditionally where it stands. */

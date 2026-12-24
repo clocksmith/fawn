@@ -17,6 +17,9 @@ static const endless_case endless[] = {
     {"loop", "", "loop { if (i < 4u) { break; } }"},
     {"break if", "", "loop { continuing { break if i < 4u; } }"},
     {"called function", "fn settle(start: u32) -> u32 { var i = start; while (i >= 4u) {} return i; }\n", "i = settle(i);"},
+    /* Its only return is in a loop. A counted loop could run off the end of the function, which is undefined, so the
+     * compiler could ignore the counter again. Without the inner loop, Apple's compiler leaves a loop that runs. */
+    {"return from a loop", "fn settle(i: u32) -> u32 { loop { while (i >= 4u) {} return i; } }\n", "i = settle(i);"},
 };
 static const char *const arrays[] = {"array<u32, 4>", "array<u32>"};
 

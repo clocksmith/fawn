@@ -20,11 +20,15 @@ fn fill(p: ptr<function, array<u32, 8>>) { for (var k = 0u; k < 8; k++) { (*p)[k
 ENTRY = '@compute @workgroup_size(1) fn main() { let n = data[0]; var i = 0u; var j = 0i; %s data[1] = i + u32(j); }'
 
 
-def compile_text(body):
+def compile_text(body, functions=''):
+    return compile_source(PRELUDE + functions + ENTRY % body)
+
+
+def compile_source(source):
     texts = []
     with tempfile.TemporaryDirectory(prefix='doe-loops-') as directory:
         shader = Path(directory) / 'case.wgsl'
-        shader.write_text(PRELUDE + ENTRY % body)
+        shader.write_text(source)
         for target in ('msl', 'hlsl'):
             output = Path(directory) / f'case.{target}'
             subprocess.run([str(CLI), '--shader-path', str(shader), '--out', str(output), '--target', target],
@@ -98,6 +102,40 @@ class LoopBounds(unittest.TestCase):
             'let k = i; while (k < n) { i++; }',  # The comparison never changes.
             'for (; i < n; i++) { let limit = data[i]; if (limit == 7) { loop { i++; if (i > n) { break; } } } }',
         ], 1)
+
+    def test_function_that_returns_only_from_a_loop(self):
+        """The counter gives the loop another way out, so the function needs a value to return after it."""
+        types = {'bool': 'true', 'i32': '1i', 'u32': 'n', 'f32': '1.0', 'vec3f': 'vec3f(1)', 'vec2<bool>': 'vec2(true)',
+                 'mat3x2f': 'mat3x2f()', 'Pair': 'Pair(n, vec2f())', 'array<f32, 5>': 'array<f32, 5>()',
+                 'array<Pair, 2>': 'array<Pair, 2>()', 'Nested': 'Nested()'}
+        shapes = ['loop { if (data[n] == 1) { return VALUE; } }',
+                  'loop { loop { if (data[n] == 1) { return VALUE; } } }',
+                  'loop { while (data[n] == 2) { if (data[0] == 1) { return VALUE; } } }',
+                  'if (n == 1) { return VALUE; } else { loop { if (data[n] == 1) { return VALUE; } } }',
+                  'switch (n) { case 1: { return VALUE; } default: { loop { if (data[n] == 1) { return VALUE; } } } }']
+        structs = 'struct Pair { a: u32, b: vec2f }\nstruct Nested { a: array<Pair, 3>, b: mat2x2f, c: i32 }\n'
+        for name, value in types.items():
+            for shape in shapes:
+                with self.subTest(type=name, shape=shape):
+                    # A parameter comes back as it is, so no instruction of the function has its type.
+                    for function in (f'fn find(n: u32) -> {name} {{ {shape.replace("VALUE", value)} }}',
+                                     f'fn find(n: u32, own: {name}) -> {name} {{ {shape.replace("VALUE", "own")} }}'):
+                        call = 'find(n)' if 'own' not in function else f'find(n, {value})'
+                        for text in compile_text(f'_ = {call};', structs + function + '\n'):
+                            body = text[text.index('while (true)'):]
+                            zero = r'return (\([\w ]+\)0|doe_zero\d+\(\)|\w+(\{\}|\(0\.0f\)));\n\}'
+                            self.assertRegex(body, zero)
+
+    def test_function_that_returns_after_its_loop_keeps_its_text(self):
+        for function in ('fn find(n: u32) -> u32 { while (data[n] == 1) {} return n; }',
+                         'fn find(n: u32) -> u32 { for (var i = 0u; i < n; i++) { if (data[i] == 1) { return i; } } return n; }'):
+            for text in compile_text('_ = find(n);', function + '\n'):
+                self.assertNotRegex(text, r'return \(uint\)0;|return uint\{\};')
+
+    def test_client_shader(self):
+        source = (Path(__file__).resolve().parents[2] / 'native/tests/endless_loops.c').read_text()
+        literals = re.search(r'const ending =(.*?);\n', source, re.S).group(1)
+        compile_source(''.join(re.findall(r'"(.*)\\n"', literals)))
 
     def test_limit_that_a_counter_could_jump_over(self):
         for body, expected in {

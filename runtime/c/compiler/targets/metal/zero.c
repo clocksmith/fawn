@@ -46,6 +46,7 @@ static void zero_mark_all(MetalEmitter *e) {
             metal_error(e, "Metal zero root function range is invalid");
             return;
         }
+        if (f->result_type != IR_VOID) zero_mark(e, f->result_type); /* After a counted loop. */
         for (uint32_t j = f->local_start; j < f->local_start + f->local_count && !e->failed; ++j)
             zero_mark(e, c->locals[j].type);
         for (uint32_t j = f->instruction_start; j < f->instruction_end && !e->failed; ++j)

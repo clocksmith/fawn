@@ -5,6 +5,11 @@
  * that its exit condition seems to make needless. Text targets count the
  * rounds of every other loop, so that it ends as well.
  *
+ * DXC drops such a loop too, but was not seen to drop a bounds check. The
+ * driver's own compiler comes after it, so HLSL keeps the counter, although an
+ * endless loop then runs until the device is lost. WebGPU allows a lost device
+ * there, but never an access outside a binding.
+ *
  * A loop must end when one local integer changes by a constant in every round
  * and a comparison with it leaves the loop. The rule is the one of
  * runtime/js/wgsl-loop-bounds.js. It only reads the IR. */
