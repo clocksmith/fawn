@@ -326,6 +326,7 @@ uint32_t vertex_format_from_value(napi_env env, napi_value val) {
     /* packed formats */
     if (strcmp(buf, "unorm10-10-10-2") == 0) return WGPUVertexFormat_Unorm10_10_10_2;
     if (strcmp(buf, "unorm8x4-bgra") == 0)   return WGPUVertexFormat_Unorm8x4BGRA;
+    if (strcmp(buf, "snorm10-10-10-2") == 0) return WGPUVertexFormat_Snorm10_10_10_2;
     napi_throw_error(env, "DOE_ERROR", "Unsupported vertex format"); return 0;
 }
 

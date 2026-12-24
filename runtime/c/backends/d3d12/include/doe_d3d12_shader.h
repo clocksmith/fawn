@@ -22,12 +22,13 @@ typedef struct doe_dx_shader_options {
     uint32_t entry_index; /* Compiler-owned DOE_HLSL_ENTRY value, never inferred. */
 } doe_dx_shader_options;
 /* Additive compiler-owned VS interface projection. Existing options and compile
- * ABI stay unchanged. The uint32 mask selects numeric user-output locations;
- * zero is valid, reserved must be zero, and only VERTEX accepts projection.
+ * ABI stay unchanged. interstage_mask selects numeric user-output locations and
+ * snorm10_mask the input locations bound to DOE_DX_SNORM10_10_10_2; zero is valid
+ * for both, and only VERTEX accepts projection.
  * The compiler emits/documented guards and owns declaration/assignment meaning;
- * this SDK adapter only passes its named define before signature packing. */
+ * this SDK adapter only passes its named defines before signature packing. */
 typedef struct doe_dx_shader_projection {
-    uint32_t interstage_mask, reserved;
+    uint32_t interstage_mask, snorm10_mask;
 } doe_dx_shader_projection;
 /* Additive target requirements. Existing compile APIs remain SM6.0. Native16
  * requires SM6.2 and the actual DXC 16-bit-types switch; no implicit promotion. */
@@ -61,7 +62,7 @@ typedef struct doe_dx_shader_error {
 doe_dx_status doe_dx_shader_compile(const doe_dx_shader_options *options,
     doe_dx_shader **out, doe_dx_shader_error *error);
 /* Same ownership/host-state/failure contract as compile. projection is required;
- * wrong stage/reserved fields reject before DXC and leave *out unchanged. */
+ * a wrong stage rejects before DXC and leave *out unchanged. */
 doe_dx_status doe_dx_shader_compile_projected(const doe_dx_shader_options *options,
     const doe_dx_shader_projection *projection,doe_dx_shader **out,doe_dx_shader_error *error);
 /* requirements is required; projection is optional (vertex only when present).

@@ -213,9 +213,8 @@ static doe_dx_status compile_shader(const doe_dx_shader_options *options,
         !options->source_size || !identifier(options->entry, entry) ||
         std::memchr(options->source, 0, options->source_size))
         return reject(error, "invalid DXC source, module path, entry or output");
-    if ((require_projection && !projection) || (projection &&
-        (projection->reserved || options->stage!=DOE_DX_SHADER_VERTEX)))
-        return reject(error,"projection requires a vertex stage and zero reserved fields");
+    if ((require_projection && !projection) || (projection && options->stage!=DOE_DX_SHADER_VERTEX))
+        return reject(error,"projection requires a vertex stage");
     const doe_dx_shader_requirements legacy = {600, 0, {0, 0}};
     if (!requirements) requirements = &legacy;
     if ((requirements->shader_model != 501 && requirements->shader_model != 600 && requirements->shader_model != 620) ||
@@ -249,25 +248,30 @@ static doe_dx_status compile_shader(const doe_dx_shader_options *options,
     if (FAILED(result) || !state.compiler) return failed(&state, error,
         native_status(FAILED(result) ? result : E_FAIL),
         static_cast<int32_t>(FAILED(result) ? result : E_FAIL), "DxcCreateInstance(IDxcCompiler3)");
-    const wchar_t *arguments[16] = {L"-T", profile, L"-E", entry, L"-HV", L"2021",
+    const wchar_t *arguments[20] = {L"-T", profile, L"-E", entry, L"-HV", L"2021",
         DXC_ARG_ENABLE_STRICTNESS, DXC_ARG_WARNINGS_ARE_ERRORS, DXC_ARG_IEEE_STRICTNESS};
     UINT32 count = 9;
     if (requirements->flags & DOE_DX_SHADER_NATIVE16) arguments[count++]=L"-enable-16bit-types";
     /* Verified pinned DXC spelling. Appended signature elements must not move
      * the shared prefix; compute has no graphics signature policy. */
     if (options->stage!=DOE_DX_SHADER_COMPUTE) arguments[count++]=L"-pack-prefix-stable";
-    wchar_t selected[32],projected[64];
+    wchar_t selected[32],projected[2][64];
     if (projection) {
         static_assert(DOE_COMPILER_HLSL_INTERSTAGE_MASK_BITS==32u,"projection mask width matches compiler");
-        char encoded[64];
-        int length=std::snprintf(encoded,sizeof(encoded),"%s=%uu",
-            DOE_COMPILER_HLSL_INTERSTAGE_MASK_DEFINE,static_cast<unsigned>(projection->interstage_mask));
-        if (length<=0 || static_cast<size_t>(length)>=sizeof(encoded))
-            return failed(&state,error,DOE_DX_RANGE,static_cast<int32_t>(E_INVALIDARG),"DXC.projection_define");
-        for (size_t i=0;i<=static_cast<size_t>(length);++i)
-            projected[i]=static_cast<wchar_t>(static_cast<unsigned char>(encoded[i]));
-        arguments[count++]=L"-D";
-        arguments[count++]=projected;
+        const struct { const char *name; uint32_t mask; } defines[2] = {
+            {DOE_COMPILER_HLSL_INTERSTAGE_MASK_DEFINE,projection->interstage_mask},
+            {DOE_COMPILER_HLSL_SNORM10_MASK_DEFINE,projection->snorm10_mask}};
+        for (size_t define=0;define<2;++define) {
+            char encoded[64];
+            int length=std::snprintf(encoded,sizeof(encoded),"%s=%uu",
+                defines[define].name,static_cast<unsigned>(defines[define].mask));
+            if (length<=0 || static_cast<size_t>(length)>=sizeof(encoded))
+                return failed(&state,error,DOE_DX_RANGE,static_cast<int32_t>(E_INVALIDARG),"DXC.projection_define");
+            for (size_t i=0;i<=static_cast<size_t>(length);++i)
+                projected[define][i]=static_cast<wchar_t>(static_cast<unsigned char>(encoded[i]));
+            arguments[count++]=L"-D";
+            arguments[count++]=projected[define];
+        }
     }
     if (options->has_entry_index) {
         int length = std::swprintf(selected, sizeof(selected) / sizeof(*selected),

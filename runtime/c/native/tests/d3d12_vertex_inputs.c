@@ -119,7 +119,7 @@ static void record(state *s,WGPUCommandEncoder encoder,WGPUTexture image,WGPUTex
 int main(void)
 {
     state s={0}; consumer_init(&s);
-    _Static_assert(CASES==41,"complete canonical vertex format inventory");
+    _Static_assert(CASES==42,"complete canonical vertex format inventory");
     WGPUShaderModule vertices[3];
     for (size_t i=0;i<3;++i) vertices[i]=module(&s,vertex_sources[i]);
     WGPUShaderModule fragment=module(&s,fragment_source);
@@ -159,6 +159,6 @@ int main(void)
     }
     wgpuBufferUnmap(readback); wgpuBufferRelease(readback);
     consumer_finish(&s);
-    printf("PASS public direct vertex inputs: 41 formats, literal GPU fetch/default lanes versus wrong-expected controls, per-vertex/per-instance, nonzero first/ranges, holes/required empty slot, stride0, exact 86 RGBA8 frames/padding/canaries and early release %s\n",adapter_class_scope());
+    printf("PASS public direct vertex inputs: 42 formats, literal GPU fetch/default lanes versus wrong-expected controls, per-vertex/per-instance, nonzero first/ranges, holes/required empty slot, stride0, exact 88 RGBA8 frames/padding/canaries and early release %s\n",adapter_class_scope());
     return 0;
 }

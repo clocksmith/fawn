@@ -17,9 +17,9 @@ static doe_dx_render_pipeline_desc description(doe_dx_vertex_layout *layouts,doe
 }
 static void formats(doe_dx_context *context)
 {
-    /* Full enum span is additive: old 12 identities followed by 29 new formats. */
-    assert(DOE_DX_FLOAT32==0 && DOE_DX_SINT32X4==11 && DOE_DX_UNORM8X4_BGRA==40);
-    for (unsigned value=0;value<=40;++value) {
+    /* Full enum span is additive: old 12 identities followed by 30 new formats. */
+    assert(DOE_DX_FLOAT32==0 && DOE_DX_SINT32X4==11 && DOE_DX_UNORM8X4_BGRA==40 && DOE_DX_SNORM10_10_10_2==41);
+    for (unsigned value=0;value<=41;++value) {
         doe_dx_vertex_layout layout={32,DOE_DX_PER_INSTANCE};
         doe_dx_vertex_attribute attribute={0,0,8,(doe_dx_vertex_format)value};
         static const unsigned char code=1;

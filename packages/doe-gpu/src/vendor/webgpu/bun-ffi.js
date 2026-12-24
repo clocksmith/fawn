@@ -1807,6 +1807,7 @@ const VERTEX_FORMAT_MAP = {
     "sint32x4": 0x00000027,
     "unorm10-10-10-2": 0x00000028,
     "unorm8x4-bgra": 0x00000029,
+    "snorm10-10-10-2": 0x0000002A,
 };
 
 const VERTEX_STEP_MODE_MAP = {

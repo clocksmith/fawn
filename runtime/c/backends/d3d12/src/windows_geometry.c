@@ -45,6 +45,7 @@ static DXGI_FORMAT vertex_format(doe_dx_vertex_format format) {
         case DOE_DX_FLOAT16X4: return DXGI_FORMAT_R16G16B16A16_FLOAT;
         case DOE_DX_UNORM10_10_10_2: return DXGI_FORMAT_R10G10B10A2_UNORM;
         case DOE_DX_UNORM8X4_BGRA: return DXGI_FORMAT_B8G8R8A8_UNORM;
+        case DOE_DX_SNORM10_10_10_2: return DXGI_FORMAT_R10G10B10A2_UINT;
     }
     return DXGI_FORMAT_UNKNOWN;
 }

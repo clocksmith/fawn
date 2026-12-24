@@ -47,6 +47,7 @@ static bool vertex_format(WGPUVertexFormat source,doe_dx_vertex_format *out)
     case WGPUVertexFormat_Sint32x4: *out=DOE_DX_SINT32X4; return true;
     case WGPUVertexFormat_Unorm10_10_10_2: *out=DOE_DX_UNORM10_10_10_2; return true;
     case WGPUVertexFormat_Unorm8x4BGRA: *out=DOE_DX_UNORM8X4_BGRA; return true;
+    case WGPUVertexFormat_Snorm10_10_10_2: *out=DOE_DX_SNORM10_10_10_2; return true;
     default: return false;
     }
 }

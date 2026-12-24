@@ -108,14 +108,16 @@ WGPURenderPipeline native_d3d12_create_render_pipeline(native_device *device,
      * validation traverses it; constructor scratch survives native PSO creation. */
     if (!native_d3d12_graphics_vertices(&source->vertex,device,&desc,&resource,vertices,attributes) ||
         !descriptor(device,source,stages,count,&desc,&resource)) return NULL;
-    uint32_t interstage_mask=0;
-    if (count==2 && !native_d3d12_interstage_mask(&stages[1],&interstage_mask)) {
+    doe_dx_shader_projection projection={0};
+    if (count==2 && !native_d3d12_interstage_mask(&stages[1],&projection.interstage_mask)) {
         *error=(native_pipeline_error){WGPUErrorType_Validation,"D3D12 fragment input projection unsupported"};
         return NULL;
     }
+    for (size_t i=0;i<desc.attribute_count;++i)
+        if (attributes[i].format==DOE_DX_SNORM10_10_10_2) projection.snorm10_mask|=UINT32_C(1)<<attributes[i].shader_location;
     doe_dx_shader *compiled[2]={0};
     native_failure failure=native_failure_status(NATIVE_OK);
-    failure=native_d3d12_compile_vertex(&device->backend,&stages[0],interstage_mask,&compiled[0]);
+    failure=native_d3d12_compile_vertex(&device->backend,&stages[0],&projection,&compiled[0]);
     if (failure.status==NATIVE_OK && count==2) failure=native_d3d12_compile_stage(&device->backend,&stages[1],&compiled[1]);
     native_d3d12_kernel_code *guards[2]={0};
     if (failure.status==NATIVE_OK) failure=native_d3d12_draw_compile(device,false,&guards[0]);

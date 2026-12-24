@@ -39,6 +39,7 @@ static const doe_dx_vertex_format expected[]={
     DOE_DX_SINT32X4,
     DOE_DX_UNORM10_10_10_2,
     DOE_DX_UNORM8X4_BGRA,
+    DOE_DX_SNORM10_10_10_2,
     DOE_DX_FLOAT32X2,
     DOE_DX_FLOAT32X4,
     DOE_DX_UINT32,

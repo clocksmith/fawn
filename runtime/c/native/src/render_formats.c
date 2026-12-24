@@ -52,7 +52,8 @@ bool native_vertex_format(WGPUVertexFormat format, doe_vk_vertex_format *native,
         {WGPUVertexFormat_Uint32x4,DOE_VK_VERTEX_UINT32X4,DOE_COMPILER_LEAF_U32,16},
         {WGPUVertexFormat_Sint32x4,DOE_VK_VERTEX_SINT32X4,DOE_COMPILER_LEAF_I32,16},
         {WGPUVertexFormat_Unorm10_10_10_2,DOE_VK_VERTEX_UNORM10_10_10_2,DOE_COMPILER_LEAF_F32,4},
-        {WGPUVertexFormat_Unorm8x4BGRA,DOE_VK_VERTEX_UNORM8X4_BGRA,DOE_COMPILER_LEAF_F32,4}
+        {WGPUVertexFormat_Unorm8x4BGRA,DOE_VK_VERTEX_UNORM8X4_BGRA,DOE_COMPILER_LEAF_F32,4},
+        {WGPUVertexFormat_Snorm10_10_10_2,DOE_VK_VERTEX_SNORM10_10_10_2,DOE_COMPILER_LEAF_F32,4}
     };
     for (size_t i = 0; i < sizeof(formats)/sizeof(formats[0]); ++i) if (formats[i].public_format == format) {
         *native = formats[i].native_format;

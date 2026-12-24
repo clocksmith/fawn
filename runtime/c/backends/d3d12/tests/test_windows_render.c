@@ -329,6 +329,7 @@ static void vertex_formats(cpu_device *device,doe_dx_native_context *context,doe
         {DOE_DX_FLOAT16X4,DXGI_FORMAT_R16G16B16A16_FLOAT},
         {DOE_DX_UNORM10_10_10_2,DXGI_FORMAT_R10G10B10A2_UNORM},
         {DOE_DX_UNORM8X4_BGRA,DXGI_FORMAT_B8G8R8A8_UNORM},
+        {DOE_DX_SNORM10_10_10_2,DXGI_FORMAT_R10G10B10A2_UINT},
     };
     UINT before=device->format_queries;
     const doe_dx_vertex_layout layouts[2]={{0,DOE_DX_PER_VERTEX},{0,DOE_DX_PER_INSTANCE}};
@@ -429,6 +430,6 @@ int main(void)
     assert(doe_dx_native_render_create(&context,&desc,&pipeline,NULL)==DOE_DX_OK);
     assert(pipeline->render->resource_table[1]==UINT32_MAX && pipeline->render->sampler_table[1]==UINT32_MAX);
     doe_dx_native_pipeline_destroy(pipeline);
-    puts("PASS SDK CPU render: 41 queried vertex formats and negative IA support,  disjoint stage register visibility,128/32 packed descriptors,4tables/2heaps, OOM before recording, clear/discard/native draws and cleanup; no device/GPU");
+    puts("PASS SDK CPU render: 42 queried vertex formats and negative IA support,  disjoint stage register visibility,128/32 packed descriptors,4tables/2heaps, OOM before recording, clear/discard/native draws and cleanup; no device/GPU");
     return 0;
 }

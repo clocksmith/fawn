@@ -55,6 +55,8 @@ static const vertex_case cases[] = {
     {WGPUVertexFormat_Unorm10_10_10_2, FLOAT_KIND, {0xFF, 0x03, 0xF0, 0xFF}, F(1, 0, 1, 1)},
     /* Memory order B,G,R,A; the shader receives r,g,b,a. */
     {WGPUVertexFormat_Unorm8x4BGRA, FLOAT_KIND, {255, 0, 0, 255}, F(0, 0, 1, 1)},
+    /* r=511 g=0 b=-511 a=1 as signed bits. */
+    {WGPUVertexFormat_Snorm10_10_10_2, FLOAT_KIND, {0xFF, 0x01, 0x10, 0x60}, F(1, 0, -1, 1)},
 };
 
 static const char *const shaders[3] = {
@@ -166,7 +168,7 @@ int main(void)
     expect_rejected(&s, modules[FLOAT_KIND], FLOAT_KIND, WGPUVertexFormat_Float16x4, 2);
     expect_rejected(&s, modules[FLOAT_KIND], FLOAT_KIND, WGPUVertexFormat_Uint8x4, 0);
     expect_rejected(&s, modules[UINT_KIND], UINT_KIND, WGPUVertexFormat_Unorm16x2, 0);
-    expect_rejected(&s, modules[FLOAT_KIND], FLOAT_KIND, (WGPUVertexFormat)0x2A, 0);
+    expect_rejected(&s, modules[FLOAT_KIND], FLOAT_KIND, (WGPUVertexFormat)0x2B, 0);
     for (int kind = 0; kind < 3; ++kind) wgpuShaderModuleRelease(modules[kind]);
     consumer_finish(&s);
     printf("PASS public vertex formats: %zu formats incl. every 8/16-bit, float16, 10-10-10-2 and BGRA fetched exactly at a nonzero offset with default component fill; min(4,size) offset alignment and WGSL scalar-kind controls %s\n",

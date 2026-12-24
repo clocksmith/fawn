@@ -98,11 +98,11 @@ static native_failure compile_model(native_backend *backend,doe_dx_shader_option
 #endif
 
 static native_failure compile_stage(native_backend *backend,const native_stage *stage,
-    const uint32_t *interstage_mask,doe_dx_shader **out)
+    const doe_dx_shader_projection *projection,doe_dx_shader **out)
 {
     if (!backend) return native_failure_status(NATIVE_INVALID_ARGUMENT);
     if (!stage || !stage->entry || !out) return native_failure_status(NATIVE_INVALID_ARGUMENT);
-    if (interstage_mask && stage->entry->stage!=DOE_COMPILER_STAGE_VERTEX)
+    if (projection && stage->entry->stage!=DOE_COMPILER_STAGE_VERTEX)
         return native_failure_status(NATIVE_INVALID_ARGUMENT);
 #if defined(_WIN32)
     const doe_shader_view *view = &stage->view;
@@ -138,10 +138,11 @@ static native_failure compile_stage(native_backend *backend,const native_stage *
     const doe_dx_shader_options options = {
         .source = view->text, .source_size = view->text_size, .entry = stage->imported ? stage->name : entry->name,
         .stage = target, .has_entry_index = !stage->imported, .entry_index = entry ? entry->entry_index : 0};
-    const doe_dx_shader_projection projection={.interstage_mask=interstage_mask ? *interstage_mask : 0};
     const doe_dx_shader_requirements requirements = {.shader_model = model,
         .flags = native16 ? DOE_DX_SHADER_NATIVE16 : 0u};
-    const doe_dx_shader_projection *selected_projection = interstage_mask && !stage->imported ? &projection : NULL;
+    /* An imported shader has no branch that decodes the bits of a snorm10-10-10-2 input. */
+    if (stage->imported && projection && projection->snorm10_mask) return native_failure_status(NATIVE_UNSUPPORTED);
+    const doe_dx_shader_projection *selected_projection = stage->imported ? NULL : projection;
     doe_dx_status status = DOE_DX_OK;
     native_failure failure = compile_model(backend,options,selected_projection,requirements,&status,out);
     /* The profile cannot foresee every FXC warning, and FXC's warnings are errors
@@ -156,7 +157,7 @@ static native_failure compile_stage(native_backend *backend,const native_stage *
     return failure;
 #else
     (void)stage;
-    (void)interstage_mask;
+    (void)projection;
     (void)out;
     return native_failure_status(NATIVE_UNAVAILABLE);
 #endif
@@ -182,11 +183,11 @@ native_failure native_d3d12_compile_stage(native_backend *backend,const native_s
 }
 
 native_failure native_d3d12_compile_vertex(native_backend *backend,const native_stage *stage,
-    uint32_t interstage_mask,doe_dx_shader **out)
+    const doe_dx_shader_projection *projection,doe_dx_shader **out)
 {
-    if (!stage || !stage->entry || stage->entry->stage!=DOE_COMPILER_STAGE_VERTEX)
+    if (!projection || !stage || !stage->entry || stage->entry->stage!=DOE_COMPILER_STAGE_VERTEX)
         return native_failure_status(NATIVE_INVALID_ARGUMENT);
-    return compile_stage(backend,stage,&interstage_mask,out);
+    return compile_stage(backend,stage,projection,out);
 }
 
 native_failure native_d3d12_compile_compute(native_backend *backend,const native_stage *stage,doe_dx_shader **out)

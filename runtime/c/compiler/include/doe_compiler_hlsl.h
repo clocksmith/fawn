@@ -42,6 +42,11 @@ extern "C" {
  * retains position with no user outputs. It is not a WGSL semantic option. */
 #define DOE_COMPILER_HLSL_INTERSTAGE_MASK_DEFINE "DOE_HLSL_INTERSTAGE_MASK"
 #define DOE_COMPILER_HLSL_INTERSTAGE_MASK_BITS 32u
+/* Optional companion for vertex compilation: a uint32 decimal mask of the input
+ * locations bound to snorm10-10-10-2, which DXGI lacks. Such an input arrives as
+ * the uint4 of an R10G10B10A2_UINT and the entry decodes it. Only floating-point
+ * inputs below location 32 look at it; absence means that no input does. */
+#define DOE_COMPILER_HLSL_SNORM10_MASK_DEFINE "DOE_HLSL_SNORM10_MASK"
 
 /* Sparse, source-resource ordered union of emitted entries. register_kind is a
  * separate namespace, not a resource-kind enum. Structured buffers require

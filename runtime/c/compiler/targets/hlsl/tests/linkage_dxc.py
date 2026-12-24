@@ -62,7 +62,7 @@ def main() -> int:
         return completed.stdout.decode("utf-8", errors="strict")
 
     def compile_entry(name: str, entry: str, profile: str, mask: int | None = None,
-                      actual_entry: str | None = None) -> str:
+                      actual_entry: str | None = None, snorm10: int | None = None) -> str:
         code = artifacts / f"{entry}.hlsl"
         inputs[str(code)] = digest(code)
         output = artifacts / f"{name}.dxil"
@@ -70,6 +70,8 @@ def main() -> int:
                 "-pack-prefix-stable", "-D", "DOE_HLSL_ENTRY=0"]
         if mask is not None:
             args += ["-D", f"DOE_HLSL_INTERSTAGE_MASK={mask}"]
+        if snorm10 is not None:
+            args += ["-D", f"DOE_HLSL_SNORM10_MASK={snorm10}"]
         args += [str(code), "-Fo", str(output)]
         run(name, args)
         return run(f"{name}-dump", [str(tool), "-dumpbin", str(output)])
@@ -107,9 +109,14 @@ def main() -> int:
             str(artifacts / "high.hlsl"), "-Fo", str(artifacts / "high-projected.dxil")], True)
         assert "projection location exceeds the 32-bit profile" in rejected
         for source_name, target_name in (("macro_mask", "doe_hlsl_projected_entry"),
-                                         ("macro_entry", "doe_hlsl_bundle_entry")):
+                                         ("macro_entry", "doe_hlsl_bundle_entry"),
+                                         ("macro_snorm10", "doe_hlsl_snorm10_entry")):
             mapped = compile_entry(source_name, source_name, "vs_6_0", 0, target_name)
             assert signature(mapped, "Output") == {}
+        for mask, bits in ((None, set()), (0, set()), (1 << 3, {3}), (1 << 3 | 1 << 4, {3, 4})):
+            rows = signature(compile_entry(f"packed-{mask}", "packed", "vs_6_0", snorm10=mask), "Input")
+            assert rows.keys() == {1, 3, 4}
+            assert {location for location in (3, 4) if rows[location][2] == "uint"} == bits, rows
         result["checks"] = checks
         has_completed = True
     finally:

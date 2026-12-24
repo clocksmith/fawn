@@ -98,15 +98,28 @@ void test_linkage(const char *directory) {
     save(directory, "high", text);
     free(text);
     release(fixture);
+    fixture = prepare_graphics("struct In{@location(1) id:u32,@location(3) @interpolate(perspective) p:vec3f}"
+        "@vertex fn packed(in:In,@location(4) w:f32)->@builtin(position) vec4f{return vec4f(in.p,w+f32(in.id));}");
+    text = emit(fixture, 0u);
+    has(text, "DOE_HLSL_SNORM10_MASK & 8u");
+    has(text, "DOE_HLSL_SNORM10_MASK & 16u");
+    has(text, "    uint4 field1 : TEXCOORD3;\n#else\n");
+    has(text, "-1.0f).xyz);\n#else\n");
+    has(text, "-1.0f).x);\n#else\n");
+    assert(strstr(text, "DOE_HLSL_SNORM10_MASK & 2u") == NULL); /* An integer never comes from this format. */
+    save(directory, "packed", text);
+    free(text);
+    release(fixture);
     fixture = prepare_graphics("@vertex fn DOE_HLSL_INTERSTAGE_MASK()->@builtin(position) vec4f{return vec4f(0,0,0,1);}"
-        "@vertex fn DOE_HLSL_ENTRY()->@builtin(position) vec4f{return vec4f(0,0,0,1);}");
-    DoeCompilerHlslEntryV11 mapped[2] = {{0}};
+        "@vertex fn DOE_HLSL_ENTRY()->@builtin(position) vec4f{return vec4f(0,0,0,1);}"
+        "@vertex fn DOE_HLSL_SNORM10_MASK()->@builtin(position) vec4f{return vec4f(0,0,0,1);}");
+    DoeCompilerHlslEntryV11 mapped[3] = {{0}};
     DoeHlslResult measured;
     assert(doe_hlsl_emit_metadata(&fixture->source, fixture->module, NO_ID, fixture->scratch,
         (DoeHlslMetadata){.entries = mapped}, &measured) == DOE_COMPILER_OK);
-    static const char *const actual[] = {"doe_hlsl_projected_entry", "doe_hlsl_bundle_entry"};
-    static const char *const files[] = {"macro_mask", "macro_entry"};
-    for (uint32_t i = 0u; i < 2u; ++i) {
+    static const char *const actual[] = {"doe_hlsl_projected_entry", "doe_hlsl_bundle_entry", "doe_hlsl_snorm10_entry"};
+    static const char *const files[] = {"macro_mask", "macro_entry", "macro_snorm10"};
+    for (uint32_t i = 0u; i < 3u; ++i) {
         assert(mapped[i].entry_index == i && strcmp(mapped[i].name, actual[i]) == 0);
         text = emit(fixture, i);
         has(text, actual[i]);

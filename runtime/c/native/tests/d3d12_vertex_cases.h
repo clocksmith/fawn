@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
  * Independent literal source bytes and expected fetched lanes. Retained full
- * vertex_formats.c remains unchanged; this RGBA8 control covers all 41 formats. */
+ * vertex_formats.c remains unchanged; this RGBA8 control covers all 42 formats. */
 #ifndef DOE_NATIVE_D3D12_VERTEX_CASES_H
 #define DOE_NATIVE_D3D12_VERTEX_CASES_H
 enum { FLOAT_KIND, UINT_KIND, SINT_KIND };
@@ -51,6 +51,8 @@ static const vertex_case cases[] = {
     {WGPUVertexFormat_Unorm10_10_10_2, FLOAT_KIND, {0xFF, 0x03, 0xF0, 0xFF}, F(1, 0, 1, 1)},
     /* Memory order B,G,R,A; the shader receives r,g,b,a. */
     {WGPUVertexFormat_Unorm8x4BGRA, FLOAT_KIND, {255, 0, 0, 255}, F(0, 0, 1, 1)},
+    /* r=511 g=0 b=-511 a=1 as signed bits. */
+    {WGPUVertexFormat_Snorm10_10_10_2, FLOAT_KIND, {0xFF, 0x01, 0x10, 0x60}, F(1, 0, -1, 1)},
     {WGPUVertexFormat_Float32x2, FLOAT_KIND, {0,0,0,0xC0,0,0,0xC0,0x3F}, F(-2,1.5f,0,1)},
     {WGPUVertexFormat_Float32x4, FLOAT_KIND, {0,0,0x80,0x3E,0,0,0x80,0x3F,0,0,0,0xC0,0,0,0xC0,0x3F}, F(0.25f,1,-2,1.5f)},
     {WGPUVertexFormat_Uint32, UINT_KIND, {0xFF,0xFF,0xFF,0xFF}, U(UINT32_MAX,0,0,1)},

@@ -60,6 +60,7 @@ static bool vertex_format(WGPUVertexFormat format, uint32_t *out)
     case WGPUVertexFormat_Uint32x4: *out = DOE_MTL_VERTEX_UINT4; return true;
     case WGPUVertexFormat_Unorm10_10_10_2: *out = DOE_MTL_VERTEX_UINT1010102_NORMALIZED; return true;
     case WGPUVertexFormat_Unorm8x4BGRA: *out = DOE_MTL_VERTEX_UCHAR4_NORMALIZED_BGRA; return true;
+    case WGPUVertexFormat_Snorm10_10_10_2: *out = DOE_MTL_VERTEX_INT1010102_NORMALIZED; return true;
     default: return false;
     }
 }

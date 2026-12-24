@@ -10,7 +10,7 @@ uint32_t doe_dx_vertex_format_size(doe_dx_vertex_format format) {
     if (format >= DOE_DX_UINT16 && format <= DOE_DX_FLOAT16) return 2;
     if (format >= DOE_DX_UINT16X2 && format <= DOE_DX_FLOAT16X2) return 4;
     if (format >= DOE_DX_UINT16X4 && format <= DOE_DX_FLOAT16X4) return 8;
-    if (format == DOE_DX_UNORM10_10_10_2 || format == DOE_DX_UNORM8X4_BGRA) return 4;
+    if (format >= DOE_DX_UNORM10_10_10_2 && format <= DOE_DX_SNORM10_10_10_2) return 4;
     return 0;
 }
 

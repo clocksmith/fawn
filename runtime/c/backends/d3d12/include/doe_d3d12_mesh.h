@@ -18,7 +18,9 @@ typedef enum doe_dx_vertex_format {
     DOE_DX_UINT16, DOE_DX_SINT16, DOE_DX_UNORM16, DOE_DX_SNORM16, DOE_DX_FLOAT16,
     DOE_DX_UINT16X2, DOE_DX_SINT16X2, DOE_DX_UNORM16X2, DOE_DX_SNORM16X2, DOE_DX_FLOAT16X2,
     DOE_DX_UINT16X4, DOE_DX_SINT16X4, DOE_DX_UNORM16X4, DOE_DX_SNORM16X4, DOE_DX_FLOAT16X4,
-    DOE_DX_UNORM10_10_10_2, DOE_DX_UNORM8X4_BGRA
+    DOE_DX_UNORM10_10_10_2, DOE_DX_UNORM8X4_BGRA,
+    /* DXGI has no such format: bound as uint4 bits, which the vertex shader decodes. */
+    DOE_DX_SNORM10_10_10_2
 } doe_dx_vertex_format;
 typedef enum doe_dx_vertex_step { DOE_DX_PER_VERTEX, DOE_DX_PER_INSTANCE } doe_dx_vertex_step;
 typedef struct doe_dx_vertex_layout {

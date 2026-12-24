@@ -157,6 +157,7 @@ const VERTEX_FORMATS = Object.freeze({
   sint32x4: 'sint32x4',
   'unorm10-10-10-2': 'unorm10-10-10-2',
   'unorm8x4-bgra': 'unorm8x4-bgra',
+  'snorm10-10-10-2': 'snorm10-10-10-2',
 });
 
 const TEXTURE_SAMPLE_TYPES = Object.freeze({

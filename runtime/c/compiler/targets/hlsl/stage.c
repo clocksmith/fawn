@@ -185,6 +185,8 @@ void hlsl_entry_name(HlslEmitter *e, uint32_t function) {
     static const struct { const char *source, *target; size_t length; } controls[] = {
         {DOE_COMPILER_HLSL_INTERSTAGE_MASK_DEFINE, "doe_hlsl_projected_entry",
             sizeof(DOE_COMPILER_HLSL_INTERSTAGE_MASK_DEFINE) - 1u},
+        {DOE_COMPILER_HLSL_SNORM10_MASK_DEFINE, "doe_hlsl_snorm10_entry",
+            sizeof(DOE_COMPILER_HLSL_SNORM10_MASK_DEFINE) - 1u},
         {"DOE_HLSL_ENTRY", "doe_hlsl_bundle_entry", sizeof("DOE_HLSL_ENTRY") - 1u}
     };
     for (size_t i = 0u; i < sizeof(controls) / sizeof(*controls); ++i) {

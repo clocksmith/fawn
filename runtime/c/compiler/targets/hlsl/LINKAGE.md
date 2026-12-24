@@ -23,9 +23,16 @@ limits before deriving the mask. Zero is the valid position-only projection.
 The optional definition is a target compilation parameter, not a WGSL semantic
 flag, new reflection layout, source rewrite or shader identity substitution.
 
-WGSL entries whose identifiers equal either generated compilation control
-(`DOE_HLSL_ENTRY` or `DOE_HLSL_INTERSTAGE_MASK`) receive distinct private target
-names. The same entry-name owner writes their actual DXC entry metadata. Source
+DXGI has no `snorm10-10-10-2`. A pipeline that binds such an attribute gives the
+input layout the same 32 bits as `R10G10B10A2_UINT` and compiles the vertex
+artifact with `DOE_HLSL_SNORM10_MASK` set to the uint32 mask of those input
+locations. Each floating-point input below location 32 then takes a `uint4` and
+decodes it before the entry function runs. Without the definition, inputs keep
+their WGSL types.
+
+WGSL entries whose identifiers equal a generated compilation control
+(`DOE_HLSL_ENTRY`, `DOE_HLSL_INTERSTAGE_MASK` or `DOE_HLSL_SNORM10_MASK`) receive
+distinct private target names. The same entry-name owner writes their actual DXC entry metadata. Source
 selection and logical reflection keep the original WGSL names; existing private
 prefix admission prevents another user entry from aliasing a mapped target name.
 

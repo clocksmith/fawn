@@ -106,6 +106,17 @@ static bool projected_output(HlslEmitter *e, const StageInterface *leaf, bool de
         DOE_COMPILER_HLSL_INTERSTAGE_MASK_DEFINE " & %uu) != 0\n", UINT32_C(1) << leaf->location);
     return true;
 }
+/* Whether a pipeline may bind this leaf to snorm10-10-10-2. Opens the branch that takes its bits. */
+static bool snorm10_input(HlslEmitter *e, const StageInterface *leaf) {
+    const FunctionRecord *function = &e->module->functions[e->module->entries[e->entry].function];
+    if ((function->flags & FUNCTION_VERTEX) == 0u || leaf->direction != DOE_COMPILER_INTERFACE_INPUT ||
+        leaf->location >= DOE_COMPILER_HLSL_INTERSTAGE_MASK_BITS) return false;
+    const TypeId scalar = type_leaf(e->module, leaf->type);
+    if (scalar != IR_F32 && scalar != IR_F16) return false;
+    hlsl_format(e, "#if defined(" DOE_COMPILER_HLSL_SNORM10_MASK_DEFINE ") && ("
+        DOE_COMPILER_HLSL_SNORM10_MASK_DEFINE " & %uu) != 0\n", UINT32_C(1) << leaf->location);
+    return true;
+}
 static uint32_t interface_type(HlslEmitter *e, const StageEntry *entry, uint32_t direction) {
     const StageInterface *leaves = e->source->stages->interfaces + entry->interface_first;
     uint32_t count = 0u;
@@ -142,19 +153,30 @@ static uint32_t interface_type(HlslEmitter *e, const StageEntry *entry, uint32_t
             continue;
         }
         const bool projected = projected_output(e, leaf, true);
+        const bool snorm10 = snorm10_input(e, leaf);
+        if (snorm10) {
+            hlsl_format(e, "    uint4 field%u : ", next);
+            semantic(e, leaf);
+            hlsl_text(e, ";\n#else\n");
+        }
         hlsl_text(e, "    ");
         interpolation(e, leaf);
         hlsl_type(e, type_leaf(e->module,leaf->type) == IR_F16 ? leaf->target_type : leaf->type);
         hlsl_format(e, " field%u : ", next);
         semantic(e, leaf);
         hlsl_text(e, ";\n");
-        if (projected) hlsl_text(e, "#endif\n");
+        if (projected || snorm10) hlsl_text(e, "#endif\n");
         previous = next;
     }
     hlsl_text(e, "};\n");
     return count;
 }
+static void stage_slot(HlslEmitter *e, const StageInterface *leaf) {
+    hlsl_format(e, "    ctx.stage%u", leaf->formal);
+    if (leaf->member != NO_ID) hlsl_format(e, ".m%u", leaf->member);
+}
 void hlsl_graphics_wrapper(HlslEmitter *e) {
+    static const char *const lanes[] = {".x", ".xy", ".xyz", ""};
     const StageEntry *entry = stage_entry(e);
     if (entry == NULL) return;
     const FunctionRecord *function = &e->module->functions[e->module->entries[e->entry].function];
@@ -182,8 +204,18 @@ void hlsl_graphics_wrapper(HlslEmitter *e) {
     for (uint32_t i = 0u; i < entry->interface_count; ++i) {
         const StageInterface *leaf = &e->source->stages->interfaces[entry->interface_first + i];
         if (leaf->direction != DOE_COMPILER_INTERFACE_INPUT) continue;
-        hlsl_format(e, "    ctx.stage%u", leaf->formal);
-        if (leaf->member != NO_ID) hlsl_format(e, ".m%u", leaf->member);
+        const bool snorm10 = snorm10_input(e, leaf);
+        if (snorm10) {
+            /* Sign-extend each lane, then divide. The most negative value means -1 as well. */
+            stage_slot(e, leaf);
+            hlsl_text(e, " = ");
+            hlsl_type(e, leaf->type);
+            hlsl_format(e, "(max(float4(int4(input.field%u << uint4(22u, 22u, 22u, 30u)) >> uint4(22u, 22u, 22u, 30u)) / "
+                "float4(511.0f, 511.0f, 511.0f, 1.0f), -1.0f)", i);
+            hlsl_text(e, lanes[type_vector_width(e->module, leaf->type) - 1u]);
+            hlsl_text(e, ");\n#else\n");
+        }
+        stage_slot(e, leaf);
         if (leaf->builtin == DOE_COMPILER_BUILTIN_SUBGROUP_SIZE || leaf->builtin == DOE_COMPILER_BUILTIN_SUBGROUP_INVOCATION_ID) {
             e->uses_subgroups = true;
             hlsl_format(e, " = %s();\n", leaf->builtin == DOE_COMPILER_BUILTIN_SUBGROUP_SIZE ? "WaveGetLaneCount" : "WaveGetLaneIndex");
@@ -196,6 +228,7 @@ void hlsl_graphics_wrapper(HlslEmitter *e) {
             else if (leaf->builtin == DOE_COMPILER_BUILTIN_INSTANCE_INDEX) hlsl_text(e, " + doe_draw_offsets.y");
             hlsl_text(e,half ? ");\n" : ";\n");
         }
+        if (snorm10) hlsl_text(e, "#endif\n");
     }
     hlsl_text(e, "    ");
     if (function->result_type != IR_VOID) {

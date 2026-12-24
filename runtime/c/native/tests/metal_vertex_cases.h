@@ -93,7 +93,8 @@ static void metal_vertex_formats(state *s, mock_native *mock)
         {WGPUVertexFormat_Sint32x3, DOE_MTL_VERTEX_INT3, 12, 2},
         {WGPUVertexFormat_Sint32x4, DOE_MTL_VERTEX_INT4, 16, 2},
         {WGPUVertexFormat_Unorm10_10_10_2, DOE_MTL_VERTEX_UINT1010102_NORMALIZED, 4, 0},
-        {WGPUVertexFormat_Unorm8x4BGRA, DOE_MTL_VERTEX_UCHAR4_NORMALIZED_BGRA, 4, 0}
+        {WGPUVertexFormat_Unorm8x4BGRA, DOE_MTL_VERTEX_UCHAR4_NORMALIZED_BGRA, 4, 0},
+        {WGPUVertexFormat_Snorm10_10_10_2, DOE_MTL_VERTEX_INT1010102_NORMALIZED, 4, 0}
     };
     WGPUShaderModule modules[3] = {metal_vertex_module(s, 0), metal_vertex_module(s, 1), metal_vertex_module(s, 2)};
     unsigned baseline = mock->live;
@@ -124,7 +125,7 @@ static void metal_vertex_formats(state *s, mock_native *mock)
     metal_vertex_rejected(s, mock, modules[0], WGPUVertexFormat_Float16x4, 2);
     metal_vertex_rejected(s, mock, modules[0], WGPUVertexFormat_Uint8x4, 0);
     metal_vertex_rejected(s, mock, modules[1], WGPUVertexFormat_Unorm16x2, 0);
-    metal_vertex_rejected(s, mock, modules[0], (WGPUVertexFormat)0x2a, 0);
+    metal_vertex_rejected(s, mock, modules[0], (WGPUVertexFormat)0x2b, 0);
     mock->fail = MOCK_RENDER_PIPELINE;
     wgpuDevicePushErrorScope(s->device, WGPUErrorFilter_Internal);
     assert(!metal_vertex_pipeline(s, modules[0], WGPUVertexFormat_Unorm8x4BGRA, 8));
@@ -132,6 +133,6 @@ static void metal_vertex_formats(state *s, mock_native *mock)
     mock->fail = MOCK_NONE;
     assert(mock->live == baseline);
     for (size_t i = 0; i < 3; ++i) wgpuShaderModuleRelease(modules[i]);
-    puts("PASS public Metal vertex formats: 41 SDK identities, owned descriptor snapshots, scalar/offset rejection and native failure rollback; host call ledger only");
+    puts("PASS public Metal vertex formats: 42 SDK identities, owned descriptor snapshots, scalar/offset rejection and native failure rollback; host call ledger only");
 }
 #endif

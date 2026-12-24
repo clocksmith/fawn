@@ -54,6 +54,7 @@ int main(int argc,char **argv)
     _Static_assert(DOE_COMPILER_HLSL_INTERSTAGE_MASK_BITS==32u,"compiler mask width");
     static const char legacy[]=
         "#ifdef " DOE_COMPILER_HLSL_INTERSTAGE_MASK_DEFINE "\n#error legacy API supplied a projection\n#endif\n"
+        "#ifdef " DOE_COMPILER_HLSL_SNORM10_MASK_DEFINE "\n#error legacy API supplied input formats\n#endif\n"
         "float4 selected(uint id:SV_VertexID):SV_Position{return float4(float(id),0,0,1);}\n";
     doe_dx_shader_options options={.compiler_module_path=argv[1],.source=legacy,.source_size=sizeof(legacy)-1,
         .entry="selected",.stage=DOE_DX_SHADER_VERTEX,.has_entry_index=true,.entry_index=7};
@@ -66,12 +67,14 @@ int main(int argc,char **argv)
         int size=snprintf(source,sizeof(source),
             "#if !defined(%s)\n#error missing compiler-owned mask\n#endif\n"
             "#if %s != %uu\n#error wrong compiler-owned mask\n#endif\n"
+            "#if %s != %uu\n#error wrong input format mask\n#endif\n"
             "#if DOE_HLSL_ENTRY != 7\n#error wrong compiler-owned entry\n#endif\n"
             "float4 selected(uint id:SV_VertexID):SV_Position{return float4(float(id),0,0,1);}\n",
-            DOE_COMPILER_HLSL_INTERSTAGE_MASK_DEFINE,DOE_COMPILER_HLSL_INTERSTAGE_MASK_DEFINE,(unsigned)masks[i]);
+            DOE_COMPILER_HLSL_INTERSTAGE_MASK_DEFINE,DOE_COMPILER_HLSL_INTERSTAGE_MASK_DEFINE,(unsigned)masks[i],
+            DOE_COMPILER_HLSL_SNORM10_MASK_DEFINE,(unsigned)~masks[i]);
         assert(size>0 && (size_t)size<sizeof(source));
         options.source=source; options.source_size=(size_t)size;
-        doe_dx_shader_projection projection={.interstage_mask=masks[i]};
+        doe_dx_shader_projection projection={.interstage_mask=masks[i],.snorm10_mask=~masks[i]};
         shader=NULL;
         doe_dx_shader_error error={0};
         assert(compile(&options,&projection,true,&shader,&error)==DOE_DX_OK && shader && !error.message_size);
@@ -79,9 +82,6 @@ int main(int argc,char **argv)
         const uint8_t *code=doe_dx_shader_bytes(shader,&bytes);
         assert(code && bytes>32 && !memcmp(code,"DXBC",4));
         doe_dx_shader_release(shader);
-        projection.reserved=1;
-        rejected(&options,&projection,"DXC.options");
-        projection.reserved=0;
         options.stage=DOE_DX_SHADER_FRAGMENT;
         rejected(&options,&projection,"DXC.options");
         options.stage=DOE_DX_SHADER_COMPUTE;
@@ -92,6 +92,6 @@ int main(int argc,char **argv)
         rejected(&options,&projection,"DXC.compile");
         options.entry_index=7;
     }
-    puts("PASS official DXC CPU: additive VS projection zero/full/sparse masks plus exact entry, legacy absence, wrong-stage/reserved/null rejection, untouched outputs, retained bytecode/module and FP/errno/LastError preservation; no device/GPU");
+    puts("PASS official DXC CPU: additive VS projection zero/full/sparse masks plus exact entry, legacy absence, wrong-stage/null rejection, untouched outputs, retained bytecode/module and FP/errno/LastError preservation; no device/GPU");
     return 0;
 }
