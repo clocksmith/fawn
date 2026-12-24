@@ -7,8 +7,9 @@ import { WordStream } from './native-stream.js';
 class FakeQueue extends NativeQueue {
   constructor() {
     const host = { polls: 0, armed: [], done: () => 0, wake: null };
-    const native = { queue: () => 1, on_wake: (wake) => { host.wake = wake; }, completed: () => { host.polls++; return host.done(); },
-      failed: () => 0, hold() {}, arm: (serial) => { host.armed.push(serial); return 0; }, release() {}, error: () => '' };
+    const native = { queue: () => 1, on_wake: (wake) => { host.wake = wake; }, failed: () => 0, hold() {}, release() {}, error: () => '',
+      arm: (serial) => { host.armed.push(serial); return 0; }, close: () => { host.done = () => { throw new TypeError('the transport is closed'); }; },
+      completed: () => { host.polls++; return host.done(); } };
     super(native, 1, new WordStream(), { name: 'Fake', onLost() {} });
     this.host = host;
   }
@@ -43,4 +44,12 @@ test('an ordinary wait sleeps at once', async () => {
   host.done = () => 1;
   host.wake();
   await wait;
+});
+
+test('a signal that arrives after close() is ignored', async () => {
+  const queue = new FakeQueue(), { host } = queue, wait = queue.wait(queue.record());
+  host.done = () => 1; // the signal is on its way, but close() sees the end of the work first
+  await Promise.all([queue.close(), wait]);
+  assert.throws(() => queue.native.completed(), /transport is closed/);
+  host.wake();
 });
