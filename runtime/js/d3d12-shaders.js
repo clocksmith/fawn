@@ -1,8 +1,8 @@
 // Shader code and the native signatures that go with it. All are kept, because pipelines often share them.
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
+import { ShaderCache } from './native-shader-cache.js';
 import { generateHLSL } from './wgsl.js';
 
-const SHADER_CACHE_LIMIT = 128;
 // Generated code may put a comparison in two pairs of parentheses, which is a warning and so an error here.
 const OPTIONS = Object.freeze(['-HV', '2021', '-Ges', '-WX', '-Wno-parentheses-equality', '-Gis', '-O3']);
 // The generator declares a hidden constant only when the shader reads it.
@@ -18,7 +18,7 @@ class D3D12Shaders {
   constructor(native, device) {
     this.native = native;
     this.device = device;
-    this.code = new Map(); // by profile and HLSL
+    this.code = new ShaderCache(native); // by profile and HLSL
     this.roots = new Map(); // by the words that describe them
     this.commands = new Map();
   }
@@ -42,13 +42,7 @@ class D3D12Shaders {
       ...(needs16BitTypes ? ['-enable-16bit-types'] : []), ...(profile.startsWith('cs') ? [] : ['-pack-prefix-stable'])]);
     const handle = this.native.compile(text, text.length, options, options.length);
     if (!handle) throw this.failure();
-    if (this.code.size >= SHADER_CACHE_LIMIT) { // pipelines hold no reference to their code
-      const [oldest, code] = this.code.entries().next().value;
-      this.code.delete(oldest);
-      this.native.release(code);
-    }
-    this.code.set(key, handle);
-    return handle;
+    return this.code.add(key, handle);
   }
 
   failure() { return new DriverError(DRIVER_ERROR.INTERNAL, this.native.error()); }

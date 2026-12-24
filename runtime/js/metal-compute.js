@@ -4,17 +4,17 @@ import { STAGE } from './metal-bindings.js';
 import { OP, OPEN_WORDS } from './metal-stream.js';
 import { DEPTH_RANGE_SLOT, StageTables } from './metal-tables.js';
 import { BoundState } from './native-bound-state.js';
+import { ShaderCache } from './native-shader-cache.js';
 import { generateMSL } from './wgsl.js';
 
-const FUNCTION_CACHE_LIMIT = 128;
 const encoder = new TextEncoder();
 
-/** Compiled shader functions by their Metal source. Metal keeps what a pipeline needs, so eviction is safe. */
+/** Compiled shader functions by their Metal source. */
 class MetalFunctions {
   constructor(native, device) {
     this.native = native;
     this.device = device;
-    this.cache = new Map();
+    this.cache = new ShaderCache(native);
   }
 
   /** `sampleMask` is only for a fragment stage of a pipeline with a partial mask. */
@@ -37,13 +37,7 @@ class MetalFunctions {
     const handle = native.function(library, name, name.length);
     native.release(library);
     if (!handle) throw new DriverError(DRIVER_ERROR.INTERNAL, native.error());
-    if (this.cache.size >= FUNCTION_CACHE_LIMIT) {
-      const [oldest, function_] = this.cache.entries().next().value;
-      this.cache.delete(oldest);
-      native.release(function_);
-    }
-    this.cache.set(msl, handle);
-    return handle;
+    return this.cache.add(msl, handle);
   }
 }
 
