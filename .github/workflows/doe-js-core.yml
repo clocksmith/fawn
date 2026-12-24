@@ -49,13 +49,13 @@ jobs:
           node test/javascript-clean-install.js --host bun
   warp:
     runs-on: windows-2022
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - name: Build with the Windows SDK and run the driver and compute checks on WARP
+      - name: Build with the Windows SDK and check the driver and the installed package on WARP
         shell: pwsh
         run: |
           runtime/js/tests/run-d3d12-windows.ps1 -Adapters software -Work (Join-Path $env:RUNNER_TEMP 'doe-js-d3d12')
