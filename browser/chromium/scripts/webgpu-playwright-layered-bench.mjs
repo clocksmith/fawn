@@ -1684,6 +1684,7 @@ async function runScenario(
         browserRuntime ? browserRuntime.createCanvasContext(canvas) : canvas.getContext("webgpu");
 
       let ownedDevice = null;
+      let firstUncapturedError = null;
       let firstCompletionFailure = null;
       let completionWaitPending = false;
       async function initDevice() {
@@ -1702,8 +1703,12 @@ async function runScenario(
         reportScenarioStage("adapter_request_completed");
         const deviceStart = nowMs();
         reportScenarioStage("device_request_started");
-        const device = await adapter.requestDevice();
+        // Some scenarios bind 256 MiB, which is above the default limit.
+        const { maxBufferSize, maxStorageBufferBindingSize } = adapter.limits;
+        const device = await adapter.requestDevice({ requiredLimits: { maxBufferSize, maxStorageBufferBindingSize } });
         ownedDevice = device;
+        // A validation error does not throw. Without this a scenario passes although a call failed.
+        device.addEventListener("uncapturederror", (event) => { firstUncapturedError ??= String(event.error?.message ?? event.error); });
         const deviceEnd = nowMs();
         reportScenarioStage("device_request_completed");
         return {
@@ -3287,6 +3292,12 @@ async function runScenario(
         }
         if (firstCompletionFailure !== null) throw new Error(firstCompletionFailure);
         result.gpuCompletion = "completed";
+        await new Promise((resolve) => setTimeout(resolve, 0)); // error events follow the queue
+        if (firstUncapturedError !== null) {
+          result.status = "fail";
+          result.statusCode = "uncaptured_gpu_error";
+          result.error = [result.error, firstUncapturedError].filter(Boolean).join(" | ");
+        }
       } catch (error) {
         result.gpuCompletion = "unknown";
         result.status = "fail";

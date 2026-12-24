@@ -24,12 +24,10 @@ void metal_subgroup(MetalEmitter *e, const IrInstruction *ir, NumericBuiltinKind
         return;
     }
     if (kind == BUILTIN_SUBGROUP_BALLOT) {
-        /* Apple SIMD groups have at most 64 lanes; preserve both mask words. */
-        metal_text(e,"uint4(uint(simd_ballot(");
+        /* The vote's only way out is this conversion, to 64 bits: Apple SIMD groups have at most 64 lanes. */
+        metal_text(e,"uint4(as_type<uint2>(simd_vote::vote_t(simd_ballot(");
         metal_value(e,ir->operands.scalar.left);
-        metal_text(e,").get_mask()), uint(simd_ballot(");
-        metal_value(e,ir->operands.scalar.left);
-        metal_text(e,").get_mask() >> 32ul), 0u, 0u)");
+        metal_text(e,"))), 0u, 0u)");
         return;
     }
     const NumericBuiltin *builtin = builtin_kind(kind);

@@ -223,6 +223,7 @@ Required stable status codes:
    - `browser_launch_failed`
    - `mode_setup_failed`
    - `scenario_runtime_error`
+   - `uncaptured_gpu_error`
 
 ## Claim Semantics
 

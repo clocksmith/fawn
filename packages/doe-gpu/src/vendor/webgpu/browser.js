@@ -165,6 +165,10 @@ function create_browser_backend({ native_gpu, canvasBackend, commandRecording })
       return new classes.DoeGPUAdapter(native_adapter, gpu._instance);
     },
 
+    wgslLanguageFeatures() {
+      return native_gpu?.wgslLanguageFeatures ?? new Set();
+    },
+
     adapterDestroy(native) {
       native.destroy?.();
     },

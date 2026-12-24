@@ -162,12 +162,13 @@ Apple's `-fpreserve-invariance` requirement (MSL4.1 section1.6.4); an attribute 
 would be ignored. Graphics pipeline/device/layout qualification remains separate.
 
 The private emitter now requires `DoeTargetScratch`, sized by
-`doe_target_scratch_bytes(module, &bytes)`. The caller owns that exclusive byte
+`doe_target_scratch_bytes(module, true, &bytes)`. The caller owns that exclusive byte
 span, disjoint from inputs/results/output, and may reuse it after any return
 without resetting. One byte per function holds the selected completed closure;
-one per type (including seven primitives) prevents repeated aggregate subtrees.
-No allocation, fixed function-count cap, IR mutation or larger work budget was
-introduced. Each selected entry closure visits each reachable function once;
+one per type (including seven primitives) marks which helpers a type needs, in
+one pass over the instructions; one bit per function and resource says which
+textures and samplers a function passes on. No allocation, fixed function-count
+cap, IR mutation or larger work budget was introduced. Each selected entry closure visits each reachable function once;
 MSL's all-entry mode resolves the union once. Shared call DAGs are not unrolled.
 
 ## Matrices and continuing discard

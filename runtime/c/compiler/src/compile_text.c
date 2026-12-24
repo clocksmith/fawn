@@ -30,10 +30,12 @@ static bool append(size_t *cursor, size_t count, size_t width, size_t alignment,
 }
 static bool text_layout(uint32_t target, const DoeCompilerTextCapacities *caps, CompilerLimits *limits, TextLayout *layout, bool dense_metal) {
     if (caps == NULL || !stage_layout(&caps->stages, limits, &layout->stage_base, &layout->total)) return false;
-    const uint64_t closure = (uint64_t)limits->tokens / 6u + limits->types + IR_PRIMITIVE_COUNT;
+    const bool hlsl = target == DOE_COMPILER_TARGET_HLSL;
+    const uint64_t functions = limits->tokens / 6u; /* As in doe_target_scratch_bytes. */
+    const uint64_t closure = functions + limits->types + IR_PRIMITIVE_COUNT +
+        (hlsl ? 0u : functions * doe_target_handle_stride(limits->resources));
     if (closure > SIZE_MAX) return false;
     layout->closure_bytes = (size_t)closure;
-    const bool hlsl = target == DOE_COMPILER_TARGET_HLSL;
     const size_t binding_size = dense_metal ? sizeof(DoeCompilerMetalBindingV12) : hlsl ? sizeof(DoeCompilerHlslBindingV11) : sizeof(DoeCompilerTextBindingV10);
     const size_t entry_size = dense_metal ? sizeof(DoeCompilerMetalEntryV12) : hlsl ? sizeof(DoeCompilerHlslEntryV11) : sizeof(DoeCompilerTextEntryV10);
     const size_t binding_alignment = dense_metal ? _Alignof(DoeCompilerMetalBindingV12) : hlsl ? _Alignof(DoeCompilerHlslBindingV11) : _Alignof(DoeCompilerTextBindingV10);

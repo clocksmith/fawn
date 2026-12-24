@@ -123,7 +123,7 @@ static DoeCompilerStatus emit(Source *source, const CompilerWorkspace *module,
         return DOE_COMPILER_INPUT_ERROR;
     }
     TargetClosure closure;
-    if (!target_closure_bind(module, scratch, &closure)) {
+    if (!target_closure_bind(module, scratch, true, &closure)) {
         (void)source_error(source, DOE_COMPILER_INPUT_ERROR, 0u, "invalid target closure scratch span");
         errno = saved_errno;
         return DOE_COMPILER_INPUT_ERROR;

@@ -1,4 +1,4 @@
-import { libraryFlavor } from '../platform-package.js';
+import { libraryFlavor } from '../library-flavor.js';
 
 const isReplaceable = (owner, name) => {
   const property = Object.getOwnPropertyDescriptor(owner, name);

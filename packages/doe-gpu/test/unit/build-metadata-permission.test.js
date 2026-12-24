@@ -14,6 +14,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const packageRoot = resolve(here, '../..');
 const modulePath = resolve(packageRoot, 'src/vendor/webgpu/build-metadata.js');
 const platformModulePath = resolve(packageRoot, 'src/vendor/webgpu/platform-package.js');
+const flavorModulePath = resolve(packageRoot, 'src/vendor/webgpu/library-flavor.js');
 const fixtureRoot = resolve(here, '../fixtures/build-metadata-permission');
 const sidecarPath = resolve(fixtureRoot, 'share/doe-build-metadata.json');
 const libraryPath = resolve(fixtureRoot, 'lib', libraryBasenamesForPlatform()[0]);
@@ -28,6 +29,7 @@ const child = spawnSync(process.execPath, [
   '--permission',
   `--allow-fs-read=${modulePath}`,
   `--allow-fs-read=${platformModulePath}`,
+  `--allow-fs-read=${flavorModulePath}`,
   `--allow-fs-read=${packageJsonPath}`,
   `--allow-fs-read=${sidecarPath}`,
   '--input-type=module',

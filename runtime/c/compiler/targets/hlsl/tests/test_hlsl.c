@@ -50,7 +50,7 @@ static Fixture *prepare_mode(const char *text, bool graphics) {
     }
     if (!okay) fprintf(stderr, "source failed at %zu: %s\n%s\n", f->diagnostic.offset, f->diagnostic.message, text);
     assert(okay);
-    assert(doe_target_scratch_bytes(f->module, &f->scratch.capacity));
+    assert(doe_target_scratch_bytes(f->module, false, &f->scratch.capacity));
     f->scratch.data = malloc(f->scratch.capacity);
     assert(f->scratch.data != NULL);
     return f;
