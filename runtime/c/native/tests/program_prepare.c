@@ -5,6 +5,7 @@
 #include "../src/internal.h"
 #include "../../backends/vulkan/src/internal.h"
 #include "consumer.h"
+#include "lost_device.h"
 #include "doe_native_programs.h"
 #include <errno.h>
 #include <time.h>
@@ -272,6 +273,7 @@ static void bookkeeping_failure(state *s, unsigned allocation)
     WGPUPopErrorScopeCallbackInfo popped = {.mode=WGPUCallbackMode_AllowSpontaneous,
         .callback=failed_preparation,.userdata1=&expected};
     assert(wgpuDevicePopErrorScope(s->device, popped).id && expected.count == 1 && !s->errors);
+    expect_lost_and_go_on(s->device);
     for (size_t i = 0; i < 2; ++i) {
         wgpuDevicePushErrorScope(s->device, WGPUErrorFilter_Validation);
         wgpuQueueSubmit(s->queue, 1, &commands[i]);
@@ -309,6 +311,7 @@ static void release_in_bookkeeping_error(WGPUDevice const *device, WGPUErrorType
         wgpuDevicePushErrorScope(s->device, WGPUErrorFilter_Validation);
         assert(!doeNativeComputeProgramPrepareHostReplay(s->queue, release->commands[i]));
         expect_validation(s);
+        if (!i) expect_lost_and_go_on(s->device); /* The loss follows the first error that ends. */
         wgpuCommandBufferRelease(release->commands[i]);
         release->commands[i] = NULL;
     }

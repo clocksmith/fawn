@@ -9,18 +9,20 @@ static void report_error(native_device *device, WGPUErrorType type, WGPUStringVi
     if (!device) return;
     native_device_retain(device);
     native_lock(device);
-    const bool destroyed = device->destroyed;
+    const bool silent = device->destroyed || native_device_lost(device);
     native_unlock(device);
-    const bool lost = native_loss_report(device);
     /* WebGPU generates no errors once a device is lost or destroyed: its loss
      * callback is the one report, and later operations fail silently. */
-    if (lost || destroyed) {
+    if (silent) {
+        (void)native_loss_report(device);
         native_device_release(device);
         return;
     }
     doe_error_scope_result result = doe_error_scope_deliver(device->errors,
         (uint32_t)type, (const unsigned char *)message.data, message.length);
     if (result.status != DOE_ERROR_SCOPE_OK) abort();
+    /* A refused submission reports its own error first, then loses the device. */
+    (void)native_loss_report(device);
     native_device_release(device);
 }
 

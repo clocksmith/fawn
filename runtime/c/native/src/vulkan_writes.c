@@ -47,7 +47,7 @@ void native_vulkan_writes_submitted(native_device *device, const native_pending 
 native_failure native_flush_vulkan_writes(native_device *device)
 {
     if (!doe_vk_writes_count(device->vulkan_writes)) return native_failure_status(NATIVE_OK);
-    if (!doe_vk_context_alive(device->backend.value.vulkan.context)) {
+    if (native_device_lost(device)) {
         doe_vk_writes_clear(device->vulkan_writes); /* Lost with the device. */
         return native_failure_status(NATIVE_OK);
     }

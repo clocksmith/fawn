@@ -67,7 +67,9 @@ typedef struct native_device {
     WGPUUncapturedErrorCallbackInfo uncaptured;
     DoeLegacyUncapturedErrorCallback legacy_uncaptured;
     bool destroyed;
+    bool lost; /* By a submission that could not run; a loss that the backend reports is its own state. */
     bool queue_failed;
+    native_failure refusal; /* Why a submission could not run: nothing is submitted after it. */
     uint32_t features; /* Enabled core bits plus feature-owner private-name slots. */
     doe_vk_timestamp_normalizer *timestamp_normalizer;
     doe_mtl_pipeline *metal_timestamp_pipeline;
@@ -326,6 +328,12 @@ native_failure native_buffer_create(native_buffer *buffer, uint64_t size, WGPUBu
     native_buffer_memory_intent intent, bool host_mapped);
 void native_buffer_close(native_buffer *buffer);
 native_result native_device_result(native_device *device);
+bool native_device_lost(const native_device *device);
+/* A submission could not run, for no fault of the application: its commands
+ * are gone, so later results would be wrong and the device is lost. The loss
+ * is reported with the next native_error or native_loss_report. Caller holds
+ * the device mutex. */
+void native_device_refused(native_device *device, native_failure failure);
 void native_pipeline_release(void *userdata, void *handle);
 native_failure native_metal_pipeline_create(native_pipeline *pipeline, const native_stage *stage);
 native_failure native_metal_dispatch(doe_mtl_commands *commands, const doe_resource_command *record);

@@ -6,6 +6,7 @@
 #include "../../backends/metal/tests/mock_native.h"
 #include "../../backends/metal/src/internal.h"
 #include "consumer.h"
+#include "lost_device.h"
 #include "metal_graphics_cases.h"
 #include "metal_copy_cases.h"
 #include "metal_view_cases.h"
@@ -490,6 +491,7 @@ static void queue_upload_admission(state *s)
     overwrite_stack();
     wgpuInstanceProcessEvents(s->instance);
     assert(expected.calls == 1 && mocks[2].live == live);
+    expect_lost_and_go_on(s->device);
     wgpuQueueWriteTexture(s->queue, &destination, data, sizeof(data), &layout, &extent);
     assert(mocks[2].uploads == uploads + 2 && mocks[2].live == live && !s->errors);
     native_lock(device);
@@ -652,6 +654,7 @@ static void graphics_ledger(state *s)
     overwrite_stack();
     wgpuInstanceProcessEvents(s->instance);
     assert(expected.calls == 1 && mocks[2].live == baseline);
+    expect_lost_and_go_on(s->device);
     /* Construction is lazy; a first read records its missing clear in the same
      * accepted command. Unknown completion retains both early-dropped handles. */
     deferred=metal_image(s); assert(deferred && mocks[2].renders==creation_renders);

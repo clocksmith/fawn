@@ -435,6 +435,11 @@ native_pending *native_surface_retirement_take(native_device *device, native_pen
 static native_failure submit_pending(native_device *device, native_pending *pending, bool wait, bool access_waits,
     bool *d3d12_submitted)
 {
+    if (device->refusal.status != NATIVE_OK) {
+        if (native_command_release(&pending->native) != NATIVE_OK) abort();
+        settle_resources(pending, false);
+        return native_failure_status(NATIVE_DEVICE_LOST);
+    }
     /* Other native submissions may already be encoded, but their commit must
      * follow every admitted producer dependency. Main batches replay waits at
      * their beginning; their original recording stays owned until acceptance. */
@@ -476,6 +481,7 @@ static native_failure submit_pending(native_device *device, native_pending *pend
             native_failure_status(native_from_metal(accepted));
         if (failure.status == NATIVE_OK) failure = native_metal_access_batch_accepted(device);
     }
+    if (failure.status != NATIVE_OK) native_device_refused(device, failure);
     if (failure.status == NATIVE_OK && wait) {
         if (pending->native.kind == WGPUBackendType_D3D12 && native_command_in_flight(&pending->native)) {
             struct timespec now, deadline;
@@ -643,7 +649,7 @@ native_presentation native_submit_present(native_device *device, doe_vk_commands
         doe_vk_status status = doe_vk_surface_present(surface, commands, &suboptimal, &detail);
         result.presentation = native_failure_vulkan(status, &detail);
         failure = native_command_wait(&pending->native);
-    }
+    } else native_device_refused(device, failure);
     if (failure.status != NATIVE_OK) device->queue_failed = true;
     /* The presentation fence (or maintenance1 discard when present was never
      * enqueued) retires the frame; command completion never does. Settlement
@@ -669,6 +675,11 @@ static void invalidate_batch(native_device *device, size_t count, const WGPUComm
             doe_resource_commands_invalidate((doe_resource_commands *)handles[i]);
 }
 
+static WGPUErrorType submission_error(doe_resource_status resources, native_failure failure)
+{
+    return resources != DOE_RESOURCE_OK ? native_resource_error(resources) : native_result_error(failure.status);
+}
+
 void wgpuQueueSubmit(WGPUQueue handle, size_t count, const WGPUCommandBuffer *handles)
 {
     native_device *device = (native_device *)handle;
@@ -686,6 +697,7 @@ void wgpuQueueSubmit(WGPUQueue handle, size_t count, const WGPUCommandBuffer *ha
         free(pending);
         native_lock(device);
         invalidate_batch(device, count, handles);
+        native_device_refused(device, native_failure_status(NATIVE_OUT_OF_MEMORY));
         native_unlock(device);
         native_error(device, WGPUErrorType_OutOfMemory, "submission ownership allocation failed");
         native_device_release(device);
@@ -766,13 +778,14 @@ void wgpuQueueSubmit(WGPUQueue handle, size_t count, const WGPUCommandBuffer *ha
          * backend OOM/internal failure) consumes every command buffer it names
          * on this device, so a resubmission is a validation error. */
         invalidate_batch(device, count, handles);
+        /* The application's own mistake is only an error. */
+        if (submission_error(resource_status, failure) != WGPUErrorType_Validation) native_device_refused(device, failure);
     }
     native_unlock(device);
     if (failure.status != NATIVE_OK) {
         char message[NATIVE_FAILURE_MESSAGE_CAPACITY];
         native_failure_format(&failure, "queue submission failed; unresolved work stays retained", message);
-        native_error(device, resource_status != DOE_RESOURCE_OK ?
-            native_resource_error(resource_status) : native_result_error(failure.status), message);
+        native_error(device, submission_error(resource_status, failure), message);
     }
     native_device_release(device);
 }

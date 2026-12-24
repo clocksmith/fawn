@@ -3,6 +3,7 @@
  * Uses the accepted callback owner; this file never owns a future queue. */
 #include "internal.h"
 #include <limits.h>
+#include <stdio.h>
 #include <stdlib.h>
 
 struct native_loss {
@@ -13,7 +14,7 @@ struct native_loss {
     WGPUDeviceLostCallbackInfo callback;
     native_device *device; /* Weak, cleared before last external reference drops. */
     WGPUDeviceLostReason reason;
-    const char *message;
+    char message[NATIVE_FAILURE_MESSAGE_CAPACITY];
 };
 typedef struct loss_delivery { native_loss *loss; } loss_delivery;
 
@@ -43,11 +44,11 @@ static void deliver_loss(void *context)
     native_device *device = loss->device;
     native_device_retain(device);
     WGPUDeviceLostReason reason = loss->reason;
-    const char *message = loss->message;
     unlock_loss(loss);
     if (callback.callback) {
         WGPUDevice handle = (WGPUDevice)device;
-        callback.callback(&handle, reason, native_string(message), callback.userdata1, callback.userdata2);
+        /* Written once, before this delivery was made ready. */
+        callback.callback(&handle, reason, native_string(loss->message), callback.userdata1, callback.userdata2);
     }
     native_device_release(device);
     native_loss_release(loss);
@@ -97,19 +98,38 @@ void native_loss_complete(native_loss *loss, WGPUDeviceLostReason reason, const 
     lock_loss(loss);
     if (loss->reason) { unlock_loss(loss); return; }
     loss->reason = reason;
-    loss->message = message;
+    (void)snprintf(loss->message, sizeof(loss->message), "%s", message);
     doe_callback_event *event = loss->event;
     loss->event = NULL;
     unlock_loss(loss);
     doe_callback_mark_ready(event);
 }
 
+void native_device_refused(native_device *device, native_failure failure)
+{
+    /* Work with an unknown result may have run, so it was not refused; and a
+     * backend that lost the device says so itself. */
+    if (failure.status != NATIVE_UNKNOWN && device->refusal.status == NATIVE_OK && !native_device_lost(device)) device->refusal = failure;
+}
+
 bool native_loss_report(native_device *device)
 {
+    char message[NATIVE_FAILURE_MESSAGE_CAPACITY] = "native device lost";
     native_lock(device);
-    const bool lost = native_backend_status(&device->backend) == NATIVE_DEVICE_LOST;
+    if (device->refusal.status != NATIVE_OK) {
+        char detail[NATIVE_FAILURE_MESSAGE_CAPACITY];
+        native_failure_format(&device->refusal, device->refusal.status == NATIVE_OUT_OF_MEMORY ?
+            "out of memory while recording it" : "recording it failed", detail);
+        (void)snprintf(message, sizeof(message), "a submission could not run: %.*s",
+            (int)(sizeof(message) - sizeof("a submission could not run: ")), detail);
+        /* Its accepted work still runs and keeps its leases until it has
+         * finished. The worker ends the maps and waits that are open. */
+        if (!device->lost) native_pending_progress_wake(device);
+        device->lost = true;
+    }
+    const bool lost = native_device_lost(device);
     native_unlock(device);
-    if (lost) native_loss_complete(device->loss, WGPUDeviceLostReason_Unknown, "native device lost");
+    if (lost) native_loss_complete(device->loss, WGPUDeviceLostReason_Unknown, message);
     return lost;
 }
 

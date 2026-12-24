@@ -6,6 +6,7 @@
 #include "../../backends/metal/tests/mock_native.h"
 #include "../../backends/metal/src/query_internal.h"
 #include "consumer.h"
+#include "lost_device.h"
 
 typedef struct fixture {
     mock_native mock;
@@ -343,6 +344,7 @@ static void allocation_and_unknown(state *s, fixture *f, WGPUComputePipeline pip
         allocation_failure = 0;
         assert(s->errors == errors + 1 && s->last_error == WGPUErrorType_OutOfMemory);
         assert(!f->trace_count && !payload->metal_timestamps->owner);
+        expect_lost_and_go_on(s->device);
         wgpuCommandBufferRelease(commands);
     }
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);

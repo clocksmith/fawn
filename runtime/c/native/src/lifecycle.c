@@ -302,7 +302,12 @@ bool native_device_alive(void *identity)
 native_result native_device_result(native_device *device)
 {
     if (!device || device->destroyed) return NATIVE_INVALID_STATE;
-    return native_backend_status(&device->backend);
+    return device->lost ? NATIVE_DEVICE_LOST : native_backend_status(&device->backend);
+}
+
+bool native_device_lost(const native_device *device)
+{
+    return device->lost || native_backend_status(&device->backend) == NATIVE_DEVICE_LOST;
 }
 
 doe_vk_status native_device_status(native_device *device)

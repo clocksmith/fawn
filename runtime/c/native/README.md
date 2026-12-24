@@ -192,6 +192,12 @@ and exact exports; absent platform loaders remain explicitly unavailable.
   compilation info reports no messages. Once a device is lost or destroyed,
   `native_error` reports nothing, because WebGPU generates no errors after loss
   and the loss callback is the one report. `tests/lost_objects.c` covers objects created before and after destroy().
+- A submission that cannot run loses the device, whether its recording failed or
+  the queue refused it: the application's commands are gone, so later results
+  would be wrong. It reports its own error first, then the loss gives the cause.
+  Accepted work keeps its leases until it has finished. A validation error, and
+  work that ran and failed, only report their error (`tests/device_refusal.c`,
+  `tests/async_submit.c`).
 - Adapters/devices have their sole native references here. Queue handles retain
   their device. Public buffers, shaders, layouts, groups, pipelines, encoders,
   passes and command buffers alias their typed C resource owners, not wrappers

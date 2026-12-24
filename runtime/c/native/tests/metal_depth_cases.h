@@ -166,6 +166,7 @@ static void metal_depth_admission(state *s, mock_native *mock)
     overwrite_stack();
     wgpuInstanceProcessEvents(s->instance);
     assert(expected.calls == 1);
+    expect_lost_and_go_on(s->device);
     for (size_t i = 0; i < 5; ++i) {
         encoder = wgpuDeviceCreateCommandEncoder(s->device,NULL);
         dispatch(encoder,pipelines[i],groups[i]);

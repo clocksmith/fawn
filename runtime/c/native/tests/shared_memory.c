@@ -7,6 +7,7 @@
 #include "../../backends/metal/src/internal.h"
 #include "doe_metal_shared.h"
 #include "consumer.h"
+#include "lost_device.h"
 #include <stdatomic.h>
 
 typedef struct shared_event { unsigned references; uint64_t value; } shared_event;
@@ -348,6 +349,7 @@ static void access_batch_contract(state *s, fixture *f,
         fail_allocation = 0;
         assert(s->errors == ++errors && s->last_error == WGPUErrorType_OutOfMemory);
         assert(device->access_batch.value.metal == source && f->mock.commits == commits);
+        expect_lost_and_go_on(s->device);
         assert(events[0]->references == 2 && events[1]->references == 2);
         wgpuCommandBufferRelease(commands);
     }

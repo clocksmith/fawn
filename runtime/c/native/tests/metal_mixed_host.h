@@ -44,7 +44,8 @@ static void mixed_resource_ledger(state *s)
     assert(mocks[2].resources.samplers[slots[2]] == sampler_identity);
     assert(mocks[2].groups.x == 4 && mocks[2].groups.y == 1 && mocks[2].groups.z == 1);
     /* A native failure after all five typed resources were leased retains its
-     * exact detail through deferred public scope delivery, then permits reuse. */
+     * exact detail through deferred public scope delivery, loses the device and
+     * leaves no lease behind. */
     encoder = mixed_resources_record(s, &resources, false);
     mocks[2].fail = MOCK_DISPATCH;
     exact_message expected = {"Metal: injected native failure (native=-71): owned fault boundary", 0};
@@ -57,6 +58,7 @@ static void mixed_resource_ledger(state *s)
     overwrite_stack();
     wgpuInstanceProcessEvents(s->instance);
     assert(expected.calls == 1);
+    expect_lost_and_go_on(s->device);
     encoder = mixed_resources_record(s, &resources, false);
     submit(s, encoder);
     mixed_resources_release_inputs(&resources);

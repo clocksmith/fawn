@@ -2,6 +2,7 @@
  * GPU-produced arguments pass through the actual public indirect entrypoint. */
 #include "../src/internal.h"
 #include "consumer.h"
+#include "lost_device.h"
 
 static doe_vk_status injected;
 doe_vk_status __real_doe_vk_dispatch_validator_create(doe_vk_context *,
@@ -118,8 +119,8 @@ int main(void)
     const recording r = {producer,counter,inspect,producer_group,counter_group,inspect_group,arguments,result,
         readback,indirect};
     /* A command buffer is single-use whatever happens to its submission: after
-     * each injected backend failure (typed OOM/internal at that submit), its
-     * resubmission is one validation error and a freshly encoded buffer proves
+     * each injected backend failure (typed OOM/internal at that submit, which
+     * loses the device), its resubmission is one validation error and a freshly encoded buffer proves
      * recovery of the guard. */
     const struct { doe_vk_status injected; WGPUErrorFilter filter; WGPUErrorType type; } failures[2] = {
         {DOE_VK_OUT_OF_MEMORY,WGPUErrorFilter_OutOfMemory,WGPUErrorType_OutOfMemory},
@@ -132,6 +133,7 @@ int main(void)
         pop_error(&s,failures[i].type);
         assert(!((native_device *)s.device)->dispatch_validator);
         injected = DOE_VK_OK;
+        expect_lost_and_go_on(s.device);
         const unsigned before = s.errors; /* uncaptured: counts every error */
         wgpuQueueSubmit(s.queue,1,&failed);
         assert(s.errors == before + 1 && s.last_error == WGPUErrorType_Validation);
