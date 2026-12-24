@@ -133,6 +133,7 @@ PFN_doeNativeDeviceCreateBufferBindGroupFlat4 pfn_doeNativeDeviceCreateBufferBin
 PFN_doeNativeDeviceCreatePipelineLayoutOne pfn_doeNativeDeviceCreatePipelineLayoutOne = NULL;
 PFN_doeNativePipelineAdoptAutoBindGroupLayout pfn_doeNativePipelineAdoptAutoBindGroupLayout = NULL;
 PFN_doeNativePackagePipelineCacheFlush pfn_doeNativePackagePipelineCacheFlush = NULL;
+PFN_doeNativeWaitSubmittedWork pfn_doeNativeWaitSubmittedWork = NULL;
 PFN_doeNativeQueueFlush pfn_doeNativeQueueFlush = NULL;
 PFN_doeNativeQueueFlushBreakdown pfn_doeNativeQueueFlushBreakdown = NULL;
 PFN_doeNativeQueueSyncInfo pfn_doeNativeQueueSyncInfo = NULL;
@@ -375,6 +376,7 @@ static void reset_loaded_symbols(void) {
     pfn_doeNativeDeviceCreatePipelineLayoutOne = NULL;
     pfn_doeNativePipelineAdoptAutoBindGroupLayout = NULL;
     pfn_doeNativePackagePipelineCacheFlush = NULL;
+    pfn_doeNativeWaitSubmittedWork = NULL;
     pfn_doeNativeQueueFlush = NULL;
     pfn_doeNativeQueueFlushBreakdown = NULL;
     pfn_doeNativeQueueSyncInfo = NULL;
@@ -651,6 +653,7 @@ napi_value doe_load_library(napi_env env, napi_callback_info info) {
     pfn_doeNativeDeviceCreatePipelineLayoutOne = (PFN_doeNativeDeviceCreatePipelineLayoutOne)LIB_SYM(g_lib, "doeNativeDeviceCreatePipelineLayoutOne");
     pfn_doeNativePipelineAdoptAutoBindGroupLayout = (PFN_doeNativePipelineAdoptAutoBindGroupLayout)LIB_SYM(g_lib, "doeNativePipelineAdoptAutoBindGroupLayout");
     pfn_doeNativePackagePipelineCacheFlush = (PFN_doeNativePackagePipelineCacheFlush)LIB_SYM(g_lib, "doeNativePackagePipelineCacheFlush");
+    pfn_doeNativeWaitSubmittedWork = (PFN_doeNativeWaitSubmittedWork)LIB_SYM(g_lib, "doeNativeWaitSubmittedWork");
     pfn_doeNativeQueueFlush = (PFN_doeNativeQueueFlush)LIB_SYM(g_lib, "doeNativeQueueFlush");
     pfn_doeNativeQueueFlushBreakdown = (PFN_doeNativeQueueFlushBreakdown)LIB_SYM(g_lib, "doeNativeQueueFlushBreakdown");
     pfn_doeNativeQueueSyncInfo = (PFN_doeNativeQueueSyncInfo)LIB_SYM(g_lib, "doeNativeQueueSyncInfo");

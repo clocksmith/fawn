@@ -532,6 +532,7 @@ DECL_PFN(WGPUBindGroup, doeNativeDeviceCreateBufferBindGroupFlat4, (WGPUDevice, 
 DECL_PFN(WGPUPipelineLayout, doeNativeDeviceCreatePipelineLayoutOne, (WGPUDevice, WGPUBindGroupLayout, uint32_t));
 DECL_PFN(uint32_t, doeNativePipelineAdoptAutoBindGroupLayout, (void*, uint32_t, uint32_t, WGPUBindGroupLayout));
 DECL_PFN(void, doeNativePackagePipelineCacheFlush, (void));
+DECL_PFN(bool, doeNativeWaitSubmittedWork, (uint64_t timeout_ns));
 DECL_PFN(void, doeNativeQueueFlush, (void*));
 DECL_PFN(void, doeNativeQueueFlushBreakdown, (void*, uint64_t*, uint64_t*, uint64_t*));
 DECL_PFN(uint32_t, doeNativeQueueSyncInfo, (void*));

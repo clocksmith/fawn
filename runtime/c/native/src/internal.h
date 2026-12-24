@@ -107,6 +107,7 @@ typedef struct native_device {
     bool write_marks;
     doe_resource_buffer *mark_sink;
     struct native_snapshot *snapshot;
+    struct native_device *next_open, *previous_open; /* Guarded by exit_wait.c. */
 } native_device;
 
 /* Native payloads have no independent reference count. Their resource owner

@@ -846,6 +846,17 @@ napi_value doe_set_timeout_ms(napi_env env, napi_callback_info info) {
     return NULL;
 }
 
+/* waitSubmittedWork(milliseconds): for the process 'exit' event, where nothing can be awaited. */
+napi_value doe_wait_submitted_work(napi_env env, napi_callback_info info) {
+    NAPI_ASSERT_ARGC(env, info, 1);
+    uint32_t milliseconds = 0;
+    if (napi_get_value_uint32(env, _args[0], &milliseconds) != napi_ok) NAPI_THROW(env, "waitSubmittedWork requires milliseconds");
+    napi_value result;
+    bool idle = !g_lib || !pfn_doeNativeWaitSubmittedWork || pfn_doeNativeWaitSubmittedWork((uint64_t)milliseconds * 1000000ULL);
+    napi_get_boolean(env, idle, &result);
+    return result;
+}
+
 napi_value doe_package_pipeline_cache_flush(napi_env env, napi_callback_info info) {
     size_t argc = 1;
     napi_value args[1];

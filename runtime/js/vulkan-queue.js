@@ -15,6 +15,15 @@ const COMPACT_AFTER = 1024;
 // Most readbacks finish within this time, and handing the wait to the other thread costs about as much.
 const SHORT_WAIT_NS = 50_000;
 const FINISH_LIMIT_NS = 10e9;
+const EXIT_WAIT_MS = 2000;
+
+// The process takes the driver's threads and libraries down when it ends, also under work that still runs.
+// Nothing can be awaited by then, and process.exit() runs no addon cleanup.
+const openQueues = new Set();
+function waitForOpenQueues() {
+  const deadline = performance.now() + EXIT_WAIT_MS;
+  for (const queue of openQueues) queue.finish(Math.max(0, deadline - performance.now()) * 1e6);
+}
 
 class VulkanQueue {
   constructor(native, adapter, onLost) {
@@ -37,6 +46,8 @@ class VulkanQueue {
     this.isClosed = false;
     // A completion signal can still be in the event loop when the transport closes.
     native.on_wake(() => { if (!this.isClosed) this.settle(); });
+    if (!openQueues.size) process.on('exit', waitForOpenQueues);
+    openQueues.add(this);
   }
 
   /** The number of the work being recorded now. */
@@ -175,8 +186,8 @@ class VulkanQueue {
   }
 
   /** Block until the submitted work has completed. Only a workaround may need this. */
-  finish() {
-    if (!this.isIdle(this.submitted) && !this.lost) this.native.wait(this.submitted, FINISH_LIMIT_NS);
+  finish(limitNs = FINISH_LIMIT_NS) {
+    if (!this.lost && !this.isIdle(this.submitted) && !this.lost) this.native.wait(this.submitted, limitNs);
   }
 
   /** Take in what the GPU has finished: waiting promises and retired objects. */
@@ -218,6 +229,8 @@ class VulkanQueue {
       failure ??= error;
     } finally {
       this.isClosed = true;
+      openQueues.delete(this);
+      if (!openQueues.size) process.off('exit', waitForOpenQueues);
       this.native.close();
     }
     if (failure !== null && !this.lost) throw failure;

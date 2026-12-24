@@ -234,6 +234,7 @@ napi_value doe_query_set_destroy(napi_env env, napi_callback_info info);
 /* Diagnostics / error inspection */
 napi_value doe_set_timeout_ms(napi_env env, napi_callback_info info);
 napi_value doe_package_pipeline_cache_flush(napi_env env, napi_callback_info info);
+napi_value doe_wait_submitted_work(napi_env env, napi_callback_info info);
 
 /* ================================================================
  * Module initialization
@@ -410,6 +411,7 @@ napi_value doe_module_init(napi_env env, napi_value exports) {
         EXPORT_FN("querySetDestroy",                          doe_query_set_destroy),
         EXPORT_FN("setTimeoutMs",                             doe_set_timeout_ms),
         EXPORT_FN("packagePipelineCacheFlush",                doe_package_pipeline_cache_flush),
+        EXPORT_FN("waitSubmittedWork",                        doe_wait_submitted_work),
     };
 
     size_t count = sizeof(descriptors) / sizeof(descriptors[0]);

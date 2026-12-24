@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+#include "exit_wait.h"
 #include "surface.h"
 #include "d3d12_queries.h"
 #include "adapter_request.h"
@@ -345,6 +346,7 @@ void native_device_release(void *identity)
     /* Pending resource submissions hold device leases, so finalization cannot
      * race or discard an unresolved backend obligation. */
     if (device->pending) abort();
+    native_exit_wait_remove(device);
     native_identity_worker_finish(&device->identity_worker);
     native_blob_publisher_finish(device);
     native_blob_publisher_destroy(device);
@@ -480,6 +482,7 @@ static native_device *create_device(native_adapter *adapter, const WGPUDeviceDes
     wgpuAdapterAddRef((WGPUAdapter)adapter);
     native_loss_bind(loss, device);
     native_receipt_lifecycle_event(NATIVE_RECEIPT_DEVICE_CREATED);
+    native_exit_wait_add(device);
     return device;
 failed_errors:
     native_metal_completion_detach(device);

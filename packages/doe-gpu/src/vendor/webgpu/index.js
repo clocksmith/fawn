@@ -193,6 +193,8 @@ let doeLibraryPath;
 let doeLibraryOverrideMissing = null;
 let doeBuildMetadata;
 let libraryLoaded = false;
+const EXIT_WAIT_MS = 2000;
+let exitWaitRegistered = false;
 let packagePipelineCacheExitHookRegistered = false;
 let nativeMetalCanvasBackend = null;
 
@@ -357,6 +359,12 @@ function ensureLibrary() {
       }
     });
     packagePipelineCacheExitHookRegistered = true;
+  }
+  // A driver may still use its own threads and libraries for submitted work, and
+  // the process takes those down when it ends. Nothing can be awaited by then.
+  if (!exitWaitRegistered && typeof nativeAddon.waitSubmittedWork === 'function') {
+    process.on('exit', () => { nativeAddon.waitSubmittedWork(EXIT_WAIT_MS); });
+    exitWaitRegistered = true;
   }
   libraryLoaded = true;
 }
