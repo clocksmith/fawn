@@ -13,18 +13,6 @@ const C_RUNTIME_RULES = Object.freeze([
 
 const WRAPPED_TEST = /^import '\.\/(test-integration-[\w-]+\.js)';$/m;
 
-// Failures whose cause is known and whose fix is still to come. A note explains
-// the result in the table; it never changes it.
-const KNOWN_FAILURES = Object.freeze([
-  { test: 'test-integration-shader-semantics.js', runtime: 'c',
-    reason: 'the C compiler rejects `override N: u32 = 6u; var<private> value: u32 = N;`, which WGSL allows' },
-]);
-
-/** Why `runtime` is known to fail a test, or null. */
-function knownFailure(test, runtime) {
-  return KNOWN_FAILURES.find(entry => entry.test === test && entry.runtime === runtime)?.reason ?? null;
-}
-
 /** The reason a test is specific to the C runtime, or null. `readTest` returns the source of a test file. */
 function cRuntimeOnlyReason(fileName, readTest) {
   const source = readTest(fileName);
@@ -34,4 +22,4 @@ function cRuntimeOnlyReason(fileName, readTest) {
   return reason ?? (wrapped ? cRuntimeOnlyReason(wrapped, readTest) : null);
 }
 
-export { C_RUNTIME_RULES, KNOWN_FAILURES, cRuntimeOnlyReason, knownFailure };
+export { C_RUNTIME_RULES, cRuntimeOnlyReason };

@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { INTEGRATION_DIRECTORY, INTEGRATION_HOSTS, discoverEntrypoints, runEntrypoint } from './lib/integration-entrypoints.js';
 import { RUNTIMES, environmentFor, requireRuntime, runtimeHeading } from './lib/runtime-isolation.js';
-import { cRuntimeOnlyReason, knownFailure } from './lib/runtime-scope.js';
+import { cRuntimeOnlyReason } from './lib/runtime-scope.js';
 
 const DEFAULT_TIMEOUT_SECONDS = 120;
 // A test that did not run its subject says so in its last line; an earlier
@@ -112,9 +112,6 @@ function printGroup(title, tests, runtimes) {
       if (test[runtime].message) console.log(`    ${runtime}: ${clip(test[runtime].message)}`);
       if (test[runtime].refusedShader) console.log(`    ${runtime} first refused shader: ${clip(test[runtime].refusedShader)}`);
       if (test[runtime].uncaptured) console.log(`    ${runtime} first WebGPU error: ${clip(test[runtime].uncaptured)}`);
-      const known = knownFailure(test.fileName, runtime);
-      const note = test[runtime].status === 'fail' ? known : 'listed as failing, but it did not fail';
-      if (known) console.log(`    ${runtime} known: ${note}`);
     }
   }
 }
