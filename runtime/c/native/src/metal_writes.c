@@ -5,12 +5,27 @@
  * The next submission takes that command over: the writes run in one pass at
  * its head and cost no command buffer of their own, as Dawn does it. Every
  * settlement (poll, wait, map, work done, drain) commits them first instead.
- * Caller holds the device mutex. */
-#include "internal.h"
+ * While submissions share an open recording (queue_bundle.c), that recording
+ * owns the buffers: no second command may, because neither could wait for the
+ * other. The writes follow what it holds, before the next submission joins it
+ * or at its end. Caller holds the device mutex. */
+#include "pending.h"
+#include "queue_bundle.h"
 #include <stdlib.h>
 
 enum { METAL_WRITE_CAPACITY = 256, METAL_STAGING_BYTES = 64 << 10, METAL_STAGED_WRITE_LIMIT = 8 << 10 };
 #define METAL_WRITE_BYTES_LIMIT (UINT64_C(16) << 20)
+
+native_failure native_metal_encode_writes(native_device *device, const native_command_handle *owner)
+{
+    const uint32_t count = device->metal_write_count;
+    if (!count) return native_failure_status(NATIVE_OK);
+    device->metal_write_count = 0;
+    device->metal_write_bytes = 0;
+    doe_mtl_error error = {0};
+    return native_failure_metal(doe_mtl_commands_encode_copies(owner->value.metal,
+        device->metal_write_copies, count, &error), &error);
+}
 
 /* Takes the open command, with its writes encoded. */
 static native_failure take_writes(native_device *device, native_command_handle *commands, uint32_t *count)
@@ -18,11 +33,7 @@ static native_failure take_writes(native_device *device, native_command_handle *
     *commands = device->metal_writes;
     *count = device->metal_write_count;
     device->metal_writes = (native_command_handle){0};
-    device->metal_write_count = 0;
-    device->metal_write_bytes = 0;
-    doe_mtl_error error = {0};
-    return native_failure_metal(doe_mtl_commands_encode_copies(commands->value.metal,
-        device->metal_write_copies, *count, &error), &error);
+    return native_metal_encode_writes(device, commands);
 }
 
 native_failure native_flush_metal_writes(native_device *device)
@@ -125,14 +136,19 @@ native_failure native_metal_write_record(native_device *device, native_buffer *d
         device->metal_write_copies = calloc(METAL_WRITE_CAPACITY, sizeof(*device->metal_write_copies));
     if (!device->metal_write_copies) return native_failure_status(NATIVE_OUT_OF_MEMORY);
     doe_mtl_buffer_copy copy = {.destination = destination->handle.metal, .destination_offset = offset, .size = size};
-    native_failure failure = stage(device, bytes, size, &copy);
-    if (failure.status == NATIVE_OK && !device->metal_writes.kind)
+    native_failure failure = native_failure_status(NATIVE_OK);
+    if (native_bundle_open(device) && !native_metal_order_known(device)) failure = native_hand_over(device);
+    if (failure.status == NATIVE_OK) failure = stage(device, bytes, size, &copy);
+    native_pending *const open = native_bundle_open(device);
+    if (failure.status == NATIVE_OK && !open && !device->metal_writes.kind)
         failure = native_command_create(&device->backend, &device->metal_writes);
     if (failure.status == NATIVE_OK) {
         doe_mtl_error error = {0};
-        failure = native_failure_metal(doe_mtl_commands_admit_copy(device->metal_writes.value.metal, &copy, &error), &error);
+        failure = native_failure_metal(doe_mtl_commands_admit_copy(
+            open ? open->native.value.metal : device->metal_writes.value.metal, &copy, &error), &error);
+        if (failure.status != NATIVE_OK && open) native_bundle_abandon(device, failure);
         /* A refused write ends the open command, but not the writes before it. */
-        if (failure.status != NATIVE_OK) {
+        else if (failure.status != NATIVE_OK) {
             native_command_handle refused = device->metal_writes;
             const uint32_t writes = device->metal_write_count;
             device->metal_writes = (native_command_handle){0};
@@ -146,6 +162,6 @@ native_failure native_metal_write_record(native_device *device, native_buffer *d
     device->metal_write_copies[device->metal_write_count++] = copy;
     device->metal_write_bytes += size;
     if (device->metal_write_count >= METAL_WRITE_CAPACITY || device->metal_write_bytes >= METAL_WRITE_BYTES_LIMIT)
-        return native_flush_metal_writes(device);
+        return open ? native_hand_over(device) : native_flush_metal_writes(device);
     return failure;
 }

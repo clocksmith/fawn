@@ -10,13 +10,14 @@
  * Work items are dispatches and draws. The limits count them, not submissions,
  * because one submission may hold any number of them. An unproven item counts as
  * several (its weight): nobody knows yet how long it takes.
- * Vulkan and Direct3D 12 do this. */
+ * Vulkan, Direct3D 12 and Metal do this. */
 #include "pending.h"
 #include "queue_bundle.h"
 #include "vulkan_writes.h"
 #include "d3d12_frontend.h"
 #include "program_journal.h"
 #include "doe_native_queue.h"
+#include "../../backends/metal/src/progress.h"
 #include <stdlib.h>
 
 /* Once the queue has nothing else to do, no work waits longer than this for
@@ -39,6 +40,8 @@
 /* On Direct3D more than this leaves the GPU without work for longer than it saves
  * (applications on AMD's driver). */
 #define BUNDLE_D3D12_ITEMS 16u
+/* On an Apple M3 larger recordings make applications slower, not faster. */
+#define BUNDLE_METAL_ITEMS 4u
 /* Staging memory that one recording may keep, as for writes that wait. */
 #define BUNDLE_WRITE_BYTES (UINT64_C(16) << 20)
 
@@ -108,22 +111,41 @@ static bool enough(const native_device *device, uint64_t work)
 
 static bool supported(const native_device *device)
 {
-    return device->backend.kind == WGPUBackendType_Vulkan || device->backend.kind == WGPUBackendType_D3D12;
+    return device->backend.kind == WGPUBackendType_Vulkan || device->backend.kind == WGPUBackendType_D3D12 ||
+        device->backend.kind == WGPUBackendType_Metal;
 }
 
 static bool shares(const native_device *device)
 {
+    if (device->backend.kind == WGPUBackendType_Metal &&
+        !doe_mtl_context_orders_textures(device->backend.value.metal.context)) return false;
     return supported(device) && device->bundle.limit > 1 && !device->bundle.forbidden &&
         !device->snapshot && !device->access_batch.kind && !native_journal_enabled();
 }
 
-bool native_bundle_admits(const native_device *device, const native_pending *pending)
+/* A Metal recording writes each timestamp once, and its timestamps belong to it
+ * until it has finished. */
+static bool timed(const native_pending *pending)
+{
+    for (size_t i = 0; i < pending->count; ++i) {
+        if (doe_resource_commands_have_pass_timestamps(pending->resources[i])) return true;
+        size_t records = 0;
+        const doe_resource_command *record = doe_resource_commands_borrow(pending->resources[i], &records);
+        for (; records; --records, ++record)
+            if (record->kind == DOE_COMMAND_WRITE_TIMESTAMP || (record->kind == DOE_COMMAND_RESOLVE_QUERY &&
+                    doe_resource_query_set_type(record->value.resolve.set) == WGPUQueryType_Timestamp)) return true;
+    }
+    return false;
+}
+
+bool native_bundle_admits(native_device *device, const native_pending *pending)
 {
     const native_pending *open = device->bundle.open;
     if (!shares(device)) return false;
     if (!open) return true;
-    return fits(device, open->work + pending->work, open->weight + pending->weight) &&
-        (device->backend.kind != WGPUBackendType_D3D12 || native_d3d12_continues(open, pending));
+    if (!fits(device, open->work + pending->work, open->weight + pending->weight)) return false;
+    if (device->backend.kind == WGPUBackendType_D3D12) return native_d3d12_continues(open, pending);
+    return device->backend.kind != WGPUBackendType_Metal || (!timed(pending) && native_metal_order_known(device));
 }
 
 bool native_bundle_reserve(native_pending *open, size_t count)
@@ -189,6 +211,7 @@ void native_bundle_abandon(native_device *device, native_failure failure)
     device->bundle.open = NULL;
     if (open->native.kind == WGPUBackendType_Vulkan)
         doe_vk_commands_abandon(open->native.value.vulkan, native_to_vulkan(failure.status));
+    else if (open->native.kind == WGPUBackendType_Metal) device->metal_write_count = 0; /* The recording held their buffers. */
     if (native_command_release(&open->native) != NATIVE_OK) abort();
     native_settle_resources(open, false);
     device->queue_failed = true;
@@ -201,6 +224,8 @@ native_failure native_hand_over(native_device *device)
     if (!open) return native_failure_status(NATIVE_OK);
     device->bundle.open = NULL;
     open->open_writes = NATIVE_OPEN_WRITES_INDEPENDENT; /* Those that wait now came later. */
+    /* A recording that refuses its writes refuses to be submitted too, with the same failure. */
+    if (open->native.kind == WGPUBackendType_Metal) (void)native_metal_encode_writes(device, &open->native);
     return native_submit_pending_async(device, open);
 }
 
@@ -227,8 +252,13 @@ void native_bundle_finished(native_device *device, const struct timespec *starte
     const struct timespec *begin = doe_time_reached(started, &device->bundle.finished) ? started : &device->bundle.finished;
     const int64_t elapsed = (int64_t)(now.tv_sec - begin->tv_sec) * 1000000000 + (now.tv_nsec - begin->tv_nsec);
     device->bundle.finished = now;
+    native_bundle_took(device, elapsed > 0 ? (uint64_t)elapsed : 0, work);
+}
+
+void native_bundle_took(native_device *device, uint64_t taken_ns, uint64_t work)
+{
     /* Long work counts at once. One short piece does not prove that the rest is short. */
-    const uint64_t item = elapsed > 0 ? (uint64_t)elapsed / work + 1 : 1, half = device->bundle.item_ns / 2;
+    const uint64_t item = taken_ns / work + 1, half = device->bundle.item_ns / 2;
     device->bundle.item_ns = item > half ? item : half;
 }
 
@@ -251,8 +281,9 @@ bool doeNativeQueueBundle(WGPUQueue handle, uint32_t limit)
     if (!device || !supported(device)) return false;
     native_lock(device);
     native_hand_over_quietly(device);
-    const bool capped = device->backend.kind == WGPUBackendType_D3D12 && limit > BUNDLE_D3D12_ITEMS;
-    device->bundle.limit = capped ? BUNDLE_D3D12_ITEMS : limit;
+    const uint32_t most = device->backend.kind == WGPUBackendType_D3D12 ? BUNDLE_D3D12_ITEMS :
+        device->backend.kind == WGPUBackendType_Metal ? BUNDLE_METAL_ITEMS : UINT32_MAX;
+    device->bundle.limit = limit < most ? limit : most;
     native_unlock(device);
     return true;
 }

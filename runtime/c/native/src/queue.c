@@ -182,6 +182,7 @@ static native_queue_settlement settle_pending(native_device *device, bool poll)
     native_queue_settlement result = {.complete = true};
     bool running = false; /* An accepted submission was seen still running. */
     uint64_t finished = 0; /* Work items (queue_bundle.c). */
+    uint64_t taken = 0; /* What the GPU says they took, on Metal. */
     struct timespec started = {0};
     native_pending **cursor = &device->pending;
     while (*cursor) {
@@ -225,6 +226,8 @@ static native_queue_settlement settle_pending(native_device *device, bool poll)
         /* A terminal render fence does not retire presentation. Poll the same
          * backend frame before release, including discard after enqueue failure. */
         if (pending->frame) (void)doe_vk_surface_retire_frame(pending->frame, 0, NULL);
+        if (pending->native.kind == WGPUBackendType_Metal && device->bundle.limit > 1)
+            taken += doe_mtl_commands_duration_ns(pending->native.value.metal);
         native_result released = native_command_release(&pending->native);
         if (result.failure.status == NATIVE_OK && failure.status != NATIVE_OK) {
             result.failure = failure;
@@ -266,7 +269,9 @@ static native_queue_settlement settle_pending(native_device *device, bool poll)
         native_bundle_proven(pending);
         native_settle_resources(pending, failure.status == NATIVE_OK);
     }
-    if (finished) native_bundle_finished(device, &started, finished);
+    /* Metal work is looked at when the program calls, not when it ends. */
+    if (finished && device->backend.kind != WGPUBackendType_Metal) native_bundle_finished(device, &started, finished);
+    else if (finished && taken) native_bundle_took(device, taken, finished);
     return result;
 }
 
@@ -772,9 +777,11 @@ void wgpuQueueSubmit(WGPUQueue handle, size_t count, const WGPUCommandBuffer *ha
     if (failure.status == NATIVE_OK && open && !native_bundle_reserve(open, count))
         failure = native_failure_status(NATIVE_OUT_OF_MEMORY);
     continues = open && failure.status == NATIVE_OK;
-    if (failure.status == NATIVE_OK && device->backend.kind == WGPUBackendType_Metal)
-        failure = native_metal_record_batch(device,&pending->native,pending->resources,count);
-    else if (failure.status == NATIVE_OK && device->backend.kind == WGPUBackendType_D3D12) {
+    if (failure.status == NATIVE_OK && device->backend.kind == WGPUBackendType_Metal) {
+        if (continues) pending->native = open->native;
+        failure = continues ? native_metal_continue_batch(device, &pending->native, pending->resources, count) :
+            native_metal_record_batch(device,&pending->native,pending->resources,count);
+    } else if (failure.status == NATIVE_OK && device->backend.kind == WGPUBackendType_D3D12) {
         if (continues) pending->native = open->native;
         failure = continues ? native_d3d12_continue_batch(device, &pending->native, pending->resources, count) :
             native_d3d12_record_batch(device, &pending->native, pending->resources, count, &adopted_writes);

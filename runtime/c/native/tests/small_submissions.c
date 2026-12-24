@@ -171,7 +171,6 @@ int main(void)
     consumer_init(&w.s);
     WGPUAdapterInfo info = WGPU_ADAPTER_INFO_INIT;
     assert(wgpuAdapterGetInfo(w.s.adapter, &info) == WGPUStatus_Success);
-    const bool shares = info.backendType == WGPUBackendType_Vulkan || info.backendType == WGPUBackendType_D3D12;
     printf("adapter: %.*s\n", (int)info.device.length, info.device.data);
     wgpuAdapterInfoFreeMembers(info);
 
@@ -195,7 +194,7 @@ int main(void)
 
     static const uint32_t limits[] = {0, 128, 5};
     for (uint32_t round = 0; round < ROUNDS; ++round) {
-        assert(doeNativeQueueBundle(w.s.queue, limits[round % 3]) == shares);
+        assert(doeNativeQueueBundle(w.s.queue, limits[round % 3]));
         play(&w, round);
     }
     assert(!w.s.errors);
@@ -208,7 +207,7 @@ int main(void)
     wgpuTextureRelease(w.image);
     wgpuComputePipelineRelease(w.mix);
     consumer_finish(&w.s);
-    printf("PASS %u random steps in small submissions%s: writes, copies, clears, direct and indirect dispatches and new buffers end as on the CPU\n",
-        STEPS * ROUNDS, shares ? ", alone and sharing recordings" : "");
+    printf("PASS %u random steps in small submissions, alone and sharing recordings: writes, copies, clears, direct and indirect dispatches and new buffers end as on the CPU\n",
+        STEPS * ROUNDS);
     return 0;
 }

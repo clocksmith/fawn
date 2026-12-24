@@ -199,6 +199,8 @@ typedef struct doe_mtl_native {
     /* Returns native MTLCommandBufferStatus. Terminal NSError operation/code/text
      * are copied before its autorelease pool drains; no borrowed string escapes. */
     size_t (*observe)(void *userdata, void *command, bool wait, doe_mtl_error *error);
+    /* Optional. How long the GPU ran a completed command, or 0. */
+    uint64_t (*duration_ns)(void *userdata, void *command);
     /* Optional actual native property. Missing/untracked textures stay exclusive. */
     bool (*texture_hazards_tracked)(void *userdata, void *texture);
     /* Optional. Returns a +1 residency set already attached to queue, or NULL

@@ -293,6 +293,8 @@ static bool load_selectors(doe_mtl_objc *runtime) {
     runtime->add_completed_handler = runtime->selector("addCompletedHandler:");
     runtime->wait = runtime->selector("waitUntilCompleted");
     runtime->status = runtime->selector("status");
+    runtime->gpu_start = runtime->selector("GPUStartTime");
+    runtime->gpu_end = runtime->selector("GPUEndTime");
     runtime->error = runtime->selector("error");
     runtime->residency_descriptor_class = runtime->get_class("MTLResidencySetDescriptor");
     runtime->new_residency_set = runtime->selector("newResidencySetWithDescriptor:error:");
@@ -445,6 +447,7 @@ static doe_mtl_status open_apple_runtime(doe_mtl_native *out, doe_mtl_error *err
     native.commit = doe_mtl_objc_commit;
     native.completed_handler = doe_mtl_objc_completed_handler;
     native.observe = doe_mtl_objc_observe;
+    native.duration_ns = doe_mtl_objc_duration_ns;
     doe_mtl_objc_library_cache_open(runtime);
     *out = native;
     return doe_mtl_fail(DOE_MTL_OK, "Metal runtime load", error);

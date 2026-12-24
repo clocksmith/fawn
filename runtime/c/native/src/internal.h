@@ -459,6 +459,11 @@ doe_host_result native_metal_completion_wait(native_device *, uint64_t, const st
 /* Caller owns device mutex; serialize ordinary wakes with Metal handler wakes. */
 void native_metal_completion_wake(native_device *);
 native_failure native_metal_record_batch(native_device *, native_command_handle *, doe_resource_commands **, size_t);
+/* The same at the end of a recording that holds other submissions. It cannot be
+ * taken back to wait for another command, so native_metal_order_known comes first. */
+native_failure native_metal_continue_batch(native_device *, native_command_handle *, doe_resource_commands **, size_t);
+/* False if the queue may not have accepted something yet: its buffers then have to be waited for. */
+bool native_metal_order_known(native_device *);
 /* Lowers a resource command list into native commands (the one recorder for
  * queue submission and compute-program recording/replay). */
 native_failure native_record_resource_commands(native_command_handle *native, doe_resource_commands *commands);
@@ -512,6 +517,8 @@ bool native_metal_host_copies(native_device *, doe_resource_commands *const *, s
 /* Metal staged queue writes (metal_writes.c); caller holds the device mutex. */
 native_failure native_metal_write_record(native_device *, native_buffer *, uint64_t, const void *, size_t);
 native_failure native_flush_metal_writes(native_device *device);
+/* Records the staged writes, whose buffers `owner` holds, at its present end. */
+native_failure native_metal_encode_writes(native_device *device, const native_command_handle *owner);
 /* Starts a recording: with the open writes at its head, whose number `writes`
  * gets, or empty. A recording that fails goes to _abandon instead of being
  * released: its writes are then submitted alone. */

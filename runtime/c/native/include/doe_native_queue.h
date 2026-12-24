@@ -29,9 +29,9 @@ DOE_NATIVE_EXTENSION uint32_t doeNativeQueueSyncInfo(WGPUQueue queue);
 
 /* For a program that submits many small command buffers one by one: submissions
  * with together up to `limit` dispatches and draws reach the driver as one, in
- * their order, and fewer if they take long or have not run before (or, on
- * Direct3D 12, if `limit` is above 16). Everything
- * else about a submission still happens in wgpuQueueSubmit. Every call that waits
+ * their order, and fewer if they take long or have not run before. A `limit`
+ * above 16 on Direct3D 12 or above 4 on Metal counts as 16 or 4. Everything else
+ * about a submission still happens in wgpuQueueSubmit. Every call that waits
  * for work or asks about it hands over what is open, and so does the library
  * after a few milliseconds once the queue has no other work. 0 and 1, the
  * default, end it. False if the backend does not do this: nothing changes then. */

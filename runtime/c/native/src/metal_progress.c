@@ -254,3 +254,21 @@ native_failure native_metal_record_batch(native_device *device, native_command_h
         if (failure.status != NATIVE_OK) return failure;
     }
 }
+
+bool native_metal_order_known(native_device *device)
+{
+    for (native_pending *pending = device->pending; pending; pending = pending->next)
+        if (pending->kind == NATIVE_PENDING_COMMANDS && pending->native.kind == WGPUBackendType_Metal &&
+            native_command_in_flight(&pending->native) &&
+            doe_mtl_command_submission_status(pending->native.value.metal) == DOE_MTL_BUSY) return false;
+    return true;
+}
+
+native_failure native_metal_continue_batch(native_device *device, native_command_handle *native,
+    doe_resource_commands **resources, size_t count)
+{
+    native_failure failure = native_metal_encode_writes(device, native);
+    for (size_t i = 0; failure.status == NATIVE_OK && i < count; ++i)
+        failure = native_record_resource_commands(native, resources[i]);
+    return failure;
+}

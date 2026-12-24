@@ -192,6 +192,7 @@ typedef struct doe_mtl_objc {
     doe_objc_message handler_message;
     void *wait;
     void *status;
+    void *gpu_start, *gpu_end; /* GPUStartTime and GPUEndTime, CFTimeInterval. */
     void *error;
 } doe_mtl_objc;
 
@@ -315,4 +316,5 @@ void doe_mtl_objc_commit(void *userdata, void *command);
 doe_mtl_status doe_mtl_objc_completed_handler(void *userdata, void *command,
     void (*notify)(void *), void *data, doe_mtl_error *error);
 size_t doe_mtl_objc_observe(void *userdata, void *command, bool wait, doe_mtl_error *error);
+uint64_t doe_mtl_objc_duration_ns(void *userdata, void *command);
 #endif

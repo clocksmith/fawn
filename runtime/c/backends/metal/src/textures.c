@@ -129,6 +129,7 @@ doe_mtl_status doe_mtl_texture_create(doe_mtl_context *context,
     }
     texture->queue_ordered = context->native.texture_hazards_tracked &&
         context->native.texture_hazards_tracked(context->native.userdata, texture->native);
+    if (!texture->queue_ordered) context->unordered_textures = true;
     *out = texture;
     return doe_mtl_fail(DOE_MTL_OK, "texture create", error);
 }

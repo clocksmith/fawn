@@ -42,6 +42,7 @@ doe_mtl_status doe_mtl_texture_adopt_external(doe_mtl_context *context,
     texture->native = native;
     texture->queue_ordered = context->native.texture_hazards_tracked &&
         context->native.texture_hazards_tracked(context->native.userdata, native);
+    if (!texture->queue_ordered) context->unordered_textures = true;
     *out = texture;
     return DOE_MTL_OK;
 }

@@ -1169,9 +1169,8 @@ is unobserved and its clearing by work done and by host access to a used buffer.
 ## Doe queue bundle extension
 
 A program that submits many small command buffers one by one pays the driver for
-each `vkQueueSubmit` or `ExecuteCommandLists`, and the GPU starts and ends each
-recording. For a
-queue that asks for it with `doeNativeQueueBundle(queue, limit)`, a submission
+each `vkQueueSubmit`, `ExecuteCommandLists` or `commit`, and the GPU starts and ends
+each recording. For a queue that asks for it with `doeNativeQueueBundle(queue, limit)`, a submission
 continues the recording of the one before, as if both had been one
 `wgpuQueueSubmit` (`src/queue_bundle.c`). The Node package asks for it; a plain C
 caller sees no change.
@@ -1184,9 +1183,9 @@ caller sees no change.
   makes a recording of its own. If the program does nothing of that, the progress
   worker submits it once the queue has no other work and the recording is 4 ms old.
 - A recording is full with `limit` dispatches and draws (the Node package takes
-  128, and Direct3D 12 never more than 16) or 16 MiB of queue writes, and sooner if the work takes long: it holds only
-  as many as should finish in 50 ms, going by the time per item of work that
-  finished before. A driver ends a recording that runs for too long (amdgpu: 2 s
+  128, Direct3D 12 never more than 16 and Metal never more than 4) or 16 MiB of queue
+  writes, and sooner if the work takes long: it holds only as many as should finish in
+  50 ms, going by the time per item of work that finished before. A driver ends a recording that runs for too long (amdgpu: 2 s
   with current kernels), and a program may have split its work for that reason. The
   time counts at once when it rises and falls by at most half with each look.
 - Work that nobody has timed counts as `limit` / 8, so 8 such items fill a
@@ -1216,6 +1215,12 @@ caller sees no change.
   recording. A barrier orders the copies of a new submission after what the recording
   did with their buffer. A copy to memory for reading back, or to a texture, that the
   recording already uses starts a new recording (`src/d3d12_progress.c`).
+- On Metal the worker does not see work end, so what is open goes after 4 ms even while
+  the GPU is busy, and how long work takes comes from the command buffer's own GPU times.
+  Queue writes that wait join the end of the open recording, which already owns their
+  buffers (`src/metal_writes.c`). A submission with timestamps, a texture whose order
+  Metal does not track, or a submission the queue may not have accepted yet start a new
+  recording.
 
 `tests/queue_bundle.c` counts what reaches the Vulkan driver and checks each of these
 rules. `tests/small_submissions.c` compares random sequences on any backend with a

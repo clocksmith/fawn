@@ -124,7 +124,9 @@ static void pending_progress(void *identity)
         native_pending *oldest_record = oldest_in_flight(device);
         struct timespec due, bundle_now;
         const bool open = native_bundle_due(device, &due);
-        if (open && !oldest_record && (doe_monotonic_now(&bundle_now).status != DOE_HOST_OK ||
+        /* No thread sees Metal work end, so there it goes at that time in any case. */
+        const bool ripens = open && (!oldest_record || device->backend.kind == WGPUBackendType_Metal);
+        if (ripens && (doe_monotonic_now(&bundle_now).status != DOE_HOST_OK ||
                 doe_time_reached(&bundle_now, &due))) {
             /* The queue has nothing left to do, and the program may be busy with
              * something else for long: what is open goes now. */
@@ -191,7 +193,7 @@ static void pending_progress(void *identity)
                 native_lock(device);
                 continue;
             }
-            if (open && !oldest_record && doe_time_reached(&deadline, &due)) deadline = due;
+            if (ripens && doe_time_reached(&deadline, &due)) deadline = due;
             /* Only this worker waits: its recursive device mutex is held at
              * depth1 here; all recursive helpers above returned balanced. */
             doe_host_result waited = device->metal_completion ?

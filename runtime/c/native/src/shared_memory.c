@@ -3,6 +3,7 @@
  * device, label and pending-command owners. No parallel resource queue. */
 #include "shared_memory_internal.h"
 #include "metal_frontend.h"
+#include "queue_bundle.h"
 #include "doe_metal_shared.h"
 #include "../../backends/metal/src/progress.h"
 #include <stddef.h>
@@ -293,6 +294,7 @@ WGPUTexture wgpuSharedTextureMemoryCreateTexture(WGPUSharedTextureMemory memory,
      * adds no public usage, which the resource owner validates. */
     native.usage |= DOE_MTL_TEXTURE_RENDER_TARGET;
     native_lock(device);
+    native_bundle_forbid(device); /* Each end of an access submits a signal of its own. */
     native_failure failure = native_failure_status(native_device_result(device));
     bool shape = !descriptor->nextInChain && shared_format(desc.format, &native.format) &&
         memory->format == desc.format &&

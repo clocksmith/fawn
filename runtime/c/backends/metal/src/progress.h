@@ -30,6 +30,11 @@ bool doe_mtl_commands_in_flight(const doe_mtl_commands *commands);
 /* Nonwaiting accepted queue-order proof; unknown returns BUSY, never retires. */
 doe_mtl_status doe_mtl_command_submission_status(doe_mtl_commands *commands);
 doe_mtl_commands *doe_mtl_commands_conflict(const doe_mtl_commands *commands);
+/* How long the GPU ran a completed command, or 0 if that is not known. */
+uint64_t doe_mtl_commands_duration_ns(const doe_mtl_commands *commands);
+/* Whether the queue orders all uses of every texture so far. If not, a recording
+ * may have to wait for another command before it can use one. */
+bool doe_mtl_context_orders_textures(const doe_mtl_context *context);
 doe_mtl_commands *doe_mtl_buffer_owner(const doe_mtl_buffer *buffer);
 struct doe_mtl_texture;
 /* Validated latest queue snapshot, not CPU/GPU completion or a texture clear.

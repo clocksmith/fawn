@@ -281,6 +281,14 @@ size_t doe_mtl_objc_observe(void *userdata, void *command, bool wait, doe_mtl_er
     return status;
 }
 
+uint64_t doe_mtl_objc_duration_ns(void *userdata, void *command) {
+    doe_mtl_objc *runtime = userdata;
+    double (*seconds)(void *, void *) = (double (*)(void *, void *))runtime->handler_message;
+    if (runtime->gpu_start == NULL || runtime->gpu_end == NULL) return 0;
+    const double taken = seconds(command, runtime->gpu_end) - seconds(command, runtime->gpu_start);
+    return taken > 0 && taken < 1e6 ? (uint64_t)(taken * 1e9) : 0;
+}
+
 /* The lease retains the command and context (which owns the event). This wait
  * only wakes the ordinary observer: it never publishes output or transports
  * NSError. A command that does not signal the event (value 0) has a completed

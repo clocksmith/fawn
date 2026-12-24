@@ -17,7 +17,7 @@ void native_bundle_weigh(const native_device *device, native_pending *pending);
 void native_bundle_proven(const native_pending *pending);
 /* Whether a submission may continue what is open. If not, that has to be
  * handed over before the submission is recorded. */
-bool native_bundle_admits(const native_device *device, const native_pending *pending);
+bool native_bundle_admits(native_device *device, const native_pending *pending);
 /* Whether a new recording waits for more: an idle queue gets its first work at once. */
 bool native_bundle_waits(const native_device *device, const native_pending *pending);
 void native_bundle_begin(native_device *device, native_pending *pending);
@@ -29,6 +29,8 @@ void native_bundle_abandon(native_device *device, native_failure failure);
  * look found finished, the first of them handed over at `started`. */
 void native_bundle_started(native_device *device, native_pending *pending);
 void native_bundle_finished(native_device *device, const struct timespec *started, uint64_t work);
+/* The same where the GPU says itself how long it took. */
+void native_bundle_took(native_device *device, uint64_t taken_ns, uint64_t work);
 /* When the progress worker has to hand over what is open, if anything is. */
 bool native_bundle_due(const native_device *device, struct timespec *due);
 /* Imported images carry semaphores of their own, and frames of a surface wait

@@ -165,6 +165,9 @@ void wgpuBufferDestroy(WGPUBuffer handle)
     if (device->backend.kind == WGPUBackendType_Metal && payload->handle.metal) {
         if (payload->shared_upload) native_shared_upload_leave(payload);
         native_progress_pending(device);
+        /* The worker looks out for the end of submitted work only. */
+        if (doe_mtl_buffer_owner(payload->handle.metal) && doe_mtl_buffer_size(payload->handle.metal) >= NATIVE_RELEASE_SOON_BYTES)
+            native_hand_over_quietly(device);
         if (doe_mtl_buffer_evict(payload->handle.metal) != DOE_MTL_OK) abort();
         if (doe_mtl_buffer_owner(payload->handle.metal) && doe_mtl_buffer_size(payload->handle.metal) >= NATIVE_RELEASE_SOON_BYTES)
             native_metal_release_soon(device);

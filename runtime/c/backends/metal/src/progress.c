@@ -22,6 +22,22 @@ doe_mtl_commands *doe_mtl_commands_conflict(const doe_mtl_commands *commands)
     return commands ? commands->conflict : NULL;
 }
 
+uint64_t doe_mtl_commands_duration_ns(const doe_mtl_commands *commands)
+{
+    if (!commands || commands->state != DOE_MTL_COMPLETE) return 0;
+    const doe_mtl_native *native = &commands->context->native;
+    if (!native->duration_ns) return 0;
+    uint64_t taken = native->duration_ns(native->userdata, commands->native);
+    for (uint32_t i = 0; i < commands->part_count; ++i)
+        taken += native->duration_ns(native->userdata, commands->parts[i]);
+    return taken;
+}
+
+bool doe_mtl_context_orders_textures(const doe_mtl_context *context)
+{
+    return context && !context->unordered_textures;
+}
+
 doe_mtl_commands *doe_mtl_buffer_owner(const doe_mtl_buffer *buffer)
 {
     return buffer ? buffer->owner : NULL;
