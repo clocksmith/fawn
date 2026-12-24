@@ -31,6 +31,17 @@ test('interstageMask leaves out the outputs that the fragment stage skips', () =
   assert.throws(() => hlslOf('@fragment fn main() {}', 'fragment', { interstageMask: 1 }), TypeError);
 });
 
+test('the position follows the locations in both stages, whatever the order in the shader', () => {
+  const registers = (text, name) => new RegExp(`struct ${name} \\{[^}]*\\}`).exec(text)[0].match(/SV_\w+|TEXCOORD\d+/g);
+  const fragment = hlslOf(`@fragment fn main(@builtin(front_facing) f: bool, @builtin(sample_index) s: u32, @location(1) c: f32,
+    @builtin(position) p: vec4f, @location(0) a: vec2f) -> @location(0) vec4f { return p * c + f32(f) + f32(s) + a.x; }`, 'fragment');
+  assert.deepEqual(registers(fragment, 'DoeInputs').slice(0, 3), ['TEXCOORD0', 'TEXCOORD1', 'SV_Position']);
+  const clipped = hlslOf(`enable clip_distances;
+    struct Out { @builtin(clip_distances) d: array<f32, 2>, @builtin(position) p: vec4f, @location(0) a: vec2f }
+    @vertex fn main() -> Out { return Out(); }`, 'vertex', {}, ['clip-distances']);
+  assert.deepEqual(registers(clipped, 'DoeOutputs').slice(0, 2), ['TEXCOORD0', 'SV_Position']);
+});
+
 test('snorm10Mask decodes an attribute from its bits', () => {
   const text = hlslOf(VERTEX, 'vertex', { snorm10Mask: 1 << 2 });
   assert.match(text, /uint4 location_2 : TEXCOORD2;/);

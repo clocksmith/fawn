@@ -78,9 +78,9 @@ const BARRIERS = Object.freeze({
   texture: 'DeviceMemoryBarrierWithGroupSync()',
 });
 
-/** Direct3D pairs stages by register, so both declare locations in order and then built-ins. */
-const byRegister = (a, b) =>
-  (a.location ?? Infinity) - (b.location ?? Infinity) || (a.blendSrc ?? 0) - (b.blendSrc ?? 0) || 0;
+/** Direct3D pairs stages by register, so both declare locations in order, then the position, then what only one of them has. */
+const registerOf = ({ builtin, location }) => location ?? (builtin === 'position' ? MASK_LOCATIONS : MASK_LOCATIONS + 1);
+const byRegister = (a, b) => registerOf(a) - registerOf(b) || (a.blendSrc ?? 0) - (b.blendSrc ?? 0);
 const isFlat = ({ type, interpolation }) => interpolation === 'flat' || (type !== BOOL && elementOf(type).integer);
 
 class HlslGenerator extends HlslTextures {
