@@ -19,6 +19,7 @@ class Replay {
     this.targets = null;
     this.vertexBuffers = [];
     this.promoted = new Set(); // buffers used in this list
+    this.unnamed = new Set(); // the ones no barrier has named, which reads may promote further
   }
 
   word() { assert.ok(this.at < this.count, 'record is too short'); return this.words[this.at++]; }
@@ -34,8 +35,13 @@ class Replay {
 
   /** The subresource must be in a state that allows this use. */
   need(resource, index, state, what) {
-    if (resource.isBuffer && !resource.fixed && resource.states[0] === 0) { resource.states[0] = state; this.promoted.add(resource); return; }
     const now = resource.states[index];
+    if (resource.isBuffer && !resource.fixed && (now === 0 || (this.unnamed.has(resource) && !((now | state) & ~READS)))) {
+      resource.states[0] = now | state;
+      this.promoted.add(resource);
+      this.unnamed.add(resource);
+      return;
+    }
     assert.ok((now & state) === state || (state === S.SHADER && (now & S.SHADER)), `${what} needs state ${state.toString(16)}, but it is ${now.toString(16)}`);
   }
 
@@ -58,6 +64,7 @@ class Replay {
       }
       resource.unordered = false;
       if (resource.isBuffer) this.promoted.add(resource);
+      this.unnamed.delete(resource);
     }
   }
 

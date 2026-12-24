@@ -63,6 +63,19 @@ deviceTest('a new buffer reads as zero, and clearBuffer clears its range', async
   assert.deepEqual(await readWords(device, buffer), [5, 0, 0, 5, 5, 5, 5, 5]);
 });
 
+deviceTest('a new buffer never shows what a destroyed one held', async device => {
+  for (const size of [256, 4 << 20]) {
+    for (let round = 0; round < 6; round++) {
+      const buffer = device.createBuffer({ size, usage: B.COPY_SRC | B.COPY_DST | B.STORAGE });
+      const words = await readWords(device, buffer);
+      assert.equal(words.findIndex(word => word !== 0), -1, `${size} bytes, round ${round}`);
+      device.queue.writeBuffer(buffer, 0, new Uint32Array(size / 4).fill(0xdeadbeef));
+      await device.queue.onSubmittedWorkDone();
+      buffer.destroy();
+    }
+  }
+});
+
 deviceTest('each dispatch sees the one before it', async device => {
   const { buffer, pass } = stepSetup(device);
   submit(device, encoder => pass(encoder, compute => {

@@ -1,4 +1,5 @@
 // Textures, views, samplers, and the zero contents WebGPU promises.
+import { ZERO_BYTES } from './d3d12-buffers.js';
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { ADDRESS_MODE, CLEAR, COLOR_FORMAT, COMPARE, DEPTH_DIMENSION, DEPTH_FORMAT, FILTER, FORMAT, READ_DIMENSION, RESOURCE_DIMENSION,
   TARGET_DIMENSION, WRITE_DIMENSION, componentMapping, copyFormat } from './d3d12-formats.js';
@@ -11,7 +12,6 @@ import { TEXTURE_FORMATS } from './texture-formats.js';
 const TEXTURE_USAGE = Object.freeze({ TEXTURE_BINDING: 0x4, STORAGE_BINDING: 0x8, RENDER_ATTACHMENT: 0x10 });
 const PLANE = Object.freeze({ MAIN: 0, STENCIL: 1 });
 const PITCH_ALIGNMENT = 256;
-const ZERO_BYTES = 4 << 20;
 const NO_COMPARISON = 0; // D3D12_COMPARISON_FUNC_NONE, which older Windows headers lack
 const MAX_ANISOTROPY = 16;
 const ZERO_COLOR = Object.freeze([0, 0, 0, 0]);
@@ -33,11 +33,11 @@ function planesOf(texture, aspects) {
 const subresource = (texture, level, slice, plane = 0) => level + texture.mipLevelCount * (slice + texture.slices * plane);
 
 class D3D12Images extends TextureContents {
-  constructor(queue, states) {
+  constructor(queue, states, buffers) {
     super();
     this.queue = queue;
     this.states = states;
-    this.zeros = null; // a buffer nothing ever writes
+    this.buffers = buffers;
   }
 
   createTexture({ dimension, format, width, height, depthOrArrayLayers, mipLevelCount, sampleCount, usage, viewFormats }) {
@@ -107,9 +107,6 @@ class D3D12Images extends TextureContents {
 
   // === Zeros ===
 
-  /** `ZERO_BYTES` of zeros to copy from. */
-  zeroMemory() { return this.zeros ??= { handle: this.queue.buffer(ZERO_BYTES), ...this.states.newBuffer(false) }; }
-
   /** Zero the given aspects of one slice of one mip. */
   zero(texture, level, slice, aspects) {
     const { queue, states } = this, { info, flags } = texture;
@@ -136,8 +133,8 @@ class D3D12Images extends TextureContents {
 
   /** Textures that cannot be a target are zeroed by copies. */
   zeroBlocks(texture, level, slice) {
-    const { info } = texture, { queue, states } = this;
-    const zeros = this.zeroMemory();
+    const { info } = texture, { buffers, states } = this;
+    const zeros = buffers.zeroMemory();
     states.useBuffer(zeros, STATE.COPY_SOURCE);
     states.useTexture(texture, STATE.COPY_TARGET, { level, levels: 1, layer: slice, layers: 1 });
     states.flush();
@@ -160,4 +157,4 @@ class D3D12Images extends TextureContents {
   }
 }
 
-export { D3D12Images, PITCH_ALIGNMENT, ZERO_BYTES, alignPitch, planesOf, subresource };
+export { D3D12Images, PITCH_ALIGNMENT, alignPitch, planesOf, subresource };

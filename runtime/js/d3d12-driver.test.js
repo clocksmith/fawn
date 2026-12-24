@@ -44,6 +44,47 @@ test('buffers: zero contents, ordered writes, copies, clears and mapping', async
   });
 });
 
+test('memory that nothing has written is zeroed before its first use, and only then', async () => {
+  await withFake(async (driver, fake) => {
+    const { BYTES_PER_ELEMENT: WORD } = Uint32Array, copies = () => fake.records.filter((name) => name === 'COPY_BUFFER').length;
+    const whole = bufferOf(driver, [1, 2, 3, 4]), target = createBuffer(driver, 16);
+    submit(driver, C.COPY_BUFFER_TO_BUFFER, whole, 0, target, 0, 16);
+    assert.equal(copies(), 2, 'overwriting all of a buffer needs no zeros');
+
+    const entries = [{ buffer: createBuffer(driver, 16), type: 'read-only-storage' }, { buffer: target }];
+    const { pipeline, group, createGroup } = computeSetup(driver, DOUBLE, entries);
+    submit(driver, ...inPass(...dispatch(pipeline, group, [4])));
+    const before = copies();
+    submit(driver, ...inPass(...dispatch(pipeline, group, [4])));
+    assert.equal(copies(), before);
+
+    // One dispatch reads a buffer as arguments and as storage, and writes a new one. The zeros must not split its states.
+    const both = bufferOf(driver, [3, 1, 1, 0]), fresh = createGroup([{ buffer: both }, { buffer: createBuffer(driver, 16) }]);
+    submit(driver); // the writes get a list of their own
+    submit(driver, ...inPass(C.SET_COMPUTE_PIPELINE, pipeline, C.SET_BIND_GROUP, 0, fresh, 0, C.DISPATCH_INDIRECT, both, 0));
+    assert.deepEqual(fake.work.at(-1).values, [3, 1, 1]);
+
+    for (const usage of [USAGE.MAP_READ | USAGE.COPY_DST, USAGE.MAP_WRITE | USAGE.COPY_SRC]) {
+      const mapped = createBuffer(driver, 5 * WORD, usage), bytes = new Uint8Array(5 * WORD);
+      await driver.mapBuffer(mapped, usage & (USAGE.MAP_READ | USAGE.MAP_WRITE), 0, bytes.length);
+      driver.readMapped(mapped, 0, bytes);
+      assert.deepEqual([...bytes], Array(bytes.length).fill(0));
+    }
+    const partly = createBuffer(driver, 16, USAGE.MAP_WRITE | USAGE.COPY_SRC);
+    driver.writeMapped(partly, 4, Uint8Array.of(7, 7, 7, 7));
+    assert.deepEqual([...await readBytes(driver, partly, 16)], [0, 0, 0, 0, 7, 7, 7, 7, 0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+});
+
+test('zeros recorded by a submission that fails are recorded again', async () => {
+  await withFake(async (driver) => {
+    const buffer = createBuffer(driver, 16), copied = createBuffer(driver, 16);
+    assert.throws(() => submit(driver, C.CLEAR_BUFFER, buffer, 4, 4, C.COPY_BUFFER_TO_BUFFER, buffer, 0, copied, 0, 16, -1), /command/);
+    assert.deepEqual([...await readBytes(driver, copied, 16)], Array(16).fill(0));
+    assert.deepEqual([...await readBytes(driver, buffer, 16)], Array(16).fill(0));
+  });
+});
+
 test('dispatches: descriptors, states and barriers between dependent work', async () => {
   await withFake(async (driver, fake) => {
     const source = bufferOf(driver, [1, 2, 3, 4]), target = createBuffer(driver, 16);

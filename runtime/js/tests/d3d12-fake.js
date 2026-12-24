@@ -7,7 +7,7 @@ import { COLOR_FORMAT, DEPTH_FORMAT } from '../d3d12-formats.js';
 import { TEXTURE_FORMATS } from '../texture-formats.js';
 import { replay } from './d3d12-fake-replay.js';
 
-const GARBAGE = 0xcd; // what an unwritten texture holds
+const GARBAGE = 0xcd; // what memory holds that nothing has written
 const FREQUENCY = 10_000_000;
 const HEAP_UPLOAD = 2, HEAP_READBACK = 3;
 const GENERIC_READ = 0xac3, COPY_TARGET = 0x400;
@@ -92,7 +92,7 @@ class FakeD3D12 {
   buffer(device, size, heap, flags) {
     assert.ok(size > 0 && Number.isInteger(size));
     const fixed = heap === HEAP_UPLOAD ? GENERIC_READ : heap === HEAP_READBACK ? COPY_TARGET : 0;
-    return this.add({ kind: 'resource', isBuffer: true, bytes: new Uint8Array(size), flags, fixed, states: [fixed], isMapped: heap !== 1, unordered: false });
+    return this.add({ kind: 'resource', isBuffer: true, bytes: new Uint8Array(size).fill(GARBAGE), flags, fixed, states: [fixed], isMapped: heap !== 1, unordered: false });
   }
   write(handle, offset, bytes, count) {
     const { bytes: memory, isMapped } = this.get(handle, 'resource');

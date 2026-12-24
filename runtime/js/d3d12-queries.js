@@ -9,9 +9,10 @@ import { OP } from './d3d12-stream.js';
 const QUERY_BYTES = 8;
 
 class D3D12Queries {
-  constructor(queue, states) {
+  constructor(queue, states, buffers) {
     this.queue = queue;
     this.states = states;
+    this.buffers = buffers;
     this.pending = []; // { set, index } of results that are still in the heap
   }
 
@@ -20,7 +21,7 @@ class D3D12Queries {
     const handle = native.query_heap(device, QUERY_HEAP[type], count);
     if (!handle) throw this.queue.nativeError();
     try {
-      return { handle, type: QUERY[type], results: { handle: this.queue.buffer(count * QUERY_BYTES), ...this.states.newBuffer(false) } };
+      return { handle, type: QUERY[type], results: this.buffers.createInternal(count * QUERY_BYTES) };
     } catch (error) {
       native.release(handle);
       throw error;
@@ -56,6 +57,7 @@ class D3D12Queries {
   collect() {
     const { pending, queue: { stream }, states } = this;
     if (!pending.length) return;
+    for (const { set } of pending) this.buffers.fill(set.results);
     for (const { set } of pending) states.useBuffer(set.results, STATE.COPY_TARGET);
     states.flush();
     for (let i = 0, count; i < pending.length; i += count) {
@@ -68,6 +70,7 @@ class D3D12Queries {
 
   resolve(set, first, count, target, offset) {
     this.collect();
+    this.buffers.fill(set.results);
     this.states.useBuffer(set.results, STATE.COPY_SOURCE);
     this.states.useBuffer(target, STATE.COPY_TARGET);
     this.states.flush();

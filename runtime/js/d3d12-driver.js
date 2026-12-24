@@ -1,9 +1,10 @@
 // The D3D12 driver behind DRIVER.md. The frontend has already validated everything that arrives here.
 import { createBindGroup, createBindGroupLayout, createPipelineLayout, releaseBindGroup } from './d3d12-bindings.js';
+import { D3D12Buffers } from './d3d12-buffers.js';
 import { D3D12ComputeEncoder, createComputePipeline } from './d3d12-compute-pass.js';
 import { D3D12Copies } from './d3d12-copies.js';
 import { DescriptorPool, HEAP_TYPE } from './d3d12-descriptors.js';
-import { D3D12Images, ZERO_BYTES } from './d3d12-images.js';
+import { D3D12Images } from './d3d12-images.js';
 import { D3D12IndirectArguments } from './d3d12-indirect.js';
 import { D3D12Queries } from './d3d12-queries.js';
 import { D3D12Queue, HEAP, RESOURCE_FLAG } from './d3d12-queue.js';
@@ -32,9 +33,10 @@ class D3D12Driver extends NativeDriver {
     this.list = new ListState(this.queue, this.states);
     this.pools = { views: new DescriptorPool(this.queue, HEAP_TYPE.VIEW), samplers: new DescriptorPool(this.queue, HEAP_TYPE.SAMPLER) };
     this.shaders = new D3D12Shaders(native, device);
-    this.images = new D3D12Images(this.queue, this.states);
+    this.buffers = new D3D12Buffers(this.queue, this.states);
+    this.images = new D3D12Images(this.queue, this.states, this.buffers);
     this.copies = new D3D12Copies(this.queue, this.states, this.images);
-    this.queries = new D3D12Queries(this.queue, this.states);
+    this.queries = new D3D12Queries(this.queue, this.states, this.buffers);
     this.indirect = new D3D12IndirectArguments(this.queue, this.states);
     this.compute = new D3D12ComputeEncoder(this);
     this.render = new D3D12RenderEncoder(this);
@@ -47,28 +49,38 @@ class D3D12Driver extends NativeDriver {
     });
   }
 
-  recorders() { return [this.images, this.queries, this.states, this.list]; }
+  recorders() { return [this.images, this.queries, this.states, this.list, this.buffers]; }
 
   // === Buffers ===
 
   createBuffer({ size, usage }) {
     const heap = heapOf(usage), bytes = Math.max(BUFFER_ALIGNMENT, Math.ceil(size / BUFFER_ALIGNMENT) * BUFFER_ALIGNMENT);
-    // D3D12 fills new buffers with zeros.
     const handle = this.queue.allocate(bytes, heap, usage & BUFFER_USAGE.STORAGE ? RESOURCE_FLAG.UNORDERED_ACCESS : RESOURCE_FLAG.NONE);
-    return { handle, size, usage, use: 0, gpuWrite: 0, version: 0, ...this.states.newBuffer(heap !== HEAP.DEFAULT) };
+    return { ...this.buffers.wrap(handle, bytes, heap !== HEAP.DEFAULT), size, usage, use: 0, gpuWrite: 0, version: 0 };
   }
 
-  writeMapped(buffer, offset, source) { this.queue.write(buffer.handle, offset, source); }
+  mapBuffer(buffer) {
+    this.buffers.fill(buffer);
+    return super.mapBuffer(buffer);
+  }
+
+  writeMapped(buffer, offset, source) {
+    if (!source.length) return;
+    this.buffers.overwrite(buffer, offset, source.length);
+    this.queue.write(buffer.handle, offset, source);
+  }
 
   writeBuffer(buffer, offset, bytes) {
     const { queue } = this;
     if (!bytes.length) return;
     if (buffer.isFixed && queue.isIdle(buffer.use)) { // the processor sees this memory
+      this.buffers.overwrite(buffer, offset, bytes.length);
       queue.write(buffer.handle, offset, bytes);
       queue.counters.directWrites++;
       return;
     }
     const staged = queue.stage(bytes);
+    this.buffers.overwrite(buffer, offset, bytes.length);
     this.states.useBuffer(buffer, STATE.COPY_TARGET);
     this.states.flush();
     queue.stream.copyBuffer(staged.handle, staged.offset, buffer.handle, offset, bytes.length);
@@ -95,19 +107,22 @@ class D3D12Driver extends NativeDriver {
 
   // === Commands ===
 
+  /** Every use of a buffer comes through here, so this is where a new one gets its zeros. Commands that name several
+   *  resources call `fill` for all of them first. */
+  touch(buffer, isWritten) {
+    this.buffers.fill(buffer);
+    super.touch(buffer, isWritten);
+  }
+
   clearBuffer(buffer, offset, size) {
-    const zeros = this.images.zeroMemory();
+    this.buffers.overwrite(buffer, offset, size);
     this.touch(buffer, true);
-    this.states.useBuffer(zeros, STATE.COPY_SOURCE);
-    this.states.useBuffer(buffer, STATE.COPY_TARGET);
-    this.states.flush();
-    for (let done = 0; done < size; done += ZERO_BYTES) {
-      this.queue.stream.copyBuffer(zeros.handle, 0, buffer.handle, offset + done, Math.min(size - done, ZERO_BYTES));
-    }
+    this.buffers.clear(buffer, offset, size);
   }
 
   copyBuffer(source, sourceOffset, target, targetOffset, size) {
     this.touch(source, false);
+    this.buffers.overwrite(target, targetOffset, size);
     this.touch(target, true);
     this.states.useBuffer(source, STATE.COPY_SOURCE);
     this.states.useBuffer(target, STATE.COPY_TARGET);
@@ -115,8 +130,9 @@ class D3D12Driver extends NativeDriver {
     this.queue.stream.copyBuffer(source.handle, sourceOffset, target.handle, targetOffset, size);
   }
 
-  /** Zero what a bind group is about to read. Records commands, so it comes before any state is named. */
-  fillViews({ viewUses }) {
+  /** Zero what a bind group is about to use for the first time. Records commands, so it comes before any state is named. */
+  fillGroup({ bufferUses, viewUses }) {
+    for (const { buffer } of bufferUses) this.buffers.fill(buffer);
     for (const { view } of viewUses) {
       if (view.texture.missing) this.images.ensureView(view);
       view.texture.use = this.queue.serial;

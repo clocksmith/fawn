@@ -39,11 +39,15 @@ class D3D12ComputeEncoder {
 
   reset() { this.writes = null; }
 
+  /** Zeros record commands of their own, so they come before the dispatch names anything. */
+  fill() {
+    const { driver, pipeline: { layout }, state: { groups } } = this;
+    for (let i = 0; i < layout.groupCount; i++) if (groups[i]) driver.fillGroup(groups[i]);
+  }
+
   /** Every dispatch may read what the one before it wrote, so each names its resources again. */
   use() {
     const { driver, pipeline: { layout }, state: { groups } } = this;
-    // Zeros first. They record commands of their own.
-    for (let i = 0; i < layout.groupCount; i++) if (groups[i]) driver.fillViews(groups[i]);
     for (let i = 0; i < layout.groupCount; i++) if (groups[i]) driver.useGroup(groups[i]);
   }
 
@@ -57,6 +61,7 @@ class D3D12ComputeEncoder {
 
   dispatch(x, y, z) {
     const { pipeline } = this;
+    this.fill();
     this.use();
     this.bind();
     if (pipeline.readsCount) this.tables.setHidden(pipeline.layout.constants.workgroups, x, y, z);
@@ -66,6 +71,7 @@ class D3D12ComputeEncoder {
   dispatchIndirect(buffer, offset) {
     const { driver, pipeline } = this;
     driver.touch(buffer, false);
+    this.fill();
     let place = { handle: buffer.handle, offset };
     if (pipeline.readsCount) place = driver.indirect.compose(buffer, offset, 0, DISPATCH_WORDS, DISPATCH_WORDS);
     else driver.states.useBuffer(buffer, STATE.INDIRECT);

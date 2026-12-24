@@ -52,7 +52,8 @@ class D3D12RenderEncoder extends NativeRenderEncoder {
   begin(pass) {
     this.pass = pass;
     const { driver, states, stream } = this, { width, height, timestampWrites, depthStencilAttachment: depth } = pass;
-    for (const group of pass.bindGroups) driver.fillViews(group);
+    for (const group of pass.bindGroups) driver.fillGroup(group);
+    for (const buffer of pass.buffers) driver.buffers.fill(buffer);
     const clears = pass.colorAttachments.map((attachment) => attachment && this.fillColor(attachment));
     if (depth) this.fillReadOnly(depth);
 
