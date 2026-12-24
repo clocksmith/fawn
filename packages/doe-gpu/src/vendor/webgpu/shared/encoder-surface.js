@@ -471,6 +471,38 @@ function createEncoderClasses(backend) {
   }
 
   class DoeGPUComputePassEncoder {
+    // Made for every submission: see WRAPPER_INTERNAL_FIELDS for why these are private.
+    #encoder;
+    #resourceOwner;
+    #native;
+    #lazy;
+    #ended;
+    #pipeline;
+    #bindGroups;
+    #immediates;
+    #descriptor;
+    #groupsSinceDispatch;
+    get _encoder() { return this.#encoder; }
+    set _encoder(value) { this.#encoder = value; }
+    get _resourceOwner() { return this.#resourceOwner; }
+    set _resourceOwner(value) { this.#resourceOwner = value; }
+    get _native() { return this.#native; }
+    set _native(value) { this.#native = value; }
+    get _lazy() { return this.#lazy; }
+    set _lazy(value) { this.#lazy = value; }
+    get _ended() { return this.#ended; }
+    set _ended(value) { this.#ended = value; }
+    get _pipeline() { return this.#pipeline; }
+    set _pipeline(value) { this.#pipeline = value; }
+    get _bindGroups() { return this.#bindGroups; }
+    set _bindGroups(value) { this.#bindGroups = value; }
+    get _immediates() { return this.#immediates; }
+    set _immediates(value) { this.#immediates = value; }
+    get _descriptor() { return this.#descriptor; }
+    set _descriptor(value) { this.#descriptor = value; }
+    get _groupsSinceDispatch() { return this.#groupsSinceDispatch; }
+    set _groupsSinceDispatch(value) { this.#groupsSinceDispatch = value; }
+
     constructor(state, encoder) {
       this._encoder = encoder;
       this.label = '';
@@ -593,6 +625,35 @@ function createEncoderClasses(backend) {
   }
 
   class DoeGPURenderPassEncoder {
+    // Made for every submission: see WRAPPER_INTERNAL_FIELDS for why these are private.
+    #encoder;
+    #resourceOwner;
+    #native;
+    #ended;
+    #pipeline;
+    #bindGroups;
+    #immediates;
+    #vertexBuffers;
+    #indexBuffer;
+    get _encoder() { return this.#encoder; }
+    set _encoder(value) { this.#encoder = value; }
+    get _resourceOwner() { return this.#resourceOwner; }
+    set _resourceOwner(value) { this.#resourceOwner = value; }
+    get _native() { return this.#native; }
+    set _native(value) { this.#native = value; }
+    get _ended() { return this.#ended; }
+    set _ended(value) { this.#ended = value; }
+    get _pipeline() { return this.#pipeline; }
+    set _pipeline(value) { this.#pipeline = value; }
+    get _bindGroups() { return this.#bindGroups; }
+    set _bindGroups(value) { this.#bindGroups = value; }
+    get _immediates() { return this.#immediates; }
+    set _immediates(value) { this.#immediates = value; }
+    get _vertexBuffers() { return this.#vertexBuffers; }
+    set _vertexBuffers(value) { this.#vertexBuffers = value; }
+    get _indexBuffer() { return this.#indexBuffer; }
+    set _indexBuffer(value) { this.#indexBuffer = value; }
+
     constructor(state, encoder) {
       this._encoder = encoder;
       this.label = '';
@@ -1007,6 +1068,29 @@ function createEncoderClasses(backend) {
   }
 
   class DoeGPUCommandBuffer {
+    // Made for every submission: see WRAPPER_INTERNAL_FIELDS for why these are private.
+    #batched;
+    #commands;
+    #native;
+    #submitted;
+    #finalizerToken;
+    #resourceOwner;
+    #commandObjects;
+    get _batched() { return this.#batched; }
+    set _batched(value) { this.#batched = value; }
+    get _commands() { return this.#commands; }
+    set _commands(value) { this.#commands = value; }
+    get _native() { return this.#native; }
+    set _native(value) { this.#native = value; }
+    get _submitted() { return this.#submitted; }
+    set _submitted(value) { this.#submitted = value; }
+    get _finalizerToken() { return this.#finalizerToken; }
+    set _finalizerToken(value) { this.#finalizerToken = value; }
+    get _resourceOwner() { return this.#resourceOwner; }
+    set _resourceOwner(value) { this.#resourceOwner = value; }
+    get _commandObjects() { return this.#commandObjects; }
+    set _commandObjects(value) { this.#commandObjects = value; }
+
     constructor(state, owner) {
       this._batched = state?._batched === true;
       this._commands = Array.isArray(state?._commands) ? state._commands : [];
@@ -1089,6 +1173,41 @@ function createEncoderClasses(backend) {
   }
 
   class DoeGPUCommandEncoder {
+    // Made for every submission: see WRAPPER_INTERNAL_FIELDS for why these are private.
+    #device;
+    #resourceOwner;
+    #native;
+    #commands;
+    #commandObjects;
+    #activePass;
+    #openPass;
+    #finished;
+    #invalidMessage;
+    #deferredError;
+    #collectedRelease;
+    get _device() { return this.#device; }
+    set _device(value) { this.#device = value; }
+    get _resourceOwner() { return this.#resourceOwner; }
+    set _resourceOwner(value) { this.#resourceOwner = value; }
+    get _native() { return this.#native; }
+    set _native(value) { this.#native = value; }
+    get _commands() { return this.#commands; }
+    set _commands(value) { this.#commands = value; }
+    get _commandObjects() { return this.#commandObjects; }
+    set _commandObjects(value) { this.#commandObjects = value; }
+    get _activePass() { return this.#activePass; }
+    set _activePass(value) { this.#activePass = value; }
+    get _openPass() { return this.#openPass; }
+    set _openPass(value) { this.#openPass = value; }
+    get _finished() { return this.#finished; }
+    set _finished(value) { this.#finished = value; }
+    get _invalidMessage() { return this.#invalidMessage; }
+    set _invalidMessage(value) { this.#invalidMessage = value; }
+    get _deferredError() { return this.#deferredError; }
+    set _deferredError(value) { this.#deferredError = value; }
+    get _collectedRelease() { return this.#collectedRelease; }
+    set _collectedRelease(value) { this.#collectedRelease = value; }
+
     constructor(state, device) {
       this._device = device;
       this._invalidMessage = null;

@@ -71,6 +71,18 @@ await device.queue.onSubmittedWorkDone(); note('queue', device.queue);
 await buf.mapAsync(M.READ); buf.getMappedRange(); note('buffer', buf); buf.unmap(); note('buffer', buf);
 device.pushErrorScope('validation'); const bad = device.createBuffer({ size: 4, usage: 0 }); await device.popErrorScope(); note('buffer', bad);
 const badTex = (device.pushErrorScope('validation'), device.createTexture({ size: [1, 1], format: 'rgba8unorm', usage: 0 })); await device.popErrorScope(); note('texture', badTex);
+// The objects of every submission get no hidden own field either: each would cost time on every one of them.
+{
+  const encoder = device.createCommandEncoder(), compute = encoder.beginComputePass(), own = [encoder, compute];
+  compute.end();
+  const render = encoder.beginRenderPass({ colorAttachments: [{ view, loadOp: 'load', storeOp: 'store' }] });
+  render.end();
+  own.push(render, encoder.finish());
+  for (const object of own) {
+    const hidden = Object.getOwnPropertyNames(object).filter((name) => name.startsWith('_'));
+    assert.deepEqual(hidden, [], `${object.constructor.name} has hidden own fields`);
+  }
+}
 buf.destroy(); note('buffer', buf); tex.destroy(); note('texture', tex); qs.destroy(); note('querySet', qs);
 const mapped = device.createBuffer({ size: 16, usage: B.MAP_READ }); const p = mapped.mapAsync(M.READ).catch(() => {}); note('buffer', mapped);
 device.lost.then(() => {}); note('device', device);

@@ -8,6 +8,9 @@ const RESOURCE_RELEASES = new WeakMap();
 // carries one accessor per name below: the first assignment defines a
 // non-enumerable own data field, after which reads and writes are plain field
 // accesses. test/unit/wrapper-internals.test.js keeps this list complete.
+// That first assignment costs one Object.defineProperty for each field and
+// object. The classes made for every submission (encoder, passes, command
+// buffer) keep their fields private instead, with accessors of these names.
 const WRAPPER_INTERNAL_FIELDS = Object.freeze([
   '__doe_readback_breakdown_ns', '_activePass', '_adapter', '_adapterInfo',
   '_autoLayoutEntriesByGroup', '_batched', '_bindGroupDirty', '_bindGroupOffsets',
