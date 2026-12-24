@@ -55,6 +55,16 @@ int main(void)
     descriptor.multisample.count = 4;
     descriptor.multisample.alphaToCoverageEnabled = true;
     expect_pipeline(&s, &descriptor, true);
+    /* Coverage needs the alpha of a blendable target 0. */
+    color.format = WGPUTextureFormat_R8Unorm;
+    expect_pipeline(&s, &descriptor, false);
+    color.format = WGPUTextureFormat_RG8Unorm;
+    expect_pipeline(&s, &descriptor, false);
+    color.format = WGPUTextureFormat_RGBA16Float;
+    expect_pipeline(&s, &descriptor, true);
+    descriptor.multisample.alphaToCoverageEnabled = false;
+    color.format = WGPUTextureFormat_R8Unorm;
+    expect_pipeline(&s, &descriptor, true);
     wgpuShaderModuleRelease(full);
     wgpuShaderModuleRelease(half);
     consumer_finish(&s);

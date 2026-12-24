@@ -25,6 +25,19 @@ static bool factor(WGPUBlendFactor value, uint32_t fallback, uint32_t *out)
     default: return false;
     }
 }
+/* Alpha-to-coverage reads the alpha of target 0, which must have one and be blendable. */
+static bool covers_by_alpha(WGPUTextureFormat format, uint32_t format_features)
+{
+    switch (format) {
+    case WGPUTextureFormat_RGBA8Unorm: case WGPUTextureFormat_RGBA8UnormSrgb: case WGPUTextureFormat_RGBA8Snorm:
+    case WGPUTextureFormat_BGRA8Unorm: case WGPUTextureFormat_BGRA8UnormSrgb: case WGPUTextureFormat_RGB10A2Unorm:
+    case WGPUTextureFormat_RGBA16Unorm: case WGPUTextureFormat_RGBA16Snorm:
+    case WGPUTextureFormat_RGBA16Float: case WGPUTextureFormat_RGBA32Float: break;
+    default: return false;
+    }
+    doe_resource_format_properties properties;
+    return doe_resource_format_properties_get(format, format_features, &properties) == DOE_RESOURCE_OK && properties.blendable;
+}
 static bool blend(const WGPUBlendComponent *source, uint32_t *operation, uint32_t *from, uint32_t *to)
 {
     switch (source->operation) {
@@ -80,10 +93,9 @@ bool native_render_fixed(uint32_t features, const WGPURenderPipelineDescriptor *
     size_t count = fragment ? fragment->targetCount : 0;
     if (count > DOE_VK_MAX_COLOR_ATTACHMENTS) return false;
     target->color_target_count = (uint32_t)count;
-    /* Alpha-to-coverage reads target 0's alpha; a missing slot 0 cannot supply it. */
-    if (source->multisample.alphaToCoverageEnabled &&
-        (!count || fragment->targets[0].format == WGPUTextureFormat_Undefined)) return false;
     const uint32_t format_features = native_resource_format_features(features);
+    if (source->multisample.alphaToCoverageEnabled &&
+        (!count || !covers_by_alpha(fragment->targets[0].format, format_features))) return false;
     for (size_t i = 0; i < count; ++i) {
         const WGPUColorTargetState *color = &fragment->targets[i];
         doe_vk_color_target *slot = &target->color_targets[i];
