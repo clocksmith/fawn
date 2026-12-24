@@ -35,12 +35,14 @@ const WRAPPER_INTERNAL_FIELDS = Object.freeze([
 ]);
 
 let wrapperInternalDescriptors = null;
+/** Prototypes of the wrapper classes that have made no resource yet. */
+const UNNAMED_PROTOTYPES = new WeakSet();
 
-function internalFieldDescriptor(name) {
+function internalFieldDescriptor(name, initial = undefined) {
   return {
     configurable: true,
     enumerable: false,
-    get() { return undefined; },
+    get() { return initial; },
     set(value) {
       Object.defineProperty(this, name, {
         value, writable: true, configurable: true, enumerable: false,
@@ -53,7 +55,8 @@ function hideInternalFields(prototype, names = WRAPPER_INTERNAL_FIELDS) {
   // Default accessors capture only their field name, not a wrapper or native
   // resource. Build them once instead of allocating a set for every class.
   const descriptors = names === WRAPPER_INTERNAL_FIELDS
-    ? (wrapperInternalDescriptors ??= names.map(internalFieldDescriptor)) : null;
+    ? (wrapperInternalDescriptors ??= names.map(name => internalFieldDescriptor(name))) : null;
+  if (descriptors) UNNAMED_PROTOTYPES.add(prototype);
   let index = 0;
   for (const name of names) {
     const descriptor = descriptors?.[index++];
@@ -171,11 +174,23 @@ function forgetCollectedRelease(target) {
   COLLECTED_RELEASES.unregister(target);
 }
 
+// Every new object of a wrapper class starts with the same label and flags, so its prototype holds
+// them. As own fields they would cost three calls of Object.defineProperty for every object.
+function initClass(prototype, label) {
+  for (const [name, initial] of [['_resourceLabel', label], ['_destroyed', false], ['_invalid', false]]) {
+    Object.defineProperty(prototype, name, internalFieldDescriptor(name, initial));
+  }
+}
+
 function initResource(target, label, owner = null, release = null) {
-  target._resourceLabel = label;
+  if (target._resourceLabel !== label) {
+    const prototype = Object.getPrototypeOf(target);
+    if (UNNAMED_PROTOTYPES.delete(prototype)) initClass(prototype, label);
+    else target._resourceLabel = label;
+  }
+  if (target._destroyed !== false) target._destroyed = false;
+  if (target._invalid !== false) target._invalid = false;
   target._resourceOwner = owner;
-  target._destroyed = false;
-  target._invalid = false;
   if (release) {
     RESOURCE_RELEASES.set(target, release);
     releaseWhenCollected(target, target._native, release);

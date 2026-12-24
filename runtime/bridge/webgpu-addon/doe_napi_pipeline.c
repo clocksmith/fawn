@@ -458,8 +458,8 @@ napi_value doe_bind_group_layout_release(napi_env env, napi_callback_info info) 
 
 /* ================================================================
  * Bind Group
- * createBindGroup(device, layout, entries[])
- * Each entry: { binding, buffer?, offset?, size?, sampler?, textureView? }
+ * createBindGroup(device, layout, entries[], label)
+ * Four elements per entry: binding, resource, offset, size (undefined: the rest).
  * ================================================================ */
 
 napi_value doe_create_bind_group(napi_env env, napi_callback_info info) {
@@ -469,8 +469,10 @@ napi_value doe_create_bind_group(napi_env env, napi_callback_info info) {
     WGPUBindGroupLayout layout = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_BIND_GROUP_LAYOUT);
     if (!device || !layout) NAPI_THROW(env, "Invalid device or layout");
 
-    uint32_t entry_count = 0;
-    napi_get_array_length(env, _args[2], &entry_count);
+    enum { ENTRY_BINDING, ENTRY_RESOURCE, ENTRY_OFFSET, ENTRY_SIZE, ENTRY_ELEMENTS };
+    uint32_t element_count = 0;
+    napi_get_array_length(env, _args[2], &element_count);
+    const uint32_t entry_count = element_count / ENTRY_ELEMENTS;
 
     WGPUBindGroupEntry stack_entries[DOE_STACK_BIND_GROUP_ENTRIES];
     memset(stack_entries, 0, sizeof(stack_entries));
@@ -484,26 +486,20 @@ napi_value doe_create_bind_group(napi_env env, napi_callback_info info) {
     }
 
     for (uint32_t i = 0; i < entry_count; i++) {
-        napi_value elem;
-        napi_get_element(env, _args[2], i, &elem);
-
-        entries[i].binding = get_uint32_prop(env, elem, "binding");
-
-        if (has_prop(env, elem, "buffer") && prop_type(env, elem, "buffer") == napi_external)
-            entries[i].buffer = unwrap_typed_ptr(env, get_prop(env, elem, "buffer"), DOE_HANDLE_BUFFER);
-
-        if (has_prop(env, elem, "sampler") && prop_type(env, elem, "sampler") == napi_external)
-            entries[i].sampler = unwrap_typed_ptr(env, get_prop(env, elem, "sampler"), DOE_HANDLE_SAMPLER);
-
-        if (has_prop(env, elem, "textureView") && prop_type(env, elem, "textureView") == napi_external)
-            entries[i].textureView = unwrap_typed_ptr(env, get_prop(env, elem, "textureView"), DOE_HANDLE_TEXTURE_VIEW);
-
-        if (has_prop(env, elem, "offset"))
-            entries[i].offset = (uint64_t)get_int64_prop(env, elem, "offset");
-
-        entries[i].size = WGPU_WHOLE_SIZE;
-        if (has_prop(env, elem, "size"))
-            entries[i].size = (uint64_t)get_int64_prop(env, elem, "size");
+        napi_value entry[ENTRY_ELEMENTS] = {0};
+        for (uint32_t k = 0; k < ENTRY_ELEMENTS; k++)
+            napi_get_element(env, _args[2], i * ENTRY_ELEMENTS + k, &entry[k]);
+        int64_t offset = 0, size = 0;
+        napi_get_value_uint32(env, entry[ENTRY_BINDING], &entries[i].binding);
+        napi_get_value_int64(env, entry[ENTRY_OFFSET], &offset);
+        const bool sized = napi_get_value_int64(env, entry[ENTRY_SIZE], &size) == napi_ok;
+        entries[i].offset = (uint64_t)offset;
+        entries[i].size = sized ? (uint64_t)size : WGPU_WHOLE_SIZE;
+        entries[i].buffer = unwrap_typed_ptr(env, entry[ENTRY_RESOURCE], DOE_HANDLE_BUFFER);
+        if (!entries[i].buffer)
+            entries[i].textureView = unwrap_typed_ptr(env, entry[ENTRY_RESOURCE], DOE_HANDLE_TEXTURE_VIEW);
+        if (!entries[i].buffer && !entries[i].textureView)
+            entries[i].sampler = unwrap_typed_ptr(env, entry[ENTRY_RESOURCE], DOE_HANDLE_SAMPLER);
     }
 
     /* Read label (4th arg) */

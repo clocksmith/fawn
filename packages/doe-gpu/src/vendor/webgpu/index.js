@@ -2494,13 +2494,17 @@ const fullSurfaceBackend = {
         'externalTexture resources require a browser canvas backend provider, not the headless Doe runtime package surface',
       );
     }
-    const native = addon.createBindGroup(
+    // One flat array: the addon needs far longer to read named properties than to create the group.
+    const flat = [];
+    for (const { binding, buffer, sampler, textureView, offset, size } of entries) {
+      flat.push(binding, buffer ?? sampler ?? textureView, offset, size);
+    }
+    return addon.createBindGroup(
       assertLiveResource(device, 'GPUDevice.createBindGroup', 'GPUDevice'),
       layoutNative,
-      entries,
+      flat,
       label,
     );
-    return native;
   },
   deviceCreateBufferBindGroupFlat4(
     device,
