@@ -46,6 +46,7 @@ struct DoeD3D12 {
     char error[1024] = "";
     HRESULT code = S_OK;
     doe::ComPtr<IDXGIFactory4> factory;
+    uint64_t memory = 0; // bytes that the adapter of the last device can use
     doe::ComPtr<ID3D12Device> device; // of the one queue
     doe::ComPtr<ID3D12Fence> fence;
     doe::ComPtr<ID3D12DescriptorHeap> targets, depth_target; // written and used at record time only

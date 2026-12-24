@@ -148,6 +148,9 @@ uint32_t doe_js_d3d12_device(DoeD3D12 *dx, uint32_t handle) {
     ComPtr<ID3D12Device> device;
     const HRESULT hr = D3D12CreateDevice(adapter, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device));
     if (FAILED(hr)) { fail(dx, "device", hr); return 0; }
+    DXGI_ADAPTER_DESC1 desc = {};
+    if (SUCCEEDED(adapter->GetDesc1(&desc)))
+        dx->memory = uint64_t{desc.DedicatedVideoMemory} + desc.DedicatedSystemMemory + desc.SharedSystemMemory;
     return save(dx, Kind::Device, device.Detach());
 }
 

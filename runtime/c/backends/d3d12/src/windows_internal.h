@@ -23,6 +23,7 @@ struct doe_dx_native_context {
     uint64_t cache_driver_version;
     bool cache_driver_known;
     ID3D12Device *device;
+    uint64_t memory_bytes; /* All that the adapter can use; 0 when unknown. */
     ID3D12CommandQueue *queue;
     ID3D12Fence *fence;
     HANDLE shared_timeline_handle;

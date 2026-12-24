@@ -130,6 +130,13 @@ doe_dx_status doe_dx_native_texture_create(doe_dx_native_context *context,
     if (desc->usage & DOE_DX_TEXTURE_DEPTH_ATTACHMENT)
         description->Flags = D3D12_RESOURCE_FLAG_ALLOW_DEPTH_STENCIL |
             ((desc->usage & DOE_DX_TEXTURE_SAMPLED) ? D3D12_RESOURCE_FLAG_NONE : D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE);
+    /* A driver can remove the device instead of refusing a texture that does not fit. */
+    D3D12_RESOURCE_ALLOCATION_INFO needed;
+    context->device->lpVtbl->GetResourceAllocationInfo(context->device, &needed, 0, 1, description);
+    if (context->memory_bytes && needed.SizeInBytes > context->memory_bytes) {
+        doe_dx_native_texture_destroy(texture);
+        return doe_dx_fail(DOE_DX_OUT_OF_MEMORY, 0, "texture.larger_than_memory", error);
+    }
     D3D12_HEAP_PROPERTIES heap = {0};
     heap.Type = D3D12_HEAP_TYPE_DEFAULT;
     heap.CreationNodeMask = 1;

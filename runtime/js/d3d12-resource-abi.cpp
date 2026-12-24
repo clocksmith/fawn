@@ -161,6 +161,11 @@ uint32_t doe_js_d3d12_texture(DoeD3D12 *dx, uint32_t handle, const uint32_t *wor
     desc.MipLevels = static_cast<UINT16>(words[5]);
     desc.SampleDesc.Count = words[6];
     desc.Flags = static_cast<D3D12_RESOURCE_FLAGS>(words[7]);
+    // A driver can remove the device instead of refusing a texture that does not fit.
+    if (dx->memory && device->GetResourceAllocationInfo(0, 1, &desc).SizeInBytes > dx->memory) {
+        fail(dx, "texture", E_OUTOFMEMORY);
+        return 0;
+    }
     ComPtr<ID3D12Resource> texture;
     const HRESULT hr = device->CreateCommittedResource(&properties, D3D12_HEAP_FLAG_NONE, &desc,
                                                        static_cast<D3D12_RESOURCE_STATES>(words[8]), nullptr, IID_PPV_ARGS(&texture));

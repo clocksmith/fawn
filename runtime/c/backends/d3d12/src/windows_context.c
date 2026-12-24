@@ -95,6 +95,9 @@ doe_dx_status doe_dx_native_open(const doe_dx_options *options,
     found.shared_texture_import = true;
     found.shared_fence_import = true;
     doe_dx_cache_adapter(context,adapter);
+    DXGI_ADAPTER_DESC1 memory;
+    if (SUCCEEDED(IDXGIAdapter1_GetDesc1(adapter, &memory)))
+        context->memory_bytes = (uint64_t)memory.DedicatedVideoMemory + memory.DedicatedSystemMemory + memory.SharedSystemMemory;
     IDXGIAdapter1_Release(adapter);
     IDXGIFactory4_Release(factory);
     *caps = found;
