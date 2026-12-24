@@ -657,7 +657,9 @@ static void test_failed_publication(void)
     empty(&f);
 }
 
-static void test_dispatch_lifetime(void)
+/* A buffer destroyed between its bind group and the dispatch: the dispatch
+ * encodes, and only the submission is rejected. */
+static void test_dispatch_lifetime(bool destroyed)
 {
     fixture f = fresh();
     doe_resource_config c = config(&f);
@@ -677,6 +679,7 @@ static void test_dispatch_lifetime(void)
     assert(doe_resource_pipeline_create(&c, pl, native(&f, &pipeline_token), workgroup, &pipeline) == DOE_RESOURCE_OK);
     doe_resource_encoder *encoder;
     assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
+    if (destroyed) doe_resource_buffer_destroy(buf);
     assert(doe_resource_encoder_dispatch(encoder, pipeline, &group, 1, 1, 1, 1) == DOE_RESOURCE_OK);
     doe_resource_commands *commands;
     assert(doe_resource_encoder_finish(encoder, &commands) == DOE_RESOURCE_OK);
@@ -687,9 +690,11 @@ static void test_dispatch_lifetime(void)
     doe_resource_layout_release(layout);
     doe_resource_buffer_release(buf);
     assert(!buffer_token.releases && !pipeline_token.releases);
-    assert(doe_resource_commands_begin_submit(commands) == DOE_RESOURCE_OK);
-    assert(doe_resource_commands_settle(commands, DOE_RESOURCE_EXECUTION_FAILED) == DOE_RESOURCE_EXECUTION_FAILED);
-    assert(doe_resource_commands_begin_submit(commands) == DOE_RESOURCE_STATE);
+    assert(doe_resource_commands_begin_submit(commands) == (destroyed ? DOE_RESOURCE_UNAVAILABLE : DOE_RESOURCE_OK));
+    if (!destroyed) {
+        assert(doe_resource_commands_settle(commands, DOE_RESOURCE_EXECUTION_FAILED) == DOE_RESOURCE_EXECUTION_FAILED);
+        assert(doe_resource_commands_begin_submit(commands) == DOE_RESOURCE_STATE);
+    }
     doe_resource_commands_release(commands);
     assert(buffer_token.releases == 1 && pipeline_token.releases == 1);
     empty(&f);
@@ -971,7 +976,8 @@ int main(void)
     test_recorded_submission();
     test_program_replay();
     test_failed_publication();
-    test_dispatch_lifetime();
+    test_dispatch_lifetime(false);
+    test_dispatch_lifetime(true);
     test_pipeline_minimums();
     test_set_group_without_dispatch();
     test_dynamic_dispatch();

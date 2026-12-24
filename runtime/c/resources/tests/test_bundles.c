@@ -231,11 +231,16 @@ static void test_bundle_replay_rejection(void)
                 assert(doe_resource_render_pass_execute_bundles(pass, &bundle, 1) == DOE_RESOURCE_OK);
             f.fail_at = f.allocations;
         }
+        /* A bundle naming a destroyed buffer encodes; its submission fails. */
         doe_resource_status expected = scenario == 0 ? DOE_RESOURCE_LAYOUT :
-            scenario == 1 ? DOE_RESOURCE_UNAVAILABLE : DOE_RESOURCE_OUT_OF_MEMORY;
+            scenario == 1 ? DOE_RESOURCE_OK : DOE_RESOURCE_OUT_OF_MEMORY;
         assert(doe_resource_render_pass_execute_bundles(pass, &bundle, 1) == expected);
+        if (scenario == 1) assert(doe_resource_render_pass_end(pass) == DOE_RESOURCE_OK);
         doe_resource_commands *commands = NULL;
-        assert(doe_resource_encoder_finish(encoder, &commands) == expected && !commands);
+        assert(doe_resource_encoder_finish(encoder, &commands) == expected);
+        assert((commands != NULL) == (scenario == 1));
+        if (commands) assert(doe_resource_commands_begin_submit(commands) == DOE_RESOURCE_UNAVAILABLE);
+        doe_resource_commands_release(commands);
         doe_resource_render_pass_release(pass);
         doe_resource_encoder_release(encoder);
         doe_resource_render_bundle_release(bundle);

@@ -299,6 +299,9 @@ void resource_retain(resource_base *base);
 bool resource_last_reference(resource_base *base);
 void resource_finalize(resource_base *base, size_t size, size_t alignment);
 bool resource_buffer_available(const doe_resource_buffer *buffer);
+/* A buffer still referenced, destroyed or not: a bind group or render bundle
+ * that names a destroyed buffer encodes, and its submission is rejected. */
+bool resource_buffer_live(const doe_resource_buffer *buffer);
 doe_resource_status resource_buffer_write_validate(const doe_resource_buffer *buffer,
     const void *device, uint64_t offset, uint64_t size, bool allow_mapped);
 bool resource_texture_available(const doe_resource_texture *texture);

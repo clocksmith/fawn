@@ -107,6 +107,11 @@ bool resource_buffer_available(const doe_resource_buffer *buffer)
     return buffer && !buffer->destroyed && resource_alive(&buffer->base);
 }
 
+bool resource_buffer_live(const doe_resource_buffer *buffer)
+{
+    return buffer && resource_alive(&buffer->base);
+}
+
 bool resource_texture_available(const doe_resource_texture *texture)
 {
     return texture && !texture->destroyed && resource_alive(&texture->base);

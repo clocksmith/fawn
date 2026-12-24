@@ -298,7 +298,7 @@ static doe_resource_status validate_binding(const doe_resource_layout *layout,
     switch (entry->kind) {
     case DOE_BIND_BUFFER: {
         doe_resource_buffer *buffer = binding->resource.buffer.buffer;
-        if (!resource_buffer_available(buffer)) return DOE_RESOURCE_UNAVAILABLE;
+        if (!resource_buffer_live(buffer)) return DOE_RESOURCE_UNAVAILABLE;
         if (buffer->base.config.device.identity != device) return DOE_RESOURCE_DEVICE_MISMATCH;
         bool uniform = entry->buffer_type == WGPUBufferBindingType_Uniform;
         uint64_t usage = uniform ? WGPUBufferUsage_Uniform : WGPUBufferUsage_Storage;
@@ -440,6 +440,8 @@ doe_resource_status doe_resource_bind_group_create_with_features(doe_resource_la
         if (status == DOE_RESOURCE_OK)
             status = validate_binding(layout, &layout->entries[i], found, limits, &enabled, &checked);
         if (status != DOE_RESOURCE_OK) return status;
+        if (checked.kind == DOE_BIND_BUFFER && !resource_buffer_available(checked.resource.buffer.buffer))
+            return DOE_RESOURCE_UNAVAILABLE;
     }
     doe_resource_bind_group *group = resource_allocate(&layout->base.config, group_size(count),
         _Alignof(doe_resource_bind_group));
@@ -530,7 +532,7 @@ const doe_resource_binding *doe_resource_bind_group_bindings(const doe_resource_
     return group->bindings;
 }
 
-/* Recording admits mapped buffers and destroyed textures; queue admission
+/* Recording admits mapped buffers and destroyed buffers and textures; queue admission
  * validates their execution-time availability after the caller can unmap. */
 doe_resource_status resource_group_validate(const doe_resource_bind_group *group, bool submit, bool unseal)
 {
@@ -544,6 +546,7 @@ doe_resource_status resource_group_validate(const doe_resource_bind_group *group
             !resource_texture_available(resolved.resource.view->texture)) return DOE_RESOURCE_UNAVAILABLE;
         if (submit && resolved.kind == DOE_BIND_BUFFER) {
             doe_resource_buffer *buf = resolved.resource.buffer.buffer;
+            if (!resource_buffer_available(buf)) return DOE_RESOURCE_UNAVAILABLE;
             if (buf->mapped || buf->map_pending) return DOE_RESOURCE_STATE;
             if (unseal && group->layout->entries[i].buffer_type == WGPUBufferBindingType_Storage && buf->sealed) {
                 status = resource_sealed_write(buf, "submit_writable_storage_binding");
@@ -643,6 +646,8 @@ doe_resource_status doe_resource_bind_group_resolve_binding(const doe_resource_b
     doe_resource_status status = validate_binding(group->layout, &group->layout->entries[low],
         &group->bindings[low], &group->limits, &group->features, &checked);
     if (status != DOE_RESOURCE_OK) return status;
+    if (checked.kind == DOE_BIND_BUFFER && !resource_buffer_available(checked.resource.buffer.buffer))
+        return DOE_RESOURCE_UNAVAILABLE;
     if (checked.kind == DOE_BIND_BUFFER &&
         (checked.resource.buffer.buffer->mapped || checked.resource.buffer.buffer->map_pending))
         return DOE_RESOURCE_STATE;

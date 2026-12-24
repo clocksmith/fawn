@@ -80,6 +80,7 @@ import {
 } from './shared/full-surface.js';
 import {
   createEncoderClasses,
+  dropDestroyedCopies,
 } from './shared/encoder-surface.js';
 import {
   assertCommandBufferNotSubmitted,
@@ -739,6 +740,7 @@ function ensureNodeCommandEncoderNative(encoder) {
   encoder._native = addon.createCommandEncoder(assertLiveResource(encoder._device, 'GPUCommandEncoder', 'GPUDevice'), encoder.label || undefined);
   // An encoder dropped unfinished releases its native; finish() takes it over.
   releaseWhenCollected(encoder, encoder._native, (native) => addon.commandEncoderRelease(native));
+  dropDestroyedCopies(encoder);
   materializeNodeCommandEncoderCommands(encoder);
 }
 
@@ -1781,14 +1783,14 @@ const nodeEncoderBackend = {
     encoder._activePass = pass;
     return pass;
   },
-  commandEncoderCopyBufferToBuffer(encoder, srcNative, srcOffset, dstNative, dstOffset, size) {
+  commandEncoderCopyBufferToBuffer(encoder, srcNative, srcOffset, dstNative, dstOffset, size, from, to) {
     const validationMessage = lazyCopyBufferValidationMessage(srcNative, srcOffset, dstNative, dstOffset, size);
     if (encoder._native == null) {
       if (validationMessage) {
         encoder._commands.push({ t: 99, message: validationMessage });
         return;
       }
-      encoder._commands.push({ t: 1, s: srcNative, so: srcOffset, d: dstNative, do: dstOffset, sz: size });
+      encoder._commands.push({ t: 1, s: srcNative, so: srcOffset, d: dstNative, do: dstOffset, sz: size, from, to });
       return;
     }
     if (validationMessage) {

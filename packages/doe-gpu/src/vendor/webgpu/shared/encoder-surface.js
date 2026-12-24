@@ -192,6 +192,18 @@ function retainCommandObjects(encoder, first, second = null) {
   if (second != null) retained.add(second);
 }
 
+// A copy that waits in the encoder names natives that destroy() releases: once
+// one of its buffers is destroyed the copy must not reach the provider, and
+// the command buffer fails at submit. The other commands stay, so that finish()
+// still reports an invalid one.
+function dropDestroyedCopies(encoder) {
+  const destroyedBuffer = ({ from, to }) => [from, to].find(isDestroyedResourceUse);
+  const destroyed = encoder._commands?.find(destroyedBuffer);
+  if (destroyed === undefined) return;
+  reportDestroyedResourceUse(encoder, 'GPUCommandEncoder.copyBufferToBuffer', destroyedBuffer(destroyed));
+  encoder._commands = encoder._commands.filter((command) => !destroyedBuffer(command));
+}
+
 // The GPUDevice that created an object, following resource owners (a view's
 // texture, a texture's device), or null when the chain names none.
 function objectDevice(object) {
@@ -453,6 +465,8 @@ function createEncoderClasses(backend) {
       dstNative,
       dstOffset,
       size,
+      srcBuffer,
+      dst,
     );
   }
 
@@ -1053,6 +1067,7 @@ function createEncoderClasses(backend) {
   // at most one error, and the result is a command buffer (invalid on error).
   function finishRecordedCommands(encoder, descriptor) {
     const device = encoder._device;
+    dropDestroyedCopies(encoder);
     const { result: state, errors } = collectDeviceErrors(device, () =>
       backend.commandEncoderFinish(encoder, descriptor));
     reportFinishError(device, errors, encoder._invalidMessage);
@@ -1151,7 +1166,8 @@ function createEncoderClasses(backend) {
         assertLiveResource(this._device, 'GPUCommandEncoder.copyBufferToBuffer', 'GPUDevice');
         retainCommandObjects(this, src, dstOrSize);
         backend.commandEncoderCopyBufferToBuffer(
-          this, src._native, srcOffsetOrDst, dstOrSize._native, dstOffsetOrUndefined, sizeOrUndefined);
+          this, src._native, srcOffsetOrDst, dstOrSize._native, dstOffsetOrUndefined, sizeOrUndefined,
+          src, dstOrSize);
         return;
       }
       copyBufferToBufferChecked(this, src, srcOffsetOrDst, dstOrSize, dstOffsetOrUndefined, sizeOrUndefined);
@@ -1334,4 +1350,5 @@ function createEncoderClasses(backend) {
 
 export {
   createEncoderClasses,
+  dropDestroyedCopies,
 };

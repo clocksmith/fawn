@@ -78,6 +78,7 @@ import {
 } from "./shared/full-surface.js";
 import {
   createEncoderClasses,
+  dropDestroyedCopies,
 } from "./shared/encoder-surface.js";
 import {
   CANVAS_ALPHA_MODES,
@@ -2893,6 +2894,7 @@ function ensureBunCommandEncoderNative(encoder) {
         assertLiveResource(encoder._device, "GPUCommandEncoder", "GPUDevice"), null);
     // An encoder dropped unfinished releases its native; finish() takes it over.
     releaseWhenCollected(encoder, encoder._native, (native) => wgpu.symbols.wgpuCommandEncoderRelease(native));
+    dropDestroyedCopies(encoder);
     for (const cmd of encoder._commands) {
         if (cmd.t === 0) {
             const pass = wgpu.symbols.wgpuCommandEncoderBeginComputePass(encoder._native, null);
@@ -3481,13 +3483,13 @@ const bunEncoderBackend = {
         encoder._activePass = wrapper;
         return wrapper;
     },
-    commandEncoderCopyBufferToBuffer(encoder, srcNative, srcOffset, dstNative, dstOffset, size) {
+    commandEncoderCopyBufferToBuffer(encoder, srcNative, srcOffset, dstNative, dstOffset, size, from, to) {
         if (encoder._native) {
             wgpu.symbols.wgpuCommandEncoderCopyBufferToBuffer(
                 encoder._native, srcNative, BigInt(srcOffset), dstNative, BigInt(dstOffset), BigInt(size));
             return;
         }
-        encoder._commands.push({ t: 1, s: srcNative, so: srcOffset, d: dstNative, do: dstOffset, sz: size });
+        encoder._commands.push({ t: 1, s: srcNative, so: srcOffset, d: dstNative, do: dstOffset, sz: size, from, to });
     },
     commandEncoderWriteTimestamp(encoder, querySetNative, queryIndex) {
         ensureBunCommandEncoderNative(encoder);

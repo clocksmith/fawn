@@ -107,7 +107,8 @@ doe_resource_status resource_scope_validate(const resource_usage_scope *scope, b
     for (size_t i = 0; i < scope->count; i++) {
         const resource_use *use = &scope->uses[i];
         if (use->buffer) {
-            if (!resource_buffer_available(use->buffer)) return DOE_RESOURCE_UNAVAILABLE;
+            if (!(submit ? resource_buffer_available(use->buffer) : resource_buffer_live(use->buffer)))
+                return DOE_RESOURCE_UNAVAILABLE;
             if (submit && (use->buffer->mapped || use->buffer->map_pending)) return DOE_RESOURCE_STATE;
             if (submit && unseal && use->usage == RESOURCE_STORAGE && use->buffer->sealed) {
                 doe_resource_status status = resource_sealed_write(use->buffer, "submit_render_storage_binding");
