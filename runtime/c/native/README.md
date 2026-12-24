@@ -229,7 +229,9 @@ and exact exports; absent platform loaders remain explicitly unavailable.
   completion obligations. Buffer mapping stages real coherent native contents;
   shadow-backed writable maps write back on unmap. Legal D3D12 MapWrite|CopySrc
   buffers instead lend zeroed UPLOAD memory directly; mappedAtCreation storage
-  retains its DEFAULT allocation and CPU shadow. No CPU compute emulation is used.
+  retains its DEFAULT allocation and CPU shadow. Every Metal buffer is shared
+  memory, so all its writable maps lend the buffer itself. No CPU compute
+  emulation is used.
 - Public textures/views/samplers alias the same resource owner. Images are fully
   zero-initialized at every mip/layer through actual native uploads or attachment
   clears before any queue-ordered access, including images without public CopyDst
@@ -398,13 +400,15 @@ and exact exports; absent platform loaders remain explicitly unavailable.
   It polls the existing pending list without waiting for queue idle. On Metal
   every committed command buffer carries a completed handler. Submission and
   lease drops alone do not wake a live worker. Pending map/work-done obligations
-  observe completion and wake progress; destruction arms the handler for remaining
-  retirement. The handler never takes the device mutex or retires state. Unknown
-  completion retains all submission/resource leases, even after public handles
-  disappear. An idle last release joins the worker; startup failure publishes no
-  device. `check-async-completion` covers deferred readiness, exact bytes and
-  generation cancellation; async-submit controls exclude later work from an
-  earlier WorkDone obligation.
+  observe completion and wake progress, and so does a buffer of 1 MiB or more
+  that is destroyed while the GPU uses it, so an idle application gets its
+  memory back; destruction arms the handler for remaining retirement. The
+  handler never takes the device mutex or retires state. Unknown completion
+  retains all submission/resource leases, even after public handles disappear.
+  An idle last release joins the worker; startup failure publishes no device.
+  `check-async-completion` covers deferred readiness, exact bytes and generation
+  cancellation; async-submit controls exclude later work from an earlier
+  WorkDone obligation.
 - Background execution retains provider code until process exit, independently of
   GPU/device resources. POSIX keeps one loader reference per non-main image;
   Win32 uses `InitOnce` and `GetModuleHandleEx(FROM_ADDRESS|PIN)` with no ordinary

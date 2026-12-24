@@ -135,7 +135,7 @@ static native_pending *take_ready(native_device *device, const native_async *can
             "queue work failed" : "buffer map failed or aborted", value->message);
         *cursor = pending->next;
         pending->next = NULL;
-        native_metal_completion_observe(device, native_async_pending(device));
+        native_metal_completion_observe(device);
         return pending;
     }
     return NULL;
@@ -215,7 +215,7 @@ static void publish_async(doe_callback_event *event, void *userdata)
      * The original API call lease protects device through spontaneous delivery. */
     native_pending *ready = take_ready(device, value, true);
     if (!ready) {
-        native_metal_completion_observe(device, true);
+        native_metal_completion_observe(device);
         native_pending_progress_wake(device);
     }
     native_unlock(device);
@@ -245,7 +245,7 @@ static WGPUFuture admit_async(native_async *value, WGPUCallbackMode mode, bool r
     while (*cursor != &value->pending) cursor = &(*cursor)->next;
     *cursor = value->pending.next;
     if (value->began) (void)doe_resource_buffer_map_complete(value->buffer, value->generation, false, NULL);
-    native_metal_completion_observe(device, native_async_pending(device));
+    native_metal_completion_observe(device);
     native_unlock(device);
     if (consumed_failure.status != NATIVE_OK) {
         native_failure_format(&consumed_failure, "asynchronous completion admission failed", value->message);

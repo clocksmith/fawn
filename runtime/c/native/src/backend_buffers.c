@@ -81,6 +81,9 @@ bool native_buffer_host_lendable(const native_buffer *buffer)
 
 bool native_buffer_host_writable(const native_buffer *buffer)
 {
+    /* Vulkan keeps a separate mapping: its buffer can be write-combined memory,
+     * which an application must not read back. */
+    if (buffer->device->backend.kind == WGPUBackendType_Metal) return true;
     return buffer->device->backend.kind == WGPUBackendType_D3D12 &&
         native_d3d12_buffer_write_lendable(buffer);
 }

@@ -94,12 +94,29 @@ void native_metal_completion_arm(native_device *device)
         atomic_store_explicit(&device->metal_completion->armed, true, memory_order_release);
 }
 
+bool native_metal_release_wanted(const native_device *device)
+{
+    for (const native_pending *pending = device->pending; pending; pending = pending->next)
+        if (pending->kind == NATIVE_PENDING_COMMANDS && native_command_in_flight(&pending->native))
+            return pending->serial <= device->release_serial;
+    return false;
+}
+
 /* Device mutex held. Completed handlers wake the ordinary progress owner only
- * while an admitted queue/map obligation needs delivery, or after destruction. */
-void native_metal_completion_observe(native_device *device, bool observed)
+ * while an admitted queue/map obligation needs delivery, while a large destroyed
+ * buffer waits for the GPU, or after destruction. */
+void native_metal_completion_observe(native_device *device)
 {
     if (device->metal_completion)
-        atomic_store_explicit(&device->metal_completion->observed, observed, memory_order_release);
+        atomic_store_explicit(&device->metal_completion->observed,
+            native_async_pending(device) || native_metal_release_wanted(device), memory_order_release);
+}
+
+void native_metal_release_soon(native_device *device)
+{
+    device->release_serial = device->submitted_serial;
+    native_metal_completion_observe(device);
+    if (native_metal_release_wanted(device)) native_pending_progress_wake(device);
 }
 
 bool native_metal_completion_armed(const native_device *device)

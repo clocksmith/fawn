@@ -3,9 +3,13 @@
 #include "internal.h"
 #include "snapshot.h"
 #include "d3d12_frontend.h"
+#include "../../backends/metal/src/progress.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* A destroyed buffer of this size that the GPU still uses is worth a thread wake. */
+#define RELEASE_SOON_BYTES (UINT64_C(1) << 20)
 
 void native_buffer_release(void *userdata, void *handle)
 {
@@ -165,6 +169,8 @@ void wgpuBufferDestroy(WGPUBuffer handle)
         if (payload->shared_upload) native_shared_upload_leave(payload);
         native_progress_pending(device);
         if (doe_mtl_buffer_evict(payload->handle.metal) != DOE_MTL_OK) abort();
+        if (doe_mtl_buffer_owner(payload->handle.metal) && doe_mtl_buffer_size(payload->handle.metal) >= RELEASE_SOON_BYTES)
+            native_metal_release_soon(device);
     } else if (device->backend.kind == WGPUBackendType_D3D12 && payload->handle.d3d12) {
         failure = native_d3d12_buffer_evict(payload);
     }

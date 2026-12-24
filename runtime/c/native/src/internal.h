@@ -80,6 +80,7 @@ typedef struct native_device {
     doe_vk_draw_validator *draw_validator;
     native_pending *pending;
     uint64_t submitted_serial; /* Accepted/attempted command order; never recycled. */
+    uint64_t release_serial; /* Metal: work up to here holds a large buffer that was destroyed. */
     struct native_metal_completion *metal_completion; /* Metal devices; see metal_progress.c. */
     native_failure retired_failure;
     uint64_t retired_failure_serial;
@@ -313,6 +314,7 @@ native_failure native_buffer_read(native_buffer *buffer, uint64_t offset, void *
  * where the backend has no such range and the mapping must copy instead. */
 /* True when read mappings lend backend bytes (Vulkan; D3D12 READBACK memory). */
 bool native_buffer_host_lendable(const native_buffer *buffer);
+/* True when write mappings lend them too (Metal; D3D12 UPLOAD memory). */
 bool native_buffer_host_writable(const native_buffer *buffer);
 native_failure native_buffer_host_write_range(native_buffer *, uint64_t, size_t, unsigned char **);
 /* Ends a lent read mapping; idempotent and a no-op where nothing is lent. */
@@ -427,7 +429,12 @@ bool native_async_pending(const native_device *device);
 void native_async_submission_settled(native_device *, uint64_t, native_failure);
 native_pending *native_async_take_ready(native_device *);
 void native_async_publish_ready(native_pending *);
-void native_metal_completion_observe(native_device *, bool);
+void native_metal_completion_observe(native_device *);
+/* Device mutex held. The worker retires the work submitted so far as it finishes,
+ * so that a large buffer destroyed during that work gives its memory back even if
+ * the application makes no further call. */
+void native_metal_release_soon(native_device *);
+bool native_metal_release_wanted(const native_device *);
 /* Caller holds the device mutex. Blocking settlement that, like progress,
  * leaves the first terminal failure for the next public observer. */
 void native_drain_pending(native_device *device);

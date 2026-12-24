@@ -25,11 +25,13 @@ static native_pending *oldest_in_flight(native_device *device)
 #define PROGRESS_FENCE_WAIT_NS UINT64_C(100000000)
 
 /* Live Metal devices observe completed handlers only for an admitted async
- * callback obligation; ordinary submissions retain public-call retirement. */
+ * callback obligation or a large destroyed buffer; ordinary submissions retain
+ * public-call retirement. */
 static bool progress_needed(const native_device *device)
 {
     return device->pending && (device->backend.kind != WGPUBackendType_Metal ||
-        native_metal_completion_armed(device) || native_async_pending(device));
+        native_metal_completion_armed(device) || native_async_pending(device) ||
+        native_metal_release_wanted(device));
 }
 
 static void pending_progress(void *identity)
@@ -40,6 +42,7 @@ static void pending_progress(void *identity)
     uint64_t signalled_serial = 0;
     native_lock(device);
     for (;;) {
+        native_metal_completion_observe(device);
         while (!progress_needed(device) && !device->pending_progress_join &&
                 atomic_load_explicit(&device->references, memory_order_acquire) > 1) {
             doe_host_result waited = device->metal_completion ?

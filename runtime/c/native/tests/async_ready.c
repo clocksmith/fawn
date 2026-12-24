@@ -13,6 +13,7 @@ static unsigned opened, identity;
 static atomic_uint closed, worker_reads;
 static _Thread_local unsigned lock_depth, wakes, lends;
 static _Thread_local bool registering, reject_callback_allocation;
+static atomic_bool copied_writes; /* Write maps copy, as Vulkan's do; a Metal buffer lends itself. */
 static WGPUQueue later_queue;
 static WGPUCommandBuffer later_command;
 
@@ -41,6 +42,11 @@ native_failure __wrap_native_buffer_host_range(native_buffer *buffer, uint64_t o
 {
     if (registering) ++lends;
     return __real_native_buffer_host_range(buffer,offset,size,out);
+}
+bool __real_native_buffer_host_writable(const native_buffer *);
+bool __wrap_native_buffer_host_writable(const native_buffer *buffer)
+{
+    return !atomic_load(&copied_writes) && __real_native_buffer_host_writable(buffer);
 }
 native_failure __real_native_buffer_read(native_buffer *, uint64_t, void *, size_t);
 native_failure __wrap_native_buffer_read(native_buffer *buffer, uint64_t offset, void *bytes, size_t size)
@@ -236,6 +242,31 @@ static void modes(state *s)
     s->errors=errors;
     wgpuBufferRelease(value);
 }
+static void direct_write(state *s)
+{
+    WGPUBuffer value=buffer(s,16,WGPUBufferUsage_MapWrite|WGPUBufferUsage_CopySrc);
+    const uint32_t first[]={1,2,3,4}, second[]={1,9,3,4};
+    for (unsigned round=0;round<2;++round) {
+        observed result={.map_status=WGPUMapAsyncStatus_Success};
+        unsigned reads=atomic_load(&worker_reads);
+        WGPUFuture map=map_ready(s,value,WGPUMapMode_Write,WGPUCallbackMode_WaitAnyOnly,&result);
+        assert(map.id && !wakes && atomic_load(&worker_reads)==reads);
+        ready_zero_wait(s,map);
+        uint32_t *words=wgpuBufferGetMappedRange(value,0,16);
+        assert(result.calls==1 && words);
+        /* The second map shows what the first one wrote. */
+        if (!round) memcpy(words,first,sizeof(first));
+        else {
+            assert(!memcmp(words,first,sizeof(first)));
+            words[1]=second[1];
+        }
+        wgpuBufferUnmap(value);
+    }
+    native_buffer *payload=doe_resource_buffer_native((doe_resource_buffer *)value);
+    uint32_t stored[4];
+    assert(native_buffer_read(payload,0,stored,sizeof(stored)).status==NATIVE_OK && !memcmp(stored,second,sizeof(second)));
+    wgpuBufferRelease(value);
+}
 static size_t count(native_device *device, native_pending_kind kind)
 {
     size_t result=0;
@@ -264,10 +295,11 @@ static void own_record_only(state *s)
     observed map_result={.map_status=WGPUMapAsyncStatus_Success};
     observed queue_result={.queue_status=WGPUQueueWorkDoneStatus_Success};
     unsigned reads=atomic_load(&worker_reads);
+    atomic_store(&copied_writes,true);
     native_lock(device); /* Excludes worker, not proof that GPU work is pending. */
     WGPUFuture map=map_ready(s,shadow,WGPUMapMode_Write,WGPUCallbackMode_WaitAnyOnly,&map_result);
     assert(map.id && wakes==1 && !lends && count(device,NATIVE_PENDING_ASYNC)==1);
-    not_ready(s,map); /* This nonlendable mock buffer still requires the excluded worker's CPU copy. */
+    not_ready(s,map); /* This map still requires the excluded worker's CPU copy. */
     assert(!map_result.calls && wgpuBufferGetMapState(shadow)==WGPUBufferMapState_Pending);
     later_queue=s->queue;
     later_command=command; /* Accepted after the queue callback's captured serial. */
@@ -279,6 +311,7 @@ static void own_record_only(state *s)
     ready_zero_wait(s,queue); /* Later running work cannot delay the captured empty queue. */
     wait_future(s,map);
     assert(map_result.calls==1 && atomic_load(&worker_reads)==reads+1);
+    atomic_store(&copied_writes,false);
     wgpuBufferUnmap(shadow);
     native_lock(device);
     mock_command_result(device->pending->native.value.metal->native,4,0);
@@ -360,6 +393,7 @@ int main(void)
 {
     state s={0}; init(&s);
     modes(&s);
+    direct_write(&s);
     own_record_only(&s);
     pending_and_unknown(&s,false);
     consumer_finish(&s);

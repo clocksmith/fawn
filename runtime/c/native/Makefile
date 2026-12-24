@@ -947,7 +947,7 @@ check: check-metal-async-submit
 $(BUILD)/async-ready: tests/async_ready.c tests/consumer.h tests/adapter_class.h $(HEADERS) $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/async_ready.c ../backends/metal/tests/mock_native.c $(OBJECTS) $(COMPILER_LINK) $(PLATFORM_LIBS) \
 	  -Wl,--wrap=doe_mtl_context_create -Wl,--wrap=doe_mtl_context_device -Wl,--wrap=native_lock -Wl,--wrap=native_unlock \
-	  -Wl,--wrap=native_pending_progress_wake -Wl,--wrap=native_buffer_host_range -Wl,--wrap=native_buffer_read \
+	  -Wl,--wrap=native_pending_progress_wake -Wl,--wrap=native_buffer_host_range -Wl,--wrap=native_buffer_host_writable -Wl,--wrap=native_buffer_read \
 	  -Wl,--wrap=malloc -Wl,--wrap=native_callback_publish_admit -o $@
 .PHONY: check-async-ready
 check-async-ready: $(BUILD)/async-ready
