@@ -83,6 +83,23 @@ int main(void)
     assert(commands->buffer_count==1 && commands->pipeline_count==1 && mock.last_render_draw.vertex_buffer_count==3);
     assert(!mock.last_render_draw.vertices[0].buffer && mock.last_render_draw.vertices[1].offset==8 &&
         mock.last_render_draw.vertices[2].size==8 && mock.last_render_draw.first_instance==7);
+    /* A view covers whole strides when the last one has every attribute and the
+     * allocation has the rest. */
+    layouts[1].stride=16;
+    doe_dx_pipeline *wide=NULL;
+    assert(doe_dx_pipeline_create_render(context,&desc,&wide,NULL)==DOE_DX_OK);
+    const struct { uint64_t offset,size,view; uint32_t vertices; } spans[]={
+        {8,40,48,3},{8,44,48,3},{8,48,48,3},{8,36,36,2},{8,8,16,1},{216,40,40,3},{208,40,48,3}};
+    draw.pipeline=wide;
+    for (size_t i=0;i<sizeof(spans)/sizeof(spans[0]);++i) {
+        vertices[1].offset=spans[i].offset; vertices[1].size=spans[i].size; draw.vertex_count=spans[i].vertices;
+        assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_OK);
+        assert(mock.last_render_draw.vertices[1].size==spans[i].view);
+        ++draw.vertex_count;
+        assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_RANGE);
+    }
+    vertices[1]=(doe_dx_buffer_binding){buffer,8,24}; draw.vertex_count=3; draw.pipeline=pipeline;
+    layouts[1].stride=8;
     /* Zero stride fetches the same admitted bytes even at the last u32 index. */
     draw.first_instance=UINT32_MAX; draw.instance_count=1;
     assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_OK &&
@@ -99,15 +116,17 @@ int main(void)
     const doe_dx_buffer_binding shader={buffer,0,256};
     draw.stages[0].resources=(doe_dx_compute_resources){&shader,1,NULL,0};
     draw.pipeline=write_pipeline;
-    assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_UNSUPPORTED && commands->pipeline_count==2);
+    const size_t recorded=commands->pipeline_count;
+    assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_UNSUPPORTED && commands->pipeline_count==recorded);
     draw.pipeline=read_pipeline;
     assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_OK && commands->buffer_count==1);
     doe_dx_pipeline_release(pipeline); doe_dx_pipeline_release(read_pipeline); doe_dx_pipeline_release(write_pipeline);
+    doe_dx_pipeline_release(wide);
     doe_dx_texture_release(color); doe_dx_buffer_release(buffer);
     mock.failure=MOCK_SIGNAL;
     assert(doe_dx_commands_submit(commands,NULL)==DOE_DX_COMPLETION_UNKNOWN);
     doe_dx_commands_release(commands);
-    assert(mock.buffers==1 && mock.textures==1 && mock.pipelines==2);
+    assert(mock.buffers==1 && mock.textures==1 && mock.pipelines==3);
     mock.failure=MOCK_NONE; mock.completed=mock.last_signal;
     assert(doe_dx_context_poll(context,0,NULL)==DOE_DX_OK);
     assert(!mock.buffers && !mock.textures && !mock.pipelines && !mock.commands);

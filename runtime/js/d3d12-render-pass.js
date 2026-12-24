@@ -32,6 +32,15 @@ function readOnlyPlanes({ view: { texture: { info } }, depthReadOnly, stencilRea
   return [depth, info.hasStencil ? stencilReadOnly : depth];
 }
 
+/**
+ * AMD's driver reads size / stride vertices of a view. So when the last stride of the bound range is cut short after its
+ * attributes, the view covers all of it. The rest lies in the buffer, or in the margin that vertex buffers get.
+ */
+function vertexViewSize({ buffer, offset, size }, stride, end) {
+  const last = stride ? size % stride : 0, whole = size - last + stride;
+  return Math.min(last >= end && offset + whole <= buffer.bytes ? whole : size, LARGEST_VIEW);
+}
+
 class D3D12RenderEncoder extends NativeRenderEncoder {
   constructor(driver) {
     super();
@@ -222,10 +231,10 @@ class D3D12RenderEncoder extends NativeRenderEncoder {
   endQuery() { this.driver.queries.end(this.pass.occlusionQuerySet, this.query); }
 
   bindVertexBuffers() {
-    for (const { slot, stride } of this.pipeline.strides) {
+    for (const { slot, stride, end } of this.pipeline.strides) {
       if (!(this.dirtyVertexBuffers >>> slot & 1) && this.strides[slot] === stride) continue;
       const { buffer, offset, size } = this.vertexBuffers[slot];
-      this.stream.record(OP.VERTEX_BUFFER, slot, buffer.handle, offset % TWO_32, offset / TWO_32, Math.min(size, LARGEST_VIEW), stride);
+      this.stream.record(OP.VERTEX_BUFFER, slot, buffer.handle, offset % TWO_32, offset / TWO_32, vertexViewSize(this.vertexBuffers[slot], stride, end), stride);
       this.strides[slot] = stride;
       this.dirtyVertexBuffers &= ~(1 << slot);
     }

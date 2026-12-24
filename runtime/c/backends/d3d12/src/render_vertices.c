@@ -32,6 +32,16 @@ doe_dx_status doe_dx_validate_render_vertices(const doe_dx_render_pipeline_desc 
     return DOE_DX_OK;
 }
 
+/* The bytes of a view that has every vertex the bound range has. The rest of
+ * the last stride lies in the buffer, or in the margin of its allocation. */
+static uint64_t vertex_view_bytes(const doe_dx_buffer_binding *binding,uint32_t stride,uint32_t end)
+{
+    uint64_t last=stride ? binding->size%stride : 0;
+    if (!last || last<end) return binding->size;
+    uint64_t whole=binding->size-last+stride;
+    return whole<=UINT32_MAX && doe_dx_range(binding->buffer->size,binding->offset,whole) ? whole : binding->size;
+}
+
 static bool writable_alias(const doe_dx_pipeline *pipeline,const doe_dx_render_draw *draw,doe_dx_buffer *buffer)
 {
     for (size_t stage=0;stage<DOE_DX_RENDER_STAGES;++stage) {
@@ -77,7 +87,8 @@ doe_dx_status doe_dx_prepare_render_vertices(doe_dx_commands *commands,doe_dx_pi
             if (needed->buffers==SIZE_MAX) return doe_dx_fail(DOE_DX_RANGE,0,"render.vertex_reservation",error);
             ++needed->buffers;
         }
-        native->vertices[i]=(doe_dx_native_binding){binding->buffer->native,binding->offset,binding->size};
+        native->vertices[i]=(doe_dx_native_binding){binding->buffer->native,binding->offset,
+            vertex_view_bytes(binding,pipeline->vertex_buffers[i].stride,end)};
     }
     return DOE_DX_OK;
 }

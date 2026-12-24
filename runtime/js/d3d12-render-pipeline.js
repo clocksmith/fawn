@@ -2,7 +2,7 @@
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { ALPHA_BLEND_FACTOR, BLEND_FACTOR, BLEND_OPERATION, COLOR_FORMAT, COMPARE, CULL_MODE, DEPTH_FORMAT, FORMAT, STENCIL_OPERATION,
   SHADER_DECODED, STRIP_CUT, TOPOLOGY, TOPOLOGY_TYPE, VERTEX_FORMAT } from './d3d12-formats.js';
-import { TEXTURE_FORMATS } from './texture-formats.js';
+import { TEXTURE_FORMATS, VERTEX_FORMATS } from './texture-formats.js';
 
 const REPLACE_BLEND = Object.freeze({ operation: 'add', srcFactor: 'one', dstFactor: 'zero' });
 const NO_STENCIL_FACE = Object.freeze({ compare: 'always', failOp: 'keep', depthFailOp: 'keep', passOp: 'keep' });
@@ -40,6 +40,8 @@ const blendWords = ({ operation, srcFactor, dstFactor }, factors) => [factors[sr
 const attributeWords = (buffers) => buffers.flatMap((buffer, slot) => (buffer?.attributes ?? []).flatMap(({ format, offset, shaderLocation }) =>
   [shaderLocation, VERTEX_FORMAT[format], slot, offset, buffer.stepMode === 'instance' ? 1 : 0]));
 
+const endOf = (attributes) => Math.max(...attributes.map(({ offset, format }) => offset + VERTEX_FORMATS[format].bytes));
+
 const maskOf = (locations) => locations.reduce((mask, location) => mask | 1 << location, 0) >>> 0;
 
 /** The locations that the shader must decode, because DXGI has no format for them. */
@@ -70,7 +72,7 @@ function createRenderPipeline({ native, device, shaders }, { layout, vertex, pri
   const handle = native.render_pipeline(device, words, words.length);
   if (!handle) throw new DriverError(DRIVER_ERROR.INTERNAL, native.error());
   return { handle, layout, readsFirst, commands, topology: TOPOLOGY[primitive.topology],
-    strides: vertex.buffers.flatMap((buffer, slot) => (buffer?.attributes.length ? [{ slot, stride: buffer.arrayStride }] : [])) };
+    strides: vertex.buffers.flatMap((buffer, slot) => (buffer?.attributes.length ? [{ slot, stride: buffer.arrayStride, end: endOf(buffer.attributes) }] : [])) };
 }
 
 export { DRAW_INDEXED_WORDS, DRAW_WORDS, FIRST_WORDS, createRenderPipeline };

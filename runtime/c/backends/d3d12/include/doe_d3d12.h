@@ -130,6 +130,9 @@ doe_dx_status doe_dx_context_poll(doe_dx_context *context, uint32_t wait_ms,
 typedef enum doe_dx_memory {
     DOE_DX_DEFAULT, DOE_DX_UPLOAD, DOE_DX_READBACK
 } doe_dx_memory;
+/* AMD's driver reads size / stride vertices of a buffer view, so a view covers
+ * whole strides. A buffer that ends inside its last one needs this much more. */
+enum { DOE_DX_VERTEX_MARGIN = 2048 };
 /* Upload memory is zero initialized. Default/readback memory requires a full
  * copy before it may be read; a compute shader is not assumed to write all bytes.
  * Default buffers support structured SRV/UAVs; upload/readback are transfer-only.

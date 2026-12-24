@@ -15,8 +15,10 @@ import { ResourceStates, STATE } from './d3d12-states.js';
 import { ListState } from './d3d12-tables.js';
 import { NativeDriver } from './native-driver.js';
 
-const BUFFER_USAGE = Object.freeze({ MAP_READ: 0x1, MAP_WRITE: 0x2, STORAGE: 0x80 });
+const BUFFER_USAGE = Object.freeze({ MAP_READ: 0x1, MAP_WRITE: 0x2, VERTEX: 0x20, STORAGE: 0x80 });
 const BUFFER_ALIGNMENT = 256; // constant views cover whole steps of this
+const VERTEX_MARGIN = 2048; // vertex views cover whole strides, see `vertexViewSize`
+const LARGEST_WITH_MARGIN = 2 ** 31 - VERTEX_MARGIN;
 const NANOSECONDS = 1e9;
 
 function heapOf(usage) {
@@ -54,7 +56,8 @@ class D3D12Driver extends NativeDriver {
   // === Buffers ===
 
   createBuffer({ size, usage }) {
-    const heap = heapOf(usage), bytes = Math.max(BUFFER_ALIGNMENT, Math.ceil(size / BUFFER_ALIGNMENT) * BUFFER_ALIGNMENT);
+    const heap = heapOf(usage), margin = usage & BUFFER_USAGE.VERTEX && size <= LARGEST_WITH_MARGIN ? VERTEX_MARGIN : 0;
+    const bytes = Math.max(BUFFER_ALIGNMENT, Math.ceil((size + margin) / BUFFER_ALIGNMENT) * BUFFER_ALIGNMENT);
     const handle = this.queue.allocate(bytes, heap, usage & BUFFER_USAGE.STORAGE ? RESOURCE_FLAG.UNORDERED_ACCESS : RESOURCE_FLAG.NONE);
     return { ...this.buffers.wrap(handle, bytes, heap !== HEAP.DEFAULT), size, usage, use: 0, gpuWrite: 0, version: 0 };
   }

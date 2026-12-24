@@ -119,6 +119,8 @@ native_failure native_d3d12_buffer_create(native_buffer *buffer, uint64_t size, 
     uint64_t physical = (size + alignment - 1) & ~(alignment - 1);
     if (!physical || physical > bound || physical > SIZE_MAX)
         return native_failure_status(NATIVE_OUT_OF_MEMORY);
+    if ((usage & WGPUBufferUsage_Vertex) && bound - physical >= DOE_DX_VERTEX_MARGIN)
+        physical += DOE_DX_VERTEX_MARGIN;
     native_d3d12_buffer *payload = calloc(1, sizeof(*payload));
     if (!payload) return native_failure_status(NATIVE_OUT_OF_MEMORY);
     doe_dx_error error = {0};
