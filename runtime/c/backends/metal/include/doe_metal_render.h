@@ -80,6 +80,8 @@ typedef struct doe_mtl_render_pipeline_desc {
     size_t attribute_count;
     doe_mtl_depth_stencil depth_stencil;
     uint32_t sample_count; /* Explicit device-admitted sample count. */
+    bool fragment_depth_range; /* The fragment reads each draw's viewport depth range at
+                                * DOE_MTL_DEPTH_RANGE_OFFSET of its size table. */
     bool alpha_to_coverage; /* Native pipeline state; requires MSAA + color/fragment. */
     bool override_sample_mask;
     uint32_t sample_mask; /* Only all-active-samples masks are admitted here;

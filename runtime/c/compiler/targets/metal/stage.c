@@ -246,8 +246,8 @@ void metal_resource_parameters(MetalEmitter *e, const EntryRecord *entry, bool *
         metal_resource_parameter(e, i, true);
         *comma = true;
     }
-    /* Immediate data travels inside the size table (DOE_COMPILER_METAL_IMMEDIATE_OFFSET). */
-    if (metal_entry_sizes(c, entry) || target_immediate_root(c,entry) != NO_ID) {
+    /* Immediate data and the depth range travel inside the size table. */
+    if (metal_entry_sizes(c, entry) || target_immediate_root(c,entry) != NO_ID || metal_clamps_depth(e)) {
         e->needs_sizes = true;
         if (*comma) metal_text(e, ", ");
         metal_format(e, "constant uint* sizes [[buffer(%u)]]", DOE_METAL_SIZES_SLOT);

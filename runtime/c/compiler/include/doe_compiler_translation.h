@@ -12,6 +12,9 @@ extern "C" {
  * after the 31 uint32 buffer sizes. An entry with immediate data binds that
  * table whether or not it also has runtime-sized buffers. */
 #define DOE_COMPILER_METAL_IMMEDIATE_OFFSET 128u
+/* After the 64 immediate bytes: the viewport's minimum and maximum depth, two
+ * floats. See doe_compiler_metal_pipeline.h for the entries that read them. */
+#define DOE_COMPILER_METAL_DEPTH_RANGE_OFFSET 192u
 #define DOE_COMPILER_HLSL_IMMEDIATE_REGISTER 1u
 #define DOE_COMPILER_HLSL_IMMEDIATE_SPACE 7u
 

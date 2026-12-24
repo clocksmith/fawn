@@ -205,7 +205,7 @@ doe_mtl_status doe_mtl_immediates_preflight(doe_mtl_immediate_binding binding,
     uint32_t sizes_slot, doe_mtl_native_resources *native)
 {
     if (!binding.size) return DOE_MTL_OK;
-    if (!binding.bytes || binding.size > sizeof(native->immediate_words) || binding.size % 4 ||
+    if (!binding.bytes || binding.size > DOE_MTL_IMMEDIATE_BYTES || binding.size % 4 ||
         sizes_slot >= DOE_MTL_BUFFER_SLOTS) return DOE_MTL_INVALID_ARGUMENT;
     memcpy(native->immediate_words, binding.bytes, binding.size);
     native->immediate_size = binding.size;

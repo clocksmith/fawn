@@ -173,20 +173,23 @@ bool native_render_interfaces(const native_stage stages[2], size_t stage_count, 
     return true;
 }
 
+bool native_fragment_writes_depth(const native_stage *fragment)
+{
+    const size_t entry_index = (size_t)(fragment->entry - fragment->view.entries);
+    for (size_t i = 0; i < fragment->view.interface_count; ++i) {
+        const DoeCompilerStageInterfaceV7 *item = &fragment->view.interfaces[i];
+        if (item->entry_index == entry_index && item->direction == DOE_COMPILER_INTERFACE_OUTPUT &&
+            item->builtin == DOE_COMPILER_BUILTIN_FRAG_DEPTH) return true;
+    }
+    return false;
+}
+
 bool native_render_fragment_depth(const native_stage stages[2], size_t stage_count,
     const WGPUDepthStencilState *depth_stencil)
 {
-    if (stage_count != 2) return true;
-    const native_stage *fragment = &stages[1];
-    size_t entry_index = (size_t)(fragment->entry - fragment->view.entries);
-    for (size_t i = 0; i < fragment->view.interface_count; ++i) {
-        const DoeCompilerStageInterfaceV7 *item = &fragment->view.interfaces[i];
-        if (item->entry_index != entry_index || item->direction != DOE_COMPILER_INTERFACE_OUTPUT ||
-            item->builtin != DOE_COMPILER_BUILTIN_FRAG_DEPTH) continue;
-        WGPUTextureFormat aspect;
-        /* https://gpuweb.github.io/gpuweb/#abstract-opdef-validating-gpudepthstencilstate */
-        return depth_stencil && doe_resource_format_aspect_format(depth_stencil->format,
-            WGPUTextureAspect_DepthOnly, &aspect) == DOE_RESOURCE_OK;
-    }
-    return true;
+    if (stage_count != 2 || !native_fragment_writes_depth(&stages[1])) return true;
+    WGPUTextureFormat aspect;
+    /* https://gpuweb.github.io/gpuweb/#abstract-opdef-validating-gpudepthstencilstate */
+    return depth_stencil && doe_resource_format_aspect_format(depth_stencil->format,
+        WGPUTextureAspect_DepthOnly, &aspect) == DOE_RESOURCE_OK;
 }

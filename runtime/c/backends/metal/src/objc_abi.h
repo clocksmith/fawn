@@ -280,8 +280,9 @@ typedef struct doe_mtl_objc_stage_state {
 void doe_mtl_objc_bind_stage(doe_mtl_objc *, void *, const doe_mtl_render_bindings *,
     uint32_t, doe_mtl_objc_stage_selectors, doe_mtl_objc_stage_state *);
 /* One stage's size-table setBytes payload: sizes[0..sizes_slot] as uint32 words,
- * then any immediate words at DOE_MTL_IMMEDIATE_OFFSET. Returns its byte length. */
-enum { DOE_MTL_SIZE_TABLE_WORDS = (DOE_MTL_IMMEDIATE_OFFSET + DOE_MTL_IMMEDIATE_BYTES) / 4 };
+ * then any immediate words (and a draw's depth range after all of them) at
+ * DOE_MTL_IMMEDIATE_OFFSET. Returns its byte length. */
+enum { DOE_MTL_SIZE_TABLE_WORDS = DOE_MTL_IMMEDIATE_OFFSET / 4 + DOE_MTL_STAGE_WORDS };
 size_t doe_mtl_objc_size_table(const uint32_t sizes[DOE_MTL_BUFFER_SLOTS], uint32_t sizes_slot,
     const void *immediates, uint32_t immediate_size, uint32_t out[DOE_MTL_SIZE_TABLE_WORDS]);
 typedef struct doe_mtl_objc_render_state {

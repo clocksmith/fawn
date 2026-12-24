@@ -10,6 +10,7 @@ typedef struct native_metal_stage_map {
     uint32_t tables[NATIVE_MAX_PIPELINE_BINDINGS];
     uint32_t slots[NATIVE_MAX_PIPELINE_BINDINGS];
     uint32_t immediate_bytes;
+    bool depth_range; /* The entry clamps frag_depth to the viewport's depth range. */
 } native_metal_stage_map;
 
 /* Call-borrowed conversion storage, not a resource/recording/lease owner. The

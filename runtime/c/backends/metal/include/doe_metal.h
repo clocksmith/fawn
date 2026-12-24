@@ -165,10 +165,12 @@ doe_mtl_status doe_mtl_buffer_host_range(doe_mtl_buffer *buffer, uint64_t offset
 doe_mtl_status doe_mtl_buffer_host_write_range(doe_mtl_buffer *buffer, uint64_t offset,
     size_t size, void **out);
 
-/* The size table holds one uint32 bound length per buffer slot; immediate
- * data, when present, follows it at DOE_MTL_IMMEDIATE_OFFSET in the same
- * setBytes payload, so immediates never occupy a buffer slot of their own. */
-enum { DOE_MTL_BUFFER_SLOTS = 31, DOE_MTL_IMMEDIATE_OFFSET = 128, DOE_MTL_IMMEDIATE_BYTES = 64 };
+/* The size table holds one uint32 bound length per buffer slot. Immediate data
+ * follows it at DOE_MTL_IMMEDIATE_OFFSET and a draw's depth range at
+ * DOE_MTL_DEPTH_RANGE_OFFSET, in the same setBytes payload, so neither ever
+ * occupies a buffer slot of its own. */
+enum { DOE_MTL_BUFFER_SLOTS = 31, DOE_MTL_IMMEDIATE_OFFSET = 128, DOE_MTL_IMMEDIATE_BYTES = 64,
+    DOE_MTL_DEPTH_RANGE_OFFSET = DOE_MTL_IMMEDIATE_OFFSET + DOE_MTL_IMMEDIATE_BYTES };
 /* Compiler/native validation owns shader meaning, layout, usage and robust
  * access. This primitive consumes validated MSL, never WGSL or source patterns.
  * workgroup is the compiler-resolved size, with no guessed fallback.

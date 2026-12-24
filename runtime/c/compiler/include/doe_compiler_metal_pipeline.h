@@ -13,6 +13,10 @@ typedef struct { uint32_t sample_mask; } DoeCompilerMetalPipelineOptionsV15;
  * ANDing its coverage output when present; UINT32_MAX preserves existing output.
  * Shader interface reflection continues to describe the declared WGSL interface,
  * not the generated target coverage field. Zero does not elide shader effects.
+ * An entry that writes frag_depth stores it clamped to the viewport's depth
+ * range, which Metal does not do itself. It reads the range at
+ * DOE_COMPILER_METAL_DEPTH_RANGE_OFFSET of the DOE_COMPILER_METAL_SIZES_SLOT
+ * table, so the caller binds that table for every such entry.
  * Non-fragment selections reject. Source, override, flags, transactional output,
  * FP and errno rules are those of ABI13; wrong sizes/ABI leave result untouched. */
 DoeCompilerStatus doe_compiler_specialize_metal_pipeline(

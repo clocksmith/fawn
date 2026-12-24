@@ -63,8 +63,17 @@ int main(int argc, char **argv)
         DoeCompilerTextResult ordinary, full, result, measured;
         assert(compile(13,sources[i],UINT32_MAX,false,legacy,&ordinary) == DOE_COMPILER_OK);
         assert(compile(15,sources[i],UINT32_MAX,false,fixture,&full) == DOE_COMPILER_OK);
-        assert(full.published_text_bytes == ordinary.published_text_bytes &&
-            !memcmp(fixture->results.text,legacy->results.text,full.published_text_bytes));
+        /* Only a pipeline knows a viewport, so only its entry clamps frag_depth. */
+        const bool depth = i == 4;
+        const char *clamp = "clamp(value, as_type<float>(sizes[48]), as_type<float>(sizes[49]))";
+        assert(full.published_text_bytes < sizeof(fixture->results.text) &&
+            ordinary.published_text_bytes < sizeof(legacy->results.text));
+        fixture->results.text[full.published_text_bytes] = legacy->results.text[ordinary.published_text_bytes] = '\0';
+        assert(depth == (strstr(fixture->results.text,clamp) != NULL));
+        assert(!depth || (strstr(fixture->results.text,"constant uint* sizes [[buffer(30)]]") &&
+            !strstr(legacy->results.text,"[[buffer(30)]]")));
+        assert(depth || (full.published_text_bytes == ordinary.published_text_bytes &&
+            !memcmp(fixture->results.text,legacy->results.text,full.published_text_bytes)));
         for (uint32_t j = 0; j < 2; ++j) {
             const uint32_t mask = j ? 5u : 0u;
             assert(fesetround(FE_DOWNWARD) == 0);

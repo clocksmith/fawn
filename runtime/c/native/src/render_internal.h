@@ -14,6 +14,7 @@ bool native_render_interfaces(const native_stage stages[2], size_t stage_count, 
     const WGPUFragmentState *fragment, bool alpha_to_coverage, bool point_list,
     const native_graphics_limits *caps, const WGPULimits *limits);
 /* A fragment stage writing frag_depth needs a depth-stencil format with depth. */
+bool native_fragment_writes_depth(const native_stage *fragment);
 bool native_render_fragment_depth(const native_stage stages[2], size_t stage_count,
     const WGPUDepthStencilState *depth_stencil);
 /* features: the device's enabled NATIVE_FEATURE bits (formats, blending, depth clipping). */

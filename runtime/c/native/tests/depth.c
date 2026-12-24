@@ -399,6 +399,83 @@ static void fragment_builtins(state *s, WGPUShaderModule plain, WGPUBuffer verti
     wgpuShaderModuleRelease(masked);
     wgpuShaderModuleRelease(replaced);
 }
+/* The stored frag_depth is clamped to the viewport's depth range, which a later
+ * draw changes while pipeline and bindings stay. The runtime-sized array also
+ * checks that its length survives next to the range. */
+static void fragment_depth_range(state *s)
+{
+    WGPUShaderModule module = wgsl(s,"@group(0) @binding(0) var<storage,read> depths:array<f32>;"
+        "@fragment fn fragment(@builtin(position) at:vec4f)->@builtin(frag_depth) f32{"
+        "return depths[min(u32(at.x)+2u*u32(at.y),arrayLength(&depths)-1u)];}");
+    const float positions[3][2] = {{-1,-1},{3,-1},{-1,3}}, depths[4] = {0,7,.5f,.55f};
+    vertex data[3];
+    for (size_t i = 0; i < 3; ++i) data[i] = (vertex){.position={positions[i][0],positions[i][1],.5f,1}};
+    WGPUBuffer vertices = buffer(s,sizeof(data),WGPUBufferUsage_Vertex|WGPUBufferUsage_CopyDst);
+    WGPUBuffer values = buffer(s,sizeof(depths),WGPUBufferUsage_Storage|WGPUBufferUsage_CopyDst);
+    wgpuQueueWriteBuffer(s->queue,vertices,0,data,sizeof(data));
+    wgpuQueueWriteBuffer(s->queue,values,0,depths,sizeof(depths));
+    WGPUVertexAttribute attributes[2] = {{.format=WGPUVertexFormat_Float32x4,.shaderLocation=0},
+        {.format=WGPUVertexFormat_Float32x4,.offset=16,.shaderLocation=1}};
+    WGPUVertexBufferLayout layout = {.arrayStride=sizeof(vertex),.attributeCount=2,.attributes=attributes};
+    WGPUFragmentState fragment = {.module=module};
+    WGPUDepthStencilState depth = WGPU_DEPTH_STENCIL_STATE_INIT;
+    depth.format = WGPUTextureFormat_Depth32Float;
+    depth.depthWriteEnabled = WGPUOptionalBool_True;
+    depth.depthCompare = WGPUCompareFunction_Always;
+    WGPURenderPipelineDescriptor descriptor = WGPU_RENDER_PIPELINE_DESCRIPTOR_INIT;
+    descriptor.vertex = (WGPUVertexState){.module=module,.bufferCount=1,.buffers=&layout};
+    descriptor.fragment = &fragment;
+    descriptor.depthStencil = &depth;
+    WGPURenderPipeline pipeline = wgpuDeviceCreateRenderPipeline(s->device,&descriptor);
+    assert(pipeline);
+    WGPUBindGroupLayout group_layout = wgpuRenderPipelineGetBindGroupLayout(pipeline,0);
+    WGPUBindGroupEntry entry = {.binding=0,.buffer=values,.size=sizeof(depths)};
+    WGPUBindGroupDescriptor group_desc = {.layout=group_layout,.entryCount=1,.entries=&entry};
+    WGPUBindGroup bindings = wgpuDeviceCreateBindGroup(s->device,&group_desc);
+    WGPUTexture image = texture(s,WGPUTextureFormat_Depth32Float,WGPUTextureUsage_RenderAttachment|WGPUTextureUsage_CopySrc,1);
+    WGPUTextureView view = wgpuTextureCreateView(image,NULL);
+    assert(bindings && view);
+    WGPURenderPassDepthStencilAttachment attachment = WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_INIT;
+    attachment.view = view;
+    attachment.depthLoadOp = WGPULoadOp_Clear;
+    attachment.depthStoreOp = WGPUStoreOp_Store;
+    attachment.depthClearValue = 0;
+    WGPURenderPassDescriptor pass_desc = {.depthStencilAttachment=&attachment};
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device,NULL);
+    WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(encoder,&pass_desc);
+    assert(pass);
+    wgpuRenderPassEncoderSetPipeline(pass,pipeline);
+    wgpuRenderPassEncoderSetBindGroup(pass,0,bindings,0,NULL);
+    wgpuRenderPassEncoderSetVertexBuffer(pass,0,vertices,0,WGPU_WHOLE_SIZE);
+    wgpuRenderPassEncoderSetScissorRect(pass,0,0,1,2);
+    wgpuRenderPassEncoderSetViewport(pass,0,0,2,2,.25f,.75f);
+    wgpuRenderPassEncoderDraw(pass,3,1,0,0); /* left: 0 and .5 */
+    wgpuRenderPassEncoderSetScissorRect(pass,1,0,1,2);
+    wgpuRenderPassEncoderSetViewport(pass,0,0,2,2,.125f,.375f);
+    wgpuRenderPassEncoderDraw(pass,3,1,0,0); /* right: 7 and .55 */
+    end(pass);
+    WGPUBuffer readback = buffer(s,512,WGPUBufferUsage_MapRead|WGPUBufferUsage_CopyDst);
+    texture_to_buffer(encoder,image,readback,0,2,2);
+    submit(s,encoder);
+    const float expected[4] = {.25f,.375f,.5f,.375f};
+    const unsigned char *bytes = map(s,readback,512);
+    for (size_t i = 0; i < 4; ++i) {
+        float stored;
+        memcpy(&stored,bytes + i / 2 * 256 + i % 2 * 4,sizeof(stored));
+        if (stored != expected[i]) fprintf(stderr,"frag_depth %zu: %g, expected %g\n",i,(double)stored,(double)expected[i]);
+        assert(stored == expected[i]);
+    }
+    wgpuBufferUnmap(readback);
+    wgpuBufferRelease(readback);
+    wgpuTextureViewRelease(view);
+    wgpuTextureRelease(image);
+    wgpuBindGroupRelease(bindings);
+    wgpuBindGroupLayoutRelease(group_layout);
+    wgpuRenderPipelineRelease(pipeline);
+    wgpuBufferRelease(values);
+    wgpuBufferRelease(vertices);
+    wgpuShaderModuleRelease(module);
+}
 /* A constant bias of 2^20 at z .5 in depth32float (r = 2^-24) writes .5625, so
  * a later .55 draw passes Less; a .03 clamp writes .53 and the .55 draw fails. */
 static void depth_bias(state *s, WGPUShaderModule module)
@@ -521,6 +598,7 @@ int main(void)
     array_aspects(&s,module,vertices);
     negative_states(&s,module);
     fragment_builtins(&s,module,vertices);
+    fragment_depth_range(&s);
     depth_bias(&s,module);
     assert(!s.errors && s.validation_errors == 8);
     wgpuBufferRelease(vertices);
@@ -529,6 +607,6 @@ int main(void)
     wgpuDeviceRelease(s.device);
     wgpuAdapterRelease(s.adapter);
     wgpuInstanceRelease(s.instance);
-    printf("PASS public depth/stencil: zero publication, genuine vertex-only depth draw, depth ordering/read-only bundles, selected array/mip aspects through 2D and single-layer 2D array views, dynamic stencil, culled writes, same-batch discard/reinitialize preserving the other aspect, frag_depth/sample_mask/sample_index fragment builtins, constant and clamped depth bias, early releases and admission negatives %s\n", adapter_class_scope());
+    printf("PASS public depth/stencil: zero publication, genuine vertex-only depth draw, depth ordering/read-only bundles, selected array/mip aspects through 2D and single-layer 2D array views, dynamic stencil, culled writes, same-batch discard/reinitialize preserving the other aspect, frag_depth/sample_mask/sample_index fragment builtins, frag_depth clamped to the viewport's depth range, constant and clamped depth bias, early releases and admission negatives %s\n", adapter_class_scope());
     return 0;
 }

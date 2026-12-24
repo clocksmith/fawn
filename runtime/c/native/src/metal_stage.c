@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "metal_binding_internal.h"
+#include "render_internal.h"
 #include <string.h>
 
 bool native_metal_stage_map_build(const native_pipeline *pipeline, const native_stage *stage,
@@ -113,9 +114,12 @@ bool native_metal_stage_map_build(const native_pipeline *pipeline, const native_
     if (buffers != entry->buffer_count || entry->sizes_bytes != required_sizes_bytes ||
         entry->sizes_slot != (required_sizes_bytes ? DOE_COMPILER_METAL_SIZES_SLOT : UINT32_MAX) ||
         map->immediate_bytes > DOE_MTL_IMMEDIATE_BYTES) return false;
-    /* Immediate data rides in the size table (DOE_COMPILER_METAL_IMMEDIATE_OFFSET),
-     * so an entry with immediates binds that table even without runtime sizes. */
-    const uint32_t table_slot = required_sizes_bytes || map->immediate_bytes ? DOE_COMPILER_METAL_SIZES_SLOT : UINT32_MAX;
+    /* Immediate data and the depth range of a fragment entry that writes
+     * frag_depth ride in the size table, so such an entry binds that table even
+     * without runtime sizes. */
+    map->depth_range = expected_stage == DOE_COMPILER_STAGE_FRAGMENT && native_fragment_writes_depth(stage);
+    const uint32_t table_slot = required_sizes_bytes || map->immediate_bytes || map->depth_range ?
+        DOE_COMPILER_METAL_SIZES_SLOT : UINT32_MAX;
     *out = (doe_mtl_shader_stage){view->text, view->text_size, entry->name, table_slot};
     return true;
 }

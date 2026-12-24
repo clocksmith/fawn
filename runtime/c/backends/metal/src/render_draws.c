@@ -165,6 +165,14 @@ doe_mtl_status doe_mtl_render_draw_preflight(doe_mtl_commands *commands,
         draw->vertex.immediates.bytes, draw->vertex.immediates.size);
     if (draw->fragment.immediates.size) memcpy(native->fragment_immediates,
         draw->fragment.immediates.bytes, draw->fragment.immediates.size);
+    if (pipeline->fragment_depth_range) {
+        const float range[2] = {draw->viewport_enabled ? (float)draw->viewport.min_depth : 0.0f,
+            draw->viewport_enabled ? (float)draw->viewport.max_depth : 1.0f};
+        const size_t used = draw->fragment.immediates.size;
+        memset((unsigned char *)native->fragment_immediates + used, 0, DOE_MTL_IMMEDIATE_BYTES - used);
+        memcpy(native->fragment_immediates + DOE_MTL_IMMEDIATE_BYTES / 4, range, sizeof(range));
+        native->values.fragment.immediates.size = DOE_MTL_IMMEDIATE_BYTES + sizeof(range);
+    }
     native->values.vertex.immediates.bytes = native->vertex_immediates;
     native->values.fragment.immediates.bytes = native->fragment_immediates;
     return DOE_MTL_OK;

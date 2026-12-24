@@ -70,6 +70,7 @@ void metal_private_initialization(MetalEmitter *, const EntryRecord *);
 void metal_functions(MetalEmitter *);
 void metal_graphics_context(MetalEmitter *);
 void metal_graphics_wrapper(MetalEmitter *, uint32_t);
+bool metal_clamps_depth(MetalEmitter *);
 void metal_stage_input(MetalEmitter *, const IrInstruction *);
 void metal_entry_name(MetalEmitter *, uint32_t);
 void metal_resource_parameters(MetalEmitter *, const EntryRecord *, bool *);

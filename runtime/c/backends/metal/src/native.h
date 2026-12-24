@@ -19,11 +19,13 @@ typedef struct doe_mtl_native_binding {
     uint32_t size;
 } doe_mtl_native_binding;
 
+/* What the size table carries after the sizes: immediates, then a depth range. */
+enum { DOE_MTL_STAGE_WORDS = (DOE_MTL_IMMEDIATE_BYTES + 2 * sizeof(float)) / 4 };
 typedef struct doe_mtl_native_resources {
     doe_mtl_native_binding buffers[DOE_MTL_BUFFER_SLOTS];
     void *textures[DOE_MTL_TEXTURE_SLOTS];
     void *samplers[DOE_MTL_SAMPLER_SLOTS];
-    uint32_t immediate_words[DOE_MTL_IMMEDIATE_BYTES / 4], immediate_size; /* In the size table. */
+    uint32_t immediate_words[DOE_MTL_STAGE_WORDS], immediate_size; /* In the size table. */
     uint32_t texture_count, sampler_count; /* Highest occupied slot plus one. */
 } doe_mtl_native_resources;
 /* Whole-pass guard plan, borrowed only by the native callback. All entries
@@ -72,7 +74,7 @@ typedef struct doe_mtl_native_render_pass {
 typedef struct doe_mtl_native_render_draw {
     void *pipeline, *depth_stencil;
     uint32_t vertex_sizes_slot, fragment_sizes_slot;
-    uint32_t vertex_immediates[16], fragment_immediates[16];
+    uint32_t vertex_immediates[DOE_MTL_STAGE_WORDS], fragment_immediates[DOE_MTL_STAGE_WORDS];
     void *index_buffer;
     size_t index_offset;
     void *indirect_arguments;

@@ -102,6 +102,19 @@ static bool generated_mask(MetalEmitter *e, const StageEntry *entry, bool vertex
     }
     return true;
 }
+static bool writes_depth(const StageInterface *leaf) {
+    return leaf->direction == DOE_COMPILER_INTERFACE_OUTPUT && leaf->builtin == DOE_COMPILER_BUILTIN_FRAG_DEPTH;
+}
+/* WebGPU clamps frag_depth to the viewport's depth range, while Metal clamps it
+ * to 0 and 1 only. The current entry of a render pipeline does it itself. */
+bool metal_clamps_depth(MetalEmitter *e) {
+    if (e->source->specialization == NULL || !e->source->specialization->metal_pipeline) return false;
+    const StageEntry *entry = stage_entry(e, e->current_entry);
+    if (entry == NULL) return false;
+    for (uint32_t i = 0u; i < entry->interface_count; ++i)
+        if (writes_depth(&e->source->stages->interfaces[entry->interface_first + i])) return true;
+    return false;
+}
 static uint32_t interface_type(MetalEmitter *e, uint32_t index, const StageEntry *entry,
         uint32_t direction, bool vertex) {
     uint32_t count = 0u;
@@ -211,8 +224,11 @@ void metal_graphics_wrapper(MetalEmitter *e, uint32_t index) {
                 }
                 continue;
             }
-            metal_format(e, "    output.field%u = value", i);
+            const bool clamped = writes_depth(leaf) && metal_clamps_depth(e);
+            metal_format(e, "    output.field%u = %svalue", i, clamped ? "clamp(" : "");
             if (leaf->member != NO_ID) metal_format(e, ".m%u", leaf->member);
+            if (clamped) metal_format(e, ", as_type<float>(sizes[%u]), as_type<float>(sizes[%u]))",
+                DOE_COMPILER_METAL_DEPTH_RANGE_OFFSET / 4u, DOE_COMPILER_METAL_DEPTH_RANGE_OFFSET / 4u + 1u);
             if (!vertex && leaf->builtin == DOE_COMPILER_BUILTIN_SAMPLE_MASK && sample_mask(e) != UINT32_MAX)
                 metal_format(e, " & 0x%08xu", sample_mask(e));
             metal_text(e, ";\n");

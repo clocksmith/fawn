@@ -237,6 +237,7 @@ WGPURenderPipeline native_metal_create_render_pipeline(native_device *device,
             &payload->metal_graphics->stages[1], &native.fragment)) ||
         !vertices(payload, &descriptor->vertex, native.vertex.sizes_slot, &resource, &native, layouts, attributes)))
         status = DOE_RESOURCE_UNSUPPORTED;
+    native.fragment_depth_range = payload->metal_graphics->stages[1].depth_range;
     resource.immediate_required_bytes = payload->immediate_required_bytes;
     doe_resource_binding_minimum minimums[NATIVE_MAX_PIPELINE_BINDINGS];
     resource.minimums = minimums;

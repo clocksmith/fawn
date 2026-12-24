@@ -201,6 +201,42 @@ static void mixed_draw_lifetime(void) {
     assert(doe_mtl_commands_poll(commands, NULL) == DOE_MTL_OK);
     assert(doe_mtl_commands_release(commands) == DOE_MTL_OK); mock_assert_closed(&mock);
 }
+/* A fragment stage that reads the depth range gets the draw's own, as floats,
+ * behind its immediates; other stages keep exactly what the caller gave. */
+static void fragment_depth_range(void) {
+    mock_native mock;
+    doe_mtl_context *context = context_new(&mock);
+    doe_mtl_texture_view *view = view_new(context, DOE_MTL_RGBA8_UNORM);
+    doe_mtl_render_pass_desc pass = pass_new(view);
+    doe_mtl_render_pipeline_desc desc = pipeline_desc();
+    doe_mtl_render_pipeline *pipeline = NULL;
+    desc.fragment_depth_range = true;
+    assert(doe_mtl_render_pipeline_create(context, &desc, &pipeline, NULL) == DOE_MTL_INVALID_ARGUMENT);
+    desc.fragment.sizes_slot = 30;
+    pipeline = pipeline_new(context, desc);
+    doe_mtl_render_draw draws[2] = {draw_new(pipeline), draw_new(pipeline)};
+    const uint32_t word = 9;
+    draws[1].fragment.immediates = (doe_mtl_immediate_binding){&word, 4};
+    draws[1].viewport_enabled = true;
+    draws[1].viewport = (doe_mtl_viewport){0, 0, 16, 8, 0.25, 0.75};
+    doe_mtl_commands *commands = commands_new(context);
+    assert(doe_mtl_commands_render(commands, &pass, draws, 2, NULL) == DOE_MTL_OK);
+    for (size_t i = 0; i < 2; ++i) {
+        const doe_mtl_immediate_binding *carried = &mock.render_draws[i].values.fragment.immediates;
+        uint32_t words[DOE_MTL_IMMEDIATE_BYTES / 4 + 2];
+        float range[2];
+        assert(carried->size == sizeof(words) && mock.render_draws[i].values.vertex.immediates.size == 0);
+        memcpy(words, mock.render_draws[i].fragment_immediates, sizeof(words));
+        memcpy(range, words + DOE_MTL_IMMEDIATE_BYTES / 4, sizeof(range));
+        assert(words[0] == (i ? word : 0) && words[1] == 0 && words[DOE_MTL_IMMEDIATE_BYTES / 4 - 1] == 0);
+        assert(range[0] == (i ? 0.25f : 0.0f) && range[1] == (i ? 0.75f : 1.0f));
+    }
+    complete(&mock, commands);
+    doe_mtl_render_pipeline_release(pipeline);
+    doe_mtl_texture_view_release(view);
+    doe_mtl_context_release(context);
+    mock_assert_closed(&mock);
+}
 static void depth_stencil(void) {
     mock_native mock;
     doe_mtl_context *context = context_new(&mock);
@@ -536,7 +572,7 @@ int main(void) {
     viewport_device_bounds();
     dual_source();
     coverage_and_empty_raster();
-    constructors(); clear_load_store(); attachment_subresource(); mixed_draw_lifetime(); depth_stencil();
+    constructors(); clear_load_store(); attachment_subresource(); mixed_draw_lifetime(); fragment_depth_range(); depth_stencil();
     preflight_atomicity(); fetch_bounds_and_faults();
     aliases_devices_and_leases(); same_texture_sampling(); volume_slices(); index_and_attachment_ranges();
     puts("Metal render ownership controls: 12 groups passed; no shader/raster/GPU execution");

@@ -40,6 +40,8 @@ static doe_mtl_status pipeline_validate(const doe_mtl_context *context, const do
     if (desc->override_sample_mask && (desc->sample_mask & active_samples) != active_samples)
         return DOE_MTL_UNSUPPORTED;
     if (desc->fragment.msl != NULL && !stage_valid(desc->fragment)) return DOE_MTL_INVALID_ARGUMENT;
+    if (desc->fragment_depth_range && (desc->fragment.msl == NULL || desc->fragment.sizes_slot == UINT32_MAX))
+        return DOE_MTL_INVALID_ARGUMENT;
     if (desc->fragment.msl == NULL && (desc->fragment.msl_length != 0 || desc->fragment.entrypoint != NULL))
         return DOE_MTL_INVALID_ARGUMENT;
     for (i = 0; i < desc->color_count; ++i) {

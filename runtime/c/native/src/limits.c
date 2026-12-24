@@ -105,6 +105,8 @@ _Static_assert(DOE_COMPILER_METAL_SIZES_SLOT == DOE_MTL_BUFFER_SLOTS - 1,
 _Static_assert(DOE_COMPILER_METAL_IMMEDIATE_OFFSET == (unsigned)DOE_MTL_IMMEDIATE_OFFSET &&
     (int)DOE_RESOURCE_MAX_IMMEDIATE_BYTES <= (int)DOE_MTL_IMMEDIATE_BYTES,
     "compiler and backend agree where immediate data sits in the size table");
+_Static_assert(DOE_COMPILER_METAL_DEPTH_RANGE_OFFSET == (unsigned)DOE_MTL_DEPTH_RANGE_OFFSET,
+    "compiler and backend agree where the depth range sits in the size table");
 enum { METAL_STORAGE_TEXTURES_PER_STAGE = 8, METAL_VERTEX_ATTRIBUTES = 30 };
 _Static_assert((int)METAL_VERTEX_ATTRIBUTES <= (int)DOE_MTL_VERTEX_ATTRIBUTES, "Metal vertex attributes fit backend storage");
 _Static_assert(2 * (SAMPLED_PER_STAGE + SAMPLERS_PER_STAGE + METAL_STORAGE_BUFFERS_PER_STAGE +
