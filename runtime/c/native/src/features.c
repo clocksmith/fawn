@@ -359,9 +359,9 @@ static bool wgsl_feature_reported(WGPUWGSLLanguageFeatureName feature)
     case WGPUWGSLLanguageFeatureName_TextureAndSamplerLet:
     case WGPUWGSLLanguageFeatureName_ImmediateAddressSpace:
     case WGPUWGSLLanguageFeatureName_SwizzleAssignment:
+    case WGPUWGSLLanguageFeatureName_LinearIndexing:
         return true; /* Canonical references/aliases and all three native immediate transports. */
     case WGPUWGSLLanguageFeatureName_TextureFormatsTier1: /* Extended storage formats rejected. */
-    case WGPUWGSLLanguageFeatureName_LinearIndexing: /* Linear index builtins rejected. */
     case WGPUWGSLLanguageFeatureName_BufferView: /* Untyped buffers rejected. */
     case WGPUWGSLLanguageFeatureName_FragmentDepth: /* Not admitted: no public-path probe yet. */
         return false;

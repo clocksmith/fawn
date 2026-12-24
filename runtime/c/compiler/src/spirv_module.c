@@ -543,6 +543,7 @@ static uint32_t builtin_decoration(InputKind kind) {
         case INPUT_SUBGROUP_INVOCATION: return 41u;
         case INPUT_NUM_SUBGROUPS: return 38u;
         case INPUT_SUBGROUP_ID: return 40u;
+        case INPUT_GLOBAL_INDEX: case INPUT_WORKGROUP_INDEX: break; /* Computed, never declared. */
     }
     return 0u;
 }

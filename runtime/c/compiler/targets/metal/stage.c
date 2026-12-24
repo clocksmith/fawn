@@ -196,7 +196,7 @@ static bool entry_admit(MetalEmitter *e, const EntryRecord *entry) {
         return false;
     }
     e->offset = c->functions[entry->function].name.offset;
-    const uint32_t supported_inputs = (1u << (INPUT_SUBGROUP_ID + 1u)) - 1u;
+    const uint32_t supported_inputs = (1u << (INPUT_WORKGROUP_INDEX + 1u)) - 1u;
     if ((entry->source_input_mask & ~supported_inputs) != 0u) {
         metal_error(e, "Metal builtin input has no implemented lowering");
         return false;

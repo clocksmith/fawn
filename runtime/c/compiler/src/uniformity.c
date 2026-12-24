@@ -99,7 +99,7 @@ static bool require_uniform(Uniformity *a,uint32_t bit,uint32_t offset) {
 }
 static uint32_t varying(const Uniformity *a) {return a->seed==NO_ID?1u:0u;}
 static bool uniform_input(const Uniformity *a, InputKind kind) {
-    return kind == INPUT_WORKGROUP || kind == INPUT_NUM_WORKGROUPS ||
+    return kind == INPUT_WORKGROUP || kind == INPUT_NUM_WORKGROUPS || kind == INPUT_WORKGROUP_INDEX ||
         kind == INPUT_SUBGROUP_SIZE || kind == INPUT_NUM_SUBGROUPS ||
         (a->subgroup && kind == INPUT_SUBGROUP_ID);
 }
@@ -135,7 +135,7 @@ static bool name_bit(Uniformity *a,NameSpan name,uint32_t cf,uint32_t *out) {
             if (!stage_graphics(&a->compiler->functions[a->compiler->current_function])) {
                 /* The analysis does not separate the members of a structure. */
                 const uint32_t kinds = sema_compute_input_mask(a->source, identity.index);
-                for (uint32_t kind = INPUT_GLOBAL_INVOCATION; kind <= INPUT_SUBGROUP_ID; ++kind)
+                for (uint32_t kind = INPUT_GLOBAL_INVOCATION; kind <= INPUT_WORKGROUP_INDEX; ++kind)
                     if ((kinds & 1u << kind) != 0u && !uniform_input(a, (InputKind)kind)) *out = varying(a);
                 return true;
             }

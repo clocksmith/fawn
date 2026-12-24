@@ -72,7 +72,7 @@ struct doe_resource_bind_group {
 struct doe_resource_pipeline {
     resource_base base;
     doe_resource_pipeline_layout *layout;
-    uint32_t workgroup[3];
+    uint32_t workgroup[3], maximum_groups;
     uint64_t immediate_required_bytes;
     doe_resource_binding_minimum *minimums;
     size_t minimum_count;

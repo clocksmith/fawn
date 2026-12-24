@@ -35,10 +35,11 @@ static doe_vk_status record_dispatch(doe_vk_commands *commands, const doe_resour
     status = doe_vk_commands_set_immediates(commands, pipeline->handle.vulkan, immediates, immediate_bytes);
     if (status != DOE_VK_OK) return status;
     if (record->kind == DOE_COMMAND_DISPATCH_INDIRECT) {
-        status = native_dispatch_guard_initialize(pipeline->device);
+        status = native_dispatch_guard_initialize(pipeline->device,pipeline);
         if (status != DOE_VK_OK) return status;
         native_buffer *arguments = doe_resource_buffer_native(record->value.dispatch.indirect);
-        return doe_vk_commands_dispatch_indirect(commands,pipeline->device->dispatch_validator,
+        return doe_vk_commands_dispatch_indirect(commands,
+            pipeline->maximum_groups ? pipeline->dispatch_guard.vulkan : pipeline->device->dispatch_validator,
             pipeline->handle.vulkan,bindings,binding_count,arguments->handle.vulkan,
             record->value.dispatch.indirect_offset);
     }

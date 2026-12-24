@@ -3,6 +3,7 @@
 #include "metal_draw_guard.h"
 #include "metal_indirect.h"
 #include "d3d12_indirect.h"
+#include "../../common/include/doe_dispatch_guard.h"
 #include <string.h>
 
 /* The backend owns guard meaning, private scratch and GPU ordering. Compile its
@@ -23,17 +24,19 @@ static doe_vk_status compile_guard(native_device *device, const char *source,
     return DOE_VK_OK;
 }
 
-doe_vk_status native_dispatch_guard_initialize(native_device *device)
+doe_vk_status native_dispatch_guard_initialize(native_device *device, native_pipeline *pipeline)
 {
     if (device->backend.kind != WGPUBackendType_Vulkan) return DOE_VK_UNSUPPORTED;
-    if (device->dispatch_validator) return DOE_VK_OK;
+    const uint32_t total = pipeline ? pipeline->maximum_groups : 0;
+    doe_vk_dispatch_validator **guard = total ? &pipeline->dispatch_guard.vulkan : &device->dispatch_validator;
+    if (*guard) return DOE_VK_OK;
     uint32_t bound = device->backend.limits.maxComputeWorkgroupsPerDimension;
     uint32_t limits[3] = {bound,bound,bound};
     doe_vk_status status = doe_vk_dispatch_validator_validate(&device->backend.value.vulkan.caps,limits);
-    char source[DOE_VK_INDIRECT_SOURCE_CAPACITY];
+    char source[DOE_DISPATCH_GUARD_SOURCE_CAPACITY];
     size_t length = 0;
-    if (status == DOE_VK_OK)
-        status = doe_vk_dispatch_validator_source(limits,source,sizeof(source),&length);
+    if (status == DOE_VK_OK && doe_dispatch_guard_source_total(limits,total,source,sizeof(source),&length) !=
+        DOE_DISPATCH_GUARD_SOURCE_OK) status = DOE_VK_INVALID_STATE;
     doe_shader *shader = NULL;
     doe_shader_view view;
     if (status == DOE_VK_OK) status = compile_guard(device,source,length,&shader,&view);
@@ -41,7 +44,7 @@ doe_vk_status native_dispatch_guard_initialize(native_device *device)
         doe_vk_dispatch_validator_desc descriptor = {.spirv=view.words,.word_count=view.counts.words};
         memcpy(descriptor.max_workgroup_count,limits,sizeof(limits));
         status = doe_vk_dispatch_validator_create(device->backend.value.vulkan.context,
-            &descriptor,&device->dispatch_validator,NULL);
+            &descriptor,guard,NULL);
     }
     doe_shader_release(shader);
     return status;
@@ -89,11 +92,14 @@ void wgpuComputePassEncoderDispatchWorkgroupsIndirect(WGPUComputePassEncoder han
         device->backend.kind == WGPUBackendType_D3D12 || metal) ?
         doe_resource_compute_pass_dispatch_indirect(pass,(doe_resource_buffer *)arguments,offset) :
         doe_resource_compute_pass_invalidate(pass,DOE_RESOURCE_UNSUPPORTED);
+    doe_resource_pipeline *current = doe_resource_compute_pass_pipeline(pass);
+    doe_resource_pipeline_retain(current);
     native_unlock(device);
+    native_pipeline *pipeline = doe_resource_pipeline_native(current);
     native_failure failure = native_failure_status(NATIVE_OK);
-    if (metal && status == DOE_RESOURCE_OK) failure = native_metal_guard_initialize(device);
+    if (metal && status == DOE_RESOURCE_OK) failure = native_metal_guard_initialize(device,pipeline);
     if (device->backend.kind == WGPUBackendType_D3D12 && status == DOE_RESOURCE_OK)
-        failure = native_d3d12_guard_initialize(device);
+        failure = native_d3d12_guard_initialize(device,pipeline);
     if (failure.status != NATIVE_OK) {
         native_lock(device);
         doe_resource_status rejection = failure.status == NATIVE_OUT_OF_MEMORY ? DOE_RESOURCE_OUT_OF_MEMORY :
@@ -109,6 +115,7 @@ void wgpuComputePassEncoderDispatchWorkgroupsIndirect(WGPUComputePassEncoder han
     /* This call's ordinary device lease prevents a final drop under its mutex. */
     doe_resource_compute_pass_release(pass);
     native_unlock(device);
+    doe_resource_pipeline_release(current);
     native_device_release(device);
 }
 

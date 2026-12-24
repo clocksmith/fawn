@@ -12,13 +12,27 @@ void native_pipeline_release(void *userdata, void *handle)
     (void)userdata;
     native_pipeline *payload = handle;
     native_lock(payload->device);
-    if (payload->device->backend.kind == WGPUBackendType_Vulkan) doe_vk_pipeline_release(payload->handle.vulkan);
-    else if (payload->device->backend.kind == WGPUBackendType_Metal) doe_mtl_pipeline_release(payload->handle.metal);
-    else if (payload->device->backend.kind == WGPUBackendType_D3D12) native_d3d12_pipeline_close(payload);
+    if (payload->device->backend.kind == WGPUBackendType_Vulkan) {
+        doe_vk_dispatch_validator_release(payload->dispatch_guard.vulkan);
+        doe_vk_pipeline_release(payload->handle.vulkan);
+    } else if (payload->device->backend.kind == WGPUBackendType_Metal) {
+        doe_mtl_dispatch_guard_release(payload->dispatch_guard.metal);
+        doe_mtl_pipeline_release(payload->handle.metal);
+    } else if (payload->device->backend.kind == WGPUBackendType_D3D12) native_d3d12_pipeline_close(payload);
     native_unlock(payload->device);
     free(payload->metal_compute);
     free(payload->journal);
     free(payload);
+}
+
+/* https://gpuweb.github.io/gpuweb/#dom-gpucomputepassencoder-dispatchworkgroups:
+ * a linear index that the shader reads must fit in u32 for the whole dispatch. */
+static uint32_t maximum_groups(const DoeCompilerEntryV5 *entry)
+{
+    const uint32_t global = UINT32_C(1) << 9, group = UINT32_C(1) << 10;
+    if (entry->static_builtin_mask & global)
+        return UINT32_MAX / (entry->workgroup_size[0] * entry->workgroup_size[1] * entry->workgroup_size[2]);
+    return entry->static_builtin_mask & group ? UINT32_MAX : 0;
 }
 
 /* SPIR-V strings use little-endian packed bytes independent of host byte order.
@@ -203,6 +217,7 @@ static WGPUComputePipeline create_compute_pipeline(native_device *device,
         return NULL;
     }
     payload->device = device;
+    payload->maximum_groups = maximum_groups(entry);
     native_lock(device);
     doe_resource_pipeline_layout *layout = (doe_resource_pipeline_layout *)descriptor->layout;
     bool automatic = !layout;
@@ -245,6 +260,8 @@ static WGPUComputePipeline create_compute_pipeline(native_device *device,
                 native_pipeline_minimums(payload, minimums));
             if (resource_status == DOE_RESOURCE_OK)
                 resource_status = doe_resource_pipeline_require_immediates(pipeline, payload->immediate_required_bytes);
+            if (resource_status == DOE_RESOURCE_OK)
+                resource_status = doe_resource_pipeline_limit_groups(pipeline, payload->maximum_groups);
         }
     }
     if (automatic) doe_resource_pipeline_layout_release(layout);

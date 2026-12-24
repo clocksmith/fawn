@@ -672,6 +672,7 @@ doe_resource_status doe_resource_pipeline_create(const doe_resource_config *conf
     pipeline->minimums = NULL;
     pipeline->minimum_count = 0;
     pipeline->immediate_required_bytes = 0;
+    pipeline->maximum_groups = 0;
     resource_pipeline_layout_claim(layout);
     doe_resource_pipeline_layout_retain(layout);
     resource_init(&pipeline->base, config, native);
@@ -748,6 +749,12 @@ void *doe_resource_pipeline_native(const doe_resource_pipeline *pipeline)
 uint32_t doe_resource_pipeline_layout_immediate_size(const doe_resource_pipeline_layout *layout)
 {
     return layout ? layout->immediate_size : 0;
+}
+doe_resource_status doe_resource_pipeline_limit_groups(doe_resource_pipeline *pipeline, uint32_t total)
+{
+    if (!pipeline) return DOE_RESOURCE_INVALID_ARGUMENT;
+    pipeline->maximum_groups = total;
+    return DOE_RESOURCE_OK;
 }
 doe_resource_status doe_resource_pipeline_require_immediates(doe_resource_pipeline *pipeline, uint64_t mask)
 {

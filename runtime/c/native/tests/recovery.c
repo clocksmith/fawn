@@ -113,7 +113,7 @@ int main(void)
     s.queue = wgpuDeviceGetQueue(s.device);
     native_device *device = (native_device *)s.device;
     assert(device->timestamp_normalizer);
-    assert(native_dispatch_guard_initialize(device) == DOE_VK_OK);
+    assert(native_dispatch_guard_initialize(device,NULL) == DOE_VK_OK);
     assert(native_draw_guard_initialize(device) == DOE_VK_OK);
     WGPUBuffer target = buffer(&s,8,WGPUBufferUsage_CopyDst|WGPUBufferUsage_MapRead);
     WGPUBuffer retained = buffer(&s,8,WGPUBufferUsage_CopyDst);
@@ -195,7 +195,7 @@ int main(void)
     assert(native_settle_pending(device).complete);
     native_unlock(device);
     assert(device->timestamp_normalizer && !device->pending && !s.errors);
-    assert(native_dispatch_guard_initialize(device) == DOE_VK_OK);
+    assert(native_dispatch_guard_initialize(device,NULL) == DOE_VK_OK);
     assert(native_draw_guard_initialize(device) == DOE_VK_OK);
     wgpuQuerySetRelease(set);
     wgpuBufferRelease(resolved);

@@ -625,7 +625,7 @@ static bool entry_parameter(Parser *p, EntryInput *parameter) {
     if (!parser_punctuation(p, '@', "@builtin") || !parser_word(p, "builtin") ||
         !parser_punctuation(p, '(', "(")) return false;
     const Token *builtin = parser_peek(p);
-    if (!parser_compute_builtin(p, &parameter->kind))
+    if (!parser_compute_builtin(p, &parameter->kind) || input_linear(parameter->kind))
         return source_error(p->source, DOE_COMPILER_UNSUPPORTED, builtin->offset,
                              "unsupported compute input builtin");
     if (input_subgroup(parameter->kind) && (p->tokens->module_flags & MODULE_SUBGROUPS) == 0u)
@@ -649,6 +649,7 @@ static bool plain_compute_input(const Parser *p) {
     const Token *t = &p->tokens->tokens[p->cursor];
     const size_t left = p->tokens->token_count - p->cursor;
     if (left < 8u || t[0].kind != '@' || !parser_spelled(p, &t[1], "builtin")) return false;
+    if (parser_spelled(p, &t[3], "global_invocation_index") || parser_spelled(p, &t[3], "workgroup_index")) return false;
     const Token *type = &t[t[4].kind == ',' ? 8 : 7];
     return parser_spelled(p, type, "u32") || parser_spelled(p, type, "vec3u") || parser_spelled(p, type, "vec3");
 }
@@ -911,6 +912,7 @@ static bool module_directive(Parser *p, bool enable) {
         else if (!enable && (parser_spelled(p, extension, "texture_and_sampler_let") ||
                  parser_spelled(p, extension, "pointer_composite_access") ||
                  parser_spelled(p, extension, "swizzle_assignment") ||
+                 parser_spelled(p, extension, "linear_indexing") ||
                  parser_spelled(p, extension, "readonly_and_readwrite_storage_textures") ||
                  parser_spelled(p, extension, "unrestricted_pointer_parameters"))) {
             /* Shared SSA aliases, reference paths and native target contracts. */

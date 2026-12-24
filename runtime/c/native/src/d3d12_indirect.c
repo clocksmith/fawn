@@ -18,7 +18,7 @@ void native_d3d12_guard_code_release(native_d3d12_guard_code *code)
     free(code);
 }
 
-native_failure native_d3d12_guard_compile(native_device *device, native_d3d12_guard_code **out)
+native_failure native_d3d12_guard_compile(native_device *device, uint32_t total, native_d3d12_guard_code **out)
 {
     if (!device || !out || device->backend.kind != WGPUBackendType_D3D12)
         return native_failure_status(NATIVE_INVALID_ARGUMENT);
@@ -26,7 +26,7 @@ native_failure native_d3d12_guard_compile(native_device *device, native_d3d12_gu
     uint32_t limits[3] = {bound,bound,bound};
     char source[DOE_DISPATCH_GUARD_SOURCE_CAPACITY];
     size_t length = 0;
-    if (doe_dispatch_guard_source(limits,source,sizeof(source),&length) != DOE_DISPATCH_GUARD_SOURCE_OK)
+    if (doe_dispatch_guard_source_total(limits,total,source,sizeof(source),&length) != DOE_DISPATCH_GUARD_SOURCE_OK)
         return native_failure_status(NATIVE_INVALID_ARGUMENT);
     doe_shader *compiled = NULL;
     doe_shader_error error = {0};
@@ -117,7 +117,8 @@ native_failure native_d3d12_dispatch_indirect(native_command_handle *commands,
     native_d3d12_snapshot bindings;
     native_failure failure = native_d3d12_binding_snapshot(record,&bindings);
     if (failure.status != NATIVE_OK) return failure;
-    doe_dx_pipeline *guard = pipeline->device->d3d12_dispatch_guard;
+    doe_dx_pipeline *guard = pipeline->maximum_groups ? pipeline->dispatch_guard.d3d12 :
+        pipeline->device->d3d12_dispatch_guard;
     if (!guard || (bindings.metadata_index != UINT32_MAX &&
         bindings.metadata_index >= bindings.values.resources.buffer_count))
         return native_failure_status(NATIVE_INVALID_STATE);

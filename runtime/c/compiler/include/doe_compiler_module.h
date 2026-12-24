@@ -48,6 +48,7 @@ typedef struct {
     uint32_t stage, flags;
     DoeCompilerNameV4 name;
     uint32_t workgroup_size[3];
+    /* Bits 9 and 10 of the static mask: the entry reads global_invocation_index or workgroup_index. */
     uint32_t declared_builtin_mask, static_builtin_mask;
     uint32_t first_resource_reference, resource_reference_count;
     uint32_t first_workgroup_reference, workgroup_reference_count;

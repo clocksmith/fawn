@@ -75,6 +75,11 @@ void doe_resource_compute_pass_retain(doe_resource_compute_pass *pass)
     if (pass) resource_retain(&pass->base);
 }
 
+doe_resource_pipeline *doe_resource_compute_pass_pipeline(const doe_resource_compute_pass *pass)
+{
+    return pass ? pass->pipeline : NULL;
+}
+
 void doe_resource_compute_pass_release(doe_resource_compute_pass *pass)
 {
     if (!pass || !resource_last_reference(&pass->base)) return;
@@ -148,6 +153,8 @@ doe_resource_status doe_resource_compute_pass_dispatch(doe_resource_compute_pass
     doe_resource_status status = active(pass);
     if (status != DOE_RESOURCE_OK) return status;
     if (!pass->pipeline) return resource_encoder_fail(pass->encoder, DOE_RESOURCE_STATE);
+    const uint32_t maximum = pass->pipeline->maximum_groups;
+    if (maximum && x && y && z > maximum / x / y) return resource_encoder_fail(pass->encoder, DOE_RESOURCE_RANGE);
     if ((pass->immediates.initialized_bytes & pass->pipeline->immediate_required_bytes) !=
         pass->pipeline->immediate_required_bytes) return resource_encoder_fail(pass->encoder, DOE_RESOURCE_STATE);
     size_t count = pass->pipeline->layout->count;

@@ -388,6 +388,9 @@ doe_resource_status doe_resource_pipeline_create(const doe_resource_config *conf
 /* Set before publishing a new pipeline, like binding minimum requirements.
  * The byte mask excludes compiler-declared padding and must fit its layout. */
 doe_resource_status doe_resource_pipeline_require_immediates(doe_resource_pipeline *pipeline, uint64_t mask);
+/* The most workgroups one direct dispatch may have in all; 0, the default, sets
+ * no such limit. Set before publishing the pipeline. */
+doe_resource_status doe_resource_pipeline_limit_groups(doe_resource_pipeline *pipeline, uint32_t total);
 uint32_t doe_resource_pipeline_layout_immediate_size(const doe_resource_pipeline_layout *layout);
 /* A buffer binding the pipeline's shader requires at least `size` bytes of.
  * Each dispatch or draw checks the bound buffer binding against it (WebGPU's
@@ -650,6 +653,8 @@ void *doe_resource_pipeline_device(const doe_resource_pipeline *pipeline);
 void *doe_resource_encoder_device(const doe_resource_encoder *encoder);
 void *doe_resource_commands_device(const doe_resource_commands *commands);
 void *doe_resource_compute_pass_device(const doe_resource_compute_pass *pass);
+/* The pipeline set last, borrowed from the pass; NULL before the first one. */
+doe_resource_pipeline *doe_resource_compute_pass_pipeline(const doe_resource_compute_pass *pass);
 WGPUBufferMapState doe_resource_buffer_map_state(const doe_resource_buffer *buffer);
 WGPUMapMode doe_resource_buffer_map_mode(const doe_resource_buffer *buffer);
 doe_resource_status doe_resource_buffer_map_span(const doe_resource_buffer *buffer, uint64_t *offset, uint64_t *size);

@@ -28,14 +28,14 @@ static bool guard_description(const doe_shader_view *view, uint32_t bound,
     return true;
 }
 
-static native_failure compile_guard(native_device *device, doe_shader **out,
+static native_failure compile_guard(native_device *device, uint32_t total, doe_shader **out,
     doe_mtl_dispatch_guard_desc *desc)
 {
     uint32_t bound = device->backend.limits.maxComputeWorkgroupsPerDimension;
     const uint32_t limits[3] = {bound,bound,bound};
     char source[DOE_DISPATCH_GUARD_SOURCE_CAPACITY];
     size_t length = 0;
-    if (doe_dispatch_guard_source(limits,source,sizeof(source),&length) != DOE_DISPATCH_GUARD_SOURCE_OK)
+    if (doe_dispatch_guard_source_total(limits,total,source,sizeof(source),&length) != DOE_DISPATCH_GUARD_SOURCE_OK)
         return native_failure_status(NATIVE_INVALID_ARGUMENT);
     doe_shader *compiled = NULL;
     doe_shader_error error = {0};
@@ -61,28 +61,30 @@ static native_failure compile_guard(native_device *device, doe_shader **out,
     return native_failure_status(NATIVE_OK);
 }
 
-native_failure native_metal_guard_initialize(native_device *device)
+native_failure native_metal_guard_initialize(native_device *device, native_pipeline *pipeline)
 {
     if (!device || device->backend.kind != WGPUBackendType_Metal)
         return native_failure_status(NATIVE_INVALID_ARGUMENT);
+    const uint32_t total = pipeline ? pipeline->maximum_groups : 0;
+    doe_mtl_dispatch_guard **guard = total ? &pipeline->dispatch_guard.metal : &device->metal_dispatch_guard;
     native_device_retain(device);
     native_lock(device);
     native_failure failure = native_failure_status(native_device_result(device));
-    bool ready = device->metal_dispatch_guard != NULL;
+    bool ready = *guard != NULL;
     native_unlock(device);
     doe_shader *compiled = NULL;
     doe_mtl_dispatch_guard_desc desc = {0};
-    if (failure.status == NATIVE_OK && !ready) failure = compile_guard(device,&compiled,&desc);
+    if (failure.status == NATIVE_OK && !ready) failure = compile_guard(device,total,&compiled,&desc);
     if (failure.status == NATIVE_OK && compiled) {
         native_lock(device);
         failure = native_failure_status(native_device_result(device));
-        if (failure.status == NATIVE_OK && !device->metal_dispatch_guard) {
+        if (failure.status == NATIVE_OK && !*guard) {
             /* Canonical source compilation finished above. Actual MTLLibrary /
              * PSO creation retains the existing private context serialization;
              * its loader is already live and no user callback runs here. */
             doe_mtl_error error = {0};
             doe_mtl_status status = doe_mtl_dispatch_guard_create(device->backend.value.metal.context,
-                &desc,&device->metal_dispatch_guard,&error);
+                &desc,guard,&error);
             failure = native_failure_metal(status,&error);
         }
         native_unlock(device);
@@ -99,7 +101,8 @@ native_failure native_metal_dispatch_indirect(doe_mtl_commands *commands,
 {
     native_pipeline *pipeline = doe_resource_pipeline_native(record->value.dispatch.pipeline);
     native_device *device = pipeline->device;
-    if (!pipeline->metal_compute || !device->metal_dispatch_guard)
+    doe_mtl_dispatch_guard *guard = pipeline->maximum_groups ? pipeline->dispatch_guard.metal : device->metal_dispatch_guard;
+    if (!pipeline->metal_compute || !guard)
         return native_failure_status(NATIVE_INVALID_STATE);
     doe_resource_binding resolved[NATIVE_MAX_PIPELINE_BINDINGS];
     doe_resource_status status = native_resolve_resources(pipeline,
@@ -112,7 +115,7 @@ native_failure native_metal_dispatch_indirect(doe_mtl_commands *commands,
     native_buffer *arguments = doe_resource_buffer_native(record->value.dispatch.indirect);
     if (!arguments || !arguments->handle.metal) return native_failure_status(NATIVE_INVALID_ARGUMENT);
     const doe_mtl_render_bindings *bindings = &snapshot.bindings;
-    const doe_mtl_indirect_dispatch dispatch = {.guard=device->metal_dispatch_guard,.pipeline=pipeline->handle.metal,
+    const doe_mtl_indirect_dispatch dispatch = {.guard=guard,.pipeline=pipeline->handle.metal,
         .buffers=bindings->buffers,.buffer_count=bindings->buffer_count,
         .textures=bindings->textures,.texture_count=bindings->texture_count,
         .samplers=bindings->samplers,.sampler_count=bindings->sampler_count,

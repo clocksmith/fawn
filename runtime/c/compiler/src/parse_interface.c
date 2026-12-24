@@ -8,7 +8,8 @@ bool parser_compute_builtin(const Parser *p, InputKind *kind) {
         [INPUT_WORKGROUP] = "workgroup_id", [INPUT_NUM_WORKGROUPS] = "num_workgroups",
         [INPUT_LOCAL_INDEX] = "local_invocation_index", [INPUT_SUBGROUP_SIZE] = "subgroup_size",
         [INPUT_SUBGROUP_INVOCATION] = "subgroup_invocation_id", [INPUT_NUM_SUBGROUPS] = "num_subgroups",
-        [INPUT_SUBGROUP_ID] = "subgroup_id"};
+        [INPUT_SUBGROUP_ID] = "subgroup_id", [INPUT_GLOBAL_INDEX] = "global_invocation_index",
+        [INPUT_WORKGROUP_INDEX] = "workgroup_index"};
     for (uint32_t i = 0u; i < sizeof(names) / sizeof(names[0]); ++i)
         if (parser_spelled(p, parser_peek(p), names[i])) { *kind = (InputKind)i; return true; }
     return false;

@@ -23,6 +23,13 @@ struct S { v:vec3f,w:array<vec4u,2> }
 fn put(p:ptr<function,vec4u>,i:u32){p.zx=vec2u(1u,2u);(*p).wy+=p.xx;p.wzy.yx=p.xy;p.xyz[i]=3u;}
 @compute @workgroup_size(1)fn main(){var x=fixed;let i=x.x;put(&x,i);(x.yz)=x.wx;
 out.w[i].xyz=x.zyx;out.v.zy=vec2(0.5,1);out.v.rgb*=2.0;}'''
+LINEAR = '''requires linear_indexing;
+struct Input { @builtin(workgroup_index)w:u32,@builtin(num_workgroups)n:vec3u }
+@group(0)@binding(0)var<storage,read_write>out:array<vec4u>;
+var<workgroup>shared_value:u32;
+@compute @workgroup_size(2,3,2)fn main(@builtin(global_invocation_index)g:u32,in:Input){
+out[g]=vec4u(g,in.w,in.n.x,shared_value);
+if(in.w==1u){workgroupBarrier();}}'''
 
 SUBOBJECT = '@group(0)@binding(0)var<storage,read_write>out:array<u32>;\nfn leaf(p:ptr<function,u32>,v:u32)->u32 { *p=*p+v; return *p; }\nfn middle(p:ptr<function,array<u32,3>>,i:u32)->u32 { return leaf(&(*p)[i],7u); }\nstruct S { n:u32, data:array<array<u32,3>,2> }\n@compute @workgroup_size(1)fn main(){var s:S;s.data[1][2]=5u;let j=out[0];out[1]=middle(&s.data[1],j);out[2]=s.data[1][2];out[3]=middle(&s.data[j+9u],0u);}\n'
 
@@ -31,7 +38,7 @@ VALUE_PATH = '@group(0)@binding(0)var<storage,read_write>out:array<u32>;\nfn lea
 def main():
     with tempfile.TemporaryDirectory(prefix="doe-language-aliases-") as temporary:
         directory = Path(temporary)
-        for name, source in (("handle", HANDLE), ("pointer", POINTER), ("swizzle", SWIZZLE), ("subobject", SUBOBJECT), ("value_path", VALUE_PATH)):
+        for name, source in (("handle", HANDLE), ("pointer", POINTER), ("swizzle", SWIZZLE), ("linear", LINEAR), ("subobject", SUBOBJECT), ("value_path", VALUE_PATH)):
             for target in ("spirv", "msl", "hlsl"):
                 compile_shader(directory, name, source, target)
         for index, source in enumerate((
@@ -42,6 +49,11 @@ def main():
             POINTER.replace("fn put(p:ptr<function,S>){p.a=p.b[1];}",
                 "fn put(p:ptr<function,S>,q:ptr<function,S>){p.a=q.a;}")
                 .replace("put(p);", "put(p,p);"),
+            LINEAR.replace("in.w==1u", "g==1u"),
+            LINEAR.replace("@builtin(num_workgroups)n:vec3u", "@builtin(global_invocation_index)n:u32").replace("in.n.x", "0u"),
+            LINEAR.replace("g:u32", "g:i32"),
+            LINEAR.replace("out[g]=", "g=1u;out[g]="),
+            LINEAR.replace("@compute @workgroup_size(2,3,2)", "@fragment ").replace("workgroupBarrier();", ""),
             *(SWIZZLE.replace("(x.yz)=x.wx;", bad) for bad in (
                 "x.xx=vec2u(1u);", "x.zyx.yy=vec2u(1u);", "x.xy=vec3u(1u);", "x.xy=vec2i(1);", "x.xy=1u;", "x.xr=vec2u(1u);",
                 "x.xy.z=1u;", "x.xy[2]=1u;", "x.xy++;", "fixed.xy=vec2u(1u);", "vec4u().xy=vec2u(1u);", "i.xy=vec2u(1u);",

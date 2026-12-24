@@ -111,7 +111,7 @@ static bool function_headers(DxilSourceBridge *b) {
                     case INPUT_LOCAL_INDEX: parameter->io.builtin = DXIL_IR_BUILTIN_LOCAL_INVOCATION_INDEX; break;
                     case INPUT_SUBGROUP_SIZE: parameter->io.builtin = DXIL_IR_BUILTIN_SUBGROUP_SIZE; break;
                     case INPUT_SUBGROUP_INVOCATION: parameter->io.builtin = DXIL_IR_BUILTIN_SUBGROUP_INVOCATION_ID; break;
-                    case INPUT_NUM_SUBGROUPS: case INPUT_SUBGROUP_ID:
+                    case INPUT_NUM_SUBGROUPS: case INPUT_SUBGROUP_ID: case INPUT_GLOBAL_INDEX: case INPUT_WORKGROUP_INDEX:
                         return dxil_source_native_fail(b, input->name.offset, DXIL_UNSUPPORTED_CONSTRUCT,
                             "compute builtin is outside retained native DXIL IR");
                 }

@@ -10,7 +10,10 @@ bool input_subgroup(InputKind kind) {
         kind == INPUT_NUM_SUBGROUPS || kind == INPUT_SUBGROUP_ID;
 }
 bool input_scalar(InputKind kind) {
-    return kind == INPUT_LOCAL_INDEX || input_subgroup(kind);
+    return kind == INPUT_LOCAL_INDEX || input_subgroup(kind) || input_linear(kind);
+}
+bool input_linear(InputKind kind) {
+    return kind == INPUT_GLOBAL_INDEX || kind == INPUT_WORKGROUP_INDEX;
 }
 bool source_reference_record(Source *s, SourceReference *slot, SourceReferenceKind kind,
                              uint32_t index, uint32_t offset) {

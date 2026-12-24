@@ -53,8 +53,9 @@ static void await_compilers(unsigned count)
             UINT64_C(3000000000)).status == DOE_HOST_OK);
 }
 native_failure native_d3d12_guard_compile(native_device *device,
-    native_d3d12_guard_code **out)
+    uint32_t total, native_d3d12_guard_code **out)
 {
+    assert(!total);
     assert(!owner_depth && atomic_load(&device->references) > 1);
     assert(doe_mutex_lock(&seen.mutex).status == DOE_HOST_OK);
     unsigned identity = ++seen.compilations;
@@ -97,7 +98,7 @@ typedef struct invocation {
 static void initialize(void *identity)
 {
     invocation *call = identity;
-    call->result = native_d3d12_guard_initialize(call->device);
+    call->result = native_d3d12_guard_initialize(call->device,NULL);
 }
 static void race(native_device *device, bool cancel, bool lost)
 {
@@ -139,19 +140,19 @@ int main(void)
     assert(doe_mutex_init(&device.mutex, true).status == DOE_HOST_OK);
     assert(doe_mutex_init(&seen.mutex, false).status == DOE_HOST_OK);
     assert(doe_condition_init(&seen.changed).status == DOE_HOST_OK);
-    assert(native_d3d12_guard_initialize(NULL).status == NATIVE_INVALID_ARGUMENT);
+    assert(native_d3d12_guard_initialize(NULL,NULL).status == NATIVE_INVALID_ARGUMENT);
     seen.compile_result = NATIVE_OUT_OF_MEMORY;
-    assert(native_d3d12_guard_initialize(&device).status == NATIVE_OUT_OF_MEMORY);
+    assert(native_d3d12_guard_initialize(&device,NULL).status == NATIVE_OUT_OF_MEMORY);
     assert(!device.d3d12_dispatch_guard && !seen.creations && !seen.releases);
     seen.compile_result = NATIVE_OK;
     seen.pipeline_result = NATIVE_FAILURE;
-    assert(native_d3d12_guard_initialize(&device).status == NATIVE_FAILURE);
+    assert(native_d3d12_guard_initialize(&device,NULL).status == NATIVE_FAILURE);
     assert(!device.d3d12_dispatch_guard && !seen.creations && seen.releases == 1);
     seen.pipeline_result = NATIVE_OK;
     race(&device, false, false);
-    assert(native_d3d12_guard_initialize(&device).status == NATIVE_OK);
+    assert(native_d3d12_guard_initialize(&device,NULL).status == NATIVE_OK);
     unsigned compilations = seen.compilations, creations = seen.creations;
-    assert(native_d3d12_guard_initialize(&device).status == NATIVE_OK);
+    assert(native_d3d12_guard_initialize(&device,NULL).status == NATIVE_OK);
     assert(seen.compilations == compilations && seen.creations == creations);
     device.d3d12_dispatch_guard = NULL;
     race(&device, true, false);

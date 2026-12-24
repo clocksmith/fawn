@@ -25,6 +25,10 @@ int main(void)
     assert(doe_dispatch_guard_source(NULL,output,sizeof(output),&size) == DOE_DISPATCH_GUARD_SOURCE_INVALID_ARGUMENT);
     assert(doe_dispatch_guard_source(limits,NULL,sizeof(output),&size) == DOE_DISPATCH_GUARD_SOURCE_INVALID_ARGUMENT);
     assert(doe_dispatch_guard_source(limits,output,sizeof(output),NULL) == DOE_DISPATCH_GUARD_SOURCE_INVALID_ARGUMENT);
+    assert(!strstr(output,"/ counts"));
+    assert(doe_dispatch_guard_source_total((const uint32_t[3]){UINT32_MAX,UINT32_MAX,UINT32_MAX},UINT32_MAX,
+        output,sizeof(output),&size) == DOE_DISPATCH_GUARD_SOURCE_OK && strlen(output) == size);
+    assert(strstr(output,"counts[2] > 4294967295u / counts[0] / counts[1])) {"));
     puts("Shared indirect guard source control passed: independent XYZ bounds, complete zeroing, untouched failed outputs.");
     return 0;
 }

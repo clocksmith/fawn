@@ -202,7 +202,9 @@ typedef struct { uint32_t kind, id; TypeId type; uint32_t storage, first, count;
 typedef struct { uint32_t kind, object, cursor, parent; } WalkItem;
 typedef enum { INPUT_GLOBAL_INVOCATION, INPUT_LOCAL_INVOCATION, INPUT_WORKGROUP,
     INPUT_NUM_WORKGROUPS, INPUT_LOCAL_INDEX, INPUT_SUBGROUP_SIZE, INPUT_SUBGROUP_INVOCATION,
-    INPUT_NUM_SUBGROUPS, INPUT_SUBGROUP_ID } InputKind;
+    INPUT_NUM_SUBGROUPS, INPUT_SUBGROUP_ID,
+    /* Computed from the inputs above, so no target sees them: sema_compute_input.c. */
+    INPUT_GLOBAL_INDEX, INPUT_WORKGROUP_INDEX } InputKind;
 typedef struct { NameSpan name; InputKind kind; uint32_t flags, target; } EntryInput;
 typedef struct {
     uint32_t function, input_first, input_count, source_input_mask;
@@ -321,6 +323,7 @@ bool parse_tokens(Source *, CompilerWorkspace *);
 bool validate_syntax(Source *, CompilerWorkspace *);
 bool module_closures(Source *);
 bool input_scalar(InputKind);
+bool input_linear(InputKind);
 bool input_subgroup(InputKind);
 bool source_reference_record(Source *, SourceReference *, SourceReferenceKind, uint32_t, uint32_t);
 bool emit_spirv(Source *, CompilerWorkspace *);

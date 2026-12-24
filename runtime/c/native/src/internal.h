@@ -231,6 +231,14 @@ typedef struct native_pipeline {
     bool marked, unmarked_writes;
     native_binding mark_slots[DOE_COMPILER_WRITE_MARK_MAX_SLOTS];
     struct native_journal_stages *journal; /* See program_journal.h; NULL when it is off. */
+    /* A shader that reads a linear index bounds the workgroups of one dispatch: no
+     * index may pass u32. 0: no such bound. Its indirect dispatches need a guard of their own. */
+    uint32_t maximum_groups;
+    union {
+        doe_vk_dispatch_validator *vulkan;
+        doe_mtl_dispatch_guard *metal;
+        doe_dx_pipeline *d3d12;
+    } dispatch_guard;
 } native_pipeline;
 
 void *native_allocate(void *state, const void *vtable, size_t size, size_t alignment);
@@ -378,7 +386,9 @@ uint32_t native_timestamp_workgroup(const doe_vk_caps *caps);
 doe_vk_status native_timestamp_initialize(native_device *device);
 native_failure native_metal_timestamp_initialize(native_device *device);
 bool native_metal_timestamp_supported(const doe_mtl_caps *caps);
-doe_vk_status native_dispatch_guard_initialize(native_device *device);
+/* The guards below serve every pipeline without maximum_groups; one with it gets
+ * its own, kept and released with the pipeline. pipeline may be NULL. */
+doe_vk_status native_dispatch_guard_initialize(native_device *device, native_pipeline *pipeline);
 doe_vk_status native_draw_guard_initialize(native_device *device);
 void native_indirect_guards_release(native_device *device);
 /* Core feature bits use pinned names; private names map only in features.c. */
