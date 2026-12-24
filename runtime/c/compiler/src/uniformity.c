@@ -99,7 +99,8 @@ static bool require_uniform(Uniformity *a,uint32_t bit,uint32_t offset) {
 }
 static uint32_t varying(const Uniformity *a) {return a->seed==NO_ID?1u:0u;}
 static bool uniform_input(const Uniformity *a, InputKind kind) {
-    return kind == INPUT_WORKGROUP || kind == INPUT_NUM_WORKGROUPS || kind == INPUT_WORKGROUP_INDEX ||
+    /* The specification's list leaves workgroup_index out, though a workgroup shares it. */
+    return kind == INPUT_WORKGROUP || kind == INPUT_NUM_WORKGROUPS ||
         kind == INPUT_SUBGROUP_SIZE || kind == INPUT_NUM_SUBGROUPS ||
         (a->subgroup && kind == INPUT_SUBGROUP_ID);
 }

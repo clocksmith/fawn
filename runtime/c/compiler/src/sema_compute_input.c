@@ -58,9 +58,10 @@ static InputKind linear_base(InputKind kind) {
 }
 /* Add what the linear indexes are computed from, where the entry does not declare it. */
 static bool linear_inputs(Source *source, uint32_t index, uint32_t linear) {
-    const CompilerWorkspace *c = source->compiler;
-    const EntryRecord *entry = &c->entries[index];
+    CompilerWorkspace *c = source->compiler;
+    EntryRecord *entry = &c->entries[index];
     const uint32_t offset = c->functions[entry->function].name.offset;
+    entry->source_input_mask |= linear; /* A declared index bounds the dispatch, read or not. */
     for (uint32_t kind = INPUT_GLOBAL_INDEX; kind <= INPUT_WORKGROUP_INDEX; ++kind) {
         if ((linear & 1u << kind) == 0u) continue;
         const InputKind parts[] = {linear_base((InputKind)kind), INPUT_NUM_WORKGROUPS};

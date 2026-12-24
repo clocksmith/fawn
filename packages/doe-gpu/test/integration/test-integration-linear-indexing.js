@@ -20,11 +20,10 @@ override width: u32;
   let expectedGroup = group.x + groups.count.x * (group.y + groups.count.y * group.z);
   rows[expected] = vec4u(index, groups.index, expectedGroup, 1);
 }`;
-/** Writes a mark when the dispatch runs at all. It reads the index it is named after. */
+/** Writes a mark when the dispatch runs at all. An index bounds the dispatch even where, as here, nothing reads it. */
 const marking = (builtin) => `
 @group(0) @binding(0) var<storage, read_write> mark: array<u32>;
 @compute @workgroup_size(2) fn main(@builtin(${builtin}) index: u32, @builtin(global_invocation_id) id: vec3u) {
-  _ = index;
   if (all(id == vec3u())) { mark[0] = 7; }
 }`;
 
