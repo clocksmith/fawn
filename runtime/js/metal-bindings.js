@@ -55,7 +55,7 @@ function stageRanges({ items }, tables, entries) {
     sizes.push(size);
   }
   return { buffers, sizes, dynamic,
-    textures: tables.textures.map((i) => entries[i].view.handle),
+    textures: tables.textures.map((i) => entries[i].view.sampled),
     samplers: tables.samplers.map((i) => entries[i].sampler.handle) };
 }
 

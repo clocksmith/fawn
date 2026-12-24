@@ -155,6 +155,18 @@ const PROOFS = {
     const texture = createTexture(driver, 'rgba8unorm', [1, 1], { usage: 0x7 });
     upload(driver, texture, Uint8Array.of(255, 0, 51, 102), [1, 1], 4);
     assert.deepEqual(await sample(driver, createView(driver, texture, { swizzle: 'b01r' })), [Math.fround(0.2), 0, 1, 1]);
+    // Depth reads as (value, 0, 0, 1) before the swizzle, also where one call collects a channel of four texels.
+    const depth = createTexture(driver, 'depth16unorm', [1, 1], { usage: 0x16 }), gathered = createBuffer(driver, 16);
+    driver.writeTexture({ ...at(depth), aspect: 'depth-only', width: 1, height: 1, depth: 1 }, new Uint8Array(Uint16Array.of(65535).buffer),
+      { offset: 0, bytesPerRow: 2, rowsPerImage: 1 });
+    for (const [swizzle, expected] of [['rgba', [1, 0, 0, 1]], ['gggg', [0, 0, 0, 0]], ['bbbb', [0, 0, 0, 0]], ['abgr', [1, 0, 0, 1]]]) {
+      const view = createView(driver, depth, { swizzle });
+      assert.deepEqual(await sample(driver, view), expected, swizzle);
+      runMetal(driver, `device float4 *o [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) {
+        o[0] = t.gather(s, float2(0.5), int2(0), component::x); }`, [{ kind: 'buffer', buffer: gathered }, { kind: 'texture', view },
+        { kind: 'sampler', sampler: createSampler(driver) }]);
+      assert.deepEqual([...new Float32Array((await readBytes(driver, gathered, 16)).buffer)], Array(4).fill(expected[0]), `gather ${swizzle}`);
+    }
   },
 };
 

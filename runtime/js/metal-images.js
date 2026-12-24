@@ -10,6 +10,8 @@ const METAL_USAGE = Object.freeze({ SHADER_READ: 1, SHADER_WRITE: 2, RENDER_TARG
 const PRIVATE_STORAGE = 2;
 const BLIT_OPTION = Object.freeze({ NONE: 0, DEPTH: 1, STENCIL: 2 });
 const IDENTITY_SWIZZLE = 'rgba';
+/** Shaders read depth or stencil as (value, 0, 0, 1). What Metal has in the other channels depends on format and function. */
+const ONE_VALUE = Object.freeze({ g: '0', b: '0', a: '1' });
 const ZERO_BYTES = 4 << 20;
 const MAX_ANISOTROPY = 16;
 
@@ -49,27 +51,34 @@ class MetalImages extends TextureContents {
     if (texture.aliases) for (const handle of texture.aliases.values()) this.queue.retire(handle);
   }
 
-  createView(texture, { format, dimension, aspect, baseMipLevel, mipLevelCount, baseArrayLayer, arrayLayerCount, swizzle }) {
+  createView(texture, { format, dimension, aspect, usage, baseMipLevel, mipLevelCount, baseArrayLayer, arrayLayerCount, swizzle }) {
     const isStencil = aspect === 'stencil-only' && texture.isCombined;
     // Metal reads depth through the texture's own format. Only stencil needs a different one.
     const metalFormat = isStencil ? STENCIL_VIEW_FORMAT : texture.info.hasColor ? PIXEL_FORMAT[format] : texture.metalFormat;
     const type = TEXTURE_TYPE[texture.sampleCount > 1 ? '2d-multisampled' : dimension];
     const view = { texture, baseMipLevel, mipLevelCount, baseArrayLayer: texture.is3D ? 0 : baseArrayLayer,
-      arrayLayerCount: texture.is3D ? 1 : arrayLayerCount, isOwned: true, handle: 0,
+      arrayLayerCount: texture.is3D ? 1 : arrayLayerCount, owned: [], handle: 0, sampled: 0,
       aspects: aspect === 'all' || !texture.isCombined ? texture.aspects : isStencil ? ASPECT.STENCIL : ASPECT.MAIN };
-    const isWhole = metalFormat === texture.metalFormat && type === texture.type && swizzle === IDENTITY_SWIZZLE &&
+    const isWhole = metalFormat === texture.metalFormat && type === texture.type &&
       mipLevelCount === texture.mipLevelCount && view.arrayLayerCount === texture.slices;
-    if (isWhole) {
-      view.handle = texture.handle;
-      view.isOwned = false;
-      return view;
+    const handleOf = (channels) => {
+      if (isWhole && channels === IDENTITY_SWIZZLE) return texture.handle;
+      const handle = this.native.texture_view(texture.handle, Uint32Array.of(metalFormat, type, baseMipLevel, mipLevelCount,
+        view.baseArrayLayer, view.arrayLayerCount, ...[...channels].map((channel) => SWIZZLE[channel])));
+      if (!handle) this.releaseView(view);
+      view.owned.push(this.made(handle));
+      return handle;
+    };
+    view.handle = view.sampled = handleOf(swizzle);
+    const isOneValue = !texture.info.hasColor && !(texture.isCombined && aspect === 'all');
+    // Metal attaches only views without a swizzle, so shaders get their own.
+    if (isOneValue && usage & TEXTURE_USAGE.TEXTURE_BINDING) {
+      view.sampled = handleOf(swizzle.replace(/[gba]/g, (channel) => ONE_VALUE[channel]));
     }
-    view.handle = this.made(this.native.texture_view(texture.handle, Uint32Array.of(metalFormat, type, baseMipLevel, mipLevelCount,
-      view.baseArrayLayer, view.arrayLayerCount, ...[...swizzle].map((channel) => SWIZZLE[channel]))));
     return view;
   }
 
-  releaseView(view) { if (view.isOwned) this.queue.retire(view.handle); }
+  releaseView(view) { for (const handle of view.owned) this.queue.retire(handle); }
 
   /** The whole texture under another format of the same block layout, such as the sRGB twin. */
   alias(texture, metalFormat) {
