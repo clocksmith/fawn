@@ -836,21 +836,12 @@ function createFullSurfaceClasses({
     );
   }
 
-  function resolveDeviceFeatures(adapter, descriptor) {
-    const requiredFeatures = descriptor?.requiredFeatures ?? [];
-    const adapterFeatures = adapter.features;
-    for (const feature of requiredFeatures) {
-      if (!adapterFeatures.has(feature)) {
+  function validateRequiredFeatures(adapter, descriptor) {
+    for (const feature of descriptor?.requiredFeatures ?? []) {
+      if (!adapter.features.has(feature)) {
         throw new TypeError(`GPUAdapter.requestDevice: required feature "${feature}" is not supported by this adapter`);
       }
     }
-    if (requiredFeatures.length > 0) {
-      return Object.freeze(new Set(requiredFeatures));
-    }
-    if (adapterFeatures.has(CORE_FEATURES_AND_LIMITS)) {
-      return Object.freeze(new Set([CORE_FEATURES_AND_LIMITS]));
-    }
-    return Object.freeze(new Set());
   }
 
   const STAGE_STORAGE_LIMITS = [
@@ -2671,7 +2662,7 @@ function createFullSurfaceClasses({
       }
       assertLiveResource(this, 'GPUAdapter.requestDevice', 'GPUAdapter');
       const normalized = normalizeRequestDeviceDescriptor(descriptor, 'GPUAdapter.requestDevice');
-      const resolvedFeatures = resolveDeviceFeatures(this, normalized);
+      validateRequiredFeatures(this, normalized);
       const resolvedLimits = resolveDeviceLimits(this, normalized);
       const deviceResult = backend.adapterRequestDevice(this, nativeRequestDeviceDescriptor(normalized), classes);
       this._consumed = true;
@@ -2702,7 +2693,7 @@ function createFullSurfaceClasses({
           if (!requestFailed) throw destroyError;
         }
       }
-      device._features = resolvedFeatures;
+      void device.features; // Cached for use after destroy(). The backend also lists the features that others imply.
       device._limits = resolvedLimits;
       return device;
     }
