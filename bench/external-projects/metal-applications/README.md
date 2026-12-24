@@ -19,6 +19,9 @@ committed before the measurement.
 The first three are the primary comparison. The others are reported whatever
 they show.
 
+The results of 2026-12-24 are in
+[the report](../../../reports/benchmarks/apple-metal/20261224-applications/README.md).
+
 ## Rule
 
 A block holds one fresh process of each arm: Dawn, Dawn again, and each Doe
