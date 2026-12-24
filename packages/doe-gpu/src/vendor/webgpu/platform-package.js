@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { libraryFlavor } from './library-flavor.js';
 
 // npm names the loader accepts for each tuple, in resolution order. npm's spam
 // filter refuses the unscoped Windows name, so that package ships under the
@@ -106,20 +107,6 @@ function cLibraryBasenamesForPlatform(platform = process.platform) {
 
 function packageLibraryBasenamesForPlatform(platform = process.platform) {
   return cLibraryBasenamesForPlatform(platform);
-}
-
-function libraryFlavor(libraryPath) {
-  if (!libraryPath) return 'missing';
-  const basename = libraryPath.split(/[\\/]/u).pop();
-  // Exact artifact names emitted by dropin, dropin-full and dropin-compute.
-  const zigUnix = /^libwebgpu_doe(?:_(?:full|compute))?\.(?:so|dylib)$/u;
-  const zigWindows = /^(?:lib)?webgpu_doe(?:_(?:full|compute))?\.dll$/u;
-  if (zigUnix.test(basename) || zigWindows.test(basename)) return 'doe-dropin';
-  const cUnix = /^libwebgpu_doe_c\.(?:so|dylib)$/u;
-  const cWindows = /^(?:lib)?webgpu_doe_c\.dll$/u;
-  if (cUnix.test(basename) || cWindows.test(basename)) return 'doe-c';
-  if (/lib(webgpu|webgpu_dawn|wgpu_native)\.(so|dylib|dll)/.test(libraryPath)) return 'delegate';
-  return 'unknown';
 }
 
 function platformInstallHint(platform = process.platform, arch = process.arch) {

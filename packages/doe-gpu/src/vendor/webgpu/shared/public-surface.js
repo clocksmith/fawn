@@ -1,4 +1,4 @@
-import { libraryFlavor } from '../platform-package.js';
+import { libraryFlavor } from '../library-flavor.js';
 
 function setupGlobalsOnTarget(target, gpu, globals) {
   for (const [name, value] of Object.entries(globals)) {
