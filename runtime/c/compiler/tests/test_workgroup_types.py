@@ -90,6 +90,15 @@ class WorkgroupTypes(unittest.TestCase):
             self.assertNotIn(typ, decorated)
             pending.extend(operands if op == 30 else [operands[0]] if op in (23, 24, 28) else [])
 
+    def test_whole_aggregates_load_without_a_store_of_that_type(self):
+        """The typed zero such a load is converted into was not declared, and the module was refused."""
+        for space in ['private', 'workgroup']:
+            for load in ['let v=root;dst=v.part.tag;', 'let v=root.part;dst=v.tag;', 'let v=root.rows;dst=v[1].x;',
+                         'let p=&root;let v=*p;dst=v.rows[0].y;', 'var v=root.part;v.tag+=1u;dst=v.tag;']:
+                self.compile('struct Part{tag:u32,pair:vec2f} struct Whole{part:Part,rows:array<vec2u,2>}'
+                    '@group(0) @binding(0) var<storage,read_write> dst:u32; var<' + space + '> root:Whole;'
+                    '@compute @workgroup_size(1) fn main(){' + load + '}')
+
     def test_pointers_name_the_undecorated_aggregate(self):
         """A pointer planned before its pointee named type 0, and pipeline creation failed."""
         for space, storage in [('private', 6), ('workgroup', 4)]:
@@ -98,9 +107,9 @@ class WorkgroupTypes(unittest.TestCase):
                 code = self.compile(declaration + 'alias T=' + aggregate + ';alias P=ptr<' + space + ',T>;'
                     '@group(0) @binding(0) var<storage,read> src:T;'
                     '@group(0) @binding(1) var<storage,read_write> dst:T;'
-                    'fn read(p:P){dst=*p;} fn write(p:P){*p=src;} fn copy(p:P,q:P){*p=*q;}'
+                    'fn get_from(p:P){dst=*p;} fn put_to(p:P){*p=src;} fn copy(p:P,q:P){*p=*q;}'
                     'var<' + space + '> first:T; var<' + space + '> second:T;'
-                    '@compute @workgroup_size(1) fn main(){write(&first);copy(&second,&first);read(&second);}')
+                    '@compute @workgroup_size(1) fn main(){put_to(&first);copy(&second,&first);get_from(&second);}')
                 pointers = {a[0]: a[2] for op, a in code if op == 32}
                 self.assertNotIn(0, pointers.values())
                 roots = {pointers[a[0]] for op, a in code if op == 59 and a[2] == storage}
@@ -119,11 +128,13 @@ class WorkgroupTypes(unittest.TestCase):
                 if(lane==0u){cache=src;}
                 workgroupBarrier();
                 let snapshot=cache;
-                let out_of_range=lane+4u;
-                let outside=cache[out_of_range];
-                cache[out_of_range]=src[0];
+                workgroupBarrier();
                 dst[lane]=snapshot[1u-lane];
-                if(lane==0u){dst[2]=outside;}
+                if(lane==0u){
+                    let out_of_range=lane+4u;
+                    dst[2]=cache[out_of_range];
+                    cache[out_of_range]=src[0];
+                }
             }
         ''')
         types = {a[0]: (op, a[1:]) for op, a in code if 19 <= op <= 33}
@@ -140,7 +151,7 @@ class WorkgroupTypes(unittest.TestCase):
             pending.extend(a if op == 30 else [a[0]] if op in (23, 24, 28) else [])
         self.assertTrue(any(op == 71 and a[1] == 6 for op, a in code))
         rows = [11, 0, 1, 2, 3, 4, 22, 0, 5, 6, 7, 8]
-        expected = rows[6:] + rows[:6] + [0] * 6
+        expected = rows[6:] + rows[:6] + rows[6:]
         for index in [1, 7, 13]:
             expected[index] = 0xdeadbeef
 

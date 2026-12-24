@@ -528,6 +528,9 @@ bool spirv_plan_module(Emitter *e) {
             /* A raw uniform load starts its composite from a typed zero. */
             if (ir->opcode != IR_ACCESS_STORE && spirv_raw_access(e, ir) && spirv_zero_constant(e, ir->type) == 0u) return false;
             if (category == ROOT_WORKGROUP && storage != MODULE_IMMEDIATE && spirv_workgroup_zero(e, ir->type) == 0u) return false;
+            /* A whole structure or array loaded from there is converted into a typed zero. */
+            if (category == ROOT_WORKGROUP && storage != MODULE_IMMEDIATE && ir->opcode != IR_ACCESS_STORE &&
+                spirv_workgroup_type(e, ir->type) != spirv_target_type(e, ir->type) && spirv_zero_constant(e, ir->type) == 0u) return false;
         }
     }
     return !e->failed;
