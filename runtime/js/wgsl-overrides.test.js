@@ -1,11 +1,11 @@
 // Pipeline-overridable constants: defaults, per-entry specialization and conversion of API values.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { convertPipelineStage } from './pipeline-stage.js';
+import { GPUBufferUsage } from './gpu-constants.js';
 import { compileWGSL, validateWGSL } from './wgsl.js';
 import { compileWGSLToHLSL } from './wgsl-hlsl.js';
 import { compileWGSLToSPIRV } from './wgsl-spirv.js';
-import { deviceTest } from './tests/frontend-fixture.js';
+import { deviceTest, readWords, submit, validationError } from './tests/frontend-fixture.js';
 
 const source = `
   const base = 2;
@@ -53,15 +53,31 @@ test('module validation is independent of pipeline input and runtime arguments',
   ]) assert.throws(() => validateWGSL(invalid), { name: 'WGSLError' });
 });
 
-test('API constants are finite WebIDL doubles before shader-specific conversion', () => {
-  const constants = Object.create({ ignored: 10 });
+deviceTest('pipeline constants are read as a WebIDL record of doubles', async device => {
+  const code = `override fraction: f32; @group(0) @binding(0) var<storage, read_write> out: f32;
+    @compute @workgroup_size(1) fn main() { out = fraction; }`;
+  const module = device.createShaderModule({ code });
+  const create = constants => device.createComputePipeline({ layout: 'auto', compute: { module, constants } });
+  const constants = Object.create({ ignored: 10 }); // an inherited name would be an unknown constant
   let reads = 0;
   Object.defineProperty(constants, 'fraction', { enumerable: true, get() { reads++; return '3.75'; } });
-  const stage = convertPipelineStage({ constants });
-  assert.deepEqual(Object.entries(stage.constants), [['fraction', 3.75]]);
+  let pipeline;
+  assert.equal(await validationError(device, () => { pipeline = create(constants); }), null);
   assert.equal(reads, 1);
-  for (const invalid of [null, 123, { a: Infinity }, { b: NaN }, { c: 1n }, { [Symbol()]: 4 }])
-    assert.throws(() => convertPipelineStage({ constants: invalid }), TypeError);
+  const buffer = device.createBuffer({ size: 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+  const layout = pipeline.getBindGroupLayout(0);
+  const group = device.createBindGroup({ layout, entries: [{ binding: 0, resource: { buffer } }] });
+  submit(device, encoder => {
+    const pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, group);
+    pass.dispatchWorkgroups(1);
+    pass.end();
+  });
+  assert.deepEqual([...await readWords(device, buffer)], [...new Uint32Array(Float32Array.of(3.75).buffer)]);
+  for (const invalid of [null, 123, { a: Infinity }, { b: NaN }, { c: 1n }, { [Symbol()]: 4 }]) {
+    assert.throws(() => create(invalid), TypeError);
+  }
 });
 
 deviceTest('specialized code runs with runtime casts and fixed-array bounds', async device => {
