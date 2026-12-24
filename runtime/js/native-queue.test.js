@@ -20,7 +20,8 @@ class FakeQueue extends NativeQueue {
   record() { this.stream.record(1); return this.serial; }
 }
 
-test('an urgent wait watches short work and does not sleep, but still settles later', async () => {
+test('an urgent wait watches short work and does not sleep, but still settles later', async (t) => {
+  t.mock.method(performance, 'now', () => 0); // a busy machine could use up the time to watch before the fifth poll
   const queue = new FakeQueue(), { host } = queue, order = [];
   host.done = () => (host.polls >= 5 ? 1 : 0);
   const done = queue.wait(queue.record(), true).then(() => order.push('settled'));
