@@ -81,7 +81,7 @@ class NativeCompareRunnerHookTests(unittest.TestCase):
             "iterations": 1,
             "warmup": 0,
             "out_dir": Path("out"),
-            "doe_compilation_bin": "doe-runtime-compile-report",
+            "doe_compilation_bin": "doe-compile-bench",
             "tint_bin": "tint",
         }
         before = dict(caller_kwargs)

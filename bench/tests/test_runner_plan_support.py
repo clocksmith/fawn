@@ -571,7 +571,7 @@ class RunnerPlanSupportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="doe-compilation-runner-") as tmpdir:
             tmp = Path(tmpdir)
             shader_path = tmp / "alpha.wgsl"
-            doe_bin = tmp / "doe-compilation-bench"
+            doe_bin = tmp / "doe-compile-bench"
             tint_bin = tmp / "tint"
             shader_path.write_text("@compute @workgroup_size(1)\nfn main() {}\n", encoding="utf-8")
             doe_bin.write_text("", encoding="utf-8")

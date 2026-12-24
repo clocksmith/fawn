@@ -71,7 +71,7 @@ def claimable_report() -> dict:
                 "version": "unit",
                 "command": ["doe"],
                 "sourceRevision": "unit",
-                "artifactPath": "runtime/zig/zig-out/bin/doe-runtime-compile-report",
+                "artifactPath": "runtime/c/compiler/build/doe-compiler-c",
                 "artifactSha256": "4" * 64,
             },
             "tint": {

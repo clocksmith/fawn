@@ -3,7 +3,7 @@
   "workloads": "bench/workloads/workloads.apple.metal.json",
   "baseline": {
     "name": "doe_wgsl",
-    "binaryPath": "runtime/zig/zig-out/bin/doe-compilation-bench"
+    "binaryPath": "runtime/c/shader/bin/doe-compile-bench"
   },
   "comparison": {
     "name": "tint",

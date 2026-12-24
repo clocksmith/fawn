@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Version 2 removes the unobserved compilerLoc field. Each row kind is closed; process success and complete workload coverage remain separate obligations.",
+  "description": "Written by runtime/c/shader/bench/compile_bench.c; older rows came from the retired Zig benchmark. Version 2 removes the unobserved compilerLoc field. Each row kind is closed; process success and complete workload coverage remain separate obligations.",
   "oneOf": [
     {
       "additionalProperties": false,
@@ -193,7 +193,7 @@
           "const": "per-translation in-process"
         },
         "timerSource": {
-          "const": "std.time.Timer"
+          "enum": ["CLOCK_MONOTONIC_RAW", "std.time.Timer"]
         },
         "version": {
           "const": 2
@@ -322,7 +322,7 @@
       "const": "per-translation in-process"
     },
     "timerSource": {
-      "const": "std.time.Timer"
+      "enum": ["CLOCK_MONOTONIC_RAW", "std.time.Timer"]
     },
     "totalP50_ns": {
       "maximum": 18446744073709551615,
@@ -346,6 +346,6 @@
     "kind",
     "version"
   ],
-  "title": "Zig compilation benchmark diagnostic row",
+  "title": "Doe compilation benchmark row",
   "type": "object"
 }

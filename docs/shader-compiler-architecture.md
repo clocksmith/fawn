@@ -100,6 +100,11 @@ Doe-vs-Tint compiler claims use an explicit evidence contract:
 - benchmark-corpus SPIR-V config:
   [`bench/native-compare/compare_doe_vs_tint.benchmark-corpus.spirv.config.json`](../bench/native-compare/compare_doe_vs_tint.benchmark-corpus.spirv.config.json)
 
+Build the Doe side with `make -C runtime/c/compiler compiler-core` and
+`make -C runtime/c/shader bench-bin`. The C compiler reports one total time, but no
+phase times or IR hash. New reports are therefore diagnostic: they cannot support a
+claim or a lowering-link receipt.
+
 The gate requires toolchain identity, source and output hashes, validation
 status, per-phase timing symmetry, and row-level comparability before a report
 can be marked claimable. Diagnostic reports remain useful for compiler bring-up

@@ -207,6 +207,13 @@ became `DOE_COMPILER_DISABLE_SUBGROUPS`; it now explicitly accepts that named bi
 and rejects the unassigned bit1024. This corrects the test's classifier, not a
 change to supported compiler semantics or a waiver of a frozen independent gate.
 
+### Compile-time benchmark
+
+`make bench-bin` builds `bin/doe-compile-bench`, the Doe side of the Tint comparison
+in `bench/native-compare`. It times `doe_shader_create` in process for MSL, HLSL or
+SPIR-V, with the starting pools the native provider uses. Build the compiler first:
+`make -C ../compiler compiler-core`.
+
 ### Nonfatal module diagnostics
 
 ABI18 module validation retains warning/info notices in the immutable module

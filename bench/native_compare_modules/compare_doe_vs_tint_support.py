@@ -649,13 +649,6 @@ def build_claim_report(
     return report
 
 
-def doe_emit_flag_for_target(target):
-    schema_target = normalize_schema_target(target)
-    if schema_target == "spirv":
-        return "--emit-spirv"
-    return f"--emit-{schema_target}"
-
-
 def build_toolchain_info(cfg, args, target="msl"):
     schema_target = normalize_schema_target(target)
     tint_format = TARGET_MAP.get(schema_target, schema_target)
@@ -673,12 +666,7 @@ def build_toolchain_info(cfg, args, target="msl"):
             "version": command_version([str(doe_emit_path), "--version"], revision)
             if doe_emit_path.is_file()
             else "missing",
-            "command": [
-                repo_relative(doe_emit_path),
-                "--target",
-                schema_target,
-                doe_emit_flag_for_target(schema_target),
-            ],
+            "command": [repo_relative(doe_emit_path), "--target", schema_target],
             "sourceRevision": revision,
             "artifactPath": repo_relative(doe_emit_path) if doe_emit_path.exists() else "",
             "artifactSha256": file_sha256(doe_emit_path) if doe_emit_path.is_file() else None,

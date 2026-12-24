@@ -201,7 +201,7 @@ class TestCompareDoeVsTintCompilation(unittest.TestCase):
                 (),
                 {
                     "evidence_out": str(evidence_out),
-                    "doe_emit_binary": "missing/doe-runtime-compile-report",
+                    "doe_emit_binary": "missing/doe-compiler-c",
                     "dry_run": True,
                 },
             )()
@@ -240,7 +240,7 @@ class TestCompareDoeVsTintCompilation(unittest.TestCase):
                 "warmBinaryPath": "missing/tint_benchmark",
             }
         }
-        args = type("Args", (), {"doe_emit_binary": "missing/doe-runtime-compile-report"})()
+        args = type("Args", (), {"doe_emit_binary": "missing/doe-compiler-c"})()
 
         toolchains = self.module.build_toolchain_info(cfg, args)
 
@@ -258,13 +258,13 @@ class TestCompareDoeVsTintCompilation(unittest.TestCase):
                 "binaryPath": "missing/tint",
             }
         }
-        args = type("Args", (), {"doe_emit_binary": "missing/doe-runtime-compile-report"})()
+        args = type("Args", (), {"doe_emit_binary": "missing/doe-compiler-c"})()
 
         toolchains = self.module.build_toolchain_info(cfg, args, "spirv")
 
         self.assertEqual(
             toolchains["doe"]["command"],
-            ["missing/doe-runtime-compile-report", "--target", "spirv", "--emit-spirv"],
+            ["missing/doe-compiler-c", "--target", "spirv"],
         )
         self.assertEqual(
             toolchains["tint"]["command"],
@@ -307,7 +307,7 @@ class TestCompareDoeVsTintCompilation(unittest.TestCase):
         self.assertIn("doe missing phase timing: parse", comparability["reasons"])
         self.assertIn("tint missing phase timing: emit", comparability["reasons"])
 
-    def test_compile_doe_evidence_output_reads_compile_report_phase_timings(self) -> None:
+    def test_compile_doe_evidence_output_times_only_the_benchmark_total(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             shader_path = root / "shader.wgsl"
@@ -315,29 +315,20 @@ class TestCompareDoeVsTintCompilation(unittest.TestCase):
                 "@compute @workgroup_size(1)\nfn main() {}\n",
                 encoding="utf-8",
             )
-            script = root / "doe-runtime-compile-report"
+            script = root / "doe-compiler-c"
             script.write_text(
                 "#!/usr/bin/env python3\n"
-                "import json, sys\n"
+                "import sys\n"
                 "args = sys.argv[1:]\n"
-                "emit_path = args[args.index('--emit-msl') + 1]\n"
-                "out_path = args[args.index('--out') + 1]\n"
-                "open(emit_path, 'w', encoding='utf-8').write('// msl\\n')\n"
-                "payload = {\n"
-                "  'kind': 'runtime_compile_report',\n"
-                "  'phaseTimingsNs': {\n"
-                "    'parse': 11,\n"
-                "    'sema': 12,\n"
-                "    'lower': 13,\n"
-                "    'emit': 14,\n"
-                "    'total': 60,\n"
-                "  },\n"
-                "}\n"
-                "open(out_path, 'w', encoding='utf-8').write(json.dumps(payload) + '\\n')\n",
+                "assert args[args.index('--target') + 1] == 'msl'\n"
+                "open(args[args.index('--out') + 1], 'x', encoding='utf-8').write('// msl\\n')\n",
                 encoding="utf-8",
             )
             script.chmod(script.stat().st_mode | 0o111)
             evidence_dir = root / "evidence"
+            old_output = evidence_dir / "shader" / "doe" / "output.msl"
+            old_output.parent.mkdir(parents=True)
+            old_output.write_text("// from an earlier run\n", encoding="utf-8")
 
             original_validate = self.module.validate_msl_output
             self.module.validate_msl_output = lambda _path: {
@@ -364,16 +355,9 @@ class TestCompareDoeVsTintCompilation(unittest.TestCase):
                 self.module.validate_msl_output = original_validate
 
         self.assertEqual(result["status"], "ok")
-        self.assertEqual(
-            result["phaseTimingsNs"],
-            {
-                "parse": 11,
-                "sema": 12,
-                "lower": 13,
-                "emit": 14,
-                "total": 60,
-            },
-        )
+        self.assertEqual(result["phaseTimingsNs"], {"total": 100})
+        self.assertIsNone(result["irSha256"])
+        self.assertEqual(result["receiptPath"], result["outputPath"])
 
     def test_compile_doe_evidence_output_supports_spirv_target(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -383,27 +367,13 @@ class TestCompareDoeVsTintCompilation(unittest.TestCase):
                 "@compute @workgroup_size(1)\nfn main() {}\n",
                 encoding="utf-8",
             )
-            script = root / "doe-runtime-compile-report"
+            script = root / "doe-compiler-c"
             script.write_text(
                 "#!/usr/bin/env python3\n"
-                "import json, sys\n"
+                "import sys\n"
                 "args = sys.argv[1:]\n"
                 "assert args[args.index('--target') + 1] == 'spirv'\n"
-                "emit_path = args[args.index('--emit-spirv') + 1]\n"
-                "out_path = args[args.index('--out') + 1]\n"
-                "open(emit_path, 'wb').write(b'\\x03\\x02\\x23\\x07')\n"
-                "payload = {\n"
-                "  'kind': 'runtime_compile_report',\n"
-                "  'target': 'spirv',\n"
-                "  'phaseTimingsNs': {\n"
-                "    'parse': 21,\n"
-                "    'sema': 22,\n"
-                "    'lower': 23,\n"
-                "    'emit': 24,\n"
-                "    'total': 90,\n"
-                "  },\n"
-                "}\n"
-                "open(out_path, 'w', encoding='utf-8').write(json.dumps(payload) + '\\n')\n",
+                "open(args[args.index('--out') + 1], 'xb').write(b'\\x03\\x02\\x23\\x07')\n",
                 encoding="utf-8",
             )
             script.chmod(script.stat().st_mode | 0o111)
@@ -436,16 +406,9 @@ class TestCompareDoeVsTintCompilation(unittest.TestCase):
         self.assertEqual(result["status"], "ok")
         self.assertEqual(result["validationTool"], "test-spirv-val")
         self.assertTrue(result["outputPath"].endswith("evidence/shader/doe/output.spv"))
-        self.assertEqual(
-            result["phaseTimingsNs"],
-            {
-                "parse": 21,
-                "sema": 22,
-                "lower": 23,
-                "emit": 24,
-                "total": 90,
-            },
-        )
+        self.assertEqual(result["phaseTimingsNs"], {"total": 100})
+        self.assertIsNone(result["irSha256"])
+        self.assertEqual(result["receiptPath"], result["outputPath"])
 
     def test_compile_doe_evidence_output_preserves_compile_diagnostic(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -455,7 +418,7 @@ class TestCompareDoeVsTintCompilation(unittest.TestCase):
                 "@compute @workgroup_size(1)\nfn main() {}\n",
                 encoding="utf-8",
             )
-            script = root / "doe-runtime-compile-report"
+            script = root / "doe-compiler-c"
             script.write_text(
                 "#!/usr/bin/env python3\n"
                 "import sys\n"
@@ -699,7 +662,7 @@ class TestCompareDoeVsTintCompilation(unittest.TestCase):
                 (),
                 {
                     "evidence_out": str(evidence_out),
-                    "doe_emit_binary": "missing/doe-runtime-compile-report",
+                    "doe_emit_binary": "missing/doe-compiler-c",
                     "dry_run": True,
                 },
             )()
@@ -729,7 +692,7 @@ class TestCompareDoeVsTintCompilation(unittest.TestCase):
     def test_claim_report_explains_missing_warm_config(self) -> None:
         report = self.module.build_claim_report(
             cfg={
-                "baseline": {"binaryPath": "missing/doe-compilation-bench"},
+                "baseline": {"binaryPath": "missing/doe-compile-bench"},
                 "comparison": {"binaryPath": "missing/tint"},
                 "run": {"iterations": 7},
             },
@@ -760,7 +723,7 @@ class TestCompareDoeVsTintCompilation(unittest.TestCase):
     def test_claim_report_carries_compare_report_reference(self) -> None:
         report = self.module.build_claim_report(
             cfg={
-                "baseline": {"binaryPath": "missing/doe-compilation-bench"},
+                "baseline": {"binaryPath": "missing/doe-compile-bench"},
                 "comparison": {"binaryPath": "missing/tint"},
                 "run": {"iterations": 7},
                 "_compareReport": {
@@ -798,7 +761,7 @@ class TestCompareDoeVsTintCompilation(unittest.TestCase):
     def test_claim_report_explains_missing_matching_warm_samples(self) -> None:
         report = self.module.build_claim_report(
             cfg={
-                "baseline": {"binaryPath": "missing/doe-compilation-bench"},
+                "baseline": {"binaryPath": "missing/doe-compile-bench"},
                 "comparison": {
                     "binaryPath": "missing/tint",
                     "warmBinaryPath": "missing/tint_benchmark",

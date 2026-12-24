@@ -3,7 +3,7 @@
   "tintBenchmarkInputsScriptPath": "bench/vendor/dawn/src/tint/cmd/bench/generate_benchmark_inputs.py",
   "baseline": {
     "name": "doe_wgsl",
-    "binaryPath": "runtime/zig/zig-out/bin/doe-compilation-bench"
+    "binaryPath": "runtime/c/shader/bin/doe-compile-bench"
   },
   "comparison": {
     "name": "tint",
