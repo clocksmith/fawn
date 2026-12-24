@@ -57,5 +57,9 @@ for (const [label, vertexEntry, fragmentEntry, valid, module] of [
     assert.equal(result.reason, 'validation');
   }
 }
+// No text is a valid module that defines nothing.
+device.pushErrorScope('validation');
+device.createShaderModule({ code: '' });
+assert.equal(await device.popErrorScope(), null, 'an empty shader module is valid');
 console.log('ok: render pipelines reject entry points their modules do not define');
 device.destroy();

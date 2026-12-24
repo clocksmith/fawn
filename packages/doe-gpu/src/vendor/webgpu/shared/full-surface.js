@@ -13,6 +13,7 @@ import {
   assertArray,
   assertBoolean,
   assertNonEmptyString,
+  assertString,
   assertIntegerInRange,
   assertOptionalIntegerInRange,
   assertLiveResource,
@@ -2197,7 +2198,7 @@ function createFullSurfaceClasses({
       return createReportingErrors(this, path, () => {
         const objectDescriptor = assertObject(descriptor, path, 'descriptor');
         const code = objectDescriptor.code ?? objectDescriptor.source;
-        assertNonEmptyString(code, path, 'descriptor.code');
+        assertString(code, path, 'descriptor.code');
         if (backend.preflightShaderSourceOnCreate !== false) {
           const preflight = backend.preflightShaderSource(code);
           if (!preflight.ok) {
