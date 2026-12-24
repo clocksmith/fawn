@@ -72,9 +72,10 @@ function createAdapter(native, { adapterType = 'hardware', dxcPath, isDebug = fa
   if (!subgroups) return null;
   const path = encoder.encode(dxcPath);
   if (native.dxc(path, path.length)) throw new DriverError(DRIVER_ERROR.INTERNAL, `${native.error()} (${dxcPath})`);
+  const info = describe(native, found, adapterType, subgroups);
   return {
-    info: describe(native, found, adapterType, subgroups),
-    features: supportedFeatures(native, device, PROVEN),
+    info,
+    features: supportedFeatures(native, device, PROVEN, info),
     limits: LIMITS,
     openDevice: ({ features, onLost }) => new D3D12Driver(native, device, { features, onLost }),
     close: () => native.close(),

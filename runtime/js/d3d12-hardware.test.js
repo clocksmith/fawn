@@ -114,7 +114,9 @@ const CASES = [
 /** Run a case of shader-feature-cases.js, also for a feature that the adapter does not offer yet. */
 async function withWebGPU(adapterType, name, body, skip) {
   let isSupported = false;
-  await withDevice(adapterType, async (driver) => { isSupported = supportedFeatures(driver.native, driver.device, [name]).length === 1; });
+  await withDevice(adapterType, async (driver, { info }) => {
+    isSupported = supportedFeatures(driver.native, driver.device, [name], info).length === 1;
+  });
   if (!isSupported) { skip(); return; }
   let driver = null, messages = [];
   const gpu = createGPUObject(async () => {
@@ -152,8 +154,8 @@ for (const adapterType of ADAPTERS) {
     test(`${adapterType}: feature ${name}`, { timeout: TIMEOUT }, (t) => withWebGPU(adapterType, name, body, () => t.skip('the device does not have it')));
   }
   for (const [name, body] of Object.entries(FEATURE_CASES)) {
-    test(`${adapterType}: feature ${name}`, { timeout: TIMEOUT }, (t) => withDevice(adapterType, async (driver, { features }) => {
-      const isSupported = supportedFeatures(driver.native, driver.device, [name]).length === 1;
+    test(`${adapterType}: feature ${name}`, { timeout: TIMEOUT }, (t) => withDevice(adapterType, async (driver, { features, info }) => {
+      const isSupported = supportedFeatures(driver.native, driver.device, [name], info).length === 1;
       assert.equal(features.includes(name), isSupported && PROVEN.includes(name), 'the adapter offers what the device can do and a test has proven');
       if (isSupported) await body(driver);
       else t.skip('the device does not have it');

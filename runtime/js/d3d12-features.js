@@ -1,6 +1,6 @@
 // Optional WebGPU features of the D3D12 driver.
 //
-// A feature is reported only when it is in PROVEN and the device passes its check. Add a name to PROVEN once
+// A feature is reported only when the device passes its check. A new name first goes only into CHECKS, and into PROVEN once
 // d3d12-hardware.test.js has passed for it on a physical GPU and on WARP. The tests ask for CANDIDATES directly.
 import { COLOR_FORMAT, DEPTH_FORMAT } from './d3d12-formats.js';
 import { TEXTURE_FORMATS } from './texture-formats.js';
@@ -11,9 +11,14 @@ const FORMAT_SUPPORT = Object.freeze({ TEXTURE_2D: 0x20, TEXTURE_3D: 0x40, SHADE
 const FORMAT_SUPPORT2 = Object.freeze({ WRITE_VIEW_LOAD: 0x40, WRITE_VIEW_STORE: 0x80 });
 const OPTIONS1_WORDS = 6, OPTIONS4_WORDS = 3, HAS_16_BIT = 2; // the word of Native16BitShaderOpsSupported
 const SHADER_MODEL_16_BIT = 0x62;
+const WARP_BUILD_WITH_SUBGROUPS = 26100; // WARP 10.0.20348 loses the device; the builds between are not tested
 const BC_FORMATS = Object.keys(COLOR_FORMAT).filter((name) => name.startsWith('bc'));
 const FLOAT32_FORMATS = Object.freeze(['r32float', 'rg32float', 'rgba32float']);
 const always = () => true;
+const runsSubgroups = ({ adapterType, driverVersion }) => {
+  const [major, , build] = driverVersion.split('.').map(Number);
+  return adapterType !== 'software' || (major === 10 && build >= WARP_BUILD_WITH_SUBGROUPS);
+};
 
 const formats = (names, ...bits) => ({ supports }) => names.every((name) => supports(COLOR_FORMAT[name][1], bits));
 const { TEXTURE_2D, TEXTURE_3D, SHADER_LOAD, SHADER_SAMPLE, RENDER_TARGET, BLENDABLE, DEPTH_STENCIL, MULTISAMPLE_RESOLVE, MULTISAMPLE_TARGET,
@@ -32,7 +37,7 @@ const formatFeature = (feature) => ({ supports }) => Object.values(TEXTURE_FORMA
   return !needed.length || supports(COLOR_FORMAT[name][1], [TEXTURE_2D, ...needed.map(([first]) => first)], needed.map(([, second]) => second));
 });
 
-/** Each check gets `{ supports(format, bits, bits2), words(feature, count, first) }`. */
+/** Each check gets `{ info, supports(format, bits, bits2), words(feature, count, first) }`. */
 const CHECKS = Object.freeze({
   'bgra8unorm-storage': formatFeature('bgra8unorm-storage'),
   'clip-distances': always,
@@ -42,7 +47,7 @@ const CHECKS = Object.freeze({
   'primitive-index': always,
   'shader-f16': ({ words }) => words(FEATURE.OPTIONS4, OPTIONS4_WORDS)?.[HAS_16_BIT] > 0 &&
     words(FEATURE.SHADER_MODEL, 1, SHADER_MODEL_16_BIT)?.[0] >= SHADER_MODEL_16_BIT,
-  subgroups: ({ words }) => words(FEATURE.OPTIONS1, OPTIONS1_WORDS)?.[0] > 0,
+  subgroups: ({ words, info }) => runsSubgroups(info) && words(FEATURE.OPTIONS1, OPTIONS1_WORDS)?.[0] > 0,
   'texture-component-swizzle': always,
   'texture-formats-tier1': formatFeature('texture-formats-tier1'),
   'texture-formats-tier2': (device) => CHECKS['texture-formats-tier1'](device) && formatFeature('texture-formats-tier2')(device),
@@ -56,11 +61,13 @@ const CHECKS = Object.freeze({
   'texture-compression-bc-sliced-3d': formats(BC_FORMATS, TEXTURE_3D, SHADER_SAMPLE),
 });
 const CANDIDATES = Object.freeze(Object.keys(CHECKS));
-const PROVEN = Object.freeze(['depth-clip-control', 'depth32float-stencil8', 'float32-blendable', 'float32-filterable', 'indirect-first-instance',
-  'rg11b10ufloat-renderable', 'texture-component-swizzle', 'texture-compression-bc', 'texture-compression-bc-sliced-3d', 'timestamp-query']);
+const PROVEN = Object.freeze(['bgra8unorm-storage', 'clip-distances', 'depth-clip-control', 'depth32float-stencil8', 'dual-source-blending',
+  'float32-blendable', 'float32-filterable', 'indirect-first-instance', 'primitive-index', 'rg11b10ufloat-renderable', 'shader-f16', 'subgroups',
+  'texture-component-swizzle', 'texture-compression-bc', 'texture-compression-bc-sliced-3d', 'texture-formats-tier1', 'texture-formats-tier2',
+  'timestamp-query']);
 
-/** The names that the device can do, out of `names`. */
-function supportedFeatures(native, device, names) {
+/** The names that the device can do, out of `names`. `info` is that of its adapter. */
+function supportedFeatures(native, device, names, info) {
   const words = (feature, count, first = 0) => {
     const result = new Uint32Array(count);
     result[0] = first;
@@ -71,7 +78,7 @@ function supportedFeatures(native, device, names) {
     const result = words(FEATURE.FORMAT_SUPPORT, 3, format); // the format, then two sets of bits
     return result !== null && isIn(result[1], bits) && isIn(result[2], bits2);
   };
-  return names.filter((name) => CHECKS[name]({ supports, words }));
+  return names.filter((name) => CHECKS[name]({ info, supports, words }));
 }
 
 export { CANDIDATES, FEATURE, FORMAT_SUPPORT, FORMAT_SUPPORT2, PROVEN, supportedFeatures };
