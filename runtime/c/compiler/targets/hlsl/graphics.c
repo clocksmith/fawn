@@ -223,7 +223,9 @@ void hlsl_graphics_wrapper(HlslEmitter *e) {
             hlsl_text(e," = ");
             const bool half = type_leaf(e->module,leaf->type) == IR_F16;
             if (half) { hlsl_type(e,leaf->type); hlsl_text(e,"("); }
-            hlsl_format(e,"input.field%u",i);
+            /* Direct3D gives the interpolated w itself, WGSL its reciprocal. */
+            if (leaf->builtin == DOE_COMPILER_BUILTIN_POSITION) hlsl_format(e, "float4(input.field%u.xyz, 1.0f / input.field%u.w)", i, i);
+            else hlsl_format(e,"input.field%u",i);
             if (leaf->builtin == DOE_COMPILER_BUILTIN_VERTEX_INDEX) hlsl_text(e, " + doe_draw_offsets.x");
             else if (leaf->builtin == DOE_COMPILER_BUILTIN_INSTANCE_INDEX) hlsl_text(e, " + doe_draw_offsets.y");
             hlsl_text(e,half ? ");\n" : ";\n");

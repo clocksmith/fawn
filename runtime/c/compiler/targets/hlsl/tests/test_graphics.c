@@ -36,7 +36,7 @@ static void test_fragment_builtins(void) {
     Fixture *f = prepare_graphics(target_fragment_builtins);
     char *text = emit(f, 0u);
     static const char *const semantics[] = {"SV_IsFrontFace", "SV_SampleIndex", "SV_Coverage",
-        "SV_Position", "SV_Depth", "SV_Target0", "linear sample float4"};
+        "SV_Position", ".xyz, 1.0f / input.field", "SV_Depth", "SV_Target0", "linear sample float4"};
     for (size_t i = 0u; i < sizeof(semantics) / sizeof(semantics[0]); ++i) has(text, semantics[i]);
     free(text);
     release(f);
