@@ -48,8 +48,8 @@ void __wrap_wgpuQueueSubmit(WGPUQueue queue, size_t count, const WGPUCommandBuff
 static bool host_alive(void *identity) { return !((native_device *)identity)->destroyed; }
 static void release_texture(void *userdata, void *handle)
 {
-    (void)userdata;
-    native_token *token = handle;
+    (void)handle;
+    native_token *token = userdata;
     assert(!token->releases);
     ++token->releases;
 }
@@ -58,11 +58,12 @@ static doe_resource_texture *host_texture(native_device *device, native_token *t
 {
     doe_resource_texture_desc desc = texture_desc();
     doe_resource_texture_limits limits = texture_limits();
+    static native_texture payload; /* Not shared memory; no backend object is reached. */
     doe_resource_texture *result = NULL;
     desc.width = desc.height = 1;
     desc.usage = usage;
     assert(doe_resource_texture_create(&device->resources, &desc, &limits,
-        (doe_resource_native){token,NULL,release_texture}, &result) == DOE_RESOURCE_OK);
+        (doe_resource_native){&payload,token,release_texture}, &result) == DOE_RESOURCE_OK);
     return result;
 }
 

@@ -138,7 +138,8 @@ static void metal_depth_admission(state *s, mock_native *mock)
         groups[i] = metal_depth_group(s,pipelines[i],views[i],output);
         assert(groups[i]);
         native_view *view = doe_resource_view_native((doe_resource_view *)views[i]);
-        identities[i] = doe_mtl_texture_view_native(view->metal);
+        /* Shaders read depth and stencil through a view of their own. */
+        identities[i] = doe_mtl_texture_view_native(view->metal_sampled ? view->metal_sampled : view->metal);
     }
     /* A missing depth aspect is cleared through a combined parent attachment;
      * the stored stencil companion must LOAD rather than lose its value. */
