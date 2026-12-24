@@ -20,7 +20,8 @@ static doe_vk_status validate_layout(const doe_vk_context *context,
         if (layout[i].group + 1 > group_count) group_count = layout[i].group + 1;
     }
     const VkPhysicalDeviceLimits *limits = &context->properties.limits;
-    if (group_count > limits->maxBoundDescriptorSets || count > limits->maxPerStageResources ||
+    /* Samplers do not count as resources. */
+    if (group_count > limits->maxBoundDescriptorSets || count - counts[4] > limits->maxPerStageResources ||
         counts[0] > limits->maxPerStageDescriptorUniformBuffers ||
         counts[0] > limits->maxDescriptorSetUniformBuffers ||
         counts[1] > limits->maxPerStageDescriptorStorageBuffers ||

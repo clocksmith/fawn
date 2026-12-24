@@ -162,6 +162,7 @@ doe_vk_status doe_vk_choose_device(doe_vk_context *context,
         p->limits.maxBoundDescriptorSets : DOE_VK_MAX_GROUPS;
     caps->max_bindings_per_group = DOE_VK_MAX_BINDINGS;
     caps->max_storage_buffers_per_stage = p->limits.maxPerStageDescriptorStorageBuffers;
+    caps->max_storage_buffers_per_layout = p->limits.maxDescriptorSetStorageBuffers;
     caps->max_uniform_buffers_per_stage = p->limits.maxPerStageDescriptorUniformBuffers;
     caps->max_sampled_textures_per_stage = p->limits.maxPerStageDescriptorSampledImages;
     caps->max_storage_textures_per_stage = p->limits.maxPerStageDescriptorStorageImages;

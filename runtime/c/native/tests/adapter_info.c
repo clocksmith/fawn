@@ -2,8 +2,8 @@
  * Adapter info strings: vendor from the PCI/Khronos vendor ID (lowercase, empty
  * when unknown), Metal's highest supported family as the architecture (Vulkan and
  * D3D12 hardware adapters: the family their PCI IDs map to, "" when unlisted or
- * software), and the driver's device name as both
- * device and description; adapter and device report the same. Without the
+ * software), the driver's device name as the description and an identifier made
+ * of it as the device; adapter and device report the same. Without the
  * "subgroups" feature the subgroup sizes are the spec defaults 4 and 128. The
  * doeNativeAdapterGetPciIdentity extension reports the same vendor and device
  * IDs, a Vulkan driver version, and zeros for a NULL adapter. */
@@ -29,10 +29,21 @@ static bool contains(WGPUStringView text, const char *mark)
     return false;
 }
 
+/* https://gpuweb.github.io/gpuweb/#normalized-identifier-string */
+static bool identifier(WGPUStringView text)
+{
+    for (size_t i = 0; i < text.length; ++i) {
+        const char c = text.data[i];
+        const bool dash = c == '-' && i && i + 1 < text.length && text.data[i - 1] != '-';
+        if (!dash && !(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9')) return false;
+    }
+    return text.length != 0;
+}
+
 static void check(const WGPUAdapterInfo *info)
 {
     assert(info->device.length && info->device.data);
-    assert(same(info->description, info->device));
+    assert(info->description.length && identifier(info->device));
     assert(info->architecture.data);
     if (info->backendType == WGPUBackendType_Metal) {
         static const char *families[] = {"metal-3", "common-3", "common-2", "common-1"};
@@ -42,7 +53,7 @@ static void check(const WGPUAdapterInfo *info)
         assert(known);
         assert(info->adapterType == WGPUAdapterType_IntegratedGPU ||
             info->adapterType == WGPUAdapterType_DiscreteGPU);
-        if (contains(info->device, "Apple"))
+        if (contains(info->description, "Apple"))
             assert(info->vendorID == 0x106B && same(info->vendor, (WGPUStringView){"apple", 5}));
     } else {
         /* Vulkan and D3D12 keep the PCI IDs and derive the family from them alone;

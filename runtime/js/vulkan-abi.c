@@ -142,6 +142,7 @@ int32_t doe_js_vk_adapter(DoeVulkan *vk, uint32_t index, uint32_t *words, double
         l->maxSamplerAnisotropy, l->timestampPeriod, l->framebufferColorSampleCounts & l->framebufferDepthSampleCounts,
         (double)l->optimalBufferCopyOffsetAlignment, (double)maintenance3.maxMemoryAllocationSize, l->maxFragmentCombinedOutputResources,
         l->maxMemoryAllocationCount, (double)l->bufferImageGranularity, (double)robustness.robustStorageBufferAccessSizeAlignment,
+        l->maxDescriptorSetStorageBuffers,
     };
     memcpy(limits, values, sizeof values);
     if (name_bytes) {

@@ -80,11 +80,11 @@ enum {
 _Static_assert(2 * (SAMPLED_PER_STAGE + SAMPLERS_PER_STAGE + STORAGE_BUFFERS_PER_STAGE +
     STORAGE_TEXTURES_PER_STAGE + UNIFORM_BUFFERS_PER_STAGE) <= NATIVE_MAX_PIPELINE_BINDINGS,
     "pipeline binding storage must hold the reported per-stage limits for two stages");
-/* Vulkan raises the two smallest per-stage counts to what the same two-stage
- * binding storage still holds (also NATIVE_MAX_PIPELINE_BINDINGS, the Vulkan
- * backend's per-pipeline binding capacity). Sampled textures, samplers and
- * uniform buffers keep their defaults: the storage has no room for more. */
-enum { VK_STORAGE_BUFFERS_PER_STAGE = 10, VK_STORAGE_TEXTURES_PER_STAGE = 8 };
+/* Vulkan raises the two smallest per-stage counts, which fills the two-stage
+ * binding storage exactly (also the Vulkan backend's per-pipeline binding
+ * capacity). Sampled textures, samplers and uniform buffers keep their
+ * defaults: the storage has no room for more. */
+enum { VK_STORAGE_BUFFERS_PER_STAGE = 16, VK_STORAGE_TEXTURES_PER_STAGE = 8 };
 _Static_assert(2 * (SAMPLED_PER_STAGE + SAMPLERS_PER_STAGE + VK_STORAGE_BUFFERS_PER_STAGE +
     VK_STORAGE_TEXTURES_PER_STAGE + UNIFORM_BUFFERS_PER_STAGE) <= NATIVE_MAX_PIPELINE_BINDINGS,
     "pipeline binding storage must hold the Vulkan per-stage limits for two stages");
@@ -122,9 +122,8 @@ _Static_assert(2 * (SAMPLED_PER_STAGE + SAMPLERS_PER_STAGE + METAL_STORAGE_BUFFE
 enum { MAX_COLOR_TARGET_BYTES = 16 };
 /* D3D12 gives each stage one CBV/SRV/UAV descriptor table of
  * DOE_DX_MAX_BINDINGS rows. Sixteen storage buffers fit one stage's table with
- * every other per-stage binding and the hidden dispatch CBV, and fill the
- * two-stage binding storage exactly. The queried SRV/UAV binding tier still
- * bounds the reported value (native_d3d12_limits). */
+ * every other per-stage binding and the hidden dispatch CBV. The queried
+ * SRV/UAV binding tier still bounds the reported value (native_d3d12_limits). */
 enum { D3D12_STORAGE_BUFFERS_PER_STAGE = 16, D3D12_HIDDEN_STAGE_ROWS = 1 };
 _Static_assert(2 * (SAMPLED_PER_STAGE + SAMPLERS_PER_STAGE + D3D12_STORAGE_BUFFERS_PER_STAGE +
     STORAGE_TEXTURES_PER_STAGE + UNIFORM_BUFFERS_PER_STAGE) <= NATIVE_MAX_PIPELINE_BINDINGS,
@@ -137,6 +136,39 @@ _Static_assert(SAMPLED_PER_STAGE + D3D12_STORAGE_BUFFERS_PER_STAGE + STORAGE_TEX
 enum { DYNAMIC_UNIFORM = 16, DYNAMIC_STORAGE = 16 };
 _Static_assert(DYNAMIC_UNIFORM + DYNAMIC_STORAGE <= DOE_RESOURCE_MAX_DYNAMIC_OFFSETS,
     "one group may hold every dynamic buffer the limits admit");
+/* A layout with every dynamic buffer that the limits admit, all visible to one
+ * stage, must also fit that stage's own limits. */
+static void set_dynamic_buffers(WGPULimits *limits)
+{
+    limits->maxDynamicUniformBuffersPerPipelineLayout = min32(DYNAMIC_UNIFORM, limits->maxUniformBuffersPerShaderStage);
+    limits->maxDynamicStorageBuffersPerPipelineLayout = min32(DYNAMIC_STORAGE, limits->maxStorageBuffersPerShaderStage);
+}
+
+/* A render pipeline's layout declares every binding for both of its stages, so
+ * the storage buffers of two full stages together must fit what the driver
+ * allows one stage and one layout. The WebGPU default is kept either way. */
+static uint32_t vulkan_storage_buffers(const doe_vk_caps *caps)
+{
+    uint32_t both_stages = min32(caps->max_storage_buffers_per_stage, caps->max_storage_buffers_per_layout);
+    return min32(VK_STORAGE_BUFFERS_PER_STAGE,
+        max32(both_stages / 2, min32(caps->max_storage_buffers_per_stage, STORAGE_BUFFERS_PER_STAGE)));
+}
+
+/* Vulkan counts the built-in outputs of a vertex stage against the same slots:
+ * the position takes one, the point size may take another. */
+static uint32_t vulkan_inter_stage_variables(const doe_vk_caps *caps)
+{
+    enum { BUILTIN_SLOTS = 2, WEBGPU_DEFAULT = 16 };
+    uint32_t slots = min32(caps->max_vertex_output_components, caps->max_fragment_input_components) / 4;
+    return max32(slots, WEBGPU_DEFAULT + BUILTIN_SLOTS) - BUILTIN_SLOTS;
+}
+
+/* A buffer with stride 0 allows attributes at every offset below the limit. */
+static uint32_t vulkan_vertex_stride(const doe_vk_caps *caps)
+{
+    uint32_t last = caps->max_vertex_input_attribute_offset;
+    return min32(caps->max_vertex_input_binding_stride, last == UINT32_MAX ? last : last + 1) & ~3u;
+}
 
 WGPUStatus native_vulkan_limits(const doe_vk_caps *caps, WGPULimits *out)
 {
@@ -160,20 +192,13 @@ WGPUStatus native_vulkan_limits(const doe_vk_caps *caps, WGPULimits *out)
         .maxBindGroupsPlusVertexBuffers = bind_groups + vertex_buffers > GROUP_VERTEX_BUDGET ? bind_groups + vertex_buffers : GROUP_VERTEX_BUDGET,
         .maxVertexBuffers = vertex_buffers,
         .maxVertexAttributes = min32(caps->max_vertex_input_attributes, DOE_VK_MAX_VERTEX_ATTRIBUTES),
-        .maxVertexBufferArrayStride = caps->max_vertex_input_binding_stride,
+        .maxVertexBufferArrayStride = vulkan_vertex_stride(caps),
         /* Real native slot count bounded by the frontend's eight-slot storage. */
         .maxColorAttachments = min32(caps->max_color_attachments, DOE_VK_MAX_COLOR_ATTACHMENTS),
         .maxColorAttachmentBytesPerSample = color_bytes > 32 ? color_bytes : 32,
-        .maxInterStageShaderVariables = min32(caps->max_vertex_output_components,
-            caps->max_fragment_input_components) / 4,
+        .maxInterStageShaderVariables = vulkan_inter_stage_variables(caps),
         .maxBindingsPerBindGroup = DOE_RESOURCE_MAX_BINDING_NUMBER,
-        /* A layout with every dynamic buffer the limit admits, all visible to
-         * one stage, must also fit that stage's per-stage buffer limit. */
-        .maxDynamicUniformBuffersPerPipelineLayout = min32(DYNAMIC_UNIFORM,
-            min32(caps->max_uniform_buffers_per_stage, UNIFORM_BUFFERS_PER_STAGE)),
-        .maxDynamicStorageBuffersPerPipelineLayout = min32(DYNAMIC_STORAGE,
-            min32(caps->max_storage_buffers_per_stage, VK_STORAGE_BUFFERS_PER_STAGE)),
-        .maxStorageBuffersPerShaderStage = min32(caps->max_storage_buffers_per_stage, VK_STORAGE_BUFFERS_PER_STAGE),
+        .maxStorageBuffersPerShaderStage = vulkan_storage_buffers(caps),
         .maxUniformBuffersPerShaderStage = min32(caps->max_uniform_buffers_per_stage, UNIFORM_BUFFERS_PER_STAGE),
         .maxSampledTexturesPerShaderStage = min32(caps->max_sampled_textures_per_stage, SAMPLED_PER_STAGE),
         .maxSamplersPerShaderStage = min32(caps->max_samplers_per_stage, SAMPLERS_PER_STAGE),
@@ -194,6 +219,7 @@ WGPUStatus native_vulkan_limits(const doe_vk_caps *caps, WGPULimits *out)
         .maxComputeWorkgroupsPerDimension = dispatch,
         .maxImmediateSize = 64
     };
+    set_dynamic_buffers(out);
     return WGPUStatus_Success;
 }
 
@@ -216,7 +242,6 @@ WGPUStatus native_metal_limits(const doe_mtl_caps *caps, WGPULimits *out)
         /* One shared Metal buffer namespace per stage; see
          * METAL_STORAGE_BUFFERS_PER_STAGE. Group/vertex counts independently
          * bound every admitted combination. */
-        .maxDynamicUniformBuffersPerPipelineLayout=DYNAMIC_UNIFORM,.maxDynamicStorageBuffersPerPipelineLayout=DYNAMIC_STORAGE,
         .maxUniformBuffersPerShaderStage=UNIFORM_BUFFERS_PER_STAGE,.maxStorageBuffersPerShaderStage=METAL_STORAGE_BUFFERS_PER_STAGE,
         .maxSampledTexturesPerShaderStage=SAMPLED_PER_STAGE,.maxSamplersPerShaderStage=SAMPLERS_PER_STAGE,
         /* 16 sampled + 8 storage textures fit the 31-entry texture table of
@@ -246,6 +271,7 @@ WGPUStatus native_metal_limits(const doe_mtl_caps *caps, WGPULimits *out)
         .maxComputeInvocationsPerWorkgroup=caps->max_threads_per_workgroup,.maxComputeWorkgroupSizeX=dimensions[0],
         .maxComputeWorkgroupSizeY=dimensions[1],.maxComputeWorkgroupSizeZ=dimensions[2],
         .maxComputeWorkgroupsPerDimension=65535,.maxImmediateSize=64};
+    set_dynamic_buffers(out);
     return WGPUStatus_Success;
 }
 
@@ -275,8 +301,6 @@ WGPUStatus native_d3d12_limits(const doe_dx_caps *caps, WGPULimits *out)
         .maxVertexBuffers=DOE_DX_MAX_VERTEX_BUFFERS,.maxVertexAttributes=DOE_DX_MAX_VERTEX_ATTRIBUTES,
         .maxVertexBufferArrayStride=2048,
         .maxBindingsPerBindGroup = DOE_RESOURCE_MAX_BINDING_NUMBER,
-        .maxDynamicUniformBuffersPerPipelineLayout = DYNAMIC_UNIFORM,
-        .maxDynamicStorageBuffersPerPipelineLayout = DYNAMIC_STORAGE,
         .maxUniformBuffersPerShaderStage = min32(UNIFORM_BUFFERS_PER_STAGE, native->max_cbvs),
         /* Reserve the real combined UAV budget for every admitted stage
          * combination, rather than advertising independently incompatible caps. */
@@ -302,6 +326,7 @@ WGPUStatus native_d3d12_limits(const doe_dx_caps *caps, WGPULimits *out)
             min32(native->max_dispatch_groups[1], native->max_dispatch_groups[2])),
         .maxImmediateSize = DOE_RESOURCE_MAX_IMMEDIATE_BYTES
     };
+    set_dynamic_buffers(out);
     return WGPUStatus_Success;
 }
 

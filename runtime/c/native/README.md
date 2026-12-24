@@ -700,8 +700,12 @@ not `requiredFeatures` names it.
 intersected with what this frontend enforces and executes: per-stage binding
 counts the pipeline binding storage holds for two stages
 (`NATIVE_MAX_PIPELINE_BINDINGS`, also the Vulkan backend's per-pipeline binding
-capacity), which on Vulkan is 10 storage buffers and 8 storage textures with
-sampled textures, samplers and uniform buffers at their defaults; 32 vertex
+capacity), which on Vulkan is 16 storage buffers and 8 storage textures with
+sampled textures, samplers and uniform buffers at their defaults (fewer storage
+buffers where two full stages would exceed what the driver allows one stage or
+one pipeline layout); inter-stage variables without the two slots that Vulkan
+counts for the position and the point size; an array stride no larger than the
+driver's largest attribute offset allows; 32 vertex
 attributes from the device (the backend's attribute storage) with vertex buffers
 at eight (resource-owner draw packets); maxBindingsPerBindGroup 1000 (sparse
 resource-owner storage), dynamic uniform and dynamic storage buffers at 16
@@ -1311,8 +1315,7 @@ requires no slot view to remain, and requires every write path, a queue write an
 compute program to be refused between branches; negative controls show the base check
 failing on a deliberate write after release and the refusals, including a seventeenth
 writable resource (two immediate words each exceed Vulkan's guaranteed 128 bytes). The
-snapshot device requests Vulkan's per-stage maxima of 10 storage buffers and 8 storage
-textures.
+snapshot device requests 10 storage buffers and 8 storage textures per stage.
 `tests/snapshot_ledger.c` runs a 256 MiB W0/W1 workload against an independent CPU
 computation and a large-scratch workload, and prints the bytes each branch's slot
 preparation copied next to the declared-writable copy. Both are `make check-snapshot`.

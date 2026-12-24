@@ -42,6 +42,7 @@ const LIMIT_NAMES = Object.freeze([
   'workgroupInvocations', 'workgroupSizeX', 'workgroupSizeY', 'workgroupSizeZ', 'workgroupsX', 'workgroupsY',
   'workgroupsZ', 'anisotropy', 'timestampPeriod', 'sampleCounts', 'copyOffsetAlignment',
   'memoryAllocationSize', 'fragmentOutputs', 'allocationCount', 'imageGranularity', 'robustStorageAlignment',
+  'layoutStorageBuffers',
 ]);
 // In the order of FEATURES in vulkan-features-abi.h. vulkanMemoryModel is left out on purpose: our shaders declare the
 // GLSL450 memory model, and with that feature enabled Vulkan forbids the Device scope of their atomics.
@@ -90,6 +91,10 @@ const LOW_POWER_ORDER = Object.freeze([
 const MIN_ALIGNMENT = 32; // the smallest WebGPU allows
 const LARGEST_BOUND_SIZE = 2 ** 32 - 4; // shaders read bound sizes as 32-bit numbers
 const WORD_BYTES = 4;
+const UNIFORM_BUFFERS = 12; // per shader stage
+// Vulkan counts the built-in outputs of a vertex stage as inter-stage variables: the position and the point size.
+const BUILTIN_VARIABLES = 2;
+const DEFAULT_VARIABLES = 16; // of WebGPU
 
 function check(native, result) {
   if (result) throw new DriverError(DRIVER_ERROR.INTERNAL, `Vulkan: ${native.error()} failed with ${result}`);
@@ -158,18 +163,21 @@ const wholeWords = bytes => Math.floor(bytes / WORD_BYTES) * WORD_BYTES;
  */
 function webgpuLimits({ native: vk }) {
   const maxBufferSize = wholeWords(vk.memoryAllocationSize);
-  const storageBuffers = Math.min(vk.stageStorageBuffers, 16), storageTextures = Math.min(vk.stageStorageImages, 8);
+  // Vulkan also limits the storage buffers of a whole pipeline layout, which a vertex and a fragment stage share.
+  const storageBuffers = Math.min(vk.stageStorageBuffers, Math.floor(vk.layoutStorageBuffers / 2), 16);
+  const storageTextures = Math.min(vk.stageStorageImages, 8);
+  const variables = Math.floor(Math.min(vk.vertexOutputComponents, vk.fragmentInputComponents) / 4) - BUILTIN_VARIABLES;
   const workgroups = Math.min(vk.workgroupsX, vk.workgroupsY, vk.workgroupsZ, 65535);
   return {
     maxTextureDimension1D: Math.min(vk.image1D, 16384),
     maxTextureDimension2D: Math.min(vk.image2D, vk.imageCube, 16384),
-    maxTextureDimension3D: Math.min(vk.image3D, 2048),
+    maxTextureDimension3D: Math.min(vk.image3D, 16384),
     maxTextureArrayLayers: Math.min(vk.imageLayers, 2048),
     maxBindGroups: 4,
     maxBindGroupsPlusVertexBuffers: 24,
     maxBindingsPerBindGroup: 1000,
-    maxDynamicUniformBuffersPerPipelineLayout: Math.min(vk.dynamicUniformBuffers, 10),
-    maxDynamicStorageBuffersPerPipelineLayout: Math.min(vk.dynamicStorageBuffers, 8),
+    maxDynamicUniformBuffersPerPipelineLayout: Math.min(vk.dynamicUniformBuffers, UNIFORM_BUFFERS),
+    maxDynamicStorageBuffersPerPipelineLayout: Math.min(vk.dynamicStorageBuffers, storageBuffers),
     maxSampledTexturesPerShaderStage: 16,
     maxSamplersPerShaderStage: 16,
     maxStorageBuffersPerShaderStage: storageBuffers,
@@ -178,16 +186,17 @@ function webgpuLimits({ native: vk }) {
     maxStorageTexturesPerShaderStage: storageTextures,
     maxStorageTexturesInVertexStage: storageTextures,
     maxStorageTexturesInFragmentStage: storageTextures,
-    maxUniformBuffersPerShaderStage: 12,
-    maxUniformBufferBindingSize: Math.min(vk.uniformRange, 65536),
+    maxUniformBuffersPerShaderStage: UNIFORM_BUFFERS,
+    maxUniformBufferBindingSize: wholeWords(Math.min(vk.uniformRange, maxBufferSize, LARGEST_BOUND_SIZE)),
     maxStorageBufferBindingSize: wholeWords(Math.min(vk.storageRange, maxBufferSize, LARGEST_BOUND_SIZE)),
     minUniformBufferOffsetAlignment: Math.max(vk.uniformAlignment, MIN_ALIGNMENT),
     minStorageBufferOffsetAlignment: Math.max(vk.storageAlignment, MIN_ALIGNMENT),
     maxVertexBuffers: 8,
     maxBufferSize,
-    maxVertexAttributes: Math.min(vk.vertexAttributes, 30),
-    maxVertexBufferArrayStride: Math.min(vk.vertexStride, 2048),
-    maxInterStageShaderVariables: 16,
+    maxVertexAttributes: Math.min(vk.vertexAttributes, 32),
+    // A buffer with stride 0 allows attributes at every offset below this limit.
+    maxVertexBufferArrayStride: wholeWords(Math.min(vk.vertexStride, vk.vertexOffset + 1)),
+    maxInterStageShaderVariables: Math.max(variables, DEFAULT_VARIABLES),
     maxColorAttachments: Math.min(vk.colorAttachments, 8),
     maxColorAttachmentBytesPerSample: 128,
     maxComputeWorkgroupStorageSize: Math.min(vk.sharedMemory, 65536),

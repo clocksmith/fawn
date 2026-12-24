@@ -88,7 +88,7 @@ static doe_vk_status validate_resources(doe_vk_commands *commands,
  * Either way a set is written once by its use and never updated while any
  * recording holds it. */
 enum { DESCRIPTOR_BLOCK_SETS = 256, DESCRIPTOR_BLOCK_PER_TYPE = 1024,
-    REUSE_BLOCK_SETS = 32, REUSE_BLOCK_PER_TYPE = DOE_VK_MAX_BINDINGS };
+    REUSE_BLOCK_SETS = 32, REUSE_BLOCK_PER_TYPE = 128 };
 enum { VK_ERROR_FRAGMENTED_POOL_VALUE = -12, VK_ERROR_OUT_OF_POOL_MEMORY_VALUE = -1000069000,
     VK_DESCRIPTOR_POOL_FREE_SET = 0x1 };
 struct doe_vk_descriptor_block {
@@ -449,10 +449,11 @@ void doe_vk_dispatch_release(doe_vk_context *context, doe_vk_dispatch_use *use) 
     doe_vk_pipeline *pipeline = use->pipeline;
     doe_vk_texture_view *views[DOE_VK_MAX_BINDINGS];
     doe_vk_sampler *samplers[DOE_VK_MAX_BINDINGS];
-    memcpy(views, use->views, sizeof(views));
-    memcpy(samplers, use->samplers, sizeof(samplers));
-    memset(use->views, 0, sizeof(use->views));
-    memset(use->samplers, 0, sizeof(use->samplers));
+    const uint32_t count = use->binding_count; /* `use` may be freed below. */
+    memcpy(views, use->views, count * sizeof(*views));
+    memcpy(samplers, use->samplers, count * sizeof(*samplers));
+    memset(use->views, 0, count * sizeof(*views));
+    memset(use->samplers, 0, count * sizeof(*samplers));
     use->next = NULL;
     bool cached = false;
     if (use->pool != 0 && use->written && descriptor_reuse_enabled(context) && !context->lost) {
@@ -482,7 +483,7 @@ void doe_vk_dispatch_release(doe_vk_context *context, doe_vk_dispatch_use *use) 
     }
     /* Release references after publishing into retained_dispatches so any
      * terminal resource destruction evicts the cached entry synchronously. */
-    for (uint32_t i = 0; i < DOE_VK_MAX_BINDINGS; ++i) {
+    for (uint32_t i = 0; i < count; ++i) {
         doe_vk_texture_view_release(views[i]);
         doe_vk_sampler_release(samplers[i]);
     }

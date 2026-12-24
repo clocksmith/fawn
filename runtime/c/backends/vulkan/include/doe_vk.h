@@ -174,7 +174,7 @@ typedef struct doe_vk_caps {
     uint32_t max_workgroup_storage_size;
     uint32_t max_bind_groups;
     uint32_t max_bindings_per_group;
-    uint32_t max_storage_buffers_per_stage;
+    uint32_t max_storage_buffers_per_stage, max_storage_buffers_per_layout;
     uint32_t max_uniform_buffers_per_stage;
     uint32_t max_sampled_textures_per_stage;
     uint32_t max_storage_textures_per_stage;

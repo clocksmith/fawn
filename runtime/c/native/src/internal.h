@@ -194,7 +194,7 @@ void native_receive_blob(void *receiver, const void *value, size_t size);
 
 /* Distinct resources one pipeline references: at most two stages, each within
  * the per-stage binding limits native_supported_limits reports (limits.c). */
-enum { NATIVE_MAX_PIPELINE_BINDINGS = 128 };
+enum { NATIVE_MAX_PIPELINE_BINDINGS = 136 };
 /* WebGPU keeps as many low bits of a stencil value as the aspect has, and every
  * stencil format has eight. Backends differ on wider values, so none sees one. */
 enum { NATIVE_STENCIL_MASK = 0xff };

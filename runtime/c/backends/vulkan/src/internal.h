@@ -29,7 +29,7 @@ void doe_vk_external_commands_release(doe_vk_commands *commands);
  * exported for the recording, a duplicate published to each released image. */
 void doe_vk_external_publish(doe_vk_commands *commands);
 
-enum { DOE_VK_MAX_GROUPS = 4, DOE_VK_MAX_BINDINGS = 128 };
+enum { DOE_VK_MAX_GROUPS = 4, DOE_VK_MAX_BINDINGS = 136 };
 enum { DOE_VK_COMMAND_SPARES = 8, DOE_VK_RETAINED_DISPATCHES = 16 };
 /* One loader handle and VkInstance shared by an adapter context and the device
  * contexts opened from it; the last reference destroys the instance and
