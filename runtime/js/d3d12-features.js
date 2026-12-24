@@ -29,7 +29,8 @@ const CHECKS = Object.freeze({
   'texture-compression-bc-sliced-3d': formats(BC_FORMATS, TEXTURE_3D, SHADER_SAMPLE),
 });
 const CANDIDATES = Object.freeze(Object.keys(CHECKS));
-const PROVEN = Object.freeze([]); // no run on Windows has been recorded yet
+const PROVEN = Object.freeze(['depth-clip-control', 'depth32float-stencil8', 'float32-blendable', 'float32-filterable', 'indirect-first-instance',
+  'rg11b10ufloat-renderable', 'texture-component-swizzle', 'texture-compression-bc', 'texture-compression-bc-sliced-3d', 'timestamp-query']);
 
 /** The names that the device can do, out of `names`. */
 function supportedFeatures(native, device, names) {
