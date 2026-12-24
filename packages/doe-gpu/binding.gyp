@@ -28,6 +28,7 @@
         "../../runtime/bridge/webgpu-addon/doe_napi_nd_encoder.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_nd_creators.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_surface.c",
+        "../../runtime/bridge/webgpu-addon/doe_napi_write_range.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_init.c"
       ],
       "include_dirs": [],

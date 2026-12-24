@@ -1952,6 +1952,9 @@ const nodeEncoderBackend = {
  * - The package currently exposes the texture operations needed by its headless surface.
  * - Texture views are created through `createView(...)`.
  */
+// A write range from this size on has its own pages, which go back to the system at unmap.
+const OWN_PAGES_BYTES = 256 * 1024;
+
 const fullSurfaceBackend = {
   initBufferState(buffer) {
     buffer._mapMode = 0;
@@ -1960,6 +1963,7 @@ const fullSurfaceBackend = {
   bufferMarkMappedAtCreation(buffer) {
     buffer._mapMode = globals.GPUMapMode.WRITE;
     buffer._mappedWriteRanges = [];
+    buffer._mappedZeroes = true;
   },
   bufferMapAsync(wrapper, native, mode, offset, size, isCancelled) {
     const map = () => {
@@ -2085,11 +2089,16 @@ const fullSurfaceBackend = {
       return new ArrayBuffer(0);
     }
     if (wrapper._mapMode === globals.GPUMapMode.WRITE) {
-      const staged = addon.bufferGetMappedRange(native, offset, size).slice(0);
+      const staged = (size >= OWN_PAGES_BYTES ? addon.createWriteRange(size) : null) ?? new ArrayBuffer(size);
+      // A new buffer holds zeroes, so there is nothing to copy.
+      if (!wrapper._mappedZeroes) new Uint8Array(staged).set(new Uint8Array(addon.bufferGetMappedRange(native, offset, size)));
       wrapper._mappedWriteRanges.push({ buf: staged, offset, size });
       return staged;
     }
     return addon.bufferGetMappedRange(native, offset, size);
+  },
+  bufferDetachRange(range) {
+    return range.byteLength >= OWN_PAGES_BYTES && addon.releaseWriteRange(range);
   },
   bufferReadCopy(wrapper, native, offset, size) {
     if (size === 0) {
@@ -2125,6 +2134,7 @@ const fullSurfaceBackend = {
       }
     }
     wrapper._mappedWriteRanges = [];
+    wrapper._mappedZeroes = false;
     wrapper._mapMode = 0;
     if (wrapper.size > 0 || nodeZeroSizeMappedAtCreation.delete(native)) {
       addon.bufferUnmap(native);

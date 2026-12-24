@@ -298,20 +298,6 @@ napi_value doe_buffer_map_read_copy_unmap(napi_env env, napi_callback_info info)
     return result_obj;
 }
 
-/* bufferGetStagedRange(buf, offset, size) → V8-heap ArrayBuffer for WRITE-mode maps.
- * Allocates a V8-managed buffer so TypedArray ops (fill, set, etc.) use V8's fast SIMD
- * paths rather than the slow external-memory path. Call bufferFlushStagedRange on unmap. */
-napi_value doe_buffer_get_staged_range(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 3);
-    CHECK_LIB_LOADED(env);
-    int64_t size_i = 0;
-    napi_get_value_int64(env, _args[2], &size_i);
-    void* copy = NULL;
-    napi_value ab;
-    napi_create_arraybuffer(env, (size_t)size_i, &copy, &ab);
-    return ab;
-}
-
 /* bufferFlushStagedRange(buf, arraybuffer, offset, size) → memcpy staged V8 buffer → Metal. */
 napi_value doe_buffer_flush_staged_range(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 4);

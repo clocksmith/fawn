@@ -23,7 +23,7 @@ const WRAPPER_INTERNAL_FIELDS = Object.freeze([
   '_invalidMessage', '_lazy', '_limits', '_lost', '_lostCallback', '_lostDeviceMapping',
   '_lostInfo', '_lostRegistrationAttempted', '_lostSupported', '_mapCell', '_mapMode',
   '_mapReadCopyUnmapNs', '_mapState', '_mappedBuffers', '_mappedRange', '_mappedRef',
-  '_mappedWriteRanges', '_native', '_nativeCanvasContexts', '_nativeCanvasRelease',
+  '_mappedWriteRanges', '_mappedZeroes', '_native', '_nativeCanvasContexts', '_nativeCanvasRelease',
   '_onuncapturederror', '_onuncapturederrorListener', '_open', '_openPass', '_openPromises', '_openReleases',
   '_ownedResources', '_pass', '_pendingMap', '_pendingSubmissions', '_pipeline', '_pipelineDirty',
   '_providerErrorEntries', '_providerErrorLog', '_providerErrorSeen', '_queue',

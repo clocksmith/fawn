@@ -1216,7 +1216,7 @@ function createFullSurfaceClasses({
       this._pendingMap = null;
       this._mappedRange = null;
       for (const range of this._returnedRanges ?? []) {
-        if (range.data instanceof ArrayBuffer) detachArrayBuffer(range.data);
+        if (range.data instanceof ArrayBuffer && !backend.bufferDetachRange?.(range.data)) detachArrayBuffer(range.data);
       }
       this._returnedRanges = [];
       this._untrackMappedBuffer();
