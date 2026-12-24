@@ -33,7 +33,7 @@ class DeviceCore {
     this.pendingMaps = new Set();
     this.pendingWaits = new Set(); // the `resolve` of every onSubmittedWorkDone() that still waits, oldest first
     this.mappedBuffers = new Set();
-    this.ranges = new RangePool();
+    this.ranges = new RangePool(driver);
     this.internal = null; // InternalPasses, set with the public device
   }
 

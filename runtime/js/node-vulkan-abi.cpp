@@ -12,6 +12,7 @@
 #include <tuple>
 #include <type_traits>
 #include <utility>
+#include "node-ranges-abi.h"
 #include "vulkan-abi.h"
 
 namespace {
@@ -236,6 +237,7 @@ napi_value open_transport(napi_env env, napi_callback_info) {
         napi_create_function(env, methods[i].name, NAPI_AUTO_LENGTH, dispatch, &session->bindings[i], &function);
         napi_set_named_property(env, result, methods[i].name, function);
     }
+    add_range_functions(env, result);
     // The methods may outlive close(), so the session lives as long as the environment.
     napi_add_env_cleanup_hook(env, [](void *data) {
         auto *owned = static_cast<Session *>(data);

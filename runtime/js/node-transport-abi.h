@@ -13,6 +13,7 @@
 #include <tuple>
 #include <type_traits>
 #include <utility>
+#include "node-ranges-abi.h"
 
 namespace {
 constexpr size_t MaxArguments = 6;
@@ -174,6 +175,7 @@ template <const Method *Methods, size_t Count> napi_value open_transport(napi_en
         napi_create_function(env, Methods[i].name, NAPI_AUTO_LENGTH, dispatch, &session->bindings[i], &function);
         napi_set_named_property(env, result, Methods[i].name, function);
     }
+    add_range_functions(env, result);
     // The methods may outlive close(), so the session lives as long as the environment.
     napi_add_env_cleanup_hook(env, [](void *data) {
         auto *owned = static_cast<Session *>(data);

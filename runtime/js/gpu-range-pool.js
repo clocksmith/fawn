@@ -5,14 +5,19 @@ import { markAsUntransferable } from 'node:worker_threads';
 
 const MIN_BYTES = 64 << 10; // below this a new ArrayBuffer is just as fast
 const LIMIT_BYTES = 64 << 20;
+// From here on a range is not kept. Allocators hold on to what is freed, so the driver may have pages to give instead.
+const OWN_PAGES_BYTES = 16 << 20;
 const PATIENCE = 32; // a spare that was not needed while this many ranges came back is let go
+const IDLE_MS = 1000; // so is one that was not needed for this long: an app may upload once and never map again
+
+const canMove = typeof ArrayBuffer.prototype.transfer === 'function';
 
 /**
  * Whether this host can refuse to send an ArrayBuffer to a worker, and still let retire() detach it. Node 22 can. Since
  * Node 24 a marked buffer cannot be detached at all, and Bun has the function, but it throws.
  */
 const canProtect = (() => {
-  if (typeof ArrayBuffer.prototype.transfer !== 'function') return false; // retire() then needs a transfer itself
+  if (!canMove) return false; // retire() then needs a transfer itself
   try {
     const probe = new ArrayBuffer(1);
     markAsUntransferable(probe);
@@ -30,12 +35,18 @@ function protectRange(arrayBuffer) {
 }
 
 class RangePool {
-  #spares = []; // { memory, turn }, detached from the app, oldest first
+  #driver;
+  #spares = []; // { memory, turn, at }, detached from the app, oldest first
   #bytes = 0;
   #turn = 0;
+  #timer = null; // runs while there are spares, without keeping the program alive
+
+  /** `driver` may have createRange() and releaseRange(), see DRIVER.md. */
+  constructor(driver = {}) { this.#driver = driver; }
 
   /** An ArrayBuffer of zeros, or one whose contents the caller will overwrite completely. */
   take(size, isZeroed) {
+    if (size >= OWN_PAGES_BYTES) return this.#driver.createRange?.(size) ?? new ArrayBuffer(size);
     const index = size < MIN_BYTES ? -1 : this.#spares.findLastIndex(({ memory }) => memory.byteLength === size);
     if (index < 0) return new ArrayBuffer(size);
     this.#bytes -= size;
@@ -47,27 +58,47 @@ class RangePool {
   /** Detach a range from the app, and keep its memory when that is worth it. */
   retire(arrayBuffer) {
     const { byteLength } = arrayBuffer;
-    if (typeof arrayBuffer.transfer !== 'function') {
+    if (byteLength >= OWN_PAGES_BYTES && this.#driver.releaseRange?.(arrayBuffer)) return;
+    if (!canMove) {
       structuredClone(arrayBuffer, { transfer: [arrayBuffer] });
       return;
     }
-    if (byteLength < MIN_BYTES || byteLength > LIMIT_BYTES) {
+    if (byteLength < MIN_BYTES || byteLength >= OWN_PAGES_BYTES) {
       arrayBuffer.transfer(0);
       return;
     }
     this.#turn++;
-    this.#spares.push({ memory: arrayBuffer.transfer(), turn: this.#turn }); // moves the memory without copying
+    // transfer() moves the memory without copying.
+    this.#spares.push({ memory: arrayBuffer.transfer(), turn: this.#turn, at: performance.now() });
     this.#bytes += byteLength;
-    while (this.#bytes > LIMIT_BYTES || this.#turn - this.#spares[0].turn > PATIENCE) {
-      const { memory } = this.#spares.shift();
-      this.#bytes -= memory.byteLength;
-      memory.transfer(0); // frees it now, not at the next garbage collection
-    }
+    while (this.#bytes > LIMIT_BYTES || this.#turn - this.#spares[0].turn > PATIENCE) this.#freeOldest();
+    this.#watch();
   }
 
   clear() {
-    this.#spares.length = 0;
-    this.#bytes = 0;
+    while (this.#spares.length > 0) this.#freeOldest();
+    clearTimeout(this.#timer);
+    this.#timer = null;
+  }
+
+  #freeOldest() {
+    const { memory } = this.#spares.shift();
+    this.#bytes -= memory.byteLength;
+    memory.transfer(0); // frees it now, not at the next garbage collection
+  }
+
+  #watch() {
+    if (this.#timer !== null || this.#spares.length === 0) return;
+    const wait = this.#spares[0].at + IDLE_MS - performance.now();
+    this.#timer = setTimeout(() => this.#expire(), Math.max(0, wait));
+    this.#timer.unref();
+  }
+
+  #expire() {
+    this.#timer = null;
+    const now = performance.now();
+    while (this.#spares.length > 0 && now - this.#spares[0].at >= IDLE_MS) this.#freeOldest();
+    this.#watch();
   }
 }
 

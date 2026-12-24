@@ -59,7 +59,7 @@ function hostBackend(backend, host = currentHost()) {
 
 /** Every native source file of a backend's library. */
 function librarySources(backend) {
-  const pattern = new RegExp(`^(?:node-transport-abi\\.h|(?:node-)?${backend}-(?:.+-)?abi\\.(?:c|cpp|h|m))$`);
+  const pattern = new RegExp(`^(?:node-(?:ranges|transport)-abi\\.h|(?:node-)?${backend}-(?:.+-)?abi\\.(?:c|cpp|h|m))$`);
   return readdirSync(PACKAGE_DIRECTORY).filter(name => pattern.test(name)).sort();
 }
 

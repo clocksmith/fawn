@@ -51,6 +51,12 @@ class VulkanDriver {
     this.buffers.destroy(buffer);
     this.queue.bundle.free(buffer.size);
   }
+  createRange(size) {
+    return this.queue.native.create_range(size);
+  }
+  releaseRange(range) {
+    return this.queue.native.release_range(range);
+  }
   mapBuffer(buffer) {
     return this.buffers.map(buffer);
   }

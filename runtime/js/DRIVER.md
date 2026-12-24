@@ -103,6 +103,8 @@ the app created with only `INDIRECT` or `QUERY_RESOLVE`.
 | --- | --- |
 | `createBuffer({ label, size, usage, mappedAtCreation })` | `size` can be zero. `mappedAtCreation` means `writeMapped` or `writeBuffer` follows at once. Throw `OUT_OF_MEMORY` when allocation fails. |
 | `destroyBuffer(buffer)` | See Ownership. |
+| `createRange(size)` | Optional, with `releaseRange`. An `ArrayBuffer` of zeros for a very large mapped range, or `null`. It is memory of its own, and stays valid wherever the app moves it. |
+| `releaseRange(range)` | Detach such a range and give its memory back to the system at once. `false`, and nothing done, for any other `ArrayBuffer`. Both also work after `close()`. |
 | `mapBuffer(buffer, mode, offset, size)` | Promise. `mode` is 1 (read) or 2 (write). Resolves when all earlier queue work that uses the buffer has completed and its writes are visible to `readMapped`. Rejects only when the device is lost. |
 | `readMapped(buffer, offset, target)` | Fill the `Uint8Array` `target` from the mapped buffer. |
 | `writeMapped(buffer, offset, source)` | Write bytes into a mapped buffer, or into a new `mappedAtCreation` buffer that has `MAP_READ` or `MAP_WRITE`. |
@@ -110,7 +112,7 @@ the app created with only `INDIRECT` or `QUERY_RESOLVE`.
 | `writeBuffer(buffer, offset, bytes)` | Queue-ordered write. `offset` and length are multiples of four. The frontend also uses it for `mappedAtCreation` contents of buffers without a map usage, so `COPY_DST` may be missing from `usage`. |
 
 The extra copy per mapping is deliberate: a range over live device memory would let writes to a `READ` mapping change
-the buffer, and a range moved to another owner would outlive its memory. Do not replace it with external memory.
+the buffer, and a range moved to another owner would outlive its memory. Do not hand out device memory instead.
 
 The frontend gives the app its own `ArrayBuffer`s for mapped ranges and moves the bytes with `readMapped` and
 `writeMapped`. A driver never detaches anything.

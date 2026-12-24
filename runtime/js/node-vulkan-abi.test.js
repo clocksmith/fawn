@@ -62,8 +62,11 @@ run('objects and command streams need a device and known slots', vk => {
   vk.destroy(Uint32Array.of(0, 7, 4000), 3); // empty and unknown slots do nothing
 });
 
-addonTest('a closed transport refuses every call', () => {
+addonTest('a closed transport refuses every call that needs one', () => {
   const vk = createRequire(import.meta.url)(path).openTransport();
   vk.close();
-  for (const name of Object.keys(vk)) assert.throws(() => vk[name](), /the Vulkan transport is closed/, name);
+  // An app may unmap after its device is gone, so the range functions still work: node-ranges-abi.test.js.
+  const { create_range, release_range, ...needsTransport } = vk;
+  assert.ok(create_range && release_range);
+  for (const name of Object.keys(needsTransport)) assert.throws(() => vk[name](), /the Vulkan transport is closed/, name);
 });

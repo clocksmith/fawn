@@ -23,6 +23,9 @@ class NativeDriver {
     this.queue.bundle.free(buffer.size);
   }
 
+  createRange(size) { return this.native.create_range(size); }
+  releaseRange(range) { return this.native.release_range(range); }
+
   mapBuffer(buffer) { return this.queue.wait(buffer.use, true); }
 
   readMapped(buffer, offset, target) {
