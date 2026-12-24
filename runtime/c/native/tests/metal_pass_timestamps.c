@@ -57,11 +57,11 @@ static doe_mtl_status ledger_render(void *userdata, void *command,
     return f->base.render(userdata, command, pass, draws, count, error);
 }
 static doe_mtl_status ledger_boundary(void *userdata, void *command, void *buffer, uint32_t index,
-    bool stage, void *scratch, void **event, uint64_t value, doe_mtl_error *error)
+    uint32_t end, bool stage, void *scratch, void **event, uint64_t value, doe_mtl_error *error)
 {
     fixture *f = userdata;
     trace(f, 'T', NULL);
-    return f->base.timestamp_boundary(userdata, command, buffer, index, stage, scratch, event, value, error);
+    return f->base.timestamp_boundary(userdata, command, buffer, index, end, stage, scratch, event, value, error);
 }
 static doe_mtl_status ledger_guard(void *userdata, void *command,
     const doe_mtl_native_copy *copies, size_t copy_count,
@@ -191,9 +191,10 @@ static void compute_routes(state *s, fixture *f, WGPUComputePipeline pipeline, W
         compute_pass(encoder, pipeline, queries, sides[i][0], sides[i][1], 0, NULL);
         reset_trace(f);
         submit_commands(s, finish(encoder));
-        const size_t expected = i == 0 ? 2 : 1;
-        assert(f->trace_count == expected && !f->sample_count);
-        for (size_t j = 0; j < expected; ++j) assert(f->trace[j] == 'T');
+        /* One encoder without work takes both times. */
+        assert(f->trace_count == 1 && f->trace[0] == 'T' && !f->sample_count);
+        assert(f->mock.timestamp_pair.begin == (i == 2 ? 1 : 0));
+        assert(f->mock.timestamp_pair.end == (i == 0 ? 1 : f->mock.timestamp_pair.begin));
     }
     /* Reusing indices in the same recording preserves the ordered fallback. */
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
@@ -311,18 +312,22 @@ static void render_routes(state *s, fixture *f, WGPUQuerySet queries)
         assert(f->samples[0].begin == sides[i][0] && f->samples[0].end == sides[i][1]);
     }
     WGPUBuffer arguments = buffer(s,64,WGPUBufferUsage_Index | WGPUBufferUsage_Indirect);
-    for (unsigned mode = 1; mode <= 3; ++mode) {
+    for (unsigned mode = 1; mode <= 2; ++mode) {
         WGPUCommandBuffer commands = render_commands(s,pipeline,view,queries,0,1,mode,arguments);
         unsigned guards = f->mock.guard_batches;
         reset_trace(f);
         submit_commands(s,commands);
         assert(f->trace_count >= 3 && f->trace[0] == 'T' && f->trace[f->trace_count - 1] == 'T');
         assert(!f->sample_count);
-        if (mode != 3) {
-            assert(f->mock.guard_batches == guards + 1);
-            assert(memchr(f->trace,'G',f->trace_count) && memchr(f->trace,'R',f->trace_count));
-        }
+        assert(f->mock.guard_batches == guards + 1);
+        assert(memchr(f->trace,'G',f->trace_count) && memchr(f->trace,'R',f->trace_count));
     }
+    /* A pass without draws still loads and stores, so its encoder has both times. */
+    WGPUCommandBuffer empty = render_commands(s,pipeline,view,queries,0,1,3,NULL);
+    reset_trace(f);
+    submit_commands(s,empty);
+    assert(f->trace_count == 1 && f->trace[0] == 'R' && f->sample_count == 1);
+    assert(f->samples[0].begin == 0 && f->samples[0].end == 1);
     wgpuBufferRelease(arguments);
     wgpuTextureViewRelease(view);
     wgpuTextureRelease(texture);

@@ -232,12 +232,12 @@ void *doe_mtl_objc_timed_compute(doe_mtl_objc *r, void *command,
 }
 
 doe_mtl_status doe_mtl_objc_timestamp_boundary(void *userdata, void *command, void *timestamps,
-    uint32_t index, bool stage, void *scratch, void **event, uint64_t value, doe_mtl_error *error) {
+    uint32_t index, uint32_t end, bool stage, void *scratch, void **event, uint64_t value, doe_mtl_error *error) {
     doe_mtl_objc *r = userdata;
     doe_mtl_objc_queries *q = &r->queries;
     void *pool = doe_mtl_objc_pool(r);
     if (pool == NULL) return doe_mtl_fail(DOE_MTL_NATIVE_FAILURE, "autorelease pool", error);
-    doe_mtl_status status = order_timestamps(r, command, event, value, error);
+    doe_mtl_status status = event ? order_timestamps(r, command, event, value, error) : DOE_MTL_OK;
     if (status != DOE_MTL_OK) { doe_mtl_objc_drain(r, pool); return status; }
     if (!stage) {
         status = doe_mtl_objc_timestamp(userdata, command, timestamps, index, error);
@@ -252,7 +252,7 @@ doe_mtl_status doe_mtl_objc_timestamp_boundary(void *userdata, void *command, vo
         if (attachment != NULL) {
             r->set_object_call(attachment, q->set_sample_buffer, timestamps);
             r->set_size_call(attachment, q->set_begin, index);
-            r->set_size_call(attachment, q->set_end, SIZE_MAX);
+            r->set_size_call(attachment, q->set_end, end == UINT32_MAX ? SIZE_MAX : end);
             encoder = r->named_call(command, q->blit_encoder, descriptor);
         }
         doe_mtl_objc_void(r, descriptor, r->release);

@@ -36,6 +36,10 @@ doe_mtl_status doe_mtl_commands_timestamp(doe_mtl_commands *commands,
  * the recorded value is a native counter, never that scratch value. */
 doe_mtl_status doe_mtl_commands_ordered_timestamp(doe_mtl_commands *commands,
     doe_mtl_timestamps *timestamps, uint32_t index, doe_mtl_error *error);
+/* The times of a pass without work: one encoder on stage devices. Ordered only
+ * when this recording has used the samples before, or stages can't be sampled. */
+doe_mtl_status doe_mtl_commands_empty_pass_timestamps(doe_mtl_commands *commands,
+    const doe_mtl_pass_timestamps *timestamps, doe_mtl_error *error);
 /* Availability belongs to the same speculative command snapshot. This query
  * does not publish or invent values; upstream public query policy can zero
  * unavailable samples explicitly while strict raw resolve remains strict. */

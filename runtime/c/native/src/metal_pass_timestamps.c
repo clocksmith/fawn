@@ -56,9 +56,9 @@ static bool direct_compute(const doe_resource_command *records, size_t count)
     return true;
 }
 
+/* Metal samples a render encoder without draws too: its loads and stores run. */
 static bool direct_render(const doe_resource_command *records, size_t count)
 {
-    bool work = false;
     if (count < 2 || records[0].kind != DOE_COMMAND_RENDER || records[count - 1].kind != DOE_COMMAND_RENDER)
         return false;
     for (size_t i = 0; i < count; ++i) {
@@ -68,10 +68,9 @@ static bool direct_render(const doe_resource_command *records, size_t count)
             doe_resource_render_packet packet;
             if (!doe_resource_render_record_draw(records[i].value.render, j, &packet) ||
                 packet.indirect || packet.indexed) return false;
-            work |= packet.count != 0 && packet.instances != 0;
         }
     }
-    return work;
+    return true;
 }
 
 native_failure native_metal_record_timestamp_span(doe_mtl_commands *commands,
@@ -80,12 +79,16 @@ native_failure native_metal_record_timestamp_span(doe_mtl_commands *commands,
     *handled = false;
     const doe_resource_command *body = records + span->body_first;
     const bool compute = direct_compute(body, span->body_count);
-    if (!compute && !direct_render(body, span->body_count)) return native_failure_status(NATIVE_OK);
+    if (span->body_count && !compute && !direct_render(body, span->body_count)) return native_failure_status(NATIVE_OK);
     native_queries *queries = doe_resource_query_set_native(span->queries);
     if (!queries || !queries->metal_timestamps) return native_failure_status(NATIVE_INVALID_ARGUMENT);
     const doe_mtl_pass_timestamps writes = {queries->metal_timestamps,span->begin,span->end};
     bool attach = false;
     doe_mtl_error detail = {0};
+    if (!span->body_count) {
+        *handled = true;
+        return native_failure_metal(doe_mtl_commands_empty_pass_timestamps(commands, &writes, &detail), &detail);
+    }
     native_failure failure = native_failure_metal(
         doe_mtl_commands_prepare_pass_timestamps(commands, &writes, &attach, &detail), &detail);
     if (failure.status != NATIVE_OK || !attach) return failure;

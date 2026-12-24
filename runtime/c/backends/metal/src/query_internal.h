@@ -16,13 +16,13 @@ struct doe_mtl_timestamps {
     doe_mtl_timestamp_page *page;
     bool *available;
     bool poisoned;
-    doe_mtl_commands *owner;
+    doe_mtl_commands *owner; /* The recording that uses the set, and its entry there. */
+    struct doe_mtl_timestamp_use *use;
 };
 typedef struct doe_mtl_timestamp_use {
     doe_mtl_timestamps *timestamps;
     bool *available, *written;
-    void *resolve_event; /* +1 native lease, retained with this recording. */
-    uint64_t resolve_value;
+    bool ordered; /* Resolved or sampled after an ordering event in this recording. */
     struct doe_mtl_timestamp_use *next;
 } doe_mtl_timestamp_use;
 /* The samples of a pass in the native buffer. A missing end stays UINT32_MAX. */

@@ -73,7 +73,7 @@ static void prepare_and_compute(void) {
         assert(commands->timestamps->available[1] == (mode != 2));
         assert(commands->timestamps->available[3] == (mode != 1));
         assert(!set->available[1] && !set->available[3]);
-        assert(!mock.timestamps && !mock.resolves && !mock.fills && !commands->timestamps->resolve_event);
+        assert(!mock.timestamps && !mock.resolves && !mock.fills && !commands->timestamp_event);
         /* Abandonment never publishes the speculative attachment result. */
         assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
         assert(!set->owner && !set->available[1] && !set->available[3]);
@@ -151,7 +151,7 @@ static void reuse_and_resolve_fallback(void) {
     doe_mtl_buffer *resolved = NULL;
     assert(doe_mtl_buffer_create(context, 16, DOE_MTL_SHARED, &resolved, NULL) == DOE_MTL_OK);
     assert(doe_mtl_commands_resolve_timestamps(commands, set, 1, 1, resolved, 0, NULL) == DOE_MTL_OK);
-    assert(commands->timestamps->resolve_value == 1);
+    assert(commands->timestamp_value == 1);
     attach = true;
     assert(doe_mtl_commands_prepare_pass_timestamps(commands, &writes, &attach, NULL) == DOE_MTL_OK && !attach);
     /* The strict private operation still rejects an already-written endpoint. */
@@ -162,6 +162,32 @@ static void reuse_and_resolve_fallback(void) {
     assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
     doe_mtl_buffer_release(resolved);
     doe_mtl_pipeline_release(pipeline);
+    doe_mtl_timestamps_release(set);
+    doe_mtl_context_release(context);
+    mock_assert_closed(&mock);
+}
+static void pass_without_work(void) {
+    mock_native mock;
+    doe_mtl_context *context = context_new(&mock);
+    doe_mtl_timestamps *set = timestamps_new(context);
+    doe_mtl_commands *commands = command_new(context);
+    const doe_mtl_pass_timestamps writes = {set,1,3}, end = {set,UINT32_MAX,2};
+    /* Unused samples need no event, and both times take one encoder. */
+    assert(doe_mtl_commands_empty_pass_timestamps(commands, &writes, NULL) == DOE_MTL_OK);
+    assert(mock.timestamps == 1 && mock.timestamp_pair.begin == 1 && mock.timestamp_pair.end == 3);
+    assert(!commands->timestamp_event && commands->timestamps->written[1] && commands->timestamps->written[3]);
+    doe_mtl_buffer *scratch = commands->timestamp_scratch;
+    assert(doe_mtl_commands_empty_pass_timestamps(commands, &end, NULL) == DOE_MTL_OK);
+    assert(mock.timestamps == 2 && mock.timestamp_pair.begin == 2 && !commands->timestamp_event);
+    assert(scratch && commands->timestamp_scratch == scratch);
+    /* Written samples are ordered after what used them. */
+    assert(doe_mtl_commands_empty_pass_timestamps(commands, &writes, NULL) == DOE_MTL_OK);
+    assert(mock.timestamps == 3 && commands->timestamp_event && commands->timestamp_value == 1);
+    /* Without stage samples every boundary is a separate, ordered one. */
+    context->caps.timestamp_stage = false;
+    assert(doe_mtl_commands_empty_pass_timestamps(commands, &writes, NULL) == DOE_MTL_OK);
+    assert(mock.timestamps == 5 && commands->timestamp_value == 3);
+    assert(doe_mtl_commands_release(commands) == DOE_MTL_OK && !set->owner && !set->use);
     doe_mtl_timestamps_release(set);
     doe_mtl_context_release(context);
     mock_assert_closed(&mock);
@@ -189,7 +215,7 @@ static void render_and_unknown(void) {
             assert(commands->timestamps->available[1] == (mode != 2));
             assert(commands->timestamps->available[3] == (mode != 1));
         } else assert(!commands->timestamps->available[1] && !commands->timestamps->available[3]);
-        assert(!mock.timestamps && !mock.resolves && !commands->timestamps->resolve_event);
+        assert(!mock.timestamps && !mock.resolves && !commands->timestamp_event);
         if (mode == 4) {
             mock.unknown_commit = true;
             assert(doe_mtl_commands_submit(commands, NULL) == DOE_MTL_OK);
@@ -241,6 +267,7 @@ int main(void) {
     prepare_and_compute();
     preparation_controls();
     compute_encoding_failure();
+    pass_without_work();
     reuse_and_resolve_fallback();
     render_and_unknown();
 #ifdef DOE_PASS_TIMESTAMP_ALLOC_WRAP

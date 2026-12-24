@@ -464,11 +464,13 @@ static doe_mtl_status timestamp(void *userdata, void *command, void *buffer,
     return doe_mtl_fail(DOE_MTL_OK, "mock timestamp", error);
 }
 static doe_mtl_status timestamp_boundary(void *userdata, void *command, void *buffer,
-    uint32_t index, bool stage, void *scratch, void **event, uint64_t value, doe_mtl_error *error) {
+    uint32_t index, uint32_t end, bool stage, void *scratch, void **event, uint64_t value, doe_mtl_error *error) {
     mock_native *mock = userdata;
-    assert((stage == (scratch != NULL)) && value != 0);
-    if (*event == NULL) *event = object_create(mock, MOCK_KIND_EVENT);
-    return timestamp(userdata, command, buffer, index, error);
+    assert((stage == (scratch != NULL)) && (stage || end == UINT32_MAX) && (value != 0) == (event != NULL));
+    if (event && *event == NULL) *event = object_create(mock, MOCK_KIND_EVENT);
+    doe_mtl_status status = timestamp(userdata, command, buffer, index, error);
+    if (status == DOE_MTL_OK && end != UINT32_MAX) mock->timestamp_pair.end = end;
+    return status;
 }
 static doe_mtl_status resolve_timestamps(void *userdata, void *command, void *buffer,
     uint32_t first, uint32_t count, void *destination, size_t offset,

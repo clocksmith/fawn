@@ -81,6 +81,9 @@ struct doe_mtl_commands {
     struct doe_mtl_sampler_use *samplers;
     struct doe_mtl_render_pipeline_use *render_pipelines;
     struct doe_mtl_timestamp_use *timestamps;
+    void *timestamp_event; /* +1 native lease: orders samples and their copies. */
+    uint64_t timestamp_value;
+    doe_mtl_buffer *timestamp_scratch; /* Written by boundary encoders; leased by the recording. */
 };
 doe_mtl_status doe_mtl_native_record_result(doe_mtl_commands *commands,
     doe_mtl_status status, const doe_mtl_error *detail, doe_mtl_error *error);

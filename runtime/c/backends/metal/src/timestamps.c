@@ -140,16 +140,12 @@ doe_mtl_status doe_mtl_commands_prepare_pass_timestamps(doe_mtl_commands *comman
         *attach = false;
         return doe_mtl_fail(DOE_MTL_OK, "ordered pass timestamp fallback", error);
     }
-    for (doe_mtl_timestamp_use *use = commands->timestamps; use; use = use->next) {
-        if (use->timestamps != timestamps->set) continue;
-        if (use->resolve_value ||
-            (timestamps->begin != UINT32_MAX && use->written[timestamps->begin]) ||
-            (timestamps->end != UINT32_MAX && use->written[timestamps->end])) {
-            *attach = false;
-            return doe_mtl_fail(DOE_MTL_OK, "ordered pass timestamp fallback", error);
-        }
+    doe_mtl_timestamp_use *use = timestamps->set->use;
+    if (use && (use->ordered || (timestamps->begin != UINT32_MAX && use->written[timestamps->begin]) ||
+        (timestamps->end != UINT32_MAX && use->written[timestamps->end]))) {
+        *attach = false;
+        return doe_mtl_fail(DOE_MTL_OK, "ordered pass timestamp fallback", error);
     }
-    doe_mtl_timestamp_use *use = NULL;
     status = doe_mtl_use_timestamps(commands, timestamps->set, &use);
     if (status != DOE_MTL_OK) return doe_mtl_poison(commands, status, "pass timestamp lease", error);
     *attach = true;
@@ -170,7 +166,6 @@ void doe_mtl_pass_timestamps_publish(doe_mtl_timestamp_use *use,
 
 doe_mtl_status doe_mtl_timestamps_preflight(doe_mtl_commands *commands,
     const doe_mtl_timestamps *timestamps, uint32_t index, bool write) {
-    const doe_mtl_timestamp_use *use;
     if (timestamps == NULL) return DOE_MTL_INVALID_ARGUMENT;
     if (timestamps->context != commands->context) return DOE_MTL_DEVICE_MISMATCH;
     if (timestamps->owner != NULL && timestamps->owner != commands) {
@@ -179,23 +174,19 @@ doe_mtl_status doe_mtl_timestamps_preflight(doe_mtl_commands *commands,
     }
     if (timestamps->poisoned) return DOE_MTL_EXECUTION_FAILED;
     if (index >= timestamps->count) return DOE_MTL_RANGE;
-    for (use = commands->timestamps; use != NULL; use = use->next) {
-        if (use->timestamps != timestamps) continue;
-        if (write) return use->written[index] ? DOE_MTL_INVALID_STATE : DOE_MTL_OK;
-        return use->available[index] ? DOE_MTL_OK : DOE_MTL_UNINITIALIZED;
-    }
+    const doe_mtl_timestamp_use *use = timestamps->use;
+    if (use != NULL && write) return use->written[index] ? DOE_MTL_INVALID_STATE : DOE_MTL_OK;
+    if (use != NULL) return use->available[index] ? DOE_MTL_OK : DOE_MTL_UNINITIALIZED;
     return write || timestamps->available[index] ? DOE_MTL_OK : DOE_MTL_UNINITIALIZED;
 }
 
 doe_mtl_status doe_mtl_use_timestamps(doe_mtl_commands *commands,
     doe_mtl_timestamps *timestamps, doe_mtl_timestamp_use **out) {
-    doe_mtl_timestamp_use *use;
+    doe_mtl_timestamp_use *use = timestamps->use;
     doe_mtl_status status;
-    for (use = commands->timestamps; use != NULL; use = use->next) {
-        if (use->timestamps == timestamps) {
-            *out = use;
-            return DOE_MTL_OK;
-        }
+    if (use != NULL) {
+        *out = use;
+        return DOE_MTL_OK;
     }
     use = calloc(1, sizeof(*use));
     if (use == NULL) return DOE_MTL_OUT_OF_MEMORY;
@@ -214,6 +205,7 @@ doe_mtl_status doe_mtl_use_timestamps(doe_mtl_commands *commands,
     use->next = commands->timestamps;
     commands->timestamps = use;
     timestamps->owner = commands;
+    timestamps->use = use;
     *out = use;
     return DOE_MTL_OK;
 }
@@ -227,14 +219,17 @@ void doe_mtl_timestamps_retire(doe_mtl_commands *commands, bool completed, bool 
             if (success) memcpy(timestamps->available, use->available, timestamps->count * sizeof(bool));
             else timestamps->poisoned = true;
         }
-        if (use->resolve_event != NULL)
-            commands->context->native.release(commands->context->native.userdata, use->resolve_event);
         timestamps->owner = NULL;
+        timestamps->use = NULL;
         doe_mtl_timestamps_release(timestamps);
         free(use->available);
         free(use->written);
         free(use);
     }
+    if (commands->timestamp_event != NULL)
+        commands->context->native.release(commands->context->native.userdata, commands->timestamp_event);
+    commands->timestamp_event = NULL;
+    commands->timestamp_scratch = NULL;
 }
 
 doe_mtl_status doe_mtl_commands_timestamp(doe_mtl_commands *commands,
@@ -288,11 +283,12 @@ doe_mtl_status doe_mtl_commands_resolve_timestamps(doe_mtl_commands *commands,
     status = doe_mtl_use_timestamps(commands, timestamps, &query_use);
     if (status == DOE_MTL_OK) status = doe_mtl_use_buffer(commands, destination, &buffer_use);
     if (status != DOE_MTL_OK) return doe_mtl_poison(commands, status, "timestamp resolve lease", error);
-    if (query_use->resolve_value == UINT64_MAX)
+    if (commands->timestamp_value == UINT64_MAX)
         return doe_mtl_poison(commands, DOE_MTL_RANGE, "timestamp resolve sequence", error);
     status = native->resolve_timestamps(native->userdata, commands->native, timestamps->page->native,
-        timestamps->first + first, count, destination->native, (size_t)offset, &query_use->resolve_event,
-        ++query_use->resolve_value, &detail);
+        timestamps->first + first, count, destination->native, (size_t)offset, &commands->timestamp_event,
+        ++commands->timestamp_value, &detail);
+    query_use->ordered = true;
     if (status == DOE_MTL_OK && offset == 0 && size == destination->size)
         buffer_use->initialized = true;
     return doe_mtl_native_record_result(commands, status, &detail, error);
@@ -309,8 +305,10 @@ doe_mtl_status doe_mtl_timestamps_available(doe_mtl_commands *commands,
     return DOE_MTL_OK;
 }
 
-doe_mtl_status doe_mtl_commands_ordered_timestamp(doe_mtl_commands *commands,
-    doe_mtl_timestamps *timestamps, uint32_t index, doe_mtl_error *error) {
+/* The end is UINT32_MAX, or a second sample of the same stage encoder. An
+ * ordered boundary waits for all earlier work of the recording. */
+static doe_mtl_status boundary(doe_mtl_commands *commands,
+    doe_mtl_timestamps *timestamps, uint32_t index, uint32_t end, bool ordered, doe_mtl_error *error) {
     doe_mtl_status status = doe_mtl_recording(commands, error);
     if (status != DOE_MTL_OK) return status;
     doe_mtl_native *native = &commands->context->native;
@@ -318,26 +316,57 @@ doe_mtl_status doe_mtl_commands_ordered_timestamp(doe_mtl_commands *commands,
     if ((!stage && !commands->context->caps.timestamp_blit) || native->timestamp_boundary == NULL)
         return doe_mtl_poison(commands, DOE_MTL_UNSUPPORTED, "stage timestamp", error);
     doe_mtl_timestamp_use *query_use = NULL;
-    /* Every boundary first orders all preceding GPU work. Rewriting an index
-     * after an earlier resolve therefore preserves that resolve's snapshot. */
+    /* Ordering all preceding GPU work first lets a boundary rewrite an index
+     * after an earlier resolve: that resolve's snapshot is preserved. */
     status = doe_mtl_timestamps_preflight(commands, timestamps, index, false);
+    if (status == DOE_MTL_UNINITIALIZED) status = DOE_MTL_OK;
+    if (status == DOE_MTL_OK && end != UINT32_MAX)
+        status = doe_mtl_timestamps_preflight(commands, timestamps, end, false);
     if (status == DOE_MTL_UNINITIALIZED) status = DOE_MTL_OK;
     if (status == DOE_MTL_OK) status = doe_mtl_use_timestamps(commands, timestamps, &query_use);
     if (status != DOE_MTL_OK) return doe_mtl_poison(commands, status, "timestamp sample", error);
-    if (query_use->resolve_value == UINT64_MAX)
+    if (commands->timestamp_value == UINT64_MAX)
         return doe_mtl_poison(commands, DOE_MTL_RANGE, "timestamp ordering sequence", error);
-    doe_mtl_buffer *scratch = NULL;
-    doe_mtl_buffer_use *buffer_use = NULL;
     doe_mtl_error detail = {0};
-    if (stage) status = doe_mtl_buffer_create(commands->context, 4, DOE_MTL_PRIVATE, &scratch, &detail);
-    if (status == DOE_MTL_OK && stage) status = doe_mtl_use_buffer(commands, scratch, &buffer_use);
+    if (stage && commands->timestamp_scratch == NULL) {
+        doe_mtl_buffer *scratch = NULL;
+        doe_mtl_buffer_use *buffer_use = NULL;
+        status = doe_mtl_buffer_create(commands->context, 4, DOE_MTL_PRIVATE, &scratch, &detail);
+        if (status == DOE_MTL_OK) status = doe_mtl_use_buffer(commands, scratch, &buffer_use);
+        if (status == DOE_MTL_OK) {
+            buffer_use->initialized = true;
+            commands->timestamp_scratch = scratch;
+        }
+        doe_mtl_buffer_release(scratch);
+    }
     if (status == DOE_MTL_OK) status = native->timestamp_boundary(native->userdata, commands->native,
-        timestamps->page->native, timestamps->first + index, stage, scratch ? scratch->native : NULL, &query_use->resolve_event, ++query_use->resolve_value, &detail);
-    doe_mtl_buffer_release(scratch);
+        timestamps->page->native, timestamps->first + index,
+        end == UINT32_MAX ? UINT32_MAX : timestamps->first + end, stage,
+        stage ? commands->timestamp_scratch->native : NULL, ordered ? &commands->timestamp_event : NULL,
+        ordered ? ++commands->timestamp_value : 0, &detail);
+    if (ordered) query_use->ordered = true;
     if (status == DOE_MTL_OK) {
-        query_use->available[index] = true;
-        query_use->written[index] = true;
-        if (buffer_use) buffer_use->initialized = true;
+        const doe_mtl_pass_timestamps taken = {timestamps, index, end};
+        doe_mtl_pass_timestamps_publish(query_use, &taken);
     }
     return doe_mtl_native_record_result(commands, status, &detail, error);
+}
+
+doe_mtl_status doe_mtl_commands_ordered_timestamp(doe_mtl_commands *commands,
+    doe_mtl_timestamps *timestamps, uint32_t index, doe_mtl_error *error) {
+    return boundary(commands, timestamps, index, UINT32_MAX, true, error);
+}
+
+doe_mtl_status doe_mtl_commands_empty_pass_timestamps(doe_mtl_commands *commands,
+    const doe_mtl_pass_timestamps *timestamps, doe_mtl_error *error) {
+    bool fresh = false; /* Nothing in this recording has used these samples. */
+    doe_mtl_status status = doe_mtl_commands_prepare_pass_timestamps(commands, timestamps, &fresh, error);
+    if (status != DOE_MTL_OK) return status;
+    const uint32_t begin = timestamps->begin, end = timestamps->end;
+    if (begin != UINT32_MAX && end != UINT32_MAX && commands->context->caps.timestamp_stage)
+        return boundary(commands, timestamps->set, begin, end, !fresh, error);
+    if (begin != UINT32_MAX) status = boundary(commands, timestamps->set, begin, UINT32_MAX, !fresh, error);
+    if (status == DOE_MTL_OK && end != UINT32_MAX)
+        status = boundary(commands, timestamps->set, end, UINT32_MAX, !fresh, error);
+    return status;
 }

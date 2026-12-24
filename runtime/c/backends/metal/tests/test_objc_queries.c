@@ -328,12 +328,19 @@ static void encoding_and_cleanup(void) {
     assert(doe_mtl_objc_resolve_timestamps(&f.runtime, &f.command, &f.samples,
         0, 1, &f.destination, 0, &event, 2, NULL) == DOE_MTL_OK);
     assert(f.events == 2 && f.signals == 2 && f.waits == 2 && f.event_value == 2);
-    assert(doe_mtl_objc_timestamp_boundary(&f.runtime, &f.command, &f.samples, 7, true,
+    assert(doe_mtl_objc_timestamp_boundary(&f.runtime, &f.command, &f.samples, 7, UINT32_MAX, true,
         &f.destination, &event, 3, NULL) == DOE_MTL_OK);
     assert(f.begin == 7 && f.end == SIZE_MAX && f.fills == 1 && f.event_value == 3);
-    assert(doe_mtl_objc_timestamp_boundary(&f.runtime, &f.command, &f.samples, 8, false,
+    assert(doe_mtl_objc_timestamp_boundary(&f.runtime, &f.command, &f.samples, 8, UINT32_MAX, false,
         NULL, &event, 4, NULL) == DOE_MTL_OK);
     assert(f.samples_called == 1 && f.sample_index == 8 && f.fills == 1 && f.event_value == 4);
+    assert(doe_mtl_objc_timestamp_boundary(&f.runtime, &f.command, &f.samples, 5, 6, true,
+        &f.destination, &event, 5, NULL) == DOE_MTL_OK);
+    assert(f.begin == 5 && f.end == 6 && f.fills == 2 && f.event_value == 5);
+    const unsigned signals = f.signals;
+    assert(doe_mtl_objc_timestamp_boundary(&f.runtime, &f.command, &f.samples, 1, 2, true,
+        &f.destination, NULL, 0, NULL) == DOE_MTL_OK);
+    assert(f.begin == 1 && f.end == 2 && f.fills == 3 && f.signals == signals);
     doe_mtl_caps caps = {0}; f.stopped_clock = true; f.stage = true;
     doe_mtl_objc_query_caps(&f.runtime, &f.device, &caps);
     assert(caps.timestamp_stage && caps.timestamp_period_ns == 0);
