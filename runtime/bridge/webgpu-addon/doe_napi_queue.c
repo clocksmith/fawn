@@ -9,6 +9,7 @@
 
 #define BATCH_STACK_DISPATCHES 64u
 #define QUEUE_WRITE_BATCH_STACK_MAX 64u
+#define ENCODER_LABEL_BYTES 256
 
 static int submit_breakdown_enabled(void);
 
@@ -89,26 +90,25 @@ static void read_extent_3d_args(napi_env env, const napi_value* args, WGPUExtent
  * Command Encoder
  * ================================================================ */
 
+/* A string that fits the buffer (a longer one is cut), or no label. */
+static WGPUStringView read_encoder_label(napi_env env, napi_value value, char label[ENCODER_LABEL_BYTES]) {
+    napi_valuetype type = napi_undefined;
+    size_t length = 0;
+    if (napi_typeof(env, value, &type) != napi_ok || type != napi_string ||
+        napi_get_value_string_utf8(env, value, label, ENCODER_LABEL_BYTES, &length) != napi_ok) {
+        return (WGPUStringView){ .data = NULL, .length = 0 };
+    }
+    return (WGPUStringView){ .data = label, .length = length };
+}
+
 napi_value doe_create_command_encoder(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 2);
     CHECK_LIB_LOADED(env);
     WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
     if (!device) NAPI_THROW(env, "Invalid device");
 
-    WGPUStringView label_view = { .data = NULL, .length = 0 };
-    char label_buf[256] = {0};
-    if (_argc > 1) {
-        napi_valuetype lt;
-        napi_typeof(env, _args[1], &lt);
-        if (lt == napi_string) {
-            size_t label_len = 0;
-            napi_get_value_string_utf8(env, _args[1], label_buf, sizeof(label_buf), &label_len);
-            label_view.data = label_buf;
-            label_view.length = label_len;
-        }
-    }
-
-    WGPUCommandEncoderDescriptor desc = { .nextInChain = NULL, .label = label_view };
+    char label[ENCODER_LABEL_BYTES];
+    WGPUCommandEncoderDescriptor desc = { .nextInChain = NULL, .label = read_encoder_label(env, _args[1], label) };
     WGPUCommandEncoder enc = pfn_wgpuDeviceCreateCommandEncoder(device, &desc);
     if (!enc) NAPI_THROW(env, "createCommandEncoder failed");
     return wrap_typed_ptr(env, enc, DOE_HANDLE_COMMAND_ENCODER);
@@ -393,172 +393,105 @@ napi_value doe_command_encoder_finish(napi_env env, napi_callback_info info) {
     return wrap_typed_ptr(env, cmd, DOE_HANDLE_COMMAND_BUFFER);
 }
 
-static WGPUCommandBuffer record_single_dispatch_copy_command_buffer(
-    napi_env env,
-    const char* create_err,
-    const char* pass_err,
-    const char* finish_err,
-    WGPUDevice device,
-    WGPUComputePipeline pipeline,
-    void** bind_groups,
-    uint32_t bg_count,
-    uint32_t dx,
-    uint32_t dy,
-    uint32_t dz,
-    WGPUBuffer copy_src,
-    uint64_t copy_src_off,
-    WGPUBuffer copy_dst,
-    uint64_t copy_dst_off,
-    uint64_t copy_size
+/* What a command recorded in one call is: the first of its four numbers. The
+ * package writes these (index.js, packLazyCommands); keep both in step. */
+enum {
+    RECORDED_NUMBERS = 4,
+    RECORDED_COPY = 1u << 0,     /* source offset, target offset, size; objects: source, target */
+    RECORDED_NEW_PASS = 1u << 1, /* a dispatch: workgroups x, y, z; the rest applies to dispatches */
+    RECORDED_PIPELINE = 1u << 2, /* objects: the pipeline */
+    RECORDED_GROUPS_SHIFT = 3,   /* one bit per slot; objects: its bind group */
+};
+
+typedef struct recorded_objects {
+    napi_value array;
+    uint32_t next, count;
+} recorded_objects;
+
+static void* next_recorded_object(napi_env env, recorded_objects* objects, uint32_t kind) {
+    napi_value value;
+    if (objects->next >= objects->count ||
+        napi_get_element(env, objects->array, objects->next++, &value) != napi_ok) return NULL;
+    return unwrap_typed_ptr(env, value, kind);
+}
+
+static void end_recorded_pass(WGPUComputePassEncoder* pass) {
+    if (!*pass) return;
+    pfn_wgpuComputePassEncoderEnd(*pass);
+    pfn_wgpuComputePassEncoderRelease(*pass);
+    *pass = NULL;
+}
+
+/* Records one command. False when its objects are not what its numbers say. */
+static bool record_command(
+    napi_env env, WGPUCommandEncoder encoder, WGPUComputePassEncoder* pass, recorded_objects* objects, const double* numbers
 ) {
-    WGPUCommandEncoder encoder = pfn_wgpuDeviceCreateCommandEncoder(device, NULL);
-    if (!encoder) {
-        napi_throw_error(env, "DOE_ERROR", create_err);
-        return NULL;
+    const uint32_t what = (uint32_t)numbers[0];
+    if (what & RECORDED_COPY) {
+        end_recorded_pass(pass);
+        WGPUBuffer source = next_recorded_object(env, objects, DOE_HANDLE_BUFFER);
+        WGPUBuffer target = next_recorded_object(env, objects, DOE_HANDLE_BUFFER);
+        if (!source || !target) return false;
+        pfn_wgpuCommandEncoderCopyBufferToBuffer(encoder, source, (uint64_t)numbers[1],
+            target, (uint64_t)numbers[2], (uint64_t)numbers[3]);
+        return true;
     }
-    WGPUComputePassEncoder pass = pfn_wgpuCommandEncoderBeginComputePass(encoder, NULL);
-    if (!pass) {
-        pfn_wgpuCommandEncoderRelease(encoder);
-        napi_throw_error(env, "DOE_ERROR", pass_err);
-        return NULL;
+    if (what & RECORDED_NEW_PASS) {
+        end_recorded_pass(pass);
+        *pass = pfn_wgpuCommandEncoderBeginComputePass(encoder, NULL);
     }
-    pfn_wgpuComputePassEncoderSetPipeline(pass, pipeline);
-    for (uint32_t j = 0; j < bg_count; j++) {
-        if (bind_groups[j]) pfn_wgpuComputePassEncoderSetBindGroup(pass, j, bind_groups[j], 0, NULL);
+    if (!*pass) return false;
+    if (what & RECORDED_PIPELINE) {
+        WGPUComputePipeline pipeline = next_recorded_object(env, objects, DOE_HANDLE_COMPUTE_PIPELINE);
+        if (!pipeline) return false;
+        pfn_wgpuComputePassEncoderSetPipeline(*pass, pipeline);
     }
-    pfn_wgpuComputePassEncoderDispatchWorkgroups(pass, dx, dy, dz);
-    pfn_wgpuComputePassEncoderEnd(pass);
-    pfn_wgpuComputePassEncoderRelease(pass);
-    pfn_wgpuCommandEncoderCopyBufferToBuffer(encoder, copy_src, copy_src_off, copy_dst, copy_dst_off, copy_size);
-    WGPUCommandBufferDescriptor desc = { .nextInChain = NULL, .label = { .data = NULL, .length = 0 } };
-    WGPUCommandBuffer cmd = pfn_wgpuCommandEncoderFinish(encoder, &desc);
-    pfn_wgpuCommandEncoderRelease(encoder);
-    if (!cmd) {
-        napi_throw_error(env, "DOE_ERROR", finish_err);
-        return NULL;
+    for (uint32_t slots = what >> RECORDED_GROUPS_SHIFT, slot = 0; slots; slots >>= 1, slot++) {
+        if (!(slots & 1u)) continue;
+        WGPUBindGroup group = next_recorded_object(env, objects, DOE_HANDLE_BIND_GROUP);
+        if (!group) return false;
+        pfn_wgpuComputePassEncoderSetBindGroup(*pass, slot, group, 0, NULL);
     }
-    return cmd;
+    pfn_wgpuComputePassEncoderDispatchWorkgroups(*pass, (uint32_t)numbers[1], (uint32_t)numbers[2], (uint32_t)numbers[3]);
+    return true;
 }
 
-napi_value doe_create_compute_dispatch_copy_command_buffer(napi_env env, napi_callback_info info) {
-    size_t argc = 11;
-    napi_value args[11];
-    if (napi_get_cb_info(env, info, &argc, args, NULL, NULL) != napi_ok || argc != 11) {
-        NAPI_THROW(env, "createComputeDispatchCopyCommandBuffer requires 11 arguments");
-    }
+/* (device, label, objects, numbers, count): a finished command buffer with these
+ * commands. Each has RECORDED_NUMBERS numbers, and its objects follow those of
+ * the command before. A call for every command of a small encoder cost more than
+ * recording it. */
+napi_value doe_create_recorded_command_buffer(napi_env env, napi_callback_info info) {
+    NAPI_ASSERT_ARGC(env, info, 5);
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_typed_ptr(env, args[0], DOE_HANDLE_DEVICE);
-    WGPUComputePipeline pipeline = unwrap_typed_ptr(env, args[1], DOE_HANDLE_COMPUTE_PIPELINE);
-    uint32_t dx = 0, dy = 0, dz = 0;
-    int64_t copy_src_off_i = 0, copy_dst_off_i = 0, copy_size_i = 0;
-    napi_get_value_uint32(env, args[3], &dx);
-    napi_get_value_uint32(env, args[4], &dy);
-    napi_get_value_uint32(env, args[5], &dz);
-    WGPUBuffer copy_src = unwrap_typed_ptr(env, args[6], DOE_HANDLE_BUFFER);
-    napi_get_value_int64(env, args[7], &copy_src_off_i);
-    WGPUBuffer copy_dst = unwrap_typed_ptr(env, args[8], DOE_HANDLE_BUFFER);
-    napi_get_value_int64(env, args[9], &copy_dst_off_i);
-    napi_get_value_int64(env, args[10], &copy_size_i);
-    if (!device || !pipeline || !copy_src || !copy_dst) {
-        NAPI_THROW(env, "createComputeDispatchCopyCommandBuffer requires device, pipeline, and buffers");
+    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
+    if (!device) NAPI_THROW(env, "createRecordedCommandBuffer requires a device");
+    recorded_objects objects = { .array = _args[2] };
+    napi_typedarray_type type = napi_int8_array;
+    size_t length = 0;
+    void* data = NULL;
+    uint32_t count = 0;
+    if (napi_get_array_length(env, _args[2], &objects.count) != napi_ok ||
+        napi_get_typedarray_info(env, _args[3], &type, &length, &data, NULL, NULL) != napi_ok ||
+        type != napi_float64_array || napi_get_value_uint32(env, _args[4], &count) != napi_ok ||
+        count > length / RECORDED_NUMBERS) {
+        NAPI_THROW(env, "createRecordedCommandBuffer requires objects and four numbers per command");
     }
-    void* bind_groups[BATCH_MAX_BIND_GROUPS] = {NULL};
-    uint32_t bg_count = read_bind_group_value(env, args[2], bind_groups, BATCH_MAX_BIND_GROUPS);
-    WGPUCommandBuffer cmd = record_single_dispatch_copy_command_buffer(
-        env,
-        "createComputeDispatchCopyCommandBuffer: createCommandEncoder failed",
-        "createComputeDispatchCopyCommandBuffer: beginComputePass failed",
-        "createComputeDispatchCopyCommandBuffer: finish failed",
-        device, pipeline, bind_groups, bg_count, dx, dy, dz,
-        copy_src, (uint64_t)copy_src_off_i, copy_dst, (uint64_t)copy_dst_off_i, (uint64_t)copy_size_i);
-    return cmd ? wrap_typed_ptr(env, cmd, DOE_HANDLE_COMMAND_BUFFER) : NULL;
-}
-
-static napi_value throw_batch_cmd_buf_error(
-    napi_env env, WGPUComputePassEncoder pass, WGPUCommandEncoder encoder, const char* message
-) {
-    if (pass) pfn_wgpuComputePassEncoderRelease(pass);
-    if (encoder) pfn_wgpuCommandEncoderRelease(encoder);
-    napi_throw_error(env, "DOE_ERROR", message);
-    return NULL;
-}
-
-/* (device, objects, dims, slotCount, src, srcOffset, dst, dstOffset, size): dispatch i
- * names objects[i * (1 + slotCount)] (pipeline) and the next slotCount entries (bind
- * groups, null unbound) with workgroups dims[3i..3i+2]; one copy follows the pass.
- * Flat inputs: reading per-command objects cost several named lookups per dispatch. */
-napi_value doe_create_compute_dispatch_batch_copy_command_buffer(napi_env env, napi_callback_info info) {
-    size_t argc = 9;
-    napi_value args[9];
-    if (napi_get_cb_info(env, info, &argc, args, NULL, NULL) != napi_ok || argc != 9) {
-        NAPI_THROW(env, "createComputeDispatchBatchCopyCommandBuffer requires 9 arguments");
-    }
-    CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_typed_ptr(env, args[0], DOE_HANDLE_DEVICE);
-    if (!device) NAPI_THROW(env, "createComputeDispatchBatchCopyCommandBuffer requires a device");
-    uint32_t object_count = 0, slot_count = 0;
-    napi_typedarray_type dims_type = napi_int8_array;
-    size_t dims_length = 0;
-    void* dims_bytes = NULL;
-    bool is_array = false;
-    napi_is_array(env, args[1], &is_array);
-    if (is_array) napi_get_array_length(env, args[1], &object_count);
-    napi_get_value_uint32(env, args[3], &slot_count);
-    if (!is_array || slot_count > BATCH_MAX_BIND_GROUPS ||
-        napi_get_typedarray_info(env, args[2], &dims_type, &dims_length, &dims_bytes, NULL, NULL) != napi_ok ||
-        dims_type != napi_uint32_array || dims_length == 0 || dims_length % 3 != 0 ||
-        object_count != (dims_length / 3) * (1 + slot_count)) {
-        NAPI_THROW(env, "createComputeDispatchBatchCopyCommandBuffer requires matching objects and dims");
-    }
-    const uint32_t* dims = (const uint32_t*)dims_bytes;
-    WGPUBuffer copy_src = unwrap_typed_ptr(env, args[4], DOE_HANDLE_BUFFER);
-    WGPUBuffer copy_dst = unwrap_typed_ptr(env, args[6], DOE_HANDLE_BUFFER);
-    if (!copy_src || !copy_dst) NAPI_THROW(env, "createComputeDispatchBatchCopyCommandBuffer requires copy buffers");
-
-    WGPUCommandEncoder encoder = pfn_wgpuDeviceCreateCommandEncoder(device, NULL);
-    if (!encoder) NAPI_THROW(env, "createComputeDispatchBatchCopyCommandBuffer: createCommandEncoder failed");
-    WGPUComputePassEncoder pass = pfn_wgpuCommandEncoderBeginComputePass(encoder, NULL);
-    if (!pass) {
-        pfn_wgpuCommandEncoderRelease(encoder);
-        NAPI_THROW(env, "createComputeDispatchBatchCopyCommandBuffer: beginComputePass failed");
-    }
-    void* current_pipeline = NULL;
-    void* current_bind_groups[BATCH_MAX_BIND_GROUPS] = {NULL};
-    for (uint32_t i = 0, object = 0; i < dims_length / 3; i++) {
-        napi_value value;
-        napi_get_element(env, args[1], object++, &value);
-        void* pipeline = unwrap_typed_ptr(env, value, DOE_HANDLE_COMPUTE_PIPELINE);
-        if (!pipeline) {
-            return throw_batch_cmd_buf_error(env, pass, encoder,
-                "createComputeDispatchBatchCopyCommandBuffer requires dispatch pipelines");
-        }
-        if (pipeline != current_pipeline) {
-            pfn_wgpuComputePassEncoderSetPipeline(pass, pipeline);
-            current_pipeline = pipeline;
-            memset(current_bind_groups, 0, sizeof(current_bind_groups));
-        }
-        for (uint32_t j = 0; j < slot_count; j++) {
-            napi_get_element(env, args[1], object++, &value);
-            void* bg = unwrap_typed_ptr(env, value, DOE_HANDLE_BIND_GROUP);
-            if (bg && bg != current_bind_groups[j]) {
-                pfn_wgpuComputePassEncoderSetBindGroup(pass, j, bg, 0, NULL);
-                current_bind_groups[j] = bg;
-            }
-        }
-        pfn_wgpuComputePassEncoderDispatchWorkgroups(pass, dims[3 * i], dims[3 * i + 1], dims[3 * i + 2]);
-    }
-    pfn_wgpuComputePassEncoderEnd(pass);
-    pfn_wgpuComputePassEncoderRelease(pass);
-    pfn_wgpuCommandEncoderCopyBufferToBuffer(encoder, copy_src, (uint64_t)get_int64_value(env, args[5]),
-        copy_dst, (uint64_t)get_int64_value(env, args[7]), (uint64_t)get_int64_value(env, args[8]));
-    WGPUCommandBufferDescriptor desc = { .nextInChain = NULL, .label = { .data = NULL, .length = 0 } };
-    WGPUCommandBuffer cmd = pfn_wgpuCommandEncoderFinish(encoder, &desc);
+    char label[ENCODER_LABEL_BYTES];
+    const WGPUCommandEncoderDescriptor desc = { .nextInChain = NULL, .label = read_encoder_label(env, _args[1], label) };
+    WGPUCommandEncoder encoder = pfn_wgpuDeviceCreateCommandEncoder(device, &desc);
+    if (!encoder) NAPI_THROW(env, "createRecordedCommandBuffer: createCommandEncoder failed");
+    WGPUComputePassEncoder pass = NULL;
+    bool recorded = true;
+    for (uint32_t i = 0; i < count && recorded; i++)
+        recorded = record_command(env, encoder, &pass, &objects, (const double*)data + (size_t)i * RECORDED_NUMBERS);
+    end_recorded_pass(&pass);
+    WGPUCommandBuffer commands = recorded ? pfn_wgpuCommandEncoderFinish(encoder, NULL) : NULL;
     pfn_wgpuCommandEncoderRelease(encoder);
-    if (!cmd) {
-        return throw_batch_cmd_buf_error(env, NULL, NULL,
-            "createComputeDispatchBatchCopyCommandBuffer: finish failed");
+    if (!commands) {
+        NAPI_THROW(env, recorded ? "createRecordedCommandBuffer: finish failed"
+                                 : "createRecordedCommandBuffer: a command is not what its numbers say");
     }
-    return wrap_typed_ptr(env, cmd, DOE_HANDLE_COMMAND_BUFFER);
+    return wrap_typed_ptr(env, commands, DOE_HANDLE_COMMAND_BUFFER);
 }
 
 napi_value doe_command_buffer_release(napi_env env, napi_callback_info info) {
@@ -1507,48 +1440,6 @@ napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info) {
     fields[DOE_DISPATCH_FLUSH_BREAKDOWN_DEFERRED_COPY] = deferred_copy_ns;
     fields[DOE_DISPATCH_FLUSH_BREAKDOWN_DEFERRED_RESOLVE] = deferred_resolve_ns;
     return make_submit_breakdown_object(env, fields);
-}
-
-napi_value doe_queue_submit_compute_dispatch_copy(napi_env env, napi_callback_info info) {
-    size_t argc = 12;
-    napi_value args[12];
-    if (napi_get_cb_info(env, info, &argc, args, NULL, NULL) != napi_ok || argc != 12)
-        NAPI_THROW(env, "submitComputeDispatchCopy requires 12 arguments");
-    CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_typed_ptr(env, args[0], DOE_HANDLE_DEVICE);
-    WGPUQueue queue = unwrap_typed_ptr(env, args[1], DOE_HANDLE_QUEUE);
-    void* pipeline = unwrap_typed_ptr(env, args[2], DOE_HANDLE_COMPUTE_PIPELINE);
-    uint32_t dx = 0, dy = 0, dz = 0;
-    int64_t copy_src_off_i = 0, copy_dst_off_i = 0, copy_size_i = 0;
-    napi_get_value_uint32(env, args[4], &dx);
-    napi_get_value_uint32(env, args[5], &dy);
-    napi_get_value_uint32(env, args[6], &dz);
-    void* copy_src = unwrap_typed_ptr(env, args[7], DOE_HANDLE_BUFFER);
-    napi_get_value_int64(env, args[8], &copy_src_off_i);
-    void* copy_dst = unwrap_typed_ptr(env, args[9], DOE_HANDLE_BUFFER);
-    napi_get_value_int64(env, args[10], &copy_dst_off_i);
-    napi_get_value_int64(env, args[11], &copy_size_i);
-    if (!device || !queue || !pipeline) NAPI_THROW(env, "submitComputeDispatchCopy requires device, queue, and pipeline");
-    void* bg_ptrs[BATCH_MAX_BIND_GROUPS] = {NULL};
-    uint32_t bg_count = read_bind_group_value(env, args[3], bg_ptrs, BATCH_MAX_BIND_GROUPS);
-#if defined(__APPLE__)
-    if (pfn_doeNativeComputeDispatchFlush) {
-        pfn_doeNativeComputeDispatchFlush(queue, pipeline, (void**)bg_ptrs, bg_count, dx, dy, dz,
-            copy_src, (uint64_t)copy_src_off_i, copy_dst, (uint64_t)copy_dst_off_i, (uint64_t)copy_size_i);
-        return NULL;
-    }
-#endif
-    WGPUCommandBuffer cmd_buf = record_single_dispatch_copy_command_buffer(
-        env,
-        "submitComputeDispatchCopy: createCommandEncoder failed",
-        "submitComputeDispatchCopy: beginComputePass failed",
-        "submitComputeDispatchCopy: finish failed",
-        device, pipeline, bg_ptrs, bg_count, dx, dy, dz,
-        copy_src, (uint64_t)copy_src_off_i, copy_dst, (uint64_t)copy_dst_off_i, (uint64_t)copy_size_i);
-    if (!cmd_buf) return NULL;
-    pfn_wgpuQueueSubmit(queue, 1, &cmd_buf);
-    pfn_wgpuCommandBufferRelease(cmd_buf);
-    return NULL;
 }
 
 napi_value doe_compute_dispatch_flush_and_map_sync(napi_env env, napi_callback_info info) {

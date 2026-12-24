@@ -833,91 +833,80 @@ function captureDeferredValidationCommand(queue, commands, commandBuffers) {
   return false;
 }
 
-// Deferred descriptor-free dispatches binding the same slots, then one copy,
-// flattened for the addon in one pass: per dispatch its pipeline and the bound
-// slots' groups (null leaves a slot unbound; a compact `b` is slot 0), and its
-// workgroup counts. Null when the commands have another shape.
-function packNodeDispatchBatchCopy(commands) {
-  const dispatchCount = commands.length - 1;
-  if (dispatchCount < 2 || commands[dispatchCount]?.t !== 1) {
-    return null;
+// How one deferred command looks to addon.createRecordedCommandBuffer: four
+// numbers (what it is, then its workgroups, or the offsets and size of a copy)
+// and its objects. RECORDED_* match the addon's doe_napi_queue.c.
+const RECORDED_NUMBERS = 4;
+const RECORDED_COPY = 1 << 0;
+const RECORDED_NEW_PASS = 1 << 1;
+const RECORDED_PIPELINE = 1 << 2;
+const RECORDED_GROUPS_SHIFT = 3;
+const RECORDED_FIRST_COMMANDS = 64;
+let recordedNumbers = new Float64Array(RECORDED_FIRST_COMMANDS * RECORDED_NUMBERS);
+
+// Puts the numbers of the commands in recordedNumbers and returns their
+// objects, or null when a pass has a descriptor. Dispatches in a row that bind
+// the same slots share a pass, which then keeps what does not change.
+function packLazyCommands(commands) {
+  if (recordedNumbers.length < commands.length * RECORDED_NUMBERS) {
+    recordedNumbers = new Float64Array(2 * commands.length * RECORDED_NUMBERS);
   }
-  const first = commands[0];
-  const mask = first?.t === 0 ? deferredDispatchBoundSlots(first) : 0;
-  const slotCount = 32 - Math.clz32(mask);
+  const numbers = recordedNumbers;
   const objects = [];
-  const dims = new Uint32Array(dispatchCount * 3);
-  for (let index = 0; index < dispatchCount; index += 1) {
-    const command = commands[index];
-    if (command?.t !== 0 || command.d !== undefined) {
-      return null;
-    }
-    const compact = command.b;
-    if (compact) {
-      if (mask !== 1) return null;
-      objects.push(command.p, compact);
+  let previous = null; // the last dispatch of the open pass
+  let openSlots = 0;
+  let at = 0;
+  for (const command of commands) {
+    if (command.t === 1) {
+      objects.push(command.s, command.d);
+      numbers[at] = RECORDED_COPY;
+      numbers[at + 1] = command.so;
+      numbers[at + 2] = command.do;
+      numbers[at + 3] = command.sz;
+      previous = null;
     } else {
-      if (deferredDispatchBoundSlots(command) !== mask) return null;
-      objects.push(command.p);
-      for (let slot = 0; slot < slotCount; slot += 1) {
-        objects.push(command.bg[slot] ?? null);
+      if (command.d !== undefined) return null;
+      const slots = deferredDispatchBoundSlots(command);
+      if (slots !== openSlots) previous = null;
+      openSlots = slots;
+      let what = previous === null ? RECORDED_NEW_PASS : 0;
+      if (command.p !== previous?.p) {
+        what |= RECORDED_PIPELINE;
+        objects.push(command.p);
       }
+      for (let slot = 0; slots >> slot !== 0; slot += 1) {
+        const group = lazyBindGroup(command, slot);
+        if (!group || (previous !== null && group === lazyBindGroup(previous, slot))) continue;
+        what |= 1 << (RECORDED_GROUPS_SHIFT + slot);
+        objects.push(group);
+      }
+      numbers[at] = what;
+      numbers[at + 1] = command.x;
+      numbers[at + 2] = command.y;
+      numbers[at + 3] = command.z;
+      previous = command;
     }
-    dims[index * 3] = command.x;
-    dims[index * 3 + 1] = command.y;
-    dims[index * 3 + 2] = command.z;
+    at += RECORDED_NUMBERS;
   }
-  return { objects, dims, slotCount };
+  return objects;
+}
+
+// A dispatch with only group 0 keeps it as `b`.
+function lazyBindGroup(command, slot) {
+  return command.b ? (slot === 0 ? command.b : null) : command.bg[slot];
 }
 
 function finishNodeLazyCommandsAsNativeCommandBuffer(encoder, commands) {
-  if (
-    typeof addon.createComputeDispatchCopyCommandBuffer === 'function'
-    && commands.length === 2
-    && commands[0]?.t === 0
-    && commands[1]?.t === 1
-    && commands[0].d === undefined
-  ) {
-    const dispatch = commands[0];
-    const copy = commands[1];
-    const commandBuffer = addon.createComputeDispatchCopyCommandBuffer(
+  const objects = packLazyCommands(commands);
+  if (objects !== null) {
+    fastPathStats.commandBufferBuild += 1;
+    return addon.createRecordedCommandBuffer(
       assertLiveResource(encoder._device, 'GPUCommandEncoder', 'GPUDevice'),
-      dispatch.p,
-      dispatch.bg !== undefined ? dispatch.bg : (dispatch.b ?? null),
-      dispatch.x,
-      dispatch.y,
-      dispatch.z,
-      copy.s,
-      copy.so,
-      copy.d,
-      copy.do,
-      copy.sz,
+      encoder.label || undefined,
+      objects,
+      recordedNumbers,
+      commands.length,
     );
-    if (commandBuffer) {
-      fastPathStats.commandBufferBuild += 1;
-    }
-    return commandBuffer;
-  }
-  const packed = typeof addon.createComputeDispatchBatchCopyCommandBuffer === 'function'
-    ? packNodeDispatchBatchCopy(commands)
-    : null;
-  if (packed !== null) {
-    const copy = commands[commands.length - 1];
-    const commandBuffer = addon.createComputeDispatchBatchCopyCommandBuffer(
-      assertLiveResource(encoder._device, 'GPUCommandEncoder', 'GPUDevice'),
-      packed.objects,
-      packed.dims,
-      packed.slotCount,
-      copy.s,
-      copy.so,
-      copy.d,
-      copy.do,
-      copy.sz,
-    );
-    if (commandBuffer) {
-      fastPathStats.commandBufferBuild += 1;
-    }
-    return commandBuffer;
   }
   const encoderNative = addon.createCommandEncoder(
     assertLiveResource(encoder._device, 'GPUCommandEncoder', 'GPUDevice'),

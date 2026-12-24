@@ -115,8 +115,7 @@ napi_value doe_command_encoder_copy_texture_to_buffer(napi_env env, napi_callbac
 napi_value doe_command_encoder_clear_buffer(napi_env env, napi_callback_info info);
 napi_value doe_command_encoder_copy_texture_to_texture(napi_env env, napi_callback_info info);
 napi_value doe_command_encoder_finish(napi_env env, napi_callback_info info);
-napi_value doe_create_compute_dispatch_copy_command_buffer(napi_env env, napi_callback_info info);
-napi_value doe_create_compute_dispatch_batch_copy_command_buffer(napi_env env, napi_callback_info info);
+napi_value doe_create_recorded_command_buffer(napi_env env, napi_callback_info info);
 napi_value doe_command_buffer_release(napi_env env, napi_callback_info info);
 napi_value doe_command_encoder_write_timestamp(napi_env env, napi_callback_info info);
 napi_value doe_command_encoder_resolve_query_set(napi_env env, napi_callback_info info);
@@ -147,7 +146,6 @@ napi_value doe_queue_work_done_begin(napi_env env, napi_callback_info info);
 napi_value doe_queue_work_done_poll(napi_env env, napi_callback_info info);
 napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info);
 napi_value doe_prewarm_prepared_dispatches(napi_env env, napi_callback_info info);
-napi_value doe_queue_submit_compute_dispatch_copy(napi_env env, napi_callback_info info);
 napi_value doe_native_fast_path_info(napi_env env, napi_callback_info info);
 napi_value doe_queue_sync_info(napi_env env, napi_callback_info info);
 napi_value doe_queue_pipeline_cache_info(napi_env env, napi_callback_info info);
@@ -307,8 +305,7 @@ napi_value doe_module_init(napi_env env, napi_value exports) {
         EXPORT_FN("commandEncoderClearBuffer",                doe_command_encoder_clear_buffer),
         EXPORT_FN("commandEncoderCopyTextureToTexture",       doe_command_encoder_copy_texture_to_texture),
         EXPORT_FN("commandEncoderFinish",                     doe_command_encoder_finish),
-        EXPORT_FN("createComputeDispatchCopyCommandBuffer",   doe_create_compute_dispatch_copy_command_buffer),
-        EXPORT_FN("createComputeDispatchBatchCopyCommandBuffer", doe_create_compute_dispatch_batch_copy_command_buffer),
+        EXPORT_FN("createRecordedCommandBuffer",              doe_create_recorded_command_buffer),
         EXPORT_FN("commandBufferRelease",                     doe_command_buffer_release),
         EXPORT_FN("beginComputePass",                         doe_begin_compute_pass),
         EXPORT_FN("computePassSetPipeline",                   doe_compute_pass_set_pipeline),
@@ -333,7 +330,6 @@ napi_value doe_module_init(napi_env env, napi_value exports) {
         EXPORT_FN("queueWorkDonePoll",                        doe_queue_work_done_poll),
         EXPORT_FN("submitBatched",                            doe_queue_submit_batched),
         EXPORT_FN("prewarmPreparedDispatches",                 doe_prewarm_prepared_dispatches),
-        EXPORT_FN("submitComputeDispatchCopy",                doe_queue_submit_compute_dispatch_copy),
         EXPORT_FN("nativeFastPathInfo",                       doe_native_fast_path_info),
         EXPORT_FN("queueSyncInfo",                            doe_queue_sync_info),
         EXPORT_FN("queuePipelineCacheInfo",                   doe_queue_pipeline_cache_info),
