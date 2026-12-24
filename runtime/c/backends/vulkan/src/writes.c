@@ -41,8 +41,8 @@ void doe_vk_writes_clear(doe_vk_writes *writes) {
     if (writes == NULL) return;
     for (size_t i = 0; i < writes->count; ++i) {
         const waiting_write *write = &writes->list[i];
-        --write->staging->recorded_uses;
-        --write->destination->recorded_uses;
+        doe_vk_buffer_use_ended(write->staging);
+        doe_vk_buffer_use_ended(write->destination);
         doe_vk_buffer_release(write->staging);
         doe_vk_buffer_release(write->destination);
     }
@@ -117,6 +117,7 @@ doe_vk_status doe_vk_writes_add(doe_vk_writes *writes, doe_vk_buffer *destinatio
         !doe_vk_range(destination->size, offset, size))
         return doe_vk_fail(DOE_VK_INVALID_ARGUMENT, "waiting write", error);
     if (writes->context->lost) return doe_vk_fail(DOE_VK_DEVICE_LOST, "waiting write context", error);
+    if (destination->evict_requested) return doe_vk_fail(DOE_VK_INVALID_STATE, "waiting write destination", error);
     if (destination->content_status != DOE_VK_OK)
         return doe_vk_fail(destination->content_status, "resource content from failed submission", error);
     doe_vk_status status = reserve_write(writes);
@@ -143,8 +144,10 @@ doe_vk_status doe_vk_writes_add(doe_vk_writes *writes, doe_vk_buffer *destinatio
     return doe_vk_fail(DOE_VK_OK, "waiting write", error);
 }
 
-/* A write whose destination was poisoned after it was added is lost with it. */
-static bool is_live(const waiting_write *write) { return write->destination->content_status == DOE_VK_OK; }
+/* A write whose destination was poisoned or destroyed after it was added is lost with it. */
+static bool is_live(const waiting_write *write) {
+    return write->destination->content_status == DOE_VK_OK && !write->destination->evict_requested;
+}
 
 static doe_vk_status use_once(doe_vk_commands *commands, doe_vk_buffer *buffer, bool full_write, uint64_t mark) {
     if (buffer->write_mark == mark) return DOE_VK_OK;

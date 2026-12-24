@@ -109,6 +109,8 @@ void doe_vk_memory_blocks_clear(doe_vk_context *);
 doe_vk_status doe_vk_buffer_allocate(doe_vk_buffer *, const VkMemoryRequirements *, uint32_t,
     bool, bool, bool, doe_vk_error *);
 void doe_vk_buffer_memory_release(doe_vk_buffer *);
+/* Every recorded use ends here: the last one frees a buffer that destroy() gave up. */
+void doe_vk_buffer_use_ended(doe_vk_buffer *);
 struct doe_vk_buffer {
     doe_vk_context *context;
     uint32_t references;
@@ -126,6 +128,7 @@ struct doe_vk_buffer {
     uint64_t native_size;
     bool needs_zero, memory_bound, host_cached;
     bool staging; /* Written by the host only: a failed submission cannot have damaged it. */
+    bool evict_requested; /* destroy(): no new use, and the memory goes with the last recorded one. */
     doe_vk_commands *zero_owner;
     uint64_t write_mark, write_low, write_high; /* Scratch of one pass in writes.c. */
 };

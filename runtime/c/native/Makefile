@@ -887,11 +887,18 @@ check-iosurface-shared: $(BUILD)/iosurface-shared
 PHYSICAL_CLIENTS += iosurface-shared
 endif
 
-ifeq ($(SHARED_PLATFORM),Darwin)
-# Native memory after destroy() with live handles (process phys_footprint), and
-# zero initialization when Metal texture creation does not wait.
+# Native memory after destroy() with live handles (process footprint).
 $(BUILD)/destroy-memory: tests/destroy_memory.c tests/consumer.h tests/adapter_class.h $(NATIVE_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< -L$(BUILD) -lwebgpu_doe_c -Wl,-rpath,$(abspath $(BUILD)) -o $@
+ifeq ($(SHARED_PLATFORM),Linux)
+.PHONY: check-destroy-memory
+check-destroy-memory: $(BUILD)/destroy-memory
+	$(BUILD)/destroy-memory
+check: check-destroy-memory
+endif
+
+ifeq ($(SHARED_PLATFORM),Darwin)
+# Zero initialization when Metal texture creation does not wait.
 $(BUILD)/lazy-texture-init: tests/lazy_texture_init.c tests/consumer.h tests/adapter_class.h $(NATIVE_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< -L$(BUILD) -lwebgpu_doe_c -Wl,-rpath,$(abspath $(BUILD)) -o $@
 .PHONY: check-destroy-memory check-lazy-texture-init

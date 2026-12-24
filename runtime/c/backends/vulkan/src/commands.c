@@ -20,6 +20,7 @@ doe_vk_status doe_vk_recording(doe_vk_commands *commands) {
 
 doe_vk_status doe_vk_use_written_buffer(doe_vk_commands *commands, doe_vk_buffer *buffer, bool full_write) {
     if (buffer == NULL || buffer->context != commands->context) return DOE_VK_INVALID_ARGUMENT;
+    if (buffer->evict_requested) return DOE_VK_INVALID_STATE;
     if (buffer->content_status != DOE_VK_OK) return buffer->content_status;
     if (buffer->needs_zero && buffer->zero_owner && buffer->zero_owner!=commands) return DOE_VK_BUSY;
     /* An implicit once-only clear must never become part of a reusable replay.
@@ -214,7 +215,7 @@ static void complete(doe_vk_commands *commands, doe_vk_status status, const doe_
     for (doe_vk_buffer_use *use = commands->buffers; use != NULL; use = use->next) {
         if (status != DOE_VK_OK && use->buffer->content_status == DOE_VK_OK && !use->buffer->staging)
             use->buffer->content_status = status;
-        --use->buffer->recorded_uses;
+        doe_vk_buffer_use_ended(use->buffer);
     }
     commands->uses_active = false;
 }
@@ -308,6 +309,7 @@ static doe_vk_status resubmit(doe_vk_commands *commands, doe_vk_error *error) {
     doe_vk_context *context = commands->context;
     if (context->lost) return doe_vk_fail(DOE_VK_DEVICE_LOST, "resubmit device lost", error);
     for (doe_vk_buffer_use *use = commands->buffers; use != NULL; use = use->next) {
+        if (use->buffer->evict_requested) return doe_vk_fail(DOE_VK_INVALID_STATE, "resubmit destroyed buffer", error);
         if (use->buffer->content_status != DOE_VK_OK)
             return doe_vk_fail(use->buffer->content_status, "resource content from failed submission", error);
         if (use->buffer->recorded_uses == UINT32_MAX) return doe_vk_fail(DOE_VK_OUT_OF_MEMORY, "buffer use count", error);
@@ -321,7 +323,7 @@ static doe_vk_status resubmit(doe_vk_commands *commands, doe_vk_error *error) {
     if (status != DOE_VK_OK) {
         /* Never dispatched: drop the uses without poisoning buffer contents, but
          * the recording itself is terminal. */
-        for (doe_vk_buffer_use *use = commands->buffers; use != NULL; use = use->next) --use->buffer->recorded_uses;
+        for (doe_vk_buffer_use *use = commands->buffers; use != NULL; use = use->next) doe_vk_buffer_use_ended(use->buffer);
         commands->uses_active = false;
         doe_vk_queries_detach(commands);
         commands->state = DOE_VK_FAILED;
@@ -349,7 +351,7 @@ doe_vk_status doe_vk_commands_seal(doe_vk_commands *commands, doe_vk_error *erro
         commands->failure = *error;
         return status;
     }
-    for (doe_vk_buffer_use *use = commands->buffers; use != NULL; use = use->next) --use->buffer->recorded_uses;
+    for (doe_vk_buffer_use *use = commands->buffers; use != NULL; use = use->next) doe_vk_buffer_use_ended(use->buffer);
     commands->uses_active = false;
     doe_vk_queries_detach(commands); /* Pools are free for other work until a run. */
     commands->state = DOE_VK_READY; /* The fence is unsignaled; resubmit re-arms it harmlessly. */
@@ -538,7 +540,7 @@ doe_vk_status doe_vk_commands_release(doe_vk_commands *commands) {
     while (commands->buffers != NULL) {
         doe_vk_buffer_use *use = commands->buffers;
         commands->buffers = use->next;
-        if (commands->uses_active) --use->buffer->recorded_uses;
+        if (commands->uses_active) doe_vk_buffer_use_ended(use->buffer);
         if (use->buffer->zero_owner==commands) use->buffer->zero_owner=NULL;
         if (use->buffer->last_recording == commands) use->buffer->last_recording = NULL;
         doe_vk_buffer_release(use->buffer);

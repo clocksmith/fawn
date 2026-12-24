@@ -149,14 +149,35 @@ doe_vk_status doe_vk_buffer_retain(doe_vk_buffer *buffer) {
     return DOE_VK_OK;
 }
 
-void doe_vk_buffer_release(doe_vk_buffer *buffer) {
-    if (buffer == NULL || --buffer->references != 0) return;
+/* Harmless when repeated: the last release follows an eviction. */
+static void free_native(doe_vk_buffer *buffer) {
     doe_vk_context *context = buffer->context;
     doe_vk_descriptor_evict(context, buffer);
     if (buffer->buffer != 0) context->vk.vkDestroyBuffer(context->device, buffer->buffer, NULL);
     doe_vk_buffer_memory_release(buffer);
+    buffer->buffer = 0;
+    buffer->memory = 0;
+    buffer->mapped = NULL;
+}
+
+void doe_vk_buffer_release(doe_vk_buffer *buffer) {
+    if (buffer == NULL || --buffer->references != 0) return;
+    doe_vk_context *context = buffer->context;
+    free_native(buffer);
     free(buffer);
     doe_vk_context_release(context);
+}
+
+doe_vk_status doe_vk_buffer_evict(doe_vk_buffer *buffer) {
+    if (buffer == NULL) return DOE_VK_INVALID_ARGUMENT;
+    if (buffer->evict_requested) return DOE_VK_OK;
+    buffer->evict_requested = true;
+    if (buffer->recorded_uses == 0) free_native(buffer);
+    return DOE_VK_OK;
+}
+
+void doe_vk_buffer_use_ended(doe_vk_buffer *buffer) {
+    if (--buffer->recorded_uses == 0 && buffer->evict_requested) free_native(buffer);
 }
 
 bool doe_vk_buffer_busy(const doe_vk_buffer *buffer) {
@@ -170,6 +191,7 @@ uint64_t doe_vk_buffer_size(const doe_vk_buffer *buffer) {
 static doe_vk_status host_access(doe_vk_buffer *buffer, uint64_t offset, size_t size) {
     if (buffer == NULL || !doe_vk_range(buffer->size, offset, size)) return DOE_VK_INVALID_ARGUMENT;
     if (buffer->context->lost) return DOE_VK_DEVICE_LOST;
+    if (buffer->evict_requested) return DOE_VK_INVALID_STATE;
     if (buffer->recorded_uses != 0) return DOE_VK_BUSY;
     if (buffer->mapped == NULL) return DOE_VK_UNSUPPORTED;
     return DOE_VK_OK;

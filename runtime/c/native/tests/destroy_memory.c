@@ -3,19 +3,31 @@
  * browser's garbage-collected texture, view and buffer wrappers do. Each cycle
  * renders into a fresh texture through a fresh view, fills a fresh buffer,
  * submits and destroys both while the GPU may still use them. The process
- * physical footprint (which counts Metal allocations) must stay flat. */
+ * footprint must stay flat. On macOS it counts Metal allocations; on Linux it is
+ * the resident set, which counts them with a software driver only. */
 #include "consumer.h"
+#if defined(__APPLE__)
 #include <mach/mach.h>
+#else
+#include <unistd.h>
+#endif
 
 enum { WARMUP = 8, CYCLES = 128, SIDE = 1024 };
 static const uint64_t bytes_per_cycle = 2ull * SIDE * SIDE * 4; /* texture + buffer */
 
 static uint64_t footprint(void)
 {
+#if defined(__APPLE__)
     task_vm_info_data_t info;
     mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
     assert(task_info(mach_task_self(), TASK_VM_INFO, (task_info_t)&info, &count) == KERN_SUCCESS);
     return info.phys_footprint;
+#else
+    unsigned long long pages = 0;
+    FILE *file = fopen("/proc/self/statm", "r");
+    assert(file && fscanf(file, "%*u %llu", &pages) == 1 && fclose(file) == 0);
+    return pages * (uint64_t)sysconf(_SC_PAGESIZE);
+#endif
 }
 
 static void cycle(state *s, WGPUTexture *texture, WGPUTextureView *view, WGPUBuffer *storage, unsigned i)

@@ -173,6 +173,10 @@ void wgpuBufferDestroy(WGPUBuffer handle)
             native_metal_release_soon(device);
     } else if (device->backend.kind == WGPUBackendType_D3D12 && payload->handle.d3d12) {
         failure = native_d3d12_buffer_evict(payload);
+    } else if (device->backend.kind == WGPUBackendType_Vulkan && payload->handle.vulkan) {
+        /* As on Metal. Only a buffer in use needs a look at what has finished. */
+        if (doe_vk_buffer_busy(payload->handle.vulkan)) native_progress_pending(device);
+        if (doe_vk_buffer_evict(payload->handle.vulkan) != DOE_VK_OK) abort();
     }
     native_unlock(device);
     if (failure.status != NATIVE_OK) {

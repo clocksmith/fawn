@@ -283,6 +283,9 @@ doe_vk_status doe_vk_buffer_create(doe_vk_context *context, uint64_t size,
     uint32_t usage, doe_vk_memory_kind memory, doe_vk_buffer **out, doe_vk_error *error);
 doe_vk_status doe_vk_buffer_retain(doe_vk_buffer *buffer);
 void doe_vk_buffer_release(doe_vk_buffer *buffer);
+/* destroy(): frees buffer and memory now, or when the last recorded use ends,
+ * while references stay valid. Later uses and host access are INVALID_STATE. */
+doe_vk_status doe_vk_buffer_evict(doe_vk_buffer *buffer);
 uint64_t doe_vk_buffer_size(const doe_vk_buffer *buffer);
 /* A submitted recording still uses the buffer, so host access is BUSY. */
 bool doe_vk_buffer_busy(const doe_vk_buffer *buffer);

@@ -207,6 +207,68 @@ static void check_model(doe_vk_context *ctx, doe_vk_writes *writes) {
     }
 }
 
+static doe_vk_buffer *target(doe_vk_context *ctx) {
+    doe_vk_buffer *buffer = NULL;
+    assert(doe_vk_buffer_create(ctx, SIZE, DOE_VK_BUFFER_COPY_DST, DOE_VK_MEMORY_HOST, &buffer, NULL) == DOE_VK_OK);
+    return buffer;
+}
+
+/* destroy() frees the buffer while others still refer to it, but never under a
+ * recording: a submitted one until it finishes, a waiting write until it is
+ * dropped, a sealed one not at all, since it cannot run again. */
+static void check_destroy(doe_vk_context *ctx, doe_vk_writes *writes) {
+    doe_vk_buffer *held = target(ctx);
+    uint64_t native = held->buffer;
+    assert(doe_vk_buffer_retain(held) == DOE_VK_OK && gpu.data[native]);
+    assert(doe_vk_buffer_evict(held) == DOE_VK_OK && !gpu.data[native] && !held->buffer && !held->mapped);
+    assert(doe_vk_buffer_evict(held) == DOE_VK_OK && doe_vk_buffer_size(held) == SIZE);
+    uint32_t value = 0;
+    assert(doe_vk_buffer_write(held, 0, &value, 4) == DOE_VK_INVALID_STATE);
+    assert(doe_vk_buffer_read(held, 0, &value, 4) == DOE_VK_INVALID_STATE);
+    assert(doe_vk_writes_add(writes, held, 0, &value, 4, NULL) == DOE_VK_INVALID_STATE);
+    doe_vk_commands *commands = recording(ctx);
+    assert(doe_vk_use_buffer(commands, held) == DOE_VK_INVALID_STATE && doe_vk_commands_release(commands) == DOE_VK_OK);
+    doe_vk_buffer_release(held);
+    doe_vk_buffer_release(held);
+
+    doe_vk_buffer *running = target(ctx), *waiting = target(ctx), *other = target(ctx);
+    add(writes, running, 0, 3);
+    commands = recording(ctx);
+    assert(doe_vk_writes_record(writes, commands, NULL) == DOE_VK_OK && doe_vk_commands_submit(commands, NULL) == DOE_VK_OK);
+    doe_vk_writes_clear(writes);
+    native = running->buffer;
+    assert(doe_vk_buffer_evict(running) == DOE_VK_OK && gpu.data[native]);
+    run_oldest();
+    assert(word(running, 0) == 3);
+    assert(doe_vk_commands_poll(commands, NULL) == DOE_VK_OK && !gpu.data[native] && !running->buffer);
+    assert(doe_vk_commands_release(commands) == DOE_VK_OK);
+
+    add(writes, waiting, 0, 4);
+    add(writes, other, 0, 5);
+    native = waiting->buffer;
+    assert(doe_vk_buffer_evict(waiting) == DOE_VK_OK && gpu.data[native]);
+    commands = recording(ctx);
+    assert(doe_vk_writes_record(writes, commands, NULL) == DOE_VK_OK && work(commands->command)->copies == 1);
+    assert(doe_vk_commands_submit(commands, NULL) == DOE_VK_OK);
+    doe_vk_writes_clear(writes);
+    assert(!gpu.data[native]);
+    run_oldest();
+    assert(word(other, 0) == 5);
+    assert(doe_vk_commands_poll(commands, NULL) == DOE_VK_OK && doe_vk_commands_release(commands) == DOE_VK_OK);
+
+    other->needs_zero = false;
+    assert(doe_vk_commands_create_reusable(ctx, &commands, NULL) == DOE_VK_OK);
+    assert(doe_vk_use_buffer(commands, other) == DOE_VK_OK && doe_vk_commands_seal(commands, NULL) == DOE_VK_OK);
+    native = other->buffer;
+    assert(doe_vk_buffer_evict(other) == DOE_VK_OK && !gpu.data[native]);
+    const unsigned submits = gpu.submits;
+    assert(doe_vk_commands_submit(commands, NULL) == DOE_VK_INVALID_STATE && gpu.submits == submits);
+    assert(doe_vk_commands_release(commands) == DOE_VK_OK && other->references == 1);
+    doe_vk_buffer_release(running);
+    doe_vk_buffer_release(waiting);
+    doe_vk_buffer_release(other);
+}
+
 int main(void) {
     doe_vk_context ctx = context();
     doe_vk_writes *writes = NULL;
@@ -277,6 +339,7 @@ int main(void) {
     assert(doe_vk_commands_poll(commands, NULL) == DOE_VK_OK && doe_vk_commands_release(commands) == DOE_VK_OK);
     doe_vk_buffer_release(c);
 
+    check_destroy(&ctx, writes);
     check_model(&ctx, writes);
 
     /* Writes that never reached the queue are released with their leases. */
