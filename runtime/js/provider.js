@@ -86,6 +86,8 @@ const interfaces = Object.freeze({
   GPUSupportedLimits, GPUTexture, GPUTextureView, GPUUncapturedErrorEvent, GPUValidationError, WGSLLanguageFeatures,
 });
 
+const { releaseAdapter } = adapters;
+
 /** Whether `value` is a device this engine opened. */
 function isDevice(value) {
   return value instanceof GPUDevice;
@@ -108,5 +110,5 @@ function isInvalid(object) {
 
 export {
   canRecordCommands, createGPU, interfaces, isDevice, isInvalid, isLost, preflightShaderSource, recordCommands,
-  resolveHost, submitRecorded,
+  releaseAdapter, resolveHost, submitRecorded,
 };

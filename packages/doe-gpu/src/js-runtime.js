@@ -56,12 +56,27 @@ function startEngine(use) {
   }
 }
 
+// Adapters of the C runtime have a destroy(), which is no part of WebGPU. So
+// it goes on what this package hands out, not on the engine's GPUAdapter.
+function addAdapterDestroy(gpu) {
+  const request = gpu.requestAdapter;
+  async function requestAdapter(options) {
+    const adapter = await request.call(gpu, options);
+    if (adapter) hide(adapter, 'destroy', function destroy() { engine.releaseAdapter(adapter); });
+    return adapter;
+  }
+  return hide(gpu, 'requestAdapter', requestAdapter);
+}
+
+const hide = (target, name, value) =>
+  Object.defineProperty(target, name, { value, writable: true, configurable: true });
+
 function create(createArgs = null) {
   return startEngine(({ createGPU, resolveHost }) => {
     const host = resolveHost(createOptions(createArgs));
     const gpu = createGPU({ ...host, abiPath: host.libraryPath });
     running ??= host;
-    return gpu;
+    return addAdapterDestroy(gpu);
   });
 }
 

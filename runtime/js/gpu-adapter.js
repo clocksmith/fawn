@@ -41,6 +41,9 @@ defineInterface(GPUAdapterInfo);
 
 const unusedAdapters = new FinalizationRegistry(adapter => adapter.close());
 
+/** Close the native side of an adapter now, unless it was asked for a device. It can give out none afterwards. */
+let releaseAdapter;
+
 class GPUAdapter {
   #adapter;
   #info;
@@ -48,6 +51,16 @@ class GPUAdapter {
   #limits;
   #supported;
   #isConsumed = false;
+  #isReleased = false;
+
+  static {
+    releaseAdapter = adapter => {
+      if (adapter.#isConsumed || adapter.#isReleased) return;
+      adapter.#isReleased = true;
+      unusedAdapters.unregister(adapter);
+      adapter.#adapter.close();
+    };
+  }
 
   constructor(key, adapter) {
     if (key !== CREATE) throw new TypeError('Illegal constructor');
@@ -72,6 +85,7 @@ class GPUAdapter {
     for (const name of requested) if (!this.#features.has(name)) throw new TypeError(`requiredFeatures: the adapter does not support "${name}"`);
     const { limits, problem } = resolveLimits(requiredLimits, this.#supported);
     if (problem !== undefined) throw operationError(problem);
+    if (this.#isReleased) throw operationError('This adapter was destroyed; request a new adapter');
     if (this.#isConsumed) throw operationError('This adapter already gave out its device; request a new adapter');
     this.#isConsumed = true;
     try {
@@ -116,4 +130,4 @@ defineInterface(GPU);
  */
 const createGPUObject = (openAdapter, languageFeatures = []) => new GPU(CREATE, openAdapter, languageFeatures);
 
-export { GPU, GPUAdapter, GPUAdapterInfo, createGPUObject };
+export { GPU, GPUAdapter, GPUAdapterInfo, createGPUObject, releaseAdapter };

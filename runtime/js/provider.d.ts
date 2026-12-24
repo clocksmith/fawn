@@ -24,6 +24,8 @@ export function createGPU(options?: JSHostOptions): GPU;
 
 /** The WebGPU interface objects an app expects as globals. */
 export const interfaces: Readonly<Record<string, Function>>;
+/** Close the native side of an adapter now, unless it was asked for a device. It can give out none afterwards. */
+export function releaseAdapter(adapter: GPUAdapter): void;
 export function isDevice(value: unknown): boolean;
 export function isInvalid(object: unknown): boolean;
 export function isLost(device: GPUDevice): boolean;
