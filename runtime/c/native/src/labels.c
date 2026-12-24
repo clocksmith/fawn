@@ -10,6 +10,7 @@ void native_label(native_device *device, const void *identity, WGPUStringView la
         native_error(device, WGPUErrorType_Validation, "invalid label string view");
         return;
     }
+    if (!size) return; /* The default: nothing to store and nothing received. */
     native_lock(device);
     doe_label_status status = doe_label_store_set(device->labels, identity,
         (const unsigned char *)label.data, size);
