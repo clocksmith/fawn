@@ -1,5 +1,6 @@
 // The Vulkan driver behind DRIVER.md. The frontend has already validated everything that arrives here.
 import { COMMAND, DRIVER_ERROR, DriverError, commandLength } from './driver-contract.js';
+import { itemsOf } from './submission-bundle.js';
 import { VulkanBindings } from './vulkan-bindings.js';
 import { VulkanBuffers } from './vulkan-buffers.js';
 import { VulkanComputeRecorder, createComputePipeline } from './vulkan-compute.js';
@@ -48,6 +49,7 @@ class VulkanDriver {
   }
   destroyBuffer(buffer) {
     this.buffers.destroy(buffer);
+    this.queue.bundle.free(buffer.size);
   }
   mapBuffer(buffer) {
     return this.buffers.map(buffer);
@@ -70,6 +72,7 @@ class VulkanDriver {
   }
   destroyTexture(texture) {
     this.images.destroyTexture(texture);
+    this.queue.bundle.free(texture.slice.size);
   }
   createTextureView(texture, descriptor) {
     return this.images.createView(texture, descriptor);
@@ -153,7 +156,7 @@ class VulkanDriver {
     this.buffers.settleZeroing(true);
     this.queries.endRecording(true);
     this.images.endRecording();
-    queue.flush();
+    queue.bundle.add(itemsOf(commandBuffers));
   }
 
   recordCommands(commandBuffers) {

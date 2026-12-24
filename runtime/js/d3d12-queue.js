@@ -5,10 +5,11 @@ import { NativeQueue } from './native-queue.js';
 
 const HEAP = Object.freeze({ DEFAULT: 1, UPLOAD: 2, READBACK: 3 });
 const RESOURCE_FLAG = Object.freeze({ NONE: 0, RENDER_TARGET: 1, DEPTH_STENCIL: 2, UNORDERED_ACCESS: 4 });
+const BUNDLE_ITEMS = 16; // more gain nothing on AMD's driver
 
 class D3D12Queue extends NativeQueue {
   constructor(native, device, onLost) {
-    super(native, device, new D3D12Stream(), { name: 'D3D12', onLost });
+    super(native, device, new D3D12Stream(), { name: 'D3D12', bundleItems: BUNDLE_ITEMS, onLost });
     this.lists = []; // { handle, serial }, oldest first
     this.onSent = () => {}; // the driver sets this
   }

@@ -67,7 +67,9 @@ class GPUComputePassEncoder extends GPUObjectBase {
       );
       return;
     }
-    if (x !== 0 && y !== 0 && z !== 0) state.commands.push(COMMAND.DISPATCH, x, y, z);
+    if (x === 0 || y === 0 || z === 0) return;
+    state.commands.push(COMMAND.DISPATCH, x, y, z);
+    state.recorder.items++;
   }
 
   dispatchWorkgroupsIndirect(indirectBuffer, indirectOffset) {
@@ -144,6 +146,7 @@ function dispatchIndirect(state, buffer, offset) {
   const conflict = dispatchConflict(state, buffer);
   if (conflict !== null) failValidation(path, conflict);
   recorder.resources.buffers.add(buffer);
+  recorder.items++;
   const { maxWorkgroups } = state.pipeline;
   if (buffer.destroyed || (core.driver.traits.checksIndirectDispatch && maxWorkgroups === Infinity)) {
     commands.push(COMMAND.DISPATCH_INDIRECT, buffer.native, offset);

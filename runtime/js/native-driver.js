@@ -2,7 +2,9 @@
 //
 // A subclass sets `queue`, `images`, `copies`, `queries`, `compute` and `render`, and adds the methods that differ.
 import { COMMAND, DRIVER_ERROR, DriverError, commandLength } from './driver-contract.js';
+import { itemsOf } from './submission-bundle.js';
 
+const TEXEL_BYTES = 4; // about right for most textures, which is enough for `SubmissionBundle.free`
 const COMMAND_NAMES = Object.freeze(Object.fromEntries(Object.entries(COMMAND).map(([name, code]) => [code, name])));
 
 class NativeDriver {
@@ -16,7 +18,11 @@ class NativeDriver {
 
   // === Resources ===
 
-  destroyBuffer(buffer) { this.queue.retire(buffer.handle); }
+  destroyBuffer(buffer) {
+    this.queue.retire(buffer.handle);
+    this.queue.bundle.free(buffer.size);
+  }
+
   mapBuffer(buffer) { return this.queue.wait(buffer.use, true); }
 
   readMapped(buffer, offset, target) {
@@ -26,7 +32,11 @@ class NativeDriver {
   unmapBuffer() {} // mapped memory stays mapped
 
   createTexture(descriptor) { return this.images.createTexture(descriptor); }
-  destroyTexture(texture) { this.images.destroyTexture(texture); }
+  destroyTexture(texture) {
+    this.images.destroyTexture(texture);
+    this.queue.bundle.free(texture.width * texture.height * texture.depth * texture.slices * TEXEL_BYTES);
+  }
+
   createTextureView(texture, descriptor) { return this.images.createView(texture, descriptor); }
   releaseTextureView(view) { this.images.releaseView(view); }
   createSampler(descriptor) { return this.images.createSampler(descriptor); }
@@ -58,7 +68,7 @@ class NativeDriver {
       this.queue.refuse(error);
       throw error;
     }
-    this.queue.flush();
+    this.queue.bundle.add(itemsOf(commandBuffers));
   }
 
   encode(commands) {

@@ -229,7 +229,7 @@ A query that was never written resolves to zero. Occlusion results are zero or a
 | --- | --- |
 | `writeBuffer(buffer, offset, bytes)` | See Buffers. |
 | `writeTexture(destination, bytes, { offset, bytesPerRow, rowsPerImage })` | `destination` is a texture region without the buffer fields (see `copy` below). `offset` is any byte offset into `bytes`. |
-| `submit(commandBuffers)` | Array of `{ label, commands }`. Run them in order. |
+| `submit(commandBuffers)` | Array of `{ label, commands, items }`. Run them in order. `items` counts the dispatches and draws. While the GPU is busy a driver may hold the work back, but only until something waits for it or the turn of the program ends. If the work cannot run after that, the driver reports it with `onLost`. |
 | `onSubmittedWorkDone()` | Promise. Resolves when all queue work issued before the call has completed. Rejects only when the device is lost. |
 | `close()` | Promise. Waits for the GPU, then frees everything. The last call. |
 | `releaseRenderBundle(bundle)` | Optional. See `EXECUTE_BUNDLE`. |

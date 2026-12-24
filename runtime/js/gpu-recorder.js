@@ -37,6 +37,7 @@ class Recorder {
     this.status = STATUS.OPEN;
     this.problem = null; // the first encoding error; reported by finish()
     this.commands = [];
+    this.items = 0; // dispatches and draws
     this.debugDepth = 0;
     this.resources = new ResourceList();
     this.pages = null; // parameters of internal passes

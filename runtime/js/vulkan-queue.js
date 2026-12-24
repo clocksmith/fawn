@@ -3,6 +3,7 @@
 // All work is numbered. `submitted` is the last number handed to Vulkan, and work being recorded has the next one.
 // The device's timeline semaphore counts the same numbers. An object whose last use is at or below `completed` is idle.
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
+import { SubmissionBundle } from './submission-bundle.js';
 import { KIND, RESULT } from './vulkan-constants.js';
 import { VulkanMemory } from './vulkan-memory.js';
 import { VulkanObjects } from './vulkan-objects.js';
@@ -12,6 +13,7 @@ import { VulkanTracker } from './vulkan-tracker.js';
 
 const STAGED_LIMIT_BYTES = 32 << 20; // submit early rather than hold more staging memory than this
 const COMPACT_AFTER = 1024;
+const BUNDLE_ITEMS = 16; // applications on Intel's driver gain nothing from more
 // Most readbacks finish within this time, and handing the wait to the other thread costs about as much.
 const SHORT_WAIT_NS = 50_000;
 const FINISH_LIMIT_NS = 10e9;
@@ -43,6 +45,7 @@ class VulkanQueue {
     this.commandBuffers = []; // { slot, serial }, oldest first
     this.counters = { submissions: 0, directWrites: 0, stagedWrites: 0, stagingChunks: 0 };
     this.staging = new VulkanStaging(this);
+    this.bundle = new SubmissionBundle(this, BUNDLE_ITEMS);
     this.commandPool = this.objects.create(KIND.COMMAND_POOL, Uint32Array.of(adapter.queueFamily));
     this.isClosed = false;
     // A completion signal can still be in the event loop when the transport closes.
@@ -129,6 +132,7 @@ class VulkanQueue {
     this.staging.recordedBytes = 0;
     if (result !== RESULT.SUCCESS) {
       this.commandBuffers.unshift(commandBuffer);
+      this.bundle.clear();
       this.fail(result);
     }
     this.commandBuffers.push(commandBuffer);
@@ -158,7 +162,9 @@ class VulkanQueue {
    * an error.
    */
   refuse(error) {
-    if (this.lost || this.refused || (error.code !== DRIVER_ERROR.OUT_OF_MEMORY && error.code !== DRIVER_ERROR.INTERNAL)) return;
+    if (error.code !== DRIVER_ERROR.OUT_OF_MEMORY && error.code !== DRIVER_ERROR.INTERNAL) return;
+    this.bundle.handOver(); // what came before still runs
+    if (this.lost || this.refused) return;
     this.refused = new DriverError(DRIVER_ERROR.DEVICE_LOST, `a submission could not run: ${error.message}`);
     this.onLost(this.refused.message, error);
   }
@@ -167,6 +173,7 @@ class VulkanQueue {
     this.submitted++;
     commandBuffer.serial = this.submitted;
     this.counters.submissions++;
+    this.bundle.taken(this.submitted);
     this.collect();
   }
 
@@ -206,12 +213,14 @@ class VulkanQueue {
 
   /** Block until the submitted work has completed. Only a workaround may need this. */
   finish(limitNs = FINISH_LIMIT_NS) {
+    this.bundle.handOver();
     if (!this.lost && !this.isIdle(this.submitted) && !this.lost) this.native.wait(this.submitted, limitNs);
   }
 
   /** Take in what the GPU has finished: waiting promises and retired objects. */
   settle() {
     if (!this.lost && this.completed < this.submitted) this.poll();
+    this.bundle.learn();
     const { waiters } = this;
     let count = 0;
     while (count < waiters.length && (this.lost || waiters[count].serial <= this.completed)) {

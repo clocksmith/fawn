@@ -4,10 +4,11 @@ import { MetalStream } from './metal-stream.js';
 import { NativeQueue } from './native-queue.js';
 
 const SHARED_STORAGE = 0;
+const BUNDLE_ITEMS = 4; // applications on an Apple M3 lose time again from 6 on
 
 class MetalQueue extends NativeQueue {
   constructor(native, device, onLost) {
-    super(native, device, new MetalStream(), { name: 'Metal', onLost });
+    super(native, device, new MetalStream(), { name: 'Metal', bundleItems: BUNDLE_ITEMS, onLost });
     this.counters.hostCopies = 0;
   }
 

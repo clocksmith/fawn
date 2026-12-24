@@ -3,6 +3,7 @@
 // All work is numbered. `submitted` is the last number handed to the GPU, and work being recorded has the next one.
 // An object whose last use is at or below `completed` is idle.
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
+import { SubmissionBundle } from './submission-bundle.js';
 
 const UPLOAD_BYTES = 1 << 20;
 const UPLOAD_ALIGNMENT = 16; // the largest texel block. A caller can ask for more.
@@ -12,7 +13,7 @@ const SPIN_MS = 0.2; // the C runtime's limit. Longer waits are worth a sleep.
 
 /** A subclass adds `buffer(size)`, `uploadBuffer(size)` and `send()`, which submits the stream under `serial`. */
 class NativeQueue {
-  constructor(native, device, stream, { name, onLost }) {
+  constructor(native, device, stream, { name, bundleItems, onLost }) {
     this.native = native;
     this.device = device;
     this.stream = stream;
@@ -30,6 +31,7 @@ class NativeQueue {
     this.uploads = []; // full or submitted chunks, oldest first
     this.stagedBytes = 0; // recorded but not yet submitted
     this.counters = { submissions: 0, directWrites: 0, stagedWrites: 0, uploadChunks: 0 };
+    this.bundle = new SubmissionBundle(this, bundleItems);
     this.isClosed = false;
     // Bun and Deno still deliver a signal that was waiting in the event loop when the transport closed.
     native.on_wake(() => { if (!this.isClosed) this.settle(); });
@@ -124,11 +126,13 @@ class NativeQueue {
     this.stagedBytes = 0;
     if (failed) {
       const error = this.nativeError();
+      this.bundle.clear();
       this.refuse(error);
       throw error;
     }
     this.submitted++;
     this.counters.submissions++;
+    this.bundle.taken(this.submitted);
     // A chunk may be filled from the start again once its last submission completes.
     if (this.upload && this.isIdle(this.upload.serial)) this.upload.used = 0;
   }
@@ -172,6 +176,7 @@ class NativeQueue {
   /** Take in what the GPU has finished: failures, waiting promises and retired objects. */
   settle() {
     this.completed = this.native.completed();
+    this.bundle.learn();
     this.checkFailure();
     const { waiters } = this;
     let count = 0;
@@ -194,7 +199,9 @@ class NativeQueue {
    * an error.
    */
   refuse(error) {
-    if (this.lost || this.refused || (error.code !== DRIVER_ERROR.OUT_OF_MEMORY && error.code !== DRIVER_ERROR.INTERNAL)) return;
+    if (error.code !== DRIVER_ERROR.OUT_OF_MEMORY && error.code !== DRIVER_ERROR.INTERNAL) return;
+    this.bundle.handOver(); // what came before still runs
+    if (this.lost || this.refused) return;
     const reason = error.message.startsWith(this.name) ? error.message : `${this.name}: ${error.message}`;
     this.refused = new DriverError(DRIVER_ERROR.DEVICE_LOST, `a submission could not run: ${reason}`);
     this.onLost(this.refused.message, error);

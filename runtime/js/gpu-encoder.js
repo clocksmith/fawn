@@ -278,6 +278,7 @@ function finish(state, label) {
     valid: false,
     isConsumed: false,
     commands: null,
+    items: state.items,
     resources: null,
     pages: null,
   };

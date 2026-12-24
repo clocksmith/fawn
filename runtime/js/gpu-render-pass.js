@@ -520,6 +520,7 @@ function finishPass(state) {
     recorder.fail(`end: ${state.drawCount} draws exceed maxDrawCount (${state.maxDrawCount})`);
   }
   if (recorder.problem !== null) return;
+  recorder.items += state.drawCount;
   descriptor.occlusionQueries = Array.from(state.usedQueries);
   descriptor.bindGroups = Array.from(state.boundGroups, group => group.native);
   descriptor.buffers = Array.from(state.fixedBuffers, buffer => buffer.native);
