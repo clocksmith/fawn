@@ -13,6 +13,11 @@ target. Version 2 fixtures migrate by changing only `schemaVersion` when they
 do not need per-target parameters; emitters and validators now reject
 non-integer parameter values.
 
+The five Zig-built CSL command-line tools were removed on 2026-12-23. Version 2
+of the quarantine manifest replaces its build-step list with `removedTools`;
+[the quarantine page](../csl-quarantine.md) says what stops without the tools and
+how to build them from history.
+
 The generated snapshot is the current status surface:
 
 - `bench/out/r3-cerebras-status/snapshot.json`

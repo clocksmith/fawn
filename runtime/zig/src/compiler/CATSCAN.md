@@ -15,9 +15,8 @@ Preserve declared program meaning and identity while producing explicit, target-
 
 - Includes files beneath this directory except child-chartered components, which narrow this authority.
 
-CSL is an owner-authorized optional quarantine, excluded from default native
-Zig-to-C parity and installation. Original sources and historical evidence stay
-intact; explicit `-Denable-csl=true` and dedicated targets restore access.
+CSL is parked. Only the TSIR CSL emitter remains here, behind
+`-Denable-csl=true`; the five CSL tools were removed on 2026-12-23.
 The repository `config/csl-quarantine.json` owns the exact boundary.
 
 ## Contracts

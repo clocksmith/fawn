@@ -1386,52 +1386,8 @@
       "output": "test_suite_csl.zig",
       "entries": [
         {
-          "path": "tests/wgsl/mod_cslc_validate_test.zig",
-          "kind": "integration"
-        },
-        {
-          "path": "tests/wgsl/emit_csl_classify_test.zig",
-          "kind": "integration"
-        },
-        {
-          "path": "tests/wgsl/emit_csl_classify_reduction_test.zig",
-          "kind": "integration"
-        },
-        {
-          "path": "tests/wgsl/emit_csl_ir_walk_loop_test.zig",
-          "kind": "integration"
-        },
-        {
-          "path": "tests/wgsl/emit_csl_builtin_shim_test.zig",
-          "kind": "integration"
-        },
-        {
-          "path": "tests/wgsl/emit_csl_reduction_layout_test.zig",
-          "kind": "integration"
-        },
-        {
-          "path": "tests/wgsl/emit_csl_matmul_q4k_test.zig",
-          "kind": "integration"
-        },
-        {
-          "path": "src/compiler/wgsl/emit/csl/emit_csl_host_compile_source.zig",
-          "kind": "inline"
-        },
-        {
           "path": "tests/wgsl/tsir_emit_csl_test.zig",
           "kind": "integration"
-        },
-        {
-          "path": "tests/wgsl/exec_v1_paired_gate_canary_test.zig",
-          "kind": "integration"
-        },
-        {
-          "path": "tests/wgsl/emit_csl_exec_v1_test.zig",
-          "kind": "integration"
-        },
-        {
-          "path": "tests/wgsl/translation_csl_facade_test.zig",
-          "kind": "cross-backend"
         },
         {
           "path": "tests/wgsl/tsir_pipeline_test.zig",
@@ -1542,8 +1498,7 @@
       "path": "tests/wgsl/translation_test_support.zig",
       "kind": "domain-fixture",
       "consumers": [
-        "tests/wgsl/translation_facade_test.zig",
-        "tests/wgsl/translation_csl_facade_test.zig"
+        "tests/wgsl/translation_facade_test.zig"
       ]
     },
     {
@@ -1558,18 +1513,6 @@
   "unreachedSourceTests": [
     {
       "path": "src/cli/runtime_cli_inputs.zig",
-      "reason": "declares tests that no Zig test suite compiled when the reachability check was added (2026-10-24); its owner should wire it into a suite or remove the dead tests"
-    },
-    {
-      "path": "src/compiler/wgsl/emit/csl/emit_csl_host_runtime.zig",
-      "reason": "declares tests that no Zig test suite compiled when the reachability check was added (2026-10-24); its owner should wire it into a suite or remove the dead tests"
-    },
-    {
-      "path": "src/compiler/wgsl/emit/csl/emit_csl_simulator.zig",
-      "reason": "declares tests that no Zig test suite compiled when the reachability check was added (2026-10-24); its owner should wire it into a suite or remove the dead tests"
-    },
-    {
-      "path": "src/compiler/wgsl/emit/csl/emit_csl_toolchain.zig",
       "reason": "declares tests that no Zig test suite compiled when the reachability check was added (2026-10-24); its owner should wire it into a suite or remove the dead tests"
     },
     {
@@ -1594,18 +1537,6 @@
     },
     {
       "path": "src/runtime/trace/trace_jsonl_emit.zig",
-      "reason": "declares tests that no Zig test suite compiled when the reachability check was added (2026-10-24); its owner should wire it into a suite or remove the dead tests"
-    },
-    {
-      "path": "src/spatial/csl/csl_host_plan_materialize.zig",
-      "reason": "declares tests that no Zig test suite compiled when the reachability check was added (2026-10-24); its owner should wire it into a suite or remove the dead tests"
-    },
-    {
-      "path": "src/spatial/csl/csl_host_plan_tool.zig",
-      "reason": "declares tests that no Zig test suite compiled when the reachability check was added (2026-10-24); its owner should wire it into a suite or remove the dead tests"
-    },
-    {
-      "path": "src/spatial/csl/csl_pe_program_metadata.zig",
       "reason": "declares tests that no Zig test suite compiled when the reachability check was added (2026-10-24); its owner should wire it into a suite or remove the dead tests"
     }
   ]

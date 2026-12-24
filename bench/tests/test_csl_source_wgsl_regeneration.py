@@ -19,10 +19,10 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "bench"))
+sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.csl_tools import BUNDLE_EMITTER, TOOLS_DIR_ENV, find_csl_tool  # noqa: E402
 from runners.run_csl_governed_lane import materialize_plan  # type: ignore[import-not-found]
-
-BUNDLE_EMITTER = REPO_ROOT / "runtime" / "zig" / "zig-out" / "bin" / "doe-csl-bundle-emitter"
 
 
 MINIMAL_WGSL = (
@@ -97,8 +97,8 @@ def _stage_template(template_dir: Path, wgsl_path: Path) -> Path:
 
 class SourceWgslRegenerationTests(unittest.TestCase):
     def setUp(self) -> None:
-        if not BUNDLE_EMITTER.exists():
-            self.skipTest(f"bundle emitter not built at {BUNDLE_EMITTER}")
+        if find_csl_tool(BUNDLE_EMITTER) is None:
+            self.skipTest(f"no {BUNDLE_EMITTER} in {TOOLS_DIR_ENV}; see docs/csl-quarantine.md")
 
     def test_regenerates_from_source_wgsl(self) -> None:
         """A compileTarget with sourceWgslPath gets layout.csl + pe_program.csl
@@ -133,7 +133,7 @@ class SourceWgslRegenerationTests(unittest.TestCase):
             reference = tmp / "direct"
             reference.mkdir()
             subprocess.run(
-                [str(BUNDLE_EMITTER), "--wgsl", str(wgsl), "--out-dir", str(reference)],
+                [str(find_csl_tool(BUNDLE_EMITTER)), "--wgsl", str(wgsl), "--out-dir", str(reference)],
                 check=True,
             )
             self.assertEqual(

@@ -6,8 +6,8 @@ north-star checklist. Walks
 ``runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json`` and
 verifies, per step:
 
-  - ``op`` is registered in the WGSL→CSL exec-v1 ``opToSpec`` map
-    (``runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_exec_v1.zig``);
+  - ``op`` is registered in the exec-v1 op table of the CSL compiler
+    (``runtime/c/compiler/src/csl/csl_exec_v1.c``);
   - ``phase`` is one of ``prefill`` / ``decode``;
   - the registered op spec allows the cited phase;
   - ``kernelKey`` is one of the named compile targets the host plan
@@ -53,7 +53,7 @@ DEFAULT_SMOKE_CONFIG = (
     / "runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json"
 )
 DEFAULT_OPTOSPEC_SOURCE = (
-    REPO_ROOT / "runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_exec_v1.zig"
+    REPO_ROOT / "runtime/c/compiler/src/csl/csl_exec_v1.c"
 )
 DEFAULT_OUT = (
     REPO_ROOT
@@ -98,7 +98,7 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=DEFAULT_OPTOSPEC_SOURCE,
         help=(
-            "Path to emit_csl_exec_v1.zig — parsed for the registered "
+            "Path to csl_exec_v1.c — parsed for the registered "
             "op set so the audit stays in sync with the live classifier."
         ),
     )
@@ -125,16 +125,15 @@ def _rel(path: Path) -> str:
 
 
 _OP_SPEC_LINE = re.compile(
-    r'\.op\s*=\s*"(?P<op>[A-Za-z_][A-Za-z0-9_]*)"\s*,'
-    r'\s*\.spec\s*=\s*\.\{\s*\.pattern\s*=\s*"(?P<pattern>[A-Za-z_][A-Za-z0-9_]*)"'
-    r'(?:[^}]*?\.allow_prefill\s*=\s*(?P<allow_prefill>true|false))?'
-    r'(?:[^}]*?\.allow_decode\s*=\s*(?P<allow_decode>true|false))?'
+    r'\{\s*"(?P<op>[A-Za-z_][A-Za-z0-9_]*)"\s*,'
+    r'\s*"(?P<pattern>[A-Za-z_][A-Za-z0-9_]*)"\s*,'
+    r'\s*(?P<allow_prefill>[01])\s*,\s*(?P<allow_decode>[01])\s*\}'
 )
 
 
 def parse_optospec(source: Path) -> dict[str, dict[str, Any]]:
-    """Parse `.{ .op = "X", .spec = .{ .pattern = "Y", ... } }` literals
-    out of emit_csl_exec_v1.zig. Source-of-truth: the live classifier
+    """Parse the `{"op", "pattern", prefill_ok, decode_ok}` rows out of
+    csl_exec_v1.c. Source-of-truth: the live classifier
     table. The audit never invents an op set; if a step's op is missing
     from this parse, the audit reports it as `unregistered_op` and the
     user must update the classifier first."""
@@ -146,8 +145,8 @@ def parse_optospec(source: Path) -> dict[str, dict[str, Any]]:
         op = match.group("op")
         out[op] = {
             "pattern": match.group("pattern"),
-            "allow_prefill": (match.group("allow_prefill") or "true") == "true",
-            "allow_decode": (match.group("allow_decode") or "true") == "true",
+            "allow_prefill": match.group("allow_prefill") == "1",
+            "allow_decode": match.group("allow_decode") == "1",
         }
     return out
 
@@ -183,7 +182,7 @@ def _audit_step(
     if spec is None:
         violations.append(
             f"step[{index}].name={name!r}: op={op!r} unregistered in "
-            f"emit_csl_exec_v1.zig opToSpec"
+            f"the csl_exec_v1.c op table"
         )
     if phase not in VALID_PHASES:
         violations.append(

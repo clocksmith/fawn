@@ -263,7 +263,7 @@ def _cslc_hash_from_driver(driver_path: Path, driver: dict[str, Any] | None) -> 
             {
                 "driverResult": _rel(driver_path),
                 "executable": str(hash_executable) if hash_executable else executable,
-                "sdkMinVersionSource": "runtime/zig/src/compiler/wgsl/emit/csl/csl_spec.zig",
+                "sdkMinVersionSource": "runtime/c/compiler/src/csl/csl_spec.c",
             },
             sort_keys=True,
         ).encode("utf-8")
@@ -388,8 +388,8 @@ def _compare_kernel_files(
     record["match"] = match_all
     record["enforcement"] = (
         "observational: compile artifacts may differ because model compile "
-        "params differ; invoker byte identity is enforced by "
-        "runtime/zig/tests/wgsl/exec_v1_paired_gate_canary_test.zig"
+        "params differ; invoker byte identity was enforced by a Zig emitter "
+        "test that was removed with the emitter on 2026-12-23"
     )
     return record
 
@@ -483,9 +483,9 @@ def build_receipt(required_lanes: tuple[str, ...] = DEFAULT_REQUIRED_LANES) -> d
     if git_head is None:
         issues.append("unable to resolve Doe git HEAD")
 
-    op_to_spec_path = REPO_ROOT / "runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_exec_v1.zig"
+    op_to_spec_path = REPO_ROOT / "runtime/c/compiler/src/csl/csl_exec_v1.c"
     tsir_schema_path = REPO_ROOT / "runtime/zig/src/compiler/tsir/schema.zig"
-    csl_spec_path = REPO_ROOT / "runtime/zig/src/compiler/wgsl/emit/csl/csl_spec.zig"
+    csl_spec_path = REPO_ROOT / "runtime/c/compiler/src/csl/csl_spec.c"
     toolchains_path = REPO_ROOT / "config/toolchains.json"
 
     versions = {

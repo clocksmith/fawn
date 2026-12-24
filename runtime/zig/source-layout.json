@@ -24,7 +24,6 @@
     "plan": "direct execution-plan contracts and executors",
     "quirk": "quirk parsing, selection, and application",
     "runtime": "prepared-command execution and shared queue, cache, device, numerical policy, diagnostics, and trace services",
-    "spatial": "HostPlan and CSL orchestration for spatial targets",
     "tooling": "I/O contexts shared by command-line tools",
     "verification": "runtime consumers of proof artifacts"
   },
@@ -402,14 +401,6 @@
           "integrations"
         ]
       },
-      "spatial": {
-        "globs": [
-          "src/spatial/**"
-        ],
-        "mayImport": [
-          "spatial"
-        ]
-      },
       "tooling": {
         "globs": [
           "src/tooling/**"
@@ -428,9 +419,6 @@
       "src/cli/entrypoints/module_runner.zig",
       "src/compiler/tsir/tools/*.zig",
       "src/integrations/onnxruntime/*_anchor.zig",
-      "src/spatial/csl/csl_bundle_emitter.zig",
-      "src/spatial/csl/csl_host_plan_tool.zig",
-      "src/spatial/csl/csl_sim_runner.zig",
       "src/verification/lean_proof.zig",
       "src/contracts/model/model_gpu_types.zig",
       "src/core/abi/wgpu_runtime_abi.zig",
@@ -470,16 +458,12 @@
         ]
       },
       "compiler-tsir-spatial-toolchains": {
-        "description": "WGSL compiler, TSIR, CSL, proof-consumer, and spatial toolchain roots selected by repository build targets",
+        "description": "WGSL compiler, TSIR and proof-consumer roots selected by repository build targets",
         "roots": [
           "src/cli/entrypoints/main_emit*.zig",
           "src/compiler/wgsl/mod.zig",
-          "src/compiler/wgsl/emit/csl/emit_csl_host_compile_source.zig",
           "src/compiler/tsir/mod.zig",
           "src/compiler/tsir/tools/*.zig",
-          "src/spatial/csl/csl_bundle_emitter.zig",
-          "src/spatial/csl/csl_host_plan_tool.zig",
-          "src/spatial/csl/csl_sim_runner.zig",
           "src/verification/lean_proof.zig"
         ]
       },
@@ -510,10 +494,7 @@
           "src/cli/entrypoints/*.zig",
           "src/compiler/tsir/tools/*.zig",
           "src/dropin/root.zig",
-          "src/integrations/onnxruntime/*_anchor.zig",
-          "src/spatial/csl/csl_bundle_emitter.zig",
-          "src/spatial/csl/csl_host_plan_tool.zig",
-          "src/spatial/csl/csl_sim_runner.zig"
+          "src/integrations/onnxruntime/*_anchor.zig"
         ]
       },
       "ffi-boundary": {
@@ -1518,12 +1499,6 @@
         "reason": "Keep: executable process root at src/cli/entrypoints/main_doe_plan_executor.zig.",
         "reviewer": "codex-recomposition-review/2026-08-08"
       },
-      "src/cli/entrypoints/main_emit_csl.zig": {
-        "decision": "Keep",
-        "moduleSha256": "a113ef04631d9288e0cf0d2514900054ea3b07adc8f9b09ce56850a4249d56e0",
-        "reason": "Keep: executable process root at src/cli/entrypoints/main_emit_csl.zig.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
       "src/cli/entrypoints/main_emit_dxil.zig": {
         "decision": "Keep",
         "moduleSha256": "45370c7611d14d9ff333e4a52f51dbcf4cd020389151fe99110fe4b838dc88ad",
@@ -1553,12 +1528,6 @@
         "moduleSha256": "ec6509f57a4781881f0ca93c022123f6eceeeae4d5a3f82e18f7143540e34a4d",
         "reason": "Keep: compiler process root; bounded numeric overrides borrow argv until existing typed Vulkan translation completes. Unknown arguments and duplicate or nonfinite overrides reject.",
         "reviewer": "codex-focused-projection-interchange/2026-10-11"
-      },
-      "src/cli/entrypoints/main_emit_tsir_attention_canary.zig": {
-        "decision": "Keep",
-        "moduleSha256": "0fec533f44e3a8d3df3e115eef3760643af3972b7f3cf9d0d1f4aa37afd759dc",
-        "reason": "Keep: executable process root at src/cli/entrypoints/main_emit_tsir_attention_canary.zig.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
       },
       "src/cli/entrypoints/main_usage.zig": {
         "decision": "Keep",
@@ -1676,9 +1645,9 @@
       },
       "src/compiler/mod.zig": {
         "decision": "Keep",
-        "moduleSha256": "11a036abf7468d2007da515c9492982cbdf9581d89f89587e26a7a39b5d1704c",
-        "reason": "Keep: the compiler facade exposes named WGSL emitter and browser ABI owners; it contains no transformation, allocation or host policy. Both native emission and Worker compilation consume the same emitter. Owner-authorized CSL quarantine retains native responsibility and gates only optional CSL access; original sources and provenance remain preserved.",
-        "reviewer": "codex-csl-quarantine/2026-10-25"
+        "moduleSha256": "f865c34a57f07be8a14ed9e7589b188049eea77e87c51f3b52639a731ab205c3",
+        "reason": "Keep: the compiler facade exposes named WGSL emitter and browser ABI owners; it contains no transformation, allocation or host policy. Both native emission and Worker compilation consume the same emitter. The five CSL tools and their emitter exports were removed on 2026-12-23 by owner decision.",
+        "reviewer": "csl-tool-removal/2026-12-23"
       },
       "src/compiler/targets/mod.zig": {
         "decision": "Keep",
@@ -1943,228 +1912,6 @@
         "moduleSha256": "6d77057c8ab25e0bb973c5a6fe65d166c9f1a725764fde385fa64296d11cf289",
         "reason": "Keep: executable process root at src/compiler/tsir/tools/tsir_bootstrap_oracle.zig.",
         "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/compiler/wgsl/emit/csl/csl_compile_sections.zig": {
-        "decision": "Keep",
-        "moduleSha256": "104a5409e9665b32c9a815d86e64ec1799ad35593c2b7f5f0a72644d65ce94cc",
-        "reason": "Keep: canonical named CSL compile-section serialization and extraction with private round-trip tests.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/csl_spec.zig": {
-        "decision": "Keep",
-        "moduleSha256": "c3e27b770b41d83f1086cc5bf290d3c493b116d1d6f6d80f91b536fe31edbcd2",
-        "reason": "Keep: reachable compiler implementation with private behavior tests and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-recomposition-review/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/csl_storage_emit.zig": {
-        "decision": "Keep",
-        "moduleSha256": "9e26906e83664469b93cdfd0438f54b73954b5a6f4484937a654d83cfb5a5f74",
-        "reason": "Keep: reachable compiler implementation with private behavior tests and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/csl_text_buffer.zig": {
-        "decision": "Keep",
-        "moduleSha256": "a09d131b3ef03377942d1b547da2ffc8c687cd92b11257c69af5ec6b508b7095",
-        "reason": "Keep: reachable compiler implementation with private behavior tests and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl.zig": {
-        "decision": "Keep",
-        "moduleSha256": "a06a490f444ee267e1cde9b1b145cdd7424be05d040178548ccaed1aa743e20d",
-        "reason": "Keep: reachable compiler implementation with a distinct named responsibility and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_attention.zig": {
-        "decision": "Keep",
-        "moduleSha256": "33a1457290883a6ab410bb71eb1b95166828a8da97cacae216ce2df7c4e6413d",
-        "reason": "Keep: reachable compiler implementation shared by 3 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_classify.zig": {
-        "decision": "Keep",
-        "moduleSha256": "379b261bf3ccc2796dc482809b602bebc254645e089536078c2d99f2be51ee10",
-        "reason": "Keep: reachable compiler implementation shared by 16 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_core.zig": {
-        "decision": "Keep",
-        "moduleSha256": "bda18c09ad9c70cb56d6dba421cd8bae467c8a04e121c7a50abac1ff39380d5c",
-        "reason": "Keep: reachable compiler implementation with a distinct named responsibility and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_dense_gemv.zig": {
-        "decision": "Keep",
-        "moduleSha256": "87d7482576563603bb6199ec3ebd59daeb40d2b399085bc1e22a08e39fd20aed",
-        "reason": "Keep: reachable compiler implementation shared by 2 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_dequant.zig": {
-        "decision": "Keep",
-        "moduleSha256": "f21640c968a2ec10d41d624283051139713bec8300dba673c1ba51e49257f26e",
-        "reason": "Keep: reachable compiler implementation shared by 3 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_elementwise.zig": {
-        "decision": "Keep",
-        "moduleSha256": "b3c5eba18f97400c084a76bf5b83d7d17e7ba788a13262bb15d599e7f00dd3a9",
-        "reason": "Keep: reachable compiler implementation shared by 2 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_exec_v1.zig": {
-        "decision": "Keep",
-        "moduleSha256": "fb97ba9ea569d73471f21f25e004992577cf420fc0ba3cc0bc7bb38f98a3c2c4",
-        "reason": "Keep: versioned CSL execution-contract serializer and validator with an independent schema identity.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_fused.zig": {
-        "decision": "Keep",
-        "moduleSha256": "cb9e220ff7a08e98768682ce8b59f8046c56ddb81f135797823516125c5d7710",
-        "reason": "Keep: reachable compiler implementation shared by 3 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_fused_ffn.zig": {
-        "decision": "Keep",
-        "moduleSha256": "82692ef94547ab4b2f0fd1ec68af03dc0cfce499f4fd9a8688559c67828db858",
-        "reason": "Keep: reachable compiler implementation shared by 3 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_gather.zig": {
-        "decision": "Keep",
-        "moduleSha256": "1885208758129cb94d91a8c8b0acb817d4db62643ca3780171f5de353b9a06ac",
-        "reason": "Keep: reachable compiler implementation shared by 3 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_host.zig": {
-        "decision": "Keep",
-        "moduleSha256": "0920066060e5a964e05a9174fda17427a68380ae75fad51008ebcf0ec8d9713f",
-        "reason": "Keep: reachable compiler implementation with private behavior tests and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_host_compile_rewrite.zig": {
-        "decision": "Keep",
-        "moduleSha256": "5f8112234e11425e4d7c549c4f5375a0a36acd807bd970ba56024da0fcf43bdb",
-        "reason": "Keep: reachable compiler implementation with a distinct named responsibility and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_host_compile_source.zig": {
-        "decision": "Keep",
-        "moduleSha256": "c750002cabff5779cbcacaf21172c1c7ad6d3ecb7934918c0a793712e997af3b",
-        "reason": "Keep: cohesive CSL host compile-source generation phase.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_host_plan.zig": {
-        "decision": "Keep",
-        "moduleSha256": "ef94c0890215fe3c3f7f654d1a881f774f891291c0b6f7d4f5c3c9c7503e188f",
-        "reason": "Keep: reachable compiler implementation with private behavior tests and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_host_runtime.zig": {
-        "decision": "Keep",
-        "moduleSha256": "f0a13425e5b9a82c760d0107f7c4b7345eb736291bd4890473922722284457ae",
-        "reason": "Keep: cohesive CSL host runtime generation phase.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_ir_walk.zig": {
-        "decision": "Keep",
-        "moduleSha256": "47f03070f4082dc2593710b5d1f400a74aa62edc6fd74b2d5227e0d68d278071",
-        "reason": "Keep: cohesive CSL IR traversal/lowering phase shared by target emission.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_kv_cache.zig": {
-        "decision": "Keep",
-        "moduleSha256": "fd7e5c7ea648af5fe4b1d9c60f06c7c34ac30ed70416196a5e9e1664297435ac",
-        "reason": "Keep: reachable compiler implementation shared by 3 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_layout.zig": {
-        "decision": "Keep",
-        "moduleSha256": "3f3941ab50ca0e94913996daf065ff78522f870b48a203e04932afe258b6ef68",
-        "reason": "Keep: authoritative CSL layout calculation and serialization phase.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_linear_attn.zig": {
-        "decision": "Keep",
-        "moduleSha256": "38e697495289382bdd5809fec08f98c7a4dbcf48b5eb173c70fe3b2df652855d",
-        "reason": "Keep: reachable compiler implementation shared by 3 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_maps.zig": {
-        "decision": "Keep",
-        "moduleSha256": "aac89a7b1495863163251583bc8d52730639c4a5eb02cd78d8c3d1981f630efd",
-        "reason": "Keep: reachable compiler implementation shared by 2 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-doe-wgsl-correctness/2026-09-01"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_matmul.zig": {
-        "decision": "Keep",
-        "moduleSha256": "6d9a9688f797c95ea9554df5cb67a8809ab38f88efd1f4c5929a9dd4394b71d8",
-        "reason": "Keep: reachable compiler implementation shared by 2 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_matmul_q4k.zig": {
-        "decision": "Keep",
-        "moduleSha256": "ac463cc71e7a02cbfc2c239b1c9f68fa14d0081fee6388c2764139a50e9239c5",
-        "reason": "Keep: reachable compiler implementation shared by 2 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_mem_plan.zig": {
-        "decision": "Keep",
-        "moduleSha256": "4b368f3d5e423e65a678c2fea86eba92e211306f359284d458e6239287629d64",
-        "reason": "Keep: reachable compiler implementation with private behavior tests and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_reduce_dist.zig": {
-        "decision": "Keep",
-        "moduleSha256": "d020083ad8da146812367f12336c7a43e3e94624113a44e9f2eace1df71ed180",
-        "reason": "Keep: reachable compiler implementation shared by 2 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_reduction.zig": {
-        "decision": "Keep",
-        "moduleSha256": "ad12a206c7e52469c86107ef1ae78c30737d32ee0fb3571a04e46a4190da994a",
-        "reason": "Keep: reachable compiler implementation shared by 2 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_rmsnorm_pack.zig": {
-        "decision": "Keep",
-        "moduleSha256": "2fd7a3131a47229586a0fa43328401bc0a09f1f1b8542efc2b5660ea179ae237",
-        "reason": "Keep: reachable compiler implementation with a distinct named responsibility and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_rope.zig": {
-        "decision": "Keep",
-        "moduleSha256": "01871cd09b2c1fec1be82d53679b7a67a8ebdc6b0985995bb70052dec8b0ec9d",
-        "reason": "Keep: reachable compiler implementation shared by 3 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_sample.zig": {
-        "decision": "Keep",
-        "moduleSha256": "ba3de0c16fc62b3ad56e5d901ed1aaad4a798ff374a4608d235774b6b68dfa87",
-        "reason": "Keep: reachable compiler implementation shared by 3 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_semantic_ops.zig": {
-        "decision": "Keep",
-        "moduleSha256": "0199b90b2bd8502deb08ce1b2e7334347095e1c2764c2e32dd835763b2ad6ee5",
-        "reason": "Keep: reachable compiler implementation with a distinct named responsibility and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_simulator.zig": {
-        "decision": "Keep",
-        "moduleSha256": "59fbbb91dcfeda2106dd76132b807b159f2673487e8f59bc17caa41bd81012a8",
-        "reason": "Keep: reachable compiler implementation with private behavior tests and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_toolchain.zig": {
-        "decision": "Keep",
-        "moduleSha256": "1aa5215c3c3c70e6d92c55bd014f77cb0ff894e29dfbd4d21b12f74e97beddf2",
-        "reason": "Keep: reachable compiler implementation with private behavior tests and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
-      },
-      "src/compiler/wgsl/emit/csl/emit_csl_validate.zig": {
-        "decision": "Keep",
-        "moduleSha256": "3eca551e42ddfb8f71086e07e702b263822c114ecbbf69a417c2ce17e95b64d1",
-        "reason": "Keep: reachable compiler implementation with private behavior tests and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-dry-recomposition/2026-08-09"
       },
       "src/compiler/wgsl/emit/dxil/dxil_bitcode.zig": {
         "decision": "Keep",
@@ -2534,9 +2281,9 @@
       },
       "src/compiler/wgsl/mod.zig": {
         "decision": "Keep",
-        "moduleSha256": "6418b6e1cf24d362298daed8ed95e16507565db45a2674fd936a9c3f4550d688",
-        "reason": "Keep: public WGSL compiler API, phase orchestration, diagnostics, and compatibility boundary; implementation phases remain in narrow modules. Owner-authorized CSL quarantine retains native responsibility and gates only optional CSL access; original sources and provenance remain preserved.",
-        "reviewer": "codex-csl-quarantine/2026-10-25"
+        "moduleSha256": "5fb19aaa7e94ab2b29304c4d781d3e96f99c6cd4c09a5a6ab693ec0061fca28c",
+        "reason": "Keep: public WGSL compiler API, phase orchestration, diagnostics, and compatibility boundary; implementation phases remain in narrow modules. The CSL emitter exports were removed with the five CSL tools on 2026-12-23 by owner decision.",
+        "reviewer": "csl-tool-removal/2026-12-23"
       },
       "src/compiler/wgsl/pipeline/analysis.zig": {
         "decision": "Keep",
@@ -2555,12 +2302,6 @@
         "moduleSha256": "24e738bd1e860ceb45ae533e1d4199bbd9c72a40bb13899abb23006ab75747db",
         "reason": "Keep: shared override substitution rejects undeclared pipeline keys before target emission.",
         "reviewer": "codex-vulkan-preparation/2026-10-02"
-      },
-      "src/compiler/wgsl/pipeline/translate_csl.zig": {
-        "decision": "Keep",
-        "moduleSha256": "f7bc1492854af93d865e2ff21c67a13223caf4ffc656a3046066c3556270500c",
-        "reason": "Keep: existing semantic owner; analysis clients use a typed request with explicit diagnostic ownership and unchanged allocation and emission boundaries.",
-        "reviewer": "codex-compiler-interface/2026-09-27"
       },
       "src/compiler/wgsl/pipeline/translate_dxil.zig": {
         "decision": "Keep",
@@ -4192,54 +3933,6 @@
         "decision": "Keep",
         "moduleSha256": "4215a97c594d4f5940b4feab81686dae14196225d93ae3e04134b0f9c081eeaa",
         "reason": "Keep: reachable runtime implementation shared by 3 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/spatial/csl/csl_bundle_emitter.zig": {
-        "decision": "Keep",
-        "moduleSha256": "3dc388de8f01be23d08a9f59ef018d18ff412ad94444485cecc4dd6be53ab7e3",
-        "reason": "Keep: executable process root at src/spatial/csl/csl_bundle_emitter.zig.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/spatial/csl/csl_dense_gemv_host_plan.zig": {
-        "decision": "Keep",
-        "moduleSha256": "de88f80023bb3f62a84e6f6f66029f0e91bc40b2f198babae3edbb50cd5c42a5",
-        "reason": "Keep: reachable spatial implementation shared by 2 production consumers with no conflicting ownership signal.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/spatial/csl/csl_host_plan_bindings.zig": {
-        "decision": "Keep",
-        "moduleSha256": "e7f1838cf4ca9316f3638040b6a58f3751bcefce704968b13f43f34dd7d99783",
-        "reason": "Keep: reachable spatial implementation with a distinct named responsibility and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/spatial/csl/csl_host_plan_materialize.zig": {
-        "decision": "Keep",
-        "moduleSha256": "588121015dc1fc9d1c92b7d36c6b76c489795bc75141b9ed36d8f6a6caae59fb",
-        "reason": "Keep: reachable spatial implementation with private behavior tests and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/spatial/csl/csl_host_plan_tool.zig": {
-        "decision": "Keep",
-        "moduleSha256": "c58d3d9bd2f3ea2596c69b90817f4c58524e277fee9139ae0d1b2d6deb015238",
-        "reason": "Keep: cohesive CSL host-plan tool contract and process-facing validation behavior.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/spatial/csl/csl_host_plan_tool_config.zig": {
-        "decision": "Keep",
-        "moduleSha256": "5e1225046fb22b0b17e37aa2bd1b36ecd0e0809a493651c8ea96e8f4dc1fae98",
-        "reason": "Keep: reachable spatial implementation with a distinct named responsibility and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/spatial/csl/csl_pe_program_metadata.zig": {
-        "decision": "Keep",
-        "moduleSha256": "61ea72b4984f21dde84729614d1cc07f95822f8b58994e67f9512c79f8334a6a",
-        "reason": "Keep: reachable spatial implementation with private behavior tests and no merge, elevation, recomposition, or deletion signal.",
-        "reviewer": "codex-recomposition-review/2026-08-08"
-      },
-      "src/spatial/csl/csl_sim_runner.zig": {
-        "decision": "Keep",
-        "moduleSha256": "c30b3cb6d63071598df7a92021ac1877b89cf07c7593e43cceaa19cd388ec751",
-        "reason": "Keep: executable process root at src/spatial/csl/csl_sim_runner.zig.",
         "reviewer": "codex-recomposition-review/2026-08-08"
       },
       "src/tooling/tooling_io_context.zig": {

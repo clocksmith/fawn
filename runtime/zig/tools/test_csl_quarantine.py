@@ -17,7 +17,7 @@ class CslQuarantineTests(unittest.TestCase):
         native = {entry['path'] for entry in suites['wgsl']['entries']}
         optional = {entry['path'] for entry in suites['csl']['entries']}
         self.assertEqual(suites['csl']['output'], 'test_suite_csl.zig')
-        self.assertIn('tests/wgsl/translation_csl_facade_test.zig', optional)
+        self.assertIn('tests/wgsl/tsir_emit_csl_test.zig', optional)
         self.assertIn('tests/wgsl/translation_facade_test.zig', native)
         for path in native:
             self.assertNotIn('/emit/csl/', path)
@@ -30,7 +30,7 @@ class CslQuarantineTests(unittest.TestCase):
         for suite in suites.values():
             self.assertNotIn('csl', suite.get('includes', []))
 
-    def test_quarantine_manifest_is_valid_and_preserves_sources(self):
+    def test_quarantine_manifest_is_valid_and_records_the_removed_tools(self):
         repository = ROOT.parents[1]
         manifest = json.loads((repository / 'config/csl-quarantine.json').read_text())
         schema = json.loads((repository / 'config/csl-quarantine.schema.json').read_text())
@@ -38,15 +38,24 @@ class CslQuarantineTests(unittest.TestCase):
         paths = [record['path'] for record in manifest['preservedSourceBlobs']]
         self.assertEqual(len(paths), len(set(paths)))
         self.assertTrue(paths)
-        for path in paths:
+        for path in manifest['sourceFiles']:
+            self.assertIn(path, paths)
             self.assertTrue((repository / path).is_file(), path)
             self.assertTrue(quarantined_csl_source(path.removeprefix('runtime/zig/')))
+        for path in set(paths) - set(manifest['sourceFiles']):
+            self.assertFalse((repository / path).exists(), path)
+        removed = manifest['removedTools']
         build = (ROOT / 'build.zig').read_text()
-        self.assertIn('"enable-csl", "Explicitly enable quarantined CSL compiler and tools") orelse false', build)
-        for step in manifest['buildSteps']:
-            identifier = step.replace('-', '_') + '_step'
-            self.assertNotIn('b.getInstallStep().dependOn(' + identifier + ')', build)
-            self.assertIn('if (enable_csl) ' + identifier + '.dependOn(', build)
+        self.assertIn('b.option(bool, "enable-csl", ', build)
+        self.assertIn('if (enable_csl) {', build)
+        for tool in removed['tools']:
+            self.assertNotIn(f'"{tool["buildStep"]}"', build)
+            self.assertNotIn(f'"{tool["executable"]}"', build)
+        guide = (repository / 'docs/csl-quarantine.md').read_text()
+        for fact in [removed['removedOn'], removed['lastCommit'], removed['zigVersion'],
+                     removed['buildDirectory'], removed['buildCommand'], removed['directoryVariable'],
+                     *(tool['executable'] for tool in removed['tools'])]:
+            self.assertIn(fact, guide)
 
     def test_c_csl_sources_are_quarantined_and_opt_in_only(self):
         repository = ROOT.parents[1]
@@ -69,9 +78,8 @@ class CslQuarantineTests(unittest.TestCase):
             self.assertEqual(path.read_text(), content, str(path))
 
     def test_reachability_excludes_only_csl_owners(self):
-        for path in ['src/compiler/wgsl/emit/csl/emit_csl.zig',
-                     'src/compiler/tsir/emit_csl.zig',
-                     'src/spatial/csl/csl_sim_runner.zig']:
+        for path in ['src/compiler/tsir/emit_csl.zig',
+                     'src/compiler/tsir/emit_csl_f16_pack.zig']:
             self.assertTrue(quarantined_csl_source(path))
         for path in ['src/compiler/tsir/planner.zig',
                      'src/compiler/tsir/emit_kernel_body.zig',
@@ -80,14 +88,13 @@ class CslQuarantineTests(unittest.TestCase):
             self.assertFalse(quarantined_csl_source(path))
 
     def test_facades_gate_actual_csl_imports(self):
-        for relative in ['src/compiler/wgsl/mod.zig', 'src/compiler/tsir/mod.zig']:
-            source = (ROOT / relative).read_text()
-            self.assertIn('@import("build_options").enable_csl', source)
-            for line in source.splitlines():
-                if '@import(' in line and ('emit_csl' in line or 'translate_csl' in line):
-                    self.assertIn('if (enable_csl)', line)
-        self.assertIn('if (@import("build_options").enable_csl) struct',
-                      (ROOT / 'src/compiler/mod.zig').read_text())
+        source = (ROOT / 'src/compiler/tsir/mod.zig').read_text()
+        self.assertIn('@import("build_options").enable_csl', source)
+        for line in source.splitlines():
+            if '@import(' in line and 'emit_csl' in line:
+                self.assertIn('if (enable_csl)', line)
+        for relative in ['src/compiler/mod.zig', 'src/compiler/wgsl/mod.zig']:
+            self.assertNotIn('csl', (ROOT / relative).read_text().lower(), relative)
 
 
 if __name__ == '__main__':

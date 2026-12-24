@@ -294,10 +294,8 @@ def classify_redesign(
             "the per-PE block size (e.g. Mt=Kt=Nt=32 → 5 × 4 KB = 20 KB), "
             "or fold A_buf/B_buf into A_tile/B_tile via a ping-pong "
             "single-buffer. The .bss/.filters overlap is downstream of "
-            "the oversize .bss. Owning emitter/planner: "
-            "runtime/zig/src/compiler/wgsl/emit/csl/emit_csl_matmul.zig + "
-            "runtime/zig/src/spatial/csl/csl_host_plan_tool.zig (block-size choice in "
-            "the tiled_matmul compileParams branch).",
+            "the oversize .bss. Owner: doe-csl-host-plan-tool (tiled_matmul "
+            "emitter and the block-size choice in its compileParams branch).",
         )
     if linker_info and total_var_bytes <= WSE3_PE_WORKING_BYTES:
         return (
@@ -582,7 +580,7 @@ def main() -> int:
         "hostPlanHash": host_plan_hash,
         "sourceDriverResult": source_driver_result,
         "layoutMaterialization": {
-            "tool": "runtime/zig/zig-out/bin/doe-csl-host-plan-tool",
+            "tool": "doe-csl-host-plan-tool",
             "invocation": "--input runtime/zig/examples/execution-v1/gemma-4-31b-smoke.json --bundle-root bench/out/r3-1-31b-manifest-fullgraph-compile-steps --mode steps",
             "status": "succeeded",
         },
@@ -643,7 +641,7 @@ def main() -> int:
                 )
             ),
             "hostPlanToolFailure": {
-                "tool": "runtime/zig/zig-out/bin/doe-csl-host-plan-tool",
+                "tool": "doe-csl-host-plan-tool",
                 "invocation": "--input runtime/zig/examples/execution-v1/gemma-4-31b-smoke.json --bundle-root bench/out/r3-1-31b-manifest-fullgraph-compile-steps --mode steps",
                 "exitClass": "none",
                 "site": None,

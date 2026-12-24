@@ -20,10 +20,10 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "runtime" / "zig" / "tools"))
+sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.csl_tools import BUNDLE_EMITTER, TOOLS_DIR_ENV, find_csl_tool  # noqa: E402
 from csl_sdk_driver import synthesize_operation_graph  # type: ignore[import-not-found]
-
-BUNDLE_EMITTER = REPO_ROOT / "runtime" / "zig" / "zig-out" / "bin" / "doe-csl-bundle-emitter"
 
 
 MIXED_ROLES_WGSL = (
@@ -42,8 +42,8 @@ MIXED_ROLES_WGSL = (
 
 class WgslRoleIntegrationTests(unittest.TestCase):
     def setUp(self) -> None:
-        if not BUNDLE_EMITTER.exists():
-            self.skipTest(f"bundle emitter not built at {BUNDLE_EMITTER}")
+        if find_csl_tool(BUNDLE_EMITTER) is None:
+            self.skipTest(f"no {BUNDLE_EMITTER} in {TOOLS_DIR_ENV}; see docs/csl-quarantine.md")
 
     def test_roles_drive_h2d_d2h_split(self) -> None:
         """A WGSL source with mixed read/read_write/write storage bindings
@@ -65,7 +65,7 @@ class WgslRoleIntegrationTests(unittest.TestCase):
             # binding names; otherwise the driver's access-map lookup would
             # miss and fall back to the mutable-bit heuristic.
             subprocess.run(
-                [str(BUNDLE_EMITTER), "--wgsl", str(wgsl), "--out-dir", str(target_dir)],
+                [str(find_csl_tool(BUNDLE_EMITTER)), "--wgsl", str(wgsl), "--out-dir", str(target_dir)],
                 check=True,
             )
 

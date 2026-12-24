@@ -17,7 +17,7 @@
     "graph": {
       "pathPlaceholder": "bench/out/r3-2-27b-manifest-fullgraph-compile-steps/host-plan.json",
       "status": "regeneration_output",
-      "regenerationNote": "host-plan.json is regeneration output, gitignored under bench/out/. Materialize with `runtime/zig/zig-out/bin/doe-csl-host-plan-tool --input runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json --bundle-root bench/out/r3-2-27b-manifest-fullgraph-compile-steps --mode steps`; aggregate_qwen_3_6_27b_truncated_decode_compile_attempt.py records the live hash."
+      "regenerationNote": "host-plan.json is regeneration output, gitignored under bench/out/. Materialize with `doe-csl-host-plan-tool` (docs/csl-quarantine.md says how to build it) `--input runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json --bundle-root bench/out/r3-2-27b-manifest-fullgraph-compile-steps --mode steps`; aggregate_qwen_3_6_27b_truncated_decode_compile_attempt.py records the live hash."
     }
   },
 

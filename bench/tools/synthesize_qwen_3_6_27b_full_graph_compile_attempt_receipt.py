@@ -169,7 +169,7 @@ def main() -> int:
             f"synthesize_qwen_3_6_27b_full_graph_compile_attempt_receipt: "
             f"host-plan {args.host_plan} not found\n"
             f"Materialize first with:\n"
-            f"  runtime/zig/zig-out/bin/doe-csl-host-plan-tool \\\n"
+            f"  doe-csl-host-plan-tool \\\n"
             f"    --input {rel(args.smoke_config)} \\\n"
             f"    --bundle-root {rel(args.bundle_root)} \\\n"
             f"    --mode steps\n"
@@ -392,7 +392,7 @@ def main() -> int:
             else {}
         ),
         "layoutMaterialization": {
-            "tool": "runtime/zig/zig-out/bin/doe-csl-host-plan-tool",
+            "tool": "doe-csl-host-plan-tool",
             "invocation": (
                 f"--input {rel(args.smoke_config)} "
                 f"--bundle-root {rel(args.bundle_root)} --mode steps"
@@ -438,7 +438,7 @@ def main() -> int:
                 blocker_detail
             ),
             "hostPlanToolFailure": {
-                "tool": "runtime/zig/zig-out/bin/doe-csl-host-plan-tool",
+                "tool": "doe-csl-host-plan-tool",
                 "invocation": (
                     f"--input {rel(args.smoke_config)} "
                     f"--bundle-root {rel(args.bundle_root)} --mode steps"

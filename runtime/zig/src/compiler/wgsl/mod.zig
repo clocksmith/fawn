@@ -1,6 +1,3 @@
-// CSL is quarantined; only explicit -Denable-csl=true builds expose its implementation.
-const enable_csl = @import("build_options").enable_csl;
-
 // Public WGSL compiler compatibility facade.
 // Production runtime and backend modules import the narrow modules below directly.
 
@@ -28,26 +25,6 @@ pub const emit_spirv_fn = @import("emit/spirv/emit_spirv_fn.zig");
 pub const emit_spirv_stages = @import("emit/spirv/emit_spirv_stages.zig");
 pub const emit_spirv_texture = @import("emit/spirv/emit_spirv_texture.zig");
 pub const emit_dxil = @import("emit/dxil/emit_dxil.zig");
-pub const emit_csl = if (enable_csl) @import("emit/csl/emit_csl.zig") else struct {};
-pub const emit_csl_reduce_dist = if (enable_csl) @import("emit/csl/emit_csl_reduce_dist.zig") else struct {};
-pub const emit_csl_attention = if (enable_csl) @import("emit/csl/emit_csl_attention.zig") else struct {};
-pub const emit_csl_gather = if (enable_csl) @import("emit/csl/emit_csl_gather.zig") else struct {};
-pub const emit_csl_rope = if (enable_csl) @import("emit/csl/emit_csl_rope.zig") else struct {};
-pub const emit_csl_dequant = if (enable_csl) @import("emit/csl/emit_csl_dequant.zig") else struct {};
-pub const emit_csl_sample = if (enable_csl) @import("emit/csl/emit_csl_sample.zig") else struct {};
-pub const emit_csl_fused = if (enable_csl) @import("emit/csl/emit_csl_fused.zig") else struct {};
-pub const emit_csl_dense_gemv = if (enable_csl) @import("emit/csl/emit_csl_dense_gemv.zig") else struct {};
-pub const emit_csl_linear_attn = if (enable_csl) @import("emit/csl/emit_csl_linear_attn.zig") else struct {};
-pub const emit_csl_kv_cache = if (enable_csl) @import("emit/csl/emit_csl_kv_cache.zig") else struct {};
-pub const emit_csl_fused_ffn = if (enable_csl) @import("emit/csl/emit_csl_fused_ffn.zig") else struct {};
-pub const emit_csl_host = if (enable_csl) @import("emit/csl/emit_csl_host.zig") else struct {};
-pub const emit_csl_host_plan = if (enable_csl) @import("emit/csl/emit_csl_host_plan.zig") else struct {};
-pub const emit_csl_toolchain = if (enable_csl) @import("emit/csl/emit_csl_toolchain.zig") else struct {};
-pub const emit_csl_simulator = if (enable_csl) @import("emit/csl/emit_csl_simulator.zig") else struct {};
-pub const emit_csl_mem_plan = if (enable_csl) @import("emit/csl/emit_csl_mem_plan.zig") else struct {};
-pub const emit_csl_exec_v1 = if (enable_csl) @import("emit/csl/emit_csl_exec_v1.zig") else struct {};
-pub const emit_csl_host_runtime = if (enable_csl) @import("emit/csl/emit_csl_host_runtime.zig") else struct {};
-pub const emit_csl_validate = if (enable_csl) @import("emit/csl/emit_csl_validate.zig") else struct {};
 pub const layout_utils = @import("ir/layout_utils.zig");
 
 pub const analysis = @import("pipeline/analysis.zig");
@@ -57,7 +34,6 @@ pub const translate_msl = @import("pipeline/translate_msl.zig");
 pub const translate_hlsl = @import("pipeline/translate_hlsl.zig");
 pub const translate_spirv = @import("pipeline/translate_spirv.zig");
 pub const translate_dxil = @import("pipeline/translate_dxil.zig");
-pub const translate_csl = if (enable_csl) @import("pipeline/translate_csl.zig") else struct {};
 
 pub const TranslateError = analysis.TranslateError;
 pub const CompilationStage = analysis.CompilationStage;
@@ -101,16 +77,3 @@ pub const DxilToolchainConfig = translate_dxil.ToolchainConfig;
 pub const DxilToolchainDiscovery = translate_dxil.ToolchainDiscovery;
 pub const translateToDxil = translate_dxil.translateToDxil;
 pub const translateToDxilWithToolchainConfig = translate_dxil.translateToDxilWithToolchainConfig;
-pub const MAX_CSL_OUTPUT = translate_csl.MAX_OUTPUT;
-pub const CslValidationError = translate_csl.ValidationError;
-pub const CslPatternKind = translate_csl.PatternKind;
-pub const CslValidationResult = translate_csl.ValidationResult;
-pub const CslToolchainConfig = translate_csl.ToolchainConfig;
-pub const CslToolchainDiscovery = translate_csl.ToolchainDiscovery;
-pub const CSLC_ENV_VAR = translate_csl.CSLC_ENV_VAR;
-pub const CSLC_PATH_SENTINEL = translate_csl.CSLC_PATH_SENTINEL;
-pub const translateToCsl = translate_csl.translateToCsl;
-pub const loadCslToolchainConfig = translate_csl.loadCslToolchainConfig;
-pub const validateCslPattern = translate_csl.validateCslPattern;
-pub const validateCslPatternWithToolchainConfig = translate_csl.validateCslPatternWithToolchainConfig;
-pub const validateCslToolchainConfig = translate_csl.validateCslToolchainConfig;

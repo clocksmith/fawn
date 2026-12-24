@@ -1,7 +1,7 @@
 # Doe Zig runtime
 
-CSL tools/tests are [quarantined and explicitly opt-in](../../docs/csl-quarantine.md);
-ordinary builds and native parity do not include them.
+The CSL tools were [removed on 2026-12-23](../../docs/csl-quarantine.md). The TSIR
+CSL emitter and its tests stay opt-in; ordinary builds do not include them.
 
 
 `runtime/zig/` owns the native runtime, WebGPU ABI, WGSL compiler, backend

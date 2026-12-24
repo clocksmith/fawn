@@ -16,8 +16,8 @@ Provide Doe's deterministic native WebGPU runtime, compiler, and backend executi
 
 - Includes this directory except child charters.
 - [CSL quarantine](../../config/csl-quarantine.json) excludes CSL from default
-  parity/installation. Sources and evidence remain; `-Denable-csl=true` enables
-  dedicated targets.
+  parity/installation. Only the TSIR CSL emitter and its tests remain, behind
+  `-Denable-csl=true`.
 
 ## Contracts
 

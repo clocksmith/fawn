@@ -10,7 +10,7 @@ this committed template is the durable proof that the WGSL→CSL
 regeneration path is backed by a real fixture, not just in-memory unit
 tests.
 
-If the test skips because the bundle emitter is not built, the
+If the test skips because DOE_CSL_TOOLS_DIR has no bundle emitter, the
 committed schema-validated template still serves as reviewable evidence
 that the pattern is wired through the config plumbing.
 """
@@ -27,7 +27,9 @@ import jsonschema
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "bench"))
+sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.csl_tools import BUNDLE_EMITTER, TOOLS_DIR_ENV, find_csl_tool  # noqa: E402
 from runners.run_csl_governed_lane import materialize_plan  # type: ignore[import-not-found]
 
 FIXTURE_DIR = REPO_ROOT / "runtime" / "zig" / "examples" / "simulator" / "gelu-wgsl-backed"
@@ -35,8 +37,6 @@ FIXTURE_TEMPLATE = FIXTURE_DIR / "simulator-plan.template.json"
 FIXTURE_HOST_PLAN = FIXTURE_DIR / "host-plan.json"
 FIXTURE_RUNTIME_CONFIG = FIXTURE_DIR / "runtime-config.json"
 FIXTURE_WGSL = REPO_ROOT / "runtime" / "zig" / "examples" / "wgsl" / "csl-gelu-smoke.wgsl"
-
-BUNDLE_EMITTER = REPO_ROOT / "runtime" / "zig" / "zig-out" / "bin" / "doe-csl-bundle-emitter"
 
 SIM_PLAN_SCHEMA = REPO_ROOT / "config" / "doe-wgsl-simulator-plan.schema.json"
 HOST_PLAN_SCHEMA = REPO_ROOT / "config" / "doe-wgsl-host-plan.schema.json"
@@ -95,10 +95,10 @@ class GeluWgslBackedFixtureTests(unittest.TestCase):
         """End-to-end: materialize_plan reads the committed template,
         invokes doe-csl-bundle-emitter on the referenced WGSL, and writes
         layout.csl + pe_program.csl under run_dir/compile/gelu/. Skips
-        when the emitter binary is not built; the schema validation tests
+        when DOE_CSL_TOOLS_DIR has no bundle emitter; the schema validation tests
         above still demonstrate the fixture is structurally sound."""
-        if not BUNDLE_EMITTER.exists():
-            self.skipTest(f"bundle emitter not built at {BUNDLE_EMITTER}")
+        if find_csl_tool(BUNDLE_EMITTER) is None:
+            self.skipTest(f"no {BUNDLE_EMITTER} in {TOOLS_DIR_ENV}; see docs/csl-quarantine.md")
         with tempfile.TemporaryDirectory() as td:
             run_dir = Path(td)
             materialize_plan(

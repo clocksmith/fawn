@@ -54,7 +54,7 @@ HostPlan options:
                              and compile/.
                              Default: bundled Gemma af16 HostPlan source.
   --rebuild-hostplan         Regenerate HostPlan/CSL from execution-v1 input.
-                             Requires zig.
+                             Requires DOE_CSL_TOOLS_DIR.
   --skip-sdk-compile         Do not run csl_sdk_driver.py. Use only when
                              --hostplan-root already contains SDK compile
                              outputs under compile/.
@@ -271,13 +271,12 @@ validate_hostplan_dir() {
 }
 
 if [[ "$rebuild_hostplan" -eq 1 ]]; then
-  if ! command -v zig >/dev/null 2>&1; then
-    die "zig is required with --rebuild-hostplan; omit --rebuild-hostplan to use the bundled HostPlan source"
+  host_plan_tool="${DOE_CSL_TOOLS_DIR:-}/doe-csl-host-plan-tool"
+  if [[ ! -x "$host_plan_tool" ]]; then
+    die "--rebuild-hostplan needs doe-csl-host-plan-tool in DOE_CSL_TOOLS_DIR (docs/csl-quarantine.md); omit it to use the bundled HostPlan source"
   fi
 
-  zig build csl-host-plan-tool
-
-  runtime/zig/zig-out/bin/doe-csl-host-plan-tool \
+  "$host_plan_tool" \
     --input "$SMOKE_CONFIG" \
     --bundle-root "$(rel_path "$hostplan_dir")" \
     --mode steps \

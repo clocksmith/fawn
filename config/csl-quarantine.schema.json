@@ -7,54 +7,25 @@
     "schemaVersion",
     "status",
     "scope",
-    "sourceBaseline",
-    "optInBuildOption",
-    "aggregateBuildStep",
-    "testStep",
-    "testSuite",
-    "historyPolicy",
     "sourcePrefixes",
     "sourceFiles",
-    "buildSteps",
-    "preservedSourceBlobs"
+    "cOptInTestTarget",
+    "optInBuildOption",
+    "testStep",
+    "testSuite",
+    "removedTools",
+    "sourceBaseline",
+    "preservedSourceBlobs",
+    "historyPolicy"
   ],
   "properties": {
     "schemaVersion": {
-      "const": 1
+      "const": 2
     },
     "status": {
       "const": "quarantined-optional"
     },
     "scope": {
-      "type": "string",
-      "minLength": 1
-    },
-    "sourceBaseline": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{40}$"
-    },
-    "optInBuildOption": {
-      "type": "string",
-      "minLength": 1
-    },
-    "aggregateBuildStep": {
-      "type": "string",
-      "minLength": 1
-    },
-    "testStep": {
-      "type": "string",
-      "minLength": 1
-    },
-    "testSuite": {
-      "type": "string",
-      "minLength": 1
-    },
-    "cOptInTestTarget": {
-      "description": "Explicit opt-in command for the parked C CSL tests; the default C compiler test target must not run them.",
-      "type": "string",
-      "minLength": 1
-    },
-    "historyPolicy": {
       "type": "string",
       "minLength": 1
     },
@@ -74,13 +45,99 @@
       },
       "uniqueItems": true
     },
-    "buildSteps": {
-      "type": "array",
-      "items": {
-        "type": "string",
-        "minLength": 1
-      },
-      "uniqueItems": true
+    "cOptInTestTarget": {
+      "description": "Explicit opt-in command for the parked C CSL tests; the default C compiler test target must not run them.",
+      "type": "string",
+      "minLength": 1
+    },
+    "optInBuildOption": {
+      "description": "Zig build option that includes the CSL emitter of the TSIR compiler.",
+      "type": "string",
+      "minLength": 1
+    },
+    "testStep": {
+      "type": "string",
+      "minLength": 1
+    },
+    "testSuite": {
+      "type": "string",
+      "minLength": 1
+    },
+    "removedTools": {
+      "description": "Command-line tools that no current source builds. Runners find them through directoryVariable and fail without them.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "removedOn",
+        "reason",
+        "lastCommit",
+        "zigVersion",
+        "buildDirectory",
+        "buildCommand",
+        "directoryVariable",
+        "tools"
+      ],
+      "properties": {
+        "removedOn": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lastCommit": {
+          "description": "Last commit whose build has the tools.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "zigVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "buildDirectory": {
+          "description": "Directory of lastCommit to run buildCommand in.",
+          "type": "string",
+          "minLength": 1
+        },
+        "buildCommand": {
+          "type": "string",
+          "minLength": 1
+        },
+        "directoryVariable": {
+          "description": "Environment variable that names the directory holding the built tools.",
+          "type": "string",
+          "minLength": 1
+        },
+        "tools": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "buildStep",
+              "executable"
+            ],
+            "properties": {
+              "buildStep": {
+                "type": "string",
+                "minLength": 1
+              },
+              "executable": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "sourceBaseline": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
     },
     "preservedSourceBlobs": {
       "type": "array",
@@ -102,6 +159,10 @@
           }
         }
       }
+    },
+    "historyPolicy": {
+      "type": "string",
+      "minLength": 1
     }
   }
 }

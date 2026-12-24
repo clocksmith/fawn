@@ -18,22 +18,13 @@ FORBIDDEN_CSL_TOKENS = (
 SOURCE_SCAN_ROOTS = (
     REPO_ROOT / "examples" / "csl",
     REPO_ROOT / "runtime" / "zig" / "examples" / "simulator",
-    REPO_ROOT / "runtime" / "zig" / "src" / "compiler" / "wgsl" / "emit" / "csl",
+    REPO_ROOT / "runtime" / "c" / "compiler" / "src" / "csl",
 )
 
-SOURCE_SUFFIXES = {".csl", ".zig"}
+SOURCE_SUFFIXES = {".csl", ".c"}
 
-SOURCE_SKIP_FILES = {
-    REPO_ROOT
-    / "runtime"
-    / "zig"
-    / "src"
-    / "compiler"
-    / "wgsl"
-    / "emit"
-    / "csl"
-    / "emit_csl_validate.zig",
-}
+# The validator names the removed constructs in order to reject them.
+SOURCE_SKIP_FILES = {REPO_ROOT / "runtime" / "c" / "compiler" / "src" / "csl" / "csl_validate.c"}
 
 VERSION_SCAN_ROOTS = (
     REPO_ROOT / "examples",

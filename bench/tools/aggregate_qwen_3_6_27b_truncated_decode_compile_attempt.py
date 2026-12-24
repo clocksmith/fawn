@@ -39,12 +39,11 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.csl_tools import HOST_PLAN_TOOL, require_csl_tool  # noqa: E402
+
 DEFAULT_SMOKE_CONFIG = (
     REPO_ROOT
     / "runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json"
-)
-DEFAULT_HOST_PLAN_TOOL = (
-    REPO_ROOT / "runtime/zig/zig-out/bin/doe-csl-host-plan-tool"
 )
 DEFAULT_CSLC = Path("/home/x/cerebras-sdk-2.10.0/cslc")
 DEFAULT_OUT = (
@@ -57,7 +56,8 @@ DEFAULT_OUT = (
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--smoke-config", type=Path, default=DEFAULT_SMOKE_CONFIG)
-    p.add_argument("--host-plan-tool", type=Path, default=DEFAULT_HOST_PLAN_TOOL)
+    p.add_argument("--host-plan-tool", type=Path,
+                   help="Default: doe-csl-host-plan-tool in DOE_CSL_TOOLS_DIR.")
     p.add_argument("--cslc", type=Path, default=DEFAULT_CSLC)
     p.add_argument("--out", type=Path, default=DEFAULT_OUT)
     p.add_argument(
@@ -217,7 +217,7 @@ def main() -> int:
     try:
         smoke_1l = bundle_dir / "qwen-3-6-27b-smoke-1L.json"
         _make_1l_smoke_config(args.smoke_config, smoke_1l)
-        _emit_bundle(args.host_plan_tool, smoke_1l, bundle_dir)
+        _emit_bundle(require_csl_tool(HOST_PLAN_TOOL, args.host_plan_tool), smoke_1l, bundle_dir)
 
         host_plan_path = bundle_dir / "host-plan.json"
         host_plan = json.loads(host_plan_path.read_text(encoding="utf-8"))

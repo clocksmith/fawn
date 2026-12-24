@@ -591,9 +591,8 @@ def run_model_contracts(
     # simulator/hardware receipts bind colors through queues instead
     # of removed/ deprecated SDK-1.4-era behavior.
     try:
-        csl_emitter_root = REPO_ROOT / "runtime/zig/src/compiler/wgsl/emit/csl"
-        _c41_paths = list(csl_emitter_root.glob("emit_csl*.zig"))
-        _c41_paths += list(csl_emitter_root.glob("csl_spec.zig"))
+        csl_emitter_root = REPO_ROOT / "runtime/c/compiler/src/csl"
+        _c41_paths = list(csl_emitter_root.glob("csl_*.c"))
         _c41_paths += list(
             (REPO_ROOT / "runtime/zig/examples/simulator").glob(
                 "*/compile/*/pe_program.csl"
@@ -602,7 +601,7 @@ def run_model_contracts(
         _c41_paths += list((REPO_ROOT / "examples/csl").glob("*/pe_program.csl"))
         _c41_bad = []
         for _path in sorted(set(_c41_paths)):
-            if _path.name == "emit_csl_validate.zig":
+            if _path.name == "csl_validate.c":
                 continue
             _rel = _path.relative_to(REPO_ROOT)
             _text = _path.read_text(encoding="utf-8")
@@ -631,10 +630,10 @@ def run_model_contracts(
                             f"{_rel}:{_idx + 1}: fabout_dsd still uses fabric_color"
                         )
         _spec_text = (
-            REPO_ROOT / "runtime/zig/src/compiler/wgsl/emit/csl/csl_spec.zig"
+            REPO_ROOT / "runtime/c/compiler/src/csl/csl_spec.c"
         ).read_text(encoding="utf-8")
-        if 'CSLC_SDK_MIN_VERSION: []const u8 = "2.10.0"' not in _spec_text:
-            _c41_bad.append("csl_spec.zig does not declare SDK 2.10.0 floor")
+        if 'CSL_CSLC_SDK_MIN_VERSION = "2.10.0"' not in _spec_text:
+            _c41_bad.append("csl_spec.c does not declare SDK 2.10.0 floor")
         if _c41_bad:
             failures.extend(f"C41 FAIL: {_bad}" for _bad in _c41_bad)
         else:

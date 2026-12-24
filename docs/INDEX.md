@@ -29,7 +29,7 @@ of repeated prose does not delete them.
   roadmap are maintained in the owner's private strategy repository; Doe remains
   canonical for Doe behavior and measurements
 
-- [`csl-quarantine.md`](csl-quarantine.md): preserved optional CSL scope, source manifest and explicit build/test opt-in
+- [`csl-quarantine.md`](csl-quarantine.md): parked CSL scope, the removed command-line tools and how to build them from history
 
 ## Product and project contracts
 

@@ -15,11 +15,6 @@ Parse, validate, normalize, and lower the declared WGSL surface into target arti
 
 - Includes files beneath this directory except child-chartered components, which narrow this authority.
 
-CSL is an owner-authorized optional quarantine, excluded from default native
-Zig-to-C parity and installation. Original sources and historical evidence stay
-intact; explicit `-Denable-csl=true` and dedicated targets restore access.
-The repository `config/csl-quarantine.json` owns the exact boundary.
-
 ## Contracts
 
 Inputs:
@@ -27,7 +22,7 @@ Inputs:
 - Compiler architecture: [`../../../../../docs/shader-compiler-architecture.md`](../../../../../docs/shader-compiler-architecture.md).
 
 Outputs:
-- Validated IR, MSL, SPIR-V, DXIL/HLSL, CSL-path inputs, semantically admitted
+- Validated IR, MSL, SPIR-V, DXIL/HLSL, semantically admitted
   WGSL source rewrites for an explicitly injected browser adapter, and typed diagnostics.
 
 ## Invariants

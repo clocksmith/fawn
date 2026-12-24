@@ -23,7 +23,6 @@ is the single module root; every other Zig file belongs to one owner below.
 | [plan/](plan/) | direct execution-plan contracts and executors |
 | [quirk/](quirk/) | quirk parsing, selection, and application |
 | [runtime/](runtime/) | prepared-command execution and shared queue, cache, device, numerical policy, diagnostics, and trace services |
-| [spatial/](spatial/) | HostPlan and CSL orchestration for spatial targets |
 | [tooling/](tooling/) | I/O contexts shared by command-line tools |
 | [verification/](verification/) | runtime consumers of proof artifacts |
 
@@ -40,7 +39,7 @@ establishes a supported hardware capability.
 | `shipped-native-package-runtime` | Implementation roots selected by the shipped runtime CLI and libwebgpu_doe package artifact |
 | `dropin-compatibility` | Drop-in WebGPU ABI routing and the declared legacy flat compatibility facade |
 | `module-incubation-evidence-tools` | Module incubation, plan comparison, and repo-only integration executables used for evidence rather than shipped runtime claims |
-| `compiler-tsir-spatial-toolchains` | WGSL compiler, TSIR, CSL, proof-consumer, and spatial toolchain roots selected by repository build targets |
+| `compiler-tsir-spatial-toolchains` | WGSL compiler, TSIR and proof-consumer roots selected by repository build targets |
 | `test-only-compatibility` | Legacy aggregate type facades and surface contracts exercised by Zig tests but absent from shipped and repository-tool build roots |
 | `browser-wgsl-compiler` | Downloadable compiler-only WASM; the browser owns GPU execution |
 

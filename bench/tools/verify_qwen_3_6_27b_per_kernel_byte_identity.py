@@ -40,6 +40,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.csl_tools import HOST_PLAN_TOOL, require_csl_tool  # noqa: E402
 from bench.tools._receipt_hash_guard import (  # noqa: E402
     ReceiptHashSpineError,
     enforce_receipt_hash_spine,
@@ -51,9 +52,6 @@ from bench.tools.verify_per_kernel_byte_identity import (  # noqa: E402
 DEFAULT_SMOKE_CONFIG = (
     REPO_ROOT
     / "runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json"
-)
-DEFAULT_HOST_PLAN_TOOL = (
-    REPO_ROOT / "runtime/zig/zig-out/bin/doe-csl-host-plan-tool"
 )
 DEFAULT_OUT = (
     REPO_ROOT
@@ -68,7 +66,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument(
         "--host-plan-tool",
         type=Path,
-        default=DEFAULT_HOST_PLAN_TOOL,
+        help="Default: doe-csl-host-plan-tool in DOE_CSL_TOOLS_DIR.",
     )
     p.add_argument("--out", type=Path, default=DEFAULT_OUT)
     p.add_argument(
@@ -159,8 +157,9 @@ def main() -> int:
         _write_smoke_variant(args.smoke_config, manifest_smoke, num_layers=None)
         _write_smoke_variant(args.smoke_config, truncated_smoke, num_layers=1)
 
-        _emit_bundle(args.host_plan_tool, manifest_smoke, manifest_dir)
-        _emit_bundle(args.host_plan_tool, truncated_smoke, truncated_dir)
+        host_plan_tool = require_csl_tool(HOST_PLAN_TOOL, args.host_plan_tool)
+        _emit_bundle(host_plan_tool, manifest_smoke, manifest_dir)
+        _emit_bundle(host_plan_tool, truncated_smoke, truncated_dir)
 
         manifest_compile = manifest_dir / "compile"
         truncated_compile = truncated_dir / "compile"

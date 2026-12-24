@@ -385,9 +385,15 @@ def capture(root: Path, git_ref: str, destination: Path, *, include_csl: bool = 
             }
         cache = temporary_root / "cache"
         prefix = temporary_root / "prefix"
+        build_source = (snapshot / "build.zig").read_text(encoding="utf-8")
+        if include_csl and '"emit-csl"' not in build_source:
+            raise RuntimeError(
+                "--include-csl needs a --git-ref that still has the emit-csl tool; "
+                "docs/csl-quarantine.md names the last one"
+            )
         build_commands = _semantic_build_commands(
             zig, cache, prefix, include_csl=include_csl,
-            supports_csl_option='"enable-csl"' in (snapshot / "build.zig").read_text(encoding="utf-8"),
+            supports_csl_option='"enable-csl"' in build_source,
         )
         for build_command in build_commands:
             _run(build_command, snapshot)
