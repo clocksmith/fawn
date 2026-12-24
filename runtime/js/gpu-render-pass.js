@@ -401,7 +401,11 @@ function finishPass(state) {
   descriptor.bindGroups = Array.from(state.boundGroups, group => group.native);
   descriptor.buffers = Array.from(state.fixedBuffers, buffer => buffer.native);
   commands.push(COMMAND.END_RENDER_PASS);
-  if (state.prologue !== null) insertPrologue(commands, state.start, state.device.internal.endChecks(state.prologue));
+  if (state.prologue === null) return;
+  const { internal } = state.device;
+  // Checked draws read what the prologue wrote, so the driver has to order the two like any other write and read.
+  descriptor.buffers.push(...internal.checkedBuffers(state.prologue));
+  insertPrologue(commands, state.start, internal.endChecks(state.prologue));
 }
 
 /** Move the pass back and put `prologue` before it. A spread call would overflow the stack for large passes. */

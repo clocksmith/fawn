@@ -278,7 +278,7 @@ pass = {
   occlusionQuerySet,        // or null
   occlusionQueries: [],     // query indices this pass writes, in order
   bindGroups: [],           // every distinct bind group set in this pass, bundles included
-  buffers: [],              // every distinct vertex, index and indirect buffer in it, bundles included
+  buffers: [],              // every distinct vertex, index and indirect buffer in it, bundles and checked arguments included
 }
 ```
 

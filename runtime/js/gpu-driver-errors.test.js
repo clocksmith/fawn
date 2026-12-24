@@ -2,7 +2,7 @@
 // single methods to make them fail.
 //   node build-host-library.js && node --test gpu-driver-errors.test.js
 import assert from 'node:assert/strict';
-import { DRIVER_ERROR, DriverError } from './driver-contract.js';
+import { DRIVER_ERROR, DriverError, describeCommands } from './driver-contract.js';
 import { GPUBufferUsage as B, GPUMapMode, GPUTextureUsage as T } from './gpu-constants.js';
 import { gpuWithDriver, readWords, skipReason, submit } from './tests/frontend-fixture.js';
 import { testUnless } from './tests/test-unless.js';
@@ -149,4 +149,45 @@ driverTest('buffers and textures destroyed right after submit() live until the G
   await device.queue.onSubmittedWorkDone();
   const { retired } = driver.diagnostics?.() ?? {};
   if (retired !== undefined) assert.equal(retired, 0, 'and are freed once it is');
+});
+
+driverTest('a pass names every buffer its indirect draws read, so that the driver can order them', (driver, context) => {
+  const { submit: run } = driver;
+  driver.submit = commandBuffers => {
+    context.submitted = commandBuffers.map(({ commands }) => describeCommands(commands));
+    return run.call(driver, commandBuffers);
+  };
+}, async (device, context) => {
+  const module = device.createShaderModule({ code: `
+    @vertex fn vs() -> @builtin(position) vec4f { return vec4f(); }
+    @fragment fn fs() -> @location(0) vec4f { return vec4f(); }` });
+  const format = 'rgba8unorm';
+  const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module }, fragment: { module, targets: [{ format }] } });
+  const target = device.createTexture({ size: [1, 1], format, usage: T.RENDER_ATTACHMENT });
+  const indirect = device.createBuffer({ size: 20, usage: B.INDIRECT });
+  const index = device.createBuffer({ size: 4, usage: B.INDEX });
+  const record = encoder => {
+    encoder.setPipeline(pipeline);
+    encoder.setIndexBuffer(index, 'uint32');
+    encoder.drawIndirect(indirect, 0);
+    encoder.drawIndexedIndirect(indirect, 0);
+  };
+  const bundleEncoder = device.createRenderBundleEncoder({ colorFormats: [format] });
+  record(bundleEncoder);
+  const bundle = bundleEncoder.finish();
+  for (const draw of [record, pass => pass.executeBundles([bundle])]) {
+    submit(device, encoder => {
+      const pass = encoder.beginRenderPass({ colorAttachments: [{ view: target, loadOp: 'clear', storeOp: 'store' }] });
+      draw(pass);
+      pass.end();
+    });
+    const [commands] = context.submitted;
+    const { pass } = commands.find(({ name }) => name === 'BEGIN_RENDER_PASS');
+    const bundled = commands.filter(({ name }) => name === 'EXECUTE_BUNDLE')
+      .flatMap(command => describeCommands(command.bundle.commands));
+    const draws = [...commands, ...bundled].filter(({ name }) => /^DRAW.*_INDIRECT$/.test(name));
+    assert.equal(draws.length, 2);
+    for (const { name, buffer } of draws) assert.ok(pass.buffers.includes(buffer), `${name} reads a buffer the pass leaves out`);
+    assert.equal(new Set(pass.buffers).size, pass.buffers.length);
+  }
 });

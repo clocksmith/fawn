@@ -253,6 +253,9 @@ class InternalPasses {
     return { buffer: run.page.native, offset: index * RECORD_BYTES + CHECKED_OFFSET };
   }
 
+  /** The buffers that hold the checked arguments, each once. */
+  checkedBuffers({ runs }) { return new Set(runs.map(({ page }) => page.native)); }
+
   endChecks({ runs }) {
     const pipeline = this.checkPipeline();
     const commands = [COMMAND.BEGIN_COMPUTE_PASS, { label: '', timestampWrites: null }, COMMAND.SET_COMPUTE_PIPELINE, pipeline.native];
