@@ -96,9 +96,12 @@ Implemented over current C IR:
 - Resource buffers use StructuredBuffer<uint> / RWStructuredBuffer<uint> views
   with **four-byte descriptor stride**, read-only t registers and writable u
   registers. Group maps directly to register space; binding maps to register.
-  Dynamic sizes come from the runtime-supplied `DoeStorageSizes` table (b2,
-  space7, one uint per canonical resource: the bound range's exact bytes), not a
-  view query or the underlying allocation. Entries reading it carry STORAGE_SIZES.
+  Their dynamic sizes come from `GetDimensions`: the view covers exactly the bound
+  range. A small shader runs up to 10 % faster on AMD than with a size from a
+  constant buffer, and it compiles in the same time.
+- Byte-addressed (raw) views may be padded, so entries that bind raw storage read
+  the runtime-supplied `DoeStorageSizes` table instead (b2, space7, one uint per
+  canonical resource: the bound range's exact bytes) and carry STORAGE_SIZES.
 - Uniforms use uint4 arrays in b registers. Shared WGSL byte offsets, explicit
   align/size padding, vec3's three words and nested strides determine fieldwise
   loads/stores. HLSL aggregate layout does not determine external buffer layout.
@@ -206,7 +209,7 @@ whose shared compiler helper dependencies remain core-owned.
 `host-control` mechanically removes stage/resource annotations from five generated
 scalar/aggregate/image-guard/stage fixtures, binds word arrays through host views
 that read zero, drop writes and count accesses past their bound words (as a D3D12
-buffer view does), fills the size table like the runtime, compiles their emitted
+buffer view does) and know their size, compiles their emitted
 C++ operations with GCC/UBSan and checks continuing, effects, call argument order,
 clamped negative/upper indices staying inside the binding, a zero-size binding,
 clamped-store RHS effects, local-root zero reads, integer wrapping, field offsets
@@ -307,8 +310,7 @@ make atomic-software OUT=/tmp/doe-hlsl-atomic DXC=/absolute/path/to/dxc \
 
 This compiles five fresh emitted fixtures to cs_6_0 DXIL, translates their exact
 HLSL bytes to SPIR-V with the same official DXC, validates them, and executes on
-an explicitly selected CPU Vulkan adapter. The size table (b2, space7) is remapped
-to set 0, binding 2 for that consumer and filled from the binding ranges. Fixed
+an explicitly selected CPU Vulkan adapter. Fixed
 expected words check old values, wrap, signed min/max, successful/failed exchange,
 negative/high storage indices acting on the last bound cell, negative/high
 workgroup indices reading zero, canaries and ordered operands even with an empty

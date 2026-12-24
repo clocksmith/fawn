@@ -4,7 +4,7 @@
 int main() {
     uint words[33] = {0xbe800000u};
     words[32] = 0x12345678u;
-    BIND(r0, 0, words, 32);
+    BIND(r0, words, 32);
     component_math();
     for (unsigned i = 0; i < sizeof(component_math_expected) / sizeof(*component_math_expected); ++i)
         assert(words[i] == component_math_expected[i]);

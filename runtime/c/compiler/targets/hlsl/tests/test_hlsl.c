@@ -146,11 +146,10 @@ static void test_residual(void) {
     Fixture *f = prepare(source);
     char *text = emit(f, 0u);
     has(text, "void residual(");
-    /* Runtime-array sizes come from the runtime table, never a view query. */
-    has(text, "cbuffer DoeStorageSizes : register(b2, space7) { uint4 doe_storage_sizes[1]; };");
-    has(text, "uint doe_r0_bytes() { return doe_storage_sizes[0u][0u]; }");
-    assert(strstr(text, "GetDimensions") == NULL);
-    assert(strstr(text, "doe_r3_bytes") == NULL); /* The uniform has no size row read. */
+    /* Runtime-array sizes come from the view, which covers exactly the bound range. */
+    has(text, "uint doe_r0_bytes() { uint words, stride; r0.GetDimensions(words, stride); return words * 4u; }");
+    assert(strstr(text, "DoeStorageSizes") == NULL);
+    assert(strstr(text, "doe_r3_bytes") == NULL); /* Nobody asks for the size of the uniform. */
     has(text, "cbuffer DoeUniform3 : register(b3, space0)");
     /* Word-indexed scalar accesses: one statement, no offset temporary. */
     has(text, "asfloat(r0[min(uint(");

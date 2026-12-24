@@ -224,10 +224,13 @@ static void declare_resource(HlslEmitter *e, uint32_t index) {
             hlsl_register(e, index, writable ? DOE_COMPILER_HLSL_REGISTER_UAV : DOE_COMPILER_HLSL_REGISTER_SRV, 4u);
         }
         hlsl_text(e, ";\n");
-        /* The binding's exact byte size comes from the runtime-supplied table,
-         * never from a native view query. */
-        if (hlsl_storage_size_used(e, index))
-            hlsl_format(e,"uint doe_r%u_bytes() { return doe_storage_sizes[%uu][%uu]; }\n",index,index/4u,index%4u);
+        /* A structured view covers exactly the bound range, and the GPU has its size
+         * at hand. A raw view may be padded, so its size comes from the runtime's table. */
+        if (hlsl_storage_size_used(e, index)) {
+            if (hlsl_raw_storage(e->module, index))
+                hlsl_format(e,"uint doe_r%u_bytes() { return doe_storage_sizes[%uu][%uu]; }\n",index,index/4u,index%4u);
+            else hlsl_format(e,"uint doe_r%u_bytes() { uint words, stride; r%u.GetDimensions(words, stride); return words * 4u; }\n",index,index);
+        }
     } else hlsl_error(e, "HLSL resource kind or access has no implementation");
 }
 static void immediate_resource(HlslEmitter *e) {
@@ -264,7 +267,7 @@ void hlsl_resources(HlslEmitter *e) {
     const CompilerWorkspace *c = e->module;
     bool sizes = false;
     for (uint32_t i = 0u; i < c->resource_count && !e->failed; ++i)
-        if ((hlsl_entry_resource(e,i) && hlsl_raw_storage(c,i)) || hlsl_storage_size_used(e,i)) sizes = true;
+        if (hlsl_entry_resource(e,i) && hlsl_raw_storage(c,i)) sizes = true;
     if (e->failed) return;
     if (sizes) {
         e->uses_storage_sizes = true;

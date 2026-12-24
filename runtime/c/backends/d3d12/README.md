@@ -80,7 +80,7 @@ a C ABI. No retained Zig bridge is linked, invoked or removed.
   own reference. RTV/DSV/clear views keep their per-use owners.
   `test_windows_descriptor_ring.c` and `test_windows_sampled.c` are the
   official-SDK CPU controls.
-- Entries that read binding sizes (compiler flags STORAGE_SIZES or RAW_STORAGE)
+- Entries that bind raw storage (compiler flags STORAGE_SIZES or RAW_STORAGE)
   get one root CBV at b2, space7 holding a uint per canonical resource: each
   storage binding's exact bound range size, zero elsewhere. The table is written
   into 256-byte slots of a persistently mapped 64 KiB UPLOAD arena owned by the
@@ -91,7 +91,8 @@ a C ABI. No retained Zig bridge is linked, invoked or removed.
   table equal to one this recording already published (or that another use of
   the same render pass writes, published or released with it) borrows that
   address and takes no slot, and a root CBV already bound to the same address
-  under the same root signature is not set again.
+  under the same root signature is not set again. Structured storage asks its
+  view for its size, which costs less on AMD.
 - Read mappings of READBACK buffers (`doe_dx_buffer_lend_read`) lend the mapped
   allocation bytes to the caller instead of copying them into a host shadow. The
   Map stays open until `doe_dx_buffer_return_read`; while lent, GPU recording, host

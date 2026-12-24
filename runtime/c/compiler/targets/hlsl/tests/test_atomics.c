@@ -93,9 +93,9 @@ void test_atomics(const char *prefix) {
         "let result=atomicCompareExchangeWeak(&data.tail[0],old,5i);}");
     char *text = emit(fixture, 0);
     has(text, "(max((doe_r0_bytes() - min(doe_r0_bytes(), 16u)) / 4u, 1u) - 1u)");
-    /* Clamped offsets need no guard; sizes are table reads, not context fields. */
+    /* Clamped offsets need no guard, and sizes are no context fields. */
     assert(!strstr(text, "if (") && !strstr(text, "ctx.doe_bytes"));
-    has(text, "uint doe_r0_bytes() { return doe_storage_sizes[0u][0u]; }");
+    has(text, "uint doe_r0_bytes() { uint words, stride; r0.GetDimensions(words, stride); return words * 4u; }");
     assert(!strstr(text, "doe_r1_bytes")); /* The fixed atomic needs no size. */
     save(prefix, "effects", text);
     free(text);

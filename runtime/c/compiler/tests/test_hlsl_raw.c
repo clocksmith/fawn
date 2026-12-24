@@ -21,11 +21,12 @@ static void run(const char *source, bool raw, bool atomic, bool sizes) {
     assert(status == DOE_COMPILER_OK && result.published_entries == 1u);
     outputs.text[result.published_text_bytes] = '\0';
     assert(((outputs.entries[0].flags & DOE_COMPILER_HLSL_ENTRY_RAW_STORAGE) != 0u) == raw);
-    /* Raw storage and runtime-array bounds both read the runtime size table. */
-    assert(((outputs.entries[0].flags & DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES) != 0u) == (raw || sizes));
-    assert((strstr(outputs.text,"DoeStorageSizes") != NULL) == (raw || sizes));
-    assert(strstr(outputs.text,"GetDimensions") == NULL);
-    assert((strstr(outputs.text,"doe_storage_sizes[0u][1u]") != NULL) == sizes);
+    /* Raw storage reads the runtime size table, and structured storage its view. */
+    assert(((outputs.entries[0].flags & DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES) != 0u) == raw);
+    assert((strstr(outputs.text,"DoeStorageSizes") != NULL) == raw);
+    assert((strstr(outputs.text,"r0.GetDimensions(") != NULL) == raw);
+    assert((strstr(outputs.text,"r1.GetDimensions(") != NULL) == (!raw && sizes));
+    assert((strstr(outputs.text,"doe_storage_sizes[0u][1u]") != NULL) == (raw && sizes));
     if (raw) {
         assert((outputs.entries[0].flags & DOE_COMPILER_HLSL_ENTRY_NATIVE16) != 0u);
         assert(outputs.bindings[1].resource_index == 1u && outputs.bindings[1].stride == 0u);
@@ -53,5 +54,5 @@ int main(void) {
         "@compute @workgroup_size(1)fn main(){a[0]=fixed.x;}",false,false,true);
     run("@group(0)@binding(0)var<storage,read>fixed:vec4u;@group(0)@binding(1)var<storage,read_write>a:vec4u;"
         "@compute @workgroup_size(1)fn main(){a.x=fixed.x;}",false,false,false);
-    puts("HLSL raw half requirements, runtime size-table flags/rows, exact logical sizes and mixed atomic controls passed");
+    puts("HLSL raw half requirements, size-table flags/rows, view sizes, exact logical sizes and mixed atomic controls passed");
 }

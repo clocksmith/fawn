@@ -62,16 +62,15 @@ struct HostView {
         sink = 0;
         return sink;
     }
+    void GetDimensions(uint& elements, uint& stride) const { elements = count; stride = 4; }
 };
-uint4 doe_storage_sizes[16] = {};
-/* Binds like the runtime: one view of `words` words and the exact byte size row. */
-#define BIND(view, row, data, words_) ((view).words = (data), (view).count = (words_), (view).beyond = 0, \
-    doe_storage_sizes[(row) / 4u][(row) % 4u] = (words_) * 4u)
+/* Binds like the runtime: one view of exactly `words` words. */
+#define BIND(view, data, words_) ((view).words = (data), (view).count = (words_), (view).beyond = 0)
 """
 scalar = r"""
 int main() {
     uint words[9] = {};
-    BIND(r0, 0, words, 7);
+    BIND(r0, words, 7);
     words[6] = 4242;
     words[7] = 12345;
     words[8] = 67890;
@@ -82,14 +81,14 @@ int main() {
     assert(asint(words[4]) == -7 && words[5] == 4242 && words[6] == 6);
     assert(words[7] == 12345 && words[8] == 67890 && r0.beyond == 0);
     std::fill(std::begin(words), std::end(words), 0);
-    BIND(r0, 0, words, 3);
+    BIND(r0, words, 3);
     control();
     /* Indices 3..6 and -1 clamp to element 2, whose last store is bump(5). */
     assert(words[0] == 2 && words[1] == 12 && words[2] == 6);
     for (unsigned i = 3; i < 9; ++i) assert(words[i] == 0);
     assert(r0.beyond == 0);
     std::fill(std::begin(words), std::end(words), 0x5a5a5a5au);
-    BIND(r0, 0, words, 0);
+    BIND(r0, words, 0);
     control();
     /* A zero-size binding clamps to element zero, past the empty view: reads
      * are zero, stores drop, and no bound word changes. */
@@ -104,8 +103,8 @@ int main() {
     uint data[8];
     std::fill(std::begin(data), std::end(data), 0x5a5a5a5au);
     data[0] = 2; data[1] = 5; data[5] = 7; data[6] = 9; data[7] = 13;
-    BIND(r0, 0, output, 2);
-    BIND(r1, 1, data, 8);
+    BIND(r0, output, 2);
+    BIND(r1, data, 8);
     aggregate_test();
     /* value.tail[-1] indexes a local copy and clamps to its last element. */
     assert(output[0] == 20 && output[1] == 13 && output[2] == 2345);
@@ -119,8 +118,8 @@ effects = r"""
 int main() {
     uint words[9] = {};
     uint indices[1] = {3};
-    BIND(r0, 0, words, 8);
-    BIND(r1, 1, indices, 1);
+    BIND(r0, words, 8);
+    BIND(r1, indices, 1);
     words[5] = 100; words[7] = 77; words[8] = 887;
     effects();
     /* indices[-1] clamps to indices[0] == 3, so output[4] = output[3] = 77;
@@ -176,7 +175,7 @@ image_guard = r"""
 int main() {
     uint words[8] = {};
     words[7] = 0x12345678;
-    BIND(r1, 1, words, 7);
+    BIND(r1, words, 7);
     image_guard();
     assert(asfloat(words[0]) == 42.0f);
     for (unsigned i = 1; i <= 5; ++i) assert(words[i] == 0);
@@ -208,22 +207,22 @@ int main() {
 array_length = r"""
 int main() {
     uint output[3] = {0, 0, 0x12345678};
-    BIND(r1, 1, output, 2);
-    /* Byte sizes of the 16-byte-prefixed vec4u tail come from the table row. */
-    const uint bytes[] = {0, 12, 16, 28, 32, 64, 47};
+    BIND(r1, output, 2);
+    /* The view's size decides how many elements the 16-byte-prefixed vec4u tail has. */
+    const uint bytes[] = {0, 12, 16, 28, 32, 64, 44};
     const uint expected[] = {0, 0, 0, 0, 1, 3, 1};
     for (unsigned i = 0; i < 7; ++i) {
-        doe_storage_sizes[0][0] = bytes[i];
+        r0.count = bytes[i] / 4;
         array_length();
         assert(output[0] == expected[i] && output[1] == 2 && output[2] == 0x12345678 && r1.beyond == 0);
     }
-    std::puts("HLSL runtime array length: tail prefix, stride, partial elements and runtime size-table rows.");
+    std::puts("HLSL runtime array length: tail prefix, stride, partial elements and view sizes.");
 }
 """
 switch_main = r"""
 int main() {
     uint words[16] = {};
-    BIND(r0, 0, words, 16);
+    BIND(r0, words, 16);
     for (uint lane = 0; lane < 8; ++lane) switch_entry(uint3{lane, 0, 0});
     const uint expected[16] = {11,11,23,8,99,99,99,99,1,1,1,1,1,1,1,1};
     for (unsigned i = 0; i < 16; ++i) assert(words[i] == expected[i]);
@@ -244,8 +243,7 @@ for name, main in controls:
         text = re.sub(r"\((int2|uint2|float4)\)0", r"\1{}", text)
     text = re.sub(r"(?:RW)?StructuredBuffer<uint> (r\d+) : register\([^;]+;",
                   lambda m: f"HostView {m[1]};", text)
-    text = re.sub(r"cbuffer DoeStorageSizes : register\([^\n]+\n", "", text)
-    assert "GetDimensions(count" not in text
+    assert "DoeStorageSizes" not in text
     text = re.sub(r"\[numthreads\([^\n]+\]\n", "", text)
     if name == "matrices":
         # HLSL's aggregate zero cast initializes every numeric member. C++ {}

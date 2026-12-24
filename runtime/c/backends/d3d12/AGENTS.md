@@ -91,7 +91,7 @@
   ring; device creation prepares the first ring's arena with its heap (never the
   first dispatch), overflow rings create theirs on first need. A use takes its table slots with its descriptor range
   from one ring and returns both together, so a CPU table write never overlaps GPU
-  reads. Every storage row (raw or structured) carries its exact bound range size;
+  reads. Only entries that bind raw storage read it; every storage row carries its exact bound range size and
   other rows are zero. Never create a buffer per use for this table.
 - Buffers whose queried allocation is at most 1 MiB are placed in context-owned
   4 MiB buffer-only heaps of their own memory class (64 KiB slots). Heaps and

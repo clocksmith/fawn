@@ -42,10 +42,10 @@ device/numeric execution remain separate evidence.
   at or past the binding end; D3D12 buffer-view bounds read zero and drop writes
   there, so no memory outside the binding is touched. WGSL robustness permits
   any in-bounds element.
-- Storage byte sizes come only from the runtime-supplied DoeStorageSizes table
-  (b2, space7; one uint per canonical resource, the bound range bytes), declared
-  only when the entry reads a runtime-tail size or arrayLength (or binds raw
-  storage), with entry flag STORAGE_SIZES. Never query GetDimensions on buffers.
+- The byte size of structured storage comes from its view (GetDimensions), which
+  covers exactly the bound range. Raw views may be padded: entries that bind raw
+  storage read the runtime-supplied DoeStorageSizes table (b2, space7; one uint per
+  canonical resource, the bound range bytes) and carry the flag STORAGE_SIZES.
 - Workgroup zero initialization is cooperative, as in the Metal target: every
   typed leaf path flattens its array dimensions into one index domain that the
   entry's invocations stride over (one writer per element), then one barrier.

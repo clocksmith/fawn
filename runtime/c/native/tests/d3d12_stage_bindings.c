@@ -93,8 +93,8 @@ static void raw_half_metadata(const doe_shader_options *options)
     stage.view.hlsl_entries=&row; reject(&pipeline,&stage);
     doe_shader_release(shader);
 }
-/* Structured storage that reads binding sizes takes one table row per canonical
- * resource; uniform rows stay unsized in the backend. Copied rows isolate the flag. */
+/* Structured storage asks its view for its size. An entry that reads the size table takes
+ * one row per canonical resource; uniform rows stay unsized in the backend. */
 static void structured_size_metadata(const doe_shader_options *options)
 {
     const char *source="@group(0) @binding(0) var<uniform> limit:vec4u;"
@@ -111,7 +111,7 @@ static void structured_size_metadata(const doe_shader_options *options)
     native_d3d12_layout layout; native_d3d12_compute map;
     DoeCompilerHlslEntryV11 row=view.hlsl_entries[0];
     stage.view.hlsl_entries=&row;
-    row.flags&=~DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES;
+    assert(!(row.flags & DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES));
     assert(native_d3d12_stage_bindings(&pipeline,&stage,&layout,&map) && !map.logical_size_count);
     row.flags|=DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES;
     assert(native_d3d12_stage_bindings(&pipeline,&stage,&layout,&map));

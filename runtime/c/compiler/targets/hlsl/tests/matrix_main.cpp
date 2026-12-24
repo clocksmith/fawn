@@ -10,9 +10,9 @@ int main() {
         for (unsigned c = 0; c < 3; ++c) r3_data[r][c] = asuint(padded_values[r * 3 + c]);
         r3_data[r][3] = 0x6a6a6a6au;
     }
-    BIND(r0, 0, output, 17);
-    BIND(r2, 2, matrices, 6);
-    BIND(r4, 4, padded, 8);
+    BIND(r0, output, 17);
+    BIND(r2, matrices, 6);
+    BIND(r4, padded, 8);
     matrix_control();
     /* matrices[2] clamps to the one bound matrix, written just before: output[9] = 1. */
     const float expected[] = {22, 28, 8, 18, 28, 35, 44, 56, -1, 1, 0, 1, 9, 12, 4, 6, 15};

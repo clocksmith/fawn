@@ -7,14 +7,6 @@
 #include <string.h>
 
 static void require(doe_vk_status status) { assert(status == DOE_VK_OK); }
-/* The runtime size table: one uint per canonical resource, the bound range bytes. */
-static doe_vk_buffer *sizes(doe_vk_context *context, uint32_t first, uint32_t second) {
-    doe_vk_buffer *table = NULL;
-    const uint32_t rows[64] = {first, second};
-    require(doe_vk_buffer_create(context, sizeof(rows), DOE_VK_BUFFER_UNIFORM, DOE_VK_MEMORY_HOST, &table, NULL));
-    require(doe_vk_buffer_write(table, 0, rows, sizeof(rows)));
-    return table;
-}
 static void run(doe_vk_context *context, doe_vk_pipeline *pipeline,
     const doe_vk_buffer_binding *bindings, size_t count) {
     doe_vk_commands *commands = NULL;
@@ -34,9 +26,7 @@ static void operations(doe_vk_context *context, doe_vk_pipeline *pipeline, bool 
     doe_vk_buffer *cells = NULL, *output = NULL;
     require(doe_vk_buffer_create(context, 16, DOE_VK_BUFFER_STORAGE, DOE_VK_MEMORY_HOST, &cells, NULL));
     require(doe_vk_buffer_create(context, 64, DOE_VK_BUFFER_STORAGE, DOE_VK_MEMORY_HOST, &output, NULL));
-    doe_vk_buffer *table = sizes(context, 8, 64);
-    const doe_vk_buffer_binding bindings[3] = {{cells,0,8},{output,0,64},{table,0,256}};
-    const doe_vk_buffer_binding shared_bindings[2] = {{output,0,64},{table,0,256}};
+    const doe_vk_buffer_binding bindings[2] = {{cells,0,8},{output,0,64}};
     const int32_t indices[] = {0,1,-1,2,INT32_MAX};
     for (size_t at = 0; at < sizeof(indices)/sizeof(*indices); ++at) {
         const uint32_t initial[4] = {10,10,0xa5a5a5a5,0x5a5a5a5a};
@@ -45,7 +35,7 @@ static void operations(doe_vk_context *context, doe_vk_pipeline *pipeline, bool 
         memcpy(&words[15], &indices[at], 4);
         require(doe_vk_buffer_write(cells, 0, initial, sizeof(initial)));
         require(doe_vk_buffer_write(output, 0, words, sizeof(words)));
-        run(context, pipeline, shared ? shared_bindings : bindings, shared ? 2 : 3);
+        run(context, pipeline, shared ? bindings + 1 : bindings, shared ? 1 : 2);
         require(doe_vk_buffer_read(output, 0, words, sizeof(words)));
         /* Indices clamp to the last cell (1): -1, 2 and INT32_MAX act on cell 1
          * exactly as index 1 does. Workgroup memory starts at zero. */
@@ -65,7 +55,6 @@ static void operations(doe_vk_context *context, doe_vk_pipeline *pipeline, bool 
         for (size_t i = 0; i < 4; ++i)
             assert(actual[i] == (!shared && i == cell ? 11 : initial[i]));
     }
-    doe_vk_buffer_release(table);
     doe_vk_buffer_release(output);
     doe_vk_buffer_release(cells);
 }
@@ -79,10 +68,8 @@ static void effects(doe_vk_context *context, doe_vk_pipeline *pipeline) {
         require(doe_vk_buffer_write(cursor, 0, &zero, sizeof(zero)));
         /* Sixteen bytes leave the tail empty: index 0 clamps to offset 16, past
          * the binding, where robust buffer access drops the atomic. */
-        doe_vk_buffer *table = sizes(context, (uint32_t)bytes, 4);
-        const doe_vk_buffer_binding bindings[3] = {{data,0,bytes},{cursor,0,4},{table,0,256}};
-        run(context, pipeline, bindings, 3);
-        doe_vk_buffer_release(table);
+        const doe_vk_buffer_binding bindings[2] = {{data,0,bytes},{cursor,0,4}};
+        run(context, pipeline, bindings, 2);
         uint32_t actual[6], position;
         require(doe_vk_buffer_read(data, 0, actual, sizeof(actual)));
         require(doe_vk_buffer_read(cursor, 0, &position, sizeof(position)));
@@ -107,11 +94,10 @@ int main(int argc, char **argv) {
     require(doe_vk_context_caps(context, &caps));
     assert(caps.software_adapter);
     const bool shared = strstr(argv[2], "shared") != NULL;
-    const doe_vk_binding_layout layouts[3] = {{0,0,DOE_VK_BINDING_STORAGE},{0,1,DOE_VK_BINDING_STORAGE},
-        {0,2,DOE_VK_BINDING_UNIFORM}};
+    const doe_vk_binding_layout layouts[2] = {{0,0,DOE_VK_BINDING_STORAGE},{0,1,DOE_VK_BINDING_STORAGE}};
     doe_vk_pipeline *pipeline = NULL;
     require(doe_vk_pipeline_create(context, words, (size_t)bytes / 4, "main", shared ? layouts + 1 : layouts,
-        shared ? 2 : 3, &pipeline, NULL));
+        shared ? 1 : 2, &pipeline, NULL));
     free(words);
     if (!strcmp(argv[2], "effects")) effects(context, pipeline);
     else operations(context, pipeline, shared, !strncmp(argv[2], "signed_", 7));
