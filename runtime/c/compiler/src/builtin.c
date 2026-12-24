@@ -258,6 +258,8 @@ static bool length_constant(Source *source, uint32_t offset, const ConstantValue
             if (!constant_lane(source, arguments[1], i, &other) ||
                 !numeric_binary(source, offset, EXPRESSION_SUBTRACT, COMPARE_EQUAL, value, other, &value)) return false;
         }
+        /* The square of a scalar may overflow; its length does not. */
+        if (width == 1u) return numeric_builtin(source, offset, builtin_kind(BUILTIN_ABS), &value, out);
         if (!numeric_binary(source, offset, EXPRESSION_MULTIPLY, COMPARE_EQUAL, value, value, &square)) return false;
         if (i == 0u) *out = square;
         else if (!numeric_binary(source, offset, EXPRESSION_ADD, COMPARE_EQUAL, *out, square, out)) return false;

@@ -80,6 +80,14 @@ let r=array(frexp(1.5f),frexp(2.0f));a[3]=vec4f(r[0].fract);}"""
 @compute @workgroup_size(1) fn main(){a[0]=ldexp(a[0],power);}"""
         compile_source(directory, "override", override, "spirv",
                        ("--mode", "vulkan-compute-runtime", "--overrides", "power=128"))
+        constant = """enable f16;
+const_assert length(-1e200)==1e200;const_assert distance(-1e200,1e200)==2e200;
+const_assert length(-1e30f)==1e30f;const_assert distance(1h,300h)==299h;
+const_assert frexp(3h).fract==.75h;const_assert frexp(3h).exp==2;
+const_assert modf(-1.5h).fract==-.5h;const_assert modf(-1.5h).whole==-1h;
+const_assert all(modf(vec2h(1.5h,2.25h)).fract==vec2h(.5h,.25h));
+@compute @workgroup_size(1) fn main(){}"""
+        compile_source(directory, "scalar-constant", constant, "spirv")
         bad_expressions = ("frexp(1u)", "modf(true)", "ldexp(1f,1u)",
                            "ldexp(vec2f(1),1)", "ldexp(0f,129)", "frexp(1f).whole")
         for i, expression in enumerate(bad_expressions):

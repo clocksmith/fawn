@@ -624,6 +624,7 @@ bool numeric_convert(Source *source, size_t offset, NumericValue input,
     if (input.type == target) { *result = input; return true; }
     if (input.type == IR_F16) {
         input = (NumericValue){double_bits(numeric_half_value(input.bits)), IR_ABSTRACT_FLOAT};
+        if (target == IR_ABSTRACT_FLOAT) { *result = input; return true; }
     }
     if (target == IR_F16) {
         const double value = input.type == IR_F32 ? (double)float_value(input.bits) :
