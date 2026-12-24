@@ -18,7 +18,7 @@ static doe_dx_status metadata(native_command_handle *commands,const uint32_t *wo
     return status;
 }
 static doe_dx_status scan_indices(native_command_handle *commands,const doe_resource_render_packet *packet,
-    const native_d3d12_graphics *pipeline,const doe_dx_render_draw *draw,doe_dx_buffer *scratch,
+    doe_dx_pipeline *index_scan,const doe_dx_render_draw *draw,doe_dx_buffer *scratch,
     uint64_t vertex_limit,uint32_t max_groups,doe_dx_error *error)
 {
     if (!max_groups) return DOE_DX_INVALID_ARGUMENT;
@@ -48,7 +48,7 @@ static doe_dx_status scan_indices(native_command_handle *commands,const doe_reso
         const doe_dx_buffer_binding bindings[3]={{scratch,0,DOE_DRAW_GUARD_RECORD_V2_BYTES},
             {index->buffer,aligned,bytes},{parameter,0,sizeof(params)}};
         if (status==DOE_DX_OK) status=doe_dx_commands_dispatch(commands->value.d3d12.commands,
-            pipeline->index_scan,bindings,3,groups,1,1,error);
+            index_scan,bindings,3,groups,1,1,error);
         doe_dx_buffer_release(parameter);
         first+=count;
     }
@@ -62,8 +62,8 @@ native_failure native_d3d12_draw_prepare(native_command_handle *commands,const d
 #if defined(_WIN32)
     if (!packet->indexed && !packet->indirect) return native_failure_status(NATIVE_OK);
     native_pipeline *pipeline=doe_resource_render_pipeline_native(packet->pipeline);
-    if (!pipeline || !pipeline->d3d12_graphics || !pipeline->d3d12_graphics->draw_normalize ||
-        !pipeline->d3d12_graphics->index_scan) return native_failure_status(NATIVE_INVALID_STATE);
+    if (!pipeline || !pipeline->d3d12_graphics || !pipeline->device->d3d12_draw_normalize ||
+        !pipeline->device->d3d12_index_scan) return native_failure_status(NATIVE_INVALID_STATE);
     uint64_t capacities[2];
     doe_dx_status status=doe_dx_render_draw_capacities(draw,capacities);
     if (status!=DOE_DX_OK) return native_failure_d3d12(status,NULL);
@@ -102,8 +102,8 @@ native_failure native_d3d12_draw_prepare(native_command_handle *commands,const d
     }
     const doe_dx_buffer_binding binding={scratch,0,sizeof(words)};
     if (status==DOE_DX_OK) status=doe_dx_commands_dispatch(commands->value.d3d12.commands,
-        pipeline->d3d12_graphics->draw_normalize,&binding,1,1,1,1,&error);
-    if (status==DOE_DX_OK && packet->indexed) status=scan_indices(commands,packet,pipeline->d3d12_graphics,
+        pipeline->device->d3d12_draw_normalize,&binding,1,1,1,1,&error);
+    if (status==DOE_DX_OK && packet->indexed) status=scan_indices(commands,packet,pipeline->device->d3d12_index_scan,
         draw,scratch,capacities[0],pipeline->device->backend.limits.maxComputeWorkgroupsPerDimension,&error);
     if (status==DOE_DX_OK && (pipeline->d3d12_graphics->stages[0].entry_flags & DOE_COMPILER_HLSL_ENTRY_DRAW_OFFSETS)) {
         /* GPU-only projection of already normalized arguments. The signature

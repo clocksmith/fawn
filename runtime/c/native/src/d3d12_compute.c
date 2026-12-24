@@ -46,10 +46,6 @@ void native_d3d12_pipeline_close(native_pipeline *pipeline)
 #if defined(_WIN32)
     doe_dx_pipeline_release(pipeline->dispatch_guard.d3d12);
     doe_dx_pipeline_release(pipeline->handle.d3d12);
-    if (pipeline->d3d12_graphics) {
-        doe_dx_pipeline_release(pipeline->d3d12_graphics->draw_normalize);
-        doe_dx_pipeline_release(pipeline->d3d12_graphics->index_scan);
-    }
 #endif
     free(pipeline->d3d12_compute);
     pipeline->d3d12_compute = NULL;

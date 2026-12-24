@@ -90,6 +90,6 @@ int main(void)
     native=(doe_dx_render_pipeline_desc){0}; source_layouts[2].arrayStride=32;
     device.backend.limits.maxVertexBuffers=2;
     assert(!native_d3d12_graphics_vertices(&source,&device,&native,&resource,layouts,attributes));
-    puts("PASS canonical 41-format D3D12 vertex conversion, public holes/required empty slots, zero stride, byte alignment and actual device-limit admission; CPU owner only");
+    puts("PASS canonical 42-format D3D12 vertex conversion, public holes/required empty slots, zero stride, byte alignment and actual device-limit admission; CPU owner only");
     return 0;
 }

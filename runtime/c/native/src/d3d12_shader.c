@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "d3d12_frontend.h"
+#include "d3d12_code_cache.h"
+#include "../../common/include/doe_sha256.h"
 #include "../../shader/include/doe_shader_hlsl_profile.h"
 #include <stdlib.h>
 #include <string.h>
@@ -67,6 +69,24 @@ static native_failure retain_compiler(native_backend *backend,bool fxc,const cha
     doe_dx_shader_compiler *expected = NULL;
     if (!atomic_compare_exchange_strong(slot,&expected,retained)) doe_dx_shader_compiler_release(retained);
     return native_failure_status(NATIVE_OK);
+}
+/* Everything that decides what a compiler makes of a stage. */
+static bool code_key(const doe_dx_shader_options *options,const doe_dx_shader_projection *projection,
+    const doe_dx_shader_requirements *requirements,uint8_t key[NATIVE_CODE_KEY_BYTES])
+{
+    const uint32_t words[] = {(uint32_t)options->stage,options->has_entry_index,options->entry_index,
+        projection != NULL,projection ? projection->interstage_mask : 0,projection ? projection->snorm10_mask : 0,
+        requirements->shader_model,requirements->flags};
+    const size_t name = strlen(options->entry) + 1;
+    if (options->source_size > SIZE_MAX - sizeof(words) - name) return false;
+    uint8_t *bytes = malloc(sizeof(words) + name + options->source_size);
+    if (!bytes) return false;
+    memcpy(bytes,words,sizeof(words));
+    memcpy(bytes + sizeof(words),options->entry,name);
+    memcpy(bytes + sizeof(words) + name,options->source,options->source_size);
+    doe_common_sha256(bytes,sizeof(words) + name + options->source_size,key);
+    free(bytes);
+    return true;
 }
 /* Shader model 5.1 selects FXC, any other DXC. *status tells a refused text from every other failure. */
 static native_failure compile_model(native_backend *backend,doe_dx_shader_options options,
@@ -143,6 +163,14 @@ static native_failure compile_stage(native_backend *backend,const native_stage *
     /* An imported shader has no branch that decodes the bits of a snorm10-10-10-2 input. */
     if (stage->imported && projection && projection->snorm10_mask) return native_failure_status(NATIVE_UNSUPPORTED);
     const doe_dx_shader_projection *selected_projection = stage->imported ? NULL : projection;
+    uint8_t key[NATIVE_CODE_KEY_BYTES];
+    native_code_cache *cache = backend->value.d3d12.code;
+    if (cache && !code_key(&options,selected_projection,&requirements,key)) cache = NULL;
+    doe_dx_shader *known = native_code_cache_find(cache,key);
+    if (known) {
+        *out = known;
+        return native_failure_status(NATIVE_OK);
+    }
     doe_dx_status status = DOE_DX_OK;
     native_failure failure = compile_model(backend,options,selected_projection,requirements,&status,out);
     /* The profile cannot foresee every FXC warning, and FXC's warnings are errors
@@ -154,6 +182,11 @@ static native_failure compile_stage(native_backend *backend,const native_stage *
      * WGSL validation. Rejected compiler input is a provider/compiler failure,
      * not a second diagnosis of invalid application WGSL. Keep its first detail. */
     if (status == DOE_DX_INVALID_ARGUMENT && !stage->imported) failure.status = NATIVE_FAILURE;
+    if (failure.status == NATIVE_OK) {
+        size_t bytes = 0;
+        (void)doe_dx_shader_bytes(*out,&bytes);
+        native_code_cache_add(cache,key,*out,bytes);
+    }
     return failure;
 #else
     (void)stage;

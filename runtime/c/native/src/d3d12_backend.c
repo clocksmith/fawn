@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "d3d12_frontend.h"
+#include "d3d12_code_cache.h"
 #include <stdlib.h>
 #if defined(_WIN32)
 #include <d3d12.h>
@@ -68,6 +69,11 @@ native_result native_d3d12_open_luid(uint32_t low, int32_t high, native_backend 
 #endif
 }
 
+#if defined(_WIN32)
+static void retain_code(void *code) { doe_dx_shader_retain(code); }
+static void release_code(void *code) { doe_dx_shader_release(code); }
+#endif
+
 native_result native_d3d12_reopen(const native_backend *adapter, native_backend *out)
 {
 #if defined(_WIN32)
@@ -93,6 +99,7 @@ native_result native_d3d12_reopen(const native_backend *adapter, native_backend 
          * failure is not a device failure: the first compile retries the same
          * explicit module and reports that failure; nothing is substituted. */
         (void)native_d3d12_retain_compute_compiler(&result);
+        result.value.d3d12.code = native_code_cache_create((native_code_owner){retain_code, release_code});
         *out = result;
         return NATIVE_OK;
     }
@@ -114,6 +121,8 @@ void native_d3d12_close(native_backend *backend)
     native_d3d12_render_rows_close(backend);
     if (backend->value.d3d12.context &&
         doe_dx_context_destroy(backend->value.d3d12.context) != DOE_DX_OK) abort();
+    native_code_cache_destroy(backend->value.d3d12.code);
+    backend->value.d3d12.code = NULL;
     /* Every shader and pipeline compiled through these modules is gone. */
     for (size_t i = 0; i < 2; ++i)
         doe_dx_shader_compiler_release(atomic_exchange(&backend->value.d3d12.compilers[i], NULL));

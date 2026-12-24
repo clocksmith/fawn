@@ -119,9 +119,7 @@ WGPURenderPipeline native_d3d12_create_render_pipeline(native_device *device,
     native_failure failure=native_failure_status(NATIVE_OK);
     failure=native_d3d12_compile_vertex(&device->backend,&stages[0],&projection,&compiled[0]);
     if (failure.status==NATIVE_OK && count==2) failure=native_d3d12_compile_stage(&device->backend,&stages[1],&compiled[1]);
-    native_d3d12_kernel_code *guards[2]={0};
-    if (failure.status==NATIVE_OK) failure=native_d3d12_draw_compile(device,false,&guards[0]);
-    if (failure.status==NATIVE_OK) failure=native_d3d12_draw_compile(device,true,&guards[1]);
+    if (failure.status==NATIVE_OK) failure=native_d3d12_draw_guards(device);
     native_pipeline *payload=NULL;
     if (failure.status==NATIVE_OK) {
         payload=calloc(1,sizeof(*payload));
@@ -167,8 +165,6 @@ WGPURenderPipeline native_d3d12_create_render_pipeline(native_device *device,
             doe_dx_status created=failure.status==NATIVE_OK ?
                 doe_dx_pipeline_create_render(device->backend.value.d3d12.context,&desc,&payload->handle.d3d12,&detail) : DOE_DX_UNSUPPORTED;
             failure=native_failure_d3d12(created,&detail);
-            if (failure.status==NATIVE_OK) failure=native_d3d12_kernel_pipeline(device,guards[0],&payload->d3d12_graphics->draw_normalize);
-            if (failure.status==NATIVE_OK) failure=native_d3d12_kernel_pipeline(device,guards[1],&payload->d3d12_graphics->index_scan);
             if (failure.status==NATIVE_OK) status=doe_resource_render_pipeline_create(&device->resources,layout,&resource,
                 (doe_resource_native){payload,NULL,native_pipeline_release},&pipeline);
         }
@@ -179,10 +175,7 @@ WGPURenderPipeline native_d3d12_create_render_pipeline(native_device *device,
         if (automatic) doe_resource_pipeline_layout_release(layout);
         native_unlock(device);
     }
-    for (size_t i=0;i<2;++i) {
-        native_d3d12_compiler_release(compiled[i]);
-        native_d3d12_kernel_code_release(guards[i]);
-    }
+    for (size_t i=0;i<2;++i) native_d3d12_compiler_release(compiled[i]);
     if (!pipeline) {
         if (payload) {
             if (payload->device) native_pipeline_release(NULL,payload);

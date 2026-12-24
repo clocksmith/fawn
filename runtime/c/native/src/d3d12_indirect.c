@@ -84,8 +84,12 @@ void native_d3d12_guard_reset(native_device *device)
 {
 #if defined(_WIN32)
     doe_dx_pipeline_release(device->d3d12_dispatch_guard);
+    doe_dx_pipeline_release(device->d3d12_draw_normalize);
+    doe_dx_pipeline_release(device->d3d12_index_scan);
 #endif
     device->d3d12_dispatch_guard = NULL;
+    device->d3d12_draw_normalize = NULL;
+    device->d3d12_index_scan = NULL;
 }
 
 #if defined(_WIN32)

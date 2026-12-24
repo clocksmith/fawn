@@ -10,7 +10,6 @@ native_graphics_limits native_d3d12_interface_limits(void);
 typedef struct native_d3d12_graphics {
     native_d3d12_compute stages[DOE_DX_RENDER_STAGES];
     size_t stage_count;
-    doe_dx_pipeline *draw_normalize, *index_scan; /* Existing pipeline retirement owner. */
 } native_d3d12_graphics;
 /* Per-draw storage the draw's record borrows; stage bindings live in the
  * pass-local snapshot the draw shares with equal-binding draws. */

@@ -76,6 +76,8 @@ doe_dx_status doe_dx_shader_compile_required(const doe_dx_shader_options *option
 /* NULL shader returns NULL and size zero. Otherwise immutable bytes are borrowed
  * while the caller owns this object; native PSO creation copies those bytes. */
 const uint8_t *doe_dx_shader_bytes(const doe_dx_shader *shader, size_t *size);
+/* The bytes never change, so any thread may hold a reference of its own. */
+void doe_dx_shader_retain(doe_dx_shader *shader);
 void doe_dx_shader_release(doe_dx_shader *shader);
 /* One owned reference to the explicit fully qualified compiler module named by
  * compiler_module_path, with the same load policy as compile. While retained,

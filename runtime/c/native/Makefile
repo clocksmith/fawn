@@ -660,6 +660,14 @@ $(BUILD)/draw-guard: tests/draw_guard.c tests/consumer.h tests/adapter_class.h .
 
 $(BUILD)/d3d12-graphics-vertices: tests/d3d12_graphics_vertices.c tests/d3d12_vertex_cases.h src/d3d12_graphics_vertices.c src/render_formats.c ../resources/src/formats.c ../resources/src/render_targets.c $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/d3d12_graphics_vertices.c src/d3d12_graphics_vertices.c src/render_formats.c ../resources/src/formats.c ../resources/src/render_targets.c -lm -o $@
+
+$(BUILD)/d3d12-code-cache: tests/d3d12_code_cache.c src/d3d12_code_cache.c src/d3d12_code_cache.h | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/d3d12_code_cache.c src/d3d12_code_cache.c -o $@
+.PHONY: check-d3d12-code-cache
+check-d3d12-code-cache: $(BUILD)/d3d12-code-cache
+	$(BUILD)/d3d12-code-cache
+check: check-d3d12-code-cache
+
 .PHONY: check-d3d12-graphics-vertices
 check-d3d12-graphics-vertices: $(BUILD)/d3d12-graphics-vertices
 	$(BUILD)/d3d12-graphics-vertices

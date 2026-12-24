@@ -27,6 +27,7 @@
 #endif
 
 struct doe_dx_shader {
+    volatile LONG references;
     HMODULE module;
     IDxcBlob *bytecode;
     ID3DBlob *fxc_bytecode;
@@ -194,6 +195,7 @@ static doe_dx_status compile_fxc(const doe_dx_shader_options *options,
     doe_dx_shader *shader = static_cast<doe_dx_shader *>(std::calloc(1,sizeof(*shader)));
     if (!shader) return failed(&state,error,DOE_DX_OUT_OF_MEMORY,
         static_cast<int32_t>(E_OUTOFMEMORY),"FXC.bytecode.allocate");
+    shader->references = 1;
     shader->module = state.module;
     shader->fxc_bytecode = state.fxc_bytecode;
     state.module = nullptr;
@@ -301,6 +303,7 @@ static doe_dx_status compile_shader(const doe_dx_shader_options *options,
     doe_dx_shader *shader = static_cast<doe_dx_shader *>(std::calloc(1, sizeof(*shader)));
     if (!shader) return failed(&state, error, DOE_DX_OUT_OF_MEMORY,
         static_cast<int32_t>(E_OUTOFMEMORY), "DXC.bytecode.allocate");
+    shader->references = 1;
     shader->module = state.module;
     shader->bytecode = state.bytecode;
     state.module = nullptr;
@@ -373,9 +376,14 @@ const uint8_t *doe_dx_shader_bytes(const doe_dx_shader *shader, size_t *size)
         shader->fxc_bytecode->GetBufferPointer() : shader->bytecode->GetBufferPointer()) : nullptr;
 }
 
+void doe_dx_shader_retain(doe_dx_shader *shader)
+{
+    InterlockedIncrement(&shader->references);
+}
+
 void doe_dx_shader_release(doe_dx_shader *shader)
 {
-    if (!shader) return;
+    if (!shader || InterlockedDecrement(&shader->references)) return;
     const DWORD saved_error = GetLastError();
     const int saved_errno = errno;
     const unsigned saved_mxcsr = _mm_getcsr();

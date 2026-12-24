@@ -127,7 +127,7 @@ int main(void)
     assert(!memcmp(&maps,&before,sizeof(maps)));
     assert(native_d3d12_graphics_maps_count(&pipeline,stages,1,layouts,&maps));
     assert(maps.stage_count==1 && maps.stages[0].buffer_count==2 && !maps.stages[1].buffer_count &&
-        !maps.stages[1].texture_count && !maps.stages[1].sampler_count && !maps.draw_normalize && !maps.index_scan);
+        !maps.stages[1].texture_count && !maps.stages[1].sampler_count);
     before=maps; memcpy(prior,layouts,sizeof(prior));
     assert(!native_d3d12_graphics_maps_count(&pipeline,stages,0,layouts,&maps) &&
         !memcmp(&maps,&before,sizeof(maps)) && !memcmp(layouts,prior,sizeof(layouts)));
