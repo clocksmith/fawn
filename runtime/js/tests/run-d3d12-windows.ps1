@@ -1,4 +1,5 @@
-# Build the JavaScript Doe D3D12 addon and run its tests on WARP and on the GPU.
+# Build the JavaScript Doe D3D12 addon and run its tests on WARP and on the GPU. Then do the same through the package, as
+# an app would: its own build command, the shared WebGPU frontend, compiled WGSL, and an install into an empty project.
 #
 #   powershell -ExecutionPolicy Bypass -File runtime\js\tests\run-d3d12-windows.ps1
 #
@@ -67,6 +68,7 @@ if (!$NodeSdk) {
   & "$env:SystemRoot\System32\tar.exe" -xzf (Join-Path $NodeSdk $archive) -C $NodeSdk --strip-components=3 "node-$version/include/node"
   if ($LASTEXITCODE) { throw 'could not unpack the Node headers' }
 }
+$NodeSdk = (Resolve-Path $NodeSdk).Path
 foreach ($file in 'node_api.h', 'node.lib') { if (!(Test-Path (Join-Path $NodeSdk $file))) { throw "$NodeSdk has no $file" } }
 
 if (!$Dxc) {
@@ -110,6 +112,29 @@ foreach ($adapter in $Adapters) { # one process each, so a crash on one still le
   $env:DOE_JS_D3D12_ADAPTERS = $adapter
   Invoke-Batch $adapter @("node --test-reporter=spec `"$Source\d3d12-hardware.test.js`" 2>&1")
   $results[$adapter] = $BatchExit
+}
+
+# From here on nothing names the addon, so the package has to build and find its own.
+$env:DOE_JS_D3D12_NODE_ABI = $null
+$env:DOE_JS_NODE_SDK = $NodeSdk
+$inSource = "cd /d `"$Source`" || exit /b 1"
+Invoke-Batch 'package-build' @($shell, $inSource, 'node build-host-library.js 2>&1')
+$results['package build'] = $BatchExit
+$frontend = 'provider gpu-frontend gpu-frontend-rules gpu-frontend-render gpu-driver-errors gpu-timestamps wgsl-behaviour wgsl-graphics wgsl-texture-fence' -split ' '
+$node = if ($debug) { 'node --import ./tests/d3d12-debug-layer.js' } else { 'node' }
+$files = ($frontend | ForEach-Object { "$_.test.js" }) -join ' '
+foreach ($adapter in $Adapters) {
+  $env:DOE_JS_ADAPTER_TYPE = $adapter
+  $steps = [ordered]@{
+    'frontend' = @($inSource, "$node --test --test-concurrency=1 --test-reporter=spec $files 2>&1")
+    'compute-parity' = @($inSource, "$node compute-parity.js d3d12-$adapter 2>&1")
+    'binding-ranges' = @($inSource, "$node tests/compute-binding-ranges.js d3d12-$adapter 2>&1")
+    'clean-install' = @($shell, $inSource, 'node ../../packages/doe-gpu/test/javascript-clean-install.js --host node 2>&1')
+  }
+  foreach ($name in $steps.Keys) {
+    Invoke-Batch "$adapter-$name" $steps[$name]
+    $results["$adapter $name"] = $BatchExit
+  }
 }
 Write-Log "== summary, debug layer $(if ($debug) { 'on' } else { 'off' })"
 foreach ($name in $results.Keys) { Write-Log "$name $(if ($results[$name]) { "FAILED, exit $($results[$name])" } else { 'passed' })" }
