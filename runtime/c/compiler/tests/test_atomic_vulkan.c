@@ -47,7 +47,7 @@ static void expected_words(bool all_ops, size_t binding, uint32_t *words, size_t
         assert(count == 256);
         return;
     }
-    /* Six storage cells give every lane its own cell under the storage clamp
+    /* Six cells in every array give each lane its own cell under the clamp
      * (compiler/src/spirv_clamp.c): lanes 1..5 use cells 0..4 and lane 0's -1
      * clamps to the last cell, 5. Each cell ends at 11. */
     if (binding < 2) {
@@ -62,9 +62,7 @@ static void expected_words(bool all_ops, size_t binding, uint32_t *words, size_t
     for (size_t lane = 0; lane < 6; ++lane) {
         for (size_t root = 0; root < 4; ++root) {
             size_t base = lane * 56 + root * 14;
-            for (size_t item = 0; item < 14; ++item) words[base + item] = 0;
-            /* Workgroup indices keep their guard: -1 and 4 drop and read zero. */
-            if (root >= 2 && (lane == 0 || lane == 5)) continue;
+            words[base] = 0; /* Workgroup memory starts at zero. */
             const size_t cell = lane == 0 ? 5u : lane - 1u;
             if (root == 0) words[base] = (uint32_t)((int32_t)cell - 8);
             if (root == 1) words[base] = (uint32_t)(cell + 10u);
@@ -128,7 +126,7 @@ static uint32_t *compile_source(const char *path, bool all_ops, size_t *word_cou
     assert(entries[0].stage == DOE_COMPILER_STAGE_COMPUTE);
     assert(entries[0].workgroup_size[0] == (all_ops ? 6u : 256u));
     assert(entries[0].workgroup_size[1] == 1 && entries[0].workgroup_size[2] == 1);
-    assert(entries[0].workgroup_storage_bytes == (all_ops ? 32u : 1024u));
+    assert(entries[0].workgroup_storage_bytes == (all_ops ? 64u : 1024u));
     assert(entries[0].workgroup_reference_count == (all_ops ? 2u : 1u));
     assert(entries[0].resource_reference_count == (all_ops ? 3u : 1u));
     for (size_t i = 0; i < module->published.resources; ++i) {
@@ -211,7 +209,7 @@ static void execute(doe_vk_context *context, const char *path, bool all_ops) {
     require(doe_vk_commands_release(commands), "retire");
     doe_vk_buffer_release(readback);
     printf("PASS %s: %zu exact words, untouched padding, early release/pending guards\n",
-        all_ops ? "all11 signed/unsigned storage/workgroup atomics + clamped storage/guarded workgroup OOB" : "unchanged workgroup_atomic.wgsl", total / 4);
+        all_ops ? "all11 signed/unsigned storage/workgroup atomics + clamped OOB" : "unchanged workgroup_atomic.wgsl", total / 4);
 }
 
 int main(int argc, char **argv) {

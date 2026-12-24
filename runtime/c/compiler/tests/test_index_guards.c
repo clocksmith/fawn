@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (c) 2026 Doe contributors
- * Fixed-array index guards: a literal index or an AND with a literal mask below
- * the length emits no guard branch; every other index keeps its guard.
- * Storage and uniform resource indices clamp instead: no guard branch at all,
- * one OpULessThan/OpSelect pair per clamped index (runtime tails add one more
- * for max(length, 1) - 1), and no OpPhi zero merge. With
+ * Index clamps: every index that is not provably in range takes one
+ * OpULessThan/OpSelect pair (runtime tails add one more for max(length, 1) - 1),
+ * for resources, workgroup, private and function variables and for values, with
+ * no branch and no OpPhi zero merge. A literal index or an AND with a literal
+ * mask below the length takes none. With
  * DOE_COMPILER_BOUNDED_BUFFER_ACCESS (module ABI) runtime tails take no clamp
  * and no OpArrayLength; fixed extents still clamp; the typed ABI rejects it. */
 #include "../include/doe_compiler_v2.h"
@@ -42,8 +42,9 @@ static Shape shape(const char *text, int length) {
     assert(status == DOE_COMPILER_OK);
     return count(result.word_count);
 }
-/* Merges in one compiled kernel storing to the workgroup array w[INDEX]. */
-static unsigned merges(const char *index) {
+/* Selects in one compiled kernel storing to the workgroup array w[INDEX]: the
+ * loop that zeroes w and the runtime tail o have their own. */
+static unsigned selects(const char *index) {
     char text[512];
     const int length = snprintf(text, sizeof(text),
         "var<workgroup> w:array<atomic<u32>,256>;"
@@ -51,7 +52,9 @@ static unsigned merges(const char *index) {
         "@compute @workgroup_size(1) fn m(@builtin(local_invocation_index) i:u32){"
         "let v=o[0];atomicStore(&w[%s],v);}", index);
     assert((size_t)length < sizeof(text));
-    return shape(text, length).merges;
+    const Shape out = shape(text, length);
+    assert(out.merges == 0u);
+    return out.selects;
 }
 /* Typed ABI: reflects fixed storage arrays, vectors and uniform roots. */
 static const DoeCompilerTypedCapacities caps = {.source_bytes = 8192u, .tokens = 1024u, .statements = 64u,
@@ -118,18 +121,22 @@ int main(void) {
     assert(doe_compiler_workspace_requirements(2u, &requirements, sizeof(requirements)) == DOE_COMPILER_OK);
     workspace = malloc(requirements.size_bytes);
     assert(workspace != NULL);
-    const unsigned dynamic = merges("v");
-    assert(dynamic >= 1u);
-    assert(merges("v&255u") == dynamic - 1u);
-    assert(merges("255u&v") == dynamic - 1u);
-    assert(merges("i32(v)&255") == dynamic - 1u);
-    assert(merges("7u") == dynamic - 1u);
-    assert(merges("v&256u") == dynamic);      /* Mask reaches the length. */
-    assert(merges("i32(v)&-1") == dynamic);   /* Negative mask: no proof. */
-    assert(merges("v|255u") == dynamic);      /* OR is unbounded. */
-    assert(merges("i") == dynamic);           /* Builtin range is not assumed. */
-    /* Resource indices clamp without a guard branch or zero Phi. */
-    Shape r = resource("o[i]=7u;");
+    const unsigned unclamped = selects("7u"), clamped_once = unclamped + 1u;
+    assert(selects("v") == clamped_once);
+    assert(selects("v&255u") == unclamped);
+    assert(selects("255u&v") == unclamped);
+    assert(selects("i32(v)&255") == unclamped);
+    assert(selects("v&256u") == clamped_once);      /* Mask reaches the length. */
+    assert(selects("i32(v)&-1") == clamped_once);   /* Negative mask: no proof. */
+    assert(selects("v|255u") == clamped_once);      /* OR is unbounded. */
+    assert(selects("i") == clamped_once);           /* Builtin range is not assumed. */
+    /* Function variables, pointers to them, values and vector steps. */
+    Shape r = resource("var a=array<u32,4>(1u,2u,3u,4u);a[i]=5u;let p=&a;f[0][0]=(*p)[i];");
+    assert(r.merges == 0u && r.phis == 0u && r.selects == 2u);
+    r = resource("let a=array<vec4<u32>,4>();f[0][0]=a[i][i];");
+    assert(r.merges == 0u && r.phis == 0u && r.selects == 2u);
+    /* Resource indices. */
+    r = resource("o[i]=7u;");
     assert(r.merges == 0u && r.phis == 0u && r.selects == 2u); /* runtime tail */
     r = resource("o[i32(i)-1]=o[i+1u];");
     assert(r.merges == 0u && r.phis == 0u && r.selects == 4u); /* signed, load and store */
@@ -161,7 +168,7 @@ int main(void) {
         &typed_result, sizeof(typed_result)) == DOE_COMPILER_INPUT_ERROR);
     free(space);
     free(workspace);
-    puts("Index guards: literal and masked-below-length indices unguarded; dynamic, wide, negative and OR masks guarded; "
-        "storage/uniform indices clamped branch-free; bounded buffer access drops only runtime-tail clamps");
+    puts("Index clamps: literal and masked-below-length indices unclamped; dynamic, wide, negative and OR masks clamped "
+        "branch-free for every root and for values; bounded buffer access drops only runtime-tail clamps");
     return 0;
 }

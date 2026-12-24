@@ -7,13 +7,14 @@ enum { RESULT_WORDS = 336, TOTAL_WORDS = 348, READBACK_BYTES = 1408, PREFIX_WORD
 
 /* Retained all_ops oracle from compiler/tests/test_atomic_vulkan.c. These
  * finite old-value/result tables are independent of every shader emitter.
- * Six storage cells give every lane its own cell under the storage clamp on
- * every target (compiler/targets/hlsl/AGENTS.md, compiler/src/spirv_clamp.c,
+ * Six cells in every array give each lane its own cell under the clamp
+ * (compiler/targets/hlsl/AGENTS.md, compiler/src/spirv_clamp.c,
  * compiler/targets/metal/AGENTS.md): lanes 1..5 use cells 0..4 and lane 0's -1
- * clamps to the last cell, 5. Workgroup indices keep their guard. When storage
+ * clamps to the last cell, 5. HLSL guards workgroup indices instead: lane 0's
+ * accesses are dropped and read zero. When storage
  * accesses are dropped instead, cell 5 keeps its seed and WGSL leaves lane 0's
  * storage results open. */
-static void expected_words(size_t binding,uint32_t *words,size_t count)
+static void expected_words(size_t binding,bool guarded,uint32_t *words,size_t count)
 {
     if (binding < 2) {
         assert(count == 6);
@@ -27,8 +28,8 @@ static void expected_words(size_t binding,uint32_t *words,size_t count)
     for (size_t lane = 0; lane < 6; ++lane) {
         for (size_t root = 0; root < 4; ++root) {
             size_t base = lane * 56 + root * 14;
-            for (size_t item = 0; item < 14; ++item) words[base + item] = 0;
-            if (root >= 2 && (lane == 0 || lane == 5)) continue;
+            for (size_t item = 0; item < 14; ++item) words[base + item] = 0; /* Workgroup memory starts at zero. */
+            if (root >= 2 && lane == 0 && guarded) continue;
             const size_t cell = lane == 0 ? 5u : lane - 1u;
             if (root == 0) words[base] = (uint32_t)((int32_t)cell - 8);
             if (root == 1) words[base] = (uint32_t)(cell + 10u);
@@ -62,7 +63,7 @@ int main(int argc,char **argv)
         wgpuQueueWriteBuffer(s.queue,buffers[binding],0,seeds,sizes[binding]);
         entries[binding] = (WGPUBindGroupEntry){.binding=(uint32_t)binding,
             .buffer=buffers[binding],.size=sizes[binding]};
-        expected_words(binding,expected + cursor,count);
+        expected_words(binding,adapter_class_backend() == WGPUBackendType_D3D12,expected + cursor,count);
         cursor += count;
     }
     assert(cursor == TOTAL_WORDS);
@@ -104,6 +105,6 @@ int main(int argc,char **argv)
     wgpuBufferUnmap(readback);
     wgpuBufferRelease(readback);
     consumer_finish(&s);
-    printf("PASS public all11 atomics: unchanged retained WGSL, signed/unsigned storage/workgroup old values, wrap, min/max, exchange success/failure, clamped or dropped storage and guarded workgroup OOB, 348 exact words, prefix/suffix and early releases %s\n",adapter_class_scope());
+    printf("PASS public all11 atomics: unchanged retained WGSL, signed/unsigned storage/workgroup old values, wrap, min/max, exchange success/failure, clamped or dropped storage and clamped or guarded workgroup OOB, 348 exact words, prefix/suffix and early releases %s\n",adapter_class_scope());
     return 0;
 }

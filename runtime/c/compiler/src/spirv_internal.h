@@ -90,8 +90,6 @@ bool spirv_matrix_member(Emitter *, uint32_t, uint32_t, TypeId);
 bool spirv_runtime_length(Emitter *, uint32_t, uint32_t);
 bool spirv_literal_index(const CompilerWorkspace *, uint32_t, uint32_t *);
 bool spirv_index_below(const CompilerWorkspace *, uint32_t, uint32_t);
-/* Storage/uniform resource accesses clamp their indices (spirv_clamp.c). */
-bool spirv_clamped_access(const IrInstruction *);
 /* The consumer bounds buffer accesses: runtime-tail indices are not clamped. */
 bool spirv_bounded_tail(const Emitter *);
 bool spirv_plan_clamps(Emitter *, const IrInstruction *);

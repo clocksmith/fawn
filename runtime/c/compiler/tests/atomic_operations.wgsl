@@ -1,8 +1,8 @@
 @group(0) @binding(0) var<storage, read_write> signed_cells: array<atomic<i32>>;
 @group(0) @binding(1) var<storage, read_write> unsigned_cells: array<atomic<u32>>;
 @group(0) @binding(2) var<storage, read_write> results: array<u32>;
-var<workgroup> signed_shared: array<atomic<i32>, 4>;
-var<workgroup> unsigned_shared: array<atomic<u32>, 4>;
+var<workgroup> signed_shared: array<atomic<i32>, 6>;
+var<workgroup> unsigned_shared: array<atomic<u32>, 6>;
 @compute @workgroup_size(6)
 fn main(@builtin(local_invocation_index) lane: u32) {
     let index = i32(lane) - 1;

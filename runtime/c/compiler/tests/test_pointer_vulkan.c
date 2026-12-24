@@ -136,10 +136,11 @@ int main(int argc, char **argv) {
     require(doe_vk_commands_wait(commands, UINT64_C(30000000000), &error), "wait");
     require(doe_vk_buffer_read(readback, 0, actual, sizeof(actual)), "readback");
     for (uint32_t lane = 0; lane < 5; ++lane) {
-        const int32_t index = (int32_t)lane - 1;
+        /* Lane 0's -1 and lane 4's 3 clamp to the last value. */
+        const uint32_t cell = lane == 0u || lane > 3u ? 2u : lane - 1u;
         const uint32_t expected[11] = {
-            index >= 0 && index < 3 ? 10u * (uint32_t)(index + 1) + 7u : 0u,
-            index == 0 ? 117u : 10u, index == 1 ? 127u : 20u, index == 2 ? 137u : 30u,
+            10u * (cell + 1u) + 7u,
+            cell == 0u ? 117u : 10u, cell == 1u ? 127u : 20u, cell == 2u ? 137u : 30u,
             41u, 34u, 16u, 6u, 9u, 18u, 12u
         };
         for (uint32_t i = 0; i < 11; ++i) if (actual[2 + lane * 11 + i] != expected[i]) {

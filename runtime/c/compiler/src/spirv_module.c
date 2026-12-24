@@ -461,12 +461,7 @@ bool spirv_plan_module(Emitter *e) {
         if (spirv_pointer_type(e, c->locals[i].type, 7u) == 0u) return false;
     for (uint32_t i = 0u; i < c->access_count; ++i) {
         const AccessStep *a = &c->accesses[i];
-        if (a->kind == ACCESS_INDEX_I32) (void)use_constant(e, ID_ZERO_I32);
-        if (a->kind == ACCESS_MEMBER || a->kind == ACCESS_COMPONENT) {
-            if (spirv_unsigned_constant(e, a->index) == 0u) return false;
-        } else if (a->input_type >= IR_PRIMITIVE_COUNT && c->types[a->input_type - IR_PRIMITIVE_COUNT].kind != TYPE_RUNTIME_ARRAY) {
-            if (spirv_unsigned_constant(e, c->types[a->input_type - IR_PRIMITIVE_COUNT].count) == 0u) return false;
-        }
+        if ((a->kind == ACCESS_MEMBER || a->kind == ACCESS_COMPONENT) && spirv_unsigned_constant(e, a->index) == 0u) return false;
     }
     for (uint32_t i = 0u; i < c->instruction_count; ++i) {
         const IrInstruction *ir = &c->instructions[i];
@@ -479,8 +474,7 @@ bool spirv_plan_module(Emitter *e) {
             } else e->values[ir->result] = spirv_reserve_ids(e, 1u);
         } else if (atomic_opcode(ir->opcode)) {
             const uint32_t storage = ir->operands.access.category == ROOT_WORKGROUP ? 4u : 12u;
-            if (spirv_pointer_type(e, atomic_element(c, ir), storage) == 0u ||
-                (ir->type != IR_VOID && !spirv_clamped_access(ir) && spirv_zero_constant(e, ir->type) == 0u)) return false;
+            if (spirv_pointer_type(e, atomic_element(c, ir), storage) == 0u) return false;
             (void)spirv_unsigned_constant(e, ir->operands.access.category == ROOT_WORKGROUP ? 2u : 1u);
             (void)spirv_unsigned_constant(e, 0u);
         } else if (ir->opcode == IR_IMAGE) {
@@ -528,11 +522,9 @@ bool spirv_plan_module(Emitter *e) {
                 category == ROOT_WORKGROUP ? c->workgroups[ir->operands.access.root].state.resolved.address_space : 7u;
             if (ir->opcode != IR_VALUE_ACCESS || ir->operands.access.value != NO_ID)
                 if (spirv_pointer_type(e, ir->type, storage) == 0u) return false;
-            /* A guarded load merges a typed zero and a raw uniform load starts its
-             * composite from one; other clamped loads use none. */
-            const bool raw = category == ROOT_RESOURCE && spirv_uniform_raw(e, &c->resources[ir->operands.access.root]);
-            if (ir->opcode != IR_ACCESS_STORE && (raw || !spirv_clamped_access(ir)) &&
-                spirv_zero_constant(e, ir->type) == 0u) return false;
+            /* A raw uniform load starts its composite from a typed zero. */
+            if (ir->opcode != IR_ACCESS_STORE && category == ROOT_RESOURCE &&
+                spirv_uniform_raw(e, &c->resources[ir->operands.access.root]) && spirv_zero_constant(e, ir->type) == 0u) return false;
             if (category == ROOT_WORKGROUP && storage != MODULE_IMMEDIATE && spirv_workgroup_zero(e, ir->type) == 0u) return false;
         }
     }

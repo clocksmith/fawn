@@ -284,8 +284,8 @@ runtime-array tails and atomics, to the last valid element: min(uint(index), las
 where last is count - 1 for a fixed array or vector and max(count, 1) - 1 for a
 runtime tail. WGSL robustness permits any in-bounds element, so the access runs
 unconditionally inside the declared extent, with no zero load, dropped store or
-access guard. SPIR-V forms the clamp branch-free with OpULessThan/OpSelect over
-OpArrayLength ([spirv_clamp.c](src/spirv_clamp.c)); Vulkan devices require
+access guard. SPIR-V forms the clamp branch-free with OpULessThan/OpSelect, for
+these buffers over OpArrayLength ([spirv_clamp.c](src/spirv_clamp.c)); Vulkan devices require
 robustBufferAccess, which bounds the empty-tail case below the reflected minimum.
 
 Metal and Direct3D compilers may assume that every loop ends. Apple's removes
@@ -325,8 +325,8 @@ or without a writable storage resource, the output is unchanged. `make test-writ
 checks this and runs `spirv-val` on the marked modules.
 MSL writes min/max over the slot-30 size table ([its charter](targets/metal/AGENTS.md))
 and HLSL reads sizes from a runtime-supplied table ([its charter](targets/hlsl/AGENTS.md)).
-MSL clamps workgroup, private, function and value roots in the same way. SPIR-V and
-HLSL guard each access step of these roots before pointer formation: out-of-bounds
+MSL and SPIR-V clamp workgroup, private, function and value roots in the same way.
+HLSL guards each access step of these roots before pointer formation: out-of-bounds
 loads produce typed zero and stores discard independently. In both forms the result
 of an inner OOB load may still be a valid outer index. Bounds do not establish
 descriptor overlap/race safety.
@@ -426,7 +426,7 @@ workgroup roots, including arrays and structures. Atomic-containing types have
 normal source layout but cannot be loaded, assigned or constructed by value.
 All eleven standard scalar atomic builtins use direct address expressions and
 the shared access-path owner; first-class pointer values/formals remain separate.
-Dynamic OOB paths are guarded before pointer formation and atomic execution:
+Dynamic OOB indices are clamped like those of other accesses. Where HLSL guards them,
 loads/updates yield zero, stores are discarded, and compare-exchange yields
 `old_value=0, exchanged=false`. Address indices and value arguments execute once
 in source order. Every atomic result is nonuniform for collective analysis.

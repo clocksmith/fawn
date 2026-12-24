@@ -332,7 +332,7 @@ static bool emit_call(Emitter *e, const IrProgram *program, const IrInstruction 
     return !e->failed;
 }
 /* Access traversal uses V, not a local array proportional to type/path depth.
- * The reverse chain is retained until its one guarded pointer/extract is emitted. */
+ * The reverse chain is retained until its one pointer/extract is emitted. */
 static bool access_walk(Emitter *e, uint32_t path) {
     CompilerWorkspace *c = e->program;
     c->walk_count = 0u;
@@ -345,12 +345,10 @@ static bool access_walk(Emitter *e, uint32_t path) {
     }
     return true;
 }
-/* Resolves each indexed step's access-chain cursor. Resource roots clamp
- * (spirv_clamp.c) and leave *condition 0; other roots AND one guard per step. */
-static bool access_condition(Emitter *e, const IrInstruction *ir, uint32_t *condition) {
+/* Resolves each step's access-chain cursor. An index that is not provably in
+ * range clamps to its last valid element (spirv_clamp.c), so no access branches. */
+static bool access_cursors(Emitter *e, const IrInstruction *ir) {
     CompilerWorkspace *c = e->program;
-    const bool clamped = spirv_clamped_access(ir);
-    *condition = 0u;
     for (uint32_t i = c->walk_count; i != 0u; --i) {
         WalkItem *w = &c->walk[i - 1u];
         const AccessStep *a = &c->accesses[w->object];
@@ -358,51 +356,16 @@ static bool access_condition(Emitter *e, const IrInstruction *ir, uint32_t *cond
             w->cursor = spirv_unsigned_constant(e, a->index); continue;
         }
         const TypeRecord *input = &c->types[a->input_type - IR_PRIMITIVE_COUNT];
-        uint32_t length;
         if (input->kind == TYPE_RUNTIME_ARRAY && ir->operands.access.category != ROOT_RESOURCE)
             return spirv_emit_error(e, a->source_offset, "runtime array access without resource root");
-        if (clamped && (input->kind == TYPE_RUNTIME_ARRAY || !spirv_index_below(c, a->index, input->count))) {
-            uint32_t index = e->values[a->index];
-            if (a->kind == ACCESS_INDEX_I32) {
-                const uint32_t converted = spirv_reserve_ids(e, 1u);
-                EMIT(OP_BITCAST, ID_U32, converted, index);
-                index = converted;
-            }
-            if (!spirv_clamp_index(e, ir, input, index, &w->cursor)) return false;
-            continue;
-        }
-        if (input->kind == TYPE_RUNTIME_ARRAY) {
-            length = spirv_reserve_ids(e, 1u);
-            if (!spirv_runtime_length(e, ir->operands.access.root, length)) return false;
-        } else if (spirv_index_below(c, a->index, input->count)) {
-            uint32_t index = e->values[a->index];
-            if (a->kind == ACCESS_INDEX_I32) {
-                const uint32_t converted = spirv_reserve_ids(e, 1u);
-                EMIT(OP_BITCAST, ID_U32, converted, index);
-                index = converted;
-            }
-            w->cursor = index;
-            continue;
-        } else length = spirv_unsigned_constant(e, input->count);
-        uint32_t index = e->values[a->index], check;
+        uint32_t index = e->values[a->index];
         if (a->kind == ACCESS_INDEX_I32) {
-            const uint32_t nonnegative = spirv_reserve_ids(e, 1u), converted = spirv_reserve_ids(e, 1u), upper = spirv_reserve_ids(e, 1u);
-            check = spirv_reserve_ids(e, 1u);
-            EMIT(OP_SGREATER_EQUAL, ID_BOOL, nonnegative, index, ID_ZERO_I32);
+            const uint32_t converted = spirv_reserve_ids(e, 1u);
             EMIT(OP_BITCAST, ID_U32, converted, index);
-            EMIT(OP_ULESS_THAN, ID_BOOL, upper, converted, length);
-            EMIT(OP_LOGICAL_AND, ID_BOOL, check, nonnegative, upper);
             index = converted;
-        } else {
-            check = spirv_reserve_ids(e, 1u);
-            EMIT(OP_ULESS_THAN, ID_BOOL, check, index, length);
         }
-        w->cursor = index;
-        if (*condition != 0u) {
-            const uint32_t combined = spirv_reserve_ids(e, 1u);
-            EMIT(OP_LOGICAL_AND, ID_BOOL, combined, *condition, check);
-            *condition = combined;
-        } else *condition = check;
+        if (input->kind != TYPE_RUNTIME_ARRAY && spirv_index_below(c, a->index, input->count)) w->cursor = index;
+        else if (!spirv_clamp_index(e, ir, input, index, &w->cursor)) return false;
     }
     return !e->failed;
 }
@@ -420,18 +383,8 @@ static bool emit_pointer_access(Emitter *e, const IrInstruction *ir) {
         category == ROOT_POINTER ? e->values[c->limits.instructions + 1u + root] : e->local_base + (local - e->local_start);
     if (category == ROOT_VALUE) { EMIT(OP_STORE, base, e->values[root]); }
     if (!access_walk(e, ir->operands.access.path)) return false;
-    uint32_t condition;
-    if (!access_condition(e, ir, &condition)) return false;
-    const uint32_t predecessor = e->current_label;
-    uint32_t body = 0u, merge = 0u;
-    if (condition != 0u) {
-        body = spirv_reserve_ids(e, 1u); merge = spirv_reserve_ids(e, 1u);
-        EMIT(OP_SELECTION_MERGE, merge, 0u);
-        EMIT(OP_BRANCH_CONDITIONAL, condition, body, merge);
-        EMIT(OP_LABEL, body);
-        e->current_label = body;
-    }
-    const uint32_t loaded = store ? 0u : condition == 0u ? e->values[ir->result] : spirv_reserve_ids(e, 1u);
+    if (!access_cursors(e, ir)) return false;
+    const uint32_t loaded = store ? 0u : e->values[ir->result];
     if (resource != NULL && spirv_uniform_raw(e, resource)) {
         if (store || !spirv_uniform_load(e, ir, loaded)) return false;
     } else {
@@ -462,12 +415,6 @@ static bool emit_pointer_access(Emitter *e, const IrInstruction *ir) {
         else { EMIT(OP_LOAD, spirv_target_type(e, ir->type), loaded, pointer); }
     }
     if (!spirv_marks_buffer(e, ir)) return false;
-    if (condition != 0u) {
-        EMIT(OP_BRANCH, merge);
-        EMIT(OP_LABEL, merge);
-        if (!store) { EMIT(OP_PHI, spirv_target_type(e, ir->type), e->values[ir->result], loaded, e->current_label, spirv_zero_constant(e, ir->type), predecessor); }
-        e->current_label = merge;
-    }
     c->walk_count = 0u;
     return !e->failed;
 }
@@ -492,22 +439,12 @@ static bool emit_value_access(Emitter *e, const IrInstruction *ir) {
         } else {
             if (i != 1u || c->types[a->input_type - IR_PRIMITIVE_COUNT].kind != TYPE_VECTOR)
                 return spirv_emit_error(e, a->source_offset, "dynamic array value access requires Function temporary");
-            /* The selected one-step suffix retains the same common guard owner. */
+            /* Only the last step is left to resolve. */
             const uint32_t saved_count = c->walk_count;
             c->walk_count = 1u;
-            uint32_t condition;
-            if (!access_condition(e, ir, &condition)) return false;
+            if (!access_cursors(e, ir)) return false;
             c->walk_count = saved_count;
-            const uint32_t predecessor = e->current_label;
-            const uint32_t body = spirv_reserve_ids(e, 1u), merge = spirv_reserve_ids(e, 1u), extracted = spirv_reserve_ids(e, 1u);
-            EMIT(OP_SELECTION_MERGE, merge, 0u);
-            EMIT(OP_BRANCH_CONDITIONAL, condition, body, merge);
-            EMIT(OP_LABEL, body);
-            EMIT(OP_VECTOR_EXTRACT_DYNAMIC, spirv_target_type(e, a->output_type), extracted, value, c->walk[0].cursor);
-            EMIT(OP_BRANCH, merge);
-            EMIT(OP_LABEL, merge);
-            EMIT(OP_PHI, spirv_target_type(e, ir->type), result, extracted, body, spirv_zero_constant(e, ir->type), predecessor);
-            e->current_label = merge;
+            EMIT(OP_VECTOR_EXTRACT_DYNAMIC, spirv_target_type(e, a->output_type), result, value, c->walk[0].cursor);
         }
         value = result;
     }

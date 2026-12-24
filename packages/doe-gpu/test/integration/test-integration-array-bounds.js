@@ -19,7 +19,7 @@ const STORES = {
   workgroup: ['shared_.items[i] = value;', 'shared_'], pointer: ['store(&local.items, i, value);', 'local'],
 };
 
-async function run(indexType) {
+async function run(indexType, LOADS, STORES) {
   const loads = Object.values(LOADS), stores = Object.values(STORES);
   const code = `
     struct Guarded { before: u32, items: array<u32, 4>, after: u32 }
@@ -92,6 +92,11 @@ async function run(indexType) {
   });
 }
 
-for (const indexType of ['u32', 'i32']) await run(indexType);
+// Small shaders: with all stores in one, LLVM 19's AVX-512 code generation fails
+// under llvmpipe ("Cannot emit physreg copy instruction").
+for (const indexType of ['u32', 'i32']) {
+  await run(indexType, LOADS, {});
+  for (const [name, store] of Object.entries(STORES)) await run(indexType, {}, { [name]: store });
+}
 device.destroy();
 process.stdout.write('ok: out-of-bounds indices stay inside their array\n');

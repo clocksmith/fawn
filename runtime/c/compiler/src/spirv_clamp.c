@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MIT
  * Copyright (c) 2026 Doe contributors
- * Index proofs and resource index clamps for SPIR-V access chains.
+ * Index proofs and index clamps for SPIR-V access chains.
  *
- * Storage and uniform buffer roots clamp every dynamic index to its last valid
+ * Every root clamps every dynamic index to its last valid
  * element, min(uint(index), last), where last is count - 1 for a fixed array or
  * vector and max(OpArrayLength, 1) - 1 for a runtime tail. Both are written with
  * core OpULessThan/OpSelect (no branch and no extended-instruction import): a
@@ -10,8 +10,8 @@
  * empty runtime tail's length - 1 wraps above the length, selecting the length
  * (0), so it clamps to element 0. The access then runs
  * unconditionally inside the declared extent; WGSL robustness permits any
- * in-bounds element. Workgroup, private, function and value roots keep their
- * guards (spirv.c access_condition).
+ * in-bounds element. A pointer parameter is always a whole function variable
+ * here: calls with any other pointer were specialized (pointer_lower.c).
  *
  * With DOE_COMPILER_BOUNDED_BUFFER_ACCESS the consumer's device bounds every
  * buffer access by its bound range (zero loads, discarded stores), so a
@@ -43,15 +43,14 @@ bool spirv_index_below(const CompilerWorkspace *c, uint32_t semantic, uint32_t l
 bool spirv_bounded_tail(const Emitter *e) {
     return (e->program->module_flags & MODULE_BOUNDED_BUFFER_ACCESS) != 0u;
 }
-bool spirv_clamped_access(const IrInstruction *ir) {
-    return ir->operands.access.category == ROOT_RESOURCE &&
-        (ir->opcode == IR_ACCESS_LOAD || ir->opcode == IR_ACCESS_STORE || atomic_opcode(ir->opcode));
+static bool accesses_memory(const IrInstruction *ir) {
+    return ir->opcode == IR_ACCESS_LOAD || ir->opcode == IR_ACCESS_STORE || ir->opcode == IR_VALUE_ACCESS || atomic_opcode(ir->opcode);
 }
-/* Declares exactly the constants the clamps of one resource access use,
+/* Declares exactly the constants the clamps of one access use,
  * before any body is serialized. */
 bool spirv_plan_clamps(Emitter *e, const IrInstruction *ir) {
     const CompilerWorkspace *c = e->program;
-    if (!spirv_clamped_access(ir)) return true;
+    if (!accesses_memory(ir)) return true;
     for (uint32_t path = ir->operands.access.path; path != NO_ID; path = c->accesses[path].parent) {
         if (path >= c->access_count) return spirv_emit_error(e, 0u, "invalid typed access path");
         const AccessStep *a = &c->accesses[path];
