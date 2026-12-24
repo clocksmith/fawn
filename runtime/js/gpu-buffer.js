@@ -149,7 +149,7 @@ function mapBuffer(state, mode, offset, requestedSize) {
     pending.cancel = message => {
       if (!settle()) return;
       state.mapState = MAP_STATE.UNMAPPED;
-      setImmediate(reject, abortError(message));
+      reject(abortError(message));
     };
     state.pendingMap = pending;
     state.mapState = MAP_STATE.PENDING;
@@ -160,7 +160,8 @@ function mapBuffer(state, mode, offset, requestedSize) {
     }
     if (problem !== null) {
       core.report('validation', `mapAsync: ${problem}`);
-      setImmediate(() => {
+      // After the app's own code, so unmap() can still win, and before any onSubmittedWorkDone() it asks for next.
+      queueMicrotask(() => {
         if (!settle()) return;
         state.mapState = MAP_STATE.UNMAPPED;
         reject(operationError(`mapAsync: ${problem}`));
@@ -211,8 +212,11 @@ function flushMapping(state, mapping) {
   const { driver } = state.device;
   const isHostVisible = (state.usage & (MAP_READ | MAP_WRITE)) !== 0;
   for (const { offset, size, arrayBuffer } of mapping.ranges) {
-    // A range the app transferred away has no bytes left to write.
-    if (size === 0 || arrayBuffer.byteLength !== size) continue;
+    if (size === 0) continue;
+    if (arrayBuffer.byteLength !== size) { // no host lets us refuse every way to transfer it
+      state.device.report('validation', 'unmap: a mapped range was transferred away, so what was written to it is lost');
+      continue;
+    }
     const bytes = new Uint8Array(arrayBuffer);
     if (isHostVisible) driver.writeMapped(state.native, offset, bytes);
     else driver.writeBuffer(state.native, offset, bytes);

@@ -83,6 +83,33 @@ deviceTest('unmap wins over the validation error of the map it cancels', async d
   assert.equal(buffer.mapState, 'unmapped');
 });
 
+deviceTest('a map that fails settles before a later onSubmittedWorkDone', async device => {
+  const buffer = device.createBuffer({ size: 16, usage: B.MAP_READ | B.COPY_DST });
+  const order = [];
+  const note = (name, promise) => promise.then(() => order.push(`${name} resolved`), () => order.push(`${name} rejected`));
+  const cancelled = note('map', buffer.mapAsync(GPUMapMode.READ));
+  buffer.unmap();
+  await Promise.all([cancelled, note('work', device.queue.onSubmittedWorkDone())]);
+  assert.deepEqual(order.splice(0), ['map rejected', 'work resolved'], 'cancelled by unmap()');
+  await isRefused(device, () => Promise.all([note('map', buffer.mapAsync(GPUMapMode.WRITE)), note('work', device.queue.onSubmittedWorkDone())]));
+  assert.deepEqual(order, ['map rejected', 'work resolved'], 'refused by validation');
+});
+
+deviceTest('taking a mapped range away is refused, or unmap reports the lost bytes', async device => {
+  const ways = { structuredClone: range => structuredClone(range, { transfer: [range] }), transfer: range => range.transfer() };
+  const silent = [];
+  for (const [name, take] of Object.entries(ways)) {
+    const buffer = device.createBuffer({ size: 16, usage: B.COPY_SRC, mappedAtCreation: true });
+    const range = buffer.getMappedRange();
+    new Uint32Array(range).fill(7);
+    try { take(range); } catch { /* refused, so the bytes must arrive */ }
+    const message = await validationError(device, () => buffer.unmap());
+    const words = await readWords(device, buffer);
+    if (message === null && words.some(word => word !== 7)) silent.push(name);
+  }
+  assert.deepEqual(silent, [], 'bytes lost without an error');
+});
+
 deviceTest('bad arguments throw at the call and are not validation errors', async device => {
   assert.throws(() => device.createBuffer({ size: 15, usage: B.COPY_SRC, mappedAtCreation: true }), RangeError);
   const label = { toString() { throw new Error('from the label'); } };
