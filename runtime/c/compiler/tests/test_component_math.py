@@ -182,10 +182,10 @@ class ComponentMath(unittest.TestCase):
         self.assertFalse(any(op == 12 for op, _ in code))
 
     def test_two_argument_domains_order_and_resolution(self):
-        self.compile('const invalid=pow(-2.0,2.0);' + ENTRY + '{}', 'outside its domain')
+        for expression in ['pow(-2.0,2.0)', 'pow(0.0,0.0)', 'pow(-0.0,0.0)', 'pow(0.0,-1.0)', 'pow(vec2f(1,0),vec2f(1,0))']:
+            self.compile('const invalid=' + expression + ';' + ENTRY + '{}', 'outside its domain')
         self.compile(ENTRY + '{let skipped=false && (pow(-2.0,2.0)==4.0);}')
-        for expression in ['pow(0.0,-1.0)', 'pow(1e38f,2.0f)']:
-            self.compile('const invalid=' + expression + ';' + ENTRY + '{}', 'not finite')
+        self.compile('const invalid=pow(1e38f,2.0f);' + ENTRY + '{}', 'not finite')
         for expression in ['pow(2i,3i)', 'atan2(1u,2u)', 'pow(2.0)',
                            'atan2(1.0,2.0,3.0)']:
             self.compile(ENTRY + '{return;let invalid=' + expression + ';}', 'builtin')

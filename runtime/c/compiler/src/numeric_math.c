@@ -14,7 +14,8 @@ bool numeric_math(Source *source, size_t offset, NumericBuiltinKind kind,
         (kind == BUILTIN_ATANH && (input < -1.0 || input > 1.0)) ||
         ((kind == BUILTIN_LOG || kind == BUILTIN_LOG2) && input <= 0.0) ||
         ((kind == BUILTIN_SQRT || kind == BUILTIN_INVERSE_SQRT) && input < 0.0) ||
-        (kind == BUILTIN_POW && input < 0.0))
+        /* pow is exp2(other * log2(input)), so zero has no power of zero or less. */
+        (kind == BUILTIN_POW && (input < 0.0 || (input == 0.0 && other <= 0.0))))
         return source_error(source, DOE_COMPILER_SEMANTIC_ERROR, offset,
                             "constant numeric builtin operand is outside its domain");
     const float narrow = single ? (float)input : 0.0f;
