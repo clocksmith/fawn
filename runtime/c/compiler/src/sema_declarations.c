@@ -502,6 +502,9 @@ static bool declarations_valid(Source *s) {
         if (i < c->constant_decl_count && (c->constant_decls[i].state & DECLARATION_ASSERT) != 0u) continue;
         const NameSpan name = module_name(c, i, nominal_count);
         if (!sema_valid_name(s, name)) return false;
+        if ((c->module_flags & source_enumerant(s, name)) != 0u)
+            return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, name.offset,
+                "declaration hides an address space or access mode that the module uses");
         for (uint32_t j = 0u;j<i;++j) {
             if (j < c->constant_decl_count && (c->constant_decls[j].state & DECLARATION_ASSERT) != 0u) continue;
             if (source_spans_equal(s, name, module_name(c, j, nominal_count)))

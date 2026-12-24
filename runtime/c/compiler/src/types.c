@@ -5,9 +5,9 @@
 NameSpan source_name_at(const Source *s, uint32_t offset) {
     uint32_t n = 0u;
     while ((size_t)offset+n<s->length) {
-        const char c = s->source[(size_t)offset+n];
-        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_')) break;
-        ++n;
+        const uint32_t bytes = source_name_bytes(s, (size_t)offset+n, false);
+        if (bytes == 0u) break;
+        n += bytes;
     }
     return (NameSpan){offset, n};
 }
@@ -16,6 +16,13 @@ bool source_spans_equal(const Source *s, NameSpan a, NameSpan b) {
 }
 bool source_span_is(const Source *s, NameSpan a, const char *text) {
     return a.length == strlen(text) && memcmp(s->source+a.offset, text, a.length) == 0;
+}
+/* The module flag of a predeclared address space or access mode, or 0. */
+uint32_t source_enumerant(const Source *s, NameSpan name) {
+    static const char *const words[] = {"function", "private", "workgroup", "uniform", "storage", "immediate", "read", "read_write"};
+    for (uint32_t i = 0u; i < sizeof(words) / sizeof(*words); ++i)
+        if (source_span_is(s, name, words[i])) return (uint32_t)MODULE_FIRST_ENUMERANT << i;
+    return 0u;
 }
 TypeId type_leaf(const CompilerWorkspace *c, TypeId id) {
     if (id<IR_PRIMITIVE_COUNT) return id;

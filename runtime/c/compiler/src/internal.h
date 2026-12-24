@@ -228,7 +228,8 @@ typedef struct {
 } CompilerLimits;
 enum { LIMIT_LEGACY = 1u, LIMIT_SINGULAR = 2u, LIMIT_MODULE = 4u };
 enum { MODULE_SUBGROUPS = 1u, MODULE_STANDARD_UNIFORM = 2u, MODULE_CORE_BINDINGS = 4u, MODULE_F16 = 8u, MODULE_DISABLE_F16 = 16u, MODULE_DISABLE_SUBGROUPS = 32u, MODULE_CLIP_DISTANCES = 64u, MODULE_PRIMITIVE_INDEX = 128u, MODULE_DUAL_SOURCE_BLENDING = 256u, MODULE_DISABLE_CLIP_DISTANCES = 512u, MODULE_DISABLE_PRIMITIVE_INDEX = 1024u, MODULE_DISABLE_DUAL_SOURCE_BLENDING = 2048u, MODULE_BOUNDED_BUFFER_ACCESS = 4096u, MODULE_WRITE_MARKS = 8192u,
-    MODULE_DEPTH_AT_CENTER = 16384u, MODULE_W_AT_CENTER = 32768u };
+    MODULE_DEPTH_AT_CENTER = 16384u, MODULE_W_AT_CENTER = 32768u,
+    MODULE_FIRST_ENUMERANT = 65536u /* and the bits above: source_enumerant */ };
 /* Facts about the consumer's device that only the SPIR-V target knows. */
 #define SPIRV_SEMANTICS (DOE_COMPILER_BOUNDED_BUFFER_ACCESS | DOE_COMPILER_WRITE_MARKS | \
     DOE_COMPILER_DEPTH_AT_CENTER | DOE_COMPILER_W_AT_CENTER)
@@ -329,9 +330,12 @@ bool reflect_version_admit(Source *, uint32_t);
 bool reflect_legacy_admit(Source *, const CompilerWorkspace *, bool);
 void reflect_program(const Source *, const CompilerWorkspace *, DoeCompilerReflection *);
 void reflect_program_v2(const Source *, const CompilerWorkspace *, DoeCompilerReflectionV2 *);
+/* The bytes of the code point here if a name may begin with it, or continue with it; otherwise 0. */
+uint32_t source_name_bytes(const Source *, size_t, bool start);
 NameSpan source_name_at(const Source *, uint32_t);
 bool source_spans_equal(const Source *, NameSpan, NameSpan);
 bool source_span_is(const Source *, NameSpan, const char *);
+uint32_t source_enumerant(const Source *, NameSpan);
 bool type_matrix(const CompilerWorkspace *, TypeId);
 bool type_pointer(const CompilerWorkspace *, TypeId);
 bool type_pointer_writable(const CompilerWorkspace *, TypeId);

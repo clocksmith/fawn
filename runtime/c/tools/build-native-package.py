@@ -263,6 +263,7 @@ def build_package(repo: Path, revision: str, build: Path, destination: Path,
         # the Lean inputs supply the manifest's lean_proof record.
         subprocess.run(["git", "archive", "--format=tar", commit, "runtime/c",
                         "runtime/vendor/webgpu-headers", "runtime/vendor/spirv-headers/LICENSE", "LICENSE",
+                        "runtime/vendor/unicode/LICENSE",
                         # The Windows compiler builder executes its ordinary
                         # native consumer against this retained shader fixture.
                         "bench/inference-pipeline/kernels/residual.wgsl",
@@ -322,6 +323,7 @@ def build_package(repo: Path, revision: str, build: Path, destination: Path,
     shutil.copy2(source / "LICENSE", candidate / "licenses/Doe.txt")
     shutil.copy2(source / "runtime/vendor/spirv-headers/LICENSE",
                  candidate / "licenses/Khronos-SPIRV-Headers.txt")
+    shutil.copy2(source / "runtime/vendor/unicode/LICENSE", candidate / "licenses/Unicode.txt")
     copy_symbol_inventories(owner, candidate)
     shutil.copy2(owner / "tests/procedures.cpp", candidate / "procedures.cpp")
     consumer_runpath = "@executable_path/../lib" if system == "Darwin" else "$ORIGIN/../lib"

@@ -87,6 +87,13 @@ extended instruction set. They are instruction definitions, not compiler
 implementation. C native package archives include the Khronos notice from
 `runtime/vendor/spirv-headers/LICENSE`.
 
+## Unicode identifier table (Unicode License V3)
+
+`runtime/c/compiler/src/unicode_identifiers.h` lists the characters a WGSL name may
+contain. `runtime/c/compiler/tools/unicode_identifiers.py` generates it from the
+`DerivedCoreProperties.txt` of Unicode 14.0.0. The license is retained at
+`runtime/vendor/unicode/LICENSE`.
+
 ## ONNX Runtime plugin EP headers (MIT)
 
 Doe vendors ONNX Runtime public plugin-EP headers under:

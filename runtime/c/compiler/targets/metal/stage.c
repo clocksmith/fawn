@@ -173,10 +173,6 @@ void metal_entry_name(MetalEmitter *e, uint32_t function) {
         metal_error(e, "Metal entry name span is invalid");
         return;
     }
-    if (!target_entry_ascii(e->source, name)) {
-        metal_error(e, "Metal entry name is not an ASCII shader identifier");
-        return;
-    }
     /* The reserved target prefix also remaps short source collisions. Exact
      * module function identity makes the actual names injective without hashes. */
     if (target_entry_short_name(e->source, name)) {

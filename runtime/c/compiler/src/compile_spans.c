@@ -16,12 +16,9 @@ bool compiler_selection_shape(Source *s, const DoeCompilerEntrySelectionV5 *sele
             source_error(s,DOE_COMPILER_INPUT_ERROR,0u,"NONE and AUTO selection require no name");
     if (selection->name==NULL || selection->name_length==0u || selection->name_length>s->length)
         return source_error(s,DOE_COMPILER_INPUT_ERROR,0u,"NAME selection requires identifier bytes within source length");
-    for (size_t i=0u;i<selection->name_length;++i) {
-        const char ch=selection->name[i];
-        if (ch!='_' && !(ch>='A' && ch<='Z') && !(ch>='a' && ch<='z') && !(i!=0u && ch>='0' && ch<='9'))
-            return source_error(s,DOE_COMPILER_INPUT_ERROR,0u,"entry selection name must be an ASCII identifier");
-    }
-    return true;
+    const Source name={.source=selection->name,.length=selection->name_length};
+    return (source_name_bytes(&name,0u,true)!=0u && source_name_at(&name,0u).length==name.length) ||
+        source_error(s,DOE_COMPILER_INPUT_ERROR,0u,"entry selection name must be a WGSL identifier");
 }
 bool compiler_select_entry(Source *s, const DoeCompilerEntrySelectionV5 *selection, uint32_t *selected) {
     const CompilerWorkspace *c=s->compiler;

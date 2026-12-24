@@ -57,13 +57,8 @@ static void check_target(bool metal, const char *source, char names[3][81]) {
     free(fixture);
     free(workspace);
 }
-int main(void) {
-    char names[3][81], source[1024];
-    memset(names, 0, sizeof(names));
-    memset(names[0], 'x', 80u);
-    memset(names[1], 'x', 80u);
-    names[0][79] = 'a'; names[1][79] = 'b';
-    strcpy(names[2], "doe_long_entry_0");
+static void check_names(char names[3][81]) {
+    char source[1024];
     int size = snprintf(source, sizeof(source),
         "@compute @workgroup_size(1) fn %s(){}"
         "@compute @workgroup_size(1) fn %s(){}"
@@ -71,6 +66,18 @@ int main(void) {
     assert(size > 0 && (size_t)size < sizeof(source));
     check_target(false, source, names);
     check_target(true, source, names);
+}
+int main(void) {
+    char names[3][81];
+    memset(names, 0, sizeof(names));
+    memset(names[0], 'x', 80u);
+    memset(names[1], 'x', 80u);
+    names[0][79] = 'a'; names[1][79] = 'b';
+    strcpy(names[2], "doe_long_entry_0");
+    check_names(names);
+    /* One accented letter in two spellings, which are two names, and one letter of three bytes. */
+    char letters[3][81] = {"\xc3\xa9", "e\xcc\x81", "\xe5\x80\xa4"};
+    check_names(letters);
     puts("Text entry metadata: full source selection and collision-free actual target names passed");
     return 0;
 }

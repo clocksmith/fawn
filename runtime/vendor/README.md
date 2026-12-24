@@ -6,5 +6,5 @@ package addon and the benchmark tools. The pin and SHA-256 are in
 upstream BSD license accompanies the header. These are ordinary files on every
 platform; builds do not depend on symlinks.
 
-`spirv-headers/LICENSE` is the Khronos notice included in C native package
-archives.
+`spirv-headers/LICENSE` is the Khronos notice and `unicode/LICENSE` the Unicode
+notice included in C native package archives.

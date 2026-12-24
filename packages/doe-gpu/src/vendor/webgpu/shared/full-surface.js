@@ -173,6 +173,7 @@ function withoutShaderComments(code) {
   let depth = 0;
   let from = 0;
   const marks = /\/\/|\/\*|\*\//g;
+  const lineBreak = /[\n\v\f\r\u0085\u2028\u2029]/g;
   for (let mark = marks.exec(code); mark !== null; mark = marks.exec(code)) {
     if (mark[0] === '*/') {
       if (depth > 0 && --depth === 0) from = marks.lastIndex;
@@ -180,8 +181,8 @@ function withoutShaderComments(code) {
       if (depth++ === 0) kept += `${code.slice(from, mark.index)} `;
     } else if (depth === 0) {
       kept += code.slice(from, mark.index);
-      const end = code.indexOf('\n', mark.index);
-      from = end === -1 ? code.length : end;
+      lineBreak.lastIndex = mark.index;
+      from = lineBreak.exec(code)?.index ?? code.length;
       marks.lastIndex = from;
     }
   }
@@ -197,8 +198,8 @@ function inferShaderEntryPoint(shader, explicitEntryPoint, stage, path, label) {
   const code = shader?._code;
   if (typeof code === 'string' && code.length > 0) {
     const pattern = new RegExp(
-      `@${escapeRegexLiteral(stage)}\\b(?:\\s+@\\w+(?:\\([^)]*\\))?)*\\s+fn\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*\\(`,
-      'g',
+      `@${escapeRegexLiteral(stage)}\\b(?:\\s+@\\w+(?:\\([^)]*\\))?)*\\s+fn\\s+([_\\p{XID_Start}][\\p{XID_Continue}]*)\\s*\\(`,
+      'gu',
     );
     const names = Array.from(withoutShaderComments(code).matchAll(pattern), (match) => match[1]);
     if (names.length === 1) {

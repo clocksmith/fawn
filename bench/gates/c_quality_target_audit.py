@@ -87,6 +87,7 @@ PINNED_DEPENDENCY_PATHS = (
     "runtime/vendor/webgpu-headers/webgpu.h",
     "runtime/vendor/webgpu-headers/LICENSE",
     "runtime/vendor/spirv-headers/LICENSE",
+    "runtime/vendor/unicode/LICENSE",
     "runtime/bridge/onnxruntime-ep/vendor/onnxruntime/include/onnxruntime_c_api.h",
     "runtime/bridge/onnxruntime-ep/vendor/onnxruntime/include/onnxruntime_ep_c_api.h",
     "runtime/bridge/onnxruntime-ep/vendor/onnxruntime/LICENSE",

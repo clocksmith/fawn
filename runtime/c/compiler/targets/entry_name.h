@@ -17,7 +17,7 @@ static inline bool target_entry_ascii(const Source *source, NameSpan name) {
 static inline bool target_entry_short_name(const Source *source, NameSpan name) {
     static const char prefix[] = "doe_long_entry_";
     if (name.offset > source->length || name.length > source->length - name.offset) return false;
-    return name.length > 63u ||
+    return name.length > 63u || !target_entry_ascii(source, name) ||
         (name.length >= sizeof(prefix) - 1u &&
          memcmp(source->source + name.offset, prefix, sizeof(prefix) - 1u) == 0);
 }

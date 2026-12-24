@@ -21,24 +21,32 @@ const device = await adapter.requestDevice();
 const { GPUPipelineError, GPUValidationError } = target;
 const vertex = device.createShaderModule({ code: '@vertex fn main() -> @builtin(position) vec4f { return vec4f(0.0, 0.0, 0.0, 1.0); }' });
 const fragment = device.createShaderModule({ code: '@fragment fn main() -> @location(0) vec4f { return vec4f(1.0); }' });
-const descriptor = (vertexEntry, fragmentEntry) => ({
+// WGSL names may hold letters beyond ASCII, and U+2028 ends a line comment.
+const letters = device.createShaderModule({
+  code: `// @vertex fn old() {}\u2028@vertex fn \u00e9t\u00e9() -> @builtin(position) vec4f { return vec4f(0.0, 0.0, 0.0, 1.0); }
+    @fragment fn \u5024() -> @location(0) vec4f { return vec4f(1.0); }`,
+});
+const descriptor = (vertexEntry, fragmentEntry, module) => ({
   layout: 'auto',
-  vertex: { module: vertex, entryPoint: vertexEntry },
-  fragment: { module: fragment, entryPoint: fragmentEntry, targets: [{ format: 'rgba8unorm' }] },
+  vertex: { module: module ?? vertex, entryPoint: vertexEntry },
+  fragment: { module: module ?? fragment, entryPoint: fragmentEntry, targets: [{ format: 'rgba8unorm' }] },
 });
 
-for (const [label, vertexEntry, fragmentEntry, valid] of [
+for (const [label, vertexEntry, fragmentEntry, valid, module] of [
   ['existing entry points', 'main', 'main', true],
+  ['entry points beyond ASCII', '\u00e9t\u00e9', '\u5024', true, letters],
+  ['unnamed entry points beyond ASCII', undefined, undefined, true, letters],
+  ['an entry point that only looks the same', 'e\u0301te\u0301', '\u5024', false, letters],
   ['a missing fragment entry point', 'main', 'does_not_exist', false],
   ['a missing vertex entry point', 'does_not_exist', 'main', false],
 ]) {
   device.pushErrorScope('validation');
-  device.createRenderPipeline(descriptor(vertexEntry, fragmentEntry));
+  device.createRenderPipeline(descriptor(vertexEntry, fragmentEntry, module));
   const error = await device.popErrorScope();
   if (valid) assert.equal(error, null, `createRenderPipeline with ${label} is valid`);
   else assert(error instanceof GPUValidationError, `createRenderPipeline with ${label} is a validation error`);
 
-  const result = await device.createRenderPipelineAsync(descriptor(vertexEntry, fragmentEntry)).then(
+  const result = await device.createRenderPipelineAsync(descriptor(vertexEntry, fragmentEntry, module)).then(
     () => null,
     (reason) => reason,
   );

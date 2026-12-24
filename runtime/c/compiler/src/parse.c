@@ -39,13 +39,20 @@ bool parser_word(Parser *p, const char *text) {
 }
 bool parser_name_span(Parser *p, NameSpan *out) {
     const Token *t = parser_peek(p);
-    if (t->kind != TOKEN_WORD) return parser_reject(p, "ASCII WGSL identifier");
+    if (t->kind != TOKEN_WORD) return parser_reject(p, "WGSL identifier");
     if (t->offset > p->source->length || t->length > p->source->length - t->offset ||
         t->offset > UINT32_MAX)
         return source_error(p->source, DOE_COMPILER_INPUT_ERROR, t->offset,
                             "invalid source name span");
     *out = (NameSpan){ .offset = (uint32_t)t->offset, .length = (uint32_t)t->length };
     ++p->cursor;
+    return true;
+}
+/* An address space or access mode in a template list. A module declaration of
+ * the same name hides it, before or after this use. */
+static bool enumerant_name(Parser *p, NameSpan *out) {
+    if (!parser_name_span(p, out)) return false;
+    p->tokens->module_flags |= source_enumerant(p->source, *out);
     return true;
 }
 static bool integer(Parser *p, bool require_u, Integer *out) {
@@ -147,7 +154,7 @@ static bool generic_reference(Parser *p,Syntax *s,NameSpan name,TypeRef *out) {
     ++p->cursor;
     if (source_span_is(p->source, name, "ptr")) {
         NameSpan space;
-        if (!parser_name_span(p, &space) || !parser_punctuation(p, ',', ",")) return false;
+        if (!enumerant_name(p, &space) || !parser_punctuation(p, ',', ",")) return false;
         if (source_span_is(p->source, space, "function")) g->flags = POINTER_FUNCTION;
         else if (source_span_is(p->source, space, "private")) g->flags = POINTER_PRIVATE;
         else if (source_span_is(p->source, space, "workgroup")) g->flags = POINTER_WORKGROUP;
@@ -161,7 +168,7 @@ static bool generic_reference(Parser *p,Syntax *s,NameSpan name,TypeRef *out) {
             ++p->cursor;
             if (parser_peek(p)->kind != '>') {
                 NameSpan access;
-                if (!parser_name_span(p, &access)) return false;
+                if (!enumerant_name(p, &access)) return false;
                 if (g->flags != POINTER_STORAGE_READ ||
                     (!source_span_is(p->source, access, "read") && !source_span_is(p->source, access, "read_write")))
                     return source_error(p->source, DOE_COMPILER_SEMANTIC_ERROR, access.offset,
@@ -247,18 +254,17 @@ static bool resource_declaration(Parser *p,Syntax *s,ResourceRecord *r) {
         return parser_name_span(p,&r->name) && parser_punctuation(p,':',":") &&
             type_reference(p,s,&r->annotation) && parser_punctuation(p,';',";");
     ++p->cursor;
-    if (parser_spelled(p,parser_peek(p),"uniform")) {r->kind=DOE_COMPILER_UNIFORM_BUFFER;r->access=DOE_COMPILER_READ;++p->cursor;}
-    else {
-        r->kind=DOE_COMPILER_STORAGE_BUFFER;
-        if (!parser_word(p,"storage")) return false;
-        r->access=DOE_COMPILER_READ;
-        if (parser_peek(p)->kind==',' && !template_ends(p->tokens->tokens[p->cursor+1u].kind)) {
-            ++p->cursor;
-            if (parser_spelled(p,parser_peek(p),"read")) r->access=DOE_COMPILER_READ;
-            else if (parser_spelled(p,parser_peek(p),"read_write")) r->access=DOE_COMPILER_READ_WRITE;
-            else return parser_reject(p,"read or read_write storage access");
-            ++p->cursor;
-        }
+    NameSpan word;
+    const bool uniform=parser_spelled(p,parser_peek(p),"uniform");
+    if (!uniform && !parser_spelled(p,parser_peek(p),"storage")) return parser_reject(p,"storage");
+    if (!enumerant_name(p,&word)) return false;
+    r->kind=uniform?DOE_COMPILER_UNIFORM_BUFFER:DOE_COMPILER_STORAGE_BUFFER;
+    r->access=DOE_COMPILER_READ;
+    if (!uniform && parser_peek(p)->kind==',' && !template_ends(p->tokens->tokens[p->cursor+1u].kind)) {
+        ++p->cursor;
+        if (parser_spelled(p,parser_peek(p),"read_write")) r->access=DOE_COMPILER_READ_WRITE;
+        else if (!parser_spelled(p,parser_peek(p),"read")) return parser_reject(p,"read or read_write storage access");
+        if (!enumerant_name(p,&word)) return false;
     }
     return template_close(p) && parser_name_span(p,&r->name) && parser_punctuation(p,':',":") &&
         type_reference(p,s,&r->annotation) && parser_punctuation(p,';',";");
@@ -273,7 +279,8 @@ static bool workgroup_declaration(Parser *p, Syntax *s) {
         else if (parser_spelled(p, parser_peek(p), "immediate")) root.type = MODULE_IMMEDIATE;
         else if (!parser_spelled(p, parser_peek(p), "private"))
             return source_error(p->source, DOE_COMPILER_UNSUPPORTED, offset, "unsupported module variable address space");
-        ++p->cursor;
+        NameSpan space;
+        if (!enumerant_name(p, &space)) return false;
         if (parser_peek(p)->kind == ',' && !template_ends(p->tokens->tokens[p->cursor + 1u].kind))
             return source_error(p->source, DOE_COMPILER_SEMANTIC_ERROR, parser_peek(p)->offset,
                                 "private and workgroup variables cannot specify an access mode");
@@ -503,7 +510,10 @@ bool parser_local_declaration(Parser *p,Syntax *s,LocalSyntax *l,unsigned termin
     if (parser_spelled(p,parser_peek(p),"const")) l->flags|=LOCAL_CONSTANT;
     ++p->cursor;
     if ((l->flags&LOCAL_MUTABLE)!=0u && parser_peek(p)->kind=='<') {
-        ++p->cursor;if (!parser_word(p,"function") || !template_close(p)) return false;
+        NameSpan space;
+        ++p->cursor;
+        if (!parser_spelled(p,parser_peek(p),"function")) return parser_reject(p,"function");
+        if (!enumerant_name(p,&space) || !template_close(p)) return false;
     }
     if (!parser_name_span(p,&l->name)) return false;
     if (parser_peek(p)->kind==':') {++p->cursor;l->flags|=LOCAL_ANNOTATED;if (!type_reference(p,s,&l->annotation)) return false;}

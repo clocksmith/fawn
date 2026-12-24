@@ -54,6 +54,54 @@ class LongNames(unittest.TestCase):
                             if length > 63:
                                 self.assertIn('doe_long_entry_', text)
 
+    def compile(self, source, target='spirv'):
+        with tempfile.TemporaryDirectory(prefix='doe-names-') as directory:
+            shader, output = Path(directory) / 'source.wgsl', Path(directory) / 'output'
+            shader.write_bytes(source if isinstance(source, bytes) else source.encode())
+            result = subprocess.run([os.environ['DOE_COMPILER_CLI'], '--shader-path', str(shader), '--out', str(output),
+                                     '--target', target], capture_output=True, text=True, timeout=10)
+            return output.read_bytes() if result.returncode == 0 else None
+
+    def test_unicode_names(self):
+        for name in ('\u00e9t\u00e9', '\u5024', 'a\u0301', '\U00020000', '\u0394x', '_\u0394'):
+            source = (f'@group(0)@binding(0)var<storage,read_write>r{name}:u32;struct S{name}{{{name}:u32}}'
+                      f'@compute @workgroup_size(1)fn {name}(){{let l{name}=S{name}(7u);r{name}=l{name}.{name};}}')
+            for target in ('spirv', 'msl', 'hlsl'):
+                with self.subTest(name=name, target=target):
+                    text = self.compile(source, target)
+                    self.assertIsNotNone(text)
+                    if target != 'spirv':
+                        self.assertIn(b'doe_long_entry_', text)
+                        self.assertTrue(text.isascii())
+        main = '@compute @workgroup_size(1)fn main(){let %s=1;}'
+        # Names that look alike are different names; neither form is normalized.
+        self.assertIsNotNone(self.compile(main % '\u00e9=1;let e\u0301'))
+        for name in ('\u0301a', 'a\u00d7b', '\u2603', '\u00b7', '\U0001f600'):
+            self.assertIsNone(self.compile(main % name), name)
+        for name in (b'\xc3', b'\xc0\xaf', b'\xed\xa0\x80', b'\xf4\x90\x80\x80', b'a\xff'):
+            self.assertIsNone(self.compile((main % 'N').encode().replace(b'N', name)), name)
+
+    def test_blankspace_and_comments(self):
+        main = '@compute%s@workgroup_size(1)fn main(){}'
+        for blank in '\t\n\v\f\r\u0085\u200e\u200f\u2028\u2029':
+            self.assertIsNotNone(self.compile(main % blank), ascii(blank))
+        for end in '\n\v\f\r\u0085\u2028\u2029':
+            self.assertIsNotNone(self.compile(f'// note{end}{main % " "}'), ascii(end))
+            self.assertIsNone(self.compile(f'// note{end}not WGSL'), ascii(end))
+        for other in '\u00a0\u200e\u3000':
+            self.assertIsNotNone(self.compile(f'// note{other}not WGSL\n{main % " "}'), ascii(other))
+
+    def test_module_names_hide_enumerants(self):
+        main = '@compute @workgroup_size(1)fn main(){%s}'
+        for word, use in (('read', 'var<storage,read>x:i32;'), ('read_write', 'var<storage,read_write>x:i32;'),
+                          ('storage', 'var<storage>x:i32;'), ('uniform', 'var<uniform>x:i32;')):
+            use = '@group(0)@binding(0)' + use
+            for hidden in (f'const {word}=1;', f'fn {word}(){{}}', f'struct {word}{{a:i32}}', f'var<private>{word}:i32;'):
+                self.assertIsNone(self.compile(hidden + use + main % ''), hidden)
+                self.assertIsNone(self.compile(use + main % '' + hidden), hidden)
+                self.assertIsNotNone(self.compile(hidden + main % ''), hidden)
+            self.assertIsNotNone(self.compile(use + main % f'let {word}=1;'), word)
+
 
 if __name__ == '__main__':
     unittest.main()

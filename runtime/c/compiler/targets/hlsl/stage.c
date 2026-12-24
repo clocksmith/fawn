@@ -178,10 +178,6 @@ void hlsl_entry_name(HlslEmitter *e, uint32_t function) {
         hlsl_error(e, "HLSL entry name span is invalid");
         return;
     }
-    if (!target_entry_ascii(e->source, name)) {
-        hlsl_error(e, "HLSL entry name is not an ASCII shader identifier");
-        return;
-    }
     /* Generated compile-time controls must never expand a legal WGSL entry
      * identifier. Private lowercase prefixes are already rejected by entry_admit,
      * so these distinct target-only spellings cannot alias another user entry.
