@@ -41,6 +41,12 @@ VARYING_TARGETS = (('(a[s])=1u;', 'a[0]'), ('(a)[s]=1u;', 'a[0]'), ('(a[0])=s;',
 UNIFORM_TARGETS = (('(a[1])=1u;', 'a[0]'), ('v=vec4u(s);(v)=vec4u(1u);', 'v.x'), ('let p=&a;(*p)[1]=2u;', 'a[0]'),
                    ('(v).x=s;', 'a[0]'), ('v=vec4u(1u);', '(&v).yw.x'), ('a[1]=2u;', '(&a)[0]'))
 
+# A dispatch has one subgroup size; a draw may use several.
+SIZE_COMPUTE = '''enable subgroups;@compute @workgroup_size(4)fn main(@builtin(subgroup_size)n:u32){
+if(n==8u){workgroupBarrier();}}'''
+SIZE_FRAGMENT = '''enable subgroups;@fragment fn main(@builtin(subgroup_size)n:u32,@location(0)x:f32)->@location(0)vec4f{
+var y=0.0;if(n==8u){y=dpdx(x);}return vec4f(y);}'''
+
 
 def main():
     with tempfile.TemporaryDirectory(prefix='doe-pointer-uniformity-') as temporary:
@@ -56,6 +62,8 @@ def main():
                                         SEPARATE.replace('if(y==1u)', 'if(x==1u)'),
                                         LOAD.replace('let p=&a[0]', 'let p=&a[i]'))):
             compile_shader(directory, f'invalid{index}', source, 'spirv', False)
+        compile_shader(directory, 'size_compute', SIZE_COMPUTE, 'spirv')
+        compile_shader(directory, 'size_fragment', SIZE_FRAGMENT, 'spirv', False)
         for valid, cases in ((True, UNIFORM_TARGETS), (False, VARYING_TARGETS)):
             for index, case in enumerate(cases):
                 compile_shader(directory, f'target_{valid}{index}', CONTENTS % case, 'spirv', valid)

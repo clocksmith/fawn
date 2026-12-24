@@ -139,14 +139,7 @@ static bool name_bit(Uniformity *a,NameSpan name,uint32_t cf,uint32_t *out) {
                     if ((kinds & 1u << kind) != 0u && !uniform_input(a, (InputKind)kind)) *out = varying(a);
                 return true;
             }
-            if (a->source->stages != NULL) {
-                for (uint32_t i = 0u; i < a->source->stages->interface_count; ++i) {
-                    if (!charge(a,1u)) return false;
-                    const StageInterface *leaf = &a->source->stages->interfaces[i];
-                    if (leaf->formal == identity.index && leaf->member == NO_ID &&
-                        leaf->builtin == DOE_COMPILER_BUILTIN_SUBGROUP_SIZE) return true;
-                }
-            }
+            /* Even subgroup_size: one draw may use several sizes. */
             *out=varying(a); return true;
         case IDENTITY_WORKGROUP:
             if (a->compiler->workgroups[identity.index].state.resolved.address_space != MODULE_IMMEDIATE) *out=varying(a);
