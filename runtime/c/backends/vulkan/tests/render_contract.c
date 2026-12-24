@@ -117,9 +117,10 @@ int main(void) {
     commands = recording(&context);
     assert(doe_vk_commands_draw(&commands, &pipeline, &view, NULL, 0, &vertex, 1, &draw) == DOE_VK_INVALID_ARGUMENT);
     draw.scissor[0] = 0;
-    draw.first_instance = UINT32_MAX;
+    draw.first_vertex = UINT32_MAX; /* Past the vertex buffer. */
     commands = recording(&context);
     assert(doe_vk_commands_draw(&commands, &pipeline, &view, NULL, 0, &vertex, 1, &draw) == DOE_VK_INVALID_ARGUMENT);
+    draw.first_vertex = 0;
     commands = recording(&context);
     assert(doe_vk_commands_dispatch_resources(&commands, &pipeline, NULL, 0, 1, 1, 1) == DOE_VK_INVALID_ARGUMENT);
     pipeline.graphics = false;

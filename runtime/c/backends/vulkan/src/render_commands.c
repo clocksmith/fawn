@@ -54,6 +54,10 @@ typedef struct prepared_draw {
     VkDeviceSize indirect_offset;
 } prepared_draw;
 
+/* UINT32_MAX: no buffer limits this axis. Without one a draw may count past 32
+ * bits, where the shader's index starts again at 0. */
+static bool fetchable(uint64_t end, uint32_t limit) { return limit == UINT32_MAX || end <= limit; }
+
 /* Vulkan render-pass compatibility: equal per-slot formats, where missing
  * trailing slots and unused slots are both unused. */
 static bool colors_compatible(const doe_vk_render_colors *colors, const doe_vk_pipeline *pipeline) {
@@ -141,17 +145,15 @@ static doe_vk_status validate_pass_draw(doe_vk_commands *commands, const doe_vk_
         const doe_vk_render_draw *counts = &draw->draw;
         uint64_t index_end = (uint64_t)indices->first_index + indices->index_count;
         uint64_t instance_end = (uint64_t)counts->first_instance + counts->instance_count;
-        if (index_end > prepared->index_limit || instance_end > UINT32_MAX) return DOE_VK_INVALID_ARGUMENT;
-        if (indices->index_count != 0 && counts->instance_count != 0 && instance_end > prepared->vertex_limits[1])
+        if (index_end > prepared->index_limit) return DOE_VK_INVALID_ARGUMENT;
+        if (indices->index_count != 0 && counts->instance_count != 0 && !fetchable(instance_end, prepared->vertex_limits[1]))
             return DOE_VK_INVALID_ARGUMENT;
     } else {
         const doe_vk_render_draw *counts = &draw->draw;
         uint64_t vertex_end = (uint64_t)counts->first_vertex + counts->vertex_count;
         uint64_t instance_end = (uint64_t)counts->first_instance + counts->instance_count;
-        if (vertex_end > UINT32_MAX || instance_end > UINT32_MAX)
-            return DOE_VK_INVALID_ARGUMENT;
         if (counts->vertex_count != 0 && counts->instance_count != 0 &&
-            (vertex_end > prepared->vertex_limits[0] || instance_end > prepared->vertex_limits[1]))
+            (!fetchable(vertex_end, prepared->vertex_limits[0]) || !fetchable(instance_end, prepared->vertex_limits[1])))
             return DOE_VK_INVALID_ARGUMENT;
     }
     for (size_t i = 0; i < draw->binding_count; ++i) {

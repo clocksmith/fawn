@@ -10,7 +10,7 @@ static bool inside;
 static unsigned begins, binds, indexed_draws, plain_draws, destroyed;
 static VkBuffer expected_buffer;
 static VkDeviceSize expected_offset;
-static uint32_t expected_type, expected_count, expected_first, expected_instances;
+static uint32_t expected_type, expected_count, expected_first, expected_instances, expected_first_instance;
 static int32_t expected_base;
 static VkBuffer bound_index, bound_vertices[2];
 static VkDeviceSize bound_index_offset, bound_vertex_offsets[2];
@@ -95,7 +95,7 @@ static void draw_indexed(VkCommandBuffer command, uint32_t count, uint32_t insta
         assert(bound_vertex_offsets[0]==(case_draws>=2 ? 4u : 0u) && bound_vertex_offsets[1]==(case_draws>=3 ? 4u : 0u));
     }
     assert(count == expected_count && instances == expected_instances && first == expected_first &&
-        base == expected_base && first_instance == 0);
+        base == expected_base && first_instance == expected_first_instance);
     ++indexed_draws;
     if (cache_case && ++case_draws==3) expected_offset=4;
 }
@@ -192,9 +192,6 @@ int main(void) {
     item.draw.first_vertex = 1;
     rejected(&context, &view, &item, DOE_VK_INVALID_ARGUMENT, &index_buffer);
     item.draw.first_vertex = 0;
-    item.draw.first_instance = UINT32_MAX;
-    rejected(&context, &view, &item, DOE_VK_INVALID_ARGUMENT, &index_buffer);
-    item.draw.first_instance = 0;
     indices.offset = 5;
     rejected(&context, &view, &item, DOE_VK_INVALID_ARGUMENT, &index_buffer);
     indices.offset = 6;
@@ -207,6 +204,8 @@ int main(void) {
     expected_first = 3;
     expected_instances = 2;
     expected_base = -2;
+    /* No buffer steps per instance, so instances may count past 32 bits. */
+    expected_first_instance = item.draw.first_instance = UINT32_MAX;
     doe_vk_commands *commands = recording(&context);
     const doe_vk_clear_color clear = {.float32 = {0, 0, 0, 1}};
     assert(doe_vk_commands_render_pass(commands, &view, &clear, &item, 1) == DOE_VK_OK);
@@ -216,6 +215,7 @@ int main(void) {
     assert(doe_vk_commands_release(commands) == DOE_VK_OK);
     assert(index_buffer.references == 1 && destroyed == 1);
 
+    expected_first_instance = item.draw.first_instance = 0;
     /* Zero-count indexed draws still record their native no-op draw. */
     indices = (doe_vk_render_indices){&index_buffer, 0, 64, DOE_VK_INDEX_UINT32, 0, 16, 7};
     expected_offset = 0;
