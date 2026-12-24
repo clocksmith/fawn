@@ -90,7 +90,8 @@ typedef enum { UPDATE_SET, UPDATE_ADD, UPDATE_SUBTRACT, UPDATE_MULTIPLY,
     UPDATE_INCREMENT, UPDATE_DECREMENT, UPDATE_DIVIDE, UPDATE_REMAINDER,
     UPDATE_BIT_AND, UPDATE_BIT_OR, UPDATE_BIT_XOR, UPDATE_SHIFT_LEFT, UPDATE_SHIFT_RIGHT } UpdateKind;
 enum { TARGET_ROOT, TARGET_INDEX, TARGET_MEMBER, TARGET_REFERENCE };
-typedef struct { NameSpan root; uint32_t path, index, expression; UpdateKind operation; uint32_t kind; } Assignment;
+/* is_whole: a swizzle of every component of a variable, which replaces its value as an assignment to its name does. */
+typedef struct { NameSpan root; uint32_t path, index, expression; UpdateKind operation; uint16_t kind; bool is_whole; } Assignment;
 typedef struct { NameSpan name; TypeRef annotation; uint32_t expression, flags, reserved; } LocalSyntax;
 enum { LOCAL_ANNOTATED = 1u, LOCAL_MUTABLE = 2u, LOCAL_INITIALIZED = 4u, LOCAL_CONSTANT = 8u };
 typedef enum {

@@ -21,7 +21,7 @@ static ExpressionKind update_kind(UpdateKind operation) {
     }
     return EXPRESSION_ADD;
 }
-static bool lower_assignment(Source *source,const Syntax *s,const Assignment *assignment,const LocalScope *scope,IrProgram *program,SourceReference *slot) {
+static bool lower_assignment(Source *source,const Syntax *s,Assignment *assignment,const LocalScope *scope,IrProgram *program,SourceReference *slot) {
     (void)s;(void)program;ValueReference reference;
     if (assignment->kind == TARGET_ROOT && source_span_is(source, assignment->root, "_")) {
         /* A discarded address does not escape or require a target pointer.
@@ -45,6 +45,7 @@ static bool lower_assignment(Source *source,const Syntax *s,const Assignment *as
     if (!type_constructible(program, reference.type))
         return source_error(source, DOE_COMPILER_SEMANTIC_ERROR, offset, "non-constructible reference cannot be assigned by value");
     if (!sema_view_type(source, reference, &type)) return false;
+    assignment->is_whole = reference.path == NO_ID && view_count(reference.view) != 0u && type == reference.type;
     const bool increment=assignment->operation==UPDATE_INCREMENT || assignment->operation==UPDATE_DECREMENT;
     ExpressionValue previous={0},result={0};
     if (assignment->operation!=UPDATE_SET) {
@@ -273,7 +274,7 @@ static bool lower_block(Source *source, const Syntax *s, size_t start, size_t en
         unsigned current = BEHAVIOR_NEXT;
         switch (st->kind) {
             case STATEMENT_ASSIGN:
-                if (!lower_assignment(source, s, &st->value.assignment, scope, program,&program->statement_references[i])) return false;
+                if (!lower_assignment(source, s, &program->statements[i].value.assignment, scope, program,&program->statement_references[i])) return false;
                 break;
             case STATEMENT_LET:
             case STATEMENT_CONST:

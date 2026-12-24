@@ -149,22 +149,24 @@ struct uint2 {
     uint& operator[](unsigned i) { return values[i]; }
     uint operator[](unsigned i) const { return values[i]; }
 };
-struct int3 {
-    int x, y, z;
-    int3(int2 xy, int level) : x(xy[0]), y(xy[1]), z(level) {}
+struct int4 {
+    int x, y, z, w;
+    int4(int2 xy, uint layer, int level) : x(xy[0]), y(xy[1]), z(int(layer)), w(level) {}
 };
 unsigned image_load_calls;
 unsigned image_query_calls;
+/* A two-dimensional texture is bound as an array view with one layer. */
 struct ImageTexture {
-    void GetDimensions(uint mip, uint& x, uint& y, uint& levels) {
+    void GetDimensions(uint mip, uint& x, uint& y, uint& layers, uint& levels) {
         assert(mip < 3);
         ++image_query_calls;
-        x = 4u >> mip; y = 4u >> mip; levels = 3;
+        x = 4u >> mip; y = 4u >> mip; layers = 1; levels = 3;
     }
-    float Load(int3 address) {
-        assert(address.z >= 0 && address.z < 3);
-        assert(address.x >= 0 && uint(address.x) < (4u >> address.z));
-        assert(address.y >= 0 && uint(address.y) < (4u >> address.z));
+    float Load(int4 address) {
+        assert(address.z == 0);
+        assert(address.w >= 0 && address.w < 3);
+        assert(address.x >= 0 && uint(address.x) < (4u >> address.w));
+        assert(address.y >= 0 && uint(address.y) < (4u >> address.w));
         ++image_load_calls;
         return 42.0f;
     }
@@ -237,8 +239,8 @@ if switch_only:
 for name, main in controls:
     text = (out / (name + ".hlsl")).read_text()
     if name == "image_guard":
-        text = re.sub(r"Texture2D<float> (r\d+) : register\([^;]+;", r"ImageTexture \1;", text)
-        text = text.replace("Texture2D<float>", "ImageTexture")
+        text = re.sub(r"Texture2DArray<float> (r\d+) : register\([^;]+;", r"ImageTexture \1;", text)
+        text = text.replace("Texture2DArray<float>", "ImageTexture")
         text = re.sub(r"\((int2|uint2|float4)\)0", r"\1{}", text)
     text = re.sub(r"(?:RW)?StructuredBuffer<uint> (r\d+) : register\([^;]+;",
                   lambda m: f"HostView {m[1]};", text)

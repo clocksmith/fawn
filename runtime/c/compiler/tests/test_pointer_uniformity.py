@@ -40,6 +40,15 @@ VARYING_TARGETS = (('(a[s])=1u;', 'a[0]'), ('(a)[s]=1u;', 'a[0]'), ('(a[0])=s;',
                    ('a[1]=s;', '(&a)[0]'))
 UNIFORM_TARGETS = (('(a[1])=1u;', 'a[0]'), ('v=vec4u(s);(v)=vec4u(1u);', 'v.x'), ('let p=&a;(*p)[1]=2u;', 'a[0]'),
                    ('(v).x=s;', 'a[0]'), ('v=vec4u(1u);', '(&v).yw.x'), ('a[1]=2u;', '(&a)[0]'))
+# A swizzle of every component replaces the variable's value; any other swizzle leaves some of it.
+# This holds for a pointer to the variable too, but not for a vector inside a larger one.
+SWIZZLE_UNIFORM = (('v=vec4u(s);v.wxzy=vec4u(1u);', 'v.x'), ('v=vec4u(s);v.wzyx.yxwz=vec4u(1u);', 'v.x'),
+                   ('v=vec4u(s);(v).wzyx.abgr=vec4u(1u);', 'v.x'), ('v=vec4u(s);let p=&v;p.wzyx=vec4u(1u);', 'v.x'),
+                   ('var w=vec2u(s);w.yx=vec2u(1u);', 'w.x'))
+SWIZZLE_VARYING = (('v=vec4u(s);v.xyz=vec3u(1u);', 'v.x'), ('v.xyzw=vec4u(s);', 'v.x'), ('v=vec4u(s);v.xyzw+=vec4u(1u);', 'v.x'),
+                   ('v=vec4u(s);if(s==0u){v.xyzw=vec4u(1u);}', 'v.x'), ('v=vec4u(s);v.wzyx=v;', 'v.x'),
+                   ('var m=array(vec4u(s),vec4u(s));m[0].wzyx=vec4u(1u);', 'm[1].x'),
+                   ('var m=array(vec4u(s),vec4u(s));let p=&m[0];p.wzyx=vec4u(1u);', 'm[1].x'))
 
 # A dispatch has one subgroup size; a draw may use several.
 SIZE_COMPUTE = '''enable subgroups;@compute @workgroup_size(4)fn main(@builtin(subgroup_size)n:u32){
@@ -64,7 +73,7 @@ def main():
             compile_shader(directory, f'invalid{index}', source, 'spirv', False)
         compile_shader(directory, 'size_compute', SIZE_COMPUTE, 'spirv')
         compile_shader(directory, 'size_fragment', SIZE_FRAGMENT, 'spirv', False)
-        for valid, cases in ((True, UNIFORM_TARGETS), (False, VARYING_TARGETS)):
+        for valid, cases in ((True, UNIFORM_TARGETS + SWIZZLE_UNIFORM), (False, VARYING_TARGETS + SWIZZLE_VARYING)):
             for index, case in enumerate(cases):
                 compile_shader(directory, f'target_{valid}{index}', CONTENTS % case, 'spirv', valid)
     print('pointer pointee sensitivity, output dependencies, aliases and collective address controls passed')

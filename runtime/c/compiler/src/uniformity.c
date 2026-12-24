@@ -460,7 +460,8 @@ static bool assignment_bit(Uniformity *a,const Assignment *assignment) {
         if (!pointer_origin(a,assignment->path,true,&target) ||
             !address_bits(a,assignment->path,a->cf,&part)) return false;
         bits |= part;
-        if (assignment->kind != TARGET_REFERENCE) target.path = 0u;
+        if (assignment->is_whole) target.path = NO_ID;
+        else if (assignment->kind != TARGET_REFERENCE) target.path = 0u;
     } else {
         if (!sema_value_identity(a->source,&a->scope,assignment->root,&a->budget,&identity)) return false;
         if (a->pointers) {
@@ -470,7 +471,7 @@ static bool assignment_bit(Uniformity *a,const Assignment *assignment) {
                 if (!name_bit(a,assignment->root,a->cf,&part)) return false;
                 bits |= part;
             }
-            if (assignment->kind != TARGET_ROOT) target.path = 0u;
+            if (assignment->kind != TARGET_ROOT && !assignment->is_whole) target.path = 0u;
         }
     }
     if (assignment->expression!=NO_ID) {
@@ -482,7 +483,7 @@ static bool assignment_bit(Uniformity *a,const Assignment *assignment) {
     } else if (identity.kind==IDENTITY_LOCAL) {
         const uint32_t local=a->scope.values[identity.index].local_id;
         if (!charge(a,1u)) return false;
-        if (assignment->kind!=TARGET_ROOT || assignment->operation!=UPDATE_SET) bits|=a->current_local[local];
+        if ((assignment->kind!=TARGET_ROOT && !assignment->is_whole) || assignment->operation!=UPDATE_SET) bits|=a->current_local[local];
         a->current_local[local]=(unsigned char)bits;
     }
     return true;
