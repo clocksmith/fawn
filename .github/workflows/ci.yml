@@ -29,6 +29,18 @@ jobs:
         run: |
           make -C runtime/c/compiler/targets/metal check
           make -C runtime/c/compiler/targets/hlsl check
+      - name: Test the C compiler
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends spirv-tools
+          make -C runtime/c/compiler -j4 compiler-core
+          make -C runtime/c/compiler \
+            test-workgroup-types test-type-aliases test-switch test-language-aliases test-discard \
+            test-pointer-uniformity test-pointer-specialization test-global-pointers test-atomics \
+            test-subgroups test-f16 test-sampling test-select test-stages test-matrices \
+            test-overrides test-specialization test-prepared test-translation test-long-names \
+            test-metal-pipeline test-metal-entry-text test-hlsl-text test-hlsl-profile test-hlsl-immediate \
+            test-diagnostics test-cli-modes test-emit-targets
 
   governance-gates:
     runs-on: ubuntu-24.04
