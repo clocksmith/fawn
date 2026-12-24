@@ -127,6 +127,30 @@ async function largeUniformBuffer() {
   return `a uniform buffer of ${bytes} bytes`;
 }
 
+/** Larger than the 256 MiB of WebGPU's default buffer, where the adapter allows it. */
+async function largeStorageBuffer() {
+  const words = Math.min(limits.maxStorageBufferBindingSize, limits.maxBufferSize, 300 * 2 ** 20) / 4;
+  const buffer = device.createBuffer({ size: words * 4, usage: B.STORAGE | B.COPY_DST | B.COPY_SRC });
+  queue.writeBuffer(buffer, (words - 2) * 4, Uint32Array.of(1234, 0));
+  const module = device.createShaderModule({ code: `
+    @group(0) @binding(0) var<storage, read_write> data: array<u32>;
+    @compute @workgroup_size(1) fn main() { data[arrayLength(&data) - 1u] = data[${words - 2}] + arrayLength(&data); }` });
+  const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module } });
+  const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer } }] });
+  const encoder = device.createCommandEncoder();
+  const pass = encoder.beginComputePass();
+  pass.setPipeline(pipeline);
+  pass.setBindGroup(0, group);
+  pass.dispatchWorkgroups(1);
+  pass.end();
+  const last = device.createBuffer({ size: 4, usage: B.COPY_DST | B.COPY_SRC });
+  encoder.copyBufferToBuffer(buffer, (words - 1) * 4, last, 0, 4);
+  queue.submit([encoder.finish()]);
+  assert.deepEqual(await read(last, 4), [1234 + words]);
+  buffer.destroy();
+  return `a storage buffer of ${words * 4} bytes`;
+}
+
 async function vertexInputsAndInterStage() {
   const attributes = range(limits.maxVertexAttributes), variables = range(limits.maxInterStageShaderVariables);
   const stride = limits.maxVertexBufferArrayStride, first = stride - 4 * attributes.length; // up to the last byte
@@ -225,7 +249,9 @@ async function deepTexture() {
   return `a 3D texture ${depth} deep`;
 }
 
-for (const check of [dynamicBuffers, largeUniformBuffer, vertexInputsAndInterStage, everyBindingOfTwoStages, deepTexture]) {
+for (const check of [
+  dynamicBuffers, largeUniformBuffer, largeStorageBuffer, vertexInputsAndInterStage, everyBindingOfTwoStages, deepTexture,
+]) {
   for (const filter of ['validation', 'internal', 'out-of-memory']) device.pushErrorScope(filter);
   const result = await check().catch(error => error);
   const errors = [];

@@ -12,7 +12,10 @@ const INFO_WORDS = 12, NAME_BYTES = 256;
 const INFO = Object.freeze({ vendor: 0, device: 1, flags: 4, driver: 7, featureLevel: 11 });
 const SOFTWARE_FLAG = 2;
 const OPTIONS_WORDS = 15, OPTIONS1_WORDS = 6, BINDING_TIER = 4;
-const SMALLEST_BINDING_TIER = 2; // the first one with room for eight storage buffers and four storage textures in each stage
+const SMALLEST_BINDING_TIER = 2; // the first one with room for 16 storage buffers and four storage textures in each stage
+// The largest resource Direct3D 12 describes (D3D12_REQ_RESOURCE_SIZE_IN_MEGABYTES_EXPRESSION_C_TERM), and what a raw view
+// of a buffer can address on every device.
+const LARGEST_BUFFER = 2 ** 31;
 const SHADER_MODEL_6 = 0x60;
 const VENDORS = Object.freeze({ 0x1002: 'amd', 0x10de: 'nvidia', 0x8086: 'intel', 0x1414: 'microsoft', 0x5143: 'qualcomm' });
 const DEFAULT_SUBGROUPS = Object.freeze({ min: 4, max: 128 }); // the range WebGPU assumes when nothing is known
@@ -22,13 +25,13 @@ const encoder = new TextEncoder();
 const LIMITS = Object.freeze({
   maxTextureDimension1D: 16384, maxTextureDimension2D: 16384, maxTextureDimension3D: 2048, maxTextureArrayLayers: 2048,
   maxBindGroups: 4, maxBindGroupsPlusVertexBuffers: 24, maxBindingsPerBindGroup: 1000,
-  maxDynamicUniformBuffersPerPipelineLayout: 8, maxDynamicStorageBuffersPerPipelineLayout: 4,
+  maxDynamicUniformBuffersPerPipelineLayout: 12, maxDynamicStorageBuffersPerPipelineLayout: 16,
   maxSampledTexturesPerShaderStage: 16, maxSamplersPerShaderStage: 16,
-  maxStorageBuffersPerShaderStage: 8, maxStorageBuffersInVertexStage: 8, maxStorageBuffersInFragmentStage: 8,
+  maxStorageBuffersPerShaderStage: 16, maxStorageBuffersInVertexStage: 16, maxStorageBuffersInFragmentStage: 16,
   maxStorageTexturesPerShaderStage: 4, maxStorageTexturesInVertexStage: 4, maxStorageTexturesInFragmentStage: 4,
-  maxUniformBuffersPerShaderStage: 12, maxUniformBufferBindingSize: 65536, maxStorageBufferBindingSize: 134217728,
+  maxUniformBuffersPerShaderStage: 12, maxUniformBufferBindingSize: 65536, maxStorageBufferBindingSize: LARGEST_BUFFER,
   minUniformBufferOffsetAlignment: 256, minStorageBufferOffsetAlignment: 32,
-  maxVertexBuffers: 8, maxBufferSize: 268435456, maxVertexAttributes: 16, maxVertexBufferArrayStride: 2048,
+  maxVertexBuffers: 8, maxBufferSize: LARGEST_BUFFER, maxVertexAttributes: 16, maxVertexBufferArrayStride: 2048,
   maxInterStageShaderVariables: 16, maxColorAttachments: 8, maxColorAttachmentBytesPerSample: 32,
   maxComputeWorkgroupStorageSize: 32768, maxComputeInvocationsPerWorkgroup: 1024, maxComputeWorkgroupSizeX: 1024,
   maxComputeWorkgroupSizeY: 1024, maxComputeWorkgroupSizeZ: 64, maxComputeWorkgroupsPerDimension: 65535, maxImmediateSize: 64,
@@ -56,6 +59,14 @@ function inspect(native, device) {
   return hasWaves ? { min: waves[1], max: waves[2] } : DEFAULT_SUBGROUPS;
 }
 
+/** The limits of a device: `LIMITS`, with buffers no larger than the addresses it has for one. */
+function limitsOf(native, device) {
+  const bits = new Uint32Array(2); // for each resource, and for each process
+  if (native.feature(device, FEATURE.ADDRESS_BITS, bits, bits.length)) throw new DriverError(DRIVER_ERROR.INTERNAL, native.error());
+  const maxBufferSize = Math.min(LARGEST_BUFFER, 2 ** Math.min(...bits));
+  return Object.freeze({ ...LIMITS, maxBufferSize, maxStorageBufferBindingSize: maxBufferSize });
+}
+
 function describe(native, { words, description }, adapterType, subgroups) {
   const hex = (word) => `0x${word.toString(16).padStart(4, '0')}`;
   return Object.freeze({ backend: 'd3d12', adapterType, vendor: VENDORS[words[INFO.vendor]] ?? hex(words[INFO.vendor]), architecture: '',
@@ -76,7 +87,7 @@ function createAdapter(native, { adapterType = 'hardware', dxcPath, isDebug = fa
   return {
     info,
     features: supportedFeatures(native, device, PROVEN, info),
-    limits: LIMITS,
+    limits: limitsOf(native, device),
     openDevice: ({ features, onLost }) => new D3D12Driver(native, device, { features, onLost }),
     close: () => native.close(),
   };

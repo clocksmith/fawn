@@ -181,12 +181,14 @@ uniform buffers or 32 samplers across two stages, more than one Metal table has 
 
 | Metal buffer slot | Use |
 | --- | --- |
-| 0 to 20 | Bind group buffers. At most 12 uniform and 8 storage buffers per stage by default. |
-| 28 down to 21 | Vertex buffer `i` at `28 - i`. |
-| 29 | Immediates. |
-| 30 | `constant uint *`: the bound byte size of each buffer, indexed by its buffer slot in that stage. |
+| 0 to 21 | Bind group buffers: at most 12 uniform and 10 storage buffers per stage. |
+| 29 down to 22 | Vertex buffer `i` at `29 - i`. |
+| 30 | `constant uint *`: the bound byte size of each buffer, indexed by its buffer slot in that stage. The immediates start at byte 128. |
 
-An adapter that reports higher limits must keep uniform, storage and vertex buffers of one stage within 29 slots.
+The uniform, storage and vertex buffers of one stage must stay within 30 slots.
+
+Where a group starts depends on the groups before it in the pipeline's layout. A group that stays set while another
+pipeline uses its slots must be bound again.
 
 **D3D12.** Register = binding, space = group. Hidden constants use space 7: `b0` the workgroup count, `b1` the first
 vertex and first instance, `b3` immediates. `maxBindGroups` must therefore stay at 7 or less.

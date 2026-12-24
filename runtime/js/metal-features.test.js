@@ -162,9 +162,9 @@ run('immediates reach each stage, change between draws, and reset with a bundle'
   await withDriver(async (driver) => {
     const { texture, view } = target(driver, [4, 1]);
     const layout = driver.createPipelineLayout({ label: '', bindGroupLayouts: [], immediateSize: 8 });
-    const state = { ...pipeline(driver, { vertex: `vertex float4 doe_v(uint i [[vertex_id]], constant float *m [[buffer(29)]]) {
-        return float4((i & 1 ? 0.5 : 0) + m[0], i & 2 ? 1 : -1, 0, 1); }`,
-    fragment: 'fragment float4 doe_f(constant float *m [[buffer(29)]]) { return float4(1, m[1], 0, 1); }', primitive: { topology: 'triangle-strip' } }), layout };
+    const state = { ...pipeline(driver, { vertex: `vertex float4 doe_v(uint i [[vertex_id]], constant float *data [[buffer(30)]]) {
+        return float4((i & 1 ? 0.5 : 0) + data[32], i & 2 ? 1 : -1, 0, 1); }`,
+    fragment: 'fragment float4 doe_f(constant float *data [[buffer(30)]]) { return float4(1, data[33], 0, 1); }', primitive: { topology: 'triangle-strip' } }), layout };
     const words = (...values) => new Uint32Array(Float32Array.from(values).buffer), draw = [C.DRAW, 4, 1, 0, 0];
     const bundle = { commands: [C.SET_RENDER_PIPELINE, state, C.SET_IMMEDIATES, 4, words(0.4), ...draw], bindGroups: [], buffers: [], native: null };
     render(driver, pass([color(view)], { width: 4, height: 1 }), C.SET_RENDER_PIPELINE, state, C.SET_IMMEDIATES, 0, words(-1, 0.2), ...draw,

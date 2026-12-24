@@ -33,8 +33,9 @@ const OUTPUTS = Object.freeze({
 const INTERPOLATION = Object.freeze({ perspective: 'perspective', linear: 'no_perspective' });
 const BARRIERS = Object.freeze({ workgroup: 'mem_threadgroup', storage: 'mem_device', texture: 'mem_texture' });
 
-const IMMEDIATES_SLOT = 29;
-const BUFFER_SIZES_SLOT = 30; // Bytes bound at each Metal buffer slot, as an array of uint indexed by that slot.
+// Bytes bound at each Metal buffer slot, as an array of uint indexed by that slot. The immediates come behind them.
+const DATA_SLOT = 30;
+const IMMEDIATES_WORD = 32;
 const ALL_SAMPLES = 0xffffffff;
 
 // The Metal argument table of each resource. Everything that is not a texture or sampler is a buffer.
@@ -121,9 +122,9 @@ class MetalGenerator extends MetalTextures {
     if (this.hasOutputs) this.returnText = 'return doe_out;';
     // The body is printed first, because it decides whether the buffer sizes are needed.
     const lines = this.takeLines(() => this.statements(program.body));
-    if (this.usesSizes) {
-      members.push('doe_sizes');
-      params.push(`constant uint* doe_sizes [[buffer(${BUFFER_SIZES_SLOT})]]`);
+    if (this.usesSizes) members.push('doe_sizes');
+    if (this.usesSizes || program.variables.some(({ space }) => space === 'immediate')) {
+      params.push(`constant uint* doe_sizes [[buffer(${DATA_SLOT})]]`);
     }
     if (this.clampsDepth) params.push(`constant float2& doe_depth_range [[buffer(${this.depthRangeSlot})]]`);
     const returned = this.hasOutputs ? 'DoeOutputs' : 'void';
@@ -140,8 +141,8 @@ class MetalGenerator extends MetalTextures {
     const { space, type } = root;
     const name = this.nameOf(root);
     if (space === 'workgroup' || space === 'private') return `&${name}`;
-    const slot = space === 'immediate' ? IMMEDIATES_SLOT : this.slotOf(root);
-    params.push(`${this.memberType(root)} ${name} [[${space === 'handle' ? tableOf({ type }) : 'buffer'}(${slot})]]`);
+    if (space === 'immediate') return `(${this.memberType(root)})(doe_sizes + ${IMMEDIATES_WORD})`;
+    params.push(`${this.memberType(root)} ${name} [[${space === 'handle' ? tableOf({ type }) : 'buffer'}(${this.slotOf(root)})]]`);
     return name;
   }
   declareMemory() {

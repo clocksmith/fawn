@@ -116,10 +116,9 @@ explicit layout makes more entries visible than the shader uses. `bindings` in t
 
 | Buffer slot | Use |
 | --- | --- |
-| 0 to 20 | Bind group buffers. At most 12 uniform and 8 storage buffers per stage by default. |
-| 28 down to 21 | Vertex buffer `i` at `28 - i`. The shader only names attributes. |
-| 29 | Immediates. |
-| 30 | `constant uint *`: the bound byte size of each buffer, indexed by its buffer slot. Needed only when `usesBufferSizes` is true, which is when the stage uses the length of a runtime-sized array. |
+| 0 to 21 | Bind group buffers: at most 12 uniform and 10 storage buffers per stage. |
+| 29 down to 22 | Vertex buffer `i` at `29 - i`. The shader only names attributes. |
+| 30 | `constant uint *`: the bound byte size of each buffer, indexed by its buffer slot. The sizes are needed only when `usesBufferSizes` is true, which is when the stage uses the length of a runtime-sized array. The immediates start at byte 128. |
 
 Vertex input `@location(n)` is `[[attribute(n)]]`.
 

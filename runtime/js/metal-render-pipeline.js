@@ -4,7 +4,7 @@ import { BLEND_FACTOR, BLEND_OPERATION, COMPARE, CULL_MODE, FRONT_FACE, PIXEL_FO
   TEXTURE_FORMATS, TOPOLOGY_CLASS, VERTEX_FORMAT } from './metal-formats.js';
 import { VERTEX_FORMATS } from './texture-formats.js';
 
-const FIRST_VERTEX_SLOT = 28; // vertex buffer i is at 28 - i
+const FIRST_VERTEX_SLOT = 29; // vertex buffer i is at 29 - i
 const VERTEX_ALIGNMENT = 4;
 const REPLACE_BLEND = Object.freeze({ operation: 'add', srcFactor: 'one', dstFactor: 'zero' });
 // WebGPU counts write-mask bits from red. Metal counts them from alpha.

@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { createAdapter, findDXC } from './d3d12-adapter.js';
+import { describe } from './d3d12-bindings.js';
+import { FEATURE } from './d3d12-features.js';
 import { COPY_CASES } from './tests/d3d12-copy-cases.js';
 import { FakeD3D12 } from './tests/d3d12-fake.js';
 import { C, GENERAL, USAGE, bufferOf, computeSetup, createBuffer, createTexture, dispatch, inPass, readBytes, readWords, submit,
@@ -215,4 +217,19 @@ test('a list the GPU refuses loses the device', async () => {
     assert.match(fake.lost, /fake submit failure/);
     await assert.rejects(driver.onSubmittedWorkDone(), { code: 'DOE_JS_DEVICE_LOST' });
   });
+});
+
+test('limits: buffers up to 2 GiB where the device has the addresses, and views as large', async () => {
+  const limitsWith = bits => {
+    const fake = new FakeD3D12(), { feature } = fake;
+    fake.feature = (device, id, words, count) => (id === FEATURE.ADDRESS_BITS ? (words.set(bits), 0) : feature.call(fake, device, id, words, count));
+    return createAdapter(fake, { dxcPath: 'dxcompiler.dll' }).limits;
+  };
+  for (const [bits, bytes] of [[[40, 48], 2 ** 31], [[31, 48], 2 ** 31], [[40, 30], 2 ** 30]]) {
+    const { maxBufferSize, maxStorageBufferBindingSize } = limitsWith(bits);
+    assert.deepEqual([maxBufferSize, maxStorageBufferBindingSize], [bytes, bytes]);
+  }
+  const words = [], item = { kind: 'buffer', range: 0 };
+  describe(words, item, { buffer: { handle: 5 }, offset: 2 ** 32 + 256, size: 2 ** 31 }, 7, 3);
+  assert.deepEqual([...Uint32Array.from(words)], [2, 7, 3, 5, 256, 1, 2 ** 31, 0]);
 });

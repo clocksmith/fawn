@@ -13,21 +13,22 @@ const LARGEST_BOUND_SIZE = TWO_32 - 4; // shaders read bound sizes as 32-bit num
 const WORKGROUP_THREADS = 1024;
 const SUBGROUP_SIZE = 32; // every Apple GPU, and what the C runtime reports
 
-// The WebGPU defaults, except where every supported Apple GPU allows more. Buffers of one stage must fit 29 slots.
+// The WebGPU defaults, except where every supported Apple GPU allows more. The uniform, storage and vertex buffers of one
+// stage must fit 30 slots.
 function adapterLimits(words) {
   const maxBufferSize = words[INFO.bufferLow] + words[INFO.bufferHigh] * TWO_32;
+  const maxBindingSize = Math.min(maxBufferSize, LARGEST_BOUND_SIZE);
   return {
     maxTextureDimension1D: 16384, maxTextureDimension2D: 16384, maxTextureDimension3D: 2048, maxTextureArrayLayers: 2048,
     maxBindGroups: 4, maxBindGroupsPlusVertexBuffers: 24, maxBindingsPerBindGroup: 1000,
-    maxDynamicUniformBuffersPerPipelineLayout: 8, maxDynamicStorageBuffersPerPipelineLayout: 4,
+    maxDynamicUniformBuffersPerPipelineLayout: 12, maxDynamicStorageBuffersPerPipelineLayout: 10,
     maxSampledTexturesPerShaderStage: 16, maxSamplersPerShaderStage: 16,
-    maxStorageBuffersPerShaderStage: 8, maxStorageBuffersInVertexStage: 8, maxStorageBuffersInFragmentStage: 8,
-    maxStorageTexturesPerShaderStage: 4, maxStorageTexturesInVertexStage: 4, maxStorageTexturesInFragmentStage: 4,
-    maxUniformBuffersPerShaderStage: 12, maxUniformBufferBindingSize: 65536,
-    maxStorageBufferBindingSize: Math.min(maxBufferSize, LARGEST_BOUND_SIZE),
+    maxStorageBuffersPerShaderStage: 10, maxStorageBuffersInVertexStage: 10, maxStorageBuffersInFragmentStage: 10,
+    maxStorageTexturesPerShaderStage: 8, maxStorageTexturesInVertexStage: 8, maxStorageTexturesInFragmentStage: 8,
+    maxUniformBuffersPerShaderStage: 12, maxUniformBufferBindingSize: maxBindingSize, maxStorageBufferBindingSize: maxBindingSize,
     minUniformBufferOffsetAlignment: 256, minStorageBufferOffsetAlignment: 32,
-    maxVertexBuffers: 8, maxBufferSize, maxVertexAttributes: 16, maxVertexBufferArrayStride: 2048,
-    maxInterStageShaderVariables: 16, maxColorAttachments: 8, maxColorAttachmentBytesPerSample: 32,
+    maxVertexBuffers: 8, maxBufferSize, maxVertexAttributes: 30, maxVertexBufferArrayStride: 2048,
+    maxInterStageShaderVariables: 31, maxColorAttachments: 8, maxColorAttachmentBytesPerSample: 128,
     maxComputeWorkgroupStorageSize: words[INFO.threadgroupMemory],
     maxComputeInvocationsPerWorkgroup: WORKGROUP_THREADS, maxComputeWorkgroupSizeX: WORKGROUP_THREADS,
     maxComputeWorkgroupSizeY: WORKGROUP_THREADS, maxComputeWorkgroupSizeZ: WORKGROUP_THREADS,

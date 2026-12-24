@@ -80,6 +80,7 @@ class FakeD3D12 {
   feature(device, feature, words) {
     if (feature === 0) words[4] = 3;
     if (feature === 3) words.fill(0xffffffff, 1);
+    if (feature === 6) words.set([40, 48]);
     if (feature === 7) words[0] = Math.min(words[0], 0x66);
     if (feature === 8) words.set([1, 32, 64]);
     if (feature === 23) words[2] = 1;
