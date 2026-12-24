@@ -20,7 +20,7 @@ struct SpecializationContext {
     size_t value_count;
     uint32_t *functions;
     unsigned char *workgroups;
-    uint32_t *entry_expressions;
+    uint32_t *entry_expressions, *initializers; /* First and end expression: per dimension, per module variable. */
     uint32_t selected;
     bool specializing, all_entries, metal_pipeline, metal_point_size, default_initializers;
     uint32_t metal_sample_mask;

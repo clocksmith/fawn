@@ -93,6 +93,7 @@ static bool require_workgroups(Source *s) {
     for (uint32_t i = 0u; i < c->workgroup_count; ++i) {
         if (!override_charge(s, 1u)) return false;
         if (context->workgroups[i] == 0u) continue;
+        if (!require_range(s, context->initializers[2u*i], context->initializers[2u*i + 1u])) return false;
         const TypeRecord *type = c->workgroups[i].type >= IR_PRIMITIVE_COUNT ? &c->types[c->workgroups[i].type - IR_PRIMITIVE_COUNT] : NULL;
         if (type != NULL && (type->flags & TYPE_DEFERRED) != 0u) {
             const GenericSyntax *syntax = &c->generic_syntax[type->aux];

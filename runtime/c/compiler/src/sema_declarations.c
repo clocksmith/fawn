@@ -614,16 +614,20 @@ bool sema_resolve_declarations(Source *s, LocalScope *scope) {
         if (initializer != NO_ID) {
             ExpressionValue value;
             if (!sema_expression(s, initializer, scope, true, false, &value)) return false;
-            if (value.runtime || value.overridable || !value.known)
+            /* Before the pipeline gives its overrides a value, only the type is known. */
+            const bool deferred = value.overridable && !value.known;
+            if (value.runtime || (!value.known && !deferred))
                 return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, root->name.offset,
-                                    "private variable initializer requires a const expression");
+                                    "private variable initializer requires a const or override expression");
             if (root->type == IR_VOID && !sema_default_type(s, value.constant.type, root->name.offset, &root->type)) return false;
             if (!sema_materialize(s, &value, root->type)) return false;
-            if (c->edge_count == c->limits.edges)
-                return source_pool_error(s, DOE_COMPILER_POOL_CONSTANT_EDGES, (size_t)c->edge_count + 1u,
-                                         root->name.offset, "module initializer edge capacity exceeded");
-            root->state.resolved.initializer = c->edge_count;
-            c->constant_edges[c->edge_count++] = value.constant;
+            if (!deferred) {
+                if (c->edge_count == c->limits.edges)
+                    return source_pool_error(s, DOE_COMPILER_POOL_CONSTANT_EDGES, (size_t)c->edge_count + 1u,
+                                             root->name.offset, "module initializer edge capacity exceeded");
+                root->state.resolved.initializer = c->edge_count;
+                c->constant_edges[c->edge_count++] = value.constant;
+            }
         }
         const uint32_t flags = type_flags(c, root->type);
         if (address == MODULE_IMMEDIATE &&

@@ -108,6 +108,37 @@ static void artifact(const char *directory, const char *name, const void *bytes,
     FILE *file = fopen(path, "wbx");
     assert(file != NULL && fwrite(bytes, 1u, size, file) == size && fclose(file) == 0);
 }
+/* A private variable may start from overrides. Only an entry that uses the
+ * variable needs their values. */
+static void private_initializers(uint32_t target) {
+    const char *source = "override n:u32;override scale:f32=0.5;const k=2u;"
+        "@group(0) @binding(0) var<storage,read_write> output:vec4f;"
+        "var<private> doubled:u32=n*k;var<private> pair=vec2f(scale,1.0);"
+        "@compute @workgroup_size(1) fn main(){output=vec4f(pair,f32(doubled),0.0);}"
+        "@compute @workgroup_size(1) fn other(){output=vec4f(pair,0.0,0.0);}";
+    const DoeCompilerOverrideValueV13 value = {"n", 1u, 21.0}, large = {"n", 1u, 2147483648.0};
+    validates(source, true);
+    expect(target, source, "main", NULL, 0u, false);
+    expect(target, source, "main", &value, 1u, true);
+    expect(target, source, "other", NULL, 0u, true);
+    expect(target, source, NULL, &value, 1u, true);
+    HlslFixture *storage = calloc(1u, sizeof(*storage));
+    uint32_t *words = calloc(65536u, sizeof(*words));
+    DoeCompilerTextResult result;
+    assert(storage != NULL && words != NULL &&
+        compile(target, source, "main", &value, 1u, storage, words, &result, false) == DOE_COMPILER_OK);
+    bool found = target != DOE_COMPILER_TARGET_SPIRV && strstr(storage->text, "0x0000002au") != NULL;
+    for (size_t i = 0u; target == DOE_COMPILER_TARGET_SPIRV && i < 65536u; ++i) found = found || words[i] == 42u;
+    assert(found);
+    free(words);
+    free(storage);
+    validates("override n:u32=1u;var<private> v:f32=n;@compute @workgroup_size(1) fn main(){}", false);
+    validates("@group(0) @binding(0) var<uniform> u:u32;var<private> v:u32=u;@compute @workgroup_size(1) fn main(){}", false);
+    expect(target, "override n:u32=1u;var<private> v:u32=1u/n;@compute @workgroup_size(1) fn main(){_=v;}", "main",
+        &(DoeCompilerOverrideValueV13){"n", 1u, 0.0}, 1u, false);
+    expect(target, "override n:u32=1u;var<private> v:array<vec2u,2>=array(vec2u(n),vec2u(3u));"
+        "@compute @workgroup_size(1) fn main(){v[n%2u].x=1u;}", "main", &large, 1u, true);
+}
 int main(int argc, char **argv) {
     assert(argc <= 2);
     const char *directory = argc == 2 ? argv[1] : NULL;
@@ -198,6 +229,7 @@ int main(int argc, char **argv) {
         validates("override n:u32=3u;override m:u32=3u;var<workgroup> v:array<u32,n>;"
             "fn put(p:ptr<workgroup,array<u32,m>>){}@compute @workgroup_size(1) fn main(){put(&v);}",false);
         validates("override n:u32=3u;var<private> v:array<u32,n>;@compute @workgroup_size(1) fn main(){}",false);
+        private_initializers(target);
         validates("struct S{@align(2147483648) a:u32}@compute @workgroup_size(1) fn main(){}",false);
         const char *limits="override n:u32; @compute @workgroup_size(n,2) fn main(){}";
         const DoeCompilerOverrideValueV13 wider={"n",1u,512.0};

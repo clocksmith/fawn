@@ -264,7 +264,7 @@ static bool resource_declaration(Parser *p,Syntax *s,ResourceRecord *r) {
         type_reference(p,s,&r->annotation) && parser_punctuation(p,';',";");
 }
 static bool workgroup_declaration(Parser *p, Syntax *s) {
-    const uint32_t offset = parser_peek(p)->offset;
+    const uint32_t offset = parser_peek(p)->offset, first_expression = s->expression_count;
     WorkgroupRoot root = {.state.annotation.offset = NO_ID, .type = MODULE_PRIVATE, .target = NO_ID};
     if (!parser_word(p, "var")) return false;
     if (parser_peek(p)->kind == '<') {
@@ -297,6 +297,11 @@ static bool workgroup_declaration(Parser *p, Syntax *s) {
     if (s->workgroup_count == s->limits.tokens / 8u)
         return source_pool_error(p->source, DOE_COMPILER_POOL_TOKENS,
             8u * ((size_t)s->workgroup_count + 1u), offset, "module variable token capacity exceeded");
+    if (p->source->specialization != NULL) {
+        uint32_t *range = p->source->specialization->initializers + 2u * s->workgroup_count;
+        range[0] = first_expression;
+        range[1] = s->expression_count;
+    }
     s->workgroups[s->workgroup_count++] = root;
     return true;
 }

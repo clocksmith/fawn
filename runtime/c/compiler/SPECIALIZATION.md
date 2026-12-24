@@ -8,7 +8,9 @@ There is one WGSL parser, declaration graph, numeric owner and set of serializer
 `doe_compiler_validate_module` checks every declaration, initializer type, function
 and entry interface. It publishes copied override names/types/IDs and entry
 names/stages. Uninitialized overrides, override-dependent expressions and outer
-workgroup array extents remain typed, deferred facts. This result contains no
+workgroup array extents remain typed, deferred facts. So does a private variable
+whose initializer names an override; an entry that uses the variable needs that
+override's value. This result contains no
 executable code, fabricated value, array layout or workgroup dimension. Const
 requirements still apply to resource bindings, structure footprints and other
 creation-time attributes. `@id` takes a checked const expression from 0 through 65535;

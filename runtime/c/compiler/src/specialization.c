@@ -31,7 +31,8 @@ bool specialization_layout(uint32_t target, const DoeCompilerSpecializationCapac
     if (!append(&bytes, caps->overrides, sizeof(OverrideRecord), _Alignof(OverrideRecord)) ||
         !append(&bytes, typed->tokens / 6u, sizeof(uint32_t), _Alignof(uint32_t)) ||
         !append(&bytes, typed->tokens / 8u, 1u, 1u) ||
-        !append(&bytes, caps->target.stages.module.entries, 6u * sizeof(uint32_t), _Alignof(uint32_t))) return false;
+        !append(&bytes, caps->target.stages.module.entries, 6u * sizeof(uint32_t), _Alignof(uint32_t)) ||
+        !append(&bytes, typed->tokens / 8u, 2u * sizeof(uint32_t), _Alignof(uint32_t))) return false;
     requirements->size_bytes = bytes;
     return true;
 }
@@ -48,6 +49,7 @@ void specialization_bind(SpecializationContext *context, void *workspace, size_t
     bytes += caps->target.stages.module.typed.tokens / 8u;
     const size_t padding = (_Alignof(uint32_t) - (uintptr_t)bytes % _Alignof(uint32_t)) % _Alignof(uint32_t);
     context->entry_expressions = (uint32_t *)(bytes + padding);
+    context->initializers = context->entry_expressions + 6u * caps->target.stages.module.entries;
     for (size_t i = 0u; i < caps->target.stages.module.entries; ++i)
         for (size_t axis = 0u; axis < 6u; ++axis) context->entry_expressions[6u*i + axis] = NO_ID;
 }
