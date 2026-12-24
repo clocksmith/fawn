@@ -6,11 +6,16 @@ import { markAsUntransferable } from 'node:worker_threads';
 const MIN_BYTES = 64 << 10; // below this a new ArrayBuffer is just as fast
 const LIMIT_BYTES = 64 << 20;
 
-/** Whether this host can refuse to transfer an ArrayBuffer. Bun has the function, but it throws. */
+/**
+ * Whether this host can refuse to send an ArrayBuffer to a worker, and still let retire() detach it. Node 22 can. Since
+ * Node 24 a marked buffer cannot be detached at all, and Bun has the function, but it throws.
+ */
 const canProtect = (() => {
   if (typeof ArrayBuffer.prototype.transfer !== 'function') return false; // retire() then needs a transfer itself
   try {
-    markAsUntransferable(new ArrayBuffer(0));
+    const probe = new ArrayBuffer(1);
+    markAsUntransferable(probe);
+    probe.transfer();
     return true;
   } catch {
     return false;

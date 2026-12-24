@@ -42,6 +42,12 @@ jobs:
           bun render-parity.js software
           bun vulkan-order.js software
           bun policy-parity.js software
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Run the contracts again on a newer Node
+        working-directory: runtime/js
+        run: node --test ./*.test.js ./tests/native-abi.test.js
       - name: Install the packed packages in an empty project and run on JavaScript
         working-directory: packages/doe-gpu
         run: |
