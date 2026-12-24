@@ -213,5 +213,6 @@ int main(void)
     wgpuBufferRelease(indirect);
     wgpuBufferRelease(target);
     wgpuBufferRelease(source);
+    work_done(&s); /* lavapipe crashes when a program ends while it still compiles a shader. */
     consumer_finish(&s);
 }
