@@ -58,8 +58,7 @@ static bool subgroup_capability(const doe_shader_view *view, const doe_vk_caps *
     for (size_t i = 0; i < view->counts.entries; ++i) {
         uint32_t stage = view->entries[i].stage == DOE_COMPILER_STAGE_COMPUTE ? 32u :
             view->entries[i].stage == DOE_COMPILER_STAGE_FRAGMENT ? 16u : 0u;
-        if (!stage || !(caps->subgroup_stages & stage) ||
-            (capability == 68 && stage != 16 && !caps->subgroup_quad_all_stages)) return false;
+        if (!stage || !(caps->subgroup_stages & stage)) return false;
     }
     return view->counts.entries != 0;
 }

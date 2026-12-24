@@ -20,7 +20,6 @@ doe_vk_status doe_vk_prepare_features(doe_vk_context *context, const doe_vk_opti
     context->caps.subgroup_min_size = context->caps.subgroup_max_size = subgroup.subgroupSize;
     context->caps.subgroup_stages = subgroup.supportedStages;
     context->caps.subgroup_operations = subgroup.supportedOperations;
-    context->caps.subgroup_quad_all_stages = subgroup.quadOperationsInAllStages != 0;
     bool available = false;
     if (options->enable_shader_demote_if_supported) {
         doe_vk_status status = doe_vk_extensions_present(context, true, (const uint8_t *const[]){demote_extension}, 1, &available, error);

@@ -89,11 +89,12 @@ static bool depth_stencil(const doe_vk_format_caps *caps)
 bool native_vulkan_subgroups_supported(const doe_vk_caps *caps)
 {
     /* WGSL's admitted compute/fragment operator set needs every corresponding
-     * native class, including compute quads and half operations when f16 is offered. */
+     * native class, and half operations when f16 is offered. The quad class always
+     * covers those two stages: quadOperationsInAllStages is only about the others. */
     return caps && caps->subgroup_size >= 4 && caps->subgroup_size <= 128 &&
         !(caps->subgroup_size & (caps->subgroup_size - 1)) &&
         (caps->subgroup_stages & 48u) == 48u && (caps->subgroup_operations & 191u) == 191u &&
-        caps->subgroup_quad_all_stages && (!caps->shader_f16 || caps->subgroup_extended_types);
+        (!caps->shader_f16 || caps->subgroup_extended_types);
 }
 uint32_t native_adapter_features(const native_backend *backend)
 {
@@ -349,6 +350,7 @@ static bool wgsl_feature_reported(WGPUWGSLLanguageFeatureName feature)
     case WGPUWGSLLanguageFeatureName_ReadonlyAndReadwriteStorageTextures:
     case WGPUWGSLLanguageFeatureName_SubgroupId:
     case WGPUWGSLLanguageFeatureName_SubgroupUniformity: /* Usable once a device enables subgroups. */
+    case WGPUWGSLLanguageFeatureName_TextureFormatsTier1: /* Usable once a device enables texture-formats-tier1. */
         return true;
     case WGPUWGSLLanguageFeatureName_UniformBufferStandardLayout:
         return (native_shader_semantic_flags() & DOE_COMPILER_UNIFORM_BUFFER_STANDARD_LAYOUT) != 0;
@@ -361,7 +363,6 @@ static bool wgsl_feature_reported(WGPUWGSLLanguageFeatureName feature)
     case WGPUWGSLLanguageFeatureName_SwizzleAssignment:
     case WGPUWGSLLanguageFeatureName_LinearIndexing:
         return true; /* Canonical references/aliases and all three native immediate transports. */
-    case WGPUWGSLLanguageFeatureName_TextureFormatsTier1: /* Extended storage formats rejected. */
     case WGPUWGSLLanguageFeatureName_BufferView: /* Untyped buffers rejected. */
     case WGPUWGSLLanguageFeatureName_FragmentDepth: /* Not admitted: no public-path probe yet. */
         return false;

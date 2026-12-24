@@ -118,7 +118,8 @@ function validateEntry(core, entry, path) {
     if (viewDimension.startsWith('cube')) {
       failValidation(`${path}.storageTexture.viewDimension`, 'cube dimensions are not allowed');
     }
-    if (!core.format(format).storage[access]) {
+    const { available, storage } = core.format(format); // an automatic layout can name a format the device lacks
+    if (!available || !storage[access]) {
       failValidation(`${path}.storageTexture.format`, `${format} does not support ${access} access`);
     }
   }

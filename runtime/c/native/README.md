@@ -632,7 +632,9 @@ the same shape without the feature that must create a pipeline, so a rejection i
 attributable to the feature. Each unreported probe must be rejected at the module
 or pipeline boundary, so the table cannot silently drift from the compiler. The current report includes uniform-buffer standard layout, packed integer dot,
 unrestricted pointer parameters, pointer-composite access, texture/sampler lets,
-immediate address space, swizzle assignment and linear indexing. A pipeline that
+immediate address space, swizzle assignment, linear indexing and the tier 1 texel
+formats. A module may name any texel format; a device without `texture-formats-tier1`
+refuses the pipeline. A pipeline that
 reads a linear index bounds the workgroups of one dispatch, and has its own guard
 for indirect dispatches. The same semantic and feature owners govern native
 admission; standalone compiler defaults remain conservative.

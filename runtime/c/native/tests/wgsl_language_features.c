@@ -203,11 +203,23 @@ int main(void)
     state s = {0};
     consumer_init(&s);
     const WGPUFeatureName subgroups = WGPUFeatureName_Subgroups;
+    const WGPUFeatureName formats = WGPUFeatureName_TextureFormatsTier1;
     const bool has_subgroups = wgpuAdapterHasFeature(s.adapter, subgroups);
-    if (has_subgroups) {
+    const bool has_formats = wgpuAdapterHasFeature(s.adapter, formats);
+    /* A module may name any texel format; a device without the feature refuses the pipeline. */
+    for (size_t i = 0; i < sizeof(probes) / sizeof(probes[0]); ++i) {
+        diagnostic refused;
+        if (probes[i].feature == WGPUWGSLLanguageFeatureName_TextureFormatsTier1)
+            assert(run_source(&s, "", probes[i].name, probes[i].body, &refused) == PIPELINE_REJECTED);
+    }
+    if (has_subgroups || has_formats) {
+        WGPUFeatureName wanted[2];
+        size_t count = 0;
+        if (has_subgroups) wanted[count++] = subgroups;
+        if (has_formats) wanted[count++] = formats;
         consumer_finish(&s);
         s = (state){0};
-        consumer_init_features(&s, &subgroups, 1);
+        consumer_init_features(&s, wanted, count);
     }
     WGPUSupportedWGSLLanguageFeatures reported = WGPU_SUPPORTED_WGSL_LANGUAGE_FEATURES_INIT;
     wgpuInstanceGetWGSLLanguageFeatures(s.instance, &reported);
@@ -221,8 +233,9 @@ int main(void)
         outcome control = run_source(&s, "", NULL, p->control, &control_diagnostic);
         if (control != ACCEPTED) fprintf(stderr, "%s control: %s\n", p->name, control_diagnostic.text);
         assert(control == ACCEPTED);
-        /* The device decides what `enable` allows; without it only the directive can be checked. */
-        const bool usable = !p->directives[0] || has_subgroups;
+        /* The device decides what `enable` and the texel formats allow; without them only the directive can be checked. */
+        const bool usable = p->feature == WGPUWGSLLanguageFeatureName_TextureFormatsTier1 ? has_formats :
+            !p->directives[0] || has_subgroups;
         const char *enables = usable ? p->directives : "", *body = usable ? p->body : p->control;
         outcome plain = run_source(&s, enables, NULL, body, &plain_diagnostic);
         outcome directive = run_source(&s, enables, p->name, body, &directive_diagnostic);

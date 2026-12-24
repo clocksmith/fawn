@@ -153,7 +153,7 @@ typedef struct doe_vk_caps {
     uint32_t subgroup_size, subgroup_stages, subgroup_operations;
     uint32_t subgroup_min_size, subgroup_max_size, subgroup_required_stages;
     uint32_t max_compute_workgroup_subgroups;
-    bool subgroup_size_control, subgroup_extended_types, subgroup_quad_all_stages;
+    bool subgroup_size_control, subgroup_extended_types;
     uint32_t timestamp_valid_bits;
     char device_name[256];
     uint32_t max_workgroup_count[3];

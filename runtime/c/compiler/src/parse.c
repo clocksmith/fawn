@@ -914,8 +914,9 @@ static bool module_directive(Parser *p, bool enable) {
                  parser_spelled(p, extension, "swizzle_assignment") ||
                  parser_spelled(p, extension, "linear_indexing") ||
                  parser_spelled(p, extension, "readonly_and_readwrite_storage_textures") ||
+                 parser_spelled(p, extension, "texture_formats_tier1") ||
                  parser_spelled(p, extension, "unrestricted_pointer_parameters"))) {
-            /* Shared SSA aliases, reference paths and native target contracts. */
+            /* Shared SSA aliases, reference paths, texel formats and native target contracts. */
         }
         else if (!enable && parser_spelled(p, extension, "packed_4x8_integer_dot_product")) {
             /* Portable typed integer lowering provides the complete packed family. */

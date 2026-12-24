@@ -357,6 +357,17 @@ deviceTest('shader modules and pipelines report their errors and stay on their d
   assert.equal((await broken.getCompilationInfo()).messages[0].type, 'error');
 });
 
+deviceTest('an automatic layout refuses a storage texture format whose feature is off', async device => {
+  const store = format => device.createShaderModule({ code: `requires texture_formats_tier1;
+    @group(0) @binding(0) var image: texture_storage_2d<${format}, write>;
+    @compute @workgroup_size(1) fn main() { textureStore(image, vec2u(), vec4f()); }` });
+  const create = format => device.createComputePipeline({ layout: 'auto', compute: { module: store(format) } });
+  assert.equal(await validationError(device, () => create('rgba16float')), null);
+  for (const format of ['r8unorm', 'rg16float', 'r16unorm', 'rg16snorm', 'rgba16unorm']) {
+    await isRefused(device, () => create(format), format);
+  }
+});
+
 deviceTest('a sampler of depth or integer textures must not filter, which automatic layouts respect', async device => {
   const visibility = GPUShaderStage.COMPUTE;
   for (const [sampleType, type, value] of [
