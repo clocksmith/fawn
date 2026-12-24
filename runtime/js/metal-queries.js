@@ -7,6 +7,7 @@ import { NO_SAMPLE, OPEN_WORDS, OP } from './metal-stream.js';
 const QUERY_BYTES = 8;
 const POOL_SAMPLES = 4096; // the most that one counter buffer holds
 const SAMPLES_PER_PASS = 2;
+const POOLS_PER_SUBMISSION = 4; // more timed passes than these hold use them again
 const FILL_BYTES = 4;
 const TWO_32 = 2 ** 32;
 const NO_SAMPLES = Object.freeze({ counters: 0, first: NO_SAMPLE, last: NO_SAMPLE });
@@ -31,9 +32,18 @@ class MetalQueries {
   rollBack() { this.pending.length = 0; }
 
   nextPool() {
-    if (this.pool) this.pools.push(this.pool);
-    if (this.pools.length && this.queue.isIdle(this.pools[0].serial)) {
-      this.pool = this.pools.shift();
+    const { pools, queue } = this;
+    if (this.pool) pools.push(this.pool);
+    if (pools.length && queue.isIdle(pools[0].serial)) {
+      this.pool = pools.shift();
+      this.pool.used = 0;
+      return;
+    }
+    const first = pools.findIndex(({ serial }) => serial === queue.serial);
+    if (first >= 0 && pools.length - first >= POOLS_PER_SUBMISSION) {
+      this.collect();
+      this.orderEncoders(); // the copy comes before new samples
+      [this.pool] = pools.splice(first, 1);
       this.pool.used = 0;
       return;
     }
@@ -68,15 +78,22 @@ class MetalQueries {
     stream.end();
   }
 
+  /**
+   * Later encoders start after the earlier ones have ended. Metal does not track counter buffers, so without this a copy
+   * can run before the sample is written. An event that is not shared does not help.
+   */
+  orderEncoders() {
+    const { stream } = this.queue;
+    this.eventValue++;
+    stream.end();
+    for (const op of [OP.SIGNAL_EVENT, OP.WAIT_EVENT]) stream.record(op, this.event, this.eventValue % TWO_32, this.eventValue / TWO_32);
+  }
+
   /** Copy the times of recorded passes to their sets. */
   collect() {
     const { pending, queue: { stream } } = this;
     if (!pending.length) return;
-    // Metal does not track counter buffers. Without a shared event the copy can run before the sample is written. An
-    // event that is not shared does not help.
-    this.eventValue++;
-    stream.end();
-    for (const op of [OP.SIGNAL_EVENT, OP.WAIT_EVENT]) stream.record(op, this.event, this.eventValue % TWO_32, this.eventValue / TWO_32);
+    this.orderEncoders(); // the samples are written before the copy
     stream.open(OP.BLIT);
     for (let i = 0, count; i < pending.length; i += count) {
       const { counters, sample, set, index } = pending[i];

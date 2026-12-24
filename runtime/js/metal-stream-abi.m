@@ -17,6 +17,8 @@ enum {
 };
 
 enum { MAX_BUFFERS = 31, MAX_TEXTURES = 128, MAX_SAMPLERS = 16, STAGE_VERTEX = 0 };
+// An Apple M3 runs out of memory for one command buffer between 24,576 and 65,536 render encoders.
+enum { ENCODERS_PER_COMMAND_BUFFER = 8192 };
 static const uint32_t NO_SAMPLE = UINT32_MAX;
 
 typedef struct {
@@ -24,6 +26,9 @@ typedef struct {
     const uint32_t *words;
     uint32_t count, at;
     bool bad;
+    uint32_t encoders, groups; // opened in the command buffer, and debug groups still open in it
+    uint64_t serial;
+    id<MTLCommandQueue> queue;
     id<MTLCommandBuffer> command;
     id<MTLComputeCommandEncoder> compute;
     id<MTLBlitCommandEncoder> blit;
@@ -456,12 +461,57 @@ static void blit_record(Stream *s, uint32_t op) {
 
 static void group_record(Stream *s, uint32_t op) {
     id encoder = s->compute ? (id)s->compute : s->blit ? (id)s->blit : s->render ? (id)s->render : (id)s->command;
-    if (op == OP_POP_GROUP) { [encoder popDebugGroup]; return; }
+    const bool outside = encoder == s->command;
+    if (op == OP_POP_GROUP) {
+        [encoder popDebugGroup];
+        if (outside) s->groups--;
+        return;
+    }
     uint32_t length;
     const uint32_t *bytes = read_bytes(s, &length);
     // Padded with zero bytes to a whole word.
     NSString *label = bytes ? [NSString stringWithUTF8String:(const char *)bytes] : nil;
-    if (label) [encoder pushDebugGroup:label];
+    if (!label) return;
+    [encoder pushDebugGroup:label];
+    if (outside) s->groups++;
+}
+
+static void record_failure(DoeMetal *metal, id<MTLCommandBuffer> command, uint64_t serial) {
+    if ([command status] != MTLCommandBufferStatusError || atomic_load(&metal->failed)) return;
+    const char *reason = [[[command error] localizedDescription] UTF8String];
+    strlcpy(metal->failure, reason ? reason : "command buffer failed", sizeof(metal->failure));
+    atomic_store(&metal->failed, serial);
+}
+
+// Runs on Metal's completion thread. `completed` is written before `armed` is read, and arm() does the reverse.
+static void finish(DoeMetal *metal, id<MTLCommandBuffer> command, uint64_t serial) {
+    record_failure(metal, command, serial);
+    uint64_t completed = atomic_load(&metal->completed);
+    while (completed < serial && !atomic_compare_exchange_weak(&metal->completed, &completed, serial)) {}
+    uint64_t armed = atomic_load(&metal->armed);
+    if (serial >= armed && atomic_compare_exchange_strong(&metal->armed, &armed, UINT64_MAX) && metal->wake)
+        metal->wake(metal->wake_data);
+}
+
+static void commit(Stream *s, void (*done)(DoeMetal *, id<MTLCommandBuffer>, uint64_t)) {
+    DoeMetal *metal = s->metal;
+    const uint64_t serial = s->serial;
+    dispatch_group_enter(metal->running);
+    [s->command addCompletedHandler:^(id<MTLCommandBuffer> command) {
+        done(metal, command, serial);
+        dispatch_group_leave(metal->running);
+    }];
+    [s->command commit];
+}
+
+// The queue runs command buffers in order, so the rest of a long submission can go into the next one.
+static void split_long_command(Stream *s) {
+    if (s->encoders++ < ENCODERS_PER_COMMAND_BUFFER || s->groups) return;
+    id<MTLCommandBuffer> next = [s->queue commandBufferWithUnretainedReferences];
+    if (!next) return;
+    commit(s, record_failure);
+    s->command = next;
+    s->encoders = 1;
 }
 
 static void command_record(Stream *s, uint32_t op) {
@@ -472,6 +522,7 @@ static void command_record(Stream *s, uint32_t op) {
         return;
     }
     if (open) { s->bad = true; return; }
+    if (op == OP_COMPUTE || op == OP_BLIT || op == OP_RENDER) split_long_command(s);
     switch (op) {
     case OP_COMPUTE: begin_compute(s); break;
     case OP_BLIT: begin_blit(s); break;
@@ -504,25 +555,12 @@ static void replay(Stream *s) {
     if (s->compute || s->blit || s->render) s->bad = true;
 }
 
-// Runs on Metal's completion thread. `completed` is written before `armed` is read, and arm() does the reverse.
-static void finish(DoeMetal *metal, id<MTLCommandBuffer> command, uint64_t serial) {
-    if ([command status] == MTLCommandBufferStatusError && !atomic_load(&metal->failed)) {
-        const char *reason = [[[command error] localizedDescription] UTF8String];
-        strlcpy(metal->failure, reason ? reason : "command buffer failed", sizeof(metal->failure));
-        atomic_store(&metal->failed, serial);
-    }
-    uint64_t completed = atomic_load(&metal->completed);
-    while (completed < serial && !atomic_compare_exchange_weak(&metal->completed, &completed, serial)) {}
-    uint64_t armed = atomic_load(&metal->armed);
-    if (serial >= armed && atomic_compare_exchange_strong(&metal->armed, &armed, UINT64_MAX) && metal->wake)
-        metal->wake(metal->wake_data);
-}
-
 // JavaScript keeps every object alive until the submission that uses it completes, so Metal takes no references.
 int32_t doe_js_mtl_submit(DoeMetal *metal, uint32_t handle, const uint32_t *words, uint32_t count, double serial) {
     id<MTLCommandQueue> queue = doe_get(metal, handle, DOE_QUEUE);
     @autoreleasepool {
-        Stream s = {.metal = metal, .words = words, .count = count, .command = [queue commandBufferWithUnretainedReferences]};
+        Stream s = {.metal = metal, .words = words, .count = count, .serial = (uint64_t)serial, .queue = queue,
+                    .command = [queue commandBufferWithUnretainedReferences]};
         if (!s.command) return doe_fail(metal, "command buffer", nil);
         replay(&s);
         if (s.bad) {
@@ -530,12 +568,7 @@ int32_t doe_js_mtl_submit(DoeMetal *metal, uint32_t handle, const uint32_t *word
             snprintf(metal->error, sizeof(metal->error), "Metal command stream: invalid record ending at word %u of %u", s.at, count);
             return -1;
         }
-        dispatch_group_enter(metal->running);
-        [s.command addCompletedHandler:^(id<MTLCommandBuffer> command) {
-            finish(metal, command, (uint64_t)serial);
-            dispatch_group_leave(metal->running);
-        }];
-        [s.command commit];
+        commit(&s, finish);
         atomic_store(&metal->submitted, (uint64_t)serial);
     }
     return 0;

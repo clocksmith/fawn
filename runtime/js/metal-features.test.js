@@ -59,6 +59,12 @@ const PROOFS = {
       assert.ok(taken.every((time) => Number(time) > from), 'every time is from this round');
       from = taken.reduce((most, time) => Math.max(most, Number(time)), 0);
     }
+    // One submission with more passes than its counter buffers hold, and more encoders than one command buffer takes.
+    const many = 10_000, last = driver.createQuerySet({ label: '', type: 'timestamp', count: 2 * many }), late = createBuffer(driver, 16 * many);
+    submit(driver, ...Array.from({ length: many }, (_, i) => [C.BEGIN_COMPUTE_PASS, { label: '',
+      timestampWrites: { querySet: last, beginningOfPassWriteIndex: 2 * i, endOfPassWriteIndex: 2 * i + 1 } }, C.END_COMPUTE_PASS]).flat(), C.RESOLVE_QUERY_SET, last, 0, 2 * many, late, 0);
+    const lateTimes = new BigUint64Array((await readBytes(driver, late, 16 * many)).buffer);
+    for (let i = 0; i < 2 * many; i++) assert.ok(lateTimes[i] > 0n && (i < 2 || lateTimes[i] >= lateTimes[i - 2]), `time ${i}`);
   },
 
   async 'indirect-first-instance'() {}, // metal-render.test.js, "indirect draws that leave a buffer draw nothing"
