@@ -7,7 +7,8 @@ with the JavaScript runtime. The other results are level, faster but short of th
 rule, or slower. They are all below.
 
 The applications, inputs, sample counts and rule are in
-[contract.json](../../../../bench/external-projects/metal-applications/contract.json),
+version 1 of [contract.json](../../../../bench/external-projects/metal-applications/contract.json)
+(at commit `ea1e72eb4f`),
 and what they mean, with their limits, in
 [the harness README](../../../../bench/external-projects/metal-applications/README.md).
 
