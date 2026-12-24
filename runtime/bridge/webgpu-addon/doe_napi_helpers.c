@@ -581,11 +581,12 @@ void buffer_map_callback(uint32_t status, WGPUStringView message,
 }
 
 /* AllowProcessEvents keeps delivery on the instance's event-processing thread.
- * After a timeout, the callback owns its state until delivery or cancellation. */
-typedef struct {
+ * After release_buffer_map, the callback owns its state until delivery or
+ * cancellation. */
+struct PendingBufferMap {
     BufferMapResult result;
     bool abandoned;
-} PendingBufferMap;
+};
 
 static void pending_buffer_map_callback(uint32_t status, WGPUStringView message,
     void* userdata1, void* userdata2) {
@@ -594,17 +595,16 @@ static void pending_buffer_map_callback(uint32_t status, WGPUStringView message,
     if (pending->abandoned) free(pending);
 }
 
-int map_buffer_sync(napi_env env, WGPUInstance inst, WGPUBuffer buffer,
-    uint64_t mode, size_t offset, size_t size) {
-    if (!inst || !buffer || !pfn_wgpuInstanceProcessEvents ||
+PendingBufferMap* begin_buffer_map(napi_env env, WGPUBuffer buffer, uint64_t mode, size_t offset, size_t size) {
+    if (!buffer || !pfn_wgpuInstanceProcessEvents ||
         (!pfn_doeNativeBufferMapAsync && !pfn_wgpuBufferMapAsync2)) {
         napi_throw_error(env, "DOE_BUFFER_MAP_ERROR", "bufferMapAsync unavailable");
-        return 0;
+        return NULL;
     }
     PendingBufferMap* pending = calloc(1, sizeof(*pending));
     if (!pending) {
         napi_throw_error(env, "DOE_BUFFER_MAP_ERROR", "bufferMapAsync allocation failed");
-        return 0;
+        return NULL;
     }
     WGPUBufferMapCallbackInfo callback = {
         .mode = WGPU_CALLBACK_MODE_ALLOW_PROCESS_EVENTS,
@@ -617,21 +617,41 @@ int map_buffer_sync(napi_env env, WGPUInstance inst, WGPUBuffer buffer,
     if (future.id == 0) {
         free(pending);
         napi_throw_error(env, "DOE_BUFFER_MAP_ERROR", "bufferMapAsync future unavailable");
-        return 0;
+        return NULL;
     }
+    return pending;
+}
+
+int wait_buffer_map(napi_env env, WGPUInstance inst, PendingBufferMap* pending) {
     process_events_until(inst, &pending->result.done, gpu_work_timeout_ns(env));
     if (!pending->result.done) {
-        pending->abandoned = true;
         napi_throw_error(env, "DOE_BUFFER_MAP_TIMEOUT", "bufferMapAsync timed out");
         return 0;
     }
-    const BufferMapResult result = pending->result;
-    free(pending);
-    if (result.status != WGPU_MAP_ASYNC_STATUS_SUCCESS) {
-        throw_status_error(env, "DOE_BUFFER_MAP_ERROR", "bufferMapAsync failed", result.status, result.message);
+    if (pending->result.status != WGPU_MAP_ASYNC_STATUS_SUCCESS) {
+        throw_status_error(env, "DOE_BUFFER_MAP_ERROR", "bufferMapAsync failed",
+            pending->result.status, pending->result.message);
         return 0;
     }
     return 1;
+}
+
+void release_buffer_map(PendingBufferMap* pending) {
+    if (pending->result.done) free(pending);
+    else pending->abandoned = true;
+}
+
+int map_buffer_sync(napi_env env, WGPUInstance inst, WGPUBuffer buffer,
+    uint64_t mode, size_t offset, size_t size) {
+    if (!inst) {
+        napi_throw_error(env, "DOE_BUFFER_MAP_ERROR", "bufferMapAsync unavailable");
+        return 0;
+    }
+    PendingBufferMap* pending = begin_buffer_map(env, buffer, mode, offset, size);
+    if (!pending) return 0;
+    const int mapped = wait_buffer_map(env, inst, pending);
+    release_buffer_map(pending);
+    return mapped;
 }
 
 void queue_work_done_callback(uint32_t status, WGPUStringView message,

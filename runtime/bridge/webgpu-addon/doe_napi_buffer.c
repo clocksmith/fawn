@@ -91,6 +91,46 @@ napi_value doe_buffer_map_sync(napi_env env, napi_callback_info info) {
     return ok;
 }
 
+static void buffer_map_finalize(napi_env env, void* data, void* hint) {
+    (void)env;
+    (void)hint;
+    release_buffer_map(data);
+}
+
+/* bufferMapBegin(buffer, mode, offset, size) → handle for bufferMapEnd. The
+ * provider refuses work that uses the buffer from here until it is unmapped. */
+napi_value doe_buffer_map_begin(napi_env env, napi_callback_info info) {
+    NAPI_ASSERT_ARGC(env, info, 4);
+    CHECK_LIB_LOADED(env);
+    WGPUBuffer buffer = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_BUFFER);
+    if (!buffer) NAPI_THROW(env, "bufferMapBegin requires buffer");
+    uint32_t mode = 0;
+    int64_t offset = 0, size = 0;
+    napi_get_value_uint32(env, _args[1], &mode);
+    napi_get_value_int64(env, _args[2], &offset);
+    napi_get_value_int64(env, _args[3], &size);
+    PendingBufferMap* pending = begin_buffer_map(env, buffer, mode, (size_t)offset, (size_t)size);
+    if (!pending) return NULL;
+    napi_value handle;
+    if (napi_create_external(env, pending, buffer_map_finalize, NULL, &handle) != napi_ok) {
+        release_buffer_map(pending);
+        NAPI_THROW(env, "bufferMapBegin: handle creation failed");
+    }
+    return handle;
+}
+
+/* bufferMapEnd(instance, handle): wait until the buffer is mapped. */
+napi_value doe_buffer_map_end(napi_env env, napi_callback_info info) {
+    NAPI_ASSERT_ARGC(env, info, 2);
+    CHECK_LIB_LOADED(env);
+    WGPUInstance inst = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_INSTANCE);
+    PendingBufferMap* pending = NULL;
+    if (!inst || napi_get_value_external(env, _args[1], (void**)&pending) != napi_ok || !pending)
+        NAPI_THROW(env, "bufferMapEnd requires an instance and a bufferMapBegin handle");
+    (void)wait_buffer_map(env, inst, pending);
+    return NULL;
+}
+
 /* bufferGetMappedRange(buffer, offset, size) → ArrayBuffer */
 napi_value doe_buffer_get_mapped_range(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 3);

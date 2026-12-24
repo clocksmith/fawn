@@ -895,6 +895,12 @@ void lost_native_callback(uint32_t reason, const char* message_ptr, size_t messa
 
 /* Map/queue callbacks */
 int map_buffer_sync(napi_env env, WGPUInstance inst, WGPUBuffer buffer, uint64_t mode, size_t offset, size_t size);
+/* The same map in two steps: the buffer counts as being mapped from the first
+ * on. Both throw and return NULL or 0 on failure; whoever began a map releases it. */
+typedef struct PendingBufferMap PendingBufferMap;
+PendingBufferMap* begin_buffer_map(napi_env env, WGPUBuffer buffer, uint64_t mode, size_t offset, size_t size);
+int wait_buffer_map(napi_env env, WGPUInstance inst, PendingBufferMap* pending);
+void release_buffer_map(PendingBufferMap* pending);
 void buffer_map_callback(uint32_t status, WGPUStringView message, void* userdata1, void* userdata2);
 void queue_work_done_callback(uint32_t status, WGPUStringView message, void* userdata1, void* userdata2);
 void adapter_callback(uint32_t status, WGPUAdapter adapter, WGPUStringView message, void* userdata1, void* userdata2);

@@ -28,6 +28,13 @@ async function noValidationError(label, create) {
   await noValidationError('2d-array default view binds', () => device.createBindGroup({ layout, entries: [{ binding: 0, resource: view }] }));
   // An explicit 2d view of the same texture covers one layer by default.
   await noValidationError('explicit 2d view defaults to one layer', () => texture.createView({ dimension: '2d' }));
+  // Only compatibility mode, which no device here has, gives textures a binding view dimension.
+  const cube = await noValidationError('textureBindingViewDimension', () => device.createTexture({
+    size: [1, 1, 6], format: 'r32float', usage: T.TEXTURE_BINDING, textureBindingViewDimension: 'cube',
+  }));
+  assert.equal(cube.textureBindingViewDimension, undefined);
+  const layers = cube.createView();
+  await noValidationError('it does not change the default view', () => device.createBindGroup({ layout, entries: [{ binding: 0, resource: layers }] }));
   console.log('ok: a multi-layer 2d texture views as 2d-array by default');
 }
 

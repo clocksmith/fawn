@@ -1107,13 +1107,14 @@ function createFullSurfaceClasses({
     async mapAsync(mode, offset = 0, size) {
       const end = openPromise(this._resourceOwner);
       try {
-        await this._mapAsync(mode, offset, size);
+        await this._mapAsync(mode, offset, this._checkMapState(mode, offset, size));
       } finally {
         end();
       }
     }
 
-    async _mapAsync(mode, offset, size) {
+    /** What rejects at once throws here, before mapAsync waits for anything. Returns the size of the range. */
+    _checkMapState(mode, offset, size) {
       const path = 'GPUBuffer.mapAsync';
       if (isDeviceLost(this._resourceOwner)) {
         throw abortError(`${path}: the device is lost`);
@@ -1122,13 +1123,20 @@ function createFullSurfaceClasses({
       assertIntegerInRange(offset, path, 'offset', { min: 0 });
       const rangeSize = size === undefined ? Math.max(0, this.size - offset) : size;
       assertIntegerInRange(rangeSize, path, 'size', { min: 0 });
-      const invalid = (message) => {
-        captureDeviceError(this._resourceOwner, 'validation', new GPUValidationError(`${path}: ${message}`));
-        return operationError(`${path}: ${message}`);
-      };
       if (this._mapState === 'mapped' || this._mapState === 'pending') {
-        throw invalid('buffer is already mapped or mapping is pending');
+        throw this._invalidMap('buffer is already mapped or mapping is pending');
       }
+      return rangeSize;
+    }
+
+    _invalidMap(message) {
+      const text = `GPUBuffer.mapAsync: ${message}`;
+      captureDeviceError(this._resourceOwner, 'validation', new GPUValidationError(text));
+      return operationError(text);
+    }
+
+    async _mapAsync(mode, offset, rangeSize) {
+      const path = 'GPUBuffer.mapAsync';
       const message = this._creationValidationError ? 'buffer was created as a validation-error fallback object'
         : this._destroyed ? 'buffer was destroyed'
           : mode !== globals.GPUMapMode.READ && mode !== globals.GPUMapMode.WRITE ? 'mode must be GPUMapMode.READ or GPUMapMode.WRITE'
@@ -1153,7 +1161,7 @@ function createFullSurfaceClasses({
         }
       };
       if (message !== null) {
-        const error = invalid(message);
+        const error = this._invalidMap(message);
         await Promise.resolve();
         const aborted = this._pendingMap !== request;
         settle();
@@ -1645,7 +1653,7 @@ function createFullSurfaceClasses({
       this.dimension = meta?.dimension ?? '2d';
       this.format = meta?.format ?? 'rgba8unorm';
       this.usage = meta?.usage ?? 0;
-      this.textureBindingViewDimension = meta?.textureBindingViewDimension;
+      this.textureBindingViewDimension = undefined; // Only a compatibility-mode device has one; every device here is core.
       this.viewFormats = Array.isArray(meta?.viewFormats) ? meta.viewFormats : [];
       this._externallyOwned = meta?.externallyOwned === true;
       this.label = '';
@@ -1680,7 +1688,7 @@ function createFullSurfaceClasses({
       // https://gpuweb.github.io/gpuweb/#abstract-opdef-resolving-gputextureviewdescriptor-defaults
       const aspect = viewDescriptor.aspect ?? 'all';
       const aspectFormat = textureAspectFormat(this.format, aspect);
-      const dimension = viewDescriptor.dimension ?? this.textureBindingViewDimension ??
+      const dimension = viewDescriptor.dimension ??
         (this.dimension === '2d' && this.depthOrArrayLayers > 1 ? '2d-array' : this.dimension);
       const defaultArrayLayerCount = dimension === '2d-array' || dimension === 'cube-array'
         ? Math.max(1, this.depthOrArrayLayers - baseArrayLayer)
@@ -2395,7 +2403,6 @@ function createFullSurfaceClasses({
         dimension: normalizedDescriptor.dimension,
         format: normalizedDescriptor.format ?? 'rgba8unorm',
         usage,
-        textureBindingViewDimension: textureDescriptor.textureBindingViewDimension ?? undefined,
         viewFormats: Array.isArray(textureDescriptor.viewFormats) ? textureDescriptor.viewFormats : [],
       });
       texture.label = normalizedDescriptor.label ?? '';

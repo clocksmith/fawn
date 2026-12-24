@@ -2807,6 +2807,38 @@ function bufferMapSync(instancePtr, bufferPtr, mode, offset, size) {
     }
 }
 
+// One native callback serves every open map, so a map that nobody follows any more can still end safely.
+const openMaps = new Map(); // id -> { status }
+let lastMap = 0;
+let mapCallback = null;
+
+/** Start a map that bufferMapEnd waits for. No work may use the buffer from here until it is unmapped. */
+function bufferMapBegin(bufferPtr, mode, offset, size) {
+    mapCallback ??= new JSCallback(
+        (status, _msgData, _msgLen, id) => {
+            openMaps.get(Number(id)).status = status;
+            openMaps.delete(Number(id));
+        },
+        { args: [FFIType.u32, FFIType.ptr, FFIType.u64, FFIType.ptr, FFIType.ptr], returns: FFIType.void },
+    );
+    const id = ++lastMap, request = { status: null };
+    openMaps.set(id, request);
+    const future = wgpu.symbols.doeBufferMapAsyncFlat(
+        bufferPtr, BigInt(mode), BigInt(offset), BigInt(size), CALLBACK_MODE_ALLOW_PROCESS_EVENTS, mapCallback.ptr, id, null);
+    if (Number(future) === 0) {
+        openMaps.delete(id);
+        throw new Error("[doe-gpu] bufferMapAsync future unavailable");
+    }
+    return request;
+}
+
+function bufferMapEnd(instancePtr, request) {
+    processEventsUntilDone(instancePtr, () => request.status !== null);
+    if (request.status !== MAP_ASYNC_STATUS_SUCCESS) {
+        throw new Error(nativeFailureMessage(`[doe-gpu] bufferMapAsync failed (status=${request.status})`));
+    }
+}
+
 // One native callback serves every wait, so a wait that nobody follows any more can still end safely.
 const openWorkWaits = new Map(); // id -> { status }
 let lastWorkWait = 0;
@@ -3640,15 +3672,18 @@ const fullSurfaceBackend = {
         buffer._mappedWriteRanges = [];
     },
     bufferMapAsync(wrapper, native, mode, offset, size, isCancelled) {
+        let request = null;
         const map = () => {
-            bufferMapSync(wrapper._instance, native, mode, offset, size);
+            if (request) bufferMapEnd(wrapper._instance, request);
+            else bufferMapSync(wrapper._instance, native, mode, offset, size);
             wrapper._mapMode = mode;
             return true;
         };
         const queue = wrapper._queue;
         if (!queue?.hasPendingSubmissions()) return map();
         fastPathStats.flushAndMap += 1;
-        return submittedWork(queue, assertLiveResource(queue, "GPUBuffer.mapAsync", "GPUQueue")).thenMap(map, isCancelled);
+        const reserve = () => { request = bufferMapBegin(native, mode, offset, size); };
+        return submittedWork(queue, assertLiveResource(queue, "GPUBuffer.mapAsync", "GPUQueue")).thenMap(map, isCancelled, reserve);
     },
     bufferMapReadCopyUnmap(wrapper, native, mode, offset, size) {
         if (mode !== 0x0001) {

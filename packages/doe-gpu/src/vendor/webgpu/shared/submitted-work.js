@@ -33,13 +33,15 @@ class SubmittedWork {
 
   /**
    * Call `map` when the work has ended: before this returns if it ends within SHORT_WAIT_MS, else in a later turn.
-   * Then the result is a promise, which resolves to false when `isCancelled` stopped the map before it began.
+   * Then the result is a promise, which resolves to false when `isCancelled` stopped the map before it began, and
+   * `reserve` runs before this returns: until the map ends, no other work may use the buffer.
    */
-  thenMap(map, isCancelled) {
+  thenMap(map, isCancelled, reserve) {
     const end = performance.now() + SHORT_WAIT_MS;
     let isDone = this.poll();
     while (!isDone && performance.now() < end) isDone = this.poll();
     if (isDone) return map();
+    reserve();
     return this.done(isCancelled).then(ended => (ended && !isCancelled() ? map() : false));
   }
 }

@@ -1966,8 +1966,10 @@ const fullSurfaceBackend = {
     buffer._mappedZeroes = true;
   },
   bufferMapAsync(wrapper, native, mode, offset, size, isCancelled) {
+    let request = null;
     const map = () => {
-      if (size !== 0 && wrapper.size !== 0) addon.bufferMapSync(wrapper._instance, native, mode, offset, size);
+      if (request !== null) addon.bufferMapEnd(wrapper._instance, request);
+      else if (size !== 0 && wrapper.size !== 0) addon.bufferMapSync(wrapper._instance, native, mode, offset, size);
       wrapper._mapMode = mode;
       if (mode === globals.GPUMapMode.WRITE) wrapper._mappedWriteRanges = [];
       return true;
@@ -1975,7 +1977,8 @@ const fullSurfaceBackend = {
     const queue = wrapper._queue;
     if (size === 0 || wrapper.size === 0 || !queue?.hasPendingSubmissions()) return map();
     fastPathStats.flushAndMap += 1;
-    return submittedWork(queue, assertLiveResource(queue, 'GPUBuffer.mapAsync', 'GPUQueue')).thenMap(map, isCancelled);
+    const reserve = () => { request = addon.bufferMapBegin(native, mode, offset, size); };
+    return submittedWork(queue, assertLiveResource(queue, 'GPUBuffer.mapAsync', 'GPUQueue')).thenMap(map, isCancelled, reserve);
   },
   bufferMapReadCopyUnmap(wrapper, native, mode, offset, size) {
     if (mode !== globals.GPUMapMode.READ) {
