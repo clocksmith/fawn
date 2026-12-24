@@ -281,8 +281,17 @@ doe_vk_status doe_vk_render_pipeline_create_with_vertex_source(doe_vk_context *c
     const VkPipelineViewportStateCreateInfo viewport = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, .viewportCount = 1, .scissorCount = 1
     };
+    /* WebGPU clamps every depth to the viewport's range, also frag_depth and a
+     * biased one. depthClampEnable alone turns clipping off, so without the
+     * extension only an unclipped pipeline can clamp. */
+    const VkPipelineRasterizationDepthClipStateCreateInfoEXT clip = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_DEPTH_CLIP_STATE_CREATE_INFO_EXT,
+        .depthClipEnable = !desc->unclipped_depth
+    };
     const VkPipelineRasterizationStateCreateInfo rasterization = {
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO, .depthClampEnable = desc->unclipped_depth,
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
+        .pNext = context->caps.depth_clip_enable ? &clip : NULL,
+        .depthClampEnable = context->caps.depth_clip_enable || desc->unclipped_depth,
         .polygonMode = VK_POLYGON_MODE_FILL,
         .depthBiasEnable = desc->depth_bias != 0 || desc->depth_bias_slope_scale != 0 || desc->depth_bias_clamp != 0,
         .depthBiasConstantFactor = (float)desc->depth_bias, .depthBiasClamp = desc->depth_bias_clamp,

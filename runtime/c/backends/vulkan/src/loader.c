@@ -285,6 +285,7 @@ static void record_caps(doe_vk_context *context, const doe_vk_options *options,
     context->caps.fragment_stores_and_atomics = features->base.fragmentStoresAndAtomics != 0;
     context->caps.draw_indirect_first_instance = features->base.drawIndirectFirstInstance != 0;
     context->caps.depth_clamp = features->base.depthClamp != 0;
+    context->caps.depth_clip_enable = features->depth_clip.depthClipEnable != 0;
     context->caps.texture_compression_bc = features->base.textureCompressionBC != 0;
     context->caps.texture_compression_etc2 = features->base.textureCompressionETC2 != 0;
     context->caps.texture_compression_astc = features->base.textureCompressionASTC_LDR != 0;
@@ -409,7 +410,7 @@ doe_vk_status doe_vk_context_create(const doe_vk_options *options,
         .queueCount = 1,
         .pQueuePriorities = &priority
     };
-    const uint8_t *device_extensions[9];
+    const uint8_t *device_extensions[10];
     uint32_t extension_count = 0;
     void *feature_chain = timeline.timelineSemaphore ? &timeline : NULL;
     if (features.extension != NULL) {
@@ -427,6 +428,11 @@ doe_vk_status doe_vk_context_create(const doe_vk_options *options,
         device_extensions[extension_count++] = (const uint8_t *)"VK_EXT_robustness2";
         features.robustness2.pNext = feature_chain;
         feature_chain = &features.robustness2;
+    }
+    if (features.depth_clip.depthClipEnable) {
+        device_extensions[extension_count++] = (const uint8_t *)"VK_EXT_depth_clip_enable";
+        features.depth_clip.pNext = feature_chain;
+        feature_chain = &features.depth_clip;
     }
     if (features.subgroup.subgroupSizeControl) {
         device_extensions[extension_count++] = (const uint8_t *)"VK_EXT_subgroup_size_control";

@@ -1031,6 +1031,49 @@
       ],
       "scope": "Queried through the retained vkGetPhysicalDeviceProperties2; robustBufferAccess2 is enabled only when the storage alignment is at most 4 (WebGPU binding sizes are multiples of 4).",
       "retained_equivalent": null
+    },
+    "VkPhysicalDeviceDepthClipEnableFeaturesEXT": {
+      "source": "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Headers/v1.3.290/include/vulkan/vulkan_core.h",
+      "verified_utc": "2026-12-24",
+      "fields": [
+        [
+          "sType",
+          "VkStructureType"
+        ],
+        [
+          "pNext",
+          "pointer"
+        ],
+        [
+          "depthClipEnable",
+          "VkBool32"
+        ]
+      ],
+      "dependencies": "VK_EXT_depth_clip_enable (depends on VK_KHR_get_physical_device_properties2 or VK_VERSION_1_1).",
+      "retained_equivalent": null
+    },
+    "VkPipelineRasterizationDepthClipStateCreateInfoEXT": {
+      "source": "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Headers/v1.3.290/include/vulkan/vulkan_core.h",
+      "verified_utc": "2026-12-24",
+      "fields": [
+        [
+          "sType",
+          "VkStructureType"
+        ],
+        [
+          "pNext",
+          "pointer"
+        ],
+        [
+          "flags",
+          "VkFlags"
+        ],
+        [
+          "depthClipEnable",
+          "VkBool32"
+        ]
+      ],
+      "retained_equivalent": null
     }
   },
   "retained_functions": {

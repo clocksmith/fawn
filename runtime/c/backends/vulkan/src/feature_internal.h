@@ -22,6 +22,7 @@ typedef struct doe_vk_feature_selection {
      * reports it with robustStorageBufferAccessSizeAlignment <= 4. */
     VkPhysicalDeviceRobustness2FeaturesEXT robustness2;
     bool robustness2_enabled;
+    VkPhysicalDeviceDepthClipEnableFeaturesEXT depth_clip; /* Selected only with depthClamp. */
 } doe_vk_feature_selection;
 /* Caller-owned immediate device-create data, no retained pointer or handles.
  * Failure leaves output unchanged. Optional unsupported demote stays disabled. */

@@ -7,6 +7,7 @@ static unsigned expected_stages, modules, destroyed_modules, live_layouts, live_
 static VkResult pipeline_result;
 static VkBool32 expected_restart;
 static VkBool32 expected_clamp;
+static int expected_clip = -1; /* No separate clip state. */
 /* Two independent vertex entry points; each writes its own selected position.
  * SPIR-V operand IDs are fixed to make changing the wrong entry observable. */
 #define INST(width,op) (((uint32_t)(width)<<16)|(op))
@@ -97,6 +98,10 @@ static VkResult create_pipeline(VkDevice device, VkPipelineCache cache, uint32_t
     /* WebGPU strips restart at the all-ones index; lists never enable restart. */
     assert(info->pInputAssemblyState->primitiveRestartEnable == expected_restart);
     assert(info->pRasterizationState->depthClampEnable == expected_clamp);
+    const VkPipelineRasterizationDepthClipStateCreateInfoEXT *clip = info->pRasterizationState->pNext;
+    assert((clip != NULL) == (expected_clip >= 0));
+    if (clip != NULL) assert(clip->sType == VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_DEPTH_CLIP_STATE_CREATE_INFO_EXT &&
+        clip->pNext == NULL && clip->flags == 0 && (int)clip->depthClipEnable == expected_clip);
     if (expected_stages == 2) assert(info->pStages[1].stage == VK_SHADER_STAGE_FRAGMENT_BIT);
     const VkPipelineColorBlendStateCreateInfo *blend = info->pColorBlendState;
     assert(blend->attachmentCount == 0 && blend->pAttachments == NULL);
@@ -211,6 +216,16 @@ int main(void) {
     expected_clamp = 1;
     assert(doe_vk_render_pipeline_create(&context, &desc, &clamped, NULL) == DOE_VK_OK);
     doe_vk_pipeline_release(clamped);
+    /* With separate clipping every pipeline clamps, and only this one doesn't clip. */
+    context.caps.depth_clip_enable = true;
+    for (int clips = 0; clips < 2; ++clips) {
+        desc.unclipped_depth = !clips;
+        expected_clip = clips;
+        assert(doe_vk_render_pipeline_create(&context, &desc, &clamped, NULL) == DOE_VK_OK);
+        doe_vk_pipeline_release(clamped);
+    }
+    context.caps.depth_clip_enable = false;
+    expected_clip = -1;
     context.caps.depth_clamp = false;
     expected_clamp = 0;
     desc.unclipped_depth = false;
@@ -219,6 +234,6 @@ int main(void) {
     assert(doe_vk_render_pipeline_create(&context, &desc, &out, NULL) == DOE_VK_OUT_OF_MEMORY);
     assert(out == sentinel && modules == destroyed_modules && context.references == 1);
     assert(live_pipelines == 0 && live_passes == 0 && live_layouts == 0);
-    puts("PASS genuine depth-only native pipeline packets, optional fragment stage, strip-only primitive restart, WGSL point size without maintenance5 and native-import gate, depthClamp-gated unclipped depth, no color state/attachment, malformed or contradictory admission, output preservation and native failure cleanup");
+    puts("PASS genuine depth-only native pipeline packets, optional fragment stage, strip-only primitive restart, WGSL point size without maintenance5 and native-import gate, depthClamp-gated unclipped depth, separate clipping, no color state/attachment, malformed or contradictory admission, output preservation and native failure cleanup");
     return 0;
 }

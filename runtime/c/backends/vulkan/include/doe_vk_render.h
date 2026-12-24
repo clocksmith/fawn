@@ -116,8 +116,8 @@ typedef struct doe_vk_render_pipeline_desc {
      * states need caps.independent_blend (enabled when the device offers it). */
     uint32_t color_target_count;
     doe_vk_color_target color_targets[DOE_VK_MAX_COLOR_ATTACHMENTS];
-    /* Native depthClampEnable: no depth clipping, depth clamped to the viewport
-     * depth range. Requires caps.depth_clamp; otherwise UNSUPPORTED. */
+    /* No depth clipping, depth clamped to the viewport depth range. Requires
+     * caps.depth_clamp; otherwise UNSUPPORTED. */
     bool unclipped_depth;
     /* Native depth bias for triangle topologies; all zero disables it. A
      * nonzero clamp requires caps.depth_bias_clamp; otherwise UNSUPPORTED. */

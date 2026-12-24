@@ -232,6 +232,9 @@ typedef struct doe_vk_caps {
     /* Enabled depthClamp: pipelines may disable depth clipping (unclipped_depth),
      * clamping depth to the viewport range instead. */
     bool depth_clamp;
+    /* Enabled VK_EXT_depth_clip_enable next to depthClamp: every pipeline clamps
+     * depth, also a fragment's own, to the viewport range, and clips or not. */
+    bool depth_clip_enable;
     /* Enabled textureCompressionBC: BC formats report format caps only then. */
     bool texture_compression_bc;
     bool texture_compression_etc2, texture_compression_astc;

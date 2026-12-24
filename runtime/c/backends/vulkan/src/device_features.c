@@ -162,12 +162,13 @@ doe_vk_status doe_vk_prepare_features(doe_vk_context *context, const doe_vk_opti
      * shader_modules.c). Range checks round the range up to the reported
      * alignment; WebGPU binding sizes are multiples of 4, so only an alignment
      * of at most 4 keeps the checked range equal to the binding. */
-    const uint8_t *robustness_name = (const uint8_t *)"VK_EXT_robustness2";
-    bool robustness_present = false;
-    doe_vk_status robustness_status = doe_vk_extensions_present(context, true, &robustness_name, 1,
-        &robustness_present, error);
-    if (robustness_status != DOE_VK_OK) return robustness_status;
-    if (robustness_present) {
+    const uint8_t *optional_names[] = {(const uint8_t *)"VK_EXT_robustness2",
+        (const uint8_t *)"VK_EXT_depth_clip_enable"};
+    bool optional_present[2] = {false, false};
+    doe_vk_status optional_status = doe_vk_extensions_present(context, true, optional_names, 2,
+        optional_present, error);
+    if (optional_status != DOE_VK_OK) return optional_status;
+    if (optional_present[0]) {
         VkPhysicalDeviceRobustness2FeaturesEXT robustness = {
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT};
         VkPhysicalDeviceFeatures2 query = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
@@ -184,6 +185,14 @@ doe_vk_status doe_vk_prepare_features(doe_vk_context *context, const doe_vk_opti
                 .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_FEATURES_EXT, .robustBufferAccess2 = 1};
             selection.robustness2_enabled = true;
         }
+    }
+    /* Optional depth clipping apart from depth clamping: see render_pipeline.c. */
+    if (optional_present[1] && selection.base.depthClamp) {
+        VkPhysicalDeviceDepthClipEnableFeaturesEXT clip = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEPTH_CLIP_ENABLE_FEATURES_EXT};
+        VkPhysicalDeviceFeatures2 query = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &clip};
+        context->vk.vkGetPhysicalDeviceFeatures2(context->physical, &query);
+        if (clip.depthClipEnable) selection.depth_clip = clip;
     }
     /* External fd interop is discovered for every context and enabled only on
      * explicit selection; discovery failure leaves it unavailable, not an error. */

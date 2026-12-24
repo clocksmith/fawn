@@ -451,6 +451,11 @@ native frontend then compiles SPIR-V with `DOE_COMPILER_BOUNDED_BUFFER_ACCESS`,
 dropping the per-access OpArrayLength clamp on runtime arrays. RADV (Mesa 26.0.3,
 alignment 4) offers it.
 
+VK_EXT_depth_clip_enable is enabled when the device lists it and reports both its
+feature and depthClamp. Every pipeline then clamps depth to the viewport's range,
+as WebGPU asks, and clips unless `unclipped_depth` is set. Without it a pipeline
+that clips cannot clamp, so a `frag_depth` outside the range is stored as written.
+
 VK_KHR_maintenance5 is enabled by default when the device lists it together with
 its VK_KHR_dynamic_rendering dependency (required with the API 1.2 instance; see
 the vk.xml dependency recorded in ABI_PROVENANCE.json) and reports the feature;

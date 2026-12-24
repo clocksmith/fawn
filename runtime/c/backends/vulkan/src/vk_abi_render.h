@@ -189,6 +189,14 @@ typedef struct VkPipelineRasterizationStateCreateInfo {
     float lineWidth;
 } VkPipelineRasterizationStateCreateInfo;
 
+/* Official VK_EXT_depth_clip_enable declaration, bound in ABI_PROVENANCE.json. */
+typedef struct VkPipelineRasterizationDepthClipStateCreateInfoEXT {
+    VkStructureType sType;
+    const void *pNext;
+    VkFlags flags;
+    VkBool32 depthClipEnable;
+} VkPipelineRasterizationDepthClipStateCreateInfoEXT;
+
 typedef struct VkPipelineMultisampleStateCreateInfo {
     VkStructureType sType;
     const void *pNext;
