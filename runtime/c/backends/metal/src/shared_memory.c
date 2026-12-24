@@ -22,6 +22,7 @@ doe_mtl_status doe_mtl_shared_surface_open_info(doe_mtl_context *context, void *
     }
     *retained = reference;
     *info = result;
+    doe_mtl_context_signal_timeline(context);
     return DOE_MTL_OK;
 }
 
@@ -70,7 +71,7 @@ doe_mtl_status doe_mtl_context_release_point(const doe_mtl_context *context,
     void **event, uint64_t *value)
 {
     if (!context || !event || !value) return DOE_MTL_INVALID_ARGUMENT;
-    if (!context->timeline) return DOE_MTL_UNSUPPORTED;
+    if (!context->timeline_signals) return DOE_MTL_UNSUPPORTED;
     *event = context->timeline;
     *value = context->timeline_committed;
     return DOE_MTL_OK;
@@ -82,7 +83,7 @@ static doe_mtl_status texture_release_preflight(const doe_mtl_texture *texture) 
     for (const doe_mtl_texture_use *use = texture->uses; use; use = use->older) {
         doe_mtl_status status = doe_mtl_command_submission_status(use->commands);
         if (status != DOE_MTL_OK) return status;
-        if (texture->context->timeline &&
+        if (texture->context->timeline_signals &&
             use->commands->timeline_value > texture->context->timeline_committed) return DOE_MTL_INVALID_STATE;
     }
     return DOE_MTL_OK;
@@ -105,7 +106,7 @@ doe_mtl_status doe_mtl_texture_release_point(const doe_mtl_texture *texture,
     void **event, uint64_t *value)
 {
     if (!texture || !event || !value) return DOE_MTL_INVALID_ARGUMENT;
-    if (!texture->context->timeline) return DOE_MTL_UNSUPPORTED;
+    if (!texture->context->timeline_signals) return DOE_MTL_UNSUPPORTED;
     doe_mtl_status status = texture_release_preflight(texture);
     if (status != DOE_MTL_OK) return status;
     if (texture->owner && !texture->owner->timeline_value) return DOE_MTL_INVALID_STATE;

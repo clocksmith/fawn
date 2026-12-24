@@ -19,7 +19,7 @@ typedef struct doe_mtl_wait_lease {
     doe_mtl_context *context;
     void *command;
     void *event; /* Borrowed through the retained context. */
-    uint64_t value;
+    uint64_t value; /* 0: the command does not signal the event. */
 } doe_mtl_wait_lease;
 /* Before any command escapes the new context: every later submission registers
  * a native completed handler that reports to sink (see native.h). UNSUPPORTED

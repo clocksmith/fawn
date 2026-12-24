@@ -23,6 +23,11 @@ doe_mtl_status doe_mtl_shared_surface_open_info(doe_mtl_context *context, void *
 doe_mtl_status doe_mtl_shared_surface_open(doe_mtl_context *context, void *surface,
     void **retained, uint32_t *width, uint32_t *height, doe_mtl_error *error);
 void doe_mtl_shared_surface_release(doe_mtl_context *context, void *surface);
+/* From now on every submission signals the context's timeline, which release
+ * points need. Opening a shared surface does this, before a texture of it can
+ * exist. Other contexts do not signal: on Apple GPUs each signal costs about as
+ * much GPU time as a small dispatch. No effect without a real timeline. */
+void doe_mtl_context_signal_timeline(doe_mtl_context *context);
 doe_mtl_status doe_mtl_shared_texture_import(doe_mtl_context *context, void *surface,
     const doe_mtl_texture_desc *desc, doe_mtl_texture **out, doe_mtl_error *error);
 doe_mtl_status doe_mtl_shared_event_import(doe_mtl_context *context, void *event,
@@ -51,7 +56,7 @@ doe_mtl_status doe_mtl_context_release_point(const doe_mtl_context *, void **, u
  * timeline event (borrowed) and the value the queue signals at the end of the
  * committed command buffer that currently owns the texture, after all of its
  * work. With no owner every recorded use has retired, so the value is 0 (already
- * reached). UNSUPPORTED without a real timeline; INVALID_STATE while the owner
+ * reached). UNSUPPORTED without a signaled timeline; INVALID_STATE while the owner
  * is still recording. Outputs stay untouched on failure. */
 doe_mtl_status doe_mtl_texture_release_point(const doe_mtl_texture *texture,
     void **event, uint64_t *value);

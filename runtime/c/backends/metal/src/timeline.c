@@ -22,3 +22,7 @@ doe_mtl_status doe_mtl_context_prefer_timeline(doe_mtl_context *context,
     context->caps.timeline_enabled = true;
     return doe_mtl_fail(DOE_MTL_OK, "timeline configuration", error);
 }
+
+void doe_mtl_context_signal_timeline(doe_mtl_context *context) {
+    if (context) context->timeline_signals = context->timeline != NULL;
+}

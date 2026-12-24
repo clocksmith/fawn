@@ -5,12 +5,15 @@
 #include <stdio.h>
 #if defined(__BLOCKS__)
 #include <Block.h>
+#include <pthread.h>
+#include <time.h>
 #endif
 
 typedef struct wait_fixture {
     doe_mtl_objc runtime;
     int command, event, status_selector, wait_selector, responds_selector;
-    size_t status, after_wait;
+    _Atomic size_t status;
+    size_t after_wait;
     unsigned waits;
     uint64_t value, milliseconds;
     bool supported, signaled;
@@ -79,6 +82,21 @@ static void add_handler(void *receiver, void *selector, void (^handler)(void *))
 #endif
 static void notified(void *data) { ++((handler_fixture *)data)->notified; }
 
+#if defined(__BLOCKS__)
+typedef struct finisher { wait_fixture *fixture; handler_fixture *handler; size_t terminal; } finisher;
+static void *finish_command(void *data)
+{
+    const finisher *finish = data;
+    const struct timespec delay = {0,20000000};
+    nanosleep(&delay,NULL);
+    finish->handler->handler(&finish->handler->command); /* Another command's end must not end this wait. */
+    nanosleep(&delay,NULL);
+    finish->fixture->status = finish->terminal;
+    finish->handler->handler(&finish->handler->command);
+    return NULL;
+}
+#endif
+
 static void completed_handler(void)
 {
     handler_fixture fixture = {0};
@@ -96,6 +114,37 @@ static void completed_handler(void)
 #else
     assert(doe_mtl_objc_completed_handler(&fixture.runtime,&fixture.command,notified,&fixture,NULL) == DOE_MTL_UNSUPPORTED);
     assert(fixture.notified == 0);
+#endif
+}
+
+/* A command that does not signal the event: its completed handler ends the wait. */
+static void unsignaled_wait(wait_fixture *fixture)
+{
+    fixture->status = 2;
+#if defined(__BLOCKS__)
+    const unsigned waits = fixture->waits;
+    assert(doe_mtl_objc_command_block(&fixture->runtime,&fixture->command,NULL,0,2000000) == DOE_MTL_PENDING);
+    handler_fixture handler = {0};
+    handlers = &handler;
+    handler.runtime.pool_push = pool_push;
+    handler.runtime.pool_pop = pool_pop;
+    handler.runtime.add_completed_handler = &handler.selector;
+    handler.runtime.handler_message = (doe_objc_message)add_handler;
+    assert(doe_mtl_objc_completed_handler(&handler.runtime,&handler.command,notified,&handler,NULL) == DOE_MTL_OK);
+    for (size_t terminal = 4; terminal <= 5; ++terminal) {
+        fixture->status = 3;
+        finisher finish = {fixture, &handler, terminal};
+        pthread_t thread;
+        const time_t started = time(NULL);
+        assert(!pthread_create(&thread,NULL,finish_command,&finish));
+        assert(doe_mtl_objc_command_block(&fixture->runtime,&fixture->command,NULL,0,UINT64_MAX) == DOE_MTL_OK);
+        assert(fixture->status == terminal && time(NULL) - started < 60);
+        assert(!pthread_join(thread,NULL));
+    }
+    assert(handler.notified == 4 && fixture->waits == waits);
+    Block_release(handler.handler);
+#else
+    assert(doe_mtl_objc_command_block(&fixture->runtime,&fixture->command,NULL,0,2000000) == DOE_MTL_UNSUPPORTED);
 #endif
 }
 
@@ -136,9 +185,10 @@ int main(void)
     assert(block(&fixture,1000000) == DOE_MTL_UNSUPPORTED && fixture.waits == waits);
     fixture.supported = true;
     assert(doe_mtl_objc_command_block(&fixture.runtime,&fixture.command,NULL,1,1000000) == DOE_MTL_UNSUPPORTED);
-    assert(doe_mtl_objc_command_block(&fixture.runtime,&fixture.command,&fixture.event,0,1000000) == DOE_MTL_UNSUPPORTED);
+    unsignaled_wait(&fixture);
+    fixture.status = 2;
     fixture.runtime.queries.event_wait = NULL;
     assert(block(&fixture,1000000) == DOE_MTL_UNSUPPORTED && fixture.waits == waits);
-    puts("PASS bounded Metal event wait: exact handles/u64/BOOL, budgets, timeout, signal, terminal failure, unknown and unavailable selector; completed-handler registration");
+    puts("PASS bounded Metal event wait: exact handles/u64/BOOL, budgets, timeout, signal, terminal failure, unknown and unavailable selector; completed-handler registration and wake");
     return 0;
 }

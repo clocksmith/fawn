@@ -49,6 +49,8 @@ doe_mtl_status doe_mtl_commands_block(const doe_mtl_wait_lease *lease, uint64_t 
 {
     if (!lease || !lease->context || !lease->command) return DOE_MTL_INVALID_ARGUMENT;
     const doe_mtl_native *native = &lease->context->native;
+    /* A timed wait needs something that ends it: the event or the handler. */
+    if (timeout_ns && !lease->value && !lease->context->completion.notify) return DOE_MTL_UNSUPPORTED;
     return native->block(native->userdata,lease->command,lease->event,lease->value,timeout_ns);
 }
 

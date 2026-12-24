@@ -478,10 +478,10 @@ WGPUStatus wgpuSharedTextureMemoryEndAccess(WGPUSharedTextureMemory memory, WGPU
         failure = native_flush_access_batch(device);
     if (admitted && state && failure.status == NATIVE_OK) {
         failure = native_failure_status(native_device_result(device));
-        /* Every committed command buffer signals the queue timeline after its
-         * work. The newest accepted texture use orders every earlier use on
-         * that queue, including a separate alpha-clear pass. Export its point
-         * without waiting or new GPU work. A device
+        /* Once a surface is shared, every committed command buffer signals the
+         * queue timeline after its work. The newest accepted texture use
+         * orders every earlier use on that queue, including a separate
+         * alpha-clear pass. Export its point without waiting or new GPU work. A device
          * without a real timeline keeps the waited fresh-event signal. */
         void *timeline = NULL;
         native_texture *payload = doe_resource_texture_native(texture);

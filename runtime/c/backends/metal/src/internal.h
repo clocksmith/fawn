@@ -17,6 +17,7 @@ struct doe_mtl_context {
     void *residency; /* Optional queue residency set; NULL keeps first-use residency. */
     uint64_t residency_removed_bytes; /* Removed but uncommitted: the set still holds them. */
     bool residency_dirty; /* Staged removals await the next commit. */
+    bool timeline_signals; /* Submissions signal the timeline: something shared needs their order. */
     uint64_t timeline_next;
     uint64_t timeline_committed; /* Reserved values are not accepted queue dependencies. */
     doe_mtl_completion_sink completion; /* notify == NULL: none configured. */

@@ -58,6 +58,7 @@ static void producer_then_alpha_pass(void) {
         DOE_MTL_SHARED, &context->timeline, NULL) == DOE_MTL_OK);
     context->native.timeline_signal = timeline_signal;
     context->native.timeline_value = timeline_value;
+    doe_mtl_context_signal_timeline(context);
     doe_mtl_texture *texture = texture_new(context, false);
     bool initialized = true;
     assert(doe_mtl_texture_release_initialized(texture, &initialized) == DOE_MTL_OK && !initialized);

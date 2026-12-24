@@ -2,6 +2,7 @@
  * Explicit bounded Metal compute/copy/readback smoke, never run by make check. */
 #define _POSIX_C_SOURCE 200809L
 #include "doe_metal.h"
+#include "../src/progress.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +38,19 @@ static doe_mtl_status await_completion(doe_mtl_commands *commands, doe_mtl_error
     }
 }
 
+static void sink_ignore(void *data) { (void)data; }
+
+/* The completed handler ends a timed wait: no event, no polling. */
+static doe_mtl_status await_handler(doe_mtl_commands *commands) {
+    doe_mtl_wait_lease lease = {0};
+    doe_mtl_status status = doe_mtl_commands_hold(commands, &lease);
+    if (status != DOE_MTL_OK) return status;
+    status = lease.value ? DOE_MTL_INVALID_STATE :
+        doe_mtl_commands_block(&lease, UINT64_C(1000000000) * DEADLINE_SECONDS);
+    doe_mtl_commands_unhold(&lease);
+    return status;
+}
+
 int main(int argc, char **argv) {
     doe_mtl_context *context = NULL;
     doe_mtl_buffer *input = NULL, *work = NULL, *output = NULL;
@@ -58,6 +72,10 @@ int main(int argc, char **argv) {
     }
     for (uint32_t i = 0; i < ELEMENTS; ++i) values[i] = i * 17u + 3u;
     status = doe_mtl_context_create(&context, &error);
+    if (status != DOE_MTL_OK) goto cleanup;
+    status = doe_mtl_context_prefer_timeline(context, &error);
+    if (status != DOE_MTL_OK) goto cleanup;
+    status = doe_mtl_context_set_completion(context, (doe_mtl_completion_sink){NULL, sink_ignore, sink_ignore});
     if (status != DOE_MTL_OK) goto cleanup;
     status = doe_mtl_context_caps(context, &caps);
     if (status != DOE_MTL_OK) goto cleanup;
@@ -107,6 +125,11 @@ int main(int argc, char **argv) {
     status = doe_mtl_commands_submit(commands, &error);
     if (status != DOE_MTL_OK) goto cleanup;
     submitted = true;
+    status = await_handler(commands);
+    if (status != DOE_MTL_OK) {
+        fputs("Metal native smoke: the completed handler did not end the wait; owned resources not released\n", stderr);
+        return 3;
+    }
     status = await_completion(commands, &error);
     if (status == DOE_MTL_COMPLETION_UNKNOWN) {
         fputs("Metal native smoke: deadline/unknown completion; owned resources not released\n", stderr);
@@ -123,7 +146,7 @@ int main(int argc, char **argv) {
             goto cleanup;
         }
     }
-    puts("Metal native smoke: exact 64-element readback and early caller-release lifetime pass");
+    puts("Metal native smoke: exact 64-element readback, a timed wait ended by the completed handler, and early caller-release lifetime pass");
     result = 0;
 cleanup:
     if (status != DOE_MTL_OK) (void)failure(status, &error);

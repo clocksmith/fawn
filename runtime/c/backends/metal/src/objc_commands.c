@@ -1,6 +1,49 @@
 /* SPDX-License-Identifier: MIT */
+#if defined(__APPLE__) && !defined(_DARWIN_C_SOURCE)
+#define _DARWIN_C_SOURCE /* The relative timed wait and its clock. */
+#endif
 #include "objc_abi.h"
 #include <string.h>
+#if defined(__BLOCKS__)
+#include <errno.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <time.h>
+
+/* Completed handlers end timed waits through these. They belong to the process,
+ * since a late handler may outlive the runtime that registered it. */
+static pthread_mutex_t terminal_mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t terminal_changed = PTHREAD_COND_INITIALIZER;
+static atomic_uint terminal_waiters;
+
+static void terminal_notify(void)
+{
+    /* Metal set the terminal status before this. A waiter counts itself before
+     * it reads that status, so one of the two sees the other. */
+    if (!atomic_load(&terminal_waiters)) return;
+    if (pthread_mutex_lock(&terminal_mutex) || pthread_cond_broadcast(&terminal_changed) ||
+        pthread_mutex_unlock(&terminal_mutex)) abort();
+}
+
+static void terminal_wait(doe_mtl_objc *runtime, void *command, uint64_t timeout_ns)
+{
+    const uint64_t started = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+    atomic_fetch_add(&terminal_waiters, 1);
+    if (pthread_mutex_lock(&terminal_mutex)) abort();
+    for (;;) {
+        const size_t status = doe_mtl_objc_size(runtime, command, runtime->status);
+        const uint64_t elapsed = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - started;
+        if (status == 4 || status == 5 || elapsed >= timeout_ns) break;
+        uint64_t left = timeout_ns - elapsed;
+        if (left > UINT64_C(3600000000000)) left = UINT64_C(3600000000000);
+        const struct timespec time = {(time_t)(left / UINT64_C(1000000000)), (long)(left % UINT64_C(1000000000))};
+        const int result = pthread_cond_timedwait_relative_np(&terminal_changed, &terminal_mutex, &time);
+        if (result && result != ETIMEDOUT) abort();
+    }
+    if (pthread_mutex_unlock(&terminal_mutex)) abort();
+    atomic_fetch_sub(&terminal_waiters, 1);
+}
+#endif
 
 doe_mtl_status doe_mtl_objc_command(void *userdata, void *queue, void **out,
     doe_mtl_error *error) {
@@ -198,7 +241,8 @@ void doe_mtl_objc_commit(void *userdata, void *command) {
 /* addCompletedHandler: copies the block before returning. Metal runs it once,
  * on its own completion thread, after the command completes or fails; it is
  * never run for a command that is not committed. The block captures only the
- * caller's notify/data; it never touches the command or our owners. */
+ * caller's notify/data; it never touches the command or our owners. It also
+ * ends the timed waits of doe_mtl_objc_command_block. */
 doe_mtl_status doe_mtl_objc_completed_handler(void *userdata, void *command,
     void (*notify)(void *), void *data, doe_mtl_error *error) {
 #if defined(__BLOCKS__)
@@ -207,7 +251,7 @@ doe_mtl_status doe_mtl_objc_completed_handler(void *userdata, void *command,
     void *pool = doe_mtl_objc_pool(runtime);
     if (pool == NULL) return doe_mtl_fail(DOE_MTL_NATIVE_FAILURE, "autorelease pool", error);
     ((handler_call)runtime->handler_message)(command, runtime->add_completed_handler,
-        ^(void *buffer) { (void)buffer; notify(data); });
+        ^(void *buffer) { (void)buffer; notify(data); terminal_notify(); });
     doe_mtl_objc_drain(runtime, pool);
     return doe_mtl_fail(DOE_MTL_OK, "addCompletedHandler:", error);
 #else
@@ -239,8 +283,10 @@ size_t doe_mtl_objc_observe(void *userdata, void *command, bool wait, doe_mtl_er
 
 /* The lease retains the command and context (which owns the event). This wait
  * only wakes the ordinary observer: it never publishes output or transports
- * NSError. The SDK timeout is integral milliseconds; round down so a sub-ms
- * remaining budget cannot become a longer blocking wait. No polling fallback. */
+ * NSError. A command that does not signal the event (value 0) has a completed
+ * handler, which ends the wait. The SDK's event timeout is integral
+ * milliseconds; round down so a sub-ms remaining budget cannot become a longer
+ * blocking wait. No polling fallback. */
 doe_mtl_status doe_mtl_objc_command_block(void *userdata, void *command,
     void *event, uint64_t value, uint64_t timeout_ns)
 {
@@ -249,6 +295,14 @@ doe_mtl_status doe_mtl_objc_command_block(void *userdata, void *command,
     if (status == 4 || status == 5) return DOE_MTL_OK;
     if (status != 2 && status != 3) return DOE_MTL_COMPLETION_UNKNOWN;
     if (!timeout_ns) return DOE_MTL_PENDING;
+#if defined(__BLOCKS__)
+    if (!value) {
+        terminal_wait(runtime, command, timeout_ns);
+        status = doe_mtl_objc_size(runtime, command, runtime->status);
+        if (status == 4 || status == 5) return DOE_MTL_OK;
+        return status == 2 || status == 3 ? DOE_MTL_PENDING : DOE_MTL_COMPLETION_UNKNOWN;
+    }
+#endif
     const doe_mtl_objc_queries *queries = &runtime->queries;
     if (!event || !value || !queries->event_wait || !queries->wait_until_value ||
         !runtime->responds_call ||

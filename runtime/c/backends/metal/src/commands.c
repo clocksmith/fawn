@@ -329,7 +329,7 @@ doe_mtl_status doe_mtl_commands_submit(doe_mtl_commands *commands, doe_mtl_error
             if (status != DOE_MTL_OK) return doe_mtl_poison(commands, status, "texture predecessor", error);
         }
     native = &commands->context->native;
-    if (commands->context->timeline) {
+    if (commands->context->timeline_signals) {
         if (commands->context->timeline_next == UINT64_MAX)
             return doe_mtl_poison(commands, DOE_MTL_RANGE, "timeline counter exhausted", error);
         uint64_t value = commands->context->timeline_next + 1;
@@ -358,7 +358,7 @@ doe_mtl_status doe_mtl_commands_submit(doe_mtl_commands *commands, doe_mtl_error
      * commit wires nothing, so it adds no latency to this submission. */
     doe_mtl_context_commit_removals(commands->context);
     native->commit(native->userdata, commands->native);
-    commands->context->timeline_committed = commands->timeline_value;
+    if (commands->timeline_value) commands->context->timeline_committed = commands->timeline_value;
     for (doe_mtl_texture_use *use = commands->textures; use; use = use->next)
         use->texture->last_submission = commands->timeline_value;
     return doe_mtl_fail(DOE_MTL_OK, "command commit", error);
