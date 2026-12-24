@@ -219,7 +219,8 @@ bindings the shader does not use.
 
 ## Queries
 
-`createQuerySet({ label, type, count })` with `type` `occlusion` or `timestamp`, and `destroyQuerySet(querySet)`.
+`createQuerySet({ label, type, count })` with `type` `occlusion` or `timestamp` and `count` at least 1, and
+`destroyQuerySet(querySet)`.
 A query that was never written resolves to zero. Occlusion results are zero or any nonzero number.
 
 ## Queue

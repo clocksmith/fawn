@@ -43,7 +43,8 @@ function createQuerySet(core, rawDescriptor) {
   if (core.isLost) return new GPUQuerySet(CONSTRUCT, state);
   try {
     if (count > MAX_QUERY_COUNT) failValidation('descriptor.count', `${count} is more than ${MAX_QUERY_COUNT}`);
-    state.native = core.driver.createQuerySet({ label, type, count });
+    // WebGPU allows an empty set, but the native APIs do not.
+    state.native = core.driver.createQuerySet({ label, type, count: Math.max(count, 1) });
     state.valid = true;
     core.releaseWhenUnused(state, 'destroyQuerySet', state.native);
   } catch (error) {

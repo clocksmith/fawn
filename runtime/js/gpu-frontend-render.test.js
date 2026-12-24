@@ -128,6 +128,10 @@ deviceTest('depth, two targets and an occlusion query', async device => {
   assert.ok(low !== 0 || high !== 0);
 });
 
+deviceTest('a query set can be empty', async device => {
+  assert.equal(await validationError(device, () => assert.equal(device.createQuerySet({ type: 'occlusion', count: 0 }).count, 0)), null);
+});
+
 deviceTest('a bundle draws like the pass it replaces', async device => {
   const { draw, pipeline, vertices } = scene(device);
   const encoder = device.createRenderBundleEncoder(LAYOUT);

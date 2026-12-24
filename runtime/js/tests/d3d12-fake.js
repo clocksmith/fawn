@@ -160,7 +160,10 @@ class FakeD3D12 {
     return store({ kind: 'write', handle: words[i + 3], format, dimension, range: { level, levels: 1, layer, layers, plane: 0 } }, 9);
   }
 
-  query_heap(device, type, count) { return this.add({ kind: 'queries', type, values: Array(count).fill(null), begun: new Set() }); }
+  query_heap(device, type, count) {
+    assert.ok(count > 0);
+    return this.add({ kind: 'queries', type, values: Array(count).fill(null), begun: new Set() });
+  }
 
   compile(source, length, options, optionsLength) {
     const text = new TextDecoder(), words = text.decode(options.subarray(0, optionsLength)).split('\0');
