@@ -16,7 +16,9 @@ if (process.env.DOE_TIMEOUT_MS) {
 
 const device = await requestNativeDeviceOrSkip('long submitted work');
 const THREADS = 64 * 256;
-const SUBMITS = 8;
+const FEWEST_SUBMITS = 8;
+// llvmpipe, the software Vulkan driver, ends the loops of one invocation after 65,535 rounds in all.
+const MOST_ITERATIONS = device.adapterInfo.isFallbackAdapter ? 65_000 : 2 ** 31;
 const TARGET_MS = 3200;
 const LONG_ENOUGH_MS = 2100;
 const CALIBRATIONS = 5;
@@ -99,18 +101,21 @@ async function assertState(steps) {
 
 // Calibrate one submission, then size the queue to exceed the old deadline.
 // The exact result proves that a short time means fast work, not missing work.
-let iterations = 1 << 16;
+let iterations = Math.min(1 << 16, MOST_ITERATIONS);
+let submits = FEWEST_SUBMITS;
 let elapsed = await run(iterations, 1);
 await assertState(iterations);
-while (elapsed < 50 && iterations < (1 << 30)) {
+while (elapsed < 50 && iterations * 4 <= MOST_ITERATIONS) {
   iterations *= 4;
   elapsed = await run(iterations, 1);
 }
 // Other work on the machine can slow the calibration down, so a queue that ends too early is measured again.
-let waited = elapsed * SUBMITS;
+let waited = elapsed * submits;
 for (let round = 0; round === 0 || (waited < LONG_ENOUGH_MS && round < CALIBRATIONS); round += 1) {
-  iterations = Math.min(2 ** 31, Math.ceil(iterations * TARGET_MS / Math.max(waited, 1)));
-  waited = await run(iterations, SUBMITS);
+  const wanted = iterations * submits * TARGET_MS / Math.max(waited, 1);
+  iterations = Math.min(MOST_ITERATIONS, Math.ceil(wanted / FEWEST_SUBMITS));
+  submits = 2 * Math.ceil(wanted / iterations / 2);
+  waited = await run(iterations, submits);
 }
 if (waited < LONG_ENOUGH_MS) {
   console.log(`skip: calibrated queue ran ${waited.toFixed(0)} ms, under the 2 s deadline being tested`);
@@ -120,12 +125,12 @@ if (waited < LONG_ENOUGH_MS) {
 // The wait yields to the event loop, and work submitted while it waits stays
 // pending: the next onSubmittedWorkDone still waits for it.
 device.queue.writeBuffer(iterationsBuffer, 0, new Uint32Array([iterations]));
-submit(SUBMITS / 2);
+submit(submits / 2);
 let turns = 0;
 let lateSubmitted = false;
 const ticker = setInterval(() => {
   turns += 1;
-  if (!lateSubmitted) { lateSubmitted = true; submit(SUBMITS / 2); }
+  if (!lateSubmitted) { lateSubmitted = true; submit(submits / 2); }
 }, 1);
 await device.queue.onSubmittedWorkDone();
 clearInterval(ticker);
@@ -138,9 +143,9 @@ const lateWaited = performance.now() - lateStarted;
 if (lateWaited < TARGET_MS / 8) {
   throw new Error(`work submitted during a wait was marked done early (second wait ${lateWaited.toFixed(0)} ms)`);
 }
-const totalSteps = iterations * SUBMITS * 2;
+const totalSteps = iterations * submits * 2;
 await assertState(totalSteps);
 for (const buffer of [state, iterationsBuffer, readback]) buffer.destroy();
 device.destroy();
-console.log(`ok: ${SUBMITS} submissions of ${iterations} iterations waited ${waited.toFixed(0)} ms; `
+console.log(`ok: ${submits} submissions of ${iterations} iterations waited ${waited.toFixed(0)} ms; `
   + `${turns} timer turns during a later wait, work submitted meanwhile waited ${lateWaited.toFixed(0)} ms; exact results`);

@@ -239,7 +239,7 @@ try {
   const separateInput = device.createBuffer({ size: 4, usage: U.STORAGE | U.COPY_DST });
   const separateOutput = device.createBuffer({ size: 4, usage: U.STORAGE | U.COPY_SRC });
   const separateReadback = device.createBuffer({ size: 4, usage: U.COPY_DST | U.MAP_READ });
-  const iterations = 65536;
+  const iterations = 65000; // llvmpipe, the software Vulkan driver, ends a loop after 65,535 rounds.
   const separateShader = device.createShaderModule({ code: `
     @group(0) @binding(0) var<storage, read> input: array<u32>;
     @group(0) @binding(1) var<storage, read_write> output: array<u32>;
