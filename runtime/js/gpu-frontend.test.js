@@ -2,11 +2,11 @@
 //   node build-host-library.js && node --test gpu-frontend.test.js
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync } from 'node:fs';
-import { test } from 'node:test';
 import { GPUBufferUsage as B, GPUMapMode } from './gpu-constants.js';
 import { isValidCommandBuffer, submitRecorded } from './gpu-queue.js';
 import { createGPU } from './provider.js';
 import { deviceTest, readWords, skipReason, submit, validationError } from './tests/frontend-fixture.js';
+import { testUnless } from './tests/test-unless.js';
 
 const COUNT = 64;
 const DESCRIPTORS = '/proc/self/fd'; // Linux only
@@ -172,7 +172,8 @@ deviceTest('an uncaptured error reported just before destroy() is still delivere
   assert.match(messages[0], /not a valid usage/);
 }, undefined, { allowsUncaptured: true });
 
-test('destroy() frees the native device without waiting for the event loop', { skip: skipReason() || !existsSync(DESCRIPTORS) }, async () => {
+const uncounted = skipReason() || (!existsSync(DESCRIPTORS) && `this system has no ${DESCRIPTORS}`);
+testUnless(uncounted)('destroy() frees the native device without waiting for the event loop', async () => {
   const gpu = createGPU(), openDescriptors = () => readdirSync(DESCRIPTORS).length;
   const cycle = async () => (await (await gpu.requestAdapter()).requestDevice()).destroy();
   await cycle();

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { serveNativeAbiSocket } from './native-abi-bridge.js';
 import { createGPU } from './provider.js';
 import { skipReason } from './tests/frontend-fixture.js';
+import { testUnless } from './tests/test-unless.js';
 import { withOwnAdapter } from './tests/open-device.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -275,7 +276,7 @@ test('the Chromium shim refuses a host that says it is another provider', async 
   });
 });
 
-test('the Chromium shim computes on the JavaScript host', { skip: skipReason() }, async () => {
+testUnless(skipReason())('the Chromium shim computes on the JavaScript host', async () => {
   const host = { createGpu: () => withOwnAdapter(createGPU()), providerIdentity: 'doe-js' };
   const [session] = await withHost(stage, host, async path => {
     assert.match(await runProbe(probe, 'run', 'doe-js', path), /PASS chromium-shim identity=doe-js/);

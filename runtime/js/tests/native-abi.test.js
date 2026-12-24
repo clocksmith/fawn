@@ -7,13 +7,13 @@ import { createRequire } from 'node:module';
 import { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DRIVER_ERROR, DriverError } from '../driver-contract.js';
 import { createGPUObject } from '../gpu-adapter.js';
 import { serveNativeAbiSocket } from '../native-abi-bridge.js';
 import { createGPU, resolveHost } from '../provider.js';
 import { skipReason } from './frontend-fixture.js';
+import { testUnless } from './test-unless.js';
 import { withOwnAdapter } from './open-device.js';
 
 const require = createRequire(import.meta.url);
@@ -97,29 +97,30 @@ async function runConsumer(source, gpu = createGPU()) {
   }
 }
 
-const options = { skip: skipReason() };
+const missing = skipReason();
+const test = testUnless(missing);
 // The C programs require a software adapter unless told otherwise.
-if (!options.skip && resolveHost().adapterType === 'hardware') process.env.DOE_C_TEST_ADAPTER = 'physical';
+if (!missing && resolveHost().adapterType === 'hardware') process.env.DOE_C_TEST_ADAPTER = 'physical';
 
-test('an unchanged C readback program runs on the JavaScript host, and fails closed without one', options, async () => {
+test('an unchanged C readback program runs on the JavaScript host, and fails closed without one', async () => {
   const stats = await runConsumer('runtime/c/native/tests/readback_placement.c');
   assert.equal(stats.submitted, 1);
   assert.equal(stats.mappedRanges, 4);
 });
 
-test('an unchanged C write order program runs on the JavaScript host', options, async () => {
+test('an unchanged C write order program runs on the JavaScript host', async () => {
   const stats = await runConsumer('runtime/c/native/tests/write_order.c');
   assert.ok(stats.submitted >= 15);
 });
 
-test('a C program computes, clears, labels, waits and catches errors', options, async () => {
+test('a C program computes, clears, labels, waits and catches errors', async () => {
   const stats = await runConsumer('runtime/js/tests/native-abi-consumer.c');
   assert.equal(stats.submitted, 2);
   assert.equal(stats.mappedRanges, 6);
 });
 
 // The device is real. Its driver fails twice on purpose, because no request is sure to exhaust a machine's memory.
-test('validation, out-of-memory and internal errors reach C as their own type', options, async () => {
+test('validation, out-of-memory and internal errors reach C as their own type', async () => {
   const fail = (code, message) => { throw new DriverError(code, message); };
   await runConsumer('runtime/js/tests/native-abi-errors.c', createGPUObject(async () => {
     const { module, libraryPath, adapterType } = resolveHost();

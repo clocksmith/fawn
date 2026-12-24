@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { GPUBufferUsage as B, GPUMapMode, GPUTextureUsage as T } from './gpu-constants.js';
 import { canRecordCommands, isInvalid, recordCommands } from './provider.js';
-import { deviceTest, readWords, submit, validationError } from './tests/frontend-fixture.js';
+import { deviceTest, readWords, skipReasonOf, submit, validationError } from './tests/frontend-fixture.js';
 
 const COUNT = 64, BYTES = COUNT * 4, RUNS = 50;
 const ADD = `
@@ -34,13 +34,8 @@ function counter(device, { mappable = false } = {}) {
   return { copy, data, encode, step };
 }
 
-const recordingTest = (name, body, descriptor) => deviceTest(name, async (device, context) => {
-  if (!canRecordCommands(device.queue)) {
-    context.skip('this driver cannot record commands');
-    return;
-  }
-  await body(device);
-}, descriptor);
+const unless = await skipReasonOf((_, { queue }) => !canRecordCommands(queue) && 'this driver cannot record commands');
+const recordingTest = (name, body, descriptor) => deviceTest(name, body, descriptor, { unless });
 
 recordingTest('a recording runs many times in queue order, between other work and without waiting', async device => {
   const { copy, data, encode, step } = counter(device);

@@ -2,8 +2,8 @@
 //   node build-host-library.js && node --test node-vulkan-abi.test.js
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { test } from 'node:test';
 import { resolveHost } from './provider.js';
+import { testUnless } from './tests/test-unless.js';
 import { OP } from './vulkan-stream.js';
 
 const ADAPTER_WORDS = 256, LIMITS = 128, NAME_BYTES = 256; // no less than the addon writes
@@ -11,13 +11,14 @@ const ADAPTER_WORDS = 256, LIMITS = 128, NAME_BYTES = 256; // no less than the a
 function addonPath() {
   try {
     const { backend, libraryPath } = resolveHost();
-    return backend === 'vulkan' ? { path: libraryPath } : { skip: 'this is not the Vulkan backend' };
+    return backend === 'vulkan' ? { path: libraryPath } : { missing: 'this is not the Vulkan backend' };
   } catch (error) {
-    return { skip: error.message };
+    return { missing: error.message };
   }
 }
-const { path, skip = false } = addonPath();
-const run = (name, body) => test(name, { skip }, () => {
+const { path, missing } = addonPath();
+const addonTest = testUnless(missing);
+const run = (name, body) => addonTest(name, () => {
   const vk = createRequire(import.meta.url)(path).openTransport();
   assert.notEqual(vk, null, 'this machine has no Vulkan');
   try {
@@ -61,7 +62,7 @@ run('objects and command streams need a device and known slots', vk => {
   vk.destroy(Uint32Array.of(0, 7, 4000), 3); // empty and unknown slots do nothing
 });
 
-test('a closed transport refuses every call', { skip }, () => {
+addonTest('a closed transport refuses every call', () => {
   const vk = createRequire(import.meta.url)(path).openTransport();
   vk.close();
   for (const name of Object.keys(vk)) assert.throws(() => vk[name](), /the Vulkan transport is closed/, name);

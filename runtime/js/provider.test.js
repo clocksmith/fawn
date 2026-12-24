@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGPU, interfaces, isDevice } from './provider.js';
 import { skipReason } from './tests/frontend-fixture.js';
+import { testUnless } from './tests/test-unless.js';
 
 test('an unknown backend or adapter type is refused before anything opens', () => {
   for (const options of [{ backend: 'opengl' }, { adapterType: 'cpu' }, { backend: 'metal', adapterType: 'software' }]) {
@@ -11,7 +12,7 @@ test('an unknown backend or adapter type is refused before anything opens', () =
   assert.throws(() => createGPU({ abiPath: '/missing/library.node' }), { code: 'DOE_JS_LIBRARY_MISSING' });
 });
 
-test('an adapter checks the request and gives out one device', { skip: skipReason() }, async () => {
+testUnless(skipReason())('an adapter checks the request and gives out one device', async () => {
   const gpu = createGPU();
   await assert.rejects(gpu.requestAdapter('invalid'), TypeError);
   await assert.rejects(gpu.requestAdapter({ powerPreference: 'bad' }), TypeError);

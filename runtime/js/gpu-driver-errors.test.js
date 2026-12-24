@@ -2,16 +2,16 @@
 // single methods to make them fail.
 //   node build-host-library.js && node --test gpu-driver-errors.test.js
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { GPUBufferUsage as B, GPUMapMode, GPUTextureUsage as T } from './gpu-constants.js';
 import { gpuWithDriver, readWords, skipReason, submit } from './tests/frontend-fixture.js';
+import { testUnless } from './tests/test-unless.js';
 
 const SHADER = '@group(0) @binding(0) var<storage, read_write> data: array<u32>; @compute @workgroup_size(1) fn main() { data[0] += 1u; }';
 const fail = code => () => { throw new DriverError(code, 'the driver says no'); };
 
 function driverTest(name, change, body) {
-  test(name, { skip: skipReason() }, async () => {
+  testUnless(skipReason())(name, async () => {
     const context = {};
     const adapter = await gpuWithDriver((driver, options) => {
       context.driver = driver;

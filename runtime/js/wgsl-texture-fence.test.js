@@ -1,8 +1,7 @@
 // An invocation reads back its own store to a read_write storage texture. Metal needs a fence for that.
 import assert from 'node:assert/strict';
 import { GPUBufferUsage, GPUMapMode, GPUTextureUsage } from './gpu-constants.js';
-import { createGPU } from './provider.js';
-import { deviceTest } from './tests/frontend-fixture.js';
+import { deviceTest, skipReasonOf } from './tests/frontend-fixture.js';
 
 const SIZE = 8;
 const ROUNDS = 4;
@@ -51,13 +50,6 @@ async function readsItsStores(device, format, channels) {
 
 deviceTest('an invocation reads its own store to an r32float texture', device => readsItsStores(device, 'r32float', 1));
 
-deviceTest('an invocation reads its own store to an rgba8unorm texture', async (device, context) => {
-  const adapter = await createGPU().requestAdapter();
-  if (!adapter.features.has(TIER2)) {
-    context.skip(`this adapter lacks ${TIER2}`);
-    return;
-  }
-  const capable = await adapter.requestDevice({ requiredFeatures: [TIER2] });
-  await readsItsStores(capable, 'rgba8unorm', 4);
-  capable.destroy();
-});
+const noTier2 = await skipReasonOf(({ features }) => !features.has(TIER2) && `this adapter lacks ${TIER2}`);
+deviceTest('an invocation reads its own store to an rgba8unorm texture', device => readsItsStores(device, 'rgba8unorm', 4),
+  { requiredFeatures: [TIER2] }, { unless: noTier2 });

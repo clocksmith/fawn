@@ -1,13 +1,13 @@
 // Timestamps in nanoseconds, also on devices whose tick is something else. Every expected value is exact.
 //   node build-host-library.js && node --test gpu-timestamps.test.js
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { COMMAND } from './driver-contract.js';
 import { GPUBufferUsage as B } from './gpu-constants.js';
 import { fixedPoint } from './gpu-internal.js';
 import { readState } from './gpu-object.js';
 import { canRecordCommands, recordCommands } from './provider.js';
-import { deviceTest, gpuWithDriver, readWords, skipReason, submit } from './tests/frontend-fixture.js';
+import { deviceTest, gpuWithDriver, readWords, skipReasonOf, submit } from './tests/frontend-fixture.js';
+import { testUnless } from './tests/test-unless.js';
 
 const FEATURES = { requiredFeatures: ['timestamp-query'] };
 const QUERIES = 4;
@@ -21,18 +21,18 @@ const passes = (encoder, querySet) => {
   for (const first of [0, 2]) encoder.beginComputePass({ timestampWrites: { querySet, beginningOfPassWriteIndex: first, endOfPassWriteIndex: first + 1 } }).end();
 };
 
+const noTimestamps = await skipReasonOf(({ features }) => !features.has('timestamp-query') && 'this device has no timestamps');
+const noRecording = noTimestamps
+  || await skipReasonOf((_, { queue }) => !canRecordCommands(queue) && 'this driver cannot record commands');
+
 for (const period of PERIODS) {
-  test(`ticks of ${period} ns become nanoseconds`, { skip: skipReason() }, async context => {
+  testUnless(noTimestamps)(`ticks of ${period} ns become nanoseconds`, async () => {
     // The device claims another tick length. The ticks themselves stay what the GPU writes.
     let driver;
     const adapter = await gpuWithDriver(opened => {
       driver = opened;
       driver.traits = Object.freeze({ ...driver.traits, timestampPeriod: period });
     }).requestAdapter();
-    if (!adapter.features.has('timestamp-query')) {
-      context.skip('this device has no timestamps');
-      return;
-    }
     const device = await adapter.requestDevice(FEATURES);
     device.onuncapturederror = ({ error }) => assert.fail(error.message);
     try {
@@ -60,11 +60,7 @@ for (const period of PERIODS) {
   });
 }
 
-deviceTest('a recording takes new times on each run', async (device, context) => {
-  if (!canRecordCommands(device.queue)) {
-    context.skip('this driver cannot record commands');
-    return;
-  }
+deviceTest('a recording takes new times on each run', async device => {
   const querySet = device.createQuerySet({ type: 'timestamp', count: QUERIES });
   const times = device.createBuffer({ size: BYTES, usage: B.QUERY_RESOLVE | B.COPY_SRC });
   const encoder = device.createCommandEncoder();
@@ -78,4 +74,4 @@ deviceTest('a recording takes new times on each run', async (device, context) =>
     assert.ok(taken.every((time, i) => time >= (i ? taken[i - 1] : last)) && taken[0] > last, `run ${run}: ${taken} after ${last}`);
     [last] = taken.slice(-1);
   }
-}, FEATURES);
+}, FEATURES, { unless: noRecording });

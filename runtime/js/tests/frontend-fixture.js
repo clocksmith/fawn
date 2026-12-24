@@ -1,10 +1,10 @@
 // Opens a device through provider.js for tests of the shared WebGPU frontend, on whichever backend this machine or
 // DOE_JS_BACKEND and DOE_JS_ADAPTER_TYPE select. Build the library first: node build-host-library.js
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
 import { createGPUObject } from '../gpu-adapter.js';
 import { GPUBufferUsage, GPUMapMode } from '../gpu-constants.js';
 import { createGPU, resolveHost } from '../provider.js';
+import { testUnless } from './test-unless.js';
 
 const { MAP_READ, COPY_DST } = GPUBufferUsage;
 const ROW_BYTES = 256;
@@ -16,6 +16,20 @@ function skipReason() {
     return false;
   } catch (error) {
     return error.message;
+  }
+}
+
+/** Why these tests cannot run here, or what `explain(adapter, device)` says a device here cannot do, or false. */
+async function skipReasonOf(explain) {
+  const missing = skipReason();
+  if (missing) return missing;
+  const adapter = await createGPU().requestAdapter();
+  assert.notEqual(adapter, null);
+  const device = await adapter.requestDevice();
+  try {
+    return explain(adapter, device);
+  } finally {
+    device.destroy();
   }
 }
 
@@ -34,9 +48,9 @@ function gpuWithDriver(change) {
   }, new Set());
 }
 
-/** A test that gets its own device. Any uncaptured error fails it, unless the test expects some. */
-function deviceTest(name, body, descriptor, { allowsUncaptured = false } = {}) {
-  test(name, { skip: skipReason() }, async context => {
+/** A test that gets its own device, unless there is a reason to skip it. An unexpected uncaptured error fails it. */
+function deviceTest(name, body, descriptor, { allowsUncaptured = false, unless = skipReason() } = {}) {
+  testUnless(unless)(name, async () => {
     const adapter = await createGPU().requestAdapter();
     assert.notEqual(adapter, null);
     const device = await adapter.requestDevice(descriptor);
@@ -46,7 +60,7 @@ function deviceTest(name, body, descriptor, { allowsUncaptured = false } = {}) {
       uncaptured.push(event.error.message);
     });
     try {
-      await body(device, context);
+      await body(device);
       await device.queue.onSubmittedWorkDone();
       await new Promise(resolve => { setImmediate(resolve); }); // uncaptured errors arrive in a task of their own
       if (!allowsUncaptured) assert.deepEqual(uncaptured, []);
@@ -89,4 +103,4 @@ async function readPixels(device, texture) {
   return (x, y) => [...bytes.subarray(y * ROW_BYTES + x * 4, y * ROW_BYTES + x * 4 + 4)];
 }
 
-export { deviceTest, gpuWithDriver, readPixels, readWords, skipReason, submit, validationError };
+export { deviceTest, gpuWithDriver, readPixels, readWords, skipReason, skipReasonOf, submit, validationError };
