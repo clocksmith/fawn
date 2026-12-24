@@ -432,9 +432,13 @@ static bool emit_value_access(Emitter *e, const IrInstruction *ir) {
     for (uint32_t i = c->walk_count; i != 0u; --i) {
         const AccessStep *a = &c->accesses[c->walk[i - 1u].object];
         uint32_t index = a->index;
-        const bool literal = a->kind == ACCESS_MEMBER || a->kind == ACCESS_COMPONENT || spirv_literal_index(c, a->index, &index);
+        const bool fixed = a->kind == ACCESS_MEMBER || a->kind == ACCESS_COMPONENT;
+        const bool literal = fixed || spirv_literal_index(c, a->index, &index);
         const uint32_t result = i == 1u ? e->values[ir->result] : spirv_reserve_ids(e, 1u);
         if (literal) {
+            /* Past the end is the last element, as for a clamped index (spirv_clamp.c). */
+            const uint32_t count = c->types[a->input_type - IR_PRIMITIVE_COUNT].count;
+            if (!fixed && index >= count) index = count - 1u;
             EMIT(OP_COMPOSITE_EXTRACT, spirv_target_type(e, a->output_type), result, value, index);
         } else {
             if (i != 1u || c->types[a->input_type - IR_PRIMITIVE_COUNT].kind != TYPE_VECTOR)

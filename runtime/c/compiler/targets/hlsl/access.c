@@ -53,6 +53,14 @@ static bool literal_index(const CompilerWorkspace *c, uint32_t id) {
     return id != 0u && id <= c->instruction_count && c->instructions[id - 1u].result == id &&
         hlsl_inline_constant(&c->instructions[id - 1u]);
 }
+/* A literal index past the end. The access's guard never lets it run, but the
+ * HLSL compiler refuses the text itself, so the text needs another index. */
+static bool literal_outside(HlslEmitter *e, const AccessStep *step) {
+    uint32_t extent;
+    bool runtime;
+    return literal_index(e->module, step->index) && target_index_extent(e->module, step->input_type, &extent, &runtime) &&
+        !runtime && e->module->instructions[step->index - 1u].operands.scalar.literal >= extent;
+}
 /* True when a step's index is known only when the shader runs. */
 static bool path_computed(const HlslEmitter *e, const HlslPath *path) {
     for (uint32_t i = 0u; i < path->count; ++i) {
@@ -262,6 +270,7 @@ static void object_path(HlslEmitter *e, const IrInstruction *ir, const HlslPath 
             const TypeRecord *input = path_input(e, step);
             if (input == NULL) return;
             if (input->kind == TYPE_ARRAY) hlsl_text(e, ".elements");
+            if (literal_outside(e, step)) { hlsl_text(e, "[0]"); continue; }
             hlsl_text(e, "[uint(");
             hlsl_value(e, step->index);
             hlsl_text(e, ")]");
