@@ -119,7 +119,7 @@ WGPURenderPipeline native_d3d12_create_render_pipeline(native_device *device,
     native_failure failure=native_failure_status(NATIVE_OK);
     failure=native_d3d12_compile_vertex(&device->backend,&stages[0],&projection,&compiled[0]);
     if (failure.status==NATIVE_OK && count==2) failure=native_d3d12_compile_stage(&device->backend,&stages[1],&compiled[1]);
-    if (failure.status==NATIVE_OK) failure=native_d3d12_draw_guards(device);
+    if (failure.status==NATIVE_OK) failure=native_d3d12_draw_guard(device);
     native_pipeline *payload=NULL;
     if (failure.status==NATIVE_OK) {
         payload=calloc(1,sizeof(*payload));

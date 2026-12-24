@@ -209,7 +209,9 @@ static void draw_packet(doe_dx_native_commands *commands,const doe_dx_native_ren
             signature=draw->indices.buffer ? layout->draw_indexed_signature : layout->draw_signature;
         ID3D12GraphicsCommandList_ExecuteIndirect(list,signature,1,draw->indirect.buffer->resource,
             draw->indirect.offset,NULL,0);
-    } else ID3D12GraphicsCommandList_DrawInstanced(list,draw->vertex_count,draw->instance_count,
+    } else if (draw->indices.buffer) ID3D12GraphicsCommandList_DrawIndexedInstanced(list,draw->vertex_count,
+        draw->instance_count,draw->first_index,(INT)draw->first_vertex,draw->first_instance);
+    else ID3D12GraphicsCommandList_DrawInstanced(list,draw->vertex_count,draw->instance_count,
         draw->first_vertex,draw->first_instance);
     if (!pass) doe_dx_transition_render_sets(commands,sets,DOE_DX_RENDER_STAGES,draw,depth,true);
 }

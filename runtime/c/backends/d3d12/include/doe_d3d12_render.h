@@ -78,12 +78,16 @@ typedef struct doe_dx_render_draw {
     bool query_begin;
     doe_dx_pipeline *pipeline;
     doe_dx_dynamic_resources stages[DOE_DX_RENDER_STAGES];
-    uint32_t vertex_count, instance_count, first_vertex, first_instance;
-    /* Optional GPU-normalized DRAW/DRAW_INDEXED record. Caller proves every
-     * vertex/instance fetch and indexed value using the common GPU guard;
-     * this layer checks allocation, aliases and native record/view shape only. */
+    /* With indices and no indirect record, vertex_count counts indices from
+     * first_index on, and first_vertex holds the bits of the signed base vertex. */
+    uint32_t vertex_count, instance_count, first_vertex, first_instance, first_index;
+    /* Optional GPU-normalized DRAW/DRAW_INDEXED record. Caller proves its
+     * ranges using the common GPU guard; this layer checks allocation, aliases
+     * and native record/view shape only. */
     const doe_dx_buffer_binding *indirect;
-    const doe_dx_buffer_binding *indices; /* Only with indirect; bounded IA view. */
+    /* Bounded IA view. Direct3D itself reads zero for an index past its end and
+     * for a vertex past the end of its view, so index values need no check. */
+    const doe_dx_buffer_binding *indices;
     doe_dx_index_format index_format;
     uint32_t stencil_reference;
     float blend_constant[4];

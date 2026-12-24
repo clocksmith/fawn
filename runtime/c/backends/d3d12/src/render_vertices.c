@@ -71,8 +71,9 @@ doe_dx_status doe_dx_prepare_render_vertices(doe_dx_commands *commands,doe_dx_pi
         if (binding->offset%4) return doe_dx_fail(DOE_DX_ALIGNMENT,0,"render.vertex_offset",error);
         if (binding->size>UINT32_MAX || !doe_dx_range(binding->buffer->size,binding->offset,binding->size))
             return doe_dx_fail(DOE_DX_RANGE,0,"render.vertex_range",error);
-        if (active && end && !draw->indirect) {
-            const doe_dx_vertex_layout *layout=&pipeline->vertex_buffers[i];
+        const doe_dx_vertex_layout *layout=&pipeline->vertex_buffers[i];
+        const bool counted=!draw->indirect && (!draw->indices || layout->step==DOE_DX_PER_INSTANCE);
+        if (active && end && counted) {
             uint64_t first=layout->step==DOE_DX_PER_INSTANCE ? draw->first_instance : draw->first_vertex;
             uint64_t count=layout->step==DOE_DX_PER_INSTANCE ? draw->instance_count : draw->vertex_count;
             uint64_t capacity=end>binding->size ? 0 : layout->stride ? (binding->size-end)/layout->stride+1 : UINT64_MAX;

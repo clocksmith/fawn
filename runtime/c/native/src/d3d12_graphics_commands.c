@@ -325,10 +325,12 @@ native_failure native_d3d12_render(native_backend *backend,native_command_handle
             storage[draw_at]=(native_d3d12_graphics_snapshot){0};
             failure=prepare_draw(&bindings,&packet,&draws[draw_at],&storage[draw_at]);
             if (failure.status==NATIVE_OK)
-                failure=native_d3d12_draw_prepare(commands,&packet,&draws[draw_at],&storage[draw_at]);
+                failure=native_d3d12_draw_prepare(&packet,&draws[draw_at],&storage[draw_at]);
             ++draw_at;
         }
     }
+    doe_dx_buffer *indirect[2]={0};
+    if (failure.status==NATIVE_OK) failure=native_d3d12_indirect_draws(commands,draws,storage,draw_at,indirect);
     doe_dx_render_pass pass={.colors_explicit=true,.colors=colors,.color_count=begin->targets.color_count,
         .draws=draws,.draw_count=draws_count};
     if (failure.status==NATIVE_OK && begin->targets.depth_stencil) {
@@ -360,10 +362,7 @@ native_failure native_d3d12_render(native_backend *backend,native_command_handle
         doe_dx_status status=doe_dx_commands_render(commands->value.d3d12.commands,&pass,&detail);
         failure=native_failure_d3d12(status,&detail);
     }
-    for (size_t i=0;i<draw_at;++i) {
-        doe_dx_buffer_release(storage[i].arguments.buffer);
-        storage[i].arguments.buffer=NULL;
-    }
+    for (size_t i=0;i<2;++i) doe_dx_buffer_release(indirect[i]); /* The command keeps its own references. */
     if (draws_count) return_rows(backend,&rows);
     pass_bindings_free(&bindings);
     if (failure.status==NATIVE_OK) *consumed=end+1;

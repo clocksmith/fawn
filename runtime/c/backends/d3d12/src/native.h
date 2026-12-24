@@ -86,7 +86,7 @@ typedef struct doe_dx_native_render_draw {
     doe_dx_native_binding indirect, indices;
     doe_dx_index_format index_format;
     size_t vertex_buffer_count;
-    uint32_t vertex_count,instance_count,first_vertex,first_instance;
+    uint32_t vertex_count,instance_count,first_vertex,first_instance,first_index;
     uint32_t stencil_reference;
     float blend_constant[4];
     float viewport[6];

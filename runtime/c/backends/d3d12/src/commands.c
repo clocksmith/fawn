@@ -217,6 +217,15 @@ doe_dx_status doe_dx_commands_order_buffer_writes(doe_dx_commands *commands, doe
     return doe_dx_fail(DOE_DX_OK, 0, "commands.order", error);
 }
 
+doe_dx_status doe_dx_commands_order_buffer(doe_dx_commands *commands, doe_dx_buffer *buffer, doe_dx_error *error) {
+    doe_dx_status status = doe_dx_recording(commands, error);
+    if (status != DOE_DX_OK) return status;
+    if (!buffer || buffer->memory != DOE_DX_DEFAULT || !doe_dx_find_buffer(commands, buffer))
+        return doe_dx_fail(DOE_DX_INVALID_ARGUMENT, 0, "commands.order.buffer", error);
+    doe_dx_native_order_buffers(commands->native, &buffer->native, 1);
+    return doe_dx_fail(DOE_DX_OK, 0, "commands.order", error);
+}
+
 doe_dx_status doe_dx_commands_submit(doe_dx_commands *commands, doe_dx_error *error) {
     doe_dx_status status = doe_dx_recording(commands, error);
     if (status != DOE_DX_OK) return status;

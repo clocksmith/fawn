@@ -11,11 +11,20 @@ typedef struct native_d3d12_graphics {
     native_d3d12_compute stages[DOE_DX_RENDER_STAGES];
     size_t stage_count;
 } native_d3d12_graphics;
+/* What the GPU check of an indirect draw needs; no arguments for any other draw. */
+typedef struct native_d3d12_indirect_draw {
+    doe_dx_buffer *arguments;
+    uint64_t offset;
+    doe_dx_pipeline *check;
+    uint32_t record[10]; /* The record of doe_draw_argument_source_v2_batch. */
+    bool indexed, reads_first;
+} native_d3d12_indirect_draw;
 /* Per-draw storage the draw's record borrows; stage bindings live in the
  * pass-local snapshot the draw shares with equal-binding draws. */
 typedef struct native_d3d12_graphics_snapshot {
     doe_dx_buffer_binding vertices[DOE_DX_MAX_VERTEX_BUFFERS];
     doe_dx_buffer_binding arguments, indices;
+    native_d3d12_indirect_draw indirect;
 } native_d3d12_graphics_snapshot;
 /* Maps independently compiled stage identities into one canonical public binding
  * list. Module-local resource ordinals never become cross-stage identities. */

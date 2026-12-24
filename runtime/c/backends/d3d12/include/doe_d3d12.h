@@ -259,6 +259,8 @@ doe_dx_status doe_dx_commands_dispatch(doe_dx_commands *commands,
  * Copies into one COPY_DEST buffer are otherwise not ordered against each other.
  * Any READBACK use (state fixed at COPY_DEST) returns UNSUPPORTED, recording nothing. */
 doe_dx_status doe_dx_commands_order_buffer_writes(doe_dx_commands *commands, doe_dx_error *error);
+/* The same for one DEFAULT buffer that this command uses. */
+doe_dx_status doe_dx_commands_order_buffer(doe_dx_commands *commands, doe_dx_buffer *buffer, doe_dx_error *error);
 /* Submit once. A post-execute signal failure returns COMPLETION_UNKNOWN and
  * still transfers GPU ownership to the context. Never resubmit that command. */
 doe_dx_status doe_dx_commands_submit(doe_dx_commands *commands, doe_dx_error *error);

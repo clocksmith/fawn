@@ -34,16 +34,21 @@ static bool add(size_t *value,size_t count)
     *value+=count;
     return true;
 }
-static doe_dx_status prepare_indirect(doe_dx_commands *commands,const doe_dx_render_draw *draw,
+static doe_dx_status prepare_input_buffers(doe_dx_commands *commands,const doe_dx_render_draw *draw,
     doe_dx_native_render_draw *out,doe_dx_reservation *needed,doe_dx_error *error)
 {
-    if (!draw->indirect) return draw->indices ? doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.index_without_indirect",error) : DOE_DX_OK;
+    if (!draw->indirect && !draw->indices) return DOE_DX_OK;
     if (draw->indices && draw->index_format!=DOE_DX_INDEX_UINT16 && draw->index_format!=DOE_DX_INDEX_UINT32)
         return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.index_format",error);
     const doe_dx_render_layout *layout=draw->pipeline->render;
     if (draw->indices && (layout->topology==DOE_DX_LINE_STRIP || layout->topology==DOE_DX_TRIANGLE_STRIP) &&
         (!layout->strip_indexed || layout->strip_index_format!=draw->index_format))
         return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.strip_index_format",error);
+    if (!draw->indirect) {
+        const uint64_t elements=draw->indices->size/(draw->index_format==DOE_DX_INDEX_UINT16 ? 2u : 4u);
+        if (draw->first_index>elements || draw->vertex_count>elements-draw->first_index)
+            return doe_dx_fail(DOE_DX_RANGE,0,"render.index_span",error);
+    }
     const doe_dx_buffer_binding *views[2]={draw->indirect,draw->indices};
     for (size_t i=0;i<2;++i) {
         const doe_dx_buffer_binding *view=views[i];
@@ -258,7 +263,7 @@ static doe_dx_status prepare_draw(doe_dx_commands *commands,render_sets *sets,co
         return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.draw.depth_format",error);
     if (!extent || pipeline->render->samples!=extent->samples)
         return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.draw.samples",error);
-    if (!draw->indirect && ((draw->vertex_count && draw->vertex_count-1>UINT32_MAX-draw->first_vertex) ||
+    if (!draw->indirect && ((!draw->indices && draw->vertex_count && draw->vertex_count-1>UINT32_MAX-draw->first_vertex) ||
         (draw->instance_count && draw->instance_count-1>UINT32_MAX-draw->first_instance)))
         return doe_dx_fail(DOE_DX_RANGE,0,"render.draw.counts",error);
     for (size_t i=0;i<4;++i) if (!isfinite(draw->blend_constant[i]))
@@ -289,7 +294,7 @@ static doe_dx_status prepare_draw(doe_dx_commands *commands,render_sets *sets,co
     out->binding_set=set->index;
     status=doe_dx_prepare_render_vertices(commands,pipeline,draw,out,needed,error);
     if (status!=DOE_DX_OK) return status;
-    status=prepare_indirect(commands,draw,out,needed,error);
+    status=prepare_input_buffers(commands,draw,out,needed,error);
     if (status!=DOE_DX_OK) return status;
     out->stencil_reference=draw->stencil_reference;
     out->pipeline=pipeline->native;
@@ -297,6 +302,7 @@ static doe_dx_status prepare_draw(doe_dx_commands *commands,render_sets *sets,co
     out->instance_count=draw->instance_count;
     out->first_vertex=draw->first_vertex;
     out->first_instance=draw->first_instance;
+    out->first_index=draw->first_index;
     memcpy(out->blend_constant,draw->blend_constant,sizeof(out->blend_constant));
     memcpy(out->viewport,draw->viewport,sizeof(out->viewport));
     memcpy(out->scissor,draw->scissor,sizeof(out->scissor));

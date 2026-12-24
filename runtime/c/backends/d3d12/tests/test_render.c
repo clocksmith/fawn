@@ -143,8 +143,17 @@ static void indirect_pass(bool offsets)
     assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_RANGE && mock.render_passes==before);
     arguments.offset=0; indices.offset=41;
     assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_RANGE && mock.render_passes==before);
+    /* Without an indirect record the draw itself says which indices it uses. */
     indices.offset=40; packet.indirect=NULL;
-    assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_INVALID_ARGUMENT && mock.render_passes==before);
+    packet.vertex_count=9; packet.instance_count=2; packet.first_index=3; packet.first_vertex=(uint32_t)-5;
+    assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_OK && mock.render_passes==++before);
+    assert(!mock.last_render_draw.indirect.buffer && mock.last_render_draw.indices.buffer==buffer->native &&
+        mock.last_render_draw.vertex_count==9 && mock.last_render_draw.first_index==3 &&
+        mock.last_render_draw.first_vertex==(uint32_t)-5);
+    packet.first_index=4;
+    assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_RANGE && mock.render_passes==before);
+    packet.vertex_count=0; packet.first_index=13;
+    assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_RANGE && mock.render_passes==before);
     doe_dx_pipeline_release(pipeline); doe_dx_texture_release(color);
     doe_dx_buffer_release(upload); doe_dx_buffer_release(buffer);
     doe_dx_commands_release(commands);

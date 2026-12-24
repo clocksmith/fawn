@@ -16,11 +16,6 @@ void native_d3d12_kernel_code_release(native_d3d12_kernel_code *code)
     native_d3d12_compiler_release(code->shader);
     free(code);
 }
-bool native_d3d12_draw_layout(const doe_shader_view *view,bool scan,doe_dx_binding_layout out[3],
-    native_d3d12_kernel_sizes *sizes)
-{
-    return native_d3d12_storage_kernel_layout(view,scan ? 64u : 1u,scan ? 3u : 1u,out,sizes);
-}
 native_failure native_d3d12_storage_compile(native_device *device,const char *source,size_t length,
     uint32_t workgroup,size_t count,native_d3d12_kernel_code **out)
 {
@@ -48,33 +43,26 @@ native_failure native_d3d12_storage_compile(native_device *device,const char *so
     else native_d3d12_kernel_code_release(code);
     return failure;
 }
-static native_failure compile_draw_guard(native_device *device,bool scan,native_d3d12_kernel_code **out)
+native_failure native_d3d12_draw_guard(native_device *device)
 {
-    char source[DOE_DRAW_INDEX_SCAN_SOURCE_CAPACITY]; size_t length=0;
-    doe_draw_guard_source_status generated=scan ? doe_draw_index_scan_source(source,sizeof(source),&length) :
-        doe_draw_argument_source_v2(source,sizeof(source),&length);
-    if (generated!=DOE_DRAW_GUARD_SOURCE_OK) return native_failure_status(NATIVE_INVALID_ARGUMENT);
-    return native_d3d12_storage_compile(device,source,length,scan ? 64u : 1u,scan ? 3u : 1u,out);
-}
-native_failure native_d3d12_draw_guards(native_device *device)
-{
-    doe_dx_pipeline **const guards[2]={&device->d3d12_draw_normalize,&device->d3d12_index_scan};
     native_lock(device);
-    const bool ready=*guards[0] && *guards[1];
+    const bool ready=device->d3d12_draw_guard!=NULL;
     native_unlock(device);
     if (ready) return native_failure_status(NATIVE_OK);
-    native_d3d12_kernel_code *code[2]={0};
-    native_failure failure=compile_draw_guard(device,false,&code[0]);
-    if (failure.status==NATIVE_OK) failure=compile_draw_guard(device,true,&code[1]);
+    char source[DOE_DRAW_ARGUMENT_BATCH_SOURCE_CAPACITY]; size_t length=0;
+    if (doe_draw_argument_source_v2_batch(source,sizeof(source),&length)!=DOE_DRAW_GUARD_SOURCE_OK)
+        return native_failure_status(NATIVE_INVALID_ARGUMENT);
+    native_d3d12_kernel_code *code=NULL;
+    native_failure failure=native_d3d12_storage_compile(device,source,length,1,1,&code);
     if (failure.status==NATIVE_OK) {
         native_lock(device);
         failure=native_failure_status(native_device_result(device));
-        /* Another thread may have published them while this one compiled. */
-        for (size_t i=0;i<2 && failure.status==NATIVE_OK;++i)
-            if (!*guards[i]) failure=native_d3d12_kernel_pipeline(device,code[i],guards[i]);
+        /* Another thread may have published it while this one compiled. */
+        if (failure.status==NATIVE_OK && !device->d3d12_draw_guard)
+            failure=native_d3d12_kernel_pipeline(device,code,&device->d3d12_draw_guard);
         native_unlock(device);
     }
-    for (size_t i=0;i<2;++i) native_d3d12_kernel_code_release(code[i]);
+    native_d3d12_kernel_code_release(code);
     return failure;
 }
 native_failure native_d3d12_kernel_pipeline(native_device *device,const native_d3d12_kernel_code *code,doe_dx_pipeline **out)

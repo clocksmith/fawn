@@ -84,12 +84,10 @@ void native_d3d12_guard_reset(native_device *device)
 {
 #if defined(_WIN32)
     doe_dx_pipeline_release(device->d3d12_dispatch_guard);
-    doe_dx_pipeline_release(device->d3d12_draw_normalize);
-    doe_dx_pipeline_release(device->d3d12_index_scan);
+    doe_dx_pipeline_release(device->d3d12_draw_guard);
 #endif
     device->d3d12_dispatch_guard = NULL;
-    device->d3d12_draw_normalize = NULL;
-    device->d3d12_index_scan = NULL;
+    device->d3d12_draw_guard = NULL;
 }
 
 #if defined(_WIN32)
@@ -103,6 +101,8 @@ static native_failure copy_metadata(native_command_handle *commands, doe_dx_buff
         status = doe_dx_buffer_create(commands->value.d3d12.context,256,DOE_DX_DEFAULT,&metadata,&error);
     if (status == DOE_DX_OK)
         status = doe_dx_commands_copy(commands->value.d3d12.commands,upload,0,metadata,0,256,&error);
+    if (status == DOE_DX_OK)
+        status = doe_dx_commands_order_buffer(commands->value.d3d12.commands,metadata,&error);
     if (status == DOE_DX_OK)
         status = doe_dx_commands_copy(commands->value.d3d12.commands,scratch,0,metadata,0,12,&error);
     native_failure failure = native_failure_d3d12(status,&error);

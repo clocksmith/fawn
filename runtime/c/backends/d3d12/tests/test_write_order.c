@@ -27,13 +27,22 @@ static void default_writes_are_ordered_in_chunks(void)
     /* The UPLOAD source is fixed-state and skipped; 17 DEFAULT uses take two calls. */
     assert(doe_dx_commands_order_buffer_writes(work, NULL) == DOE_DX_OK);
     assert(mock.buffer_orders == 2 && mock.ordered_buffers == 17 && mock.copies_before_order == 17);
+    /* One buffer alone, if this command uses it and its state can change. */
+    assert(doe_dx_commands_order_buffer(work, targets[3], NULL) == DOE_DX_OK);
+    assert(mock.buffer_orders == 3 && mock.ordered_buffers == 18);
+    doe_dx_buffer *unused = buffer(owner, DOE_DX_DEFAULT);
+    assert(doe_dx_commands_order_buffer(work, unused, NULL) == DOE_DX_INVALID_ARGUMENT);
+    assert(doe_dx_commands_order_buffer(work, upload, NULL) == DOE_DX_INVALID_ARGUMENT);
+    assert(doe_dx_commands_order_buffer(work, NULL, NULL) == DOE_DX_INVALID_ARGUMENT);
+    doe_dx_buffer_release(unused);
     /* A later copy into an ordered buffer is recorded after the barriers. */
     assert(doe_dx_commands_copy(work, upload, 0, targets[0], 0, 64, NULL) == DOE_DX_OK);
     assert(mock.copies == 18 && mock.copies_before_order == 17);
     assert(doe_dx_commands_submit(work, NULL) == DOE_DX_OK);
     /* Submitted commands are no longer recording. */
     assert(doe_dx_commands_order_buffer_writes(work, NULL) == DOE_DX_INVALID_STATE);
-    assert(mock.buffer_orders == 2);
+    assert(doe_dx_commands_order_buffer(work, targets[0], NULL) == DOE_DX_INVALID_STATE);
+    assert(mock.buffer_orders == 3);
     doe_dx_commands_release(work);
     mock.completed = 1;
     assert(doe_dx_context_poll(owner, 0, NULL) == DOE_DX_OK && !mock.commands);
