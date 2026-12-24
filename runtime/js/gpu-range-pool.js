@@ -5,6 +5,7 @@ import { markAsUntransferable } from 'node:worker_threads';
 
 const MIN_BYTES = 64 << 10; // below this a new ArrayBuffer is just as fast
 const LIMIT_BYTES = 64 << 20;
+const PATIENCE = 32; // a spare that was not needed while this many ranges came back is let go
 
 /**
  * Whether this host can refuse to send an ArrayBuffer to a worker, and still let retire() detach it. Node 22 can. Since
@@ -29,15 +30,18 @@ function protectRange(arrayBuffer) {
 }
 
 class RangePool {
-  #spares = []; // detached from the app, oldest first
+  #spares = []; // { memory, turn }, detached from the app, oldest first
   #bytes = 0;
+  #turn = 0;
 
-  /** An ArrayBuffer whose contents the caller must overwrite completely. */
-  take(size) {
-    const index = size < MIN_BYTES ? -1 : this.#spares.findLastIndex(({ byteLength }) => byteLength === size);
+  /** An ArrayBuffer of zeros, or one whose contents the caller will overwrite completely. */
+  take(size, isZeroed) {
+    const index = size < MIN_BYTES ? -1 : this.#spares.findLastIndex(({ memory }) => memory.byteLength === size);
     if (index < 0) return new ArrayBuffer(size);
     this.#bytes -= size;
-    return this.#spares.splice(index, 1)[0];
+    const [{ memory }] = this.#spares.splice(index, 1);
+    if (isZeroed) new Uint8Array(memory).fill(0);
+    return memory;
   }
 
   /** Detach a range from the app, and keep its memory when that is worth it. */
@@ -51,9 +55,14 @@ class RangePool {
       arrayBuffer.transfer(0);
       return;
     }
-    this.#spares.push(arrayBuffer.transfer()); // moves the memory without copying
+    this.#turn++;
+    this.#spares.push({ memory: arrayBuffer.transfer(), turn: this.#turn }); // moves the memory without copying
     this.#bytes += byteLength;
-    while (this.#bytes > LIMIT_BYTES) this.#bytes -= this.#spares.shift().byteLength;
+    while (this.#bytes > LIMIT_BYTES || this.#turn - this.#spares[0].turn > PATIENCE) {
+      const { memory } = this.#spares.shift();
+      this.#bytes -= memory.byteLength;
+      memory.transfer(0); // frees it now, not at the next garbage collection
+    }
   }
 
   clear() {

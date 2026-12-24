@@ -213,7 +213,7 @@ function mappedRange(state, offset, requestedSize) {
     const overlaps = offset < range.offset + range.size && offset + size > range.offset;
     if (overlaps) throw operationError('getMappedRange: the range overlaps one returned earlier');
   }
-  const arrayBuffer = protectRange(mapping.atCreation ? new ArrayBuffer(size) : state.device.ranges.take(size));
+  const arrayBuffer = protectRange(state.device.ranges.take(size, mapping.atCreation));
   if (!mapping.atCreation && size > 0) {
     state.device.driver.readMapped(state.native, offset, new Uint8Array(arrayBuffer));
   }

@@ -6,9 +6,9 @@ const STAGE = Object.freeze({ vertex: 0, fragment: 1, compute: 2 });
 const STAGE_BITS = Object.freeze([1, 2, 4]);
 const TABLE_OF_KIND = Object.freeze({ buffer: 'buffers', sampler: 'samplers', texture: 'textures',
   'storage-texture': 'textures' });
-const BUFFER_WORDS = 3; // handle, offset low, offset high
 const TWO_32 = 2 ** 32;
 const NO_GROUP = Object.freeze({ buffers: [], textures: [], samplers: [] });
+const NO_RANGES = Object.freeze({ buffers: [], sizes: [], dynamic: [], textures: [], samplers: [] });
 
 function createBindGroupLayout({ entries }) {
   let dynamicCount = 0;
@@ -19,7 +19,7 @@ function createBindGroupLayout({ entries }) {
   const stages = STAGE_BITS.map((bit) => {
     const tables = { buffers: [], textures: [], samplers: [] };
     items.forEach((item, i) => { if (item.visibility & bit) tables[item.table].push(i); });
-    return tables;
+    return items.some(({ visibility }) => visibility & bit) ? tables : NO_GROUP;
   });
   return { items, stages, dynamicCount };
 }
@@ -41,19 +41,22 @@ function createPipelineLayout({ bindGroupLayouts, immediateSize }) {
   return { bases, slots, immediateSize, groupCount: bindGroupLayouts.length };
 }
 
+/**
+ * What one stage of a bind group binds. Apps make a group for almost every dispatch, so this holds plain arrays: a typed
+ * array of a few numbers takes far more memory than the numbers.
+ */
 function stageRanges({ items }, tables, entries) {
-  const buffers = new Uint32Array(tables.buffers.length * BUFFER_WORDS);
-  const sizes = new Uint32Array(tables.buffers.length);
-  const dynamic = [];
-  tables.buffers.forEach((i, slot) => {
+  if (tables === NO_GROUP) return NO_RANGES;
+  const buffers = [], sizes = [], dynamic = [];
+  for (const i of tables.buffers) {
     const { buffer, offset, size } = entries[i];
-    buffers.set([buffer.handle, offset % TWO_32, offset / TWO_32], slot * BUFFER_WORDS);
-    sizes[slot] = size;
-    if (items[i].dynamicIndex >= 0) dynamic.push({ word: slot * BUFFER_WORDS + 1, index: items[i].dynamicIndex, offset });
-  });
+    if (items[i].dynamicIndex >= 0) dynamic.push({ word: buffers.length + 1, index: items[i].dynamicIndex, offset });
+    buffers.push(buffer.handle, offset % TWO_32, Math.floor(offset / TWO_32)); // the three words of a table entry
+    sizes.push(size);
+  }
   return { buffers, sizes, dynamic,
-    textures: Uint32Array.from(tables.textures, (i) => entries[i].view.handle),
-    samplers: Uint32Array.from(tables.samplers, (i) => entries[i].sampler.handle) };
+    textures: tables.textures.map((i) => entries[i].view.handle),
+    samplers: tables.samplers.map((i) => entries[i].sampler.handle) };
 }
 
 function createBindGroup({ layout, entries }) {
@@ -66,4 +69,4 @@ function createBindGroup({ layout, entries }) {
   };
 }
 
-export { BUFFER_WORDS, STAGE, createBindGroup, createBindGroupLayout, createPipelineLayout };
+export { STAGE, createBindGroup, createBindGroupLayout, createPipelineLayout };
