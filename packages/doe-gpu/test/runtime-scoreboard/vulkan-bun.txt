@@ -1,7 +1,7 @@
-c: llvmpipe (LLVM 21.1.8, 256 bits); libwebgpu_doe_c.so, sha256 61e4afca471c, source commit 9062375bde28d881eefe803c56644fb8bcfd5f20
-js: llvmpipe (LLVM 21.1.8, 256 bits); doe-js-vulkan-node-eac6f0a87cb0b6be.node, sha256 3ab44ca237de, source commit 101d225948da7f6280d359816362b89c82ce66f4
+c: llvmpipe (LLVM 21.1.8, 256 bits); libwebgpu_doe_c.so, sha256 e7da2bf876c6, source commit cfc89721b6c6baea5a7521c9a68293570e46c4cd
+js: llvmpipe (LLVM 21.1.8, 256 bits); doe-js-vulkan-595f8b400b0327a5.node, sha256 a93a361ca776, source commit b4b03c5c796c848d4f3db8aadacfba3154737075
 
-## Pass on both: 81
+## Pass on both: 86
 3d-color-attachment              c pass  js pass
 adapter-pci-identity             c pass  js pass
 adapter-release                  c pass  js pass
@@ -14,6 +14,7 @@ color-bytes-per-sample           c pass  js pass
 command-recording                c pass  js pass
 compute-copy-readback-coherence  c pass  js pass
 compute-overrides-bun            c pass  js pass
+compute-program                  c pass  js pass
 creation-errors-bun              c pass  js pass
 creation-errors                  c pass  js pass
 debug-groups                     c pass  js pass
@@ -42,6 +43,7 @@ indirect-dispatch-limits         c pass  js pass
 indirect-draw-limits             c pass  js pass
 indirect-texture-bindings        c pass  js pass
 labeled-compute-pass             c pass  js pass
+live-simulation                  c pass  js pass
 long-submitted-work              c pass  js pass
 multi-target-bundle              c pass  js pass
 multidispatch-submit-coherence   c pass  js pass
@@ -62,6 +64,7 @@ render-pipeline-entry-points     c pass  js pass
 render-raster-state              c pass  js pass
 render-state-values              c pass  js pass
 set-immediates                   c pass  js pass
+setup-globals                    c pass  js pass
 shader-preflight                 c pass  js pass
 srgb-view-formats                c pass  js pass
 stage-storage-limits             c pass  js pass
@@ -73,8 +76,10 @@ texture-copy-same-texture        c pass  js pass
 texture-copy-then-compute        c pass  js pass
 texture-destroy-memory           c pass  js pass
 texture-view-defaults            c pass  js pass
+texture-view-swizzle             c pass  js pass
 texture-write-layout             c pass  js pass
 timestamp-normalization          c pass  js pass
+timestamp-query                  c pass  js pass
 uncaptured-console               c pass  js pass
 unobserved-errors                c pass  js pass
 usage-scope                      c pass  js pass
@@ -83,16 +88,6 @@ webgpu-runtime-bun               c pass  js pass
 wgsl-language-features           c pass  js pass
 wrapper-internals                c pass  js pass
 zero-size-buffers                c pass  js pass
-
-## C only: 4
-compute-program       c pass  js fail
-    js: error: device.gpuRecording: expected Vulkan GPU recording with a current addon and library; received unavailable
-live-simulation       c pass  js fail
-    js: error: device.gpuRecording: expected Vulkan GPU recording with a current addon and library; received unavailable
-texture-view-swizzle  c pass  js skip
-    js: texture view swizzle: skipped (adapter lacks texture-component-swizzle)
-timestamp-query       c pass  js fail
-    js: AssertionError: selected adapter must support timestamp-query
 
 ## JavaScript only: 1
 shader-semantics  c fail  js pass
@@ -138,4 +133,4 @@ native-render-ownership        c pass
 ## About the C runtime itself (selects between the C provider's two Bun bindings): 1
 provider-selection-bun  c pass
 
-88 tests of WebGPU behaviour: C passes 85, JavaScript passes 82. 17 more test the C runtime itself.
+89 tests of WebGPU behaviour: C passes 86, JavaScript passes 87. 17 more test the C runtime itself.
