@@ -88,13 +88,15 @@ static void all_operations(const char *prefix, bool workgroup, bool signed_value
     has(text, "atomic_fetch_add_explicit(");
     has(text, "atomic_exchange_explicit(");
     has(text, "atomic_compare_exchange_weak_explicit(");
-    /* Storage indices clamp (no signed guard); workgroup indices keep it. */
-    assert((strstr(text, " >= 0)") != NULL) == workgroup);
+    /* Every index clamps; none has a guard. */
+    assert(strstr(text, " >= 0)") == NULL);
     has(text, signed_value ? "atomic_int* target" : "atomic_uint* target");
     has(text, "memory_order_relaxed, memory_order_relaxed");
     has(text, ".m1 && expected == comparison)");
     if (workgroup) {
         has(text, "threadgroup DoeT");
+        has(text, "* target = &((*ctx.w0)");
+        has(text, "[min(uint(");
         has(text, "doe_wzero");
         has(text, "threadgroup_barrier(mem_flags::mem_threadgroup)");
     } else {

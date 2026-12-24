@@ -182,7 +182,7 @@ int main(int argc, char **argv) {
     assert(out->target_entries[0].stage == 1u && strcmp(out->target_entries[0].name, "main") == 0);
     out->text[result.published_text_bytes] = '\0';
     assert(strstr(out->text, "thread uint*") != NULL);
-    assert(strstr(out->text, " != nullptr)") != NULL);
+    assert(strstr(out->text, "nullptr") == NULL); /* Addresses are clamped, never null. */
     assert(strstr(out->text, ") = 0x00000001u;") != NULL);
     memset(out, 0xa5, sizeof(*out)); memcpy(saved, out, sizeof(*out));
     assert(compile(&capacity, workspace, requirements.size_bytes,

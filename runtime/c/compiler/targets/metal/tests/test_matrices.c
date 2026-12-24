@@ -41,7 +41,7 @@ int main(int argc, char **argv) {
     f = prepare("struct S{m:mat3x3f}var<workgroup> scratch_data:array<S,2>;"
         "@compute @workgroup_size(2) fn main(){workgroupBarrier();let m=scratch_data[0].m;scratch_data[1].m=m;}");
     text = emit(f, 0u);
-    has(text, "doe_zero");
+    has(text, ".m0 = float3x3(0.0f);");
     has(text, "threadgroup_barrier(mem_flags::mem_threadgroup)");
     has(text, "doe_wstore");
     free(text);

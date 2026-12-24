@@ -325,10 +325,14 @@ or without a writable storage resource, the output is unchanged. `make test-writ
 checks this and runs `spirv-val` on the marked modules.
 MSL writes min/max over the slot-30 size table ([its charter](targets/metal/AGENTS.md))
 and HLSL reads sizes from a runtime-supplied table ([its charter](targets/hlsl/AGENTS.md)).
-Workgroup, private, function and value roots guard each access step before pointer
-formation on every target: out-of-bounds loads produce typed
-zero and stores discard independently, and an inner OOB load's zero may still be a
-valid outer index. Bounds do not establish descriptor overlap/race safety.
+MSL clamps workgroup, private, function and value roots in the same way. SPIR-V and
+HLSL guard each access step of these roots before pointer formation: out-of-bounds
+loads produce typed zero and stores discard independently. In both forms the result
+of an inner OOB load may still be a valid outer index. Bounds do not establish
+descriptor overlap/race safety.
+
+On an Apple M3 a matrix multiplication that reads its tiles from workgroup memory
+(MobileNet's last layer) takes 110 to 116 us with guards and 64 to 69 us clamped.
 
 Each helper emits actual target calls and fresh local state. Source evaluation
 order, local snapshots, termination, short circuit and robust Phi predecessors
@@ -544,8 +548,8 @@ already-evaluated dynamic indices separately. Global-root specialization removes
 pointer formals and substitutes exact resource/module roots, retaining canonical
 robust paths. It does not copy shared storage through HLSL inout parameters or
 invent SPIR-V VariablePointers capabilities. Atomic and arrayLength pointer
-operands use the same reference owner; dynamic out-of-bounds accesses retain
-zero/discard behavior.
+operands use the same reference owner; dynamic out-of-bounds accesses behave as
+those of the root.
 
 Source-static alias analysis propagates pointer reads/writes across the complete
 call graph, including skipped/dead calls. Read/read aliases are legal; writable

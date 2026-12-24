@@ -18,9 +18,9 @@ layout records. Do not use native C++ structure layout as WGSL buffer layout.
   dispatch whose binding is below the reflected minimum (the fixed size, plus one
   tail element), as fixed-size paths already required. WGSL robustness permits
   any in-bounds element.
-- Workgroup, private, function, pointer and value roots keep one guard per access:
-  guard signed indices and each indexed subobject before forming the access;
-  loads initialize zero and invalid stores discard.
+- Workgroup, private, function, pointer and value roots clamp every index in the
+  same way, also where an address is formed, so a pointer is never null and no
+  access has a guard. Every extent is fixed here.
 - Direct 32-bit scalar (i32/u32/f32) storage/uniform accesses are one statement at
   the access site that indexes the buffer as words (each byte term divided by
   four); a term that is not a whole number of words keeps a byte-offset pointer.
@@ -80,8 +80,8 @@ closure scans or additional allocator/work pool is permitted.
 
 
 Atomic access uses the same path policy and immutable ordered operands as
-ordinary memory: storage atomics clamp their indices; threadgroup atomic pointers
-are formed only inside their guards. Keep native signed/unsigned atomic
+ordinary memory: storage and threadgroup atomics clamp their indices, and each
+forms its pointer in its own scope. Keep native signed/unsigned atomic
 types and relaxed ordering. A weak compare-exchange may retry a spurious failure
 only while its observed value still equals the saved comparison; never replay
 operands. Initialize selected workgroup atomic trees in place before the existing

@@ -26,9 +26,8 @@ integer formatting and bit-pattern floating constants, not host float evaluation
   nested array strides. Aggregate copy helpers read/write members, not padding.
 - Storage/uniform indices, including runtime tails and atomics, clamp branch-free
   to the last valid element and access unconditionally; runtime sizes are bytes
-  from the slot-30 table. Workgroup/private/function/pointer/value roots keep
-  independent signed/fixed index guards before pointer formation: out-of-bounds
-  loads return zero and stores discard.
+  from the slot-30 table. Workgroup, private, function, pointer and value roots
+  clamp the same way, so an address is never null.
 - Multiple compute entry closures; source entry names are exposed with Metal
   host_name attributes. Selection filters kernel wrappers, not module validation.
   All five compute input builtins are mapped; helpers receive a thread context.
@@ -224,11 +223,8 @@ not qualify MSL SDK, physical devices or numerical behavior.
 ## Typed atomics
 
 All eleven existing atomic IR operations lower to native MSL device/threadgroup
-`atomic_int` or `atomic_uint` operations with `memory_order_relaxed`. Canonical
-index guards run before address formation; storage accesses additionally prove
-four-byte alignment and extent against the bound runtime-tail size or the fixed
-validated binding minimum. Compare-exchange zero-initializes both result fields
-before guards. Its weak native operation retries only a spurious failure whose
+`atomic_int` or `atomic_uint` operations with `memory_order_relaxed`. Indices are
+clamped before address formation. The weak native operation of compare-exchange retries only a spurious failure whose
 observed value still equals the once-evaluated comparison, providing permitted
 strong WGSL behavior. No operand or index expression is replayed.
 

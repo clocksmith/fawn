@@ -30,34 +30,6 @@ static const ResourceRecord *resource_root(MetalEmitter *e, const IrInstruction 
     }
     return &e->module->resources[ir->operands.access.root];
 }
-/* Guards of a non-resource path; resource paths clamp instead. Runtime arrays
- * exist only at storage resource roots, so they never reach a guard. */
-static void bounds(MetalEmitter *e, const IrInstruction *ir, const MetalPath *path) {
-    metal_text(e, "true");
-    if (ir->operands.access.category == ROOT_POINTER)
-        metal_format(e, " && v%u != nullptr", e->module->limits.instructions + 1u + ir->operands.access.root);
-    for (uint32_t i = path->count; i != 0u && !e->failed; --i) {
-        const AccessStep *step = &e->module->accesses[path->steps[i - 1u]];
-        if (step->kind == ACCESS_MEMBER || step->kind == ACCESS_COMPONENT) continue;
-        const TypeRecord *input = path_input(e, step);
-        if (input == NULL) return;
-        if (input->kind == TYPE_RUNTIME_ARRAY) {
-            metal_error(e, "Metal runtime array has no valid sized resource root");
-            return;
-        }
-        if (step->kind == ACCESS_INDEX_I32) {
-            metal_text(e, " && (");
-            metal_value(e, step->index);
-            metal_text(e, " >= 0)");
-        } else if (step->kind != ACCESS_INDEX_U32) {
-            metal_error(e, "Metal dynamic access kind is unsupported");
-            return;
-        }
-        metal_text(e, " && (ulong(uint(");
-        metal_value(e, step->index);
-        metal_format(e, ")) < %uul)", input->count);
-    }
-}
 /* The bound range bytes of a runtime-tail resource, from the size table. */
 static void binding_bytes(MetalEmitter *e, const IrInstruction *ir, const ResourceRecord *r) {
     if (e->metadata != NULL) {
@@ -71,7 +43,7 @@ static void binding_bytes(MetalEmitter *e, const IrInstruction *ir, const Resour
     }
     metal_format(e, "ctx.sizes[%u]", slot);
 }
-/* Largest in-range index of one indexed step of a resource path: count - 1 for
+/* Largest in-range index of one indexed step: count - 1 for
  * a fixed array or vector; for a runtime tail (bytes - tail) / stride - 1 when
  * at least one element is bound and 0 otherwise, written branch-free as
  * max((bytes - min(bytes, tail)) / stride, 1u) - 1u. */
@@ -100,13 +72,16 @@ static void last_index(MetalEmitter *e, const IrInstruction *ir, const AccessSte
     metal_format(e, " / %" PRIu64 "u, 1u) - 1u)", r->tail_stride);
 }
 static void clamped_index(MetalEmitter *e, const IrInstruction *ir, const AccessStep *step) {
+    if (step->kind != ACCESS_INDEX_I32 && step->kind != ACCESS_INDEX_U32) {
+        metal_error(e, "Metal dynamic access kind is unsupported");
+        return;
+    }
     metal_text(e, "min(uint(");
     metal_value(e, step->index);
     metal_text(e, "), ");
     last_index(e, ir, step);
     metal_text(e, ")");
 }
-/* Resource paths (ir non-NULL) clamp each index to its last valid element. */
 static void byte_offset(MetalEmitter *e, const MetalPath *path, const IrInstruction *ir) {
     metal_text(e, "0ul");
     for (uint32_t i = path->count; i != 0u && !e->failed; --i) {
@@ -125,12 +100,7 @@ static void byte_offset(MetalEmitter *e, const MetalPath *path, const IrInstruct
         } else {
             const uint64_t stride = input->kind == TYPE_VECTOR ? type_size(e->module, input->element) : input->state.layout.stride;
             metal_text(e, " + ulong(");
-            if (ir != NULL) clamped_index(e, ir, step);
-            else {
-                metal_text(e, "uint(");
-                metal_value(e, step->index);
-                metal_text(e, ")");
-            }
+            clamped_index(e, ir, step);
             metal_format(e, ") * %" PRIu64 "ul", stride);
         }
     }
@@ -201,9 +171,9 @@ static void object_path(MetalEmitter *e, const IrInstruction *ir, const MetalPat
         if (step->kind == ACCESS_MEMBER) metal_format(e, ".m%u", step->index);
         else if (step->kind == ACCESS_COMPONENT) metal_format(e, "[%u]", step->index);
         else {
-            metal_text(e, "[uint(");
-            metal_value(e, step->index);
-            metal_text(e, ")]");
+            metal_text(e, "[");
+            clamped_index(e, ir, step);
+            metal_text(e, "]");
         }
     }
 }
@@ -240,10 +210,10 @@ static void atomic_input(MetalEmitter *e, const IrInstruction *ir, uint32_t inde
 }
 static void atomic_operation(MetalEmitter *e, const IrInstruction *ir, const MetalPath *path,
                              const ResourceRecord *resource, TypeId scalar) {
+    /* One scope per atomic: its clamped offset and pointer are local. */
+    metal_line(e, "{");
+    ++e->indent;
     if (resource != NULL) {
-        /* One scope per atomic: its clamped offset and pointer are local. */
-        metal_line(e, "{");
-        ++e->indent;
         metal_indent(e);
         metal_text(e, "ulong offset = ");
         byte_offset(e, path, ir);
@@ -314,30 +284,18 @@ static void atomic_operation(MetalEmitter *e, const IrInstruction *ir, const Met
         }
         metal_text(e, ", memory_order_relaxed);\n");
     }
-    if (resource != NULL) {
-        --e->indent;
-        metal_line(e, "}");
-    }
+    --e->indent;
+    metal_line(e, "}");
 }
 void metal_address(MetalEmitter *e, const IrInstruction *ir) {
     MetalPath path;
     if (!collect_path(e, ir->operands.access.path, &path)) return;
     metal_indent(e);
-    metal_define(e, ir->result); /* The null address precedes the guard. */
-    metal_value(e, ir->result);
-    metal_text(e, " = nullptr;\n");
-    metal_indent(e);
-    metal_text(e, "if (");
-    bounds(e, ir, &path);
-    metal_text(e, ") {\n");
-    ++e->indent;
-    metal_indent(e);
+    metal_define(e, ir->result);
     metal_value(e, ir->result);
     metal_text(e, " = &(");
     object_path(e, ir, &path);
     metal_text(e, ");\n");
-    --e->indent;
-    metal_line(e, "}");
 }
 
 bool metal_direct_scalar(TypeId type) {
@@ -373,9 +331,9 @@ static void direct_scalar(MetalEmitter *e, const IrInstruction *ir, const MetalP
     }
     metal_text(e, ";\n");
 }
-/* Storage and uniform resources clamp every index to its last valid element
- * (WGSL robustness permits any in-bounds element), so the access executes
- * unconditionally inside the declared extent: a runtime tail is bounded by its
+/* Every access clamps each index to its last valid element (WGSL robustness
+ * permits any in-bounds element), so it executes unconditionally. A resource
+ * access stays inside the declared extent: a runtime tail is bounded by its
  * binding's size, a fixed path by its type, whose size the admitted binding
  * covers. No zero load, dropped store or access guard. */
 static void resource_access(MetalEmitter *e, const IrInstruction *ir, const MetalPath *path,
@@ -428,55 +386,38 @@ void metal_access(MetalEmitter *e, const IrInstruction *ir) {
         resource_access(e, ir, &path, resource, atomic, store, scalar);
         return;
     }
-    /* Workgroup, private, function, pointer and value roots keep one guard per
-     * access: invalid loads stay zero and invalid stores drop. */
+    /* Workgroup, private, function, pointer and value roots. Addresses are
+     * formed by the same clamp, so a pointer is never null. */
+    if (atomic) {
+        atomic_operation(e, ir, &path, resource, scalar);
+        return;
+    }
+    const uint32_t root = ir->operands.access.root;
+    const uint32_t space = ir->operands.access.category == ROOT_WORKGROUP ?
+        e->module->workgroups[root].state.resolved.address_space : 0u;
+    if (space == MODULE_IMMEDIATE && store) { metal_error(e, "immediate data cannot be written"); return; }
+    const char *close = "";
+    metal_indent(e);
     if (!store) {
-        metal_indent(e);
-        metal_define(e, ir->result); /* The zero load precedes the guard. */
+        metal_define(e, ir->result);
         metal_value(e, ir->result);
         metal_text(e, " = ");
-        metal_zero(e, ir->type);
-        metal_text(e, ";\n");
     }
-    metal_indent(e);
-    metal_text(e, "if (");
-    bounds(e, ir, &path);
-    metal_text(e, ") {\n");
-    ++e->indent;
-    metal_indent(e);
-    if (atomic) atomic_operation(e, ir, &path, resource, scalar);
-    else if (ir->operands.access.category == ROOT_WORKGROUP &&
-        e->module->workgroups[ir->operands.access.root].state.resolved.address_space == MODULE_IMMEDIATE) {
-        if (store) { metal_error(e,"immediate data cannot be written"); return; }
-        metal_value(e,ir->result);
-        metal_format(e," = doe_uniform%u(ctx.w%u + (",ir->type,ir->operands.access.root);
-        byte_offset(e,&path,NULL);
-        metal_text(e,"));\n");
-    } else if (ir->operands.access.category == ROOT_WORKGROUP &&
-               e->module->workgroups[ir->operands.access.root].state.resolved.address_space == MODULE_WORKGROUP &&
-               !workgroup_lane(e, &path)) {
-        if (store) metal_format(e, "doe_wstore%u(&(", ir->type);
-        else {
-            metal_value(e, ir->result);
-            metal_format(e, " = doe_wload%u(&(", ir->type);
-        }
+    if (space == MODULE_IMMEDIATE) {
+        metal_format(e, "doe_uniform%u(ctx.w%u + (", ir->type, root);
+        byte_offset(e, &path, ir);
+        close = ")";
+    } else if (space == MODULE_WORKGROUP && !workgroup_lane(e, &path)) {
+        metal_format(e, store ? "doe_wstore%u(&(" : "doe_wload%u(&(", ir->type);
         object_path(e, ir, &path);
-        metal_text(e, ")");
-        if (store) {
-            metal_text(e, ", ");
-            metal_value(e, ir->operands.access.value);
-        }
-        metal_text(e, ");\n");
-    } else {
-        if (store) object_path(e, ir, &path);
-        else metal_value(e, ir->result);
-        metal_text(e, " = ");
-        if (store) metal_value(e, ir->operands.access.value);
-        else object_path(e, ir, &path);
-        metal_text(e, ";\n");
+        close = ")";
+    } else object_path(e, ir, &path);
+    metal_text(e, close);
+    if (store) {
+        metal_text(e, *close ? ", " : " = ");
+        metal_value(e, ir->operands.access.value);
     }
-    --e->indent;
-    metal_line(e, "}");
+    metal_text(e, *close ? ");\n" : ";\n");
 }
 
 void metal_array_length(MetalEmitter *e, const IrInstruction *ir) {
