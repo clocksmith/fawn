@@ -155,9 +155,14 @@ typedef struct resource_use {
     unsigned aspects;
     WGPUShaderStage visibility;
     resource_usage usage;
+    size_t earlier; /* Within a scope: the use before it in the same slot, plus one; zero ends. */
 } resource_use;
 typedef struct resource_usage_scope {
     resource_use *uses;
+    /* The last use of each slot, plus one. Only uses of one buffer or texture
+     * can conflict, and those share a slot: a pass with thousands of buffers
+     * does not compare each with all others. Part of the storage of `uses`. */
+    size_t *slots;
     size_t count, capacity;
 } resource_usage_scope;
 /* A binding contributes at most two uses (two external-texture planes). */

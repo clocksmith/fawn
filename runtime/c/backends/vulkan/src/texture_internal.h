@@ -13,6 +13,7 @@ struct doe_vk_texture {
     uint8_t *initialized;
     doe_vk_status content_status;
     doe_vk_commands *recording_owner;
+    struct doe_vk_texture_use *recording_use; /* The owner's use of this image. */
     bool borrowed_image, external_alive;
     /* OPAQUE_FD import (external.c): usable only between acquire and release. */
     bool imported, external_acquired;

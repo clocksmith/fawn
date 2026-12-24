@@ -102,7 +102,7 @@ void doe_vk_push_immediates(doe_vk_commands *commands, doe_vk_pipeline *pipeline
 void doe_vk_command_spares_clear(doe_vk_context *context);
 typedef struct doe_vk_memory_slice {
     struct doe_vk_memory_block *block;
-    struct doe_vk_memory_slice *next;
+    struct doe_vk_memory_slice *next, *previous;
     uint64_t offset, size;
 } doe_vk_memory_slice;
 void doe_vk_memory_blocks_clear(doe_vk_context *);
@@ -113,6 +113,9 @@ struct doe_vk_buffer {
     doe_vk_context *context;
     uint32_t references;
     uint32_t recorded_uses;
+    /* The recording that took a use last; weak, compared only. Finding it here
+     * saves a search through every buffer of the recording. */
+    const doe_vk_commands *last_recording;
     doe_vk_status content_status;
     uint32_t usage;
     uint64_t size;

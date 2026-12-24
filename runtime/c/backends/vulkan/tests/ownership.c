@@ -278,6 +278,29 @@ static void async_lifetime(void) {
     assert(mock.pools_destroyed == 2 && mock.fences_destroyed == 2 && ctx.references == 1);
 }
 
+/* Two recordings that take turns with one buffer hold it until both are gone,
+ * whichever goes first. */
+static void shared_buffer(void) {
+    for (unsigned first = 0; first < 2; ++first) {
+        memset(&mock, 0, sizeof(mock));
+        doe_vk_context ctx = context();
+        doe_vk_buffer *buffer = NULL;
+        doe_vk_commands *commands[2] = {NULL, NULL};
+        assert(doe_vk_buffer_create(&ctx, 256, DOE_VK_BUFFER_COPY_DST, DOE_VK_MEMORY_HOST, &buffer, NULL) == DOE_VK_OK);
+        for (unsigned i = 0; i < 2; ++i) assert(doe_vk_commands_create(&ctx, &commands[i], NULL) == DOE_VK_OK);
+        for (unsigned turn = 0; turn < 6; ++turn)
+            assert(doe_vk_commands_fill(commands[turn % 2], buffer, 0, 256, turn) == DOE_VK_OK);
+        assert(doe_vk_commands_release(commands[first]) == DOE_VK_OK);
+        assert(doe_vk_buffer_busy(buffer));
+        /* The remaining recording still knows the buffer. */
+        assert(doe_vk_commands_fill(commands[1 - first], buffer, 0, 256, 7) == DOE_VK_OK);
+        assert(doe_vk_commands_release(commands[1 - first]) == DOE_VK_OK);
+        assert(!doe_vk_buffer_busy(buffer) && buffer->references == 1 && !buffer->last_recording);
+        doe_vk_buffer_release(buffer);
+        assert(mock.buffers_destroyed == 1 && ctx.references == 1);
+    }
+}
+
 static void uncertain_and_loss(void) {
     memset(&mock, 0, sizeof(mock));
     doe_vk_context ctx = context();
@@ -678,6 +701,7 @@ int main(void) {
     resource_profile_placement();
     resource_profile_selection();
     async_lifetime();
+    shared_buffer();
     uncertain_and_loss();
     rejection_and_memory();
     failed_output_requires_reinitialization();
@@ -685,7 +709,7 @@ int main(void) {
     reusable_lifetime();
     reusable_queries();
     puts("PASS resource profiles: DESCRIPTOR_BLOCKS for vendor 0x1002; DEVICE_LOCAL_HOST_WRITES only with a >= 4 GiB CPU-writable device-local heap (Strix Halo yes, 256 MiB window no); host-written placement follows the bit; HOST placement is profile-independent");
-    puts("PASS host Vulkan boundary rollback, fence holder without resource uses, timeout, uncertain submission, device loss, bounds, poisoning");
+    puts("PASS host Vulkan boundary rollback, two recordings sharing a buffer, fence holder without resource uses, timeout, uncertain submission, device loss, bounds, poisoning");
     puts("PASS reusable recording: one native command buffer resubmitted with fence re-arm, buffer uses dropped between runs, pending-holder BUSY vs program drop, terminal reset/execution failure, one-shot retain rejected");
     puts("PASS reusable timestamp recording: self-contained reset/write/resolve sealed, pool ownership released at seal and at each accepted submission (published once, never overwritten by completion), BUSY under another owner without native submit, three runs publishing only recorded indices, unhealthy pool rejection, failed run poisoning, non-self-contained write/resolve rejected at seal");
     return 0;

@@ -165,6 +165,38 @@ static void close_context(doe_vk_context *c) {
     assert(c->references==1); doe_vk_memory_blocks_clear(c); assert(!c->memory_block_count);
     for (unsigned i=1;i<=mock.memory_id;++i) assert(!mock.memories[i].bytes);
 }
+/* The lowest offset where `need` bytes fit among the live slices of the first block. */
+static uint64_t lowest_room(doe_vk_buffer *const *rows,unsigned count,uint64_t need) {
+    uint64_t offset=0;
+    for (bool moved=true;moved;) {
+        moved=false;
+        for (unsigned i=0;i<count;++i) {
+            if (!rows[i]) continue;
+            const doe_vk_memory_slice *s=&rows[i]->slice;
+            if (s->offset<offset+need && offset<s->offset+s->size) { offset=s->offset+s->size; moved=true; }
+        }
+    }
+    return offset;
+}
+/* Buffers come and go in a changing order. Each new one takes the lowest free
+ * place, as a search from the start of the block would find it. */
+static void lowest_place(void) {
+    enum { LIVE=48, STEPS=700 };
+    doe_vk_context c=context(); mock.alignment=64;
+    doe_vk_buffer *rows[LIVE]={0};
+    uint32_t random=1;
+    for (unsigned step=0;step<STEPS;++step) {
+        random=random*1664525u+1013904223u;
+        const unsigned at=(random>>16)%LIVE;
+        if (rows[at]) { doe_vk_buffer_release(rows[at]); rows[at]=NULL; continue; }
+        const uint64_t bytes=4u*(1u+(random>>8)%90u);
+        const uint64_t expected=lowest_room(rows,LIVE,(bytes+63u)&~UINT64_C(63));
+        rows[at]=buffer(&c,bytes,DOE_VK_MEMORY_HOST);
+        assert(rows[at]->slice.offset==expected && c.memory_block_count==1);
+    }
+    for (unsigned i=0;i<LIVE;++i) if (rows[i]) doe_vk_buffer_release(rows[i]);
+    close_context(&c);
+}
 /* Two buffers of this size fill a full block. */
 enum { HALF_BLOCK=2*1024*1024, LIMIT=64, IDLE=8, ROWS=2*LIMIT+1 };
 static void placement(void) {
@@ -400,9 +432,9 @@ static void candidate_uncached_4mb_and_chunked_wc(void) {
 }
 
 int main(void) {
-    placement(); small_native_alignment(); exclusive_and_faults(); bounded_blocks(); small_first_block();
+    placement(); lowest_place(); small_native_alignment(); exclusive_and_faults(); bounded_blocks(); small_first_block();
     zero_and_retirement(); batch_records();
     candidate_uncached_4mb_and_chunked_wc();
-    puts("PASS memory slices: actual-type/aligned nonoverlap, small first block outside the full-block limit, zero reuse/canaries, dedicated and absent-query fallback, allocation/map/bind rollback, private padding, abandoned/accepted/unknown initialization and completion-held reuse; batched/mixed/legacy argument offsets, grouped copies, bounded dispatches and per-record metadata; native procedure controls only");
+    puts("PASS memory slices: actual-type/aligned nonoverlap, lowest free place in any order of release, small first block outside the full-block limit, zero reuse/canaries, dedicated and absent-query fallback, allocation/map/bind rollback, private padding, abandoned/accepted/unknown initialization and completion-held reuse; batched/mixed/legacy argument offsets, grouped copies, bounded dispatches and per-record metadata; native procedure controls only");
     return 0;
 }

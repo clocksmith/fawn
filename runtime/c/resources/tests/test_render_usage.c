@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "fixture.h"
+#include "../src/internal.h"
 #include <math.h>
 
 static doe_resource_view *make_view(fixture *f, native_token *image_token, native_token *view_token,
@@ -355,6 +356,73 @@ static void test_scope_allocation_failure(void)
     empty(&f);
 }
 
+/* A pass with many buffers still finds a conflict with an early one, and
+ * refusing a group gives back what the group had added before its conflict. */
+static void test_many_uses(void)
+{
+    enum { MANY = 300 };
+    fixture f = fresh();
+    doe_resource_config c = config(&f);
+    native_token tokens[MANY] = {{0}}, other_token = {0};
+    doe_resource_buffer *vertices[MANY];
+    for (size_t i = 0; i < MANY; i++) vertices[i] = buffer(&f, &tokens[i], 64, WGPUBufferUsage_Vertex | WGPUBufferUsage_Storage);
+    doe_resource_buffer *other = buffer(&f, &other_token, 64, WGPUBufferUsage_Storage);
+    doe_resource_layout_entry entries[2] = {
+        {.binding = 0, .visibility = WGPUShaderStage_Fragment, .kind = DOE_BIND_BUFFER, .buffer_type = WGPUBufferBindingType_Storage},
+        {.binding = 1, .visibility = WGPUShaderStage_Fragment, .kind = DOE_BIND_BUFFER, .buffer_type = WGPUBufferBindingType_Storage}
+    };
+    doe_resource_layout *layout;
+    assert(doe_resource_layout_create(&c, entries, 2, false, &layout) == DOE_RESOURCE_OK);
+    doe_resource_binding_limits limits = {16, 16, 256, 256};
+    for (size_t early = 0; early < MANY; early += 37) {
+        doe_resource_binding bindings[2] = {
+            {.binding = 0, .kind = DOE_BIND_BUFFER, .resource.buffer = {other, 0, 64}},
+            {.binding = 1, .kind = DOE_BIND_BUFFER, .resource.buffer = {vertices[early], 0, 64}}
+        };
+        doe_resource_bind_group *group;
+        assert(doe_resource_bind_group_create(layout, bindings, 2, &limits, &group) == DOE_RESOURCE_OK);
+        doe_resource_bundle_encoder *encoder = bundle_encoder(&f);
+        for (size_t repeat = 0; repeat < 2; repeat++) for (size_t i = 0; i < MANY; i++)
+            assert(doe_resource_bundle_encoder_set_vertex(encoder, 0, vertices[i], 0, 64) == DOE_RESOURCE_OK);
+        doe_resource_dispatch_group input = {group, NULL, 0};
+        assert(doe_resource_bundle_encoder_set_group(encoder, 0, &input) == DOE_RESOURCE_USAGE);
+        doe_resource_bundle_encoder_release(encoder);
+        doe_resource_bind_group_release(group);
+    }
+    doe_resource_layout_release(layout);
+    doe_resource_buffer_release(other);
+    assert(other_token.releases == 1);
+    for (size_t i = 0; i < MANY; i++) {
+        doe_resource_buffer_release(vertices[i]);
+        assert(tokens[i].releases == 1);
+    }
+    empty(&f);
+}
+
+/* What a refused group had added is gone from the scope: a later use of the same buffer may differ. */
+static void test_refused_uses(void)
+{
+    fixture f = fresh();
+    doe_resource_config c = config(&f);
+    native_token tokens[2] = {{0}};
+    doe_resource_buffer *kept = buffer(&f, &tokens[0], 64, WGPUBufferUsage_Storage);
+    doe_resource_buffer *refused = buffer(&f, &tokens[1], 64, WGPUBufferUsage_Storage);
+    resource_usage_scope scope = {0};
+    const resource_use first = {.buffer = kept, .size = 64, .usage = RESOURCE_READ};
+    const resource_use uses[2] = {{.buffer = refused, .size = 64, .usage = RESOURCE_STORAGE},
+        {.buffer = kept, .size = 64, .usage = RESOURCE_STORAGE}};
+    const resource_use other = {.buffer = refused, .size = 64, .usage = RESOURCE_READ};
+    assert(resource_scope_add(&c, &scope, &first, 1) == DOE_RESOURCE_OK);
+    assert(resource_scope_add(&c, &scope, uses, 2) == DOE_RESOURCE_USAGE);
+    assert(scope.count == 1 && scope.uses[0].buffer == kept);
+    assert(resource_scope_add(&c, &scope, &other, 1) == DOE_RESOURCE_OK && scope.count == 2);
+    resource_scope_release(&c, &scope);
+    doe_resource_buffer_release(refused);
+    doe_resource_buffer_release(kept);
+    assert(tokens[0].releases == 1 && tokens[1].releases == 1);
+    empty(&f);
+}
+
 static void test_indirect_history(void)
 {
     fixture f = fresh();
@@ -563,10 +631,12 @@ int main(void)
     test_draw_aliases();
     test_unused_external_expiry();
     test_scope_allocation_failure();
+    test_many_uses();
+    test_refused_uses();
     test_indirect_history();
     test_nullable_vertex_and_accessors();
     test_occlusion_pass_identity();
     test_ignored_clear_values();
-    puts("render usage owner: 10 host suites passed; no GPU execution claimed");
+    puts("render usage owner: 12 host suites passed; no GPU execution claimed");
     return 0;
 }

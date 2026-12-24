@@ -142,11 +142,9 @@ doe_vk_status doe_vk_use_texture(doe_vk_commands *commands, doe_vk_texture *text
     if (texture->external_owner != NULL && texture->external_owner != commands) return DOE_VK_BUSY;
     if (texture->content_status != DOE_VK_OK) return texture->content_status;
     if (texture->recording_owner != NULL && texture->recording_owner != commands) return DOE_VK_BUSY;
-    for (doe_vk_texture_use *use = commands->textures; use != NULL; use = use->next) {
-        if (use->texture == texture) {
-            *out = use;
-            return DOE_VK_OK;
-        }
+    if (texture->recording_owner == commands) {
+        *out = texture->recording_use;
+        return DOE_VK_OK;
     }
     doe_vk_texture_use *use = calloc(1, sizeof(*use));
     if (use == NULL) return DOE_VK_OUT_OF_MEMORY;
@@ -174,6 +172,7 @@ doe_vk_status doe_vk_use_texture(doe_vk_commands *commands, doe_vk_texture *text
     use->next = commands->textures;
     commands->textures = use;
     texture->recording_owner = commands;
+    texture->recording_use = use;
     /* First use within an access after this queue's own release: transfer it
      * back before any command touches the image (uses precede render passes). */
     if (texture->imported && !texture->external_acquired) {

@@ -11,51 +11,84 @@ static bool same_use(const resource_use *a, const resource_use *b)
         a->aspects == b->aspects && a->usage == b->usage;
 }
 
-static bool already_present(const resource_use *uses, size_t count, const resource_use *use)
+/* Slots per use of capacity, both powers of two. */
+enum { SCOPE_FIRST_CAPACITY = 8, SCOPE_SLOTS_PER_USE = 2 };
+
+static size_t *slot_of(const resource_usage_scope *scope, const resource_use *use)
 {
-    for (size_t i = 0; i < count; i++) if (same_use(&uses[i], use)) return true;
-    return false;
+    const void *resource = use->buffer ? (const void *)use->buffer : use->view->texture;
+    uint64_t hash = (uint64_t)(uintptr_t)resource * UINT64_C(0x9E3779B97F4A7C15);
+    return &scope->slots[(size_t)(hash >> 32) & (scope->capacity * SCOPE_SLOTS_PER_USE - 1)];
+}
+
+static size_t storage_bytes(size_t capacity)
+{
+    return capacity * (sizeof(resource_use) + SCOPE_SLOTS_PER_USE * sizeof(size_t));
+}
+
+static void push(resource_usage_scope *scope, const resource_use *use)
+{
+    size_t *slot = slot_of(scope, use);
+    resource_use *added = &scope->uses[scope->count++];
+    *added = *use;
+    added->earlier = *slot;
+    *slot = scope->count;
+}
+
+static void pop(resource_usage_scope *scope)
+{
+    const resource_use *last = &scope->uses[--scope->count];
+    *slot_of(scope, last) = last->earlier;
+}
+
+static doe_resource_status grow(const doe_resource_config *config, resource_usage_scope *scope)
+{
+    size_t capacity = scope->capacity ? scope->capacity * 2 : SCOPE_FIRST_CAPACITY;
+    if (capacity > SIZE_MAX / 2 / storage_bytes(1)) return DOE_RESOURCE_OVERFLOW;
+    resource_use *uses = resource_allocate(config, storage_bytes(capacity), _Alignof(resource_use));
+    if (!uses) return DOE_RESOURCE_OUT_OF_MEMORY;
+    resource_usage_scope larger = {.uses = uses, .slots = (size_t *)(uses + capacity), .capacity = capacity};
+    memset(larger.slots, 0, capacity * SCOPE_SLOTS_PER_USE * sizeof(*larger.slots));
+    for (size_t i = 0; i < scope->count; i++) push(&larger, &scope->uses[i]);
+    resource_free(config, scope->uses, storage_bytes(scope->capacity), _Alignof(resource_use));
+    *scope = larger;
+    return DOE_RESOURCE_OK;
+}
+
+/* Adds one use without a retain, unless the scope has it already. */
+static doe_resource_status add(const doe_resource_config *config, resource_usage_scope *scope, const resource_use *use)
+{
+    bool present = false;
+    for (size_t at = scope->capacity ? *slot_of(scope, use) : 0; at; at = scope->uses[at - 1].earlier) {
+        const resource_use *earlier = &scope->uses[at - 1];
+        doe_resource_status status = resource_use_conflict(earlier, use, false);
+        if (status != DOE_RESOURCE_OK) return status;
+        if (same_use(earlier, use)) present = true;
+    }
+    if (present) return DOE_RESOURCE_OK;
+    if (scope->count == scope->capacity) {
+        doe_resource_status status = grow(config, scope);
+        if (status != DOE_RESOURCE_OK) return status;
+    }
+    push(scope, use);
+    return DOE_RESOURCE_OK;
 }
 
 doe_resource_status resource_scope_add(const doe_resource_config *config, resource_usage_scope *scope,
     const resource_use *uses, size_t count)
 {
-    size_t unique = 0;
-    for (size_t i = 0; i < count; i++) {
-        for (size_t j = 0; j < scope->count; j++) {
-            doe_resource_status status = resource_use_conflict(&scope->uses[j], &uses[i], false);
-            if (status != DOE_RESOURCE_OK) return status;
-        }
-        for (size_t j = 0; j < i; j++) {
-            doe_resource_status status = resource_use_conflict(&uses[j], &uses[i], false);
-            if (status != DOE_RESOURCE_OK) return status;
-        }
-        if (!already_present(scope->uses, scope->count, &uses[i]) && !already_present(uses, i, &uses[i])) unique++;
+    const size_t before = scope->count;
+    doe_resource_status status = DOE_RESOURCE_OK;
+    for (size_t i = 0; status == DOE_RESOURCE_OK && i < count; i++) status = add(config, scope, &uses[i]);
+    if (status == DOE_RESOURCE_OK) status = resource_uses_unseal_writes(uses, count, "writable_storage_binding");
+    if (status != DOE_RESOURCE_OK) {
+        while (scope->count > before) pop(scope);
+        return status;
     }
-    if (unique > SIZE_MAX - scope->count) return DOE_RESOURCE_OVERFLOW;
-    size_t required = scope->count + unique;
-    if (required > scope->capacity) {
-        size_t capacity = scope->capacity ? scope->capacity : 8;
-        while (capacity < required) {
-            if (capacity > SIZE_MAX / 2) { capacity = required; break; }
-            capacity *= 2;
-        }
-        if (capacity > SIZE_MAX / sizeof(*scope->uses)) return DOE_RESOURCE_OVERFLOW;
-        resource_use *storage = resource_allocate(config, capacity * sizeof(*storage), _Alignof(resource_use));
-        if (!storage) return DOE_RESOURCE_OUT_OF_MEMORY;
-        if (scope->count) memcpy(storage, scope->uses, scope->count * sizeof(*storage));
-        resource_free(config, scope->uses, scope->capacity * sizeof(*storage), _Alignof(resource_use));
-        scope->uses = storage;
-        scope->capacity = capacity;
-    }
-    doe_resource_status unseal_status = resource_uses_unseal_writes(uses, count, "writable_storage_binding");
-    if (unseal_status != DOE_RESOURCE_OK) return unseal_status;
-    for (size_t i = 0; i < count; i++) {
-        if (already_present(scope->uses, scope->count, &uses[i])) continue;
-        doe_resource_buffer_retain(uses[i].buffer);
-        doe_resource_view_retain(uses[i].view);
-        doe_resource_external_texture_retain(uses[i].external);
-        scope->uses[scope->count++] = uses[i];
+    for (size_t i = before; i < scope->count; i++) {
+        doe_resource_buffer_retain(scope->uses[i].buffer);
+        doe_resource_view_retain(scope->uses[i].view);
+        doe_resource_external_texture_retain(scope->uses[i].external);
     }
     return DOE_RESOURCE_OK;
 }
@@ -129,6 +162,6 @@ void resource_scope_release(const doe_resource_config *config, resource_usage_sc
         doe_resource_view_release(scope->uses[i].view);
         doe_resource_external_texture_release(scope->uses[i].external);
     }
-    resource_free(config, scope->uses, scope->capacity * sizeof(*scope->uses), _Alignof(resource_use));
+    resource_free(config, scope->uses, storage_bytes(scope->capacity), _Alignof(resource_use));
     *scope = (resource_usage_scope){0};
 }

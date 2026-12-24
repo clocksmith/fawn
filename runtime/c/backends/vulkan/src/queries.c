@@ -71,11 +71,9 @@ doe_vk_status doe_vk_use_queries(doe_vk_commands *commands, doe_vk_query_pool *p
     if (pool == NULL || pool->context != commands->context) return DOE_VK_INVALID_ARGUMENT;
     if (pool->content_status != DOE_VK_OK) return pool->content_status;
     if (pool->recording_owner != NULL && pool->recording_owner != commands) return DOE_VK_BUSY;
-    for (doe_vk_query_use *use = commands->queries; use != NULL; use = use->next) {
-        if (use->pool == pool) {
-            *out = use;
-            return DOE_VK_OK;
-        }
+    if (pool->recording_owner == commands) {
+        *out = pool->recording_use;
+        return DOE_VK_OK;
     }
     doe_vk_query_use *use = calloc(1, sizeof(*use));
     if (use == NULL) return DOE_VK_OUT_OF_MEMORY;
@@ -99,6 +97,7 @@ doe_vk_status doe_vk_use_queries(doe_vk_commands *commands, doe_vk_query_pool *p
     use->next = commands->queries;
     commands->queries = use;
     pool->recording_owner = commands;
+    pool->recording_use = use;
     *out = use;
     return DOE_VK_OK;
 }
@@ -209,8 +208,10 @@ doe_vk_status doe_vk_queries_acquire(doe_vk_commands *commands) {
         if (use->pool->content_status != DOE_VK_OK) return use->pool->content_status;
         if (use->pool->recording_owner != NULL && use->pool->recording_owner != commands) return DOE_VK_BUSY;
     }
-    for (doe_vk_query_use *use = commands->queries; use != NULL; use = use->next)
+    for (doe_vk_query_use *use = commands->queries; use != NULL; use = use->next) {
         use->pool->recording_owner = commands;
+        use->pool->recording_use = use;
+    }
     return DOE_VK_OK;
 }
 

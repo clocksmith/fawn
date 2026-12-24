@@ -13,6 +13,7 @@ struct doe_vk_query_pool {
     uint8_t *states;
     doe_vk_status content_status;
     doe_vk_commands *recording_owner;
+    struct doe_vk_query_use *recording_use; /* The owner's use of this pool. */
     VkQueryPool pool;
 };
 typedef struct doe_vk_query_use {

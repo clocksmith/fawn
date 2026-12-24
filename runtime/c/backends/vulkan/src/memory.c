@@ -18,23 +18,34 @@ struct doe_vk_memory_block {
     uint64_t capacity;
     uint32_t type;
     doe_vk_memory_slice *slices;
+    /* The last slice of the full stretch at the start; NULL without one. A
+     * search for room starts there, not at the first of thousands of slices. */
+    doe_vk_memory_slice *packed;
     struct doe_vk_memory_block *next;
 };
 static bool place(struct doe_vk_memory_block *block, const VkMemoryRequirements *r, doe_vk_memory_slice *slice) {
-    uint64_t offset=0;
-    doe_vk_memory_slice **link=&block->slices;
+    doe_vk_memory_slice *previous=block->packed;
+    for (;;) {
+        doe_vk_memory_slice *next=previous ? previous->next : block->slices;
+        if (!next || next->offset!=(previous ? previous->offset+previous->size : 0)) break;
+        block->packed=previous=next;
+    }
+    uint64_t offset=previous ? previous->offset+previous->size : 0;
+    doe_vk_memory_slice **link=previous ? &previous->next : &block->slices;
     for (;;) {
         if (offset>UINT64_MAX-(r->alignment-1u)) return false;
         offset=(offset+r->alignment-1u)&~(r->alignment-1u);
         const uint64_t end=*link ? (*link)->offset : block->capacity;
         if (offset<=end && r->size<=end-offset) {
-            *slice=(doe_vk_memory_slice){block,*link,offset,r->size};
+            *slice=(doe_vk_memory_slice){block,*link,previous,offset,r->size};
+            if (*link) (*link)->previous=slice;
             *link=slice;
             return true;
         }
         if (!*link) return false;
-        offset=(*link)->offset+(*link)->size;
-        link=&(*link)->next;
+        previous=*link;
+        offset=previous->offset+previous->size;
+        link=&previous->next;
     }
 }
 static doe_vk_status new_block(doe_vk_context *context,uint32_t index,uint64_t bytes,
@@ -97,6 +108,8 @@ doe_vk_status doe_vk_buffer_allocate(doe_vk_buffer *buffer,const VkMemoryRequire
         return doe_vk_fail(DOE_VK_NATIVE_FAILURE,"buffer memory alignment",error);
     VkMemoryRequirements aligned=*r;
     if (aligned.alignment<_Alignof(max_align_t)) aligned.alignment=_Alignof(max_align_t);
+    /* No room is left between buffers of one alignment, so a block's start stays full. */
+    aligned.size=(aligned.size+aligned.alignment-1u)&~(aligned.alignment-1u);
     struct doe_vk_memory_block *block=NULL;
     bool typed=false;
     uint32_t full=0;
@@ -145,11 +158,12 @@ static bool idle_blocks_exceeded(const doe_vk_context *context) {
 void doe_vk_buffer_memory_release(doe_vk_buffer *buffer) {
     doe_vk_context *context=buffer->context;
     if (buffer->slice.block) {
-        doe_vk_memory_slice **link=&buffer->slice.block->slices;
-        while (*link && *link!=&buffer->slice) link=&(*link)->next;
-        if (!*link) abort();
-        *link=buffer->slice.next;
         struct doe_vk_memory_block *block=buffer->slice.block;
+        doe_vk_memory_slice *slice=&buffer->slice;
+        if (block->packed && slice->offset<=block->packed->offset) block->packed=slice->previous;
+        if (slice->previous) slice->previous->next=slice->next;
+        else block->slices=slice->next;
+        if (slice->next) slice->next->previous=slice->previous;
         if (!block->slices && (!buffer->memory_bound ||
                 (block->capacity>=MEMORY_BLOCK_BYTES && idle_blocks_exceeded(context)))) free_block(context,block);
         buffer->slice.block=NULL;

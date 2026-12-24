@@ -25,9 +25,8 @@ doe_vk_status doe_vk_use_written_buffer(doe_vk_commands *commands, doe_vk_buffer
     /* An implicit once-only clear must never become part of a reusable replay.
      * Ordinary initialization or a deliberate full write establishes it first. */
     if (buffer->needs_zero && !full_write && commands->reusable) return DOE_VK_BUSY;
-    for (doe_vk_buffer_use *use = commands->buffers; use != NULL; use = use->next) {
-        if (use->buffer == buffer) return DOE_VK_OK;
-    }
+    /* Recordings that take turns with one buffer each hold several uses of it. */
+    if (buffer->last_recording == commands) return DOE_VK_OK;
     if (buffer->recorded_uses == UINT32_MAX) return DOE_VK_OUT_OF_MEMORY;
     doe_vk_buffer_use *use = malloc(sizeof(*use));
     if (use == NULL) return DOE_VK_OUT_OF_MEMORY;
@@ -39,7 +38,8 @@ doe_vk_status doe_vk_use_written_buffer(doe_vk_commands *commands, doe_vk_buffer
     ++buffer->recorded_uses;
     *use = (doe_vk_buffer_use){ buffer, commands->buffers };
     commands->buffers = use;
-    if (buffer->needs_zero) {
+    buffer->last_recording = commands;
+    if (buffer->needs_zero && buffer->zero_owner != commands) {
         buffer->zero_owner=commands;
         if (!full_write) commands->context->vk.vkCmdFillBuffer(commands->command,buffer->buffer,0,buffer->native_size,0);
     }
@@ -540,6 +540,7 @@ doe_vk_status doe_vk_commands_release(doe_vk_commands *commands) {
         commands->buffers = use->next;
         if (commands->uses_active) --use->buffer->recorded_uses;
         if (use->buffer->zero_owner==commands) use->buffer->zero_owner=NULL;
+        if (use->buffer->last_recording == commands) use->buffer->last_recording = NULL;
         doe_vk_buffer_release(use->buffer);
         free(use);
     }
