@@ -385,7 +385,7 @@ static bool emit_pointer_access(Emitter *e, const IrInstruction *ir) {
     if (!access_walk(e, ir->operands.access.path)) return false;
     if (!access_cursors(e, ir)) return false;
     const uint32_t loaded = store ? 0u : e->values[ir->result];
-    if (resource != NULL && spirv_uniform_raw(e, resource)) {
+    if (spirv_raw_access(e, ir)) {
         if (store || !spirv_uniform_load(e, ir, loaded)) return false;
     } else {
         uint32_t pointer = base;

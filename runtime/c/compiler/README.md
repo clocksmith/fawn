@@ -388,7 +388,10 @@ scalar/vector/matrix multiplication, transpose and square determinant. AbstractF
 constant matrices retain the compact constant DAG and checked numeric owner.
 Uniform two-row matrices retain their natural 8-byte column stride in reflection.
 Their affected SPIR-V uniform resources use an exact-byte uvec4 prefix and optional
-scalar/vector tail, with guarded scalar-lane reads and logical reconstruction. This
+scalar/vector tail, with guarded scalar-lane reads and logical reconstruction.
+Uniform buffers and immediate data that contain f16 are read the same way, because
+Mesa's Intel driver takes the wrong half of a word when a 16-bit load at an odd half
+goes into a multiply-add; immediates need no 16-bit push-constant feature then. This
 physical target view neither repacks source bytes nor requires an unenabled Vulkan
 uniform-layout feature. Its traversal/constants/words use the ordinary V/D/W pools;
 each additional target ID is charged to a serialized defining instruction within W.

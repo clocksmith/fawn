@@ -156,7 +156,7 @@ int main(void) {
         assert(doe_vk_prepare_features(&context, &options, &selection, &error) == DOE_VK_OK);
         assert(half_queries == before + 1 && selection.shader_f16 == ((half_mask & 7) == 7));
         assert(selection.float16.shaderInt8 == 0);
-        assert(selection.storage16.storagePushConstant16 == ((half_mask & 7) == 7));
+        assert(selection.storage16.storagePushConstant16 == 0);
         assert(selection.float16.pNext == NULL && selection.storage16.pNext == NULL);
         assert(selection.float16.shaderFloat16 == ((half_mask & 7) == 7));
         assert(selection.storage16.storageBuffer16BitAccess == ((half_mask & 7) == 7));

@@ -36,6 +36,16 @@ data[0].c=mat2x2h(vec2h(1.0h,2.0h),vec2h(3.0h,4.0h));} """
 @group(0) @binding(0) var<uniform> data:Data;
 @group(0) @binding(1) var<storage,read_write> out:array<f16>;
 @compute @workgroup_size(1) fn main(){out[0]=data.a[1][0]+data.b;}"""
+    # Uniforms and immediates with f16 are read as words, also where they end inside one.
+    words = [f"""enable f16; requires immediate_address_space; struct Data {{ {members} }}
+var<immediate> data:Data; @group(0) @binding(0) var<storage,read_write> out:array<f16>;
+@compute @workgroup_size(1) fn main(){{out[0]={sum};}}""" for members, sum in (
+        ("a:vec3h,b:mat2x3h", "dot(data.a,vec3h(1h,10h,100h))+data.b[u32(data.a.x)].y"),
+        ("a:f16,b:f16,c:f16", "data.a+data.b*10h+data.c*100h"), ("a:f16", "data.a"))]
+    words += [f"""enable f16; requires immediate_address_space; {space} data:vec3h;
+@group(0) @binding(1) var<storage,read_write> out:f16;
+@compute @workgroup_size(1) fn main(){{out=dot(data,vec3h(1h,10h,100h));}}"""
+        for space in ("var<immediate>", "@group(0) @binding(0) var<uniform>")]
     with tempfile.TemporaryDirectory(prefix="doe-f16-") as temporary:
         directory = Path(temporary)
         subprocess.run([str(Path(CLI).with_name("test_f16")), str(directory)], check=True)
@@ -52,10 +62,13 @@ a[2]=vec2h(dot(x,x),length(x)); a[3]=normalize(x); }"""
 a[1]=bitcast<vec2u>(h); let f=bitcast<vec2f>(h);
 a[2]=bitcast<vec2u>(bitcast<vec4h>(f));
 let s=bitcast<i32>(h.xy); a[3]=vec2u(bitcast<u32>(bitcast<vec2h>(s)),0u);}"""
-        sources = [p.read_text() for p in consumers] + [layout, uniform, builtins, bitcasts]
+        sources = [p.read_text() for p in consumers] + [layout, uniform, builtins, bitcasts] + words
         for i, source in enumerate(sources):
             for target in ("spirv", "msl", "hlsl"):
-                run(source, target, directory, f"case{i}-{target}")
+                output = run(source, target, directory, f"case{i}-{target}")
+                if target == "spirv":
+                    # Capability StoragePushConstant16, which a device may lack.
+                    assert struct.pack("<II", 2 << 16 | 17, 4435) not in output.read_bytes()
         # Independent Python IEEE binary16 packing checks emitted scalar constants.
         values = ("1.00048828125", "1.00146484375", "65504.0", "0.000000059604644775390625")
         for i, value in enumerate(values):

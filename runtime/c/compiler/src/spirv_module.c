@@ -439,6 +439,9 @@ bool spirv_plan_module(Emitter *e) {
     for (uint32_t i = 0u; i < c->workgroup_count; ++i) {
         WorkgroupRoot *root = &c->workgroups[i];
         if (root->state.resolved.address_space == MODULE_IMMEDIATE) {
+            bool raw;
+            if (!spirv_immediate_plan(e, root, &raw)) return false;
+            if (raw) { root->target = spirv_reserve_ids(e, 1u); continue; }
             (void)use_constant(e, ID_ZERO_U32);
             TargetDeclaration *wrapper = spirv_append_declaration(e, DECL_WRAPPER, root->type);
             if (wrapper == NULL) return false;
@@ -523,8 +526,7 @@ bool spirv_plan_module(Emitter *e) {
             if (ir->opcode != IR_VALUE_ACCESS || ir->operands.access.value != NO_ID)
                 if (spirv_pointer_type(e, ir->type, storage) == 0u) return false;
             /* A raw uniform load starts its composite from a typed zero. */
-            if (ir->opcode != IR_ACCESS_STORE && category == ROOT_RESOURCE &&
-                spirv_uniform_raw(e, &c->resources[ir->operands.access.root]) && spirv_zero_constant(e, ir->type) == 0u) return false;
+            if (ir->opcode != IR_ACCESS_STORE && spirv_raw_access(e, ir) && spirv_zero_constant(e, ir->type) == 0u) return false;
             if (category == ROOT_WORKGROUP && storage != MODULE_IMMEDIATE && spirv_workgroup_zero(e, ir->type) == 0u) return false;
         }
     }
@@ -705,12 +707,6 @@ bool spirv_module_declarations(Emitter *e) {
         EMIT(OP_CAPABILITY, 9u); /* Float16. */
         EMIT(OP_CAPABILITY, 4433u); /* StorageBuffer16BitAccess. */
         EMIT(OP_CAPABILITY, 4434u); /* UniformAndStorageBuffer16BitAccess. */
-    }
-    for (uint32_t i = 0u; i < c->workgroup_count; ++i) {
-        if (c->workgroups[i].state.resolved.address_space == MODULE_IMMEDIATE &&
-            (type_flags(c,c->workgroups[i].type) & TYPE_F16_CONTENT) != 0u) {
-            EMIT(OP_CAPABILITY,4435u); break; /* StoragePushConstant16. */
-        }
     }
     if (e->clip_distance) { EMIT(OP_CAPABILITY,32u); }
     if (e->primitive_id) { EMIT(OP_CAPABILITY,2u); }

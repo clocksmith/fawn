@@ -77,9 +77,7 @@ doe_vk_status doe_vk_prepare_features(doe_vk_context *context, const doe_vk_opti
         selection.float16 = (VkPhysicalDeviceShaderFloat16Int8Features){
             .sType = float16.sType, .shaderFloat16 = 1};
         selection.storage16 = (VkPhysicalDevice16BitStorageFeatures){.sType = storage16.sType,
-            .storageBuffer16BitAccess = 1, .uniformAndStorageBuffer16BitAccess = 1,
-            .storagePushConstant16 = storage16.storagePushConstant16};
-        context->caps.storage_push_constant16 = storage16.storagePushConstant16 != 0;
+            .storageBuffer16BitAccess = 1, .uniformAndStorageBuffer16BitAccess = 1};
         selection.shader_f16 = true;
     }
     VkPhysicalDeviceShaderSubgroupExtendedTypesFeatures extended = {
