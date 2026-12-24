@@ -129,6 +129,32 @@ static void padded_readback_and_early_release(void) {
     close_context(context);
 }
 
+/* Accepted work leaves its textures to later work, but keeps their memory. */
+static void textures_of_accepted_work(void) {
+    doe_dx_context *context = open_context();
+    doe_dx_texture *texture = image(context, 64, 2, DOE_DX_RGBA8_UINT, 15);
+    doe_dx_buffer *upload = buffer(context, 512, DOE_DX_UPLOAD);
+    doe_dx_buffer *readback = buffer(context, 512, DOE_DX_READBACK);
+    doe_dx_commands *write = commands(context), *read = commands(context), *late = commands(context);
+    doe_dx_texture_layout layout = {0};
+    assert(doe_dx_commands_upload_texture(write, upload, layout, texture, NULL) == DOE_DX_OK);
+    assert(doe_dx_commands_submit(write, NULL) == DOE_DX_OK);
+    assert(!texture->owner && texture->pending == write && !texture->initialized);
+    assert(doe_dx_commands_read_texture(read, texture, readback, layout, NULL) == DOE_DX_OK);
+    assert(doe_dx_commands_read_texture(late, texture, readback, layout, NULL) == DOE_DX_BUSY); /* Not submitted yet. */
+    assert(doe_dx_commands_submit(read, NULL) == DOE_DX_OK && texture->pending == read);
+    assert(doe_dx_texture_evict(texture) == DOE_DX_OK && texture->native);
+    mock.completed = 1;
+    assert(doe_dx_context_poll(context, 0, NULL) == DOE_DX_PENDING && texture->initialized && texture->native);
+    mock.completed = 2;
+    assert(doe_dx_context_poll(context, 0, NULL) == DOE_DX_OK && !texture->pending && !texture->native);
+    doe_dx_commands_release(write); doe_dx_commands_release(read); doe_dx_commands_release(late);
+    doe_dx_texture_release(texture);
+    doe_dx_buffer_release(upload);
+    doe_dx_buffer_release(readback);
+    close_context(context);
+}
+
 static void cancellation_and_unpadded_readback(void) {
     doe_dx_context *context = open_context();
     doe_dx_texture *texture = image(context, 64, 2, DOE_DX_RGBA8_UINT, 15);
@@ -361,6 +387,7 @@ int main(void) {
     component_swizzles();
     footprint_and_construction();
     padded_readback_and_early_release();
+    textures_of_accepted_work();
     cancellation_and_unpadded_readback();
     binding_layout_rejections();
     texture_binding_rejections();
@@ -368,6 +395,6 @@ int main(void) {
     texture_and_buffer_budget();
     transfer_rejections();
     mixed_binding_snapshot();
-    puts("D3D12 C texture owner: 11 groups passed (no SDK or GPU execution)");
+    puts("D3D12 C texture owner: 12 groups passed (no SDK or GPU execution)");
     return 0;
 }

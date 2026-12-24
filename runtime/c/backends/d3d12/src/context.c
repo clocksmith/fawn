@@ -193,7 +193,7 @@ doe_dx_status doe_dx_context_poll(doe_dx_context *context, uint32_t wait_ms,
         for (doe_dx_commands *item = context->pending; item; item = item->next)
             if (!item->fence) {
                 item->fence = context->next_fence;
-                doe_dx_commands_accept_buffers(item);
+                doe_dx_commands_accept_uses(item);
             }
     }
     if (!context->pending) return doe_dx_fail(DOE_DX_OK, 0, "context.poll", error);

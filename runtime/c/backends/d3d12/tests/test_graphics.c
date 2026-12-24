@@ -168,6 +168,30 @@ static void timestamp_construction_and_frequency(void) {
     close_context(context);
 }
 
+/* Accepted work leaves its queries to later work, which sees what it wrote. */
+static void timestamps_of_accepted_work(void) {
+    doe_dx_context *context = open_context();
+    doe_dx_timestamps *heap = timestamps(context, 2);
+    doe_dx_buffer *readback = buffer(context, 16, DOE_DX_READBACK);
+    doe_dx_commands *first = commands(context), *second = commands(context);
+    assert(doe_dx_commands_timestamp(first, heap, 0, NULL) == DOE_DX_OK);
+    assert(doe_dx_commands_submit(first, NULL) == DOE_DX_OK);
+    assert(!heap->owner && heap->pending == first && !heap->initialized);
+    assert(doe_dx_commands_resolve_timestamps(second, heap, 0, 2, readback, 0, NULL) == DOE_DX_UNINITIALIZED);
+    assert(doe_dx_commands_timestamp(second, heap, 1, NULL) == DOE_DX_OK);
+    assert(doe_dx_commands_resolve_timestamps(second, heap, 0, 2, readback, 0, NULL) == DOE_DX_OK);
+    assert(doe_dx_commands_submit(second, NULL) == DOE_DX_OK && heap->pending == second);
+    mock.completed = 1;
+    assert(doe_dx_context_poll(context, 0, NULL) == DOE_DX_PENDING);
+    assert(heap->initialized == 1 && heap->pending == second); /* The older one is done, the newer one is not. */
+    mock.completed = 2;
+    assert(doe_dx_context_poll(context, 0, NULL) == DOE_DX_OK && heap->initialized == 3 && !heap->pending);
+    doe_dx_commands_release(first); doe_dx_commands_release(second);
+    doe_dx_timestamps_release(heap);
+    doe_dx_buffer_release(readback);
+    close_context(context);
+}
+
 static void timestamp_publication_and_cancel(void) {
     doe_dx_context *context = open_context();
     doe_dx_timestamps *heap = timestamps(context, 2);
@@ -379,6 +403,7 @@ int main(void) {
     draw_ownership();
     draw_validation_and_bindings();
     timestamp_construction_and_frequency();
+    timestamps_of_accepted_work();
     timestamp_publication_and_cancel();
     timestamp_ranges_and_mask();
     timestamp_unknown_and_loss();
@@ -386,6 +411,6 @@ int main(void) {
     device_kind_and_close_failure();
     public_query_capacity();
     occlusion_events();
-    puts("D3D12 C graphics/timestamps: 9 groups passed (no SDK or GPU execution)");
+    puts("D3D12 C graphics/timestamps: 10 groups passed (no SDK or GPU execution)");
     return 0;
 }

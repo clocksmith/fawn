@@ -51,13 +51,15 @@ struct doe_dx_texture {
     bool surface_copy_dest;
     doe_dx_context *context;
     doe_dx_native_texture *native;
-    doe_dx_commands *owner;
+    doe_dx_commands *owner; /* As a buffer's; surface and shared textures keep it until completion. */
+    doe_dx_commands *pending;
     doe_dx_texture_desc desc;
     doe_dx_texture_shape shape;
     uint32_t samples;
     uint32_t references;
     size_t owner_index;
     bool initialized;
+    bool accepted_initialized;
     bool shared, shared_active, shared_read_only;
     uint64_t shared_begin_fence;
     bool evict_requested;
@@ -65,12 +67,13 @@ struct doe_dx_texture {
 struct doe_dx_timestamps {
     doe_dx_context *context;
     doe_dx_native_timestamps *native;
-    doe_dx_commands *owner;
+    doe_dx_commands *owner, *pending; /* As a buffer's. */
     uint32_t references, count;
     doe_dx_query_kind kind;
     size_t owner_index;
     uint64_t initialized; /* Legacy first 64 slots retain their representation. */
     uint64_t initialized_upper[DOE_DX_MAX_QUERIES/64-1];
+    uint64_t accepted, accepted_upper[DOE_DX_MAX_QUERIES/64-1]; /* Slots written by accepted work. */
 };
 typedef struct doe_dx_render_layout {
     bool color_absent, fragment_absent, draw_offsets;
@@ -197,6 +200,8 @@ bool doe_dx_format_valid(doe_dx_format format);
 doe_dx_status doe_dx_texture_preflight(doe_dx_commands *commands,
     doe_dx_texture *texture, uint32_t usage, bool readable);
 doe_dx_texture_use *doe_dx_find_texture(doe_dx_commands *commands, doe_dx_texture *texture);
+/* Whether every texel has a value for what `commands` records next. */
+bool doe_dx_texture_ready(doe_dx_commands *,doe_dx_texture *);
 void doe_dx_use_texture(doe_dx_commands *commands, doe_dx_texture *texture);
 void doe_dx_use_buffer(doe_dx_commands *commands, doe_dx_buffer *buffer);
 void doe_dx_buffer_try_evict(doe_dx_buffer *buffer);
@@ -204,7 +209,7 @@ void doe_dx_texture_try_evict(doe_dx_texture *texture);
 doe_dx_status doe_dx_context_result(doe_dx_context *context, doe_dx_status status,
     const doe_dx_error *error);
 void doe_dx_context_lose(doe_dx_context *context, const doe_dx_error *error);
-void doe_dx_commands_accept_buffers(doe_dx_commands *commands);
+void doe_dx_commands_accept_uses(doe_dx_commands *commands);
 void doe_dx_commands_dispose(doe_dx_commands *commands);
 void doe_dx_commands_settle(doe_dx_commands *commands, bool lost, const doe_dx_error *error);
 #endif

@@ -67,6 +67,13 @@ static doe_dx_timestamp_use *find_timestamps(doe_dx_commands *commands, doe_dx_t
     return &commands->timestamps[index];
 }
 
+/* The slots from 64 * word on that have a value for what `commands` records next. */
+static uint64_t written(doe_dx_commands *commands, doe_dx_timestamps *timestamps, uint32_t word) {
+    const doe_dx_timestamp_use *use = find_timestamps(commands, timestamps);
+    if (!word) return use ? use->initialized : timestamps->pending ? timestamps->accepted : timestamps->initialized;
+    return (use ? use->initialized_upper : timestamps->pending ? timestamps->accepted_upper : timestamps->initialized_upper)[word - 1];
+}
+
 static doe_dx_status preflight(doe_dx_commands *commands, doe_dx_timestamps *timestamps) {
     if (!timestamps) return DOE_DX_INVALID_ARGUMENT;
     if (timestamps->context != commands->context) return DOE_DX_DEVICE_MISMATCH;
@@ -85,8 +92,9 @@ static doe_dx_timestamp_use *use_timestamps(doe_dx_commands *commands, doe_dx_ti
     timestamps->owner_index = commands->timestamp_count;
     use = &commands->timestamps[commands->timestamp_count++];
     use->timestamps = timestamps;
-    use->initialized = timestamps->initialized;
-    memcpy(use->initialized_upper,timestamps->initialized_upper,sizeof(use->initialized_upper));
+    use->initialized = timestamps->pending ? timestamps->accepted : timestamps->initialized;
+    memcpy(use->initialized_upper,timestamps->pending ? timestamps->accepted_upper : timestamps->initialized_upper,
+        sizeof(use->initialized_upper));
     timestamps->owner = commands;
     timestamps->references++;
     return use;
@@ -128,20 +136,16 @@ static doe_dx_status resolve_queries(doe_dx_commands *commands,bool allow_defaul
     uint64_t bytes = (uint64_t)count * 8;
     if (!doe_dx_range(destination->size, offset, bytes))
         return doe_dx_fail(DOE_DX_RANGE, 0, "commands.resolve.capacity", error);
-    doe_dx_timestamp_use *use = find_timestamps(commands, timestamps);
-    for (uint32_t i=first;i<first+count;++i) {
-        uint64_t word=i<64 ? (use ? use->initialized : timestamps->initialized) :
-            use ? use->initialized_upper[i/64-1] : timestamps->initialized_upper[i/64-1];
-        if (!(word & (UINT64_C(1) << (i%64))))
+    for (uint32_t i=first;i<first+count;++i)
+        if (!(written(commands,timestamps,i/64) & (UINT64_C(1) << (i%64))))
             return doe_dx_fail(DOE_DX_UNINITIALIZED,0,"commands.resolve.unwritten",error);
-    }
     bool whole = !offset && bytes == destination->size;
     if (!whole) {
         status = doe_dx_buffer_preflight(commands, destination, true);
         if (status != DOE_DX_OK) return doe_dx_fail(status, 0, "commands.resolve.partial", error);
     }
     doe_dx_reservation needed = {.buffers=doe_dx_find_buffer(commands,destination) ? 0u : 1u,
-        .timestamps=use ? 0u : 1u};
+        .timestamps=find_timestamps(commands,timestamps) ? 0u : 1u};
     status = doe_dx_reserve_uses(commands, needed, error);
     if (status != DOE_DX_OK) return status;
     use_timestamps(commands, timestamps);
@@ -169,10 +173,7 @@ doe_dx_status doe_dx_queries_available(doe_dx_commands *commands,doe_dx_queries 
     if (status==DOE_DX_OK) status=preflight(commands,queries);
     if (status!=DOE_DX_OK) return status;
     if (index>=queries->count) return DOE_DX_RANGE;
-    const doe_dx_timestamp_use *use=find_timestamps(commands,queries);
-    uint64_t word=index<64 ? (use ? use->initialized : queries->initialized) :
-        use ? use->initialized_upper[index/64-1] : queries->initialized_upper[index/64-1];
-    *out=(word & (UINT64_C(1) << (index%64)))!=0;
+    *out=(written(commands,queries,index/64) & (UINT64_C(1) << (index%64)))!=0;
     return DOE_DX_OK;
 }
 doe_dx_status doe_dx_render_query_preflight(doe_dx_commands *commands,doe_dx_queries *queries,

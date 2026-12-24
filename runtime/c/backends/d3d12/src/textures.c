@@ -130,7 +130,7 @@ void doe_dx_texture_release(doe_dx_texture *texture) {
 }
 
 void doe_dx_texture_try_evict(doe_dx_texture *texture) {
-    if (!texture->evict_requested || texture->owner || !texture->native) return;
+    if (!texture->evict_requested || texture->owner || texture->pending || !texture->native) return;
     doe_dx_native_texture_destroy(texture->native);
     texture->native = NULL;
 }
@@ -185,6 +185,11 @@ doe_dx_texture_use *doe_dx_find_texture(doe_dx_commands *commands, doe_dx_textur
     return &commands->textures[index];
 }
 
+bool doe_dx_texture_ready(doe_dx_commands *commands, doe_dx_texture *texture) {
+    const doe_dx_texture_use *use = doe_dx_find_texture(commands, texture);
+    return use ? use->initialized : texture->pending ? texture->accepted_initialized : texture->initialized;
+}
+
 doe_dx_status doe_dx_texture_preflight(doe_dx_commands *commands,
     doe_dx_texture *texture, uint32_t usage, bool readable) {
     if (!texture) return DOE_DX_INVALID_ARGUMENT;
@@ -198,9 +203,8 @@ doe_dx_status doe_dx_texture_preflight(doe_dx_commands *commands,
         return DOE_DX_BUSY;
     }
     if ((texture->desc.usage & usage) != usage) return DOE_DX_UNSUPPORTED;
-    doe_dx_texture_use *use = doe_dx_find_texture(commands, texture);
-    if (!use && texture->references == UINT32_MAX) return DOE_DX_RANGE;
-    if (readable && !(use ? use->initialized : texture->initialized)) return DOE_DX_UNINITIALIZED;
+    if (!doe_dx_find_texture(commands, texture) && texture->references == UINT32_MAX) return DOE_DX_RANGE;
+    if (readable && !doe_dx_texture_ready(commands, texture)) return DOE_DX_UNINITIALIZED;
     return DOE_DX_OK;
 }
 
@@ -208,10 +212,11 @@ void doe_dx_use_texture(doe_dx_commands *commands, doe_dx_texture *texture) {
     if (doe_dx_find_texture(commands, texture)) return;
     if (commands->texture_count >= commands->texture_capacity) abort();
     texture->owner_index = commands->texture_count;
+    const bool ready = doe_dx_texture_ready(commands, texture);
     doe_dx_texture_use *use = &commands->textures[commands->texture_count++];
     use->surface_acquire = false;
     use->texture = texture;
-    use->initialized = texture->initialized;
+    use->initialized = ready;
     texture->owner = commands;
     texture->references++;
 }

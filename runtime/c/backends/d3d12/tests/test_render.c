@@ -399,7 +399,7 @@ static void read_only_depth_sampling(void)
     mock_reset();
 }
 /* A new texture is cleared by a submission of its own. Rendering to one of its
- * mips or layers while that still runs waits for it; it is not an error. */
+ * mips or layers follows that on the queue, and does not wait for it. */
 static void pending_attachment_views(void)
 {
     static const struct { doe_dx_format format; uint32_t usage; } cases[]={
@@ -420,10 +420,10 @@ static void pending_attachment_views(void)
         const doe_dx_render_color color={.texture=texture,.clear=true,.view=view};
         const doe_dx_render_pass pass=i ? (doe_dx_render_pass){.colors_explicit=true,.depth=texture,.depth_view=view,.clear_depth=true} :
             (doe_dx_render_pass){.colors_explicit=true,.colors=&color,.color_count=1};
-        assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_BUSY && doe_dx_commands_conflict(commands)==clear);
+        assert(!texture->owner && texture->pending==clear && !texture->initialized);
+        assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_OK && texture->owner==commands);
         mock.completed=i+1;
-        assert(doe_dx_context_poll(context,0,NULL)==DOE_DX_OK);
-        assert(doe_dx_commands_render(commands,&pass,NULL)==DOE_DX_OK);
+        assert(doe_dx_context_poll(context,0,NULL)==DOE_DX_OK && texture->initialized && texture->owner==commands);
         doe_dx_commands_release(clear); doe_dx_commands_release(commands); doe_dx_texture_release(texture);
     }
     assert(doe_dx_context_destroy(context)==DOE_DX_OK);

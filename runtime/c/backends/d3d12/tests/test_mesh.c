@@ -279,7 +279,7 @@ static void depth_usage_and_copy(void) {
     mock_reset();
 }
 
-static void completion_publication_and_exclusivity(void) {
+static void completion_publication_and_next_frame(void) {
     mesh_fixture fixture = {0};
     open_fixture(&fixture);
     assert(draw(&fixture) == DOE_DX_OK);
@@ -288,8 +288,9 @@ static void completion_publication_and_exclusivity(void) {
     assert(doe_dx_commands_create(fixture.context, &fixture.work, NULL) == DOE_DX_OK);
     fixture.draw.clear_depth = false;
     fixture.draw.draw.clear = false;
-    assert(draw(&fixture) == DOE_DX_BUSY);
+    /* The next frame continues on the same targets while the first still runs. */
     assert(!fixture.color->initialized && !fixture.depth->initialized);
+    assert(draw(&fixture) == DOE_DX_OK);
     mock.completed = mock.last_signal;
     assert(doe_dx_context_poll(fixture.context, 0, NULL) == DOE_DX_OK);
     assert(fixture.color->initialized && fixture.depth->initialized);
@@ -360,7 +361,7 @@ int main(void) {
     geometry_alias_and_limits();
     depth_validation_and_rollback();
     depth_usage_and_copy();
-    completion_publication_and_exclusivity();
+    completion_publication_and_next_frame();
     composed_budget_and_shader_alias();
     unknown_and_terminal(false);
     unknown_and_terminal(true);

@@ -180,8 +180,9 @@ one existing reference per command through retirement. A borrowed latest pending
 command and its accepted initialization proof authorize GPU recording; CPU maps
 and writes still reject pending use. Completed initialization remains separate,
 including partial retirement, lost devices and signal recovery. Textures and
-timestamp heaps retain exclusive recorded/unresolved ownership. This is not full
-command-buffer or WebGPU concurrency parity.
+query heaps follow the same rule; only surface and shared textures stay with
+their command until it has completed. This is not full command-buffer or WebGPU
+concurrency parity.
 
 No depth sampling/stencil/compressed/sRGB texture, mip/array texture or general view, indirect draw, base vertex, primitive restart, MSAA/multiple attachments,
 presentation, occlusion/pipeline-statistic query,
@@ -675,8 +676,8 @@ check every output word and pixel.
 The command remains the only resource-retirement owner. Its existing buffer,
 texture, query and pipeline use records now occupy checked growable spans; there
 is no cumulative 64-resource or 65536-operation admission limit. Buffer, texture
-and query objects retain an exclusive recording pointer plus a stable slot index;
-buffers additionally borrow their latest known-fenced pending identity. Lookup is
+and query objects retain an exclusive recording pointer plus a stable slot index,
+and borrow their latest known-fenced pending identity. Lookup is
 constant time even when storage moves; no caller retains
 a use-record address across a reserve. Per-dispatch descriptor capacity remains
 64 and static samplers remain 16. Those pipeline bounds do not cap the number of
@@ -1013,7 +1014,7 @@ Destroy evicts ordinary native allocations immediately when idle, otherwise afte
 existing command retirement; wrappers and descriptors survive and reject later use.
 Borrowed surface/shared-memory storage remains with its owning object. Texture
 construction submits its real zero initialization asynchronously, without a
-device-wide drain; a first use may still wait for that texture's exclusive owner.
+device-wide drain, and a first use follows it on the queue without waiting.
 
 [`test_eviction.c`](tests/test_eviction.c) checks lifetime through the host seam.
 [`test_upload_staging.c`](tests/test_upload_staging.c) checks eight queued pages

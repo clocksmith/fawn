@@ -18,13 +18,10 @@ static doe_dx_status attachment_view(doe_dx_commands *commands,doe_dx_texture *t
         normalized.dimension!=2 && normalized.dimension!=3 && normalized.dimension!=6)) return DOE_DX_INVALID_ARGUMENT;
     if (normalized.dimension==6 ? slice>=mip_extent(texture->shape.depth_or_layers,normalized.base_mip) : slice!=0)
         return DOE_DX_RANGE;
-    /* The first clear may still run in another command list: that is busy, not uninitialized. */
     status=doe_dx_texture_preflight(commands,texture,0,false);
     if (status!=DOE_DX_OK) return status;
-    const doe_dx_texture_use *use=doe_dx_find_texture(commands,texture);
-    bool initialized=use ? use->initialized : texture->initialized;
     /* Clearing one selected view cannot initialize untouched mip/layer/slices. */
-    if (!initialized && (texture->shape.mip_levels!=1 || texture->shape.depth_or_layers!=1)) return DOE_DX_UNINITIALIZED;
+    if (!doe_dx_texture_ready(commands,texture) && (texture->shape.mip_levels!=1 || texture->shape.depth_or_layers!=1)) return DOE_DX_UNINITIALIZED;
     *view=normalized;
     return DOE_DX_OK;
 }
@@ -372,8 +369,7 @@ static doe_dx_status prepare_targets(doe_dx_commands *commands,const doe_dx_rend
                 mip_extent(color->resolve->desc.width,color->resolve_view.base_mip)!=mip_extent(color->texture->desc.width,color->view.base_mip) || mip_extent(color->resolve->desc.height,color->resolve_view.base_mip)!=mip_extent(color->texture->desc.height,color->view.base_mip))
                 return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.resolve.shape",error);
         }
-        const doe_dx_texture_use *use=doe_dx_find_texture(commands,color->texture);
-        bool initialized=use ? use->initialized : color->texture->initialized;
+        const bool initialized=doe_dx_texture_ready(commands,color->texture);
         native[i]=(doe_dx_native_render_color){.view=color->view,.resolve_view=color->resolve_view,
             .depth_slice=color->depth_slice,.texture=color->texture->native,
             .resolve=color->resolve ? color->resolve->native : NULL,.clear=color->clear || !initialized,.discard=color->discard};
@@ -415,9 +411,7 @@ doe_dx_status doe_dx_commands_render(doe_dx_commands *commands,const doe_dx_rend
     if (pass->depth) {
         status=doe_dx_texture_preflight(commands,pass->depth,DOE_DX_TEXTURE_DEPTH_ATTACHMENT,false);
         if (status!=DOE_DX_OK) return doe_dx_fail(status,0,"render.depth",error);
-        const doe_dx_texture_use *depth_use=doe_dx_find_texture(commands,pass->depth);
-        if ((pass->depth_read_only || pass->stencil_read_only) &&
-            !(depth_use ? depth_use->initialized : pass->depth->initialized))
+        if ((pass->depth_read_only || pass->stencil_read_only) && !doe_dx_texture_ready(commands,pass->depth))
             return doe_dx_fail(DOE_DX_UNINITIALIZED,0,"render.read_only_uninitialized",error);
         if (!doe_dx_format_depth(pass->depth->desc.format))
             return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.depth.format",error);
@@ -467,8 +461,7 @@ doe_dx_status doe_dx_commands_render(doe_dx_commands *commands,const doe_dx_rend
     if (status==DOE_DX_OK) {
         doe_dx_native_render_depth depth={0};
         if (pass->depth) {
-            const doe_dx_texture_use *use=doe_dx_find_texture(commands,pass->depth);
-            bool initialized=use ? use->initialized : pass->depth->initialized;
+            const bool initialized=doe_dx_texture_ready(commands,pass->depth);
             depth=(doe_dx_native_render_depth){.view=pass->depth_view,
                 .depth_read_only=pass->depth_read_only,.stencil_read_only=pass->stencil_read_only,.texture=pass->depth->native,.clear=pass->clear_depth || !initialized,
                 .discard=pass->discard_depth,.value=pass->clear_depth ? pass->depth_clear : 0,

@@ -37,23 +37,28 @@ static void release_resources(doe_dx_commands *commands, bool publish) {
     commands->buffer_count = 0;
     for (size_t index = 0; index < commands->texture_count; index++) {
         doe_dx_texture_use *use = &commands->textures[index];
-        use->texture->owner = NULL;
+        doe_dx_texture *texture = use->texture;
+        if (texture->owner == commands) texture->owner = NULL;
+        if (texture->pending == commands) texture->pending = NULL;
         if (publish) {
-            use->texture->initialized = use->initialized;
-            if (use->surface_acquire) doe_dx_surface_acquisition_complete(use->texture);
+            if (use->initialized) texture->initialized = true;
+            if (use->surface_acquire) doe_dx_surface_acquisition_complete(texture);
         }
-        doe_dx_texture_try_evict(use->texture);
-        doe_dx_texture_release(use->texture);
+        doe_dx_texture_try_evict(texture);
+        doe_dx_texture_release(texture);
     }
     commands->texture_count = 0;
     for (size_t index = 0; index < commands->timestamp_count; index++) {
         doe_dx_timestamp_use *use = &commands->timestamps[index];
-        use->timestamps->owner = NULL;
+        doe_dx_timestamps *timestamps = use->timestamps;
+        if (timestamps->owner == commands) timestamps->owner = NULL;
+        if (timestamps->pending == commands) timestamps->pending = NULL;
         if (publish) {
-            use->timestamps->initialized = use->initialized;
-            memcpy(use->timestamps->initialized_upper,use->initialized_upper,sizeof(use->initialized_upper));
+            timestamps->initialized |= use->initialized;
+            for (size_t word = 0; word < DOE_DX_MAX_QUERIES/64-1; ++word)
+                timestamps->initialized_upper[word] |= use->initialized_upper[word];
         }
-        doe_dx_timestamps_release(use->timestamps);
+        doe_dx_timestamps_release(timestamps);
     }
     commands->timestamp_count = 0;
     for (size_t index = 0; index < commands->pipeline_count; index++)
@@ -61,10 +66,13 @@ static void release_resources(doe_dx_commands *commands, bool publish) {
     commands->pipeline_count = 0;
 }
 
-/* Every command retains its existing buffer references through retirement.
- * A known fence establishes acceptance on this context's one ordered queue;
- * publish only future GPU-readable initialization, never CPU completion. */
-void doe_dx_commands_accept_buffers(doe_dx_commands *commands) {
+/* Every command retains its references through retirement. A known fence
+ * establishes acceptance on this context's one ordered queue: later work may use
+ * the same objects, and every texture is in its resting state between lists.
+ * Publish only future GPU-readable initialization, never CPU completion. A
+ * surface or shared texture belongs to its command until that has completed:
+ * others than this queue wait for them. */
+void doe_dx_commands_accept_uses(doe_dx_commands *commands) {
     if (commands->state != DOE_DX_SUBMITTED || !commands->fence) abort();
     if (!commands->work_executed) return;
     for (size_t index = 0; index < commands->buffer_count; ++index) {
@@ -73,6 +81,22 @@ void doe_dx_commands_accept_buffers(doe_dx_commands *commands) {
         use->buffer->owner = NULL;
         use->buffer->pending = commands;
         use->buffer->accepted_initialized = use->initialized;
+    }
+    for (size_t index = 0; index < commands->texture_count; ++index) {
+        const doe_dx_texture_use *use = &commands->textures[index];
+        if (use->texture->owner != commands) abort();
+        if (use->texture->surface || use->texture->shared) continue;
+        use->texture->owner = NULL;
+        use->texture->pending = commands;
+        use->texture->accepted_initialized = use->initialized;
+    }
+    for (size_t index = 0; index < commands->timestamp_count; ++index) {
+        const doe_dx_timestamp_use *use = &commands->timestamps[index];
+        if (use->timestamps->owner != commands) abort();
+        use->timestamps->owner = NULL;
+        use->timestamps->pending = commands;
+        use->timestamps->accepted = use->initialized;
+        memcpy(use->timestamps->accepted_upper, use->initialized_upper, sizeof(use->initialized_upper));
     }
 }
 
@@ -258,7 +282,7 @@ doe_dx_status doe_dx_commands_submit(doe_dx_commands *commands, doe_dx_error *er
     status = doe_dx_native_signal(context->native, context->next_fence, &detail);
     if (status == DOE_DX_OK) {
         commands->fence = context->next_fence;
-        doe_dx_commands_accept_buffers(commands);
+        doe_dx_commands_accept_uses(commands);
         if (presented!=DOE_DX_OK) {
             if (presented==DOE_DX_DEVICE_LOST) doe_dx_context_lose(context,&presentation);
             if (error) *error=presentation;
