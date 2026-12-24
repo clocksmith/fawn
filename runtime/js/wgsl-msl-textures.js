@@ -45,10 +45,12 @@ class MetalTextures extends MetalExpressions {
     return list.filter(Boolean).map(item => this.value(item));
   }
   textureStore({ texture, args }) {
-    const text = this.rootText(texture);
+    const text = this.rootText(texture), isFenced = texture.type.access === 'read_write';
+    // WGSL runs an invocation's loads and stores of one texel in order, Metal only across a fence: a load before this
+    // store may otherwise read it, and a load after it may miss it.
+    if (isFenced) this.write(`${text}.fence();`);
     this.write(`${text}.write(${[this.value(args.value), ...this.texel(texture.type, args)].join(', ')});`);
-    // Without a fence the same invocation may read back the old texel.
-    if (texture.type.access === 'read_write') this.write(`${text}.fence();`);
+    if (isFenced) this.write(`${text}.fence();`);
   }
 
   sample(text, { name, texture: { type }, sampler, args }) {

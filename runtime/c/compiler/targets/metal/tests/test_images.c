@@ -86,9 +86,14 @@ static void test_storage_formats(void) {
         assert(length > 0 && (size_t)length < sizeof(expected));
         has(text, expected);
         has(text, a == 0u ? ".read(" : ".write(");
-        /* Only read_write access can read its own store back; Metal shows that
-         * store to the same thread after a fence. */
-        assert((strstr(text, ".fence()") != NULL) == (a == 2u));
+        /* Only read_write access can both load and store a texel. Metal keeps
+         * a store in order with the loads of its thread by a fence on each side. */
+        const char *before = strstr(text, ".fence();");
+        assert((before != NULL) == (a == 2u));
+        if (before != NULL) {
+            const char *store = strstr(before, ".write(");
+            assert(store != NULL && strstr(store, ".fence();") != NULL);
+        }
         /* Writable handles are function parameters, never local zero values. */
         assert(strstr(text, "ctx.r0") == NULL);
         free(text);

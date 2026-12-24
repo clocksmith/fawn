@@ -1,13 +1,15 @@
-// An invocation reads back its own store to a read_write storage texture. Metal needs a fence for that.
+// An invocation's loads and stores of one texel in a read_write storage texture stay in order. Metal needs a fence
+// before and after each store for that. A small texture seldom shows a missing one.
 import assert from 'node:assert/strict';
 import { GPUBufferUsage, GPUMapMode, GPUTextureUsage } from './gpu-constants.js';
 import { deviceTest, skipReasonOf } from './tests/frontend-fixture.js';
 
-const SIZE = 8;
+const SIZE = 256;
+const RUNS = 8;
 const ROUNDS = 4;
 const TIER2 = 'texture-formats-tier2';
 
-/** Each texel is stored and loaded ROUNDS times. The sum of the loads is right only when each one saw its store. */
+/** Each texel is stored and loaded ROUNDS times. The sum of the loads is right only when each one saw just its store. */
 const shader = format => `
 @group(0) @binding(0) var image: texture_storage_2d<${format}, read_write>;
 @group(0) @binding(1) var<storage, read_write> sums: array<vec4f>;
@@ -20,9 +22,13 @@ const shader = format => `
   sums[id.x + id.y * ${SIZE}] = sum;
 }`;
 
-async function readsItsStores(device, format, channels) {
+async function loadsInOrder(device, format, channels) {
   const module = device.createShaderModule({ code: shader(format) });
   const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module } });
+  for (let run = 0; run < RUNS; run++) await runOnce(device, pipeline, format, channels);
+}
+
+async function runOnce(device, pipeline, format, channels) {
   const texture = device.createTexture({ size: [SIZE, SIZE], format, usage: GPUTextureUsage.STORAGE_BINDING });
   const bytes = SIZE * SIZE * 16;
   const sums = device.createBuffer({ size: bytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
@@ -39,17 +45,19 @@ async function readsItsStores(device, format, channels) {
   encoder.copyBufferToBuffer(sums, 0, read, 0, bytes);
   device.queue.submit([encoder.finish()]);
   await read.mapAsync(GPUMapMode.READ);
-  const expected = Array.from({ length: SIZE * SIZE }, (_, i) => {
-    const y = Math.floor(i / SIZE);
-    const all = [ROUNDS / 2, (y % 2) * ROUNDS, ROUNDS, ROUNDS];
+  const loaded = new Float32Array(read.getMappedRange());
+  let wrong = 0;
+  for (let i = 0; i < loaded.length; i++) {
+    const channel = i % 4, y = Math.floor(i / 4 / SIZE);
     // Missing color channels read as 0 and missing alpha as 1.
-    return all.map((value, channel) => (channel < channels ? value : channel === 3 ? ROUNDS : 0));
-  });
-  assert.deepEqual(Array.from(new Float32Array(read.getMappedRange())), expected.flat());
+    const stored = channel < channels ? [ROUNDS / 2, (y % 2) * ROUNDS, ROUNDS, ROUNDS][channel] : channel === 3 ? ROUNDS : 0;
+    if (loaded[i] !== stored) wrong++;
+  }
+  assert.equal(wrong, 0, 'sums of loads that missed a store or saw a later one');
 }
 
-deviceTest('an invocation reads its own store to an r32float texture', device => readsItsStores(device, 'r32float', 1));
+deviceTest('an invocation loads and stores an r32float texel in order', device => loadsInOrder(device, 'r32float', 1));
 
 const noTier2 = await skipReasonOf(({ features }) => !features.has(TIER2) && `this adapter lacks ${TIER2}`);
-deviceTest('an invocation reads its own store to an rgba8unorm texture', device => readsItsStores(device, 'rgba8unorm', 4),
+deviceTest('an invocation loads and stores an rgba8unorm texel in order', device => loadsInOrder(device, 'rgba8unorm', 4),
   { requiredFeatures: [TIER2] }, { unless: noTier2 });

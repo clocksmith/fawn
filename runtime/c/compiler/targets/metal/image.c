@@ -187,6 +187,11 @@ static void unsigned_value(MetalEmitter *e, uint32_t value) {
     metal_value(e, value);
     metal_text(e, ")");
 }
+static void texture_fence(MetalEmitter *e, const MetalImage *image) {
+    metal_indent(e);
+    metal_value(e, image->texture);
+    metal_text(e, ".fence();\n");
+}
 static void texel(MetalEmitter *e, const IrInstruction *ir, const MetalImage *image) {
     static const char *const limits[] = {"image_x", "image_y", "image_z"};
     dimensions(e, image);
@@ -206,6 +211,12 @@ static void texel(MetalEmitter *e, const IrInstruction *ir, const MetalImage *im
     }
     metal_text(e, ") {\n");
     ++e->indent;
+    /* WGSL runs an invocation's loads and stores of one texel in order. Metal
+     * does that for a read_write texture only across a fence: without the first
+     * one a load before this store may read it, without the second one a load
+     * after it may miss it. */
+    const bool is_fenced = image->operation == IMAGE_STORE && image->read_write;
+    if (is_fenced) texture_fence(e, image);
     if (image->operation == IMAGE_LOAD) assign_result(e, ir);
     else metal_indent(e);
     metal_value(e, image->texture);
@@ -228,13 +239,7 @@ static void texel(MetalEmitter *e, const IrInstruction *ir, const MetalImage *im
         unsigned_value(e, image->sample != NO_ID ? image->sample : image->level);
     }
     metal_text(e, ");\n");
-    /* WGSL lets an invocation read back its own store. Metal guarantees that
-     * for a read_write texture only after a fence. */
-    if (image->operation == IMAGE_STORE && image->read_write) {
-        metal_indent(e);
-        metal_value(e, image->texture);
-        metal_text(e, ".fence();\n");
-    }
+    if (is_fenced) texture_fence(e, image);
     --e->indent;
     metal_line(e, "}");
 }
