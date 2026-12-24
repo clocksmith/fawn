@@ -13,6 +13,7 @@ import { VERTEX_FORMATS } from './texture-formats.js';
 
 const COMPILER = process.platform === 'win32' ? ['cl', '/nologo', '/c', '/std:c++17', '/Foconstants.o'] : ['zig', 'c++', '-target', 'x86_64-windows-gnu', '-std=c++17', '-c', '-o', 'constants.o'];
 const isMissing = Boolean(spawnSync(COMPILER[0], process.platform === 'win32' ? [] : ['version'], { stdio: 'ignore' }).error);
+const run = isMissing ? test.skip : test; // Bun ignores the `skip` option
 
 const NUMBER = { unorm: 'UNORM', snorm: 'SNORM', uint: 'UINT', sint: 'SINT', float: 'FLOAT', ufloat: 'UF16' };
 const channelsOf = (letters, bits) => [...letters.toUpperCase()].map((channel) => channel + bits).join('');
@@ -50,7 +51,7 @@ const from = (prefix, table, names) => {
   return named(prefix, table, (name) => names[name]);
 };
 
-test('D3D12 enumerants match the Windows headers', { skip: isMissing && `${COMPILER[0]} is not installed` }, () => {
+run('D3D12 enumerants match the Windows headers', () => {
   assert.deepEqual(Object.keys(F.VERTEX_FORMAT).sort(), Object.keys(VERTEX_FORMATS).sort());
   const checks = [
     ...Object.entries(F.COLOR_FORMAT).flatMap(([name, values]) => colorNames(name).map((native, i) => [`DXGI_FORMAT_${native}`, values[i]])),

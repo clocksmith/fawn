@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import { BLEND_FACTOR, COMPARE, PIXEL_FORMAT, STENCIL_OPERATION, TEXTURE_FORMATS, VERTEX_FORMAT } from './metal-formats.js';
 import { VERTEX_FORMATS } from './texture-formats.js';
 
+// Bun ignores the `skip` option of a test, but not test.skip.
+const run = process.platform === 'darwin' ? test : test.skip;
 const PREFIX = { un: 'Unorm', sn: 'Snorm' };
 
 /** The MTLPixelFormat name of a WebGPU format, derived from its spelling rather than from the table. */
@@ -41,7 +43,7 @@ const FACTOR_NAME = { zero: 'Zero', one: 'One', src: 'SourceColor', 'src-alpha':
   'src-alpha-saturated': 'SourceAlphaSaturated', constant: 'BlendColor', src1: 'Source1Color', 'src1-alpha': 'Source1Alpha' };
 const factorName = (name) => (name.startsWith('one-minus-') ? `OneMinus${FACTOR_NAME[name.slice(10)]}` : FACTOR_NAME[name]);
 
-test('Metal enumerants match the SDK', { skip: process.platform !== 'darwin' }, () => {
+run('Metal enumerants match the SDK', () => {
   assert.deepEqual(Object.keys(PIXEL_FORMAT).sort(), Object.keys(TEXTURE_FORMATS).sort());
   const camel = (name) => name.split('-').map((part) => part[0].toUpperCase() + part.slice(1)).join('');
   assert.deepEqual(Object.keys(VERTEX_FORMAT).sort(), Object.keys(VERTEX_FORMATS).sort());
