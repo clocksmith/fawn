@@ -1,9 +1,32 @@
 import { libraryFlavor } from '../library-flavor.js';
+import { globals as constants } from '../webgpu-constants.js';
 
 const isReplaceable = (owner, name) => {
   const property = Object.getOwnPropertyDescriptor(owner, name);
   return property ? property.configurable : Object.isExtensible(owner);
 };
+
+// The interface objects both runtimes have.
+const INTERFACES = Object.freeze([
+  'GPU', 'GPUAdapter', 'GPUAdapterInfo', 'GPUBindGroup', 'GPUBindGroupLayout', 'GPUBuffer', 'GPUCommandBuffer',
+  'GPUCommandEncoder', 'GPUCompilationInfo', 'GPUCompilationMessage', 'GPUComputePassEncoder', 'GPUComputePipeline',
+  'GPUDevice', 'GPUDeviceLostInfo', 'GPUError', 'GPUExternalTexture', 'GPUInternalError', 'GPUOutOfMemoryError',
+  'GPUPipelineError', 'GPUPipelineLayout', 'GPUQuerySet', 'GPUQueue', 'GPURenderBundle', 'GPURenderBundleEncoder',
+  'GPURenderPassEncoder', 'GPURenderPipeline', 'GPUSampler', 'GPUShaderModule', 'GPUTexture', 'GPUTextureView',
+  'GPUUncapturedErrorEvent', 'GPUValidationError',
+]);
+
+/**
+ * The package's `globals`, for Object.assign(globalThis, globals) as with the `webgpu` package: the constants, and
+ * the interface objects, which `interfaces` gives when they are read.
+ */
+function globalsWithInterfaces(interfaces) {
+  const globals = { ...constants };
+  for (const name of INTERFACES) {
+    Object.defineProperty(globals, name, { get: () => interfaces()[name], enumerable: true, configurable: true });
+  }
+  return globals;
+}
 
 /** Install `globals` and `navigator.gpu` on `target`. What is there already stays, unless `replace` is set. */
 function setupGlobalsOnTarget(target, gpu, globals, { replace = false } = {}) {
@@ -74,6 +97,7 @@ function buildProviderInfo({
 }
 
 export {
+  globalsWithInterfaces,
   setupGlobalsOnTarget,
   requestAdapterFromCreate,
   requestDeviceFromRequestAdapter,

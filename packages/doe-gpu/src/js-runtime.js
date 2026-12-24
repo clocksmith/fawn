@@ -6,8 +6,7 @@ import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PACKAGE_ROOT, WORKSPACE_ROOT, isInstalledPackageRoot } from './vendor/webgpu/platform-package.js';
-import { globals } from './vendor/webgpu/webgpu-constants.js';
-import { setupGlobalsOnTarget, buildProviderInfo } from './vendor/webgpu/shared/public-surface.js';
+import { globalsWithInterfaces, setupGlobalsOnTarget, buildProviderInfo } from './vendor/webgpu/shared/public-surface.js';
 import { addValidityCheck } from './command-recording.js';
 import { createOptions, runtimeError } from './webgpu-runtime.js';
 
@@ -79,6 +78,8 @@ function create(createArgs = null) {
     return addAdapterDestroy(gpu);
   });
 }
+
+const globals = globalsWithInterfaces(() => loadEngine().interfaces);
 
 function setupGlobals(target, gpu, options) {
   return setupGlobalsOnTarget(target, gpu, { ...globals, ...loadEngine().interfaces }, options);
@@ -152,6 +153,6 @@ function preflightShaderSource(code) {
 }
 
 export {
-  addBindGroupDestroy, canRecordCommands, create, isInvalid, isLost, ownsDevice, preflightShaderSource, providerInfo,
-  recordCommands, setupGlobals, submitRecorded,
+  addBindGroupDestroy, canRecordCommands, create, globals, isInvalid, isLost, ownsDevice, preflightShaderSource,
+  providerInfo, recordCommands, setupGlobals, submitRecorded,
 };

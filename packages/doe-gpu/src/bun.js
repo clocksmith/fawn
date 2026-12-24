@@ -21,6 +21,7 @@ if (process.env.DOE_BUN_WEBGPU_BACKEND && process.env[RUNTIME_VARIABLE] !== 'js'
 export const {
   create,
   createInstance,
+  globals,
   setupGlobals,
   requestAdapter,
   requestDevice,
@@ -48,7 +49,6 @@ export const gpu = createDoeNamespace({
 });
 
 export {
-  globals,
   runDawnVsDoeCompare,
   CANVAS_ALPHA_MODES,
   CANVAS_TONE_MAPPING_MODES,

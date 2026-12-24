@@ -48,6 +48,7 @@ import {
   autoLayoutEntriesFromNativeBindings,
 } from "./shared/validation.js";
 import {
+  globalsWithInterfaces,
   setupGlobalsOnTarget,
   requestAdapterFromCreate,
   requestDeviceFromRequestAdapter,
@@ -100,16 +101,9 @@ import {
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 
-export { globals };
+export { packageGlobals as globals };
 
-const WEBGPU_GLOBALS = Object.freeze({
-    ...globals,
-    GPUValidationError,
-    GPUOutOfMemoryError,
-    GPUInternalError,
-    GPUDeviceLostInfo,
-    GPUUncapturedErrorEvent,
-});
+class GPUExternalTexture {}
 
 const CALLBACK_MODE_ALLOW_PROCESS_EVENTS = 2;
 const WGPU_STATUS_SUCCESS = 1;
@@ -4721,12 +4715,17 @@ function webgpuInterfaceGlobals() {
     for (const [name, value] of Object.entries({ ...fullSurfaceClasses, ...bunEncoderClasses })) {
         if (name.startsWith("DoeGPU") && typeof value === "function") interfaces[name.slice(3)] = value;
     }
-    return { ...interfaces, GPUError, GPUPipelineError };
+    return {
+        ...interfaces, GPUError, GPUPipelineError, GPUValidationError,
+        GPUOutOfMemoryError, GPUInternalError, GPUDeviceLostInfo, GPUUncapturedErrorEvent,
+        GPUExternalTexture,
+    };
 }
+const packageGlobals = globalsWithInterfaces(webgpuInterfaceGlobals);
 
 export function setupGlobals(target = globalThis, createArgs = null, { replace = false } = {}) {
     const gpu = create(createArgs);
-    return setupGlobalsOnTarget(target, gpu, { ...WEBGPU_GLOBALS, ...webgpuInterfaceGlobals() }, { replace });
+    return setupGlobalsOnTarget(target, gpu, packageGlobals, { replace });
 }
 
 export async function requestAdapter(adapterOptions = undefined, createArgs = null) {
@@ -4858,7 +4857,7 @@ export default {
     createInstance,
     createBrowserSurfaceClasses,
     createNativeBrowserCanvasBackend,
-    globals,
+    globals: packageGlobals,
     normalizeCanvasConfiguration,
     normalizeOrigin2D,
     setupGlobals,

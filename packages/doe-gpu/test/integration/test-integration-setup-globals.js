@@ -1,7 +1,7 @@
 // The globals of a host with its own WebGPU are replaced by the chosen runtime,
 // and work: the device from navigator.gpu is an instance of the new GPUDevice.
 import assert from 'node:assert/strict';
-import { providerInfo, setupGlobals } from '../../src/native.js';
+import { create, globals, providerInfo, setupGlobals } from '../../src/native.js';
 
 const hostGpu = { requestAdapter: () => assert.fail('the WebGPU of the host was used') };
 class HostDevice {}
@@ -40,6 +40,15 @@ await readback.mapAsync(replaced.GPUMapMode.READ);
 assert.equal(new Uint32Array(readback.getMappedRange())[0], 42);
 device.destroy();
 console.log('ok: a replaced navigator.gpu computes on the chosen runtime');
+
+// The way of the `webgpu` package, which libraries document: assign `globals`, then create().
+const assigned = Object.assign({}, globals);
+assert.deepEqual(Object.entries(assigned).filter(([, value]) => !value), []);
+const plain = await (await create([]).requestAdapter()).requestDevice({ requiredFeatures: [['core-features-and-limits']] });
+assert.ok(plain instanceof assigned.GPUDevice && plain.queue instanceof assigned.GPUQueue);
+assert.ok(plain.createBuffer({ size: 4, usage: assigned.GPUBufferUsage.UNIFORM }) instanceof assigned.GPUBuffer);
+plain.destroy();
+console.log('ok: assigning globals gives the interface objects, and WebIDL turns a feature name into a string');
 
 setupGlobals(globalThis, { globals: 'replace' });
 assert.equal(providerInfo().navigatorGpu, 'doe');

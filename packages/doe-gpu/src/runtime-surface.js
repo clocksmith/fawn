@@ -3,7 +3,9 @@
 // Entry points pass the C provider they always had; every function here goes to
 // it or to the JavaScript engine, by the choice in webgpu-runtime.js.
 import * as js from './js-runtime.js';
-import { requestAdapterFromCreate, requestDeviceFromRequestAdapter } from './vendor/webgpu/shared/public-surface.js';
+import {
+  globalsWithInterfaces, requestAdapterFromCreate, requestDeviceFromRequestAdapter,
+} from './vendor/webgpu/shared/public-surface.js';
 import { RUNTIME_VARIABLE, replacesGlobals, runtimeError, startWebgpuRuntime, webgpuRuntime } from './webgpu-runtime.js';
 
 // The GPU objects this package made: any other navigator.gpu is the host's.
@@ -50,6 +52,8 @@ function createRuntimeSurface(native) {
     return gpu;
   }
 
+  const globals = globalsWithInterfaces(() => (isJavaScript() ? js : native).globals);
+
   async function requestAdapter(adapterOptions = undefined, createArgs = null) {
     return requestAdapterFromCreate(create, adapterOptions, createArgs);
   }
@@ -77,6 +81,7 @@ function createRuntimeSurface(native) {
   return {
     create,
     createInstance: create,
+    globals,
     setupGlobals,
     requestAdapter,
     requestDevice,

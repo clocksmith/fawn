@@ -53,6 +53,7 @@ import {
   autoLayoutEntriesFromNativeBindings,
 } from './shared/validation.js';
 import {
+  globalsWithInterfaces,
   setupGlobalsOnTarget,
   requestAdapterFromCreate,
   requestDeviceFromRequestAdapter,
@@ -185,16 +186,6 @@ function envFlagEnabled(value) {
 }
 const DOE_WEBGPU_SUBMIT_BREAKDOWN = envFlagEnabled(process.env.DOE_WEBGPU_SUBMIT_BREAKDOWN);
 class GPUExternalTexture {}
-const WEBGPU_GLOBALS = Object.freeze({
-  ...globals,
-  GPUExternalTexture,
-  GPUValidationError,
-  GPUOutOfMemoryError,
-  GPUInternalError,
-  GPUDeviceLostInfo,
-  GPUUncapturedErrorEvent,
-});
-
 let addon;
 let addonLoadError;
 let doeLibraryPath;
@@ -256,7 +247,7 @@ let DoeGPU;
 let DoeGPUCanvasContext;
 
 export {
-  globals,
+  packageGlobals as globals,
   preflightShaderSource,
   createNativeBrowserCanvasBackendImpl as createNativeBrowserCanvasBackend,
 };
@@ -705,10 +696,10 @@ const deviceReleases = typeof FinalizationRegistry === 'function'
 
 
 /**
- * Standard WebGPU enum objects exposed by the Doe package runtime.
+ * The WebGPU constants (`GPUBufferUsage`, `GPUMapMode`, ...) and interface objects (`GPUDevice`, `GPUBuffer`, ...).
  *
- * These package-local shared enum tables are commonly needed by Node and Bun
- * callers that want WebGPU constants without relying on browser globals.
+ * For code that needs them without browser globals. `Object.assign(globalThis, globals)` installs them, as with
+ * the `webgpu` package.
  *
  * This example shows the API in its basic form.
  *
@@ -720,7 +711,7 @@ const deviceReleases = typeof FinalizationRegistry === 'function'
  *
  * - These values mirror the standard WebGPU numeric constants.
  * - They do not install themselves on `globalThis`; use `setupGlobals(...)` if needed.
- * - `doe-gpu/compute` shares the same constants even though its device facade is narrower.
+ * - `doe-gpu/compute` has the constants only.
  */
 /**
  * Compute pass encoder returned by `commandEncoder.beginComputePass(...)`.
@@ -2845,7 +2836,7 @@ export function setNativeTimeoutMs(timeoutMs) {
  */
 export function setupGlobals(target = globalThis, createArgs = null, { replace = false } = {}) {
   const gpu = create(createArgs);
-  return setupGlobalsOnTarget(target, gpu, { ...WEBGPU_GLOBALS, ...webgpuInterfaceGlobals() }, { replace });
+  return setupGlobalsOnTarget(target, gpu, packageGlobals, { replace });
 }
 
 // WebGPU interface objects (GPUAdapter, GPUDevice, ...) as browsers expose them,
@@ -2857,8 +2848,12 @@ function webgpuInterfaceGlobals() {
   for (const [name, value] of Object.entries({ ...surface, ...encoderClasses })) {
     if (name.startsWith('DoeGPU') && typeof value === 'function') interfaces[name.slice(3)] = value;
   }
-  return { ...interfaces, GPUError, GPUPipelineError };
+  return {
+    ...interfaces, GPUError, GPUPipelineError, GPUExternalTexture, GPUValidationError,
+    GPUOutOfMemoryError, GPUInternalError, GPUDeviceLostInfo, GPUUncapturedErrorEvent,
+  };
 }
+const packageGlobals = globalsWithInterfaces(webgpuInterfaceGlobals);
 
 /**
  * Request a Doe-backed adapter from the full package surface.
@@ -3164,7 +3159,7 @@ export default {
   createNativeDirect,
   createBrowserSurfaceClasses,
   createNativeBrowserCanvasBackend: createNativeBrowserCanvasBackendImpl,
-  globals,
+  globals: packageGlobals,
   normalizeCanvasConfiguration,
   normalizeOrigin2D,
   setupGlobals,

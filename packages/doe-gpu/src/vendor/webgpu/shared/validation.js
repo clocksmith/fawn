@@ -518,7 +518,8 @@ function assertBufferDescriptor(descriptor, path) {
 }
 
 function normalizeEnumKey(value, path, label) {
-  return assertNonEmptyString(value, path, label).trim().toLowerCase().replaceAll('_', '-');
+  // WebIDL turns the value of an enumeration into a string first, so ['a'] means 'a'.
+  return assertNonEmptyString(`${value}`, path, label).trim().toLowerCase().replaceAll('_', '-');
 }
 
 function hasFeature(features, name) {

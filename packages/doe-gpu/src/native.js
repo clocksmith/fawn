@@ -56,6 +56,7 @@ export const {
   createNativeDirect,
   createCanvasContext,
   setNativeTimeoutMs,
+  globals,
   setupGlobals,
   requestAdapter,
   requestDevice,

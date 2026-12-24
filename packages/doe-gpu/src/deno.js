@@ -9,6 +9,7 @@ export const createGpuNamespace = createDoeNamespace;
 export const {
   create,
   createCanvasContext,
+  globals,
   setupGlobals,
   requestAdapter,
   requestDevice,
@@ -20,5 +21,4 @@ export const {
 
 export const gpu = createDoeNamespace({ requestDevice, createDoeRuntime });
 
-export const globals = full.globals;
 export const runDawnVsDoeCompare = full.runDawnVsDoeCompare;
