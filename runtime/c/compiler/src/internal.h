@@ -124,8 +124,10 @@ typedef struct {
     union { struct { uint32_t scan, parent, color; } graph;
         struct { uint32_t function, signature, label; } target; } state;
 } FunctionRecord;
+/* offset is the source position, and then the pointer's path until pointer_lower ends. It leaves
+ * whether the function, or one it calls, writes through the pointer. */
 typedef struct { NameSpan name; union { TypeRef annotation;
-    struct { TypeId type; uint32_t offset; } resolved; } type; } FormalRecord;
+    struct { TypeId type; union { uint32_t offset; bool is_written; }; } resolved; } type; } FormalRecord;
 typedef struct { uint32_t expression, next; } ArgumentSyntax;
 typedef struct { NameSpan name; TypeRef element; uint32_t count_expression, flags; } GenericSyntax;
 enum { TYPE_VECTOR = 1u, TYPE_ARRAY, TYPE_RUNTIME_ARRAY, TYPE_STRUCT, TYPE_TEXTURE, TYPE_SAMPLER, TYPE_MATRIX, TYPE_ATOMIC, TYPE_ATOMIC_RESULT, TYPE_POINTER, TYPE_FREXP_RESULT, TYPE_MODF_RESULT };

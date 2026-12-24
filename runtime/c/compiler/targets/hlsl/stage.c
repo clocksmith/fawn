@@ -40,7 +40,8 @@ static void signature(HlslEmitter *e, uint32_t index) {
         for (uint32_t i = 0u; i < f->formal_count; ++i) {
             const uint32_t formal = f->formal_start + i;
             hlsl_text(e, ", ");
-            if (type_pointer(c, c->formals[formal].type.resolved.type)) hlsl_text(e, "inout ");
+            /* inout copies the value back. Of two arguments that name the same variable, only a written one may. */
+            if (c->formals[formal].type.resolved.is_written) hlsl_text(e, "inout ");
             hlsl_type(e, c->formals[formal].type.resolved.type);
             hlsl_format(e, " v%u", c->limits.instructions + 1u + formal);
         }

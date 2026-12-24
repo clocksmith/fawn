@@ -145,6 +145,16 @@ const BEHAVIOURS = [
     out[7] = f.n + f.list[2].x; out[8] = g.n + g.list[1].x; out[9] = w[1].n + w[1].list[2].y;`)}`,
   expected: [8, 12, 12, 12, 112, 31, 9, 112, 39, 13] },
 
+  { name: 'a pointer that a function never uses does not undo a write to the same variable', code: `${WORDS}
+    struct S { n: u32 }
+    fn first(p: ptr<function, u32>, unused: ptr<function, u32>) { let q = &*unused; *p = 42; }
+    fn second(unused: ptr<function, u32>, p: ptr<function, u32>) { let q = &*unused; *p = 43; }
+    fn through(p: ptr<function, S>, unused: ptr<function, S>) { (*p).n = 44; }
+    fn both(p: ptr<function, S>) { through(p, p); }
+    ${main(`var x = data[0]; first(&x, &x); out[0] = x; second(&x, &x); out[1] = x;
+    var s = S(data[1]); both(&s); out[2] = s.n;`)}`,
+  expected: [42, 43, 44] },
+
   { name: 'operands are read from left to right, their indices too', code: `${WORDS}
     struct S { list: array<u32, 3>, }
     var<private> g: array<u32, 3>; var<workgroup> w: S;

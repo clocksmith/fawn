@@ -152,7 +152,8 @@ class HlslGenerator extends HlslTextures {
   function({ params, result, body, ...fn }) {
     const list = params.map(param =>
       param.kind === 'reference'
-        ? `inout ${this.declaration(param.root.type, this.nameOf(param.root))}`
+        ? // inout copies the value back. Of two arguments that name the same variable, only a written one may.
+          `${param.isWritten ? 'inout ' : ''}${this.declaration(param.root.type, this.nameOf(param.root))}`
         : this.declaration(param.variable.type, this.nameOf(param.variable))
     );
     this.open(`${result ? this.type(result) : 'void'} ${this.nameOf(fn)}(${list.join(', ')})`);

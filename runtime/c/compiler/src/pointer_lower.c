@@ -191,6 +191,18 @@ static bool specialize_call(Source *s, uint32_t index, uint64_t *work) {
     c->instructions[index].operands.scalar.binding = clone_index;
     return true;
 }
+/* The pointer parameter that a lowered operand passes on, or NO_ID. */
+static uint32_t passed_formal(const CompilerWorkspace *c, uint32_t value) {
+    if (value > c->limits.instructions) return value-c->limits.instructions-1u;
+    if (value == 0u || value > c->instruction_count) return NO_ID;
+    const IrInstruction *ir = &c->instructions[value-1u];
+    return ir->opcode == IR_ADDRESS && ir->operands.access.category == ROOT_POINTER ? ir->operands.access.root : NO_ID;
+}
+static bool mark_written(CompilerWorkspace *c, uint32_t formal) {
+    if (formal >= c->formal_count || c->formals[formal].type.resolved.is_written) return false;
+    c->formals[formal].type.resolved.is_written = true;
+    return true;
+}
 bool pointer_lower(Source *s) {
     CompilerWorkspace *c = s->compiler;
     for (uint32_t i = 0u; i < c->formal_count; ++i) c->formals[i].type.resolved.offset = NO_ID;
@@ -209,6 +221,7 @@ bool pointer_lower(Source *s) {
         c->functions[f].flags &= ~(uint32_t)FUNCTION_REACHABLE;
         if ((c->functions[f].flags & FUNCTION_ENTRY) != 0u) c->functions[f].flags |= FUNCTION_REACHABLE;
     }
+    for (uint32_t i = 0u; i < c->formal_count; ++i) c->formals[i].type.resolved.is_written = false;
     bool changed = true;
     while (changed) {
         changed = false;
@@ -219,8 +232,15 @@ bool pointer_lower(Source *s) {
             for (uint32_t i = fn->instruction_start; i < fn->instruction_end; ++i) {
                 if (!pointer_lower_charge(s,&work,1u)) return false;
                 const IrInstruction *ir = &c->instructions[i];
+                if (ir->opcode == IR_ACCESS_STORE && ir->operands.access.category == ROOT_POINTER)
+                    changed |= mark_written(c,ir->operands.access.root);
                 if (ir->opcode != IR_CALL) continue;
                 FunctionRecord *callee = &c->functions[ir->operands.scalar.binding];
+                for (uint32_t j = 0u; j < callee->formal_count; ++j) {
+                    if (!pointer_lower_charge(s,&work,1u)) return false;
+                    if (c->formals[callee->formal_start+j].type.resolved.is_written)
+                        changed |= mark_written(c,passed_formal(c,c->typed_operands[ir->operands.scalar.left+j]));
+                }
                 if ((callee->flags & FUNCTION_REACHABLE) == 0u) { callee->flags |= FUNCTION_REACHABLE; changed = true; }
             }
         }

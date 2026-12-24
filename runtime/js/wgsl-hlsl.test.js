@@ -72,6 +72,17 @@ test('private variables get their first value in the entry point', () => {
   for (const name of ['zero', 'one', 'whole']) assert.match(body, new RegExp(`^  ${name}_\\d+ = .*;$`, 'm'));
 });
 
+test('only a pointer parameter that is written is copied back', () => {
+  const hlsl = hlslOf(`@group(0) @binding(0) var<storage, read_write> out: array<u32>;
+    fn read(p: ptr<function, u32>) -> u32 { return *p; }
+    fn write(p: ptr<function, u32>) { let q = p; *q = 42; }
+    fn forward(p: ptr<function, u32>, unused: ptr<function, u32>) { write(p); }
+    @compute @workgroup_size(1) fn main() { var x = out[0]; forward(&x, &x); out[0] = x + read(&x); }`, 'compute');
+  assert.match(hlsl, /void write_\d+\(inout uint p_\d+\)/);
+  assert.match(hlsl, /void forward_\d+\(inout uint p_\d+, uint unused_\d+\)/);
+  assert.match(hlsl, /uint read_\d+\(uint p_\d+\)/);
+});
+
 test('a helper that returns early does not return the outputs of the entry point', () => {
   const text = hlslOf(`var<private> p: f32; fn f(x: f32) { if (x > 1) { return; } p = x; }
     @fragment fn main(@location(0) x: f32) -> @location(0) vec4f { f(x); return vec4f(p); }`, 'fragment');

@@ -4,6 +4,7 @@
 """Function-address pointer ownership, alias/lifetime and target controls."""
 from pathlib import Path
 import os
+import re
 import subprocess
 import tempfile
 import unittest
@@ -98,6 +99,19 @@ class Pointers(unittest.TestCase):
                             ('*a=1u;*b=2u;', 'alias'), ('*a=1u;_=*b;', 'alias')):
             self.compile('fn f(a:ptr<function,u32>,b:ptr<function,u32>){' + body + '}' +
                          ENTRY + '{var x=0u;f(&x,&x);}', error)
+
+    def test_hlsl_copies_back_only_what_is_written(self):
+        source = (RESOURCE + 'fn read(p:ptr<function,u32>)->u32{return *p;}'
+                  'fn write(p:ptr<function,u32>){let q=p;*q=42u;}'
+                  'fn forward(p:ptr<function,u32>,unused:ptr<function,u32>){write(p);}' +
+                  ENTRY + '{var x=out[0];forward(&x,&x);out[0]=x+read(&x);}')
+        with tempfile.TemporaryDirectory(prefix='doe-pointer-') as directory:
+            source_path, target = Path(directory) / 'case.wgsl', Path(directory) / 'case.hlsl'
+            source_path.write_text(source)
+            subprocess.run([CLI, '--shader-path', str(source_path), '--out', str(target), '--target', 'hlsl'], check=True)
+            parameters = re.findall(r'^\w+ doe_fn\d+\(inout DoeContext ctx(.*)\) \{$', target.read_text(), re.M)
+        self.assertEqual([re.sub(r' v\d+', '', text) for text in parameters],
+                         [', uint', ', inout uint', ', inout uint, uint', ''])
 
     def test_long_forwarding_graph(self):
         declarations = ''.join(

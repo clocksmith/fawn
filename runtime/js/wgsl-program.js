@@ -219,7 +219,7 @@ class Program {
         let { root } = arg;
         if (root.space === 'function') {
           root = { kind: 'parameter', id: this.nextId++, name: param.name, type: root.type, space: 'function' };
-          params.push({ kind: 'reference', root });
+          params.push({ kind: 'reference', root, isWritten: declaration.writes.has(param) });
         }
         const steps = arg.steps.map(step => (typeof step.index === 'number' || isConst(step.index) ? step :
           { ...step, index: parameter(U32, `${param.name}_at`) }));
