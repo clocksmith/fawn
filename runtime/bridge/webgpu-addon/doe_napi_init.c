@@ -144,6 +144,7 @@ napi_value doe_queue_write_texture(napi_env env, napi_callback_info info);
 napi_value doe_queue_flush(napi_env env, napi_callback_info info);
 napi_value doe_queue_work_done_begin(napi_env env, napi_callback_info info);
 napi_value doe_queue_work_done_poll(napi_env env, napi_callback_info info);
+napi_value doe_queue_work_done_wakes(napi_env env, napi_callback_info info);
 napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info);
 napi_value doe_prewarm_prepared_dispatches(napi_env env, napi_callback_info info);
 napi_value doe_native_fast_path_info(napi_env env, napi_callback_info info);
@@ -329,6 +330,7 @@ napi_value doe_module_init(napi_env env, napi_value exports) {
         EXPORT_FN("queueWriteTexture",                        doe_queue_write_texture),
         EXPORT_FN("queueFlush",                               doe_queue_flush),
         EXPORT_FN("queueWorkDoneBegin",                       doe_queue_work_done_begin),
+        EXPORT_FN("queueWorkDoneWakes",                       doe_queue_work_done_wakes),
         EXPORT_FN("queueWorkDonePoll",                        doe_queue_work_done_poll),
         EXPORT_FN("submitBatched",                            doe_queue_submit_batched),
         EXPORT_FN("prewarmPreparedDispatches",                 doe_prewarm_prepared_dispatches),

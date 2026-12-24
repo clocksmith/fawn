@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #ifndef DOE_NAPI_LIBRARY_H
 #define DOE_NAPI_LIBRARY_H
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -18,4 +19,8 @@ typedef struct doe_library_error {
  * directory plus System32; existing OS module-cache behavior is unchanged. No
  * PATH/CWD search mutation, fallback compiler or provider selection. */
 void *doe_library_open(const char *path,size_t length,doe_library_error *error);
+/* Keep this addon in memory until the process ends. Node unloads an addon when
+ * the last thread that loaded it ends, so a callback that another thread may
+ * still run needs this first. False: the addon may be unloaded. */
+bool doe_library_keep(void);
 #endif

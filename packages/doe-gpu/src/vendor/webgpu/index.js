@@ -36,7 +36,7 @@ import {
   releaseWhenCollected,
   forgetCollectedRelease,
 } from './shared/resource-lifecycle.js';
-import { SubmittedWork } from './shared/submitted-work.js';
+import { SubmittedWork, wakeSubmittedWork } from './shared/submitted-work.js';
 import {
   publishLimits,
   publishFeatures,
@@ -635,10 +635,13 @@ function ensureNodeDeviceLostRegistration(device) {
   return false;
 }
 
+let isWokenByProvider = null; // Known once a library is loaded: asked at the first wait.
+
 /** Follow the work submitted so far through the addon. */
 function submittedWork(queue, queueNative) {
+  isWokenByProvider ??= addon.queueWorkDoneWakes(wakeSubmittedWork);
   const pending = addon.queueWorkDoneBegin(queue._instance, queueNative);
-  return new SubmittedWork(queue, () => addon.queueWorkDonePoll(pending));
+  return new SubmittedWork(queue, () => addon.queueWorkDonePoll(pending), isWokenByProvider);
 }
 
 function installNodeDeviceCallbacks(device) {

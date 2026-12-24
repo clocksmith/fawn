@@ -1,4 +1,7 @@
 /* SPDX-License-Identifier: MIT */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE /* dladdr */
+#endif
 #include "doe_napi_library.h"
 #include <limits.h>
 #include <stdio.h>
@@ -7,6 +10,15 @@
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+
+static const char addon_marker;
+
+bool doe_library_keep(void)
+{
+    HMODULE addon = NULL;
+    return GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
+        (LPCWSTR)&addon_marker,&addon) != FALSE;
+}
 
 enum { DOE_LIBRARY_MAX_WIDE = 32768 };
 static void *failed(doe_library_error *error,const char *operation,DWORD code)
@@ -73,6 +85,17 @@ void *doe_library_open(const char *path,size_t length,doe_library_error *error)
 }
 #else
 #include <dlfcn.h>
+
+static const char addon_marker;
+
+bool doe_library_keep(void)
+{
+    Dl_info addon;
+    /* RTLD_NOLOAD: only the image that is loaded, never a new file at its path. */
+    return dladdr(&addon_marker,&addon) && addon.dli_fname &&
+        dlopen(addon.dli_fname,RTLD_NOW|RTLD_LOCAL|RTLD_NOLOAD|RTLD_NODELETE) != NULL;
+}
+
 void *doe_library_open(const char *path,size_t length,doe_library_error *error)
 {
     if (!path || !length || length == SIZE_MAX || memchr(path,0,length)) {

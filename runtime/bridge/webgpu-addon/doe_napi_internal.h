@@ -696,6 +696,7 @@ typedef struct DeviceCallbackBinding {
     ProviderErrorLog log; /* Uncaptured-error bindings only. */
 } DeviceCallbackBinding;
 
+typedef struct WorkDoneWaker WorkDoneWaker;
 typedef struct { napi_env env; napi_deferred deferred; } PopErrorScopeRequest;
 typedef struct { uint32_t reason; char* message; } LostCallbackData;
 typedef struct { uint32_t status; WGPUAdapter adapter; uint32_t done; char message[DOE_ERROR_BUF_CAP]; } AdapterRequestResult;
@@ -829,10 +830,12 @@ typedef struct {
     napi_ref native_direct_method_adapter_get_info_ref;
     napi_ref native_direct_method_shader_module_get_compilation_info_ref;
     napi_ref native_direct_resolved_undefined_promise_ref;
+    struct WorkDoneWaker* work_done_waker; /* doe_napi_queue_poll.c */
 } DoeEnvState;
 
 DoeEnvState* doe_env_state(napi_env env);
 bool doe_env_init(napi_env env);
+void work_done_waker_end(DoeEnvState* state);
 
 /* ================================================================
  * N-API utility macros

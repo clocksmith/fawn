@@ -9,6 +9,7 @@ DoeEnvState* doe_env_state(napi_env env) {
 static void env_cleanup(void* data) {
     DoeEnvState* state = (DoeEnvState*)data;
     // Cleanup hooks run before Node independently finalizes TSFNs and instance data.
+    work_done_waker_end(state);
     while (state->uncaptured_bindings) {
         DeviceCallbackBinding* binding = state->uncaptured_bindings;
         state->uncaptured_bindings = binding->next;

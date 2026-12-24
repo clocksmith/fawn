@@ -29,6 +29,13 @@ apply to this C code; this file adds the addon's own invariants.
 - A synchronous wait on a standard callback uses `AllowSpontaneous` with the
   atomic handoff in `standard_pop_error_scope`. A provider that delivers late
   frees the capture, so the wait never writes into a dead frame.
+- An asynchronous wait for submitted work also uses `AllowSpontaneous` with
+  Doe's C runtime, whose progress thread then wakes JS
+  ([doe_napi_queue_poll.c](doe_napi_queue_poll.c)). Another provider may notice
+  completion only in `wgpuInstanceProcessEvents`, so there JS has to poll.
+- Node unloads the addon when the last thread that loaded it ends, also while
+  another thread still owes it a callback. `doe_library_keep` prevents that: call
+  it before the first callback that may run after its environment has ended.
 - A creator whose provider returns NULL returns `null` to JS instead of
   throwing. The provider has already reported the error to the device's error
   scopes or uncaptured-error callback; JS returns an invalid object, or throws
