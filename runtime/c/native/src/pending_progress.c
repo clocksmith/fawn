@@ -10,8 +10,8 @@
  * the recorded submissions to retire even after every public handle is gone. */
 /* The oldest command record the queue accepted and nobody has yet observed
  * terminal, or NULL. A refused submission (uncertain, its fence never
- * signals) is skipped: only blocking recovery resolves it, and waiting for it
- * would strand later work. Caller holds the device mutex. */
+ * signals) is skipped: only recovery resolves it, and waiting for it would
+ * strand later work. Caller holds the device mutex. */
 static native_pending *oldest_in_flight(native_device *device)
 {
     for (native_pending *pending = device->pending; pending; pending = pending->next) {
@@ -19,6 +19,21 @@ static native_pending *oldest_in_flight(native_device *device)
         if (native_command_in_flight(&pending->native)) return pending;
     }
     return NULL;
+}
+
+/* Recovers the oldest refused Vulkan submission, which no public call has to
+ * do. Recovery waits for queue idle, so the caller first makes sure that no
+ * accepted submission runs. False leaves the record for a later attempt.
+ * Caller holds the device mutex. */
+static bool recover_refused(native_device *device)
+{
+    if (device->backend.kind != WGPUBackendType_Vulkan) return false;
+    for (native_pending *pending = device->pending; pending; pending = pending->next) {
+        if (pending->kind != NATIVE_PENDING_COMMANDS || native_command_poll(&pending->native).status != NATIVE_PENDING) continue;
+        (void)native_command_recover(&pending->native);
+        return native_command_poll(&pending->native).status != NATIVE_PENDING;
+    }
+    return false;
 }
 
 /* Bounds one unlocked fence wait so join requests and new records are seen. */
@@ -99,6 +114,7 @@ static void pending_progress(void *identity)
          * mutex on the next iteration. Metal no longer waits here (owner
          * decision 2026-10-31): its completed handler signals pending_changed. */
         native_pending *oldest_record = oldest_in_flight(device);
+        if (!oldest_record && recover_refused(device)) continue; /* Now terminal: retire it. */
         native_command_handle *oldest = oldest_record ? &oldest_record->native : NULL;
         /* Commands can be freed and reallocated at the same address while the
          * worker publishes a callback outside this mutex. Submission serials

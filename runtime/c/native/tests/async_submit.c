@@ -435,6 +435,7 @@ static void loss_with_work_in_flight(void)
     WGPUCommandBuffer commands = copy_commands(&s, source, destination, 16);
     track(0, DOE_VK_OK);
     atomic_store(&hold, true);
+    atomic_store(&first_unobserved, true); /* Or the worker could see the end of the work before the loss. */
     wgpuQueueSubmit(s.queue, 1, &commands);
     wgpuCommandBufferRelease(commands);
     wgpuBufferRelease(source);
@@ -444,6 +445,7 @@ static void loss_with_work_in_flight(void)
     /* The real work has finished on the CPU device; the loss arrives first. */
     assert(doe_vk_commands_block(running, UINT64_MAX) == DOE_VK_OK);
     device->backend.value.vulkan.context->lost = true;
+    atomic_store(&first_unobserved, false);
     native_unlock(device);
     atomic_store(&hold, false);
     unsigned failed = 0;
@@ -540,6 +542,108 @@ static void refused_submission_does_not_strand_later_work(void)
     wgpuBufferRelease(later_source);
     wgpuBufferRelease(first);
     wgpuBufferRelease(second);
+    s.errors = 0;
+    consumer_finish(&s);
+}
+
+static void keep_status(WGPUMapAsyncStatus status, WGPUStringView message, void *userdata, void *unused)
+{
+    (void)message; (void)unused;
+    *(WGPUMapAsyncStatus *)userdata = status;
+}
+
+/* The worker recovers a refused submission by itself once nothing accepted
+ * runs, although no later work and no synchronous call follows: waits, and maps
+ * of buffers it used, end with an error, and other maps succeed. */
+static void refused_submission_ends_without_later_work(void)
+{
+    state s = {0};
+    consumer_init(&s);
+    native_device *device = (native_device *)s.device;
+    WGPUBuffer source = buffer(&s, 16, WGPUBufferUsage_CopySrc);
+    WGPUBuffer used = buffer(&s, 16, WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead);
+    WGPUBuffer unrelated = buffer(&s, 16, WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead);
+    WGPUCommandBuffer commands = copy_commands(&s, source, used, 16);
+    refusing = device->backend.value.vulkan.context;
+    accept_submit = refusing->vk.vkQueueSubmit;
+    refusing->vk.vkQueueSubmit = refuse_submit;
+    unsigned waited = 0;
+    WGPUMapAsyncStatus mapped[2] = {0};
+    native_lock(device); /* All are requested while the refusal is unresolved. */
+    wgpuDevicePushErrorScope(s.device, WGPUErrorFilter_OutOfMemory);
+    wgpuQueueSubmit(s.queue, 1, &commands);
+    WGPUPopErrorScopeCallbackInfo popped = {.mode = WGPUCallbackMode_AllowSpontaneous, .callback = oom_scope};
+    assert(wgpuDevicePopErrorScope(s.device, popped).id && linked(device));
+    WGPUQueueWorkDoneCallbackInfo done = {.mode = WGPUCallbackMode_WaitAnyOnly, .callback = failed_done, .userdata1 = &waited};
+    WGPUFuture work = wgpuQueueOnSubmittedWorkDone(s.queue, done);
+    WGPUFuture maps[2];
+    for (unsigned i = 0; i < 2; ++i) {
+        WGPUBufferMapCallbackInfo reply = {.mode = WGPUCallbackMode_WaitAnyOnly, .callback = keep_status, .userdata1 = &mapped[i]};
+        maps[i] = wgpuBufferMapAsync(i ? unrelated : used, WGPUMapMode_Read, 0, 16, reply);
+    }
+    assert(!waited && !mapped[0]);
+    native_unlock(device);
+    wait_future(&s, work);
+    for (unsigned i = 0; i < 2; ++i) wait_future(&s, maps[i]);
+    assert(waited == 1 && mapped[0] == WGPUMapAsyncStatus_Error && mapped[1] == WGPUMapAsyncStatus_Success && !linked(device));
+    wgpuCommandBufferRelease(commands);
+    wgpuBufferRelease(source);
+    wgpuBufferRelease(used);
+    wgpuBufferRelease(unrelated);
+    s.errors = 0;
+    consumer_finish(&s);
+}
+
+static VkResult (*end_recording)(VkCommandBuffer);
+static VkResult refuse_recording(VkCommandBuffer commands)
+{
+    (void)end_recording(commands);
+    refusing->vk.vkEndCommandBuffer = end_recording; /* Refuse exactly once. */
+    return -2; /* VK_ERROR_OUT_OF_DEVICE_MEMORY */
+}
+
+/* Queue writes that wait for the next submission outlive a refused one, and
+ * the submission after it carries them, in order. */
+static void waiting_writes_survive_a_refused_recording(void)
+{
+    state s = {0};
+    consumer_init(&s);
+    native_device *device = (native_device *)s.device;
+    WGPUBuffer written = buffer(&s, 16, WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
+    WGPUBuffer other = buffer(&s, 16, WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
+    WGPUBuffer refused = buffer(&s, 16, WGPUBufferUsage_CopyDst);
+    WGPUCommandBuffer commands[3] = {copy_commands(&s, written, other, 16), copy_commands(&s, other, refused, 16),
+        copy_commands(&s, written, other, 16)};
+    track(0, DOE_VK_OK);
+    atomic_store(&hold, true);
+    atomic_store(&first_unobserved, true); /* The first copy keeps the buffer in use. */
+    wgpuQueueSubmit(s.queue, 1, &commands[0]);
+    const uint32_t values[4] = {1, 2, 3, 4};
+    wgpuQueueWriteBuffer(s.queue, written, 0, (const uint32_t[4]){9, 9, 9, 9}, 16);
+    wgpuQueueWriteBuffer(s.queue, written, 0, values, 8);
+    wgpuQueueWriteBuffer(s.queue, written, 8, values + 2, 8);
+    refusing = device->backend.value.vulkan.context;
+    end_recording = refusing->vk.vkEndCommandBuffer;
+    refusing->vk.vkEndCommandBuffer = refuse_recording;
+    wgpuDevicePushErrorScope(s.device, WGPUErrorFilter_OutOfMemory);
+    wgpuQueueSubmit(s.queue, 1, &commands[1]);
+    WGPUPopErrorScopeCallbackInfo popped = {.mode = WGPUCallbackMode_AllowSpontaneous, .callback = oom_scope};
+    assert(wgpuDevicePopErrorScope(s.device, popped).id && refusing->vk.vkEndCommandBuffer == end_recording);
+    wgpuQueueSubmit(s.queue, 1, &commands[2]);
+    atomic_store(&first_unobserved, false);
+    atomic_store(&hold, false);
+    uint32_t seen[4] = {0};
+    native_lock(device);
+    (void)native_settle_pending(device);
+    /* The queue reports its earlier failure to maps, so read the buffers here. */
+    assert(doe_vk_buffer_read(((native_buffer *)doe_resource_buffer_native((doe_resource_buffer *)other))->handle.vulkan,
+        0, seen, sizeof(seen)) == DOE_VK_OK);
+    native_unlock(device);
+    assert(!memcmp(seen, values, sizeof(seen)) && !linked(device));
+    for (size_t i = 0; i < 3; ++i) wgpuCommandBufferRelease(commands[i]);
+    wgpuBufferRelease(written);
+    wgpuBufferRelease(other);
+    wgpuBufferRelease(refused);
     s.errors = 0;
     consumer_finish(&s);
 }
@@ -701,9 +805,11 @@ int main(void)
     completion_serial_excludes_later_work();
     loss_with_work_in_flight();
     refused_submission_does_not_strand_later_work();
+    refused_submission_ends_without_later_work();
+    waiting_writes_survive_a_refused_recording();
     targeted_host_access();
     zero_initialization_before_first_use();
     bounded_initialization_batch();
-    printf("PASS async submit: no fence wait at Vulkan submit, released handles keep leases until completion, oldest-first settlement keeps the first error once, map/work-done callbacks in request order over completed work, loss with work in flight retires it as failed, a refused unresolved submission does not strand later work the worker retires by fence, host access waits only for work using its buffer and work done never waits for queue idle, batched zero initialization runs before first use with no submission of its own, and a full batch or a destroy() submits it %s\n",
+    printf("PASS async submit: no fence wait at Vulkan submit, released handles keep leases until completion, oldest-first settlement keeps the first error once, map/work-done callbacks in request order over completed work, loss with work in flight retires it as failed, a refused unresolved submission does not strand later work the worker retires by fence and ends by itself, waiting writes survive a refused recording, host access waits only for work using its buffer and work done never waits for queue idle, batched zero initialization runs before first use with no submission of its own, and a full batch or a destroy() submits it %s\n",
         adapter_class_scope());
 }
