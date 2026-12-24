@@ -66,17 +66,18 @@ void hlsl_numeric_helpers(HlslEmitter *e) {
     /* fmod is no x - y * trunc(x / y): it takes the fraction of x / y, and so loses a small x. */
     if (rem_f32) hlsl_text(e, "inline float doe_fmod(float a, float b) { return a - b * trunc(a / b); }\n");
     if (rem_f16) hlsl_text(e, "inline float16_t doe_fmod16(float16_t a, float16_t b) { return a - b * trunc(a / b); }\n");
+    /* HLSL's || and && branch, and DXC does not merge equal divisions across branches. */
     if (div_u32) hlsl_text(e,
         "inline uint doe_div(uint a, uint b) { return a / (b == 0u ? 1u : b); }\n"
-        "inline uint doe_rem(uint a, uint b) { return b == 0u ? 0u : a % (b == 0u ? 1u : b); }\n");
+        "inline uint doe_rem(uint a, uint b) { return a % (b == 0u ? 1u : b); }\n");
     if (div_i32) hlsl_text(e,
         "inline int doe_div(int a, int b) {\n"
-        "    bool bad = b == 0 || (a == asint(0x80000000u) && b == -1);\n"
+        "    bool bad = bool((b == 0) | ((a == asint(0x80000000u)) & (b == -1)));\n"
         "    return a / (bad ? 1 : b);\n"
         "}\n"
         "inline int doe_rem(int a, int b) {\n"
-        "    bool bad = b == 0 || (a == asint(0x80000000u) && b == -1);\n"
-        "    return bad ? 0 : a % (bad ? 1 : b);\n"
+        "    bool bad = bool((b == 0) | ((a == asint(0x80000000u)) & (b == -1)));\n"
+        "    return a % (bad ? 1 : b);\n"
         "}\n");
     if (to_i32) hlsl_text(e,
         "inline int doe_i32(float a) {\n"

@@ -180,8 +180,8 @@ static void test_layout(void) {
     release(f);
 }
 /* Definite assignment: straight-line values drop the zero initializer; a loop
- * body value read in continuing (reachable through continue) keeps it, as does a
- * value read after its short-circuit region. Scalar constants have no local. */
+ * body value read in continuing (reachable through continue) keeps it. A value
+ * read at the end of its short-circuit region does not. Scalar constants have no local. */
 static void test_definite_assignment(void) {
     const char *source = "@group(0) @binding(0) var<storage,read_write> o:array<u32>;"
         "@compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id:vec3u){"
@@ -194,9 +194,8 @@ static void test_definite_assignment(void) {
     has(text, "    uint v6;\n");
     has(text, "    uint v8 = (uint)0;\n");
     has(text, "v19 = (v8 * 0x00000002u);");
-    has(text, " = (bool)0;\n");
     has(text, "asfloat(0x3fc00000u)");
-    assert(strstr(text, "v6 = (uint)0") == NULL);
+    assert(strstr(text, "v6 = (uint)0") == NULL && strstr(text, " = (bool)0") == NULL);
     free(text);
     release(f);
 }
@@ -313,7 +312,7 @@ static void test_control_and_host_fixture(const char *output_path) {
     has(text, "doe_div(");
     /* Only the reachable signed i32 division emits its helper; unused u32 and
      * float-to-integer helpers are not printed. */
-    has(text, "bool bad = b == 0 || (a == asint(0x80000000u) && b == -1);");
+    has(text, "bool bad = bool((b == 0) | ((a == asint(0x80000000u)) & (b == -1)));");
     assert(strstr(text, "a % (b == 0u ? 1u : b)") == NULL && strstr(text, "doe_u32(") == NULL);
     has(text, "asint((asuint(");
     /* The negative storage index clamps; no signed guard or access branch. */

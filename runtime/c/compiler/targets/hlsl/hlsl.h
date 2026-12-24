@@ -16,8 +16,10 @@
  * Graphics requires the shared Source stage workspace and maps its typed leaves;
  * invariant output is unsupported without qualified target compilation policy.
  * LINKAGE.md owns canonical target carrier ordering and the optional compiler-
- * named VS output projection define; logical stage reflection is unchanged. */
-enum { DOE_HLSL_MAX_OUTPUT = 1024 * 1024,
+ * named VS output projection define; logical stage reflection is unchanged.
+ * DOE_HLSL_MAX_OUTPUT bounds one module's text, as in Metal. It was 1 MiB until a
+ * public WebLLM library had a shader of 180 KB that needs 1.1 MiB. */
+enum { DOE_HLSL_MAX_OUTPUT = 16 * 1024 * 1024,
        /* Control flow nests with the expressions inside it, as in SPIR-V. */
        DOE_HLSL_MAX_DEPTH = DOE_COMPILER_TYPED_MAX_CONTROL_DEPTH + DOE_COMPILER_TYPED_MAX_EXPRESSION_DEPTH,
        DOE_HLSL_DISPATCH_SLOT = 0, DOE_HLSL_DISPATCH_SPACE = 7 };

@@ -2,6 +2,7 @@
  * Copyright (c) 2026 Doe contributors */
 #include "private.h"
 
+static void block_walk(HlslEmitter *e, uint32_t *cursor, unsigned depth, uint32_t loop, bool continuing);
 static bool marker(HlslEmitter *e, uint32_t cursor, IrOpcode opcode) {
     if (cursor < e->function_end && e->module->instructions[cursor].opcode == opcode) return true;
     hlsl_error(e, "Hlsl structured IR is missing its required boundary");
@@ -97,7 +98,8 @@ static void short_circuit(HlslEmitter *e, uint32_t *cursor, unsigned depth, uint
     hlsl_value(e, begin->operands.scalar.left);
     hlsl_text(e, ") {\n");
     ++e->indent;
-    hlsl_block(e, cursor, depth + 1u, loop, continuing);
+    const bool entered = hlsl_assignment_enter(e); /* Up to the assignment of the right side. */
+    block_walk(e, cursor, depth + 1u, loop, continuing);
     if (*cursor != finish) {
         hlsl_error(e, "Hlsl short-circuit boundaries are inconsistent");
         return;
@@ -107,6 +109,7 @@ static void short_circuit(HlslEmitter *e, uint32_t *cursor, unsigned depth, uint
     hlsl_text(e, " = ");
     hlsl_value(e, end->operands.scalar.right);
     hlsl_text(e, ";\n");
+    if (entered) hlsl_assignment_leave(e);
     --e->indent;
     hlsl_line(e, "}");
     ++*cursor;
@@ -138,7 +141,8 @@ static void loop_text(HlslEmitter *e, uint32_t *cursor, unsigned depth, bool end
     hlsl_line(e, "while (true) {");
     ++e->indent;
     if (!ends) rounds_count(e, loop);
-    hlsl_block(e, cursor, depth + 1u, loop, false);
+    const bool entered = hlsl_assignment_enter(e); /* The header runs before all else in the round. */
+    block_walk(e, cursor, depth + 1u, loop, false);
     if (!marker(e, *cursor, IR_LOOP_TEST)) return;
     const IrInstruction *test = &e->module->instructions[(*cursor)++];
     if (test->operands.scalar.left != 0u) {
@@ -161,6 +165,7 @@ static void loop_text(HlslEmitter *e, uint32_t *cursor, unsigned depth, bool end
     hlsl_block(e, cursor, depth + 1u, loop, true);
     if (!marker(e, *cursor, IR_END_LOOP)) return;
     ++*cursor;
+    if (entered) hlsl_assignment_leave(e);
     --e->indent;
     hlsl_line(e, "}");
 }
@@ -174,7 +179,6 @@ static void loop_body(HlslEmitter *e, uint32_t *cursor, unsigned depth) {
     if (!bound.ends) rounds_close(e, loop);
     e->loop_bound = enclosing;
 }
-static void block_walk(HlslEmitter *e, uint32_t *cursor, unsigned depth, uint32_t loop, bool continuing);
 void hlsl_block(HlslEmitter *e, uint32_t *cursor, unsigned depth, uint32_t loop, bool continuing) {
     const bool entered = hlsl_assignment_enter(e); /* One structured region. */
     block_walk(e, cursor, depth, loop, continuing);

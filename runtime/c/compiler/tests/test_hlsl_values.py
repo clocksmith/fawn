@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Doe contributors
+"""HLSL text that DXC compiles quickly, however large the shader is."""
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import unittest
+
+import dxc_check
+
+HEAD = '@group(0) @binding(0) var<storage, read_write> data: array<i32>;\n' \
+    '@compute @workgroup_size(1) fn main() {\n'
+# A value that the text declares with an initializer, which can only be zero.
+ZERO = re.compile(r'^ +(?:precise )?\w+ v\d+ = ', re.MULTILINE)
+
+
+class HlslValues(unittest.TestCase):
+    def emit(self, body, dxc=True):
+        with tempfile.TemporaryDirectory(prefix='doe-hlsl-values-') as directory:
+            shader, output = Path(directory) / 'source.wgsl', Path(directory) / 'output.hlsl'
+            shader.write_text(HEAD + body + '}\n')
+            subprocess.run([os.environ['DOE_COMPILER_CLI'], '--shader-path', str(shader), '--out', str(output),
+                            '--target', 'hlsl'], check=True, capture_output=True, timeout=20)
+            if dxc:
+                dxc_check.compile_hlsl(output)
+            return output.read_text()
+
+    def test_no_needless_zero_in_a_large_function(self):
+        # Zero in every value made DXC eight times slower for a shader of 12,000 values.
+        step = 'if ((data[{0}] > 0 && data[1] < {0}) || (data[2] > 0 && data[3] % data[{0}] > 1)) {{ data[{0}] /= data[4]; }}\n'
+        text = self.emit(''.join(step.format(i) for i in range(5, 105)) +
+                         'for (var i = 0; i < 9 && data[i] > 0; i++) { data[i]++; }\n')
+        self.assertGreater(text.count(';\n'), 3000)
+        self.assertEqual(ZERO.findall(text), [])
+
+    def test_zero_for_a_read_in_continuing(self):
+        # The body reaches `continuing` by several ways, so `old` keeps its zero.
+        text = self.emit('var i = 0; loop { let old = data[i] + 3; if (old > 9) { continue; } data[i] = old;\n'
+                         'continuing { let far = old * 2; i += far; break if i > 4; } }\n')
+        self.assertEqual(len(ZERO.findall(text)), 1)
+
+    def test_division_does_not_branch(self):
+        text = self.emit('data[0] = data[1] / data[2] + data[3] % data[4]; data[5] = i32(u32(data[6]) % u32(data[7]));\n')
+        self.assertIn('int doe_rem(', text)
+        self.assertNotRegex(text.split('#endif', 1)[1], r'&&|\|\|')
+
+    def test_deep_nesting_fits(self):
+        text = self.emit('let n = data[0];\n' + ''.join(f'loop {{ if data[{i}] == n {{ break; }}\n' for i in range(126)) +
+                         'data[200]++;' + '}' * 126, dxc=False)
+        self.assertGreater(len(text), 1 << 20)
+
+
+if __name__ == '__main__':
+    unittest.main()

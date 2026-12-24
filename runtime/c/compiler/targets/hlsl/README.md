@@ -124,7 +124,7 @@ one valid entry index. This avoids capturing another entry's resource or rejecti
 legal reused bindings across entries. It is not a single simultaneously compiled
 multi-entry module. Reflection remains shared-core-owned.
 
-Emission is limited to 1 MiB, nesting to 96 and graph traversal work to
+Emission is limited to 16 MiB, nesting to 192 and graph traversal work to
 4096 * (types + members + instructions + 1) visits per entry. These are explicit
 private target format/work bounds, not expanded source capacities. No VLA or heap.
 

@@ -61,9 +61,11 @@ device/numeric execution remain separate evidence.
 - A value local drops its zero initializer only when `assignment.c` proves it:
   its first assignment is unconditional at its own statement (`hlsl_define`) and
   every reference follows it in the same structured region or one nested inside.
-  Branch arms, cases, short-circuit sides and loop header/body/continuing are
-  separate regions. Any other value, and any function past the bounded state,
-  keeps `= (T)0`. Never drop an initializer by pattern or opcode alone.
+  Branch arms, cases and short-circuit sides are separate regions; a loop's body
+  and continuing are separate regions inside its header's. Any other value keeps
+  `= (T)0`. Never drop an initializer by pattern or opcode alone.
+- Generated helpers join conditions with `|` and `&`. HLSL's `||` and `&&` branch,
+  and DXC then keeps every equal division of a shader.
 - Texture handles preserve typed declaration/formal identity. Query a valid base
   mip first, then guard the requested mip before its dimension query and every
   coordinate/layer/sample before a texel operation. Sampling array layers clamp.

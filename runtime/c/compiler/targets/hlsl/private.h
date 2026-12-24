@@ -8,14 +8,14 @@
 #include "../loop_bounds.h"
 #include "../../include/doe_compiler_translation.h"
 /* Definite assignment of one function's values over its structured regions
- * (assignment.c). Bounded storage: larger functions keep zero initialization. */
-enum { HLSL_ASSIGNMENT_VALUES = 512 };
+ * (assignment.c). A value's region is where it is first assigned: 0 before that,
+ * HLSL_NEEDS_ZERO if it may be read elsewhere. */
+#define HLSL_NEEDS_ZERO UINT32_MAX
 typedef struct {
-    uint32_t first, count, sequence, regions, depth;
+    uint32_t first, count, regions, depth;
     bool valid;
-    uint32_t stack[DOE_HLSL_MAX_DEPTH + 2u];
-    uint32_t region[HLSL_ASSIGNMENT_VALUES], defined[HLSL_ASSIGNMENT_VALUES];
-    bool unsafe[HLSL_ASSIGNMENT_VALUES];
+    uint32_t stack[2u * DOE_HLSL_MAX_DEPTH + 2u]; /* A loop level opens two: header and body. */
+    uint32_t *region;
 } HlslAssignment;
 typedef struct {
     Source *source;
