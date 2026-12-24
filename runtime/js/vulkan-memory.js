@@ -96,7 +96,9 @@ class VulkanMemory {
   }
 
   // Images and buffers never share a block, so bufferImageGranularity does not matter.
-  slice(size, alignment, type, isImage) {
+  slice(bytes, alignment, type, isImage) {
+    // Without this, thousands of small buffers leave as many gaps that no other fits, and each new one looks at all.
+    const size = Math.ceil(bytes / alignment) * alignment;
     const key = type * 2 + Number(isImage);
     let pool = this.pools.get(key);
     if (!pool) this.pools.set(key, pool = []);
