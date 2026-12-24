@@ -80,8 +80,10 @@ class DeviceCore {
 
   // === Loss ===
 
-  lose(reason, message) {
+  /** `cause` is an error of the driver that the app has not seen. It gets that error first. */
+  lose(reason, message, cause = null) {
     if (this.lostInfo !== null) return;
+    if (cause !== null) this.report(errorKind(cause), cause.message);
     this.lostInfo = createLostInfo(reason, message);
     this.resolveLost(this.lostInfo);
     for (const cancel of [...this.pendingMaps]) cancel(message);

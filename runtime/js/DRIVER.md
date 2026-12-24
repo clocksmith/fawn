@@ -29,7 +29,10 @@ openAdapter(options) // -> adapter, null when no matching adapter exists, or a p
 | `openDevice({ features, limits, onLost })` | Returns a driver, or a promise of one. `features` is a `Set` and `limits` a full object, both already checked against the adapter. Called at most once. |
 | `close()` | Called once if no device was opened. After `openDevice` succeeds, the driver owns the native library and instance. |
 
-`onLost(message)` reports device loss. Call it at most once, from any driver call or from a completion.
+`onLost(message, cause)` reports device loss. Call it at most once, from any driver call or from a completion.
+A submission that the driver cannot record or submit, for no fault of the application, loses the device: the commands
+are gone, so later results would be wrong. `cause` is then the error of that submission, which the application gets
+before the loss. Accepted work still ends, and `close()` waits for it.
 After that the frontend only calls `destroy*`, `release*` and `close`.
 
 ## Rules for every driver call

@@ -36,6 +36,7 @@ class VulkanQueue {
     this.submitted = 0;
     this.completed = 0;
     this.lost = null;
+    this.refused = null; // why nothing is submitted any more
     this.waiters = [];
     this.retired = []; // oldest first, from `retiredStart`
     this.retiredStart = 0;
@@ -120,6 +121,7 @@ class VulkanQueue {
   flush() {
     const { stream } = this;
     if (!stream.length) return;
+    if (this.refused) throw this.refused;
     this.tracker.finish();
     const commandBuffer = this.nextCommandBuffer();
     const result = this.native.submit(commandBuffer.slot, this.serial, stream.words, stream.length);
@@ -127,7 +129,6 @@ class VulkanQueue {
     this.staging.recordedBytes = 0;
     if (result !== RESULT.SUCCESS) {
       this.commandBuffers.unshift(commandBuffer);
-      this.tracker.recover();
       this.fail(result);
     }
     this.commandBuffers.push(commandBuffer);
@@ -136,7 +137,7 @@ class VulkanQueue {
 
   /** Run a compiled command buffer after everything recorded so far. It begins and ends with a full barrier. */
   submitRecording(commandBuffer) {
-    if (this.lost) throw this.lost;
+    if (this.lost ?? this.refused) throw this.lost ?? this.refused;
     this.flush();
     const result = this.native.submit_recorded(commandBuffer.slot, this.serial);
     if (result !== RESULT.SUCCESS) this.fail(result);
@@ -145,8 +146,21 @@ class VulkanQueue {
   }
 
   fail(result) {
+    const error = this.objects.failure(result);
     if (result === RESULT.DEVICE_LOST) this.lose();
-    throw this.objects.failure(result);
+    else this.refuse(error);
+    throw error;
+  }
+
+  /**
+   * The driver could not record or submit the application's commands. They are gone, so later results would be wrong:
+   * nothing more is submitted and the device is lost. Accepted work still ends. A mistake of the application is only
+   * an error.
+   */
+  refuse(error) {
+    if (this.lost || this.refused || (error.code !== DRIVER_ERROR.OUT_OF_MEMORY && error.code !== DRIVER_ERROR.INTERNAL)) return;
+    this.refused = new DriverError(DRIVER_ERROR.DEVICE_LOST, `a submission could not run: ${error.message}`);
+    this.onLost(this.refused.message, error);
   }
 
   hasSubmitted(commandBuffer) {
@@ -170,8 +184,13 @@ class VulkanQueue {
     } catch (error) {
       return Promise.reject(error);
     }
+    if (this.refused) return Promise.reject(this.refused);
     // A failed submission leaves its number on the objects it touched, but no such work exists.
-    serial = Math.min(serial, this.submitted);
+    return this.reach(Math.min(serial, this.submitted));
+  }
+
+  /** Resolves when submitted work `serial` has completed. */
+  reach(serial) {
     if (serial > this.completed && !this.lost && !this.waiters.length) this.native.wait(serial, SHORT_WAIT_NS);
     this.settle();
     if (this.lost) return Promise.reject(this.lost);
@@ -218,12 +237,12 @@ class VulkanQueue {
   async close() {
     let failure = null;
     try {
-      this.flush();
+      if (!this.refused) this.flush();
     } catch (error) {
       failure = error; // earlier work still runs
     }
     try {
-      if (!this.lost && !this.isIdle(this.submitted)) await this.wait(this.submitted);
+      if (!this.lost && !this.isIdle(this.submitted)) await this.reach(this.submitted);
       this.settle(); // answer every wait and free what is left
     } catch (error) {
       failure ??= error;

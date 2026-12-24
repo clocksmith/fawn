@@ -55,6 +55,7 @@ class NativeDriver {
       this.queue.stream.restore(mark); // none of this submission is recorded
       this.compute.reset();
       this.render.abandon();
+      this.queue.refuse(error);
       throw error;
     }
     this.queue.flush();

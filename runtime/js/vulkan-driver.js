@@ -92,6 +92,7 @@ class VulkanDriver {
       this.buffers.settleZeroing(false);
       this.queries.endRecording(false);
       this.images.rollBack();
+      queue.refuse(error);
       throw error;
     }
     this.buffers.settleZeroing(true);

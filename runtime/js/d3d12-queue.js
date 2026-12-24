@@ -27,8 +27,7 @@ class D3D12Queue extends NativeQueue {
     if (!list.handle) throw this.nativeError();
     const failed = this.native.submit(this.handle, list.handle, this.stream.words, this.stream.length, this.serial);
     this.lists.push(list);
-    if (failed) this.lose(this.native.error()); // resource states no longer match what the GPU has seen
-    else list.serial = this.serial;
+    if (!failed) list.serial = this.serial;
     this.onSent();
     return failed;
   }

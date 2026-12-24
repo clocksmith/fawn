@@ -115,9 +115,9 @@ const abandoned = new FinalizationRegistry(driver => { driver.close().catch(() =
 /** Where a driver reports loss. `core` is a WeakRef once the device exists; a loss before that is kept in `early`. */
 function createLossReceiver() {
   const receiver = { core: null, early: null, onLost: null };
-  receiver.onLost = message => {
+  receiver.onLost = (message, cause = null) => {
     if (receiver.core === null) receiver.early = message;
-    else receiver.core.deref()?.lose('unknown', message);
+    else receiver.core.deref()?.lose('unknown', message, cause);
   };
   return receiver;
 }

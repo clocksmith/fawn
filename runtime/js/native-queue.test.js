@@ -11,8 +11,9 @@ class FakeQueue extends NativeQueue {
     const native = { queue: () => 1, on_wake: (wake) => { host.wake = wake; }, failed: () => 0, hold() {}, release() {}, error: () => '',
       arm: (serial) => { host.armed.push(serial); return 0; }, close: () => { host.done = () => { throw new TypeError('the transport is closed'); }; },
       completed: () => { host.polls++; return host.done(); } };
-    super(native, 1, new WordStream(), { name: 'Fake', onLost() {} });
-    this.host = host;
+    const losses = [];
+    super(native, 1, new WordStream(), { name: 'Fake', onLost: (message, cause) => { losses.push({ message, cause }); } });
+    Object.assign(this, { host, losses });
   }
 
   send() { return this.host.refuses ? 1 : 0; }
@@ -82,4 +83,26 @@ test('a wait for work that cannot be submitted rejects, and does not throw at th
   queue.host.refuses = true;
   const wait = queue.wait(serial);
   await assert.rejects(wait, { code: DRIVER_ERROR.INTERNAL });
+});
+
+test('a refused submission loses the device once, and close() still waits for accepted work', async () => {
+  const queue = new FakeQueue(), { host, losses } = queue, running = queue.wait(queue.record());
+  queue.record();
+  host.refuses = true;
+  assert.throws(() => queue.flush(), { code: DRIVER_ERROR.INTERNAL });
+  assert.equal(losses.length, 1);
+  assert.match(losses[0].message, /^a submission could not run: Fake: /);
+  assert.equal(losses[0].cause.code, DRIVER_ERROR.INTERNAL);
+  host.refuses = false;
+  const later = queue.record();
+  assert.throws(() => queue.flush(), { code: DRIVER_ERROR.DEVICE_LOST });
+  await assert.rejects(queue.wait(later), { code: DRIVER_ERROR.DEVICE_LOST });
+  assert.deepEqual([queue.submitted, losses.length], [1, 1]);
+  const closed = queue.close();
+  await new Promise(setImmediate);
+  assert.ok(!queue.isClosed);
+  host.done = () => 1;
+  host.wake();
+  await Promise.all([running, closed]);
+  assert.ok(queue.isClosed);
 });

@@ -23,6 +23,7 @@ class NativeQueue {
     this.submitted = 0;
     this.completed = 0;
     this.lost = null;
+    this.refused = null; // why nothing is submitted any more
     this.waiters = [];
     this.retired = []; // { serial, handle }, oldest first
     this.upload = null; // the staging chunk being filled
@@ -117,10 +118,15 @@ class NativeQueue {
   flush() {
     const { stream } = this;
     if (!stream.length) return;
+    if (this.refused) throw this.refused;
     const failed = this.send();
     stream.length = 0;
     this.stagedBytes = 0;
-    if (failed) throw this.nativeError();
+    if (failed) {
+      const error = this.nativeError();
+      this.refuse(error);
+      throw error;
+    }
     this.submitted++;
     this.counters.submissions++;
     // A chunk may be filled from the start again once its last submission completes.
@@ -137,8 +143,13 @@ class NativeQueue {
     } catch (error) {
       return Promise.reject(error);
     }
+    if (this.refused) return Promise.reject(this.refused);
     // A failed submission leaves its number on the objects it touched, but no such work exists.
-    serial = Math.min(serial, this.submitted);
+    return this.reach(Math.min(serial, this.submitted), isUrgent);
+  }
+
+  /** Resolves when submitted work `serial` has completed. */
+  reach(serial, isUrgent = false) {
     if (isUrgent && !this.waiters.length) this.spin(serial);
     this.settle();
     if (this.lost) return Promise.reject(this.lost);
@@ -177,6 +188,18 @@ class NativeQueue {
     if (waiters.length && this.native.arm(waiters[0].serial)) this.settle();
   }
 
+  /**
+   * The driver could not record or submit the application's commands. They are gone, so later results would be wrong:
+   * nothing more is submitted and the device is lost. Accepted work still ends. A mistake of the application is only
+   * an error.
+   */
+  refuse(error) {
+    if (this.lost || this.refused || (error.code !== DRIVER_ERROR.OUT_OF_MEMORY && error.code !== DRIVER_ERROR.INTERNAL)) return;
+    const reason = error.message.startsWith(this.name) ? error.message : `${this.name}: ${error.message}`;
+    this.refused = new DriverError(DRIVER_ERROR.DEVICE_LOST, `a submission could not run: ${reason}`);
+    this.onLost(this.refused.message, error);
+  }
+
   checkFailure() {
     if (this.lost) return;
     const reason = new Uint8Array(REASON_BYTES);
@@ -194,12 +217,12 @@ class NativeQueue {
   async close() {
     let failure = null;
     try {
-      this.flush();
+      if (!this.refused) this.flush();
     } catch (error) {
       failure = error; // earlier work still runs
     }
     try {
-      if (!this.lost && !this.isIdle(this.submitted)) await this.wait(this.submitted);
+      if (!this.lost && !this.isIdle(this.submitted)) await this.reach(this.submitted);
       this.settle(); // answer every wait and free what is left
     } catch (error) {
       failure ??= error;
