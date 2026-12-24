@@ -1166,6 +1166,53 @@ yet observed, never a guaranteed state after submit. `tests/queue_sync_info.c`
 withholds fence observation at the real poll boundary to check the bit while work
 is unobserved and its clearing by work done and by host access to a used buffer.
 
+## Doe queue bundle extension
+
+A program that submits many small command buffers one by one pays the Vulkan
+driver for each `vkQueueSubmit`, and the GPU starts and ends each recording. For a
+queue that asks for it with `doeNativeQueueBundle(queue, limit)`, a submission
+continues the recording of the one before, as if both had been one
+`wgpuQueueSubmit` (`src/queue_bundle.c`). The Node package asks for it; a plain C
+caller sees no change.
+
+- Only `vkQueueSubmit` waits. Validation, error scopes, single use, resource
+  states and the place of queue writes are decided in `wgpuQueueSubmit`.
+- An idle queue gets its first submission at once. The next ones share a
+  recording until it is full, until the caller ends its turn with
+  `doeNativeQueueHandOver`, or until any call waits for work, asks about it, or
+  makes a recording of its own. If the program does nothing of that, the progress
+  worker submits it once the queue has no other work and the recording is 4 ms old.
+- A recording is full with `limit` dispatches and draws (the Node package takes
+  128) or 16 MiB of queue writes, and sooner if the work takes long: it holds only
+  as many as should finish in 50 ms, going by the time per item of work that
+  finished before. A driver ends a recording that runs for too long (amdgpu: 2 s
+  with current kernels), and a program may have split its work for that reason. The
+  time counts at once when it rises and falls by at most half with each look.
+- Work that nobody has timed counts as `limit` / 8, so 8 such items fill a
+  recording: everything until the first work has finished, and later a dispatch
+  with more than 4 times the workgroups that its pipeline has finished in one. A
+  program that warms up with small work and then runs its first real pass so gets
+  recordings of 8. Not seen are draws that get slower, a pipeline that takes longer
+  for the same workgroups, and the size of an indirect dispatch: up to `limit` of
+  those can share a recording before the first has finished.
+- A submission that should take more than 2 ms by itself does not wait for others:
+  it has little to gain, and the GPU may run dry meanwhile. If it joined some, all
+  of them go.
+- A submission is never divided. One that alone is as large as a full recording is
+  submitted on its own.
+- `wgpuBufferDestroy` and `wgpuTextureDestroy` submit it if the GPU still needs 1
+  MiB or more of the resource, so that a loop that makes, uses and destroys large
+  ones gets the memory back as the work finishes. Smaller ones wait in it.
+- The recording is one submission to everything below: one fence, one record on
+  the pending list. If the driver refuses it, all members end as failed and the
+  device is lost, as for a single submission. A member that cannot be recorded
+  ends them all too, because Vulkan cannot take commands back out; so validation
+  has to refuse before that what alone would only be an error.
+- A device that imports shared images, has a snapshot or writes the program
+  journal does not share recordings.
+
+`tests/queue_bundle.c` counts what reaches the driver and checks each of these rules.
+
 ## Doe adapter PCI identity extension
 
 `include/doe_native_adapter.h` declares `doeNativeAdapterGetPciIdentity`, the

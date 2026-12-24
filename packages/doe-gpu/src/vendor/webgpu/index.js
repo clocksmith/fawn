@@ -194,6 +194,9 @@ let doeLibraryOverrideMissing = null;
 let doeBuildMetadata;
 let libraryLoaded = false;
 const EXIT_WAIT_MS = 2000;
+const BUNDLE_LIMIT = 128; // Dispatches and draws whose submissions may share one recording; see doeNativeQueueBundle.
+/** The native queues that do this, with whether a hand-over at the end of the turn is due. */
+const bundlingQueues = new WeakMap();
 let exitWaitRegistered = false;
 let packagePipelineCacheExitHookRegistered = false;
 let nativeMetalCanvasBackend = null;
@@ -1088,6 +1091,16 @@ function updatePassIndexBufferState(pass, bufferNative, format, offset, size) {
   }
   pass._indexBuffer = { buffer: bufferNative, format, offset, size };
   return true;
+}
+
+/** What this turn of the program submits may reach the driver together, and all of it does when the turn ends. */
+function handOverAfterTurn(queue, queueNative) {
+  if (bundlingQueues.get(queueNative) !== false) return;
+  bundlingQueues.set(queueNative, true);
+  queueMicrotask(() => {
+    bundlingQueues.set(queueNative, false);
+    if (queue._native === queueNative) addon.queueHandOver(queueNative);
+  });
 }
 
 // Finished native command buffers only: one provider submit.
@@ -2185,6 +2198,7 @@ const fullSurfaceBackend = {
     } else {
       submitNodeMixedCommandBuffers(queue, deviceNative, queueNative, buffers);
     }
+    handOverAfterTurn(queue, queueNative);
   },
   // A write is queue work: the runtime may stage it, so onSubmittedWorkDone must
   // wait for it as it does for a submission.
@@ -2429,7 +2443,9 @@ const fullSurfaceBackend = {
     );
   },
   deviceGetQueue(native) {
-    return addon.deviceGetQueue(native);
+    const queueNative = addon.deviceGetQueue(native);
+    if (typeof addon.queueBundle === 'function' && addon.queueBundle(queueNative, BUNDLE_LIMIT)) bundlingQueues.set(queueNative, false);
+    return queueNative;
   },
   providerErrorMark,
   deviceTakeProviderErrors(device) {

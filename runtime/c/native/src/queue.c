@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "vulkan_writes.h"
+#include "queue_bundle.h"
 #include "surface.h"
 #include "snapshot.h"
 #include "metal_frontend.h"
@@ -153,7 +154,7 @@ native_failure native_record_resource_commands(native_command_handle *native, do
     return native_failure_status(NATIVE_UNSUPPORTED);
 }
 
-static void settle_resources(native_pending *pending, bool success)
+void native_settle_resources(native_pending *pending, bool success)
 {
     for (size_t i = 0; i < pending->count; ++i) {
         doe_resource_status terminal = success ? DOE_RESOURCE_OK : DOE_RESOURCE_EXECUTION_FAILED;
@@ -180,6 +181,8 @@ static native_queue_settlement settle_pending(native_device *device, bool poll)
         return native_d3d12_drain_pending(device);
     native_queue_settlement result = {.complete = true};
     bool running = false; /* An accepted submission was seen still running. */
+    uint64_t finished = 0; /* Work items (queue_bundle.c). */
+    struct timespec started = {0};
     native_pending **cursor = &device->pending;
     while (*cursor) {
         native_pending *pending = *cursor;
@@ -239,6 +242,8 @@ static native_queue_settlement settle_pending(native_device *device, bool poll)
         }
         if (released != NATIVE_OK) abort();
         *cursor = pending->next;
+        if (!finished) started = pending->started;
+        finished += pending->work ? pending->work : 1;
         /* Before any completion callback, so a client that waited finds its rows. */
         if (failure.status == NATIVE_OK && device->backend.kind == WGPUBackendType_Vulkan && native_journal_enabled())
             native_journal_draws(pending);
@@ -258,8 +263,10 @@ static native_queue_settlement settle_pending(native_device *device, bool poll)
             device->timestamp_normalizer = NULL;
             native_indirect_guards_release(device);
         }
-        settle_resources(pending, failure.status == NATIVE_OK);
+        native_bundle_proven(pending);
+        native_settle_resources(pending, failure.status == NATIVE_OK);
     }
+    if (finished) native_bundle_finished(device, &started, finished);
     return result;
 }
 
@@ -278,9 +285,12 @@ static native_queue_settlement take_settlement(native_device *device, bool poll,
 
 static native_queue_settlement consume_settlement(native_device *device, bool poll)
 {
-    /* Open writes join the pending list before anything settles or waits. */
-    return take_settlement(device, poll, device->backend.kind == WGPUBackendType_Vulkan ?
-        native_flush_vulkan_writes(device) : native_flush_metal_writes(device));
+    /* An open recording and then open writes join the pending list before
+     * anything settles or waits. */
+    native_failure handed = native_hand_over(device);
+    native_failure flushed = device->backend.kind == WGPUBackendType_Vulkan ?
+        native_flush_vulkan_writes(device) : native_flush_metal_writes(device);
+    return take_settlement(device, poll, handed.status != NATIVE_OK ? handed : flushed);
 }
 
 native_queue_settlement native_settle_pending(native_device *device)
@@ -449,7 +459,7 @@ static native_failure submit_pending(native_device *device, native_pending *pend
 {
     if (device->refusal.status != NATIVE_OK) {
         if (native_command_release(&pending->native) != NATIVE_OK) abort();
-        settle_resources(pending, false);
+        native_settle_resources(pending, false);
         return native_failure_status(NATIVE_DEVICE_LOST);
     }
     /* Other native submissions may already be encoded, but their commit must
@@ -459,7 +469,7 @@ static native_failure submit_pending(native_device *device, native_pending *pend
         native_failure failure = native_flush_metal_writes(device);
         if (failure.status != NATIVE_OK) {
             if (native_command_release(&pending->native) != NATIVE_OK) abort();
-            settle_resources(pending, false);
+            native_settle_resources(pending, false);
             return failure;
         }
     }
@@ -467,7 +477,7 @@ static native_failure submit_pending(native_device *device, native_pending *pend
         native_failure failure = native_flush_access_batch(device);
         if (failure.status != NATIVE_OK) {
             if (native_command_release(&pending->native) != NATIVE_OK) abort();
-            settle_resources(pending, false);
+            native_settle_resources(pending, false);
             return failure;
         }
     }
@@ -475,11 +485,15 @@ static native_failure submit_pending(native_device *device, native_pending *pend
         native_failure failure = native_flush_vulkan_writes(device);
         if (failure.status != NATIVE_OK) {
             if (native_command_release(&pending->native) != NATIVE_OK) abort();
-            settle_resources(pending, false);
+            native_settle_resources(pending, false);
             return failure;
         }
     }
+    /* No recording is made while another is open, because it would not see what
+     * that one does. New textures alone are cleared ahead of the open one. */
+    if (device->bundle.open && pending->open_writes != NATIVE_OPEN_WRITES_INDEPENDENT) abort();
     link_pending(device, pending);
+    native_bundle_started(device, pending);
     native_failure failure = native_command_submit(&pending->native);
     native_vulkan_writes_submitted(device, pending);
     /* Capture acceptance before polling can retire this command or report an
@@ -739,12 +753,15 @@ void wgpuQueueSubmit(WGPUQueue handle, size_t count, const WGPUCommandBuffer *ha
         else ++pending->count;
     }
     if (failure.status == NATIVE_OK && native_metal_host_copies(device, pending->resources, count)) {
-        settle_resources(pending, true);
+        native_settle_resources(pending, true);
         native_unlock(device);
         native_device_release(device);
         return;
     }
-    bool adopted_writes = false;
+    bool adopted_writes = false, continues = false;
+    if (failure.status == NATIVE_OK && device->bundle.limit > 1)
+        native_bundle_weigh(device, pending);
+    if (failure.status == NATIVE_OK && !native_bundle_admits(device, pending)) failure = native_hand_over(device);
     /* D3D12 materializes zero fills itself and adopts, not flushes, open writes. */
     if (failure.status == NATIVE_OK && device->backend.kind != WGPUBackendType_D3D12)
         failure = native_flush_initialization(device);
@@ -757,7 +774,12 @@ void wgpuQueueSubmit(WGPUQueue handle, size_t count, const WGPUCommandBuffer *ha
          * acquire and work share one submission. */
         native_command_handle batch = failure.status == NATIVE_OK ? native_take_access_batch(device) :
             (native_command_handle){0};
+        native_pending *const open = native_bundle_open(device);
+        if (failure.status == NATIVE_OK && open && !native_bundle_reserve(open, count))
+            failure = native_failure_status(NATIVE_OUT_OF_MEMORY);
+        continues = open && failure.status == NATIVE_OK;
         if (batch.kind) pending->native = batch;
+        else if (continues) pending->native = open->native;
         else if (failure.status == NATIVE_OK) failure = native_command_create(&device->backend, &pending->native);
         if (failure.status == NATIVE_OK && device->backend.kind == WGPUBackendType_Vulkan)
             failure = native_adopt_vulkan_writes(device, pending);
@@ -774,7 +796,10 @@ void wgpuQueueSubmit(WGPUQueue handle, size_t count, const WGPUCommandBuffer *ha
             failure = native_failure_status(native_from_vulkan(
                 doe_vk_commands_external_release_acquired(pending->native.value.vulkan, NULL)));
     }
-    if (failure.status == NATIVE_OK) {
+    if (continues && failure.status == NATIVE_OK) failure = native_bundle_join(device, pending);
+    else if (failure.status == NATIVE_OK && native_bundle_waits(device, pending))
+        native_bundle_begin(device, pending);
+    else if (failure.status == NATIVE_OK) {
         /* Recovery preserves the original submission failure; successful release
          * is the backend's proof of terminal or never-dispatched ownership. */
         bool submitted = false;
@@ -788,8 +813,9 @@ void wgpuQueueSubmit(WGPUQueue handle, size_t count, const WGPUCommandBuffer *ha
         if (adopted_writes && submitted) native_d3d12_writes_submitted(device);
 #endif
     } else {
-        if (native_command_release(&pending->native) != NATIVE_OK) abort();
-        settle_resources(pending, false);
+        if (continues) native_bundle_abandon(device, failure);
+        else if (native_command_release(&pending->native) != NATIVE_OK) abort();
+        native_settle_resources(pending, false);
         /* A command buffer is single-use: any failed submit (validation or a
          * backend OOM/internal failure) consumes every command buffer it names
          * on this device, so a resubmission is a validation error. */
@@ -821,6 +847,7 @@ uint32_t doeNativeQueueSyncInfo(WGPUQueue handle)
         (device->backend.value.vulkan.caps.timeline_enabled ? DOE_NATIVE_QUEUE_SYNC_TIMELINE_SEMAPHORE :
          DOE_NATIVE_QUEUE_SYNC_FENCE_POOL);
     native_lock(device);
+    if (device->bundle.open) bits |= DOE_NATIVE_QUEUE_SYNC_DEFERRED_SUBMISSIONS;
     /* A command record leaves the pending list once its completion or failure
      * has been observed; surface records are presentation cleanup, not work. */
     for (const native_pending *pending = device->pending; pending; pending = pending->next) {

@@ -137,6 +137,8 @@ PFN_doeNativeWaitSubmittedWork pfn_doeNativeWaitSubmittedWork = NULL;
 PFN_doeNativeQueueFlush pfn_doeNativeQueueFlush = NULL;
 PFN_doeNativeQueueFlushBreakdown pfn_doeNativeQueueFlushBreakdown = NULL;
 PFN_doeNativeQueueSyncInfo pfn_doeNativeQueueSyncInfo = NULL;
+PFN_doeNativeQueueBundle pfn_doeNativeQueueBundle = NULL;
+PFN_doeNativeQueueHandOver pfn_doeNativeQueueHandOver = NULL;
 PFN_doeNativeQueuePipelineCacheInfo pfn_doeNativeQueuePipelineCacheInfo = NULL;
 PFN_doeNativeQueuePipelineCacheWarmupCount pfn_doeNativeQueuePipelineCacheWarmupCount = NULL;
 PFN_doeNativeQueuePipelineCacheWarmupNs pfn_doeNativeQueuePipelineCacheWarmupNs = NULL;
@@ -380,6 +382,8 @@ static void reset_loaded_symbols(void) {
     pfn_doeNativeQueueFlush = NULL;
     pfn_doeNativeQueueFlushBreakdown = NULL;
     pfn_doeNativeQueueSyncInfo = NULL;
+    pfn_doeNativeQueueBundle = NULL;
+    pfn_doeNativeQueueHandOver = NULL;
     pfn_doeNativeQueuePipelineCacheInfo = NULL;
     pfn_doeNativeQueuePipelineCacheWarmupCount = NULL;
     pfn_doeNativeQueuePipelineCacheWarmupNs = NULL;
@@ -657,6 +661,8 @@ napi_value doe_load_library(napi_env env, napi_callback_info info) {
     pfn_doeNativeQueueFlush = (PFN_doeNativeQueueFlush)LIB_SYM(g_lib, "doeNativeQueueFlush");
     pfn_doeNativeQueueFlushBreakdown = (PFN_doeNativeQueueFlushBreakdown)LIB_SYM(g_lib, "doeNativeQueueFlushBreakdown");
     pfn_doeNativeQueueSyncInfo = (PFN_doeNativeQueueSyncInfo)LIB_SYM(g_lib, "doeNativeQueueSyncInfo");
+    pfn_doeNativeQueueBundle = (PFN_doeNativeQueueBundle)LIB_SYM(g_lib, "doeNativeQueueBundle");
+    pfn_doeNativeQueueHandOver = (PFN_doeNativeQueueHandOver)LIB_SYM(g_lib, "doeNativeQueueHandOver");
     pfn_doeNativeQueuePipelineCacheInfo = (PFN_doeNativeQueuePipelineCacheInfo)LIB_SYM(g_lib, "doeNativeQueuePipelineCacheInfo");
     pfn_doeNativeQueuePipelineCacheWarmupCount = (PFN_doeNativeQueuePipelineCacheWarmupCount)LIB_SYM(g_lib, "doeNativeQueuePipelineCacheWarmupCount");
     pfn_doeNativeQueuePipelineCacheWarmupNs = (PFN_doeNativeQueuePipelineCacheWarmupNs)LIB_SYM(g_lib, "doeNativeQueuePipelineCacheWarmupNs");

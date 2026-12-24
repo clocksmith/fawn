@@ -8,6 +8,7 @@
  * first adds its release to the batch, and later work reacquires from the
  * queue's own release. Submissions go through the existing pending owner
  * without a CPU wait. No CPU copy or substitute path. */
+#include "queue_bundle.h"
 #include "shared_memory_internal.h"
 #include "doe_vk_external.h"
 #include <stdlib.h>
@@ -117,6 +118,7 @@ WGPUSharedTextureMemory native_vulkan_import_shared_memory(native_device *device
     native_device_retain(device);
     native_lock(device);
     native_failure failure = native_failure_status(native_device_result(device));
+    native_bundle_forbid(device);
     if (failure.status == NATIVE_OK) {
         doe_vk_error detail = {0};
         doe_vk_status status = doe_vk_texture_import_opaque_fd(device->backend.value.vulkan.context, &desc,

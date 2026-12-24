@@ -148,6 +148,8 @@ napi_value doe_queue_submit_batched(napi_env env, napi_callback_info info);
 napi_value doe_prewarm_prepared_dispatches(napi_env env, napi_callback_info info);
 napi_value doe_native_fast_path_info(napi_env env, napi_callback_info info);
 napi_value doe_queue_sync_info(napi_env env, napi_callback_info info);
+napi_value doe_queue_bundle(napi_env env, napi_callback_info info);
+napi_value doe_queue_hand_over(napi_env env, napi_callback_info info);
 napi_value doe_queue_pipeline_cache_info(napi_env env, napi_callback_info info);
 napi_value doe_queue_pipeline_cache_flush(napi_env env, napi_callback_info info);
 napi_value doe_compute_dispatch_flush_and_map_sync(napi_env env, napi_callback_info info);
@@ -332,6 +334,8 @@ napi_value doe_module_init(napi_env env, napi_value exports) {
         EXPORT_FN("prewarmPreparedDispatches",                 doe_prewarm_prepared_dispatches),
         EXPORT_FN("nativeFastPathInfo",                       doe_native_fast_path_info),
         EXPORT_FN("queueSyncInfo",                            doe_queue_sync_info),
+        EXPORT_FN("queueBundle",                              doe_queue_bundle),
+        EXPORT_FN("queueHandOver",                            doe_queue_hand_over),
         EXPORT_FN("queuePipelineCacheInfo",                   doe_queue_pipeline_cache_info),
         EXPORT_FN("queuePipelineCacheFlush",                  doe_queue_pipeline_cache_flush),
         EXPORT_FN("flushAndMapSync",                          doe_compute_dispatch_flush_and_map_sync),

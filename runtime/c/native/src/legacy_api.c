@@ -37,6 +37,7 @@ void wgpuDeviceTick(WGPUDevice handle)
     if (!device) return;
     native_device_retain(device);
     native_lock(device);
+    native_hand_over_quietly(device);
     native_progress_pending(device);
     native_unlock(device);
     native_device_release(device);

@@ -536,6 +536,8 @@ DECL_PFN(bool, doeNativeWaitSubmittedWork, (uint64_t timeout_ns));
 DECL_PFN(void, doeNativeQueueFlush, (void*));
 DECL_PFN(void, doeNativeQueueFlushBreakdown, (void*, uint64_t*, uint64_t*, uint64_t*));
 DECL_PFN(uint32_t, doeNativeQueueSyncInfo, (void*));
+DECL_PFN(bool, doeNativeQueueBundle, (void*, uint32_t limit));
+DECL_PFN(void, doeNativeQueueHandOver, (void*));
 DECL_PFN(uint32_t, doeNativeQueuePipelineCacheInfo, (void*));
 DECL_PFN(uint64_t, doeNativeQueuePipelineCacheWarmupCount, (void*));
 DECL_PFN(uint64_t, doeNativeQueuePipelineCacheWarmupNs, (void*));

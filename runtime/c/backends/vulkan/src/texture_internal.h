@@ -33,6 +33,7 @@ struct doe_vk_texture {
     doe_vk_texture *retired_frame_next; /* Surface generation owns retained, stale frames. */
     VkImage image;
     VkDeviceMemory memory;
+    uint64_t memory_bytes;
     /* Mutable-format list (image format first); zero count when immutable. */
     doe_vk_texture_format view_formats[2];
     uint32_t view_format_count;

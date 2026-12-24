@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "surface.h"
+#include "queue_bundle.h"
 #include "provider_pin.h"
 #include "d3d12_frontend.h"
 #include "../../backends/metal/src/progress.h"
@@ -44,6 +45,7 @@ static bool recover_refused(native_device *device)
  * public-call retirement. */
 static bool progress_needed(const native_device *device)
 {
+    if (device->bundle.open) return true;
     return device->pending && (device->backend.kind != WGPUBackendType_Metal ||
         native_metal_completion_armed(device) || native_async_pending(device) ||
         native_metal_release_wanted(device));
@@ -65,7 +67,7 @@ static void pending_progress(void *identity)
                 doe_condition_wait(&device->pending_changed, &device->mutex);
             if (waited.status != DOE_HOST_OK) abort();
         }
-        if (!device->pending) {
+        if (!device->pending && !device->bundle.open) {
             device->pending_progress_ready = false;
             bool join = device->pending_progress_join;
             native_unlock(device);
@@ -120,6 +122,20 @@ static void pending_progress(void *identity)
          * mutex on the next iteration. Metal no longer waits here (owner
          * decision 2026-10-31): its completed handler signals pending_changed. */
         native_pending *oldest_record = oldest_in_flight(device);
+        struct timespec due, bundle_now;
+        const bool open = native_bundle_due(device, &due);
+        if (open && !oldest_record && (doe_monotonic_now(&bundle_now).status != DOE_HOST_OK ||
+                doe_time_reached(&bundle_now, &due))) {
+            /* The queue has nothing left to do, and the program may be busy with
+             * something else for long: what is open goes now. */
+            native_hand_over_quietly(device);
+            if (device->refusal.status != NATIVE_OK || native_device_lost(device)) {
+                native_unlock(device);
+                (void)native_loss_report(device);
+                native_lock(device);
+            }
+            continue;
+        }
         if (!oldest_record && recover_refused(device)) continue; /* Now terminal: retire it. */
         native_command_handle *oldest = oldest_record ? &oldest_record->native : NULL;
         /* Commands can be freed and reallocated at the same address while the
@@ -163,7 +179,7 @@ static void pending_progress(void *identity)
         }
 #endif
         if (!oldest) signalled_serial = 0;
-        if (device->pending) {
+        if (device->pending || open) {
             struct timespec now, deadline;
             doe_host_result clock = doe_monotonic_now(&now);
             if (clock.status == DOE_HOST_OK) clock = doe_time_add(&now, wait_ns, &deadline);
@@ -175,6 +191,7 @@ static void pending_progress(void *identity)
                 native_lock(device);
                 continue;
             }
+            if (open && !oldest_record && doe_time_reached(&deadline, &due)) deadline = due;
             /* Only this worker waits: its recursive device mutex is held at
              * depth1 here; all recursive helpers above returned balanced. */
             doe_host_result waited = device->metal_completion ?

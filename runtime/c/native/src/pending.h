@@ -34,5 +34,9 @@ struct native_pending {
     struct doe_vk_surface *frame; /* Present commands borrow their backend surface lease. */
     struct native_surface *surface;
     bool armed, ready;
+    /* Dispatches and draws, at least 1 once submitted, and what they count
+     * against the limit of a recording (queue_bundle.c). */
+    uint64_t work, weight;
+    struct timespec started; /* When the queue got it (queue_bundle.c). */
 };
 #endif

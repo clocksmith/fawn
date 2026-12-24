@@ -350,7 +350,7 @@ void native_device_release(void *identity)
     if (!last) return;
     /* Pending resource submissions hold device leases, so finalization cannot
      * race or discard an unresolved backend obligation. */
-    if (device->pending) abort();
+    if (device->pending || device->bundle.open) abort();
     const bool counted = native_exit_wait_remove(device);
     native_identity_worker_finish(&device->identity_worker);
     native_blob_publisher_finish(device);
@@ -583,6 +583,7 @@ void wgpuDeviceDestroy(WGPUDevice handle)
     doe_resource_buffer *mark_sink = first ? device->mark_sink : NULL;
     if (first) device->mark_sink = NULL;
     if (first) {
+        native_hand_over_quietly(device);
         /* Destruction does not observe a queue error. Poll without consuming
          * its receipt; a later work-done callback must retain the first detail. */
         native_progress_pending(device);

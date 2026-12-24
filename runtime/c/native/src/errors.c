@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+#include "doe_native_queue.h"
 #include "internal.h"
 #include <stdio.h>
 #include <string.h>
@@ -35,6 +36,8 @@ void wgpuDevicePushErrorScope(WGPUDevice handle, WGPUErrorFilter filter)
 {
     native_device *device = (native_device *)handle;
     if (!device) return;
+    /* A refusal of earlier work belongs to the scope that is open now. */
+    doeNativeQueueHandOver((WGPUQueue)handle);
     doe_error_scope_result result = doe_error_scope_push(device->errors, (uint32_t)filter);
     if (result.status != DOE_ERROR_SCOPE_OK && result.status != DOE_ERROR_SCOPE_LIMIT)
         native_error(device, WGPUErrorType_Internal, "error scope push failed");
@@ -72,6 +75,7 @@ WGPUFuture wgpuDevicePopErrorScope(WGPUDevice handle, WGPUPopErrorScopeCallbackI
     native_device *device = (native_device *)handle;
     if (!device || callback.nextInChain) return (WGPUFuture){0};
     native_device_retain(device);
+    doeNativeQueueHandOver((WGPUQueue)handle);
     error_delivery delivery = {.callback=callback, .status=WGPUPopErrorScopeStatus_Success,
         .type=WGPUErrorType_NoError};
     doe_error_scope_result result = doe_error_scope_pop(device->errors, capture_error, &delivery, NULL);

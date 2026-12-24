@@ -8,9 +8,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* A destroyed buffer of this size that the GPU still uses is worth a thread wake. */
-#define RELEASE_SOON_BYTES (UINT64_C(1) << 20)
-
 void native_buffer_release(void *userdata, void *handle)
 {
     (void)userdata;
@@ -169,13 +166,16 @@ void wgpuBufferDestroy(WGPUBuffer handle)
         if (payload->shared_upload) native_shared_upload_leave(payload);
         native_progress_pending(device);
         if (doe_mtl_buffer_evict(payload->handle.metal) != DOE_MTL_OK) abort();
-        if (doe_mtl_buffer_owner(payload->handle.metal) && doe_mtl_buffer_size(payload->handle.metal) >= RELEASE_SOON_BYTES)
+        if (doe_mtl_buffer_owner(payload->handle.metal) && doe_mtl_buffer_size(payload->handle.metal) >= NATIVE_RELEASE_SOON_BYTES)
             native_metal_release_soon(device);
     } else if (device->backend.kind == WGPUBackendType_D3D12 && payload->handle.d3d12) {
         failure = native_d3d12_buffer_evict(payload);
     } else if (device->backend.kind == WGPUBackendType_Vulkan && payload->handle.vulkan) {
         /* As on Metal. Only a buffer in use needs a look at what has finished. */
         if (doe_vk_buffer_busy(payload->handle.vulkan)) native_progress_pending(device);
+        /* Submissions that share a recording would all keep it until the last is done. */
+        if (doe_vk_buffer_busy(payload->handle.vulkan) && doe_vk_buffer_size(payload->handle.vulkan) >= NATIVE_RELEASE_SOON_BYTES)
+            native_hand_over_quietly(device);
         if (doe_vk_buffer_evict(payload->handle.vulkan) != DOE_VK_OK) abort();
     }
     native_unlock(device);

@@ -8,6 +8,7 @@
 #define DOE_NATIVE_QUEUE_H
 #include "doe_native_extension.h"
 #include "webgpu.h"
+#include <stdbool.h>
 #include <stdint.h>
 #ifdef __cplusplus
 extern "C" {
@@ -25,6 +26,17 @@ enum {
     DOE_NATIVE_QUEUE_SYNC_DEFERRED_SUBMISSIONS = 1u << 3,
 };
 DOE_NATIVE_EXTENSION uint32_t doeNativeQueueSyncInfo(WGPUQueue queue);
+
+/* For a program that submits many small command buffers one by one: submissions
+ * with together up to `limit` dispatches and draws reach the driver as one, in
+ * their order, and fewer if they take long or have not run before. Everything
+ * else about a submission still happens in wgpuQueueSubmit. Every call that waits
+ * for work or asks about it hands over what is open, and so does the library
+ * after a few milliseconds once the queue has no other work. 0 and 1, the
+ * default, end it. False if the backend does not do this: nothing changes then. */
+DOE_NATIVE_EXTENSION bool doeNativeQueueBundle(WGPUQueue queue, uint32_t limit);
+/* Hands over what is open now, for a program that has no more to submit. */
+DOE_NATIVE_EXTENSION void doeNativeQueueHandOver(WGPUQueue queue);
 #ifdef __cplusplus
 }
 #endif

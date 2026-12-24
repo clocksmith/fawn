@@ -183,6 +183,8 @@ void doe_vk_texture_release(doe_vk_texture *texture);
  * view. BUSY, changing nothing, for a borrowed (surface) image or one a
  * presentation owns. */
 doe_vk_status doe_vk_texture_evict(doe_vk_texture *texture);
+/* The memory that evict could not free now, because commands use the image. */
+uint64_t doe_vk_texture_held_bytes(const doe_vk_texture *texture);
 
 /* Native aspect bits. ALL selects every aspect of the format: required for color
  * and for texture-to-texture copies. Buffer copies of a combined depth/stencil

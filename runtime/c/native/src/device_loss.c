@@ -108,6 +108,7 @@ void native_loss_complete(native_loss *loss, WGPUDeviceLostReason reason, const 
 
 void native_device_refused(native_device *device, native_failure failure)
 {
+    native_hand_over_quietly(device); /* What came before the refused work still runs. */
     /* Work with an unknown result may have run, so it was not refused; and a
      * backend that lost the device says so itself. */
     if (failure.status != NATIVE_UNKNOWN && device->refusal.status == NATIVE_OK && !native_device_lost(device)) device->refusal = failure;

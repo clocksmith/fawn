@@ -237,6 +237,7 @@ void wgpuTextureDestroy(WGPUTexture handle)
          * waiting, so that use retires with the queue's work. */
         flushed = native_flush_initialization(device);
         native_progress_pending(device);
+        if (doe_vk_texture_held_bytes(payload->texture) >= NATIVE_RELEASE_SOON_BYTES) native_hand_over_quietly(device);
         doe_vk_status evicted = doe_vk_texture_evict(payload->texture);
         if (evicted != DOE_VK_OK && evicted != DOE_VK_BUSY) abort();
     } else if (device->backend.kind == WGPUBackendType_Metal && payload && payload->metal) {

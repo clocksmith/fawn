@@ -91,6 +91,7 @@ static bool device_is_running(native_device *device)
     if (device->backend.kind != WGPUBackendType_Vulkan) return false;
     bool running = false;
     native_lock(device);
+    native_hand_over_quietly(device);
     if (device->pending) native_progress_pending(device);
     if (native_backend_status(&device->backend) != NATIVE_DEVICE_LOST)
         for (native_pending *pending = device->pending; pending && !running; pending = pending->next)

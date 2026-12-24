@@ -98,6 +98,14 @@ typedef struct native_device {
     native_command_handle access_batch;
     const void *access_batch_memory;
     doe_vk_writes *vulkan_writes; /* Vulkan: queue writes for the next submission (vulkan_writes.c). */
+    struct { /* Vulkan: submissions that share one recording (queue_bundle.c). */
+        struct native_pending *open;
+        uint32_t limit; /* The most work one recording may hold. */
+        uint64_t write_bytes;
+        uint64_t item_ns; /* What finished work took per item; 0 before any has. */
+        struct timespec due, finished; /* Of the open recording; of the last one that ended. */
+        bool forbidden;
+    } bundle;
     /* Metal: one open command that owns the staged queue writes listed here,
      * and the buffer small writes are staged in (metal_writes.c). */
     native_command_handle metal_writes;
@@ -236,6 +244,7 @@ typedef struct native_pipeline {
     /* A shader that reads a linear index bounds the workgroups of one dispatch: no
      * index may pass u32. 0: no such bound. Its indirect dispatches need a guard of their own. */
     uint32_t maximum_groups;
+    uint64_t proven_groups; /* The most workgroups of one dispatch that has finished (queue_bundle.c). */
     union {
         doe_vk_dispatch_validator *vulkan;
         doe_mtl_dispatch_guard *metal;
@@ -412,6 +421,14 @@ typedef struct native_queue_settlement {
     native_failure failure;
     uint64_t failure_serial; /* Submission of failure; zero for non-submission errors. */
 } native_queue_settlement;
+/* Submits the recording that is still open for more submissions, if there is
+ * one (queue_bundle.c). A refusal is recorded like that of a submission. */
+native_failure native_hand_over(native_device *device);
+/* A destroyed resource of this size that the GPU still uses is worth a thread
+ * wake (Metal) or a submission of its own (Vulkan). */
+#define NATIVE_RELEASE_SOON_BYTES (UINT64_C(1) << 20)
+/* For a caller that reports no failure: the next public call that asks gets it. */
+void native_hand_over_quietly(native_device *device);
 native_queue_settlement native_settle_pending(native_device *device);
 native_queue_settlement native_d3d12_drain_pending(native_device *device);
 /* Observes completion without blocking: running work stays linked and is not

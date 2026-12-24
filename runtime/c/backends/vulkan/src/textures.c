@@ -383,6 +383,7 @@ doe_vk_status doe_vk_texture_create(doe_vk_context *context,
     };
     status = doe_vk_result(context, context->vk.vkAllocateMemory(context->device, &allocate, NULL, &texture->memory), "vkAllocateMemory image", error);
     if (status != DOE_VK_OK) goto failed;
+    texture->memory_bytes = requirements.size;
     status = doe_vk_result(context, context->vk.vkBindImageMemory(context->device, texture->image, texture->memory, 0), "vkBindImageMemory", error);
     if (status != DOE_VK_OK) goto failed;
     *out = texture;
@@ -433,6 +434,10 @@ doe_vk_status doe_vk_texture_evict(doe_vk_texture *texture) {
     }
     free_image(texture);
     return DOE_VK_OK;
+}
+
+uint64_t doe_vk_texture_held_bytes(const doe_vk_texture *texture) {
+    return texture != NULL && !texture->evicted && texture->command_uses != 0 ? texture->memory_bytes : 0;
 }
 
 void doe_vk_texture_use_released(doe_vk_texture *texture) {

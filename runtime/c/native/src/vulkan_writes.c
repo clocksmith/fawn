@@ -47,6 +47,8 @@ void native_vulkan_writes_submitted(native_device *device, const native_pending 
 native_failure native_flush_vulkan_writes(native_device *device)
 {
     if (!doe_vk_writes_count(device->vulkan_writes)) return native_failure_status(NATIVE_OK);
+    native_failure handed = native_hand_over(device); /* The writes came after it. */
+    if (handed.status != NATIVE_OK) return handed;
     if (native_device_lost(device)) {
         doe_vk_writes_clear(device->vulkan_writes); /* Lost with the device. */
         return native_failure_status(NATIVE_OK);

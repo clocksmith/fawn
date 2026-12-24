@@ -17,6 +17,8 @@ const OPTIONAL_FAST_PATHS = new Set([
   'computePassDispatchBound',
   'createBufferBindGroupFlat4',
   'createPipelineLayoutOne',
+  // Without it every submission reaches the driver on its own.
+  'queueBundle',
   'queueSubmitOne',
   'queueWriteBufferBatch',
   'queueWriteBufferBatchDataPtrs',
