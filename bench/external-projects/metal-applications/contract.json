@@ -1,6 +1,6 @@
 {
-  "id": "metal-applications-v2",
-  "question": "Do unchanged WebGPU applications run faster on Apple silicon with Doe's Node package than with Dawn's, with the same results and no worse tail or memory?",
+  "id": "unchanged-applications-v3",
+  "question": "Do unchanged WebGPU applications run faster with Doe's Node package than with Dawn's on the same computer, with the same results and no worse tail or memory?",
   "rule": { "noiseLow": 0.95, "noiseHigh": 1.05, "speedupLow": 1.15, "tailHigh": 1.05, "memoryHigh": 1.05 },
   "applications": [
     { "name": "fluid", "role": "primary", "blocks": 16, "warm": 60, "samples": 300, "providers": ["doe", "doe-js"], "check": { "warm": 0, "samples": 30, "tolerance": 1e-3 } },

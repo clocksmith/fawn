@@ -1,10 +1,10 @@
-# Unchanged applications on Metal: Doe against Dawn
+# Unchanged applications: Doe against Dawn
 
-Seven published WebGPU applications run in Node on Apple silicon, once with
-Dawn's package (`webgpu`) and once with Doe's (`doe-gpu`), whose C and JavaScript
-runtimes are measured separately. [contract.json](contract.json) fixes the
-applications, their versions and inputs, the sample counts and the rule. It was
-committed before the measurement.
+Seven published WebGPU applications run in Node, on macOS (Metal) or Windows
+(Direct3D 12), once with Dawn's package (`webgpu`) and once with Doe's (`doe-gpu`),
+whose C and JavaScript runtimes are measured separately.
+[contract.json](contract.json) fixes the applications, their versions and inputs,
+the sample counts and the rule. It was committed before the measurement.
 
 | Application | What runs | A sample |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ committed before the measurement.
 The first three are the primary comparison. The others are reported whatever
 they show.
 
-There are two results, both of 2026-12-24:
+There are two results on Apple silicon, both of 2026-12-24:
 [the first run](../../../reports/benchmarks/apple-metal/20261224-applications/README.md),
 with version 1 of the contract, and
 [the second](../../../reports/benchmarks/apple-metal/20261224-applications-2/README.md),
@@ -67,16 +67,21 @@ A process that fails is recorded, and its application then gets no verdict.
   which WGSL allows. The simulation makes such differences grow, so outputs are
   compared after 30 frames.
 - `umap` leaves out the neighbour graph, which the library builds on the CPU.
-- Peak memory is macOS's peak footprint of the whole process, GPU memory included.
-- A Vulkan result on AMD hardware is a separate question.
+- Version 3 allows Windows. The applications, inputs, counts and rule are those of
+  version 2. The authors had seen exploratory results on the Windows computer when
+  they froze it.
+- Peak memory on macOS is the peak footprint of the whole process, GPU memory
+  included. Windows keeps no peak of GPU memory, so there it is the peak working set
+  and the GPU memory that the process holds after its last sample.
+- Vulkan is a separate question: the harness does not run on Linux yet.
 
 ## Prepare a workspace
 
 `WORK` is any empty folder. Copy `package.json`, `package-lock.json` and `dawn/`
-into it, run `npm install --ignore-scripts --omit=optional` in `WORK` and in
+into it, run `npm ci --ignore-scripts --omit=optional` in `WORK` and in
 `WORK/dawn`, and add the inputs named in the contract: a clone of jax-js at its
-commit, and the `mnist`, `mobilenet`, `minilm` and `gemma` folders. `compare.mjs`
-stops if anything differs.
+commit (on Windows with `-c core.autocrlf=false`), and the `mnist`, `mobilenet`,
+`minilm` and `gemma` folders. `compare.mjs` stops if anything differs.
 
 ## Run
 
@@ -84,6 +89,9 @@ stops if anything differs.
 node compare.mjs --workspace WORK --doe ../../../packages/doe-gpu \
   --library PATH/libwebgpu_doe_c.dylib --out OUT
 ```
+
+On Windows the library is `webgpu_doe_c.dll`, and `--dxc PATH/dxcompiler.dll` gives
+the JavaScript runtime its shader compiler.
 
 `OUT/processes.jsonl` gets every process with its samples, and `OUT/summary.json`
 the ratios and verdicts. `--application NAME` and `--blocks N` run a trial, which

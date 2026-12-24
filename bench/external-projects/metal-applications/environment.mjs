@@ -4,11 +4,10 @@
 import { registerHooks } from 'node:module';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { libraries } from './platform.mjs';
 
 const HARNESS = new URL('./', import.meta.url).href;
-/** The GPU library that a process of each provider must load, and the only one it may load. */
-const LIBRARIES = { dawn: /^dawn\.node$/, doe: /^libwebgpu_doe_c\.dylib$/, 'doe-js': /^doe-js-metal-\w+\.node$/ };
-const PROVIDERS = Object.keys(LIBRARIES);
+const PROVIDERS = Object.keys(libraries);
 /** Some applications load one of these over the provider that is already installed. */
 const PROVIDER_PACKAGES = ['webgpu', 'doe-gpu'];
 
@@ -26,10 +25,11 @@ function useWorkspace(workspace) {
 }
 
 /** `doe` and `doe-js` are the same package with its C or its JavaScript runtime. */
-async function installProvider(name, { path, doePackage, doeLibrary }) {
+async function installProvider(name, { path, doePackage, doeLibrary, dxc }) {
   if (!PROVIDERS.includes(name)) throw new Error(`unknown provider ${name}; use one of ${PROVIDERS.join(', ')}`);
   if (name === 'doe') process.env.DOE_WEBGPU_LIB = resolve(doeLibrary);
   if (name === 'doe-js') process.env.DOE_WEBGPU_RUNTIME = 'js';
+  if (name === 'doe-js' && dxc) process.env.DOE_JS_DXC_DLL = resolve(dxc);
   const entry = name === 'dawn' ? path('dawn/node_modules/webgpu/index.js') : join(resolve(doePackage), 'src/index.js');
   const provider = await import(pathToFileURL(entry).href);
   Object.assign(globalThis, provider.globals);
@@ -37,12 +37,12 @@ async function installProvider(name, { path, doePackage, doeLibrary }) {
   Object.defineProperty(globalThis, 'navigator', { value: navigator, configurable: true });
 }
 
-/** Throws unless this process loaded the library of `name` and no other provider's. Returns its path. */
+/** The path of the GPU library this process loaded. Throws unless it is that of `name`, and the only one. */
 function loadedLibrary(name) {
   process.report.excludeNetwork = true;
   const { sharedObjects } = process.report.getReport();
-  const found = sharedObjects.filter(file => Object.values(LIBRARIES).some(library => library.test(basename(file))));
-  if (found.length !== 1 || !LIBRARIES[name].test(basename(found[0])))
+  const found = sharedObjects.filter(file => Object.values(libraries).some(library => library.test(basename(file))));
+  if (found.length !== 1 || !libraries[name].test(basename(found[0])))
     throw new Error(`a process for ${name} loaded ${found.join(', ') || 'no GPU library'}`);
   return found[0];
 }

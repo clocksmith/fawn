@@ -1,20 +1,22 @@
 #!/usr/bin/env node
 // Runs the comparison that contract.json freezes and applies its rule.
-// usage: compare.mjs --workspace DIR --doe DIR --library FILE --out DIR [--application NAME]... [--blocks N]
+// usage: compare.mjs --workspace DIR --doe DIR --library FILE --out DIR [--dxc FILE] [--application NAME]... [--blocks N]
+// --dxc is the DirectX compiler for Doe's JavaScript runtime on Windows.
 // --application and --blocks are for trials; a run with either is marked as one.
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { cpus, homedir, loadavg, tmpdir, totalmem } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { describe } from './platform.mjs';
 import { judge, largestDifference, pairedRatio } from './statistics.mjs';
 
 const text = { type: 'string' };
 const { values: options } = parseArgs({
-  options: { workspace: text, doe: text, library: text, out: text, blocks: text, application: { type: 'string', multiple: true } },
+  options: { workspace: text, doe: text, library: text, dxc: text, out: text, blocks: text, application: { type: 'string', multiple: true } },
 });
 const contract = JSON.parse(readFileSync(new URL('./contract.json', import.meta.url)));
 const applications = contract.applications.filter(({ name }) => options.application?.includes(name) ?? true)
@@ -27,8 +29,8 @@ const sha256 = data => createHash('sha256').update(data).digest('hex');
 /** One digest for a file, or for every file below a folder with its relative name. */
 function digest(path) {
   if (statSync(path).isFile()) return sha256(readFileSync(path));
-  const files = readdirSync(path, { recursive: true }).map(name => join(path, name)).filter(file => statSync(file).isFile()).sort();
-  return sha256(files.map(file => `${sha256(readFileSync(file))}  ${relative(path, file)}\n`).join(''));
+  const files = readdirSync(path, { recursive: true }).filter(name => statSync(join(path, name)).isFile()).map(name => name.replaceAll(sep, '/')).sort();
+  return sha256(files.map(name => `${sha256(readFileSync(join(path, name)))}  ${name}\n`).join(''));
 }
 
 /** Throws unless the workspace holds exactly the inputs of the contract. */
@@ -48,17 +50,14 @@ function checkInputs() {
 }
 
 function describeMachine() {
-  return {
-    chip: cpus()[0].model, memoryBytes: totalmem(), macOS: `${run('sw_vers', '-productVersion')} (${run('sw_vers', '-buildVersion')})`,
-    node: process.version, power: run('pmset', '-g', 'batt').split('\n')[0],
-  };
+  return { chip: cpus()[0].model.trim(), memoryBytes: totalmem(), node: process.version, ...describe() };
 }
 
 /** Runs one process. A failure comes back as `{ error }`, so that no process is dropped silently. */
 function runProcess(application, provider, { warm, samples }, output) {
   const environment = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(DOE|DAWN|NODE)_/.test(name)));
   const { stdout, stderr, status, signal } = spawnSync(process.execPath, [
-    RUNNER, application, provider, '--workspace', options.workspace, '--doe', options.doe, '--library', options.library,
+    RUNNER, application, provider, '--workspace', options.workspace, '--doe', options.doe, '--library', options.library, ...options.dxc ? ['--dxc', options.dxc] : [],
     '--warm', String(warm), '--samples', String(samples), ...output ? ['--output', output] : [],
   ], { encoding: 'utf8', env: environment, maxBuffer: 1 << 28 });
   const line = stdout.split('\n').findLast(candidate => candidate.startsWith('{"application"'));
