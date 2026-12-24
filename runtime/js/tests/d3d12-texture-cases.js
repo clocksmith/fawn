@@ -37,7 +37,9 @@ async function views(driver) {
   const gray = createTexture(driver, 'rgba8unorm', [1, 1], { usage: 0x7, viewFormats: ['rgba8unorm-srgb'] });
   upload(driver, gray, Uint8Array.of(188, 188, 188, 51), [1, 1], 4);
   const [red, , , alpha] = await evaluate(driver, { sampler, view: createView(driver, gray, { format: 'rgba8unorm-srgb' }) }, READ_ALL);
-  near(red, ((188 / 255 + 0.055) / 1.055) ** 2.4, 1e-3, 'an sRGB view of a linear texture');
+  // Direct3D allows a read to be off by half a step of the 8-bit sRGB value, measured after converting it back (3.2.3.7 of
+  // the Direct3D 11.3 specification, and D3D12_SRGB_TO_FLOAT_TOLERANCE_IN_ULP).
+  near((1.055 * red ** (1 / 2.4) - 0.055) * 255, 188, 0.5, 'an sRGB view of a linear texture');
   near(alpha, 0.2, 1e-6, 'alpha stays linear');
   const line = createTexture(driver, 'r32float', [3], { dimension: '1d', usage: 0x7 });
   upload(driver, line, floats(4, 5, 6), [3, 1], 12);
