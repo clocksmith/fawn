@@ -26,6 +26,8 @@ export function createGPU(options?: JSHostOptions): GPU;
 export const interfaces: Readonly<Record<string, Function>>;
 /** Close the native side of an adapter now, unless it was asked for a device. It can give out none afterwards. */
 export function releaseAdapter(adapter: GPUAdapter): void;
+/** Hand a bind group's native part back now, not at garbage collection. The group is invalid afterwards. */
+export function releaseBindGroup(group: GPUBindGroup): void;
 export function isDevice(value: unknown): boolean;
 export function isInvalid(object: unknown): boolean;
 export function isLost(device: GPUDevice): boolean;

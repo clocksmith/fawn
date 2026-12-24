@@ -133,6 +133,15 @@ function recordCommands(device, commandBuffer) {
   return engine.recordCommands(device.queue, [commandBuffer]);
 }
 
+/**
+ * Give a bind group this package made for itself a destroy(), as the C runtime's have. WebGPU leaves bind groups to
+ * garbage collection. Other resources are returned as they are.
+ */
+function addBindGroupDestroy(resource) {
+  if (!(resource instanceof engine.interfaces.GPUBindGroup)) return resource;
+  return hide(resource, 'destroy', function destroy() { engine.releaseBindGroup(resource); });
+}
+
 /** Whether `device` came from the JavaScript engine in this process. */
 function ownsDevice(device) {
   return engine !== null && engine.isDevice(device);
@@ -143,6 +152,6 @@ function preflightShaderSource(code) {
 }
 
 export {
-  canRecordCommands, create, isInvalid, isLost, ownsDevice, preflightShaderSource, providerInfo,
+  addBindGroupDestroy, canRecordCommands, create, isInvalid, isLost, ownsDevice, preflightShaderSource, providerInfo,
   recordCommands, setupGlobals, submitRecorded,
 };

@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGPUObject } from './gpu-adapter.js';
-import { createGPU, interfaces, isDevice, releaseAdapter, resolveHost } from './provider.js';
-import { skipReason } from './tests/frontend-fixture.js';
+import { createGPU, interfaces, isDevice, releaseAdapter, releaseBindGroup, resolveHost } from './provider.js';
+import { gpuWithDriver, skipReason, validationError } from './tests/frontend-fixture.js';
 import { testUnless } from './tests/test-unless.js';
 
 test('an unknown backend or adapter type is refused before anything opens', () => {
@@ -65,4 +65,40 @@ testUnless(skipReason())('an unused adapter closes once when it is released, and
   await device.queue.onSubmittedWorkDone();
   device.destroy();
   assert.equal(closes, 1, 'the driver closes the native side of a used adapter');
+});
+
+testUnless(skipReason())('a released bind group goes back to the driver once, and work that is running keeps it', async () => {
+  let returned = 0;
+  const adapter = await gpuWithDriver(driver => {
+    const release = driver.releaseBindGroup;
+    driver.releaseBindGroup = group => { returned++; release.call(driver, group); };
+  }).requestAdapter();
+  const device = await adapter.requestDevice();
+  try {
+    const module = device.createShaderModule({ code: `@group(0) @binding(0) var<storage, read_write> out: array<u32>;
+      @compute @workgroup_size(1) fn main() { out[0] += 1; }` });
+    const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module } });
+    const buffer = device.createBuffer({ size: 4, usage: 0x80 | 0x4 }), read = device.createBuffer({ size: 4, usage: 0x8 | 0x1 });
+    const encode = group => {
+      const encoder = device.createCommandEncoder(), pass = encoder.beginComputePass();
+      pass.setPipeline(pipeline);
+      pass.setBindGroup(0, group);
+      pass.dispatchWorkgroups(1);
+      pass.end();
+      encoder.copyBufferToBuffer(buffer, 0, read, 0, 4);
+      return encoder.finish();
+    };
+    const ROUNDS = 200; // more than the driver makes at a time, so that released ones are used again
+    let last;
+    for (let round = 0; round < ROUNDS; round++) {
+      last = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer } }] });
+      device.queue.submit([encode(last)]);
+      releaseBindGroup(last);
+      releaseBindGroup(last);
+    }
+    assert.equal(returned, ROUNDS);
+    assert.ok(await validationError(device, () => encode(last)));
+    await read.mapAsync(1);
+    assert.equal(new Uint32Array(read.getMappedRange())[0], ROUNDS);
+  } finally { device.destroy(); }
 });

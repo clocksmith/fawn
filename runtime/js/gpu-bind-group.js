@@ -194,4 +194,13 @@ function createBindGroup(core, rawDescriptor) {
   return new GPUBindGroup(CONSTRUCT, state);
 }
 
-export { GPUBindGroup, createBindGroup };
+/** Hand the driver's part of a bind group back now, not at garbage collection. The group is invalid afterwards. */
+function releaseBindGroup(group) {
+  const state = requireState(group, KIND.BIND_GROUP, 'group'), { native } = state;
+  if (native === null) return;
+  state.valid = false;
+  state.native = null;
+  state.device.releaseNow(state, 'releaseBindGroup', native);
+}
+
+export { GPUBindGroup, createBindGroup, releaseBindGroup };

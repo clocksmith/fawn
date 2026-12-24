@@ -560,6 +560,37 @@ try {
   await managedReplacement.close();
   console.log('ok: browser session snapshots inputs and reserves asynchronous updates');
 
+  // A closed program hands its bind groups back at once, on either runtime, though WebGPU gives them no destroy().
+  for (const execution of modes) {
+    const groups = [];
+    const createBindGroup = device.createBindGroup;
+    device.createBindGroup = function record(options) {
+      const group = createBindGroup.call(this, options);
+      groups.push(group);
+      return group;
+    };
+    let program;
+    try {
+      program = await prepareComputeProgram(device, descriptor, { execution, ...timingOptions });
+    } finally { device.createBindGroup = createBindGroup; }
+    await program.run({ input: new Uint32Array([1, 2, 3, 4]) });
+    await program.close();
+    assert(groups.length > 0);
+    for (const group of groups) {
+      device.pushErrorScope('validation');
+      let refused = false;
+      try {
+        const encoder = device.createCommandEncoder();
+        const pass = encoder.beginComputePass();
+        pass.setBindGroup(0, group);
+        pass.end();
+        encoder.finish();
+      } catch { refused = true; }
+      assert(await device.popErrorScope() || refused, `${execution}: a closed program's bind group is still usable`);
+    }
+  }
+  console.log('ok: a closed program releases its bind groups at once');
+
   const lost = [];
   for (const execution of modes) lost.push(await prepareComputeProgram(device, descriptor, { execution }));
   device.destroy();

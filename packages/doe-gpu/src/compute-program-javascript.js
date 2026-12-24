@@ -4,7 +4,9 @@
 // the GPU again on each run. `gpu-recorded` compiles them once and submits the
 // result again, on drivers that can: Vulkan does, Metal and D3D12 do not.
 import { programError } from './compute-program-contract.js';
-import { canRecordCommands, isInvalid, isLost, ownsDevice, recordCommands, submitRecorded } from './js-runtime.js';
+import {
+  addBindGroupDestroy, canRecordCommands, isInvalid, isLost, ownsDevice, recordCommands, submitRecorded,
+} from './js-runtime.js';
 
 // The highest `nativeContractVersion` whose rules this provider follows.
 const PROGRAM_CONTRACT_VERSION = 2;
@@ -31,6 +33,7 @@ function createProvider(device) {
     timestampInfo: () => TIMESTAMPS,
     isLost: () => isLost(device),
     materializeEncoder: encoder => encoder,
+    ownResource: addBindGroupDestroy,
     prepare(commandBuffer, execution) {
       if (isInvalid(commandBuffer)) throw unsupported('a valid command buffer', 'an invalid one');
       const recording = openRecording(device, commandBuffer, execution);

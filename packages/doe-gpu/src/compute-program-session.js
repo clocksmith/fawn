@@ -91,10 +91,11 @@ async function buildComputeProgram(platform, device, identity, options, started,
   const programInstance = randomUUID();
   const resources = new Map();
   const preparation = { reusedResources: 0, createdResources: 0 };
+  const own = native?.ownResource ?? ((resource) => resource);
   function acquire(key, create) {
     if (resources.has(key)) return resources.get(key).value;
     const retained = previous?.get(key);
-    const entry = retained ?? { value: create(), refs: 0, generation: 0, origin: Object.freeze({ kind: 'zero' }) };
+    const entry = retained ?? { value: own(create()), refs: 0, generation: 0, origin: Object.freeze({ kind: 'zero' }) };
     entry.refs += 1;
     resources.set(key, entry);
     if (retained) preparation.reusedResources += 1;

@@ -1,6 +1,6 @@
 // Doe JS entry: a GPU object that picks this machine's backend, and what a host package needs around it.
 import * as adapters from './gpu-adapter.js';
-import { GPUBindGroup } from './gpu-bind-group.js';
+import { GPUBindGroup, releaseBindGroup } from './gpu-bind-group.js';
 import { GPUBuffer } from './gpu-buffer.js';
 import { GPUComputePassEncoder } from './gpu-compute-pass.js';
 import { GPUDevice } from './gpu-device.js';
@@ -110,5 +110,5 @@ function isInvalid(object) {
 
 export {
   canRecordCommands, createGPU, interfaces, isDevice, isInvalid, isLost, preflightShaderSource, recordCommands,
-  releaseAdapter, resolveHost, submitRecorded,
+  releaseAdapter, releaseBindGroup, resolveHost, submitRecorded,
 };
