@@ -212,6 +212,27 @@ async function assertRejectsOperationError(promise) {
   }
 }
 
+// getBindGroupLayout() hands out an object of its own for the layout the pipeline keeps: releasing it must
+// leave that layout alone, and releasing the pipeline must release the layout once.
+{
+  const released = [];
+  const backend = {
+    computePipelineRelease: (native) => released.push(native),
+    bindGroupLayoutRelease: (native) => released.push(native),
+    computePipelineGetBindGroupLayout: (pipeline, _index, classes) => new classes.DoeGPUBindGroupLayout('layout', pipeline._device),
+  };
+  const classes = createFullSurfaceClasses({ globals: {}, backend, encoderClasses: {} });
+  const pipeline = new classes.DoeGPUComputePipeline('pipeline', {});
+  const first = pipeline.getBindGroupLayout(0);
+  const second = pipeline.getBindGroupLayout(0);
+  releaseOwnedResource(first);
+  assert.deepEqual(released, []);
+  assert.equal(second._native, 'layout');
+  releaseOwnedResource(pipeline);
+  releaseOwnedResource(second);
+  assert.deepEqual(released, ['pipeline', 'layout']);
+}
+
 // A small buffer bind can use the flat ABI. A sized range must retain its size.
 {
   const flat = [];

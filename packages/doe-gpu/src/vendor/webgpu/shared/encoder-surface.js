@@ -382,20 +382,15 @@ function createEncoderClasses(backend) {
 
   const _hasComputePassAssertOpen = typeof backend.computePassAssertOpen === 'function';
   const _hasCommandEncoderAssertOpen = typeof backend.commandEncoderAssertOpen === 'function';
-  const commandBufferFinalizer = typeof FinalizationRegistry === 'function' && typeof backend.commandBufferDestroy === 'function'
-    ? new FinalizationRegistry((native) => {
-      backend.commandBufferDestroy(native);
-    })
+  const commandBufferFinalizer = typeof backend.commandBufferDestroy === 'function'
+    ? new FinalizationRegistry((native) => backend.commandBufferDestroy(native))
     : null;
 
   function releaseCommandBuffer(commandBuffer) {
     if (commandBuffer._destroyed) {
       return;
     }
-    if (commandBuffer._finalizerToken && commandBufferFinalizer) {
-      commandBufferFinalizer.unregister(commandBuffer._finalizerToken);
-      commandBuffer._finalizerToken = null;
-    }
+    commandBufferFinalizer?.unregister(commandBuffer);
     commandBuffer._commands = [];
     const native = commandBuffer._native;
     commandBuffer._native = null;
@@ -1073,7 +1068,6 @@ function createEncoderClasses(backend) {
     #commands;
     #native;
     #submitted;
-    #finalizerToken;
     #resourceOwner;
     #commandObjects;
     get _batched() { return this.#batched; }
@@ -1084,8 +1078,6 @@ function createEncoderClasses(backend) {
     set _native(value) { this.#native = value; }
     get _submitted() { return this.#submitted; }
     set _submitted(value) { this.#submitted = value; }
-    get _finalizerToken() { return this.#finalizerToken; }
-    set _finalizerToken(value) { this.#finalizerToken = value; }
     get _resourceOwner() { return this.#resourceOwner; }
     set _resourceOwner(value) { this.#resourceOwner = value; }
     get _commandObjects() { return this.#commandObjects; }
@@ -1096,13 +1088,9 @@ function createEncoderClasses(backend) {
       this._commands = Array.isArray(state?._commands) ? state._commands : [];
       this._native = this._batched ? null : (state?._native ?? null);
       this._submitted = false;
-      this._finalizerToken = null;
       this.label = '';
       initResource(this, 'GPUCommandBuffer', owner);
-      if (this._native != null && commandBufferFinalizer) {
-        this._finalizerToken = {};
-        commandBufferFinalizer.register(this, this._native, this._finalizerToken);
-      }
+      if (this._native != null) commandBufferFinalizer?.register(this, this._native, this);
     }
 
     destroy() {

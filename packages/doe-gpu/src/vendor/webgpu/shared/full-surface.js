@@ -20,6 +20,7 @@ import {
   destroyResource,
   releaseRemaining,
   releaseWhenCollected,
+  ownNative,
   normalizeOrigin3D,
   normalizeExtent3D,
 } from './resource-lifecycle.js';
@@ -1772,6 +1773,8 @@ function createFullSurfaceClasses({
 
   // getBindGroupLayout on an invalid pipeline, or past maxBindGroups, is a
   // validation error that returns an invalid layout.
+  const KEPT_BY_PIPELINE = { _collectedRelease: { value: null } }; // So that releasing the object leaves the layout alone.
+
   function pipelineBindGroupLayout(pipeline, index, label) {
     const path = `${label}.getBindGroupLayout`;
     const device = pipeline._device;
@@ -1786,7 +1789,7 @@ function createFullSurfaceClasses({
       // for the pipeline's one layout; it inherits that layout's native.
       const layout = pipeline._getBindGroupLayoutOrNull(index);
       if (layout === null || typeof layout !== 'object') return layout;
-      const wrapper = Object.create(layout);
+      const wrapper = Object.create(layout, KEPT_BY_PIPELINE);
       wrapper.label = layout.label ?? '';
       return wrapper;
     }, () => markInvalid(new DoeGPUBindGroupLayout(null, device)));
@@ -1894,10 +1897,19 @@ function createFullSurfaceClasses({
   }
 
   class DoeGPUBindGroup {
+    // Often made for every dispatch: see WRAPPER_INTERNAL_FIELDS for why these are private.
+    #record;
+    #resourceOwner;
+    get _native() { return this.#record.native; }
+    set _native(value) { this.#record.native = value; }
+    get _collectedRelease() { return this.#record; }
+    get _resourceOwner() { return this.#resourceOwner; }
+    set _resourceOwner(value) { this.#resourceOwner = value; }
+
     constructor(native, owner) {
-      this._native = native;
       this.label = '';
-      initResource(this, 'GPUBindGroup', owner, backend.bindGroupRelease);
+      initResource(this, 'GPUBindGroup', owner);
+      this.#record = ownNative(this, native, backend.bindGroupRelease, owner);
     }
   }
 
@@ -2313,9 +2325,10 @@ function createFullSurfaceClasses({
         // a destroyed GPUBuffer has no native handle; the bind group is still
         // valid (WebGPU validates destroyed resources at submit) and any
         // command buffer that uses it fails at submit.
-        const destroyedKind = Array.isArray(bindGroupDescriptor.entries)
-          ? bindGroupDescriptor.entries.map((entry) => destroyedBindingKind(entry?.resource)).find((kind) => kind !== null) ?? null
-          : null;
+        let destroyedKind = null;
+        if (Array.isArray(bindGroupDescriptor.entries)) {
+          for (const entry of bindGroupDescriptor.entries) destroyedKind ??= destroyedBindingKind(entry?.resource);
+        }
         if (destroyedKind !== null) {
           const bg = new DoeGPUBindGroup(null, this);
           bg._textureDestroyed = true;

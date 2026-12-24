@@ -1,6 +1,5 @@
 const MAX_SAFE_U64 = Number.MAX_SAFE_INTEGER;
 const UINT32_MAX = 0xFFFF_FFFF;
-const RESOURCE_RELEASES = new WeakMap();
 
 // === Wrapper internals ===
 // WebGPU interfaces expose only their attributes, so a wrapper's internal state
@@ -10,7 +9,7 @@ const RESOURCE_RELEASES = new WeakMap();
 // accesses. test/unit/wrapper-internals.test.js keeps this list complete.
 // That first assignment costs one Object.defineProperty for each field and
 // object. The classes made for every submission (encoder, passes, command
-// buffer) keep their fields private instead, with accessors of these names.
+// buffer, bind group) keep their fields private instead, with accessors of these names.
 const WRAPPER_INTERNAL_FIELDS = Object.freeze([
   '__doe_readback_breakdown_ns', '_activePass', '_adapter', '_adapterInfo',
   '_autoLayoutEntriesByGroup', '_batched', '_bindGroupDirty', '_bindGroupOffsets',
@@ -20,7 +19,7 @@ const WRAPPER_INTERNAL_FIELDS = Object.freeze([
   '_destroyedResourceKind', '_device', '_dimension', '_dispatchBatchScratch',
   '_dispatchFlushBreakdown', '_doeLastBindGroup0', '_emptyBindGroupPtrArray', '_encoder',
   '_ended', '_errorCollection', '_errorScopeDepth', '_errorScopes', '_eventListeners',
-  '_explicitLayout', '_externallyOwned', '_features', '_finalizerToken', '_finished',
+  '_explicitLayout', '_externallyOwned', '_features', '_finished',
   '_flushDeferredCopyNs', '_flushDeferredResolveNs', '_flushWaitCompletedNs',
   '_groupsSinceDispatch', '_immediates', '_indexBuffer', '_info', '_instance', '_invalid',
   '_invalidMessage', '_lazy', '_limits', '_lost', '_lostCallback', '_lostDeviceMapping',
@@ -93,13 +92,11 @@ function describeResourceLabel(value, fallback = 'resource') {
 
 // A collected object releases the native reference it owns, as WebGPU drops an
 // object that becomes unreachable. The held value never references the object.
-// destroyResource() and forgetCollectedRelease() unregister it first, so a
+// destroyResource() and forgetCollectedRelease() close its record first, so a
 // native is released exactly once. Every native keeps the provider's device
 // alive, so GPUDevice.destroy() releases what is left of its objects with
 // releaseRemaining() instead of leaving the device to the collector.
-const COLLECTED_RELEASES = typeof FinalizationRegistry === 'function'
-  ? new FinalizationRegistry(releaseRecord)
-  : null;
+const COLLECTED_RELEASES = new FinalizationRegistry(releaseRecord);
 
 function releaseRecord(record) {
   const { native, release } = record;
@@ -132,8 +129,7 @@ function owningDevice(resource) {
 }
 
 // The open records of a device form a ring with `_openReleases` as its fixed member: no lookup, no allocation.
-function openRecord(target, record) {
-  const device = owningDevice(target);
+function openRecord(device, record) {
   if (!device) return;
   let ring = device._openReleases;
   if (!ring) {
@@ -151,8 +147,10 @@ function releaseRemaining(device) {
   const ring = device._openReleases;
   while (ring && ring.previous !== ring) {
     const record = ring.previous;
-    const resource = record.target.deref();
-    if (resource?._native === record.native) {
+    const resource = record.target?.deref();
+    if (!record.target) {
+      record.isEndedByDevice = true;
+    } else if (resource?._native === record.native) {
       resource._native = null;
       resource._destroyed = true;
       record.isEndedByDevice = true;
@@ -161,20 +159,37 @@ function releaseRemaining(device) {
   }
 }
 
+// `isWhole`: nothing but `release` ends the object, its class has no destroy().
+function makeRecord(native, release, target, isWhole) {
+  return { native, release, target, isWhole, previous: null, next: null, isEndedByDevice: false };
+}
+
 // Registers `release(native)` to run when `target` is collected; a null native
 // or missing release registers nothing. Re-registering replaces the record.
-function releaseWhenCollected(target, native, release) {
-  if (!COLLECTED_RELEASES || native == null || typeof release !== 'function') return;
+function releaseWhenCollected(target, native, release, isWhole = false) {
+  if (native == null || typeof release !== 'function') return;
   forgetCollectedRelease(target);
-  const record = { native, release, target: new WeakRef(target), previous: null, next: null, isEndedByDevice: false };
-  openRecord(target, record);
+  const record = makeRecord(native, release, new WeakRef(target), isWhole);
+  openRecord(owningDevice(target), record);
   target._collectedRelease = record;
   COLLECTED_RELEASES.register(target, record, target);
 }
 
+// The same for a class made in large numbers: it keeps the record in a private
+// field and reads its native from there, so the record needs no way back. It
+// has no unregister token, which costs more than finding the record closed.
+function ownNative(target, native, release, device) {
+  const record = makeRecord(native, release, null, true);
+  if (native != null && typeof release === 'function') {
+    openRecord(device, record);
+    COLLECTED_RELEASES.register(target, record);
+  }
+  return record;
+}
+
 function forgetCollectedRelease(target) {
-  if (!closeRecord(target._collectedRelease)) return;
-  COLLECTED_RELEASES.unregister(target);
+  const record = target._collectedRelease;
+  if (closeRecord(record) && record.target) COLLECTED_RELEASES.unregister(target);
 }
 
 // Every new object of a wrapper class starts with the same label and flags, so its prototype holds
@@ -194,10 +209,7 @@ function initResource(target, label, owner = null, release = null) {
   if (target._destroyed !== false) target._destroyed = false;
   if (target._invalid !== false) target._invalid = false;
   target._resourceOwner = owner;
-  if (release) {
-    RESOURCE_RELEASES.set(target, release);
-    releaseWhenCollected(target, target._native, release);
-  }
+  if (release) releaseWhenCollected(target, target._native, release, true);
   return target;
 }
 
@@ -218,14 +230,14 @@ function isInvalidResource(value) {
 // alive, so releasing the pipeline releases them instead of leaving them to be
 // collected. Bind groups made from them hold their own native reference.
 function releaseOwnedResource(resource) {
-  const release = RESOURCE_RELEASES.get(resource);
-  if (!release) {
+  const record = resource._collectedRelease;
+  if (!record?.isWhole || !record.release) {
     resource.destroy?.();
     return;
   }
   const layouts = resource._cachedLayouts;
   try {
-    destroyResource(resource, release);
+    destroyResource(resource, record.release);
   } finally {
     for (const layout of layouts?.values() ?? []) {
       if (layout) releaseOwnedResource(layout);
@@ -321,8 +333,8 @@ function destroyResource(resource, release) {
     return;
   }
   const native = resource._native;
+  forgetCollectedRelease(resource); // First: a bind group's native is that of its record.
   resource._native = null;
-  forgetCollectedRelease(resource);
   try {
     release(native);
   } finally {
@@ -378,6 +390,7 @@ export {
   destroyResource,
   releaseOwnedResource,
   releaseWhenCollected,
+  ownNative,
   forgetCollectedRelease,
   normalizeOrigin3D,
   normalizeExtent3D,
