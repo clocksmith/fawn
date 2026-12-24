@@ -15,6 +15,7 @@ const COMPUTE = Object.freeze({ stage: 'compute', entryPoint: 'main' });
 function counters(body) {
   const module = createWGSLModule(`
     @group(0) @binding(0) var<storage, read_write> data: array<u32>;
+    @group(0) @binding(1) var image: texture_2d<f32>;
     fn change(p: ptr<function, u32>) { *p = 0; }
     @compute @workgroup_size(1) fn main() { let n = data[0]; var i = 0u; var j = 0i; ${body} data[1] = i + u32(j); }`);
   assert.ok(module.valid, module.messages[0]?.message);
@@ -59,6 +60,8 @@ test('loops that may never end stop after a number of rounds', () => {
     'loop { if (data[i] == 1) { continue; } if (i >= n) { break; } continuing { i += data[1]; } }',
     'loop { if (i >= n) { if (data[i] == 1) { continue; } break; } continuing { i++; } }',
     'while (i != n) { i += 2; }',
+    'while (i != array(1u, 0u)[i & 1]) { i++; }', // The limit changes with the counter.
+    'while (i != textureDimensions(image, i & 1).x) { i++; }',
     'while (data[0] != 0 || i < 4000) { i++; }',
     'for (; i < n; i++) { if (data[i] == 1) { i = 0; } }',
     'for (; i < n; i++) { change(&i); }',

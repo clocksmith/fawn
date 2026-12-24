@@ -200,6 +200,7 @@ function releaseBindGroup(group) {
   if (native === null) return;
   state.valid = false;
   state.native = null;
+  state.submitEpoch = 0; // command buffers that use it must be refused
   state.device.releaseNow(state, 'releaseBindGroup', native);
 }
 

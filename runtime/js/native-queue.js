@@ -186,15 +186,24 @@ class NativeQueue {
     this.onLost(this.lost.message);
   }
 
+  /** Close the native side when the GPU is done: at once if it already is, so that destroy() leaves nothing open. */
   async close() {
+    let failure = null;
     try {
-      if (!this.lost) await this.wait(this.stream.length ? this.serial : this.submitted);
+      this.flush();
     } catch (error) {
-      if (error !== this.lost) throw error;
+      failure = error; // earlier work still runs
+    }
+    try {
+      if (!this.lost && !this.isIdle(this.submitted)) await this.wait(this.submitted);
+      this.settle(); // answer every wait and free what is left
+    } catch (error) {
+      failure ??= error;
     } finally {
       this.isClosed = true;
       this.native.close();
     }
+    if (failure !== null && !this.lost) throw failure;
   }
 }
 

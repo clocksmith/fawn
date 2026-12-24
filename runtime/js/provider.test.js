@@ -98,8 +98,13 @@ testUnless(skipReason())('a released bind group goes back to the driver once, an
     }
     assert.equal(returned, ROUNDS);
     assert.ok(await validationError(device, () => encode(last)));
+    const late = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer } }] });
+    const unused = encode(late);
+    device.queue.submit([encode(late)]);
+    releaseBindGroup(late);
+    assert.match(await validationError(device, () => device.queue.submit([unused])) ?? '', /released/);
     await read.mapAsync(1);
-    assert.equal(new Uint32Array(read.getMappedRange())[0], ROUNDS);
+    assert.equal(new Uint32Array(read.getMappedRange())[0], ROUNDS + 1);
   } finally { device.destroy(); }
 });
 

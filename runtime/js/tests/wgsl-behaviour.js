@@ -143,6 +143,23 @@ const BEHAVIOURS = [
     out[7] = f.n + f.list[2].x; out[8] = g.n + g.list[1].x; out[9] = w[1].n + w[1].list[2].y;`)}`,
   expected: [8, 12, 12, 12, 112, 31, 9, 112, 39, 13] },
 
+  { name: 'operands are read from left to right, their indices too', code: `${WORDS}
+    struct S { list: array<u32, 3>, }
+    var<private> g: array<u32, 3>; var<workgroup> w: S;
+    fn bump(p: ptr<function, u32>) -> u32 { *p += 1u; return *p; }
+    ${main(`var i = 0u; out[0] = data[i] + 10u * bump(&i); out[1] = i;
+    g = array(1u, 2u, 3u); i = 0u; out[2] = g[i] + 10u * bump(&i);
+    w.list = array(4u, 5u, 6u); i = 1u; out[3] = w.list[i] + 10u * bump(&i);
+    var l = array(vec2u(7, 8), vec2u(9, 10)); i = 0u; out[4] = l[i].y + 10u * bump(&i);
+    out[5] = 7u; i = 5u; out[6] = out[i] + 10u * bump(&i);
+    i = 0u; let pair = vec2u(data[i], bump(&i)); out[7] = pair.x; out[8] = pair.y;
+    i = 4u; out[9] = data[data[i] + 1u] + 10u * bump(&i);`)}`,
+  expected: [15, 1, 11, 25, 18, 7, 67, 5, 1, 53] },
+
+  { name: 'a limit that is looked up with the counter is not a fixed limit', code: `${WORDS}
+    ${main('for (var i = 0xffffffffu; i <= (data[i & 1u] | 2u); i += 1u) { out[0] += 1u; }')}`, // 0xffffffff, then 0 to 7
+  expected: [FILL + 9] },
+
   { name: 'loops end in the right round when their counter wraps or they hold the only return', code: `${WORDS}
     fn factor(n: u32) -> u32 { var i = 2u; loop { if (n % i == 0) { return i; } i++; } }
     fn pair(n: u32) -> vec2u { var i = n; loop { loop { i = i * 3; if (i > 100) { return vec2u(i, n); } } } }

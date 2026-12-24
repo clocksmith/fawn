@@ -108,6 +108,24 @@ deviceTest('taking a mapped range away is refused, or unmap reports the lost byt
     if (message === null && words.some(word => word !== 7)) silent.push(name);
   }
   assert.deepEqual(silent, [], 'bytes lost without an error');
+  // Only unmap() promises that the bytes arrive.
+  const dropped = device.createBuffer({ size: 16, usage: B.COPY_SRC, mappedAtCreation: true });
+  try { dropped.getMappedRange().transfer(); } catch { /* refused */ }
+  assert.equal(await validationError(device, () => dropped.destroy()), null);
+});
+
+deviceTest('waits for the queue settle in the order they were asked for, also around destroy()', async () => {
+  const device = await openSecondDevice(), order = [];
+  const buffer = device.createBuffer({ size: 1 << 24, usage: B.COPY_SRC | B.COPY_DST }), read = device.createBuffer({ size: 4, usage: B.MAP_READ | B.COPY_DST });
+  const encoder = device.createCommandEncoder();
+  encoder.clearBuffer(buffer);
+  device.queue.submit([encoder.finish()]);
+  const note = (name, promise) => promise.then(() => order.push(name), () => order.push(`${name} rejected`));
+  const settled = [note('map', read.mapAsync(GPUMapMode.READ)), note('first', device.queue.onSubmittedWorkDone())];
+  device.destroy();
+  settled.push(note('second', device.queue.onSubmittedWorkDone()));
+  await Promise.all(settled);
+  assert.deepEqual(order, ['map rejected', 'first', 'second']);
 });
 
 deviceTest('bad arguments throw at the call and are not validation errors', async device => {

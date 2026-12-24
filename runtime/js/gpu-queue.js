@@ -28,12 +28,7 @@ class GPUQueue extends GPUObjectBase {
   onSubmittedWorkDone() {
     try {
       const { device: core } = queueOf(this);
-      if (core.isLost) return Promise.resolve();
-      // The promise also resolves when the device is lost: no more work will run.
-      return core.driver.onSubmittedWorkDone().then(() => {}, error => {
-        if (error?.code === DRIVER_ERROR.DEVICE_LOST) core.lose('unknown', error.message);
-        else if (!core.isLost) throw error;
-      });
+      return core.isLost ? Promise.resolve() : workDone(core);
     } catch (error) {
       return Promise.reject(error);
     }
@@ -107,6 +102,22 @@ function sourceBytes(data, dataOffset, size) {
   return unshared(start === 0 && length === all.byteLength ? all : all.subarray(start, start + length));
 }
 
+/** Also resolves when the device is lost, which `core` does at once and in order: no more work will run. */
+function workDone(core) {
+  return new Promise((resolve, reject) => {
+    const settle = action => value => {
+      core.pendingWaits.delete(resolve);
+      action(value);
+    };
+    core.pendingWaits.add(resolve);
+    core.driver.onSubmittedWorkDone().then(settle(resolve), settle(error => {
+      if (error?.code === DRIVER_ERROR.DEVICE_LOST) core.lose('unknown', error.message);
+      if (core.isLost) resolve();
+      else reject(error);
+    }));
+  });
+}
+
 function writeProblem(core, buffer, offset, length) {
   if (buffer.device !== core) return 'the buffer belongs to another device';
   if (!buffer.valid) return `${describe(buffer, 'the buffer')} is invalid`;
@@ -122,6 +133,7 @@ function writeProblem(core, buffer, offset, length) {
 /** Why a bind group cannot be used now, or null. A passed check holds until some resource changes state. */
 function bindGroupProblem(core, group) {
   if (group.submitEpoch === core.resourceEpoch) return null;
+  if (!group.valid) return `${describe(group, 'bind group')} was released`;
   const { buffers, views } = group;
   for (let i = 0; i < buffers.length; i++) {
     const problem = bufferSubmitProblem(buffers[i].buffer);

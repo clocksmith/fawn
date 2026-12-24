@@ -34,7 +34,9 @@ class VulkanQueue {
     this.counters = { submissions: 0, directWrites: 0, stagedWrites: 0, stagingChunks: 0 };
     this.staging = new VulkanStaging(this);
     this.commandPool = this.objects.create(KIND.COMMAND_POOL, Uint32Array.of(adapter.queueFamily));
-    native.on_wake(() => this.settle());
+    this.isClosed = false;
+    // A completion signal can still be in the event loop when the transport closes.
+    native.on_wake(() => { if (!this.isClosed) this.settle(); });
   }
 
   /** The number of the work being recorded now. */
@@ -203,16 +205,22 @@ class VulkanQueue {
 
   /** Close the native side when the GPU is done: at once if it already is, so that destroy() leaves nothing open. */
   async close() {
+    let failure = null;
     try {
-      const last = this.stream.length ? this.serial : this.submitted;
-      if (!this.lost && !this.isIdle(last)) await this.wait(last);
-      // Answer every wait and free what is left: a completion signal still in the event loop must find nothing to do.
-      this.settle();
+      this.flush();
     } catch (error) {
-      if (error !== this.lost) throw error;
+      failure = error; // earlier work still runs
+    }
+    try {
+      if (!this.lost && !this.isIdle(this.submitted)) await this.wait(this.submitted);
+      this.settle(); // answer every wait and free what is left
+    } catch (error) {
+      failure ??= error;
     } finally {
+      this.isClosed = true;
       this.native.close();
     }
+    if (failure !== null && !this.lost) throw failure;
   }
 }
 

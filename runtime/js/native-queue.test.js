@@ -1,6 +1,7 @@
 // Waiting for a native queue, with a stand-in for the addon that completes work when the test says so.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { DRIVER_ERROR } from './driver-contract.js';
 import { NativeQueue } from './native-queue.js';
 import { WordStream } from './native-stream.js';
 
@@ -14,7 +15,7 @@ class FakeQueue extends NativeQueue {
     this.host = host;
   }
 
-  send() { return 0; }
+  send() { return this.host.refuses ? 1 : 0; }
   record() { this.stream.record(1); return this.serial; }
 }
 
@@ -52,4 +53,26 @@ test('a signal that arrives after close() is ignored', async () => {
   await Promise.all([queue.close(), wait]);
   assert.throws(() => queue.native.completed(), /transport is closed/);
   host.wake();
+});
+
+test('close() is immediate when nothing runs, and answers every wait when the last work cannot be submitted', async () => {
+  const idle = new FakeQueue();
+  idle.close();
+  assert.throws(() => idle.native.completed(), /transport is closed/);
+
+  const queue = new FakeQueue(), { host } = queue, running = queue.wait(queue.record());
+  queue.record();
+  host.refuses = true;
+  const closed = queue.close();
+  host.done = () => 1;
+  host.wake();
+  await running;
+  await assert.rejects(closed, { code: DRIVER_ERROR.INTERNAL });
+  assert.ok(queue.isClosed);
+});
+
+test('close() of a lost queue rejects every wait', async () => {
+  const queue = new FakeQueue(), wait = queue.wait(queue.record());
+  queue.lose('gone');
+  await Promise.all([assert.rejects(wait, { code: DRIVER_ERROR.DEVICE_LOST }), queue.close()]);
 });

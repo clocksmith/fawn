@@ -70,7 +70,7 @@ function shapedInteger(texture) {
   return width === 1 ? U32 : vectorOf(U32, width);
 }
 function query(name, texture, type, level = null) {
-  return { kind: 'texture', name, type, texture, args: { level }, reads: false };
+  return { kind: 'texture', name, type, texture, args: { level }, reads: level?.reads ?? false };
 }
 function byRole(node, args) {
   const found = {};

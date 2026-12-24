@@ -215,19 +215,21 @@ class MemoryLowering {
   // === Loads ===
   load(path) {
     const { root, type } = path;
-    if (!root.layout || root.layout === 'direct') return { kind: 'load', type, path, reads: this.canChange(root) };
+    if (!root.layout || root.layout === 'direct') return { kind: 'load', type, path, reads: this.canChange(path) };
     if (type.kind === 'struct' || type.kind === 'array') return this.loadComposite(path);
-    if (root.layout === 'explicit') return { kind: 'load', type, path, reads: this.canChange(root) };
+    if (root.layout === 'explicit') return { kind: 'load', type, path, reads: this.canChange(path) };
     if (type.kind === 'matrix') {
       const stable = this.stablePath(path);
       return construct(type, Array.from({ length: type.columns }, (_, i) => this.load(this.element(stable, u32(i)))));
     }
     const offset = this.byteOffset(path);
     if (root.layout === 'words') return this.loadWords(root, offset, type);
-    return { kind: 'loadBytes', type, root, offset, reads: this.canChange(root) };
+    return { kind: 'loadBytes', type, root, offset, reads: this.canChange(path) };
   }
-  canChange(root) {
+  /** Whether a later statement could change what `path` reads: the memory, or a variable in one of its indices. */
+  canChange({ root, steps }) {
     const { space, access } = root;
+    if (steps.some(({ index }) => index.reads)) return true;
     return (
       space !== 'uniform' &&
       space !== 'immediate' &&

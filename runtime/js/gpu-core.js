@@ -27,6 +27,7 @@ class DeviceCore {
     this.layouts = new Map(); // bind group layout key -> WeakRef of the shared record
     this.registries = new Map();
     this.pendingMaps = new Set();
+    this.pendingWaits = new Set(); // the `resolve` of every onSubmittedWorkDone() that still waits, oldest first
     this.mappedBuffers = new Set();
     this.ranges = new RangePool();
     this.internal = null; // InternalPasses, set with the public device
@@ -85,6 +86,8 @@ class DeviceCore {
     this.resolveLost(this.lostInfo);
     for (const cancel of [...this.pendingMaps]) cancel(message);
     this.pendingMaps.clear();
+    for (const resolve of this.pendingWaits) resolve();
+    this.pendingWaits.clear();
     // The driver may be in the middle of the call that found a loss, but never of destroy(). Closing at once then
     // matters: a loop that awaits nothing slower than a promise gets no later turn, and its devices would pile up.
     if (reason === 'destroyed') this.close();

@@ -26,7 +26,7 @@ function trackMapped(state) {
 function unmapAll(core) {
   for (const reference of [...core.mappedBuffers]) {
     const state = reference.deref();
-    if (state !== undefined) unmap(state);
+    if (state !== undefined) unmap(state, false);
   }
   core.mappedBuffers.clear();
 }
@@ -74,7 +74,7 @@ class GPUBuffer extends GPUObjectBase {
 
   destroy() {
     const state = stateOf(this, KIND.BUFFER);
-    unmap(state);
+    unmap(state, false);
     if (state.destroyed) return;
     state.destroyed = true;
     state.device.resourceEpoch++;
@@ -207,10 +207,11 @@ function mappedRange(state, offset, requestedSize) {
   return arrayBuffer;
 }
 
+const isHostVisible = ({ usage }) => (usage & (MAP_READ | MAP_WRITE)) !== 0;
+
 /** Write mapped bytes back. Buffers without a map usage are filled through the queue. */
 function flushMapping(state, mapping) {
-  const { driver } = state.device;
-  const isHostVisible = (state.usage & (MAP_READ | MAP_WRITE)) !== 0;
+  const { driver } = state.device, isDirect = isHostVisible(state);
   for (const { offset, size, arrayBuffer } of mapping.ranges) {
     if (size === 0) continue;
     if (arrayBuffer.byteLength !== size) { // no host lets us refuse every way to transfer it
@@ -218,13 +219,14 @@ function flushMapping(state, mapping) {
       continue;
     }
     const bytes = new Uint8Array(arrayBuffer);
-    if (isHostVisible) driver.writeMapped(state.native, offset, bytes);
+    if (isDirect) driver.writeMapped(state.native, offset, bytes);
     else driver.writeBuffer(state.native, offset, bytes);
   }
-  if (isHostVisible) driver.unmapBuffer(state.native);
+  if (isDirect) driver.unmapBuffer(state.native);
 }
 
-function unmap(state) {
+/** End a mapping. Before destroy() nothing can read what was written, so its bytes are not kept. */
+function unmap(state, keepsBytes = true) {
   const core = state.device;
   if (state.pendingMap !== null) {
     state.pendingMap.cancel('The buffer was unmapped before mapAsync finished');
@@ -239,8 +241,8 @@ function unmap(state) {
   core.resourceEpoch++;
   try {
     if (state.valid && !core.isLost) {
-      if (mapping.mode === GPUMapMode.WRITE) flushMapping(state, mapping);
-      else core.driver.unmapBuffer(state.native);
+      if (mapping.mode === GPUMapMode.WRITE && keepsBytes) flushMapping(state, mapping);
+      else if (isHostVisible(state)) core.driver.unmapBuffer(state.native);
     }
   } catch (error) {
     core.capture(error);
