@@ -251,7 +251,7 @@ static doe_mtl_status view_validate(const doe_mtl_texture *texture,
     if ((desc->type == DOE_MTL_TEXTURE_1D || desc->type == DOE_MTL_TEXTURE_2D) && desc->layer_count != 1)
         return DOE_MTL_RANGE;
     if (desc->type == DOE_MTL_TEXTURE_CUBE || desc->type == DOE_MTL_TEXTURE_CUBE_ARRAY) {
-        if (parent->width != parent->height || desc->base_layer % 6 != 0 || desc->layer_count % 6 != 0 ||
+        if (parent->width != parent->height || desc->layer_count % 6 != 0 ||
             (desc->type == DOE_MTL_TEXTURE_CUBE && desc->layer_count != 6)) return DOE_MTL_RANGE;
     }
     return DOE_MTL_OK;
