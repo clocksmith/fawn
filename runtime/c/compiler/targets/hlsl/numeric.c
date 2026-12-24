@@ -281,12 +281,33 @@ static void subgroup_expression(HlslEmitter *e, const IrInstruction *ir, Numeric
     }
     if (wrap) hlsl_text(e, ")");
 }
+/* HLSL lacks these three; each is written as the formula that WGSL gives. */
+static void inverse_hyperbolic(HlslEmitter *e, uint32_t operand, NumericBuiltinKind kind, uint32_t lane) {
+    const char *before = "log(", *between = " + sqrt(", *after = " - 1.0f))";
+    if (kind == BUILTIN_ATANH) {
+        before = "0.5f * log((1.0f + "; between = ") / (1.0f - "; after = "))";
+    } else if (kind == BUILTIN_ASINH) { /* By magnitude: a negative operand would cancel against its root. */
+        hlsl_text(e, "(");
+        component(e, operand, lane);
+        before = " < 0.0f ? -1.0f : 1.0f) * log(abs("; between = ") + sqrt("; after = " + 1.0f))";
+    }
+    hlsl_text(e, before);
+    component(e, operand, lane);
+    hlsl_text(e, between);
+    component(e, operand, lane);
+    if (kind != BUILTIN_ATANH) {
+        hlsl_text(e, " * ");
+        component(e, operand, lane);
+    }
+    hlsl_text(e, after);
+}
 /* Repeated operands below are immutable IR snapshots, not replayed source
  * expressions. Component lowering avoids signed overflow and target fract clamps. */
 static void unary_component(HlslEmitter *e, const IrInstruction *ir, NumericBuiltinKind kind) {
     const TypeId leaf = type_leaf(e->module, ir->type);
     const uint32_t width = type_vector_width(e->module, ir->type);
-    if (width != 1u) {
+    const bool converts = width != 1u || leaf == IR_F16; /* DXC refuses to narrow a float silently. */
+    if (converts) {
         hlsl_type(e, ir->type);
         hlsl_text(e, "(");
     }
@@ -298,6 +319,8 @@ static void unary_component(HlslEmitter *e, const IrInstruction *ir, NumericBuil
             hlsl_text(e, " - floor(");
             component(e, ir->operands.scalar.left, lane);
             hlsl_text(e, "))");
+        } else if (kind == BUILTIN_ASINH || kind == BUILTIN_ACOSH || kind == BUILTIN_ATANH) {
+            inverse_hyperbolic(e, ir->operands.scalar.left, kind, lane);
         } else if (kind == BUILTIN_SIGN) {
             hlsl_text(e, "(");
             component(e, ir->operands.scalar.left, lane);
@@ -318,7 +341,7 @@ static void unary_component(HlslEmitter *e, const IrInstruction *ir, NumericBuil
             if ((leaf == IR_F32 || leaf == IR_F16)) hlsl_text(e, ")");
         }
     }
-    if (width != 1u) hlsl_text(e, ")");
+    if (converts) hlsl_text(e, ")");
 }
 static void integer_builtin(HlslEmitter *e, const IrInstruction *ir, NumericBuiltinKind kind) {
     if (kind == BUILTIN_REVERSE_BITS && type_leaf(e->module, ir->type) == IR_I32) hlsl_text(e, "asint");
@@ -419,7 +442,8 @@ static void builtin_expression(HlslEmitter *e, const IrInstruction *ir) {
         subgroup_expression(e, ir, builtin->kind);
         return;
     }
-    if (builtin->kind == BUILTIN_ABS || builtin->kind == BUILTIN_SIGN || builtin->kind == BUILTIN_FRACT) {
+    if (builtin->kind == BUILTIN_ABS || builtin->kind == BUILTIN_SIGN || builtin->kind == BUILTIN_FRACT ||
+        builtin->kind == BUILTIN_ASINH || builtin->kind == BUILTIN_ACOSH || builtin->kind == BUILTIN_ATANH) {
         unary_component(e, ir, builtin->kind);
         return;
     }

@@ -669,7 +669,7 @@ and [GLSL.std.450](https://registry.khronos.org/SPIR-V/specs/unified1/GLSL.std.4
 MSL uses `rint`, not `round`, and explicit fractional subtraction; angle conversion
 uses rounded f32 factors. See [Apple MSL math functions](https://developer.apple.com/metal/Metal-Shading-Language-Specification.pdf),
 2026-06-04 section 6.5. HLSL uses its documented [ties-even round](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-round);
-inverse hyperbolics explicitly reject until a qualified lowering exists.
+it has no inverse hyperbolics, so each is written as the formula that WGSL gives.
 Integer absolute-value target operations avoid signed-overflow assumptions.
 The same component owner now admits two-argument `atan2(y,x)` and `pow(x,y)`
 for matching scalar/vector shapes. Constant evaluation preserves AbstractFloat

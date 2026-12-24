@@ -20,9 +20,9 @@ void test_component_math(const char *path) {
         {"atan", "atan("},
         {"sinh", "sinh("},
         {"cosh", "cosh("},
-        {"asinh", "asinh("},
-        {"acosh", "acosh("},
-        {"atanh", "atanh("},
+        {"asinh", " < 0.0f ? -1.0f : 1.0f) * log(abs("},
+        {"acosh", " - 1.0f))"},
+        {"atanh", "0.5f * log((1.0f + "},
         {"log", "log("},
         {"log2", "log2("},
         {"exp2", "exp2("},
@@ -34,16 +34,6 @@ void test_component_math(const char *path) {
             "@group(0) @binding(0) var<storage,read_write> data:array<vec4f>;"
             "@compute @workgroup_size(1) fn main(){data[1]=%s(data[0]);}", names[i][0]);
         Fixture *f = prepare(source);
-        if (strcmp(names[i][0], "asinh") == 0 || strcmp(names[i][0], "acosh") == 0 ||
-            strcmp(names[i][0], "atanh") == 0) {
-            char untouched[8] = "intact";
-            DoeHlslResult result;
-            assert(doe_hlsl_emit(&f->source, f->module, 0u, f->scratch, untouched,
-                                sizeof(untouched), &result) == DOE_COMPILER_UNSUPPORTED);
-            assert(result.written_bytes == 0u && strcmp(untouched, "intact") == 0);
-            release(f);
-            continue;
-        }
         char *text = emit(f, 0u);
         has(text, names[i][1]);
         free(text);
@@ -60,6 +50,18 @@ void test_component_math(const char *path) {
         has(output, i == 0u ? "atan2(" : "pow(");
         free(output);
         release(binary);
+    }
+    static const char *const halves[] = {"sign", "asinh", "acosh", "atanh"};
+    for (size_t i = 0u; i < sizeof(halves) / sizeof(*halves); ++i) {
+        char source[512];
+        snprintf(source, sizeof(source),
+            "enable f16;@group(0) @binding(0) var<storage,read_write> data:array<vec2h>;"
+            "@compute @workgroup_size(1) fn main(){data[1].x=%s(data[0].y);}", halves[i]);
+        Fixture *half = prepare(source);
+        char *output = emit(half, 0u);
+        has(output, i == 0u ? " = float16_t((" : i == 3u ? " = float16_t(0.5f * " : " = float16_t(");
+        free(output);
+        release(half);
     }
     Fixture *integers = prepare(
         "@group(0) @binding(0) var<storage,read_write> data:array<u32>;"

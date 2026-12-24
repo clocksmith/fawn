@@ -469,6 +469,17 @@ data[23]=u32(c7);
       }`,
     expected: [123, 173, 15545, 5],
   },
+  {
+    label: 'inverse hyperbolic functions of values known only at run time',
+    code: `@group(0) @binding(0) var<storage, read_write> data: array<u32>;
+      @compute @workgroup_size(1) fn main() {
+        let v = vec3f(f32(data[0]), -f32(data[1]), f32(data[2]) / 10);
+        let near = abs(vec4f(asinh(v.xy), acosh(v.x), atanh(v.z)) - vec4f(2.3124383, -2.3124383, 2.2924317, 0.54930614));
+        data[0] = select(0u, 1u, near.x < 0.0001); data[1] = select(0u, 1u, near.y < 0.0001);
+        data[2] = select(0u, 1u, near.z < 0.0001); data[3] = select(0u, 1u, near.w < 0.0001);
+      }`,
+    expected: [1, 1, 1, 1],
+  },
   { label: 'zero dispatch', code: CLEAR, dispatch: 0, expected: [5, 5, 5, 5] },
   {
     label: 'comment match is not executable',
