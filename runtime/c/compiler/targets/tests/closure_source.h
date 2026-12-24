@@ -6,10 +6,10 @@ static const char target_closure_source[] =
     "@group(0) @binding(0) var<storage,read_write> a:array<u32>;"
     "@group(0) @binding(1) var<storage,read> b:array<Pair>;"
     "@group(0) @binding(2) var<storage,read_write> c:array<f32>;"
-    "fn write(){a[0]=7u;}"
-    "fn read()->f32{let p=b[0];return p.value;}"
-    "@compute @workgroup_size(1) fn alpha(){write();}"
-    "@compute @workgroup_size(1) fn beta(){c[0]=read();}";
+    "fn put_word(){a[0]=7u;}"
+    "fn pair_value()->f32{let p=b[0];return p.value;}"
+    "@compute @workgroup_size(1) fn alpha(){put_word();}"
+    "@compute @workgroup_size(1) fn beta(){c[0]=pair_value();}";
 /* Shared-callee branching is source syntax, not a flattened generated fixture. */
 #include <stdio.h>
 static inline bool target_dag_source(char *buffer, size_t capacity) {

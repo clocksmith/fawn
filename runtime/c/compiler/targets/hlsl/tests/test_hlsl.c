@@ -165,8 +165,8 @@ static void test_residual(void) {
 static void test_layout(void) {
     const char *source = "struct Item { @align(16) a:vec3f, b:f32, @size(16) c:u32, }"
         "struct Buffer { prefix:vec4u, data:array<Item>, }"
-        "@group(1) @binding(2) var<storage,read_write> storage:Buffer;"
-        "@compute @workgroup_size(1) fn layout_test(){let x=storage.data[0];storage.data[1]=x;}";
+        "@group(1) @binding(2) var<storage,read_write> items:Buffer;"
+        "@compute @workgroup_size(1) fn layout_test(){let x=items.data[0];items.data[1]=x;}";
     Fixture *f = prepare(source);
     char *text = emit(f, 0u);
     has(text, "r0 : register(u2, space1)");

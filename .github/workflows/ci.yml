@@ -25,6 +25,10 @@ jobs:
         run: |
           make -C runtime/c/compiler -j2 build/native_consumer
           runtime/c/compiler/build/native_consumer bench/inference-pipeline/kernels/residual.wgsl
+      - name: Check the compiler's Metal and HLSL targets
+        run: |
+          make -C runtime/c/compiler/targets/metal check
+          make -C runtime/c/compiler/targets/hlsl check
 
   governance-gates:
     runs-on: ubuntu-24.04
