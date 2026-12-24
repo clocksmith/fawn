@@ -15,6 +15,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <vector>
 #include "d3d12-transport-abi.h"
 
@@ -27,9 +28,21 @@ enum class Kind : uint32_t {
 constexpr uint32_t IndexBits = 20, IndexMask = (1u << IndexBits) - 1;
 constexpr UINT ColorSlots = D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT;
 
+/** Memory that small buffers share, because a buffer with memory of its own takes 20 times as long to create. */
+struct Block {
+    ComPtr<ID3D12Heap> heap;
+    ID3D12Device *device = nullptr;
+    uint32_t type = 0;
+    uint64_t used = 0; // one bit for each page
+};
+constexpr uint64_t PageBytes = D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT;
+constexpr uint32_t BlockPages = 64, SharedPages = 16; // a larger buffer has its own memory
+
 struct Slot {
     IUnknown *object = nullptr;
     IUnknown *second = nullptr; // the allocator of a command list
+    Block *block = nullptr;     // of a small buffer
+    uint64_t pages = 0;         // its bits in `used`
     uint8_t *mapped = nullptr;  // upload and readback buffers stay mapped
     uint64_t size = 0;          // bytes of a buffer, or entries of a descriptor heap
     uint32_t stride = 0;        // between descriptors of a heap
@@ -42,6 +55,7 @@ struct Slot {
 
 struct DoeD3D12 {
     std::vector<doe::Slot> slots{1};
+    std::vector<std::unique_ptr<doe::Block>> blocks;
     uint32_t free_index = 0;
     char error[1024] = "";
     HRESULT code = S_OK;
@@ -102,6 +116,9 @@ template <class T> T *get(DoeD3D12 *dx, uint32_t handle, Kind kind) {
     return slot ? static_cast<T *>(slot->object) : nullptr;
 }
 inline ID3D12Device *device_of(DoeD3D12 *dx, uint32_t handle) { return get<ID3D12Device>(dx, handle, Kind::Device); }
+
+/** The buffer is gone: others can use its pages. One unused block of each heap type stays. */
+void give_back(DoeD3D12 *dx, Block *block, uint64_t pages);
 
 /** Writes the descriptors of d3d12-resource-abi.cpp. False when a record is invalid. */
 bool describe(DoeD3D12 *dx, ID3D12Device *device, const uint32_t *words, uint32_t count);

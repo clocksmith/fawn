@@ -357,3 +357,5 @@ each pass and command buffer. A driver may skip them.
 * Keep no per-command objects or closures. Reuse scratch arrays across submissions.
 * Build descriptors in `createBindGroup`, not at draw time.
 * Reuse upload memory. A small `writeBuffer` should cost a copy, not an allocation.
+* Let small buffers share memory. On D3D12 a buffer with memory of its own takes about 0.45 ms to create, and one
+  placed in a shared block 0.01 ms.

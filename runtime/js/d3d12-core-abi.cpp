@@ -10,10 +10,11 @@ void CALLBACK completed(void *data, BOOLEAN) {
     dx->wake(dx->wake_data);
 }
 
-void free_slot(Slot &slot) {
+void free_slot(DoeD3D12 *dx, Slot &slot) {
     if (slot.mapped) static_cast<ID3D12Resource *>(slot.object)->Unmap(0, nullptr);
     slot.object->Release();
     if (slot.second) slot.second->Release();
+    if (slot.block) give_back(dx, slot.block, slot.pages);
 }
 } // namespace
 
@@ -37,7 +38,7 @@ void doe_js_d3d12_close(DoeD3D12 *dx) {
     doe_js_d3d12_set_wake(dx, nullptr, nullptr);
     CloseHandle(dx->event);
     for (Slot &slot : dx->slots)
-        if (slot.kind != Kind::Free) free_slot(slot);
+        if (slot.kind != Kind::Free) free_slot(dx, slot);
     if (dx->compiler) static_cast<IUnknown *>(dx->compiler)->Release();
     if (dx->compiler_library) FreeLibrary(dx->compiler_library);
     delete dx;
@@ -51,7 +52,7 @@ int32_t doe_js_d3d12_release(DoeD3D12 *dx, uint32_t handle) {
     if (!index || index >= dx->slots.size()) return -1;
     Slot &slot = dx->slots[index];
     if (slot.kind == Kind::Free || slot.handle != handle) return -1;
-    free_slot(slot);
+    free_slot(dx, slot);
     slot = Slot{};
     slot.handle = handle; // keeps the generation
     slot.next = dx->free_index;

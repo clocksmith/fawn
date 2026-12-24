@@ -9,6 +9,31 @@ D3D12_RESOURCE_STATES first_state(uint32_t heap) {
          : heap == D3D12_HEAP_TYPE_READBACK ? D3D12_RESOURCE_STATE_COPY_DEST : D3D12_RESOURCE_STATE_COMMON;
 }
 
+/** Finds `count` free pages, in a new block when no block has them. */
+HRESULT take_pages(DoeD3D12 *dx, ID3D12Device *device, const D3D12_HEAP_PROPERTIES &properties, uint32_t count, Block **found, uint32_t *first) {
+    const uint64_t run = (uint64_t{1} << count) - 1;
+    for (size_t i = dx->blocks.size(); i-- > 0;) {
+        Block *block = dx->blocks[i].get();
+        if (block->device != device || block->type != static_cast<uint32_t>(properties.Type) || !~block->used) continue;
+        for (uint32_t page = 0; page + count <= BlockPages; page++) {
+            if (block->used & run << page) continue;
+            *found = block;
+            *first = page;
+            return S_OK;
+        }
+    }
+    auto block = std::make_unique<Block>();
+    const D3D12_HEAP_DESC desc = {BlockPages * PageBytes, properties, PageBytes, D3D12_HEAP_FLAG_ALLOW_ONLY_BUFFERS};
+    const HRESULT hr = device->CreateHeap(&desc, IID_PPV_ARGS(&block->heap));
+    if (FAILED(hr)) return hr;
+    block->device = device;
+    block->type = properties.Type;
+    *found = block.get();
+    *first = 0;
+    dx->blocks.push_back(std::move(block));
+    return S_OK;
+}
+
 bool in_range(const Slot *slot, double offset, uint32_t count) {
     return slot && slot->mapped && offset >= 0 && offset + count <= static_cast<double>(slot->size);
 }
@@ -108,6 +133,19 @@ void sampler(Reader &r, ID3D12Device *device) {
 }
 } // namespace
 
+void doe::give_back(DoeD3D12 *dx, Block *block, uint64_t pages) {
+    block->used &= ~pages;
+    if (block->used) return;
+    size_t self = 0;
+    bool has_spare = false;
+    for (size_t i = 0; i < dx->blocks.size(); i++) {
+        const Block &other = *dx->blocks[i];
+        if (&other == block) self = i;
+        else if (!other.used && other.type == block->type && other.device == block->device) has_spare = true;
+    }
+    if (has_spare) dx->blocks.erase(dx->blocks.begin() + self);
+}
+
 uint32_t doe_js_d3d12_buffer(DoeD3D12 *dx, uint32_t handle, double size, uint32_t heap, uint32_t flags) {
     ID3D12Device *device = device_of(dx, handle);
     if (!device) return 0;
@@ -121,7 +159,16 @@ uint32_t doe_js_d3d12_buffer(DoeD3D12 *dx, uint32_t handle, double size, uint32_
     desc.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
     desc.Flags = static_cast<D3D12_RESOURCE_FLAGS>(flags);
     ComPtr<ID3D12Resource> buffer;
-    HRESULT hr = device->CreateCommittedResource(&properties, D3D12_HEAP_FLAG_NONE, &desc, first_state(heap), nullptr, IID_PPV_ARGS(&buffer));
+    Block *block = nullptr;
+    uint64_t pages = 0;
+    HRESULT hr;
+    if (desc.Width <= SharedPages * PageBytes) {
+        const auto count = static_cast<uint32_t>((desc.Width + PageBytes - 1) / PageBytes);
+        uint32_t first = 0;
+        hr = take_pages(dx, device, properties, count, &block, &first);
+        if (SUCCEEDED(hr)) hr = device->CreatePlacedResource(block->heap.Get(), first * PageBytes, &desc, first_state(heap), nullptr, IID_PPV_ARGS(&buffer));
+        pages = ((uint64_t{1} << count) - 1) << first;
+    } else hr = device->CreateCommittedResource(&properties, D3D12_HEAP_FLAG_NONE, &desc, first_state(heap), nullptr, IID_PPV_ARGS(&buffer));
     void *mapped = nullptr;
     if (SUCCEEDED(hr) && heap != D3D12_HEAP_TYPE_DEFAULT) hr = buffer->Map(0, nullptr, &mapped);
     if (FAILED(hr)) { fail(dx, "buffer", hr); return 0; }
@@ -129,6 +176,9 @@ uint32_t doe_js_d3d12_buffer(DoeD3D12 *dx, uint32_t handle, double size, uint32_
     if (Slot *slot = find(dx, result, Kind::Resource)) {
         slot->mapped = static_cast<uint8_t *>(mapped);
         slot->size = desc.Width;
+        slot->block = block;
+        slot->pages = pages;
+        if (block) block->used |= pages;
     }
     return result;
 }
