@@ -207,6 +207,26 @@ native_result native_backend_status(const native_backend *backend)
     return NATIVE_UNSUPPORTED;
 }
 
+/* A name as WebGPU's "normalized identifier string": lowercase words of letters and
+ * digits with dashes between. `out` needs as many bytes as the name; returns the length. */
+static size_t identifier(const char *name, char *out)
+{
+    size_t length = 0;
+    bool gap = false;
+    for (; *name; ++name) {
+        const char c = *name >= 'A' && *name <= 'Z' ? (char)(*name - 'A' + 'a') : *name;
+        if ((c < 'a' || c > 'z') && (c < '0' || c > '9')) {
+            gap = length != 0;
+            continue;
+        }
+        if (gap) out[length++] = '-';
+        gap = false;
+        out[length++] = c;
+    }
+    out[length] = '\0';
+    return length;
+}
+
 /* Lowercase vendor names for PCI and Khronos vendor IDs; empty when unknown
  * (GPUAdapterInfo.vendor: "empty string otherwise"). */
 static const char *vendor_name(uint32_t id)
@@ -297,7 +317,7 @@ WGPUStatus native_backend_info(const native_backend *backend, uint32_t offered_f
     }
     else return WGPUStatus_Error;
     /* One owned block: vendor, architecture, device, description (the driver's
-     * device name). Metal names its highest supported family; Vulkan and D3D12
+     * device name; `device` is that name as an identifier). Metal names its highest supported family; Vulkan and D3D12
      * hardware adapters name the family their PCI IDs map to in gpu_architecture.c,
      * and report "" (unknown) for unlisted IDs and software adapters. */
     const char *vendor = vendor_name(result.vendorID);
@@ -312,8 +332,7 @@ WGPUStatus native_backend_info(const native_backend *backend, uint32_t offered_f
     memcpy(at, architecture, architecture_size + 1);
     result.architecture = (WGPUStringView){at,architecture_size};
     at += architecture_size + 1;
-    memcpy(at, name, size + 1);
-    result.device = (WGPUStringView){at,size};
+    result.device = (WGPUStringView){at,identifier(name, at)};
     at += size + 1;
     memcpy(at, name, size + 1);
     result.description = (WGPUStringView){at,size};

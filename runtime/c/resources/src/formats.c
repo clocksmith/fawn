@@ -159,8 +159,15 @@ static WGPUTextureFormat srgb_pair(WGPUTextureFormat format)
     case WGPUTextureFormat_BC3RGBAUnormSrgb: return WGPUTextureFormat_BC3RGBAUnorm;
     case WGPUTextureFormat_BC7RGBAUnorm: return WGPUTextureFormat_BC7RGBAUnormSrgb;
     case WGPUTextureFormat_BC7RGBAUnormSrgb: return WGPUTextureFormat_BC7RGBAUnorm;
-    default: return WGPUTextureFormat_Undefined;
+    default: break;
     }
+    /* webgpu.h numbers each ETC2 and ASTC format right before its srgb twin. */
+    WGPUTextureFormat first = WGPUTextureFormat_Undefined;
+    if (format >= WGPUTextureFormat_ETC2RGB8Unorm && format <= WGPUTextureFormat_ETC2RGBA8UnormSrgb)
+        first = WGPUTextureFormat_ETC2RGB8Unorm;
+    if (format >= WGPUTextureFormat_ASTC4x4Unorm && format <= WGPUTextureFormat_ASTC12x12UnormSrgb)
+        first = WGPUTextureFormat_ASTC4x4Unorm;
+    return first ? (WGPUTextureFormat)(first + ((format - first) ^ 1u)) : WGPUTextureFormat_Undefined;
 }
 
 bool resource_format_compatible(WGPUTextureFormat base, WGPUTextureFormat view)

@@ -20,6 +20,9 @@ const { info } = adapter;
 const flavor = providerInfo?.()?.libraryFlavor ?? 'unknown';
 assert(Number.isInteger(info.vendorID) && info.vendorID >= 0, `${flavor}: vendorID is an integer`);
 assert(Number.isInteger(info.deviceID) && info.deviceID >= 0, `${flavor}: deviceID is an integer`);
+for (const name of ['vendor', 'architecture', 'device']) {
+  assert.match(info[name], /^$|^[a-z0-9]+(-[a-z0-9]+)*$/, `${flavor}: ${name} is empty or a normalized identifier`);
+}
 if (info.driverVersion !== undefined) {
   // Zero means the backend records no version (doe_native_adapter.h): Metal has
   // none to give and D3D12 does not keep it. Vulkan always has one.

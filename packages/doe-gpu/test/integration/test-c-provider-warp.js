@@ -27,7 +27,7 @@ let adapterInfo;
 const receipt = await runFirstKernel('node', async (device, adapter) => {
   adapterInfo = { ...adapter.info };
   assert.equal(adapterInfo.isFallbackAdapter, true, 'Actual selected adapter must be CPU');
-  assert.equal(adapterInfo.device, WARP_DEVICE, 'Actual selected adapter must be Microsoft WARP');
+  assert.equal(adapterInfo.description, WARP_DEVICE, 'Actual selected adapter must be Microsoft WARP');
   assert.equal(typeof device.destroy, 'function');
   assert.equal(typeof adapter.destroy, 'function');
 }, { forceFallbackAdapter: true });

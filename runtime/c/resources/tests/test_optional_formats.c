@@ -78,6 +78,24 @@ static void properties_query(void)
  assert(doe_resource_format_properties_get(WGPUTextureFormat_Undefined,0,&p)==DOE_RESOURCE_UNSUPPORTED);
  assert(!memcmp(&saved,&p,sizeof(p)));
 }
+/* A texture may be viewed as its srgb twin and as no other format; EAC formats have no twin. */
+static void compressed_views(void)
+{
+ static const struct { WGPUTextureFormat format,view; doe_resource_status status; } cases[]={
+  {WGPUTextureFormat_ETC2RGB8Unorm,WGPUTextureFormat_ETC2RGB8UnormSrgb,DOE_RESOURCE_OK},
+  {WGPUTextureFormat_ETC2RGBA8UnormSrgb,WGPUTextureFormat_ETC2RGBA8Unorm,DOE_RESOURCE_OK},
+  {WGPUTextureFormat_ETC2RGB8UnormSrgb,WGPUTextureFormat_ETC2RGB8A1Unorm,DOE_RESOURCE_LAYOUT},
+  {WGPUTextureFormat_EACR11Unorm,WGPUTextureFormat_EACR11Snorm,DOE_RESOURCE_LAYOUT},
+  {WGPUTextureFormat_ASTC4x4Unorm,WGPUTextureFormat_ASTC4x4UnormSrgb,DOE_RESOURCE_OK},
+  {WGPUTextureFormat_ASTC12x12UnormSrgb,WGPUTextureFormat_ASTC12x12Unorm,DOE_RESOURCE_OK},
+  {WGPUTextureFormat_ASTC4x4UnormSrgb,WGPUTextureFormat_ASTC5x4Unorm,DOE_RESOURCE_LAYOUT}};
+ for(size_t i=0;i<sizeof(cases)/sizeof(*cases);++i){
+  doe_resource_texture_desc desc=texture_desc(); doe_resource_texture_limits limits=texture_limits();
+  desc.format=cases[i].format; desc.width=desc.height=60; /* Whole blocks in each of these formats. */
+  desc.view_formats=&cases[i].view; desc.view_format_count=1;
+  assert(doe_resource_texture_validate(&desc,&limits)==cases[i].status);
+ }
+}
 int main(void)
 {
  doe_resource_texture_desc rg11=texture_desc();
@@ -87,6 +105,7 @@ int main(void)
  assert(doe_resource_texture_validate(&rg11,&rg11_limits)==DOE_RESOURCE_USAGE);
  assert(doe_resource_texture_validate_with_features(&rg11,&rg11_limits,DOE_RESOURCE_FORMAT_RG11_RENDER)==DOE_RESOURCE_OK);
  tier2_access();
+ compressed_views();
  properties_query();
  for(size_t i=0;i<sizeof(storage)/sizeof(*storage);++i) storage_case(storage[i],DOE_RESOURCE_FORMAT_TIER1);
  storage_case(WGPUTextureFormat_BGRA8Unorm,DOE_RESOURCE_FORMAT_BGRA8_STORAGE);
