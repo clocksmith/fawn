@@ -29,7 +29,9 @@ class NativeQueue {
     this.uploads = []; // full or submitted chunks, oldest first
     this.stagedBytes = 0; // recorded but not yet submitted
     this.counters = { submissions: 0, directWrites: 0, stagedWrites: 0, uploadChunks: 0 };
-    native.on_wake(() => this.settle());
+    this.isClosed = false;
+    // Bun and Deno still deliver a signal that was waiting in the event loop when the transport closed.
+    native.on_wake(() => { if (!this.isClosed) this.settle(); });
   }
 
   /** The number of the work being recorded now. */
@@ -190,6 +192,7 @@ class NativeQueue {
     } catch (error) {
       if (error !== this.lost) throw error;
     } finally {
+      this.isClosed = true;
       this.native.close();
     }
   }

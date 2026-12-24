@@ -12,11 +12,12 @@ const USAGE = 0x1 | 0x4 | 0x8 | 0x80 | 0x100;
 const COMPUTE = 4, READ = 1, WRITE = 2;
 const PASS = Object.freeze({ label: '', timestampWrites: null });
 
-async function withDriver(body) {
+/** Run `body` on a new driver and close it, unless the body does so itself. */
+async function withDriver(body, { closes = true } = {}) {
   const adapter = checkAdapter(openAdapter());
   const driver = checkDriver(adapter.openDevice({ features: new Set(), limits: adapter.limits,
     onLost: (message) => assert.fail(message) }));
-  try { await body(driver); } finally { await driver.close(); }
+  try { await body(driver); } finally { if (closes) await driver.close(); }
 }
 
 const buffer = (driver, size) => driver.createBuffer({ label: '', size, usage: USAGE, mappedAtCreation: false });
@@ -126,4 +127,19 @@ run('a failed submission records nothing and names what is missing', async () =>
     assert.throws(() => buffer(driver, 2 ** 50), { code: 'DOE_JS_OUT_OF_MEMORY' });
     assert.deepEqual(await read(driver, a, 4), [1, 2, 3, 4]);
   });
+});
+
+run('closing right after work has finished leaves no signal that throws later', async () => {
+  const ROUNDS = 10, SIZE = 1 << 20, BUSY_MS = 10, SETTLE_MS = 100;
+  for (let round = 0; round < ROUNDS; round++) {
+    await withDriver(async (driver) => {
+      driver.submit([{ label: '', commands: [C.COPY_BUFFER_TO_BUFFER, buffer(driver, SIZE), 0, buffer(driver, SIZE), 0, SIZE] }]);
+      const done = driver.onSubmittedWorkDone();
+      // The GPU finishes while JavaScript is busy, so its signal waits in the event loop when the driver closes.
+      for (const end = performance.now() + BUSY_MS; performance.now() < end;) {}
+      await driver.close();
+      await done;
+    }, { closes: false });
+  }
+  await new Promise((resolve) => { setTimeout(resolve, SETTLE_MS); }); // an uncaught error fails this test
 });
