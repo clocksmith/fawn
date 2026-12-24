@@ -427,6 +427,32 @@ data[23]=u32(c7);
     expected: [4, 3, 2, 1, 1, 22, 33, 4, 8, 2, 77, 4, 1, 12, 14, 4, 2, 4, 60, 70, 10, 20, 3, 4,
       1, 7, 8, 9, 1, 2, 5, 1, 2, 2, 2, 2, 7, 2, 3, 4],
   },
+  {
+    label: 'the float remainder keeps a small left operand',
+    code: `@group(0) @binding(0) var<storage, read_write> data: array<u32>;
+      @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) {
+        let one = f32(id.x) + 1;
+        let x = vec4f(3, -3, 1e-37, 7.5) * one;
+        let y = vec4f(-10, 10, 10, -2) * one;
+        let rest = x % y;
+        data[0] = u32(rest.x == 3 && rest.y == -3);
+        data[1] = u32(rest.z == x.z);
+        data[2] = u32(rest.w * 2);
+      }`,
+    expected: [1, 1, 3],
+  },
+  {
+    label: 'one-element arrays and a zero divisor compile',
+    code: `struct Item { list: array<array<vec2u, 1>, 1>, tail: u32 }
+      @group(0) @binding(0) var<storage, read_write> data: array<Item, 2>;
+      @compute @workgroup_size(1) fn main() {
+        let zero = 0.0;
+        data[0] = Item(array(array(vec2u(3, 4))), 6);
+        data[1] = data[0];
+        if (f32(data[0].tail) / zero == 1.5) { data[1].tail = 9; }
+      }`,
+    expected: [3, 4, 6, 5, 3, 4, 6, 5],
+  },
   { label: 'zero dispatch', code: CLEAR, dispatch: 0, expected: [5, 5, 5, 5] },
   {
     label: 'comment match is not executable',

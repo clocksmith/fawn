@@ -68,6 +68,33 @@ static native_failure retain_compiler(native_backend *backend,bool fxc,const cha
     if (!atomic_compare_exchange_strong(slot,&expected,retained)) doe_dx_shader_compiler_release(retained);
     return native_failure_status(NATIVE_OK);
 }
+/* Shader model 5.1 selects FXC, any other DXC. *status tells a refused text from every other failure. */
+static native_failure compile_model(native_backend *backend,doe_dx_shader_options options,
+    const doe_dx_shader_projection *projection,doe_dx_shader_requirements requirements,
+    doe_dx_status *status,doe_dx_shader **out)
+{
+    const bool fxc = requirements.shader_model == 501u;
+    char *path = NULL;
+    *status = DOE_DX_UNAVAILABLE;
+    native_failure failure = compiler_path(fxc,&path);
+    if (failure.status != NATIVE_OK) return failure;
+    failure = retain_compiler(backend,fxc,path);
+    if (failure.status == NATIVE_OK) {
+        doe_dx_shader_error error = {0};
+        options.compiler_module_path = path;
+        *status = doe_dx_shader_compile_required(&options,projection,&requirements,out,&error);
+        doe_dx_error native = {*status, error.native_code, error.operation};
+        failure = native_failure_d3d12(*status, &native);
+        if (*status != DOE_DX_OK) {
+            size_t size = error.message_size < sizeof(failure.message) - 1 ?
+                error.message_size : sizeof(failure.message) - 1;
+            memcpy(failure.message, error.message, size);
+            failure.message[size] = 0;
+        }
+    }
+    free(path);
+    return failure;
+}
 #endif
 
 static native_failure compile_stage(native_backend *backend,const native_stage *stage,
@@ -108,36 +135,24 @@ static native_failure compile_stage(native_backend *backend,const native_stage *
             return native_failure_status(NATIVE_UNSUPPORTED);
         model = profile.shader_model;
     }
-    char *path = NULL;
-    native_failure failure = compiler_path(model == 501u,&path);
-    if (failure.status != NATIVE_OK) return failure;
-    failure = retain_compiler(backend,model == 501u,path);
-    if (failure.status != NATIVE_OK) {
-        free(path);
-        return failure;
-    }
-    doe_dx_shader_options options = {.compiler_module_path = path,
+    const doe_dx_shader_options options = {
         .source = view->text, .source_size = view->text_size, .entry = stage->imported ? stage->name : entry->name,
         .stage = target, .has_entry_index = !stage->imported, .entry_index = entry ? entry->entry_index : 0};
-    doe_dx_shader_error error = {0};
     const doe_dx_shader_projection projection={.interstage_mask=interstage_mask ? *interstage_mask : 0};
     const doe_dx_shader_requirements requirements = {.shader_model = model,
         .flags = native16 ? DOE_DX_SHADER_NATIVE16 : 0u};
-    doe_dx_status status = doe_dx_shader_compile_required(&options,
-        interstage_mask && !stage->imported ? &projection : NULL, &requirements, out, &error);
-    doe_dx_error native = {status, error.native_code, error.operation};
-    failure = native_failure_d3d12(status, &native);
+    const doe_dx_shader_projection *selected_projection = interstage_mask && !stage->imported ? &projection : NULL;
+    doe_dx_status status = DOE_DX_OK;
+    native_failure failure = compile_model(backend,options,selected_projection,requirements,&status,out);
+    /* The profile cannot foresee every FXC warning, and FXC's warnings are errors
+     * here. DXC takes the same text, so what FXC refuses is compiled with DXC. */
+    if (model == 501u && status == DOE_DX_INVALID_ARGUMENT)
+        failure = compile_model(backend,options,selected_projection,
+            (doe_dx_shader_requirements){.shader_model = 600u},&status,out);
     /* These exact target bytes/options were produced by the provider after
      * WGSL validation. Rejected compiler input is a provider/compiler failure,
      * not a second diagnosis of invalid application WGSL. Keep its first detail. */
     if (status == DOE_DX_INVALID_ARGUMENT && !stage->imported) failure.status = NATIVE_FAILURE;
-    if (status != DOE_DX_OK) {
-        size_t size = error.message_size < sizeof(failure.message) - 1 ?
-            error.message_size : sizeof(failure.message) - 1;
-        memcpy(failure.message, error.message, size);
-        failure.message[size] = 0;
-    }
-    free(path);
     return failure;
 #else
     (void)stage;

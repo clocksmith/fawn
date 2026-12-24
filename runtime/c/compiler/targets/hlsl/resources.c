@@ -169,7 +169,9 @@ static void body(HlslEmitter *e, uint32_t resource, TypeId type, bool store) {
         const char *member = t->kind == TYPE_ARRAY ? ".elements" : "";
         /* A load writes the local aggregate at the loop index; the profile owner reads this. */
         if (!store) e->uses_indexed_aggregate_loads = true;
-        hlsl_format(e, "    for (uint i = 0u; i < %uu; ++i) {\n", t->count);
+        /* FXC warns about a loop of one round (X3557), and its warnings are errors here. */
+        if (t->count == 1u) hlsl_text(e, "    {\n        const uint i = 0u;\n");
+        else hlsl_format(e, "    for (uint i = 0u; i < %uu; ++i) {\n", t->count);
         if (store) hlsl_format(e, "        doe_r%u_store%u(offset + %" PRIu64 "u * i, value%s[i]);\n",
                                resource, t->element, t->state.layout.stride, member);
         else hlsl_format(e, "        value%s[i] = doe_r%u_load%u(offset + %" PRIu64 "u * i);\n",
