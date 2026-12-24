@@ -35,7 +35,7 @@ All 93 Node integration tests, on both runtimes and the same source:
 | Windows | 87 | 4 | 25 | 66 | none |
 
 The rest were skipped. With the fixes described below and three new tests, C passes 92
-of 96 on macOS, 93 on Linux and 91 on Windows. Nothing that passed before fails now.
+of 96 on macOS, 94 on Linux and 91 on Windows. Nothing that passed before fails now.
 This table compares whole test files, so it can hide a
 difference inside a file that fails on both. Each of those files was also compared by
 where it stops:
@@ -77,8 +77,8 @@ Metal; clamping anisotropy above 16 on Metal and D3D12; and every storage textur
 format, including `bgra8unorm`, on all three. They came after the timed
 rounds, which were not repeated. No timed case renders or samples a texture.
 
-After the fixes, all 93 native clients that build on macOS pass on the M3, and all 95
-Linux GPU clients pass on the Radeon. On Windows, only the 17 clients that cover this
+After the fixes, all 95 native clients that build on macOS pass on the M3, and all 97
+Linux GPU clients pass on the Radeon. On Windows, only the 20 clients that cover this
 work were run. They pass. Their first runs there found three D3D12 bugs, now fixed:
 
 - FXC refuses a write to an array element with a computed index in a function variable
@@ -154,10 +154,20 @@ language feature that C does not list, and C rejects those now. The other 123 ar
 constant values for `pow`, `mix` and `textureStore`. There Zig also refuses valid
 shaders, so they do not keep it. `textureStore` is fixed. `pow` and `mix` are not.
 
-C has a larger gap of its own on Metal. Of the first 70,900 `shader,execution` cases run
-on the M3, it fails 17,682. Most of them sample or gather from a texture with an offset.
-Others use cube array textures. All that were looked at report an error, and they pass
-on Linux. Zig was run on 1,688 of these cases and passed none.
+C had a larger gap of its own on Metal. On the M3, it failed 24,447 of the 94,085
+`shader,execution` cases that it passes on Linux, each with a reported error. Nearly all
+had one of three causes, fixed since:
+
+| Cases | What C refused |
+|---|---|
+| 21,444 | shaders with many structs, such as those that sample a texture with an offset |
+| 2,735 | cube array textures |
+| 142 | subgroup masks |
+
+So far, only 111 of the subgroup cases have been repeated with the conformance suite.
+They all pass. Native clients cover the other two causes.
+Zig was run on 1,918 of the failing cases, from all 91 tests they belong to, and passed
+none.
 
 ## Where C is slower
 
