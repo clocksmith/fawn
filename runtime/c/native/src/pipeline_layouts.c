@@ -80,6 +80,30 @@ static const doe_resource_layout_entry *layout_entry(doe_resource_pipeline_layou
     for (size_t i = 0; i < count; ++i) if (entries[i].binding == resource->binding) return &entries[i];
     return NULL;
 }
+static const DoeCompilerHandleV6 *handle_of(const doe_shader_view *view, uint32_t resource)
+{
+    for (size_t i = 0; i < view->handle_count; ++i)
+        if (view->handles[i].resource_index == resource) return &view->handles[i];
+    return NULL;
+}
+/* Whether the shaders use a sampler with a depth or integer texture, which no
+ * filtering sampler may read. */
+static bool sampler_unfilterable(const native_stage *stages, size_t count, const DoeCompilerResourceV4 *resource)
+{
+    for (size_t s = 0; s < count; ++s) {
+        if (stages[s].imported) continue; /* Explicit native contract, no compiler completeness claim. */
+        const doe_shader_view *view = &stages[s].view;
+        for (size_t i = 0; i < view->sampling_pair_count; ++i) {
+            const DoeCompilerSamplingPairV16 *pair = &view->sampling_pairs[i];
+            const DoeCompilerResourceV4 *sampler = &view->resources[pair->sampler_resource_index];
+            if (sampler->group != resource->group || sampler->binding != resource->binding) continue;
+            const DoeCompilerHandleV6 *texture = handle_of(view, pair->texture_resource_index);
+            if (texture && ((texture->flags & DOE_COMPILER_HANDLE_DEPTH) ||
+                texture->sample_scalar != DOE_COMPILER_LEAF_F32)) return true;
+        }
+    }
+    return false;
+}
 static bool sampling_layout(const native_stage *stages, size_t count, doe_resource_pipeline_layout *layout)
 {
     for (size_t s = 0; s < count; ++s) {
@@ -89,8 +113,10 @@ static bool sampling_layout(const native_stage *stages, size_t count, doe_resour
             const DoeCompilerSamplingPairV16 *pair = &view->sampling_pairs[i];
             const doe_resource_layout_entry *texture = layout_entry(layout, &view->resources[pair->texture_resource_index]);
             const doe_resource_layout_entry *sampler = layout_entry(layout, &view->resources[pair->sampler_resource_index]);
-            if (!texture || !sampler || (texture->sample_type == WGPUTextureSampleType_UnfilterableFloat &&
-                sampler->sampler_type == WGPUSamplerBindingType_Filtering)) return false;
+            if (!texture || !sampler) return false;
+            /* An external texture has no sample type and is always filterable. */
+            if (sampler->sampler_type == WGPUSamplerBindingType_Filtering && texture->kind == DOE_BIND_TEXTURE &&
+                texture->sample_type != WGPUTextureSampleType_Float) return false;
         }
     }
     return true;
@@ -109,9 +135,7 @@ static bool resource_entry(const doe_shader_view *view, uint32_t index, WGPUShad
         out->minimum_size = resource->minimum_binding_size_bytes;
         return true;
     }
-    const DoeCompilerHandleV6 *handle = NULL;
-    for (size_t i = 0; i < view->handle_count; ++i)
-        if (view->handles[i].resource_index == index) handle = &view->handles[i];
+    const DoeCompilerHandleV6 *handle = handle_of(view, index);
     if (!handle) return false;
     if (resource->kind == DOE_COMPILER_SAMPLER) {
         out->kind = DOE_BIND_SAMPLER;
@@ -201,6 +225,9 @@ doe_resource_status native_automatic_layout(native_device *device,
             const DoeCompilerResourceV4 *resource = &view->resources[index];
             doe_resource_layout_entry converted;
             if (!resource_entry(view, index, stage->visibility, texture_sampled(stages, stage_count, resource), &converted)) return DOE_RESOURCE_UNSUPPORTED;
+            if (converted.kind == DOE_BIND_SAMPLER && converted.sampler_type == WGPUSamplerBindingType_Filtering &&
+                sampler_unfilterable(stages, stage_count, resource))
+                converted.sampler_type = WGPUSamplerBindingType_NonFiltering;
             if (resource->binding >= device->backend.limits.maxBindingsPerBindGroup ||
                 resource->group >= device->backend.limits.maxBindGroups) return DOE_RESOURCE_RANGE;
             size_t at = 0;

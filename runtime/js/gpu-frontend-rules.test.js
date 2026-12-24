@@ -2,7 +2,7 @@
 // command buffers, pass and layout validation. Resources are real, so a refusal must also leave them usable.
 //   node build-host-library.js && node --test gpu-frontend-rules.test.js
 import assert from 'node:assert/strict';
-import { GPUBufferUsage as B, GPUMapMode, GPUTextureUsage as T } from './gpu-constants.js';
+import { GPUBufferUsage as B, GPUMapMode, GPUShaderStage, GPUTextureUsage as T } from './gpu-constants.js';
 import { createGPU } from './provider.js';
 import { deviceTest, readPixels, readWords, submit, validationError } from './tests/frontend-fixture.js';
 
@@ -355,6 +355,24 @@ deviceTest('shader modules and pipelines report their errors and stay on their d
   let broken;
   await isRefused(device, () => { broken = device.createShaderModule({ code: '@compute broken' }); });
   assert.equal((await broken.getCompilationInfo()).messages[0].type, 'error');
+});
+
+deviceTest('a sampler of depth or integer textures must not filter, which automatic layouts respect', async device => {
+  const visibility = GPUShaderStage.COMPUTE;
+  for (const [sampleType, type, value] of [
+    ['depth', 'texture_depth_2d', 'vec4f(textureSampleLevel(t, s, vec2f(), 0))'],
+    ['sint', 'texture_2d<i32>', 'vec4f(textureGather(0, t, s, vec2f()))'],
+  ]) {
+    const module = device.createShaderModule({ code: `@group(0) @binding(0) var t: ${type}; @group(0) @binding(1) var s: sampler;
+      @group(0) @binding(2) var<storage, read_write> o: vec4f; @compute @workgroup_size(1) fn main() { o = ${value}; }` });
+    const create = layout => device.createComputePipeline({ layout, compute: { module } });
+    const layoutWith = sampler => device.createPipelineLayout({ bindGroupLayouts: [device.createBindGroupLayout({ entries: [
+      { binding: 0, visibility, texture: { sampleType } }, { binding: 1, visibility, sampler: { type: sampler } },
+      { binding: 2, visibility, buffer: { type: 'storage' } }] })] });
+    await isRefused(device, () => create(layoutWith('filtering')), sampleType);
+    assert.equal(await validationError(device, () => create(layoutWith('non-filtering'))), null, sampleType);
+    assert.equal(await validationError(device, () => create('auto')), null, sampleType);
+  }
 });
 
 deviceTest('bind groups match their layout entry by entry, in any order', async device => {

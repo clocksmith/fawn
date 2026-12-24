@@ -263,7 +263,7 @@ static WGPUComputePipeline create_compute_pipeline(native_device *device,
         if (payload) native_pipeline_release(NULL, payload);
         WGPUErrorType type = backend_failure.status != NATIVE_OK ?
             native_result_error(backend_failure.status) : native_resource_error(resource_status);
-        const char *fallback = "compute pipeline/layout failed or precise unfilterable texture/sampler pairing analysis unsupported";
+        const char *fallback = "the compute pipeline does not fit its layout, or a filtering sampler reads a texture whose sample type is not float";
         if (backend_failure.status != NATIVE_OK) {
             error->type = type;
             native_failure_format(&backend_failure, fallback, error->message);

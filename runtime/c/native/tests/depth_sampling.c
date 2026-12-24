@@ -154,6 +154,39 @@ static WGPUSampler sampler_of(state *s, WGPUCompareFunction compare)
     assert(sampler);
     return sampler;
 }
+/* A filtering sampler may only read float textures: depth and integer textures
+ * need a non-filtering one, which automatic layouts choose. */
+static void sampler_kinds(state *s)
+{
+    static const struct { const char *code; WGPUTextureSampleType sample; } readers[] = {
+        {"@group(0) @binding(0) var t:texture_depth_2d;@group(0) @binding(1) var p:sampler;"
+            "@group(0) @binding(2) var<storage,read_write> o:array<f32>;"
+            "@compute @workgroup_size(1) fn main(){o[0]=textureSampleLevel(t,p,vec2f(0.5),0);}",WGPUTextureSampleType_Depth},
+        {"@group(0) @binding(0) var t:texture_2d<i32>;@group(0) @binding(1) var p:sampler;"
+            "@group(0) @binding(2) var<storage,read_write> o:array<vec4i>;"
+            "@compute @workgroup_size(1) fn main(){o[0]=textureGather(0,t,p,vec2f(0.5));}",WGPUTextureSampleType_Sint}};
+    static const WGPUSamplerBindingType kinds[] = {WGPUSamplerBindingType_NonFiltering,WGPUSamplerBindingType_Filtering};
+    for (size_t r = 0; r < sizeof(readers) / sizeof(*readers); ++r) {
+        WGPUShaderModule module = module_of(s,readers[r].code);
+        WGPUComputePipeline automatic = compute(s,readers[r].code,NULL);
+        wgpuComputePipelineRelease(automatic);
+        for (size_t k = 0; k < sizeof(kinds) / sizeof(*kinds); ++k) {
+            WGPUBindGroupLayout group = explicit_layout(s,readers[r].sample,kinds[k]);
+            WGPUComputePipelineDescriptor descriptor = WGPU_COMPUTE_PIPELINE_DESCRIPTOR_INIT;
+            descriptor.compute.module = module;
+            descriptor.layout = pipeline_layout(s,group);
+            const bool filtering = kinds[k] == WGPUSamplerBindingType_Filtering;
+            if (filtering) wgpuDevicePushErrorScope(s->device,WGPUErrorFilter_Validation);
+            WGPUComputePipeline pipeline = wgpuDeviceCreateComputePipeline(s->device,&descriptor);
+            assert(!pipeline == filtering);
+            if (filtering) expect_validation(s);
+            else wgpuComputePipelineRelease(pipeline);
+            wgpuPipelineLayoutRelease(descriptor.layout);
+            wgpuBindGroupLayoutRelease(group);
+        }
+        wgpuShaderModuleRelease(module);
+    }
+}
 /* One validation error from bind-group creation. */
 static void rejected_group(state *s, WGPUBindGroupLayout layout, WGPUTextureView view, WGPUSampler sampler,
     WGPUBuffer output)
@@ -232,6 +265,7 @@ int main(void)
     }
 
     /* Automatic 'depth' layouts from texture_depth_* reflection. */
+    sampler_kinds(&s);
     WGPUComputePipeline depth_2d = compute(&s,load_depth,NULL);
     WGPUTextureView d32_view = view_of(d32,WGPUTextureViewDimension_2D,WGPUTextureAspect_All,0,1);
     WGPUTextureView d24_depth = view_of(d24s8,WGPUTextureViewDimension_2D,WGPUTextureAspect_DepthOnly,0,1);
@@ -312,6 +346,6 @@ int main(void)
     wgpuRenderPipelineRelease(f.d32_writer);
     wgpuRenderPipelineRelease(f.d24s8_writer);
     consumer_finish(&s);
-    printf("PASS public depth/stencil sampling: rendered depth32float and depth24plus-stencil8 DepthOnly maps via texture_depth_2d (automatic depth layout) and texture_2d<f32> (explicit unfilterable-float), StencilOnly as texture_2d<u32>, two-layer texture_depth_2d_array, texture_depth_cube dimensions, comparison-sampler binding admission, 7 view/binding/creation controls, early releases; exact 48 depth values, 8 stencil values and 2 dimensions (comparison sampling has its own depth-comparison control) %s\n",
+    printf("PASS public depth/stencil sampling: rendered depth32float and depth24plus-stencil8 DepthOnly maps via texture_depth_2d (automatic depth layout) and texture_2d<f32> (explicit unfilterable-float), StencilOnly as texture_2d<u32>, two-layer texture_depth_2d_array, texture_depth_cube dimensions, comparison-sampler binding admission, 7 view/binding/creation controls, non-filtering samplers for depth and integer textures, early releases; exact 48 depth values, 8 stencil values and 2 dimensions (comparison sampling has its own depth-comparison control) %s\n",
         adapter_class_scope());
 }

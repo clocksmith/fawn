@@ -83,6 +83,21 @@ function mergeEntry(entry, other) {
   return true;
 }
 
+/** A filtering sampler may only read float textures, so one used with depth or integer textures must not filter. */
+function resolveSamplers(groups, stages) {
+  for (const { reflection } of stages) {
+    const entryOf = index => {
+      const { group, binding } = reflection.bindings[index];
+      return groups[group].get(binding);
+    };
+    for (const [texture, sampler] of reflection.samplingPairs) {
+      const entry = entryOf(sampler);
+      const { external, sampleType } = entryOf(texture);
+      if (entry.type === 'filtering' && !external && sampleType !== 'float') entry.type = 'non-filtering';
+    }
+  }
+}
+
 function collectEntries(core, stages) {
   const groups = [];
   let immediateSize = 0;
@@ -100,6 +115,7 @@ function collectEntries(core, stages) {
       else if (!mergeEntry(known, entry)) failValidation(at, 'the stages use it in different ways');
     }
   }
+  resolveSamplers(groups, stages);
   if (immediateSize > core.limits.maxImmediateSize) {
     failValidation(
       'layout',
