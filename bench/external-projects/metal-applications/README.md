@@ -19,8 +19,11 @@ committed before the measurement.
 The first three are the primary comparison. The others are reported whatever
 they show.
 
-The results of 2026-12-24, with version 1 of the contract, are in
-[the report](../../../reports/benchmarks/apple-metal/20261224-applications/README.md).
+There are two results, both of 2026-12-24:
+[the first run](../../../reports/benchmarks/apple-metal/20261224-applications/README.md),
+with version 1 of the contract, and
+[the second](../../../reports/benchmarks/apple-metal/20261224-applications-2/README.md),
+with version 2 and newer Doe runtimes.
 
 ## Rule
 
