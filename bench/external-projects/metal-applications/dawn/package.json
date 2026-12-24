@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "Dawn for Node, kept out of reach of the applications: some of them would load it by themselves.",
+  "dependencies": {
+    "webgpu": "0.6.2"
+  }
+}

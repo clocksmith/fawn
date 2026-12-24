@@ -1,0 +1,82 @@
+# Unchanged applications on Metal: Doe against Dawn
+
+Seven published WebGPU applications run in Node on Apple silicon, once with
+Dawn's package (`webgpu`) and once with Doe's (`doe-gpu`), whose C and JavaScript
+runtimes are measured separately. [contract.json](contract.json) fixes the
+applications, their versions and inputs, the sample counts and the rule. It was
+committed before the measurement.
+
+| Application | What runs | A sample |
+| --- | --- | --- |
+| `fluid` | The jax-js fluid simulation page, 1200×800 | One frame, until the GPU has finished |
+| `mnist` | The jax-js MNIST page, training its MLP | One batch, until its loss is on the host |
+| `spiking-network` | `@holoscript/snn-webgpu`, 10,240 neurons that learn | One step, until its spike count is on the host |
+| `mobilenet` | TensorFlow.js, MobileNet v1 | One image, until its probabilities are on the host |
+| `sentence-embedding` | ONNX Runtime Web, all-MiniLM-L6-v2, 8×128 tokens | One batch, until its embeddings are on the host |
+| `umap` | `umap-gpu`, 20,000 points | The whole optimization on the GPU |
+| `text-generation` | Doppler, Gemma 3 270M | One complete answer |
+
+The first three are the primary comparison. The others are reported whatever
+they show.
+
+## Rule
+
+A block holds one fresh process of each arm: Dawn, Dawn again, and each Doe
+runtime. The order changes from block to block. The ratios are taken inside a
+block, and the interval is the 95% t interval over the blocks: 16 for a primary
+application, 10 for the others. Doe wins an application only if all of these hold:
+
+- its output matches Dawn's within the tolerance in the contract;
+- Dawn against Dawn stays within 0.95 to 1.05;
+- Dawn's mean time per sample over Doe's is at least 1.15 at the lower bound;
+- Doe's p95 and peak memory are at most 1.05 times Dawn's at the upper bound.
+
+A process that fails is recorded, and its application then gets no verdict.
+
+## What to know about it
+
+- The authors saw exploratory results of these applications before they wrote the
+  rule, and chose the primary three because Doe was ahead there. An earlier list
+  named Doppler and a three.js scene, where the two were about level.
+- The GPU lowers its clock when work reaches it with gaps, and changes it within a
+  run. A runtime that leaves shorter gaps therefore gains more than the gap. That
+  is what a user gets, but it is not all shader or driver time. It is also why the
+  measure is the mean: a median jumps between the two speeds of one run.
+- This compares two Node packages, so the time includes each package's JavaScript
+  and native binding, not only its GPU work.
+- The application code is unchanged. The two jax-js pages run without a browser:
+  imports that need the website's build are replaced, and what the page gets from
+  Svelte and the browser is supplied as globals. For the libraries, the short
+  program that calls them is ours.
+- Two applications would load Dawn by themselves over the provider that is already
+  installed. The harness refuses that import, and every process checks which GPU
+  library it really loaded.
+- Dawn's Node package crashes on writes from shared WebAssembly memory. In
+  `sentence-embedding` only Dawn gets a copy of those bytes first.
+- The JavaScript runtime has no half-precision yet, so Doppler would use other
+  shaders there. `text-generation` therefore measures only the C runtime.
+- The JavaScript runtime's `fluid` output differs from Dawn's in the last bits,
+  which WGSL allows. The simulation makes such differences grow, so outputs are
+  compared after 30 frames.
+- `umap` leaves out the neighbour graph, which the library builds on the CPU.
+- Peak memory is macOS's peak footprint of the whole process, GPU memory included.
+- A Vulkan result on AMD hardware is a separate question.
+
+## Prepare a workspace
+
+`WORK` is any empty folder. Copy `package.json`, `package-lock.json` and `dawn/`
+into it, run `npm install --ignore-scripts --omit=optional` in `WORK` and in
+`WORK/dawn`, and add the inputs named in the contract: a clone of jax-js at its
+commit, and the `mnist`, `mobilenet`, `minilm` and `gemma` folders. `compare.mjs`
+stops if anything differs.
+
+## Run
+
+```sh
+node compare.mjs --workspace WORK --doe ../../../packages/doe-gpu \
+  --library PATH/libwebgpu_doe_c.dylib --out OUT
+```
+
+`OUT/processes.jsonl` gets every process with its samples, and `OUT/summary.json`
+the ratios and verdicts. `--application NAME` and `--blocks N` run a trial, which
+`summary.json` marks as one. Keep the computer otherwise idle.

@@ -1,0 +1,57 @@
+#!/usr/bin/env node
+// One application in one process with one provider. Prints one JSON line.
+// usage: run-application.mjs APPLICATION PROVIDER --workspace DIR --doe DIR --library FILE [--samples N] [--warm N] [--output FILE]
+
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { basename } from 'node:path';
+import { parseArgs } from 'node:util';
+import { installProvider, loadedLibrary, seedRandom, useWorkspace } from './environment.mjs';
+import { quantile } from './statistics.mjs';
+
+const text = { type: 'string' };
+const { positionals: [name, provider], values: options } = parseArgs({
+  allowPositionals: true,
+  options: { workspace: text, doe: text, library: text, samples: text, warm: text, output: text },
+});
+
+/** The most memory macOS has charged to this process, GPU memory included. */
+function peakFootprint() {
+  const { stdout } = spawnSync('footprint', ['-p', String(process.pid), '-f', 'bytes'], { encoding: 'utf8' });
+  const bytes = /phys_footprint_peak: (\d+) B/.exec(stdout)?.[1];
+  if (!bytes) throw new Error('footprint reported no peak');
+  return Number(bytes);
+}
+
+const path = useWorkspace(options.workspace);
+await installProvider(provider, { path, doePackage: options.doe, doeLibrary: options.library });
+seedRandom(1);
+const { run } = await import(`./applications/${name}.mjs`);
+
+const samples = [];
+let firstMs, cpu, last;
+const started = performance.now();
+const warm = Number(options.warm), wanted = Number(options.samples);
+/** Called by the application after every completed step. True once it may stop. */
+const step = (ms = performance.now() - last) => {
+  if (firstMs === undefined) firstMs = performance.now() - started;
+  else samples.push(ms);
+  if (samples.length === warm) cpu = process.cpuUsage();
+  last = performance.now();
+  return samples.length >= warm + wanted;
+};
+const output = await run({ path, step, provider, begin: () => { last = performance.now(); } });
+cpu = process.cpuUsage(cpu);
+const measured = samples.slice(warm, warm + wanted);
+if (measured.length !== wanted) throw new Error(`${name} gave ${measured.length} of ${wanted} samples`);
+const peakBytes = peakFootprint();
+const library = loadedLibrary(provider), sha256 = data => createHash('sha256').update(data).digest('hex');
+const bytes = new Uint8Array(output.buffer, output.byteOffset, output.byteLength);
+if (options.output) writeFileSync(options.output, bytes);
+
+process.stdout.write(`${JSON.stringify({
+  application: name, provider, library: { name: basename(library), sha256: sha256(readFileSync(library)) },
+  firstMs, mean: measured.reduce((a, b) => a + b) / wanted, p50: quantile(measured, 0.5), p95: quantile(measured, 0.95), cpuMs: (cpu.user + cpu.system) / 1000 / wanted, peakBytes,
+  output: sha256(bytes), samples: measured.map(ms => Number(ms.toFixed(4))),
+})}\n`, () => process.exit(0));
