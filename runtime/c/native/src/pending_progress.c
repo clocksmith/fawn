@@ -77,6 +77,12 @@ static void pending_progress(void *identity)
         }
         const uint64_t completions = native_metal_completion_count(device);
         native_progress_pending(device);
+        if (device->work_failed && !device->lost) {
+            native_unlock(device);
+            (void)native_loss_report(device);
+            native_lock(device);
+            continue;
+        }
         native_pending *completion = native_async_take_ready(device);
         if (completion) {
             native_unlock(device);

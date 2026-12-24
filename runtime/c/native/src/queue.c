@@ -249,6 +249,9 @@ static native_queue_settlement settle_pending(native_device *device, bool poll)
                 device->retired_failure_serial = pending->serial;
             }
             device->queue_failed = true;
+            /* Vulkan and Direct3D 12 lose the device themselves. */
+            if (device->backend.kind == WGPUBackendType_Metal && failure.status == NATIVE_FAILURE)
+                native_device_work_failed(device, failure);
             /* Proven terminal failure may poison private helper scratch. Later
              * operations reconstruct helpers, never reuse failed storage. */
             doe_vk_timestamp_normalizer_release(device->timestamp_normalizer);

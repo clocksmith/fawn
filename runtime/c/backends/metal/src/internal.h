@@ -61,9 +61,16 @@ typedef enum doe_mtl_command_state {
     DOE_MTL_RECORDING, DOE_MTL_POISONED, DOE_MTL_SUBMITTED,
     DOE_MTL_COMPLETE, DOE_MTL_FAILED
 } doe_mtl_command_state;
+/* An Apple M3 runs out of memory for a command buffer between 24,576 and 65,536
+ * render encoders, and then refuses compute and render work from the process
+ * for good. So a long recording goes on in another command buffer. Metal has
+ * 64 of them for a queue, which leaves half for other work. */
+enum { DOE_MTL_COMMAND_OPERATIONS = 8192, DOE_MTL_COMMAND_PARTS = 32 };
 struct doe_mtl_commands {
     doe_mtl_context *context;
     void *native;
+    void *parts[DOE_MTL_COMMAND_PARTS]; /* Full command buffers before native, committed with it. */
+    uint32_t part_count, operations;
     doe_mtl_command_state state;
     doe_mtl_commands *conflict; /* Borrowed under caller serialization; never retained. */
     bool submission_known; /* Native status confirmed commit, not just a void commit call. */

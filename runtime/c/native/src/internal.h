@@ -70,6 +70,7 @@ typedef struct native_device {
     bool lost; /* By a submission that could not run; a loss that the backend reports is its own state. */
     bool queue_failed;
     native_failure refusal; /* Why a submission could not run: nothing is submitted after it. */
+    bool work_failed; /* The refusal is that of accepted work, which failed on the GPU. */
     uint32_t features; /* Enabled core bits plus feature-owner private-name slots. */
     doe_vk_timestamp_normalizer *timestamp_normalizer;
     doe_mtl_pipeline *metal_timestamp_pipeline;
@@ -344,6 +345,9 @@ bool native_device_lost(const native_device *device);
  * is reported with the next native_error or native_loss_report. Caller holds
  * the device mutex. */
 void native_device_refused(native_device *device, native_failure failure);
+/* Accepted work failed on the GPU, so what it should have written is unknown
+ * and the device is lost in the same way. Caller holds the device mutex. */
+void native_device_work_failed(native_device *device, native_failure failure);
 void native_pipeline_release(void *userdata, void *handle);
 native_failure native_metal_pipeline_create(native_pipeline *pipeline, const native_stage *stage);
 native_failure native_metal_dispatch(doe_mtl_commands *commands, const doe_resource_command *record);

@@ -327,7 +327,8 @@ static void pending_and_unknown(state *s, bool unknown)
     WGPUBuffer source=buffer(s,16,WGPUBufferUsage_CopySrc);
     WGPUBuffer target=buffer(s,16,WGPUBufferUsage_MapRead|WGPUBufferUsage_CopyDst);
     WGPUCommandBuffer command=copy(s,source,target);
-    observed map_result={.map_status=unknown ? WGPUMapAsyncStatus_Error : WGPUMapAsyncStatus_Success};
+    /* The failure loses the device, which aborts its maps. */
+    observed map_result={.map_status=unknown ? WGPUMapAsyncStatus_Aborted : WGPUMapAsyncStatus_Success};
     observed queue_result={.queue_status=unknown ? WGPUQueueWorkDoneStatus_Error : WGPUQueueWorkDoneStatus_Success,
         .message=unknown ? "Metal: MTLCommandBuffer.error (native=-771): first terminal fault" : NULL};
     native_lock(device);

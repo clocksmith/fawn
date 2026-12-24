@@ -5,6 +5,7 @@
 #include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 struct native_loss {
     atomic_uint references; /* Device/creator lease plus pending callback lease. */
@@ -112,16 +113,24 @@ void native_device_refused(native_device *device, native_failure failure)
     if (failure.status != NATIVE_UNKNOWN && device->refusal.status == NATIVE_OK && !native_device_lost(device)) device->refusal = failure;
 }
 
+void native_device_work_failed(native_device *device, native_failure failure)
+{
+    if (device->refusal.status != NATIVE_OK || native_device_lost(device)) return;
+    device->refusal = failure;
+    device->work_failed = true;
+}
+
 bool native_loss_report(native_device *device)
 {
     char message[NATIVE_FAILURE_MESSAGE_CAPACITY] = "native device lost";
     native_lock(device);
     if (device->refusal.status != NATIVE_OK) {
         char detail[NATIVE_FAILURE_MESSAGE_CAPACITY];
-        native_failure_format(&device->refusal, device->refusal.status == NATIVE_OUT_OF_MEMORY ?
-            "out of memory while recording it" : "recording it failed", detail);
-        (void)snprintf(message, sizeof(message), "a submission could not run: %.*s",
-            (int)(sizeof(message) - sizeof("a submission could not run: ")), detail);
+        native_failure_format(&device->refusal, device->work_failed ? "no reason is known" :
+            device->refusal.status == NATIVE_OUT_OF_MEMORY ? "out of memory while recording it" :
+            "recording it failed", detail);
+        const char *what = device->work_failed ? "a submission failed on the GPU: " : "a submission could not run: ";
+        (void)snprintf(message, sizeof(message), "%s%.*s", what, (int)(sizeof(message) - strlen(what) - 1), detail);
         /* Its accepted work still runs and keeps its leases until it has
          * finished. The worker ends the maps and waits that are open. */
         if (!device->lost) native_pending_progress_wake(device);

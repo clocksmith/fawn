@@ -2,6 +2,26 @@
 #include "render_internal.h"
 #include "query_internal.h"
 
+/* Between operations no encoder is open. Without a new command buffer the
+ * recording stays in this one. */
+static void limit_command(doe_mtl_commands *commands) {
+    if (commands->operations++ < DOE_MTL_COMMAND_OPERATIONS || commands->part_count == DOE_MTL_COMMAND_PARTS) return;
+    const doe_mtl_native *native = &commands->context->native;
+    void *next = NULL;
+    if (native->command(native->userdata, commands->context->queue, &next, NULL) != DOE_MTL_OK) return;
+    commands->parts[commands->part_count++] = commands->native;
+    commands->native = next;
+    commands->operations = 1;
+}
+
+/* The status of a completed recording: a failed part fails all of it. */
+static size_t observe_parts(const doe_mtl_commands *commands, doe_mtl_error *error) {
+    const doe_mtl_native *native = &commands->context->native;
+    for (uint32_t i = 0; i < commands->part_count; ++i)
+        if (native->observe(native->userdata, commands->parts[i], true, error) == 5) return 5;
+    return 4;
+}
+
 doe_mtl_status doe_mtl_recording(doe_mtl_commands *commands, doe_mtl_error *error) {
     if (commands == NULL)
         return doe_mtl_fail(DOE_MTL_INVALID_ARGUMENT, "command recording", error);
@@ -13,6 +33,7 @@ doe_mtl_status doe_mtl_recording(doe_mtl_commands *commands, doe_mtl_error *erro
     }
     if (commands->state != DOE_MTL_RECORDING)
         return doe_mtl_fail(DOE_MTL_INVALID_STATE, "command recording", error);
+    limit_command(commands);
     return DOE_MTL_OK;
 }
 
@@ -357,6 +378,7 @@ doe_mtl_status doe_mtl_commands_submit(doe_mtl_commands *commands, doe_mtl_error
     /* Drops released allocations from the residency set: a removal-only
      * commit wires nothing, so it adds no latency to this submission. */
     doe_mtl_context_commit_removals(commands->context);
+    for (uint32_t i = 0; i < commands->part_count; ++i) native->commit(native->userdata, commands->parts[i]);
     native->commit(native->userdata, commands->native);
     if (commands->timeline_value) commands->context->timeline_committed = commands->timeline_value;
     for (doe_mtl_texture_use *use = commands->textures; use; use = use->next)
@@ -384,6 +406,7 @@ static doe_mtl_status observe_terminal(doe_mtl_commands *commands, bool wait,
         commands->present_texture->drawable, wait, &native_error) :
         native->observe(native->userdata, commands->native, wait, &native_error);
     commands->submission_known = status >= 2 && status <= 5;
+    if (status == 4) status = observe_parts(commands, &native_error);
     if (status == 4 && commands->timeline_value &&
         native->timeline_value(native->userdata, commands->context->timeline) < commands->timeline_value) {
         commands->completion_unknown = true;
@@ -467,6 +490,8 @@ doe_mtl_status doe_mtl_commands_release(doe_mtl_commands *commands) {
      * Submitted commands reach this path only after a terminal observation. */
     if (commands->native != NULL)
         context->native.release(context->native.userdata, commands->native);
+    for (uint32_t i = 0; i < commands->part_count; ++i)
+        context->native.release(context->native.userdata, commands->parts[i]);
     retire_uses(commands, false, false);
     if (commands->shared_signal_event)
         context->native.release(context->native.userdata, commands->shared_signal_event);

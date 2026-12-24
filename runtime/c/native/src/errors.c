@@ -9,7 +9,7 @@ static void report_error(native_device *device, WGPUErrorType type, WGPUStringVi
     if (!device) return;
     native_device_retain(device);
     native_lock(device);
-    const bool silent = device->destroyed || native_device_lost(device);
+    const bool silent = device->destroyed || device->work_failed || native_device_lost(device);
     native_unlock(device);
     /* WebGPU generates no errors once a device is lost or destroyed: its loss
      * callback is the one report, and later operations fail silently. */

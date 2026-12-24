@@ -4,6 +4,7 @@
 #include "../../backends/metal/src/internal.h"
 #include "../../backends/metal/tests/mock_native.h"
 #include "consumer.h"
+#include "lost_device.h"
 
 static mock_native mocks[2];
 static doe_mtl_native originals[2];
@@ -247,6 +248,15 @@ static void unlocked_race(state *s, bool write, bool destroy)
     wgpuBufferRelease(source); wgpuBufferRelease(target);
     wgpuTextureRelease(image);
 }
+static void lost(WGPUDevice const *device, WGPUDeviceLostReason reason, WGPUStringView message, void *userdata, void *unused)
+{
+    const char *expected = "a submission failed on the GPU: Metal: MTLCommandBuffer.error (native=-771): held terminal fault";
+    (void)device; (void)unused;
+    assert(reason == WGPUDeviceLostReason_Unknown && message.length == strlen(expected));
+    assert(!memcmp(message.data, expected, message.length));
+    ++*(unsigned *)userdata;
+}
+
 int main(void)
 {
     caller_thread = doe_thread_current();
@@ -360,7 +370,12 @@ int main(void)
     assert(!pending_count(device,NATIVE_PENDING_COMMANDS) && pending_count(device,NATIVE_PENDING_ASYNC)==1);
     strcpy(mocks[1].completion_message,"later text must not escape");
     mocks[1].unknown_commit=false; native_unlock(device);
+    unsigned losses = 0;
+    wgpuDeviceSetDeviceLostCallback(s.device, lost, &losses, NULL);
     wait_future(&s,unknown_future); assert(terminal.calls==1);
+    wgpuInstanceProcessEvents(s.instance);
+    assert(losses == 1);
+    expect_lost_and_go_on(s.device);
 
     /* Fresh disjoint resources survive all public handles going away. Device
      * destruction arms the worker; the command's completed handler wakes it,

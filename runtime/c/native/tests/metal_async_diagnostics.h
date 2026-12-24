@@ -65,7 +65,7 @@ static void exact_map(WGPUMapAsyncStatus status, WGPUStringView message,
     void *userdata, void *unused)
 {
     (void)unused;
-    assert(status == WGPUMapAsyncStatus_Error);
+    assert(status == WGPUMapAsyncStatus_Aborted);
     require_message(message, userdata);
 }
 
@@ -153,50 +153,50 @@ static void public_error_detail(state *s)
         "Metal: MTLCommandBuffer.error (native=4294967297): original terminal diagnostic", 0};
     WGPUBuffer target = buffer(s, 8, WGPUBufferUsage_CopyDst | WGPUBufferUsage_MapRead);
     uint64_t value = 42;
+    /* The failure loses the device, and no call reports it as its own error. */
     cache_terminal_failure(s);
     wgpuDevicePushErrorScope(s->device, WGPUErrorFilter_Internal);
     wgpuQueueWriteBuffer(s->queue, target, 0, &value, sizeof(value));
-    scope.userdata1 = &terminal;
-    assert(wgpuDevicePopErrorScope(s->device, scope).id && terminal.calls == 1);
-    wgpuQueueWriteBuffer(s->queue, target, 0, &value, sizeof(value));
-    assert(!s->errors); /* Cached terminal failure is consumed once. */
+    pop(s, WGPUErrorType_NoError);
+    assert(!s->errors);
+    expect_lost_and_go_on(s->device);
 
     cache_terminal_failure(s);
     WGPUQueueWorkDoneCallbackInfo queue = {.mode = WGPUCallbackMode_AllowProcessEvents,
         .callback = exact_queue, .userdata1 = &terminal};
     WGPUFuture queue_future=wgpuQueueOnSubmittedWorkDone(s->queue,queue);
-    assert(queue_future.id && terminal.calls==1);
+    assert(queue_future.id && !terminal.calls);
     overwrite_stack(); wait_future(s,queue_future);
-    assert(terminal.calls == 2);
+    assert(terminal.calls == 1);
+    expect_lost_and_go_on(s->device);
 
     cache_terminal_failure(s);
     WGPUBufferMapCallbackInfo map = {.mode = WGPUCallbackMode_AllowProcessEvents,
         .callback = exact_map, .userdata1 = &terminal};
     WGPUFuture map_future=wgpuBufferMapAsync(target,WGPUMapMode_Read,0,8,map);
-    assert(map_future.id && terminal.calls==2);
+    assert(map_future.id && terminal.calls==1);
     overwrite_stack(); wait_future(s,map_future);
-    assert(terminal.calls == 3 && wgpuBufferGetMapState(target) == WGPUBufferMapState_Unmapped);
+    assert(terminal.calls == 2 && wgpuBufferGetMapState(target) == WGPUBufferMapState_Unmapped);
+    expect_lost_and_go_on(s->device);
 
     cache_terminal_failure(s);
     queue.mode = (WGPUCallbackMode)UINT32_MAX;
     wgpuDevicePushErrorScope(s->device, WGPUErrorFilter_Internal);
-    assert(!wgpuQueueOnSubmittedWorkDone(s->queue, queue).id && terminal.calls == 3);
-    assert(wgpuDevicePopErrorScope(s->device, scope).id && terminal.calls == 4);
+    assert(!wgpuQueueOnSubmittedWorkDone(s->queue, queue).id);
+    pop(s, WGPUErrorType_NoError);
     wgpuInstanceProcessEvents(s->instance);
-    assert(terminal.calls == 4); /* Rejected work-done callback did not also fire. */
-    wgpuQueueWriteBuffer(s->queue, target, 0, &value, sizeof(value));
-    assert(!s->errors);
+    assert(terminal.calls == 2 && !s->errors); /* The rejected work-done callback did not fire. */
+    expect_lost_and_go_on(s->device);
 
     cache_terminal_failure(s);
     map.mode = (WGPUCallbackMode)UINT32_MAX;
     wgpuDevicePushErrorScope(s->device, WGPUErrorFilter_Internal);
-    assert(!wgpuBufferMapAsync(target, WGPUMapMode_Read, 0, 8, map).id && terminal.calls == 4);
-    assert(wgpuDevicePopErrorScope(s->device, scope).id && terminal.calls == 5);
+    assert(!wgpuBufferMapAsync(target, WGPUMapMode_Read, 0, 8, map).id);
+    pop(s, WGPUErrorType_NoError);
     assert(wgpuBufferGetMapState(target) == WGPUBufferMapState_Unmapped);
     wgpuInstanceProcessEvents(s->instance);
-    assert(terminal.calls == 5); /* Rejected map callback did not also fire. */
-    wgpuQueueWriteBuffer(s->queue, target, 0, &value, sizeof(value));
-    assert(!s->errors);
+    assert(terminal.calls == 2 && !s->errors); /* The rejected map callback did not fire. */
+    expect_lost_and_go_on(s->device);
 
     wgpuBufferRelease(target);
     cache_terminal_failure(s);
@@ -204,7 +204,7 @@ static void public_error_detail(state *s)
     queue.mode = WGPUCallbackMode_AllowProcessEvents;
     queue_future=wgpuQueueOnSubmittedWorkDone(s->queue,queue);
     assert(queue_future.id); overwrite_stack(); wait_future(s,queue_future);
-    assert(terminal.calls == 6); /* Destroy must not consume an unobserved failure. */
+    assert(terminal.calls == 3); /* Destroy must not consume an unobserved failure. */
 }
 
 #endif

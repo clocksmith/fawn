@@ -13,7 +13,8 @@ static inline void expect_lost_and_go_on(WGPUDevice handle)
     native_device *device = (native_device *)handle;
     native_lock(device);
     assert(device->lost && device->refusal.status != NATIVE_OK);
-    device->lost = false;
+    if (device->work_failed) device->retired_failure = native_failure_status(NATIVE_OK);
+    device->lost = device->work_failed = false;
     device->refusal = native_failure_status(NATIVE_OK);
     native_unlock(device);
 }

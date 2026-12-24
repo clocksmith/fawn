@@ -542,6 +542,47 @@ static void test_buffer_residency(void) {
     mock_assert_closed(&mock_other);
 }
 
+/* A long recording goes on in more command buffers, which are committed in
+ * order and end together. */
+static void test_long_recording(void) {
+    for (int failed = 0; failed < 2; ++failed) {
+        mock_native mock;
+        doe_mtl_context *context = context_create(&mock);
+        doe_mtl_buffer *buffer = buffer_create(context, DOE_MTL_PRIVATE);
+        doe_mtl_commands *commands = command_create(context);
+        for (uint32_t i = 0; i < 2 * DOE_MTL_COMMAND_OPERATIONS + 1; ++i)
+            assert(doe_mtl_commands_fill(commands, buffer, 0, 64, 0, NULL) == DOE_MTL_OK);
+        assert(commands->part_count >= 2 && commands->native == mock.last_command && !mock.commits);
+        const uint32_t parts = commands->part_count;
+        assert(doe_mtl_commands_submit(commands, NULL) == DOE_MTL_OK && mock.commits == parts + 1);
+        for (uint32_t i = 0; i < parts; ++i) mock_command_result(commands->parts[i], failed && i == 0 ? 5 : 4, failed && i == 0 ? -8 : 0);
+        assert(doe_mtl_commands_poll(commands, NULL) == DOE_MTL_PENDING);
+        mock_result(&mock, 4, 0);
+        doe_mtl_error error = {0};
+        assert(doe_mtl_commands_poll(commands, &error) == (failed ? DOE_MTL_EXECUTION_FAILED : DOE_MTL_OK));
+        assert(error.native_code == (failed ? -8 : 0));
+        assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
+        assert(mock.releases_by_kind[MOCK_KIND_COMMAND] == parts + 1);
+        doe_mtl_buffer_release(buffer);
+        doe_mtl_context_release(context);
+        mock_assert_closed(&mock);
+    }
+    /* Beyond the last part the recording stays in one command buffer, and an
+     * unsubmitted recording drops all of them. */
+    mock_native mock;
+    doe_mtl_context *context = context_create(&mock);
+    doe_mtl_buffer *buffer = buffer_create(context, DOE_MTL_PRIVATE);
+    doe_mtl_commands *commands = command_create(context);
+    for (uint32_t i = 0; i < (DOE_MTL_COMMAND_PARTS + 2) * DOE_MTL_COMMAND_OPERATIONS; ++i)
+        assert(doe_mtl_commands_fill(commands, buffer, 0, 64, 0, NULL) == DOE_MTL_OK);
+    assert(commands->part_count == DOE_MTL_COMMAND_PARTS);
+    assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
+    assert(!mock.commits && mock.releases_by_kind[MOCK_KIND_COMMAND] == DOE_MTL_COMMAND_PARTS + 1);
+    doe_mtl_buffer_release(buffer);
+    doe_mtl_context_release(context);
+    mock_assert_closed(&mock);
+}
+
 int main(void) {
     test_host_write_range();
     test_acquisition_failures();
@@ -555,6 +596,7 @@ int main(void) {
     test_validation_and_empty_work();
     test_unknown_commit_and_reference_overflow();
     test_buffer_residency();
-    puts("Metal developer controls: 12 scenario groups passed; mocked calls, no GPU execution");
+    test_long_recording();
+    puts("Metal developer controls: 13 scenario groups passed; mocked calls, no GPU execution");
     return 0;
 }
