@@ -18,7 +18,7 @@ doe_vk_status doe_vk_recording(doe_vk_commands *commands) {
     return DOE_VK_OK;
 }
 
-static doe_vk_status use_buffer(doe_vk_commands *commands, doe_vk_buffer *buffer, bool full_write) {
+doe_vk_status doe_vk_use_written_buffer(doe_vk_commands *commands, doe_vk_buffer *buffer, bool full_write) {
     if (buffer == NULL || buffer->context != commands->context) return DOE_VK_INVALID_ARGUMENT;
     if (buffer->content_status != DOE_VK_OK) return buffer->content_status;
     if (buffer->needs_zero && buffer->zero_owner && buffer->zero_owner!=commands) return DOE_VK_BUSY;
@@ -47,7 +47,7 @@ static doe_vk_status use_buffer(doe_vk_commands *commands, doe_vk_buffer *buffer
 }
 
 doe_vk_status doe_vk_use_buffer(doe_vk_commands *commands, doe_vk_buffer *buffer) {
-    return use_buffer(commands,buffer,false);
+    return doe_vk_use_written_buffer(commands,buffer,false);
 }
 
 /* Deliberately conservative synchronization. The production optimization and
@@ -150,7 +150,7 @@ doe_vk_status doe_vk_commands_copy(doe_vk_commands *commands,
     if (source == destination && source_offset < destination_offset + size && destination_offset < source_offset + size)
         return doe_vk_poison(commands, DOE_VK_INVALID_ARGUMENT);
     status = doe_vk_use_buffer(commands, source);
-    if (status == DOE_VK_OK) status = use_buffer(commands, destination, destination_offset==0 && size==destination->size);
+    if (status == DOE_VK_OK) status = doe_vk_use_written_buffer(commands, destination, destination_offset==0 && size==destination->size);
     if (status != DOE_VK_OK) return doe_vk_poison(commands, status);
     const VkBufferCopy copy = { source_offset, destination_offset, size };
     doe_vk_barrier(commands);
@@ -166,7 +166,7 @@ doe_vk_status doe_vk_commands_fill(doe_vk_commands *commands,
         !(destination->usage & DOE_VK_BUFFER_COPY_DST) || size == 0 ||
         ((offset | size) & 3) != 0 || !doe_vk_range(destination->size, offset, size))
         return doe_vk_poison(commands, DOE_VK_INVALID_ARGUMENT);
-    status = use_buffer(commands,destination,offset==0 && size==destination->size);
+    status = doe_vk_use_written_buffer(commands,destination,offset==0 && size==destination->size);
     if (status != DOE_VK_OK) return doe_vk_poison(commands, status);
     doe_vk_barrier(commands);
     commands->context->vk.vkCmdFillBuffer(commands->command, destination->buffer, offset, size, value);
@@ -212,7 +212,7 @@ static void complete(doe_vk_commands *commands, doe_vk_status status, const doe_
     doe_vk_queries_complete(commands, status);
     if (!commands->uses_active) return;
     for (doe_vk_buffer_use *use = commands->buffers; use != NULL; use = use->next) {
-        if (status != DOE_VK_OK && use->buffer->content_status == DOE_VK_OK)
+        if (status != DOE_VK_OK && use->buffer->content_status == DOE_VK_OK && !use->buffer->staging)
             use->buffer->content_status = status;
         --use->buffer->recorded_uses;
     }
@@ -565,6 +565,10 @@ doe_vk_status doe_vk_commands_hold(doe_vk_commands *commands) {
 void doe_vk_commands_unhold(doe_vk_commands *commands) {
     if (commands == NULL || commands->fence_holders == 0) abort();
     if (--commands->fence_holders == 0 && commands->references == 0) finish(commands);
+}
+
+bool doe_vk_commands_attempted(const doe_vk_commands *commands) {
+    return commands != NULL && commands->state != DOE_VK_RECORDING && commands->state != DOE_VK_POISONED;
 }
 
 bool doe_vk_commands_in_flight(const doe_vk_commands *commands) {

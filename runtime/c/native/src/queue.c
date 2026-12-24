@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+#include "vulkan_writes.h"
 #include "surface.h"
 #include "snapshot.h"
 #include "metal_frontend.h"
@@ -265,8 +266,9 @@ static native_queue_settlement take_settlement(native_device *device, bool poll,
 
 static native_queue_settlement consume_settlement(native_device *device, bool poll)
 {
-    /* Open Metal writes join the pending list before anything settles or waits. */
-    return take_settlement(device, poll, native_flush_metal_writes(device));
+    /* Open writes join the pending list before anything settles or waits. */
+    return take_settlement(device, poll, device->backend.kind == WGPUBackendType_Vulkan ?
+        native_flush_vulkan_writes(device) : native_flush_metal_writes(device));
 }
 
 native_queue_settlement native_settle_pending(native_device *device)
@@ -295,8 +297,8 @@ native_failure native_poll_metal_buffer_in_flight(native_device *device, const n
 
 native_failure native_poll_vulkan_buffer_in_flight(native_device *device, const native_buffer *buffer, bool *in_flight)
 {
-    /* Same first poll as native_settle_for_buffer; running work is not a failure. */
-    native_failure failure = native_poll_pending(device).failure;
+    /* Running work is not a failure, and writes that wait make the buffer busy too. */
+    native_failure failure = take_settlement(device, true, native_failure_status(NATIVE_OK)).failure;
     *in_flight = failure.status == NATIVE_OK && doe_vk_buffer_busy(buffer->handle.vulkan);
     return failure;
 }
@@ -452,8 +454,17 @@ static native_failure submit_pending(native_device *device, native_pending *pend
             return failure;
         }
     }
+    if (device->backend.kind == WGPUBackendType_Vulkan && pending->open_writes == NATIVE_OPEN_WRITES_FIRST) {
+        native_failure failure = native_flush_vulkan_writes(device);
+        if (failure.status != NATIVE_OK) {
+            if (native_command_release(&pending->native) != NATIVE_OK) abort();
+            settle_resources(pending, false);
+            return failure;
+        }
+    }
     link_pending(device, pending);
     native_failure failure = native_command_submit(&pending->native);
+    native_vulkan_writes_submitted(device, pending);
     /* Capture acceptance before polling can retire this command or report an
      * unrelated failure. A failed fence signal leaves execution uncertain. */
     if (d3d12_submitted)
@@ -476,11 +487,11 @@ static native_failure submit_pending(native_device *device, native_pending *pend
     }
     if (failure.status != NATIVE_OK) {
         device->queue_failed = true;
-        native_queue_settlement settled = wait ? native_settle_pending(device) : native_poll_pending(device);
-        (void)settled;
+        /* Writes that still wait are not submitted here: they may be what failed. */
+        (void)take_settlement(device, !wait, failure);
         return failure;
     }
-    native_queue_settlement settled = native_poll_pending(device);
+    native_queue_settlement settled = take_settlement(device, true, native_failure_status(NATIVE_OK));
     if (wait && settled.failure.status == NATIVE_OK) {
         /* A waited submission still linked after its fence has unknown
          * completion: it keeps its leases and the queue reports failure. */
@@ -491,6 +502,11 @@ static native_failure submit_pending(native_device *device, native_pending *pend
         }
     }
     return settled.failure;
+}
+
+native_failure native_submit_pending_async(native_device *device, native_pending *pending)
+{
+    return submit_pending(device, pending, false, false, NULL);
 }
 
 native_failure native_submit_program(native_device *device, native_command_handle native,
@@ -557,6 +573,7 @@ native_failure native_flush_initialization(native_device *device)
     pending->device = device;
     native_device_retain(device);
     pending->native = (native_command_handle){.kind=WGPUBackendType_Vulkan,.value.vulkan=batch};
+    pending->open_writes = NATIVE_OPEN_WRITES_INDEPENDENT; /* It clears new textures only. */
     /* Queue order puts it before the caller's recording; it does not wait. */
     return submit_pending(device, pending, false, false, NULL);
 }
@@ -678,9 +695,9 @@ void wgpuQueueSubmit(WGPUQueue handle, size_t count, const WGPUCommandBuffer *ha
     native_device_retain(device);
     native_lock(device);
     native_failure failure = native_failure_status(native_device_result(device));
-    /* This submission takes the open Metal writes over, so they stay open. */
+    /* This submission takes open Metal and Vulkan writes over, so they stay open. */
     if (failure.status == NATIVE_OK)
-        failure = device->backend.kind == WGPUBackendType_Metal ?
+        failure = device->backend.kind == WGPUBackendType_Metal || device->backend.kind == WGPUBackendType_Vulkan ?
             take_settlement(device, true, native_failure_status(NATIVE_OK)).failure : native_settle_routine(device).failure;
     for (size_t i = 0; failure.status == NATIVE_OK && i < count; ++i) {
         pending->resources[i] = (doe_resource_commands *)handles[i];
@@ -718,6 +735,8 @@ void wgpuQueueSubmit(WGPUQueue handle, size_t count, const WGPUCommandBuffer *ha
             (native_command_handle){0};
         if (batch.kind) pending->native = batch;
         else if (failure.status == NATIVE_OK) failure = native_command_create(&device->backend, &pending->native);
+        if (failure.status == NATIVE_OK && device->backend.kind == WGPUBackendType_Vulkan)
+            failure = native_adopt_vulkan_writes(device, pending);
         /* An open snapshot branch lowers tracked resources against its slot
          * for exactly this recording (snapshot_marks.c). */
         if (failure.status == NATIVE_OK)

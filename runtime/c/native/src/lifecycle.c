@@ -353,6 +353,7 @@ void native_device_release(void *identity)
     native_release_initialization(device);
     native_release_access_batch(device);
     native_release_metal_writes(device);
+    doe_vk_writes_release(device->vulkan_writes);
     native_metal_completion_detach(device);
     native_pending_progress_destroy(device);
     if (doe_error_scope_deinit(device->errors).status != DOE_ERROR_SCOPE_OK) abort();

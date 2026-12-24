@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+#include "vulkan_writes.h"
 #include "internal.h"
 #include "snapshot.h"
 #include "d3d12_frontend.h"
@@ -288,12 +289,9 @@ static native_failure staged_metal_write(native_buffer *destination, uint64_t of
     return failure;
 }
 
-/* wait keeps the explicit STAGED_COPY policy synchronous. Otherwise the copy is
- * accepted in queue order and the pending owner keeps both buffers until it
- * retires. doe_vk_commands_copy barriers against earlier submissions and every
- * later dispatch, copy or pass barriers first, so no CPU wait is needed. */
+/* The explicit STAGED_COPY policy: a synchronous copy. */
 static native_failure staged_queue_write(native_buffer *destination, uint64_t offset,
-    const void *bytes, size_t size, bool wait)
+    const void *bytes, size_t size)
 {
     if (!size) return native_failure_status(NATIVE_OK);
     native_device *device = destination->device;
@@ -312,10 +310,7 @@ static native_failure staged_queue_write(native_buffer *destination, uint64_t of
         if (commands && doe_vk_commands_release(commands) != DOE_VK_OK) abort();
         return native_failure_vulkan(status, &error);
     }
-    /* Both submissions always adopt, even on failure. */
-    if (wait) return native_submit_commands(device, commands);
-    return native_submit_backend_commands_async(device,
-        (native_command_handle){.kind = WGPUBackendType_Vulkan, .value.vulkan = commands});
+    return native_submit_commands(device, commands); /* Adopts, even on failure. */
 }
 
 /* A small write costs less than the failure records and leases of the general
@@ -387,8 +382,8 @@ void wgpuQueueWriteBuffer(WGPUQueue handle, WGPUBuffer buffer_handle,
             /* The buffer now reads another upload of the same bytes. */
         } else if (failure.status == NATIVE_OK && status == DOE_RESOURCE_OK) {
             if (device->backend.upload_policy == DOE_NATIVE_UPLOAD_STAGED_COPY && device->backend.kind == WGPUBackendType_Vulkan)
-                failure = staged_queue_write(payload, offset, bytes, size, true);
-            else if (vulkan_in_flight) failure = staged_queue_write(payload, offset, bytes, size, false);
+                failure = staged_queue_write(payload, offset, bytes, size);
+            else if (vulkan_in_flight) failure = native_vulkan_write_record(device, payload, offset, bytes, size);
             else if (metal_in_flight) failure = native_metal_write_record(device, payload, offset, bytes, size);
             else if (device->backend.upload_policy == DOE_NATIVE_UPLOAD_STAGED_COPY && device->backend.kind == WGPUBackendType_Metal)
                 failure = staged_metal_write(payload, offset, bytes, size);

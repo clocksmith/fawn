@@ -92,6 +92,7 @@ typedef struct native_device {
      * recording and keeps this source until proven acceptance. */
     native_command_handle access_batch;
     const void *access_batch_memory;
+    doe_vk_writes *vulkan_writes; /* Vulkan: queue writes for the next submission (vulkan_writes.c). */
     /* Metal: one open command that owns the staged queue writes listed here,
      * and the buffer small writes are staged in (metal_writes.c). */
     native_command_handle metal_writes;

@@ -81,6 +81,7 @@ struct doe_vk_context {
         VkFence fence;
     } command_spares[DOE_VK_COMMAND_SPARES];
     uint32_t command_spare_count;
+    uint64_t write_mark; /* Last mark a pass in writes.c took. */
 };
 enum { DOE_VK_RETAINED_PIPELINES = 32 };
 /* Destroys released compute pipelines; the context is releasing its device. */
@@ -121,7 +122,9 @@ struct doe_vk_buffer {
     doe_vk_memory_slice slice;
     uint64_t native_size;
     bool needs_zero, memory_bound, host_cached;
+    bool staging; /* Written by the host only: a failed submission cannot have damaged it. */
     doe_vk_commands *zero_owner;
+    uint64_t write_mark, write_low, write_high; /* Scratch of one pass in writes.c. */
 };
 struct doe_vk_pipeline {
     doe_vk_context *context;
@@ -224,6 +227,8 @@ doe_vk_status doe_vk_memory_type(const VkPhysicalDeviceMemoryProperties *propert
     uint32_t bits, uint32_t required, uint32_t preferred, uint32_t *out);
 doe_vk_status doe_vk_poison(doe_vk_commands *commands, doe_vk_status status);
 doe_vk_status doe_vk_use_buffer(doe_vk_commands *commands, doe_vk_buffer *buffer);
+/* full_write: the next command writes every byte, so no zero fill is needed. */
+doe_vk_status doe_vk_use_written_buffer(doe_vk_commands *commands, doe_vk_buffer *buffer, bool full_write);
 void doe_vk_barrier(doe_vk_commands *commands);
 doe_vk_status doe_vk_recording(doe_vk_commands *commands);
 void doe_vk_textures_complete(doe_vk_commands *commands, doe_vk_status status);

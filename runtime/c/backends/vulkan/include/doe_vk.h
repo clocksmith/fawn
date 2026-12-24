@@ -413,6 +413,23 @@ void doe_vk_commands_abandon(doe_vk_commands *commands, doe_vk_status status);
 doe_vk_status doe_vk_commands_hold(doe_vk_commands *commands);
 void doe_vk_commands_unhold(doe_vk_commands *commands);
 bool doe_vk_commands_in_flight(const doe_vk_commands *commands);
+/* The recording was handed to the queue, whatever came of it since. */
+bool doe_vk_commands_attempted(const doe_vk_commands *commands);
+
+/* Host writes to buffers that submitted work may still use. They wait in call
+ * order and are recorded together at the head of a later recording. While a
+ * write waits, its destination is busy for host access. Adding fails without
+ * changing earlier writes. Recording keeps the list, so a recording that is
+ * dropped loses nothing; clear it once the queue took the recording. */
+typedef struct doe_vk_writes doe_vk_writes;
+doe_vk_status doe_vk_writes_create(doe_vk_context *context, doe_vk_writes **out, doe_vk_error *error);
+void doe_vk_writes_release(doe_vk_writes *writes);
+doe_vk_status doe_vk_writes_add(doe_vk_writes *writes, doe_vk_buffer *destination,
+    uint64_t offset, const void *bytes, size_t size, doe_vk_error *error);
+size_t doe_vk_writes_count(const doe_vk_writes *writes);
+uint64_t doe_vk_writes_bytes(const doe_vk_writes *writes);
+doe_vk_status doe_vk_writes_record(const doe_vk_writes *writes, doe_vk_commands *commands, doe_vk_error *error);
+void doe_vk_writes_clear(doe_vk_writes *writes);
 doe_vk_status doe_vk_commands_block(const doe_vk_commands *commands, uint64_t timeout_ns);
 const char *doe_vk_status_name(doe_vk_status status);
 #ifdef __cplusplus

@@ -14,7 +14,14 @@ typedef enum native_pending_kind {
     NATIVE_PENDING_SURFACE,
     NATIVE_PENDING_ASYNC
 } native_pending_kind;
+/* What a submission does about writes that wait on the device (vulkan_writes.h). */
+typedef enum native_open_writes {
+    NATIVE_OPEN_WRITES_FIRST, /* Submits them first, on their own. */
+    NATIVE_OPEN_WRITES_ADOPTED, /* Has recorded them at its head. */
+    NATIVE_OPEN_WRITES_INDEPENDENT /* Shares no buffer with them. */
+} native_open_writes;
 struct native_pending {
+    native_open_writes open_writes;
     native_pending *next;
     native_device *device;
     native_command_handle native;
