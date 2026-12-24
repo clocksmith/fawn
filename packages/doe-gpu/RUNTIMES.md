@@ -97,6 +97,8 @@ For the JavaScript runtime:
   allows 32. Read `adapter.limits` and request what you need, as in any WebGPU app.
 - **Canvas output** with `createCanvasContext()`, and the other functions that reach into the C library, such as
   `createNativeDirect()`. They throw `DOE_RUNTIME_UNSUPPORTED`.
+- **Doe's own additions to WebGPU objects**, apart from `adapter.destroy()`: `destroy()` on shader modules, command buffers and
+  render bundles, `writeTimestamp()`, `assertMappedPrefixF32()`, and `backendType` and `driverVersion` in the adapter info.
 - **Mapped ranges under Bun.** Transferring one to a worker with `postMessage` should fail. Node refuses it; under Bun it goes
   through, and what is written there never reaches the buffer. Copy the bytes first.
 - **`gpu-recorded` compute programs outside Vulkan.** This is the same in C.
