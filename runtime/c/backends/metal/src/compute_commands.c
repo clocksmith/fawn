@@ -87,8 +87,7 @@ doe_mtl_status doe_mtl_commands_compute(doe_mtl_commands *commands,
             dispatch->timestamp_begin, dispatch->timestamp_end};
         status = doe_mtl_pass_timestamps_preflight(commands, &pass_timestamps, true);
         if (status != DOE_MTL_OK) return doe_mtl_poison(commands, status, "compute timestamps", error);
-        timestamp_pair = (doe_mtl_native_timestamps){dispatch->timestamps->native,
-            dispatch->timestamp_begin, dispatch->timestamp_end};
+        timestamp_pair = doe_mtl_timestamp_samples(&pass_timestamps);
     } else if (empty) return doe_mtl_fail(DOE_MTL_OK, "empty dispatch", error);
     /* Metal forms grid extents in NSUInteger. Preserve checked arithmetic on
      * every supported host, even though the macOS driver requires 64-bit ABI. */

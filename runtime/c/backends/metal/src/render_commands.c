@@ -80,9 +80,10 @@ doe_mtl_status doe_mtl_commands_render(doe_mtl_commands *commands,
     if (status == DOE_MTL_OK && pass->timestamps.set) {
         status = doe_mtl_use_timestamps(commands, pass->timestamps.set, &timestamp_use);
         if (status == DOE_MTL_OK) {
-            native_pass.timestamp_buffer = pass->timestamps.set->native;
-            native_pass.timestamp_begin = pass->timestamps.begin;
-            native_pass.timestamp_end = pass->timestamps.end;
+            const doe_mtl_native_timestamps samples = doe_mtl_timestamp_samples(&pass->timestamps);
+            native_pass.timestamp_buffer = samples.buffer;
+            native_pass.timestamp_begin = samples.begin;
+            native_pass.timestamp_end = samples.end;
         }
     }
     if (status == DOE_MTL_OK) status = doe_mtl_render_pass_retain(commands, pass);

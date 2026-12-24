@@ -1,6 +1,66 @@
 /* SPDX-License-Identifier: MIT */
 #include "query_internal.h"
 
+/* The first range of `count` free samples, or the capacity when there is none. */
+static uint32_t find_samples(const doe_mtl_timestamp_page *page, uint32_t count) {
+    uint32_t first = page->first_free, end = first;
+    if (count > DOE_MTL_TIMESTAMP_CAPACITY - page->used) return DOE_MTL_TIMESTAMP_CAPACITY;
+    for (; end < DOE_MTL_TIMESTAMP_CAPACITY && end - first < count; ++end)
+        if (page->taken[end]) first = end + 1;
+    return end - first == count ? first : DOE_MTL_TIMESTAMP_CAPACITY;
+}
+
+static doe_mtl_status take_samples(doe_mtl_timestamps *timestamps, doe_mtl_error *error) {
+    doe_mtl_context *context = timestamps->context;
+    doe_mtl_timestamp_page *page = context->timestamp_pages;
+    uint32_t first = DOE_MTL_TIMESTAMP_CAPACITY;
+    for (; page != NULL; page = page->next) {
+        first = find_samples(page, timestamps->count);
+        if (first != DOE_MTL_TIMESTAMP_CAPACITY) break;
+    }
+    if (page == NULL) {
+        doe_mtl_status status;
+        page = calloc(1, sizeof(*page));
+        if (page == NULL) return doe_mtl_fail(DOE_MTL_OUT_OF_MEMORY, "timestamp page allocation", error);
+        status = context->native.timestamps(context->native.userdata, context->device,
+            DOE_MTL_TIMESTAMP_CAPACITY, &page->native, error);
+        if (status != DOE_MTL_OK) {
+            free(page);
+            return status;
+        }
+        page->next = context->timestamp_pages;
+        context->timestamp_pages = page;
+        first = 0;
+    }
+    memset(page->taken + first, true, timestamps->count * sizeof(bool));
+    page->used += timestamps->count;
+    while (page->first_free < DOE_MTL_TIMESTAMP_CAPACITY && page->taken[page->first_free]) page->first_free++;
+    timestamps->page = page;
+    timestamps->first = first;
+    return DOE_MTL_OK;
+}
+
+static void return_samples(doe_mtl_timestamps *timestamps) {
+    doe_mtl_context *context = timestamps->context;
+    doe_mtl_timestamp_page *page = timestamps->page, **link = &context->timestamp_pages;
+    if (page == NULL) return;
+    memset(page->taken + timestamps->first, false, timestamps->count * sizeof(bool));
+    if (timestamps->first < page->first_free) page->first_free = timestamps->first;
+    page->used -= timestamps->count;
+    if (page->used != 0) return;
+    while (*link != page) link = &(*link)->next;
+    *link = page->next;
+    context->native.release(context->native.userdata, page->native);
+    free(page);
+}
+
+doe_mtl_native_timestamps doe_mtl_timestamp_samples(const doe_mtl_pass_timestamps *timestamps) {
+    const doe_mtl_timestamps *set = timestamps->set;
+    return (doe_mtl_native_timestamps){set->page->native,
+        timestamps->begin == UINT32_MAX ? UINT32_MAX : set->first + timestamps->begin,
+        timestamps->end == UINT32_MAX ? UINT32_MAX : set->first + timestamps->end};
+}
+
 doe_mtl_status doe_mtl_timestamps_create(doe_mtl_context *context, uint32_t count,
     doe_mtl_timestamps **out, doe_mtl_error *error) {
     doe_mtl_timestamps *timestamps;
@@ -29,8 +89,7 @@ doe_mtl_status doe_mtl_timestamps_create(doe_mtl_context *context, uint32_t coun
     timestamps->context = context;
     timestamps->count = count;
     timestamps->references = 1;
-    status = context->native.timestamps(context->native.userdata, context->device,
-        count, &timestamps->native, error);
+    status = take_samples(timestamps, error);
     if (status != DOE_MTL_OK) {
         doe_mtl_timestamps_release(timestamps);
         return status;
@@ -50,8 +109,7 @@ void doe_mtl_timestamps_release(doe_mtl_timestamps *timestamps) {
     doe_mtl_context *context;
     if (timestamps == NULL || --timestamps->references != 0) return;
     context = timestamps->context;
-    if (timestamps->native != NULL)
-        context->native.release(context->native.userdata, timestamps->native);
+    return_samples(timestamps);
     free(timestamps->available);
     free(timestamps);
     doe_mtl_context_release(context);
@@ -192,7 +250,8 @@ doe_mtl_status doe_mtl_commands_timestamp(doe_mtl_commands *commands,
     status = doe_mtl_timestamps_preflight(commands, timestamps, index, true);
     if (status == DOE_MTL_OK) status = doe_mtl_use_timestamps(commands, timestamps, &use);
     if (status != DOE_MTL_OK) return doe_mtl_poison(commands, status, "timestamp sample", error);
-    status = native->timestamp(native->userdata, commands->native, timestamps->native, index, &detail);
+    status = native->timestamp(native->userdata, commands->native, timestamps->page->native,
+        timestamps->first + index, &detail);
     if (status == DOE_MTL_OK) {
         use->available[index] = true;
         use->written[index] = true;
@@ -231,8 +290,8 @@ doe_mtl_status doe_mtl_commands_resolve_timestamps(doe_mtl_commands *commands,
     if (status != DOE_MTL_OK) return doe_mtl_poison(commands, status, "timestamp resolve lease", error);
     if (query_use->resolve_value == UINT64_MAX)
         return doe_mtl_poison(commands, DOE_MTL_RANGE, "timestamp resolve sequence", error);
-    status = native->resolve_timestamps(native->userdata, commands->native, timestamps->native,
-        first, count, destination->native, (size_t)offset, &query_use->resolve_event,
+    status = native->resolve_timestamps(native->userdata, commands->native, timestamps->page->native,
+        timestamps->first + first, count, destination->native, (size_t)offset, &query_use->resolve_event,
         ++query_use->resolve_value, &detail);
     if (status == DOE_MTL_OK && offset == 0 && size == destination->size)
         buffer_use->initialized = true;
@@ -273,7 +332,7 @@ doe_mtl_status doe_mtl_commands_ordered_timestamp(doe_mtl_commands *commands,
     if (stage) status = doe_mtl_buffer_create(commands->context, 4, DOE_MTL_PRIVATE, &scratch, &detail);
     if (status == DOE_MTL_OK && stage) status = doe_mtl_use_buffer(commands, scratch, &buffer_use);
     if (status == DOE_MTL_OK) status = native->timestamp_boundary(native->userdata, commands->native,
-        timestamps->native, index, stage, scratch ? scratch->native : NULL, &query_use->resolve_event, ++query_use->resolve_value, &detail);
+        timestamps->page->native, timestamps->first + index, stage, scratch ? scratch->native : NULL, &query_use->resolve_event, ++query_use->resolve_value, &detail);
     doe_mtl_buffer_release(scratch);
     if (status == DOE_MTL_OK) {
         query_use->available[index] = true;

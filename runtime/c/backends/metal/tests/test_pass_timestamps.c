@@ -68,7 +68,7 @@ static void prepare_and_compute(void) {
         assert(set->owner == commands && set->references == 2);
         assert(!commands->timestamps->available[1] && !commands->timestamps->available[3]);
         compute(commands, pipeline, writes);
-        assert(mock.timestamp_pair.buffer == set->native && mock.timestamp_pair.begin == writes.begin &&
+        assert(mock.timestamp_pair.buffer == set->page->native && mock.timestamp_pair.begin == writes.begin &&
             mock.timestamp_pair.end == writes.end && mock.dispatches == 1);
         assert(commands->timestamps->available[1] == (mode != 2));
         assert(commands->timestamps->available[3] == (mode != 1));
@@ -183,7 +183,7 @@ static void render_and_unknown(void) {
         assert(status == (mode == 3 ? DOE_MTL_NATIVE_FAILURE : DOE_MTL_OK));
         assert(mock.renders == (mode == 3 ? 0u : 1u));
         if (mode != 3) {
-            assert(mock.render_pass.timestamp_buffer == set->native &&
+            assert(mock.render_pass.timestamp_buffer == set->page->native &&
                 mock.render_pass.timestamp_begin == pass.timestamps.begin &&
                 mock.render_pass.timestamp_end == pass.timestamps.end);
             assert(commands->timestamps->available[1] == (mode != 2));

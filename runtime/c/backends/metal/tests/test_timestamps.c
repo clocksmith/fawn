@@ -54,11 +54,11 @@ static void sample_resolve_lifetime(void) {
     assert(doe_mtl_timestamps_available(commands, timestamps, 2, &available) == DOE_MTL_OK && !available);
     assert(doe_mtl_commands_ordered_timestamp(commands, timestamps, 2, NULL) == DOE_MTL_OK);
     assert(doe_mtl_timestamps_available(commands, timestamps, 2, &available) == DOE_MTL_OK && available);
-    assert(mock.timestamp_pair.buffer == timestamps->native && mock.timestamp_pair.begin == 2);
+    assert(mock.timestamp_pair.buffer == timestamps->page->native && mock.timestamp_pair.begin == 2);
     assert(!timestamps->available[2] && timestamps->owner == commands && timestamps->references == 2);
     assert(doe_mtl_commands_resolve_timestamps(commands, timestamps, 2, 1, buffer, 16, NULL) == DOE_MTL_OK);
     assert(commands->timestamps->resolve_event != NULL && commands->timestamps->resolve_value == 2);
-    assert(mock.last_source == timestamps->native && mock.last_destination == buffer->native);
+    assert(mock.last_source == timestamps->page->native && mock.last_destination == buffer->native);
     assert(mock.last_source_offset == 2 && mock.last_length == 1 && mock.last_destination_offset == 16);
     assert(doe_mtl_buffer_read(buffer, 16, &output, 8) == DOE_MTL_BUSY && output == 0xdeadbeef);
     context->caps.timestamp_stage = false; /* Ordered blit path uses the same lease. */
@@ -183,7 +183,7 @@ static void timed_compute_and_errors(void) {
         } else {
             assert(doe_mtl_commands_compute(commands, &dispatch, NULL) == DOE_MTL_OK);
             assert(mock.dispatches == 1 && mock.repeat == dispatch.repeat);
-            assert(mock.timestamp_pair.buffer == timestamps->native && mock.timestamp_pair.begin == 1 && mock.timestamp_pair.end == 3);
+            assert(mock.timestamp_pair.buffer == timestamps->page->native && mock.timestamp_pair.begin == 1 && mock.timestamp_pair.end == 3);
             finish(&mock, commands, scenario == 4 ? 5 : 4);
             if (scenario == 4) {
                 assert(timestamps->poisoned && !timestamps->available[1]);
@@ -198,12 +198,54 @@ static void timed_compute_and_errors(void) {
         mock_assert_closed(&mock);
     }
 }
+/* Metal allows a process 32 sample buffers, so small sets share one, and each keeps its own samples. */
+static void sets_share_a_page(void) {
+    enum { SETS = 6 };
+    static const uint32_t counts[SETS] = {2, 3, 4000, 80, 11, 4096};
+    mock_native mock;
+    doe_mtl_context *context = NULL;
+    doe_mtl_timestamps *sets[SETS] = {0}, *middle = NULL, *refused = NULL;
+    doe_mtl_commands *commands;
+    unsigned before, i;
+    assert(doe_mtl_context_open(mock_driver(&mock), &context, NULL) == DOE_MTL_OK);
+    before = mock.live;
+    for (i = 0; i < SETS; ++i)
+        assert(doe_mtl_timestamps_create(context, counts[i], &sets[i], NULL) == DOE_MTL_OK);
+    assert(mock.live == before + 2); /* The first five fill a page exactly. */
+    for (i = 1; i < 5; ++i) {
+        assert(sets[i]->page == sets[0]->page);
+        assert(sets[i]->first == sets[i - 1]->first + counts[i - 1]);
+    }
+    assert(sets[0]->first == 0 && sets[5]->first == 0 && sets[5]->page != sets[0]->page);
+    mock.fail = MOCK_TIMESTAMPS;
+    assert(doe_mtl_timestamps_create(context, 1, &refused, NULL) == DOE_MTL_NATIVE_FAILURE && refused == NULL);
+    mock.fail = MOCK_NONE;
+
+    /* A range that becomes free is used again, and a new set starts without results. */
+    commands = command(context);
+    assert(doe_mtl_commands_timestamp(commands, sets[3], 79, NULL) == DOE_MTL_OK);
+    assert(mock.timestamp_pair.buffer == sets[3]->page->native && mock.timestamp_pair.begin == 2 + 3 + 4000 + 79);
+    finish(&mock, commands, 4);
+    assert(sets[3]->available[79]);
+    doe_mtl_timestamps_release(sets[3]);
+    assert(doe_mtl_timestamps_create(context, 80, &middle, NULL) == DOE_MTL_OK);
+    assert(middle->page == sets[0]->page && middle->first == 4005 && !middle->available[79]);
+    sets[3] = middle;
+
+    for (i = 0; i < 5; ++i) doe_mtl_timestamps_release(sets[i]);
+    assert(mock.live == before + 1 && context->timestamp_pages == sets[5]->page);
+    doe_mtl_timestamps_release(sets[5]);
+    assert(mock.live == before && context->timestamp_pages == NULL);
+    doe_mtl_context_release(context);
+    mock_assert_closed(&mock);
+}
 int main(void) {
     create_controls();
+    sets_share_a_page();
     sample_resolve_lifetime();
     speculative_discard_and_rewrite();
     validation_controls();
     timed_compute_and_errors();
-    puts("Metal timestamp controls: 5 availability/lifetime/fault groups passed; no timestamp values simulated");
+    puts("Metal timestamp controls: 6 availability/lifetime/fault groups passed; no timestamp values simulated");
     return 0;
 }

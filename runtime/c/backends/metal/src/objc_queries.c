@@ -109,6 +109,7 @@ doe_mtl_status doe_mtl_objc_timestamps(void *userdata, void *device,
     doe_mtl_objc_queries *q = &r->queries;
     void *pool = doe_mtl_objc_pool(r);
     void *set, *descriptor, *buffer, *native_error = NULL;
+    doe_mtl_error detail = {0};
     doe_mtl_status status;
     if (pool == NULL) return doe_mtl_fail(DOE_MTL_NATIVE_FAILURE, "autorelease pool", error);
     set = timestamp_set(r, device);
@@ -126,10 +127,15 @@ doe_mtl_status doe_mtl_objc_timestamps(void *userdata, void *device,
     r->set_size_call(descriptor, r->set_storage, 0); /* Shared storage. */
     buffer = r->pipeline_call(device, q->new_buffer, descriptor, &native_error);
     status = buffer == NULL ? doe_mtl_objc_error(r, native_error,
-        "newCounterSampleBufferWithDescriptor:error:", error) : DOE_MTL_OK;
+        "newCounterSampleBufferWithDescriptor:error:", &detail) : DOE_MTL_OK;
+    if (buffer == NULL && native_error != NULL && detail.native_code == 0) /* MTLCounterSampleBufferErrorOutOfMemory */
+        status = detail.status = DOE_MTL_OUT_OF_MEMORY;
     doe_mtl_objc_void(r, descriptor, r->release);
     doe_mtl_objc_drain(r, pool);
-    if (status != DOE_MTL_OK) return status;
+    if (status != DOE_MTL_OK) {
+        if (error != NULL) *error = detail;
+        return status;
+    }
     *out = buffer;
     return doe_mtl_fail(DOE_MTL_OK, "timestamp native buffer", error);
 }

@@ -21,6 +21,7 @@ struct doe_mtl_context {
     uint64_t timeline_next;
     uint64_t timeline_committed; /* Reserved values are not accepted queue dependencies. */
     doe_mtl_completion_sink completion; /* notify == NULL: none configured. */
+    struct doe_mtl_timestamp_page *timestamp_pages; /* Each page has a query set, which retains the context. */
     doe_mtl_caps caps;
 };
 typedef struct doe_mtl_buffer_use doe_mtl_buffer_use;
