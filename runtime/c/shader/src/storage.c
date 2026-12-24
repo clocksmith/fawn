@@ -85,12 +85,14 @@ void shader_assign_outputs(doe_shader *shader, const size_t offsets[15],
 
 bool shader_options_valid(const doe_shader_options *options)
 {
+    const uint32_t spirv_only = DOE_COMPILER_BOUNDED_BUFFER_ACCESS | DOE_COMPILER_WRITE_MARKS |
+        DOE_COMPILER_DEPTH_AT_CENTER | DOE_COMPILER_W_AT_CENTER;
     return options && options->allocator.allocate && options->allocator.deallocate &&
         options->compiler_identity && options->compiler_identity_size &&
         (options->semantic_flags & ~(DOE_COMPILER_UNIFORM_BUFFER_STANDARD_LAYOUT | DOE_COMPILER_CORE_BINDING_NUMBERS | DOE_COMPILER_DISABLE_F16 | DOE_COMPILER_DISABLE_SUBGROUPS | DOE_COMPILER_DISABLE_CLIP_DISTANCES |
             DOE_COMPILER_DISABLE_PRIMITIVE_INDEX | DOE_COMPILER_DISABLE_DUAL_SOURCE_BLENDING |
-            DOE_COMPILER_BOUNDED_BUFFER_ACCESS | DOE_COMPILER_WRITE_MARKS)) == 0u &&
-        (!(options->semantic_flags & (DOE_COMPILER_BOUNDED_BUFFER_ACCESS | DOE_COMPILER_WRITE_MARKS)) ||
+            spirv_only)) == 0u &&
+        (!(options->semantic_flags & spirv_only) ||
             options->target == DOE_SHADER_SPIRV) &&
         (options->target == DOE_SHADER_SPIRV || options->target == DOE_SHADER_METAL || options->target == DOE_SHADER_HLSL);
 }

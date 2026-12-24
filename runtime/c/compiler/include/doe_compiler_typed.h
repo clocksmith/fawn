@@ -49,6 +49,12 @@ extern "C" {
  * immediate bytes are Vulkan's guaranteed push-constant range), a store larger
  * than one page, and textureStore on other dimensions or through a parameter. */
 #define DOE_COMPILER_WRITE_MARKS 2048u
+/* SPIR-V consumers only. WGSL has the position of a fragment at the center of
+ * its pixel, but in a shader that runs per sample Vulkan's FragCoord has x and y
+ * at the sample, and drivers differ in depth and 1/w. The compiler moves all four
+ * to the center, except depth or 1/w when the driver has it there already. */
+#define DOE_COMPILER_DEPTH_AT_CENTER 4096u
+#define DOE_COMPILER_W_AT_CENTER 8192u
 #define DOE_COMPILER_WRITE_MARK_PAGE_SHIFT 16u
 #define DOE_COMPILER_WRITE_MARK_TILE_SHIFT 8u
 #define DOE_COMPILER_WRITE_MARK_GROUP 0u

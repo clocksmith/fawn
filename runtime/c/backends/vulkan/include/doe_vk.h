@@ -141,6 +141,7 @@ enum {
 typedef struct doe_vk_caps {
     uint32_t api_version;
     uint32_t driver_version;
+    uint32_t driver_id; /* VkDriverId; vendors have more than one driver. */
     uint32_t vendor_id;
     uint32_t device_id;
     uint32_t resource_profile; /* DOE_VK_RESOURCE_* bits; see above. */

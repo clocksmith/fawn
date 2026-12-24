@@ -31,6 +31,51 @@ uint64_t spirv_stage_id_budget(const Source *source) {
     if (interfaces != 0u && instructions > UINT32_MAX / interfaces / 2u) return UINT32_MAX;
     return 2u * interfaces * instructions + 4u * interfaces;
 }
+/* Vulkan runs a shader per sample when its interface has one of these. */
+static bool runs_per_sample(const StageWorkspace *stages, uint32_t entry) {
+    const StageEntry *own = &stages->entries[entry];
+    for (uint32_t i = own->interface_first; i < own->interface_first + own->interface_count; ++i) {
+        const StageInterface *leaf = &stages->interfaces[i];
+        if (leaf->direction == DOE_COMPILER_INTERFACE_INPUT &&
+            (leaf->builtin == DOE_COMPILER_BUILTIN_SAMPLE_INDEX || leaf->sampling == DOE_COMPILER_SAMPLING_SAMPLE)) return true;
+    }
+    return false;
+}
+static bool fragment_position(const StageInterface *leaf) {
+    return leaf->builtin == DOE_COMPILER_BUILTIN_POSITION && leaf->direction == DOE_COMPILER_INTERFACE_INPUT;
+}
+static uint32_t half_pixel(Emitter *e) {
+    return spirv_constant_value(e, (ConstantValue){.type = IR_F32, .bits = UINT32_C(0x3f000000)});
+}
+/* FragCoord moved from the sample to the center of the pixel (DOE_COMPILER_DEPTH_AT_CENTER).
+ * Depth and 1/w are linear on the screen, so their derivatives give the exact change. */
+static bool center_position(Emitter *e, TypeId type, uint32_t position, uint32_t result) {
+    const uint32_t flags = e->program->module_flags;
+    const bool stays[2] = {(flags & MODULE_DEPTH_AT_CENTER) != 0u, (flags & MODULE_W_AT_CENTER) != 0u};
+    const uint32_t at = spirv_reserve_ids(e, 4u), offset = spirv_reserve_ids(e, 2u);
+    uint32_t moved[4];
+    for (uint32_t i = 0u; i < 4u; ++i) { EMIT(OP_COMPOSITE_EXTRACT, ID_F32, at + i, position, i); }
+    for (uint32_t axis = 0u; axis < 2u; ++axis) {
+        const uint32_t pixel = spirv_reserve_ids(e, 1u), corner = spirv_reserve_ids(e, 1u);
+        moved[axis] = spirv_reserve_ids(e, 1u);
+        EMIT(OP_CONVERT_F_TO_U, ID_U32, pixel, at + axis);
+        EMIT(OP_CONVERT_U_TO_F, ID_F32, corner, pixel);
+        EMIT(OP_FADD, ID_F32, moved[axis], corner, half_pixel(e));
+        EMIT(OP_FSUB, ID_F32, offset + axis, moved[axis], at + axis);
+    }
+    for (uint32_t i = 2u; i < 4u; ++i) {
+        moved[i] = at + i;
+        for (uint32_t axis = 0u; axis < 2u && !stays[i - 2u]; ++axis) {
+            const uint32_t slope = spirv_reserve_ids(e, 1u), change = spirv_reserve_ids(e, 1u), sum = spirv_reserve_ids(e, 1u);
+            EMIT(OP_DPDX + axis, ID_F32, slope, at + i);
+            EMIT(OP_FMUL, ID_F32, change, slope, offset + axis);
+            EMIT(OP_FADD, ID_F32, sum, moved[i], change);
+            moved[i] = sum;
+        }
+    }
+    EMIT(OP_COMPOSITE_CONSTRUCT, spirv_target_type(e, type), result, moved[0], moved[1], moved[2], moved[3]);
+    return true;
+}
 bool spirv_stage_plan(Emitter *e) {
     if (e->source->stages == NULL) return true;
     StageWorkspace *stages = e->source->stages;
@@ -46,6 +91,7 @@ bool spirv_stage_plan(Emitter *e) {
         }
         if (leaf->builtin == DOE_COMPILER_BUILTIN_SAMPLE_INDEX || leaf->sampling == DOE_COMPILER_SAMPLING_SAMPLE)
             e->sample_rate_shading = true;
+        if (fragment_position(leaf) && runs_per_sample(stages, leaf->entry) && half_pixel(e) == 0u) return false;
     }
     return !e->failed;
 }
@@ -110,6 +156,7 @@ bool spirv_stage_inputs(Emitter *e, uint32_t index) {
     const CompilerWorkspace *c = e->program;
     const StageWorkspace *stages = e->source->stages;
     const StageEntry *entry = &stages->entries[index];
+    const bool per_sample = runs_per_sample(stages, index);
     uint32_t cursor = entry->interface_first;
     for (uint32_t p = 0u; p < entry->formal_count; ++p) {
         const uint32_t formal = entry->formal_first + p;
@@ -117,8 +164,13 @@ bool spirv_stage_inputs(Emitter *e, uint32_t index) {
         const bool structure = type >= IR_PRIMITIVE_COUNT && c->types[type - IR_PRIMITIVE_COUNT].kind == TYPE_STRUCT;
         const uint32_t count = structure ? c->types[type - IR_PRIMITIVE_COUNT].count : 1u;
         const uint32_t first = spirv_reserve_ids(e, count);
-        for (uint32_t j = 0u; j < count; ++j)
-            if (!load_leaf(e, &stages->interfaces[cursor++], first + j)) return false;
+        for (uint32_t j = 0u; j < count; ++j) {
+            const StageInterface *leaf = &stages->interfaces[cursor++];
+            const bool moves = per_sample && fragment_position(leaf);
+            const uint32_t loaded = moves ? spirv_reserve_ids(e, 1u) : first + j;
+            if (!load_leaf(e, leaf, loaded)) return false;
+            if (moves && !center_position(e, leaf->type, loaded, first + j)) return false;
+        }
         uint32_t result = first;
         if (structure) {
             result = spirv_reserve_ids(e, 1u);

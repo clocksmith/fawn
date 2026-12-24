@@ -139,7 +139,9 @@ doe_vk_status doe_vk_choose_device(doe_vk_context *context,
         return doe_vk_fail(DOE_VK_UNSUPPORTED, "software adapter not allowed", error);
     context->physical = selected;
     context->properties = properties;
-    VkPhysicalDeviceMaintenance3Properties maintenance = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES};
+    VkPhysicalDeviceDriverProperties driver = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+    VkPhysicalDeviceMaintenance3Properties maintenance = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES, .pNext = &driver};
     VkPhysicalDeviceProperties2 extended = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &maintenance};
     context->vk.vkGetPhysicalDeviceProperties2(selected, &extended);
     context->caps.max_memory_allocation_size = maintenance.maxMemoryAllocationSize;
@@ -147,6 +149,7 @@ doe_vk_status doe_vk_choose_device(doe_vk_context *context,
     const VkPhysicalDeviceProperties *p = &context->properties;
     caps->api_version = p->apiVersion;
     caps->driver_version = p->driverVersion;
+    caps->driver_id = driver.driverID;
     caps->vendor_id = p->vendorID;
     caps->device_id = p->deviceID;
     caps->device_type = p->deviceType;

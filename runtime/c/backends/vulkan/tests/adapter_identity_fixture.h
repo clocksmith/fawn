@@ -34,10 +34,12 @@ static void properties(VkPhysicalDevice device, VkPhysicalDeviceProperties2 *out
     VkStructureType chained;
     memcpy(&chained, out->pNext, sizeof(chained));
     if (chained == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES) {
-        /* The selected device's allocation limit is queried separately. */
+        /* The selected device's allocation limit and driver are queried separately. */
         VkPhysicalDeviceMaintenance3Properties *maintenance = out->pNext;
-        assert(!maintenance->pNext);
+        VkPhysicalDeviceDriverProperties *driver = maintenance->pNext;
+        assert(driver && driver->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES && !driver->pNext);
         maintenance->maxMemoryAllocationSize = UINT64_C(1) << 30;
+        driver->driverID = 17;
         return;
     }
     VkPhysicalDeviceIDProperties *ids = out->pNext;

@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <fenv.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,6 +30,37 @@ static DoeCompilerStatus compile(const DoeCompilerStageCapacities *caps, void *w
     const DoeCompilerEntrySelectionV5 selection = {DOE_COMPILER_SELECT_NAME, 0u, "fragment", 8u};
     return doe_compiler_compile_stages(7u, caps, sizeof(*caps), workspace, bytes, text, strlen(text),
         &selection, sizeof(selection), flags, outputs, outputs == NULL ? 0u : sizeof(*outputs), result, sizeof(*result));
+}
+/* Only a shader that runs per sample has its position moved to the pixel center: x and y
+ * always, depth and 1/w by their two derivatives unless the driver has them there. */
+static void position_moves(void *workspace, size_t bytes, uint32_t *words, DoeCompilerStageOutputs *outputs) {
+    enum { CONVERT_TO_UNSIGNED = 109, DERIVATIVE_X = 207, DERIVATIVE_Y = 208 };
+    static const struct { const char *text; bool per_sample; } shaders[] = {
+        {"@fragment fn fragment(@builtin(position) p:vec4f,@builtin(sample_index) i:u32)->@location(0) vec4f{return p*f32(i);}", true},
+        {"struct I{@location(0) @interpolate(linear,sample) c:vec4f,@builtin(position) p:vec4f}"
+         "@fragment fn fragment(i:I)->@location(0) vec4f{return i.p+i.c;}", true},
+        {"struct I{@location(0) @interpolate(linear,centroid) c:vec4f,@builtin(position) p:vec4f}"
+         "@fragment fn fragment(i:I)->@location(0) vec4f{return i.p+i.c;}", false},
+        {"@fragment fn fragment(@builtin(position) p:vec4f)->@builtin(sample_mask) u32{return u32(p.x);}", false},
+    };
+    static const uint32_t centered[] = {0u, DOE_COMPILER_DEPTH_AT_CENTER, DOE_COMPILER_W_AT_CENTER,
+        DOE_COMPILER_DEPTH_AT_CENTER | DOE_COMPILER_W_AT_CENTER};
+    for (size_t shader = 0u; shader < sizeof(shaders) / sizeof(shaders[0]); ++shader) {
+        for (uint32_t flags = 0u; flags < 4u; ++flags) {
+            DoeCompilerStageResult result;
+            assert(compile(&capacities, workspace, bytes, shaders[shader].text, 3u | centered[flags], outputs, &result) == DOE_COMPILER_OK);
+            uint32_t rounded = 0u, slopes_x = 0u, slopes_y = 0u;
+            for (size_t at = 5u; at < result.resources.module.published.words; at += words[at] >> 16u) {
+                const uint32_t opcode = words[at] & 0xffffu;
+                rounded += opcode == CONVERT_TO_UNSIGNED;
+                slopes_x += opcode == DERIVATIVE_X;
+                slopes_y += opcode == DERIVATIVE_Y;
+            }
+            const uint32_t moved = !shaders[shader].per_sample ? 0u : flags == 0u ? 2u : flags == 3u ? 0u : 1u;
+            assert(slopes_x == moved && slopes_y == moved);
+            assert(!shaders[shader].per_sample || rounded == 2u);
+        }
+    }
 }
 int main(void) {
     DoeCompilerWorkspaceRequirements requirements, old;
@@ -110,6 +142,8 @@ int main(void) {
     assert(compile(&capacities, workspace, requirements.size_bytes, compute, 3u, &outputs, &result) == DOE_COMPILER_OK);
     assert(result.required_interfaces == 0u && result.published_interfaces == 0u);
     assert(fesetround(FE_TONEAREST) == 0);
+    outputs.interfaces = interfaces; outputs.interface_capacity = 32u;
+    position_moves(workspace, requirements.size_bytes, words, &outputs);
     free(workspace);
     puts("ABI7 exact interfaces, stage/resource identity, unchanged old layout, atomic failure and reuse passed");
     return 0;

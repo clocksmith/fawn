@@ -387,8 +387,9 @@ int main(void)
         assert(!a.live);
         a = (allocations){0};
         shader = sentinel;
-        /* Bounded buffer access and write marks are SPIR-V consumer contracts only. */
-        static const uint32_t spirv_only[] = {DOE_COMPILER_BOUNDED_BUFFER_ACCESS, DOE_COMPILER_WRITE_MARKS};
+        /* Bounded buffer access, write marks and centered positions are SPIR-V consumer contracts only. */
+        static const uint32_t spirv_only[] = {DOE_COMPILER_BOUNDED_BUFFER_ACCESS, DOE_COMPILER_WRITE_MARKS,
+            DOE_COMPILER_DEPTH_AT_CENTER, DOE_COMPILER_W_AT_CENTER};
         for (size_t option = 0; option < sizeof(spirv_only)/sizeof(*spirv_only); ++option) {
             options.semantic_flags = spirv_only[option] | DOE_COMPILER_CORE_BINDING_NUMBERS;
             assert(doe_shader_create(&options, sparse, strlen(sparse), &shader, &error) ==

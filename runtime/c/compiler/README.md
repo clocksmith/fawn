@@ -308,6 +308,12 @@ the typed ABI and text targets reject it) states that the consumer's device boun
 every buffer access by its bound range, as Vulkan robustBufferAccess2 does: runtime
 tails are then indexed unclamped and an out-of-range access loads zero or is
 dropped, which WGSL also permits. Fixed extents keep their constant clamps.
+`DOE_COMPILER_DEPTH_AT_CENTER` and `DOE_COMPILER_W_AT_CENTER` (the same entry points)
+state what the driver's `FragCoord` has at the center of the pixel in a shader that runs
+per sample. WGSL wants the whole position there. Vulkan has x and y at the sample, and
+drivers differ in depth and 1/w, so an entry with `sample_index` or an input per sample
+takes the center from x and y and moves the other two by their derivatives, except what
+these flags name (`center_position` in [spirv_stage.c](src/spirv_stage.c)).
 `DOE_COMPILER_WRITE_MARKS` (SPIR-V module, prepared and specialized entry points;
 text targets reject it) is the opt-in write tracking of the native snapshot extension
 ([spirv_marks.c](src/spirv_marks.c)). After every executed store or atomic on a

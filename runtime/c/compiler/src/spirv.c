@@ -158,7 +158,7 @@ static bool emit_numeric_builtin(Emitter *e, const IrInstruction *ir) {
     const TypeId operand_type = builtin->arity != 0u ? spirv_value_type(e->program, ir->operands.scalar.left) : IR_BOOL;
     const TypeId leaf = type_leaf(e->program, operand_type);
     if (builtin->family == BUILTIN_DERIVATIVE) {
-        EMIT(207u + (uint32_t)builtin->kind - (uint32_t)BUILTIN_DPDX, spirv_target_type(e, ir->type), result, left);
+        EMIT(OP_DPDX + (uint32_t)builtin->kind - (uint32_t)BUILTIN_DPDX, spirv_target_type(e, ir->type), result, left);
         return true;
     }
     if (builtin->family == BUILTIN_FLOAT_PACK) return spirv_float_pack(e, ir, builtin);

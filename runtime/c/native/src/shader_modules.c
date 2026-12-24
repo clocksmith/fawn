@@ -32,6 +32,18 @@ uint32_t native_shader_semantic_flags(void)
         DOE_COMPILER_DISABLE_DUAL_SOURCE_BLENDING;
 }
 
+/* What the driver's FragCoord has at the center of the pixel in a shader that runs
+ * per sample. Measured with Mesa 24.2 on Intel and in software and with NVIDIA's own
+ * driver 540. RADV on AMD has depth and 1/w at the sample, and so has every driver
+ * that is not listed, as far as we know. */
+static uint32_t position_flags(uint32_t driver)
+{
+    enum { DRIVER_NVIDIA = 4, DRIVER_INTEL_MESA = 6, DRIVER_LLVMPIPE = 13 }; /* VkDriverId */
+    if (driver == DRIVER_NVIDIA || driver == DRIVER_INTEL_MESA)
+        return DOE_COMPILER_DEPTH_AT_CENTER | DOE_COMPILER_W_AT_CENTER;
+    return driver == DRIVER_LLVMPIPE ? DOE_COMPILER_W_AT_CENTER : 0;
+}
+
 static doe_shader_options shader_options(doe_shader_target target, size_t source_size)
 {
     /* Source storage follows the supplied span within the compiler's uint32
@@ -183,6 +195,8 @@ static WGPUShaderModule create_shader_module(native_device *device, const WGPUSh
     if (target == DOE_SHADER_SPIRV && device->backend.kind == WGPUBackendType_Vulkan &&
         device->backend.value.vulkan.caps.robust_buffer_access2)
         options.semantic_flags |= DOE_COMPILER_BOUNDED_BUFFER_ACCESS;
+    if (target == DOE_SHADER_SPIRV && device->backend.kind == WGPUBackendType_Vulkan)
+        options.semantic_flags |= position_flags(device->backend.value.vulkan.caps.driver_id);
     native_lock(device);
     /* Write marks are fixed before the first module (snapshot.c). */
     device->shader_created = true;

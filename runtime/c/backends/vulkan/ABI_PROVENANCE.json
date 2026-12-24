@@ -223,6 +223,7 @@
       "VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO": 1000147000,
       "VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR": 1000470000,
       "VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES": 1000168000,
+      "VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES": 1000196000,
       "VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_FLOAT16_INT8_FEATURES": 1000082000,
       "VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_16BIT_STORAGE_FEATURES": 1000083000,
       "DOE_VK_FORMAT_ETC2_RGB8_UNORM": 147,
@@ -559,6 +560,37 @@
       ],
       "dependencies": "vk.xml v1.3.290: VK_KHR_maintenance5 depends on (VK_VERSION_1_1+VK_KHR_dynamic_rendering),VK_VERSION_1_3; VK_KHR_dynamic_rendering depends on ...,VK_VERSION_1_2",
       "retained_equivalent": null
+    },
+    "VkPhysicalDeviceDriverProperties": {
+      "source": "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Headers/v1.3.290/include/vulkan/vulkan_core.h",
+      "verified_utc": "2026-12-24",
+      "fields": [
+        [
+          "sType",
+          "VkStructureType"
+        ],
+        [
+          "pNext",
+          "pointer"
+        ],
+        [
+          "driverID",
+          "u32"
+        ],
+        [
+          "driverName",
+          "[256]u8"
+        ],
+        [
+          "driverInfo",
+          "[256]u8"
+        ],
+        [
+          "conformanceVersion",
+          "[4]u8"
+        ]
+      ],
+      "scope": "Core1.2. Only driverID is read, to know what the driver's FragCoord holds in a shader that runs per sample."
     },
     "VkPhysicalDeviceMaintenance3Properties": {
       "source": "https://raw.githubusercontent.com/KhronosGroup/Vulkan-Headers/v1.3.290/include/vulkan/vulkan_core.h",
