@@ -111,9 +111,10 @@ class ComputeModules(unittest.TestCase):
             interfaces[name] = [decorated[ident] for ident in args[2 + name_words:]]
         self.assertEqual(interfaces, {'first': [27, 29], 'second': [29], 'empty': []})
         self.assertEqual(sum(op == 224 for op, _ in code), 2)
-        # Each entry prologue stores only its one typed root, not its sibling.
+        # Each entry prologue clears the elements of its one typed root, not its sibling's.
         roots = {args[1] for op, args in code if op == 59 and args[2] == 4}
-        stores = [args[0] for op, args in code if op == 62 and args[0] in roots]
+        elements = {args[1]: args[2] for op, args in code if op == 65 and args[2] in roots}
+        stores = [elements[args[0]] for op, args in code if op == 62 and args[0] in elements]
         self.assertEqual(len(stores), 2)
         self.assertEqual(set(stores), roots)
 

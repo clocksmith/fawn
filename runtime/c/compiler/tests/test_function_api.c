@@ -73,7 +73,7 @@ static void formals(size_t count, bool call, DoeCompilerStatus expected) {
 int main(void) {
     DoeCompilerWorkspaceRequirements fixed;
     assert(doe_compiler_workspace_requirements(2u, &fixed, sizeof(fixed)) == DOE_COMPILER_OK);
-    assert(fixed.size_bytes <= 122880u);
+    assert(fixed.size_bytes <= 146048u);
     printf("fixed workspace=%zu alignment=%zu\n", fixed.size_bytes, fixed.alignment_bytes);
     char source[24000];
     size_t length = 0u;

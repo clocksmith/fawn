@@ -61,25 +61,25 @@ class ArrayLength(unittest.TestCase):
             let skipped=false&&(arrayLength(&data)>0u);
             if(skipped){workgroupBarrier();}
         }''')
-        self.compile(BUFFER + ENTRY + '{return;let n=arrayLength(&absent);}', 'storage resource')
-        self.compile(BUFFER + ENTRY + '{let n=false&&(arrayLength(&absent)>0u);}', 'storage resource')
+        self.compile(BUFFER + ENTRY + '{return;let n=arrayLength(&absent);}', 'does not resolve')
+        self.compile(BUFFER + ENTRY + '{let n=false&&(arrayLength(&absent)>0u);}', 'does not resolve')
 
     def test_invalid_shapes_and_namespace(self):
         cases = [
-            ('arrayLength(data)', 'address'), ('arrayLength(&data[0])', 'runtime array'),
-            ('arrayLength(&missing)', 'storage resource'), ('arrayLength()', 'one runtime'),
+            ('arrayLength(data)', 'not a value'), ('arrayLength(&data[0])', 'runtime-array pointer'),
+            ('arrayLength(&missing)', 'does not resolve'), ('arrayLength()', 'one runtime'),
             ('arrayLength(&data,&data)', 'one runtime'), ('arrayLength<u32>(&data)', 'one runtime'),
         ]
         for expression, error in cases:
             self.compile(BUFFER + ENTRY + '{let n=' + expression + ';}', error)
         self.compile(BUFFER + ENTRY + '{arrayLength(&data);}', 'used result')
-        self.compile(BUFFER + ENTRY + '{let p=&data;}', 'only as arrayLength')
-        self.compile(BUFFER + ENTRY + '{let data=2u;let n=arrayLength(&data);}', 'storage resource')
+        self.compile(BUFFER + ENTRY + '{let p=&data;let n=arrayLength(p);}')
+        self.compile(BUFFER + ENTRY + '{let data=2u;let n=arrayLength(&data);}', 'addressable')
         self.compile(BUFFER + ENTRY + '{let arrayLength=1u;let n=arrayLength(&data);}', 'lexical value')
         self.compile('@group(0) @binding(0) var<storage,read> a:array<u32,4>;' + ENTRY +
-                     '{let n=arrayLength(&a);}', 'runtime-sized')
+                     '{let n=arrayLength(&a);}', 'runtime-array pointer')
         self.compile('struct T{head:u32,tail:array<u32>} @group(0) @binding(0) '
-                     'var<storage,read> a:T;' + ENTRY + '{let n=arrayLength(&a.head);}', 'runtime array tail')
+                     'var<storage,read> a:T;' + ENTRY + '{let n=arrayLength(&a.head);}', 'runtime-array pointer')
         self.compile(BUFFER + 'const n=arrayLength(&data);' + ENTRY + '{}', 'constant')
 
 

@@ -63,7 +63,8 @@ int main(void) {
             assert(result.resources.module.module.schema_version == version);
             assert(words[0] == UINT32_C(0xa5a5a5a5) && entries[0].stage == UINT32_C(0xa5a5a5a5));
             assert(compile(version, &capacities, workspace, requirement.size_bytes, valid[i], length, 1u, 7u, NULL, &result) == DOE_COMPILER_SEMANTIC_ERROR);
-            assert(compile(version, &capacities, workspace, requirement.size_bytes, valid[i], length, 2u, 7u, NULL, &result) == DOE_COMPILER_SEMANTIC_ERROR);
+            assert(compile(version, &capacities, workspace, requirement.size_bytes, valid[i], length, 2u, 7u, NULL, &result) ==
+                (length < sizeof("helper") - 1u ? DOE_COMPILER_INPUT_ERROR : DOE_COMPILER_SEMANTIC_ERROR));
         }
     }
     DoeCompilerStageCapacities empty = capacities;

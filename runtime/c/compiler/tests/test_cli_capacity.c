@@ -23,7 +23,7 @@ int main(void) {
     assert(!doe_compiler_grow_stage_pool(&capacities, DOE_COMPILER_INPUT_ERROR, UINT32_MAX, 1u));
     assert(!doe_compiler_grow_stage_pool(&capacities, DOE_COMPILER_INPUT_ERROR, DOE_COMPILER_POOL_TYPES, SIZE_MAX));
     assert(!doe_compiler_grow_stage_pool(&capacities, DOE_COMPILER_INPUT_ERROR, DOE_COMPILER_POOL_TYPE_SYNTAX, UINT32_MAX));
-    assert(!doe_compiler_grow_stage_pool(&capacities, DOE_COMPILER_INPUT_ERROR, DOE_COMPILER_POOL_CONTROL_DEPTH, 33u));
+    assert(!doe_compiler_grow_stage_pool(&capacities, DOE_COMPILER_INPUT_ERROR, DOE_COMPILER_POOL_CONTROL_DEPTH, DOE_COMPILER_TYPED_MAX_CONTROL_DEPTH + 1u));
     capacities.module.typed.statements = 1024u;
     assert(doe_compiler_grow_stage_pool(&capacities, DOE_COMPILER_INPUT_ERROR, DOE_COMPILER_POOL_STATEMENTS, 1025u));
     assert(capacities.module.typed.statements == 2048u);

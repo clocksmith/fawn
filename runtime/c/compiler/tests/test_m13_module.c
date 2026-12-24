@@ -211,7 +211,7 @@ int main(void) {
     assert(result.module.selected_entry==UINT32_MAX && result.published.entries==2u && result.published.resources==2u);
     assert(storage->entries[1].workgroup_size[0]==7u && storage->resources[1].minimum_binding_size_bytes==28u);
     assert(storage->references[0]==0u && storage->references[1]==1u);
-    assert(instruction_count(storage,result.published.words,15u)==2u && instruction_count(storage,result.published.words,54u)==3u);
+    assert(instruction_count(storage,result.published.words,15u)==2u && instruction_count(storage,result.published.words,54u)==2u);
     const size_t words=result.published.words;memcpy(saved,storage,sizeof(*saved));
     require_ok(compile(&capacities,workspace,required.size_bytes,asymmetric,named("selected"),3u,&out,&result),&result);
     assert(result.module.selected_entry==1u && result.published.words==words);

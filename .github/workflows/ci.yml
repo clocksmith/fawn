@@ -40,7 +40,21 @@ jobs:
             test-subgroups test-f16 test-sampling test-select test-stages test-matrices \
             test-overrides test-specialization test-prepared test-translation test-long-names \
             test-metal-pipeline test-metal-entry-text test-hlsl-text test-hlsl-profile test-hlsl-immediate \
-            test-diagnostics test-cli-modes test-emit-targets
+            test-diagnostics test-cli-modes test-emit-targets \
+            test test-array-length test-atomic-cpp test-browser test-cli-growth test-compiler-host \
+            test-compiler-host-alloc test-compiler-host-dxil test-compiler-host-install \
+            test-component-math test-compute test-consumers test-csl test-decompose \
+            test-dxil-hlsl-access test-dxil-hlsl-complete test-dxil-hlsl-numeric test-dxil-hlsl-texture \
+            test-dxil-io test-dxil-native-opt test-dxil-native-projection \
+            test-dxil-native-projection-expr test-dxil-source test-dxil-source-cases \
+            test-dxil-tsir-partial test-dxil-tsir-sanitize test-external-handles test-feature-admission \
+            test-functions test-geometric test-half-interfaces test-header-dependencies \
+            test-hlsl-draw-offsets test-hlsl-raw test-job test-library-modules test-module \
+            test-native-builtins test-numeric-builtins test-numeric-environment test-phony \
+            test-pointer-uniformity-capacity test-pointers test-prepared-analysis test-private-module \
+            test-reflect test-resources test-scalar test-source-inventory test-specialization-library \
+            test-text test-tsir test-tsir-bootstrap test-tsir-text test-uniform test-uniform-standard \
+            test-write-marks
 
   governance-gates:
     runs-on: ubuntu-24.04

@@ -47,7 +47,7 @@ static inline bool target_handles_inherit(TargetClosure *closure, uint32_t calle
     return true;
 }
 static inline bool target_function_handle(const TargetClosure *closure, uint32_t function, uint32_t resource) {
-    return (closure->handles[(size_t)function * closure->handle_stride + resource / 8u] >> (resource % 8u) & 1u) != 0u;
+    return ((uint32_t)closure->handles[(size_t)function * closure->handle_stride + resource / 8u] >> (resource % 8u) & 1u) != 0u;
 }
 static inline bool target_closure_build(const CompilerWorkspace *c, uint32_t selected,
         TargetClosure *closure, uint64_t *work, const char **error) {

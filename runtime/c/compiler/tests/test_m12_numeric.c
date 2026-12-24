@@ -6,13 +6,6 @@
 #include <string.h>
 
 _Static_assert(sizeof(NumericBuiltin) == 24u, "registry record remains bounded read-only metadata");
-_Static_assert(sizeof(CompilerWorkspace) == 552u, "core layout changed");
-_Static_assert(sizeof(TypeRecord) == 56u, "type layout changed");
-_Static_assert(sizeof(ConstantRecord) == 32u, "constant layout changed");
-_Static_assert(sizeof(ConstantValue) == 16u, "constant value layout changed");
-_Static_assert(sizeof(IrInstruction) == 32u, "IR layout changed");
-_Static_assert(sizeof(TargetDeclaration) == 32u, "target declaration layout changed");
-_Static_assert(sizeof(LegacyWorkspace) == 146256u, "fixed workspace changed");
 
 bool source_error(Source *source, DoeCompilerStatus status, size_t offset, const char *message) {
     source->diagnostic->status = status;

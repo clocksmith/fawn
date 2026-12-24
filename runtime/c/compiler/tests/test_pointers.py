@@ -82,7 +82,7 @@ class Pointers(unittest.TestCase):
             }
         ''')
         self.assertTrue(any(op == 65 for op, _ in instructions))
-        self.assertGreaterEqual(sum(op == 250 for op, _ in instructions), 3)
+        self.assertGreaterEqual(sum(op == 169 for op, _ in instructions), 3)
         self.assertTrue(any(op == 55 for op, _ in instructions))
 
     def test_source_static_alias_effects(self):

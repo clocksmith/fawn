@@ -97,7 +97,7 @@ static void *parallel(void *unused) {
 }
 int main(void) {
     DoeCompilerWorkspaceRequirements fixed; assert(doe_compiler_workspace_requirements(2u,&fixed,sizeof(fixed))==DOE_COMPILER_OK);
-    assert(fixed.size_bytes==146256u);
+    assert(fixed.size_bytes==146048u);
     void *workspace=malloc(fixed.size_bytes); assert(workspace!=NULL);
     uint32_t words[4096];DoeCompilerResult a;DoeCompilerResultV2 b;
     assert(doe_compiler_compile(1u,good,sizeof(good)-1u,words,4096u,&a,sizeof(a))==DOE_COMPILER_OK);

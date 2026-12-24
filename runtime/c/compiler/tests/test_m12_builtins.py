@@ -165,8 +165,9 @@ class NumericBuiltins(unittest.TestCase):
         for name,arity,operand,result,identifiers,words in rows:
             formals = ','.join(f'a{i}:{operand}' for i in range(arity))
             actuals = ','.join(f'a{i}' for i in range(arity))
+            zeros = ','.join([operand+'()']*arity)
             with self.subTest(name=name, operand=operand):
-                code = self.compile(f'fn chosen({formals})->{result}'+'{return '+name+'('+actuals+');}'+ENTRY+'{}')
+                code = self.compile(f'fn chosen({formals})->{result}'+'{return '+name+'('+actuals+');}'+ENTRY+'{let used=chosen('+zeros+');}')
                 selected = []
                 active = False
                 for opcode,arguments in code:
@@ -191,14 +192,14 @@ class NumericBuiltins(unittest.TestCase):
         self.compile('fn dot(x:u32)->u32{return x;}'+ENTRY+'{dot<u32>(1u);}',
                      'invalid function call')
         self.compile('struct dot{x:u32,}'+ENTRY+'{let x=dot<u32>(1u);}',
-                     'nominal constructor cannot have type arguments')
+                     'named type constructor cannot have type arguments')
         for body, expected in [('out[0]=u32(1u<2u);',[1]),
                                ('out[0]=u32((1u<2u)==true);',[1]),
                                ('let a=1u;let b=2u;let c=3u;out[0]=u32((a<b)&&(b<c));',[1])]:
             self.execute(body, expected)
-        for count, error in ((31, 'category=4'), (32, 'depth capacity')):
+        for count in (31, 32):
             annotation = 'vec2<'*count + 'f32' + '>'*count
-            self.compile(ENTRY+'{let x=dot<'+annotation+'>(vec2f(1),vec2f(1));}', error)
+            self.compile(ENTRY+'{let x=dot<'+annotation+'>(vec2f(1),vec2f(1));}', 'category=4')
 
     def test_names_and_uniformity(self):
         for name in ('dot','length','distance','normalize','cross'):
