@@ -25,6 +25,10 @@ with version 1 of the contract, and
 [the second](../../../reports/benchmarks/apple-metal/20261224-applications-2/README.md),
 with version 2 and newer Doe runtimes.
 
+There is one on Windows, with an AMD GPU, of the same day:
+[Direct3D 12](../../../reports/benchmarks/windows-d3d12/20261224-applications/README.md),
+with version 3.
+
 ## Rule
 
 A block holds one fresh process of each arm: Dawn, Dawn again, and each Doe
