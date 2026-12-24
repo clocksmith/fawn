@@ -184,3 +184,23 @@ testUnless(uncounted)('destroy() frees the native device without waiting for the
   device.destroy();
   assert.ok(openDescriptors() < open, 'an idle device is closed when destroy() returns');
 });
+
+testUnless(skipReason())('destroy() right after work has finished answers the wait for it, and no late signal throws', async () => {
+  const ROUNDS = 10, SIZE = 1 << 20, BUSY_MS = 10, SETTLE_MS = 100;
+  const gpu = createGPU();
+  for (let round = 0; round < ROUNDS; round++) {
+    const device = await (await gpu.requestAdapter()).requestDevice();
+    const [source, target] = [B.COPY_SRC, B.COPY_DST].map(usage => device.createBuffer({ size: SIZE, usage }));
+    const encoder = device.createCommandEncoder();
+    encoder.copyBufferToBuffer(source, 0, target, 0, SIZE);
+    device.queue.submit([encoder.finish()]);
+    const done = device.queue.onSubmittedWorkDone();
+    // The GPU finishes while JavaScript is busy, so its signal waits in the event loop when the device closes.
+    for (const end = performance.now() + BUSY_MS; performance.now() < end;) {}
+    source.destroy();
+    target.destroy();
+    device.destroy();
+    await done;
+  }
+  await new Promise(resolve => { setTimeout(resolve, SETTLE_MS); }); // an uncaught error fails this test
+});

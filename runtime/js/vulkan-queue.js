@@ -206,6 +206,8 @@ class VulkanQueue {
     try {
       const last = this.stream.length ? this.serial : this.submitted;
       if (!this.lost && !this.isIdle(last)) await this.wait(last);
+      // Answer every wait and free what is left: a completion signal still in the event loop must find nothing to do.
+      this.settle();
     } catch (error) {
       if (error !== this.lost) throw error;
     } finally {
