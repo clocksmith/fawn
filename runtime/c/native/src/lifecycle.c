@@ -351,7 +351,7 @@ void native_device_release(void *identity)
     /* Pending resource submissions hold device leases, so finalization cannot
      * race or discard an unresolved backend obligation. */
     if (device->pending) abort();
-    native_exit_wait_remove(device);
+    const bool counted = native_exit_wait_remove(device);
     native_identity_worker_finish(&device->identity_worker);
     native_blob_publisher_finish(device);
     native_blob_publisher_destroy(device);
@@ -379,6 +379,7 @@ void native_device_release(void *identity)
     if (doe_mutex_destroy(&device->mutex).status != DOE_HOST_OK) abort();
     free(device);
     doe_instance_release(instance);
+    if (counted) native_exit_wait_closed();
 }
 
 static native_device *create_device(native_adapter *adapter, const WGPUDeviceDescriptor *descriptor, native_loss *loss, const DoeNativeDevicePolicy *policy)

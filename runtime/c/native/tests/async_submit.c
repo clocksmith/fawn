@@ -13,6 +13,7 @@
 #include "../src/internal.h"
 #include "../src/pending.h"
 #include "../../backends/vulkan/src/internal.h" /* Marks the context lost. */
+#include "../include/doe_native_exit.h"
 #include "consumer.h"
 #include <errno.h>
 #include <string.h>
@@ -736,4 +737,5 @@ int main(void)
     bounded_initialization_batch();
     printf("PASS async submit: no fence wait at Vulkan submit, released handles keep leases until completion, oldest-first settlement keeps the first error once, map/work-done callbacks in request order over completed work, loss with work in flight retires it as failed, a refused submission loses the device after its own error while accepted work keeps its leases until its fence, host access waits only for work using its buffer and work done never waits for queue idle, batched zero initialization runs before first use with no submission of its own, and a full batch or a destroy() submits it %s\n",
         adapter_class_scope());
+    return doeNativeWaitSubmittedWork(UINT64_C(5000000000)) ? 0 : 1; /* Workers may still close devices. */
 }
