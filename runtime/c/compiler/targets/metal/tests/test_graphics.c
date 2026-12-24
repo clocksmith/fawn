@@ -34,6 +34,19 @@ static void test_builtins(void) {
     free(text);
     release(f);
 }
+/* Stage fields are floats, and Metal converts no vector of halves to one by itself. */
+static void test_halves(void) {
+    Fixture *f = prepare_graphics("enable f16;"
+        "struct Out{@builtin(position)p:vec4f,@location(0)x:vec3h}"
+        "@vertex fn vs(@location(0)x:vec3h)->Out{return Out(vec4f(vec3f(x),1.0),x);}"
+        "@fragment fn fs(@location(0)x:vec3h)->@location(0)vec4h{return vec4h(x,1.0h);}");
+    char *text = emit(f, NO_ID);
+    has(text, "= half3(input.field0);");
+    has(text, "= float3(value.m1);");
+    has(text, "= float4(value);");
+    free(text);
+    release(f);
+}
 static void test_failure(void) {
     Fixture *f = prepare_graphics(target_invariant_vertex);
     DoeMetalResult result;
@@ -62,6 +75,7 @@ static void test_host_fixture(const char *path) {
 int main(int argc, char **argv) {
     test_mapping();
     test_builtins();
+    test_halves();
     test_failure();
     test_host_fixture(argc > 1 ? argv[1] : NULL);
     puts("Metal graphics mapping: typed stages, leaf/formal identity, attributes and output atomicity passed.");

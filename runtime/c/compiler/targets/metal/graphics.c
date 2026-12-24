@@ -225,8 +225,13 @@ void metal_graphics_wrapper(MetalEmitter *e, uint32_t index) {
                 continue;
             }
             const bool clamped = writes_depth(leaf) && metal_clamps_depth(e);
-            metal_format(e, "    output.field%u = %svalue", i, clamped ? "clamp(" : "");
+            const bool half = type_leaf(e->module, leaf->type) == IR_F16;
+            metal_format(e, "    output.field%u = ", i);
+            /* A vector of halves does not convert to the declared vector of floats by itself. */
+            if (half) { metal_type(e, leaf->target_type); metal_text(e, "("); }
+            metal_text(e, clamped ? "clamp(value" : "value");
             if (leaf->member != NO_ID) metal_format(e, ".m%u", leaf->member);
+            if (half) metal_text(e, ")");
             if (clamped) metal_format(e, ", as_type<float>(sizes[%u]), as_type<float>(sizes[%u]))",
                 DOE_COMPILER_METAL_DEPTH_RANGE_OFFSET / 4u, DOE_COMPILER_METAL_DEPTH_RANGE_OFFSET / 4u + 1u);
             if (!vertex && leaf->builtin == DOE_COMPILER_BUILTIN_SAMPLE_MASK && sample_mask(e) != UINT32_MAX)
