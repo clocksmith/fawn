@@ -910,6 +910,7 @@ static bool module_directive(Parser *p, bool enable) {
         }
         else if (!enable && (parser_spelled(p, extension, "texture_and_sampler_let") ||
                  parser_spelled(p, extension, "pointer_composite_access") ||
+                 parser_spelled(p, extension, "swizzle_assignment") ||
                  parser_spelled(p, extension, "readonly_and_readwrite_storage_textures") ||
                  parser_spelled(p, extension, "unrestricted_pointer_parameters"))) {
             /* Shared SSA aliases, reference paths and native target contracts. */

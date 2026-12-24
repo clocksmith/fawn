@@ -123,7 +123,7 @@ static bool converted_column(Source *s, const ExpressionValue *a, uint32_t colum
     if (!sema_ensure_value(s, &index, emit)) return false;
     if (emit && c->access_count == c->limits.accesses)
         return source_pool_error(s, DOE_COMPILER_POOL_ACCESS_STEPS, (size_t)c->access_count + 1u, offset, "access step capacity exceeded");
-    ValueReference ref = {a->value.id, NO_ID, ROOT_VALUE, original, false, false};
+    ValueReference ref = {a->value.id, NO_ID, ROOT_VALUE, original, false, false, 0u};
     if (emit) {
         ref.path = c->access_count++;
         c->accesses[ref.path] = (AccessStep){NO_ID, offset, a->constant.type, original, ACCESS_INDEX_U32, index.value.id};

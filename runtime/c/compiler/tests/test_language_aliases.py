@@ -16,6 +16,13 @@ struct S { a:u32,b:array<u32,2> }
 @group(0)@binding(0)var<storage,read_write>out:array<u32>;
 fn put(p:ptr<function,S>){p.a=p.b[1];}
 @compute @workgroup_size(1)fn main(){var x:S;let p=&x;p.b[1]=7u;put(p);out[0]=p.a;}'''
+SWIZZLE = '''requires swizzle_assignment;
+struct S { v:vec3f,w:array<vec4u,2> }
+@group(0)@binding(0)var<storage,read_write>out:S;
+@group(0)@binding(1)var<uniform>fixed:vec4u;
+fn put(p:ptr<function,vec4u>,i:u32){p.zx=vec2u(1u,2u);(*p).wy+=p.xx;p.wzy.yx=p.xy;p.xyz[i]=3u;}
+@compute @workgroup_size(1)fn main(){var x=fixed;let i=x.x;put(&x,i);(x.yz)=x.wx;
+out.w[i].xyz=x.zyx;out.v.zy=vec2(0.5,1);out.v.rgb*=2.0;}'''
 
 SUBOBJECT = '@group(0)@binding(0)var<storage,read_write>out:array<u32>;\nfn leaf(p:ptr<function,u32>,v:u32)->u32 { *p=*p+v; return *p; }\nfn middle(p:ptr<function,array<u32,3>>,i:u32)->u32 { return leaf(&(*p)[i],7u); }\nstruct S { n:u32, data:array<array<u32,3>,2> }\n@compute @workgroup_size(1)fn main(){var s:S;s.data[1][2]=5u;let j=out[0];out[1]=middle(&s.data[1],j);out[2]=s.data[1][2];out[3]=middle(&s.data[j+9u],0u);}\n'
 
@@ -24,7 +31,7 @@ VALUE_PATH = '@group(0)@binding(0)var<storage,read_write>out:array<u32>;\nfn lea
 def main():
     with tempfile.TemporaryDirectory(prefix="doe-language-aliases-") as temporary:
         directory = Path(temporary)
-        for name, source in (("handle", HANDLE), ("pointer", POINTER), ("subobject", SUBOBJECT), ("value_path", VALUE_PATH)):
+        for name, source in (("handle", HANDLE), ("pointer", POINTER), ("swizzle", SWIZZLE), ("subobject", SUBOBJECT), ("value_path", VALUE_PATH)):
             for target in ("spirv", "msl", "hlsl"):
                 compile_shader(directory, name, source, target)
         for index, source in enumerate((
@@ -35,6 +42,10 @@ def main():
             POINTER.replace("fn put(p:ptr<function,S>){p.a=p.b[1];}",
                 "fn put(p:ptr<function,S>,q:ptr<function,S>){p.a=q.a;}")
                 .replace("put(p);", "put(p,p);"),
+            *(SWIZZLE.replace("(x.yz)=x.wx;", bad) for bad in (
+                "x.xx=vec2u(1u);", "x.zyx.yy=vec2u(1u);", "x.xy=vec3u(1u);", "x.xy=vec2i(1);", "x.xy=1u;", "x.xr=vec2u(1u);",
+                "x.xy.z=1u;", "x.xy[2]=1u;", "x.xy++;", "fixed.xy=vec2u(1u);", "vec4u().xy=vec2u(1u);", "i.xy=vec2u(1u);",
+                "let q=&x.xy;", "let y=x;y.xy=vec2u(1u);", "out.w.xy=vec2u(1u);")),
         )):
             compile_shader(directory, f"invalid{index}", source, "spirv", False)
     print("shared handle aliases and pointer composite controls passed")

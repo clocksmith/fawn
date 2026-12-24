@@ -188,6 +188,8 @@ const WGSL_LANGUAGE_FEATURE_VALUES = Object.freeze([
   ['linear_indexing', 0xA],
   ['immediate_address_space', 0xB],
   ['buffer_view', 0xC],
+  ['swizzle_assignment', 0xD],
+  ['fragment_depth', 0xE],
 ]);
 
 // The provider's instance owns language-feature support: its compiler is what

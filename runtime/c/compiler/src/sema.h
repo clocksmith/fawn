@@ -11,7 +11,13 @@ typedef struct { LocalBinding *values; size_t count, capacity, scope_start, leve
  * payload. This private semantic temporary stays 32 bytes on 32/64-bit hosts. */
 typedef struct { IrValue value; bool runtime, known, overridable; union { ConstantValue constant; PointerValue pointer; }; } ExpressionValue;
 _Static_assert(sizeof(ExpressionValue) == 32u, "semantic temporary layout");
-typedef struct { uint32_t root, path, category; TypeId type; bool writable, addressable; } ValueReference;
+/* A view is what a multi-letter swizzle of a writable vector refers to: its
+ * component count above eight bits that hold two for each component. The type
+ * stays the whole vector's; sema_view_type gives the view's own. A reference to
+ * one component of a view is no view, and keeps only VIEW_PASSED. */
+enum { VIEW_PASSED = 2048u };
+static inline uint32_t view_count(uint32_t view) { return view >> 8u & 7u; }
+typedef struct { uint32_t root, path, category; TypeId type; bool writable, addressable; uint32_t view; } ValueReference;
 typedef struct { uint64_t used, limit; uint32_t offset; } UniformityBudget;
 #define UNIFORMITY_WORK_LIMIT UINT64_C(67108864)
 typedef enum { IDENTITY_NONE, IDENTITY_LOCAL, IDENTITY_FORMAL, IDENTITY_INPUT,
@@ -59,6 +65,8 @@ bool sema_local_use(Source *,const LocalScope *,const LocalBinding *,uint32_t);
 bool sema_append(Source *,IrInstruction,IrValue *);
 bool sema_emit(Source *,bool,IrInstruction,IrValue *);
 bool sema_reference_load(Source *,ValueReference,uint32_t,bool,ExpressionValue *);
+bool sema_view_type(Source *, ValueReference, TypeId *);
+bool sema_reference_store(Source *, ValueReference, TypeId, uint32_t value, uint32_t offset);
 bool sema_assignment_reference(Source *,const Assignment *,const LocalScope *,ValueReference *,SourceReference *);
 bool sema_matrix_result(Source *, NumericBuiltinKind, TypeId, uint32_t, TypeId *);
 bool sema_matrix_binary(Source *, ExpressionKind, ExpressionValue *, ExpressionValue *, uint32_t, bool, bool, ExpressionValue *);
@@ -67,7 +75,7 @@ bool sema_call_statement(Source *,uint32_t,const LocalScope *);
 /* The call dispatcher validates builtin arity, type arguments and result use. */
 bool sema_constant_lane(Source *, ConstantValue, uint32_t, NumericValue *);
 bool sema_finish_lanes(Source *, TypeId, ConstantValue[4], uint32_t, ConstantValue *);
-bool sema_swizzle_value(Source *, const Expression *, ExpressionValue *, TypeId, uint32_t, bool, bool, ExpressionValue *);
+bool sema_swizzle_value(Source *, uint32_t offset, ExpressionValue *, TypeId, uint32_t view, bool, bool, ExpressionValue *);
 bool sema_unary_value(Source *, const Expression *, ExpressionValue *, bool, bool, ExpressionValue *);
 bool sema_packed_integer(Source *, uint32_t, const NumericBuiltin *, ExpressionValue *, bool, ExpressionValue *);
 bool sema_subgroup_call(Source *, const Expression *, const LocalScope *, const NumericBuiltin *, bool, bool, ExpressionValue *);

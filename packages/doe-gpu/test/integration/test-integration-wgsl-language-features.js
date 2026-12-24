@@ -8,14 +8,11 @@ import { create, providerInfo } from '../../src/index.js';
 import { WGSL_LANGUAGE_FEATURE_VALUES } from '../../src/vendor/webgpu/shared/capabilities.js';
 import { requestNativeDeviceOrSkip } from './native-device-test-helper.js';
 
-// In the WGSL specification (draft of 21 December 2026), but without a value in webgpu.h.
-const NAMES_ONLY_IN_WGSL = Object.freeze(['fragment_depth', 'swizzle_assignment']);
-
 const device = await requestNativeDeviceOrSkip('WGSL language features');
 const gpu = create();
 const advertised = gpu.wgslLanguageFeatures;
 assert.equal(gpu.wgslLanguageFeatures, advertised, 'wgslLanguageFeatures is the same object on every read');
-const defined = new Set([...WGSL_LANGUAGE_FEATURE_VALUES.map(([name]) => name), ...NAMES_ONLY_IN_WGSL]);
+const defined = new Set(WGSL_LANGUAGE_FEATURE_VALUES.map(([name]) => name));
 for (const name of advertised) assert.ok(defined.has(name), `${name} is a WGSL language feature`);
 
 const body = '@group(0) @binding(0) var<storage, read_write> d: array<u32>;\n'

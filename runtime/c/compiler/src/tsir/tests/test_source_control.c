@@ -67,6 +67,13 @@ int main(void) {
     check(tsir_source_lower(invalid, sizeof(invalid) - 1u, "test", &semantic, &diagnostic) == TSIR_ERR_INVALID,
         "invalid continuing still rejected by shared semantic owner");
     check(semantic.functions == NULL, "semantic failure publishes nothing");
+
+    static const char view_source[] =
+        "@group(0) @binding(0) var<storage,read_write> output: vec4u;"
+        "@compute @workgroup_size(1) fn main() { output.yx = vec2u(1u, 2u); }";
+    check(tsir_source_lower(view_source, sizeof(view_source) - 1u, "test", &semantic, &diagnostic) != TSIR_OK,
+        "assignment to a swizzle view is refused");
+    check(semantic.functions == NULL, "refused swizzle view publishes nothing");
     printf("TSIR control source: %u checks passed\n", checks);
     return 0;
 }

@@ -72,17 +72,18 @@ bool sema_builtin_finish(Source *source, const Expression *node, const NumericBu
     }, &out->value);
 }
 
-bool sema_swizzle_value(Source *s, const Expression *node, ExpressionValue *base, TypeId output,
-            uint32_t mask, bool evaluate, bool emit, ExpressionValue *out) {
+bool sema_swizzle_value(Source *s, uint32_t offset, ExpressionValue *base, TypeId output,
+            uint32_t view, bool evaluate, bool emit, ExpressionValue *out) {
+    const uint32_t count = view_count(view), mask = view & 255u;
     *out = (ExpressionValue){
-        .runtime = base->runtime, .overridable = base->overridable, .known = evaluate && base->known, .constant.type = output, .value = {.type = output, .source_offset = node->source_offset}
+        .runtime = base->runtime, .overridable = base->overridable, .known = evaluate && base->known, .constant.type = output, .value = {.type = output, .source_offset = offset}
     };
     if (!base->runtime) {
         if (!out->known) return true;
         ConstantValue lanes[4];
-        for (uint32_t i = 0u;i<node->value.member.member.length;++i) if (!constant_project(s, base->constant, (mask>>(2u*i))&3u, &lanes[i])) return false;
-        return constant_composite(s, output, lanes, node->value.member.member.length, false, &out->constant);
+        for (uint32_t i = 0u;i<count;++i) if (!constant_project(s, base->constant, (mask>>(2u*i))&3u, &lanes[i])) return false;
+        return constant_composite(s, output, lanes, count, false, &out->constant);
     }
     if (!sema_ensure_value(s, base, emit)) return false;
-    return sema_emit(s, emit, (IrInstruction){.opcode = IR_SWIZZLE, .type = output, .source_offset = node->source_offset, .operands.scalar = {base->value.id, node->value.member.member.length, base->constant.type, mask}}, &out->value);
+    return sema_emit(s, emit, (IrInstruction){.opcode = IR_SWIZZLE, .type = output, .source_offset = offset, .operands.scalar = {base->value.id, count, base->constant.type, mask}}, &out->value);
 }

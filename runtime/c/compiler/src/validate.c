@@ -41,28 +41,26 @@ static bool lower_assignment(Source *source,const Syntax *s,const Assignment *as
     }
     if (!sema_assignment_reference(source,assignment,scope,&reference,slot)) return false;
     const uint32_t offset=assignment->root.offset;
+    TypeId type;
     if (!type_constructible(program, reference.type))
         return source_error(source, DOE_COMPILER_SEMANTIC_ERROR, offset, "non-constructible reference cannot be assigned by value");
+    if (!sema_view_type(source, reference, &type)) return false;
     const bool increment=assignment->operation==UPDATE_INCREMENT || assignment->operation==UPDATE_DECREMENT;
     ExpressionValue previous={0},result={0};
     if (assignment->operation!=UPDATE_SET) {
-        if (increment && reference.type!=IR_U32 && reference.type!=IR_I32)
+        if (increment && type!=IR_U32 && type!=IR_I32)
             return source_error(source,DOE_COMPILER_SEMANTIC_ERROR,offset,"increment requires a writable scalar integer");
         if (!sema_reference_load(source,reference,offset,true,&previous)) return false;
     }
-    if (increment) result=(ExpressionValue){.known=true,.constant={.type=reference.type,.bits=1u},.value={.type=reference.type,.source_offset=offset}};
+    if (increment) result=(ExpressionValue){.known=true,.constant={.type=type,.bits=1u},.value={.type=type,.source_offset=offset}};
     else if (!sema_expression(source,assignment->expression,scope,true,true,&result)) return false;
     if (assignment->operation!=UPDATE_SET) {
         ExpressionValue combined;
         if (!sema_binary(source,update_kind(assignment->operation),COMPARE_EQUAL,&previous,&result,offset,true,true,&combined)) return false;
         result=combined;
     }
-    if (!sema_materialize(source,&result,reference.type) || !sema_ensure_value(source,&result,true)) return false;
-    if (reference.category==ROOT_LOCAL && reference.path==NO_ID)
-        return sema_append(source,(IrInstruction){.opcode=IR_LOCAL_STORE,.type=reference.type,.source_offset=offset,
-            .operands.scalar={.right=result.value.id,.binding=reference.root}},NULL);
-    return sema_append(source,(IrInstruction){.opcode=IR_ACCESS_STORE,.type=reference.type,.source_offset=offset,
-        .operands.access={reference.root,reference.path,result.value.id,reference.category}},NULL);
+    return sema_materialize(source,&result,type) && sema_ensure_value(source,&result,true) &&
+        sema_reference_store(source,reference,type,result.value.id,offset);
 }
 static bool lower_local(Source *source,const Syntax *s,const LocalSyntax *local,LocalScope *scope,IrProgram *program) {
     (void)s;const NameSpan name=local->name;

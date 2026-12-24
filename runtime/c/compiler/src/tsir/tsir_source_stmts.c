@@ -128,6 +128,10 @@ static uint32_t statement(TsirSourceBridge *b, TsirSourceFunction *f, uint32_t i
                 o.expr = tsir_source_expr(b, f, a->expression, false, 0u);
                 break;
             }
+            if ((b->compiler->module_flags & MODULE_VIEW_STORE) != 0u) {
+                (void)tsir_source_fail(b, s->source_offset, "TSIR does not assign to swizzle views");
+                return TSIR_IR_NONE;
+            }
             o.kind = TSIR_IR_STMT_ASSIGN;
             if (a->kind == TARGET_ROOT) o.assign_lhs = tsir_source_root(b, f, a->root, true);
             else if (a->kind == TARGET_REFERENCE) o.assign_lhs = tsir_source_expr(b, f, a->path, true, 0u);

@@ -163,19 +163,66 @@ static bool root_reference(Source *s,NameSpan name,const LocalScope *scope,bool 
         const LocalBinding *local=&scope->values[identity.index];
         if ((local->flags&LOCAL_MUTABLE)!=0u) {
             if (!sema_local_use(s,scope,local,name.offset)) return false;
-            *ref=(ValueReference){local->local_id,NO_ID,ROOT_LOCAL,local->type,true,true}; *reference=true; return true;
+            *ref=(ValueReference){local->local_id,NO_ID,ROOT_LOCAL,local->type,true,true,0u}; *reference=true; return true;
         }
     } else if (identity.kind==IDENTITY_RESOURCE) {
         const ResourceRecord *r=&c->resources[identity.index];
-        *ref=(ValueReference){identity.index,NO_ID,ROOT_RESOURCE,r->type,r->access==DOE_COMPILER_READ_WRITE && !type_handle(c, r->type),true}; *reference=true; return true;
+        *ref=(ValueReference){identity.index,NO_ID,ROOT_RESOURCE,r->type,r->access==DOE_COMPILER_READ_WRITE && !type_handle(c, r->type),true,0u}; *reference=true; return true;
     } else if (identity.kind==IDENTITY_WORKGROUP) {
         *ref=(ValueReference){identity.index,NO_ID,ROOT_WORKGROUP,c->workgroups[identity.index].type,
-            c->workgroups[identity.index].state.resolved.address_space != MODULE_IMMEDIATE,true}; *reference=true; return true;
+            c->workgroups[identity.index].state.resolved.address_space != MODULE_IMMEDIATE,true,0u}; *reference=true; return true;
     }
     return identity_value(s,name,scope,identity,emit,value);
 }
+bool sema_view_type(Source *s, ValueReference ref, TypeId *out) {
+    *out = ref.type;
+    return view_count(ref.view) == 0u || type_intern(s, TYPE_VECTOR, type_leaf(s->compiler, ref.type), view_count(ref.view), out);
+}
+/* The components `view` picks from what `base` already picks. */
+static uint32_t view_of(uint32_t base, uint32_t view) {
+    if (view_count(base) == 0u) return view;
+    uint32_t mask = 0u;
+    for (uint32_t i = 0u; i < view_count(view); ++i) mask |= (base >> (2u * ((view >> (2u * i)) & 3u)) & 3u) << (2u * i);
+    return (view & ~255u) | mask;
+}
+static bool access_step(Source *s, ValueReference *ref, uint32_t offset, TypeId input, TypeId output, uint32_t kind, uint32_t index) {
+    CompilerWorkspace *c = s->compiler;
+    if (c->access_count == c->limits.accesses) return source_pool_error(s, DOE_COMPILER_POOL_ACCESS_STEPS, (size_t)c->access_count+1u, offset, "access step capacity exceeded");
+    c->accesses[c->access_count] = (AccessStep){ref->path, offset, input, output, kind, index};
+    ref->path = c->access_count++;
+    return true;
+}
+/* A view is written one component at a time, in the order of its letters. */
+bool sema_reference_store(Source *s, ValueReference ref, TypeId type, uint32_t value, uint32_t offset) {
+    if (view_count(ref.view) == 0u) {
+        if (ref.category==ROOT_LOCAL && ref.path==NO_ID)
+            return sema_append(s,(IrInstruction){.opcode=IR_LOCAL_STORE,.type=type,.source_offset=offset,
+                .operands.scalar={.right=value,.binding=ref.root}},NULL);
+        return sema_append(s,(IrInstruction){.opcode=IR_ACCESS_STORE,.type=type,.source_offset=offset,
+            .operands.access={ref.root,ref.path,value,ref.category}},NULL);
+    }
+    const TypeId scalar = type_leaf(s->compiler, type);
+    for (uint32_t i = 0u; i < view_count(ref.view); ++i) {
+        ValueReference from = {value, NO_ID, ROOT_VALUE, scalar, false, false, 0u}, to = ref;
+        ExpressionValue component;
+        to.view = 0u;
+        if (!access_step(s, &from, offset, type, scalar, ACCESS_COMPONENT, i) ||
+            !sema_reference_load(s, from, offset, true, &component) ||
+            !access_step(s, &to, offset, ref.type, scalar, ACCESS_COMPONENT, ref.view >> (2u * i) & 3u) ||
+            !sema_reference_store(s, to, scalar, component.value.id, offset)) return false;
+    }
+    return true;
+}
 bool sema_reference_load(Source *s, ValueReference ref, uint32_t offset, bool emit, ExpressionValue *out) {
     CompilerWorkspace *c = s->compiler;
+    if (view_count(ref.view) != 0u) {
+        const uint32_t view = ref.view;
+        ExpressionValue whole;
+        TypeId type;
+        if (!sema_view_type(s, ref, &type)) return false;
+        ref.view = 0u;
+        return sema_reference_load(s, ref, offset, emit, &whole) && sema_swizzle_value(s, offset, &whole, type, view, false, emit, out);
+    }
     if (!type_constructible(c, ref.type)) return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, offset, "non-constructible reference cannot be loaded by value");
     *out = (ExpressionValue){
         .runtime = true, .constant.type = ref.type, .value = {.type = ref.type, .source_offset = offset}
@@ -214,7 +261,7 @@ static inline bool dereference(Source *s, const Expression *node, const LocalSco
         return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, node->source_offset, "dereference requires a pointer value");
     *out = (ValueReference){pointer.pointer.root, pointer.pointer.path, pointer.pointer.category,
         s->compiler->types[pointer.pointer.type - IR_PRIMITIVE_COUNT].element,
-        type_pointer_writable(s->compiler, pointer.pointer.type), true};
+        type_pointer_writable(s->compiler, pointer.pointer.type), true, 0u};
     return true;
 }
 static bool access_base(Source *s, const Expression *node, const LocalScope *scope, bool evaluate, bool emit, ValueReference *ref, ExpressionValue *value, bool *reference, SourceReference *slot) {
@@ -250,6 +297,19 @@ static bool swizzle(Source *s, NameSpan name, uint32_t n, uint32_t *mask) {
     }
     return true;
 }
+/* Turn an index into a view, known only at run time, into one into the vector. */
+static bool view_index(Source *s, uint32_t view, uint32_t offset, bool emit, ExpressionValue *index) {
+    ConstantValue lanes[4];
+    for (uint32_t i = 0u; i < view_count(view); ++i) lanes[i] = (ConstantValue){.type = IR_U32, .bits = view >> (2u * i) & 3u};
+    ExpressionValue table = {.known = true, .value.source_offset = offset};
+    if (!type_intern(s, TYPE_VECTOR, IR_U32, view_count(view), &table.constant.type) ||
+        !constant_composite(s, table.constant.type, lanes, view_count(view), false, &table.constant) ||
+        !sema_ensure_value(s, &table, emit) || !sema_ensure_value(s, index, emit)) return false;
+    ValueReference from = {table.value.id, NO_ID, ROOT_VALUE, IR_U32, false, false, 0u};
+    return (!emit || access_step(s, &from, offset, table.constant.type, IR_U32,
+            index->constant.type == IR_I32 ? ACCESS_INDEX_I32 : ACCESS_INDEX_U32, index->value.id)) &&
+        sema_reference_load(s, from, offset, emit, index);
+}
 static bool postfix_value(Source *s, const Expression *node, const LocalScope *scope, bool evaluate, bool emit, ValueReference *ref, ExpressionValue *out, bool *reference, SourceReference *slot) {
     CompilerWorkspace *c = s->compiler;
     ExpressionValue base = {0};
@@ -282,11 +342,13 @@ static bool postfix_value(Source *s, const Expression *node, const LocalScope *s
     if (!is_ref && type_pointer(c,base.constant.type)) {
         const PointerValue pointer = base.pointer;
         *ref = (ValueReference){pointer.root,pointer.path,pointer.category,
-            c->types[pointer.type-IR_PRIMITIVE_COUNT].element,type_pointer_writable(c,pointer.type),true};
+            c->types[pointer.type-IR_PRIMITIVE_COUNT].element,type_pointer_writable(c,pointer.type),true,0u};
         is_ref = true;
     }
     TypeId input = is_ref?ref->type:base.constant.type, output = IR_VOID;
     uint32_t kind = ACCESS_MEMBER, index = 0u;
+    const uint32_t view = is_ref ? ref->view : 0u, width = view_count(view);
+    ref->view = view & VIEW_PASSED;
     if (node->kind == EXPRESSION_MEMBER) {
         const NameSpan member = node->value.member.member;
         if (input<IR_PRIMITIVE_COUNT) return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, member.offset, "scalar value has no member");
@@ -310,15 +372,22 @@ static bool postfix_value(Source *s, const Expression *node, const LocalScope *s
         }
         else if (type->kind == TYPE_VECTOR) {
             uint32_t mask;
-            if (!swizzle(s, member, type->count, &mask)) return false;
+            if (!swizzle(s, member, width != 0u ? width : type->count, &mask)) return false;
             output = type->element;
-            index = mask;
+            mask = view_of(view, member.length << 8u | mask);
+            index = mask & 3u;
             kind = ACCESS_COMPONENT;
             if (member.length>1u) {
                 if (!type_intern(s, TYPE_VECTOR, output, member.length, &output)) return false;
+                if (is_ref && ref->writable) {
+                    ref->view = mask | VIEW_PASSED;
+                    ref->addressable = false;
+                    *reference = true;
+                    return true;
+                }
                 if (is_ref && !sema_reference_load(s, *ref, node->source_offset, emit, &base)) return false;
                 *reference = false;
-                return sema_swizzle_value(s, node, &base, output, mask, evaluate, emit, out);
+                return sema_swizzle_value(s, node->source_offset, &base, output, mask, evaluate, emit, out);
             }
         }
         else return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, member.offset, "array value has no named member");
@@ -341,7 +410,7 @@ static bool postfix_value(Source *s, const Expression *node, const LocalScope *s
             return true;
         }
         if (!ix.runtime && ix.known) {
-            if ((ix.constant.type == IR_I32 && (ix.constant.bits&UINT64_C(0x80000000)) != 0u) || (t->kind != TYPE_RUNTIME_ARRAY && ix.constant.bits >= t->count))
+            if ((ix.constant.type == IR_I32 && (ix.constant.bits&UINT64_C(0x80000000)) != 0u) || (t->kind != TYPE_RUNTIME_ARRAY && ix.constant.bits >= (width != 0u ? width : t->count)))
                 return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, ix.value.source_offset, "constant index is out of bounds");
             if (!is_ref && !base.runtime) {
                 *reference = false;
@@ -352,7 +421,8 @@ static bool postfix_value(Source *s, const Expression *node, const LocalScope *s
             }
             ix.constant.type = IR_U32;
             ix.value.type = IR_U32;
-        }
+            if (width != 0u) ix.constant.bits = view >> (2u * ix.constant.bits) & 3u;
+        } else if (width != 0u && !view_index(s, view, node->source_offset, emit, &ix)) return false;
         if (!is_ref && type_abstract(c, input)) {
             TypeId concrete;
             if (!sema_default_type(s, input, node->source_offset, &concrete) || !sema_materialize(s, &base, concrete)) return false;
@@ -372,13 +442,9 @@ static bool postfix_value(Source *s, const Expression *node, const LocalScope *s
     }
     if (!is_ref) {
         if (!sema_ensure_value(s, &base, emit)) return false;
-        *ref = (ValueReference){base.value.id, NO_ID, ROOT_VALUE, input, false,false};
+        *ref = (ValueReference){base.value.id, NO_ID, ROOT_VALUE, input, false,false,0u};
     }
-    if (emit) {
-        if (c->access_count == c->limits.accesses) return source_pool_error(s, DOE_COMPILER_POOL_ACCESS_STEPS, (size_t)c->access_count+1u, node->source_offset, "access step capacity exceeded");
-        c->accesses[c->access_count] = (AccessStep){ref->path, node->source_offset, input, output, kind, index};
-        ref->path = c->access_count++;
-    }
+    if (emit && !access_step(s, ref, node->source_offset, input, output, kind, index)) return false;
     if (input >= IR_PRIMITIVE_COUNT && c->types[input - IR_PRIMITIVE_COUNT].kind == TYPE_VECTOR) ref->addressable = false;
     ref->type = output;
     *reference = true;
@@ -407,7 +473,7 @@ static bool reference_effect(Source *s, SourceReference *slot, ValueReference re
     if (ref.category != ROOT_POINTER) return true;
     return source_reference_record(s, slot, write ? SOURCE_POINTER_WRITE : SOURCE_POINTER_READ, ref.root, offset);
 }
-bool sema_assignment_reference(Source *s, const Assignment *a, const LocalScope *scope, ValueReference *out, SourceReference *slot) {
+static bool target_reference(Source *s, const Assignment *a, const LocalScope *scope, ValueReference *out, SourceReference *slot) {
     if (a->kind == TARGET_REFERENCE) {
         if (!reference_expression(s, a->path, scope, true, true, out)) return false;
         if (!out->writable) return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, a->root.offset, "assignment target is not writable");
@@ -434,11 +500,19 @@ bool sema_assignment_reference(Source *s, const Assignment *a, const LocalScope 
     ExpressionValue ignored;
     bool reference;
     if (!postfix_value(s, &e, scope, true, true, out, &ignored, &reference, slot)) return false;
-    if (!reference || !out->writable) return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, a->root.offset, "assignment target is not writable or is a multi-component swizzle");
+    if (!reference || !out->writable) return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, a->root.offset, "assignment target is not writable");
     if (out->category == ROOT_POINTER) return reference_effect(s,slot,*out,true,a->root.offset);
     const SourceReferenceKind kind=out->category==ROOT_RESOURCE?SOURCE_RESOURCE:
         out->category==ROOT_WORKGROUP?SOURCE_WORKGROUP:SOURCE_NONE;
     return source_reference_record(s,slot,kind,kind==SOURCE_NONE?0u:out->root,a->root.offset);
+}
+bool sema_assignment_reference(Source *s, const Assignment *a, const LocalScope *scope, ValueReference *out, SourceReference *slot) {
+    if (!target_reference(s, a, scope, out, slot)) return false;
+    if (out->view != 0u) s->compiler->module_flags |= MODULE_VIEW_STORE;
+    for (uint32_t i = 1u; i < view_count(out->view); ++i) for (uint32_t j = 0u; j < i; ++j)
+        if ((out->view >> (2u * i) & 3u) == (out->view >> (2u * j) & 3u))
+            return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, a->root.offset, "an assigned swizzle must not repeat a component");
+    return true;
 }
 uint32_t sema_reference_space(const CompilerWorkspace *c, ValueReference ref) {
     if (ref.category == ROOT_POINTER) return c->types[c->formals[ref.root].type.resolved.type-IR_PRIMITIVE_COUNT].count;
@@ -458,7 +532,7 @@ bool sema_address_reference(Source *s, uint32_t id, const LocalScope *scope,
         if (!type_pointer(c,pointer.constant.type))
             return source_error(s,DOE_COMPILER_SEMANTIC_ERROR,address->source_offset,"builtin requires a pointer value");
         *out = (ValueReference){pointer.pointer.root,pointer.pointer.path,pointer.pointer.category,
-            c->types[pointer.constant.type-IR_PRIMITIVE_COUNT].element,type_pointer_writable(c,pointer.constant.type),true};
+            c->types[pointer.constant.type-IR_PRIMITIVE_COUNT].element,type_pointer_writable(c,pointer.constant.type),true,0u};
         return true;
     }
     if (!reference_expression(s, address->left, scope, evaluate, emit, out)) return false;

@@ -100,6 +100,11 @@ static const probe probes[] = {
         "@group(0) @binding(1) var<uniform> constants: vec4u;"
         "@group(0) @binding(0) var<storage, read_write> data: array<u32, 4>;"
         "@compute @workgroup_size(1) fn main() { data[0] = constants.x; }"},
+    {WGPUWGSLLanguageFeatureName_SwizzleAssignment, "swizzle_assignment", "",
+        "@group(0) @binding(0) var<storage, read_write> data: vec4u;"
+        "@compute @workgroup_size(1) fn main() { var v = data; v.zx = v.yw; data.wy += v.xz; }",
+        "@group(0) @binding(0) var<storage, read_write> data: vec4u;"
+        "@compute @workgroup_size(1) fn main() { var v = data; v.x = v.w; data.y += v.z; }"},
     {WGPUWGSLLanguageFeatureName_BufferView, "buffer_view", "",
         "@group(0) @binding(0) var<storage, read_write> bytes: buffer<16>;"
         "@compute @workgroup_size(1) fn main() { let p = bufferView<u32>(&bytes, 0u); *p = 1u; }",

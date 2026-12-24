@@ -165,7 +165,8 @@ static void diagnostics(void) {
         {"fn same(){} fn same(){}", DXIL_DIAG_DUPLICATE_SYMBOL},
         {"@compute @workgroup_size(1) fn main(){let x:u32=true;}", DXIL_DIAG_TYPE_MISMATCH},
         {"@id(4) override a=1u; @id(4) override b=2u;", DXIL_DIAG_INVALID_ATTRIBUTE},
-        {"fn main( {", DXIL_DIAG_UNEXPECTED_TOKEN}
+        {"fn main( {", DXIL_DIAG_UNEXPECTED_TOKEN},
+        {"@compute @workgroup_size(1) fn main(){var v=vec4u();v.yx=vec2u(1u,2u);}", DXIL_DIAG_UNSUPPORTED_CONSTRUCT}
     };
     for (size_t i = 0u; i < sizeof(cases)/sizeof(cases[0]); ++i) {
         DxilDiagnostic diagnostic; DxilDiagKind error = DXIL_DIAG_INVALID_IR;

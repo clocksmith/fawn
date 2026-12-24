@@ -403,6 +403,30 @@ data[23]=u32(c7);
     code: `${CLEAR}\n@compute @workgroup_size(1) fn other() { data[0] = 31u; }`,
     expected: [31, 5, 5, 5],
   },
+  {
+    label: 'swizzle views store only their components', feature: 'swizzle_assignment',
+    code: `requires swizzle_assignment;
+      @group(0) @binding(0) var<storage, read_write> data: array<vec4u>;
+      var<private> shared_value = vec4u(1, 2, 3, 4);
+      fn put(p: ptr<function, vec4u>) { p.wz = vec2u(70, 60); (*p).xy *= 2; }
+      fn turn(p: ptr<function, vec4u>, i: u32) -> u32 { (*p).x += 1u; return i; }
+      @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) {
+        let one = id.x + 1u;
+        let start = vec4u(1, 2, 3, 4);
+        var v = start; v.xyzw = v.wzyx; data[0] = v;
+        v = start; v.zyx.xy = vec2u(33, 22); data[1] = v;
+        v = start; v.zy.x = 9; v.wx[1] = 8; v.wzy[one] = 77; data[2] = v;
+        v = start; v.yz += v.xw; v.bg <<= vec2u(1, 2); data[3] = v;
+        v = start; put(&v); data[4] = v;
+        shared_value.yx = vec2u(20, 10); data[5] = shared_value;
+        data[7] = start; data[one + 6u].yzw = vec3u(7, 8, 9); data[6] = data[7];
+        let p = &data[7]; *p = start.wzyx; p.rg = p.ab; (p.b) = 5;
+        v = start; data[turn(&v, 8u)].xy = v.xx; data[8].zw = v.xy;
+        v = start; for (var i = 0u; i < 3u; i++) { v.wx = v.xw + i; } data[9] = v;
+      }`,
+    expected: [4, 3, 2, 1, 1, 22, 33, 4, 8, 2, 77, 4, 1, 12, 14, 4, 2, 4, 60, 70, 10, 20, 3, 4,
+      1, 7, 8, 9, 1, 2, 5, 1, 2, 2, 2, 2, 7, 2, 3, 4],
+  },
   { label: 'zero dispatch', code: CLEAR, dispatch: 0, expected: [5, 5, 5, 5] },
   {
     label: 'comment match is not executable',
@@ -756,7 +780,7 @@ let failures = 0;
 try {
   const checks = [
     { label: 'declaration identifier diagnostics', run: runIdentifierAdmissionCase },
-    ...CASES.flatMap(testCase => ['batched', 'native', 'dispatch-copy', 'multi-buffer'].map(path => ({
+    ...CASES.filter(({ feature }) => !feature || navigator.gpu.wgslLanguageFeatures.has(feature)).flatMap(testCase => ['batched', 'native', 'dispatch-copy', 'multi-buffer'].map(path => ({
       label: `${testCase.label} / ${path}`, run: () => runCase(testCase, path),
     }))),
     { label: 'changed uniform loop inputs', run: runUniformLoopCase },

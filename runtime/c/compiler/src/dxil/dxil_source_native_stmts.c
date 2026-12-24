@@ -224,6 +224,10 @@ static uint32_t statement_impl(DxilSourceBridge *b, DxilSourceFunction *f, uint3
                 o.expr = dxil_source_native_expr(b, f, a->expression, false, 0u);
                 break;
             }
+            if ((b->compiler->module_flags & MODULE_VIEW_STORE) != 0u) {
+                (void)dxil_source_native_fail(b, a->root.offset, DXIL_UNSUPPORTED_CONSTRUCT, "native DXIL does not assign to swizzle views");
+                return DXIL_IR_INVALID_ID;
+            }
             o.kind = DXIL_IR_STMT_ASSIGN;
             if (a->kind == TARGET_ROOT) o.assign_lhs = dxil_source_native_root(b, f, a->root, true);
             else if (a->kind == TARGET_REFERENCE) o.assign_lhs = dxil_source_native_expr(b, f, a->path, true, 0u);
