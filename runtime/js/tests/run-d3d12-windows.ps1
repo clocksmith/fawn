@@ -121,13 +121,14 @@ $inSource = "cd /d `"$Source`" || exit /b 1"
 Invoke-Batch 'package-build' @($shell, $inSource, 'node build-host-library.js 2>&1')
 $results['package build'] = $BatchExit
 $frontend = 'provider gpu-frontend gpu-frontend-rules gpu-frontend-render gpu-driver-errors gpu-timestamps wgsl-behaviour wgsl-graphics wgsl-texture-fence' -split ' '
+$node = if ($debug) { 'node --import ./tests/d3d12-debug-layer.js' } else { 'node' }
 $files = ($frontend | ForEach-Object { "$_.test.js" }) -join ' '
 foreach ($adapter in $Adapters) {
   $env:DOE_JS_ADAPTER_TYPE = $adapter
   $steps = [ordered]@{
-    'frontend' = @($inSource, "node --test --test-concurrency=1 --test-reporter=spec $files 2>&1")
-    'compute-parity' = @($inSource, "node compute-parity.js d3d12-$adapter 2>&1")
-    'binding-ranges' = @($inSource, "node tests/compute-binding-ranges.js d3d12-$adapter 2>&1")
+    'frontend' = @($inSource, "$node --test --test-concurrency=1 --test-reporter=spec $files 2>&1")
+    'compute-parity' = @($inSource, "$node compute-parity.js d3d12-$adapter 2>&1")
+    'binding-ranges' = @($inSource, "$node tests/compute-binding-ranges.js d3d12-$adapter 2>&1")
     'clean-install' = @($shell, $inSource, 'node ../../packages/doe-gpu/test/javascript-clean-install.js --host node 2>&1')
   }
   foreach ($name in $steps.Keys) {
