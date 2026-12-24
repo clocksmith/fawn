@@ -30,6 +30,17 @@ put(&x,i);if(x==0u){workgroupBarrier();}}'''
 ALIAS = PREFIX + '''@compute @workgroup_size(4)fn main(@builtin(local_invocation_index)i:u32){
 var x=0u;let p=&x;let q=p;*q=i;if(*p==0u){workgroupBarrier();}}'''
 
+# A target or a member read whose root is an expression, with and without '&'.
+CONTENTS = '''@group(0)@binding(0)var<storage,read_write>s:u32;
+@compute @workgroup_size(4)fn main(){var v=vec4u();var a=array<u32,4>();
+%s if(%s==1u){workgroupBarrier();}}'''
+VARYING_TARGETS = (('(a[s])=1u;', 'a[0]'), ('(a)[s]=1u;', 'a[0]'), ('(a[0])=s;', 'a[1]'), ('(v).x=s;', 'v.y'),
+                   ('let p=&a;(*p)[1]=s;', 'a[0]'), ('let p=&v;(*p).x=s;', 'v.y'), ('(v)=vec4u(s);', 'v.x'),
+                   ('(a[0])+=s;', 'a[0]'), ('v=vec4u(s);', '(&v).y'), ('v=vec4u(s);', '(&v).yw.x'),
+                   ('a[1]=s;', '(&a)[0]'))
+UNIFORM_TARGETS = (('(a[1])=1u;', 'a[0]'), ('v=vec4u(s);(v)=vec4u(1u);', 'v.x'), ('let p=&a;(*p)[1]=2u;', 'a[0]'),
+                   ('(v).x=s;', 'a[0]'), ('v=vec4u(1u);', '(&v).yw.x'), ('a[1]=2u;', '(&a)[0]'))
+
 
 def main():
     with tempfile.TemporaryDirectory(prefix='doe-pointer-uniformity-') as temporary:
@@ -45,6 +56,9 @@ def main():
                                         SEPARATE.replace('if(y==1u)', 'if(x==1u)'),
                                         LOAD.replace('let p=&a[0]', 'let p=&a[i]'))):
             compile_shader(directory, f'invalid{index}', source, 'spirv', False)
+        for valid, cases in ((True, UNIFORM_TARGETS), (False, VARYING_TARGETS)):
+            for index, case in enumerate(cases):
+                compile_shader(directory, f'target_{valid}{index}', CONTENTS % case, 'spirv', valid)
     print('pointer pointee sensitivity, output dependencies, aliases and collective address controls passed')
 
 if __name__ == '__main__':

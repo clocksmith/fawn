@@ -394,6 +394,9 @@ static bool expression_bit(Uniformity *a,uint32_t id,uint32_t cf,uint32_t *out) 
                         false,&origin,&pointer)) return false;
                 } else if (a->compiler->expressions[e->left].kind == EXPRESSION_NAME) {
                     if (!pointer_name(a,a->compiler->expressions[e->left].value.name,false,&origin,&pointer)) return false;
+                } else if (a->compiler->expressions[e->left].kind == EXPRESSION_ADDRESS) {
+                    pointer = true;
+                    if (!pointer_origin(a,e->left,false,&origin)) return false;
                 }
                 if (pointer) left |= pointer_content(a,origin);
             }
@@ -438,6 +441,8 @@ static bool expression_bit(Uniformity *a,uint32_t id,uint32_t cf,uint32_t *out) 
     a->expression_bits[id]=(unsigned char)left;
     *out=left; return true;
 }
+/* The target starts with '(' or '*', so its root is an expression, not a name. */
+static bool reference_target(const Assignment *assignment) { return assignment->root.length == 0u; }
 /* LHS syntax is a validated reference path, not a load of its old root. */
 static bool assignment_bit(Uniformity *a,const Assignment *assignment) {
     uint32_t bits=a->cf,part;
@@ -447,7 +452,7 @@ static bool assignment_bit(Uniformity *a,const Assignment *assignment) {
         if (!expression_bit(a,assignment->index,a->cf,&part)) return false;
         bits|=part;
     }
-    for (uint32_t path=a->pointers && assignment->kind == TARGET_REFERENCE ? NO_ID : assignment->path;path!=NO_ID;path=a->compiler->expressions[path].left) {
+    for (uint32_t path=reference_target(assignment) ? NO_ID : assignment->path;path!=NO_ID;path=a->compiler->expressions[path].left) {
         if (!charge(a,1u)) return false;
         const Expression *e=&a->compiler->expressions[path];
         if (e->kind==EXPRESSION_LOAD) {
@@ -457,10 +462,11 @@ static bool assignment_bit(Uniformity *a,const Assignment *assignment) {
     }
     ValueIdentity identity = {.kind=IDENTITY_NONE};
     PointerValue target = {.category=ROOT_VALUE,.path=NO_ID};
-    if (a->pointers && assignment->kind == TARGET_REFERENCE) {
+    if (reference_target(assignment)) {
         if (!pointer_origin(a,assignment->path,true,&target) ||
             !address_bits(a,assignment->path,a->cf,&part)) return false;
         bits |= part;
+        if (assignment->kind != TARGET_REFERENCE) target.path = 0u;
     } else {
         if (!sema_value_identity(a->source,&a->scope,assignment->root,&a->budget,&identity)) return false;
         if (a->pointers) {
@@ -791,6 +797,8 @@ bool uniformity_analyze(Source *source,uint64_t limit,uint64_t *used) {
     a.frame_maps=cursor;
     for (uint32_t i=0u;i<c->formal_count;++i) a.pointers |= type_pointer(c,c->formals[i].type.resolved.type);
     for (uint32_t i=0u;i<c->expression_count;++i) a.pointers |= c->expressions[i].kind == EXPRESSION_ADDRESS;
+    for (uint32_t i=0u;i<c->statement_count;++i)
+        a.pointers |= c->statements[i].kind == STATEMENT_ASSIGN && reference_target(&c->statements[i].value.assignment);
     if (a.pointers) {
         uint64_t matrix = 0u;
         for (uint32_t f=0u;f<c->function_count;++f)
