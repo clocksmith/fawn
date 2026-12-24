@@ -89,9 +89,12 @@ static bool call_effects(Source *s, const Expression *call, uint32_t callee,
             for (uint32_t j = i + 1u; j < call->right; ++j) {
                 if (!charge(s, used, 1u)) return false;
                 const SourceReference second = c->expression_references[c->arguments[other].expression];
+                /* https://www.w3.org/TR/WGSL/#aliasing: a write conflicts with
+                 * another access. A parameter the callee never accesses has none. */
+                const unsigned char second_effect = effects[function->formal_start + j];
                 if (type_pointer(c,c->formals[function->formal_start+j].type.resolved.type) &&
                     origin.kind == second.kind && origin.index == second.index &&
-                    ((effect | effects[function->formal_start + j]) & POINTER_WRITE) != 0u)
+                    effect != 0u && second_effect != 0u && ((effect | second_effect) & POINTER_WRITE) != 0u)
                     return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, call->source_offset,
                         "pointer arguments alias while a corresponding parameter may be written");
                 other = c->arguments[other].next;

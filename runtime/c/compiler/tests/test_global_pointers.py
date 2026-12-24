@@ -37,6 +37,11 @@ fn read_value(p:ptr<immediate,u32>)->u32{return *p;}
 ALIAS = '''@group(0)@binding(0)var<storage,read_write>a:array<u32>;
 fn read_value(p:ptr<storage,u32,read_write>,q:ptr<storage,u32,read_write>)->u32{return *p+*q;}
 @compute @workgroup_size(1)fn main(){a[2]=read_value(&a[0],&a[1]);}'''
+UNUSED = '''var<private>x:u32;
+fn rename(p:ptr<private,u32>){let q=&*p;}
+fn write(p:ptr<private,u32>){*p=42u;}
+fn both(p:ptr<private,u32>,q:ptr<private,u32>){rename(p);write(q);}
+@compute @workgroup_size(1)fn main(){both(&x,&x);}'''
 DIRECT = '''@group(0)@binding(0)var<storage,read_write>a:array<u32>;
 fn direct()->u32{return a[0];}
 fn read_value(p:ptr<storage,u32,read_write>)->u32{return *p+direct();}
@@ -48,7 +53,7 @@ def main():
         directory = Path(temporary)
         for name, source in (('storage', STORAGE), ('private', PRIVATE), ('atomic', ATOMIC),
                              ('length', LENGTH), ('uniform', UNIFORM), ('immediate', IMMEDIATE),
-                             ('alias_read', ALIAS), ('direct_read', DIRECT),
+                             ('alias_read', ALIAS), ('alias_unused', UNUSED), ('direct_read', DIRECT),
                              ('scalar_same_root', STORAGE.replace('forward(&out[i]);', 'add(&out[i],out[0]);'))):
             for target in ('spirv', 'msl', 'hlsl'):
                 output = compile_shader(directory, name, source, target)
@@ -57,6 +62,7 @@ def main():
                     assert 'inout uint' not in text and 'r0[min(uint(' in text and '] = asuint(' in text
         invalid = [
             ALIAS.replace('return *p+*q;', '*p=7u;return *q;'),
+            UNUSED.replace('rename(p);', 'write(p);'),
             DIRECT.replace('return *p+direct();', '*p=7u;return direct();'),
             DIRECT.replace('return a[0];', 'a[0]=7u;return 0u;'),
             DIRECT.replace('fn direct()->u32{return a[0];}',

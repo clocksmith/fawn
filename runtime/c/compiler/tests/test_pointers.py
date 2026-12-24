@@ -93,8 +93,11 @@ class Pointers(unittest.TestCase):
                      'return;forward(&x,&x);', 'let p=&x;let q=p;forward(p,q);'):
             self.compile(declarations + ENTRY + '{var x=0u;' + call + '}', 'alias')
         self.compile(declarations + ENTRY + '{var x=1u;var y=2u;forward(&x,&y);}')
-        self.compile('fn f(a:ptr<function,u32>,b:ptr<function,u32>){*a=1u;}' +
-                     ENTRY + '{var x=0u;f(&x,&x);}', 'alias')
+        # A parameter the callee only forwards or renames is not an access.
+        for body, error in (('*a=1u;', None), ('*a=1u;let c=&*b;', None),
+                            ('*a=1u;*b=2u;', 'alias'), ('*a=1u;_=*b;', 'alias')):
+            self.compile('fn f(a:ptr<function,u32>,b:ptr<function,u32>){' + body + '}' +
+                         ENTRY + '{var x=0u;f(&x,&x);}', error)
 
     def test_long_forwarding_graph(self):
         declarations = ''.join(
