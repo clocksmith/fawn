@@ -32,7 +32,7 @@ const LIMITS = Object.freeze({
   maxUniformBuffersPerShaderStage: 12, maxUniformBufferBindingSize: 65536, maxStorageBufferBindingSize: LARGEST_BUFFER,
   minUniformBufferOffsetAlignment: 256, minStorageBufferOffsetAlignment: 32,
   maxVertexBuffers: 8, maxBufferSize: LARGEST_BUFFER, maxVertexAttributes: 16, maxVertexBufferArrayStride: 2048,
-  maxInterStageShaderVariables: 16, maxColorAttachments: 8, maxColorAttachmentBytesPerSample: 32,
+  maxInterStageShaderVariables: 16, maxColorAttachments: 8, maxColorAttachmentBytesPerSample: 128,
   maxComputeWorkgroupStorageSize: 32768, maxComputeInvocationsPerWorkgroup: 1024, maxComputeWorkgroupSizeX: 1024,
   maxComputeWorkgroupSizeY: 1024, maxComputeWorkgroupSizeZ: 64, maxComputeWorkgroupsPerDimension: 65535, maxImmediateSize: 64,
 });

@@ -22,6 +22,7 @@ typedef struct limit_field {
 #define ALIGNMENT(name, value) {offsetof(WGPULimits, name), false, true, value}
 
 enum { GROUP_VERTEX_BUDGET = 24 };
+enum { LARGEST_TEXEL_BYTES = 16 }; /* A color attachment of four 32-bit components. */
 
 /* WebGPU core defaults (https://gpuweb.github.io/gpuweb/#limits), including
  * maxImmediateSize 64, backed by shared immediate validation and target lowering.
@@ -292,9 +293,12 @@ WGPUStatus native_d3d12_limits(const doe_dx_caps *caps, WGPULimits *out)
          * input bounds match the private8-slot/16-attribute owner and checked
          * 2048-byte strides; SDK input-format support is queried per pipeline.
          * Stage descriptors pack128/32; compute keeps its existing64/16. */
-        /* WebGPU's UNORM render-target cost is8, independently of its4-byte
-         * texture storage. The canonical resource owner enforces that cost. */
-        .maxColorAttachments=DOE_DX_MAX_COLOR_TARGETS,.maxColorAttachmentBytesPerSample=32,.maxInterStageShaderVariables=16,
+        /* Direct3D limits only the number of targets, so every one can have
+         * the largest format. WebGPU's UNORM render-target cost is8,
+         * independently of its4-byte texture storage. The canonical resource
+         * owner enforces that cost. */
+        .maxColorAttachments=DOE_DX_MAX_COLOR_TARGETS,
+        .maxColorAttachmentBytesPerSample=DOE_DX_MAX_COLOR_TARGETS*LARGEST_TEXEL_BYTES,.maxInterStageShaderVariables=16,
         .maxBufferSize = buffer,
         .maxBindGroups = DOE_RESOURCE_MAX_GROUPS,
         .maxBindGroupsPlusVertexBuffers = GROUP_VERTEX_BUDGET,

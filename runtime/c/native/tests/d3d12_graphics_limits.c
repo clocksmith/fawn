@@ -187,7 +187,7 @@ int main(void)
     assert(limits.maxTextureDimension3D==DOE_DX_MAX_TEXTURE_DIMENSION_3D);
     assert(limits.maxTextureArrayLayers==DOE_DX_MAX_TEXTURE_ARRAY_LAYERS);
     assert(limits.maxColorAttachments==DOE_DX_MAX_COLOR_TARGETS);
-    assert(limits.maxColorAttachmentBytesPerSample==32);
+    assert(limits.maxColorAttachmentBytesPerSample==128);
     assert(limits.maxImmediateSize==DOE_RESOURCE_MAX_IMMEDIATE_BYTES);
     /* Storage bindings stop at the largest view the backend creates, below a
      * larger buffer ceiling; equal to it otherwise. Per-stage storage buffers
@@ -214,8 +214,10 @@ int main(void)
     const WGPUTextureFormat formats[]={WGPUTextureFormat_RGBA8Unorm,WGPUTextureFormat_BGRA8Unorm};
     for (size_t i=0;i<sizeof(formats)/sizeof(*formats);++i)
         admission(&f,&c,&formats[i],1,DOE_RESOURCE_OK);
-    const WGPUTextureFormat large[]={WGPUTextureFormat_RGBA32Uint,WGPUTextureFormat_RGBA32Uint,
-        WGPUTextureFormat_RGBA32Uint};
+    WGPUTextureFormat large[DOE_DX_MAX_COLOR_TARGETS];
+    for (size_t i=0;i<DOE_DX_MAX_COLOR_TARGETS;++i) large[i]=WGPUTextureFormat_RGBA32Uint;
+    admission(&f,&c,large,DOE_DX_MAX_COLOR_TARGETS,DOE_RESOURCE_OK);
+    c.max_color_attachment_bytes_per_sample=32; /* What a device has without a required limit. */
     admission(&f,&c,large,2,DOE_RESOURCE_OK);
     admission(&f,&c,large,3,DOE_RESOURCE_RANGE);
     const WGPUTextureFormat slots[DOE_DX_MAX_COLOR_TARGETS]={[DOE_DX_MAX_COLOR_TARGETS-1]=WGPUTextureFormat_RGBA8Unorm};

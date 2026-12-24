@@ -184,6 +184,28 @@ async function vertexInputsAndInterStage() {
   return `${attributes.length} vertex attributes ${stride} bytes apart, ${variables.length} inter-stage variables`;
 }
 
+/** Color attachments of 16 bytes for each sample, as many as fit. */
+async function colorAttachments() {
+  const count = Math.min(limits.maxColorAttachments, Math.floor(limits.maxColorAttachmentBytesPerSample / 16)), format = 'rgba32uint';
+  const targets = range(count).map(() => device.createTexture({ size: [1, 1], format, usage: T.RENDER_ATTACHMENT | T.COPY_SRC }));
+  const texelOf = i => range(4).map(channel => valueOf(i * 4 + channel));
+  const module = device.createShaderModule({ code: `
+    struct Out { ${range(count).map(i => `@location(${i}) c${i}: vec4u`).join(', ')} }
+    @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return ${CORNER}; }
+    @fragment fn fs() -> Out { return Out(${range(count).map(i => `vec4u(${texelOf(i).join('u, ')}u)`).join(', ')}); }` });
+  const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module }, fragment: { module, targets: targets.map(() => ({ format })) } });
+  const encoder = device.createCommandEncoder();
+  const pass = encoder.beginRenderPass({
+    colorAttachments: targets.map(target => ({ view: target.createView(), loadOp: 'clear', storeOp: 'store' })),
+  });
+  pass.setPipeline(pipeline);
+  pass.draw(3);
+  pass.end();
+  queue.submit([encoder.finish()]);
+  for (const [i, texture] of targets.entries()) assert.deepEqual(await read({ texture }, 16), texelOf(i), `attachment ${i}`);
+  return `${count} color attachments of 16 bytes`;
+}
+
 /** Every resource that one stage may bind, in two groups of its own. */
 function fullStage(stage, firstGroup) {
   const buffers = [], others = [], declarations = [], terms = [];
@@ -250,7 +272,8 @@ async function deepTexture() {
 }
 
 for (const check of [
-  dynamicBuffers, largeUniformBuffer, largeStorageBuffer, vertexInputsAndInterStage, everyBindingOfTwoStages, deepTexture,
+  dynamicBuffers, largeUniformBuffer, largeStorageBuffer, vertexInputsAndInterStage, colorAttachments, everyBindingOfTwoStages,
+  deepTexture,
 ]) {
   for (const filter of ['validation', 'internal', 'out-of-memory']) device.pushErrorScope(filter);
   const result = await check().catch(error => error);
