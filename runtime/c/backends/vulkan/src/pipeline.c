@@ -226,6 +226,7 @@ doe_vk_status doe_vk_pipeline_create_blob(doe_vk_context *context,
             .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
             .stage = VK_SHADER_STAGE_COMPUTE_BIT,
             .pNext = required_subgroup_size ? &subgroup : NULL,
+            .flags = required_subgroup_size ? 0 : doe_vk_subgroup_flags(context),
             .module = module,
             .pName = (const uint8_t *)entrypoint
         },

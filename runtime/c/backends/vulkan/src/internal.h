@@ -235,6 +235,11 @@ void doe_vk_textures_complete(doe_vk_commands *commands, doe_vk_status status);
 void doe_vk_textures_release(doe_vk_commands *commands);
 doe_vk_status doe_vk_point_shader(const doe_vk_shader *, uint32_t **out, size_t *word_count);
 bool doe_vk_shader_valid(const doe_vk_shader *shader);
+/* Without this flag SubgroupSize is the device's default size, whatever size the
+ * driver gives the stage. A stage with a required size must not have it. */
+static inline VkFlags doe_vk_subgroup_flags(const doe_vk_context *context) {
+    return context->caps.subgroup_size_control ? VK_PIPELINE_SHADER_STAGE_CREATE_ALLOW_VARYING_SUBGROUP_SIZE_BIT : 0;
+}
 doe_vk_status doe_vk_shader_module(doe_vk_context *context, const doe_vk_shader *shader,
     VkShaderModule *out, doe_vk_error *error);
 doe_vk_status doe_vk_pipeline_layout_create(doe_vk_pipeline *pipeline,

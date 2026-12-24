@@ -13,6 +13,7 @@ static struct {
     unsigned modules_created, modules_destroyed;
     bool fail_pipelines;
     uint32_t expected_subgroup;
+    bool varying;
     uint64_t next_handle;
 } mock;
 
@@ -61,6 +62,7 @@ static VkResult create_pipelines(VkDevice device, VkPipelineCache cache, uint32_
         assert(subgroup && subgroup->sType == VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_REQUIRED_SUBGROUP_SIZE_CREATE_INFO);
         assert(subgroup->requiredSubgroupSize == mock.expected_subgroup && !subgroup->pNext);
     } else assert(!subgroup);
+    assert(info->stage.flags == (mock.varying && !mock.expected_subgroup));
     if (mock.fail_pipelines) return -2; /* VK_ERROR_OUT_OF_DEVICE_MEMORY */
     ++mock.pipelines_created;
     *out = ++mock.next_handle;
@@ -126,6 +128,9 @@ static void subgroup_identity(void) {
     doe_vk_pipeline *untouched = default_pipeline;
     assert(doe_vk_pipeline_create_with_subgroup(ctx, words, 6, "main", NULL, 0, 3, &untouched, NULL) == DOE_VK_UNSUPPORTED);
     assert(untouched == default_pipeline);
+    mock.expected_subgroup = 0;
+    mock.varying = true; /* Without a required size, SubgroupSize tells the size that the driver chose. */
+    doe_vk_pipeline_release(create(ctx, 2, "main", NULL, 0));
     doe_vk_pipeline_release(same); doe_vk_pipeline_release(sized); doe_vk_pipeline_release(default_pipeline);
     doe_vk_context_release(ctx);
     assert(mock.pipelines_destroyed == mock.pipelines_created);

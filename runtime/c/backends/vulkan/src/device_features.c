@@ -35,31 +35,29 @@ doe_vk_status doe_vk_prepare_features(doe_vk_context *context, const doe_vk_opti
     if (!features.features.robustBufferAccess)
         return doe_vk_fail(DOE_VK_UNSUPPORTED, "robustBufferAccess required", error);
     doe_vk_feature_selection selection = {.base = {.robustBufferAccess = 1}};
-    if (options->subgroup_selection != DOE_VK_SUBGROUP_LEGACY) {
-        const uint8_t *name = (const uint8_t *)"VK_EXT_subgroup_size_control";
-        bool present = false;
-        doe_vk_status status = doe_vk_extensions_present(context, true, &name, 1, &present, error);
-        if (status != DOE_VK_OK) return status;
-        if (present) {
-            VkPhysicalDeviceSubgroupSizeControlFeatures control = {
-                .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_FEATURES};
-            VkPhysicalDeviceFeatures2 query = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
-                .pNext = &control};
-            context->vk.vkGetPhysicalDeviceFeatures2(context->physical, &query);
-            VkPhysicalDeviceSubgroupSizeControlProperties limits = {
-                .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_PROPERTIES};
-            VkPhysicalDeviceProperties2 properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
-                .pNext = &limits};
-            context->vk.vkGetPhysicalDeviceProperties2(context->physical, &properties);
-            if (control.subgroupSizeControl) {
-                selection.subgroup = (VkPhysicalDeviceSubgroupSizeControlFeatures){
-                    .sType = control.sType, .subgroupSizeControl = 1};
-                context->caps.subgroup_size_control = true;
-                context->caps.subgroup_min_size = limits.minSubgroupSize;
-                context->caps.subgroup_max_size = limits.maxSubgroupSize;
-                context->caps.subgroup_required_stages = limits.requiredSubgroupSizeStages;
-                context->caps.max_compute_workgroup_subgroups = limits.maxComputeWorkgroupSubgroups;
-            }
+    const uint8_t *size_control = (const uint8_t *)"VK_EXT_subgroup_size_control";
+    bool sized = false;
+    doe_vk_status size_status = doe_vk_extensions_present(context, true, &size_control, 1, &sized, error);
+    if (size_status != DOE_VK_OK) return size_status;
+    if (sized) {
+        VkPhysicalDeviceSubgroupSizeControlFeatures control = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_FEATURES};
+        VkPhysicalDeviceFeatures2 query = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
+            .pNext = &control};
+        context->vk.vkGetPhysicalDeviceFeatures2(context->physical, &query);
+        VkPhysicalDeviceSubgroupSizeControlProperties limits = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_PROPERTIES};
+        VkPhysicalDeviceProperties2 properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+            .pNext = &limits};
+        context->vk.vkGetPhysicalDeviceProperties2(context->physical, &properties);
+        if (control.subgroupSizeControl) {
+            selection.subgroup = (VkPhysicalDeviceSubgroupSizeControlFeatures){
+                .sType = control.sType, .subgroupSizeControl = 1};
+            context->caps.subgroup_size_control = true;
+            context->caps.subgroup_min_size = limits.minSubgroupSize;
+            context->caps.subgroup_max_size = limits.maxSubgroupSize;
+            context->caps.subgroup_required_stages = limits.requiredSubgroupSizeStages;
+            context->caps.max_compute_workgroup_subgroups = limits.maxComputeWorkgroupSubgroups;
         }
     }
     /* The selected device is Vulkan 1.2. Arithmetic and buffer storage

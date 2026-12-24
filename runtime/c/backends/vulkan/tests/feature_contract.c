@@ -7,15 +7,17 @@
 static bool extension, demote, robust, unterminated;
 static unsigned half_mask, half_queries;
 static bool dynamic_rendering, maintenance_extension, maintenance_feature;
+static bool size_extension, size_feature;
 static uint32_t enumerations, queries, chains, maintenance_chains;
 static VkResult count_result, list_result;
 /* Lists the configured device extensions; demote/other and both maintenance5
  * dependencies are independently present or absent. */
-static uint32_t listed(const char *names[4]) {
+static uint32_t listed(const char *names[5]) {
     uint32_t count = 0;
     names[count++] = extension ? "VK_EXT_shader_demote_to_helper_invocation" : "VK_EXT_other";
     if (dynamic_rendering) names[count++] = "VK_KHR_dynamic_rendering";
     if (maintenance_extension) names[count++] = "VK_KHR_maintenance5";
+    if (size_extension) names[count++] = "VK_EXT_subgroup_size_control";
     return count;
 }
 static VkResult enumerate(VkPhysicalDevice device, const uint8_t *layer,
@@ -23,7 +25,7 @@ static VkResult enumerate(VkPhysicalDevice device, const uint8_t *layer,
     (void)device;
     assert(layer == NULL);
     ++enumerations;
-    const char *names[4];
+    const char *names[5];
     uint32_t total = listed(names);
     if (properties == NULL) {
         *count = total;
@@ -55,6 +57,13 @@ static void features(VkPhysicalDevice device, VkPhysicalDeviceFeatures2 *out) {
         ++half_queries;
         return;
     }
+    if (out->pNext && *(const VkStructureType *)out->pNext ==
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_FEATURES) {
+        VkPhysicalDeviceSubgroupSizeControlFeatures *control = out->pNext;
+        control->subgroupSizeControl = size_feature;
+        control->computeFullSubgroups = 1; /* Never enabled. */
+        return;
+    }
     ++queries;
     assert(out->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2);
     out->features.robustBufferAccess = robust;
@@ -75,6 +84,39 @@ static void features(VkPhysicalDevice device, VkPhysicalDeviceFeatures2 *out) {
         assert(optional->pNext == NULL);
         optional->shaderDemoteToHelperInvocation = demote;
     }
+}
+static void subgroup_properties(VkPhysicalDevice device, VkPhysicalDeviceProperties2 *query) {
+    if (*(const VkStructureType *)query->pNext != VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_PROPERTIES) {
+        unsupported_subgroup_properties(device, query);
+        ((VkPhysicalDeviceSubgroupProperties *)query->pNext)->subgroupSize = 32;
+        return;
+    }
+    VkPhysicalDeviceSubgroupSizeControlProperties *limits = query->pNext;
+    limits->minSubgroupSize = 8;
+    limits->maxSubgroupSize = 32;
+}
+/* Every device that can control subgroup sizes says which ones the driver may
+ * choose, also when no size is ever required. */
+static void subgroup_sizes(void) {
+    doe_vk_context context = {0};
+    context.vk.vkEnumerateDeviceExtensionProperties = enumerate;
+    context.vk.vkGetPhysicalDeviceProperties2 = subgroup_properties;
+    context.vk.vkGetPhysicalDeviceFeatures2 = features;
+    doe_vk_options options = {0};
+    doe_vk_feature_selection selection;
+    count_result = list_result = 0;
+    robust = true;
+    for (unsigned offered = 0; offered < 4; ++offered) {
+        size_extension = (offered & 1) != 0;
+        size_feature = (offered & 2) != 0;
+        const bool both = offered == 3;
+        context.caps = (doe_vk_caps){0};
+        assert(doe_vk_prepare_features(&context, &options, &selection, NULL) == DOE_VK_OK);
+        assert(selection.subgroup.subgroupSizeControl == both && !selection.subgroup.computeFullSubgroups);
+        assert(context.caps.subgroup_size_control == both && context.caps.subgroup_size == 32);
+        assert(context.caps.subgroup_min_size == (both ? 8 : 32) && context.caps.subgroup_max_size == 32);
+    }
+    size_extension = size_feature = false;
 }
 /* maintenance5 is default-on when offered: both extensions and the feature. */
 static void maintenance5(doe_vk_context *context) {
@@ -113,15 +155,15 @@ int main(void) {
     doe_vk_error error;
     robust = extension = demote = true;
     assert(doe_vk_prepare_features(&context, &options, &selection, &error) == DOE_VK_OK);
-    /* Maintenance5, robustness2 and external-fd presence each enumerate
-     * count + list; none is offered by this adapter fixture. */
-    assert(enumerations == 6 && queries == 1 && chains == 0 && !selection.maintenance5_enabled);
+    /* Subgroup size control, maintenance5, robustness2 and external-fd presence each
+     * enumerate count + list; none is offered by this adapter fixture. */
+    assert(enumerations == 8 && queries == 1 && chains == 0 && !selection.maintenance5_enabled);
     assert(!selection.robustness2_enabled);
     assert(selection.extension == NULL && selection.base.robustBufferAccess == 1);
     assert(selection.base.shaderInt64 == 0);
     options.enable_shader_demote_if_supported = true;
     assert(doe_vk_prepare_features(&context, &options, &selection, &error) == DOE_VK_OK);
-    assert(enumerations == 14 && queries == 2 && chains == 1);
+    assert(enumerations == 18 && queries == 2 && chains == 1);
     assert(selection.extension != NULL && selection.demote.shaderDemoteToHelperInvocation == 1);
     assert(selection.demote.pNext == NULL && selection.base.shaderInt64 == 0);
     extension = false;
@@ -150,6 +192,7 @@ int main(void) {
     assert(doe_vk_prepare_features(NULL, &options, &selection, &error) == DOE_VK_INVALID_ARGUMENT);
     assert(memcmp(&selection, &saved, sizeof(saved)) == 0);
     maintenance5(&context);
+    subgroup_sizes();
     options = (doe_vk_options){0};
     for (half_mask = 0; half_mask < 16; ++half_mask) {
         unsigned before = half_queries;

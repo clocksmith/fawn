@@ -252,7 +252,7 @@ doe_vk_status doe_vk_render_pipeline_create_with_vertex_source(doe_vk_context *c
         { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT,
             .module = vertex, .pName = (const uint8_t *)desc->vertex.entrypoint },
         { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
-            .module = fragment, .pName = (const uint8_t *)desc->fragment.entrypoint }
+            .flags = doe_vk_subgroup_flags(context), .module = fragment, .pName = (const uint8_t *)desc->fragment.entrypoint }
     };
     VkVertexInputBindingDescription bindings[DOE_VK_MAX_VERTEX_BUFFERS];
     for (uint32_t i = 0; i < pipeline->vertex_count; ++i)

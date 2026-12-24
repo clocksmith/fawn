@@ -69,6 +69,7 @@ typedef enum doe_vk_sync_selection {
     DOE_VK_SYNC_PREFER_TIMELINE
 } doe_vk_sync_selection;
 
+/* LEGACY leaves the size of every subgroup to the driver. */
 typedef enum doe_vk_subgroup_selection {
     DOE_VK_SUBGROUP_LEGACY = 0, DOE_VK_SUBGROUP_FIXED32_IF_SUPPORTED = 1,
     DOE_VK_SUBGROUP_SUPPRESS_MEMORY256 = 2, DOE_VK_SUBGROUP_SUPPRESS_MEMORY256_OR_SINGLE = 3
