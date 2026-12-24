@@ -391,8 +391,8 @@ static void encoding_controls(void) {
     fixture_init(&fixture);
     assert(doe_mtl_objc_command(&fixture.runtime, &fixture.queue, &command, NULL) == DOE_MTL_OK);
     assert(command == &fixture.command && fixture.command.references == 1 && fixture.retain_calls == 1);
-    assert(doe_mtl_objc_copy(&fixture.runtime, command, &fixture.source_buffer, 12,
-        &fixture.destination_buffer, 28, 40, NULL) == DOE_MTL_OK);
+    const doe_mtl_native_copy copy = {&fixture.source_buffer, &fixture.destination_buffer, 12, 28, 40};
+    assert(doe_mtl_objc_copy(&fixture.runtime, command, &copy, 1, NULL) == DOE_MTL_OK);
     assert(fixture.source_offset == 12 && fixture.destination_offset == 28 && fixture.length == 40);
     assert(doe_mtl_objc_fill(&fixture.runtime, command, &fixture.destination_buffer,
         16, 32, 0x87, NULL) == DOE_MTL_OK);
@@ -479,7 +479,7 @@ static void immediate_controls(void) {
 static void guard_batch_controls(void) {
     call_fixture fixture;
     fixture_init(&fixture);
-    doe_mtl_native_guard_copy copies[2] = {
+    doe_mtl_native_copy copies[2] = {
         {&fixture.source_buffer,&fixture.destination_buffer,4,0,20},
         {&fixture.source_buffer,&fixture.destination_buffer,24,40,16}};
     doe_mtl_native_guard_dispatch steps[3] = {0};

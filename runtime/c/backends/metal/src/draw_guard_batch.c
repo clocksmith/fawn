@@ -111,13 +111,13 @@ doe_mtl_status doe_mtl_draw_guard_batch(doe_mtl_commands *commands, const doe_mt
     if (cohorts > SIZE_MAX - windows) status = DOE_MTL_RANGE;
     else steps_count = cohorts + windows;
     if (unique > SIZE_MAX / DOE_DRAW_GUARD_RECORD_V2_BYTES || windows > SIZE_MAX / (PARAMETER_WORDS * sizeof(uint32_t)) ||
-        copies_count > SIZE_MAX / sizeof(doe_mtl_native_guard_copy) ||
+        copies_count > SIZE_MAX / sizeof(doe_mtl_native_copy) ||
         steps_count > SIZE_MAX / sizeof(doe_mtl_native_guard_dispatch)) status = DOE_MTL_RANGE;
     size_t record_bytes = status == DOE_MTL_OK ? unique * DOE_DRAW_GUARD_RECORD_V2_BYTES : 0;
     size_t parameter_bytes = status == DOE_MTL_OK ? windows * PARAMETER_WORDS * sizeof(uint32_t) : 0;
     if (record_bytes > commands->context->caps.max_buffer_length ||
         parameter_bytes > commands->context->caps.max_buffer_length) status = DOE_MTL_RANGE;
-    doe_mtl_native_guard_copy *copies = NULL;
+    doe_mtl_native_copy *copies = NULL;
     doe_mtl_native_guard_dispatch *steps = NULL;
     uint32_t *records = NULL, *parameters = NULL;
     doe_mtl_buffer *scratch = NULL, *params = NULL;
@@ -150,7 +150,7 @@ doe_mtl_status doe_mtl_draw_guard_batch(doe_mtl_commands *commands, const doe_mt
         words[8]=(uint32_t)(plan->count_limit >> 32); words[9]=(uint32_t)(plan->limits[1] >> 32);
         if (draw->index_buffer) { words[4]=draw->first_instance; words[5]=(uint32_t)plan->count_limit; words[6]=(uint32_t)plan->limits[1]; }
         else { words[4]=(uint32_t)plan->count_limit; words[5]=(uint32_t)plan->limits[1]; }
-        if (input->arguments) copies[copy_at++] = (doe_mtl_native_guard_copy){input->arguments->native,scratch->native,
+        if (input->arguments) copies[copy_at++] = (doe_mtl_native_copy){input->arguments->native,scratch->native,
             (size_t)input->argument_offset,record_offset,draw->index_buffer ? 20u : 16u};
         doe_mtl_native_guard_dispatch *normal = &steps[plan->cohort];
         if (plan->cohort_start) {

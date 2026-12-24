@@ -201,14 +201,17 @@ native_failure native_metal_record_batch(native_device *device, native_command_h
     if (doe_monotonic_now(&started).status != DOE_HOST_OK ||
         doe_time_add(&started,UINT64_C(5000000000),&deadline).status != DOE_HOST_OK)
         return native_failure_status(NATIVE_FAILURE);
-    /* Open queue writes commit first: an uncommitted owner is never a waitable conflict. */
-    native_failure flushed = native_flush_metal_writes(device);
-    if (flushed.status != NATIVE_OK) return flushed;
+    /* Shared-memory waits head their own recording, so open writes commit before it. */
+    if (device->access_batch.kind == WGPUBackendType_Metal) {
+        native_failure flushed = native_flush_metal_writes(device);
+        if (flushed.status != NATIVE_OK) return flushed;
+    }
     for (;;) {
         for (size_t i = 0; i < count; ++i)
             if (doe_resource_commands_validate_submission(resources[i]) != DOE_RESOURCE_OK)
                 return native_failure_status(NATIVE_INVALID_ARGUMENT);
-        native_failure failure = native_command_create(&device->backend,native);
+        uint32_t writes = 0;
+        native_failure failure = native_metal_begin_recording(device, native, &writes);
         if (failure.status == NATIVE_OK && device->access_batch.kind == WGPUBackendType_Metal) {
             doe_mtl_error detail = {0};
             failure = native_failure_metal(doe_mtl_commands_replay_shared_waits(native->value.metal,
@@ -216,13 +219,20 @@ native_failure native_metal_record_batch(native_device *device, native_command_h
         }
         for (size_t i = 0; failure.status == NATIVE_OK && i < count; ++i)
             failure = native_record_resource_commands(native,resources[i]);
-        if (failure.status != NATIVE_BUSY || native->kind != WGPUBackendType_Metal) return failure;
-        doe_mtl_commands *conflict = doe_mtl_commands_conflict(native->value.metal);
+        if (failure.status == NATIVE_OK || native->kind != WGPUBackendType_Metal) return failure;
         /* Roll back ALL uncommitted native work and speculative leases before
-         * waiting. Replaying resource records never re-dispatches that work. */
-        if (native_command_release(native) != NATIVE_OK) abort();
-        failure = native_metal_wait_owner(device,conflict,&deadline);
-        if (failure.status != NATIVE_OK) return failure;
+         * waiting. Replaying resource records never re-dispatches that work,
+         * and the open writes this recording had taken over are submitted. */
+        doe_mtl_commands *conflict = failure.status == NATIVE_BUSY ?
+            doe_mtl_commands_conflict(native->value.metal) : NULL;
+        native_failure written = native_metal_abandon_recording(device, native, writes);
+        if (failure.status != NATIVE_BUSY) return failure;
+        if (written.status != NATIVE_OK) return written;
+        /* Submitting the writes settles too, and may have retired the conflict. */
+        if (!writes || accepted_owner(device,conflict)) {
+            failure = native_metal_wait_owner(device,conflict,&deadline);
+            if (failure.status != NATIVE_OK) return failure;
+        }
         failure = native_failure_status(native_device_result(device));
         if (failure.status != NATIVE_OK) return failure;
     }

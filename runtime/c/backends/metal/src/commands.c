@@ -173,13 +173,13 @@ doe_mtl_status doe_mtl_use_buffer(doe_mtl_commands *commands,
     return DOE_MTL_OK;
 }
 
-doe_mtl_status doe_mtl_commands_copy(doe_mtl_commands *commands,
-    doe_mtl_buffer *source, uint64_t source_offset, doe_mtl_buffer *destination,
-    uint64_t destination_offset, uint64_t size, doe_mtl_error *error) {
+doe_mtl_status doe_mtl_commands_admit_copy(doe_mtl_commands *commands,
+    const doe_mtl_buffer_copy *copy, doe_mtl_error *error) {
     doe_mtl_status status = doe_mtl_recording(commands, error);
+    doe_mtl_buffer *source = copy->source, *destination = copy->destination;
+    const uint64_t source_offset = copy->source_offset, size = copy->size;
+    const uint64_t destination_offset = copy->destination_offset;
     doe_mtl_buffer_use *source_use, *destination_use;
-    doe_mtl_error detail = {0};
-    doe_mtl_native *native;
     if (status != DOE_MTL_OK) return status;
     status = doe_mtl_buffer_preflight(commands, source, size != 0);
     if (status == DOE_MTL_OK) status = doe_mtl_buffer_preflight(commands, destination, false);
@@ -197,13 +197,37 @@ doe_mtl_status doe_mtl_commands_copy(doe_mtl_commands *commands,
     if (status == DOE_MTL_OK)
         status = doe_mtl_use_buffer(commands, destination, &destination_use);
     if (status != DOE_MTL_OK) return doe_mtl_poison(commands, status, "copy lease", error);
-    native = &commands->context->native;
-    status = native->copy(native->userdata, commands->native, source->native,
-        (size_t)source_offset, destination->native, (size_t)destination_offset,
-        (size_t)size, &detail);
-    if (status == DOE_MTL_OK && destination_offset == 0 && size == destination->size)
-        destination_use->initialized = true;
-    return doe_mtl_native_record_result(commands, status, &detail, error);
+    if (destination_offset == 0 && size == destination->size) destination_use->initialized = true;
+    return doe_mtl_fail(DOE_MTL_OK, "copy admission", error);
+}
+
+doe_mtl_status doe_mtl_commands_encode_copies(doe_mtl_commands *commands,
+    const doe_mtl_buffer_copy *copies, size_t count, doe_mtl_error *error) {
+    enum { COPIES_PER_PASS = 64 };
+    doe_mtl_native_copy pass[COPIES_PER_PASS];
+    doe_mtl_status status = doe_mtl_recording(commands, error);
+    doe_mtl_error detail = {0};
+    if (status == DOE_MTL_OK && count == 0) return doe_mtl_fail(DOE_MTL_OK, "empty copy", error);
+    for (size_t first = 0; status == DOE_MTL_OK && first < count; first += COPIES_PER_PASS) {
+        const size_t left = count - first, taken = left < COPIES_PER_PASS ? left : COPIES_PER_PASS;
+        for (size_t i = 0; i < taken; ++i) {
+            const doe_mtl_buffer_copy *copy = &copies[first + i];
+            pass[i] = (doe_mtl_native_copy){copy->source->native, copy->destination->native,
+                (size_t)copy->source_offset, (size_t)copy->destination_offset, (size_t)copy->size};
+        }
+        const doe_mtl_native *native = &commands->context->native;
+        status = native->copy(native->userdata, commands->native, pass, taken, &detail);
+        status = doe_mtl_native_record_result(commands, status, &detail, error);
+    }
+    return status;
+}
+
+doe_mtl_status doe_mtl_commands_copy(doe_mtl_commands *commands,
+    doe_mtl_buffer *source, uint64_t source_offset, doe_mtl_buffer *destination,
+    uint64_t destination_offset, uint64_t size, doe_mtl_error *error) {
+    const doe_mtl_buffer_copy copy = {source, source_offset, destination, destination_offset, size};
+    doe_mtl_status status = doe_mtl_commands_admit_copy(commands, &copy, error);
+    return status == DOE_MTL_OK && size != 0 ? doe_mtl_commands_encode_copies(commands, &copy, 1, error) : status;
 }
 
 doe_mtl_status doe_mtl_commands_fill(doe_mtl_commands *commands,

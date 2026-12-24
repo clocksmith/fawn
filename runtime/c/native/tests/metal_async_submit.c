@@ -112,7 +112,8 @@ static size_t observe(void *userdata, void *command, bool wait, doe_mtl_error *e
 {
     mock_native *mock = userdata;
     unsigned index = mock == &mocks[0] ? 0u : 1u;
-    if (wait && atomic_load(&automatic_terminal)) mock_command_result(command,4,0);
+    /* A free-running GPU finishes a queue in order: each command is done once it is asked about. */
+    if (atomic_load(&automatic_terminal)) mock_command_result(command,4,0);
     return originals[index].observe(userdata,command,wait,error);
 }
 static void close_driver(void *userdata)
@@ -126,6 +127,7 @@ doe_mtl_status __wrap_doe_mtl_context_create(doe_mtl_context **out, doe_mtl_erro
     assert(opened < 2);
     unsigned index = opened++;
     doe_mtl_native driver = mock_driver(&mocks[index]);
+    mocks[index].buffer_limit = UINT64_C(1048576); /* Room for the shared staging buffer. */
     originals[index] = driver;
     driver.observe = observe;
     driver.close = close_driver;
@@ -141,6 +143,8 @@ static WGPUCommandBuffer copy(state *s, WGPUBuffer source, WGPUBuffer target, WG
 {
     WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device,NULL);
     if (scratch) wgpuCommandEncoderClearBuffer(encoder,scratch,0,16);
+    /* Copies between idle buffers alone would run on the CPU, without a commit. */
+    wgpuCommandEncoderClearBuffer(encoder,target,0,16);
     wgpuCommandEncoderCopyBufferToBuffer(encoder,source,0,target,0,16);
     WGPUCommandBuffer command = wgpuCommandEncoderFinish(encoder,NULL);
     wgpuCommandEncoderRelease(encoder);
@@ -221,8 +225,11 @@ static void unlocked_race(state *s, bool write, bool destroy)
     raced_state = s;
     atomic_store(&race_action,destroy ? 2u : 1u);
     if (write) {
+        /* Only an explicit upload policy still makes a write wait for running work. */
         const uint32_t input[4] = {11,22,33,44};
+        device->backend.upload_policy = DOE_NATIVE_UPLOAD_STAGED_COPY;
         wgpuQueueWriteBuffer(s->queue,target,0,input,sizeof(input));
+        device->backend.upload_policy = DOE_NATIVE_UPLOAD_DEFAULT;
     } else {
         WGPUCommandBuffer retry = image_copy(s,image,target,NULL);
         wgpuQueueSubmit(s->queue,1,&retry);
@@ -280,20 +287,34 @@ int main(void)
     native_unlock(device);
     wgpuCommandBufferRelease(a); wgpuCommandBufferRelease(b);
 
+    /* A write to a buffer in use heads the next submission: one commit for both. */
+    const uint32_t words[4] = {1,2,3,4};
+    unsigned passes = mocks[1].copy_passes;
+    wgpuQueueWriteBuffer(s.queue,source_a,0,words,sizeof(words));
+    WGPUCommandBuffer after_write = copy(&s,source_a,target_a,NULL);
+    wgpuQueueSubmit(s.queue,1,&after_write);
+    wgpuCommandBufferRelease(after_write);
+    native_lock(device);
+    assert(mocks[1].commits == 3 && mocks[1].copy_passes == passes + 2 && !device->metal_writes.kind && !s.errors);
+    native_unlock(device);
+
     /* Tracked submitted buffers now overlap safely. An untracked native image
      * remains exclusive: abandon a partially recorded scratch clear before
-     * settling its accepted predecessor, then commit exactly one retry. */
+     * settling its accepted predecessor, then commit exactly one retry. The
+     * write at the head of the abandoned recording is committed on its own. */
     WGPUTexture image=untracked_image(&s);
     WGPUBuffer image_target=buffer(&s,256,WGPUBufferUsage_CopyDst|WGPUBufferUsage_MapRead);
     WGPUCommandBuffer image_first=image_copy(&s,image,image_target,NULL);
     wgpuQueueSubmit(s.queue,1,&image_first);
     wgpuCommandBufferRelease(image_first);
     unsigned fills=mocks[1].fills;
+    passes = mocks[1].copy_passes;
+    wgpuQueueWriteBuffer(s.queue,source_b,0,words,sizeof(words));
     WGPUCommandBuffer shared = image_copy(&s,image,image_target,scratch);
     atomic_store(&complete_conflict,true);
     wgpuQueueSubmit(s.queue,1,&shared);
     native_lock(device);
-    assert(mocks[1].commits == 4 && mocks[1].fills == fills + 2 &&
+    assert(mocks[1].commits == 6 && mocks[1].fills == fills + 2 && mocks[1].copy_passes == passes + 2 &&
         !atomic_load(&complete_conflict) && !s.errors);
     native_unlock(device);
     wgpuCommandBufferRelease(shared);

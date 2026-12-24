@@ -221,6 +221,18 @@ static doe_mtl_status copy_buffer(void *userdata, void *command, void *source,
     return doe_mtl_fail(DOE_MTL_OK, "mock copy", error);
 }
 
+static doe_mtl_status copy_buffers(void *userdata, void *command,
+    const doe_mtl_native_copy *copies, size_t count, doe_mtl_error *error) {
+    mock_native *mock = userdata;
+    doe_mtl_status status = DOE_MTL_OK;
+    assert(count != 0);
+    mock->copy_passes++;
+    for (size_t i = 0; i < count && status == DOE_MTL_OK; ++i)
+        status = copy_buffer(userdata, command, copies[i].source, copies[i].source_offset,
+            copies[i].destination, copies[i].destination_offset, copies[i].size, error);
+    return status;
+}
+
 static doe_mtl_status fill_buffer(void *userdata, void *command, void *buffer,
     size_t offset, size_t length, uint8_t value, doe_mtl_error *error) {
     mock_native *mock = userdata;
@@ -255,7 +267,7 @@ static doe_mtl_status dispatch(void *userdata, void *command, void *pipeline,
 }
 
 static doe_mtl_status guard_batch(void *userdata, void *command,
-    const doe_mtl_native_guard_copy *copies, size_t copy_count,
+    const doe_mtl_native_copy *copies, size_t copy_count,
     const doe_mtl_native_guard_dispatch *steps, size_t step_count, doe_mtl_error *error) {
     mock_native *mock = userdata;
     ++mock->guard_batches;
@@ -580,7 +592,7 @@ doe_mtl_native mock_driver(mock_native *mock) {
     native.shader_validate = shader_validate;
     native.pipeline = pipeline_create;
     native.command = command_create;
-    native.copy = copy_buffer;
+    native.copy = copy_buffers;
     native.fill = fill_buffer;
     native.dispatch = dispatch;
     native.guard_batch = guard_batch;

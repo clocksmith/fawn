@@ -6,7 +6,7 @@
  * earlier dispatch's writes. A serial encoder would also wait between the
  * independent dispatches of one phase. */
 doe_mtl_status doe_mtl_objc_guard_batch(void *userdata, void *command,
-    const doe_mtl_native_guard_copy *copies, size_t copy_count,
+    const doe_mtl_native_copy *copies, size_t copy_count,
     const doe_mtl_native_guard_dispatch *dispatches, size_t dispatch_count, doe_mtl_error *error) {
     doe_mtl_objc *r = userdata;
     void *pool = doe_mtl_objc_pool(r), *encoder = NULL;

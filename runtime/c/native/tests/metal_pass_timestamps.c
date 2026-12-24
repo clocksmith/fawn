@@ -63,7 +63,7 @@ static doe_mtl_status ledger_boundary(void *userdata, void *command, void *buffe
     return f->base.timestamp_boundary(userdata, command, buffer, index, stage, scratch, event, value, error);
 }
 static doe_mtl_status ledger_guard(void *userdata, void *command,
-    const doe_mtl_native_guard_copy *copies, size_t copy_count,
+    const doe_mtl_native_copy *copies, size_t copy_count,
     const doe_mtl_native_guard_dispatch *steps, size_t step_count, doe_mtl_error *error)
 {
     fixture *f = userdata;

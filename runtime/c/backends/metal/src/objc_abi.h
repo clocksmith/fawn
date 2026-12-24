@@ -236,9 +236,8 @@ doe_mtl_status doe_mtl_objc_pipeline(void *userdata, void *device,
     const doe_mtl_pipeline_desc *desc, void **out, size_t *max_threads, doe_mtl_error *error);
 doe_mtl_status doe_mtl_objc_command(void *userdata, void *queue, void **out,
     doe_mtl_error *error);
-doe_mtl_status doe_mtl_objc_copy(void *userdata, void *command, void *source,
-    size_t source_offset, void *destination, size_t destination_offset, size_t length,
-    doe_mtl_error *error);
+doe_mtl_status doe_mtl_objc_copy(void *userdata, void *command,
+    const doe_mtl_native_copy *copies, size_t count, doe_mtl_error *error);
 doe_mtl_status doe_mtl_objc_fill(void *userdata, void *command, void *buffer,
     size_t offset, size_t length, uint8_t value, doe_mtl_error *error);
 doe_mtl_status doe_mtl_objc_dispatch(void *userdata, void *command, void *pipeline,
@@ -306,7 +305,7 @@ doe_mtl_status doe_mtl_objc_resolve_timestamps(void *userdata, void *command,
     size_t offset, void **event, uint64_t value, doe_mtl_error *error);
 void *doe_mtl_objc_timed_compute(doe_mtl_objc *runtime, void *command,
     const doe_mtl_native_timestamps *timestamps);
-doe_mtl_status doe_mtl_objc_guard_batch(void *, void *, const doe_mtl_native_guard_copy *, size_t,
+doe_mtl_status doe_mtl_objc_guard_batch(void *, void *, const doe_mtl_native_copy *, size_t,
     const doe_mtl_native_guard_dispatch *, size_t, doe_mtl_error *);
 doe_mtl_status doe_mtl_objc_dispatch_indirect(void *userdata, void *command, void *pipeline,
     const doe_mtl_native_resources *resources, uint32_t sizes_slot,

@@ -28,10 +28,10 @@ typedef struct doe_mtl_native_resources {
 } doe_mtl_native_resources;
 /* Whole-pass guard plan, borrowed only by the native callback. All entries
  * have already passed ordinary preflight and command-owned lease admission. */
-typedef struct doe_mtl_native_guard_copy {
+typedef struct doe_mtl_native_copy {
     void *source, *destination;
     size_t source_offset, destination_offset, size;
-} doe_mtl_native_guard_copy;
+} doe_mtl_native_copy;
 typedef struct doe_mtl_native_guard_dispatch {
     /* Waits for every earlier dispatch's buffer writes; dispatches between two
      * barriers are independent and may run concurrently. */
@@ -137,9 +137,9 @@ typedef struct doe_mtl_native {
         doe_mtl_error *error);
     doe_mtl_status (*command)(void *userdata, void *queue, void **out,
         doe_mtl_error *error);
-    doe_mtl_status (*copy)(void *userdata, void *command, void *source,
-        size_t source_offset, void *destination, size_t destination_offset,
-        size_t length, doe_mtl_error *error);
+    /* All of them in one blit pass, which runs its copies in order. */
+    doe_mtl_status (*copy)(void *userdata, void *command,
+        const doe_mtl_native_copy *copies, size_t count, doe_mtl_error *error);
     doe_mtl_status (*fill)(void *userdata, void *command, void *buffer,
         size_t offset, size_t length, uint8_t value, doe_mtl_error *error);
     doe_mtl_status (*dispatch)(void *userdata, void *command, void *pipeline,
@@ -148,7 +148,7 @@ typedef struct doe_mtl_native {
         uint32_t repeat, const doe_mtl_native_timestamps *timestamps, doe_mtl_error *error);
     doe_mtl_status (*dispatch_batch)(void *userdata, void *command,
         const doe_mtl_native_compute_dispatch *dispatches, size_t count, doe_mtl_error *error);
-    doe_mtl_status (*guard_batch)(void *, void *, const doe_mtl_native_guard_copy *, size_t,
+    doe_mtl_status (*guard_batch)(void *, void *, const doe_mtl_native_copy *, size_t,
         const doe_mtl_native_guard_dispatch *, size_t, doe_mtl_error *);
     doe_mtl_status (*dispatch_indirect)(void *userdata, void *command, void *pipeline,
         const doe_mtl_native_resources *resources, uint32_t sizes_slot,

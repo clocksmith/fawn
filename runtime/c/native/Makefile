@@ -942,6 +942,7 @@ $(BUILD)/metal-async-submit: tests/metal_async_submit.c tests/consumer.h tests/a
 .PHONY: check-metal-async-submit
 check-metal-async-submit: $(BUILD)/metal-async-submit
 	$(BUILD)/metal-async-submit
+check: check-metal-async-submit
 
 $(BUILD)/async-ready: tests/async_ready.c tests/consumer.h tests/adapter_class.h $(HEADERS) $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/async_ready.c ../backends/metal/tests/mock_native.c $(OBJECTS) $(COMPILER_LINK) $(PLATFORM_LIBS) \

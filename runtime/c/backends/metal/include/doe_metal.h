@@ -142,6 +142,10 @@ void *doe_mtl_buffer_native(const doe_mtl_buffer *buffer);
  * recovers them. Read outputs are untouched on any failure. */
 doe_mtl_status doe_mtl_buffer_write(doe_mtl_buffer *buffer, uint64_t offset,
     const void *bytes, size_t size);
+/* As doe_mtl_buffer_write, for a range that no recorded or submitted work
+ * uses, in a buffer whose other ranges may be in use. The caller knows that. */
+doe_mtl_status doe_mtl_buffer_write_unused(doe_mtl_buffer *buffer, uint64_t offset,
+    const void *bytes, size_t size);
 /* CPU copy between two idle shared buffers of one context. ready changes
  * nothing and accepts exactly what doe_mtl_commands_copy accepts, minus any
  * buffer an uncommitted or unretired command still uses. */
@@ -211,6 +215,20 @@ doe_mtl_status doe_mtl_commands_create(doe_mtl_context *context,
 doe_mtl_status doe_mtl_commands_copy(doe_mtl_commands *commands,
     doe_mtl_buffer *source, uint64_t source_offset, doe_mtl_buffer *destination,
     uint64_t destination_offset, uint64_t size, doe_mtl_error *error);
+/* The two halves of doe_mtl_commands_copy, for copies that share one pass.
+ * admit takes the leases and changes nothing else: from then on the recording
+ * owns both buffers. Every admitted copy must be encoded, in order, before
+ * anything else is recorded. */
+typedef struct {
+    doe_mtl_buffer *source;
+    uint64_t source_offset;
+    doe_mtl_buffer *destination;
+    uint64_t destination_offset, size;
+} doe_mtl_buffer_copy;
+doe_mtl_status doe_mtl_commands_admit_copy(doe_mtl_commands *commands,
+    const doe_mtl_buffer_copy *copy, doe_mtl_error *error);
+doe_mtl_status doe_mtl_commands_encode_copies(doe_mtl_commands *commands,
+    const doe_mtl_buffer_copy *copies, size_t count, doe_mtl_error *error);
 doe_mtl_status doe_mtl_commands_fill(doe_mtl_commands *commands,
     doe_mtl_buffer *destination, uint64_t offset, uint64_t size, uint8_t value,
     doe_mtl_error *error);

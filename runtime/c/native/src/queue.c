@@ -172,6 +172,7 @@ static native_queue_settlement settle_pending(native_device *device, bool poll)
     if (!poll && device->backend.kind == WGPUBackendType_D3D12)
         return native_d3d12_drain_pending(device);
     native_queue_settlement result = {.complete = true};
+    bool running = false; /* An accepted submission was seen still running. */
     native_pending **cursor = &device->pending;
     while (*cursor) {
         native_pending *pending = *cursor;
@@ -190,6 +191,16 @@ static native_queue_settlement settle_pending(native_device *device, bool poll)
             cursor = &pending->next;
             continue;
         }
+        /* A queue finishes in submission order, so what follows a running
+         * submission is running too. Asking for each would make every write
+         * and submit cost as much as the queue is long. A refused submission
+         * proves nothing about later ones, and D3D12 polls also advance the
+         * submission itself, so there all are asked. */
+        if (poll && running && device->backend.kind != WGPUBackendType_D3D12 &&
+            native_command_in_flight(&pending->native)) {
+            cursor = &pending->next;
+            continue;
+        }
         /* Blocking settlement waits each accepted submission's own fence and
          * recovers (queue idle) only a refused or uncertain one. */
         native_failure failure = poll ? native_command_poll(&pending->native) :
@@ -197,6 +208,7 @@ static native_queue_settlement settle_pending(native_device *device, bool poll)
             native_command_recover(&pending->native);
         if (poll && failure.status == NATIVE_PENDING) {
             result.complete = false;
+            if (native_command_in_flight(&pending->native)) running = true;
             cursor = &pending->next;
             continue;
         }
@@ -238,10 +250,8 @@ static native_queue_settlement settle_pending(native_device *device, bool poll)
     return result;
 }
 
-static native_queue_settlement consume_settlement(native_device *device, bool poll)
+static native_queue_settlement take_settlement(native_device *device, bool poll, native_failure flushed)
 {
-    /* Open Metal writes join the pending list before anything settles or waits. */
-    native_failure flushed = native_flush_metal_writes(device);
     native_queue_settlement result = settle_pending(device, poll);
     if (flushed.status != NATIVE_OK && result.failure.status == NATIVE_OK) result.failure = flushed;
     if (device->retired_failure.status != NATIVE_OK) {
@@ -251,6 +261,12 @@ static native_queue_settlement consume_settlement(native_device *device, bool po
         device->retired_failure_serial = 0;
     }
     return result;
+}
+
+static native_queue_settlement consume_settlement(native_device *device, bool poll)
+{
+    /* Open Metal writes join the pending list before anything settles or waits. */
+    return take_settlement(device, poll, native_flush_metal_writes(device));
 }
 
 native_queue_settlement native_settle_pending(native_device *device)
@@ -272,7 +288,7 @@ native_queue_settlement native_settle_routine(native_device *device)
 native_failure native_poll_metal_buffer_in_flight(native_device *device, const native_buffer *buffer, bool *in_flight)
 {
     /* Retires finished work without committing open writes, which may be the owner. */
-    native_queue_settlement result = settle_pending(device, true);
+    native_queue_settlement result = take_settlement(device, true, native_failure_status(NATIVE_OK));
     *in_flight = result.failure.status == NATIVE_OK && doe_mtl_buffer_owner(buffer->handle.metal) != NULL;
     return result.failure.status == NATIVE_PENDING ? native_failure_status(NATIVE_OK) : result.failure;
 }
@@ -662,7 +678,10 @@ void wgpuQueueSubmit(WGPUQueue handle, size_t count, const WGPUCommandBuffer *ha
     native_device_retain(device);
     native_lock(device);
     native_failure failure = native_failure_status(native_device_result(device));
-    if (failure.status == NATIVE_OK) failure = native_settle_routine(device).failure;
+    /* This submission takes the open Metal writes over, so they stay open. */
+    if (failure.status == NATIVE_OK)
+        failure = device->backend.kind == WGPUBackendType_Metal ?
+            take_settlement(device, true, native_failure_status(NATIVE_OK)).failure : native_settle_routine(device).failure;
     for (size_t i = 0; failure.status == NATIVE_OK && i < count; ++i) {
         pending->resources[i] = (doe_resource_commands *)handles[i];
         if (doe_resource_commands_device(pending->resources[i]) != device)

@@ -259,6 +259,16 @@ doe_mtl_status doe_mtl_buffer_write(doe_mtl_buffer *buffer, uint64_t offset,
     return DOE_MTL_OK;
 }
 
+doe_mtl_status doe_mtl_buffer_write_unused(doe_mtl_buffer *buffer, uint64_t offset,
+    const void *bytes, size_t size) {
+    if (buffer == NULL || bytes == NULL || !doe_mtl_range(buffer->size, offset, size)) return DOE_MTL_RANGE;
+    if (buffer->memory != DOE_MTL_SHARED) return DOE_MTL_UNSUPPORTED;
+    unsigned char *contents = buffer->context->native.contents(buffer->context->native.userdata, buffer->native);
+    if (contents == NULL) return DOE_MTL_NATIVE_FAILURE;
+    memcpy(contents + (size_t)offset, bytes, size);
+    return DOE_MTL_OK;
+}
+
 doe_mtl_status doe_mtl_buffer_host_range(doe_mtl_buffer *buffer, uint64_t offset,
     size_t size, const void **out) {
     static const unsigned char empty = 0;

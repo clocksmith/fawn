@@ -17,9 +17,8 @@ doe_mtl_status doe_mtl_objc_command(void *userdata, void *queue, void **out,
     return doe_mtl_fail(DOE_MTL_OK, "commandBufferWithUnretainedReferences", error);
 }
 
-doe_mtl_status doe_mtl_objc_copy(void *userdata, void *command, void *source,
-    size_t source_offset, void *destination, size_t destination_offset, size_t length,
-    doe_mtl_error *error) {
+doe_mtl_status doe_mtl_objc_copy(void *userdata, void *command,
+    const doe_mtl_native_copy *copies, size_t count, doe_mtl_error *error) {
     doe_mtl_objc *runtime = userdata;
     void *pool = doe_mtl_objc_pool(runtime);
     void *encoder;
@@ -29,8 +28,9 @@ doe_mtl_status doe_mtl_objc_copy(void *userdata, void *command, void *source,
         doe_mtl_objc_drain(runtime, pool);
         return doe_mtl_fail(DOE_MTL_NATIVE_FAILURE, "blitCommandEncoder", error);
     }
-    runtime->copy_call(encoder, runtime->copy_buffer,
-        source, source_offset, destination, destination_offset, length);
+    for (size_t i = 0; i < count; ++i)
+        runtime->copy_call(encoder, runtime->copy_buffer, copies[i].source, copies[i].source_offset,
+            copies[i].destination, copies[i].destination_offset, copies[i].size);
     doe_mtl_objc_void(runtime, encoder, runtime->end_encoding);
     doe_mtl_objc_drain(runtime, pool);
     return doe_mtl_fail(DOE_MTL_OK, "copyFromBuffer:sourceOffset:toBuffer:destinationOffset:size:", error);

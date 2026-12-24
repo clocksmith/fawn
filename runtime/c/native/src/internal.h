@@ -92,10 +92,14 @@ typedef struct native_device {
      * recording and keeps this source until proven acceptance. */
     native_command_handle access_batch;
     const void *access_batch_memory;
-    /* Metal: one open command of staged queue writes (metal_writes.c). */
+    /* Metal: one open command that owns the staged queue writes listed here,
+     * and the buffer small writes are staged in (metal_writes.c). */
     native_command_handle metal_writes;
+    doe_mtl_buffer_copy *metal_write_copies;
     uint32_t metal_write_count;
     uint64_t metal_write_bytes;
+    doe_mtl_buffer *metal_staging;
+    size_t metal_staging_used;
     /* GPU-state snapshots (snapshot.c), all under the mutex. write_marks is set
      * once, before the first shader module; mark_sink is the hidden mark
      * binding of dispatches outside a branch; snapshot is the one live owner. */
@@ -453,6 +457,11 @@ bool native_metal_host_copies(native_device *, doe_resource_commands *const *, s
 /* Metal staged queue writes (metal_writes.c); caller holds the device mutex. */
 native_failure native_metal_write_record(native_device *, native_buffer *, uint64_t, const void *, size_t);
 native_failure native_flush_metal_writes(native_device *device);
+/* Starts a recording: with the open writes at its head, whose number `writes`
+ * gets, or empty. A recording that fails goes to _abandon instead of being
+ * released: its writes are then submitted alone. */
+native_failure native_metal_begin_recording(native_device *device, native_command_handle *commands, uint32_t *writes);
+native_failure native_metal_abandon_recording(native_device *device, native_command_handle *commands, uint32_t writes);
 void native_release_metal_writes(native_device *device);
 native_command_handle native_take_access_batch(native_device *device);
 void native_release_access_batch(native_device *device);

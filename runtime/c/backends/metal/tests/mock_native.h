@@ -37,7 +37,7 @@ typedef struct mock_native {
     unsigned created;
     unsigned released;
     unsigned closes;
-    unsigned copies;
+    unsigned copies, copy_passes;
     unsigned fills;
     unsigned dispatches, guard_batches, guard_normalizations, guard_barriers;
     uint32_t guard_normal_groups[8];
