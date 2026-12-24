@@ -179,10 +179,45 @@ static void whole_pass(void)
     assert(!doe_dx_pass_states_begin(&commands, draws, DRAWS, NULL, &pass) && !pass);
 }
 
+/* Copies that must follow what the list did with their buffers before. */
+static void ordered_copies(void)
+{
+    const D3D12_RESOURCE_STATES copy = D3D12_RESOURCE_STATE_COPY_DEST, uav = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
+    const D3D12_RESOURCE_STATES source = D3D12_RESOURCE_STATE_COPY_SOURCE;
+    sdk_list list = {.iface={.lpVtbl=&list_methods}};
+    doe_dx_native_context context = {0};
+    ID3D12Resource resources[3] = {0};
+    doe_dx_native_buffer stored = {.resource=&resources[0]}, copied = {.resource=&resources[1]}, untouched = {.resource=&resources[2]};
+    doe_dx_native_commands commands = {.context=&context,.list=&list.iface,.serial=++context.recording_serial};
+    const doe_dx_buffer_state use = {&stored, uav};
+    assert(doe_dx_hold_buffers(&commands, &use, 1));
+    doe_dx_native_buffer *target = &copied;
+    doe_dx_settle_tracked(&commands, &target, 1);
+    assert(!list.barrier_calls && copied.held_state == copy);
+    /* The transition of a stored buffer waits for its writes. One that already
+     * takes copies leaves that state and comes back; an unused one needs nothing. */
+    doe_dx_native_buffer *const all[3] = {&stored, &copied, &untouched};
+    doe_dx_native_order_buffers(&commands, all, 3);
+    assert(list.barrier_calls == 3 && list.barrier_count == 3);
+    expect_transition(&list, 0, &resources[0], uav, copy);
+    expect_transition(&list, 1, &resources[1], copy, source);
+    expect_transition(&list, 2, &resources[1], source, copy);
+    /* After an operation that does not report its buffers, any may have been copied to. */
+    doe_dx_settle_buffers(&commands);
+    assert(commands.untracked && list.barrier_calls == 3);
+    doe_dx_native_order_buffers(&commands, all, 3);
+    assert(list.barrier_calls == 5 && list.barrier_count == 9);
+    for (unsigned i = 0; i < 3; ++i) {
+        expect_transition(&list, 3 + i, &resources[i], copy, source);
+        expect_transition(&list, 6 + i, &resources[i], source, copy);
+    }
+}
+
 int main(void)
 {
     same_depth_texture();
     whole_pass();
+    ordered_copies();
     const D3D12_RESOURCE_STATES copy = D3D12_RESOURCE_STATE_COPY_DEST, uav = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
     const D3D12_RESOURCE_STATES srv = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     const D3D12_RESOURCE_STATES cbv = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
@@ -351,7 +386,7 @@ int main(void)
     assert(doe_dx_same_resources(&x, &y));
     y.buffer_count = 1;
     assert(!doe_dx_same_resources(&x, &y));
-    puts("PASS actual SDK CPU tracked buffer states (implicit first-use promotion, UAV->UAV barrier, read unions, "
+    puts("PASS actual SDK CPU tracked buffer states (implicit first-use promotion, UAV->UAV barrier, read unions, ordered copies, "
         "write->read, indirect arguments, single-call batching, copy-named and full settles, untracked fallback, "
         "barrier-free row copies from one source, whole-pass unions of many draws, "
         "barrier-free Close, stale serial), unheld round trip, recorded binding skips and descriptor reuse "

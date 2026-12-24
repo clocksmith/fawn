@@ -558,7 +558,10 @@ submission each (Dawn likewise records writes into its pending command context,
 QueueD3D12.cpp:111-123, DeviceD3D12.cpp:544-578). The next queue submission
 adopts that command, orders the written DEFAULT buffers with a COPY_DEST to
 COPY_SOURCE to COPY_DEST transition pair and records its own work after them, so
-one ExecuteCommandLists call and one fence signal carry both. A READBACK
+one ExecuteCommandLists call and one fence signal carry both. While submissions
+share an open recording (`native/src/queue_bundle.c`), writes and zero fills record
+straight into that one instead, and only a buffer that it already uses gets the
+ordering pair. A READBACK
 destination, any other recording (texture/surface work, internal transfers), a
 CPU read, a map, a work-done drain, the 64th write or 16 MiB of writes submit the
 open command on its own first. Repeated DEFAULT destinations stay in-list behind
@@ -566,7 +569,9 @@ ordering barriers; fixed-state READBACK still requires a separate execution. A
 retained copy log re-records the writes if the adopting submission fails to
 record, so earlier writes are never lost. `native/tests/d3d12_write_batch.c`
 (actual frontend, typed call seam), `tests/test_write_order.c` (backend seam)
-and `native/tests/write_order.c` (public ABI, physical) are its checks. A buffer released
+and `native/tests/write_order.c` (public ABI, physical) are its checks. The pair is
+recorded only for a buffer that rests in COPY_DEST: the transition into COPY_DEST
+from another state orders the writes on its own. A buffer released
 before any observation needs no fill. The fill returns after known-fenced queue
 acceptance. The common pending
 owner retains that initialization until terminal observation; CPU access still

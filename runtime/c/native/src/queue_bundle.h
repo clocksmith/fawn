@@ -2,7 +2,7 @@
 #ifndef DOE_NATIVE_QUEUE_BUNDLE_H
 #define DOE_NATIVE_QUEUE_BUNDLE_H
 #include "internal.h"
-/* Submissions that share one Vulkan recording (queue_bundle.c). The caller of
+/* Submissions that share one recording (queue_bundle.c). The caller of
  * every function holds the device mutex. */
 
 /* The open recording that this submission may continue, or NULL. */
@@ -21,6 +21,8 @@ bool native_bundle_admits(const native_device *device, const native_pending *pen
 /* Whether a new recording waits for more: an idle queue gets its first work at once. */
 bool native_bundle_waits(const native_device *device, const native_pending *pending);
 void native_bundle_begin(native_device *device, native_pending *pending);
+/* The open recording holds a queue write of this size too. */
+native_failure native_bundle_wrote(native_device *device, uint64_t bytes);
 /* The open recording holds a part of a submission that failed, so none of it can run. */
 void native_bundle_abandon(native_device *device, native_failure failure);
 /* How long work takes: when the queue got a recording, and how many items one
@@ -29,6 +31,7 @@ void native_bundle_started(native_device *device, native_pending *pending);
 void native_bundle_finished(native_device *device, const struct timespec *started, uint64_t work);
 /* When the progress worker has to hand over what is open, if anything is. */
 bool native_bundle_due(const native_device *device, struct timespec *due);
-/* Imported images carry semaphores of their own and may refuse a recording. */
+/* Imported images carry semaphores of their own, and frames of a surface wait
+ * for their work: they may refuse a recording. */
 void native_bundle_forbid(native_device *device);
 #endif

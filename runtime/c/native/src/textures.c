@@ -2,6 +2,7 @@
 #include "internal.h"
 #include "surface.h"
 #include "metal_frontend.h"
+#include "d3d12_frontend.h"
 #include "d3d12_texture.h"
 #include <stdlib.h>
 
@@ -215,6 +216,19 @@ void wgpuTextureRelease(WGPUTexture texture)
     doe_resource_texture_release((doe_resource_texture *)texture);
     native_surface_finish_release(hold);
 }
+#if defined(_WIN32)
+/* Enough to tell large from small: the other levels and the alignment are left out. */
+static uint64_t first_level_bytes(const doe_resource_texture *texture)
+{
+    const doe_resource_texture_desc *desc = doe_resource_texture_description(texture);
+    doe_resource_format_properties format;
+    if (doe_resource_format_properties_get(desc->format, UINT32_MAX, &format) != DOE_RESOURCE_OK) return 0;
+    const uint64_t blocks = (uint64_t)((desc->width + format.block_width - 1) / format.block_width) *
+        ((desc->height + format.block_height - 1) / format.block_height);
+    return blocks * desc->depth_or_layers * desc->samples * format.block_bytes;
+}
+#endif
+
 void wgpuTextureDestroy(WGPUTexture handle)
 {
     doe_resource_texture *texture = (doe_resource_texture *)handle;
@@ -250,6 +264,7 @@ void wgpuTextureDestroy(WGPUTexture handle)
 #if defined(_WIN32)
     } else if (device->backend.kind == WGPUBackendType_D3D12 && payload && payload->d3d12 && !payload->shared_memory) {
         native_progress_pending(device);
+        native_d3d12_release_soon(device, doe_dx_texture_owner(payload->d3d12), first_level_bytes(texture));
         doe_dx_status evicted = doe_dx_texture_evict(payload->d3d12);
         if (evicted != DOE_DX_OK && evicted != DOE_DX_BUSY) abort();
 #endif

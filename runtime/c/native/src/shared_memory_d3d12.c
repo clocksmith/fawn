@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * Pinned Dawn DXGI ABI composed with canonical resources and pending commands.
  * Imported waits retain their native handles on the existing GPU command owner. */
+#include "queue_bundle.h"
 #include "shared_memory_internal.h"
 #include "d3d12_texture.h"
 #include <stdlib.h>
@@ -81,6 +82,7 @@ WGPUSharedTextureMemory native_d3d12_import_shared_memory(native_device *device,
     memory->magic=SHARED_MEMORY_MAGIC; atomic_init(&memory->references,1);
     memory->device=device; native_device_retain(device);
     native_lock(device);
+    native_bundle_forbid(device);
     native_failure failure=native_failure_status(native_device_result(device));
     doe_dx_error detail={0};
     if (failure.status==NATIVE_OK) failure=result(doe_dx_shared_texture_import(device->backend.value.d3d12.context,

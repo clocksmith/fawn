@@ -373,7 +373,7 @@ void wgpuQueueWriteBuffer(WGPUQueue handle, WGPUBuffer buffer_handle,
          * An idle buffer keeps the direct CPU write. Vulkan does the same with
          * one queue-ordered staged copy submission per such write. */
         bool metal_in_flight = false, vulkan_in_flight = false;
-        if (device->backend.kind == WGPUBackendType_D3D12) failure = native_settle_routine(device).failure;
+        if (device->backend.kind == WGPUBackendType_D3D12) failure = native_observe_finished(device);
         else if (device->backend.kind == WGPUBackendType_Metal && device->backend.upload_policy == DOE_NATIVE_UPLOAD_DEFAULT) {
             failure = native_poll_metal_buffer_in_flight(device, payload, &metal_in_flight);
         } else if (device->backend.kind == WGPUBackendType_Vulkan && device->backend.upload_policy == DOE_NATIVE_UPLOAD_DEFAULT) {

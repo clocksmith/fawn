@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "d3d12_frontend.h"
+#include "pending.h"
+#include "queue_bundle.h"
 #include <stdlib.h>
 
 #if defined(_WIN32)
@@ -51,7 +53,7 @@ static native_failure upload(native_buffer *buffer, uint64_t offset,
     if (failure.status == NATIVE_OK) {
         bool recorded = false;
         failure = native_d3d12_write_record(device, slice.buffer, slice.offset, payload->allocation,
-            offset, size, &recorded);
+            payload->memory, offset, size, &recorded);
         /* The retained write log or a submitted copy now owns this initialization. */
         if (replaces_zero && recorded) unlink_deferred(device, payload);
     }
@@ -60,28 +62,42 @@ static native_failure upload(native_buffer *buffer, uint64_t offset,
 }
 #endif
 
+#if defined(_WIN32)
+static native_failure fill(native_device *device, doe_dx_commands *commands, const native_d3d12_buffer *payload)
+{
+    doe_dx_buffer *zero = NULL;
+    doe_dx_error error = {0};
+    doe_dx_status status = doe_dx_zero_upload_acquire(device->backend.value.d3d12.context,
+        (size_t)payload->allocation_size, &zero, &error);
+    if (status == DOE_DX_OK)
+        status = doe_dx_commands_copy(commands, zero, 0, payload->allocation, 0, payload->allocation_size, &error);
+    doe_dx_buffer_release(zero);
+    return native_failure_d3d12(status, &error);
+}
+#endif
+
 native_failure native_d3d12_materialize_zero(native_device *device)
 {
 #if defined(_WIN32)
     if (device->backend.kind != WGPUBackendType_D3D12 || !device->backend.value.d3d12.deferred_zero)
         return native_failure_status(NATIVE_OK);
+    /* No recording has used these buffers yet, so the open one can fill them at any point. */
+    const native_pending *shared = native_bundle_open(device);
+    while (shared && device->backend.value.d3d12.deferred_zero) {
+        native_d3d12_buffer *payload = device->backend.value.d3d12.deferred_zero;
+        native_failure filled = fill(device, shared->native.value.d3d12.commands, payload);
+        if (filled.status != NATIVE_OK) return filled;
+        unlink_deferred(device, payload);
+    }
+    if (shared) return native_failure_status(NATIVE_OK);
     native_command_handle command = {0};
     native_failure failure = native_command_create(&device->backend, &command);
     if (failure.status != NATIVE_OK) return failure;
     /* Record every fill before unlinking any: a failure discards the whole
      * command and leaves every buffer deferred, never half-published. */
     for (native_d3d12_buffer *payload = device->backend.value.d3d12.deferred_zero;
-         payload && failure.status == NATIVE_OK; payload = payload->next_deferred) {
-        doe_dx_buffer *zero = NULL;
-        doe_dx_error error = {0};
-        doe_dx_status status = doe_dx_zero_upload_acquire(device->backend.value.d3d12.context,
-            (size_t)payload->allocation_size, &zero, &error);
-        if (status == DOE_DX_OK)
-            status = doe_dx_commands_copy(command.value.d3d12.commands, zero, 0,
-                payload->allocation, 0, payload->allocation_size, &error);
-        failure = native_failure_d3d12(status, &error);
-        doe_dx_buffer_release(zero);
-    }
+         payload && failure.status == NATIVE_OK; payload = payload->next_deferred)
+        failure = fill(device, command.value.d3d12.commands, payload);
     if (failure.status != NATIVE_OK) {
         if (native_command_release(&command) != NATIVE_OK) abort();
         return failure;
@@ -175,12 +191,22 @@ void native_d3d12_buffer_close(native_buffer *buffer)
     buffer->handle.d3d12 = NULL;
 }
 
+#if defined(_WIN32)
+void native_d3d12_release_soon(native_device *device, const doe_dx_commands *user, uint64_t bytes)
+{
+    const native_pending *shared = native_bundle_open(device);
+    if (shared && user == shared->native.value.d3d12.commands && bytes >= NATIVE_RELEASE_SOON_BYTES)
+        native_hand_over_quietly(device);
+}
+#endif
+
 native_failure native_d3d12_buffer_evict(native_buffer *buffer)
 {
 #if defined(_WIN32)
     native_d3d12_buffer *payload = buffer->handle.d3d12;
     if (!payload) return native_failure_status(NATIVE_OK);
     if (payload->zero_deferred) unlink_deferred(buffer->device, payload);
+    native_d3d12_release_soon(buffer->device, doe_dx_buffer_owner(payload->allocation), payload->allocation_size);
     /* Publish open copies to their existing pending owner before rejecting new
      * recordings. Even a failed signal keeps the command's allocation leases. */
     native_failure failure = native_d3d12_flush_writes(buffer->device);

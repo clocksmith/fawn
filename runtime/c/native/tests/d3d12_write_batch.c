@@ -3,6 +3,8 @@
  * call seam: which copies each command records, in which order, and when it is
  * submitted. A call ledger only; no GPU, data or ordering-on-hardware claim. */
 #include "../src/d3d12_frontend.h"
+#include "../src/pending.h"
+#include "../src/queue_bundle.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,12 +27,15 @@ typedef struct control {
     doe_dx_status copy_status;
     native_result create_status, submit_status;
     bool reject_before_submit;
+    native_pending *shared; /* The recording that submissions share, while one is open. */
+    uint64_t shared_bytes;
 } control;
 static control seen;
 
 /* These controls do not exercise destruction; an unexpected path must fail
  * rather than resolving against a real backend with these ledger-only handles. */
 void native_progress_pending(native_device *device) { (void)device; abort(); }
+void native_hand_over_quietly(native_device *device) { (void)device; abort(); }
 doe_dx_status doe_dx_buffer_evict(doe_dx_buffer *buffer) { (void)buffer; abort(); }
 uint64_t native_allocation_bound(const native_device *device)
 {
@@ -184,6 +189,40 @@ native_failure native_submit_backend_commands(native_device *device, native_comm
 {
     return native_submit_backend_commands_async(device, commands);
 }
+/* The shared recording: its owner (queue_bundle.c) is outside this control. */
+native_pending *native_bundle_open(native_device *device)
+{
+    (void)device;
+    return seen.shared;
+}
+native_failure native_bundle_wrote(native_device *device, uint64_t bytes)
+{
+    (void)device;
+    assert(seen.shared);
+    seen.shared_bytes += bytes;
+    return native_failure_status(NATIVE_OK);
+}
+native_failure native_hand_over(native_device *device)
+{
+    if (!seen.shared) return native_failure_status(NATIVE_OK);
+    native_command_handle commands = seen.shared->native;
+    seen.shared = NULL;
+    return native_submit_backend_commands_async(device, commands);
+}
+doe_dx_commands *doe_dx_buffer_owner(const doe_dx_buffer *buffer)
+{
+    doe_dx_commands *commands = seen.shared ? seen.shared->native.value.d3d12.commands : NULL;
+    for (unsigned i = 0; commands && i < commands->held_count; ++i)
+        if (commands->held[i] == buffer) return commands;
+    return NULL;
+}
+doe_dx_status doe_dx_commands_order_buffer(doe_dx_commands *commands, doe_dx_buffer *buffer, doe_dx_error *error)
+{
+    (void)error;
+    assert(buffer->memory == DOE_DX_DEFAULT && commands->count < OPS);
+    commands->ops[commands->count++] = (op){.kind='b',.destination=buffer->id};
+    return DOE_DX_OK;
+}
 /* Retires every recorded submission: the pending owner's terminal release. */
 static void retire(void)
 {
@@ -204,8 +243,58 @@ static native_buffer make(native_device *device, uint64_t size, bool readback)
     return buffer;
 }
 
+/* While submissions share an open recording, writes and zero fills go straight
+ * into it: after everything recorded before them, and never into the log. */
+static void shared_recording(void)
+{
+    native_device device = {0};
+    device.backend.kind = WGPUBackendType_D3D12;
+    unsigned char bytes[256] = {1};
+    native_buffer a = make(&device, 256, false), b = make(&device, 256, false), readback = make(&device, 256, true);
+    native_pending open = {0};
+    assert(native_command_create(&device.backend, &open.native).status == NATIVE_OK);
+    seen.shared = &open;
+    doe_dx_commands *commands = open.native.value.d3d12.commands;
+    const unsigned created = seen.commands;
+    /* A whole write needs no fill of its own buffer. */
+    assert(native_d3d12_buffer_write(&a, 0, bytes, 256).status == NATIVE_OK);
+    assert(commands->count == 1 && copy_is(&commands->ops[0], id(&a), 0, 256) && seen.shared_bytes == 256);
+    /* A partial write fills the buffer first, and only what the recording already uses gets ordered. */
+    assert(native_d3d12_buffer_write(&b, 64, bytes, 64).status == NATIVE_OK);
+    assert(commands->count == 4 && copy_is(&commands->ops[1], id(&b), 0, 256));
+    assert(commands->ops[2].kind == 'b' && commands->ops[2].destination == id(&b));
+    assert(copy_is(&commands->ops[3], id(&b), 64, 64) && seen.shared_bytes == 320);
+    assert(!device.backend.value.d3d12.deferred_zero && !device.backend.value.d3d12.writes);
+    /* A refused copy adds nothing. */
+    seen.copy_status = DOE_DX_RANGE;
+    native_buffer refused = make(&device, 256, false);
+    assert(native_d3d12_buffer_write(&refused, 0, bytes, 256).status != NATIVE_OK);
+    assert(commands->count == 4 && seen.shared_bytes == 320 && refused.handle.d3d12->zero_deferred);
+    seen.copy_status = DOE_DX_OK;
+    native_d3d12_buffer_close(&refused);
+    /* Two writes to READBACK memory have no order in one recording: the second hands it over. */
+    assert(native_d3d12_buffer_write(&readback, 0, bytes, 128).status == NATIVE_OK);
+    assert(commands->count == 5 && !seen.submitted_count && seen.commands == created);
+    assert(native_d3d12_buffer_write(&readback, 0, bytes, 64).status == NATIVE_OK);
+    assert(seen.submitted_count == 1 && seen.submitted[0] == commands && commands->count == 5 && !seen.shared);
+    assert(native_d3d12_flush_writes(&device).status == NATIVE_OK && seen.submitted_count == 2);
+    assert(seen.submitted[1]->count == 1 && copy_is(&seen.submitted[1]->ops[0], id(&readback), 0, 64));
+    retire();
+    /* Any other recording hands over what is open first. */
+    assert(native_command_create(&device.backend, &open.native).status == NATIVE_OK);
+    seen.shared = &open;
+    assert(native_d3d12_prepare_recording(&device).status == NATIVE_OK && !seen.shared && seen.submitted_count == 1);
+    retire();
+    native_d3d12_buffer_close(&a);
+    native_d3d12_buffer_close(&b);
+    native_d3d12_buffer_close(&readback);
+    native_d3d12_writes_close(&device.backend);
+    assert(!seen.live && !seen.live_commands);
+    seen = (control){0};
+}
 int main(void)
 {
+    shared_recording();
     native_device device = {0};
     device.backend.kind = WGPUBackendType_D3D12;
     device.backend.value.d3d12.caps.limits.uniform_offset_alignment = 256;
@@ -229,7 +318,7 @@ int main(void)
     assert(copy_is(&work->ops[0], id(&a), 0, 4096) && copy_is(&work->ops[1], id(&b), 0, 4096));
     assert(doe_dx_commands_copy(work, a.handle.d3d12->allocation, 0, b.handle.d3d12->allocation, 0, 64, NULL) == DOE_DX_OK);
     assert(native_submit_backend_commands_async(&device, adopted).status == NATIVE_OK);
-    native_d3d12_writes_submitted(&device);
+    assert(native_d3d12_writes_submitted(&device) == 8192);
     assert(seen.submitted_count == 1 && seen.submitted[0] == work && work->count == 4);
     /* Nothing remains open: flushing is a no-op. */
     assert(native_d3d12_flush_writes(&device).status == NATIVE_OK && seen.submitted_count == 1);
@@ -319,6 +408,6 @@ int main(void)
     assert(seen.live && seen.live_commands == 1);
     native_d3d12_writes_close(&device.backend);
     assert(!seen.live && !seen.live_commands && !seen.submitted_count && !device.backend.value.d3d12.writes);
-    puts("PASS actual Windows queue-write batch owner: one open command in call order, adoption with ordering before the submission's work, rejected adoption re-recorded exactly and retained across a failed rebuild, in-list same-destination ordering and observation flushes, rejected copies, READBACK separation, 64-write and 16 MiB bounds and discard at final release; call ledger only, no GPU");
+    puts("PASS actual Windows queue-write batch owner: one open command in call order, adoption with ordering before the submission's work, rejected adoption re-recorded exactly and retained across a failed rebuild, in-list same-destination ordering and observation flushes, rejected copies, READBACK separation, 64-write and 16 MiB bounds, discard at final release, and writes and fills into a recording that submissions share; call ledger only, no GPU");
     return 0;
 }

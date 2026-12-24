@@ -2,6 +2,7 @@
 #include "surface.h"
 #include "d3d12_texture_desc.h"
 #include "d3d12_frontend.h"
+#include "queue_bundle.h"
 #include <stdlib.h>
 #if defined(_WIN32)
 static const WGPUTextureUsage usages=WGPUTextureUsage_RenderAttachment|WGPUTextureUsage_CopySrc|
@@ -88,6 +89,7 @@ void native_d3d12_surface_configure(native_surface *surface,const WGPUSurfaceCon
     native_pending *reservation=NULL;doe_dx_surface *created=NULL;bool existing=surface->d3d12!=NULL;
     if(existing&&surface->device!=device)failure=native_failure_status(NATIVE_UNSUPPORTED);
     native_lock(device);
+    native_bundle_forbid(device);
     if(failure.status==NATIVE_OK)failure=native_failure_status(native_device_result(device));
     if(failure.status==NATIVE_OK)failure=native_settle_pending(device).failure;
     if(failure.status==NATIVE_OK&&!existing){reservation=calloc(1,sizeof(*reservation));

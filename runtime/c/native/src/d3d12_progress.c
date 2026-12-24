@@ -168,3 +168,79 @@ native_failure native_d3d12_record_batch(native_device *device, native_command_h
     return native_failure_status(NATIVE_UNAVAILABLE);
 #endif
 }
+
+#if defined(_WIN32)
+/* The buffer or the texture that a command copies to, if it does. */
+static const native_buffer *copied_buffer(const doe_resource_command *record)
+{
+    switch (record->kind) {
+    case DOE_COMMAND_COPY_BUFFER: return doe_resource_buffer_native(record->value.copy.destination);
+    case DOE_COMMAND_CLEAR_BUFFER: return doe_resource_buffer_native(record->value.clear.buffer);
+    case DOE_COMMAND_RESOLVE_QUERY: return doe_resource_buffer_native(record->value.resolve.destination);
+    case DOE_COMMAND_BUFFER_TEXTURE:
+        return record->value.texture.direction == DOE_RESOURCE_BUFFER_TO_TEXTURE ? NULL :
+            doe_resource_buffer_native(record->value.texture.buffer);
+    default: return NULL;
+    }
+}
+
+static const native_texture *copied_texture(const doe_resource_command *record)
+{
+    if (record->kind == DOE_COMMAND_COPY_TEXTURE) return doe_resource_texture_native(record->value.blit.destination.texture);
+    return record->kind == DOE_COMMAND_BUFFER_TEXTURE && record->value.texture.direction == DOE_RESOURCE_BUFFER_TO_TEXTURE ?
+        doe_resource_texture_native(record->value.texture.texture) : NULL;
+}
+#endif
+
+/* D3D12 does not say that two copies to one place keep their order in one
+ * recording. Between submissions they have to: a transition orders those to a
+ * buffer in default memory (continue_batch). Readback memory has one fixed state,
+ * and for textures it is not worth it: those end the recording. */
+bool native_d3d12_continues(const native_pending *open, const native_pending *next)
+{
+#if defined(_WIN32)
+    const doe_dx_commands *shared = open->native.value.d3d12.commands;
+    for (size_t i = 0; i < next->count; ++i) {
+        size_t count = 0;
+        const doe_resource_command *record = doe_resource_commands_borrow(next->resources[i], &count);
+        for (; count; --count, ++record) {
+            const native_buffer *buffer = copied_buffer(record);
+            if (buffer && buffer->handle.d3d12->memory == DOE_DX_READBACK &&
+                doe_dx_buffer_owner(buffer->handle.d3d12->allocation) == shared) return false;
+            const native_texture *texture = copied_texture(record);
+            if (texture && doe_dx_texture_owner(texture->d3d12) == shared) return false;
+        }
+    }
+    return true;
+#else
+    (void)open; (void)next;
+    return false;
+#endif
+}
+
+native_failure native_d3d12_continue_batch(native_device *device, native_command_handle *native,
+    doe_resource_commands **resources, size_t count)
+{
+#if defined(_WIN32)
+    doe_dx_commands *shared = native->value.d3d12.commands;
+    native_failure failure = native_d3d12_materialize_zero(device);
+    const native_buffer *last = NULL;
+    for (size_t i = 0; failure.status == NATIVE_OK && i < count; ++i) {
+        size_t records = 0;
+        const doe_resource_command *record = doe_resource_commands_borrow(resources[i], &records);
+        for (; failure.status == NATIVE_OK && records; --records, ++record) {
+            const native_buffer *buffer = copied_buffer(record);
+            if (!buffer || buffer == last || doe_dx_buffer_owner(buffer->handle.d3d12->allocation) != shared) continue;
+            doe_dx_error error = {0};
+            failure = native_failure_d3d12(doe_dx_commands_order_buffer(shared, buffer->handle.d3d12->allocation, &error), &error);
+            last = buffer;
+        }
+    }
+    for (size_t i = 0; failure.status == NATIVE_OK && i < count; ++i)
+        failure = native_record_resource_commands(native, resources[i]);
+    return failure;
+#else
+    (void)device; (void)native; (void)resources; (void)count;
+    return native_failure_status(NATIVE_UNAVAILABLE);
+#endif
+}

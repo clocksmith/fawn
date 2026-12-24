@@ -98,7 +98,7 @@ typedef struct native_device {
     native_command_handle access_batch;
     const void *access_batch_memory;
     doe_vk_writes *vulkan_writes; /* Vulkan: queue writes for the next submission (vulkan_writes.c). */
-    struct { /* Vulkan: submissions that share one recording (queue_bundle.c). */
+    struct { /* Submissions that share one recording (queue_bundle.c). */
         struct native_pending *open;
         uint32_t limit; /* The most work one recording may hold. */
         uint64_t write_bytes;
@@ -436,6 +436,8 @@ native_queue_settlement native_d3d12_drain_pending(native_device *device);
  * and recovers on the backends that still wait at submit. */
 native_queue_settlement native_poll_pending(native_device *device);
 native_queue_settlement native_settle_routine(native_device *device);
+/* Retires finished work and reports its failure, but hands nothing over that is open. */
+native_failure native_observe_finished(native_device *device);
 /* Caller holds the device mutex. Settles before host access to buffer. */
 native_failure native_settle_for_buffer(native_device *device, const native_buffer *buffer);
 /* Metal: polls completions, then reports whether submitted work still uses the buffer (no wait). */

@@ -5,8 +5,12 @@
  * ExecuteCommandLists call under one fence. Every other recording, CPU read,
  * map or work-done wait first submits it on its own. A copy log (staging and
  * destination leases) rebuilds the writes if an adopted recording fails, so a
- * rejected submission never loses earlier writes. Caller holds the device mutex. */
+ * rejected submission never loses earlier writes. While submissions share an
+ * open recording (queue_bundle.c), writes go straight into that and the log is
+ * empty. Caller holds the device mutex. */
 #include "d3d12_frontend.h"
+#include "pending.h"
+#include "queue_bundle.h"
 #include <stdlib.h>
 
 #if defined(_WIN32)
@@ -89,15 +93,41 @@ native_failure native_d3d12_flush_writes(native_device *device)
 
 native_failure native_d3d12_prepare_recording(native_device *device)
 {
-    native_failure failure = native_d3d12_materialize_zero(device);
+    native_failure failure = native_hand_over(device);
+    if (failure.status == NATIVE_OK) failure = native_d3d12_materialize_zero(device);
     return failure.status == NATIVE_OK ? native_d3d12_flush_writes(device) : failure;
 }
 
 #if defined(_WIN32)
+/* A refused copy leaves the open recording as it was. */
+static native_failure write_shared(native_device *device, doe_dx_commands *shared,
+    const native_d3d12_write *write, bool *recorded)
+{
+    doe_dx_error error = {0};
+    if (doe_dx_buffer_owner(write->destination) == shared) {
+        native_failure ordered = native_failure_d3d12(doe_dx_commands_order_buffer(shared, write->destination, &error), &error);
+        if (ordered.status != NATIVE_OK) return ordered;
+    }
+    native_failure failure = record(shared, write);
+    if (failure.status != NATIVE_OK) return failure;
+    *recorded = true;
+    return native_bundle_wrote(device, write->size);
+}
+
 native_failure native_d3d12_write_record(native_device *device, doe_dx_buffer *staging, uint64_t source_offset,
-    doe_dx_buffer *destination, uint64_t offset, uint64_t size, bool *recorded)
+    doe_dx_buffer *destination, doe_dx_memory destination_memory, uint64_t offset, uint64_t size, bool *recorded)
 {
     *recorded = false;
+    const native_d3d12_write write = {staging, destination, source_offset, offset, size};
+    const native_pending *shared = native_bundle_open(device);
+    if (shared) {
+        /* READBACK memory has one fixed state, so nothing orders two writes to it in one recording. */
+        const bool separate = destination_memory == DOE_DX_READBACK &&
+            doe_dx_buffer_owner(destination) == shared->native.value.d3d12.commands;
+        if (!separate) return write_shared(device, shared->native.value.d3d12.commands, &write, recorded);
+        native_failure handed = native_hand_over(device);
+        if (handed.status != NATIVE_OK) return handed;
+    }
     native_d3d12_writes *writes = device->backend.value.d3d12.writes;
     if (!writes) {
         writes = calloc(1, sizeof(*writes));
@@ -119,7 +149,6 @@ native_failure native_d3d12_write_record(native_device *device, doe_dx_buffer *s
     }
     native_failure failure = ensure_open(device, writes);
     if (failure.status != NATIVE_OK) return failure;
-    native_d3d12_write write = {staging, destination, source_offset, offset, size};
     if (doe_dx_buffer_retain(staging) != DOE_DX_OK) return native_failure_status(NATIVE_FAILURE);
     if (doe_dx_buffer_retain(destination) != DOE_DX_OK) {
         doe_dx_buffer_release(staging);
@@ -171,9 +200,12 @@ native_failure native_d3d12_adopt_writes(native_device *device, native_command_h
     return native_failure_status(NATIVE_OK);
 }
 
-void native_d3d12_writes_submitted(native_device *device)
+uint64_t native_d3d12_writes_submitted(native_device *device)
 {
-    drop_log(device->backend.value.d3d12.writes);
+    native_d3d12_writes *writes = device->backend.value.d3d12.writes;
+    const uint64_t bytes = writes->bytes;
+    drop_log(writes);
+    return bytes;
 }
 
 void native_d3d12_writes_rejected(native_device *device, native_command_handle *adopted)

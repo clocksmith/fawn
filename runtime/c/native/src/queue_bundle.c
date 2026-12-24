@@ -1,18 +1,20 @@
 /* SPDX-License-Identifier: MIT
- * Small submissions cost the Vulkan driver and the GPU much more one by one than
- * in one recording. For a queue that asks for it (doeNativeQueueBundle), the
+ * Small submissions cost the driver and the GPU much more one by one than in one
+ * recording. For a queue that asks for it (doeNativeQueueBundle), the
  * recording of a submission stays open and the next submissions continue it, as
  * if the program had passed all their command buffers to one wgpuQueueSubmit.
  * Validation, errors, single use, resource states and the order on the queue are
- * those of the calls; only vkQueueSubmit waits. The open recording is not on the
+ * those of the calls; only the driver's submit waits. The open recording is not on the
  * pending list: everything that settles, waits or makes a recording of its own
  * hands it over first (native_hand_over).
  * Work items are dispatches and draws. The limits count them, not submissions,
  * because one submission may hold any number of them. An unproven item counts as
- * several (its weight): nobody knows yet how long it takes. */
+ * several (its weight): nobody knows yet how long it takes.
+ * Vulkan and Direct3D 12 do this. */
 #include "pending.h"
 #include "queue_bundle.h"
 #include "vulkan_writes.h"
+#include "d3d12_frontend.h"
 #include "program_journal.h"
 #include "doe_native_queue.h"
 #include <stdlib.h>
@@ -34,6 +36,9 @@
  * says nothing about the first real pass. */
 #define BUNDLE_UNPROVEN 8u
 #define BUNDLE_GROWTH 4u
+/* On Direct3D more than this leaves the GPU without work for longer than it saves
+ * (applications on AMD's driver). */
+#define BUNDLE_D3D12_ITEMS 16u
 /* Staging memory that one recording may keep, as for writes that wait. */
 #define BUNDLE_WRITE_BYTES (UINT64_C(16) << 20)
 
@@ -101,16 +106,24 @@ static bool enough(const native_device *device, uint64_t work)
     return device->bundle.item_ns && work > BUNDLE_ENOUGH_NS / device->bundle.item_ns;
 }
 
+static bool supported(const native_device *device)
+{
+    return device->backend.kind == WGPUBackendType_Vulkan || device->backend.kind == WGPUBackendType_D3D12;
+}
+
 static bool shares(const native_device *device)
 {
-    return device->backend.kind == WGPUBackendType_Vulkan && device->bundle.limit > 1 && !device->bundle.forbidden &&
+    return supported(device) && device->bundle.limit > 1 && !device->bundle.forbidden &&
         !device->snapshot && !device->access_batch.kind && !native_journal_enabled();
 }
 
 bool native_bundle_admits(const native_device *device, const native_pending *pending)
 {
     const native_pending *open = device->bundle.open;
-    return shares(device) && (!open || fits(device, open->work + pending->work, open->weight + pending->weight));
+    if (!shares(device)) return false;
+    if (!open) return true;
+    return fits(device, open->work + pending->work, open->weight + pending->weight) &&
+        (device->backend.kind != WGPUBackendType_D3D12 || native_d3d12_continues(open, pending));
 }
 
 bool native_bundle_reserve(native_pending *open, size_t count)
@@ -160,7 +173,13 @@ native_failure native_bundle_join(native_device *device, native_pending *pending
     return ends ? native_hand_over(device) : native_failure_status(NATIVE_OK);
 }
 
-/* The refused submission is partly in the recording, and Vulkan cannot take that
+native_failure native_bundle_wrote(native_device *device, uint64_t bytes)
+{
+    device->bundle.write_bytes += bytes;
+    return device->bundle.write_bytes >= BUNDLE_WRITE_BYTES ? native_hand_over(device) : native_failure_status(NATIVE_OK);
+}
+
+/* The refused submission is partly in the recording, and nothing can take that
  * out again. So a refusal that alone would be an error ends the others' work,
  * and thereby the device. The resource owner has admitted the commands before:
  * nothing it admits may be refused for its arguments while it is recorded. */
@@ -168,7 +187,8 @@ void native_bundle_abandon(native_device *device, native_failure failure)
 {
     native_pending *open = device->bundle.open;
     device->bundle.open = NULL;
-    doe_vk_commands_abandon(open->native.value.vulkan, native_to_vulkan(failure.status));
+    if (open->native.kind == WGPUBackendType_Vulkan)
+        doe_vk_commands_abandon(open->native.value.vulkan, native_to_vulkan(failure.status));
     if (native_command_release(&open->native) != NATIVE_OK) abort();
     native_settle_resources(open, false);
     device->queue_failed = true;
@@ -228,10 +248,11 @@ void native_bundle_forbid(native_device *device)
 bool doeNativeQueueBundle(WGPUQueue handle, uint32_t limit)
 {
     native_device *device = (native_device *)handle;
-    if (!device || device->backend.kind != WGPUBackendType_Vulkan) return false;
+    if (!device || !supported(device)) return false;
     native_lock(device);
     native_hand_over_quietly(device);
-    device->bundle.limit = limit;
+    const bool capped = device->backend.kind == WGPUBackendType_D3D12 && limit > BUNDLE_D3D12_ITEMS;
+    device->bundle.limit = capped ? BUNDLE_D3D12_ITEMS : limit;
     native_unlock(device);
     return true;
 }

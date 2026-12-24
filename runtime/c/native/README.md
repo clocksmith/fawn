@@ -1168,14 +1168,15 @@ is unobserved and its clearing by work done and by host access to a used buffer.
 
 ## Doe queue bundle extension
 
-A program that submits many small command buffers one by one pays the Vulkan
-driver for each `vkQueueSubmit`, and the GPU starts and ends each recording. For a
+A program that submits many small command buffers one by one pays the driver for
+each `vkQueueSubmit` or `ExecuteCommandLists`, and the GPU starts and ends each
+recording. For a
 queue that asks for it with `doeNativeQueueBundle(queue, limit)`, a submission
 continues the recording of the one before, as if both had been one
 `wgpuQueueSubmit` (`src/queue_bundle.c`). The Node package asks for it; a plain C
 caller sees no change.
 
-- Only `vkQueueSubmit` waits. Validation, error scopes, single use, resource
+- Only the driver's submit waits. Validation, error scopes, single use, resource
   states and the place of queue writes are decided in `wgpuQueueSubmit`.
 - An idle queue gets its first submission at once. The next ones share a
   recording until it is full, until the caller ends its turn with
@@ -1183,7 +1184,7 @@ caller sees no change.
   makes a recording of its own. If the program does nothing of that, the progress
   worker submits it once the queue has no other work and the recording is 4 ms old.
 - A recording is full with `limit` dispatches and draws (the Node package takes
-  128) or 16 MiB of queue writes, and sooner if the work takes long: it holds only
+  128, and Direct3D 12 never more than 16) or 16 MiB of queue writes, and sooner if the work takes long: it holds only
   as many as should finish in 50 ms, going by the time per item of work that
   finished before. A driver ends a recording that runs for too long (amdgpu: 2 s
   with current kernels), and a program may have split its work for that reason. The
@@ -1206,12 +1207,20 @@ caller sees no change.
 - The recording is one submission to everything below: one fence, one record on
   the pending list. If the driver refuses it, all members end as failed and the
   device is lost, as for a single submission. A member that cannot be recorded
-  ends them all too, because Vulkan cannot take commands back out; so validation
+  ends them all too, because nothing can take commands back out; so validation
   has to refuse before that what alone would only be an error.
 - A device that imports shared images, has a snapshot or writes the program
-  journal does not share recordings.
+  journal does not share recordings, and on Direct3D 12 neither does one with a
+  surface.
+- Direct3D 12 does not say that two copies to one buffer keep their order in one
+  recording. A barrier orders the copies of a new submission after what the recording
+  did with their buffer. A copy to memory for reading back, or to a texture, that the
+  recording already uses starts a new recording (`src/d3d12_progress.c`).
 
-`tests/queue_bundle.c` counts what reaches the driver and checks each of these rules.
+`tests/queue_bundle.c` counts what reaches the Vulkan driver and checks each of these
+rules. `tests/small_submissions.c` compares random sequences on any backend with a
+model on the CPU, and `tests/d3d12_write_batch.c` checks where Direct3D 12 records
+queue writes.
 
 ## Doe adapter PCI identity extension
 

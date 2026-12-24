@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * Actual Windows build, typed allocation/copy/map call controls only; no GPU. */
 #include "../src/d3d12_frontend.h"
+#include "../src/queue_bundle.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,7 +32,18 @@ static control seen;
 /* These controls do not exercise destruction; an unexpected path must fail
  * rather than resolving against a real backend with these ledger-only handles. */
 void native_progress_pending(native_device *device) { (void)device; abort(); }
+void native_hand_over_quietly(native_device *device) { (void)device; abort(); }
 doe_dx_status doe_dx_buffer_evict(doe_dx_buffer *buffer) { (void)buffer; abort(); }
+/* No submissions share a recording here (d3d12_write_batch.c has those). */
+native_pending *native_bundle_open(native_device *device) { (void)device; return NULL; }
+native_failure native_hand_over(native_device *device) { (void)device; return native_failure_status(NATIVE_OK); }
+native_failure native_bundle_wrote(native_device *device, uint64_t bytes) { (void)device; (void)bytes; abort(); }
+doe_dx_commands *doe_dx_buffer_owner(const doe_dx_buffer *buffer) { (void)buffer; abort(); }
+doe_dx_status doe_dx_commands_order_buffer(doe_dx_commands *commands, doe_dx_buffer *buffer, doe_dx_error *error)
+{
+    (void)commands; (void)buffer; (void)error;
+    abort();
+}
 uint64_t native_allocation_bound(const native_device *device)
 {
     (void)device;

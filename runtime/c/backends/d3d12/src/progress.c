@@ -6,6 +6,11 @@ doe_dx_commands *doe_dx_buffer_owner(const doe_dx_buffer *buffer)
     return buffer ? (buffer->owner ? buffer->owner : buffer->pending) : NULL;
 }
 
+doe_dx_commands *doe_dx_texture_owner(const doe_dx_texture *texture)
+{
+    return texture ? (texture->owner ? texture->owner : texture->pending) : NULL;
+}
+
 doe_dx_commands *doe_dx_commands_conflict(const doe_dx_commands *commands)
 {
     return commands ? commands->conflict : NULL;
