@@ -1754,6 +1754,7 @@ async function runMode(chromium, mode, args, localUrl, localPort) {
         }
 
         try {
+          device.pushErrorScope("validation"); // this shader is meant to fail
           const invalidShader = device.createShaderModule({
             code: `
               @compute @workgroup_size(1)
@@ -1762,9 +1763,11 @@ async function runMode(chromium, mode, args, localUrl, localPort) {
               }
             `,
           });
+          const scopedError = device.popErrorScope();
           const info = await withOpTimeout("invalid shader getCompilationInfo", () =>
             invalidShader.getCompilationInfo(),
           );
+          await withOpTimeout("invalid shader error scope", () => scopedError);
           const messages = Array.from(info.messages ?? []);
           result.smoke.recovery.validationError.messageCount = messages.length;
           result.smoke.recovery.validationError.captured =
@@ -2524,6 +2527,9 @@ async function runMode(chromium, mode, args, localUrl, localPort) {
           throw new Error("owned queue work did not reach a proven completion epoch");
         }
         await settleDeviceDiagnostics();
+        for (const { device: label, error } of result.diagnostics.uncapturedErrors) {
+          result.errors.push(`uncaptured error on ${label}: ${error?.message ?? JSON.stringify(error)}`);
+        }
         result.gpuCompletion = "completed";
         return result;
         } catch (error) {
@@ -2636,6 +2642,7 @@ function hasFailure(result) {
   if (result.gpuCompletion === "unknown" || result.browserClose?.pass !== true) return true;
   if (result.fawnPrismaticLifecycle?.pass !== true) return true;
   if (!result.webgpuAvailable || !result.adapterAvailable) return true;
+  if (result.diagnostics.uncapturedErrors.length > 0) return true;
   if (result.activeRuntimeProof?.matched !== true) return true;
   if (!result.smoke.computeIncrement.pass) return true;
   if (!result.smoke.renderTriangle.pass) return true;

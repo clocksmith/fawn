@@ -64,7 +64,7 @@ INDIRECT_DISPATCH_ARGUMENT_WORDS = 3
 INDIRECT_DISPATCH_ARGUMENT_BYTES = INDIRECT_DISPATCH_ARGUMENT_WORDS * UINT32_BYTES
 VALID_RUNTIME_STATUS_CODES = {
     "ok": {"ok"},
-    "fail": {"browser_launch_failed", "mode_setup_failed", "mode_execution_failed", "scenario_runtime_error"},
+    "fail": {"browser_launch_failed", "mode_setup_failed", "mode_execution_failed", "scenario_runtime_error", "uncaptured_gpu_error"},
     "unsupported": {
         "adapter_null",
         "api_unsupported",
