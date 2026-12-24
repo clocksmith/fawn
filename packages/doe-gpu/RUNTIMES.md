@@ -84,15 +84,17 @@ For the JavaScript runtime:
 | --- | --- | --- | --- |
 | macOS, Metal, on an Apple M3 | Every test that can run there passes | Every test that can run there passes | Every test that can run there passes |
 | Linux, Vulkan, on a CPU device | Every test that can run there passes | Every test that can run there passes | Not tested |
-| Windows, D3D12 | Only the driver and compute checks were run, with Node 22 | Not tested | Refused with an error |
+| Windows, D3D12, on an AMD GPU and a CPU device | The driver's own tests pass; the integration tests were not run | Not tested | Refused with an error |
 
 "Not tested" means just that: it may work. Electron's main process is not tested with the present version.
 
 ## What JavaScript still lacks
 
-- **Optional features on Metal.** Eight that C has there: `shader-f16`, `subgroups`, `dual-source-blending`, `clip-distances`,
-  `primitive-index`, `bgra8unorm-storage`, `texture-formats-tier1` and `texture-formats-tier2`. On Vulkan both have the same.
-- **Some limits are lower.** Read `adapter.limits` and request what you need, as in any WebGPU app.
+- **Optional features on Metal and D3D12.** Eight that C can offer there, and JavaScript never does: `shader-f16`, `subgroups`,
+  `dual-source-blending`, `clip-distances`, `primitive-index`, `bgra8unorm-storage`, `texture-formats-tier1` and
+  `texture-formats-tier2`. On Vulkan, both offered the same features on the CPU device we compared.
+- **Some limits are lower.** Storage buffer offsets must be multiples of 256 bytes on Metal and D3D12, for example, where C
+  allows 32. Read `adapter.limits` and request what you need, as in any WebGPU app.
 - **Canvas output** with `createCanvasContext()`, and the other functions that reach into the C library, such as
   `createNativeDirect()`. They throw `DOE_RUNTIME_UNSUPPORTED`.
 - **Mapped ranges under Bun.** Transferring one to a worker with `postMessage` should fail. Node refuses it; under Bun it goes

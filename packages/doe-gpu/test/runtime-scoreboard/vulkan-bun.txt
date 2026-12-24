@@ -1,5 +1,7 @@
-c: llvmpipe (LLVM 21.1.8, 256 bits); libwebgpu_doe_c.so, sha256 e7da2bf876c6, source commit cfc89721b6c6baea5a7521c9a68293570e46c4cd
-js: llvmpipe (LLVM 21.1.8, 256 bits); doe-js-vulkan-595f8b400b0327a5.node, sha256 a93a361ca776, source commit b4b03c5c796c848d4f3db8aadacfba3154737075
+C's commit 8458ddbf71 was rebuilt before publishing. Its runtime/c is the same as in 3783396269.
+
+c: llvmpipe (LLVM 21.1.8, 256 bits); libwebgpu_doe_c.so, sha256 5032878568f8, source commit 8458ddbf717c88b4ce9468a11886928ea5c8edfb
+js: llvmpipe (LLVM 21.1.8, 256 bits); doe-js-vulkan-595f8b400b0327a5.node, sha256 a93a361ca776, source commit 526bef0ba066fe3ad1d98f7814b5c1bc824d77e1
 
 ## Pass on both: 86
 3d-color-attachment              c pass  js pass
