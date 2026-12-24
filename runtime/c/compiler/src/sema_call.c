@@ -400,12 +400,15 @@ static inline bool sema_image_call(Source *s, const Expression *node, const Loca
                      ImageOperation operation, ExpressionValue *out) {
     CompilerWorkspace *c = s->compiler;
     if (c->current_function == NO_ID || node->value.call.type.offset != NO_ID ||
-        node->right < (operation == IMAGE_GATHER || operation == IMAGE_GATHER_COMPARE ? 4u : 1u))
+        node->right < (operation == IMAGE_GATHER ? 3u : operation == IMAGE_GATHER_COMPARE ? 4u : 1u))
         return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, node->source_offset, "texture builtin has invalid stage or result context");
     uint32_t link = node->left, first = 0u;
-    if (operation == IMAGE_GATHER) {
-        if (!sema_expression(s, c->arguments[link].expression, scope, true, emit, out) ||
-            !sema_image_component(s, out) || !sema_ensure_value(s, out, emit)) return false;
+    /* A gather starts with its component, or with the texture itself if that is a depth texture. */
+    const bool gather = operation == IMAGE_GATHER;
+    if (gather && !sema_expression(s, c->arguments[link].expression, scope, true, emit, out)) return false;
+    const bool component = gather && !type_handle(c, out->constant.type);
+    if (component) {
+        if (!sema_image_component(s, out) || !sema_ensure_value(s, out, emit)) return false;
         link = c->arguments[link].next;
     }
     if (emit) {
@@ -414,23 +417,26 @@ static inline bool sema_image_call(Source *s, const Expression *node, const Loca
                 node->source_offset, "texture operand capacity exceeded");
         first = c->operand_count;
         c->operand_count += node->right;
-        if (operation == IMAGE_GATHER) c->typed_operands[first] = out->value.id;
+        if (component) c->typed_operands[first] = out->value.id;
     }
     TypeId texture = IR_VOID, result = IR_VOID;
-    /* Source gather starts with a component. Typed images keep texture first;
+    /* Typed images keep texture first;
      * move the saved component after coordinates/layer once the shape is known. */
-    for (uint32_t argument = operation == IMAGE_GATHER ? 1u : 0u; argument < node->right; ++argument) {
-        uint32_t index = argument - (operation == IMAGE_GATHER ? 1u : 0u);
-        if (operation == IMAGE_GATHER && texture != IR_VOID &&
+    for (uint32_t argument = component ? 1u : 0u; argument < node->right; ++argument) {
+        uint32_t index = argument - (component ? 1u : 0u);
+        if (component && texture != IR_VOID &&
             index == image_sample_arity(c->types[texture - IR_PRIMITIVE_COUNT].state.image, operation) - 1u) ++index;
-        if (!sema_expression(s, c->arguments[link].expression, scope, sema_image_evaluate(c, texture, operation, index, evaluate), emit, out)) return false;
+        if ((argument != 0u || !gather) &&
+            !sema_expression(s, c->arguments[link].expression, scope, sema_image_evaluate(c, texture, operation, index, evaluate), emit, out)) return false;
         if (index == 0u) {
             texture = out->constant.type;
             if (!type_handle(c, texture) || c->types[texture - IR_PRIMITIVE_COUNT].kind != TYPE_TEXTURE)
                 return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, node->source_offset, "texture builtin requires a texture handle");
             result = sema_image_result(s, node, &c->types[texture - IR_PRIMITIVE_COUNT], operation);
             if (result == NO_ID) return false;
-            if (emit && operation == IMAGE_GATHER)
+            if (gather && component != image_gather_component(c->types[texture - IR_PRIMITIVE_COUNT].state.image))
+                return source_error(s, DOE_COMPILER_SEMANTIC_ERROR, node->source_offset, "no matching texture builtin overload");
+            if (emit && component)
                 c->typed_operands[first + image_sample_arity(c->types[texture - IR_PRIMITIVE_COUNT].state.image, operation) - 1u] = c->typed_operands[first];
         } else if (!sema_image_argument(s, &c->types[texture - IR_PRIMITIVE_COUNT], operation, index, out)) return false;
         if (!sema_ensure_value(s, out, emit)) return false;

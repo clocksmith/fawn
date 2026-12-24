@@ -255,10 +255,11 @@ static bool sample(Emitter *e, const IrInstruction *ir, const TypeRecord *textur
     const bool offset = ir->operands.composite.count == arity + 1u;
     if (operation == IMAGE_GATHER || operation == IMAGE_GATHER_COMPARE) {
         const uint32_t opcode = operation == IMAGE_GATHER ? OP_IMAGE_GATHER : OP_IMAGE_DREF_GATHER;
+        const uint32_t selected = depth && !compare ? ID_ZERO_U32 : e->values[operands[last]];
         if (offset) { EMIT(opcode, spirv_target_type(e, ir->type), e->values[ir->result], sampled, coordinate,
-            e->values[operands[last]], 8u, e->values[operands[arity]]); }
+            selected, 8u, e->values[operands[arity]]); }
         else { EMIT(opcode, spirv_target_type(e, ir->type), e->values[ir->result], sampled, coordinate,
-            e->values[operands[last]]); }
+            selected); }
         return !e->failed;
     }
     uint32_t lod = implicit || compare || operation==IMAGE_SAMPLE_BASE_CLAMP ? spirv_zero_constant(e, IR_F32) : e->values[operands[last]];

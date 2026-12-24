@@ -25,9 +25,14 @@ bool image_comparison(ImageOperation operation) {
 bool image_implicit(ImageOperation operation) {
     return operation == IMAGE_SAMPLE || operation == IMAGE_SAMPLE_COMPARE || operation == IMAGE_SAMPLE_BIAS;
 }
+/* A depth texture has one component, so its gather names none. */
+bool image_gather_component(ImageType image) {
+    return (image.flags & DOE_COMPILER_HANDLE_DEPTH) == 0u;
+}
 uint32_t image_sample_arity(ImageType image,ImageOperation operation) {
     if (operation==IMAGE_SAMPLE_BASE_CLAMP) return 3u;
-    return 3u + (image_arrayed(image.dimension) ? 1u : 0u) + (operation == IMAGE_SAMPLE ? 0u : operation == IMAGE_SAMPLE_GRAD ? 2u : 1u);
+    const bool bare = operation == IMAGE_SAMPLE || (operation == IMAGE_GATHER && !image_gather_component(image));
+    return 3u + (image_arrayed(image.dimension) ? 1u : 0u) + (bare ? 0u : operation == IMAGE_SAMPLE_GRAD ? 2u : 1u);
 }
 uint32_t image_offset_width(ImageType image,ImageOperation operation) {
     if (!image_sampling(operation) || operation==IMAGE_SAMPLE_BASE_CLAMP) return 0u;

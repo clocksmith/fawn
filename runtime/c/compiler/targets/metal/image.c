@@ -64,7 +64,7 @@ static bool decode(MetalEmitter *e, const IrInstruction *ir, MetalImage *image) 
     const TypeId result_scalar = image->operation == IMAGE_STORE ? IR_VOID :
         image->operation == IMAGE_LOAD || image_sampling(image->operation) ? t->element : IR_U32;
     const uint32_t result_width = image->operation == IMAGE_DIMENSIONS ? (image->cube ? 2u : image->width) :
-        (image->operation == IMAGE_LOAD || image_sampling(image->operation)) && (!image->depth || image->operation == IMAGE_GATHER_COMPARE) ? 4u : 1u;
+        (image->operation == IMAGE_LOAD || image_sampling(image->operation)) && (!image->depth || image->operation == IMAGE_GATHER || image->operation == IMAGE_GATHER_COMPARE) ? 4u : 1u;
     if (type_leaf(c, ir->type) != result_scalar || type_vector_width(c, ir->type) != result_width ||
         (image->operation == IMAGE_STORE ? ir->result != 0u : ir->result == 0u)) {
         metal_error(e, "Metal image result differs from its typed operation");
@@ -72,7 +72,7 @@ static bool decode(MetalEmitter *e, const IrInstruction *ir, MetalImage *image) 
     }
     if ((image->operation == IMAGE_GATHER || image->operation == IMAGE_GATHER_COMPARE) &&
         (shape.dimension == DOE_COMPILER_VIEW_1D || shape.dimension == DOE_COMPILER_VIEW_3D ||
-         image->depth != (image->operation == IMAGE_GATHER_COMPARE))) {
+         (image->operation == IMAGE_GATHER_COMPARE && !image->depth))) {
         metal_error(e, "texture gather operation has an invalid shape or depth type");
         return false;
     }
@@ -104,7 +104,7 @@ static bool decode(MetalEmitter *e, const IrInstruction *ir, MetalImage *image) 
         if (image->arrayed) image->layer = args[3];
         const uint32_t last = 3u + (image->arrayed ? 1u : 0u);
         if (image->operation == IMAGE_GATHER) {
-            if (!target_gather_component(c, args[last], &image->component)) {
+            if (image_gather_component(shape) && !target_gather_component(c, args[last], &image->component)) {
                 metal_error(e, "texture gather component has no constant integer identity");
                 return false;
             }

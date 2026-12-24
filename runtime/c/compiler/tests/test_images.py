@@ -168,9 +168,22 @@ class Images(unittest.TestCase):
                         self.assertEqual(constants[gathered[0][4]], 2)
                     if offset:
                         self.assertEqual(gathered[0][5], 8)
+            prefix = texture('t', 'texture_depth_' + shape) + texture('s', 'sampler', 1)
+            for offset in ['', ',vec2i(-8,7)'] if shape in ('2d', '2d_array') else ['']:
+                arguments = 't,s,' + coords + layer + offset
+                code = self.compile(prefix + ENTRY + '{let value:vec4f=textureGather(' + arguments + ');}')
+                gathered = [a for op, a in code if op == 96]
+                self.assertEqual(len(gathered), 1)
+                self.assertEqual({a[1]: a[2] for op, a in code if op == 43}[gathered[0][4]], 0)
+                self.assertEqual(gathered[0][5:6], (8,) if offset else ())
+                # A depth texture has one component, so naming it is an error; any other texture needs it.
+                self.compile(prefix + ENTRY + '{let value=textureGather(0,' + arguments + ');}', 'overload')
+                self.compile(texture('t', f'texture_{shape}<f32>') + texture('s', 'sampler', 1) + ENTRY +
+                             '{let value=textureGather(' + arguments + ');}', 'overload')
         prefix = texture('t', 'texture_2d<f32>') + texture('s', 'sampler', 1)
-        for args in ['', '0u', '0u,t', '0u,t,s']:
+        for args in ['', '0u', '0u,t']:
             self.compile(prefix + ENTRY + '{let value=textureGather(' + args + ');}', 'context')
+        self.compile(prefix + ENTRY + '{let value=textureGather(0u,t,s);}', 'overload')
         for component in ['4u', '-1i', 'lane']:
             self.compile(prefix + '@compute @workgroup_size(4) fn main(@builtin(local_invocation_index) lane:u32){'
                 'let value=textureGather(' + component + ',t,s,vec2f(0.5));}', 'const integer')

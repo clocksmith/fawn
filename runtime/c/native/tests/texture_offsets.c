@@ -10,7 +10,7 @@
 enum { EDGE = 8, LAYERS = 4, LAYER = 1, X = 3, Y = 4, OFFSETS = 5, MAX_CASES = 128, TEXT = 65536,
     RESULT_BYTES = 16, DEPTH_STEP = 128, DEPTH_MAX = 65535 };
 typedef enum shape { FLAT, ARRAY, VOLUME, DEPTH, DEPTH_ARRAY, SHAPES } shape;
-typedef enum answer { TEXEL, GATHER_X, GATHER_Y, DEPTH_TEXEL, COMPARE, COMPARE_GATHER } answer;
+typedef enum answer { TEXEL, GATHER_X, GATHER_Y, DEPTH_TEXEL, DEPTH_GATHER, COMPARE, COMPARE_GATHER } answer;
 static const char *const shape_types[SHAPES] = {"texture_2d<f32>", "texture_2d_array<f32>", "texture_3d<f32>",
     "texture_depth_2d", "texture_depth_2d_array"};
 /* In a call, C is the texture with sampler and coordinates, L the array layer, D the gradients and O the offset. */
@@ -22,6 +22,7 @@ static const builtin builtins[] = {
     {"textureSampleGrad(", ", gradient, gradient, ", TEXEL, COLOR, false},
     {"textureGather(0, ", ", ", GATHER_X, COLOR_2D, false},
     {"textureGather(1, ", ", ", GATHER_Y, COLOR_2D, false},
+    {"textureGather(", ", ", DEPTH_GATHER, DEPTHS, false},
     {"textureSampleLevel(", ", 0, ", DEPTH_TEXEL, DEPTHS, false},
     {"textureSampleCompareLevel(", ", args.reference, ", COMPARE, DEPTHS, false},
     {"textureGatherCompare(", ", args.reference, ", COMPARE_GATHER, DEPTHS, false},
@@ -42,7 +43,10 @@ typedef struct fixture {
 
 static int clamped(int value, int count) { return value < 0 ? 0 : value >= count ? count - 1 : value; }
 static uint32_t depth_bits(int x, int y, int layer) { return (uint32_t)(x + EDGE * (y + EDGE * layer) + 1) * DEPTH_STEP; }
-static bool gathers(answer answer) { return answer == GATHER_X || answer == GATHER_Y || answer == COMPARE_GATHER; }
+static bool gathers(answer answer)
+{
+    return answer == GATHER_X || answer == GATHER_Y || answer == DEPTH_GATHER || answer == COMPARE_GATHER;
+}
 
 static WGPUTextureView textured(state *s, shape shape)
 {
@@ -177,7 +181,7 @@ static void expect(const test_case *c, size_t index, float reference, const floa
         const float depth = (float)depth_bits(x, y, layer) / DEPTH_MAX;
         const float texel[4] = {(float)x / 255, (float)y / 255, (float)layer / 255, 1};
         const float value = answer == TEXEL ? texel[i] : answer == GATHER_X ? texel[0] : answer == GATHER_Y ? texel[1] :
-            answer == DEPTH_TEXEL ? depth : reference < depth ? 1.0f : 0.0f;
+            answer == DEPTH_TEXEL || answer == DEPTH_GATHER ? depth : reference < depth ? 1.0f : 0.0f;
         const float difference = found[i] - value;
         if (difference > -0.0005f && difference < 0.0005f) continue;
         fprintf(stderr, "%s%s... case %zu, offset %d %d %d, component %d: expected %f, found %f %f %f %f\n", c->builtin->before,

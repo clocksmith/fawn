@@ -128,7 +128,7 @@ TypeId sema_image_result(Source *s, const Expression *node, const TypeRecord *t,
             break;
         case IMAGE_GATHER: case IMAGE_GATHER_COMPARE:
             if (storage || multisampled || image.dimension == DOE_COMPILER_VIEW_1D || image.dimension == DOE_COMPILER_VIEW_3D ||
-                ((image.flags & DOE_COMPILER_HANDLE_DEPTH) != 0u) != (op == IMAGE_GATHER_COMPARE)) goto invalid;
+                (op == IMAGE_GATHER_COMPARE && (image.flags & DOE_COMPILER_HANDLE_DEPTH) == 0u)) goto invalid;
             arity = image_sample_arity(image, op);
             if (image_offset_width(image, op) != 0u && node->right == arity + 1u) ++arity;
             width = 4u;

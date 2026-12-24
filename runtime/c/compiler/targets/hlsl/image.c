@@ -71,7 +71,7 @@ static bool decode(HlslEmitter *e, const IrInstruction *ir, HlslImage *image) {
         if (image->arrayed) image->layer = arguments[3];
         const uint32_t last = 3u + (image->arrayed ? 1u : 0u);
         if (image->operation == IMAGE_GATHER) {
-            if (!target_gather_component(c, arguments[last], &image->component)) {
+            if (image_gather_component(t) && !target_gather_component(c, arguments[last], &image->component)) {
                 hlsl_error(e, "texture gather component has no constant integer identity");
                 return false;
             }
@@ -97,7 +97,7 @@ static bool decode(HlslEmitter *e, const IrInstruction *ir, HlslImage *image) {
     }
     if ((image->operation == IMAGE_GATHER || image->operation == IMAGE_GATHER_COMPARE) &&
         (t.dimension == DOE_COMPILER_VIEW_1D || t.dimension == DOE_COMPILER_VIEW_3D ||
-         image->depth != (image->operation == IMAGE_GATHER_COMPARE))) {
+         (image->operation == IMAGE_GATHER_COMPARE && !image->depth))) {
         hlsl_error(e, "texture gather operation has an invalid shape or depth type");
         return false;
     }
@@ -278,7 +278,8 @@ static void sample_level(HlslEmitter *e, const IrInstruction *ir, const HlslImag
     if (image->component != NO_ID) {
         static const char *const methods[] = {".GatherRed(", ".GatherGreen(", ".GatherBlue(", ".GatherAlpha("};
         hlsl_text(e, methods[image->component]);
-    } else if (image->operation == IMAGE_GATHER_COMPARE) hlsl_text(e, ".GatherCmp(");
+    } else if (image->operation == IMAGE_GATHER) hlsl_text(e, ".Gather(");
+    else if (image->operation == IMAGE_GATHER_COMPARE) hlsl_text(e, ".GatherCmp(");
     else hlsl_text(e, image->operation == IMAGE_SAMPLE_GRAD ? ".SampleGrad(" :
         image->operation == IMAGE_SAMPLE_BIAS ? ".SampleBias(" : image_implicit(image->operation) ?
         (image->reference != NO_ID ? ".SampleCmp(" : ".Sample(") :
