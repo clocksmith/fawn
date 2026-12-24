@@ -5,6 +5,7 @@
 #include "hlsl.h"
 #include "../closure.h"
 #include "../ir_view.h"
+#include "../loop_bounds.h"
 #include "../../include/doe_compiler_translation.h"
 /* Definite assignment of one function's values over its structured regions
  * (assignment.c). Bounded storage: larger functions keep zero initialization. */
@@ -29,6 +30,8 @@ typedef struct {
     bool uses_draw_offsets, uses_storage_sizes, uses_indexed_aggregate_loads, uses_indexed_object_stores;
     uint32_t shader_model;
     DoeHlslMetadata metadata;
+    const TargetLoopBound *loop_bound; /* Of the innermost loop being written, or NULL. */
+    bool counted_loop; /* The function being written has a loop that stops when its counter runs out. */
     HlslAssignment *assignment; /* Non-NULL only during a function's analysis walk. */
 } HlslEmitter;
 /* Records value id's first assignment, written unconditionally where it stands. */

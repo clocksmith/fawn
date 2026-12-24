@@ -287,6 +287,22 @@ unconditionally inside the declared extent, with no zero load, dropped store or
 access guard. SPIR-V forms the clamp branch-free with OpULessThan/OpSelect over
 OpArrayLength ([spirv_clamp.c](src/spirv_clamp.c)); Vulkan devices require
 robustBufferAccess, which bounds the empty-tail case below the reflected minimum.
+
+Metal and Direct3D compilers may assume that every loop ends. Apple's removes
+`while (i >= 4) {}`, concludes that `i < 4`, and then removes the clamp of the next
+access. In MSL and HLSL a loop that may never end therefore counts its rounds and
+stops after almost 2^64 ([loop_bounds.h](targets/loop_bounds.h)). Loops that must end
+are not counted: one variable changes by a constant in every round and a comparison
+with it leaves the loop. Where only a limit near the end of the integer range could
+make such a loop endless, and the loop has no other way out, that limit is lowered
+instead. DXC also removes the loop but keeps the clamp, so in HLSL the counter guards
+against the driver's own compiler. SPIR-V loops are not counted.
+
+On an Apple M3, with both forms alternating in one process, the counter adds 13 to 15%
+to a Collatz loop of three operations a round, and nothing measurable to a binary
+search in a buffer. Testing `rounds == 0xffffffff` before the increment, instead of
+testing for 0 after it, adds about 85% to the Collatz loop.
+
 `DOE_COMPILER_BOUNDED_BUFFER_ACCESS` (SPIR-V module and prepared entry points only;
 the typed ABI and text targets reject it) states that the consumer's device bounds
 every buffer access by its bound range, as Vulkan robustBufferAccess2 does: runtime

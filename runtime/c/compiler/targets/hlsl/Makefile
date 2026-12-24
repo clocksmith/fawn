@@ -16,7 +16,7 @@ all: $(OUT)/test_hlsl
 compiler-core-check:
 	$(MAKE) -C ../.. CC="$(CC)" build/libdoe_compiler_core.a
 $(CORE): | compiler-core-check
-$(OUT)/test_hlsl: $(SOURCES) hlsl.h private.h ../ir_view.h ../closure.h ../scratch.h ../stage_view.h ../tests/array_length_source.h ../tests/closure_source.h ../tests/stage_source.h ../tests/matrix_source.h ../tests/component_math_source.h $(TESTS) tests/test_support.h $(CORE) $(wildcard ../../src/*.h ../../include/*.h)
+$(OUT)/test_hlsl: $(SOURCES) hlsl.h private.h ../ir_view.h ../closure.h ../loop_bounds.h ../scratch.h ../stage_view.h ../tests/array_length_source.h ../tests/closure_source.h ../tests/stage_source.h ../tests/matrix_source.h ../tests/component_math_source.h $(TESTS) tests/test_support.h $(CORE) $(wildcard ../../src/*.h ../../include/*.h)
 	mkdir -p $(OUT)
 	$(CC) $(CFLAGS) $(SOURCES) $(TESTS) $(CORE) -lm -o $@
 check: all style $(OUT)/test_ir_view $(OUT)/test_closure
@@ -24,12 +24,12 @@ check: all style $(OUT)/test_ir_view $(OUT)/test_closure
 	$(OUT)/test_ir_view
 	$(OUT)/test_closure
 style:
-	python3 ../../../tools/check_source_size.py $(abspath $(SOURCES) hlsl.h private.h ../ir_view.h ../closure.h ../scratch.h ../stage_view.h ../tests/array_length_source.h ../tests/closure_source.h ../tests/stage_source.h ../tests/matrix_source.h $(TESTS) tests/test_support.h)
+	python3 ../../../tools/check_source_size.py $(abspath $(SOURCES) hlsl.h private.h ../ir_view.h ../closure.h ../loop_bounds.h ../scratch.h ../stage_view.h ../tests/array_length_source.h ../tests/closure_source.h ../tests/stage_source.h ../tests/matrix_source.h $(TESTS) tests/test_support.h)
 clean:
 	rm -f $(OUT)/test_hlsl
 .PHONY: library
 library: $(OUT)/libdoe_hlsl_target.a
-$(OUT)/%.o: %.c hlsl.h private.h ../ir_view.h ../closure.h ../scratch.h ../stage_view.h ../tests/array_length_source.h ../tests/closure_source.h ../tests/stage_source.h ../tests/matrix_source.h $(wildcard ../../src/*.h ../../include/*.h)
+$(OUT)/%.o: %.c hlsl.h private.h ../ir_view.h ../closure.h ../loop_bounds.h ../scratch.h ../stage_view.h ../tests/array_length_source.h ../tests/closure_source.h ../tests/stage_source.h ../tests/matrix_source.h $(wildcard ../../src/*.h ../../include/*.h)
 	mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -c $< -o $@
 $(OUT)/libdoe_hlsl_target.a: $(addprefix $(OUT)/,$(SOURCES:.c=.o))
@@ -38,11 +38,11 @@ $(OUT)/libdoe_hlsl_target.a: $(addprefix $(OUT)/,$(SOURCES:.c=.o))
 host-control: all
 	python3 tests/host_control.py $(OUT)
 
-$(OUT)/test_ir_view: ../tests/test_ir_view.c ../ir_view.h ../closure.h ../scratch.h ../stage_view.h $(wildcard ../../src/*.h)
+$(OUT)/test_ir_view: ../tests/test_ir_view.c ../ir_view.h ../closure.h ../loop_bounds.h ../scratch.h ../stage_view.h $(wildcard ../../src/*.h)
 	mkdir -p $(OUT)
 	$(CC) $(CFLAGS) ../tests/test_ir_view.c -o $@
 
-$(OUT)/test_closure: ../tests/test_closure.c ../closure.h ../scratch.h ../stage_view.h $(wildcard ../../src/*.h)
+$(OUT)/test_closure: ../tests/test_closure.c ../closure.h ../loop_bounds.h ../scratch.h ../stage_view.h $(wildcard ../../src/*.h)
 	mkdir -p $(OUT)
 	$(CC) $(CFLAGS) ../tests/test_closure.c -o $@
 

@@ -635,6 +635,21 @@ static void half_bitcast(HlslEmitter *e, const IrInstruction *ir) {
     }
     if (width > 1u) hlsl_text(e, ")");
 }
+/* The limit of a loop's counter may be lowered, so that the counter cannot jump over it (see loop_bounds.h). */
+static void comparison_side(HlslEmitter *e, const IrInstruction *ir, bool left) {
+    const uint32_t value = left ? ir->operands.scalar.left : ir->operands.scalar.right;
+    const TargetLoopBound *const bound = e->loop_bound;
+    if (bound == NULL || bound->compare == 0u || bound->compare != ir->result || bound->limit_left != left) {
+        hlsl_value(e, value);
+        return;
+    }
+    const TypeId type = hlsl_value_type(e, value);
+    hlsl_text(e, "min(");
+    hlsl_value(e, value);
+    hlsl_text(e, ", ");
+    hlsl_constant(e, type, bound->last, false);
+    hlsl_text(e, ")");
+}
 void hlsl_expression(HlslEmitter *e, const IrInstruction *ir) {
     switch (ir->opcode) {
         case IR_SELECT:
@@ -673,9 +688,9 @@ void hlsl_expression(HlslEmitter *e, const IrInstruction *ir) {
                 break;
             }
             hlsl_text(e, "(");
-            hlsl_value(e, ir->operands.scalar.left);
+            comparison_side(e, ir, true);
             hlsl_format(e, " %s ", operators[ir->operands.scalar.literal]);
-            hlsl_value(e, ir->operands.scalar.right);
+            comparison_side(e, ir, false);
             hlsl_text(e, ")");
             break;
         }

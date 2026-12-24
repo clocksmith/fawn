@@ -148,9 +148,17 @@ static void function_body(MetalEmitter *e, uint32_t index) {
     }
     e->current_function = index;
     e->function_end = f->instruction_end;
+    e->counted_loop = false;
     uint32_t cursor = f->instruction_start;
     metal_block(e, &cursor, 0u, NO_ID, false);
     if (cursor != f->instruction_end) metal_error(e, "Metal function has an unmatched structured boundary");
+    /* In WGSL a function may return only from inside a loop. A counter gives that loop another way out. */
+    if (e->counted_loop && f->result_type != IR_VOID && !e->failed && c->instructions[cursor - 1u].opcode != IR_RETURN) {
+        metal_indent(e);
+        metal_text(e, "return ");
+        metal_zero(e, f->result_type);
+        metal_text(e, ";\n");
+    }
     e->indent = 0u;
     metal_text(e, "}\n");
 }
