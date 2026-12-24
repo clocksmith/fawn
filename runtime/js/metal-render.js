@@ -11,6 +11,7 @@ import { ASPECT, mipSize } from './native-contents.js';
 import { NativeRenderEncoder } from './native-render-encoder.js';
 
 const TWO_32 = 2 ** 32;
+const STENCIL_BITS = 0xff;
 const VISIBILITY = Object.freeze({ off: 0, any: 1 });
 // State that a pipeline sets in the encoder, with the values a new encoder starts with.
 const FRESH_ENCODER = Object.freeze({ handle: 0, depthState: 0, cullMode: 0, frontFace: 0, clipMode: 0, depthBias: 0,
@@ -103,7 +104,7 @@ class MetalRenderEncoder extends NativeRenderEncoder {
     const { depthReadOnly, depthLoadOp, depthStoreOp, depthClearValue, stencilReadOnly, stencilLoadOp, stencilStoreOp, stencilClearValue } = attachment;
     return {
       depth: hasDepth ? aspect(ASPECT.MAIN, depthReadOnly, depthLoadOp, depthStoreOp, depthClearValue) : null,
-      stencil: hasStencil ? aspect(texture.isCombined ? ASPECT.STENCIL : ASPECT.MAIN, stencilReadOnly, stencilLoadOp, stencilStoreOp, stencilClearValue) : null,
+      stencil: hasStencil ? aspect(texture.isCombined ? ASPECT.STENCIL : ASPECT.MAIN, stencilReadOnly, stencilLoadOp, stencilStoreOp, stencilClearValue & STENCIL_BITS) : null,
     };
   }
 
@@ -154,7 +155,7 @@ class MetalRenderEncoder extends NativeRenderEncoder {
   }
 
   setBlendConstant(red, green, blue, alpha) { this.stream.floats(OP.BLEND_COLOR, red, green, blue, alpha); }
-  setStencilReference(reference) { this.stream.one(OP.STENCIL_REFERENCE, reference); }
+  setStencilReference(reference) { this.stream.one(OP.STENCIL_REFERENCE, reference & STENCIL_BITS); }
   beginQuery(index) { this.stream.record(OP.VISIBILITY, VISIBILITY.any, index * QUERY_BYTES, 0); }
   endQuery() { this.stream.record(OP.VISIBILITY, VISIBILITY.off, 0, 0); }
 

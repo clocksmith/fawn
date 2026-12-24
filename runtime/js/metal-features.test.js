@@ -80,7 +80,7 @@ const PROOFS = {
     const texture = createTexture(driver, 'depth32float-stencil8', [4, 4], { usage: 0x17 }), attachment = createView(driver, texture), { view } = target(driver);
     const state = pipeline(driver, { vertex: FULL.replace('0.5, 1)', '0.1, 1)'), depthStencil: depthState({ format: texture.format, depthWriteEnabled: true,
       stencilFront: { compare: 'always', failOp: 'keep', depthFailOp: 'keep', passOp: 'increment-clamp' }, stencilBack: { compare: 'always', failOp: 'keep', depthFailOp: 'keep', passOp: 'increment-clamp' } }) });
-    render(driver, pass([color(view)], { depthStencilAttachment: depth(attachment, { stencilClearValue: 254 }) }), C.SET_RENDER_PIPELINE, state, C.DRAW, 3, 3, 0, 0);
+    render(driver, pass([color(view)], { depthStencilAttachment: depth(attachment, { stencilClearValue: 0x1fe }) }), C.SET_RENDER_PIPELINE, state, C.DRAW, 3, 3, 0, 0);
     const out = createBuffer(driver, 2048), copy = { ...at(texture), width: 4, height: 4, depth: 1, buffer: out, bytesPerRow: 256, rowsPerImage: 4 };
     submit(driver, C.COPY_TEXTURE_TO_BUFFER, { ...copy, aspect: 'depth-only', offset: 0 }, C.COPY_TEXTURE_TO_BUFFER, { ...copy, aspect: 'stencil-only', offset: 1024 });
     const bytes = await readBytes(driver, out, 2048);
