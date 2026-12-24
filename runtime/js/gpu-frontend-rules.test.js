@@ -202,7 +202,10 @@ deviceTest('a lost device keeps its promise, reports nothing and still hands out
     mapped.unmap();
     device.queue.writeBuffer(buffer, 0, Uint32Array.of(1, 2));
     submit(device, encoder => encoder.copyBufferToBuffer(mapped, 0, buffer, 0, 8));
-    await assert.rejects(buffer.mapAsync(GPUMapMode.READ), { name: 'AbortError' });
+    const refusal = assert.rejects(buffer.mapAsync(GPUMapMode.READ), { name: 'AbortError' });
+    assert.equal(buffer.mapState, 'pending'); // the refusal comes after the app's own code
+    await refusal;
+    assert.equal(buffer.mapState, 'unmapped');
   });
   assert.equal(error, null);
 });

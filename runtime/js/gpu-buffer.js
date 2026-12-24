@@ -168,13 +168,13 @@ function mapBuffer(state, mode, offset, requestedSize) {
     state.pendingMap = pending;
     state.mapState = MAP_STATE.PENDING;
     core.pendingMaps.add(pending.cancel);
+    // Refusals come after the app's own code, so unmap() can still win, and before any onSubmittedWorkDone() it asks for next.
     if (core.isLost) {
-      pending.cancel('The device is lost');
+      queueMicrotask(() => pending.cancel('The device is lost'));
       return;
     }
     if (problem !== null) {
       core.report('validation', `mapAsync: ${problem}`);
-      // After the app's own code, so unmap() can still win, and before any onSubmittedWorkDone() it asks for next.
       queueMicrotask(() => {
         if (!settle()) return;
         state.mapState = MAP_STATE.UNMAPPED;

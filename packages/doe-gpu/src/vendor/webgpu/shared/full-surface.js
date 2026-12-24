@@ -1116,9 +1116,6 @@ function createFullSurfaceClasses({
     /** What rejects at once throws here, before mapAsync waits for anything. Returns the size of the range. */
     _checkMapState(mode, offset, size) {
       const path = 'GPUBuffer.mapAsync';
-      if (isDeviceLost(this._resourceOwner)) {
-        throw abortError(`${path}: the device is lost`);
-      }
       assertIntegerInRange(mode, path, 'mode', { min: 0, max: UINT32_MAX });
       assertIntegerInRange(offset, path, 'offset', { min: 0 });
       const rangeSize = size === undefined ? Math.max(0, this.size - offset) : size;
@@ -1160,6 +1157,11 @@ function createFullSurfaceClasses({
           this._untrackMappedBuffer();
         }
       };
+      if (isDeviceLost(this._resourceOwner)) {
+        await Promise.resolve();
+        settle();
+        throw abortError(`${path}: the device is lost`);
+      }
       if (message !== null) {
         const error = this._invalidMap(message);
         await Promise.resolve();

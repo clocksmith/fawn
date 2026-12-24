@@ -62,7 +62,13 @@ console.log('ok: creation on a lost device returns objects that later calls acce
 const mapped = device.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_WRITE | GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
 assert.equal(mapped.getMappedRange().byteLength, 16, 'mappedAtCreation still yields a mapping');
 mapped.unmap();
-await assert.rejects(readable.mapAsync(GPUMapMode.READ), (error) => error.name === 'AbortError');
+// The refusal comes after the app's own code, and is the same for a range that could never be mapped.
+for (const offset of [0, 3]) {
+  const refusal = assert.rejects(readable.mapAsync(GPUMapMode.READ, offset), (error) => error.name === 'AbortError');
+  assert.equal(readable.mapState, 'pending');
+  await refusal;
+  assert.equal(readable.mapState, 'unmapped');
+}
 console.log('ok: mappedAtCreation maps host memory and mapAsync rejects with AbortError');
 
 const bundleEncoder = created.GPURenderBundleEncoder;
