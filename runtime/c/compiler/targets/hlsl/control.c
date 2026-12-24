@@ -31,8 +31,34 @@ static void selection(HlslEmitter *e, uint32_t *cursor, unsigned depth, uint32_t
     ++*cursor;
     hlsl_line(e, "}");
 }
-static void switch_body(HlslEmitter *e, uint32_t *cursor, unsigned depth, uint32_t loop, bool continuing) {
-    const IrInstruction *begin = &e->module->instructions[(*cursor)++];
+/* Whether the switch whose cases start here has one body, which then always runs. */
+static bool switch_once(const HlslEmitter *e, uint32_t cursor) {
+    unsigned nesting = 0u;
+    for (; cursor + 1u < e->function_end; ++cursor) {
+        const IrOpcode opcode = e->module->instructions[cursor].opcode;
+        if (opcode == IR_SWITCH_BEGIN) ++nesting;
+        else if (opcode == IR_END_SWITCH) {
+            if (nesting == 0u) return false;
+            --nesting;
+        } else if (opcode == IR_END_CASE && nesting == 0u)
+            return e->module->instructions[cursor + 1u].opcode == IR_END_SWITCH;
+    }
+    return false;
+}
+/* FXC drops the only body of a switch on a constant, so the text has no switch.
+ * Every way out of the body is a break, which leaves this block just as well. */
+static void switch_body_once(HlslEmitter *e, uint32_t *cursor, unsigned depth, uint32_t loop, bool continuing) {
+    while (e->module->instructions[*cursor].opcode == IR_SWITCH_CASE) ++*cursor;
+    hlsl_line(e, "do {");
+    ++e->indent;
+    hlsl_block(e, cursor, depth + 1u, loop, continuing);
+    --e->indent;
+    if (!marker(e, *cursor, IR_END_CASE)) return;
+    ++*cursor;
+    hlsl_line(e, "} while (false);");
+}
+static void switch_cases(HlslEmitter *e, uint32_t *cursor, unsigned depth, uint32_t loop, bool continuing,
+    const IrInstruction *begin) {
     const TypeId type = hlsl_value_type(e, begin->operands.scalar.left);
     hlsl_indent(e);
     hlsl_text(e, "switch (");
@@ -61,10 +87,15 @@ static void switch_body(HlslEmitter *e, uint32_t *cursor, unsigned depth, uint32
         --e->indent;
         hlsl_line(e, "}");
     }
-    if (!marker(e, *cursor, IR_END_SWITCH)) return;
-    ++*cursor;
     --e->indent;
     hlsl_line(e, "}");
+}
+static void switch_body(HlslEmitter *e, uint32_t *cursor, unsigned depth, uint32_t loop, bool continuing) {
+    const IrInstruction *begin = &e->module->instructions[(*cursor)++];
+    if (switch_once(e, *cursor)) switch_body_once(e, cursor, depth, loop, continuing);
+    else switch_cases(e, cursor, depth, loop, continuing, begin);
+    if (e->failed || !marker(e, *cursor, IR_END_SWITCH)) return;
+    ++*cursor;
     /* A continue inside a case first leaves that switch, then propagates across
      * enclosing switches to the loop's do-once body and its continuing block. */
     if (loop != NO_ID && !continuing) {

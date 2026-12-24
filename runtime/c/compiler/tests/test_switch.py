@@ -3,6 +3,7 @@
 """WGSL switch semantics and three-target emission, not physical qualification."""
 import os
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 import unittest
@@ -12,6 +13,8 @@ CLI = os.environ['DOE_COMPILER_CLI']
 VALIDATOR = os.environ['SPIRV_VAL']
 PREFIX = '@group(0) @binding(0) var<storage,read_write> out:array<u32>;'
 ENTRY = '@compute @workgroup_size(4) fn main(@builtin(global_invocation_id) id:vec3u)'
+
+ONE_BODY = re.compile(r'switch [^{}]*\{(case [^{}]*, )?default ?:? ?\{[^{}]*\}\s*\}')
 
 
 class Switch(unittest.TestCase):
@@ -38,6 +41,8 @@ class Switch(unittest.TestCase):
                                                     text=True, timeout=10)
                         self.assertEqual(validation.returncode, 0, validation.stderr)
                         self.assertTrue(any(op == 251 for op, _ in decode(output.read_bytes())))
+                    elif target == 'hlsl' and ONE_BODY.search(source):
+                        self.assertNotIn('switch', output.read_text())  # FXC would drop the body.
                     else:
                         self.assertIn('switch', output.read_text())
 
@@ -48,6 +53,7 @@ class Switch(unittest.TestCase):
             'switch 1 {case 1u:{out[0]=7u;} default:{out[0]=9u;}}',
             'switch 1 {case 1i:{out[0]=7u;} default:{out[0]=9u;}}',
             'switch id.x {case 1u, default {out[0]=7u;}}',
+            'switch 4 {default:{out[0]=7u;}}',
             'switch id.x {case 0u,1u, {out[0]=7u;} default {out[0]=9u;}}',
             'const value=1u+2u; switch id.x {case value:{out[0]=7u;} default:{}}',
             'switch id.x {case 4294967295u:{} default:{}}',

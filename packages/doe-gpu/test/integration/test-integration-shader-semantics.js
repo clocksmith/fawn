@@ -453,6 +453,22 @@ data[23]=u32(c7);
       }`,
     expected: [3, 4, 6, 5, 3, 4, 6, 5],
   },
+  {
+    label: 'a switch with one body always runs it',
+    code: `@group(0) @binding(0) var<storage, read_write> data: array<u32>;
+      fn push(at: u32, digit: u32) { data[at] = data[at] * 10 + digit; }
+      @compute @workgroup_size(1) fn main() {
+        let five = data[0];
+        data[0] = 0; data[1] = 0; data[2] = 0;
+        push(0, 1); switch (4) { default: { push(0, 2); break; } } push(0, 3);
+        push(1, 1); switch (4) { case 1, default: { if (five == 5) { push(1, 7); break; } push(1, 9); } } push(1, 3);
+        for (var i = 0u; i < 4; i++) {
+          switch (7) { default: { if (i == 1) { continue; } if (i == 2) { break; } push(2, i + 1); } }
+          push(2, 5);
+        }
+      }`,
+    expected: [123, 173, 15545, 5],
+  },
   { label: 'zero dispatch', code: CLEAR, dispatch: 0, expected: [5, 5, 5, 5] },
   {
     label: 'comment match is not executable',
