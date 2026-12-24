@@ -230,12 +230,12 @@ with the SDK driver:
 ```bash
 # DOE_CSL_TOOLS_DIR: see docs/csl-quarantine.md
 "$DOE_CSL_TOOLS_DIR/doe-csl-host-plan-tool" \
-  --input runtime/zig/examples/execution-v1/gemma-4-31b-af16-smoke.json \
+  --input bench/csl/examples/execution-v1/gemma-4-31b-af16-smoke.json \
   --bundle-root bench/out/hardware-run/gemma4-31b-af16-hostplan \
   --mode steps \
   --cslc-executable cslc
 
-python3 runtime/zig/tools/csl_sdk_driver.py \
+python3 bench/csl/tools/csl_sdk_driver.py \
   bench/out/hardware-run/gemma4-31b-af16-hostplan/simulator-plan.json \
   --cslc-executable cslc
 ```
@@ -249,7 +249,7 @@ are `<bos>The color of the sky is`; the Doppler reference continuation is token
 ```bash
 python3 bench/runners/csl-runners/gemma4_31b_af16_hostplan_streaming_runner.py \
   --source-doppler-manifest "$DOE_GEMMA4_31B_AF16_MANIFEST" \
-  --smoke-config runtime/zig/examples/execution-v1/gemma-4-31b-af16-smoke.json \
+  --smoke-config bench/csl/examples/execution-v1/gemma-4-31b-af16-smoke.json \
   --host-plan bench/out/hardware-run/gemma4-31b-af16-hostplan/host-plan.json \
   --simulator-plan bench/out/hardware-run/gemma4-31b-af16-hostplan/simulator-plan.json \
   --runtime-config bench/out/hardware-run/gemma4-31b-af16-hostplan/runtime-config.json \
@@ -390,12 +390,12 @@ with the SDK driver:
 ```bash
 # DOE_CSL_TOOLS_DIR: see docs/csl-quarantine.md
 "$DOE_CSL_TOOLS_DIR/doe-csl-host-plan-tool" \
-  --input runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json \
+  --input bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json \
   --bundle-root bench/out/hardware-run/qwen3-6-27b-af16-hostplan \
   --mode steps \
   --cslc-executable cslc
 
-python3 runtime/zig/tools/csl_sdk_driver.py \
+python3 bench/csl/tools/csl_sdk_driver.py \
   bench/out/hardware-run/qwen3-6-27b-af16-hostplan/simulator-plan.json \
   --cslc-executable cslc
 ```
@@ -409,7 +409,7 @@ reference continuation starts with token `760` (`The`).
 ```bash
 python3 bench/runners/csl-runners/qwen3_6_27b_af16_hostplan_streaming_runner.py \
   --source-doppler-manifest "$DOE_QWEN3_6_27B_AF16_MANIFEST" \
-  --smoke-config runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json \
+  --smoke-config bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json \
   --host-plan bench/out/hardware-run/qwen3-6-27b-af16-hostplan/host-plan.json \
   --simulator-plan bench/out/hardware-run/qwen3-6-27b-af16-hostplan/simulator-plan.json \
   --runtime-config bench/out/hardware-run/qwen3-6-27b-af16-hostplan/runtime-config.json \

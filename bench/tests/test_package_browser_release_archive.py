@@ -373,7 +373,7 @@ class PackageBrowserReleaseArchiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             package_dir, doe_runtime, dawn_runtime = _write_linux_fixture(root)
-            shader_compiler = _write_executable(root / "doe-zig-runtime", b"compiler\n")
+            shader_compiler = _write_executable(root / "doe-compiler-c", b"compiler\n")
             package_inputs = package_inputs_check.build_report(
                 package_dir=str(package_dir),
                 package_root_name="Fawn-Doe-linux-x64",
@@ -454,7 +454,7 @@ class PackageBrowserReleaseArchiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             package_dir, doe_runtime, dawn_runtime = _write_linux_fixture(root)
-            shader_compiler = _write_executable(root / "doe-zig-runtime", b"compiler\n")
+            shader_compiler = _write_executable(root / "doe-compiler-c", b"compiler\n")
             package_inputs = package_inputs_check.build_report(
                 package_dir=str(package_dir),
                 package_root_name="Fawn-Doe-linux-x64",

@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import copy
+import json
+import tempfile
 import unittest
 from pathlib import Path
 
 from bench.lib.ecosystem_registry import (
+    RETIRED_SOURCES,
+    _actor_failure_record_failures,
     derive_label,
     evaluate_registry,
     load_json_object,
@@ -188,6 +192,32 @@ class EcosystemRegistryTests(unittest.TestCase):
         codes = self.failure_codes(result)
         self.assertIn("promotion_without_adoption", codes)
         self.assertIn("promotion_without_eligible_artifacts", codes)
+
+    def test_failure_record_sources_exist_or_are_retired(self) -> None:
+        record_path = "bench/external-projects/a/failures/f.json"
+        actor = {"id": "a", "failureRecords": [record_path]}
+        record = {
+            "failureId": "f",
+            "actorId": "a",
+            "harnessId": None,
+            "implementationPaths": ["runtime/zig/old.zig", "runtime/zig/typo.zig"],
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for path, payload in (
+                (record_path, record),
+                (RETIRED_SOURCES, {"files": [{"path": "runtime/zig/old.zig"}]}),
+            ):
+                (root / path).parent.mkdir(parents=True)
+                (root / path).write_text(json.dumps(payload))
+            missing = [
+                item["message"]
+                for item in _actor_failure_record_failures(actor, "actors[0]", root)
+                if item["code"] == "failure_record_source_missing"
+            ]
+        self.assertEqual(
+            missing, ["missing implementationPaths path: runtime/zig/typo.zig"]
+        )
 
     def test_renderer_uses_derived_current_scores(self) -> None:
         rows = registry_rows(self.registry, self.policy)

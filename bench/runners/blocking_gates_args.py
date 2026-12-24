@@ -251,11 +251,6 @@ def parse_args() -> argparse.Namespace:
         help="Browser ownership manifest passed to the standalone checker.",
     )
     parser.add_argument(
-        "--with-file-size-gate",
-        action="store_true",
-        help="Run file_size_gate.py to enforce line-count limits on source files.",
-    )
-    parser.add_argument(
         "--with-split-coverage-gate",
         action="store_true",
         help="Run split_coverage_gate.py to validate core/full coverage ledgers.",
@@ -265,21 +260,6 @@ def parse_args() -> argparse.Namespace:
         choices=["core", "full", "both"],
         default="both",
         help="Which surface(s) to validate in the split coverage gate.",
-    )
-    parser.add_argument(
-        "--with-dxil-validate-gate",
-        action="store_true",
-        help="Run dxil_validate_gate.py to validate DXIL structural correctness.",
-    )
-    parser.add_argument(
-        "--dxil-validate-zig",
-        default="zig",
-        help="Path to the Zig compiler for DXIL validation gate.",
-    )
-    parser.add_argument(
-        "--dxil-validate-skip-zig-tests",
-        action="store_true",
-        help="Pass --skip-zig-tests to dxil_validate_gate.py.",
     )
     parser.add_argument(
         "--with-spirv-val-gate",
@@ -313,7 +293,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--spirv-val-compile",
         action="store_true",
-        help="Compile WGSL kernels to SPIR-V before validation.",
+        help="Compile every benchmark WGSL kernel with doe-emit-spirv-c and validate the result.",
     )
     parser.add_argument(
         "--with-dropin-proc-resolution-gate",
@@ -1365,7 +1345,7 @@ def parse_args() -> argparse.Namespace:
         default=default_c_library_arg(),
         help=(
             "Packaged C provider passed to dropin_gate.py when --with-dropin-gate is set. "
-            "A retained Zig drop-in is refused here; run dropin_gate.py --zig-reference for a labeled reference."
+            "Any other library is refused."
         ),
     )
     parser.add_argument(

@@ -4,6 +4,7 @@
 #include "doe_vk_cache.h"
 #include "metal_frontend.h"
 #include "d3d12_graphics_internal.h"
+#include "program_journal.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -161,6 +162,8 @@ static WGPURenderPipeline create_vulkan_render_pipeline(native_device *device,
             sizeof("render pipeline creation or layout admission failed"));
         return NULL;
     }
+    if (fragment && native_journal_enabled())
+        native_journal_pipeline(payload, stages, (const WGPUShaderModule[]){descriptor->vertex.module, fragment->module}, 2);
     size_t size;
     doe_label_status label = native_string_size(descriptor->label, &size) ?
         doe_label_store_set(device->labels, pipeline, (const unsigned char *)descriptor->label.data, size) :

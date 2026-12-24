@@ -120,14 +120,14 @@ class CProcSurfaceTests(unittest.TestCase):
             self.assertIn("required_selector_header", report["missingRequired"])
 
     @unittest.skipUnless(os.name == "posix" and shutil.which("cc"), "CPU shared-library fixture needs POSIX C compiler")
-    def test_accidental_zig_selection_cannot_satisfy_c_config(self) -> None:
+    def test_another_provider_library_cannot_satisfy_the_config(self) -> None:
         with tempfile.TemporaryDirectory() as scratch:
             root, payload, library = self.fixture(scratch)
             wrong = library.with_name("libwebgpu_doe_full" + library.suffix)
             library.rename(wrong)
             report = checker.check(payload, root=root, config_path_text="fixture", library_override=str(wrong))
             self.assertIn("c_surface_inputs", report["missingRequired"])
-            self.assertTrue(any("v1 config for Zig" in row["message"] for row in report["checks"]))
+            self.assertTrue(any("explicit C provider library" in row["message"] for row in report["checks"]))
 
     def test_foreign_mapping_and_unrecognized_resolver_return_reject(self) -> None:
         text = (ROOT / "runtime/c/native/src/procedures.c").read_text()

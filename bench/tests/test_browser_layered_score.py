@@ -108,7 +108,7 @@ def _report() -> dict[str, Any]:
                         "browserExecutableSha256": HASH_B,
                         "dawnRuntimePath": "browser/chromium/src/out/fawn_release/Chromium.app/Contents/MacOS/Chromium",
                         "dawnRuntimeSha256": HASH_B,
-                        "doeLibPath": "runtime/zig/zig-out/lib/libwebgpu_doe_full.dylib",
+                        "doeLibPath": "runtime/c/native/lib/libwebgpu_doe_c.dylib",
                         "doeLibSha256": HASH_B,
                     },
                 },

@@ -121,7 +121,7 @@ def _write_inputs(root: Path) -> dict[str, Path]:
                 "diagnostics": {
                     "activeRuntime": "doe",
                     "activeBackend": "webgpu-doe",
-                    "compilerPath": "runtime/zig/zig-out/bin/doe-zig-runtime",
+                    "compilerPath": "runtime/c/compiler/build/doe-compiler-c",
                     "tsirStatus": "diagnostic",
                     "hostPlanStatus": "diagnostic",
                     "cslStatus": "diagnostic",

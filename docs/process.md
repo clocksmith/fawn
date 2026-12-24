@@ -62,10 +62,9 @@ privacy lint with `python3 scripts/check-publication-hygiene.py --base-ref <comm
 omit the option for the full scan. Existing path patterns and exemptions are
 unchanged; this is a private-path lint, not a credential/secret detector.
 
-The existing Zig compiler, Lean proof, JavaScript package surface, Windows
-package and upstream quirk-mining workflows are now manually dispatched; their
-commands and assertions are retained. They no longer run automatically on
-push/PR or the mining schedule. Explicitly run the relevant workflow or focused
+The full C compiler tests, Lean proof, JavaScript package surface, Windows
+package and upstream quirk-mining workflows are dispatched by hand; they do not
+run on push, PR or a schedule. Explicitly run the relevant workflow or focused
 owner command when changing that surface. Full compiler/runtime suites,
 JavaScript package contracts/packing, Lean verified builds, Windows SDK/package
 checks, browser/platform matrices, physical GPUs and performance remain outside
@@ -186,24 +185,11 @@ classified and cannot be promoted by benchmark results.
   workloads, or acceptance thresholds to gain promotion. Independent tests and
   comparisons govern acceptance; ordinary application execution uses selected
   versions without requiring the evaluator or silently rewriting runtime policy.
-- Systematic Zig review records file, directory, internal relationship,
-  cross-directory, and system passes independently in the
-  [review ledger](../runtime/zig/reviews/README.md). Entries are append-only and
-  source-bound; completed lower-level reviews never replace examination of a
-  higher-level contract. Stale, partial, and blocked coverage remains explicit.
-  Review coverage complements the existing blocking gates and does not certify
-  correctness or performance.
-- Owned Zig formatting is a blocking build/test obligation under the configured
-  toolchain. The canonical `fmt-check` step covers the runtime tree while
-  excluding vendored sources, caches, and installed outputs. Naming, cohesion,
-  and lifetime review remain separate obligations in
-  [`../runtime/zig/STYLE.md`](../runtime/zig/STYLE.md); a formatter does not
-  establish them. Build refactors preserve generated options and their
-  configuration failure boundaries across the supported build variants.
-  The canonical test suites apply `-Dtest-filter` consistently; filtered
-  verification records the selected test names and executed count and cannot
-  substitute for the full suite. Required build-input failures identify the
-  path and underlying error.
+- `make -C runtime/c check-style check-tools check-platform` is a blocking check
+  of the C sources. Naming, cohesion and lifetime review remain separate
+  obligations in the [C guide](../runtime/c/STYLE.md); a style check does not
+  establish them. A filtered test run records the selected test names and
+  executed count and cannot substitute for the full suite.
 - A workload declares immutable input identity, oracle, executor, policy,
   required artifacts, and evidence extensions.
 - Correctness precedes performance interpretation.
@@ -456,9 +442,8 @@ classified and cannot be promoted by benchmark results.
   aliased copy buffers, abandoned builders, and allocator ownership after finish.
   Native error scopes preserve allocation versus validation failures. These are
   repairs to existing native entrypoints; no public fields or trace schemas change.
-  Direct C execution in `runtime/zig/tests/native_recorded_compute.c` must check
-  single and batched constructor outputs after caller release. Its library hash
-  must match the retained package. The addon's ordinary encoding helper is a
+  `runtime/c/native/tests/fused_commands.c` must check single and batched
+  constructor outputs after caller release. The addon's ordinary encoding helper is a
   different path and cannot stand in for this native-constructor check.
   Ordinary buffer copies validate objects, device identity, source/destination
   usage, aligned ranges, and distinct buffers before allocation or reference
@@ -546,22 +531,15 @@ classified and cannot be promoted by benchmark results.
   policy bounds decimal rounding; an uninitialized nanosecond assumption is
   never a fallback. Pinned incumbent implementation sources must substantiate
   raw-tick versus nanosecond interpretation.
-- Buffer allocation policy is versioned in
-  `config/vulkan-buffer-memory-policy.json`. Cached memory is a preference;
-  coherence and supported memory-type requirements remain mandatory. Validate
+- Vulkan buffer memory selection is in `runtime/c/backends/vulkan/src/resources.c`.
+  Cached memory is a preference; coherence and supported memory-type requirements remain mandatory. Validate
   the selection regression and physical ordinary/prepared application controls
   before interpreting an allocation-policy change as an improvement.
   Host-visible compute-buffer allocations prefer device-local memory without weakening host
   visibility or coherence. Eliding storage promotion requires the recorded actual
   device-local property or an explicitly device-local allocation kind; unknown
   properties preserve promotion. Verify mapping, initialization, contents,
-  allocation failure, resource identity and final cleanup. The policy migration
-  is documented in `docs/upgrade-policy.md`.
-  Completed compute-buffer retention uses the policy's fixed byte bound and
-  existing per-size pool capacity. Reuse requires known host-visible, coherent,
-  device-local properties, matching size and usage, and no pending queue work;
-  it renews resource generation and initializes returned bytes. Verify cache
-  allocation failure and capacity cleanup independently of application timing.
+  allocation failure, resource identity and final cleanup.
   Both writable and readable mappings must wait for earlier Vulkan queue use.
   Successful-completion tests do not qualify destruction after a failed flush.
 - Backend artifact telemetry snapshots perform no collection. The command
@@ -573,36 +551,12 @@ classified and cannot be promoted by benchmark results.
   unobserved stage implementations cannot establish a compiler invocation.
   Historical manifests retain their original meaning. Migration and reproducible
   evidence are in the [common-backend audit](../bench/out/maintenance/20260919-zig-common-audit/README.md).
-- Backend selection defaults are generated during the Zig build from
-  `config/backend-runtime-policy.json`. Every canonical lane must resolve before
-  consumers compile. Validate config admission, compiled/file-loaded parity,
-  allocation failure cleanup, and affected native builds. Explicit file loads
-  use the same parser and retain their owned policy identity. This source repair
-  does not promote newly built binaries or establish a performance improvement;
-  see the [policy migration and evidence](../bench/out/maintenance/20260915-zig-file-reviews/backend-policy/README.md).
-- Native host command storage uses `config/native-command-storage-policy.json`.
-  Validate exclusive loans, allocator identity, idle byte bounds, reference release,
-  concurrent access, and final device cleanup. Retain the policy with application
-  evidence; compare ordinary operation latency and process memory against the
-  previous qualified binary before interpreting removed allocations as a gain.
-  Build-selected observations derive their identity and units from the typed
-  storage contract and export only after device storage cleanup. Validate actual
-  reuse, growth, allocator failures, exclusive loans, and unavailable clocks;
-  inspect ordinary builds for removed observation code. The additive policies
-  and journal migration are in [command storage development](command-storage-development.md).
-  New command-storage candidate decisions require a passing A/A calibration
-  gate under the frozen evaluation procedure. Versioned uncertainty checks use
-  actual fresh child identities, paired process observations, separate orders,
-  and a correction for the complete metric family. A/A null consistency and
-  resolution of the regression bands are separate results. Consistent but
-  imprecise calibration permits rejection or an inconclusive experiment, never
-  promotion. Original raw guards remain necessary. A potential accepted proposal
-  must also pass a separate complete confirmation series and the physical replay
-  gate. Final review through `bench.gates.command_storage_review_gate` also
-  rejects child identities reused between series and overlapping or reversed
-  execution boundaries. Evidence replay and execution independence are both
-  required; an identity-only check cannot assert acceptance. Previous candidates
-  and limits retain their historical meaning.
+- Backend lanes and their policy come from `config/backend-runtime-policy.json`.
+  `bench/gates/backend_selection_gate.py` checks a run against it.
+- Package candidate decisions require a passing A/A
+  [calibration](reusable-compute-programs.md#calibration-before-candidate-decisions)
+  under the frozen evaluation procedure. A consistent but imprecise calibration
+  permits a rejection or an inconclusive result, never promotion.
 - Application tail experiments preserve the original comparison and freeze
   thresholds before tuning. Diagnose complete, identified invocations; keep
   allocation growth separate from reuse misses and contended lock waits.
@@ -716,8 +670,8 @@ classified and cannot be promoted by benchmark results.
 Use the strongest required mechanism declared by the contract:
 
 1. `lean_required` must have current hash-bound Lean evidence. Lean evidence
-   covers the retained Zig reference and comparability tooling only; it neither
-   qualifies nor blocks the shipped C build
+   covers the Lean models and comparability tooling only; it neither qualifies
+   nor blocks the shipped C build
    ([coverage](../pipeline/lean/README.md#what-the-proofs-cover)).
 2. `lean_preferred` uses current Lean evidence when available and otherwise the
    explicit governed guard/rejection path.
@@ -734,16 +688,11 @@ with source/node location and reason. Semantic placeholders are forbidden.
 Artifacts containing rejections are diagnostic-only and cannot enter code
 generation, parity promotion, or claim-bearing workloads.
 
-Compute arithmetic changes follow the build policy in
-`config/spirv-compute-arithmetic-policy.json`. Validate its registered schema,
-typed IR, allocation failures, operand evaluation order, and original frozen
-application oracles on physical hardware. Retain source, library, and target
-artifact identities. A passing compiler suite or a numerically failing incumbent
-does not qualify an application comparison. Policy migration and target scope
-are documented in [`shader-compiler-architecture.md`](shader-compiler-architecture.md).
-Independent-element loop unrolling additionally requires negative coverage for
-array recurrences, overlapping indices, out-of-range bounds, and effectful calls.
-Confirm any measured benefit with diagnostic instrumentation disabled.
+A change to how the compiler emits compute arithmetic or loops needs the original
+frozen application oracles on physical hardware, with source, library and target
+artifact identities retained. A passing compiler suite or a numerically failing
+incumbent does not qualify an application comparison. Confirm any measured benefit
+with diagnostic instrumentation disabled.
 
 Retained-package application evaluation binds the installed package to a passed
 Node/Bun/Electron qualification. Archive hashes, installed files, loaded native
@@ -779,7 +728,7 @@ Color-attachment preservation uses the native-addon ownership regression with
 adjacent direct/bundled draws, an empty load pass, deferred submission, and
 released caller references. The WebGPU input contract and trace schema are
 unchanged; the correction carries the existing load semantics through the
-internal render command. Native architecture checks, Zig regressions, and
+internal render command. Native regressions and
 same-package controlled-host qualification remain required. This evidence does
 not qualify depth/stencil, store/discard, resolve, or render-query behavior.
 
@@ -833,9 +782,8 @@ output, HDR or pacing. See the
 
 Implementation quality is an active workstream alongside execution quality.
 Performance-neutral ownership and interface improvements may be accepted with
-preserved behavior and scoped regression observations. The existing Zig review
-ledger records examination, repairs, tests, and remaining lifecycle obligations;
-neither a structural gate nor a benchmark win substitutes for that review.
+preserved behavior and scoped regression observations. Neither a structural gate
+nor a benchmark win substitutes for review of ownership and lifetimes.
 
 Before deleting an implementation, trace static and dynamic consumers,
 public exports, build roots, generators, tests, and receipt dependencies.
@@ -898,10 +846,7 @@ measurement cannot establish an improvement. Cleanup runs throughout the work.
 
 Use existing review records and build-measurement artifacts; do not create a
 parallel score registry or turn these observations into automatic promotion.
-A [bounded native-language comparison](architecture.md#language-evaluation-by-layer--proposed-investigation)
-may justify reconsidering Zig only when measured gains repay migration risk
-without weakening contracts. This is an evaluation rule, not a
-new rewrite or benchmark campaign. Ordinary cleanup runs only the focused
+Ordinary cleanup runs only the focused
 checks its changed behavior requires; uncollected measurements stay unclaimed.
 
 ## Debug and trace law

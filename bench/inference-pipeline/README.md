@@ -7,4 +7,4 @@ The old synthetic JS inference benchmark surface was removed because it used
 random dense F32 weights instead of realistic quantized, sharded model layouts.
 
 For real model/runtime inference benchmarking, use Doe-owned runtime command
-streams and example paths under `runtime/zig/examples/`.
+streams and example paths under `bench/csl/examples/`.

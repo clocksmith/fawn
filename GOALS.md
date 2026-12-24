@@ -228,10 +228,9 @@ The independent compiler and runtime retain these outcomes:
 - Selected implementation direction: complete the incremental Doe-to-C migration
   under the [recorded decision](README.md#selected-direction-a-better-doe-in-c)
   and [owner gates](docs/c-migration/MIGRATION.md). C is selected, not awaiting a
-  further language contest. Current package, compiler-build, runtime CLI and Linux browser-launcher
-  selectors default to C; retained Zig requires explicit legacy selection. Follow
-  the [Zig maintenance and retirement criteria](docs/c-migration/MIGRATION.md#zig-maintenance-and-retirement)
-  for each supported consumer and backend.
+  further language contest. The package, compiler build, runtime CLI and Linux browser
+  launcher use C. The migration page says
+  [what was compared before Zig was removed](docs/c-migration/MIGRATION.md#what-was-compared-before-zig-was-removed).
   Default selection does not establish complete parity or qualification: the
   relevant behavior, lifetime, consumer and backend gates still apply. Preserve historical
   findings, source licenses and tests; publication is not production promotion.

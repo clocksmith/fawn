@@ -22,7 +22,8 @@ if str(REPO_ROOT) not in sys.path:
 
 from bench.lib.bench_utils import load_json
 from bench.runners.run_determinism_probe import (
-    RUNTIME_BIN,
+    build_runtime,
+    runtime_binary,
     runtime_env,
 )
 
@@ -83,7 +84,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--build",
         action="store_true",
-        help="Build doe-zig-runtime before running.",
+        help="Build doe-c-runtime before running.",
     )
     return parser.parse_args()
 
@@ -103,16 +104,6 @@ def resolve_repo_path(raw: str) -> Path:
     if path.is_absolute():
         return path
     return REPO_ROOT / path
-
-
-def build_runtime() -> None:
-    subprocess.run(
-        ["zig", "build", "doe-zig-runtime"],
-        cwd=REPO_ROOT / "runtime" / "zig",
-        check=True,
-        capture_output=True,
-        text=True,
-    )
 
 
 def find_matmul_dispatch_index(commands: list[dict[str, Any]]) -> int | None:
@@ -233,7 +224,7 @@ def run_variant(
         trace_jsonl_path = variant_dir / f"run{run_index:03d}.trace.jsonl"
 
         cmd = [
-            str(RUNTIME_BIN),
+            str(runtime_binary(backend_lane)),
             "--commands",
             str(commands_path),
             "--quirk-mode",
@@ -269,7 +260,7 @@ def run_variant(
         completed = subprocess.run(
             cmd,
             cwd=REPO_ROOT,
-            env=runtime_env(backend_lane),
+            env=runtime_env(),
             capture_output=True,
             text=True,
             check=False,
@@ -428,9 +419,6 @@ def main() -> int:
 
     if args.build:
         build_runtime()
-    if not RUNTIME_BIN.exists():
-        print(f"runtime binary missing: {RUNTIME_BIN}", file=sys.stderr)
-        return 1
 
     commands_path = resolve_repo_path(args.commands)
     commands = load_json(commands_path)

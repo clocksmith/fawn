@@ -10,11 +10,11 @@ retained Zig compiler. Each compiler and backend needs its own evidence.
 
 The retained Zig MSL and HLSL emitters preserve nearest-loop continuing execution,
 including `continue` through switches, nested loops, `break if`, and shadowed
-local identity. The [compiler regressions](../../runtime/zig/tests/wgsl/coverage_expr_stmt_test.zig)
-and [scalar control-flow fixture](../../runtime/zig/tests/shader_loop_control_flow.py)
+local identity. The compiler regressions
+and scalar control-flow fixture
 check the declared cases against independent expected values. The latter executes
 unchanged emitted bodies through a CPU syntax adapter; it does not compile Metal
-shaders or exercise GPU behavior. The [D3D12 fixture](../../runtime/zig/tests/d3d12_cli_storage.py)
+shaders or exercise GPU behavior. The D3D12 fixture
 checks physical readback separately. Physical Metal acceptance requires a usable
 Metal Toolchain and source-matched shader/runtime execution; it remains unverified.
 
@@ -24,9 +24,9 @@ The [existing-world workload](../../bench/external-projects/d4da-world/README.md
 captures unchanged Three.js WGSL from D4DA. Its fragment shaders exposed invalid
 SPIR-V `FMix` operands: WGSL permits a scalar blend factor for vector endpoints,
 while the emitted instruction requires matching vector types. The
-[SPIR-V builtin emitter](../../runtime/zig/src/compiler/wgsl/emit/spirv/emit_spirv_builtins.zig)
+SPIR-V builtin emitter
 now broadcasts that factor after evaluating it once. Focused
-[regressions](../../runtime/zig/tests/wgsl/emit_spirv_mixed_binary_test.zig)
+regressions
 cover floating widths, vector lengths, side effects and unchanged same-shape
 overloads. Original validation failures and corrected shader validation remain
 under `bench/out/graphics/`. The focused
@@ -167,7 +167,7 @@ component kind. Clear-only and fragment output passed physical readback.
 This repair does not replace accepted package binaries, establish performance,
 qualify non-Vulkan hardware, or complete the architecture review queue. Current
 batch selection belongs to the
-[bounded Zig review plan](../../config/zig-review-plan.json), not this checkpoint.
+bounded Zig review plan, not this checkpoint.
 Native object state separation, artifact output ownership, and strict installed
 resolution remain separate architecture obligations.
 
@@ -357,7 +357,6 @@ remain at `bench/out/compute-program/20260905-resident-fusion-correction/`.
 ## Ground truth
 
 - C compiler checks: [owner-specific targets](../../runtime/c/compiler/README.md)
-- Retained Zig compiler checks: `zig build test-wgsl` from `runtime/zig`
 - CTS ledger: `config/webgpu-cts-evidence.json`
 - Compiler evidence: schema-registered artifacts under `examples/` and
   `bench/out/`

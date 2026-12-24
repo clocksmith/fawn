@@ -10,7 +10,7 @@ This orchestrator drives the bounded decode chain via
 `bench/runners/csl-runners/chain_step_adapter.py` as a subprocess per
 (kernel, step) tuple. Each adapter invocation:
   - spawns its own cs_python interpreter under
-    `runtime/zig/tools/cs_python_singularity.sh`
+    `bench/csl/tools/cs_python_singularity.sh`
   - constructs ONE SdkRuntime against the compile-dir for that kernel
   - reads its inputs from .npy files the orchestrator wrote
   - dispatches the kernel
@@ -70,7 +70,7 @@ from pathlib import Path
 import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-CS_PYTHON_SINGULARITY = REPO_ROOT / "runtime" / "zig" / "tools" / "cs_python_singularity.sh"
+CS_PYTHON_SINGULARITY = REPO_ROOT / "bench" / "csl" / "tools" / "cs_python_singularity.sh"
 CHAIN_STEP_ADAPTER = (
     REPO_ROOT / "bench" / "runners" / "csl-runners" / "chain_step_adapter.py"
 )

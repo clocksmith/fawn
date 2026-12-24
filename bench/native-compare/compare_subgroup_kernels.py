@@ -2,7 +2,7 @@
 """Subgroup-vs-tree-reduction kernel micro-benchmark.
 
 Times rmsnorm.wgsl (workgroup tree reduction) against rmsnorm_subgroup.wgsl
-(subgroupAdd) on AMD Vulkan via doe-zig-runtime. Each run dispatches the
+(subgroupAdd) on AMD Vulkan via doe-c-runtime. Each run dispatches the
 kernel 100 times and reads the GPU timestamp from the trace JSONL. Repeats
 N times to get p50/p95/p99 distribution.
 
@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-RUNTIME_BIN = REPO_ROOT / "runtime/zig/zig-out/bin/doe-zig-runtime"
+RUNTIME_BIN = REPO_ROOT / "runtime/c/runtime-cli/bin/doe-c-runtime"
 QUIRKS_PATH = REPO_ROOT / "examples/quirks/amd_radv_noop_list.json"
 KERNEL_ROOT = REPO_ROOT / "bench/kernels"
 OUT_DIR = REPO_ROOT / "bench/out/subgroup-kernels"
@@ -97,7 +97,7 @@ def run_one(commands_path: Path, run_index: int) -> dict:
     if proc.returncode != 0:
         sys.stderr.write(proc.stdout[-2000:])
         sys.stderr.write(proc.stderr[-2000:])
-        raise RuntimeError(f"doe-zig-runtime failed for {commands_path}: rc={proc.returncode}")
+        raise RuntimeError(f"doe-c-runtime failed for {commands_path}: rc={proc.returncode}")
     gpu_ns = None
     dispatch_count = 0
     for line in proc.stdout.splitlines():
@@ -170,7 +170,7 @@ def main():
     args = parse_args()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     if not RUNTIME_BIN.exists():
-        sys.exit(f"error: doe-zig-runtime not built at {RUNTIME_BIN}")
+        sys.exit(f"error: {RUNTIME_BIN} is missing; run make -C runtime/c/runtime-cli bench-bin")
 
     workloads = []
     for pair in PAIRS:
@@ -221,7 +221,7 @@ def main():
         "claimMode": args.claim_mode,
         "claimPolicy": claim_policy_payload,
         "binaryProvenance": {
-            "doeZigRuntime": {
+            "doeRuntime": {
                 "path": str(RUNTIME_BIN),
                 "sha256": file_sha256(RUNTIME_BIN),
             },

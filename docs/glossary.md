@@ -18,8 +18,7 @@
     lane](browser-lane.md) tracks Doe page WebGPU ownership and qualification
 - `DoeRuntime`
   - independently useful GPU execution: the native WebGPU engine and its
-    shared-library artifacts, with the selected C implementation and retained Zig
-    implementation admitted separately
+    shared-library artifacts, written in C
 - `DoeLab`
   - the offline loop that tests improvements before promotion
 - `DoeProof`

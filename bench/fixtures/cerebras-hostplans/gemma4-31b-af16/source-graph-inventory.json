@@ -27,7 +27,7 @@
     "attn_decode_sliding"
   ],
   "schemaVersion": 1,
-  "source": "runtime/zig/examples/execution-v1/gemma-4-31b-af16-smoke.json",
+  "source": "bench/csl/examples/execution-v1/gemma-4-31b-af16-smoke.json",
   "sourceGraphSha256": "2c5e8c2028346a47a43f759d8e451b9824fe21e38d1e2f0102db2bfdbbb1711c",
   "sourceSha256": "01f83fc72370920c9aa914216aa505f34c0296dbaa1a0d055173e8a26893fddd"
 }

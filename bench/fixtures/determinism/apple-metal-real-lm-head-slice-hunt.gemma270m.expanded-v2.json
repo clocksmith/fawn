@@ -26,10 +26,6 @@
       {
         "id": "dawn",
         "backendLane": "metal_dawn_release"
-      },
-      {
-        "id": "webkit",
-        "backendLane": "metal_webkit_release"
       }
     ],
     "variants": [

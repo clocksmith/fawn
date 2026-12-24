@@ -9,6 +9,12 @@ import sys
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from bench.lib.doe_c_package import default_c_compiler_arg  # noqa: E402
+
 try:
     from bench.tools import build_browser_release_artifact_bundle as bundle_builder
     from bench.tools import build_browser_proof_page_receipt as proof_page_builder
@@ -288,7 +294,7 @@ def build_stage(args: argparse.Namespace) -> dict[str, Any]:
         raise ValueError("--compiler-path must match package inputs role shaderCompiler")
     compiler_path = args.compiler_path or package_compiler_path
     if not compiler_path:
-        compiler_path = "runtime/zig/zig-out/bin/doe-zig-runtime"
+        compiler_path = default_c_compiler_arg()
     diagnostics = {
         "activeRuntime": "doe",
         "activeBackend": args.active_backend,

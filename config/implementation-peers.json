@@ -32,16 +32,14 @@
       },
       "evidencePaths": [],
       "id": "webkit",
-      "integrationNote": "Safari WebGPU implementation backed by Metal; Doe also has a standalone WebKit bootstrap and delegate lane definitions.",
+      "integrationNote": "Safari WebGPU implementation backed by Metal.",
       "maintainers": "Apple and WebKit contributors",
       "name": "WebKit",
       "nativeProviderId": "webkit",
       "repositoryUrl": "https://github.com/WebKit/WebKit",
-      "trackingNote": "Bootstrap and lane declarations are tracked. They do not establish a fresh matched comparison or qualified provider substitution.",
+      "trackingNote": "Native provider identity is declared. This inventory does not add an executor, a promoted comparison profile, or measured evidence.",
       "trackingPaths": [
-        "bench/tools/bootstrap_webkit_webgpu.py",
-        "config/backend-runtime-policy.json",
-        "config/backend-lane-map.json"
+        "config/benchmark-cube-policy.json"
       ],
       "upstreamSources": [
         "https://webkit.org/blog/17333/webkit-features-in-safari-26-0/",

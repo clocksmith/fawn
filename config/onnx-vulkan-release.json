@@ -234,7 +234,7 @@
     },
     "licenses/webgpu-LICENSE": {
       "mode": 420,
-      "path": "runtime/zig/vendor/webgpu-headers/LICENSE",
+      "path": "runtime/vendor/webgpu-headers/LICENSE",
       "sha256": "17420d366df90c474bd70ad474694956cdb7fc64be70387a49a45458c4152d22"
     },
     "policy.json": {

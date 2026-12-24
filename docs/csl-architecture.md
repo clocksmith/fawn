@@ -1,7 +1,7 @@
 # Doe CSL architecture
 
 **Quarantined optional component:** see [scope and explicit opt-in](csl-quarantine.md).
-Not part of default native Zig-to-C parity or installation.
+Not part of default builds or installation.
 
 Status: the Doppler → Doe → Cerebras lane is not in Doe's current selection ([GOALS.md](../GOALS.md#strategic-constraints)). It proceeds only under the accelerator admission rule linked from [the lane front door](cerebras.md); this page describes the lane, not selected work.
 
@@ -90,7 +90,7 @@ with a parity oracle defined against TSIR rather than against any backend.
 That architecture is documented in
 [`docs/tsir-contract.md`](./tsir-contract.md); live status is in
 [`docs/status/tsir.md`](./status/tsir.md). The in-tree
-`runtime/zig/src/compiler/tsir/` surface is the Phase A compiler surface for that
+`runtime/c/compiler/src/tsir/` surface is the Phase A compiler surface for that
 plan — schema, digests, frontend, residency planner, reference interpreter,
 collective-synthesis pass, and five backend emitters (including a
 TSIR-to-CSL emitter). Realization-only entry points still serialize
@@ -439,7 +439,7 @@ matches the question, not a nearby one:
 | Classifier: which WGSL kernel patterns are recognized | `runtime/c/compiler/src/csl/csl_classify.c` | Pattern coverage changes here, not in prose. |
 | Doppler `execution-v1` → CSL pattern mapping | `runtime/c/compiler/src/csl/csl_exec_v1.c` | |
 | HostPlan emission | `runtime/c/compiler/src/csl/csl_host_plan.c` | Schema-backed; HostPlan is the contract boundary. |
-| External SDK driver seam | `runtime/zig/tools/csl_sdk_driver.py` | Fail-closed behavior; no fabricated traces. |
+| External SDK driver seam | `bench/csl/tools/csl_sdk_driver.py` | Fail-closed behavior; no fabricated traces. |
 | Fixture canonicity | `config/csl-fixture-mirrors.json` | Validated by `python3 bench/gates/csl_fixture_mirror_gate.py`; canonical fixture copies remain under `examples/` and schema-registered in `config/schema-targets.json`. |
 
 Related pattern and surface modules (implementation SSoT for the specific
@@ -451,8 +451,7 @@ family they cover):
 
 Related user-facing entrypoints:
 
-- [`runtime/zig/README.md`](../runtime/zig/README.md)
-- [`runtime/zig/examples/csl-runtime-smoke.json`](../runtime/zig/examples/csl-runtime-smoke.json)
+- [`bench/csl/examples/csl-runtime-smoke.json`](../bench/csl/examples/csl-runtime-smoke.json)
 - [`docs/tsir-contract.md`](./tsir-contract.md)
 - [`docs/status/cerebras-csl.md`](./status/cerebras-csl.md) — live
   status for the CSL lane (INT4 PLE progress, active blockers,
@@ -460,14 +459,13 @@ Related user-facing entrypoints:
 - [`docs/status/tsir.md`](./status/tsir.md) — live status for the
   TSIR generalization path described in §TSIR generalization path
 
-## Fixture mirrors: `examples/` vs `runtime/zig/examples/`
+## Fixture mirrors: `examples/` vs `bench/csl/examples/`
 
 Some CSL fixture files appear at both `examples/<name>.json` and
-`runtime/zig/examples/<name>.json`. The canonical copy is the one under
+`bench/csl/examples/<name>.json`. The canonical copy is the one under
 `examples/` — that is the path registered in `config/schema-targets.json` and
-cross-validated by the schema hard gate. The `runtime/zig/examples/` copy is
-a runtime-local mirror kept path-adjacent to the Zig build so the runtime can
-resolve fixtures relative to its own tree without reaching up the repo.
+cross-validated by the schema hard gate. The `bench/csl/examples/` copy is
+a mirror beside the CSL tools, whose fixtures resolve paths relative to it.
 
 Mirror pairs and intentional runtime-only fixtures are declared in
 `config/csl-fixture-mirrors.json` and checked by
@@ -481,7 +479,7 @@ Rules when modifying a mirrored fixture:
 
 - Edit `examples/<name>.json` first; re-run `python3 bench/gates/schema_gate.py`.
 - Re-run `python3 bench/gates/csl_fixture_mirror_gate.py`.
-- Update the `runtime/zig/examples/<name>.json` mirror in the same change so
+- Update the `bench/csl/examples/<name>.json` mirror in the same change so
   byte-identical pairs stay bytewise identical.
 - For path-context mirrors, keep every field identical except the registry's
   declared JSON pointers.

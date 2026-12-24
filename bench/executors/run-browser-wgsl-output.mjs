@@ -18,7 +18,7 @@ assert.equal(new Set(plan.trialOrders.map((order) => order.join(','))).size, 6);
 const implementationSha256 = createHash('sha256').update(await readFile(fileURLToPath(import.meta.url))).digest('hex');
 await writeFile(resolve(output, 'frozen-plan.json'), JSON.stringify({ plan, implementationSha256 }, null, 2));
 const original = await readFile(resolve(packageRoot, 'examples/browser-compiler/particles.wgsl'), 'utf8');
-const emitter = spawnSync(resolve(root, 'runtime/zig/zig-out/bin/doe-emit-wgsl'),
+const emitter = spawnSync(resolve(root, 'runtime/c/compiler/build/doe-emit-wgsl-c'),
   [resolve(packageRoot, 'examples/browser-compiler/particles.wgsl'), resolve(output, 'transformed.wgsl')],
   { encoding: 'utf8' });
 assert.equal(emitter.status, 0, emitter.stderr);

@@ -10,7 +10,7 @@
   },
   "ownership": {
     "upstreamDefinitions": "vendored-pinned-header",
-    "doeExtensions": "runtime/zig/src/core/abi",
+    "doeExtensions": "runtime/c/native/include",
     "exportedSymbolContract": "config/dropin_abi.symbols.txt"
   },
   "generationPolicy": {

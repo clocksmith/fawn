@@ -2447,7 +2447,7 @@ function createBoundDoe(device, createRuntime = defaultCreateRuntime) {
        * Returns: A promise for `{ token, routeDecision, receipt }`.
        *
        * This helper is the explicit Doe runtime-owned numeric-stability v1
-       * contract. It calls the Zig module service for `matmul.logits`,
+       * contract. It calls the Doe module runner for `matmul.logits`,
        * compares fast/stable/reference results for the bounded candidate set,
        * and returns the governed route decision with a first-divergence receipt.
        *
@@ -2475,7 +2475,7 @@ function createBoundDoe(device, createRuntime = defaultCreateRuntime) {
        * Input: A normal runtime command stream plus optional runtime bench settings.
        * Returns: A promise for the traced run and any numeric-stability receipt rows.
        *
-       * This helper reuses the ordinary `doe-zig-runtime` execution path instead
+       * This helper reuses the ordinary Doe runtime CLI execution path instead
        * of the explicit bounded-slice service. The runtime executes the command
        * stream, auto-detects supported sensitive operators such as
        * `matmul.logits`, and then returns the live receipt rows emitted during

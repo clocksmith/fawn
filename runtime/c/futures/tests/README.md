@@ -13,9 +13,6 @@ regressions, not the independently frozen acceptance suite.
   finite wait. Verifies a fixed deadline and ETIMEDOUT winning a readiness race.
 - `test_concurrency.c`: real pthread condition handshakes prove indefinite waiter
   startup and overlapping event pumps; every created thread is joined.
-- `characterize_zig.py`: separately copies/hashes the pinned production source
-  closure and runs six unchanged original owner tests with explicitly supplied
-  Zig. It is not called by the C build and must use a new evidence directory.
 
 To instrument the native tests, select a separate BUILD directory and provide
 complete CFLAGS/CXXFLAGS/LDFLAGS containing the desired installed sanitizer. An

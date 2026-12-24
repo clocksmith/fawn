@@ -16,16 +16,14 @@ The Doe runtime binary must be current.
 Before running the demo flow, rebuild:
 
 ```bash
-cd runtime/zig
-zig build
+make -C runtime/c/runtime-cli bench-bin
 ```
 
-This mattered in practice: a stale `zig-out` binary did not emit semantic
-operator artifacts.
+An old binary may not emit semantic operator artifacts.
 
 ## Runtime invocation shape
 
-Each side runs `runtime/zig/zig-out/bin/doe-zig-runtime` with:
+Each side runs `runtime/c/runtime-cli/bin/doe-c-runtime` with:
 
 - `--execute`
 - `--trace`

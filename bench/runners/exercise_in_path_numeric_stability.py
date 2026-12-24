@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise numeric stability through ordinary doe-zig-runtime execution."""
+"""Exercise numeric stability through ordinary doe-c-runtime execution."""
 
 from __future__ import annotations
 
@@ -38,10 +38,7 @@ from bench.runners.promote_numeric_fragility_signatures import (
 
 
 DEFAULT_PLAN_PATH = REPO_ROOT / "config" / "in-path-numeric-stability-exercise.json"
-DEFAULT_RUNTIME_CANDIDATES = [
-    REPO_ROOT / "runtime" / "zig" / "zig-out" / "bin" / "doe-zig-runtime",
-    REPO_ROOT / "runtime" / "zig-out" / "bin" / "doe-zig-runtime",
-]
+DEFAULT_RUNTIME_BIN = REPO_ROOT / "runtime" / "c" / "runtime-cli" / "bin" / "doe-c-runtime"
 KERNEL_PATH = "bench/inference-pipeline/kernels/matmul_logits_forward_f16accum.wgsl"
 COMMANDS_FILE_NAME = "in-path-numeric-stability.commands.json"
 TRACE_META_FILE_NAME = "in-path-numeric-stability.trace-meta.json"
@@ -54,7 +51,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plan", default=str(DEFAULT_PLAN_PATH), help="Exercise plan JSON.")
     parser.add_argument("--timestamp", default=None, help="UTC timestamp label.")
-    parser.add_argument("--runtime-bin", default=None, help="Explicit doe-zig-runtime path.")
+    parser.add_argument("--runtime-bin", default=None, help="Explicit doe-c-runtime path.")
     return parser.parse_args()
 
 
@@ -82,12 +79,12 @@ def find_runtime_bin(explicit_path: str | None) -> Path:
     env_path = os.environ.get("DOE_RUNTIME_BIN")
     if env_path:
         candidates.append(Path(env_path))
-    candidates.extend(DEFAULT_RUNTIME_CANDIDATES)
+    candidates.append(DEFAULT_RUNTIME_BIN)
     for candidate in candidates:
         if candidate.exists():
             return candidate
     raise FileNotFoundError(
-        "doe-zig-runtime not found; build it with `zig build doe-runtime` or pass --runtime-bin"
+        "doe-c-runtime not found; build it with `make -C runtime/c/runtime-cli bench-bin` or pass --runtime-bin"
     )
 
 
@@ -242,7 +239,7 @@ def run_runtime(
     elapsed_ns = time.perf_counter_ns() - start_ns
     if result.returncode != 0:
         raise RuntimeError(
-            f"doe-zig-runtime failed ({result.returncode})\nstdout:\n{result.stdout}\n\nstderr:\n{result.stderr}"
+            f"doe-c-runtime failed ({result.returncode})\nstdout:\n{result.stdout}\n\nstderr:\n{result.stderr}"
         )
     return elapsed_ns
 
@@ -317,7 +314,7 @@ def in_path_result_from_case_report(case_report: dict[str, Any]) -> dict[str, An
 
 def ordinary_execution_note(case_report_rel: str) -> str:
     return (
-        "Runtime-exercised through ordinary doe-zig-runtime execution; "
+        "Runtime-exercised through ordinary doe-c-runtime execution; "
         f"see `{case_report_rel}` for route and overhead details."
     )
 

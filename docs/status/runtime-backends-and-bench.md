@@ -63,18 +63,18 @@ D3D12 release qualification is open.
 [Latest CPU WARP run](https://github.com/clocksmith/fawn/actions/runs/46058677324)
 
 The native Windows lane exercises the bounded D3D12 copy and scalar-storage
-compute subset, including ordered buffer clears, described in the [runtime contract](../../runtime/zig/README.md#windows-d3d12-recorded-compute-subset).
-The [copy fixture](../../runtime/zig/tests/d3d12_buffer_readback.c),
-[fixed-array fixture](../../runtime/zig/tests/d3d12_compute_readback.c),
-[runtime-array fixture](../../runtime/zig/tests/d3d12_runtime_array_readback.c),
-[automatic-layout fixture](../../runtime/zig/tests/d3d12_auto_layout_readback.c), and
-[buffer-clear fixture](../../runtime/zig/tests/d3d12_clear_readback.c)
+compute subset, including ordered buffer clears, described in the runtime contract.
+The copy fixture,
+fixed-array fixture,
+runtime-array fixture,
+automatic-layout fixture, and
+buffer-clear fixture
 check independent readback oracles, ordering, ownership and rejected operations.
-The [command-consumption fixture](../../runtime/zig/tests/d3d12_command_consumption.c)
+The command-consumption fixture
 checks duplicate/reused command-buffer rejection, unchanged readback and queue
 recovery with a fresh command buffer. Shared native admission consumes failed
 batches too; physical qualification of this lifecycle fix is D3D12-specific.
-The [parity boundary](../../runtime/zig/README.md#windows-buffer-clear-parity-boundary)
+The parity boundary
 separates exercised contracts from retained unsupported and unverified surfaces.
 This is a local native correctness boundary; it does not qualify the complete
 WebGPU surface, package integration, browser execution or performance.
@@ -90,7 +90,7 @@ build prerequisites and provider-ownership acceptance remain separate blockers
 for the [browser lane](../../browser/chromium/acceptance.md). No Dawn speed win
 or Fawn browser qualification follows from these native fixtures.
 
-The [indexed workgroup atomic boundary](../../runtime/zig/README.md#windows-indexed-workgroup-atomics)
+The indexed workgroup atomic boundary
 adds native signed/unsigned load/store and captured-index correctness. The CLI
 fixture additionally checks indexed shared-array arithmetic, bitwise and exchange
 RMW operations with independent old/new outputs and a contention oracle.
@@ -107,7 +107,7 @@ include directional scaffolding; their presence is neither native feature
 acceptance nor a measured comparison. The Windows smoke view shares atomic
 compute and buffer upload with the Vulkan/Metal smoke views, substitutes pipeline
 stress for their render row, and does not establish coverage of either extended
-catalog. The [shared evidence runner](../../bench/runners/run_recomposition_backend_evidence.py)
+catalog. The shared evidence runner (`run_recomposition_backend_evidence.py`, since removed)
 selects only the atomic-compute row. Public-ABI correctness fixtures above and
 these native CLI workloads exercise different consumers.
 
@@ -119,9 +119,9 @@ these native CLI workloads exercise different consumers.
 | Texture, render, indirect dispatch and mapping coverage | Preserve each existing workload contract, admit required features and output checks, then add the Windows catalog mapping through its generator |
 | CPU, memory and performance | Matched BEE adapter/driver, inputs, validation, cache, warmup and timing scopes; collect full operation wall, selected timing, process CPU/RAM and GPU memory with measurement overhead disclosed |
 
-The [bounded native CLI storage path](../../runtime/zig/README.md#windows-native-cli-storage-boundary)
+The bounded native CLI storage path
 executes the unchanged atomic workload with its independent exact-output oracle.
-The [CLI fixture](../../runtime/zig/tests/d3d12_cli_storage.py) also checks handle
+The CLI fixture also checks handle
 rebinding, dependent repeats, pipeline reuse, nonzero input, partial and chunked
 buffer writes, and rejection recovery. The unchanged three-binding matrix stress
 workload and independent nonzero identity/dense inputs now exercise read-only and

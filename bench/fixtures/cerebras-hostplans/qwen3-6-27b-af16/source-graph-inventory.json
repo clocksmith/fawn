@@ -31,7 +31,7 @@
     "attn_decode"
   ],
   "schemaVersion": 1,
-  "source": "runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json",
+  "source": "bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json",
   "sourceGraphSha256": "ce63064ff9c40448d55b618612687034e2f3def7bd1b3f0dc617323dcb62fc51",
   "sourceSha256": "3064d2d1d6a7fa5e17fbb5a6db5ac7695b39294f7f02be68f3aa25d341927108"
 }

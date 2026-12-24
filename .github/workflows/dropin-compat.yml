@@ -2,12 +2,6 @@ name: dropin-compat
 
 on:
   workflow_dispatch:
-    inputs:
-      zig_reference:
-        description: Also run the retained Zig drop-in as a separately labeled, non-qualifying reference
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -56,32 +50,3 @@ jobs:
             bench/out/dropin_behavior_report.ci.json
             bench/out/dropin_benchmark_report.ci.json
             bench/out/dropin_benchmark_report.html
-      - name: Build retained Zig drop-in reference
-        if: ${{ inputs.zig_reference }}
-        working-directory: runtime/zig
-        run: |
-          zig build dropin -Doptimize=ReleaseFast
-          test -f zig-out/lib/libwebgpu_doe.so
-      - name: Run Zig drop-in reference (not a qualification)
-        if: ${{ inputs.zig_reference }}
-        run: |
-          python3 bench/drop-in/dropin_gate.py \
-            --zig-reference \
-            --artifact runtime/zig/zig-out/lib/libwebgpu_doe.so \
-            --symbol-report bench/out/dropin_symbol_report.zig-reference.json \
-            --behavior-report bench/out/dropin_behavior_report.zig-reference.json \
-            --benchmark-report bench/out/dropin_benchmark_report.zig-reference.json \
-            --benchmark-html bench/out/dropin_benchmark_report.zig-reference.html \
-            --report bench/out/dropin_report.zig-reference.json \
-            --no-timestamp-output
-      - name: Upload Zig drop-in reference reports
-        if: ${{ inputs.zig_reference }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: dropin-zig-reference-report
-          path: |
-            bench/out/dropin_report.zig-reference.json
-            bench/out/dropin_symbol_report.zig-reference.json
-            bench/out/dropin_behavior_report.zig-reference.json
-            bench/out/dropin_benchmark_report.zig-reference.json
-            bench/out/dropin_benchmark_report.zig-reference.html

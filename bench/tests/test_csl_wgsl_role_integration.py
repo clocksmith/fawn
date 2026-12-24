@@ -19,7 +19,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "runtime" / "zig" / "tools"))
+sys.path.insert(0, str(REPO_ROOT / "bench" / "csl" / "tools"))
 sys.path.insert(0, str(REPO_ROOT))
 
 from bench.lib.csl_tools import BUNDLE_EMITTER, TOOLS_DIR_ENV, find_csl_tool  # noqa: E402

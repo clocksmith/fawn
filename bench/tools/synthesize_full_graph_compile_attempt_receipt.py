@@ -581,7 +581,7 @@ def main() -> int:
         "sourceDriverResult": source_driver_result,
         "layoutMaterialization": {
             "tool": "doe-csl-host-plan-tool",
-            "invocation": "--input runtime/zig/examples/execution-v1/gemma-4-31b-smoke.json --bundle-root bench/out/r3-1-31b-manifest-fullgraph-compile-steps --mode steps",
+            "invocation": "--input bench/csl/examples/execution-v1/gemma-4-31b-smoke.json --bundle-root bench/out/r3-1-31b-manifest-fullgraph-compile-steps --mode steps",
             "status": "succeeded",
         },
         "compileTargetCount": len(target_records),
@@ -642,7 +642,7 @@ def main() -> int:
             ),
             "hostPlanToolFailure": {
                 "tool": "doe-csl-host-plan-tool",
-                "invocation": "--input runtime/zig/examples/execution-v1/gemma-4-31b-smoke.json --bundle-root bench/out/r3-1-31b-manifest-fullgraph-compile-steps --mode steps",
+                "invocation": "--input bench/csl/examples/execution-v1/gemma-4-31b-smoke.json --bundle-root bench/out/r3-1-31b-manifest-fullgraph-compile-steps --mode steps",
                 "exitClass": "none",
                 "site": None,
                 "implication": "The previous malformed-manifest preflight is closed for the steps-mode path; layout.csl and pe_program.csl files now materialize before cslc runs.",

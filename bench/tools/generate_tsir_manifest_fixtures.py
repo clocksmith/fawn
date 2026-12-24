@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -23,43 +22,10 @@ from bench.tools.tsir_manifest_lowering import (
 
 
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "bench" / "fixtures" / "tsir-manifest-entries"
-ZIG_WORKDIR = REPO_ROOT / "runtime" / "zig"
-ZIG_INPUT_BINARY = (
-    ZIG_WORKDIR / "zig-out" / "bin" / "doe-tsir-bootstrap-manifest-inputs"
-)
-EXPECTED_BOOTSTRAP_FIXTURE_COUNT = 12
 NATIVE_BACKENDS = frozenset({"webgpu-generic", "msl", "spir-v"})
 BOOTSTRAP_KERNELS = frozenset({"fused_gemv", "rms_norm", "gather"})
 C_COMPILER_DIR = REPO_ROOT / "runtime" / "c" / "compiler"
 C_INPUT_BINARY = C_COMPILER_DIR / "build" / "doe-tsir-bootstrap-manifest-inputs-c"
-
-
-def _run_zig_input_tool(zig: str) -> list[dict[str, Any]]:
-    subprocess.run(
-        [
-            zig,
-            "build",
-            "tsir-bootstrap-manifest-inputs",
-            "-Denable-csl=true",
-        ],
-        cwd=ZIG_WORKDIR,
-        check=True,
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    result = subprocess.run(
-        [str(ZIG_INPUT_BINARY)],
-        cwd=REPO_ROOT,
-        check=True,
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-    )
-    docs = json.loads(result.stdout)
-    if not isinstance(docs, list):
-        raise ValueError("bootstrap manifest input tool must emit a JSON array")
-    return docs
 
 
 def _lowering_inputs(doc: dict[str, Any]) -> ManifestLoweringInputs:
@@ -117,21 +83,13 @@ def _entries_from_documents(
     return fixtures
 
 
-def generate_entries(zig: str) -> dict[str, dict[str, Any]]:
-    """Preserve the historical twelve-row, explicitly CSL-inclusive route."""
-    return _entries_from_documents(
-        _run_zig_input_tool(zig), NATIVE_BACKENDS | {"wse3"}
-    )
-
-
 def generate_native_entries(
     binary: Path | None = None, make: str = "make"
 ) -> dict[str, dict[str, Any]]:
-    """Run the C source consumer without building or invoking any Zig tool.
+    """Run the C manifest tool and build the nine native entries.
 
     The default binary is rebuilt through its canonical owner. An explicitly
     supplied binary is consumed as-is, with no fallback to another provider.
-    Retained emitter source bytes remain provenance inputs, not executable code.
     """
     if binary is None:
         subprocess.run(
@@ -197,29 +155,17 @@ def parse_args() -> argparse.Namespace:
         help="Fail if committed fixtures differ from regenerated entries.",
     )
     parser.add_argument(
-        "--zig",
-        default=os.environ.get("ZIG", "zig"),
-        help="Zig executable used to run the bootstrap input tool.",
-    )
-    parser.add_argument(
-        "--native-only", action="store_true",
-        help="Use the C compiler for the nine non-CSL rows; no Zig executable.",
-    )
-    parser.add_argument(
         "--c-manifest-binary", type=Path,
-        help="Explicit prebuilt C manifest tool (native-only); never falls back.",
+        help="Explicit prebuilt C manifest tool; never falls back.",
     )
     parser.add_argument(
         "--make", default="make",
-        help="Make executable for the default native-only C tool build.",
+        help="Make executable for the default C tool build.",
     )
     args = parser.parse_args()
-    if args.c_manifest_binary is not None and not args.native_only:
-        parser.error("--c-manifest-binary requires --native-only")
-    if (args.native_only and not args.check and
-            args.output_dir.resolve() == DEFAULT_OUTPUT_DIR.resolve()):
+    if not args.check and args.output_dir.resolve() == DEFAULT_OUTPUT_DIR.resolve():
         parser.error(
-            "native-only generation needs a separate --output-dir; "
+            "generation needs a separate --output-dir; "
             "use --check to compare the existing historical fixtures"
         )
     return args
@@ -228,10 +174,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     try:
         args = parse_args()
-        fixtures = (
-            generate_native_entries(args.c_manifest_binary, args.make)
-            if args.native_only else generate_entries(args.zig)
-        )
+        fixtures = generate_native_entries(args.c_manifest_binary, args.make)
         return write_entries(args.output_dir, fixtures, args.check)
     except (
         KeyError,

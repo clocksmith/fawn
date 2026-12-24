@@ -28,7 +28,7 @@ class DoeCPackageTests(unittest.TestCase):
     def test_flavor_matches_exact_artifact_names(self) -> None:
         for name in ("libwebgpu_doe_c.so", "/x/lib/libwebgpu_doe_c.dylib", "C:\\x\\webgpu_doe_c.dll"):
             self.assertEqual(package.library_flavor(name), "doe-c", name)
-        for name in ("runtime/zig/zig-out/lib/libwebgpu_doe.so", "libwebgpu_doe_full.dylib", "webgpu_doe.dll"):
+        for name in ("/old/lib/libwebgpu_doe.so", "libwebgpu_doe_full.dylib", "webgpu_doe.dll"):
             self.assertEqual(package.library_flavor(name), "doe-dropin", name)
         for name in ("libwebgpu_dawn.so", "libwebgpu_doe_c.so.bak", "doe-zig-runtime"):
             self.assertEqual(package.library_flavor(name), "unknown", name)
@@ -68,14 +68,12 @@ class DoeCPackageTests(unittest.TestCase):
         self.assertEqual(darwin, package.C_LIBRARY_NAMES["darwin"])
         self.assertEqual(directory, "lib")
 
-    def test_role_admits_c_or_labeled_zig_reference_only(self) -> None:
+    def test_role_admits_only_the_c_package(self) -> None:
         c_library = "/stage/lib/libwebgpu_doe_c.so"
-        zig_library = "runtime/zig/zig-out/lib/libwebgpu_doe.so"
+        zig_library = "/old/lib/libwebgpu_doe.so"
         self.assertEqual(package.provider_role_failure(c_library), "")
         self.assertIn("not a qualifying substitute", package.provider_role_failure(zig_library))
         self.assertIn("packaged C provider", package.provider_role_failure("libwebgpu_dawn.so"))
-        self.assertEqual(package.provider_role_failure(zig_library, zig_reference=True), "")
-        self.assertIn("requires a retained Zig", package.provider_role_failure(c_library, zig_reference=True))
 
     def test_gate_defaults_resolve_the_packaged_c_binaries(self) -> None:
         from bench.runners.blocking_gates_args import parse_args
@@ -96,8 +94,8 @@ class DoeCPackageTests(unittest.TestCase):
             if not os.environ.get("DOE_C_STAGE"):
                 self.assertTrue(value.startswith(f".cache/doe-c-packages/{head()}/"), value)
 
-    def test_dropin_gate_refuses_zig_before_running_any_suite(self) -> None:
-        zig = "runtime/zig/zig-out/lib/libwebgpu_doe.so"
+    def test_dropin_gate_refuses_a_zig_library_before_running_any_suite(self) -> None:
+        zig = "/old/lib/libwebgpu_doe.so"
         result = subprocess.run(
             [sys.executable, str(DROPIN_GATE), "--artifact", zig, "--no-timestamp-output",
              "--report", os.devnull],
@@ -105,13 +103,6 @@ class DoeCPackageTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 1)
         self.assertIn("not a qualifying substitute", result.stdout)
-        result = subprocess.run(
-            [sys.executable, str(DROPIN_GATE), "--zig-reference", "--artifact",
-             "/stage/lib/libwebgpu_doe_c.so", "--no-timestamp-output", "--report", os.devnull],
-            cwd=ROOT, capture_output=True, text=True, check=False,
-        )
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("requires a retained Zig", result.stdout)
 
     def test_built_stage_library_is_the_manifest_bound_c_binary(self) -> None:
         """When a C package is staged (DOE_C_STAGE or the HEAD stage), its bytes match MANIFEST."""

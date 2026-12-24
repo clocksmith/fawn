@@ -47,15 +47,13 @@ Upstream sources:
 
 ## WebKit
 
-Safari WebGPU implementation backed by Metal; Doe also has a standalone WebKit bootstrap and delegate lane definitions.
+Safari WebGPU implementation backed by Metal.
 
-Bootstrap and lane declarations are tracked. They do not establish a fresh matched comparison or qualified provider substitution.
+Native provider identity is declared. This inventory does not add an executor, a promoted comparison profile, or measured evidence.
 
 Tracking:
 
-- [bench/tools/bootstrap_webkit_webgpu.py](../bench/tools/bootstrap_webkit_webgpu.py)
-- [config/backend-runtime-policy.json](../config/backend-runtime-policy.json)
-- [config/backend-lane-map.json](../config/backend-lane-map.json)
+- [config/benchmark-cube-policy.json](../config/benchmark-cube-policy.json)
 
 Evidence pointers:
 

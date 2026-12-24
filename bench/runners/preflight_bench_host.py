@@ -477,16 +477,9 @@ def main() -> int:
 
     checks: list[dict[str, object]] = []
 
-    runtime_bin = Path("runtime/zig/zig-out/bin/doe-zig-runtime")
+    runtime_bin = Path("runtime/c/runtime-cli/bin/doe-c-runtime")
     dawn_bin = Path("bench/vendor/dawn/out/Release/dawn_perf_tests")
-    # Dawn's shared library is emitted as `libwebgpu_dawn.so` in current Dawn
-    # builds (GN + CMake). The Zig runtime's dlopen loader in
-    # `runtime/zig/src/core/abi/wgpu_loader.zig` tries `libwebgpu_dawn.so` as
-    # the first Dawn candidate, so this is the authoritative preflight name.
-    # The older `libwebgpu.so` alias and the unrelated `libwgpu_native.so`
-    # (wgpu-native, a different implementation) were previously checked but
-    # neither exists in current vendored Dawn output and neither is required
-    # for the Dawn-vs-Doe comparison path.
+    # dawn-c-runtime links Dawn's shared library under this name.
     lib_webgpu_dawn = Path("bench/vendor/dawn/out/Release/libwebgpu_dawn.so")
 
     for name, path in (

@@ -21,8 +21,7 @@ reading list.
 | Change | Read at the owner |
 | --- | --- |
 | Compiler, native objects, backend or ABI | [Default C runtime map](runtime/c/README.md), [C work guide](runtime/c/AGENTS.md), [C style](runtime/c/STYLE.md), relevant [architecture](docs/architecture.md) section |
-| Retained Zig reference or explicit legacy route | [Zig runtime map and tests](runtime/zig/README.md), [Zig style](runtime/zig/STYLE.md), owning charter |
-| Native C/C++ integration | [Adapter subset](runtime/zig/STYLE.md#native-adapter-subset), adapter's charter and README |
+| Native C/C++ integration | [Adapter subset](runtime/c/STYLE.md#native-adapter-subset), adapter's charter and README |
 | C runtime (`runtime/c`) | [C work guide](runtime/c/AGENTS.md), [C style](runtime/c/STYLE.md), [migration gates](docs/c-migration/MIGRATION.md); owner-focused checks under the C work guide |
 | JavaScript package | [Package README](packages/doe-gpu/README.md), [JavaScript style](packages/doe-gpu/STYLE.md); native addon: [addon guide](runtime/bridge/webgpu-addon/AGENTS.md) |
 | Python tools or evidence | [Python style](bench/STYLE.md), owning tool's help/tests; [benchmark front door](bench/README.md) when running workloads |
@@ -44,11 +43,6 @@ distribution and [Cerebras front door](docs/cerebras.md) for that lane.
 [GOALS.md](GOALS.md) and [the thesis](docs/thesis.md#three-proofs) describe the
 current direction; within it, pick the most ambitious useful work and build it.
 Commercial strategy and the ordered roadmap remain private.
-
-For systematic Zig review, use the [review ledger](runtime/zig/reviews/README.md)
-and `python3 runtime/zig/tools/review_log.py --next`.
-[The bounded plan](config/zig-review-plan.json) selects batches; the generated
-queue records coverage. Ordinary fixes do not require a full review handoff.
 
 ## Development verification
 

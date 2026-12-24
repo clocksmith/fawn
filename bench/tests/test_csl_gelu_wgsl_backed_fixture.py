@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Exercise the committed WGSL-backed governed-lane fixture end to end.
+"""Check the committed WGSL-backed governed-lane fixture.
 
 The fixture lives at:
-  runtime/zig/examples/simulator/gelu-wgsl-backed/simulator-plan.template.json
+  bench/csl/examples/simulator/gelu-wgsl-backed/simulator-plan.template.json
 
 It declares `sourceWgslPath` on its one compile target, pointing at the
 already-committed csl-gelu-smoke WGSL. Running materialize_plan against
@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import json
 import sys
-import tempfile
 import unittest
 from pathlib import Path
 
@@ -32,11 +31,11 @@ sys.path.insert(0, str(REPO_ROOT))
 from bench.lib.csl_tools import BUNDLE_EMITTER, TOOLS_DIR_ENV, find_csl_tool  # noqa: E402
 from runners.run_csl_governed_lane import materialize_plan  # type: ignore[import-not-found]
 
-FIXTURE_DIR = REPO_ROOT / "runtime" / "zig" / "examples" / "simulator" / "gelu-wgsl-backed"
+FIXTURE_DIR = REPO_ROOT / "bench" / "csl" / "examples" / "simulator" / "gelu-wgsl-backed"
 FIXTURE_TEMPLATE = FIXTURE_DIR / "simulator-plan.template.json"
 FIXTURE_HOST_PLAN = FIXTURE_DIR / "host-plan.json"
 FIXTURE_RUNTIME_CONFIG = FIXTURE_DIR / "runtime-config.json"
-FIXTURE_WGSL = REPO_ROOT / "runtime" / "zig" / "examples" / "wgsl" / "csl-gelu-smoke.wgsl"
+FIXTURE_WGSL = REPO_ROOT / "bench" / "csl" / "examples" / "wgsl" / "csl-gelu-smoke.wgsl"
 
 SIM_PLAN_SCHEMA = REPO_ROOT / "config" / "doe-wgsl-simulator-plan.schema.json"
 HOST_PLAN_SCHEMA = REPO_ROOT / "config" / "doe-wgsl-host-plan.schema.json"

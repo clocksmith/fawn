@@ -72,7 +72,7 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument(
         "--manifest",
-        default="runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json",
+        default="bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json",
         help="execution-v1 manifest to read modelConfig from. Switch "
              "to the 31B manifest + 31B plan + 31B receipt to emit a "
              "31B runner (Build-order step 7 scaffold).",

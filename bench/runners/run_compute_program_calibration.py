@@ -119,7 +119,6 @@ def run_calibration(policy_path: Path, output: Path) -> dict[str, Any]:
     evaluation = load_policy(ROOT / tail['evaluationPolicy'],
                              'compute-program-evaluation.schema.json')
     frozen_paths.extend((ROOT / 'config').glob('compute-program*.schema.json'))
-    frozen_paths.extend((ROOT / 'config').glob('command-storage-*.schema.json'))
     frozen_paths.append(ROOT / 'config/benchmark-methodology-thresholds.json')
     frozen_paths.extend(ROOT / r['path'] for r in evaluation.get('timestampSources', []))
     for item in evaluation.get('fixtures', {}).values():

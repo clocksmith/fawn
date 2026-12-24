@@ -48,7 +48,7 @@ jobs:
           set -euo pipefail
           {
             uname -a
-            zig version
+            cc --version
             node --version
             chromium --version || true
             google-chrome --version || true
@@ -60,26 +60,22 @@ jobs:
             2>&1 | tee "${EVIDENCE_ROOT}/vulkan-host-profile.json"
           git status --short | tee "${EVIDENCE_ROOT}/logs/git-status-after-preflight.txt"
           test ! -s "${EVIDENCE_ROOT}/logs/git-status-after-preflight.txt"
-      - name: Build full Doe runtime
-        working-directory: runtime/zig
+      - name: Build the runtime CLIs for Doe and Dawn
         run: |
           set -o pipefail
-          zig build dropin-full -Doptimize=ReleaseFast \
-            2>&1 | tee "${EVIDENCE_ROOT}/logs/zig-dropin-full.log"
-          cd ../..
-          git status --short | tee "${EVIDENCE_ROOT}/logs/git-status-after-dropin-full.txt"
-          test ! -s "${EVIDENCE_ROOT}/logs/git-status-after-dropin-full.txt"
-      - name: Run complete migrated-surface gates
-        working-directory: runtime/zig
+          make -C runtime/c/runtime-cli bench-bin bench-bin-dawn \
+            2>&1 | tee "${EVIDENCE_ROOT}/logs/runtime-clis.log"
+          git status --short | tee "${EVIDENCE_ROOT}/logs/git-status-after-runtime-clis.txt"
+          test ! -s "${EVIDENCE_ROOT}/logs/git-status-after-runtime-clis.txt"
+      - name: Check the C sources and compiler
         run: |
           set -o pipefail
-          zig build test test-core test-full test-d3d12 test-wgsl import-fence \
-            source-layout line-limits webgpu-abi test-inventory bridge-manifest \
-            coverage-gate doe-runtime doe-plan-executor \
-            2>&1 | tee "${EVIDENCE_ROOT}/logs/zig-complete-gates.log"
-          cd ../..
-          git status --short | tee "${EVIDENCE_ROOT}/logs/git-status-after-zig-gates.txt"
-          test ! -s "${EVIDENCE_ROOT}/logs/git-status-after-zig-gates.txt"
+          {
+            make -C runtime/c check-style check-tools check-platform
+            make -C runtime/c/compiler test
+          } 2>&1 | tee "${EVIDENCE_ROOT}/logs/c-checks.log"
+          git status --short | tee "${EVIDENCE_ROOT}/logs/git-status-after-c-checks.txt"
+          test ! -s "${EVIDENCE_ROOT}/logs/git-status-after-c-checks.txt"
       - name: Run canonical strict smoke pipeline
         run: |
           set -o pipefail

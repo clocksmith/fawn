@@ -184,7 +184,7 @@ def _proof_page(
     tmp_path: Path,
     release_provenance: dict,
     *,
-    compiler_path: str = "runtime/zig/zig-out/bin/doe-zig-runtime",
+    compiler_path: str = "runtime/c/compiler/build/doe-compiler-c",
 ) -> Path:
     template = json.loads(SURFACE_TEMPLATE.read_text(encoding="utf-8"))
     diagnostics = {
@@ -252,7 +252,7 @@ def _args(tmp_path: Path, release_archive: Path, manifest: Path, public_receipt:
         doe_runtime_archive_path=MEMBERS["doeRuntime"],
         dawn_fallback_runtime_archive_path=MEMBERS["dawnFallbackRuntime"],
         active_backend="webgpu-doe",
-        compiler_path="runtime/zig/zig-out/bin/doe-zig-runtime",
+        compiler_path="runtime/c/compiler/build/doe-compiler-c",
         tsir_status="available",
         host_plan_status="not_applicable",
         csl_status="not_applicable",
@@ -354,7 +354,7 @@ def test_stage_browser_release_candidate_provenance_rejects_compiler_path_drift(
     )
     args = _args(tmp_path, release_archive, manifest, public_receipt, proof_page)
     args.package_inputs = str(package_inputs_path)
-    args.compiler_path = "other-doe-zig-runtime"
+    args.compiler_path = "other-doe-compiler-c"
 
     try:
         stage.build_stage(args)

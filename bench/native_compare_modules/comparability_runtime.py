@@ -36,7 +36,7 @@ _PACKAGE_EXECUTION_BACKENDS = frozenset({
 })
 # Doe Vulkan backends of every runtime CLI (config/doe-runtime-providers.json).
 _DOE_VULKAN_EXECUTION_BACKENDS = doe_runtime_providers.native_execution_backends_for_api("vulkan")
-# Dawn on native Vulkan: the Zig delegate and the Dawn-role runtime CLIs.
+# Dawn on native Vulkan: the Dawn-role runtime CLIs, and the delegate of old receipts.
 _NATIVE_VULKAN_EXECUTION_BACKENDS = (
     _DOE_VULKAN_EXECUTION_BACKENDS
     | frozenset({"dawn_delegate"})

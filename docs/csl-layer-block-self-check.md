@@ -88,7 +88,7 @@ step or contract. The mapping from step/contract to bug class:
 - **STEP 1 fails** → generator template broken. Often a brace `{}` accidentally
   introduced into a template comment / combineRule string.
 - **STEP 2 fails** → numpy reference module no longer imports cleanly, or the
-  manifest at `runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json` has a
+  manifest at `bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json` has a
   required field missing (rare).
 - **STEP 3 fails** → `compare_runner_vs_synthetic.py` couldn't read one of its
   inputs; check that STEPS 1 and 2 actually wrote their outputs.

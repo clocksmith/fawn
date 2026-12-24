@@ -450,10 +450,6 @@ from native_compare_modules.comparability_runtime import (
 )
 from native_compare_modules.compare_assessment import compare_assessment
 from native_compare_modules.comparability_upload_contract import (
-    assert_runtime_not_stale,
-    find_fawn_runtime_index,
     is_dawn_writebuffer_upload_workload,
-    subprocess_combined_output,
     validate_upload_apples_to_apples,
-    verify_fawn_upload_runtime_contract,
 )

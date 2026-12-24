@@ -58,8 +58,8 @@ from bench.tools import tsir_manifest_lowering  # noqa: E402
 DEFAULT_TARGET_MATRIX = ("webgpu-generic", "wse3")
 BOOTSTRAP_FIXTURE_DIR = REPO_ROOT / "bench" / "fixtures" / "tsir-manifest-entries"
 BOOTSTRAP_INPUTS_DIR = REPO_ROOT / "bench" / "fixtures" / "tsir-bootstrap-inputs"
-BOOTSTRAP_TSIR_DIR = REPO_ROOT / "runtime" / "zig" / "tests" / "tsir" / "bootstrap"
-REAL_TSIR_DIR = REPO_ROOT / "runtime" / "zig" / "tests" / "tsir" / "real"
+BOOTSTRAP_TSIR_DIR = REPO_ROOT / "runtime" / "c" / "compiler" / "tests" / "tsir" / "bootstrap"
+REAL_TSIR_DIR = REPO_ROOT / "runtime" / "c" / "compiler" / "tests" / "tsir" / "real"
 
 # Kernel-ref vocabulary under the TSIR bootstrap pipeline. Real-kernel
 # refs (doe.tsir.real.*) are reserved and will be added incrementally

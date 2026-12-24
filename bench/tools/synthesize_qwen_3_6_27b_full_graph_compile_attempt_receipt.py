@@ -50,7 +50,7 @@ from bench.tools.synthesize_full_graph_compile_attempt_receipt import (  # noqa:
 )
 
 DEFAULT_SMOKE_CONFIG = (
-    REPO_ROOT / "runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json"
+    REPO_ROOT / "bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json"
 )
 DEFAULT_BUNDLE_ROOT = (
     REPO_ROOT / "bench/out/r3-2-27b-manifest-fullgraph-compile-steps"

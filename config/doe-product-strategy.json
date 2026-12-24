@@ -26,7 +26,7 @@
       "job": "Provide independently usable WGSL analysis and target lowering. Evaluate compilation latency, diagnostics, supported shader semantics and generated-program performance separately from runtime execution.",
       "promotionGate": "A concrete external compiler consumer verifies its declared outcome against independent controls and retains use without requiring DoeRuntime. New campaigns need explicit opportunity selection; closed browser transformations stay closed.",
       "authorityPaths": [
-        "runtime/zig/src/compiler/CATSCAN.md",
+        "runtime/c/compiler/CATSCAN.md",
         "docs/status/compiler-and-webgpu.md"
       ]
     },
@@ -63,8 +63,7 @@
       "job": "Test improvements offline: turn retained physical failures into minimized reproductions, candidate corrections, and permanent regression gates.",
       "promotionGate": "A retained field failure produces a reusable qualified correction without weakening evidence or promotion rules.",
       "authorityPaths": [
-        "pipeline/agent/fawn_matrix_learning_bridge.py",
-        "runtime/zig/src/contracts/promotion_receipt.zig"
+        "pipeline/agent/fawn_matrix_learning_bridge.py"
       ]
     }
   ],
@@ -132,8 +131,7 @@
       "id": "workload-contract",
       "canonicalJob": "Freeze application work, inputs, executor, output, and comparison scope.",
       "ownerPaths": [
-        "docs/workload-system.md",
-        "runtime/zig/src/contracts/workload_profile.zig"
+        "docs/workload-system.md"
       ]
     },
     {
@@ -149,14 +147,14 @@
       "canonicalJob": "Judge application output independently of the executor under test.",
       "ownerPaths": [
         "docs/workload-system.md",
-        "runtime/zig/src/evidence/oracle.zig"
+        "runtime/c/runtime-cli/src/oracle_execute.c"
       ]
     },
     {
       "id": "program-identity",
       "canonicalJob": "Bind source, lowered program, backend artifact, command graph, and execution identity.",
       "ownerPaths": [
-        "runtime/zig/src/contracts/identity.zig",
+        "runtime/c/native/src/programs.c",
         "docs/runtime-ownership-decision.md"
       ]
     },
@@ -164,7 +162,7 @@
       "id": "execution-receipt",
       "canonicalJob": "Record what executed, its outcome, identities, fallback, and evidence references.",
       "ownerPaths": [
-        "runtime/zig/src/evidence/receipt.zig",
+        "runtime/c/native/src/runtime_receipt.c",
         "config/doe-run-receipt-v1.schema.json"
       ]
     },
@@ -172,7 +170,7 @@
       "id": "replay-artifact",
       "canonicalJob": "Retain immutable inputs and hashes required to reproduce the declared execution.",
       "ownerPaths": [
-        "runtime/zig/src/evidence/replay.zig",
+        "runtime/c/runtime-cli/src/trace.c",
         "docs/operator-runbook.md"
       ]
     },
@@ -180,7 +178,6 @@
       "id": "qualification-decision",
       "canonicalJob": "Admit, reject, retain, revoke, or require requalification without mutating prior evidence.",
       "ownerPaths": [
-        "runtime/zig/src/contracts/promotion_receipt.zig",
         "reports/claim-index.json"
       ]
     }

@@ -34,7 +34,7 @@ def input_rows() -> list[dict[str, object]]:
 
 
 class NativeManifestConsumerTest(unittest.TestCase):
-    def test_explicit_native_binary_never_invokes_zig_or_build(self) -> None:
+    def test_explicit_native_binary_never_builds(self) -> None:
         result = subprocess.CompletedProcess([], 0, json.dumps(input_rows()), "")
         with patch.object(generator.subprocess, "run", return_value=result) as run:
             entries = generator.generate_native_entries(Path("/explicit/c-manifest"))
@@ -78,7 +78,7 @@ class NativeManifestConsumerTest(unittest.TestCase):
         self.assertEqual(run.call_count, 1)
 
     def test_native_cli_refuses_to_overwrite_historical_default(self) -> None:
-        with patch("sys.argv", ["manifest", "--native-only"]):
+        with patch("sys.argv", ["manifest"]):
             with self.assertRaises(SystemExit) as error:
                 generator.parse_args()
         self.assertEqual(error.exception.code, 2)

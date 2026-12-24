@@ -15,9 +15,7 @@ WASI/Windows core source inventory; host integration is not GPU qualification.
 The retained M13 milestone introduced all-entry compute modules, explicit NONE/AUTO/NAME
 selection and source-static resource/workgroup interfaces to the
 [accepted M12 owner](MILESTONE_12_RESULTS.md). Focused developer checks are passing;
-independently sealed integrated qualification remains pending. Current source
-compiler/build routes select C, with retained Zig selected explicitly; this routing
-does not certify complete parity or a qualified browser. The [frozen M13 contract](MILESTONE_13.md) and
+independently sealed integrated qualification remains pending. The [frozen M13 contract](MILESTONE_13.md) and
 [semantic-Walk liveness amendment](MILESTONE_13_AMENDMENT_01.md) describe this boundary.
 
 M12 extends one shared WGSL compiler
@@ -43,8 +41,7 @@ known, non-override scalar `bool` const expression; a false, non-bool, override
 or runtime condition rejects at validation with the assertion's location. An
 assertion emits nothing: SPIR-V, MSL and HLSL output equal the same source
 without it, and the DXIL and TSIR source bridges skip it. Module assertions take
-no declaration name. `make test` runs `build/test_const_assert`. The retained
-Zig reference still rejects `const_assert`.
+no declaration name. `make test` runs `build/test_const_assert`.
 
 Core `select` supports scalar/vector numeric and boolean values, scalar or
 matching vector boolean masks, eager ordered arguments, and const/override/runtime
@@ -109,8 +106,8 @@ The optional C browser build uses the archive pinned in
 SHA-256 and byte count. Extract that verified archive and set `WASI_SDK_PATH`;
 builds do not download dependencies. The Wasm reactor has zero host imports,
 a 64 KiB source limit and a 64 MiB memory ceiling. Initialize its `_initialize`
-export once before using the existing worker ABI. The package worker handles
-both this reactor and the retained Zig artifact. The build emits a source/hash
+export once before using the existing worker ABI. The package worker also
+accepts an older Zig-built artifact. The build emits a source/hash
 manifest, audits the four adapter-owned job slots, and carries runtime notices.
 
 Stage an explicit C package artifact without changing the shipped default:
@@ -602,8 +599,7 @@ parser, reflected execution or physical qualification is substituted.
 same source preflight, grammar, typed validation, source closures, alias checks
 and uniformity as ABI1-9. The selected Metal emitter consumes that IR directly;
 zero SPIR-V words and target-declaration capacities are sufficient. Unsupported
-Metal features fail explicitly without another parser, SPIR-V translation or
-Zig fallback. The current target is MSL3.0, not a qualified Metal SDK artifact.
+Metal features fail explicitly without another parser or SPIR-V translation. The current target is MSL3.0, not a qualified Metal SDK artifact.
 
 A checked ABI10 query appends one byte per maximum function/type identity, one
 private staging record per resource/entry capacity, and the explicit `text_bytes`

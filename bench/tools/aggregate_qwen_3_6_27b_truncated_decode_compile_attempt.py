@@ -43,7 +43,7 @@ from bench.lib.csl_tools import HOST_PLAN_TOOL, require_csl_tool  # noqa: E402
 
 DEFAULT_SMOKE_CONFIG = (
     REPO_ROOT
-    / "runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json"
+    / "bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json"
 )
 DEFAULT_CSLC = Path("/home/x/cerebras-sdk-2.10.0/cslc")
 DEFAULT_OUT = (

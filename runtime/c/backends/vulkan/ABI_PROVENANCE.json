@@ -1,6 +1,6 @@
 {
   "source_commit": "7b709f49",
-  "source_directory": "runtime/zig/src/backend/vulkan",
+  "source_directory": "runtime/c/backends/vulkan/reference",
   "sha256": {
     "vulkan_types.zig": "c3383b635816af941e9d8e882b5dc97643c626bdf3cc1549f4d9d1a4a9363e32",
     "vk_structs.zig": "128ed4443455c18c5d4accd349f2abe786f659b04b3d2b0850fd1a239f908db9",

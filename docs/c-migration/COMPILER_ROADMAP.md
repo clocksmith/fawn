@@ -38,8 +38,8 @@ specifies the evidence required.
 | TSIR/CSL planning | `compiler/tsir`, `compiler/targets`, `docs/tsir-contract.md` | Non-CSL TSIR semantics, planning, parity and real-kernel acceptance. Dedicated CSL follows the separate [quarantine boundary](../csl-quarantine.md). |
 | Compiler callers/build ownership | public `@import("doe")` exports, native shader/pipeline requests, CLI/package/browser/build roots | Every current caller has an exercised C binding or explicit migrated replacement, no Zig implementation dependency in the intended C product, and retained diagnostics/artifact/config semantics. |
 
-Paths in the table are relative to `runtime/zig/src/compiler` unless otherwise
-named. The inventory is the exact baseline source list; this map groups behavior
+Paths in the table are relative to `runtime/zig/src/compiler` in the baseline
+commit unless otherwise named. The inventory is the exact baseline source list; this map groups behavior
 rather than requiring one C file per Zig file. Before selecting each owner, trace
 its actual callers and focused retained tests, then freeze the newly admitted
 behavior and failure boundary. Later changes may refine dependency order without
@@ -57,5 +57,4 @@ cases remain failures, not obstacles to a pass percentage.
 A larger C coverage count does not retire the corresponding Zig source. Complete
 compiler ownership requires all rows plus the migration manifest's consumer and
 target gates. Runtime/GPU qualification is independent, and no missing physical
-device is replaced by CPU interpretation or software validation. The [retirement criteria](MIGRATION.md#zig-maintenance-and-retirement)
-govern the remaining explicit Zig routes.
+device is replaced by CPU interpretation or software validation.

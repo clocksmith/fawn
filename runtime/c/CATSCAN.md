@@ -4,7 +4,7 @@ Parent: [Runtime](../CATSCAN.md)
 
 ## Target
 
-Own the default-selected C compiler and runtime, with independent consumer/backend qualification and retained Zig reference and explicit legacy routes.
+Own the C compiler and runtime, with independent consumer/backend qualification.
 
 ## Authority
 
@@ -23,7 +23,7 @@ Own the default-selected C compiler and runtime, with independent consumer/backe
 
 ## Invariants
 
-- Default selection is not qualification; retain Zig reference/legacy consumers and historical evidence until each retirement is proven safe.
+- Default selection is not qualification; keep historical evidence unchanged.
 - No hidden Zig generation, compiler invocation, linking fallback or runtime delegation in the C path.
 - Explicit ownership, checked size arithmetic, deterministic diagnostics and original source attribution remain mandatory.
 - CPU simulation and target validation do not establish physical hardware qualification.

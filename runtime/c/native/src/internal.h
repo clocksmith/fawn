@@ -141,6 +141,7 @@ typedef struct native_shader {
     doe_shader_diagnostics failure_notices;
     WGPUCompilationMessage *messages;
     size_t message_count;
+    uint8_t journal_source[32]; /* WGSL SHA-256; set only while program_journal.h is on. */
 } native_shader;
 
 typedef struct native_texture {
@@ -229,6 +230,7 @@ typedef struct native_pipeline {
     uint32_t mark_slot_count;
     bool marked, unmarked_writes;
     native_binding mark_slots[DOE_COMPILER_WRITE_MARK_MAX_SLOTS];
+    struct native_journal_stages *journal; /* See program_journal.h; NULL when it is off. */
 } native_pipeline;
 
 void *native_allocate(void *state, const void *vtable, size_t size, size_t alignment);

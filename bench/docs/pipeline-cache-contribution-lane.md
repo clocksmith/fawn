@@ -7,7 +7,7 @@ Audience: engineers producing cache-contribution evidence for a single backend, 
 A Doe-vs-Doe comparison on identical hardware and workloads where the only intentional difference is the pipeline-cache state:
 
 - baseline: Doe with `--no-pipeline-cache` -> `trace_meta.pipelineCache.state="disabled" reason="cli-flag"`
-- comparison: Doe with the pipeline cache active -> `trace_meta.pipelineCache.state="enabled" reason="default"`
+- comparison: Doe with `--pipeline-cache-dir <directory>` -> `trace_meta.pipelineCache.state="enabled"`
 
 The delta isolates the contribution of the persistent pipeline cache to Doe's measured performance. It is a diagnostic lane, not a Doe-vs-Dawn claim lane.
 
@@ -21,9 +21,9 @@ The delta isolates the contribution of the persistent pipeline cache to Doe's me
 
 | Backend | Lane available | Executor pairing today |
 | --- | --- | --- |
-| Apple Metal | Yes | `doe_direct_metal` (cache off) vs `doe_direct_metal_cache` (cache on). Both templates in `bench/native_compare_modules/executor_registry.py`. |
-| AMD Vulkan | No -- Doe does not yet implement persistent `VkPipelineCache` (see `bench/docs/pipeline-cache-backend-audit.md`). Lane lands once Doe Vulkan caching lands. |
-| Local D3D12 | No -- Doe does not yet populate `CachedPSO`. Lane lands once Doe D3D12 caching lands. |
+| Apple Metal | Yes | `doe_c_direct_metal` (cache off) vs `doe_c_direct_metal_cache` (cache on). Both templates in `bench/native_compare_modules/executor_registry.py`. |
+| Vulkan | Runtime support only | The C runtime CLI accepts `--pipeline-cache-dir`; no executor template uses it yet. |
+| D3D12 | Runtime support only | As on Vulkan. |
 
 ## What the lane actually measures
 
@@ -50,7 +50,7 @@ Where the delta lands in the timing phases depends on the workload shape:
 Both compare-report JSONs from this lane carry `pipelineCache.state` in both participants' `runtimeIdentity` blocks. The difference in `state` is the signature of the lane:
 
 - baseline `left.runtimeIdentity.pipelineCache.state = "disabled"`, reason `"cli-flag"`
-- comparison `right.runtimeIdentity.pipelineCache.state = "enabled"`, reason `"default"`
+- comparison `right.runtimeIdentity.pipelineCache.state = "enabled"`
 
 Any other lane shape -- both sides disabled, both sides enabled, asymmetric reasons -- is not a cache-contribution artifact and should be reclassified.
 
@@ -60,13 +60,11 @@ Any other lane shape -- both sides disabled, both sides enabled, asymmetric reas
 | --- | --- | --- | --- |
 | Cache-contribution (this doc) | Doe cache off | Doe cache on | diagnostic |
 | Doe-vs-Dawn fair-cold (current Metal default) | Doe cache off | Dawn cache off | claim-eligible |
-| Doe-vs-Dawn fair-warm (future Metal, once Dawn shim lands) | Doe cache on | Dawn cache on | claim-eligible |
 
-The cache-contribution lane is the internal measurement that justifies the step from the fair-cold to the fair-warm lane: if the contribution is non-trivial on the workload class that matters for a claim, the fair-warm lane is worth landing. If the contribution is zero on the target workload class, the fair-warm lane adds no evidence and the fair-cold lane is the terminal Doe-vs-Dawn surface for that class.
+There is no Doe-vs-Dawn lane with both caches on: the C runtime CLI gives Dawn no persistent cache.
 
 ## When to run this lane
 
-- **Scoping a new Doe-vs-Dawn fair-warm lane**: measure the cache contribution first; it upper-bounds the delta the fair-warm lane can expose vs fair-cold.
 - **Regressing a Doe-cache code change**: compare the same workload under the lane before and after the change; a regression in the cached-side p50 that exceeds a threshold flags a PSO-cache-hit-rate regression.
 - **Explaining a surprising Doe-vs-Dawn delta**: if Doe appears unexpectedly fast on a workload, this lane tells you how much of that delta is cache-attributable.
 
@@ -79,5 +77,5 @@ The cache-contribution lane is the internal measurement that justifies the step 
 ## Follow-up queue
 
 - Add a promoted-compare-catalog entry for the Metal cache-contribution lane once the executor templates and workload cohort scope stabilize.
-- Extend the lane to Vulkan and D3D12 once Doe-side caching lands on those backends.
+- Add executor templates for Vulkan and D3D12.
 - Decide whether the lane needs its own config-template shape distinct from `compare.config.apple.metal.*` or whether a lane-override knob on the existing Metal compare configs is sufficient.

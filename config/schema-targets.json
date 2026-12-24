@@ -242,24 +242,12 @@
       "data": "bench/out/maintenance/20260914-zig-file-reviews/compilation/contract-rows.json"
     },
     {
-      "schema": "config/zig-review-log.schema.json",
-      "data": "runtime/zig/reviews/log.json"
-    },
-    {
-      "schema": "config/zig-review-plan.schema.json",
-      "data": "config/zig-review-plan.json"
-    },
-    {
       "schema": "config/compute-program-resolution.schema.json",
       "data": "config/compute-program-resolution.json"
     },
     {
       "schema": "config/compute-program-decision.schema.json",
       "data": "config/compute-program-decision.json"
-    },
-    {
-      "schema": "config/native-command-storage-observation.schema.json",
-      "data": "config/native-command-storage-observation.json"
     },
     {
       "schema": "config/compute-program-calibration.schema.json",
@@ -314,10 +302,6 @@
       "data": "bench/out/shader-ownership/20260906-owned-diagnostics/build-measurements-v3.json"
     },
     {
-      "schema": "config/zig-build-measurements.schema.json",
-      "data": "config/zig-build-measurements.json"
-    },
-    {
       "schema": "config/compute-program-package.schema.json",
       "data": "bench/out/compute-program/20260906-command-ownership-qualified-mapping/summary.json"
     },
@@ -328,10 +312,6 @@
     {
       "schema": "config/compute-program-matrix.schema.json",
       "data": "bench/out/compute-program/20260906-resource-lifetime-qualified-applications/summary.json"
-    },
-    {
-      "schema": "config/spirv-compute-arithmetic-policy.schema.json",
-      "data": "config/spirv-compute-arithmetic-policy.json"
     },
     {
       "schema": "config/schema-targets.schema.json",
@@ -348,10 +328,6 @@
     {
       "schema": "config/fawn-matrix-workloads.schema.json",
       "data": "bench/fawn_matrix/config/matrix-workloads.json"
-    },
-    {
-      "schema": "config/zig-test-inventory.schema.json",
-      "data": "config/zig-test-inventory.json"
     },
     {
       "schema": "config/toolchains.schema.json",
@@ -454,14 +430,6 @@
       "data": "examples/doe-workload-ledger.sample.json"
     },
     {
-      "schema": "config/doe-metal-staged-write-benchmark.schema.json",
-      "data": "examples/doe-metal-staged-write-benchmark.sample.json"
-    },
-    {
-      "schema": "config/doe-metal-compute-benchmark.schema.json",
-      "data": "examples/doe-metal-compute-benchmark.sample.json"
-    },
-    {
       "schema": "config/doe-package-upload-readback-oracle.schema.json",
       "data": "examples/doe-package-upload-readback-oracle.sample.json"
     },
@@ -484,26 +452,6 @@
     {
       "schema": "config/vulkan-host-profiles.schema.json",
       "data": "config/vulkan-host-profiles.json"
-    },
-    {
-      "schema": "config/recomposition-backend-evidence.schema.json",
-      "data": "runtime/zig/reports/recomposition/backend-evidence.json"
-    },
-    {
-      "schema": "config/recomposition-kernel-dispatch-equivalence.schema.json",
-      "data": "runtime/zig/reports/recomposition/kernel-dispatch-equivalence.json"
-    },
-    {
-      "schema": "config/recomposition-dispatch-performance-approval.schema.json",
-      "data": "runtime/zig/reports/recomposition/kernel-dispatch-performance-approval.json"
-    },
-    {
-      "schema": "config/recomposition-abi-contract-approval.schema.json",
-      "data": "runtime/zig/reports/recomposition/abi-contract-approval.json"
-    },
-    {
-      "schema": "config/recomposition-semantic-verification.schema.json",
-      "data": "runtime/zig/reports/recomposition/semantic-current-verification.json"
     },
     {
       "schema": "config/governed-lanes.schema.json",
@@ -588,10 +536,6 @@
     {
       "schema": "config/webgpu-integration-chromium.schema.json",
       "data": "config/webgpu-integration-chromium.json"
-    },
-    {
-      "schema": "config/doe-chromium-proc-surface.schema.json",
-      "data": "config/doe-chromium-proc-surface.json"
     },
     {
       "schema": "config/webgpu-spec-index.schema.json",
@@ -899,39 +843,39 @@
     },
     {
       "schema": "config/doe-tsir-semantic.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/fused_gemv.tsir-semantic.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/fused_gemv.tsir-semantic.json"
     },
     {
       "schema": "config/doe-tsir-semantic.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/rms_norm.tsir-semantic.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/rms_norm.tsir-semantic.json"
     },
     {
       "schema": "config/doe-tsir-semantic.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/gather.tsir-semantic.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/gather.tsir-semantic.json"
     },
     {
       "schema": "config/doe-tsir-realization.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/fused_gemv.tsir-realization.webgpu-generic.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/fused_gemv.tsir-realization.webgpu-generic.json"
     },
     {
       "schema": "config/doe-tsir-realization.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/fused_gemv.tsir-realization.wse3.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/fused_gemv.tsir-realization.wse3.json"
     },
     {
       "schema": "config/doe-tsir-realization.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/rms_norm.tsir-realization.webgpu-generic.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/rms_norm.tsir-realization.webgpu-generic.json"
     },
     {
       "schema": "config/doe-tsir-realization.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/rms_norm.tsir-realization.wse3.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/rms_norm.tsir-realization.wse3.json"
     },
     {
       "schema": "config/doe-tsir-realization.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/gather.tsir-realization.webgpu-generic.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/gather.tsir-realization.webgpu-generic.json"
     },
     {
       "schema": "config/doe-tsir-realization.schema.json",
-      "data": "runtime/zig/tests/tsir/bootstrap/gather.tsir-realization.wse3.json"
+      "data": "runtime/c/compiler/tests/tsir/bootstrap/gather.tsir-realization.wse3.json"
     },
     {
       "schema": "config/doppler-int4ple-reference-export.schema.json",
@@ -1506,10 +1450,6 @@
       "data": "config/tool-surfaces.json"
     },
     {
-      "schema": "config/spec-diff-targets.schema.json",
-      "data": "config/spec-diff-targets.json"
-    },
-    {
       "schema": "config/doe-determinism-receipt.schema.json",
       "data": "examples/doe-determinism-receipt.stable-token.sample.json"
     },
@@ -1678,28 +1618,12 @@
       "data": "examples/doe-promoted-artifact-provenance.sample.json"
     },
     {
-      "schema": "config/vulkan-buffer-memory-policy.schema.json",
-      "data": "config/vulkan-buffer-memory-policy.json"
-    },
-    {
       "schema": "config/compute-program-evaluation.schema.json",
       "data": "config/compute-program-external-evaluation.json"
     },
     {
       "schema": "config/vulkan-timestamp-policy.schema.json",
       "data": "config/vulkan-timestamp-policy.json"
-    },
-    {
-      "schema": "config/vulkan-compute-pipeline-policy.schema.json",
-      "data": "config/vulkan-compute-pipeline-policy.json"
-    },
-    {
-      "schema": "config/native-command-storage-policy.schema.json",
-      "data": "config/native-command-storage-policy.json"
-    },
-    {
-      "schema": "config/metal-command-wait-policy.schema.json",
-      "data": "config/metal-command-wait-policy.json"
     },
     {
       "schema": "config/browser-compiler-particles.schema.json",
@@ -2157,23 +2081,8 @@
       "allowEmpty": true
     },
     {
-      "schema": "config/compute-program-uncertainty.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-experiment*/*/uncertainty.json",
-      "allowEmpty": true
-    },
-    {
       "schema": "config/compute-program-host-observation.schema.json",
       "glob": "bench/out/compute-program/*command-storage-calibration*/*.host-*.json",
-      "allowEmpty": true
-    },
-    {
-      "schema": "config/compute-program-host-observation.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-experiment*/*/*.host-*.json",
-      "allowEmpty": true
-    },
-    {
-      "schema": "config/command-storage-experiment.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-experiment*/report.json",
       "allowEmpty": true
     },
     {
@@ -2184,31 +2093,6 @@
     {
       "schema": "config/compute-program-output-retention.schema.json",
       "glob": "bench/out/compute-program/*command-storage-calibration*/round-*/process-output-retention.json",
-      "allowEmpty": true
-    },
-    {
-      "schema": "config/compute-program-output-retention.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-experiment*/*/round-*/process-output-retention.json",
-      "allowEmpty": true
-    },
-    {
-      "schema": "config/compute-program-process.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-experiment*/*/round-*/*.process.json",
-      "allowEmpty": true
-    },
-    {
-      "schema": "config/compute-program-output-retention.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-experiment*/*/*.retention.json",
-      "allowEmpty": true
-    },
-    {
-      "schema": "config/command-storage-candidate.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-completion/candidate.json",
-      "allowEmpty": true
-    },
-    {
-      "schema": "config/compute-program-package.schema.json",
-      "glob": "bench/out/compute-program/*command-storage-completion/qualified-*/summary.json",
       "allowEmpty": true
     },
     {

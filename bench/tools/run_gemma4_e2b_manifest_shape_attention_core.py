@@ -21,7 +21,7 @@ DEFAULT_OUT = (
     "gemma-4-e2b-manifest-shape-attention-core.json"
 )
 DEFAULT_EXECUTION_MANIFEST = (
-    "runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json"
+    "bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json"
 )
 DEFAULT_KERNEL = (
     "bench/runners/csl-runners/gemma4_e2b_manifest_attention_core.csl"
@@ -121,7 +121,7 @@ def select_cs_python(args: argparse.Namespace) -> Path | str:
     # The wrapper falls back to the SDK default when singularity is not
     # available, so this branch is safe on hosts without singularity.
     singularity_wrapper = (
-        REPO_ROOT / "runtime" / "zig" / "tools" / "cs_python_singularity.sh"
+        REPO_ROOT / "bench" / "csl" / "tools" / "cs_python_singularity.sh"
     )
     if singularity_wrapper.is_file() and (
         shutil.which("singularity") or shutil.which("apptainer")

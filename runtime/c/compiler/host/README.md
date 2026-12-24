@@ -47,17 +47,15 @@ must be established on their actual hosts; symbol inspection selects ELF or Mach
 on the running host. Controlled child tests exercise publication and failure
 cleanup through the public DXIL ABI, not actual DXC compilation or GPU execution.
 
-The existing benchmark fixture generator has an explicit C-only consumer route:
+The benchmark fixture generator consumes the C manifest tool:
 
 ```sh
-python3 -m bench.tools.generate_tsir_manifest_fixtures --native-only \
+python3 -m bench.tools.generate_tsir_manifest_fixtures \
   --output-dir runtime/c/compiler/build/native-manifest-entries
 ```
 
-It requires exactly the nine native kernel/target pairs and never falls back to
-Zig. `--check` can compare an explicit generated directory without writing it.
-The original twelve-row CSL-inclusive generator and retained independent Zig
-oracle remain explicit legacy/reference paths. Historical fixture drift is an
+It requires exactly the nine native kernel/target pairs. `--check` can compare an
+explicit generated directory without writing it. Historical fixture drift is an
 error, not permission to regenerate sealed acceptance inputs.
 
 On an actual x64 Windows SDK developer host, the separate builder reuses the

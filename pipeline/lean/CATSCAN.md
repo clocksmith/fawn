@@ -4,7 +4,7 @@ Parent: [Pipeline](../CATSCAN.md)
 
 ## Target
 
-Zig reference evidence: discharge obligations the retained Zig runtime and comparability tooling mirror. Never gates the shipped C build.
+Reference evidence: prove properties of the Doe models and of the comparability tooling. Never gates the shipped C build.
 
 ## Authority
 
@@ -22,7 +22,7 @@ Inputs:
 - Named runtime or artifact obligations selected by configuration.
 
 Outputs:
-- Reproducible proof artifacts and extracted conditions consumed by gates or runtime specialization.
+- Reproducible proof artifacts and extracted conditions consumed by gates.
 
 ## Invariants
 

@@ -318,7 +318,7 @@ class RunBlockingGatesWiringTests(unittest.TestCase):
                     "--chromium-source-require-runtime-selector",
                     "--with-doe-chromium-proc-surface-gate",
                     "--doe-chromium-proc-surface-library",
-                    "runtime/zig/zig-out/lib/libwebgpu_doe_full.dylib",
+                    "runtime/c/native/lib/libwebgpu_doe_c.dylib",
                     "--with-webgpu-integration-chromium-gate",
                     "--with-browser-runtime-selector-policy-gate",
                     "--with-browser-runtime-identity-gate",

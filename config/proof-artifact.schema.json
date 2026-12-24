@@ -89,7 +89,7 @@
           "category": {
             "type": "string",
             "enum": ["tautological", "comptime_verified", "lean_verified", "lean_fixture", "lean_required"],
-            "description": "Verification tier. tautological: correct by construction or definitional (nothing to verify). comptime_verified: finite-enum property verifiable by Zig comptime exhaustion. lean_verified: quantified over unbounded domains (Lean is necessary). lean_fixture: specific test case exercising a lean_verified theorem. lean_required: theorem that requires Lean proof and blocks release gates."
+            "description": "Verification tier. tautological: correct by construction or definitional (nothing to verify). comptime_verified: finite-enum property verifiable by checking every case. lean_verified: quantified over unbounded domains (Lean is necessary). lean_fixture: specific test case exercising a lean_verified theorem. lean_required: theorem that requires Lean proof and blocks release gates."
           }
         }
       }
@@ -167,7 +167,7 @@
       "description": "Mapping from proven theorems to runtime branches that can be eliminated.",
       "items": {
         "type": "object",
-        "required": ["theorem", "condition", "runtimePath"],
+        "required": ["theorem", "condition"],
         "additionalProperties": false,
         "properties": {
           "theorem": {
@@ -180,7 +180,7 @@
           },
           "runtimePath": {
             "type": "string",
-            "description": "Zig source path and function where the runtime branch can be eliminated."
+            "description": "Source path and function that applies the theorem. Absent when no runtime applies it."
           }
         }
       }
@@ -190,7 +190,7 @@
       "description": "Proven bounds conditions that allow the robustness transform to elide clamps. Each entry maps a Lean theorem to an index access pattern that is provably safe under stated preconditions.",
       "items": {
         "type": "object",
-        "required": ["theorem", "module", "category", "pattern", "precondition", "eliminates", "runtimePath"],
+        "required": ["theorem", "module", "category", "pattern", "precondition", "eliminates"],
         "additionalProperties": false,
         "properties": {
           "theorem": {
@@ -220,7 +220,7 @@
           },
           "runtimePath": {
             "type": "string",
-            "description": "Zig source path and function where the clamp is elided."
+            "description": "Source path and function that applies the theorem. Absent when no runtime applies it."
           }
         }
       }

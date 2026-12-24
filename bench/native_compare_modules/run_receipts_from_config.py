@@ -101,7 +101,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         doe_compilation_bin=getattr(
             args,
             "doe_compilation_bin",
-            "runtime/zig/zig-out/bin/doe-compilation-bench",
+            "runtime/c/shader/bin/doe-compile-bench",
         ),
         tint_bin=getattr(
             args,

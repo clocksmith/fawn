@@ -2,7 +2,7 @@
 
 Prospective floor for new or deliberately changed C code. Follow the
 [C charter](CATSCAN.md), [system invariants](../../INTENT.md),
-[native adapter rules](../zig/STYLE.md#native-adapter-subset) and child STYLE/contracts.
+[native adapter rules](#native-adapter-subset) and child STYLE/contracts.
 Existing ABI, numerical, storage and lifetime obligations remain authoritative.
 Do not reformat frozen milestones to meet a metric. See
 [quality acceptance](../../docs/c-migration/QUALITY_TARGET.md).
@@ -46,6 +46,34 @@ Do not reformat frozen milestones to meet a metric. See
   while its caller holds a (recursive) owner lock may do so only when that caller
   still holds another lease on the same object, so the drop cannot finalize or join.
   State which lease guarantees this at the call site.
+
+## Native adapter subset
+
+These rules also govern Doe-owned C and C++ adapters outside this directory.
+Third-party code keeps its own rules.
+[Architecture](../../docs/architecture.md#implementation-language-and-native-boundary)
+owns the language and compatibility boundary.
+
+- C++ adapters disable exceptions and RTTI in their owning build. Use plain
+  records, explicit result/status values, borrowed spans or views supported by
+  the pinned toolchain, and move-only resource owners. No implicit owning raw
+  pointers, hidden fallible constructor work, custom operator overloading,
+  or new inheritance frameworks. Overrides required by an upstream interface
+  stay confined to its adapter.
+- RAII expresses an existing cleanup obligation; it never treats cancellation
+  as completion or destroys resources still owned by submitted GPU work.
+  Acquisition that can fail uses an explicit fallible factory or initialization
+  operation, with partial acquisition cleanup.
+- Keep templates narrow and local. Public native headers expose C-compatible
+  records, opaque handles, status values, and function tables, not templates,
+  C++ containers, or implementation-specific ownership conventions.
+- C shims use typed records/containers and one explicit cleanup path for partial
+  initialization. Confine `void *` to declared opaque-handle or callback userdata
+  contracts; do not use it to erase ordinary domain types. Generate exhaustive
+  dispatch from the owning registry when C cannot enforce completeness directly.
+- At every native crossing specify layout, lengths, nullability, alignment,
+  calling convention, error delivery, and which side allocates, retains, and
+  releases each resource. Preserve existing symbol and callback contracts.
 
 ## Readability and decisive checks
 

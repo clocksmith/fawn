@@ -21,6 +21,13 @@ test-single-analysis: $(BUILD)/test_single_analysis
 	$(BUILD)/test_single_analysis
 $(BUILD):
 	mkdir -p $@
+# The Doe side of the Tint comparison runs bin/doe-compile-bench (gitignored).
+$(BUILD)/doe-compile-bench: bench/compile_bench.c $(BUILD)/libdoe_shader.a $(COMPILER_CORE_ARCHIVE) $(HEADERS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libdoe_shader.a $(COMPILER_CORE_ARCHIVE) -lm -o $@
+.PHONY: bench-bin
+bench-bin: $(BUILD)/doe-compile-bench
+	mkdir -p bin
+	cp '$(BUILD)/doe-compile-bench' bin/doe-compile-bench
 $(BUILD)/%.o: src/%.c $(HEADERS) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -fPIC -c $< -o $@
 $(BUILD)/libdoe_shader.a: $(OBJECTS)

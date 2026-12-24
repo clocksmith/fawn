@@ -25,11 +25,7 @@ discovered agent instructions. Supporting archives live with their owning famili
 ### Runtime
 
 - `runtime/c`
-  - the selected C compiler, runtime and native adapter implementation
-- `runtime/zig`
-  - the retained Zig runtime, compiler and backend implementation
-  - `runtime/zig/src/README.md` is the source ownership map
-  - `runtime/zig/source-layout.json` is the machine-enforced directory contract
+  - the C compiler, runtime and native adapter implementation
 - `runtime/bridge`
   - shared bridge and addon-facing native code used by package surfaces
 

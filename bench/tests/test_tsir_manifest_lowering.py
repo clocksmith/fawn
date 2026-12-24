@@ -294,7 +294,7 @@ class TestTsirManifestLowering(unittest.TestCase):
         test makes that assumption testable.
         """
         bootstrap_dir = (
-            REPO_ROOT / "runtime" / "zig" / "tests" / "tsir" / "bootstrap"
+            REPO_ROOT / "runtime" / "c" / "compiler" / "tests" / "tsir" / "bootstrap"
         )
         wgsl_stems = {path.stem for path in bootstrap_dir.glob("*.wgsl")}
         self.assertGreaterEqual(
@@ -323,7 +323,7 @@ class TestTsirManifestLowering(unittest.TestCase):
 
         kernelRef uses the pattern `doe.tsir.bootstrap.<name>` where
         `<name>` should be the stem of a WGSL file in
-        `runtime/zig/tests/tsir/bootstrap/`. A kernel rename or deletion
+        `runtime/c/compiler/tests/tsir/bootstrap/`. A kernel rename or deletion
         in the bootstrap catalog would otherwise leave a dangling
         reference in the fixture set — downstream receipts would
         attribute artifacts to a kernel that no longer exists. Pairs
@@ -333,7 +333,7 @@ class TestTsirManifestLowering(unittest.TestCase):
         """
         kernel_prefix = "doe.tsir.bootstrap."
         bootstrap_dir = (
-            REPO_ROOT / "runtime" / "zig" / "tests" / "tsir" / "bootstrap"
+            REPO_ROOT / "runtime" / "c" / "compiler" / "tests" / "tsir" / "bootstrap"
         )
         wgsl_stems = {path.stem for path in bootstrap_dir.glob("*.wgsl")}
         self.assertGreaterEqual(

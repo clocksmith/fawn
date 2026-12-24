@@ -110,7 +110,6 @@ function main() {
   }
   const metadataPath = resolveExistingPath([
     process.env.DOE_BUILD_METADATA,
-    resolve(WORKSPACE_ROOT, 'runtime', 'zig', 'zig-out', 'share', 'doe-build-metadata.json'),
     resolve(dirname(libraryPath), '..', 'share', 'doe-build-metadata.json'),
   ], 'Doe build metadata');
   const buildMetadata = readDoeBuildSidecar(metadataPath);

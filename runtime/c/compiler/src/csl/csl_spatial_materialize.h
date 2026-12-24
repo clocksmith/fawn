@@ -71,7 +71,7 @@ CslErr csl_spatial_materialize_stale_dirs(
     const char **prune_out, size_t capacity, size_t *out_count);
 
 /*
- * Default driver path rule: "<cwd>/runtime/zig/tools/csl_sdk_driver.py"
+ * Default driver path rule: "<cwd>/bench/csl/tools/csl_sdk_driver.py"
  * when that file can be opened for reading, otherwise
  * "<cwd>/tools/csl_sdk_driver.py" (returned unchecked, exactly as in
  * Zig). bundle_root is accepted for signature parity with Zig and is

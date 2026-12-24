@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 
-RUNTIME_REFERENCE_SPLIT = re.compile(r",(?=[^,]+?\.(?:zig|py):)")
+RUNTIME_REFERENCE_SPLIT = re.compile(r",(?=[^,]+?\.py:)")
 
 
 def _sha256(path: Path) -> str:
@@ -21,13 +21,10 @@ def _resolve_source_path(root: Path, value: str) -> Path:
     relative = Path(value)
     if relative.is_absolute() or ".." in relative.parts:
         raise ValueError(f"unsafe runtime mirror path: {value}")
-    candidates = [root / relative]
-    if relative.parts and relative.parts[0] == "quirk":
-        candidates.append(root / "runtime" / "zig" / "src" / relative)
-    for candidate in candidates:
-        if candidate.is_file():
-            return candidate
-    raise ValueError(f"runtime mirror source does not exist: {value}")
+    source = root / relative
+    if not source.is_file():
+        raise ValueError(f"runtime mirror source does not exist: {value}")
+    return source
 
 
 def _mirror_sources(root: Path, runtime_path: str) -> list[dict[str, Any]]:
@@ -81,7 +78,9 @@ def finalize_artifact(root: Path, artifact: dict[str, Any]) -> dict[str, Any]:
             theorem_name = target.get("theorem")
             if theorem_name not in theorem_by_name:
                 raise ValueError(f"{field} references unknown theorem: {theorem_name}")
-            mirrors = _mirror_sources(root, target["runtimePath"])
+            # A target without a path is a proven condition that no runtime applies.
+            runtime_path = target.get("runtimePath")
+            mirrors = _mirror_sources(root, runtime_path) if runtime_path else []
             runtime_targets.setdefault(theorem_name, []).extend(mirrors)
             obligation_categories[theorem_name] = obligation
 

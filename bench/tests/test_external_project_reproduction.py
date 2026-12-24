@@ -26,7 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class ExternalProjectReproductionPlanTests(unittest.TestCase):
-    def test_cpp_ml_plan_bootstraps_pinned_zig_before_version_and_build(self) -> None:
+    def test_cpp_ml_plan_stages_the_c_package(self) -> None:
         selection = resolve_selection(
             REPO_ROOT,
             "electronicarts-cpp-ml-intro",
@@ -36,21 +36,9 @@ class ExternalProjectReproductionPlanTests(unittest.TestCase):
 
         plan = reproduction_plan(selection)
 
-        self.assertEqual(
-            plan["bootstrapCommands"],
-            [["python3", "bench/tools/bootstrap_zig.py"]],
-        )
+        self.assertEqual(plan["bootstrapCommands"], [])
         self.assertIn(
-            [".tooling/zig-0.15.2/zig", "version"],
-            plan["versionCommands"],
-        )
-        self.assertIn(
-            [
-                "../../.tooling/zig-0.15.2/zig",
-                "build",
-                "dropin",
-                "-Doptimize=ReleaseFast",
-            ],
+            ["python3", "bench/tools/stage_doe_c_package.py"],
             plan["doeCommands"],
         )
         self.assertEqual(

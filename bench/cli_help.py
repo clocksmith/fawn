@@ -13,8 +13,6 @@ COMMAND_GROUPS = (
             "run-config",
             "phase-cohort",
             "browser",
-            "c-vs-zig",
-            "c-vs-zig-package",
             "graphics",
             "generation",
             "generation-memory",

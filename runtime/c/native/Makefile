@@ -87,8 +87,8 @@ check-shader-cache-image-change: $(BUILD)/shader-cache $(BUILD)/shader-cache-cha
 check: check-shader-cache-reload check-shader-cache-no-build-id check-shader-cache-image-change
 endif
 # The receipt writer alone: no adapter, so it runs on every host.
-$(BUILD)/runtime-receipt: tests/runtime_receipt.c src/runtime_receipt.c src/runtime_receipt.h ../../vendor/webgpu-headers/webgpu.h | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/runtime_receipt.c src/runtime_receipt.c -o $@
+$(BUILD)/runtime-receipt: tests/runtime_receipt.c src/runtime_receipt.c src/runtime_receipt.h src/append_file.c src/append_file.h ../../vendor/webgpu-headers/webgpu.h | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/runtime_receipt.c src/runtime_receipt.c src/append_file.c -o $@
 .PHONY: check-runtime-receipt
 check-runtime-receipt: $(BUILD)/runtime-receipt
 	@directory=$$(mktemp -d); trap 'rm -f "$$directory"/*.jsonl; rmdir "$$directory"' 0; $(BUILD)/runtime-receipt "$$directory"
@@ -1016,6 +1016,14 @@ check-runtime-receipt-consumer: $(BUILD)/runtime-receipt-consumer
 	$(BUILD)/runtime-receipt-consumer
 check: check-runtime-receipt-consumer
 PHYSICAL_CLIENTS += runtime-receipt-consumer
+
+$(BUILD)/program-journal: tests/program_journal.c tests/consumer.h tests/adapter_class.h ../common/include/doe_sha256.h include/doe_native_programs.h $(NATIVE_LIBRARY)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $< -L$(BUILD) -lwebgpu_doe_c -Wl,-rpath,$(abspath $(BUILD)) -o $@
+.PHONY: check-program-journal
+check-program-journal: $(BUILD)/program-journal
+	$(BUILD)/program-journal
+check: check-program-journal
+PHYSICAL_CLIENTS += program-journal
 
 # Prerequisites expand immediately, so they are declared after the last
 # PHYSICAL_CLIENTS append; the recipe above already reads the full list.

@@ -2,6 +2,7 @@
 #include "internal.h"
 #include "snapshot.h"
 #include "d3d12_frontend.h"
+#include "program_journal.h"
 #include "doe_vk_cache.h"
 #include <stdlib.h>
 #include <string.h>
@@ -16,6 +17,7 @@ void native_pipeline_release(void *userdata, void *handle)
     else if (payload->device->backend.kind == WGPUBackendType_D3D12) native_d3d12_pipeline_close(payload);
     native_unlock(payload->device);
     free(payload->metal_compute);
+    free(payload->journal);
     free(payload);
 }
 
@@ -270,6 +272,8 @@ static WGPUComputePipeline create_compute_pipeline(native_device *device,
         } else pipeline_failure(error, type, fallback);
     }
     if (pipeline) {
+        if (device->backend.kind == WGPUBackendType_Vulkan && native_journal_enabled())
+            native_journal_pipeline(payload, &stage, &descriptor->compute.module, 1);
         size_t label_size;
         doe_label_status label_status = DOE_LABEL_INVALID_ARGUMENT;
         if (native_string_size(descriptor->label, &label_size))

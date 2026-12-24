@@ -10,13 +10,13 @@ See [RUN-PLAN.md](RUN-PLAN.md) for the full procedure.
 
 - AMD GPU with Vulkan support (tested: Radeon GFX1151, RADV, Mesa 25.0.7)
 - Chromium with WebGPU + Vulkan ANGLE
-- Zig 0.15.2 (for doe-zig-runtime)
+- A C compiler (for doe-c-runtime)
 
 ## Prerequisites
 
 ```bash
-# 1. Build doe-zig-runtime
-cd runtime/zig && zig build doe-runtime && cd ../..
+# 1. Build doe-c-runtime
+make -C runtime/c/runtime-cli bench-bin
 
 # 2. Verify Vulkan
 python3 bench/runners/preflight_vulkan_host.py

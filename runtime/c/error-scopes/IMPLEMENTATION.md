@@ -52,10 +52,10 @@ cases, C++ ABI, 56 shared retained cases, the original 33 tests, 30 classifier
 inputs, 15 mutation controls, TSan and ASan/UBSan. LeakSanitizer is unavailable
 under ptrace; no universal leak or race-freedom claim is made.
 
-The [combined native recipe](../integration/README.md) freshly builds the selected
-owner with C futures/callbacks/instance/labels/routing and real retained Vulkan.
-Its C/C++ no-adapter and private-bridge interposition checks pass. A missing pinned
-header Make prerequisite was reproduced and fixed. Full selected lifecycle,
+A combined build with the retired Zig runtime passed C/C++ no-adapter and
+private-bridge interposition checks. A missing pinned header Make prerequisite was
+reproduced and fixed; [test_header_dependencies.py](tests/test_header_dependencies.py)
+checks it. Full selected lifecycle,
 package/Node callback ABI, physical GPU and integrated acceptance remain pending.
 This code is authored and focused-checked, not production-default promotion or a
 50% reduction claim. Historical recovery receipts remain separate from later bytes.

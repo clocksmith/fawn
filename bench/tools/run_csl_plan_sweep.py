@@ -155,7 +155,7 @@ def main() -> int:
     passed, note = run_gate(
         "lookahead-sensitivity-regen:31b",
         [sys.executable, str(REPO_ROOT / "bench/tools/sweep_lookahead_sensitivity.py"),
-         "--execution-manifest", "runtime/zig/examples/execution-v1/gemma-4-31b-smoke.json",
+         "--execution-manifest", "bench/csl/examples/execution-v1/gemma-4-31b-smoke.json",
          "--memory-plan", "bench/out/31b-full-graph/memory-plan.json",
          "--model-receipt", "bench/out/31b-full-graph/gemma-4-31b-runtime-receipt.json",
          "--work-dir", "bench/out/lookahead-sensitivity/31b",

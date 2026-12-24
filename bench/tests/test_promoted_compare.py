@@ -46,8 +46,8 @@ class PromotedCompareTests(unittest.TestCase):
         self.assertEqual(entry.temperature, "default")
         self.assertEqual(entry.comparison_view, "doe_vs_dawn_delegate")
         self.assertEqual(entry.provider_set, "backend_native_providers")
-        self.assertEqual(entry.baseline_executor_id, "doe_direct_metal")
-        self.assertEqual(entry.comparison_executor_id, "dawn_delegate_metal")
+        self.assertEqual(entry.baseline_executor_id, "doe_c_direct_metal")
+        self.assertEqual(entry.comparison_executor_id, "dawn_c_direct_metal")
 
     def test_resolve_plan_entry_by_workload(self) -> None:
         entries = load_catalog(REPO_ROOT / "config" / "promoted-compare-catalog.json")
@@ -58,8 +58,8 @@ class PromotedCompareTests(unittest.TestCase):
             workload="gemma270m-literal",
         )
         self.assertEqual(entry.id, "apple-metal-gemma270m-literal-plan")
-        self.assertEqual(entry.baseline_executor_id, "doe_direct_plan_metal")
-        self.assertEqual(entry.comparison_executor_id, "dawn_direct_metal")
+        self.assertEqual(entry.baseline_executor_id, "doe_c_direct_plan_metal")
+        self.assertEqual(entry.comparison_executor_id, "dawn_c_direct_plan_metal")
 
     def test_resolve_package_warm_entry_by_workload(self) -> None:
         entries = load_catalog(REPO_ROOT / "config" / "promoted-compare-catalog.json")
@@ -230,8 +230,8 @@ class PromotedCompareTests(unittest.TestCase):
                             "preset": "compare",
                             "mode": "default",
                             "benchmarkClass": "backend-runtime-preset",
-                            "baselineExecutorId": "doe_direct_metal",
-                            "comparisonExecutorId": "dawn_delegate_metal",
+                            "baselineExecutorId": "doe_c_direct_metal",
+                            "comparisonExecutorId": "dawn_c_direct_metal",
                             "configPath": "custom.compare.json",
                             "description": "custom entry",
                         }

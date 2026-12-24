@@ -27,6 +27,7 @@ for _path_entry in (str(REPO_ROOT), str(BENCH_ROOT)):
     if _path_entry not in sys.path:
         sys.path.insert(0, _path_entry)
 
+from bench.lib.doe_c_package import packaged_c_library
 from bench.native_compare_modules import config_support
 from bench.native_compare_modules.executor_registry import (
     resolve_executor_boundary,
@@ -269,9 +270,7 @@ console.log(JSON.stringify({{
 }}));
 """
         env = dict(os.environ)
-        env["DOE_WEBGPU_LIB"] = str(
-            REPO_ROOT / "runtime" / "zig" / "zig-out" / "lib" / "libwebgpu_doe.so"
-        )
+        env["DOE_WEBGPU_LIB"] = str(packaged_c_library())
         result = subprocess.run(
             [BUN, "--eval", script],
             cwd=REPO_ROOT,
@@ -307,9 +306,7 @@ console.log(JSON.stringify({{
 }}));
 """
         env = dict(os.environ)
-        env["DOE_WEBGPU_LIB"] = str(
-            REPO_ROOT / "runtime" / "zig" / "zig-out" / "lib" / "libwebgpu_doe.so"
-        )
+        env["DOE_WEBGPU_LIB"] = str(packaged_c_library())
         env["DOE_BUN_WEBGPU_BACKEND_TYPE"] = "default"
         result = subprocess.run(
             [BUN, "--eval", script],

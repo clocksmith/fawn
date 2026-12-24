@@ -45,7 +45,7 @@ def run_product_bundle(
     timing_divisor_override: float = 0.0,
     upload_buffer_usage_override: str = "",
     upload_submit_every_override: int = 0,
-    doe_compilation_bin: str = "runtime/zig/zig-out/bin/doe-compilation-bench",
+    doe_compilation_bin: str = "runtime/c/shader/bin/doe-compile-bench",
     tint_bin: str = "bench/vendor/dawn/out/Release/tint",
     run_role: str = "auto",
 ) -> list[Path]:

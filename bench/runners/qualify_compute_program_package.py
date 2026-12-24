@@ -110,7 +110,7 @@ def main() -> int:
                                 '../../src/bun.js': 'doe-gpu',
                                 '../../src/compute-program.js': 'doe-gpu/compute-program',
                                 '../../src/vendor/webgpu/webgpu-constants.js': 'doe-gpu/native'}
-                for source in ['runtime/zig/src/backend/vulkan/vk_timestamp_normalize.wgsl',
+                for source in ['runtime/c/backends/vulkan/reference/vk_timestamp_normalize.wgsl',
                                'config/vulkan-timestamp-policy.json']:
                     shutil.copyfile(ROOT / source, scratch / Path(source).name)
                     shutil.copyfile(ROOT / source, output / Path(source).name)

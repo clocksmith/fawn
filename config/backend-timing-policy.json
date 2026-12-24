@@ -15,7 +15,19 @@
         "doe_vulkan": [
           "doe-execution-dispatch-window-ns"
         ],
+        "doe_c_vulkan": [
+          "doe-execution-dispatch-window-ns"
+        ],
         "doe_d3d12": [
+          "doe-execution-dispatch-window-ns"
+        ],
+        "doe_c_d3d12": [
+          "doe-execution-dispatch-window-ns"
+        ],
+        "dawn_direct_vulkan": [
+          "doe-execution-dispatch-window-ns"
+        ],
+        "dawn_direct_d3d12": [
           "doe-execution-dispatch-window-ns"
         ],
         "dawn_delegate": [

@@ -73,10 +73,7 @@ acceptance. The final candidate must use a runtime rebuilt from the repaired
 headers and must still pass actual page, presentation and lifetime controls.
 In particular, a name/address pass does
 not convert an incompatible descriptor or reachable optional call into support.
-The [version 1 Zig config](../../../config/doe-chromium-proc-surface.json) and its
-[schema](../../../config/doe-chromium-proc-surface.schema.json) retain their original
-all-table and Zig source-audit behavior for historical consumers and receipts.
-C source audits are never discharged by Zig source patterns or a foreign fallback.
+C source audits are never discharged by a foreign fallback.
 C shared-buffer imports remain explicit NULL/Error; Metal shared texture and
 shared-event imports use their native owners and require separate platform proof.
 Chromium texture mailbox paths must use the loaded

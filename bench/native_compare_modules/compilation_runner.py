@@ -128,7 +128,7 @@ def _doe_compilation_result(
     if not doe_bin_path.exists():
         raise RuntimeError(
             f"Doe compilation binary not found: {doe_compilation_bin}. "
-            "Build with: cd runtime/zig && zig build bench-compilation"
+            "Build with: make -C runtime/c/compiler compiler-core && make -C runtime/c/shader bench-bin"
         )
     doe_cmd = [
         str(doe_bin_path),

@@ -7,6 +7,8 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { packagedCLibrary, packagedCManifest } from '../../lib/doe-c-library.mjs';
+
 const harnessDir = dirname(fileURLToPath(import.meta.url));
 const doeRoot = resolve(harnessDir, '../../..');
 const upstreamRoot = resolve(
@@ -108,8 +110,8 @@ async function providerRuntimePaths(provider) {
     resolve(doeRoot, 'packages/doe-gpu/build/Release/doe_napi.node'),
     resolve(doeRoot, 'packages/doe-gpu-linux-x64/package.json'),
     ...await walkFiles(resolve(doeRoot, 'packages/doe-gpu-linux-x64/bin')),
-    resolve(doeRoot, 'runtime/zig/zig-out/lib/libwebgpu_doe.so'),
-    resolve(doeRoot, 'runtime/zig/zig-out/share/doe-build-metadata.json'),
+    packagedCLibrary(doeRoot),
+    packagedCManifest(doeRoot),
   ];
 }
 

@@ -17,7 +17,7 @@ from bench.tools import compile_cache_manager  # noqa: E402
 def _load_driver_module():
     """Import the script-style driver under a stable module name.
 
-    The driver lives at `runtime/zig/tools/csl_sdk_driver.py` and is
+    The driver lives at `bench/csl/tools/csl_sdk_driver.py` and is
     designed to run as a script. We import via importlib so the test
     can exercise `compile_targets` directly.
     """
@@ -25,7 +25,7 @@ def _load_driver_module():
         return sys.modules["csl_sdk_driver"]
     spec = importlib.util.spec_from_file_location(
         "csl_sdk_driver",
-        REPO_ROOT / "runtime/zig/tools/csl_sdk_driver.py",
+        REPO_ROOT / "bench/csl/tools/csl_sdk_driver.py",
     )
     assert spec is not None
     assert spec.loader is not None

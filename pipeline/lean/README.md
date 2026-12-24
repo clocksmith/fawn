@@ -2,25 +2,29 @@
 
 ## What the proofs cover
 
-Owner decision (2026-12-10): Lean is reference evidence for the retained Zig
-runtime and the comparability tooling. It does not gate the shipped C build,
-and there is no C port of the proofs.
+Lean proves properties of the Doe models and of the comparability tooling. It
+does not gate the shipped C build, and there is no C port of the proofs (owner
+decision, 2026-12-10).
 
 The current artifact, [`artifacts/proven-conditions.json`](artifacts/proven-conditions.json),
 holds 144 theorems: 75 `lean_required`, 49 `lean_verified`, 10 `tautological`,
 6 `lean_fixture` and 4 `comptime_verified`.
 
-- 30 theorems name a mirrored source. 22 bind bounds elisions in
-  `runtime/zig/src/compiler/wgsl/ir/ir_transform_robustness.zig`, 6 bind quirk
-  dispatch in `runtime/zig/src/quirk/runtime.zig`, 1 binds
-  `runtime/zig/src/compiler/wgsl/pipeline/analysis.zig` and 1 binds
+- One theorem names a source it mirrors, by hash:
   `bench/native_compare_modules/comparability.py`.
-- The other 114 are properties of the Lean models themselves (`Doe/Core`,
+- The others are properties of the Lean models themselves (`Doe/Core`,
   `Doe/Shader`, `Doe/Full`): IR builder soundness, IR semantic and validator
   contracts, MSL address spaces, render-pass state, buffer dispatch, compute
-  bounds and comparability. They name no runtime source.
+  bounds and comparability.
+- 22 bounds eliminations and 7 other elimination targets state when a clamp or a
+  branch is provably unnecessary. The retired Zig runtime applied them; nothing
+  does today.
 - No theorem mirrors `runtime/c`. A Lean pass therefore says nothing about the
   shipped C build, and C code may not delete a guard on the strength of a proof.
+
+The models were written against the Zig runtime. Comments that name `.zig` files
+say where a model came from; those files are in Git history
+([`docs/c-migration/MIGRATION.md`](../../docs/c-migration/MIGRATION.md)).
 
 ## Verification category classification
 
@@ -31,7 +35,7 @@ Every extracted theorem is classified into one of five artifact categories
 based on whether Lean is actually necessary to verify it:
 
 - **`tautological`** — correct by construction or definitional. There is nothing to verify: the property follows directly from how the code is written. Lean is restating the definition. Examples: a table built from a function trivially matches that function; `rfl` proofs that just unfold a definition; a one-liner that follows from another theorem.
-- **`comptime_verified`** — property over a finite domain that requires checking all cases but is independently verifiable by Zig `comptime` exhaustion or unit tests. Lean is redundant — a `comptime` inline-for or exhaustive test does the same thing.
+- **`comptime_verified`** — property over a finite domain that requires checking all cases but is independently verifiable by checking every case in a unit test. Lean is redundant — a `comptime` inline-for or exhaustive test does the same thing.
 - **`lean_verified`** — property quantified over unbounded domains (arbitrary lists, parametric structures) that `comptime` cannot enumerate. Lean is necessary.
 - **`lean_required`** — theorem that requires Lean proof and is used as a blocking proof obligation in the current artifact/gate model.
 - **`lean_fixture`** — specific test case verified against a `lean_verified` theorem. Could be an integration test, but exercises the genuine proofs and catches regressions in the obligation model.
@@ -61,7 +65,7 @@ Nothing to verify. These restate definitions or are correct by construction.
 
 See `pipeline/lean/artifacts/proven-conditions.json` for the current count.
 
-Finite-enum properties that require checking all cases. Zig `comptime` inline-for or exhaustive tests would verify the same thing.
+Finite-enum properties that require checking all cases. Exhaustive tests would verify the same thing.
 
 | Theorem | What it says | Domain size |
 |---------|-------------|-------------|
@@ -143,30 +147,22 @@ source but not yet extracted to the proof artifact.
 
 - Lean files in `pipeline/lean/Doe` are the formal contract/model source for verification semantics.
 - Blocking CI gates are currently schema/correctness/trace (and claim when enabled) through `bench` scripts.
-- Zig/Python runtime/gate logic mirrors Lean obligation fields and policy (`verificationMode`, `proofLevel`, blocking/advisory outcomes).
+- Python gate logic mirrors Lean obligation fields and policy (`verificationMode`, `proofLevel`, blocking/advisory outcomes).
 - Manual Lean typecheck/build is available through `./pipeline/lean/check.sh` (uses pinned toolchain version from `config/toolchains.json`).
 
 ## Trusted boundary and limits
 
-Lean proves theorem families. It does not, by itself, prove that every Zig caller applies those theorems correctly.
+Lean proves theorem families. It does not prove that a caller applies them
+correctly: code that skips a clamp on the strength of a bounds theorem must match
+the shader access to the theorem's pattern and enforce its precondition, and that
+code stays trusted. No such code exists in `runtime/c`.
 
-The current trusted matcher/application boundary is:
-
-- `runtime/zig/src/compiler/wgsl/proof/dispatch_proof_match.zig` decides which shader access shapes are theorem-covered.
-- `runtime/zig/src/native/compute/doe_compute_preconditions_native.zig` enforces the host-side preconditions that replace per-access shader clamps.
-- `runtime/zig/src/verification/lean_proof.zig` validates theorem presence plus artifact provenance at comptime.
-
-So the strongest current Lean story is:
-
-- validator redundancy
-- comparability/workload-geometry model correctness
-- specific bounds-elision families that are also covered by targeted Zig tests
-
-It is not yet a fully verified runtime, because the Zig matcher/application layer remains trusted code.
+The strongest results are validator redundancy, the correctness of the
+comparability and workload-geometry models, and the bounds-elision families.
 
 ## File layout
 
-Core theorem pack (`Doe/Core/`, maps to `runtime/zig/src/core/`):
+Core theorem pack (`Doe/Core/`):
 - `Doe/Core/Model.lean` — foundational enums, precedence lattice, requirement predicates
 - `Doe/Core/Runtime.lean` — deterministic matching, scoring, selector, driver-range matching
 - `Doe/Core/Dispatch.lean` — dispatch-level theorems (`tautological` and `comptime_verified`)
@@ -182,13 +178,13 @@ Current numeric-stability proof scope is intentionally narrow:
 It still does not attempt to prove floating-point equivalence or discovery
 heuristics.
 
-Full theorem pack (`Doe/Full/`, maps to `runtime/zig/src/full/`):
+Full theorem pack (`Doe/Full/`):
 - `Doe/Full/Comparability.lean` — comparability obligation model (`lean_verified`)
 - `Doe/Full/ComparabilityFixtures.lean` — parity fixtures (`lean_fixture`)
 - `Doe/Full/WorkloadGeometry.lean` — arbitrary-`Nat` workload-geometry theorems feeding execution-shape comparability
 
-Shader theorem pack (`Doe/Shader/`, maps to `runtime/zig/src/compiler/wgsl/`):
-- `Doe/Shader/ComputeBounds.lean` — compute dispatch bounds safety, proving global_invocation_id < array_length under dispatch-fit preconditions. Enables bounds-check elimination in `ir_transform_robustness.zig`.
+Shader theorem pack (`Doe/Shader/`):
+- `Doe/Shader/ComputeBounds.lean` — compute dispatch bounds safety, proving global_invocation_id < array_length under dispatch-fit preconditions.
 
 Generated theorem contract:
 - `Doe/Generated/ComparabilityContract.lean` — generated from `config/comparability-obligations.json`; provides the canonical obligation IDs, fact record, and `obligationsFromFacts`
@@ -219,7 +215,7 @@ Extraction:
 
 - `./pipeline/lean/generate_comparability_contract.py` regenerates `Doe/Generated/ComparabilityContract.lean` from `config/comparability-obligations.json` before typecheck/extraction.
 - `./pipeline/lean/extract.sh` compiles all Lean modules and runs `Doe/Extract.lean` to produce `pipeline/lean/artifacts/proven-conditions.json`.
-- The artifact lists all verified theorems with their tier classification, records the active comparability contract hash, evaluates decidable propositions, and maps theorems to Zig runtime elimination targets.
+- The artifact lists all verified theorems with their tier classification, records the active comparability contract hash, evaluates decidable propositions, and lists the clamps and branches the theorems make unnecessary.
 - The artifact also records a provenance block covering:
   - the pinned Lean toolchain ref
   - `pipeline/lean/Doe/Extract.lean`
@@ -228,26 +224,14 @@ Extraction:
   - the shared proof-pattern spec in `config/lean-proof-patterns.json`
 - Artifact schema: `config/proof-artifact.schema.json`.
 - CI runs extraction after typecheck and uploads the artifact (see `.github/workflows/lean-check.yml`).
-- The artifact is generated (not committed); `pipeline/lean/artifacts/` is gitignored.
-- Zig build embeds the artifact at comptime via `-Dlean-verified=true`.
+- The artifact is committed, and CI fails when it differs from a fresh extraction.
+- The C package records the hashes of these inputs, not a proof result (`leanVerifiedBuild` is false).
 
 ## Shared proof-pattern contract
 
-`config/lean-proof-patterns.json` is the canonical list of runtime proof-application IDs Doe expects to be covered today.
+`config/lean-proof-patterns.json` gives each proof application a stable ID:
 
-- `boundsPatterns` maps stable runtime pattern IDs to theorems and matcher callsites.
-- `validatorElisions` maps validator-removal sites to the theorems that justify them.
+- `boundsPatterns` maps pattern IDs to bounds theorems.
+- `validatorElisions` maps validator removals to the theorems that justify them.
 
-This is not proof-carrying code generation, but it reduces drift by giving the artifact, the runtime gate, and the proof-pipeline tests one shared named contract.
-
-## Zig runtime integration
-
-When built with `-Dlean-verified=true`, `lean_proof.zig` validates the proof artifact at comptime and sets `lean_proof.lean_verified = true`. The Zig compiler dead-code-eliminates branches gated on this flag.
-
-`lean_proof.zig` now also rejects artifacts whose provenance does not match the current Lean source tree, generated comparability contract, toolchain ref, or shared proof-pattern spec.
-
-The `tautological` and `comptime_verified` theorems gate init-time and per-command branch elimination in `quirk/runtime.zig`. These properties are independently verifiable by Zig `comptime` — the Lean proof is a redundant second check, not the sole authority.
-
-The `lean_verified` theorems validate the comparability obligation model used by benchmark methodology gates. These cannot be replicated by `comptime` exhaustion because they quantify over arbitrary obligation lists and arbitrary Nat-valued workload geometry. This is where Lean earns its keep.
-
-Build chain: Lean typecheck → `extract.sh` emits `proven-conditions.json` with provenance → `build.zig` recomputes provenance from the current tree → `lean_proof.zig` validates theorem names plus provenance at comptime → runtime gates use theorem availability as compile-time switches.
+The pipeline tests check that every theorem it names is in the artifact.

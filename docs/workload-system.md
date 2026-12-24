@@ -63,8 +63,8 @@ checked compute, direct-render, and submission rows and materializes the exact
 hash-named SPIR-V bytes. Compute admission requires source hash, entry point,
 workgroup identity, and a later same-process outer submission. Direct-render
 admission requires both stage source identities, both entry points, normalized
-draw arguments, and `internal_submit_and_wait_succeeded`, because the deferred
-Vulkan draw submits and waits when consumed by queue submission. Recording a
+draw arguments, and `internal_submit_and_wait_succeeded`: the runtime writes that row
+only after it has seen the submission's fence complete. Recording a
 draw does not execute it. Both paths require artifact digest
 validation and the application oracle. The row schema is
 [`../config/native-program-identity-trace-row.schema.json`](../config/native-program-identity-trace-row.schema.json).
@@ -132,8 +132,8 @@ Executors are adapters beneath the workload law:
 | `browser` | Stock or forced-Doe Chromium execution with browser and device evidence |
 | `comparison` | Matched multi-product execution and structural equivalence |
 
-`zig test`, Python processes, native Metal, browser lanes, and Doe-versus-Dawn
-are execution mechanisms. Their raw output is not an independent source of
+C and Python test processes, browser lanes, and Doe-versus-Dawn runs are
+execution mechanisms. Their raw output is not an independent source of
 truth; the workload ledger records the verdict and binds the detailed output
 through extensions. Process executors preserve the actual return code and
 stdout/stderr as typed extensions so a failed oracle remains diagnosable.
@@ -148,7 +148,7 @@ full registered slice or one workload with:
 
 ```sh
 python3 bench/cli.py workload
-python3 bench/cli.py workload --workload-id zig_runtime_contracts
+python3 bench/cli.py workload --workload-id c_runtime_contracts
 ```
 
 The runner emits one `doe-workload-ledger` plus extension files. Existing
@@ -156,25 +156,12 @@ focused checks remain in place while their invocation moves behind registered
 workloads. Existing run, compare, and claim receipts become typed extensions
 for claim-bearing workloads; they are not replaced or weakened.
 
-The core suite wraps the repository Python contracts, rebuilt native drop-in
-and Node bridge, Node and Bun package contracts, exact-output Metal transfer
-and compute oracles, matched package upload/readback and browser-render
-oracles, and the Zig runtime contracts. Browser identity and device evidence
+The core suite wraps the repository Python contracts, the C package and Node
+bridge builds, Node and Bun package contracts, matched package upload/readback
+and browser-render oracles, and the C runtime and compiler checks. Browser identity and device evidence
 remain typed process-JSON evidence rather than fields in the core ledger.
 
 ## Correctness-bearing benchmark pilots
-
-The staged Metal buffer-write slice no longer has a separate exact-byte test.
-Its benchmark executes repeated production writes, records write, flush,
-capture, and wall timing, and compares every captured byte. A second registered
-workload deliberately corrupts the device buffer and passes only when the same
-oracle rejects the result. Timing remains diagnostic under correctness-only
-policy; performance promotion still requires a declared claim-bearing policy.
-
-The native Metal compute slice follows the same law. It repeatedly writes an
-input buffer, dispatches the production kernel, compares the complete output
-against its CPU oracle, and records each execution phase. Its corruption
-workload proves that a dispatch receipt with altered output cannot pass.
 
 The package upload/readback slice executes one plan through Doe and the
 Dawn-backed Node provider. Each side reads the complete uploaded buffer and
@@ -208,8 +195,7 @@ assertions; it does not trade coverage for timing.
 
 ## Migration order
 
-1. Register existing deterministic and Zig checks without changing their
-   assertions.
+1. Register existing deterministic checks without changing their assertions.
 2. Add semantic output oracles to GPU timing workloads that currently prove
    only submission or duration.
 3. Register native and browser execution through their existing front doors.

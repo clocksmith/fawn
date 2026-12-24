@@ -1,6 +1,6 @@
 # Doe core proofs
 
-Theorem packs for the core runtime layer (`runtime/zig/src/core/`).
+Theorem packs for the core runtime model.
 
 Core covers baseline command support: upload, copy, barrier, dispatch, kernel_dispatch.
 
@@ -18,9 +18,10 @@ Model -> Runtime -> Dispatch
 Model -> Runtime -> Bridge
 ```
 
-## Zig elimination targets
+## Elimination targets
 
-Theorems in this pack drive proof-driven branch elimination in the Zig core dispatch path (with `-Dlean-verified=true`):
+These theorems show that a check in a dispatch path is unnecessary. No runtime
+applies them today:
 - `toggleAlwaysSupported` eliminates `supportsCommand` switch for `driver_toggle` quirks
 - `requiredProof_forbidden_reject_from_rank` eliminates `requires_lean` check for rejected proof level
 - `strongerSafetyRaisesProofDemand` eliminates `requires_lean` check for critical safety class

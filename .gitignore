@@ -12,18 +12,8 @@ pipeline/dawn-research/data/raw_changes.ndjson
 .zig-cache/
 .zig-cache-local/
 .zig-global-cache/
-zig/.zig-cache/
-zig/.zig-cache-global/
-zig/.zig-cache-test/
-zig/.zig-cache-sandbox/
-zig/.zig-global-cache-sandbox/
-zig/zig-out/
-runtime/zig/.zig-cache/
-runtime/zig/.zig-cache-global/
-runtime/zig/zig-cache/
-runtime/zig/zig-out/
-runtime/zig/*.o
-runtime/zig/wgsl_probe.*.zig
+# Build output that the removed Zig runtime left behind
+runtime/zig/
 packages/doe-gpu/build/
 packages/doe-gpu/src/vendor/build/
 packages/doe-gpu/prebuilds/
@@ -111,10 +101,6 @@ tmp_head.json
 tmp_node_unsupported.meta.json
 tmp_node_unsupported.ndjson
 
-# Compiled Zig artifacts (not part of source)
-zig/*.a
-zig/.tmp_*.zig
-
 # Chromium lane local artifacts (large and machine-specific)
 nursery/chromium_webgpu_lane/
 nursery/fawn-browser/.gclient*
@@ -189,14 +175,12 @@ cerebras-appliance*.whl
 cerebras_appliance*.whl
 *.elf
 *.pelf
-runtime/zig/examples/simulator/**/compile/compiled/
-runtime/zig/examples/simulator/**/compile/**/out*.json
-runtime/zig/examples/simulator/**/compile/**/sim.log
-runtime/zig/examples/simulator/**/compile/**/simfab_traces/
-runtime/zig/examples/simulator/**/compile/**/corefile.cs1
+bench/csl/examples/simulator/**/compile/compiled/
+bench/csl/examples/simulator/**/compile/**/out*.json
+bench/csl/examples/simulator/**/compile/**/sim.log
+bench/csl/examples/simulator/**/compile/**/simfab_traces/
+bench/csl/examples/simulator/**/compile/**/corefile.cs1
 runtime/bridge/onnxruntime-ep/artifacts/
-runtime/zig/bench/out/
-runtime/zig/src/bench/out/
 
 # Streaming executor hand-written CSL kernel sources — these are source
 # code, not generated artifacts, and are required by the runners in
@@ -212,16 +196,16 @@ runtime/zig/src/bench/out/
 # redistributed. User-authored .csl source under
 # examples/simulator/*/compile/<name>/ stays tracked; the sibling
 # compile/compiled/ tree and any cslc/SDK log output does not.
-runtime/zig/examples/simulator/*/compile/compiled/
-runtime/zig/examples/**/compile/compiled/
+bench/csl/examples/simulator/*/compile/compiled/
+bench/csl/examples/**/compile/compiled/
 **/compile/compiled/
 **/*.elf
 **/*.pelf
 **/driver-logs/
-runtime/zig/examples/simulator/*/stderr.log
-runtime/zig/examples/simulator/*/stdout.log
-runtime/zig/examples/simulator/*/sim.log
-runtime/zig/examples/**/sim_core.*
+bench/csl/examples/simulator/*/stderr.log
+bench/csl/examples/simulator/*/stdout.log
+bench/csl/examples/simulator/*/sim.log
+bench/csl/examples/**/sim_core.*
 
 # Cerebras SDK fabric-routing tmpdirs — `cs_python` / `cslc` write
 # `wio_flows_tmpdir.<rand>/wio_flows.json` into the process CWD as a

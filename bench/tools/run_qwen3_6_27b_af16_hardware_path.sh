@@ -7,7 +7,7 @@ readonly RDRR_REPO="clocksmith/rdrr"
 readonly RDRR_REVISION="3dee21b3b12d65ac7fef9b24cbf759cacc953a67"
 readonly AF16_MODEL_PATH="models/qwen-3-6-27b-q4k-eaf16"
 readonly SHARED_WEIGHT_PATH="models/qwen-3-6-27b-q4k-ehaf16"
-readonly SMOKE_CONFIG="runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json"
+readonly SMOKE_CONFIG="bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json"
 readonly RUNNER="bench/runners/csl-runners/qwen3_6_27b_af16_hostplan_streaming_runner.py"
 readonly DEFAULT_OUT_ROOT="bench/out/hardware-run"
 readonly DEFAULT_HOSTPLAN_DIR="bench/fixtures/cerebras-hostplans/qwen3-6-27b-af16"
@@ -312,7 +312,7 @@ validate_hostplan_dir "$hostplan_dir"
 
 if [[ "$skip_sdk_compile" -eq 0 && "$dry_run" -eq 0 ]]; then
   need_cmd "$cslc_executable"
-  "$python_bin" runtime/zig/tools/csl_sdk_driver.py \
+  "$python_bin" bench/csl/tools/csl_sdk_driver.py \
     "$(rel_path "$hostplan_dir")/simulator-plan.json" \
     --cslc-executable "$cslc_executable"
 fi

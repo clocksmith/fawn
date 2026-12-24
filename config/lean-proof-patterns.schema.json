@@ -14,16 +14,13 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "theorem", "runtimePath"],
+        "required": ["id", "theorem"],
         "additionalProperties": false,
         "properties": {
           "id": {
             "type": "string"
           },
           "theorem": {
-            "type": "string"
-          },
-          "runtimePath": {
             "type": "string"
           }
         }
@@ -33,7 +30,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["id", "requiredTheorems", "runtimePath"],
+        "required": ["id", "requiredTheorems"],
         "additionalProperties": false,
         "properties": {
           "id": {
@@ -45,9 +42,6 @@
             "items": {
               "type": "string"
             }
-          },
-          "runtimePath": {
-            "type": "string"
           }
         }
       }

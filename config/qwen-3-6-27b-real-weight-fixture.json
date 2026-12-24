@@ -10,14 +10,14 @@
 
   "bundle": {
     "manifest": {
-      "path": "runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json",
+      "path": "bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json",
       "sha256": null,
-      "sha256Note": "Pinned by bench/tools/audit_qwen_3_6_27b_smoke_contract.py at audit time. Null today; updater script writes the live hash into this slot. The audit's smokeConfigHash is the canonical reading."
+      "sha256Note": "Null today."
     },
     "graph": {
       "pathPlaceholder": "bench/out/r3-2-27b-manifest-fullgraph-compile-steps/host-plan.json",
       "status": "regeneration_output",
-      "regenerationNote": "host-plan.json is regeneration output, gitignored under bench/out/. Materialize with `doe-csl-host-plan-tool` (docs/csl-quarantine.md says how to build it) `--input runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json --bundle-root bench/out/r3-2-27b-manifest-fullgraph-compile-steps --mode steps`; aggregate_qwen_3_6_27b_truncated_decode_compile_attempt.py records the live hash."
+      "regenerationNote": "host-plan.json is regeneration output, gitignored under bench/out/. Materialize with `doe-csl-host-plan-tool` (docs/csl-quarantine.md says how to build it) `--input bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json --bundle-root bench/out/r3-2-27b-manifest-fullgraph-compile-steps --mode steps`; aggregate_qwen_3_6_27b_truncated_decode_compile_attempt.py records the live hash."
     }
   },
 
@@ -133,9 +133,9 @@
     "pathPlaceholder": "bench/out/qwen-3-6-27b-real-weights/",
     "status": "absent",
     "hardwarePathNote": "The full-prompt HostPlan hardware path consumes hosted RDRR directly through hostedRdrr. This directory remains the legacy layer-block slice contract.",
-    "contract": "Tile per layer per module under weightTileMap. Manifest-shape file sizes (bytes) follow shapeValues * elemSize(dtype). Validator cross-checks file sizes against modelShape via bench/tools/audit_qwen_3_6_27b_smoke_contract.py --pin config/qwen-3-6-27b-real-weight-fixture.json.",
+    "contract": "Tile per layer per module under weightTileMap. Manifest-shape file sizes (bytes) follow shapeValues * elemSize(dtype).",
     "expectedWeightSetSha256": null,
-    "expectedWeightSetSha256Note": "Pinned when an HF-derived extractor lands. Null today; the smoke-contract audit reports per-tile presence without verifying byte content.",
+    "expectedWeightSetSha256Note": "Pinned when an HF-derived extractor lands. Null today.",
     "extractorPlaceholder": "bench/tools/extract_qwen_3_6_27b_real_weights.py",
     "extractorStatus": "not_landed",
     "extractorNote": "Future tool: load HF Qwen 3.6 27B safetensors, slice per layer per module per weightTileMap, q4k-quantize where dtype=q4k, write per-tile files into weightsDir. Then this fixture's expectedWeightSetSha256 can be pinned."

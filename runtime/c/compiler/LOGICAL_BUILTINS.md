@@ -30,7 +30,7 @@ the full compiler source. SDK validation and public execution retain separate
 source-bound evidence.
 
 [all_any_retained.wgsl](tests/all_any_retained.wgsl) preserves the literal source
-from the retained [Zig builtin test](../../zig/tests/wgsl/emit_spirv_builtin_test.zig).
+from the retained Zig builtin test.
 Dispatching one invocation writes the literal value 3 to its one-word binding.
 [all_any_cases.wgsl](tests/all_any_cases.wgsl) declares a 32-word input/output
 contract and a literal result table for two seed flags. It covers vector widths,

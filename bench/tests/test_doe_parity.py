@@ -11,6 +11,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+BOOTSTRAP_DIR = REPO_ROOT / "runtime/c/compiler/tests/tsir/bootstrap"
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
@@ -68,10 +69,8 @@ class TestParityScaffolding(unittest.TestCase):
         Catches drift where someone adds or renames a reason in one place
         and forgets another — the taxonomy must move in lockstep or not at
         all, since it's a single wire contract shared across semantic,
-        realization, manifest-lowering, and parity-receipt artifacts. The
-        Zig canonical enum `runtime/zig/src/compiler/tsir/schema.zig::RejectionReason`
-        is verified separately by `tests/wgsl/tsir_scaffold_test.zig` test
-        'rejection taxonomy is exhaustive and enumerable'.
+        realization, manifest-lowering, and parity-receipt artifacts.
+        The C names live in `runtime/c/compiler/src/tsir/tsir_schema.c`.
         """
 
         def find_tsir_enum(obj: object) -> frozenset[str] | None:
@@ -127,21 +126,11 @@ class TestParityScaffolding(unittest.TestCase):
 
     def test_reference_interpreter_runs_fused_gemv_bootstrap_inputs(self) -> None:
         semantic = (
-            REPO_ROOT
-            / "runtime"
-            / "zig"
-            / "tests"
-            / "tsir"
-            / "bootstrap"
+            BOOTSTRAP_DIR
             / "fused_gemv.tsir-semantic.json"
         )
         realization = (
-            REPO_ROOT
-            / "runtime"
-            / "zig"
-            / "tests"
-            / "tsir"
-            / "bootstrap"
+            BOOTSTRAP_DIR
             / "fused_gemv.tsir-realization.webgpu-generic.json"
         )
         with tempfile.TemporaryDirectory() as tmp:
@@ -172,25 +161,15 @@ class TestParityScaffolding(unittest.TestCase):
         self.assertEqual(outcome.backend, "reference")
         self.assertEqual(outcome.status, "pass")
         self.assertEqual(outcome.backend_hash, expected)
-        self.assertEqual(outcome.detail, "zig bootstrap TSIR oracle executed")
+        self.assertEqual(outcome.detail, "C bootstrap TSIR oracle executed")
 
     def test_reference_interpreter_runs_gather_bootstrap_inputs(self) -> None:
         semantic = (
-            REPO_ROOT
-            / "runtime"
-            / "zig"
-            / "tests"
-            / "tsir"
-            / "bootstrap"
+            BOOTSTRAP_DIR
             / "gather.tsir-semantic.json"
         )
         realization = (
-            REPO_ROOT
-            / "runtime"
-            / "zig"
-            / "tests"
-            / "tsir"
-            / "bootstrap"
+            BOOTSTRAP_DIR
             / "gather.tsir-realization.webgpu-generic.json"
         )
         with tempfile.TemporaryDirectory() as tmp:
@@ -225,21 +204,11 @@ class TestParityScaffolding(unittest.TestCase):
         self,
     ) -> None:
         semantic = (
-            REPO_ROOT
-            / "runtime"
-            / "zig"
-            / "tests"
-            / "tsir"
-            / "bootstrap"
+            BOOTSTRAP_DIR
             / "rms_norm.tsir-semantic.json"
         )
         realization = (
-            REPO_ROOT
-            / "runtime"
-            / "zig"
-            / "tests"
-            / "tsir"
-            / "bootstrap"
+            BOOTSTRAP_DIR
             / "rms_norm.tsir-realization.webgpu-generic.json"
         )
         with tempfile.TemporaryDirectory() as tmp:
@@ -727,11 +696,11 @@ class TestReferenceSourceInversion(unittest.TestCase):
                     probe_hash="not-hex",
                 )
 
-    def test_reference_source_zig_serializes_minimally(self) -> None:
+    def test_reference_source_c_serializes_minimally(self) -> None:
         source = doe_parity.ReferenceSource(
-            kind=doe_parity.REFERENCE_SOURCE_ZIG,
+            kind=doe_parity.REFERENCE_SOURCE_C,
         )
-        self.assertEqual(source.to_json(), {"kind": "zig-tsir-oracle"})
+        self.assertEqual(source.to_json(), {"kind": "c-tsir-oracle"})
 
     def test_reference_source_doppler_requires_identity_fields(self) -> None:
         source = doe_parity.ReferenceSource(
@@ -777,7 +746,7 @@ class TestReceiptWithReferenceSource(unittest.TestCase):
         # Receipt must still validate against the live schema.
         doe_parity.validate_receipt_doc(doc)
 
-    def test_receipt_embeds_zig_reference_source(self) -> None:
+    def test_receipt_embeds_c_reference_source(self) -> None:
         receipt = doe_parity.ParityReceipt(
             schema_version=2,
             artifact_kind="doe_parity_receipt",
@@ -794,11 +763,11 @@ class TestReceiptWithReferenceSource(unittest.TestCase):
             ],
             rejection_reasons=[],
             reference_source=doe_parity.ReferenceSource(
-                kind=doe_parity.REFERENCE_SOURCE_ZIG,
+                kind=doe_parity.REFERENCE_SOURCE_C,
             ),
         )
         doc = receipt.to_json()
-        self.assertEqual(doc["referenceSource"], {"kind": "zig-tsir-oracle"})
+        self.assertEqual(doc["referenceSource"], {"kind": "c-tsir-oracle"})
         doe_parity.validate_receipt_doc(doc)
 
 

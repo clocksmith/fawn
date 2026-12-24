@@ -131,9 +131,10 @@ cmake --build "$BUILD" --target onnxruntime_providers_webgpu -j4
 `BRIDGE` must be a new directory. The builder rejects changed generator/header
 inputs, shared signatures, structure members and unqualified enum differences.
 The GCC warning demotion is specific to the retained standard-library warning;
-initial configure/build failures are preserved. Native Doe builds through the
-existing `zig build dropin -Doptimize=ReleaseFast` target, with the correction's
-source identity from the report, not the earlier accepted library.
+initial configure/build failures are preserved. The report's
+native Doe came from the retired Zig runtime; its source identity is in the
+report. For a new run, stage the C package with
+`python3 bench/tools/stage_doe_c_package.py`.
 
 ### Execute the existing operators
 

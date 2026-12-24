@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fail the pack if receipt hashes have drifted since the pinned baseline.
 
-Mitigates "Bundle staleness from runtime/zig changes" / "TSIR or
+Mitigates "Bundle staleness from compiler changes" / "TSIR or
 doe_wgsl edits invalidate emitted hashes" from
 docs/cerebras-model-ledgers.md (Local risk mitigations). Wraps
 `bench/tools/prepare_cerebras_validation_bundle.sh` with a pre-step
@@ -71,7 +71,7 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help=(
             "Recompute fingerprints and overwrite the baseline. Use this "
-            "when receipt drift is intentional (e.g. after a runtime/zig "
+            "when receipt drift is intentional (e.g. after a compiler "
             "change that legitimately changes emitted hashes)."
         ),
     )

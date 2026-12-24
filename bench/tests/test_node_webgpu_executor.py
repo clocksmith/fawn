@@ -18,23 +18,8 @@ CLI_PATH = REPO_ROOT / "bench" / "executors" / "run-node-webgpu-plan.js"
 EXECUTOR_MODULE_URL = (REPO_ROOT / "bench" / "executors" / "node-webgpu" / "executor.js").resolve().as_uri()
 PACKAGE_INDEX_PATH = REPO_ROOT / "packages" / "doe-gpu" / "src" / "vendor" / "webgpu" / "index.js"
 PACKAGE_BUN_PATH = REPO_ROOT / "packages" / "doe-gpu" / "src" / "bun.js"
-RUNTIME_ENCODER_NATIVE_PATH = (
-    REPO_ROOT / "runtime" / "zig" / "src" / "native" / "command" / "doe_encoder_native.zig"
-)
-RUNTIME_METAL_SUBMIT_PATH = (
-    REPO_ROOT / "runtime" / "zig" / "src" / "native" / "queue" / "doe_queue_submit_metal.zig"
-)
-RUNTIME_QUEUE_SHARED_PATH = (
-    REPO_ROOT / "runtime" / "zig" / "src" / "native" / "queue" / "doe_queue_submit_shared.zig"
-)
-RUNTIME_COMPUTE_FAST_PATH = (
-    REPO_ROOT / "runtime" / "zig" / "src" / "native" / "compute" / "doe_compute_fast.zig"
-)
-RUNTIME_COMPUTE_FAST_VULKAN_PATH = (
-    REPO_ROOT / "runtime" / "zig" / "src" / "native" / "compute" / "doe_compute_fast_vulkan.zig"
-)
-RUNTIME_VULKAN_FEATURE_CAPS_PATH = (
-    REPO_ROOT / "runtime" / "zig" / "src" / "backend" / "vulkan" / "vk_feature_caps.zig"
+RUNTIME_VULKAN_FEATURES_PATH = (
+    REPO_ROOT / "runtime" / "c" / "backends" / "vulkan" / "src" / "device_features.c"
 )
 NAPI_QUEUE_PATH = REPO_ROOT / "runtime" / "bridge" / "webgpu-addon" / "doe_napi_queue.c"
 NAPI_CAPS_PATH = REPO_ROOT / "runtime" / "bridge" / "webgpu-addon" / "doe_napi_caps.c"
@@ -1659,37 +1644,10 @@ console.log(JSON.stringify({{
         self.assertNotIn("_hostShadow", source)
         self.assertNotIn("NODE_BUFFER_HOST_SHADOW_MAX_BYTES", source)
 
-    def test_runtime_copy_buffer_records_doe_buffers_for_submit_replay(self) -> None:
-        source = RUNTIME_ENCODER_NATIVE_PATH.read_text(encoding="utf-8")
-        copy_section = source[
-            source.index("pub export fn doeNativeCopyBufferToBuffer"):
-            source.index("pub export fn doeNativeCommandEncoderCopyBufferToTexture")
-        ]
-
-        self.assertIn(".src = @ptrCast(src),", copy_section)
-        self.assertIn(".dst = @ptrCast(dst),", copy_section)
-        self.assertNotIn("if (enc.dev.backend == .vulkan)", copy_section)
-
-    def test_runtime_metal_submit_has_copy_only_deferred_path(self) -> None:
-        submit_source = RUNTIME_METAL_SUBMIT_PATH.read_text(encoding="utf-8")
-        shared_source = RUNTIME_QUEUE_SHARED_PATH.read_text(encoding="utf-8")
-
-        self.assertIn("fn try_execute_copy_only_deferred(", submit_source)
-        self.assertIn("shared.make_deferred_copy_plan(", submit_source)
-        self.assertIn("queue_flush_breakdown.executeDeferredCopies(q);", submit_source)
-        self.assertIn("const src_mtl = if (src_buf) |src| src.mtl else c.src;", submit_source)
-        self.assertIn("pub fn make_deferred_copy_plan(", shared_source)
-        self.assertIn("pub fn append_deferred_copy_plan(", shared_source)
-
-    def test_package_runtime_has_batch_dispatch_copy_fast_path(self) -> None:
-        compute_source = RUNTIME_COMPUTE_FAST_PATH.read_text(encoding="utf-8")
+    def test_package_bridges_have_batch_dispatch_copy_fast_path(self) -> None:
         napi_source = NAPI_QUEUE_PATH.read_text(encoding="utf-8")
         bun_source = BUN_FFI_PATH.read_text(encoding="utf-8")
 
-        self.assertIn("pub export fn doeNativeComputeDispatchBatchCopyFlush(", compute_source)
-        self.assertIn("metal_bridge_cmd_buf_encode_blit_copy(", compute_source)
-        self.assertIn("queue_submit.try_schedule_deferred_copy(", compute_source)
-        self.assertIn("queue_submit.flush_before_submit_if_needed_timed(q)", compute_source)
         self.assertIn("pfn_doeNativeComputeDispatchBatchCopyFlush", napi_source)
         self.assertIn("dispatch_then_copy", napi_source)
         self.assertIn(
@@ -1703,35 +1661,15 @@ console.log(JSON.stringify({{
         self.assertIn("doeNativeComputeDispatchBatchCopyFlush", bun_source)
         self.assertIn("dispatchThenCopy", bun_source)
 
-    def test_vulkan_batch_dispatch_refreshes_replay_command_buffer_after_preparation(self) -> None:
-        source = RUNTIME_COMPUTE_FAST_VULKAN_PATH.read_text(encoding="utf-8")
-        batch_section = source[source.index("pub fn dispatchBatchCopyFlush("):]
-
-        dispatch_loop = batch_section.index("for (0..dispatch_count) |index| {")
-        prepare_call = batch_section.index("vulkan_prepare_dispatch_binding_state(", dispatch_loop)
-        refresh_call = batch_section.index(
-            "const replay_command_buffer = rt.begin_prepared_dispatch_replay()",
-            prepare_call,
-        )
-        record_call = batch_section.index(
-            "rt.record_prepared_dispatch_replay_on(",
-            refresh_call,
-        )
-
-        self.assertLess(dispatch_loop, prepare_call)
-        self.assertLess(prepare_call, refresh_call)
-        self.assertLess(refresh_call, record_call)
-        self.assertNotIn("var replay_command_buffer = rt.replay_command_buffer", batch_section)
-
     def test_vulkan_subgroup_advertisement_has_no_global_disable_escape_hatch(self) -> None:
-        feature_source = RUNTIME_VULKAN_FEATURE_CAPS_PATH.read_text(encoding="utf-8")
+        feature_source = RUNTIME_VULKAN_FEATURES_PATH.read_text(encoding="utf-8")
         shared_contract_source = (
             REPO_ROOT / "bench" / "tools" / "run_doe_webgpu_shared_contract.py"
         ).read_text(encoding="utf-8")
 
         self.assertNotIn("DOE_DISABLE_SUBGROUPS", feature_source)
         self.assertNotIn("DOE_DISABLE_SUBGROUPS", shared_contract_source)
-        self.assertIn("const has_subgroups = subgroup_properties.subgroupSize > 0", feature_source)
+        self.assertIn("context->caps.subgroup_stages = subgroup.supportedStages;", feature_source)
 
     def test_evaluate_execution_determinism_uses_host_byte_policy(self) -> None:
         script = f"""

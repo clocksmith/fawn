@@ -14,7 +14,7 @@ Backend-specific setup:
 
 ## Run matrix
 
-12 runs across 3 models, 2 GPUs, and 3 WebGPU runtimes.
+10 runs across 3 models, 2 GPUs, and 2 WebGPU runtimes.
 
 | ID | Model | GPU | Runtime | Fixture suffix |
 |----|-------|-----|---------|----------------|
@@ -25,10 +25,8 @@ Backend-specific setup:
 | 2e | Qwen 3.5 0.8B | Apple Metal | Doe | `.qwen08b` |
 | 2f | Qwen 3.5 0.8B | AMD Vulkan | Doe | `.qwen08b` |
 | 6a | Gemma 270M | Apple Metal | Dawn | `.gemma270m.dawn` |
-| 6b | Gemma 270M | Apple Metal | WebKit | `.gemma270m.webkit` |
 | 6c | Gemma 270M | AMD Vulkan | Dawn | `.gemma270m.dawn-vulkan` |
 | 6d | Qwen 3.5 0.8B | Apple Metal | Dawn | `.qwen08b.dawn` |
-| 6e | Qwen 3.5 0.8B | Apple Metal | WebKit | `.qwen08b.webkit` |
 | 6f | Qwen 3.5 0.8B | AMD Vulkan | Dawn | `.qwen08b.dawn-vulkan` |
 
 All runs: 256 prompts, 16 decode steps, top-64 logits captured, 3 repeats, `--persist-logits`.
@@ -37,7 +35,7 @@ Comparison axes:
 - **Hardware**: Metal vs Vulkan (2a vs 2b, 2c vs 2d, 2e vs 2f)
 - **Model family**: Gemma vs Qwen (2a vs 2e, 2b vs 2f)
 - **Model size**: 270M vs 1B vs 0.8B (2a vs 2c, 2b vs 2d)
-- **Runtime on Metal**: Doe vs Dawn vs WebKit (2a vs 6a vs 6b, 2e vs 6d vs 6e)
+- **Runtime on Metal**: Doe vs Dawn (2a vs 6a, 2e vs 6d)
 - **Runtime on Vulkan**: Doe vs Dawn (2b vs 6c, 2f vs 6f)
 
 ---
@@ -109,12 +107,6 @@ python3 bench/runners/run_real_logit_hunt.py \
   --output-root bench/out/apple-metal-dawn-full-greedy-16step \
   --persist-logits
 
-# WebKit on Metal
-python3 bench/runners/run_real_logit_hunt.py \
-  --fixture bench/fixtures/determinism/apple-metal-full-greedy-16step.gemma270m.webkit.json \
-  --output-root bench/out/apple-metal-webkit-full-greedy-16step \
-  --persist-logits
-
 # Dawn on Vulkan
 python3 bench/runners/run_real_logit_hunt.py \
   --fixture bench/fixtures/determinism/amd-vulkan-full-greedy-16step.gemma270m.dawn-vulkan.json \
@@ -122,7 +114,7 @@ python3 bench/runners/run_real_logit_hunt.py \
   --persist-logits
 ```
 
-Same pattern for `qwen08b.dawn`, `qwen08b.webkit`, `qwen08b.dawn-vulkan`.
+Same pattern for `qwen08b.dawn` and `qwen08b.dawn-vulkan`.
 
 ---
 
@@ -213,5 +205,4 @@ bench/out/$B-sampled-sensitivity.MODEL.json
 | Doe on Apple Metal | Apple Silicon Mac | [APPLE-METAL-RUN-PLAN.md](APPLE-METAL-RUN-PLAN.md) |
 | Doe on AMD Vulkan | AMD Radeon (GFX1151) | [AMD-VULKAN-RUN-PLAN.md](AMD-VULKAN-RUN-PLAN.md) |
 | Dawn on Apple Metal | Apple Silicon Mac | Layer 6 above |
-| WebKit on Apple Metal | Apple Silicon Mac | Layer 6 above |
 | Dawn on AMD Vulkan | AMD Radeon | Layer 6 above |

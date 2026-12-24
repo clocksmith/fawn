@@ -97,34 +97,14 @@ Current behavior is intentionally narrow:
 Build:
 
 ```sh
-cd runtime/zig
-zig build ort-plugin-ep ort-plugin-ep-smoke ort-plugin-ep-session-smoke -Doptimize=ReleaseFast
-```
-
-Expected output:
-
-- Linux: `runtime/zig/zig-out/lib/libonnxruntime_doe_ep.so`
-- macOS: `runtime/zig/zig-out/lib/libonnxruntime_doe_ep.dylib`
-- Windows: `runtime/zig/zig-out/lib/onnxruntime_doe_ep.dll`
-- smoke runner: `runtime/zig/zig-out/bin/doe-ort-ep-smoke`
-- session smoke runner: `runtime/zig/zig-out/bin/doe-ort-ep-session-smoke`
-
-C/Make build (no `zig build`, no Zig anchors; the Zig build above is unchanged):
-
-```sh
 make -C runtime/bridge/onnxruntime-ep all     # BUILD=<dir>, default ./build
 make -C runtime/bridge/onnxruntime-ep check   # ORT_LIB=<host libonnxruntime.so>
 ```
 
-It compiles the same C++20 sources with the system C++ compiler into
+It compiles the C++20 sources with the system C++ compiler into
 `libonnxruntime_doe_ep.so`, `doe-ort-ep-smoke`, `doe-ort-ep-session-smoke` and
-`ort-incumbent-session-smoke`; `src/smoke_main.c` is the process entry the Zig
-anchors provide in `zig build`. The EP's kernels run on the CPU and it links no
-WebGPU library, so there is nothing to link from `libwebgpu_doe_c` (or
-`libwebgpu_doe`). Its C-linkage exports equal
-`runtime/zig/reports/recomposition/semantic-fixtures/abi/libonnxruntime_doe_ep.so.symbols.txt`;
-C++ symbols differ only by standard library ABI (libstdc++ here, Zig's bundled
-libc++ there). `make check` runs the factory smoke and all 14 session smoke cases
+`ort-incumbent-session-smoke`. The EP's kernels run on the CPU and it links no
+WebGPU library. `make check` runs the factory smoke and all 14 session smoke cases
 against the host ONNX Runtime (Ubuntu's 1.23.2 here). The incumbent smoke needs
 an ONNX Runtime built with the WebGPU execution provider; the distribution
 build has only the CPU, DNNL and XNNPACK providers and rejects `WebGPU`.
@@ -132,9 +112,9 @@ build has only the CPU, DNNL and XNNPACK providers and rejects `WebGPU`.
 Smoke:
 
 ```sh
-cd runtime/zig
-./zig-out/bin/doe-ort-ep-smoke \
-  --plugin-path ./zig-out/lib/libonnxruntime_doe_ep.so \
+cd runtime/bridge/onnxruntime-ep
+./build/doe-ort-ep-smoke \
+  --plugin-path ./build/libonnxruntime_doe_ep.so \
   --ort-lib-path <path-to-libonnxruntime-shared-library> \
   --output /tmp/doe-ort-ep-smoke.json
 ```
@@ -154,9 +134,9 @@ Current smoke scope:
 Session smoke:
 
 ```sh
-cd runtime/zig
-./zig-out/bin/doe-ort-ep-session-smoke \
-  --plugin-path ./zig-out/lib/libonnxruntime_doe_ep.so \
+cd runtime/bridge/onnxruntime-ep
+./build/doe-ort-ep-session-smoke \
+  --plugin-path ./build/libonnxruntime_doe_ep.so \
   --ort-lib-path <path-to-libonnxruntime-shared-library> \
   --case add|relu|matmul|matmul_add|matmul_add_relu|add_relu|all \
   --output /tmp/doe-ort-ep-session-smoke.json

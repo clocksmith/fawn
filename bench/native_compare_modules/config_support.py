@@ -22,7 +22,7 @@ DEFAULT_COMPARISON_NAME = "dawn"
 DEFAULT_BASELINE_EXECUTOR_ID = ""
 DEFAULT_COMPARISON_EXECUTOR_ID = ""
 DEFAULT_BASELINE_COMMAND_TEMPLATE = (
-    "runtime/zig/zig-out/bin/doe-zig-runtime "
+    "runtime/c/runtime-cli/bin/doe-c-runtime "
     "--commands {commands} --quirks {quirks} "
     "--vendor {vendor} --api {api} --family {family} --driver {driver} "
     "--trace --trace-jsonl {trace_jsonl} --trace-meta {trace_meta} {extra_args}"
@@ -76,12 +76,6 @@ NON_APPLES_TO_APPLES_DOMAINS = {
     "p0-render",
     "surface",
 }
-FAWN_UPLOAD_RUNTIME_SOURCE_PATHS = (
-    Path("runtime/zig/src/cli/entrypoints/main.zig"),
-    Path("runtime/zig/src/runtime/execution.zig"),
-    Path("runtime/zig/src/full/command/wgpu_commands.zig"),
-    Path("runtime/zig/src/compat/webgpu_ffi.zig"),
-)
 NATIVE_EXECUTION_OPERATION_TIMING_SOURCES = {
     "doe-execution-total-ns",
     "doe-execution-workload-total-ns",

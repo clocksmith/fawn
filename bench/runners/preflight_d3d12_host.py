@@ -76,7 +76,7 @@ def probe_doe(runtime_bin: Path) -> tuple[bool, str]:
             return False, f"failed to read Doe D3D12 trace-meta probe: {error}"
         if not isinstance(payload, dict):
             return False, "Doe D3D12 trace-meta probe did not emit an object"
-        if payload.get("backendId") != "doe_d3d12":
+        if payload.get("backendId") != "doe_c_d3d12":
             return False, f"unexpected backendId={payload.get('backendId')!r}"
         if payload.get("backendLane") != "d3d12_doe_comparable":
             return False, f"unexpected backendLane={payload.get('backendLane')!r}"
@@ -91,7 +91,7 @@ def main() -> int:
     system = platform.system().strip().lower()
     checks: list[dict[str, object]] = []
 
-    runtime_bin = Path("runtime/zig/zig-out/bin/doe-zig-runtime.exe")
+    runtime_bin = Path("runtime/c/runtime-cli/bin/doe-c-runtime.exe")
     dawn_bin = Path("bench/vendor/dawn/out/Release/dawn_perf_tests.exe")
 
     checks.append(
@@ -156,7 +156,7 @@ def main() -> int:
                 "name": "doeD3D12Probe",
                 "code": "doe_d3d12_probe_failed",
                 "ok": False,
-                "message": "skipped until running on Windows with doe-zig-runtime.exe present",
+                "message": "skipped until running on Windows with doe-c-runtime.exe present",
             }
         )
 

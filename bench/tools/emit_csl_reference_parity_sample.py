@@ -43,7 +43,7 @@ from bench.tools._receipt_hash_guard import (  # noqa: E402
     enforce_receipt_hash_spine,
 )
 
-MANIFEST_PATH = "runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json"
+MANIFEST_PATH = "bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json"
 GRAPH_PATH = "bench/out/e2b-full-graph/gemma-4-e2b-stream-execution-plan.json"
 KERNEL_SOURCE_PATH = (
     "bench/out/streaming-executor/e2b-layer-block-source/"

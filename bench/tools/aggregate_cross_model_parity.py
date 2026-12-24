@@ -226,7 +226,7 @@ def _parse_tsir_contract_version(schema_path: Path) -> int | None:
     if not schema_path.is_file():
         return None
     match = re.search(
-        r"pub const CONTRACT_VERSION:\s*u32\s*=\s*(\d+);",
+        r"#define TSIR_CONTRACT_VERSION (\d+)u",
         schema_path.read_text(encoding="utf-8"),
     )
     return int(match.group(1)) if match else None
@@ -484,13 +484,12 @@ def build_receipt(required_lanes: tuple[str, ...] = DEFAULT_REQUIRED_LANES) -> d
         issues.append("unable to resolve Doe git HEAD")
 
     op_to_spec_path = REPO_ROOT / "runtime/c/compiler/src/csl/csl_exec_v1.c"
-    tsir_schema_path = REPO_ROOT / "runtime/zig/src/compiler/tsir/schema.zig"
+    tsir_schema_path = REPO_ROOT / "runtime/c/compiler/src/tsir/tsir_schema.h"
     csl_spec_path = REPO_ROOT / "runtime/c/compiler/src/csl/csl_spec.c"
     toolchains_path = REPO_ROOT / "config/toolchains.json"
 
     versions = {
         "doeGpuCommit": git_head,
-        "runtimeZigCommit": git_head,
         "opToSpecTableVersion": _sha256_file(op_to_spec_path),
         "opToSpecTablePath": _rel(op_to_spec_path),
         "tsirSchemaVersion": _parse_tsir_contract_version(tsir_schema_path),

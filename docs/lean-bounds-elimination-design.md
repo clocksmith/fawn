@@ -1,5 +1,9 @@
 # Lean-verified bounds check elimination
 
+*Design record. The retired Zig compiler implemented it. The C compiler clamps every
+access and removes no clamp on the strength of a proof; see
+[what the proofs cover](../pipeline/lean/README.md#what-the-proofs-cover).*
+
 ## Status
 
 Design approved. Layer 1 (unconditional clamping) is implemented in

@@ -19,6 +19,7 @@ import json
 import subprocess
 from typing import Any
 
+from bench.lib import doe_runtime_providers
 from bench.lib.bench_utils import load_json_object as load_json
 from native_compare_modules import contracts
 
@@ -33,7 +34,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--require-manifest",
         action="store_true",
-        help="Fail when shader manifest is missing for successful baseline-side samples.",
+        help="Fail when a successful baseline sample has no shader manifest. Traces of the C "
+        "CLIs carry shader source receipts instead, which are always checked.",
     )
     parser.add_argument(
         "--spirv-val",
@@ -46,6 +48,20 @@ def parse_args() -> argparse.Namespace:
         help="Fail when SPIR-V artifacts are present but no validator is configured.",
     )
     return parser.parse_args()
+
+
+def source_receipt_errors(trace_meta: dict[str, Any]) -> list[str]:
+    """Check the shader sources a C runtime CLI recorded in place of a manifest."""
+    receipts = trace_meta.get("shaderSourceReceipts")
+    if not isinstance(receipts, list):
+        return ["missing shaderSourceReceipts"]
+    # The CLI hashes the array as compact JSON in the order it wrote it.
+    compact = json.dumps(receipts, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    if trace_meta.get("shaderSourceReceiptsHash") != hashlib.sha256(compact).hexdigest():
+        return ["shaderSourceReceiptsHash does not match shaderSourceReceipts"]
+    if not receipts and int(trace_meta.get("executionDispatchCount") or 0) > 0:
+        return ["dispatches ran without a shader source receipt"]
+    return []
 
 
 def load_json_file(path: Path) -> dict[str, Any] | None:
@@ -148,6 +164,7 @@ def main() -> int:
 
     failures: list[str] = []
     validated = 0
+    source_receipts_validated = 0
     spirv_validated = 0
 
     workloads = report.get("workloads")
@@ -176,6 +193,13 @@ def main() -> int:
                 continue
             trace_meta = sample_trace_meta(sample)
             if not isinstance(trace_meta, dict):
+                continue
+
+            backend = str(trace_meta.get("executionBackend") or "")
+            if backend in doe_runtime_providers.wgsl_source_execution_backends():
+                errors = source_receipt_errors(trace_meta)
+                failures.extend(f"{workload_id}: {item}" for item in errors)
+                source_receipts_validated += not errors
                 continue
 
             manifest_path_raw = trace_meta.get("shaderArtifactManifestPath")
@@ -218,7 +242,8 @@ def main() -> int:
         return 1
 
     print(
-        f"PASS: shader artifact gate (validated={validated}, spirvValidated={spirv_validated})"
+        f"PASS: shader artifact gate (validated={validated}, "
+        f"sourceReceiptsValidated={source_receipts_validated}, spirvValidated={spirv_validated})"
     )
     return 0
 
@@ -237,6 +262,7 @@ def validate_spirv_artifacts(
 
     failures: list[str] = []
     validated = 0
+    source_receipts_validated = 0
     saw_spirv_output = isinstance(manifest.get("spirvSha256"), str)
     saw_spirv_stage = False
     for stage in stages:

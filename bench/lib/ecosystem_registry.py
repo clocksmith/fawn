@@ -57,6 +57,8 @@ OUTREACH_READY_OUTCOMES = {
 }
 SHA256_PATTERN_LENGTH = 64
 COMMIT_PATTERN_LENGTH = 40
+# Every Zig source of the retired runtime; older failure records name some.
+RETIRED_SOURCES = "docs/c-migration/zig-inventory.json"
 
 
 def load_json_object(path: Path) -> dict[str, Any]:
@@ -806,6 +808,13 @@ def _actor_promotion_failures(
     return failures
 
 
+def _retired_sources(root: Path) -> set[str]:
+    inventory = root / RETIRED_SOURCES
+    if not inventory.is_file():
+        return set()
+    return {entry["path"] for entry in load_json_object(inventory)["files"]}
+
+
 def _actor_failure_record_failures(
     actor: dict[str, Any], actor_path: str, root: Path
 ) -> list[dict[str, str]]:
@@ -818,6 +827,7 @@ def _actor_failure_record_failures(
         if isinstance(harness, dict)
     }
     record_ids: set[str] = set()
+    retired_sources = _retired_sources(root)
     for index, relative_path in enumerate(actor.get("failureRecords", [])):
         record_path = f"{actor_path}.failureRecords[{index}]"
         if not isinstance(relative_path, str):
@@ -866,7 +876,9 @@ def _actor_failure_record_failures(
             "regressionTestPaths",
         ):
             for source_path in record.get(field_name, []):
-                if isinstance(source_path, str) and not (root / source_path).is_file():
+                if not isinstance(source_path, str) or source_path in retired_sources:
+                    continue
+                if not (root / source_path).is_file():
                     failures.append(
                         failure(
                             "failure_record_source_missing",

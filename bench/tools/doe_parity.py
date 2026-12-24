@@ -46,7 +46,7 @@ from bench.tools.doe_parity_models import (  # noqa: E402
     BOOTSTRAP_ORACLE_KERNELS,
     KERNEL_ALIASES,
     REFERENCE_SOURCE_DOPPLER,
-    REFERENCE_SOURCE_ZIG,
+    REFERENCE_SOURCE_C,
     REFERENCE_TRANSCRIPT_SCHEMA_ID,
     REJECTION_REASONS,
     VALID_EXACTNESS,
@@ -61,12 +61,11 @@ from bench.tools.doe_parity_models import (  # noqa: E402
 
 DEFAULT_RECEIPT_DIR = REPO_ROOT / "reports" / "parity"
 SCHEMA_PATH = REPO_ROOT / "config" / "doe-parity-receipt.schema.json"
-ZIG_RUNTIME_DIR = REPO_ROOT / "runtime" / "zig"
-ZIG_BOOTSTRAP_ORACLE_BIN = (
-    ZIG_RUNTIME_DIR / "zig-out" / "bin" / "doe-tsir-bootstrap-oracle"
-)
+COMPILER_DIR = REPO_ROOT / "runtime" / "c" / "compiler"
+TSIR_FIXTURE_DIR = COMPILER_DIR / "tests" / "tsir"
+BOOTSTRAP_ORACLE_BIN = COMPILER_DIR / "build" / "doe-tsir-bootstrap-oracle-c"
 
-_ZIG_BOOTSTRAP_ORACLE_READY = False
+_BOOTSTRAP_ORACLE_READY = False
 
 
 def parse_args() -> argparse.Namespace:
@@ -116,7 +115,7 @@ def parse_args() -> argparse.Namespace:
             "Path to a doppler.reference-transcript/v1 JSON captured via "
             "`doppler bundle`. Required for real (non-bootstrap) kernels "
             "under the re-scoped plan. Routes reference to the Doppler "
-            "browser WebGPU run instead of the Zig scalar oracle."
+            "browser WebGPU run instead of the C scalar oracle."
         ),
     )
     parser.add_argument(
@@ -168,35 +167,35 @@ def _summarize_process_failure(result: subprocess.CompletedProcess[str]) -> str:
     return "\n".join(lines[-12:])
 
 
-def _ensure_zig_bootstrap_oracle() -> None:
-    global _ZIG_BOOTSTRAP_ORACLE_READY
-    if _ZIG_BOOTSTRAP_ORACLE_READY and ZIG_BOOTSTRAP_ORACLE_BIN.exists():
+def _ensure_bootstrap_oracle() -> None:
+    global _BOOTSTRAP_ORACLE_READY
+    if _BOOTSTRAP_ORACLE_READY and BOOTSTRAP_ORACLE_BIN.exists():
         return
     try:
         result = subprocess.run(
-            ["zig", "build", "tsir-bootstrap-oracle"],
-            cwd=ZIG_RUNTIME_DIR,
+            ["make", "build/doe-tsir-bootstrap-oracle-c"],
+            cwd=COMPILER_DIR,
             check=False,
             capture_output=True,
             text=True,
         )
     except OSError as exc:
         raise BootstrapOracleNotImplemented(
-            f"zig bootstrap oracle build failed: {exc}"
+            f"C bootstrap oracle build failed: {exc}"
         ) from exc
     if result.returncode != 0:
         detail = _summarize_process_failure(result)
         raise BootstrapOracleNotImplemented(
-            f"zig bootstrap oracle build failed: {detail}"
+            f"C bootstrap oracle build failed: {detail}"
         )
-    if not ZIG_BOOTSTRAP_ORACLE_BIN.exists():
+    if not BOOTSTRAP_ORACLE_BIN.exists():
         raise BootstrapOracleNotImplemented(
-            f"zig bootstrap oracle binary missing: {ZIG_BOOTSTRAP_ORACLE_BIN}"
+            f"C bootstrap oracle binary missing: {BOOTSTRAP_ORACLE_BIN}"
         )
-    _ZIG_BOOTSTRAP_ORACLE_READY = True
+    _BOOTSTRAP_ORACLE_READY = True
 
 
-def _run_zig_bootstrap_oracle(
+def _run_bootstrap_oracle(
     kernel: str,
     inputs_path: Path | None,
     semantic_path: Path | None,
@@ -209,9 +208,9 @@ def _run_zig_bootstrap_oracle(
         )
     if inputs_path is None:
         raise BootstrapOracleNotImplemented("no bootstrap oracle input path supplied")
-    _ensure_zig_bootstrap_oracle()
+    _ensure_bootstrap_oracle()
     command = [
-        str(ZIG_BOOTSTRAP_ORACLE_BIN),
+        str(BOOTSTRAP_ORACLE_BIN),
         "--kernel",
         canonical_kernel,
         "--inputs",
@@ -231,7 +230,7 @@ def _run_zig_bootstrap_oracle(
         )
     except OSError as exc:
         raise BootstrapOracleNotImplemented(
-            f"zig bootstrap oracle execution failed: {exc}"
+            f"C bootstrap oracle execution failed: {exc}"
         ) from exc
     stdout = result.stdout.strip()
     try:
@@ -239,11 +238,11 @@ def _run_zig_bootstrap_oracle(
     except json.JSONDecodeError as exc:
         detail = _summarize_process_failure(result)
         raise BootstrapOracleNotImplemented(
-            f"zig bootstrap oracle emitted invalid JSON: {detail}"
+            f"C bootstrap oracle emitted invalid JSON: {detail}"
         ) from exc
     if not isinstance(payload, dict):
         raise BootstrapOracleNotImplemented(
-            "zig bootstrap oracle emitted non-object JSON"
+            "C bootstrap oracle emitted non-object JSON"
         )
     if result.returncode != 0:
         detail = payload.get("detail")
@@ -253,7 +252,7 @@ def _run_zig_bootstrap_oracle(
     if payload.get("status") != "pass":
         detail = payload.get("detail")
         if not isinstance(detail, str) or not detail:
-            detail = f"zig bootstrap oracle status={payload.get('status')!r}"
+            detail = f"C bootstrap oracle status={payload.get('status')!r}"
         raise BootstrapOracleNotImplemented(detail)
     reference_hash = payload.get("referenceHash")
     if (
@@ -262,7 +261,7 @@ def _run_zig_bootstrap_oracle(
         or any(ch not in "0123456789abcdef" for ch in reference_hash)
     ):
         raise BootstrapOracleNotImplemented(
-            "zig bootstrap oracle emitted invalid referenceHash"
+            "C bootstrap oracle emitted invalid referenceHash"
         )
     return reference_hash
 
@@ -493,7 +492,7 @@ def run_reference_interpreter(
     This is intentionally narrow: it only executes dedicated bootstrap
     oracle input artifacts for the Phase A `fused_gemv`, `rms_norm`, and
     `gather` families, and the actual reference execution happens in the
-    Zig `doe-tsir-bootstrap-oracle` subprocess. Manifest fixtures,
+    C `doe-tsir-bootstrap-oracle-c` subprocess. Manifest fixtures,
     directories, generic TSIR JSON, and unrecognized shapes still return
     `not_implemented` so receipts do not imply coverage the harness does
     not have.
@@ -505,7 +504,7 @@ def run_reference_interpreter(
             detail="TSIR rejected before execution: " + ", ".join(rejection_reasons),
         )
     try:
-        reference_hash = _run_zig_bootstrap_oracle(
+        reference_hash = _run_bootstrap_oracle(
             kernel,
             inputs_path,
             semantic_path,
@@ -521,7 +520,7 @@ def run_reference_interpreter(
         backend="reference",
         status="pass",
         backend_hash=reference_hash,
-        detail="zig bootstrap TSIR oracle executed",
+        detail="C bootstrap TSIR oracle executed",
     )
 
 
@@ -534,14 +533,14 @@ CSL_CHANNEL_LOCK_FILE = Path("/tmp/doe-csl-channel.lock")
 def _kernel_wgsl_path(kernel: str) -> Path | None:
     """Locate the WGSL source for a kernel, bootstrap or real.
 
-    Real-kernel layout: runtime/zig/tests/tsir/real/<kernel>/<kernel>.wgsl
-    Bootstrap layout:   runtime/zig/tests/tsir/bootstrap/<kernel>.wgsl
+    Real-kernel layout: runtime/c/compiler/tests/tsir/real/<kernel>/<kernel>.wgsl
+    Bootstrap layout:   runtime/c/compiler/tests/tsir/bootstrap/<kernel>.wgsl
     Returns None when no WGSL file exists at either location.
     """
-    real = ZIG_RUNTIME_DIR / "tests" / "tsir" / "real" / kernel / f"{kernel}.wgsl"
+    real = TSIR_FIXTURE_DIR / "real" / kernel / f"{kernel}.wgsl"
     if real.is_file():
         return real
-    bootstrap = ZIG_RUNTIME_DIR / "tests" / "tsir" / "bootstrap" / f"{kernel}.wgsl"
+    bootstrap = TSIR_FIXTURE_DIR / "bootstrap" / f"{kernel}.wgsl"
     if bootstrap.is_file():
         return bootstrap
     return None
@@ -584,7 +583,7 @@ def _run_webgpu_backend(
             status="deferred",
             detail=(
                 f"WGSL source for kernel {kernel!r} not found under "
-                "runtime/zig/tests/tsir/{real,bootstrap}/"
+                "runtime/c/compiler/tests/tsir/{real,bootstrap}/"
             ),
         )
     cache_dir = REPO_ROOT / ".cache" / "doe-parity"
@@ -647,10 +646,9 @@ def _run_webgpu_backend(
     )
 
 
-# Real-canary kernels whose body op has no CSL emit body in
-# runtime/zig/src/compiler/tsir/emit_kernel_body.zig (line 119:
-# `.unknown, .attention_scores => error.UnsupportedKernelBody` for the
-# CSL backend). These can never produce a CSL-side hash through TSIR
+# Real-canary kernels whose body op had no CSL emit body in the retired
+# Zig TSIR emitter (`unknown` and `attention_scores` returned
+# UnsupportedKernelBody for the CSL backend). These can never produce a CSL-side hash through TSIR
 # lowering; they are structurally rejected, not deferred.
 #
 # attention_head256_f16kv / attention_head512_f16kv are no longer in
@@ -674,8 +672,7 @@ _CSL_REJECTED_KERNELS: frozenset[str] = frozenset()
 # pre-compiled TSIR compile-dir at
 # bench/out/csl-real-canary-compile-tsir/<kernel>/<kernel>/, the lane
 # prefers it over the hand-authored runner. This routes the canary
-# through the TSIR-CSL emit body
-# (runtime/zig/src/compiler/tsir/emit_kernel_body_attention.zig) instead of the
+# through CSL the retired Zig attention emitter produced instead of the
 # hand-authored bootstrap-shape CSL while preserving the hand-authored
 # compile-dir as a fallback when the TSIR compile-dir hasn't been
 # materialized yet (e.g., in environments without cslc).
@@ -684,7 +681,7 @@ _CSL_REAL_CANARY_COMPILE_ROOT_TSIR = (
     REPO_ROOT / "bench" / "out" / "csl-real-canary-compile-tsir"
 )
 _CSL_RUNNERS_ROOT = REPO_ROOT / "bench" / "runners" / "csl-runners"
-_CS_PYTHON_SINGULARITY = REPO_ROOT / "runtime" / "zig" / "tools" / "cs_python_singularity.sh"
+_CS_PYTHON_SINGULARITY = REPO_ROOT / "bench" / "csl" / "tools" / "cs_python_singularity.sh"
 
 
 def _resolve_csl_runner(
@@ -737,8 +734,8 @@ def _run_csl_simfabric_backend(kernel: str, inputs_path: Path) -> ComparisonOutc
             status="rejected",
             detail=(
                 f"{kernel!r} body op (attention_scores) has no CSL emit "
-                "body in runtime/zig/src/compiler/tsir/emit_kernel_body.zig:119 "
-                "(emitCsl returns UnsupportedKernelBody for "
+                "body "
+                "(emitCsl returned UnsupportedKernelBody for "
                 "attention_scores). Closing this lane requires authoring "
                 "the attention_scores CSL emit body — schema enum already "
                 "accepts it; only the emitter is missing."
@@ -750,7 +747,7 @@ def _run_csl_simfabric_backend(kernel: str, inputs_path: Path) -> ComparisonOutc
             backend="csl-simfabric",
             status="deferred",
             detail=(
-                f"{kernel!r} is CSL-lowerable via emit_kernel_body.zig but "
+                f"{kernel!r} is CSL-lowerable but "
                 f"the per-kernel runner harness "
                 f"bench/runners/csl-runners/{kernel}_sim_runner.py does not "
                 "exist. Closing this entry needs (a) authored CSL kernel "
@@ -1099,7 +1096,7 @@ def main() -> int:
         if is_bootstrap_kernel and doppler_transcript is not None:
             raise ValueError(
                 f"--doppler-transcript is not valid for bootstrap kernel "
-                f"{normalized_kernel!r}; bootstrap kernels route to the Zig "
+                f"{normalized_kernel!r}; bootstrap kernels route to the C "
                 "scalar oracle by design. See docs/tsir-contract.md "
                 "Numerical and oracle contract."
             )
@@ -1108,7 +1105,7 @@ def main() -> int:
                 f"real kernel {normalized_kernel!r} requires "
                 "--doppler-transcript under the re-scoped plan (real-kernel "
                 "reference is Doppler's browser WebGPU transcript, not the "
-                "Zig oracle). See docs/tsir-contract.md Numerical and oracle contract."
+                "C oracle). See docs/tsir-contract.md Numerical and oracle contract."
             )
 
         expected_output_elements: int | None = None
@@ -1145,7 +1142,7 @@ def main() -> int:
                 semantic_path=args.semantic_tsir,
                 realization_path=args.realization_tsir,
             )
-            reference_source = ReferenceSource(kind=REFERENCE_SOURCE_ZIG)
+            reference_source = ReferenceSource(kind=REFERENCE_SOURCE_C)
 
         webgpu_result = run_backend(
             "webgpu",

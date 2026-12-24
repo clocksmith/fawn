@@ -15,7 +15,7 @@ bench/fixtures/tsir-real-doppler-transcripts/lm_head_gemv.doppler-transcript.jso
 with probe hash 374708fff7719dd5979ec875d56cd2286f6d3cf7ec317a3b25632aab28ec37bb
 (sha256 of 4 f32 zeros).
 
-Usage (via runtime/zig/tools/cs_python_singularity.sh):
+Usage (via bench/csl/tools/cs_python_singularity.sh):
 
   cs_python_singularity.sh lm_head_gemv_sim_runner.py \\
     --compile-dir bench/out/csl-real-canary-compile/lm_head_gemv/lm_head_gemv \\

@@ -31,7 +31,7 @@ Usage:
 
   python3 bench/tools/validate_weights_dir.py \\
     --weights-dir <path> \\
-    --manifest runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json \\
+    --manifest bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json \\
     --size 1024 \\
     --out bench/out/weights-audit/gemma-4-e2b-weights-audit.json
 
@@ -70,7 +70,7 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument(
         "--manifest",
-        default="runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json",
+        default="bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json",
     )
     p.add_argument(
         "--size",

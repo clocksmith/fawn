@@ -87,7 +87,7 @@ check, using CPU-expected pixels and an alpha channel that detects repeated
 factor evaluation:
 
 ```sh
-DOE_WEBGPU_LIB=/absolute/path/libwebgpu_doe_full.so \
+DOE_WEBGPU_LIB=/absolute/path/libwebgpu_doe_c.so \
   node bench/external-projects/d4da-world/check-mix-readback.mjs
 ```
 

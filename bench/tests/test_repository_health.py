@@ -21,7 +21,6 @@ SPEC.loader.exec_module(HEALTH)
 class RepositoryHealthTests(unittest.TestCase):
     def test_canonical_gate_failures_remain_failures(self) -> None:
         gates = (
-            ("runtime/zig/tools/check_line_limits.py", HEALTH.check_zig_sizes),
             ("bench/gates/schema_gate.py", HEALTH.check_schema_validation),
         )
         with tempfile.TemporaryDirectory() as temporary:

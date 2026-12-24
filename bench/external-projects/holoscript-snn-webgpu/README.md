@@ -39,6 +39,10 @@ node bench/external-projects/holoscript-snn-webgpu/run-electron-main-process.mjs
   reports/benchmarks/amd-vulkan/<run-id>/holoscript-electron-main-process-p0-diagnostic.json
 ```
 
+The runner's bytes are bound to the reviewed report, so it still names the
+library of the retired Zig runtime. A new run with the C package needs a new
+runner and a new report.
+
 The reviewed result keeps HoloScript diagnostic. Doe and P0 both reproduce the
 unchanged application exactly, so the bounded incumbent patch closes the gap
 and DoeRuntime receives no ownership credit for this tuple.

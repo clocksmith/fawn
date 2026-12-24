@@ -65,7 +65,7 @@ def build_shared_parser(
     parser.add_argument(
         "--build",
         action="store_true",
-        help="Build doe-zig-runtime before running.",
+        help="Build doe-c-runtime before running.",
     )
     return parser
 

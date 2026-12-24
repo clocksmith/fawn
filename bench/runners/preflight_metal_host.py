@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 VERSION_PATTERN = re.compile(r"\b\d+(?:\.\d+)*\b")
-DEFAULT_RUNTIME_PATH = Path("runtime/zig/zig-out/bin/doe-zig-runtime")
+DEFAULT_RUNTIME_PATH = Path("runtime/c/runtime-cli/bin/doe-c-runtime")
 DEFAULT_DAWN_LIBRARY_PATH = Path("bench/vendor/dawn/out/Release/libwebgpu_dawn.dylib")
 REQUIRED_DAWN_SYMBOLS = ("_wgpuCreateInstance", "_wgpuAdapterRequestDevice")
 
@@ -38,7 +38,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--dawn-library",
         default=str(DEFAULT_DAWN_LIBRARY_PATH),
-        help="Dawn WebGPU shared library required by dawn_delegate Metal lanes.",
+        help="Dawn WebGPU shared library required by the Dawn Metal lanes.",
     )
     return parser.parse_args()
 
@@ -161,7 +161,7 @@ def main() -> int:
 
     dawn_ok, dawn_message = check_dawn_library_exports(Path(args.dawn_library))
     if not dawn_ok:
-        print(f"FAIL: Dawn delegate library unavailable: {dawn_message}")
+        print(f"FAIL: Dawn library unavailable: {dawn_message}")
         return 1
 
     if args.require_toolchain:

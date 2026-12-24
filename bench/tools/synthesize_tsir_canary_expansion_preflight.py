@@ -178,7 +178,7 @@ def main() -> int:
                     "config/doe-tsir-semantic.schema.json: extend "
                     "bodyOp enum, bindingRole enum, and axisRole enum "
                     "with the attention vocabulary captured in "
-                    "runtime/zig/tests/tsir/real/attention_head256_f16kv/"
+                    "runtime/c/compiler/tests/tsir/real/attention_head256_f16kv/"
                     "attention_head256_f16kv.notes.md."
                 ),
                 "blocksKernels": [
@@ -189,8 +189,8 @@ def main() -> int:
             {
                 "class": "msl_spirv_canary_lanes_absent",
                 "detail": (
-                    "runtime/zig/src/compiler/tsir/emit_msl.zig and "
-                    "emit_spir_v.zig exist as TSIR backend emitters. "
+                    "runtime/c/compiler/src/tsir/tsir_kernel_body.c emits MSL "
+                    "and SPIR-V TSIR bodies. "
                     "No canary fixtures pair them with bootstrap "
                     "inputs; bench/fixtures/tsir-real-entries/ only "
                     "contains *.webgpu-generic.json and *.wse3.json "

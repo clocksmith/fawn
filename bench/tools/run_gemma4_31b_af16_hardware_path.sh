@@ -7,7 +7,7 @@ readonly RDRR_REPO="clocksmith/rdrr"
 readonly RDRR_REVISION="e6f36589da5f860d9da9b10efdc945434f1f1be2"
 readonly AF16_MODEL_PATH="models/gemma-4-31b-it-text-q4k-ehf16-af16"
 readonly AF32_WEIGHT_PATH="models/gemma-4-31b-it-text-q4k-ehf16-af32"
-readonly SMOKE_CONFIG="runtime/zig/examples/execution-v1/gemma-4-31b-af16-smoke.json"
+readonly SMOKE_CONFIG="bench/csl/examples/execution-v1/gemma-4-31b-af16-smoke.json"
 readonly RUNNER="bench/runners/csl-runners/gemma4_31b_af16_hostplan_streaming_runner.py"
 readonly DEFAULT_OUT_ROOT="bench/out/hardware-run"
 readonly DEFAULT_HOSTPLAN_DIR="bench/fixtures/cerebras-hostplans/gemma4-31b-af16"
@@ -287,7 +287,7 @@ validate_hostplan_dir "$hostplan_dir"
 
 if [[ "$skip_sdk_compile" -eq 0 ]]; then
   need_cmd "$cslc_executable"
-  "$python_bin" runtime/zig/tools/csl_sdk_driver.py \
+  "$python_bin" bench/csl/tools/csl_sdk_driver.py \
     "$(rel_path "$hostplan_dir")/simulator-plan.json" \
     --cslc-executable "$cslc_executable"
 fi

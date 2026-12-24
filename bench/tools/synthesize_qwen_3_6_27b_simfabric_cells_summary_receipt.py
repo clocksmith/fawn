@@ -45,7 +45,7 @@ if str(REPO_ROOT) not in sys.path:
 DEFAULT_CELLS_ROOT = REPO_ROOT / "bench/runners/csl-runners/qwen-3-6-27b-cells"
 DEFAULT_RECEIPTS_ROOT = REPO_ROOT / "bench/out"
 DEFAULT_SMOKE_CONFIG = (
-    REPO_ROOT / "runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json"
+    REPO_ROOT / "bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json"
 )
 DEFAULT_OUT = (
     REPO_ROOT / "bench/out/r3-2-27b-qwen-simfabric-cells/summary-receipt.json"

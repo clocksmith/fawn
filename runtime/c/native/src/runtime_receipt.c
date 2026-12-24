@@ -5,6 +5,7 @@
  * string are written as one \u00XX escape per byte, so every line is valid
  * JSON and the original bytes are recoverable. */
 #include "runtime_receipt.h"
+#include "append_file.h"
 #include <errno.h>
 #include <stdatomic.h>
 #include <stdint.h>
@@ -12,13 +13,8 @@
 #include <stdlib.h>
 #include <string.h>
 #if defined(_WIN32)
-#include <fcntl.h>
-#include <io.h>
 #include <process.h>
-#include <sys/stat.h>
 #else
-#include <fcntl.h>
-#include <sys/types.h>
 #include <unistd.h>
 #endif
 
@@ -142,33 +138,9 @@ static void emit(const char *path, receipt_line *line)
         report_failure(path, "line overflow", EOVERFLOW);
         return;
     }
-#if defined(_WIN32)
-    const int descriptor = _open(path, _O_WRONLY | _O_APPEND | _O_CREAT | _O_BINARY | _O_NOINHERIT,
-        _S_IREAD | _S_IWRITE);
-#else
-    const int descriptor = open(path, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0600);
-#endif
-    if (descriptor < 0) {
-        report_failure(path, "open", errno);
-        return;
-    }
-#if defined(_WIN32)
-    const int written = _write(descriptor, line->bytes, (unsigned)line->length);
-    const bool complete = written >= 0 && (size_t)written == line->length;
-#else
-    ssize_t written;
-    do written = write(descriptor, line->bytes, line->length);
-    while (written < 0 && errno == EINTR);
-    const bool complete = written >= 0 && (size_t)written == line->length;
-#endif
-    const int write_error = written < 0 ? errno : EIO;
-    if (!complete) report_failure(path, "write", write_error);
-#if defined(_WIN32)
-    const int closed = _close(descriptor);
-#else
-    const int closed = close(descriptor);
-#endif
-    if (closed != 0 && complete) report_failure(path, "close", errno);
+    const char *step = NULL;
+    const int code = native_append_file(path, true, line->bytes, line->length, &step);
+    if (code) report_failure(path, step, code);
 }
 
 void native_receipt_lifecycle_event(native_receipt_lifecycle event)

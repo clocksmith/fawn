@@ -20,21 +20,18 @@ BENCHMARK_LANE = "native-ort-doe-ep-smoke"
 EXECUTION_BACKEND = "ort_native_doe_ep"
 EXECUTION_PROVIDER = "doe"
 EXECUTION_PROVIDER_NAME = "Doe ORT plugin EP"
+# `make -C runtime/bridge/onnxruntime-ep all`
+BRIDGE_BUILD_DIR = REPO_ROOT / "runtime" / "bridge" / "onnxruntime-ep" / "build"
 
 
 def _default_plugin_path() -> Path:
-    if sys.platform == "darwin":
-        filename = "libonnxruntime_doe_ep.dylib"
-    elif sys.platform == "win32":
-        filename = "onnxruntime_doe_ep.dll"
-    else:
-        filename = "libonnxruntime_doe_ep.so"
-    return REPO_ROOT / "runtime" / "zig" / "zig-out" / "lib" / filename
+    filename = "onnxruntime_doe_ep.dll" if sys.platform == "win32" else "libonnxruntime_doe_ep.so"
+    return BRIDGE_BUILD_DIR / filename
 
 
 def _default_smoke_binary_path() -> Path:
     executable = "doe-ort-ep-session-smoke.exe" if sys.platform == "win32" else "doe-ort-ep-session-smoke"
-    return REPO_ROOT / "runtime" / "zig" / "zig-out" / "bin" / executable
+    return BRIDGE_BUILD_DIR / executable
 
 
 def _json_object(path: Path) -> dict[str, Any]:

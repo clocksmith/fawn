@@ -18,6 +18,7 @@ from bench.fawn_matrix.harness.evidence import (
     validate_raw_evidence,
 )
 from bench.fawn_matrix.harness.lanes import build_lane_results
+from bench.lib.doe_c_package import packaged_c_library
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -93,20 +94,7 @@ def resolve_host_paths(
             executable=True,
         )
     )
-    library = (
-        Path(doe_lib).resolve()
-        if doe_lib
-        else _first_existing(
-            [
-                REPO_ROOT
-                / "runtime/zig/zig-out/lib/libwebgpu_doe_full.dylib",
-                REPO_ROOT
-                / "runtime/zig/zig-out/lib/libwebgpu_doe_full.so",
-                REPO_ROOT
-                / "runtime/zig/zig-out/lib/libwebgpu_doe_full.dll",
-            ]
-        )
-    )
+    library = Path(doe_lib).resolve() if doe_lib else packaged_c_library()
     if stock is None:
         raise FileNotFoundError(
             "stock Chromium executable was not found"
@@ -115,9 +103,9 @@ def resolve_host_paths(
         raise FileNotFoundError(
             "Fawn Chromium executable was not found"
         )
-    if library is None:
+    if not library.is_file():
         raise FileNotFoundError(
-            "Doe browser runtime library was not found"
+            f"Doe runtime library was not found: {library}"
         )
     return stock, fawn, library
 

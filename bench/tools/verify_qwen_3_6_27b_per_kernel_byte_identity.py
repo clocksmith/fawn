@@ -51,7 +51,7 @@ from bench.tools.verify_per_kernel_byte_identity import (  # noqa: E402
 
 DEFAULT_SMOKE_CONFIG = (
     REPO_ROOT
-    / "runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json"
+    / "bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json"
 )
 DEFAULT_OUT = (
     REPO_ROOT

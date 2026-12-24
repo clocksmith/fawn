@@ -2,10 +2,11 @@
 
 The C runtime passes the speed, memory and output rules that
 `docs/c-migration/MIGRATION.md` requires before Zig can be retired, on all three
-platforms. Zig stays until the WebGPU conformance suite has been compared on both
-runtimes. The first version of this report found one thing only Zig could do: sample
-one mip level or array layer of a texture while rendering to another, which is how
-mipmaps are usually made. C now does it on all three platforms.
+platforms. Parts of the WebGPU conformance suite were then compared on all three. What
+passed on Zig only is fixed in C, except limits that Zig reports and cannot use. The Zig
+runtime was removed on 2026-12-24. The first version of this report found one thing only
+Zig could do: sample one mip level or array layer of a texture while rendering to
+another, which is how mipmaps are usually made. C now does it on all three platforms.
 
 Every limit in [CRITERIA.md](CRITERIA.md) was set before the first run and none was
 changed. This replaces the withdrawn
@@ -140,19 +141,23 @@ passed on Zig and failed on C. On the M3, C refused 53 valid shaders that conver
 matrices between `f16` and `f32`, and the stencil of some new textures was not cleared
 before a copy. All but the cases below are fixed.
 
-Open are:
+Those were closed last:
 
-- on the M3, six cases where the depth that a shader writes is not kept inside the
-  viewport's range, and storage bindings above 4 GB;
-- on Linux and the M3, one shader with very deeply nested braces;
-- on Linux, two subcases about pointers that may refer to the same variable.
+- The depth that a shader writes is now kept inside the viewport's range, on Metal and on
+  Vulkan. Six cases on the M3 showed this.
+- Control flow may be nested 127 levels deep. One shader needed it.
+- Two pointer arguments may refer to the same variable if the function does not use one of
+  them. Two subcases needed it.
+- Storage bindings above 4 GB are a limit that Zig reports and cannot use: it keeps the
+  length of a binding in 32 bits. C does too, and reports what fits.
 
-Zig stays until each of these is fixed or explained.
+The five suite files with these cases pass completely in C on the M3, on software Vulkan
+and on an Intel GPU: 767 cases.
 
 C also accepted invalid shaders in 219 subcases where Zig did not. In 96 they used a
 language feature that C does not list, and C rejects those now. The other 123 are
 constant values for `pow`, `mix` and `textureStore`. There Zig also refuses valid
-shaders, so they do not keep it. `textureStore` is fixed. `pow` and `mix` are not.
+shaders, so they do not keep it. `textureStore` and `pow` are fixed. `mix` is not.
 
 C had a larger gap of its own on Metal. On the M3, it failed 24,447 of the 94,085
 `shader,execution` cases that it passes on Linux, each with a reported error. Nearly all
@@ -168,6 +173,31 @@ So far, only 111 of the subgroup cases have been repeated with the conformance s
 They all pass. Native clients cover the other two causes.
 Zig was run on 1,918 of the failing cases, from all 91 tests they belong to, and passed
 none.
+
+### Windows
+
+On Windows, Zig ran first, and C then ran the 54,688 cases in which Zig passed anything:
+
+| D3D12, Zig | Cases | Pass | Fail | Skip | Crash |
+|---|---|---|---|---|---|
+| `api,operation` | 10,010 | 362 | 6,894 | 2,754 | 0 |
+| `api,validation` | 43,575 | 15,337 | 15,396 | 12,842 | 0 |
+| `shader,validation` | 46,477 | 27,411 | 11,161 | 7,900 | 5 |
+| `shader,execution`, 2,400 cases spread evenly | 2,400 | 0 | 1,168 | 1,232 | 0 |
+
+844 subcases passed on Zig only, also when each ran alone, twice:
+
+- 708 ask for more than the default of five limits: sampled and storage textures, uniform
+  buffers, vertex buffers and vertex attributes. C offers the defaults. Zig offers more, but
+  cannot create a pipeline that uses even two textures, uniform buffers or vertex buffers
+  there, with a layout given or not.
+- 48 use a filtering sampler with an integer texture, and 54 leave out the name of the entry
+  point although the module has several. All are errors that C or the package accepted.
+- 32 are `pow` of zero with a constant exponent of zero or less, and two are the pointer
+  arguments above.
+
+All but the limit tests pass in C now, and C skips those. C also ran the 2,400
+`shader,execution` cases with the same setup: 1,405 pass, 979 are skipped and 16 fail.
 
 ## Where C is slower
 
@@ -205,7 +235,8 @@ which it had ignored for both runtimes.
 - It measures compute, uploads and readback in Node. It does not time rendering, Bun
   or a browser.
 - Another feature could still work on Zig and fail on C. The conformance suite does not
-  contain the mipmap case above, and shaders have not been compared on real GPUs.
+  contain the mipmap case above. On Windows, shader execution was compared on a sample; on
+  the M3, Zig ran only cases that had failed in C.
 - The Mac was shared: its one-minute load was 4 to 15 during the round. The Linux
   machine was idle. No load was recorded on Windows.
 - Windows used explicit bind group layouts, because Zig's D3D12 backend rejects

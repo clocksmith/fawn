@@ -26,7 +26,7 @@ DEFAULT_DIAGNOSTICS = {
     "activeRuntime": "doe",
     "activeBackend": "webgpu",
     "webgpuAvailable": True,
-    "compilerPath": "runtime/zig/zig-out/bin/doe-zig-runtime",
+    "compilerPath": "runtime/c/compiler/build/doe-compiler-c",
     "tsirStatus": "available",
     "hostPlanStatus": "not_applicable",
     "cslStatus": "not_applicable",

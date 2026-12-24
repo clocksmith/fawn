@@ -4,6 +4,7 @@
  * the Vulkan owner keeps one reusable recording for gpu-recorded programs. */
 #include "internal.h"
 #include "snapshot.h"
+#include "program_journal.h"
 #include "doe_native_programs.h"
 #include <stdlib.h>
 
@@ -15,6 +16,7 @@ typedef struct native_program {
     native_device *device;           /* One ordinary device lease. */
     doe_resource_commands *commands; /* Program-claimed reference. */
     doe_vk_commands *recording;      /* gpu-recorded only; NULL means host replay. */
+    uint64_t submissions;            /* Successful ones, for program_journal.h. */
 } native_program;
 
 uint32_t doeNativeComputeProgramContractVersion(void)
@@ -112,6 +114,8 @@ static native_program *prepare(void *queue, void *handle, bool host_replay)
          * join during this recursive resource drop under the device mutex. */
         if (reserved && doe_resource_commands_abort_program(commands) != DOE_RESOURCE_OK) abort();
     }
+    if (failure.status == NATIVE_OK && program->recording && native_journal_enabled())
+        native_journal_program(program, commands, 0);
     native_unlock(device);
     if (failure.status == NATIVE_OK) {
         program->device = device;
@@ -169,6 +173,10 @@ uint32_t doeNativeComputeProgramSubmit(void *handle)
         if (failure.status == NATIVE_OK) failure = native_submit_program(device, native, program->commands);
         else if (doe_resource_commands_settle_replay(program->commands, DOE_RESOURCE_EXECUTION_FAILED) !=
                 DOE_RESOURCE_EXECUTION_FAILED) abort(); /* Never dispatched. */
+    }
+    if (failure.status == NATIVE_OK && device->backend.kind == WGPUBackendType_Vulkan && native_journal_enabled()) {
+        if (program->recording) native_journal_program(program, program->commands, ++program->submissions);
+        else native_journal_submission();
     }
     native_unlock(device);
     if (failure.status != NATIVE_OK) {

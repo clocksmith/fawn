@@ -39,7 +39,7 @@ Parity mode the gate should be invoked with:
 Usage:
 
   python3 bench/tools/doppler_reference_export_stub.py \\
-    --manifest runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json \\
+    --manifest bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json \\
     --graph   bench/out/e2b-full-graph/gemma-4-e2b-stream-execution-plan.json \\
     --size 1024 \\
     --num-layers 35 \\

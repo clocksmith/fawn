@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Pinned Zig {d} comparison for shared canonical/epsilon decimal formatting."""
+"""Pin shared canonical/epsilon decimal formatting of 4,152 binary64 values."""
 from __future__ import annotations
 
+import hashlib
 import math
 import os
 from pathlib import Path
 import random
-import shutil
 import signal
 import struct
 import subprocess
@@ -15,6 +15,8 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[6]
 TSIR = ROOT / "runtime/c/compiler/src/tsir"
+# Equal to the retired Zig formatter's output for the same values when pinned.
+OUTPUT_SHA256 = "f57958e5c829b9b6491c31d2d6627b4cd93dcf61e5498eacbd671607cca18d8d"
 
 
 def run(args: list[str]) -> bytes:
@@ -32,9 +34,6 @@ def run(args: list[str]) -> bytes:
 
 
 def main() -> int:
-    zig = shutil.which(os.environ.get("ZIG", "zig"))
-    if not zig or run([zig, "version"]).strip() != b"0.15.2":
-        raise SystemExit("pinned Zig 0.15.2 is required")
     bits = [0, 1 << 63, 1, (1 << 63) | 1, 0x000FFFFFFFFFFFFF,
             0x0010000000000000, 0x7FEFFFFFFFFFFFFF, 0xFFEFFFFFFFFFFFFF]
     for value in [1e-7, 1e-6, 1e20, 1e21, 1e100, 1e-100, 0.1, 1.2345678901234567]:
@@ -55,29 +54,11 @@ def main() -> int:
              *[str(TSIR / ("tsir_" + name + ".c")) for name in
                ("format", "digest", "sha256", "schema", "emit", "kernel_body", "text")],
              "-lm", "-o", str(c_binary)])
-        source = temp / "format.zig"
-        source.write_text('''const std = @import("std");
-pub fn main() !void {
-    const allocator = std.heap.page_allocator;
-    const args = try std.process.argsAlloc(allocator);
-    defer std.process.argsFree(allocator, args);
-    const writer = std.fs.File.stdout().deprecatedWriter();
-    for (args[1..]) |arg| {
-        const bits = try std.fmt.parseInt(u64, arg, 16);
-        const value: f64 = @bitCast(bits);
-        try writer.print("{d}\\n", .{value});
-    }
-}
-''')
-        zig_binary = temp / "format-zig"
-        run([zig, "build-exe", str(source), "--cache-dir", str(temp / "cache"),
-             "--global-cache-dir", str(temp / "global"), "-femit-bin=" + str(zig_binary)])
-        candidate = run([str(c_binary), *arguments]).splitlines()
-        reference = run([str(zig_binary), *arguments]).splitlines()
-        assert len(candidate) == len(reference) == len(bits)
-        for identity, actual, expected in zip(arguments, candidate, reference):
-            assert actual == expected, (identity, actual, expected)
-    print(f"TSIR f64 formatting: {len(bits)} exact Zig decimal cases; canonical identity and four epsilon emitters, caller errno/fenv and first-error controls passed")
+        output = run([str(c_binary), *arguments])
+    assert len(output.splitlines()) == len(bits)
+    digest = hashlib.sha256(output).hexdigest()
+    assert digest == OUTPUT_SHA256, digest
+    print(f"TSIR f64 formatting: {len(bits)} pinned decimal cases; canonical identity and four epsilon emitters, caller errno/fenv and first-error controls passed")
     return 0
 
 

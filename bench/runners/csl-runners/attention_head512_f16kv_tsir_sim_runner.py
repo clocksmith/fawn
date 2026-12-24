@@ -39,7 +39,7 @@ max/sum reductions; the scope of this runner is closing the canary
 identity through the TSIR emit body, not landing the full multi-PE
 attention realization.
 
-Usage (via runtime/zig/tools/cs_python_singularity.sh):
+Usage (via bench/csl/tools/cs_python_singularity.sh):
 
   cs_python_singularity.sh attention_head512_f16kv_tsir_sim_runner.py \\
     --compile-dir bench/out/csl-real-canary-compile-tsir-h512/attention_head512_f16kv \\

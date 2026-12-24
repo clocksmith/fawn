@@ -594,7 +594,7 @@ def run_model_contracts(
         csl_emitter_root = REPO_ROOT / "runtime/c/compiler/src/csl"
         _c41_paths = list(csl_emitter_root.glob("csl_*.c"))
         _c41_paths += list(
-            (REPO_ROOT / "runtime/zig/examples/simulator").glob(
+            (REPO_ROOT / "bench/csl/examples/simulator").glob(
                 "*/compile/*/pe_program.csl"
             )
         )

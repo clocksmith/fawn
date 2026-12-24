@@ -42,7 +42,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOPPLER_ROOT = Path("/home/x/deco/doppler")
-SDK_WRAPPER = REPO_ROOT / "runtime" / "zig" / "tools" / "cs_python_singularity.sh"
+SDK_WRAPPER = REPO_ROOT / "bench" / "csl" / "tools" / "cs_python_singularity.sh"
 GEMMA_31B_MODEL_DIR = DOPPLER_ROOT / "models" / "local" / "gemma-4-31b-it-text-q4k-ehf16-af32"
 GEMMA_31B_MANIFEST = GEMMA_31B_MODEL_DIR / "manifest.json"
 GEMMA_31B_CONVERSION_CONFIG = (

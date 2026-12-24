@@ -11,7 +11,7 @@ retain the production-promotion requirements.
 
 This is the actual future-ID/CPU completion owner, not a toy counter. Payload
 allocation, instance/device leases and physical GPU completion remain outside
-this library. Production Zig is unchanged. No C command invokes or links Zig.
+this library. No C command invokes or links Zig.
 
 ## Build and native use
 
@@ -65,8 +65,7 @@ nonlocal exits and thread cancellation are outside this boundary.
 
 Fault tests use linker wrapping of real pthread/clock boundaries, not a second
 queue implementation. Thread startup/joins are checked; conditions establish
-ordering, not sleeps. `tests/characterize_zig.py` is an explicit separate baseline
-command described in provenance, never a C build dependency.
+ordering, not sleeps.
 
 Developer checks are not independent acceptance. The focused developer suite
 also passed ThreadSanitizer, including the condition-handshake concurrency paths.

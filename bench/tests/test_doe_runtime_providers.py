@@ -96,8 +96,8 @@ class DoeRuntimeProvidersTests(unittest.TestCase):
         self.assertIn("--quirks {quirks}", c_template)
         self.assertNotIn("--quirk-mode", c_template)
         self.assertTrue(doe_runtime_providers.template_uses_doe_runtime(c_template))
-        zig_template = resolve_executor_command_template("doe_direct_vulkan")
-        self.assertTrue(doe_runtime_providers.template_uses_doe_runtime(zig_template))
+        # Receipts of the retired Zig CLI still resolve to a Doe runtime.
+        self.assertTrue(doe_runtime_providers.template_uses_doe_runtime("bin/doe-zig-runtime --commands x"))
         self.assertFalse(doe_runtime_providers.template_uses_doe_runtime("node bench/executors/run.js"))
         self.assertEqual(doe_runtime_providers.runtime_index(["env", "X=1", "/abs/doe-c-runtime"]), 2)
 
@@ -135,12 +135,12 @@ class DoeRuntimeProvidersTests(unittest.TestCase):
         provider = doe_runtime_providers.provider_for_execution_backend("dawn_direct_vulkan")
         self.assertEqual((provider.product_role, provider.binary_name, provider.product_id), ("dawn", "dawn-c-runtime", "dawn-c"))
         self.assertNotIn("dawn_direct_vulkan", doe_runtime_providers.native_execution_backends())
-        self.assertEqual(doe_runtime_providers.dawn_execution_backends(), frozenset({"dawn_direct_vulkan", "dawn_c_metal"}))
+        self.assertEqual(doe_runtime_providers.dawn_execution_backends(), frozenset({"dawn_direct_vulkan", "dawn_c_metal", "dawn_direct_d3d12"}))
         self.assertNotIn("dawn-c", doe_runtime_providers.doe_product_ids())
         self.assertFalse(compare_assessment_helpers.uses_doe_execution({"dawn_direct_vulkan"}))
         self.assertFalse(doe_runtime_providers.requires_selection_policy("dawn_direct_vulkan"))
         self.assertEqual(
-            doe_runtime_providers.wgsl_source_execution_backends(), frozenset({"doe_c_vulkan", "doe_c_metal", "doe_c_d3d12", "dawn_direct_vulkan", "dawn_c_metal"})
+            doe_runtime_providers.wgsl_source_execution_backends(), frozenset({"doe_c_vulkan", "doe_c_metal", "doe_c_d3d12", "dawn_direct_vulkan", "dawn_c_metal", "dawn_direct_d3d12"})
         )
 
     def test_dawn_direct_vulkan_executor_runs_dawn_c_runtime(self) -> None:
@@ -205,6 +205,11 @@ class DoeRuntimeProvidersTests(unittest.TestCase):
             executor_id="x", samples=[{"command": [], "traceMeta": {"executionBackend": "dawn_delegate"}}]
         )
         self.assertNotIn("runtimeImplementation", dawn)
+
+    def test_policy_lanes_accept_each_cli_of_their_product_and_api(self) -> None:
+        lane = doe_runtime_providers.execution_backends_for_lane
+        self.assertEqual(lane("doe_vulkan", "vulkan"), frozenset({"doe_vulkan", "doe_c_vulkan"}))
+        self.assertEqual(lane("dawn_delegate", "metal"), frozenset({"dawn_delegate", "dawn_c_metal"}))
 
     def test_every_doe_runtime_product_takes_the_doe_role(self) -> None:
         self.assertEqual(doe_runtime_providers.doe_product_ids(), frozenset({"doe", "doe-c"}))

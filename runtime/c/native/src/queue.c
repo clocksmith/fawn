@@ -4,6 +4,7 @@
 #include "snapshot.h"
 #include "metal_frontend.h"
 #include "d3d12_frontend.h"
+#include "program_journal.h"
 #include "doe_native_queue.h"
 #include "doe_vk_external.h"
 #include "doe_metal_shared.h"
@@ -41,8 +42,12 @@ static doe_vk_status record_dispatch(doe_vk_commands *commands, const doe_resour
             pipeline->handle.vulkan,bindings,binding_count,arguments->handle.vulkan,
             record->value.dispatch.indirect_offset);
     }
-    return doe_vk_commands_dispatch_resources(commands, pipeline->handle.vulkan, bindings, binding_count,
+    status = doe_vk_commands_dispatch_resources(commands, pipeline->handle.vulkan, bindings, binding_count,
         record->value.dispatch.x, record->value.dispatch.y, record->value.dispatch.z);
+    if (pipeline->journal && status == DOE_VK_OK)
+        native_journal_dispatch(pipeline, bindings, record->value.dispatch.x, record->value.dispatch.y,
+            record->value.dispatch.z);
+    return status;
 }
 
 static doe_vk_status record_vulkan_commands(doe_vk_commands *native, doe_resource_commands *commands)
@@ -233,6 +238,9 @@ static native_queue_settlement settle_pending(native_device *device, bool poll)
         }
         if (released != NATIVE_OK) abort();
         *cursor = pending->next;
+        /* Before any completion callback, so a client that waited finds its rows. */
+        if (failure.status == NATIVE_OK && device->backend.kind == WGPUBackendType_Vulkan && native_journal_enabled())
+            native_journal_draws(pending);
         native_async_submission_settled(device, pending->serial, failure);
         if (failure.status != NATIVE_OK) {
             if (device->retired_failure.status == NATIVE_OK) {
@@ -766,8 +774,12 @@ void wgpuQueueSubmit(WGPUQueue handle, size_t count, const WGPUCommandBuffer *ha
         /* Recovery preserves the original submission failure; successful release
          * is the backend's proof of terminal or never-dispatched ownership. */
         bool submitted = false;
+        /* Asked before the submit: a finished submission no longer exists after it. */
+        const bool journaled = device->backend.kind == WGPUBackendType_Vulkan && native_journal_enabled() &&
+            native_journal_has_work(pending);
         failure = submit_pending(device, pending, false, device->access_batch.kind == WGPUBackendType_Metal,
             adopted_writes ? &submitted : NULL);
+        if (journaled && failure.status == NATIVE_OK) native_journal_submission();
 #if defined(_WIN32)
         if (adopted_writes && submitted) native_d3d12_writes_submitted(device);
 #endif

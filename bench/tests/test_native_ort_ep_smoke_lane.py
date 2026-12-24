@@ -35,7 +35,7 @@ def _write_fake_smoke(path: Path, *, success: bool) -> None:
     payload = {
         "success": success,
         "failureReason": "" if success else "fused Add -> Relu smoke failed",
-        "pluginPath": "runtime/zig/zig-out/lib/libonnxruntime_doe_ep.so",
+        "pluginPath": "runtime/bridge/onnxruntime-ep/build/libonnxruntime_doe_ep.so",
         "ortLibraryPath": "libonnxruntime.so.1.23",
         "ortRuntimeVersion": "1.23.2",
         "ortHeaderApiVersion": 26,

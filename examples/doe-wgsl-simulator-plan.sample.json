@@ -7,7 +7,7 @@
     "protocol": "doe.csl.simulator/v1",
     "executableEnvVar": "DOE_CSL_SIM_EXECUTABLE",
     "failClosedIfMissing": true,
-    "executablePath": "../runtime/zig/tools/csl_sdk_driver.py"
+    "executablePath": "../bench/csl/tools/csl_sdk_driver.py"
   },
   "inputs": {
     "hostPlanArtifactPath": "artifacts/host-plan.json",

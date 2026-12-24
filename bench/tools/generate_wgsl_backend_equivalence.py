@@ -267,15 +267,15 @@ def build_entry(kernel: dict) -> dict:
         # If the probe reports bit-exact compute, upgrade the spirv
         # backend to executionProven with a runtimeEvidence pointer.
         if probe.get("summary", {}).get("computeDispatchBitExact"):
-            spirv_entry["runtime"] = "doe-gpu + libwebgpu_doe.so (Doe native Zig WebGPU)"
+            spirv_entry["runtime"] = "doe-gpu + libwebgpu_doe_c (Doe native WebGPU)"
             spirv_entry["runtimeEvidence"] = {
                 "evidencePath": probe_rel,
                 "evidenceSha256": sha256(probe_path),
                 "maxAbsErr": 0.0,
                 "passed": True,
                 "notes": (
-                    "Vulkan runtime dispatch through Doe's native Zig "
-                    "WebGPU stack (libwebgpu_doe.so). The probe runs "
+                    "Vulkan runtime dispatch through Doe's native "
+                    "WebGPU stack (libwebgpu_doe_c). The probe runs "
                     "the WGSL source end-to-end and verifies storage "
                     "buffer writes match the expected value."
                 ),
@@ -360,7 +360,7 @@ def build_entry(kernel: dict) -> dict:
                 "reductions (softmax, sum) where PE-distributed ordering "
                 "differs from numpy reference ordering. spirv validates "
                 "statically (spirv-val) but no Vulkan runtime dispatch is "
-                "wired. The shared IR (runtime/zig/src/compiler/wgsl/ir/) is the "
+                "wired. The shared IR (runtime/c/compiler) is the "
                 "single source of truth all three backends are derived from."
             ),
         },

@@ -34,7 +34,7 @@ Usage::
 
   python3 bench/tools/aggregate_qwen_3_6_27b_multi_token_decode_receipt.py \\
     --trace bench/out/r3-2-27b-qwen-multi-token-decode/trace.json \\
-    --smoke-config runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json \\
+    --smoke-config bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json \\
     --kv-write-compile-dir <path> \\
     --attn-decode-compile-dir <path> \\
     --sample-compile-dir <path> \\
@@ -63,7 +63,7 @@ DEFAULT_TRACE = (
 )
 DEFAULT_SMOKE_CONFIG = (
     REPO_ROOT
-    / "runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json"
+    / "bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json"
 )
 DEFAULT_OUT = (
     REPO_ROOT / "bench/out/r3-2-27b-qwen-multi-token-decode/receipt.json"

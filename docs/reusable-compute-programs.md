@@ -179,8 +179,7 @@ policy runs in the package. Older libraries reject resident declarations before
 allocation. The native command ABI has not changed.
 `gpu-recorded` requires the library to report support for the program's device:
 `doeNativeComputeProgramSupported(device)` answers from that device's backend.
-The C library reports a Vulkan device on any OS. The retained Zig provider
-reports a Vulkan device on Linux. Metal, D3D12, unknown backends and a missing
+The C library reports a Vulkan device on any OS. Metal, D3D12, unknown backends and a missing
 device report no support, and a missing symbol in an older library reads as
 unsupported. The addon and library ship as one package build: an addon older
 than this per-device signature must not load a newer library.
@@ -190,34 +189,9 @@ an allocation invalidates the recording. Programs own private descriptor state;
 ordinary cache replacement cannot invalidate their commands.
 Preparation does not dispatch the program; newly allocated resident state is
 zeroed once and drained before preparation returns. Native pipeline creation costs are
-included in preparation. Replacement records new GPU commands while retaining
-unchanged public resources and compatible live native compute pipelines.
-
-[`vulkan-compute-pipeline-policy.json`](../config/vulkan-compute-pipeline-policy.json)
-selects `share-live-exact` at build time. The device registry checks complete
-SPIR-V words, entry point, ordered descriptor layout definitions, and effective
-required subgroup size before sharing a pipeline. Resource handles, buffer
-extents, and dispatch counts remain private recording inputs; changing them
-requires a new recording but can preserve its pipeline. Changed shader code,
-layout, entry point, or subgroup requirement creates another pipeline. Another
-device has another registry. The last active, cached, retired, or prepared owner
-releases the pipeline; the registry does not retain unused pipeline history.
-The shared owner also retains its creation layout for Vulkan implementations
-without maintenance4 lifetime guarantees.
-The `private` policy builds independent pipelines for controlled comparisons.
-Local active and cached pipeline selection applies the same exact identity
-checks. Hashes locate candidates; collisions retain distinct owning entries,
-including pipelines already referenced by recorded commands. Effective subgroup
-policy is resolved before lookup. Layout reuse also checks the layout definition.
-Descriptor caches compare complete binding declarations, native resource handles,
-allocation generations, buffer extents, and image layouts. New native resources
-receive distinct generations even if a driver recycles a handle; image views
-also require their original parent image. Collisions retain independent pools,
-and failed preparation restores the previous descriptor owner. Buffer aliases
-resolve their final allocation before descriptors capture handles. Prepared
-programs validate retained resources before submission. These are internal
-correctness checks; public descriptor, native ABI, and receipt versions remain
-unchanged.
+included in preparation. The program holds leases on every resource it uses, and
+each submission revalidates them; see the
+[compute-program extension](../runtime/c/native/README.md#doe-compute-program-extension).
 Program close releases owned bind groups, layouts, pipelines, shaders, and
 buffers when their last program or output lease ends. Buffer destruction drains
 submitted work and releases backing storage even while native handles remain
@@ -304,7 +278,7 @@ wall time continues to include those operations and their instrumentation cost.
 Requested buffer accounting includes public timing buffers and alignment padding;
 it does not measure internal query scratch or peak device allocation.
 
-`native-recorded` records host commands and replays them in Zig. The WebGPU
+`native-recorded` records host commands and replays them in the native runtime. The WebGPU
 control keeps allocations, pipelines, and bindings resident and encodes each
 invocation. These are explicit modes, with no fallback between them.
 
@@ -445,6 +419,81 @@ New run artifacts retain the loaded native addon and physical clock profile.
 Preparation break-even uses mean preparation cost and median
 invocation savings; no break-even is asserted when invocation does not improve.
 
+### Calibration before candidate decisions
+
+```bash
+python3 -m bench.runners.run_compute_program_calibration \
+  --output bench/out/compute-program/<new-calibration-run>
+python3 -m bench.gates.compute_program_calibration_gate \
+  --report bench/out/compute-program/<new-calibration-run>/report.json
+```
+
+[`compute-program-calibration.json`](../config/compute-program-calibration.json)
+selects the accepted qualification and repeated cohorts. Both labels install the
+same archives. Fresh processes alternate execution order; successive cohorts
+reverse their initial order. The original startup and tail policies own sample
+counts and regression limits. Nothing is tuned to admit a preferred candidate.
+
+Calibration passes its referenced tail policy explicitly to the executor's
+`--policy` argument. The default remains the canonical repository policy.
+Each cohort retains the selected policy and derived invocation policy. Review
+requires both to match calibration, including warmup, timed samples, work,
+and thresholds; a calibrated candidate cannot select a different procedure.
+
+The calibration retains the existing regression checks in both label directions.
+Its metric rows retain apparent improvements as well as losses. The report
+binds inputs, package bytes, logs, raw outputs, and available boundary hwmon
+temperature observations. Storage policy version 2 checks free space before each
+cohort and shares identical numerical outputs through hash-verified hard links.
+The executor also checks the same configured free-space bound before each child
+and retains outputs immediately afterward, including failed children. A cohort
+owns its content index, with one immutable representative per distinct output
+among its declared processes and invocations; allocation or I/O failure aborts
+the run. Representatives are verified before sharing, and fresh child paths
+prevent overwriting an earlier execution. Every original path and byte remains
+available to replay. The process-retention receipt accumulates sharing operations
+over the cohort. Atomic report and observer-sidecar replacement preserves the
+last valid receipt if a write fails; calibration writes an initial incomplete
+report before launching a cohort. Existing
+per-process Linux DRM admission still rejects
+observed foreign GPU activity. Boundary sampling does not establish an isolated
+machine, and builds must not run during the physical measurement cohort.
+
+Calibration version 3 uses the separately versioned
+[`compute-program-decision.json`](../config/compute-program-decision.json).
+Each matched pair contributes one ratio for each process cost and each
+within-process invocation percentile. The executor records the actual child
+identity, report hash, and start/completion boundaries. Replayed processes,
+missing pairs, overlapping pairs, and reversed execution order fail admission.
+Repeating invocations cannot increase the number of independent observations.
+
+The decision layer computes non-interpolated binomial order-statistic intervals
+for the median paired ratio, with a Bonferroni correction across applications,
+metrics, and both execution orders. The orders remain separate. The interval
+construction is based on the sign test; see
+[NIST median confidence limits](https://www.itl.nist.gov/div898/software/dataplot/refman1/auxillar/mediancl.htm).
+The configured family error budget applies to one complete assessment, assuming
+independent pairs with a common median within each order stratum. Boundary host
+observations retain CPU pressure, load, frequency governors, affinity, and
+available temperatures. They neither prove statistical independence nor isolate
+the host. This workflow currently requires Linux child-process identity sources.
+
+`consistent` means all finite adjusted A/A intervals include the identity ratio.
+It establishes no improvement and does not assert tight equivalence. The
+separate `promotionResolutionPassed` field requires every interval to fit within
+the unchanged regression band in both directions. Missing bounds or unresolved
+precision cannot permit promotion. A consistent but imprecise calibration can
+admit an experiment that ends in rejection or an inconclusive result.
+
+These intervals describe typical paired processes. A within-process tail ratio
+is not a confidence bound on pooled invocation tails or population startup p99.
+All original pooled and process-quantile guards remain necessary for candidate
+acceptance, including extreme observed samples. The gate verifies input
+freshness, actual executions, package equality, numerical results, and native
+work before recomputing the uncertainty assessment. Historical procedure
+versions keep their original verdicts; a new procedure requires a fresh accepted
+baseline run before evaluating a candidate.
+
 ### Tail experiment and diagnostic sidecars
 
 `config/compute-program-tail-experiment.json` freezes the retained package
@@ -479,19 +528,6 @@ Diagnostic TSV sidecar contract version 1:
 - `correlated-invocations.tsv`: receipt and wall/CPU timings joined to that
   invocation's GC overlap, heap/switch observations, and longest synchronous
   API calls. Settlement intervals overlap synchronous calls and are not summed.
-
-The optional Linux x86-64 GDB observer
-`bench/tools/trace_compute_program_storage.py` uses retained library debug
-information. Its TSV records encoder identity, reuse reason, requested and
-returned command/reference capacity, actual allocator allocation/resize/remap
-calls and successes, contended mutex slow-path calls, and debugger-perturbed
-lock-wait duration. It observes out-of-line array-growth entrypoints; inlined
-sites remain outside its scope. Records are buffered until process exit.
-`correlated-storage.tsv` joins serial native encoder loans to invocation IDs
-only after verifying one host encoder per invocation and matching counts/order.
-Debugger timing cannot establish application latency or the uninstrumented
-duration of an allocation or lock wait. An empty reuse pool, actual array
-growth, and observed lock contention are distinct observations.
 
 Comparison TSVs retain complete invocation rows, process costs, p50/p95/p99
 statistics, raw control/treatment ratios, and the predeclared acceptance
@@ -704,9 +740,7 @@ the shared helper clears the covered tracking state. Indirect dispatches retain
 their separate argument-read dependency before that bookkeeping is cleared.
 This removes duplicate barriers without claiming proof-driven elimination.
 
-Vulkan MAP_READ allocations now use
-[`vulkan-buffer-memory-policy.json`](../config/vulkan-buffer-memory-policy.json).
-The policy prefers CPU-cached memory while requiring host visibility and
+Vulkan MAP_READ allocations prefer CPU-cached memory while requiring host visibility and
 coherence. If no supported cached coherent type exists, selection retains the
 required properties. This changes allocation policy for ordinary WebGPU and
 prepared programs alike. GPU copies, completion waits, mapping, and numerical

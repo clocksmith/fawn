@@ -66,7 +66,7 @@ post-hoc analysis over those artifacts.
   - Example: `backend`, `plan`, `package`.
 - **Executor**
   - The concrete runner for one product on one surface.
-  - Example: `doe_direct_metal`, `dawn_direct_metal`,
+  - Example: `doe_c_direct_metal`, `dawn_c_direct_metal`,
     `doe_node_webgpu`.
 - **Run artifact**
   - The output of one isolated run.
@@ -166,7 +166,7 @@ You want to measure Doe Metal directly on `render_draw_throughput_200k`.
 
 - workload: `render_draw_throughput_200k`
 - surface: `backend`
-- executor: `doe_direct_metal`
+- executor: `doe_c_direct_metal`
 - output: one Doe run artifact
 
 No comparison is involved.
@@ -177,12 +177,12 @@ You want an apples-to-apples backend compare for the same workload.
 
 - workload: `render_draw_throughput_200k`
 - surface: `backend`
-- Doe executor: `doe_direct_metal`
-- Dawn executor: `dawn_delegate_metal`
+- Doe executor: `doe_c_direct_metal`
+- Dawn executor: `dawn_c_direct_metal`
 
 Run both products independently, then compare the two run artifacts.
 
-Without Zig on Vulkan, the same backend compare uses `doe_c_direct_vulkan`
+On Vulkan, the same backend compare uses `doe_c_direct_vulkan`
 (product `doe-c`) against `dawn_direct_vulkan` (product `dawn-c`): one C
 runtime CLI linked once against the C library and once against Dawn
 (`runtime/c/runtime-cli`, `make bench-bin bench-bin-dawn`). Both compile the
@@ -196,10 +196,9 @@ You want to compare Gemma inference on Metal using the normalized plan surface.
 
 - workload: `inference_gemma3_270m_prefill_32tok`
 - surface: `plan`
-- Doe executor: `doe_direct_plan_metal`
+- Doe executor: `doe_c_direct_plan_metal`
 - comparison executors:
-  - `dawn_direct_metal`
-  - `webkit_webgpu_native_metal`
+  - `dawn_c_direct_metal`
 
 This workload is plan-backed because the benchmark contract exposes a
 `planPath`. The fair surface is the normalized plan on both sides.
@@ -260,8 +259,8 @@ Examples:
 
 - browser smoke
 - ABI drop-in validation
-- `zig build test`
-- `zig build test-wgsl`
+- `make -C runtime/c/native check`
+- `make -C runtime/c/compiler test`
 
 These produce correctness artifacts, not benchmark comparisons.
 

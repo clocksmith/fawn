@@ -175,7 +175,7 @@ def validate_runtime_fixture_coverage(root: Path, registry: MirrorRegistry) -> l
     }
     runtime_fixture_paths = {
         str(path.relative_to(root))
-        for path in (root / "runtime" / "zig" / "examples").glob("doe-wgsl-*.json")
+        for path in (root / "bench" / "csl" / "examples").glob("doe-wgsl-*.json")
         if path.is_file()
     }
 

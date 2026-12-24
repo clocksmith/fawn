@@ -27,7 +27,7 @@ Outputs:
 ## Invariants
 
 - Package exports match the declared public tooling surface.
-- Supported installation does not require a local Zig build.
+- Supported installation does not require a local native build.
 - Package evidence cannot promote native, browser, or hardware claims.
 
 ## Acceptance

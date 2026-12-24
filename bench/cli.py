@@ -5,7 +5,7 @@ reports.
 
 Usage:
     python3 bench/cli.py workload --suite config/doe-workload-suite.json
-    python3 bench/cli.py run     --product doe --executor-id doe_direct_vulkan ...
+    python3 bench/cli.py run     --product doe --executor-id doe_c_direct_vulkan ...
     python3 bench/cli.py run-config --config bench/native-compare/foo.json --side baseline
     python3 bench/cli.py compare <receipt1.run.json> <receipt2.run.json> ...
     python3 bench/cli.py claim   bench/out/foo.compare.json --mode local
@@ -56,14 +56,6 @@ WORKFLOW_COMMANDS = {
     "catalog-report": (
         [sys.executable, "-m", "bench.tools.native_catalog_report"],
         "Reproduce native catalog classifications and rankings from retained summaries",
-    ),
-    "c-vs-zig-package": (
-        [sys.executable, "-m", "bench.tools.compare_c_vs_zig_package"],
-        "Compare explicit C and Zig providers through output-validated public package work",
-    ),
-    "c-vs-zig": (
-        [sys.executable, "-m", "bench.tools.run_c_vs_zig_campaign"],
-        "Run native C and Zig catalog rows independently and retain strict comparisons and failures",
     ),
     "graphics": (
         ["node", "bench/external-projects/d4da-world/run.mjs"],

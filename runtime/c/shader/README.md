@@ -23,7 +23,7 @@ in the same owned allocation,
 not represented as fabricated buffer layouts. Static-library consumers rebuild
 with this internal view header; the retained versioned compiler records do not grow. It follows the allocation,
 clone/deinit and entry-binding responsibility of the retained
-[TranslationInfo owner](../../zig/src/compiler/wgsl/runtime/runtime_translation_info.zig),
+TranslationInfo owner,
 without pretending that standalone reflection supplies its dispatch/texture
 preconditions or complete production cache semantics. Metal slots and per-entry
 size-buffer facts are retained directly from compiler ABI12, not recomputed.
@@ -206,6 +206,13 @@ and retained-module lifetime. The old unknown-option test used bit64 after it
 became `DOE_COMPILER_DISABLE_SUBGROUPS`; it now explicitly accepts that named bit
 and rejects the unassigned bit1024. This corrects the test's classifier, not a
 change to supported compiler semantics or a waiver of a frozen independent gate.
+
+### Compile-time benchmark
+
+`make bench-bin` builds `bin/doe-compile-bench`, the Doe side of the Tint comparison
+in `bench/native-compare`. It times `doe_shader_create` in process for MSL, HLSL or
+SPIR-V, with the starting pools the native provider uses. Build the compiler first:
+`make -C ../compiler compiler-core`.
 
 ### Nonfatal module diagnostics
 

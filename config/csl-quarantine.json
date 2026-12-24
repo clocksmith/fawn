@@ -1,18 +1,21 @@
 {
-  "schemaVersion": 2,
+  "schemaVersion": 3,
   "status": "quarantined-optional",
-  "scope": "CSL compiler sources and tests in C, and the CSL emitter of the Zig TSIR compiler; parked by owner decision 2026-12-10; not native WebGPU parity",
+  "scope": "CSL compiler sources and tests in C; parked by owner decision 2026-12-10; not native WebGPU parity",
   "sourcePrefixes": [
     "runtime/c/compiler/src/csl/"
   ],
-  "sourceFiles": [
-    "runtime/zig/src/compiler/tsir/emit_csl.zig",
-    "runtime/zig/src/compiler/tsir/emit_csl_f16_pack.zig"
-  ],
   "cOptInTestTarget": "make -C runtime/c/compiler test-csl",
-  "optInBuildOption": "-Denable-csl=true",
-  "testStep": "test-csl",
-  "testSuite": "runtime/zig/test_suite_csl.zig",
+  "removedEmitter": {
+    "removedOn": "2026-12-24",
+    "reason": "The CSL emitter of the Zig TSIR compiler left with the Zig runtime. The C port has its own.",
+    "lastCommit": "0e33d39054b1e4a9bcb4c366bf0d4456948c62fc",
+    "testCommand": "zig build test-csl -Denable-csl=true",
+    "sources": [
+      "runtime/zig/src/compiler/tsir/emit_csl.zig",
+      "runtime/zig/src/compiler/tsir/emit_csl_f16_pack.zig"
+    ]
+  },
   "removedTools": {
     "removedOn": "2026-12-23",
     "reason": "Owner decision: the five tools existed only as Zig builds and the CSL lane is parked.",
@@ -247,5 +250,5 @@
       "gitBlob": "6a57f73d581c35bbe43c4e825842a7913597855e"
     }
   ],
-  "historyPolicy": "The Zig sources of the removed tools are in Git history only. preservedSourceBlobs records their pre-quarantine snapshot at sourceBaseline; removedTools.lastCommit has their last version. Sealed receipts and the migration inventory stay unchanged."
+  "historyPolicy": "The Zig sources are in Git history only. preservedSourceBlobs records their pre-quarantine snapshot at sourceBaseline; removedTools.lastCommit and removedEmitter.lastCommit have their last versions. Sealed receipts and the migration inventory stay unchanged."
 }

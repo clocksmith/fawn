@@ -70,7 +70,7 @@ from pathlib import Path
 import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-CS_PYTHON_SINGULARITY = REPO_ROOT / "runtime" / "zig" / "tools" / "cs_python_singularity.sh"
+CS_PYTHON_SINGULARITY = REPO_ROOT / "bench" / "csl" / "tools" / "cs_python_singularity.sh"
 CS_PYTHON_DIRECT = Path("/home/x/cerebras-sdk-2.10.0/cs_python")
 CHAIN_STEP_ADAPTER = (
     REPO_ROOT / "bench" / "runners" / "csl-runners" / "chain_step_adapter.py"

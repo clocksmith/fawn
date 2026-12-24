@@ -14,7 +14,7 @@
  * TSIR value. f64 formatting: shortest round-trip decimal digits,
  * always rendered in plain decimal notation, matching retained Zig {d}.
  * The shared formatter preserves caller fenv and errno and has edge/seeded
- * actual-Zig differential coverage; see tests/test_f64_format.py. NaN or
+ * pinned coverage; see tests/test_f64_format.py. NaN or
  * Inf f64 values are TSIR_ERR_INVALID, never serialized. */
 
 TsirStatus tsir_canonicalize_semantic(const TsirSemantic *semantic,

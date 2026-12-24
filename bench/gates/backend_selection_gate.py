@@ -16,6 +16,7 @@ for _path_entry in (str(REPO_ROOT), str(BENCH_ROOT)):
 import argparse
 from typing import Any
 
+from bench.lib import doe_runtime_providers
 from bench.lib.bench_utils import load_json_object as load_json
 from native_compare_modules import contracts
 
@@ -162,10 +163,14 @@ def main() -> int:
             for err in errors:
                 failures.append(f"{workload_id}: {err}")
             backend_id = trace_meta.get("backendId")
-            if isinstance(expected_backend, str) and backend_id != expected_backend:
-                failures.append(
-                    f"{workload_id}: backendId mismatch expected={expected_backend} got={backend_id!r}"
+            if isinstance(expected_backend, str):
+                allowed = doe_runtime_providers.execution_backends_for_lane(
+                    expected_backend, lane.split("_", 1)[0]
                 )
+                if backend_id not in allowed:
+                    failures.append(
+                        f"{workload_id}: backendId mismatch expected one of {sorted(allowed)} got={backend_id!r}"
+                    )
             if strict_no_fallback and trace_meta.get("fallbackUsed") is True:
                 failures.append(f"{workload_id}: fallbackUsed=true not allowed in strict lane")
 

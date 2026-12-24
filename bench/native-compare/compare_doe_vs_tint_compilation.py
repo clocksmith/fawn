@@ -11,7 +11,7 @@ Usage:
         --config bench/native-compare/compare_doe_vs_tint.config.json
 
 Requirements:
-    - Doe compilation benchmark binary: zig-out/bin/doe-compilation-bench
+    - Doe compiler and benchmark: make -C runtime/c/compiler compiler-core && make -C runtime/c/shader bench-bin
     - Tint binary (Release build): bench/vendor/dawn/out/Release/tint
     - Both must be built before running.
 
@@ -71,7 +71,7 @@ TARGET_MAP = {"msl": "msl", "spirv": "spirv", "hlsl": "hlsl"}
 TINT_BENCHMARK_TARGET_MAP = {"msl": "GenerateMSL", "spirv": "GenerateSPIRV", "hlsl": "GenerateHLSL"}
 DEFAULT_TINT_WARM_MIN_TIME = "0.01s"
 DEFAULT_TINT_WARM_REPETITIONS = 9
-DEFAULT_DOE_EMIT_BINARY = "runtime/zig/zig-out/bin/doe-runtime-compile-report"
+DEFAULT_DOE_EMIT_BINARY = "runtime/c/compiler/build/doe-compiler-c"
 SCHEMA_VERSION = 3
 CLAIMABLE_REQUIRED_PHASES = ("parse", "sema", "lower", "emit", "total")
 DIAGNOSTIC_MESSAGE_LIMIT = 500
@@ -133,7 +133,7 @@ def parse_args():
     parser.add_argument(
         "--doe-emit-binary",
         default=DEFAULT_DOE_EMIT_BINARY,
-        help="Doe compiler-report binary used to emit validation-bound MSL outputs.",
+        help="Doe compiler command that writes the outputs to validate.",
     )
     return parser.parse_args()
 
@@ -398,7 +398,7 @@ def run_doe_bench(cfg, shaders, target, out_path, dry_run):
     doe_bin = REPO_ROOT / cfg["baseline"]["binaryPath"]
     if not doe_bin.exists() and not dry_run:
         print(f"error: Doe binary not found: {doe_bin}", file=sys.stderr)
-        print("  Build with: cd runtime/zig && zig build bench-compilation", file=sys.stderr)
+        print("  Build with: make -C runtime/c/compiler compiler-core && make -C runtime/c/shader bench-bin", file=sys.stderr)
         sys.exit(1)
     results = {}
     calibration = None
@@ -671,22 +671,17 @@ def compile_doe_evidence_output(shader, target, record, evidence_dir, doe_emit_b
     row_dir.mkdir(parents=True, exist_ok=True)
     output_name = "output.msl" if schema_target == "msl" else "output.spv"
     output_path = row_dir / output_name
-    receipt_path = row_dir / "compile-report.json"
+    # The compiler refuses to replace a file, so a rerun drops its own old output.
+    output_path.unlink(missing_ok=True)
     cmd = [
         str(doe_bin),
         "--shader-path",
         shader["path"],
-        "--shader-name",
-        shader["name"],
         "--target",
         schema_target,
         "--out",
-        str(receipt_path),
+        str(output_path),
     ]
-    if schema_target == "msl":
-        cmd.extend(["--emit-msl", str(output_path)])
-    else:
-        cmd.extend(["--emit-spirv", str(output_path)])
     proc = subprocess.run(cmd, check=False, capture_output=True, text=True)
     if proc.returncode != 0 or not output_path.is_file():
         diagnostic_path = row_dir / "compile.stderr.txt"
@@ -710,32 +705,25 @@ def compile_doe_evidence_output(shader, target, record, evidence_dir, doe_emit_b
             validation_message_text=validation_message,
         )
 
-    compile_report = {}
-    try:
-        compile_report = json.loads(receipt_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        compile_report = {}
-    phase_timings_ns = normalize_phase_timings_ns(compile_report.get("phaseTimingsNs"))
-
+    # The compiler times nothing itself, so a row has a total from the benchmark
+    # and no phases. That keeps it diagnostic: a claim needs every phase.
     phase_total_ns = get_record_total_ns(record, "doe")
-    if phase_total_ns <= 0 and not phase_timings_ns:
+    if phase_total_ns <= 0:
         return make_compiler_result(
             status="failed",
             diagnostic_code="missing_doe_timing_evidence",
-            diagnostic_message_text="Doe timing evidence is missing from phase timings and comparison records",
+            diagnostic_message_text="Doe timing evidence is missing from comparison records",
         )
 
     return make_compiler_result(
         status="ok",
         diagnostic_code="",
         output_sha256=file_sha256(output_path),
-        ir_sha256=file_sha256(receipt_path) if receipt_path.is_file() else None,
         output_path=repo_relative(output_path),
         validation_status="passed",
         validation_tool=validation["tool"],
         phase_total_ns=phase_total_ns,
-        phase_timings_ns=phase_timings_ns,
-        receipt_path=repo_relative(receipt_path),
+        receipt_path=repo_relative(output_path),
     )
 
 

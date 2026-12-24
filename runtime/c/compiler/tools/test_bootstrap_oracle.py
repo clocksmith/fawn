@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Exercise the C bootstrap oracle against independent hashes and retained Zig."""
+"""Exercise the C bootstrap oracle against independent hashes."""
 from __future__ import annotations
 
 import argparse
@@ -33,10 +33,8 @@ def buffer(elem: str, shape: list[int], values: list[float | int]) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--c-oracle", type=Path, required=True)
-    parser.add_argument("--zig-oracle", type=Path)
     args = parser.parse_args()
     c_binary = args.c_oracle.resolve()
-    zig_binary = args.zig_oracle.resolve() if args.zig_oracle else None
     checks = 0
     with tempfile.TemporaryDirectory(prefix="fawn-oracle-") as directory:
         path = Path(directory) / "inputs.json"
@@ -48,11 +46,6 @@ def main() -> int:
             path.write_bytes(raw if raw is not None else json.dumps(doc).encode())
             command = ["--kernel", kernel, "--inputs", str(path), *(extra or [])]
             result = run(c_binary, command)
-            if zig_binary:
-                reference = run(zig_binary, command)
-                assert (result.returncode == 0) == (reference.returncode == 0), (
-                    kernel, doc, result, reference)
-                assert result.stdout == reference.stdout, (kernel, doc, result, reference)
             if status is None:
                 assert result.returncode != 0 and not result.stdout, result
             else:
@@ -137,19 +130,13 @@ def main() -> int:
             assert result.returncode != 0
             assert json.loads(result.stdout)["detail"] == "invalid arguments"
             assert b"usage:" in result.stderr
-            if zig_binary:
-                reference = run(zig_binary, command)
-                assert reference.returncode != 0 and result.stdout == reference.stdout
             checks += 1
         for target in [Path(directory) / "missing", Path(directory)]:
             command = ["--kernel", "gather", "--inputs", str(target)]
             result = run(c_binary, command)
             assert result.returncode != 0 and not result.stdout
-            if zig_binary:
-                reference = run(zig_binary, command)
-                assert reference.returncode != 0 and not reference.stdout
             checks += 1
-    print(f"bootstrap oracle: {checks} checks passed" + (" (C/Zig differential)" if zig_binary else ""))
+    print(f"bootstrap oracle: {checks} checks passed")
     return 0
 
 

@@ -17,7 +17,7 @@ FORBIDDEN_CSL_TOKENS = (
 
 SOURCE_SCAN_ROOTS = (
     REPO_ROOT / "examples" / "csl",
-    REPO_ROOT / "runtime" / "zig" / "examples" / "simulator",
+    REPO_ROOT / "bench" / "csl" / "examples" / "simulator",
     REPO_ROOT / "runtime" / "c" / "compiler" / "src" / "csl",
 )
 
@@ -28,7 +28,7 @@ SOURCE_SKIP_FILES = {REPO_ROOT / "runtime" / "c" / "compiler" / "src" / "csl" / 
 
 VERSION_SCAN_ROOTS = (
     REPO_ROOT / "examples",
-    REPO_ROOT / "runtime" / "zig" / "examples",
+    REPO_ROOT / "bench" / "csl" / "examples",
 )
 
 LAYER_BLOCK_CSL_SOURCE = REPO_ROOT / (

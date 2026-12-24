@@ -71,7 +71,7 @@ def parse_args() -> argparse.Namespace:
         help="Optional executor id. When set, resolves the command template from the executor registry.",
     )
     parser.add_argument("--command-template", default=(
-        "runtime/zig/zig-out/bin/doe-zig-runtime"
+        "runtime/c/runtime-cli/bin/doe-c-runtime"
         " --commands {commands}"
         " --quirks {quirks}"
         " --vendor {vendor}"
@@ -555,7 +555,7 @@ def main() -> int:
         "backend": args.backend,
         "executorId": args.executor_id,
         "toolchains": {
-            "zig": "unknown",
+            "c": "unknown",
             "lean": "unknown",
         },
         "workloadId": workload.workload_id,

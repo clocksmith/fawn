@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fingerprint compiled CSL ELFs across the runtime-ready fixtures.
 
-Walks every fixture under runtime/zig/examples/simulator/*-runtime/
+Walks every fixture under bench/csl/examples/simulator/*-runtime/
 whose `compile/compiled/<name>/bin/` directory has ELF artifacts, hashes
 each ELF with SHA-256, and emits a consolidated fingerprint JSON. The
 artifact is schema-registered so any future emitter or cslc change that
@@ -27,7 +27,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 FIXTURE_ROOTS = [
-    "runtime/zig/examples/simulator",
+    "bench/csl/examples/simulator",
 ]
 PROBE_ROOTS = [
     "bench/out/cslc-grid-probe/compile-outputs",

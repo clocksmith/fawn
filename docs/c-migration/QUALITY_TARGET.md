@@ -25,8 +25,8 @@ An achieved-50% claim requires both:
    denominator never replaces the baseline or raises the headline ceiling.
 
 Unknown spans, missing source/counts or incomplete consumer closure block the claim.
-The 77,949-line ceiling is an engineering target for this claim. Runtime
-retirement follows the [consumer and backend criteria](MIGRATION.md#zig-maintenance-and-retirement).
+The 77,949-line ceiling is an engineering target for this claim. It was not a condition
+for [removing Zig](MIGRATION.md#what-was-compared-before-zig-was-removed).
 The reported 12% reduction came from a filename-filtered estimate. Measure the
 source, build dependencies and packed footprint required for the same supported
 features on both sides before claiming a reduction.

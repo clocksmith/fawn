@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { requestAdapter, globals } from '../../src/native.js';
 
-const shader = readFileSync(new URL('../../../../runtime/zig/src/backend/vulkan/vk_timestamp_normalize.wgsl', import.meta.url), 'utf8');
+const shader = readFileSync(new URL('../../../../runtime/c/backends/vulkan/reference/vk_timestamp_normalize.wgsl', import.meta.url), 'utf8');
 const policy = JSON.parse(readFileSync(new URL('../../../../config/vulkan-timestamp-policy.json', import.meta.url), 'utf8'));
 const COUNT = 257;
 const UINT64_MASK = (1n << 64n) - 1n;

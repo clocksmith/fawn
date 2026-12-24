@@ -79,10 +79,7 @@ jobs:
           if [[ "${PLATFORM_ID}" == "amd-vulkan" ]]; then
             browser/chromium/scripts/bringup-linux.sh --mode release
           fi
-          (
-            cd runtime/zig
-            zig build dropin-full -Doptimize=ReleaseFast
-          )
+          python3 bench/tools/stage_doe_c_package.py
           npm ci --prefix browser/chromium
           browser/chromium/scripts/preflight.sh --mode bench
           git status --short | tee "${RUNNER_TEMP}/git-status-after-fawn-preflight.txt"

@@ -1,20 +1,6 @@
 {
-  "reference": "Zig 0.15.2 ReleaseSafe module-core-runner built from retained source; host-only models/calculation",
-  "sourceSha256": {
-    "runtime/zig/src/full/modules/services/compute_services.zig": "44833f669a1a87cf4aa9b1e078afd8d98dd9a7a3f1d82b734e34aca6414b25e5",
-    "runtime/zig/src/full/modules/services/resource_scheduler.zig": "939aed4253b237c5a19bf71c4d9fe9b4d5005e94e610d73bfeab93ceb3f51ac8",
-    "runtime/zig/src/full/modules/rendering/effects_pipeline.zig": "57aad4b93182d146677ba340d2bd4547b1b7453cbe9a15bd62ee6f9002977947",
-    "runtime/zig/src/full/modules/rendering/path_engine.zig": "2bbddf3a021c7240bdccce8d6d11f5d591507af9f73d527f07a7f0c146a93c2c",
-    "runtime/zig/src/full/modules/rendering/sdf_renderer.zig": "07a253103eba356f6811af8fb22fa404ad6ccb5dcd397bc2b4b3e7286b51ed95",
-    "runtime/zig/src/cli/module_runner_cli.zig": "84b5b3e52db9e9f65dc0ca491c68b19f094c289a04366aee3ede52578aa820e2",
-    "runtime/zig/src/contracts/artifact.zig": "77932d4f9c1efc749cdb3f5326b102f5fc3474e4ad091156b4ee4d0501c9cf1b",
-    "runtime/zig/src/runtime/numeric_stability/policy.zig": "c96d43a8ceb424a61fc5c3ac16c7f0bbeb19e6a247005a7030ee2916532450f1",
-    "runtime/zig/src/runtime/numeric_stability/trace_meta.zig": "0182079deff043040f14326887fc60be7bcda45bfe8cf9865102821e053a27da",
-    "runtime/zig/src/runtime/numeric_stability/service/numeric_stability.zig": "898323022083ea942c0f92faf8d32035c7d47668f0c3502b5c4090383209c923",
-    "runtime/zig/src/runtime/numeric_stability/service/numeric_stability_eval.zig": "421b9138de0303f060b2eb31d4725861a590b49e187b01a0485ec756ad0d37df",
-    "runtime/zig/src/runtime/numeric_stability/service/numeric_stability_io.zig": "f0dfeca11d7d0bcb771a5d90d6d2919b8728de86943b6fa00e0b769f3d04d05e",
-    "runtime/zig/src/runtime/numeric_stability/service/numeric_stability_types.zig": "96193c7896922ef0cf54b6cd131d0143a862e9d5203c136c4e007b7f72374820"
-  },
+  "reference": "Zig 0.15.2 ReleaseSafe module-core-runner; host-only models/calculation",
+  "referenceTree": "93af867022ef0f8d6fa933e23df4311b9bf1289d",
   "cases": {
     "fawn-compute-services": {
       "schemaVersion": 1,

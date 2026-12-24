@@ -3,15 +3,13 @@
 The Cerebras (CSL) lane is preserved but parked. No default build, package or
 native gate depends on it, and its state is no evidence about a native backend.
 The [quarantine manifest](../config/csl-quarantine.json) names its sources and
-the removed tools.
+what was removed.
 
 ## What runs today
 
 - The C port of the CSL compiler and its tests: `make -C runtime/c/compiler test-csl`.
-- The CSL emitter of the Zig TSIR compiler. From `runtime/zig`,
-  `zig build test-csl -Denable-csl=true` tests it, and
-  `zig build tsir-bootstrap-manifest-inputs -Denable-csl=true` uses it for the
-  twelve TSIR manifest fixtures. Ordinary Zig builds leave it out.
+- The C generator of the TSIR manifest fixtures, for nine of the twelve. The three
+  for Cerebras (`wse3`) stay as the Zig compiler last wrote them.
 - The Python runners and drivers, on CSL that is already generated. Running them
   needs the Cerebras SDK and access to it.
 - Backend-matrix generation includes CSL only with `--include-csl`; without it the
@@ -50,6 +48,14 @@ line, and stop with an error when the tool is in neither.
 
 The [migration inventory](c-migration/zig-inventory.json) and sealed receipts
 still name the removed sources; they are history and stay unchanged.
+
+## Removed emitter
+
+The Zig TSIR compiler had a CSL emitter of its own. It was removed with the rest of
+the Zig runtime on 2026-12-24. The C port has the same emitter; that both write the
+same CSL has not been shown. The last commit with the Zig one is
+`0e33d39054b1e4a9bcb4c366bf0d4456948c62fc`. In `runtime/zig` of that commit,
+`zig build test-csl -Denable-csl=true` tests it.
 
 ## Re-entry
 

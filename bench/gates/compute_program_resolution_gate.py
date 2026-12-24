@@ -8,9 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from bench.gates.compute_program_gate import digest, validate_run
-from bench.gates.command_storage_review_gate import verify_execution_sequence
 from bench.lib.compute_program_resolution import (
-    cpu_profile_rows, process_blocks, summarize_blocks,
+    cpu_profile_rows, process_blocks, summarize_blocks, verify_execution_sequence,
 )
 from bench.lib.compute_program_package import load_qualification
 from bench.runners.run_compute_program_calibration import load_policy

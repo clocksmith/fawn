@@ -1,7 +1,7 @@
 # Doe Python style guide
 
-This guide is the Python style contract for `bench/`, `pipeline/`, `scripts/`,
-and Python helper tooling under `runtime/zig/tools/`.
+This guide is the Python style contract for `bench/`, `pipeline/` and
+`scripts/`.
 
 ## Core principles
 
@@ -50,7 +50,7 @@ and Python helper tooling under `runtime/zig/tools/`.
   `detect_repo_root`)
 - Classes: `PascalCase` (`ToggleHit`, `SchemaTargetEntry`)
 - Variables and fields: `snake_case` (`toggle_candidates`, `scanned_files`)
-- Constants: `UPPER_SNAKE_CASE` (`HASH_SEED`, `ZIG_MAX_LINES`,
+- Constants: `UPPER_SNAKE_CASE` (`HASH_SEED`, `MAX_LINES`,
   `DEFAULT_ALLOWED_SUFFIXES`)
 - Private functions: leading underscore (`_infer_schema_path`,
   `_format_path`)

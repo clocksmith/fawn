@@ -55,7 +55,6 @@ jobs:
           Get-CimInstance Win32_VideoController |
             ConvertTo-Json -Depth 5 |
             Out-File "$env:EVIDENCE_ROOT\logs\video-controller.json"
-          zig version | Out-File "$env:EVIDENCE_ROOT\logs\zig-version.log"
           node --version | Out-File "$env:EVIDENCE_ROOT\logs\node-version.log"
           python bench/runners/preflight_d3d12_host.py --json 2>&1 |
             Tee-Object -FilePath "$env:EVIDENCE_ROOT\logs\d3d12-preflight.log"
@@ -67,37 +66,52 @@ jobs:
           if ($status) {
             throw 'preflight changed tracked repository files'
           }
-      - name: Build full Doe runtime
+      - name: Verify the pinned official DXC SDK package
         shell: pwsh
         run: |
-          Push-Location runtime/zig
-          zig build dropin-full -Doptimize=ReleaseFast 2>&1 |
-            Tee-Object -FilePath "$env:EVIDENCE_ROOT\logs\zig-dropin-full.log"
-          $buildExit = $LASTEXITCODE
-          Pop-Location
-          if ($buildExit -ne 0) {
-            throw 'dropin-full build failed'
-          }
-          $status = git status --short
-          $status | Set-Content "$env:EVIDENCE_ROOT\logs\git-status-after-dropin-full.txt"
-          if ($status) {
-            throw 'dropin-full changed tracked repository files'
-          }
-      - name: Run complete migrated-surface gates
+          $ErrorActionPreference = 'Stop'
+          $archive = Join-Path $env:RUNNER_TEMP 'dxc_2026_09_29.zip'
+          Invoke-WebRequest 'https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.9.2609/dxc_2026_09_29.zip' -OutFile $archive
+          $expected = 'ad31b1fc8443175d204f77a611fdb3ef2ec42759bdc2f1167368de24a4a7e7f1'
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw 'DXC digest mismatch' }
+          $root = Join-Path $env:RUNNER_TEMP "dxc-sdk-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          Expand-Archive $archive $root
+          "DXC_ROOT=$root" | Out-File $env:GITHUB_ENV -Encoding utf8 -Append
+          $expected | Set-Content "$env:EVIDENCE_ROOT\dxc-archive.sha256"
+      - name: Build the runtime CLIs for Doe and Dawn
         shell: pwsh
         run: |
-          Push-Location runtime/zig
-          zig build test test-core test-full test-d3d12 test-wgsl import-fence source-layout line-limits webgpu-abi test-inventory bridge-manifest coverage-gate doe-runtime doe-plan-executor 2>&1 |
-            Tee-Object -FilePath "$env:EVIDENCE_ROOT\logs\zig-complete-gates.log"
-          $gateExit = $LASTEXITCODE
-          Pop-Location
-          if ($gateExit -ne 0) {
-            throw 'migrated-surface gates failed'
+          $ErrorActionPreference = 'Stop'
+          $env:PYTHONDONTWRITEBYTECODE = '1'
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $installation = (& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath).Trim()
+          if (!$installation) { throw 'Windows SDK developer toolchain unavailable' }
+          $devcmd = Join-Path $installation 'Common7/Tools/VsDevCmd.bat'
+          $work = Join-Path $env:RUNNER_TEMP "doe-c-d3d12-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory $work | Out-Null
+          $steps = [ordered]@{
+            'c-package' = 'python runtime/c/tools/build-native-package.py --ref HEAD --build "' + $work + '\build" --destination "' + $work + '\stage" --dxc-root "' + $env:DXC_ROOT + '"'
+            'c-cli' = 'python runtime/c/runtime-cli/tools/build_windows.py --out "' + $work + '\cli" --native-dir "' + $work + '\build\objects"'
+            'dawn-cli' = 'python runtime/c/runtime-cli/tools/build_windows_dawn.py --out "' + $work + '\dawn"'
+          }
+          foreach ($name in $steps.Keys) {
+            & cmd.exe /d /s /c ('call "' + $devcmd + '" -arch=x64 >nul && ' + $steps[$name]) 2>&1 |
+              Tee-Object -FilePath "$env:EVIDENCE_ROOT\logs\$name.log"
+            if ($LASTEXITCODE -ne 0) { throw "$name build failed" }
+          }
+          $bin = 'runtime/c/runtime-cli/bin'
+          New-Item -ItemType Directory -Force $bin | Out-Null
+          foreach ($file in Get-ChildItem "$work\cli\*", "$work\dawn\cli\*" -Include *.exe, *.dll) {
+            $target = Join-Path $bin $file.Name
+            if ((Test-Path $target) -and (Get-FileHash $target).Hash -ne (Get-FileHash $file).Hash) {
+              throw "the two CLIs need different copies of $($file.Name)"
+            }
+            Copy-Item $file $target
           }
           $status = git status --short
-          $status | Set-Content "$env:EVIDENCE_ROOT\logs\git-status-after-zig-gates.txt"
+          $status | Set-Content "$env:EVIDENCE_ROOT\logs\git-status-after-build.txt"
           if ($status) {
-            throw 'Zig gates changed tracked repository files'
+            throw 'the build changed tracked repository files'
           }
       - name: Run governed physical D3D12 lane
         shell: pwsh

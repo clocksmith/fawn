@@ -3,7 +3,7 @@
 
 Mitigates "Real-weight pin + smoke-contract audit" from the Qwen
 north-star checklist. Walks
-``runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json`` and
+``bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json`` and
 verifies, per step:
 
   - ``op`` is registered in the exec-v1 op table of the CSL compiler
@@ -50,7 +50,7 @@ from bench.tools._receipt_hash_guard import (  # noqa: E402
 
 DEFAULT_SMOKE_CONFIG = (
     REPO_ROOT
-    / "runtime/zig/examples/execution-v1/qwen-3-6-27b-smoke.json"
+    / "bench/csl/examples/execution-v1/qwen-3-6-27b-smoke.json"
 )
 DEFAULT_OPTOSPEC_SOURCE = (
     REPO_ROOT / "runtime/c/compiler/src/csl/csl_exec_v1.c"

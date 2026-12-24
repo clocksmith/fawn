@@ -5,14 +5,7 @@
   "runRootTemplate": "bench/out/external-projects/{actorId}/{runId}",
   "sourceCommandTimeoutSeconds": 600,
   "workloadCommandTimeoutSeconds": 7200,
-  "bootstrapCommands": [
-    {
-      "id": "bootstrap-zig",
-      "command": ["python3", "bench/tools/bootstrap_zig.py"],
-      "workingDirectory": ".",
-      "timeoutSeconds": 600
-    }
-  ],
+  "bootstrapCommands": [],
   "versionCommands": [
     {
       "id": "git",
@@ -29,12 +22,6 @@
     {
       "id": "npm",
       "command": ["npm", "--version"],
-      "workingDirectory": ".",
-      "timeoutSeconds": 30
-    },
-    {
-      "id": "zig",
-      "command": [".tooling/zig-0.15.2/zig", "version"],
       "workingDirectory": ".",
       "timeoutSeconds": 30
     }
@@ -97,9 +84,9 @@
   "doePreparation": {
     "commonCommands": [
       {
-        "id": "build-doe-dropin",
-        "command": ["../../.tooling/zig-0.15.2/zig", "build", "dropin", "-Doptimize=ReleaseFast"],
-        "workingDirectory": "runtime/zig",
+        "id": "stage-doe-c-package",
+        "command": ["python3", "bench/tools/stage_doe_c_package.py"],
+        "workingDirectory": ".",
         "timeoutSeconds": 1800
       }
     ],
@@ -135,8 +122,8 @@
         "path": "packages/doe-gpu/src/index.js"
       },
       {
-        "id": "doe-build-metadata",
-        "path": "runtime/zig/zig-out/share/doe-build-metadata.json"
+        "id": "doe-c-package-manifest",
+        "path": "{doeCStage}/MANIFEST.json"
       },
       {
         "id": "doe-node-addon",
@@ -147,19 +134,19 @@
       "linux": [
         {
           "id": "doe-native-library-linux",
-          "path": "runtime/zig/zig-out/lib/libwebgpu_doe.so"
+          "path": "{doeCStage}/lib/libwebgpu_doe_c.so"
         }
       ],
       "darwin": [
         {
           "id": "doe-native-library-darwin",
-          "path": "runtime/zig/zig-out/lib/libwebgpu_doe.dylib"
+          "path": "{doeCStage}/lib/libwebgpu_doe_c.dylib"
         }
       ],
       "win32": [
         {
           "id": "doe-native-library-win32",
-          "path": "runtime/zig/zig-out/lib/webgpu_doe.dll"
+          "path": "{doeCStage}/bin/webgpu_doe_c.dll"
         }
       ]
     }

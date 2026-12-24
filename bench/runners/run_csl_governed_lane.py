@@ -35,7 +35,6 @@ from bench.lib.csl_tools import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-RUNTIME_ZIG_ROOT = REPO_ROOT / "runtime" / "zig"
 LANE_SCHEMA = REPO_ROOT / "config" / "csl-governed-lane-report.schema.json"
 HOST_PLAN_SCHEMA = REPO_ROOT / "config" / "doe-wgsl-host-plan.schema.json"
 SIM_PLAN_SCHEMA = REPO_ROOT / "config" / "doe-wgsl-simulator-plan.schema.json"
@@ -51,11 +50,11 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--input-json",
-        default="runtime/zig/examples/execution-v1/gemma-3-270m-manifest-smoke.json",
+        default="bench/csl/examples/execution-v1/gemma-3-270m-manifest-smoke.json",
     )
     parser.add_argument(
         "--expected-host-plan",
-        default="runtime/zig/examples/doe-wgsl-host-plan.gemma-3-270m-manifest-smoke.json",
+        default="bench/csl/examples/doe-wgsl-host-plan.gemma-3-270m-manifest-smoke.json",
     )
     parser.add_argument(
         "--host-plan-tool",
@@ -67,7 +66,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--simulator-plan-template",
-        default="runtime/zig/examples/simulator/gemma-3-270m-manifest-smoke/simulator-plan.template.json",
+        default="bench/csl/examples/simulator/gemma-3-270m-manifest-smoke/simulator-plan.template.json",
     )
     parser.add_argument(
         "--driver-executable",
@@ -332,7 +331,7 @@ def main() -> int:
             "--mode",
             "manifest",
         ],
-        cwd=RUNTIME_ZIG_ROOT,
+        cwd=REPO_ROOT,
     )
 
     parity_status = "not-run"

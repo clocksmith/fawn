@@ -19,7 +19,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_EXECUTION_MANIFEST = (
-    "runtime/zig/examples/execution-v1/gemma-4-e2b-smoke.json"
+    "bench/csl/examples/execution-v1/gemma-4-e2b-smoke.json"
 )
 DEFAULT_SOURCE_DIR = os.environ.get(
     "DOE_GEMMA4_E2B_SAFETENSORS_DIR",

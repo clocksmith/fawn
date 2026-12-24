@@ -6,18 +6,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.amd.vulkan.smoke.json",
-      "description": "Doe backend Vulkan vs Dawn delegate Vulkan smoke preset.",
+      "description": "Doe backend Vulkan vs Dawn Vulkan smoke preset.",
       "id": "amd-vulkan-backend-smoke",
-      "baselineExecutorId": "doe_direct_vulkan",
+      "baselineExecutorId": "doe_c_direct_vulkan",
       "mode": "default",
       "preset": "smoke",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_vulkan",
+          "executorId": "doe_c_direct_vulkan",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_vulkan",
+          "executorId": "dawn_direct_vulkan",
           "product": "dawn"
         }
       },
@@ -26,7 +26,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_vulkan",
+      "comparisonExecutorId": "dawn_direct_vulkan",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -37,18 +37,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.amd.vulkan.smoke.gpu.json",
-      "description": "Doe backend Vulkan vs Dawn delegate Vulkan GPU smoke preset.",
+      "description": "Doe backend Vulkan vs Dawn Vulkan GPU smoke preset.",
       "id": "amd-vulkan-backend-smoke-gpu",
-      "baselineExecutorId": "doe_direct_vulkan",
+      "baselineExecutorId": "doe_c_direct_vulkan",
       "mode": "default",
       "preset": "smoke-gpu",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_vulkan",
+          "executorId": "doe_c_direct_vulkan",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_vulkan",
+          "executorId": "dawn_direct_vulkan",
           "product": "dawn"
         }
       },
@@ -57,7 +57,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_vulkan",
+      "comparisonExecutorId": "dawn_direct_vulkan",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -68,18 +68,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.amd.vulkan.compare-dev.json",
-      "description": "Doe backend Vulkan vs Dawn delegate Vulkan compare-dev preset.",
+      "description": "Doe backend Vulkan vs Dawn Vulkan compare-dev preset.",
       "id": "amd-vulkan-backend-compare-dev",
-      "baselineExecutorId": "doe_direct_vulkan",
+      "baselineExecutorId": "doe_c_direct_vulkan",
       "mode": "default",
       "preset": "compare-dev",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_vulkan",
+          "executorId": "doe_c_direct_vulkan",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_vulkan",
+          "executorId": "dawn_direct_vulkan",
           "product": "dawn"
         }
       },
@@ -88,7 +88,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_vulkan",
+      "comparisonExecutorId": "dawn_direct_vulkan",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -99,18 +99,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.amd.vulkan.compare.json",
-      "description": "Doe backend Vulkan vs Dawn delegate Vulkan compare preset.",
+      "description": "Doe backend Vulkan vs Dawn Vulkan compare preset.",
       "id": "amd-vulkan-backend-compare",
-      "baselineExecutorId": "doe_direct_vulkan",
+      "baselineExecutorId": "doe_c_direct_vulkan",
       "mode": "default",
       "preset": "compare",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_vulkan",
+          "executorId": "doe_c_direct_vulkan",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_vulkan",
+          "executorId": "dawn_direct_vulkan",
           "product": "dawn"
         }
       },
@@ -119,7 +119,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_vulkan",
+      "comparisonExecutorId": "dawn_direct_vulkan",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -130,18 +130,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.amd.vulkan.frontier.json",
-      "description": "Doe backend Vulkan vs Dawn delegate Vulkan frontier preset.",
+      "description": "Doe backend Vulkan vs Dawn Vulkan frontier preset.",
       "id": "amd-vulkan-backend-frontier",
-      "baselineExecutorId": "doe_direct_vulkan",
+      "baselineExecutorId": "doe_c_direct_vulkan",
       "mode": "default",
       "preset": "frontier",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_vulkan",
+          "executorId": "doe_c_direct_vulkan",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_vulkan",
+          "executorId": "dawn_direct_vulkan",
           "product": "dawn"
         }
       },
@@ -150,7 +150,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_vulkan",
+      "comparisonExecutorId": "dawn_direct_vulkan",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -161,18 +161,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.amd.vulkan.explore.json",
-      "description": "Doe backend Vulkan vs Dawn delegate Vulkan explore preset.",
+      "description": "Doe backend Vulkan vs Dawn Vulkan explore preset.",
       "id": "amd-vulkan-backend-explore",
-      "baselineExecutorId": "doe_direct_vulkan",
+      "baselineExecutorId": "doe_c_direct_vulkan",
       "mode": "default",
       "preset": "explore",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_vulkan",
+          "executorId": "doe_c_direct_vulkan",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_vulkan",
+          "executorId": "dawn_direct_vulkan",
           "product": "dawn"
         }
       },
@@ -181,7 +181,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_vulkan",
+      "comparisonExecutorId": "dawn_direct_vulkan",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -192,18 +192,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.amd.vulkan.release.json",
-      "description": "Doe backend Vulkan vs Dawn delegate Vulkan release preset.",
+      "description": "Doe backend Vulkan vs Dawn Vulkan release preset.",
       "id": "amd-vulkan-backend-release",
-      "baselineExecutorId": "doe_direct_vulkan",
+      "baselineExecutorId": "doe_c_direct_vulkan",
       "mode": "default",
       "preset": "release",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_vulkan",
+          "executorId": "doe_c_direct_vulkan",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_vulkan",
+          "executorId": "dawn_direct_vulkan",
           "product": "dawn"
         }
       },
@@ -212,7 +212,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_vulkan",
+      "comparisonExecutorId": "dawn_direct_vulkan",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -223,18 +223,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.apple.metal.smoke.json",
-      "description": "Doe backend Metal vs Dawn delegate Metal smoke preset.",
+      "description": "Doe backend Metal vs Dawn Metal smoke preset.",
       "id": "apple-metal-backend-smoke",
-      "baselineExecutorId": "doe_direct_metal",
+      "baselineExecutorId": "doe_c_direct_metal",
       "mode": "default",
       "preset": "smoke",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_metal",
+          "executorId": "doe_c_direct_metal",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_metal",
+          "executorId": "dawn_c_direct_metal",
           "product": "dawn"
         }
       },
@@ -243,7 +243,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_metal",
+      "comparisonExecutorId": "dawn_c_direct_metal",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -254,18 +254,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.apple.metal.compare-dev.json",
-      "description": "Doe backend Metal vs Dawn delegate Metal compare-dev preset.",
+      "description": "Doe backend Metal vs Dawn Metal compare-dev preset.",
       "id": "apple-metal-backend-compare-dev",
-      "baselineExecutorId": "doe_direct_metal",
+      "baselineExecutorId": "doe_c_direct_metal",
       "mode": "default",
       "preset": "compare-dev",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_metal",
+          "executorId": "doe_c_direct_metal",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_metal",
+          "executorId": "dawn_c_direct_metal",
           "product": "dawn"
         }
       },
@@ -274,7 +274,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_metal",
+      "comparisonExecutorId": "dawn_c_direct_metal",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -285,18 +285,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.apple.metal.compare.json",
-      "description": "Doe backend Metal vs Dawn delegate Metal compare preset.",
+      "description": "Doe backend Metal vs Dawn Metal compare preset.",
       "id": "apple-metal-backend-compare",
-      "baselineExecutorId": "doe_direct_metal",
+      "baselineExecutorId": "doe_c_direct_metal",
       "mode": "default",
       "preset": "compare",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_metal",
+          "executorId": "doe_c_direct_metal",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_metal",
+          "executorId": "dawn_c_direct_metal",
           "product": "dawn"
         }
       },
@@ -305,7 +305,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_metal",
+      "comparisonExecutorId": "dawn_c_direct_metal",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -316,18 +316,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.apple.metal.frontier.json",
-      "description": "Doe backend Metal vs Dawn delegate Metal frontier preset.",
+      "description": "Doe backend Metal vs Dawn Metal frontier preset.",
       "id": "apple-metal-backend-frontier",
-      "baselineExecutorId": "doe_direct_metal",
+      "baselineExecutorId": "doe_c_direct_metal",
       "mode": "default",
       "preset": "frontier",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_metal",
+          "executorId": "doe_c_direct_metal",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_metal",
+          "executorId": "dawn_c_direct_metal",
           "product": "dawn"
         }
       },
@@ -336,7 +336,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_metal",
+      "comparisonExecutorId": "dawn_c_direct_metal",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -347,18 +347,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.apple.metal.explore.json",
-      "description": "Doe backend Metal vs Dawn delegate Metal explore preset.",
+      "description": "Doe backend Metal vs Dawn Metal explore preset.",
       "id": "apple-metal-backend-explore",
-      "baselineExecutorId": "doe_direct_metal",
+      "baselineExecutorId": "doe_c_direct_metal",
       "mode": "default",
       "preset": "explore",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_metal",
+          "executorId": "doe_c_direct_metal",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_metal",
+          "executorId": "dawn_c_direct_metal",
           "product": "dawn"
         }
       },
@@ -367,7 +367,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_metal",
+      "comparisonExecutorId": "dawn_c_direct_metal",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -378,18 +378,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.apple.metal.release.json",
-      "description": "Doe backend Metal vs Dawn delegate Metal release preset.",
+      "description": "Doe backend Metal vs Dawn Metal release preset.",
       "id": "apple-metal-backend-release",
-      "baselineExecutorId": "doe_direct_metal",
+      "baselineExecutorId": "doe_c_direct_metal",
       "mode": "default",
       "preset": "release",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_metal",
+          "executorId": "doe_c_direct_metal",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_metal",
+          "executorId": "dawn_c_direct_metal",
           "product": "dawn"
         }
       },
@@ -398,7 +398,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_metal",
+      "comparisonExecutorId": "dawn_c_direct_metal",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -409,18 +409,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.apple.metal.breadth.json",
-      "description": "Doe backend Metal vs Dawn delegate Metal breadth preset.",
+      "description": "Doe backend Metal vs Dawn Metal breadth preset.",
       "id": "apple-metal-backend-breadth",
-      "baselineExecutorId": "doe_direct_metal",
+      "baselineExecutorId": "doe_c_direct_metal",
       "mode": "default",
       "preset": "breadth",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_metal",
+          "executorId": "doe_c_direct_metal",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_metal",
+          "executorId": "dawn_c_direct_metal",
           "product": "dawn"
         }
       },
@@ -429,7 +429,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_metal",
+      "comparisonExecutorId": "dawn_c_direct_metal",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -442,15 +442,15 @@
       "configPath": "bench/native-compare/compare.config.apple.metal.gemma64.ir.json",
       "description": "Standalone Doe plan Metal vs standalone Dawn plan Metal on the Gemma64 shaped runtime workload.",
       "id": "apple-metal-gemma64-plan",
-      "baselineExecutorId": "doe_direct_plan_metal",
+      "baselineExecutorId": "doe_c_direct_plan_metal",
       "mode": "default",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_plan_metal",
+          "executorId": "doe_c_direct_plan_metal",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_direct_metal",
+          "executorId": "dawn_c_direct_plan_metal",
           "product": "dawn"
         }
       },
@@ -459,7 +459,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_direct_metal",
+      "comparisonExecutorId": "dawn_c_direct_plan_metal",
       "runtimeHost": "none",
       "surface": "plan",
       "temperature": "default",
@@ -473,15 +473,15 @@
       "configPath": "bench/native-compare/compare.config.apple.metal.gemma1b.ir.json",
       "description": "Standalone Doe plan Metal vs standalone Dawn plan Metal on the Gemma1B shaped runtime workload.",
       "id": "apple-metal-gemma1b-plan",
-      "baselineExecutorId": "doe_direct_plan_metal",
+      "baselineExecutorId": "doe_c_direct_plan_metal",
       "mode": "default",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_plan_metal",
+          "executorId": "doe_c_direct_plan_metal",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_direct_metal",
+          "executorId": "dawn_c_direct_plan_metal",
           "product": "dawn"
         }
       },
@@ -490,7 +490,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_direct_metal",
+      "comparisonExecutorId": "dawn_c_direct_plan_metal",
       "runtimeHost": "none",
       "surface": "plan",
       "temperature": "default",
@@ -504,15 +504,15 @@
       "configPath": "bench/native-compare/compare.config.apple.metal.gemma270m.literal.ir.json",
       "description": "Standalone Doe plan Metal vs standalone Dawn plan Metal on the more literal Gemma270M workload.",
       "id": "apple-metal-gemma270m-literal-plan",
-      "baselineExecutorId": "doe_direct_plan_metal",
+      "baselineExecutorId": "doe_c_direct_plan_metal",
       "mode": "default",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_plan_metal",
+          "executorId": "doe_c_direct_plan_metal",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_direct_metal",
+          "executorId": "dawn_c_direct_plan_metal",
           "product": "dawn"
         }
       },
@@ -521,7 +521,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_direct_metal",
+      "comparisonExecutorId": "dawn_c_direct_plan_metal",
       "runtimeHost": "none",
       "surface": "plan",
       "temperature": "default",
@@ -1173,18 +1173,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.local.d3d12.smoke.json",
-      "description": "Doe backend D3D12 vs Dawn delegate D3D12 smoke preset.",
+      "description": "Doe backend D3D12 vs Dawn D3D12 smoke preset.",
       "id": "local-d3d12-backend-smoke",
-      "baselineExecutorId": "doe_direct_d3d12",
+      "baselineExecutorId": "doe_c_direct_d3d12",
       "mode": "default",
       "preset": "smoke",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_d3d12",
+          "executorId": "doe_c_direct_d3d12",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_d3d12",
+          "executorId": "dawn_c_direct_d3d12",
           "product": "dawn"
         }
       },
@@ -1193,7 +1193,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_d3d12",
+      "comparisonExecutorId": "dawn_c_direct_d3d12",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -1204,18 +1204,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.local.d3d12.compare-dev.json",
-      "description": "Doe backend D3D12 vs Dawn delegate D3D12 compare-dev preset.",
+      "description": "Doe backend D3D12 vs Dawn D3D12 compare-dev preset.",
       "id": "local-d3d12-backend-compare-dev",
-      "baselineExecutorId": "doe_direct_d3d12",
+      "baselineExecutorId": "doe_c_direct_d3d12",
       "mode": "default",
       "preset": "compare-dev",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_d3d12",
+          "executorId": "doe_c_direct_d3d12",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_d3d12",
+          "executorId": "dawn_c_direct_d3d12",
           "product": "dawn"
         }
       },
@@ -1224,7 +1224,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_d3d12",
+      "comparisonExecutorId": "dawn_c_direct_d3d12",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -1235,18 +1235,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.local.d3d12.compare.json",
-      "description": "Doe backend D3D12 vs Dawn delegate D3D12 compare preset.",
+      "description": "Doe backend D3D12 vs Dawn D3D12 compare preset.",
       "id": "local-d3d12-backend-compare",
-      "baselineExecutorId": "doe_direct_d3d12",
+      "baselineExecutorId": "doe_c_direct_d3d12",
       "mode": "default",
       "preset": "compare",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_d3d12",
+          "executorId": "doe_c_direct_d3d12",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_d3d12",
+          "executorId": "dawn_c_direct_d3d12",
           "product": "dawn"
         }
       },
@@ -1255,7 +1255,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_d3d12",
+      "comparisonExecutorId": "dawn_c_direct_d3d12",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -1266,18 +1266,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.local.d3d12.frontier.json",
-      "description": "Doe backend D3D12 vs Dawn delegate D3D12 frontier preset.",
+      "description": "Doe backend D3D12 vs Dawn D3D12 frontier preset.",
       "id": "local-d3d12-backend-frontier",
-      "baselineExecutorId": "doe_direct_d3d12",
+      "baselineExecutorId": "doe_c_direct_d3d12",
       "mode": "default",
       "preset": "frontier",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_d3d12",
+          "executorId": "doe_c_direct_d3d12",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_d3d12",
+          "executorId": "dawn_c_direct_d3d12",
           "product": "dawn"
         }
       },
@@ -1286,7 +1286,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_d3d12",
+      "comparisonExecutorId": "dawn_c_direct_d3d12",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -1297,18 +1297,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.local.d3d12.explore.json",
-      "description": "Doe backend D3D12 vs Dawn delegate D3D12 explore preset.",
+      "description": "Doe backend D3D12 vs Dawn D3D12 explore preset.",
       "id": "local-d3d12-backend-explore",
-      "baselineExecutorId": "doe_direct_d3d12",
+      "baselineExecutorId": "doe_c_direct_d3d12",
       "mode": "default",
       "preset": "explore",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_d3d12",
+          "executorId": "doe_c_direct_d3d12",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_d3d12",
+          "executorId": "dawn_c_direct_d3d12",
           "product": "dawn"
         }
       },
@@ -1317,7 +1317,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_d3d12",
+      "comparisonExecutorId": "dawn_c_direct_d3d12",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"
@@ -1328,18 +1328,18 @@
       "boundary": "backend_native",
       "comparisonView": "doe_vs_dawn_delegate",
       "configPath": "bench/native-compare/compare.config.local.d3d12.release.json",
-      "description": "Doe backend D3D12 vs Dawn delegate D3D12 release preset.",
+      "description": "Doe backend D3D12 vs Dawn D3D12 release preset.",
       "id": "local-d3d12-backend-release",
-      "baselineExecutorId": "doe_direct_d3d12",
+      "baselineExecutorId": "doe_c_direct_d3d12",
       "mode": "default",
       "preset": "release",
       "products": {
         "baseline": {
-          "executorId": "doe_direct_d3d12",
+          "executorId": "doe_c_direct_d3d12",
           "product": "doe"
         },
         "comparison": {
-          "executorId": "dawn_delegate_d3d12",
+          "executorId": "dawn_c_direct_d3d12",
           "product": "dawn"
         }
       },
@@ -1348,7 +1348,7 @@
         "doe",
         "dawn"
       ],
-      "comparisonExecutorId": "dawn_delegate_d3d12",
+      "comparisonExecutorId": "dawn_c_direct_d3d12",
       "runtimeHost": "none",
       "surface": "backend",
       "temperature": "default"

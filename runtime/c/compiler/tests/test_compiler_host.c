@@ -31,7 +31,7 @@ static char *load_source(const char *root, size_t *size) {
     char *bytes;
     size_t count;
     int length = snprintf(path, sizeof(path),
-        "%s/runtime/zig/tests/tsir/bootstrap/gather.wgsl", root);
+        "%s/runtime/c/compiler/tests/tsir/bootstrap/gather.wgsl", root);
     if (length < 0 || (size_t)length >= sizeof(path)) {
         return NULL;
     }

@@ -17,7 +17,7 @@ DEFAULT_CELLS_ROOT = (
 )
 DEFAULT_RECEIPTS_ROOT = REPO_ROOT / "bench/out"
 DEFAULT_SMOKE_CONFIG = (
-    REPO_ROOT / "runtime/zig/examples/execution-v1/gemma-4-31b-af16-smoke.json"
+    REPO_ROOT / "bench/csl/examples/execution-v1/gemma-4-31b-af16-smoke.json"
 )
 DEFAULT_OUT = (
     REPO_ROOT

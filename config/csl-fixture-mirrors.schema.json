@@ -33,7 +33,7 @@
     },
     "runtimeMirrorPath": {
       "type": "string",
-      "pattern": "^runtime/zig/examples/[^\\n]+\\.json$"
+      "pattern": "^bench/csl/examples/[^\\n]+\\.json$"
     },
     "reason": {
       "type": "string",

@@ -58,22 +58,14 @@ per-kernel-family parity promotion.
 
 ## How to regenerate
 
-Any change to the bootstrap WGSL, the WGSL frontend, the TSIR schema,
-the planner, the backend emitters, or the target descriptors will
-invalidate these fixtures. Regenerate them with:
+These twelve files are a historical set: the retired Zig compiler wrote them, and
+today's compiler produces different digests. Generate the nine current native
+entries (WebGPU, MSL and SPIR-V) into another directory with:
 
 ```sh
-env PYTHONDONTWRITEBYTECODE=1 python3 bench/tools/generate_tsir_manifest_fixtures.py
+python3 -m bench.tools.generate_tsir_manifest_fixtures --output-dir DIRECTORY
 ```
 
-The generator lowers the pinned WGSL bootstrap kernels through Doe IR,
-TSIR semantic, and target realization planning, then calls the
-schema-backed `bench/tools/tsir_manifest_lowering.py` builder to write
-the manifest entries.
-
-**Always regenerate all twelve fixtures together.** The uniformity
-invariants above assume the set moves as a unit; partial regeneration
-(e.g., running the generator against only one kernel after a descriptor
-change) leaves the fixture set internally inconsistent in a way that
-downstream consumers will silently accept and the test above will catch
-only after commit.
+It runs the C manifest tool and calls `bench/tools/tsir_manifest_lowering.py` to
+write the entries. No tool writes the three `wse3` files any more. Replace the
+set as a unit, or the invariants above no longer hold.

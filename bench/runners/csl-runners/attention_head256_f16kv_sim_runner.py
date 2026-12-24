@@ -19,7 +19,7 @@ emit_kernel_body.zig; this hand-authored CSL closes the canary lane
 without adding TSIR-CSL emit-time support. Manifest-shape attention
 remains the open lane.
 
-Usage (via runtime/zig/tools/cs_python_singularity.sh):
+Usage (via bench/csl/tools/cs_python_singularity.sh):
 
   cs_python_singularity.sh attention_head256_f16kv_sim_runner.py \\
     --compile-dir bench/out/csl-real-canary-compile/attention_head256_f16kv/attention_head256_f16kv \\
