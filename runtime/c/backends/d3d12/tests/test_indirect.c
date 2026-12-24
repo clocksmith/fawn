@@ -151,11 +151,45 @@ static void shared_resource_budget(void) {
     finish(owner);
 }
 
+/* A shader that reads its workgroup counts finds them in front of what the GPU runs. */
+static void counted_arguments(void) {
+    doe_dx_context *owner = context();
+    doe_dx_buffer *upload = buffer(owner, DOE_DX_UPLOAD), *arguments = NULL;
+    const unsigned char bytecode[] = {1};
+    const doe_dx_binding_layout counts = {.shader_register=0,.register_space=7,.access=DOE_DX_READ_ONLY,.view=DOE_DX_UNIFORM};
+    doe_dx_dynamic_pipeline_desc description = {.resources={.buffers={bytecode, sizeof(bytecode), &counts, 1}},
+        .workgroup_counts=true};
+    doe_dx_pipeline *shader = NULL;
+    /* The root constants own the register. */
+    assert(doe_dx_pipeline_create_dynamic(owner, &description, &shader, NULL) == DOE_DX_INVALID_ARGUMENT && !shader);
+    description.resources.buffers.binding_count = 0;
+    assert(doe_dx_pipeline_create_dynamic(owner, &description, &shader, NULL) == DOE_DX_OK);
+    assert(doe_dx_buffer_create(owner, 24, DOE_DX_DEFAULT, &arguments, NULL) == DOE_DX_OK);
+    const doe_dx_dynamic_resources resources = {0};
+    doe_dx_commands *work = commands(owner);
+    /* Two copies one after the other fill a buffer; the second alone does not. */
+    assert(doe_dx_commands_copy(work, upload, 0, arguments, 12, 12, NULL) == DOE_DX_OK);
+    assert(doe_dx_commands_dispatch_indirect_dynamic(work, shader, &resources, arguments, 0, NULL) == DOE_DX_UNINITIALIZED);
+    assert(doe_dx_commands_copy(work, upload, 0, arguments, 0, 12, NULL) == DOE_DX_OK);
+    assert(doe_dx_commands_dispatch_indirect_dynamic(work, shader, &resources, arguments, 0, NULL) == DOE_DX_UNINITIALIZED);
+    assert(doe_dx_commands_copy(work, upload, 0, arguments, 12, 12, NULL) == DOE_DX_OK);
+    assert(doe_dx_commands_dispatch_indirect_dynamic(work, shader, &resources, arguments, 4, NULL) == DOE_DX_RANGE);
+    assert(!mock.indirect_dispatches);
+    assert(doe_dx_commands_dispatch_indirect_dynamic(work, shader, &resources, arguments, 0, NULL) == DOE_DX_OK);
+    assert(mock.indirect_dispatches == 1 && mock.indirect_offset == 0);
+    doe_dx_commands_release(work);
+    doe_dx_pipeline_release(shader);
+    doe_dx_buffer_release(arguments);
+    doe_dx_buffer_release(upload);
+    finish(owner);
+}
+
 int main(void) {
     mock_reset();
     preflight();
     lifetime_and_unknown_completion();
     shared_resource_budget();
-    puts("D3D12 C indirect dispatch: 3 groups passed (no SDK or GPU execution)");
+    counted_arguments();
+    puts("D3D12 C indirect dispatch: 4 groups passed (no SDK or GPU execution)");
     return 0;
 }

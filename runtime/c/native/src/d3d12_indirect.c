@@ -91,25 +91,18 @@ void native_d3d12_guard_reset(native_device *device)
 }
 
 #if defined(_WIN32)
-static native_failure copy_metadata(native_command_handle *commands, doe_dx_buffer *scratch,
+/* The checked counts twice, as a pipeline that reads them takes them. */
+static native_failure double_counts(native_command_handle *commands, doe_dx_buffer *counts,
     doe_dx_buffer **out)
 {
-    doe_dx_buffer *upload = NULL, *metadata = NULL;
+    doe_dx_buffer *twice = NULL;
     doe_dx_error error = {0};
-    doe_dx_status status = doe_dx_buffer_create(commands->value.d3d12.context,256,DOE_DX_UPLOAD,&upload,&error);
-    if (status == DOE_DX_OK)
-        status = doe_dx_buffer_create(commands->value.d3d12.context,256,DOE_DX_DEFAULT,&metadata,&error);
-    if (status == DOE_DX_OK)
-        status = doe_dx_commands_copy(commands->value.d3d12.commands,upload,0,metadata,0,256,&error);
-    if (status == DOE_DX_OK)
-        status = doe_dx_commands_order_buffer(commands->value.d3d12.commands,metadata,&error);
-    if (status == DOE_DX_OK)
-        status = doe_dx_commands_copy(commands->value.d3d12.commands,scratch,0,metadata,0,12,&error);
-    native_failure failure = native_failure_d3d12(status,&error);
-    doe_dx_buffer_release(upload);
-    if (status == DOE_DX_OK) *out = metadata;
-    else doe_dx_buffer_release(metadata);
-    return failure;
+    doe_dx_status status = doe_dx_buffer_create(commands->value.d3d12.context,24,DOE_DX_DEFAULT,&twice,&error);
+    for (uint64_t offset = 0; status == DOE_DX_OK && offset < 24; offset += 12)
+        status = doe_dx_commands_copy(commands->value.d3d12.commands,counts,0,twice,offset,12,&error);
+    if (status == DOE_DX_OK) *out = twice;
+    else doe_dx_buffer_release(twice);
+    return native_failure_d3d12(status,&error);
 }
 #endif
 
@@ -123,15 +116,13 @@ native_failure native_d3d12_dispatch_indirect(native_command_handle *commands,
     if (failure.status != NATIVE_OK) return failure;
     doe_dx_pipeline *guard = pipeline->maximum_groups ? pipeline->dispatch_guard.d3d12 :
         pipeline->device->d3d12_dispatch_guard;
-    if (!guard || (bindings.metadata_index != UINT32_MAX &&
-        bindings.metadata_index >= bindings.values.resources.buffer_count))
-        return native_failure_status(NATIVE_INVALID_STATE);
+    if (!guard) return native_failure_status(NATIVE_INVALID_STATE);
     native_buffer *arguments = doe_resource_buffer_native(record->value.dispatch.indirect);
     uint64_t offset = record->value.dispatch.indirect_offset;
     if (!arguments || !arguments->handle.d3d12 || (offset & 3) ||
         offset > arguments->handle.d3d12->allocation_size || 12 > arguments->handle.d3d12->allocation_size - offset)
         return native_failure_status(NATIVE_INVALID_ARGUMENT);
-    doe_dx_buffer *scratch = NULL, *metadata = NULL;
+    doe_dx_buffer *scratch = NULL, *twice = NULL;
     doe_dx_error error = {0};
     doe_dx_status status = doe_dx_buffer_create(commands->value.d3d12.context,12,DOE_DX_DEFAULT,&scratch,&error);
     if (status == DOE_DX_OK)
@@ -141,20 +132,17 @@ native_failure native_d3d12_dispatch_indirect(native_command_handle *commands,
     if (status == DOE_DX_OK)
         status = doe_dx_commands_dispatch(commands->value.d3d12.commands,guard,&scratch_binding,1,1,1,1,&error);
     failure = native_failure_d3d12(status,&error);
-    if (failure.status == NATIVE_OK && bindings.metadata_index != UINT32_MAX) {
-        failure = copy_metadata(commands,scratch,&metadata);
-        if (failure.status == NATIVE_OK)
-            bindings.buffers[bindings.metadata_index] = (doe_dx_buffer_binding){metadata,0,256};
-    }
+    if (failure.status == NATIVE_OK && pipeline->d3d12_compute->workgroup_counts)
+        failure = double_counts(commands,scratch,&twice);
     if (failure.status == NATIVE_OK) {
         status = doe_dx_commands_dispatch_indirect_dynamic(commands->value.d3d12.commands,
-            pipeline->handle.d3d12,&bindings.values,scratch,0,&error);
+            pipeline->handle.d3d12,&bindings.values,twice ? twice : scratch,0,&error);
         failure = native_failure_d3d12(status,&error);
     }
     /* Successful recording already acquired private command references. Unknown
      * submissions keep those references plus the common pending device lease. */
     doe_dx_buffer_release(scratch);
-    doe_dx_buffer_release(metadata);
+    doe_dx_buffer_release(twice);
     return failure;
 #else
     (void)commands;

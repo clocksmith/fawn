@@ -87,6 +87,7 @@ typedef struct doe_dx_render_layout {
     doe_dx_binding_plan stages[DOE_DX_RENDER_STAGES];
 } doe_dx_render_layout;
 struct doe_dx_pipeline {
+    bool workgroup_counts;
     uint32_t immediate_bytes;
     uint64_t immediate_required_bytes;
     uint32_t logical_size_count,logical_size_indices[DOE_DX_MAX_BINDINGS];
@@ -108,6 +109,7 @@ struct doe_dx_pipeline {
 };
 typedef struct doe_dx_buffer_use {
     doe_dx_buffer *buffer;
+    uint64_t written; /* Copies of this recording cover the bytes before it. */
     bool initialized; /* Speculative until a known-fenced acceptance. */
 } doe_dx_buffer_use;
 typedef struct doe_dx_texture_use {

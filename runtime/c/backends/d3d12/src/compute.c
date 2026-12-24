@@ -54,7 +54,7 @@ doe_dx_status doe_dx_commands_dispatch_indirect_dynamic(doe_dx_commands *command
         return doe_dx_fail(status, 0, "commands.indirect.arguments", error);
     if (arguments->memory != DOE_DX_DEFAULT)
         return doe_dx_fail(DOE_DX_UNSUPPORTED, 0, "commands.indirect.heap", error);
-    if (!doe_dx_range(arguments->size, offset, 3u * sizeof(uint32_t)))
+    if (!doe_dx_range(arguments->size, offset, (pipeline->workgroup_counts ? 6u : 3u) * sizeof(uint32_t)))
         return doe_dx_fail(DOE_DX_RANGE, 0, "commands.indirect.range", error);
     if (offset & 3u)
         return doe_dx_fail(DOE_DX_ALIGNMENT, 0, "commands.indirect.alignment", error);

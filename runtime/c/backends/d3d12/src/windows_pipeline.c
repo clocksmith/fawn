@@ -25,6 +25,7 @@ static D3D12_TEXTURE_ADDRESS_MODE address_mode(doe_dx_address address) {
 
 void doe_dx_native_pipeline_destroy(doe_dx_native_pipeline *pipeline) {
     if (!pipeline) return;
+    if (pipeline->counted_signature) ID3D12CommandSignature_Release(pipeline->counted_signature);
     if (pipeline->state) ID3D12PipelineState_Release(pipeline->state);
     if (pipeline->root) ID3D12RootSignature_Release(pipeline->root);
     if (pipeline->render) {
@@ -77,7 +78,7 @@ static doe_dx_status create_root(doe_dx_native_context *context,
         samplers[index].BorderColor = D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK;
     }
     size_t binding_count = desc->buffers.binding_count + desc->texture_count;
-    D3D12_ROOT_PARAMETER parameters[4] = {0};
+    D3D12_ROOT_PARAMETER parameters[5] = {0};
     UINT table_count = 0;
     pipeline->resource_table = UINT32_MAX;
     pipeline->sampler_table = UINT32_MAX;
@@ -119,6 +120,14 @@ static doe_dx_status create_root(doe_dx_native_context *context,
         parameter->ParameterType=D3D12_ROOT_PARAMETER_TYPE_CBV;
         parameter->ShaderVisibility=D3D12_SHADER_VISIBILITY_ALL;
         parameter->Descriptor=(D3D12_ROOT_DESCRIPTOR){2,7};
+    }
+    pipeline->counts_root=UINT32_MAX;
+    if (dynamic && dynamic->workgroup_counts) {
+        pipeline->counts_root=table_count;
+        D3D12_ROOT_PARAMETER *parameter=&parameters[table_count++];
+        parameter->ParameterType=D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+        parameter->ShaderVisibility=D3D12_SHADER_VISIBILITY_ALL;
+        parameter->Constants=(D3D12_ROOT_CONSTANTS){0,7,DOE_DX_COUNT_WORDS};
     }
     D3D12_ROOT_SIGNATURE_DESC root = {0};
     if (input_assembler) root.Flags = D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT;

@@ -93,7 +93,7 @@ bool native_d3d12_stage_bindings_for(const native_pipeline *pipeline,const nativ
         if (view->target != DOE_SHADER_HLSL || !entry || entry->stage != expected_stage ||
             pipeline->binding_count || pipeline->immediate_bytes) return false;
         *out=(native_d3d12_layout){0};
-        *map=(native_d3d12_compute){.dispatch_index=UINT32_MAX};
+        *map=(native_d3d12_compute){0};
         return true;
     }
     if (view->target != DOE_SHADER_HLSL || view->target_language_version != 600 ||
@@ -110,7 +110,7 @@ bool native_d3d12_stage_bindings_for(const native_pipeline *pipeline,const nativ
         entry->resource_reference_count != pipeline->binding_count) return false;
     bool array_views=false,raw_storage=false;
     native_d3d12_layout layout = {0};
-    native_d3d12_compute result = {.dispatch_index=UINT32_MAX};
+    native_d3d12_compute result = {0};
     for (size_t i = 0; i < pipeline->binding_count; ++i) {
         const native_binding *public = &pipeline->bindings[i];
         const DoeCompilerResourceV4 *resource = NULL;
@@ -197,11 +197,8 @@ bool native_d3d12_stage_bindings_for(const native_pipeline *pipeline,const nativ
     if (!native->dispatch_bytes) {
         if (native->dispatch_register != UINT32_MAX || native->dispatch_space != UINT32_MAX) return false;
     } else {
-        if (native->dispatch_bytes != 16 || result.buffer_count == DOE_DX_MAX_BINDINGS ||
-            native->dispatch_register == UINT32_MAX || native->dispatch_space == UINT32_MAX) return false;
-        result.dispatch_index = (uint32_t)result.buffer_count;
-        layout.buffers[result.buffer_count++] = (doe_dx_binding_layout){.shader_register=native->dispatch_register,
-            .register_space=native->dispatch_space,.access=DOE_DX_READ_ONLY,.view=DOE_DX_UNIFORM};
+        if (native->dispatch_bytes != 16 || native->dispatch_register != 0 || native->dispatch_space != 7) return false;
+        result.workgroup_counts = true;
     }
     if (result.buffer_count + result.texture_count > DOE_DX_MAX_BINDINGS) return false;
     *out = layout;
@@ -232,7 +229,7 @@ bool native_d3d12_storage_kernel_layout(const doe_shader_view *view,uint32_t wor
     native_d3d12_layout layout;
     native_d3d12_compute map;
     if (!native_d3d12_stage_bindings(&expected,&stage,&layout,&map) || map.buffer_count!=count ||
-        map.texture_count || map.sampler_count || map.dispatch_index!=UINT32_MAX) return false;
+        map.texture_count || map.sampler_count || map.workgroup_counts) return false;
     for (size_t i=0;i<count;++i) {
         if (map.buffer_indices[i]!=i || map.uniform[i]) return false;
     }

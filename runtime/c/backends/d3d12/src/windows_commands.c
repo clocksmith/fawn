@@ -146,22 +146,32 @@ void doe_dx_native_order_buffers(doe_dx_native_commands *commands,
     }
 }
 
+/* A shader that reads its workgroup counts gets them from the same record. */
 static doe_dx_status prepare_dispatch_signature(doe_dx_native_context *context,
-    doe_dx_error *error) {
-    if (context->dispatch_signature) return DOE_DX_OK;
+    doe_dx_native_pipeline *pipeline, ID3D12CommandSignature **out, doe_dx_error *error) {
+    const bool counted = pipeline->counts_root != UINT32_MAX;
+    ID3D12CommandSignature **kept = counted ? &pipeline->counted_signature : &context->dispatch_signature;
+    *out = *kept;
+    if (*kept) return DOE_DX_OK;
     _Static_assert(sizeof(D3D12_DISPATCH_ARGUMENTS) == 3u * sizeof(uint32_t),
         "Native indirect dispatch arguments must match the typed record");
-    D3D12_INDIRECT_ARGUMENT_DESC argument = {0};
-    argument.Type = D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH;
+    D3D12_INDIRECT_ARGUMENT_DESC arguments[2] = {0};
     D3D12_COMMAND_SIGNATURE_DESC description = {0};
     description.ByteStride = (UINT)sizeof(D3D12_DISPATCH_ARGUMENTS);
-    description.NumArgumentDescs = 1;
-    description.pArgumentDescs = &argument;
+    description.pArgumentDescs = arguments;
+    if (counted) {
+        arguments[0].Type = D3D12_INDIRECT_ARGUMENT_TYPE_CONSTANT;
+        arguments[0].Constant.RootParameterIndex = pipeline->counts_root;
+        arguments[0].Constant.Num32BitValuesToSet = DOE_DX_COUNT_WORDS;
+        description.ByteStride += DOE_DX_COUNT_WORDS * (UINT)sizeof(uint32_t);
+        description.NumArgumentDescs = 1;
+    }
+    arguments[description.NumArgumentDescs++].Type = D3D12_INDIRECT_ARGUMENT_TYPE_DISPATCH;
     ID3D12CommandSignature *signature = NULL;
     HRESULT result = ID3D12Device_CreateCommandSignature(context->device, &description,
-        NULL, &IID_ID3D12CommandSignature, (void **)&signature);
+        counted ? pipeline->root : NULL, &IID_ID3D12CommandSignature, (void **)&signature);
     if (FAILED(result)) return doe_dx_hresult(result, "ID3D12Device.CreateCommandSignature", error);
-    context->dispatch_signature = signature;
+    *out = *kept = signature;
     return DOE_DX_OK;
 }
 
@@ -193,8 +203,9 @@ static doe_dx_status record_dispatch(doe_dx_native_commands *commands,
     doe_dx_native_pipeline *pipeline, const doe_dx_native_resources *resources,
     doe_dx_native_buffer *arguments, uint64_t offset, uint32_t x, uint32_t y,
     uint32_t z, doe_dx_error *error) {
+    ID3D12CommandSignature *signature = NULL;
     if (arguments) {
-        doe_dx_status status = prepare_dispatch_signature(commands->context, error);
+        doe_dx_status status = prepare_dispatch_signature(commands->context, pipeline, &signature, error);
         if (status != DOE_DX_OK) return status;
     }
     doe_dx_descriptor_use *use = NULL;
@@ -233,9 +244,11 @@ static doe_dx_status record_dispatch(doe_dx_native_commands *commands,
     }
     doe_dx_transition_set_textures(commands, &set, 1, false, false);
     if (arguments) {
-        ID3D12GraphicsCommandList_ExecuteIndirect(list, commands->context->dispatch_signature,
-            1, arguments->resource, offset, NULL, 0);
+        ID3D12GraphicsCommandList_ExecuteIndirect(list, signature, 1, arguments->resource, offset, NULL, 0);
     } else {
+        const uint32_t counts[DOE_DX_COUNT_WORDS] = {x, y, z};
+        if (pipeline->counts_root != UINT32_MAX)
+            ID3D12GraphicsCommandList_SetComputeRoot32BitConstants(list,pipeline->counts_root,DOE_DX_COUNT_WORDS,counts,0);
         ID3D12GraphicsCommandList_Dispatch(list, x, y, z);
     }
     doe_dx_transition_set_textures(commands, &set, 1, false, true);

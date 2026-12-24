@@ -96,8 +96,11 @@ typedef struct doe_dx_resource_set {
     const doe_dx_texture_binding_layout *textures;
     const doe_dx_native_resources *resources;
 } doe_dx_resource_set;
+enum { DOE_DX_COUNT_WORDS = 3 }; /* Workgroups in x, y and z. */
 struct doe_dx_native_pipeline {
     uint32_t immediate_root,immediate_words,storage_sizes_root;
+    uint32_t counts_root; /* UINT32_MAX unless the shader reads its workgroup counts. */
+    ID3D12CommandSignature *counted_signature; /* Counts, then a dispatch; made on first indirect use. */
     uint8_t root_digest[32];
     ID3D12RootSignature *root;
     ID3D12PipelineState *state;

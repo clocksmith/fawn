@@ -52,6 +52,8 @@ doe_dx_status doe_dx_validate_layout(const doe_dx_context *context, const doe_dx
     for (size_t index = 0; index < buffers->binding_count; index++) {
         const doe_dx_binding_layout *binding = &buffers->bindings[index];
         doe_dx_descriptor_kind kind = doe_dx_buffer_descriptor_kind(binding);
+        if (dynamic && dynamic->workgroup_counts && kind==DOE_DX_DESCRIPTOR_CBV &&
+            binding->shader_register==0 && binding->register_space==7) return DOE_DX_INVALID_ARGUMENT;
         if (dynamic && dynamic->immediate_bytes && kind==DOE_DX_DESCRIPTOR_CBV &&
             binding->shader_register==1 && binding->register_space==7) return DOE_DX_INVALID_ARGUMENT;
         if (dynamic && dynamic->logical_size_count && kind==DOE_DX_DESCRIPTOR_CBV &&
@@ -173,6 +175,7 @@ static doe_dx_status create_pipeline(doe_dx_context *context,
         pipeline->logical_size_count=dynamic->logical_size_count;
         if (dynamic->logical_size_count) memcpy(pipeline->logical_size_indices,dynamic->logical_size_indices,
             pipeline->binding_count*sizeof(*pipeline->logical_size_indices));
+        pipeline->workgroup_counts=dynamic->workgroup_counts;
         pipeline->immediate_bytes=dynamic->immediate_bytes;
         pipeline->immediate_required_bytes=dynamic->immediate_required_bytes;
         if (dynamic->texture_contracts && pipeline->texture_count)

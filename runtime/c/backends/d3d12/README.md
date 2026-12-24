@@ -93,6 +93,10 @@ a C ABI. No retained Zig bridge is linked, invoked or removed.
   address and takes no slot, and a root CBV already bound to the same address
   under the same root signature is not set again. Structured storage asks its
   view for its size, which costs less on AMD.
+- A shader that reads `num_workgroups` gets the three counts as root constants at
+  b0, space7. An indirect dispatch of one takes its arguments twice from the
+  buffer, 24 bytes: a command signature of the pipeline first sets the constants
+  from them and then dispatches. No buffer is created per dispatch.
 - Read mappings of READBACK buffers (`doe_dx_buffer_lend_read`) lend the mapped
   allocation bytes to the caller instead of copying them into a host shadow. The
   Map stays open until `doe_dx_buffer_return_read`; while lent, GPU recording, host

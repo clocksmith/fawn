@@ -173,6 +173,7 @@ void doe_dx_use_buffer(doe_dx_commands *commands, doe_dx_buffer *buffer) {
     buffer->owner_index = commands->buffer_count;
     doe_dx_buffer_use *use = &commands->buffers[commands->buffer_count++];
     use->buffer = buffer;
+    use->written = 0;
     use->initialized = buffer->pending ? buffer->accepted_initialized : buffer->initialized;
     buffer->owner = commands;
     buffer->references++; /* Preflight checked overflow and capacity. */
@@ -203,8 +204,10 @@ static doe_dx_status copy_bytes(doe_dx_commands *commands,
     doe_dx_use_buffer(commands, destination);
     doe_dx_native_copy(commands->native, source->native, source_offset,
         destination->native, destination_offset, size);
-    if (!destination_offset && size == destination->size)
-        doe_dx_find_buffer(commands, destination)->initialized = true;
+    doe_dx_buffer_use *use = doe_dx_find_buffer(commands, destination);
+    if (destination_offset <= use->written && size > use->written - destination_offset)
+        use->written = destination_offset + size;
+    if (use->written == destination->size) use->initialized = true;
     return doe_dx_fail(DOE_DX_OK, 0, "commands.copy", error);
 }
 

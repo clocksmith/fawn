@@ -47,6 +47,7 @@ typedef struct doe_dx_dynamic_pipeline_desc {
     uint64_t immediate_required_bytes;
     uint32_t logical_size_count; /* Canonical resource_count, b2 space7; max16384. */
     const uint32_t *logical_size_indices; /* One canonical index per buffer; storage rows consume it. */
+    bool workgroup_counts; /* The shader reads the three counts of its dispatch at b0 space7. */
 } doe_dx_dynamic_pipeline_desc;
 typedef struct doe_dx_dynamic_resources {
     const doe_dx_texture_view_desc *texture_views; /* NULL: legacy whole2D rows. */
@@ -67,6 +68,8 @@ doe_dx_status doe_dx_pipeline_create_dynamic(doe_dx_context *context,
 doe_dx_status doe_dx_commands_dispatch_dynamic(doe_dx_commands *commands,
     doe_dx_pipeline *pipeline,const doe_dx_dynamic_resources *resources,
     uint32_t x,uint32_t y,uint32_t z,doe_dx_error *error);
+/* Arguments are the three workgroup counts. For a pipeline with workgroup_counts
+ * they stand there twice: first what the shader reads, then what the GPU runs. */
 doe_dx_status doe_dx_commands_dispatch_indirect_dynamic(doe_dx_commands *commands,
     doe_dx_pipeline *pipeline,const doe_dx_dynamic_resources *resources,
     doe_dx_buffer *arguments,uint64_t offset,doe_dx_error *error);

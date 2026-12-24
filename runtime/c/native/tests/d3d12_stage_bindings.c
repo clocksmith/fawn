@@ -194,14 +194,13 @@ int main(int argc,char **argv)
     native_d3d12_layout layout;
     native_d3d12_compute map;
     assert(native_d3d12_stage_bindings(&pipeline,&stage,&layout,&map));
-    assert(map.texture_count==3 && map.sampler_count==1 && map.buffer_count==2 && map.dispatch_index==1);
+    assert(map.texture_count==3 && map.sampler_count==1 && map.buffer_count==1 && map.workgroup_counts);
     assert(layout.contracts[0].sample_class==DOE_DX_SAMPLE_FLOAT && !layout.contracts[0].storage);
     assert(layout.contracts[1].storage && layout.textures[1].access==DOE_DX_READ_ONLY &&
         layout.textures[1].shader_register==7 && layout.textures[1].register_space==1);
     assert(layout.contracts[2].storage && layout.textures[2].access==DOE_DX_READ_WRITE);
     assert(layout.samplers[0].shader_register==3 && !layout.samplers[0].comparison);
     assert(map.texture_indices[1]==2 && map.buffer_indices[0]==4 && map.sampler_indices[0]==1);
-    assert(layout.buffers[1].view==DOE_DX_UNIFORM && layout.buffers[1].register_space==7);
     DoeCompilerHlslBindingV11 rows[5];
     DoeCompilerHandleV6 handles[4];
     assert(view.hlsl_binding_count==5 && view.handle_count==4);
