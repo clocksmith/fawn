@@ -11,7 +11,7 @@ const RESOURCE_RELEASES = new WeakMap();
 const WRAPPER_INTERNAL_FIELDS = Object.freeze([
   '__doe_readback_breakdown_ns', '_activePass', '_adapter', '_adapterInfo',
   '_autoLayoutEntriesByGroup', '_batched', '_bindGroupDirty', '_bindGroupOffsets',
-  '_bindGroupPtrScratch', '_bindGroups', '_cachedLayouts', '_canvas', '_childViews', '_code',
+  '_bindGroupPtrScratch', '_bindGroups', '_cachedLayouts', '_canvas', '_childViews', '_code', '_collectedRelease',
   '_commandObjects', '_commands', '_completedSerial', '_configuration', '_consumed',
   '_creationValidationError', '_currentTexture', '_deferredError', '_descriptor', '_destroyed',
   '_destroyedResourceKind', '_device', '_dimension', '_dispatchBatchScratch',
@@ -24,7 +24,7 @@ const WRAPPER_INTERNAL_FIELDS = Object.freeze([
   '_lostInfo', '_lostRegistrationAttempted', '_lostSupported', '_mapCell', '_mapMode',
   '_mapReadCopyUnmapNs', '_mapState', '_mappedBuffers', '_mappedRange', '_mappedRef',
   '_mappedWriteRanges', '_native', '_nativeCanvasContexts', '_nativeCanvasRelease',
-  '_onuncapturederror', '_onuncapturederrorListener', '_open', '_openPass', '_openPromises',
+  '_onuncapturederror', '_onuncapturederrorListener', '_open', '_openPass', '_openPromises', '_openReleases',
   '_ownedResources', '_pass', '_pendingMap', '_pendingSubmissions', '_pipeline', '_pipelineDirty',
   '_providerErrorEntries', '_providerErrorLog', '_providerErrorSeen', '_queue',
   '_releaseCallbacks', '_requestOptions', '_resolveLost', '_resourceLabel', '_resourceOwner',
@@ -88,28 +88,87 @@ function describeResourceLabel(value, fallback = 'resource') {
 // A collected object releases the native reference it owns, as WebGPU drops an
 // object that becomes unreachable. The held value never references the object.
 // destroyResource() and forgetCollectedRelease() unregister it first, so a
-// native is released exactly once.
+// native is released exactly once. Every native keeps the provider's device
+// alive, so GPUDevice.destroy() releases what is left of its objects with
+// releaseRemaining() instead of leaving the device to the collector.
 const COLLECTED_RELEASES = typeof FinalizationRegistry === 'function'
-  ? new FinalizationRegistry(({ native, release }) => {
-    try {
-      release(native);
-    } catch {
-      // A finalizer has no caller to report to; the provider already rejected
-      // or released the native.
-    }
-  })
+  ? new FinalizationRegistry(releaseRecord)
   : null;
+
+function releaseRecord(record) {
+  const { native, release } = record;
+  if (!closeRecord(record)) return;
+  try {
+    release(native);
+  } catch {
+    // A finalizer has no caller to report to; the provider already rejected
+    // or released the native.
+  }
+}
+
+// False when the native of `record` was released before.
+function closeRecord(record) {
+  if (!record || record.native === null) return false;
+  record.native = null;
+  const { previous, next } = record;
+  if (previous) {
+    previous.next = next;
+    next.previous = previous;
+    record.previous = record.next = null; // A closed record must not keep others.
+  }
+  return true;
+}
+
+function owningDevice(resource) {
+  let owner = resource?._resourceOwner;
+  while (owner && owner._resourceLabel !== 'GPUDevice') owner = owner._resourceOwner;
+  return owner ?? null;
+}
+
+// The open records of a device form a ring with `_openReleases` as its fixed member: no lookup, no allocation.
+function openRecord(target, record) {
+  const device = owningDevice(target);
+  if (!device) return;
+  let ring = device._openReleases;
+  if (!ring) {
+    ring = { previous: null, next: null };
+    device._openReleases = ring.previous = ring.next = ring;
+  }
+  const { previous } = ring;
+  record.previous = previous;
+  record.next = ring;
+  previous.next = ring.previous = record;
+}
+
+/** Release every native that `device` still has, newest first. Its wrappers keep none, and report the device as destroyed. */
+function releaseRemaining(device) {
+  const ring = device._openReleases;
+  while (ring && ring.previous !== ring) {
+    const record = ring.previous;
+    const resource = record.target.deref();
+    if (resource?._native === record.native) {
+      resource._native = null;
+      resource._destroyed = true;
+      record.isEndedByDevice = true;
+    }
+    releaseRecord(record);
+  }
+}
 
 // Registers `release(native)` to run when `target` is collected; a null native
 // or missing release registers nothing. Re-registering replaces the record.
 function releaseWhenCollected(target, native, release) {
   if (!COLLECTED_RELEASES || native == null || typeof release !== 'function') return;
-  COLLECTED_RELEASES.unregister(target);
-  COLLECTED_RELEASES.register(target, { native, release }, target);
+  forgetCollectedRelease(target);
+  const record = { native, release, target: new WeakRef(target), previous: null, next: null, isEndedByDevice: false };
+  openRecord(target, record);
+  target._collectedRelease = record;
+  COLLECTED_RELEASES.register(target, record, target);
 }
 
 function forgetCollectedRelease(target) {
-  COLLECTED_RELEASES?.unregister(target);
+  if (!closeRecord(target._collectedRelease)) return;
+  COLLECTED_RELEASES.unregister(target);
 }
 
 function initResource(target, label, owner = null, release = null) {
@@ -233,6 +292,9 @@ function assertLiveResource(resource, path, label = null) {
   if (resource._invalid === true) {
     failValidation(path, `${resourceLabel} is invalid because its creation failed validation`);
   }
+  if (resource._collectedRelease?.isEndedByDevice) {
+    failValidation(path, `${resourceLabel} cannot be used after GPUDevice was destroyed`);
+  }
   failValidation(path, `${resourceLabel} was destroyed`);
 }
 
@@ -274,6 +336,7 @@ function normalizeExtent3D(extent, path, label) {
 }
 
 export {
+  releaseRemaining,
   WRAPPER_INTERNAL_FIELDS,
   hideInternalFields,
   MAX_SAFE_U64,

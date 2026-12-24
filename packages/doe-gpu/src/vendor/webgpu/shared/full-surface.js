@@ -17,6 +17,7 @@ import {
   assertOptionalIntegerInRange,
   assertLiveResource,
   destroyResource,
+  releaseRemaining,
   releaseWhenCollected,
   normalizeOrigin3D,
   normalizeExtent3D,
@@ -1324,9 +1325,16 @@ function createFullSurfaceClasses({
         return;
       }
       if (this._pendingMap) this._pendingMap.unmapped = true;
+      // The app can transfer a range away. What it wrote there is lost, and the other ranges still count.
+      const written = this._mappedWriteRanges ?? [];
+      const present = written.filter(({ buf, size }) => buf.byteLength >= size);
+      if (present.length < written.length) this._mappedWriteRanges = present;
       backend.bufferUnmap(bufferMappingNative(this, 'GPUBuffer.unmap'), this);
       this._endMapping();
       this._mapState = 'unmapped';
+      if (present.length < written.length) {
+        reportValidationError(this._resourceOwner, 'GPUBuffer.unmap: a mapped range was transferred away, so what was written to it is lost');
+      }
     }
 
     destroy() {
@@ -2582,6 +2590,7 @@ function createFullSurfaceClasses({
         buffer._mapState = 'unmapped';
       }
       this._mappedBuffers?.clear();
+      releaseRemaining(this);
       destroyResource(this, (native) => backend.deviceDestroy(native, this));
     }
   }
