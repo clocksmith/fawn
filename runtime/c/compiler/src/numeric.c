@@ -92,7 +92,8 @@ bool numeric_builtin(Source *source, size_t offset, const NumericBuiltin *signat
                      const NumericValue *arguments, NumericValue *result) {
     if (signature == NULL)
         return numeric_error(source, offset, "invalid scalar builtin identity");
-    if (arguments[0].type == IR_F16) {
+    /* Each step of mix must be finite in f16 too, so mix is not evaluated in a wider type. */
+    if (arguments[0].type == IR_F16 && signature->kind != BUILTIN_MIX) {
         NumericValue widened[3], answer;
         if (signature->arity > 3u) return numeric_error(source, offset, "invalid f16 builtin arity");
         for (uint32_t i = 0u; i < signature->arity; ++i) {

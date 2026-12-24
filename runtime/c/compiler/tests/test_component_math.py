@@ -186,6 +186,10 @@ class ComponentMath(unittest.TestCase):
             self.compile('const invalid=' + expression + ';' + ENTRY + '{}', 'outside its domain')
         self.compile(ENTRY + '{let skipped=false && (pow(-2.0,2.0)==4.0);}')
         self.compile('const invalid=pow(1e38f,2.0f);' + ENTRY + '{}', 'not finite')
+        # Every step of mix has to be finite in f16, not only its result.
+        for amount in ['-63.96875h', 'vec2h(-63.96875h)']:
+            self.compile('enable f16; const invalid=mix(vec2h(-65504h),vec2h(-65504h),' + amount + ');' + ENTRY + '{}', 'finite')
+        self.compile('enable f16; const_assert mix(1h,3h,0.5h)==2h;' + ENTRY + '{}')
         for expression in ['pow(2i,3i)', 'atan2(1u,2u)', 'pow(2.0)',
                            'atan2(1.0,2.0,3.0)']:
             self.compile(ENTRY + '{return;let invalid=' + expression + ';}', 'builtin')
