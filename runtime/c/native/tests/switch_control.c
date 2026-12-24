@@ -1,7 +1,48 @@
 /* SPDX-License-Identifier: MIT
  * Exact public compute oracle for switch selection, nested breaks, outer-loop
- * continue and single selector evaluation. CPU runs are not GPU qualification. */
+ * continue and single selector evaluation, and control flow nested as deep as
+ * WGSL allows. CPU runs are not GPU qualification. */
 #include "consumer.h"
+
+/* https://www.w3.org/TR/WGSL/#limits: 127 levels of braces, the body included.
+ * Each condition depends on its own level and the last one fails. LLVMpipe
+ * ignores every condition below the 80th (its LP_MAX_TGSI_NESTING), so there the
+ * innermost levels are plain blocks. */
+static void deepest_nesting(state *s)
+{
+    enum { LEVELS = 126, LLVMPIPE_CONDITIONS = 80 };
+    const unsigned conditions = adapter_class_is_cpu(s->adapter) ? LLVMPIPE_CONDITIONS : LEVELS;
+    char code[8192];
+    size_t used = (size_t)snprintf(code, sizeof(code), "@group(0) @binding(0) var<storage,read_write> out:array<u32>;"
+        "@compute @workgroup_size(1) fn main(){");
+    for (unsigned i = 0; i < conditions; ++i)
+        used += (size_t)snprintf(code + used, sizeof(code) - used, "if out[1]+%uu<%uu{out[0]+=1u;", i, conditions - 1u);
+    for (unsigned i = conditions; i < LEVELS; ++i) used += (size_t)snprintf(code + used, sizeof(code) - used, "{");
+    for (unsigned i = 0; i <= LEVELS; ++i) used += (size_t)snprintf(code + used, sizeof(code) - used, "}");
+    assert(used < sizeof(code));
+    WGPUComputePipeline compute = pipeline(s, code);
+    WGPUBuffer output = buffer(s, 8, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc);
+    WGPUBuffer readback = buffer(s, 8, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
+    WGPUBindGroupEntry entry = {.binding=0,.buffer=output,.size=8};
+    WGPUBindGroup bindings = group(s, compute, &entry, 1);
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
+    WGPUComputePassEncoder pass = wgpuCommandEncoderBeginComputePass(encoder, NULL);
+    wgpuComputePassEncoderSetPipeline(pass, compute);
+    wgpuComputePassEncoderSetBindGroup(pass, 0, bindings, 0, NULL);
+    wgpuComputePassEncoderDispatchWorkgroups(pass, 1, 1, 1);
+    wgpuComputePassEncoderEnd(pass);
+    wgpuComputePassEncoderRelease(pass);
+    wgpuCommandEncoderCopyBufferToBuffer(encoder, output, 0, readback, 0, 8);
+    submit(s, encoder);
+    const uint32_t *actual = map(s, readback, 8);
+    if (actual[0] != conditions - 1) fprintf(stderr, "nested conditions entered: %u\n", actual[0]);
+    assert(actual[0] == conditions - 1 && actual[1] == 0);
+    wgpuBufferUnmap(readback);
+    wgpuBufferRelease(readback);
+    wgpuBufferRelease(output);
+    wgpuBindGroupRelease(bindings);
+    wgpuComputePipelineRelease(compute);
+}
 
 int main(void)
 {
@@ -42,7 +83,8 @@ int main(void)
     for (size_t i = 0; i < 16; i++) assert(actual[i] == expected[i]);
     wgpuBufferUnmap(readback);
     wgpuBufferRelease(readback);
+    deepest_nesting(&s);
     consumer_finish(&s);
-    puts("switch control: exact 16-word compute oracle passed");
+    puts("switch control: exact 16-word compute oracle and 127 nested braces passed");
     return 0;
 }

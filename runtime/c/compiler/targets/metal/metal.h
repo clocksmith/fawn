@@ -18,7 +18,9 @@
  * source limit. The size WebLLM actually needs was not measured. */
 enum { DOE_METAL_SIZES_SLOT = DOE_COMPILER_METAL_SIZES_SLOT, DOE_METAL_BINDINGS_PER_GROUP = 16,
        DOE_METAL_TEXTURE_SLOTS = 31, DOE_METAL_SAMPLER_SLOTS = 16,
-       DOE_METAL_MAX_OUTPUT = 16 * 1024 * 1024, DOE_METAL_MAX_DEPTH = 96 };
+       DOE_METAL_MAX_OUTPUT = 16 * 1024 * 1024,
+       /* Control flow nests with the expressions inside it, as in SPIR-V. */
+       DOE_METAL_MAX_DEPTH = DOE_COMPILER_TYPED_MAX_CONTROL_DEPTH + DOE_COMPILER_TYPED_MAX_EXPRESSION_DEPTH };
 typedef struct {
     size_t required_bytes, written_bytes;
     uint32_t entry_count;

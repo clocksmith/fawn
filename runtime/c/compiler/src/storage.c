@@ -108,7 +108,7 @@ bool compiler_job_layout(const DoeCompilerJobCapacities *c, CompilerLimits *l, s
 }
 static bool typed_limits(const DoeCompilerTypedCapacities *c, CompilerLimits *l) {
     if (c == NULL || c->reserved != 0u || c->expression_depth == 0u || c->expression_depth > 64u ||
-        c->control_depth == 0u || c->control_depth > 32u || c->type_syntax_depth == 0u || c->type_syntax_depth > 64u ||
+        c->control_depth == 0u || c->control_depth > DOE_COMPILER_TYPED_MAX_CONTROL_DEPTH || c->type_syntax_depth == 0u || c->type_syntax_depth > 64u ||
         c->source_bytes >= UINT32_MAX || c->tokens >= UINT32_MAX || c->statements >= UINT32_MAX ||
         c->expressions >= UINT32_MAX || c->types > UINT32_MAX-IR_PRIMITIVE_COUNT || c->members >= UINT32_MAX ||
         c->resources >= UINT32_MAX || c->access_steps >= UINT32_MAX || c->constants >= UINT32_MAX ||
