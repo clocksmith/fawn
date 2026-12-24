@@ -278,9 +278,6 @@ static doe_dx_status prepare_draw(doe_dx_commands *commands,render_sets *sets,co
         return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.draw.depth_format",error);
     if (!extent || pipeline->render->samples!=extent->samples)
         return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.draw.samples",error);
-    if (!draw->indirect && ((!draw->indices && draw->vertex_count && draw->vertex_count-1>UINT32_MAX-draw->first_vertex) ||
-        (draw->instance_count && draw->instance_count-1>UINT32_MAX-draw->first_instance)))
-        return doe_dx_fail(DOE_DX_RANGE,0,"render.draw.counts",error);
     for (size_t i=0;i<4;++i) if (!isfinite(draw->blend_constant[i]))
         return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.blend_constant.finite",error);
     for (size_t i=0;i<6;++i) if (!isfinite(draw->viewport[i]))
