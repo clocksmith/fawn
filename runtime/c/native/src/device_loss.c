@@ -104,6 +104,15 @@ void native_loss_complete(native_loss *loss, WGPUDeviceLostReason reason, const 
     doe_callback_mark_ready(event);
 }
 
+bool native_loss_report(native_device *device)
+{
+    native_lock(device);
+    const bool lost = native_backend_status(&device->backend) == NATIVE_DEVICE_LOST;
+    native_unlock(device);
+    if (lost) native_loss_complete(device->loss, WGPUDeviceLostReason_Unknown, "native device lost");
+    return lost;
+}
+
 void wgpuDeviceAddRef(WGPUDevice handle)
 {
     native_device *device = (native_device *)handle;

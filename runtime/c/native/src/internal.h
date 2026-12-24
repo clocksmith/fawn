@@ -230,6 +230,8 @@ native_loss *native_loss_create(doe_instance *instance, WGPUDeviceLostCallbackIn
 void native_loss_release(native_loss *loss);
 void native_loss_bind(native_loss *loss, native_device *device);
 void native_loss_complete(native_loss *loss, WGPUDeviceLostReason reason, const char *message);
+/* Report the loss of the device if its backend is lost. Returns whether it is. Not while holding the device mutex. */
+bool native_loss_report(native_device *device);
 void native_device_retain(void *device);
 void native_device_release(void *device);
 bool native_device_alive(void *device);

@@ -162,7 +162,10 @@ static void deliver_async(void *context)
 {
     native_async *value = *(native_async **)context;
     native_device *device = value->pending.device;
+    /* WebGPU reports the loss of a device before it ends the waits and maps the loss caught. */
+    const bool lost = value->failure.status != NATIVE_OK && native_loss_report(device);
     if (value->kind == NATIVE_ASYNC_MAP) {
+        if (lost) value->map_status = WGPUMapAsyncStatus_Aborted;
         native_lock(device);
         if (value->began) {
             bool success = value->map_status == WGPUMapAsyncStatus_Success &&

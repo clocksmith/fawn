@@ -9,10 +9,9 @@ static void report_error(native_device *device, WGPUErrorType type, WGPUStringVi
     if (!device) return;
     native_device_retain(device);
     native_lock(device);
-    bool lost = native_backend_status(&device->backend) == NATIVE_DEVICE_LOST;
     const bool destroyed = device->destroyed;
     native_unlock(device);
-    if (lost) native_loss_complete(device->loss, WGPUDeviceLostReason_Unknown, "native device lost");
+    const bool lost = native_loss_report(device);
     /* WebGPU generates no errors once a device is lost or destroyed: its loss
      * callback is the one report, and later operations fail silently. */
     if (lost || destroyed) {

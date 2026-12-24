@@ -45,6 +45,7 @@ import {
   ALIGNMENT_LIMIT_NAMES,
   WEBGPU_DEFAULT_LIMITS,
 } from './capabilities.js';
+import { nextTurn } from './submitted-work.js';
 
 function validateWriteBufferInput(data, dataOffset, size, path) {
   const isSharedArrayBuffer = typeof SharedArrayBuffer !== 'undefined' && data instanceof SharedArrayBuffer;
@@ -236,6 +237,34 @@ function resolveDeviceLost(device, reason = 'unknown', message = '') {
 // error is generated.
 function isDeviceLost(device) {
   return device != null && (device._destroyed === true || (device._lostInfo ?? null) !== null);
+}
+
+// Whether the device is lost, asked after a provider call failed. The provider reports a loss before that failure,
+// but the report can take one whole turn of the event loop to arrive.
+async function hasBeenLost(device) {
+  for (let turn = 0; turn < 2 && !isDeviceLost(device); turn++) await nextTurn();
+  return isDeviceLost(device);
+}
+
+// The maps and queue waits of a device that have not settled. WebGPU: a queue wait settles after all that were asked
+// for before it. These are the package's own promises: following the program's would hide a rejection it never handles.
+function openPromise(device) {
+  const open = (device._openPromises ??= new Set());
+  let end;
+  const ended = new Promise((resolve) => {
+    end = () => {
+      open.delete(ended);
+      resolve();
+    };
+  });
+  open.add(ended);
+  return end;
+}
+
+function openQueueWait(device) {
+  const earlier = Promise.all(device._openPromises ?? []);
+  device._openPromises?.clear(); // Whatever follows this wait also follows these.
+  return { earlier, end: openPromise(device) };
 }
 
 function abortError(message) {
@@ -1060,6 +1089,15 @@ function createFullSurfaceClasses({
     // generates a validation error and rejects after the device timeline. Both
     // reject with OperationError; cancellation (unmap, destroy) with AbortError.
     async mapAsync(mode, offset = 0, size) {
+      const end = openPromise(this._resourceOwner);
+      try {
+        await this._mapAsync(mode, offset, size);
+      } finally {
+        end();
+      }
+    }
+
+    async _mapAsync(mode, offset, size) {
       const path = 'GPUBuffer.mapAsync';
       if (isDeviceLost(this._resourceOwner)) {
         throw abortError(`${path}: the device is lost`);
@@ -1109,9 +1147,10 @@ function createFullSurfaceClasses({
       try {
         native = bufferMappingNative(this, path);
         const cancelledPromise = new Promise((_, reject) => { request.abort = reject; });
-        const nativeMap = Promise.resolve(backend.bufferMapAsync(this, native, mode, offset, rangeSize));
-        nativeMap.then(() => {
-          if (cancelled() && !request.unmapped && native != null && !this._destroyed
+        // A backend may resolve to false when `cancelled` stopped it before anything was mapped.
+        const nativeMap = Promise.resolve(backend.bufferMapAsync(this, native, mode, offset, rangeSize, cancelled));
+        nativeMap.then((isMapped) => {
+          if (isMapped !== false && cancelled() && !request.unmapped && native != null && !this._destroyed
             && typeof backend.bufferUnmap === 'function') {
             request.unmapped = true;
             try {
@@ -1121,9 +1160,10 @@ function createFullSurfaceClasses({
             }
           }
         }, () => {});
-        await Promise.race([nativeMap, cancelledPromise]);
+        if (await Promise.race([nativeMap, cancelledPromise]) === false) request.unmapped = true;
       } catch (error) {
         settle();
+        if (error?.name !== 'AbortError' && await hasBeenLost(this._resourceOwner)) throw abortError(`${path}: the device is lost`);
         throw error;
       } finally {
         request.abort = null;
@@ -1350,7 +1390,6 @@ function createFullSurfaceClasses({
       this._native = native;
       this._instance = instance;
       this._device = device;
-      this._submittedWorkDone = null;
       this.label = '';
       initResource(this, 'GPUQueue', device);
       if (backend.initQueueState) {
@@ -1466,21 +1505,25 @@ function createFullSurfaceClasses({
     }
 
     async onSubmittedWorkDone() {
-      if (isDeviceLost(this._device)) {
-        // A lost device's queue goes inert: a wait that failed while the device
-        // was live is not reported again on every later call.
-        await this._submittedWorkDone?.catch(() => {});
-        return;
+      const { earlier, end } = openQueueWait(this._device);
+      try {
+        await this._waitForSubmissions();
+      } catch (error) {
+        // The work of a lost device counts as done.
+        if (!await hasBeenLost(this._device)) throw error;
+      } finally {
+        await earlier;
+        end();
       }
+    }
+
+    async _waitForSubmissions() {
+      if (isDeviceLost(this._device)) return;
       const native = assertLiveResource(this, 'GPUQueue.onSubmittedWorkDone', 'GPUQueue');
-      if (!this.hasPendingSubmissions()) {
-        return;
-      }
-      const completion = backend.queueOnSubmittedWorkDone(this, native);
-      this._submittedWorkDone = completion;
+      if (!this.hasPendingSubmissions()) return;
       // A backend that resolves to a serial has already marked exactly the
       // submissions it waited for; later submissions remain pending.
-      const coveredSerial = await completion;
+      const coveredSerial = await backend.queueOnSubmittedWorkDone(this, native);
       if (!this._device?._destroyed && coveredSerial === undefined) this.markSubmittedWorkDone();
     }
 

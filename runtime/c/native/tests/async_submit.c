@@ -449,10 +449,10 @@ static void loss_with_work_in_flight(void)
     unsigned failed = 0;
     WGPUQueueWorkDoneCallbackInfo done = {.mode = WGPUCallbackMode_AllowSpontaneous, .callback = failed_done, .userdata1 = &failed};
     wait_future(&s, wgpuQueueOnSubmittedWorkDone(s.queue, done));
-    assert(failed == 1);
+    assert(failed == 1 && losses == 1); /* The wait that met the loss reports it. */
     assert(!linked(device) && atomic_load(&buffers_closed) == 1 && !atomic_load(&tracked[0]));
     uint64_t value = 1;
-    wgpuQueueWriteBuffer(s.queue, destination, 0, &value, sizeof(value)); /* Reports the loss. */
+    wgpuQueueWriteBuffer(s.queue, destination, 0, &value, sizeof(value));
     assert(losses == 1);
     wgpuBufferRelease(destination);
     atomic_store(&observed_buffer, NULL);

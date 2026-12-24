@@ -31,10 +31,7 @@ WGPUFuture wgpuDeviceCreateRenderPipelineAsync(WGPUDevice handle,
     WGPURenderPipeline pipeline = native_device_dead(device) ?
         native_lost_render_pipeline(device, descriptor ? descriptor->label : (WGPUStringView){NULL, 0}) :
         native_create_render_pipeline(device,descriptor,&error);
-    native_lock(device);
-    bool lost = native_backend_status(&device->backend) == NATIVE_DEVICE_LOST;
-    native_unlock(device);
-    if (lost) native_loss_complete(device->loss,WGPUDeviceLostReason_Unknown,"native device lost");
+    (void)native_loss_report(device);
     render_delivery delivery = {.callback=callback,.pipeline=pipeline,
         .status=pipeline ? WGPUCreatePipelineAsyncStatus_Success :
             error.type == WGPUErrorType_Validation ? WGPUCreatePipelineAsyncStatus_ValidationError : WGPUCreatePipelineAsyncStatus_InternalError};

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   createFullSurfaceClasses,
   GPUDeviceLostInfo,
+  resolveDeviceLost,
 } from '../../src/vendor/webgpu/shared/full-surface.js';
 import { releaseOwnedResource } from '../../src/vendor/webgpu/shared/resource-lifecycle.js';
 import { releaseEntry } from '../../src/compute-program-residency.js';
@@ -75,6 +76,33 @@ async function assertRejectsOperationError(promise) {
   // Once the device is gone its queue is inert: the earlier failure is not reported again.
   assert.equal(await device.queue.onSubmittedWorkDone(), undefined);
   assert.equal(await device.queue.onSubmittedWorkDone(), undefined);
+}
+
+{
+  // A provider fails the work of a lost device before its report of the loss arrives, in the next turn of the event loop.
+  const failure = new Error('the device was lost');
+  const failByLoss = () => {
+    setImmediate(() => resolveDeviceLost(device));
+    return Promise.reject(failure);
+  };
+  const device = createTestDevice({
+    queueHasPendingSubmissions() { return true; },
+    queueOnSubmittedWorkDone: failByLoss,
+    bufferMapAsync: failByLoss,
+    deviceLimits() { return { maxBufferSize: 1024 }; },
+    deviceCreateBuffer() { return { kind: 'buffer' }; },
+  }, { GPUBufferUsage: { MAP_READ: 1, COPY_DST: 8 }, GPUMapMode: { READ: 1, WRITE: 2 } });
+  const order = [];
+  const note = (name, promise) => promise.then(() => order.push(name), error => order.push(`${name}: ${error.name}`));
+  const buffer = device.createBuffer({ size: 16, usage: 9 });
+  await Promise.all([
+    note('first wait', device.queue.onSubmittedWorkDone()),
+    note('map', buffer.mapAsync(1)),
+    note('second wait', device.queue.onSubmittedWorkDone()),
+  ]);
+  assert.deepEqual(order.filter(name => name.includes('wait')), ['first wait', 'second wait']);
+  assert.ok(order.indexOf('map: AbortError') < order.indexOf('second wait') && order.includes('map: AbortError'), String(order));
+  assert.equal(buffer.mapState, 'unmapped');
 }
 
 {

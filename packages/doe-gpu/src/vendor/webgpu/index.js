@@ -36,6 +36,7 @@ import {
   releaseWhenCollected,
   forgetCollectedRelease,
 } from './shared/resource-lifecycle.js';
+import { SubmittedWork } from './shared/submitted-work.js';
 import {
   publishLimits,
   publishFeatures,
@@ -65,6 +66,7 @@ import {
 import { compilationInfoInCodeUnits } from './shared/compilation-positions.js';
 import {
   createFullSurfaceClasses,
+  isDeviceLost,
   setUncapturedErrorAttribute,
   resolveDeviceLost,
   GPUError,
@@ -630,6 +632,12 @@ function ensureNodeDeviceLostRegistration(device) {
   return false;
 }
 
+/** Follow the work submitted so far through the addon. */
+function submittedWork(queue, queueNative) {
+  const pending = addon.queueWorkDoneBegin(queue._instance, queueNative);
+  return new SubmittedWork(queue, () => addon.queueWorkDonePoll(pending));
+}
+
 function installNodeDeviceCallbacks(device) {
   device._lostSupported = false;
   device._lostRegistrationAttempted = false;
@@ -645,6 +653,8 @@ function installNodeDeviceCallbacks(device) {
         return this._lost;
       },
     };
+  // Now, and not when `lost` is first read: the provider reports a loss once and does not keep it for later.
+  ensureNodeDeviceLostRegistration(device);
   Object.defineProperties(device, {
     lost: lostDescriptor,
     onuncapturederror: {
@@ -1950,38 +1960,17 @@ const fullSurfaceBackend = {
     buffer._mapMode = globals.GPUMapMode.WRITE;
     buffer._mappedWriteRanges = [];
   },
-  bufferMapAsync(wrapper, native, mode, offset, size) {
-    if (size === 0 || wrapper.size === 0) {
+  bufferMapAsync(wrapper, native, mode, offset, size, isCancelled) {
+    const map = () => {
+      if (size !== 0 && wrapper.size !== 0) addon.bufferMapSync(wrapper._instance, native, mode, offset, size);
       wrapper._mapMode = mode;
-      if (mode === globals.GPUMapMode.WRITE) {
-        wrapper._mappedWriteRanges = [];
-      }
-      return;
-    }
-    if (wrapper._queue) {
-      if (wrapper._queue.hasPendingSubmissions()) {
-        const flushed = addon.flushAndMapSync(
-          wrapper._instance,
-          assertLiveResource(wrapper._queue, 'GPUBuffer.mapAsync', 'GPUQueue'),
-          native,
-          mode,
-          offset,
-          size,
-        );
-        if (flushed === true) {
-          wrapper._queue.markSubmittedWorkDone();
-          fastPathStats.flushAndMap += 1;
-        }
-      } else {
-        addon.bufferMapSync(wrapper._instance, native, mode, offset, size);
-      }
-    } else {
-      addon.bufferMapSync(wrapper._instance, native, mode, offset, size);
-    }
-    wrapper._mapMode = mode;
-    if (mode === globals.GPUMapMode.WRITE) {
-      wrapper._mappedWriteRanges = [];
-    }
+      if (mode === globals.GPUMapMode.WRITE) wrapper._mappedWriteRanges = [];
+      return true;
+    };
+    const queue = wrapper._queue;
+    if (size === 0 || wrapper.size === 0 || !queue?.hasPendingSubmissions()) return map();
+    fastPathStats.flushAndMap += 1;
+    return submittedWork(queue, assertLiveResource(queue, 'GPUBuffer.mapAsync', 'GPUQueue')).thenMap(map, isCancelled);
   },
   bufferMapReadCopyUnmap(wrapper, native, mode, offset, size) {
     if (mode !== globals.GPUMapMode.READ) {
@@ -2301,15 +2290,9 @@ const fullSurfaceBackend = {
       return;
     }
     if (typeof addon.queueWorkDoneBegin === 'function' && queue._instance) {
-      const serial = queue._submittedSerial;
-      const pending = addon.queueWorkDoneBegin(queue._instance, queueNative);
-      // Yield to the event loop between polls (as Dawn's Node binding does)
-      // rather than blocking the thread until the GPU finishes.
-      while (!addon.queueWorkDonePoll(pending)) {
-        await new Promise(setImmediate);
-      }
-      if (queue._completedSerial < serial) queue._completedSerial = serial;
-      return serial;
+      const work = submittedWork(queue, queueNative);
+      await work.done(() => isDeviceLost(queue._device));
+      return work.serial;
     }
     try {
       const flushStartedAt = submitTimingStart();

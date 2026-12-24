@@ -30,6 +30,7 @@ import {
   releaseWhenCollected,
   forgetCollectedRelease,
 } from "./shared/resource-lifecycle.js";
+import { SubmittedWork } from "./shared/submitted-work.js";
 import {
   KNOWN_FEATURES,
   publishLimits,
@@ -64,6 +65,7 @@ import { compilationInfoInCodeUnits } from "./shared/compilation-positions.js";
 import {
   createFullSurfaceClasses,
   dispatchDeviceEvent,
+  isDeviceLost,
   resolveDeviceLost,
   GPUValidationError,
   GPUOutOfMemoryError,
@@ -125,6 +127,7 @@ const STYPE_SHADER_SOURCE_WGSL = 0x00000002;
 const STYPE_RENDER_PASS_MAX_DRAW_COUNT = 0x00000003;
 const PROCESS_EVENTS_TIMEOUT_NS = 5_000_000_000;
 let processEventsTimeoutNs = PROCESS_EVENTS_TIMEOUT_NS;
+let hasExplicitTimeout = false;
 const BUFFER_MAP_STATE = Object.freeze({
     unmapped: 0,
     pending: 1,
@@ -2809,6 +2812,43 @@ function bufferMapSync(instancePtr, bufferPtr, mode, offset, size) {
     }
 }
 
+// One native callback serves every wait, so a wait that nobody follows any more can still end safely.
+const openWorkWaits = new Map(); // id -> { status }
+let lastWorkWait = 0;
+let workDoneCallback = null;
+
+/** Follow the work submitted so far. `setNativeTimeoutMs` gives it a deadline; WebGPU has none. */
+function submittedWork(queue, queueNative) {
+    workDoneCallback ??= new JSCallback(
+        (status, _msgData, _msgLen, id) => {
+            openWorkWaits.get(Number(id)).status = status;
+            openWorkWaits.delete(Number(id));
+        },
+        { args: [FFIType.u32, FFIType.ptr, FFIType.u64, FFIType.ptr, FFIType.ptr], returns: FFIType.void },
+    );
+    const id = ++lastWorkWait, wait = { status: null }, started = performance.now(), { _instance: instance } = queue;
+    openWorkWaits.set(id, wait);
+    const future = wgpu.symbols.doeQueueOnSubmittedWorkDoneFlat(
+        queueNative, CALLBACK_MODE_ALLOW_PROCESS_EVENTS, workDoneCallback.ptr, id, null);
+    if (Number(future) === 0) {
+        openWorkWaits.delete(id);
+        throw queueWorkError("queue work-done future unavailable", "DOE_QUEUE_UNAVAILABLE");
+    }
+    return new SubmittedWork(queue, () => {
+        if (wait.status === null) wgpu.symbols.wgpuInstanceProcessEvents(instance);
+        if (wait.status === REQUEST_DEVICE_STATUS_SUCCESS) return true;
+        if (wait.status !== null) throw queueWorkError(`queue work-done failed (status=${wait.status})`, "DOE_QUEUE_FLUSH_ERROR");
+        if (hasExplicitTimeout && performance.now() - started >= processEventsTimeoutNs / 1e6) {
+            throw queueWorkError("queue wait timed out", "DOE_QUEUE_TIMEOUT");
+        }
+        return false;
+    });
+}
+
+function queueWorkError(message, code) {
+    return Object.assign(new Error(nativeFailureMessage(`[doe-gpu] ${message}`)), { code });
+}
+
 function waitForSubmittedWorkDoneSync(instancePtr, queuePtr) {
     let queueStatus = null;
     let done = false;
@@ -3603,19 +3643,16 @@ const fullSurfaceBackend = {
         buffer._mapMode = 0x0002;
         buffer._mappedWriteRanges = [];
     },
-    bufferMapAsync(wrapper, native, mode, offset, size) {
-        if (wrapper._queue?.hasPendingSubmissions()) {
-            const queueNative = assertLiveResource(wrapper._queue, "GPUBuffer.mapAsync", "GPUQueue");
-            if (typeof wgpu.symbols.doeNativeQueueFlush === "function") {
-                wgpu.symbols.doeNativeQueueFlush(queueNative);
-                fastPathStats.flushAndMap += 1;
-            } else {
-                waitForSubmittedWorkDoneSync(wrapper._instance, queueNative);
-            }
-            wrapper._queue.markSubmittedWorkDone();
-        }
-        bufferMapSync(wrapper._instance, native, mode, offset, size);
-        wrapper._mapMode = mode;
+    bufferMapAsync(wrapper, native, mode, offset, size, isCancelled) {
+        const map = () => {
+            bufferMapSync(wrapper._instance, native, mode, offset, size);
+            wrapper._mapMode = mode;
+            return true;
+        };
+        const queue = wrapper._queue;
+        if (!queue?.hasPendingSubmissions()) return map();
+        fastPathStats.flushAndMap += 1;
+        return submittedWork(queue, assertLiveResource(queue, "GPUBuffer.mapAsync", "GPUQueue")).thenMap(map, isCancelled);
     },
     bufferMapReadCopyUnmap(wrapper, native, mode, offset, size) {
         if (mode !== 0x0001) {
@@ -4194,13 +4231,9 @@ const fullSurfaceBackend = {
                 queue._submitBreakdownNs.submitQueueFlushDeferredResolveTotalNs += Number(deferredResolveNs[0]);
                 return;
             }
-            if (typeof wgpu.symbols.doeNativeQueueFlush === "function") {
-                const flushStartedAt = submitTimingStart();
-                wgpu.symbols.doeNativeQueueFlush(native);
-                accumulateQueueSubmitBreakdown(queue, "submitQueueFlushTotalNs", flushStartedAt);
-                return;
-            }
-            waitForSubmittedWorkDoneSync(queue._instance, native);
+            const work = submittedWork(queue, native);
+            await work.done(() => isDeviceLost(queue._device));
+            return work.serial;
         } catch (error) {
             if (error?.code === "DOE_QUEUE_UNAVAILABLE") {
                 return;
@@ -4601,6 +4634,8 @@ const fullSurfaceBackend = {
         device._uncapturedErrorCallback = null;
         installBunProviderErrorLog(device, native);
         device._releaseCallbacks = [device._uncapturedErrorCallback];
+        // Now, and not when `lost` is first read: the provider reports a loss once and does not keep it for later.
+        ensureBunDeviceLostRegistration(device, native);
         bunDeviceReleases?.register(device, {
             device: native,
             queue: device.queue?._native ?? null,
@@ -4812,6 +4847,7 @@ export {
 export function setNativeTimeoutMs(timeoutMs) {
     validatePositiveInteger(timeoutMs, 'native timeout');
     processEventsTimeoutNs = timeoutMs * 1_000_000;
+    hasExplicitTimeout = true;
 }
 
 export default {
