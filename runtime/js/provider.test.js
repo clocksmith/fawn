@@ -71,7 +71,7 @@ testUnless(skipReason())('a released bind group goes back to the driver once, an
   let returned = 0;
   const adapter = await gpuWithDriver(driver => {
     const release = driver.releaseBindGroup;
-    driver.releaseBindGroup = group => { returned++; release.call(driver, group); };
+    driver.releaseBindGroup = group => { returned++; release?.call(driver, group); };
   }).requestAdapter();
   const device = await adapter.requestDevice();
   try {
@@ -113,7 +113,7 @@ testUnless(skipReason())('destroying a buffer releases the bind groups that the 
   const adapter = await gpuWithDriver(driver => {
     const create = driver.createBindGroup, release = driver.releaseBindGroup;
     driver.createBindGroup = options => { made++; return create.call(driver, options); };
-    driver.releaseBindGroup = group => { returned++; release.call(driver, group); };
+    driver.releaseBindGroup = group => { returned++; release?.call(driver, group); };
   }).requestAdapter();
   const device = await adapter.requestDevice();
   try {

@@ -96,15 +96,14 @@ const DRIVER_METHODS = Object.freeze([
   'createBuffer', 'destroyBuffer', 'mapBuffer', 'readMapped', 'writeMapped', 'unmapBuffer',
   'createTexture', 'destroyTexture', 'createTextureView', 'releaseTextureView',
   'createSampler', 'releaseSampler',
-  'createBindGroupLayout', 'releaseBindGroupLayout',
-  'createPipelineLayout', 'releasePipelineLayout',
-  'createBindGroup', 'releaseBindGroup',
+  'createBindGroupLayout', 'createPipelineLayout', 'createBindGroup',
   'createComputePipeline', 'releaseComputePipeline',
   'createRenderPipeline', 'releaseRenderPipeline',
   'createQuerySet', 'destroyQuerySet',
   'writeBuffer', 'writeTexture', 'submit', 'onSubmittedWorkDone', 'close',
 ]);
 const OPTIONAL_DRIVER_METHODS = Object.freeze([
+  'releaseBindGroupLayout', 'releasePipelineLayout', 'releaseBindGroup', // left out when there is nothing to release
   'createComputePipelineAsync', 'createRenderPipelineAsync', 'releaseRenderBundle', 'diagnostics',
   'recordCommands', 'submitRecording', 'releaseRecording', // all three or none
 ]);

@@ -117,6 +117,8 @@ class DeviceCore {
 
   /** Release `native` with the driver method once `state` is unreachable. */
   releaseWhenUnused(state, method, native) {
+    // V8 keeps a registered object until a full collection, so register none for nothing.
+    if (this.driver[method] === undefined) return;
     let registry = this.registries.get(method);
     if (registry === undefined) {
       registry = new FinalizationRegistry(handle => this.release(method, handle));
@@ -127,6 +129,7 @@ class DeviceCore {
 
   /** Release now, for destroy(). */
   releaseNow(state, method, native) {
+    if (this.driver[method] === undefined) return;
     this.registries.get(method).unregister(state);
     this.release(method, native);
   }

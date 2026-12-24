@@ -94,9 +94,7 @@ class D3D12Driver extends NativeDriver {
   releaseSampler() {} // descriptors belong to bind groups
 
   createBindGroupLayout(descriptor) { return createBindGroupLayout(descriptor); }
-  releaseBindGroupLayout() {}
   createPipelineLayout(descriptor) { return createPipelineLayout(this.shaders, descriptor); }
-  releasePipelineLayout() {}
   createBindGroup(descriptor) { return createBindGroup(this.queue, this.pools, descriptor); }
   releaseBindGroup(group) { releaseBindGroup(this.pools, group); }
   createComputePipeline(descriptor) { return createComputePipeline(this, descriptor); }

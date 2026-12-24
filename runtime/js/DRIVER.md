@@ -63,7 +63,9 @@ After that the frontend only calls `destroy*`, `release*` and `close`.
 The frontend calls the matching `destroy*` or `release*` exactly once per object and never passes the object again.
 It may do so while submitted work still uses the object: the driver must keep native memory alive until that work
 completes. Objects are released in **any order**. A layout can go before the pipeline or bind group made from it, and
-a texture before its views. That includes `releaseBindGroupLayout`, `releasePipelineLayout` and `releaseBindGroup`. Keep plain JavaScript references for what a child needs from its parent.
+a texture before its views. Keep plain JavaScript references for what a child needs from its parent.
+A driver leaves out `releaseBindGroupLayout`, `releasePipelineLayout` or `releaseBindGroup` when that object holds
+nothing native. An object without a release costs less memory: garbage collection can take it early.
 `close()` frees everything still alive.
 
 ### Ordering

@@ -65,11 +65,8 @@ class MetalDriver extends NativeDriver {
   // === Bindings and pipelines ===
 
   createBindGroupLayout(descriptor) { return createBindGroupLayout(descriptor); }
-  releaseBindGroupLayout() {}
   createPipelineLayout(descriptor) { return createPipelineLayout(descriptor); }
-  releasePipelineLayout() {}
   createBindGroup(descriptor) { return createBindGroup(descriptor); }
-  releaseBindGroup() {}
 
   createComputePipeline(descriptor) {
     return createComputePipeline(this.native, this.device, this.functions, descriptor);
