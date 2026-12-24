@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { GPUBufferUsage, GPUMapMode, GPUTextureUsage } from './gpu-constants.js';
 import { createGPU } from './provider.js';
-import { deviceTest } from './tests/frontend-fixture.js';
+import { deviceTest, skipTest } from './tests/frontend-fixture.js';
 
 const SIZE = 8;
 const ROUNDS = 4;
@@ -54,7 +54,7 @@ deviceTest('an invocation reads its own store to an r32float texture', device =>
 deviceTest('an invocation reads its own store to an rgba8unorm texture', async (device, context) => {
   const adapter = await createGPU().requestAdapter();
   if (!adapter.features.has(TIER2)) {
-    context.skip(`this adapter lacks ${TIER2}`);
+    skipTest(context, `this adapter lacks ${TIER2}`);
     return;
   }
   const capable = await adapter.requestDevice({ requiredFeatures: [TIER2] });

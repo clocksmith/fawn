@@ -7,7 +7,7 @@ import { GPUBufferUsage as B } from './gpu-constants.js';
 import { fixedPoint } from './gpu-internal.js';
 import { readState } from './gpu-object.js';
 import { canRecordCommands, recordCommands } from './provider.js';
-import { deviceTest, gpuWithDriver, readWords, skipReason, submit } from './tests/frontend-fixture.js';
+import { deviceTest, gpuWithDriver, readWords, skipReason, skipTest, submit } from './tests/frontend-fixture.js';
 
 const FEATURES = { requiredFeatures: ['timestamp-query'] };
 const QUERIES = 4;
@@ -30,7 +30,7 @@ for (const period of PERIODS) {
       driver.traits = Object.freeze({ ...driver.traits, timestampPeriod: period });
     }).requestAdapter();
     if (!adapter.features.has('timestamp-query')) {
-      context.skip('this device has no timestamps');
+      skipTest(context, 'this device has no timestamps');
       return;
     }
     const device = await adapter.requestDevice(FEATURES);
@@ -62,7 +62,7 @@ for (const period of PERIODS) {
 
 deviceTest('a recording takes new times on each run', async (device, context) => {
   if (!canRecordCommands(device.queue)) {
-    context.skip('this driver cannot record commands');
+    skipTest(context, 'this driver cannot record commands');
     return;
   }
   const querySet = device.createQuerySet({ type: 'timestamp', count: QUERIES });

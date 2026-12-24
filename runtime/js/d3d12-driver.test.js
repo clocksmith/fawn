@@ -5,8 +5,9 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { findDXC } from './d3d12-adapter.js';
+import { createAdapter, findDXC } from './d3d12-adapter.js';
 import { COPY_CASES } from './tests/d3d12-copy-cases.js';
+import { FakeD3D12 } from './tests/d3d12-fake.js';
 import { C, GENERAL, USAGE, bufferOf, computeSetup, createBuffer, createTexture, dispatch, inPass, readBytes, readWords, submit,
   withFake } from './tests/d3d12-fixture.js';
 
@@ -109,6 +110,16 @@ test('indirect dispatch', async () => {
 
 for (const [name, body] of COPY_CASES) test(name, () => withFake(body));
 
+test('WARP is used only when asked for, and never in place of a missing GPU', () => {
+  const open = (options, change = {}) => createAdapter(Object.assign(new FakeD3D12(), change), { dxcPath: 'C:\\dxcompiler.dll', ...options });
+  assert.equal(open({}).info.adapterType, 'hardware');
+  assert.equal(open({ adapterType: 'software' }).info.vendor, 'microsoft');
+  // Every adapter Windows lists is a software one, as on a machine without a GPU.
+  const onlySoftware = { adapter(index) { return index ? 0 : this.add({ kind: 'adapter', preference: 3 }); } };
+  assert.equal(open({}, onlySoftware), null);
+  assert.equal(open({ adapterType: 'software' }, onlySoftware).info.adapterType, 'software');
+});
+
 test('DXC is the selected file, or the one beside the addon', () => {
   const folder = mkdtempSync(join(tmpdir(), 'doe-dxc-')), addon = join(folder, 'addon.node'), beside = join(folder, 'dxcompiler.dll');
   try {
@@ -135,6 +146,23 @@ test('a submission that fails leaves nothing recorded', async () => {
     submit(driver, ...inPass(...dispatch(pipeline, group)), C.COPY_TEXTURE_TO_BUFFER, copy);
     assert.deepEqual([fake.work.length, await readWords(driver, target, 1)], [1, [0]]);
     assert.deepEqual(await readWords(driver, source, 2), [1, 2]);
+  });
+});
+
+test('a pipeline Direct3D cannot build is an error, and trying again leaks nothing', async () => {
+  await withFake(async (driver, fake) => {
+    const source = bufferOf(driver, [1]), target = createBuffer(driver, 4), create = fake.compute_pipeline;
+    const setup = () => computeSetup(driver, DOUBLE, [{ buffer: source, type: 'read-only-storage' }, { buffer: target }]);
+    fake.compute_pipeline = () => { fake.message = 'fake pipeline failure'; return 0; };
+    assert.throws(setup, { code: 'DOE_JS_INTERNAL', message: /fake pipeline failure/ });
+    // The compiled shader and the root signature are kept for the next pipeline that needs the same ones.
+    const kept = fake.objects.size;
+    assert.throws(setup, { code: 'DOE_JS_INTERNAL' });
+    assert.equal(fake.objects.size, kept);
+    fake.compute_pipeline = create;
+    const { pipeline, group } = setup();
+    submit(driver, ...inPass(...dispatch(pipeline, group)));
+    assert.equal(fake.work.length, 1);
   });
 });
 

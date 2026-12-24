@@ -56,6 +56,12 @@ function deviceTest(name, body, descriptor, { allowsUncaptured = false } = {}) {
   });
 }
 
+/** Say that this device cannot run a test, which must then return. In Bun a test context has no working skip(). */
+function skipTest(context, reason) {
+  if (typeof Bun === 'undefined') context.skip(reason);
+  else console.log(`skipped: ${reason}`);
+}
+
 /** The message of the validation error `action` causes, or null. */
 async function validationError(device, action) {
   device.pushErrorScope('validation');
@@ -89,4 +95,4 @@ async function readPixels(device, texture) {
   return (x, y) => [...bytes.subarray(y * ROW_BYTES + x * 4, y * ROW_BYTES + x * 4 + 4)];
 }
 
-export { deviceTest, gpuWithDriver, readPixels, readWords, skipReason, submit, validationError };
+export { deviceTest, gpuWithDriver, readPixels, readWords, skipReason, skipTest, submit, validationError };

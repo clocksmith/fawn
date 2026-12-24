@@ -63,13 +63,14 @@ function createRenderPipeline({ native, device, shaders }, { layout, vertex, pri
     CULL_MODE[primitive.cullMode], primitive.frontFace === 'ccw' ? 1 : 0, depthBias, bitsOf(depthBiasClamp), bitsOf(depthBiasSlopeScale),
     primitive.unclippedDepth ? 0 : 1, ...depthWords(depthStencil), primitive.stripIndexFormat ? STRIP_CUT[primitive.stripIndexFormat] : 0,
     targets.length, ...targets.flatMap(colorWords), attributes.length / 5, ...attributes);
-  const handle = native.render_pipeline(device, words, words.length);
-  if (!handle) throw new DriverError(DRIVER_ERROR.INTERNAL, native.error());
   // SV_VertexID and SV_InstanceID start at zero in every draw, so shaders add hidden constants.
   const { readsFirst } = code, hidden = readsFirst ? [layout, layout.constants.first, FIRST_WORDS] : [];
-  return { handle, layout, readsFirst, topology: TOPOLOGY[primitive.topology],
-    strides: vertex.buffers.flatMap((buffer, slot) => (buffer?.attributes.length ? [{ slot, stride: buffer.arrayStride }] : [])),
-    commands: { draw: shaders.command('draw', ...hidden), drawIndexed: shaders.command('draw-indexed', ...hidden) } };
+  // The cached objects come first: a failure after the pipeline exists would leak it.
+  const commands = { draw: shaders.command('draw', ...hidden), drawIndexed: shaders.command('draw-indexed', ...hidden) };
+  const handle = native.render_pipeline(device, words, words.length);
+  if (!handle) throw new DriverError(DRIVER_ERROR.INTERNAL, native.error());
+  return { handle, layout, readsFirst, commands, topology: TOPOLOGY[primitive.topology],
+    strides: vertex.buffers.flatMap((buffer, slot) => (buffer?.attributes.length ? [{ slot, stride: buffer.arrayStride }] : [])) };
 }
 
 export { DRAW_INDEXED_WORDS, DRAW_WORDS, FIRST_WORDS, createRenderPipeline };
