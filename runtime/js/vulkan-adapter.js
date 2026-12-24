@@ -28,14 +28,15 @@ const LIMIT_NAMES = Object.freeze([
   'workgroupSizeY', 'workgroupSizeZ', 'workgroupsX', 'workgroupsY', 'workgroupsZ', 'anisotropy', 'timestampPeriod', 'sampleCounts',
   'copyOffsetAlignment', 'memoryAllocationSize', 'fragmentOutputs', 'allocationCount', 'imageGranularity',
 ]);
-// In the order of FEATURES in vulkan-features-abi.h.
+// In the order of FEATURES in vulkan-features-abi.h. vulkanMemoryModel is left out on purpose: our shaders declare the
+// GLSL450 memory model, and with that feature enabled Vulkan forbids the Device scope of their atomics.
 const NATIVE_FEATURES = Object.freeze([
   'robustBufferAccess', 'fullDrawIndexUint32', 'imageCubeArray', 'independentBlend', 'sampleRateShading', 'dualSrcBlend',
   'drawIndirectFirstInstance', 'depthClamp', 'depthBiasClamp', 'samplerAnisotropy', 'textureCompressionETC2', 'textureCompressionASTC_LDR',
   'textureCompressionBC', 'vertexPipelineStoresAndAtomics', 'fragmentStoresAndAtomics', 'shaderStorageImageExtendedFormats',
   'shaderStorageImageReadWithoutFormat', 'shaderStorageImageWriteWithoutFormat', 'shaderClipDistance', 'geometryShader', 'shaderInt16',
   'storageBuffer16BitAccess', 'uniformAndStorageBuffer16BitAccess', 'storageInputOutput16', 'storagePushConstant16', 'shaderFloat16', 'timelineSemaphore',
-  'vulkanMemoryModel', 'shaderSubgroupExtendedTypes', 'robustImageAccess', 'dynamicRendering', 'shaderZeroInitializeWorkgroupMemory',
+  'shaderSubgroupExtendedTypes', 'robustImageAccess', 'dynamicRendering', 'shaderZeroInitializeWorkgroupMemory',
   'shaderDemoteToHelperInvocation', 'subgroupSizeControl', 'computeFullSubgroups', 'shaderIntegerDotProduct', 'maintenance4',
   'robustBufferAccess2', 'robustImageAccess2', 'depthClipEnable', 'maintenance5',
 ]);

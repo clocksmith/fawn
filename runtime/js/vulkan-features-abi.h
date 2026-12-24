@@ -23,7 +23,7 @@ typedef struct FeatureChain {
     X(core.features.shaderStorageImageExtendedFormats) X(core.features.shaderStorageImageReadWithoutFormat) \
     X(core.features.shaderStorageImageWriteWithoutFormat) X(core.features.shaderClipDistance) X(core.features.geometryShader) \
     X(core.features.shaderInt16) X(v11.storageBuffer16BitAccess) X(v11.uniformAndStorageBuffer16BitAccess) \
-    X(v11.storageInputOutput16) X(v11.storagePushConstant16) X(v12.shaderFloat16) X(v12.timelineSemaphore) X(v12.vulkanMemoryModel) \
+    X(v11.storageInputOutput16) X(v11.storagePushConstant16) X(v12.shaderFloat16) X(v12.timelineSemaphore) \
     X(v12.shaderSubgroupExtendedTypes) X(v13.robustImageAccess) X(v13.dynamicRendering) \
     X(v13.shaderZeroInitializeWorkgroupMemory) X(v13.shaderDemoteToHelperInvocation) X(v13.subgroupSizeControl) \
     X(v13.computeFullSubgroups) X(v13.shaderIntegerDotProduct) X(v13.maintenance4) X(robustness2.robustBufferAccess2) \
