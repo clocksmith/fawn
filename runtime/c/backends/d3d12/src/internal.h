@@ -9,6 +9,7 @@
 #include <limits.h>
 
 enum { DOE_DX_UPLOAD_PAGES = 8 };
+#define DOE_DX_ZERO_UPLOAD_MAX (UINT64_C(1) << 20)
 struct doe_dx_context {
     doe_dx_native_context *native;
     doe_dx_caps caps;
@@ -17,6 +18,7 @@ struct doe_dx_context {
     bool lost;
     doe_dx_commands *pending;
     doe_dx_buffer *zero_upload; /* One context-owned immutable staging lease. */
+    doe_dx_buffer *zero_memory; /* DEFAULT zeros that clears copy (commands.c). */
     doe_dx_buffer *upload_staging; /* One ordinary reusable caller-data staging lease. */
     doe_dx_buffer *upload_pages[DOE_DX_UPLOAD_PAGES - 1]; /* Same ordinary cache leases. */
     /* Native draw rows reused by render passes (render_commands.c), borrowed

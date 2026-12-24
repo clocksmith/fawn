@@ -156,11 +156,10 @@ doe_dx_status doe_dx_buffer_create_readback_zeroed(doe_dx_context *context, uint
 doe_dx_status doe_dx_buffer_create_default_known_zero(doe_dx_context *context, uint64_t size,
     doe_dx_buffer **out, bool *known_zero, doe_dx_error *error);
 /* Retained, immutable zero-filled UPLOAD storage, at least size bytes. Context
- * serialization is required. Up to DOE_DX_ZERO_UPLOAD_MAX is reused/grown on the
- * existing context; larger requests remain uncached. CPU writes reject this buffer.
+ * serialization is required. Up to one MiB is reused/grown on the existing
+ * context; larger requests remain uncached. CPU writes reject this buffer.
  * Caller releases its own lease; commands keep their ordinary resource leases.
  * Context destruction drops its cache lease before checking outstanding use. */
-#define DOE_DX_ZERO_UPLOAD_MAX (UINT64_C(1) << 20)
 doe_dx_status doe_dx_zero_upload_acquire(doe_dx_context *context, uint64_t size,
     doe_dx_buffer **out, doe_dx_error *error);
 /* Serialized caller-data staging, at least size bytes; contents unspecified on
@@ -241,6 +240,10 @@ doe_dx_status doe_dx_commands_create(doe_dx_context *context,
 /* Single caller ownership. Release discards unsubmitted commands. Submitted
  * commands remain owned by the context even after this caller release. */
 void doe_dx_commands_release(doe_dx_commands *commands);
+/* Zeros [offset, offset + size) of a DEFAULT or READBACK buffer; both are multiples
+ * of 4. Copies zeros that the context keeps in GPU memory. */
+doe_dx_status doe_dx_commands_clear(doe_dx_commands *commands, doe_dx_buffer *buffer,
+    uint64_t offset, uint64_t size, doe_dx_error *error);
 /* Native CopyBufferRegion byte granularity for occupied texture block rows.
  * Public WebGPU buffer-copy alignment remains in its canonical admission owner. */
 doe_dx_status doe_dx_commands_copy_bytes(doe_dx_commands *,doe_dx_buffer *,uint64_t,

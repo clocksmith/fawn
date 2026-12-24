@@ -5,24 +5,13 @@
 #include "d3d12_graphics_internal.h"
 
 #if defined(_WIN32)
-/* Copies the context's shared zeros in pieces: a new upload buffer as large as the
- * range takes the driver milliseconds to create and to free. */
 static native_failure record_clear(native_command_handle *command, const doe_resource_command *record)
 {
     native_buffer *buffer = doe_resource_buffer_native(record->value.clear.buffer);
-    const uint64_t size = record->value.clear.size;
-    const uint64_t piece = size < DOE_DX_ZERO_UPLOAD_MAX ? size : DOE_DX_ZERO_UPLOAD_MAX;
-    doe_dx_buffer *zero = NULL;
     doe_dx_error error = {0};
-    doe_dx_status status = doe_dx_zero_upload_acquire(command->value.d3d12.context, piece, &zero, &error);
-    for (uint64_t done = 0; status == DOE_DX_OK && done < size; done += piece)
-        status = doe_dx_commands_copy(command->value.d3d12.commands, zero, 0,
-            buffer->handle.d3d12->allocation, record->value.clear.offset + done,
-            size - done < piece ? size - done : piece, &error);
-    native_failure failure = native_failure_d3d12(status, &error);
-    /* Copy recording acquired its own private lease before this release. */
-    doe_dx_buffer_release(zero);
-    return failure;
+    doe_dx_status status = doe_dx_commands_clear(command->value.d3d12.commands,
+        buffer->handle.d3d12->allocation, record->value.clear.offset, record->value.clear.size, &error);
+    return native_failure_d3d12(status, &error);
 }
 #endif
 

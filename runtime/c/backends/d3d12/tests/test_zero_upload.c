@@ -106,6 +106,52 @@ static void failed_native_close_remains_retryable(void)
     mock_reset();
 }
 
+static doe_dx_commands *record(doe_dx_context *context)
+{
+    doe_dx_commands *commands = NULL;
+    assert(doe_dx_commands_create(context,&commands,NULL) == DOE_DX_OK);
+    mock.copies = 0;
+    return commands;
+}
+
+static void clears_keep_their_zeros(void)
+{
+    enum { MIB = 1024 * 1024, FILL = 4 /* copies of 1 MiB */ };
+    doe_dx_context *context = create_context();
+    doe_dx_buffer *target = NULL, *upload = NULL;
+    assert(doe_dx_buffer_create(context,9 * MIB,DOE_DX_DEFAULT,&target,NULL) == DOE_DX_OK);
+    assert(doe_dx_buffer_create(context,64,DOE_DX_UPLOAD,&upload,NULL) == DOE_DX_OK);
+    doe_dx_commands *commands = record(context);
+    /* A small clear needs few zeros, a large one copies all that are kept again and again. */
+    assert(doe_dx_commands_clear(commands,target,0,256,NULL) == DOE_DX_OK);
+    assert(context->zero_memory->size == 64 * 1024 && mock.copies == 2);
+    assert(doe_dx_commands_clear(commands,target,4,8 * MIB + 8,NULL) == DOE_DX_OK);
+    assert(context->zero_memory->size == 4 * MIB && context->zero_memory->memory == DOE_DX_DEFAULT);
+    assert(mock.copies == 2 + FILL + 3 && mock.copy_source == context->zero_memory->native);
+    assert(mock.copy_destination == target->native && mock.destination_offset == 4 + 8 * MIB && mock.copy_size == 8);
+    assert(doe_dx_commands_clear(commands,target,8 * MIB,MIB + 4,NULL) == DOE_DX_RANGE);
+    assert(doe_dx_commands_clear(commands,target,2,4,NULL) == DOE_DX_ALIGNMENT);
+    assert(doe_dx_commands_clear(commands,target,0,0,NULL) == DOE_DX_INVALID_ARGUMENT);
+    assert(doe_dx_commands_clear(commands,NULL,0,4,NULL) == DOE_DX_INVALID_ARGUMENT);
+    assert(doe_dx_commands_clear(commands,upload,0,4,NULL) == DOE_DX_UNSUPPORTED);
+    doe_dx_commands_release(commands); /* Dropped, so nothing filled the zeros. */
+    commands = record(context);
+    assert(doe_dx_commands_clear(commands,target,0,64,NULL) == DOE_DX_OK && mock.copies == FILL + 1);
+    assert(doe_dx_commands_submit(commands,NULL) == DOE_DX_OK);
+    doe_dx_commands_release(commands);
+    commands = record(context);
+    const size_t buffers = mock.buffers;
+    assert(doe_dx_commands_clear(commands,target,0,MIB,NULL) == DOE_DX_OK && mock.copies == 1);
+    assert(mock.buffers == buffers);
+    doe_dx_commands_release(commands);
+    mock.completed = 1;
+    assert(doe_dx_context_poll(context,0,NULL) == DOE_DX_OK);
+    doe_dx_buffer_release(target);
+    doe_dx_buffer_release(upload);
+    assert(doe_dx_context_destroy(context) == DOE_DX_OK && !mock.buffers);
+    mock_reset();
+}
+
 int main(void)
 {
     mock_reset();
@@ -113,6 +159,7 @@ int main(void)
     pending_growth_and_teardown(false);
     pending_growth_and_teardown(true);
     failed_native_close_remains_retryable();
-    puts("PASS D3D12 immutable zero-upload owner: reuse/growth, denied writes, failed preparation, bounded retention, outstanding caller/GPU leases and terminal cleanup; no SDK/GPU");
+    clears_keep_their_zeros();
+    puts("PASS D3D12 immutable zero-upload owner: reuse/growth, clears from kept zeros, denied writes, failed preparation, bounded retention, outstanding caller/GPU leases and terminal cleanup; no SDK/GPU");
     return 0;
 }

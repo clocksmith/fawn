@@ -222,6 +222,57 @@ doe_dx_status doe_dx_commands_copy_bytes(doe_dx_commands *commands,doe_dx_buffer
     return copy_bytes(commands,source,from,destination,to,size,false,error);
 }
 
+/* Copies `size` bytes from the start of `zeros`, again and again if it is shorter. */
+static doe_dx_status copy_zeros(doe_dx_commands *commands, doe_dx_buffer *zeros,
+    doe_dx_buffer *buffer, uint64_t offset, uint64_t size, doe_dx_error *error) {
+    doe_dx_status status = DOE_DX_OK;
+    for (uint64_t done = 0; status == DOE_DX_OK && done < size; done += zeros->size) {
+        const uint64_t left = size - done;
+        status = doe_dx_commands_copy(commands, zeros, 0, buffer, offset + done,
+            left < zeros->size ? left : zeros->size, error);
+    }
+    return status;
+}
+
+/* Zeros in GPU memory, at least `size` bytes of them or the most that a context keeps.
+ * With AMD's driver, copying from upload memory took up to 2.5 times as long, and
+ * how long differed from process to process. */
+static doe_dx_status zero_memory(doe_dx_commands *commands, uint64_t size,
+    doe_dx_buffer **out, doe_dx_error *error) {
+    const uint64_t LEAST = UINT64_C(64) << 10, MOST = UINT64_C(4) << 20;
+    doe_dx_context *context = commands->context;
+    uint64_t capacity = LEAST;
+    while (capacity < size && capacity < MOST) capacity *= 2;
+    if (!context->zero_memory || context->zero_memory->size < capacity) {
+        doe_dx_buffer *grown = NULL;
+        doe_dx_status status = doe_dx_buffer_create(context, capacity, DOE_DX_DEFAULT, &grown, error);
+        if (status != DOE_DX_OK) return status;
+        doe_dx_buffer_release(context->zero_memory); /* Commands keep their own leases. */
+        context->zero_memory = grown;
+    }
+    doe_dx_buffer *zeros = context->zero_memory;
+    *out = zeros;
+    if (doe_dx_buffer_preflight(commands, zeros, true) != DOE_DX_UNINITIALIZED) return DOE_DX_OK;
+    /* New, or the commands that were to fill it never ran. */
+    doe_dx_buffer *upload = NULL;
+    doe_dx_status status = doe_dx_zero_upload_acquire(context,
+        zeros->size < DOE_DX_ZERO_UPLOAD_MAX ? zeros->size : DOE_DX_ZERO_UPLOAD_MAX, &upload, error);
+    if (status == DOE_DX_OK) status = copy_zeros(commands, upload, zeros, 0, zeros->size, error);
+    doe_dx_buffer_release(upload);
+    return status;
+}
+
+doe_dx_status doe_dx_commands_clear(doe_dx_commands *commands, doe_dx_buffer *buffer,
+    uint64_t offset, uint64_t size, doe_dx_error *error) {
+    doe_dx_status status = doe_dx_recording(commands, error);
+    if (status != DOE_DX_OK) return status;
+    if (!buffer || !size) return doe_dx_fail(DOE_DX_INVALID_ARGUMENT, 0, "commands.clear", error);
+    if (!doe_dx_range(buffer->size, offset, size)) return doe_dx_fail(DOE_DX_RANGE, 0, "commands.clear", error);
+    doe_dx_buffer *zeros = NULL;
+    status = zero_memory(commands, size, &zeros, error);
+    return status == DOE_DX_OK ? copy_zeros(commands, zeros, buffer, offset, size, error) : status;
+}
+
 doe_dx_status doe_dx_commands_order_buffer_writes(doe_dx_commands *commands, doe_dx_error *error) {
     doe_dx_status status = doe_dx_recording(commands, error);
     if (status != DOE_DX_OK) return status;
