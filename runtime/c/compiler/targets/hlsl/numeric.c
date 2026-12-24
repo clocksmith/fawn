@@ -42,7 +42,7 @@ void hlsl_numeric_helpers(HlslEmitter *e) {
     decomposition_helpers(e);
     hlsl_float_pack_helpers(e);
     const CompilerWorkspace *c = e->module;
-    bool div_u32 = false, div_i32 = false, to_i32 = false, to_u32 = false;
+    bool div_u32 = false, div_i32 = false, to_i32 = false, to_u32 = false, rem_f32 = false, rem_f16 = false;
     for (uint32_t f = 0u; f < c->function_count; ++f) {
         if (!hlsl_function_used(e, f)) continue;
         const FunctionRecord *function = &c->functions[f];
@@ -53,6 +53,7 @@ void hlsl_numeric_helpers(HlslEmitter *e) {
                 if (leaf == IR_U32) div_u32 = true;
                 else if (leaf == IR_I32) div_i32 = true;
                 else if (leaf != IR_F32 && leaf != IR_F16) div_u32 = div_i32 = true;
+                else if (ir->opcode == IR_REMAINDER) *(leaf == IR_F32 ? &rem_f32 : &rem_f16) = true;
             } else if (ir->opcode == IR_CONVERT) {
                 const TypeId from = type_leaf(c, ir->operands.scalar.binding);
                 if (from == IR_F32 || from == IR_F16) {
@@ -62,6 +63,9 @@ void hlsl_numeric_helpers(HlslEmitter *e) {
             }
         }
     }
+    /* fmod is no x - y * trunc(x / y): it takes the fraction of x / y, and so loses a small x. */
+    if (rem_f32) hlsl_text(e, "inline float doe_fmod(float a, float b) { return a - b * trunc(a / b); }\n");
+    if (rem_f16) hlsl_text(e, "inline float16_t doe_fmod16(float16_t a, float16_t b) { return a - b * trunc(a / b); }\n");
     if (div_u32) hlsl_text(e,
         "inline uint doe_div(uint a, uint b) { return a / (b == 0u ? 1u : b); }\n"
         "inline uint doe_rem(uint a, uint b) { return b == 0u ? 0u : a % (b == 0u ? 1u : b); }\n");
@@ -123,7 +127,7 @@ static void scalar_operation(HlslEmitter *e, const IrInstruction *ir, uint32_t l
     if (ir->opcode == IR_DIVIDE || ir->opcode == IR_REMAINDER) {
         if ((leaf != IR_F32 && leaf != IR_F16)) {
             hlsl_text(e, ir->opcode == IR_DIVIDE ? "doe_div(" : "doe_rem(");
-        } else if (ir->opcode == IR_REMAINDER) hlsl_text(e, "fmod(");
+        } else if (ir->opcode == IR_REMAINDER) hlsl_text(e, leaf == IR_F32 ? "doe_fmod(" : "doe_fmod16(");
         else hlsl_text(e, "(");
         component(e, left, lane);
         hlsl_text(e, (leaf == IR_F32 || leaf == IR_F16) && ir->opcode == IR_DIVIDE ? " / " : ", ");

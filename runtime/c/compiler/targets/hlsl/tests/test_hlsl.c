@@ -284,6 +284,16 @@ static void test_entries_and_rejection(void) {
     has(f->diagnostic.message, "32-bit byte addressing");
     release(f);
 }
+static void test_float_remainder(void) {
+    Fixture *f = prepare("@group(0) @binding(0) var<storage,read_write> data:array<vec2f>;"
+        "@compute @workgroup_size(1) fn main(){data[0]=data[1]%data[2];}");
+    char *text = emit(f, 0u);
+    has(text, "inline float doe_fmod(float a, float b) { return a - b * trunc(a / b); }");
+    has(text, "doe_fmod(v3[1], v5[1])");
+    assert(strstr(text, " fmod(") == NULL && strstr(text, "(fmod(") == NULL && strstr(text, "doe_fmod16") == NULL);
+    free(text);
+    release(f);
+}
 static void test_control_and_host_fixture(const char *output_path) {
     const char *source = "@group(0) @binding(0) var<storage,read_write> output:array<i32>;"
         "fn bump(x:i32)->i32{output[0]=output[0]+1;return x+1;}"
@@ -509,6 +519,7 @@ int main(int argc, char **argv) {
     test_workgroup();
     test_vectors_and_builtins();
     test_entries_and_rejection();
+    test_float_remainder();
     test_control_and_host_fixture(argc > 1 ? argv[1] : NULL);
     test_aggregate_host_fixture(argc > 2 ? argv[2] : NULL);
     puts("HLSL developer checks passed: typed source, layout, entry closures, workgroups, control and atomics.");
