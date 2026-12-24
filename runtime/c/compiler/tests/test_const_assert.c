@@ -71,6 +71,10 @@ int main(void) {
     accepts("", " { const L = 3u; const_assert L + N == 7u; }", "", " { const L = 3u; }");
     accepts("", " if (id.x == 0u) { const_assert true; }", "", " if (id.x == 0u) { }");
 
+    /* Two minus signs in an expression are separate tokens, and a statement still has its decrement. */
+    accepts("const_assert 3--7 == 10; const_assert 3---7 == -4; const_assert --7 == 7; const_assert 2*3--1 == 7;", "", "", "");
+    accepts("", " var v = 7i; v--; const_assert 1--1 == 2;", "", " var v = 7i; v--;");
+
     rejects("const_assert false;", "", "const_assert failed");
     rejects("const_assert N == 5u;", "", "const_assert failed");
     rejects("const_assert N;", "", "scalar bool");
@@ -81,8 +85,11 @@ int main(void) {
     rejects("", " let v = 1u; const_assert v == 1u;", NULL);
     rejects("const_assert MISSING;", "", NULL);
     rejects("const_assert true", "", NULL);
+    rejects("const_assert 3++7 == 10;", "", NULL);
+    rejects("", " var v = 7i; --v;", NULL);
+    rejects("", " var v = 7i; let w = v--;", NULL);
     /* const_assert is a statement, not a simple statement inside a for header. */
     rejects("", " for (const_assert true; false;) {}", NULL);
-    printf("const_assert checks: 7 accepted, 11 rejected\n");
+    printf("const_assert checks: 9 accepted, 14 rejected\n");
     return 0;
 }

@@ -359,6 +359,12 @@ bool parser_single_type_call(const Parser *p, size_t cursor) {
     return false;
 }
 
+/* No expression has a '--' token, so WGSL reads two minus signs there. Taking the first leaves the second. */
+static void take_operator(Parser *p) {
+    Token *t=&p->tokens->tokens[p->cursor];
+    if (t->kind!=TOKEN_DECREMENT) { ++p->cursor; return; }
+    t->kind='-'; ++t->offset; --t->length;
+}
 bool parser_primary(Parser *p,Syntax *s,unsigned nesting,uint32_t *id) {
     if (nesting>=p->source->limits->expression_depth || p->active_expression>p->source->limits->expression_depth)
         return source_pool_error(p->source,DOE_COMPILER_POOL_EXPRESSION_DEPTH,(size_t)p->active_expression+1u,parser_peek(p)->offset,"expression depth capacity exceeded");
@@ -371,10 +377,10 @@ bool parser_primary(Parser *p,Syntax *s,unsigned nesting,uint32_t *id) {
         if (s->expressions[*id].depth>=p->source->limits->expression_depth)
             return source_pool_error(p->source,DOE_COMPILER_POOL_EXPRESSION_DEPTH,(size_t)s->expressions[*id].depth+1u,node.source_offset,"expression depth capacity exceeded");
         ++s->expressions[*id].depth;s->expressions[*id].grouped=true;stored=true;
-    } else if (parser_peek(p)->kind=='!' || parser_peek(p)->kind=='-' || parser_peek(p)->kind=='~' || parser_peek(p)->kind=='&' || parser_peek(p)->kind=='*') {
-        node.kind=parser_peek(p)->kind=='!'?EXPRESSION_NOT:parser_peek(p)->kind=='-'?EXPRESSION_NEGATE:
-            parser_peek(p)->kind=='&'?EXPRESSION_ADDRESS:parser_peek(p)->kind=='*'?EXPRESSION_DEREFERENCE:EXPRESSION_COMPLEMENT;
-        ++p->cursor; ++p->active_expression;
+    } else if (parser_peek(p)->kind=='!' || parser_peek(p)->kind=='-' || parser_peek(p)->kind==TOKEN_DECREMENT || parser_peek(p)->kind=='~' || parser_peek(p)->kind=='&' || parser_peek(p)->kind=='*') {
+        node.kind=parser_peek(p)->kind=='!'?EXPRESSION_NOT:parser_peek(p)->kind=='~'?EXPRESSION_COMPLEMENT:
+            parser_peek(p)->kind=='&'?EXPRESSION_ADDRESS:parser_peek(p)->kind=='*'?EXPRESSION_DEREFERENCE:EXPRESSION_NEGATE;
+        take_operator(p); ++p->active_expression;
         const bool ok=parser_primary(p,s,nesting+1u,&node.left); --p->active_expression; if (!ok) return false;
         node.depth=1u+s->expressions[node.left].depth;
     } else if (parser_peek(p)->kind==TOKEN_NUMBER || parser_peek(p)->kind==TOKEN_DECIMAL) {
@@ -447,7 +453,7 @@ static unsigned binary_precedence(unsigned token, ExpressionKind *kind, Comparis
         *kind = token == '*' ? EXPRESSION_MULTIPLY : token == '/' ? EXPRESSION_DIVIDE : EXPRESSION_REMAINDER;
         return 6u;
     }
-    if (token == '+' || token == '-') { *kind = token == '+' ? EXPRESSION_ADD : EXPRESSION_SUBTRACT; return 5u; }
+    if (token == '+' || token == '-' || token == TOKEN_DECREMENT) { *kind = token == '+' ? EXPRESSION_ADD : EXPRESSION_SUBTRACT; return 5u; }
     if (token == TOKEN_SHIFT_LEFT || token == TOKEN_SHIFT_RIGHT) {
         *kind = token == TOKEN_SHIFT_LEFT ? EXPRESSION_SHIFT_LEFT : EXPRESSION_SHIFT_RIGHT; return 4u;
     }
@@ -488,7 +494,7 @@ static bool expression_inner(Parser *p, Syntax *s, unsigned minimum, unsigned ne
         Expression node = { .source_offset = parser_peek(p)->offset, .kind = kind, .left = *id };
         node.value.comparison = comparison;
         const bool exempt = kind == EXPRESSION_COMPARE && node.source_offset == p->exempt_comparison;
-        ++p->cursor;
+        take_operator(p);
         if (!expression(p, s, precedence + 1u, nesting + (exempt ? 0u : 1u), &node.right)) return false;
         const Expression *right = &s->expressions[node.right];
         if ((shift || bit) && !unary_form(right))
