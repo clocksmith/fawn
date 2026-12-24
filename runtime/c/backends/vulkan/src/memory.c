@@ -7,8 +7,11 @@
  * quarter of it, so a process that needs only a few small buffers of a type
  * does not pay the driver for a full block. At most one small block exists per
  * type (it is created only while the type has none); full blocks alone count
- * toward the limit. */
-enum { MEMORY_BLOCK_BYTES=4*1024*1024, MEMORY_BLOCK_LIMIT=8, MEMORY_FIRST_BLOCK_BYTES=256*1024 };
+ * toward the limits. The limit on blocks is high because some drivers hand every
+ * live allocation to the kernel with every submission, so buffers beyond it, each
+ * with its own allocation, make all submissions slower. An empty block stays for the
+ * next buffers while at most MEMORY_IDLE_BLOCKS are empty, and is freed otherwise. */
+enum { MEMORY_BLOCK_BYTES=4*1024*1024, MEMORY_BLOCK_LIMIT=64, MEMORY_IDLE_BLOCKS=8, MEMORY_FIRST_BLOCK_BYTES=256*1024 };
 struct doe_vk_memory_block {
     VkDeviceMemory memory;
     void *mapped;
@@ -124,6 +127,21 @@ doe_vk_status doe_vk_buffer_allocate(doe_vk_buffer *buffer,const VkMemoryRequire
     } else buffer->needs_zero=true;
     return DOE_VK_OK;
 }
+static void free_block(doe_vk_context *context,struct doe_vk_memory_block *block) {
+    struct doe_vk_memory_block **owner=&context->memory_blocks;
+    while (*owner && *owner!=block) owner=&(*owner)->next;
+    if (!*owner || block->slices) abort();
+    *owner=block->next;
+    if (block->mapped) context->vk.vkUnmapMemory(context->device,block->memory);
+    context->vk.vkFreeMemory(context->device,block->memory,NULL);
+    free(block); --context->memory_block_count;
+}
+static bool idle_blocks_exceeded(const doe_vk_context *context) {
+    uint32_t idle=0;
+    for (const struct doe_vk_memory_block *block=context->memory_blocks;block;block=block->next)
+        if (!block->slices && block->capacity>=MEMORY_BLOCK_BYTES) ++idle;
+    return idle>MEMORY_IDLE_BLOCKS;
+}
 void doe_vk_buffer_memory_release(doe_vk_buffer *buffer) {
     doe_vk_context *context=buffer->context;
     if (buffer->slice.block) {
@@ -132,15 +150,8 @@ void doe_vk_buffer_memory_release(doe_vk_buffer *buffer) {
         if (!*link) abort();
         *link=buffer->slice.next;
         struct doe_vk_memory_block *block=buffer->slice.block;
-        if (!buffer->memory_bound && !block->slices) {
-            struct doe_vk_memory_block **owner=&context->memory_blocks;
-            while (*owner && *owner!=block) owner=&(*owner)->next;
-            if (!*owner) abort();
-            *owner=block->next;
-            if (block->mapped) context->vk.vkUnmapMemory(context->device,block->memory);
-            context->vk.vkFreeMemory(context->device,block->memory,NULL);
-            free(block); --context->memory_block_count;
-        }
+        if (!block->slices && (!buffer->memory_bound ||
+                (block->capacity>=MEMORY_BLOCK_BYTES && idle_blocks_exceeded(context)))) free_block(context,block);
         buffer->slice.block=NULL;
     } else {
         if (buffer->mapped) context->vk.vkUnmapMemory(context->device,buffer->memory);
@@ -148,12 +159,5 @@ void doe_vk_buffer_memory_release(doe_vk_buffer *buffer) {
     }
 }
 void doe_vk_memory_blocks_clear(doe_vk_context *context) {
-    while (context->memory_blocks) {
-        struct doe_vk_memory_block *block=context->memory_blocks;
-        if (block->slices) abort();
-        context->memory_blocks=block->next;
-        if (block->mapped) context->vk.vkUnmapMemory(context->device,block->memory);
-        context->vk.vkFreeMemory(context->device,block->memory,NULL);
-        free(block); --context->memory_block_count;
-    }
+    while (context->memory_blocks) free_block(context,context->memory_blocks);
 }

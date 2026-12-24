@@ -6,8 +6,8 @@
 #include <assert.h>
 #include <stdio.h>
 static struct {
-    struct { uint64_t size, usage, memory, offset; bool alive; } buffers[256];
-    struct { unsigned char *bytes; uint64_t size; uint32_t type; } memories[256];
+    struct { uint64_t size, usage, memory, offset; bool alive; } buffers[1024];
+    struct { unsigned char *bytes; uint64_t size; uint32_t type; } memories[1024];
     struct { VkCommandBuffer command; VkBuffer buffer; uint64_t offset,size; uint32_t value; } fills[128];
     unsigned buffer_id,memory_id,allocations,frees,maps,unmaps,binds,fill_count,fill_calls;
     unsigned allocation_failures,map_failures,bind_failures;
@@ -22,7 +22,7 @@ static struct {
 static VkResult create_buffer(VkDevice device,const VkBufferCreateInfo *info,const VkAllocationCallbacks *a,VkBuffer *out) {
     (void)device;(void)a;
     assert(info->size && !(info->size%4) && (info->usage & DOE_VK_BUFFER_COPY_DST));
-    const unsigned id=++mock.buffer_id; assert(id<256);
+    const unsigned id=++mock.buffer_id; assert(id<1024);
     mock.buffers[id].size=info->size; mock.buffers[id].usage=info->usage; mock.buffers[id].alive=true; *out=id; return 0;
 }
 static void destroy_buffer(VkDevice device,VkBuffer buffer,const VkAllocationCallbacks *a) {
@@ -49,7 +49,7 @@ static VkResult allocate(VkDevice device,const VkMemoryAllocateInfo *info,const 
         assert(dedicated && dedicated->sType==VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO &&
             mock.buffers[dedicated->buffer].alive && !dedicated->image);
     } else assert(!info->pNext);
-    const unsigned id=++mock.memory_id; assert(id<256);
+    const unsigned id=++mock.memory_id; assert(id<1024);
     mock.memories[id].bytes=malloc((size_t)info->allocationSize); assert(mock.memories[id].bytes);
     mock.memories[id].size=info->allocationSize; mock.memories[id].type=info->memoryTypeIndex;
     memset(mock.memories[id].bytes,0xa5,(size_t)info->allocationSize); *out=id; return 0;
@@ -165,6 +165,8 @@ static void close_context(doe_vk_context *c) {
     assert(c->references==1); doe_vk_memory_blocks_clear(c); assert(!c->memory_block_count);
     for (unsigned i=1;i<=mock.memory_id;++i) assert(!mock.memories[i].bytes);
 }
+/* Two buffers of this size fill a full block. */
+enum { HALF_BLOCK=2*1024*1024, LIMIT=64, IDLE=8, ROWS=2*LIMIT+1 };
 static void placement(void) {
     doe_vk_context c=context();
     doe_vk_buffer *a=buffer(&c,257,DOE_VK_MEMORY_HOST),*b=buffer(&c,65,DOE_VK_MEMORY_HOST);
@@ -210,30 +212,40 @@ static void exclusive_and_faults(void) {
     assert(!a->slice.block); doe_vk_buffer_release(a); close_context(&c);
 }
 static void bounded_blocks(void) {
-    doe_vk_context c=context(); doe_vk_buffer *rows[17];
-    for (unsigned i=0;i<17;++i) rows[i]=buffer(&c,2u*1024u*1024u,DOE_VK_MEMORY_HOST);
-    assert(c.memory_block_count==8 && !rows[16]->slice.block);
-    for (unsigned i=0;i<17;++i) doe_vk_buffer_release(rows[i]);
+    doe_vk_context c=context(); doe_vk_buffer *rows[ROWS];
+    for (unsigned i=0;i<ROWS;++i) rows[i]=buffer(&c,HALF_BLOCK,DOE_VK_MEMORY_HOST);
+    assert(c.memory_block_count==LIMIT && !rows[ROWS-1]->slice.block);
+    /* Half-empty blocks all stay. Of the empty ones, only a few wait for the next buffers. */
+    for (unsigned i=0;i<ROWS;i+=2) doe_vk_buffer_release(rows[i]);
+    assert(c.memory_block_count==LIMIT);
+    const unsigned frees=mock.frees;
+    for (unsigned i=1;i<ROWS;i+=2) doe_vk_buffer_release(rows[i]);
+    assert(c.memory_block_count==IDLE && mock.frees==frees+LIMIT-IDLE);
+    const unsigned allocations=mock.allocations;
+    for (unsigned i=0;i<2*IDLE;++i) rows[i]=buffer(&c,HALF_BLOCK,DOE_VK_MEMORY_HOST);
+    assert(c.memory_block_count==IDLE && mock.allocations==allocations);
+    for (unsigned i=0;i<2*IDLE;++i) doe_vk_buffer_release(rows[i]);
     close_context(&c);
     c=context(); doe_vk_buffer *large=buffer(&c,3u*1024u*1024u,DOE_VK_MEMORY_HOST);
     assert(!large->slice.block && !c.memory_block_count); doe_vk_buffer_release(large); close_context(&c);
 }
 /* The first block of a memory type is small when the request fits; full blocks
- * alone count toward the limit. */
+ * alone count toward the limits. */
 static void small_first_block(void) {
     doe_vk_context c=context();
     doe_vk_buffer *small=buffer(&c,16,DOE_VK_MEMORY_HOST),*next=buffer(&c,64u*1024u,DOE_VK_MEMORY_HOST);
     assert(small->slice.block && mock.memories[small->memory].size==256u*1024u && next->memory==small->memory);
-    doe_vk_buffer *rows[17];
-    for (unsigned i=0;i<17;++i) rows[i]=buffer(&c,2u*1024u*1024u,DOE_VK_MEMORY_HOST);
-    assert(c.memory_block_count==9 && rows[15]->slice.block && !rows[16]->slice.block);
+    doe_vk_buffer *rows[ROWS];
+    for (unsigned i=0;i<ROWS;++i) rows[i]=buffer(&c,HALF_BLOCK,DOE_VK_MEMORY_HOST);
+    assert(c.memory_block_count==LIMIT+1 && rows[ROWS-2]->slice.block && !rows[ROWS-1]->slice.block);
     assert(mock.memories[rows[0]->memory].size==4u*1024u*1024u);
     doe_vk_buffer *spill=buffer(&c,16,DOE_VK_MEMORY_HOST); assert(spill->memory==small->memory);
     /* A type with no block yet but a request above a quarter of the small block
      * takes no small block, and the full-block limit is already reached. */
     mock.bits=2; doe_vk_buffer *wide=buffer(&c,128u*1024u,DOE_VK_MEMORY_HOST);
-    assert(!wide->slice.block && c.memory_block_count==9);
-    for (unsigned i=0;i<17;++i) doe_vk_buffer_release(rows[i]);
+    assert(!wide->slice.block && c.memory_block_count==LIMIT+1);
+    for (unsigned i=0;i<ROWS;++i) doe_vk_buffer_release(rows[i]);
+    assert(c.memory_block_count==IDLE+1); /* the small block does not count */
     doe_vk_buffer_release(small); doe_vk_buffer_release(next); doe_vk_buffer_release(spill); doe_vk_buffer_release(wide);
     close_context(&c);
 }

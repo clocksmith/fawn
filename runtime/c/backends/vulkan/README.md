@@ -68,9 +68,10 @@ rest with the device. A failed creation (no native pipeline) and a lost context
 destroy at release instead.
 `tests/pipeline_sharing.c` checks sharing, the bound, failed creation and complete
 teardown.
-Buffer allocations with an available core1.1 requirements query use up to eight
+Buffer allocations with an available core1.1 requirements query use up to 64
 4 MiB context blocks, grouped by actual memory type, with aligned nonoverlapping
-leases. Large requests, required/preferred dedicated allocations, unavailable
+leases. At most eight empty blocks wait for the next buffers; others are freed when
+their last lease ends. Large requests, required/preferred dedicated allocations, unavailable
 queries and the block budget take exclusive allocations. The selected memory type
 and adapter resource-profile policy remain unchanged. Mapped coherent slices are
 cleared before exposure. Unmapped slices initialize through their first ordinary
