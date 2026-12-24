@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "internal.h"
+#include "surface_internal.h"
 
 doe_vk_status doe_vk_validate_queue_policy(const doe_vk_options *options, doe_vk_error *error) {
     if (!options) return doe_vk_fail(DOE_VK_INVALID_ARGUMENT, "queue policy arguments", error);
@@ -142,9 +143,17 @@ doe_vk_status doe_vk_choose_device(doe_vk_context *context,
     VkPhysicalDeviceDriverProperties driver = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
     VkPhysicalDeviceMaintenance3Properties maintenance = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES, .pNext = &driver};
+    VkPhysicalDeviceMaintenance4Properties buffers = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_4_PROPERTIES};
+    const uint8_t *const buffer_limit = (const uint8_t *)"VK_KHR_maintenance4";
+    bool has_buffer_limit;
+    const doe_vk_status extension_status = doe_vk_extensions_present(context, true, &buffer_limit, 1, &has_buffer_limit, error);
+    if (extension_status != DOE_VK_OK) return extension_status;
+    if (has_buffer_limit) driver.pNext = &buffers;
     VkPhysicalDeviceProperties2 extended = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &maintenance};
     context->vk.vkGetPhysicalDeviceProperties2(selected, &extended);
     context->caps.max_memory_allocation_size = maintenance.maxMemoryAllocationSize;
+    context->caps.max_buffer_size = buffers.maxBufferSize && buffers.maxBufferSize < maintenance.maxMemoryAllocationSize ?
+        buffers.maxBufferSize : maintenance.maxMemoryAllocationSize;
     doe_vk_caps *caps = &context->caps;
     const VkPhysicalDeviceProperties *p = &context->properties;
     caps->api_version = p->apiVersion;

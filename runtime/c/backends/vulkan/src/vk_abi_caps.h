@@ -220,6 +220,13 @@ typedef struct VkPhysicalDeviceMaintenance3Properties {
     VkDeviceSize maxMemoryAllocationSize;
 } VkPhysicalDeviceMaintenance3Properties;
 
+/* Official VK_KHR_maintenance4 declaration; separately bound in ABI_PROVENANCE.json. */
+typedef struct VkPhysicalDeviceMaintenance4Properties {
+    VkStructureType sType;
+    void *pNext;
+    VkDeviceSize maxBufferSize;
+} VkPhysicalDeviceMaintenance4Properties;
+
 /* Official core1.2 declaration; separately bound in ABI_PROVENANCE.json. */
 typedef struct VkPhysicalDeviceDriverProperties {
     VkStructureType sType;

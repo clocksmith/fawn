@@ -82,7 +82,22 @@ static int64_t tail_length(uint32_t op, const uint32_t *w) {
     }
 }
 
+/* `w` and `last` are operands of OP_INDEX_BUFFER; `last` is NULL for the first in a command buffer. */
+static void bind_index_buffer(DoeVulkan *vk, VkCommandBuffer commands, const uint32_t *w, const uint32_t *last) {
+    const VkBuffer buffer = HANDLE(VkBuffer, w[0]);
+    const VkIndexType type = (VkIndexType)w[5];
+    if (!vk->has_index_buffer_size) {
+        vk->CmdBindIndexBuffer(commands, buffer, wide(w + 1), type);
+        return;
+    }
+    /* Mesa's Intel driver before 24.3 keeps the old size when nothing else changes. The other type makes it look. */
+    if (last && w[0] == last[0] && w[1] == last[1] && w[2] == last[2] && w[5] == last[5] && (w[3] != last[3] || w[4] != last[4]))
+        vk->CmdBindIndexBuffer(commands, buffer, 0, type == VK_INDEX_TYPE_UINT16 ? VK_INDEX_TYPE_UINT32 : VK_INDEX_TYPE_UINT16);
+    vk->CmdBindIndexBuffer2(commands, buffer, wide(w + 1), wide(w + 3), type);
+}
+
 static int32_t replay(DoeVulkan *vk, VkCommandBuffer commands, const uint32_t *words, uint32_t count) {
+    const uint32_t *last_index = NULL;
     for (uint32_t i = 0; i < count;) {
         const uint32_t op = words[i];
         if (op == OP_NONE || op >= OP_COUNT || count - i - 1 < operand_counts[op]) return malformed(vk, "command stream opcode");
@@ -157,8 +172,8 @@ static int32_t replay(DoeVulkan *vk, VkCommandBuffer commands, const uint32_t *w
             break;
         }
         case OP_INDEX_BUFFER:
-            if (vk->has_index_buffer_size) vk->CmdBindIndexBuffer2(commands, HANDLE(VkBuffer, w[0]), wide(w + 1), wide(w + 3), (VkIndexType)w[5]);
-            else vk->CmdBindIndexBuffer(commands, HANDLE(VkBuffer, w[0]), wide(w + 1), (VkIndexType)w[5]);
+            bind_index_buffer(vk, commands, w, last_index);
+            last_index = w;
             break;
         case OP_DRAW: vk->CmdDraw(commands, w[0], w[1], w[2], w[3]); break;
         case OP_DRAW_INDEXED: vk->CmdDrawIndexed(commands, w[0], w[1], w[2], (int32_t)w[3], w[4]); break;

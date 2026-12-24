@@ -9,7 +9,7 @@
 static unsigned handles[2][3], instances[2];
 static uint32_t generation, order[3] = {0, 1, 2}, available = 3, enumerations;
 static VkResult count_result, list_result;
-static bool oversized, duplicate;
+static bool oversized, duplicate, has_buffer_limit;
 static uint32_t device_version = VK_API_VERSION_1_2;
 
 static VkPhysicalDevice handle(uint32_t index) {
@@ -37,8 +37,14 @@ static void properties(VkPhysicalDevice device, VkPhysicalDeviceProperties2 *out
         /* The selected device's allocation limit and driver are queried separately. */
         VkPhysicalDeviceMaintenance3Properties *maintenance = out->pNext;
         VkPhysicalDeviceDriverProperties *driver = maintenance->pNext;
-        assert(driver && driver->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES && !driver->pNext);
+        assert(driver && driver->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES);
         maintenance->maxMemoryAllocationSize = UINT64_C(1) << 30;
+        VkPhysicalDeviceMaintenance4Properties *buffers = driver->pNext;
+        assert((buffers != NULL) == has_buffer_limit);
+        if (buffers) {
+            assert(buffers->sType == VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_4_PROPERTIES && !buffers->pNext);
+            buffers->maxBufferSize = UINT64_C(1) << 29;
+        }
         driver->driverID = 17;
         return;
     }
@@ -55,6 +61,12 @@ static void properties(VkPhysicalDevice device, VkPhysicalDeviceProperties2 *out
     ids->deviceLUIDValid = 0;
     ids->deviceNodeMask = UINT32_MAX;
 }
+static VkResult extensions(VkPhysicalDevice device, const uint8_t *layer, uint32_t *count, VkExtensionProperties *out) {
+    (void)device; (void)layer;
+    *count = has_buffer_limit ? 1 : 0;
+    if (out && has_buffer_limit) *out = (VkExtensionProperties){.extensionName = "VK_KHR_maintenance4"};
+    return 0;
+}
 static void memory(VkPhysicalDevice device, VkPhysicalDeviceMemoryProperties *out) {
     (void)device;
     *out = (VkPhysicalDeviceMemoryProperties){.memoryTypeCount=1,.memoryHeapCount=1};
@@ -69,6 +81,7 @@ static doe_vk_context context(void) {
     result.vk.vkEnumeratePhysicalDevices = enumerate;
     result.vk.vkGetPhysicalDeviceProperties2 = properties;
     result.vk.vkGetPhysicalDeviceMemoryProperties = memory;
+    result.vk.vkEnumerateDeviceExtensionProperties = extensions;
     result.vk.vkGetPhysicalDeviceFormatProperties = format_properties;
     return result;
 }

@@ -94,7 +94,7 @@ static void backend_case(WGPUBackendType backend)
     atomic_init(&device.references, 1);
     assert(doe_mutex_init(&device.mutex, true).status == DOE_HOST_OK);
     device.backend.kind = backend;
-    if (backend == WGPUBackendType_Vulkan) device.backend.value.vulkan.caps.max_memory_allocation_size = 4096;
+    if (backend == WGPUBackendType_Vulkan) device.backend.value.vulkan.caps.max_buffer_size = 4096;
     else device.backend.value.d3d12.caps.limits.max_buffer_size = 4096;
     device.resources = config(&f);
     device.resources.device = (doe_resource_device){&device,host_alive,native_device_retain,native_device_release};

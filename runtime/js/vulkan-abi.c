@@ -99,9 +99,16 @@ int32_t doe_js_vk_adapter(DoeVulkan *vk, uint32_t index, uint32_t *words, double
     VkPhysicalDeviceSubgroupSizeControlProperties subgroups = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_PROPERTIES};
     VkPhysicalDeviceSubgroupProperties subgroup = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES, .pNext = &subgroups};
     VkPhysicalDeviceMaintenance3Properties maintenance3 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES, .pNext = &subgroup};
+    VkPhysicalDeviceMaintenance4Properties maintenance4 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_4_PROPERTIES};
     VkPhysicalDeviceRobustness2PropertiesEXT robustness = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_PROPERTIES_EXT};
     if (has_extension(vk, adapter, VK_EXT_ROBUSTNESS_2_EXTENSION_NAME)) subgroups.pNext = &robustness;
     VkPhysicalDeviceProperties2 properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &maintenance3};
+    vk->GetPhysicalDeviceProperties2(adapter, &properties);
+    /* Only a 1.3 device knows this structure. */
+    if (properties.properties.apiVersion >= VK_API_VERSION_1_3) {
+        maintenance4.pNext = subgroups.pNext;
+        subgroups.pNext = &maintenance4;
+    }
     vk->GetPhysicalDeviceProperties2(adapter, &properties);
     const VkPhysicalDeviceProperties *p = &properties.properties;
     memset(words, 0, DOE_VK_ADAPTER_WORDS * sizeof *words);
@@ -142,7 +149,7 @@ int32_t doe_js_vk_adapter(DoeVulkan *vk, uint32_t index, uint32_t *words, double
         l->maxSamplerAnisotropy, l->timestampPeriod, l->framebufferColorSampleCounts & l->framebufferDepthSampleCounts,
         (double)l->optimalBufferCopyOffsetAlignment, (double)maintenance3.maxMemoryAllocationSize, l->maxFragmentCombinedOutputResources,
         l->maxMemoryAllocationCount, (double)l->bufferImageGranularity, (double)robustness.robustStorageBufferAccessSizeAlignment,
-        l->maxDescriptorSetStorageBuffers,
+        l->maxDescriptorSetStorageBuffers, (double)maintenance4.maxBufferSize,
     };
     memcpy(limits, values, sizeof values);
     if (name_bytes) {

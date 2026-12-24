@@ -42,7 +42,7 @@ const LIMIT_NAMES = Object.freeze([
   'workgroupInvocations', 'workgroupSizeX', 'workgroupSizeY', 'workgroupSizeZ', 'workgroupsX', 'workgroupsY',
   'workgroupsZ', 'anisotropy', 'timestampPeriod', 'sampleCounts', 'copyOffsetAlignment',
   'memoryAllocationSize', 'fragmentOutputs', 'allocationCount', 'imageGranularity', 'robustStorageAlignment',
-  'layoutStorageBuffers',
+  'layoutStorageBuffers', 'bufferSize',
 ]);
 // In the order of FEATURES in vulkan-features-abi.h. vulkanMemoryModel is left out on purpose: our shaders declare the
 // GLSL450 memory model, and with that feature enabled Vulkan forbids the Device scope of their atomics.
@@ -162,7 +162,7 @@ const wholeWords = bytes => Math.floor(bytes / WORD_BYTES) * WORD_BYTES;
  * raised.
  */
 function webgpuLimits({ native: vk }) {
-  const maxBufferSize = wholeWords(vk.memoryAllocationSize);
+  const maxBufferSize = wholeWords(Math.min(vk.memoryAllocationSize, vk.bufferSize));
   // Vulkan also limits the storage buffers of a whole pipeline layout, which a vertex and a fragment stage share.
   const storageBuffers = Math.min(vk.stageStorageBuffers, Math.floor(vk.layoutStorageBuffers / 2), 16);
   const storageTextures = Math.min(vk.stageStorageImages, 8);

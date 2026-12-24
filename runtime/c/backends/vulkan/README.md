@@ -416,8 +416,9 @@ software evidence; this is neither physical nor complete matrix qualification.
 ### Graphics limits and dynamic blend constants
 
 `caps.max_memory_allocation_size` is VkPhysicalDeviceMaintenance3Properties
-maxMemoryAllocationSize (Vulkan 1.1 core), queried after selection; consumers
-bound one-allocation buffers by it.
+maxMemoryAllocationSize (Vulkan 1.1 core), queried after selection.
+`caps.max_buffer_size` is the smaller of it and the
+maxBufferSize of VK_KHR_maintenance4; consumers bound buffers by it.
 
 Capabilities expose actual driver vertex binding/attribute counts, stride/offset
 limits and vertex-output/fragment-input component limits. Public admission still

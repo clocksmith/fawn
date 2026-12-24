@@ -35,8 +35,8 @@ uint64_t native_allocation_bound(const native_device *device)
 {
     /* One backend allocation backs one buffer; private staging uses the native
      * allocation bound independently of requested public buffer limits. */
-    if (device->backend.kind == WGPUBackendType_Vulkan && device->backend.value.vulkan.caps.max_memory_allocation_size)
-        return device->backend.value.vulkan.caps.max_memory_allocation_size;
+    if (device->backend.kind == WGPUBackendType_Vulkan && device->backend.value.vulkan.caps.max_buffer_size)
+        return device->backend.value.vulkan.caps.max_buffer_size;
     if (device->backend.kind == WGPUBackendType_Metal)
         return device->backend.value.metal.caps.max_buffer_length;
     if (device->backend.kind == WGPUBackendType_D3D12)

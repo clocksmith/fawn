@@ -55,6 +55,11 @@ int main(void) {
     queue_policies();
     doe_vk_options options = {0};
     doe_vk_caps original = select(&options, 0, 0);
+    assert(original.max_memory_allocation_size == UINT64_C(1) << 30 && original.max_buffer_size == UINT64_C(1) << 30);
+    has_buffer_limit = true;
+    original = select(&options, 0, 0);
+    assert(original.max_memory_allocation_size == UINT64_C(1) << 30 && original.max_buffer_size == UINT64_C(1) << 29);
+    has_buffer_limit = false;
     generation = 1;
     order[0] = 1;
     order[1] = 0;

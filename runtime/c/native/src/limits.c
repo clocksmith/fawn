@@ -177,7 +177,7 @@ WGPUStatus native_vulkan_limits(const doe_vk_caps *caps, WGPULimits *out)
     uint32_t dispatch = min32(min32(caps->max_workgroup_count[0], caps->max_workgroup_count[1]),
         caps->max_workgroup_count[2]);
     /* One Vulkan allocation backs one buffer; bindings never exceed the buffer. */
-    uint64_t buffer_size = caps->max_memory_allocation_size ? caps->max_memory_allocation_size :
+    uint64_t buffer_size = caps->max_buffer_size ? caps->max_buffer_size :
         caps->max_storage_buffer_range;
     uint32_t vertex_buffers = min32(caps->max_vertex_input_bindings, DOE_VK_MAX_VERTEX_BUFFERS);
     uint32_t bind_groups = min32(caps->max_bind_groups, DOE_RESOURCE_MAX_GROUPS);
@@ -212,7 +212,7 @@ WGPUStatus native_vulkan_limits(const doe_vk_caps *caps, WGPULimits *out)
          * device's is valid (RADV reports 4, lavapipe 16). */
         .minUniformBufferOffsetAlignment = max32((uint32_t)caps->uniform_offset_alignment, MIN_OFFSET_ALIGNMENT),
         .minStorageBufferOffsetAlignment = max32((uint32_t)caps->storage_offset_alignment, MIN_OFFSET_ALIGNMENT),
-        .maxBufferSize = buffer_size,
+        .maxBufferSize = buffer_size & ~(uint64_t)3,
         .maxComputeInvocationsPerWorkgroup = caps->max_workgroup_invocations,
         .maxComputeWorkgroupSizeX = caps->max_workgroup_size[0],
         .maxComputeWorkgroupSizeY = caps->max_workgroup_size[1],

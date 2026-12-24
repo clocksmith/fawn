@@ -90,6 +90,27 @@ function assertNearQuadWins([first, second]) {
   assert.deepEqual([second(0, 0), second(15, 15)], [YELLOW, YELLOW]);
 }
 
+deviceTest('an index buffer set again with only another size', async device => {
+  const code = `@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f { return vec4f(f32(i) - 0.5, 0.0, 0.0, 1.0); }
+    @fragment fn fs() -> @location(0) vec4f { return vec4f(1.0); }`;
+  const module = device.createShaderModule({ code });
+  const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module }, fragment: { module, targets: [{ format: FORMAT }] },
+    primitive: { topology: 'point-list' } });
+  const indices = device.createBuffer({ size: 8, usage: B.INDEX | B.COPY_DST });
+  device.queue.writeBuffer(indices, 0, Uint16Array.of(7, 7, 0, 1));
+  const target = device.createTexture({ size: [2, 1], format: FORMAT, usage: T.RENDER_ATTACHMENT | T.COPY_SRC });
+  submit(device, encoder => {
+    const pass = encoder.beginRenderPass({ colorAttachments: [{ view: target.createView(), loadOp: 'clear', storeOp: 'store' }] });
+    pass.setPipeline(pipeline);
+    pass.setIndexBuffer(indices, 'uint16', 4, 2);
+    pass.setIndexBuffer(indices, 'uint16', 4, 4);
+    pass.drawIndexed(2);
+    pass.end();
+  });
+  const pixel = await readPixels(device, target);
+  assert.deepEqual([pixel(0, 0), pixel(1, 0)], [[255, 255, 255, 255], [255, 255, 255, 255]]);
+});
+
 deviceTest('writeTexture places rows, and copies move a region', async device => {
   const usage = T.COPY_DST | T.COPY_SRC;
   const source = device.createTexture({ size: [SIZE, SIZE], format: FORMAT, usage });
