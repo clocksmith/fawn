@@ -643,7 +643,7 @@ bool sema_expression(Source *s, uint32_t id, const LocalScope *scope, bool evalu
             goto resolved;
         }
         if (!sema_ensure_value(s, &b, emit)) return false;
-        if (!sema_emit(s, emit, (IrInstruction){.opcode = IR_SHORT_END, .type = IR_BOOL, .source_offset = e->source_offset, .operands.scalar = {.left = a.value.id, .right = b.value.id}}, &out->value)) return false;
+        if (!sema_emit(s, emit, (IrInstruction){.opcode = IR_SHORT_END, .type = IR_BOOL, .source_offset = e->source_offset, .operands.scalar = {.left = a.value.id, .right = b.value.id, .literal = e->kind == EXPRESSION_OR}}, &out->value)) return false;
         goto resolved;
     }
     /* An operand that a short-circuiting operator skips is never evaluated. */

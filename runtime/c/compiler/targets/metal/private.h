@@ -5,6 +5,7 @@
 #include "metal.h"
 #include "../closure.h"
 #include "../ir_view.h"
+#include "../loop_bounds.h"
 #include "../../include/doe_compiler_translation.h"
 /* Definite assignment of one function's values over its structured regions
  * (assignment.c). Bounded storage: larger functions keep zero initialization. */
@@ -28,6 +29,7 @@ typedef struct {
     uint32_t current_entry;
     unsigned indent;
     bool failed, needs_sizes;
+    const TargetLoopBound *loop_bound; /* Of the innermost loop being written, or NULL. */
     MetalAssignment *assignment; /* Non-NULL only during a function's analysis walk. */
 } MetalEmitter;
 /* Records value id's first assignment, written unconditionally where it stands. */

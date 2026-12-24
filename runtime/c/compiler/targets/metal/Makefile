@@ -15,10 +15,10 @@ compiler-core-check:
 	$(MAKE) -C ../.. CC="$(CC)" build/libdoe_compiler_core.a
 $(CORE): | compiler-core-check
 .PHONY: all check style clean
-$(OUT)/test_metal: $(SOURCES) metal.h private.h ../ir_view.h ../closure.h ../scratch.h ../stage_view.h ../tests/array_length_source.h ../tests/closure_source.h tests/fixture.h tests/test_metal.c $(CORE) $(wildcard ../../src/*.h)
+$(OUT)/test_metal: $(SOURCES) metal.h private.h ../ir_view.h ../closure.h ../loop_bounds.h ../scratch.h ../stage_view.h ../tests/array_length_source.h ../tests/closure_source.h tests/fixture.h tests/test_metal.c $(CORE) $(wildcard ../../src/*.h)
 	mkdir -p $(OUT)
 	$(CC) $(CFLAGS) $(SOURCES) tests/test_metal.c $(CORE) -lm -o $@
-$(OUT)/test_images: $(SOURCES) metal.h private.h ../ir_view.h ../closure.h ../scratch.h ../stage_view.h ../tests/array_length_source.h ../tests/closure_source.h tests/fixture.h tests/test_images.c $(CORE) $(wildcard ../../src/*.h)
+$(OUT)/test_images: $(SOURCES) metal.h private.h ../ir_view.h ../closure.h ../loop_bounds.h ../scratch.h ../stage_view.h ../tests/array_length_source.h ../tests/closure_source.h tests/fixture.h tests/test_images.c $(CORE) $(wildcard ../../src/*.h)
 	mkdir -p $(OUT)
 	$(CC) $(CFLAGS) $(SOURCES) tests/test_images.c $(CORE) -lm -o $@
 check: atomic-control binding-work-control all style $(OUT)/test_ir_view $(OUT)/test_closure $(OUT)/test_graphics $(OUT)/test_matrices
@@ -29,7 +29,7 @@ check: atomic-control binding-work-control all style $(OUT)/test_ir_view $(OUT)/
 	$(OUT)/test_graphics
 	$(OUT)/test_matrices
 style:
-	python3 ../../../tools/check_source_size.py $(abspath $(SOURCES) metal.h private.h ../ir_view.h ../closure.h ../scratch.h ../stage_view.h ../tests/array_length_source.h ../tests/closure_source.h tests/fixture.h tests/test_metal.c tests/test_images.c tests/host/image_control.h tests/host/vector_control.h)
+	python3 ../../../tools/check_source_size.py $(abspath $(SOURCES) metal.h private.h ../ir_view.h ../closure.h ../loop_bounds.h ../scratch.h ../stage_view.h ../tests/array_length_source.h ../tests/closure_source.h tests/fixture.h tests/test_metal.c tests/test_images.c tests/host/image_control.h tests/host/vector_control.h)
 clean:
 	rm -f $(OUT)/test_metal $(OUT)/test_images $(OUT)/test_atomics
 .PHONY: host-control
@@ -49,21 +49,21 @@ image-host-control: all
 	$(OUT)/check_images
 .PHONY: library
 library: $(OUT)/libdoe_metal_target.a
-$(OUT)/%.o: %.c metal.h private.h ../ir_view.h ../closure.h ../scratch.h ../stage_view.h ../tests/array_length_source.h ../tests/closure_source.h $(wildcard ../../src/*.h)
+$(OUT)/%.o: %.c metal.h private.h ../ir_view.h ../closure.h ../loop_bounds.h ../scratch.h ../stage_view.h ../tests/array_length_source.h ../tests/closure_source.h $(wildcard ../../src/*.h)
 	mkdir -p $(OUT)
 	$(CC) $(CFLAGS) -c $< -o $@
 $(OUT)/libdoe_metal_target.a: $(addprefix $(OUT)/,$(SOURCES:.c=.o))
 	ar rcs $@ $^
 
-$(OUT)/test_ir_view: ../tests/test_ir_view.c ../ir_view.h ../closure.h ../scratch.h ../stage_view.h $(wildcard ../../src/*.h)
+$(OUT)/test_ir_view: ../tests/test_ir_view.c ../ir_view.h ../closure.h ../loop_bounds.h ../scratch.h ../stage_view.h $(wildcard ../../src/*.h)
 	mkdir -p $(OUT)
 	$(CC) $(CFLAGS) ../tests/test_ir_view.c -o $@
 
-$(OUT)/test_closure: ../tests/test_closure.c ../closure.h ../scratch.h ../stage_view.h $(wildcard ../../src/*.h)
+$(OUT)/test_closure: ../tests/test_closure.c ../closure.h ../loop_bounds.h ../scratch.h ../stage_view.h $(wildcard ../../src/*.h)
 	mkdir -p $(OUT)
 	$(CC) $(CFLAGS) ../tests/test_closure.c -o $@
 
-$(OUT)/test_graphics: $(SOURCES) metal.h private.h ../ir_view.h ../closure.h ../scratch.h ../stage_view.h ../tests/stage_source.h tests/fixture.h tests/test_graphics.c $(CORE) $(wildcard ../../src/*.h)
+$(OUT)/test_graphics: $(SOURCES) metal.h private.h ../ir_view.h ../closure.h ../loop_bounds.h ../scratch.h ../stage_view.h ../tests/stage_source.h tests/fixture.h tests/test_graphics.c $(CORE) $(wildcard ../../src/*.h)
 	mkdir -p $(OUT)
 	$(CC) $(CFLAGS) $(SOURCES) tests/test_graphics.c $(CORE) -lm -o $@
 .PHONY: graphics-host-control
@@ -72,7 +72,7 @@ graphics-host-control: $(OUT)/test_graphics
 	$(CXX) -std=c++17 -O2 -fsanitize=undefined -Wno-attributes -Itests/host -I$(OUT) tests/host/check_graphics.cpp -o $(OUT)/check_graphics
 	$(OUT)/check_graphics
 
-$(OUT)/test_matrices: $(SOURCES) metal.h private.h ../closure.h ../scratch.h tests/fixture.h tests/test_matrices.c ../tests/matrix_source.h $(CORE) $(wildcard ../../src/*.h)
+$(OUT)/test_matrices: $(SOURCES) metal.h private.h ../closure.h ../loop_bounds.h ../scratch.h tests/fixture.h tests/test_matrices.c ../tests/matrix_source.h $(CORE) $(wildcard ../../src/*.h)
 	mkdir -p $(OUT)
 	$(CC) $(CFLAGS) $(SOURCES) tests/test_matrices.c $(CORE) -lm -o $@
 .PHONY: matrix-host-control

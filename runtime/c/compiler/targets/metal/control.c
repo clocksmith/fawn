@@ -129,11 +129,33 @@ static bool loop_body_direct(const MetalEmitter *e, uint32_t loop) {
     }
     return false;
 }
-static void loop_body(MetalEmitter *e, uint32_t *cursor, unsigned depth) {
+/* A loop that may never end stops after almost 2^64 rounds (see loop_bounds.h).
+ * An outer loop counts the upper half, because a 64-bit counter in the loop
+ * itself makes a small loop much slower. The round that wraps the counter to 0
+ * does nothing else, so each way out of the body leaves it above 0. */
+static void rounds_open(MetalEmitter *e, uint32_t loop) {
+    metal_indent(e);
+    metal_format(e, "for (uint outer%u = 0u; outer%u != 0xffffffffu; ++outer%u) {\n", loop, loop, loop);
+    ++e->indent;
+    metal_indent(e);
+    metal_format(e, "uint rounds%u = 0u;\n", loop);
+}
+static void rounds_count(MetalEmitter *e, uint32_t loop) {
+    metal_indent(e);
+    metal_format(e, "if (++rounds%u == 0u) break;\n", loop);
+}
+static void rounds_close(MetalEmitter *e, uint32_t loop) {
+    metal_indent(e);
+    metal_format(e, "if (rounds%u != 0u) break;\n", loop);
+    --e->indent;
+    metal_line(e, "}");
+}
+static void loop_text(MetalEmitter *e, uint32_t *cursor, unsigned depth, bool ends) {
     const uint32_t loop = (*cursor)++;
     const bool direct = loop_body_direct(e, loop);
     metal_line(e, "while (true) {");
     ++e->indent;
+    if (!ends) rounds_count(e, loop);
     metal_block(e, cursor, depth + 1u, loop, false);
     if (!marker(e, *cursor, IR_LOOP_TEST)) return;
     const IrInstruction *test = &e->module->instructions[(*cursor)++];
@@ -165,6 +187,16 @@ static void loop_body(MetalEmitter *e, uint32_t *cursor, unsigned depth) {
     ++*cursor;
     --e->indent;
     metal_line(e, "}");
+}
+static void loop_body(MetalEmitter *e, uint32_t *cursor, unsigned depth) {
+    const uint32_t loop = *cursor;
+    const TargetLoopBound bound = target_loop_bound(e->module, loop, e->function_end);
+    const TargetLoopBound *const enclosing = e->loop_bound;
+    e->loop_bound = &bound;
+    if (!bound.ends) rounds_open(e, loop);
+    loop_text(e, cursor, depth, bound.ends);
+    if (!bound.ends) rounds_close(e, loop);
+    e->loop_bound = enclosing;
 }
 static void block_walk(MetalEmitter *e, uint32_t *cursor, unsigned depth, uint32_t loop, bool continuing);
 void metal_block(MetalEmitter *e, uint32_t *cursor, unsigned depth, uint32_t loop, bool continuing) {
