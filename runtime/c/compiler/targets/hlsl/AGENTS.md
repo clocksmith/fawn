@@ -51,10 +51,11 @@ device/numeric execution remain separate evidence.
   entry's invocations stride over (one writer per element), then one barrier.
   Never have one invocation assign a whole aggregate: DXC -O3 scalarizes every
   element (one array<f32,2048> root cost about 0.5 s per pipeline).
-- Workgroup, private, function and value roots keep one guard per access: guard
-  signed indices and each indexed subobject before forming the access; loads
-  initialize zero and invalid stores discard. Preserve IR value snapshots,
-  source-order call arguments, short circuits and continuing paths.
+- Workgroup, private, function, value and immediate roots clamp each index the same
+  way, as in the Metal target. A guard is a branch, and one per access made up most
+  branches of matrix shaders. A literal index is clamped when the text is written.
+  Preserve IR value snapshots, source-order call arguments, short circuits and
+  continuing paths.
 - A scalar IR constant has no value local: every use writes its literal
   (`asfloat(0x...u)`, `0x...u`, `asint(...)`). Composite constants keep their
   `doe_constantN()` functions.
@@ -106,13 +107,12 @@ componentwise scalar products do not. Keep indexing, constant DAG children and
 byte-layout column stride on that one representation. The shared matrix fixture
 and wrong-order control protect against accidental target-convention mixing.
 
-Atomic IR uses the same access-path policy as ordinary memory: storage atomics
-clamp their indices; workgroup atomics form the destination lvalue only after
-every index guard passes.
+Atomic IR uses the same access-path policy as ordinary memory: storage and
+workgroup atomics clamp their indices.
 Storage and workgroup atomic<i32/u32> use native uint words; reinterpret signed
 results and implement signed min/max with a retrying signed-comparison CAS loop,
 not unsigned native min/max. Compare-exchange assigns both old_value and
-exchanged (before any workgroup guard); strong exchange is a permitted weak implementation.
+exchanged; strong exchange is a permitted weak implementation.
 Ordered typed operand IDs are snapshots, never replayed source expressions.
 Interlocked operations preserve WGSL relaxed ordering; do not infer a memory
 fence or insert unrelated synchronization. Keep group initialization/barriers

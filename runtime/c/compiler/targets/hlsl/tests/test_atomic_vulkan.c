@@ -47,12 +47,11 @@ static void operations(doe_vk_context *context, doe_vk_pipeline *pipeline, bool 
         require(doe_vk_buffer_write(output, 0, words, sizeof(words)));
         run(context, pipeline, shared ? shared_bindings : bindings, shared ? 2 : 3);
         require(doe_vk_buffer_read(output, 0, words, sizeof(words)));
-        /* Storage indices clamp to the last bound cell (1): -1, 2 and INT32_MAX
-         * act on cell 1 exactly as index 1 does. Workgroup indices keep their
-         * guard: out-of-range operations read zero and leave memory untouched. */
+        /* Indices clamp to the last cell (1): -1, 2 and INT32_MAX act on cell 1
+         * exactly as index 1 does. Workgroup memory starts at zero. */
         const size_t cell = at < 2 ? at : 1;
         for (size_t i = 0; i < 14; ++i) {
-            uint32_t expected = shared && at >= 2 ? 0 : (signed_value ? signed_expected : unsigned_expected)[i];
+            uint32_t expected = (signed_value ? signed_expected : unsigned_expected)[i];
             if (shared && i == 0) expected = 0;
             if (words[i] != expected) fprintf(stderr, "index%d word%zu: %08x != %08x\n", indices[at], i, words[i], expected);
             assert(words[i] == expected);

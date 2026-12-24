@@ -12,6 +12,7 @@ import unittest
 import dxc_check
 
 HEAD = '@group(0) @binding(0) var<storage, read_write> data: array<i32>;\n' \
+    'var<workgroup> shared_words: array<i32, 6>;\n' \
     '@compute @workgroup_size(1) fn main() {\n'
 # A value that the text declares with an initializer, which can only be zero.
 ZERO = re.compile(r'^ +(?:precise )?\w+ v\d+ = ', re.MULTILINE)
@@ -46,6 +47,14 @@ class HlslValues(unittest.TestCase):
         text = self.emit('data[0] = data[1] / data[2] + data[3] % data[4]; data[5] = i32(u32(data[6]) % u32(data[7]));\n')
         self.assertIn('int doe_rem(', text)
         self.assertNotRegex(text.split('#endif', 1)[1], r'&&|\|\|')
+
+    def test_index_does_not_branch(self):
+        text = self.emit('var near = array(1, 2, 3); let i = data[0]; near[i] = 4; near[7u - 5u] += near[i + 1];\n'
+                         'let far = near; data[1] = far[i] + vec3(5, 6, 7)[i]; data[2] = shared_words[i]; shared_words[i] = 8;\n')
+        function = text.split('void doe_fn0(')[2].split('[numthreads', 1)[0]
+        self.assertNotRegex(function, r'\bif \(|&&')
+        self.assertEqual(function.count(', 2u)]'), 4)
+        self.assertEqual(function.count(', 5u)]'), 2)
 
     def test_deep_nesting_fits(self):
         text = self.emit('let n = data[0];\n' + ''.join(f'loop {{ if data[{i}] == n {{ break; }}\n' for i in range(126)) +

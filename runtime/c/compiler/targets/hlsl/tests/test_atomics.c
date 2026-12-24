@@ -42,7 +42,7 @@ static void all_operations(const char *prefix, bool workgroup, bool signed_value
     has(text, "InterlockedAdd(");
     has(text, "InterlockedExchange(");
     has(text, "InterlockedCompareExchange(");
-    if (workgroup) has(text, " >= 0)"); /* Workgroup memory keeps its guard. */
+    if (workgroup) has(text, ".m1.elements[min(uint("); /* Clamped, without a guard. */
     if (signed_value) {
         has(text, "asint(seen) < asint(");
         has(text, "asint(seen) > asint(");
@@ -100,5 +100,5 @@ void test_atomics(const char *prefix) {
     save(prefix, "effects", text);
     free(text);
     release(fixture);
-    puts("HLSL atomics: all11 signed/unsigned storage/shared mappings, clamped storage/guarded shared bounds, compare-exchange results and failed publication controls passed.");
+    puts("HLSL atomics: all11 signed/unsigned storage/shared mappings, clamped storage/shared bounds, compare-exchange results and failed publication controls passed.");
 }

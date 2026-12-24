@@ -213,7 +213,7 @@ static void test_workgroup(void) {
         "        if (4u - doe_z <= 4u) break;\n"
         "        doe_z += 4u;\n    }\n    GroupMemoryBarrierWithGroupSync();");
     assert(strstr(text, "if (input4 == 0u)") == NULL);
-    has(text, "w0.elements[uint(");
+    has(text, "w0.elements[min(uint(");
     free(text);
     release(f);
     /* Nested arrays flatten into one domain; struct members, vectors and

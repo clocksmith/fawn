@@ -107,8 +107,8 @@ int main() {
     BIND(r0, 0, output, 2);
     BIND(r1, 1, data, 8);
     aggregate_test();
-    /* value.tail[-1] indexes a local copy, which keeps its zero-load guard. */
-    assert(output[0] == 20 && output[1] == 0 && output[2] == 2345);
+    /* value.tail[-1] indexes a local copy and clamps to its last element. */
+    assert(output[0] == 20 && output[1] == 13 && output[2] == 2345);
     assert(data[0] == 5 && data[1] == 5 && data[5] == 7 && data[6] == 8 && data[7] == 13);
     for (unsigned i = 2; i < 5; ++i) assert(data[i] == 0x5a5a5a5au);
     assert(r0.beyond == 0 && r1.beyond == 0);

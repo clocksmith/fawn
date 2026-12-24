@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """Fresh emitted HLSL -> official DXC cs_6_0 SPIR-V -> actual CPU Vulkan.
 
-This checks target semantics (clamped storage indices, guarded workgroup
+This checks target semantics (clamped storage and workgroup
 indices) on software Vulkan, not D3D12, Windows SDK/driver behavior, physical
 hardware, or cross-device qualification. The runtime size table (b2, space7)
 is remapped to set 0, binding 2 because the explicit Vulkan consumer admits

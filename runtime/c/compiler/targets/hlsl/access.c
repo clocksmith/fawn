@@ -30,10 +30,8 @@ static const ResourceRecord *resource_root(HlslEmitter *e, const IrInstruction *
     }
     return &e->module->resources[ir->operands.access.root];
 }
-/* Indexed steps each need a guard; member/component steps are statically in range. */
-static bool path_guarded(HlslEmitter *e, const HlslPath *path, bool *runtime_out) {
-    bool any = false;
-    *runtime_out = false;
+/* True when a step indexes a runtime-sized array. */
+static bool path_runtime(HlslEmitter *e, const HlslPath *path) {
     for (uint32_t i = path->count; i != 0u && !e->failed; --i) {
         const AccessStep *step = &e->module->accesses[path->steps[i - 1u]];
         if (step->kind == ACCESS_MEMBER || step->kind == ACCESS_COMPONENT) continue;
@@ -44,22 +42,13 @@ static bool path_guarded(HlslEmitter *e, const HlslPath *path, bool *runtime_out
             hlsl_error(e, "HLSL indexed access has no typed extent");
             return false;
         }
-        any = true;
-        if (runtime) *runtime_out = true;
+        if (runtime) return true;
     }
-    return any;
+    return false;
 }
 static bool literal_index(const CompilerWorkspace *c, uint32_t id) {
     return id != 0u && id <= c->instruction_count && c->instructions[id - 1u].result == id &&
         hlsl_inline_constant(&c->instructions[id - 1u]);
-}
-/* A literal index past the end. The access's guard never lets it run, but the
- * HLSL compiler refuses the text itself, so the text needs another index. */
-static bool literal_outside(HlslEmitter *e, const AccessStep *step) {
-    uint32_t extent;
-    bool runtime;
-    return literal_index(e->module, step->index) && target_index_extent(e->module, step->input_type, &extent, &runtime) &&
-        !runtime && e->module->instructions[step->index - 1u].operands.scalar.literal >= extent;
 }
 /* True when a step's index is known only when the shader runs. */
 static bool path_computed(const HlslEmitter *e, const HlslPath *path) {
@@ -69,41 +58,7 @@ static bool path_computed(const HlslEmitter *e, const HlslPath *path) {
     }
     return false;
 }
-/* Emits the conjunction of every indexed step's guard, joined by " && ". */
-static void bounds(HlslEmitter *e, const IrInstruction *ir, const HlslPath *path) {
-    bool first = true;
-    for (uint32_t i = path->count; i != 0u && !e->failed; --i) {
-        const AccessStep *step = &e->module->accesses[path->steps[i - 1u]];
-        if (step->kind == ACCESS_MEMBER || step->kind == ACCESS_COMPONENT) continue;
-        const TypeRecord *input = path_input(e, step);
-        if (input == NULL) return;
-        uint32_t extent;
-        bool runtime;
-        if (!target_index_extent(e->module, step->input_type, &extent, &runtime)) {
-            hlsl_error(e, "HLSL indexed access has no typed extent");
-            return;
-        }
-        if (!first) hlsl_text(e, " && ");
-        first = false;
-        if (step->kind == ACCESS_INDEX_I32) {
-            hlsl_text(e, "(");
-            hlsl_value(e, step->index);
-            hlsl_text(e, " >= 0) && ");
-        } else if (step->kind != ACCESS_INDEX_U32) {
-            hlsl_error(e, "Hlsl dynamic access kind is unsupported");
-            return;
-        }
-        if (runtime) {
-            (void)ir;
-            hlsl_error(e, "HLSL runtime array has no bounded resource root");
-            return;
-        }
-        hlsl_text(e, "(uint(");
-        hlsl_value(e, step->index);
-        hlsl_format(e, ") < %uu)", extent);
-    }
-}
-/* Largest in-range index of one indexed step of a resource path. A runtime
+/* Largest in-range index of one indexed step. A runtime
  * tail's count is (bytes - tail_offset) / stride from the runtime-supplied
  * binding size; a count of zero still yields index zero, whose element begins
  * at or beyond the bound range, where D3D12 view bounds read zero and drop
@@ -135,7 +90,23 @@ static void last_index(HlslEmitter *e, const IrInstruction *ir, const AccessStep
     else hlsl_format(e, "(max((doe_r%u_bytes() - min(doe_r%u_bytes(), %" PRIu64 "u)) / %" PRIu64 "u, 1u) - 1u)",
             root, root, r->tail_offset, r->tail_stride);
 }
-/* Resource paths (ir non-NULL) clamp each index to its last valid element. */
+/* An index past the end, a negative one included, becomes the last valid index.
+ * WGSL allows any element there, and a clamp needs no branch. */
+static void clamped_index(HlslEmitter *e, const IrInstruction *ir, const AccessStep *step) {
+    uint32_t extent;
+    bool runtime;
+    if (literal_index(e->module, step->index) && target_index_extent(e->module, step->input_type, &extent, &runtime) &&
+        !runtime && extent != 0u) {
+        const uint64_t index = e->module->instructions[step->index - 1u].operands.scalar.literal;
+        hlsl_format(e, "%uu", index < extent ? (uint32_t)index : extent - 1u);
+        return;
+    }
+    hlsl_text(e, "min(uint(");
+    hlsl_value(e, step->index);
+    hlsl_text(e, "), ");
+    last_index(e, ir, step);
+    hlsl_text(e, ")");
+}
 static void byte_offset(HlslEmitter *e, const HlslPath *path, const IrInstruction *ir) {
     hlsl_text(e, "0u");
     for (uint32_t i = path->count; i != 0u && !e->failed; --i) {
@@ -153,17 +124,9 @@ static void byte_offset(HlslEmitter *e, const HlslPath *path, const IrInstructio
             hlsl_format(e, " + %uu", step->index * (uint32_t)type_size(e->module, input->element));
         } else {
             const uint64_t stride = input->kind == TYPE_VECTOR ? type_size(e->module, input->element) : input->state.layout.stride;
-            if (ir != NULL) {
-                hlsl_text(e, " + min(uint(");
-                hlsl_value(e, step->index);
-                hlsl_text(e, "), ");
-                last_index(e, ir, step);
-                hlsl_format(e, ") * %" PRIu64 "u", stride);
-            } else {
-                hlsl_text(e, " + uint(");
-                hlsl_value(e, step->index);
-                hlsl_format(e, ") * %" PRIu64 "u", stride);
-            }
+            hlsl_text(e, " + ");
+            clamped_index(e, ir, step);
+            hlsl_format(e, " * %" PRIu64 "u", stride);
         }
     }
 }
@@ -195,11 +158,8 @@ static bool word_terms(HlslEmitter *e, const HlslPath *path, bool emit, const Ir
             const uint64_t stride = input->kind == TYPE_VECTOR ? type_size(e->module, input->element) : input->state.layout.stride;
             if (stride % 4u != 0u) return false;
             if (emit) {
-                hlsl_text(e, any ? " + min(uint(" : "min(uint(");
-                hlsl_value(e, step->index);
-                hlsl_text(e, "), ");
-                last_index(e, ir, step);
-                hlsl_text(e, ")");
+                if (any) hlsl_text(e, " + ");
+                clamped_index(e, ir, step);
                 if (stride != 4u) hlsl_format(e, " * %" PRIu64 "u", stride / 4u);
             }
             any = true;
@@ -270,15 +230,13 @@ static void object_path(HlslEmitter *e, const IrInstruction *ir, const HlslPath 
             const TypeRecord *input = path_input(e, step);
             if (input == NULL) return;
             if (input->kind == TYPE_ARRAY) hlsl_text(e, ".elements");
-            if (literal_outside(e, step)) { hlsl_text(e, "[0]"); continue; }
-            hlsl_text(e, "[uint(");
-            hlsl_value(e, step->index);
-            hlsl_text(e, ")]");
+            hlsl_text(e, "[");
+            clamped_index(e, ir, step);
+            hlsl_text(e, "]");
         }
     }
 }
-/* Resource offsets are clamped in range; other roots' enclosing guard proves
- * bounds before this lvalue is formed.
+/* Offsets and object paths are clamped in range.
  * Storage and groupshared atomic<i32/u32> are native uint words. No target
  * pointer is fabricated, and ordered operands already name immutable IR values. */
 static void atomic_word(HlslEmitter *e, const IrInstruction *ir, const HlslPath *path) {
@@ -380,6 +338,27 @@ static void atomic_operation(HlslEmitter *e, const IrInstruction *ir, const Hlsl
         }
     }
 }
+/* Workgroup, private, function, pointer and value roots, and immediate data. */
+static void object_access(HlslEmitter *e, const IrInstruction *ir, const HlslPath *path, bool store) {
+    const uint32_t root = ir->operands.access.root;
+    const bool immediate = ir->operands.access.category == ROOT_WORKGROUP &&
+        e->module->workgroups[root].state.resolved.address_space == MODULE_IMMEDIATE;
+    if (immediate && store) { hlsl_error(e, "immediate data cannot be written"); return; }
+    hlsl_indent(e);
+    if (store) object_path(e, ir, path);
+    else {
+        hlsl_define(e, ir->result);
+        hlsl_value(e, ir->result);
+    }
+    hlsl_text(e, " = ");
+    if (immediate) {
+        hlsl_format(e, "doe_r%u_load%u(", e->module->resource_count + root, ir->type);
+        byte_offset(e, path, ir);
+        hlsl_text(e, ")");
+    } else if (store) hlsl_value(e, ir->operands.access.value);
+    else object_path(e, ir, path);
+    hlsl_text(e, ";\n");
+}
 void hlsl_access(HlslEmitter *e, const IrInstruction *ir) {
     HlslPath path = {0};
     if (!collect_path(e, ir->operands.access.path, &path)) return;
@@ -421,88 +400,44 @@ void hlsl_access(HlslEmitter *e, const IrInstruction *ir) {
     }
     if (!atomic && direct_scalar(e, ir, &path, store)) return;
     if (store && resource == NULL && path_computed(e, &path)) e->uses_indexed_object_stores = true;
+    if (resource == NULL && !atomic) {
+        object_access(e, ir, &path, store);
+        return;
+    }
     hlsl_line(e, "{");
     ++e->indent;
-    /* Storage and uniform resources clamp every index to its last valid
-     * element (WGSL robustness permits any in-bounds element), so the access
-     * executes unconditionally inside the declared extent: a runtime tail is
-     * bounded by its binding's size, a fixed path by its type, whose size the
-     * binding covers. Other roots keep one guard per access: invalid loads stay
-     * zero and invalid stores drop. */
-    bool runtime = false;
-    const bool guarded = resource == NULL && path_guarded(e, &path, &runtime);
-    if (guarded && !store) {
-        hlsl_indent(e);
-        hlsl_define(e, ir->result); /* The zero load precedes the guard. */
-        hlsl_value(e, ir->result);
-        hlsl_text(e, " = ");
-        hlsl_zero(e, ir->type);
-        hlsl_text(e, ";\n");
-    }
+    /* A runtime tail is bounded by its binding's size, a fixed path by its type,
+     * whose size the binding covers. */
     if (resource != NULL) {
         hlsl_indent(e);
         hlsl_text(e, "uint offset = ");
         byte_offset(e, &path, ir);
         hlsl_text(e, ";\n");
     }
-    if (guarded) {
-        hlsl_indent(e);
-        hlsl_text(e, "if (");
-        bounds(e, ir, &path);
-        hlsl_text(e, ") {\n");
-        ++e->indent;
-    }
     hlsl_indent(e);
-    if (resource != NULL) {
-        if (atomic) atomic_operation(e, ir, &path, scalar);
-        else if (store) {
-            if (resource->kind != DOE_COMPILER_STORAGE_BUFFER || resource->access != DOE_COMPILER_READ_WRITE) {
-                hlsl_error(e, "HLSL store targets a read-only resource");
-                return;
-            }
-            if (hlsl_inline_scalar(e->module, ir->type)) {
-                hlsl_inline_store_open(e, ir->operands.access.root);
-                hlsl_value(e, ir->operands.access.value);
-                hlsl_inline_store_close(e, ir->operands.access.root);
-            } else {
-                hlsl_format(e, "doe_r%u_store%u(offset, ", ir->operands.access.root, ir->type);
-                hlsl_value(e, ir->operands.access.value);
-                hlsl_text(e, ");\n");
-            }
-        } else if (hlsl_inline_scalar(e->module, ir->type)) {
-            hlsl_define(e, ir->result); /* Resource accesses are never guarded. */
-            hlsl_value(e, ir->result);
-            hlsl_text(e, " = ");
+    if (atomic) atomic_operation(e, ir, &path, scalar);
+    else if (store) {
+        if (resource->kind != DOE_COMPILER_STORAGE_BUFFER || resource->access != DOE_COMPILER_READ_WRITE) {
+            hlsl_error(e, "HLSL store targets a read-only resource");
+            return;
+        }
+        if (hlsl_inline_scalar(e->module, ir->type)) {
+            hlsl_inline_store_open(e, ir->operands.access.root);
+            hlsl_value(e, ir->operands.access.value);
+            hlsl_inline_store_close(e, ir->operands.access.root);
+        } else {
+            hlsl_format(e, "doe_r%u_store%u(offset, ", ir->operands.access.root, ir->type);
+            hlsl_value(e, ir->operands.access.value);
+            hlsl_text(e, ");\n");
+        }
+    } else {
+        hlsl_define(e, ir->result);
+        hlsl_value(e, ir->result);
+        hlsl_text(e, " = ");
+        if (hlsl_inline_scalar(e->module, ir->type)) {
             hlsl_inline_load(e, ir->operands.access.root, ir->type);
             hlsl_text(e, ";\n");
-        } else {
-            hlsl_define(e, ir->result);
-            hlsl_value(e, ir->result);
-            hlsl_format(e, " = doe_r%u_load%u(offset);\n", ir->operands.access.root, ir->type);
-        }
-    } else if (ir->operands.access.category == ROOT_WORKGROUP &&
-        e->module->workgroups[ir->operands.access.root].state.resolved.address_space == MODULE_IMMEDIATE) {
-        if (store) { hlsl_error(e,"immediate data cannot be written"); return; }
-        if (!guarded) hlsl_define(e,ir->result);
-        hlsl_value(e,ir->result);
-        hlsl_format(e," = doe_r%u_load%u(",e->module->resource_count + ir->operands.access.root,ir->type);
-        byte_offset(e,&path,NULL);
-        hlsl_text(e,");\n");
-    } else if (atomic) atomic_operation(e, ir, &path, scalar);
-    else {
-        if (store) object_path(e, ir, &path);
-        else {
-            if (!guarded) hlsl_define(e, ir->result);
-            hlsl_value(e, ir->result);
-        }
-        hlsl_text(e, " = ");
-        if (store) hlsl_value(e, ir->operands.access.value);
-        else object_path(e, ir, &path);
-        hlsl_text(e, ";\n");
-    }
-    if (guarded) {
-        --e->indent;
-        hlsl_line(e, "}");
+        } else hlsl_format(e, "doe_r%u_load%u(offset);\n", ir->operands.access.root, ir->type);
     }
     --e->indent;
     hlsl_line(e, "}");
@@ -544,9 +479,8 @@ bool hlsl_storage_size_used(HlslEmitter *e, uint32_t resource) {
             if ((ir->opcode != IR_ACCESS_LOAD && ir->opcode != IR_ACCESS_STORE && !atomic_opcode(ir->opcode)) ||
                 ir->operands.access.category != ROOT_RESOURCE || ir->operands.access.root != resource) continue;
             HlslPath path = {0};
-            bool runtime = false;
             if (!collect_path(e, ir->operands.access.path, &path)) return false;
-            if (path_guarded(e, &path, &runtime) && runtime) return true;
+            if (path_runtime(e, &path)) return true;
         }
     }
     return false;

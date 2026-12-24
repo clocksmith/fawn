@@ -108,8 +108,8 @@ Implemented over current C IR:
   at least one bound element (0 otherwise). Accesses run unconditionally, stay in
   the declared extent and never write resource padding. A zero-element tail
   clamps to element 0, at or past the binding end, where D3D12 view bounds read
-  zero and drop writes. Workgroup, private, function and value roots keep
-  independent signed/fixed index guards with zero reads and discarded writes.
+  zero and drop writes. Workgroup, private, function and value roots clamp to
+  their type's extent in the same way.
   Layout addressing is bounded to 32-bit bytes (tail offset plus stride included);
   uniform buffers are bounded to the 64 KiB target limit.
 - Compute invocation inputs and the retained num_workgroups metadata contract;
