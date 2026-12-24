@@ -12,6 +12,7 @@ const FREQUENCY = 10_000_000;
 const HEAP_UPLOAD = 2, HEAP_READBACK = 3;
 const GENERIC_READ = 0xac3, COPY_TARGET = 0x400;
 const DIMENSION_3D = 4;
+const COMPARISON_FILTER = 0x80;
 const STEP = Object.freeze({ CONSTANTS: 256, WORD: 4 });
 
 /** Block size of every DXGI number the driver can name, one entry per plane. */
@@ -136,6 +137,7 @@ class FakeD3D12 {
     assert.ok(slot < heap.entries.length);
     assert.equal(heap.type, kind === 6 ? 1 : 0);
     const store = (entry, length) => { heap.entries[slot] = entry; return i + length; };
+    if (kind === 6) assert.equal((words[i + 3] & COMPARISON_FILTER) !== 0, words[i + 8] !== 0, 'only a comparison filter has a comparison');
     if (kind === 6) return store({ kind: 'sampler', words: [...words.subarray(i + 3, i + 11)] }, 11);
     const resource = this.get(words[i + 3], 'resource');
     if (kind <= 3) {

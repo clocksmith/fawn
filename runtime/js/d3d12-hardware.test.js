@@ -70,8 +70,12 @@ const CASES = [
     driver.writeBuffer(source, 512, new Uint8Array(Uint32Array.of(100, 200, 300).buffer));
     const { pipeline, group } = computeSetup(driver, DOUBLE, [{ buffer: source, type: 'read-only-storage', size: 8, isDynamic: true }, { buffer: target, size: 256, isDynamic: true }]);
     submit(driver, ...inPass(...dispatch(pipeline, group, [3], [256, 0]), C.SET_BIND_GROUP, 0, group, 2, 512, 256, C.DISPATCH_INDIRECT, args, 4));
-    assert.deepEqual(await readWords(driver, target, 3), [20, 40, 0], 'the third word is outside the bound range');
-    assert.deepEqual(await readWords(driver, target, 3, 256), [200, 400, 0]);
+    // The third read is outside the bound range. WGSL allows it zero or any word inside, but not the 30 or 300 just behind.
+    for (const [offset, inside] of [[0, [20, 40]], [256, [200, 400]]]) {
+      const [first, second, outside] = await readWords(driver, target, 3, offset);
+      assert.deepEqual([first, second], inside);
+      assert.ok([0, ...inside].includes(outside), `the read outside the range gave ${outside / 2}`);
+    }
   }],
   ['a WGSL triangle, viewport, scissor and exact clears', async (driver) => {
     const pipeline = triangle(driver), texture = createTexture(driver, 'rgba8unorm', [4, 4], { usage: 0x17 }), view = createView(driver, texture);
@@ -101,7 +105,7 @@ for (const adapterType of ADAPTERS) {
   for (const [name, body] of Object.entries(FEATURE_CASES)) {
     test(`${adapterType}: feature ${name}`, { timeout: TIMEOUT }, (t) => withDevice(adapterType, async (driver, { features }) => {
       const isSupported = supportedFeatures(driver.native, driver.device, [name]).length === 1;
-      assert.equal(features.has(name), isSupported && PROVEN.includes(name), 'the adapter offers what the device can do and a test has proven');
+      assert.equal(features.includes(name), isSupported && PROVEN.includes(name), 'the adapter offers what the device can do and a test has proven');
       if (isSupported) await body(driver);
       else t.skip('the device does not have it');
     }, { features: [name] }));

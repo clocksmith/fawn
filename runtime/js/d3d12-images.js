@@ -12,6 +12,7 @@ const TEXTURE_USAGE = Object.freeze({ TEXTURE_BINDING: 0x4, STORAGE_BINDING: 0x8
 const PLANE = Object.freeze({ MAIN: 0, STENCIL: 1 });
 const PITCH_ALIGNMENT = 256;
 const ZERO_BYTES = 4 << 20;
+const NO_COMPARISON = 0; // D3D12_COMPARISON_FUNC_NONE, which older Windows headers lack
 const MAX_ANISOTROPY = 16;
 const ZERO_COLOR = Object.freeze([0, 0, 0, 0]);
 const floatValue = new Float32Array(1), floatBits = new Uint32Array(floatValue.buffer);
@@ -85,7 +86,7 @@ class D3D12Images extends TextureContents {
     const filter = maxAnisotropy > 1 ? FILTER.ANISOTROPIC : (minFilter === 'linear' ? FILTER.MIN_LINEAR : 0) |
       (magFilter === 'linear' ? FILTER.MAG_LINEAR : 0) | (mipmapFilter === 'linear' ? FILTER.MIP_LINEAR : 0);
     return { words: [filter | (compare ? FILTER.COMPARISON : 0), ADDRESS_MODE[addressModeU], ADDRESS_MODE[addressModeV],
-      ADDRESS_MODE[addressModeW], Math.min(maxAnisotropy, MAX_ANISOTROPY), COMPARE[compare ?? 'always'], bitsOf(lodMinClamp), bitsOf(lodMaxClamp)] };
+      ADDRESS_MODE[addressModeW], Math.min(maxAnisotropy, MAX_ANISOTROPY), compare ? COMPARE[compare] : NO_COMPARISON, bitsOf(lodMinClamp), bitsOf(lodMaxClamp)] };
   }
 
   // === Attachments ===
