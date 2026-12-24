@@ -81,6 +81,7 @@ export class LiveCompanion {
     this.steadyHops = 0;
     this.prevOctave = 0;
     this.prevHpRms = 0;
+    this.smoothRms = 0;
     this.octaveVel = 0;
     this.envVel = 0;
     this.floor = COMPANION_POLICY.floorLevel;
@@ -105,6 +106,7 @@ export class LiveCompanion {
       this.octaveVel = 0;
       this.envVel = 0;
       this.prevOctave = 0;
+      this.smoothRms = 0;
       this.monitorLevel += (1 - this.monitorLevel) * (1 - Math.exp(-dt / 0.01));
       return;
     }
@@ -124,17 +126,21 @@ export class LiveCompanion {
     if (!this.pitchHz) this.pitchHz = this.targetHz;
     this.pitchHz += (this.targetHz - this.pitchHz) * (1 - Math.exp(-dt / P.glideS));
 
-    // Steady-vowel gate: periodic, low high-frequency friction, low spectral flux, non-dropping energy, smooth pitch.
+    // Steady-vowel gate: periodic, low high-frequency friction, low spectral flux, non-dropping pitch-period-smoothed energy, smooth pitch.
+    // Smoothing hpRms over ~1.35 pitch periods prevents 5 ms hops from beating against low-pitch (100-150 Hz) glottal cycles.
+    const rmsTau = Math.max(0.012, 1.35 / Math.max(pitchHz, P.lowestHz));
+    const prevSmooth = this.smoothRms;
+    this.smoothRms = prevSmooth ? prevSmooth + (hpRms - prevSmooth) * (1 - Math.exp(-dt / rmsTau)) : hpRms;
     const jump = this.prevOctave ? Math.abs(octave - this.prevOctave) : 0;
     const isSteadyVowel = voicing >= P.steadyVoicing && hfRatio <= P.steadyHfMax
-      && dMag <= P.steadyFluxMax && prevRms > 0 && hpRms >= prevRms * P.steadyDropRatio
+      && dMag <= P.steadyFluxMax && prevSmooth > 0 && this.smoothRms >= prevSmooth * P.steadyDropRatio
       && jump <= P.steadyJumpOct;
     if (isSteadyVowel && this.prevOctave) {
       const instOctVel = Math.max(-P.maxOctVel, Math.min(P.maxOctVel, (octave - this.prevOctave) / dt));
       // Snap quickly on a surprise pitch reversal instead of overshooting the old slope.
       if (instOctVel * this.octaveVel < -0.15) this.octaveVel *= 0.2;
       this.octaveVel += (instOctVel - this.octaveVel) * (1 - Math.exp(-dt / P.velTauS));
-      const instEnvVel = Math.max(P.minEnvVel, Math.min(P.maxEnvVel, Math.log(hpRms / Math.max(prevRms, 1e-6)) / dt));
+      const instEnvVel = Math.max(P.minEnvVel, Math.min(P.maxEnvVel, Math.log(this.smoothRms / Math.max(prevSmooth, 1e-6)) / dt));
       if (instEnvVel * this.envVel < -0.25) this.envVel *= 0.2;
       this.envVel += (instEnvVel - this.envVel) * (1 - Math.exp(-dt / P.envTauS));
       if (++this.steadyHops >= P.steadyMinHops) this.steady = Math.min(1, this.steady + dt / P.steadyRiseS);
