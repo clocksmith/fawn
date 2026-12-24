@@ -5,6 +5,10 @@
 #include <stddef.h>
 #include <stdint.h>
 enum { DOE_VK_CACHE_MAX_BYTES = 32 * 1024 * 1024 };
+/* Where a cache of this name belongs for the user: `$HOME/.cache/doe/name`, on
+ * Windows `%LOCALAPPDATA%\doe\name`. NULL if the environment names no such
+ * place; the current directory never is one. The caller frees it. */
+char *doe_vk_cache_user_directory(const char *name);
 bool doe_vk_cache_directory(const char *directory);
 bool doe_vk_cache_read(const char *path, uint8_t **bytes, size_t *size);
 bool doe_vk_cache_replace(const char *path, const uint8_t *bytes, size_t size);

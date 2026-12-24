@@ -3,6 +3,7 @@
 #include "../src/shader_disk_cache.h"
 #include "../src/shader_cache_identity.h"
 #include "../../shader/src/artifact_internal.h"
+#include "../../backends/vulkan/src/cache_file.h"
 #include <assert.h>
 #include <stdalign.h>
 #include <stdio.h>
@@ -197,6 +198,44 @@ static int process_cache(const char *mode)
         "native disk cache: fresh-process target hit without target compilation");
     return 0;
 }
+#if defined(_WIN32)
+#define USER_FOLDER "LOCALAPPDATA"
+#define USER_ROOT "C:\\someone"
+#define USER_CACHE USER_ROOT "\\doe\\a_cache"
+static void set_environment(const char *name, const char *value) { assert(_putenv_s(name,value ? value : "") == 0); }
+#else
+#define USER_FOLDER "HOME"
+#define USER_ROOT "/someone"
+#define USER_CACHE USER_ROOT "/.cache/doe/a_cache"
+static void set_environment(const char *name, const char *value)
+{
+    assert((value ? setenv(name,value,1) : unsetenv(name)) == 0);
+}
+#endif
+/* Without a directory of its own the cache lives in the user's folder, and
+ * without that nowhere: never in the current directory. The last test. */
+static void default_directory(allocator *state)
+{
+    set_environment(USER_FOLDER,USER_ROOT);
+    char *directory = doe_vk_cache_user_directory("a_cache");
+    assert(directory && !strcmp(directory,USER_CACHE)); free(directory);
+    set_environment(USER_FOLDER,NULL);
+    assert(!doe_vk_cache_user_directory("a_cache"));
+    set_environment("DOE_SHADER_CACHE_DIR",NULL);
+    doe_shader_options policy = options(state);
+    const char source[] = "@compute @workgroup_size(1) fn main(){}";
+    const DoeCompilerEntrySelectionV5 selection = {.mode=DOE_COMPILER_SELECT_AUTO};
+    const uint8_t image[32] = {3};
+    doe_shader *module = NULL, *stage = NULL;
+    doe_shader_error error;
+    assert(doe_shader_create_module(&policy,8,source,sizeof(source)-1,&module,&error) == DOE_SHADER_OK);
+    assert(doe_shader_specialize(module,&selection,NULL,0,&stage,&error) == DOE_SHADER_OK);
+    native_shader_disk_store(image,module,&selection,NULL,0,NULL,stage);
+    assert(!native_shader_disk_lookup(image,module,&selection,NULL,0,NULL));
+    doe_shader_release(stage); doe_shader_release(module);
+    assert(state->live == 0);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2) return process_cache(argv[1]);
@@ -277,6 +316,7 @@ int main(int argc, char **argv)
     cache_capacity_controls(&state);
     artifact_graph_controls(&state);
     disk_roundtrip(&state);
+    default_directory(&state);
     puts("native shader cache: persisted all-target reflection/bytes, corrupt/OOM/build misses; exact module/stage policy, isolation, failed/OOM and lifetime passed");
     return 0;
 }

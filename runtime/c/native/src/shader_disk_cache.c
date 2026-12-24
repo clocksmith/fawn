@@ -10,6 +10,20 @@
 /* Reuse the existing bounded cross-platform cache-file owner (atomic replace,
  * UTF-8 Windows paths, bounded reads); do not introduce another persistence
  * engine. Native driver pipeline data and compiler artifacts remain separate. */
+
+#define CACHE_DIRECTORY_MAX 32768u
+
+/* NULL disables persistence, as an empty override does. */
+static char *cache_directory(void)
+{
+    const char *override = getenv("DOE_SHADER_CACHE_DIR");
+    if (!override) return doe_vk_cache_user_directory("c_shader_translation_cache_v1");
+    const size_t size = strlen(override)+1;
+    char *directory = size > 1 ? malloc(size) : NULL;
+    if (directory) memcpy(directory,override,size);
+    return directory;
+}
+
 static char *cache_path(const uint8_t image_identity[32], const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection, const DoeCompilerOverrideValueV13 *values, size_t count,
     const doe_shader_metal_pipeline *pipeline, bool create)
@@ -19,17 +33,13 @@ static char *cache_path(const uint8_t image_identity[32], const doe_shader *modu
     memcpy(combined,image_identity,32); memcpy(combined+32,key,32);
     doe_common_sha256(combined,sizeof(combined),key);
     char hex[65]; doe_common_sha256_hex(key,hex);
-    const char *override = getenv("DOE_SHADER_CACHE_DIR");
-    const char *home = getenv("HOME");
-    const char *root = override ? override : home && *home ? home : "cache";
-    if (!*root) return NULL; /* Explicit empty override disables persistence. */
-    const char *suffix = override ? "" : home && *home ? "/.cache/doe/c_shader_translation_cache_v1" : "/doe/c_shader_translation_cache_v1";
-    size_t length = strlen(root), extra = strlen(suffix);
-    if (length > 32768 || extra > SIZE_MAX-length-1) return NULL;
-    size_t directory_size = length+extra;
-    char *path = malloc(directory_size+1+64+5);
+    char *directory = cache_directory();
+    if (!directory) return NULL;
+    size_t directory_size = strlen(directory);
+    char *path = directory_size <= CACHE_DIRECTORY_MAX ? malloc(directory_size+1+64+5) : NULL;
+    if (path) memcpy(path,directory,directory_size+1);
+    free(directory);
     if (!path) return NULL;
-    memcpy(path,root,length); memcpy(path+length,suffix,extra+1);
     if (create && !doe_vk_cache_directory(path)) { free(path); return NULL; }
     memcpy(path+directory_size,"/",1); memcpy(path+directory_size+1,hex,64);
     memcpy(path+directory_size+65,".bin",5);

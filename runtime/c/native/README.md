@@ -1943,8 +1943,9 @@ may have been replaced. Missing identity, corrupt/truncated/oversized records,
 I/O failure and allocation failure are misses, never compilation success or a
 replacement WebGPU diagnostic. Existing bounded atomic cache-file primitives
 own storage. Files are isolated from retained Zig and native-driver caches in
-`$HOME/.cache/doe/c_shader_translation_cache_v1` (or
-`cache/doe/c_shader_translation_cache_v1` without HOME).
+`$HOME/.cache/doe/c_shader_translation_cache_v1`, on Windows
+`%LOCALAPPDATA%\doe\c_shader_translation_cache_v1`. Without such a place nothing
+persists: the current directory is never used.
 `DOE_SHADER_CACHE_DIR` chooses another directory; an explicitly empty value
 disables persistence.
 D3D12 device creation starts one per-device worker thread before the backend

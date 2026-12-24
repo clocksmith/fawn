@@ -30,13 +30,38 @@ static bool directory_one(const char *path) {
     bool ok = made == 0 || (errno == EEXIST && _wstat(name, &state) == 0 && (state.st_mode & _S_IFDIR));
     free(name); return ok;
 }
+static const char user_folder[] = "\\doe\\";
+static char *user_root(void) {
+    const wchar_t *root = _wgetenv(L"LOCALAPPDATA");
+    int size = root && *root ? WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, root, -1, NULL, 0, NULL, NULL) : 0;
+    char *out = size > 0 ? malloc((size_t)size) : NULL;
+    if (out && WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, root, -1, out, size, NULL, NULL) != size) { free(out); return NULL; }
+    return out;
+}
 #else
 #include <unistd.h>
 static bool directory_one(const char *path) {
     struct stat state;
     return mkdir(path, 0700) == 0 || (errno == EEXIST && stat(path, &state) == 0 && S_ISDIR(state.st_mode));
 }
+static const char user_folder[] = "/.cache/doe/";
+static char *user_root(void) {
+    const char *root = getenv("HOME");
+    size_t size = root && *root ? strlen(root) + 1 : 0;
+    char *out = size ? malloc(size) : NULL;
+    if (out) memcpy(out, root, size);
+    return out;
+}
 #endif
+char *doe_vk_cache_user_directory(const char *name) {
+    char *root = user_root(); if (!root) return NULL;
+    size_t length = strlen(root), folder = sizeof(user_folder) - 1, size = strlen(name) + 1;
+    char *out = length <= SIZE_MAX - folder - size ? realloc(root, length + folder + size) : NULL;
+    if (!out) { free(root); return NULL; }
+    memcpy(out + length, user_folder, folder);
+    memcpy(out + length + folder, name, size);
+    return out;
+}
 bool doe_vk_cache_directory(const char *directory) {
     size_t length = strlen(directory);
     char *copy = malloc(length + 1); if (!copy) return false;
