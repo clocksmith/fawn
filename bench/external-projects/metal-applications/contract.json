@@ -1,5 +1,5 @@
 {
-  "id": "unchanged-applications-v3",
+  "id": "unchanged-applications-v4",
   "question": "Do unchanged WebGPU applications run faster with Doe's Node package than with Dawn's on the same computer, with the same results and no worse tail or memory?",
   "rule": { "noiseLow": 0.95, "noiseHigh": 1.05, "speedupLow": 1.15, "tailHigh": 1.05, "memoryHigh": 1.05 },
   "applications": [

@@ -1,8 +1,8 @@
 # Unchanged applications: Doe against Dawn
 
-Seven published WebGPU applications run in Node, on macOS (Metal) or Windows
-(Direct3D 12), once with Dawn's package (`webgpu`) and once with Doe's (`doe-gpu`),
-whose C and JavaScript runtimes are measured separately.
+Seven published WebGPU applications run in Node, on macOS (Metal), Windows
+(Direct3D 12) or Linux (Vulkan), once with Dawn's package (`webgpu`) and once with
+Doe's (`doe-gpu`), whose C and JavaScript runtimes are measured separately.
 [contract.json](contract.json) fixes the applications, their versions and inputs,
 the sample counts and the rule. It was committed before the measurement.
 
@@ -70,10 +70,18 @@ A process that fails is recorded, and its application then gets no verdict.
 - Version 3 allows Windows. The applications, inputs, counts and rule are those of
   version 2. The authors had seen exploratory results on the Windows computer when
   they froze it.
+- Version 4 allows Linux. The applications, inputs, counts and rule are again those
+  of version 2. The authors had seen exploratory results on the Linux computer when
+  they froze it.
 - Peak memory on macOS is the peak footprint of the whole process, GPU memory
-  included. Windows keeps no peak of GPU memory, so there it is the peak working set
-  and the GPU memory that the process holds after its last sample.
-- Vulkan is a separate question: the harness does not run on Linux yet.
+  included. Windows and Linux keep no peak of GPU memory, so there it is the peak
+  working set and the GPU memory that the process holds after its last sample.
+  GPU memory that was freed earlier is therefore missing.
+- On Windows that GPU memory is what was committed, on Linux what is resident. A
+  buffer that was made but never used counts on Windows only, so compare the
+  providers on one computer, not the figures of two systems.
+- Linux reports GPU memory in `/proc/self/fdinfo`, which the i915, xe and amdgpu
+  drivers fill in. With another driver, or a software one, the harness stops.
 
 ## Prepare a workspace
 
@@ -93,6 +101,11 @@ node compare.mjs --workspace WORK --doe ../../../packages/doe-gpu \
 On Windows the library is `webgpu_doe_c.dll`, and `--dxc PATH/dxcompiler.dll` gives
 the JavaScript runtime its shader compiler.
 
+On Linux it is `libwebgpu_doe_c.so`, and the harness needs `vulkaninfo`. If more than
+one Vulkan driver is installed, name one in `VK_DRIVER_FILES`, so that every process
+uses the same GPU.
+
 `OUT/processes.jsonl` gets every process with its samples, and `OUT/summary.json`
 the ratios and verdicts. `--application NAME` and `--blocks N` run a trial, which
-`summary.json` marks as one. Keep the computer otherwise idle.
+`summary.json` marks as one; N is 5, 6, 8, 10, 12, 16 or 20. Keep the computer
+otherwise idle.
