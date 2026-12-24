@@ -57,5 +57,4 @@ cases remain failures, not obstacles to a pass percentage.
 A larger C coverage count does not retire the corresponding Zig source. Complete
 compiler ownership requires all rows plus the migration manifest's consumer and
 target gates. Runtime/GPU qualification is independent, and no missing physical
-device is replaced by CPU interpretation or software validation. The [retirement criteria](MIGRATION.md#zig-maintenance-and-retirement)
-govern the remaining explicit Zig routes.
+device is replaced by CPU interpretation or software validation.

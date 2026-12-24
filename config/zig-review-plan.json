@@ -1,6 +1,0 @@
-{
-  "schemaVersion": 1,
-  "maxActiveBatches": 1,
-  "maxReadyBatches": 2,
-  "batches": []
-}

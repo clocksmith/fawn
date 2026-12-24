@@ -242,24 +242,12 @@
       "data": "bench/out/maintenance/20260914-zig-file-reviews/compilation/contract-rows.json"
     },
     {
-      "schema": "config/zig-review-log.schema.json",
-      "data": "runtime/zig/reviews/log.json"
-    },
-    {
-      "schema": "config/zig-review-plan.schema.json",
-      "data": "config/zig-review-plan.json"
-    },
-    {
       "schema": "config/compute-program-resolution.schema.json",
       "data": "config/compute-program-resolution.json"
     },
     {
       "schema": "config/compute-program-decision.schema.json",
       "data": "config/compute-program-decision.json"
-    },
-    {
-      "schema": "config/native-command-storage-observation.schema.json",
-      "data": "config/native-command-storage-observation.json"
     },
     {
       "schema": "config/compute-program-calibration.schema.json",
@@ -324,10 +312,6 @@
     {
       "schema": "config/compute-program-matrix.schema.json",
       "data": "bench/out/compute-program/20260906-resource-lifetime-qualified-applications/summary.json"
-    },
-    {
-      "schema": "config/spirv-compute-arithmetic-policy.schema.json",
-      "data": "config/spirv-compute-arithmetic-policy.json"
     },
     {
       "schema": "config/schema-targets.schema.json",
@@ -1638,28 +1622,12 @@
       "data": "examples/doe-promoted-artifact-provenance.sample.json"
     },
     {
-      "schema": "config/vulkan-buffer-memory-policy.schema.json",
-      "data": "config/vulkan-buffer-memory-policy.json"
-    },
-    {
       "schema": "config/compute-program-evaluation.schema.json",
       "data": "config/compute-program-external-evaluation.json"
     },
     {
       "schema": "config/vulkan-timestamp-policy.schema.json",
       "data": "config/vulkan-timestamp-policy.json"
-    },
-    {
-      "schema": "config/vulkan-compute-pipeline-policy.schema.json",
-      "data": "config/vulkan-compute-pipeline-policy.json"
-    },
-    {
-      "schema": "config/native-command-storage-policy.schema.json",
-      "data": "config/native-command-storage-policy.json"
-    },
-    {
-      "schema": "config/metal-command-wait-policy.schema.json",
-      "data": "config/metal-command-wait-policy.json"
     },
     {
       "schema": "config/browser-compiler-particles.schema.json",

@@ -14,11 +14,8 @@ continues to describe its original baseline, including CSL.
 
 ## Default and opt-in paths
 
-- Ordinary Zig install no longer builds or installs the five dedicated CSL tools.
-- Native WGSL tests retain native assertions. CSL-only tests have a separate
-  generated suite; mixed TSIR tests retain their non-CSL assertions.
-- Compiler facades and shared emitter dispatch admit CSL only with explicit
-  `-Denable-csl=true`; ordinary Metal, Vulkan, D3D12 and WebGPU paths are unchanged.
+- `runtime/zig` holds the five dedicated CSL tools, the compiler sources they need
+  and their tests. Nothing there builds without explicit `-Denable-csl=true`.
 - C build/package/Fawn defaults do not depend on CSL or Zig.
 - Backend-matrix generation leaves CSL explicitly `not_wired` by default;
   `--include-csl` evaluates the preserved optional receipts without changing native
@@ -26,9 +23,6 @@ continues to describe its original baseline, including CSL.
 - Default semantic-fixture capture omits CSL. `--include-csl` preserves an
   explicit legacy comparison route; incompatible fixture sets still fail
   comparison rather than silently dropping old artifacts.
-- The mixed TSIR bootstrap manifest executable emits native targets by default.
-  Its dedicated historical fixture generator opts in to retain the original
-  twelve-fixture contract, without rewriting any sealed receipt.
 
 From `runtime/zig`, with the repository-pinned Zig toolchain:
 

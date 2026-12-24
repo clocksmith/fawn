@@ -16,8 +16,6 @@ runtime/zig/.zig-cache/
 runtime/zig/.zig-cache-global/
 runtime/zig/zig-cache/
 runtime/zig/zig-out/
-runtime/zig/*.o
-runtime/zig/wgsl_probe.*.zig
 packages/doe-gpu/build/
 packages/doe-gpu/src/vendor/build/
 packages/doe-gpu/prebuilds/
@@ -185,8 +183,6 @@ bench/csl/examples/simulator/**/compile/**/sim.log
 bench/csl/examples/simulator/**/compile/**/simfab_traces/
 bench/csl/examples/simulator/**/compile/**/corefile.cs1
 runtime/bridge/onnxruntime-ep/artifacts/
-runtime/zig/bench/out/
-runtime/zig/src/bench/out/
 
 # Streaming executor hand-written CSL kernel sources — these are source
 # code, not generated artifacts, and are required by the runners in

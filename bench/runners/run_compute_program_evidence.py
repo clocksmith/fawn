@@ -245,10 +245,7 @@ def main() -> int:
                     ROOT / 'bench/lib/hash_utils.py', ROOT / 'bench/lib/native_program_replay.py', args.policy.resolve(),
                     ROOT / 'bench/lib/compute_program_fixture.py', original_policy,
                     ROOT / 'config/benchmark-methodology-thresholds.json',
-                    ROOT / 'config/vulkan-buffer-memory-policy.json',
                     ROOT / 'config/vulkan-timestamp-policy.json',
-                    ROOT / 'config/spirv-compute-arithmetic-policy.json',
-                    ROOT / 'config/spirv-compute-arithmetic-policy.schema.json',
                     ROOT / 'runtime/c/backends/vulkan/reference/vk_timestamp_normalize.wgsl',
                     ROOT / 'packages/doe-gpu/examples/compute-programs.js']
     source_paths += list((ROOT / 'packages/doe-gpu/src').rglob('*.js'))

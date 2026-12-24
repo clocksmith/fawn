@@ -9,7 +9,7 @@ the retained Zig implementation and the repository tooling it shares.
 
 ## Current work selection
 
-The [bounded Zig plan](../../config/zig-review-plan.json) selects review
+The bounded Zig plan selects review
 batches. Inspect it with `python3 runtime/zig/tools/review_log.py --next`.
 The review ledger owns findings and
 completion rules. Its queue records

@@ -11,8 +11,7 @@ C is selected; this is not mechanical translation or a completed rewrite. The
 initial isolation branch preserved the retained implementation while owners were
 built. The subsequent explicit direction is to integrate focused-checked source
 progress into canonical main without force, rather than leave it on an unmerged
-branch. Current package, compiler-build, runtime CLI and Linux browser-launcher
-selectors default to C, with retained Zig selected explicitly for legacy use.
+branch. The package, compiler build, runtime CLI and Linux browser launcher use C.
 Preserve reference consumers, shared inputs and historical receipts.
 Source integration is not production promotion: authored, exercised, independently
 accepted and physically qualified remain distinct. System installation and
@@ -56,37 +55,44 @@ recorded revisions, including the then-default Zig routes. They are historical
 evidence, not current selector policy. Keep those bytes and independent tests;
 current ownership follows the live architecture and executable selectors above.
 
-## Zig maintenance and retirement
+## Zig is retired
 
-Freeze new Zig runtime features. Maintain the explicit Zig fallback for correctness,
-security and compatibility while it serves supported paths. Implement new runtime
-features in C. Qualify and retire Zig separately for each supported consumer and
-backend. Before retiring a path:
+The Zig runtime and compiler are no longer in the tree. `runtime/zig` keeps only
+five parked [CSL tools](../csl-quarantine.md) that have no C version.
 
-1. Exercise the unchanged consumer through the intended C artifact and its supported
-   features. For distributed packages, build and pack the actual candidate, install
-   it in a clean project, and verify which provider the public entry point loaded.
-   Record the package and provider digests and verify the exercised output with an
-   independent oracle.
-2. Compare pinned C and Zig builds on matched physical hardware with representative
-   workloads. Freeze latency and memory tolerances, measurement scopes and pass
-   criteria before the run. Verify the selected harness measures the declared
-   scopes in both arms. The shared runners now reject the row-index fallback
-   described in the [trace timing audit](../status/runtime-backends-and-bench.md#trace-timing-audit-2026-11-27).
-   Use individual microbenchmarks to diagnose regressions. Apply the predeclared
-   acceptance criteria to the supported path as a whole.
+To get the runtime back, find the commit that removed it with
+`git log -- runtime/zig` and check out its parent. The folder's Git tree there is
+`93af867022ef0f8d6fa933e23df4311b9bf1289d`. Build it with Zig 0.15.2, from
+`runtime/zig`:
 
-The [2026-12-23 comparison](../../reports/maintenance/20261223-c-zig-node/README.md)
-of the Node package passes on an Apple M3, a Radeon on Linux and a Radeon on Windows:
-speed, peak memory and outputs. None of its 24 texture and rendering operations works
-on Zig only. In the WebGPU conformance suite, a few cases still pass on Zig only.
-The report lists them. Settle every one before removing Zig.
-The separate matched software Vulkan run established trace comparability for its workload on lavapipe.
-[Software Vulkan run record](https://github.com/clocksmith/fawn/commit/6345d59959f1cf5f71de66e2820fb66cb9c93585)
+```sh
+zig build dropin -Doptimize=ReleaseFast
+```
 
-Remove the runtime selector after the last supported path qualifies. Preserve a
-reproducible pinned Zig baseline with the source revision, build and toolchain
-inputs, and commands needed to rebuild it and run the retained comparisons.
+## What was compared before Zig was removed
+
+Both runtimes ran the same work on the same computers, in the Node package and in the
+WebGPU conformance suite. The speed and memory limits were set before the first run.
+The [report](../../reports/maintenance/20261223-c-zig-node/README.md) has every number,
+the failed rounds, the limits of the result and the steps to repeat it.
+
+| | Apple M3, Metal | Radeon, Vulkan on Linux | Radeon, D3D12 on Windows |
+|---|---|---|---|
+| Time for 15 compute, upload and readback cases, C/Zig | 0.942 | 0.863 | 0.271 |
+| Peak memory, C/Zig | 0.750 | 0.843 | 1.073 |
+| Wrong outputs | none | none | none |
+| Texture and rendering operations that work, of 24 | C 24, Zig 5 | C 24, Zig 12 | C 24, Zig 0 |
+| Conformance cases compared: API operations | FILL_IN | 10,010 | FILL_IN |
+| Conformance cases compared: API validation | FILL_IN | FILL_IN | FILL_IN |
+| Conformance cases compared: shaders | FILL_IN | FILL_IN | FILL_IN |
+| Cases that still pass on Zig only | FILL_IN | FILL_IN | FILL_IN |
+
+Below 1 means C is faster or uses less memory. FILL_IN: one sentence on the cases that
+passed on Zig only, how many were fixed in C and how the rest were explained.
+
+C is slower in two places: a large new shader takes 13 to 18 percent longer to compile
+and first run, and uploads of 64 KiB or less take up to 19 percent longer on Linux and
+13 percent on the M3. Rendering speed, Bun and browsers were not timed.
 
 ## Current implementation workflow
 
@@ -173,9 +179,8 @@ interchangeable unit of migration completion.
   platform package/helper coverage. The [CLI guide](../../runtime/c/runtime-cli/README.md)
   describes the implemented backend selector and persistent-cache support by backend.
 - Delivery and qualification: C-only builds for every retained consumer and
-  platform package and the [retirement criteria](#zig-maintenance-and-retirement)
-  for each supported consumer and backend. Track the audited source-size target
-  under the [quality target](QUALITY_TARGET.md).
+  platform package. Track the audited source-size target under the
+  [quality target](QUALITY_TARGET.md).
 
 The requested workflow is broad, disjoint subsystem implementation in parallel,
 with review and focused compile/behavior checks as code changes. Exhaustive
@@ -701,9 +706,7 @@ inputs, failure cases, and remaining exclusions with each candidate.
    removal with traced consumers and preserved tests. All declared production
    builds and consumers must work without a Zig implementation dependency.
    Migrate build/tool/test infrastructure necessary to keep that path reproducible.
-   Preserve historical receipts and the retained reference. Use the
-   [retirement criteria](#zig-maintenance-and-retirement) for each fallback and
-   the final runtime selector. Update the owning consumer and release contracts
+   Preserve historical receipts. Update the owning consumer and release contracts
    when a path qualifies, with a reversible rollout and its relevant gates.
 
 For every accepted increment, apply

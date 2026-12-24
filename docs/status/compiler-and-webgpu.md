@@ -167,7 +167,7 @@ component kind. Clear-only and fragment output passed physical readback.
 This repair does not replace accepted package binaries, establish performance,
 qualify non-Vulkan hardware, or complete the architecture review queue. Current
 batch selection belongs to the
-[bounded Zig review plan](../../config/zig-review-plan.json), not this checkpoint.
+bounded Zig review plan, not this checkpoint.
 Native object state separation, artifact output ownership, and strict installed
 resolution remain separate architecture obligations.
 
