@@ -144,7 +144,7 @@ class HlslGenerator extends HlslTextures {
         : this.declaration(param.variable.type, this.nameOf(param.variable))
     );
     this.open(`${result ? this.type(result) : 'void'} ${this.nameOf(fn)}(${list.join(', ')})`);
-    this.statements(body);
+    this.functionBody(body, result);
     this.close();
   }
   callText(target, args) {

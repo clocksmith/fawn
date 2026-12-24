@@ -1,6 +1,6 @@
 // What the generators of C-like source text share: names, statements and control flow. A subclass prints
 // types, values, memory and effects.
-import { usedVariables } from './wgsl-lower-walk.js';
+import { usedVariables, waysOut } from './wgsl-lower-walk.js';
 import { I32, elementOf } from './wgsl-type-system.js';
 
 const INDENT = '  ';
@@ -37,6 +37,7 @@ class TextOutput {
     this.definitions = []; // Lines that define types, in the order they are needed.
     this.early = new Set(); // Variables declared before the loop that sets them.
     this.returnText = 'return;'; // A return without a value. An entry point with outputs replaces it.
+    this.result = null; // What the function being written returns, or null.
   }
 
   // === Lines ===
@@ -72,6 +73,11 @@ class TextOutput {
   }
 
   // === Statements ===
+  functionBody(body, result) {
+    this.result = result;
+    this.statements(body);
+    this.result = null;
+  }
   statements(list) { for (const item of list) this.statement(item); }
   statement(node) {
     switch (node.kind) {
@@ -166,9 +172,12 @@ class TextOutput {
    * Print a loop. One that may never end stops after almost 2^64 rounds, so that no compiler can call its behavior
    * undefined. A second loop around it holds the upper half of the count, because a 64-bit counter in the loop
    * itself makes small loops much slower. Stopping halfway changes nothing: the head only tests a condition.
+   *
+   * Nothing follows a loop that only a `return` leaves, so the way out through the count needs a return of its own.
+   * Running into the end of a function that has a result is an error in HLSL and undefined in Metal's language.
    */
-  rounds({ isBounded }, head, printBody) {
-    if (isBounded) {
+  rounds(node, head, printBody) {
+    if (node.isBounded) {
       this.open(head);
       printBody();
       this.close();
@@ -184,6 +193,7 @@ class TextOutput {
     this.close();
     this.write(`if (${name} != ${MAX_ROUNDS}) { break; }`);
     this.close();
+    if (!waysOut(node).breaks) this.write(this.result ? `return ${this.zero(this.result)};` : this.returnText);
   }
   nextRound(continuing, breakIf) {
     this.statements(continuing);

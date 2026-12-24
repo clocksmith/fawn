@@ -1,7 +1,7 @@
 // Tells whether a lowered loop must end. Metal and Direct3D compilers may assume that every loop does and then
 // remove code around one that does not, bounds checks included. Generators for them count the rounds of the others.
 import { constant, native } from './wgsl-lower-memory.js';
-import { usedVariables } from './wgsl-lower-walk.js';
+import { usedVariables, waysOut } from './wgsl-lower-walk.js';
 import { I32, U32 } from './wgsl-type-system.js';
 
 const RANGE = new Map([[I32, { min: -2147483648, max: 2147483647 }], [U32, { min: 0, max: 4294967295 }]]);
@@ -27,10 +27,12 @@ function stepOf(list, counter) {
  * Whether `counter op limit` becomes false at some point when each round adds `step`, which is not 0. The counter
  * wraps, so in the end it takes every value that differs from its start by a multiple of `gap`.
  *
- * With a larger gap it could jump over a limit near the end of the range and then never stop. Lowering such a limit
- * a little changes only loops that would not end, so an upward loop gets that when its limit is always the same.
+ * With a larger gap it could jump over a limit near the end of the range, wrap, and never stop. An upward loop gets
+ * such a limit lowered a little when the limit is always the same and `isOnlyExit` says that nothing else leaves the
+ * loop: then that changes only loops that would not end. With another way out, a loop may still end after the
+ * counter has wrapped, and a lower limit would stop it too early.
  */
-function runsOut(test, side, op, step, isFixed) {
+function runsOut(test, side, op, step, isFixed, isOnlyExit) {
   const { type } = test[side], { min, max } = RANGE.get(type);
   const gap = (step & -step) >>> 0;
   if (gap === 1 && (op === '<' || op === '>')) return true; // The largest or smallest value always fails.
@@ -40,7 +42,7 @@ function runsOut(test, side, op, step, isFixed) {
   const isUp = op === '<' || op === '<=';
   const last = isUp ? max - gap + (op === '<' ? 1 : 0) : min + gap - (op === '>' ? 1 : 0);
   if (limit.kind === 'const' && (isUp ? limit.value <= last : limit.value >= last)) return true;
-  if (!isUp || step < 0) return false;
+  if (!isUp || step < 0 || !isOnlyExit()) return false;
   test[side] = limit.kind === 'const' ? constant(type, last) : native('min', type, [limit, constant(type, last)]);
   return true;
 }
@@ -67,16 +69,21 @@ function conditions({ condition, body, breakIf, continues }) {
   return found;
 }
 
-/** Split `a && b`, of which one must fail, into comparisons { test, op } that hold while the loop goes on. */
+/**
+ * Split `a && b`, of which one must fail, into comparisons { test, op, isPart } that hold while the loop goes on.
+ * `isPart` tells that the other half of such a pair can end the loop as well.
+ */
 function comparisons(list) {
   const found = [];
   while (list.length) {
-    const [node, negated] = list.pop();
+    const [node, negated, isPart = false] = list.pop();
     const both = negated ? ['||', '|'] : ['&&', '&'];
-    if (node.kind === 'unary' && node.op === '!') list.push([node.value, !negated]);
+    if (node.kind === 'unary' && node.op === '!') list.push([node.value, !negated, isPart]);
     else if (node.kind !== 'binary') continue;
-    else if (both.includes(node.op)) list.push([node.left, negated], [node.right, negated]);
-    else if (Object.hasOwn(NEGATED, node.op)) found.push({ test: node, op: negated ? NEGATED[node.op] : node.op });
+    else if (both.includes(node.op)) list.push([node.left, negated, true], [node.right, negated, true]);
+    else if (Object.hasOwn(NEGATED, node.op)) {
+      found.push({ test: node, op: negated ? NEGATED[node.op] : node.op, isPart });
+    }
   }
   return found;
 }
@@ -87,14 +94,18 @@ function comparisons(list) {
  */
 function mustEnd(loop, start) {
   const isFixed = node => !node.reads && [...usedVariables([], node)].every(id => id < start.nextId);
-  const isCounter = (test, op, side, other) => {
+  const isSingleExit = () => {
+    const { breaks, returns } = waysOut(loop);
+    return breaks + returns === 1;
+  };
+  const isCounter = ({ test, isPart }, op, side, other) => {
     const counter = counterOf(test[side]);
     if (!counter || counter.lastWrite < start.writes || counter.earlierWrite >= start.writes) return false;
     const step = stepOf(loop.continuing, counter) || (loop.continues ? 0 : stepOf(loop.body, counter));
-    return step !== 0 && runsOut(test, other, op, step, isFixed);
+    return step !== 0 && runsOut(test, other, op, step, isFixed, () => !isPart && isSingleExit());
   };
-  return comparisons(conditions(loop)).some(({ test, op }) => op !== '==' &&
-    (isCounter(test, op, 'left', 'right') || isCounter(test, MIRRORED[op], 'right', 'left')));
+  return comparisons(conditions(loop)).some(item => item.op !== '==' &&
+    (isCounter(item, item.op, 'left', 'right') || isCounter(item, MIRRORED[item.op], 'right', 'left')));
 }
 
 export { mustEnd };

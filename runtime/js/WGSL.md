@@ -181,7 +181,8 @@ check.
 
 `wgsl-loop-bounds.js` finds the loops that must end, and those are not counted: one variable changes by a constant in
 every round and a comparison with it ends the loop. Where only a limit near the end of the integer range could make such
-a loop endless, the limit is lowered a little instead.
+a loop endless, the limit is lowered a little instead, unless the loop has another way out: then it may end after its
+counter has wrapped. A function that returns only from inside a counted loop gets a return of a zero value after it.
 
 The other loops get a 32-bit counter, inside a second loop that holds the upper half of the count. Added time on an
 Apple M3, from the fastest of 25 to 30 runs:

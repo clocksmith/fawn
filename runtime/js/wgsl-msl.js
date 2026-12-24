@@ -97,7 +97,7 @@ class MetalGenerator extends MetalTextures {
     );
     if (!pure) list.unshift('thread DoeModule& doe');
     this.open(`${result ? this.type(result) : 'void'} ${this.nameOf(fn)}(${list.join(', ')})`);
-    this.statements(body);
+    this.functionBody(body, result);
     this.close();
   }
   callText(target, args) {

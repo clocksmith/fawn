@@ -1,7 +1,16 @@
-// Which loops the compiler proves to end, and which get a round counter.
+// Which loops the compiler proves to end, which get a round counter, and what follows a counted loop.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { testUnless } from './tests/test-unless.js';
 import { createWGSLModule, generateHLSL, generateMSL } from './wgsl.js';
+
+const DXC = process.env.DOE_JS_DXC ?? 'dxc';
+const noDXC = spawnSync(DXC, ['--version']).error ? 'needs DXC: set DOE_JS_DXC' : '';
+const COMPUTE = Object.freeze({ stage: 'compute', entryPoint: 'main' });
 
 function counters(body) {
   const module = createWGSLModule(`
@@ -88,4 +97,69 @@ test('a limit that a counter could jump over is lowered when it is always the sa
   assert.match(text('for (var i = 0u; i <= n; i++) { data[i] = 1; }'), /i_\d+ <= min\(n_\d+, 4294967294u\)/);
   assert.match(text('for (var i = 0i; i < 4294967; i += 2) { data[i] = 1; }'), /i_\d+ < 4294967[;)]/);
   assert.doesNotMatch(text('for (var i = 0u; i < n; i++) { data[i] = 1; }'), /4294967/);
+});
+
+test('a limit stays as it is when the loop can end in another way', () => {
+  // The counter may wrap in these and the loop still end, so a lower limit could stop it too early.
+  for (const body of [
+    'for (; i <= n; i++) { if (data[i & 3] == 7) { break; } }',
+    'for (; i <= n; i++) { if (data[i & 3] == 7) { return; } }',
+    'for (; i <= n; i++) { switch data[i & 3] { case 7: { return; } default: {} } }',
+    'for (; i <= n; i++) { for (var k = 0u; k < 9; k++) { if (data[k] == 7) { return; } } }',
+    'while (i <= n && data[i & 3] != 7) { i++; }',
+    'loop { if (i > n) { break; } continuing { i++; break if data[i & 3] == 7; } }',
+    'for (; i < n; i += 4) { if (data[i & 3] == 7) { break; } }',
+  ]) assert.equal(counters(body), 1, body);
+  // A `break` that leaves only a switch or an inner loop is no way out of this one.
+  for (const body of [
+    'for (; i <= n; i++) { switch data[i & 3] { case 7: { break; } default: {} } }',
+    'for (; i <= n; i++) { for (var k = 0u; k < 9; k++) { if (data[k] == 7) { break; } } }',
+  ]) assert.equal(counters(body), 0, body);
+});
+
+const RESULTS = Object.freeze(['f32', 'i32', 'u32', 'bool', 'vec2f', 'vec3u', 'vec4<bool>', 'mat3x2f', 'S', 'array<vec3f, 2>', 'array<S, 2>']);
+// Each leaves its function only from inside a loop.
+const SHAPES = Object.freeze([
+  'loop { if (data[i] == 7) { return R; } i = i * 3 + data[1]; }',
+  'loop { loop { i = i * 3; if (i == data[2]) { return R; } } }',
+  'if (i > 3) { loop { if (data[i] == 7) { return R; } i += data[1]; } } else { return R; }',
+  'switch i { case 1: { loop { if (data[i] == 7) { return R; } i += data[1]; } } default: { return R; } }',
+  'loop { while (data[i] == 1) { i += data[3]; } return R; }',
+]);
+const returning = type => `
+  struct S { a: vec3f, b: array<u32, 3>, c: mat2x2f }
+  @group(0) @binding(0) var<storage, read_write> data: array<u32>;
+  ${SHAPES.map((shape, k) => `fn f${k}(n: u32) -> ${type} { var i = n; ${shape.replaceAll('R', `${type}()`)} }
+  fn g${k}(n: u32, same: ${type}) -> ${type} { var i = n; ${shape.replaceAll('R', 'same')} }`).join('\n')}
+  @compute @workgroup_size(1) fn main() {
+    ${SHAPES.map((_, k) => `_ = g${k}(data[${k}], f${k}(data[4]));`).join('\n')}
+  }`;
+
+test('a function that returns only from inside a counted loop returns a zero value after it', () => {
+  for (const type of RESULTS) {
+    const module = createWGSLModule(returning(type));
+    assert.ok(module.valid, `${type}: ${module.messages[0]?.message}`);
+    for (const text of [generateMSL(module, COMPUTE).msl, generateHLSL(module, COMPUTE).hlsl]) {
+      // The last `return` of the first function stands after its loop.
+      const start = text.search(/\bf_?\w*\([^;{]*\) \{/);
+      const body = text.slice(start, text.indexOf('\n}', start));
+      assert.match(body, /!= 4294967295u\) \{ break; \}\n\s*\}\n\s*return [^\n]+;$/, `${type}\n${body}`);
+    }
+  }
+});
+
+testUnless(noDXC)('DXC accepts functions that return only from inside a loop', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'doe-js-loops-'));
+  try {
+    for (const type of RESULTS) {
+      const { hlsl, targetProfile = 'cs_6_0', entryPoint = 'doe_main' } = generateHLSL(createWGSLModule(returning(type)), COMPUTE);
+      const source = join(folder, 'loops.hlsl');
+      writeFileSync(source, hlsl);
+      const { status, stderr } = spawnSync(DXC,
+        ['-HV', '2021', '-T', targetProfile, '-E', entryPoint, '-Fo', join(folder, 'loops.dxil'), source], { encoding: 'utf8' });
+      assert.equal(status, 0, `${type}: ${stderr}`);
+    }
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
 });

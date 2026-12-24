@@ -1,4 +1,4 @@
-// Finds the variables that lowered statements use.
+// Finds what lowered statements use, and how they leave a loop.
 
 // Keys that hold child expressions, by node kind.
 const CHILDREN = Object.freeze({
@@ -65,4 +65,27 @@ function usedVariables(statements, expression) {
   return found;
 }
 
-export { usedVariables };
+/**
+ * How many places leave a loop: `breaks` go on after it, `returns` end the function. A `break` in a switch or loop
+ * inside it leaves only that one.
+ */
+function waysOut({ condition, breakIf, body }) {
+  let breaks = Number(Boolean(condition)) + Number(Boolean(breakIf)), returns = 0;
+  const waiting = [{ list: body, isInner: false }];
+  while (waiting.length) {
+    const { list, isInner } = waiting.pop();
+    for (const item of list) {
+      switch (item.kind) {
+        case 'break': if (!isInner) breaks++; break;
+        case 'return': returns++; break;
+        case 'if': waiting.push({ list: item.yes, isInner }, { list: item.no, isInner }); break;
+        case 'switch': for (const clause of item.clauses) waiting.push({ list: clause.body, isInner: true }); break;
+        case 'loop': waiting.push({ list: item.body, isInner: true }); break;
+        default:
+      }
+    }
+  }
+  return { breaks, returns };
+}
+
+export { usedVariables, waysOut };

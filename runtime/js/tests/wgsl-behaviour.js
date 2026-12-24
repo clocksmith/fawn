@@ -143,6 +143,15 @@ const BEHAVIOURS = [
     out[7] = f.n + f.list[2].x; out[8] = g.n + g.list[1].x; out[9] = w[1].n + w[1].list[2].y;`)}`,
   expected: [8, 12, 12, 12, 112, 31, 9, 112, 39, 13] },
 
+  { name: 'loops end in the right round when their counter wraps or they hold the only return', code: `${WORDS}
+    fn factor(n: u32) -> u32 { var i = 2u; loop { if (n % i == 0) { return i; } i++; } }
+    fn pair(n: u32) -> vec2u { var i = n; loop { loop { i = i * 3; if (i > 100) { return vec2u(i, n); } } } }
+    ${main(`let last = data[1] + 2; var i = last; for (; i <= last; i++) { if (data[i & 3u] == 7u) { break; } }
+    var k = last; while (k <= last && data[k & 3u] != 7u) { k++; }
+    out[0] = i; out[1] = k; out[2] = factor(data[7] * 7u); out[3] = factor(data[2]); let p = pair(data[0]);
+    out[4] = p.x; out[5] = p.y;`)}`,
+  expected: [2, 2, 3, 7, 135, 5] },
+
   { name: 'a barrier publishes workgroup memory that starts as zero', code: `${WORDS}
     var<workgroup> slots: array<u32, 8>; var<workgroup> flag: u32;
     @compute @workgroup_size(8) fn main(@builtin(local_invocation_index) i: u32) {
