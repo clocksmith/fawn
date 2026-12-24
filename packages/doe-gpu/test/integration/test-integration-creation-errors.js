@@ -256,4 +256,17 @@ assert.equal((await scoped(() => device.createComputePipeline(commented))).error
 await device.createComputePipelineAsync(commented);
 console.log('ok: a module with several entry points for a stage needs a name');
 
+// A valid texture that no GPU has the memory for: 8 TiB with these limits, 256 GiB with the default ones.
+const { maxTextureDimension2D, maxTextureArrayLayers } = device.limits;
+for (const filter of ['validation', 'internal', 'out-of-memory']) device.pushErrorScope(filter);
+const huge = device.createTexture({
+  size: [maxTextureDimension2D, maxTextureDimension2D, maxTextureArrayLayers], format: 'rgba32float', usage: GPUTextureUsage.COPY_DST,
+});
+const memoryError = await device.popErrorScope();
+assert.ok(memoryError instanceof globalThis.GPUOutOfMemoryError, 'too large a texture is an out-of-memory error');
+assert.equal(await device.popErrorScope(), null);
+assert.equal(await device.popErrorScope(), null);
+huge.destroy();
+console.log('ok: a texture without memory for it is an out-of-memory error');
+
 device.destroy();

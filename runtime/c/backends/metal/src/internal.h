@@ -89,9 +89,11 @@ doe_mtl_status doe_mtl_buffer_preflight(doe_mtl_commands *commands,
 void doe_mtl_buffer_use_retired(doe_mtl_buffer_use *use);
 /* Read-only native proof; never retires a command or its resource leases. */
 doe_mtl_status doe_mtl_command_order_after(doe_mtl_commands *commands, doe_mtl_commands *earlier);
+/* `may_be_empty` has one bit per slot whose binding may have size 0: vertex
+ * streams, whose readers prove every fetch, but not what a shader indexes. */
 doe_mtl_status doe_mtl_buffer_bindings_preflight(doe_mtl_commands *commands,
     const doe_mtl_buffer_binding *bindings, size_t count, uint32_t sizes_slot,
-    doe_mtl_native_binding *flat);
+    uint32_t may_be_empty, doe_mtl_native_binding *flat);
 bool doe_mtl_range(size_t allocation, uint64_t offset, uint64_t size);
 doe_mtl_status doe_mtl_recording(doe_mtl_commands *commands, doe_mtl_error *error);
 doe_mtl_status doe_mtl_poison(doe_mtl_commands *commands, doe_mtl_status status,

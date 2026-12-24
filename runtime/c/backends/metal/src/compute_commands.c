@@ -72,7 +72,7 @@ doe_mtl_status doe_mtl_commands_compute(doe_mtl_commands *commands,
         return doe_mtl_poison(commands, DOE_MTL_INVALID_ARGUMENT, "dispatch arguments", error);
     if (pipeline->context != commands->context)
         return doe_mtl_poison(commands, DOE_MTL_DEVICE_MISMATCH, "dispatch pipeline", error);
-    status = doe_mtl_buffer_bindings_preflight(commands, bindings, count, pipeline->sizes_slot, resources.buffers);
+    status = doe_mtl_buffer_bindings_preflight(commands, bindings, count, pipeline->sizes_slot, 0, resources.buffers);
     if (status == DOE_MTL_OK)
         status = doe_mtl_image_bindings_preflight(commands, textures, texture_count,
             samplers, sampler_count, &resources);
@@ -169,7 +169,7 @@ doe_mtl_status doe_mtl_commands_compute_batch(doe_mtl_commands *commands,
         if (!same_previous) {
             clear_compute_slots(&current, &scratch);
             status = doe_mtl_buffer_bindings_preflight(commands, step->buffers, step->buffer_count,
-                pipeline->sizes_slot, scratch.buffers);
+                pipeline->sizes_slot, 0, scratch.buffers);
             if (status == DOE_MTL_OK)
                 status = doe_mtl_image_bindings_preflight(commands, step->textures, step->texture_count,
                     step->samplers, step->sampler_count, &scratch);
@@ -219,7 +219,7 @@ doe_mtl_status doe_mtl_commands_compute_batch(doe_mtl_commands *commands,
             if (steps[d].repeat == 0) continue;
             clear_compute_slots(&steps[d].resources, &scratch);
             status = doe_mtl_buffer_bindings_preflight(commands, steps[d].resources.buffers,
-                steps[d].resources.buffer_count, steps[d].sizes_slot, scratch.buffers);
+                steps[d].resources.buffer_count, steps[d].sizes_slot, 0, scratch.buffers);
             if (status == DOE_MTL_OK)
                 status = doe_mtl_image_bindings_preflight(commands, steps[d].resources.textures,
                     steps[d].resources.texture_count, steps[d].resources.samplers,

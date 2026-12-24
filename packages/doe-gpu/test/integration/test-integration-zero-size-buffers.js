@@ -78,6 +78,61 @@ console.log('ok: zero-byte copies validate their offsets');
   }
   assert.equal(await drawIndexed(0), null, 'an empty draw from an empty index buffer is valid');
   assert(await drawIndexed(1) instanceof GPUValidationError, 'firstIndex past an empty index buffer is rejected');
+
+  // An empty vertex buffer, at the end of a larger one: valid while no draw is known to read it. The GPU then skips
+  // the draws that would, which only the GPU can tell.
+  const vertexModule = device.createShaderModule({
+    code: `@vertex fn vs(@location(0) corner: vec2f) -> @builtin(position) vec4f { return vec4f(corner, 0.0, 1.0); }
+           @fragment fn fs() -> @location(0) vec4f { return vec4f(1.0); }`,
+  });
+  const vertexPipeline = device.createRenderPipeline({
+    layout: 'auto',
+    vertex: { module: vertexModule, buffers: [{ arrayStride: 8, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] }] },
+    fragment: { module: vertexModule, targets: [{ format: 'rgba8unorm' }] },
+  });
+  const dataBuffer = (usage, data) => {
+    const buffer = device.createBuffer({ size: data.byteLength, usage: usage | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(buffer, 0, data);
+    return buffer;
+  };
+  const vertices = dataBuffer(GPUBufferUsage.VERTEX, Float32Array.of(-1, -1, 3, -1, -1, 3));
+  const threeIndices = dataBuffer(GPUBufferUsage.INDEX, Uint32Array.of(0, 1, 2));
+  const drawArguments = dataBuffer(GPUBufferUsage.INDIRECT, Uint32Array.of(3, 1, 0, 0, 0));
+  const texture = device.createTexture({
+    size: [1, 1], format: 'rgba8unorm', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+  });
+  const pixel = device.createBuffer({ size: 4, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+  /** Whether the draw reached the texture, or its validation error. */
+  async function drawFrom(offset, record) {
+    const error = await errorOf(() => {
+      const encoder = device.createCommandEncoder();
+      const pass = encoder.beginRenderPass({ colorAttachments: [{ view: texture.createView(), loadOp: 'clear', storeOp: 'store' }] });
+      pass.setPipeline(vertexPipeline);
+      pass.setVertexBuffer(0, vertices, offset);
+      pass.setIndexBuffer(threeIndices, 'uint32');
+      record(pass);
+      pass.end();
+      encoder.copyTextureToBuffer({ texture }, { buffer: pixel }, [1, 1]);
+      device.queue.submit([encoder.finish()]);
+    });
+    if (error) return error;
+    await pixel.mapAsync(GPUMapMode.READ);
+    const isDrawn = new Uint8Array(pixel.getMappedRange())[0] === 255;
+    pixel.unmap();
+    return isDrawn;
+  }
+  const draws = {
+    drawIndexed: pass => pass.drawIndexed(3),
+    drawIndirect: pass => pass.drawIndirect(drawArguments, 0),
+    drawIndexedIndirect: pass => pass.drawIndexedIndirect(drawArguments, 0),
+  };
+  for (const [name, record] of Object.entries(draws)) {
+    assert.equal(await drawFrom(0, record), true, `${name} from three vertices`);
+    assert.equal(await drawFrom(vertices.size, record), false, `${name} from an empty vertex buffer`);
+  }
+  assert.equal(await drawFrom(vertices.size, pass => pass.draw(0)), false, 'draw(0) from an empty vertex buffer');
+  assert(await drawFrom(vertices.size, pass => pass.draw(1)) instanceof GPUValidationError, 'draw(1) from an empty vertex buffer');
+  console.log('ok: an empty vertex buffer is valid until a draw is known to read it');
   console.log('ok: indexed draws see the real zero size');
 }
 device.destroy();

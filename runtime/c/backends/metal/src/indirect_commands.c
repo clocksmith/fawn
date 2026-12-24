@@ -57,7 +57,7 @@ doe_mtl_status doe_mtl_commands_dispatch_indirect(doe_mtl_commands *commands,
     doe_mtl_native_resources resources = {0};
     if (status == DOE_MTL_OK)
         status = doe_mtl_buffer_bindings_preflight(commands, dispatch->buffers,
-            dispatch->buffer_count, pipeline->sizes_slot, resources.buffers);
+            dispatch->buffer_count, pipeline->sizes_slot, 0, resources.buffers);
     if (status == DOE_MTL_OK)
         status = doe_mtl_image_bindings_preflight(commands, dispatch->textures, dispatch->texture_count,
             dispatch->samplers, dispatch->sampler_count, &resources);

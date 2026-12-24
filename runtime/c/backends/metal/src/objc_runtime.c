@@ -212,8 +212,9 @@ static doe_mtl_status create_buffer(void *userdata, void *device, size_t length,
     buffer = runtime->buffer_call(device, runtime->new_buffer,
         length, options);
     doe_mtl_objc_drain(runtime, pool);
+    /* The length is within the device's limit, so what is missing is memory. */
     if (buffer == NULL)
-        return doe_mtl_fail(DOE_MTL_NATIVE_FAILURE, "newBufferWithLength:options:", error);
+        return doe_mtl_fail(DOE_MTL_OUT_OF_MEMORY, "newBufferWithLength:options:", error);
     *out = buffer;
     return doe_mtl_fail(DOE_MTL_OK, "newBufferWithLength:options:", error);
 }

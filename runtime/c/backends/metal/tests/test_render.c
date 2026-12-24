@@ -316,6 +316,33 @@ static void fetch_bounds_and_faults(void) {
     doe_mtl_render_pipeline_release(pipeline); doe_mtl_buffer_release(buffer);
     doe_mtl_texture_view_release(view); doe_mtl_context_release(context); mock_assert_closed(&mock);
 }
+/* An empty vertex stream is valid as long as no draw reads it; an empty storage buffer never is. */
+static void empty_vertex_stream(void) {
+    mock_native mock;
+    doe_mtl_context *context = context_new(&mock);
+    doe_mtl_texture_view *view = view_new(context, DOE_MTL_RGBA8_UNORM);
+    doe_mtl_render_pass_desc pass = pass_new(view);
+    doe_mtl_render_pipeline_desc desc = pipeline_desc();
+    doe_mtl_vertex_layout layout = {3, 16, 1};
+    doe_mtl_vertex_attribute attribute = {0, 3, 0, 31};
+    doe_mtl_buffer *buffer = buffer_new(context);
+    desc.layouts = &layout; desc.layout_count = 1; desc.attributes = &attribute; desc.attribute_count = 1;
+    doe_mtl_render_pipeline *pipeline = pipeline_new(context, desc);
+    const struct { uint32_t empty_slot, count; doe_mtl_status status; } cases[] = {
+        {3, 0, DOE_MTL_OK}, {3, 1, DOE_MTL_RANGE}, {4, 0, DOE_MTL_RANGE}};
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        const bool stream = cases[i].empty_slot == 3;
+        const doe_mtl_buffer_binding bindings[2] = {{3, buffer, 0, stream ? 0 : 64}, {4, buffer, 0, stream ? 64 : 0}};
+        doe_mtl_render_draw draw = draw_new(pipeline);
+        doe_mtl_commands *commands = commands_new(context);
+        draw.vertex = (doe_mtl_render_bindings){.buffers = bindings, .buffer_count = 2};
+        draw.count = cases[i].count;
+        assert(doe_mtl_commands_render(commands, &pass, &draw, 1, NULL) == cases[i].status);
+        assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
+    }
+    doe_mtl_render_pipeline_release(pipeline); doe_mtl_buffer_release(buffer);
+    doe_mtl_texture_view_release(view); doe_mtl_context_release(context); mock_assert_closed(&mock);
+}
 static void aliases_devices_and_leases(void) {
     mock_native mock, foreign;
     doe_mtl_context *context = context_new(&mock), *other_context = context_new(&foreign);
@@ -573,8 +600,8 @@ int main(void) {
     dual_source();
     coverage_and_empty_raster();
     constructors(); clear_load_store(); attachment_subresource(); mixed_draw_lifetime(); fragment_depth_range(); depth_stencil();
-    preflight_atomicity(); fetch_bounds_and_faults();
+    preflight_atomicity(); fetch_bounds_and_faults(); empty_vertex_stream();
     aliases_devices_and_leases(); same_texture_sampling(); volume_slices(); index_and_attachment_ranges();
-    puts("Metal render ownership controls: 12 groups passed; no shader/raster/GPU execution");
+    puts("Metal render ownership controls: 13 groups passed; no shader/raster/GPU execution");
     return 0;
 }

@@ -257,7 +257,7 @@ doe_mtl_status doe_mtl_commands_fill(doe_mtl_commands *commands,
 
 doe_mtl_status doe_mtl_buffer_bindings_preflight(doe_mtl_commands *commands,
     const doe_mtl_buffer_binding *bindings, size_t count, uint32_t sizes_slot,
-    doe_mtl_native_binding *flat) {
+    uint32_t may_be_empty, doe_mtl_native_binding *flat) {
     size_t i;
     if (count > DOE_MTL_BUFFER_SLOTS || (count != 0 && bindings == NULL)) return DOE_MTL_INVALID_ARGUMENT;
     for (i = 0; i < count; ++i) {
@@ -268,7 +268,7 @@ doe_mtl_status doe_mtl_buffer_bindings_preflight(doe_mtl_commands *commands,
         if (flat[binding->slot].buffer != NULL) return DOE_MTL_INVALID_ARGUMENT;
         status = doe_mtl_buffer_preflight(commands, binding->buffer, true);
         if (status != DOE_MTL_OK) return status;
-        if (binding->size == 0 ||
+        if ((binding->size == 0 && !(may_be_empty & UINT32_C(1) << binding->slot)) ||
             !doe_mtl_range(binding->buffer->size, binding->offset, binding->size))
             return DOE_MTL_RANGE;
         if (binding->offset % 4 != 0) return DOE_MTL_ALIGNMENT;

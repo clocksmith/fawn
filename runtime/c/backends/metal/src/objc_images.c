@@ -223,7 +223,8 @@ doe_mtl_status doe_mtl_objc_texture(void *userdata, void *device,
     texture = r->named_call(device, r->new_texture, descriptor);
     doe_mtl_objc_void(r, descriptor, r->release);
     doe_mtl_objc_drain(r, pool);
-    if (texture == NULL) return doe_mtl_fail(DOE_MTL_NATIVE_FAILURE, "newTextureWithDescriptor:", error);
+    /* The descriptor is within the device's limits, so what is missing is memory. */
+    if (texture == NULL) return doe_mtl_fail(DOE_MTL_OUT_OF_MEMORY, "newTextureWithDescriptor:", error);
     *out = texture;
     return doe_mtl_fail(DOE_MTL_OK, "newTextureWithDescriptor:", error);
 }

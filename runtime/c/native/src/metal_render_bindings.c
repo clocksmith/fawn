@@ -170,8 +170,10 @@ native_failure native_metal_render_bindings_prepare(native_metal_render_binding_
                 if (slot == UINT32_MAX) continue;
                 native_buffer *buffer = doe_resource_buffer_native(state->vertices[vertex].buffer);
                 if (!buffer || storage.bindings.buffer_count >= storage.buffer_capacity) return native_failure_status(NATIVE_INVALID_ARGUMENT);
+                /* Metal takes no offset at a buffer's end, where an empty stream may begin; nothing reads one. */
+                const uint64_t size = state->vertices[vertex].size;
                 storage.buffers[storage.bindings.buffer_count++] = (doe_mtl_buffer_binding){slot,buffer->handle.metal,
-                    state->vertices[vertex].offset,state->vertices[vertex].size};
+                    size ? state->vertices[vertex].offset : 0,size};
             }
             if (stage) state->view.fragment = storage.bindings; else state->view.vertex = storage.bindings;
             at.buffers += counts.buffers; at.textures += counts.textures; at.samplers += counts.samplers;

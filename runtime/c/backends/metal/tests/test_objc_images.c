@@ -216,6 +216,10 @@ static void descriptors(void) {
     initialize(&f); f.no_descriptor = true;
     assert(doe_mtl_objc_texture(&f.runtime, &f.device, &desc, &out, NULL) == DOE_MTL_NATIVE_FAILURE);
     assert(f.releases == 0 && f.pools == f.drains);
+    /* A valid descriptor gives no texture only for lack of memory. */
+    initialize(&f); f.no_result = true;
+    assert(doe_mtl_objc_texture(&f.runtime, &f.device, &desc, &out, NULL) == DOE_MTL_OUT_OF_MEMORY);
+    assert(f.releases == 1 && f.pools == f.drains);
 }
 static void views_and_caps(void) {
     fixture f;

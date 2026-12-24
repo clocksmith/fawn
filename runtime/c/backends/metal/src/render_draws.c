@@ -39,12 +39,12 @@ static void clear_named_slots(const doe_mtl_render_bindings *bindings, doe_mtl_n
     native->sampler_count = 0;
 }
 static doe_mtl_status bindings_check(doe_mtl_commands *commands, const doe_mtl_render_pass_desc *pass,
-    const doe_mtl_render_bindings *bindings, uint32_t sizes_slot, doe_mtl_native_resources *native) {
+    const doe_mtl_render_bindings *bindings, uint32_t sizes_slot, uint32_t streams, doe_mtl_native_resources *native) {
     size_t i;
     doe_mtl_status status;
     clear_named_slots(bindings, native);
     status = doe_mtl_buffer_bindings_preflight(commands, bindings->buffers,
-        bindings->buffer_count, sizes_slot, native->buffers);
+        bindings->buffer_count, sizes_slot, streams, native->buffers);
     if (status != DOE_MTL_OK) return status;
     status = doe_mtl_image_bindings_preflight(commands, bindings->textures, bindings->texture_count,
         bindings->samplers, bindings->sampler_count, native);
@@ -138,8 +138,10 @@ doe_mtl_status doe_mtl_render_draw_preflight(doe_mtl_commands *commands,
     status = dynamic_state(draw, native_pass, commands->context->caps.max_texture_2d);
     if (status == DOE_MTL_OK && !shared) {
         doe_mtl_native_resources scratch; /* bindings_check clears the slots it reads. */
-        status = bindings_check(commands, pass, &draw->vertex, pipeline->vertex.sizes_slot, &scratch);
-        if (status == DOE_MTL_OK) status = bindings_check(commands, pass, &draw->fragment, pipeline->fragment.sizes_slot, &scratch);
+        uint32_t streams = 0; /* The pipeline admitted slots below DOE_MTL_BUFFER_SLOTS. */
+        for (i = 0; i < pipeline->layout_count; ++i) streams |= UINT32_C(1) << pipeline->layouts[i].slot;
+        status = bindings_check(commands, pass, &draw->vertex, pipeline->vertex.sizes_slot, streams, &scratch);
+        if (status == DOE_MTL_OK) status = bindings_check(commands, pass, &draw->fragment, pipeline->fragment.sizes_slot, 0, &scratch);
     }
     if (status == DOE_MTL_OK) status = vertex_fetch(draw);
     if (status == DOE_MTL_OK) status = doe_mtl_draw_guard_preflight(commands, draw);
