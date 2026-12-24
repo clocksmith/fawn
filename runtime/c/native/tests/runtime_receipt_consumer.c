@@ -3,6 +3,7 @@
  * records instance, adapter (with the info GetInfo reports), device, object
  * labels and debug-group/marker labels it actually receives, from this
  * process; after the variable is unset nothing more is written. */
+#define _DARWIN_C_SOURCE /* mkdtemp */
 #include "consumer.h"
 #include "../src/runtime_receipt.h"
 #include <unistd.h>

@@ -157,7 +157,7 @@ and on an Intel GPU: 767 cases.
 C also accepted invalid shaders in 219 subcases where Zig did not. In 96 they used a
 language feature that C does not list, and C rejects those now. The other 123 are
 constant values for `pow`, `mix` and `textureStore`. There Zig also refuses valid
-shaders, so they do not keep it. `textureStore` and `pow` are fixed. `mix` is not.
+shaders, so they do not keep it. All three are fixed.
 
 C had a larger gap of its own on Metal. On the M3, it failed 24,447 of the 94,085
 `shader,execution` cases that it passes on Linux, each with a reported error. Nearly all
