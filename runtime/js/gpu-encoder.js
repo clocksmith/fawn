@@ -46,47 +46,93 @@ class GPUCommandEncoder extends GPUObjectBase {
     requireArguments(arguments.length, 2, 'copyBufferToBuffer');
     // Two or three arguments select the overload without offsets.
     const isShort = arguments.length <= SHORT_COPY_ARGUMENTS;
-    const [sourceOffset, destination, destinationOffset, size] = isShort ? [0, second, 0, third] : [second, third, fourth, fifth];
+    const [sourceOffset, destination, destinationOffset, size] = isShort
+      ? [0, second, 0, third]
+      : [second, third, fourth, fifth];
     const from = requireState(source, KIND.BUFFER, 'source');
     const fromOffset = toU64(sourceOffset, 'sourceOffset');
     const to = requireState(destination, KIND.BUFFER, 'destination');
     const toOffset = toU64(destinationOffset, 'destinationOffset');
-    encode(state, 'copyBufferToBuffer', copyBufferToBuffer, from, fromOffset, to, toOffset, size === undefined ? undefined : toU64(size, 'size'));
+    encode(
+      state,
+      'copyBufferToBuffer',
+      copyBufferToBuffer,
+      from,
+      fromOffset,
+      to,
+      toOffset,
+      size === undefined ? undefined : toU64(size, 'size')
+    );
   }
 
   copyBufferToTexture(source, destination, copySize) {
     const state = encoderOf(this);
     requireArguments(arguments.length, 3, 'copyBufferToTexture');
-    encode(state, 'copyBufferToTexture', copyBufferTexture, convertBufferSide(source, 'source'), convertTextureSide(destination, 'destination'),
-      toExtent3D(copySize, 'copySize'), true);
+    encode(
+      state,
+      'copyBufferToTexture',
+      copyBufferTexture,
+      convertBufferSide(source, 'source'),
+      convertTextureSide(destination, 'destination'),
+      toExtent3D(copySize, 'copySize'),
+      true
+    );
   }
 
   copyTextureToBuffer(source, destination, copySize) {
     const state = encoderOf(this);
     requireArguments(arguments.length, 3, 'copyTextureToBuffer');
     const from = convertTextureSide(source, 'source');
-    encode(state, 'copyTextureToBuffer', copyBufferTexture, convertBufferSide(destination, 'destination'), from, toExtent3D(copySize, 'copySize'), false);
+    encode(
+      state,
+      'copyTextureToBuffer',
+      copyBufferTexture,
+      convertBufferSide(destination, 'destination'),
+      from,
+      toExtent3D(copySize, 'copySize'),
+      false
+    );
   }
 
   copyTextureToTexture(source, destination, copySize) {
     const state = encoderOf(this);
     requireArguments(arguments.length, 3, 'copyTextureToTexture');
-    encode(state, 'copyTextureToTexture', copyTextureToTexture, convertTextureSide(source, 'source'), convertTextureSide(destination, 'destination'),
-      toExtent3D(copySize, 'copySize'));
+    encode(
+      state,
+      'copyTextureToTexture',
+      copyTextureToTexture,
+      convertTextureSide(source, 'source'),
+      convertTextureSide(destination, 'destination'),
+      toExtent3D(copySize, 'copySize')
+    );
   }
 
   clearBuffer(buffer, offset, size) {
     const state = encoderOf(this);
     requireArguments(arguments.length, 1, 'clearBuffer');
-    encode(state, 'clearBuffer', clearBuffer, requireState(buffer, KIND.BUFFER, 'buffer'), offset === undefined ? 0 : toU64(offset, 'offset'),
-      size === undefined ? undefined : toU64(size, 'size'));
+    encode(
+      state,
+      'clearBuffer',
+      clearBuffer,
+      requireState(buffer, KIND.BUFFER, 'buffer'),
+      offset === undefined ? 0 : toU64(offset, 'offset'),
+      size === undefined ? undefined : toU64(size, 'size')
+    );
   }
 
   resolveQuerySet(querySet, firstQuery, queryCount, destination, destinationOffset) {
     const state = encoderOf(this);
     requireArguments(arguments.length, 5, 'resolveQuerySet');
-    encode(state, 'resolveQuerySet', resolveQuerySet, requireState(querySet, KIND.QUERY_SET, 'querySet'), toU32(firstQuery, 'firstQuery'),
-      toU32(queryCount, 'queryCount'), requireState(destination, KIND.BUFFER, 'destination'), toU64(destinationOffset, 'destinationOffset'));
+    encode(
+      state,
+      'resolveQuerySet',
+      resolveQuerySet,
+      requireState(querySet, KIND.QUERY_SET, 'querySet'),
+      toU32(firstQuery, 'firstQuery'),
+      toU32(queryCount, 'queryCount'),
+      requireState(destination, KIND.BUFFER, 'destination'),
+      toU64(destinationOffset, 'destinationOffset')
+    );
   }
 
   pushDebugGroup() { const state = encoderOf(this); pushDebugGroup(state, state, arguments); }
@@ -136,17 +182,35 @@ function copyBufferToBuffer(state, source, sourceOffset, destination, destinatio
   if (size % COPY_ALIGNMENT !== 0) failValidation('size', 'must be a multiple of 4');
   if (sourceOffset % COPY_ALIGNMENT !== 0) failValidation('sourceOffset', 'must be a multiple of 4');
   if (destinationOffset % COPY_ALIGNMENT !== 0) failValidation('destinationOffset', 'must be a multiple of 4');
-  if (sourceOffset + size > source.size) failValidation('source', `${sourceOffset}+${size} is outside the buffer (${source.size} bytes)`);
-  if (destinationOffset + size > destination.size) failValidation('destination', `${destinationOffset}+${size} is outside the buffer (${destination.size} bytes)`);
+  if (sourceOffset + size > source.size) {
+    failValidation('source', `${sourceOffset}+${size} is outside the buffer (${source.size} bytes)`);
+  }
+  if (destinationOffset + size > destination.size) {
+    failValidation(
+      'destination',
+      `${destinationOffset}+${size} is outside the buffer (${destination.size} bytes)`
+    );
+  }
   resources.buffers.add(source).add(destination);
-  if (size > 0) commands.push(COMMAND.COPY_BUFFER_TO_BUFFER, source.native, sourceOffset, destination.native, destinationOffset, size);
+  if (size > 0) {
+    commands.push(
+      COMMAND.COPY_BUFFER_TO_BUFFER,
+      source.native,
+      sourceOffset,
+      destination.native,
+      destinationOffset,
+      size
+    );
+  }
 }
 
 function copyBufferTexture(state, bufferSide, textureSide, size, isUpload) {
   const copy = prepareBufferTextureCopy(state.device, bufferSide, textureSide, size, isUpload);
   state.resources.buffers.add(bufferSide.buffer);
   state.resources.textures.add(textureSide.texture);
-  if (copy !== null) state.commands.push(isUpload ? COMMAND.COPY_BUFFER_TO_TEXTURE : COMMAND.COPY_TEXTURE_TO_BUFFER, copy);
+  if (copy !== null) {
+    state.commands.push(isUpload ? COMMAND.COPY_BUFFER_TO_TEXTURE : COMMAND.COPY_TEXTURE_TO_BUFFER, copy);
+  }
 }
 
 function copyTextureToTexture(state, source, destination, size) {
@@ -160,7 +224,9 @@ function clearBuffer(state, buffer, offset, requestedSize) {
   const size = requestedSize ?? Math.max(0, buffer.size - offset);
   if (offset % COPY_ALIGNMENT !== 0) failValidation('offset', 'must be a multiple of 4');
   if (size % COPY_ALIGNMENT !== 0) failValidation('size', 'must be a multiple of 4');
-  if (offset + size > buffer.size) failValidation('buffer', `${offset}+${size} is outside the buffer (${buffer.size} bytes)`);
+  if (offset + size > buffer.size) {
+    failValidation('buffer', `${offset}+${size} is outside the buffer (${buffer.size} bytes)`);
+  }
   state.resources.buffers.add(buffer);
   if (size > 0) state.commands.push(COMMAND.CLEAR_BUFFER, buffer.native, offset, size);
 }
@@ -172,15 +238,28 @@ function resolveQuerySet(state, querySet, firstQuery, queryCount, destination, d
   if (firstQuery >= querySet.count || firstQuery + queryCount > querySet.count) {
     failValidation('querySet', `queries ${firstQuery}+${queryCount} are outside the set (${querySet.count})`);
   }
-  if (destinationOffset % RESOLVE_ALIGNMENT !== 0) failValidation('destinationOffset', `must be a multiple of ${RESOLVE_ALIGNMENT}`);
-  if (destinationOffset + queryCount * QUERY_BYTES > destination.size) failValidation('destination', 'is too small for the results');
+  if (destinationOffset % RESOLVE_ALIGNMENT !== 0) {
+    failValidation('destinationOffset', `must be a multiple of ${RESOLVE_ALIGNMENT}`);
+  }
+  if (destinationOffset + queryCount * QUERY_BYTES > destination.size) {
+    failValidation('destination', 'is too small for the results');
+  }
   resources.querySets.add(querySet);
   resources.buffers.add(destination);
   if (queryCount === 0) return;
-  commands.push(COMMAND.RESOLVE_QUERY_SET, querySet.native, firstQuery, queryCount, destination.native, destinationOffset);
+  commands.push(
+    COMMAND.RESOLVE_QUERY_SET,
+    querySet.native,
+    firstQuery,
+    queryCount,
+    destination.native,
+    destinationOffset
+  );
   const needsConversion = querySet.type === 'timestamp' && core.driver.traits.timestampPeriod !== 1;
   // A destroyed destination cannot be submitted, and cannot be bound either.
-  if (needsConversion && !destination.destroyed) core.internal.convertTimestamps(state, commands, destination, destinationOffset, queryCount);
+  if (needsConversion && !destination.destroyed) { core.internal.convertTimestamps(
+    state, commands, destination, destinationOffset, queryCount,
+  ); }
 }
 
 // === Creation and finish ===
@@ -192,7 +271,16 @@ function createCommandEncoder(core, rawDescriptor) {
 
 function finish(state, label) {
   const { device: core } = state;
-  const buffer = { kind: KIND.COMMAND_BUFFER, label, device: core, valid: false, isConsumed: false, commands: null, resources: null, pages: null };
+  const buffer = {
+    kind: KIND.COMMAND_BUFFER,
+    label,
+    device: core,
+    valid: false,
+    isConsumed: false,
+    commands: null,
+    resources: null,
+    pages: null,
+  };
   if (state.status === STATUS.ENDED) {
     core.report('validation', 'finish: the encoder has already finished');
     return buffer;

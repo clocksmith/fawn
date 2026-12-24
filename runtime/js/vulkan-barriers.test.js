@@ -35,11 +35,21 @@ testUnless(reason())('an indirect draw waits for the check of its arguments', as
   const log = [];
   const adapter = await gpuWithDriver(driver => { logStream(driver.queue.stream, log); }).requestAdapter();
   const device = await adapter.requestDevice();
-  const counter = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code: COUNTER }) } });
+  const counter = device.createComputePipeline({
+    layout: 'auto',
+    compute: { module: device.createShaderModule({ code: COUNTER }) },
+  });
   const count = device.createBuffer({ size: 4, usage: B.STORAGE });
-  const group = device.createBindGroup({ layout: counter.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: count } }] });
+  const group = device.createBindGroup({
+    layout: counter.getBindGroupLayout(0),
+    entries: [{ binding: 0, resource: { buffer: count } }],
+  });
   const module = device.createShaderModule({ code: TRIANGLE });
-  const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module }, fragment: { module, targets: [{ format: FORMAT }] } });
+  const pipeline = device.createRenderPipeline({
+    layout: 'auto',
+    vertex: { module },
+    fragment: { module, targets: [{ format: FORMAT }] },
+  });
   const view = device.createTexture({ size: [4, 4], format: FORMAT, usage: T.RENDER_ATTACHMENT }).createView();
   const indirect = device.createBuffer({ size: 16, usage: B.INDIRECT });
   const bundleEncoder = device.createRenderBundleEncoder({ colorFormats: [FORMAT] });

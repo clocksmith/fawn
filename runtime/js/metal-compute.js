@@ -2,7 +2,7 @@
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { STAGE } from './metal-bindings.js';
 import { OP, OPEN_WORDS } from './metal-stream.js';
-import { StageTables } from './metal-tables.js';
+import { DEPTH_RANGE_SLOT, StageTables } from './metal-tables.js';
 import { BoundState } from './native-bound-state.js';
 import { generateMSL } from './wgsl.js';
 
@@ -21,8 +21,9 @@ class MetalFunctions {
   get(stage, layout, sampleMask) {
     const slots = layout.slots[STAGE[stage.stage]];
     const slot = (group, binding) => slots.get(`${group}/${binding}`);
-    const { msl, entryPoint, usesBufferSizes } = generateMSL(stage.module, stage, { slot, sampleMask });
-    return { handle: this.source(msl, entryPoint), usesBufferSizes };
+    const depthRangeSlot = stage.stage === 'fragment' ? DEPTH_RANGE_SLOT : undefined;
+    const { msl, entryPoint, usesBufferSizes, usesDepthRange } = generateMSL(stage.module, stage, { slot, sampleMask, depthRangeSlot });
+    return { handle: this.source(msl, entryPoint), usesBufferSizes, usesDepthRange };
   }
 
   /** The function of one Metal source text. The driver's own small shaders come through here too. */

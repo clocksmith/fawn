@@ -8,8 +8,9 @@ import { ACCESS, STAGE } from './vulkan-constants.js';
 import { OP } from './vulkan-stream.js';
 
 const RECORDABLE = new Set([
-  'CLEAR_BUFFER', 'COPY_BUFFER_TO_BUFFER', 'RESOLVE_QUERY_SET', 'BEGIN_COMPUTE_PASS', 'END_COMPUTE_PASS', 'SET_COMPUTE_PIPELINE', 'SET_BIND_GROUP',
-  'SET_IMMEDIATES', 'DISPATCH', 'DISPATCH_INDIRECT', 'PUSH_DEBUG_GROUP', 'POP_DEBUG_GROUP', 'INSERT_DEBUG_MARKER',
+  'CLEAR_BUFFER', 'COPY_BUFFER_TO_BUFFER', 'RESOLVE_QUERY_SET', 'BEGIN_COMPUTE_PASS', 'END_COMPUTE_PASS',
+  'SET_COMPUTE_PIPELINE', 'SET_BIND_GROUP', 'SET_IMMEDIATES', 'DISPATCH', 'DISPATCH_INDIRECT',
+  'PUSH_DEBUG_GROUP', 'POP_DEBUG_GROUP', 'INSERT_DEBUG_MARKER',
 ].map(name => COMMAND[name]));
 
 function refuse(what) {
@@ -61,14 +62,24 @@ function prepare(driver, commands, resources, queries) {
     } else if (command === COMMAND.RESOLVE_QUERY_SET) {
       const [set, first, count] = commands.slice(i + 1, i + 4);
       // Whether another query has a result can change between two runs, and what to copy is decided only once.
-      for (let index = first; index < first + count; index++) if (!queries.has(set, index)) throw refuse('a resolve of queries that it does not write itself');
+      for (let index = first; index < first + count; index++) {
+        if (!queries.has(set, index)) {
+          throw refuse('a resolve of queries that it does not write itself');
+        }
+      }
       buffer(commands[i + 4]);
     }
   }
 }
 
 function fullBarrier(stream) {
-  stream.four(OP.BARRIER, STAGE.ALL_COMMANDS, ACCESS.MEMORY_WRITE, STAGE.ALL_COMMANDS | STAGE.HOST, ACCESS.MEMORY_READ | ACCESS.MEMORY_WRITE | ACCESS.HOST_READ);
+  stream.four(
+    OP.BARRIER,
+    STAGE.ALL_COMMANDS,
+    ACCESS.MEMORY_WRITE,
+    STAGE.ALL_COMMANDS | STAGE.HOST,
+    ACCESS.MEMORY_READ | ACCESS.MEMORY_WRITE | ACCESS.HOST_READ
+  );
 }
 
 class VulkanRecording {

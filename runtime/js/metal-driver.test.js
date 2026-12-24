@@ -52,13 +52,18 @@ const ADD = `
   target_[id.x] = target_[id.x] + source[id.x];
 }`;
 
+const ADD_VECTORS = `
+@group(0) @binding(0) var<storage, read> source: array<vec4u>;
+@group(0) @binding(1) var<storage, read_write> target_: array<vec4u>;
+@compute @workgroup_size(2) fn main(@builtin(global_invocation_id) id: vec3u) { target_[id.x] += source[id.x]; }`;
+
 run('buffers start at zero and queue writes keep their order around submitted work', async () => {
   await withDriver(async (driver) => {
     const a = buffer(driver, 32), b = buffer(driver, 32);
     assert.deepEqual(await read(driver, a, 8), Array(8).fill(0));
     // The second write reaches `a` while the copy of its first contents may still be running.
     driver.writeBuffer(a, 0, bytesOf(1, 2, 3, 4));
-    driver.submit([{ label: '', commands: [C.COPY_BUFFER_TO_BUFFER, a, 0, b, 16, 16] }]);
+    driver.submit([{ label: '', commands: [C.CLEAR_BUFFER, a, 16, 16, C.COPY_BUFFER_TO_BUFFER, a, 0, b, 16, 16] }]);
     driver.writeBuffer(a, 0, bytesOf(9, 9));
     driver.submit([{ label: '', commands: [C.COPY_BUFFER_TO_BUFFER, a, 0, b, 0, 8, C.CLEAR_BUFFER, a, 4, 8] }]);
     assert.deepEqual(await read(driver, b, 8), [9, 9, 0, 0, 1, 2, 3, 4]);
@@ -97,13 +102,32 @@ run('dynamic offsets, bound sizes and indirect dispatch', async () => {
   });
 });
 
+run('storage buffers bind at offsets of 32 bytes, static and dynamic', async () => {
+  await withDriver(async (driver) => {
+    for (const isDynamic of [false, true]) {
+      const { layouts: [layout], handle } = pipeline(driver, ADD_VECTORS, [[['read-only-storage', isDynamic], ['storage', isDynamic]]]);
+      const source = buffer(driver, 256), target = buffer(driver, 256), expected = Array(64).fill(0);
+      driver.writeBuffer(source, 0, bytesOf(...Array.from({ length: 64 }, (_, i) => i + 1)));
+      const commands = [C.BEGIN_COMPUTE_PASS, PASS, C.SET_COMPUTE_PIPELINE, handle];
+      for (const [from, to] of [[32, 96], [64, 32], [96, 64]]) {
+        const bound = group(driver, layout, [source, isDynamic ? 0 : from, 32], [target, isDynamic ? 0 : to, 32]);
+        commands.push(C.SET_BIND_GROUP, 0, bound, ...(isDynamic ? [2, from, to] : [0]), C.DISPATCH, 1, 1, 1);
+        for (let i = 0; i < 8; i++) expected[to / 4 + i] = from / 4 + i + 1;
+      }
+      driver.submit([{ label: '', commands: [...commands, C.END_COMPUTE_PASS] }]);
+      assert.deepEqual(await read(driver, target, 64), expected);
+    }
+  });
+});
+
 run('destroying a buffer in use, upload reuse and completion order', async () => {
   await withDriver(async (driver) => {
     const target = buffer(driver, 65536), order = [];
     for (let i = 0; i < 200; i++) {
       const source = buffer(driver, 65536);
       driver.writeBuffer(source, 0, new Uint8Array(65536).fill(i));
-      driver.submit([{ label: '', commands: [C.COPY_BUFFER_TO_BUFFER, source, 0, target, 0, 65536] }]);
+      // The clear makes the GPU do the copy too.
+      driver.submit([{ label: '', commands: [C.CLEAR_BUFFER, source, 0, 4, C.COPY_BUFFER_TO_BUFFER, source, 0, target, 0, 65536] }]);
       driver.destroyBuffer(source);
       driver.writeBuffer(target, 0, bytesOf(i));
     }
@@ -116,14 +140,69 @@ run('destroying a buffer in use, upload reuse and completion order', async () =>
   });
 });
 
+run('copies between idle buffers need no GPU, and all others keep their place in the queue', async () => {
+  await withDriver(async (driver) => {
+    const [a, b, c] = [0, 1, 2].map(() => buffer(driver, 16)), { layouts: [layout], handle } = pipeline(driver, ADD, [[['read-only-storage'], ['storage']]]);
+    const copy = (source, target) => [C.COPY_BUFFER_TO_BUFFER, source, 0, target, 0, 16];
+    const add = (source, target) => [C.BEGIN_COMPUTE_PASS, PASS, C.SET_COMPUTE_PIPELINE, handle,
+      C.SET_BIND_GROUP, 0, group(driver, layout, [source, 0, 16], [target, 0, 16]), 0, C.DISPATCH, 1, 1, 1, C.END_COMPUTE_PASS];
+    /** Submit, and return how many copies the processor made and how many times the GPU was asked. */
+    const submitted = (...commands) => {
+      const before = driver.diagnostics();
+      driver.submit([{ label: '', commands }]);
+      const after = driver.diagnostics();
+      return [after.hostCopies - before.hostCopies, after.submissions - before.submissions];
+    };
+    driver.writeBuffer(a, 0, bytesOf(1, 2, 3, 4));
+    assert.deepEqual(submitted(...copy(a, b), ...copy(b, c)), [2, 0]);
+    assert.deepEqual(await read(driver, c, 4), [1, 2, 3, 4]);
+
+    // b = 2, then a = 2, then b = 2 + 2. Only a copy between the dispatches gives this.
+    assert.deepEqual(submitted(...add(a, b), ...copy(b, a), ...add(a, b)), [0, 1]);
+    assert.deepEqual([await read(driver, a, 4), await read(driver, b, 4)], [[2, 4, 6, 8], [4, 8, 12, 16]]);
+    // The first copy is made before the dispatch that uses its result, and the last one belongs after it.
+    assert.deepEqual(submitted(...copy(b, a), ...add(a, c), ...copy(c, b)), [1, 1]);
+    assert.deepEqual(await read(driver, b, 4), [5, 10, 15, 20]);
+    // A dispatch that writes the source after the copy does not change what was copied.
+    assert.deepEqual(submitted(...copy(a, b), ...add(c, a)), [1, 1]);
+    assert.deepEqual([await read(driver, a, 4), await read(driver, b, 4)], [[9, 18, 27, 36], [4, 8, 12, 16]]);
+    // A dispatch that reads the target before the copy sees what was there.
+    assert.deepEqual(submitted(...add(a, c), ...copy(b, a)), [0, 1]);
+    assert.deepEqual([await read(driver, c, 4), await read(driver, a, 4)], [[14, 28, 42, 56], [4, 8, 12, 16]]);
+  });
+});
+
+run('a copy waits for the GPU work of an earlier submission that still uses its buffers', async () => {
+  const COUNT = 1 << 16, ROUNDS = 8;
+  await withDriver(async (driver) => {
+    const source = buffer(driver, COUNT * 4), target = buffer(driver, COUNT * 4), { layouts: [layout], handle } = pipeline(driver, `
+      @group(0) @binding(0) var<storage, read_write> data: array<u32>;
+      @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
+        var value = data[id.x]; for (var i = 0u; i < 2000u; i++) { value = value * 3u + 1u; } data[id.x] = value + 1u; }`, [[['storage']]]);
+    const slow = [C.BEGIN_COMPUTE_PASS, PASS, C.SET_COMPUTE_PIPELINE, handle, C.SET_BIND_GROUP, 0, group(driver, layout, [source, 0, COUNT * 4]), 0,
+      C.DISPATCH, COUNT / 64, 1, 1, C.END_COMPUTE_PASS];
+    let expected = 0;
+    for (let round = 0; round < ROUNDS; round++) {
+      driver.submit([{ label: '', commands: slow }]);
+      driver.submit([{ label: '', commands: [C.COPY_BUFFER_TO_BUFFER, source, 0, target, 0, COUNT * 4] }]);
+      for (let i = 0; i < 2000; i++) expected = (Math.imul(expected, 3) + 1) >>> 0;
+      expected = (expected + 1) >>> 0;
+      const words = await read(driver, target, COUNT);
+      assert.ok(words.every((word) => word === expected), `round ${round}`);
+    }
+  });
+});
+
 const UNKNOWN_COMMAND = 9999;
 
 run('a failed submission records nothing and names what is missing', async () => {
   await withDriver(async (driver) => {
-    const a = buffer(driver, 16);
+    const a = buffer(driver, 16), b = buffer(driver, 16);
     driver.writeBuffer(a, 0, bytesOf(1, 2, 3, 4));
-    assert.throws(() => driver.submit([{ label: '', commands: [C.CLEAR_BUFFER, a, 0, 16, UNKNOWN_COMMAND] }]),
+    assert.throws(() => driver.submit([{ label: '', commands: [C.COPY_BUFFER_TO_BUFFER, a, 0, b, 0, 16, C.CLEAR_BUFFER, a, 0, 16, UNKNOWN_COMMAND] }]),
       { code: 'DOE_JS_UNSUPPORTED', message: /9999/ });
+    driver.submit([{ label: '', commands: [] }]);
+    assert.deepEqual(await read(driver, b, 4), [0, 0, 0, 0]);
     assert.throws(() => buffer(driver, 2 ** 50), { code: 'DOE_JS_OUT_OF_MEMORY' });
     assert.deepEqual(await read(driver, a, 4), [1, 2, 3, 4]);
   });
@@ -133,7 +212,7 @@ run('closing right after work has finished leaves no signal that throws later', 
   const ROUNDS = 10, SIZE = 1 << 20, BUSY_MS = 10, SETTLE_MS = 100;
   for (let round = 0; round < ROUNDS; round++) {
     await withDriver(async (driver) => {
-      driver.submit([{ label: '', commands: [C.COPY_BUFFER_TO_BUFFER, buffer(driver, SIZE), 0, buffer(driver, SIZE), 0, SIZE] }]);
+      driver.submit([{ label: '', commands: [C.CLEAR_BUFFER, buffer(driver, SIZE), 0, SIZE] }]);
       const done = driver.onSubmittedWorkDone();
       // The GPU finishes while JavaScript is busy, so its signal waits in the event loop when the driver closes.
       for (const end = performance.now() + BUSY_MS; performance.now() < end;) {}

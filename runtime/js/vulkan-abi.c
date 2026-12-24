@@ -99,6 +99,8 @@ int32_t doe_js_vk_adapter(DoeVulkan *vk, uint32_t index, uint32_t *words, double
     VkPhysicalDeviceSubgroupSizeControlProperties subgroups = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_PROPERTIES};
     VkPhysicalDeviceSubgroupProperties subgroup = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES, .pNext = &subgroups};
     VkPhysicalDeviceMaintenance3Properties maintenance3 = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_3_PROPERTIES, .pNext = &subgroup};
+    VkPhysicalDeviceRobustness2PropertiesEXT robustness = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ROBUSTNESS_2_PROPERTIES_EXT};
+    if (has_extension(vk, adapter, VK_EXT_ROBUSTNESS_2_EXTENSION_NAME)) subgroups.pNext = &robustness;
     VkPhysicalDeviceProperties2 properties = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &maintenance3};
     vk->GetPhysicalDeviceProperties2(adapter, &properties);
     const VkPhysicalDeviceProperties *p = &properties.properties;
@@ -139,7 +141,7 @@ int32_t doe_js_vk_adapter(DoeVulkan *vk, uint32_t index, uint32_t *words, double
         l->maxComputeWorkGroupSize[2], l->maxComputeWorkGroupCount[0], l->maxComputeWorkGroupCount[1], l->maxComputeWorkGroupCount[2],
         l->maxSamplerAnisotropy, l->timestampPeriod, l->framebufferColorSampleCounts & l->framebufferDepthSampleCounts,
         (double)l->optimalBufferCopyOffsetAlignment, (double)maintenance3.maxMemoryAllocationSize, l->maxFragmentCombinedOutputResources,
-        l->maxMemoryAllocationCount, (double)l->bufferImageGranularity,
+        l->maxMemoryAllocationCount, (double)l->bufferImageGranularity, (double)robustness.robustStorageBufferAccessSizeAlignment,
     };
     memcpy(limits, values, sizeof values);
     if (name_bytes) {

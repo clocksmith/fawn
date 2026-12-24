@@ -12,7 +12,9 @@ import { RenderState, addRenderCommands, checkIndirectDraw } from './gpu-render-
 import { validateColorFormats } from './gpu-render-state.js';
 import { ASPECT, IDENTITY_SWIZZLE, defaultView } from './gpu-texture.js';
 import { USAGE } from './gpu-usage.js';
-import { requireArguments, required, toColor, toDictionary, toEnum, toFloat, toLabel, toSequence, toU32, toU64 } from './webidl.js';
+import {
+  requireArguments, required, toColor, toDictionary, toEnum, toFloat, toLabel, toSequence, toU32, toU64,
+} from './webidl.js';
 
 const { RENDER_ATTACHMENT, TRANSIENT_ATTACHMENT } = GPUTextureUsage;
 const LOAD_OPS = Object.freeze(new Set(['load', 'clear']));
@@ -38,22 +40,29 @@ class GPURenderPassEncoder extends GPUObjectBase {
     requireArguments(arguments.length, 4, 'setScissorRect');
     const [left, top, w, h] = [toU32(x, 'x'), toU32(y, 'y'), toU32(width, 'width'), toU32(height, 'height')];
     if (!canRecord(state, state.recorder, 'setScissorRect')) return;
-    if (left + w > state.width || top + h > state.height) state.recorder.fail('setScissorRect: the rectangle is outside the attachments');
-    else state.commands.push(COMMAND.SET_SCISSOR_RECT, left, top, w, h);
+    if (left + w > state.width || top + h > state.height) {
+      state.recorder.fail('setScissorRect: the rectangle is outside the attachments');
+    } else {
+      state.commands.push(COMMAND.SET_SCISSOR_RECT, left, top, w, h);
+    }
   }
 
   setBlendConstant(color) {
     const state = passOf(this);
     requireArguments(arguments.length, 1, 'setBlendConstant');
     const [r, g, b, a] = toColor(color, 'color');
-    if (canRecord(state, state.recorder, 'setBlendConstant')) state.commands.push(COMMAND.SET_BLEND_CONSTANT, r, g, b, a);
+    if (canRecord(state, state.recorder, 'setBlendConstant')) {
+      state.commands.push(COMMAND.SET_BLEND_CONSTANT, r, g, b, a);
+    }
   }
 
   setStencilReference(reference) {
     const state = passOf(this);
     requireArguments(arguments.length, 1, 'setStencilReference');
     const value = toU32(reference, 'reference');
-    if (canRecord(state, state.recorder, 'setStencilReference')) state.commands.push(COMMAND.SET_STENCIL_REFERENCE, value);
+    if (canRecord(state, state.recorder, 'setStencilReference')) {
+      state.commands.push(COMMAND.SET_STENCIL_REFERENCE, value);
+    }
   }
 
   beginOcclusionQuery(queryIndex) {
@@ -95,20 +104,29 @@ function setViewport(state, x, y, width, height, minDepth, maxDepth) {
   if (!canRecord(state, recorder, 'setViewport')) return;
   const maxSize = state.device.limits.maxTextureDimension2D;
   const bounds = maxSize * VIEWPORT_BOUNDS_FACTOR;
-  if (width < 0 || height < 0 || width > maxSize || height > maxSize) recorder.fail(`setViewport: width and height must be within 0 and ${maxSize}`);
-  else if (x < -bounds || y < -bounds || x + width > bounds - 1 || y + height > bounds - 1) recorder.fail('setViewport: the rectangle is outside the viewport bounds');
-  else if (!(minDepth >= 0 && minDepth <= maxDepth && maxDepth <= 1)) recorder.fail('setViewport: needs 0 <= minDepth <= maxDepth <= 1');
-  else state.commands.push(COMMAND.SET_VIEWPORT, x, y, width, height, minDepth, maxDepth);
+  if (width < 0 || height < 0 || width > maxSize || height > maxSize) {
+    recorder.fail(`setViewport: width and height must be within 0 and ${maxSize}`);
+  } else if (x < -bounds || y < -bounds || x + width > bounds - 1 || y + height > bounds - 1) {
+    recorder.fail('setViewport: the rectangle is outside the viewport bounds');
+  } else if (!(minDepth >= 0 && minDepth <= maxDepth && maxDepth <= 1)) {
+    recorder.fail('setViewport: needs 0 <= minDepth <= maxDepth <= 1');
+  } else {
+    state.commands.push(COMMAND.SET_VIEWPORT, x, y, width, height, minDepth, maxDepth);
+  }
 }
 
 function beginOcclusionQuery(state, index) {
   const { recorder, querySet } = state;
   if (!canRecord(state, recorder, 'beginOcclusionQuery')) return;
-  if (querySet === null) recorder.fail('beginOcclusionQuery: the pass has no occlusionQuerySet');
-  else if (index >= querySet.count) recorder.fail(`beginOcclusionQuery: ${index} is outside the query set (${querySet.count})`);
-  else if (state.isQueryOpen) recorder.fail('beginOcclusionQuery: another occlusion query is active');
-  else if (state.usedQueries.has(index)) recorder.fail(`beginOcclusionQuery: query ${index} was already used in this pass`);
-  else {
+  if (querySet === null) {
+    recorder.fail('beginOcclusionQuery: the pass has no occlusionQuerySet');
+  } else if (index >= querySet.count) {
+    recorder.fail(`beginOcclusionQuery: ${index} is outside the query set (${querySet.count})`);
+  } else if (state.isQueryOpen) {
+    recorder.fail('beginOcclusionQuery: another occlusion query is active');
+  } else if (state.usedQueries.has(index)) {
+    recorder.fail(`beginOcclusionQuery: query ${index} was already used in this pass`);
+  } else {
     state.isQueryOpen = true;
     state.usedQueries.add(index);
     state.commands.push(COMMAND.BEGIN_OCCLUSION_QUERY, index);
@@ -122,9 +140,16 @@ function executeBundles(state, bundles) {
   for (const bundle of bundles) {
     let problem = null;
     if (!bundle.valid) problem = 'is invalid';
-    else if (bundle.device !== state.device) problem = 'belongs to another device';
-    else if (bundle.layoutId !== state.layoutId) problem = 'has other attachment formats or another sample count than the pass';
-    else if ((state.depthReadOnly && !bundle.depthReadOnly) || (state.stencilReadOnly && !bundle.stencilReadOnly)) problem = 'must be read-only where the pass is';
+    else if (bundle.device !== state.device) {
+      problem = 'belongs to another device';
+    } else if (bundle.layoutId !== state.layoutId) {
+      problem = 'has other attachment formats or another sample count than the pass';
+    } else if (
+      (state.depthReadOnly && !bundle.depthReadOnly) ||
+      (state.stencilReadOnly && !bundle.stencilReadOnly)
+    ) {
+      problem = 'must be read-only where the pass is';
+    }
     if (problem !== null) {
       recorder.fail(`executeBundles: ${describe(bundle, 'a bundle')} ${problem}`);
       return;
@@ -183,11 +208,13 @@ function convertDepthStencilAttachment(value, path) {
   const op = (name, values) => (raw[name] === undefined ? null : toEnum(raw[name], values, `${path}.${name}`));
   return {
     path,
-    depthClearValue: raw.depthClearValue === undefined ? undefined : toFloat(raw.depthClearValue, `${path}.depthClearValue`),
+    depthClearValue:
+      raw.depthClearValue === undefined ? undefined : toFloat(raw.depthClearValue, `${path}.depthClearValue`),
     depthLoadOp: op('depthLoadOp', LOAD_OPS),
     depthReadOnly: Boolean(raw.depthReadOnly),
     depthStoreOp: op('depthStoreOp', STORE_OPS),
-    stencilClearValue: raw.stencilClearValue === undefined ? 0 : toU32(raw.stencilClearValue, `${path}.stencilClearValue`),
+    stencilClearValue:
+      raw.stencilClearValue === undefined ? 0 : toU32(raw.stencilClearValue, `${path}.stencilClearValue`),
     stencilLoadOp: op('stencilLoadOp', LOAD_OPS),
     stencilReadOnly: Boolean(raw.stencilReadOnly),
     stencilStoreOp: op('stencilStoreOp', STORE_OPS),
@@ -199,11 +226,23 @@ function convertRenderPassDescriptor(value) {
   const raw = toDictionary(value, 'descriptor');
   return {
     label: toLabel(raw),
-    colorAttachments: toSequence(required(raw.colorAttachments, 'descriptor.colorAttachments'), 'descriptor.colorAttachments', convertColorAttachment),
-    depthStencilAttachment: raw.depthStencilAttachment === undefined ? null
-      : convertDepthStencilAttachment(raw.depthStencilAttachment, 'descriptor.depthStencilAttachment'),
-    maxDrawCount: raw.maxDrawCount === undefined ? DEFAULT_MAX_DRAW_COUNT : toU64(raw.maxDrawCount, 'descriptor.maxDrawCount'),
-    occlusionQuerySet: raw.occlusionQuerySet === undefined ? null : requireState(raw.occlusionQuerySet, KIND.QUERY_SET, 'descriptor.occlusionQuerySet'),
+    colorAttachments: toSequence(
+      required(raw.colorAttachments, 'descriptor.colorAttachments'),
+      'descriptor.colorAttachments',
+      convertColorAttachment
+    ),
+    depthStencilAttachment:
+      raw.depthStencilAttachment === undefined
+        ? null
+        : convertDepthStencilAttachment(raw.depthStencilAttachment, 'descriptor.depthStencilAttachment'),
+    maxDrawCount:
+      raw.maxDrawCount === undefined
+        ? DEFAULT_MAX_DRAW_COUNT
+        : toU64(raw.maxDrawCount, 'descriptor.maxDrawCount'),
+    occlusionQuerySet:
+      raw.occlusionQuerySet === undefined
+        ? null
+        : requireState(raw.occlusionQuerySet, KIND.QUERY_SET, 'descriptor.occlusionQuerySet'),
     timestampWrites: convertTimestampWrites(raw.timestampWrites, 'descriptor.timestampWrites'),
   };
 }
@@ -216,7 +255,9 @@ function attachmentView(core, value, path) {
   const view = value.kind === KIND.TEXTURE ? defaultView(value) : value;
   requireUsable(view, core, path);
   if ((view.usage & RENDER_ATTACHMENT) === 0) failValidation(path, 'the view needs the RENDER_ATTACHMENT usage');
-  if (view.mipLevelCount !== 1 || view.arrayLayerCount !== 1) failValidation(path, 'an attachment has one mip level and one array layer');
+  if (view.mipLevelCount !== 1 || view.arrayLayerCount !== 1) {
+    failValidation(path, 'an attachment has one mip level and one array layer');
+  }
   if (view.swizzle !== IDENTITY_SWIZZLE) failValidation(path, 'an attachment cannot be swizzled');
   return view;
 }
@@ -227,7 +268,9 @@ function depthSliceOf(view, depthSlice, path) {
     return 0;
   }
   if (depthSlice === undefined) failValidation(`${path}.depthSlice`, 'is required for 3d views');
-  if (depthSlice >= view.depth) failValidation(`${path}.depthSlice`, `${depthSlice} is outside the ${view.depth} slices`);
+  if (depthSlice >= view.depth) {
+    failValidation(`${path}.depthSlice`, `${depthSlice} is outside the ${view.depth} slices`);
+  }
   return depthSlice;
 }
 
@@ -235,7 +278,9 @@ function depthSliceOf(view, depthSlice, path) {
 function matchAttachment(target, view, path) {
   const { sampleCount } = view.texture;
   if (target.sampleCount === 0) Object.assign(target, { width: view.width, height: view.height, sampleCount });
-  if (view.width !== target.width || view.height !== target.height) failValidation(path, 'all attachments must have the same size');
+  if (view.width !== target.width || view.height !== target.height) {
+    failValidation(path, 'all attachments must have the same size');
+  }
   if (sampleCount !== target.sampleCount) failValidation(path, 'all attachments must have the same sample count');
 }
 
@@ -245,10 +290,17 @@ function resolveView(core, view, value, path) {
   if (target.texture.sampleCount !== 1) failValidation(path, 'must not be multisampled');
   if ((target.usage & TRANSIENT_ATTACHMENT) !== 0) failValidation(path, 'cannot be a transient attachment');
   if (target.dimension === '3d') failValidation(path, 'cannot be a 3d view');
-  if (target.width !== view.width || target.height !== view.height) failValidation(path, 'must have the size of the color attachment');
-  if (target.format !== view.format) failValidation(path, `is ${target.format}, the color attachment is ${view.format}`);
+  if (target.width !== view.width || target.height !== view.height) {
+    failValidation(path, 'must have the size of the color attachment');
+  }
+  if (target.format !== view.format) {
+    failValidation(path, `is ${target.format}, the color attachment is ${view.format}`);
+  }
   if (target.texture.format !== view.texture.format) {
-    failValidation(path, `is a view of a ${target.texture.format} texture, the color attachment of a ${view.texture.format} one`);
+    failValidation(
+      path,
+      `is a view of a ${target.texture.format} texture, the color attachment of a ${view.texture.format} one`
+    );
   }
   if (!core.format(target.format).resolvable) failValidation(path, `${target.format} cannot be resolved`);
   return target;
@@ -267,7 +319,10 @@ function requireTransientOps({ usage }, loadOp, storeOp, path) {
 }
 
 /** A transient depth-stencil attachment clears and discards every aspect it has, so none can be read-only. */
-function requireTransientDepthStencil({ path, view, depthLoadOp, depthStoreOp, stencilLoadOp, stencilStoreOp }, { hasDepth, hasStencil }) {
+function requireTransientDepthStencil(
+  { path, view, depthLoadOp, depthStoreOp, stencilLoadOp, stencilStoreOp },
+  { hasDepth, hasStencil }
+) {
   if (hasDepth) requireTransientOps(view, depthLoadOp, depthStoreOp, path);
   if (hasStencil) requireTransientOps(view, stencilLoadOp, stencilStoreOp, path);
 }
@@ -288,7 +343,9 @@ function addColorUse(state, view, depthSlice, path) {
 
 /** Two attachments may not share a subresource, though equal usage bits would let them. */
 function addAttachment(state, view, usage, aspects, path) {
-  if (usage === USAGE.ATTACHMENT && state.scope.isAttached(view, aspects)) failValidation(path, 'the same subresource is attached twice');
+  if (usage === USAGE.ATTACHMENT && state.scope.isAttached(view, aspects)) {
+    failValidation(path, 'the same subresource is attached twice');
+  }
   state.scope.addView(view, usage, aspects);
   state.recorder.resources.textures.add(view.texture);
   state.recorder.resources.references.push(view);
@@ -307,22 +364,42 @@ function prepareColorAttachment(core, state, target, attachment) {
     resolveTarget = resolveView(core, view, attachment.resolveTarget, `${path}.resolveTarget`);
     addAttachment(state, resolveTarget, USAGE.ATTACHMENT, resolveTarget.aspects, `${path}.resolveTarget`);
   }
-  return { view: view.native, depthSlice, resolveTarget: resolveTarget && resolveTarget.native, loadOp, storeOp, clearValue: clearColor(core.format(view.format).info, clearValue) };
+  return {
+    view: view.native,
+    depthSlice,
+    resolveTarget: resolveTarget && resolveTarget.native,
+    loadOp,
+    storeOp,
+    clearValue: clearColor(core.format(view.format).info, clearValue),
+  };
 }
 
 function requireAspectOps(attachment, aspect, isWritable) {
   const load = attachment[`${aspect}LoadOp`];
   const store = attachment[`${aspect}StoreOp`];
   if (isWritable) {
-    if (load === null || store === null) failValidation(attachment.path, `${aspect}LoadOp and ${aspect}StoreOp are required`);
+    if (load === null || store === null) {
+      failValidation(attachment.path, `${aspect}LoadOp and ${aspect}StoreOp are required`);
+    }
   } else if (load !== null || store !== null) {
-    failValidation(attachment.path, `${aspect}LoadOp and ${aspect}StoreOp are not allowed when the aspect is absent or read-only`);
+    failValidation(
+      attachment.path,
+      `${aspect}LoadOp and ${aspect}StoreOp are not allowed when the aspect is absent or read-only`
+    );
   }
 }
 
 function prepareDepthStencil(core, state, target, converted) {
   if (converted === null) return null;
-  const { path, depthReadOnly, stencilReadOnly, depthClearValue, stencilClearValue, depthLoadOp, stencilLoadOp } = converted;
+  const {
+    path,
+    depthReadOnly,
+    stencilReadOnly,
+    depthClearValue,
+    stencilClearValue,
+    depthLoadOp,
+    stencilLoadOp,
+  } = converted;
   const view = attachmentView(core, converted.view, `${path}.view`);
   const { info } = core.format(view.format);
   if (info.hasColor || view.aspects !== ((info.hasDepth ? ASPECT.DEPTH : 0) | (info.hasStencil ? ASPECT.STENCIL : 0))) {
@@ -334,36 +411,80 @@ function prepareDepthStencil(core, state, target, converted) {
   requireAspectOps(attachment, 'depth', info.hasDepth && !depthReadOnly);
   requireAspectOps(attachment, 'stencil', info.hasStencil && !stencilReadOnly);
   requireTransientDepthStencil(attachment, info);
-  if (depthLoadOp === 'clear' && !(depthClearValue >= 0 && depthClearValue <= 1)) failValidation(`${path}.depthClearValue`, 'must be between 0 and 1');
-  if (info.hasDepth) addAttachment(state, view, depthReadOnly ? USAGE.READ : USAGE.ATTACHMENT, ASPECT.DEPTH, `${path}.view`);
-  if (info.hasStencil) addAttachment(state, view, stencilReadOnly ? USAGE.READ : USAGE.ATTACHMENT, ASPECT.STENCIL, `${path}.view`);
+  if (depthLoadOp === 'clear' && !(depthClearValue >= 0 && depthClearValue <= 1)) {
+    failValidation(`${path}.depthClearValue`, 'must be between 0 and 1');
+  }
+  if (info.hasDepth) {
+    addAttachment(state, view, depthReadOnly ? USAGE.READ : USAGE.ATTACHMENT, ASPECT.DEPTH, `${path}.view`);
+  }
+  if (info.hasStencil) {
+    addAttachment(
+      state,
+      view,
+      stencilReadOnly ? USAGE.READ : USAGE.ATTACHMENT,
+      ASPECT.STENCIL,
+      `${path}.view`
+    );
+  }
   return {
-    view: view.native, depthLoadOp, depthStoreOp: converted.depthStoreOp, depthClearValue: depthClearValue ?? 0, depthReadOnly,
-    stencilLoadOp, stencilStoreOp: converted.stencilStoreOp, stencilClearValue, stencilReadOnly,
+    view: view.native,
+    depthLoadOp,
+    depthStoreOp: converted.depthStoreOp,
+    depthClearValue: depthClearValue ?? 0,
+    depthReadOnly,
+    stencilLoadOp,
+    stencilStoreOp: converted.stencilStoreOp,
+    stencilClearValue,
+    stencilReadOnly,
   };
 }
 
 /** Validate the descriptor, record the start of the pass, and fill in the pass state. */
 function beginRenderPass(state, descriptor) {
   const { recorder, device: core } = state;
-  const { label, colorAttachments, depthStencilAttachment, occlusionQuerySet, timestampWrites, maxDrawCount } = descriptor;
+  const {
+    label,
+    colorAttachments,
+    depthStencilAttachment,
+    occlusionQuerySet,
+    timestampWrites,
+    maxDrawCount,
+  } = descriptor;
   const path = 'descriptor.colorAttachments';
   const formatOf = attachment => attachment && attachment.view.format;
-  if (colorAttachments.length > core.limits.maxColorAttachments) failValidation(path, `${colorAttachments.length} exceed maxColorAttachments`);
-  for (const attachment of colorAttachments) if (attachment !== null) requireUsable(attachment.view, core, attachment.path);
+  if (colorAttachments.length > core.limits.maxColorAttachments) {
+    failValidation(path, `${colorAttachments.length} exceed maxColorAttachments`);
+  }
+  for (const attachment of colorAttachments) {
+    if (attachment !== null) {
+      requireUsable(attachment.view, core, attachment.path);
+    }
+  }
   validateColorFormats(core, colorAttachments.map(formatOf), path);
-  if (depthStencilAttachment === null && colorAttachments.every(attachment => attachment === null)) failValidation('descriptor', 'needs at least one attachment');
+  if (depthStencilAttachment === null && colorAttachments.every(attachment => attachment === null)) {
+    failValidation('descriptor', 'needs at least one attachment');
+  }
   const target = { width: 0, height: 0, sampleCount: 0 };
   const colors = colorAttachments.map(attachment => prepareColorAttachment(core, state, target, attachment));
   const depthStencil = prepareDepthStencil(core, state, target, depthStencilAttachment);
   if (occlusionQuerySet !== null) {
     requireUsable(occlusionQuerySet, core, 'descriptor.occlusionQuerySet');
-    if (occlusionQuerySet.type !== 'occlusion') failValidation('descriptor.occlusionQuerySet', 'must be an occlusion query set');
+    if (occlusionQuerySet.type !== 'occlusion') {
+      failValidation('descriptor.occlusionQuerySet', 'must be an occlusion query set');
+    }
     recorder.resources.querySets.add(occlusionQuerySet);
   }
   Object.assign(state, {
-    width: target.width, height: target.height, querySet: occlusionQuerySet, maxDrawCount,
-    layoutId: renderLayoutId(core, colorAttachments.map(formatOf), formatOf(depthStencilAttachment), target.sampleCount),
+    width: target.width,
+    height: target.height,
+    querySet: occlusionQuerySet,
+    maxDrawCount,
+    layoutId: renderLayoutId(
+      core,
+      colorAttachments.map(formatOf),
+      formatOf(depthStencilAttachment),
+      target.sampleCount
+    ),
     depthReadOnly: depthStencil !== null && depthStencil.depthReadOnly,
     stencilReadOnly: depthStencil !== null && depthStencil.stencilReadOnly,
   });
@@ -395,7 +516,9 @@ function finishPass(state) {
   const { recorder, commands, descriptor, scope } = state;
   if (state.isQueryOpen) recorder.fail('end: an occlusion query is still active');
   if (scope.conflict !== null) recorder.fail(`end: ${scope.conflict}`);
-  if (state.drawCount > state.maxDrawCount) recorder.fail(`end: ${state.drawCount} draws exceed maxDrawCount (${state.maxDrawCount})`);
+  if (state.drawCount > state.maxDrawCount) {
+    recorder.fail(`end: ${state.drawCount} draws exceed maxDrawCount (${state.maxDrawCount})`);
+  }
   if (recorder.problem !== null) return;
   descriptor.occlusionQueries = Array.from(state.usedQueries);
   descriptor.bindGroups = Array.from(state.boundGroups, group => group.native);

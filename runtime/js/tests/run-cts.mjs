@@ -6,10 +6,14 @@ import { readFileSync } from 'node:fs';
 
 const [checkout, host, adapterType, ...rest] = process.argv.slice(2);
 let allMode = false;
+let filter = /(?:)/; // which suite files --all runs
 let backend = 'vulkan';
+let otherRevision = null; // a suite revision other than the release's
 for (let i = 0; i < rest.length; i++) {
   const token = rest[i];
   if (token === '--all') allMode = true;
+  else if (token === '--match') filter = new RegExp(rest[++i]);
+  else if (token === '--revision') otherRevision = rest[++i];
   else if (token === '--backend') backend = rest[++i];
   else if (token.startsWith('--backend=')) backend = token.slice('--backend='.length);
   else throw new Error('Unknown CTS runner option: ' + token);
@@ -20,26 +24,35 @@ if (
   (backend === 'metal' && adapterType !== 'hardware')
 ) {
   throw new Error(
-    'Usage: node runtime/js/tests/run-cts.mjs <release CTS checkout> <bun|node> <software|hardware> [--all] [--backend <vulkan|metal>]',
+    'Usage: node runtime/js/tests/run-cts.mjs <CTS checkout> <bun|node> <software|hardware> ' +
+      '[--all [--match <regex>]] [--backend <vulkan|metal>] [--revision <commit, when not the release suite>]'
   );
 }
 const cwd = resolve(checkout);
-const { ctsRevision } = JSON.parse(readFileSync(new URL('../../../config/webgpu-cts-evidence.json', import.meta.url)));
+const evidence = JSON.parse(readFileSync(new URL('../../../config/webgpu-cts-evidence.json', import.meta.url)));
 // The Git tree of the release revision. A checkout is known by its tree, because a mirror has commits of its own.
-const RELEASE = Object.freeze({ revision: '09fdb847d90d0b5bfe57068ce2eb9283cb77fc7f', tree: '201059ca423676b11d721107f3f3dbb48d4c997f' });
-const { tree } = RELEASE;
-if (ctsRevision !== RELEASE.revision) {
-  throw new Error(`config/webgpu-cts-evidence.json names CTS ${ctsRevision}, but this runner knows the tree of ${RELEASE.revision}`);
+const RELEASE = Object.freeze({
+  revision: '09fdb847d90d0b5bfe57068ce2eb9283cb77fc7f',
+  tree: '201059ca423676b11d721107f3f3dbb48d4c997f',
+});
+if (evidence.ctsRevision !== RELEASE.revision) {
+  throw new Error(
+    `config/webgpu-cts-evidence.json names CTS ${evidence.ctsRevision}, but this runner knows the tree of ${RELEASE.revision}`
+  );
 }
 const SUITE_ROOT = 'src/webgpu/';
 const SUITE_SUFFIX = '.spec.ts';
+const FINISHED = new Set(['passed', 'incomplete', 'empty']); // incomplete: some cases failed, warned or were skipped
 function git(...args) {
   const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
   if (result.status !== 0) throw new Error(result.stderr);
   return result.stdout.trim();
 }
-if (git('rev-parse', 'HEAD^{tree}') !== tree || git('status', '--porcelain')) {
-  throw new Error('Expected the clean Fawn release CTS tree for ' + ctsRevision);
+const ctsRevision = otherRevision ?? RELEASE.revision;
+const tree = git('rev-parse', 'HEAD^{tree}');
+const isExpectedSuite = otherRevision === null ? tree === RELEASE.tree : git('rev-parse', 'HEAD') === otherRevision;
+if (!isExpectedSuite || git('status', '--porcelain')) {
+  throw new Error('Expected a clean checkout of CTS ' + ctsRevision);
 }
 
 /** A query for every suite file of the checkout. */
@@ -101,8 +114,10 @@ const args = [
 ];
 if (allMode) {
   const { identifySweepHost, runSweep } = await import('./cts-sweep.mjs');
+  const { sortFailures } = await import('./cts-expectations.js');
   const identity = identifySweepHost(host, backend, adapterType);
-  const queries = everySuite();
+  const queries = everySuite().filter(query => filter.test(query));
+  if (queries.length === 0) throw new Error('No suite file matches ' + filter);
   const workers = Number(process.env.DOE_JS_CTS_WORKERS ?? 3);
   const timeout = Number(process.env.DOE_JS_CTS_TIMEOUT_MS ?? 30_000);
   if (![workers, timeout].every(n => Number.isSafeInteger(n) && n > 0) || timeout > 2147483647) {
@@ -110,13 +125,54 @@ if (allMode) {
   }
   const options = { workers: Math.min(workers, queries.length), timeout };
   const results = await runSweep(queries, host, args, cwd, options);
-  const report = { ctsRevision, tree, host, backend, adapterType, identity, ...options, suites: results };
-  console.log(JSON.stringify(report));
-  process.exitCode = results.every(result => result.status === 'passed') ? 0 : 1;
+  const passesAlone = async name =>
+    (await runSweep([name], host, args, cwd, { workers: 1, timeout }))[0].status === 'passed';
+  const run = { host, backend, adapterType, limits: identity.limits, passesAlone };
+  const failed = results.flatMap(result => result.failed ?? []);
+  // The lists were judged on the release suite. On another one, every failure needs its own look.
+  const failures = otherRevision === null ? await sortFailures(failed, run, ctsRevision)
+    : { suiteIsWrong: [], expected: [], unexpected: failed };
+  // A suite file that did not finish has failures nobody has seen.
+  const unfinished = results
+    .filter(({ status }) => !FINISHED.has(status))
+    .map(({ query, status }) => `${query} ${status}`);
+  const count = key => results.reduce((sum, result) => sum + (result[key] ?? 0), 0);
+  const totals = {
+    passed: count('passed'),
+    warnings: count('warnings'),
+    skips: count('skips'),
+    failures: count('failures'),
+    suiteIsWrong: failures.suiteIsWrong.length,
+    expected: failures.expected.length,
+    unexpected: failures.unexpected.length,
+  };
+  console.log(
+    JSON.stringify({
+      ctsRevision,
+      tree,
+      host,
+      backend,
+      adapterType,
+      identity,
+      ...options,
+      totals,
+      failures,
+      unfinished,
+      suites: results,
+    })
+  );
+  process.stderr.write(JSON.stringify(totals) + '\n');
+  for (const line of [...failures.unexpected, ...unfinished]) process.stderr.write(`unexpected: ${line}\n`);
+  process.exitCode = failures.unexpected.length === 0 && unfinished.length === 0 ? 0 : 1;
 } else {
   const receipts = [];
   for (const query of suites) {
-    const result = spawnSync(host, [...args, query], { cwd, encoding: 'utf8', timeout: 120000, maxBuffer: 16 * 1024 * 1024 });
+    const result = spawnSync(host, [...args, query], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 120000,
+      maxBuffer: 16 * 1024 * 1024,
+    });
     const matched = result.stdout?.match(/Passed\s+w\/o\s+warnings\s*=\s*(\d+)\s*\/\s*(\d+)/);
     if (result.status !== 0 || !matched || Number(matched[1]) === 0 || matched[1] !== matched[2]) {
       process.stderr.write(result.stdout ?? '');

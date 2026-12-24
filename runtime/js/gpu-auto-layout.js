@@ -1,6 +1,8 @@
 // Default pipeline layouts: `layout: "auto"` derives bind group layouts from what the shader stages use.
 import { failValidation } from './gpu-errors.js';
-import { EXTERNAL_TEXTURE_FIELDS, layoutState, pipelineLayoutState, sharedLayout, validateEntry, validateSlotCounts } from './gpu-layouts.js';
+import {
+  EXTERNAL_TEXTURE_FIELDS, layoutState, pipelineLayoutState, sharedLayout, validateEntry, validateSlotCounts,
+} from './gpu-layouts.js';
 import { STAGE_BIT } from './gpu-shader.js';
 
 const BLANK_ENTRY = Object.freeze({ hasDynamicOffset: false, external: false, memberCount: 1 });
@@ -8,13 +10,46 @@ const BLANK_ENTRY = Object.freeze({ hasDynamicOffset: false, external: false, me
 function entryFor(used, visibility) {
   const { binding } = used;
   switch (used.kind) {
-  case 'buffer': return { ...BLANK_ENTRY, binding, visibility, kind: 'buffer', type: used.type, minBindingSize: used.minBindingSize };
-  case 'sampler': return { ...BLANK_ENTRY, binding, visibility, kind: 'sampler', type: used.type };
-  case 'texture': return { ...BLANK_ENTRY, binding, visibility, kind: 'texture', sampleType: used.sampleType,
-    viewDimension: used.viewDimension, multisampled: used.multisampled };
-  case 'storage-texture': return { ...BLANK_ENTRY, binding, visibility, kind: 'storage-texture', access: used.access,
-    format: used.format, viewDimension: used.viewDimension };
-  default: return { ...BLANK_ENTRY, ...EXTERNAL_TEXTURE_FIELDS, binding, visibility, kind: 'texture', external: true };
+    case 'buffer':
+      return {
+        ...BLANK_ENTRY,
+        binding,
+        visibility,
+        kind: 'buffer',
+        type: used.type,
+        minBindingSize: used.minBindingSize,
+      };
+    case 'sampler':
+      return { ...BLANK_ENTRY, binding, visibility, kind: 'sampler', type: used.type };
+    case 'texture':
+      return {
+        ...BLANK_ENTRY,
+        binding,
+        visibility,
+        kind: 'texture',
+        sampleType: used.sampleType,
+        viewDimension: used.viewDimension,
+        multisampled: used.multisampled,
+      };
+    case 'storage-texture':
+      return {
+        ...BLANK_ENTRY,
+        binding,
+        visibility,
+        kind: 'storage-texture',
+        access: used.access,
+        format: used.format,
+        viewDimension: used.viewDimension,
+      };
+    default:
+      return {
+        ...BLANK_ENTRY,
+        ...EXTERNAL_TEXTURE_FIELDS,
+        binding,
+        visibility,
+        kind: 'texture',
+        external: true,
+      };
   }
 }
 
@@ -55,7 +90,9 @@ function collectEntries(core, stages) {
     immediateSize = Math.max(immediateSize, reflection.immediateSize);
     for (const used of reflection.bindings) {
       const at = `@group(${used.group}) @binding(${used.binding})`;
-      if (used.group >= core.limits.maxBindGroups) failValidation(at, `the group must be below maxBindGroups (${core.limits.maxBindGroups})`);
+      if (used.group >= core.limits.maxBindGroups) {
+        failValidation(at, `the group must be below maxBindGroups (${core.limits.maxBindGroups})`);
+      }
       const group = (groups[used.group] ??= new Map());
       const entry = entryFor(used, STAGE_BIT[stage]);
       const known = group.get(used.binding);
@@ -64,15 +101,25 @@ function collectEntries(core, stages) {
     }
   }
   if (immediateSize > core.limits.maxImmediateSize) {
-    failValidation('layout', `${immediateSize} bytes of immediates exceed maxImmediateSize (${core.limits.maxImmediateSize})`);
+    failValidation(
+      'layout',
+      `${immediateSize} bytes of immediates exceed maxImmediateSize (${core.limits.maxImmediateSize})`
+    );
   }
-  return { groups: Array.from(groups, group => [...(group ?? new Map()).values()].sort((a, b) => a.binding - b.binding)), immediateSize };
+  return {
+    groups: Array.from(groups, group =>
+      [...(group ?? new Map()).values()].sort((a, b) => a.binding - b.binding)
+    ),
+    immediateSize,
+  };
 }
 
 /** Build the default layout of a pipeline. Its bind group layouts only match bind groups made from them. */
 function createAutoLayout(core, label, stages) {
   const { groups, immediateSize } = collectEntries(core, stages);
-  for (const entries of groups) entries.forEach(entry => validateEntry(core, entry, `layout: @binding(${entry.binding})`));
+  for (const entries of groups) {
+    entries.forEach(entry => validateEntry(core, entry, `layout: @binding(${entry.binding})`));
+  }
   validateSlotCounts(core, groups, 'layout');
   const tokens = new Map(); // equal groups of one pipeline stay interchangeable
   const states = groups.map(entries => {

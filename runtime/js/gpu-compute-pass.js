@@ -23,7 +23,9 @@ class GPUComputePassEncoder extends GPUObjectBase {
     const { recorder } = state;
     if (!canRecord(state, recorder, 'setPipeline') || next === state.pipeline) return;
     if (!next.valid || next.device !== state.device) {
-      recorder.fail(`setPipeline: ${describe(next, 'the pipeline')} ${next.valid ? 'belongs to another device' : 'is invalid'}`);
+      recorder.fail(
+        `setPipeline: ${describe(next, 'the pipeline')} ${next.valid ? 'belongs to another device' : 'is invalid'}`
+      );
       return;
     }
     state.pipeline = next;
@@ -36,7 +38,9 @@ class GPUComputePassEncoder extends GPUObjectBase {
     setBindGroup(passOf(this), arguments.length, index, bindGroup, dynamicOffsets, start, length);
   }
 
-  setImmediates(rangeOffset, data, dataOffset, size) { setImmediates(passOf(this), arguments.length, rangeOffset, data, dataOffset, size); }
+  setImmediates(rangeOffset, data, dataOffset, size) {
+    setImmediates(passOf(this), arguments.length, rangeOffset, data, dataOffset, size);
+  }
 
   dispatchWorkgroups(workgroupCountX, workgroupCountY = 1, workgroupCountZ = 1) {
     const state = passOf(this);
@@ -44,15 +48,23 @@ class GPUComputePassEncoder extends GPUObjectBase {
     const x = toU32(workgroupCountX, 'workgroupCountX');
     const y = toU32(workgroupCountY, 'workgroupCountY');
     const z = toU32(workgroupCountZ, 'workgroupCountZ');
-    if (!canRecord(state, state.recorder, 'dispatchWorkgroups') || !checkBindings(state, 'dispatchWorkgroups')) return;
+    if (
+      !canRecord(state, state.recorder, 'dispatchWorkgroups') ||
+      !checkBindings(state, 'dispatchWorkgroups')
+    )
+      return;
     const max = state.device.limits.maxComputeWorkgroupsPerDimension;
     if (x > max || y > max || z > max) {
-      state.recorder.fail(`dispatchWorkgroups: [${x}, ${y}, ${z}] exceeds maxComputeWorkgroupsPerDimension (${max})`);
+      state.recorder.fail(
+        `dispatchWorkgroups: [${x}, ${y}, ${z}] exceeds maxComputeWorkgroupsPerDimension (${max})`
+      );
       return;
     }
     const { maxWorkgroups } = state.pipeline;
     if (x * y * z > maxWorkgroups) {
-      state.recorder.fail(`dispatchWorkgroups: [${x}, ${y}, ${z}] exceeds the ${maxWorkgroups} workgroups that the shader's linear index can count`);
+      state.recorder.fail(
+        `dispatchWorkgroups: [${x}, ${y}, ${z}] exceeds the ${maxWorkgroups} workgroups the shader's index can count`
+      );
       return;
     }
     if (x !== 0 && y !== 0 && z !== 0) state.commands.push(COMMAND.DISPATCH, x, y, z);
@@ -63,7 +75,12 @@ class GPUComputePassEncoder extends GPUObjectBase {
     requireArguments(arguments.length, 2, 'dispatchWorkgroupsIndirect');
     const buffer = requireState(indirectBuffer, KIND.BUFFER, 'indirectBuffer');
     const offset = toU64(indirectOffset, 'indirectOffset');
-    if (!canRecord(state, state.recorder, 'dispatchWorkgroupsIndirect') || !checkBindings(state, 'dispatchWorkgroupsIndirect')) return;
+    if (
+      !canRecord(state, state.recorder, 'dispatchWorkgroupsIndirect') ||
+      !checkBindings(state, 'dispatchWorkgroupsIndirect')
+    ) {
+      return;
+    }
     try {
       dispatchIndirect(state, buffer, offset);
     } catch (error) {
@@ -71,9 +88,18 @@ class GPUComputePassEncoder extends GPUObjectBase {
     }
   }
 
-  pushDebugGroup() { const state = passOf(this); pushDebugGroup(state, state.recorder, arguments); }
-  popDebugGroup() { const state = passOf(this); popDebugGroup(state, state.recorder); }
-  insertDebugMarker() { const state = passOf(this); insertDebugMarker(state, state.recorder, arguments); }
+  pushDebugGroup() {
+    const state = passOf(this);
+    pushDebugGroup(state, state.recorder, arguments);
+  }
+  popDebugGroup() {
+    const state = passOf(this);
+    popDebugGroup(state, state.recorder);
+  }
+  insertDebugMarker() {
+    const state = passOf(this);
+    insertDebugMarker(state, state.recorder, arguments);
+  }
 
   end() {
     const state = passOf(this);
@@ -133,7 +159,10 @@ function dispatchIndirect(state, buffer, offset) {
 
 function convertComputePassDescriptor(value) {
   const raw = toDictionary(value, 'descriptor');
-  return { label: toLabel(raw), timestampWrites: convertTimestampWrites(raw.timestampWrites, 'descriptor.timestampWrites') };
+  return {
+    label: toLabel(raw),
+    timestampWrites: convertTimestampWrites(raw.timestampWrites, 'descriptor.timestampWrites'),
+  };
 }
 
 /** The driver's form of timestampWrites, after validation. Notes the query set for submit. */
@@ -145,9 +174,15 @@ function useTimestampWrites(core, recorder, writes) {
 }
 
 function beginComputePass(state, { label, timestampWrites }) {
-  state.commands.push(COMMAND.BEGIN_COMPUTE_PASS, { label, timestampWrites: useTimestampWrites(state.device, state.recorder, timestampWrites) });
+  state.commands.push(COMMAND.BEGIN_COMPUTE_PASS, {
+    label,
+    timestampWrites: useTimestampWrites(state.device, state.recorder, timestampWrites),
+  });
 }
 
 const wrapComputePass = state => new GPUComputePassEncoder(CONSTRUCT, state);
 
-export { GPUComputePassEncoder, beginComputePass, convertComputePassDescriptor, endPass, useTimestampWrites, wrapComputePass };
+export {
+  GPUComputePassEncoder, beginComputePass, convertComputePassDescriptor, endPass, useTimestampWrites,
+  wrapComputePass,
+};

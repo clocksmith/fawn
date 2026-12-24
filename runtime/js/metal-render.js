@@ -6,7 +6,7 @@ import { INDEX_BYTES, indexRange } from './metal-index-ranges.js';
 import { FIRST_VERTEX_SLOT } from './metal-render-pipeline.js';
 import { QUERY_BYTES } from './metal-queries.js';
 import { MetalStream, OP } from './metal-stream.js';
-import { StageTables } from './metal-tables.js';
+import { DEPTH_RANGE_SLOT, StageTables } from './metal-tables.js';
 import { ASPECT, mipSize } from './native-contents.js';
 import { NativeRenderEncoder } from './native-render-encoder.js';
 
@@ -29,6 +29,8 @@ class MetalRenderEncoder extends NativeRenderEncoder {
     this.guard = new MetalDrawGuard(driver, { allowsFirstInstance });
     this.vertexTables = new StageTables(this.stream, STAGE.vertex);
     this.fragmentTables = new StageTables(this.stream, STAGE.fragment);
+    this.depthRange = new Float32Array(2); // minDepth and maxDepth of the viewport
+    this.depthRangeWords = new Uint32Array(this.depthRange.buffer);
   }
 
   // === The pass ===
@@ -58,6 +60,7 @@ class MetalRenderEncoder extends NativeRenderEncoder {
     this.clearState();
     this.bound = FRESH_ENCODER;
     this.isViewportEmpty = this.isScissorEmpty = false;
+    this.setDepthRange(0, 1);
   }
 
   beginQueries({ occlusionQuerySet: set, occlusionQueries }) {
@@ -135,6 +138,14 @@ class MetalRenderEncoder extends NativeRenderEncoder {
   setViewport(x, y, width, height, near, far) {
     this.isViewportEmpty = width === 0 || height === 0;
     if (!this.isViewportEmpty) this.stream.floats(OP.VIEWPORT, x, y, width, height, near, far);
+    this.setDepthRange(near, far);
+  }
+
+  /** Metal clamps what a shader writes to frag_depth only to 0 and 1, so such a shader reads the range and clamps. */
+  setDepthRange(near, far) {
+    this.depthRange[0] = near;
+    this.depthRange[1] = far;
+    this.isDepthRangeDirty = true;
   }
 
   setScissor(x, y, width, height) {
@@ -177,6 +188,10 @@ class MetalRenderEncoder extends NativeRenderEncoder {
     this.bindPipeline(pipeline);
     this.vertexTables.apply(pipeline.layout, state, pipeline.usesVertexSizes);
     this.fragmentTables.apply(pipeline.layout, state, pipeline.usesFragmentSizes);
+    if (pipeline.usesDepthRange && this.isDepthRangeDirty) {
+      this.stream.bytes(OP.STAGE_BYTES, STAGE.fragment, DEPTH_RANGE_SLOT, this.depthRangeWords, this.depthRangeWords.length);
+      this.isDepthRangeDirty = false;
+    }
     this.bindVertexBuffers();
   }
 
@@ -192,7 +207,7 @@ class MetalRenderEncoder extends NativeRenderEncoder {
     const { index, pipeline, vertexBuffers } = this, { buffer, format } = index;
     const start = index.offset + firstIndex * INDEX_BYTES[format], { vertices } = fetchLimits(pipeline.fetches, vertexBuffers);
     if (vertices !== NO_LIMIT) {
-      if (!this.queue.isIdle(buffer.gpuWrite)) {
+      if (this.driver.hostCopies.isPending || !this.queue.isIdle(buffer.gpuWrite)) {
         const checked = this.guard.checkDirect(pipeline, vertexBuffers, index, count, instances, firstIndex, baseVertex, firstInstance);
         this.drawIndexedChecked(checked.handle, checked.offset);
         return;

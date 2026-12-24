@@ -13,11 +13,12 @@ const device = await openDevice();
 after(() => device?.destroy());
 const test = testUnless(skipReason());
 
-for (const { name, code, expected } of BEHAVIOURS) {
+for (const { name, code, expected, alternatives = {} } of BEHAVIOURS) {
   test(name, async () => {
     const out = new Uint32Array(expected.length).fill(FILL);
     const body = code.slice(code.indexOf('array<u32>;') + 'array<u32>;'.length);
-    assert.deepEqual(await runCompute(device, code, INPUT_BINDING.test(body) ? [out, DATA] : [out]), expected);
+    const words = await runCompute(device, code, INPUT_BINDING.test(body) ? [out, DATA] : [out]);
+    assert.deepEqual(words, expected.map((word, i) => (i in alternatives && words[i] === alternatives[i] ? words[i] : word)));
   });
 }
 

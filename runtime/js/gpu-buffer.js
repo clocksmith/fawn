@@ -32,7 +32,9 @@ function unmapAll(core) {
 }
 
 function validateDescriptor(core, { size, usage }) {
-  if (usage === 0 || (usage & ~ALL_USAGES) !== 0) failValidation('descriptor.usage', `0x${usage.toString(16)} is not a valid usage`);
+  if (usage === 0 || (usage & ~ALL_USAGES) !== 0) {
+    failValidation('descriptor.usage', `0x${usage.toString(16)} is not a valid usage`);
+  }
   if ((usage & MAP_READ) !== 0 && (usage & ~(MAP_READ | COPY_DST)) !== 0) {
     failValidation('descriptor.usage', 'MAP_READ can only be combined with COPY_DST');
   }
@@ -60,14 +62,23 @@ class GPUBuffer extends GPUObjectBase {
     try {
       const state = stateOf(this, KIND.BUFFER);
       requireArguments(arguments.length, 1, 'mapAsync');
-      return mapBuffer(state, toU32(mode, 'mode'), toU64(offset, 'offset'), size === undefined ? undefined : toU64(size, 'size'));
+      return mapBuffer(
+        state,
+        toU32(mode, 'mode'),
+        toU64(offset, 'offset'),
+        size === undefined ? undefined : toU64(size, 'size')
+      );
     } catch (error) {
       return Promise.reject(error);
     }
   }
 
   getMappedRange(offset = 0, size = undefined) {
-    return mappedRange(stateOf(this, KIND.BUFFER), toU64(offset, 'offset'), size === undefined ? undefined : toU64(size, 'size'));
+    return mappedRange(
+      stateOf(this, KIND.BUFFER),
+      toU64(offset, 'offset'),
+      size === undefined ? undefined : toU64(size, 'size')
+    );
   }
 
   unmap() { unmap(stateOf(this, KIND.BUFFER)); }
@@ -94,7 +105,9 @@ function createBuffer(core, rawDescriptor) {
   const mappedAtCreation = Boolean(raw.mappedAtCreation);
   const size = toU64(required(raw.size, 'descriptor.size'), 'descriptor.size');
   const usage = toU32(required(raw.usage, 'descriptor.usage'), 'descriptor.usage');
-  if (mappedAtCreation && size % SIZE_ALIGNMENT !== 0) throw new RangeError('descriptor.size: must be a multiple of 4 when mapped');
+  if (mappedAtCreation && size % SIZE_ALIGNMENT !== 0) {
+    throw new RangeError('descriptor.size: must be a multiple of 4 when mapped');
+  }
   if (mappedAtCreation && size > MAX_ARRAY_BUFFER) throw new RangeError(`descriptor.size: cannot map ${size} bytes`);
   const state = {
     kind: KIND.BUFFER, label, device: core, valid: false, native: null, size, usage, destroyed: false,
@@ -132,7 +145,8 @@ function mapProblem(state, mode, offset, size) {
 function mapBuffer(state, mode, offset, requestedSize) {
   const core = state.device;
   if (state.mapState !== MAP_STATE.UNMAPPED) {
-    const message = `mapAsync: the buffer is already ${state.mapState === MAP_STATE.PENDING ? 'being mapped' : 'mapped'}`;
+    const progress = state.mapState === MAP_STATE.PENDING ? 'being mapped' : 'mapped';
+    const message = `mapAsync: the buffer is already ${progress}`;
     core.report('validation', message);
     return Promise.reject(operationError(message));
   }

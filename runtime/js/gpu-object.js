@@ -7,10 +7,12 @@ const KIND = Object.freeze({
   SHADER_MODULE: 8, COMPUTE_PIPELINE: 9, RENDER_PIPELINE: 10, QUERY_SET: 11, COMMAND_ENCODER: 12, COMMAND_BUFFER: 13,
   COMPUTE_PASS: 14, RENDER_PASS: 15, BUNDLE_ENCODER: 16, RENDER_BUNDLE: 17, QUEUE: 18, EXTERNAL_TEXTURE: 19,
 });
-const INTERFACE_NAMES = Object.freeze(['', 'GPUBuffer', 'GPUTexture', 'GPUTextureView', 'GPUSampler', 'GPUBindGroupLayout',
-  'GPUPipelineLayout', 'GPUBindGroup', 'GPUShaderModule', 'GPUComputePipeline', 'GPURenderPipeline', 'GPUQuerySet',
-  'GPUCommandEncoder', 'GPUCommandBuffer', 'GPUComputePassEncoder', 'GPURenderPassEncoder', 'GPURenderBundleEncoder',
-  'GPURenderBundle', 'GPUQueue', 'GPUExternalTexture']);
+const INTERFACE_NAMES = Object.freeze([
+  '', 'GPUBuffer', 'GPUTexture', 'GPUTextureView', 'GPUSampler', 'GPUBindGroupLayout', 'GPUPipelineLayout',
+  'GPUBindGroup', 'GPUShaderModule', 'GPUComputePipeline', 'GPURenderPipeline', 'GPUQuerySet',
+  'GPUCommandEncoder', 'GPUCommandBuffer', 'GPUComputePassEncoder', 'GPURenderPassEncoder',
+  'GPURenderBundleEncoder', 'GPURenderBundle', 'GPUQueue', 'GPUExternalTexture',
+]);
 
 const CONSTRUCT = Symbol('construct');
 let readState;
@@ -27,7 +29,8 @@ class GPUObjectBase {
   set label(value) { this.#state.label = `${value}`.toWellFormed(); }
 
   static {
-    readState = object => (typeof object === 'object' && object !== null && #state in object ? object.#state : undefined);
+    readState = object =>
+      typeof object === 'object' && object !== null && #state in object ? object.#state : undefined;
   }
 }
 

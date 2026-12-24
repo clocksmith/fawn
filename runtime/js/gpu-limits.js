@@ -49,16 +49,19 @@ const STAGE_LIMITS = Object.freeze(['maxStorageBuffers', 'maxStorageTextures'].m
 const CORE_FEATURE = 'core-features-and-limits';
 /** Every feature name the frontend knows how to validate. */
 const FEATURE_NAMES = Object.freeze(new Set([
-  CORE_FEATURE, 'depth-clip-control', 'depth32float-stencil8', 'texture-compression-bc', 'texture-compression-bc-sliced-3d',
-  'texture-compression-etc2', 'texture-compression-astc', 'texture-compression-astc-sliced-3d', 'timestamp-query',
-  'indirect-first-instance', 'shader-f16', 'rg11b10ufloat-renderable', 'bgra8unorm-storage', 'float32-filterable',
-  'float32-blendable', 'clip-distances', 'dual-source-blending', 'subgroups', 'texture-formats-tier1', 'texture-formats-tier2',
+  CORE_FEATURE, 'depth-clip-control', 'depth32float-stencil8', 'texture-compression-bc',
+  'texture-compression-bc-sliced-3d', 'texture-compression-etc2', 'texture-compression-astc',
+  'texture-compression-astc-sliced-3d', 'timestamp-query', 'indirect-first-instance', 'shader-f16',
+  'rg11b10ufloat-renderable', 'bgra8unorm-storage', 'float32-filterable', 'float32-blendable',
+  'clip-distances', 'dual-source-blending', 'subgroups', 'texture-formats-tier1', 'texture-formats-tier2',
   'primitive-index', 'texture-component-swizzle', 'subgroup-size-control',
 ]));
 // Enabling the first feature also enables the second.
 const IMPLIED_FEATURES = Object.freeze([
-  ['texture-formats-tier2', 'texture-formats-tier1'], ['texture-formats-tier1', 'rg11b10ufloat-renderable'],
-  ['texture-compression-bc-sliced-3d', 'texture-compression-bc'], ['texture-compression-astc-sliced-3d', 'texture-compression-astc'],
+  ['texture-formats-tier2', 'texture-formats-tier1'],
+  ['texture-formats-tier1', 'rg11b10ufloat-renderable'],
+  ['texture-compression-bc-sliced-3d', 'texture-compression-bc'],
+  ['texture-compression-astc-sliced-3d', 'texture-compression-astc'],
   ['subgroup-size-control', 'subgroups'],
 ]);
 
@@ -90,11 +93,17 @@ function resolveLimits(requested, supported) {
   for (const [name, value] of requested) {
     if (!Object.hasOwn(DEFAULT_LIMITS, name)) return { problem: `requiredLimits.${name} is not a known limit` };
     if (ALIGNMENT_LIMITS.has(name)) {
-      if (!isPowerOfTwo(value) || value >= MAX_ALIGNMENT) return { problem: `requiredLimits.${name} must be a power of two` };
-      if (value < supported[name]) return { problem: `requiredLimits.${name} is ${value}, the adapter needs ${supported[name]}` };
+      if (!isPowerOfTwo(value) || value >= MAX_ALIGNMENT) {
+        return { problem: `requiredLimits.${name} must be a power of two` };
+      }
+      if (value < supported[name]) {
+        return { problem: `requiredLimits.${name} is ${value}, the adapter needs ${supported[name]}` };
+      }
       limits[name] = Math.min(limits[name], value);
     } else {
-      if (value > supported[name]) return { problem: `requiredLimits.${name} is ${value}, the adapter has ${supported[name]}` };
+      if (value > supported[name]) {
+        return { problem: `requiredLimits.${name} is ${value}, the adapter has ${supported[name]}` };
+      }
       limits[name] = Math.max(limits[name], value);
     }
   }
@@ -106,7 +115,9 @@ function resolveLimits(requested, supported) {
 }
 
 function convertRequiredFeatures(value) {
-  return value === undefined ? [] : toSequence(value, 'requiredFeatures', (item, path) => toEnum(item, FEATURE_NAMES, path));
+  return value === undefined
+    ? []
+    : toSequence(value, 'requiredFeatures', (item, path) => toEnum(item, FEATURE_NAMES, path));
 }
 
 /** The full set of enabled features for a request, with implied ones. */
@@ -165,7 +176,7 @@ const createFeatures = names => new GPUSupportedFeatures(CREATE, names);
 const createLanguageFeatures = names => new WGSLLanguageFeatures(CREATE, names);
 
 export {
-  CORE_FEATURE, DEFAULT_LIMITS, FEATURE_NAMES, GPUSupportedFeatures, GPUSupportedLimits, LIMIT_NAMES, WGSLLanguageFeatures,
-  completeLimits, convertRequiredFeatures, convertRequiredLimits, createFeatures, createLanguageFeatures, createLimits,
-  resolveFeatures, resolveLimits,
+  CORE_FEATURE, FEATURE_NAMES, GPUSupportedFeatures, GPUSupportedLimits, LIMIT_NAMES,
+  WGSLLanguageFeatures, completeLimits, convertRequiredFeatures, convertRequiredLimits, createFeatures,
+  createLanguageFeatures, createLimits, resolveFeatures, resolveLimits,
 };

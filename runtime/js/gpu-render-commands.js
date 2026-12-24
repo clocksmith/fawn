@@ -55,10 +55,13 @@ function setPipeline(state, next) {
   if (!canRecord(state, recorder, 'setPipeline') || next === state.pipeline) return;
   let problem = null;
   if (!next.valid) problem = 'is invalid';
-  else if (next.device !== state.device) problem = 'belongs to another device';
-  else if (next.layoutId !== state.layoutId) problem = 'has other attachment formats or another sample count than the pass';
-  else if (state.depthReadOnly && next.writesDepth) problem = 'writes depth, but depth is read-only here';
-  else if (state.stencilReadOnly && next.writesStencil) problem = 'writes stencil, but stencil is read-only here';
+  else if (next.device !== state.device) {
+    problem = 'belongs to another device';
+  } else if (next.layoutId !== state.layoutId) {
+    problem = 'has other attachment formats or another sample count than the pass';
+  } else if (state.depthReadOnly && next.writesDepth) problem = 'writes depth, but depth is read-only here';
+  else if (state.stencilReadOnly && next.writesStencil)
+    problem = 'writes stencil, but stencil is read-only here';
   if (problem !== null) {
     recorder.fail(`setPipeline: ${describe(next, 'the pipeline')} ${problem}`);
     return;
@@ -75,8 +78,10 @@ function setVertexBuffer(state, slot, buffer, offset, requestedSize) {
   if (!canRecord(state, recorder, 'setVertexBuffer')) return;
   const available = buffer === null ? 0 : buffer.size;
   const size = requestedSize ?? Math.max(0, available - offset);
-  if (slot >= vertexBuffers.length) recorder.fail(`setVertexBuffer: slot ${slot} must be below maxVertexBuffers (${vertexBuffers.length})`);
-  else if (offset % OFFSET_ALIGNMENT !== 0) recorder.fail('setVertexBuffer: the offset must be a multiple of 4');
+  if (slot >= vertexBuffers.length) {
+    recorder.fail(`setVertexBuffer: slot ${slot} must be below maxVertexBuffers (${vertexBuffers.length})`);
+  } else if (offset % OFFSET_ALIGNMENT !== 0)
+    recorder.fail('setVertexBuffer: the offset must be a multiple of 4');
   else if (offset + size > available) recorder.fail('setVertexBuffer: the range is outside the buffer');
   else if (buffer === null) {
     vertexBuffers[slot] = null;
@@ -139,8 +144,11 @@ function checkDraw(state, name, isIndexed) {
   }
   if (problem === null && isIndexed) {
     const { indexBuffer, pipeline } = state;
-    if (indexBuffer === null) problem = 'no index buffer is set';
-    else if (pipeline.isStrip && pipeline.stripIndexFormat !== indexBuffer.format) problem = `the pipeline's stripIndexFormat is not ${indexBuffer.format}`;
+    if (indexBuffer === null) {
+      problem = 'no index buffer is set';
+    } else if (pipeline.isStrip && pipeline.stripIndexFormat !== indexBuffer.format) {
+      problem = `the pipeline's stripIndexFormat is not ${indexBuffer.format}`;
+    }
   }
   if (problem !== null) {
     recorder.fail(`${name}: ${problem}`);
@@ -155,9 +163,11 @@ function drawIndirect(state, buffer, offset, isIndexed) {
   const { recorder, commands, device: core } = state;
   if (!checkDraw(state, name, isIndexed)) return;
   requireBuffer(buffer, core, GPUBufferUsage.INDIRECT, 'INDIRECT', name);
-  if (offset % OFFSET_ALIGNMENT !== 0) recorder.fail(`${name}: the offset must be a multiple of 4`);
-  else if (offset + (isIndexed ? DRAW_INDEXED_INDIRECT_BYTES : DRAW_INDIRECT_BYTES) > buffer.size) recorder.fail(`${name}: the arguments reach past the buffer`);
-  else {
+  if (offset % OFFSET_ALIGNMENT !== 0) {
+    recorder.fail(`${name}: the offset must be a multiple of 4`);
+  } else if (offset + (isIndexed ? DRAW_INDEXED_INDIRECT_BYTES : DRAW_INDIRECT_BYTES) > buffer.size) {
+    recorder.fail(`${name}: the arguments reach past the buffer`);
+  } else {
     useFixedBuffer(state, buffer);
     const opcode = isIndexed ? COMMAND.DRAW_INDEXED_INDIRECT : COMMAND.DRAW_INDIRECT;
     if (core.driver.traits.checksIndirectDraw || buffer.destroyed) {
@@ -165,8 +175,12 @@ function drawIndirect(state, buffer, offset, isIndexed) {
       return;
     }
     const draw = {
-      position: commands.length, buffer, offset, isIndexed,
-      limit: Math.min(isIndexed ? state.indexBuffer.count : state.maxVertex, UNLIMITED), instances: Math.min(state.maxInstance, UNLIMITED),
+      position: commands.length,
+      buffer,
+      offset,
+      isIndexed,
+      limit: Math.min(isIndexed ? state.indexBuffer.count : state.maxVertex, UNLIMITED),
+      instances: Math.min(state.maxInstance, UNLIMITED),
     };
     if (state.kind === KIND.BUNDLE_ENCODER) {
       (state.indirects ??= []).push(draw);
@@ -211,14 +225,26 @@ function addRenderCommands(Class, kind) {
     setVertexBuffer(slot, buffer, offset, size) {
       const state = passOf(this);
       requireArguments(arguments.length, 2, 'setVertexBuffer');
-      guarded(state, setVertexBuffer, toU32(slot, 'slot'), buffer === null || buffer === undefined ? null : requireState(buffer, KIND.BUFFER, 'buffer'),
-        offset === undefined ? 0 : toU64(offset, 'offset'), optionalSize(size));
+      guarded(
+        state,
+        setVertexBuffer,
+        toU32(slot, 'slot'),
+        buffer === null || buffer === undefined ? null : requireState(buffer, KIND.BUFFER, 'buffer'),
+        offset === undefined ? 0 : toU64(offset, 'offset'),
+        optionalSize(size)
+      );
     },
     setIndexBuffer(buffer, format, offset, size) {
       const state = passOf(this);
       requireArguments(arguments.length, 2, 'setIndexBuffer');
-      guarded(state, setIndexBuffer, requireState(buffer, KIND.BUFFER, 'buffer'), toEnum(format, INDEX_FORMATS, 'indexFormat'),
-        offset === undefined ? 0 : toU64(offset, 'offset'), optionalSize(size));
+      guarded(
+        state,
+        setIndexBuffer,
+        requireState(buffer, KIND.BUFFER, 'buffer'),
+        toEnum(format, INDEX_FORMATS, 'indexFormat'),
+        offset === undefined ? 0 : toU64(offset, 'offset'),
+        optionalSize(size)
+      );
     },
     draw(vertexCount, instanceCount = 1, firstVertex = 0, firstInstance = 0) {
       const state = passOf(this);
@@ -228,9 +254,17 @@ function addRenderCommands(Class, kind) {
       const vertex = toU32(firstVertex, 'firstVertex');
       const instance = toU32(firstInstance, 'firstInstance');
       if (!checkDraw(state, 'draw', false)) return;
-      if (vertex + vertices > state.maxVertex) state.recorder.fail(`draw: the vertex buffers hold ${state.maxVertex} vertices, the draw reads ${vertex + vertices}`);
-      else if (instance + instances > state.maxInstance) state.recorder.fail(`draw: the vertex buffers hold ${state.maxInstance} instances, the draw reads ${instance + instances}`);
-      else if (vertices !== 0 && instances !== 0) state.commands.push(COMMAND.DRAW, vertices, instances, vertex, instance);
+      if (vertex + vertices > state.maxVertex) {
+        state.recorder.fail(
+          `draw: the vertex buffers hold ${state.maxVertex} vertices, the draw reads ${vertex + vertices}`
+        );
+      } else if (instance + instances > state.maxInstance) {
+        state.recorder.fail(
+          `draw: the vertex buffers hold ${state.maxInstance} instances, the draw reads ${instance + instances}`
+        );
+      } else if (vertices !== 0 && instances !== 0) {
+        state.commands.push(COMMAND.DRAW, vertices, instances, vertex, instance);
+      }
     },
     drawIndexed(indexCount, instanceCount = 1, firstIndex = 0, baseVertex = 0, firstInstance = 0) {
       const state = passOf(this);
@@ -241,19 +275,39 @@ function addRenderCommands(Class, kind) {
       const base = toI32(baseVertex, 'baseVertex');
       const instance = toU32(firstInstance, 'firstInstance');
       if (!checkDraw(state, 'drawIndexed', true)) return;
-      if (first + indices > state.indexBuffer.count) state.recorder.fail(`drawIndexed: the index buffer holds ${state.indexBuffer.count} indices, the draw reads ${first + indices}`);
-      else if (instance + instances > state.maxInstance) state.recorder.fail(`drawIndexed: the vertex buffers hold ${state.maxInstance} instances, the draw reads ${instance + instances}`);
-      else if (indices !== 0 && instances !== 0) state.commands.push(COMMAND.DRAW_INDEXED, indices, instances, first, base, instance);
+      if (first + indices > state.indexBuffer.count) {
+        state.recorder.fail(
+          `drawIndexed: the index buffer holds ${state.indexBuffer.count} indices, the draw reads ${first + indices}`
+        );
+      } else if (instance + instances > state.maxInstance) {
+        state.recorder.fail(
+          `drawIndexed: the vertex buffers hold ${state.maxInstance} instances, the draw reads ${instance + instances}`
+        );
+      } else if (indices !== 0 && instances !== 0) {
+        state.commands.push(COMMAND.DRAW_INDEXED, indices, instances, first, base, instance);
+      }
     },
     drawIndirect(indirectBuffer, indirectOffset) {
       const state = passOf(this);
       requireArguments(arguments.length, 2, 'drawIndirect');
-      guarded(state, drawIndirect, requireState(indirectBuffer, KIND.BUFFER, 'indirectBuffer'), toU64(indirectOffset, 'indirectOffset'), false);
+      guarded(
+        state,
+        drawIndirect,
+        requireState(indirectBuffer, KIND.BUFFER, 'indirectBuffer'),
+        toU64(indirectOffset, 'indirectOffset'),
+        false
+      );
     },
     drawIndexedIndirect(indirectBuffer, indirectOffset) {
       const state = passOf(this);
       requireArguments(arguments.length, 2, 'drawIndexedIndirect');
-      guarded(state, drawIndirect, requireState(indirectBuffer, KIND.BUFFER, 'indirectBuffer'), toU64(indirectOffset, 'indirectOffset'), true);
+      guarded(
+        state,
+        drawIndirect,
+        requireState(indirectBuffer, KIND.BUFFER, 'indirectBuffer'),
+        toU64(indirectOffset, 'indirectOffset'),
+        true
+      );
     },
     pushDebugGroup() { const state = passOf(this); pushDebugGroup(state, state.recorder, arguments); },
     popDebugGroup() { const state = passOf(this); popDebugGroup(state, state.recorder); },

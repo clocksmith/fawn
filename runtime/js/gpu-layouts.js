@@ -31,7 +31,8 @@ function convertEntry(core, value, path) {
     binding: toU32(required(raw.binding, `${path}.binding`), `${path}.binding`),
     visibility: 0, kind: '', external: false, memberCount: 0,
   };
-  const pick = (source, name, values, fallback, at) => (source[name] === undefined ? fallback : toEnum(source[name], values, `${at}.${name}`));
+  const pick = (source, name, values, fallback, at) =>
+    source[name] === undefined ? fallback : toEnum(source[name], values, `${at}.${name}`);
   if (raw.buffer !== undefined) {
     const at = `${path}.buffer`;
     const buffer = toDictionary(raw.buffer, at);
@@ -44,7 +45,11 @@ function convertEntry(core, value, path) {
   }
   if (raw.externalTexture !== undefined) {
     toDictionary(raw.externalTexture, `${path}.externalTexture`);
-    Object.assign(entry, EXTERNAL_TEXTURE_FIELDS, { kind: 'texture', external: true, memberCount: entry.memberCount + 1 });
+    Object.assign(entry, EXTERNAL_TEXTURE_FIELDS, {
+      kind: 'texture',
+      external: true,
+      memberCount: entry.memberCount + 1,
+    });
   }
   if (raw.sampler !== undefined) {
     const at = `${path}.sampler`;
@@ -55,9 +60,14 @@ function convertEntry(core, value, path) {
     const at = `${path}.storageTexture`;
     const texture = toDictionary(raw.storageTexture, at);
     Object.assign(entry, {
-      kind: 'storage-texture', memberCount: entry.memberCount + 1,
+      kind: 'storage-texture',
+      memberCount: entry.memberCount + 1,
       access: pick(texture, 'access', STORAGE_ACCESS, 'write-only', at),
-      format: requireFormatFeature(core, toEnum(required(texture.format, `${at}.format`), TEXTURE_FORMAT_NAMES, `${at}.format`), `${at}.format`),
+      format: requireFormatFeature(
+        core,
+        toEnum(required(texture.format, `${at}.format`), TEXTURE_FORMAT_NAMES, `${at}.format`),
+        `${at}.format`
+      ),
       viewDimension: pick(texture, 'viewDimension', VIEW_DIMENSIONS, '2d', at),
     });
   }
@@ -78,24 +88,39 @@ function convertEntry(core, value, path) {
 
 function validateEntry(core, entry, path) {
   const { binding, visibility, kind, memberCount } = entry;
-  if (memberCount !== 1) failValidation(path, 'needs exactly one of buffer, sampler, texture, storageTexture and externalTexture');
-  if (binding >= core.limits.maxBindingsPerBindGroup) {
-    failValidation(`${path}.binding`, `${binding} must be below maxBindingsPerBindGroup (${core.limits.maxBindingsPerBindGroup})`);
+  if (memberCount !== 1) {
+    failValidation(path, 'needs exactly one of buffer, sampler, texture, storageTexture and externalTexture');
   }
-  if ((visibility & ~ALL_STAGES) !== 0) failValidation(`${path}.visibility`, `0x${visibility.toString(16)} is not a set of shader stages`);
+  if (binding >= core.limits.maxBindingsPerBindGroup) {
+    failValidation(
+      `${path}.binding`,
+      `${binding} must be below maxBindingsPerBindGroup (${core.limits.maxBindingsPerBindGroup})`
+    );
+  }
+  if ((visibility & ~ALL_STAGES) !== 0) {
+    failValidation(`${path}.visibility`, `0x${visibility.toString(16)} is not a set of shader stages`);
+  }
   const isVertexVisible = (visibility & VERTEX) !== 0;
   if (kind === 'buffer' && entry.type === 'storage' && isVertexVisible) {
     failValidation(`${path}.visibility`, 'vertex shaders cannot use writable storage buffers');
   }
   if (kind === 'texture' && entry.multisampled) {
     if (entry.viewDimension !== '2d') failValidation(`${path}.texture.viewDimension`, 'must be 2d when multisampled');
-    if (entry.sampleType === 'float') failValidation(`${path}.texture.sampleType`, 'must not be float when multisampled');
+    if (entry.sampleType === 'float') {
+      failValidation(`${path}.texture.sampleType`, 'must not be float when multisampled');
+    }
   }
   if (kind === 'storage-texture') {
     const { access, format, viewDimension } = entry;
-    if (isVertexVisible && access !== 'read-only') failValidation(`${path}.visibility`, 'vertex shaders cannot write storage textures');
-    if (viewDimension.startsWith('cube')) failValidation(`${path}.storageTexture.viewDimension`, 'cube dimensions are not allowed');
-    if (!core.format(format).storage[access]) failValidation(`${path}.storageTexture.format`, `${format} does not support ${access} access`);
+    if (isVertexVisible && access !== 'read-only') {
+      failValidation(`${path}.visibility`, 'vertex shaders cannot write storage textures');
+    }
+    if (viewDimension.startsWith('cube')) {
+      failValidation(`${path}.storageTexture.viewDimension`, 'cube dimensions are not allowed');
+    }
+    if (!core.format(format).storage[access]) {
+      failValidation(`${path}.storageTexture.format`, `${format} does not support ${access} access`);
+    }
   }
 }
 
@@ -104,10 +129,19 @@ function validateSlotCounts(core, entryLists, path) {
   const { limits } = core;
   let dynamicUniform = 0;
   let dynamicStorage = 0;
-  const stages = [VERTEX, FRAGMENT, COMPUTE].map(stage => ({ stage, uniform: 0, storage: 0, sampler: 0, texture: 0, storageTexture: 0 }));
+  const stages = [VERTEX, FRAGMENT, COMPUTE].map(stage => ({
+    stage,
+    uniform: 0,
+    storage: 0,
+    sampler: 0,
+    texture: 0,
+    storageTexture: 0,
+  }));
   for (const entries of entryLists) {
     for (const entry of entries) {
-      if (entry.kind === 'buffer' && entry.hasDynamicOffset) entry.type === 'uniform' ? dynamicUniform++ : dynamicStorage++;
+      if (entry.kind === 'buffer' && entry.hasDynamicOffset) {
+        entry.type === 'uniform' ? dynamicUniform++ : dynamicStorage++;
+      }
       for (const count of stages) {
         if ((entry.visibility & count.stage) === 0) continue;
         if (entry.external) {
@@ -144,8 +178,10 @@ function validateSlotCounts(core, entryLists, path) {
 
 // === Shared records ===
 
-const KEY_FIELDS = Object.freeze(['binding', 'visibility', 'kind', 'external', 'type', 'hasDynamicOffset', 'minBindingSize',
-  'sampleType', 'viewDimension', 'multisampled', 'access', 'format']);
+const KEY_FIELDS = Object.freeze([
+  'binding', 'visibility', 'kind', 'external', 'type', 'hasDynamicOffset', 'minBindingSize', 'sampleType',
+  'viewDimension', 'multisampled', 'access', 'format',
+]);
 const layoutKey = entries => entries.map(entry => KEY_FIELDS.map(field => entry[field] ?? '').join(',')).join(';');
 
 /** The one record for this list of sorted, validated entries. It owns the driver layout. */
@@ -175,14 +211,20 @@ function layoutState(core, label, shared, token) {
 function createBindGroupLayout(core, rawDescriptor) {
   const raw = toDictionary(rawDescriptor, 'descriptor');
   const label = toLabel(raw);
-  const entries = toSequence(required(raw.entries, 'descriptor.entries'), 'descriptor.entries', (item, path) => convertEntry(core, item, path));
+  const entries = toSequence(
+    required(raw.entries, 'descriptor.entries'),
+    'descriptor.entries',
+    (item, path) => convertEntry(core, item, path)
+  );
   let shared = null;
   if (!core.isLost) {
     try {
       const seen = new Set();
       entries.forEach((entry, i) => {
         validateEntry(core, entry, `descriptor.entries[${i}]`);
-        if (seen.has(entry.binding)) failValidation(`descriptor.entries[${i}].binding`, `${entry.binding} is used twice`);
+        if (seen.has(entry.binding)) {
+          failValidation(`descriptor.entries[${i}].binding`, `${entry.binding} is used twice`);
+        }
         seen.add(entry.binding);
       });
       validateSlotCounts(core, [entries], 'descriptor.entries');
@@ -210,31 +252,64 @@ function pipelineLayoutState(core, label, groups, immediateSize) {
 function createPipelineLayout(core, rawDescriptor) {
   const raw = toDictionary(rawDescriptor, 'descriptor');
   const label = toLabel(raw);
-  const layouts = toSequence(required(raw.bindGroupLayouts, 'descriptor.bindGroupLayouts'), 'descriptor.bindGroupLayouts',
-    (item, path) => (item === null || item === undefined ? null : requireState(item, KIND.BIND_GROUP_LAYOUT, path)));
+  const layouts = toSequence(
+    required(raw.bindGroupLayouts, 'descriptor.bindGroupLayouts'),
+    'descriptor.bindGroupLayouts',
+    (item, path) =>
+      item === null || item === undefined ? null : requireState(item, KIND.BIND_GROUP_LAYOUT, path)
+  );
   const immediateSize = raw.immediateSize === undefined ? 0 : toU32(raw.immediateSize, 'descriptor.immediateSize');
   if (!core.isLost) {
     try {
       const { maxBindGroups, maxImmediateSize } = core.limits;
-      if (layouts.length > maxBindGroups) failValidation('descriptor.bindGroupLayouts', `${layouts.length} exceed maxBindGroups (${maxBindGroups})`);
+      if (layouts.length > maxBindGroups) {
+        failValidation(
+          'descriptor.bindGroupLayouts',
+          `${layouts.length} exceed maxBindGroups (${maxBindGroups})`
+        );
+      }
       layouts.forEach((layout, i) => {
         if (layout === null) return;
         requireUsable(layout, core, `descriptor.bindGroupLayouts[${i}]`);
-        if (layout.token !== layout.shared) failValidation(`descriptor.bindGroupLayouts[${i}]`, 'belongs to a pipeline with an automatic layout');
+        if (layout.token !== layout.shared) {
+          failValidation(
+            `descriptor.bindGroupLayouts[${i}]`,
+            'belongs to a pipeline with an automatic layout'
+          );
+        }
       });
-      validateSlotCounts(core, layouts.flatMap(layout => (layout === null ? [] : [layout.shared.entries])), 'descriptor.bindGroupLayouts');
-      if (immediateSize % IMMEDIATE_ALIGNMENT !== 0) failValidation('descriptor.immediateSize', 'must be a multiple of 4');
-      if (immediateSize > maxImmediateSize) failValidation('descriptor.immediateSize', `${immediateSize} exceeds maxImmediateSize (${maxImmediateSize})`);
+      validateSlotCounts(
+        core,
+        layouts.flatMap(layout => (layout === null ? [] : [layout.shared.entries])),
+        'descriptor.bindGroupLayouts'
+      );
+      if (immediateSize % IMMEDIATE_ALIGNMENT !== 0) {
+        failValidation('descriptor.immediateSize', 'must be a multiple of 4');
+      }
+      if (immediateSize > maxImmediateSize) {
+        failValidation(
+          'descriptor.immediateSize',
+          `${immediateSize} exceeds maxImmediateSize (${maxImmediateSize})`
+        );
+      }
       const groups = layouts.map(layout => (layout === null || layout.shared.entries.length === 0 ? null : layout));
       return new GPUPipelineLayout(CONSTRUCT, pipelineLayoutState(core, label, groups, immediateSize));
     } catch (error) {
       core.capture(error);
     }
   }
-  return new GPUPipelineLayout(CONSTRUCT, { kind: KIND.PIPELINE_LAYOUT, label, device: core, valid: false, native: null, groups: [], immediateSize });
+  return new GPUPipelineLayout(CONSTRUCT, {
+    kind: KIND.PIPELINE_LAYOUT,
+    label,
+    device: core,
+    valid: false,
+    native: null,
+    groups: [],
+    immediateSize,
+  });
 }
 
 export {
-  EXTERNAL_TEXTURE_FIELDS, GPUBindGroupLayout, GPUPipelineLayout, createBindGroupLayout, createPipelineLayout, layoutState,
-  pipelineLayoutState, sharedLayout, validateEntry, validateSlotCounts, wrapLayout,
+  EXTERNAL_TEXTURE_FIELDS, GPUBindGroupLayout, GPUPipelineLayout, createBindGroupLayout, createPipelineLayout,
+  layoutState, pipelineLayoutState, sharedLayout, validateEntry, validateSlotCounts, wrapLayout,
 };

@@ -118,7 +118,10 @@ function requireContract(condition, message) {
   if (!condition) throw new TypeError(`driver contract: ${message}`);
 }
 
-/** Check a driver returned by `adapter.openDevice` once, before the frontend uses it. */
+/**
+ * Check a driver returned by `adapter.openDevice` once, before the frontend uses it. The compiler checks
+ * `wgslTarget`.
+ */
 function checkDriver(driver) {
   requireContract(driver !== null && typeof driver === 'object', 'openDevice must return a driver');
   requireContract(typeof driver.name === 'string', 'driver.name must be a string');
@@ -129,8 +132,11 @@ function checkDriver(driver) {
     requireContract(driver[method] === undefined || typeof driver[method] === 'function',
       `driver.${method} must be a function when present`);
   }
-  requireContract((driver.recordCommands === undefined) === (driver.submitRecording === undefined) &&
-    (driver.recordCommands === undefined) === (driver.releaseRecording === undefined), 'recording needs all three of its methods');
+  requireContract(
+    (driver.recordCommands === undefined) === (driver.submitRecording === undefined) &&
+      (driver.recordCommands === undefined) === (driver.releaseRecording === undefined),
+    'recording needs all three of its methods'
+  );
   for (const [trait, type] of Object.entries(DRIVER_TRAITS)) {
     requireContract(typeof driver.traits?.[trait] === type, `driver.traits.${trait} must be a ${type}`);
   }

@@ -57,7 +57,18 @@ class VulkanStaging {
     try {
       const slice = memory.allocate(slot, PLACEMENT.UPLOAD);
       counters.stagingChunks++;
-      return { slot, slice, memory: slice.block.memory, base: slice.offset, size, used: 0, offset: 0, serial: 0, readEpoch: 0, writeEpoch: 0 };
+      return {
+        slot,
+        slice,
+        memory: slice.block.memory,
+        base: slice.offset,
+        size,
+        used: 0,
+        offset: 0,
+        serial: 0,
+        readEpoch: 0,
+        writeEpoch: 0,
+      };
     } catch (error) {
       objects.destroy(slot);
       throw error;

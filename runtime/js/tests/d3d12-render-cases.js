@@ -87,6 +87,22 @@ async function depthAndStencil(driver) {
 const samplesOf = (driver, view) => evaluate(driver, { view, type: view.texture.info.hasDepth ? 'Texture2DMS<float>' : 'Texture2DMS<float4>' },
   [0, 1, 2, 3].map((i) => `t.Load(int2(1, 0), ${i})${view.texture.info.hasDepth ? '' : '.r'}`));
 
+/** What a shader writes to frag_depth is clamped to the viewport's depth range, whatever clips the depth of the triangle. */
+async function depthRange(driver) {
+  const values = [-1, 0, 0.1, 0.9, 2], width = values.length, height = 3;
+  const row = (y) => [C.SET_SCISSOR_RECT, 0, y, width, 1, ...FULL_DRAW], viewport = (near, far) => [C.SET_VIEWPORT, 0, 0, width, height, near, far];
+  for (const unclippedDepth of [false, true]) {
+    const { texture, view } = target(driver, [width, height], 'depth32float');
+    const writer = pipeline(driver, { targets: [], primitive: { unclippedDepth }, depthStencil: depthState({ depthWriteEnabled: true }),
+      fragment: `static const float values[${width}] = { ${values.join()} }; float main(float4 at : SV_Position) : SV_Depth { return values[uint(at.x)]; }` });
+    render(driver, pass([], { width, height, depthStencilAttachment: depth(view) }), C.SET_RENDER_PIPELINE, writer,
+      ...row(0), ...viewport(0.25, 0.75), ...row(1), ...viewport(0.5, 0.5), ...row(2));
+    const stored = new Float32Array((await pixels(driver, texture, [width, height], 0, 'depth-only')).buffer);
+    assert.deepEqual([0, 1, 2].map((y) => [...stored.subarray(y * width, (y + 1) * width)]),
+      [[0, 0, Math.fround(0.1), Math.fround(0.9), 1], [0.25, 0.25, 0.25, 0.75, 0.75], Array(width).fill(0.5)], `unclippedDepth ${unclippedDepth}`);
+  }
+}
+
 async function multisampling(driver) {
   const size = [2, 1], many = target(driver, size, 'rgba8unorm', { sampleCount: 4, usage: 0x14 }), one = target(driver, size), four = { width: 2, height: 1, sampleCount: 4 };
   const half = pipeline(driver, { multisample: { count: 4 }, fragment: `struct Out { float4 c : SV_Target0; uint m : SV_Coverage; };
@@ -196,6 +212,7 @@ const RENDER_CASES = Object.freeze([
   ['vertex, instance and zero-stride buffers, index formats and restarts', vertexInputs],
   ['blending, blend constant and write masks', blending],
   ['depth and stencil tests, and a read-only attachment that the shader also reads', depthAndStencil],
+  ['frag_depth is clamped to the depth range of the viewport', depthRange],
   ['multisampling: coverage, sample masks, resolve and discarded samples', multisampling, { allowed: [EMPTY_SAMPLE_MASK] }],
   ['slices of a 3D texture', volumeSlices],
   ['points and lines', pointsAndLines],

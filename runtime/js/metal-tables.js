@@ -3,6 +3,7 @@ import { STAGE } from './metal-bindings.js';
 import { NO_STAGE, OP } from './metal-stream.js';
 import { MAX_BIND_GROUPS } from './native-bound-state.js';
 
+const DEPTH_RANGE_SLOT = 28; // of the fragment stage. Vertex buffers take the same slot of the vertex stage.
 const IMMEDIATES_SLOT = 29;
 const SIZES_SLOT = 30;
 const TWO_32 = 2 ** 32;
@@ -75,4 +76,4 @@ class StageTables {
   }
 }
 
-export { StageTables };
+export { DEPTH_RANGE_SLOT, StageTables };

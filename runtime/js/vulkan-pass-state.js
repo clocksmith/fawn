@@ -72,7 +72,9 @@ class VulkanPassState {
     if (this.dirty) {
       for (let i = 0; i < layout.groupCount; i++) {
         const group = this.groups[i];
-        if (group && this.dirty >>> i & 1) stream.bindSet(bindPoint, layout.slot, i, group.set, this.offsets[i], this.offsetCounts[i]);
+        if (group && (this.dirty >>> i) & 1) {
+          stream.bindSet(bindPoint, layout.slot, i, group.set, this.offsets[i], this.offsetCounts[i]);
+        }
       }
       this.dirty = 0;
     }

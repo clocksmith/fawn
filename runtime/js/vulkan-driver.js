@@ -21,9 +21,14 @@ function unsupported(what) {
 }
 
 class VulkanDriver {
-  constructor(native, adapter, { onLost }) {
+  constructor(native, adapter, { onLost, wgslTarget }) {
     this.name = 'vulkan';
-    this.traits = Object.freeze({ timestampPeriod: adapter.timestampPeriod, checksIndirectDispatch: false, checksIndirectDraw: false });
+    this.wgslTarget = wgslTarget;
+    this.traits = Object.freeze({
+      timestampPeriod: adapter.timestampPeriod,
+      checksIndirectDispatch: false,
+      checksIndirectDraw: false,
+    });
     this.queue = new VulkanQueue(native, adapter, onLost);
     this.clampsDepth = ['depthClamp', 'depthClipEnable'].every(name => adapter.features.has(name));
     this.buffers = new VulkanBuffers(this.queue);
@@ -38,22 +43,46 @@ class VulkanDriver {
 
   // === Buffers ===
 
-  createBuffer(descriptor) { return this.buffers.create(descriptor); }
-  destroyBuffer(buffer) { this.buffers.destroy(buffer); }
-  mapBuffer(buffer) { return this.buffers.map(buffer); }
-  readMapped(buffer, offset, target) { this.buffers.readMapped(buffer, offset, target); }
-  writeMapped(buffer, offset, source) { this.buffers.writeMapped(buffer, offset, source); }
+  createBuffer(descriptor) {
+    return this.buffers.create(descriptor);
+  }
+  destroyBuffer(buffer) {
+    this.buffers.destroy(buffer);
+  }
+  mapBuffer(buffer) {
+    return this.buffers.map(buffer);
+  }
+  readMapped(buffer, offset, target) {
+    this.buffers.readMapped(buffer, offset, target);
+  }
+  writeMapped(buffer, offset, source) {
+    this.buffers.writeMapped(buffer, offset, source);
+  }
   unmapBuffer() {} // writes reach the device with the next submission
-  writeBuffer(buffer, offset, bytes) { this.buffers.write(buffer, offset, bytes); }
+  writeBuffer(buffer, offset, bytes) {
+    this.buffers.write(buffer, offset, bytes);
+  }
 
   // === Textures and samplers ===
 
-  createTexture(descriptor) { return this.images.createTexture(descriptor); }
-  destroyTexture(texture) { this.images.destroyTexture(texture); }
-  createTextureView(texture, descriptor) { return this.images.createView(texture, descriptor); }
-  releaseTextureView(view) { this.images.releaseView(view); }
-  createSampler(descriptor) { return this.samplers.create(descriptor); }
-  releaseSampler(sampler) { this.samplers.release(sampler); }
+  createTexture(descriptor) {
+    return this.images.createTexture(descriptor);
+  }
+  destroyTexture(texture) {
+    this.images.destroyTexture(texture);
+  }
+  createTextureView(texture, descriptor) {
+    return this.images.createView(texture, descriptor);
+  }
+  releaseTextureView(view) {
+    this.images.releaseView(view);
+  }
+  createSampler(descriptor) {
+    return this.samplers.create(descriptor);
+  }
+  releaseSampler(sampler) {
+    this.samplers.release(sampler);
+  }
 
   writeTexture(destination, bytes, layout) {
     this.copies.write(destination, bytes, layout);
@@ -62,26 +91,52 @@ class VulkanDriver {
 
   // === Bindings and pipelines ===
 
-  createBindGroupLayout(descriptor) { return this.bindings.createBindGroupLayout(descriptor); }
-  releaseBindGroupLayout(layout) { this.bindings.releaseBindGroupLayout(layout); }
-  createPipelineLayout(descriptor) { return this.bindings.createPipelineLayout(descriptor); }
-  releasePipelineLayout(layout) { this.bindings.releasePipelineLayout(layout); }
-  createBindGroup(descriptor) { return this.bindings.createBindGroup(descriptor); }
-  releaseBindGroup(group) { this.bindings.releaseBindGroup(group); }
-  createComputePipeline(descriptor) { return createComputePipeline(this.queue.objects, descriptor); }
-  releaseComputePipeline(pipeline) { this.queue.retire(pipeline.slot); }
-  createRenderPipeline(descriptor) { return createRenderPipeline(this.queue, this.images.formats, this.clampsDepth, descriptor); }
-  releaseRenderPipeline(pipeline) { this.queue.retire(pipeline.slot); }
+  createBindGroupLayout(descriptor) {
+    return this.bindings.createBindGroupLayout(descriptor);
+  }
+  releaseBindGroupLayout(layout) {
+    this.bindings.releaseBindGroupLayout(layout);
+  }
+  createPipelineLayout(descriptor) {
+    return this.bindings.createPipelineLayout(descriptor);
+  }
+  releasePipelineLayout(layout) {
+    this.bindings.releasePipelineLayout(layout);
+  }
+  createBindGroup(descriptor) {
+    return this.bindings.createBindGroup(descriptor);
+  }
+  releaseBindGroup(group) {
+    this.bindings.releaseBindGroup(group);
+  }
+  createComputePipeline(descriptor) {
+    return createComputePipeline(this.queue.objects, descriptor);
+  }
+  releaseComputePipeline(pipeline) {
+    this.queue.retire(pipeline.slot);
+  }
+  createRenderPipeline(descriptor) {
+    return createRenderPipeline(this.queue, this.images.formats, this.clampsDepth, descriptor);
+  }
+  releaseRenderPipeline(pipeline) {
+    this.queue.retire(pipeline.slot);
+  }
 
   // === Queries ===
 
-  createQuerySet(descriptor) { return this.queries.create(descriptor); }
-  destroyQuerySet(querySet) { this.queries.destroy(querySet); }
+  createQuerySet(descriptor) {
+    return this.queries.create(descriptor);
+  }
+  destroyQuerySet(querySet) {
+    this.queries.destroy(querySet);
+  }
 
   // === Queue ===
 
   submit(commandBuffers) {
-    const { queue } = this, { stream } = queue, { length } = stream;
+    const { queue } = this;
+    const { stream } = queue;
+    const { length } = stream;
     this.images.beginRecording();
     this.queries.beginRecording();
     try {
@@ -101,12 +156,24 @@ class VulkanDriver {
     queue.flush();
   }
 
-  recordCommands(commandBuffers) { return new VulkanRecording(this, commandBuffers); }
-  submitRecording(recording) { recording.submit(); }
-  releaseRecording(recording) { recording.release(); }
+  recordCommands(commandBuffers) {
+    return new VulkanRecording(this, commandBuffers);
+  }
+  submitRecording(recording) {
+    recording.submit();
+  }
+  releaseRecording(recording) {
+    recording.release();
+  }
 
   record(commands) {
-    const { compute, copies, queries, render, queue: { stream } } = this;
+    const {
+      compute,
+      copies,
+      queries,
+      render,
+      queue: { stream },
+    } = this;
     let timestampWrites = null; // of the open compute pass
     for (let i = 0; i < commands.length;) {
       switch (commands[i]) {
@@ -117,15 +184,33 @@ class VulkanDriver {
           break;
         case COMMAND.COPY_BUFFER_TO_BUFFER:
           this.copyBuffers(commands[i + 1], commands[i + 3], commands[i + 4], commands[i + 5]);
-          stream.copyBuffer(commands[i + 1].slot, commands[i + 2], commands[i + 3].slot, commands[i + 4], commands[i + 5]);
+          stream.copyBuffer(
+            commands[i + 1].slot,
+            commands[i + 2],
+            commands[i + 3].slot,
+            commands[i + 4],
+            commands[i + 5]
+          );
           i += 6;
           break;
         case COMMAND.COPY_BUFFER_TO_TEXTURE:
-        case COMMAND.COPY_TEXTURE_TO_BUFFER: this.copyBufferTexture(commands[i] === COMMAND.COPY_BUFFER_TO_TEXTURE, commands[i + 1]); i += 2; break;
-        case COMMAND.COPY_TEXTURE_TO_TEXTURE: copies.textureTexture(commands[i + 1]); i += 2; break;
+        case COMMAND.COPY_TEXTURE_TO_BUFFER:
+          this.copyBufferTexture(commands[i] === COMMAND.COPY_BUFFER_TO_TEXTURE, commands[i + 1]);
+          i += 2;
+          break;
+        case COMMAND.COPY_TEXTURE_TO_TEXTURE:
+          copies.textureTexture(commands[i + 1]);
+          i += 2;
+          break;
         case COMMAND.RESOLVE_QUERY_SET:
           this.writeWithCopy(commands[i + 4], commands[i + 5], commands[i + 3] * QUERY_BYTES);
-          queries.resolve(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4], commands[i + 5]);
+          queries.resolve(
+            commands[i + 1],
+            commands[i + 2],
+            commands[i + 3],
+            commands[i + 4],
+            commands[i + 5]
+          );
           i += 6;
           break;
         case COMMAND.BEGIN_RENDER_PASS:
@@ -140,27 +225,46 @@ class VulkanDriver {
           compute.begin();
           i += 2;
           break;
-        case COMMAND.END_COMPUTE_PASS: queries.endPass(timestampWrites); i += 1; break;
-        case COMMAND.SET_COMPUTE_PIPELINE: compute.state.pipeline = commands[i + 1]; i += 2; break;
+        case COMMAND.END_COMPUTE_PASS:
+          queries.endPass(timestampWrites);
+          i += 1;
+          break;
+        case COMMAND.SET_COMPUTE_PIPELINE:
+          compute.state.pipeline = commands[i + 1];
+          i += 2;
+          break;
         case COMMAND.SET_BIND_GROUP:
           compute.state.setGroup(commands[i + 1], commands[i + 2], commands, i + 4, commands[i + 3]);
           i += 4 + commands[i + 3];
           break;
-        case COMMAND.SET_IMMEDIATES: compute.state.setImmediates(commands[i + 1], commands[i + 2]); i += 3; break;
-        case COMMAND.DISPATCH: compute.dispatch(commands[i + 1], commands[i + 2], commands[i + 3]); i += 4; break;
-        case COMMAND.DISPATCH_INDIRECT: compute.dispatchIndirect(commands[i + 1], commands[i + 2]); i += 3; break;
+        case COMMAND.SET_IMMEDIATES:
+          compute.state.setImmediates(commands[i + 1], commands[i + 2]);
+          i += 3;
+          break;
+        case COMMAND.DISPATCH:
+          compute.dispatch(commands[i + 1], commands[i + 2], commands[i + 3]);
+          i += 4;
+          break;
+        case COMMAND.DISPATCH_INDIRECT:
+          compute.dispatchIndirect(commands[i + 1], commands[i + 2]);
+          i += 3;
+          break;
         case COMMAND.PUSH_DEBUG_GROUP:
         case COMMAND.POP_DEBUG_GROUP:
         case COMMAND.INSERT_DEBUG_MARKER:
           i += commandLength(commands, i);
           break;
-        default: throw unsupported(`the ${COMMAND_NAMES[commands[i]] ?? commands[i]} command`);
+        default:
+          throw unsupported(`the ${COMMAND_NAMES[commands[i]] ?? commands[i]} command`);
       }
     }
   }
 
   copyBuffers(source, target, offset, length) {
-    const { buffers, queue: { serial, tracker } } = this;
+    const {
+      buffers,
+      queue: { serial, tracker },
+    } = this;
     if (source.needsZero) buffers.zero(source);
     if (target.needsZero) buffers.overwrite(target, offset, length);
     tracker.copy(source, target);
@@ -193,9 +297,19 @@ class VulkanDriver {
     for (let i = 0; i < views.length; i++) if (views[i].texture.missing) this.images.ensureView(views[i]);
   }
 
-  onSubmittedWorkDone() { return this.queue.wait(this.queue.stream.length ? this.queue.serial : this.queue.submitted); }
-  close() { return this.queue.close(); }
-  diagnostics() { return { ...this.queue.counters, submitted: this.queue.submitted, retired: this.queue.retired.length - this.queue.retiredStart }; }
+  onSubmittedWorkDone() {
+    return this.queue.wait(this.queue.stream.length ? this.queue.serial : this.queue.submitted);
+  }
+  close() {
+    return this.queue.close();
+  }
+  diagnostics() {
+    return {
+      ...this.queue.counters,
+      submitted: this.queue.submitted,
+      retired: this.queue.retired.length - this.queue.retiredStart,
+    };
+  }
 }
 
 export { VulkanDriver };

@@ -2,7 +2,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { denseSlots } from './wgsl-msl.js';
-import { createWGSLModule, generateHLSL, generateMSL, generateSPIRV, reflectWGSL } from './wgsl.js';
+import {
+  HLSL_TARGET, MSL_TARGET, SPIRV_ROBUST_TARGET, SPIRV_TARGET,
+  createWGSLModule, generateHLSL, generateMSL, generateSPIRV, reflectWGSL,
+} from './wgsl.js';
 
 const source = `
 @id(7) override count: u32;
@@ -122,5 +125,48 @@ test('generator options are checked and never ignored', () => {
     assert.throws(() => generateMSL(module, fragment, { sampleMask: value }), TypeError);
     assert.throws(() => generateMSL(module, fragment, { depthRangeSlot: value }), TypeError);
     assert.throws(() => generateHLSL(module, vertex, { interstageMask: value }), TypeError);
+  }
+});
+
+test('the target of a module changes no result except the bounds of buffers on robust devices', () => {
+  const stage = { stage: 'compute', entryPoint: 'main', constants: { 7: 4 } };
+  const plain = createWGSLModule(source);
+  const spirv = [...generateSPIRV(plain, stage).spirv];
+  const { msl } = generateMSL(plain, stage), { hlsl } = generateHLSL(plain, stage);
+  for (const target of [SPIRV_TARGET, SPIRV_ROBUST_TARGET, MSL_TARGET, HLSL_TARGET]) {
+    const module = createWGSLModule(source, { target });
+    assert.deepEqual(reflectWGSL(module, stage), reflectWGSL(plain, stage));
+    // The order of the calls must not matter, or a module could lose its checks without asking for that.
+    assert.equal(generateMSL(module, stage).msl, msl);
+    assert.equal(generateHLSL(module, stage).hlsl, hlsl);
+    const words = [...generateSPIRV(module, stage).spirv];
+    if (target === SPIRV_ROBUST_TARGET) assert.ok(words.length < spirv.length);
+    else assert.deepEqual(words, spirv);
+  }
+  for (const target of [null, 'spirv', {}]) assert.throws(() => createWGSLModule(source, { target }), TypeError);
+});
+
+test('robust devices keep every check that does not depend on the size of a binding', () => {
+  const minimum = 38; // GLSL.std.450 UMin
+  const checks = (body, target) => {
+    const module = createWGSLModule(`struct Item { list: array<u32, 4>, lanes: vec4u }
+      @group(0) @binding(0) var<storage, read_write> items: array<Item>;
+      var<workgroup> shared_list: array<u32, 4>; var<private> own: array<u32, 4>;
+      @compute @workgroup_size(1) fn main(@builtin(global_invocation_id) id: vec3u) { let i = id.x; ${body} }`, { target });
+    const { spirv } = generateSPIRV(module, { stage: 'compute', entryPoint: 'main' });
+    let count = 0;
+    for (let at = 5; at < spirv.length; at += spirv[at] >>> 16) {
+      if ((spirv[at] & 0xffff) === 12 && spirv[at + 4] === minimum) count++;
+    }
+    return count;
+  };
+  for (const [body, usual, robust] of [
+    ['items[i].list[0] = 1u;', 1, 0],
+    ['items[i].list[i] = 1u;', 2, 1],
+    ['items[i].lanes[i] = 1u;', 2, 1],
+    ['shared_list[i] = 1u; own[i] = 1u; items[0].list[0] = shared_list[0] + own[0];', 2, 2],
+  ]) {
+    assert.equal(checks(body, SPIRV_TARGET), usual, body);
+    assert.equal(checks(body, SPIRV_ROBUST_TARGET), robust, body);
   }
 });

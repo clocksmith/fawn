@@ -53,8 +53,28 @@ node tests/run-cts.mjs /absolute/webgpu-cts node software            # the chose
 node tests/run-cts.mjs /absolute/webgpu-cts node software --all      # every file
 ```
 
-It ends with an error when a case fails, warns or is skipped. `DOE_JS_CTS_WORKERS` and `DOE_JS_CTS_TIMEOUT_MS` set how many files
-run at once and how long one may take.
+Without `--all`, any case that fails, warns or is skipped is an error. With it, the failed cases are compared with two lists, and
+only two things are an error: a failure on neither list, and a file that did not finish.
+
+| List | What it holds |
+| --- | --- |
+| [`outdated.json`](../c/integration/cts/outdated.json) | Cases where the suite itself is wrong. Both runtimes share it. |
+| [`cts-expected.json`](tests/cts-expected.json) | Cases that a graphics driver or a host makes fail |
+
+Each group has a reason, and a condition where it applies only to some machines. A listed case still counts as a failure in the
+totals, never as a pass.
+
+`--match <regex>` picks files. `--revision <commit>` runs another revision of the suite; the lists don't apply there, so every
+failure is reported. `DOE_JS_CTS_WORKERS` and `DOE_JS_CTS_TIMEOUT_MS` set how many files run at once and how long one may take.
+
+### Speed
+
+```sh
+DOE_WEBGPU_LIB=/absolute/libwebgpu_doe_c.so node tests/first-pipelines.js   # start-up, in new processes
+npm run bench:runtimes                                                      # in packages/doe-gpu: a running app
+```
+
+Both take turns between the C and JavaScript runtimes, so that a busy machine slows both.
 
 ## Style
 

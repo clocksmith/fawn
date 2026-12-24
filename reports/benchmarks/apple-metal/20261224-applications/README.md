@@ -37,8 +37,8 @@ is faster. Brackets hold 95% intervals.
 | umap | JavaScript | 157.29 | 139.52 | 1.13 (1.111 to 1.144) | 0.89 (0.87 to 0.90) | 0.90 (0.90 to 0.91) | identical | faster, bar not met: speedup |
 | text-generation | C | 4053.22 | 3732.08 | 1.09 (1.069 to 1.103) | 0.91 (0.89 to 0.93) | 0.95 (0.90 to 1.00) | identical | faster, bar not met: speedup |
 
-`text-generation` ran only with the C runtime, because the JavaScript runtime has
-no half precision yet. Dawn against Dawn stayed inside 0.95 to 1.05 everywhere:
+`text-generation` ran only with the C runtime, because the JavaScript runtime had
+no half precision at the measured commit. Dawn against Dawn stayed inside 0.95 to 1.05 everywhere:
 the lowest bound is 0.972, for `mobilenet`, and the highest 1.039, for
 `spiking-network`.
 

@@ -1,0 +1,81 @@
+{
+ "note": "Failures of the pinned suite that the runtime cannot fix, with the reason for each. Cases where the suite itself is wrong are in runtime/c/integration/cts/outdated.json, which both runtimes share. Listed cases stay failures and are never counted as passes. A group applies only where its `when` holds; cts-expectations.js checks it. Remove a case when it passes.",
+ "suiteRevision": "09fdb847d90d0b5bfe57068ce2eb9283cb77fc7f",
+ "groups": [
+  {
+   "reason": "Mesa's software driver converts 8-bit normalized texels as v * (1 / 255), up to 1.25 units in the last place from the correctly rounded value the suite expects.",
+   "evidence": "All 256 values read through a storage and a sampled texture match that formula on both runtimes. All cases pass on a physical AMD GPU.",
+   "when": "software-vulkan",
+   "cases": [
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8snorm\";shaderStage=\"compute\";dimension=\"1d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8snorm\";shaderStage=\"compute\";dimension=\"2d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8snorm\";shaderStage=\"compute\";dimension=\"2d\";depthOrArrayLayers=2",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8snorm\";shaderStage=\"compute\";dimension=\"3d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8snorm\";shaderStage=\"compute\";dimension=\"3d\";depthOrArrayLayers=2",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8snorm\";shaderStage=\"fragment\";dimension=\"1d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8snorm\";shaderStage=\"fragment\";dimension=\"2d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8snorm\";shaderStage=\"fragment\";dimension=\"2d\";depthOrArrayLayers=2",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8snorm\";shaderStage=\"fragment\";dimension=\"3d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8snorm\";shaderStage=\"fragment\";dimension=\"3d\";depthOrArrayLayers=2",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8snorm\";shaderStage=\"vertex\";dimension=\"1d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8snorm\";shaderStage=\"vertex\";dimension=\"2d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8snorm\";shaderStage=\"vertex\";dimension=\"2d\";depthOrArrayLayers=2",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8snorm\";shaderStage=\"vertex\";dimension=\"3d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8snorm\";shaderStage=\"vertex\";dimension=\"3d\";depthOrArrayLayers=2",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8unorm\";shaderStage=\"compute\";dimension=\"1d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8unorm\";shaderStage=\"compute\";dimension=\"2d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8unorm\";shaderStage=\"compute\";dimension=\"2d\";depthOrArrayLayers=2",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8unorm\";shaderStage=\"compute\";dimension=\"3d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8unorm\";shaderStage=\"compute\";dimension=\"3d\";depthOrArrayLayers=2",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8unorm\";shaderStage=\"fragment\";dimension=\"1d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8unorm\";shaderStage=\"fragment\";dimension=\"2d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8unorm\";shaderStage=\"fragment\";dimension=\"2d\";depthOrArrayLayers=2",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8unorm\";shaderStage=\"fragment\";dimension=\"3d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8unorm\";shaderStage=\"fragment\";dimension=\"3d\";depthOrArrayLayers=2",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8unorm\";shaderStage=\"vertex\";dimension=\"1d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8unorm\";shaderStage=\"vertex\";dimension=\"2d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8unorm\";shaderStage=\"vertex\";dimension=\"2d\";depthOrArrayLayers=2",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8unorm\";shaderStage=\"vertex\";dimension=\"3d\";depthOrArrayLayers=1",
+    "webgpu:api,operation,storage_texture,read_only:basic:format=\"rgba8unorm\";shaderStage=\"vertex\";dimension=\"3d\";depthOrArrayLayers=2"
+   ]
+  },
+  {
+   "reason": "Mesa's software driver does not clamp the lowest snorm value when a vertex buffer steps per instance: -128 reads as -1.00787 instead of -1.",
+   "evidence": "The same bytes read as -1 when the buffer steps per vertex, on both runtimes. All cases pass on a physical AMD GPU.",
+   "when": "software-vulkan",
+   "cases": [
+    "webgpu:api,operation,vertex_state,correctness:array_stride_zero:format=\"snorm16x2\"",
+    "webgpu:api,operation,vertex_state,correctness:array_stride_zero:format=\"snorm16x4\"",
+    "webgpu:api,operation,vertex_state,correctness:array_stride_zero:format=\"snorm8x2\"",
+    "webgpu:api,operation,vertex_state,correctness:array_stride_zero:format=\"snorm8x4\""
+   ]
+  },
+  {
+   "reason": "65,536 passes take the software GPU longer than the suite waits for an error scope. A fast or idle machine can pass.",
+   "evidence": "Of 12.6 seconds, 12.3 are the GPU running the passes. The C runtime takes 15.9 seconds.",
+   "when": "software-vulkan",
+   "cases": [
+    "webgpu:api,operation,command_buffer,queries,timestampQuery:many_query_sets:numQuerySets=65536;stage=\"compute\"",
+    "webgpu:api,operation,command_buffer,queries,timestampQuery:many_query_sets:numQuerySets=65536;stage=\"render\""
+   ]
+  },
+  {
+   "reason": "The suite expects a TypeError when a mapped range is in a transfer list. Node refuses the transfer with a DataCloneError.",
+   "evidence": "worker_threads.markAsUntransferable is the only way Node offers to refuse it.",
+   "when": "node",
+   "cases": [
+    "webgpu:api,operation,buffers,map_ArrayBuffer:postMessage:transfer=true;mapMode=\"READ\"",
+    "webgpu:api,operation,buffers,map_ArrayBuffer:postMessage:transfer=true;mapMode=\"WRITE\""
+   ]
+  },
+  {
+   "reason": "Bun cannot refuse to transfer a mapped range. The transfer succeeds, and what the app wrote to the range is lost.",
+   "evidence": "worker_threads.markAsUntransferable throws ERR_NOT_IMPLEMENTED in Bun 1.3.10.",
+   "when": "bun",
+   "cases": [
+    "webgpu:api,operation,buffers,map_ArrayBuffer:postMessage:transfer=true;mapMode=\"READ\"",
+    "webgpu:api,operation,buffers,map_ArrayBuffer:postMessage:transfer=true;mapMode=\"WRITE\""
+   ]
+  }
+ ]
+}

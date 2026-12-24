@@ -7,7 +7,9 @@ import { GPUBufferUsage as B, GPUMapMode, GPUTextureUsage as T } from './gpu-con
 import { gpuWithDriver, readWords, skipReason, submit } from './tests/frontend-fixture.js';
 import { testUnless } from './tests/test-unless.js';
 
-const SHADER = '@group(0) @binding(0) var<storage, read_write> data: array<u32>; @compute @workgroup_size(1) fn main() { data[0] += 1u; }';
+const SHADER = `
+  @group(0) @binding(0) var<storage, read_write> data: array<u32>;
+  @compute @workgroup_size(1) fn main() { data[0] += 1u; }`;
 const fail = code => () => { throw new DriverError(code, 'the driver says no'); };
 
 function driverTest(name, change, body) {
@@ -41,7 +43,9 @@ driverTest('a driver out of memory is an out-of-memory error, and the buffer is 
   driver.createBuffer = fail(DRIVER_ERROR.OUT_OF_MEMORY);
 }, async device => {
   let buffer;
-  const [error, ...rest] = await errorsOf(device, () => { buffer = device.createBuffer({ size: 16, usage: B.COPY_DST }); });
+  const [error, ...rest] = await errorsOf(device, () => {
+    buffer = device.createBuffer({ size: 16, usage: B.COPY_DST });
+  });
   assert.equal(error.constructor.name, 'GPUOutOfMemoryError');
   assert.deepEqual(rest, []);
   const [use] = await errorsOf(device, () => device.queue.writeBuffer(buffer, 0, new Uint8Array(4)));
@@ -59,21 +63,28 @@ driverTest('a pipeline the driver cannot build is an internal error, sync and as
   await assert.rejects(device.createComputePipelineAsync(descriptor), { name: 'GPUPipelineError', reason: 'internal' });
 });
 
-driverTest('a device the driver loses rejects pending maps, reports no errors and ignores later calls', () => {}, async (device, { options }) => {
-  const buffer = device.createBuffer({ size: 16, usage: B.MAP_READ | B.COPY_DST });
-  submit(device, encoder => encoder.clearBuffer(buffer));
-  const mapping = buffer.mapAsync(GPUMapMode.READ);
-  options.onLost('the GPU is gone');
-  await assert.rejects(mapping, { name: 'AbortError' });
-  const { reason, message } = await device.lost;
-  assert.equal(reason, 'unknown');
-  assert.match(message, /the GPU is gone/);
-  assert.deepEqual(await errorsOf(device, () => {
-    device.createBuffer({ size: 3, usage: 0 });
+driverTest(
+  'a device the driver loses rejects pending maps, reports no errors and ignores later calls',
+  () => {},
+  async (device, { options }) => {
+    const buffer = device.createBuffer({ size: 16, usage: B.MAP_READ | B.COPY_DST });
     submit(device, encoder => encoder.clearBuffer(buffer));
-  }), []);
-  await device.queue.onSubmittedWorkDone();
-});
+    const mapping = buffer.mapAsync(GPUMapMode.READ);
+    options.onLost('the GPU is gone');
+    await assert.rejects(mapping, { name: 'AbortError' });
+    const { reason, message } = await device.lost;
+    assert.equal(reason, 'unknown');
+    assert.match(message, /the GPU is gone/);
+    assert.deepEqual(
+      await errorsOf(device, () => {
+        device.createBuffer({ size: 3, usage: 0 });
+        submit(device, encoder => encoder.clearBuffer(buffer));
+      }),
+      []
+    );
+    await device.queue.onSubmittedWorkDone();
+  }
+);
 
 driverTest('nothing invalid reaches the driver', (driver, context) => {
   context.calls = [];
@@ -103,11 +114,16 @@ driverTest('nothing invalid reaches the driver', (driver, context) => {
     'texture size': () => device.createTexture({ size: [0, 4], format: 'rgba8unorm', usage: T.COPY_DST }),
     'view range': () => texture.createView({ baseMipLevel: 4 }),
     'sampler anisotropy': () => device.createSampler({ maxAnisotropy: 4 }),
-    'layout duplicate': () => device.createBindGroupLayout({ entries: [0, 0].map(binding => ({ binding, visibility: 4, buffer: {} })) }),
+    'layout duplicate': () =>
+      device.createBindGroupLayout({
+        entries: [0, 0].map(binding => ({ binding, visibility: 4, buffer: {} })),
+      }),
     'bind group count': () => device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [] }),
-    'pipeline entry point': () => device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'missing' } }),
+    'pipeline entry point': () =>
+      device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint: 'missing' } }),
     'write range': () => device.queue.writeBuffer(source, 8, new Uint8Array(12)),
-    'texture write range': () => device.queue.writeTexture({ texture }, new Uint8Array(4), { bytesPerRow: 16 }, [4, 4]),
+    'texture write range': () =>
+      device.queue.writeTexture({ texture }, new Uint8Array(4), { bytesPerRow: 16 }, [4, 4]),
     'map usage': () => source.mapAsync(GPUMapMode.READ).catch(() => {}),
     'copy range': encoded(encoder => {
       encoder.clearBuffer(source);
@@ -128,66 +144,97 @@ driverTest('nothing invalid reaches the driver', (driver, context) => {
   }
 });
 
-driverTest('buffers and textures destroyed right after submit() live until the GPU is done with them', () => {}, async (device, { driver }) => {
-  const SIZE = 64, ROUNDS = 20, WORDS = 64;
-  const results = [];
-  for (let round = 0; round < ROUNDS; round++) {
-    const texture = device.createTexture({ size: [SIZE, SIZE], format: 'rgba8unorm', usage: T.RENDER_ATTACHMENT | T.COPY_SRC });
-    const middle = device.createBuffer({ size: SIZE * SIZE * 4, usage: B.COPY_SRC | B.COPY_DST });
-    const result = device.createBuffer({ size: WORDS * 4, usage: B.COPY_SRC | B.COPY_DST });
-    submit(device, encoder => {
-      const clearValue = [round / 255, 0, 0, 1];
-      encoder.beginRenderPass({ colorAttachments: [{ view: texture.createView(), loadOp: 'clear', storeOp: 'store', clearValue }] }).end();
-      encoder.copyTextureToBuffer({ texture }, { buffer: middle, bytesPerRow: SIZE * 4 }, [SIZE, SIZE]);
-      encoder.copyBufferToBuffer(middle, middle.size - result.size, result, 0, result.size);
-    });
-    texture.destroy();
-    middle.destroy();
-    results.push(result); // the next round may take the memory just freed
+driverTest(
+  'buffers and textures destroyed right after submit() live until the GPU is done with them',
+  () => {},
+  async (device, { driver }) => {
+    const SIZE = 64;
+    const ROUNDS = 20;
+    const WORDS = 64;
+    const results = [];
+    for (let round = 0; round < ROUNDS; round++) {
+      const texture = device.createTexture({
+        size: [SIZE, SIZE],
+        format: 'rgba8unorm',
+        usage: T.RENDER_ATTACHMENT | T.COPY_SRC,
+      });
+      const middle = device.createBuffer({ size: SIZE * SIZE * 4, usage: B.COPY_SRC | B.COPY_DST });
+      const result = device.createBuffer({ size: WORDS * 4, usage: B.COPY_SRC | B.COPY_DST });
+      submit(device, encoder => {
+        const clearValue = [round / 255, 0, 0, 1];
+        encoder
+          .beginRenderPass({
+            colorAttachments: [{ view: texture.createView(), loadOp: 'clear', storeOp: 'store', clearValue }],
+          })
+          .end();
+        encoder.copyTextureToBuffer({ texture }, { buffer: middle, bytesPerRow: SIZE * 4 }, [SIZE, SIZE]);
+        encoder.copyBufferToBuffer(middle, middle.size - result.size, result, 0, result.size);
+      });
+      texture.destroy();
+      middle.destroy();
+      results.push(result); // the next round may take the memory just freed
+    }
+    for (const [round, result] of results.entries()) {
+      assert.deepEqual(await readWords(device, result), Array(WORDS).fill((0xff000000 | round) >>> 0));
+    }
+    await device.queue.onSubmittedWorkDone();
+    const { retired } = driver.diagnostics?.() ?? {};
+    if (retired !== undefined) assert.equal(retired, 0, 'and are freed once it is');
   }
-  for (const [round, result] of results.entries()) assert.deepEqual(await readWords(device, result), Array(WORDS).fill((0xff000000 | round) >>> 0));
-  await device.queue.onSubmittedWorkDone();
-  const { retired } = driver.diagnostics?.() ?? {};
-  if (retired !== undefined) assert.equal(retired, 0, 'and are freed once it is');
-});
+);
 
-driverTest('a pass names every buffer its indirect draws read, so that the driver can order them', (driver, context) => {
-  const { submit: run } = driver;
-  driver.submit = commandBuffers => {
-    context.submitted = commandBuffers.map(({ commands }) => describeCommands(commands));
-    return run.call(driver, commandBuffers);
-  };
-}, async (device, context) => {
-  const module = device.createShaderModule({ code: `
+driverTest(
+  'a pass names every buffer its indirect draws read, so that the driver can order them',
+  (driver, context) => {
+    const { submit: run } = driver;
+    driver.submit = commandBuffers => {
+      context.submitted = commandBuffers.map(({ commands }) => describeCommands(commands));
+      return run.call(driver, commandBuffers);
+    };
+  },
+  async (device, context) => {
+    const module = device.createShaderModule({
+      code: `
     @vertex fn vs() -> @builtin(position) vec4f { return vec4f(); }
-    @fragment fn fs() -> @location(0) vec4f { return vec4f(); }` });
-  const format = 'rgba8unorm';
-  const pipeline = device.createRenderPipeline({ layout: 'auto', vertex: { module }, fragment: { module, targets: [{ format }] } });
-  const target = device.createTexture({ size: [1, 1], format, usage: T.RENDER_ATTACHMENT });
-  const indirect = device.createBuffer({ size: 20, usage: B.INDIRECT });
-  const index = device.createBuffer({ size: 4, usage: B.INDEX });
-  const record = encoder => {
-    encoder.setPipeline(pipeline);
-    encoder.setIndexBuffer(index, 'uint32');
-    encoder.drawIndirect(indirect, 0);
-    encoder.drawIndexedIndirect(indirect, 0);
-  };
-  const bundleEncoder = device.createRenderBundleEncoder({ colorFormats: [format] });
-  record(bundleEncoder);
-  const bundle = bundleEncoder.finish();
-  for (const draw of [record, pass => pass.executeBundles([bundle])]) {
-    submit(device, encoder => {
-      const pass = encoder.beginRenderPass({ colorAttachments: [{ view: target, loadOp: 'clear', storeOp: 'store' }] });
-      draw(pass);
-      pass.end();
+    @fragment fn fs() -> @location(0) vec4f { return vec4f(); }`,
     });
-    const [commands] = context.submitted;
-    const { pass } = commands.find(({ name }) => name === 'BEGIN_RENDER_PASS');
-    const bundled = commands.filter(({ name }) => name === 'EXECUTE_BUNDLE')
-      .flatMap(command => describeCommands(command.bundle.commands));
-    const draws = [...commands, ...bundled].filter(({ name }) => /^DRAW.*_INDIRECT$/.test(name));
-    assert.equal(draws.length, 2);
-    for (const { name, buffer } of draws) assert.ok(pass.buffers.includes(buffer), `${name} reads a buffer the pass leaves out`);
-    assert.equal(new Set(pass.buffers).size, pass.buffers.length);
+    const format = 'rgba8unorm';
+    const pipeline = device.createRenderPipeline({
+      layout: 'auto',
+      vertex: { module },
+      fragment: { module, targets: [{ format }] },
+    });
+    const target = device.createTexture({ size: [1, 1], format, usage: T.RENDER_ATTACHMENT });
+    const indirect = device.createBuffer({ size: 20, usage: B.INDIRECT });
+    const index = device.createBuffer({ size: 4, usage: B.INDEX });
+    const record = encoder => {
+      encoder.setPipeline(pipeline);
+      encoder.setIndexBuffer(index, 'uint32');
+      encoder.drawIndirect(indirect, 0);
+      encoder.drawIndexedIndirect(indirect, 0);
+    };
+    const bundleEncoder = device.createRenderBundleEncoder({ colorFormats: [format] });
+    record(bundleEncoder);
+    const bundle = bundleEncoder.finish();
+    for (const draw of [record, pass => pass.executeBundles([bundle])]) {
+      submit(device, encoder => {
+        const pass = encoder.beginRenderPass({
+          colorAttachments: [{ view: target, loadOp: 'clear', storeOp: 'store' }],
+        });
+        draw(pass);
+        pass.end();
+      });
+      const [commands] = context.submitted;
+      const { pass } = commands.find(({ name }) => name === 'BEGIN_RENDER_PASS');
+      const bundled = commands
+        .filter(({ name }) => name === 'EXECUTE_BUNDLE')
+        .flatMap(command => describeCommands(command.bundle.commands));
+      const draws = [...commands, ...bundled].filter(({ name }) => /^DRAW.*_INDIRECT$/.test(name));
+      assert.equal(draws.length, 2);
+      for (const { name, buffer } of draws) {
+        assert.ok(pass.buffers.includes(buffer), `${name} reads a buffer the pass leaves out`);
+      }
+      assert.equal(new Set(pass.buffers).size, pass.buffers.length);
+    }
   }
-});
+);

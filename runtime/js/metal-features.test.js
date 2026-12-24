@@ -1,8 +1,10 @@
-// Timestamps, immediates and every optional feature the adapter offers. Run it as metal-driver.test.js says.
+// Timestamps, immediates and the optional features that hand-written Metal can prove. optional-features.test.js has those
+// that change shaders or texture formats. Run it as metal-driver.test.js says.
 import assert from 'node:assert/strict';
 import { FEATURES } from './metal-features.js';
 import { C, createBuffer, createSampler, createTexture, createView, readBytes, run, runMetal, submit, withDriver } from './tests/metal-fixture.js';
 import { FULL, NO_BLEND, color, depth, depthState, pass, picture, pipeline, pixels, render, target } from './tests/metal-render-fixture.js';
+import { SHADER_FEATURE_CASES } from './tests/shader-feature-cases.js';
 
 const at = (texture, z = 0) => ({ texture, mipLevel: 0, aspect: 'all', x: 0, y: 0, z });
 /** Sample the middle of a texture with hand-written Metal and return four floats. */
@@ -150,10 +152,10 @@ const PROOFS = {
   },
 };
 
-for (const name of FEATURES) run(`feature ${name}`, () => withDriver((driver) => PROOFS[name](driver), [name]));
+for (const [name, body] of Object.entries(PROOFS)) run(`feature ${name}`, () => withDriver(body, [name]));
 
 run('the adapter offers exactly the proven features', async () => {
-  assert.deepEqual([...FEATURES].sort(), Object.keys(PROOFS).sort());
+  assert.deepEqual([...FEATURES].sort(), [...Object.keys(PROOFS), ...Object.keys(SHADER_FEATURE_CASES)].sort());
 });
 
 run('immediates reach each stage, change between draws, and reset with a bundle', async () => {

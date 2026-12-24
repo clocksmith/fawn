@@ -4,14 +4,17 @@ import { bufferSubmitProblem } from './gpu-buffer.js';
 import { GPUBufferUsage } from './gpu-constants.js';
 import { convertDataLayout, convertTextureSide, prepareTextureWrite } from './gpu-copy.js';
 import { describe } from './gpu-core.js';
-import { operationError } from './gpu-errors.js';
+import { domException, operationError } from './gpu-errors.js';
 import { CONSTRUCT, GPUObjectBase, KIND, defineInterface, requireState, stateOf } from './gpu-object.js';
 import { requireArguments, toBytes, toDictionary, toExtent3D, toSequence, toU64 } from './webidl.js';
 
 const { COPY_DST } = GPUBufferUsage;
 const WRITE_ALIGNMENT = 4;
 // Interfaces whose instances copyExternalImageToTexture accepts. Hosts without a DOM have none of them.
-const IMAGE_SOURCES = Object.freeze(['ImageBitmap', 'ImageData', 'HTMLImageElement', 'HTMLVideoElement', 'VideoFrame', 'HTMLCanvasElement', 'OffscreenCanvas']);
+const IMAGE_SOURCES = Object.freeze([
+  'ImageBitmap', 'ImageData', 'HTMLImageElement', 'HTMLVideoElement', 'VideoFrame', 'HTMLCanvasElement',
+  'OffscreenCanvas',
+]);
 
 const queueOf = queue => stateOf(queue, KIND.QUEUE);
 const toCommandBuffer = (item, path) => requireState(item, KIND.COMMAND_BUFFER, path);
@@ -76,9 +79,11 @@ class GPUQueue extends GPUObjectBase {
     const image = toDictionary(source, 'source').source;
     toDictionary(destination, 'destination');
     toExtent3D(copySize, 'copySize');
-    const isImage = IMAGE_SOURCES.some(name => typeof globalThis[name] === 'function' && image instanceof globalThis[name]);
+    const isImage = IMAGE_SOURCES.some(
+      name => typeof globalThis[name] === 'function' && image instanceof globalThis[name]
+    );
     if (!isImage) throw new TypeError('source.source: expected an image, video or canvas object of this host');
-    throw new DOMException('copyExternalImageToTexture is not supported on this host', 'NotSupportedError');
+    throw domException('copyExternalImageToTexture is not supported on this host', 'NotSupportedError');
   }
 }
 defineInterface(GPUQueue);
@@ -93,11 +98,20 @@ function unshared(bytes) {
 /** The bytes writeBuffer sends. Offsets and sizes count elements of a typed array, bytes of anything else. */
 function sourceBytes(data, dataOffset, size) {
   const unit = ArrayBuffer.isView(data) && !(data instanceof DataView) ? data.BYTES_PER_ELEMENT : 1;
-  if (dataOffset === undefined && size === undefined && data instanceof Uint8Array && data.byteLength % WRITE_ALIGNMENT === 0) return unshared(data);
+  if (
+    dataOffset === undefined &&
+    size === undefined &&
+    data instanceof Uint8Array &&
+    data.byteLength % WRITE_ALIGNMENT === 0
+  ) {
+    return unshared(data);
+  }
   const all = toBytes(data, 'data');
   const start = dataOffset === undefined ? 0 : toU64(dataOffset, 'dataOffset') * unit;
   const length = size === undefined ? all.byteLength - start : toU64(size, 'size') * unit;
-  if (length < 0 || start + length > all.byteLength) throw operationError('writeBuffer: the source range is outside the data');
+  if (length < 0 || start + length > all.byteLength) {
+    throw operationError('writeBuffer: the source range is outside the data');
+  }
   if (length % WRITE_ALIGNMENT !== 0) throw operationError('writeBuffer: the number of bytes must be a multiple of 4');
   return unshared(start === 0 && length === all.byteLength ? all : all.subarray(start, start + length));
 }
@@ -137,7 +151,9 @@ function bindGroupProblem(core, group) {
   const { buffers, views } = group;
   for (let i = 0; i < buffers.length; i++) {
     const problem = bufferSubmitProblem(buffers[i].buffer);
-    if (problem !== null) return `${describe(buffers[i].buffer, 'buffer')} in ${describe(group, 'bind group')} ${problem}`;
+    if (problem !== null) {
+      return `${describe(buffers[i].buffer, 'buffer')} in ${describe(group, 'bind group')} ${problem}`;
+    }
   }
   for (let i = 0; i < views.length; i++) {
     const { texture } = views[i].view;
@@ -211,14 +227,18 @@ function isValidCommandBuffer(commandBuffer) {
   return state.valid && !state.isConsumed;
 }
 
-/** Submit command buffers without consuming them, so that a recording can run again. All submit checks apply each time. */
+/**
+ * Submit command buffers without consuming them, so that a recording can run again. All submit checks apply
+ * each time.
+ */
 function submitRecorded(queue, commandBuffers) {
   const { device: core } = requireState(queue, KIND.QUEUE, 'queue');
   return submit(core, toSequence(commandBuffers, 'commandBuffers', toCommandBuffer));
 }
 
 /** Whether this device's driver can compile commands once and run them many times. */
-const canRecordCommands = queue => typeof requireState(queue, KIND.QUEUE, 'queue').device.driver.recordCommands === 'function';
+const canRecordCommands = queue =>
+  typeof requireState(queue, KIND.QUEUE, 'queue').device.driver.recordCommands === 'function';
 
 /** Commands the driver has compiled. All submit checks apply at each run. */
 class CommandRecording {
@@ -264,7 +284,9 @@ class CommandRecording {
 /** Compile command buffers for repeated runs, which spends them. Null when they are refused; see the error scopes. */
 function recordCommands(queue, commandBuffers) {
   const { device: core } = requireState(queue, KIND.QUEUE, 'queue');
-  if (!canRecordCommands(queue)) throw new DOMException(`The ${core.driver.name} driver cannot record commands`, 'NotSupportedError');
+  if (!canRecordCommands(queue)) {
+    throw domException(`The ${core.driver.name} driver cannot record commands`, 'NotSupportedError');
+  }
   const buffers = toSequence(commandBuffers, 'commandBuffers', toCommandBuffer);
   if (core.isLost) return null;
   const problem = submitProblem(core, buffers);

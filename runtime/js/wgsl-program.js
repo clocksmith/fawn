@@ -3,11 +3,14 @@
 //
 // A target says what its language needs:
 //   layout(space, type)  how a buffer is read: 'direct', 'explicit' (no whole structures), 'words', 'bytes'
+//   boundsBuffers        the device itself keeps accesses inside a buffer binding, so the shader need not
 //   missing              built-in functions to replace by WGSL code
 //   clampsTexels         texel coordinates must be kept inside the texture
 //   countsRounds         loops need `isBounded`, because the compiler assumes that every loop ends
 //   writesPadding        storing a whole structure or matrix can change the unused bytes inside it
 //   emulatesDiscard      `discard` must not end the invocation, so a flag records it
+//   positionAtSample     the coordinates of `position` that are at the sample when the shader runs per sample; WGSL wants
+//                        the pixel center
 import { WGSLError } from './wgsl-error.js';
 import { convertValue } from './wgsl-const.js';
 import { evaluate } from './wgsl-fold.js';
@@ -248,7 +251,13 @@ class Program {
     if (item.builtin === 'global_invocation_index') {
       return this.linearIndex(lowering, this.builtinInput('global_invocation_id', VEC3U), this.workgroupSize);
     }
+    if (item.builtin === 'position' && this.target.positionAtSample && this.runsPerSample()) {
+      return lowering.polyfill(`pixelCenter${this.target.positionAtSample}`, item.type, [this.builtinInput('position', item.type)]);
+    }
     return item.builtin ? this.builtinInput(item.builtin, item.type) : this.input(item);
+  }
+  runsPerSample() {
+    return this.inputs.some(({ builtin, sampling }) => builtin === 'sample_index' || sampling === 'sample');
   }
   linearIndex(lowering, id, scale) {
     const groups = this.builtinInput('num_workgroups', VEC3U);

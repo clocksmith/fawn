@@ -15,11 +15,23 @@ const all = value => Array(COUNT).fill(value);
 
 /** `data[i] += step`, twice per run, and a copy of the result. */
 function counter(device, { mappable = false } = {}) {
-  const pipeline = device.createComputePipeline({ layout: 'auto', compute: { module: device.createShaderModule({ code: ADD }) } });
+  const pipeline = device.createComputePipeline({
+    layout: 'auto',
+    compute: { module: device.createShaderModule({ code: ADD }) },
+  });
   const data = device.createBuffer({ size: BYTES, usage: B.STORAGE | B.COPY_SRC | B.COPY_DST });
   const step = device.createBuffer({ size: 4, usage: B.UNIFORM | B.COPY_DST });
-  const copy = device.createBuffer({ size: BYTES, usage: mappable ? B.MAP_READ | B.COPY_DST : B.COPY_SRC | B.COPY_DST });
-  const group = device.createBindGroup({ layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: data } }, { binding: 1, resource: { buffer: step } }] });
+  const copy = device.createBuffer({
+    size: BYTES,
+    usage: mappable ? B.MAP_READ | B.COPY_DST : B.COPY_SRC | B.COPY_DST,
+  });
+  const group = device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: data } },
+      { binding: 1, resource: { buffer: step } },
+    ],
+  });
   const encode = (descriptor = {}) => {
     const encoder = device.createCommandEncoder();
     const pass = encoder.beginComputePass(descriptor);
@@ -94,7 +106,9 @@ recordingTest('what cannot be compiled is refused, and nothing recorded before i
   const { data, encode } = counter(device);
   device.queue.writeBuffer(data, 0, new Uint32Array(COUNT).fill(5));
   const encoder = encode();
-  encoder.beginRenderPass({ colorAttachments: [{ view: target.createView(), loadOp: 'clear', storeOp: 'store' }] }).end();
+  encoder
+    .beginRenderPass({ colorAttachments: [{ view: target.createView(), loadOp: 'clear', storeOp: 'store' }] })
+    .end();
   const commands = encoder.finish();
   device.pushErrorScope('internal');
   assert.equal(recordCommands(device.queue, [commands]), null);
@@ -111,5 +125,8 @@ recordingTest('commands with an unfinished error are refused', async device => {
     encoder.popDebugGroup();
     commands = encoder.finish();
   });
-  assert.match(await validationError(device, () => assert.equal(recordCommands(device.queue, [commands]), null)), /is invalid/);
+  assert.match(
+    await validationError(device, () => assert.equal(recordCommands(device.queue, [commands]), null)),
+    /is invalid/
+  );
 });

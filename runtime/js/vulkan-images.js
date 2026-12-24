@@ -8,8 +8,20 @@ import { ASPECT, FORMATS, IMAGE_TYPE, SWIZZLE, VIEW_TYPE, aspectsOf, selectAspec
 import { PLACEMENT } from './vulkan-memory.js';
 import { OP } from './vulkan-stream.js';
 
-const IMAGE_FLAG = Object.freeze({ MUTABLE_FORMAT: 0x8, CUBE_COMPATIBLE: 0x10, ARRAY_COMPATIBLE: 0x20, EXTENDED_USAGE: 0x100 });
-const IMAGE_USAGE = Object.freeze({ TRANSFER_SRC: 0x1, TRANSFER_DST: 0x2, SAMPLED: 0x4, STORAGE: 0x8, COLOR: 0x10, DEPTH_STENCIL: 0x20 });
+const IMAGE_FLAG = Object.freeze({
+  MUTABLE_FORMAT: 0x8,
+  CUBE_COMPATIBLE: 0x10,
+  ARRAY_COMPATIBLE: 0x20,
+  EXTENDED_USAGE: 0x100,
+});
+const IMAGE_USAGE = Object.freeze({
+  TRANSFER_SRC: 0x1,
+  TRANSFER_DST: 0x2,
+  SAMPLED: 0x4,
+  STORAGE: 0x8,
+  COLOR: 0x10,
+  DEPTH_STENCIL: 0x20,
+});
 const UNDEFINED_LAYOUT = 0;
 const CUBE_FACES = 6;
 const IDENTITY_SWIZZLE = Object.freeze([0, 0, 0, 0]);
@@ -27,7 +39,12 @@ function viewUsage(usage, info) {
 }
 
 class VulkanTexture {
-  constructor(slot, slice, nativeFormat, { format, dimension, width, height, depthOrArrayLayers, mipLevelCount, sampleCount }) {
+  constructor(
+    slot,
+    slice,
+    nativeFormat,
+    { format, dimension, width, height, depthOrArrayLayers, mipLevelCount, sampleCount }
+  ) {
     this.slot = slot;
     this.slice = slice;
     this.nativeFormat = nativeFormat;
@@ -59,15 +76,46 @@ class VulkanImages {
 
   createTexture(descriptor) {
     const { objects, memory } = this.queue;
-    const { dimension, format, width, height, depthOrArrayLayers, mipLevelCount, sampleCount, usage, viewFormats } = descriptor;
-    const info = FORMATS[format], is3D = dimension === '3d', layers = is3D ? 1 : depthOrArrayLayers;
+    const {
+      dimension,
+      format,
+      width,
+      height,
+      depthOrArrayLayers,
+      mipLevelCount,
+      sampleCount,
+      usage,
+      viewFormats,
+    } = descriptor;
+    const info = FORMATS[format];
+    const is3D = dimension === '3d';
+    const layers = is3D ? 1 : depthOrArrayLayers;
     const nativeFormat = this.formats[format];
-    const views = viewFormats.length ? [...new Set([format, ...viewFormats])].map(name => this.formats[name]) : [];
+    const views = viewFormats.length
+      ? [...new Set([format, ...viewFormats])].map(name => this.formats[name])
+      : [];
     const isCube = dimension === '2d' && width === height && layers >= CUBE_FACES && sampleCount === 1;
-    const flags = (views.length > 1 ? IMAGE_FLAG.MUTABLE_FORMAT | IMAGE_FLAG.EXTENDED_USAGE : 0) | (isCube ? IMAGE_FLAG.CUBE_COMPATIBLE : 0) |
+    const flags =
+      (views.length > 1 ? IMAGE_FLAG.MUTABLE_FORMAT | IMAGE_FLAG.EXTENDED_USAGE : 0) |
+      (isCube ? IMAGE_FLAG.CUBE_COMPATIBLE : 0) |
       (is3D && usage & GPUTextureUsage.RENDER_ATTACHMENT ? IMAGE_FLAG.ARRAY_COMPATIBLE : 0);
-    const slot = objects.create(KIND.IMAGE, Uint32Array.of(flags, IMAGE_TYPE[dimension], nativeFormat, width, height, is3D ? depthOrArrayLayers : 1,
-      mipLevelCount, layers, sampleCount, IMAGE_USAGE.TRANSFER_SRC | IMAGE_USAGE.TRANSFER_DST | viewUsage(usage, info), views.length, ...views));
+    const slot = objects.create(
+      KIND.IMAGE,
+      Uint32Array.of(
+        flags,
+        IMAGE_TYPE[dimension],
+        nativeFormat,
+        width,
+        height,
+        is3D ? depthOrArrayLayers : 1,
+        mipLevelCount,
+        layers,
+        sampleCount,
+        IMAGE_USAGE.TRANSFER_SRC | IMAGE_USAGE.TRANSFER_DST | viewUsage(usage, info),
+        views.length,
+        ...views
+      )
+    );
     try {
       return new VulkanTexture(slot, memory.allocate(slot, PLACEMENT.IMAGE), nativeFormat, descriptor);
     } catch (error) {
@@ -77,21 +125,65 @@ class VulkanImages {
     }
   }
 
-  destroyTexture(texture) { this.queue.retire(texture.slot, texture.slice); }
+  destroyTexture(texture) {
+    this.queue.retire(texture.slot, texture.slice);
+  }
 
-  createView(texture, { format, dimension, aspect, usage, baseMipLevel, mipLevelCount, baseArrayLayer, arrayLayerCount, swizzle }) {
-    const { info } = texture, flags = viewUsage(usage, info), aspects = selectAspects(info, aspect);
+  createView(
+    texture,
+    {
+      format,
+      dimension,
+      aspect,
+      usage,
+      baseMipLevel,
+      mipLevelCount,
+      baseArrayLayer,
+      arrayLayerCount,
+      swizzle,
+    }
+  ) {
+    const { info } = texture;
+    const flags = viewUsage(usage, info);
+    const aspects = selectAspects(info, aspect);
     // Depth and stencil are read through the texture's own format. The aspect bits pick one of them.
     const nativeFormat = info.hasColor ? this.formats[format] : texture.nativeFormat;
-    const firstLayer = texture.is3D ? 0 : baseArrayLayer, layers = texture.is3D ? 1 : arrayLayerCount;
+    const firstLayer = texture.is3D ? 0 : baseArrayLayer;
+    const layers = texture.is3D ? 1 : arrayLayerCount;
     // A view that no command can use, because its texture only allows copies, has no Vulkan counterpart.
-    const slot = flags === 0 ? 0 : this.nativeView(texture, VIEW_TYPE[dimension], nativeFormat, aspects, baseMipLevel, mipLevelCount,
-      firstLayer, layers, swizzle === 'rgba' ? IDENTITY_SWIZZLE : [...swizzle].map(channel => SWIZZLE[channel]), flags);
-    return { slot, texture, nativeFormat, aspects, baseMipLevel, mipLevelCount, baseArrayLayer: firstLayer, arrayLayerCount: layers, planes: null };
+    const slot =
+      flags === 0
+        ? 0
+        : this.nativeView(
+            texture,
+            VIEW_TYPE[dimension],
+            nativeFormat,
+            aspects,
+            baseMipLevel,
+            mipLevelCount,
+            firstLayer,
+            layers,
+            swizzle === 'rgba' ? IDENTITY_SWIZZLE : [...swizzle].map(channel => SWIZZLE[channel]),
+            flags
+          );
+    return {
+      slot,
+      texture,
+      nativeFormat,
+      aspects,
+      baseMipLevel,
+      mipLevelCount,
+      baseArrayLayer: firstLayer,
+      arrayLayerCount: layers,
+      planes: null,
+    };
   }
 
   nativeView(texture, type, format, aspects, level, levels, layer, layers, swizzle, usage) {
-    return this.queue.objects.create(KIND.VIEW, Uint32Array.of(texture.slot, type, format, aspects, level, levels, layer, layers, ...swizzle, usage));
+    return this.queue.objects.create(
+      KIND.VIEW,
+      Uint32Array.of(texture.slot, type, format, aspects, level, levels, layer, layers, ...swizzle, usage)
+    );
   }
 
   /** The view an attachment uses: the view itself, or one depth slice of a 3D view. */
@@ -100,8 +192,18 @@ class VulkanImages {
     view.planes ??= new Map();
     let slot = view.planes.get(depthSlice);
     if (slot === undefined) {
-      slot = this.nativeView(view.texture, VIEW_TYPE['2d'], view.nativeFormat, view.aspects, view.baseMipLevel, 1, depthSlice, 1, IDENTITY_SWIZZLE,
-        IMAGE_USAGE.COLOR);
+      slot = this.nativeView(
+        view.texture,
+        VIEW_TYPE['2d'],
+        view.nativeFormat,
+        view.aspects,
+        view.baseMipLevel,
+        1,
+        depthSlice,
+        1,
+        IDENTITY_SWIZZLE,
+        IMAGE_USAGE.COLOR
+      );
       view.planes.set(depthSlice, slot);
     }
     return slot;
@@ -124,14 +226,17 @@ class VulkanImages {
 
   // A stencil8 texture may be stored in a combined format, and a layout change must name both aspects.
   allAspects(texture) {
-    const isCombined = texture.nativeFormat === this.formats['depth24plus-stencil8'] || texture.nativeFormat === this.formats['depth32float-stencil8'];
+    const isCombined =
+      texture.nativeFormat === this.formats['depth24plus-stencil8'] ||
+      texture.nativeFormat === this.formats['depth32float-stencil8'];
     return isCombined ? ASPECT.DEPTH | ASPECT.STENCIL : texture.aspects;
   }
 
   /** Clear what a command is about to read, or leave partly unwritten. */
   ensure(texture, level, layer, count, aspects) {
     this.prepare(texture);
-    const { contents, layers } = texture, end = layer + count;
+    const { contents, layers } = texture;
+    const end = layer + count;
     for (let first = layer; texture.missing && first < end;) {
       const lacking = aspects & ~contents[level * layers + first];
       let last = first + 1;
@@ -152,7 +257,8 @@ class VulkanImages {
   }
 
   clear(texture, level, layer, count, aspects) {
-    const { queue } = this, { stream, tracker } = queue;
+    const { queue } = this;
+    const { stream, tracker } = queue;
     tracker.use(texture, STAGE.TRANSFER, ACCESS.TRANSFER_WRITE);
     texture.use = queue.serial;
     if (texture.info.isCompressed) this.copyZeros(texture, level, layer, count);
@@ -161,18 +267,40 @@ class VulkanImages {
   }
 
   copyZeros(texture, level, layer, count) {
-    const { queue } = this, { info } = texture, width = mipSize(texture.width, level), height = mipSize(texture.height, level);
+    const { queue } = this;
+    const { info } = texture;
+    const width = mipSize(texture.width, level);
+    const height = mipSize(texture.height, level);
     const depth = mipSize(texture.depth, level);
-    const size = Math.ceil(width / info.blockWidth) * Math.ceil(height / info.blockHeight) * info.bytes * depth * count;
+    const size =
+      Math.ceil(width / info.blockWidth) * Math.ceil(height / info.blockHeight) * info.bytes * depth * count;
     const chunk = queue.staging.reserve(size);
     queue.native.zero(chunk.memory, chunk.base + chunk.offset, size);
-    queue.stream.copyBufferImage(OP.BUFFER_TO_IMAGE, chunk.slot, chunk.offset, 0, 0, texture.slot, ASPECT.COLOR, level, layer, count, 0, 0, 0, width, height, depth);
+    queue.stream.copyBufferImage(
+      OP.BUFFER_TO_IMAGE,
+      chunk.slot,
+      chunk.offset,
+      0,
+      0,
+      texture.slot,
+      ASPECT.COLOR,
+      level,
+      layer,
+      count,
+      0,
+      0,
+      0,
+      width,
+      height,
+      depth
+    );
   }
 
   /** Record that these aspects now have contents. */
   mark(texture, level, layer, count, aspects) {
     for (let i = layer; texture.missing && i < layer + count; i++) {
-      const at = level * texture.layers + i, before = texture.contents[at];
+      const at = level * texture.layers + i;
+      const before = texture.contents[at];
       if ((before & aspects) === aspects) continue;
       this.journal?.push(texture, at, before);
       texture.contents[at] = before | aspects;
@@ -182,7 +310,8 @@ class VulkanImages {
 
   /** A pass discarded these aspects, so they read as zero from now on. */
   unmark(texture, level, layer, aspects) {
-    const at = level * texture.layers + layer, before = texture.contents[at];
+    const at = level * texture.layers + layer;
+    const before = texture.contents[at];
     if (!(before & aspects)) return;
     this.journal?.push(texture, at, before);
     if (before === texture.aspects) texture.missing++;
@@ -193,20 +322,27 @@ class VulkanImages {
     return (texture.contents[baseMipLevel * texture.layers + baseArrayLayer] & aspects) === aspects;
   }
 
-  beginRecording() { this.journal = []; }
-  endRecording() { this.journal = null; }
+  beginRecording() {
+    this.journal = [];
+  }
+  endRecording() {
+    this.journal = null;
+  }
 
   /** The submission was thrown away, so the layout changes, clears and writes it recorded never ran. */
   rollBack() {
     const { journal } = this;
     this.journal = null;
     for (let i = journal.length - JOURNAL_STEP; i >= 0; i -= JOURNAL_STEP) {
-      const texture = journal[i], at = journal[i + 1], before = journal[i + 2];
+      const texture = journal[i];
+      const at = journal[i + 1];
+      const before = journal[i + 2];
       if (at < 0) {
         texture.needsLayout = true;
         continue;
       }
-      texture.missing += Number(texture.contents[at] === texture.aspects) - Number(before === texture.aspects);
+      texture.missing +=
+        Number(texture.contents[at] === texture.aspects) - Number(before === texture.aspects);
       texture.contents[at] = before;
     }
   }

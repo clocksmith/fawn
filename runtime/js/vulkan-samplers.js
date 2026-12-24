@@ -19,10 +19,33 @@ class VulkanSamplers {
     this.shared = new Map(); // state words as text -> { slot, key, users }
   }
 
-  create({ addressModeU, addressModeV, addressModeW, magFilter, minFilter, mipmapFilter, lodMinClamp, lodMaxClamp, compare, maxAnisotropy }) {
-    const anisotropy = maxAnisotropy > 1 && this.maxAnisotropy > 1 ? Math.min(maxAnisotropy, this.maxAnisotropy) : 0;
-    const words = Uint32Array.of(FILTER[magFilter], FILTER[minFilter], FILTER[mipmapFilter], ADDRESS_MODE[addressModeU], ADDRESS_MODE[addressModeV],
-      ADDRESS_MODE[addressModeW], compare ? 1 : 0, COMPARE[compare ?? 'never'], bitsOf(anisotropy), bitsOf(lodMinClamp), bitsOf(lodMaxClamp));
+  create({
+    addressModeU,
+    addressModeV,
+    addressModeW,
+    magFilter,
+    minFilter,
+    mipmapFilter,
+    lodMinClamp,
+    lodMaxClamp,
+    compare,
+    maxAnisotropy,
+  }) {
+    const anisotropy =
+      maxAnisotropy > 1 && this.maxAnisotropy > 1 ? Math.min(maxAnisotropy, this.maxAnisotropy) : 0;
+    const words = Uint32Array.of(
+      FILTER[magFilter],
+      FILTER[minFilter],
+      FILTER[mipmapFilter],
+      ADDRESS_MODE[addressModeU],
+      ADDRESS_MODE[addressModeV],
+      ADDRESS_MODE[addressModeW],
+      compare ? 1 : 0,
+      COMPARE[compare ?? 'never'],
+      bitsOf(anisotropy),
+      bitsOf(lodMinClamp),
+      bitsOf(lodMaxClamp)
+    );
     const key = words.join();
     let sampler = this.shared.get(key);
     if (sampler === undefined) {

@@ -27,12 +27,30 @@ const ERROR_CLASSES = Object.freeze({
 const ERROR_FILTERS = Object.freeze(new Set(Object.keys(ERROR_CLASSES)));
 const PIPELINE_ERROR_REASONS = Object.freeze(new Set(['validation', 'internal']));
 
+/** Bun gives a DOMException no stack. Web IDL asks for one wherever other errors have it. */
+function ensureStack(error, caller) {
+  if (typeof error.stack === 'string') return;
+  const trace = {};
+  Error.captureStackTrace(trace, caller);
+  const frames = trace.stack.split('\n').slice(1);
+  const value = [`${error.name}: ${error.message}`, ...frames].join('\n');
+  Object.defineProperty(error, 'stack', { value, writable: true, configurable: true });
+}
+
+/** `options` is a name, or `{ name, cause }`. */
+function domException(message, options) {
+  const error = new DOMException(message, options);
+  ensureStack(error, domException);
+  return error;
+}
+
 class GPUPipelineError extends DOMException {
   #reason;
 
   constructor(message, options) {
     requireArguments(arguments.length, 2, 'GPUPipelineError');
     super(message === undefined ? '' : `${message}`, 'GPUPipelineError');
+    ensureStack(this, GPUPipelineError);
     this.#reason = toEnum(required(toDictionary(options, 'options').reason, 'options.reason'), PIPELINE_ERROR_REASONS,
       'options.reason');
   }
@@ -95,11 +113,11 @@ function errorKind(error) {
   return error?.code === DRIVER_ERROR.OUT_OF_MEMORY ? 'out-of-memory' : 'internal';
 }
 
-const abortError = message => new DOMException(message, 'AbortError');
-const operationError = message => new DOMException(message, 'OperationError');
+const abortError = message => domException(message, 'AbortError');
+const operationError = message => domException(message, 'OperationError');
 
 export {
   ERROR_CLASSES, ERROR_FILTERS, GPUDeviceLostInfo, GPUError, GPUInternalError, GPUOutOfMemoryError, GPUPipelineError,
-  GPUUncapturedErrorEvent, GPUValidationError, ValidationFailure, abortError, createLostInfo, errorKind, failValidation,
-  operationError,
+  GPUUncapturedErrorEvent, GPUValidationError, ValidationFailure, abortError, createLostInfo, domException, errorKind,
+  failValidation, operationError,
 };

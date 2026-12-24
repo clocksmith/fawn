@@ -48,7 +48,7 @@ const CAPABILITY = Object.freeze({
   StorageImageExtendedFormats: 49, ImageQuery: 50, DerivativeControl: 51, StorageImageWriteWithoutFormat: 56,
   GroupNonUniform: 61, GroupNonUniformVote: 62, GroupNonUniformArithmetic: 63, GroupNonUniformBallot: 64,
   GroupNonUniformShuffle: 65, GroupNonUniformShuffleRelative: 66, GroupNonUniformQuad: 68,
-  StorageBuffer16BitAccess: 4433, UniformAndStorageBuffer16BitAccess: 4434, StoragePushConstant16: 4435,
+  StorageBuffer16BitAccess: 4433,
 });
 const STORAGE = Object.freeze({ handle: 0, input: 1, uniform: 2, output: 3, workgroup: 4, private: 6, constant: 6,
   function: 7, immediate: 9, storage: 12 });

@@ -71,29 +71,116 @@ const DEPTH_STENCIL_ROWS = [
 
 const BC_BLOCK = 4;
 const COMPRESSED_ROWS = [
-  ...['bc1-rgba-unorm', 'bc1-rgba-unorm-srgb', 'bc4-r-unorm', 'bc4-r-snorm'].map(name => [name, 8, BC_BLOCK, BC_BLOCK, FEATURE.BC]),
-  ...['bc2-rgba-unorm', 'bc2-rgba-unorm-srgb', 'bc3-rgba-unorm', 'bc3-rgba-unorm-srgb', 'bc5-rg-unorm', 'bc5-rg-snorm',
-    'bc6h-rgb-ufloat', 'bc6h-rgb-float', 'bc7-rgba-unorm', 'bc7-rgba-unorm-srgb'].map(name => [name, 16, BC_BLOCK, BC_BLOCK, FEATURE.BC]),
-  ...['etc2-rgb8unorm', 'etc2-rgb8unorm-srgb', 'etc2-rgb8a1unorm', 'etc2-rgb8a1unorm-srgb', 'eac-r11unorm', 'eac-r11snorm']
-    .map(name => [name, 8, BC_BLOCK, BC_BLOCK, FEATURE.ETC2]),
-  ...['etc2-rgba8unorm', 'etc2-rgba8unorm-srgb', 'eac-rg11unorm', 'eac-rg11snorm'].map(name => [name, 16, BC_BLOCK, BC_BLOCK, FEATURE.ETC2]),
-  ...[[4, 4], [5, 4], [5, 5], [6, 5], [6, 6], [8, 5], [8, 6], [8, 8], [10, 5], [10, 6], [10, 8], [10, 10], [12, 10], [12, 12]]
-    .flatMap(([w, h]) => ['unorm', 'unorm-srgb'].map(kind => [`astc-${w}x${h}-${kind}`, 16, w, h, FEATURE.ASTC])),
+  ...['bc1-rgba-unorm', 'bc1-rgba-unorm-srgb', 'bc4-r-unorm', 'bc4-r-snorm'].map(name => [
+    name,
+    8,
+    BC_BLOCK,
+    BC_BLOCK,
+    FEATURE.BC,
+  ]),
+  ...[
+    'bc2-rgba-unorm',
+    'bc2-rgba-unorm-srgb',
+    'bc3-rgba-unorm',
+    'bc3-rgba-unorm-srgb',
+    'bc5-rg-unorm',
+    'bc5-rg-snorm',
+    'bc6h-rgb-ufloat',
+    'bc6h-rgb-float',
+    'bc7-rgba-unorm',
+    'bc7-rgba-unorm-srgb',
+  ].map(name => [name, 16, BC_BLOCK, BC_BLOCK, FEATURE.BC]),
+  ...[
+    'etc2-rgb8unorm',
+    'etc2-rgb8unorm-srgb',
+    'etc2-rgb8a1unorm',
+    'etc2-rgb8a1unorm-srgb',
+    'eac-r11unorm',
+    'eac-r11snorm',
+  ].map(name => [name, 8, BC_BLOCK, BC_BLOCK, FEATURE.ETC2]),
+  ...['etc2-rgba8unorm', 'etc2-rgba8unorm-srgb', 'eac-rg11unorm', 'eac-rg11snorm'].map(name => [
+    name,
+    16,
+    BC_BLOCK,
+    BC_BLOCK,
+    FEATURE.ETC2,
+  ]),
+  ...[
+    [4, 4],
+    [5, 4],
+    [5, 5],
+    [6, 5],
+    [6, 6],
+    [8, 5],
+    [8, 6],
+    [8, 8],
+    [10, 5],
+    [10, 6],
+    [10, 8],
+    [10, 10],
+    [12, 10],
+    [12, 12],
+  ].flatMap(([w, h]) =>
+    ['unorm', 'unorm-srgb'].map(kind => [`astc-${w}x${h}-${kind}`, 16, w, h, FEATURE.ASTC])
+  ),
 ];
 
 /** Channels a fragment output must supply. The name lists them: r, rg, rgb, rgba or bgra. */
-const channelCount = name => /^(rgba|bgra|rgb10a2)/.test(name) ? 4 : name.startsWith('rgb') || name.startsWith('rg11b10') ? 3 : name.startsWith('rg') ? 2 : 1;
+const channelCount = name =>
+  /^(rgba|bgra|rgb10a2)/.test(name)
+    ? 4
+    : name.startsWith('rgb') || name.startsWith('rg11b10')
+      ? 3
+      : name.startsWith('rg')
+        ? 2
+        : 1;
 
 function colorFormat([name, bytes, sampleType, renderCost, renderAlignment, caps, extra = {}, feature = null]) {
-  return { name, bytes, sampleType, renderCost, renderAlignment, caps, extra, feature, blockWidth: 1, blockHeight: 1, channels: channelCount(name),
-    hasColor: true, hasDepth: false, hasStencil: false, depth: null, stencil: null, baseFormat: name.replace(/-srgb$/, ''),
-    isCompressed: false, sliced3DFeature: null };
+  return {
+    name,
+    bytes,
+    sampleType,
+    renderCost,
+    renderAlignment,
+    caps,
+    extra,
+    feature,
+    blockWidth: 1,
+    blockHeight: 1,
+    channels: channelCount(name),
+    hasColor: true,
+    hasDepth: false,
+    hasStencil: false,
+    depth: null,
+    stencil: null,
+    baseFormat: name.replace(/-srgb$/, ''),
+    isCompressed: false,
+    sliced3DFeature: null,
+  };
 }
 function depthStencilFormat([name, depth, stencil, feature = null]) {
   const aspect = row => row && { bytes: row[0], copySource: row[1], copyDestination: row[2] };
-  return { name, bytes: 0, sampleType: depth ? 'depth' : 'uint', renderCost: 0, renderAlignment: 0, caps: 'RM', extra: {},
-    feature, blockWidth: 1, blockHeight: 1, channels: 1, hasColor: false, hasDepth: Boolean(depth), hasStencil: Boolean(stencil),
-    depth: aspect(depth), stencil: aspect(stencil), baseFormat: name, isCompressed: false, sliced3DFeature: null };
+  return {
+    name,
+    bytes: 0,
+    sampleType: depth ? 'depth' : 'uint',
+    renderCost: 0,
+    renderAlignment: 0,
+    caps: 'RM',
+    extra: {},
+    feature,
+    blockWidth: 1,
+    blockHeight: 1,
+    channels: 1,
+    hasColor: false,
+    hasDepth: Boolean(depth),
+    hasStencil: Boolean(stencil),
+    depth: aspect(depth),
+    stencil: aspect(stencil),
+    baseFormat: name,
+    isCompressed: false,
+    sliced3DFeature: null,
+  };
 }
 function compressedFormat([name, bytes, blockWidth, blockHeight, feature]) {
   const sliced3DFeature = feature === FEATURE.BC ? FEATURE.BC_3D : feature === FEATURE.ASTC ? FEATURE.ASTC_3D : null;
@@ -102,9 +189,15 @@ function compressedFormat([name, bytes, blockWidth, blockHeight, feature]) {
 }
 
 /** Format records by WebGPU name. */
-const TEXTURE_FORMATS = Object.freeze(Object.fromEntries([
-  ...COLOR_ROWS.map(colorFormat), ...DEPTH_STENCIL_ROWS.map(depthStencilFormat), ...COMPRESSED_ROWS.map(compressedFormat),
-].map(info => [info.name, Object.freeze(info)])));
+const TEXTURE_FORMATS = Object.freeze(
+  Object.fromEntries(
+    [
+      ...COLOR_ROWS.map(colorFormat),
+      ...DEPTH_STENCIL_ROWS.map(depthStencilFormat),
+      ...COMPRESSED_ROWS.map(compressedFormat),
+    ].map(info => [info.name, Object.freeze(info)])
+  )
+);
 const TEXTURE_FORMAT_NAMES = Object.freeze(new Set(Object.keys(TEXTURE_FORMATS)));
 
 /** Capabilities of one format under a device's enabled features. */
@@ -134,22 +227,45 @@ function resolveAspectFormat(name, aspect) {
 }
 const DEPTH_ASPECT = Object.freeze({ 'depth24plus-stencil8': 'depth24plus', 'depth32float-stencil8': 'depth32float' });
 
-const vertex = (kind, components, componentBytes) => Object.freeze({ kind, components, bytes: components * componentBytes,
-  alignment: Math.min(4, components * componentBytes) });
+const vertex = (kind, components, componentBytes) =>
+  Object.freeze({
+    kind,
+    components,
+    bytes: components * componentBytes,
+    alignment: Math.min(4, components * componentBytes),
+  });
 /** Vertex formats: shader scalar kind, component count, total bytes and offset alignment. */
 const VERTEX_FORMATS = Object.freeze({
-  ...Object.fromEntries([['uint8', 'uint', 1], ['sint8', 'sint', 1], ['unorm8', 'float', 1], ['snorm8', 'float', 1],
-    ['uint16', 'uint', 2], ['sint16', 'sint', 2], ['unorm16', 'float', 2], ['snorm16', 'float', 2], ['float16', 'float', 2]]
-    .flatMap(([name, kind, bytes]) => [[name, vertex(kind, 1, bytes)], [`${name}x2`, vertex(kind, 2, bytes)],
-      [`${name}x4`, vertex(kind, 4, bytes)]])),
-  ...Object.fromEntries([['float32', 'float'], ['uint32', 'uint'], ['sint32', 'sint']].flatMap(([name, kind]) =>
-    [1, 2, 3, 4].map(n => [n === 1 ? name : `${name}x${n}`, vertex(kind, n, 4)]))),
+  ...Object.fromEntries(
+    [
+      ['uint8', 'uint', 1],
+      ['sint8', 'sint', 1],
+      ['unorm8', 'float', 1],
+      ['snorm8', 'float', 1],
+      ['uint16', 'uint', 2],
+      ['sint16', 'sint', 2],
+      ['unorm16', 'float', 2],
+      ['snorm16', 'float', 2],
+      ['float16', 'float', 2],
+    ].flatMap(([name, kind, bytes]) => [
+      [name, vertex(kind, 1, bytes)],
+      [`${name}x2`, vertex(kind, 2, bytes)],
+      [`${name}x4`, vertex(kind, 4, bytes)],
+    ])
+  ),
+  ...Object.fromEntries(
+    [
+      ['float32', 'float'],
+      ['uint32', 'uint'],
+      ['sint32', 'sint'],
+    ].flatMap(([name, kind]) => [1, 2, 3, 4].map(n => [n === 1 ? name : `${name}x${n}`, vertex(kind, n, 4)]))
+  ),
   'unorm10-10-10-2': vertex('float', 4, 1),
   'snorm10-10-10-2': vertex('float', 4, 1),
   'unorm8x4-bgra': vertex('float', 4, 1),
 });
 
 export {
-  FEATURE as FORMAT_FEATURE_NAMES, TEXTURE_FORMATS, TEXTURE_FORMAT_NAMES, VERTEX_FORMATS, areViewCompatible, formatCapabilities,
-  resolveAspectFormat,
+  TEXTURE_FORMATS, TEXTURE_FORMAT_NAMES, VERTEX_FORMATS, areViewCompatible,
+  formatCapabilities, resolveAspectFormat,
 };

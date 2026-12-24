@@ -15,7 +15,7 @@ const Method methods[] = {
     METHOD(error), METHOD(release), METHOD(device),
     METHOD(device_info, 0, 24, count_in(3)), METHOD(device_clocks, 0, 2), METHOD(format_samples),
     METHOD(queue), METHOD(event), METHOD(buffer), METHOD(buffer_size),
-    METHOD(write, 0, 0, count_in(3)), METHOD(read, 0, 0, count_in(3)),
+    METHOD(write, 0, 0, count_in(3)), METHOD(read, 0, 0, count_in(3)), METHOD(copy),
     METHOD(texture, 0, 10), METHOD(texture_view, 0, 10), METHOD(replace_region, 0, 10, count_in(3)),
     METHOD(sampler, 0, 8, 2), METHOD(library, 0, count_in(2)), METHOD(function, 0, count_in(2)),
     METHOD(compute_pipeline, 0, 0, 3), METHOD(render_pipeline, 0, count_in(2)), METHOD(depth_state, 0, 13),

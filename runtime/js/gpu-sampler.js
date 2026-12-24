@@ -5,7 +5,9 @@ import { toClampedU16, toDictionary, toEnum, toFloat, toLabel } from './webidl.j
 
 const ADDRESS_MODES = Object.freeze(new Set(['clamp-to-edge', 'repeat', 'mirror-repeat']));
 const FILTER_MODES = Object.freeze(new Set(['nearest', 'linear']));
-const COMPARE_FUNCTIONS = Object.freeze(new Set(['never', 'less', 'equal', 'less-equal', 'greater', 'not-equal', 'greater-equal', 'always']));
+const COMPARE_FUNCTIONS = Object.freeze(new Set([
+  'never', 'less', 'equal', 'less-equal', 'greater', 'not-equal', 'greater-equal', 'always',
+]));
 const DEFAULT_LOD_MAX = 32;
 
 class GPUSampler extends GPUObjectBase {}
@@ -13,7 +15,8 @@ defineInterface(GPUSampler);
 
 function convertDescriptor(value) {
   const raw = toDictionary(value, 'descriptor');
-  const pick = (name, values, fallback) => (raw[name] === undefined ? fallback : toEnum(raw[name], values, `descriptor.${name}`));
+  const pick = (name, values, fallback) =>
+    raw[name] === undefined ? fallback : toEnum(raw[name], values, `descriptor.${name}`);
   return {
     label: toLabel(raw),
     addressModeU: pick('addressModeU', ADDRESS_MODES, 'clamp-to-edge'),

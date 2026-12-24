@@ -6,7 +6,10 @@ import { NativeQueue } from './native-queue.js';
 const SHARED_STORAGE = 0;
 
 class MetalQueue extends NativeQueue {
-  constructor(native, device, onLost) { super(native, device, new MetalStream(), { name: 'Metal', onLost }); }
+  constructor(native, device, onLost) {
+    super(native, device, new MetalStream(), { name: 'Metal', onLost });
+    this.counters.hostCopies = 0;
+  }
 
   buffer(size) {
     const handle = this.native.buffer(this.device, size, SHARED_STORAGE);

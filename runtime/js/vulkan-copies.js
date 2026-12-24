@@ -8,8 +8,13 @@ import { OP } from './vulkan-stream.js';
 
 /** True when a region covers its whole mip level (of each layer it names). */
 function coversMip(texture, { mipLevel, x, y, z, width, height, depth }) {
-  return x === 0 && y === 0 && width >= mipSize(texture.width, mipLevel) && height >= mipSize(texture.height, mipLevel) &&
-    (!texture.is3D || (z === 0 && depth === mipSize(texture.depth, mipLevel)));
+  return (
+    x === 0 &&
+    y === 0 &&
+    width >= mipSize(texture.width, mipLevel) &&
+    height >= mipSize(texture.height, mipLevel) &&
+    (!texture.is3D || (z === 0 && depth === mipSize(texture.depth, mipLevel)))
+  );
 }
 
 class VulkanCopies {
@@ -30,21 +35,40 @@ class VulkanCopies {
 
   /** `region` is a buffer copy of DRIVER.md. `buffer` is its buffer, or staging memory. */
   bufferTexture(isUpload, region, buffer, offset, bytesPerRow, rowsPerImage) {
-    const { texture, mipLevel, aspect, x, y, z, depth } = region, { info, is3D } = texture, { stream, tracker, serial } = this.queue;
+    const { texture, mipLevel, aspect, x, y, z, depth } = region;
+    const { info, is3D } = texture;
+    const { stream, tracker, serial } = this.queue;
     const aspects = selectAspects(info, aspect);
     this.settle(texture, region, aspects, isUpload);
     if (isUpload) tracker.copy(buffer, texture);
     else tracker.copy(texture, buffer);
     texture.use = serial;
-    stream.copyBufferImage(isUpload ? OP.BUFFER_TO_IMAGE : OP.IMAGE_TO_BUFFER, buffer.slot, offset,
-      bytesPerRow / copyBlockBytes(info, aspect) * info.blockWidth, rowsPerImage * info.blockHeight, texture.slot, aspects, mipLevel,
-      is3D ? 0 : z, is3D ? 1 : depth, x, y, is3D ? z : 0,
-      Math.min(region.width, mipSize(texture.width, mipLevel) - x), Math.min(region.height, mipSize(texture.height, mipLevel) - y), is3D ? depth : 1);
+    stream.copyBufferImage(
+      isUpload ? OP.BUFFER_TO_IMAGE : OP.IMAGE_TO_BUFFER,
+      buffer.slot,
+      offset,
+      (bytesPerRow / copyBlockBytes(info, aspect)) * info.blockWidth,
+      rowsPerImage * info.blockHeight,
+      texture.slot,
+      aspects,
+      mipLevel,
+      is3D ? 0 : z,
+      is3D ? 1 : depth,
+      x,
+      y,
+      is3D ? z : 0,
+      Math.min(region.width, mipSize(texture.width, mipLevel) - x),
+      Math.min(region.height, mipSize(texture.height, mipLevel) - y),
+      is3D ? depth : 1
+    );
   }
 
   textureTexture({ source, destination, width, height, depth }) {
     const from = source.texture, to = destination.texture;
-    const clamped = ({ x, y, mipLevel }, texture) => [Math.min(width, mipSize(texture.width, mipLevel) - x), Math.min(height, mipSize(texture.height, mipLevel) - y)];
+    const clamped = ({ x, y, mipLevel }, texture) => [
+      Math.min(width, mipSize(texture.width, mipLevel) - x),
+      Math.min(height, mipSize(texture.height, mipLevel) - y),
+    ];
     const [w, h] = clamped(source, from), [otherWidth, otherHeight] = clamped(destination, to);
     if (w !== otherWidth || h !== otherHeight) {
       this.throughBuffer(source, destination, width, height, depth);
@@ -68,7 +92,8 @@ class VulkanCopies {
   /** Compressed edge blocks can have different logical sizes on each side. No single Vulkan size describes both. */
   throughBuffer(source, destination, width, height, depth) {
     const { info } = source.texture, region = { width, height, depth };
-    const bytesPerRow = Math.ceil(width / info.blockWidth) * info.bytes, rowsPerImage = Math.ceil(height / info.blockHeight);
+    const bytesPerRow = Math.ceil(width / info.blockWidth) * info.bytes;
+    const rowsPerImage = Math.ceil(height / info.blockHeight);
     const chunk = this.queue.staging.reserve(bytesPerRow * rowsPerImage * depth), { offset } = chunk;
     this.bufferTexture(false, { ...source, ...region }, chunk, offset, bytesPerRow, rowsPerImage);
     this.bufferTexture(true, { ...destination, ...region }, chunk, offset, bytesPerRow, rowsPerImage);
@@ -88,7 +113,9 @@ class VulkanCopies {
     }
     const chunk = staging.reserve(row * rows * depth);
     for (let z = 0, to = chunk.base + chunk.offset; z < depth; z++) {
-      for (let y = 0, at = offset + z * image; y < rows; y++, at += bytesPerRow, to += row) native.write(chunk.memory, to, bytes.subarray(at, at + row), row);
+      for (let y = 0, at = offset + z * image; y < rows; y++, at += bytesPerRow, to += row) {
+        native.write(chunk.memory, to, bytes.subarray(at, at + row), row);
+      }
     }
     this.bufferTexture(true, destination, chunk, chunk.offset, row, rows);
   }

@@ -185,6 +185,7 @@ class MemoryLowering {
       if (count !== null) return u32(Math.min(at, count - 1));
       if (pos !== undefined && at === 0) return u32(0); // Every runtime-sized array has an element.
     }
+    if (count === null && this.target.boundsBuffers) return asUnsigned(index);
     const last = count === null ? binary('-', U32, length(), u32(1)) : u32(count - 1);
     return native('min', U32, [asUnsigned(index), last]);
   }

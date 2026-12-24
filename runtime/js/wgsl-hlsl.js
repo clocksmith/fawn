@@ -27,7 +27,20 @@ const OUTPUTS = Object.freeze({ position: 'SV_Position', frag_depth: 'SV_Depth',
 const COMPUTED_INPUTS = Object.freeze({
   subgroup_size: 'WaveGetLaneCount()',
   subgroup_invocation_id: 'WaveGetLaneIndex()',
+  subgroup_id: 'doe_subgroup_id',
+  num_subgroups: 'doe_num_subgroups',
 });
+// HLSL does not number the subgroups of a workgroup, so the first lane of each takes the next number of a counter.
+const SUBGROUP_COUNTER = 'groupshared uint doe_subgroup_counter;';
+const NUMBER_SUBGROUPS = Object.freeze([
+  'if (WaveIsFirstLane()) doe_subgroup_counter = 0u;',
+  'GroupMemoryBarrierWithGroupSync();',
+  'uint doe_subgroup_id = 0u;',
+  'if (WaveIsFirstLane()) InterlockedAdd(doe_subgroup_counter, 1u, doe_subgroup_id);',
+  'doe_subgroup_id = WaveReadLaneFirst(doe_subgroup_id);',
+  'GroupMemoryBarrierWithGroupSync();',
+  'const uint doe_num_subgroups = doe_subgroup_counter;',
+]);
 // Constants the driver supplies for values Direct3D does not give a shader.
 const HIDDEN_SPACE = 7;
 const HIDDEN = Object.freeze({
@@ -90,6 +103,8 @@ class HlslGenerator extends HlslTextures {
       this.definitions.push(`static const ${this.declaration(root.type, this.nameOf(root))} = ${value};`);
     }
     const resources = program.variables.map(root => this.variable(root));
+    this.numbersSubgroups = program.interface.some(({ builtin }) => builtin === 'subgroup_id' || builtin === 'num_subgroups');
+    if (this.numbersSubgroups) resources.push(SUBGROUP_COUNTER);
     for (const fn of program.functions) this.function(fn);
     this.entry();
     const hidden = [...this.hidden].map(name => {
@@ -176,6 +191,7 @@ class HlslGenerator extends HlslTextures {
       this.returnText = 'return doe_out;';
     }
     for (const start of this.starts) this.write(`${start};`);
+    if (this.numbersSubgroups) for (const line of NUMBER_SUBGROUPS) this.write(line);
     this.statements(program.body);
     this.close();
   }

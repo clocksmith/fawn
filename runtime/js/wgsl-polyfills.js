@@ -80,6 +80,13 @@ const TEMPLATES = {
       ? 'fn f(x: T) -> T { return T(frexp(F(x)).fract); }'
       : `fn f(x: T) -> T { ${floatBits}
       return select(bitcast<T>((b & U(0x807fffff)) | U(0x3f000000)), T(0), e == U(0)); }`,
+  // A fragment position moved from its sample to the pixel center. Depth and 1/w are linear on the screen, so
+  // their derivatives give the exact change. With one sample per pixel the distance is zero.
+  pixelCenterXY: () => 'fn f(at: T) -> T { return T(floor(at.xy) + 0.5, at.zw); }',
+  pixelCenterXYZ: () => `fn f(at: T) -> T { let center = floor(at.xy) + 0.5; let offset = center - at.xy;
+    return T(center, at.z + dpdx(at.z) * offset.x + dpdy(at.z) * offset.y, at.w); }`,
+  pixelCenterXYZW: () => `fn f(at: T) -> T { let center = floor(at.xy) + 0.5; let offset = center - at.xy;
+    return T(center, at.zw + dpdx(at.zw) * offset.x + dpdy(at.zw) * offset.y); }`,
   pack4x8snorm: pack(8, true),
   pack4x8unorm: pack(8, false),
   pack2x16snorm: pack(16, true),

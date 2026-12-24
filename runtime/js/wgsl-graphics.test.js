@@ -8,7 +8,9 @@ import { join } from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { compileWGSL, validateWGSL, validateWGSLEntryPoints, WGSLError } from './wgsl.js';
 import { compileWGSLToHLSL } from './wgsl-hlsl.js';
-import { compileWGSLToSPIRV } from './wgsl-spirv.js';
+import { createWGSLModule } from './wgsl-module.js';
+import { compileWGSLToSPIRV, generateSPIRV } from './wgsl-spirv.js';
+import { spirvTarget } from './wgsl-spirv-target.js';
 import { GPUBufferUsage, GPUTextureUsage } from './gpu-constants.js';
 import { deviceTest, readPixels, submit } from './tests/frontend-fixture.js';
 import { arrayGraphics, graphics, interpolatedGraphics } from './tests/wgsl-graphics.js';
@@ -150,3 +152,79 @@ for (const [code, split] of [
       }
   });
 }
+
+const perSample = `
+@group(0) @binding(0) var<storage, read_write> seen: array<vec4f, 4>;
+@vertex fn vertices(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+  let at = vec2f(f32(i & 1u), f32(i >> 1u)) * 4 - 1; // One triangle that covers everything, with sloping depth and w.
+  let w = 1 / (1 + at.x / 8 + at.y / 4 + 0.5);
+  return vec4f(at, 0.25 + at.x / 16 + at.y / 8, 1) * w;
+}
+@fragment fn colors(@builtin(position) at: vec4f, @builtin(sample_index) i: u32) -> @location(0) vec4f {
+  if all(vec2u(at.xy) == vec2u(1)) { seen[i] = at; }
+  return at;
+}`;
+const DERIVATIVE_OPCODES = [207, 208];
+const FIRST_INSTRUCTION = 5;
+
+/** How often a SPIR-V module uses one of `opcodes`. */
+function countOpcodes(words, opcodes) {
+  let count = 0;
+  for (let at = FIRST_INSTRUCTION; at < words.length; at += words[at] >>> 16) {
+    if (opcodes.includes(words[at] & 0xffff)) count++;
+  }
+  return count;
+}
+
+test('SPIR-V moves the fragment position to the pixel center only when the shader runs per sample', () => {
+  const derivatives = code => countOpcodes(compileWGSLToSPIRV(code, 'colors', 'fragment').spirv, DERIVATIVE_OPCODES);
+  const sampled = '@fragment fn colors(@builtin(position) at: vec4f, @location(0) @interpolate(linear, sample) b: vec4f)';
+  assert.equal(derivatives(perSample), 2);
+  assert.equal(derivatives(`${sampled} -> @location(0) vec4f { return at + b; }`), 2);
+  assert.equal(derivatives(`${sampled.replace('sample)', 'centroid)')} -> @location(0) vec4f { return at + b; }`), 0);
+  assert.equal(derivatives(graphics), 0);
+  const stage = { stage: 'fragment', entryPoint: 'colors' };
+  for (const [positionAtSample, count] of [['XY', 0], ['XYZ', 2], ['XYZW', 2]]) {
+    const module = createWGSLModule(perSample, { target: spirvTarget({ positionAtSample }) });
+    assert.equal(countOpcodes(generateSPIRV(module, stage).spirv, DERIVATIVE_OPCODES), count, positionAtSample);
+  }
+});
+
+deviceTest('every sample of a pixel sees the position of the pixel center', async device => {
+  const module = device.createShaderModule({ code: perSample });
+  const pipeline = device.createRenderPipeline({
+    layout: 'auto',
+    vertex: { module },
+    fragment: { module, targets: [{ format: 'rgba8unorm' }] },
+    multisample: { count: 4 },
+  });
+  const size = 64;
+  const seen = device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+  const result = device.createBuffer({ size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const texture = device.createTexture({
+    format: 'rgba8unorm', size: [4, 4], sampleCount: 4, usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  const group = device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: seen } }],
+  });
+  submit(device, encoder => {
+    const pass = encoder.beginRenderPass({
+      colorAttachments: [{ view: texture.createView(), loadOp: 'clear', storeOp: 'store' }],
+    });
+    pass.setPipeline(pipeline);
+    pass.setBindGroup(0, group);
+    pass.draw(3);
+    pass.end();
+    encoder.copyBufferToBuffer(seen, 0, result, 0, size);
+  });
+  await result.mapAsync(1);
+  const values = new Float32Array(result.getMappedRange());
+  // At (1.5, 1.5) of 4 by 4 pixels, clip space is (-0.25, 0.25).
+  const depth = 0.25 - 0.25 / 16 + 0.25 / 8, perW = 1.5 - 0.25 / 8 + 0.25 / 4;
+  for (let sample = 0; sample < 4; sample++) {
+    const [x, y, z, w] = values.subarray(sample * 4);
+    assert.deepEqual([x, y], [1.5, 1.5], `sample ${sample}`);
+    assert.ok(Math.abs(z - depth) < 1e-6, `sample ${sample}: depth ${z}, expected ${depth}`);
+    assert.ok(Math.abs(w - perW) < 1e-5, `sample ${sample}: 1/w ${w}, expected ${perW}`);
+  }
+});

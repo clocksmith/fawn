@@ -8,8 +8,10 @@ import { setWide } from './vulkan-objects.js';
 const FIRST_POOL_SETS = 4;
 const POOL_SETS = 64; // the most vulkan-objects-abi.c allocates in one call
 const WRITE_WORDS = 8;
+const IMMEDIATE_ROW = 16; // shaders may declare immediates as whole rows
 const VISIBILITY = Object.freeze([
-  { bit: 1, shader: SHADER_STAGE.VERTEX, stage: STAGE.VERTEX }, { bit: 2, shader: SHADER_STAGE.FRAGMENT, stage: STAGE.FRAGMENT },
+  { bit: 1, shader: SHADER_STAGE.VERTEX, stage: STAGE.VERTEX },
+  { bit: 2, shader: SHADER_STAGE.FRAGMENT, stage: STAGE.FRAGMENT },
   { bit: 4, shader: SHADER_STAGE.COMPUTE, stage: STAGE.COMPUTE },
 ]);
 const ALL_SHADERS = SHADER_STAGE.VERTEX | SHADER_STAGE.FRAGMENT | SHADER_STAGE.COMPUTE;
@@ -22,7 +24,8 @@ function descriptorType({ kind, type, hasDynamicOffset }) {
   return hasDynamicOffset ? DESCRIPTOR.STORAGE_BUFFER_DYNAMIC : DESCRIPTOR.STORAGE_BUFFER;
 }
 
-const stagesOf = (visibility, field) => VISIBILITY.reduce((stages, item) => stages | (visibility & item.bit ? item[field] : 0), 0);
+const stagesOf = (visibility, field) =>
+  VISIBILITY.reduce((stages, item) => stages | (visibility & item.bit ? item[field] : 0), 0);
 
 /** One native set layout, shared by every equal WebGPU layout, with the free descriptor sets made for it. */
 class SetLayout {
@@ -52,7 +55,10 @@ class SetLayout {
     const count = this.pools.length ? POOL_SETS : FIRST_POOL_SETS;
     // A pool needs at least one descriptor, also for a layout without entries.
     const sizes = this.sizes.length ? this.sizes : [[DESCRIPTOR.UNIFORM_BUFFER, 1]];
-    const pool = objects.create(KIND.DESCRIPTOR_POOL, Uint32Array.of(count, sizes.length, ...sizes.flatMap(([type, each]) => [type, each * count])));
+    const pool = objects.create(
+      KIND.DESCRIPTOR_POOL,
+      Uint32Array.of(count, sizes.length, ...sizes.flatMap(([type, each]) => [type, each * count]))
+    );
     const sets = Uint32Array.from({ length: count }, () => objects.take());
     const result = native.allocate_sets(pool, this.slot, sets, count);
     if (result) {
@@ -93,15 +99,31 @@ class VulkanBindings {
     let dynamicCount = 0;
     const items = entries.map((entry) => {
       const type = descriptorType(entry);
-      const isWritten = (entry.kind === 'buffer' && entry.type === 'storage') || (entry.kind === 'storage-texture' && entry.access !== 'read-only');
+      const isWritten =
+        (entry.kind === 'buffer' && entry.type === 'storage') ||
+        (entry.kind === 'storage-texture' && entry.access !== 'read-only');
       if (entry.hasDynamicOffset) dynamicCount++;
-      return { binding: entry.binding, type, isWritten, stages: stagesOf(entry.visibility, 'stage'), shaders: stagesOf(entry.visibility, 'shader') };
+      return {
+        binding: entry.binding,
+        type,
+        isWritten,
+        stages: stagesOf(entry.visibility, 'stage'),
+        shaders: stagesOf(entry.visibility, 'shader'),
+      };
     });
-    return { native: this.setLayout(items), items, dynamicCount, stages: items.reduce((all, item) => all | item.stages, 0) };
+    return {
+      native: this.setLayout(items),
+      items,
+      dynamicCount,
+      stages: items.reduce((all, item) => all | item.stages, 0),
+    };
   }
 
   setLayout(items) {
-    const words = Uint32Array.of(items.length, ...items.flatMap(({ binding, type, shaders }) => [binding, type, shaders]));
+    const words = Uint32Array.of(
+      items.length,
+      ...items.flatMap(({ binding, type, shaders }) => [binding, type, shaders])
+    );
     const key = words.join();
     let layout = this.layouts.get(key);
     if (!layout) {
@@ -118,14 +140,27 @@ class VulkanBindings {
 
   // === Pipeline layouts ===
 
-  createPipelineLayout({ bindGroupLayouts, immediateSize }) {
+  createPipelineLayout({ bindGroupLayouts, immediateSize: usedSize }) {
+    const immediateSize = Math.ceil(usedSize / IMMEDIATE_ROW) * IMMEDIATE_ROW;
     if (bindGroupLayouts.includes(null)) this.empty ??= this.setLayout([]);
     const sets = bindGroupLayouts.map(layout => (layout ? layout.native : this.empty));
-    const words = Uint32Array.of(sets.length, immediateSize, immediateSize ? ALL_SHADERS : 0, ...sets.map(({ slot }) => slot));
+    const words = Uint32Array.of(
+      sets.length,
+      immediateSize,
+      immediateSize ? ALL_SHADERS : 0,
+      ...sets.map(({ slot }) => slot)
+    );
     const key = words.join();
     let native = this.pipelineLayouts.get(key);
     if (!native) {
-      native = { slot: this.queue.objects.create(KIND.PIPELINE_LAYOUT, words), key, users: 0, sets, groupCount: sets.length, immediateSize };
+      native = {
+        slot: this.queue.objects.create(KIND.PIPELINE_LAYOUT, words),
+        key,
+        users: 0,
+        sets,
+        groupCount: sets.length,
+        immediateSize,
+      };
       for (const set of sets) set.users++;
       this.pipelineLayouts.set(key, native);
     }

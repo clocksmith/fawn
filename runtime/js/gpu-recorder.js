@@ -44,7 +44,10 @@ class Recorder {
 
   fail(message) { this.problem ??= message; }
 
-  /** Keep a validation failure for finish(). A driver error is also reported at once; anything else is a bug and is rethrown. */
+  /**
+   * Keep a validation failure for finish(). A driver error is also reported at once; anything else is a bug and
+   * is rethrown.
+   */
   capture(error) {
     if (!(error instanceof ValidationFailure)) this.device.capture(error);
     this.fail(error.message);
@@ -88,4 +91,4 @@ function insertDebugMarker(state, recorder, args) {
   if (canRecord(state, recorder, 'insertDebugMarker')) recorder.commands.push(COMMAND.INSERT_DEBUG_MARKER, label);
 }
 
-export { Recorder, ResourceList, STATUS, canRecord, insertDebugMarker, popDebugGroup, pushDebugGroup };
+export { Recorder, STATUS, canRecord, insertDebugMarker, popDebugGroup, pushDebugGroup };

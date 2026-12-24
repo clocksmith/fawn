@@ -33,6 +33,8 @@ uint32_t doe_js_mtl_buffer(DoeMetal *metal, uint32_t device, double size, uint32
 double doe_js_mtl_buffer_size(DoeMetal *metal, uint32_t buffer);
 int32_t doe_js_mtl_write(DoeMetal *metal, uint32_t buffer, double offset, const uint8_t *bytes, double length);
 int32_t doe_js_mtl_read(DoeMetal *metal, uint32_t buffer, double offset, uint8_t *bytes, double length);
+int32_t doe_js_mtl_copy(DoeMetal *metal, uint32_t source, double source_offset, uint32_t target, double target_offset,
+                        double length);
 
 uint32_t doe_js_mtl_texture(DoeMetal *metal, uint32_t device, const uint32_t *words);
 uint32_t doe_js_mtl_texture_view(DoeMetal *metal, uint32_t texture, const uint32_t *words);

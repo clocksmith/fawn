@@ -56,8 +56,9 @@ A process that fails is recorded, and its application then gets no verdict.
   library it really loaded.
 - Dawn's Node package crashes on writes from shared WebAssembly memory. In
   `sentence-embedding` only Dawn gets a copy of those bytes first.
-- The JavaScript runtime has no half-precision yet, so Doppler would use other
-  shaders there. `text-generation` therefore measures only the C runtime.
+- The JavaScript runtime had no half precision when the contract was frozen, so
+  Doppler would have used other shaders there. `text-generation` therefore
+  measures only the C runtime.
 - The JavaScript runtime's `fluid` output differs from Dawn's in the last bits,
   which WGSL allows. The simulation makes such differences grow, so outputs are
   compared after 30 frames.

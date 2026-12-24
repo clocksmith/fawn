@@ -93,7 +93,9 @@ async function readBytes(device, size, record) {
 }
 
 const readWords = async (device, buffer, size = buffer.size) =>
-  [...new Uint32Array(await readBytes(device, size, (encoder, staging) => encoder.copyBufferToBuffer(buffer, 0, staging, 0, size)))];
+  [...new Uint32Array(await readBytes(device, size, (encoder, staging) => encoder.copyBufferToBuffer(
+    buffer, 0, staging, 0, size,
+  )))];
 
 /** All pixels of a four-byte-per-texel texture, as `(x, y) => [four bytes]`. */
 async function readPixels(device, texture) {

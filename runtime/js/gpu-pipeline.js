@@ -5,7 +5,8 @@ import { GPUPipelineError, ValidationFailure, errorKind, failValidation } from '
 import { layoutState, sharedLayout, wrapLayout } from './gpu-layouts.js';
 import { CONSTRUCT, GPUObjectBase, KIND, defineInterface, requireState, stateOf } from './gpu-object.js';
 import {
-  convertRenderState, resolveDepthStencil, validateInterStage, validateMultisample, validatePrimitive, validateTargets, validateVertexBuffers,
+  convertRenderState, resolveDepthStencil, validateInterStage, validateMultisample, validatePrimitive,
+  validateTargets, validateVertexBuffers,
 } from './gpu-render-state.js';
 import { convertStage, lateSizeChecks, resolveStage, validateStageLayout } from './gpu-shader.js';
 import { TEXTURE_FORMATS, VERTEX_FORMATS } from './texture-formats.js';
@@ -19,7 +20,12 @@ function bindGroupLayoutOf(state, index) {
   if (core.isLost) return wrapLayout(layout);
   try {
     if (!state.valid) failValidation('getBindGroupLayout', 'the pipeline is invalid');
-    if (index >= core.limits.maxBindGroups) failValidation('getBindGroupLayout', `index ${index} must be below maxBindGroups (${core.limits.maxBindGroups})`);
+    if (index >= core.limits.maxBindGroups) {
+      failValidation(
+        'getBindGroupLayout',
+        `index ${index} must be below maxBindGroups (${core.limits.maxBindGroups})`
+      );
+    }
     const known = state.layout.groups[index];
     if (known) {
       layout = layoutState(core, '', known.shared, known.token);
@@ -53,8 +59,12 @@ defineInterface(GPURenderPipeline);
 
 function convertLayout(value) {
   // The union takes a pipeline layout or the string "auto".
-  if (typeof value === 'object' && value !== null) return requireState(value, KIND.PIPELINE_LAYOUT, 'descriptor.layout');
-  if (`${required(value, 'descriptor.layout')}` !== 'auto') throw new TypeError('descriptor.layout: expected a GPUPipelineLayout or "auto"');
+  if (typeof value === 'object' && value !== null) {
+    return requireState(value, KIND.PIPELINE_LAYOUT, 'descriptor.layout');
+  }
+  if (`${required(value, 'descriptor.layout')}` !== 'auto') {
+    throw new TypeError('descriptor.layout: expected a GPUPipelineLayout or "auto"');
+  }
   return null;
 }
 
@@ -69,14 +79,24 @@ function settleLayout(core, label, requested, stages, paths) {
 /** Fields that draws and dispatches read. `requiredGroups` lists the groups that must be bound. */
 function pipelineState(kind, core, label) {
   return {
-    kind, label, device: core, valid: false, native: null, layout: null, requiredGroups: [], sizeChecks: [], immediateMask: 0,
+    kind,
+    label,
+    device: core,
+    valid: false,
+    native: null,
+    layout: null,
+    requiredGroups: [],
+    sizeChecks: [],
+    immediateMask: 0,
     maxWorkgroups: Infinity,
   };
 }
 
 function adoptLayout(state, layout, stages) {
   state.layout = layout;
-  state.requiredGroups = layout.groups.flatMap((group, index) => (group === null ? [] : [{ index, token: group.token }]));
+  state.requiredGroups = layout.groups.flatMap((group, index) =>
+    group === null ? [] : [{ index, token: group.token }]
+  );
   state.sizeChecks = lateSizeChecks(layout, stages);
   state.immediateMask = stages.reduce((mask, { reflection }) => (mask | reflection.immediateMask) >>> 0, 0);
 }
@@ -95,11 +115,22 @@ function prepareCompute(core, state, { label, layout, compute }) {
   const { workgroupSize: [x, y, z], workgroupMemorySize } = stage.reflection;
   const { limits } = core;
   const path = compute.path;
-  if (x > limits.maxComputeWorkgroupSizeX || y > limits.maxComputeWorkgroupSizeY || z > limits.maxComputeWorkgroupSizeZ) {
+  if (
+    x > limits.maxComputeWorkgroupSizeX ||
+    y > limits.maxComputeWorkgroupSizeY ||
+    z > limits.maxComputeWorkgroupSizeZ
+  ) {
     failValidation(path, `workgroup size [${x}, ${y}, ${z}] exceeds the device limits`);
   }
-  if (x * y * z > limits.maxComputeInvocationsPerWorkgroup) failValidation(path, `${x * y * z} invocations exceed maxComputeInvocationsPerWorkgroup`);
-  if (workgroupMemorySize > limits.maxComputeWorkgroupStorageSize) failValidation(path, `${workgroupMemorySize} bytes of workgroup memory exceed maxComputeWorkgroupStorageSize`);
+  if (x * y * z > limits.maxComputeInvocationsPerWorkgroup) {
+    failValidation(path, `${x * y * z} invocations exceed maxComputeInvocationsPerWorkgroup`);
+  }
+  if (workgroupMemorySize > limits.maxComputeWorkgroupStorageSize) {
+    failValidation(
+      path,
+      `${workgroupMemorySize} bytes of workgroup memory exceed maxComputeWorkgroupStorageSize`
+    );
+  }
   adoptLayout(state, settleLayout(core, label, layout, [stage], [path]), [stage]);
   state.maxWorkgroups = linearIndexLimit(stage.reflection);
   return { label, layout: state.layout.native, compute: stage };
@@ -107,7 +138,11 @@ function prepareCompute(core, state, { label, layout, compute }) {
 
 function convertComputeDescriptor(value) {
   const raw = toDictionary(value, 'descriptor');
-  return { label: toLabel(raw), layout: convertLayout(raw.layout), compute: convertStage(required(raw.compute, 'descriptor.compute'), 'descriptor.compute') };
+  return {
+    label: toLabel(raw),
+    layout: convertLayout(raw.layout),
+    compute: convertStage(required(raw.compute, 'descriptor.compute'), 'descriptor.compute'),
+  };
 }
 
 // === Render ===
@@ -116,7 +151,10 @@ function convertComputeDescriptor(value) {
 function vertexSlots(buffers) {
   return buffers.flatMap((buffer, slot) => {
     if (buffer === null) return [];
-    const lastStride = buffer.attributes.reduce((end, { offset, format }) => Math.max(end, offset + VERTEX_FORMATS[format].bytes), 0);
+    const lastStride = buffer.attributes.reduce(
+      (end, { offset, format }) => Math.max(end, offset + VERTEX_FORMATS[format].bytes),
+      0
+    );
     return [{ slot, stride: buffer.arrayStride, isInstance: buffer.stepMode === 'instance', lastStride }];
   });
 }
@@ -147,9 +185,14 @@ function prepareRender(core, state, { label, layout, vertex, fragment, primitive
   validateTargets(core, targets, outputs);
   validateMultisample(core, multisample, fragmentStage && fragmentStage.reflection, targets);
   validateInterStage(core, vertexStage.reflection.outputs, inputs, primitive.topology);
-  if (depthStencil === null && targets.every(target => target === null)) failValidation('descriptor', 'needs a color target or depthStencil');
+  if (depthStencil === null && targets.every(target => target === null)) {
+    failValidation('descriptor', 'needs a color target or depthStencil');
+  }
   const depthState = depthStencil && resolveDepthStencil(core, depthStencil, primitive.topology);
-  if (outputs.some(({ builtin }) => builtin === 'frag_depth') && !(depthState && TEXTURE_FORMATS[depthState.format].hasDepth)) {
+  if (
+    outputs.some(({ builtin }) => builtin === 'frag_depth') &&
+    !(depthState && TEXTURE_FORMATS[depthState.format].hasDepth)
+  ) {
     failValidation('descriptor.depthStencil', 'the shader writes frag_depth, so a depth format is needed');
   }
   adoptLayout(state, settleLayout(core, label, layout, stages, [vertex.path, fragment?.path]), stages);
@@ -158,14 +201,25 @@ function prepareRender(core, state, { label, layout, vertex, fragment, primitive
     failValidation('descriptor', `${slotCount} bind groups and vertex buffers exceed maxBindGroupsPlusVertexBuffers`);
   }
   const info = depthState && TEXTURE_FORMATS[depthState.format];
-  const writesStencil = ({ failOp, depthFailOp, passOp }) => failOp !== 'keep' || depthFailOp !== 'keep' || passOp !== 'keep';
+  const writesStencil = ({ failOp, depthFailOp, passOp }) =>
+    failOp !== 'keep' || depthFailOp !== 'keep' || passOp !== 'keep';
   Object.assign(state, {
     vertexSlots: vertexSlots(vertex.buffers),
-    stripIndexFormat: primitive.stripIndexFormat, isStrip: primitive.topology.endsWith('strip'),
-    layoutId: renderLayoutId(core, targets.map(target => target && target.format), depthState && depthState.format, multisample.count),
+    stripIndexFormat: primitive.stripIndexFormat,
+    isStrip: primitive.topology.endsWith('strip'),
+    layoutId: renderLayoutId(
+      core,
+      targets.map(target => target && target.format),
+      depthState && depthState.format,
+      multisample.count
+    ),
     writesDepth: Boolean(info?.hasDepth && depthState.depthWriteEnabled),
-    writesStencil: Boolean(info?.hasStencil && depthState.stencilWriteMask !== 0 &&
-      ((primitive.cullMode !== 'front' && writesStencil(depthState.stencilFront)) || (primitive.cullMode !== 'back' && writesStencil(depthState.stencilBack)))),
+    writesStencil: Boolean(
+      info?.hasStencil &&
+      depthState.stencilWriteMask !== 0 &&
+      ((primitive.cullMode !== 'front' && writesStencil(depthState.stencilFront)) ||
+        (primitive.cullMode !== 'back' && writesStencil(depthState.stencilBack)))
+    ),
   });
   return {
     label, layout: state.layout.native, primitive, multisample, depthStencil: depthState,
@@ -182,10 +236,22 @@ function convertRenderDescriptor(core, value) {
 // === Creation ===
 
 const FLAVORS = Object.freeze({
-  compute: { kind: KIND.COMPUTE_PIPELINE, Class: GPUComputePipeline, prepare: prepareCompute, create: 'createComputePipeline',
-    createAsync: 'createComputePipelineAsync', release: 'releaseComputePipeline' },
-  render: { kind: KIND.RENDER_PIPELINE, Class: GPURenderPipeline, prepare: prepareRender, create: 'createRenderPipeline',
-    createAsync: 'createRenderPipelineAsync', release: 'releaseRenderPipeline' },
+  compute: {
+    kind: KIND.COMPUTE_PIPELINE,
+    Class: GPUComputePipeline,
+    prepare: prepareCompute,
+    create: 'createComputePipeline',
+    createAsync: 'createComputePipelineAsync',
+    release: 'releaseComputePipeline',
+  },
+  render: {
+    kind: KIND.RENDER_PIPELINE,
+    Class: GPURenderPipeline,
+    prepare: prepareRender,
+    create: 'createRenderPipeline',
+    createAsync: 'createRenderPipelineAsync',
+    release: 'releaseRenderPipeline',
+  },
 });
 
 function finishPipeline(core, flavor, state, native) {
@@ -236,9 +302,12 @@ async function createPipelineAsync(core, flavor, descriptor) {
 }
 
 const createComputePipeline = (core, value) => createPipeline(core, FLAVORS.compute, convertComputeDescriptor(value));
-const createRenderPipeline = (core, value) => createPipeline(core, FLAVORS.render, convertRenderDescriptor(core, value));
-const createComputePipelineAsync = async (core, value) => createPipelineAsync(core, FLAVORS.compute, convertComputeDescriptor(value));
-const createRenderPipelineAsync = async (core, value) => createPipelineAsync(core, FLAVORS.render, convertRenderDescriptor(core, value));
+const createRenderPipeline = (core, value) =>
+  createPipeline(core, FLAVORS.render, convertRenderDescriptor(core, value));
+const createComputePipelineAsync = async (core, value) =>
+  createPipelineAsync(core, FLAVORS.compute, convertComputeDescriptor(value));
+const createRenderPipelineAsync = async (core, value) =>
+  createPipelineAsync(core, FLAVORS.render, convertRenderDescriptor(core, value));
 
 export {
   GPUComputePipeline, GPURenderPipeline, createComputePipeline, createComputePipelineAsync, createRenderPipeline,

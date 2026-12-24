@@ -13,7 +13,7 @@ const HEAP_UPLOAD = 2, HEAP_READBACK = 3;
 const GENERIC_READ = 0xac3, COPY_TARGET = 0x400;
 const DIMENSION_3D = 4;
 const COMPARISON_FILTER = 0x80;
-const STEP = Object.freeze({ CONSTANTS: 256, WORD: 4 });
+const STEP = Object.freeze({ CONSTANTS: 256, RAW_VIEW: 16, WORD: 4 }); // D3D12_RAW_UAV_SRV_BYTE_ALIGNMENT is 16
 
 /** Block size of every DXGI number the driver can name, one entry per plane. */
 const LAYOUTS = new Map();
@@ -80,8 +80,9 @@ class FakeD3D12 {
   feature(device, feature, words) {
     if (feature === 0) words[4] = 3;
     if (feature === 3) words.fill(0xffffffff, 1);
-    if (feature === 7) words[0] = 0x60;
+    if (feature === 7) words[0] = Math.min(words[0], 0x66);
     if (feature === 8) words.set([1, 32, 64]);
+    if (feature === 23) words[2] = 1;
     return 0;
   }
   dxc() { return 0; }
@@ -143,7 +144,7 @@ class FakeD3D12 {
     if (kind <= 3) {
       const offset = words[i + 4] + words[i + 5] * 2 ** 32, size = words[i + 6];
       assert.equal(size % (kind === 1 ? STEP.CONSTANTS : STEP.WORD), 0);
-      assert.ok(offset % STEP.CONSTANTS === 0 && offset + size <= resource.bytes.length, 'buffer view range');
+      assert.ok(offset % (kind === 1 ? STEP.CONSTANTS : STEP.RAW_VIEW) === 0 && offset + size <= resource.bytes.length, 'buffer view range');
       if (kind === 3) assert.ok(resource.flags & 4, 'unordered access needs the flag');
       return store({ kind: ['', 'constants', 'read', 'write'][kind], handle: words[i + 3], offset, size }, kind === 1 ? 7 : 8);
     }

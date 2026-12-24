@@ -8,8 +8,11 @@ import { setWide } from './vulkan-objects.js';
 const SIZE_ALIGNMENT = 16; // a uniform binding may be read in whole 16-byte rows
 const { MAP_READ, MAP_WRITE } = GPUBufferUsage;
 const USAGE_FLAGS = Object.freeze([
-  [GPUBufferUsage.INDEX, BUFFER_USAGE.INDEX], [GPUBufferUsage.VERTEX, BUFFER_USAGE.VERTEX], [GPUBufferUsage.UNIFORM, BUFFER_USAGE.UNIFORM],
-  [GPUBufferUsage.STORAGE, BUFFER_USAGE.STORAGE], [GPUBufferUsage.INDIRECT, BUFFER_USAGE.INDIRECT],
+  [GPUBufferUsage.INDEX, BUFFER_USAGE.INDEX],
+  [GPUBufferUsage.VERTEX, BUFFER_USAGE.VERTEX],
+  [GPUBufferUsage.UNIFORM, BUFFER_USAGE.UNIFORM],
+  [GPUBufferUsage.STORAGE, BUFFER_USAGE.STORAGE],
+  [GPUBufferUsage.INDIRECT, BUFFER_USAGE.INDIRECT],
 ]);
 
 function nativeUsage(usage) {

@@ -75,6 +75,7 @@ function buildRenderPipeline(driver, { layout, vertex, primitive, depthStencil, 
   return {
     handle, layout, depthState, fetches,
     usesVertexSizes: functions.vertex.usesBufferSizes, usesFragmentSizes: functions.fragment?.usesBufferSizes ?? false,
+    usesDepthRange: functions.fragment?.usesDepthRange ?? false,
     primitive: PRIMITIVE[primitive.topology], isStrip: primitive.topology.endsWith('strip'),
     cullMode: CULL_MODE[primitive.cullMode], frontFace: FRONT_FACE[primitive.frontFace], clipMode: primitive.unclippedDepth ? 1 : 0,
     depthBias: depthStencil?.depthBias ?? 0, depthBiasSlopeScale: depthStencil?.depthBiasSlopeScale ?? 0,

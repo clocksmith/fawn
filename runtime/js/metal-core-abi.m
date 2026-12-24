@@ -176,6 +176,15 @@ int32_t doe_js_mtl_read(DoeMetal *metal, uint32_t buffer, double offset, uint8_t
     return 0;
 }
 
+int32_t doe_js_mtl_copy(DoeMetal *metal, uint32_t source, double source_offset, uint32_t target, double target_offset,
+                        double length) {
+    const uint8_t *from = range(metal, source, source_offset, length);
+    uint8_t *to = range(metal, target, target_offset, length);
+    if (!from || !to) return doe_fail(metal, "buffer copy range", nil);
+    memmove(to, from, (size_t)length);
+    return 0;
+}
+
 #include "metal-shader-abi.m"
 #include "metal-resource-abi.m"
 #include "metal-render-abi.m"

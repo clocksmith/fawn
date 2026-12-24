@@ -12,7 +12,8 @@ const COPY = `
 @group(0) @binding(7) var<storage, read_write> target_: array<u32>;
 @compute @workgroup_size(4) fn main(@builtin(global_invocation_id) id: vec3u) { target_[id.x] = source[id.x]; }`;
 
-const isRefused = async (device, action, message) => assert.notEqual(await validationError(device, action), null, message);
+const isRefused = async (device, action, message) =>
+  assert.notEqual(await validationError(device, action), null, message);
 
 /** The rejection of `mapAsync`, with the validation error that comes with it caught. */
 async function mapFailure(device, buffer, ...values) {
@@ -53,24 +54,27 @@ deviceTest('mapped ranges do not overlap, stay inside the mapping and detach on 
   assert.throws(() => target.getMappedRange(8, 0), { name: 'OperationError' }, 'an empty range inside another one');
 });
 
-deviceTest('mapAsync refuses bad ranges and second maps, and a pending map keeps the buffer from the queue', async device => {
-  const source = device.createBuffer({ size: 16, usage: B.COPY_SRC });
-  const target = device.createBuffer({ size: 16, usage: B.MAP_READ | B.COPY_DST });
-  assert.equal(await mapFailure(device, target, GPUMapMode.READ, 4), 'OperationError');
-  assert.equal(await mapFailure(device, target, GPUMapMode.READ, 0, 2), 'OperationError');
-  const pending = target.mapAsync(GPUMapMode.READ);
-  assert.equal(await mapFailure(device, target, GPUMapMode.READ), 'OperationError');
-  const copy = () => submit(device, encoder => encoder.copyBufferToBuffer(source, 0, target, 0, 4));
-  await isRefused(device, copy);
-  await isRefused(device, () => device.queue.writeBuffer(target, 0, new ArrayBuffer(4)));
-  await pending;
-  target.unmap();
-  assert.equal(await validationError(device, copy), null);
-  const destroyed = target.mapAsync(GPUMapMode.READ);
-  target.destroy();
-  await assert.rejects(destroyed, { name: 'AbortError' });
-  assert.equal(await mapFailure(device, target, GPUMapMode.READ), 'OperationError');
-});
+deviceTest(
+  'mapAsync refuses bad ranges and second maps, and a pending map keeps the buffer from the queue',
+  async device => {
+    const source = device.createBuffer({ size: 16, usage: B.COPY_SRC });
+    const target = device.createBuffer({ size: 16, usage: B.MAP_READ | B.COPY_DST });
+    assert.equal(await mapFailure(device, target, GPUMapMode.READ, 4), 'OperationError');
+    assert.equal(await mapFailure(device, target, GPUMapMode.READ, 0, 2), 'OperationError');
+    const pending = target.mapAsync(GPUMapMode.READ);
+    assert.equal(await mapFailure(device, target, GPUMapMode.READ), 'OperationError');
+    const copy = () => submit(device, encoder => encoder.copyBufferToBuffer(source, 0, target, 0, 4));
+    await isRefused(device, copy);
+    await isRefused(device, () => device.queue.writeBuffer(target, 0, new ArrayBuffer(4)));
+    await pending;
+    target.unmap();
+    assert.equal(await validationError(device, copy), null);
+    const destroyed = target.mapAsync(GPUMapMode.READ);
+    target.destroy();
+    await assert.rejects(destroyed, { name: 'AbortError' });
+    assert.equal(await mapFailure(device, target, GPUMapMode.READ), 'OperationError');
+  }
+);
 
 deviceTest('unmap wins over the validation error of the map it cancels', async device => {
   const buffer = device.createBuffer({ size: 16, usage: B.COPY_DST });
@@ -219,7 +223,11 @@ deviceTest('debug groups need a label and must balance', async device => {
 // === Textures and render passes ===
 
 const createColor = (device, size = [5, 3]) =>
-  device.createTexture({ size, format: 'rgba8unorm', usage: T.COPY_SRC | T.COPY_DST | T.TEXTURE_BINDING | T.RENDER_ATTACHMENT });
+  device.createTexture({
+    size,
+    format: 'rgba8unorm',
+    usage: T.COPY_SRC | T.COPY_DST | T.TEXTURE_BINDING | T.RENDER_ATTACHMENT,
+  });
 
 deviceTest('texture writes and copies take their arguments at the call', async device => {
   const texture = createColor(device), target = createColor(device);
@@ -234,21 +242,28 @@ deviceTest('texture writes and copies take their arguments at the call', async d
   const pixels = await readPixels(device, texture), copied = await readPixels(device, target);
   assert.deepEqual([pixels(0, 0), pixels(1, 0), pixels(0, 1), pixels(1, 1), pixels(2, 0)],
     [[2, 3, 4, 5], [6, 7, 8, 9], [12, 13, 14, 15], [16, 17, 18, 19], CLEAR]);
-  assert.deepEqual([copied(0, 0), copied(0, 1), copied(0, 2), copied(1, 1)], [CLEAR, [6, 7, 8, 9], [16, 17, 18, 19], CLEAR]);
+  assert.deepEqual(
+    [copied(0, 0), copied(0, 1), copied(0, 2), copied(1, 1)],
+    [CLEAR, [6, 7, 8, 9], [16, 17, 18, 19], CLEAR]
+  );
 });
 
 deviceTest('bad texture copies are refused as a whole', async device => {
   const [a, b, c] = [0, 1, 2].map(() => createColor(device)), other = await openSecondDevice();
   const buffer = device.createBuffer({ size: 512, usage: B.COPY_DST | B.COPY_SRC });
-  const toBuffer = (source, layout, size) => encoder => encoder.copyTextureToBuffer(source, { buffer, ...layout }, size);
+  const toBuffer = (source, layout, size) => encoder =>
+    encoder.copyTextureToBuffer(source, { buffer, ...layout }, size);
   try {
     assert.throws(() => device.queue.writeTexture({ texture: a }, {}, {}, [1, 1]), TypeError);
-    await isRefused(device, () => device.queue.writeTexture({ texture: a, origin: [4, 2] }, new Uint8Array(8), {}, [2, 1]));
+    await isRefused(device, () =>
+      device.queue.writeTexture({ texture: a, origin: [4, 2] }, new Uint8Array(8), {}, [2, 1])
+    );
     const refused = {
       'bytesPerRow': toBuffer({ texture: a }, { bytesPerRow: 5 }, [1, 2]),
       'buffer range': toBuffer({ texture: a }, { bytesPerRow: 256 }, [5, 3]),
       'another device': toBuffer({ texture: createColor(other) }, {}, [1, 1]),
-      'the same subresource': encoder => encoder.copyTextureToTexture({ texture: a }, { texture: a, origin: [3, 1] }, [1, 1]),
+      'the same subresource': encoder =>
+        encoder.copyTextureToTexture({ texture: a }, { texture: a, origin: [3, 1] }, [1, 1]),
     };
     for (const [name, record] of Object.entries(refused)) {
       const encoder = device.createCommandEncoder();
@@ -294,7 +309,11 @@ deviceTest('render passes check their attachments and keep the clear value of th
     other.destroy();
   }
   const nested = device.createCommandEncoder(), open = nested.beginRenderPass({ colorAttachments: [color] });
-  await isRefused(device, () => nested.beginRenderPass({ colorAttachments: [color] }).end(), 'a pass inside a pass never began');
+  await isRefused(
+    device,
+    () => nested.beginRenderPass({ colorAttachments: [color] }).end(),
+    'a pass inside a pass never began'
+  );
   open.end();
   await isRefused(device, () => nested.finish(), 'a pass inside a pass');
   const ended = device.createCommandEncoder(), pass = ended.beginRenderPass({ colorAttachments: [color] });
@@ -321,8 +340,15 @@ deviceTest('shader modules and pipelines report their errors and stay on their d
     let foreign;
     await isRefused(other, () => { foreign = other.createComputePipeline({ layout: 'auto', compute: { module } }); });
     await isRefused(other, () => foreign.getBindGroupLayout(0));
-    assert.equal(await validationError(other, () =>
-      assert.rejects(other.createComputePipelineAsync({ layout: 'auto', compute: { module } }), { name: 'GPUPipelineError', reason: 'validation' })), null);
+    assert.equal(
+      await validationError(other, () =>
+        assert.rejects(other.createComputePipelineAsync({ layout: 'auto', compute: { module } }), {
+          name: 'GPUPipelineError',
+          reason: 'validation',
+        })
+      ),
+      null
+    );
   } finally {
     other.destroy();
   }
@@ -348,9 +374,15 @@ deviceTest('bind groups match their layout entry by entry, in any order', async 
     'range': [{ binding: 3, resource: { buffer: source, size: 20 } }, entries[1]],
     'unaligned size': [entries[0], { binding: 7, resource: { buffer: unaligned } }],
   };
-  for (const [name, bad] of Object.entries(refused)) await isRefused(device, () => device.createBindGroup({ layout, entries: bad }), name);
+  for (const [name, bad] of Object.entries(refused)) {
+    await isRefused(device, () => device.createBindGroup({ layout, entries: bad }), name);
+  }
   await isRefused(device, () => device.createBindGroupLayout({ entries: [readOnly, readOnly] }));
-  await isRefused(device, () => pipelineOf(device, device.createPipelineLayout({ bindGroupLayouts: [] })), 'the shader needs group 0');
+  await isRefused(
+    device,
+    () => pipelineOf(device, device.createPipelineLayout({ bindGroupLayouts: [] })),
+    'the shader needs group 0'
+  );
 
   device.queue.writeBuffer(source, 0, Uint32Array.of(1, 2, 3, 4));
   const group = device.createBindGroup({ layout, entries });

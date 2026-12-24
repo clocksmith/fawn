@@ -1,5 +1,6 @@
 // SPIR-V module-scope variables: stage inputs and outputs, buffers, textures and workgroup memory.
 import { STORAGE, SpirvModule } from './wgsl-spirv-binary.js';
+import { containsHalf } from './wgsl-spirv-target.js';
 import { BOOL, F16, F32, TEXEL_FORMATS, U32, arrayOf, elementOf, vectorOf, withElement } from './wgsl-type-system.js';
 
 const BUILTIN = Object.freeze({
@@ -86,13 +87,6 @@ const BASIC_FORMATS = new Set([
 ]);
 const WORDS_STRIDE = 16;
 const VEC4U = vectorOf(U32, 4);
-const HALF_ACCESS = Object.freeze({ storage: 'StorageBuffer16BitAccess', uniform: 'UniformAndStorageBuffer16BitAccess',
-  immediate: 'StoragePushConstant16' });
-
-function containsHalf(type) {
-  if (type.kind === 'struct') return type.members.some(member => containsHalf(member.type));
-  return type.kind === 'array' ? containsHalf(type.element) : elementOf(type) === F16;
-}
 
 class SpirvInterface extends SpirvModule {
   constructor(program) {
@@ -131,7 +125,7 @@ class SpirvInterface extends SpirvModule {
   // Buffer memory is a Block structure. Only a structure that ends in a runtime-sized array is its own block.
   declareBuffer(root, storage) {
     const { space, type, layout, group, binding } = root;
-    if (containsHalf(type) && layout !== 'words') this.capability(HALF_ACCESS[space]);
+    if (containsHalf(type) && layout !== 'words') this.capability('StorageBuffer16BitAccess');
     const store = layout === 'words' ? arrayOf(VEC4U, Math.ceil(type.size / WORDS_STRIDE)) : type;
     const wrapped = !(type.kind === 'struct' && type.runtime);
     let block;

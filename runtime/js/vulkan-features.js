@@ -1,4 +1,5 @@
-// The optional WebGPU features a Vulkan device can offer. A feature is offered only when the device has every part of it.
+// The optional WebGPU features a Vulkan device can offer. A feature is offered only when the device has every part
+// of it.
 //
 // What a feature asks of texture formats is read from the shared format table, so the two cannot disagree.
 import { FORMAT_FEATURE } from './vulkan-names.js';
@@ -19,7 +20,7 @@ const SUBGROUP_STAGES = SHADER_STAGES.FRAGMENT | SHADER_STAGES.COMPUTE;
 const NATIVE = Object.freeze({
   'depth-clip-control': ['depthClamp', 'depthClipEnable'],
   'indirect-first-instance': ['drawIndirectFirstInstance'],
-  'shader-f16': ['shaderFloat16', 'storageBuffer16BitAccess', 'uniformAndStorageBuffer16BitAccess', 'storagePushConstant16'],
+  'shader-f16': ['shaderFloat16', 'storageBuffer16BitAccess'],
   'clip-distances': ['shaderClipDistance'],
   'dual-source-blending': ['dualSrcBlend'],
   'primitive-index': ['geometryShader'], // SPIR-V ties PrimitiveId in a fragment shader to this one
@@ -37,7 +38,10 @@ const FORMATS = Object.freeze({
   'texture-formats-tier1': ['shaderStorageImageExtendedFormats'],
   'texture-formats-tier2': ['shaderStorageImageExtendedFormats'],
 });
-const SLICED_3D = Object.freeze({ 'texture-compression-bc-sliced-3d': 'texture-compression-bc', 'texture-compression-astc-sliced-3d': 'texture-compression-astc' });
+const SLICED_3D = Object.freeze({
+  'texture-compression-bc-sliced-3d': 'texture-compression-bc',
+  'texture-compression-astc-sliced-3d': 'texture-compression-astc',
+});
 
 /** `describe(name)` returns `{ features, sampleCounts, is3D }` for a WebGPU format with optimal tiling. */
 function webgpuFeatures(adapter, describe) {
@@ -45,7 +49,9 @@ function webgpuFeatures(adapter, describe) {
 
   const formatCan = (info, capabilities) => {
     const { features, sampleCounts } = describe(info.name);
-    if (!info.hasColor) return Boolean(features & FORMAT_FEATURE.DEPTH_STENCIL) && Boolean(features & FORMAT_FEATURE.SAMPLED);
+    if (!info.hasColor) {
+      return Boolean(features & FORMAT_FEATURE.DEPTH_STENCIL) && Boolean(features & FORMAT_FEATURE.SAMPLED);
+    }
     let needed = FORMAT_FEATURE.SAMPLED;
     for (const letter of capabilities) needed |= NEEDED_BY_CAPABILITY[letter] ?? 0;
     return (features & needed) === needed && (!/[MS]/.test(capabilities) || Boolean(sampleCounts & SAMPLES));
@@ -62,11 +68,20 @@ function webgpuFeatures(adapter, describe) {
   if (!features.has('rg11b10ufloat-renderable')) features.delete('texture-formats-tier1');
   if (!features.has('texture-formats-tier1')) features.delete('texture-formats-tier2');
   for (const [name, base] of Object.entries(SLICED_3D)) {
-    if (features.has(base) && Object.values(TEXTURE_FORMATS).every(info => info.sliced3DFeature !== name || describe(info.name).is3D)) features.add(name);
+    if (
+      features.has(base) &&
+      Object.values(TEXTURE_FORMATS).every(info => info.sliced3DFeature !== name || describe(info.name).is3D)
+    ) {
+      features.add(name);
+    }
   }
   if (adapter.timestampBits > 0 && adapter.timestampPeriod > 0) features.add('timestamp-query');
   const { stages, operations } = adapter.subgroups;
-  if ((stages & SUBGROUP_STAGES) === SUBGROUP_STAGES && (operations & SUBGROUP_OPERATIONS) === SUBGROUP_OPERATIONS && has(['shaderSubgroupExtendedTypes'])) {
+  if (
+    (stages & SUBGROUP_STAGES) === SUBGROUP_STAGES &&
+    (operations & SUBGROUP_OPERATIONS) === SUBGROUP_OPERATIONS &&
+    has(['shaderSubgroupExtendedTypes'])
+  ) {
     features.add('subgroups');
   }
   return [...features].sort();

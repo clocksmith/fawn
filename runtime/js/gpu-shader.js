@@ -3,7 +3,8 @@
 import { failValidation } from './gpu-errors.js';
 import { requireUsable } from './gpu-core.js';
 import { CONSTRUCT, GPUObjectBase, KIND, defineInterface, requireState, stateOf } from './gpu-object.js';
-import { WGSLError, createWGSLModule, reflectWGSL } from './wgsl.js';
+import { WGSLError } from './wgsl-error.js';
+import { createWGSLModule, reflectWGSL } from './wgsl-module.js';
 import { required, toDictionary, toDouble, toLabel, toRecord, toUSVString } from './webidl.js';
 
 const STAGE_BIT = Object.freeze({ vertex: 1, fragment: 2, compute: 4 });
@@ -56,7 +57,7 @@ function createShaderModule(core, rawDescriptor) {
   const code = toUSVString(required(raw.code, 'descriptor.code'));
   const state = { kind: KIND.SHADER_MODULE, label, device: core, valid: false, module: null };
   if (!core.isLost) {
-    state.module = createWGSLModule(code, { features: core.features });
+    state.module = createWGSLModule(code, { features: core.features, target: core.driver.wgslTarget });
     state.valid = state.module.valid;
     if (!state.valid) {
       const first = state.module.messages.find(({ type }) => type === 'error');
@@ -72,7 +73,10 @@ function convertStage(value, path) {
   const raw = toDictionary(value, path);
   return {
     path,
-    constants: raw.constants === undefined ? Object.create(null) : toRecord(raw.constants, `${path}.constants`, toDouble),
+    constants:
+      raw.constants === undefined
+        ? Object.create(null)
+        : toRecord(raw.constants, `${path}.constants`, toDouble),
     entryPoint: raw.entryPoint === undefined ? undefined : toUSVString(raw.entryPoint),
     module: requireState(required(raw.module, `${path}.module`), KIND.SHADER_MODULE, `${path}.module`),
   };
@@ -81,10 +85,17 @@ function convertStage(value, path) {
 function resolveEntryPoint(module, stage, requested, path) {
   const candidates = module.entryPoints.filter(entry => entry.stage === stage);
   if (requested !== undefined) {
-    if (!candidates.some(({ name }) => name === requested)) failValidation(`${path}.entryPoint`, `there is no ${stage} entry point "${requested}"`);
+    if (!candidates.some(({ name }) => name === requested)) {
+      failValidation(`${path}.entryPoint`, `there is no ${stage} entry point "${requested}"`);
+    }
     return requested;
   }
-  if (candidates.length !== 1) failValidation(`${path}.entryPoint`, `is required: the module has ${candidates.length} ${stage} entry points`);
+  if (candidates.length !== 1) {
+    failValidation(
+      `${path}.entryPoint`,
+      `is required: the module has ${candidates.length} ${stage} entry points`
+    );
+  }
   return candidates[0].name;
 }
 
@@ -120,17 +131,26 @@ function bindingProblem(entry, used) {
     }
     return null;
   case 'sampler':
-    return (entry.type === 'comparison') === (used.type === 'comparison') ? null : `the shader uses a ${used.type} sampler, the layout has ${entry.type}`;
+    return (entry.type === 'comparison') === (used.type === 'comparison')
+      ? null
+      : `the shader uses a ${used.type} sampler, the layout has ${entry.type}`;
   case 'texture':
     if (entry.multisampled !== used.multisampled) return 'only one of the shader and the layout is multisampled';
-    if (entry.viewDimension !== used.viewDimension) return `the shader uses ${used.viewDimension}, the layout has ${entry.viewDimension}`;
-    return entry.sampleType === used.sampleType || (isFloatSampleType(entry.sampleType) && isFloatSampleType(used.sampleType))
-      ? null : `the shader reads ${used.sampleType}, the layout has ${entry.sampleType}`;
+    if (entry.viewDimension !== used.viewDimension) {
+      return `the shader uses ${used.viewDimension}, the layout has ${entry.viewDimension}`;
+    }
+    return entry.sampleType === used.sampleType ||
+      (isFloatSampleType(entry.sampleType) && isFloatSampleType(used.sampleType))
+      ? null
+      : `the shader reads ${used.sampleType}, the layout has ${entry.sampleType}`;
   case 'storage-texture': {
-    const isAccessAllowed = entry.access === used.access || (entry.access === 'read-write' && used.access === 'write-only');
+    const isAccessAllowed =
+      entry.access === used.access || (entry.access === 'read-write' && used.access === 'write-only');
     if (!isAccessAllowed) return `the shader uses ${used.access} access, the layout has ${entry.access}`;
     if (entry.format !== used.format) return `the shader uses ${used.format}, the layout has ${entry.format}`;
-    return entry.viewDimension === used.viewDimension ? null : `the shader uses ${used.viewDimension}, the layout has ${entry.viewDimension}`;
+    return entry.viewDimension === used.viewDimension
+      ? null
+      : `the shader uses ${used.viewDimension}, the layout has ${entry.viewDimension}`;
   }
   default: return null;
   }
@@ -158,7 +178,10 @@ function validateStageLayout(layout, { stage, reflection }, path) {
     }
   }
   if (reflection.immediateSize > layout.immediateSize) {
-    failValidation(path, `the shader uses ${reflection.immediateSize} bytes of immediates, the layout has ${layout.immediateSize}`);
+    failValidation(
+      path,
+      `the shader uses ${reflection.immediateSize} bytes of immediates, the layout has ${layout.immediateSize}`
+    );
   }
 }
 
@@ -184,6 +207,6 @@ function lateSizeChecks(layout, stages) {
 }
 
 export {
-  GPUCompilationInfo, GPUCompilationMessage, GPUShaderModule, STAGE_BIT, convertStage, createShaderModule, lateSizeChecks,
-  resolveStage, validateStageLayout,
+  GPUCompilationInfo, GPUCompilationMessage, GPUShaderModule, STAGE_BIT, convertStage, createShaderModule,
+  lateSizeChecks, resolveStage, validateStageLayout,
 };

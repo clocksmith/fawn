@@ -49,14 +49,14 @@ for (const [name, stop, cause] of [
 ]) {
   testUnless(skipReason())(`a submission that ${name} reports its error, then loses the device`, async () => {
     const { device, control } = await stoppableDevice();
-    const source = device.createBuffer({ size: 16, usage: COPIED }), target = device.createBuffer({ size: 16, usage: COPIED });
+    const target = device.createBuffer({ size: 16, usage: COPIED });
     const readable = device.createBuffer({ size: 16, usage: B.MAP_READ | B.COPY_DST });
     control.isHeld = true;
-    submit(device, encoder => encoder.copyBufferToBuffer(source, 0, readable, 0, 16));
+    submit(device, encoder => encoder.clearBuffer(readable)); // a small copy may run on the processor
     const map = assert.rejects(readable.mapAsync(GPUMapMode.READ), { name: 'AbortError' });
     const done = device.queue.onSubmittedWorkDone(), accepted = control.submissions;
     stop(control);
-    submit(device, encoder => encoder.copyBufferToBuffer(source, 0, target, 0, 16));
+    submit(device, encoder => encoder.clearBuffer(target));
     await turn();
     const [error, reason, message] = control.events;
     assert.ok(error === 'GPUOutOfMemoryError' || error === 'GPUInternalError', error);
@@ -71,7 +71,7 @@ for (const [name, stop, cause] of [
     assert.equal(control.submissions, accepted, 'nothing is submitted after a loss');
     assert.equal(control.events.length, 3, 'a lost device reports nothing');
 
-    // The accepted copy still runs, so the driver stays open until it has ended.
+    // The accepted work still runs, so the driver stays open until it has ended.
     await turn();
     assert.equal(control.queue.isClosed, false);
     control.isHeld = false;
@@ -85,9 +85,9 @@ for (const [name, stop, cause] of [
 
 testUnless(skipReason())('queue writes that cannot be submitted lose the device, and the wait for them ends', async () => {
   const { device, control } = await stoppableDevice();
-  const written = device.createBuffer({ size: 8, usage: COPIED }), other = device.createBuffer({ size: 8, usage: COPIED });
+  const written = device.createBuffer({ size: 8, usage: COPIED });
   control.isHeld = true; // the buffer stays in use, so that the write is recorded and not made at once
-  submit(device, encoder => encoder.copyBufferToBuffer(written, 0, other, 0, 8));
+  submit(device, encoder => encoder.clearBuffer(written));
   device.queue.writeBuffer(written, 0, Uint32Array.of(5, 6));
   control.isRefusing = true;
   const done = device.queue.onSubmittedWorkDone();

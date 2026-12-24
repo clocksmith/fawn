@@ -16,13 +16,14 @@ static const char *next_name(const uint8_t *names, uint32_t bytes, const char *n
     return next < end && memchr(next, 0, (size_t)(end - next)) ? next : NULL;
 }
 
+/* Without this flag SubgroupSize is a fixed number, whatever size the driver picks for the pipeline. */
+enum { OWN_SUBGROUP_SIZE = VK_PIPELINE_SHADER_STAGE_CREATE_ALLOW_VARYING_SUBGROUP_SIZE_BIT };
+
 int32_t doe_js_vk_compute_pipeline(DoeVulkan *vk, uint32_t slot, const uint32_t *w, uint32_t count, const uint8_t *names, uint32_t name_bytes) {
     const char *name = next_name(names, name_bytes, NULL);
-    if (!is_free(vk, slot) || count != 3 || !name) return malformed(vk, "compute pipeline words");
-    const VkPipelineShaderStageRequiredSubgroupSizeCreateInfo subgroup = {
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_REQUIRED_SUBGROUP_SIZE_CREATE_INFO, .requiredSubgroupSize = w[2]};
+    if (!is_free(vk, slot) || count != 2 || !name) return malformed(vk, "compute pipeline words");
     const VkComputePipelineCreateInfo info = {.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, .layout = HANDLE(VkPipelineLayout, w[0]),
-        .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pNext = w[2] ? &subgroup : NULL,
+        .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .flags = OWN_SUBGROUP_SIZE,
             .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = HANDLE(VkShaderModule, w[1]), .pName = name}};
     VkPipeline made = VK_NULL_HANDLE;
     const VkResult result = vk->CreateComputePipelines(vk->device, vk->cache, 1, &info, NULL, &made);
@@ -67,7 +68,7 @@ int32_t doe_js_vk_render_pipeline(DoeVulkan *vk, uint32_t slot, const uint32_t *
     }
     const VkPipelineShaderStageCreateInfo stages[] = {
         {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = HANDLE(VkShaderModule, w[R_VERTEX]), .pName = vertex_name},
-        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = HANDLE(VkShaderModule, w[R_FRAGMENT]), .pName = fragment_name},
+        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .flags = OWN_SUBGROUP_SIZE, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = HANDLE(VkShaderModule, w[R_FRAGMENT]), .pName = fragment_name},
     };
     const VkPipelineVertexInputStateCreateInfo input = {.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
         .vertexBindingDescriptionCount = w[R_BUFFERS], .pVertexBindingDescriptions = buffers,

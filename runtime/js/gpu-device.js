@@ -4,12 +4,17 @@ import { createBindGroup } from './gpu-bind-group.js';
 import { createBuffer, unmapAll } from './gpu-buffer.js';
 import { DeviceCore } from './gpu-core.js';
 import { createCommandEncoder } from './gpu-encoder.js';
-import { ERROR_FILTERS } from './gpu-errors.js';
+import { ERROR_FILTERS, domException } from './gpu-errors.js';
 import { InternalPasses } from './gpu-internal.js';
 import { createBindGroupLayout, createPipelineLayout } from './gpu-layouts.js';
 import { createFeatures, createLimits } from './gpu-limits.js';
 import { defineInterface } from './gpu-object.js';
-import { createComputePipeline, createComputePipelineAsync, createRenderPipeline, createRenderPipelineAsync } from './gpu-pipeline.js';
+import {
+  createComputePipeline,
+  createComputePipelineAsync,
+  createRenderPipeline,
+  createRenderPipelineAsync,
+} from './gpu-pipeline.js';
 import { createQuerySet } from './gpu-query.js';
 import { createQueue } from './gpu-queue.js';
 import { createRenderBundleEncoder } from './gpu-render-bundle.js';
@@ -42,50 +47,99 @@ class GPUDevice extends EventTarget {
     this.#label = label;
   }
 
-  get label() { return this.#label; }
-  set label(value) { this.#label = toUSVString(value); }
-  get features() { return this.#features; }
-  get limits() { return this.#limits; }
-  get adapterInfo() { return this.#adapterInfo; }
-  get queue() { return this.#queue; }
-  get lost() { return this.#core.lost; }
+  get label() {
+    return this.#label;
+  }
+  set label(value) {
+    this.#label = toUSVString(value);
+  }
+  get features() {
+    return this.#features;
+  }
+  get limits() {
+    return this.#limits;
+  }
+  get adapterInfo() {
+    return this.#adapterInfo;
+  }
+  get queue() {
+    return this.#queue;
+  }
+  get lost() {
+    return this.#core.lost;
+  }
 
-  get onuncapturederror() { return this.#handler; }
+  get onuncapturederror() {
+    return this.#handler;
+  }
   set onuncapturederror(value) {
-    this.#handler = typeof value === 'function' || (typeof value === 'object' && value !== null) ? value : null;
+    this.#handler =
+      typeof value === 'function' || (typeof value === 'object' && value !== null) ? value : null;
     if (this.#handler === null) {
       if (this.#listener !== null) this.removeEventListener(UNCAPTURED_ERROR, this.#listener);
       this.#listener = null;
     } else if (this.#listener === null) {
       // A replaced handler keeps its place among the listeners; one set after null goes to the end.
       this.#listener = event => {
-        if (typeof this.#handler === 'function' && this.#handler.call(this, event) === false) event.preventDefault();
+        if (typeof this.#handler === 'function' && this.#handler.call(this, event) === false)
+          event.preventDefault();
       };
       this.addEventListener(UNCAPTURED_ERROR, this.#listener);
     }
   }
 
-  createBuffer(descriptor) { return create(this.#core, createBuffer, 'createBuffer', arguments); }
-  createTexture(descriptor) { return create(this.#core, createTexture, 'createTexture', arguments); }
-  createSampler(descriptor) { return createSampler(this.#core, descriptor); }
-  createBindGroupLayout(descriptor) { return create(this.#core, createBindGroupLayout, 'createBindGroupLayout', arguments); }
-  createPipelineLayout(descriptor) { return create(this.#core, createPipelineLayout, 'createPipelineLayout', arguments); }
-  createBindGroup(descriptor) { return create(this.#core, createBindGroup, 'createBindGroup', arguments); }
-  createShaderModule(descriptor) { return create(this.#core, createShaderModule, 'createShaderModule', arguments); }
-  createComputePipeline(descriptor) { return create(this.#core, createComputePipeline, 'createComputePipeline', arguments); }
-  createRenderPipeline(descriptor) { return create(this.#core, createRenderPipeline, 'createRenderPipeline', arguments); }
-  createQuerySet(descriptor) { return create(this.#core, createQuerySet, 'createQuerySet', arguments); }
-  createCommandEncoder(descriptor) { return createCommandEncoder(this.#core, descriptor); }
-  createRenderBundleEncoder(descriptor) { return create(this.#core, createRenderBundleEncoder, 'createRenderBundleEncoder', arguments); }
+  createBuffer(descriptor) {
+    return create(this.#core, createBuffer, 'createBuffer', arguments);
+  }
+  createTexture(descriptor) {
+    return create(this.#core, createTexture, 'createTexture', arguments);
+  }
+  createSampler(descriptor) {
+    return createSampler(this.#core, descriptor);
+  }
+  createBindGroupLayout(descriptor) {
+    return create(this.#core, createBindGroupLayout, 'createBindGroupLayout', arguments);
+  }
+  createPipelineLayout(descriptor) {
+    return create(this.#core, createPipelineLayout, 'createPipelineLayout', arguments);
+  }
+  createBindGroup(descriptor) {
+    return create(this.#core, createBindGroup, 'createBindGroup', arguments);
+  }
+  createShaderModule(descriptor) {
+    return create(this.#core, createShaderModule, 'createShaderModule', arguments);
+  }
+  createComputePipeline(descriptor) {
+    return create(this.#core, createComputePipeline, 'createComputePipeline', arguments);
+  }
+  createRenderPipeline(descriptor) {
+    return create(this.#core, createRenderPipeline, 'createRenderPipeline', arguments);
+  }
+  createQuerySet(descriptor) {
+    return create(this.#core, createQuerySet, 'createQuerySet', arguments);
+  }
+  createCommandEncoder(descriptor) {
+    return createCommandEncoder(this.#core, descriptor);
+  }
+  createRenderBundleEncoder(descriptor) {
+    return create(this.#core, createRenderBundleEncoder, 'createRenderBundleEncoder', arguments);
+  }
 
   // An async function turns conversion failures into rejections, as WebIDL asks.
-  async createComputePipelineAsync(descriptor) { return create(this.#core, createComputePipelineAsync, 'createComputePipelineAsync', arguments); }
-  async createRenderPipelineAsync(descriptor) { return create(this.#core, createRenderPipelineAsync, 'createRenderPipelineAsync', arguments); }
+  async createComputePipelineAsync(descriptor) {
+    return create(this.#core, createComputePipelineAsync, 'createComputePipelineAsync', arguments);
+  }
+  async createRenderPipelineAsync(descriptor) {
+    return create(this.#core, createRenderPipelineAsync, 'createRenderPipelineAsync', arguments);
+  }
 
   importExternalTexture(descriptor) {
     requireArguments(arguments.length, 1, 'importExternalTexture');
     required(toDictionary(descriptor, 'descriptor').source, 'descriptor.source');
-    throw new DOMException('importExternalTexture is not supported: this host has no video sources', 'NotSupportedError');
+    throw domException(
+      'importExternalTexture is not supported: this host has no video sources',
+      'NotSupportedError'
+    );
   }
 
   pushErrorScope(filter) {
@@ -93,7 +147,9 @@ class GPUDevice extends EventTarget {
     this.#core.pushScope(toEnum(filter, ERROR_FILTERS, 'filter'));
   }
 
-  async popErrorScope() { return this.#core.popScope(); }
+  async popErrorScope() {
+    return this.#core.popScope();
+  }
 
   destroy() {
     unmapAll(this.#core);

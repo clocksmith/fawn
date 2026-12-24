@@ -1,5 +1,12 @@
 // What the shared lowering has to know about SPIR-V for Vulkan 1.1.
+import { F16, elementOf } from './wgsl-type-system.js';
+
 const WORDS_STRIDE = 16;
+
+function containsHalf(type) {
+  if (type.kind === 'struct') return type.members.some(member => containsHalf(member.type));
+  return type.kind === 'array' ? containsHalf(type.element) : elementOf(type) === F16;
+}
 
 /**
  * Whether Vulkan can declare a uniform buffer with this layout. Without an optional feature it wants array
@@ -32,14 +39,17 @@ function fitsUniformRules(type, offset = 0) {
       return true;
   }
 }
-/** How the shared lowering reads memory for this target. */
+/**
+ * How the shared lowering reads memory for this target. Mesa's Intel driver takes the wrong half of a word when it moves
+ * the load of an f16 from a uniform buffer or an immediate into a multiply-add, so those are read as whole words.
+ */
 function spirvLayout(space, type) {
-  if (space === 'uniform') return fitsUniformRules(type) ? 'explicit' : 'words';
-  return space === 'storage' || space === 'immediate' ? 'explicit' : 'direct';
+  if (space === 'storage') return 'explicit';
+  if (space !== 'uniform' && space !== 'immediate') return 'direct';
+  return containsHalf(type) || (space === 'uniform' && !fitsUniformRules(type)) ? 'words' : 'explicit';
 }
 
-const SPIRV_TARGET = Object.freeze({
-  name: 'spirv',
+const COMMON = Object.freeze({
   layout: spirvLayout,
   missing: new Set([
     'countLeadingZeros',
@@ -62,4 +72,21 @@ const SPIRV_TARGET = Object.freeze({
   emulatesDiscard: true, // Vulkan 1.1 can only end the invocation, which breaks derivatives.
 });
 
-export { SPIRV_TARGET };
+/**
+ * The target for one kind of device.
+ *
+ * `boundsBuffers` is for devices with `robustBufferAccess2`, which read zero and drop stores past the end of a storage
+ * buffer binding. Only the index of a runtime-sized array goes unchecked, because only that depends on the size of the
+ * binding.
+ *
+ * `positionAtSample` names the coordinates of FragCoord that are at the sample, and not at the center of the pixel, in a
+ * shader that runs per sample: 'XY', 'XYZ' or 'XYZW'. Vulkan drivers differ in depth and 1/w.
+ */
+const spirvTarget = ({ boundsBuffers = false, positionAtSample = 'XYZW' } = {}) =>
+  Object.freeze({ ...COMMON, name: `spirv${boundsBuffers ? '-robust' : ''}-${positionAtSample}`, boundsBuffers, positionAtSample });
+const isSpirvTarget = target => target.layout === spirvLayout;
+
+const SPIRV_TARGET = spirvTarget();
+const SPIRV_ROBUST_TARGET = spirvTarget({ boundsBuffers: true });
+
+export { SPIRV_ROBUST_TARGET, SPIRV_TARGET, containsHalf, isSpirvTarget, spirvTarget };

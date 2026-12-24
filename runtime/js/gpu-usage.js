@@ -7,7 +7,8 @@ const ANY_ASPECT = 1;
 
 const isCompatible = bits => (bits & (bits - 1)) === 0;
 
-const rangesOverlap = (start, length, otherStart, otherLength) => start < otherStart + otherLength && otherStart < start + length;
+const rangesOverlap = (start, length, otherStart, otherLength) =>
+  start < otherStart + otherLength && otherStart < start + length;
 
 /** Two views of one texture touch a common subresource. */
 function viewsOverlap(a, b) {
@@ -35,7 +36,9 @@ class UsageScope {
     if (known === usage) return;
     const bits = known === undefined ? usage : known | usage;
     this.buffers.set(buffer, bits);
-    if (!isCompatible(bits)) this.conflict ??= `buffer "${buffer.label}" is written and used in another way in one usage scope`;
+    if (!isCompatible(bits)) {
+      this.conflict ??= `buffer "${buffer.label}" is written and used in another way in one usage scope`;
+    }
   }
 
   /** `aspects` narrows the view for attachments whose aspects differ in use. */
@@ -58,8 +61,12 @@ class UsageScope {
 
   /** Whether a view shares a subresource with an attachment of this scope. */
   isAttached(view, aspects) {
-    return (this.textures.get(view.texture) ?? []).some(use => use.usage === USAGE.ATTACHMENT && (use.aspects & aspects) !== 0 &&
-      viewsOverlap({ ...use.view, aspects: ANY_ASPECT }, { ...view, aspects: ANY_ASPECT }));
+    return (this.textures.get(view.texture) ?? []).some(
+      use =>
+        use.usage === USAGE.ATTACHMENT &&
+        (use.aspects & aspects) !== 0 &&
+        viewsOverlap({ ...use.view, aspects: ANY_ASPECT }, { ...view, aspects: ANY_ASPECT })
+    );
   }
 
   addIndirect(buffer) { this.addBuffer(buffer, USAGE.READ); }
@@ -74,7 +81,11 @@ class UsageScope {
   addScope(other) {
     this.conflict ??= other.conflict;
     for (const [buffer, bits] of other.buffers) this.addBuffer(buffer, bits);
-    for (const uses of other.textures.values()) for (const { view, usage, aspects } of uses) this.addView(view, usage, aspects);
+    for (const uses of other.textures.values()) {
+      for (const { view, usage, aspects } of uses) {
+        this.addView(view, usage, aspects);
+      }
+    }
   }
 }
 

@@ -35,7 +35,9 @@ function rankMemoryTypes(adapter) {
     // Reading memory that is not cached is many times slower, so cached wins over coherent here.
     [PLACEMENT.READBACK]: rank(cached, HOST_VISIBLE | HOST_CACHED, HOST),
     [PLACEMENT.UPLOAD]: rank(cached, HOST),
-    [PLACEMENT.BUFFER]: prefersLocalBuffers(adapter) ? rank(DEVICE_LOCAL | HOST, cached, HOST, 0) : rank(cached, HOST, 0),
+    [PLACEMENT.BUFFER]: prefersLocalBuffers(adapter)
+      ? rank(DEVICE_LOCAL | HOST, cached, HOST, 0)
+      : rank(cached, HOST, 0),
     [PLACEMENT.IMAGE]: rank(DEVICE_LOCAL, 0),
   });
 }
@@ -60,7 +62,10 @@ class VulkanMemory {
     for (const type of this.order[placement]) {
       if (!(typeBits >>> type & 1)) continue;
       try {
-        const slice = isDedicated || size > BLOCK_BYTES / 2 ? this.dedicate(slot, size, type, isImage) : this.slice(size, alignment, type, isImage);
+        const slice =
+          isDedicated || size > BLOCK_BYTES / 2
+            ? this.dedicate(slot, size, type, isImage)
+            : this.slice(size, alignment, type, isImage);
         const result = native.bind(slot, slice.block.memory, slice.offset);
         if (result === RESULT.SUCCESS) return slice;
         this.release(slice);
@@ -149,4 +154,4 @@ function carve(block, size, alignment) {
   return null;
 }
 
-export { MAP, PLACEMENT, VulkanMemory, rankMemoryTypes };
+export { MAP, PLACEMENT, VulkanMemory };

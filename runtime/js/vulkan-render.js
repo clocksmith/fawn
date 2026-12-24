@@ -41,7 +41,11 @@ class VulkanRenderRecorder {
     const { driver, queue: { tracker } } = this;
     for (const group of pass.bindGroups) driver.prepareGroup(group);
     for (const buffer of pass.buffers) driver.prepareBuffer(buffer);
-    if (pass.occlusionQuerySet) for (const index of pass.occlusionQueries) driver.queries.reset(pass.occlusionQuerySet, index);
+    if (pass.occlusionQuerySet) {
+      for (const index of pass.occlusionQueries) {
+        driver.queries.reset(pass.occlusionQuerySet, index);
+      }
+    }
     const attachments = this.attachments(pass);
     if (this.hasConflict(pass)) tracker.barrier();
     this.markUses(pass);
@@ -64,14 +68,22 @@ class VulkanRenderRecorder {
       if (color.resolveTarget) yield [color.resolveTarget.texture, STAGE.COLOR_OUTPUT, ACCESS.COLOR_WRITE];
     }
     if (depthStencilAttachment) {
-      yield [depthStencilAttachment.view.texture, DEPTH_STAGES, isReadOnlyDepth(depthStencilAttachment) ? 0 : ACCESS.DEPTH_STENCIL_WRITE];
+      const access = isReadOnlyDepth(depthStencilAttachment) ? 0 : ACCESS.DEPTH_STENCIL_WRITE;
+      yield [depthStencilAttachment.view.texture, DEPTH_STAGES, access];
     }
   }
 
   hasConflict(pass) {
     const { tracker } = this.queue;
-    for (const [texture, , access] of this.attachedTextures(pass)) if (tracker.conflicts(texture, access !== 0)) return true;
-    return pass.bindGroups.some(group => groupConflicts(tracker, group)) || pass.buffers.some(buffer => tracker.conflicts(buffer, false));
+    for (const [texture, , access] of this.attachedTextures(pass)) {
+      if (tracker.conflicts(texture, access !== 0)) {
+        return true;
+      }
+    }
+    return (
+      pass.bindGroups.some(group => groupConflicts(tracker, group)) ||
+      pass.buffers.some(buffer => tracker.conflicts(buffer, false))
+    );
   }
 
   markUses(pass) {
@@ -88,7 +100,9 @@ class VulkanRenderRecorder {
   }
 
   attachments({ colorAttachments, depthStencilAttachment }) {
-    const { depth, stencil } = depthStencilAttachment ? this.depthStencil(depthStencilAttachment) : { depth: null, stencil: null };
+    const { depth, stencil } = depthStencilAttachment
+      ? this.depthStencil(depthStencilAttachment)
+      : { depth: null, stencil: null };
     return { colors: colorAttachments.map(attachment => attachment && this.color(attachment)), depth, stencil };
   }
 
@@ -103,13 +117,21 @@ class VulkanRenderRecorder {
       images.mark(resolveTarget.texture, resolveTarget.baseMipLevel, resolveTarget.baseArrayLayer, 1, ASPECT.COLOR);
     }
     if (isStored) images.mark(texture, baseMipLevel, baseArrayLayer, 1, ASPECT.COLOR);
-    return { view: images.attachmentSlot(view, depthSlice), resolve: resolveTarget ? images.attachmentSlot(resolveTarget, 0) : 0,
-      load: isCleared ? LOAD.CLEAR : LOAD.LOAD, store: isStored ? STORE.STORE : STORE.DISCARD, clear: loadOp === 'clear' ? clearValue : ZERO,
-      sampleType: texture.info.sampleType };
+    return {
+      view: images.attachmentSlot(view, depthSlice),
+      resolve: resolveTarget ? images.attachmentSlot(resolveTarget, 0) : 0,
+      load: isCleared ? LOAD.CLEAR : LOAD.LOAD,
+      store: isStored ? STORE.STORE : STORE.DISCARD,
+      clear: loadOp === 'clear' ? clearValue : ZERO,
+      sampleType: texture.info.sampleType,
+    };
   }
 
   depthStencil(attachment) {
-    const { images } = this, { view } = attachment, { texture, baseMipLevel, baseArrayLayer } = view, { hasDepth, hasStencil } = texture.info;
+    const { images } = this;
+    const { view } = attachment;
+    const { texture, baseMipLevel, baseArrayLayer } = view;
+    const { hasDepth, hasStencil } = texture.info;
     images.prepare(texture);
     const aspect = (bit, isReadOnly, loadOp, storeOp, clear) => {
       // A shader may read a read-only aspect during the pass, so its zeros must be in memory already.
@@ -120,9 +142,24 @@ class VulkanRenderRecorder {
         store: isReadOnly ? STORE.NONE : isStored ? STORE.STORE : STORE.DISCARD };
     };
     return {
-      depth: hasDepth ? aspect(ASPECT.DEPTH, attachment.depthReadOnly, attachment.depthLoadOp, attachment.depthStoreOp, attachment.depthClearValue) : null,
+      depth: hasDepth
+        ? aspect(
+            ASPECT.DEPTH,
+            attachment.depthReadOnly,
+            attachment.depthLoadOp,
+            attachment.depthStoreOp,
+            attachment.depthClearValue
+          )
+        : null,
       stencil: hasStencil
-        ? aspect(ASPECT.STENCIL, attachment.stencilReadOnly, attachment.stencilLoadOp, attachment.stencilStoreOp, attachment.stencilClearValue) : null,
+        ? aspect(
+            ASPECT.STENCIL,
+            attachment.stencilReadOnly,
+            attachment.stencilLoadOp,
+            attachment.stencilStoreOp,
+            attachment.stencilClearValue
+          )
+        : null,
     };
   }
 
@@ -148,8 +185,20 @@ class VulkanRenderRecorder {
   /** Vulkan clears whole mips of a 3D image, so one discarded slice is zeroed by an empty pass. */
   clearPlane({ view, depthSlice }) {
     this.queue.tracker.use(view.texture, STAGE.COLOR_OUTPUT, ACCESS.COLOR_WRITE);
-    this.stream.beginRendering(this.pass.width, this.pass.height, { depth: null, stencil: null,
-      colors: [{ view: this.images.attachmentSlot(view, depthSlice), resolve: 0, load: LOAD.CLEAR, store: STORE.STORE, clear: ZERO, sampleType: view.texture.info.sampleType }] });
+    this.stream.beginRendering(this.pass.width, this.pass.height, {
+      depth: null,
+      stencil: null,
+      colors: [
+        {
+          view: this.images.attachmentSlot(view, depthSlice),
+          resolve: 0,
+          load: LOAD.CLEAR,
+          store: STORE.STORE,
+          clear: ZERO,
+          sampleType: view.texture.info.sampleType,
+        },
+      ],
+    });
     this.stream.op(OP.END_RENDERING);
   }
 
@@ -198,14 +247,25 @@ class VulkanRenderRecorder {
   record(commands, i) {
     const { state, stream } = this;
     switch (commands[i]) {
-      case COMMAND.SET_RENDER_PIPELINE: state.pipeline = commands[i + 1]; return i + 2;
+      case COMMAND.SET_RENDER_PIPELINE:
+        state.pipeline = commands[i + 1];
+        return i + 2;
       case COMMAND.SET_BIND_GROUP:
         state.setGroup(commands[i + 1], commands[i + 2], commands, i + 4, commands[i + 3]);
         return i + 4 + commands[i + 3];
-      case COMMAND.SET_IMMEDIATES: state.setImmediates(commands[i + 1], commands[i + 2]); return i + 3;
-      case COMMAND.SET_VERTEX_BUFFER: this.setVertexBuffer(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4]); return i + 5;
+      case COMMAND.SET_IMMEDIATES:
+        state.setImmediates(commands[i + 1], commands[i + 2]);
+        return i + 3;
+      case COMMAND.SET_VERTEX_BUFFER:
+        this.setVertexBuffer(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4]);
+        return i + 5;
       case COMMAND.SET_INDEX_BUFFER:
-        stream.indexBuffer(commands[i + 1].slot, commands[i + 3], commands[i + 4], INDEX_TYPE[commands[i + 2]]);
+        stream.indexBuffer(
+          commands[i + 1].slot,
+          commands[i + 3],
+          commands[i + 4],
+          INDEX_TYPE[commands[i + 2]]
+        );
         return i + 5;
       case COMMAND.DRAW:
         state.bind();
@@ -213,26 +273,55 @@ class VulkanRenderRecorder {
         return i + 5;
       case COMMAND.DRAW_INDEXED:
         state.bind();
-        stream.five(OP.DRAW_INDEXED, commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4], commands[i + 5]);
+        stream.five(
+          OP.DRAW_INDEXED,
+          commands[i + 1],
+          commands[i + 2],
+          commands[i + 3],
+          commands[i + 4],
+          commands[i + 5]
+        );
         return i + 6;
       case COMMAND.DRAW_INDIRECT:
       case COMMAND.DRAW_INDEXED_INDIRECT:
         state.bind();
-        stream.at(commands[i] === COMMAND.DRAW_INDIRECT ? OP.DRAW_INDIRECT : OP.DRAW_INDEXED_INDIRECT, commands[i + 1].slot, commands[i + 2]);
+        stream.at(
+          commands[i] === COMMAND.DRAW_INDIRECT ? OP.DRAW_INDIRECT : OP.DRAW_INDEXED_INDIRECT,
+          commands[i + 1].slot,
+          commands[i + 2]
+        );
         return i + 3;
       case COMMAND.SET_VIEWPORT:
-        this.setViewport(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4], commands[i + 5], commands[i + 6]);
+        this.setViewport(
+          commands[i + 1],
+          commands[i + 2],
+          commands[i + 3],
+          commands[i + 4],
+          commands[i + 5],
+          commands[i + 6]
+        );
         return i + 7;
-      case COMMAND.SET_SCISSOR_RECT: this.setScissor(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4]); return i + 5;
-      case COMMAND.SET_BLEND_CONSTANT: stream.floats(OP.BLEND_CONSTANT, commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4]); return i + 5;
-      case COMMAND.SET_STENCIL_REFERENCE: stream.one(OP.STENCIL_REFERENCE, commands[i + 1]); return i + 2;
+      case COMMAND.SET_SCISSOR_RECT:
+        this.setScissor(commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4]);
+        return i + 5;
+      case COMMAND.SET_BLEND_CONSTANT:
+        stream.floats(OP.BLEND_CONSTANT, commands[i + 1], commands[i + 2], commands[i + 3], commands[i + 4]);
+        return i + 5;
+      case COMMAND.SET_STENCIL_REFERENCE:
+        stream.one(OP.STENCIL_REFERENCE, commands[i + 1]);
+        return i + 2;
       case COMMAND.BEGIN_OCCLUSION_QUERY:
         this.query = commands[i + 1];
         stream.two(OP.BEGIN_QUERY, this.pass.occlusionQuerySet.slot, this.query);
         return i + 2;
-      case COMMAND.END_OCCLUSION_QUERY: stream.two(OP.END_QUERY, this.pass.occlusionQuerySet.slot, this.query); return i + 1;
-      case COMMAND.EXECUTE_BUNDLE: this.executeBundle(commands[i + 1]); return i + 2;
-      default: return i + commandLength(commands, i); // debug groups and markers
+      case COMMAND.END_OCCLUSION_QUERY:
+        stream.two(OP.END_QUERY, this.pass.occlusionQuerySet.slot, this.query);
+        return i + 1;
+      case COMMAND.EXECUTE_BUNDLE:
+        this.executeBundle(commands[i + 1]);
+        return i + 2;
+      default:
+        return i + commandLength(commands, i); // debug groups and markers
     }
   }
 

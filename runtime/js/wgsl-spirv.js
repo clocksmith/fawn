@@ -1,11 +1,11 @@
 // SPIR-V 1.3 output for Vulkan 1.1.
 import { checkWGSL } from './wgsl-check.js';
-import { entryProgram } from './wgsl-module.js';
+import { entryProgram, moduleTarget } from './wgsl-module.js';
 import { buildProgram } from './wgsl-program.js';
 import { entryMetadata } from './wgsl-reflect.js';
 import { SpirvTextures } from './wgsl-spirv-textures.js';
 import { STORAGE, append } from './wgsl-spirv-binary.js';
-import { SPIRV_TARGET } from './wgsl-spirv-target.js';
+import { SPIRV_TARGET, isSpirvTarget } from './wgsl-spirv-target.js';
 import { F32, I32, U32, elementOf } from './wgsl-type-system.js';
 
 const ENTRY_NAME = 'doe_main';
@@ -224,10 +224,12 @@ class SpirvGenerator extends SpirvTextures {
 
 /**
  * SPIR-V for one stage of a parsed module. Descriptor sets and bindings are the WGSL group and binding
- * numbers. Immediates are the push constant block at offset 0.
+ * numbers. Immediates are the push constant block at offset 0, in whole rows of 16 bytes. The device properties that
+ * spirvTarget() names only count for a module that was made for them.
  */
 function generateSPIRV(module, stage) {
-  return { spirv: new SpirvGenerator(entryProgram(module, stage, SPIRV_TARGET)).generate(), entryPoint: ENTRY_NAME };
+  const own = moduleTarget(module), target = isSpirvTarget(own) ? own : SPIRV_TARGET;
+  return { spirv: new SpirvGenerator(entryProgram(module, stage, target)).generate(), entryPoint: ENTRY_NAME };
 }
 
 /** Parse, check and generate in one call. */

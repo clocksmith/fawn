@@ -112,6 +112,33 @@ run('depth and stencil tests, and a read-only attachment that the shader also re
   });
 });
 
+run('frag_depth is clamped to the depth range of the viewport, whatever clips the depth', async () => {
+  const VALUES = [-1, 0, 0.1, 0.9, 2];
+  const module = createWGSLModule(`@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+      return vec4f(f32(i & 1) * 4 - 1, f32(i >> 1) * 4 - 1, 0.5, 1); }
+    @fragment fn fs(@builtin(position) at: vec4f) -> @builtin(frag_depth) f32 {
+      let values = array(${VALUES.map((value) => value.toFixed(1)).join()}); return values[u32(at.x)]; }`);
+  await withDriver(async (driver) => {
+    const writer = (unclippedDepth) => driver.createRenderPipeline({ label: '',
+      layout: driver.createPipelineLayout({ label: '', bindGroupLayouts: [], immediateSize: 0 }),
+      vertex: { stage: wgslStage(module, 'vertex', 'vs'), buffers: [] }, primitive: { ...PRIMITIVE, unclippedDepth },
+      depthStencil: depthState({ depthWriteEnabled: true }), multisample: { count: 1, mask: 0xffffffff, alphaToCoverageEnabled: false },
+      fragment: { stage: wgslStage(module, 'fragment', 'fs'), targets: [] } });
+    for (const unclippedDepth of [false, true]) {
+      const stored = createTexture(driver, 'depth32float', [VALUES.length, 3], { usage: 0x17 });
+      const row = (y) => [C.SET_SCISSOR_RECT, 0, y, VALUES.length, 1, C.DRAW, 3, 1, 0, 0];
+      const viewport = (near, far) => [C.SET_VIEWPORT, 0, 0, VALUES.length, 3, near, far];
+      // The first row has the range every pass starts with. The others change it between draws of one pipeline.
+      render(driver, pass([], { width: VALUES.length, height: 3, depthStencilAttachment: depth(createView(driver, stored)) }),
+        C.SET_RENDER_PIPELINE, writer(unclippedDepth), ...row(0), ...viewport(0.25, 0.75), ...row(1), ...viewport(0.5, 0.5), ...row(2));
+      const depths = new Float32Array((await pixels(driver, stored)).buffer), rowOf = (y) => [...depths.subarray(y * VALUES.length, (y + 1) * VALUES.length)];
+      assert.deepEqual(rowOf(0), [0, 0, Math.fround(0.1), Math.fround(0.9), 1]);
+      assert.deepEqual(rowOf(1), [0.25, 0.25, 0.25, 0.75, 0.75]);
+      assert.deepEqual(rowOf(2), Array(VALUES.length).fill(0.5));
+    }
+  });
+});
+
 run('multisampling: shader coverage, resolve and discarded samples', async () => {
   await withDriver(async (driver) => {
     const many = createTexture(driver, 'rgba8unorm', [2, 1], { sampleCount: 4, usage: 0x14 }), manyView = createView(driver, many), one = target(driver, [2, 1]);
@@ -289,15 +316,17 @@ run('indirect draws that leave a buffer draw nothing', async () => {
   }, features);
 });
 
-run('indexed draws right after the GPU wrote the indices', async () => {
+run('indexed draws right after a copy wrote the indices, on the GPU or on the processor', async () => {
   await withDriver(async (driver) => {
     const { texture, view } = target(driver, [8, 1]), row = pipeline(driver, QUAD_ROW), COUNT = 6 * 3000; // several scan workgroups
     const corners = floatBuffer(driver, 9, 9, 0, 0, 1, 0, 0, 1, 1, 1), at = floatBuffer(driver, 6, 2), indices = createBuffer(driver, COUNT * 2);
     const setup = [C.SET_RENDER_PIPELINE, row, C.SET_VERTEX_BUFFER, 0, corners, 0, 40, C.SET_VERTEX_BUFFER, 1, at, 0, 8, C.SET_INDEX_BUFFER, indices, 'uint16', 0, COUNT * 2];
-    for (const [last, expected] of [[3, '..#.....'], [4, '........']]) { // base vertex 1 makes 3 the last good index
+    const onGPU = [C.CLEAR_BUFFER, indices, 0, 4]; // the copy after it goes to the GPU too
+    // Base vertex 1 makes 3 the last good index.
+    for (const [last, expected, before] of [[3, '..#.....', onGPU], [4, '........', onGPU], [3, '..#.....', []], [4, '........', []]]) {
       const values = Array.from({ length: COUNT }, (_, i) => (i === COUNT - 1 ? last : [0, 1, 2, 2, 1, 3][i % 6]));
       const source = words(driver, Uint16Array, ...values);
-      submit(driver, C.COPY_BUFFER_TO_BUFFER, source, 0, indices, 0, COUNT * 2, C.BEGIN_RENDER_PASS, pass([color(view)], { width: 8, height: 1, buffers: [corners, at, indices] }),
+      submit(driver, ...before, C.COPY_BUFFER_TO_BUFFER, source, 0, indices, 0, COUNT * 2, C.BEGIN_RENDER_PASS, pass([color(view)], { width: 8, height: 1, buffers: [corners, at, indices] }),
         ...setup, C.DRAW_INDEXED, COUNT, 1, 0, 1, 1, C.END_RENDER_PASS);
       assert.equal(picture(await pixels(driver, texture), 8)[0], expected);
     }

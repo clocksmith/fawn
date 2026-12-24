@@ -15,13 +15,25 @@ const BYTES = QUERIES * 8;
 // Ticks of real GPUs: 100 MHz, 19.2 MHz, 12.5 MHz, 24 MHz, and one finer than a nanosecond.
 const PERIODS = [10, 52.083333, 80, 41.666668, 0.25];
 
-const toTimes = words => Array.from({ length: words.length / 2 }, (_, i) => BigInt(words[i * 2]) + (BigInt(words[i * 2 + 1]) << 32n));
+const toTimes = words =>
+  Array.from(
+    { length: words.length / 2 },
+    (_, i) => BigInt(words[i * 2]) + (BigInt(words[i * 2 + 1]) << 32n)
+  );
 
 const passes = (encoder, querySet) => {
-  for (const first of [0, 2]) encoder.beginComputePass({ timestampWrites: { querySet, beginningOfPassWriteIndex: first, endOfPassWriteIndex: first + 1 } }).end();
+  for (const first of [0, 2]) {
+    encoder
+      .beginComputePass({
+        timestampWrites: { querySet, beginningOfPassWriteIndex: first, endOfPassWriteIndex: first + 1 },
+      })
+      .end();
+  }
 };
 
-const noTimestamps = await skipReasonOf(({ features }) => !features.has('timestamp-query') && 'this device has no timestamps');
+const noTimestamps = await skipReasonOf(
+  ({ features }) => !features.has('timestamp-query') && 'this device has no timestamps'
+);
 const noRecording = noTimestamps
   || await skipReasonOf((_, { queue }) => !canRecordCommands(queue) && 'this driver cannot record commands');
 
@@ -37,14 +49,27 @@ for (const period of PERIODS) {
     device.onuncapturederror = ({ error }) => assert.fail(error.message);
     try {
       const querySet = device.createQuerySet({ type: 'timestamp', count: QUERIES });
-      const [raw, converted] = [0, 1].map(() => device.createBuffer({ size: BYTES + 256, usage: B.QUERY_RESOLVE | B.COPY_SRC | B.COPY_DST }));
+      const [raw, converted] = [0, 1].map(() =>
+        device.createBuffer({ size: BYTES + 256, usage: B.QUERY_RESOLVE | B.COPY_SRC | B.COPY_DST })
+      );
       device.queue.writeBuffer(converted, 0, new Uint32Array((BYTES + 256) / 4).fill(9));
       submit(device, encoder => {
         passes(encoder, querySet);
         encoder.resolveQuerySet(querySet, 0, QUERIES, converted, 256);
       });
       // The driver's own command leaves the ticks as they are.
-      driver.submit([{ commands: [COMMAND.RESOLVE_QUERY_SET, readState(querySet).native, 0, QUERIES, readState(raw).native, 0] }]);
+      driver.submit([
+        {
+          commands: [
+            COMMAND.RESOLVE_QUERY_SET,
+            readState(querySet).native,
+            0,
+            QUERIES,
+            readState(raw).native,
+            0,
+          ],
+        },
+      ]);
       const ticks = toTimes(await readWords(device, raw, BYTES)), words = await readWords(device, converted);
       const { multiplier, shift } = fixedPoint(period);
       const times = toTimes(words.slice(64));
@@ -72,7 +97,10 @@ deviceTest('a recording takes new times on each run', async device => {
   for (let run = 0; run < 3; run++) {
     recording.submit();
     const taken = toTimes(await readWords(device, times));
-    assert.ok(taken.every((time, i) => time >= (i ? taken[i - 1] : last)) && taken[0] > last, `run ${run}: ${taken} after ${last}`);
+    assert.ok(
+      taken.every((time, i) => time >= (i ? taken[i - 1] : last)) && taken[0] > last,
+      `run ${run}: ${taken} after ${last}`
+    );
     [last] = taken.slice(-1);
   }
 }, FEATURES, { unless: noRecording });

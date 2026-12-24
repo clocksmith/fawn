@@ -47,7 +47,9 @@ const BEHAVIOURS = [
     out[2] = data[data[7]]; out[3] = data[bitcast<i32>(data[1])]; var v = vec4u(1, 2, 3, 4); v[data[7]] = 8;
     out[4] = v.w;
     let fixed = array(6u, 7u, 8u); out[5] = fixed[data[7]]; out[6] = arrayLength(&data); out[data[1]] = 77;`)}`,
-  expected: [13, 50, 9, 9, 8, 8, 8, FILL, FILL, FILL, FILL, FILL, FILL, FILL, FILL, 77] },
+  expected: [13, 50, 9, 9, 8, 8, 8, FILL, FILL, FILL, FILL, FILL, FILL, FILL, FILL, 77],
+  // Where the device bounds storage buffers itself, a read past the end may give zero and a write there may do nothing.
+  alternatives: { 2: 0, 3: 0, 15: FILL } },
 
   { name: 'continuing blocks run after continue and see the variables of the body', code: `${WORDS}${main(`
     var sum = 0u; var i = 0u;

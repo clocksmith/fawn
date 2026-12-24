@@ -30,7 +30,16 @@ function createQuerySet(core, rawDescriptor) {
   if (type === 'timestamp' && !core.features.has('timestamp-query')) {
     throw new TypeError('descriptor.type: "timestamp" needs the feature "timestamp-query"');
   }
-  const state = { kind: KIND.QUERY_SET, label, device: core, valid: false, native: null, type, count, destroyed: false };
+  const state = {
+    kind: KIND.QUERY_SET,
+    label,
+    device: core,
+    valid: false,
+    native: null,
+    type,
+    count,
+    destroyed: false,
+  };
   if (core.isLost) return new GPUQuerySet(CONSTRUCT, state);
   try {
     if (count > MAX_QUERY_COUNT) failValidation('descriptor.count', `${count} is more than ${MAX_QUERY_COUNT}`);
@@ -62,7 +71,9 @@ function validateTimestampWrites(core, writes, path) {
   if (querySet.type !== 'timestamp') failValidation(`${path}.querySet`, 'must be a timestamp query set');
   if (begin === NO_WRITE && end === NO_WRITE) failValidation(path, 'needs at least one write index');
   if (begin === end) failValidation(path, 'the write indices must differ');
-  if (begin >= querySet.count || end >= querySet.count) failValidation(path, `a write index is outside the query set (${querySet.count})`);
+  if (begin >= querySet.count || end >= querySet.count) {
+    failValidation(path, `a write index is outside the query set (${querySet.count})`);
+  }
 }
 
 export { GPUQuerySet, convertTimestampWrites, createQuerySet, validateTimestampWrites };

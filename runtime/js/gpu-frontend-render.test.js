@@ -36,8 +36,18 @@ function scene(device) {
   const module = device.createShaderModule({ code: SHADER });
   const pipeline = device.createRenderPipeline({
     layout: 'auto',
-    vertex: { module, buffers: [{ arrayStride: VERTEX_BYTES, attributes: [
-      { shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x4' }] }] },
+    vertex: {
+      module,
+      buffers: [
+        {
+          arrayStride: VERTEX_BYTES,
+          attributes: [
+            { shaderLocation: 0, offset: 0, format: 'float32x3' },
+            { shaderLocation: 1, offset: 12, format: 'float32x4' },
+          ],
+        },
+      ],
+    },
     fragment: { module, targets: [{ format: FORMAT }, { format: FORMAT }] },
     depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
   });
@@ -45,13 +55,26 @@ function scene(device) {
   const vertices = device.createBuffer({ size: data.byteLength, usage: B.VERTEX | B.COPY_DST });
   device.queue.writeBuffer(vertices, 0, data);
   const depth = device.createTexture({ size: [SIZE, SIZE], format: 'depth24plus', usage: T.RENDER_ATTACHMENT });
-  const targets = [0, 1].map(() => device.createTexture({ size: [SIZE, SIZE], format: FORMAT, usage: T.RENDER_ATTACHMENT | T.COPY_SRC }));
+  const targets = [0, 1].map(() =>
+    device.createTexture({ size: [SIZE, SIZE], format: FORMAT, usage: T.RENDER_ATTACHMENT | T.COPY_SRC })
+  );
   /** Clear the first target to green, run `record`, and return the pixels of both. */
   async function draw(record, extra = {}) {
     submit(device, encoder => {
       const pass = encoder.beginRenderPass({
-        colorAttachments: targets.map((view, i) => ({ view, loadOp: 'clear', storeOp: 'store', clearValue: i === 0 ? [0, 1, 0, 1] : [0, 0, 0, 0] })),
-        depthStencilAttachment: { view: depth, depthLoadOp: 'clear', depthStoreOp: 'store', depthClearValue: 1 }, ...extra,
+        colorAttachments: targets.map((view, i) => ({
+          view,
+          loadOp: 'clear',
+          storeOp: 'store',
+          clearValue: i === 0 ? [0, 1, 0, 1] : [0, 0, 0, 0],
+        })),
+        depthStencilAttachment: {
+          view: depth,
+          depthLoadOp: 'clear',
+          depthStoreOp: 'store',
+          depthClearValue: 1,
+        },
+        ...extra,
       });
       record(pass);
       pass.end();
@@ -76,7 +99,13 @@ deviceTest('writeTexture places rows, and copies move a region', async device =>
   const whole = await readPixels(device, source);
   assert.deepEqual([whole(0, 0), whole(5, 3), whole(15, 15)], [texel(0, 0), texel(5, 3), texel(15, 15)]);
   const destination = device.createTexture({ size: [SIZE, SIZE], format: FORMAT, usage });
-  submit(device, encoder => encoder.copyTextureToTexture({ texture: source, origin: [4, 2] }, { texture: destination, origin: [8, 9] }, [3, 2]));
+  submit(device, encoder =>
+    encoder.copyTextureToTexture(
+      { texture: source, origin: [4, 2] },
+      { texture: destination, origin: [8, 9] },
+      [3, 2]
+    )
+  );
   const part = await readPixels(device, destination);
   assert.deepEqual([part(8, 9), part(10, 10)], [texel(4, 2), texel(6, 3)]);
   assert.deepEqual([part(7, 9), part(11, 10), part(8, 11)], [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]);

@@ -21,15 +21,16 @@ import { GPUSampler } from './gpu-sampler.js';
 import { GPUCompilationInfo, GPUCompilationMessage, GPUShaderModule } from './gpu-shader.js';
 import { GPUExternalTexture, GPUTexture, GPUTextureView } from './gpu-texture.js';
 import { BACKENDS, currentHost, hostBackend, platformBackend, resolveHostLibrary } from './host-library.js';
+import { checkWGSL } from './wgsl-check.js';
 import { WGSLError } from './wgsl-error.js';
+import { LANGUAGE_FEATURES } from './wgsl-names.js';
 import { parseWGSL } from './wgsl-syntax.js';
-import { WGSL_LANGUAGE_FEATURES, validateWGSL } from './wgsl.js';
 
 const ADAPTER_TYPES = Object.freeze(['hardware', 'software']);
 // Metal exposes no CPU device, so a fallback adapter cannot exist there.
 const SOFTWARE_BACKENDS = Object.freeze(['vulkan', 'd3d12']);
 // `navigator.gpu.wgslLanguageFeatures` is one object for the life of the GPU.
-const languageFeatures = Object.freeze(new Set(WGSL_LANGUAGE_FEATURES));
+const languageFeatures = Object.freeze(new Set(LANGUAGE_FEATURES));
 
 /**
  * Settle the backend, adapter type and library once, from the options, then the
@@ -38,18 +39,28 @@ const languageFeatures = Object.freeze(new Set(WGSL_LANGUAGE_FEATURES));
 function resolveHost(options = {}) {
   const backend = options.backend ?? (process.env.DOE_JS_BACKEND || platformBackend());
   if (!Object.hasOwn(BACKENDS, backend)) {
-    throw new TypeError(`Doe JS backend must be one of ${Object.keys(BACKENDS).join(', ')}; got ${JSON.stringify(backend)}`);
+    throw new TypeError(
+      `Doe JS backend must be one of ${Object.keys(BACKENDS).join(', ')}; got ${JSON.stringify(backend)}`
+    );
   }
   const adapterType = options.adapterType ?? (process.env.DOE_JS_ADAPTER_TYPE || 'hardware');
   if (!ADAPTER_TYPES.includes(adapterType)) {
-    throw new TypeError(`Doe JS adapterType must be one of ${ADAPTER_TYPES.join(', ')}; got ${JSON.stringify(adapterType)}`);
+    throw new TypeError(
+      `Doe JS adapterType must be one of ${ADAPTER_TYPES.join(', ')}; got ${JSON.stringify(adapterType)}`
+    );
   }
   if (adapterType === 'software' && !SOFTWARE_BACKENDS.includes(backend)) {
     throw new TypeError(`Doe JS has no software adapter on ${backend}`);
   }
   const host = currentHost();
   const { module } = hostBackend(backend, host);
-  return Object.freeze({ backend, adapterType, host, module, libraryPath: resolveHostLibrary(backend, options.abiPath) });
+  return Object.freeze({
+    backend,
+    adapterType,
+    host,
+    module,
+    libraryPath: resolveHostLibrary(backend, options.abiPath),
+  });
 }
 
 /** A GPU for this machine. Options: backend, adapterType ("hardware" or "software") and abiPath. */
@@ -57,7 +68,11 @@ function createGPU(options) {
   const { module, libraryPath, adapterType } = resolveHost(options);
   return adapters.createGPUObject(async ({ forceFallbackAdapter, powerPreference }) => {
     const { openAdapter } = await import(`./${module}`);
-    return openAdapter({ abiPath: libraryPath, powerPreference, adapterType: forceFallbackAdapter ? 'software' : adapterType });
+    return openAdapter({
+      abiPath: libraryPath,
+      powerPreference,
+      adapterType: forceFallbackAdapter ? 'software' : adapterType,
+    });
   }, languageFeatures);
 }
 
@@ -67,7 +82,7 @@ function preflightShaderSource(code) {
   try {
     parseWGSL(code);
     stage = 'sema';
-    validateWGSL(code);
+    checkWGSL(code);
     return { ok: true, stage: '', kind: '', message: '', reasons: [] };
   } catch (error) {
     if (!(error instanceof WGSLError)) throw error;

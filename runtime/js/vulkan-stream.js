@@ -2,10 +2,11 @@
 import { ACCESS, STAGE } from './vulkan-constants.js';
 
 const OPCODES = Object.freeze([
-  'BARRIER', 'IMAGE_BARRIER', 'FILL', 'COPY_BUFFER', 'BUFFER_TO_IMAGE', 'IMAGE_TO_BUFFER', 'COPY_IMAGE', 'CLEAR_COLOR',
-  'CLEAR_DEPTH_STENCIL', 'BIND_PIPELINE', 'BIND_SET', 'PUSH_CONSTANTS', 'DISPATCH', 'DISPATCH_INDIRECT', 'BEGIN_RENDERING',
-  'END_RENDERING', 'VERTEX_BUFFER', 'INDEX_BUFFER', 'DRAW', 'DRAW_INDEXED', 'DRAW_INDIRECT', 'DRAW_INDEXED_INDIRECT', 'VIEWPORT',
-  'SCISSOR', 'BLEND_CONSTANT', 'STENCIL_REFERENCE', 'BEGIN_QUERY', 'END_QUERY', 'RESET_QUERIES', 'TIMESTAMP', 'COPY_QUERIES',
+  'BARRIER', 'IMAGE_BARRIER', 'FILL', 'COPY_BUFFER', 'BUFFER_TO_IMAGE', 'IMAGE_TO_BUFFER', 'COPY_IMAGE',
+  'CLEAR_COLOR', 'CLEAR_DEPTH_STENCIL', 'BIND_PIPELINE', 'BIND_SET', 'PUSH_CONSTANTS', 'DISPATCH',
+  'DISPATCH_INDIRECT', 'BEGIN_RENDERING', 'END_RENDERING', 'VERTEX_BUFFER', 'INDEX_BUFFER', 'DRAW',
+  'DRAW_INDEXED', 'DRAW_INDIRECT', 'DRAW_INDEXED_INDIRECT', 'VIEWPORT', 'SCISSOR', 'BLEND_CONSTANT',
+  'STENCIL_REFERENCE', 'BEGIN_QUERY', 'END_QUERY', 'RESET_QUERIES', 'TIMESTAMP', 'COPY_QUERIES',
 ]);
 const OP = Object.freeze(Object.fromEntries(OPCODES.map((name, i) => [name, i + 1])));
 
@@ -125,7 +126,24 @@ class VulkanStream {
   }
 
   /** One buffer-image copy in either direction. Row length and image height are in texels, 0 for tightly packed. */
-  copyBufferImage(op, buffer, offset, rowLength, imageHeight, image, aspect, level, layer, layers, x, y, z, width, height, depth) {
+  copyBufferImage(
+    op,
+    buffer,
+    offset,
+    rowLength,
+    imageHeight,
+    image,
+    aspect,
+    level,
+    layer,
+    layers,
+    x,
+    y,
+    z,
+    width,
+    height,
+    depth
+  ) {
     this.reserve(17);
     this.at(op, buffer, offset);
     const { words } = this;
@@ -193,7 +211,7 @@ class VulkanStream {
     this.five(OP.BEGIN_RENDERING, width, height, colors.length, depth ? 1 : 0, stencil ? 1 : 0);
     for (const color of colors) {
       if (color) this.attachment(color, color.clear, color.sampleType);
-      else this.words.fill(0, this.length, this.length += ATTACHMENT_WORDS);
+      else this.words.fill(0, this.length, (this.length += ATTACHMENT_WORDS));
     }
     if (depth) this.attachment({ ...depth, resolve: 0 }, [depth.clear, 0, 0, 0], 'float');
     if (stencil) this.attachment({ ...stencil, resolve: 0 }, [stencil.clear, 0, 0, 0], 'uint');
@@ -201,7 +219,8 @@ class VulkanStream {
 
   /** Clear values have the type the format reads as. */
   attachment({ view, resolve, load, store }, clear, sampleType) {
-    const { words } = this, isInteger = sampleType === 'uint' || sampleType === 'sint';
+    const { words } = this;
+    const isInteger = sampleType === 'uint' || sampleType === 'sint';
     words[this.length++] = view;
     words[this.length++] = resolve;
     words[this.length++] = load;
@@ -230,7 +249,7 @@ class VulkanStream {
   clearColor(image, level, layer, layers) {
     this.reserve(10);
     this.five(OP.CLEAR_COLOR, image, level, 1, layer, layers);
-    this.words.fill(0, this.length, this.length += 4);
+    this.words.fill(0, this.length, (this.length += 4));
   }
 
   clearDepthStencil(image, level, layer, layers, aspects) {

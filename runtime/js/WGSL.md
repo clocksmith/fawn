@@ -6,8 +6,12 @@ same evaluated entry point, which the module keeps.
 ## Once per shader module
 
 ```js
-const module = createWGSLModule(code, { features }); // features: iterable of WebGPU feature names
+const module = createWGSLModule(code, { features, target }); // features: iterable of WebGPU feature names
 ```
+
+`target` is the language the driver will generate: `SPIRV_TARGET` (the default), `SPIRV_ROBUST_TARGET`, `MSL_TARGET` or
+`HLSL_TARGET`. Reflection then lowers each entry point once, in the form the generator needs. A module still works with
+every generator, but another target lowers the entry point again.
 
 | Field | Contents |
 | --- | --- |
@@ -86,6 +90,16 @@ None changes `reflectWGSL`, which describes the WGSL interface.
 
 `DescriptorSet` is the group and `Binding` the binding. `texture_external` is an ordinary 2D float texture.
 Immediates are the push constant block at offset 0.
+
+Every index is kept inside its array. A module made for `SPIRV_ROBUST_TARGET` leaves out one of those checks: the index
+of a runtime-sized array, whose length depends on the buffer binding. Use it only when the device has
+`robustBufferAccess2` enabled and `robustStorageBufferAccessSizeAlignment` is at most 4. Vulkan then reads zero and drops
+stores past the end of the binding, which WGSL allows. Fixed-size arrays, vectors, matrices and all other memory keep
+their checks.
+
+WGSL's fragment `position` is the pixel center. Vulkan gives the location of the sample instead when a shader runs once
+per sample, which `sample_index` and `@interpolate(…, sample)` cause. Such a shader moves `position` back: depth and 1/w
+are linear on the screen, so their derivatives give the exact change. Metal gives the pixel center already.
 
 ### Metal
 
@@ -210,3 +224,5 @@ Other ways to do this were slower or unsafe:
 ## Known gaps
 
 - On Metal, `frag_depth` is clamped to the viewport's depth range only when the driver passes `depthRangeSlot`.
+- On software Vulkan, `position.w` is off in shaders that run per sample. That driver moves x, y and z to the sample but
+  leaves w at the pixel center, so moving it back is wrong for w alone.

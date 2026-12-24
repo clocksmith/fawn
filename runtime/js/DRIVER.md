@@ -41,7 +41,15 @@ After that the frontend only calls `destroy*`, `release*` and `close`.
   optional `…Async` methods return promises.
 * **Errors.** Throw `DriverError(DRIVER_ERROR.X, message)`. Any other exception counts as internal. A failed create
   call must leave nothing behind. A throw from `submit`, `writeBuffer` or `writeTexture` must not leave half the work
-  recorded.
+  recorded. `X` decides what the app gets:
+
+  | `X` | Becomes |
+  | --- | --- |
+  | `VALIDATION` | `GPUValidationError` |
+  | `OUT_OF_MEMORY` | `GPUOutOfMemoryError` |
+  | `INTERNAL`, `UNSUPPORTED` | `GPUInternalError`; `UNSUPPORTED` says that this driver cannot do it yet |
+  | `DEVICE_LOST` | device loss, as after `onLost` |
+
 * **Descriptors are complete.** Every default is filled in. Absent optional parts are `null`, not `undefined`.
   Enum values are the WebGPU strings. Sizes and offsets are JavaScript numbers.
 * **Descriptors are borrowed.** Read or copy them during the call. The frontend may reuse them.
@@ -55,7 +63,7 @@ After that the frontend only calls `destroy*`, `release*` and `close`.
 The frontend calls the matching `destroy*` or `release*` exactly once per object and never passes the object again.
 It may do so while submitted work still uses the object: the driver must keep native memory alive until that work
 completes. Objects are released in **any order**. A layout can go before the pipeline or bind group made from it, and
-a texture before its views. Keep plain JavaScript references for what a child needs from its parent.
+a texture before its views. That includes `releaseBindGroupLayout`, `releasePipelineLayout` and `releaseBindGroup`. Keep plain JavaScript references for what a child needs from its parent.
 `close()` frees everything still alive.
 
 ### Ordering
@@ -78,6 +86,10 @@ covered, and attachments whose store operation was `discard`. Clearing lazily, r
 | `timestampPeriod` | Nanoseconds per timestamp tick. When it is not 1, the frontend appends a compute pass after `RESOLVE_QUERY_SET` that converts the values. |
 | `checksIndirectDispatch` | `true` when an indirect dispatch above `maxComputeWorkgroupsPerDimension` already does nothing. |
 | `checksIndirectDraw` | `true` when out-of-range index reads in an indirect indexed draw are already safe, and a nonzero `firstInstance` without the `indirect-first-instance` feature already draws nothing. |
+
+`driver.wgslTarget` is optional: the target object from `wgsl.js` that the driver generates code for, such as
+`MSL_TARGET`. The frontend makes every shader module with it. Without it, reflection prepares the module for SPIR-V, and
+a driver for another language makes the compiler do that work twice.
 
 When a check trait is `false`, the frontend inserts its own compute pass and hands the driver a checked copy of the
 arguments. For that it adds usages to buffers: `usage` in `createBuffer` can contain `STORAGE` for a buffer that

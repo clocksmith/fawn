@@ -13,7 +13,10 @@ class VulkanQueries {
   }
 
   create({ type, count }) {
-    return { slot: this.queue.objects.create(KIND.QUERY_POOL, Uint32Array.of(QUERY_TYPE[type], count)), hasRun: new Uint8Array(count) };
+    return {
+      slot: this.queue.objects.create(KIND.QUERY_POOL, Uint32Array.of(QUERY_TYPE[type], count)),
+      hasRun: new Uint8Array(count),
+    };
   }
 
   destroy(set) { this.queue.retire(set.slot); }
@@ -44,7 +47,9 @@ class VulkanQueries {
   }
 
   endPass(writes) {
-    if (writes && writes.endOfPassWriteIndex >= 0) this.queue.stream.three(OP.TIMESTAMP, STAGE.BOTTOM, writes.querySet.slot, writes.endOfPassWriteIndex);
+    if (writes && writes.endOfPassWriteIndex >= 0) {
+      this.queue.stream.three(OP.TIMESTAMP, STAGE.BOTTOM, writes.querySet.slot, writes.endOfPassWriteIndex);
+    }
   }
 
   /** Runs of queries that ran are copied, and the gaps are filled with zeros. The caller has tracked `target`. */

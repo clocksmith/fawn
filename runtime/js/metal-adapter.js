@@ -25,7 +25,7 @@ function adapterLimits(words) {
     maxStorageTexturesPerShaderStage: 4, maxStorageTexturesInVertexStage: 4, maxStorageTexturesInFragmentStage: 4,
     maxUniformBuffersPerShaderStage: 12, maxUniformBufferBindingSize: 65536,
     maxStorageBufferBindingSize: Math.min(maxBufferSize, LARGEST_BOUND_SIZE),
-    minUniformBufferOffsetAlignment: 256, minStorageBufferOffsetAlignment: 256,
+    minUniformBufferOffsetAlignment: 256, minStorageBufferOffsetAlignment: 32,
     maxVertexBuffers: 8, maxBufferSize, maxVertexAttributes: 16, maxVertexBufferArrayStride: 2048,
     maxInterStageShaderVariables: 16, maxColorAttachments: 8, maxColorAttachmentBytesPerSample: 32,
     maxComputeWorkgroupStorageSize: words[INFO.threadgroupMemory],

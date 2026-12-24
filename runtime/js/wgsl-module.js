@@ -1,6 +1,6 @@
 // One parsed shader module, shared by reflection and by every code generator.
 //
-//   const module = createWGSLModule(code, { features });   // once per shader module
+//   const module = createWGSLModule(code, { features, target });   // once per shader module
 //   const reflection = reflectWGSL(module, stage);          // once per pipeline stage
 //   generateSPIRV(module, stage), generateMSL(module, stage, options), generateHLSL(module, stage, options)
 //
@@ -27,10 +27,12 @@ function errorMessage(error, code) {
 
 /**
  * Parse and validate WGSL once. Invalid source does not throw: `valid` is false and `messages` says why.
- * `features` holds the WebGPU feature names enabled on the device; omit it for none.
+ * `features` holds the WebGPU feature names enabled on the device; omit it for none. `target` names the language that
+ * will be generated, so that reflection can share its work with the generator.
  */
-function createWGSLModule(code, { features = [] } = {}) {
+function createWGSLModule(code, { features = [], target = SPIRV_TARGET } = {}) {
   if (typeof code !== 'string') throw new TypeError('WGSL source must be a string');
+  if (typeof target?.layout !== 'function') throw new TypeError('target must be one of the *_TARGET objects of wgsl.js');
   let checked = null, invalid = null, messages;
   try {
     checked = checkWGSL(code, new Set(features));
@@ -45,7 +47,7 @@ function createWGSLModule(code, { features = [] } = {}) {
     ({ name, id, type: type.name, hasDefault: Boolean(init) }));
   const module = Object.freeze({ code, valid: checked !== null, messages: Object.freeze(messages),
     entryPoints: Object.freeze(entryPoints), overrides: Object.freeze(overrides) });
-  state.set(module, { checked, error: invalid, programs: new Map(), target: SPIRV_TARGET });
+  state.set(module, { checked, error: invalid, programs: new Map(), target, latest: target });
   return module;
 }
 
@@ -71,9 +73,16 @@ function cachedProgram(module, { stage, entryPoint, constants }, name, build) {
 }
 function entryProgram(module, stage, target) {
   return cachedProgram(module, stage, target.name, owned => {
-    owned.target = target;
+    owned.latest = target;
     return buildProgram(owned.checked, stage, target);
   });
+}
+
+/** The target the module was made for. */
+function moduleTarget(module) {
+  const owned = state.get(module);
+  if (!owned) throw new TypeError(NO_MODULE);
+  return owned.target;
 }
 
 // A 32-bit generator option that only makes sense for one stage. Returns undefined when it was not given.
@@ -94,7 +103,7 @@ function reflectWGSL(module, stage) {
   const owned = state.get(module);
   if (!owned) throw new TypeError(NO_MODULE);
   // Any target gives the same answer, so use the one whose program is most likely needed next.
-  return reflectProgram(entryProgram(module, stage, owned.target));
+  return reflectProgram(entryProgram(module, stage, owned.latest));
 }
 
-export { createWGSLModule, entryProgram, reflectWGSL, stageOption };
+export { createWGSLModule, entryProgram, moduleTarget, reflectWGSL, stageOption };

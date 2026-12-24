@@ -25,9 +25,9 @@ const pass = (colorAttachments, rest = {}) => ({ label: '', width: 4, height: 4,
   timestampWrites: null, occlusionQuerySet: null, occlusionQueries: [], bindGroups: [], buffers: [], ...rest });
 const render = (driver, description, ...commands) => submit(driver, C.BEGIN_RENDER_PASS, description, ...commands, C.END_RENDER_PASS);
 
-/** Tight bytes of one mip of a color texture. */
+/** Tight bytes of one mip of a color or 32-bit depth texture. */
 async function pixels(driver, texture, [width, height, layers = 1] = [texture.width, texture.height], mipLevel = 0) {
-  const row = width * texture.info.bytes, buffer = createBuffer(driver, 256 * height * layers);
+  const row = width * (texture.info.bytes || 4), buffer = createBuffer(driver, 256 * height * layers);
   submit(driver, C.COPY_TEXTURE_TO_BUFFER, { texture, mipLevel, aspect: 'all', x: 0, y: 0, z: 0, width, height, depth: layers, buffer, offset: 0,
     bytesPerRow: 256, rowsPerImage: height });
   const bytes = await readBytes(driver, buffer, 256 * height * layers);

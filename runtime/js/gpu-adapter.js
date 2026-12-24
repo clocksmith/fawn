@@ -1,10 +1,10 @@
 // GPU, GPUAdapter and GPUAdapterInfo over a driver host's openAdapter().
 import { checkAdapter } from './driver-contract.js';
 import { openDevice } from './gpu-device.js';
-import { operationError } from './gpu-errors.js';
+import { domException, operationError } from './gpu-errors.js';
 import {
-  FEATURE_NAMES, completeLimits, convertRequiredFeatures, convertRequiredLimits, createFeatures, createLanguageFeatures, createLimits,
-  resolveFeatures, resolveLimits, CORE_FEATURE,
+  FEATURE_NAMES, completeLimits, convertRequiredFeatures, convertRequiredLimits, createFeatures,
+  createLanguageFeatures, createLimits, resolveFeatures, resolveLimits, CORE_FEATURE,
 } from './gpu-limits.js';
 import { defineInterface } from './gpu-object.js';
 import { toDictionary, toEnum, toLabel } from './webidl.js';
@@ -67,7 +67,9 @@ class GPUAdapter {
     this.#adapter = adapter;
     this.#info = new GPUAdapterInfo(CREATE, adapter.info);
     this.#supported = completeLimits(adapter.limits);
-    this.#features = createFeatures(new Set([CORE_FEATURE, ...adapter.features.filter(name => FEATURE_NAMES.has(name))]));
+    this.#features = createFeatures(
+      new Set([CORE_FEATURE, ...adapter.features.filter(name => FEATURE_NAMES.has(name))])
+    );
     this.#limits = createLimits(this.#supported);
     unusedAdapters.register(this, adapter, this);
   }
@@ -82,18 +84,31 @@ class GPUAdapter {
     const queueLabel = toLabel(toDictionary(raw.defaultQueue, 'descriptor.defaultQueue'));
     const requested = convertRequiredFeatures(raw.requiredFeatures);
     const requiredLimits = convertRequiredLimits(raw.requiredLimits);
-    for (const name of requested) if (!this.#features.has(name)) throw new TypeError(`requiredFeatures: the adapter does not support "${name}"`);
+    for (const name of requested) {
+      if (!this.#features.has(name)) {
+        throw new TypeError(`requiredFeatures: the adapter does not support "${name}"`);
+      }
+    }
     const { limits, problem } = resolveLimits(requiredLimits, this.#supported);
     if (problem !== undefined) throw operationError(problem);
     if (this.#isReleased) throw operationError('This adapter was destroyed; request a new adapter');
     if (this.#isConsumed) throw operationError('This adapter already gave out its device; request a new adapter');
     this.#isConsumed = true;
     try {
-      const device = await openDevice(this.#adapter, { features: resolveFeatures(requested), limits, adapterInfo: new GPUAdapterInfo(CREATE, this.#adapter.info), label, queueLabel });
+      const device = await openDevice(this.#adapter, {
+        features: resolveFeatures(requested),
+        limits,
+        adapterInfo: new GPUAdapterInfo(CREATE, this.#adapter.info),
+        label,
+        queueLabel,
+      });
       unusedAdapters.unregister(this); // the driver owns the native side now
       return device;
     } catch (error) {
-      throw new DOMException(`The device could not be opened: ${error.message}`, { name: 'OperationError', cause: error });
+      throw domException(`The device could not be opened: ${error.message}`, {
+        name: 'OperationError',
+        cause: error,
+      });
     }
   }
 }
@@ -116,7 +131,10 @@ class GPU {
     const raw = toDictionary(options, 'options');
     const featureLevel = raw.featureLevel === undefined ? 'core' : `${raw.featureLevel}`;
     const forceFallbackAdapter = Boolean(raw.forceFallbackAdapter);
-    const powerPreference = raw.powerPreference === undefined ? undefined : toEnum(raw.powerPreference, POWER_PREFERENCES, 'options.powerPreference');
+    const powerPreference =
+      raw.powerPreference === undefined
+        ? undefined
+        : toEnum(raw.powerPreference, POWER_PREFERENCES, 'options.powerPreference');
     if (!FEATURE_LEVELS.has(featureLevel)) return null;
     const adapter = await this.#openAdapter({ forceFallbackAdapter, powerPreference });
     return adapter === null ? null : new GPUAdapter(CREATE, checkAdapter(adapter));

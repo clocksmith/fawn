@@ -53,14 +53,20 @@ function bindBuffer(core, layout, { state, offset, size: requested, path }) {
   if ((state.usage & (isUniform ? UNIFORM : STORAGE)) === 0) {
     failValidation(path, `${describe(state, 'buffer')} needs the ${isUniform ? 'UNIFORM' : 'STORAGE'} usage`);
   }
-  if (offset + size > state.size) failValidation(path, `the range ${offset}+${size} is outside the buffer (${state.size} bytes)`);
+  if (offset + size > state.size) {
+    failValidation(path, `the range ${offset}+${size} is outside the buffer (${state.size} bytes)`);
+  }
   if (size === 0) failValidation(path, 'the bound size must not be zero');
   const alignment = isUniform ? limits.minUniformBufferOffsetAlignment : limits.minStorageBufferOffsetAlignment;
   if (offset % alignment !== 0) failValidation(path, `offset ${offset} must be a multiple of ${alignment}`);
   const maxSize = isUniform ? limits.maxUniformBufferBindingSize : limits.maxStorageBufferBindingSize;
   if (size > maxSize) failValidation(path, `${size} bytes exceed the largest binding (${maxSize})`);
-  if (!isUniform && size % STORAGE_SIZE_ALIGNMENT !== 0) failValidation(path, 'a storage binding size must be a multiple of 4');
-  if (size < layout.minBindingSize) failValidation(path, `${size} bytes are below minBindingSize (${layout.minBindingSize})`);
+  if (!isUniform && size % STORAGE_SIZE_ALIGNMENT !== 0) {
+    failValidation(path, 'a storage binding size must be a multiple of 4');
+  }
+  if (size < layout.minBindingSize) {
+    failValidation(path, `${size} bytes are below minBindingSize (${layout.minBindingSize})`);
+  }
   return { buffer: state, offset, size };
 }
 
@@ -68,7 +74,10 @@ function bindSampler(core, layout, { state, path }) {
   if (state.kind !== KIND.SAMPLER) failValidation(path, 'the layout expects a sampler');
   requireUsable(state, core, path);
   if (state.isComparison !== (layout.type === 'comparison')) {
-    failValidation(path, layout.type === 'comparison' ? 'needs a comparison sampler' : 'must not be a comparison sampler');
+    failValidation(
+      path,
+      layout.type === 'comparison' ? 'needs a comparison sampler' : 'must not be a comparison sampler'
+    );
   }
   if (layout.type === 'non-filtering' && state.isFiltering) failValidation(path, 'must be a non-filtering sampler');
 }
@@ -82,7 +91,9 @@ function matchesSampleType(core, view, sampleType) {
     return info.hasDepth ? sampleType === 'depth' || sampleType === 'unfilterable-float' : sampleType === 'uint';
   }
   if (sampleType === 'float') return caps.filterable;
-  if (sampleType === 'unfilterable-float') return info.sampleType === 'float' || info.sampleType === 'unfilterable-float';
+  if (sampleType === 'unfilterable-float') {
+    return info.sampleType === 'float' || info.sampleType === 'unfilterable-float';
+  }
   return info.sampleType === sampleType;
 }
 
@@ -99,17 +110,23 @@ function toView(core, { state, path }) {
 function bindTexture(core, layout, entry) {
   const { path } = entry;
   const view = toView(core, entry);
-  if (view.dimension !== layout.viewDimension) failValidation(path, `the view is ${view.dimension}, the layout expects ${layout.viewDimension}`);
+  if (view.dimension !== layout.viewDimension) {
+    failValidation(path, `the view is ${view.dimension}, the layout expects ${layout.viewDimension}`);
+  }
   if (layout.kind === 'texture') {
     if ((view.usage & TEXTURE_BINDING) === 0) failValidation(path, 'the view needs the TEXTURE_BINDING usage');
     if ((view.texture.sampleCount > 1) !== layout.multisampled) {
       failValidation(path, layout.multisampled ? 'needs a multisampled texture' : 'must not be multisampled');
     }
-    if (!matchesSampleType(core, view, layout.sampleType)) failValidation(path, `${view.format} cannot be read as ${layout.sampleType}`);
+    if (!matchesSampleType(core, view, layout.sampleType)) {
+      failValidation(path, `${view.format} cannot be read as ${layout.sampleType}`);
+    }
     return view;
   }
   if ((view.usage & STORAGE_BINDING) === 0) failValidation(path, 'the view needs the STORAGE_BINDING usage');
-  if (view.format !== layout.format) failValidation(path, `the view is ${view.format}, the layout expects ${layout.format}`);
+  if (view.format !== layout.format) {
+    failValidation(path, `the view is ${view.format}, the layout expects ${layout.format}`);
+  }
   if (view.mipLevelCount !== 1) failValidation(path, 'a storage texture view must have one mip level');
   if (view.swizzle !== IDENTITY_SWIZZLE) failValidation(path, 'a storage texture view cannot be swizzled');
   return view;
@@ -123,7 +140,9 @@ function bindExternalTexture(core, layout, entry) {
     return state.view;
   }
   const view = bindTexture(core, layout, entry);
-  if (!['rgba8unorm', 'bgra8unorm', 'rgba16float'].includes(view.format)) failValidation(path, `${view.format} cannot be an external texture`);
+  if (!['rgba8unorm', 'bgra8unorm', 'rgba16float'].includes(view.format)) {
+    failValidation(path, `${view.format} cannot be an external texture`);
+  }
   if (view.mipLevelCount !== 1) failValidation(path, 'an external texture view must have one mip level');
   return view;
 }
@@ -157,7 +176,11 @@ function bindEntries(core, state, layout, entries) {
     } else {
       const view = slot.external ? bindExternalTexture(core, slot, entry) : bindTexture(core, slot, entry);
       native.view = view.native;
-      state.views.push({ view, visibility: slot.visibility, usage: slot.kind === 'texture' ? USAGE.READ : STORAGE_USAGE[slot.access] });
+      state.views.push({
+        view,
+        visibility: slot.visibility,
+        usage: slot.kind === 'texture' ? USAGE.READ : STORAGE_USAGE[slot.access],
+      });
     }
     bound[index] = native;
   }
@@ -179,10 +202,14 @@ function createBindGroup(core, rawDescriptor) {
   try {
     requireUsable(layout, core, 'descriptor.layout');
     const bound = bindEntries(core, state, layout, entries);
-    state.hasWritable = state.buffers.some(({ usage }) => usage !== USAGE.READ) || state.views.some(({ usage }) => usage !== USAGE.READ);
+    state.hasWritable =
+      state.buffers.some(({ usage }) => usage !== USAGE.READ) ||
+      state.views.some(({ usage }) => usage !== USAGE.READ);
     state.aliases = state.hasWritable && aliasesWritable([state], null);
     // Bound to something destroyed, the group is valid but can never be submitted, so the driver has no part in it.
-    const isAlive = state.buffers.every(({ buffer }) => !buffer.destroyed) && state.views.every(({ view }) => !view.texture.destroyed);
+    const isAlive =
+      state.buffers.every(({ buffer }) => !buffer.destroyed) &&
+      state.views.every(({ view }) => !view.texture.destroyed);
     if (isAlive) {
       state.native = core.driver.createBindGroup({ label, layout: layout.shared.native, entries: bound });
       core.releaseWhenUnused(state, 'releaseBindGroup', state.native);

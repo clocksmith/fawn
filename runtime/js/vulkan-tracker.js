@@ -40,7 +40,13 @@ class VulkanTracker {
   }
 
   barrier() {
-    this.stream.four(OP.BARRIER, this.stages || STAGE.TOP, this.access, STAGE.ALL_COMMANDS, ACCESS.MEMORY_READ | ACCESS.MEMORY_WRITE);
+    this.stream.four(
+      OP.BARRIER,
+      this.stages || STAGE.TOP,
+      this.access,
+      STAGE.ALL_COMMANDS,
+      ACCESS.MEMORY_READ | ACCESS.MEMORY_WRITE
+    );
     this.begin();
   }
 

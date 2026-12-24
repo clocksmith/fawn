@@ -50,11 +50,15 @@ function convertOffsets(argumentCount, offsets, start, length) {
     return offsets === undefined ? NO_OFFSETS : toSequence(offsets, 'dynamicOffsets', toU32);
   }
   if (argumentCount < ARRAY_OVERLOAD_ARGUMENTS || !(offsets instanceof Uint32Array)) {
-    throw new TypeError('setBindGroup: expected (index, bindGroup, dynamicOffsets) or (index, bindGroup, Uint32Array, start, length)');
+    throw new TypeError(
+      'setBindGroup: expected (index, bindGroup, dynamicOffsets) or (index, bindGroup, Uint32Array, start, length)'
+    );
   }
   const first = toU64(start, 'dynamicOffsetsDataStart');
   const count = toU32(length, 'dynamicOffsetsDataLength');
-  if (first + count > offsets.length) throw new RangeError('setBindGroup: the dynamic offset range is outside the array');
+  if (first + count > offsets.length) {
+    throw new RangeError('setBindGroup: the dynamic offset range is outside the array');
+  }
   return Array.from(offsets.subarray(first, first + count));
 }
 
@@ -67,8 +71,12 @@ function dynamicOffsetProblem(state, group, offsets) {
     if (dynamicIndex < 0) continue;
     const value = offsets[dynamicIndex];
     const isUniform = entries[dynamic[dynamicIndex]].type === 'uniform';
-    if (value % (isUniform ? minUniformBufferOffsetAlignment : minStorageBufferOffsetAlignment) !== 0) return `dynamic offset ${value} is misaligned`;
-    if (offset + value + size > buffer.size) return `dynamic offset ${value} moves the binding past the end of its buffer`;
+    if (value % (isUniform ? minUniformBufferOffsetAlignment : minStorageBufferOffsetAlignment) !== 0) {
+      return `dynamic offset ${value} is misaligned`;
+    }
+    if (offset + value + size > buffer.size) {
+      return `dynamic offset ${value} moves the binding past the end of its buffer`;
+    }
   }
   return null;
 }
@@ -89,7 +97,8 @@ function useBindGroup(state, group) {
 function setBindGroup(state, argumentCount, rawIndex, rawGroup, rawOffsets, start, length) {
   requireArguments(argumentCount, 2, 'setBindGroup');
   const index = toU32(rawIndex, 'index');
-  const group = rawGroup === null || rawGroup === undefined ? null : requireState(rawGroup, KIND.BIND_GROUP, 'bindGroup');
+  const group =
+    rawGroup === null || rawGroup === undefined ? null : requireState(rawGroup, KIND.BIND_GROUP, 'bindGroup');
   const offsets = argumentCount === 2 ? NO_OFFSETS : convertOffsets(argumentCount, rawOffsets, start, length);
   const { recorder, groups } = state;
   if (!canRecord(state, recorder, 'setBindGroup')) return;
@@ -108,7 +117,9 @@ function setBindGroup(state, argumentCount, rawIndex, rawGroup, rawOffsets, star
   }
   if (group === groups[index] && offsets.length === 0 && state.offsets[index].length === 0) return;
   if (!group.valid || group.device !== state.device) {
-    recorder.fail(`setBindGroup: ${describe(group, 'the bind group')} ${group.valid ? 'belongs to another device' : 'is invalid'}`);
+    recorder.fail(
+      `setBindGroup: ${describe(group, 'the bind group')} ${group.valid ? 'belongs to another device' : 'is invalid'}`
+    );
     return;
   }
   if (offsets.length !== 0 || group.layout.shared.dynamic.length !== 0) {
@@ -143,23 +154,32 @@ function setImmediates(state, argumentCount, rawOffset, data, rawDataOffset, raw
   requireArguments(argumentCount, 2, 'setImmediates');
   const offset = toU32(rawOffset, 'rangeOffset');
   const isView = ArrayBuffer.isView(data);
-  if (!isView && !(data instanceof ArrayBuffer) && !(data instanceof SharedArrayBuffer)) throw new TypeError('data: expected an ArrayBuffer or a view of one');
+  if (!isView && !(data instanceof ArrayBuffer) && !(data instanceof SharedArrayBuffer)) {
+    throw new TypeError('data: expected an ArrayBuffer or a view of one');
+  }
   const unit = isView && !(data instanceof DataView) ? data.BYTES_PER_ELEMENT : 1;
   const dataOffset = rawDataOffset === undefined ? 0 : toU64(rawDataOffset, 'dataOffset');
   const start = dataOffset * unit;
   const size = rawSize === undefined ? data.byteLength - start : toU64(rawSize, 'size') * unit;
-  if (size < 0 || start + size > data.byteLength) throw operationError('setImmediates: the source range is outside the data');
+  if (size < 0 || start + size > data.byteLength) {
+    throw operationError('setImmediates: the source range is outside the data');
+  }
   if (size % BYTES_PER_WORD !== 0) throw operationError('setImmediates: the size must be a multiple of 4');
   const { recorder } = state;
   if (!canRecord(state, recorder, 'setImmediates')) return;
   const { maxImmediateSize } = state.device.limits;
-  if (offset % BYTES_PER_WORD !== 0) recorder.fail('setImmediates: rangeOffset must be a multiple of 4');
-  else if (offset + size > maxImmediateSize) recorder.fail(`setImmediates: the range ends past maxImmediateSize (${maxImmediateSize})`);
-  else if (size > 0) {
+  if (offset % BYTES_PER_WORD !== 0) {
+    recorder.fail('setImmediates: rangeOffset must be a multiple of 4');
+  } else if (offset + size > maxImmediateSize) {
+    recorder.fail(`setImmediates: the range ends past maxImmediateSize (${maxImmediateSize})`);
+  } else if (size > 0) {
     // The app may change its data before submit, and the bytes may be unaligned.
     const bytes = new Uint8Array(size);
-    bytes.set(isView ? new Uint8Array(data.buffer, data.byteOffset + start, size) : new Uint8Array(data, start, size));
-    if ((state.immediateMask | wordMask(offset, size)) >>> 0 !== state.immediateMask) state.bindingsChecked = false;
+    bytes.set(
+      isView ? new Uint8Array(data.buffer, data.byteOffset + start, size) : new Uint8Array(data, start, size)
+    );
+    if ((state.immediateMask | wordMask(offset, size)) >>> 0 !== state.immediateMask)
+      state.bindingsChecked = false;
     state.immediateMask = (state.immediateMask | wordMask(offset, size)) >>> 0;
     state.commands.push(COMMAND.SET_IMMEDIATES, offset, new Uint32Array(bytes.buffer));
   }
@@ -182,7 +202,10 @@ function bindingProblem(state) {
   }
   for (let i = 0; i < sizeChecks.length; i++) {
     const { group, entry, bytes } = sizeChecks[i];
-    if (groups[group].sizes[entry] < bytes) return `binding ${groups[group].layout.shared.entries[entry].binding} of group ${group} is smaller than the ${bytes} bytes the shader needs`;
+    if (groups[group].sizes[entry] < bytes) {
+      const { binding } = groups[group].layout.shared.entries[entry];
+      return `binding ${binding} of group ${group} is smaller than the ${bytes} bytes the shader needs`;
+    }
   }
   if ((pipeline.immediateMask & ~state.immediateMask) !== 0) return 'the shader uses immediates that have not been set';
   return hasWritable && hasAliases(state) ? 'two bindings overlap and one of them is writable' : null;
@@ -193,7 +216,10 @@ function hasAliases({ pipeline: { requiredGroups }, groups, offsets }) {
     const { index } = requiredGroups[0];
     if (offsets[index].length === 0) return groups[index].aliases; // checked once, when the group was made
   }
-  return aliasesWritable(requiredGroups.map(({ index }) => groups[index]), requiredGroups.map(({ index }) => offsets[index]));
+  return aliasesWritable(
+    requiredGroups.map(({ index }) => groups[index]),
+    requiredGroups.map(({ index }) => offsets[index])
+  );
 }
 
 const dispatchScope = new UsageScope();
@@ -211,4 +237,4 @@ function dispatchConflict({ pipeline: { requiredGroups }, groups }, indirect) {
   return conflict;
 }
 
-export { NO_OFFSETS, PassState, bindingProblem, dispatchConflict, emitBindGroup, setBindGroup, setImmediates, useBindGroup };
+export { PassState, bindingProblem, dispatchConflict, emitBindGroup, setBindGroup, setImmediates };

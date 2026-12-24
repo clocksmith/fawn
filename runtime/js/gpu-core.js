@@ -7,7 +7,11 @@ import {
 import { formatCapabilities, TEXTURE_FORMATS } from './texture-formats.js';
 import { RangePool } from './gpu-range-pool.js';
 
-const INTERFACE_LABELS = Object.freeze({ validation: 'validation', 'out-of-memory': 'out of memory', internal: 'internal' });
+const INTERFACE_LABELS = Object.freeze({
+  validation: 'validation',
+  'out-of-memory': 'out of memory',
+  internal: 'internal',
+});
 
 class DeviceCore {
   constructor({ driver, features, limits, isSoftware }) {
@@ -62,9 +66,13 @@ class DeviceCore {
   /** Report whatever a validator or the driver threw. Anything that is not a device error is a bug and is rethrown. */
   capture(error) {
     if (error instanceof ValidationFailure) this.report('validation', error.message);
-    else if (error?.code === DRIVER_ERROR.DEVICE_LOST) this.lose('unknown', error.message);
-    else if (typeof error?.code === 'string' && error.code.startsWith('DOE_JS_')) this.report(errorKind(error), error.message);
-    else throw error;
+    else if (error?.code === DRIVER_ERROR.DEVICE_LOST) {
+      this.lose('unknown', error.message);
+    } else if (typeof error?.code === 'string' && error.code.startsWith('DOE_JS_')) {
+      this.report(errorKind(error), error.message);
+    } else {
+      throw error;
+    }
   }
 
   pushScope(filter) { this.scopes.push({ filter, error: null }); }

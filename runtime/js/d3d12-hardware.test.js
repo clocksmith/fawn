@@ -4,13 +4,16 @@
 // any error or warning it reports fails the test. Expected values are worked out from the WebGPU spec.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { openAdapter } from './d3d12-adapter.js';
 import { CANDIDATES, PROVEN, supportedFeatures } from './d3d12-features.js';
 import { COPY_CASES } from './tests/d3d12-copy-cases.js';
-import { C, USAGE, bufferOf, computeSetup, createBuffer, createTexture, createView, dispatch, inPass, readBytes, readWords, submit, wgslStage,
-  withDevice } from './tests/d3d12-fixture.js';
+import { C, USAGE, bufferOf, computeSetup, createBuffer, createTexture, createView, debugMessages, dispatch, inPass, readBytes, readWords, submit,
+  wgslStage, withDevice } from './tests/d3d12-fixture.js';
 import { NO_BLEND, PRIMITIVE, color, pass, picture, pixels } from './tests/d3d12-hlsl.js';
 import { RENDER_CASES } from './tests/d3d12-render-cases.js';
 import { FEATURE_CASES, TEXTURE_CASES } from './tests/d3d12-texture-cases.js';
+import { SHADER_FEATURE_CASES } from './tests/shader-feature-cases.js';
+import { createGPUObject } from './gpu-adapter.js';
 import { createWGSLModule } from './wgsl.js';
 
 const ADAPTERS = process.platform === 'win32' ? (process.env.DOE_JS_D3D12_ADAPTERS ?? '').split(',').filter(Boolean) : [];
@@ -77,6 +80,20 @@ const CASES = [
       assert.ok([0, ...inside].includes(outside), `the read outside the range gave ${outside / 2}`);
     }
   }],
+  ['storage buffers bind at offsets of 32 bytes, static and dynamic', async (driver) => {
+    for (const isDynamic of [false, true]) {
+      const source = bufferOf(driver, Array.from({ length: 64 }, (_, i) => i + 1)), target = createBuffer(driver, 256), expected = Array(64).fill(0);
+      const place = (buffer, offset, type = 'storage') => ({ buffer, type, offset: isDynamic ? 0 : offset, size: 32, isDynamic });
+      const entries = (from, to) => [place(source, from, 'read-only-storage'), place(target, to)];
+      const { pipeline, createGroup } = computeSetup(driver, DOUBLE, entries(0, 0)), commands = [];
+      for (const [from, to] of [[32, 96], [64, 32], [96, 64]]) {
+        commands.push(...dispatch(pipeline, createGroup(entries(from, to)), [8], isDynamic ? [from, to] : []));
+        for (let i = 0; i < 8; i++) expected[to / 4 + i] = (from / 4 + i + 1) * 2;
+      }
+      submit(driver, ...inPass(...commands));
+      assert.deepEqual(await readWords(driver, target, 64), expected);
+    }
+  }],
   ['a WGSL triangle, viewport, scissor and exact clears', async (driver) => {
     const pipeline = triangle(driver), texture = createTexture(driver, 'rgba8unorm', [4, 4], { usage: 0x17 }), view = createView(driver, texture);
     submit(driver, C.BEGIN_RENDER_PASS, pass([color(view, { clearValue: [0, 1, 0, 1] })]), C.SET_RENDER_PIPELINE, pipeline, C.SET_VIEWPORT, 1, 0, 3, 4, 0, 1,
@@ -94,6 +111,35 @@ const CASES = [
   ...RENDER_CASES, ...TEXTURE_CASES, ...COPY_CASES,
 ];
 
+/** Run a case of shader-feature-cases.js, also for a feature that the adapter does not offer yet. */
+async function withWebGPU(adapterType, name, body, skip) {
+  let isSupported = false;
+  await withDevice(adapterType, async (driver) => { isSupported = supportedFeatures(driver.native, driver.device, [name]).length === 1; });
+  if (!isSupported) { skip(); return; }
+  let driver = null, messages = [];
+  const gpu = createGPUObject(async () => {
+    const adapter = openAdapter({ adapterType, isDebug: process.env.DOE_JS_D3D12_DEBUG === '1' });
+    const openDevice = (options) => {
+      driver = adapter.openDevice(options);
+      const { close } = driver;
+      driver.close = () => { messages = debugMessages(driver); return close.call(driver); };
+      return driver;
+    };
+    return { ...adapter, features: CANDIDATES, openDevice };
+  });
+  const device = await (await gpu.requestAdapter()).requestDevice({ requiredFeatures: [name] }), errors = [];
+  device.addEventListener('uncapturederror', (event) => { event.preventDefault(); errors.push(event.error.message); });
+  try {
+    await body(device);
+    await device.queue.onSubmittedWorkDone();
+    assert.deepEqual(errors, []);
+  } finally {
+    device.destroy();
+    if (messages.length || errors.length) console.log([...messages, ...errors].join('\n'));
+  }
+  assert.deepEqual(messages, [], 'the debug layer reported errors');
+}
+
 for (const adapterType of ADAPTERS) {
   test(`${adapterType}: adapter`, { timeout: TIMEOUT }, async () => {
     await withDevice(adapterType, async (driver, { info }) => {
@@ -102,6 +148,9 @@ for (const adapterType of ADAPTERS) {
     });
   });
   for (const [name, body, options] of CASES) test(`${adapterType}: ${name}`, { timeout: TIMEOUT }, () => withDevice(adapterType, body, options));
+  for (const [name, body] of Object.entries(SHADER_FEATURE_CASES)) {
+    test(`${adapterType}: feature ${name}`, { timeout: TIMEOUT }, (t) => withWebGPU(adapterType, name, body, () => t.skip('the device does not have it')));
+  }
   for (const [name, body] of Object.entries(FEATURE_CASES)) {
     test(`${adapterType}: feature ${name}`, { timeout: TIMEOUT }, (t) => withDevice(adapterType, async (driver, { features }) => {
       const isSupported = supportedFeatures(driver.native, driver.device, [name]).length === 1;
@@ -111,5 +160,6 @@ for (const adapterType of ADAPTERS) {
     }, { features: [name] }));
   }
 }
-test('every optional feature has a test', () => assert.deepEqual([...CANDIDATES].sort(), Object.keys(FEATURE_CASES).sort()));
-if (!ADAPTERS.length) test('D3D12 on Windows', { skip: 'set DOE_JS_D3D12_ADAPTERS on Windows' }, () => {});
+test('every optional feature has a test', () =>
+  assert.deepEqual([...CANDIDATES].sort(), [...Object.keys(FEATURE_CASES), ...Object.keys(SHADER_FEATURE_CASES)].sort()));
+if (!ADAPTERS.length) test.skip('D3D12 on Windows, with DOE_JS_D3D12_ADAPTERS', () => {});

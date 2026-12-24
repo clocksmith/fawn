@@ -2,6 +2,7 @@
 import { createBindGroup, createBindGroupLayout, createPipelineLayout } from './metal-bindings.js';
 import { MetalComputeEncoder, MetalFunctions, createComputePipeline } from './metal-compute.js';
 import { MetalCopies } from './metal-copies.js';
+import { MetalHostCopies } from './metal-host-copies.js';
 import { MetalImages } from './metal-images.js';
 import { MetalQueries } from './metal-queries.js';
 import { MetalQueue } from './metal-queue.js';
@@ -25,6 +26,7 @@ class MetalDriver extends NativeDriver {
     this.images = new MetalImages(native, device, this.queue);
     this.queries = new MetalQueries(native, device, this.queue);
     this.copies = new MetalCopies(this.queue, this.images);
+    this.hostCopies = new MetalHostCopies(this.queue);
     this.compute = new MetalComputeEncoder(this.queue, this.images, this.queries);
     this.render = new MetalRenderEncoder(this, { allowsFirstInstance: features.has('indirect-first-instance') });
   }
@@ -93,7 +95,10 @@ class MetalDriver extends NativeDriver {
     this.queue.stream.fillBuffer(buffer.handle, offset, size, 0);
   }
 
+  recorders() { return [this.hostCopies, ...super.recorders()]; }
+
   copyBuffer(source, sourceOffset, target, targetOffset, size) {
+    if (this.hostCopies.add(source, sourceOffset, target, targetOffset, size)) return;
     this.touch(source, false);
     this.touch(target, true);
     this.queue.stream.copyBuffer(source.handle, sourceOffset, target.handle, targetOffset, size);
