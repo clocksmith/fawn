@@ -76,3 +76,10 @@ test('close() of a lost queue rejects every wait', async () => {
   queue.lose('gone');
   await Promise.all([assert.rejects(wait, { code: DRIVER_ERROR.DEVICE_LOST }), queue.close()]);
 });
+
+test('a wait for work that cannot be submitted rejects, and does not throw at the call', async () => {
+  const queue = new FakeQueue(), serial = queue.record();
+  queue.host.refuses = true;
+  const wait = queue.wait(serial);
+  await assert.rejects(wait, { code: DRIVER_ERROR.INTERNAL });
+});

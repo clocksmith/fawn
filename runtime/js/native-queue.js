@@ -128,11 +128,15 @@ class NativeQueue {
   }
 
   /**
-   * Resolves when work `serial` has completed. Rejects only when the device is lost. With `isUrgent` this first watches
-   * for the end of short work, because waking up costs far more than a small copy.
+   * Resolves when work `serial` has completed. Rejects when the device is lost or the work cannot be submitted. With
+   * `isUrgent` this first watches for the end of short work, because waking up costs far more than a small copy.
    */
   wait(serial, isUrgent = false) {
-    if (serial > this.submitted) this.flush();
+    try {
+      if (serial > this.submitted) this.flush();
+    } catch (error) {
+      return Promise.reject(error);
+    }
     // A failed submission leaves its number on the objects it touched, but no such work exists.
     serial = Math.min(serial, this.submitted);
     if (isUrgent && !this.waiters.length) this.spin(serial);
