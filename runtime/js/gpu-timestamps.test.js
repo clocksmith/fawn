@@ -51,7 +51,8 @@ for (const period of PERIODS) {
       assert.deepEqual(times, ticks.map(tick => (tick * BigInt(multiplier) >> BigInt(shift)) & 0xffffffffffffffffn));
       ticks.forEach((tick, i) => {
         assert.ok(tick > 0n);
-        assert.ok(Math.abs(Number(times[i]) / (Number(tick) * period) - 1) < 1e-9, `${tick} ticks became ${times[i]} ns`);
+        const exact = Number(tick) * period; // whole nanoseconds, so up to one less than this
+        assert.ok(Math.abs(Number(times[i]) - exact) < 1 + exact * 1e-9, `${tick} ticks became ${times[i]} ns`);
       });
       assert.deepEqual(words.slice(0, 64), Array(64).fill(9), 'bytes before the resolved range stay');
     } finally {

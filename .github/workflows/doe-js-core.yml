@@ -54,8 +54,16 @@ jobs:
           node test/javascript-clean-install.js --host node
           node test/javascript-clean-install.js --host bun
   warp:
-    runs-on: windows-2022
-    timeout-minutes: 30
+    # The debug layer of Windows Server 2022 makes some shader tests take many minutes, and it reports two depth slices
+    # of one 3D texture as an overlap. So the older WARP runs without it, and the current one with it.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, options: '' }
+          - { os: windows-2022, options: '-NoDebugLayer' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
@@ -64,7 +72,7 @@ jobs:
       - name: Build with the Windows SDK and check the driver and the installed package on WARP
         shell: pwsh
         run: |
-          runtime/js/tests/run-d3d12-windows.ps1 -Adapters software -Work (Join-Path $env:RUNNER_TEMP 'doe-js-d3d12')
+          runtime/js/tests/run-d3d12-windows.ps1 -Adapters software ${{ matrix.options }} -Work (Join-Path $env:RUNNER_TEMP 'doe-js-d3d12')
           exit $LASTEXITCODE
 
   electron:

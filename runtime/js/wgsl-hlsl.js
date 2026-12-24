@@ -78,6 +78,9 @@ class HlslGenerator extends HlslTextures {
     this.interstageMask = interstageMask;
     this.discardText = 'discard';
     this.hidden = new Set();
+    // Private variables get their first value in the entry point. DXC turns an initializer into the starting value of
+    // a DXIL global, and older WARP versions leave such a global unset when a shader indexes it.
+    this.starts = [];
   }
 
   generate() {
@@ -107,15 +110,9 @@ class HlslGenerator extends HlslTextures {
     const name = this.nameOf(root);
     const at = letter => `register(${letter}${binding}, space${group})`;
     switch (space) {
-      case 'private': {
-        const value =
-          init === null || init === undefined
-            ? this.zero(type)
-            : type.kind === 'array' || type.kind === 'struct'
-            ? this.initializer(type, init)
-            : this.constant(type, init);
-        return `static ${this.declaration(type, name)} = ${value};`;
-      }
+      case 'private':
+        this.starts.push(`${name} = ${(init ?? null) === null ? this.zero(type) : this.constant(type, init)}`);
+        return `static ${this.declaration(type, name)};`;
       case 'workgroup':
         return `groupshared ${this.declaration(type, name)};`;
       case 'uniform':
@@ -178,6 +175,7 @@ class HlslGenerator extends HlslTextures {
       this.write('DoeOutputs doe_out = (DoeOutputs)0;');
       this.returnText = 'return doe_out;';
     }
+    for (const start of this.starts) this.write(`${start};`);
     this.statements(program.body);
     this.close();
   }

@@ -62,6 +62,16 @@ test('2D and cube textures are arrays, whose first layer is read', () => {
   assert.match(text, /\.Load\(int4\(.*, 0, .*\)\)/);
 });
 
+test('private variables get their first value in the entry point', () => {
+  const text = hlslOf(`struct S { a: vec3u, b: array<u32, 2> }
+    var<private> zero: array<u32, 4>; var<private> one = 1u; var<private> whole = S(vec3u(2), array(3, 4));
+    @group(0) @binding(0) var<storage, read_write> out: u32;
+    @compute @workgroup_size(1) fn main() { out = zero[out] + one + whole.b[out]; }`, 'compute');
+  assert.doesNotMatch(text, /^static (?!const).*=/m);
+  const body = text.slice(text.indexOf('void doe_main'));
+  for (const name of ['zero', 'one', 'whole']) assert.match(body, new RegExp(`^  ${name}_\\d+ = .*;$`, 'm'));
+});
+
 test('a helper that returns early does not return the outputs of the entry point', () => {
   const text = hlslOf(`var<private> p: f32; fn f(x: f32) { if (x > 1) { return; } p = x; }
     @fragment fn main(@location(0) x: f32) -> @location(0) vec4f { f(x); return vec4f(p); }`, 'fragment');
