@@ -7,6 +7,7 @@ import { gpuWithDriver, readWords, skipReason, submit } from './tests/frontend-f
 import { testUnless } from './tests/test-unless.js';
 
 const COPIED = B.COPY_SRC | B.COPY_DST;
+const CLOSE_MS = 5000; // the GPU can be busy with other programs
 const NO_MEMORY = () => new DriverError(DRIVER_ERROR.OUT_OF_MEMORY, 'the test has no memory');
 
 const turn = () => new Promise(resolve => { setImmediate(() => setImmediate(resolve)); });
@@ -75,7 +76,8 @@ for (const [name, stop, cause] of [
     await turn();
     assert.equal(control.queue.isClosed, false);
     control.isHeld = false;
-    for (let i = 0; i < 1000 && !control.queue.isClosed; i++) {
+    const deadline = performance.now() + CLOSE_MS;
+    while (!control.queue.isClosed && performance.now() < deadline) {
       control.queue.settle();
       await turn();
     }

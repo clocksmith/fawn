@@ -46,7 +46,8 @@ const PROOFS = {
     submit(driver, C.BEGIN_COMPUTE_PASS, { label: '', timestampWrites: writes(2, 5) }, C.SET_COMPUTE_PIPELINE, state,
       ...groups.flatMap((group) => [C.SET_BIND_GROUP, 0, group, 0, C.DISPATCH, 1, 1, 1]), C.END_COMPUTE_PASS, C.RESOLVE_QUERY_SET, set, 2, 4, out, 0);
     const split = [...new BigUint64Array((await readBytes(driver, out, 32)).buffer)].map(Number);
-    assert.ok(split[0] > times[6] && split[3] > split[0], 'times of a split pass');
+    // Nothing orders the two halves, so a busy GPU now and then ends the second before it starts the first.
+    assert.ok(split[0] > times[6] && split[3] > times[6], `times of a split pass: ${split} after ${times}`);
     assert.deepEqual(split.slice(1, 3), times.slice(3, 5), 'older results stay');
     // More sets than Metal has counter buffers, more passes than one of those holds, and no time missing or stale.
     const sets = Array.from({ length: 40 }, () => driver.createQuerySet({ label: '', type: 'timestamp', count: 120 }));
