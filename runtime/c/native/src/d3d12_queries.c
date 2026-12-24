@@ -69,7 +69,7 @@ native_failure native_d3d12_record_query(native_command_handle *commands,const d
     if (timestamp && !queries->device->d3d12_timestamp_pipeline) return native_failure_status(NATIVE_INVALID_STATE);
     uint64_t size=(uint64_t)count*8;
     doe_dx_buffer *zero=NULL,*scratch=NULL;
-    doe_dx_status status=doe_dx_buffer_create(commands->value.d3d12.context,size,DOE_DX_UPLOAD,&zero,&error);
+    doe_dx_status status=doe_dx_zero_upload_acquire(commands->value.d3d12.context,size,&zero,&error);
     if (status==DOE_DX_OK) status=doe_dx_buffer_create(commands->value.d3d12.context,size,DOE_DX_DEFAULT,&scratch,&error);
     if (status==DOE_DX_OK) status=doe_dx_commands_copy(commands->value.d3d12.commands,zero,0,scratch,0,size,&error);
     for (uint32_t i=0;status==DOE_DX_OK && i<count;) {

@@ -78,8 +78,7 @@ doe_dx_status doe_dx_zero_upload_acquire(doe_dx_context *context, uint64_t size,
     if (!context || !out || !size)
         return doe_dx_fail(DOE_DX_INVALID_ARGUMENT, 0, "zero_upload.acquire", error);
     if (context->lost) return doe_dx_fail(DOE_DX_DEVICE_LOST, 0, "zero_upload.acquire", error);
-    enum { CACHE_BYTES = 1024 * 1024 };
-    if (size <= CACHE_BYTES && context->zero_upload && context->zero_upload->size >= size) {
+    if (size <= DOE_DX_ZERO_UPLOAD_MAX && context->zero_upload && context->zero_upload->size >= size) {
         doe_dx_status status = doe_dx_buffer_retain(context->zero_upload);
         if (status != DOE_DX_OK) return doe_dx_fail(status, 0, "zero_upload.retain", error);
         *out = context->zero_upload;
@@ -89,7 +88,7 @@ doe_dx_status doe_dx_zero_upload_acquire(doe_dx_context *context, uint64_t size,
     doe_dx_status status = doe_dx_buffer_create(context, size, DOE_DX_UPLOAD, &prepared, error);
     if (status != DOE_DX_OK) return status;
     prepared->immutable_zero = true; /* Native construction completed the whole CPU zero fill. */
-    if (size <= CACHE_BYTES) {
+    if (size <= DOE_DX_ZERO_UPLOAD_MAX) {
         status = doe_dx_buffer_retain(prepared);
         if (status != DOE_DX_OK) {
             doe_dx_buffer_release(prepared);

@@ -540,7 +540,8 @@ receipts above do not qualify this later source.
 `doe_dx_zero_upload_acquire` returns a retained immutable zero-filled upload
 source. The existing context keeps at most one source up to one MiB; growth
 publishes only after the replacement is completely initialized, and larger
-requests use uncached storage. Existing caller/command references keep an older
+requests use uncached storage. `clearBuffer` copies larger ranges in pieces of that
+size, and query results and texture copies take their zeros from it too. Existing caller/command references keep an older
 source alive across replacement and unlocked initialization waits. Host writes
 to these sources reject; caller data always uses separate mutable staging.
 

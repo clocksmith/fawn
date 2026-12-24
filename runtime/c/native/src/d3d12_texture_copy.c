@@ -89,7 +89,7 @@ static native_failure buffer_texture(native_command_handle *commands,const doe_r
     if (footprint.span > native_allocation_bound(texture->device)) return native_failure_status(NATIVE_OUT_OF_MEMORY);
     doe_dx_buffer *zero = NULL, *scratch = NULL;
     doe_dx_error error = {0};
-    status = doe_dx_buffer_create(commands->value.d3d12.context,footprint.span,DOE_DX_UPLOAD,&zero,&error);
+    status = doe_dx_zero_upload_acquire(commands->value.d3d12.context,footprint.span,&zero,&error);
     if (status == DOE_DX_OK)
         status = doe_dx_buffer_create(commands->value.d3d12.context,footprint.span,DOE_DX_DEFAULT,&scratch,&error);
     if (status == DOE_DX_OK)

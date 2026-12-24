@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: MIT
  * Public-ABI buffer creation zeros across memory reuse: every new buffer reads
  * zero, whether its memory is fresh or was written and released by an earlier
- * buffer of the same size and usage. A physical run is developer evidence on
- * the reported adapter only. */
+ * buffer of the same size and usage. Clearing a range larger than the zeros that a
+ * backend keeps changes that range only. A physical run is developer evidence on the
+ * reported adapter only. */
 #include "consumer.h"
 #include <stdint.h>
 #include <stdlib.h>
@@ -15,6 +16,33 @@ static void expect_zero(const uint8_t *bytes, size_t size, const char *what, uns
             abort();
         }
     }
+}
+
+static void check_clears(state *s)
+{
+    enum { SIZE = 3 * 1048576 + 64 };
+    static const struct { uint64_t offset, size; } ranges[] = {
+        {0, 1048576}, {12, 1048580}, {4, 2 * 1048576}, {1048572, 2 * 1048576 + 8}, {0, SIZE}};
+    uint8_t *pattern = malloc(SIZE);
+    assert(pattern);
+    memset(pattern, 0xab, SIZE);
+    WGPUBuffer target = buffer(s, SIZE, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);
+    WGPUBuffer readback = buffer(s, SIZE, WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst);
+    for (unsigned i = 0; i < sizeof(ranges) / sizeof(ranges[0]); ++i) {
+        const uint64_t offset = ranges[i].offset, end = offset + ranges[i].size;
+        wgpuQueueWriteBuffer(s->queue, target, 0, pattern, SIZE);
+        WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
+        wgpuCommandEncoderClearBuffer(encoder, target, offset, ranges[i].size);
+        wgpuCommandEncoderCopyBufferToBuffer(encoder, target, 0, readback, 0, SIZE);
+        submit(s, encoder);
+        const uint8_t *bytes = map(s, readback, SIZE);
+        expect_zero(bytes + offset, ranges[i].size, "cleared range", i);
+        assert(!memcmp(bytes, pattern, offset) && !memcmp(bytes + end, pattern, SIZE - end));
+        wgpuBufferUnmap(readback);
+    }
+    free(pattern);
+    wgpuBufferRelease(readback);
+    wgpuBufferRelease(target);
 }
 
 int main(void)
@@ -50,8 +78,9 @@ int main(void)
     }
     free(pattern);
     wgpuBufferRelease(readback);
+    check_clears(&s);
     assert(!s.errors);
     consumer_finish(&s);
-    printf("PASS public zeroed creation across reuse: storage and mappable buffers of 256 B, 64 KiB, 1 MiB and 1 MiB + 4 KiB read zero when new, three rounds of dirty-and-release %s\n", adapter_class_scope());
+    printf("PASS public zeroed creation across reuse: storage and mappable buffers of 256 B, 64 KiB, 1 MiB and 1 MiB + 4 KiB read zero when new, three rounds of dirty-and-release; clears of up to 3 MiB change their range only %s\n", adapter_class_scope());
     return 0;
 }
