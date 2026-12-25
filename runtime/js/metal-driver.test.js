@@ -169,6 +169,16 @@ run('copies between idle buffers need no GPU, and all others keep their place in
     // A dispatch that reads the target before the copy sees what was there.
     assert.deepEqual(submitted(...add(a, c), ...copy(b, a)), [0, 1]);
     assert.deepEqual([await read(driver, c, 4), await read(driver, a, 4)], [[14, 28, 42, 56], [4, 8, 12, 16]]);
+
+    // The processor copies 4 MiB for a submission. The rest is for the GPU, and comes after it.
+    const SIZE = 3 << 20, [d, e, f] = [0, 1, 2].map(() => buffer(driver, SIZE));
+    const large = (source, target, size = SIZE) => [C.COPY_BUFFER_TO_BUFFER, source, 0, target, 0, size];
+    for (let round = 1; round <= 2; round++) {
+      driver.writeBuffer(d, SIZE - 4, bytesOf(round));
+      assert.deepEqual(submitted(...large(d, e), ...large(e, f), ...large(a, c, 16)), [2, 1]);
+      const words = await read(driver, f, SIZE / 4);
+      assert.equal(words[SIZE / 4 - 1], round);
+    }
   });
 });
 
