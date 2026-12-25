@@ -244,6 +244,8 @@ WGPURenderPipeline native_metal_create_render_pipeline(native_device *device,
     resource.minimums = minimums;
     resource.minimum_count = native_pipeline_minimums(payload, minimums);
     if (status == DOE_RESOURCE_OK && failure.status == NATIVE_OK) {
+        const doe_outside outside = native_outside(device);
+        native.outside = &outside;
         doe_mtl_error detail = {0};
         doe_mtl_status created = doe_mtl_render_pipeline_create(device->backend.value.metal.context,
             &native, &payload->handle.metal_render, &detail);

@@ -33,7 +33,7 @@ doe_dx_status doe_dx_native_graphics_create(doe_dx_native_context *context,
     state.DepthStencilState.FrontFace.StencilPassOp = D3D12_STENCIL_OP_KEEP;
     state.DepthStencilState.FrontFace.StencilFunc = D3D12_COMPARISON_FUNC_ALWAYS;
     state.DepthStencilState.BackFace = state.DepthStencilState.FrontFace;
-    status=doe_dx_cached_graphics(context,&state,pipeline->root_digest,&pipeline->state,error);
+    status=doe_dx_cached_graphics(context,NULL,&state,pipeline->root_digest,&pipeline->state,error);
     if (status != DOE_DX_OK) goto fail;
     *out = pipeline;
     return doe_dx_fail(DOE_DX_OK, 0, "native.graphics.create", error);

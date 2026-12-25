@@ -1,81 +1,35 @@
 /* SPDX-License-Identifier: MIT */
 #include "internal.h"
 #include "jobs.h"
+#include "pipeline_copy.h"
 #include "program_journal.h"
 #include <stdlib.h>
 #include <string.h>
 
-/* A pipeline that wgpuDeviceCreateComputePipelineAsync creates on another
- * thread. The caller's descriptor ends with the call, so the job has a copy. */
-typedef struct compute_job {
+/* A pipeline that an asynchronous call creates on another thread. The caller's
+ * descriptor ends with the call, so the job has a copy. */
+typedef struct pipeline_job {
     native_job job;
     native_device *device;
     doe_callback_event *event;
-    WGPUCreateComputePipelineAsyncCallbackInfo callback;
-    WGPUComputePipelineDescriptor copy;
-    const WGPUComputePipelineDescriptor *descriptor; /* The copy, or the caller's: then it runs in the call. */
-    WGPUComputePipeline pipeline;
+    bool is_render, is_copy; /* Without a copy the job runs in the call. */
+    union {
+        const WGPUComputePipelineDescriptor *compute;
+        const WGPURenderPipelineDescriptor *render;
+        WGPUComputePipelineDescriptor *compute_copy;
+        WGPURenderPipelineDescriptor *render_copy;
+    } descriptor;
+    union {
+        WGPUCreateComputePipelineAsyncCallbackInfo compute;
+        WGPUCreateRenderPipelineAsyncCallbackInfo render;
+    } callback;
+    union {
+        WGPUComputePipeline compute;
+        WGPURenderPipeline render;
+    } pipeline;
     WGPUCreatePipelineAsyncStatus status;
     char message[NATIVE_FAILURE_MESSAGE_CAPACITY];
-    WGPUConstantEntry constants[];
-} compute_job;
-
-/* Adds the length of a text; an absent one stays absent. */
-static bool add_length(WGPUStringView text, size_t *total)
-{
-    size_t length = 0;
-    if (!native_string_size(text, &length) || length > SIZE_MAX - *total) return false;
-    *total += length;
-    return true;
-}
-
-static void copy_text(WGPUStringView *text, char **at)
-{
-    size_t length = 0;
-    if (!text->data || !native_string_size(*text, &length)) return;
-    if (length) memcpy(*at, text->data, length);
-    *text = (WGPUStringView){*at, length};
-    *at += length;
-}
-
-/* The bytes that a copy needs besides the job. False: the descriptor has parts that
- * only its validation understands, so it is not copied. */
-static bool copy_size(const WGPUComputePipelineDescriptor *descriptor, size_t *size)
-{
-    if (!descriptor || descriptor->nextInChain || descriptor->compute.nextInChain) return false;
-    const WGPUComputeState *stage = &descriptor->compute;
-    if ((stage->constantCount && !stage->constants) ||
-        stage->constantCount > SIZE_MAX / 2 / sizeof(*stage->constants)) return false;
-    *size = stage->constantCount * sizeof(*stage->constants);
-    if (!add_length(descriptor->label, size) || !add_length(stage->entryPoint, size)) return false;
-    for (size_t i = 0; i < stage->constantCount; ++i)
-        if (stage->constants[i].nextInChain || !add_length(stage->constants[i].key, size)) return false;
-    return *size < SIZE_MAX - sizeof(compute_job);
-}
-
-static void copy_descriptor(compute_job *job, const WGPUComputePipelineDescriptor *descriptor)
-{
-    job->copy = *descriptor;
-    WGPUComputeState *stage = &job->copy.compute;
-    char *text = (char *)&job->constants[stage->constantCount];
-    copy_text(&job->copy.label, &text);
-    copy_text(&stage->entryPoint, &text);
-    for (size_t i = 0; i < stage->constantCount; ++i) {
-        job->constants[i] = stage->constants[i];
-        copy_text(&job->constants[i].key, &text);
-    }
-    if (stage->constantCount) stage->constants = job->constants;
-    if (stage->module) wgpuShaderModuleAddRef(stage->module);
-    if (job->copy.layout) wgpuPipelineLayoutAddRef(job->copy.layout);
-    job->descriptor = &job->copy;
-}
-
-static void release_descriptor(compute_job *job)
-{
-    if (job->descriptor != &job->copy) return;
-    if (job->copy.compute.module) wgpuShaderModuleRelease(job->copy.compute.module);
-    if (job->copy.layout) wgpuPipelineLayoutRelease(job->copy.layout);
-}
+} pipeline_job;
 
 /* An embedder's blob store is called in the creating call, a snapshot and the
  * journal follow the order of the calls, and nothing is created on a dead device. */
@@ -87,91 +41,154 @@ static bool may_wait(native_device *device)
     return !store && !device->snapshot && !native_journal_enabled() && !native_device_dead(device);
 }
 
-static WGPUComputePipeline create_pipeline(native_device *device,
-    const WGPUComputePipelineDescriptor *descriptor, native_pipeline_error *error)
+static void copy_descriptor(pipeline_job *job)
 {
+    if (!may_wait(job->device)) return;
+    if (job->is_render) {
+        WGPURenderPipelineDescriptor *copy = native_render_descriptor_copy(job->descriptor.render);
+        if (copy) job->descriptor.render_copy = copy;
+        job->is_copy = copy != NULL;
+    } else {
+        WGPUComputePipelineDescriptor *copy = native_compute_descriptor_copy(job->descriptor.compute);
+        if (copy) job->descriptor.compute_copy = copy;
+        job->is_copy = copy != NULL;
+    }
+}
+
+static void free_descriptor(pipeline_job *job)
+{
+    if (!job->is_copy) return;
+    if (job->is_render) native_render_descriptor_free(job->descriptor.render_copy);
+    else native_compute_descriptor_free(job->descriptor.compute_copy);
+}
+
+static bool create_compute(pipeline_job *job, native_pipeline_error *error)
+{
+    native_device *device = job->device;
+    const WGPUComputePipelineDescriptor *descriptor = job->descriptor.compute;
     WGPUComputePipeline pipeline = NULL;
     *error = (native_pipeline_error){WGPUErrorType_Internal, "compute pipeline creation failed"};
     if (!native_device_dead(device)) pipeline = native_create_compute_pipeline(device, descriptor, error);
     /* A lost device resolves with its invalid pipeline, never an error. */
     if (!pipeline && native_device_dead(device))
         pipeline = native_lost_compute_pipeline(device, descriptor ? descriptor->label : (WGPUStringView){NULL, 0});
-    (void)native_loss_report(device);
-    return pipeline;
+    job->pipeline.compute = pipeline;
+    return pipeline != NULL;
+}
+
+static bool create_render(pipeline_job *job, native_pipeline_error *error)
+{
+    native_device *device = job->device;
+    const WGPURenderPipelineDescriptor *descriptor = job->descriptor.render;
+    WGPURenderPipeline pipeline = NULL;
+    *error = (native_pipeline_error){WGPUErrorType_Internal, "render pipeline creation failed"};
+    if (!native_device_dead(device)) pipeline = native_create_render_pipeline(device, descriptor, error);
+    if (!pipeline && native_device_dead(device))
+        pipeline = native_lost_render_pipeline(device, descriptor ? descriptor->label : (WGPUStringView){NULL, 0});
+    job->pipeline.render = pipeline;
+    return pipeline != NULL;
+}
+
+static bool create_pipeline(pipeline_job *job, native_pipeline_error *error)
+{
+    const bool created = job->is_render ? create_render(job, error) : create_compute(job, error);
+    (void)native_loss_report(job->device);
+    return created;
+}
+
+static void release_pipeline(const pipeline_job *job)
+{
+    if (job->is_render) wgpuRenderPipelineRelease(job->pipeline.render);
+    else wgpuComputePipelineRelease(job->pipeline.compute);
 }
 
 static void run_job(native_job *identity)
 {
-    compute_job *job = (compute_job *)identity;
+    pipeline_job *job = (pipeline_job *)identity;
     native_device *device = job->device;
     native_pipeline_error error;
-    job->pipeline = create_pipeline(device, job->descriptor, &error);
-    job->status = job->pipeline ? WGPUCreatePipelineAsyncStatus_Success :
+    const bool created = create_pipeline(job, &error);
+    job->status = created ? WGPUCreatePipelineAsyncStatus_Success :
         error.type == WGPUErrorType_Validation ? WGPUCreatePipelineAsyncStatus_ValidationError :
         WGPUCreatePipelineAsyncStatus_InternalError;
-    if (!job->pipeline) memcpy(job->message, error.message, sizeof(job->message));
-    release_descriptor(job);
+    if (!created) memcpy(job->message, error.message, sizeof(job->message));
+    free_descriptor(job);
     native_device_release(device);
     doe_callback_mark_ready(job->event); /* May deliver and free the job. */
 }
 
 static void start_job(doe_callback_event *event, void *userdata)
 {
-    compute_job *job = userdata;
+    pipeline_job *job = userdata;
     job->event = event;
-    if (job->descriptor != &job->copy || !native_job_start(&job->job)) run_job(&job->job);
+    if (!job->is_copy || !native_job_start(&job->job)) run_job(&job->job);
 }
 
 static void copy_job(void *destination, const void *source)
 {
-    *(compute_job **)destination = *(compute_job *const *)source;
+    *(pipeline_job **)destination = *(pipeline_job *const *)source;
 }
 
 static void deliver_job(void *context)
 {
-    compute_job *job = *(compute_job **)context;
-    if (job->callback.callback)
-        job->callback.callback(job->status, job->pipeline, native_string(job->message),
-            job->callback.userdata1, job->callback.userdata2);
-    else wgpuComputePipelineRelease(job->pipeline);
+    pipeline_job *job = *(pipeline_job **)context;
+    const WGPUStringView message = native_string(job->message);
+    if (job->is_render && job->callback.render.callback)
+        job->callback.render.callback(job->status, job->pipeline.render, message,
+            job->callback.render.userdata1, job->callback.render.userdata2);
+    else if (!job->is_render && job->callback.compute.callback)
+        job->callback.compute.callback(job->status, job->pipeline.compute, message,
+            job->callback.compute.userdata1, job->callback.compute.userdata2);
+    else release_pipeline(job);
     free(job);
+}
+
+static WGPUFuture request_pipeline(const pipeline_job *request, WGPUCallbackMode mode)
+{
+    native_device *device = request->device;
+    pipeline_job *job = malloc(sizeof(*job));
+    if (!job) {
+        native_callback_refused(device, DOE_CALLBACK_OUT_OF_MEMORY);
+        return (WGPUFuture){0};
+    }
+    *job = *request;
+    job->job.run = run_job;
+    native_device_retain(device); /* This call's. */
+    native_device_retain(device); /* The job's. */
+    copy_descriptor(job);
+    doe_callback_status admitted;
+    WGPUFuture future = native_callback_publish_admit(device->instance, mode, &job,
+        sizeof(job), _Alignof(pipeline_job *), copy_job, deliver_job, start_job, job, &admitted);
+    if (!future.id) {
+        /* No callback tells of an error in the descriptor, so the device does. */
+        native_pipeline_error error;
+        if (!create_pipeline(job, &error)) native_error(device, error.type, error.message);
+        else {
+            native_callback_refused(device, admitted);
+            release_pipeline(job);
+        }
+        free_descriptor(job);
+        free(job);
+        native_device_release(device);
+    }
+    native_device_release(device);
+    return future;
 }
 
 WGPUFuture wgpuDeviceCreateComputePipelineAsync(WGPUDevice handle,
     const WGPUComputePipelineDescriptor *descriptor, WGPUCreateComputePipelineAsyncCallbackInfo callback)
 {
-    native_device *device = (native_device *)handle;
-    if (!device || callback.nextInChain) return (WGPUFuture){0};
-    size_t extra = 0;
-    const bool copied = copy_size(descriptor, &extra) && may_wait(device);
-    compute_job *job = calloc(1, sizeof(*job) + (copied ? extra : 0));
-    if (!job) {
-        native_callback_refused(device, DOE_CALLBACK_OUT_OF_MEMORY);
-        return (WGPUFuture){0};
-    }
-    native_device_retain(device); /* This call's. */
-    native_device_retain(device); /* The job's. */
-    job->job.run = run_job;
-    job->device = device;
-    job->callback = callback;
-    job->descriptor = descriptor;
-    if (copied) copy_descriptor(job, descriptor);
-    doe_callback_status admitted;
-    WGPUFuture future = native_callback_publish_admit(device->instance, callback.mode, &job,
-        sizeof(job), _Alignof(compute_job *), copy_job, deliver_job, start_job, job, &admitted);
-    if (!future.id) {
-        release_descriptor(job);
-        free(job);
-        native_device_release(device);
-        /* No callback tells of an error in the descriptor, so the device does. */
-        native_pipeline_error error;
-        WGPUComputePipeline pipeline = create_pipeline(device, descriptor, &error);
-        if (!pipeline) native_error(device, error.type, error.message);
-        else native_callback_refused(device, admitted);
-        wgpuComputePipelineRelease(pipeline);
-    }
-    native_device_release(device);
-    return future;
+    if (!handle || callback.nextInChain) return (WGPUFuture){0};
+    return request_pipeline(&(pipeline_job){.device = (native_device *)handle, .descriptor.compute = descriptor,
+        .callback.compute = callback}, callback.mode);
+}
+
+WGPUFuture wgpuDeviceCreateRenderPipelineAsync(WGPUDevice handle,
+    const WGPURenderPipelineDescriptor *descriptor, WGPUCreateRenderPipelineAsyncCallbackInfo callback)
+{
+    if (!handle || callback.nextInChain) return (WGPUFuture){0};
+    return request_pipeline(&(pipeline_job){.device = (native_device *)handle, .is_render = true,
+        .descriptor.render = descriptor, .callback.render = callback}, callback.mode);
 }
 
 typedef struct compilation_delivery {

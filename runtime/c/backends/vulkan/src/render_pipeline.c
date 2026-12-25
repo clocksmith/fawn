@@ -334,8 +334,12 @@ doe_vk_status doe_vk_render_pipeline_create_with_vertex_source(doe_vk_context *c
         status = doe_vk_pipeline_blob_open(context, blob, &cache, &loaded, error);
         if (status != DOE_VK_OK) goto failed;
     }
-    status = doe_vk_result(context, context->vk.vkCreateGraphicsPipelines(context->device, cache, 1,
-        &create, NULL, &pipeline->pipeline), "vkCreateGraphicsPipelines", error);
+    /* The lock keeps the driver cache open. */
+    const doe_outside *outside = cache && cache == context->driver_cache ? NULL : desc->outside;
+    doe_outside_begin(outside);
+    const VkResult created = context->vk.vkCreateGraphicsPipelines(context->device, cache, 1, &create, NULL, &pipeline->pipeline);
+    doe_outside_end(outside);
+    status = doe_vk_result(context, created, "vkCreateGraphicsPipelines", error);
     if (temporary) doe_vk_pipeline_blob_close(context, cache, loaded, status == DOE_VK_OK, blob);
     else if (cache) doe_vk_driver_cache_record(context, status == DOE_VK_OK);
     if (status != DOE_VK_OK) goto failed;

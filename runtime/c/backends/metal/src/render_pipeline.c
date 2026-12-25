@@ -131,6 +131,7 @@ doe_mtl_status doe_mtl_render_pipeline_create(doe_mtl_context *context,
     if (desc->fragment.msl == NULL) pipeline->desc.fragment.sizes_slot = UINT32_MAX;
     pipeline->desc.fragment.msl = NULL;
     pipeline->desc.fragment.entrypoint = NULL;
+    pipeline->desc.outside = NULL;
     *out = pipeline;
     return doe_mtl_fail(DOE_MTL_OK, "render pipeline create", error);
 }

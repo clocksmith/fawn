@@ -80,11 +80,11 @@ doe_mtl_status doe_mtl_objc_render_pipeline(void *userdata, void *device,
     void *pipeline = NULL, *depth = NULL, *native_error = NULL;
     doe_mtl_status status;
     if (pool == NULL) return doe_mtl_fail(DOE_MTL_NATIVE_FAILURE, "autorelease pool", error);
-    status = doe_mtl_objc_function(r, device, NULL, desc->vertex.msl, desc->vertex.msl_length,
+    status = doe_mtl_objc_function(r, device, desc->outside, desc->vertex.msl, desc->vertex.msl_length,
         desc->vertex.entrypoint, &vertex, error);
     if (status != DOE_MTL_OK) goto cleanup;
     if (desc->fragment.msl != NULL) {
-        status = doe_mtl_objc_function(r, device, NULL, desc->fragment.msl, desc->fragment.msl_length,
+        status = doe_mtl_objc_function(r, device, desc->outside, desc->fragment.msl, desc->fragment.msl_length,
             desc->fragment.entrypoint, &fragment, error);
         if (status != DOE_MTL_OK) goto cleanup;
     }
@@ -101,7 +101,11 @@ doe_mtl_status doe_mtl_objc_render_pipeline(void *userdata, void *device,
     if ((desc->layout_count != 0 || desc->attribute_count != 0) && !vertex_layout(r, descriptor, desc))
         goto descriptor_failure;
     bool archived = doe_mtl_objc_archive_attach(r, descriptor);
+    /* Metal must not find the archive closed, so the lock stays. */
+    const doe_outside *outside = archived ? NULL : desc->outside;
+    doe_outside_begin(outside);
     pipeline = r->pipeline_call(device, g->new_pipeline, descriptor, &native_error);
+    doe_outside_end(outside);
     if (!pipeline && archived) {
         r->set_object_call(descriptor, r->archives.set_archives, NULL);
         native_error = NULL;

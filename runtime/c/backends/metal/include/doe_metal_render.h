@@ -86,6 +86,7 @@ typedef struct doe_mtl_render_pipeline_desc {
     bool override_sample_mask;
     uint32_t sample_mask; /* Only all-active-samples masks are admitted here;
                            * a fragment function applies any other mask. */
+    const doe_outside *outside; /* For Metal's compiler. */
 } doe_mtl_render_pipeline_desc;
 doe_mtl_status doe_mtl_render_pipeline_create(doe_mtl_context *context,
     const doe_mtl_render_pipeline_desc *desc, doe_mtl_render_pipeline **out, doe_mtl_error *error);

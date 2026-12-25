@@ -1961,6 +1961,55 @@ const nodeEncoderBackend = {
 // A write range from this size on has its own pages, which go back to the system at unmap.
 const OWN_PAGES_BYTES = 256 * 1024;
 
+/** The render pipeline descriptor that the addon reads. */
+function addonRenderPipelineDescriptor(descriptor) {
+  const targets = descriptor.fragmentTargets
+    ?? [descriptor.fragmentTarget ?? { format: descriptor.colorFormat ?? 'rgba8unorm' }];
+  return {
+    layout: descriptor.layout,
+    vertex: {
+      module: descriptor.vertexModule,
+      entryPoint: descriptor.vertexEntryPoint,
+      buffers: descriptor.vertexBuffers ?? [],
+      constants: descriptor.vertexConstants ?? null,
+    },
+    fragment: descriptor.fragmentModule === null ? undefined : {
+      module: descriptor.fragmentModule,
+      entryPoint: descriptor.fragmentEntryPoint,
+      constants: descriptor.fragmentConstants ?? null,
+      targets: targets.map((target) => (target ? {
+        format: target.format,
+        writeMask: target.writeMask ?? globals.GPUColorWrite.ALL,
+        blend: target.blend ?? undefined,
+      } : null)),
+    },
+    primitive: descriptor.primitive ? {
+      topology: descriptor.primitive.topology ?? 'triangle-list',
+      frontFace: descriptor.primitive.frontFace ?? 'ccw',
+      cullMode: descriptor.primitive.cullMode ?? 'none',
+      unclippedDepth: descriptor.primitive.unclippedDepth ?? false,
+      stripIndexFormat: descriptor.primitive.stripIndexFormat,
+    } : undefined,
+    multisample: descriptor.multisample ? {
+      count: descriptor.multisample.count ?? 1,
+      mask: descriptor.multisample.mask ?? 0xFFFF_FFFF,
+      alphaToCoverageEnabled: descriptor.multisample.alphaToCoverageEnabled ?? false,
+    } : undefined,
+    depthStencil: descriptor.depthStencil ? {
+      format: descriptor.depthStencil.format,
+      depthWriteEnabled: descriptor.depthStencil.depthWriteEnabled ?? false,
+      depthCompare: descriptor.depthStencil.depthCompare ?? 'always',
+      stencilFront: descriptor.depthStencil.stencilFront ?? undefined,
+      stencilBack: descriptor.depthStencil.stencilBack ?? undefined,
+      stencilReadMask: descriptor.depthStencil.stencilReadMask ?? 0xFFFF_FFFF,
+      stencilWriteMask: descriptor.depthStencil.stencilWriteMask ?? 0xFFFF_FFFF,
+      depthBias: descriptor.depthStencil.depthBias ?? 0,
+      depthBiasSlopeScale: descriptor.depthStencil.depthBiasSlopeScale ?? 0,
+      depthBiasClamp: descriptor.depthStencil.depthBiasClamp ?? 0,
+    } : undefined,
+  };
+}
+
 const fullSurfaceBackend = {
   initBufferState(buffer) {
     buffer._mapMode = 0;
@@ -2612,57 +2661,20 @@ const fullSurfaceBackend = {
   },
   deviceCreateRenderPipeline(device, descriptor) {
     try {
-      const targets = descriptor.fragmentTargets
-        ?? [descriptor.fragmentTarget ?? { format: descriptor.colorFormat ?? 'rgba8unorm' }];
       return addon.createRenderPipeline(
         assertLiveResource(device, 'GPUDevice.createRenderPipeline', 'GPUDevice'),
-        {
-          layout: descriptor.layout,
-          vertex: {
-            module: descriptor.vertexModule,
-            entryPoint: descriptor.vertexEntryPoint,
-            buffers: descriptor.vertexBuffers ?? [],
-            constants: descriptor.vertexConstants ?? null,
-          },
-          fragment: descriptor.fragmentModule === null ? undefined : {
-            module: descriptor.fragmentModule,
-            entryPoint: descriptor.fragmentEntryPoint,
-            constants: descriptor.fragmentConstants ?? null,
-            targets: targets.map((target) => (target ? {
-              format: target.format,
-              writeMask: target.writeMask ?? globals.GPUColorWrite.ALL,
-              blend: target.blend ?? undefined,
-            } : null)),
-          },
-          primitive: descriptor.primitive ? {
-            topology: descriptor.primitive.topology ?? 'triangle-list',
-            frontFace: descriptor.primitive.frontFace ?? 'ccw',
-            cullMode: descriptor.primitive.cullMode ?? 'none',
-            unclippedDepth: descriptor.primitive.unclippedDepth ?? false,
-            stripIndexFormat: descriptor.primitive.stripIndexFormat,
-          } : undefined,
-          multisample: descriptor.multisample ? {
-            count: descriptor.multisample.count ?? 1,
-            mask: descriptor.multisample.mask ?? 0xFFFF_FFFF,
-            alphaToCoverageEnabled: descriptor.multisample.alphaToCoverageEnabled ?? false,
-          } : undefined,
-          depthStencil: descriptor.depthStencil ? {
-            format: descriptor.depthStencil.format,
-            depthWriteEnabled: descriptor.depthStencil.depthWriteEnabled ?? false,
-            depthCompare: descriptor.depthStencil.depthCompare ?? 'always',
-            stencilFront: descriptor.depthStencil.stencilFront ?? undefined,
-            stencilBack: descriptor.depthStencil.stencilBack ?? undefined,
-            stencilReadMask: descriptor.depthStencil.stencilReadMask ?? 0xFFFF_FFFF,
-            stencilWriteMask: descriptor.depthStencil.stencilWriteMask ?? 0xFFFF_FFFF,
-            depthBias: descriptor.depthStencil.depthBias ?? 0,
-            depthBiasSlopeScale: descriptor.depthStencil.depthBiasSlopeScale ?? 0,
-            depthBiasClamp: descriptor.depthStencil.depthBiasClamp ?? 0,
-          } : undefined,
-        },
+        addonRenderPipelineDescriptor(descriptor),
       );
     } catch (error) {
       throw pipelineErrorFromError(error, 'GPUDevice.createRenderPipeline', readLastErrorFields());
     }
+  },
+  /** A promise, or null where the provider creates pipelines only in the call itself. */
+  deviceCreateRenderPipelineAsync(device, descriptor) {
+    return addon.createRenderPipelineAsync(
+      assertLiveResource(device, 'GPUDevice.createRenderPipelineAsync', 'GPUDevice'),
+      addonRenderPipelineDescriptor(descriptor),
+    );
   },
   deviceCreateQuerySet(device, descriptor) {
     const QUERY_TYPE_OCCLUSION = 1;

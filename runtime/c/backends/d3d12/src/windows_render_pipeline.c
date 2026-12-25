@@ -253,7 +253,7 @@ doe_dx_status doe_dx_native_render_create(doe_dx_native_context *context,
         }
         if (desc->masks_explicit) state.SampleMask=desc->sample_mask;
         state.InputLayout=(D3D12_INPUT_LAYOUT_DESC){desc->attribute_count ? attributes : NULL,(UINT)desc->attribute_count};
-        status=doe_dx_cached_graphics(context,&state,pipeline->root_digest,&pipeline->state,error);
+        status=doe_dx_cached_graphics(context,desc->outside,&state,pipeline->root_digest,&pipeline->state,error);
     }
     if (status!=DOE_DX_OK) { doe_dx_native_pipeline_destroy(pipeline); return status; }
     *out=pipeline;

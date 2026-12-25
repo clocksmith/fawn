@@ -65,16 +65,16 @@ static void stage_controls(state *s)
         delivered value = {.instance=s->instance,.expected=WGPUCreatePipelineAsyncStatus_Success};
         WGPUCreateRenderPipelineAsyncCallbackInfo callback = {.mode=modes[i],.callback=pipeline_reply,.userdata1=&value};
         WGPUFuture future = wgpuDeviceCreateRenderPipelineAsync(s->device,&descriptor,callback);
-        assert(future.id && value.calls == (modes[i] == WGPUCallbackMode_AllowSpontaneous));
+        assert(future.id && (modes[i] == WGPUCallbackMode_AllowSpontaneous || !value.calls));
         WGPUFutureWaitInfo wait = {.future=future};
-        assert(wgpuInstanceWaitAny(s->instance,1,&wait,0) == WGPUWaitStatus_Success && value.calls == 1);
+        assert(wgpuInstanceWaitAny(s->instance,1,&wait,UINT64_C(5000000000)) == WGPUWaitStatus_Success && value.calls == 1);
         descriptor.vertex.entryPoint = (WGPUStringView){"absent",6};
         value.expected = WGPUCreatePipelineAsyncStatus_ValidationError;
         value.calls = 0;
         future = wgpuDeviceCreateRenderPipelineAsync(s->device,&descriptor,callback);
         assert(future.id);
         wait = (WGPUFutureWaitInfo){.future=future};
-        assert(wgpuInstanceWaitAny(s->instance,1,&wait,0) == WGPUWaitStatus_Success && value.calls == 1);
+        assert(wgpuInstanceWaitAny(s->instance,1,&wait,UINT64_C(5000000000)) == WGPUWaitStatus_Success && value.calls == 1);
         descriptor.vertex.entryPoint = (WGPUStringView){0};
     }
     WGPUShaderModule missing = shader(s,"@fragment fn empty(){}");

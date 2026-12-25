@@ -139,6 +139,8 @@ static WGPURenderPipeline create_vulkan_render_pipeline(native_device *device,
         native.immediate_bytes = payload->immediate_bytes;
         native.immediate_stages = ((payload->immediate_stages & WGPUShaderStage_Vertex) ? 1u : 0u) |
             ((payload->immediate_stages & WGPUShaderStage_Fragment) ? 16u : 0u);
+        const doe_outside outside = native_outside(device);
+        native.outside = &outside;
         doe_vk_error detail = {0};
         backend = doe_vk_render_pipeline_create_with_vertex_source(device->backend.value.vulkan.context, &native, !stages[0].imported,
             use_blobs ? &blob : NULL, &payload->handle.vulkan, &detail);

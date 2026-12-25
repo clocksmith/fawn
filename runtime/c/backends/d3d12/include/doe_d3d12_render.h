@@ -70,6 +70,7 @@ typedef struct doe_dx_render_pipeline_desc {
     size_t vertex_buffer_count;
     const doe_dx_vertex_attribute *attributes;
     size_t attribute_count;
+    const doe_outside *outside; /* For CreateGraphicsPipelineState. */
 } doe_dx_render_pipeline_desc;
 typedef struct doe_dx_render_draw {
     /* Query events have no pipeline/draw resources; begin/end must balance. */

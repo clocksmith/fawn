@@ -2467,6 +2467,15 @@ function createFullSurfaceClasses({
         depthStencil: normalizeDepthStencilState(renderDescriptor.depthStencil ?? null, this.features, path),
         multisample: renderDescriptor.multisample ?? null,
       };
+      // Read now: the device may be destroyed before an asynchronous pipeline arrives.
+      const autoLayoutEntriesByGroup = layout
+        ? null
+        : renderAutoLayoutEntriesByGroup({
+          layout: renderDescriptor.layout,
+          vertexModule: vertex.module,
+          fragmentModule: renderDescriptor.fragment?.module ?? null,
+        }, path);
+      const label = renderDescriptor.label ?? '';
       return {
         create: () => backend.deviceCreateRenderPipeline(this, pipelineDescriptor),
         createAsync: typeof backend.deviceCreateRenderPipelineAsync === 'function'
@@ -2476,15 +2485,8 @@ function createFullSurfaceClasses({
           if (native === null) {
             return null;
           }
-          const autoLayoutEntriesByGroup = layout
-            ? null
-            : renderAutoLayoutEntriesByGroup({
-              layout: renderDescriptor.layout,
-              vertexModule: vertex.module,
-              fragmentModule: renderDescriptor.fragment?.module ?? null,
-            }, path);
           const rp = new DoeGPURenderPipeline(native, this, layout, autoLayoutEntriesByGroup);
-          rp.label = renderDescriptor.label ?? '';
+          rp.label = label;
           return rp;
         },
       };

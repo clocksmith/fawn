@@ -3,6 +3,7 @@
 #include "consumer.h"
 #include "doe_vk_render.h"
 #include "doe_vk_queries.h"
+#include <time.h>
 
 static unsigned injected, delivered;
 static char operation[64];
@@ -87,7 +88,12 @@ int main(void)
     assert(wgpuDeviceCreateRenderPipelineAsync(s.device, &descriptor, async).id);
     wgpuShaderModuleRelease(shader);
     memset(operation, 'x', sizeof(operation) - 1);
-    wgpuInstanceProcessEvents(s.instance);
+    /* Another thread creates it. */
+    for (int tries = 0; tries < 5000 && delivered < 2; tries++) {
+        const struct timespec pause = {0, 1000000};
+        nanosleep(&pause, NULL);
+        wgpuInstanceProcessEvents(s.instance);
+    }
     assert(injected == 2 && delivered == 2);
     expected = "Vulkan: vkCreateQueryPool (native=-2)";
     const WGPUQueryType types[] = {WGPUQueryType_Occlusion, WGPUQueryType_Timestamp};

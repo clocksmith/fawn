@@ -168,6 +168,7 @@ napi_value doe_sampler_release(napi_env env, napi_callback_info info);
 
 /* Render pipeline */
 napi_value doe_create_render_pipeline(napi_env env, napi_callback_info info);
+napi_value doe_create_render_pipeline_async(napi_env env, napi_callback_info info);
 napi_value doe_render_pipeline_release(napi_env env, napi_callback_info info);
 napi_value doe_render_pipeline_get_bind_group_layout(napi_env env, napi_callback_info info);
 
@@ -358,6 +359,7 @@ napi_value doe_module_init(napi_env env, napi_value exports) {
         EXPORT_FN("canvasSurfaceUnconfigure",                 doe_canvas_surface_unconfigure),
         EXPORT_FN("canvasSurfaceRelease",                     doe_canvas_surface_release),
         EXPORT_FN("createRenderPipeline",                     doe_create_render_pipeline),
+        EXPORT_FN("createRenderPipelineAsync",                doe_create_render_pipeline_async),
         EXPORT_FN("renderPipelineRelease",                    doe_render_pipeline_release),
         EXPORT_FN("renderPipelineGetBindGroupLayout",         doe_render_pipeline_get_bind_group_layout),
         EXPORT_FN("beginRenderPass",                          doe_begin_render_pass),

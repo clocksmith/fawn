@@ -10,7 +10,7 @@ void doe_dx_cache_close(doe_dx_native_context *);
 void doe_dx_cache_root_key(const void *, size_t, uint8_t [32]);
 doe_dx_status doe_dx_cached_compute(doe_dx_native_context *, const doe_outside *, const D3D12_COMPUTE_PIPELINE_STATE_DESC *,
     const uint8_t [32], ID3D12PipelineState **, doe_dx_error *);
-doe_dx_status doe_dx_cached_graphics(doe_dx_native_context *, const D3D12_GRAPHICS_PIPELINE_STATE_DESC *,
+doe_dx_status doe_dx_cached_graphics(doe_dx_native_context *, const doe_outside *, const D3D12_GRAPHICS_PIPELINE_STATE_DESC *,
     const uint8_t [32], ID3D12PipelineState **, doe_dx_error *);
 doe_dx_status doe_dx_native_cache_configure(doe_dx_native_context *,const doe_dx_caps *,const char *,size_t,doe_dx_error *);
 doe_dx_status doe_dx_native_cache_flush(doe_dx_native_context *,doe_dx_error *);

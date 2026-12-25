@@ -124,6 +124,7 @@ typedef struct doe_vk_render_pipeline_desc {
      * nonzero clamp requires caps.depth_bias_clamp; otherwise UNSUPPORTED. */
     int32_t depth_bias;
     float depth_bias_slope_scale, depth_bias_clamp;
+    const doe_outside *outside; /* For vkCreateGraphicsPipelines. */
 } doe_vk_render_pipeline_desc;
 /* Graphics pipeline with zero or more indexed color targets and format-admitted
  * native sample counts. Compiler/native admission validates

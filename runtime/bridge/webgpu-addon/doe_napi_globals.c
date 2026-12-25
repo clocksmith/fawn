@@ -8,6 +8,7 @@
 
 #include "doe_napi_internal.h"
 #include "doe_napi_library.h"
+#include "doe_napi_pipeline.h"
 
 #ifdef _WIN32
 static SRWLOCK library_mutex = SRWLOCK_INIT;
@@ -102,6 +103,7 @@ PFN_wgpuTextureViewRelease pfn_wgpuTextureViewRelease = NULL;
 PFN_wgpuDeviceCreateSampler pfn_wgpuDeviceCreateSampler = NULL;
 PFN_wgpuSamplerRelease pfn_wgpuSamplerRelease = NULL;
 PFN_wgpuDeviceCreateRenderPipeline pfn_wgpuDeviceCreateRenderPipeline = NULL;
+PFN_wgpuDeviceCreateRenderPipelineAsync pfn_wgpuDeviceCreateRenderPipelineAsync = NULL;
 PFN_wgpuRenderPipelineRelease pfn_wgpuRenderPipelineRelease = NULL;
 PFN_wgpuRenderPipelineGetBindGroupLayout pfn_wgpuRenderPipelineGetBindGroupLayout = NULL;
 PFN_wgpuCommandEncoderBeginRenderPass pfn_wgpuCommandEncoderBeginRenderPass = NULL;
@@ -348,6 +350,7 @@ static void reset_loaded_symbols(void) {
     pfn_wgpuDeviceCreateSampler = NULL;
     pfn_wgpuSamplerRelease = NULL;
     pfn_wgpuDeviceCreateRenderPipeline = NULL;
+    pfn_wgpuDeviceCreateRenderPipelineAsync = NULL;
     pfn_wgpuRenderPipelineRelease = NULL;
     pfn_wgpuRenderPipelineGetBindGroupLayout = NULL;
     pfn_wgpuCommandEncoderBeginRenderPass = NULL;
@@ -620,6 +623,7 @@ napi_value doe_load_library(napi_env env, napi_callback_info info) {
     LOAD_SYM(wgpuDeviceCreateSampler);
     LOAD_SYM(wgpuSamplerRelease);
     LOAD_SYM(wgpuDeviceCreateRenderPipeline);
+    LOAD_SYM(wgpuDeviceCreateRenderPipelineAsync);
     LOAD_SYM(wgpuRenderPipelineRelease);
     LOAD_SYM(wgpuRenderPipelineGetBindGroupLayout);
     LOAD_SYM(wgpuCommandEncoderBeginRenderPass);
