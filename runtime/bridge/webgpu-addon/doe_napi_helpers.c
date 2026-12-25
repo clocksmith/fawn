@@ -369,11 +369,12 @@ void lost_native_callback(uint32_t reason, const char* message_ptr, size_t messa
 }
 
 /* ================================================================
- * N-API property helpers
+ * N-API property helpers: with an exception pending, N-API writes no result, so
+ * each starts as "nothing" (NULL, undefined).
  * ================================================================ */
 
 uint32_t get_uint32_prop(napi_env env, napi_value obj, const char* key) {
-    napi_value val;
+    napi_value val = NULL;
     napi_get_named_property(env, obj, key, &val);
     uint32_t out = 0;
     napi_get_value_uint32(env, val, &out);
@@ -381,7 +382,7 @@ uint32_t get_uint32_prop(napi_env env, napi_value obj, const char* key) {
 }
 
 int64_t get_int64_prop(napi_env env, napi_value obj, const char* key) {
-    napi_value val;
+    napi_value val = NULL;
     napi_get_named_property(env, obj, key, &val);
     int64_t out = 0;
     napi_get_value_int64(env, val, &out);
@@ -395,7 +396,7 @@ int64_t get_int64_value(napi_env env, napi_value value) {
 }
 
 double get_double_prop(napi_env env, napi_value obj, const char* key) {
-    napi_value val;
+    napi_value val = NULL;
     napi_get_named_property(env, obj, key, &val);
     double out = 0.0;
     napi_get_value_double(env, val, &out);
@@ -403,9 +404,9 @@ double get_double_prop(napi_env env, napi_value obj, const char* key) {
 }
 
 bool get_bool_prop(napi_env env, napi_value obj, const char* key) {
-    napi_value val;
+    napi_value val = NULL;
     napi_get_named_property(env, obj, key, &val);
-    napi_valuetype vt;
+    napi_valuetype vt = napi_undefined;
     napi_typeof(env, val, &vt);
     if (vt != napi_boolean) return false;
     bool out = false;
@@ -421,7 +422,7 @@ bool has_prop(napi_env env, napi_value obj, const char* key) {
 }
 
 napi_value get_prop(napi_env env, napi_value obj, const char* key) {
-    napi_value val;
+    napi_value val = NULL;
     napi_get_named_property(env, obj, key, &val);
     return val;
 }
@@ -437,9 +438,9 @@ char* dup_string_value(napi_env env, napi_value value, size_t* out_len) {
 }
 
 napi_valuetype prop_type(napi_env env, napi_value obj, const char* key) {
-    napi_value val;
+    napi_value val = NULL;
     napi_get_named_property(env, obj, key, &val);
-    napi_valuetype vt;
+    napi_valuetype vt = napi_undefined;
     napi_typeof(env, val, &vt);
     return vt;
 }

@@ -5,13 +5,13 @@
 #include "doe_napi_internal.h"
 
 static uint32_t load_op_from_value(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt == napi_number) { uint32_t out = 0; napi_get_value_uint32(env, val, &out); return out; }
     char buf[16] = {0}; size_t len = 0;
     napi_get_value_string_utf8(env, val, buf, sizeof(buf), &len);
     if (strcmp(buf, "load") == 0)  return 0x00000001;
     if (strcmp(buf, "clear") == 0) return 0x00000002;
-    napi_throw_error(env, "DOE_ERROR", "Unsupported loadOp"); return 0;
+    napi_throw_type_error(env, "DOE_ERROR", "Unsupported loadOp"); return 0;
 }
 
 /* Optional depth/stencil ops: absent or undefined is WGPU*Op_Undefined (0), which
@@ -21,13 +21,13 @@ static bool op_present(napi_env env, napi_value object, const char* name) {
 }
 
 static uint32_t store_op_from_value(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt == napi_number) { uint32_t out = 0; napi_get_value_uint32(env, val, &out); return out; }
     char buf[16] = {0}; size_t len = 0;
     napi_get_value_string_utf8(env, val, buf, sizeof(buf), &len);
     if (strcmp(buf, "store") == 0)   return 0x00000001;
     if (strcmp(buf, "discard") == 0) return 0x00000002;
-    napi_throw_error(env, "DOE_ERROR", "Unsupported storeOp"); return 0;
+    napi_throw_type_error(env, "DOE_ERROR", "Unsupported storeOp"); return 0;
 }
 
 /* Render Pass */
@@ -48,8 +48,8 @@ napi_value doe_begin_render_pass(napi_env env, napi_callback_info info) {
     WGPURenderPassDepthStencilAttachment depth_att; memset(&depth_att, 0, sizeof(depth_att));
     bool has_depth_att = false;
     for (uint32_t i = 0; i < att_count; i++) {
-        napi_value elem; napi_get_element(env, color_attachments, i, &elem);
-        napi_valuetype elem_type; napi_typeof(env, elem, &elem_type);
+        napi_value elem = NULL; napi_get_element(env, color_attachments, i, &elem);
+        napi_valuetype elem_type = napi_undefined; napi_typeof(env, elem, &elem_type);
         if (elem_type != napi_object) { /* Null slot: no view, no operations. */
             atts[i].depthSlice = UINT32_MAX;
             continue;
@@ -470,8 +470,8 @@ napi_value doe_create_render_bundle_encoder(napi_env env, napi_callback_info inf
     if (is_array) napi_get_array_length(env, argv[1], &fmt_count);
     uint32_t* fmts = fmt_count > 0 ? (uint32_t*)malloc(fmt_count * sizeof(uint32_t)) : NULL;
     for (uint32_t i = 0; i < fmt_count; i++) {
-        napi_value elem; napi_get_element(env, argv[1], i, &elem);
-        napi_valuetype type; napi_typeof(env, elem, &type);
+        napi_value elem = NULL; napi_get_element(env, argv[1], i, &elem);
+        napi_valuetype type = napi_undefined; napi_typeof(env, elem, &type);
         fmts[i] = type == napi_null || type == napi_undefined ? 0 : texture_format_from_string(env, elem);
     }
     napi_valuetype depth_type; napi_typeof(env, argv[2], &depth_type);

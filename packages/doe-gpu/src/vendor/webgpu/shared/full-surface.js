@@ -2,6 +2,7 @@ import { NATIVE_ERROR_FILTERS as ERROR_FILTER_MAP } from './provider-error-scope
 import { observeDeviceCommandEncoder } from './command-replay-webgpu.js';
 import {
   UINT32_MAX,
+  failType,
   failValidation,
   failUnsupported,
   describeResourceLabel,
@@ -37,6 +38,7 @@ import {
   normalizeTextureDimension,
   normalizeQuerySetDescriptor,
   normalizePrimitiveState,
+  normalizeBlendState,
   normalizeDepthStencilState,
   normalizeVertexBufferLayouts,
   normalizeBindGroupLayoutEntry,
@@ -741,11 +743,10 @@ function createFullSurfaceClasses({
 }) {
   let classes = null;
   function normalizeErrorFilter(filter, path) {
-    const encoded = ERROR_FILTER_MAP[filter];
-    if (encoded === undefined) {
-      failValidation(path, `invalid filter "${filter}"; must be "validation", "out-of-memory", or "internal"`);
+    if (!Object.hasOwn(ERROR_FILTER_MAP, filter)) {
+      failType(path, `invalid filter "${filter}"; must be "validation", "out-of-memory", or "internal"`);
     }
-    return encoded;
+    return ERROR_FILTER_MAP[filter];
   }
 
   // === WebGPU error semantics for synchronous creation ===
@@ -995,12 +996,8 @@ function createFullSurfaceClasses({
       const object = assertObject(target, path, label);
       return {
         ...object,
-        format: normalizeTextureViewDescriptor(
-          { format: assertNonEmptyString(object.format, path, `${label}.format`) },
-          null,
-          features,
-          path,
-        ).format,
+        format: normalizeTextureFormat(object.format, path, `${label}.format`, features),
+        blend: normalizeBlendState(object.blend, path, `${label}.blend`),
       };
     });
     if (!targets.some(Boolean) && !renderDescriptor.depthStencil) {

@@ -140,7 +140,7 @@ static uint32_t texture_format_from_name(const char* buf) {
 
 /* Numbers pass through unchanged as provider values. */
 uint32_t texture_format_from_string(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt == napi_number) { uint32_t out = 0; napi_get_value_uint32(env, val, &out); return out; }
     if (vt != napi_string) return 0x00000016; /* rgba8unorm */
     char buf[32] = {0}; size_t len = 0;
@@ -182,7 +182,7 @@ const char* texture_format_u32_to_string(uint32_t fmt) {
 
 /* GPUTextureAspect; absent stays Undefined so the provider applies "all". */
 uint32_t texture_aspect_from_value(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt == napi_number) { uint32_t out = 0; napi_get_value_uint32(env, val, &out); return out; }
     if (vt != napi_string) return WGPUTextureAspect_Undefined;
     char buf[16] = {0}; size_t len = 0;
@@ -190,11 +190,11 @@ uint32_t texture_aspect_from_value(napi_env env, napi_value val) {
     if (strcmp(buf, "all") == 0) return WGPUTextureAspect_All;
     if (strcmp(buf, "stencil-only") == 0) return WGPUTextureAspect_StencilOnly;
     if (strcmp(buf, "depth-only") == 0) return WGPUTextureAspect_DepthOnly;
-    napi_throw_error(env, "DOE_ERROR", "Unsupported texture aspect"); return WGPUTextureAspect_Undefined;
+    napi_throw_type_error(env, "DOE_ERROR", "Unsupported texture aspect"); return WGPUTextureAspect_Undefined;
 }
 
 uint32_t primitive_topology_from_string(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt == napi_number) { uint32_t out = 0; napi_get_value_uint32(env, val, &out); return out; }
     char buf[32] = {0}; size_t len = 0;
     napi_get_value_string_utf8(env, val, buf, sizeof(buf), &len);
@@ -203,33 +203,33 @@ uint32_t primitive_topology_from_string(napi_env env, napi_value val) {
     if (strcmp(buf, "line-strip") == 0)     return 0x00000003;
     if (strcmp(buf, "triangle-list") == 0)  return 0x00000004;
     if (strcmp(buf, "triangle-strip") == 0) return 0x00000005;
-    napi_throw_error(env, "DOE_ERROR", "Unsupported primitive topology");
+    napi_throw_type_error(env, "DOE_ERROR", "Unsupported primitive topology");
     return 0;
 }
 
 uint32_t front_face_from_string(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt == napi_number) { uint32_t out = 0; napi_get_value_uint32(env, val, &out); return out; }
     char buf[16] = {0}; size_t len = 0;
     napi_get_value_string_utf8(env, val, buf, sizeof(buf), &len);
     if (strcmp(buf, "ccw") == 0) return 0x00000001;
     if (strcmp(buf, "cw") == 0)  return 0x00000002;
-    napi_throw_error(env, "DOE_ERROR", "Unsupported frontFace"); return 0;
+    napi_throw_type_error(env, "DOE_ERROR", "Unsupported frontFace"); return 0;
 }
 
 uint32_t cull_mode_from_string(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt == napi_number) { uint32_t out = 0; napi_get_value_uint32(env, val, &out); return out; }
     char buf[16] = {0}; size_t len = 0;
     napi_get_value_string_utf8(env, val, buf, sizeof(buf), &len);
     if (strcmp(buf, "none") == 0)  return 0x00000001;
     if (strcmp(buf, "front") == 0) return 0x00000002;
     if (strcmp(buf, "back") == 0)  return 0x00000003;
-    napi_throw_error(env, "DOE_ERROR", "Unsupported cullMode"); return 0;
+    napi_throw_type_error(env, "DOE_ERROR", "Unsupported cullMode"); return 0;
 }
 
 uint32_t filter_mode_from_string(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt != napi_string) return 0; /* nearest */
     char buf[16] = {0}; size_t len = 0;
     napi_get_value_string_utf8(env, val, buf, sizeof(buf), &len);
@@ -239,7 +239,7 @@ uint32_t filter_mode_from_string(napi_env env, napi_value val) {
 }
 
 uint32_t address_mode_from_string(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt != napi_string) return 1; /* clamp-to-edge */
     char buf[24] = {0}; size_t len = 0;
     napi_get_value_string_utf8(env, val, buf, sizeof(buf), &len);
@@ -249,7 +249,7 @@ uint32_t address_mode_from_string(napi_env env, napi_value val) {
 }
 
 uint32_t compare_func_from_value(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt == napi_number) { uint32_t out = 0; napi_get_value_uint32(env, val, &out); return out; }
     char buf[24] = {0}; size_t len = 0;
     napi_get_value_string_utf8(env, val, buf, sizeof(buf), &len);
@@ -261,21 +261,21 @@ uint32_t compare_func_from_value(napi_env env, napi_value val) {
     if (strcmp(buf, "not-equal") == 0)    return 0x00000006;
     if (strcmp(buf, "greater-equal") == 0) return 0x00000007;
     if (strcmp(buf, "always") == 0)       return 0x00000008;
-    napi_throw_error(env, "DOE_ERROR", "Unsupported compare function"); return 0;
+    napi_throw_type_error(env, "DOE_ERROR", "Unsupported compare function"); return 0;
 }
 
 uint32_t vertex_step_mode_from_value(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt == napi_number) { uint32_t out = 0; napi_get_value_uint32(env, val, &out); return out; }
     char buf[24] = {0}; size_t len = 0;
     napi_get_value_string_utf8(env, val, buf, sizeof(buf), &len);
     if (strcmp(buf, "vertex") == 0)   return 0x00000001;
     if (strcmp(buf, "instance") == 0) return 0x00000002;
-    napi_throw_error(env, "DOE_ERROR", "Unsupported vertex stepMode"); return 0;
+    napi_throw_type_error(env, "DOE_ERROR", "Unsupported vertex stepMode"); return 0;
 }
 
 uint32_t vertex_format_from_value(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt == napi_number) { uint32_t out = 0; napi_get_value_uint32(env, val, &out); return out; }
     char buf[32] = {0}; size_t len = 0;
     napi_get_value_string_utf8(env, val, buf, sizeof(buf), &len);
@@ -327,21 +327,21 @@ uint32_t vertex_format_from_value(napi_env env, napi_value val) {
     if (strcmp(buf, "unorm10-10-10-2") == 0) return WGPUVertexFormat_Unorm10_10_10_2;
     if (strcmp(buf, "unorm8x4-bgra") == 0)   return WGPUVertexFormat_Unorm8x4BGRA;
     if (strcmp(buf, "snorm10-10-10-2") == 0) return WGPUVertexFormat_Snorm10_10_10_2;
-    napi_throw_error(env, "DOE_ERROR", "Unsupported vertex format"); return 0;
+    napi_throw_type_error(env, "DOE_ERROR", "Unsupported vertex format"); return 0;
 }
 
 uint32_t index_format_from_value(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt == napi_number) { uint32_t out = 0; napi_get_value_uint32(env, val, &out); return out; }
     char buf[16] = {0}; size_t len = 0;
     napi_get_value_string_utf8(env, val, buf, sizeof(buf), &len);
     if (strcmp(buf, "uint16") == 0) return 0x00000001;
     if (strcmp(buf, "uint32") == 0) return 0x00000002;
-    napi_throw_error(env, "DOE_ERROR", "Unsupported index format"); return 0;
+    napi_throw_type_error(env, "DOE_ERROR", "Unsupported index format"); return 0;
 }
 
 uint32_t blend_factor_from_string(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt == napi_number) { uint32_t out = 0; napi_get_value_uint32(env, val, &out); return out; }
     char buf[32] = {0}; size_t len = 0;
     napi_get_value_string_utf8(env, val, buf, sizeof(buf), &len);
@@ -362,11 +362,11 @@ uint32_t blend_factor_from_string(napi_env env, napi_value val) {
     if (strcmp(buf, "one-minus-src1") == 0)        return 15;
     if (strcmp(buf, "src1-alpha") == 0)            return 16;
     if (strcmp(buf, "one-minus-src1-alpha") == 0)  return 17;
-    napi_throw_error(env, "DOE_ERROR", "Unsupported blend factor"); return 0;
+    napi_throw_type_error(env, "DOE_ERROR", "Unsupported blend factor"); return 0;
 }
 
 uint32_t blend_operation_from_string(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt == napi_number) { uint32_t out = 0; napi_get_value_uint32(env, val, &out); return out; }
     char buf[24] = {0}; size_t len = 0;
     napi_get_value_string_utf8(env, val, buf, sizeof(buf), &len);
@@ -375,5 +375,5 @@ uint32_t blend_operation_from_string(napi_env env, napi_value val) {
     if (strcmp(buf, "reverse-subtract") == 0) return 3;
     if (strcmp(buf, "min") == 0)              return 4;
     if (strcmp(buf, "max") == 0)              return 5;
-    napi_throw_error(env, "DOE_ERROR", "Unsupported blend operation"); return 0;
+    napi_throw_type_error(env, "DOE_ERROR", "Unsupported blend operation"); return 0;
 }

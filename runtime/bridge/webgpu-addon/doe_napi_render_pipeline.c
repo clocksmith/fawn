@@ -6,7 +6,7 @@
 
 /* Stencil operation string-to-enum (WebGPU GPUStencilOperation) */
 static uint32_t stencil_operation_from_string(napi_env env, napi_value val) {
-    napi_valuetype vt; napi_typeof(env, val, &vt);
+    napi_valuetype vt = napi_undefined; napi_typeof(env, val, &vt);
     if (vt == napi_number) { uint32_t out = 0; napi_get_value_uint32(env, val, &out); return out; }
     char buf[24] = {0}; size_t len = 0;
     napi_get_value_string_utf8(env, val, buf, sizeof(buf), &len);
@@ -16,7 +16,7 @@ static uint32_t stencil_operation_from_string(napi_env env, napi_value val) {
         /* WGPUStencilOperation_Keep is 1; the Zig runtime counts from Keep = 0. */
         if (strcmp(buf, names[i]) == 0) return g_zig_enum_order ? i : i + 1;
     }
-    napi_throw_error(env, "DOE_ERROR", "Unsupported stencil operation"); return 0;
+    napi_throw_type_error(env, "DOE_ERROR", "Unsupported stencil operation"); return 0;
 }
 
 /* Parse a GPUStencilFaceState object into a WGPURenderStencilFaceState.
@@ -42,7 +42,7 @@ static WGPUBlendComponent parse_blend_component(napi_env env, napi_value obj) {
 }
 
 static bool is_object(napi_env env, napi_value value) {
-    napi_valuetype type;
+    napi_valuetype type = napi_undefined;
     napi_typeof(env, value, &type);
     return type == napi_object;
 }
@@ -94,7 +94,7 @@ static bool read_vertex_buffers(napi_env env, napi_value vertex, RenderPipelineR
 
     size_t total_attributes = 0;
     for (uint32_t i = 0; i < count; i++) {
-        napi_value buffer, attributes;
+        napi_value buffer = NULL, attributes;
         uint32_t attribute_count = 0;
         napi_get_element(env, buffers, i, &buffer);
         if (!is_object(env, buffer) || !object_member(env, buffer, "attributes")) continue;
@@ -110,7 +110,7 @@ static bool read_vertex_buffers(napi_env env, napi_value vertex, RenderPipelineR
     }
     size_t used = 0;
     for (uint32_t i = 0; i < count; i++) {
-        napi_value buffer, attributes;
+        napi_value buffer = NULL, attributes;
         uint32_t attribute_count = 0;
         napi_get_element(env, buffers, i, &buffer);
         if (!is_object(env, buffer)) continue;
@@ -127,7 +127,7 @@ static bool read_vertex_buffers(napi_env env, napi_value vertex, RenderPipelineR
         layout->attributeCount = attribute_count;
         layout->attributes = attribute_count > 0 ? &request->vertex_attributes[used] : NULL;
         for (uint32_t j = 0; j < attribute_count; j++) {
-            napi_value attribute;
+            napi_value attribute = NULL;
             napi_get_element(env, attributes, j, &attribute);
             WGPURenderVertexAttribute* out = &request->vertex_attributes[used++];
             out->format = vertex_format_from_value(env, get_prop(env, attribute, "format"));
@@ -144,7 +144,7 @@ static bool read_vertex_buffers(napi_env env, napi_value vertex, RenderPipelineR
 static void read_color_targets(napi_env env, napi_value targets, RenderPipelineRequest* request) {
     static const WGPUBlendComponent replace = { 1, 2, 1 }; /* add, one, zero */
     for (uint32_t i = 0; i < request->fragment.targetCount; i++) {
-        napi_value target;
+        napi_value target = NULL;
         napi_get_element(env, targets, i, &target);
         if (!is_object(env, target)) continue; /* WGPUTextureFormat_Undefined. */
         WGPURenderColorTargetState* out = &request->color_targets[i];

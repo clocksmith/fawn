@@ -8,11 +8,16 @@ import {
   assertObject,
   assertArray,
   assertBoolean,
-  assertNonEmptyString,
   assertIntegerInRange,
   assertOptionalIntegerInRange,
   assertLiveResource,
 } from './resource-lifecycle.js';
+
+const BUFFER_BINDING_TYPES = Object.freeze({
+  uniform: 'uniform',
+  storage: 'storage',
+  'read-only-storage': 'read-only-storage',
+});
 
 const SAMPLER_BINDING_TYPES = Object.freeze({
   filtering: 'filtering',
@@ -59,6 +64,22 @@ const COMPARE_FUNCTIONS = Object.freeze({
   'greater-equal': 'greater-equal',
   always: 'always',
 });
+
+const CULL_MODES = Object.freeze({ none: 'none', front: 'front', back: 'back' });
+
+const BLEND_OPERATIONS = Object.freeze({
+  add: 'add',
+  subtract: 'subtract',
+  'reverse-subtract': 'reverse-subtract',
+  min: 'min',
+  max: 'max',
+});
+
+const BLEND_FACTORS = Object.freeze(Object.fromEntries([
+  'zero', 'one', 'src', 'one-minus-src', 'src-alpha', 'one-minus-src-alpha', 'dst', 'one-minus-dst', 'dst-alpha',
+  'one-minus-dst-alpha', 'src-alpha-saturated', 'constant', 'one-minus-constant', 'src1', 'one-minus-src1',
+  'src1-alpha', 'one-minus-src1-alpha',
+].map(name => [name, name])));
 
 const FRONT_FACES = Object.freeze({
   ccw: 'ccw',
@@ -518,9 +539,9 @@ function assertBufferDescriptor(descriptor, path) {
   return descriptor;
 }
 
-function normalizeEnumKey(value, path, label) {
+function normalizeEnumKey(value) {
   // WebIDL turns the value of an enumeration into a string first, so ['a'] means 'a'.
-  return assertNonEmptyString(`${value}`, path, label).trim().toLowerCase().replaceAll('_', '-');
+  return `${value}`.trim().toLowerCase().replaceAll('_', '-');
 }
 
 function hasFeature(features, name) {
@@ -528,17 +549,17 @@ function hasFeature(features, name) {
 }
 
 function normalizeKnownEnum(value, defaultValue, values, path, label) {
-  const normalized = normalizeEnumKey(value ?? defaultValue, path, label);
-  if (!(normalized in values)) {
-    failValidation(path, `${label} must be one of: ${Object.keys(values).join(', ')}`);
+  const normalized = normalizeEnumKey(value ?? defaultValue);
+  if (!Object.hasOwn(values, normalized)) {
+    failType(path, `${label} must be one of: ${Object.keys(values).join(', ')}`);
   }
   return normalized;
 }
 
 function normalizeFeatureName(value, path, label) {
-  const name = normalizeEnumKey(value, path, label);
+  const name = normalizeEnumKey(value);
   if (!KNOWN_FEATURE_NAMES.has(name)) {
-    failValidation(path, `${label} must be one of: ${[...KNOWN_FEATURE_NAMES].join(', ')}`);
+    failType(path, `${label} must be one of: ${[...KNOWN_FEATURE_NAMES].join(', ')}`);
   }
   return name;
 }
@@ -617,9 +638,9 @@ const TIER1_TEXTURE_FORMATS = new Set(['r16unorm', 'r16snorm', 'rg16unorm', 'rg1
 // https://gpuweb.github.io/gpuweb/#abstract-opdef-validating-texture-format-required-features:
 // a format whose feature is not enabled throws TypeError (content timeline).
 function normalizeTextureFormat(value, path, label, features = null) {
-  const format = normalizeEnumKey(value, path, label);
+  const format = normalizeEnumKey(value);
   if (!KNOWN_TEXTURE_FORMATS.has(format)) {
-    failValidation(path, `${label} must be a known GPUTextureFormat`);
+    failType(path, `${label} must be a known GPUTextureFormat`);
   }
   const required = isBCFormat(format) ? 'texture-compression-bc'
     : isETC2Format(format) ? 'texture-compression-etc2'
@@ -635,9 +656,9 @@ function normalizeTextureFormat(value, path, label, features = null) {
 
 function normalizeSamplerLayout(binding, path, label) {
   const sampler = assertObject(binding, path, label);
-  const type = normalizeEnumKey(sampler.type ?? 'filtering', path, `${label}.type`);
-  if (!(type in SAMPLER_BINDING_TYPES)) {
-    failValidation(path, `${label}.type must be one of: ${Object.keys(SAMPLER_BINDING_TYPES).join(', ')}`);
+  const type = normalizeEnumKey(sampler.type ?? 'filtering');
+  if (!Object.hasOwn(SAMPLER_BINDING_TYPES, type)) {
+    failType(path, `${label}.type must be one of: ${Object.keys(SAMPLER_BINDING_TYPES).join(', ')}`);
   }
   return { type };
 }
@@ -654,9 +675,9 @@ function normalizeTextureLayout(binding, path, label) {
       : assertBoolean(texture.multisampled, path, `${label}.multisampled`),
   };
   if (texture.textureBindingViewDimension !== undefined) {
-    const tbvd = normalizeEnumKey(texture.textureBindingViewDimension, path, `${label}.textureBindingViewDimension`);
-    if (!(tbvd in TEXTURE_VIEW_DIMENSIONS)) {
-      failValidation(path, `${label}.textureBindingViewDimension must be one of: ${Object.keys(TEXTURE_VIEW_DIMENSIONS).join(', ')}`);
+    const tbvd = normalizeEnumKey(texture.textureBindingViewDimension);
+    if (!Object.hasOwn(TEXTURE_VIEW_DIMENSIONS, tbvd)) {
+      failType(path, `${label}.textureBindingViewDimension must be one of: ${Object.keys(TEXTURE_VIEW_DIMENSIONS).join(', ')}`);
     }
     result.textureBindingViewDimension = tbvd;
   }
@@ -839,6 +860,7 @@ function normalizePrimitiveState(primitive, path = 'GPUDevice.createRenderPipeli
     ...normalized,
     topology: normalizePrimitiveTopology(normalized.topology, path, 'descriptor.primitive.topology'),
     frontFace: normalizeFrontFace(normalized.frontFace, path, 'descriptor.primitive.frontFace'),
+    cullMode: normalizeKnownEnum(normalized.cullMode, 'none', CULL_MODES, path, 'descriptor.primitive.cullMode'),
   };
   if (normalized.stripIndexFormat !== undefined) {
     result.stripIndexFormat = normalizeIndexFormat(
@@ -848,6 +870,25 @@ function normalizePrimitiveState(primitive, path = 'GPUDevice.createRenderPipeli
     );
   }
   return result;
+}
+
+function normalizeBlendComponent(component, path, label) {
+  if (component == null) return undefined;
+  const { operation, srcFactor, dstFactor } = assertObject(component, path, label);
+  return {
+    operation: normalizeKnownEnum(operation, 'add', BLEND_OPERATIONS, path, `${label}.operation`),
+    srcFactor: normalizeKnownEnum(srcFactor, 'one', BLEND_FACTORS, path, `${label}.srcFactor`),
+    dstFactor: normalizeKnownEnum(dstFactor, 'zero', BLEND_FACTORS, path, `${label}.dstFactor`),
+  };
+}
+
+function normalizeBlendState(blend, path, label) {
+  if (blend == null) return undefined;
+  const { color, alpha } = assertObject(blend, path, label);
+  return {
+    color: normalizeBlendComponent(color, path, `${label}.color`),
+    alpha: normalizeBlendComponent(alpha, path, `${label}.alpha`),
+  };
 }
 
 function normalizeStencilFaceState(face, path, label) {
@@ -1095,7 +1136,7 @@ function normalizeBindGroupLayoutEntry(entry, index, path, features = null) {
   if (binding.buffer) {
     const buffer = assertObject(binding.buffer, path, `descriptor.entries[${index}].buffer`);
     normalized.buffer = {
-      type: buffer.type || 'uniform',
+      type: normalizeKnownEnum(buffer.type, 'uniform', BUFFER_BINDING_TYPES, path, `descriptor.entries[${index}].buffer.type`),
       hasDynamicOffset: buffer.hasDynamicOffset === undefined
         ? false
         : assertBoolean(buffer.hasDynamicOffset, path, `descriptor.entries[${index}].buffer.hasDynamicOffset`),
@@ -1247,6 +1288,7 @@ export {
   normalizeTextureDescriptor,
   normalizeQuerySetDescriptor,
   normalizePrimitiveState,
+  normalizeBlendState,
   normalizeDepthStencilState,
   normalizeVertexBufferLayouts,
   normalizeSamplerLayout,
