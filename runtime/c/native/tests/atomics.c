@@ -40,18 +40,16 @@ int main(void)
      * compiler/src/spirv_clamp.c, compiler/targets/metal/AGENTS.md): lanes -1
      * and 4 act on cells[3], so each of the four workgroups adds 1 to
      * cells[0..2] and 3 to cells[3]; dropped, it adds 1 to every cell. Six
-     * workgroup cells give every lane its own, lane 0's -1 the last. HLSL
-     * guards workgroup indices instead: lane 0's operations are dropped. */
-    const bool guarded = adapter_class_backend() == WGPUBackendType_D3D12;
+     * workgroup cells give every lane its own, lane 0's -1 the last. */
     const bool dropped = adapter_class_may_drop() && words[3] == 4u;
     for (size_t i = 0; i < 4; ++i) assert(words[i] == (i == 3 && !dropped ? 12u : 4u));
     for (size_t i = 0; i < 12; ++i) {
         assert(words[4+i] == 0);
-        assert(words[16+i] == (i%6 == 0 && guarded ? 0u : 17u));
+        assert(words[16+i] == 17u);
     }
     wgpuBufferUnmap(readback);
     wgpuBufferRelease(readback);
     consumer_finish(&s);
-    printf("PASS public ABI9 atomics: storage accumulation, signed storage OOB clamp or drop and workgroup OOB clamp or suppression, compare-exchange result identity, fresh workgroup initialization across two groups and two dispatches, early releases %s\n", adapter_class_scope());
+    printf("PASS public ABI9 atomics: storage accumulation, signed storage OOB clamp or drop and workgroup OOB clamp, compare-exchange result identity, fresh workgroup initialization across two groups and two dispatches, early releases %s\n", adapter_class_scope());
     return 0;
 }
