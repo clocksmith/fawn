@@ -440,13 +440,11 @@ static native_device *create_device(native_adapter *adapter, const WGPUDeviceDes
         native_backend_close(&device->backend);
         goto failed_errors;
     }
-    /* Metal does this with the first timestamp query set: its pipeline takes
-     * about 15 ms in a new process, and many programs never make such a set. */
+    /* Metal and Direct3D 12 do this with the first timestamp query set: the
+     * pipeline takes about 15 ms in a new process, and many programs never
+     * make such a set. */
     if ((features & NATIVE_FEATURE(WGPUFeatureName_TimestampQuery)) &&
-        device->backend.kind != WGPUBackendType_Metal &&
-        (device->backend.kind == WGPUBackendType_D3D12 ?
-            native_d3d12_timestamp_initialize(device).status != NATIVE_OK :
-            native_timestamp_initialize(device) != DOE_VK_OK)) {
+        device->backend.kind == WGPUBackendType_Vulkan && native_timestamp_initialize(device) != DOE_VK_OK) {
         native_backend_close(&device->backend);
         goto failed_errors;
     }

@@ -7,6 +7,7 @@ enum { TIMESTAMP_WORKGROUP=64 };
 _Static_assert((unsigned)DOE_DX_MAX_QUERIES>=(unsigned)DOE_RESOURCE_MAX_QUERIES,"query owner covers public query capacity");
 native_failure native_d3d12_timestamp_initialize(native_device *device)
 {
+    if (device->d3d12_timestamp_pipeline) return native_failure_status(NATIVE_OK);
     uint64_t frequency=device->backend.value.d3d12.caps.timestamp_frequency;
     if (!frequency) return native_failure_status(NATIVE_UNSUPPORTED);
     float period=(float)(1000000000.0/(double)frequency);
