@@ -23,6 +23,8 @@ jobs:
         run: python3 browser/chromium/scripts/check-workspace-independence.py
       - name: Check C style
         run: make -C runtime/c check-style
+      - name: Check JavaScript style
+        run: node --test packages/doe-gpu/test/unit/js-style.test.js
       - name: Build and consume the C compiler shared library
         run: |
           make -C runtime/c/compiler -j2 build/native_consumer
