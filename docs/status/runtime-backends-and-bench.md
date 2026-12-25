@@ -15,7 +15,7 @@ label and needs the same scope on both sides; trace row indices give order, not 
 The [C D3D12 backend](../../runtime/c/backends/d3d12/README.md) owns the list of what the
 Windows runtime implements. Its public C fixtures, workgroup atomics included,
 [passed on Microsoft's software adapter](https://github.com/clocksmith/fawn/actions/runs/51855709280)
-on 2026-12-25 at `928e91813a`. That workflow is started by hand, so later changes to the
+at the revision that run names. The workflow is started by hand, so later changes to the
 D3D12 code need a new run.
 [Seven unchanged applications](../../reports/benchmarks/windows-d3d12/20261225-applications/README.md)
 give the same output as Dawn's Node package on one Windows computer with an AMD GPU.
