@@ -27,7 +27,8 @@ generated Windows, Vulkan and Metal workload views; a row in it is neither an ac
 feature nor a measurement. The application runs above are the matched comparison with
 Dawn on Windows, with their own rule and limits, and the
 [phase diagnostic](../../reports/benchmarks/windows-d3d12/20261102-phase-diagnostic/README.md)
-is a narrower one. Neither changes a verdict in the
+is a narrower one with an older build, in which Doe was slower in all three workloads.
+Neither changes a verdict in the
 [claim index](../../reports/claim-index.json), and timings from different machines cannot
 establish parity between platforms.
 
@@ -54,7 +55,7 @@ are still required. Strategy/schema checks provide no physical qualification.
 The bridge keeps Dawn's outer wire and validation wrappers, so direct ownership of the wire
 by Doe and a complete application win in the browser remain open. Current evidence: the
 [Fawn comparison](../../reports/benchmarks/fawn-vs-chromium/20261102/README.md) with stock
-Chromium, which predates the [zero-size buffer](../../browser/chromium/tests/zero-size-buffer.mjs)
+Chromium, a diagnostic that does not meet the all-tests win target and predates the [zero-size buffer](../../browser/chromium/tests/zero-size-buffer.mjs)
 fix; the [bridge](../../browser/chromium/patches/README.md); and the
 [shared-weight comparison](../../artifacts/metal-shared-weights/README.md#both-sites-generating-at-once)
 on one Mac, with its limits.
