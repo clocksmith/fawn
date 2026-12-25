@@ -88,13 +88,13 @@ build/test_expression_api: build/libdoe_compiler_core.a tests/test_expression_ap
 build/test_control_api: build/libdoe_compiler_core.a tests/test_control_api.c $(HEADERS) | build/.ready
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) -pthread tests/test_control_api.c build/libdoe_compiler_core.a -lm -o $@
 build/native_consumer: tests/native_consumer.c include/doe_compiler.h build/libdoe_compiler.so | build/.ready
-	$(CC) $(CFLAGS) tests/native_consumer.c -Lbuild -ldoe_compiler -Wl,-rpath,'$$ORIGIN' -lm -o $@
+	$(CC) $(CFLAGS) tests/native_consumer.c -Lbuild -ldoe_compiler $(CONSUMER_RPATH) -lm -o $@
 build/test_layout: tests/test_layout.c include/doe_compiler.h | build/.ready
 	$(CC) $(CFLAGS) tests/test_layout.c -lm -o $@
 build/cpp_consumer: tests/cpp_consumer.cpp include/doe_compiler.h build/libdoe_compiler.so | build/.ready
-	$(CXX) $(CXXFLAGS) tests/cpp_consumer.cpp -Lbuild -ldoe_compiler -Wl,-rpath,'$$ORIGIN' -lm -o $@
+	$(CXX) $(CXXFLAGS) tests/cpp_consumer.cpp -Lbuild -ldoe_compiler $(CONSUMER_RPATH) -lm -o $@
 build/interposition_consumer: tests/interposition_consumer.c include/doe_compiler.h build/libdoe_compiler.so | build/.ready
-	$(CC) $(CFLAGS) tests/interposition_consumer.c -Lbuild -ldoe_compiler -Wl,-rpath,'$$ORIGIN' -Wl,--export-dynamic -lm -o $@
+	$(CC) $(CFLAGS) tests/interposition_consumer.c -Lbuild -ldoe_compiler $(CONSUMER_RPATH) -Wl,--export-dynamic -lm -o $@
 test: compiler-core build/test_index_guards test-write-marks test-job test-compute test-uniform test-cli-modes build/interposition_consumer build/test_api build/test_const_assert build/test_boundaries build/test_constants build/test_control_api build/test_expression_api build/native_consumer build/test_layout build/cpp_consumer
 	build/test_index_guards
 	build/test_api
@@ -166,7 +166,7 @@ test-browser-wasm: browser-wasm
 build/test_uniform_api: build/libdoe_compiler_core.a tests/test_uniform_api.c $(HEADERS) | build/.ready
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) -pthread tests/test_uniform_api.c build/libdoe_compiler_core.a -lm -o $@
 build/cpp_consumer_v2: tests/cpp_consumer_v2.cpp include/doe_compiler_v2.h build/libdoe_compiler.so | build/.ready
-	$(CXX) $(CXXFLAGS) tests/cpp_consumer_v2.cpp -Lbuild -ldoe_compiler -Wl,-rpath,'$$ORIGIN' -lm -o $@
+	$(CXX) $(CXXFLAGS) tests/cpp_consumer_v2.cpp -Lbuild -ldoe_compiler $(CONSUMER_RPATH) -lm -o $@
 test-uniform: compiler-core build/test_uniform_api build/cpp_consumer_v2 build/native_consumer_v2 build/test_layout_v2
 	build/test_uniform_api
 	build/cpp_consumer_v2
@@ -178,7 +178,7 @@ sanitize-uniform: | build/.ready
 	ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 build/test_uniform_api_sanitize
 
 build/native_consumer_v2: tests/native_consumer_v2.c include/doe_compiler_v2.h build/libdoe_compiler.so | build/.ready
-	$(CC) $(CFLAGS) tests/native_consumer_v2.c -Lbuild -ldoe_compiler -Wl,-rpath,'$$ORIGIN' -lm -o $@
+	$(CC) $(CFLAGS) tests/native_consumer_v2.c -Lbuild -ldoe_compiler $(CONSUMER_RPATH) -lm -o $@
 build/test_layout_v2: tests/test_layout_v2.c include/doe_compiler_v2.h | build/.ready
 	$(CC) $(CFLAGS) tests/test_layout_v2.c -lm -o $@
 
@@ -210,7 +210,7 @@ sanitize-job: | build/.ready
 	$(CC) $(CFLAGS) -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -pthread $(LIB_SOURCES) tests/test_job_api.c -lm -o build/test_job_api_sanitize
 	ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 build/test_job_api_sanitize
 build/cpp_consumer_job: tests/cpp_consumer_job.cpp include/doe_compiler_job.h build/libdoe_compiler.so | build/.ready
-	$(CXX) $(CXXFLAGS) tests/cpp_consumer_job.cpp -Lbuild -ldoe_compiler -Wl,-rpath,'$$ORIGIN' -lm -o $@
+	$(CXX) $(CXXFLAGS) tests/cpp_consumer_job.cpp -Lbuild -ldoe_compiler $(CONSUMER_RPATH) -lm -o $@
 
 .PHONY: test-scalar sanitize-scalar
 build/test_scalar_api: $(LIB_SOURCES) tests/test_scalar_api.c $(HEADERS) | build/.ready
@@ -227,7 +227,7 @@ sanitize-scalar: | build/.ready
 
 .PHONY: test-functions sanitize-functions
 build/test_function_api: tests/test_function_api.c $(HEADERS) build/libdoe_compiler.so | build/.ready
-	$(CC) $(CFLAGS) tests/test_function_api.c -Lbuild -ldoe_compiler -Wl,-rpath,'$$ORIGIN' -lm -o $@
+	$(CC) $(CFLAGS) tests/test_function_api.c -Lbuild -ldoe_compiler $(CONSUMER_RPATH) -lm -o $@
 test-functions: compiler-core build/test_function_api
 	build/test_function_api
 	SPIRV_VAL="$(SPIRV_VAL)" python3 tests/test_functions.py
@@ -252,7 +252,7 @@ build/test_m12_api: build/libdoe_compiler_core.a tests/test_m12_api.c $(HEADERS)
 build/test_m13_module: build/libdoe_compiler_core.a tests/test_m13_module.c $(HEADERS) | build/.ready
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) tests/test_m13_module.c build/libdoe_compiler_core.a -lm -o $@
 build/test_m13_cpp: tests/test_m13_cpp.cpp $(HEADERS) build/libdoe_compiler.so | build/.ready
-	$(CXX) $(CXXFLAGS) tests/test_m13_cpp.cpp -Lbuild -ldoe_compiler -Wl,-rpath,'$$ORIGIN' -lm -o $@
+	$(CXX) $(CXXFLAGS) tests/test_m13_cpp.cpp -Lbuild -ldoe_compiler $(CONSUMER_RPATH) -lm -o $@
 test-module: compiler-core build/test_m13_module build/test_m13_cpp
 	build/test_m13_module
 	build/test_m13_cpp
@@ -270,7 +270,7 @@ test-subgroups: compiler-core build/test_subgroup_api
 build/test_resource_api: build/libdoe_compiler_core.a tests/test_resource_api.c $(HEADERS) | build/.ready
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) tests/test_resource_api.c build/libdoe_compiler_core.a -lm -o $@
 build/test_resources_cpp: tests/test_resources_cpp.cpp include/doe_compiler_resources.h build/libdoe_compiler.so | build/.ready
-	$(CXX) $(CXXFLAGS) tests/test_resources_cpp.cpp -Lbuild -ldoe_compiler -Wl,-rpath,'$$ORIGIN' -o $@
+	$(CXX) $(CXXFLAGS) tests/test_resources_cpp.cpp -Lbuild -ldoe_compiler $(CONSUMER_RPATH) -o $@
 test-resources: compiler-core build/test_resource_api build/test_resources_cpp
 	build/test_resource_api
 	build/test_resources_cpp
@@ -280,7 +280,7 @@ test-resources: compiler-core build/test_resource_api build/test_resources_cpp
 build/test_stage_api: build/libdoe_compiler_core.a tests/test_stage_api.c $(HEADERS) | build/.ready
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) tests/test_stage_api.c build/libdoe_compiler_core.a -lm -o $@
 build/test_stages_cpp: tests/test_stages_cpp.cpp $(HEADERS) build/libdoe_compiler.so | build/.ready
-	$(CXX) $(CXXFLAGS) tests/test_stages_cpp.cpp -Lbuild -ldoe_compiler -Wl,-rpath,'$$ORIGIN' -o $@
+	$(CXX) $(CXXFLAGS) tests/test_stages_cpp.cpp -Lbuild -ldoe_compiler $(CONSUMER_RPATH) -o $@
 test-stages: compiler-core build/test_stage_api build/test_stages_cpp
 	build/test_stage_api
 	build/test_stages_cpp
@@ -290,7 +290,7 @@ test-stages: compiler-core build/test_stage_api build/test_stages_cpp
 build/test_matrix_api: build/libdoe_compiler_core.a tests/test_matrix_api.c $(HEADERS) | build/.ready
 	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) tests/test_matrix_api.c build/libdoe_compiler_core.a -lm -o $@
 build/test_matrix_cpp: tests/test_matrix_cpp.cpp $(HEADERS) build/libdoe_compiler.so | build/.ready
-	$(CXX) $(CXXFLAGS) tests/test_matrix_cpp.cpp -Lbuild -ldoe_compiler -Wl,-rpath,'$$ORIGIN' -lm -o $@
+	$(CXX) $(CXXFLAGS) tests/test_matrix_cpp.cpp -Lbuild -ldoe_compiler $(CONSUMER_RPATH) -lm -o $@
 test-matrices: build/test_matrix_api build/test_matrix_cpp build/doe-compiler-c
 	build/test_matrix_api
 	build/test_matrix_cpp
@@ -338,7 +338,7 @@ build/test_text_api: build/libdoe_compiler_core.a $(HEADERS) tests/test_text_api
 build/test_text_failure: $(LIB_SOURCES) $(HEADERS) tests/test_text_failure.c tests/metal12_fixture.h tests/hlsl_fixture.h | build/.ready
 	$(CC) $(CFLAGS) $(LIB_SOURCES) tests/test_text_failure.c -Wl,--wrap=fesetenv -lm -o $@
 build/test_text_abi: build/libdoe_compiler.so include/doe_compiler_text.h tests/test_text_abi.cpp | build/.ready
-	$(CXX) $(CXXFLAGS) tests/test_text_abi.cpp -Lbuild -ldoe_compiler -Wl,-rpath,'$$ORIGIN' -o $@
+	$(CXX) $(CXXFLAGS) tests/test_text_abi.cpp -Lbuild -ldoe_compiler $(CONSUMER_RPATH) -o $@
 
 # Public HLSL consumer checks use the exact selected compiler artifact on either
 # native shared-library platform; they do not invoke DXC or a GPU.
@@ -510,7 +510,7 @@ sanitize-overrides: build/test_overrides_sanitize build/test_specialization_sani
 	ASAN_OPTIONS=detect_leaks=0:halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 build/test_specialization_sanitize
 
 build/cpp_consumer_specialization: tests/cpp_consumer_specialization.cpp include/doe_compiler_specialization.h build/libdoe_compiler.so | build/.ready
-	$(CXX) $(CXXFLAGS) $< -Lbuild -ldoe_compiler -Wl,-rpath,'$$ORIGIN' -lm -o $@
+	$(CXX) $(CXXFLAGS) $< -Lbuild -ldoe_compiler $(CONSUMER_RPATH) -lm -o $@
 .PHONY: test-specialization-library
 test-specialization-library: build/cpp_consumer_specialization
 	build/cpp_consumer_specialization
@@ -554,7 +554,7 @@ sanitize-select: build/test_select_sanitize
 
 .PHONY: test-private-module
 build/test_private_module: tests/test_private_module.c build/libdoe_compiler.so $(HEADERS) | build/.ready
-	$(CC) $(CFLAGS) tests/test_private_module.c -Lbuild -ldoe_compiler -Wl,-rpath,'$$ORIGIN' -lm -o $@
+	$(CC) $(CFLAGS) tests/test_private_module.c -Lbuild -ldoe_compiler $(CONSUMER_RPATH) -lm -o $@
 test-private-module: build/test_private_module
 	build/test_private_module
 
@@ -840,11 +840,11 @@ HOST_PREFIX ?= build/host-install
 ifeq ($(SHARED_PLATFORM),Darwin)
 HOST_SHARED_FLAGS = -dynamiclib -Wl,-install_name,@rpath/$(notdir $(HOST_SHARED_LIBRARY)) -Wl,-exported_symbols_list,$(HOST_SHARED_LIBRARY).exports
 HOST_SHARED_EXPORTS = $(HOST_SHARED_LIBRARY).exports
-HOST_CONSUMER_RPATH = -Wl,-rpath,@loader_path
+CONSUMER_RPATH = -Wl,-rpath,@loader_path
 else
 HOST_SHARED_FLAGS = -shared -Wl,-soname,$(notdir $(HOST_SHARED_LIBRARY)) -Wl,--version-script=host/exports.map
 HOST_SHARED_EXPORTS =
-HOST_CONSUMER_RPATH = -Wl,-rpath,'$$ORIGIN'
+CONSUMER_RPATH = -Wl,-rpath,'$$ORIGIN'
 endif
 build/host-core/%.o: %.c $(HEADERS) Makefile build/compiler.flags $(COMPILER_FLAGS_CHANGED) | build/.ready
 	mkdir -p $(dir $@)
@@ -872,9 +872,9 @@ $(HOST_SHARED_LIBRARY).exports: host/exports.map tools/export_symbols.py
 compiler-host: $(HOST_SHARED_LIBRARY)
 all: compiler-host
 build/test_compiler_host: tests/test_compiler_host.c $(HOST_HEADERS) $(HOST_SHARED_LIBRARY)
-	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) -Iinclude $< $(HOST_SHARED_LIBRARY) $(HOST_CONSUMER_RPATH) -o $@
+	$(CC) $(CFLAGS) $(EXTRA_CFLAGS) -Iinclude $< $(HOST_SHARED_LIBRARY) $(CONSUMER_RPATH) -o $@
 build/test_compiler_host_cpp: tests/test_compiler_host.cpp $(HOST_HEADERS) $(HOST_SHARED_LIBRARY)
-	$(CXX) $(CXXFLAGS) $(EXTRA_CFLAGS) -Iinclude $< $(HOST_SHARED_LIBRARY) $(HOST_CONSUMER_RPATH) -o $@
+	$(CXX) $(CXXFLAGS) $(EXTRA_CFLAGS) -Iinclude $< $(HOST_SHARED_LIBRARY) $(CONSUMER_RPATH) -o $@
 test-compiler-host: build/test_compiler_host build/test_compiler_host_cpp build/libdoe_compiler.so
 	build/test_compiler_host ../../..
 	build/test_compiler_host_cpp
