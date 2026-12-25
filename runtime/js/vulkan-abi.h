@@ -5,8 +5,9 @@
  * Slot 0 is VK_NULL_HANDLE. Words are uint32_t; 64-bit values take two, low word first; floats keep their bits.
  * Functions return a VkResult, 0 for success. doe_js_vk_error names the call that failed last.
  *
- * One thread uses a transport, except that other threads may call doe_js_vk_wait and doe_js_vk_pipeline_make between
- * doe_js_vk_device and doe_js_vk_close. A device has one queue and one timeline semaphore that counts its submissions. */
+ * One thread uses a transport, except that other threads may call doe_js_vk_completed, doe_js_vk_wait and
+ * doe_js_vk_pipeline_make between doe_js_vk_device and doe_js_vk_close. A device has one queue and one timeline
+ * semaphore that counts its submissions. */
 #ifndef DOE_JS_VULKAN_ABI_H
 #define DOE_JS_VULKAN_ABI_H
 #include <stdint.h>

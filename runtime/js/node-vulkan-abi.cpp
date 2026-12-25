@@ -2,6 +2,7 @@
 //
 // A second thread waits for the device, so that JavaScript neither polls nor blocks. More threads make pipelines, because
 // drivers compile the shader then. They use no libuv, which Bun lacks.
+#include <algorithm>
 #include <condition_variable>
 #include <mutex>
 #include <thread>
@@ -16,6 +17,9 @@ constexpr double WaitSliceNs = 100e6; // how long close() may have to wait for t
 constexpr int32_t VkTimeout = 2;
 
 // Waits for the timeline on a thread of its own and wakes JavaScript when it reaches the armed value.
+//
+// JavaScript may arm an earlier value while the thread waits for a later one. So the thread waits for one submission after
+// the other. A second semaphore to interrupt it would cost a processor core where the driver can only poll two of them.
 class Waiter {
 public:
     void start(DoeVulkan *device, napi_threadsafe_function callback) {
@@ -23,9 +27,15 @@ public:
         wake = callback;
         thread = std::thread([this] { run(); });
     }
-    void arm(double value) {
-        { std::lock_guard<std::mutex> lock(mutex); target = value; }
+    /** Whether the timeline has reached `value` already. Otherwise JavaScript is woken when it does. */
+    bool arm(double value) {
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            if (awaited > value) return true;
+            target = value;
+        }
         changed.notify_one();
+        return false;
     }
     void stop() {
         if (!thread.joinable()) return;
@@ -40,11 +50,14 @@ private:
         for (;;) {
             changed.wait(lock, [this] { return stopping || target > 0; });
             if (stopping) return;
-            const double value = target;
+            const double value = target, completed = doe_js_vk_completed(vk);
+            awaited = completed < 0 ? value : std::min(value, completed + 1);
+            const double next = awaited;
             lock.unlock();
-            const int32_t result = doe_js_vk_wait(vk, value, WaitSliceNs);
+            const int32_t result = doe_js_vk_wait(vk, next, WaitSliceNs);
             lock.lock();
-            if (result == VkTimeout) continue; // look at `stopping` and `target` again
+            awaited = 0;
+            if (result == VkTimeout || (!result && next < value)) continue; // look at `stopping` and `target` again
             if (target == value) target = 0;
             // Reached, or the device is lost: JavaScript asks which.
             napi_call_threadsafe_function(wake, nullptr, napi_tsfn_nonblocking);
@@ -55,7 +68,8 @@ private:
     std::thread thread;
     std::mutex mutex;
     std::condition_variable changed;
-    double target = 0;
+    double target = 0;  // what JavaScript asked for, or 0
+    double awaited = 0; // what the thread waits for, or 0: everything before it has completed
     bool stopping = false;
 };
 
@@ -85,8 +99,7 @@ napi_value on_wake(Call &c) {
 }
 napi_value arm(Call &c) {
     const double value = c.number(0);
-    if (!c.failed) vulkan(c).waiter.arm(value);
-    return nullptr;
+    return c.failed ? nullptr : write<uint32_t>(c.env, vulkan(c).waiter.arm(value));
 }
 // The number of the job that makes the pipeline, or 0 when no thread can.
 napi_value pipeline_later(Call &c) {

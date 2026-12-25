@@ -318,12 +318,12 @@ int32_t doe_js_vk_submit(DoeVulkan *vk, uint32_t command_buffer, double value, c
     return result ? result : doe_js_vk_submit_recorded(vk, command_buffer, value);
 }
 
+/* The waiting thread calls these two too, so they read only what doe_js_vk_device set and leave `error` alone. */
 double doe_js_vk_completed(DoeVulkan *vk) {
     uint64_t value = 0;
-    return checked(vk, vk->GetSemaphoreCounterValue(vk->device, vk->timeline, &value), "vkGetSemaphoreCounterValue") ? -1 : (double)value;
+    return vk->GetSemaphoreCounterValue(vk->device, vk->timeline, &value) == VK_SUCCESS ? (double)value : -1;
 }
 
-/* The waiting thread calls this too, so it reads only what doe_js_vk_device set and leaves `error` alone. */
 int32_t doe_js_vk_wait(DoeVulkan *vk, double value, double timeout_ns) {
     const uint64_t target = (uint64_t)value;
     const VkSemaphoreWaitInfo info = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_WAIT_INFO, .semaphoreCount = 1, .pSemaphores = &vk->timeline, .pValues = &target};
