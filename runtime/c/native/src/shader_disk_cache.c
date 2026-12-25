@@ -79,7 +79,7 @@ void native_shader_disk_store(const uint8_t image_identity[32], const doe_shader
         doe_shader_artifact_write(shader,bytes,size);
     if (written) {
         char *path = cache_path(image_identity,module,selection,values,count,pipeline,true);
-        if (path) (void)doe_vk_cache_replace(path,bytes,size);
+        if (path) (void)doe_vk_cache_replace(path,bytes,size,false);
         free(path);
     }
     free(bytes);

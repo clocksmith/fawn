@@ -45,9 +45,9 @@ int main(void) {
     assert(context.driver_cache_stats.dirty && context.driver_cache_stats.serialization_failures==1);
     uint8_t *after=NULL;size_t after_size=0;assert(doe_vk_cache_read(path,&after,&after_size));
     assert(after_size==saved_size && !memcmp(saved,after,saved_size));free(after);
-    fetch_result=0; saved[saved_size-1]^=1; assert(doe_vk_cache_replace(path,saved,saved_size));
+    fetch_result=0; saved[saved_size-1]^=1; assert(doe_vk_cache_replace(path,saved,saved_size,false));
     assert(doe_vk_context_pipeline_cache(&context,directory,strlen(directory),&error)==DOE_VK_OK && loads==1);
-    saved[saved_size-1]^=1; assert(doe_vk_cache_replace(path,saved,saved_size));
+    saved[saved_size-1]^=1; assert(doe_vk_cache_replace(path,saved,saved_size,false));
     context.caps.identity.device_uuid[0]=1;
     assert(doe_vk_context_pipeline_cache(&context,directory,strlen(directory),&error)==DOE_VK_OK && loads==1);
     assert(doe_vk_context_pipeline_cache(&context,NULL,0,&error)==DOE_VK_OK && !context.driver_cache_stats.enabled);

@@ -137,7 +137,7 @@ doe_vk_status doe_vk_context_pipeline_cache_flush(doe_vk_context *context, doe_v
     if (!context->driver_cache || !context->driver_cache_stats.dirty) return DOE_VK_OK;
     uint8_t *bytes=NULL; size_t size=0;
     doe_vk_status status=serialize(context,context->driver_cache,&bytes,&size,error);
-    if (status == DOE_VK_OK && !doe_vk_cache_replace(context->driver_cache_path,bytes,size))
+    if (status == DOE_VK_OK && !doe_vk_cache_replace(context->driver_cache_path,bytes,size,false))
         status=doe_vk_fail(DOE_VK_NATIVE_FAILURE,"pipeline cache atomic publication",error);
     free(bytes);
     if (status == DOE_VK_OK) { ++context->driver_cache_stats.serializations; context->driver_cache_stats.dirty=false; }

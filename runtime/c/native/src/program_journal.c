@@ -124,7 +124,7 @@ static bool store_artifact(const char *hash, const uint32_t *words, size_t count
     }
     memcpy(path, journal.path, directory);
     snprintf(path + directory, capacity - directory, ARTIFACT_NAME, hash);
-    const bool stored = doe_vk_cache_replace(path, (const uint8_t *)words, count * sizeof(*words));
+    const bool stored = doe_vk_cache_replace(path, (const uint8_t *)words, count * sizeof(*words), true);
     if (!stored) report_failure("write artifact next to", EIO);
     free(path);
     return stored;

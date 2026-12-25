@@ -97,7 +97,7 @@ bool doe_vk_cache_read(const char *path, uint8_t **bytes, size_t *size) {
     if (!ok) { free(data); return false; }
     *bytes = data; *size = (size_t)length; return true;
 }
-bool doe_vk_cache_replace(const char *path, const uint8_t *bytes, size_t size) {
+bool doe_vk_cache_replace(const char *path, const uint8_t *bytes, size_t size, bool durable) {
     size_t length = strlen(path);
     if (length > SIZE_MAX - 64 || size > DOE_VK_CACHE_MAX_BYTES) return false;
     char *temporary = malloc(length + 64); if (!temporary) return false;
@@ -119,14 +119,14 @@ bool doe_vk_cache_replace(const char *path, const uint8_t *bytes, size_t size) {
     if (!file) { free(temporary); return false; }
     bool ok = fwrite(bytes, 1, size, file) == size && fflush(file) == 0;
 #if defined(_WIN32)
-    if (ok) ok = _commit(_fileno(file)) == 0;
+    if (ok && durable) ok = _commit(_fileno(file)) == 0;
 #else
-    if (ok) ok = fsync(fileno(file)) == 0;
+    if (ok && durable) ok = fsync(fileno(file)) == 0;
 #endif
     if (fclose(file) != 0) ok = false;
 #if defined(_WIN32)
     wchar_t *from = wide(temporary), *to = wide(path);
-    if (ok) ok = from && to && MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    if (ok) ok = from && to && MoveFileExW(from, to, MOVEFILE_REPLACE_EXISTING | (durable ? MOVEFILE_WRITE_THROUGH : 0));
     if (!ok && from) (void)_wremove(from);
     free(from); free(to);
 #else
