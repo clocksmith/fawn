@@ -1,5 +1,6 @@
 // Shader code and the native signatures that go with it. All are kept, because pipelines often share them.
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
+import { NativeJobs } from './native-jobs.js';
 import { ShaderCache } from './native-shader-cache.js';
 import { generateHLSL } from './wgsl.js';
 
@@ -15,34 +16,51 @@ const encoder = new TextEncoder();
 const zeroTerminated = (words) => encoder.encode(words.map((word) => `${word}\0`).join(''));
 
 class D3D12Shaders {
-  constructor(native, device) {
+  constructor(native, queue) {
     this.native = native;
-    this.device = device;
+    this.device = queue.device;
+    this.jobs = new NativeJobs(native, queue);
     this.code = new ShaderCache(native); // by profile and HLSL
     this.roots = new Map(); // by the words that describe them
     this.commands = new Map();
   }
 
-  get(stage, options) {
-    return this.translated(generateHLSL(stage.module, stage, options));
+  /** The compiled code of each { stage, options }. */
+  get(requests) { return requests.map(({ stage, options }) => this.finish(this.translate(stage, options))); }
+
+  /** The same, with DXC on other threads. `use` takes the code at once, because the cache may drop it afterwards. */
+  async getLater(requests, use) {
+    const texts = requests.map(({ stage, options }) => this.translate(stage, options));
+    await Promise.all(texts.map((text) => (this.code.get(text.key) ? null
+      : this.jobs.wait(text.key, () => this.native.compile_later(...this.compilerInput(text))))));
+    return use(texts.map((text) => this.finish(text)));
   }
 
-  translated({ hlsl, entryPoint, targetProfile, needs16BitTypes = false }) {
-    return { handle: this.source(hlsl, entryPoint, targetProfile, needs16BitTypes), readsCount: hlsl.includes(HIDDEN.readsCount),
-      readsFirst: hlsl.includes(HIDDEN.readsFirst) };
+  translate(stage, options) {
+    const text = generateHLSL(stage.module, stage, options);
+    return { ...text, key: `${text.targetProfile} ${text.entryPoint}\n${text.hlsl}` };
+  }
+
+  finish(text) {
+    return { handle: this.source(text), readsCount: text.hlsl.includes(HIDDEN.readsCount), readsFirst: text.hlsl.includes(HIDDEN.readsFirst) };
   }
 
   /** The DXIL of one HLSL text. */
-  source(hlsl, entryPoint, profile, needs16BitTypes) {
-    const key = `${profile} ${entryPoint}\n${hlsl}`, known = this.code.get(key);
+  source(text) {
+    const known = this.code.get(text.key);
     if (known) return known;
-    const text = encoder.encode(hlsl);
-    // Signature packing exists only in graphics stages.
-    const options = zeroTerminated(['-E', entryPoint, '-T', profile, ...OPTIONS,
-      ...(needs16BitTypes ? ['-enable-16bit-types'] : []), ...(profile.startsWith('cs') ? [] : ['-pack-prefix-stable'])]);
-    const handle = this.native.compile(text, text.length, options, options.length);
+    const job = this.jobs.take(text.key);
+    const handle = job ? this.native.compiled(job) : this.native.compile(...this.compilerInput(text));
     if (!handle) throw this.failure();
-    return this.code.add(key, handle);
+    return this.code.add(text.key, handle);
+  }
+
+  compilerInput({ hlsl, entryPoint, targetProfile, needs16BitTypes = false }) {
+    const source = encoder.encode(hlsl);
+    // Signature packing exists only in graphics stages.
+    const options = zeroTerminated(['-E', entryPoint, '-T', targetProfile, ...OPTIONS,
+      ...(needs16BitTypes ? ['-enable-16bit-types'] : []), ...(targetProfile.startsWith('cs') ? [] : ['-pack-prefix-stable'])]);
+    return [source, source.length, options, options.length];
   }
 
   failure() { return new DriverError(DRIVER_ERROR.INTERNAL, this.native.error()); }

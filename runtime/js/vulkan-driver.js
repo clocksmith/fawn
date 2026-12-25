@@ -3,15 +3,15 @@ import { COMMAND, DRIVER_ERROR, DriverError, commandLength } from './driver-cont
 import { itemsOf } from './submission-bundle.js';
 import { VulkanBindings } from './vulkan-bindings.js';
 import { VulkanBuffers } from './vulkan-buffers.js';
-import { VulkanComputeRecorder, createComputePipeline } from './vulkan-compute.js';
+import { VulkanComputeRecorder } from './vulkan-compute.js';
 import { ACCESS, STAGE } from './vulkan-constants.js';
 import { VulkanCopies } from './vulkan-copies.js';
 import { VulkanImages } from './vulkan-images.js';
+import { VulkanPipelines } from './vulkan-pipelines.js';
 import { VulkanQueries } from './vulkan-queries.js';
 import { VulkanQueue } from './vulkan-queue.js';
 import { VulkanRecording } from './vulkan-recording.js';
 import { VulkanSamplers } from './vulkan-samplers.js';
-import { createRenderPipeline } from './vulkan-render-pipeline.js';
 import { VulkanRenderRecorder } from './vulkan-render.js';
 
 const QUERY_BYTES = 8;
@@ -31,11 +31,12 @@ class VulkanDriver {
       checksIndirectDraw: false,
     });
     this.queue = new VulkanQueue(native, adapter, onLost);
-    this.clampsDepth = ['depthClamp', 'depthClipEnable'].every(name => adapter.features.has(name));
     this.buffers = new VulkanBuffers(this.queue);
     this.bindings = new VulkanBindings(this.queue);
     this.images = new VulkanImages(this.queue, adapter);
     this.samplers = new VulkanSamplers(this.queue, adapter);
+    const clampsDepth = ['depthClamp', 'depthClipEnable'].every(name => adapter.features.has(name));
+    this.pipelines = new VulkanPipelines(this.queue, this.images.formats, clampsDepth);
     this.copies = new VulkanCopies(this);
     this.queries = new VulkanQueries(this.queue);
     this.compute = new VulkanComputeRecorder(this);
@@ -119,13 +120,19 @@ class VulkanDriver {
     this.bindings.releaseBindGroup(group);
   }
   createComputePipeline(descriptor) {
-    return createComputePipeline(this.queue.objects, descriptor);
+    return this.pipelines.createCompute(descriptor);
+  }
+  createComputePipelineAsync(descriptor) {
+    return this.pipelines.createComputeLater(descriptor);
   }
   releaseComputePipeline(pipeline) {
     this.queue.retire(pipeline.slot);
   }
   createRenderPipeline(descriptor) {
-    return createRenderPipeline(this.queue, this.images.formats, this.clampsDepth, descriptor);
+    return this.pipelines.createRender(descriptor);
+  }
+  createRenderPipelineAsync(descriptor) {
+    return this.pipelines.createRenderLater(descriptor);
   }
   releaseRenderPipeline(pipeline) {
     this.queue.retire(pipeline.slot);

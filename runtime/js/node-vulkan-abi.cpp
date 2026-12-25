@@ -1,7 +1,8 @@
 // Node-API binding of the Vulkan transport in vulkan-abi.h. It converts arguments, checks every typed-array length
 // against what the C function reads or writes, and holds no policy. Node, Bun and Deno load the same file.
 //
-// A second thread waits for the device, so that JavaScript neither polls nor blocks. It uses no libuv, which Bun lacks.
+// A second thread waits for the device, so that JavaScript neither polls nor blocks. More threads make pipelines, because
+// drivers compile the shader then. They use no libuv, which Bun lacks.
 #include <node_api.h>
 #include <cmath>
 #include <condition_variable>
@@ -13,6 +14,7 @@
 #include <type_traits>
 #include <utility>
 #include "node-ranges-abi.h"
+#include "node-workers-abi.h"
 #include "vulkan-abi.h"
 
 namespace {
@@ -66,12 +68,22 @@ private:
     bool stopping = false;
 };
 
+// Makes one pipeline. Its transport outlives it.
+struct PipelineJob final : doe::Job {
+    PipelineJob(DoeVulkan *device, DoeVulkanPipeline *begun) : vk(device), pipeline(begun) {}
+    ~PipelineJob() override { if (pipeline) doe_js_vk_pipeline_end(vk, pipeline, 0); }
+    void run() override { doe_js_vk_pipeline_make(pipeline); }
+    DoeVulkan *vk;
+    DoeVulkanPipeline *pipeline;
+};
+
 struct Method;
 struct Transport {
     DoeVulkan *vk = nullptr;
     napi_env env = nullptr;
     napi_threadsafe_function wake = nullptr;
     Waiter waiter;
+    doe::WorkerPool workers;
 };
 struct Call {
     napi_env env;
@@ -160,6 +172,9 @@ napi_value on_wake(Call &c) {
     // Only a pending wait keeps the process alive.
     napi_unref_threadsafe_function(c.env, c.transport->wake);
     c.transport->waiter.start(c.transport->vk, c.transport->wake);
+    c.transport->workers.start([](void *wake) {
+        napi_call_threadsafe_function(static_cast<napi_threadsafe_function>(wake), nullptr, napi_tsfn_nonblocking);
+    }, c.transport->wake);
     return nullptr;
 }
 napi_value arm(Call &c) {
@@ -172,10 +187,37 @@ napi_value hold(Call &c) {
     else napi_unref_threadsafe_function(c.env, c.transport->wake);
     return nullptr;
 }
+// The number of the job that makes the pipeline, or 0 when no thread can.
+napi_value pipeline_later(Call &c) {
+    const uint32_t kind = c.word(0), count = c.word(2), name_bytes = c.word(4);
+    const auto *words = read<const uint32_t *>(c, 1);
+    const auto *names = read<const uint8_t *>(c, 3);
+    if (c.failed) return nullptr;
+    DoeVulkan *vk = c.transport->vk;
+    DoeVulkanPipeline *begun = doe_js_vk_pipeline_begin(vk, kind, words, count, names, name_bytes);
+    return write<uint32_t>(c.env, begun ? c.transport->workers.add(std::make_shared<PipelineJob>(vk, begun)) : 0);
+}
+napi_value job_ended(Call &c) {
+    const uint32_t job = c.word(0);
+    return c.failed ? nullptr : write<uint32_t>(c.env, c.transport->workers.has_ended(job));
+}
+// Puts the pipeline of an open job in a slot, which may mean waiting for it.
+napi_value pipeline_made(Call &c) {
+    const uint32_t number = c.word(0), slot = c.word(1);
+    if (c.failed) return nullptr;
+    const auto job = std::static_pointer_cast<PipelineJob>(c.transport->workers.take(number));
+    if (!job) { c.fail("unknown job"); return nullptr; }
+    return write<int32_t>(c.env, doe_js_vk_pipeline_end(c.transport->vk, std::exchange(job->pipeline, nullptr), slot));
+}
+napi_value stop_jobs(Call &c) {
+    c.transport->workers.stop();
+    return nullptr;
+}
 
 void shut(Transport &transport) {
     if (!transport.vk) return;
     transport.waiter.stop();
+    transport.workers.stop();
     if (transport.wake) napi_release_threadsafe_function(transport.wake, napi_tsfn_abort);
     doe_js_vk_close(transport.vk);
     transport.vk = nullptr;
@@ -190,11 +232,13 @@ napi_value close(Call &c) {
 const Method methods[] = {
     METHOD(error), METHOD(adapter_count), METHOD(adapter, 0, DOE_VK_ADAPTER_WORDS, DOE_VK_ADAPTER_LIMITS, count_in(4)),
     METHOD(format, 0, 0, 3), METHOD(device, 0, 0, DOE_VK_FEATURE_WORDS), METHOD(reserve), METHOD(create, 0, 0, count_in(3)),
-    METHOD(destroy, count_in(1)), METHOD(shader, 0, count_in(2)), METHOD(compute_pipeline, 0, count_in(2), 0, count_in(4)),
-    METHOD(render_pipeline, 0, count_in(2), 0, count_in(4)), METHOD(allocate_sets, 0, 0, count_in(3)), METHOD(write_sets, count_in(1)),
+    METHOD(destroy, count_in(1)), METHOD(shader, 0, count_in(2)), METHOD(pipeline, 0, 0, count_in(3), 0, count_in(5)),
+    METHOD(allocate_sets, 0, 0, count_in(3)), METHOD(write_sets, count_in(1)),
     METHOD(requirements, 0, 6), METHOD(bind), METHOD(write, 0, 0, count_in(3)), METHOD(read, 0, 0, count_in(3)), METHOD(zero),
     METHOD(submit, 0, 0, count_in(3)), METHOD(record, 0, count_in(2)), METHOD(submit_recorded), METHOD(completed), METHOD(wait),
     {"on_wake", on_wake, {}}, {"arm", arm, {}}, {"hold", hold, {}}, {"close", close, {}},
+    {"pipeline_later", pipeline_later, {0, count_in(2), 0, count_in(4)}}, {"pipeline_made", pipeline_made, {}},
+    {"job_ended", job_ended, {}}, {"stop_jobs", stop_jobs, {}},
 };
 constexpr size_t MethodCount = sizeof(methods) / sizeof(methods[0]);
 

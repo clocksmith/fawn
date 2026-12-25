@@ -41,6 +41,11 @@ uint32_t doe_js_d3d12_query_heap(DoeD3D12 *dx, uint32_t device, uint32_t type, u
 int32_t doe_js_d3d12_dxc(DoeD3D12 *dx, const uint8_t *path, uint32_t length);
 // `options` are the DXC arguments, each ending in a zero byte.
 uint32_t doe_js_d3d12_compile(DoeD3D12 *dx, const uint8_t *source, uint32_t length, const uint8_t *options, uint32_t options_length);
+// The same on a worker thread. Returns the number of the job, or 0 when no thread can run it.
+uint32_t doe_js_d3d12_compile_later(DoeD3D12 *dx, const uint8_t *source, uint32_t length, const uint8_t *options, uint32_t options_length);
+int32_t doe_js_d3d12_job_ended(DoeD3D12 *dx, uint32_t job);
+// The shader of a job, which is then forgotten. Waits for it if necessary.
+uint32_t doe_js_d3d12_compiled(DoeD3D12 *dx, uint32_t job);
 uint32_t doe_js_d3d12_root_signature(DoeD3D12 *dx, uint32_t device, const uint32_t *words, uint32_t count);
 uint32_t doe_js_d3d12_command_signature(DoeD3D12 *dx, uint32_t device, const uint32_t *words, uint32_t count);
 uint32_t doe_js_d3d12_compute_pipeline(DoeD3D12 *dx, uint32_t device, uint32_t root, uint32_t shader);
@@ -51,7 +56,7 @@ int32_t doe_js_d3d12_submit(DoeD3D12 *dx, uint32_t queue, uint32_t commands, con
 double doe_js_d3d12_completed(DoeD3D12 *dx);
 // Writes why the device was lost and returns 1, or returns 0.
 int32_t doe_js_d3d12_failed(DoeD3D12 *dx, uint8_t *reason, uint32_t capacity);
-// Asks for one wake when `serial` completes. Returns 1 when it already has.
+// Asks for one wake when `serial` completes. Returns 1 when it already has. Every job ends with a wake too.
 int32_t doe_js_d3d12_arm(DoeD3D12 *dx, double serial);
 void doe_js_d3d12_set_wake(DoeD3D12 *dx, void (*wake)(void *), void *data);
 void doe_js_d3d12_drain(DoeD3D12 *dx);

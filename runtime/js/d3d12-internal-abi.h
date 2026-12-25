@@ -18,6 +18,7 @@
 #include <memory>
 #include <vector>
 #include "d3d12-transport-abi.h"
+#include "node-workers-abi.h"
 
 namespace doe {
 using Microsoft::WRL::ComPtr;
@@ -73,7 +74,8 @@ struct DoeD3D12 {
     void (*wake)(void *) = nullptr;
     void *wake_data = nullptr;
     HMODULE compiler_library = nullptr;
-    void *compiler = nullptr;
+    FARPROC create_compiler = nullptr; // DxcCreateInstance
+    doe::WorkerPool workers;
     char failure[256] = "";
 };
 

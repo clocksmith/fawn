@@ -19,15 +19,25 @@ static const char *next_name(const uint8_t *names, uint32_t bytes, const char *n
 /* Without this flag SubgroupSize is a fixed number, whatever size the driver picks for the pipeline. */
 enum { OWN_SUBGROUP_SIZE = VK_PIPELINE_SHADER_STAGE_CREATE_ALLOW_VARYING_SUBGROUP_SIZE_BIT };
 
-int32_t doe_js_vk_compute_pipeline(DoeVulkan *vk, uint32_t slot, const uint32_t *w, uint32_t count, const uint8_t *names, uint32_t name_bytes) {
-    const char *name = next_name(names, name_bytes, NULL);
-    if (!is_free(vk, slot) || count != 2 || !name) return malformed(vk, "compute pipeline words");
-    const VkComputePipelineCreateInfo info = {.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, .layout = HANDLE(VkPipelineLayout, w[0]),
+/* Everything one pipeline needs, so that any thread can make it. The names follow the words. */
+struct DoeVulkanPipeline {
+    const DoeVulkan *vk;
+    VkPipelineBindPoint kind;
+    VkPipelineLayout layout;
+    VkShaderModule shaders[2];
+    const char *names[2];
+    VkPipeline made;
+    VkResult result;
+    uint32_t words[];
+};
+
+enum { C_LAYOUT, C_SHADER, C_WORDS };
+
+static VkResult make_compute(DoeVulkanPipeline *p) {
+    const VkComputePipelineCreateInfo info = {.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO, .layout = p->layout,
         .stage = {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .flags = OWN_SUBGROUP_SIZE,
-            .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = HANDLE(VkShaderModule, w[1]), .pName = name}};
-    VkPipeline made = VK_NULL_HANDLE;
-    const VkResult result = vk->CreateComputePipelines(vk->device, vk->cache, 1, &info, NULL, &made);
-    return publish(vk, slot, DOE_VK_PIPELINE, (uint64_t)(uintptr_t)made, result, "vkCreateComputePipelines");
+            .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = p->shaders[0], .pName = p->names[0]}};
+    return p->vk->CreateComputePipelines(p->vk->device, p->vk->cache, 1, &info, NULL, &p->made);
 }
 
 static VkStencilOpState stencil_face(const uint32_t *w, uint32_t read_mask, uint32_t write_mask) {
@@ -46,29 +56,32 @@ enum {
     R_BUFFERS, R_ATTRIBUTES, R_TARGETS, R_HEADER
 };
 
-int32_t doe_js_vk_render_pipeline(DoeVulkan *vk, uint32_t slot, const uint32_t *w, uint32_t count, const uint8_t *names, uint32_t name_bytes) {
-    enum { BUFFER = 3, ATTRIBUTE = 4, TARGET = 9 };
-    const char *vertex_name = next_name(names, name_bytes, NULL);
-    const char *fragment_name = vertex_name ? next_name(names, name_bytes, vertex_name) : NULL;
-    if (!is_free(vk, slot) || count < R_HEADER || w[R_BUFFERS] > MAX_VERTEX_BUFFERS || w[R_ATTRIBUTES] > MAX_VERTEX_ATTRIBUTES ||
-        w[R_TARGETS] > MAX_COLOR_ATTACHMENTS || !vertex_name || (w[R_FRAGMENT] && !fragment_name) ||
-        count != R_HEADER + w[R_BUFFERS] * BUFFER + w[R_ATTRIBUTES] * ATTRIBUTE + w[R_TARGETS] * TARGET) return malformed(vk, "render pipeline words");
+enum { BUFFER_WORDS = 3, ATTRIBUTE_WORDS = 4, TARGET_WORDS = 9 };
+
+static bool is_render(const uint32_t *w, uint32_t count) {
+    return count >= R_HEADER && w[R_BUFFERS] <= MAX_VERTEX_BUFFERS && w[R_ATTRIBUTES] <= MAX_VERTEX_ATTRIBUTES &&
+        w[R_TARGETS] <= MAX_COLOR_ATTACHMENTS &&
+        count == R_HEADER + w[R_BUFFERS] * BUFFER_WORDS + w[R_ATTRIBUTES] * ATTRIBUTE_WORDS + w[R_TARGETS] * TARGET_WORDS;
+}
+
+static VkResult make_render(DoeVulkanPipeline *p) {
+    const uint32_t *w = p->words;
     const uint32_t *r = w + R_HEADER;
     VkVertexInputBindingDescription buffers[MAX_VERTEX_BUFFERS];
-    for (uint32_t i = 0; i < w[R_BUFFERS]; ++i, r += BUFFER) buffers[i] = (VkVertexInputBindingDescription){r[0], r[1], (VkVertexInputRate)r[2]};
+    for (uint32_t i = 0; i < w[R_BUFFERS]; ++i, r += BUFFER_WORDS) buffers[i] = (VkVertexInputBindingDescription){r[0], r[1], (VkVertexInputRate)r[2]};
     VkVertexInputAttributeDescription attributes[MAX_VERTEX_ATTRIBUTES];
-    for (uint32_t i = 0; i < w[R_ATTRIBUTES]; ++i, r += ATTRIBUTE) attributes[i] = (VkVertexInputAttributeDescription){r[0], r[1], (VkFormat)r[2], r[3]};
+    for (uint32_t i = 0; i < w[R_ATTRIBUTES]; ++i, r += ATTRIBUTE_WORDS) attributes[i] = (VkVertexInputAttributeDescription){r[0], r[1], (VkFormat)r[2], r[3]};
     VkFormat formats[MAX_COLOR_ATTACHMENTS];
     VkPipelineColorBlendAttachmentState blends[MAX_COLOR_ATTACHMENTS];
-    for (uint32_t i = 0; i < w[R_TARGETS]; ++i, r += TARGET) {
+    for (uint32_t i = 0; i < w[R_TARGETS]; ++i, r += TARGET_WORDS) {
         formats[i] = (VkFormat)r[0];
         blends[i] = (VkPipelineColorBlendAttachmentState){.colorWriteMask = r[1], .blendEnable = r[2],
             .srcColorBlendFactor = (VkBlendFactor)r[3], .dstColorBlendFactor = (VkBlendFactor)r[4], .colorBlendOp = (VkBlendOp)r[5],
             .srcAlphaBlendFactor = (VkBlendFactor)r[6], .dstAlphaBlendFactor = (VkBlendFactor)r[7], .alphaBlendOp = (VkBlendOp)r[8]};
     }
     const VkPipelineShaderStageCreateInfo stages[] = {
-        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = HANDLE(VkShaderModule, w[R_VERTEX]), .pName = vertex_name},
-        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .flags = OWN_SUBGROUP_SIZE, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = HANDLE(VkShaderModule, w[R_FRAGMENT]), .pName = fragment_name},
+        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = p->shaders[0], .pName = p->names[0]},
+        {.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .flags = OWN_SUBGROUP_SIZE, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = p->shaders[1], .pName = p->names[1]},
     };
     const VkPipelineVertexInputStateCreateInfo input = {.sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO,
         .vertexBindingDescriptionCount = w[R_BUFFERS], .pVertexBindingDescriptions = buffers,
@@ -99,8 +112,45 @@ int32_t doe_js_vk_render_pipeline(DoeVulkan *vk, uint32_t slot, const uint32_t *
     const VkGraphicsPipelineCreateInfo info = {.sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, .pNext = &rendering, .stageCount = w[R_FRAGMENT] ? 2 : 1,
         .pStages = stages, .pVertexInputState = &input, .pInputAssemblyState = &assembly, .pViewportState = &viewport, .pRasterizationState = &raster,
         .pMultisampleState = &multisample, .pDepthStencilState = &depth, .pColorBlendState = &blend, .pDynamicState = &dynamic,
-        .layout = HANDLE(VkPipelineLayout, w[R_LAYOUT])};
-    VkPipeline made = VK_NULL_HANDLE;
-    const VkResult result = vk->CreateGraphicsPipelines(vk->device, vk->cache, 1, &info, NULL, &made);
-    return publish(vk, slot, DOE_VK_PIPELINE, (uint64_t)(uintptr_t)made, result, "vkCreateGraphicsPipelines");
+        .layout = p->layout};
+    return p->vk->CreateGraphicsPipelines(p->vk->device, p->vk->cache, 1, &info, NULL, &p->made);
+}
+
+DoeVulkanPipeline *doe_js_vk_pipeline_begin(DoeVulkan *vk, uint32_t kind, const uint32_t *w, uint32_t count, const uint8_t *names, uint32_t name_bytes) {
+    const bool renders = kind == VK_PIPELINE_BIND_POINT_GRAPHICS;
+    if (renders ? !is_render(w, count) : kind != VK_PIPELINE_BIND_POINT_COMPUTE || count != C_WORDS) return malformed(vk, "pipeline words"), NULL;
+    const size_t word_bytes = (size_t)count * sizeof *w;
+    DoeVulkanPipeline *p = malloc(sizeof *p + word_bytes + name_bytes);
+    if (!p) return malformed(vk, "pipeline memory"), NULL;
+    *p = (DoeVulkanPipeline){.vk = vk, .kind = (VkPipelineBindPoint)kind, .layout = HANDLE(VkPipelineLayout, w[renders ? R_LAYOUT : C_LAYOUT]),
+        .shaders = {HANDLE(VkShaderModule, w[renders ? R_VERTEX : C_SHADER]), renders ? HANDLE(VkShaderModule, w[R_FRAGMENT]) : VK_NULL_HANDLE}};
+    memcpy(p->words, w, word_bytes);
+    uint8_t *copy = (uint8_t *)p->words + word_bytes;
+    memcpy(copy, names, name_bytes);
+    p->names[0] = next_name(copy, name_bytes, NULL);
+    p->names[1] = p->names[0] ? next_name(copy, name_bytes, p->names[0]) : NULL;
+    if (p->names[0] && (p->names[1] || !p->shaders[1])) return p;
+    free(p);
+    return malformed(vk, "pipeline names"), NULL;
+}
+
+void doe_js_vk_pipeline_make(DoeVulkanPipeline *p) {
+    p->result = p->kind == VK_PIPELINE_BIND_POINT_GRAPHICS ? make_render(p) : make_compute(p);
+}
+
+int32_t doe_js_vk_pipeline_end(DoeVulkan *vk, DoeVulkanPipeline *p, uint32_t slot) {
+    const VkPipeline made = p->made;
+    const VkResult result = p->result;
+    const bool renders = p->kind == VK_PIPELINE_BIND_POINT_GRAPHICS;
+    free(p);
+    if (is_free(vk, slot)) return publish(vk, slot, DOE_VK_PIPELINE, (uint64_t)(uintptr_t)made, result, renders ? "vkCreateGraphicsPipelines" : "vkCreateComputePipelines");
+    vk->DestroyPipeline(vk->device, made, NULL);
+    return malformed(vk, "pipeline slot");
+}
+
+int32_t doe_js_vk_pipeline(DoeVulkan *vk, uint32_t slot, uint32_t kind, const uint32_t *w, uint32_t count, const uint8_t *names, uint32_t name_bytes) {
+    DoeVulkanPipeline *p = doe_js_vk_pipeline_begin(vk, kind, w, count, names, name_bytes);
+    if (!p) return VK_ERROR_UNKNOWN;
+    doe_js_vk_pipeline_make(p);
+    return doe_js_vk_pipeline_end(vk, p, slot);
 }

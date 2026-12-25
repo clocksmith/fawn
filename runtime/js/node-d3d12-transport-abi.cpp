@@ -19,6 +19,7 @@ const Method methods[] = {
     METHOD(buffer), METHOD(write, 0, 0, count_in(3)), METHOD(read, 0, 0, count_in(3)), METHOD(texture, 0, 9),
     METHOD(heap), METHOD(describe, 0, count_in(2)), METHOD(query_heap),
     METHOD(dxc, count_in(1)), METHOD(compile, count_in(1), 0, count_in(3)),
+    METHOD(compile_later, count_in(1), 0, count_in(3)), METHOD(job_ended), METHOD(compiled),
     METHOD(root_signature, 0, count_in(2)), METHOD(command_signature, 0, count_in(2)),
     METHOD(compute_pipeline), METHOD(render_pipeline, 0, count_in(2)),
     METHOD(submit, 0, 0, count_in(3)), METHOD(completed), METHOD(failed, count_in(1)), METHOD(arm), METHOD(drain),

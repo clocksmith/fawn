@@ -1,6 +1,4 @@
-// Render pipelines as the words of doe_js_vk_render_pipeline in vulkan-pipelines-abi.c.
-import { createShader, entryPointNames } from './vulkan-compute.js';
-import { RESULT } from './vulkan-constants.js';
+// Render pipelines as the words of vulkan-pipelines-abi.c.
 import {
   BLEND_FACTOR, BLEND_OPERATION, COMPARE, CULL_MODE, FORMATS, FRONT_FACE, STENCIL_OPERATION, STEP_MODE,
   TOPOLOGY, VERTEX_FORMAT,
@@ -75,12 +73,8 @@ function targetWords(target, formats) {
 }
 
 /** `clampsDepth`: the device can clamp depth and clip it, or not, independently. */
-function createRenderPipeline(
-  { objects },
-  formats,
-  clampsDepth,
-  { layout, vertex, primitive, depthStencil, multisample, fragment }
-) {
+function renderWords(descriptor, vertexShader, fragmentShader, formats, clampsDepth) {
+  const { layout, vertex, primitive, depthStencil, multisample, fragment } = descriptor;
   const buffers = [];
   const attributes = [];
   vertex.buffers.forEach((buffer, i) => {
@@ -91,42 +85,29 @@ function createRenderPipeline(
     }
   });
   const targets = fragment?.targets ?? [];
-  const shaders = [];
-  try {
-    shaders.push(createShader(objects, vertex.stage));
-    if (fragment) shaders.push(createShader(objects, fragment.stage));
-    // WebGPU clamps the depth a fragment shader writes to the viewport's range, whether or not primitives are clipped.
-    const isStrip = primitive.topology.endsWith('strip');
-    const words = Uint32Array.of(
-      layout.slot,
-      shaders[0].slot,
-      shaders[1]?.slot ?? 0,
-      TOPOLOGY[primitive.topology],
-      flag(isStrip),
-      CULL_MODE[primitive.cullMode],
-      FRONT_FACE[primitive.frontFace],
-      flag(clampsDepth),
-      flag(!primitive.unclippedDepth),
-      multisample.count,
-      multisample.mask,
-      flag(multisample.alphaToCoverageEnabled),
-      ...depthStencilWords(depthStencil, formats),
-      buffers.length / 3,
-      attributes.length / 4,
-      targets.length,
-      ...buffers,
-      ...attributes,
-      ...targets.flatMap(target => targetWords(target, formats))
-    );
-    const names = entryPointNames(shaders);
-    const slot = objects.take();
-    const result = objects.native.render_pipeline(slot, words, words.length, names, names.length);
-    if (result === RESULT.SUCCESS) return { slot, layout };
-    objects.giveBack(slot);
-    throw objects.failure(result);
-  } finally {
-    for (const shader of shaders) objects.destroy(shader.slot);
-  }
+  // WebGPU clamps the depth a fragment shader writes to the viewport's range, whether or not primitives are clipped.
+  const isStrip = primitive.topology.endsWith('strip');
+  return Uint32Array.of(
+    layout.slot,
+    vertexShader,
+    fragmentShader,
+    TOPOLOGY[primitive.topology],
+    flag(isStrip),
+    CULL_MODE[primitive.cullMode],
+    FRONT_FACE[primitive.frontFace],
+    flag(clampsDepth),
+    flag(!primitive.unclippedDepth),
+    multisample.count,
+    multisample.mask,
+    flag(multisample.alphaToCoverageEnabled),
+    ...depthStencilWords(depthStencil, formats),
+    buffers.length / 3,
+    attributes.length / 4,
+    targets.length,
+    ...buffers,
+    ...attributes,
+    ...targets.flatMap(target => targetWords(target, formats))
+  );
 }
 
-export { createRenderPipeline };
+export { renderWords };

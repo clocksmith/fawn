@@ -201,7 +201,7 @@ vertex and first instance, `b3` immediates. `maxBindGroups` must therefore stay 
 | --- | --- |
 | `createComputePipeline({ label, layout, compute })` | `compute` is a stage. |
 | `createRenderPipeline({ label, layout, vertex, primitive, depthStencil, multisample, fragment })` | See below. |
-| `createComputePipelineAsync`, `createRenderPipelineAsync` | Optional. Same argument, returns a promise. Without them the frontend calls the synchronous method from a later task. |
+| `createComputePipelineAsync`, `createRenderPipelineAsync` | Optional. Same argument, returns a promise. Without them the frontend calls the synchronous method from a later task. The D3D12 and Vulkan drivers compile on native threads, see `native-jobs.js`. |
 | `releaseComputePipeline(pipeline)`, `releaseRenderPipeline(pipeline)` | See Ownership. |
 
 ```js

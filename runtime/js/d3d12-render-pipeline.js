@@ -56,17 +56,23 @@ function interstageOptions(vertex, fragment) {
   return { interstageMask: maskOf([...read]) };
 }
 
-function createRenderPipeline({ native, device, shaders }, { layout, vertex, primitive, depthStencil, multisample, fragment }) {
-  const code = shaders.get(vertex.stage, { ...interstageOptions(vertex.stage, fragment?.stage), ...snorm10Options(vertex.buffers) });
+const renderStages = ({ vertex, fragment }) => [
+  { stage: vertex.stage, options: { ...interstageOptions(vertex.stage, fragment?.stage), ...snorm10Options(vertex.buffers) } },
+  ...(fragment ? [{ stage: fragment.stage }] : []),
+];
+
+/** The codes are what the driver's shaders give for renderStages(). */
+function createRenderPipeline({ native, device, shaders }, { layout, vertex, primitive, depthStencil, multisample, fragment },
+  [vertexCode, fragmentCode]) {
   const { depthBias, depthBiasClamp, depthBiasSlopeScale } = depthStencil ?? NO_DEPTH;
   const targets = fragment?.targets ?? [], attributes = attributeWords(vertex.buffers);
-  const words = Uint32Array.of(layout.root, code.handle, fragment ? shaders.get(fragment.stage).handle : 0,
+  const words = Uint32Array.of(layout.root, vertexCode.handle, fragmentCode?.handle ?? 0,
     TOPOLOGY_TYPE[primitive.topology], multisample.count, multisample.mask, multisample.alphaToCoverageEnabled ? 1 : 0,
     CULL_MODE[primitive.cullMode], primitive.frontFace === 'ccw' ? 1 : 0, depthBias, bitsOf(depthBiasClamp), bitsOf(depthBiasSlopeScale),
     primitive.unclippedDepth ? 0 : 1, ...depthWords(depthStencil), primitive.stripIndexFormat ? STRIP_CUT[primitive.stripIndexFormat] : 0,
     targets.length, ...targets.flatMap(colorWords), attributes.length / 5, ...attributes);
   // SV_VertexID and SV_InstanceID start at zero in every draw, so shaders add hidden constants.
-  const { readsFirst } = code, hidden = readsFirst ? [layout, layout.constants.first, FIRST_WORDS] : [];
+  const { readsFirst } = vertexCode, hidden = readsFirst ? [layout, layout.constants.first, FIRST_WORDS] : [];
   // The cached objects come first: a failure after the pipeline exists would leak it.
   const commands = { draw: shaders.command('draw', ...hidden), drawIndexed: shaders.command('draw-indexed', ...hidden) };
   const handle = native.render_pipeline(device, words, words.length);
@@ -75,4 +81,4 @@ function createRenderPipeline({ native, device, shaders }, { layout, vertex, pri
     strides: vertex.buffers.flatMap((buffer, slot) => (buffer?.attributes.length ? [{ slot, stride: buffer.arrayStride, end: endOf(buffer.attributes) }] : [])) };
 }
 
-export { DRAW_INDEXED_WORDS, DRAW_WORDS, FIRST_WORDS, createRenderPipeline };
+export { DRAW_INDEXED_WORDS, DRAW_WORDS, FIRST_WORDS, createRenderPipeline, renderStages };

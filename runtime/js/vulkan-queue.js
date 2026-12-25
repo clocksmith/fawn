@@ -3,6 +3,7 @@
 // All work is numbered. `submitted` is the last number handed to Vulkan, and work being recorded has the next one.
 // The device's timeline semaphore counts the same numbers. An object whose last use is at or below `completed` is idle.
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
+import { ProcessHold } from './native-jobs.js';
 import { SubmissionBundle } from './submission-bundle.js';
 import { KIND, RESULT } from './vulkan-constants.js';
 import { VulkanMemory } from './vulkan-memory.js';
@@ -24,7 +25,10 @@ const EXIT_WAIT_MS = 2000;
 const openQueues = new Set();
 function waitForOpenQueues() {
   const deadline = performance.now() + EXIT_WAIT_MS;
-  for (const queue of openQueues) queue.finish(Math.max(0, deadline - performance.now()) * 1e6);
+  for (const queue of openQueues) {
+    queue.finish(Math.max(0, deadline - performance.now()) * 1e6);
+    queue.native.stop_jobs();
+  }
 }
 
 class VulkanQueue {
@@ -47,9 +51,15 @@ class VulkanQueue {
     this.staging = new VulkanStaging(this);
     this.bundle = new SubmissionBundle(this, BUNDLE_ITEMS);
     this.commandPool = this.objects.create(KIND.COMMAND_POOL, Uint32Array.of(adapter.queueFamily));
+    this.hold = new ProcessHold(native);
+    this.jobs = null; // the driver's NativeJobs
     this.isClosed = false;
     // A completion signal can still be in the event loop when the transport closes.
-    native.on_wake(() => { if (!this.isClosed) this.settle(); });
+    native.on_wake(() => {
+      if (this.isClosed) return;
+      this.jobs?.settle();
+      this.settle();
+    });
     if (!openQueues.size) process.on('exit', waitForOpenQueues);
     openQueues.add(this);
   }
@@ -206,7 +216,7 @@ class VulkanQueue {
       this.waiters.push({ serial, resolve, reject });
       // Equal numbers keep their order, because sort is stable.
       this.waiters.sort((a, b) => a.serial - b.serial);
-      if (this.waiters.length === 1) this.native.hold(1);
+      if (this.waiters.length === 1) this.hold.add(1);
       this.native.arm(this.waiters[0].serial);
     });
   }
@@ -231,7 +241,7 @@ class VulkanQueue {
     if (count) {
       waiters.splice(0, count);
       if (waiters.length) this.native.arm(waiters[0].serial);
-      else this.native.hold(0);
+      else this.hold.add(-1);
     }
     this.collect();
   }
@@ -259,6 +269,7 @@ class VulkanQueue {
       this.isClosed = true;
       openQueues.delete(this);
       if (!openQueues.size) process.off('exit', waitForOpenQueues);
+      this.jobs?.close();
       this.native.close();
     }
     if (failure !== null && !this.lost) throw failure;

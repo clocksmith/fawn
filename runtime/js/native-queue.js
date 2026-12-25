@@ -3,6 +3,7 @@
 // All work is numbered. `submitted` is the last number handed to the GPU, and work being recorded has the next one.
 // An object whose last use is at or below `completed` is idle.
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
+import { ProcessHold } from './native-jobs.js';
 import { SubmissionBundle } from './submission-bundle.js';
 
 const UPLOAD_BYTES = 1 << 20;
@@ -33,8 +34,14 @@ class NativeQueue {
     this.counters = { submissions: 0, directWrites: 0, stagedWrites: 0, uploadChunks: 0 };
     this.bundle = new SubmissionBundle(this, bundleItems);
     this.isClosed = false;
+    this.jobs = null; // a driver with worker threads sets this, see NativeJobs
+    this.hold = new ProcessHold(native);
     // Bun and Deno still deliver a signal that was waiting in the event loop when the transport closed.
-    native.on_wake(() => { if (!this.isClosed) this.settle(); });
+    native.on_wake(() => {
+      if (this.isClosed) return;
+      this.jobs?.settle();
+      this.settle();
+    });
   }
 
   /** The number of the work being recorded now. */
@@ -162,7 +169,7 @@ class NativeQueue {
       this.waiters.push({ serial, resolve, reject });
       // Equal numbers keep their order, because sort is stable.
       this.waiters.sort((a, b) => a.serial - b.serial);
-      if (this.waiters.length === 1) this.native.hold(1);
+      if (this.waiters.length === 1) this.hold.add(1);
       if (this.native.arm(this.waiters[0].serial)) this.settle();
     });
   }
@@ -187,7 +194,7 @@ class NativeQueue {
     }
     if (count) {
       waiters.splice(0, count);
-      if (!waiters.length) this.native.hold(0);
+      if (!waiters.length) this.hold.add(-1);
     }
     this.collect();
     if (waiters.length && this.native.arm(waiters[0].serial)) this.settle();
@@ -235,6 +242,7 @@ class NativeQueue {
       failure ??= error;
     } finally {
       this.isClosed = true;
+      this.jobs?.close();
       this.native.close();
     }
     if (failure !== null && !this.lost) throw failure;

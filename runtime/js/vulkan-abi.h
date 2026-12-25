@@ -5,8 +5,8 @@
  * Slot 0 is VK_NULL_HANDLE. Words are uint32_t; 64-bit values take two, low word first; floats keep their bits.
  * Functions return a VkResult, 0 for success. doe_js_vk_error names the call that failed last.
  *
- * One thread uses a transport, except doe_js_vk_wait, which another thread may call between doe_js_vk_device and
- * doe_js_vk_close. A device has one queue and one timeline semaphore that counts its submissions. */
+ * One thread uses a transport, except that other threads may call doe_js_vk_wait and doe_js_vk_pipeline_make between
+ * doe_js_vk_device and doe_js_vk_close. A device has one queue and one timeline semaphore that counts its submissions. */
 #ifndef DOE_JS_VULKAN_ABI_H
 #define DOE_JS_VULKAN_ABI_H
 #include <stdint.h>
@@ -55,10 +55,16 @@ int32_t doe_js_vk_reserve(DoeVulkan *vk, uint32_t slots);
 int32_t doe_js_vk_create(DoeVulkan *vk, uint32_t kind, uint32_t slot, const uint32_t *words, uint32_t count);
 void doe_js_vk_destroy(DoeVulkan *vk, const uint32_t *slots, uint32_t count);
 int32_t doe_js_vk_shader(DoeVulkan *vk, uint32_t slot, const uint32_t *spirv, uint32_t count);
-/* words: layout, shader, required subgroup size or 0. `names` is the zero-terminated entry point. */
-int32_t doe_js_vk_compute_pipeline(DoeVulkan *vk, uint32_t slot, const uint32_t *words, uint32_t count, const uint8_t *names, uint32_t name_bytes);
-/* words: see render_pipeline in vulkan-pipelines-abi.c. `names` holds both zero-terminated entry points. */
-int32_t doe_js_vk_render_pipeline(DoeVulkan *vk, uint32_t slot, const uint32_t *words, uint32_t count, const uint8_t *names, uint32_t name_bytes);
+/* Pipelines. `kind` is a VkPipelineBindPoint. Compute words: layout, shader. Render words: see vulkan-pipelines-abi.c.
+ * `names` holds the zero-terminated entry points. */
+int32_t doe_js_vk_pipeline(DoeVulkan *vk, uint32_t slot, uint32_t kind, const uint32_t *words, uint32_t count, const uint8_t *names, uint32_t name_bytes);
+/* The same in three steps, because drivers compile in the second. begin copies its arguments, and returns NULL when they
+ * are wrong. Any thread may call make, while the layout and shaders exist. end frees `pipeline`, and drops what was made
+ * when `slot` is 0. */
+typedef struct DoeVulkanPipeline DoeVulkanPipeline;
+DoeVulkanPipeline *doe_js_vk_pipeline_begin(DoeVulkan *vk, uint32_t kind, const uint32_t *words, uint32_t count, const uint8_t *names, uint32_t name_bytes);
+void doe_js_vk_pipeline_make(DoeVulkanPipeline *pipeline);
+int32_t doe_js_vk_pipeline_end(DoeVulkan *vk, DoeVulkanPipeline *pipeline, uint32_t slot);
 int32_t doe_js_vk_allocate_sets(DoeVulkan *vk, uint32_t pool, uint32_t layout, const uint32_t *slots, uint32_t count);
 /* Records of eight words: set, binding, descriptor type, resource, offset x2, size x2. A view or sampler uses no range. */
 void doe_js_vk_write_sets(DoeVulkan *vk, const uint32_t *words, uint32_t count);

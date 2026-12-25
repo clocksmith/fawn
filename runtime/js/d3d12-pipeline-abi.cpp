@@ -23,6 +23,54 @@ struct KeepFloatState {
     ~KeepFloatState() { std::fesetenv(&state); _mm_setcsr(vector); }
 };
 
+/** One stage from HLSL to DXIL. */
+struct Compilation final : Job {
+    DxcCreateInstanceProc create = nullptr;
+    std::string source, messages;
+    std::vector<std::wstring> options;
+    ComPtr<IDxcBlob> shader;
+    HRESULT code = E_FAIL;
+
+    void run() override {
+        std::vector<LPCWSTR> pointers;
+        for (const auto &option : options) pointers.push_back(option.c_str());
+        const DxcBuffer text = {source.data(), source.size(), DXC_CP_UTF8};
+        ComPtr<IDxcCompiler3> compiler; // one instance serves one thread at a time
+        ComPtr<IDxcResult> result;
+        HRESULT status = E_FAIL;
+        code = create(CLSID_DxcCompiler, IID_PPV_ARGS(&compiler));
+        if (SUCCEEDED(code)) code = compiler->Compile(&text, pointers.data(), static_cast<UINT32>(pointers.size()), nullptr, IID_PPV_ARGS(&result));
+        if (SUCCEEDED(code)) code = result->GetStatus(&status);
+        if (SUCCEEDED(code)) code = status;
+        if (SUCCEEDED(code)) code = result->GetResult(&shader);
+        ComPtr<IDxcBlobEncoding> found;
+        if (!shader && result && SUCCEEDED(result->GetErrorBuffer(&found)) && found)
+            messages.assign(static_cast<const char *>(found->GetBufferPointer()), found->GetBufferSize());
+    }
+};
+
+bool prepare(DoeD3D12 *dx, Compilation &out, const uint8_t *source, uint32_t length, const uint8_t *options, uint32_t options_length) {
+    if (!dx->create_compiler) { fail(dx, "compile without DXC", E_NOT_VALID_STATE); return false; }
+    for (uint32_t i = 0, start = 0; i < options_length; i++) {
+        if (options[i]) continue;
+        std::wstring option;
+        if (!widen(options + start, i - start, option)) { fail(dx, "DXC options", E_INVALIDARG); return false; }
+        out.options.push_back(std::move(option));
+        start = i + 1;
+    }
+    out.create = reinterpret_cast<DxcCreateInstanceProc>(dx->create_compiler);
+    out.source.assign(reinterpret_cast<const char *>(source), length);
+    return true;
+}
+
+uint32_t save_shader(DoeD3D12 *dx, Compilation &compilation) {
+    if (compilation.shader) return save(dx, Kind::Shader, compilation.shader.Detach());
+    fail(dx, "shader compilation", compilation.code);
+    const size_t used = strlen(dx->error);
+    if (!compilation.messages.empty()) snprintf(dx->error + used, sizeof(dx->error) - used, ": %s", compilation.messages.c_str());
+    return 0;
+}
+
 // compare last, as in the native structure: fail, depth fail, pass, compare.
 D3D12_DEPTH_STENCILOP_DESC stencil_face(Reader &r) {
     D3D12_DEPTH_STENCILOP_DESC face;
@@ -36,55 +84,44 @@ D3D12_DEPTH_STENCILOP_DESC stencil_face(Reader &r) {
 
 int32_t doe_js_d3d12_dxc(DoeD3D12 *dx, const uint8_t *path, uint32_t length) {
     std::wstring name;
-    if (dx->compiler || !widen(path, length, name)) return fail(dx, "DXC path", E_INVALIDARG);
+    if (dx->create_compiler || !widen(path, length, name)) return fail(dx, "DXC path", E_INVALIDARG);
     HMODULE library = LoadLibraryExW(name.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!library) return fail(dx, "DXC library", HRESULT_FROM_WIN32(GetLastError()));
-    const FARPROC address = GetProcAddress(library, "DxcCreateInstance");
-    DxcCreateInstanceProc create = nullptr;
-    static_assert(sizeof(create) == sizeof(address), "function pointers differ in size");
-    memcpy(&create, &address, sizeof(create));
-    ComPtr<IDxcCompiler3> compiler;
-    const HRESULT hr = create ? create(CLSID_DxcCompiler, IID_PPV_ARGS(&compiler)) : HRESULT_FROM_WIN32(GetLastError());
-    if (FAILED(hr)) {
+    dx->create_compiler = GetProcAddress(library, "DxcCreateInstance");
+    if (!dx->create_compiler) {
+        const HRESULT hr = HRESULT_FROM_WIN32(GetLastError());
         FreeLibrary(library);
         return fail(dx, "DXC compiler", hr);
     }
     dx->compiler_library = library;
-    dx->compiler = compiler.Detach();
     return 0;
 }
 
 uint32_t doe_js_d3d12_compile(DoeD3D12 *dx, const uint8_t *source, uint32_t length, const uint8_t *options, uint32_t options_length) {
-    if (!dx->compiler) { fail(dx, "compile without DXC", E_NOT_VALID_STATE); return 0; }
-    std::vector<std::wstring> arguments;
-    for (uint32_t i = 0, start = 0; i < options_length; i++) {
-        if (options[i]) continue;
-        std::wstring argument;
-        if (!widen(options + start, i - start, argument)) { fail(dx, "DXC options", E_INVALIDARG); return 0; }
-        arguments.push_back(std::move(argument));
-        start = i + 1;
-    }
-    std::vector<LPCWSTR> pointers;
-    for (const auto &argument : arguments) pointers.push_back(argument.c_str());
-    const DxcBuffer text = {source, length, DXC_CP_UTF8};
-    ComPtr<IDxcResult> result;
-    HRESULT hr, status = E_FAIL;
+    Compilation compilation;
+    if (!prepare(dx, compilation, source, length, options, options_length)) return 0;
     {
         const KeepFloatState keep;
-        hr = static_cast<IDxcCompiler3 *>(dx->compiler)->Compile(&text, pointers.data(), static_cast<UINT32>(pointers.size()), nullptr, IID_PPV_ARGS(&result));
+        compilation.run();
     }
-    if (SUCCEEDED(hr)) hr = result->GetStatus(&status);
-    ComPtr<IDxcBlob> shader;
-    if (SUCCEEDED(hr) && SUCCEEDED(status)) hr = result->GetResult(&shader);
-    if (SUCCEEDED(hr) && shader) return save(dx, Kind::Shader, shader.Detach());
-    fail(dx, "shader compilation", FAILED(hr) ? hr : status);
-    ComPtr<IDxcBlobEncoding> messages;
-    if (result && SUCCEEDED(result->GetErrorBuffer(&messages)) && messages && messages->GetBufferSize()) {
-        const size_t used = strlen(dx->error);
-        snprintf(dx->error + used, sizeof(dx->error) - used, ": %.*s", static_cast<int>(messages->GetBufferSize()),
-                 static_cast<const char *>(messages->GetBufferPointer()));
+    return save_shader(dx, compilation);
+}
+
+uint32_t doe_js_d3d12_compile_later(DoeD3D12 *dx, const uint8_t *source, uint32_t length, const uint8_t *options, uint32_t options_length) {
+    const auto compilation = std::make_shared<Compilation>();
+    return prepare(dx, *compilation, source, length, options, options_length) ? dx->workers.add(compilation) : 0;
+}
+
+int32_t doe_js_d3d12_job_ended(DoeD3D12 *dx, uint32_t job) { return dx->workers.has_ended(job) ? 1 : 0; }
+
+uint32_t doe_js_d3d12_compiled(DoeD3D12 *dx, uint32_t job) {
+    std::shared_ptr<Job> ended;
+    {
+        const KeepFloatState keep;
+        ended = dx->workers.take(job);
     }
-    return 0;
+    if (!ended) { fail(dx, "job lookup", E_HANDLE); return 0; }
+    return save_shader(dx, static_cast<Compilation &>(*ended));
 }
 
 // flags, parameters, then per parameter 0 (a table), visibility, ranges, and per range type, count, register, space, offset;

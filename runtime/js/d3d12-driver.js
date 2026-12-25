@@ -1,7 +1,7 @@
 // The D3D12 driver behind DRIVER.md. The frontend has already validated everything that arrives here.
 import { createBindGroup, createBindGroupLayout, createPipelineLayout, releaseBindGroup } from './d3d12-bindings.js';
 import { D3D12Buffers } from './d3d12-buffers.js';
-import { D3D12ComputeEncoder, createComputePipeline } from './d3d12-compute-pass.js';
+import { D3D12ComputeEncoder, computeStages, createComputePipeline } from './d3d12-compute-pass.js';
 import { D3D12Copies } from './d3d12-copies.js';
 import { DescriptorPool, HEAP_TYPE } from './d3d12-descriptors.js';
 import { D3D12Images } from './d3d12-images.js';
@@ -9,7 +9,7 @@ import { D3D12IndirectArguments } from './d3d12-indirect.js';
 import { D3D12Queries } from './d3d12-queries.js';
 import { D3D12Queue, HEAP, RESOURCE_FLAG } from './d3d12-queue.js';
 import { D3D12RenderEncoder } from './d3d12-render-pass.js';
-import { createRenderPipeline } from './d3d12-render-pipeline.js';
+import { createRenderPipeline, renderStages } from './d3d12-render-pipeline.js';
 import { D3D12Shaders } from './d3d12-shaders.js';
 import { ResourceStates, STATE } from './d3d12-states.js';
 import { ListState } from './d3d12-tables.js';
@@ -34,7 +34,7 @@ class D3D12Driver extends NativeDriver {
     this.queue.onSent = () => this.states.nextList();
     this.list = new ListState(this.queue, this.states);
     this.pools = { views: new DescriptorPool(this.queue, HEAP_TYPE.VIEW), samplers: new DescriptorPool(this.queue, HEAP_TYPE.SAMPLER) };
-    this.shaders = new D3D12Shaders(native, device);
+    this.shaders = new D3D12Shaders(native, this.queue);
     this.buffers = new D3D12Buffers(this.queue, this.states);
     this.images = new D3D12Images(this.queue, this.states, this.buffers);
     this.copies = new D3D12Copies(this.queue, this.states, this.images);
@@ -100,9 +100,17 @@ class D3D12Driver extends NativeDriver {
   createPipelineLayout(descriptor) { return createPipelineLayout(this.shaders, descriptor); }
   createBindGroup(descriptor) { return createBindGroup(this.queue, this.pools, descriptor); }
   releaseBindGroup(group) { releaseBindGroup(this.pools, group); }
-  createComputePipeline(descriptor) { return createComputePipeline(this, descriptor); }
+  createComputePipeline(descriptor) { return createComputePipeline(this, descriptor, this.shaders.get(computeStages(descriptor))); }
+  createComputePipelineAsync(descriptor) {
+    return this.shaders.getLater(computeStages(descriptor), (codes) => createComputePipeline(this, descriptor, codes));
+  }
+
   releaseComputePipeline(pipeline) { this.queue.retire(pipeline.handle); }
-  createRenderPipeline(descriptor) { return createRenderPipeline(this, descriptor); }
+  createRenderPipeline(descriptor) { return createRenderPipeline(this, descriptor, this.shaders.get(renderStages(descriptor))); }
+  createRenderPipelineAsync(descriptor) {
+    return this.shaders.getLater(renderStages(descriptor), (codes) => createRenderPipeline(this, descriptor, codes));
+  }
+
   releaseRenderPipeline(pipeline) { this.queue.retire(pipeline.handle); }
   destroyQuerySet(querySet) { this.queries.destroy(querySet); }
 

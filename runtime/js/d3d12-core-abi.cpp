@@ -39,7 +39,6 @@ void doe_js_d3d12_close(DoeD3D12 *dx) {
     CloseHandle(dx->event);
     for (Slot &slot : dx->slots)
         if (slot.kind != Kind::Free) free_slot(dx, slot);
-    if (dx->compiler) static_cast<IUnknown *>(dx->compiler)->Release();
     if (dx->compiler_library) FreeLibrary(dx->compiler_library);
     delete dx;
 }
@@ -230,7 +229,9 @@ void doe_js_d3d12_set_wake(DoeD3D12 *dx, void (*wake)(void *), void *data) {
     // Waits for a callback that is running, so that afterwards nothing uses the old function or its data.
     if (dx->registration) UnregisterWaitEx(dx->registration, INVALID_HANDLE_VALUE);
     dx->registration = nullptr;
+    dx->workers.stop();
     dx->wake = wake;
     dx->wake_data = data;
+    dx->workers.start(wake, data);
     if (wake) RegisterWaitForSingleObject(&dx->registration, dx->event, completed, dx, INFINITE, WT_EXECUTEINWAITTHREAD);
 }

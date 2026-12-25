@@ -6,8 +6,10 @@ import { BoundState } from './native-bound-state.js';
 
 const DISPATCH_WORDS = 3;
 
-function createComputePipeline({ native, device, shaders }, { layout, compute }) {
-  const { handle: code, readsCount } = shaders.get(compute);
+const computeStages = ({ compute }) => [{ stage: compute }];
+
+/** `code` is what the driver's shaders give for computeStages(). */
+function createComputePipeline({ native, device, shaders }, { layout }, [{ handle: code, readsCount }]) {
   // The cached objects come first: a failure after the pipeline exists would leak it.
   const command = shaders.command('dispatch', ...(readsCount ? [layout, layout.constants.workgroups, DISPATCH_WORDS] : []));
   const handle = native.compute_pipeline(device, layout.root, code);
@@ -82,4 +84,4 @@ class D3D12ComputeEncoder {
   }
 }
 
-export { D3D12ComputeEncoder, createComputePipeline };
+export { D3D12ComputeEncoder, computeStages, createComputePipeline };

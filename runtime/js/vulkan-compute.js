@@ -1,44 +1,7 @@
-// Shader modules, compute pipelines and compute pass recording.
-import { ACCESS, BIND_POINT, RESULT, STAGE } from './vulkan-constants.js';
+// Compute pass recording.
+import { ACCESS, BIND_POINT, STAGE } from './vulkan-constants.js';
 import { VulkanPassState } from './vulkan-pass-state.js';
 import { OP } from './vulkan-stream.js';
-import { generateSPIRV } from './wgsl-spirv.js';
-
-const encoder = new TextEncoder();
-const encodedNames = new Map(); // the generator uses one name, so encoding it for every pipeline is waste
-
-/** Compile one stage. The module can be destroyed as soon as the pipeline exists. */
-function createShader(objects, stage) {
-  const { spirv, entryPoint } = generateSPIRV(stage.module, stage);
-  const slot = objects.take();
-  const result = objects.native.shader(slot, spirv, spirv.length);
-  if (result === RESULT.SUCCESS) return { slot, entryPoint };
-  objects.giveBack(slot);
-  throw objects.failure(result);
-}
-
-/** Entry point names as one block of zero-terminated strings. */
-function entryPointNames(shaders) {
-  const names = shaders.map(({ entryPoint }) => `${entryPoint}\0`).join('');
-  let bytes = encodedNames.get(names);
-  if (bytes === undefined) {
-    bytes = encoder.encode(names);
-    encodedNames.set(names, bytes);
-  }
-  return bytes;
-}
-
-function createComputePipeline(objects, { layout, compute }) {
-  const shader = createShader(objects, compute);
-  const slot = objects.take();
-  const words = Uint32Array.of(layout.slot, shader.slot);
-  const names = entryPointNames([shader]);
-  const result = objects.native.compute_pipeline(slot, words, words.length, names, names.length);
-  objects.destroy(shader.slot);
-  if (result === RESULT.SUCCESS) return { slot, layout };
-  objects.giveBack(slot);
-  throw objects.failure(result);
-}
 
 class VulkanComputeRecorder {
   constructor(driver) {
@@ -98,4 +61,4 @@ function markGroup(tracker, { reads, writes }, stages, serial) {
   }
 }
 
-export { VulkanComputeRecorder, createComputePipeline, createShader, entryPointNames, groupConflicts, markGroup };
+export { VulkanComputeRecorder, groupConflicts, markGroup };
