@@ -70,10 +70,10 @@ bool doe_env_init(napi_env env) {
     if (!state) return false;
     state->timeout_ns = 0;
     const char* timeout = getenv("DOE_TIMEOUT_MS");
-    if (timeout && timeout[0] != '\0') {
+    if (timeout && timeout[0] >= '0' && timeout[0] <= '9') { /* strtoull would accept and wrap a sign. */
         char* end = NULL;
-        unsigned long parsed = strtoul(timeout, &end, 10);
-        if (end && *end == '\0') {
+        unsigned long long parsed = strtoull(timeout, &end, 10);
+        if (*end == '\0' && parsed <= UINT64_MAX / 1000000ULL) {
             state->timeout_ns = (uint64_t)parsed * 1000000ULL;
         }
     }

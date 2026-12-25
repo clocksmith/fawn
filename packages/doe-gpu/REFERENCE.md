@@ -434,7 +434,28 @@ reports `runtime` and `runtimeSelectionReason`. With `js`, `create()` also takes
 `"host"`, or `null` without one. In a browser, `doe-gpu` always runs on the
 browser's own WebGPU, so none of this applies there.
 
-The rest of this section is about the C runtime.
+### Other environment variables
+
+The sections above and below name the variables they need. These are the rest:
+
+| Variable | Effect |
+| --- | --- |
+| `DOE_JS_VULKAN_NODE_ABI`, `DOE_JS_D3D12_NODE_ABI` | Absolute path of the JavaScript runtime's host library for that backend, when `abiPath` is not given |
+| `DOE_JS_WEBGPU_HOST_SOCK` | Unix socket of the JavaScript host that `runtime/js/native-abi.c` connects to |
+| `DOE_TIMEOUT_MS` | Deadline in milliseconds for native waits, as `setNativeTimeoutMs()` sets. Without it, adapter and device requests wait two seconds, and queue completion and buffer reads have no deadline. `0`, or anything but a whole number, counts as unset |
+| `DOE_NODE_WEBGPU_MODULE` | The only module that `bootstrapNodeWebGPU()` tries |
+| `DOE_NODE_WEBGPU_OBSERVE_PROGRAM` | `1` makes the Node loader record the program it runs; `0` is the default and any other value is an error |
+| `DOE_NODE_WEBGPU_OBSERVE_METADATA` | A JSON object stored with that recording |
+| `DOE_WEBGPU_SUBMIT_BREAKDOWN` | `1`, `true`, `yes` or `on` times each stage of queue submission and buffer reads. The timing itself costs time |
+| `FAWN_DOE_BIN` | Older name for `DOE_BIN`, which wins when both are set |
+| `DOE_SHARED_UPLOAD_LIST` | A file of SHA-256 hashes in hex, one per line. Large queue writes with those contents share one read-only allocation (Metal only) |
+| `DOE_SHARED_UPLOAD_TRACE` | Any value logs the size and hash of each large queue write to standard error (Metal only) |
+
+Two are for building packages. `DOE_NAPI_ADDON` names a native addon built on
+another host, for staging that host's package. `DOE_SKIP_NATIVE_REBUILD=1` skips
+the C build; never set it when publishing.
+
+### The C runtime
 
 The package may resolve a matching optional platform package, a workspace
 build, or an explicitly configured native library path. The selected binary
