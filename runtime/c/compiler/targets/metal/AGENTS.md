@@ -42,7 +42,7 @@ semantics. Preserve buffer slot 30 and the separate native texture/sampler table
 policy in README.md. Compare new image mappings with Apple's actual MSL methods,
 not another target's packed coordinates or component-width rules.
 
-Use `make check host-control image-host-control` for quick developer feedback, with output in /tmp.
+Use `make check host-control image-host-control` for quick developer feedback, with output under `$(DOE_C_TMP)`.
 The host controls erase Metal address spaces and attributes, so they establish
 neither MSL validity nor GPU behavior. Keep that limitation explicit. Real Metal
 SDK/native consumption and independent numerical qualification remain separate.
