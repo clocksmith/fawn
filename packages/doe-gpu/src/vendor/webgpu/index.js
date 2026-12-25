@@ -37,6 +37,12 @@ import {
   releaseWhenCollected,
   forgetCollectedRelease,
 } from './shared/resource-lifecycle.js';
+import {
+  updatePassPipelineState,
+  updatePassImmediateState,
+  updatePassVertexBufferState,
+  updatePassIndexBufferState,
+} from './shared/pass-state.js';
 import { SubmittedWork, wakeSubmittedWork } from './shared/submitted-work.js';
 import {
   publishLimits,
@@ -68,6 +74,7 @@ import {
 import { compilationInfoInCodeUnits } from './shared/compilation-positions.js';
 import {
   createFullSurfaceClasses,
+  createGpuError,
   isDeviceLost,
   setUncapturedErrorAttribute,
   resolveDeviceLost,
@@ -578,26 +585,6 @@ function providerErrorMark() {
   return providerErrorSequence ? providerErrorSequence[0] : Number.NaN;
 }
 
-function createGpuError(result) {
-  if (!result || result.type === 'no-error') {
-    return null;
-  }
-  const message = result.message ?? '';
-  let error;
-  if (result.type === 'validation') {
-    error = new GPUValidationError(message);
-  } else if (result.type === 'out-of-memory') {
-    error = new GPUOutOfMemoryError(message);
-  } else if (result.type === 'internal') {
-    error = new GPUInternalError(message);
-  } else {
-    error = new Error(message);
-    error.name = 'GPUError';
-  }
-  error.type = result.type ?? 'unknown';
-  return error;
-}
-
 function unsupportedNodeDeviceCapability(name) {
   return new Error(`${name} is not available in this Node package build`);
 }
@@ -1038,64 +1025,6 @@ function accumulateQueueFlushBreakdown(queue, flushBreakdown) {
 // goes to the provider when it is made, because WebGPU validates setBindGroup
 // at the call (a pass that never dispatches still reports it).
 const LAZY_BIND_GROUP_SLOTS = 4;
-
-function updatePassPipelineState(pass, pipelineNative) {
-  if (pass._pipeline === pipelineNative) {
-    return false;
-  }
-  pass._pipeline = pipelineNative;
-  return true;
-}
-
-function immediateBytesEqual(currentData, nextData) {
-  if (!currentData || currentData.byteLength !== nextData.byteLength) {
-    return false;
-  }
-  for (let index = 0; index < currentData.byteLength; index += 1) {
-    if (currentData[index] !== nextData[index]) {
-      return false;
-    }
-  }
-  return true;
-}
-
-function updatePassImmediateState(pass, index, data) {
-  const currentData = pass._immediates[index];
-  if (immediateBytesEqual(currentData, data)) {
-    return false;
-  }
-  pass._immediates[index] = data.slice();
-  return true;
-}
-
-function updatePassVertexBufferState(pass, slot, bufferNative, offset, size) {
-  const current = pass._vertexBuffers[slot];
-  if (
-    current
-    && current.buffer === bufferNative
-    && current.offset === offset
-    && current.size === size
-  ) {
-    return false;
-  }
-  pass._vertexBuffers[slot] = { buffer: bufferNative, offset, size };
-  return true;
-}
-
-function updatePassIndexBufferState(pass, bufferNative, format, offset, size) {
-  const current = pass._indexBuffer;
-  if (
-    current
-    && current.buffer === bufferNative
-    && current.format === format
-    && current.offset === offset
-    && current.size === size
-  ) {
-    return false;
-  }
-  pass._indexBuffer = { buffer: bufferNative, format, offset, size };
-  return true;
-}
 
 /** What this turn of the program submits may reach the driver together, and all of it does when the turn ends. */
 function handOverAfterTurn(queue, queueNative) {

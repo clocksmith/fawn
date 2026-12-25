@@ -583,6 +583,27 @@ class GPUOutOfMemoryError extends GPUError {
 class GPUInternalError extends GPUError {
   constructor(message) { super(message ?? ''); this.name = 'GPUInternalError'; }
 }
+
+/** The error for what an error scope reported, or null for none. */
+function createGpuError(result) {
+  if (!result || result.type === 'no-error') {
+    return null;
+  }
+  const message = result.message ?? '';
+  let error;
+  if (result.type === 'validation') {
+    error = new GPUValidationError(message);
+  } else if (result.type === 'out-of-memory') {
+    error = new GPUOutOfMemoryError(message);
+  } else if (result.type === 'internal') {
+    error = new GPUInternalError(message);
+  } else {
+    error = new Error(message);
+    error.name = 'GPUError';
+  }
+  error.type = result.type ?? 'unknown';
+  return error;
+}
 class GPUPipelineError extends DOMException {
   constructor(message, options) {
     super(message, 'GPUPipelineError');
@@ -2795,6 +2816,7 @@ function createFullSurfaceClasses({
 
 export {
   createFullSurfaceClasses,
+  createGpuError,
   isDeviceLost,
   deliverDeviceError,
   collectDeviceErrors,

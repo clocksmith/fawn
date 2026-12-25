@@ -1,8 +1,20 @@
+// The rules that make a choice repeatable, as config/determinism-policy.json states them. A test keeps the two equal.
+
+const PROOF_ARTIFACT_PATH = 'pipeline/lean/artifacts/proven-conditions.json';
+
+const proofLink = (theorem, relation) => Object.freeze({
+  theorem,
+  module: 'Doe.Core.DeterminismPolicy',
+  category: 'lean_verified',
+  relation,
+  artifactPath: PROOF_ARTIFACT_PATH,
+});
+
 export const DOE_DETERMINISM_POLICY_REGISTRY = Object.freeze({
   schemaVersion: 1,
   registryVersion: '2026-03-28',
   policyRegistryPath: 'config/determinism-policy.json',
-  proofArtifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
+  proofArtifactPath: PROOF_ARTIFACT_PATH,
   candidateSetSources: Object.freeze([
     'fixture-declared',
     'registry-resolved',
@@ -14,20 +26,8 @@ export const DOE_DETERMINISM_POLICY_REGISTRY = Object.freeze({
     tieBreakRule: 'lowest-index-among-max',
     selectedBy: 'stable-token-policy',
     proofLinks: Object.freeze([
-      Object.freeze({
-        theorem: 'stableTokenChoose_mem_tiedMaxIndices',
-        module: 'Doe.Core.DeterminismPolicy',
-        category: 'lean_verified',
-        relation: 'stable-token-tie-break-membership',
-        artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-      }),
-      Object.freeze({
-        theorem: 'stableTokenChoose_le_all_tiedMaxIndices',
-        module: 'Doe.Core.DeterminismPolicy',
-        category: 'lean_verified',
-        relation: 'stable-token-lowest-index-among-max',
-        artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-      }),
+      proofLink('stableTokenChoose_mem_tiedMaxIndices', 'stable-token-tie-break-membership'),
+      proofLink('stableTokenChoose_le_all_tiedMaxIndices', 'stable-token-lowest-index-among-max'),
     ]),
   }),
   stableChoice: Object.freeze({
@@ -40,64 +40,16 @@ export const DOE_DETERMINISM_POLICY_REGISTRY = Object.freeze({
     }),
     proofLinksByTriggerMode: Object.freeze({
       'exact-max-tie': Object.freeze([
-        Object.freeze({
-          theorem: 'stableTokenChoose_mem_tiedMaxIndices',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'stable-token-tie-break-membership',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
-        Object.freeze({
-          theorem: 'stableTokenChoose_le_all_tiedMaxIndices',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'stable-token-lowest-index-among-max',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
-        Object.freeze({
-          theorem: 'exactMaxTieTriggered_iff_two_or_more_candidates',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'stable-choice-exact-max-tie-trigger',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
-        Object.freeze({
-          theorem: 'fixedPriorityBetter_true_implies_lexicographic_preference',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'stable-choice-fixed-priority-evaluator',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
+        proofLink('stableTokenChoose_mem_tiedMaxIndices', 'stable-token-tie-break-membership'),
+        proofLink('stableTokenChoose_le_all_tiedMaxIndices', 'stable-token-lowest-index-among-max'),
+        proofLink('exactMaxTieTriggered_iff_two_or_more_candidates', 'stable-choice-exact-max-tie-trigger'),
+        proofLink('fixedPriorityBetter_true_implies_lexicographic_preference', 'stable-choice-fixed-priority-evaluator'),
       ]),
       'candidate-margin-band': Object.freeze([
-        Object.freeze({
-          theorem: 'stableTokenChoose_mem_tiedMaxIndices',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'stable-token-tie-break-membership',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
-        Object.freeze({
-          theorem: 'stableTokenChoose_le_all_tiedMaxIndices',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'stable-token-lowest-index-among-max',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
-        Object.freeze({
-          theorem: 'candidateMarginBandTriggered_iff_gap_within_epsilon',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'stable-choice-candidate-margin-band-trigger',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
-        Object.freeze({
-          theorem: 'fixedPriorityBetter_true_implies_lexicographic_preference',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'stable-choice-fixed-priority-evaluator',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
+        proofLink('stableTokenChoose_mem_tiedMaxIndices', 'stable-token-tie-break-membership'),
+        proofLink('stableTokenChoose_le_all_tiedMaxIndices', 'stable-token-lowest-index-among-max'),
+        proofLink('candidateMarginBandTriggered_iff_gap_within_epsilon', 'stable-choice-candidate-margin-band-trigger'),
+        proofLink('fixedPriorityBetter_true_implies_lexicographic_preference', 'stable-choice-fixed-priority-evaluator'),
       ]),
     }),
   }),
@@ -117,64 +69,16 @@ export const DOE_DETERMINISM_POLICY_REGISTRY = Object.freeze({
     }),
     proofLinksByTriggerMode: Object.freeze({
       'exact-max-tie': Object.freeze([
-        Object.freeze({
-          theorem: 'stableTokenChoose_mem_tiedMaxIndices',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'stable-token-tie-break-membership',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
-        Object.freeze({
-          theorem: 'stableTokenChoose_le_all_tiedMaxIndices',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'stable-token-lowest-index-among-max',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
-        Object.freeze({
-          theorem: 'exactMaxTieTriggered_iff_two_or_more_candidates',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'stable-choice-exact-max-tie-trigger',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
-        Object.freeze({
-          theorem: 'reviewedChoiceSelect_uses_review_token_when_present',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'reviewed-choice-decision-evaluator',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
+        proofLink('stableTokenChoose_mem_tiedMaxIndices', 'stable-token-tie-break-membership'),
+        proofLink('stableTokenChoose_le_all_tiedMaxIndices', 'stable-token-lowest-index-among-max'),
+        proofLink('exactMaxTieTriggered_iff_two_or_more_candidates', 'stable-choice-exact-max-tie-trigger'),
+        proofLink('reviewedChoiceSelect_uses_review_token_when_present', 'reviewed-choice-decision-evaluator'),
       ]),
       'candidate-margin-band': Object.freeze([
-        Object.freeze({
-          theorem: 'stableTokenChoose_mem_tiedMaxIndices',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'stable-token-tie-break-membership',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
-        Object.freeze({
-          theorem: 'stableTokenChoose_le_all_tiedMaxIndices',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'stable-token-lowest-index-among-max',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
-        Object.freeze({
-          theorem: 'candidateMarginBandTriggered_iff_gap_within_epsilon',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'stable-choice-candidate-margin-band-trigger',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
-        Object.freeze({
-          theorem: 'reviewedChoiceSelect_uses_review_token_when_present',
-          module: 'Doe.Core.DeterminismPolicy',
-          category: 'lean_verified',
-          relation: 'reviewed-choice-decision-evaluator',
-          artifactPath: 'pipeline/lean/artifacts/proven-conditions.json',
-        }),
+        proofLink('stableTokenChoose_mem_tiedMaxIndices', 'stable-token-tie-break-membership'),
+        proofLink('stableTokenChoose_le_all_tiedMaxIndices', 'stable-token-lowest-index-among-max'),
+        proofLink('candidateMarginBandTriggered_iff_gap_within_epsilon', 'stable-choice-candidate-margin-band-trigger'),
+        proofLink('reviewedChoiceSelect_uses_review_token_when_present', 'reviewed-choice-decision-evaluator'),
       ]),
     }),
   }),

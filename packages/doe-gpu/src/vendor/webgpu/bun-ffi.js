@@ -30,6 +30,12 @@ import {
   releaseWhenCollected,
   forgetCollectedRelease,
 } from "./shared/resource-lifecycle.js";
+import {
+  updatePassPipelineState,
+  updatePassImmediateState,
+  updatePassVertexBufferState,
+  updatePassIndexBufferState,
+} from "./shared/pass-state.js";
 import { SubmittedWork } from "./shared/submitted-work.js";
 import {
   KNOWN_FEATURES,
@@ -65,6 +71,7 @@ import {
 import { compilationInfoInCodeUnits } from "./shared/compilation-positions.js";
 import {
   createFullSurfaceClasses,
+  createGpuError,
   dispatchDeviceEvent,
   isDeviceLost,
   resolveDeviceLost,
@@ -1009,14 +1016,6 @@ function accumulateDispatchFlushBreakdown(queue, breakdown) {
     }
 }
 
-function updatePassPipelineState(pass, pipelineNative) {
-    if (pass._pipeline === pipelineNative) {
-        return false;
-    }
-    pass._pipeline = pipelineNative;
-    return true;
-}
-
 function setBunComputeBindGroup(nativePass, pass, index) {
     const offsets = pass._bindGroupOffsets?.[index] ?? null;
     wgpu.symbols.wgpuComputePassEncoderSetBindGroup(nativePass, index, pass._bindGroups[index] ?? null,
@@ -1058,56 +1057,6 @@ function materializeBunPendingComputeState(pass, nativePass) {
         setBunComputeBindGroup(nativePass, pass, index);
         pass._bindGroupDirty[index] = false;
     }
-}
-
-function immediateBytesEqual(currentData, nextData) {
-    if (!currentData || currentData.byteLength !== nextData.byteLength) {
-        return false;
-    }
-    for (let index = 0; index < currentData.byteLength; index += 1) {
-        if (currentData[index] !== nextData[index]) {
-            return false;
-        }
-    }
-    return true;
-}
-
-function updatePassImmediateState(pass, index, data) {
-    const currentData = pass._immediates[index];
-    if (immediateBytesEqual(currentData, data)) {
-        return false;
-    }
-    pass._immediates[index] = data.slice();
-    return true;
-}
-
-function updatePassVertexBufferState(pass, slot, bufferNative, offset, size) {
-    const current = pass._vertexBuffers[slot];
-    if (
-        current
-        && current.buffer === bufferNative
-        && current.offset === offset
-        && current.size === size
-    ) {
-        return false;
-    }
-    pass._vertexBuffers[slot] = { buffer: bufferNative, offset, size };
-    return true;
-}
-
-function updatePassIndexBufferState(pass, bufferNative, format, offset, size) {
-    const current = pass._indexBuffer;
-    if (
-        current
-        && current.buffer === bufferNative
-        && current.format === format
-        && current.offset === offset
-        && current.size === size
-    ) {
-        return false;
-    }
-    pass._indexBuffer = { buffer: bufferNative, format, offset, size };
-    return true;
 }
 
 function ensureSubmitPtrScratch(queue, count) {
@@ -2455,26 +2404,6 @@ function mapErrorType(errorType) {
         default:
             return "unknown";
     }
-}
-
-function createGpuError(result) {
-    if (!result || result.type === "no-error") {
-        return null;
-    }
-    const message = result.message ?? "";
-    let error;
-    if (result.type === "validation") {
-        error = new GPUValidationError(message);
-    } else if (result.type === "out-of-memory") {
-        error = new GPUOutOfMemoryError(message);
-    } else if (result.type === "internal") {
-        error = new GPUInternalError(message);
-    } else {
-        error = new Error(message);
-        error.name = "GPUError";
-    }
-    error.type = result.type ?? "unknown";
-    return error;
 }
 
 function unsupportedBunDeviceCapability(name) {
