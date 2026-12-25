@@ -35,9 +35,5 @@ TsirStatus tsir_expected_bytes(const TsirBufferBinding *binding,
 /* Read-only binding helpers, mirroring reference_inputs.zig: inputs
  * are ordered by ascending binding index among read-only bindings. */
 size_t tsir_count_read_only_bindings(const TsirSemanticFunction *func);
-bool tsir_input_for_read_only_binding(const TsirSemanticFunction *func,
-    const uint8_t *const *inputs, const size_t *input_lens,
-    size_t input_count, uint32_t binding_index,
-    const uint8_t **out_data, size_t *out_len);
 
 #endif

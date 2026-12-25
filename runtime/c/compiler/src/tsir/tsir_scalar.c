@@ -322,32 +322,3 @@ size_t tsir_count_read_only_bindings(const TsirSemanticFunction *func) {
     }
     return count;
 }
-
-bool tsir_input_for_read_only_binding(const TsirSemanticFunction *func,
-    const uint8_t *const *inputs, const size_t *input_lens,
-    size_t input_count, uint32_t binding_index,
-    const uint8_t **out_data, size_t *out_len) {
-    size_t slot = 0;
-    size_t i = 0;
-    if (func == NULL || inputs == NULL || input_lens == NULL ||
-        out_data == NULL || out_len == NULL) {
-        return false;
-    }
-    if (binding_index >= func->binding_count) {
-        return false;
-    }
-    if (func->bindings[binding_index].read_write) {
-        return false;
-    }
-    for (i = 0; i < binding_index; i++) {
-        if (!func->bindings[i].read_write) {
-            slot += 1;
-        }
-    }
-    if (slot >= input_count) {
-        return false;
-    }
-    *out_data = inputs[slot];
-    *out_len = input_lens[slot];
-    return true;
-}

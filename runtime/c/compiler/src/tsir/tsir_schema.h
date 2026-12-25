@@ -493,10 +493,6 @@ const char *tsir_axis_role_name(TsirSemanticAxisRole value);
 const char *tsir_rms_norm_formula_name(TsirRmsNormFormula value);
 const char *tsir_rms_norm_target_name(TsirRmsNormReductionTarget value);
 const char *tsir_epsilon_source_name(TsirRmsNormEpsilonSource value);
-const char *tsir_softmax_mode_name(TsirSoftmaxMode value);
-const char *tsir_causal_mode_name(TsirCausalMode value);
-const char *tsir_scale_source_name(TsirAttentionScaleSource value);
-const char *tsir_linear_norm_mode_name(TsirLinearAttentionNormMode value);
 
 uint8_t tsir_scalar_byte_size(TsirScalarKind kind);
 

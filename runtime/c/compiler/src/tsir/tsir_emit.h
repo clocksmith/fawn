@@ -44,7 +44,6 @@ void tsir_emit_write_collectives(TsirBuffer *buf,
 void tsir_emit_write_reductions(TsirBuffer *buf,
     const TsirReductionRealizationNode *nodes, size_t count);
 void tsir_emit_write_hash(TsirBuffer *buf, const uint8_t hash[32]);
-void tsir_emit_write_quoted(TsirBuffer *buf, const char *text);
 void tsir_emit_write_quoted_span(TsirBuffer *buf, const char *text, size_t length);
 
 /* Realization-only skeleton for one realization function. */
@@ -64,11 +63,6 @@ TsirStatus tsir_emit_skeleton(const TsirRealization *realization,
  * (dxil, msl, spir_v, webgpu). The hash gate compares
  * target_descriptor_hash against the realization function's stored
  * hash. On any failure no partial text is published. */
-TsirStatus tsir_emit_semantic_function(
-    const TsirSemanticFunction *semantic_function,
-    const TsirRealizationFunction *function, const char *target_name,
-    const uint8_t target_descriptor_hash[32],
-    const TsirBackendTextSpec *spec, char **out_text, size_t *out_len);
 TsirStatus tsir_emit_semantic(const TsirSemantic *semantic,
     const TsirRealization *realization, size_t function_index,
     const char *target_name, const uint8_t target_descriptor_hash[32],

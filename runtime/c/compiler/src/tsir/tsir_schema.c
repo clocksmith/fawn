@@ -151,26 +151,6 @@ const char *tsir_epsilon_source_name(TsirRmsNormEpsilonSource value) {
     return lookup(table, 2, (size_t)value);
 }
 
-const char *tsir_softmax_mode_name(TsirSoftmaxMode value) {
-    static const char *const table[] = { "two_pass_stable", "streaming_online" };
-    return lookup(table, 2, (size_t)value);
-}
-
-const char *tsir_causal_mode_name(TsirCausalMode value) {
-    static const char *const table[] = { "none", "causal", "sliding_window" };
-    return lookup(table, 3, (size_t)value);
-}
-
-const char *tsir_scale_source_name(TsirAttentionScaleSource value) {
-    static const char *const table[] = { "uniform_field", "literal_f32" };
-    return lookup(table, 2, (size_t)value);
-}
-
-const char *tsir_linear_norm_mode_name(TsirLinearAttentionNormMode value) {
-    static const char *const table[] = { "shared", "per_head" };
-    return lookup(table, 2, (size_t)value);
-}
-
 uint8_t tsir_scalar_byte_size(TsirScalarKind kind) {
     switch (kind) {
         case TSIR_SCALAR_F32:

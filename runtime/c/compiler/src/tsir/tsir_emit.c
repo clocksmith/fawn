@@ -546,10 +546,6 @@ void tsir_write_csl_f16_export_symbol(TsirBuffer *buf, const char *prefix,
 }
 
 /* Legacy NUL-terminated convenience entry points. */
-void tsir_emit_write_quoted(TsirBuffer *buf, const char *text) {
-    tsir_emit_write_quoted_span(buf, text, 0);
-}
-
 TsirStatus tsir_emit_skeleton_function(
     const TsirRealizationFunction *function, const char *target_name,
     const uint8_t target_descriptor_hash[32],
@@ -562,14 +558,6 @@ TsirStatus tsir_emit_skeleton(const TsirRealization *realization,
     const uint8_t target_descriptor_hash[32],
     const TsirBackendTextSpec *spec, char **out_text, size_t *out_len) {
     return tsir_emit_skeleton_span(realization, function_index, target_name, 0, target_descriptor_hash, spec, out_text, out_len);
-}
-
-TsirStatus tsir_emit_semantic_function(
-    const TsirSemanticFunction *semantic_function,
-    const TsirRealizationFunction *function, const char *target_name,
-    const uint8_t target_descriptor_hash[32],
-    const TsirBackendTextSpec *spec, char **out_text, size_t *out_len) {
-    return tsir_emit_semantic_function_span(semantic_function, function, target_name, 0, target_descriptor_hash, spec, out_text, out_len);
 }
 
 TsirStatus tsir_emit_semantic(const TsirSemantic *semantic,
