@@ -1,18 +1,14 @@
-// Submission order, completion and delayed release for the one Vulkan queue of a device.
+// Vulkan's one queue of a device: command buffers, delayed release, and waiting for the GPU.
 //
-// All work is numbered. `submitted` is the last number handed to Vulkan, and work being recorded has the next one.
-// The device's timeline semaphore counts the same numbers. An object whose last use is at or below `completed` is idle.
-import { DRIVER_ERROR, DriverError } from './driver-contract.js';
-import { ProcessHold } from './native-jobs.js';
-import { SubmissionBundle } from './submission-bundle.js';
+// The device's timeline semaphore counts the numbers that SubmissionQueue gives to the work.
 import { KIND, RESULT } from './vulkan-constants.js';
+import { SubmissionQueue } from './submission-queue.js';
 import { VulkanMemory } from './vulkan-memory.js';
 import { VulkanObjects } from './vulkan-objects.js';
 import { VulkanStaging } from './vulkan-staging.js';
 import { VulkanStream } from './vulkan-stream.js';
 import { VulkanTracker } from './vulkan-tracker.js';
 
-const STAGED_LIMIT_BYTES = 32 << 20; // submit early rather than hold more staging memory than this
 const COMPACT_AFTER = 1024;
 const BUNDLE_ITEMS = 16; // applications on Intel's driver gain nothing from more
 // Most readbacks finish within this time, and handing the wait to the other thread costs about as much.
@@ -31,53 +27,19 @@ function waitForOpenQueues() {
   }
 }
 
-class VulkanQueue {
+class VulkanQueue extends SubmissionQueue {
   constructor(native, adapter, onLost) {
-    this.native = native;
-    this.onLost = onLost;
+    super(native, new VulkanStream(), { name: 'Vulkan', bundleItems: BUNDLE_ITEMS, onLost });
     this.objects = new VulkanObjects(native);
     this.memory = new VulkanMemory(this.objects, adapter);
-    this.stream = new VulkanStream();
     this.tracker = new VulkanTracker(this.stream);
-    this.submitted = 0;
-    this.completed = 0;
-    this.lost = null;
-    this.refused = null; // why nothing is submitted any more
-    this.waiters = [];
     this.retired = []; // oldest first, from `retiredStart`
     this.retiredStart = 0;
     this.commandBuffers = []; // { slot, serial }, oldest first
-    this.counters = { submissions: 0, directWrites: 0, stagedWrites: 0, stagingChunks: 0 };
     this.staging = new VulkanStaging(this);
-    this.bundle = new SubmissionBundle(this, BUNDLE_ITEMS);
     this.commandPool = this.objects.create(KIND.COMMAND_POOL, Uint32Array.of(adapter.queueFamily));
-    this.hold = new ProcessHold(native);
-    this.jobs = null; // the driver's NativeJobs
-    this.isClosed = false;
-    // A completion signal can still be in the event loop when the transport closes.
-    native.on_wake(() => {
-      if (this.isClosed) return;
-      this.jobs?.settle();
-      this.settle();
-    });
     if (!openQueues.size) process.on('exit', waitForOpenQueues);
     openQueues.add(this);
-  }
-
-  /** The number of the work being recorded now. */
-  get serial() { return this.submitted + 1; }
-
-  isIdle(serial) {
-    if (serial <= this.completed) return true;
-    if (serial > this.submitted) return false;
-    this.poll();
-    return serial <= this.completed;
-  }
-
-  poll() {
-    const completed = this.native.completed();
-    if (completed < 0) this.lose();
-    else this.completed = completed;
   }
 
   // === Delayed release ===
@@ -123,30 +85,21 @@ class VulkanQueue {
     this.objects.sweep();
   }
 
+  recycle() { this.collect(); }
+
   // === Submission ===
 
-  /** Queue writes call this after recording, so that a long run of them cannot pile up. */
-  limitStaging() {
-    if (this.staging.recordedBytes > STAGED_LIMIT_BYTES) this.flush();
-  }
-
-  /** Hand everything recorded so far to Vulkan. */
-  flush() {
-    const { stream } = this;
-    if (!stream.length) return;
-    if (this.refused) throw this.refused;
+  send() {
     this.tracker.finish();
-    const commandBuffer = this.nextCommandBuffer();
+    const { stream } = this, commandBuffer = this.nextCommandBuffer();
     const result = this.native.submit(commandBuffer.slot, this.serial, stream.words, stream.length);
-    stream.length = 0;
-    this.staging.recordedBytes = 0;
     if (result !== RESULT.SUCCESS) {
       this.commandBuffers.unshift(commandBuffer);
-      this.bundle.clear();
-      this.fail(result);
+      return this.objects.failure(result);
     }
+    commandBuffer.serial = this.serial;
     this.commandBuffers.push(commandBuffer);
-    this.hasSubmitted(commandBuffer);
+    return null;
   }
 
   /** Run a compiled command buffer after everything recorded so far. It begins and ends with a full barrier. */
@@ -154,37 +107,10 @@ class VulkanQueue {
     if (this.lost ?? this.refused) throw this.lost ?? this.refused;
     this.flush();
     const result = this.native.submit_recorded(commandBuffer.slot, this.serial);
-    if (result !== RESULT.SUCCESS) this.fail(result);
+    if (result !== RESULT.SUCCESS) this.fail(this.objects.failure(result));
     this.tracker.begin();
-    this.hasSubmitted(commandBuffer);
-  }
-
-  fail(result) {
-    const error = this.objects.failure(result);
-    if (result === RESULT.DEVICE_LOST) this.lose();
-    else this.refuse(error);
-    throw error;
-  }
-
-  /**
-   * The driver could not record or submit the application's commands. They are gone, so later results would be wrong:
-   * nothing more is submitted and the device is lost. Accepted work still ends. A mistake of the application is only
-   * an error.
-   */
-  refuse(error) {
-    if (error.code !== DRIVER_ERROR.OUT_OF_MEMORY && error.code !== DRIVER_ERROR.INTERNAL) return;
-    this.bundle.handOver(); // what came before still runs
-    if (this.lost || this.refused) return;
-    this.refused = new DriverError(DRIVER_ERROR.DEVICE_LOST, `a submission could not run: ${error.message}`);
-    this.onLost(this.refused.message, error);
-  }
-
-  hasSubmitted(commandBuffer) {
-    this.submitted++;
-    commandBuffer.serial = this.submitted;
-    this.counters.submissions++;
-    this.bundle.taken(this.submitted);
-    this.collect();
+    commandBuffer.serial = this.serial;
+    this.hasSubmitted();
   }
 
   nextCommandBuffer() {
@@ -194,85 +120,27 @@ class VulkanQueue {
 
   // === Completion ===
 
-  /** Resolves when work `serial` has completed. Rejects when the device is lost or the work cannot be submitted. */
-  wait(serial) {
-    try {
-      if (serial > this.submitted) this.flush();
-    } catch (error) {
-      return Promise.reject(error);
-    }
-    if (this.refused) return Promise.reject(this.refused);
-    // A failed submission leaves its number on the objects it touched, but no such work exists.
-    return this.reach(Math.min(serial, this.submitted));
+  poll() {
+    if (this.lost || this.completed === this.submitted) return;
+    const completed = this.native.completed();
+    if (completed < 0) this.lose('the device was lost');
+    else this.completed = completed;
   }
 
-  /** Resolves when submitted work `serial` has completed. */
-  reach(serial) {
-    if (serial > this.completed && !this.lost && !this.waiters.length) this.native.wait(serial, SHORT_WAIT_NS);
-    this.settle();
-    if (this.lost) return Promise.reject(this.lost);
-    if (serial <= this.completed) return Promise.resolve();
-    return new Promise((resolve, reject) => {
-      this.waiters.push({ serial, resolve, reject });
-      // Equal numbers keep their order, because sort is stable.
-      this.waiters.sort((a, b) => a.serial - b.serial);
-      if (this.waiters.length === 1) this.hold.add(1);
-      this.native.arm(this.waiters[0].serial);
-    });
+  watch(serial) {
+    if (serial > this.completed && !this.lost) this.native.wait(serial, SHORT_WAIT_NS);
   }
 
   /** Block until the submitted work has completed. Only a workaround may need this. */
   finish(limitNs = FINISH_LIMIT_NS) {
     this.bundle.handOver();
-    if (!this.lost && !this.isIdle(this.submitted) && !this.lost) this.native.wait(this.submitted, limitNs);
+    if (!this.isIdle(this.submitted) && !this.lost) this.native.wait(this.submitted, limitNs);
   }
 
-  /** Take in what the GPU has finished: waiting promises and retired objects. */
-  settle() {
-    if (!this.lost && this.completed < this.submitted) this.poll();
-    this.bundle.learn();
-    const { waiters } = this;
-    let count = 0;
-    while (count < waiters.length && (this.lost || waiters[count].serial <= this.completed)) {
-      const { resolve, reject } = waiters[count++];
-      if (this.lost) reject(this.lost);
-      else resolve();
-    }
-    if (count) {
-      waiters.splice(0, count);
-      if (waiters.length) this.native.arm(waiters[0].serial);
-      else this.hold.add(-1);
-    }
-    this.collect();
-  }
-
-  lose() {
-    if (this.lost) return;
-    this.lost = new DriverError(DRIVER_ERROR.DEVICE_LOST, 'Vulkan: the device was lost');
-    this.onLost(this.lost.message);
-  }
-
-  /** Close the native side when the GPU is done: at once if it already is, so that destroy() leaves nothing open. */
-  async close() {
-    let failure = null;
-    try {
-      if (!this.refused) this.flush();
-    } catch (error) {
-      failure = error; // earlier work still runs
-    }
-    try {
-      if (!this.lost && !this.isIdle(this.submitted)) await this.reach(this.submitted);
-      this.settle(); // answer every wait and free what is left
-    } catch (error) {
-      failure ??= error;
-    } finally {
-      this.isClosed = true;
-      openQueues.delete(this);
-      if (!openQueues.size) process.off('exit', waitForOpenQueues);
-      this.jobs?.close();
-      this.native.close();
-    }
-    if (failure !== null && !this.lost) throw failure;
+  closeNative() {
+    openQueues.delete(this);
+    if (!openQueues.size) process.off('exit', waitForOpenQueues);
+    super.closeNative();
   }
 }
 

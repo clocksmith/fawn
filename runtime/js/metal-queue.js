@@ -20,7 +20,7 @@ class MetalQueue extends NativeQueue {
 
   uploadBuffer(size) { return this.buffer(size); }
 
-  send() {
+  submit() {
     this.stream.end();
     return this.native.submit(this.handle, this.stream.words, this.stream.length, this.serial);
   }

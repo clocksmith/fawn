@@ -16,7 +16,7 @@ class FakeQueue extends NativeQueue {
     Object.assign(this, { host, losses });
   }
 
-  send() { return this.host.refuses ? 1 : 0; }
+  submit() { return this.host.refuses ? 1 : 0; }
   record() { this.stream.record(1); return this.serial; }
 }
 

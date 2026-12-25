@@ -23,7 +23,7 @@ class D3D12Queue extends NativeQueue {
   buffer(size) { return this.allocate(size, HEAP.DEFAULT, RESOURCE_FLAG.NONE); }
   uploadBuffer(size) { return this.allocate(size, HEAP.UPLOAD, RESOURCE_FLAG.NONE); }
 
-  send() {
+  submit() {
     const list = this.lists.length && this.isIdle(this.lists[0].serial) ? this.lists.shift() : { handle: this.native.commands(this.device), serial: 0 };
     if (!list.handle) throw this.nativeError();
     const failed = this.native.submit(this.handle, list.handle, this.stream.words, this.stream.length, this.serial);

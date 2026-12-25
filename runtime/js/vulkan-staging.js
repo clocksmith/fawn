@@ -14,13 +14,12 @@ class VulkanStaging {
     this.busy = []; // chunks in flight, oldest first
     this.idle = [];
     this.idleBytes = 0;
-    this.recordedBytes = 0; // recorded but not yet submitted
     this.words = new Uint32Array(3);
   }
 
   /** Room for `length` bytes until the work being recorded completes: `{ slot, memory, base }` plus `offset`. */
   reserve(length) {
-    this.recordedBytes += length;
+    this.queue.stagedBytes += length;
     let chunk = this.current;
     if (!chunk || chunk.used + length > chunk.size) chunk = this.next(length);
     chunk.offset = chunk.used;
@@ -56,7 +55,7 @@ class VulkanStaging {
     const slot = objects.create(KIND.BUFFER, this.words);
     try {
       const slice = memory.allocate(slot, PLACEMENT.UPLOAD);
-      counters.stagingChunks++;
+      counters.uploadChunks++;
       return {
         slot,
         slice,
