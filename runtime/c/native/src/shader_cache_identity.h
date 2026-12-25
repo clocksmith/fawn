@@ -14,8 +14,9 @@
  * Mach-O requires a nonzero LC_UUID and hashes originally read-only mapped
  * payload. The UUID binds relocation-bearing __DATA_CONST bytes without ASLR
  * pointers, even when dyld has made those pages read-only. Windows hashes
- * current read-only mappings; loader fixups can conservatively prevent
- * cross-process reuse. Unsupported
+ * the linker's time stamp and the mapped code; an image without a stamp has its
+ * read-only data hashed as well, and then the loader's addresses in it prevent
+ * reuse after a restart of the system. Unsupported
  * image enumeration fails closed, preserving digest; there is no disk fallback.
  * Runtime options/device/pipeline inputs must be independently bound by caller.
  */

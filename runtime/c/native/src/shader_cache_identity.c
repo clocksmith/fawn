@@ -297,6 +297,13 @@ static bool loaded_image(uintptr_t anchor, const image_hash *prior, size_t count
     const uintptr_t base = (uintptr_t)module;
     const uintptr_t end = base + nt->OptionalHeader.SizeOfImage;
     if (end < base) goto done;
+    /* The loader writes addresses into the read-only data, others after each
+     * start of the system. As the ELF build ID and LC_UUID do, the linker's
+     * stamp binds that data; what is hashed then is the code, which holds no
+     * addresses on x64. The stamp is the time of the link or a hash of the image. */
+    const uint32_t stamp[3] = {nt->FileHeader.TimeDateStamp, nt->OptionalHeader.CheckSum, nt->OptionalHeader.SizeOfImage};
+    const bool stamped = stamp[0] != 0;
+    if (stamped && !span_bytes(hash, base, (uintptr_t)nt, stamp, sizeof(stamp))) goto done;
     for (uintptr_t address = base; address < end;) {
         MEMORY_BASIC_INFORMATION region;
         if (VirtualQuery((const void *)address, &region, sizeof(region)) != sizeof(region) ||
@@ -306,7 +313,7 @@ static bool loaded_image(uintptr_t anchor, const image_hash *prior, size_t count
         if (next > end) next = end;
         if (next <= address) goto done;
         DWORD access = region.Protect & 0xffu;
-        bool readonly = access == PAGE_READONLY || access == PAGE_EXECUTE_READ;
+        bool readonly = access == PAGE_EXECUTE_READ || (access == PAGE_READONLY && !stamped);
         if (region.State == MEM_COMMIT && readonly && !(region.Protect & PAGE_GUARD) &&
             !span(hash, base, address, (size_t)(next - address))) goto done;
         address = next;
