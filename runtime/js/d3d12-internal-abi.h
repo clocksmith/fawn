@@ -60,6 +60,9 @@ struct DoeD3D12 {
     char error[1024] = "";
     HRESULT code = S_OK;
     doe::ComPtr<IDXGIFactory4> factory;
+    // The device that adapter_info() made for the last adapter. While it lives, device() gets the same one at once; to
+    // make one takes a driver up to half a second.
+    doe::ComPtr<ID3D12Device> tested;
     uint64_t memory = 0; // bytes that the adapter of the last device can use
     doe::ComPtr<ID3D12Device> device; // of the one queue
     doe::ComPtr<ID3D12Fence> fence;

@@ -124,14 +124,14 @@ int32_t doe_js_d3d12_adapter_info(DoeD3D12 *dx, uint32_t handle, uint32_t *words
     if (FAILED(hr)) return fail(dx, "adapter description", hr);
     LARGE_INTEGER driver = {};
     adapter->CheckInterfaceSupport(__uuidof(IDXGIDevice), &driver); // zeros where there is no version
-    ComPtr<ID3D12Device> device;
+    dx->tested.Reset();
     uint32_t level = 0;
-    if (SUCCEEDED(D3D12CreateDevice(adapter, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device)))) {
+    if (SUCCEEDED(D3D12CreateDevice(adapter, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&dx->tested)))) {
         const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_12_0, D3D_FEATURE_LEVEL_12_1,
                                             D3D_FEATURE_LEVEL_12_2};
         D3D12_FEATURE_DATA_FEATURE_LEVELS query = {ARRAYSIZE(levels), levels, D3D_FEATURE_LEVEL_11_0};
         // A runtime that does not know the newest level rejects the whole list.
-        while (FAILED(device->CheckFeatureSupport(D3D12_FEATURE_FEATURE_LEVELS, &query, sizeof(query))) && --query.NumFeatureLevels) {}
+        while (FAILED(dx->tested->CheckFeatureSupport(D3D12_FEATURE_FEATURE_LEVELS, &query, sizeof(query))) && --query.NumFeatureLevels) {}
         level = query.MaxSupportedFeatureLevel;
     }
     const uint32_t values[] = {desc.VendorId, desc.DeviceId, desc.SubSysId, desc.Revision, desc.Flags, desc.AdapterLuid.LowPart,
@@ -148,6 +148,7 @@ uint32_t doe_js_d3d12_device(DoeD3D12 *dx, uint32_t handle) {
     if (!adapter) return 0;
     ComPtr<ID3D12Device> device;
     const HRESULT hr = D3D12CreateDevice(adapter, D3D_FEATURE_LEVEL_11_0, IID_PPV_ARGS(&device));
+    dx->tested.Reset();
     if (FAILED(hr)) { fail(dx, "device", hr); return 0; }
     DXGI_ADAPTER_DESC1 desc = {};
     if (SUCCEEDED(adapter->GetDesc1(&desc)))
