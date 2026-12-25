@@ -3,6 +3,7 @@
 #include <dxcapi.h>
 #include <cfenv>
 #include <string>
+#include <wrl/implements.h>
 #include <xmmintrin.h>
 
 namespace {
@@ -71,6 +72,13 @@ uint32_t save_shader(DoeD3D12 *dx, Compilation &compilation) {
     return 0;
 }
 
+/** Code that DXC made for an earlier process. */
+struct StoredShader final : Microsoft::WRL::RuntimeClass<Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::ClassicCom>, IDxcBlob> {
+    std::vector<uint8_t> bytes;
+    LPVOID STDMETHODCALLTYPE GetBufferPointer() override { return bytes.data(); }
+    SIZE_T STDMETHODCALLTYPE GetBufferSize() override { return bytes.size(); }
+};
+
 // compare last, as in the native structure: fail, depth fail, pass, compare.
 D3D12_DEPTH_STENCILOP_DESC stencil_face(Reader &r) {
     D3D12_DEPTH_STENCILOP_DESC face;
@@ -94,6 +102,16 @@ int32_t doe_js_d3d12_dxc(DoeD3D12 *dx, const uint8_t *path, uint32_t length) {
         return fail(dx, "DXC compiler", hr);
     }
     dx->compiler_library = library;
+    return 0;
+}
+
+int32_t doe_js_d3d12_dxc_build(DoeD3D12 *dx, uint32_t *words) {
+    if (!dx->compiler_library) return fail(dx, "DXC build", E_NOT_VALID_STATE);
+    const auto *image = reinterpret_cast<const uint8_t *>(dx->compiler_library);
+    const auto *header = reinterpret_cast<const IMAGE_NT_HEADERS *>(image + reinterpret_cast<const IMAGE_DOS_HEADER *>(image)->e_lfanew);
+    words[0] = header->FileHeader.TimeDateStamp;
+    words[1] = header->OptionalHeader.SizeOfImage;
+    words[2] = header->OptionalHeader.CheckSum;
     return 0;
 }
 
@@ -122,6 +140,26 @@ uint32_t doe_js_d3d12_compiled(DoeD3D12 *dx, uint32_t job) {
     }
     if (!ended) { fail(dx, "job lookup", E_HANDLE); return 0; }
     return save_shader(dx, static_cast<Compilation &>(*ended));
+}
+
+uint32_t doe_js_d3d12_shader_size(DoeD3D12 *dx, uint32_t shader) {
+    auto *code = get<IDxcBlob>(dx, shader, Kind::Shader);
+    return code ? static_cast<uint32_t>(code->GetBufferSize()) : 0;
+}
+
+int32_t doe_js_d3d12_shader_bytes(DoeD3D12 *dx, uint32_t shader, uint8_t *bytes, uint32_t count) {
+    auto *code = get<IDxcBlob>(dx, shader, Kind::Shader);
+    if (!code) return -1;
+    if (count != code->GetBufferSize()) return fail(dx, "shader bytes", E_INVALIDARG);
+    memcpy(bytes, code->GetBufferPointer(), count);
+    return 0;
+}
+
+uint32_t doe_js_d3d12_shader(DoeD3D12 *dx, const uint8_t *bytes, uint32_t count) {
+    auto shader = Microsoft::WRL::Make<StoredShader>();
+    if (!shader || !count) { fail(dx, "stored shader", count ? E_OUTOFMEMORY : E_INVALIDARG); return 0; }
+    shader->bytes.assign(bytes, bytes + count);
+    return save(dx, Kind::Shader, static_cast<IDxcBlob *>(shader.Detach()));
 }
 
 // flags, parameters, then per parameter 0 (a table), visibility, ranges, and per range type, count, register, space, offset;

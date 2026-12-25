@@ -3,6 +3,8 @@
 // Tests use it to check resource states, descriptors, alignment and copied data without Windows. It proves nothing
 // about a real driver; d3d12-hardware.test.js does that.
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { BUILD_AT, HEADER_AT } from '../d3d12-compiler.js';
 import { COLOR_FORMAT, DEPTH_FORMAT } from '../d3d12-formats.js';
 import { TEXTURE_FORMATS } from '../texture-formats.js';
 import { replay } from './d3d12-fake-replay.js';
@@ -12,6 +14,7 @@ const FREQUENCY = 10_000_000;
 const HEAP_UPLOAD = 2, HEAP_READBACK = 3;
 const GENERIC_READ = 0xac3, COPY_TARGET = 0x400;
 const DIMENSION_3D = 4;
+const CHECKSUM_BYTES = 16; // of a DXIL container, after its first four
 const COMPARISON_FILTER = 0x80;
 const STEP = Object.freeze({ CONSTANTS: 256, RAW_VIEW: 16, WORD: 4 }); // D3D12_RAW_UAV_SRV_BYTE_ALIGNMENT is 16
 
@@ -31,6 +34,7 @@ const mip = (size, level) => Math.max(1, size >> level);
 
 class FakeD3D12 {
   static layouts = LAYOUTS;
+  static loadedFiles = new Map();
 
   constructor() {
     this.objects = new Map();
@@ -86,7 +90,19 @@ class FakeD3D12 {
     if (feature === 23) words[2] = 1;
     return 0;
   }
-  dxc() { return 0; }
+  /** Like Windows: a file that was loaded before stays what it was then, for every device of the process. */
+  dxc(path, length) {
+    const name = new TextDecoder().decode(path.subarray(0, length));
+    if (existsSync(name) && !FakeD3D12.loadedFiles.has(name)) FakeD3D12.loadedFiles.set(name, readFileSync(name));
+    this.dxcFile = FakeD3D12.loadedFiles.get(name);
+    this.dxcLoads = (this.dxcLoads ?? 0) + 1;
+    return 0;
+  }
+  dxc_build(words) {
+    const start = this.dxcFile.readUInt32LE(HEADER_AT);
+    words.set(BUILD_AT.map((at) => this.dxcFile.readUInt32LE(start + at)));
+    return 0;
+  }
   queue() { return this.add({ kind: 'queue' }); }
   timestamp_frequency() { return FREQUENCY; }
   commands() { return this.add({ kind: 'commands', lastUse: 0 }); }
@@ -168,6 +184,20 @@ class FakeD3D12 {
   compile(source, length, options, optionsLength) {
     const text = new TextDecoder(), words = text.decode(options.subarray(0, optionsLength)).split('\0');
     return this.add({ kind: 'shader', hlsl: text.decode(source.subarray(0, length)), options: words.slice(0, -1) });
+  }
+  compile_later() { return 0; } // no thread can run it, so the driver compiles itself
+
+  container(handle) {
+    const { hlsl, options } = this.get(handle, 'shader');
+    return new TextEncoder().encode(`DXBC${this.checksum ?? 'x'.repeat(CHECKSUM_BYTES)}${JSON.stringify({ hlsl, options })}`);
+  }
+  shader_size(handle) { return this.container(handle).length; }
+  shader_bytes(handle, bytes) {
+    bytes.set(this.container(handle));
+    return 0;
+  }
+  shader(bytes, count) {
+    return this.add({ kind: 'shader', ...JSON.parse(new TextDecoder().decode(bytes.subarray('DXBC'.length + CHECKSUM_BYTES, count))) });
   }
 
   root_signature(device, words, count) {

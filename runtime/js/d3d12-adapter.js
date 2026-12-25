@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join } from 'node:path';
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
+import { D3D12Compiler } from './d3d12-compiler.js';
 import { D3D12Driver } from './d3d12-driver.js';
 import { FEATURE, PROVEN, supportedFeatures } from './d3d12-features.js';
 
@@ -19,7 +20,6 @@ const LARGEST_BUFFER = 2 ** 31;
 const SHADER_MODEL_6 = 0x60;
 const VENDORS = Object.freeze({ 0x1002: 'amd', 0x10de: 'nvidia', 0x8086: 'intel', 0x1414: 'microsoft', 0x5143: 'qualcomm' });
 const DEFAULT_SUBGROUPS = Object.freeze({ min: 4, max: 128 }); // the range WebGPU assumes when nothing is known
-const encoder = new TextEncoder();
 
 // The WebGPU defaults, except where Direct3D 12 guarantees more on every device this driver accepts.
 const LIMITS = Object.freeze({
@@ -81,16 +81,17 @@ function createAdapter(native, { adapterType = 'hardware', dxcPath, isDebug = fa
   if (!found) return null;
   const device = native.device(found.handle), subgroups = device ? inspect(native, device) : null;
   if (!subgroups) return null;
-  const path = encoder.encode(dxcPath);
-  if (native.dxc(path, path.length)) throw new DriverError(DRIVER_ERROR.INTERNAL, `${native.error()} (${dxcPath})`);
-  const info = describe(native, found, adapterType, subgroups);
-  return {
+  const compiler = new D3D12Compiler(native, dxcPath), info = describe(native, found, adapterType, subgroups);
+  const adapter = {
+    shaderStore: null,
     info,
     features: supportedFeatures(native, device, PROVEN, info),
     limits: limitsOf(native, device),
-    openDevice: ({ features, onLost }) => new D3D12Driver(native, device, { features, onLost }),
+    openDevice: ({ features, onLost }) =>
+      new D3D12Driver(native, device, { features, onLost, compiler, shaderStore: adapter.shaderStore }),
     close: () => native.close(),
   };
+  return adapter;
 }
 
 /** An explicit path is used or refused. Without one, DXC is beside the addon, as it is beside the C library. */

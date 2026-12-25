@@ -35,8 +35,8 @@ are gone, so later results would be wrong. `cause` is then the error of that sub
 before the loss. Accepted work still ends, and `close()` waits for it.
 After that the frontend only calls `destroy*`, `release*` and `close`.
 
-An adapter may also have a `shaderStore`, which keeps the compiler's results for the next start. `provider.js` sets it; a driver has
-nothing to do with it.
+An adapter may also have a `shaderStore`, which keeps the compiler's results for the next start. `provider.js` sets it. Only the
+Direct3D 12 driver uses it itself, for the code that DXC makes.
 
 ## Rules for every driver call
 

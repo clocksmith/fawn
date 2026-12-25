@@ -14,6 +14,7 @@ import { RENDER_CASES } from './tests/d3d12-render-cases.js';
 import { FEATURE_CASES, TEXTURE_CASES } from './tests/d3d12-texture-cases.js';
 import { SHADER_FEATURE_CASES } from './tests/shader-feature-cases.js';
 import { createGPUObject } from './gpu-adapter.js';
+import { ShaderCache } from './native-shader-cache.js';
 import { createWGSLModule } from './wgsl.js';
 
 const ADAPTERS = process.platform === 'win32' ? (process.env.DOE_JS_D3D12_ADAPTERS ?? '').split(',').filter(Boolean) : [];
@@ -46,6 +47,22 @@ const CASES = [
     const small = new Uint8Array(4);
     native.read(upload.handle, 0, small, 4);
     assert.deepEqual([...small], [1, 2, 3, 4]);
+  }],
+  ['code that DXC made runs again from its bytes alone', async (driver) => {
+    const entry = { value: null }, { shaders } = driver;
+    shaders.store = { entry: () => entry, save: () => {} };
+    const make = () => {
+      const target = createBuffer(driver, 16), entries = [{ buffer: bufferOf(driver, [1, 2, 3, 4]), type: 'read-only-storage' }, { buffer: target }];
+      return { target, ...computeSetup(driver, DOUBLE, entries) };
+    };
+    make();
+    assert.ok(shaders.compiler.isIdentified, 'the loaded DXC has the header of its file');
+    assert.equal(new TextDecoder().decode(entry.value.subarray(0, 4)), 'DXBC');
+    shaders.code = new ShaderCache(driver.native); // as in a new process
+    shaders.compile = () => assert.fail('compiled again');
+    const { target, pipeline, group } = make();
+    submit(driver, ...inPass(...dispatch(pipeline, group, [4])));
+    assert.deepEqual(await readWords(driver, target, 4), [2, 4, 6, 8]);
   }],
   ['buffers: zeros, ordered writes, copies, clears and mapping', async (driver) => {
     const a = createBuffer(driver, 20), b = createBuffer(driver, 20);

@@ -27,14 +27,14 @@ function heapOf(usage) {
 }
 
 class D3D12Driver extends NativeDriver {
-  constructor(native, device, { onLost, features }) {
+  constructor(native, device, { onLost, features, compiler, shaderStore }) {
     super('d3d12', native, device);
     this.queue = new D3D12Queue(native, device, onLost);
     this.states = new ResourceStates(this.queue.stream);
     this.queue.onSent = () => this.states.nextList();
     this.list = new ListState(this.queue, this.states);
     this.pools = { views: new DescriptorPool(this.queue, HEAP_TYPE.VIEW), samplers: new DescriptorPool(this.queue, HEAP_TYPE.SAMPLER) };
-    this.shaders = new D3D12Shaders(native, this.queue);
+    this.shaders = new D3D12Shaders(native, this.queue, compiler, shaderStore);
     this.buffers = new D3D12Buffers(this.queue, this.states);
     this.images = new D3D12Images(this.queue, this.states, this.buffers);
     this.copies = new D3D12Copies(this.queue, this.states, this.images);

@@ -30,6 +30,8 @@ WGSL is not even parsed, unless something is asked that the entry lacks, such as
 - **What it never does.** It never changes a result or a message. A shader with an error, a warning or an info is not stored, so
   its messages always come from the compiler. A damaged file, a full disk or a folder without write access means that the shader
   is compiled again. After the first failed write a process stops trying.
+- **On Direct3D 12** the driver keeps the code that DXC made too, one entry for each stage. DXC is loaded only when some code is
+  missing. An entry names the file of DXC and not its version, so another copy of it starts anew.
 - **When it writes.** A second after the turn that made a pipeline, so that a first start does not wait for it, one file at a time on
   Node's threads. What is still waiting when the program ends is written then. Many programs call `process.exit()` as soon as they
   have their result. A signal within that second, or `terminate()` on a worker, loses what waits.

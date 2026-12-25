@@ -13,6 +13,10 @@ import { Worker } from 'node:worker_threads';
 import { ShaderStore, storeDirectory } from './shader-store.js';
 import { MARGIN_MS, SOURCES, placeOf, readIdentity } from './shader-store-identity.js';
 import { C_ARTIFACT, C_HLSL_ARTIFACT, MARK, MARK_OFFSET, PREFIX, trimFolder } from './shader-store-limit.js';
+import { createAdapter } from './d3d12-adapter.js';
+import { BUILD_AT, HEADER_AT, HEADER_BYTES } from './d3d12-compiler.js';
+import { FakeD3D12 } from './tests/d3d12-fake.js';
+import { computeSetup, createBuffer, wgslStage } from './tests/d3d12-fixture.js';
 import { skipReason } from './tests/frontend-fixture.js';
 import { testUnless } from './tests/test-unless.js';
 import { graphics, interpolatedGraphics } from './tests/wgsl-graphics.js';
@@ -240,6 +244,63 @@ test('a folder that cannot be used changes nothing', async () => {
   assert.equal(storeDirectory({ HOME: '', LOCALAPPDATA: '' }), null);
   assert.match(storeDirectory({ HOME: '/home/user', LOCALAPPDATA: 'C:\\a' }), /doe.c_shader_translation_cache_v1$/);
 });
+
+// === The code that DXC makes ===
+
+test('code from DXC is stored, and DXC is loaded only for other code', () => withFolder(async folder => {
+  const cache = join(folder, 'cache'), dxcPath = join(folder, 'dxcompiler.dll');
+  const install = version => {
+    const file = Buffer.alloc(HEADER_BYTES);
+    file.writeUInt32LE(64, HEADER_AT);
+    file.writeUInt32LE(version, 64 + BUILD_AT[0]);
+    writeFileSync(dxcPath, file);
+  };
+  mkdirSync(cache);
+  install(1);
+  /** Make a pipeline, as a new process would or in the same one again, and say what it took. */
+  const run = async (body, { checksum, whileOpen = () => {}, isNewProcess = true } = {}) => {
+    if (isNewProcess) FakeD3D12.loadedFiles.clear();
+    const fake = Object.assign(new FakeD3D12(), { checksum }), adapter = createAdapter(fake, { dxcPath });
+    const store = newStore(cache);
+    adapter.shaderStore = store;
+    whileOpen();
+    const driver = adapter.openDevice({ features: new Set(), limits: adapter.limits, onLost: assert.fail });
+    const before = entriesIn(cache).length;
+    const hlsl = await body(driver, fake);
+    if (store.saved.length) await until(() => entriesIn(cache).length === before + store.saved.length, 'entry');
+    await driver.close();
+    return { loads: fake.dxcLoads ?? 0, saved: store.saved.length, hlsl };
+  };
+  const codeOf = (fake, { handle }) => fake.get(handle, 'pipeline').hlsl;
+  const make = text => (driver, fake) => codeOf(fake, computeSetup(driver, text, [{ buffer: createBuffer(driver, 16) }]).pipeline);
+  const makeLater = text => async (driver, fake) => {
+    const { pipelineLayout: layout } = computeSetup(driver, SMALL.replace('1.0', '9.0'), [{ buffer: createBuffer(driver, 16) }]);
+    return codeOf(fake, await driver.createComputePipelineAsync({ label: '', layout, compute: wgslStage(createWGSLModule(text), 'compute', 'main') }));
+  };
+
+  const first = await run(make(SMALL));
+  assert.match(first.hlsl, /RWByteAddressBuffer|RWStructuredBuffer/);
+  assert.deepEqual([first.loads, first.saved], [1, 1]);
+  assert.deepEqual(await run(make(SMALL)), { loads: 0, saved: 0, hlsl: first.hlsl });
+
+  const other = SMALL.replace('scale;', 'scale * 2.0;');
+  const later = await run(makeLater(other));
+  assert.deepEqual([later.loads, later.saved], [1, 2]);
+  assert.deepEqual(await run(makeLater(other)), { loads: 0, saved: 0, hlsl: later.hlsl });
+
+  // A process that has the first DXC gets it again for another device, but the entry would name the second.
+  assert.equal((await run(make(SMALL.replace('1.0', '5.0')))).saved, 1);
+  install(2);
+  const again = await run(make(SMALL.replace('1.0', '2.0')), { isNewProcess: false });
+  assert.deepEqual([again.loads, again.saved], [1, 0]);
+  assert.deepEqual(await run(make(SMALL)), { ...first, loads: 1, saved: 1 });
+  // Exchanged after the entry was looked up, by one that a process has not loaded yet.
+  const exchanged = await run(make(SMALL.replace('1.0', '3.0')), { whileOpen: () => install(3) });
+  assert.deepEqual([exchanged.loads, exchanged.saved], [1, 0]);
+  // Without a checksum the code is for this process only.
+  const unchecked = await run(make(SMALL.replace('1.0', '4.0')), { checksum: '\0'.repeat(16) });
+  assert.deepEqual([unchecked.loads, unchecked.saved], [1, 0]);
+}));
 
 // === The version of the compiler ===
 

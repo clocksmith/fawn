@@ -39,6 +39,8 @@ int32_t doe_js_d3d12_describe(DoeD3D12 *dx, uint32_t device, const uint32_t *wor
 uint32_t doe_js_d3d12_query_heap(DoeD3D12 *dx, uint32_t device, uint32_t type, uint32_t count);
 
 int32_t doe_js_d3d12_dxc(DoeD3D12 *dx, const uint8_t *path, uint32_t length);
+// The loaded DXC's link time stamp, image size and checksum.
+int32_t doe_js_d3d12_dxc_build(DoeD3D12 *dx, uint32_t *words);
 // `options` are the DXC arguments, each ending in a zero byte.
 uint32_t doe_js_d3d12_compile(DoeD3D12 *dx, const uint8_t *source, uint32_t length, const uint8_t *options, uint32_t options_length);
 // The same on a worker thread. Returns the number of the job, or 0 when no thread can run it.
@@ -46,6 +48,10 @@ uint32_t doe_js_d3d12_compile_later(DoeD3D12 *dx, const uint8_t *source, uint32_
 int32_t doe_js_d3d12_job_ended(DoeD3D12 *dx, uint32_t job);
 // The shader of a job, which is then forgotten. Waits for it if necessary.
 uint32_t doe_js_d3d12_compiled(DoeD3D12 *dx, uint32_t job);
+// The DXIL container of a shader, and a shader from such a container, which needs no DXC.
+uint32_t doe_js_d3d12_shader_size(DoeD3D12 *dx, uint32_t shader);
+int32_t doe_js_d3d12_shader_bytes(DoeD3D12 *dx, uint32_t shader, uint8_t *bytes, uint32_t count);
+uint32_t doe_js_d3d12_shader(DoeD3D12 *dx, const uint8_t *bytes, uint32_t count);
 uint32_t doe_js_d3d12_root_signature(DoeD3D12 *dx, uint32_t device, const uint32_t *words, uint32_t count);
 uint32_t doe_js_d3d12_command_signature(DoeD3D12 *dx, uint32_t device, const uint32_t *words, uint32_t count);
 uint32_t doe_js_d3d12_compute_pipeline(DoeD3D12 *dx, uint32_t device, uint32_t root, uint32_t shader);
