@@ -44,12 +44,13 @@ static void dynamic_group_keys(void) {
     doe_resource_binding_limits limits = {16,16,4096,4096};
     doe_resource_bind_group *groups[2] = {0};
     for (size_t i = 0; i < 2; ++i)
-        assert(doe_resource_bind_group_create(group_layout, &binding, 1, &limits, &groups[i]) == DOE_RESOURCE_OK);
+        assert(doe_resource_bind_group_create_with_features(group_layout, &binding, 1, &limits, NULL, &groups[i]) == DOE_RESOURCE_OK);
     doe_resource_render_packet packets[3] = {{.pipeline=pipeline,.groups={groups[0]},.offsets={.counts={1}}}};
     packets[1] = packets[0]; packets[1].offsets.values[0][0] = 16;
     packets[2] = packets[0]; packets[2].groups[0] = groups[1];
     native_metal_render_binding_cache *cache = NULL;
-    for (size_t i = 0; i < 3; ++i) assert(native_metal_render_bindings_intern(&cache, &packets[i]) == NATIVE_OK);
+    size_t state;
+    for (size_t i = 0; i < 3; ++i) assert(native_metal_render_bindings_intern_index(&cache, &packets[i], &state) == NATIVE_OK);
     assert(native_metal_render_bindings_stats(cache).states == 3);
     assert(native_metal_render_bindings_prepare(cache, NULL).status == NATIVE_OK);
     for (size_t i = 0; i < 3; ++i) {
@@ -88,32 +89,33 @@ int main(void) {
     assert(doe_resource_buffer_create(&c, &desc, (doe_resource_native){&other_native,NULL,borrowed_release}, &other) == DOE_RESOURCE_OK);
     doe_resource_render_packet packet = {.pipeline=pipeline,.vertices={{buffer,0,64}}};
     native_metal_render_binding_cache *cache = NULL;
+    size_t state;
     fail_at = cache_allocations;
-    assert(native_metal_render_bindings_intern(&cache, &packet) == NATIVE_OUT_OF_MEMORY && !cache);
+    assert(native_metal_render_bindings_intern_index(&cache, &packet, &state) == NATIVE_OUT_OF_MEMORY && !cache);
     fail_at = SIZE_MAX;
-    assert(native_metal_render_bindings_intern(&cache, &packet) == NATIVE_OK);
+    assert(native_metal_render_bindings_intern_index(&cache, &packet, &state) == NATIVE_OK);
     size_t allocations = cache_allocations;
     for (uint32_t i = 0; i < 200000; ++i) {
         packet.count = i; packet.first = i; packet.immediates.words[0] = i;
         packet.offsets.values[0][31] = i; /* Inactive padding is not part of the binding state. */
-        assert(native_metal_render_bindings_intern(&cache, &packet) == NATIVE_OK);
+        assert(native_metal_render_bindings_intern_index(&cache, &packet, &state) == NATIVE_OK);
     }
     native_metal_render_binding_stats stats = native_metal_render_bindings_stats(cache);
     assert(stats.states == 1 && stats.buffers == 1 && !stats.textures && !stats.samplers);
     assert(cache_allocations == allocations); /* Neither keys nor occupied spans grow with repeated draws. */
     doe_resource_render_packet changed = packet;
     changed.vertices[0].offset = 16; changed.vertices[0].size = 48;
-    assert(native_metal_render_bindings_intern(&cache, &changed) == NATIVE_OK);
+    assert(native_metal_render_bindings_intern_index(&cache, &changed, &state) == NATIVE_OK);
     doe_resource_render_packet replaced = packet;
     replaced.vertices[0].buffer = other;
-    assert(native_metal_render_bindings_intern(&cache, &replaced) == NATIVE_OK);
+    assert(native_metal_render_bindings_intern_index(&cache, &replaced, &state) == NATIVE_OK);
     doe_resource_render_packet removed = {.pipeline=empty_pipeline};
-    assert(native_metal_render_bindings_intern(&cache, &removed) == NATIVE_OK);
+    assert(native_metal_render_bindings_intern_index(&cache, &removed, &state) == NATIVE_OK);
     /* Force bucket collisions/growth with distinct aligned ranges. */
     for (uint32_t i = 1; i <= 64; ++i) {
         doe_resource_render_packet range = packet;
         range.vertices[0].offset = (uint64_t)i * 32;
-        assert(native_metal_render_bindings_intern(&cache, &range) == NATIVE_OK);
+        assert(native_metal_render_bindings_intern_index(&cache, &range, &state) == NATIVE_OK);
     }
     stats = native_metal_render_bindings_stats(cache);
     assert(stats.states == 68 && stats.buffers == 67);
@@ -133,7 +135,7 @@ int main(void) {
     assert(different->vertex.buffers[0].offset == 16 && different->vertex.buffers[0].size == 48);
     assert(native_metal_render_bindings_find(cache, &replaced) != view);
     assert(!native_metal_render_bindings_find(cache, &removed)->vertex.buffer_count);
-    assert(native_metal_render_bindings_intern(&cache, &packet) == NATIVE_INVALID_STATE);
+    assert(native_metal_render_bindings_intern_index(&cache, &packet, &state) == NATIVE_INVALID_STATE);
     native_metal_render_bindings_release(cache);
     doe_resource_buffer_release(other); doe_resource_buffer_release(buffer);
     doe_resource_render_pipeline_release(empty_pipeline); doe_resource_render_pipeline_release(pipeline);

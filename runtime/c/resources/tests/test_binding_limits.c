@@ -2,6 +2,7 @@
  * Sparse binding numbers up to maxBindingsPerBindGroup and WebGPU binding
  * slot limits. Host ownership only; native execution is tested separately. */
 #include "fixture.h"
+#include "resolve_group.h"
 
 static doe_resource_layout_entry storage_entry(uint32_t binding, bool dynamic)
 {
@@ -28,13 +29,13 @@ static void test_sparse_bindings(void)
     assert(doe_resource_layout_create(&c, entries, 3, false, &layout) == DOE_RESOURCE_OK);
     doe_resource_binding_limits limits = {256, 256, 65536, 1u << 27};
     doe_resource_bind_group *group;
-    assert(doe_resource_bind_group_create(layout, bindings, 3, &limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layout, bindings, 3, &limits, NULL, &group) == DOE_RESOURCE_OK);
     /* Whole-group resolution is in ascending binding order. */
     doe_resource_binding resolved[3];
     const uint32_t misaligned = 192;
-    assert(doe_resource_bind_group_resolve(group, &misaligned, 1, resolved, 3) == DOE_RESOURCE_ALIGNMENT);
+    assert(resolve_group(group, &misaligned, 1, resolved, 3) == DOE_RESOURCE_ALIGNMENT);
     const uint32_t aligned = 0;
-    assert(doe_resource_bind_group_resolve(group, &aligned, 1, resolved, 3) == DOE_RESOURCE_OK);
+    assert(resolve_group(group, &aligned, 1, resolved, 3) == DOE_RESOURCE_OK);
     assert(resolved[0].binding == 0 && resolved[0].resource.buffer.buffer == buffers[1]);
     assert(resolved[1].binding == 500 && resolved[1].resource.buffer.buffer == buffers[2]);
     assert(resolved[2].binding == 999 && resolved[2].resource.buffer.buffer == buffers[0]);
@@ -236,7 +237,7 @@ static void test_full_group(void)
     assert(doe_resource_layout_create(&c, entries, COUNT, false, &layout) == DOE_RESOURCE_OK);
     doe_resource_binding_limits limits = {256, 256, 65536, 1u << 27};
     doe_resource_bind_group *group;
-    assert(doe_resource_bind_group_create(layout, bindings, COUNT, &limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layout, bindings, COUNT, &limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_resource_binding last;
     assert(doe_resource_bind_group_resolve_binding(group, NULL, 0, COUNT - 1, &last) == DOE_RESOURCE_OK);
     assert(last.resource.buffer.offset == (uint64_t)(COUNT - 1) * 256);

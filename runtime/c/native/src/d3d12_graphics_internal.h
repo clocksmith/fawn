@@ -28,8 +28,6 @@ typedef struct native_d3d12_graphics_snapshot {
 } native_d3d12_graphics_snapshot;
 /* Maps independently compiled stage identities into one canonical public binding
  * list. Module-local resource ordinals never become cross-stage identities. */
-bool native_d3d12_graphics_maps(const native_pipeline *,const native_stage [2],
-    native_d3d12_layout [2],native_d3d12_graphics *);
 bool native_d3d12_graphics_maps_count(const native_pipeline *,const native_stage *,size_t,
     native_d3d12_layout [2],native_d3d12_graphics *);
 /* Called after shared stage-interface validation; source reflection is unchanged. */

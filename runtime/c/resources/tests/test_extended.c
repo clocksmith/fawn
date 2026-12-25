@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "fixture.h"
+#include "resolve_group.h"
 
 static void test_shader_and_compute_pass(void)
 {
@@ -134,18 +135,18 @@ static void test_external_texture(void)
     invalid = doe_resource_external_texture_error(&c);
     assert(invalid);
     binding.resource.external_texture = invalid;
-    assert(doe_resource_bind_group_create(layout, &binding, 1, &binding_limits, &group) == DOE_RESOURCE_UNAVAILABLE);
+    assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &binding_limits, NULL, &group) == DOE_RESOURCE_UNAVAILABLE);
     doe_resource_external_texture_release(invalid);
     binding.resource.external_texture = external;
     doe_resource_external_texture_expire(external);
-    assert(doe_resource_bind_group_create(layout, &binding, 1, &binding_limits, &group) == DOE_RESOURCE_UNAVAILABLE);
+    assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &binding_limits, NULL, &group) == DOE_RESOURCE_UNAVAILABLE);
     assert(doe_resource_external_texture_refresh(external) == DOE_RESOURCE_OK);
-    assert(doe_resource_bind_group_create(layout, &binding, 1, &binding_limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &binding_limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_resource_binding output;
     doe_resource_external_texture_expire(external);
-    assert(doe_resource_bind_group_resolve(group, NULL, 0, &output, 1) == DOE_RESOURCE_UNAVAILABLE);
+    assert(resolve_group(group, NULL, 0, &output, 1) == DOE_RESOURCE_UNAVAILABLE);
     assert(doe_resource_external_texture_refresh(external) == DOE_RESOURCE_OK);
-    assert(doe_resource_bind_group_resolve(group, NULL, 0, &output, 1) == DOE_RESOURCE_OK);
+    assert(resolve_group(group, NULL, 0, &output, 1) == DOE_RESOURCE_OK);
     doe_resource_view_release(view);
     doe_resource_texture_release(texture);
     doe_resource_external_texture_release(external);
@@ -185,7 +186,7 @@ static void test_render_recording(void)
     doe_resource_encoder *encoder;
     doe_resource_render_pass *pass;
     assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-    assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
     assert(doe_resource_render_pass_set_pipeline(pass, pipeline) == DOE_RESOURCE_OK);
     assert(doe_resource_render_pass_set_vertex(pass, 0, vertices, 0, UINT64_MAX) == DOE_RESOURCE_OK);
     assert(doe_resource_render_pass_begin_occlusion(pass, 2) == DOE_RESOURCE_OK);
@@ -261,7 +262,7 @@ static void test_clear_and_abandoned_pass(void)
     doe_resource_encoder *encoder;
     doe_resource_render_pass *pass;
     assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-    assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
     doe_resource_render_pass_release(pass);
     assert(doe_resource_encoder_status(encoder) == DOE_RESOURCE_STATE);
     doe_resource_encoder_release(encoder);
@@ -375,7 +376,7 @@ static void test_pass_rejection_and_unbind(void)
     doe_resource_bind_group *group;
     doe_resource_binding_limits limits = {16, 16, 1024, 1024};
     assert(doe_resource_layout_create(&c, NULL, 0, false, &layout) == DOE_RESOURCE_OK);
-    assert(doe_resource_bind_group_create(layout, NULL, 0, &limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layout, NULL, 0, &limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_resource_dispatch_group binding = {.group = group};
     assert(doe_resource_compute_pass_set_group(pass, 0, &binding) == DOE_RESOURCE_OK);
     doe_resource_bind_group_release(group);
@@ -520,7 +521,7 @@ static void test_rejected_objects_after_finish(void)
     doe_resource_compute_pass *compute = NULL;
     doe_resource_render_pass *render = NULL;
     assert(doe_resource_encoder_begin_compute(encoder, &compute) == DOE_RESOURCE_STATE && !compute);
-    assert(doe_resource_encoder_begin_render(encoder, NULL, &render) == DOE_RESOURCE_STATE && !render);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, NULL, NULL, &render) == DOE_RESOURCE_STATE && !render);
     size_t live = f.live;
     unsigned references = f.device_references;
     f.fail_at = f.allocations;

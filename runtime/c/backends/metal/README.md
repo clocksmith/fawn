@@ -330,7 +330,7 @@ must preserve these seams:
 
 Guarded indirect compute consumes the typed contract in
 [doe_metal_indirect.h](include/doe_metal_indirect.h). The caller compiles the exact
-shared `doe_dispatch_guard_source` for the resolved device bounds and supplies its
+shared `doe_dispatch_guard_source_total` for the resolved device bounds and supplies its
 compiler-selected MSL entry, scratch binding and size slot. This backend does not
 interpret source or accept an unchecked native dispatch request. Each recording
 GPU-copies exactly three uint32 argument words into private scratch, runs that

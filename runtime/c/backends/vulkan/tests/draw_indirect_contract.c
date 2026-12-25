@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "../src/draw_indirect_internal.h"
 #include "../../../common/include/doe_draw_guard.h"
+#include "render_draws.h"
 #include <assert.h>
 #include <stdio.h>
 
@@ -65,43 +66,37 @@ static void vertex_limits(doe_vk_context *context) {
     assert(limits[0] == UINT32_MAX && limits[1] == UINT32_MAX);
 }
 int main(int argc, char **argv) {
-    char source[DOE_VK_DRAW_INDIRECT_SOURCE_CAPACITY] = {0};
+    char source[DOE_VK_DRAW_INDIRECT_BATCH_SOURCE_CAPACITY] = {0};
     size_t length = SIZE_MAX;
-    assert(doe_vk_draw_validator_source(source, sizeof(source), &length) == DOE_VK_OK);
-    assert(length == strlen(source) && strstr(source, "first_instance != 0u") != NULL);
-    assert(strstr(source, "count > count_limit - first") != NULL);
-    assert(strstr(source, "first > count_limit") != NULL && strstr(source, "record[3] = 0u;") != NULL);
+    assert(doe_vk_draw_validator_batch_source(source, sizeof(source), &length) == DOE_VK_OK);
+    assert(length == strlen(source) && strstr(source, "first_instance!=0u") != NULL);
+    assert(strstr(source, "count>count_limit-first") != NULL);
+    assert(strstr(source, "first>count_limit") != NULL && strstr(source, "record[base+3u]=0u;") != NULL);
     /* Mode word 7 bit 1 selects the indexed layout (firstInstance word4, limits
      * words5..6); bit 2 admits nonzero firstInstance, bounded with the count. */
-    assert(strstr(source, "let indexed = (record[7] & 1u) != 0u;") != NULL);
-    assert(strstr(source, "let first_allowed = (record[7] & 2u) != 0u;") != NULL);
-    assert(strstr(source, "(first_instance != 0u && !first_allowed)") != NULL);
-    assert(strstr(source, "instance_count > instance_limit - first_instance") != NULL);
-    assert(strstr(source, "first_instance = record[4];") != NULL && strstr(source, "count_limit = record[5];") != NULL);
-    assert(strstr(source, "instance_limit = record[6];") != NULL && strstr(source, "record[4] = 0u;") != NULL);
+    assert(strstr(source, "let indexed=(record[base+7u]&1u)!=0u;") != NULL);
+    assert(strstr(source, "let first_allowed=(record[base+7u]&2u)!=0u;") != NULL);
+    assert(strstr(source, "(first_instance!=0u && !first_allowed)") != NULL);
+    assert(strstr(source, "instance_count>instance_limit-first_instance") != NULL);
+    assert(strstr(source, "first_instance=record[base+4u];") != NULL && strstr(source, "count_limit=record[base+5u];") != NULL);
+    assert(strstr(source, "instance_limit=record[base+6u];") != NULL && strstr(source, "record[base+4u]=0u;") != NULL);
     if (argc == 2) {
         FILE *file = fopen(argv[1], "wb");
         assert(file != NULL && fwrite(source, 1, length, file) == length && fclose(file) == 0);
     } else assert(argc == 1);
     char before[sizeof(source)];
     memcpy(before, source, sizeof(source));
-    assert(doe_vk_draw_validator_source(source, length, &length) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_draw_validator_batch_source(source, length, &length) == DOE_VK_INVALID_ARGUMENT);
     assert(memcmp(before, source, sizeof(source)) == 0 && length == strlen(before));
-    assert(doe_vk_draw_validator_source(NULL, sizeof(source), &length) == DOE_VK_INVALID_ARGUMENT);
-    assert(doe_vk_draw_validator_source(source, sizeof(source), NULL) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_draw_validator_batch_source(NULL, sizeof(source), &length) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_draw_validator_batch_source(source, sizeof(source), NULL) == DOE_VK_INVALID_ARGUMENT);
     size_t shared_length = 123;
-    assert(doe_draw_argument_source(NULL, sizeof(source), &shared_length) == DOE_DRAW_GUARD_SOURCE_INVALID_ARGUMENT);
+    assert(doe_draw_argument_source_batch(NULL, sizeof(source), &shared_length) == DOE_DRAW_GUARD_SOURCE_INVALID_ARGUMENT);
     assert(shared_length == 123);
-    assert(doe_draw_argument_source(source, 0, &shared_length) == DOE_DRAW_GUARD_SOURCE_TOO_SMALL);
+    assert(doe_draw_argument_source_batch(source, 0, &shared_length) == DOE_DRAW_GUARD_SOURCE_TOO_SMALL);
     assert(shared_length == 123 && memcmp(before, source, sizeof(source)) == 0);
-    assert(doe_draw_argument_source(source, sizeof(source), &shared_length) == DOE_DRAW_GUARD_SOURCE_OK);
+    assert(doe_draw_argument_source_batch(source, sizeof(source), &shared_length) == DOE_DRAW_GUARD_SOURCE_OK);
     assert(shared_length == length && memcmp(before, source, length + 1) == 0);
-    char batch[DOE_VK_DRAW_INDIRECT_BATCH_SOURCE_CAPACITY], shared_batch[DOE_DRAW_ARGUMENT_BATCH_SOURCE_CAPACITY];
-    size_t batch_length=0, shared_batch_length=0;
-    assert(doe_vk_draw_validator_batch_source(batch,sizeof(batch),&batch_length)==DOE_VK_OK);
-    assert(doe_draw_argument_source_batch(shared_batch,sizeof(shared_batch),&shared_batch_length)==DOE_DRAW_GUARD_SOURCE_OK);
-    assert(batch_length==shared_batch_length && memcmp(batch,shared_batch,batch_length+1)==0);
-    assert(doe_vk_draw_validator_batch_source(batch,batch_length,&batch_length)==DOE_VK_INVALID_ARGUMENT);
     doe_vk_caps caps = {.max_workgroup_count = {1, 1, 1}, .max_workgroup_size = {1, 1, 1},
         .max_workgroup_invocations = 1, .max_storage_buffer_range = 32, .max_bind_groups = 1,
         .max_bindings_per_group = 1, .max_storage_buffers_per_stage = 1, .queue_flags = VK_QUEUE_GRAPHICS_BIT,
@@ -116,7 +111,7 @@ int main(int argc, char **argv) {
     doe_vk_context context = {.references = 1, .caps = caps};
     vertex_limits(&context);
     doe_vk_draw_validator *out = (doe_vk_draw_validator *)&context;
-    assert(doe_vk_draw_validator_create(&context, NULL, 0, &out, NULL) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_draw_validator_create_batch(&context, NULL, 0, &out, NULL) == DOE_VK_INVALID_ARGUMENT);
     assert(out == (doe_vk_draw_validator *)&context && context.references == 1);
     doe_vk_pipeline guard = {.context = &context, .references = 1};
     doe_vk_draw_validator validator = {.references=UINT32_MAX,.pipeline=&guard};
@@ -162,7 +157,7 @@ int main(int argc, char **argv) {
     doe_vk_render_pass_draw draw = {.pipeline = &target, .indirect = &indirect,
         .draw = {.viewport = {0, 0, 8, 8, 0, 1}, .scissor = {0, 0, 8, 8}}};
     const doe_vk_clear_color clear = {.float32 = {0, 0, 0, 1}};
-    assert(doe_vk_commands_render_pass(commands, &view, &clear, &draw, 1) == DOE_VK_OUT_OF_MEMORY);
+    assert(render_draws(commands, &view, &clear, &draw, 1) == DOE_VK_OUT_OF_MEMORY);
     assert(allocations == 1 && barriers == 0 && commands->renders == NULL && commands->buffers == NULL);
     assert(arguments.references == 1 && guard.references == 1 && target.references == 2);
     assert(doe_vk_commands_release(commands) == DOE_VK_OK && context.references == 1 && target.references == 1);

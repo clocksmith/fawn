@@ -66,12 +66,6 @@ bool native_d3d12_graphics_maps_count(const native_pipeline *pipeline,const nati
     return true;
 }
 
-bool native_d3d12_graphics_maps(const native_pipeline *pipeline,const native_stage stages[2],
-    native_d3d12_layout out[2],native_d3d12_graphics *maps)
-{
-    return native_d3d12_graphics_maps_count(pipeline,stages,2,out,maps);
-}
-
 native_graphics_limits native_d3d12_interface_limits(void)
 {
     /* Real SM6 pixel semantics plus the FL11+ 32-register stage envelope. */

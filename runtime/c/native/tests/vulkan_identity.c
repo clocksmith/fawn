@@ -108,7 +108,7 @@ static void unchanged_failure(native_backend *adapter, native_result expected)
     memset(&result, 0xa5, sizeof(result));
     memcpy(&saved, &result, sizeof(saved));
     unsigned live = live_contexts;
-    assert(native_backend_device(adapter, &result) == expected);
+    assert(native_backend_device_select(adapter, NULL, false, &result) == expected);
     assert(memcmp(&result, &saved, sizeof(result)) == 0 && live_contexts == live);
 }
 int main(int argc, char **argv)
@@ -128,7 +128,7 @@ int main(int argc, char **argv)
     order[0] = 1;
     order[1] = 0;
     order[2] = 2;
-    assert(native_backend_device(&adapter, &device) == NATIVE_OK);
+    assert(native_backend_device_select(&adapter, NULL, false, &device) == NATIVE_OK);
     assert(device.value.vulkan.options.adapter_selection == DOE_VK_SELECT_IDENTITY);
     assert(!device.value.vulkan.options.adapter_only);
     assert(device.value.vulkan.options.surface_platforms == DOE_VK_SURFACE_XCB);
@@ -156,7 +156,7 @@ int main(int argc, char **argv)
     order[0] = 2;
     order[2] = 0;
     generation = 0;
-    assert(native_backend_device(&adapter, &device) == NATIVE_OK);
+    assert(native_backend_device_select(&adapter, NULL, false, &device) == NATIVE_OK);
     assert(device.value.vulkan.options.adapter_selection == DOE_VK_SELECT_IDENTITY);
     assert(device.value.vulkan.caps.software_adapter && device.value.vulkan.caps.adapter_ordinal == 0);
     native_backend_close(&device);
@@ -203,7 +203,7 @@ int main(int argc, char **argv)
         actual_contexts = true;
         assert(native_backend_open(WGPUBackendType_Vulkan, true, 0, &adapter) == NATIVE_OK);
         assert(adapter.value.vulkan.caps.software_adapter);
-        assert(native_backend_device(&adapter, &device) == NATIVE_OK);
+        assert(native_backend_device_select(&adapter, NULL, false, &device) == NATIVE_OK);
         assert(device.value.vulkan.caps.software_adapter);
         assert(memcmp(&device.value.vulkan.caps.identity, &adapter.value.vulkan.caps.identity,
             sizeof(adapter.value.vulkan.caps.identity)) == 0);

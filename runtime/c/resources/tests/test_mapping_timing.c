@@ -49,7 +49,7 @@ static void compute(bool uniform, enum submission_case scenario)
     doe_resource_binding binding = {.kind=DOE_BIND_BUFFER, .resource.buffer={buffer, 0, 64}};
     doe_resource_binding_limits limits = {16, 16, 256, 256};
     doe_resource_bind_group *group;
-    assert(doe_resource_bind_group_create(layout, &binding, 1, &limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_resource_pipeline_layout *pipeline_layout;
     assert(doe_resource_pipeline_layout_create(&c, &layout, 1, 0, &pipeline_layout) == DOE_RESOURCE_OK);
     uint32_t workgroup[] = {1, 1, 1};
@@ -108,7 +108,7 @@ static void render(unsigned role, bool bundled, enum submission_case scenario)
     doe_resource_encoder *encoder;
     doe_resource_render_pass *pass;
     assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-    assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
     if (bundled) {
         doe_resource_render_bundle_desc signature = {.color_format=desc.color_format, .samples=1};
         doe_resource_bundle_encoder *builder;

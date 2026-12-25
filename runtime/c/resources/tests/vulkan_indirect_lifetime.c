@@ -3,6 +3,8 @@
  * Explicit software ICD only; no CPU argument validation or GPU emulation. */
 #include "vulkan_compute_fixture.h"
 #include "doe_vk_indirect.h"
+#include "resolve_group.h"
+#include "../../common/include/doe_dispatch_guard.h"
 
 static void lower(doe_vk_commands *commands, doe_vk_dispatch_validator *validator,
     const doe_resource_command *record)
@@ -16,7 +18,7 @@ static void lower(doe_vk_commands *commands, doe_vk_dispatch_validator *validato
     assert(record->kind == DOE_COMMAND_DISPATCH || record->kind == DOE_COMMAND_DISPATCH_INDIRECT);
     assert(record->value.dispatch.group_count == 1 && !record->value.dispatch.dynamic_offsets);
     doe_resource_binding resolved;
-    assert(doe_resource_bind_group_resolve(record->value.dispatch.groups[0], NULL, 0,
+    assert(resolve_group(record->value.dispatch.groups[0], NULL, 0,
         &resolved, 1) == DOE_RESOURCE_OK);
     assert(resolved.kind == DOE_BIND_BUFFER && resolved.binding == 0);
     doe_vk_binding_resource binding = {.kind = DOE_VK_BINDING_STORAGE, .value.buffer = {
@@ -50,9 +52,10 @@ int main(int argc, char **argv)
     const doe_resource_config config = {.allocator = {&life, NULL, allocate, deallocate},
         .device = {context, alive, retain, release}};
     const uint32_t requested_limits[] = {2, 3, 4};
-    char source[DOE_VK_INDIRECT_SOURCE_CAPACITY];
+    char source[DOE_DISPATCH_GUARD_SOURCE_CAPACITY];
     size_t length;
-    require(doe_vk_dispatch_validator_source(requested_limits, source, sizeof(source), &length), "guard source");
+    assert(doe_dispatch_guard_source_total(requested_limits, 0, source, sizeof(source), &length) ==
+        DOE_DISPATCH_GUARD_SOURCE_OK);
     doe_shader *shader = compile(&life, source, length, compiler_identity);
     doe_shader_view view;
     assert(doe_shader_borrow(shader, &view) == DOE_SHADER_OK);

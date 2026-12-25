@@ -4,6 +4,7 @@
 #include "vulkan_compute_fixture.h"
 #include "doe_vk_render.h"
 #include "doe_vk_indirect.h"
+#include "resolve_group.h"
 
 enum { DRAW_COUNT = 8, ARGUMENT_WORDS = 30 };
 
@@ -64,7 +65,7 @@ static doe_vk_status lower_pass(doe_vk_commands *commands, doe_vk_draw_validator
             for (size_t component = 0; component < 4; component++)
                 if (packet->state.blend[component] != 0) return DOE_VK_UNSUPPORTED;
             doe_resource_binding resolved;
-            if (doe_resource_bind_group_resolve(packet->groups[0], packet->offsets.values[0],
+            if (resolve_group(packet->groups[0], packet->offsets.values[0],
                 packet->offsets.counts[0], &resolved, 1) != DOE_RESOURCE_OK ||
                 resolved.kind != DOE_BIND_BUFFER || resolved.binding != 0) return DOE_VK_UNSUPPORTED;
             bindings[draw_count] = (doe_vk_binding_resource){.kind = DOE_VK_BINDING_UNIFORM, .value.buffer = {
@@ -110,7 +111,7 @@ static doe_resource_render_pipeline *graphics_pipeline(const doe_resource_config
         .vertex_buffer_count = 3, .vertex_buffers = layouts, .attribute_count = 3, .attributes = attributes,
         .binding_count = 1, .bindings = &binding};
     doe_vk_pipeline *native;
-    require(doe_vk_render_pipeline_create(config->device.identity, &desc, &native, NULL), "graphics pipeline");
+    require(doe_vk_render_pipeline_create_with_vertex_source(config->device.identity, &desc, false, NULL, &native, NULL), "graphics pipeline");
     doe_resource_render_pipeline_desc resource_desc = {.color_format = WGPUTextureFormat_RGBA8Unorm,
         .samples = 1, .vertex_count = 3, .vertices = {{0, 0, WGPUVertexStepMode_Undefined},
             {28, 28, WGPUVertexStepMode_Vertex}, {constant_instance ? 0 : 8, 8, WGPUVertexStepMode_Instance}}};
@@ -132,14 +133,14 @@ int main(int argc, char **argv)
     printf("Resource indirect draw consumer: %s; C ABI9 compute, retained Tint graphics; software only\n", caps.device_name);
     lifecycle life = {0};
     doe_resource_config config = {.allocator = {&life, NULL, allocate, deallocate}, .device = {context, alive, retain, release}};
-    char guard_source[DOE_VK_DRAW_INDIRECT_SOURCE_CAPACITY];
+    char guard_source[DOE_VK_DRAW_INDIRECT_BATCH_SOURCE_CAPACITY];
     size_t guard_length;
-    require(doe_vk_draw_validator_source(guard_source, sizeof(guard_source), &guard_length), "draw guard source");
+    require(doe_vk_draw_validator_batch_source(guard_source, sizeof(guard_source), &guard_length), "draw guard source");
     doe_shader *shader = compile(&life, guard_source, guard_length, argv[4]);
     doe_shader_view shader_view;
     assert(doe_shader_borrow(shader, &shader_view) == DOE_SHADER_OK);
     doe_vk_draw_validator *validator;
-    require(doe_vk_draw_validator_create(context, shader_view.words, shader_view.counts.words, &validator, NULL), "draw guard");
+    require(doe_vk_draw_validator_create_batch(context, shader_view.words, shader_view.counts.words, &validator, NULL), "draw guard");
     doe_shader_release(shader);
     doe_resource_buffer *arguments = buffer(&config, &life, ARGUMENT_WORDS * 4,
         WGPUBufferUsage_Storage | WGPUBufferUsage_Indirect,
@@ -227,7 +228,7 @@ int main(int argc, char **argv)
     const doe_resource_render_targets targets = {.color = view, .color_load = WGPULoadOp_Clear,
         .color_store = WGPUStoreOp_Store, .clear_color = {0, 0, 1, 1}, .occlusion_queries = queries};
     doe_resource_render_pass *pass;
-    assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
     doe_resource_render_state state = *doe_resource_render_pass_state(pass);
     const uint64_t offsets[DRAW_COUNT] = {4, 24, 44, 64, 84, 104, 44, 104};
     for (uint32_t i = 0; i < DRAW_COUNT; i++) {
@@ -277,7 +278,7 @@ int main(int argc, char **argv)
     const doe_resource_command *records = doe_resource_commands_borrow(commands, &count);
     assert(count == 29 && records[0].kind == DOE_COMMAND_DISPATCH);
     doe_resource_binding resolved;
-    assert(doe_resource_bind_group_resolve(records[0].value.dispatch.groups[0], NULL, 0, &resolved, 1) == DOE_RESOURCE_OK);
+    assert(resolve_group(records[0].value.dispatch.groups[0], NULL, 0, &resolved, 1) == DOE_RESOURCE_OK);
     const doe_vk_buffer_binding producer_binding = {doe_resource_buffer_native(resolved.resource.buffer.buffer),
         resolved.resource.buffer.offset, resolved.resource.buffer.size};
     require(doe_vk_commands_dispatch(native_commands, doe_resource_pipeline_native(records[0].value.dispatch.pipeline),

@@ -63,7 +63,7 @@ static void test_bundle_replay_lifetimes(void)
     doe_resource_encoder *encoder;
     doe_resource_render_pass *pass;
     assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-    assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
     assert(doe_resource_render_pass_set_pipeline(pass, caller_pipeline) == DOE_RESOURCE_OK);
     doe_resource_render_state state = *doe_resource_render_pass_state(pass);
     state.blend[0] = 0.25;
@@ -222,7 +222,7 @@ static void test_bundle_replay_rejection(void)
         doe_resource_encoder *encoder;
         doe_resource_render_pass *pass;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
         if (scenario == 1) doe_resource_buffer_destroy(vertices);
         if (scenario == 2) {
             /* Fill the first command/record block; reject the next growth
@@ -276,7 +276,7 @@ static void test_bundle_destroyed_texture_rejects_at_submit(void)
     doe_resource_binding binding = {.kind = DOE_BIND_TEXTURE, .resource.view = sampled_view};
     doe_resource_binding_limits binding_limits = {16, 16, 256, 256};
     doe_resource_bind_group *group;
-    assert(doe_resource_bind_group_create(layout, &binding, 1, &binding_limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &binding_limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_resource_dispatch_group input = {.group = group};
     doe_resource_bundle_encoder *builder = make_encoder(&f);
     assert(doe_resource_bundle_encoder_set_group(builder, 0, &input) == DOE_RESOURCE_OK);
@@ -294,7 +294,7 @@ static void test_bundle_destroyed_texture_rejects_at_submit(void)
     doe_resource_encoder *encoder;
     doe_resource_render_pass *pass;
     assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-    assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
     assert(doe_resource_render_pass_execute_bundles(pass, &bundle, 1) == DOE_RESOURCE_OK);
     assert(doe_resource_render_pass_end(pass) == DOE_RESOURCE_OK);
     doe_resource_commands *commands;
@@ -340,7 +340,7 @@ static void test_bundle_state_reset(void)
         doe_resource_encoder *encoder;
         doe_resource_render_pass *pass;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
         assert(doe_resource_render_pass_set_pipeline(pass, pipeline) == DOE_RESOURCE_OK);
         doe_resource_render_state state = *doe_resource_render_pass_state(pass);
         state.blend[1] = 0.5;
@@ -391,7 +391,7 @@ static void test_empty_bundle_read_only_contract(void)
         doe_resource_encoder *encoder;
         doe_resource_render_pass *pass;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
         doe_resource_status status = doe_resource_render_pass_execute_bundles(pass, &bundle, 1);
         assert(status == (scenario == 2 ? DOE_RESOURCE_OK : DOE_RESOURCE_LAYOUT));
         if (scenario == 2) assert(doe_resource_render_pass_end(pass) == DOE_RESOURCE_OK);

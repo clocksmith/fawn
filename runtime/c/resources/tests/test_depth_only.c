@@ -49,7 +49,7 @@ static void test_depth_stencil_targets(void)
         doe_resource_encoder *encoder;
         doe_resource_render_pass *pass;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
         const doe_resource_render_state *state = doe_resource_render_pass_state(pass);
         assert(state->viewport[2] == (samples == 1 ? 8 : 16));
         assert(state->viewport[3] == (samples == 1 ? 4 : 8));
@@ -116,7 +116,7 @@ static void test_depth_only_draw_bundles(void)
             targets.depth_read_only = true;
         }
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
         doe_resource_status expected = scenario ? DOE_RESOURCE_LAYOUT : DOE_RESOURCE_OK;
         assert(doe_resource_render_pass_execute_bundles(pass, &bundle, 1) == expected);
         doe_resource_render_bundle_release(bundle);
@@ -162,7 +162,7 @@ static void test_depth_only_failures(void)
         else if (scenario == 6) { targets.clear_depth = NAN; expected = DOE_RESOURCE_RANGE; }
         else if (scenario == 7) targets.stencil_load = WGPULoadOp_Clear;
         else expected = DOE_RESOURCE_OK;
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == expected);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == expected);
         if (expected == DOE_RESOURCE_OK) {
             assert(doe_resource_render_pass_end(pass) == DOE_RESOURCE_OK);
             doe_resource_commands *commands;

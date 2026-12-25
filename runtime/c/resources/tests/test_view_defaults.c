@@ -216,7 +216,7 @@ static void test_render_all_actual_aspects(void)
         doe_resource_render_pass *pass = NULL;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
         doe_resource_status expected = i == 2 ? DOE_RESOURCE_LAYOUT : DOE_RESOURCE_OK;
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == expected);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == expected);
         if (pass) {
             assert(doe_resource_render_pass_end(pass) == DOE_RESOURCE_OK);
             doe_resource_render_pass_release(pass);

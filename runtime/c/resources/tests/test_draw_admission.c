@@ -57,7 +57,7 @@ static void run_draw_case(const draw_case *test, bool bundled)
     doe_resource_encoder *encoder;
     doe_resource_render_pass *pass;
     assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-    assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
     doe_resource_status status;
     if (bundled) {
         doe_resource_render_bundle_desc signature = {.color_format = desc.color_format, .samples = 1};
@@ -200,7 +200,7 @@ static void test_index_binding(void)
                 doe_resource_encoder *encoder;
                 doe_resource_render_pass *pass;
                 assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-                assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+                assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
                 status = doe_resource_render_pass_set_index(pass, indices, cases[i].format,
                     cases[i].offset, cases[i].size);
                 /* A rejected setter invalidates the pass; an admitted one leaves it open. */
@@ -235,7 +235,7 @@ static void test_index_binding(void)
         doe_resource_encoder *encoder;
         doe_resource_render_pass *pass;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
         assert(doe_resource_render_pass_set_pipeline(pass, pipeline) == DOE_RESOURCE_OK);
         assert(doe_resource_render_pass_set_index(pass, indices, WGPUIndexFormat_Uint16, 0, 64) == DOE_RESOURCE_OK);
         assert(doe_resource_render_pass_draw_indirect(pass, arguments, 0, indexed) == DOE_RESOURCE_OK);
@@ -300,7 +300,7 @@ static void test_frontend_rejection(void)
     doe_resource_encoder *encoder;
     doe_resource_render_pass *pass;
     assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-    assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
     assert(doe_resource_render_pass_invalidate(pass, DOE_RESOURCE_OK) == DOE_RESOURCE_INVALID_ARGUMENT);
     assert(doe_resource_render_pass_invalidate(pass, DOE_RESOURCE_OUT_OF_MEMORY) == DOE_RESOURCE_OUT_OF_MEMORY);
     assert(doe_resource_render_pass_invalidate(pass, DOE_RESOURCE_UNSUPPORTED) == DOE_RESOURCE_OUT_OF_MEMORY);
@@ -333,7 +333,7 @@ static void test_render_minimums(void)
         doe_resource_binding binding = {.binding = 0, .kind = DOE_BIND_BUFFER, .resource.buffer = {data, 0, 32}};
         doe_resource_binding_limits limits = {16, 16, 64, 64};
         doe_resource_bind_group *group;
-        assert(doe_resource_bind_group_create(layout, &binding, 1, &limits, &group) == DOE_RESOURCE_OK);
+        assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &limits, NULL, &group) == DOE_RESOURCE_OK);
         doe_resource_pipeline_layout *pipeline_layout;
         assert(doe_resource_pipeline_layout_create(&c, &layout, 1, 0, &pipeline_layout) == DOE_RESOURCE_OK);
         doe_resource_binding_minimum required = {0, 0, minimum};
@@ -355,7 +355,7 @@ static void test_render_minimums(void)
         doe_resource_encoder *encoder;
         doe_resource_render_pass *pass;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
         if (bundled) {
             doe_resource_render_bundle_desc signature = {.color_format = desc.color_format, .samples = 1};
             doe_resource_bundle_encoder *builder;

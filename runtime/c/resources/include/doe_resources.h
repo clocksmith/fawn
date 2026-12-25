@@ -211,9 +211,7 @@ doe_resource_status doe_resource_format_aspect_format(WGPUTextureFormat format,
 doe_resource_status doe_resource_format_color_components(WGPUTextureFormat format,
     uint32_t *out);
 
-doe_resource_status doe_resource_texture_validate(const doe_resource_texture_desc *desc,
-    const doe_resource_texture_limits *limits);
-/* Baseline wrapper above disables optional format features. */
+/* Zero `format_features` disables the optional format features. */
 doe_resource_status doe_resource_texture_validate_with_features(const doe_resource_texture_desc *desc,
     const doe_resource_texture_limits *limits, uint32_t format_features);
 typedef struct doe_resource_format_properties {
@@ -344,10 +342,7 @@ typedef struct doe_resource_binding_features {
     bool float32_filterable;
 } doe_resource_binding_features;
 
-doe_resource_status doe_resource_bind_group_create(doe_resource_layout *layout,
-    const doe_resource_binding *bindings, size_t count,
-    const doe_resource_binding_limits *limits, doe_resource_bind_group **out);
-/* NULL features and the basic constructor disable optional binding features. */
+/* NULL features disable the optional binding features. */
 doe_resource_status doe_resource_bind_group_create_with_features(doe_resource_layout *layout,
     const doe_resource_binding *bindings, size_t count,
     const doe_resource_binding_limits *limits, const doe_resource_binding_features *features,
@@ -366,16 +361,11 @@ void doe_resource_bind_group_retain(doe_resource_bind_group *group);
 void doe_resource_bind_group_release(doe_resource_bind_group *group);
 const doe_resource_binding *doe_resource_bind_group_bindings(const doe_resource_bind_group *group,
     size_t *count);
-/* Dynamic offsets ordered by ascending binding. Returns resolved copied views,
- * never mutates group. Output stays unchanged on all failures. */
-doe_resource_status doe_resource_bind_group_resolve(const doe_resource_bind_group *group,
-    const uint32_t *offsets, size_t offset_count,
-    doe_resource_binding *out, size_t capacity);
-/* Whole-group validation of doe_resource_bind_group_resolve without output:
- * liveness, map state and every dynamic offset's alignment and range. */
+/* Whole-group validation without output: liveness, map state and every dynamic
+ * offset's alignment and range. Offsets are ordered by ascending binding. */
 doe_resource_status doe_resource_bind_group_check(const doe_resource_bind_group *group,
     const uint32_t *offsets, size_t offset_count);
-/* The same validated resolution for one binding number, without materializing
+/* Validated resolution of one binding number to a copied view, without materializing
  * the whole group: that binding's liveness, map state and offset only, so
  * callers pair it with doe_resource_bind_group_check. The offsets cover the
  * whole group. Output unchanged on failure. */
@@ -623,8 +613,8 @@ doe_resource_status doe_resource_commands_settle(doe_resource_commands *commands
  * preparation reference, even if the device/dependencies became unavailable.
  * Failed publish/abort transitions leave state and references unchanged. Callers
  * serialize the transaction and dependency mutation and finish it exactly once.
- * claim_program is the reserve+publish convenience. Published claims never
- * return to ordinary eligibility, including after release_program. begin_replay
+ * Published claims never return to ordinary eligibility, including after
+ * release_program. begin_replay
  * revalidates the same live dependencies before each program submission and
  * holds a submission reference; settle_replay follows known completion or a
  * confirmed never-dispatched failure. PENDING keeps the replay open and its own
@@ -635,7 +625,6 @@ doe_resource_status doe_resource_commands_settle(doe_resource_commands *commands
 doe_resource_status doe_resource_commands_reserve_program(doe_resource_commands *commands);
 doe_resource_status doe_resource_commands_publish_program(doe_resource_commands *commands);
 doe_resource_status doe_resource_commands_abort_program(doe_resource_commands *commands);
-doe_resource_status doe_resource_commands_claim_program(doe_resource_commands *commands);
 doe_resource_status doe_resource_commands_begin_replay(doe_resource_commands *commands);
 doe_resource_status doe_resource_commands_settle_replay(doe_resource_commands *commands,
     doe_resource_status terminal_status);

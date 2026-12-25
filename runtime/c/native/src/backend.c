@@ -94,17 +94,6 @@ native_result native_backend_open_shared(WGPUBackendType kind, bool fallback, ui
     return NATIVE_OK;
 }
 
-native_result native_backend_device(const native_backend *adapter, native_backend *out)
-{
-    return native_backend_device_policy(adapter, NULL, out);
-}
-
-native_result native_backend_device_policy(const native_backend *adapter, const DoeNativeDevicePolicy *policy,
-    native_backend *out)
-{
-    return native_backend_device_select(adapter, policy, false, out);
-}
-
 native_result native_backend_device_select(const native_backend *adapter, const DoeNativeDevicePolicy *policy,
     bool external_fd, native_backend *out)
 {

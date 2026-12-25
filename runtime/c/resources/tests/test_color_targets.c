@@ -31,7 +31,7 @@ static doe_resource_status begin(doe_resource_config *c, const doe_resource_rend
     doe_resource_render_pass **pass, doe_resource_encoder **encoder)
 {
     assert(doe_resource_encoder_create(c, encoder) == DOE_RESOURCE_OK);
-    return doe_resource_encoder_begin_render(*encoder, targets, pass);
+    return doe_resource_encoder_begin_render_with_timestamps(*encoder, targets, NULL, pass);
 }
 
 static void expect_pass(doe_resource_config c, const doe_resource_render_targets *targets, doe_resource_status expected)

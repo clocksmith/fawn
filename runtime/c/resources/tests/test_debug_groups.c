@@ -128,7 +128,7 @@ static void test_render_groups(void)
         doe_resource_render_pass *pass;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
         assert(doe_resource_encoder_debug(encoder, DOE_RESOURCE_DEBUG_PUSH) == DOE_RESOURCE_OK);
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
         size_t allocations = f.allocations;
         doe_resource_status expected = DOE_RESOURCE_STATE;
         if (scenario == 0 || scenario == 1) {

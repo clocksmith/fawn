@@ -272,7 +272,7 @@ results or physical qualification.
 
 `doe_vk_occlusion_pool_create` uses the same query state/lease/resolve owner,
 requiring a graphics-capable queue but no timestamp feature. Supply that pool to
-`doe_vk_commands_render_pass_ops` with typed DRAW/BEGIN_OCCLUSION/END_OCCLUSION
+`doe_vk_commands_render_pass_full` with typed DRAW/BEGIN_OCCLUSION/END_OCCLUSION
 operations. The complete span rejects nesting, an unmatched end, an unclosed
 query, out-of-range or duplicate indices before native begin. Each actual written
 slot is reset outside the pass; native query events then bracket the real draws.
@@ -611,14 +611,14 @@ Commands retain the private scratch and both pipelines independently, including
 after caller validator release. Replace a validator whose scratch was poisoned by
 a terminal failed submission; unknown work must remain retained and settled.
 
-`doe_vk_dispatch_validator_source` bounds each axis only. A shader that reads
-`workgroup_index` or `global_invocation_index` also needs the product of the three
-counts bounded, so that the index fits in u32: the native owner gives such a
-pipeline a guard of its own, from `doe_dispatch_guard_source_total`
-(`../../common/include/doe_dispatch_guard.h`).
+The guard text comes from `doe_dispatch_guard_source_total`
+(`../../common/include/doe_dispatch_guard.h`). With a zero total it bounds each
+axis only. A shader that reads `workgroup_index` or `global_invocation_index` also
+needs the product of the three counts bounded, so that the index fits in u32: the
+native owner gives such a pipeline a guard of its own.
 
 Nonindexed draw-indirect uses the same full-pass recorder. Supply the exact
-`doe_vk_draw_validator_source` shader through the compiler owner, then attach a
+`doe_vk_draw_validator_batch_source` shader through the compiler owner, then attach a
 `doe_vk_render_indirect` payload to an ordinary draw snapshot. All draw bindings
 are prepared before argument copies/guards, after preceding producer commands.
 Each indirect draw has distinct command-retained32-byte scratch:16 copied argument

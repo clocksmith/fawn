@@ -84,12 +84,6 @@ doe_resource_status doe_resource_texture_validate_with_features(const doe_resour
     return DOE_RESOURCE_OK;
 }
 
-doe_resource_status doe_resource_texture_validate(const doe_resource_texture_desc *desc,
-    const doe_resource_texture_limits *limits)
-{
-    return doe_resource_texture_validate_with_features(desc, limits, 0);
-}
-
 doe_resource_status doe_resource_texture_create(const doe_resource_config *config,
     const doe_resource_texture_desc *desc, const doe_resource_texture_limits *limits,
     doe_resource_native native, doe_resource_texture **out)

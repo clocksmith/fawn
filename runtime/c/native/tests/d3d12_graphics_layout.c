@@ -108,7 +108,7 @@ int main(void)
         {.group=2,.binding=1,.kind=DOE_BIND_TEXTURE}}};
     native_d3d12_layout layouts[2];
     native_d3d12_graphics maps;
-    assert(native_d3d12_graphics_maps(&pipeline,stages,layouts,&maps));
+    assert(native_d3d12_graphics_maps_count(&pipeline,stages,2, layouts,&maps));
     assert(maps.stages[0].buffer_count==2 && maps.stages[0].buffer_indices[0]==3 && maps.stages[0].buffer_indices[1]==2);
     assert(maps.stages[1].buffer_count==2 && maps.stages[1].buffer_indices[0]==1 && maps.stages[1].buffer_indices[1]==2);
     assert(maps.stages[1].texture_count==1 && maps.stages[1].texture_indices[0]==4);
@@ -119,11 +119,11 @@ int main(void)
     native_d3d12_layout prior[2];
     memcpy(prior,layouts,sizeof(prior));
     pipeline.bindings[3].binding=99;
-    assert(!native_d3d12_graphics_maps(&pipeline,stages,layouts,&maps));
+    assert(!native_d3d12_graphics_maps_count(&pipeline,stages,2, layouts,&maps));
     assert(!memcmp(&maps,&before,sizeof(maps)) && !memcmp(layouts,prior,sizeof(layouts)));
     pipeline.bindings[3].binding=2;
     native_stage swapped[2]={stages[1],stages[0]};
-    assert(!native_d3d12_graphics_maps(&pipeline,swapped,layouts,&maps));
+    assert(!native_d3d12_graphics_maps_count(&pipeline,swapped,2, layouts,&maps));
     assert(!memcmp(&maps,&before,sizeof(maps)));
     assert(native_d3d12_graphics_maps_count(&pipeline,stages,1,layouts,&maps));
     assert(maps.stage_count==1 && maps.stages[0].buffer_count==2 && !maps.stages[1].buffer_count &&

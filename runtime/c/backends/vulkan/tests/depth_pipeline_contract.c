@@ -121,7 +121,7 @@ static void destroy_pipeline(VkDevice device, VkPipeline pipeline, const VkAlloc
 static void rejected(doe_vk_context *context, const doe_vk_render_pipeline_desc *desc) {
     doe_vk_pipeline *sentinel = (doe_vk_pipeline *)context, *out = sentinel;
     unsigned before = modules;
-    assert(doe_vk_render_pipeline_create(context, desc, &out, NULL) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_render_pipeline_create_with_vertex_source(context, desc, false, NULL, &out, NULL) == DOE_VK_INVALID_ARGUMENT);
     assert(out == sentinel && modules == before && context->references == 1);
 }
 int main(void) {
@@ -166,7 +166,7 @@ int main(void) {
     for (expected_stages = 1; expected_stages <= 2; ++expected_stages) {
         desc.fragment = expected_stages == 2 ? shader : (doe_vk_shader){0};
         doe_vk_pipeline *pipeline = NULL;
-        assert(doe_vk_render_pipeline_create(&context, &desc, &pipeline, NULL) == DOE_VK_OK);
+        assert(doe_vk_render_pipeline_create_with_vertex_source(&context, &desc, false, NULL, &pipeline, NULL) == DOE_VK_OK);
         assert(pipeline->color_count == 0 && pipeline->depth_stencil_format == DOE_VK_FORMAT_D32_FLOAT);
         assert(context.references == 2 && modules == destroyed_modules);
         doe_vk_pipeline_release(pipeline);
@@ -179,7 +179,7 @@ int main(void) {
         desc.topology = topologies[i];
         expected_restart = topologies[i] != DOE_VK_LINES;
         doe_vk_pipeline *pipeline = NULL;
-        assert(doe_vk_render_pipeline_create(&context, &desc, &pipeline, NULL) == DOE_VK_OK);
+        assert(doe_vk_render_pipeline_create_with_vertex_source(&context, &desc, false, NULL, &pipeline, NULL) == DOE_VK_OK);
         doe_vk_pipeline_release(pipeline);
     }
     /* Imported vertex modules retain their maintenance5 requirement. */
@@ -187,10 +187,10 @@ int main(void) {
     expected_restart = 0;
     doe_vk_pipeline *points = (doe_vk_pipeline *)&context;
     unsigned modules_before = modules;
-    assert(doe_vk_render_pipeline_create(&context, &desc, &points, NULL) == DOE_VK_UNSUPPORTED);
+    assert(doe_vk_render_pipeline_create_with_vertex_source(&context, &desc, false, NULL, &points, NULL) == DOE_VK_UNSUPPORTED);
     assert(points == (doe_vk_pipeline *)&context && modules == modules_before && context.references == 1);
     context.caps.maintenance5 = true;
-    assert(doe_vk_render_pipeline_create(&context, &desc, &points, NULL) == DOE_VK_OK);
+    assert(doe_vk_render_pipeline_create_with_vertex_source(&context, &desc, false, NULL, &points, NULL) == DOE_VK_OK);
     doe_vk_pipeline_release(points);
     context.caps.maintenance5 = false;
     desc.vertex=(doe_vk_shader){vertex_words,sizeof(vertex_words)/sizeof(*vertex_words),"missing"};
@@ -210,18 +210,18 @@ int main(void) {
     desc.unclipped_depth = true;
     doe_vk_pipeline *clamped = (doe_vk_pipeline *)&context;
     modules_before = modules;
-    assert(doe_vk_render_pipeline_create(&context, &desc, &clamped, NULL) == DOE_VK_UNSUPPORTED);
+    assert(doe_vk_render_pipeline_create_with_vertex_source(&context, &desc, false, NULL, &clamped, NULL) == DOE_VK_UNSUPPORTED);
     assert(clamped == (doe_vk_pipeline *)&context && modules == modules_before && context.references == 1);
     context.caps.depth_clamp = true;
     expected_clamp = 1;
-    assert(doe_vk_render_pipeline_create(&context, &desc, &clamped, NULL) == DOE_VK_OK);
+    assert(doe_vk_render_pipeline_create_with_vertex_source(&context, &desc, false, NULL, &clamped, NULL) == DOE_VK_OK);
     doe_vk_pipeline_release(clamped);
     /* With separate clipping every pipeline clamps, and only this one doesn't clip. */
     context.caps.depth_clip_enable = true;
     for (int clips = 0; clips < 2; ++clips) {
         desc.unclipped_depth = !clips;
         expected_clip = clips;
-        assert(doe_vk_render_pipeline_create(&context, &desc, &clamped, NULL) == DOE_VK_OK);
+        assert(doe_vk_render_pipeline_create_with_vertex_source(&context, &desc, false, NULL, &clamped, NULL) == DOE_VK_OK);
         doe_vk_pipeline_release(clamped);
     }
     context.caps.depth_clip_enable = false;
@@ -231,7 +231,7 @@ int main(void) {
     desc.unclipped_depth = false;
     pipeline_result = -1;
     doe_vk_pipeline *sentinel = (doe_vk_pipeline *)&context, *out = sentinel;
-    assert(doe_vk_render_pipeline_create(&context, &desc, &out, NULL) == DOE_VK_OUT_OF_MEMORY);
+    assert(doe_vk_render_pipeline_create_with_vertex_source(&context, &desc, false, NULL, &out, NULL) == DOE_VK_OUT_OF_MEMORY);
     assert(out == sentinel && modules == destroyed_modules && context.references == 1);
     assert(live_pipelines == 0 && live_passes == 0 && live_layouts == 0);
     puts("PASS genuine depth-only native pipeline packets, optional fragment stage, strip-only primitive restart, WGSL point size without maintenance5 and native-import gate, depthClamp-gated unclipped depth, separate clipping, no color state/attachment, malformed or contradictory admission, output preservation and native failure cleanup");

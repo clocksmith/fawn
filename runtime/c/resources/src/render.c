@@ -255,12 +255,6 @@ void *doe_resource_render_pipeline_native(const doe_resource_render_pipeline *pi
     return pipeline ? pipeline->base.native.handle : NULL;
 }
 
-doe_resource_status doe_resource_encoder_begin_render(doe_resource_encoder *encoder,
-    const doe_resource_render_targets *targets, doe_resource_render_pass **out)
-{
-    return doe_resource_encoder_begin_render_with_timestamps(encoder, targets, NULL, out);
-}
-
 doe_resource_status doe_resource_encoder_begin_render_with_timestamps(doe_resource_encoder *encoder,
     const doe_resource_render_targets *targets, const doe_resource_pass_timestamps *timestamps,
     doe_resource_render_pass **out)

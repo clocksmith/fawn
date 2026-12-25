@@ -4,7 +4,6 @@
 #include <stddef.h>
 #include <string.h>
 
-enum { DOE_DRAW_ARGUMENT_SOURCE_CAPACITY = 1024 };
 typedef enum doe_draw_guard_source_status {
     DOE_DRAW_GUARD_SOURCE_OK, DOE_DRAW_GUARD_SOURCE_INVALID_ARGUMENT,
     DOE_DRAW_GUARD_SOURCE_TOO_SMALL
@@ -35,10 +34,6 @@ typedef enum doe_draw_guard_source_status {
     "        record[2] = 0u;\n        record[3] = 0u;\n" \
     "        if (indexed) {\n            record[4] = 0u;\n        }\n" \
     "    }\n}\n"
-static const char doe_draw_argument_wgsl[] = DOE_DRAW_PREFIX
-    "        first > count_limit || count > count_limit - first ||\n"
-    "        first_instance > instance_limit || instance_count > instance_limit - first_instance) {\n"
-    DOE_DRAW_SUFFIX;
 /* V2 carries exact 64-bit capacities as low/high words. first/count are u32;
  * their mathematical sum has at most one carry, never a wrapped bound. */
 static const char doe_draw_argument_v2_wgsl[] =
@@ -57,14 +52,6 @@ static const char doe_draw_argument_v2_wgsl[] =
 /* Exact retained normalizer text: backends own native capacities, scratch,
  * ordering and completion leases; the compiler alone owns WGSL meaning.
  * Failure preserves caller source/length storage. */
-static inline doe_draw_guard_source_status doe_draw_argument_source(
-    char *out, size_t capacity, size_t *out_length) {
-    if (!out || !out_length) return DOE_DRAW_GUARD_SOURCE_INVALID_ARGUMENT;
-    if (capacity < sizeof(doe_draw_argument_wgsl)) return DOE_DRAW_GUARD_SOURCE_TOO_SMALL;
-    memcpy(out, doe_draw_argument_wgsl, sizeof(doe_draw_argument_wgsl));
-    *out_length = sizeof(doe_draw_argument_wgsl) - 1;
-    return DOE_DRAW_GUARD_SOURCE_OK;
-}
 /* V2 record: original words0..7 plus count-capacity high word8 and instance-
  * capacity high word9. Low-word positions and mode bits retain legacy meaning.
  * Shader source/version and this 40-byte record contract are inseparable. */
@@ -77,7 +64,7 @@ static inline doe_draw_guard_source_status doe_draw_argument_source_v2(
     *out_length = sizeof(doe_draw_argument_v2_wgsl) - 1;
     return DOE_DRAW_GUARD_SOURCE_OK;
 }
-/* Explicit batch entrypoints preserve every legacy byte above. One invocation
+/* Batch entrypoints: one compute invocation
  * owns exactly one complete record; over-dispatch and trailing partial records
  * are inert. Backends bind the cohort's exact span and retain its native leases. */
 enum { DOE_DRAW_ARGUMENT_BATCH_SOURCE_CAPACITY = 2048 };

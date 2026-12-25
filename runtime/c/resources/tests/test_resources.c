@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "fixture.h"
 #include "../src/internal.h"
+#include "resolve_group.h"
 
 static void test_copy_admission(void)
 {
@@ -158,21 +159,21 @@ static void test_texture_layout(void)
 {
     doe_resource_texture_desc desc = texture_desc();
     doe_resource_texture_limits limits = texture_limits();
-    assert(doe_resource_texture_validate(&desc, &limits) == DOE_RESOURCE_OK);
+    assert(doe_resource_texture_validate_with_features(&desc, &limits, 0) == DOE_RESOURCE_OK);
     desc.mip_levels = 5;
-    assert(doe_resource_texture_validate(&desc, &limits) == DOE_RESOURCE_RANGE);
+    assert(doe_resource_texture_validate_with_features(&desc, &limits, 0) == DOE_RESOURCE_RANGE);
     desc.mip_levels = 1;
     desc.samples = 4;
-    assert(doe_resource_texture_validate(&desc, &limits) == DOE_RESOURCE_USAGE); /* no RenderAttachment */
+    assert(doe_resource_texture_validate_with_features(&desc, &limits, 0) == DOE_RESOURCE_USAGE); /* no RenderAttachment */
     desc.format = WGPUTextureFormat_RGBA32Uint; /* cannot multisample */
     desc.usage |= WGPUTextureUsage_RenderAttachment;
-    assert(doe_resource_texture_validate(&desc, &limits) == DOE_RESOURCE_LAYOUT);
+    assert(doe_resource_texture_validate_with_features(&desc, &limits, 0) == DOE_RESOURCE_LAYOUT);
     desc.format = texture_desc().format;
     desc.usage = texture_desc().usage;
     desc.usage |= WGPUTextureUsage_RenderAttachment; /* copy and binding usages are admitted */
-    assert(doe_resource_texture_validate(&desc, &limits) == DOE_RESOURCE_OK);
+    assert(doe_resource_texture_validate_with_features(&desc, &limits, 0) == DOE_RESOURCE_OK);
     desc.usage |= WGPUTextureUsage_StorageBinding;
-    assert(doe_resource_texture_validate(&desc, &limits) == DOE_RESOURCE_LAYOUT);
+    assert(doe_resource_texture_validate_with_features(&desc, &limits, 0) == DOE_RESOURCE_LAYOUT);
     desc = texture_desc();
     doe_resource_texture_copy copy = {.width = 4, .height = 2, .depth_or_layers = 1};
     doe_resource_copy_region region = {.required_bytes = 123};
@@ -185,9 +186,9 @@ static void test_texture_layout(void)
     const WGPUTextureFormat bc_views[2] = {WGPUTextureFormat_BC7RGBAUnormSrgb, WGPUTextureFormat_BC1RGBAUnormSrgb};
     bc.view_formats = bc_views;
     bc.view_format_count = 1;
-    assert(doe_resource_texture_validate(&bc, &limits) == DOE_RESOURCE_OK);
+    assert(doe_resource_texture_validate_with_features(&bc, &limits, 0) == DOE_RESOURCE_OK);
     bc.view_formats = bc_views + 1;
-    assert(doe_resource_texture_validate(&bc, &limits) == DOE_RESOURCE_LAYOUT);
+    assert(doe_resource_texture_validate_with_features(&bc, &limits, 0) == DOE_RESOURCE_LAYOUT);
     /* writeTexture (QUEUE) needs whole blocks; internal NATIVE uploads may end at the edge. */
     bc = texture_desc();
     bc.format = WGPUTextureFormat_BC1RGBAUnorm;
@@ -494,17 +495,17 @@ static void test_binding_layouts(void)
     };
     doe_resource_binding_limits limits = {16, 16, 128, 128};
     doe_resource_bind_group *group;
-    assert(doe_resource_bind_group_create(a, values, 2, &limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(a, values, 2, &limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_resource_binding result[2];
     uint32_t dynamic = 32;
-    assert(doe_resource_bind_group_resolve(group, &dynamic, 1, result, 2) == DOE_RESOURCE_OK);
+    assert(resolve_group(group, &dynamic, 1, result, 2) == DOE_RESOURCE_OK);
     assert(result[0].binding == 2 && result[1].resource.buffer.offset == 48);
     dynamic = 96;
-    assert(doe_resource_bind_group_resolve(group, &dynamic, 1, result, 2) == DOE_RESOURCE_RANGE);
+    assert(resolve_group(group, &dynamic, 1, result, 2) == DOE_RESOURCE_RANGE);
     assert(result[1].resource.buffer.offset == 48);
     dynamic = 1;
-    assert(doe_resource_bind_group_resolve(group, &dynamic, 1, result, 2) == DOE_RESOURCE_ALIGNMENT);
-    assert(doe_resource_bind_group_resolve(group, NULL, 0, result, 2) == DOE_RESOURCE_LAYOUT);
+    assert(resolve_group(group, &dynamic, 1, result, 2) == DOE_RESOURCE_ALIGNMENT);
+    assert(resolve_group(group, NULL, 0, result, 2) == DOE_RESOURCE_LAYOUT);
     doe_resource_buffer_release(buf);
     doe_resource_layout_release(a);
     doe_resource_layout_release(b);
@@ -571,8 +572,9 @@ static void test_program_replay(void)
     doe_resource_commands *commands = copy_commands(&f, source, destination);
     assert(doe_resource_commands_begin_replay(commands) == DOE_RESOURCE_STATE); /* Not claimed. */
     assert(doe_resource_commands_release_program(commands) == DOE_RESOURCE_STATE);
-    assert(doe_resource_commands_claim_program(commands) == DOE_RESOURCE_OK);
-    assert(doe_resource_commands_claim_program(commands) == DOE_RESOURCE_STATE);
+    assert(doe_resource_commands_reserve_program(commands) == DOE_RESOURCE_OK);
+    assert(doe_resource_commands_publish_program(commands) == DOE_RESOURCE_OK);
+    assert(doe_resource_commands_reserve_program(commands) == DOE_RESOURCE_STATE);
     assert(doe_resource_commands_begin_submit(commands) == DOE_RESOURCE_STATE);
     doe_resource_commands_release(commands); /* Public handle gone; the program keeps it. */
     for (int run = 0; run < 3; run++) {
@@ -597,7 +599,8 @@ static void test_program_replay(void)
     doe_resource_buffer *other = buffer(&f, &other_token, 64, WGPUBufferUsage_CopySrc);
     doe_resource_buffer *sink = buffer(&f, &sink_token, 64, WGPUBufferUsage_CopyDst);
     commands = copy_commands(&f, other, sink);
-    assert(doe_resource_commands_claim_program(commands) == DOE_RESOURCE_OK);
+    assert(doe_resource_commands_reserve_program(commands) == DOE_RESOURCE_OK);
+    assert(doe_resource_commands_publish_program(commands) == DOE_RESOURCE_OK);
     doe_resource_commands_release(commands);
     assert(doe_resource_commands_begin_replay(commands) == DOE_RESOURCE_OK);
     assert(doe_resource_commands_release_program(commands) == DOE_RESOURCE_OK);
@@ -614,11 +617,11 @@ static void test_program_replay(void)
     commands = copy_commands(&f, third, fourth);
     assert(doe_resource_commands_begin_submit(commands) == DOE_RESOURCE_OK);
     assert(doe_resource_commands_settle(commands, DOE_RESOURCE_OK) == DOE_RESOURCE_OK);
-    assert(doe_resource_commands_claim_program(commands) == DOE_RESOURCE_STATE);
+    assert(doe_resource_commands_reserve_program(commands) == DOE_RESOURCE_STATE);
     doe_resource_commands_release(commands);
     commands = copy_commands(&f, third, fourth);
     doe_resource_buffer_destroy(fourth);
-    assert(doe_resource_commands_claim_program(commands) == DOE_RESOURCE_UNAVAILABLE);
+    assert(doe_resource_commands_reserve_program(commands) == DOE_RESOURCE_UNAVAILABLE);
     assert(doe_resource_commands_begin_submit(commands) == DOE_RESOURCE_UNAVAILABLE);
     doe_resource_commands_release(commands);
     doe_resource_buffer_release(third);
@@ -671,7 +674,7 @@ static void test_dispatch_lifetime(bool destroyed)
     doe_resource_binding binding = {.binding = 0, .kind = DOE_BIND_BUFFER, .resource.buffer = {buf, 0, UINT64_MAX}};
     doe_resource_binding_limits limits = {16, 16, 64, 64};
     doe_resource_bind_group *group;
-    assert(doe_resource_bind_group_create(layout, &binding, 1, &limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_resource_pipeline_layout *pl;
     assert(doe_resource_pipeline_layout_create(&c, &layout, 1, 0, &pl) == DOE_RESOURCE_OK);
     doe_resource_pipeline *pipeline;
@@ -715,7 +718,7 @@ static void test_pipeline_minimums(void)
         doe_resource_binding binding = {.binding = 0, .kind = DOE_BIND_BUFFER, .resource.buffer = {buf, 0, 32}};
         doe_resource_binding_limits limits = {16, 16, 64, 64};
         doe_resource_bind_group *group;
-        assert(doe_resource_bind_group_create(layout, &binding, 1, &limits, &group) == DOE_RESOURCE_OK);
+        assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &limits, NULL, &group) == DOE_RESOURCE_OK);
         doe_resource_pipeline_layout *pl;
         assert(doe_resource_pipeline_layout_create(&c, &layout, 1, 0, &pl) == DOE_RESOURCE_OK);
         doe_resource_pipeline *pipeline;
@@ -757,7 +760,7 @@ static void test_set_group_without_dispatch(void)
         doe_resource_binding binding = {.binding = 0, .kind = DOE_BIND_BUFFER, .resource.buffer = {buf, 0, UINT64_MAX}};
         doe_resource_binding_limits limits = {16, 16, 64, 64};
         doe_resource_bind_group *group;
-        assert(doe_resource_bind_group_create(layout, &binding, 1, &limits, &group) == DOE_RESOURCE_OK);
+        assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &limits, NULL, &group) == DOE_RESOURCE_OK);
         doe_resource_encoder *encoder;
         doe_resource_compute_pass *pass;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
@@ -799,7 +802,7 @@ static void test_dynamic_dispatch(void)
     doe_resource_binding binding = {.binding = 3, .kind = DOE_BIND_BUFFER, .resource.buffer = {buf, 16, 32}};
     doe_resource_binding_limits limits = {16, 16, 128, 128};
     doe_resource_bind_group *group;
-    assert(doe_resource_bind_group_create(layout, &binding, 1, &limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_resource_pipeline_layout *pl;
     assert(doe_resource_pipeline_layout_create(&c, &layout, 1, 0, &pl) == DOE_RESOURCE_OK);
     doe_resource_pipeline *pipeline;
@@ -908,7 +911,7 @@ static void test_sampler_and_texture_group(void)
     };
     doe_resource_binding_limits binding_limits = {16, 16, 1024, 1024};
     doe_resource_bind_group *group;
-    assert(doe_resource_bind_group_create(layout, bindings, 2, &binding_limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layout, bindings, 2, &binding_limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_resource_view_release(view);
     doe_resource_texture_release(texture);
     doe_resource_sampler_release(sampler);

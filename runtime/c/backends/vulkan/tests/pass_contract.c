@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "../src/render_internal.h"
 #include "../src/query_internal.h"
+#include "render_draws.h"
 #include <assert.h>
 #include <stdio.h>
 #include <math.h>
@@ -144,7 +145,7 @@ int main(void) {
     items[1].draw.scissor[0] = 9;
     doe_vk_commands *commands = recording(&context);
     const doe_vk_clear_color blue = {.float32 = {0, 0, 1, 1}};
-    assert(doe_vk_commands_render_pass(commands, &view, &blue, items, 2) == DOE_VK_INVALID_ARGUMENT);
+    assert(render_draws(commands, &view, &blue, items, 2) == DOE_VK_INVALID_ARGUMENT);
     assert(commands->dispatches == NULL && commands->textures == NULL && commands->renders == NULL);
     assert(pipeline.references == 1 && view.references == 1 && texture.references == 1);
     assert(begins == 0 && barriers == 0);
@@ -158,7 +159,7 @@ int main(void) {
     items[1].bindings = &bad_binding;
     items[1].binding_count = 1;
     commands = recording(&context);
-    assert(doe_vk_commands_render_pass(commands, &view, &blue, items, 2) == DOE_VK_INVALID_ARGUMENT);
+    assert(render_draws(commands, &view, &blue, items, 2) == DOE_VK_INVALID_ARGUMENT);
     assert(begins == 0 && ends == 0 && barriers == 0 && commands->renders == NULL);
     assert(pipeline.references == 2 && bad_pipeline.references == 1);
     assert(doe_vk_commands_release(commands) == DOE_VK_OK && pipeline.references == 1);
@@ -168,14 +169,14 @@ int main(void) {
     items[1].draw.override_blend_constant = true;
     items[1].draw.blend_constant[0] = NAN;
     commands = recording(&context);
-    assert(doe_vk_commands_render_pass(commands, &view, &blue, items, 2) == DOE_VK_INVALID_ARGUMENT);
+    assert(render_draws(commands, &view, &blue, items, 2) == DOE_VK_INVALID_ARGUMENT);
     assert(commands->dispatches == NULL && commands->renders == NULL && begins == 0);
     assert(doe_vk_commands_release(commands) == DOE_VK_OK);
     const float dynamic_blend[4] = {0.25f, 0.5f, 0.75f, 1};
     memcpy(items[1].draw.blend_constant, dynamic_blend, sizeof(dynamic_blend));
     barriers = 0;
     commands = recording(&context);
-    assert(doe_vk_commands_render_pass(commands, &view, &blue, items, 2) == DOE_VK_OK);
+    assert(render_draws(commands, &view, &blue, items, 2) == DOE_VK_OK);
     assert(begins == 1 && ends == 1 && draws == 2 && !inside && barriers == 2);
     assert(pipeline_binds==1 && viewports==1 && scissors==2 && blends==2);
     assert(commands->renders->next == NULL && pipeline.references == 2 && view.references == 2 && texture.references == 2);
@@ -183,7 +184,7 @@ int main(void) {
     assert(doe_vk_commands_release(commands) == DOE_VK_OK);
     assert(destroyed == 1 && context.references == 1 && pipeline.references == 1 && texture.references == 1 && initialized == 0);
     commands = recording(&context);
-    assert(doe_vk_commands_render_pass(commands, &view, &blue, NULL, 0) == DOE_VK_OK);
+    assert(render_draws(commands, &view, &blue, NULL, 0) == DOE_VK_OK);
     assert(begins == 2 && ends == 2 && draws == 2);
     assert(doe_vk_commands_release(commands) == DOE_VK_OK);
     assert(destroyed == 2 && context.references == 1);
@@ -193,12 +194,12 @@ int main(void) {
     items[0].vertex_buffer_count = 1;
     commands = recording(&context);
     draws = 0;
-    assert(doe_vk_commands_render_pass(commands, &view, &blue, items, 1) == DOE_VK_OK);
+    assert(render_draws(commands, &view, &blue, items, 1) == DOE_VK_OK);
     assert(commands->buffers == NULL && draws == 1);
     assert(doe_vk_commands_release(commands) == DOE_VK_OK);
     pipeline.vertex_attribute_end[0] = 4;
     commands = recording(&context);
-    assert(doe_vk_commands_render_pass(commands, &view, &blue, items, 1) == DOE_VK_INVALID_ARGUMENT);
+    assert(render_draws(commands, &view, &blue, items, 1) == DOE_VK_INVALID_ARGUMENT);
     assert(commands->dispatches == NULL && commands->renders == NULL);
     assert(doe_vk_commands_release(commands) == DOE_VK_OK);
     pipeline.vertex_attribute_end[0] = 0;
@@ -216,47 +217,48 @@ int main(void) {
         {.kind = DOE_VK_RENDER_BEGIN_OCCLUSION, .value.query_index = 2},
         {.kind = DOE_VK_RENDER_END_OCCLUSION}
     };
+    const doe_vk_render_pass_desc pass = {.color = &view, .clear_color = &blue};
     commands = recording(&context);
     pool.kind = DOE_VK_QUERY_TIMESTAMP;
-    assert(doe_vk_commands_render_pass_ops(commands, &view, &blue, &pool, ops, 5) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_commands_render_pass_full(commands, &pass, &pool, ops, 5) == DOE_VK_INVALID_ARGUMENT);
     assert(commands->queries == NULL && begins == 2 && resets == 0);
     assert(doe_vk_commands_release(commands) == DOE_VK_OK);
     pool.kind = DOE_VK_QUERY_OCCLUSION;
     commands = recording(&context);
     ops[1].kind = DOE_VK_RENDER_BEGIN_OCCLUSION;
     ops[1].value.query_index = 1;
-    assert(doe_vk_commands_render_pass_ops(commands, &view, &blue, &pool, ops, 5) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_commands_render_pass_full(commands, &pass, &pool, ops, 5) == DOE_VK_INVALID_ARGUMENT);
     assert(commands->queries == NULL && begins == 2 && resets == 0);
     assert(doe_vk_commands_release(commands) == DOE_VK_OK);
     commands = recording(&context);
     ops[1].kind = (doe_vk_render_operation)99;
-    assert(doe_vk_commands_render_pass_ops(commands, &view, &blue, &pool, ops, 5) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_commands_render_pass_full(commands, &pass, &pool, ops, 5) == DOE_VK_INVALID_ARGUMENT);
     assert(commands->queries == NULL && begins == 2 && resets == 0);
     assert(doe_vk_commands_release(commands) == DOE_VK_OK);
     ops[1] = (doe_vk_render_pass_op){.kind = DOE_VK_RENDER_DRAW, .value.draw = items[0]};
     commands = recording(&context);
     ops[3].value.query_index = 0;
-    assert(doe_vk_commands_render_pass_ops(commands, &view, &blue, &pool, ops, 5) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_commands_render_pass_full(commands, &pass, &pool, ops, 5) == DOE_VK_INVALID_ARGUMENT);
     assert(commands->queries == NULL && begins == 2 && resets == 0);
     assert(doe_vk_commands_release(commands) == DOE_VK_OK);
     ops[3].value.query_index = 2;
     commands = recording(&context);
-    assert(doe_vk_commands_render_pass_ops(commands, &view, &blue, &pool, ops, 4) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_commands_render_pass_full(commands, &pass, &pool, ops, 4) == DOE_VK_INVALID_ARGUMENT);
     assert(commands->queries == NULL && begins == 2 && resets == 0);
     assert(doe_vk_commands_release(commands) == DOE_VK_OK);
     commands = recording(&context);
-    assert(doe_vk_commands_render_pass_ops(commands, &view, &blue, &pool, ops + 2, 3) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_commands_render_pass_full(commands, &pass, &pool, ops + 2, 3) == DOE_VK_INVALID_ARGUMENT);
     assert(commands->queries == NULL && begins == 2 && resets == 0);
     assert(doe_vk_commands_release(commands) == DOE_VK_OK);
     commands = recording(&context);
     ops[1].value.draw.draw.scissor[0] = 9;
-    assert(doe_vk_commands_render_pass_ops(commands, &view, &blue, &pool, ops, 5) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_commands_render_pass_full(commands, &pass, &pool, ops, 5) == DOE_VK_INVALID_ARGUMENT);
     assert(commands->queries == NULL && begins == 2 && resets == 0);
     assert(doe_vk_commands_release(commands) == DOE_VK_OK);
     ops[1].value.draw = items[0];
     commands = recording(&context);
     draws = 0;
-    assert(doe_vk_commands_render_pass_ops(commands, &view, &blue, &pool, ops, 5) == DOE_VK_OK);
+    assert(doe_vk_commands_render_pass_full(commands, &pass, &pool, ops, 5) == DOE_VK_OK);
     assert(begins == 3 && ends == 3 && draws == 1 && resets == 2 && query_begins == 2 && query_ends == 2);
     assert(!query_active && pool.references == 2 && pool.recording_owner == commands);
     assert(query_states[0] == DOE_VK_QUERY_UNRESET && query_states[2] == DOE_VK_QUERY_UNRESET);
@@ -270,7 +272,7 @@ int main(void) {
         ops[1].value.draw = items[0];
         ops[1].value.draw.draw.viewport[2 + axis] = 0;
         commands = recording(&context);
-        assert(doe_vk_commands_render_pass_ops(commands, &view, &blue, &pool, ops, 3) == DOE_VK_OK);
+        assert(doe_vk_commands_render_pass_full(commands, &pass, &pool, ops, 3) == DOE_VK_OK);
         assert(draws == 1 && !inside && !query_active);
         assert(commands->queries->states[0] == DOE_VK_QUERY_WRITTEN);
         assert(doe_vk_commands_release(commands) == DOE_VK_OK);

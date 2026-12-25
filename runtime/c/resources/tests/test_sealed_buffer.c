@@ -57,7 +57,7 @@ static void test_rejected_operations_stay_sealed(void)
     };
     doe_resource_binding_limits limits = {16, 16, 256, 256};
     doe_resource_bind_group *group = NULL;
-    assert(doe_resource_bind_group_create(layout, bindings, 2, &limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layout, bindings, 2, &limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_resource_pipeline_layout *playout = NULL;
     assert(doe_resource_pipeline_layout_create(&c, &layout, 1, 0, &playout) == DOE_RESOURCE_OK);
     native_token t_pipe = {0};
@@ -167,7 +167,7 @@ static void test_pre_seal_submit_unseals_and_oom_propagates(void)
     doe_resource_binding binding = {.binding = 0, .kind = DOE_BIND_BUFFER, .resource.buffer = {buf, 0, 64}};
     doe_resource_binding_limits limits = {16, 16, 256, 256};
     doe_resource_bind_group *group = NULL;
-    assert(doe_resource_bind_group_create(layout, &binding, 1, &limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_resource_pipeline_layout *playout = NULL;
     assert(doe_resource_pipeline_layout_create(&c, &layout, 1, 0, &playout) == DOE_RESOURCE_OK);
     uint32_t wg[3] = {1, 1, 1};

@@ -41,8 +41,4 @@ static inline doe_dispatch_guard_source_status doe_dispatch_guard_source_total(
     *out_length = (size_t)length;
     return DOE_DISPATCH_GUARD_SOURCE_OK;
 }
-static inline doe_dispatch_guard_source_status doe_dispatch_guard_source(
-    const uint32_t limits[3], char *out, size_t capacity, size_t *out_length) {
-    return doe_dispatch_guard_source_total(limits, 0, out, capacity, out_length);
-}
 #endif

@@ -112,17 +112,19 @@ int main(int argc, char **argv)
         .vertex_buffers=&vertex_layout, .attributes=&attribute
     };
     doe_vk_pipeline *pipeline = NULL;
-    require(doe_vk_render_pipeline_create(context, &pipeline_desc, &pipeline, &error), "C graphics pipeline");
+    require(doe_vk_render_pipeline_create_with_vertex_source(context, &pipeline_desc, false, NULL, &pipeline, &error), "C graphics pipeline");
     doe_shader_release(shader);
     doe_vk_commands *commands = NULL;
     require(doe_vk_commands_create(context, &commands, &error), "commands");
     const doe_vk_clear_color blue = {.float32={0,0,1,1}};
-    require(doe_vk_commands_clear_color(commands, view, blue), "clear");
+    require(doe_vk_commands_render_pass_full(commands, &(doe_vk_render_pass_desc){.color = view, .clear_color = &blue}, NULL, NULL, 0), "clear");
     const doe_vk_buffer_binding vertex_binding = {vertices,0,sizeof(positions)};
     const doe_vk_render_draw draw = {.vertex_count=6, .instance_count=1,
         .viewport={0,0,8,8,0,1}, .scissor={0,0,8,8},
         .viewport_convention=DOE_VK_VIEWPORT_WEBGPU};
-    require(doe_vk_commands_draw(commands,pipeline,view,NULL,0,&vertex_binding,1,&draw), "draw");
+    const doe_vk_render_pass_op op = {.kind=DOE_VK_RENDER_DRAW, .value.draw={.pipeline=pipeline,
+        .vertices=&vertex_binding, .vertex_buffer_count=1, .draw=draw}};
+    require(doe_vk_commands_render_pass_full(commands, &(doe_vk_render_pass_desc){.color = view}, NULL, &op, 1), "draw");
     const doe_vk_texture_region region = {.extent={8,8,1}};
     const doe_vk_texture_buffer_layout packed = {0};
     require(doe_vk_commands_read_texture(commands,target,region,readback,packed), "readback");

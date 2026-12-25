@@ -24,7 +24,7 @@ int main(void)
     const uint32_t limits[3] = {7,11,13};
     char source[DOE_DISPATCH_GUARD_SOURCE_CAPACITY];
     size_t size = 0;
-    assert(doe_dispatch_guard_source(limits,source,sizeof(source),&size) == DOE_DISPATCH_GUARD_SOURCE_OK);
+    assert(doe_dispatch_guard_source_total(limits,0, source,sizeof(source),&size) == DOE_DISPATCH_GUARD_SOURCE_OK);
     /* Standalone conservative semantic policy: this guard uses no uniform
      * layout extension or extended binding number. Native policy stays owned
      * by native_shader_semantic_flags, not duplicated in this control. */

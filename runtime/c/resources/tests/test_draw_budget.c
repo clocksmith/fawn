@@ -32,7 +32,7 @@ static void begin(budget_fixture *b, bool present, uint64_t maximum)
     assert(doe_resource_encoder_create(&c, &b->encoder) == DOE_RESOURCE_OK);
     doe_resource_render_targets targets = {.color = b->view, .color_load = WGPULoadOp_Clear,
         .color_store = WGPUStoreOp_Store, .max_draw_count = maximum, .has_max_draw_count = present};
-    assert(doe_resource_encoder_begin_render(b->encoder, &targets, &b->pass) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(b->encoder, &targets, NULL, &b->pass) == DOE_RESOURCE_OK);
     assert(doe_resource_render_pass_set_pipeline(b->pass, b->pipeline) == DOE_RESOURCE_OK);
     assert(doe_resource_render_pass_set_index(b->pass, b->arguments, WGPUIndexFormat_Uint16, 0, 20) == DOE_RESOURCE_OK);
     assert(b->pass->state.targets.has_max_draw_count);

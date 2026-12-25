@@ -74,7 +74,7 @@ static void test_buffer_scope(void)
         assert(doe_resource_layout_create(&c, entries, 2, false, &layout) == DOE_RESOURCE_OK);
         doe_resource_binding_limits limits = {16, 16, 256, 256};
         doe_resource_bind_group *group;
-        assert(doe_resource_bind_group_create(layout, bindings, 2, &limits, &group) == DOE_RESOURCE_OK);
+        assert(doe_resource_bind_group_create_with_features(layout, bindings, 2, &limits, NULL, &group) == DOE_RESOURCE_OK);
         uint32_t offset = 64;
         doe_resource_dispatch_group dispatch = {group, scenario == 6 ? &offset : NULL, scenario == 6 ? 1 : 0};
         check_dispatch(&f, &layout, &dispatch, 1, scenario >= 7 ? buffers[0] : NULL, expected);
@@ -105,7 +105,7 @@ static void test_cross_group_scope(void)
     doe_resource_binding binding = {.kind = DOE_BIND_BUFFER, .resource.buffer = {storage, 0, 64}};
     doe_resource_binding_limits limits = {16, 16, 256, 256};
     doe_resource_bind_group *group;
-    assert(doe_resource_bind_group_create(layout, &binding, 1, &limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &limits, NULL, &group) == DOE_RESOURCE_OK);
     uint32_t offsets[2] = {0, 64};
     doe_resource_dispatch_group groups[2] = {{group, &offsets[0], 1}, {group, &offsets[1], 1}};
     doe_resource_layout *layouts[2] = {layout, layout};
@@ -195,7 +195,7 @@ static void test_texture_scope(void)
         assert(doe_resource_layout_create(&c, entries, 2, false, &layout) == DOE_RESOURCE_OK);
         doe_resource_binding_limits limits = {16, 16, 256, 256};
         doe_resource_bind_group *group;
-        assert(doe_resource_bind_group_create(layout, bindings, 2, &limits, &group) == DOE_RESOURCE_OK);
+        assert(doe_resource_bind_group_create_with_features(layout, bindings, 2, &limits, NULL, &group) == DOE_RESOURCE_OK);
         doe_resource_dispatch_group dispatch = {group, NULL, 0};
         check_dispatch(&f, &layout, &dispatch, 1, NULL, expected);
         doe_resource_bind_group_release(group);
@@ -225,7 +225,7 @@ static void test_empty_layout_holes(void)
     doe_resource_binding binding = {.kind = DOE_BIND_BUFFER, .resource.buffer = {storage, 0, 64}};
     doe_resource_binding_limits limits = {16, 16, 256, 256};
     doe_resource_bind_group *group;
-    assert(doe_resource_bind_group_create(layouts[2], &binding, 1, &limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layouts[2], &binding, 1, &limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_resource_pipeline_layout *layout;
     assert(doe_resource_pipeline_layout_create(&c, layouts, 3, 0, &layout) == DOE_RESOURCE_OK);
     assert(!doe_resource_pipeline_layout_group_required(layout, 0));
@@ -289,7 +289,7 @@ static void test_binding_visibility(void)
         assert(doe_resource_layout_create(&c, entries, 2, false, &layout) == DOE_RESOURCE_OK);
         doe_resource_binding_limits limits = {16, 16, 256, 256};
         doe_resource_bind_group *group;
-        assert(doe_resource_bind_group_create(layout, bindings, 2, &limits, &group) == DOE_RESOURCE_OK);
+        assert(doe_resource_bind_group_create_with_features(layout, bindings, 2, &limits, NULL, &group) == DOE_RESOURCE_OK);
         doe_resource_dispatch_group input = {group, NULL, 0};
         check_dispatch(&f, &layout, &input, 1, NULL,
             scenario == 2 || scenario == 3 ? DOE_RESOURCE_ALIAS : DOE_RESOURCE_OK);

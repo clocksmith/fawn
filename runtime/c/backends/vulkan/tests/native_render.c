@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "../include/doe_vk_render.h"
+#include "render_draws.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -77,7 +78,7 @@ int main(int argc, char **argv) {
         .vertex_buffer_count = 2, .attribute_count = 3, .vertex_buffers = vertex_layout, .attributes = attributes,
         .binding_count = 1, .bindings = &layout };
     doe_vk_pipeline *pipeline = NULL;
-    require(doe_vk_render_pipeline_create(context, &desc, &pipeline, &error), "graphics pipeline");
+    require(doe_vk_render_pipeline_create_with_vertex_source(context, &desc, false, NULL, &pipeline, &error), "graphics pipeline");
     doe_vk_texture_desc depth_desc = texture_desc;
     depth_desc.format = DOE_VK_FORMAT_D32_FLOAT_S8_UINT;
     depth_desc.usage = DOE_VK_TEXTURE_DEPTH_STENCIL_ATTACHMENT;
@@ -101,14 +102,14 @@ int main(int argc, char **argv) {
     depth_pipeline_desc.stencil_front = (doe_vk_stencil_face){0, 2, 0, 7};
     depth_pipeline_desc.stencil_back = depth_pipeline_desc.stencil_front;
     doe_vk_pipeline *depth_write = NULL, *depth_read = NULL, *stencil_read = NULL;
-    require(doe_vk_render_pipeline_create(context, &depth_pipeline_desc, &depth_write, &error), "depth/stencil write pipeline");
+    require(doe_vk_render_pipeline_create_with_vertex_source(context, &depth_pipeline_desc, false, NULL, &depth_write, &error), "depth/stencil write pipeline");
     depth_pipeline_desc.depth_write = false;
     depth_pipeline_desc.stencil_write_mask = 0;
     depth_pipeline_desc.stencil_front = (doe_vk_stencil_face){0, 0, 0, 2};
     depth_pipeline_desc.stencil_back = depth_pipeline_desc.stencil_front;
-    require(doe_vk_render_pipeline_create(context, &depth_pipeline_desc, &depth_read, &error), "depth/stencil read pipeline");
+    require(doe_vk_render_pipeline_create_with_vertex_source(context, &depth_pipeline_desc, false, NULL, &depth_read, &error), "depth/stencil read pipeline");
     depth_pipeline_desc.depth_compare = 7;
-    require(doe_vk_render_pipeline_create(context, &depth_pipeline_desc, &stencil_read, &error), "stencil-only compare pipeline");
+    require(doe_vk_render_pipeline_create_with_vertex_source(context, &depth_pipeline_desc, false, NULL, &stencil_read, &error), "stencil-only compare pipeline");
     doe_vk_texture_desc msaa_color_desc = texture_desc;
     msaa_color_desc.usage = DOE_VK_TEXTURE_COLOR_ATTACHMENT;
     msaa_color_desc.sample_count = 4;
@@ -126,13 +127,13 @@ int main(int argc, char **argv) {
     msaa_desc.depth_test = msaa_desc.depth_write = true;
     msaa_desc.depth_compare = 1;
     doe_vk_pipeline *msaa_pipeline = NULL, *masked_pipeline = NULL, *alpha_pipeline = NULL;
-    require(doe_vk_render_pipeline_create(context, &msaa_desc, &msaa_pipeline, &error), "4x pipeline");
+    require(doe_vk_render_pipeline_create_with_vertex_source(context, &msaa_desc, false, NULL, &msaa_pipeline, &error), "4x pipeline");
     msaa_desc.override_sample_mask = true;
     msaa_desc.sample_mask = 0;
-    require(doe_vk_render_pipeline_create(context, &msaa_desc, &masked_pipeline, &error), "zero sample mask pipeline");
+    require(doe_vk_render_pipeline_create_with_vertex_source(context, &msaa_desc, false, NULL, &masked_pipeline, &error), "zero sample mask pipeline");
     msaa_desc.override_sample_mask = false;
     msaa_desc.alpha_to_coverage = true;
-    require(doe_vk_render_pipeline_create(context, &msaa_desc, &alpha_pipeline, &error), "alpha-to-coverage pipeline");
+    require(doe_vk_render_pipeline_create_with_vertex_source(context, &msaa_desc, false, NULL, &alpha_pipeline, &error), "alpha-to-coverage pipeline");
     doe_vk_buffer *msaa_readback = NULL, *alpha_vertices = NULL;
     require(doe_vk_buffer_create(context, 1280, DOE_VK_BUFFER_COPY_DST,
         DOE_VK_MEMORY_HOST, &msaa_readback, &error), "4x results");
@@ -151,7 +152,7 @@ int main(int argc, char **argv) {
     depth_only_desc.depth_test = depth_only_desc.depth_write = true;
     depth_only_desc.depth_compare = 1;
     doe_vk_pipeline *depth_only_pipeline = NULL;
-    require(doe_vk_render_pipeline_create(context, &depth_only_desc, &depth_only_pipeline, &error), "vertex-only depth pipeline");
+    require(doe_vk_render_pipeline_create_with_vertex_source(context, &depth_only_desc, false, NULL, &depth_only_pipeline, &error), "vertex-only depth pipeline");
     doe_vk_buffer *depth_only_readback = NULL;
     require(doe_vk_buffer_create(context, 256, DOE_VK_BUFFER_COPY_DST,
         DOE_VK_MEMORY_HOST, &depth_only_readback, &error), "depth-only oracle");
@@ -172,7 +173,7 @@ int main(int argc, char **argv) {
     };
     pass_draws[1].draw.scissor[0] = 4;
     pass_draws[1].draw.scissor[3] = 4;
-    require(doe_vk_commands_render_pass(commands, view, &blue, pass_draws, 2), "one clear/two-draw pass");
+    require(render_draws(commands, view, &blue, pass_draws, 2), "one clear/two-draw pass");
     doe_vk_query_pool *queries = NULL;
     doe_vk_buffer *query_output = NULL;
     require(doe_vk_occlusion_pool_create(context, 4, &queries, &error), "occlusion pool");
@@ -192,13 +193,13 @@ int main(int argc, char **argv) {
         {.kind = DOE_VK_RENDER_END_OCCLUSION}
     };
     ops[6].value.draw.draw.scissor[2] = 0;
-    require(doe_vk_commands_render_pass_ops(commands, view, NULL, queries, ops, 8), "hit/empty/clipped occlusion pass");
+    require(doe_vk_commands_render_pass_full(commands, &(doe_vk_render_pass_desc){.color = view}, queries, ops, 8), "hit/empty/clipped occlusion pass");
     require(doe_vk_commands_resolve_queries(commands, queries, 0, 4, query_output, 0), "first occlusion resolve");
     const doe_vk_render_pass_op reused[2] = {
         {.kind = DOE_VK_RENDER_BEGIN_OCCLUSION, .value.query_index = 0},
         {.kind = DOE_VK_RENDER_END_OCCLUSION}
     };
-    require(doe_vk_commands_render_pass_ops(commands, view, NULL, queries, reused, 2), "later pass index reuse");
+    require(doe_vk_commands_render_pass_full(commands, &(doe_vk_render_pass_desc){.color = view}, queries, reused, 2), "later pass index reuse");
     require(doe_vk_commands_resolve_queries(commands, queries, 0, 4, query_output, 32), "reused occlusion resolve");
     doe_vk_query_pool_release(queries);
     const doe_vk_texture_region region = {.extent = {8, 8, 1}};
@@ -211,7 +212,7 @@ int main(int argc, char **argv) {
     pass_draws[1].draw.blend_constant[2] = 1;
     pass_draws[1].draw.blend_constant[3] = 1;
     pass_draws[1].draw.scissor[3] = 8;
-    require(doe_vk_commands_render_pass(commands, view, NULL, pass_draws, 2), "two dynamic blend constants");
+    require(render_draws(commands, view, NULL, pass_draws, 2), "two dynamic blend constants");
     require(doe_vk_commands_read_texture(commands, texture, region, blend_readback, packed), "blend pixels");
     require(doe_vk_commands_initialize_attachment(commands, depth_view), "standalone depth/stencil zero publication");
     doe_vk_render_pass_desc depth_pass = {.color = view, .clear_color = &blue,

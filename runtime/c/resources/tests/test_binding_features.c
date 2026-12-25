@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "fixture.h"
+#include "resolve_group.h"
 
 static void check_sample_class(WGPUTextureFormat format, WGPUTextureAspect aspect,
     WGPUTextureSampleType expected, bool optional_filter)
@@ -26,14 +27,14 @@ static void check_sample_class(WGPUTextureFormat format, WGPUTextureAspect aspec
     doe_resource_layout *layout;
     doe_resource_bind_group *group;
     assert(doe_resource_layout_create(&c, &entry, 1, false, &layout) == DOE_RESOURCE_OK);
-    assert(doe_resource_bind_group_create(layout, &binding, 1, &limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_resource_bind_group_release(group);
     doe_resource_layout_release(layout);
     entry.sample_type = WGPUTextureSampleType_Float;
     assert(doe_resource_layout_create(&c, &entry, 1, false, &layout) == DOE_RESOURCE_OK);
     group = (void *)(uintptr_t)1;
     size_t allocations = f.allocations;
-    assert(doe_resource_bind_group_create(layout, &binding, 1, &limits, &group) == DOE_RESOURCE_LAYOUT);
+    assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &limits, NULL, &group) == DOE_RESOURCE_LAYOUT);
     assert(group == (void *)(uintptr_t)1 && f.allocations == allocations);
     doe_resource_binding_features features = {.float32_filterable = true};
     doe_resource_status status = doe_resource_bind_group_create_with_features(layout, &binding, 1,
@@ -42,7 +43,7 @@ static void check_sample_class(WGPUTextureFormat format, WGPUTextureAspect aspec
         assert(status == DOE_RESOURCE_OK);
         features.float32_filterable = false;
         doe_resource_binding resolved;
-        assert(doe_resource_bind_group_resolve(group, NULL, 0, &resolved, 1) == DOE_RESOURCE_OK);
+        assert(resolve_group(group, NULL, 0, &resolved, 1) == DOE_RESOURCE_OK);
         assert(resolved.resource.view == view);
         doe_resource_bind_group_release(group);
     } else {
@@ -77,7 +78,7 @@ static void check_sampler_filter(void)
         assert(!normalized->label.data);
         doe_resource_binding binding = {.kind = DOE_BIND_SAMPLER, .resource.sampler = sampler};
         doe_resource_bind_group *group = NULL;
-        doe_resource_status status = doe_resource_bind_group_create(layout, &binding, 1, &limits, &group);
+        doe_resource_status status = doe_resource_bind_group_create_with_features(layout, &binding, 1, &limits, NULL, &group);
         assert(status == (mode ? DOE_RESOURCE_LAYOUT : DOE_RESOURCE_OK));
         if (group) doe_resource_bind_group_release(group);
         doe_resource_sampler_release(sampler);
@@ -189,7 +190,7 @@ static doe_resource_status external_view_status(WGPUTextureFormat format, uint32
     doe_resource_binding binding = {.kind = DOE_BIND_TEXTURE, .resource.view = view};
     doe_resource_binding_limits limits = {16, 16, 1024, 1024};
     doe_resource_bind_group *group = NULL;
-    doe_resource_status status = doe_resource_bind_group_create(layout, &binding, 1, &limits, &group);
+    doe_resource_status status = doe_resource_bind_group_create_with_features(layout, &binding, 1, &limits, NULL, &group);
     if (group) doe_resource_bind_group_release(group);
     doe_resource_layout_release(layout);
     doe_resource_view_release(view);

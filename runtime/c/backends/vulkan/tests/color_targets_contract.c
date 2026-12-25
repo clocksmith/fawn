@@ -112,7 +112,7 @@ static void pipeline_packets(void) {
     doe_vk_context context = fake_context();
     doe_vk_render_pipeline_desc desc = sparse_desc();
     doe_vk_pipeline *pipeline = NULL;
-    assert(doe_vk_render_pipeline_create(&context, &desc, &pipeline, NULL) == DOE_VK_OK);
+    assert(doe_vk_render_pipeline_create_with_vertex_source(&context, &desc, false, NULL, &pipeline, NULL) == DOE_VK_OK);
     assert(pipeline->color_count == 3 && pipeline->color_formats[1] == 0 &&
         pipeline->color_formats[2] == DOE_VK_FORMAT_R32_UINT);
     /* Pipeline-compatible pass: two used attachments, slot 1 unused, no resolve. */
@@ -126,11 +126,11 @@ static void pipeline_packets(void) {
     context.caps.independent_blend = false;
     unsigned before = pipelines;
     pipeline = NULL;
-    assert(doe_vk_render_pipeline_create(&context, &desc, &pipeline, NULL) == DOE_VK_UNSUPPORTED && !pipeline);
+    assert(doe_vk_render_pipeline_create_with_vertex_source(&context, &desc, false, NULL, &pipeline, NULL) == DOE_VK_UNSUPPORTED && !pipeline);
     /* ...and identical used slots give unused slots that same state. */
     desc.color_targets[2] = desc.color_targets[0];
     desc.color_targets[2].format = DOE_VK_FORMAT_R32_FLOAT;
-    assert(doe_vk_render_pipeline_create(&context, &desc, &pipeline, NULL) == DOE_VK_OK && pipelines == before + 1);
+    assert(doe_vk_render_pipeline_create_with_vertex_source(&context, &desc, false, NULL, &pipeline, NULL) == DOE_VK_OK && pipelines == before + 1);
     assert(memcmp(&blend_states[0], &blend_states[1], sizeof(blend_states[0])) == 0 &&
         memcmp(&blend_states[0], &blend_states[2], sizeof(blend_states[0])) == 0);
     doe_vk_pipeline_release(pipeline);
@@ -138,16 +138,16 @@ static void pipeline_packets(void) {
     /* Unused slots carry nothing; legacy fields never mix with slots; limits hold. */
     desc = sparse_desc();
     desc.color_targets[1].write_mask = 1;
-    assert(doe_vk_render_pipeline_create(&context, &desc, &pipeline, NULL) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_render_pipeline_create_with_vertex_source(&context, &desc, false, NULL, &pipeline, NULL) == DOE_VK_INVALID_ARGUMENT);
     desc = sparse_desc();
     desc.color_format = DOE_VK_FORMAT_RGBA8_UNORM;
-    assert(doe_vk_render_pipeline_create(&context, &desc, &pipeline, NULL) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_render_pipeline_create_with_vertex_source(&context, &desc, false, NULL, &pipeline, NULL) == DOE_VK_INVALID_ARGUMENT);
     desc = sparse_desc();
     desc.color_target_count = 9;
-    assert(doe_vk_render_pipeline_create(&context, &desc, &pipeline, NULL) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_render_pipeline_create_with_vertex_source(&context, &desc, false, NULL, &pipeline, NULL) == DOE_VK_INVALID_ARGUMENT);
     desc = sparse_desc();
     context.caps.max_color_attachments = 2;
-    assert(doe_vk_render_pipeline_create(&context, &desc, &pipeline, NULL) == DOE_VK_UNSUPPORTED);
+    assert(doe_vk_render_pipeline_create_with_vertex_source(&context, &desc, false, NULL, &pipeline, NULL) == DOE_VK_UNSUPPORTED);
     assert(pipelines == before + 1 && context.references == 1);
 }
 

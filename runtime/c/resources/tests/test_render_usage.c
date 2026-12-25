@@ -27,7 +27,7 @@ static doe_resource_render_pass *begin(fixture *f, doe_resource_view *view, doe_
         .color_store = WGPUStoreOp_Store};
     doe_resource_render_pass *pass;
     assert(doe_resource_encoder_create(&c, encoder) == DOE_RESOURCE_OK);
-    assert(doe_resource_encoder_begin_render(*encoder, &targets, &pass) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(*encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
     return pass;
 }
 
@@ -48,7 +48,7 @@ static doe_resource_bind_group *make_group(fixture *f, const doe_resource_layout
     assert(doe_resource_layout_create(&c, entries, count, false, layout) == DOE_RESOURCE_OK);
     doe_resource_binding_limits limits = {16, 16, 256, 256};
     doe_resource_bind_group *group;
-    assert(doe_resource_bind_group_create(*layout, bindings, count, &limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(*layout, bindings, count, &limits, NULL, &group) == DOE_RESOURCE_OK);
     return group;
 }
 
@@ -198,7 +198,7 @@ static void test_attachment_scopes(void)
         doe_resource_encoder *encoder;
         doe_resource_render_pass *pass;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
         doe_resource_status expected = scenario == 2 || scenario == 4 ? DOE_RESOURCE_OK : DOE_RESOURCE_USAGE;
         assert(doe_resource_render_pass_set_group(pass, 0, &input) == expected);
         if (expected == DOE_RESOURCE_OK) {
@@ -380,7 +380,7 @@ static void test_many_uses(void)
             {.binding = 1, .kind = DOE_BIND_BUFFER, .resource.buffer = {vertices[early], 0, 64}}
         };
         doe_resource_bind_group *group;
-        assert(doe_resource_bind_group_create(layout, bindings, 2, &limits, &group) == DOE_RESOURCE_OK);
+        assert(doe_resource_bind_group_create_with_features(layout, bindings, 2, &limits, NULL, &group) == DOE_RESOURCE_OK);
         doe_resource_bundle_encoder *encoder = bundle_encoder(&f);
         for (size_t repeat = 0; repeat < 2; repeat++) for (size_t i = 0; i < MANY; i++)
             assert(doe_resource_bundle_encoder_set_vertex(encoder, 0, vertices[i], 0, 64) == DOE_RESOURCE_OK);
@@ -544,7 +544,7 @@ static void test_occlusion_pass_identity(void)
         doe_resource_encoder *encoder;
         doe_resource_render_pass *pass;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
         assert(doe_resource_render_pass_begin_occlusion(pass, DOE_RESOURCE_MAX_QUERIES - 1) == DOE_RESOURCE_OK);
         if (scenario == 2) {
             assert(doe_resource_render_pass_begin_occlusion(pass, 0) == DOE_RESOURCE_STATE);
@@ -564,7 +564,7 @@ static void test_occlusion_pass_identity(void)
                 assert(doe_resource_render_pass_end(pass) == DOE_RESOURCE_OK);
                 doe_resource_render_pass_release(pass);
                 /* Usage identity resets per logical pass, not per command buffer. */
-                assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+                assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
                 assert(doe_resource_render_pass_begin_occlusion(pass, DOE_RESOURCE_MAX_QUERIES - 1) == DOE_RESOURCE_OK);
                 assert(doe_resource_render_pass_end_occlusion(pass) == DOE_RESOURCE_OK);
                 assert(doe_resource_render_pass_end(pass) == DOE_RESOURCE_OK);
@@ -604,7 +604,7 @@ static void test_ignored_clear_values(void)
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
         doe_resource_render_pass *pass = (void *)(uintptr_t)1;
         size_t allocations = f.allocations;
-        doe_resource_status status = doe_resource_encoder_begin_render(encoder, &targets, &pass);
+        doe_resource_status status = doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass);
         if (scenario == 1 || scenario == 3) {
             assert(status == DOE_RESOURCE_RANGE && pass == (void *)(uintptr_t)1);
             assert(f.allocations == allocations);

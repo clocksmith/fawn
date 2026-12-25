@@ -333,22 +333,21 @@ static void batch_records(void) {
     assert(doe_vk_buffer_write(arguments,0,words,sizeof(words))==DOE_VK_OK);
     doe_vk_pipeline pipeline={.context=&c,.references=1,.pipeline=9,.binding_count=1,.group_count=1};
     pipeline.bindings[0]=(doe_vk_binding_layout){0,0,DOE_VK_BINDING_STORAGE};
-    doe_vk_draw_validator validator={.references=1,.batch=true,.pipeline=&pipeline};
+    doe_vk_draw_validator validator={.references=1,.pipeline=&pipeline};
     doe_vk_render_indirect indirect[3]={{&validator,arguments,0,false},{&validator,arguments,32,true},{&validator,arguments,64,false}};
     doe_vk_draw_indirect_request requests[3]={
         {.indirect=&indirect[0],.limits={4,8}}, {.indirect=&indirect[1],.limits={9,7},.indexed=true},
         {.indirect=&indirect[2],.limits={5,6}}};
-    for (unsigned mode=0;mode<3;++mode) {
-        validator.batch=mode!=1; c.caps.max_storage_buffer_range=mode==2 ? 64 : 1024;
+    for (unsigned split=0;split<2;++split) { /* The second pass fits only two records in a group. */
+        c.caps.max_storage_buffer_range=split ? 64 : 1024;
         const unsigned before=mock.dispatches, copy_before=mock.copy_calls, regions_before=mock.copy_regions;
         doe_vk_commands *cmd=recording(&c,false);
         assert(doe_vk_draw_indirect_prepare_batch(cmd,requests,3)==DOE_VK_OK);
         assert(requests[0].buffer==requests[1].buffer && requests[1].buffer==requests[2].buffer);
-        assert(requests[0].offset==0 && requests[1].offset==(mode==1 ? 256 : 32) &&
-            requests[2].offset==(mode==0 ? 64 : mode==1 ? 512 : 256));
+        assert(requests[0].offset==0 && requests[1].offset==32 && requests[2].offset==(split ? 256 : 64));
         assert(mock.copy_calls==copy_before+1 && mock.copy_regions==regions_before+3);
-        assert(mock.dispatches==before+(mode==0 ? 1 : mode==1 ? 3 : 2));
-        assert(mock.groups[before]==(mode==0 ? 3 : mode==1 ? 1 : 2));
+        assert(mock.dispatches==before+(split ? 2 : 1));
+        assert(mock.groups[before]==(split ? 2 : 3));
         const VkBuffer scratch=requests[0].buffer;
         const unsigned char *bytes=mock.memories[mock.buffers[scratch].memory].bytes+mock.buffers[scratch].offset;
         for (unsigned i=0;i<3;++i) {

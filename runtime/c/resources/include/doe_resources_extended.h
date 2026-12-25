@@ -174,8 +174,6 @@ const doe_resource_render_pipeline_desc *doe_resource_render_pipeline_descriptio
 /* Canonical NULL-hole predicate; explicit empty layouts still require a buffer. */
 bool doe_resource_render_pipeline_vertex_required(const doe_resource_render_pipeline *pipeline, size_t slot);
 void *doe_resource_render_pass_device(const doe_resource_render_pass *pass);
-doe_resource_status doe_resource_encoder_begin_render(doe_resource_encoder *encoder,
-    const doe_resource_render_targets *targets, doe_resource_render_pass **out);
 doe_resource_status doe_resource_encoder_begin_render_with_timestamps(doe_resource_encoder *encoder,
     const doe_resource_render_targets *targets, const doe_resource_pass_timestamps *timestamps,
     doe_resource_render_pass **out);

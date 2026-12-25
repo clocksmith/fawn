@@ -95,7 +95,7 @@ static inline doe_resource_bind_group *group(doe_resource_layout *layout,
     doe_resource_binding binding = {.kind = DOE_BIND_BUFFER, .resource.buffer = {
         buffer, 0, doe_resource_buffer_description(buffer)->size}};
     doe_resource_bind_group *result;
-    assert(doe_resource_bind_group_create(layout, &binding, 1, limits, &result) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, limits, NULL, &result) == DOE_RESOURCE_OK);
     return result;
 }
 

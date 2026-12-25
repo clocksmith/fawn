@@ -129,7 +129,6 @@ allocation or another retain. On failure, `abort_program` restores freshness and
 drops only the unpublished preparation lease. It remains usable for cleanup after
 device loss; ordinary submission still validates the actual dependencies. Callers
 serialize preparation and dependency mutation and finish each reservation once.
-`claim_program` remains the immediate reserve/publish convenience.
 
 Published program release never restores ordinary eligibility. It drops its
 program lease exactly once, while an unresolved replay retains its separate

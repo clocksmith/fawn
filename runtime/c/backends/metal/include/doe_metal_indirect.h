@@ -7,7 +7,7 @@ extern "C" {
 #endif
 
 typedef struct doe_mtl_dispatch_guard doe_mtl_dispatch_guard;
-/* Caller compiles the exact shared doe_dispatch_guard_source for max_groups.
+/* Caller compiles the exact shared doe_dispatch_guard_source_total for max_groups.
  * The compiler supplies the MSL entry, one scratch binding, sizes slot and
  * resolved (1,1,1) workgroup. This backend never parses shader source or accepts
  * unchecked counts. Inputs are borrowed; failure leaves *out untouched. */

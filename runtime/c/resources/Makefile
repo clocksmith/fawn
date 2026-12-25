@@ -22,7 +22,7 @@ $(BUILD)/%.o: src/%.c src/internal.h include/doe_resources.h include/doe_resourc
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 $(BUILD)/libdoe_resources.a: $(OBJECTS)
 	$(AR) rcs $@ $^
-$(BUILD)/test_resources: tests/test_resources.c $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/fixture.h src/internal.h
+$(BUILD)/test_resources: tests/test_resources.c tests/resolve_group.h $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/fixture.h src/internal.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(filter-out %.h,$^) -o $@
 $(BUILD)/test_texture_write: tests/test_texture_write.c $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/fixture.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(filter-out %.h,$^) -o $@
@@ -30,13 +30,13 @@ $(BUILD)/test_texture_write: tests/test_texture_write.c $(BUILD)/libdoe_resource
 check-texture-write: $(BUILD)/test_texture_write
 	$(BUILD)/test_texture_write
 check: check-texture-write
-$(BUILD)/test_extended: tests/test_extended.c $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/fixture.h
+$(BUILD)/test_extended: tests/test_extended.c tests/resolve_group.h $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/fixture.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(filter-out %.h,$^) -o $@
 $(BUILD)/test_lost: tests/test_lost.c $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/fixture.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(filter-out %.h,$^) -o $@
 $(BUILD)/test_bundles: tests/test_bundles.c $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/fixture.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(filter-out %.h,$^) -o $@
-$(BUILD)/test_binding_features: tests/test_binding_features.c $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/fixture.h
+$(BUILD)/test_binding_features: tests/test_binding_features.c tests/resolve_group.h $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/fixture.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(filter-out %.h,$^) -o $@
 $(BUILD)/test_usage_scope: tests/test_usage_scope.c $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/fixture.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(filter-out %.h,$^) -o $@
@@ -68,7 +68,7 @@ $(BUILD)/test_pipeline_admission: tests/test_pipeline_admission.c $(BUILD)/libdo
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(filter-out %.h,$^) -o $@
 $(BUILD)/test_mapping_timing: tests/test_mapping_timing.c $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/fixture.h src/internal.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(filter-out %.h,$^) -o $@
-$(BUILD)/test_binding_limits: tests/test_binding_limits.c $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/fixture.h
+$(BUILD)/test_binding_limits: tests/test_binding_limits.c tests/resolve_group.h $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/fixture.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(filter-out %.h,$^) -o $@
 $(BUILD)/test_program_reservation: tests/test_program_reservation.c $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/fixture.h src/internal.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(filter-out %.h,$^) -o $@
@@ -113,7 +113,7 @@ vulkan-lifetime: $(BUILD)/vulkan_lifetime
 
 TINT_GRAPHICS ?= ../../../examples/tint-compiler-evidence.benchmark-corpus.spirv.sample.artifacts/particles.wgsl/tint
 .PHONY: vulkan-render-lifetime
-$(BUILD)/vulkan_render_lifetime: tests/vulkan_render_lifetime.c $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/vulkan_fixture.h vulkan-library
+$(BUILD)/vulkan_render_lifetime: tests/vulkan_render_lifetime.c tests/resolve_group.h $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/vulkan_fixture.h vulkan-library
 	$(CC) $(CPPFLAGS) -I../backends/vulkan/include $(CFLAGS) $(filter-out %.h vulkan-library,$^) $(VK_BUILD)/libdoe_vk.a -ldl -o $@
 vulkan-render-lifetime: $(BUILD)/vulkan_render_lifetime
 	$(BUILD)/vulkan_render_lifetime $(TINT_GRAPHICS)/output.vs_main.spv $(TINT_GRAPHICS)/output.fs_main.spv --allow-software
@@ -134,13 +134,13 @@ shader-library:
 	$(MAKE) -C $(SHADER_ROOT) BUILD=$(SHADER_BUILD) all
 compiler-library:
 	@test -n "$(COMPILER_LIBRARY)" && test -r "$(COMPILER_LIBRARY)" || { echo 'Set COMPILER_LIBRARY to an explicitly qualified ABI9 producer'; exit 2; }
-$(BUILD)/vulkan_indirect_lifetime: tests/vulkan_indirect_lifetime.c $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/vulkan_fixture.h tests/vulkan_compute_fixture.h vulkan-library shader-library compiler-library $(COMPILER_LIBRARY)
+$(BUILD)/vulkan_indirect_lifetime: tests/vulkan_indirect_lifetime.c tests/resolve_group.h $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/vulkan_fixture.h tests/vulkan_compute_fixture.h vulkan-library shader-library compiler-library $(COMPILER_LIBRARY)
 	$(CC) $(CPPFLAGS) -I../backends/vulkan/include -I$(SHADER_ROOT)/include -I$(SHADER_ROOT)/../compiler/include $(CFLAGS) $(filter-out %.h vulkan-library shader-library compiler-library $(COMPILER_LIBRARY),$^) $(VK_BUILD)/libdoe_vk.a $(SHADER_BUILD)/libdoe_shader.a $(COMPILER_LIBRARY) -Wl,-rpath,$(abspath $(dir $(COMPILER_LIBRARY))) -ldl -o $@
 vulkan-indirect-lifetime: $(BUILD)/vulkan_indirect_lifetime
 	$(BUILD)/vulkan_indirect_lifetime tests/indirect_arguments.wgsl tests/indirect_counter.wgsl "$$(sha256sum $(COMPILER_LIBRARY) | cut -d ' ' -f 1)" --allow-software
 
 .PHONY: vulkan-indirect-render-lifetime
-$(BUILD)/vulkan_indirect_render_lifetime: tests/vulkan_indirect_render_lifetime.c $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/vulkan_fixture.h tests/vulkan_compute_fixture.h vulkan-library shader-library compiler-library $(COMPILER_LIBRARY)
+$(BUILD)/vulkan_indirect_render_lifetime: tests/vulkan_indirect_render_lifetime.c tests/resolve_group.h $(BUILD)/libdoe_resources.a $(LABEL_SOURCES) tests/vulkan_fixture.h tests/vulkan_compute_fixture.h vulkan-library shader-library compiler-library $(COMPILER_LIBRARY)
 	$(CC) $(CPPFLAGS) -I../backends/vulkan/include -I$(SHADER_ROOT)/include -I$(SHADER_ROOT)/../compiler/include $(CFLAGS) $(filter-out %.h vulkan-library shader-library compiler-library $(COMPILER_LIBRARY),$^) $(VK_BUILD)/libdoe_vk.a $(SHADER_BUILD)/libdoe_shader.a $(COMPILER_LIBRARY) -Wl,-rpath,$(abspath $(dir $(COMPILER_LIBRARY))) -ldl -o $@
 vulkan-indirect-render-lifetime: $(BUILD)/vulkan_indirect_render_lifetime
 	$(BUILD)/vulkan_indirect_render_lifetime $(TINT_GRAPHICS)/output.vs_main.spv $(TINT_GRAPHICS)/output.fs_main.spv tests/indirect_draw_arguments.wgsl "$$(sha256sum $(COMPILER_LIBRARY) | cut -d ' ' -f 1)" --allow-software

@@ -103,11 +103,6 @@ static native_result reserve(native_metal_render_binding_cache *cache) {
     }
     return NATIVE_OK;
 }
-native_result native_metal_render_bindings_intern(native_metal_render_binding_cache **out,
-    const doe_resource_render_packet *packet) {
-    size_t index;
-    return native_metal_render_bindings_intern_index(out, packet, &index);
-}
 native_result native_metal_render_bindings_intern_index(native_metal_render_binding_cache **out,
     const doe_resource_render_packet *packet, size_t *index) {
     if (!out || !packet || !packet->pipeline) return NATIVE_INVALID_ARGUMENT;

@@ -48,7 +48,7 @@ static void invalid_commands(void)
         doe_resource_commands_invalidate(commands);
         assert(doe_resource_commands_begin_submit(commands) == DOE_RESOURCE_STATE);
         assert(doe_resource_commands_reserve_program(commands) == DOE_RESOURCE_STATE);
-        assert(doe_resource_commands_claim_program(commands) == DOE_RESOURCE_STATE);
+        assert(doe_resource_commands_reserve_program(commands) == DOE_RESOURCE_STATE);
         assert(doe_resource_commands_begin_replay(commands) == DOE_RESOURCE_STATE);
         assert(doe_resource_commands_publish_program(commands) == DOE_RESOURCE_STATE);
         assert(doe_resource_commands_abort_program(commands) == DOE_RESOURCE_STATE);
@@ -82,7 +82,7 @@ static void invalidation_after_submit(void)
     doe_resource_commands_invalidate(commands);
     assert(references(commands) == 1);
     assert(doe_resource_commands_begin_submit(commands) == DOE_RESOURCE_STATE);
-    assert(doe_resource_commands_claim_program(commands) == DOE_RESOURCE_STATE);
+    assert(doe_resource_commands_reserve_program(commands) == DOE_RESOURCE_STATE);
     assert(doe_resource_commands_settle(commands, DOE_RESOURCE_OK) == DOE_RESOURCE_STATE);
     doe_resource_commands_release(commands);
     doe_resource_buffer_release(source);
@@ -105,7 +105,7 @@ static void abort_then_submit(void)
     doe_resource_commands_invalidate(commands);
     assert(references(commands) == 2);
     assert(doe_resource_commands_reserve_program(commands) == DOE_RESOURCE_STATE);
-    assert(doe_resource_commands_claim_program(commands) == DOE_RESOURCE_STATE);
+    assert(doe_resource_commands_reserve_program(commands) == DOE_RESOURCE_STATE);
     assert(doe_resource_commands_begin_submit(commands) == DOE_RESOURCE_STATE);
     assert(doe_resource_commands_begin_replay(commands) == DOE_RESOURCE_STATE);
     assert(doe_resource_commands_release_program(commands) == DOE_RESOURCE_STATE);

@@ -178,16 +178,6 @@ static doe_vk_status validate_pipeline(doe_vk_context *context,
     return DOE_VK_OK;
 }
 
-doe_vk_status doe_vk_render_pipeline_create(doe_vk_context *context,
-    const doe_vk_render_pipeline_desc *desc, doe_vk_pipeline **out, doe_vk_error *error) {
-    return doe_vk_render_pipeline_create_blob(context, desc, NULL, out, error);
-}
-
-doe_vk_status doe_vk_render_pipeline_create_blob(doe_vk_context *context,
-    const doe_vk_render_pipeline_desc *desc, doe_vk_pipeline_blob *blob, doe_vk_pipeline **out, doe_vk_error *error) {
-    return doe_vk_render_pipeline_create_with_vertex_source(context,desc,false,blob,out,error);
-}
-
 doe_vk_status doe_vk_render_pipeline_create_with_vertex_source(doe_vk_context *context,
     const doe_vk_render_pipeline_desc *desc, bool wgsl_vertex, doe_vk_pipeline_blob *blob,
     doe_vk_pipeline **out, doe_vk_error *error) {

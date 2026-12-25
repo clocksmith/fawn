@@ -133,17 +133,11 @@ typedef struct doe_vk_render_pipeline_desc {
  * factors use the pipeline constant unless an explicit per-draw override is set.
  * Optional depth/stencil uses the same sample count. Sample shading stays disabled.
  * color_format=0 requires depth/stencil, disabled blend/alpha-to-coverage and zero
- * color_write_mask. Only then may fragment be entirely zero (no native stage). */
-doe_vk_status doe_vk_render_pipeline_create(doe_vk_context *context,
-    const doe_vk_render_pipeline_desc *desc, doe_vk_pipeline **out, doe_vk_error *error);
-/* As doe_vk_pipeline_create_blob (doe_vk.h) for a graphics pipeline. */
+ * color_write_mask. Only then may fragment be entirely zero (no native stage).
+ * `blob` is optional and works as in doe_vk_pipeline_create_blob (doe_vk.h).
+ * `wgsl_vertex` says the vertex stage came from WGSL, so devices without
+ * maintenance5 can lower its entry for point lists; false leaves it as given. */
 struct doe_vk_pipeline_blob;
-doe_vk_status doe_vk_render_pipeline_create_blob(doe_vk_context *context,
-    const doe_vk_render_pipeline_desc *desc, struct doe_vk_pipeline_blob *blob, doe_vk_pipeline **out, doe_vk_error *error);
-
-/* The WebGPU provider supplies vertex provenance so devices without maintenance5
- * can lower the selected WGSL entry for point lists. Raw native stages retain
- * the behavior of doe_vk_render_pipeline_create_blob. */
 doe_vk_status doe_vk_render_pipeline_create_with_vertex_source(doe_vk_context *context,
     const doe_vk_render_pipeline_desc *desc, bool wgsl_vertex, struct doe_vk_pipeline_blob *blob,
     doe_vk_pipeline **out, doe_vk_error *error);
@@ -268,7 +262,14 @@ typedef struct doe_vk_render_pass_desc {
  * aspect. LOAD requires initialized aspect; STORE preserves it; discard removes
  * it. All borrowed inputs die at return. Failure poisons commands; no partial
  * pass may be submitted. Samples must match the pipeline and depth/stencil.
- * A depth/stencil-only draw requires a matching color_format=0 pipeline. */
+ * A depth/stencil-only draw requires a matching color_format=0 pipeline.
+ * All structural draw checks precede resource preparation; descriptor/image
+ * admission, barriers and image transitions finish before native begin.
+ * Occlusion events require the supplied pool; NULL is valid for draw-only and
+ * empty spans. Nesting, unclosed events and duplicate indices within a pass
+ * reject before native begin. Written slots are reset before begin, then native
+ * query begin/end brackets the actual draws. Results are real zero/nonzero
+ * values, not precise sample counts. A later pass may reuse an index. */
 doe_vk_status doe_vk_commands_render_pass_full(doe_vk_commands *commands,
     const doe_vk_render_pass_desc *desc, doe_vk_query_pool *occlusion,
     const doe_vk_render_pass_op *ops, size_t count);
@@ -286,37 +287,6 @@ doe_vk_status doe_vk_commands_initialize_attachment(doe_vk_commands *commands,
  * from creation, so this is a no-op for them and for initialized subresources. */
 doe_vk_status doe_vk_commands_initialize_texture(doe_vk_commands *commands,
     doe_vk_texture *texture);
-/* General typed pass span. Occlusion events require the one supplied occlusion
- * pool. Nesting, unclosed events and duplicate indices within a pass reject
- * before native begin. Written slots are reset before begin, then native query
- * begin/end brackets the actual draws. Results are real zero/nonzero values,
- * not precise sample counts. A later pass may reuse an index. NULL pool is valid
- * only for draw-only/empty spans. Borrowing and failure rules match below. */
-doe_vk_status doe_vk_commands_render_pass_ops(doe_vk_commands *commands,
-    doe_vk_texture_view *target, const doe_vk_clear_color *clear,
-    doe_vk_query_pool *occlusion, const doe_vk_render_pass_op *ops, size_t count);
-/* One real single-color native pass for the entire borrowed draw span. NULL
- * clear means LOAD of initialized contents; non-NULL clears once at begin.
- * All structural draw checks precede resource preparation; all descriptor/image
- * admission, barriers and image transitions finish before native begin. No caller data survives
- * the call; existing command leases retain each used native resource. On any
- * error discard the poisoned command owner, never submit a partial pass.
- * This consumes immutable resource packets, not a second recording engine.
- * This convenience has no depth/stencil or resolve. Indexed and indirect draws
- * use the same draw records through every pass entry point. */
-doe_vk_status doe_vk_commands_render_pass(doe_vk_commands *commands,
-    doe_vk_texture_view *target, const doe_vk_clear_color *clear,
-    const doe_vk_render_pass_draw *draws, size_t count);
-/* Convenience operations delegate to the same pass owner. A clear-only begin
- * initializes one full 2D view subresource; a later single draw LOADs it.
- * These conveniences always store; the full descriptor owns explicit discard. */
-doe_vk_status doe_vk_commands_clear_color(doe_vk_commands *commands,
-    doe_vk_texture_view *target, doe_vk_clear_color clear);
-doe_vk_status doe_vk_commands_draw(doe_vk_commands *commands,
-    doe_vk_pipeline *pipeline, doe_vk_texture_view *target,
-    const doe_vk_binding_resource *bindings, size_t binding_count,
-    const doe_vk_buffer_binding *vertices, size_t vertex_count,
-    const doe_vk_render_draw *draw);
 #ifdef __cplusplus
 }
 #endif

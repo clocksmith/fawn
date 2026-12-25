@@ -390,49 +390,6 @@ failed:
     return doe_vk_poison(commands, status);
 }
 
-doe_vk_status doe_vk_commands_render_pass_ops(doe_vk_commands *commands,
-    doe_vk_texture_view *target, const doe_vk_clear_color *clear,
-    doe_vk_query_pool *occlusion, const doe_vk_render_pass_op *ops, size_t count) {
-    const doe_vk_render_pass_desc desc = {.color = target, .clear_color = clear};
-    return doe_vk_commands_render_pass_full(commands, &desc, occlusion, ops, count);
-}
-
-doe_vk_status doe_vk_commands_render_pass(doe_vk_commands *commands,
-    doe_vk_texture_view *target, const doe_vk_clear_color *clear,
-    const doe_vk_render_pass_draw *draws, size_t count) {
-    doe_vk_status status = doe_vk_recording(commands);
-    if (status != DOE_VK_OK) return status;
-    if ((count != 0 && draws == NULL) || count > SIZE_MAX / sizeof(doe_vk_render_pass_op))
-        return doe_vk_poison(commands, DOE_VK_INVALID_ARGUMENT);
-    doe_vk_render_pass_op *ops = count != 0 ? calloc(count, sizeof(*ops)) : NULL;
-    if (count != 0 && ops == NULL) return doe_vk_poison(commands, DOE_VK_OUT_OF_MEMORY);
-    for (size_t i = 0; i < count; ++i) {
-        ops[i].kind = DOE_VK_RENDER_DRAW;
-        ops[i].value.draw = draws[i];
-    }
-    status = doe_vk_commands_render_pass_ops(commands, target, clear, NULL, ops, count);
-    free(ops);
-    return status;
-}
-
-doe_vk_status doe_vk_commands_clear_color(doe_vk_commands *commands,
-    doe_vk_texture_view *target, doe_vk_clear_color clear) {
-    return doe_vk_commands_render_pass_ops(commands, target, &clear, NULL, NULL, 0);
-}
-
-doe_vk_status doe_vk_commands_draw(doe_vk_commands *commands,
-    doe_vk_pipeline *pipeline, doe_vk_texture_view *target,
-    const doe_vk_binding_resource *bindings, size_t binding_count,
-    const doe_vk_buffer_binding *vertices, size_t vertex_count, const doe_vk_render_draw *draw) {
-    doe_vk_status status = doe_vk_recording(commands);
-    if (status != DOE_VK_OK) return status;
-    if (draw == NULL) return doe_vk_poison(commands, DOE_VK_INVALID_ARGUMENT);
-    const doe_vk_render_pass_op op = {.kind = DOE_VK_RENDER_DRAW,
-        .value.draw = {.pipeline = pipeline, .bindings = bindings, .binding_count = binding_count,
-            .vertices = vertices, .vertex_buffer_count = vertex_count, .draw = *draw}};
-    return doe_vk_commands_render_pass_ops(commands, target, NULL, NULL, &op, 1);
-}
-
 void doe_vk_render_release(doe_vk_commands *commands) {
     doe_vk_context *context = commands->context;
     while (commands->renders != NULL) {

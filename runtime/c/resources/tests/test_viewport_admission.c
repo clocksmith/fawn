@@ -30,7 +30,7 @@ static void run_case(const viewport_case *test, bool invalidate_scissor)
     c.max_texture_dimension_2d = 1; /* The encoder owns a copied limit, not this caller storage. */
     const doe_resource_render_targets targets = {.color = view,
         .color_load = WGPULoadOp_Clear, .color_store = WGPUStoreOp_Store};
-    assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
     const doe_resource_render_state before = *doe_resource_render_pass_state(pass);
     doe_resource_render_state state = before;
     memcpy(state.viewport, test->values, sizeof(state.viewport));

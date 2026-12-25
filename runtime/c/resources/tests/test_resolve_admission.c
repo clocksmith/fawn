@@ -81,7 +81,7 @@ static void test_resolve_targets(void)
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
         size_t allocations = f.allocations;
         unsigned references = f.device_references;
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == expected[scenario]);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == expected[scenario]);
         doe_resource_commands *commands = NULL;
         if (expected[scenario] == DOE_RESOURCE_OK) {
             assert(doe_resource_render_pass_execute_bundles(pass, NULL, 0) == DOE_RESOURCE_OK);
@@ -141,7 +141,7 @@ static void test_tier1_resolve_formats(void)
         doe_resource_encoder *encoder;
         doe_resource_render_pass *pass = NULL;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_LAYOUT && !pass);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_LAYOUT && !pass);
         doe_resource_encoder_release(encoder);
         doe_resource_view_release(color);
         doe_resource_view_release(resolve);
@@ -164,14 +164,14 @@ static void test_resolve_scope_history(void)
         doe_resource_binding binding = {.kind = DOE_BIND_TEXTURE, .resource.view = resolve};
         doe_resource_binding_limits limits = {16, 16, 256, 256};
         doe_resource_bind_group *group;
-        assert(doe_resource_bind_group_create(layout, &binding, 1, &limits, &group) == DOE_RESOURCE_OK);
+        assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &limits, NULL, &group) == DOE_RESOURCE_OK);
         doe_resource_dispatch_group input = {.group = group};
         doe_resource_render_targets targets = {.color = color, .resolve_target = resolve,
             .color_load = WGPULoadOp_Clear, .color_store = WGPUStoreOp_Store};
         doe_resource_encoder *encoder;
         doe_resource_render_pass *pass;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
         if (bundled) {
             doe_resource_render_bundle_desc desc = {.color_format = WGPUTextureFormat_RGBA8Unorm, .samples = 4};
             doe_resource_bundle_encoder *builder;
@@ -210,7 +210,7 @@ static void test_resolve_failure_retirement(void)
         doe_resource_render_pass *pass = NULL;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
         if (scenario < 4) f.fail_at = f.allocations + scenario;
-        doe_resource_status status = doe_resource_encoder_begin_render(encoder, &targets, &pass);
+        doe_resource_status status = doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass);
         doe_resource_commands *commands = NULL;
         if (scenario < 4) {
             assert(status == DOE_RESOURCE_OUT_OF_MEMORY && !pass);
@@ -267,7 +267,7 @@ static void test_resolve_bundle_packets(void)
     doe_resource_encoder *encoder;
     doe_resource_render_pass *pass;
     assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-    assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
     assert(doe_resource_render_pass_execute_bundles(pass, &bundle, 1) == DOE_RESOURCE_OK);
     assert(doe_resource_render_pass_execute_bundles(pass, &bundle, 1) == DOE_RESOURCE_OK);
     doe_resource_render_bundle_release(bundle);

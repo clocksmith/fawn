@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: MIT */
 #include "../src/indirect_internal.h"
+#include "../../../common/include/doe_dispatch_guard.h"
 #include <assert.h>
 #include <stdio.h>
 
 int main(int argc, char **argv) {
     uint32_t limits[3] = {2, 3, 4};
-    char source[DOE_VK_INDIRECT_SOURCE_CAPACITY] = {0};
+    char source[DOE_DISPATCH_GUARD_SOURCE_CAPACITY] = {0};
     size_t length = SIZE_MAX;
-    assert(doe_vk_dispatch_validator_source(limits, source, sizeof(source), &length) == DOE_VK_OK);
+    assert(doe_dispatch_guard_source_total(limits, 0, source, sizeof(source), &length) == DOE_DISPATCH_GUARD_SOURCE_OK);
     assert(length == strlen(source) && strstr(source, "@workgroup_size(1)") != NULL);
     assert(strstr(source, "counts[0] > 2u || counts[1] > 3u || counts[2] > 4u") != NULL);
     assert(strstr(source, "counts[0] = 0u;") != NULL && strstr(source, "counts[2] = 0u;") != NULL);
@@ -18,15 +19,15 @@ int main(int argc, char **argv) {
     char before[sizeof(source)];
     memcpy(before, source, sizeof(source));
     size_t before_length = length;
-    assert(doe_vk_dispatch_validator_source(NULL, source, sizeof(source), &length) == DOE_VK_INVALID_ARGUMENT);
-    assert(doe_vk_dispatch_validator_source(limits, source, length, &length) == DOE_VK_INVALID_ARGUMENT);
-    assert(doe_vk_dispatch_validator_source(limits, NULL, sizeof(source), &length) == DOE_VK_INVALID_ARGUMENT);
-    assert(doe_vk_dispatch_validator_source(limits, source, sizeof(source), NULL) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_dispatch_guard_source_total(NULL, 0, source, sizeof(source), &length) == DOE_DISPATCH_GUARD_SOURCE_INVALID_ARGUMENT);
+    assert(doe_dispatch_guard_source_total(limits, 0, source, length, &length) == DOE_DISPATCH_GUARD_SOURCE_TOO_SMALL);
+    assert(doe_dispatch_guard_source_total(limits, 0, NULL, sizeof(source), &length) == DOE_DISPATCH_GUARD_SOURCE_INVALID_ARGUMENT);
+    assert(doe_dispatch_guard_source_total(limits, 0, source, sizeof(source), NULL) == DOE_DISPATCH_GUARD_SOURCE_INVALID_ARGUMENT);
     limits[2] = 0;
-    assert(doe_vk_dispatch_validator_source(limits, source, sizeof(source), &length) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_dispatch_guard_source_total(limits, 0, source, sizeof(source), &length) == DOE_DISPATCH_GUARD_SOURCE_INVALID_ARGUMENT);
     assert(memcmp(before, source, sizeof(source)) == 0 && length == before_length);
     limits[0] = limits[1] = limits[2] = UINT32_MAX;
-    assert(doe_vk_dispatch_validator_source(limits, source, sizeof(source), &length) == DOE_VK_OK);
+    assert(doe_dispatch_guard_source_total(limits, 0, source, sizeof(source), &length) == DOE_DISPATCH_GUARD_SOURCE_OK);
     assert(strstr(source, "counts[2] > 4294967295u") != NULL);
     doe_vk_caps caps = {.max_workgroup_count = {2, 3, 4}, .max_workgroup_size = {1, 1, 1},
         .max_workgroup_invocations = 1, .max_storage_buffer_range = 12, .max_bind_groups = 1,

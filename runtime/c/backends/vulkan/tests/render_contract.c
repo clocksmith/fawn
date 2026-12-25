@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "../src/render_internal.h"
+#include "render_draws.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -29,6 +30,14 @@ static VkResult fail_framebuffer(VkDevice device, const VkFramebufferCreateInfo 
 }
 static doe_vk_commands recording(doe_vk_context *context) {
     return (doe_vk_commands){ .context = context, .state = DOE_VK_RECORDING, .uses_active = true };
+}
+
+static doe_vk_status draw_once(doe_vk_commands *commands, doe_vk_pipeline *pipeline,
+    doe_vk_texture_view *target, const doe_vk_buffer_binding *vertex, const doe_vk_render_draw *draw)
+{
+    const doe_vk_render_pass_draw item = {.pipeline = pipeline, .vertices = vertex,
+        .vertex_buffer_count = 1, .draw = *draw};
+    return render_draws(commands, target, NULL, &item, 1);
 }
 
 int main(void) {
@@ -106,36 +115,37 @@ int main(void) {
     draw.viewport[1] = 0;
     draw.viewport[3] = 8;
     doe_vk_commands commands = recording(&context);
-    assert(doe_vk_commands_draw(&commands, &pipeline, &view, NULL, 0, &vertex, 1, &draw) == DOE_VK_INVALID_ARGUMENT);
+    assert(draw_once(&commands, &pipeline, &view, &vertex, &draw) == DOE_VK_INVALID_ARGUMENT);
     assert(commands.dispatches == NULL && commands.renders == NULL && commands.textures == NULL);
     vertex.size = 48;
     draw.viewport[2] = NAN;
     commands = recording(&context);
-    assert(doe_vk_commands_draw(&commands, &pipeline, &view, NULL, 0, &vertex, 1, &draw) == DOE_VK_INVALID_ARGUMENT);
+    assert(draw_once(&commands, &pipeline, &view, &vertex, &draw) == DOE_VK_INVALID_ARGUMENT);
     draw.viewport[2] = 8;
     draw.scissor[0] = UINT32_MAX;
     commands = recording(&context);
-    assert(doe_vk_commands_draw(&commands, &pipeline, &view, NULL, 0, &vertex, 1, &draw) == DOE_VK_INVALID_ARGUMENT);
+    assert(draw_once(&commands, &pipeline, &view, &vertex, &draw) == DOE_VK_INVALID_ARGUMENT);
     draw.scissor[0] = 0;
     draw.first_vertex = UINT32_MAX; /* Past the vertex buffer. */
     commands = recording(&context);
-    assert(doe_vk_commands_draw(&commands, &pipeline, &view, NULL, 0, &vertex, 1, &draw) == DOE_VK_INVALID_ARGUMENT);
+    assert(draw_once(&commands, &pipeline, &view, &vertex, &draw) == DOE_VK_INVALID_ARGUMENT);
     draw.first_vertex = 0;
     commands = recording(&context);
     assert(doe_vk_commands_dispatch_resources(&commands, &pipeline, NULL, 0, 1, 1, 1) == DOE_VK_INVALID_ARGUMENT);
     pipeline.graphics = false;
     commands = recording(&context);
-    assert(doe_vk_commands_draw(&commands, &pipeline, &view, NULL, 0, &vertex, 1, &draw) == DOE_VK_INVALID_ARGUMENT);
+    assert(draw_once(&commands, &pipeline, &view, &vertex, &draw) == DOE_VK_INVALID_ARGUMENT);
     commands = recording(&context);
     initialized = 0;
     const doe_vk_clear_color clear = {.float32 = {0, 0, 0, 1}};
+    const doe_vk_render_pass_desc clear_pass = {.color = &view, .clear_color = &clear};
     /* A swizzled view is sampled-only: attachment use rejects before native work. */
     view.desc.swizzle[0] = DOE_VK_SWIZZLE_B;
-    assert(doe_vk_commands_clear_color(&commands, &view, clear) == DOE_VK_INVALID_ARGUMENT);
+    assert(doe_vk_commands_render_pass_full(&commands, &clear_pass, NULL, NULL, 0) == DOE_VK_INVALID_ARGUMENT);
     assert(commands.renders == NULL && commands.textures == NULL && view.references == 1);
     view.desc.swizzle[0] = DOE_VK_SWIZZLE_IDENTITY;
     commands = recording(&context);
-    assert(doe_vk_commands_clear_color(&commands, &view, clear) == DOE_VK_OUT_OF_MEMORY);
+    assert(doe_vk_commands_render_pass_full(&commands, &clear_pass, NULL, NULL, 0) == DOE_VK_OUT_OF_MEMORY);
     assert(commands.renders != NULL && commands.renders->pass == 17 && commands.renders->framebuffer == 0);
     assert(view.references == 2 && texture.references == 2 && texture.recording_owner == &commands);
     assert(initialized == 0 && commands.textures->initialized[0] == 0);
@@ -144,7 +154,7 @@ int main(void) {
     assert(destroyed_passes == 1 && view.references == 1 && texture.references == 1 && texture.recording_owner == NULL);
     context.caps.queue_flags = VK_QUEUE_COMPUTE_BIT;
     commands = recording(&context);
-    assert(doe_vk_commands_clear_color(&commands, &view, clear) == DOE_VK_UNSUPPORTED);
+    assert(doe_vk_commands_render_pass_full(&commands, &clear_pass, NULL, NULL, 0) == DOE_VK_UNSUPPORTED);
     assert(commands.renders == NULL && commands.textures == NULL);
     puts("PASS explicit raw/WebGPU viewport, negative/outside-attachment origins, zero extents, physical bounds, version/enum rejection and untouched output, render vertex last-byte, NaN viewport, scissor/count overflow, compute/graphics kind mismatch, graphics-family admission, swizzled-view attachment rejection and framebuffer rollback without initialized-output publication");
     return 0;

@@ -3,6 +3,7 @@
  * bind/draw packets inside one pass, preflight rollback and lease ownership.
  * Mocked native calls are packet evidence only, not GPU execution. */
 #include "../src/render_internal.h"
+#include "render_draws.h"
 #include <assert.h>
 #include <stdio.h>
 
@@ -120,7 +121,7 @@ static void rejected(doe_vk_context *context, doe_vk_texture_view *view, const d
     doe_vk_commands *commands = recording(context);
     const doe_vk_clear_color clear = {.float32 = {0, 0, 0, 1}};
     unsigned before = begins;
-    assert(doe_vk_commands_render_pass(commands, view, &clear, item, 1) == expected);
+    assert(render_draws(commands, view, &clear, item, 1) == expected);
     assert(begins == before && commands->renders == NULL && commands->buffers == NULL);
     assert(indices->references == 1 && indices->recorded_uses == 0);
     assert(doe_vk_commands_release(commands) == DOE_VK_OK);
@@ -208,7 +209,7 @@ int main(void) {
     expected_first_instance = item.draw.first_instance = UINT32_MAX;
     doe_vk_commands *commands = recording(&context);
     const doe_vk_clear_color clear = {.float32 = {0, 0, 0, 1}};
-    assert(doe_vk_commands_render_pass(commands, &view, &clear, &item, 1) == DOE_VK_OK);
+    assert(render_draws(commands, &view, &clear, &item, 1) == DOE_VK_OK);
     assert(begins == 1 && !inside && binds == 1 && indexed_draws == 1 && plain_draws == 0);
     /* The command owner retains the index buffer until retirement. */
     assert(index_buffer.references == 2 && index_buffer.recorded_uses == 1);
@@ -224,7 +225,7 @@ int main(void) {
     expected_first = 16;
     expected_base = 7;
     commands = recording(&context);
-    assert(doe_vk_commands_render_pass(commands, &view, &clear, &item, 1) == DOE_VK_OK);
+    assert(render_draws(commands, &view, &clear, &item, 1) == DOE_VK_OK);
     assert(begins == 2 && binds == 2 && indexed_draws == 2 && plain_draws == 0);
     assert(doe_vk_commands_release(commands) == DOE_VK_OK && index_buffer.references == 1);
     indices.first_index = 17;
@@ -250,7 +251,7 @@ int main(void) {
     expected_offset=0; expected_type=VK_INDEX_TYPE_UINT32; expected_count=3; expected_first=0; expected_base=0;
     const unsigned before=binds, before_draws=indexed_draws;
     commands=recording(&context); cache_case=true;
-    assert(doe_vk_commands_render_pass(commands,&view,&clear,repeated,4)==DOE_VK_OK);
+    assert(render_draws(commands,&view,&clear,repeated,4)==DOE_VK_OK);
     assert(binds==before+2 && indexed_draws==before_draws+4 && vertex_binds==3 && case_draws==4);
     assert(doe_vk_commands_release(commands)==DOE_VK_OK && vertex_buffers[0].references==1 && vertex_buffers[1].references==1);
     puts("PASS indexed native admission: exact bound-range element capacity, uint32 full-index feature gate, alignment/usage/range/enum/identity/poison controls, first+count overflow and boundary, zero vertex fields, ordered bind-then-drawIndexed with signed base vertex in one pass, zero-count draw, preflight rollback and command-owned index lease");

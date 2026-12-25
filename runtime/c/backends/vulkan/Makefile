@@ -23,13 +23,13 @@ $(OUT)/surface_contract: tests/surface_contract.c $(OUT)/libdoe_vk.a $(HEADERS) 
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@
 $(OUT)/surface_probe: tests/surface_probe.c $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@
-$(OUT)/draw_indirect_contract: tests/draw_indirect_contract.c $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
+$(OUT)/draw_indirect_contract: tests/draw_indirect_contract.c tests/render_draws.h $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@
 $(OUT)/depth_copy_contract: tests/depth_copy_contract.c $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@
 $(OUT)/block_copy_contract: tests/block_copy_contract.c $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@
-$(OUT)/indexed_contract: tests/indexed_contract.c $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
+$(OUT)/indexed_contract: tests/indexed_contract.c tests/render_draws.h $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@
 $(OUT)/color_targets_contract: tests/color_targets_contract.c $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@
@@ -78,7 +78,7 @@ $(OUT)/native_compute: tests/native_compute.c $(OUT)/libdoe_vk.a $(HEADERS) | $(
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@
 $(OUT)/native_queries: tests/native_queries.c $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@
-$(OUT)/native_render: tests/native_render.c $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
+$(OUT)/native_render: tests/native_render.c tests/render_draws.h $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@
 $(OUT)/native_storage: tests/native_storage.c $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@
@@ -97,9 +97,9 @@ $(OUT)/timestamp_contract: tests/timestamp_contract.c $(OUT)/libdoe_vk.a $(HEADE
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@
 $(OUT)/query_contract: tests/query_contract.c $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@
-$(OUT)/pass_contract: tests/pass_contract.c $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
+$(OUT)/pass_contract: tests/pass_contract.c tests/render_draws.h $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@
-$(OUT)/render_contract: tests/render_contract.c $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
+$(OUT)/render_contract: tests/render_contract.c tests/render_draws.h $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@
 $(OUT)/loader_contract: tests/loader_contract.c $(OUT)/libdoe_vk.a $(HEADERS) | $(OUT)
 	$(CC) $(STRICT) $(CFLAGS) $< $(OUT)/libdoe_vk.a -ldl -o $@

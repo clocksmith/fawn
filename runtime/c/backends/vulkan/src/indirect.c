@@ -1,17 +1,5 @@
 /* SPDX-License-Identifier: MIT */
 #include "indirect_internal.h"
-#include "../../../common/include/doe_dispatch_guard.h"
-
-doe_vk_status doe_vk_dispatch_validator_source(const uint32_t limits[3],
-    char *out, size_t capacity, size_t *out_length) {
-    switch (doe_dispatch_guard_source(limits,out,capacity,out_length)) {
-    case DOE_DISPATCH_GUARD_SOURCE_OK: return DOE_VK_OK;
-    case DOE_DISPATCH_GUARD_SOURCE_INVALID_ARGUMENT:
-    case DOE_DISPATCH_GUARD_SOURCE_TOO_SMALL: return DOE_VK_INVALID_ARGUMENT;
-    case DOE_DISPATCH_GUARD_SOURCE_FORMAT_ERROR: return DOE_VK_INVALID_STATE;
-    }
-    return DOE_VK_INVALID_STATE;
-}
 
 doe_vk_status doe_vk_dispatch_validator_validate(const doe_vk_caps *caps,
     const uint32_t limits[3]) {

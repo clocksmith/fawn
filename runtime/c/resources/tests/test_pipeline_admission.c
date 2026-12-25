@@ -115,7 +115,7 @@ static void check_setter(unsigned scenario, bool bundled)
         doe_resource_encoder *encoder;
         doe_resource_render_pass *pass;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
         assert(doe_resource_render_pass_set_pipeline(pass, baseline) == DOE_RESOURCE_OK);
         allocations = f.allocations;
         assert(doe_resource_render_pass_set_pipeline(pass, candidate) == expected);

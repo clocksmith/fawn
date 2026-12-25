@@ -415,13 +415,6 @@ static size_t group_size(size_t count)
     return sizeof(doe_resource_bind_group) + count * sizeof(doe_resource_binding);
 }
 
-doe_resource_status doe_resource_bind_group_create(doe_resource_layout *layout,
-    const doe_resource_binding *bindings, size_t count,
-    const doe_resource_binding_limits *limits, doe_resource_bind_group **out)
-{
-    return doe_resource_bind_group_create_with_features(layout, bindings, count, limits, NULL, out);
-}
-
 doe_resource_status doe_resource_bind_group_create_with_features(doe_resource_layout *layout,
     const doe_resource_binding *bindings, size_t count,
     const doe_resource_binding_limits *limits, const doe_resource_binding_features *features,
@@ -606,22 +599,6 @@ doe_resource_status resource_group_resolve_at(const doe_resource_bind_group *gro
     size_t offset_count, size_t index, size_t *next_dynamic, doe_resource_binding *out)
 {
     return resolve_index(group, offsets, offset_count, index, next_dynamic, out);
-}
-
-doe_resource_status doe_resource_bind_group_resolve(const doe_resource_bind_group *group,
-    const uint32_t *offsets, size_t offset_count, doe_resource_binding *out, size_t capacity)
-{
-    if (!group || (group->count && !out) || (offset_count && !offsets)) return DOE_RESOURCE_INVALID_ARGUMENT;
-    if (capacity < group->count) return DOE_RESOURCE_RANGE;
-    /* Check everything first so the output stays unchanged on failure. */
-    doe_resource_status status = resource_group_check(group, offsets, offset_count);
-    if (status != DOE_RESOURCE_OK) return status;
-    size_t next = 0;
-    for (size_t i = 0; i < group->count; i++) {
-        status = resolve_index(group, offsets, offset_count, i, &next, &out[i]);
-        if (status != DOE_RESOURCE_OK) abort(); /* Checked above with identical inputs. */
-    }
-    return DOE_RESOURCE_OK;
 }
 
 doe_resource_status doe_resource_bind_group_resolve_binding(const doe_resource_bind_group *group,

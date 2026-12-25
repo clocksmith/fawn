@@ -33,7 +33,7 @@ static doe_resource_status texture_status(WGPUTextureFormat format, WGPUTextureU
     desc.format = format;
     desc.usage = usage;
     doe_resource_texture_limits limits = texture_limits();
-    return doe_resource_texture_validate(&desc, &limits);
+    return doe_resource_texture_validate_with_features(&desc, &limits, 0);
 }
 
 static void test_format_table(void)
@@ -86,17 +86,17 @@ static void test_bind_group_rules(void)
     doe_resource_binding_limits binding_limits = {16, 16, 1024, 1024};
     doe_resource_bind_group *group = NULL;
     doe_resource_binding binding = {.kind = DOE_BIND_STORAGE_TEXTURE, .resource.view = single};
-    assert(doe_resource_bind_group_create(storage_layout, &binding, 1, &binding_limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(storage_layout, &binding, 1, &binding_limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_resource_bind_group_release(group);
     binding.resource.view = both_mips; /* Storage bindings select exactly one mip. */
-    assert(doe_resource_bind_group_create(storage_layout, &binding, 1, &binding_limits, &group) == DOE_RESOURCE_LAYOUT);
+    assert(doe_resource_bind_group_create_with_features(storage_layout, &binding, 1, &binding_limits, NULL, &group) == DOE_RESOURCE_LAYOUT);
     binding.resource.view = swizzled; /* A swizzled view is created but never storage-bound. */
-    assert(doe_resource_bind_group_create(storage_layout, &binding, 1, &binding_limits, &group) == DOE_RESOURCE_LAYOUT);
+    assert(doe_resource_bind_group_create_with_features(storage_layout, &binding, 1, &binding_limits, NULL, &group) == DOE_RESOURCE_LAYOUT);
     binding.resource.view = sampled; /* Missing StorageBinding usage. */
-    assert(doe_resource_bind_group_create(storage_layout, &binding, 1, &binding_limits, &group) == DOE_RESOURCE_USAGE);
+    assert(doe_resource_bind_group_create_with_features(storage_layout, &binding, 1, &binding_limits, NULL, &group) == DOE_RESOURCE_USAGE);
     binding = (doe_resource_binding){.kind = DOE_BIND_TEXTURE, .resource.view = single};
     /* A storage-only texture cannot be sampled, filterable or not. */
-    assert(doe_resource_bind_group_create(sampled_layout, &binding, 1, &binding_limits, &group) == DOE_RESOURCE_USAGE);
+    assert(doe_resource_bind_group_create_with_features(sampled_layout, &binding, 1, &binding_limits, NULL, &group) == DOE_RESOURCE_USAGE);
     doe_resource_layout_release(storage_layout);
     doe_resource_layout_release(sampled_layout);
     doe_resource_view_release(single);

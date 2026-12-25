@@ -636,12 +636,6 @@ doe_resource_status doe_resource_commands_abort_program(doe_resource_commands *c
     return status;
 }
 
-doe_resource_status doe_resource_commands_claim_program(doe_resource_commands *commands)
-{
-    doe_resource_status status = doe_resource_commands_reserve_program(commands);
-    return status == DOE_RESOURCE_OK ? doe_resource_commands_publish_program(commands) : status;
-}
-
 doe_resource_status doe_resource_commands_begin_replay(doe_resource_commands *commands)
 {
     if (!commands) return DOE_RESOURCE_INVALID_ARGUMENT;

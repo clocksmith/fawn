@@ -3,6 +3,7 @@
  * Shader bytes are retained Tint fixtures, not the C graphics compiler. */
 #include "vulkan_fixture.h"
 #include "doe_vk_render.h"
+#include "resolve_group.h"
 
 /* This consumer deliberately admits only its exercised graphics signature.
  * A bounded borrowed span lowers into ONE native pass, never a second recorder.
@@ -31,7 +32,7 @@ static doe_vk_status prepare_draw(const doe_resource_render_packet *packet,
     if (!bindings || count != 1 || bindings[0].kind != DOE_BIND_BUFFER || bindings[0].binding != 0)
         return DOE_VK_UNSUPPORTED;
     doe_resource_binding resolved;
-    if (doe_resource_bind_group_resolve(packet->groups[0], packet->offsets.values[0],
+    if (resolve_group(packet->groups[0], packet->offsets.values[0],
         packet->offsets.counts[0], &resolved, 1) != DOE_RESOURCE_OK) return DOE_VK_INVALID_ARGUMENT;
     *binding = (doe_vk_binding_resource){.kind = DOE_VK_BINDING_UNIFORM,
         .value.buffer = {doe_resource_buffer_native(resolved.resource.buffer.buffer),
@@ -246,7 +247,7 @@ int main(int argc, char **argv)
     doe_resource_binding_limits binding_limits = {caps.uniform_offset_alignment,
         caps.storage_offset_alignment, caps.max_uniform_buffer_range, caps.max_storage_buffer_range};
     doe_resource_bind_group *group;
-    assert(doe_resource_bind_group_create(layout, &binding, 1, &binding_limits, &group) == DOE_RESOURCE_OK);
+    assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &binding_limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_vk_shader vertex_shader = load_shader(argv[1], "vs_main");
     doe_vk_shader fragment_shader = load_shader(argv[2], "fs_main");
     doe_vk_vertex_layout vertex_layout = {36, false};
@@ -262,7 +263,7 @@ int main(int argc, char **argv)
         .stencil_front = {0, 2, 0, 7}, .stencil_back = {0, 2, 0, 7},
         .stencil_read_mask = 255, .stencil_write_mask = 255};
     doe_vk_pipeline *native_pipeline;
-    require(doe_vk_render_pipeline_create(context, &native_pipeline_desc, &native_pipeline, &error), "pipeline");
+    require(doe_vk_render_pipeline_create_with_vertex_source(context, &native_pipeline_desc, false, NULL, &native_pipeline, &error), "pipeline");
     free((void *)vertex_shader.words);
     free((void *)fragment_shader.words);
     doe_resource_render_pipeline_desc pipeline_desc = {.color_format = WGPUTextureFormat_RGBA8Unorm,
@@ -299,7 +300,7 @@ int main(int argc, char **argv)
         .color_store = WGPUStoreOp_Store, .clear_color = {0, 0, 1, 1}, .clear_depth = 1,
         .occlusion_queries = queries};
     assert(doe_resource_encoder_create(&config, &encoder) == DOE_RESOURCE_OK);
-    assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
     assert(doe_resource_render_pass_begin_occlusion(pass, 0) == DOE_RESOURCE_OK);
     doe_resource_render_state state = *doe_resource_render_pass_state(pass);
     state.scissor[2] = 4;
@@ -327,7 +328,7 @@ int main(int argc, char **argv)
     targets.depth_load = targets.stencil_load = WGPULoadOp_Undefined;
     targets.depth_store = targets.stencil_store = WGPUStoreOp_Undefined;
     targets.depth_read_only = targets.stencil_read_only = true;
-    assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
     /* A later zero-draw pass may reuse index0; native reset must replace its hit. */
     assert(doe_resource_render_pass_begin_occlusion(pass, 0) == DOE_RESOURCE_OK);
     assert(doe_resource_render_pass_end_occlusion(pass) == DOE_RESOURCE_OK);
@@ -338,7 +339,7 @@ int main(int argc, char **argv)
     targets = (doe_resource_render_targets){.depth_stencil = depth_stencil,
         .depth_load = WGPULoadOp_Load, .depth_store = WGPUStoreOp_Discard,
         .stencil_read_only = true};
-    assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == DOE_RESOURCE_OK);
     assert(doe_resource_render_pass_end(pass) == DOE_RESOURCE_OK);
     doe_resource_render_pass_release(pass);
     doe_resource_texture_copy read = {.bytes_per_row = 32, .rows_per_image = 8,

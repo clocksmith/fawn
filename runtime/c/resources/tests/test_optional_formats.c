@@ -14,7 +14,7 @@ static void storage_case(WGPUTextureFormat format,uint32_t feature)
  fixture f=fresh(); doe_resource_config c=config(&f);
  doe_resource_texture_desc desc=texture_desc(); doe_resource_texture_limits limits=texture_limits();
  desc.format=format; desc.usage=WGPUTextureUsage_StorageBinding;
- assert(doe_resource_texture_validate(&desc,&limits)==DOE_RESOURCE_USAGE);
+ assert(doe_resource_texture_validate_with_features(&desc,&limits, 0)==DOE_RESOURCE_USAGE);
  assert(doe_resource_texture_validate_with_features(&desc,&limits,feature)==DOE_RESOURCE_OK);
  doe_resource_layout_entry entry={.visibility=WGPUShaderStage_Compute,.kind=DOE_BIND_STORAGE_TEXTURE,
   .storage_access=WGPUStorageTextureAccess_WriteOnly,.storage_format=format};
@@ -93,7 +93,7 @@ static void compressed_views(void)
   doe_resource_texture_desc desc=texture_desc(); doe_resource_texture_limits limits=texture_limits();
   desc.format=cases[i].format; desc.width=desc.height=60; /* Whole blocks in each of these formats. */
   desc.view_formats=&cases[i].view; desc.view_format_count=1;
-  assert(doe_resource_texture_validate(&desc,&limits)==cases[i].status);
+  assert(doe_resource_texture_validate_with_features(&desc,&limits, 0)==cases[i].status);
  }
 }
 int main(void)
@@ -102,7 +102,7 @@ int main(void)
  doe_resource_texture_limits rg11_limits=texture_limits();
  rg11.format=WGPUTextureFormat_RG11B10Ufloat;
  rg11.usage=WGPUTextureUsage_RenderAttachment;
- assert(doe_resource_texture_validate(&rg11,&rg11_limits)==DOE_RESOURCE_USAGE);
+ assert(doe_resource_texture_validate_with_features(&rg11,&rg11_limits, 0)==DOE_RESOURCE_USAGE);
  assert(doe_resource_texture_validate_with_features(&rg11,&rg11_limits,DOE_RESOURCE_FORMAT_RG11_RENDER)==DOE_RESOURCE_OK);
  tier2_access();
  compressed_views();
@@ -113,7 +113,7 @@ int main(void)
   doe_resource_texture_desc desc=texture_desc(); doe_resource_texture_limits limits=texture_limits();
   desc.format=render[i]; desc.usage=WGPUTextureUsage_RenderAttachment;
   assert(!doe_resource_format_color_renderable(desc.format,0));
-  assert(doe_resource_texture_validate(&desc,&limits)==DOE_RESOURCE_USAGE);
+  assert(doe_resource_texture_validate_with_features(&desc,&limits, 0)==DOE_RESOURCE_USAGE);
   assert(doe_resource_texture_validate_with_features(&desc,&limits,DOE_RESOURCE_FORMAT_TIER1)==DOE_RESOURCE_OK);
   const bool signed8=desc.format==WGPUTextureFormat_R8Snorm || desc.format==WGPUTextureFormat_RG8Snorm ||
    desc.format==WGPUTextureFormat_RGBA8Snorm;

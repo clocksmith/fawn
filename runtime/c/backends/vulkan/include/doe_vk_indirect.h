@@ -6,20 +6,15 @@
 extern "C" {
 #endif
 
-enum { DOE_VK_INDIRECT_SOURCE_CAPACITY = 512 };
 typedef struct doe_vk_dispatch_validator doe_vk_dispatch_validator;
 typedef struct doe_vk_draw_validator doe_vk_draw_validator;
 typedef struct doe_vk_dispatch_validator_desc {
-    /* Compiler-validated SPIR-V from exactly the generated source for these
+    /* Compiler-validated SPIR-V from doe_dispatch_guard_source_total for these
      * limits, entry main and workgroup size1. Compiler admission remains upstream. */
     const uint32_t *spirv;
     size_t word_count;
     uint32_t max_workgroup_count[3];
 } doe_vk_dispatch_validator_desc;
-/* Source, not CPU argument validation. Outputs stay unchanged on failure; length
- * excludes the NUL, which capacity must also fit. Limits must be nonzero. */
-doe_vk_status doe_vk_dispatch_validator_source(const uint32_t limits[3],
-    char *out, size_t capacity, size_t *out_length);
 /* Allocation-free admission; limits may be narrower than actual device limits. */
 doe_vk_status doe_vk_dispatch_validator_validate(const doe_vk_caps *caps,
     const uint32_t limits[3]);
@@ -53,16 +48,12 @@ doe_vk_status doe_vk_commands_dispatch_indirect(doe_vk_commands *commands,
  * Never substitute caller-selected capacities or another shader.
  * This validator owns only its pipeline; each recorded draw allocates distinct
  * scratch records on the existing command owner. */
-enum { DOE_VK_DRAW_INDIRECT_SOURCE_CAPACITY = 1024, DOE_VK_DRAW_INDIRECT_BATCH_SOURCE_CAPACITY = 2048 };
-doe_vk_status doe_vk_draw_validator_source(char *out, size_t capacity, size_t *out_length);
-/* Explicit batch source: one invocation per contiguous 32-byte record. The
- * legacy source/create pair above/below retains its one-record contract. */
+enum { DOE_VK_DRAW_INDIRECT_BATCH_SOURCE_CAPACITY = 2048 };
+/* One invocation per contiguous 32-byte record. */
 doe_vk_status doe_vk_draw_validator_batch_source(char *out, size_t capacity, size_t *out_length);
 doe_vk_status doe_vk_draw_validator_create_batch(doe_vk_context *context,
     const uint32_t *spirv, size_t word_count, doe_vk_draw_validator **out, doe_vk_error *error);
 doe_vk_status doe_vk_draw_validator_validate(const doe_vk_caps *caps);
-doe_vk_status doe_vk_draw_validator_create(doe_vk_context *context,
-    const uint32_t *spirv, size_t word_count, doe_vk_draw_validator **out, doe_vk_error *error);
 doe_vk_status doe_vk_draw_validator_retain(doe_vk_draw_validator *validator);
 void doe_vk_draw_validator_release(doe_vk_draw_validator *validator);
 #ifdef __cplusplus

@@ -9,7 +9,7 @@ static void check_texture(const doe_resource_texture_desc *desc, doe_resource_st
     doe_resource_texture_limits limits = texture_limits();
     native_token token = {0};
     doe_resource_texture *texture = NULL;
-    assert(doe_resource_texture_validate(desc, &limits) == expected);
+    assert(doe_resource_texture_validate_with_features(desc, &limits, 0) == expected);
     assert(doe_resource_texture_create(&c, desc, &limits, native(&f, &token), &texture) == expected);
     if (expected == DOE_RESOURCE_OK) {
         assert(texture && !token.releases);
@@ -129,7 +129,7 @@ static void check_pass(WGPUTextureFormat format, bool color_transient, bool dept
     assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
     size_t allocations = f.allocations;
     unsigned references = f.device_references;
-    assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == expected);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == expected);
     doe_resource_commands *commands = NULL;
     if (expected == DOE_RESOURCE_OK) {
         assert(doe_resource_render_pass_end(pass) == DOE_RESOURCE_OK);
@@ -261,7 +261,7 @@ static doe_resource_status begin_slices(doe_resource_config *c, doe_resource_col
     doe_resource_encoder *encoder;
     doe_resource_render_pass *pass = NULL;
     assert(doe_resource_encoder_create(c, &encoder) == DOE_RESOURCE_OK);
-    doe_resource_status status = doe_resource_encoder_begin_render(encoder, &targets, &pass);
+    doe_resource_status status = doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass);
     if (status == DOE_RESOURCE_OK) {
         assert(doe_resource_render_pass_end(pass) == DOE_RESOURCE_OK);
         doe_resource_render_pass_release(pass);
@@ -368,7 +368,7 @@ static void test_swizzled_views(void)
             .color_load = WGPULoadOp_Clear, .color_store = WGPUStoreOp_Store};
         doe_resource_status expected = i ? DOE_RESOURCE_LAYOUT : DOE_RESOURCE_OK;
         assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
-        assert(doe_resource_encoder_begin_render(encoder, &targets, &pass) == expected);
+        assert(doe_resource_encoder_begin_render_with_timestamps(encoder, &targets, NULL, &pass) == expected);
         if (pass) {
             assert(doe_resource_render_pass_end(pass) == DOE_RESOURCE_OK);
             doe_resource_render_pass_release(pass);
