@@ -55,6 +55,39 @@ run('one stream fills, copies and wakes once', async () => {
   metal.close();
 });
 
+run('Metal compiles jobs on its own threads and reports what it refuses', async () => {
+  const { metal, device } = openMetal(), encoder = new TextEncoder();
+  let wake;
+  metal.on_wake(() => wake?.());
+  const begin = (source, name, withPipeline) => {
+    const text = encoder.encode(source), entry = encoder.encode(name);
+    const job = metal.compute_later(device, text, text.length, entry, entry.length, withPipeline);
+    assert.notEqual(job, 0, metal.error());
+    return job;
+  };
+  const source = 'kernel void one(device uint *a [[buffer(0)]]) { a[0] = 1; }', words = new Uint32Array(5);
+  const jobs = [begin(source, 'one', 1), begin(source, 'one', 0), begin(source, 'two', 1), begin('kernel void one(', 'one', 1)];
+  metal.hold(1);
+  while (jobs.some((job) => !metal.job_ended(job))) await new Promise((resolve) => { wake = resolve; });
+  metal.hold(0);
+  assert.equal(metal.job_result(jobs[0], words), 0, metal.error());
+  const [code, pipeline, ...limits] = words;
+  assert.ok(code && pipeline && limits[0] >= limits[1] && limits[1] > 0, `${words}`);
+  assert.equal(metal.compute_pipeline(device, pipeline, new Uint32Array(3)), 0, 'a pipeline is no function');
+  assert.notEqual(metal.compute_pipeline(device, code, new Uint32Array(3)), 0, metal.error());
+  assert.equal(metal.job_result(jobs[1], words), 0, metal.error());
+  assert.ok(words[0] && !words[1]);
+  assert.equal(metal.job_result(jobs[2], words), -1);
+  assert.match(metal.error(), /shader function/);
+  assert.equal(metal.job_result(jobs[3], words), -1);
+  assert.match(metal.error(), /shader library.*error/s);
+  assert.equal(metal.job_result(jobs[0], words), -1, 'a result is taken once');
+  assert.equal(metal.job_result(begin(`${source} // waits`, 'one', 1), words), 0, metal.error());
+  assert.equal(metal.release(begin(`${source} // released`, 'one', 1)), 0);
+  begin(`${source} // left open`, 'one', 1);
+  metal.close();
+});
+
 run('stale handles, wrong kinds, bad records and short arrays are refused', () => {
   const { metal, device, queue, buffer } = openMetal();
   const kept = buffer(), released = buffer();

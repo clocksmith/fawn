@@ -1,5 +1,6 @@
 // Render pipelines: vertex layout, blending, depth-stencil state and the sample mask.
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
+import { JOB_WORDS } from './metal-compute.js';
 import { BLEND_FACTOR, BLEND_OPERATION, COMPARE, CULL_MODE, FRONT_FACE, PIXEL_FORMAT, PRIMITIVE, STENCIL_OPERATION, STEP_FUNCTION,
   TEXTURE_FORMATS, TOPOLOGY_CLASS, VERTEX_FORMAT } from './metal-formats.js';
 import { VERTEX_FORMATS } from './texture-formats.js';
@@ -48,32 +49,30 @@ function maskOnlySource(mask) {
   return `struct Mask { uint value [[sample_mask]]; };\nfragment Mask doe_mask() { return Mask{${mask}u}; }\n`;
 }
 
-/** Build a pipeline from compiled functions: `{ handle, usesBufferSizes }` for the vertex and maybe the fragment stage. */
-function buildRenderPipeline(driver, { layout, vertex, primitive, depthStencil, multisample, fragment }, functions) {
-  const { native, device } = driver;
-  const made = (handle) => {
-    if (!handle) throw new DriverError(DRIVER_ERROR.INTERNAL, native.error());
-    return handle;
-  };
-  const { layouts, attributes, fetches } = vertexLayout(vertex.buffers);
+/** The native words for compiled functions: `{ handle, usesBufferSizes }` for the vertex and maybe the fragment stage. */
+function renderWords({ vertex, primitive, depthStencil, multisample, fragment }, functions) {
+  const { layouts, attributes } = vertexLayout(vertex.buffers);
   const targets = fragment?.targets ?? [];
   const depthInfo = depthStencil && TEXTURE_FORMATS[depthStencil.format];
   const depthFormat = depthInfo ? PIXEL_FORMAT[depthStencil.format] : 0;
-  const words = Uint32Array.of(functions.vertex.handle, functions.fragment?.handle ?? 0, multisample.count,
+  return Uint32Array.of(functions.vertex.handle, functions.fragment?.handle ?? 0, multisample.count,
     multisample.alphaToCoverageEnabled ? 1 : 0, TOPOLOGY_CLASS[primitive.topology], depthInfo?.hasDepth ? depthFormat : 0,
     depthInfo?.hasStencil ? depthFormat : 0, targets.length, layouts.length / 4, attributes.length / 4,
     ...targets.flatMap(colorWords), ...layouts, ...attributes);
-  const handle = made(native.render_pipeline(device, words, words.length));
+}
+
+/** What the encoder needs besides the native pipeline, which is released when this fails. */
+function finishRenderPipeline({ native, device }, { layout, vertex, primitive, depthStencil }, functions, handle) {
   let depthState = 0;
-  if (depthInfo) {
-    depthState = native.depth_state(device, depthStateWords(depthStencil, depthInfo));
+  if (depthStencil) {
+    depthState = native.depth_state(device, depthStateWords(depthStencil, TEXTURE_FORMATS[depthStencil.format]));
     if (!depthState) {
       native.release(handle);
-      made(0);
+      throw new DriverError(DRIVER_ERROR.INTERNAL, native.error());
     }
   }
   return {
-    handle, layout, depthState, fetches,
+    handle, layout, depthState, fetches: vertexLayout(vertex.buffers).fetches,
     usesVertexSizes: functions.vertex.usesBufferSizes, usesFragmentSizes: functions.fragment?.usesBufferSizes ?? false,
     usesDepthRange: functions.fragment?.usesDepthRange ?? false,
     primitive: PRIMITIVE[primitive.topology], isStrip: primitive.topology.endsWith('strip'),
@@ -83,14 +82,40 @@ function buildRenderPipeline(driver, { layout, vertex, primitive, depthStencil, 
   };
 }
 
-function createRenderPipeline(driver, descriptor) {
-  const { layout, vertex, fragment, multisample: { count, mask } } = descriptor, { functions } = driver;
+/** The Metal source of the vertex stage, and of the fragment stage or of what stands in for it. */
+function renderTexts(functions, { layout, vertex, fragment, multisample: { count, mask } }) {
   // Metal pipelines have no sample mask, so a partial one goes into the fragment function.
   const everySample = 2 ** count - 1, covered = mask & everySample, partialMask = covered === everySample ? undefined : covered;
-  let fragmentFunction = null;
-  if (fragment) fragmentFunction = functions.get(fragment.stage, layout, partialMask);
-  else if (partialMask !== undefined) fragmentFunction = { handle: functions.source(maskOnlySource(partialMask), 'doe_mask'), usesBufferSizes: false };
-  return buildRenderPipeline(driver, descriptor, { vertex: functions.get(vertex.stage, layout), fragment: fragmentFunction });
+  const texts = { vertex: functions.translate(vertex.stage, layout), fragment: null };
+  if (fragment) texts.fragment = functions.translate(fragment.stage, layout, partialMask);
+  else if (partialMask !== undefined) texts.fragment = { msl: maskOnlySource(partialMask), entryPoint: 'doe_mask', usesBufferSizes: false };
+  return texts;
 }
 
-export { FIRST_VERTEX_SLOT, buildRenderPipeline, createRenderPipeline };
+const finishTexts = (functions, { vertex, fragment }) =>
+  ({ vertex: functions.finish(vertex), fragment: fragment && functions.finish(fragment) });
+
+function buildRenderPipeline(driver, descriptor, compiled) {
+  const words = renderWords(descriptor, compiled), handle = driver.native.render_pipeline(driver.device, words, words.length);
+  if (!handle) throw driver.functions.failure();
+  return finishRenderPipeline(driver, descriptor, compiled, handle);
+}
+
+function createRenderPipeline(driver, descriptor) {
+  const { functions } = driver;
+  return buildRenderPipeline(driver, descriptor, finishTexts(functions, renderTexts(functions, descriptor)));
+}
+
+async function createRenderPipelineLater(driver, descriptor) {
+  const { native, device, functions, functions: { jobs } } = driver;
+  const texts = renderTexts(functions, descriptor);
+  await Promise.all([texts.vertex, texts.fragment].map((text) => text && functions.begin(text, false)));
+  const compiled = finishTexts(functions, texts), words = renderWords(descriptor, compiled);
+  // The job holds the functions itself. The cache may drop them meanwhile.
+  await jobs.wait(words, () => native.render_later(device, words, words.length));
+  const job = jobs.take(words), made = new Uint32Array(JOB_WORDS);
+  if (!job || native.job_result(job, made)) throw functions.failure();
+  return finishRenderPipeline(driver, descriptor, compiled, made[1]);
+}
+
+export { FIRST_VERTEX_SLOT, buildRenderPipeline, createRenderPipeline, createRenderPipelineLater };

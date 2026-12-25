@@ -46,6 +46,14 @@ uint32_t doe_js_mtl_library(DoeMetal *metal, uint32_t device, const uint8_t *sou
 uint32_t doe_js_mtl_function(DoeMetal *metal, uint32_t library, const uint8_t *name, uint32_t length);
 uint32_t doe_js_mtl_compute_pipeline(DoeMetal *metal, uint32_t device, uint32_t function, uint32_t *limits);
 uint32_t doe_js_mtl_render_pipeline(DoeMetal *metal, uint32_t device, const uint32_t *words, uint32_t count);
+// The same on threads of Metal. Each returns a job: compute_later for a function and, on demand, its compute pipeline,
+// render_later for a render pipeline. The wake comes when a job has ended. job_result waits for it and ends its handle.
+// words: function or 0, pipeline or 0, then the limits of compute_pipeline.
+uint32_t doe_js_mtl_compute_later(DoeMetal *metal, uint32_t device, const uint8_t *source, uint32_t length, const uint8_t *name,
+                                  uint32_t name_length, uint32_t with_pipeline);
+uint32_t doe_js_mtl_render_later(DoeMetal *metal, uint32_t device, const uint32_t *words, uint32_t count);
+int32_t doe_js_mtl_job_ended(DoeMetal *metal, uint32_t job);
+int32_t doe_js_mtl_job_result(DoeMetal *metal, uint32_t job, uint32_t *words);
 uint32_t doe_js_mtl_depth_state(DoeMetal *metal, uint32_t device, const uint32_t *words);
 uint32_t doe_js_mtl_counters(DoeMetal *metal, uint32_t device, uint32_t count);
 

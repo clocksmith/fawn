@@ -7,53 +7,75 @@
 //   per attribute: location, format, offset, slot
 enum { PIPELINE_HEADER = 10, COLOR_WORDS = 9, LAYOUT_WORDS = 4, ATTRIBUTE_WORDS = 4 };
 
-uint32_t doe_js_mtl_render_pipeline(DoeMetal *metal, uint32_t handle, const uint32_t *words, uint32_t count) {
-    id<MTLDevice> device = doe_get(metal, handle, DOE_DEVICE);
+static MTLRenderPipelineDescriptor *render_descriptor(DoeMetal *metal, const uint32_t *words, uint32_t count) {
     id<MTLFunction> vertex = count >= PIPELINE_HEADER ? doe_get(metal, words[0], DOE_FUNCTION) : nil;
     id<MTLFunction> fragment = count >= PIPELINE_HEADER && words[1] ? doe_get(metal, words[1], DOE_FUNCTION) : nil;
-    if (!device || !vertex || (words[1] && !fragment) ||
+    if (!vertex || (words[1] && !fragment) ||
         count != PIPELINE_HEADER + COLOR_WORDS * words[7] + LAYOUT_WORDS * words[8] + ATTRIBUTE_WORDS * words[9]) {
         doe_fail(metal, "render pipeline description", nil);
-        return 0;
+        return nil;
     }
+    MTLRenderPipelineDescriptor *d = [[[MTLRenderPipelineDescriptor alloc] init] autorelease];
+    d.vertexFunction = vertex;
+    d.fragmentFunction = fragment;
+    d.rasterSampleCount = words[2];
+    d.alphaToCoverageEnabled = words[3] != 0;
+    d.inputPrimitiveTopology = (MTLPrimitiveTopologyClass)words[4];
+    d.depthAttachmentPixelFormat = (MTLPixelFormat)words[5];
+    d.stencilAttachmentPixelFormat = (MTLPixelFormat)words[6];
+    const uint32_t *w = words + PIPELINE_HEADER;
+    for (uint32_t i = 0; i < words[7]; i++, w += COLOR_WORDS) {
+        MTLRenderPipelineColorAttachmentDescriptor *color = d.colorAttachments[i];
+        color.pixelFormat = (MTLPixelFormat)w[0];
+        color.writeMask = (MTLColorWriteMask)w[1];
+        color.blendingEnabled = w[2] != 0;
+        color.rgbBlendOperation = (MTLBlendOperation)w[3];
+        color.sourceRGBBlendFactor = (MTLBlendFactor)w[4];
+        color.destinationRGBBlendFactor = (MTLBlendFactor)w[5];
+        color.alphaBlendOperation = (MTLBlendOperation)w[6];
+        color.sourceAlphaBlendFactor = (MTLBlendFactor)w[7];
+        color.destinationAlphaBlendFactor = (MTLBlendFactor)w[8];
+    }
+    if (words[8]) {
+        MTLVertexDescriptor *layout = [MTLVertexDescriptor vertexDescriptor];
+        for (uint32_t i = 0; i < words[8]; i++, w += LAYOUT_WORDS) {
+            layout.layouts[w[0]].stride = w[1];
+            layout.layouts[w[0]].stepFunction = (MTLVertexStepFunction)w[2];
+            layout.layouts[w[0]].stepRate = w[3];
+        }
+        for (uint32_t i = 0; i < words[9]; i++, w += ATTRIBUTE_WORDS) {
+            layout.attributes[w[0]].format = (MTLVertexFormat)w[1];
+            layout.attributes[w[0]].offset = w[2];
+            layout.attributes[w[0]].bufferIndex = w[3];
+        }
+        d.vertexDescriptor = layout;
+    }
+    return d;
+}
+
+uint32_t doe_js_mtl_render_pipeline(DoeMetal *metal, uint32_t handle, const uint32_t *words, uint32_t count) {
+    id<MTLDevice> device = doe_get(metal, handle, DOE_DEVICE);
     @autoreleasepool {
-        MTLRenderPipelineDescriptor *d = [[[MTLRenderPipelineDescriptor alloc] init] autorelease];
-        d.vertexFunction = vertex;
-        d.fragmentFunction = fragment;
-        d.rasterSampleCount = words[2];
-        d.alphaToCoverageEnabled = words[3] != 0;
-        d.inputPrimitiveTopology = (MTLPrimitiveTopologyClass)words[4];
-        d.depthAttachmentPixelFormat = (MTLPixelFormat)words[5];
-        d.stencilAttachmentPixelFormat = (MTLPixelFormat)words[6];
-        const uint32_t *w = words + PIPELINE_HEADER;
-        for (uint32_t i = 0; i < words[7]; i++, w += COLOR_WORDS) {
-            MTLRenderPipelineColorAttachmentDescriptor *color = d.colorAttachments[i];
-            color.pixelFormat = (MTLPixelFormat)w[0];
-            color.writeMask = (MTLColorWriteMask)w[1];
-            color.blendingEnabled = w[2] != 0;
-            color.rgbBlendOperation = (MTLBlendOperation)w[3];
-            color.sourceRGBBlendFactor = (MTLBlendFactor)w[4];
-            color.destinationRGBBlendFactor = (MTLBlendFactor)w[5];
-            color.alphaBlendOperation = (MTLBlendOperation)w[6];
-            color.sourceAlphaBlendFactor = (MTLBlendFactor)w[7];
-            color.destinationAlphaBlendFactor = (MTLBlendFactor)w[8];
-        }
-        if (words[8]) {
-            MTLVertexDescriptor *layout = [MTLVertexDescriptor vertexDescriptor];
-            for (uint32_t i = 0; i < words[8]; i++, w += LAYOUT_WORDS) {
-                layout.layouts[w[0]].stride = w[1];
-                layout.layouts[w[0]].stepFunction = (MTLVertexStepFunction)w[2];
-                layout.layouts[w[0]].stepRate = w[3];
-            }
-            for (uint32_t i = 0; i < words[9]; i++, w += ATTRIBUTE_WORDS) {
-                layout.attributes[w[0]].format = (MTLVertexFormat)w[1];
-                layout.attributes[w[0]].offset = w[2];
-                layout.attributes[w[0]].bufferIndex = w[3];
-            }
-            d.vertexDescriptor = layout;
-        }
+        MTLRenderPipelineDescriptor *descriptor = render_descriptor(metal, words, count);
+        if (!descriptor) return 0;
         NSError *error = nil;
-        return doe_save(metal, "render pipeline", [device newRenderPipelineStateWithDescriptor:d error:&error], DOE_RENDER, error);
+        return doe_save(metal, "render pipeline", [device newRenderPipelineStateWithDescriptor:descriptor error:&error], DOE_RENDER, error);
+    }
+}
+
+uint32_t doe_js_mtl_render_later(DoeMetal *metal, uint32_t handle, const uint32_t *words, uint32_t count) {
+    id<MTLDevice> device = doe_get(metal, handle, DOE_DEVICE);
+    @autoreleasepool {
+        MTLRenderPipelineDescriptor *descriptor = render_descriptor(metal, words, count);
+        DoeJob *job;
+        const uint32_t number = descriptor && device ? job_begin(metal, DOE_RENDER, &job) : 0;
+        if (!number) return 0;
+        [device newRenderPipelineStateWithDescriptor:descriptor
+                                   completionHandler:^(id<MTLRenderPipelineState> pipeline, NSError *error) {
+            job->pipeline = [pipeline retain];
+            job_end(metal, job, pipeline ? NULL : "render pipeline", error);
+        }];
+        return number;
     }
 }
 

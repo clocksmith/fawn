@@ -1,13 +1,13 @@
 // The Metal driver behind DRIVER.md. The frontend has already validated everything that arrives here.
 import { createBindGroup, createBindGroupLayout, createPipelineLayout } from './metal-bindings.js';
-import { MetalComputeEncoder, MetalFunctions, createComputePipeline } from './metal-compute.js';
+import { MetalComputeEncoder, MetalFunctions, createComputePipeline, createComputePipelineLater } from './metal-compute.js';
 import { MetalCopies } from './metal-copies.js';
 import { MetalHostCopies } from './metal-host-copies.js';
 import { MetalImages } from './metal-images.js';
 import { MetalQueries } from './metal-queries.js';
 import { MetalQueue } from './metal-queue.js';
 import { MetalRenderEncoder } from './metal-render.js';
-import { createRenderPipeline } from './metal-render-pipeline.js';
+import { createRenderPipeline, createRenderPipelineLater } from './metal-render-pipeline.js';
 import { NativeDriver } from './native-driver.js';
 
 const BUFFER_ALIGNMENT = 16; // a uniform binding may be read in whole 16-byte rows
@@ -22,7 +22,7 @@ class MetalDriver extends NativeDriver {
     super('metal', native, device);
     this.traits = TRAITS;
     this.queue = new MetalQueue(native, device, onLost);
-    this.functions = new MetalFunctions(native, device);
+    this.functions = new MetalFunctions(native, this.queue);
     this.images = new MetalImages(native, device, this.queue);
     this.queries = new MetalQueries(native, device, this.queue);
     this.copies = new MetalCopies(this.queue, this.images);
@@ -68,13 +68,13 @@ class MetalDriver extends NativeDriver {
   createPipelineLayout(descriptor) { return createPipelineLayout(descriptor); }
   createBindGroup(descriptor) { return createBindGroup(descriptor); }
 
-  createComputePipeline(descriptor) {
-    return createComputePipeline(this.native, this.device, this.functions, descriptor);
-  }
+  createComputePipeline(descriptor) { return createComputePipeline(this.functions, descriptor); }
+  createComputePipelineAsync(descriptor) { return createComputePipelineLater(this.functions, descriptor); }
 
   releaseComputePipeline(pipeline) { this.queue.retire(pipeline.handle); }
 
   createRenderPipeline(descriptor) { return createRenderPipeline(this, descriptor); }
+  createRenderPipelineAsync(descriptor) { return createRenderPipelineLater(this, descriptor); }
 
   releaseRenderPipeline(pipeline) {
     this.queue.retire(pipeline.handle);

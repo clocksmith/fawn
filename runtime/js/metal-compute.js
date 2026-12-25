@@ -4,55 +4,98 @@ import { STAGE } from './metal-bindings.js';
 import { OP, OPEN_WORDS } from './metal-stream.js';
 import { DEPTH_RANGE_SLOT, StageTables } from './metal-tables.js';
 import { BoundState } from './native-bound-state.js';
+import { NativeJobs } from './native-jobs.js';
 import { ShaderCache } from './native-shader-cache.js';
 import { generateMSL } from './wgsl.js';
 
+const LIMIT_WORDS = 3;
+const JOB_WORDS = 2 + LIMIT_WORDS; // the function and the pipeline come first
 const encoder = new TextEncoder();
 
 /** Compiled shader functions by their Metal source. */
 class MetalFunctions {
-  constructor(native, device) {
+  constructor(native, queue) {
     this.native = native;
-    this.device = device;
+    this.device = queue.device;
     this.cache = new ShaderCache(native);
+    this.jobs = new NativeJobs(native, queue); // by Metal source too
   }
 
-  /** `sampleMask` is only for a fragment stage of a pipeline with a partial mask. */
-  get(stage, layout, sampleMask) {
+  /** The Metal source of a stage. `sampleMask` is only for a fragment stage of a pipeline with a partial mask. */
+  translate(stage, layout, sampleMask) {
     const slots = layout.slots[STAGE[stage.stage]];
     const slot = (group, binding) => slots.get(`${group}/${binding}`);
     const depthRangeSlot = stage.stage === 'fragment' ? DEPTH_RANGE_SLOT : undefined;
-    const { msl, entryPoint, usesBufferSizes, usesDepthRange } = generateMSL(stage.module, stage, { slot, sampleMask, depthRangeSlot });
+    return generateMSL(stage.module, stage, { slot, sampleMask, depthRangeSlot });
+  }
+
+  finish({ msl, entryPoint, usesBufferSizes, usesDepthRange }) {
     return { handle: this.source(msl, entryPoint), usesBufferSizes, usesDepthRange };
   }
 
   /** The function of one Metal source text. The driver's own small shaders come through here too. */
-  source(msl, entryPoint) { return this.cache.get(msl) ?? this.compile(msl, entryPoint); }
+  source(msl, entryPoint) {
+    const known = this.cache.get(msl);
+    if (known) return known;
+    const made = this.take(msl);
+    if (made?.pipeline) this.native.release(made.pipeline);
+    return made?.code ?? this.compile(msl, entryPoint);
+  }
 
   compile(msl, entryPoint) {
     const { native } = this;
     const source = encoder.encode(msl), name = encoder.encode(entryPoint);
     const library = native.library(this.device, source, source.length, 0);
-    if (!library) throw new DriverError(DRIVER_ERROR.INTERNAL, native.error());
+    if (!library) throw this.failure();
     const handle = native.function(library, name, name.length);
     native.release(library);
-    if (!handle) throw new DriverError(DRIVER_ERROR.INTERNAL, native.error());
+    if (!handle) throw this.failure();
     return this.cache.add(msl, handle);
   }
+
+  /** Resolves when Metal has compiled a text on its own threads, `withPipeline` also its compute pipeline. */
+  begin({ msl, entryPoint }, withPipeline) {
+    if (this.cache.get(msl)) return Promise.resolve();
+    return this.jobs.wait(msl, () => {
+      const source = encoder.encode(msl), name = encoder.encode(entryPoint);
+      return this.native.compute_later(this.device, source, source.length, name, name.length, withPipeline ? 1 : 0);
+    });
+  }
+
+  /** What the open job for a text has made, or null when there is none. */
+  take(msl) {
+    const job = this.jobs.take(msl);
+    if (!job) return null;
+    const words = new Uint32Array(JOB_WORDS);
+    if (this.native.job_result(job, words)) throw this.failure();
+    return { code: this.cache.add(msl, words[0]), pipeline: words[1], limits: words.subarray(2) };
+  }
+
+  failure() { return new DriverError(DRIVER_ERROR.INTERNAL, this.native.error()); }
 }
 
-function createComputePipeline(native, device, functions, { layout, compute }) {
-  const { handle: code, usesBufferSizes } = functions.get(compute, layout);
-  const limits = new Uint32Array(3);
-  const handle = native.compute_pipeline(device, code, limits);
-  if (!handle) throw new DriverError(DRIVER_ERROR.INTERNAL, native.error());
+function createComputePipeline(functions, { layout, compute }, text = functions.translate(compute, layout)) {
+  const { native, device } = functions;
+  let made = functions.cache.get(text.msl) ? null : functions.take(text.msl);
+  if (!made?.pipeline) {
+    const limits = new Uint32Array(LIMIT_WORDS);
+    made = { pipeline: native.compute_pipeline(device, functions.source(text.msl, text.entryPoint), limits), limits };
+  }
+  const { pipeline: handle, limits } = made;
+  if (!handle) throw functions.failure();
   const { workgroupSize } = compute.reflection;
   const threads = workgroupSize[0] * workgroupSize[1] * workgroupSize[2];
   if (threads > limits[0]) {
     native.release(handle);
     throw new DriverError(DRIVER_ERROR.INTERNAL, `Metal runs at most ${limits[0]} invocations of this shader per workgroup, not ${threads}`);
   }
-  return { handle, layout, usesBufferSizes, workgroupSize };
+  return { handle, layout, usesBufferSizes: text.usesBufferSizes, workgroupSize };
+}
+
+async function createComputePipelineLater(functions, descriptor) {
+  const text = functions.translate(descriptor.compute, descriptor.layout);
+  await functions.begin(text, true);
+  return createComputePipeline(functions, descriptor, text);
 }
 
 const NOT_OPENED = -1;
@@ -140,4 +183,4 @@ class MetalComputeEncoder {
   }
 }
 
-export { MetalComputeEncoder, MetalFunctions, createComputePipeline };
+export { JOB_WORDS, MetalComputeEncoder, MetalFunctions, createComputePipeline, createComputePipelineLater };

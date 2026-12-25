@@ -24,11 +24,16 @@ static bool grow(DoeMetal *metal) {
     return true;
 }
 
+static void drop(void *object, DoeKind kind) {
+    if (kind == DOE_JOB) doe_free_job(object);
+    else [(id)object release];
+}
+
 // Takes over the caller's +1 reference. The generation lives in the object field while a slot is free.
 uint32_t doe_save(DoeMetal *metal, const char *operation, void *object, DoeKind kind, NSError *error) {
     if (!object) { doe_fail(metal, operation, error); return 0; }
     if (!metal->free_index && !grow(metal)) {
-        [(id)object release];
+        drop(object, kind);
         snprintf(metal->error, sizeof(metal->error), "Metal %s: too many live objects", operation);
         return 0;
     }
@@ -45,7 +50,7 @@ int32_t doe_js_mtl_release(DoeMetal *metal, uint32_t handle) {
     if (!index || index >= metal->capacity) return -1;
     DoeSlot *slot = &metal->slots[index];
     if (slot->kind == DOE_FREE || slot->handle != handle) return -1;
-    @autoreleasepool { [(id)slot->object release]; }
+    @autoreleasepool { drop(slot->object, slot->kind); }
     const uint32_t generation = (handle >> DOE_INDEX_BITS) + 1;
     *slot = (DoeSlot){(void *)(uintptr_t)generation, metal->free_index, DOE_FREE};
     metal->free_index = index;
@@ -67,14 +72,17 @@ DoeMetal *doe_js_mtl_open(void) {
     return metal;
 }
 
-void doe_js_mtl_drain(DoeMetal *metal) { dispatch_group_wait(metal->running, DISPATCH_TIME_FOREVER); }
+void doe_js_mtl_drain(DoeMetal *metal) {
+    atomic_store(&metal->is_closing, true);
+    dispatch_group_wait(metal->running, DISPATCH_TIME_FOREVER);
+}
 
 void doe_js_mtl_close(DoeMetal *metal) {
     if (!metal) return;
     doe_js_mtl_drain(metal);
     @autoreleasepool {
         for (uint32_t i = 1; i < metal->capacity; i++)
-            if (metal->slots[i].kind != DOE_FREE) [(id)metal->slots[i].object release];
+            if (metal->slots[i].kind != DOE_FREE) drop(metal->slots[i].object, metal->slots[i].kind);
     }
     dispatch_release(metal->running);
     free(metal->slots);

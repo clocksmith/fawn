@@ -19,6 +19,7 @@ const Method methods[] = {
     METHOD(texture, 0, 10), METHOD(texture_view, 0, 10), METHOD(replace_region, 0, 10, count_in(3)),
     METHOD(sampler, 0, 8, 2), METHOD(library, 0, count_in(2)), METHOD(function, 0, count_in(2)),
     METHOD(compute_pipeline, 0, 0, 3), METHOD(render_pipeline, 0, count_in(2)), METHOD(depth_state, 0, 13),
+    METHOD(compute_later, 0, count_in(2), 0, count_in(4)), METHOD(render_later, 0, count_in(2)), METHOD(job_ended), METHOD(job_result, 0, 5),
     METHOD(counters), METHOD(layer), METHOD(object), METHOD(layer_configure, 0, 7), METHOD(next_drawable, 0, 1),
     METHOD(submit, 0, count_in(2)), METHOD(completed), METHOD(failed, count_in(1)), METHOD(arm), METHOD(drain),
     {"on_wake", on_wake, {}}, {"hold", hold, {}}, {"close", close, {}},

@@ -1,5 +1,6 @@
 // Handle table shared by the Metal transport's Objective-C files.
 #pragma once
+#include <stdbool.h>
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
@@ -7,11 +8,11 @@
 
 typedef enum {
     DOE_FREE, DOE_DEVICE, DOE_QUEUE, DOE_EVENT, DOE_BUFFER, DOE_TEXTURE, DOE_SAMPLER, DOE_LIBRARY, DOE_FUNCTION,
-    DOE_COMPUTE, DOE_RENDER, DOE_DEPTH, DOE_COUNTERS, DOE_LAYER, DOE_DRAWABLE,
+    DOE_COMPUTE, DOE_RENDER, DOE_DEPTH, DOE_COUNTERS, DOE_LAYER, DOE_DRAWABLE, DOE_JOB,
 } DoeKind;
 
 typedef struct {
-    void *object;
+    void *object; // An Objective-C object, or a DoeJob for DOE_JOB.
     uint32_t handle; // The live handle, or the next free index while the kind is DOE_FREE.
     DoeKind kind;
 } DoeSlot;
@@ -28,7 +29,19 @@ struct DoeMetal {
     DoeMetalWake wake;
     void *wake_data;
     dispatch_group_t running;
+    _Atomic bool is_closing; // Jobs end early.
 };
+
+// Something that Metal compiles on its own threads.
+typedef struct {
+    dispatch_group_t work; // Empty once the job has ended. Until then only Metal's thread uses the rest.
+    id function, pipeline;
+    DoeKind pipeline_kind;
+    const char *failed_step; // NULL on success
+    NSError *error;
+} DoeJob;
+
+void doe_free_job(DoeJob *job);
 
 int32_t doe_fail(DoeMetal *metal, const char *operation, NSError *error);
 uint32_t doe_save(DoeMetal *metal, const char *operation, void *object, DoeKind kind, NSError *error);
