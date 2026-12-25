@@ -73,7 +73,7 @@ static void expect_texel(const unsigned char *bytes, uint32_t z, uint32_t height
     const unsigned char *texel = bytes + ((size_t)z * height + y) * PITCH + (size_t)x * 4;
     if (memcmp(texel, expected, 4)) {
         fprintf(stderr, "slice %u texel (%u,%u): %u %u %u %u\n", z, x, y, texel[0], texel[1], texel[2], texel[3]);
-        assert(!"unexpected slice texel");
+        assert(0 && "unexpected slice texel");
     }
 }
 

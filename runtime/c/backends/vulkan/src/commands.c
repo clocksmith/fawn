@@ -231,7 +231,7 @@ static bool reusable_admissible(const doe_vk_commands *commands) {
 
 static doe_vk_status refuse_submit(doe_vk_commands *commands, doe_vk_status status,
     const char *operation, doe_vk_error *error) {
-    if (operation) doe_vk_fail(status, operation, error);
+    if (operation) (void)doe_vk_fail(status, operation, error);
     complete(commands, status, error);
     return status;
 }

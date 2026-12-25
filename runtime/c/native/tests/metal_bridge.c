@@ -302,9 +302,9 @@ static void compute_binding_ledger(state *s)
     entry_copy.sizes_slot = DOE_COMPILER_METAL_SIZES_SLOT - 1; /* Unoccupied, but not the ABI slot. */
     assert(!native_metal_stage_map_build(native_payload, &altered, DOE_COMPILER_STAGE_COMPUTE, &mapping, &native));
     entry_copy.sizes_slot = selected_entry->sizes_slot;
-    entry_copy.sizes_bytes += sizeof(uint32_t);
+    entry_copy.sizes_bytes += (uint32_t)sizeof(uint32_t);
     assert(!native_metal_stage_map_build(native_payload, &altered, DOE_COMPILER_STAGE_COMPUTE, &mapping, &native));
-    entry_copy.sizes_bytes = selected_entry->sizes_bytes - sizeof(uint32_t);
+    entry_copy.sizes_bytes = selected_entry->sizes_bytes - (uint32_t)sizeof(uint32_t);
     assert(!native_metal_stage_map_build(native_payload, &altered, DOE_COMPILER_STAGE_COMPUTE, &mapping, &native));
     entry_copy.sizes_bytes = selected_entry->sizes_bytes;
     for (size_t i = 0; i < 3; ++i) rows[i].size_index = UINT32_MAX;

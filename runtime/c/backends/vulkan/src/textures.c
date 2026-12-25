@@ -373,7 +373,7 @@ doe_vk_status doe_vk_texture_create(doe_vk_context *context,
     status = doe_vk_memory_type(&context->memory, requirements.memoryTypeBits,
         VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0, &index);
     if (status != DOE_VK_OK) {
-        doe_vk_fail(status, "image memory type", error);
+        (void)doe_vk_fail(status, "image memory type", error);
         goto failed;
     }
     const VkMemoryAllocateInfo allocate = {
@@ -514,7 +514,7 @@ uint32_t doe_vk_texture_view_usage(const doe_vk_texture_view *view) {
     /* Only the linear member of a storable sRGB/unorm pair admits storage.
      * Its alternate view still admits the parent's sampled/attachment usages. */
     if (view->desc.format && view->desc.format != parent->format)
-        return parent->usage & ~DOE_VK_TEXTURE_STORAGE;
+        return parent->usage & ~(uint32_t)DOE_VK_TEXTURE_STORAGE;
     return parent->usage;
 }
 

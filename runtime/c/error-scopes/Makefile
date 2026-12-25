@@ -5,7 +5,7 @@ include $(dir $(lastword $(MAKEFILE_LIST)))../build-root.mk
 BUILD ?= $(DOE_C_TMP)/error-scopes
 CPPFLAGS += -Iinclude -Iintegration -I../../vendor/webgpu-headers
 CFLAGS ?= -O2 -g
-CFLAGS += -std=c11 -fPIC -fno-short-enums -fstack-usage -Wall -Wextra -Wpedantic -Werror -pthread
+CFLAGS += -std=c11 -fPIC -fno-short-enums -fstack-usage -Wall -Wextra -Wpedantic -Wconversion -Werror -pthread
 CXXFLAGS ?= -O2 -g
 CXXFLAGS += -std=c++17 -fno-exceptions -fno-rtti -Wall -Wextra -Wpedantic -Werror -pthread
 LDLIBS += -pthread

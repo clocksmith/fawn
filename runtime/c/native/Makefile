@@ -24,7 +24,7 @@ CPPFLAGS += -D_POSIX_C_SOURCE=200809L -DWGPU_SHARED_LIBRARY -DWGPU_IMPLEMENTATIO
  -DDOE_NATIVE_VK_PROFILE_ADD=$(VK_PROFILE_ADD) -DDOE_NATIVE_VK_PROFILE_CLEAR=$(VK_PROFILE_CLEAR) -Iinclude \
  -I../../vendor/webgpu-headers -I../compiler/include $(addprefix -I,$(addsuffix /include,$(OWNER_DIRS)))
 CFLAGS ?= -O2 -g
-CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Werror -fPIC -pthread $(SANITIZE)
+CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Werror -fPIC -pthread $(SANITIZE)
 # Debug records name the source tree relatively so the build directory does not
 # change the library bytes.
 CFLAGS += -ffile-prefix-map=$(CURDIR)=.

@@ -31,7 +31,7 @@ static bool immediate_requirements(const native_stage *stages, size_t count,
         uint32_t aligned = (found->immediate_bytes + 3u) & ~3u;
         if (aligned > *bytes) *bytes = aligned;
         *mask |= found->immediate_accessible_bytes_low64;
-        if (found->immediate_bytes) *visibility |= stages[s].visibility;
+        if (found->immediate_bytes) *visibility |= (uint32_t)stages[s].visibility;
     }
     return true;
 }

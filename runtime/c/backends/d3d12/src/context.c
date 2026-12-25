@@ -63,7 +63,7 @@ doe_dx_status doe_dx_context_create(const doe_dx_options *options,
     }
     status = doe_dx_validate_adapter(options, &context->caps, error);
     if (status != DOE_DX_OK) {
-        doe_dx_native_close(context->native);
+        (void)doe_dx_native_close(context->native);
         free(context);
         return status;
     }

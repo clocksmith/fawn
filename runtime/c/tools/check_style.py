@@ -6,8 +6,8 @@ Each failure names its rule:
   license  The first three lines carry an SPDX-License-Identifier.
   guard    Headers have an #ifndef/#define include guard or #pragma once.
   pragma   No compiler diagnostic suppression, by #pragma or _Pragma.
-  flags    Owner Makefiles that define CFLAGS compile strict C11 with -Werror,
-           and no CFLAGS, CXXFLAGS or CPPFLAGS line turns a warning off.
+  flags    Owner Makefiles that define CFLAGS compile strict C11 with -Werror
+           and -Wconversion (narrowing and signedness), and no CFLAGS, CXXFLAGS or CPPFLAGS line turns a warning off.
   test     Every test source (tests/*.c, *.cpp, *.m) is named by a Makefile, .mk,
            .py or .cmd build script of its own owner, or by path (owner/tests/x.c)
            by another one, so no client exists only as manual instructions and
@@ -21,6 +21,9 @@ Each failure names its rule:
   status   A switch on a value named status or *_status has no default label, so
            -Werror=switch names it when the enum gains a value. Return the
            fallback for an out-of-range value after the switch.
+  dropped  Outside tests, a call to a function that returns a *status, *_result or
+           *_failure type uses the value, or says (void) where only the first
+           error matters.
 
 Frozen evidence is exempt from license and guard, never from size: files under
 an independent_tests* directory, and files whose exact bytes still match a
@@ -41,7 +44,7 @@ from check_source_size import MAX_LINES, check as check_size
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE_SUFFIXES = {".c", ".h", ".cpp", ".hpp", ".m", ".mm"}
 HEADER_SUFFIXES = {".h", ".hpp"}
-STRICT_FLAGS = ("-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror")
+STRICT_FLAGS = ("-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Wconversion", "-Werror")
 SEAL_LINE = re.compile(r"([0-9a-f]{64})\s+\*?(\S.*)")
 GUARD = re.compile(rb"^\s*#\s*ifndef\s+(\w+)\s*\n\s*#\s*define\s+\1\b", re.MULTILINE)
 PRAGMA_ONCE = re.compile(rb"^\s*#\s*pragma\s+once\b", re.MULTILINE)
@@ -75,6 +78,45 @@ def status_default_lines(source: str) -> list[int]:
                 lines.append(code.count("\n", 0, match.start()) + 1)
                 break
     return lines
+
+
+RETURNS_STATUS = re.compile(r"^(static\s+)?(?:inline\s+)?(?:extern\s+)?(?:[A-Z_]+\s+)?(?:(?:const|enum|struct)\s+)*"
+                            r"\w*(?:[Ss]tatus|_result|_failure)\s+(\w+)\s*\(", re.MULTILINE)
+CALL_STATEMENT = re.compile(r"(?:[;{})]|\b(?:else|do)\b|\bcase\b[^:;?{}]*:|\bdefault\s*:"
+                            r"|(?<=[;{}])\s*[A-Za-z_]\w*\s*:)\s*(\w+)\s*\(")
+STATIC_NAME = re.compile(r"^static\s[^;={}()]*?\b(\w+)\s*\(", re.MULTILINE)
+DIRECTIVE = re.compile(r"^[ \t]*#(?![ \t]*define\b)(?:[^\n]*\\\n)*[^\n]*", re.MULTILINE)
+NOT_PRODUCT = re.compile(r"/(tests?|integration|independent_tests\w*|review|evidence|reference)/")
+
+
+def dropped_statuses(sources: dict[str, str]) -> list[str]:
+    """Calls whose status nobody looks at. A static function counts in its own file only."""
+    def blank(match: re.Match[str]) -> str:
+        return re.sub(r"[^\n]", " ", match.group())
+    code = {path: DIRECTIVE.sub(blank, COMMENT_OR_LITERAL.sub(blank, text)) for path, text in sources.items()}
+    shared: set[str] = set()
+    local: dict[str, set[str]] = {path: set() for path in code}
+    for path, text in code.items():
+        for static, name in RETURNS_STATUS.findall(text):
+            (local[path] if static and not path.endswith(".h") else shared).add(name)
+    failures = []
+    for path, text in code.items():
+        # A static function hides a shared one of the same name in its own file.
+        checked = (shared - set(STATIC_NAME.findall(text))) | local[path]
+        for match in CALL_STATEMENT.finditer(text):
+            name = match[1]
+            if name not in checked:
+                continue
+            if text[:match.start(1)].rstrip()[-20:].replace(" ", "").endswith("(void)"):
+                continue
+            end, depth = match.end(), 1
+            while end < len(text) and depth:
+                depth += {"(": 1, ")": -1}.get(text[end], 0)
+                end += 1
+            if text[end:].lstrip().startswith(";"):
+                failures.append(f"dropped: {path}:{text.count(chr(10), 0, match.start(1)) + 1}: "
+                                f"the status of {name} is not looked at")
+    return failures
 
 
 def tracked(root: Path) -> list[str]:
@@ -186,6 +228,8 @@ def run(root: Path, paths: list[str]) -> tuple[int, list[str]]:
     for path in sources:
         failures.extend(source_failures(root, path, frozen(path, sealed)))
     failures.extend(orphan_tests(root, paths))
+    failures.extend(dropped_statuses({path: (root / path).read_text(errors="replace")
+                                      for path in sources if not NOT_PRODUCT.search("/" + path)}))
     for path in (p for p in paths if Path(p).name == "Makefile" or Path(p).suffix == ".mk"):
         failures.extend(makefile_failures(root, path))
     return len(sources), failures

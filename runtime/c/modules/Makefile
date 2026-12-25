@@ -5,7 +5,7 @@ include ../build-root.mk
 BUILD ?= $(DOE_C_TMP)/modules
 CPPFLAGS += -D_POSIX_C_SOURCE=200809L -Isrc -I../runtime-cli/src
 CFLAGS ?= -O2 -g
-CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Werror -fno-fast-math -ffp-contract=off
+CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Werror -fno-fast-math -ffp-contract=off
 CLI = ../runtime-cli/src
 # The policy, routing, numeric JSON and SHA owners are shared host C code.
 include sources.mk

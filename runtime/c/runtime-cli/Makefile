@@ -11,7 +11,7 @@ NATIVE_LIBRARY_NAME = $(NATIVE_LIBRARY_BASENAME)
 NATIVE_LIBRARY = $(NATIVE_BUILD)/$(NATIVE_LIBRARY_NAME)
 CPPFLAGS += -D_POSIX_C_SOURCE=200809L -Isrc -I../../vendor/webgpu-headers -I../native/include
 CFLAGS ?= -O2 -g
-CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Werror -pthread -ffp-contract=off
+CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Werror -pthread -ffp-contract=off
 include sources.mk
 CORE = $(CLI_CORE) $(BUILD)/quirk_toggles.c
 CORE_HEADERS = src/oracle.h ../common/include/doe_sha256.h ../common/include/doe_json.h src/host_io.h src/json.h src/stream.h src/stream_internal.h src/trace.h src/sha256.h src/quirks.h \

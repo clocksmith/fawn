@@ -279,8 +279,8 @@ static bool parse_quirk(const doe_json_value *object, bool strict, size_t index,
         q->toggle = field->string;
     }
     /* inferPriority in quirk_json.zig. */
-    q->priority = (q->scope == DOE_SCOPE_MEMORY ? 30 : 0) + (q->scope == DOE_SCOPE_BARRIER ? 20 : 0) +
-        (q->verification == 2 ? 10 : 0) + (q->safety == 3 ? 100 : 0);
+    q->priority = (q->scope == DOE_SCOPE_MEMORY ? 30u : 0u) + (q->scope == DOE_SCOPE_BARRIER ? 20u : 0u) +
+        (q->verification == 2 ? 10u : 0u) + (q->safety == 3 ? 100u : 0u);
     return true;
 }
 

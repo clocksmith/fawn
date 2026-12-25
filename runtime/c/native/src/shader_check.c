@@ -71,16 +71,16 @@ uint32_t doeNativeCheckShaderSource(const char *source, size_t size)
 {
     last_check = (check_diagnostic){0};
     if (!source && size) {
-        reject("native_check", "InvalidInput", "shader check failed: WGSL source pointer is null");
+        (void)reject("native_check", "InvalidInput", "shader check failed: WGSL source pointer is null");
         return 0;
     }
     if (size > 65536) {
-        reject("native_check", "CapacityExceeded", "WGSL source exceeds admitted capacity");
+        (void)reject("native_check", "CapacityExceeded", "WGSL source exceeds admitted capacity");
         return 0;
     }
     doe_shader_error error = {0};
     if (native_check_shader_module(check_target(), source, size, &error) == DOE_SHADER_OK) return 1;
-    reject(compiler_stage(error.compiler_status), failure_kind(&error),
+    (void)reject(compiler_stage(error.compiler_status), failure_kind(&error),
         error.diagnostic.message[0] ? error.diagnostic.message : "C shader validation failed");
     last_check.line = error.diagnostic.line;
     last_check.column = error.diagnostic.column;

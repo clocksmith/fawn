@@ -88,7 +88,7 @@ static bool descriptor(const native_device *device,const WGPURenderPipelineDescr
     out->samples=fixed.sample_count;
     out->alpha_to_coverage=fixed.alpha_to_coverage;
     out->masks_explicit=true;
-    out->sample_mask=fixed.sample_mask;
+    out->sample_mask=(uint32_t)fixed.sample_mask;
     resource->color_count=fragment ? (uint32_t)fragment->targetCount : 0; resource->samples=fixed.sample_count; resource->topology=source->primitive.topology == WGPUPrimitiveTopology_Undefined ?
         WGPUPrimitiveTopology_TriangleList : source->primitive.topology;
     return true;

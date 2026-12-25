@@ -22,7 +22,7 @@ WGPUBindGroupLayout wgpuDeviceCreateBindGroupLayout(WGPUDevice handle,
          * and no other binding type. */
         const bool external = entry->nextInChain && !entry->nextInChain->next &&
             entry->nextInChain->sType == WGPUSType_ExternalTextureBindingLayout;
-        unsigned kinds = (entry->buffer.type != WGPUBufferBindingType_BindingNotUsed) +
+        int kinds = (entry->buffer.type != WGPUBufferBindingType_BindingNotUsed) +
             (entry->sampler.type != WGPUSamplerBindingType_BindingNotUsed) +
             (entry->texture.sampleType != WGPUTextureSampleType_BindingNotUsed) +
             (entry->storageTexture.access != WGPUStorageTextureAccess_BindingNotUsed) + external;
@@ -157,7 +157,7 @@ WGPUBindGroup wgpuDeviceCreateBindGroup(WGPUDevice handle, const WGPUBindGroupDe
         const WGPUBindGroupEntry *entry = &descriptor->entries[i];
         const bool external = entry->nextInChain && !entry->nextInChain->next &&
             entry->nextInChain->sType == WGPUSType_ExternalTextureBindingEntry;
-        unsigned kinds = (entry->buffer != NULL) + (entry->sampler != NULL) + (entry->textureView != NULL) + external;
+        int kinds = (entry->buffer != NULL) + (entry->sampler != NULL) + (entry->textureView != NULL) + external;
         if ((entry->nextInChain && !external) || kinds != 1) { valid = false; break; }
         bindings[i] = (doe_resource_binding){.binding=entry->binding};
         if (external) {

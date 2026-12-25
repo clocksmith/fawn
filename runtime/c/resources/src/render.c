@@ -297,7 +297,7 @@ doe_resource_status doe_resource_encoder_begin_render_with_timestamps(doe_resour
     encoder->active_pass = pass;
     status = resource_scope_targets(&pass->base.config, &pass->scope, targets);
     if (status != DOE_RESOURCE_OK) {
-        resource_encoder_fail(encoder, status);
+        (void)resource_encoder_fail(encoder, status);
         doe_resource_render_pass_release(pass);
         return status;
     }
@@ -364,7 +364,7 @@ void doe_resource_render_pass_release(doe_resource_render_pass *pass)
     if (!pass || !resource_last_reference(&pass->base)) return;
     doe_resource_encoder *encoder = pass->encoder;
     if (!pass->ended) {
-        resource_encoder_fail(encoder, DOE_RESOURCE_STATE);
+        (void)resource_encoder_fail(encoder, DOE_RESOURCE_STATE);
         if (encoder->active_pass == pass) encoder->active_pass = NULL;
     }
     doe_resource_query_set_release(pass->timestamps.set);
@@ -503,7 +503,7 @@ static doe_resource_render_record *allocate_record(doe_resource_encoder *encoder
     if (!chunk || chunk->used == RESOURCE_RENDER_CHUNK_RECORDS) {
         chunk = resource_allocate(&encoder->base.config, sizeof(*chunk), _Alignof(resource_render_chunk));
         if (!chunk) {
-            resource_encoder_fail(encoder, DOE_RESOURCE_OUT_OF_MEMORY);
+            (void)resource_encoder_fail(encoder, DOE_RESOURCE_OUT_OF_MEMORY);
             return NULL;
         }
         chunk->config = encoder->base.config;
@@ -525,7 +525,7 @@ static doe_resource_render_packet *store_packet(doe_resource_encoder *encoder,
     if (!chunk || chunk->used == RESOURCE_RENDER_CHUNK_PACKETS) {
         chunk = resource_allocate(&encoder->base.config, sizeof(*chunk), _Alignof(resource_render_packet_chunk));
         if (!chunk) {
-            resource_encoder_fail(encoder, DOE_RESOURCE_OUT_OF_MEMORY);
+            (void)resource_encoder_fail(encoder, DOE_RESOURCE_OUT_OF_MEMORY);
             return NULL;
         }
         chunk->used = 0;

@@ -6,7 +6,7 @@ BUILD ?= $(DOE_C_TMP)/instance
 FUTURES_ARCHIVE ?= $(DOE_C_TMP)/futures/libdoe_futures.a
 CPPFLAGS += -Iinclude -I../futures/include -I../../vendor/webgpu-headers
 CFLAGS ?= -O2 -g
-CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Werror -fPIC -pthread
+CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Werror -fPIC -pthread
 CXXFLAGS ?= -O2 -g
 CXXFLAGS += -std=c++17 -Wall -Wextra -Wpedantic -Werror -fno-exceptions -fno-rtti -pthread
 LDFLAGS += -pthread

@@ -23,7 +23,8 @@ Do not reformat frozen milestones to meet a metric. See
   short circuit and resolved semantic/resource identity, and never replay source.
 
 ## Explicit failure, ownership and budgets
-- Handle every status; preserve the first error and distinguish rejection, failure,
+- Handle every status, or write `(void)` where cleanup must not replace an earlier
+  one; preserve the first error and distinguish rejection, failure,
   uncertainty and success. Unsupported behavior fails visibly, never silently.
   Check arithmetic, alignment, bounds and narrowing before mutation or pointer
   formation. Do not rely on overflow, aliasing casts or invalid intermediate work.

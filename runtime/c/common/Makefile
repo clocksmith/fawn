@@ -3,7 +3,7 @@ include $(dir $(lastword $(MAKEFILE_LIST)))../build-root.mk
 BUILD ?= $(DOE_C_TMP)/common
 CPPFLAGS += -Iinclude
 CFLAGS ?= -O2 -g
-CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Werror
+CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Werror
 .PHONY: check
 check: $(BUILD)/test_copy_footprint $(BUILD)/test_dispatch_guard
 	$(BUILD)/test_copy_footprint

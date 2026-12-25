@@ -57,7 +57,7 @@ doe_dx_status doe_dx_native_open(const doe_dx_options *options,
     doe_dx_status selected = doe_dx_open_adapter(factory, options, &adapter, &found, error);
     if (selected != DOE_DX_OK) {
         IDXGIFactory4_Release(factory);
-        doe_dx_native_close(context);
+        (void)doe_dx_native_close(context);
         return selected;
     }
     operation = "D3D12CreateDevice";
@@ -69,7 +69,7 @@ doe_dx_status doe_dx_native_open(const doe_dx_options *options,
     if (created_identity.LowPart != found.luid_low || created_identity.HighPart != found.luid_high) {
         IDXGIAdapter1_Release(adapter);
         IDXGIFactory4_Release(factory);
-        doe_dx_native_close(context);
+        (void)doe_dx_native_close(context);
         return doe_dx_fail(DOE_DX_DEVICE_MISMATCH, 0, "ID3D12Device.GetAdapterLuid", error);
     }
     D3D12_COMMAND_QUEUE_DESC queue = {0};
@@ -88,7 +88,7 @@ doe_dx_status doe_dx_native_open(const doe_dx_options *options,
     if (caps_status != DOE_DX_OK) {
         IDXGIAdapter1_Release(adapter);
         IDXGIFactory4_Release(factory);
-        doe_dx_native_close(context);
+        (void)doe_dx_native_close(context);
         return caps_status;
     }
     /* OpenSharedHandle is the SDK path; each supplied handle still earns its
@@ -107,7 +107,7 @@ doe_dx_status doe_dx_native_open(const doe_dx_options *options,
 fail:
     if (adapter) IDXGIAdapter1_Release(adapter);
     if (factory) IDXGIFactory4_Release(factory);
-    doe_dx_native_close(context);
+    (void)doe_dx_native_close(context);
     return doe_dx_hresult(result, operation, error);
 }
 

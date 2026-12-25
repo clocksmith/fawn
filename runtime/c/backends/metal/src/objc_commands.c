@@ -264,7 +264,7 @@ size_t doe_mtl_objc_observe(void *userdata, void *command, bool wait, doe_mtl_er
     doe_mtl_objc *runtime = userdata;
     void *pool = doe_mtl_objc_pool(runtime);
     size_t status;
-    doe_mtl_fail(DOE_MTL_OK, "command completion", error);
+    (void)doe_mtl_fail(DOE_MTL_OK, "command completion", error);
     if (pool == NULL) return SIZE_MAX;
     status = doe_mtl_objc_size(runtime, command, runtime->status);
     /* Matches retained wait_result: never wait an uncommitted buffer. */

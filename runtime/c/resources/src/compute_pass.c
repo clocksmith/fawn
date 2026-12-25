@@ -85,7 +85,7 @@ void doe_resource_compute_pass_release(doe_resource_compute_pass *pass)
     if (!pass || !resource_last_reference(&pass->base)) return;
     doe_resource_encoder *encoder = pass->encoder;
     if (!pass->ended) {
-        resource_encoder_fail(encoder, DOE_RESOURCE_STATE);
+        (void)resource_encoder_fail(encoder, DOE_RESOURCE_STATE);
         if (encoder->active_pass == pass) encoder->active_pass = NULL;
     }
     doe_resource_query_set_release(pass->timestamps.set);

@@ -345,9 +345,9 @@ static doe_vk_status create_instance(doe_vk_context *context, const doe_vk_optio
     doe_vk_status status = DOE_VK_LOADER_UNAVAILABLE;
     if (context->library == NULL) {
 #if defined(_WIN32)
-        win32_loader_error(library_name, error);
+        (void)win32_loader_error(library_name, error);
 #else
-        doe_vk_fail(status, library_name, error);
+        (void)doe_vk_fail(status, library_name, error);
 #endif
         return status;
     }

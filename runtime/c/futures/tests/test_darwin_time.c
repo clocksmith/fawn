@@ -28,7 +28,7 @@ int __wrap_clock_gettime(clockid_t clock, struct timespec *out) {
 
 int __wrap_pthread_condattr_setclock(pthread_condattr_t *attr, clockid_t clock) {
     (void)attr; (void)clock;
-    assert(!"Darwin must not call the unavailable clock attribute");
+    assert(0 && "Darwin must not call the unavailable clock attribute");
     return EINVAL;
 }
 

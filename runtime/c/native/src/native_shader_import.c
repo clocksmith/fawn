@@ -116,7 +116,7 @@ static bool own_name(native_stage *out,const char *name,size_t length,native_pip
     if (length >= UINT32_MAX) return reject(error,"native entry name length is not representable");
     char *copy=malloc(length+1);
     if (!copy) {
-        reject(error,"native entry name allocation failed");
+        (void)reject(error,"native entry name allocation failed");
         error->type=WGPUErrorType_OutOfMemory;
         return false;
     }
@@ -169,7 +169,7 @@ static bool spirv_entry(const native_shader_import *imported,WGPUStringView name
     }
     if (!geometry) return reject(error,"native SPIR-V compute entry has no fixed LocalSize");
     char *copy=malloc(selected_length+1);
-    if (!copy) { reject(error,"native entry name allocation failed"); error->type=WGPUErrorType_OutOfMemory; return false; }
+    if (!copy) { (void)reject(error,"native entry name allocation failed"); error->type=WGPUErrorType_OutOfMemory; return false; }
     for (size_t i=0;i<selected_length;++i) copy[i]=(char)(selected[i/4u]>>((i%4u)*8u));
     copy[selected_length]=0; out->owned_name=copy; out->name=copy;
     return true;

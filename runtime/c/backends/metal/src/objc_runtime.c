@@ -58,7 +58,7 @@ void doe_mtl_objc_text(doe_mtl_objc *runtime, void *string, char *out, size_t ca
 
 doe_mtl_status doe_mtl_objc_error(doe_mtl_objc *runtime, void *native_error,
     const char *operation, doe_mtl_error *error) {
-    doe_mtl_fail(DOE_MTL_NATIVE_FAILURE, operation, error);
+    (void)doe_mtl_fail(DOE_MTL_NATIVE_FAILURE, operation, error);
     if (error != NULL && native_error != NULL) {
         void *description = doe_mtl_objc_object(runtime, native_error,
             runtime->localized_description);

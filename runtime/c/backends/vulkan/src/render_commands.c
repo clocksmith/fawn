@@ -14,7 +14,7 @@ doe_vk_status doe_vk_render_viewport(const doe_vk_context *context, const doe_vk
     for (unsigned i = 0; i < 6; ++i) if (!isfinite(draw->viewport[i])) return DOE_VK_INVALID_ARGUMENT;
     const float *v = draw->viewport;
     if (v[2] < 0 || v[3] < 0 || v[4] < 0 || v[4] > 1 || v[5] < 0 || v[5] > 1 ||
-        v[2] > limits->maxViewportDimensions[0] || v[3] > limits->maxViewportDimensions[1] ||
+        v[2] > (float)limits->maxViewportDimensions[0] || v[3] > (float)limits->maxViewportDimensions[1] ||
         v[0] < limits->viewportBoundsRange[0] || v[1] < limits->viewportBoundsRange[0] ||
         (double)v[0] + v[2] > limits->viewportBoundsRange[1] ||
         (double)v[1] + v[3] > limits->viewportBoundsRange[1] ||

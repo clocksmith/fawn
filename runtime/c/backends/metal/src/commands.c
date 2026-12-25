@@ -42,7 +42,7 @@ doe_mtl_status doe_mtl_poison(doe_mtl_commands *commands, doe_mtl_status status,
     if (commands != NULL && commands->state == DOE_MTL_RECORDING) {
         commands->state = DOE_MTL_POISONED;
         if (commands->failure.status == DOE_MTL_OK)
-            doe_mtl_fail(status, operation, &commands->failure);
+            (void)doe_mtl_fail(status, operation, &commands->failure);
     }
     if (commands != NULL && commands->state == DOE_MTL_POISONED) {
         if (error != NULL) *error = commands->failure;

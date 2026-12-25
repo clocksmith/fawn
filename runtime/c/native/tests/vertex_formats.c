@@ -135,7 +135,7 @@ static void run_case(state *s, const vertex_case *c, WGPUShaderModule module)
         fprintf(stderr, "vertex format 0x%x: got %08x %08x %08x %08x expected %08x %08x %08x %08x\n",
             (unsigned)c->format, pixel[0], pixel[1], pixel[2], pixel[3],
             c->expected.u[0], c->expected.u[1], c->expected.u[2], c->expected.u[3]);
-        assert(!"exact vertex fetch");
+        assert(0 && "exact vertex fetch");
     }
     wgpuBufferUnmap(readback);
     wgpuBufferRelease(readback);

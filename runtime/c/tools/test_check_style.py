@@ -135,6 +135,30 @@ class StyleTests(unittest.TestCase):
         self.assertEqual(self.rules({"o/a.c": SPDX + nested}), [])
         self.assertEqual(self.rules({"o/independent_tests/a.c": body % b"status"}), [])
 
+    def test_a_status_is_looked_at_or_dropped_on_purpose(self):
+        header = GUARDED.replace(b"int unit;", b"doe_vk_status doe_open(int x);\nnative_failure close_all(void);")
+        def rules(body: bytes, name: str = "o/src/a.c") -> list[str]:
+            return self.rules({"o/a.h": header, name: SPDX + b"int f(int x) { " + body + b" }\n"})
+        for body in (b"doe_open(x);", b"if (x) doe_open(g(x, h(1)));", b"if (x) return 1; else close_all();",
+                     b"{ doe_open(\n x); }", b"switch (x) { case 1: doe_open(x); }",
+                     b"switch (x) { default: doe_open(x); }", b"again: doe_open(x);", b"\n#if A\n doe_open(x);\n#endif\n", b"do doe_open(x); while (0);"):
+            self.assertEqual(rules(body), ["dropped"], body)
+        for body in (b"(void)doe_open(x);", b"( void ) doe_open(x);", b"return doe_open(x);", b"x = doe_open(x);", b"if (doe_open(x)) return 1;",
+                     b"/* doe_open(x); */", b"return x ? doe_open(x) : 2;",
+                     b"x = x ? doe_open(x) : doe_open(2);", b"other_open(x);",
+                     b"return x &&\n doe_open(x);"):
+            self.assertEqual(rules(body), [], body)
+        self.assertEqual(rules(b"doe_open(x);", "o/independent_tests/a.c"), [])
+        static = SPDX + b"static doe_vk_status start(int x) { return x; }\nint g(void) { start(1); return 0; }\n"
+        hidden = SPDX + b"static void close_all(void) { }\nint k(void) { close_all(); return 0; }\n"
+        self.assertEqual(self.check({"o/a.h": header, "o/a.c": hidden}), [])
+        returns = GUARDED.replace(b"int unit;", b"const doe_vk_status doe_a(void);\nenum doe_status doe_b(void);")
+        self.assertEqual(rules(b"doe_a(); doe_b();"), [])
+        self.assertEqual(len(self.check({"o/a.h": returns, "o/a.c": SPDX + b"int f(void) { doe_a(); doe_b(); return 0; }\n"})), 2)
+        other = SPDX + b"static void start(int x);\nint h(void) { start(1); return 0; }\n"
+        self.assertEqual(self.check({"o/a.c": static, "o/b.c": other}),
+                         ["dropped: o/a.c:3: the status of start is not looked at"])
+
     def test_every_test_source_is_built_by_something(self):
         client = SPDX + b"int main(void) { return 0; }\n"
         self.assertEqual(self.rules({"o/tests/client.c": client}), ["test"])
@@ -158,8 +182,9 @@ class StyleTests(unittest.TestCase):
         self.assertEqual(self.rules({"o/tests/client.c": client, "o/SEAL.sha256": seal}), ["test"])
 
     def test_owner_flags(self):
-        strict = b"CFLAGS = -std=c11 -Wall -Wextra -Wpedantic -Werror\n"
+        strict = b"CFLAGS = -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Werror\n"
         self.assertEqual(self.rules({"o/Makefile": strict}), [])
+        self.assertEqual(self.rules({"o/Makefile": strict.replace(b" -Wconversion", b"")}), ["flags"])
         self.assertEqual(self.rules({"o/Makefile": b"CFLAGS += -std=c11 -Wall\n"}), ["flags"])
         self.assertEqual(self.rules({"o/Makefile": b"package:\n\ttrue\n"}), [])
         for line in (b"CFLAGS += -Wno-unused-parameter\n", b"CXXFLAGS = -O2 -Wno-attributes\n", b"CPPFLAGS += -w\n"):

@@ -78,7 +78,7 @@ static bool stage_load(native_device *device, WGPUShaderModule module, WGPUStrin
     native_stage result = {0};
     if (payload && payload->imported.data) {
         bool valid=count == 0;
-        if (!valid) reject(error,WGPUErrorType_Validation,"native source imports do not accept WGSL override constants");
+        if (!valid) (void)reject(error,WGPUErrorType_Validation,"native source imports do not accept WGSL override constants");
         if (valid) valid=native_shader_import_select(device,&payload->imported,name,stage,&result,error);
         if (valid) {
             result.imported_module=(doe_resource_shader *)module;
@@ -97,7 +97,7 @@ static bool stage_load(native_device *device, WGPUShaderModule module, WGPUStrin
     doe_shader_module_view metadata;
     bool valid = payload && payload->module &&
         doe_shader_borrow_module(payload->module,&metadata) == DOE_SHADER_OK;
-    if (!valid) reject(error,WGPUErrorType_Validation,payload && payload->error.diagnostic.message[0] ?
+    if (!valid) (void)reject(error,WGPUErrorType_Validation,payload && payload->error.diagnostic.message[0] ?
         payload->error.diagnostic.message : "shader module creation failed; see compilation info");
     if (valid && (!selected_entry(&metadata,name,stage,&result.name) || count > metadata.override_count ||
         (count && !constants) || count > SIZE_MAX / sizeof(*values)))
@@ -184,7 +184,7 @@ static bool stage_load(native_device *device, WGPUShaderModule module, WGPUStrin
                 !memcmp(result.view.names + entry.offset,result.name,entry.length);
         }
         if (valid) result.name = result.view.names + result.entry->name.offset;
-        if (!valid) reject(error,WGPUErrorType_Validation,"specialized entry identity or native capability admission failed");
+        if (!valid) (void)reject(error,WGPUErrorType_Validation,"specialized entry identity or native capability admission failed");
     }
     free(values);
     doe_resource_shader_release((doe_resource_shader *)module);

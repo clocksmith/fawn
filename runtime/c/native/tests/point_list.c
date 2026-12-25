@@ -9,7 +9,7 @@ typedef struct point { float x, y, color[4]; } point;
 /* Pixel (px, py) center in WebGPU clip space, y up, top row 0. */
 static point at(int px, int py, float r, float g, float b)
 {
-    return (point){-1.0f + (px + 0.5f) * 2.0f / WIDTH, 1.0f - (py + 0.5f) * 2.0f / HEIGHT, {r, g, b, 1.0f}};
+    return (point){-1.0f + ((float)px + 0.5f) * 2.0f / WIDTH, 1.0f - ((float)py + 0.5f) * 2.0f / HEIGHT, {r, g, b, 1.0f}};
 }
 static WGPURenderPipeline points(state *s, WGPUPrimitiveTopology topology, WGPUIndexFormat strip)
 {

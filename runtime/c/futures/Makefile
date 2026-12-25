@@ -5,7 +5,7 @@ include $(dir $(lastword $(MAKEFILE_LIST)))../build-root.mk
 BUILD ?= $(DOE_C_TMP)/futures
 CPPFLAGS += -Iinclude
 CFLAGS ?= -O2 -g
-CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Werror -pthread
+CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Werror -pthread
 CXXFLAGS ?= -O2 -g
 CXXFLAGS += -std=c++17 -Wall -Wextra -Wpedantic -Werror -fno-exceptions -fno-rtti -pthread
 LDFLAGS += -pthread

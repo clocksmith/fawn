@@ -128,7 +128,7 @@ doe_vk_status doe_vk_buffer_create(doe_vk_context *context, uint64_t size,
     uint32_t index = 0;
     status = doe_vk_memory_type(&context->memory, requirements.memoryTypeBits, required, preferred, &index);
     if (status != DOE_VK_OK) {
-        doe_vk_fail(status, "compatible buffer memory", error);
+        (void)doe_vk_fail(status, "compatible buffer memory", error);
         goto failed;
     }
     buffer->host_cached = (context->memory.memoryTypes[index].propertyFlags & VK_MEMORY_PROPERTY_HOST_CACHED_BIT) != 0;

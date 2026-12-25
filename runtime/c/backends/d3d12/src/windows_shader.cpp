@@ -104,7 +104,7 @@ static doe_dx_status failed(compile_state *state, doe_dx_shader_error *error,
             length = state->diagnostic->GetStringLength();
         }
     }
-    report(error, status, native_code, operation, message, length);
+    (void)report(error, status, native_code, operation, message, length);
     cleanup(state);
     return status;
 }

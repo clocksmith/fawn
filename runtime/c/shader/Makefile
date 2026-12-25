@@ -6,7 +6,7 @@ BUILD ?= $(DOE_C_TMP)/shader
 COMPILER_LIBRARY ?= ../compiler/build/libdoe_compiler.so
 CPPFLAGS += -Iinclude -I../compiler/include
 CFLAGS ?= -O2 -g
-CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Werror
+CFLAGS += -std=c11 -Wall -Wextra -Wpedantic -Wconversion -Werror
 COMPILER_LINK = $(abspath $(COMPILER_LIBRARY)) -Wl,-rpath,$(abspath $(dir $(COMPILER_LIBRARY)))
 SOURCES = $(wildcard src/*.c)
 OBJECTS = $(patsubst src/%.c,$(BUILD)/%.o,$(SOURCES))

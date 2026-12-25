@@ -175,15 +175,16 @@ WGPURenderPipeline native_metal_create_render_pipeline(native_device *device,
             &interfaces, &device->backend.limits) ||
         !native_render_fragment_depth(stages, stage_count, descriptor->depthStencil)) return NULL;
     const uint32_t samples = (UINT32_C(1) << fixed.sample_count) - 1;
-    const bool coverage_only = !fragment && (fixed.sample_mask & samples) != samples;
+    const uint32_t sample_mask = (uint32_t)fixed.sample_mask; /* WebGPU gives 32 bits; Vulkan has room for 64. */
+    const bool coverage_only = !fragment && (sample_mask & samples) != samples;
     doe_mtl_render_pipeline_desc native = {.sample_count=fixed.sample_count,
         .alpha_to_coverage=fixed.alpha_to_coverage,
         .override_sample_mask=!coverage_only && !(fragment && stage_count == 2 && !stages[1].imported &&
-            stages[1].view.metal_sample_mask == fixed.sample_mask),
-        .sample_mask=fixed.sample_mask,
+            stages[1].view.metal_sample_mask == sample_mask),
+        .sample_mask=sample_mask,
         .color_count=resource.color_count};
     char coverage_text[COVERAGE_STAGE_CAPACITY];
-    if (coverage_only) native.fragment = coverage_stage(fixed.sample_mask, coverage_text);
+    if (coverage_only) native.fragment = coverage_stage(sample_mask, coverage_text);
     for (uint32_t i = 0; i < resource.color_count; ++i) {
         resource.color_formats[i] = fragment->targets[i].format;
         if (!resource.color_formats[i]) continue;

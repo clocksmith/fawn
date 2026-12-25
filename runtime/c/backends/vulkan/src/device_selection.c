@@ -4,7 +4,7 @@
 
 doe_vk_status doe_vk_validate_queue_policy(const doe_vk_options *options, doe_vk_error *error) {
     if (!options) return doe_vk_fail(DOE_VK_INVALID_ARGUMENT, "queue policy arguments", error);
-    if ((options->resource_profile_add | options->resource_profile_clear) & ~DOE_VK_RESOURCE_ALL_BITS)
+    if ((options->resource_profile_add | options->resource_profile_clear) & ~(uint32_t)DOE_VK_RESOURCE_ALL_BITS)
         return doe_vk_fail(DOE_VK_INVALID_ARGUMENT, "unknown resource profile bits", error);
     if (options->sync_selection != DOE_VK_SYNC_FENCE_POOL && options->sync_selection != DOE_VK_SYNC_PREFER_TIMELINE)
         return doe_vk_fail(DOE_VK_INVALID_ARGUMENT, "unknown synchronization policy", error);
@@ -41,7 +41,7 @@ doe_vk_status doe_vk_select_queue(const VkQueueFamilyProperties *queues, uint32_
 }
 
 static bool valid_selection(const doe_vk_options *options, doe_vk_error *error) {
-    if ((options->resource_profile_add | options->resource_profile_clear) & ~DOE_VK_RESOURCE_ALL_BITS) {
+    if ((options->resource_profile_add | options->resource_profile_clear) & ~(uint32_t)DOE_VK_RESOURCE_ALL_BITS) {
         (void)doe_vk_fail(DOE_VK_INVALID_ARGUMENT, "unknown resource profile bits", error);
         return false;
     }
