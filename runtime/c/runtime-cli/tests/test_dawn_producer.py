@@ -4,6 +4,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import re
 import sys
 import unittest
 import os
@@ -26,7 +27,14 @@ class ProducerContract(unittest.TestCase):
         header = (repo / policy['path']).read_text()
         probe = abi_probe(header)
         self.assertEqual(probe, abi_probe(header))
-        self.assertEqual(probe.count('printf('), 989)
+        # Read the header line by line here, so that a value or record the probe's own parser drops is seen.
+        lines = header.splitlines()
+        values = [line.split()[0] for line in lines if re.match(r'    WGPU\w+_\w+ = ', line)]
+        records = [line.split()[2] for line in lines if re.match(r'typedef struct WGPU\w+ \{', line)]
+        self.assertGreater(len(values), 400)
+        self.assertGreater(len(records), 80)
+        self.assertEqual([name for name in values if f'"{name}=%llu' not in probe], [])
+        self.assertEqual([name for name in records if f'sizeof({name})' not in probe], [])
         self.assertIn('offsetof(WGPUComputePassDescriptor, timestampWrites)', probe)
         self.assertIn('WGPUFeatureName_ShaderF16=', probe)
         self.assertEqual(len(DAWN_REVISION), 40)
