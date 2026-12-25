@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check Fawn and Doe workspace independence
         run: python3 browser/chromium/scripts/check-workspace-independence.py
+      - name: Check C style
+        run: make -C runtime/c check-style
       - name: Build and consume the C compiler shared library
         run: |
           make -C runtime/c/compiler -j2 build/native_consumer
