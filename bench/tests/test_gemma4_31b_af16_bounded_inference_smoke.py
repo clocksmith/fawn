@@ -13,6 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.hash_utils import file_sha256 as _sha256  # noqa: E402
 from bench.tools._inference_evidence_gate import (  # noqa: E402
     InferenceEvidenceGateError,
     evaluate_inference_evidence_gate,
@@ -39,10 +40,6 @@ SCHEMA_PATH = (
     REPO_ROOT
     / "config/doe-gemma4-31b-af16-bounded-inference-smoke.schema.json"
 )
-
-
-def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _write_json(path: Path, value: dict) -> None:

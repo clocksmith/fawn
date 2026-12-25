@@ -9,6 +9,7 @@ from pathlib import Path
 
 import jsonschema
 
+from bench.lib.bench_utils import load_json as _load
 from bench.tools import build_native_command_graph_receipt as build_graph
 from bench.tools import replay_native_command_graph_receipt as replay_graph
 
@@ -18,10 +19,6 @@ RUN_RECEIPT_PATH = REPO_ROOT / "examples" / "run-receipt.sample.json"
 COMMANDS_PATH = REPO_ROOT / "examples" / "kernel_dispatch_commands.json"
 SCHEMA_PATH = REPO_ROOT / "config" / "native-command-graph-receipt.schema.json"
 SAMPLE_PATH = REPO_ROOT / "examples" / "native-command-graph-receipt.sample.json"
-
-
-def _load(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def test_native_command_graph_receipt_binds_commands_and_runtime_identity() -> None:

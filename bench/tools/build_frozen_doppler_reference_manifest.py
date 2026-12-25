@@ -51,6 +51,7 @@ if str(REPO_ROOT) not in sys.path:
 
 # Defer the canonical fixtureDigest computation to the validator so the two
 # tools cannot drift; the validator is the source of truth for what binds.
+from bench.lib.hash_utils import file_sha256 as _sha256_file  # noqa: E402
 from bench.tools.validate_frozen_doppler_reference import (  # noqa: E402
     compute_fixture_digest as _validator_compute_fixture_digest,
 )
@@ -66,14 +67,6 @@ TSIR_PROBE_NAMES = (
     "post_attn",
     "post_ffn",
 )
-
-
-def _sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(65536), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def _sha256_bytes(b: bytes) -> str:

@@ -19,6 +19,7 @@ except ModuleNotFoundError:
 
 REPO_ROOT = ensure_repo_root(__file__)
 from bench.lib import benchmark_ir as benchmark_ir_mod
+from bench.lib.bench_utils import load_json
 from native_compare_modules.runner import file_sha256
 
 
@@ -114,10 +115,6 @@ def parse_args() -> argparse.Namespace:
         help="Verify generated workload files match the catalog instead of writing.",
     )
     return parser.parse_args()
-
-
-def load_json(path: Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def json_text(payload: Any) -> str:

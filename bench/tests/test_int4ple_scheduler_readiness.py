@@ -18,6 +18,7 @@ RUNNER_DIR = REPO_ROOT / "bench" / "runners" / "csl-runners"
 if str(RUNNER_DIR) not in sys.path:
     sys.path.insert(0, str(RUNNER_DIR))
 
+from bench.lib.bench_utils import write_json_object as write_json  # noqa: E402
 from bench.tools.run_doe_csl_int4ple_transcript import (  # noqa: E402
     find_tokenized_prompt_artifact,
     materialize_tokenized_prompt_from_doppler_tokenizer,
@@ -60,11 +61,6 @@ assert scheduler_spec is not None
 assert scheduler_spec.loader is not None
 runtime_scheduler = importlib.util.module_from_spec(scheduler_spec)
 scheduler_spec.loader.exec_module(runtime_scheduler)
-
-
-def write_json(path: Path, value: object) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def write_layout(path: Path, *, exports: list[tuple[str, str]]) -> None:

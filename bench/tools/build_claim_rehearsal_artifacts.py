@@ -21,6 +21,7 @@ from typing import Any
 
 from bench.lib import compare_claim_artifacts as artifacts_mod
 from bench.lib import report_conformance
+from bench.lib.bench_utils import write_json_object as write_json
 from bench.lib.hash_utils import json_sha256
 
 
@@ -123,18 +124,6 @@ def parse_float(value: Any) -> float | None:
     if isinstance(value, (int, float)):
         return float(value)
     return None
-
-
-def load_json(path: Path) -> dict[str, Any]:
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(payload, dict):
-        raise ValueError(f"invalid JSON object: {path}")
-    return payload
-
-
-def write_json(path: Path, payload: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def utc_now() -> str:

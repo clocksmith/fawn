@@ -17,6 +17,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.bench_utils import load_json as read_json
+from bench.lib.hash_utils import file_sha256 as sha256_file
 from bench.tools.doppler_rdrr_q4k import (
     Q4_K_M_BLOCK_BYTES,
     Q4_K_M_BLOCK_ELEMENTS,
@@ -68,10 +70,6 @@ def rel(path: Path) -> str:
         return str(path)
 
 
-def read_json(path: Path) -> dict[str, Any]:
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
 def write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -79,14 +77,6 @@ def write_json(path: Path, payload: dict[str, Any]) -> None:
         encoding="utf-8",
     )
     print(f"wrote {rel(path)}")
-
-
-def sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def expected_files(num_layers: int) -> list[str]:

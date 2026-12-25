@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import subprocess
 import sys
 import tempfile
@@ -12,6 +11,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.bench_utils import write_json_object as write_json_file  # noqa: E402
 from bench.tools.prepare_doe_csl_int4ple_hardware_receipt import (  # noqa: E402
     build_receipt,
     write_json,
@@ -34,11 +34,6 @@ SOURCE_PROGRAM = {
     },
     "programBundleId": "bundle-id",
 }
-
-
-def write_json_file(path: Path, value: object) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 class Int4PleHardwareReceiptTests(unittest.TestCase):

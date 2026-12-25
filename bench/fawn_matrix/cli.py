@@ -18,6 +18,7 @@ from bench.fawn_matrix.harness.evidence import (
     validate_raw_evidence,
 )
 from bench.fawn_matrix.harness.lanes import build_lane_results
+from bench.lib.bench_utils import write_json_object as _write_json
 from bench.lib.doe_c_package import packaged_c_library
 
 
@@ -118,14 +119,6 @@ def _workload(
         if workload["workloadId"] == workload_id:
             return workload
     raise ValueError("unsupported workload: " + workload_id)
-
-
-def _write_json(path: Path, payload: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(payload, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
 
 
 def run_matrix(

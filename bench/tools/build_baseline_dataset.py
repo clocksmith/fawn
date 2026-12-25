@@ -24,6 +24,7 @@ from typing import Any
 from bench.lib import compare_claim_artifacts as artifacts_mod
 from bench.lib import output_paths
 from bench.lib import report_conformance
+from bench.lib.bench_utils import load_json_object as load_json, write_json_object as write_json
 
 
 TIMESTAMP_SUFFIX_RE = re.compile(r"\d{8}T\d{6}Z$")
@@ -86,13 +87,6 @@ def parse_args() -> argparse.Namespace:
         help="Canonical comparability-obligation contract used for report conformance checks.",
     )
     return parser.parse_args()
-
-
-def load_json(path: Path) -> dict[str, Any]:
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(payload, dict):
-        raise ValueError(f"invalid JSON object: {path}")
-    return payload
 
 
 def parse_utc_iso(value: Any) -> datetime | None:
@@ -243,11 +237,6 @@ def is_scratch_namespace_path(path: Path) -> bool:
         if parts[idx] == "bench" and parts[idx + 1] == "out" and parts[idx + 2] == "scratch":
             return True
     return False
-
-
-def write_json(path: Path, payload: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def write_text(path: Path, content: str) -> None:

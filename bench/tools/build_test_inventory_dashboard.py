@@ -26,6 +26,7 @@ from bench.lib import compare_claim_artifacts as artifacts_mod
 from bench.lib import inventory_dashboard_html
 from bench.lib import output_paths
 from bench.lib import report_conformance
+from bench.lib.bench_utils import load_json_object as load_json, write_json_object as write_json
 
 
 TIMESTAMP_SUFFIX_RE = re.compile(r"\d{8}T\d{6}Z$")
@@ -172,13 +173,6 @@ def normalize_matrix_id(payload: dict[str, Any], source_path: Path) -> str:
     return normalized or stem
 
 
-def load_json(path: Path) -> dict[str, Any]:
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(payload, dict):
-        raise ValueError(f"invalid JSON object: {path}")
-    return payload
-
-
 def should_include_report(
     *,
     payload: dict[str, Any],
@@ -310,11 +304,6 @@ def count_non_comparable(payload: dict[str, Any]) -> int:
 
 def count_non_claimable(payload: dict[str, Any]) -> int:
     return 0
-
-
-def write_json(path: Path, payload: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def write_text(path: Path, content: str) -> None:

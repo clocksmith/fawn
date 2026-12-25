@@ -29,7 +29,6 @@ Output:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -79,17 +78,11 @@ def compute_execution_status(
     return ("simulator_success", "none")
 
 
-def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.bench_utils import load_json  # noqa: E402
+from bench.lib.hash_utils import file_sha256 as sha256_file  # noqa: E402
 from bench.tools.model_runtime_receipt_evidence import (  # noqa: E402
     _build_doppler_webgpu_capture_evidence,
     _build_doppler_webgpu_capture_lowering_evidence,
@@ -110,10 +103,6 @@ def rel(path: Path) -> str:
         return str(path.resolve().relative_to(REPO_ROOT))
     except ValueError:
         return str(path.resolve())
-
-
-def load_json(path: Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def parse_args() -> argparse.Namespace:

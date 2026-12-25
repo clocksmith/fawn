@@ -11,6 +11,7 @@ from pathlib import Path
 
 import jsonschema
 
+from bench.lib.bench_utils import write_json_object as _write_json
 from bench.tools.build_csl_webgpu_emulator_input import (
     build_emulator_input,
     validate_payload,
@@ -21,11 +22,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 INPUT_SCHEMA = REPO_ROOT / "config/csl-webgpu-emulator-input.schema.json"
 RESULT_SCHEMA = REPO_ROOT / "config/csl-webgpu-emulator-result.schema.json"
 EMULATOR = REPO_ROOT / "bench/tools/run_csl_webgpu_emulator.mjs"
-
-
-def _write_json(path: Path, payload: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def _write_f32(path: Path, values: list[float]) -> bytes:

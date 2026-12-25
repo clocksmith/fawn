@@ -28,7 +28,6 @@ the emitted sample against the schema and its trace-consistency rules.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -38,6 +37,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.bench_utils import load_json  # noqa: E402
+from bench.lib.hash_utils import file_sha256 as sha256_file  # noqa: E402
 from bench.tools._receipt_hash_guard import (  # noqa: E402
     ReceiptHashSpineError,
     enforce_receipt_hash_spine,
@@ -62,20 +63,8 @@ DEFAULT_OUT = (
 MODEL_ID = "gemma-4-e2b-it-text-q4k-ehf16-af32"
 
 
-def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def resolve(rel: str) -> Path:
     return REPO_ROOT / rel
-
-
-def load_json(path: Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 EXTERNAL_PRODUCERS = (

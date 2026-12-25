@@ -9,16 +9,13 @@ from pathlib import Path
 
 import jsonschema
 
+from bench.lib.bench_utils import load_json as _load
 from bench.tools import build_webgpu_cts_backend_pass_ledger as builder
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = REPO_ROOT / "config" / "webgpu-cts-backend-pass-ledger.schema.json"
 SUBSET_RECEIPT_PATH = REPO_ROOT / "examples" / "webgpu-cts-subset-receipt.sample.json"
-
-
-def _load(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def test_build_ledger_groups_subset_rows_by_backend_identity() -> None:

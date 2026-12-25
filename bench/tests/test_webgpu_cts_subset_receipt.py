@@ -9,16 +9,13 @@ from pathlib import Path
 
 import jsonschema
 
+from bench.lib.bench_utils import load_json as _load
 from bench.tools import build_webgpu_cts_subset_receipt as builder
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = REPO_ROOT / "config" / "webgpu-cts-subset-receipt.schema.json"
 EVIDENCE_PATH = REPO_ROOT / "config" / "webgpu-cts-evidence.json"
-
-
-def _load(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def test_build_receipt_binds_cts_evidence_rows_and_policy() -> None:

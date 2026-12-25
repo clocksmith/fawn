@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 import json
 import sys
 import tempfile
@@ -11,6 +10,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.hash_utils import file_sha256 as _sha256_file  # noqa: E402
 from bench.tools.run_manifest_shape_layout_receipt import (  # noqa: E402
     LayoutReceiptError,
     build_dispatch_command,
@@ -22,12 +22,6 @@ from bench.tools.run_manifest_shape_layout_receipt import (  # noqa: E402
     write_kernel_receipt,
     write_summary,
 )
-
-
-def _sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    h.update(path.read_bytes())
-    return h.hexdigest()
 
 
 def _make_kernel_dir(

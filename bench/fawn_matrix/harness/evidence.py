@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from bench.fawn_matrix.harness.types import Lane
+from bench.lib.hash_utils import file_sha256 as sha256_file
 
 
 class EvidenceError(ValueError):
@@ -19,15 +20,6 @@ EXPECTED_LANES = {
     Lane.LANE_C.value: ("playwright_full_ax_v1", "doe"),
     Lane.LANE_D.value: ("fawn_direct_cdp_incremental_v1", "doe"),
 }
-
-
-def sha256_file(path: Path) -> str:
-    """Hash a file without loading a browser binary into memory."""
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _contains_forbidden_key(value: Any) -> bool:

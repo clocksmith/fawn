@@ -11,6 +11,7 @@ from pathlib import Path
 
 import jsonschema
 
+from bench.lib.bench_utils import load_json as _load_json
 from bench.tools import check_tint_compiler_frontier_bundle as bundle
 
 
@@ -18,10 +19,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = REPO_ROOT / "config" / "tint-compiler-frontier-bundle.schema.json"
 SAMPLE_PATH = REPO_ROOT / "examples" / "tint-compiler-frontier-bundle.sample.json"
 COMPILER_SCHEMA_PATH = REPO_ROOT / "config" / "tint-compiler-evidence.schema.json"
-
-
-def _load_json(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 class TintCompilerFrontierBundleTests(unittest.TestCase):

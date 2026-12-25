@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 import tempfile
 from pathlib import Path
@@ -14,6 +13,7 @@ try:
 except ModuleNotFoundError:
     pytest = None
 
+from bench.lib.bench_utils import load_json as _load
 from bench.tools import check_wgsl_minimization_receipt as check_minimize
 from bench.tools import minimize_wgsl_corpus_failure as minimize
 
@@ -23,10 +23,6 @@ MANIFEST_PATH = REPO_ROOT / "config" / "wgsl-browser-corpus.json"
 TAXONOMY_PATH = REPO_ROOT / "config" / "shader-error-taxonomy.json"
 SCHEMA_PATH = REPO_ROOT / "config" / "wgsl-minimization-receipt.schema.json"
 SAMPLE_PATH = REPO_ROOT / "examples" / "wgsl-minimization-receipt.sample.json"
-
-
-def _load(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 class _Raises:

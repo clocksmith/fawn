@@ -9,6 +9,7 @@ from pathlib import Path
 
 import jsonschema
 
+from bench.lib.bench_utils import load_json as _load
 from bench.tools import build_native_no_fallback_report as no_fallback
 from bench.tools import check_native_no_fallback_report as check_no_fallback
 
@@ -17,10 +18,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 RUN_RECEIPT_PATH = REPO_ROOT / "examples" / "run-receipt.sample.json"
 SCHEMA_PATH = REPO_ROOT / "config" / "native-no-fallback-report.schema.json"
 SAMPLE_PATH = REPO_ROOT / "examples" / "native-no-fallback-report.sample.json"
-
-
-def _load(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def test_native_no_fallback_report_passes_for_native_doe_receipt() -> None:

@@ -3,9 +3,9 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
+from bench.lib.bench_utils import load_json as _load
 from bench.tools import check_wgsl_diagnostic_fixtures as diagnostics
 
 
@@ -13,10 +13,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURES_PATH = REPO_ROOT / "config" / "wgsl-diagnostic-fixtures.json"
 MANIFEST_PATH = REPO_ROOT / "config" / "wgsl-browser-corpus.json"
 TAXONOMY_PATH = REPO_ROOT / "config" / "shader-error-taxonomy.json"
-
-
-def _load(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def test_wgsl_diagnostic_fixtures_pass_check() -> None:

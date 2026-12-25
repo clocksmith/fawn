@@ -14,6 +14,7 @@ from typing import Any
 import jsonschema
 
 from bench.browser.browser_gate import stable_hash
+from bench.lib.bench_utils import load_json as _load_json
 from bench.tools import check_browser_runtime_frontier_bundle as bundle
 from bench.tools import check_browser_release_artifact_bundle as release_check
 
@@ -31,8 +32,6 @@ CONCRETE_RELEASE_PROOF_DIAGNOSTICS = {
     "cslStatus": "not_applicable",
 }
 GALLERY_CATEGORIES = ("compute", "rendering", "tensor", "shader_edge", "benchmark_trace")
-
-def _load_json(path: Path) -> dict: return json.loads(path.read_text(encoding="utf-8"))
 
 def _without_hash_fields(payload: dict[str, Any], fields: tuple[str, ...]) -> dict[str, Any]:
     return {key: value for key, value in payload.items() if key not in fields}

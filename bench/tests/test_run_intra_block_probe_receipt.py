@@ -11,18 +11,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.hash_utils import file_sha256 as _sha256_file  # noqa: E402
 from bench.tools.run_intra_block_probe_receipt import (  # noqa: E402
     PROBE_POINTS,
     build_receipt,
     load_probe_map,
     resolve_probe_npy,
 )
-
-
-def _sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    h.update(path.read_bytes())
-    return h.hexdigest()
 
 
 def _sample_probe_map() -> dict[str, object]:

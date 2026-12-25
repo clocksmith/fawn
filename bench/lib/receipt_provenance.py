@@ -15,6 +15,7 @@ import sys
 from typing import Any
 
 from bench.inventory.model import iso_utc, parse_utc_iso
+from bench.lib.hash_utils import file_sha256 as file_hash
 
 
 def artifact_stat(path: Path) -> dict[str, str]:
@@ -27,14 +28,6 @@ def artifact_stat(path: Path) -> dict[str, str]:
         "mtimeNs": str(value.st_mtime_ns),
         "ctimeNs": str(value.st_ctime_ns),
     }
-
-
-def file_hash(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def artifact_identity(

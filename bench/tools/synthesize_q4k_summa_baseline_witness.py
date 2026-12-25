@@ -41,7 +41,6 @@ This writer emits the baseline witness only. Run order:
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -50,6 +49,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.hash_utils import file_sha256 as _canonical_sha256  # noqa: E402
 from bench.tools._receipt_hash_guard import (  # noqa: E402
     ReceiptHashSpineError,
     enforce_receipt_hash_spine,
@@ -68,10 +68,6 @@ def _canonical_bytes(doc: object) -> bytes:
     return json.dumps(
         doc, ensure_ascii=False, separators=(",", ":"), sort_keys=True
     ).encode("utf-8")
-
-
-def _canonical_sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def parse_args() -> argparse.Namespace:

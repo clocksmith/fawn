@@ -28,6 +28,7 @@ from bench.lib import benchmark_cube_dashboard_html
 from bench.inventory.builder import build_inventory
 from bench.lib import output_paths
 from bench.lib import report_conformance
+from bench.lib.bench_utils import write_json_object as write_json
 from native_compare_modules import timing_sanity
 
 STATUS_ORDER = {
@@ -203,11 +204,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--check", action="store_true",
                         help="Detect stale inventory outputs without writing")
     return parser.parse_args()
-
-
-def write_json(path: Path, payload: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def write_text(path: Path, payload: str) -> None:

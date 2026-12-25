@@ -4,20 +4,16 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 import unittest
 from pathlib import Path
 
+from bench.lib.bench_utils import load_json as _load_json
 from bench.tools import build_browser_runtime_identity as builder
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SMOKE_SAMPLE = REPO_ROOT / "examples" / "browser-smoke-report.sample.json"
 CHECKER_PATH = REPO_ROOT / "browser" / "chromium" / "scripts" / "check-browser-runtime-identity.py"
-
-
-def _load_json(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _load_checker():

@@ -25,7 +25,9 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.bench_utils import load_json, write_json_object as write_json
 from bench.lib.csl_tools import HOST_PLAN_TOOL, require_csl_tool
+from bench.lib.hash_utils import file_sha256 as sha256_file
 from bench.tools.doe_csl_host_io_layout import attach_host_io_layout
 from bench.tools.int4ple_manifest_compile_params import (
     apply_manifest_compile_params,
@@ -192,18 +194,6 @@ def rel(path: Path) -> str:
         return str(path.resolve())
 
 
-def load_json(path: Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def write_json(path: Path, value: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
-        json.dumps(value, indent=2, sort_keys=True) + "\n",
-        encoding="utf-8",
-    )
-
-
 def clean_directory(path: Path) -> None:
     if not path.exists():
         return
@@ -225,14 +215,6 @@ def sha256_json(value: Any) -> str:
 def sha256_compact_json(value: Any) -> str:
     data = json.dumps(value, separators=(",", ":"), sort_keys=True).encode("utf-8")
     return hashlib.sha256(data).hexdigest()
-
-
-def sha256_file(path: Path) -> str:
-    h = hashlib.sha256()
-    with path.open("rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def schema_failures(data: Any, schema: Any) -> list[str]:

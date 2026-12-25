@@ -15,6 +15,7 @@ from pathlib import Path
 import jsonschema
 
 from bench.browser.browser_gate import stable_hash
+from bench.lib.bench_utils import load_json as _load
 from bench.tools import build_dawn_replacement_readiness_report as report_builder
 from bench.tools import build_webgpu_cts_backend_pass_ledger as cts_ledger_builder
 from bench.tools import build_webgpu_cts_subset_receipt as cts_subset_builder
@@ -25,10 +26,6 @@ FRONTIER_PATH = REPO_ROOT / "config" / "dawn-replacement-frontier.json"
 SCHEMA_PATH = REPO_ROOT / "config" / "dawn-replacement-frontier.schema.json"
 READINESS_SCHEMA_PATH = REPO_ROOT / "config" / "dawn-replacement-readiness-report.schema.json"
 CLAIM_INDEX_PATH = REPO_ROOT / "reports" / "claim-index.json"
-
-
-def _load(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _refresh_smoke_report_hashes(report: dict) -> None:

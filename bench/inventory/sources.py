@@ -8,17 +8,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import gzip
-import hashlib
 import json
 from pathlib import Path
 import subprocess
 from typing import Any, Iterator
 
 from bench.inventory import model as reports
-
-
-def file_hash(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+from bench.lib.hash_utils import file_sha256 as file_hash
 
 
 def read_payload(path: Path) -> Any:

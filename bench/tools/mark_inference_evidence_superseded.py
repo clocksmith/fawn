@@ -11,7 +11,6 @@ receipt's content remains valid as compile-target front-door evidence only.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -21,6 +20,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.hash_utils import file_sha256 as _sha256_file  # noqa: E402
 from bench.tools._inference_evidence_gate import (  # noqa: E402
     evaluate_inference_evidence_gate,
 )
@@ -43,14 +43,6 @@ DEFAULT_PER_KERNEL_SUMMARY = (
     REPO_ROOT
     / "bench/out/r3-1-31b-af16-manifest-simfabric-per-kernel/summary.json"
 )
-
-
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(65536), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _rel(path: Path) -> str:

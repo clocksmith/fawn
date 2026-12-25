@@ -4,20 +4,16 @@
 from __future__ import annotations
 
 import copy
-import json
 from pathlib import Path
 
 from bench.gates import dawn_replacement_frontier_gate as frontier_gate
+from bench.lib.bench_utils import load_json as _load
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FRONTIER_PATH = REPO_ROOT / "config" / "dawn-replacement-frontier.json"
 SCHEMA_PATH = REPO_ROOT / "config" / "dawn-replacement-frontier.schema.json"
 CLAIM_INDEX_PATH = REPO_ROOT / "reports" / "claim-index.json"
-
-
-def _load(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _evaluate(frontier: dict) -> dict:

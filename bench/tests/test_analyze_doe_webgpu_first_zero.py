@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import struct
 import sys
 import tempfile
@@ -14,16 +13,12 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from bench.lib.bench_utils import write_json_object as write_json  # noqa: E402
 from bench.tools.analyze_doe_webgpu_first_zero import (  # noqa: E402
     DiagnosticInputs,
     build_diagnostic,
     load_json,
 )
-
-
-def write_json(path: Path, value: object) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def write_f32(path: Path, values: list[float]) -> str:

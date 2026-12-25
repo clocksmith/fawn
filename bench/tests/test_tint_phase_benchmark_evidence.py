@@ -3,22 +3,18 @@
 
 from __future__ import annotations
 
-import json
 import unittest
 from pathlib import Path
 
 import jsonschema
 
+from bench.lib.bench_utils import load_json as _load_json
 from bench.tools import check_tint_phase_benchmark_evidence as phase_check
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_PATH = REPO_ROOT / "config" / "tint-phase-benchmark-evidence.schema.json"
 SAMPLE_PATH = REPO_ROOT / "examples" / "tint-phase-benchmark-evidence.sample.json"
-
-
-def _load_json(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 class TintPhaseBenchmarkEvidenceTests(unittest.TestCase):

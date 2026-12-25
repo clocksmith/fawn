@@ -22,6 +22,7 @@ from bench.fawn_matrix.harness.live_evidence import (
     validate_live_raw,
     validate_passport_candidate,
 )
+from bench.lib.bench_utils import write_json_object as write_json
 
 CONFIG_PATH = Path(__file__).parent / "config" / "live-workloads.json"
 EXECUTOR_PATH = Path(__file__).parent / "executors" / "live_workloads.mjs"
@@ -32,11 +33,6 @@ DEFAULT_OUTPUT_ROOT = REPO_ROOT / "bench" / "out" / "fawn-matrix"
 def load_json(path: Path) -> dict[str, Any]:
     with path.open(encoding="utf-8") as handle:
         return json.load(handle)
-
-
-def write_json(path: Path, value: dict[str, Any]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
 def load_config() -> dict[str, Any]:

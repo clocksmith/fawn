@@ -3,11 +3,11 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 import jsonschema
 
+from bench.lib.bench_utils import load_json as _load
 from bench.tools import build_wgsl_lowering_link_receipt as links
 from bench.tools import check_wgsl_lowering_link_receipt as check_links
 
@@ -16,10 +16,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 MANIFEST_PATH = REPO_ROOT / "config" / "wgsl-browser-corpus.json"
 SCHEMA_PATH = REPO_ROOT / "config" / "wgsl-lowering-link-receipt.schema.json"
 SAMPLE_PATH = REPO_ROOT / "examples" / "wgsl-lowering-link-receipt.sample.json"
-
-
-def _load(path: Path) -> dict:
-    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _evidence_for_prefix_sum() -> dict:
