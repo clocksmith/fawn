@@ -68,5 +68,5 @@ addonTest('a closed transport refuses every call that needs one', () => {
   // An app may unmap after its device is gone, so the range functions still work: node-ranges-abi.test.js.
   const { create_range, release_range, ...needsTransport } = vk;
   assert.ok(create_range && release_range);
-  for (const name of Object.keys(needsTransport)) assert.throws(() => vk[name](), /the Vulkan transport is closed/, name);
+  for (const name of Object.keys(needsTransport)) assert.throws(() => vk[name](), /the transport is closed/, name);
 });
