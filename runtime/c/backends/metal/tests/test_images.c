@@ -205,6 +205,13 @@ static void prepared_read_initializes(void) {
     doe_mtl_buffer *buffer = buffer_new(context, 1024, DOE_MTL_SHARED);
     doe_mtl_commands *commands = commands_new(context);
     const doe_mtl_texture_region region = {0, 0, 0, 0, 4, 2, 1};
+    mock.fail = MOCK_RENDER; /* No read is recorded when the clear fails: the clear goes first. */
+    assert(doe_mtl_commands_read_texture_aspect_prepared(commands, texture, region, DOE_MTL_TRANSFER_ALL, buffer,
+        (doe_mtl_texture_buffer_layout){0}, NULL) == DOE_MTL_NATIVE_FAILURE);
+    assert(mock.reads == 0);
+    mock.fail = MOCK_NONE;
+    assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
+    commands = commands_new(context);
     assert(doe_mtl_commands_read_texture_aspect_prepared(commands, texture, region, DOE_MTL_TRANSFER_ALL, buffer,
         (doe_mtl_texture_buffer_layout){0}, NULL) == DOE_MTL_OK);
     complete(&mock, commands);
