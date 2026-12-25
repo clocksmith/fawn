@@ -181,10 +181,11 @@ class TestSchemaCompliance(unittest.TestCase):
 
 - Comments explain why, not what.
 - Section separators: `# ---` or `# ===` for major sections in large files.
-- No TODO/FIXME inline. Track follow-ups in the status log (`docs/status.md`, with dated entries in the current `docs/status/*.md` shard).
+- No TODO/FIXME comments. An open blocker goes on its topic's page under
+  [`docs/status/`](../docs/status/README.md), without a date.
 
 ## File size
 
-- 1200 lines max per Python file; when exceeded, add a tracked sharding
-  follow-up in the current status shard.
+- 1200 lines max per Python file. `scripts/check-health.py` fails on a new file
+  above that and names the older ones it allows.
 - Split by cohesive functionality, not arbitrary line count.

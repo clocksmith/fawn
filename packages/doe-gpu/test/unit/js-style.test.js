@@ -54,7 +54,7 @@ for (const path of files) {
   }
   const source = readFileSync(join(PACKAGE_ROOT, path), 'utf8');
   if (/\bTODO\b|\bFIXME\b/.test(source) && path !== 'test/unit/js-style.test.js') {
-    failures.push(`${path}: no TODO/FIXME; record follow-ups in the status log`);
+    failures.push(`${path}: no TODO/FIXME; put an open blocker on its page under docs/status/`);
   }
   if (path.startsWith('src/') && /\brequire\(/.test(source) && !REQUIRE_ALLOWED.has(path)) {
     failures.push(`${path}: no CommonJS require() in package sources`);

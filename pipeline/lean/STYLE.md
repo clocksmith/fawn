@@ -161,8 +161,8 @@ theorem applyPass_is_prefix (arr : ExprTypeArray) (pass : TransformPass) :
   symbol, and the source SHA-256; extraction fails when either is absent.
 - Comments may explain the model but are not the runtime mirror authority.
 - When a mirrored source changes, update the Lean model in the same change
-  or flag it stale in the status log (`docs/status.md`, with dated entries in
-  the current `docs/status/*.md` shard).
+  or name it as stale on its topic's page under
+  [`docs/status/`](../../docs/status/README.md), without a date.
 
 ## Extraction and artifacts
 

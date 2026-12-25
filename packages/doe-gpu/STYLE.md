@@ -90,7 +90,8 @@ This guide is the JavaScript style contract for `packages/doe-gpu`.
 - Section separators for large files: `// === Section name ===`.
 - JSDoc `/** */` blocks for public API functions and classes.
 - Inline `//` comments only for non-obvious constraints or rationale.
-- No TODO/FIXME inline; track follow-ups in the status log (`docs/status.md`, with dated entries in the current `docs/status/*.md` shard).
+- No TODO/FIXME inline. An open blocker goes on its topic's page under
+  [`docs/status/`](../../docs/status/README.md), without a date.
 
 ```javascript
 // doe-gpu — compute surface

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import json
+import re
 import subprocess
 import unittest
 from collections.abc import Callable
@@ -37,14 +38,23 @@ def relative_imports(tree: ast.AST) -> int:
     return sum(isinstance(node, ast.ImportFrom) and node.level > 0 for node in ast.walk(tree))
 
 
-def count_by_file(rule: Callable[[ast.AST], int]) -> dict[str, int]:
+def marker_comments(source: str) -> int:
+    """Comments that open with TODO or FIXME."""
+    return len(re.findall(r"#\s*(?:TODO|FIXME)\b", source))
+
+
+def python_sources() -> dict[str, str]:
     names = subprocess.run(
         ["git", "ls-files", "-z", "--", "bench/*.py"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
     ).stdout.split("\0")
     files = [name for name in names if name and (REPO_ROOT / name).is_file()]
     if len(files) < 100:
         raise AssertionError(f"only {len(files)} files found")
-    counts = {name: rule(ast.parse((REPO_ROOT / name).read_text(encoding="utf-8"))) for name in files}
+    return {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in files}
+
+
+def count_by_file(rule: Callable[[ast.AST], int]) -> dict[str, int]:
+    counts = {name: rule(ast.parse(source)) for name, source in python_sources().items()}
     return {name: count for name, count in counts.items() if count}
 
 
@@ -54,9 +64,15 @@ class PythonStyleRules(unittest.TestCase):
     def test_the_rules_find_a_violation(self) -> None:
         self.assertEqual(unannotated(ast.parse("def f(a, b: int) -> None: ...\ndef g() -> int: ...\ndef h(): ...")), 2)
         self.assertEqual(relative_imports(ast.parse("from . import a\nfrom bench import b")), 1)
+        for word in ("TODO", "FIXME"):
+            self.assertEqual(marker_comments(f"x = 1  # {word}: later\n# a {word.lower()} list\n"), 1)
 
     def test_functions_are_annotated(self) -> None:
         self.assertEqual(count_by_file(unannotated), KNOWN["unannotatedFunctions"])
+
+    def test_no_comment_is_a_todo(self) -> None:
+        found = [name for name, source in python_sources().items() if marker_comments(source)]
+        self.assertEqual(found, [], "finish it, or put the open blocker on its page under docs/status/")
 
     def test_imports_are_absolute(self) -> None:
         self.assertEqual(count_by_file(relative_imports), KNOWN["relativeImports"])
