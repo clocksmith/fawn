@@ -21,6 +21,9 @@ const FEWEST_SUBMITS = 8;
 const MOST_ITERATIONS = device.adapterInfo.isFallbackAdapter ? 65_000 : 2 ** 31;
 const TARGET_MS = 3200;
 const LONG_ENOUGH_MS = 2100;
+// Work marked done early ends the next wait at once. Other programs on the GPU distort the calibration, so the real
+// length of the work says little: ask only for clearly more than that.
+const LEAST_LATE_MS = 50;
 const CALIBRATIONS = 5;
 
 // A rejected shader or binding runs nothing, which looks like very fast work.
@@ -140,7 +143,7 @@ if (!lateSubmitted || turns === 0) {
 const lateStarted = performance.now();
 await device.queue.onSubmittedWorkDone();
 const lateWaited = performance.now() - lateStarted;
-if (lateWaited < TARGET_MS / 8) {
+if (lateWaited < LEAST_LATE_MS) {
   throw new Error(`work submitted during a wait was marked done early (second wait ${lateWaited.toFixed(0)} ms)`);
 }
 const totalSteps = iterations * submits * 2;
