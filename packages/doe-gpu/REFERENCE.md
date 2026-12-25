@@ -464,7 +464,7 @@ against the pinned WebGPU header before linking. Compiler availability alone doe
 not establish Windows provider execution or installation support. The separate
 [Windows C-provider receipt](../../runtime/c/native/DEVELOPER_RECEIPT_NODE_WINDOWS.json)
 binds one actual LLVM addon build and unchanged public first kernel to WARP and
-Miles's AMD GPU in an isolated developer installation; broader package support
+an AMD GPU in an isolated developer installation; broader package support
 retains its own gates.
 
 The provider loader rejects embedded NULs and truncated path copies. On Windows

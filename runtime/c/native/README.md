@@ -44,7 +44,7 @@ CoreFeaturesAndLimits requires the complete queried format and frontend-limit
 envelope described below; it is not inferred from the D3D feature level alone.
 The [public D3D12 developer receipt](DEVELOPER_RECEIPT_D3D12_PUBLIC.json) binds an
 actual Windows SDK DLL build and four unchanged C consumers to one source, with
-the same binaries passing on CPU WARP and the named Miles GPU. It covers compute,
+the same binaries passing on CPU WARP and an AMD GPU. It covers compute,
 uniforms, binding aliases and command retention. Missing APIs, later source,
 Node/browser integration and broader qualification retain their own gates.
 Current D3D12 direct compute pipelines compile only their application shader.
@@ -60,11 +60,11 @@ The later indirect path copies GPU arguments to private scratch, executes the
 shared compiled bounds guard, and copies sanitized dispatch metadata without
 altering caller arguments. The [later public backend receipt](DEVELOPER_RECEIPT_ATOMICS_INDIRECT_TRANSFERS.json)
 binds eight unchanged C controls to a newer exact source: actual Windows SDK build,
-CPU WARP and the same binaries on Miles. It adds indirect dispatch, all 11 atomic
+CPU WARP and the same binaries on an AMD GPU. It adds indirect dispatch, all 11 atomic
 operations and texture transfers; it retains the separate Node loader link failure.
 The [Windows Node receipt](DEVELOPER_RECEIPT_NODE_WINDOWS.json) binds its corrected
 LLVM addon build, real Win32 loader controls and unchanged first-kernel result to
-CPU WARP and the same provider/addon on Miles. It is an isolated developer
+CPU WARP and the same provider/addon on an AMD GPU. It is an isolated developer
 installation, with no npm publication, browser or production-default claim.
 
 Vulkan composes compute, images, graphics, queries and Linux presentation within
@@ -83,7 +83,7 @@ typed failure rollback and early-release/unknown lifetimes. The unchanged
 `depth-sampling` consumer owns the independent rendered-depth/stencil readback
 oracle. The [shader and sampling receipt](DEVELOPER_RECEIPT_SHADER_SAMPLING.json)
 binds its actual M3 readbacks to `63f86dfc4` separately from the earlier `5134cbf06`
-compiler/module/override controls on CPU Vulkan, M3, WARP and Miles. Those sources
+compiler/module/override controls on CPU Vulkan, M3, WARP and an AMD GPU. Those sources
 and consumers do not qualify later changes. `depth-comparison` separately executes
 the unchanged compiler WGSL fixture over rendered mipmapped and layered depth,
 checking Less/Greater/Equal, sampler addressing, offsets, argument order and
@@ -522,7 +522,7 @@ owner (`backends/vulkan/include/doe_vk_surface.h`). Design decisions:
 `make -C runtime/c/native BUILD=... check-present` builds `tests/surface_present.c`
 (XCB) and `tests/surface_platforms.c` (Xlib and a role-less Wayland `wl_surface`).
 They are not part of headless `check`; each exits 77 (skip, never a pass) when no
-display is reachable. Both use `tests/adapter_class.h`. Developer runs on Jupiter
+display is reachable. Both use `tests/adapter_class.h`. Developer runs
 (GNOME Wayland, Xwayland `DISPLAY=:0`, `WAYLAND_DISPLAY=wayland-0`):
 
 ```
@@ -995,45 +995,8 @@ make -C runtime/c/native BUILD=/tmp/doe-c-native check \
 ```
 
 `check` requires a fallback CPU adapter and verifies the returned adapter type
-is CPU; see the physical developer runs section for the GPU variant. Its ordinary
-result is:
-
-```
-PASS public view formats: rgba8unorm rendered through its srgb view stores exact sRGB codes 64/128/200/255 (copy and unorm-view textureLoad), rgba8unorm-srgb rendered through its unorm view stores raw bytes, bgra8unorm srgb view keeps byte order, non-pair/unlisted/pipeline-mismatch controls, storage usage with a listed srgb view format rejected (documented limitation), early releases; exact 96 bytes and 4 decoded codes (CPU Vulkan only)
-PASS public cube arrays: enabled imageCubeArray, two uniformly filled cubes sampled along all six face axes per array index via texture_cube_array/textureSampleLevel, textureNumLayers, automatic CubeArray layout, partial/cube-dimension view and storage-layout controls, early releases; exact 12 face values and 1 layer count (CPU Vulkan only)
-PASS public depth/stencil sampling: rendered depth32float and depth24plus-stencil8 DepthOnly maps via texture_depth_2d (automatic depth layout) and texture_2d<f32> (explicit unfilterable-float), StencilOnly as texture_2d<u32>, two-layer texture_depth_2d_array, texture_depth_cube dimensions, comparison-sampler binding admission, 7 view/binding/creation controls, early releases; exact 48 depth values, 8 stencil values and 2 dimensions (comparison sampling has its own depth-comparison control) (CPU Vulkan only)
-PASS public depth/stencil copies: rendered depth32float .25/.75 via DepthOnly/All readback and texture copy, depth16unorm rendered 0/65535, writeTexture and buffer upload plus texture copy, stencil8 upload then IncrementClamp, depth24plus-stencil8 stencil Replace and StencilOnly upload, depth24plus texture copy observed by depth test, 11 copy and 1 creation validation controls, early releases; exact 72 depth/stencil texels and 8 color pixels (CPU Vulkan only)
-PASS public indexed draws: uint16/uint32 indices, firstIndex, signed base vertex, instance selection, offset index ranges, pass/bundle replay, uint16/uint32 strip primitive restart, 9 GPU-produced drawIndexedIndirect records with exact-end/out-of-range/wrapping/zero/firstInstance/instance-overrun guards, unchanged arguments, 13 typed validation controls and early releases; exact 192 pixels (CPU Vulkan only)
-PASS public ABI9 atomics: storage accumulation, signed OOB suppression, compare-exchange result identity, fresh workgroup initialization across two groups and two dispatches, early releases (CPU Vulkan only)
-PASS public debug markers: typed procedures, independent nested balance, parent lock, underflow, malformed strings and finished/unbalanced command/pass/bundle rejection (CPU Vulkan only)
-PASS public multisampled reads: 4x rgba8unorm stored with sample masks 0x5/0xE and alpha-to-coverage 0/1, every sample of 8 texels read via texture_multisampled_2d textureLoad under the automatic unfilterable-float multisampled layout, textureNumSamples, out-of-range sample zero, a whole 4x texture copy read back per sample, a multisampled read beside a filtering-sampler linear sample in one pipeline, float-layout/storage/single-sample-binding and 4x buffer/count-mismatch/partial copy controls, early releases; exact 96 samples (CPU Vulkan only)
-PASS public attachment discard: single-sample color discard then direct copy, Load pass and compute textureLoad all read GPU zeros, Store control keeps green, discarded depth32float copies as 0.0, early releases; exact 40 texels and 32 loaded components (CPU Vulkan only)
-PASS public point lists: enabled maintenance5 default point size, 9 one-pixel points at exact centers from a direct draw, a render bundle and an indexed draw with an unselected decoy, stripIndexFormat control, early releases; exact 32 pixels (CPU Vulkan only)
-PASS public MSAA: actual 4x color/depth, exact resolve pixels, mask0/zero-and-full alpha coverage, empty resolve, same-batch discard-zero and depth-only empty/query/bundle passes (CPU Vulkan only)
-PASS public depth/stencil: zero publication, genuine vertex-only depth draw, depth ordering/read-only bundles, selected array/mip aspects, dynamic stencil, culled writes, same-batch discard/reinitialize preserving the other aspect, early releases and admission negatives (CPU Vulkan only)
-PASS public discard: actual enabled feature, helper continuation, asymmetric pixel suppression, exact extension/capability gating and early releases (CPU Vulkan only)
-PASS public graphics admission: stage/output identity, async modes/reentry, explicit empty vertex slot, zero-count range and bundle state reset
-PASS valid empty WGSL has no compilation diagnostics; missing pipeline entry rejects
-PASS public C graphics: genuine WGSL stage IO, sparse shared uniform, empty vertex slot, default fetched components, dynamic blend/scissor/culling, bundle replay, one native pass, integer clears, empty LOAD, real occlusion and early releases (CPU Vulkan only)
-Explicit software-only WebGPU C path: SwiftShader Device (Subzero); not physical GPU qualification
-PASS public ABI: compute/readback, OOB guards, dynamic offsets, cross-device rejection, one-shot submit, early releases, callback reentry and map cancellation
-PASS C++ pinned typed procedure calls and unsupported-name rejection
-PASS device loss modes/future/last-external-release/failed-creation, owned labels, async pipeline and real compilation diagnostics
-PASS public textures: actual zero mips, packed upload, linear sampling, image OOB guards, storage readback, early releases, exact view defaults and filter/pair/copy negatives (CPU Vulkan only)
-PASS public admission: sparse/trailing/null layout holes, null unbind, ignored destroyed resources, dynamic writable ranges, whole-buffer read/write conflicts and texture subresource aliases (CPU Vulkan only)
-PASS public error types: resource allocation, automatic-layout allocation, compute/render backend OOM/native/validation failures, failed requested-feature device and successful recovery
-PASS public format features: 4 of 4 offered and enabled (float32-filterable linear r32float/rgba32float midpoints exact, float32-blendable additive r32float 1000007.0, depth32float-stencil8 depth 0.25/stencil 7 per aspect, rg11b10ufloat-renderable blended (1.25,1,2.25) and 4x-resolved (1,.5,.25) packed bits); without them depth32float-stencil8 texture/pipeline/bundle, r32float blending, 'float' r32float binding and rg11b10ufloat attachment/target/bundle reject while rg11b10ufloat still samples exactly, an unoffered feature fails the request (CPU Vulkan only)
-PASS public draw features: 2 of 2 offered and enabled (indirect-first-instance: GPU firstInstance 2/1 reaches instance attributes and instance_index exactly for indirect, indexed indirect and bundle draws, an instance-buffer overrun stays a no-op; depth-clip-control: unclippedDepth draws z 1.5/-0.5 clamped to depth 1.0/0.0 where the clipped control draws nothing); without them nonzero indirect firstInstance is a no-op while direct firstInstance draws, and unclippedDepth rejects (CPU Vulkan only)
-PASS public copy layouts: undefined rowsPerImage for one image and undefined bytesPerRow for one row through queue writes, buffer-to-texture and texture-to-buffer copies with exact texels; two-image and two-row undefined-stride and rowsPerImage-0 rejections reported once at Finish (CPU Vulkan only)
-PASS public BC compression: solid BC1/BC1-srgb/BC4 blocks decode to exact texels through queue writes and buffer copies, a 6x6 mip takes its physical 8x8 copy, texture-to-texture and texture-to-buffer copies return exact blocks, copies whose block reaches only one side's edge (both directions) land exactly, writeTexture of whole blocks into a 2x2 mip and with odd offsets and bytesPerRow 8*w+3 (two layers, rowsPerImage 3), bc1/bc7 srgb view formats, a zeroed 8192x8192x8 BC1 texture, a 3D BC1 texture uploaded with rowsPerImage 2 decodes per slice (sliced 3D); without the feature, a partial-block writeTexture, non-block sizes, attachment/storage usage, 3D without sliced 3D and unaligned copies reject (CPU Vulkan only)
-PASS public component swizzle: (b,a,0,r) and (1,g,r,g) sampled views return the identity view's rgba8unorm components rearranged exactly through textureLoad and nearest textureSampleLevel; identity swizzles need no feature, a non-identity swizzle without the feature, with RenderAttachment or StorageBinding view usage, or with an unknown source rejects (CPU Vulkan only)
-PASS public encoder errors: an invalid render/compute pass descriptor or command, an invalid copy or clear followed by valid passes, each reports exactly one uncaptured validation error at Finish; End/dispatch on ended passes, copies/clears/begin on a finished encoder and a second Finish report at the call; render bundle encoders: invalid setPipeline/draw give one error at bundle Finish and an invalid bundle, executing it in a valid pass gives one error at the command encoder's Finish, commands and a second Finish after bundle Finish report at the call, ended passes on a valid encoder report at the call and leave it valid, End with an unlocked parent and invalid-command-buffer submits report, a chained Finish ends the encoder, an invalid bundle encoder descriptor reports at creation and at its Finish and its bundle once at the executing encoder's Finish, a failed submit invalidates its whole batch in either order; core-features-and-limits listed and accepted (CPU Vulkan only)
-PASS public core formats: 13 added core color formats round-trip exact bytes through writeTexture and texture/buffer copies, 10 renderable ones clear to exact encodings, snorm/rgb9e5/rgb10a2/int textureLoad decodes exactly, and non-renderable attachments (r8snorm, rgba8snorm, rgb9e5ufloat), multisampled r32uint/rg32float and an r8uint resolve reject (CPU Vulkan only)
-PASS public timestamps: requested feature, zero/max/range/destroy admission, real pass/command writes, exact GPU nanoseconds, same-batch copy, scratch reuse and early query release (CPU Vulkan only)
-PASS typed recovery: native/OOM/pending errors survive submit/write/texture/workdone, unknown leases retained, terminal cleanup and fresh GPU normalizer recovery
-PASS every implemented procedure address matches; every unprovided name returns NULL
-PASS exact exports: 192 implemented, 10 pinned unprovided, no private exports
-```
+is CPU; see the physical developer runs section for the GPU variant. Each client
+prints one PASS line that says what it checked and on which device.
 
 A compute shader with two declared entries selects `transform`, runs 72
 invocations on a 64-element runtime array, and checks all 64 readback values.
@@ -1079,30 +1042,9 @@ make -C runtime/c/native BUILD=/tmp/doe-c-native-asan \
   SANITIZE='-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer' check
 ```
 
-That build instruments both C compiler and native runtime owners. LeakSanitizer
-is separately unavailable in this execution environment under ptrace; disabling
-leak detection does not claim leak qualification. On 2026-10-23 at 301fef689 on Jupiter (no ptrace),
-the same instrumented `check` on lavapipe also passed all 29 checks with
-`ASAN_OPTIONS=detect_leaks=1:halt_on_error=1`, with LeakSanitizer confirmed active
-by a deliberate-leak control. That is leak evidence for these software-adapter
-clients only, not for physical drivers or untested paths. `DEVELOPER_RECEIPT_IMAGES.json`
-binds the image increment to immutable committed dependency8a3fd4c1 plus listed
-native bytes, including a fresh canonical compiler build. An earlier live image
-sanitizer build overlapped unfinished ABI7 compiler edits and is not source-bound
-evidence. `DEVELOPER_RECEIPT_ADMISSION.json` separately binds the hole/alias/error
-correction to the recorded resource snapshot and pinned compiler artifacts, not
-to later concurrent graphics source. `DEVELOPER_RECEIPT_TIMESTAMPS.json` binds the
-subsequent ABI7 timestamp/recovery/trailing-layout composition to committed
-b4e39b0 plus its exact resource overlay, with fully instrumented compiler and
-runtime controls and its then-failing empty-module control. The later ABI8 graphics
-composition is bound separately in `DEVELOPER_RECEIPT_GRAPHICS.json`, not inferred
-from those earlier checks. `DEVELOPER_RECEIPT_DEMOTE.json` then binds actual enabled
-discard plus accepted-owner instance capability exports to committed11937bf9. `DEVELOPER_RECEIPT_LIFECYCLE.json` binds the preceding lifecycle work. The earlier
-`DEVELOPER_RECEIPT.json` and source manifest remain the historical first compute
-checkpoint, not evidence for changed bytes. An initial live-worktree build caught
-unfinished parallel ABI6 enum edits; checkpoint testing instead materialized the
-committed ABI5 compiler 54f0fb9f6f7202cb13d37e7440ea9d7e13e99b0f with the recorded
-runtime snapshot. That development drift is not a published checkpoint result.
+That build instruments both C compiler and native runtime owners. Set
+`detect_leaks=1` where no debugger is attached; under ptrace LeakSanitizer does
+not work. Neither covers physical drivers.
 
 ## Runtime receipt (opt-in)
 
@@ -1423,9 +1365,8 @@ Vulkan snapshot path, and browser access needs its own device-scoped transport.
 
 ## Physical developer runs and holds
 
-Physical runs require owner authorization and current cooling readiness. Miles is
-authorized for bounded D3D12 developer runs; its
-[private backend guide](../backends/d3d12/README.md) owns that route.
+Physical runs require owner authorization and current cooling readiness. For D3D12
+the [private backend guide](../backends/d3d12/README.md) owns that route.
 Every adapter-using client selects its adapter through
 `tests/adapter_class.h`: software (CPU fallback adapter) by default, or a
 nonfallback GPU adapter with `DOE_C_TEST_ADAPTER=physical`. Each PASS line names
@@ -1441,75 +1382,25 @@ device only for `forceFallbackAdapter`), never ordinal 0 filtered afterwards, an
 device creation reopens exactly the adapter's hardware by
 the `VkPhysicalDeviceIDProperties` deviceUUID/driverUUID pair. Reordered
 enumeration preserves that same identity; missing, ambiguous or changed-driver
-identity fails without substitution. The earlier deviceUUID-only source at
-`a0dbcb970` was exercised on Jupiter with both RADV and lavapipe ICDs in either
-order: requested classes were selected correctly. The stronger UUID-pair controls
-and their execution scope are recorded in the identity/error receipt.
+identity fails without substitution.
 
-On 2026-10-23 all 18 passed on Jupiter: AMD Radeon 8060S Graphics (RADV
-STRIX_HALO, vendor 0x1002 device 0x1586), Mesa 26.0.3-1ubuntu1 RADV, Vulkan 1.4.335,
-Linux 7.0.0-38. After indexed drawing was added, all 19 clients (including
-`indexed-render`) passed again on that same adapter/driver the same day, and after
-depth/stencil copies were added (with the WGSL language-feature and texture-binding
-view clients) all 22 (including `depth-copies`) passed; with depth sampling all 23
-(including `depth-sampling`) passed; with cube arrays all 24 (including
-`cube-array`) passed; with srgb view formats, multiple color attachments and anisotropy all 27
-(including `view-formats`, `mrt` and `anisotropy`) passed; with compute programs,
-vertex formats, storage textures, point lists, attachment discard and multisampled
-reads all 33 (including `storage-textures`, `point-list`, `color-discard` and
-`msaa-sampling`) passed; with optional format features all 34 (including
-`format-features`) passed; with optional draw features all 35 (including
-`draw-features`) passed; with undefined copy strides all 36 (including
-`copy-layouts`) passed; with limits resolution all 38 (including
-`program-prepare` and `limits`) passed; with BC compression all 39 (including
-`bc-compression`) passed; with component swizzle all 40 (including
-`component-swizzle`) passed; with the encoding error rule all 41 (including
-`encoder-errors`) passed; after the BC review fixes all 42 passed; with the core formats all 43
-(including `core-formats`) passed. That is
-developer evidence for these exact clients on that
-adapter/driver: the oracles are the clients' own expected values, not frozen
-independent workloads, and it is not Vulkan backend qualification, a performance
-result, or evidence for any other adapter, Metal or D3D12. Qualification still
-needs an independent hardware consumer with source-bound receipts.
+### Recorded runs
 
-The depth receipt binds an isolated ABI8 compiler/shader composition with exact
-resource-view and Vulkan-initialization/cull overlays. Later shared ABI9/atomic,
-optional-color, debug-marker and MSAA source is not implicitly exercised by that
-receipt; each composition needs its own focused checks. Physical runs stay held.
+Developer evidence from 2026-10-23 and 24. Each receipt names its source, its
+device and what it does not show; none covers later code. The text that described
+them here is in the [guide of that time](https://github.com/clocksmith/fawn/blob/2ae0a128a6820826130e9164b97258db18991a19/runtime/c/native/README.md#physical-developer-runs-and-holds).
 
-`DEVELOPER_RECEIPT_MSAA.json` separately binds the ABI9 composition: all 16 normal
-clients and seven fully instrumented compiler/runtime clients pass. It exercises
-4x resolve, mask0, alpha0/1 coverage, discarded-color zeroing, genuine vertex-only
-depth writes, independent debug-group balance, and robust atomic results across
-two workgroups and two dispatches. Its immutable dependencies exclude later
-pointer/ABI10 compiler changes and indirect work. The first atomic test failure
-used a reserved WGSL identifier; the corrected test and original log are retained.
-`COMPILER_RUNPATH` is overridable for staged builds; relocation is checked by the
-separate package owner, not implied by these development-path executions.
+| Subject | Receipts |
+| --- | --- |
+| First compute, build dependencies | [compute](DEVELOPER_RECEIPT.json), [build](DEVELOPER_RECEIPT_BUILD.json) |
+| Lifetimes, errors and progress | [lifecycle](DEVELOPER_RECEIPT_LIFECYCLE.json), [loss race](DEVELOPER_RECEIPT_LOSS_RACE.json), [adapter identity and first failure](DEVELOPER_RECEIPT_IDENTITY_ERRORS.json), [pending work](DEVELOPER_RECEIPT_PROGRESS.json), [surfaces](DEVELOPER_RECEIPT_SURFACE_PROGRESS.json) |
+| Textures and admission | [images](DEVELOPER_RECEIPT_IMAGES.json), [views](DEVELOPER_RECEIPT_VIEWS.json), [layouts and aliases](DEVELOPER_RECEIPT_ADMISSION.json) |
+| Graphics on software Vulkan | [graphics](DEVELOPER_RECEIPT_GRAPHICS.json), [discard](DEVELOPER_RECEIPT_DEMOTE.json), [depth and stencil](DEVELOPER_RECEIPT_DEPTH.json), [multisampling and atomics](DEVELOPER_RECEIPT_MSAA.json), [indirect work](DEVELOPER_RECEIPT_INDIRECT.json), [draw budget and link checks](DEVELOPER_RECEIPT_BUDGET_PLATFORM.json), [timestamps](DEVELOPER_RECEIPT_TIMESTAMPS.json) |
+| Backend selection, calls to Metal without a GPU | [backends](DEVELOPER_RECEIPT_BACKENDS.json), [host replay](DEVELOPER_RECEIPT_METAL_HOST_REPLAY.json) |
+| Metal on an Apple M3 | [graphics](DEVELOPER_RECEIPT_METAL_PUBLIC_GRAPHICS.json), [mixed compute](DEVELOPER_RECEIPT_METAL_MIXED_COMPUTE.json), [uniform aliases](DEVELOPER_RECEIPT_METAL_UNIFORM_ALIASES.json), [queue uploads](DEVELOPER_RECEIPT_METAL_QUEUE_UPLOAD.json), [vertex formats](DEVELOPER_RECEIPT_METAL_VERTEX_FORMATS.json), [indirect dispatch](DEVELOPER_RECEIPT_METAL_INDIRECT.json), [draw guards](DEVELOPER_RECEIPT_METAL_DRAW_GUARDS.json), [shaders and sampling](DEVELOPER_RECEIPT_SHADER_SAMPLING.json) |
+| Direct3D 12 on WARP and an AMD GPU | [compute](DEVELOPER_RECEIPT_D3D12_PUBLIC.json), [atomics, indirect work, transfers](DEVELOPER_RECEIPT_ATOMICS_INDIRECT_TRANSFERS.json), [Node addon](DEVELOPER_RECEIPT_NODE_WINDOWS.json) |
 
-`DEVELOPER_RECEIPT_BACKENDS.json` separately binds the tagged Vulkan/Metal bridge
-to committed c1b4efc1 dependencies and its exact native source. Its normal check
-adds explicit backend selection and the host Metal call ledger to the existing
-Vulkan clients. Metal controls cover actual compiler-owned MSL metadata, selected
-entry, static/dynamic offsets and size slots, asynchronous pipeline delivery,
-per-pipeline thread limits, no atomic-to-SPIR-V fallback, changed adapter identity,
-typed allocation/native failures and unknown-completion retention. The recorded
-first copy assertion incorrectly expected the mock ledger to execute GPU commands;
-the corrected control checks exact native calls and known initial readback bytes,
-without adding production emulation. All real image/graphics execution in this
-receipt is explicitly SwiftShader Vulkan, not Metal.
-
-`DEVELOPER_RECEIPT_INDIRECT.json` binds the later public GPU-guarded indirect and
-viewport composition independently. GPU producers generate valid, overlimit and
-zero dispatch arguments and invalid vertex/instance draw spans. Public controls
-check exact invocation counts, unchanged original argument words without public
-CopySrc, eight indirect draw query outcomes, four viewport query outcomes, exact
-64 pixels, bundle replay, stride-zero instances, early caller releases and typed
-helper acquisition failures. Recovery checks keep helpers while completion is
-unknown, then discard and recreate them after proven terminal failure. These are
-software Vulkan results and provide no Metal execution coverage. The later
-[Metal draw-guard receipt](DEVELOPER_RECEIPT_METAL_DRAW_GUARDS.json) retains its
-own published source and actual M3 consumer results.
+### What the checks cover
 
 The public RenderPassMaxDrawCount chain converts its exact uint64 value into the
 canonical resource budget. Explicit zero is not the omitted default; direct and
@@ -1526,13 +1417,6 @@ narrower Darwin check. The compiler owns its corresponding canonical shared reci
 and numeric portability. See Apple's [run-path library documentation](https://developer.apple.com/library/archive/documentation/DeveloperTools/Conceptual/DynamicLibraries/100-Articles/RunpathDependentLibraries.html)
 and [nm definition](https://github.com/apple-oss-distributions/cctools/blob/main/man/nm.1)
 for the install identity and symbol-audit boundary.
-
-`DEVELOPER_RECEIPT_BUDGET_PLATFORM.json` binds the exact three software clients
-(normal and fully instrumented runtime/compiler), Linux host ABI/link checks and
-Darwin recipe-only controls. It pins resource budget ownership to committed
-28dbe11d and preserves the earlier compiler closure, excluding subsequent mutable
-WSI, numeric and setter-admission changes. Presentation remains unprovided in
-this checkpoint.
 
 Native command and pipeline failures carry an owned status/operation/native-code/
 diagnostic snapshot through the existing pending owner. Background terminal errors

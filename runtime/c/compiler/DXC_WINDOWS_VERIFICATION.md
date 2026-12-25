@@ -1,6 +1,6 @@
 # Windows DXC runner: verification note
 
-Status: the imported Windows process runner was exercised on Miles with real
+Status: the imported Windows process runner was exercised on Windows with real
 DXC. The allocating host and native-16 option also passed their named controls.
 Full compiler, D3D12, browser and release qualification remain separate.
 
@@ -9,7 +9,7 @@ binds source `e5d8ffc6aed94a2aaa7fd59ab92edaec369b08a7`: 40 process controls,
 real DXC compilation and container validation/dumpbin, invalid-HLSL rejection,
 and the handle-leak control passed. The runner SHA-256 is
 `16dd9637e199ec9e5ba90fc30d38f5a34bb825c31fc64a16ca290a99024b6348`.
-The original raw summary reports Miles's enclosing active checkout. Its separate
+The original raw summary reports that machine's enclosing active checkout. Its separate
 source binding verifies all 35 tested input files against the immutable archive;
 the raw metadata has not been rewritten.
 
@@ -41,7 +41,7 @@ What changed in that commit, from its diff:
 What this closes, and what it does not:
 - Closes: "Windows DXC runner is explicitly unimplemented" as a code gap. The stub is gone.
 - The Linux VM inspection alone did not close Windows execution. The separately
-  retained Miles run establishes its recorded process boundary; neither that
+  retained Windows run establishes its recorded process boundary; neither that
   result nor source inspection closes adapter, D3D12, browser or release gates.
 - Does NOT change: CSL status. CSL remains untested, not wired into sources.txt or libdoe_compiler.so, and parity not verified. DXIL bounded frontend/HLSL and documented semantic differences remain separate gaps.
 

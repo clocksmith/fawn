@@ -729,7 +729,7 @@ starts an acquire or releases caller command/image leases; BUSY preserves them.
 
 Host tests inject actual native-call boundaries and test these states, not display
 output. The public native frontend (`runtime/c/native`, `check-present`) now drives
-this owner end to end on real windows: on Jupiter (GNOME Wayland with Xwayland),
+this owner end to end on real windows: under GNOME Wayland with Xwayland,
 lavapipe and Radeon 8060S/RADV both acquired, rendered, read back and presented
 XCB and Xlib windows (FIFO, including one Timeout retry and a resize that returned
 suboptimal) and a role-less Wayland `wl_surface`, with exact pixels read back in the

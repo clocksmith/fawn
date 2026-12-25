@@ -128,14 +128,9 @@ missing implementation throws rather than doing nothing. Binding reflection is
 optional: without it the pipeline's own auto layout is used. The package reports
 this provider as `libraryFlavor: "doe-c"`.
 
-On 2026-10-23 on Jupiter (Radeon 8060S, RADV, Node 22.22.1), with the package
-staged at 2cd557c9f, `npm run test:integration` (node runtime, 33 entrypoints)
-passed 29. The four failures need compiler coverage (`var<private>`, builtin calls
-in const initializers, zero-iteration loops, `unpack4xU8`, identifier admission);
-native-reflection also tests the Doe binding-reflection extension, which that build did not export. The
-installed-package tests skip under a `DOE_WEBGPU_LIB` override, since they check
-the platform package's own library. This is not npm packaging, a published
-prebuild, or release evidence.
+`node test/run-runtime-scoreboard.js` in `packages/doe-gpu` runs the package's
+tests against this library and against the JavaScript runtime, and prints which
+of them fail in each. `DOE_WEBGPU_LIB` names the library to test.
 
 [Apple public compute evidence](DEVELOPER_RECEIPT_NODE_METAL.json) records the
 unchanged Node first-kernel example through staged C source `00bbd786d` and real
