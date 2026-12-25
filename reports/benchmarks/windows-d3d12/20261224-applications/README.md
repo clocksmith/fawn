@@ -1,5 +1,8 @@
 # Seven unchanged applications on Direct3D 12
 
+[A second run](../20261225-applications/README.md) with newer Doe runtimes comes to the
+same verdicts, and there Doe no longer starts much more slowly than Dawn.
+
 On a Windows computer with an AMD GPU, by the rule fixed before the run, each Doe
 runtime beats Dawn's Node package in three of seven applications: a fluid simulation
 (1.78 times as fast with C, 2.09 with JavaScript), MobileNet (1.23 and 1.47) and text

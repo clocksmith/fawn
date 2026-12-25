@@ -25,9 +25,11 @@ with version 1 of the contract, and
 [the second](../../../reports/benchmarks/apple-metal/20261224-applications-2/README.md),
 with version 2 and newer Doe runtimes.
 
-There is one on Windows, with an AMD GPU, of the same day:
-[Direct3D 12](../../../reports/benchmarks/windows-d3d12/20261224-applications/README.md),
-with version 3.
+There are two on Windows, with an AMD GPU:
+[the first run](../../../reports/benchmarks/windows-d3d12/20261224-applications/README.md)
+of 2026-12-24, with version 3, and
+[the second](../../../reports/benchmarks/windows-d3d12/20261225-applications/README.md)
+of 2026-12-25, with version 4 and newer Doe runtimes.
 
 ## Rule
 
