@@ -176,3 +176,30 @@ Public prose should link `reports/claim-index.json`, not transcribe percentages.
 6. retain the change only when the user-visible result and tails remain valid.
 
 Dated investigations belong in status archives, not this contract.
+
+## Tuned numbers
+
+Numbers in the two runtimes that trade speed against memory or against holding up
+the program. `git log -1 COMMIT` has the measurement. "Not measured" means that the
+value is a judgement: measure before relying on it, and record the result here when
+changing it. Limits that a graphics API or WebGPU sets are not in this list.
+
+| Number | C | JavaScript | Measured |
+| --- | --- | --- | --- |
+| Dispatches and draws in one recording, Metal | 4 | 4 | `bb72e97199`, applications on an Apple M3 |
+| The same, Direct3D 12 | 16 | 16 | `b7e1a3d602`, applications on a Radeon 680M |
+| The same, Vulkan | 128 | 16 | The commit of this table, 16 to 256 in C and 4 to 128 in JavaScript on Intel |
+| Time that one recording may take | 50 ms | 50 ms | The same commit, 20 to 100 ms in C: no clear best. Drivers end a recording after 2 s or more |
+| Wait of an open recording for more work | 4 ms | the turn of the program, 0.1 ms between submissions | The same commit, 0.1 to 4 ms in JavaScript: no clear best. C: not measured |
+| Items in a recording before any work has finished | 8 | 8 | Not measured |
+| Watching for the end of short work before sleeping | 200 µs | 200 µs, 50 µs on Vulkan | Not measured |
+| Copy between idle Metal buffers by the processor | 4 MiB | 4 MiB | `metal-host-copies.js`, 1 to 32 MiB on an Apple M3 |
+| Threads that compile, at most one fewer than the cores | 8 | 8 | `1782780cc4`, one to eight on a Radeon 680M: no gain above four |
+| Command allocators kept, Direct3D 12 | 4 | all | `a5b49f87ed`, one against four |
+| Queue writes held for the next submission | 16 MiB | 32 MiB | C: Dawn's threshold, `9a430708e1`. JavaScript: not measured |
+| Upload chunk | 64 KiB | 1 MiB | Not measured |
+| Idle upload memory kept, Vulkan | | 64 MiB | Not measured |
+| First and later memory blocks, Vulkan | 256 KiB and 4 MiB | 4 and 64 MiB | Not measured |
+| Memory of unmapped ranges kept | | 64 MiB, for 1 s | Not measured |
+| Shader cache on disk | 64 MiB | 64 MiB, one for both | A budget |
+| Delay before the shader cache is written | next free thread | 1 s | `91b481283c`, no delay against 1 s on Windows |
