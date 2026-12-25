@@ -15,8 +15,8 @@ const char *tsir_status_name(TsirStatus status) {
         case TSIR_ERR_OVERFLOW: return "overflow";
         case TSIR_ERR_RANGE: return "out_of_range";
         case TSIR_ERR_REJECTED: return "rejected";
-        default: return NULL;
     }
+    return NULL;
 }
 
 static const char *lookup(const char *const *table, size_t count, size_t value) {

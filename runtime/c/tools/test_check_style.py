@@ -114,6 +114,23 @@ class StyleTests(unittest.TestCase):
         self.assertEqual(self.rules({**built, "runtime/c/native/tests/backend_selection.c": direct}), [])
         self.assertEqual(self.rules({**built, "runtime/c/backends/vulkan/tests/client.c": direct}), [])
 
+    def test_status_switches_have_no_default(self):
+        body = b"int f(int x) { switch (%s) { case 1: return 1; default: return 2; } }\n"
+        for value in (b"status", b"error->compiler_status", b"a.b->status", b"vk_status"):
+            self.assertEqual(self.rules({"o/a.c": SPDX + body % value}), ["status"], value)
+        for value in (b"result", b"status_count", b"f(status)"):
+            self.assertEqual(self.rules({"o/a.c": SPDX + body % value}), [], value)
+        nested = b"""int f(int status, int k) {
+    switch (status) { /* default: */
+    case 1: switch (k) { case 2: return 3; default: return 4; }
+    case 2: puts("default: }"); break;
+    }
+    return 0;
+}
+"""
+        self.assertEqual(self.rules({"o/a.c": SPDX + nested}), [])
+        self.assertEqual(self.rules({"o/independent_tests/a.c": body % b"status"}), [])
+
     def test_every_test_source_is_built_by_something(self):
         client = SPDX + b"int main(void) { return 0; }\n"
         self.assertEqual(self.rules({"o/tests/client.c": client}), ["test"])

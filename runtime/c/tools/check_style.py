@@ -16,6 +16,9 @@ Each failure names its rule:
   adapter  Native public consumers select adapters only through
            tests/adapter_class.h (no direct forceFallbackAdapter or CPU-type checks);
            tests/backend_selection.c tests fallback semantics themselves.
+  status   A switch on a value named status or *_status has no default label, so
+           -Werror=switch names it when the enum gains a value. Return the
+           fallback for an out-of-range value after the switch.
 
 Frozen evidence is exempt from license and guard, never from size: files under
 an independent_tests* directory, and files whose exact bytes still match a
@@ -48,6 +51,27 @@ SCOPED = (
      {"runtime/c/native/tests/adapter_class.h", "runtime/c/native/tests/backend_selection.c"},
      "adapter", "select adapters through tests/adapter_class.h"),
 )
+
+STATUS_SWITCH = re.compile(r"\bswitch\s*\(\s*(?:\w+(?:->|\.))*(?:\w+_)?status\s*\)\s*\{")
+COMMENT_OR_LITERAL = re.compile(r'/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.DOTALL)
+# DoeDropinStatus is a uint32_t in the public ABI, so the compiler cannot check its cases.
+INTEGER_STATUS = {"runtime/c/dropin-policy/src/policy.c"}
+
+
+def status_default_lines(source: str) -> list[int]:
+    """Lines of status switches whose own body, not a nested one, has a default label."""
+    code = COMMENT_OR_LITERAL.sub(lambda match: re.sub(r"[^\n]", " ", match.group()), source)
+    lines = []
+    for match in STATUS_SWITCH.finditer(code):
+        depth = 1
+        for token in re.finditer(r"[{}]|\bdefault\s*:", code[match.end():]):
+            depth += {"{": 1, "}": -1}.get(token.group(), 0)
+            if depth == 0:
+                break
+            if depth == 1 and token.group().startswith("default"):
+                lines.append(code.count("\n", 0, match.start()) + 1)
+                break
+    return lines
 
 
 def tracked(root: Path) -> list[str]:
@@ -104,6 +128,9 @@ def source_failures(root: Path, path: str, is_frozen: bool) -> list[str]:
             failures.append(f"{rule}: {path}: {message}")
     if is_frozen:
         return failures
+    if path not in INTEGER_STATUS:
+        failures += [f"status: {path}:{line}: list every status instead of using default"
+                     for line in status_default_lines(data.decode("utf-8", "replace"))]
     if b"SPDX-License-Identifier:" not in b"\n".join(data.splitlines()[:3]):
         failures.append(f"license: {path}: no SPDX-License-Identifier in the first three lines")
     if Path(path).suffix in HEADER_SUFFIXES and not (GUARD.search(data) or PRAGMA_ONCE.search(data)):

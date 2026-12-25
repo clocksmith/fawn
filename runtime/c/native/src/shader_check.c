@@ -31,8 +31,11 @@ static const char *compiler_stage(DoeCompilerStatus status)
     case DOE_COMPILER_SEMANTIC_ERROR: return "sema";
     case DOE_COMPILER_UNSUPPORTED: return "unsupported";
     case DOE_COMPILER_OUTPUT_TOO_SMALL: return "emit";
-    default: return "native_check";
+    case DOE_COMPILER_OK:
+    case DOE_COMPILER_INPUT_ERROR:
+    case DOE_COMPILER_ABI_MISMATCH: return "native_check";
     }
+    return "native_check";
 }
 
 static const char *failure_kind(const doe_shader_error *error)
@@ -44,8 +47,11 @@ static const char *failure_kind(const doe_shader_error *error)
     case DOE_COMPILER_SEMANTIC_ERROR: return "SemanticError";
     case DOE_COMPILER_UNSUPPORTED: return "Unsupported";
     case DOE_COMPILER_OUTPUT_TOO_SMALL: return "CapacityExceeded";
-    default: return "InvalidInput";
+    case DOE_COMPILER_OK:
+    case DOE_COMPILER_INPUT_ERROR:
+    case DOE_COMPILER_ABI_MISMATCH: return "InvalidInput";
     }
+    return "InvalidInput";
 }
 
 void native_check_report(const char *stage, const char *kind, const char *message, uint32_t line, uint32_t column)
