@@ -25,6 +25,9 @@ $(BUILD)/%.o: src/%.c src/internal.h include/doe_instance.h | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 $(BUILD)/libdoe_instance.a: $(OBJECTS)
 	$(AR) rcs $@ $^
+# Only when it is missing; `make -C .. check-build` builds every owner in order.
+$(FUTURES_ARCHIVE):
+	$(MAKE) --no-print-directory -C ../futures BUILD='$(abspath $(@D))' all
 $(BUILD)/test_api: tests/test_api.c $(BUILD)/libdoe_instance.a $(FUTURES_ARCHIVE)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $^ $(LDFLAGS) -o $@
 $(BUILD)/test_cpp: tests/test_cpp.cpp $(BUILD)/libdoe_instance.a $(FUTURES_ARCHIVE)

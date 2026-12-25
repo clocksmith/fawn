@@ -69,19 +69,27 @@ static bool buffer_busy(const native_buffer *buffer)
     }
 }
 
+/* A map that ends without its bytes keeps the failure it already holds, which can
+ * be older than the device loss; else it takes the device's, else only the status. */
+static native_failure map_failure(const native_device *device, native_failure held, native_result status)
+{
+    if (held.status != NATIVE_OK) return held;
+    return device->refusal.status != NATIVE_OK ? device->refusal : native_failure_status(status);
+}
+
 static bool prepare_map(native_async *value, bool direct_only)
 {
     native_device *device = value->pending.device;
     if (!value->began) return true;
     if (!doe_resource_buffer_map_pending(value->buffer, value->generation)) {
         value->map_status = WGPUMapAsyncStatus_Aborted;
-        value->failure = native_failure_status(NATIVE_INVALID_STATE);
+        value->failure = map_failure(device, value->failure, NATIVE_INVALID_STATE);
         return true;
     }
     native_result alive = native_device_result(device);
     if (alive != NATIVE_OK) {
         value->map_status = WGPUMapAsyncStatus_Aborted;
-        value->failure = native_failure_status(alive);
+        value->failure = map_failure(device, value->failure, alive);
         return true;
     }
     native_buffer *buffer = doe_resource_buffer_native(value->buffer);
@@ -327,7 +335,8 @@ WGPUFuture wgpuBufferMapAsync(WGPUBuffer handle, WGPUMapMode mode,
     doe_resource_status status = alive == NATIVE_OK ? doe_resource_buffer_map_begin(buffer, mode, offset,
         size == WGPU_WHOLE_MAP_SIZE ? UINT64_MAX : size, &value->generation) : DOE_RESOURCE_UNAVAILABLE;
     bool rejected = alive == NATIVE_OK && status != DOE_RESOURCE_OK;
-    value->failure = native_failure_status(alive == NATIVE_OK ? NATIVE_INVALID_ARGUMENT : alive);
+    value->failure = alive == NATIVE_OK ? native_failure_status(NATIVE_INVALID_ARGUMENT) :
+        map_failure(device, native_failure_status(NATIVE_OK), alive);
     native_failure consumed = native_failure_status(NATIVE_OK);
     if (alive != NATIVE_OK) value->map_status = WGPUMapAsyncStatus_Aborted;
     if (status == DOE_RESOURCE_OK) {

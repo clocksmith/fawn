@@ -16,6 +16,9 @@ $(BUILD)/callbacks.o: src/callbacks.c include/doe_callbacks.h ../futures/include
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 $(BUILD)/libdoe_callbacks.a: $(BUILD)/callbacks.o
 	$(AR) rcs $@ $^
+# Only when it is missing; `make -C .. check-build` builds every owner in order.
+$(FUTURES_ARCHIVE):
+	$(MAKE) --no-print-directory -C ../futures BUILD='$(abspath $(@D))' all
 $(BUILD)/test_api: tests/test_api.c $(BUILD)/libdoe_callbacks.a $(FUTURES_ARCHIVE)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(BUILD)/libdoe_callbacks.a $(FUTURES_ARCHIVE) $(LDFLAGS) $(LDLIBS) -o $@
 $(BUILD)/test_cpp: tests/test_cpp.cpp $(BUILD)/libdoe_callbacks.a $(FUTURES_ARCHIVE)

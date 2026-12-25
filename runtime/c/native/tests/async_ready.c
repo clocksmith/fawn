@@ -17,6 +17,7 @@ static _Thread_local bool registering, reject_callback_allocation;
 static atomic_bool copied_writes; /* Write maps copy, as Vulkan's do; a Metal buffer lends itself. */
 static WGPUQueue later_queue;
 static WGPUCommandBuffer later_command;
+static native_device *later_loss;
 
 void __real_native_lock(native_device *);
 void __wrap_native_lock(native_device *device)
@@ -78,6 +79,11 @@ WGPUFuture __wrap_native_callback_publish_admit(doe_instance *instance, WGPUCall
         WGPUCommandBuffer command=later_command;
         later_command=NULL;
         wgpuQueueSubmit(later_queue,1,&command);
+    }
+    if (later_loss) { /* As the device's worker does at any moment after a failure. */
+        native_device *device=later_loss;
+        later_loss=NULL;
+        assert(native_loss_report(device));
     }
     return __real_native_callback_publish_admit(instance,mode,context,size,alignment,
         copy,deliver,publisher,userdata,status);
@@ -151,8 +157,10 @@ static void release_call_handles(observed *result)
 static void map_reply_unlocked(WGPUMapAsyncStatus status, WGPUStringView message,
     void *userdata, void *unused)
 {
-    (void)message; (void)unused;
+    (void)unused;
     observed *result=userdata;
+    if (result->message)
+        assert(message.length==strlen(result->message) && !memcmp(message.data,result->message,message.length));
     assert(!lock_depth && status==result->map_status && ++result->calls==1);
     result->callback_wakes=wakes;
     release_call_handles(result);
@@ -380,6 +388,35 @@ static void known_error(void)
     wgpuBufferRelease(source); wgpuBufferRelease(target);
     consumer_finish(&s);
 }
+/* The map call takes the failure of earlier work; the device is reported lost
+ * before the map is admitted. The map still says why, and so does the next one,
+ * which finds the device lost. */
+static void known_error_of_map(void)
+{
+    state s={0}; init(&s);
+    native_device *device=(native_device *)s.device;
+    WGPUBuffer source=buffer(&s,16,WGPUBufferUsage_CopySrc);
+    WGPUBuffer target=buffer(&s,16,WGPUBufferUsage_MapRead|WGPUBufferUsage_CopyDst);
+    WGPUCommandBuffer command=copy(&s,source,target);
+    native_lock(device);
+    wgpuQueueSubmit(s.queue,1,&command);
+    strcpy(mocks[opened-1].completion_message,"first terminal fault");
+    mock_command_result(device->pending->native.value.metal->native,5,-771);
+    native_unlock(device);
+    observed result={.map_status=WGPUMapAsyncStatus_Aborted,
+        .message="Metal: MTLCommandBuffer.error (native=-771): first terminal fault"};
+    later_loss=device;
+    WGPUFuture future=map_ready(&s,target,WGPUMapMode_Read,WGPUCallbackMode_WaitAnyOnly,&result);
+    assert(future.id && !later_loss);
+    wait_future(&s,future);
+    assert(result.calls==1);
+    observed next={.map_status=WGPUMapAsyncStatus_Aborted,.message=result.message};
+    wait_future(&s,map_ready(&s,target,WGPUMapMode_Read,WGPUCallbackMode_WaitAnyOnly,&next));
+    assert(next.calls==1);
+    wgpuCommandBufferRelease(command);
+    wgpuBufferRelease(source); wgpuBufferRelease(target);
+    consumer_finish(&s);
+}
 static void reentrant_ready(bool map)
 {
     state s={0}; init(&s);
@@ -403,8 +440,9 @@ int main(void)
     pending_and_unknown(&uncertain,true);
     consumer_finish(&uncertain);
     known_error();
+    known_error_of_map();
     reentrant_ready(true); reentrant_ready(false);
-    assert(opened==10 && atomic_load(&closed)==opened && !lock_depth);
+    assert(opened==12 && atomic_load(&closed)==opened && !lock_depth);
     for (unsigned i=0;i<opened;++i) mock_assert_closed(&mocks[i]);
     puts("PASS admitted async ready paths: three modes, direct host bytes, zero-hop own-record selection, deferred copies, pending/unknown leases, captured serial, cancellation, OOM, first error and unlocked reentrant final releases; CPU ledger only");
 }
