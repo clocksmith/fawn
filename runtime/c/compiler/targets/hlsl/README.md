@@ -131,27 +131,18 @@ Emission is limited to 16 MiB, nesting to 192 and graph traversal work to
 4096 * (types + members + instructions + 1) visits per entry. These are explicit
 private target format/work bounds, not expanded source capacities. No VLA or heap.
 
-## Retained path and real consumer obligations
+## Consumer obligations
 
-Implementation traced these retained owners:
+The [shader owner](../../../shader/README.md) validates the emitted text and its
+records, and the [D3D12 backend](../../../backends/d3d12/README.md) compiles the
+text with DXC (`backends/d3d12/src/windows_shader.cpp`) and builds the pipeline.
+This target emits HLSL text, not DXIL containers; the separate
+[DXIL source owner](../../src/dxil/source-integration.md) is not part of this path.
 
-- `runtime/zig/src/compiler/wgsl/emit/hlsl/emit_hlsl.zig`, `_maps.zig`,
-  `_builtins.zig`, `_stage.zig` and `_texture.zig` own retained HLSL translation.
-- `runtime/zig/src/compiler/wgsl/pipeline/translate_hlsl.zig` analyzes WGSL,
-  applies overrides, emits HLSL and attributes target diagnostics.
-- `runtime/zig/src/compiler/wgsl/emit/dxil/` and
-  `runtime/zig/src/compiler/wgsl/pipeline/translate_dxil.zig` are the separate
-  retained direct-DXIL path. This target emits HLSL text, not DXIL containers.
-- `runtime/zig/src/native/compute/doe_compute_d3d12.zig` owns the actual bounded
-  native pipeline/dispatch consumer. Its existing admission is dense group0
-  scalar storage arrays, one compute entry and one-dimensional dispatch. It
-  creates stride-four SRV/UAV views, retains native resources and validates ranges.
-  Broader HLSL authoring here does not broaden that native admission.
-- `runtime/zig/src/backend/d3d12/d3d12_runtime_compute.zig` uses cs_6_0;
-  `runtime/zig/src/contracts/shader_abi/dispatch_info.zig` owns num_workgroups at
-  b0, space7: uint3 plus uint padding, in a 256-byte-aligned native CBV allocation.
-  A conflicting uniform binding rejects. The native public compute path does not
-  thereby gain uniform or dispatch-metadata support; integration remains separate.
+`num_workgroups` is a uint3 plus uint padding at b0, space7. A uniform buffer at
+that register rejects, here and in `backends/d3d12/src/pipeline.c`, which also
+keeps b1 and b2 of space7 for immediate data and the logical size table.
+Broader HLSL here does not broaden what the native backend admits.
 
 Consumers must compile the chosen entry, honor its reflected resource layout,
 create the declared word views/CBVs, bind dispatch metadata when reported, and
@@ -172,29 +163,25 @@ Semantic names and modifiers follow Microsoft
 [HLSL semantics](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-semantics)
 and [structure interpolation](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/dx-graphics-hlsl-struct).
 
-## Unfinished surface
+## What this target rejects
 
-Derivative builtins, textureSampleBias/Grad, gather,
-offsets on remaining explicit non-depth sampling overloads,
-external textures, f16, pointer parameters,
-overrides and remaining retained builtin families remain incomplete. New shared
-atomic IR is lowered through the canonical access owner as described below.
-Subgroup size and invocation inputs use WaveGetLaneCount/WaveGetLaneIndex;
-num_subgroups and subgroup_id explicitly reject because this owner does not
-assume a portable mapping from local invocation order to HLSL wave membership.
-Unknown/obsolete IR operations and unknown numeric builtin identities fail before
-output. Authored compute/graphics lowering
-is not retained HLSL/DXIL parity or completion of the larger C migration.
+Unknown or obsolete IR operations and unknown numeric builtin identities fail
+before output. So do these, each with its own message:
 
-The next retained explicit texture gap is `textureSampleGrad`:
-`emit_hlsl_texture.zig` maps it to `SampleGrad`, and
-`runtime/zig/tests/wgsl/emit_spirv_builtin_test.zig` retains its witness.
-Explicit depth comparison now uses the shared IMAGE_SAMPLE_COMPARE_LEVEL
-operation and SampleCmpLevelZero, including the retained compare-level family.
-Gather likewise
-needs exact component semantics: the retained HLSL helper currently emits
-`GatherRed` without selecting the source component; that behavior must not be
-copied as a generic mapping. No target-only builtin spellings are accepted.
+- storage cube images, and integer texel loads or stores on cube images;
+- a storage image that is also multisampled or depth, and a multisampled image
+  that is not 2D;
+- a storage image format with no exact component mapping;
+- an `invariant` stage output;
+- a texture offset or gather component that is not a constant;
+- an unconditional `break` or `continue` in a `continuing` block;
+- a constant buffer over 64 KiB, and workgroup storage over 32 KiB.
+
+Emitting a feature here is not proof of HLSL/DXIL parity on a device.
+
+Explicit depth comparison uses the shared IMAGE_SAMPLE_COMPARE_LEVEL operation and
+SampleCmpLevelZero. Gather selects the source component (`GatherRed` to
+`GatherAlpha`). No target-only builtin spellings are accepted.
 
 ## Focused checks
 

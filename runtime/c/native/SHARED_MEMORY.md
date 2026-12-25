@@ -1,9 +1,7 @@
 # Shared texture memory and fences
 
-`include/doe_native_shared_memory.h` and `SHARED_MEMORY_SYMBOLS.txt` preserve the
-25 shared fence/memory entrypoints in
-`runtime/zig/src/dropin/dropin_browser_shared_memory.zig`. The procedure table
-also resolves the 22 names that the retained provider exposes only dynamically.
+`include/doe_native_shared_memory.h` and `SHARED_MEMORY_SYMBOLS.txt` name the
+25 shared fence/memory entrypoints. The procedure table resolves all of them.
 The adapter advertises the pinned Dawn `SharedTextureMemoryIOSurface`
 (`0x50024`) only when IOSurface APIs and the selected Metal device's import
 selector are available. `SharedFenceMTLSharedEvent` (`0x5002a`) requires a real

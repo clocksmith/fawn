@@ -54,20 +54,12 @@ integer formatting and bit-pattern floating constants, not host float evaluation
   code. User barriers fence threadgroup memory only. Aggregate threadgroup copies
   are fieldwise to preserve Metal address-space ownership.
 
-## Retained path traced
+## Consumers and slot 30
 
-Semantic/reference owners read during implementation:
-
-- `runtime/zig/src/compiler/wgsl/emit/msl/emit_msl.zig` delegates to
-  `emit_msl_ir.zig`, with stage/builtin/texture/subgroup/workgroup helpers.
-- `runtime/zig/src/compiler/targets/msl.zig` defines the MSL 3.0 baseline:
-  1024 workgroup invocations and 16 KiB threadgroup storage floor.
-- `runtime/zig/src/compiler/wgsl/pipeline/translate_msl.zig` and the native
-  compiler path supply shader source/entry data to Metal consumers.
-- `runtime/zig/src/native/queue/doe_queue_submit_metal.zig` and
-  `runtime/zig/src/native/compute/doe_compute_fast.zig` populate byte lengths in
-  slot 30. The legacy ABI10/private emitter maps group * 16 + binding, with binding <16 and
-  slots 0..29; slot 30 remains reserved for byte sizes.
+The [shader owner](../../../shader/README.md) validates the emitted text and its
+records, and the [Metal backend](../../../backends/metal/README.md) binds the size
+table at buffer slot 30 with `setBytes`. ABI10 maps resources to group * 16 +
+binding, with binding < 16 and buffer slots 0..29; slot 30 is reserved for the table.
 
 Immediate data has no buffer slot of its own: it occupies bytes
 `DOE_COMPILER_METAL_IMMEDIATE_OFFSET` (128) onward of the slot-30 table, after
