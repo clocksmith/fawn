@@ -93,6 +93,27 @@ void doe_js_mtl_close(DoeMetal *metal) {
 
 const char *doe_js_mtl_error(DoeMetal *metal) { return metal->error; }
 
+// A process waits about 14 ms for its first pipeline, whatever its size: Metal has to reach its compiler. This does it on
+// another thread, while the program still prepares its buffers and shaders.
+static void meet_compiler(DoeMetal *metal, id<MTLDevice> device) {
+    dispatch_group_enter(metal->running);
+    dispatch_async(metal->starts, ^{
+        [device newLibraryWithSource:@"kernel void meet() {}" options:nil completionHandler:^(id<MTLLibrary> library, NSError *error) {
+            (void)error; // A program's own pipelines will tell.
+            id<MTLFunction> function = atomic_load(&metal->is_closing) ? nil : [[library newFunctionWithName:@"meet"] autorelease];
+            if (!function) {
+                dispatch_group_leave(metal->running);
+                return;
+            }
+            [device newComputePipelineStateWithFunction:function completionHandler:^(id<MTLComputePipelineState> pipeline, NSError *failure) {
+                (void)pipeline;
+                (void)failure;
+                dispatch_group_leave(metal->running);
+            }];
+        }];
+    });
+}
+
 // The only device is the default one. In a new process the list costs less than half of asking for the default device,
 // which looks for the one that drives a display.
 static id<MTLDevice> default_device(void) {
@@ -150,6 +171,7 @@ uint32_t doe_js_mtl_format_samples(DoeMetal *metal, uint32_t handle, uint32_t co
 
 uint32_t doe_js_mtl_queue(DoeMetal *metal, uint32_t handle) {
     id<MTLDevice> device = doe_get(metal, handle, DOE_DEVICE);
+    if (device) meet_compiler(metal, device);
     @autoreleasepool { return doe_save(metal, "command queue", [device newCommandQueue], DOE_QUEUE, nil); }
 }
 
