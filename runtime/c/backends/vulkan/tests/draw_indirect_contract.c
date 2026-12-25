@@ -113,6 +113,10 @@ int main(int argc, char **argv) {
     doe_vk_draw_validator *out = (doe_vk_draw_validator *)&context;
     assert(doe_vk_draw_validator_create_batch(&context, NULL, 0, &out, NULL) == DOE_VK_INVALID_ARGUMENT);
     assert(out == (doe_vk_draw_validator *)&context && context.references == 1);
+    /* A missing output is refused before the context is looked at. */
+    context.lost = true;
+    assert(doe_vk_draw_validator_create_batch(&context, NULL, 0, NULL, NULL) == DOE_VK_INVALID_ARGUMENT);
+    context.lost = false;
     doe_vk_pipeline guard = {.context = &context, .references = 1};
     doe_vk_draw_validator validator = {.references=UINT32_MAX,.pipeline=&guard};
     assert(doe_vk_draw_validator_retain(&validator) == DOE_VK_OUT_OF_MEMORY);

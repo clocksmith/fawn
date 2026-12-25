@@ -29,6 +29,10 @@ static void check_sample_class(WGPUTextureFormat format, WGPUTextureAspect aspec
     assert(doe_resource_layout_create(&c, &entry, 1, false, &layout) == DOE_RESOURCE_OK);
     assert(doe_resource_bind_group_create_with_features(layout, &binding, 1, &limits, NULL, &group) == DOE_RESOURCE_OK);
     doe_resource_bind_group_release(group);
+    const doe_resource_binding extra[] = {binding, {.binding = 1, .kind = DOE_BIND_TEXTURE, .resource.view = view}};
+    group = NULL;
+    assert(doe_resource_bind_group_create_with_features(layout, extra, 2, &limits, NULL, &group) == DOE_RESOURCE_LAYOUT);
+    assert(!group);
     doe_resource_layout_release(layout);
     entry.sample_type = WGPUTextureSampleType_Float;
     assert(doe_resource_layout_create(&c, &entry, 1, false, &layout) == DOE_RESOURCE_OK);

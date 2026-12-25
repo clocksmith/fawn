@@ -145,6 +145,9 @@ int main(void) {
     assert(commands.renders == NULL && commands.textures == NULL && view.references == 1);
     view.desc.swizzle[0] = DOE_VK_SWIZZLE_IDENTITY;
     commands = recording(&context);
+    assert(doe_vk_commands_render_pass_full(&commands, &clear_pass, NULL, NULL, 1) == DOE_VK_INVALID_ARGUMENT);
+    assert(commands.renders == NULL && commands.textures == NULL);
+    commands = recording(&context);
     assert(doe_vk_commands_render_pass_full(&commands, &clear_pass, NULL, NULL, 0) == DOE_VK_OUT_OF_MEMORY);
     assert(commands.renders != NULL && commands.renders->pass == 17 && commands.renders->framebuffer == 0);
     assert(view.references == 2 && texture.references == 2 && texture.recording_owner == &commands);

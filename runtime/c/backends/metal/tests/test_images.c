@@ -195,6 +195,23 @@ static void mip_layer_initialization(void) {
     doe_mtl_buffer_release(buffer); doe_mtl_texture_release(texture); doe_mtl_context_release(context);
     mock_assert_closed(&mock);
 }
+/* Reading a mip that was never written clears it first, so the reader sees zeros. */
+static void prepared_read_initializes(void) {
+    mock_native mock;
+    doe_mtl_context *context = context_open(&mock);
+    doe_mtl_texture_desc desc = image_desc();
+    desc.usage |= DOE_MTL_TEXTURE_RENDER_TARGET;
+    doe_mtl_texture *texture = image_new(context, desc);
+    doe_mtl_buffer *buffer = buffer_new(context, 1024, DOE_MTL_SHARED);
+    doe_mtl_commands *commands = commands_new(context);
+    const doe_mtl_texture_region region = {0, 0, 0, 0, 4, 2, 1};
+    assert(doe_mtl_commands_read_texture_aspect_prepared(commands, texture, region, DOE_MTL_TRANSFER_ALL, buffer,
+        (doe_mtl_texture_buffer_layout){0}, NULL) == DOE_MTL_OK);
+    complete(&mock, commands);
+    assert(texture->initialized[0] && !texture->initialized[1]);
+    doe_mtl_buffer_release(buffer); doe_mtl_texture_release(texture); doe_mtl_context_release(context);
+    mock_assert_closed(&mock);
+}
 static void copies_and_padding(void) {
     mock_native mock;
     doe_mtl_context *context = context_open(&mock);
@@ -642,8 +659,8 @@ int main(void) {
     oversized_compressed_stride();
     selected_aspect_transfer();
     factory_rollback(); descriptor_validation(); mixed_dispatch_lifetime();
-    mip_layer_initialization(); copies_and_padding(); compressed_and_volume(); failures_and_busy();
+    mip_layer_initialization(); prepared_read_initializes(); copies_and_padding(); compressed_and_volume(); failures_and_busy();
     image_binding_validation(); transfer_record_faults(); destroy_eviction();
-    puts("Metal image ownership controls: 14 groups passed; mocked native calls, no pixel/GPU execution");
+    puts("Metal image ownership controls: 15 groups passed; mocked native calls, no pixel/GPU execution");
     return 0;
 }

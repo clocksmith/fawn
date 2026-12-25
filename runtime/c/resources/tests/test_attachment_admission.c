@@ -64,6 +64,9 @@ static void test_texture_descriptor(void)
     desc.usage = WGPUTextureUsage_RenderAttachment;
     check_texture(&desc, DOE_RESOURCE_USAGE);
     desc = texture_desc();
+    desc.width = 0;
+    check_texture(&desc, DOE_RESOURCE_RANGE);
+    desc = texture_desc();
     desc.samples = 4;
     desc.usage = WGPUTextureUsage_TextureBinding;
     check_texture(&desc, DOE_RESOURCE_USAGE);
@@ -384,14 +387,28 @@ static void test_swizzled_views(void)
     empty(&f);
 }
 
+static void test_missing_targets(void)
+{
+    fixture f = fresh();
+    doe_resource_config c = config(&f);
+    doe_resource_encoder *encoder;
+    doe_resource_render_pass *pass = NULL;
+    assert(doe_resource_encoder_create(&c, &encoder) == DOE_RESOURCE_OK);
+    assert(doe_resource_encoder_begin_render_with_timestamps(encoder, NULL, NULL, &pass) == DOE_RESOURCE_INVALID_ARGUMENT);
+    assert(!pass);
+    doe_resource_encoder_release(encoder);
+    empty(&f);
+}
+
 int main(void)
 {
+    test_missing_targets();
     test_texture_descriptor();
     test_transient_views();
     test_attachment_aspects();
     test_transient_color();
     test_depth_slices();
     test_swizzled_views();
-    puts("attachment admission owner: 6 host suites passed; no attachment GPU execution claimed");
+    puts("attachment admission owner: 7 host suites passed; no attachment GPU execution claimed");
     return 0;
 }

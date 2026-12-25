@@ -50,7 +50,9 @@ static void dynamic_group_keys(void) {
     packets[2] = packets[0]; packets[2].groups[0] = groups[1];
     native_metal_render_binding_cache *cache = NULL;
     size_t state;
-    for (size_t i = 0; i < 3; ++i) assert(native_metal_render_bindings_intern_index(&cache, &packets[i], &state) == NATIVE_OK);
+    for (size_t i = 0; i < 3; ++i) assert(native_metal_render_bindings_intern_index(&cache, &packets[i], &state) == NATIVE_OK && state == i);
+    /* A repeated packet gets its own index back, not the newest one. */
+    for (size_t i = 0; i < 3; ++i) assert(native_metal_render_bindings_intern_index(&cache, &packets[i], &state) == NATIVE_OK && state == i);
     assert(native_metal_render_bindings_stats(cache).states == 3);
     assert(native_metal_render_bindings_prepare(cache, NULL).status == NATIVE_OK);
     for (size_t i = 0; i < 3; ++i) {

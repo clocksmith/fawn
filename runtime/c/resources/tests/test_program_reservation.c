@@ -48,7 +48,6 @@ static void invalid_commands(void)
         doe_resource_commands_invalidate(commands);
         assert(doe_resource_commands_begin_submit(commands) == DOE_RESOURCE_STATE);
         assert(doe_resource_commands_reserve_program(commands) == DOE_RESOURCE_STATE);
-        assert(doe_resource_commands_reserve_program(commands) == DOE_RESOURCE_STATE);
         assert(doe_resource_commands_begin_replay(commands) == DOE_RESOURCE_STATE);
         assert(doe_resource_commands_publish_program(commands) == DOE_RESOURCE_STATE);
         assert(doe_resource_commands_abort_program(commands) == DOE_RESOURCE_STATE);
@@ -104,7 +103,6 @@ static void abort_then_submit(void)
     assert(doe_resource_commands_reserve_program(commands) == DOE_RESOURCE_OK);
     doe_resource_commands_invalidate(commands);
     assert(references(commands) == 2);
-    assert(doe_resource_commands_reserve_program(commands) == DOE_RESOURCE_STATE);
     assert(doe_resource_commands_reserve_program(commands) == DOE_RESOURCE_STATE);
     assert(doe_resource_commands_begin_submit(commands) == DOE_RESOURCE_STATE);
     assert(doe_resource_commands_begin_replay(commands) == DOE_RESOURCE_STATE);
