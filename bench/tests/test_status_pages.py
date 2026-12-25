@@ -1,7 +1,7 @@
 """Live status pages hold no dates, hashes or pass counts (docs/status/README.md).
 
-A commit may be linked, so link targets are not read. Two pages broke the rule
-before this test; their numbers may only go down.
+A commit may be linked, so link targets are not read. One page broke the rule
+before this test; its number may only go down.
 
 Run: `python3 -m unittest bench.tests.test_status_pages`.
 """
@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 STATUS = Path(__file__).resolve().parents[2] / "docs" / "status"
-OLDER = {"runtime-backends-and-bench.md": 13, "cerebras-csl.md": 1}
+OLDER = {"cerebras-csl.md": 1}
 LINK_TARGET = re.compile(r"\]\([^)]*\)")
 FORBIDDEN = re.compile(
     r"\b20\d\d-\d\d-\d\d\b"

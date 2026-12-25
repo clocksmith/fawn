@@ -322,16 +322,16 @@ texel against an independent triangle/nearest-sampling oracle, a dynamic offset
 that changes shader pixels, four indirect modes, offset rejection, bundle finish
 failure/recovery, and the actual delegate CLI route. The meta records the
 canonical lane and the embedded public shader's digest; it does not claim the
-native proxy shaders ran. The retained Zig delegate executes the reference
-stream but its buffer capture is unsupported, so this is an independent pixel
-oracle rather than a retained GPU-byte comparison. Darwin is compile-selected;
+native proxy shaders ran. The retired Zig delegate executed the reference
+stream but could not capture buffers, so this is an independent pixel
+oracle rather than a GPU-byte comparison. Darwin is compile-selected;
 this new route has been exercised on Linux Dawn/lavapipe only.
 
 ## Trace artifacts
 
 Rows follow the trace v1 FNV hash chain (seed `0x9e3779b97f4a7c15`); for the
 three streams in `make check` the row hashes equal those `doe-zig-runtime`
-(retained runtime/zig source at 796b98338, fresh host trace on 2026-10-25)
+(its source is at commit 796b98338; host trace of 2026-10-25)
 wrote with the default embedded quirk. The execution meta carries the Zig meta fields plus `adapterInfo`
 naming the executing adapter in the package traces' field names (`vendor`,
 `architecture`, `device`, `description`, `backendType`, `adapterType`,
@@ -372,8 +372,8 @@ so a truthful manifest could not satisfy the obligation.
 ## Plan mode
 
 `--plan PLAN --workload ID --trace-jsonl ROWS --trace-meta META` runs a direct
-execution plan (`bench/plans/generated/*.plan.json`) as doe-plan-executor
-(`runtime/zig/src/plan`) lowers it: `buffer_write`, `buffer_load` (the
+execution plan (`bench/plans/generated/*.plan.json`) as the retired Zig
+`doe-plan-executor` lowered it: `buffer_write`, `buffer_load` (the
 `<cacheNamespace>/<cacheKey>.bin` asset of exactly `byteLength` bytes under
 `DOE_BENCH_ASSET_CACHE_DIR`, else `~/.cache/doe/bench_synthetic_assets`;
 `bench/tools/materialize_plan_assets.py` writes them) and `kernel_dispatch`

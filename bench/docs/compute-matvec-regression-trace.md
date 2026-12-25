@@ -1,5 +1,7 @@
 # `compute_matvec_32768x2048_f32` regression trace
 
+Historical: this traces the Zig runtime and compiler, which were removed from the repository. Its file paths and next steps no longer apply; the workload catalog links here for the measurement.
+
 Audience: runtime engineers investigating why Doe is slower than Dawn on the matrix-vector multiply benchmark on AMD Vulkan.
 
 ## Observed delta
