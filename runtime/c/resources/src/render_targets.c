@@ -76,10 +76,6 @@ bool doe_resource_format_color_renderable(WGPUTextureFormat format, uint32_t fea
     }
     return target_caps(format, NULL, NULL, NULL);
 }
-bool resource_format_color_renderable(WGPUTextureFormat format)
-{
-    return doe_resource_format_color_renderable(format, 0);
-}
 
 /* Depth/stencil formats all multisample; color formats per the table. */
 bool resource_format_multisample(WGPUTextureFormat format)

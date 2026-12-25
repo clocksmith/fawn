@@ -150,6 +150,3 @@ void doe_mtl_render_pipeline_release(doe_mtl_render_pipeline *pipeline) {
     free(pipeline);
     doe_mtl_context_release(context);
 }
-void *doe_mtl_render_pipeline_native(const doe_mtl_render_pipeline *pipeline) {
-    return pipeline != NULL ? pipeline->native : NULL;
-}

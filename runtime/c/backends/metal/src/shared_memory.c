@@ -26,21 +26,6 @@ doe_mtl_status doe_mtl_shared_surface_open_info(doe_mtl_context *context, void *
     return DOE_MTL_OK;
 }
 
-doe_mtl_status doe_mtl_shared_surface_open(doe_mtl_context *context, void *surface,
-    void **retained, uint32_t *width, uint32_t *height, doe_mtl_error *error)
-{
-    if (!width || !height || !retained)
-        return doe_mtl_fail(DOE_MTL_INVALID_ARGUMENT, "shared IOSurface import", error);
-    void *reference = NULL;
-    doe_mtl_shared_surface_info info;
-    doe_mtl_status status = doe_mtl_shared_surface_open_info(context,surface,&reference,&info,error);
-    if (status != DOE_MTL_OK) return status;
-    *retained = reference;
-    *width = info.width;
-    *height = info.height;
-    return DOE_MTL_OK;
-}
-
 void doe_mtl_shared_surface_release(doe_mtl_context *context, void *surface)
 {
     if (context && surface) context->native.shared_surface_release(context->native.userdata, surface);

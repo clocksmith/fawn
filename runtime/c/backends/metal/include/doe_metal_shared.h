@@ -20,8 +20,6 @@ typedef struct doe_mtl_shared_surface_info {
  * Every output stays untouched on failure; unknown or multiplane formats reject. */
 doe_mtl_status doe_mtl_shared_surface_open_info(doe_mtl_context *context, void *surface,
     void **retained, doe_mtl_shared_surface_info *info, doe_mtl_error *error);
-doe_mtl_status doe_mtl_shared_surface_open(doe_mtl_context *context, void *surface,
-    void **retained, uint32_t *width, uint32_t *height, doe_mtl_error *error);
 void doe_mtl_shared_surface_release(doe_mtl_context *context, void *surface);
 /* From now on every submission signals the context's timeline, which release
  * points need. Opening a shared surface does this, before a texture of it can

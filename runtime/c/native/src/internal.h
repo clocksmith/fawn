@@ -285,10 +285,6 @@ WGPUErrorType native_label_error(doe_label_status status);
 void native_label(native_device *device, const void *identity, WGPUStringView label);
 WGPUStringView native_string(const char *text);
 bool native_string_size(WGPUStringView view, size_t *size);
-WGPUFuture native_callback(doe_instance *instance, WGPUCallbackMode mode,
-    void *context, size_t size, size_t alignment,
-    doe_callback_copy_context copy, doe_callback_deliver_context deliver);
-/* native_callback that also returns the admission status. */
 WGPUFuture native_callback_admit(doe_instance *instance, WGPUCallbackMode mode,
     void *context, size_t size, size_t alignment,
     doe_callback_copy_context copy, doe_callback_deliver_context deliver, doe_callback_status *status);

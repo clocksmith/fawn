@@ -92,7 +92,6 @@ doe_mtl_status doe_mtl_render_pipeline_create(doe_mtl_context *context,
     const doe_mtl_render_pipeline_desc *desc, doe_mtl_render_pipeline **out, doe_mtl_error *error);
 doe_mtl_status doe_mtl_render_pipeline_retain(doe_mtl_render_pipeline *pipeline);
 void doe_mtl_render_pipeline_release(doe_mtl_render_pipeline *pipeline);
-void *doe_mtl_render_pipeline_native(const doe_mtl_render_pipeline *pipeline);
 
 typedef enum doe_mtl_load_action { DOE_MTL_LOAD_DISCARD, DOE_MTL_LOAD, DOE_MTL_CLEAR } doe_mtl_load_action;
 typedef enum doe_mtl_store_action {

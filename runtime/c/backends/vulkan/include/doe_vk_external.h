@@ -40,7 +40,6 @@ doe_vk_status doe_vk_external_image_desc_parse(const void *vk_image_create_info,
  * next acquire. Destroy (evict) is BUSY: the memory lives until the last release. */
 doe_vk_status doe_vk_texture_import_opaque_fd(doe_vk_context *context,
     const doe_vk_external_image_desc *desc, doe_vk_texture **out, doe_vk_error *error);
-bool doe_vk_texture_imported(const doe_vk_texture *texture);
 
 /* One producer semaphore payload to wait for: a sync file (-1 is already
  * signaled) or an OPAQUE_FD binary semaphore (a pending or completed signal

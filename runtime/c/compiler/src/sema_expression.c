@@ -637,10 +637,6 @@ bool sema_binary(Source *s, ExpressionKind op, Comparison cmp, ExpressionValue *
     return sema_emit(s, emit, (IrInstruction){.opcode = binary_opcode(op), .type = type, .source_offset = offset, .operands.scalar = {a->value.id, b->value.id, a->constant.type, op == EXPRESSION_COMPARE?(uint32_t)cmp:b->constant.type}}, &out->value);
 }
 
-bool sema_call_statement(Source *s, uint32_t id, const LocalScope *scope) {
-    ExpressionValue ignored;
-    return sema_call_value(s, id, scope, true, true, true, &ignored);
-}
 bool sema_expression(Source *s, uint32_t id, const LocalScope *scope, bool evaluate, bool emit, ExpressionValue *out) {
     CompilerWorkspace *c = s->compiler;
     if (id >= c->expression_count) return source_error(s, DOE_COMPILER_INPUT_ERROR, s->length, "invalid expression identity");

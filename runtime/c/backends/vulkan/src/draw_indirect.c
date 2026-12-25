@@ -163,10 +163,3 @@ doe_vk_status doe_vk_draw_indirect_prepare_batch(doe_vk_commands *commands,
     doe_vk_buffer_release(scratch);
     return status;
 }
-doe_vk_status doe_vk_draw_indirect_prepare(doe_vk_commands *commands,
-    const doe_vk_render_indirect *indirect, const uint32_t limits[2], bool indexed, VkBuffer *out) {
-    doe_vk_draw_indirect_request request={.indirect=indirect,.limits={limits[0],limits[1]},.indexed=indexed};
-    doe_vk_status status=doe_vk_draw_indirect_prepare_batch(commands,&request,1);
-    if (status==DOE_VK_OK) { doe_vk_barrier(commands); *out=request.buffer; }
-    return status;
-}

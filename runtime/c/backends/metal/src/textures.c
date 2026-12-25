@@ -153,10 +153,6 @@ void doe_mtl_texture_release(doe_mtl_texture *texture) {
     doe_mtl_context_release(context);
 }
 
-void *doe_mtl_texture_native(const doe_mtl_texture *texture) {
-    return texture != NULL ? texture->native : NULL;
-}
-
 /* A Metal view keeps its parent's storage alive, so freeing the allocation
  * releases every native view too. The view objects stay valid without one. */
 void doe_mtl_texture_evict_now(doe_mtl_texture *texture) {

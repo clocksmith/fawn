@@ -152,9 +152,6 @@ doe_vk_status doe_vk_context_pipeline_blobs(doe_vk_context *context, doe_vk_erro
     context->pipeline_blobs=true; context->driver_cache_stats.enabled=true;
     return DOE_VK_OK;
 }
-bool doe_vk_context_pipeline_blobs_enabled(const doe_vk_context *context) {
-    return context && context->pipeline_blobs;
-}
 static void key_add(uint8_t key[32], const void *bytes, size_t size) {
     uint8_t row[72]={0}; memcpy(row,key,32); store64(row+32,size);
     doe_common_sha256(bytes,size,row+40); doe_common_sha256(row,sizeof(row),key);
@@ -219,9 +216,6 @@ doe_vk_status doe_vk_pipeline_blob_serialize(doe_vk_context *context, uint64_t d
     doe_vk_status status=serialize_with(context,NULL,(VkPipelineCache)deferred,out,out_size,NULL);
     context->vk.vkDestroyPipelineCache(context->device,(VkPipelineCache)deferred,NULL);
     return status;
-}
-void doe_vk_pipeline_blob_discard(doe_vk_context *context, uint64_t deferred) {
-    if (context && deferred) context->vk.vkDestroyPipelineCache(context->device,(VkPipelineCache)deferred,NULL);
 }
 void doe_vk_pipeline_blob_counted(doe_vk_context *context, bool serialized) {
     if (!context) return;

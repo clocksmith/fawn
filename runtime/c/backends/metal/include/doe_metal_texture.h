@@ -108,7 +108,6 @@ doe_mtl_status doe_mtl_texture_create(doe_mtl_context *context,
     const doe_mtl_texture_desc *desc, doe_mtl_texture **out, doe_mtl_error *error);
 doe_mtl_status doe_mtl_texture_retain(doe_mtl_texture *texture);
 void doe_mtl_texture_release(doe_mtl_texture *texture);
-void *doe_mtl_texture_native(const doe_mtl_texture *texture);
 /* WebGPU destroy(): releases the native texture and all of its native views at
  * once, or when the recording that still owns it retires (unknown completion
  * keeps that owner, and so the storage). Later recording uses fail; views of an

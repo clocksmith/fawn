@@ -321,9 +321,8 @@ doe_resource_status resource_range(uint64_t total, uint64_t offset, uint64_t req
 bool resource_format_compatible(WGPUTextureFormat base, WGPUTextureFormat view);
 bool resource_format_float32(WGPUTextureFormat format);
 bool resource_format_depth(WGPUTextureFormat format);
-/* WebGPU color-target capabilities (render_targets.c): renderable, multisample
- * (depth formats included) and resolve. */
-bool resource_format_color_renderable(WGPUTextureFormat format);
+/* WebGPU color-target capabilities (render_targets.c): multisample (depth
+ * formats included) and resolve. */
 bool resource_format_multisample(WGPUTextureFormat format);
 bool resource_format_resolvable(WGPUTextureFormat format);
 /* Core storage-texture format; read_write reports the read-write access subset. */

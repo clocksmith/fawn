@@ -19,7 +19,6 @@ doe_vk_status doe_vk_context_pipeline_cache_stats(const doe_vk_context *, doe_vk
 /* One-way: later compute pipelines each use a temporary driver cache seeded from
  * caller-persisted bytes, never a file. Exclusive with the directory cache. */
 doe_vk_status doe_vk_context_pipeline_blobs(doe_vk_context *, doe_vk_error *);
-bool doe_vk_context_pipeline_blobs_enabled(const doe_vk_context *);
 /* Locates a blob; it never selects a pipeline. The driver validates its own
  * cache contents (including layout and immediates, which the key omits), and
  * the envelope binds device, driver and payload digest. */
@@ -39,7 +38,7 @@ typedef struct doe_vk_pipeline_blob {
     uint8_t *produced; size_t produced_size;   /* Envelope to persist; the caller frees it. */
     /* Set by the caller: on a miss, keep the populated driver cache in
      * `deferred` instead of serializing it during creation. The caller then
-     * owns it and passes it once to doe_vk_pipeline_blob_serialize or _discard. */
+     * owns it and passes it once to doe_vk_pipeline_blob_serialize. */
     bool defer;
     uint64_t deferred;
 } doe_vk_pipeline_blob;
@@ -49,7 +48,6 @@ typedef struct doe_vk_pipeline_blob {
  * context counters (record the outcome with _counted under the caller's lock).
  * The device must outlive the call. */
 doe_vk_status doe_vk_pipeline_blob_serialize(doe_vk_context *, uint64_t deferred, uint8_t **out, size_t *out_size);
-void doe_vk_pipeline_blob_discard(doe_vk_context *, uint64_t deferred);
 void doe_vk_pipeline_blob_counted(doe_vk_context *, bool serialized);
 #ifdef __cplusplus
 }

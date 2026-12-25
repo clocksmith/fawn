@@ -113,14 +113,6 @@ WGPUFuture native_callback_admit(doe_instance *instance, WGPUCallbackMode mode,
         copy, deliver, NULL, NULL, out);
 }
 
-WGPUFuture native_callback(doe_instance *instance, WGPUCallbackMode mode,
-    void *context, size_t size, size_t alignment,
-    doe_callback_copy_context copy, doe_callback_deliver_context deliver)
-{
-    doe_callback_status status;
-    return native_callback_admit(instance, mode, context, size, alignment, copy, deliver, &status);
-}
-
 void native_callback_refused(native_device *device, doe_callback_status status)
 {
     if (status == DOE_CALLBACK_OUT_OF_MEMORY)

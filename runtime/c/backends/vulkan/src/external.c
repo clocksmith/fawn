@@ -147,10 +147,6 @@ doe_vk_status doe_vk_external_image_desc_parse(const void *vk_image_create_info,
     return DOE_VK_OK;
 }
 
-bool doe_vk_texture_imported(const doe_vk_texture *texture) {
-    return texture != NULL && texture->imported;
-}
-
 static doe_vk_status validate_import(doe_vk_context *context, const doe_vk_external_image_desc *desc,
     doe_vk_format_caps *caps, doe_vk_error *error) {
     if (!context->caps.external_fd) return doe_vk_fail(DOE_VK_UNSUPPORTED, "external fd interop not enabled", error);

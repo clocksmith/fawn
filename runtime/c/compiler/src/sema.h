@@ -71,7 +71,6 @@ bool sema_assignment_reference(Source *,const Assignment *,const LocalScope *,Va
 bool sema_matrix_result(Source *, NumericBuiltinKind, TypeId, uint32_t, TypeId *);
 bool sema_matrix_binary(Source *, ExpressionKind, ExpressionValue *, ExpressionValue *, uint32_t, bool, bool, ExpressionValue *);
 bool sema_binary(Source *,ExpressionKind,Comparison,ExpressionValue *,ExpressionValue *,uint32_t,bool,bool,ExpressionValue *);
-bool sema_call_statement(Source *,uint32_t,const LocalScope *);
 /* The call dispatcher validates builtin arity, type arguments and result use. */
 bool sema_constant_lane(Source *, ConstantValue, uint32_t, NumericValue *);
 bool sema_finish_lanes(Source *, TypeId, ConstantValue[4], uint32_t, ConstantValue *);
