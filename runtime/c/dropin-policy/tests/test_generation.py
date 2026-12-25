@@ -275,7 +275,7 @@ class TestBuildFreshness(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.directory = Path(self.temporary.name)
         self.root = self.directory / "repo"
-        for name in verifier.REQUIRED_FILES:
+        for name in (*verifier.REQUIRED_FILES, "runtime/c/build-root.mk"):
             target = self.root / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / name, target)

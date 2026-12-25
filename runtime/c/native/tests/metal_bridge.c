@@ -6,6 +6,7 @@
 #include "../../backends/metal/tests/mock_native.h"
 #include "../../backends/metal/src/internal.h"
 #include "consumer.h"
+#include "metal_early_compile_off.h"
 #include "lost_device.h"
 #include "metal_graphics_cases.h"
 #include "metal_copy_cases.h"

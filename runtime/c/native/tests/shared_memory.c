@@ -7,6 +7,7 @@
 #include "../../backends/metal/src/internal.h"
 #include "doe_metal_shared.h"
 #include "consumer.h"
+#include "metal_early_compile_off.h"
 #include "lost_device.h"
 #include <stdatomic.h>
 

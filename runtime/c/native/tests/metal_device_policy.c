@@ -2,6 +2,7 @@
 #include "../src/internal.h"
 #include "../../backends/metal/tests/mock_native.h"
 #include "consumer.h"
+#include "metal_early_compile_off.h"
 static mock_native mocks[4];
 static doe_mtl_context *contexts[4];
 static unsigned opened, identity;

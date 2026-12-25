@@ -133,9 +133,9 @@ $(BUILD)/native.exports: EXPORTED_SYMBOLS.txt EXTENSION_SYMBOLS.txt LEGACY_SYMBO
 	mv $@.tmp $@
 $(BUILD)/backend-selection: tests/backend_selection.c tests/consumer.h tests/adapter_class.h $(NATIVE_LIBRARY)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< -L$(BUILD) -lwebgpu_doe_c -Wl,-rpath,$(abspath $(BUILD)) -o $@
-$(BUILD)/metal-bridge: tests/metal_bridge.c tests/metal_async_diagnostics.h tests/metal_async_driver.h tests/metal_import_cases.h tests/metal_external_cases.h tests/metal_copy_cases.h tests/metal_view_cases.h tests/metal_f16_cases.h tests/sampling_pair_cases.h tests/pipeline_cache_cases.h tests/shader_fixture.h tests/metal_storage_cases.h tests/metal_draw_cases.h tests/metal_depth_cases.h tests/metal_indirect_cases.h tests/metal_vertex_cases.h tests/metal_vertex_span_cases.h tests/metal_graphics_cases.h tests/mixed_resource_cases.h tests/metal_mixed_host.h tests/consumer.h tests/lost_device.h tests/adapter_class.h $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
+$(BUILD)/metal-bridge: tests/metal_bridge.c tests/metal_early_compile_off.h tests/metal_async_diagnostics.h tests/metal_async_driver.h tests/metal_import_cases.h tests/metal_external_cases.h tests/metal_copy_cases.h tests/metal_view_cases.h tests/metal_f16_cases.h tests/sampling_pair_cases.h tests/pipeline_cache_cases.h tests/shader_fixture.h tests/metal_storage_cases.h tests/metal_draw_cases.h tests/metal_depth_cases.h tests/metal_indirect_cases.h tests/metal_vertex_cases.h tests/metal_vertex_span_cases.h tests/metal_graphics_cases.h tests/mixed_resource_cases.h tests/metal_mixed_host.h tests/consumer.h tests/lost_device.h tests/adapter_class.h $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/metal_bridge.c ../backends/metal/tests/mock_native.c $(OBJECTS) $(COMPILER_LINK) $(PLATFORM_LIBS) \
-	  -Wl,--wrap=doe_mtl_context_create -Wl,--wrap=doe_mtl_context_device -Wl,--wrap=doe_mtl_commands_create \
+	  -Wl,--wrap=doe_mtl_context_create -Wl,--wrap=native_metal_meet_compiler -Wl,--wrap=doe_mtl_context_device -Wl,--wrap=doe_mtl_commands_create \
 	  -Wl,--wrap=doe_mtl_commands_wait -Wl,--wrap=doe_mtl_buffer_create \
 	  -Wl,--wrap=doe_vk_texture_format_caps -o $@
 # Instrument allocation only in the real immutable-cache owner, on every host.
@@ -597,7 +597,7 @@ else
 check:
 	@echo "The SwiftShader/fault-injection suite requires Linux; use check-portable for host ABI checks." >&2
 	@exit 2
-GNU_ONLY_TESTS = exit-wait device-refusal encoder-finish-oom shared-memory metal-device-policy d3d12-device-policy map-oom fault-sweep metal-bridge demote failures recovery indirect-compute pending-progress vulkan-identity surface-progress program-prepare async-ready
+GNU_ONLY_TESTS = metal-early-compile exit-wait device-refusal encoder-finish-oom shared-memory metal-device-policy d3d12-device-policy map-oom fault-sweep metal-bridge demote failures recovery indirect-compute pending-progress vulkan-identity surface-progress program-prepare async-ready
 $(addprefix $(BUILD)/,$(GNU_ONLY_TESTS)): | unavailable-gnu-tests
 .PHONY: unavailable-gnu-tests
 unavailable-gnu-tests:
@@ -735,9 +735,9 @@ $(BUILD)/immediates: tests/immediates.c tests/consumer.h tests/adapter_class.h $
 check-immediates: $(BUILD)/immediates
 	$(BUILD)/immediates
 
-$(BUILD)/metal-device-policy: tests/metal_device_policy.c tests/consumer.h tests/adapter_class.h ../backends/metal/tests/mock_native.c ../backends/metal/tests/mock_native.h $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
+$(BUILD)/metal-device-policy: tests/metal_device_policy.c tests/metal_early_compile_off.h tests/consumer.h tests/adapter_class.h ../backends/metal/tests/mock_native.c ../backends/metal/tests/mock_native.h $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/metal_device_policy.c ../backends/metal/tests/mock_native.c $(OBJECTS) $(COMPILER_LINK) $(PLATFORM_LIBS) \
-	  -Wl,--wrap=doe_mtl_context_create -Wl,--wrap=doe_mtl_context_device -Wl,--wrap=doe_mtl_commands_wait -o $@
+	  -Wl,--wrap=doe_mtl_context_create -Wl,--wrap=native_metal_meet_compiler -Wl,--wrap=doe_mtl_context_device -Wl,--wrap=doe_mtl_commands_wait -o $@
 .PHONY: check-metal-device-policy
 check-metal-device-policy: $(BUILD)/metal-device-policy
 	$(BUILD)/metal-device-policy
@@ -813,18 +813,18 @@ check-indexed-guard-reuse: $(BUILD)/indexed-guard-reuse
 check: check-indexed-guard-reuse
 PHYSICAL_CLIENTS += indexed-guard-reuse
 
-$(BUILD)/shared-memory: tests/shared_memory.c tests/consumer.h tests/lost_device.h tests/adapter_class.h $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
+$(BUILD)/shared-memory: tests/shared_memory.c tests/metal_early_compile_off.h tests/consumer.h tests/lost_device.h tests/adapter_class.h $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/shared_memory.c ../backends/metal/tests/mock_native.c $(OBJECTS) $(COMPILER_LINK) $(PLATFORM_LIBS) \
-	  -Wl,--wrap=doe_mtl_context_create -Wl,--wrap=doe_mtl_context_device -Wl,--wrap=doe_mtl_commands_wait -Wl,--wrap=doe_mtl_commands_poll \
+	  -Wl,--wrap=doe_mtl_context_create -Wl,--wrap=native_metal_meet_compiler -Wl,--wrap=doe_mtl_context_device -Wl,--wrap=doe_mtl_commands_wait -Wl,--wrap=doe_mtl_commands_poll \
 	  -Wl,--wrap=calloc -Wl,--wrap=native_record_resource_commands -o $@
 .PHONY: check-shared-memory
 check-shared-memory: $(BUILD)/shared-memory
 	$(BUILD)/shared-memory
 check: check-shared-memory
 
-$(BUILD)/metal-pass-timestamps: tests/metal_pass_timestamps.c tests/consumer.h tests/lost_device.h tests/adapter_class.h $(HEADERS) $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
+$(BUILD)/metal-pass-timestamps: tests/metal_pass_timestamps.c tests/metal_early_compile_off.h tests/consumer.h tests/lost_device.h tests/adapter_class.h $(HEADERS) $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/metal_pass_timestamps.c ../backends/metal/tests/mock_native.c $(OBJECTS) $(COMPILER_LINK) $(PLATFORM_LIBS) \
-	  -Wl,--wrap=doe_mtl_context_create -Wl,--wrap=doe_mtl_context_device \
+	  -Wl,--wrap=doe_mtl_context_create -Wl,--wrap=native_metal_meet_compiler -Wl,--wrap=doe_mtl_context_device \
 	  -Wl,--wrap=doe_mtl_commands_poll -Wl,--wrap=doe_mtl_commands_wait -Wl,--wrap=calloc -o $@
 .PHONY: check-metal-pass-timestamps
 check-metal-pass-timestamps: $(BUILD)/metal-pass-timestamps
@@ -998,22 +998,31 @@ measure-metal-shared-uploads-timing: $(BUILD)/metal-shared-uploads-timing
 endif
 
 # CPU call-ledger boundary; no hardware adapter or Metal GPU execution.
-$(BUILD)/metal-async-submit: tests/metal_async_submit.c tests/consumer.h tests/adapter_class.h $(HEADERS) $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/metal_async_submit.c ../backends/metal/tests/mock_native.c $(OBJECTS) $(COMPILER_LINK) $(PLATFORM_LIBS) -Wl,--wrap=doe_mtl_context_create -Wl,--wrap=doe_mtl_context_device -Wl,--wrap=native_record_resource_commands -Wl,--wrap=pthread_mutex_lock -Wl,--wrap=pthread_cond_timedwait -o $@
+$(BUILD)/metal-async-submit: tests/metal_async_submit.c tests/metal_early_compile_off.h tests/consumer.h tests/adapter_class.h $(HEADERS) $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/metal_async_submit.c ../backends/metal/tests/mock_native.c $(OBJECTS) $(COMPILER_LINK) $(PLATFORM_LIBS) -Wl,--wrap=doe_mtl_context_create -Wl,--wrap=native_metal_meet_compiler -Wl,--wrap=doe_mtl_context_device -Wl,--wrap=native_record_resource_commands -Wl,--wrap=pthread_mutex_lock -Wl,--wrap=pthread_cond_timedwait -o $@
 .PHONY: check-metal-async-submit
 check-metal-async-submit: $(BUILD)/metal-async-submit
 	$(BUILD)/metal-async-submit
 check: check-metal-async-submit
 
-$(BUILD)/async-ready: tests/async_ready.c tests/consumer.h tests/adapter_class.h $(HEADERS) $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
+$(BUILD)/async-ready: tests/async_ready.c tests/metal_early_compile_off.h tests/consumer.h tests/adapter_class.h $(HEADERS) $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/async_ready.c ../backends/metal/tests/mock_native.c $(OBJECTS) $(COMPILER_LINK) $(PLATFORM_LIBS) \
-	  -Wl,--wrap=doe_mtl_context_create -Wl,--wrap=doe_mtl_context_device -Wl,--wrap=native_lock -Wl,--wrap=native_unlock \
+	  -Wl,--wrap=doe_mtl_context_create -Wl,--wrap=native_metal_meet_compiler -Wl,--wrap=doe_mtl_context_device -Wl,--wrap=native_lock -Wl,--wrap=native_unlock \
 	  -Wl,--wrap=native_pending_progress_wake -Wl,--wrap=native_buffer_host_range -Wl,--wrap=native_buffer_host_writable -Wl,--wrap=native_buffer_read \
 	  -Wl,--wrap=malloc -Wl,--wrap=native_callback_publish_admit -o $@
 .PHONY: check-async-ready
 check-async-ready: $(BUILD)/async-ready
 	$(BUILD)/async-ready
 check: check-async-ready
+
+$(BUILD)/metal-early-compile: tests/metal_early_compile.c $(HEADERS) $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/metal_early_compile.c ../backends/metal/tests/mock_native.c $(OBJECTS) $(COMPILER_LINK) $(PLATFORM_LIBS) \
+	  -Wl,--wrap=doe_mtl_context_create -o $@
+.PHONY: check-metal-early-compile
+check-metal-early-compile: $(BUILD)/metal-early-compile
+	$(BUILD)/metal-early-compile compiles
+	$(BUILD)/metal-early-compile no-context
+check: check-metal-early-compile
 
 # Explicit physical Metal developer gate; never part of ordinary check.
 ifeq ($(SHARED_PLATFORM),Darwin)

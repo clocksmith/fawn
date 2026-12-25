@@ -4,6 +4,7 @@
 #include "../../backends/metal/src/internal.h"
 #include "../../backends/metal/tests/mock_native.h"
 #include "consumer.h"
+#include "metal_early_compile_off.h"
 #include "lost_device.h"
 
 static mock_native mocks[2];

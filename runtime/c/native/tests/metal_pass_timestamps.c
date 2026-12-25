@@ -6,6 +6,7 @@
 #include "../../backends/metal/tests/mock_native.h"
 #include "../../backends/metal/src/query_internal.h"
 #include "consumer.h"
+#include "metal_early_compile_off.h"
 #include "lost_device.h"
 
 typedef struct fixture {

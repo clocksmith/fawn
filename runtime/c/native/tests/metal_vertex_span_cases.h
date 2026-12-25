@@ -24,7 +24,8 @@ static void metal_vertex_span_rejected(state *s, mock_native *mock,
     unsigned calls = 0;
     WGPUCreateRenderPipelineAsyncCallbackInfo callback = {.mode=WGPUCallbackMode_AllowSpontaneous,
         .callback=metal_vertex_span_async, .userdata1=&calls};
-    assert(wgpuDeviceCreateRenderPipelineAsync(s->device, descriptor, callback).id && calls == 1);
+    wait_future(s, wgpuDeviceCreateRenderPipelineAsync(s->device, descriptor, callback)); /* Another thread answers. */
+    assert(calls == 1);
     assert(mock->created == created && mock->live == live && !s->errors);
 }
 
