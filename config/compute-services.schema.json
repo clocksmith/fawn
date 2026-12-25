@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "fawn://config/compute-services.schema.json",
+  "title": "Compute services",
   "type": "object",
   "required": ["schemaVersion", "moduleId", "artifactKind"],
   "properties": {

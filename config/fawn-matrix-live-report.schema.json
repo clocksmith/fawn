@@ -1,7 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://doe.dev/schemas/fawn-matrix-live-report.schema.json",
+  "title": "Fawn matrix live report",
   "type": "object",
+  "additionalProperties": true,
   "required": ["schemaVersion", "reportKind"],
   "properties": {
     "schemaVersion": {"const": 1},

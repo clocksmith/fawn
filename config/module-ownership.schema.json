@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "fawn://config/module-ownership.schema.json",
+  "title": "Module ownership",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "modules"],

@@ -4,6 +4,7 @@
   "title": "Doe streaming-executor dry-run trace",
   "description": "Predicted-runtime trace computed from a doe_stream_execution_plan + doe_model_runtime_receipt by bench/tools/dry_run_streaming_executor.py. Not a hardware trace — pure Python arithmetic over the plan. Emitted deterministically so future hardware traces from the SdkLayout streaming executor can be diff'd against it. The assumed bandwidth constant is explicit so predicted-vs-actual comparisons swap the constant rather than disagreeing on methodology.",
   "type": "object",
+  "additionalProperties": true,
   "required": [
     "schemaVersion",
     "artifactKind",

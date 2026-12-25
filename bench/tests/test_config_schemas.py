@@ -97,6 +97,39 @@ def load_targets() -> list[SchemaTargetEntry]:
     return entries
 
 
+# prepack_hash_drift_guard.py compares this file with a recorded hash.
+WITHOUT_TITLE = {"doppler-selected-logit-splice-receipt.schema.json"}
+COMPOSITION = {"$ref", "oneOf", "anyOf", "allOf"}
+
+
+def header_problems(schema: dict, name: str) -> list[str]:
+    """What STYLE.md asks at the top level of a schema and this one lacks."""
+    wanted = [] if name in WITHOUT_TITLE else ["title"]
+    if not COMPOSITION & schema.keys():
+        wanted.append("type")
+        if schema.get("type") == "object":
+            wanted.append("additionalProperties")
+    problems = [f"{name}: no {key}" for key in wanted if key not in schema]
+    if schema.get("$schema") != "https://json-schema.org/draft/2020-12/schema":
+        problems.append(f"{name}: not draft 2020-12")
+    return problems
+
+
+class SchemaHeaderTests(unittest.TestCase):
+    def test_every_schema_states_its_header(self) -> None:
+        paths = sorted((REPO_ROOT / "config").glob("*.schema.json"))
+        self.assertGreater(len(paths), 300)
+        self.assertEqual([problem for path in paths for problem in header_problems(load_json(path), path.name)], [])
+
+    def test_a_missing_key_is_found(self) -> None:
+        good = {"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "A", "type": "object",
+                "additionalProperties": True}
+        self.assertEqual(header_problems(good, "a"), [])
+        for key in good:
+            self.assertEqual(len(header_problems({k: v for k, v in good.items() if k != key}, "a")), 1, key)
+        self.assertEqual(len(header_problems({**good, "$schema": "http://json-schema.org/draft-07/schema#"}, "a")), 1)
+
+
 class ConfigSchemaFuzzTests(unittest.TestCase):
     """Test suite generated dynamically per schema-target pair."""
 

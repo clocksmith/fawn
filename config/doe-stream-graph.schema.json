@@ -4,6 +4,7 @@
   "title": "Doe streaming-runtime graph",
   "description": "Expresses the SdkLayout streaming-runtime configuration for a model whose memory plan's streamingMigration section reports runtimePath=sdk_layout_streaming. This schema captures the orchestration knobs (code regions, ports, streams, async send/receive, demux/mux, KV residency policy) before the runtime itself is implemented (priority #6). Artifacts conforming to this schema can already be validated and compared; the consuming runtime lands in a follow-up.",
   "type": "object",
+  "additionalProperties": true,
   "required": [
     "schemaVersion",
     "artifactKind",

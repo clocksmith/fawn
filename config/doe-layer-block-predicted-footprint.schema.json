@@ -4,6 +4,7 @@
   "title": "Doe layer-block predicted footprint",
   "description": "Per-pattern predicted cycle/byte footprint for one E2B layer block, derived from layerBlockSmoke.perKernelShapes + modelConfig. Baseline for predicted-vs-observed diffs against future simulator traces (plan Build-order step 3). Coarse prediction model — the interesting signal is divergence from observed, not prediction precision.",
   "type": "object",
+  "additionalProperties": true,
   "required": [
     "schemaVersion",
     "artifactKind",

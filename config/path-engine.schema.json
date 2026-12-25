@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "fawn://config/path-engine.schema.json",
+  "title": "Path engine",
   "type": "object",
   "required": ["schemaVersion", "moduleId", "artifactKind"],
   "properties": {

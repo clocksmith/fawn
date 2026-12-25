@@ -1,5 +1,5 @@
 {
-  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://doe.local/config/pilot-evidence-receipt.schema.json",
   "title": "Doe pilot evidence receipt",
   "description": "Receipt shape for a pilot-candidate evidence bundle. One receipt captures the Doe-side reproduction (or negative reproduction) of a driving issue on a specific host, plus the artifact bundle and repro commands a recipient can re-run to verify the claim.",

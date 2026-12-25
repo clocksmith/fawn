@@ -4,6 +4,7 @@
   "title": "Doe streaming-executor trace",
   "description": "Observed runtime trace from the SdkLayout streaming executor. Mirrors the dry-run trace shape so diff_dry_run_traces.py can compare predicted vs observed. Emitted by bench/runners/csl-runners/streaming_executor*.py, which builds a layout via SdkLayout, compiles, loads, runs send/receive against SdkLayout streams, and records wall clock + observed byte counts.",
   "type": "object",
+  "additionalProperties": true,
   "required": [
     "schemaVersion",
     "artifactKind",

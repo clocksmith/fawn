@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "fawn://config/browser-claim-policy.schema.json",
+  "title": "Browser claim policy",
   "type": "object",
   "required": [
     "schemaVersion",

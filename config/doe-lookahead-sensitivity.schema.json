@@ -4,6 +4,7 @@
   "title": "Doe lookahead sensitivity sweep",
   "description": "Per-lookahead dry-run trace summary + cross-baseline diff links. Answers 'how does the streaming runtime's ring-buffer occupancy and SRAM fit change with prefetchSchedule.lookaheadLayers?' without needing the real streaming executor.",
   "type": "object",
+  "additionalProperties": true,
   "required": [
     "schemaVersion",
     "artifactKind",

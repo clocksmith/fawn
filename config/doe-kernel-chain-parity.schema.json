@@ -4,6 +4,7 @@
   "title": "Doe kernel-chain parity receipt",
   "description": "Records the bit-close equivalence of a composed sequence of Doe CSL kernels against a numpy reference that applies the same math in the same order. Replaces per-kernel parity with end-to-end chain parity — the step between 'each kernel matches numpy' and 'the model matches numpy'. The chain driver d2h's each kernel's output and h2d's it into the next kernel's input, so chain assembly is a host-side composition today; the future SdkLayout streaming executor will do the same composition in-fabric.",
   "type": "object",
+  "additionalProperties": true,
   "required": [
     "schemaVersion",
     "artifactKind",

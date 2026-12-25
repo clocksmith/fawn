@@ -4,6 +4,7 @@
   "title": "Doe streaming-runtime execution plan",
   "description": "Concrete per-layer firing sequence derived from a doe_stream_graph artifact. The actual SdkLayout streaming executor (priority #6) consumes this plan to drive async prefetch + compute. Produced by bench/tools/validate_stream_graph.py.",
   "type": "object",
+  "additionalProperties": true,
   "required": [
     "schemaVersion",
     "artifactKind",

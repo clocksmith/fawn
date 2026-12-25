@@ -1,6 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "fawn://config/resource-scheduler.schema.json",
+  "title": "Resource scheduler",
   "type": "object",
   "required": ["schemaVersion", "moduleId", "artifactKind"],
   "properties": {
