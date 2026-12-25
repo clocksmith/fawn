@@ -59,9 +59,9 @@ const queueFor=id=>{let waits=0;return {
   return Promise.resolve();
  },
 };};
-const adapter={features:new Set(),info:{vendor:'CPU-control',architecture:'CPU-control'},
+const adapter={features:new Set(),limits:{},info:{vendor:'CPU-control',architecture:'CPU-control'},
  async requestDevice(){const id=++deviceNumber;log(`device:${id}`);return {
-  queue:queueFor(id),
+  queue:queueFor(id),addEventListener(){},
   createCommandEncoder(){return {finish(){return {};},beginComputePass(){return {
    setPipeline(){},dispatchWorkgroups(){},end(){},};}};},
   createShaderModule(){if(id===2&&caseName==='known-validation')throw Error('known pipeline validation rejection');return {};},

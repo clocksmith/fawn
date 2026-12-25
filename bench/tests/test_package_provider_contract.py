@@ -113,7 +113,7 @@ int main(void) {
             run=subprocess.run([str(binary)],capture_output=True,text=True,timeout=5)
             self.assertEqual(run.returncode,0,run.stdout+run.stderr)
         # The real request path rejects an invalid option before invoking either provider request entry.
-        self.assertLess(instance.index('if (!parse_adapter_backend'),instance.index('if (pfn_doeRequestAdapterFlat)'))
+        self.assertLess(instance.index('if (!parse_adapter_backend'),instance.index('request_adapter_sync_pending(env, inst'))
 
 
 if __name__=='__main__':unittest.main()

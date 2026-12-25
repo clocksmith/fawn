@@ -34,7 +34,7 @@ const makeQueue=()=>({writeBuffer(){log('write');},submit(){log('submit');},onSu
   return Promise.resolve();
 }});
 const device={
-  lost:pending(), addEventListener(){},
+  lost:pending(), addEventListener(){}, pushErrorScope(){}, async popErrorScope(){return {message:'CPU control'};},
   queue:makeQueue(),
   createBuffer(){return {
     mapAsync(){log('submitted-readback-wait');

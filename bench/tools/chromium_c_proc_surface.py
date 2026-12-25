@@ -206,7 +206,7 @@ def access_batch_source_failures(sources: dict[str, str]) -> list[str]:
         forbid(role, r"native_(?:take|release)_access_batch\(device\)",
                "must not drop the original dependency on recording failure")
     require("submit", r"link_pending\(device,pending\);"
-            r"native_failurefailure=native_command_submit\(&pending->native\);",
+            r"(?:native_bundle_started\(device,pending\);)?native_failurefailure=native_command_submit\(&pending->native\);",
             "pending owner adopts submission before uncertain completion")
     require("submit", r"if\(failure\.status==NATIVE_OK&&access_waits\)\{"
             r"doe_mtl_statusaccepted=doe_mtl_command_submission_status\("
