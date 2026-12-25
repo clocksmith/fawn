@@ -68,4 +68,34 @@ const turns = async () => { for (let turn = 0; turn < TURNS; turn += 1) await ne
   assert.equal(work.thenMap(() => 'mapped', never, assert.fail), 'mapped', 'ended work maps before the call returns');
 }
 
+{
+  // A map ends when its buffer is free, though later work still runs, and not before the provider says so.
+  const running = state();
+  const { queue, work } = follow(running);
+  const map = { asked: 0, hasEnded: false };
+  let mapped = null;
+  const wait = work.thenMap(() => 'mapped', never, () => () => { map.asked += 1; return map.hasEnded; }).then((value) => { mapped = value; });
+  await turns();
+  assert.equal(map.asked, 1, 'nothing asks for the map while the provider is silent');
+  map.hasEnded = true;
+  wakeSubmittedWork();
+  await wait;
+  assert.equal(mapped, 'mapped');
+  assert.equal(queue._completedSerial, 0, 'the later work still counts as running');
+}
+
+{
+  const ended = state();
+  const { queue, work } = follow(ended);
+  let isMapped = false;
+  const wait = work.thenMap(() => 'mapped', never, () => () => isMapped);
+  ended.hasEnded = true;
+  wakeSubmittedWork();
+  await turns();
+  assert.equal(queue._completedSerial, 1, 'ended work is known at once');
+  isMapped = true;
+  wakeSubmittedWork();
+  assert.equal(await wait, 'mapped');
+}
+
 console.log('ok: waits sleep until the provider wakes them');

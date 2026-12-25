@@ -20,7 +20,7 @@ function wakeSubmittedWork() {
   for (const wait of waits) {
     try {
       if (wait.isCancelled()) wait.resolve(false);
-      else if (wait.work.poll()) wait.resolve(true);
+      else if (wait.hasEnded()) wait.resolve(true);
       else sleeping.push(wait);
     } catch (error) {
       wait.reject(error);
@@ -50,15 +50,22 @@ class SubmittedWork {
     return true;
   }
 
-  /** Lets the program run between polls. Resolves to false when `isCancelled` ends the wait early. */
-  async done(isCancelled) {
+  /**
+   * Lets the program run between polls. Resolves to false when `isCancelled` ends the wait early.
+   * With `isMapped`, wait for that instead: it may come before all the work has ended.
+   */
+  async done(isCancelled, isMapped = null) {
+    const hasEnded = () => {
+      const isWorkDone = this.poll();
+      return isMapped === null ? isWorkDone : isMapped();
+    };
     if (this.isWoken) {
-      if (this.poll()) return true;
+      if (hasEnded()) return true;
       watch ??= setInterval(wakeSubmittedWork, WATCH_MS);
-      return new Promise((resolve, reject) => { sleeping.push({ work: this, isCancelled, resolve, reject }); });
+      return new Promise((resolve, reject) => { sleeping.push({ hasEnded, isCancelled, resolve, reject }); });
     }
     const start = performance.now();
-    while (!this.poll()) {
+    while (!hasEnded()) {
       await (performance.now() - start < EVERY_TURN_MS ? nextTurn() : nextMillisecond());
       if (isCancelled()) return false;
     }
@@ -67,16 +74,16 @@ class SubmittedWork {
 
   /**
    * Call `map` when the work has ended: before this returns if it ends within SHORT_WAIT_MS, else in a later turn.
-   * Then the result is a promise, which resolves to false when `isCancelled` stopped the map before it began, and
-   * `reserve` runs before this returns: until the map ends, no other work may use the buffer.
+   * Then the result is a promise, which resolves to false when `isCancelled` stopped the map before it began.
+   * `reserve` runs before this returns: until the map ends, no other work may use the buffer. It returns the function
+   * that asks the provider whether the buffer is mapped, for which later work need not have ended.
    */
   thenMap(map, isCancelled, reserve) {
     const end = performance.now() + SHORT_WAIT_MS;
     let isDone = this.poll();
     while (!isDone && performance.now() < end) isDone = this.poll();
     if (isDone) return map();
-    reserve();
-    return this.done(isCancelled).then(ended => (ended && !isCancelled() ? map() : false));
+    return this.done(isCancelled, reserve()).then(ended => (ended && !isCancelled() ? map() : false));
   }
 }
 

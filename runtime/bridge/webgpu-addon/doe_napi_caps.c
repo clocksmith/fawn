@@ -198,7 +198,7 @@ napi_value doe_get_preferred_canvas_format(napi_env env, napi_callback_info info
  * Error scope
  * ================================================================ */
 
-void pop_error_scope_callback(uint32_t error_type, WGPUStringView message, void* userdata1, void* userdata2) {
+static void pop_error_scope_callback(uint32_t error_type, WGPUStringView message, void* userdata1, void* userdata2) {
     (void)userdata2;
     DevicePopErrorScopeResult* result = (DevicePopErrorScopeResult*)userdata1;
     result->done = 1;

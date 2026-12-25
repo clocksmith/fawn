@@ -2762,6 +2762,12 @@ function bufferMapBegin(bufferPtr, mode, offset, size) {
     return request;
 }
 
+/** Asks the provider once, and never blocks. */
+function hasBufferMapEnded(instancePtr, request) {
+    if (request.status === null) wgpu.symbols.wgpuInstanceProcessEvents(instancePtr);
+    return request.status !== null;
+}
+
 function bufferMapEnd(instancePtr, request) {
     processEventsUntilDone(instancePtr, () => request.status !== null);
     if (request.status !== MAP_ASYNC_STATUS_SUCCESS) {
@@ -3612,7 +3618,10 @@ const fullSurfaceBackend = {
         const queue = wrapper._queue;
         if (!queue?.hasPendingSubmissions()) return map();
         fastPathStats.flushAndMap += 1;
-        const reserve = () => { request = bufferMapBegin(native, mode, offset, size); };
+        const reserve = () => {
+            request = bufferMapBegin(native, mode, offset, size);
+            return () => hasBufferMapEnded(wrapper._instance, request);
+        };
         return submittedWork(queue, assertLiveResource(queue, "GPUBuffer.mapAsync", "GPUQueue")).thenMap(map, isCancelled, reserve);
     },
     bufferMapReadCopyUnmap(wrapper, native, mode, offset, size) {

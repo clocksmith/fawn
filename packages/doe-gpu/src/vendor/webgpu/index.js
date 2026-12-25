@@ -1961,7 +1961,10 @@ const fullSurfaceBackend = {
     const queue = wrapper._queue;
     if (size === 0 || wrapper.size === 0 || !queue?.hasPendingSubmissions()) return map();
     fastPathStats.flushAndMap += 1;
-    const reserve = () => { request = addon.bufferMapBegin(native, mode, offset, size); };
+    const reserve = () => {
+      request = addon.bufferMapBegin(native, mode, offset, size);
+      return () => addon.bufferMapPoll(wrapper._instance, request);
+    };
     return submittedWork(queue, assertLiveResource(queue, 'GPUBuffer.mapAsync', 'GPUQueue')).thenMap(map, isCancelled, reserve);
   },
   bufferMapReadCopyUnmap(wrapper, native, mode, offset, size) {

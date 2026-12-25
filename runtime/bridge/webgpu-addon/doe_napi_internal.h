@@ -694,6 +694,7 @@ extern FnMetalBridgeRelease pfn_metalBridgeRelease;
 
 #include "doe_napi_error_log.h"
 #include "doe_napi_waker.h"
+#include <stdatomic.h>
 typedef struct DeviceCallbackBinding {
     void* device;
     napi_threadsafe_function tsfn;
@@ -705,10 +706,11 @@ typedef struct DeviceCallbackBinding {
 typedef struct WorkDoneWaker WorkDoneWaker;
 typedef struct { napi_env env; napi_deferred deferred; } PopErrorScopeRequest;
 typedef struct { uint32_t reason; char* message; } LostCallbackData;
-typedef struct { uint32_t status; WGPUAdapter adapter; uint32_t done; char message[DOE_ERROR_BUF_CAP]; } AdapterRequestResult;
-typedef struct { uint32_t status; WGPUDevice device; uint32_t done; char message[DOE_ERROR_BUF_CAP]; } DeviceRequestResult;
-typedef struct { uint32_t status; uint32_t done; char message[DOE_ERROR_BUF_CAP]; } BufferMapResult;
-typedef struct { uint32_t status; uint32_t done; char message[DOE_ERROR_BUF_CAP]; } QueueWorkDoneResult;
+/* `done` is set last: a provider may run these callbacks on a thread of its own. */
+typedef struct { uint32_t status; WGPUAdapter adapter; _Atomic uint32_t done; char message[DOE_ERROR_BUF_CAP]; } AdapterRequestResult;
+typedef struct { uint32_t status; WGPUDevice device; _Atomic uint32_t done; char message[DOE_ERROR_BUF_CAP]; } DeviceRequestResult;
+typedef struct { uint32_t status; _Atomic uint32_t done; char message[DOE_ERROR_BUF_CAP]; } BufferMapResult;
+typedef struct { uint32_t status; _Atomic uint32_t done; char message[DOE_ERROR_BUF_CAP]; } QueueWorkDoneResult;
 typedef struct { uint32_t done; uint32_t error_type; char message[DOE_ERROR_BUF_CAP]; } DevicePopErrorScopeResult;
 
 typedef void (*FnWgpuComputePassEncoderPushDebugGroup)(WGPUComputePassEncoder, WGPUStringView);
@@ -883,8 +885,7 @@ uint64_t current_timeout_ns(napi_env env);
 void copy_library_error_message(char* out, size_t out_len);
 void copy_library_error_meta(PFN_doeNativeCopyLastErrorMessage fn, char* out, size_t out_len);
 uint64_t monotonic_now_ns(void);
-void wait_slice(void);
-int process_events_until(WGPUInstance inst, volatile uint32_t* done, uint64_t timeout_ns);
+int process_events_until(WGPUInstance inst, const _Atomic uint32_t* done, uint64_t timeout_ns);
 void copy_string_view_message(WGPUStringView message, char* out, size_t out_len);
 char* dup_string_view(WGPUStringView message);
 char* dup_c_string(const char* message_ptr, size_t message_len);
@@ -908,15 +909,14 @@ void lost_native_callback(uint32_t reason, const char* message_ptr, size_t messa
 /* Map/queue callbacks */
 int map_buffer_sync(napi_env env, WGPUInstance inst, WGPUBuffer buffer, uint64_t mode, size_t offset, size_t size);
 /* The same map in two steps: the buffer counts as being mapped from the first
- * on. Both throw and return NULL or 0 on failure; whoever began a map releases it. */
+ * on. Both throw and return NULL or 0 on failure; whoever began a map releases it.
+ * With a waker, the program is woken when the map has ended. */
 typedef struct PendingBufferMap PendingBufferMap;
-PendingBufferMap* begin_buffer_map(napi_env env, WGPUBuffer buffer, uint64_t mode, size_t offset, size_t size);
+PendingBufferMap* begin_buffer_map(napi_env env, WGPUBuffer buffer, uint64_t mode, size_t offset, size_t size, DoeWaker* waker);
+bool has_buffer_map_ended(WGPUInstance inst, PendingBufferMap* pending); /* Never blocks. */
 int wait_buffer_map(napi_env env, WGPUInstance inst, PendingBufferMap* pending);
 void release_buffer_map(PendingBufferMap* pending);
-void buffer_map_callback(uint32_t status, WGPUStringView message, void* userdata1, void* userdata2);
 void queue_work_done_callback(uint32_t status, WGPUStringView message, void* userdata1, void* userdata2);
-void adapter_callback(uint32_t status, WGPUAdapter adapter, WGPUStringView message, void* userdata1, void* userdata2);
-void device_callback(uint32_t status, WGPUDevice device, WGPUStringView message, void* userdata1, void* userdata2);
 bool doe_parse_device_descriptor(napi_env env, napi_value descriptor_value, WGPUDeviceDescriptor* out_desc, WGPUFeatureName** out_required_features, WGPULimits* out_required_limits);
 
 /* Pipeline helpers */
@@ -948,7 +948,6 @@ napi_value doe_canvas_surface_release(napi_env env, napi_callback_info info);
 
 napi_value create_limits_object(napi_env env, const WGPULimits* limits);
 napi_value create_adapter_info_object(napi_env env, void* adapter);
-void pop_error_scope_callback(uint32_t error_type, WGPUStringView message, void* userdata1, void* userdata2);
 bool doe_standard_pop_error_scope(WGPUDevice device, uint32_t* type, char* message, size_t capacity);
 void extract_buffer_data(napi_env env, napi_value val, void** out_ptr, size_t* out_len);
 

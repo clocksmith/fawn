@@ -29,8 +29,8 @@ apply to this C code; this file adds the addon's own invariants.
 - A synchronous wait on a standard callback uses `AllowSpontaneous` with the
   atomic handoff in `standard_pop_error_scope`. A provider that delivers late
   frees the capture, so the wait never writes into a dead frame.
-- An asynchronous wait for submitted work also uses `AllowSpontaneous` with
-  Doe's C runtime, whose progress thread then wakes JS
+- An asynchronous wait for submitted work, and one for a buffer to be mapped, also
+  use `AllowSpontaneous` with Doe's C runtime, whose progress thread then wakes JS
   ([doe_napi_queue_poll.c](doe_napi_queue_poll.c)). Another provider may notice
   completion only in `wgpuInstanceProcessEvents`, so there JS has to poll.
 - `createComputePipelineAsync` and `createRenderPipelineAsync` settle their

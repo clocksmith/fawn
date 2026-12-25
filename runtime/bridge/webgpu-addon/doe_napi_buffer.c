@@ -95,7 +95,8 @@ static void buffer_map_finalize(napi_env env, void* data, void* hint) {
 }
 
 /* bufferMapBegin(buffer, mode, offset, size) → handle for bufferMapEnd. The
- * provider refuses work that uses the buffer from here until it is unmapped. */
+ * provider refuses work that uses the buffer from here until it is unmapped.
+ * It calls the function that queueWorkDoneWakes took when the map has ended. */
 napi_value doe_buffer_map_begin(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 4);
     CHECK_LIB_LOADED(env);
@@ -106,7 +107,8 @@ napi_value doe_buffer_map_begin(napi_env env, napi_callback_info info) {
     napi_get_value_uint32(env, _args[1], &mode);
     napi_get_value_int64(env, _args[2], &offset);
     napi_get_value_int64(env, _args[3], &size);
-    PendingBufferMap* pending = begin_buffer_map(env, buffer, mode, (size_t)offset, (size_t)size);
+    PendingBufferMap* pending = begin_buffer_map(env, buffer, mode, (size_t)offset, (size_t)size,
+        doe_env_state(env)->work_done_waker);
     if (!pending) return NULL;
     napi_value handle;
     if (napi_create_external(env, pending, buffer_map_finalize, NULL, &handle) != napi_ok) {
@@ -114,6 +116,19 @@ napi_value doe_buffer_map_begin(napi_env env, napi_callback_info info) {
         NAPI_THROW(env, "bufferMapBegin: handle creation failed");
     }
     return handle;
+}
+
+/* bufferMapPoll(instance, handle) → whether the map has ended, well or not. */
+napi_value doe_buffer_map_poll(napi_env env, napi_callback_info info) {
+    NAPI_ASSERT_ARGC(env, info, 2);
+    CHECK_LIB_LOADED(env);
+    WGPUInstance inst = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_INSTANCE);
+    PendingBufferMap* pending = NULL;
+    if (!inst || napi_get_value_external(env, _args[1], (void**)&pending) != napi_ok || !pending)
+        NAPI_THROW(env, "bufferMapPoll requires an instance and a bufferMapBegin handle");
+    napi_value result;
+    napi_get_boolean(env, has_buffer_map_ended(inst, pending), &result);
+    return result;
 }
 
 /* bufferMapEnd(instance, handle): wait until the buffer is mapped. */
