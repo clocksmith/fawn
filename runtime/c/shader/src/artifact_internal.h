@@ -25,6 +25,9 @@
  X(sampling_pairs,DoeCompilerSamplingPairV16,sampling_pair_count) \
  X(translation_entries,DoeCompilerTranslationEntryV17,translation_entry_count)
 enum { SHADER_ARTIFACT_SPAN_COUNT = 17, SHADER_ARTIFACT_MAX_BYTES = 1024 * 1024 };
+/* The first is that of an artifact, the second of an HLSL artifact with its profile. */
+#define SHADER_ARTIFACT_MAGIC 0x53434f44u
+#define SHADER_HLSL_ARTIFACT_MAGIC 0x50484f44u
 typedef struct shader_artifact_header {
     uint8_t digest[32];
     uint8_t key[32];

@@ -1,11 +1,14 @@
 // Integration entrypoints: which files a JavaScript host runs, and how one is run.
 import { spawn } from 'node:child_process';
 import { readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const INTEGRATION_DIRECTORY = fileURLToPath(new URL('../integration/', import.meta.url));
 const INTEGRATION_HOSTS = Object.freeze(['node', 'bun', 'deno']);
+// Tests keep their shaders out of the user's folder, unless the caller names one.
+const SHADER_CACHE = join(tmpdir(), 'doe-gpu-test-shaders');
 const ENTRYPOINT_PATTERN = /^test-integration-.*\.js$/;
 
 /** Files are named for the host they need; every other file is written for Node. */
@@ -42,7 +45,7 @@ function hostInvocation(host, filePath, preload) {
 function runEntrypoint(host, fileName, { env = process.env, timeoutMs = 0, preload } = {}) {
   const { command, args } = hostInvocation(host, join(INTEGRATION_DIRECTORY, fileName), preload);
   return new Promise((resolve) => {
-    const child = spawn(command, args, { env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(command, args, { env: { DOE_SHADER_CACHE_DIR: SHADER_CACHE, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
     const result = { fileName, code: null, signal: null, timedOut: false, stdout: '', stderr: '' };
     const timer = timeoutMs > 0 ? setTimeout(() => {
       result.timedOut = true;

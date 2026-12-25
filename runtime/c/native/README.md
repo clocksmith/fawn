@@ -1969,6 +1969,15 @@ own storage. Files are isolated from retained Zig and native-driver caches in
 persists: the current directory is never used.
 `DOE_SHADER_CACHE_DIR` chooses another directory; an explicitly empty value
 disables persistence.
+The folder holds at most about 64 MiB. A new build of the library gives every
+entry another name, so old ones would stay for ever. One new entry in 64 asks
+for a clean-up: once no pipeline was compiled for a second, a thread that compiles pipelines removes the entries
+that were not used for longest, until 48 MiB remain. A program that ends before
+that leaves it to the next one. The clean-up stops between two files when a
+pipeline is to be compiled or the program ends. It removes only files with an
+entry's name and an artifact's first bytes, and what a process that ended while
+writing left behind. Entries from before this limit have names without the prefix
+`doe-shader-2-`; nothing reads, counts or removes them.
 D3D12 device creation starts one per-device worker thread before the backend
 opens; it computes the same loaded-image identity (byte-identical digest), so the
 hash overlaps descriptor-ring, UPLOAD-heap and compiler-module creation. The first
@@ -1985,15 +1994,16 @@ the adapter/instance owners do not cache it. Each artifact is at most one MiB. T
 corruption; it is not authentication against an actor who can rewrite the
 user's cache and digest.
 
+`check-shader-disk-limit` covers the clean-up, with files of its own.
 `check-shader-cache` covers all three targets and exact reflection/byte reload,
 policy/entry/constant/mask misses, separate device caches, corruption, malformed
 references/type cycles, allocator mutation/OOM and final release.
 `check-shader-cache-reload` proves a fresh-process Linux target hit without target
 recompilation; the Linux no-build-ID control proves fail-closed identity. macOS
-and Windows have mapped-image implementations, but ASLR-sensitive fixups can
-conservatively miss; their actual cross-process hit and hardware qualification
-are not established by Linux controls. Metal library call ledgers likewise do
-not qualify native GPU execution.
+and Windows have mapped-image implementations of their own, which Linux controls
+do not cover. On Windows the linker's time stamp stands for the read-only data, in
+which the loader writes addresses, so an entry is found wherever the library is
+loaded. Metal library call ledgers do not qualify native GPU execution.
 
 Browser hosts can impose a device-local persistent-cache opt-out through
 `doeNativeDeviceDisablePersistentCache`, declared in `doe_native_device_policy.h`.

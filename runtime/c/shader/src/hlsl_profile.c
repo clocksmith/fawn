@@ -38,7 +38,7 @@ bool doe_shader_hlsl_artifact_write(const doe_shader *shader, void *bytes, size_
     DoeCompilerHlslProfileV19 profile;
     const size_t expected = doe_shader_hlsl_artifact_size(shader);
     if (!bytes || !expected || size != expected || !doe_shader_hlsl_profile(shader,&profile)) return false;
-    shader_hlsl_artifact_header header = {.magic=0x50484f44u,.version=1u,
+    shader_hlsl_artifact_header header = {.magic=SHADER_HLSL_ARTIFACT_MAGIC,.version=1u,
         .artifact_bytes=size-sizeof(header),.profile=profile};
     if (!doe_shader_artifact_write(shader,(uint8_t *)bytes+sizeof(header),size-sizeof(header))) return false;
     memcpy(bytes,&header,sizeof(header));
@@ -61,7 +61,7 @@ doe_shader_status doe_shader_hlsl_artifact_read(const doe_shader *module,
     uint8_t digest[32];
     memcpy(&header,bytes,sizeof(header));
     doe_common_sha256((const uint8_t *)bytes+32u,size-32u,digest);
-    if (memcmp(header.digest,digest,sizeof(digest)) || header.magic != 0x50484f44u ||
+    if (memcmp(header.digest,digest,sizeof(digest)) || header.magic != SHADER_HLSL_ARTIFACT_MAGIC ||
         header.version != 1u || header.artifact_bytes != size-sizeof(header) || header.profile.reserved ||
         header.profile.entry_index != 0u ||
         (header.profile.shader_model != 501u && header.profile.shader_model != 600u &&

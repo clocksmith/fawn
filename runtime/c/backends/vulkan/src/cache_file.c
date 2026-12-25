@@ -8,12 +8,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
+#define DAY_SECONDS 86400
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <direct.h>
 #include <io.h>
 #include <process.h>
+#include <sys/utime.h>
 static wchar_t *wide(const char *path) {
     int count = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, NULL, 0);
     if (!count || (size_t)count > SIZE_MAX / sizeof(wchar_t)) return NULL;
@@ -30,6 +33,11 @@ static bool directory_one(const char *path) {
     bool ok = made == 0 || (errno == EEXIST && _wstat(name, &state) == 0 && (state.st_mode & _S_IFDIR));
     free(name); return ok;
 }
+void doe_vk_cache_used(const char *path) {
+    wchar_t *name = wide(path); struct _stat state;
+    if (name && _wstat(name, &state) == 0 && time(NULL) - state.st_mtime >= DAY_SECONDS) (void)_wutime(name, NULL);
+    free(name);
+}
 static const char user_folder[] = "\\doe\\";
 static char *user_root(void) {
     const wchar_t *root = _wgetenv(L"LOCALAPPDATA");
@@ -40,6 +48,11 @@ static char *user_root(void) {
 }
 #else
 #include <unistd.h>
+#include <utime.h>
+void doe_vk_cache_used(const char *path) {
+    struct stat state;
+    if (stat(path, &state) == 0 && time(NULL) - state.st_mtime >= DAY_SECONDS) (void)utime(path, NULL);
+}
 static bool directory_one(const char *path) {
     struct stat state;
     return mkdir(path, 0700) == 0 || (errno == EEXIST && stat(path, &state) == 0 && S_ISDIR(state.st_mode));

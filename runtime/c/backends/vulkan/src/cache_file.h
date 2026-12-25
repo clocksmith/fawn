@@ -15,4 +15,7 @@ bool doe_vk_cache_read(const char *path, uint8_t **bytes, size_t *size);
  * After a power failure only a `durable` file is sure to be whole; it waits for
  * the disk. Others need a reader that checks a digest. */
 bool doe_vk_cache_replace(const char *path, const uint8_t *bytes, size_t size, bool durable);
+/* Gives a file that was read today's date, at most once a day: the oldest files
+ * are the first that cache_trim.h removes. */
+void doe_vk_cache_used(const char *path);
 #endif

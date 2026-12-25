@@ -6,6 +6,8 @@ include platform.mk
 NATIVE_LIBRARY ?= $(BUILD)/$(NATIVE_LIBRARY_BASENAME)
 COMPILER_LIBRARY ?= $(BUILD)/libdoe_compiler.$(SHARED_SUFFIX)
 SANITIZE ?=
+# Tests keep their shaders out of the user's folder.
+export DOE_SHADER_CACHE_DIR ?= $(abspath $(BUILD))/shaders
 # One owner list drives source and include discovery.
 include sources.mk
 OWNER_DIRS = $(NATIVE_OWNER_DIRS)
@@ -68,6 +70,14 @@ check-shader-cache-reload: $(BUILD)/shader-cache
 	DOE_SHADER_CACHE_DIR="$$directory" $(BUILD)/shader-cache warm && DOE_SHADER_CACHE_DIR="$$directory" $(BUILD)/shader-cache reload
 $(BUILD)/shader-cache-changed-image: tests/shader_cache.c src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c $(SHADER_IDENTITY_HEADERS) $(wildcard ../shader/src/*.c ../shader/src/*.h ../shader/include/*.h) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -DDOE_CACHE_IDENTITY_VARIANT=1 tests/shader_cache.c src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c ../backends/vulkan/src/cache_file.c $(wildcard ../shader/src/*.c) $(COMPILER_LINK) $(PLATFORM_LIBS) -o $@
+SHADER_DISK_LIMIT_SOURCES = tests/shader_disk_limit.c src/shader_disk_limit.c src/shader_disk_cache.c src/jobs.c src/provider_pin.c ../backends/vulkan/src/cache_file.c ../backends/vulkan/src/cache_trim.c $(wildcard ../shader/src/*.c)
+$(BUILD)/shader-disk-limit: $(SHADER_DISK_LIMIT_SOURCES) src/jobs.h src/shader_disk_cache.h src/provider_pin.h ../backends/vulkan/src/cache_file.h ../backends/vulkan/src/cache_trim.h $(wildcard ../shader/src/*.h ../shader/include/*.h) $(COMPILER_LIBRARY) | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(SHADER_DISK_LIMIT_SOURCES) $(COMPILER_LINK) $(PLATFORM_LIBS) -o $@
+# No adapter: only files in a folder of its own.
+.PHONY: check-shader-disk-limit
+check-shader-disk-limit: $(BUILD)/shader-disk-limit
+	@directory=$$(mktemp -d); trap 'rm -f "$$directory"/*.bin; rmdir "$$directory"' 0; DOE_SHADER_CACHE_DIR="$$directory" $(BUILD)/shader-disk-limit
+check: check-shader-disk-limit
 ifeq ($(SHARED_PLATFORM),Darwin)
 .PHONY: check-shader-cache-macho
 check-shader-cache-macho: $(BUILD)/shader-cache $(BUILD)/shader-cache-changed-image

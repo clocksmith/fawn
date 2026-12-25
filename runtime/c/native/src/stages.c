@@ -150,8 +150,9 @@ static bool stage_load(native_device *device, WGPUShaderModule module, WGPUStrin
         const doe_shader_status status = result.compiled ? DOE_SHADER_OK : pipeline ?
             doe_shader_specialize_metal_pipeline(payload->module,&selection,values,count,pipeline,&result.compiled,&detail) :
             doe_shader_specialize(payload->module,&selection,values,count,&result.compiled,&detail);
-        if (status == DOE_SHADER_OK && have_identity && compile_needed)
-            native_shader_disk_store(image_identity,payload->module,&selection,values,count,pipeline,result.compiled);
+        if (status == DOE_SHADER_OK && have_identity && compile_needed &&
+            native_shader_disk_store(image_identity,payload->module,&selection,values,count,pipeline,result.compiled))
+            native_shader_disk_limit();
         if (status == DOE_SHADER_OK && native_shader_cache_admits(payload->module)) {
             native_lock(device);
             doe_shader *displaced = native_shader_cache_insert(&device->shaders,result.compiled);

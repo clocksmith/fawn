@@ -17,6 +17,7 @@
  * 8 threads. One processor stays with the program. */
 enum { JOB_THREADS = 8 };
 #define JOB_IDLE_NS UINT64_C(2000000000)
+#define JOB_LATER_NS UINT64_C(1000000000)
 /* As a program's first thread has it: drivers compile on this stack. */
 #define JOB_STACK_BYTES ((size_t)8 << 20)
 #define JOB_PAUSE_NS UINT64_C(1000000000)
@@ -30,6 +31,8 @@ static struct {
     doe_mutex mutex;
     doe_condition added;
     native_job *first, *last;
+    native_job *later; /* For when there is nothing else. */
+    struct timespec later_from;
     job_thread threads[JOB_THREADS];
     unsigned thread_count, waiting, running;
     struct timespec paused_until;
@@ -59,12 +62,20 @@ static bool reached(const struct timespec *time)
 static native_job *take(void)
 {
     const struct timespec end = now_plus(JOB_IDLE_NS);
+    if (jobs.later) jobs.later_from = now_plus(JOB_LATER_NS);
     for (;;) {
         const bool paused = !reached(&jobs.paused_until);
         if (jobs.first && !paused) break;
-        if (!jobs.first && reached(&end)) return NULL;
-        const doe_host_result waited = doe_condition_wait_until(&jobs.added, &jobs.mutex,
-            jobs.first ? &jobs.paused_until : &end);
+        const bool later = jobs.later && !jobs.first && !jobs.running;
+        if (later && !paused && reached(&jobs.later_from)) {
+            native_job *job = jobs.later;
+            jobs.later = NULL;
+            return job;
+        }
+        /* The last thread stays for a job that runs later. */
+        if (!jobs.first && reached(&end) && (!jobs.later || jobs.thread_count > 1)) return NULL;
+        const struct timespec *until = paused && (jobs.first || later) ? &jobs.paused_until : later ? &jobs.later_from : &end;
+        const doe_host_result waited = doe_condition_wait_until(&jobs.added, &jobs.mutex, until);
         if (waited.status != DOE_HOST_OK && waited.status != DOE_HOST_TIMED_OUT) abort();
     }
     native_job *job = jobs.first;
@@ -101,14 +112,18 @@ static void start_thread(void)
     ++jobs.thread_count;
 }
 
+static void make_ready(void)
+{
+    if (jobs.ready) return;
+    jobs.ready = doe_condition_init(&jobs.added).status == DOE_HOST_OK;
+    if (!jobs.ready) (void)doe_condition_destroy(&jobs.added);
+}
+
 bool native_job_start(native_job *job)
 {
     if (!native_provider_pin()) return false;
     must(doe_mutex_lock(&jobs.mutex));
-    if (!jobs.ready) {
-        jobs.ready = doe_condition_init(&jobs.added).status == DOE_HOST_OK;
-        if (!jobs.ready) (void)doe_condition_destroy(&jobs.added);
-    }
+    make_ready();
     if (jobs.ready && jobs.running + jobs.waiting >= jobs.thread_count) start_thread();
     const bool taken = jobs.thread_count != 0;
     if (taken) {
@@ -124,6 +139,30 @@ bool native_job_start(native_job *job)
     }
     must(doe_mutex_unlock(&jobs.mutex));
     return taken;
+}
+
+bool native_job_start_later(native_job *job)
+{
+    if (!native_provider_pin()) return false;
+    must(doe_mutex_lock(&jobs.mutex));
+    make_ready();
+    if (jobs.ready && !jobs.thread_count) start_thread();
+    const bool taken = jobs.thread_count && !jobs.later;
+    if (taken) {
+        jobs.later = job;
+        jobs.later_from = now_plus(JOB_LATER_NS);
+        must(doe_condition_signal(&jobs.added));
+    }
+    must(doe_mutex_unlock(&jobs.mutex));
+    return taken;
+}
+
+bool native_job_may_go_on(void)
+{
+    must(doe_mutex_lock(&jobs.mutex));
+    const bool go_on = !jobs.first && reached(&jobs.paused_until);
+    must(doe_mutex_unlock(&jobs.mutex));
+    return go_on;
 }
 
 bool native_jobs_pause(void)

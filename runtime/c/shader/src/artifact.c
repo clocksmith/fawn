@@ -52,7 +52,7 @@ static bool header_for(const doe_shader *shader, shader_artifact_header *header)
 {
     if (!shader || shader->kind != SHADER_SPECIALIZED || !shader->view.translation_complete ||
         !shader->view.sampling_pairs_complete) return false;
-    *header = (shader_artifact_header){.magic=0x53434f44u,.version=2,.byte_order=0x01020304u,
+    *header = (shader_artifact_header){.magic=SHADER_ARTIFACT_MAGIC,.version=2,.byte_order=0x01020304u,
         .target=(uint32_t)shader->view.target,.language=shader->view.target_language_version,
         .sample_mask=shader->view.metal_sample_mask,.point_size=shader->view.metal_point_size,
         .module=shader->view.module};
@@ -68,6 +68,15 @@ static bool header_for(const doe_shader *shader, shader_artifact_header *header)
     SHADER_ARTIFACT_SPANS(COUNT)
 #undef COUNT
     return true;
+}
+
+bool doe_shader_artifact_starts(const uint8_t *bytes, size_t size)
+{
+    uint32_t magic, hlsl_magic;
+    if (!bytes || size < offsetof(shader_artifact_header,version)) return false;
+    memcpy(&magic,bytes+offsetof(shader_artifact_header,magic),sizeof(magic));
+    memcpy(&hlsl_magic,bytes+offsetof(shader_hlsl_artifact_header,magic),sizeof(hlsl_magic));
+    return magic == SHADER_ARTIFACT_MAGIC || hlsl_magic == SHADER_HLSL_ARTIFACT_MAGIC;
 }
 
 size_t doe_shader_artifact_size(const doe_shader *shader)
@@ -105,7 +114,7 @@ doe_shader_status doe_shader_artifact_read(const doe_shader *module,
         !doe_shader_artifact_key(module,selection,values,count,pipeline,key)) return DOE_SHADER_INVALID_ARGUMENT;
     memcpy(&header,bytes,sizeof(header));
     doe_common_sha256((const uint8_t *)bytes+32,size-32,digest);
-    if (memcmp(header.digest,digest,32) || memcmp(header.key,key,32) || header.magic != 0x53434f44u ||
+    if (memcmp(header.digest,digest,32) || memcmp(header.key,key,32) || header.magic != SHADER_ARTIFACT_MAGIC ||
         header.version != 2 || header.reserved || header.byte_order != 0x01020304u || header.target != (uint32_t)module->options.target ||
         header.sample_mask != (pipeline ? pipeline->sample_mask : UINT32_MAX) ||
         header.point_size != (uint32_t)(pipeline && pipeline->point_size) ||

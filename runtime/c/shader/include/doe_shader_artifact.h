@@ -14,6 +14,9 @@ extern "C" {
 bool doe_shader_artifact_key(const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *, const DoeCompilerOverrideValueV13 *, size_t,
     const doe_shader_metal_pipeline *, uint8_t key[32]);
+/* Whether a file that starts with these bytes is one of ours, of any version.
+ * 72 bytes are enough. */
+bool doe_shader_artifact_starts(const uint8_t *bytes, size_t size);
 size_t doe_shader_artifact_size(const doe_shader *shader);
 bool doe_shader_artifact_write(const doe_shader *, void *bytes, size_t size);
 doe_shader_status doe_shader_artifact_read(const doe_shader *module,

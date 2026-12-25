@@ -110,7 +110,7 @@ static void disk_roundtrip(allocator *state)
         memcpy(combined,image,32); memcpy(combined+32,key,32);
         doe_common_sha256(combined,sizeof(combined),key);
         char hex[65], path[4096]; doe_common_sha256_hex(key,hex);
-        int written = snprintf(path,sizeof(path),"%s/%s.bin",directory,hex);
+        int written = snprintf(path,sizeof(path),"%s/" NATIVE_SHADER_DISK_PREFIX "%s.bin",directory,hex);
         assert(written > 0 && (size_t)written < sizeof(path));
         FILE *file = fopen(path,"wb"); assert(file);
         assert(fwrite("corrupted",1,9,file) == 9 && fclose(file) == 0);
