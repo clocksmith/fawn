@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -17,6 +16,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from bench.lib.bench_utils import load_json_object, write_json_object
+from bench.lib.hash_utils import file_sha256 as sha256_file
 
 
 DEFAULT_PLAN = Path("config/gemma270m-qualification-dashboard-plan.json")
@@ -44,10 +44,6 @@ def display_path(path: Path) -> str:
         return path.resolve().relative_to(REPO_ROOT).as_posix()
     except ValueError:
         return path.resolve().as_posix()
-
-
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def evidence_ref(path: Path) -> dict[str, str]:

@@ -19,6 +19,7 @@ if str(REPO_ROOT) not in sys.path:
 import jsonschema
 
 from bench.lib.c_package_identity import c_manifest_failures
+from bench.lib.hash_utils import file_sha256 as sha256_file
 
 SCHEMA_PATH = Path("config/doe-gpu-native-release-candidate.schema.json")
 SUPPORTED_RUNTIMES = ("node", "bun", "electron")
@@ -69,10 +70,6 @@ EXPECTED_RELIABILITY_CONTRACT = {
 
 def sha256_bytes(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
-
-
-def sha256_file(path: Path) -> str:
-    return sha256_bytes(path.read_bytes())
 
 
 def sha256_json(payload: Any) -> str:

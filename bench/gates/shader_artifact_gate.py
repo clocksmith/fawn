@@ -21,6 +21,7 @@ from typing import Any
 
 from bench.lib import doe_runtime_providers
 from bench.lib.bench_utils import load_json_object as load_json
+from bench.lib.hash_utils import file_sha256
 from native_compare_modules import contracts
 
 BACKEND_BOOTSTRAP_MODULE = "bootstrap"
@@ -136,14 +137,6 @@ def is_spirv_artifact_stage(stage: dict[str, Any]) -> bool:
     if "spirv" not in stage_name:
         return False
     return not stage_name.endswith("validate")
-
-
-def file_sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def is_backend_bootstrap_manifest(manifest: dict[str, Any]) -> bool:

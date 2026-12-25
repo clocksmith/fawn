@@ -34,6 +34,7 @@ import time
 from pathlib import Path
 
 from bench.lib import synthetic_assets
+from bench.lib.hash_utils import file_sha256 as sha256
 from bench.lib.receipt_provenance import artifact_identity, artifact_stat, capture_provenance
 from datetime import datetime, timezone
 
@@ -79,11 +80,6 @@ ISSUE_PHASES = ("upload", "encode", "submit")
 SPLIT_PHASES = ("uploadSource", "uploadDoe")
 BOOTSTRAP_RESAMPLES = 10000
 BOOTSTRAP_SEED = 20261029
-
-
-def sha256(path: Path) -> str:
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def f32(value: float) -> float:

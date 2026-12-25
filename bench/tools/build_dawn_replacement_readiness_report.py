@@ -36,6 +36,7 @@ from bench.lib.bench_utils import (
     unsafe_repo_path_reason,
     write_json_object,
 )
+from bench.lib.hash_utils import file_sha256 as sha256_file
 from bench.tools._public_url import is_public_https_url
 from bench.tools import build_webgpu_cts_backend_pass_ledger as cts_backend_ledger_builder
 from bench.tools import build_webgpu_cts_subset_receipt as cts_subset_builder
@@ -356,10 +357,6 @@ def compact_claim_entry(entry_id: str, entries_by_id: dict[str, dict[str, Any]])
 
 def failure(code: str, path: str, message: str) -> dict[str, str]:
     return {"code": code, "path": path, "message": message}
-
-
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def repo_relative_path_failure(

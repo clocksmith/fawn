@@ -15,6 +15,7 @@ from bench.gates.claim_index_browser_release_proof import (
 )
 from bench.browser.release import receipts as receipt_checks
 from bench.lib.bench_utils import load_json_object
+from bench.lib.hash_utils import file_sha256 as sha256_file
 from bench.tools._public_url import is_public_https_url
 
 
@@ -363,10 +364,6 @@ def safe_browser_release_artifact_path(root: Path, field: str, path: Any) -> Pat
     if browser_release_path_reason(field, path):
         return None
     return local_artifact_path(root, path)
-
-
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def release_bundle_identity_sha256(payload: dict[str, Any]) -> str:

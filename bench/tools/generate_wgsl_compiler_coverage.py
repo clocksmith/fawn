@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import subprocess
@@ -20,6 +19,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from bench.lib.bench_utils import load_json_object, write_json_object
+from bench.lib.hash_utils import file_sha256 as sha256_file
 
 
 DEFAULT_PLAN = Path("config/wgsl-compiler-coverage-plan.json")
@@ -51,10 +51,6 @@ def display_path(path: Path) -> str:
     except ValueError:
         return resolved.as_posix()
     return Path(os.path.relpath(resolved, REPO_ROOT)).as_posix()
-
-
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def utc_now() -> str:

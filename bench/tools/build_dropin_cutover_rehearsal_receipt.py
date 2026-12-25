@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import platform
 import sys
@@ -20,6 +19,7 @@ except ModuleNotFoundError:
 REPO_ROOT = ensure_repo_root(__file__)
 
 from bench.lib.bench_utils import load_json_object, write_json_object
+from bench.lib.hash_utils import file_sha256 as sha256_file
 
 
 RECEIPT_KIND = "dropin-cutover-rehearsal-receipt"
@@ -27,10 +27,6 @@ CLAIM_KIND = "claim-report"
 COMPARE_KIND = "compare-report"
 BENCHMARK_POLICY_PATH = Path("config/benchmark-methodology-thresholds.json")
 DEFAULT_CUTOVER_POLICY_PATH = Path("config/backend-cutover-policy.json")
-
-
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def utc_now() -> str:

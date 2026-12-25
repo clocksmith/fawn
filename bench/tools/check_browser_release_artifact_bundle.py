@@ -20,6 +20,7 @@ except ModuleNotFoundError:
 
 REPO_ROOT = ensure_repo_root(__file__)
 from bench.lib.bench_utils import load_json_object as load_json
+from bench.lib.hash_utils import file_sha256 as sha256_file
 
 try:
     from bench.tools import check_browser_claim_promotion_receipt as promotion_check
@@ -116,10 +117,6 @@ def safe_archive_member_path(path_text: str) -> bool:
         and "\\" not in path_text
         and not any(part in ("", ".", "..") for part in raw_parts)
     )
-
-
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def release_bundle_identity_sha256(payload: dict[str, Any]) -> str:

@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -20,6 +19,7 @@ ensure_repo_root(__file__)
 from bench.lib.receipt_validation import load_json, failure  # noqa: E402
 
 from bench.lib.bench_utils import unsafe_repo_path_reason  # noqa: E402
+from bench.lib.hash_utils import file_sha256  # noqa: E402
 
 
 VALID_TARGETS = {"msl", "spirv", "dxil", "hlsl"}
@@ -59,14 +59,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--out", default="", help="Optional output validation receipt path.")
     parser.add_argument("--json", action="store_true", dest="emit_json")
     return parser.parse_args()
-
-
-def file_sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def is_sha256(value: Any) -> bool:

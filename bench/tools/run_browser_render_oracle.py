@@ -19,6 +19,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from bench.lib.doe_c_package import packaged_c_library  # noqa: E402
+from bench.lib.hash_utils import file_sha256 as sha256_file  # noqa: E402
 RUNNER_PATH = REPO_ROOT / "browser/chromium/scripts/webgpu-playwright-layered-bench.mjs"
 WORKFLOWS_PATH = REPO_ROOT / "browser/chromium/bench/workflows/browser-workflow-manifest.json"
 WORKLOAD_ID = "render_draw_state_bindings"
@@ -31,10 +32,6 @@ def canonical_bytes(value: Any) -> bytes:
 
 def sha256_bytes(value: bytes) -> str:
     return hashlib.sha256(value).hexdigest()
-
-
-def sha256_file(path: Path) -> str:
-    return sha256_bytes(path.read_bytes())
 
 
 def first_existing(candidates: list[Path]) -> Path:

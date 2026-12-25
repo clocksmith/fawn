@@ -19,6 +19,7 @@ except ModuleNotFoundError:
 
 REPO_ROOT = ensure_repo_root(__file__)
 from bench.lib.bench_utils import load_json_object as load_json
+from bench.lib.hash_utils import file_sha256 as sha256_file
 from bench.browser.browser_gate import validate_smoke_report
 from bench.tools import check_browser_capture_policy as capture_policy_check
 
@@ -163,10 +164,6 @@ def resolve_artifact_path(path_text: str, verify_files_root: Path) -> Path | Non
 def safe_repo_path(path_text: str) -> bool:
     path = PurePosixPath(path_text)
     return bool(path_text) and not path.is_absolute() and ".." not in path.parts
-
-
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def repo_relative(path: Path) -> str:

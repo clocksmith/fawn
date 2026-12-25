@@ -26,6 +26,7 @@ from bench.lib.doe_c_package import (  # noqa: E402 - needs the repository root 
     default_c_library_arg,
     library_flavor,
 )
+from bench.lib.hash_utils import file_sha256 as sha256_file  # noqa: E402 - needs the repository root on sys.path
 PACKER_PATH = (
     REPO_ROOT
     / "browser"
@@ -203,10 +204,6 @@ def failure(code: str, path: str, message: str) -> dict[str, str]:
 
 def sha256_bytes(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
-
-
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def parse_gn_args(path: Path) -> dict[str, str]:

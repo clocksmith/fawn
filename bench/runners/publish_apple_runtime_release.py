@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import platform
 import shutil
 import socket
@@ -27,6 +26,7 @@ from bench.lib import compare_claim_artifacts as artifacts_mod
 from bench.lib.doe_c_package import default_c_library_arg
 from bench.lib.bench_utils import load_json_object as load_json
 from bench.lib.bench_utils import write_json_object as write_json
+from bench.lib.hash_utils import file_sha256 as sha256_path
 
 
 def utc_now() -> str:
@@ -139,14 +139,6 @@ def ensure_compare_step_acceptable(step: dict[str, Any], report_path: Path) -> N
     step["acceptedDiagnosticClaimStatus"] = bool(
         artifacts_mod.claim_status(report, claim_report) == "diagnostic"
     )
-
-
-def sha256_path(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def dependency_list(path: Path) -> list[str]:

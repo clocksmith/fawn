@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path, PurePosixPath
@@ -18,6 +17,7 @@ except ModuleNotFoundError:
 
 REPO_ROOT = ensure_repo_root(__file__)
 from bench.lib.bench_utils import load_json_object as load_json
+from bench.lib.hash_utils import file_sha256 as sha256_file
 
 
 def parse_args() -> argparse.Namespace:
@@ -46,10 +46,6 @@ def resolve_artifact_path(path_text: str, verify_files_root: Path) -> Path | Non
     except ValueError:
         return None
     return resolved
-
-
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def check_receipt(payload: dict[str, Any], verify_files_root: Path | None = None) -> list[dict[str, str]]:

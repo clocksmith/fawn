@@ -15,6 +15,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from bench.lib.ecosystem_registry import load_json_object
+from bench.lib.hash_utils import file_sha256 as _sha256_file
 
 
 PROMOTION_GATES = (
@@ -51,14 +52,6 @@ def parse_args() -> argparse.Namespace:
 
 def _failure(code: str, path: str, message: str) -> dict[str, str]:
     return {"code": code, "path": path, "message": message}
-
-
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _payload_sha256(payload: dict[str, Any]) -> str:

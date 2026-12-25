@@ -19,6 +19,7 @@ import jsonschema
 
 from bench.lib.doe_c_package import c_stage_root
 from bench.lib.ecosystem_registry import load_json_object
+from bench.lib.hash_utils import file_sha256 as _sha256_file
 
 
 DEFAULT_REGISTRY_PATH = Path("config/ecosystem-registry.json")
@@ -162,14 +163,6 @@ def default_run_id() -> str:
 
 def _sha256_bytes(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()
-
-
-def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _payload_sha256(payload: dict[str, Any]) -> str:

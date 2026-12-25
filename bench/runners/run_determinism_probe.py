@@ -49,10 +49,6 @@ def sha256_bytes(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
-def sha256_path(path: Path) -> str:
-    return sha256_bytes(path.read_bytes())
-
-
 def resolve_repo_path(raw: str) -> Path:
     path = Path(raw)
     if path.is_absolute():

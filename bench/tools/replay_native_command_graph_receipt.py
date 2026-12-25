@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -18,6 +17,7 @@ except ModuleNotFoundError:
 
 ensure_repo_root(__file__)
 
+from bench.lib.hash_utils import file_sha256 as sha256_file  # noqa: E402
 from bench.lib.receipt_validation import load_json, failure, safe_repo_path  # noqa: E402
 
 try:
@@ -40,10 +40,6 @@ def parse_args() -> argparse.Namespace:
 
 def resolve_path(path_text: str, verify_files_root: Path) -> Path:
     return verify_files_root.joinpath(*PurePosixPath(path_text).parts)
-
-
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def check_linked_file(

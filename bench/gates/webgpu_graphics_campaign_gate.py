@@ -10,7 +10,6 @@ negative-control process outcomes rather than trusting self-reported booleans.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import math
 import random
 import re
@@ -21,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from bench.lib.bench_utils import is_safe_repo_path, load_json_object
+from bench.lib.hash_utils import file_sha256 as sha256_file
 
 CONTRACT_REL_PATH = "config/webgpu-graphics-proof-campaigns.json"
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -60,11 +60,6 @@ def resolve_repo_root(explicit_root: str | Path | None = None) -> Path:
     if explicit_root:
         return Path(explicit_root).resolve()
     return Path(__file__).resolve().parents[2]
-
-
-def sha256_file(path: Path) -> str:
-    """Compute lowercase SHA-256 hex digest of a file."""
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def linear_percentile(samples: list[float], pct: float) -> float:

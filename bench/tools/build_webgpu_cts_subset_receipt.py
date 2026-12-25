@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -18,6 +17,7 @@ except ModuleNotFoundError:
 REPO_ROOT = ensure_repo_root(__file__)
 
 from bench.lib.bench_utils import load_json_object, write_json_object
+from bench.lib.hash_utils import file_sha256 as sha256_file
 
 
 DEFAULT_EVIDENCE_PATH = Path("config/webgpu-cts-evidence.json")
@@ -41,10 +41,6 @@ REQUIRED_ROW_FIELDS = (
     "os",
     "artifactPath",
 )
-
-
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def parse_args() -> argparse.Namespace:

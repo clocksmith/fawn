@@ -19,7 +19,6 @@ every repo-level gate run has a receipt to audit.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from dataclasses import dataclass
@@ -33,6 +32,7 @@ for _path_entry in (str(REPO_ROOT), str(BENCH_ROOT)):
         sys.path.insert(0, _path_entry)
 
 from bench.lib.bench_utils import detect_repo_root, load_json
+from bench.lib.hash_utils import file_sha256 as sha256_of
 
 PILOT_EVIDENCE_SCHEMA = "config/pilot-evidence-receipt.schema.json"
 
@@ -92,17 +92,6 @@ def load_registered_receipts(root: Path) -> list[ReceiptTarget]:
         if schema_path == PILOT_EVIDENCE_SCHEMA:
             targets.append(ReceiptTarget(path=data_path))
     return targets
-
-
-def sha256_of(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        while True:
-            chunk = handle.read(1 << 20)
-            if not chunk:
-                break
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def validate_receipt(root: Path, receipt_rel: str) -> list[str]:

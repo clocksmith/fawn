@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import subprocess
 import sys
@@ -21,6 +20,7 @@ except ModuleNotFoundError:
 
 REPO_ROOT = ensure_repo_root(__file__)
 from bench.lib.bench_utils import detect_repo_root, load_json_object
+from bench.lib.hash_utils import file_sha256 as sha256_file
 
 
 def parse_args() -> argparse.Namespace:
@@ -52,14 +52,6 @@ def rel(root: Path, path: Path) -> str:
         return str(path.resolve().relative_to(root))
     except ValueError:
         return str(path.resolve())
-
-
-def sha256_file(path: Path) -> str:
-    hasher = hashlib.sha256()
-    with path.open("rb") as fh:
-        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
-            hasher.update(chunk)
-    return hasher.hexdigest()
 
 
 def validate_payload(schema_path: Path, payload: dict[str, Any]) -> list[str]:

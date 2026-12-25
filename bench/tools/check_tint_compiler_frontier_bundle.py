@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from pathlib import Path
@@ -17,6 +16,7 @@ except ModuleNotFoundError:
 
 REPO_ROOT = ensure_repo_root(__file__)
 
+from bench.lib.hash_utils import file_sha256 as sha256_file  # noqa: E402
 from bench.lib.receipt_validation import load_json, failure  # noqa: E402
 
 from bench.gates import tint_compiler_evidence_gate  # noqa: E402
@@ -85,10 +85,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--out", default="", help="Optional output receipt path.")
     parser.add_argument("--json", action="store_true", dest="emit_json")
     return parser.parse_args()
-
-
-def sha256_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def resolve_repo_path(path_text: str, root: Path) -> Path:
