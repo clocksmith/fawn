@@ -12,7 +12,7 @@ ORT_LIB ?= /usr/lib/x86_64-linux-gnu/libonnxruntime.so.1.23.2
 CPPFLAGS += -Ivendor/onnxruntime/include -Isrc
 CXXFLAGS ?= -O2 -g
 # Compile with C++20 and PIC; the plugin sources are not warning-clean under -Wall.
-CXXFLAGS += -std=c++20 -fPIC
+CXXFLAGS += -std=c++20 -fPIC -fno-exceptions -fno-rtti
 EP_SOURCES = src/doe_ort_ep_factory.cc src/doe_ort_ep.cc src/doe_ort_ep_exports.cc
 HEADERS = src/doe_ort_ep.h src/doe_ort_ep_factory.h src/doe_ort_ep_api_version.h \
   vendor/onnxruntime/include/onnxruntime_c_api.h vendor/onnxruntime/include/onnxruntime_ep_c_api.h
