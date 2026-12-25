@@ -291,12 +291,12 @@ static void whole_sample_copies(void) {
     for (unsigned mode = 0; mode < 5; ++mode) {
         doe_mtl_commands *commands = commands_new(context);
         doe_mtl_status status;
-        if (mode < 3) status = doe_mtl_commands_copy_texture(commands,source,
+        if (mode < 3) status = doe_mtl_commands_copy_texture_prepared(commands,source,
             mode == 0 ? partial : whole,mode == 2 ? flat : destination,
             mode == 1 ? partial : whole,NULL);
         else if (mode == 3) status = doe_mtl_commands_upload_texture(commands,buffer,
             (doe_mtl_texture_buffer_layout){0},source,whole,NULL);
-        else status = doe_mtl_commands_read_texture(commands,source,whole,buffer,
+        else status = doe_mtl_commands_read_texture_aspect_prepared(commands,source,whole,DOE_MTL_TRANSFER_ALL, buffer,
             (doe_mtl_texture_buffer_layout){0},NULL);
         assert(status == (mode == 2 ? DOE_MTL_INVALID_ARGUMENT : DOE_MTL_UNSUPPORTED));
         assert(!mock.image_copies && !mock.uploads && !mock.reads);
@@ -309,7 +309,7 @@ static void whole_sample_copies(void) {
     doe_mtl_render_pass_desc pass = color_pass(view,NULL);
     doe_mtl_commands *commands = commands_new(context);
     assert(doe_mtl_commands_render(commands,&pass,NULL,0,NULL) == DOE_MTL_OK);
-    assert(doe_mtl_commands_copy_texture(commands,source,whole,destination,whole,NULL) == DOE_MTL_OK);
+    assert(doe_mtl_commands_copy_texture_prepared(commands,source,whole,destination,whole,NULL) == DOE_MTL_OK);
     assert(mock.image_copies == 1 && mock.image_from.region.width == 16 &&
         mock.image_to.region.height == 8);
     assert(!source->initialized[0] && !destination->initialized[0]);

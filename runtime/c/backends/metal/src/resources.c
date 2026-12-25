@@ -374,10 +374,6 @@ void doe_mtl_pipeline_release(doe_mtl_pipeline *pipeline) {
     doe_mtl_context_release(context);
 }
 
-void *doe_mtl_pipeline_native(const doe_mtl_pipeline *pipeline) {
-    return pipeline != NULL ? pipeline->native : NULL;
-}
-
 
 doe_mtl_status doe_mtl_shader_validate(doe_mtl_context *context, const char *source,
     size_t length, doe_mtl_error *error) {

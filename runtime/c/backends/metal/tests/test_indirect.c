@@ -30,7 +30,7 @@ static void run(bool terminal_error) {
     assert(doe_mtl_buffer_create(context,64,DOE_MTL_SHARED,&output,NULL) == DOE_MTL_OK);
     void *argument_identity = doe_mtl_buffer_native(arguments);
     void *output_identity = doe_mtl_buffer_native(output);
-    void *pipeline_identity = doe_mtl_pipeline_native(pipeline);
+    void *pipeline_identity = pipeline->native;
     doe_mtl_buffer_binding binding = {7,output,8,16};
     doe_mtl_indirect_dispatch dispatch = {.guard=guard,.pipeline=pipeline,.buffers=&binding,
         .buffer_count=1,.arguments=arguments,.argument_offset=4};

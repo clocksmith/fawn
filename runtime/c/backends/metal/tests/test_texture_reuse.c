@@ -109,7 +109,7 @@ static void mixed_failure_chain(bool fail) {
     doe_mtl_texture_region region = {0, 0, 0, 0, 1, 1, 1};
     assert(doe_mtl_commands_upload_texture(b, source, layout, texture, region, NULL) == DOE_MTL_OK);
     assert(doe_mtl_commands_submit(b, NULL) == DOE_MTL_OK);
-    assert(doe_mtl_commands_read_texture(c, texture, region, output, layout, NULL) == DOE_MTL_OK);
+    assert(doe_mtl_commands_read_texture_aspect_prepared(c, texture, region, DOE_MTL_TRANSFER_ALL, output, layout, NULL) == DOE_MTL_OK);
     assert(doe_mtl_commands_submit(c, NULL) == DOE_MTL_OK);
     mock_command_result(b->native, 4, 0); mock_command_result(c->native, 4, 0);
     assert(doe_mtl_commands_poll(c, NULL) == DOE_MTL_PENDING);
@@ -150,7 +150,7 @@ static void discard_generation(void) {
     render(b, last, DOE_MTL_LOAD);
     assert(doe_mtl_commands_initialize_attachment(b, first, NULL) == DOE_MTL_OK);
     assert(doe_mtl_commands_submit(b, NULL) == DOE_MTL_OK);
-    assert(doe_mtl_texture_discard_queued(texture) == DOE_MTL_OK);
+    assert(doe_mtl_texture_external_contents(texture, false) == DOE_MTL_OK);
     bool initialized = true;
     assert(doe_mtl_texture_release_initialized(texture, &initialized) == DOE_MTL_OK && !initialized);
     unsigned renders = mock.renders;

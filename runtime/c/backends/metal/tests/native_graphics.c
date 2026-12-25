@@ -119,9 +119,9 @@ int main(int argc, char **argv) {
     pass.colors[0].resolve_view = resolve;
     status = doe_mtl_commands_render(commands, &pass, &draw, 1, &error);
     if (status != DOE_MTL_OK) goto cleanup;
-    status = doe_mtl_commands_read_texture(commands, resolved,
+    status = doe_mtl_commands_read_texture_aspect_prepared(commands, resolved,
         (doe_mtl_texture_region){.width = WIDTH, .height = HEIGHT, .depth_or_layers = 1},
-        output, (doe_mtl_texture_buffer_layout){.bytes_per_row = PITCH}, &error);
+        DOE_MTL_TRANSFER_ALL, output, (doe_mtl_texture_buffer_layout){.bytes_per_row = PITCH}, &error);
     if (status != DOE_MTL_OK) goto cleanup;
     memset(pixels, 0xa5, sizeof(pixels));
     if (doe_mtl_buffer_read(output, 0, pixels, sizeof(pixels)) != DOE_MTL_BUSY || pixels[0] != 0xa5) {

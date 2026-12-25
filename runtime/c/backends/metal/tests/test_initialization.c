@@ -243,11 +243,11 @@ static void queued_discard(void) {
         commands = commands_new(context);
         doe_mtl_render_pass_desc pass = {.color_count=1,.colors={{.view=view,.load=DOE_MTL_CLEAR,.store=DOE_MTL_STORE}}};
         assert(doe_mtl_commands_render(commands, &pass, NULL, 0, NULL) == DOE_MTL_OK);
-        assert(doe_mtl_texture_can_discard_queued(texture) == DOE_MTL_BUSY);
-        assert(doe_mtl_texture_discard_queued(texture) == DOE_MTL_BUSY);
+        assert(doe_mtl_texture_external_preflight(texture) == DOE_MTL_BUSY);
+        assert(doe_mtl_texture_external_contents(texture, false) == DOE_MTL_BUSY);
         assert(doe_mtl_commands_submit(commands, NULL) == DOE_MTL_OK);
-        assert(doe_mtl_texture_can_discard_queued(texture) == DOE_MTL_OK);
-        assert(doe_mtl_texture_discard_queued(texture) == DOE_MTL_OK && !texture->initialized[0]);
+        assert(doe_mtl_texture_external_preflight(texture) == DOE_MTL_OK);
+        assert(doe_mtl_texture_external_contents(texture, false) == DOE_MTL_OK && !texture->initialized[0]);
         uint64_t generation = texture->initialization_generation;
         mock_result(&mock, 0, 0);
         assert(doe_mtl_commands_poll(commands, NULL) == DOE_MTL_COMPLETION_UNKNOWN);
@@ -264,7 +264,7 @@ static void queued_discard(void) {
             assert(doe_mtl_commands_initialize_attachment(commands, view, NULL) == DOE_MTL_OK);
             assert(mock.renders == renders + 1); /* Old completion cannot restore availability. */
             assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
-        } else assert(doe_mtl_texture_can_discard_queued(texture) == DOE_MTL_EXECUTION_FAILED);
+        } else assert(doe_mtl_texture_external_preflight(texture) == DOE_MTL_EXECUTION_FAILED);
         doe_mtl_texture_view_release(view);
         doe_mtl_context_release(context);
         mock_assert_closed(&mock);

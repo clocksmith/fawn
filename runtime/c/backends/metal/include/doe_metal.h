@@ -190,7 +190,6 @@ doe_mtl_status doe_mtl_pipeline_create(doe_mtl_context *context,
     const doe_mtl_pipeline_desc *desc, doe_mtl_pipeline **out, doe_mtl_error *error);
 doe_mtl_status doe_mtl_pipeline_retain(doe_mtl_pipeline *pipeline);
 void doe_mtl_pipeline_release(doe_mtl_pipeline *pipeline);
-void *doe_mtl_pipeline_native(const doe_mtl_pipeline *pipeline);
 
 /* Borrowed only during recording; backend snapshots bytes before native encoding.
  * Nonempty immediates require the pipeline stage's size table, which carries

@@ -175,13 +175,6 @@ doe_mtl_status doe_mtl_texture_evict(doe_mtl_texture *texture) {
     return DOE_MTL_OK;
 }
 
-doe_mtl_status doe_mtl_texture_discard(doe_mtl_texture *texture) {
-    if (texture == NULL) return DOE_MTL_INVALID_ARGUMENT;
-    if (texture->owner != NULL) return DOE_MTL_BUSY;
-    memset(texture->initialized, 0, texture->subresource_count * sizeof(uint8_t));
-    return DOE_MTL_OK;
-}
-
 doe_mtl_status doe_mtl_texture_external_preflight(const doe_mtl_texture *texture) {
     if (!texture) return DOE_MTL_INVALID_ARGUMENT;
     if (texture->evict_requested || texture->evicted) return DOE_MTL_INVALID_STATE;
@@ -202,14 +195,6 @@ doe_mtl_status doe_mtl_texture_external_contents(doe_mtl_texture *texture, bool 
     memset(texture->initialized, initialized ? doe_mtl_format_aspects(texture->desc.format) : 0,
         texture->subresource_count * sizeof(uint8_t));
     return DOE_MTL_OK;
-}
-
-doe_mtl_status doe_mtl_texture_can_discard_queued(const doe_mtl_texture *texture) {
-    return doe_mtl_texture_external_preflight(texture);
-}
-
-doe_mtl_status doe_mtl_texture_discard_queued(doe_mtl_texture *texture) {
-    return doe_mtl_texture_external_contents(texture, false);
 }
 
 const doe_mtl_texture_desc *doe_mtl_texture_description(const doe_mtl_texture *texture) {

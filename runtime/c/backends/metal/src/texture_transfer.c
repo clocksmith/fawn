@@ -174,17 +174,6 @@ doe_mtl_status doe_mtl_commands_upload_texture(doe_mtl_commands *commands,
     doe_mtl_texture *destination, doe_mtl_texture_region region, doe_mtl_error *error) {
     return buffer_texture_transfer(commands, source, layout, destination, region, DOE_MTL_TRANSFER_ALL, true, false, error);
 }
-doe_mtl_status doe_mtl_commands_read_texture(doe_mtl_commands *commands,
-    doe_mtl_texture *source, doe_mtl_texture_region region,
-    doe_mtl_buffer *destination, doe_mtl_texture_buffer_layout layout, doe_mtl_error *error) {
-    return buffer_texture_transfer(commands, destination, layout, source, region, DOE_MTL_TRANSFER_ALL, false, false, error);
-}
-
-doe_mtl_status doe_mtl_commands_upload_texture_aspect(doe_mtl_commands *commands,
-    doe_mtl_buffer *source, doe_mtl_texture_buffer_layout layout, doe_mtl_texture *destination,
-    doe_mtl_texture_region region, doe_mtl_transfer_aspect aspect, doe_mtl_error *error) {
-    return buffer_texture_transfer(commands, source, layout, destination, region, aspect, true, false, error);
-}
 doe_mtl_status doe_mtl_commands_read_texture_aspect(doe_mtl_commands *commands,
     doe_mtl_texture *source, doe_mtl_texture_region region, doe_mtl_transfer_aspect aspect,
     doe_mtl_buffer *destination, doe_mtl_texture_buffer_layout layout, doe_mtl_error *error) {
@@ -261,11 +250,6 @@ doe_mtl_status doe_mtl_commands_read_texture_aspect_prepared(doe_mtl_commands *c
     doe_mtl_texture *source, doe_mtl_texture_region region, doe_mtl_transfer_aspect aspect,
     doe_mtl_buffer *destination, doe_mtl_texture_buffer_layout layout, doe_mtl_error *error) {
     return buffer_texture_transfer(commands, destination, layout, source, region, aspect, false, true, error);
-}
-doe_mtl_status doe_mtl_commands_copy_texture(doe_mtl_commands *commands,
-    doe_mtl_texture *source, doe_mtl_texture_region source_region,
-    doe_mtl_texture *destination, doe_mtl_texture_region destination_region, doe_mtl_error *error) {
-    return copy_texture(commands, source, source_region, destination, destination_region, false, false, error);
 }
 doe_mtl_status doe_mtl_commands_copy_texture_prepared(doe_mtl_commands *commands,
     doe_mtl_texture *source, doe_mtl_texture_region source_region,

@@ -181,7 +181,7 @@ static void mip_layer_initialization(void) {
     complete(&mock, commands);
     assert(!texture->initialized[0] && texture->initialized[1] && !texture->initialized[3]);
     commands = commands_new(context); region.mip = 1; region.width = 2; region.height = 1;
-    assert(doe_mtl_commands_read_texture(commands, texture, region, buffer,
+    assert(doe_mtl_commands_read_texture_aspect_prepared(commands, texture, region, DOE_MTL_TRANSFER_ALL, buffer,
         (doe_mtl_texture_buffer_layout){0}, NULL) == DOE_MTL_UNINITIALIZED);
     assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
     commands = commands_new(context); region.mip = 0; region.width = 1;
@@ -206,20 +206,20 @@ static void copies_and_padding(void) {
     doe_mtl_texture_region region = {0, 0, 0, 0, 4, 2, 2};
     assert(doe_mtl_commands_upload_texture(commands, staging,
         (doe_mtl_texture_buffer_layout){0}, source, region, NULL) == DOE_MTL_OK);
-    assert(doe_mtl_commands_copy_texture(commands, source, region, destination, region, NULL) == DOE_MTL_OK);
-    assert(doe_mtl_commands_read_texture(commands, destination, region, readback,
+    assert(doe_mtl_commands_copy_texture_prepared(commands, source, region, destination, region, NULL) == DOE_MTL_OK);
+    assert(doe_mtl_commands_read_texture_aspect_prepared(commands, destination, region, DOE_MTL_TRANSFER_ALL, readback,
         (doe_mtl_texture_buffer_layout){0}, NULL) == DOE_MTL_OK);
     complete(&mock, commands);
     assert(destination->initialized[0] && destination->initialized[1] && !readback->initialized);
     commands = commands_new(context);
-    assert(doe_mtl_commands_copy_texture(commands, source, region, source, region, NULL) == DOE_MTL_RANGE);
+    assert(doe_mtl_commands_copy_texture_prepared(commands, source, region, source, region, NULL) == DOE_MTL_RANGE);
     assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
     commands = commands_new(context);
-    assert(doe_mtl_commands_read_texture(commands, source, region, staging,
+    assert(doe_mtl_commands_read_texture_aspect_prepared(commands, source, region, DOE_MTL_TRANSFER_ALL, staging,
         (doe_mtl_texture_buffer_layout){4, 16, 0}, NULL) == DOE_MTL_ALIGNMENT);
     assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
     commands = commands_new(context);
-    assert(doe_mtl_commands_read_texture(commands, source, region, staging,
+    assert(doe_mtl_commands_read_texture_aspect_prepared(commands, source, region, DOE_MTL_TRANSFER_ALL, staging,
         (doe_mtl_texture_buffer_layout){UINT64_MAX, 256, UINT32_MAX}, NULL) == DOE_MTL_ALIGNMENT);
     assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
     doe_mtl_buffer_release(staging); doe_mtl_buffer_release(readback);
@@ -243,11 +243,11 @@ static void compressed_and_volume(void) {
     assert(mock.image_to.bytes_per_row == 256 && mock.image_to.bytes_per_image == 512);
     complete(&mock, commands);
     commands = commands_new(context); region.x = 1; region.width = 4;
-    assert(doe_mtl_commands_read_texture(commands, texture, region, buffer,
+    assert(doe_mtl_commands_read_texture_aspect_prepared(commands, texture, region, DOE_MTL_TRANSFER_ALL, buffer,
         (doe_mtl_texture_buffer_layout){0}, NULL) == DOE_MTL_ALIGNMENT);
     assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
     commands = commands_new(context); region = (doe_mtl_texture_region){0,0,0,0,8,8,1};
-    assert(doe_mtl_commands_read_texture(commands, texture, region, buffer,
+    assert(doe_mtl_commands_read_texture_aspect_prepared(commands, texture, region, DOE_MTL_TRANSFER_ALL, buffer,
         (doe_mtl_texture_buffer_layout){0}, NULL) == DOE_MTL_OK);
     assert(mock.image_from.region.width == 7 && mock.image_from.region.height == 5 &&
         mock.image_from.bytes_per_image == 512);
@@ -291,13 +291,13 @@ static void oversized_compressed_stride(void) {
     assert(mock.image_to.buffer_offset == pitch * 5 && mock.image_to.bytes_per_row == 16);
     assert(mock.image_to.region.y == 4 && mock.image_to.region.height == 4 &&
         mock.image_to.region.z == 1 && mock.image_to.region.depth_or_layers == 1);
-    assert(doe_mtl_commands_read_texture(commands, texture, region, buffer,
+    assert(doe_mtl_commands_read_texture_aspect_prepared(commands, texture, region, DOE_MTL_TRANSFER_ALL, buffer,
         (doe_mtl_texture_buffer_layout){0,pitch,4}, NULL) == DOE_MTL_OK);
     assert(mock.reads == 4 && mock.image_from.buffer_offset == pitch * 5);
     complete(&mock, commands);
     doe_mtl_buffer *short_buffer = buffer_new(context, pitch * 5 + 15, DOE_MTL_SHARED);
     commands = commands_new(context);
-    assert(doe_mtl_commands_read_texture(commands, texture, region, short_buffer,
+    assert(doe_mtl_commands_read_texture_aspect_prepared(commands, texture, region, DOE_MTL_TRANSFER_ALL, short_buffer,
         (doe_mtl_texture_buffer_layout){0,pitch,4}, NULL) == DOE_MTL_RANGE);
     assert(mock.reads == 4 && doe_mtl_commands_release(commands) == DOE_MTL_OK);
     doe_mtl_buffer_release(short_buffer);
@@ -314,7 +314,7 @@ static void failures_and_busy(void) {
     assert(doe_mtl_commands_upload_texture(commands, buffer,
         (doe_mtl_texture_buffer_layout){0}, texture, region, NULL) == DOE_MTL_OK);
     other = commands_new(context);
-    assert(doe_mtl_commands_copy_texture(other, texture, region, texture, region, NULL) == DOE_MTL_BUSY);
+    assert(doe_mtl_commands_copy_texture_prepared(other, texture, region, texture, region, NULL) == DOE_MTL_BUSY);
     assert(doe_mtl_commands_release(other) == DOE_MTL_OK);
     assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
     commands = commands_new(context); mock.fail = MOCK_UPLOAD_IMAGE;
@@ -393,12 +393,12 @@ static void transfer_record_faults(void) {
         (doe_mtl_texture_buffer_layout){0}, texture, region, NULL) == DOE_MTL_OK);
     complete(&mock, commands);
     commands = commands_new(context); mock.fail = MOCK_READ_IMAGE;
-    assert(doe_mtl_commands_read_texture(commands, texture, region, buffer,
+    assert(doe_mtl_commands_read_texture_aspect_prepared(commands, texture, region, DOE_MTL_TRANSFER_ALL, buffer,
         (doe_mtl_texture_buffer_layout){0}, NULL) == DOE_MTL_NATIVE_FAILURE);
     assert(doe_mtl_commands_submit(commands, NULL) == DOE_MTL_NATIVE_FAILURE);
     assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
     commands = commands_new(context); mock.fail = MOCK_COPY_IMAGE;
-    assert(doe_mtl_commands_copy_texture(commands, texture, region, destination, region, NULL) == DOE_MTL_NATIVE_FAILURE);
+    assert(doe_mtl_commands_copy_texture_prepared(commands, texture, region, destination, region, NULL) == DOE_MTL_NATIVE_FAILURE);
     assert(doe_mtl_commands_release(commands) == DOE_MTL_OK && !destination->initialized[0]);
     assert(!texture->poisoned && mock.commits == 1);
     doe_mtl_texture_release(texture); doe_mtl_texture_release(destination);
@@ -413,7 +413,7 @@ static void selected_aspect_transfer(void) {
     doe_mtl_buffer *buffer = buffer_new(context, 1024, DOE_MTL_SHARED);
     doe_mtl_texture_region region = {0,0,0,1,4,2,1};
     doe_mtl_commands *commands = commands_new(context);
-    assert(doe_mtl_commands_upload_texture_aspect(commands, buffer, (doe_mtl_texture_buffer_layout){0},
+    assert(doe_mtl_commands_upload_texture_aspect_prepared(commands, buffer, (doe_mtl_texture_buffer_layout){0},
         texture, region, DOE_MTL_TRANSFER_STENCIL, NULL) == DOE_MTL_OK);
     assert(mock.image_to.options == 2 && mock.image_to.bytes_per_row == 256);
     assert(commands->textures->initialized[1] == DOE_MTL_ASPECT_STENCIL && texture->initialized[1] == 0);
@@ -430,12 +430,12 @@ static void selected_aspect_transfer(void) {
         buffer, (doe_mtl_texture_buffer_layout){0}, NULL) == DOE_MTL_UNINITIALIZED);
     assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
     commands = commands_new(context); mock.fail = MOCK_UPLOAD_IMAGE;
-    assert(doe_mtl_commands_upload_texture_aspect(commands, buffer, (doe_mtl_texture_buffer_layout){0},
+    assert(doe_mtl_commands_upload_texture_aspect_prepared(commands, buffer, (doe_mtl_texture_buffer_layout){0},
         texture, region, DOE_MTL_TRANSFER_DEPTH, NULL) == DOE_MTL_NATIVE_FAILURE);
     assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
     assert(texture->initialized[1] == DOE_MTL_ASPECT_STENCIL);
     commands = commands_new(context); mock.fail = MOCK_NONE;
-    assert(doe_mtl_commands_upload_texture_aspect(commands, buffer, (doe_mtl_texture_buffer_layout){0},
+    assert(doe_mtl_commands_upload_texture_aspect_prepared(commands, buffer, (doe_mtl_texture_buffer_layout){0},
         texture, region, DOE_MTL_TRANSFER_DEPTH, NULL) == DOE_MTL_OK);
     assert(mock.image_to.options == 1);
     complete(&mock, commands);
@@ -465,7 +465,7 @@ static void extended_compressed_formats(void) {
     complete(&mock, commands);
     commands = commands_new(context);
     region.x = 4; region.width = 5;
-    assert(doe_mtl_commands_read_texture(commands, texture, region, buffer,
+    assert(doe_mtl_commands_read_texture_aspect_prepared(commands, texture, region, DOE_MTL_TRANSFER_ALL, buffer,
         (doe_mtl_texture_buffer_layout){0}, NULL) == DOE_MTL_ALIGNMENT);
     assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
     doe_mtl_texture_view_desc vd = {DOE_MTL_TEXTURE_2D_ARRAY, DOE_MTL_ASTC_5x4_SRGB,
@@ -545,7 +545,7 @@ static void compatible_copies(void)
             doe_mtl_commands *commands = commands_new(context);
             assert(doe_mtl_commands_upload_texture(commands, buffer, (doe_mtl_texture_buffer_layout){0},
                 source, region, NULL) == DOE_MTL_OK);
-            assert(doe_mtl_commands_copy_texture(commands, source, region, destination, region, NULL) == DOE_MTL_OK);
+            assert(doe_mtl_commands_copy_texture_prepared(commands, source, region, destination, region, NULL) == DOE_MTL_OK);
             assert(mock.image_copies == copies + 1);
             /* The raw native copy owns both original allocations until terminal completion. */
             doe_mtl_texture_release(source);
@@ -561,7 +561,7 @@ static void compatible_copies(void)
     doe_mtl_texture *destination = image_new(context, desc);
     doe_mtl_commands *commands = commands_new(context);
     unsigned copies = mock.image_copies;
-    assert(doe_mtl_commands_copy_texture(commands, source, region, destination, region, NULL) == DOE_MTL_INVALID_ARGUMENT);
+    assert(doe_mtl_commands_copy_texture_prepared(commands, source, region, destination, region, NULL) == DOE_MTL_INVALID_ARGUMENT);
     assert(mock.image_copies == copies && source->references == 1 && destination->references == 1);
     assert(doe_mtl_commands_release(commands) == DOE_MTL_OK);
     doe_mtl_texture_release(source);
@@ -630,9 +630,9 @@ static void destroy_eviction(void) {
     commands = commands_new(context);
     assert(doe_mtl_commands_upload_texture(commands, staging,
         (doe_mtl_texture_buffer_layout){0}, texture, region, NULL) == DOE_MTL_OK);
-    assert(doe_mtl_texture_discard(texture) == DOE_MTL_BUSY);
+    assert(doe_mtl_texture_external_contents(texture, false) == DOE_MTL_BUSY);
     complete(&mock, commands);
-    assert(texture->initialized[0] && doe_mtl_texture_discard(texture) == DOE_MTL_OK && !texture->initialized[0]);
+    assert(texture->initialized[0] && doe_mtl_texture_external_contents(texture, false) == DOE_MTL_OK && !texture->initialized[0]);
     doe_mtl_texture_release(texture); doe_mtl_buffer_release(staging); doe_mtl_context_release(context);
     mock_assert_closed(&mock);
 }
