@@ -207,10 +207,7 @@ napi_value doe_check_shader_source(napi_env env, napi_callback_info info) {
 }
 
 napi_value doe_shader_module_release(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 1);
-    void* mod = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_SHADER_MODULE);
-    if (mod) pfn_wgpuShaderModuleRelease(mod);
-    return NULL;
+    return release_handle_argument(env, info, DOE_HANDLE_SHADER_MODULE);
 }
 
 const char* doe_binding_kind_name(uint32_t kind) {

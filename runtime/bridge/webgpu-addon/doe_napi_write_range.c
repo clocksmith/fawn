@@ -33,14 +33,6 @@ typedef struct {
 
 static const napi_type_tag WRITE_RANGE_TAG = { 0x7c1f0a5de28b4c36ULL, 0x9b34d1706efa2c58ULL };
 
-/* False while the thread of `env` ends: Node then lets no script run. */
-static bool can_run_scripts(napi_env env) {
-    napi_value global;
-    bool has = false;
-    return napi_get_global(env, &global) == napi_ok &&
-           napi_has_named_property(env, global, "Object", &has) == napi_ok;
-}
-
 /* Runs when nothing refers to the memory any more, wherever JS moved it. Node also
  * calls it for every range of a thread that ends, before any cleanup hook. JS may
  * have sent that memory to another thread, and nothing here can tell, so the pages

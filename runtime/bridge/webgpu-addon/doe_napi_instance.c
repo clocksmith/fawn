@@ -14,11 +14,7 @@ napi_value doe_create_instance(napi_env env, napi_callback_info info) {
 }
 
 napi_value doe_instance_release(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 1);
-    if (!g_lib) return NULL;
-    void* inst = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_INSTANCE);
-    if (inst && pfn_wgpuInstanceRelease) pfn_wgpuInstanceRelease(inst);
-    return NULL;
+    return release_handle_argument(env, info, DOE_HANDLE_INSTANCE);
 }
 
 /* ================================================================
@@ -134,11 +130,7 @@ napi_value doe_request_adapter(napi_env env, napi_callback_info info) {
 }
 
 napi_value doe_adapter_release(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 1);
-    if (!g_lib) return NULL;
-    void* adapter = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_ADAPTER);
-    if (adapter && pfn_wgpuAdapterRelease) pfn_wgpuAdapterRelease(adapter);
-    return NULL;
+    return release_handle_argument(env, info, DOE_HANDLE_ADAPTER);
 }
 
 /* ================================================================
@@ -515,11 +507,7 @@ napi_value doe_request_device(napi_env env, napi_callback_info info) {
 }
 
 napi_value doe_device_release(napi_env env, napi_callback_info info) {
-    if (!g_lib) return NULL;
-    NAPI_ASSERT_ARGC(env, info, 1);
-    void* device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
-    if (device) doe_detach_and_release_device(env, device);
-    return NULL;
+    return release_handle_argument(env, info, DOE_HANDLE_DEVICE);
 }
 
 napi_value doe_device_get_queue(napi_env env, napi_callback_info info) {

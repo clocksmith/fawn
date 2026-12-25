@@ -296,10 +296,7 @@ napi_value doe_create_render_pipeline(napi_env env, napi_callback_info info) {
 }
 
 napi_value doe_render_pipeline_release(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 1);
-    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PIPELINE);
-    if (p) pfn_wgpuRenderPipelineRelease(p);
-    return NULL;
+    return release_handle_argument(env, info, DOE_HANDLE_RENDER_PIPELINE);
 }
 
 napi_value doe_render_pipeline_get_bind_group_layout(napi_env env, napi_callback_info info) {
@@ -534,10 +531,7 @@ napi_value doe_render_pass_end(napi_env env, napi_callback_info info) {
 }
 
 napi_value doe_render_pass_release(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 1);
-    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_PASS);
-    if (p) pfn_wgpuRenderPassEncoderRelease(p);
-    return NULL;
+    return release_handle_argument(env, info, DOE_HANDLE_RENDER_PASS);
 }
 
 napi_value doe_render_pass_set_viewport(napi_env env, napi_callback_info info) {
@@ -895,7 +889,7 @@ napi_value doe_render_bundle_encoder_finish(napi_env env, napi_callback_info inf
 
 napi_value doe_render_bundle_encoder_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    void* enc = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_BUNDLE_ENCODER);
+    void* enc = take_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_BUNDLE_ENCODER);
     if (enc && pfn_doeNativeRenderBundleEncoderRelease) pfn_doeNativeRenderBundleEncoderRelease(enc);
     else if (enc) NAPI_THROW(env, "renderBundleEncoderRelease not available");
     return NULL;
@@ -903,7 +897,7 @@ napi_value doe_render_bundle_encoder_release(napi_env env, napi_callback_info in
 
 napi_value doe_render_bundle_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
-    void* bundle = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_BUNDLE);
+    void* bundle = take_typed_ptr(env, _args[0], DOE_HANDLE_RENDER_BUNDLE);
     if (bundle && pfn_doeNativeRenderBundleRelease) pfn_doeNativeRenderBundleRelease(bundle);
     else if (bundle) NAPI_THROW(env, "renderBundleRelease not available");
     return NULL;

@@ -270,7 +270,7 @@ static WGPUCommandBuffer native_direct_command_buffer(napi_env env, napi_value o
 static void native_direct_consume_command_buffer(napi_env env, napi_value object) {
     WGPUCommandBuffer command = native_direct_command_buffer(env, object);
     NativeDirectHandleCache* cache = native_direct_get_typed_handle_cache(env, object, DOE_HANDLE_COMMAND_BUFFER);
-    native_direct_set_external_prop(env, object, DOE_DIRECT_NATIVE, NULL);
+    native_direct_clear_external_prop(env, object, DOE_DIRECT_NATIVE);
     if (cache) cache->native = NULL;
     pfn_wgpuCommandBufferRelease(command);
 }
@@ -642,7 +642,7 @@ napi_value native_direct_buffer_destroy(napi_env env, napi_callback_info info) {
     if (buffer) {
         pfn_wgpuBufferDestroy(buffer);
         pfn_wgpuBufferRelease(buffer);
-        native_direct_set_external_prop(env, this_arg, DOE_DIRECT_NATIVE, NULL);
+        native_direct_clear_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
         if (buffer_cache) buffer_cache->buffer = NULL;
     }
     return nd_undefined(env);

@@ -70,7 +70,7 @@ static void nd_bind_methods(napi_env env, napi_value obj, const NdMethodSpec* sp
 static napi_value create_nd_wrapped_handle(napi_env env, WGPUInstance instance, void* native, uint32_t kind) {
     napi_value obj;
     napi_create_object(env, &obj);
-    if (instance) native_direct_set_typed_external_prop(env, obj, DOE_DIRECT_INSTANCE, instance, DOE_HANDLE_INSTANCE);
+    if (instance) native_direct_set_borrowed_external_prop(env, obj, DOE_DIRECT_INSTANCE, instance, DOE_HANDLE_INSTANCE);
     if (native) native_direct_set_typed_external_prop(env, obj, DOE_DIRECT_NATIVE, native, kind);
     native_direct_wrap_typed_handle_cache(env, obj, instance, native, kind);
     return obj;
@@ -193,7 +193,7 @@ static napi_value native_direct_adapter_destroy(napi_env env, napi_callback_info
     WGPUAdapter adapter = native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_ADAPTER);
     if (adapter) {
         pfn_wgpuAdapterRelease(adapter);
-        native_direct_set_external_prop(env, this_arg, DOE_DIRECT_NATIVE, NULL);
+        native_direct_clear_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
     }
     napi_value undefined_value;
     napi_get_undefined(env, &undefined_value);
@@ -245,6 +245,8 @@ static bool native_direct_device_has_feature_value(void* handle, uint32_t featur
 
 napi_value create_native_direct_gpu_object(napi_env env, WGPUInstance instance) {
     napi_value obj = create_nd_wrapped_handle(env, instance, NULL, DOE_HANDLE_INSTANCE);
+    /* This object owns the instance; all others made from it borrow it. */
+    native_direct_set_typed_external_prop(env, obj, DOE_DIRECT_INSTANCE, instance, DOE_HANDLE_INSTANCE);
     native_direct_add_cached_method(env, obj, "requestAdapter", native_direct_gpu_request_adapter, &doe_env_state(env)->native_direct_method_gpu_request_adapter_ref);
     return obj;
 }
@@ -278,9 +280,9 @@ napi_value create_native_direct_queue_object(napi_env env, WGPUInstance instance
     napi_value empty_label;
     napi_create_string_utf8(env, "", NAPI_AUTO_LENGTH, &empty_label);
     napi_set_named_property(env, obj, "label", empty_label);
-    native_direct_set_typed_external_prop(env, obj, DOE_DIRECT_INSTANCE, instance, DOE_HANDLE_INSTANCE);
+    native_direct_set_borrowed_external_prop(env, obj, DOE_DIRECT_INSTANCE, instance, DOE_HANDLE_INSTANCE);
     native_direct_set_typed_external_prop(env, obj, DOE_DIRECT_NATIVE, queue, DOE_HANDLE_QUEUE);
-    native_direct_set_typed_external_prop(env, obj, DOE_DIRECT_QUEUE_NATIVE, queue, DOE_HANDLE_QUEUE);
+    native_direct_set_borrowed_external_prop(env, obj, DOE_DIRECT_QUEUE_NATIVE, queue, DOE_HANDLE_QUEUE);
     native_direct_set_uint32_prop(env, obj, DOE_DIRECT_SUBMITTED_SERIAL, 0);
     native_direct_set_uint32_prop(env, obj, DOE_DIRECT_COMPLETED_SERIAL, 0);
     native_direct_set_double_prop(env, obj, DOE_DIRECT_DIAG_SUBMIT_WAIT_MS, 0.0);
@@ -341,7 +343,7 @@ napi_value create_native_direct_buffer_object(napi_env env, WGPUInstance instanc
     };
     napi_value obj;
     napi_create_object(env, &obj);
-    native_direct_set_typed_external_prop(env, obj, DOE_DIRECT_INSTANCE, instance, DOE_HANDLE_INSTANCE);
+    native_direct_set_borrowed_external_prop(env, obj, DOE_DIRECT_INSTANCE, instance, DOE_HANDLE_INSTANCE);
     native_direct_set_typed_external_prop(env, obj, DOE_DIRECT_NATIVE, buffer, DOE_HANDLE_BUFFER);
     native_direct_set_object_prop(env, obj, DOE_DIRECT_QUEUE, queue_obj);
     native_direct_set_double_prop(env, obj, "size", (double)size);

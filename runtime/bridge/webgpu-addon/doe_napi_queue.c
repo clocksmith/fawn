@@ -115,11 +115,7 @@ napi_value doe_create_command_encoder(napi_env env, napi_callback_info info) {
 }
 
 napi_value doe_command_encoder_release(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 1);
-    if (!g_lib) return NULL;
-    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMMAND_ENCODER);
-    if (p && pfn_wgpuCommandEncoderRelease) pfn_wgpuCommandEncoderRelease(p);
-    return NULL;
+    return release_handle_argument(env, info, DOE_HANDLE_COMMAND_ENCODER);
 }
 
 napi_value doe_command_encoder_copy_buffer_to_buffer(napi_env env, napi_callback_info info) {
@@ -375,11 +371,7 @@ napi_value doe_compute_pass_end(napi_env env, napi_callback_info info) {
 }
 
 napi_value doe_compute_pass_release(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 1);
-    if (!g_lib) return NULL;
-    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMPUTE_PASS);
-    if (p && pfn_wgpuComputePassEncoderRelease) pfn_wgpuComputePassEncoderRelease(p);
-    return NULL;
+    return release_handle_argument(env, info, DOE_HANDLE_COMPUTE_PASS);
 }
 
 napi_value doe_command_encoder_finish(napi_env env, napi_callback_info info) {
@@ -495,11 +487,7 @@ napi_value doe_create_recorded_command_buffer(napi_env env, napi_callback_info i
 }
 
 napi_value doe_command_buffer_release(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 1);
-    if (!g_lib) return NULL;
-    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_COMMAND_BUFFER);
-    if (p && pfn_wgpuCommandBufferRelease) pfn_wgpuCommandBufferRelease(p);
-    return NULL;
+    return release_handle_argument(env, info, DOE_HANDLE_COMMAND_BUFFER);
 }
 
 /* ================================================================
@@ -1463,9 +1451,5 @@ napi_value doe_compute_dispatch_flush_and_map_sync(napi_env env, napi_callback_i
 }
 
 napi_value doe_queue_release(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 1);
-    if (!g_lib) return NULL;
-    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_QUEUE);
-    if (p && pfn_wgpuQueueRelease) pfn_wgpuQueueRelease(p);
-    return NULL;
+    return release_handle_argument(env, info, DOE_HANDLE_QUEUE);
 }

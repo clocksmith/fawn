@@ -256,19 +256,9 @@ napi_value doe_canvas_surface_unconfigure(napi_env env, napi_callback_info info)
     return NULL;
 }
 
-napi_value doe_canvas_surface_release(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 1);
-    if (!g_lib) return NULL;
-
-    WGPUSurface surface = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_SURFACE);
-    if (!surface) {
-        return NULL;
-    }
-
+void release_canvas_surface(WGPUSurface surface) {
     CanvasSurfaceBinding* binding = take_canvas_surface_binding(surface);
-    if (!binding) {
-        return NULL;
-    }
+    if (!binding) return;
     if (canvas_surface_api_ready()) {
         pfn_wgpuSurfaceUnconfigure(surface);
         pfn_wgpuSurfaceRelease(surface);
@@ -277,5 +267,8 @@ napi_value doe_canvas_surface_release(napi_env env, napi_callback_info info) {
         pfn_metalBridgeRelease(binding->host);
     }
     free(binding);
-    return NULL;
+}
+
+napi_value doe_canvas_surface_release(napi_env env, napi_callback_info info) {
+    return release_handle_argument(env, info, DOE_HANDLE_SURFACE);
 }

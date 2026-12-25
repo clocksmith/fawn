@@ -11,7 +11,6 @@ napi_value create_native_direct_command_encoder_object(napi_env env, WGPUCommand
 bool doe_parse_compilation_hints(napi_env env, napi_value hints_value, WGPUShaderModuleCompilationHint** out_hints, char*** out_entry_points, size_t* out_count);
 void doe_free_compilation_hints(WGPUShaderModuleCompilationHint* hints, char** entry_points, size_t count);
 void doe_parse_bgl_entry_common(napi_env env, napi_value elem, WGPUBindGroupLayoutEntry* entry);
-void doe_detach_and_release_device(napi_env env, void* device);
 
 static napi_value nd_throw_library_error(napi_env env, const char* code, const char* fallback_msg) {
     char msg[DOE_ERROR_BUF_CAP];
@@ -321,15 +320,15 @@ napi_value native_direct_device_destroy(napi_env env, napi_callback_info info) {
     WGPUDevice device = device_cache ? (WGPUDevice)device_cache->native : native_direct_unwrap_typed_external_prop(env, this_arg, DOE_DIRECT_NATIVE, DOE_HANDLE_DEVICE);
     if (device) {
         doe_detach_and_release_device(env, device);
-        native_direct_set_external_prop(env, this_arg, DOE_DIRECT_NATIVE, NULL);
+        native_direct_clear_external_prop(env, this_arg, DOE_DIRECT_NATIVE);
         if (device_cache) device_cache->native = NULL;
     }
     if (has_prop(env, this_arg, "queue")) {
         napi_value queue_obj = get_prop(env, this_arg, "queue");
         NativeDirectQueueCache* queue_cache = native_direct_get_queue_cache(env, queue_obj);
         WGPUQueue queue = queue_cache ? queue_cache->queue : native_direct_unwrap_typed_external_prop(env, queue_obj, DOE_DIRECT_NATIVE, DOE_HANDLE_QUEUE);
-        native_direct_set_external_prop(env, queue_obj, DOE_DIRECT_NATIVE, NULL);
-        native_direct_set_external_prop(env, queue_obj, DOE_DIRECT_QUEUE_NATIVE, NULL);
+        native_direct_clear_external_prop(env, queue_obj, DOE_DIRECT_NATIVE);
+        native_direct_clear_external_prop(env, queue_obj, DOE_DIRECT_QUEUE_NATIVE);
         if (queue_cache) queue_cache->queue = NULL;
         if (queue) pfn_wgpuQueueRelease(queue);
     }

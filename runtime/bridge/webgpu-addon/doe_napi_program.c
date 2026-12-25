@@ -82,7 +82,7 @@ napi_value doe_compute_program_submit(napi_env env, napi_callback_info info) {
 napi_value doe_compute_program_release(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     if (!g_lib) return NULL;
-    void* program = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_PROGRAM);
+    void* program = take_typed_ptr(env, _args[0], DOE_HANDLE_PROGRAM);
     if (!pfn_doeNativeComputeProgramRelease || !program) NAPI_THROW(env, "DOE_PROGRAM_INVALIDATED: GPU recording is unavailable");
     pfn_doeNativeComputeProgramRelease(program);
     return NULL;

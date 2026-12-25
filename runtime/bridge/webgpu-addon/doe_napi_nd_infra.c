@@ -38,13 +38,16 @@ void native_direct_set_typed_external_prop(napi_env env, napi_value obj, const c
     napi_set_named_property(env, obj, key, value);
 }
 
-void native_direct_set_external_prop(napi_env env, napi_value obj, const char* key, void* ptr) {
+void native_direct_set_borrowed_external_prop(napi_env env, napi_value obj, const char* key, void* ptr, uint32_t kind) {
+    napi_value value = ptr ? wrap_borrowed_ptr(env, ptr, kind) : NULL;
+    if (value) napi_set_named_property(env, obj, key, value);
+}
+
+/* The caller releases the object; its external must no longer do so. */
+void native_direct_clear_external_prop(napi_env env, napi_value obj, const char* key) {
     napi_value value;
-    if (ptr) {
-        napi_create_external(env, ptr, NULL, NULL, &value);
-    } else {
-        napi_get_null(env, &value);
-    }
+    if (has_prop(env, obj, key)) (void)take_typed_ptr(env, get_prop(env, obj, key), DOE_HANDLE_ANY);
+    napi_get_null(env, &value);
     napi_set_named_property(env, obj, key, value);
 }
 

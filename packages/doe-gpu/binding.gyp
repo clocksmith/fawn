@@ -6,6 +6,7 @@
         "../../runtime/bridge/webgpu-addon/doe_napi_globals.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_library.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_env.c",
+        "../../runtime/bridge/webgpu-addon/doe_napi_handles.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_helpers.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_instance.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_buffer.c",

@@ -859,8 +859,6 @@ void work_done_waker_end(DoeEnvState* state);
  * ================================================================ */
 
 /* Property helpers */
-void* unwrap_ptr(napi_env env, napi_value val);
-napi_value wrap_ptr(napi_env env, void* ptr);
 uint32_t get_uint32_prop(napi_env env, napi_value obj, const char* key);
 int64_t get_int64_prop(napi_env env, napi_value obj, const char* key);
 int64_t get_int64_value(napi_env env, napi_value value);
@@ -948,7 +946,7 @@ void extract_buffer_data(napi_env env, napi_value val, void** out_ptr, size_t* o
 /* Native-direct helpers */
 napi_value native_direct_resolved_promise(napi_env env, napi_value value);
 napi_value native_direct_resolved_undefined_promise(napi_env env);
-void native_direct_set_external_prop(napi_env env, napi_value obj, const char* key, void* ptr);
+void native_direct_clear_external_prop(napi_env env, napi_value obj, const char* key);
 void native_direct_set_object_prop(napi_env env, napi_value obj, const char* key, napi_value value);
 void native_direct_set_uint32_prop(napi_env env, napi_value obj, const char* key, uint32_t value);
 void native_direct_set_double_prop(napi_env env, napi_value obj, const char* key, double value);

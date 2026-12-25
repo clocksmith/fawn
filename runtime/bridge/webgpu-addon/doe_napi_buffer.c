@@ -48,11 +48,7 @@ napi_value doe_create_buffer(napi_env env, napi_callback_info info) {
 }
 
 napi_value doe_buffer_release(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 1);
-    if (!g_lib) return NULL;
-    void* buf = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_BUFFER);
-    if (buf && pfn_wgpuBufferRelease) pfn_wgpuBufferRelease(buf);
-    return NULL;
+    return release_handle_argument(env, info, DOE_HANDLE_BUFFER);
 }
 
 napi_value doe_buffer_destroy(napi_env env, napi_callback_info info) {
@@ -68,6 +64,7 @@ napi_value doe_buffer_unmap(napi_env env, napi_callback_info info) {
     if (!g_lib) return NULL;
     WGPUBuffer buf = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_BUFFER);
     if (buf && pfn_wgpuBufferUnmap) pfn_wgpuBufferUnmap(buf);
+    set_buffer_lent(env, _args[0], false);
     return NULL;
 }
 
@@ -155,7 +152,10 @@ napi_value doe_buffer_get_mapped_range(napi_env env, napi_callback_info info) {
         NULL,
         &ab
     );
-    if (status == napi_ok) return ab;
+    if (status == napi_ok) {
+        set_buffer_lent(env, _args[0], true);
+        return ab;
+    }
     if (status != napi_no_external_buffers_allowed) {
         NAPI_THROW(env, "napi_create_external_arraybuffer failed");
     }

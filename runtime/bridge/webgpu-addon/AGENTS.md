@@ -36,6 +36,13 @@ apply to this C code; this file adds the addon's own invariants.
 - Node unloads the addon when the last thread that loaded it ends, also while
   another thread still owes it a callback. `doe_library_keep` prevents that: call
   it before the first callback that may run after its environment has ended.
+- An external holds a record of its native object
+  ([doe_napi_handles.c](doe_napi_handles.c)). Wrap a new reference with
+  `wrap_typed_ptr`, and a second external for the same reference with
+  `wrap_borrowed_ptr`; before a release, take the object with `take_typed_ptr`.
+  What is not taken is released when its environment ends, never when it is
+  collected: `FinalizationRegistry` does that. A buffer whose mapped memory JS
+  was given stays, because another thread may be reading it.
 - A creator whose provider returns NULL returns `null` to JS instead of
   throwing. The provider has already reported the error to the device's error
   scopes or uncaptured-error callback; JS returns an invalid object, or throws

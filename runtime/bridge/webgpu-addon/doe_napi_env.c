@@ -6,6 +6,13 @@ DoeEnvState* doe_env_state(napi_env env) {
     return state;
 }
 
+bool can_run_scripts(napi_env env) {
+    napi_value global;
+    bool has = false;
+    return napi_get_global(env, &global) == napi_ok &&
+           napi_has_named_property(env, global, "Object", &has) == napi_ok;
+}
+
 static void env_cleanup(void* data) {
     DoeEnvState* state = (DoeEnvState*)data;
     // Cleanup hooks run before Node independently finalizes TSFNs and instance data.

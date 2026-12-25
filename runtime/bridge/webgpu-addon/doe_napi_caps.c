@@ -577,10 +577,7 @@ napi_value doe_create_sampler(napi_env env, napi_callback_info info) {
 }
 
 napi_value doe_sampler_release(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 1);
-    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_SAMPLER);
-    if (p) pfn_wgpuSamplerRelease(p);
-    return NULL;
+    return release_handle_argument(env, info, DOE_HANDLE_SAMPLER);
 }
 
 /* ================================================================
@@ -715,10 +712,7 @@ napi_value doe_texture_create_view(napi_env env, napi_callback_info info) {
 }
 
 napi_value doe_texture_release(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 1);
-    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_TEXTURE);
-    if (p) pfn_wgpuTextureRelease(p);
-    return NULL;
+    return release_handle_argument(env, info, DOE_HANDLE_TEXTURE);
 }
 
 /* GPUTexture.destroy(): the provider marks the texture destroyed, so a later
@@ -732,10 +726,7 @@ napi_value doe_texture_destroy(napi_env env, napi_callback_info info) {
 }
 
 napi_value doe_texture_view_release(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 1);
-    void* p = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_TEXTURE_VIEW);
-    if (p) pfn_wgpuTextureViewRelease(p);
-    return NULL;
+    return release_handle_argument(env, info, DOE_HANDLE_TEXTURE_VIEW);
 }
 
 /* ================================================================
@@ -804,7 +795,7 @@ napi_value doe_query_set_destroy(napi_env env, napi_callback_info info) {
     const bool doe_lifecycle = pfn_doeNativeQuerySetDestroy && pfn_doeNativeQuerySetRelease;
     if (!doe_lifecycle && !(pfn_wgpuQuerySetDestroy && pfn_wgpuQuerySetRelease))
         NAPI_THROW(env, "querySet.destroy: native query lifecycle unavailable; rebuild the native library");
-    WGPUQuerySet qs = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_QUERY_SET);
+    WGPUQuerySet qs = take_typed_ptr(env, _args[0], DOE_HANDLE_QUERY_SET);
     if (qs) {
         if (doe_lifecycle) {
             pfn_doeNativeQuerySetDestroy(qs);

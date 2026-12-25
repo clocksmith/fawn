@@ -32,9 +32,24 @@ enum {
 
 #define DOE_HANDLE_KIND_COUNT 23u
 
+/* Hands the caller's reference to a new external. */
 napi_value wrap_typed_ptr(napi_env env, void* ptr, uint32_t kind);
+/* A second external for an object whose reference another external holds. */
+napi_value wrap_borrowed_ptr(napi_env env, void* ptr, uint32_t kind);
+/* NULL for a value of another kind and for an object that was released. */
 void* unwrap_typed_ptr(napi_env env, napi_value val, uint32_t allowed_mask);
+/* The same, and the caller now owns the reference. */
+void* take_typed_ptr(napi_env env, napi_value val, uint32_t allowed_mask);
+/* Whether JavaScript has an ArrayBuffer over the buffer's own mapped memory. */
+void set_buffer_lent(napi_env env, napi_value val, bool is_lent);
+/* The addon's release functions: release(handle), which a second call ignores. */
+napi_value release_handle_argument(napi_env env, napi_callback_info info, uint32_t kind);
+void release_canvas_surface(WGPUSurface surface);
+void doe_detach_and_release_device(napi_env env, void* device);
+/* False while the thread of `env` ends: Node then lets no script run. */
+bool can_run_scripts(napi_env env);
 void native_direct_set_typed_external_prop(napi_env env, napi_value obj, const char* key, void* ptr, uint32_t kind);
+void native_direct_set_borrowed_external_prop(napi_env env, napi_value obj, const char* key, void* ptr, uint32_t kind);
 void* native_direct_unwrap_typed_external_prop(napi_env env, napi_value obj, const char* key, uint32_t allowed_mask);
 void native_direct_wrap_typed_handle_cache(napi_env env, napi_value obj, WGPUInstance instance, void* native, uint32_t kind);
 NativeDirectHandleCache* native_direct_get_typed_handle_cache(napi_env env, napi_value obj, uint32_t allowed_mask);
