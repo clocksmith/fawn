@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module';
 import { setImmediate } from 'node:timers';
 import { dlopen, FFIType, JSCallback, ptr as bunPtr, toArrayBuffer } from "bun:ffi";
 import { existsSync } from "node:fs";
@@ -107,7 +106,6 @@ import {
 } from "./shared/submit-breakdown.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const require = createRequire(import.meta.url);
 
 export { packageGlobals as globals };
 
@@ -265,7 +263,7 @@ const WGPU_RENDER_PASS_DEPTH_STENCIL_ATTACHMENT_SIZE = 48;
 const {
     libraryPath: DOE_LIB_PATH,
     missingOverride: DOE_LIB_OVERRIDE_MISSING,
-} = resolveDoeLibrarySelection({ requireFn: require });
+} = resolveDoeLibrarySelection();
 const DOE_LIBRARY_FLAVOR = libraryFlavor(DOE_LIB_PATH);
 const DOE_BUILD_METADATA = loadDoeBuildMetadata({
     packageRoot: PACKAGE_ROOT,

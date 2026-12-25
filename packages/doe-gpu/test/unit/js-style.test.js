@@ -11,6 +11,24 @@ const PACKAGE_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 // ESM cannot import a .node addon, and create() is synchronous, so the module of
 // the runtime it starts cannot come from import(). These loaders use createRequire.
 const REQUIRE_ALLOWED = new Set(['src/vendor/webgpu/index.js', 'src/js-runtime.js', 'src/bun.js']);
+// These only ask createRequire where a package or library lives; they load nothing.
+const RESOLVE_ALLOWED = new Set(['src/vendor/webgpu/platform-package.js', 'src/node-webgpu-process-cli.js']);
+const RESOLVE_FORMS = /\bconst require = createRequire\(import\.meta\.url\);|\bcreateRequire\((?:[^()]|\([^()]*\))*\)\.resolve\(|\bimport \{ createRequire \} from 'node:module';/g;
+const withoutComments = (source) => source.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/[^\n]*/g, '$1');
+function loadsWithCreateRequire(path, source) {
+  if (REQUIRE_ALLOWED.has(path)) return false;
+  const code = withoutComments(source);
+  return /\bcreateRequire\b/.test(RESOLVE_ALLOWED.has(path) ? code.replace(RESOLVE_FORMS, '') : code);
+}
+const [resolver] = RESOLVE_ALLOWED;
+for (const [path, source, expected] of [
+  ['src/a.js', "createRequire(import.meta.url)('x');", true],
+  ['src/a.js', "import { createRequire as make } from 'node:module';", true],
+  ['src/a.js', '// createRequire is not used here', false],
+  [resolver, "const load = createRequire(import.meta.url); load('x');", true],
+  [resolver, "createRequire(import.meta.url)('x');", true],
+  [resolver, "createRequire(import.meta.url).resolve('x');", false],
+]) assert.equal(loadsWithCreateRequire(path, source), expected, `${path}: ${source}`);
 const TEST_NAMES = [
   [/^test\/unit\//, /^[a-z0-9]+(-[a-z0-9]+)*\.test\.js$/],
   [/^test\/(smoke|integration)\//, /^(test-[a-z0-9]+(-[a-z0-9]+)*|run-integration|[a-z0-9]+(-[a-z0-9]+)*-helper|first-kernel-receipt-test)\.js$/],
@@ -40,6 +58,9 @@ for (const path of files) {
   }
   if (path.startsWith('src/') && /\brequire\(/.test(source) && !REQUIRE_ALLOWED.has(path)) {
     failures.push(`${path}: no CommonJS require() in package sources`);
+  }
+  if (path.startsWith('src/') && loadsWithCreateRequire(path, source)) {
+    failures.push(`${path}: no createRequire() loading in package sources`);
   }
 }
 // An entry that lost its exports still imports without an error.
