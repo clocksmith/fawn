@@ -577,3 +577,61 @@ test('a press that reached the control, or a click the debugger may not have fin
     assert.match(cut.outcome.detail, /^The browser's debugger let go of the page during the click \(canceled_by_user\)/, id);
   }
 });
+
+test('partial fence arming failure disarms any armed frame before blocking and sends no click', async () => {
+  const tabs = { 7: live(['key-p']) };
+  const { chrome, send, commands } = await worker(tabs, [item('p', APPROVED, 7, { bound: 'key-p' })]);
+  let armedOnce = false;
+  const origExec = chrome.scripting.executeScript;
+  chrome.scripting.executeScript = async params => {
+    const results = await origExec(params);
+    if (params.target.allFrames && !armedOnce) {
+      armedOnce = true;
+      // Simulate top frame armed successfully while a subframe failed to arm.
+      return [...results, { frameId: 1, result: undefined }];
+    }
+    return results;
+  };
+  const reply = await send({ inbox: 'finish', id: 'p' });
+  assert.deepEqual([reply.ok, reply.value.state, reply.value.outcome.detail], [true, BLOCKED, REASON.pageSilent]);
+  assert.equal(globalThis.__fawnFence, null, 'no frame is left with an orphaned click fence');
+  assert.equal(commands.includes('Input.dispatchMouseEvent:mousePressed'), false, 'nothing was clicked');
+});
+
+test('an unknown item refuses Finish with unknownNoFinish even while another item on the same tab is clicking', async () => {
+  const { send, stored, startFinish } = await worker({ 7: live(['key-a', 'key-u']) },
+    [item('a', APPROVED, 7, { bound: 'key-a' }), merge('u', UNKNOWN, { tabId: 7, bound: 'key-u' })]);
+  const first = await startFinish('a');
+  assert.equal(stored.items.a.state, FINISHING);
+  assert.deepEqual(await send({ inbox: 'finish', id: 'u' }), { ok: false, error: REASON.unknownNoFinish });
+  assert.equal(stored.items.u.state, UNKNOWN);
+  first.go();
+  await first.reply;
+});
+
+test('messages from non-extension web origins are refused fail-closed without mutating items', async () => {
+  const tabs = { 7: live(['key-a']) };
+  const { chrome, listeners, stored, commands } = await worker(tabs, [item('a', PENDING, 7, { bound: 'key-a' })]);
+  chrome.runtime.getURL = path => `chrome-extension://test-inbox-id/${path}`;
+  const sendAs = (message, sender) => new Promise(resolve => listeners.message(message, sender, resolve));
+  const denied = await sendAs({ inbox: 'approve', id: 'a' }, { url: 'https://evil.example/page' });
+  assert.equal(denied.ok, false);
+  assert.equal(stored.items.a.state, PENDING);
+  assert.deepEqual(commands, []);
+  const allowed = await sendAs({ inbox: 'approve', id: 'a' }, { url: 'chrome-extension://test-inbox-id/inbox.html' });
+  assert.equal(allowed.ok, true);
+  assert.equal(stored.items.a.state, APPROVED);
+});
+
+test('a pick whose capture fails releases the bound element reference and detaches the debugger', async () => {
+  const control = { x: 0, y: 0, width: 10, height: 10 };
+  const tabs = { 7: live(['key-fail'], { hidden: true, picks: { key: 'key-fail', rect: control, point: { x: 5, y: 5 }, url: 'http://shop.test/pay', pageTitle: 'Payments',
+    summary: { title: 'Click "Pay"', lines: [], recipe: null } } }) };
+  const { send, stored, detached } = await worker(tabs, []);
+  const reply = await send({ inbox: 'pick', tabId: 7 });
+  assert.equal(reply.ok, false);
+  await quiet();
+  assert.deepEqual(stored.items, {});
+  assert.equal(tabs[7].reviewed.has('key-fail'), false, 'bound element reference is released on failed pick');
+  assert.deepEqual(detached, [7]);
+});

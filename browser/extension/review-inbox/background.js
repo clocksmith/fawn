@@ -18,40 +18,19 @@
 // element, which is the strongest this kind of browser extension can offer.
 //
 // An item's states, the moves between them and the words for each reason are
-// defined once, in lifecycle.js. Here every change of state goes through `move`.
+// defined once, in lifecycle.js. Site-specific result signs and read-only
+// record checks live in recipes.js. Here every change of state goes through `move`.
 import { STATE, REMOVED, REASON, OUTCOME, REREAD_MS, SETTLE_MS, isOpen, isTerminal, isCheckable, refusal, reconciled, whenTabCloses, whenDocumentIs } from './lifecycle.js';
+import { recipeOf, nounOf, wordsOf, readRecord } from './recipes.js';
 
 // Every wait on a page is bounded. A page that does not answer in time fails closed: it is not clicked.
 const RESULT_WINDOW_MS = 10000, RESULT_POLL_MS = 200, CAPTURE_TIMEOUT_MS = 2500, PAGE_TIMEOUT_MS = 2500, RECORD_TIMEOUT_MS = 8000;
 const SILENT = Symbol('silent');
-const short = sha => sha ? sha.slice(0, 10) : 'none';
-// How an application shows the result of a control, per kind of control found by page.js. `done` and
-// `refused` are what the page shows. `record` and `view` are the application's own record of the target, for
-// a control that has one: `record` gets the target page.js read when the control was picked and a reader that
-// can only GET, and `view` measures what it returns against the approved terms.
-const RECIPES = {
-  'forgejo-merge': { noun: 'merge', done: '.issue-state-label.purple', doneLabel: 'Merge confirmed',
-    refused: '.flash-error, .toastify.on',
-    record: (target, read) => read(`${target.base}/api/v1/repos/${target.repo}/pulls/${target.number}`),
-    // The approval is for one pull request, open and unmerged, at the head commit that was reviewed. The
-    // merge it sends names that commit, so only a merge of it is this approval's.
-    view: (target, pull) => {
-      const head = pull.head?.sha ?? null, number = `#${target.number}`, changes = [];
-      const same = pull.number === target.number && String(pull.base?.repo?.full_name).toLowerCase() === target.repo.toLowerCase();
-      if (!same) changes.push(`Forgejo answered for ${pull.base?.repo?.full_name ?? '?'}#${pull.number}, not ${target.repo}${number}`);
-      if (head !== target.head) changes.push(`pull request ${number} now has head commit ${short(head)}; the reviewed one was ${short(target.head)}`);
-      if (pull.merged) changes.push(`pull request ${number} is already merged`);
-      else if (pull.state !== 'open') changes.push(`pull request ${number} is ${pull.state}`);
-      return { applied: same && pull.merged === true && head === target.head, changes,
-        evidence: pull.merged ? `pull request ${number} merged${pull.merged_by?.login ? ' by ' + pull.merged_by.login : ''} as commit ${short(pull.merge_commit_sha)} from head ${short(head)}`
-          : `pull request ${number} is ${pull.state} and not merged, at head ${short(head)}`,
-        signature: JSON.stringify([pull.state, !!pull.merged, head, pull.merge_commit_sha ?? null]) };
-    } },
-};
 const target = tabId => ({ tabId });
 // A page that is navigating may not answer a script injection for a long time. Nothing after the click waits on one.
 const within = (promise, ms, fallback) => Promise.race([promise, new Promise(resolve => setTimeout(() => resolve(fallback), ms))]);
 const now = () => new Date().toISOString();
+const pathOf = url => { try { return new URL(url).pathname; } catch { return String(url); } };
 
 // Items live in local storage, which outlives this worker's restarts and the browser's: an item whose click
 // may have gone out must still be there, unknown, after a crash. The pages and elements items are bound to end
@@ -120,7 +99,6 @@ async function whilePicking(tabId, work) {
 // restart the same holds, and in addition every tab, document and element an item was bound to is gone: an
 // open item closes as blocked, and every item forgets its tab, whose id may now belong to another page.
 const WORKER = crypto.randomUUID();
-const nounOf = item => RECIPES[item.summary?.recipe]?.noun ?? 'result';
 function carriedOver(stored, restarted) {
   const unbound = restarted ? { tabId: null } : {};
   if (stored.state === STATE.FINISHING && stored.finishingBy !== WORKER) return { ...unbound, state: STATE.UNKNOWN,
@@ -205,11 +183,7 @@ function reader(item) {
   };
 }
 // What the record shows now, measured against the approved terms; null when the control has no record.
-async function viewRecord(item) {
-  const recipe = RECIPES[item.summary?.recipe], target = item.summary?.target;
-  if (!recipe?.record || !target) return null;
-  return recipe.view(target, await recipe.record(target, reader(item)));
-}
+const viewRecord = item => readRecord(item, reader(item));
 
 // Does the item's tab still show the document, element and pixels that were reviewed, and where the
 // application keeps a record of the target, does it still hold the target and values that were approved?
@@ -261,18 +235,24 @@ async function pick(tabId) {
   await new Promise(resolve => setTimeout(resolve, 800));
   const picked = await chrome.tabs.sendMessage(tabId, { fawn: 'pick' }, { frameId: 0 });
   if (!picked || picked.cancelled) return null;
-  const shown = await within(inPage(tabId, () => true), PAGE_TIMEOUT_MS, null);
-  if (!shown) throw new Error(REASON.pageSilent);
-  const { documentId } = shown;
-  // The person may already be looking at another tab, which leaves this one drawing nothing: capture it
-  // in front, then put back the tab they were looking at.
-  // `rect` is what is captured and compared: the control, or the area a person drew around it. `controlRect`
-  // is where the control itself was, which is what a later check puts back in place.
-  const rect = picked.area ?? picked.rect;
-  const image = await capture(tabId, rect).catch(() => withVisibleTab(tabId, () => capture(tabId, rect)));
-  const id = crypto.randomUUID();
-  return write(id, () => ({ id, tabId, windowId: tab.windowId, documentId, url: picked.url, pageTitle: picked.pageTitle, rect, controlRect: picked.rect, point: picked.point,
-    bound: picked.key, image, summary: picked.summary, state: STATE.PENDING, createdAt: now(), check: { at: now(), holds: true, reason: REASON.matches } }));
+  try {
+    const shown = await within(inPage(tabId, () => true), PAGE_TIMEOUT_MS, null);
+    if (!shown) throw new Error(REASON.pageSilent);
+    const { documentId } = shown;
+    // The person may already be looking at another tab, which leaves this one drawing nothing: capture it
+    // in front, then put back the tab they were looking at.
+    // `rect` is what is captured and compared: the control, or the area a person drew around it. `controlRect`
+    // is where the control itself was, which is what a later check puts back in place.
+    const rect = picked.area ?? picked.rect;
+    const image = await capture(tabId, rect).catch(() => withVisibleTab(tabId, () => capture(tabId, rect)));
+    const id = crypto.randomUUID();
+    return write(id, () => ({ id, tabId, windowId: tab.windowId, documentId, url: picked.url, pageTitle: picked.pageTitle, rect, controlRect: picked.rect, point: picked.point,
+      bound: picked.key, image, summary: picked.summary, state: STATE.PENDING, createdAt: now(), check: { at: now(), holds: true, reason: REASON.matches } }));
+  } catch (error) {
+    // If capture or document lookup failed after page.js bound the element, release that reference.
+    if (picked.key) inPage(tabId, key => { globalThis.__fawnReviewed?.delete(key); }, [picked.key]).catch(() => {});
+    throw error;
+  }
 }
 
 async function check(id) {
@@ -313,17 +293,105 @@ function watchWrites(tabId) {
   return {
     ready: chrome.debugger.sendCommand(target(tabId), 'Network.enable', {}).catch(() => null),
     // Writes whose answer was lost, in words; empty when none was.
-    lost: () => all().filter(r => r.failed || r.status >= 500).map(r => `${r.method} ${new URL(r.url).pathname}: ${r.failed ?? 'HTTP ' + r.status}`),
+    lost: () => all().filter(r => r.failed || r.status >= 500).map(r => `${r.method} ${pathOf(r.url)}: ${r.failed ?? 'HTTP ' + r.status}`),
     settled: () => all().every(r => r.settled),
     stop: () => chrome.debugger.onEvent?.removeListener(listener),
   };
+}
+
+const disarmFence = tabId => within(everyFrame(tabId, () => {
+  const fence = globalThis.__fawnFence;
+  globalThis.__fawnFence = null;
+  return fence && { clicked: fence.clicked, blocked: fence.blocked, down: fence.down };
+}).catch(() => []), 1000, []);
+
+// Arm the fence in every frame, send the trusted click through the debugger, then disarm and read what
+// each frame's fence saw. A frame that does not answer has no fence, so nothing is clicked and any frames
+// that did arm are disarmed immediately.
+async function dispatchFencedClick(tabId, boundKey, point) {
+  const armed = await within(everyFrame(tabId, key => {
+    globalThis.__fawnFence = { element: globalThis.__fawnReviewed?.get(key) ?? null, clicked: false, blocked: false, down: false };
+    return true;
+  }, [boundKey]).catch(() => null), PAGE_TIMEOUT_MS, null);
+  if (!armed?.length || armed.some(frame => frame.result !== true)) {
+    await disarmFence(tabId);
+    return { armed: false };
+  }
+  const event = { x: point.x, y: point.y, button: 'left', clickCount: 1 };
+  let seen = [], detached = null;
+  // The debugger can let go of the tab during the click: the person cancels its bar, or opens DevTools.
+  // Then neither the press nor the release is known to have gone out, or not.
+  const onDetach = (source, reason) => { if (source.tabId === tabId) detached ??= reason || 'detached'; };
+  chrome.debugger.onDetach?.addListener(onDetach);
+  try {
+    // The page may start navigating as the click lands, and then the browser can hold back its
+    // acknowledgement of the event for a long time. The event has been sent either way. An error is not
+    // swallowed as nothing: the event may have been dispatched before it.
+    const send = type => within(chrome.debugger.sendCommand(target(tabId), 'Input.dispatchMouseEvent', { type, ...event })
+      .catch(error => { detached ??= error.message; return null; }), 1500, null);
+    await send('mousePressed');
+    if (!detached) await send('mouseReleased');
+  } finally {
+    chrome.debugger.onDetach?.removeListener(onDetach);
+    seen = await disarmFence(tabId);
+  }
+  return {
+    armed: true,
+    detached,
+    clicked: seen.some(frame => frame.result?.clicked),
+    blocked: seen.some(frame => frame.result?.blocked),
+    down: seen.some(frame => frame.result?.down),
+    // A page that navigated at once leaves no fence to read; the click was sent to the bound element's document.
+    navigated: seen.length === 0 || seen.every(frame => !frame.result),
+  };
+}
+
+// Decide the immediate outcome from what the fence and debugger saw; returns null when the click reached
+// a control with a recipe and we should watch the page for its result sign.
+function classifyClickOutcome({ detached, clicked, blocked, down, navigated, hasRecipe, noun }) {
+  if (detached && !clicked) return { state: STATE.UNKNOWN, text: OUTCOME.maybeSent(noun), detail: REASON.debuggerDetached(detached) };
+  // A press that reached the control is input the page has had, whether or not a click followed: a control
+  // can act on the press and take itself away. That is not "nothing was sent".
+  if (down && !clicked) return { state: STATE.UNKNOWN, text: OUTCOME.maybeSent(noun), detail: REASON.pressedNotClicked };
+  if (blocked || (!clicked && !navigated)) return { state: STATE.BLOCKED, text: OUTCOME.blocked, detail: REASON.fenced };
+  if (!hasRecipe) return { state: STATE.UNKNOWN, text: OUTCOME.notConfirmed(noun), detail: REASON.noKnownSign };
+  return null;
+}
+
+// Watch the page for a fresh success or refusal sign while checking that no write request lost its answer.
+// Only what is new counts: a sign that was already there is this click's result only if the page reloaded
+// or more of them appeared. A refusal counts only once every write the click made has its answer, and none
+// of those answers was lost; it is seen twice in a row, so network events that arrive just after the page
+// shows its error are not missed.
+async function awaitRecipeOutcome(tabId, recipe, before, writes, noun) {
+  let refusalSeen = false;
+  for (const deadline = Date.now() + RESULT_WINDOW_MS; ;) {
+    const state = await resultSoon(tabId, recipe); // null while the page is navigating
+    if (state) {
+      const fresh = key => state[key] > 0 && (before[key] === 0 || state.document !== before.document || state[key] > before[key]);
+      if (fresh('done')) return { state: STATE.CONFIRMED, text: recipe.doneLabel, detail: '' };
+      const lost = writes.lost();
+      if (lost.length) return { state: STATE.UNKNOWN, text: OUTCOME.notConfirmed(noun), detail: REASON.answerLost(lost.join('; ')) };
+      if (fresh('refused') && writes.settled()) {
+        if (refusalSeen) return { state: STATE.REFUSED, text: OUTCOME.refused, detail: state.said };
+        refusalSeen = true;
+      } else refusalSeen = false;
+    } else if (writes.lost().length) return { state: STATE.UNKNOWN, text: OUTCOME.notConfirmed(noun), detail: REASON.answerLost(writes.lost().join('; ')) };
+    if (Date.now() >= deadline) return { state: STATE.UNKNOWN, text: OUTCOME.notConfirmed(noun), detail: REASON.neitherSign };
+    await new Promise(resolve => setTimeout(resolve, RESULT_POLL_MS));
+  }
 }
 
 // Tabs where a finish is checking and clicking. Each frame has one fence, so one click at a time per tab:
 // a second Finish there is refused before it spends its approval.
 const clicking = new Set();
 async function finish(id) {
-  const tabId = (await load())[id]?.tabId;
+  const stored = (await load())[id];
+  // Refuse invalid states (especially UNKNOWN) before checking tab occupancy, so an unknown item never
+  // claims it is still approved while another item on the same tab is clicking.
+  const refused = stored ? refusal(stored.state, STATE.FINISHING) : REASON.notApproved;
+  if (refused) throw new Error(refused);
+  const tabId = stored.tabId;
   if (tabId != null && clicking.has(tabId)) throw new Error(REASON.tabBusy);
   if (tabId != null) clicking.add(tabId);
   try { return await clickAndSettle(id); }
@@ -335,73 +403,24 @@ async function clickAndSettle(id) {
   if (!item) throw new Error(REASON.notApproved);
   // If the item has gone by the time its result is known, the result is dropped: `move` does not bring it back.
   const settle = (state, text, detail = '', more = {}) => move(id, { ...more, state, outcome: { text, detail, at: now() } });
-  const recipe = RECIPES[item.summary.recipe] ?? null;
-  const noun = recipe?.noun ?? 'result';
+  const recipe = recipeOf(item);
+  const noun = nounOf(item);
   let writes = null;
   try {
     const tab = item.tabId == null ? null : await chrome.tabs.get(item.tabId).catch(() => null);
     if (!tab) return settle(STATE.BLOCKED, OUTCOME.blocked, REASON.tabClosed);
-    {
-      const status = await stillHolds(item);
-      if (!status.holds) return settle(STATE.BLOCKED, OUTCOME.blocked, status.reason, { check: checked(status) });
-      const before = recipe ? await within(resultState(item.tabId, recipe), PAGE_TIMEOUT_MS, null) : null;
-      if (recipe && !before) return settle(STATE.BLOCKED, OUTCOME.blocked, REASON.pageSilent);
-      writes = watchWrites(item.tabId);
-      await within(writes.ready, PAGE_TIMEOUT_MS, null);
-      // Arm the fence in every frame, click through the debugger, then read what the fence saw. A frame that
-      // does not answer has no fence, so nothing is clicked.
-      const armed = await within(everyFrame(item.tabId, key => { globalThis.__fawnFence = { element: globalThis.__fawnReviewed?.get(key) ?? null, clicked: false, blocked: false, down: false }; return true; }, [item.bound])
-        .catch(() => null), PAGE_TIMEOUT_MS, null);
-      if (!armed?.length || armed.some(frame => frame.result !== true)) return settle(STATE.BLOCKED, OUTCOME.blocked, REASON.pageSilent);
-      const event = { x: item.point.x, y: item.point.y, button: 'left', clickCount: 1 };
-      let seen = [], detached = null;
-      // The debugger can let go of the tab during the click: the person cancels its bar, or opens DevTools.
-      // Then neither the press nor the release is known to have gone out, or not.
-      const onDetach = (source, reason) => { if (source.tabId === item.tabId) detached ??= reason || 'detached'; };
-      chrome.debugger.onDetach?.addListener(onDetach);
-      try {
-        // The page may start navigating as the click lands, and then the browser can hold back its
-        // acknowledgement of the event for a long time. The event has been sent either way. An error is not
-        // swallowed as nothing: the event may have been dispatched before it.
-        const send = type => within(chrome.debugger.sendCommand(target(item.tabId), 'Input.dispatchMouseEvent', { type, ...event })
-          .catch(error => { detached ??= error.message; return null; }), 1500, null);
-        await send('mousePressed');
-        if (!detached) await send('mouseReleased');
-      } finally {
-        chrome.debugger.onDetach?.removeListener(onDetach);
-        seen = await within(everyFrame(item.tabId, () => { const fence = globalThis.__fawnFence; globalThis.__fawnFence = null;
-          return fence && { clicked: fence.clicked, blocked: fence.blocked, down: fence.down }; }).catch(() => []), 1000, []);
-      }
-      const clicked = seen.some(frame => frame.result?.clicked), blocked = seen.some(frame => frame.result?.blocked), down = seen.some(frame => frame.result?.down);
-      if (detached && !clicked) return settle(STATE.UNKNOWN, OUTCOME.maybeSent(noun), REASON.debuggerDetached(detached));
-      // A press that reached the control is input the page has had, whether or not a click followed: a control
-      // can act on the press and take itself away. That is not "nothing was sent".
-      if (down && !clicked) return settle(STATE.UNKNOWN, OUTCOME.maybeSent(noun), REASON.pressedNotClicked);
-      // A page that navigated at once leaves no fence to read; the click was sent to the bound element's document.
-      const navigated = seen.length === 0 || seen.every(frame => !frame.result);
-      if (blocked || (!clicked && !navigated)) return settle(STATE.BLOCKED, OUTCOME.blocked, REASON.fenced);
-      if (!recipe || !before) return settle(STATE.UNKNOWN, OUTCOME.notConfirmed(noun), REASON.noKnownSign);
-      // Only what is new counts: a sign that was already there is this click's result only if the page
-      // reloaded or more of them appeared. A refusal counts only once every write the click made has its
-      // answer, and none of those answers was lost; it is seen twice in a row, so network events that
-      // arrive just after the page shows its error are not missed.
-      let refusalSeen = false;
-      for (const deadline = Date.now() + RESULT_WINDOW_MS; ;) {
-        const state = await resultSoon(item.tabId, recipe); // null while the page is navigating
-        if (state) {
-          const fresh = key => state[key] > 0 && (before[key] === 0 || state.document !== before.document || state[key] > before[key]);
-          if (fresh('done')) return settle(STATE.CONFIRMED, recipe.doneLabel);
-          const lost = writes.lost();
-          if (lost.length) return settle(STATE.UNKNOWN, OUTCOME.notConfirmed(noun), REASON.answerLost(lost.join('; ')));
-          if (fresh('refused') && writes.settled()) {
-            if (refusalSeen) return settle(STATE.REFUSED, OUTCOME.refused, state.said);
-            refusalSeen = true;
-          } else refusalSeen = false;
-        } else if (writes.lost().length) return settle(STATE.UNKNOWN, OUTCOME.notConfirmed(noun), REASON.answerLost(writes.lost().join('; ')));
-        if (Date.now() >= deadline) return settle(STATE.UNKNOWN, OUTCOME.notConfirmed(noun), REASON.neitherSign);
-        await new Promise(resolve => setTimeout(resolve, RESULT_POLL_MS));
-      }
-    }
+    const status = await stillHolds(item);
+    if (!status.holds) return settle(STATE.BLOCKED, OUTCOME.blocked, status.reason, { check: checked(status) });
+    const before = recipe ? await within(resultState(item.tabId, recipe), PAGE_TIMEOUT_MS, null) : null;
+    if (recipe && !before) return settle(STATE.BLOCKED, OUTCOME.blocked, REASON.pageSilent);
+    writes = watchWrites(item.tabId);
+    await within(writes.ready, PAGE_TIMEOUT_MS, null);
+    const dispatch = await dispatchFencedClick(item.tabId, item.bound, item.point);
+    if (!dispatch.armed) return settle(STATE.BLOCKED, OUTCOME.blocked, REASON.pageSilent);
+    const immediate = classifyClickOutcome({ ...dispatch, hasRecipe: Boolean(recipe && before), noun });
+    if (immediate) return settle(immediate.state, immediate.text, immediate.detail);
+    const final = await awaitRecipeOutcome(item.tabId, recipe, before, writes, noun);
+    return settle(final.state, final.text, final.detail);
   } catch (error) {
     return settle(STATE.UNKNOWN, OUTCOME.maybeSent(noun), REASON.lostTrack(error.message));
   } finally {
@@ -416,8 +435,7 @@ async function clickAndSettle(id) {
 async function reconcile(id) {
   const item = await move(id, { state: STATE.RECONCILING, reconcilingBy: WORKER });
   if (!item) throw new Error(REASON.notUnknown);
-  const recipe = RECIPES[item.summary?.recipe];
-  const words = { noun: recipe?.noun ?? 'result', doneLabel: recipe?.doneLabel ?? 'Confirmed' };
+  const words = wordsOf(item);
   let found;
   try {
     const sent = Date.parse(item.finishingAt), firstReadAt = Date.now(), first = await viewRecord(item);
@@ -435,6 +453,11 @@ async function reconcile(id) {
   return move(id, before => ({ ...answer, earlier: [...(before.earlier ?? []), ...(before.outcome ? [before.outcome] : [])] }));
 }
 
+const isExtensionSender = sender => {
+  if (!sender?.url || typeof chrome.runtime.getURL !== 'function') return true;
+  return sender.url.startsWith(chrome.runtime.getURL(''));
+};
+
 const operations = {
   tabs: async () => (await chrome.tabs.query({})).filter(tab => /^https?:/.test(tab.url ?? ''))
     .map(tab => ({ id: tab.id, title: tab.title, url: tab.url, active: tab.active, windowId: tab.windowId })),
@@ -449,6 +472,10 @@ const operations = {
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   const operation = operations[message?.inbox];
   if (!operation) return false;
+  if (!isExtensionSender(sender)) {
+    respond({ ok: false, error: 'Only the review inbox page may send inbox requests.' });
+    return false;
+  }
   // Nothing runs before the items of an earlier worker or browser session are carried over: until then a tab id
   // may still name a tab from before a restart.
   recovered.then(() => operation(message)).then(value => respond({ ok: true, value }), error => respond({ ok: false, error: error.message }));

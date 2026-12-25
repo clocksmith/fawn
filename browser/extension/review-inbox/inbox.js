@@ -2,6 +2,7 @@
 // Each card answers four questions about one approval: what will change, what
 // you saw, what changed since, and what actually happened.
 import { STATE, OUTCOME, isOpen, isCheckable } from './lifecycle.js';
+import { recordCoverageOf } from './recipes.js';
 
 const call = async message => {
   const reply = await chrome.runtime.sendMessage(message);
@@ -69,7 +70,7 @@ function card(item) {
 
   // What the checks cover, said where the approval is given.
   element.append(node('p', item.summary.target
-    ? 'Checked before the click: the page, the button, its pixels, and Forgejo\'s record of this pull request at this commit.'
+    ? `Checked before the click: the page, the button, its pixels, and ${recordCoverageOf(item)}.`
     : `Checked before the click: the page, the button and the pixels of ${item.controlRect && item.rect.width * item.rect.height > item.controlRect.width * item.controlRect.height
       ? 'the area you drew around it' : 'the button alone'}. A change elsewhere on the page that alters what the click does is not caught.`, 'covers'));
   element.dataset.covers = item.summary.target ? 'record' : 'pixels';

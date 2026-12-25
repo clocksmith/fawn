@@ -149,7 +149,7 @@ merge not confirmed**, and the item is `unknown` until it is reconciled. One
 stopped while reconciling goes back to `unknown`; nothing was written.
 
 The inbox knows an application's signs of success and refusal through a small
-recipe table in `background.js`. Today it has one recipe, merging a pull request
+recipe table in `recipes.js`. Today it has one recipe, merging a pull request
 in Forgejo or Gitea. Any other control can be picked, approved and clicked with
 the same binding, and reports "Click sent; result not confirmed"; it has no record to
 reconcile against, so it stays `unknown` until a person clears it.
@@ -208,8 +208,12 @@ that a stale approval is blocked before the click, and that a lost or 5xx answer
 is unknown while a 4xx answer with the application's message is a refusal. It needs Node 22.7 or
 later, which loads the extension's `.js` files as modules.
 
+`test/recipes.test.mjs` needs no browser. It checks the pure site recipe table
+in `recipes.js` directly (Forgejo pull-request target matching, stale head
+commits, merged/closed states, malformed responses, and fallback defaults).
+
 ```
-node --test test/lifecycle.test.mjs test/page.test.mjs
+node --test test/lifecycle.test.mjs test/page.test.mjs test/recipes.test.mjs
 ```
 
 The two tests below drive a real Chrome through `playwright-core`. Each prints
