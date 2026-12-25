@@ -1,7 +1,8 @@
 """bench/STYLE.md rules that Python's own parser can check.
 
 `python_style_known.json` counts the older cases in each file. New ones fail, and so does a
-count that no longer matches: lower or remove it when a file is cleaned up.
+count that no longer matches: lower or remove it when a file is cleaned up, and rename the entry when a file is renamed.
+Only tracked files are read, so stage a new file before running this.
 
 Run by hand: `python3 -m unittest bench.tests.test_python_style_rules`.
 """
@@ -12,6 +13,7 @@ import ast
 import json
 import subprocess
 import unittest
+from collections.abc import Callable
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -35,7 +37,7 @@ def relative_imports(tree: ast.AST) -> int:
     return sum(isinstance(node, ast.ImportFrom) and node.level > 0 for node in ast.walk(tree))
 
 
-def count_by_file(rule) -> dict[str, int]:
+def count_by_file(rule: Callable[[ast.AST], int]) -> dict[str, int]:
     names = subprocess.run(
         ["git", "ls-files", "-z", "--", "bench/*.py"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
     ).stdout.split("\0")
