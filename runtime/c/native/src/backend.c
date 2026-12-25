@@ -5,6 +5,7 @@
 #include "surface.h"
 #include "d3d12_frontend.h"
 #include "gpu_architecture.h"
+#include "metal_compiler.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -169,6 +170,7 @@ native_result native_backend_device_select(const native_backend *adapter, const 
         if (status == NATIVE_OK && native_vulkan_limits(&result.value.vulkan.caps,
                 &result.limits) != WGPUStatus_Success) status = NATIVE_FAILURE;
     } else if (adapter->kind == WGPUBackendType_Metal) {
+        native_metal_meet_compiler();
         status = native_from_metal(doe_mtl_context_create(&result.value.metal.context, NULL));
         /* Keep the adapter context alive and compare actual retained native
          * identity. A changed system default is unavailable, never a fallback. */

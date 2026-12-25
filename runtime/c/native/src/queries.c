@@ -72,6 +72,8 @@ WGPUQuerySet wgpuDeviceCreateQuerySet(WGPUDevice handle, const WGPUQuerySetDescr
     doe_resource_query_set *set = NULL;
     native_lock(device);
     native_failure failure = native_failure_status(native_device_result(device));
+    if (failure.status == NATIVE_OK && device->backend.kind == WGPUBackendType_Metal &&
+        descriptor->type == WGPUQueryType_Timestamp) failure = native_metal_timestamp_initialize(device);
     if (failure.status == NATIVE_OK && descriptor->count) {
         if (device->backend.kind == WGPUBackendType_Metal) {
             doe_mtl_error detail = {0};

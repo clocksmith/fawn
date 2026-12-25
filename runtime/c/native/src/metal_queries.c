@@ -17,6 +17,7 @@ bool native_metal_timestamp_supported(const doe_mtl_caps *caps)
  * reflection; the existing selected-entry map supplies actual MSL slots. */
 native_failure native_metal_timestamp_initialize(native_device *device)
 {
+    if (device->metal_timestamp_pipeline) return native_failure_status(NATIVE_OK);
     const doe_mtl_caps *caps = &device->backend.value.metal.caps;
     if (!native_metal_timestamp_supported(caps)) return native_failure_status(NATIVE_UNSUPPORTED);
     char source[DOE_TIMESTAMP_SOURCE_CAPACITY];
