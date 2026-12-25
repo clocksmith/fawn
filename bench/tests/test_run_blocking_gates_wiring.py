@@ -29,6 +29,14 @@ class RunBlockingGatesWiringTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.module = _load_module()
 
+    def test_a_claim_run_cannot_skip_structural_equivalence(self) -> None:
+        argv = ["run_blocking_gates.py", "--report", "examples/compare-report.sample.json",
+                "--with-claim-gate", "--no-with-structural-equivalence-gate"]
+        output = io.StringIO()
+        with patch.object(sys, "argv", argv), redirect_stdout(output):
+            self.assertEqual(self.module.main(), 1)
+        self.assertIn("FAIL: --with-claim-gate requires structural equivalence gate", output.getvalue())
+
     def test_compare_output_partition_gate_is_enabled_by_default(self) -> None:
         old_argv = sys.argv
         try:

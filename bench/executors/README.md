@@ -18,6 +18,5 @@ Layout:
   + determinism probes consumed by the comparability gate.
 
 Executors must report timing in matched phases (setup / encode /
-submit_wait) for any compare workload — see CLAUDE.md
-non-negotiables #7 (Dawn apples-to-apples) and #11 (timing-scope
-completeness).
+submit_wait) for any compare workload; see
+[timing and fairness audits](../../docs/performance-strategy.md#timing-and-fairness-audits).

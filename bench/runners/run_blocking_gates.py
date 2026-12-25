@@ -193,9 +193,7 @@ def main() -> int:
         )
         return 1
     if args.with_claim_gate and not args.with_structural_equivalence_gate:
-        # --with-claim-gate cannot coexist with structural opt-out; CLAUDE.md
-        # non-negotiable #10 requires structural parity for any claim-eligible
-        # workload.
+        # docs/performance-strategy.md: a claim needs structural equivalence.
         print(
             "FAIL: --with-claim-gate requires structural equivalence gate "
             "(remove --no-with-structural-equivalence-gate)."

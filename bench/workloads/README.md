@@ -18,5 +18,5 @@ Selection rules and the canonical compare taxonomy are in
 [`config/compare-taxonomy.json`](../../config/compare-taxonomy.json).
 
 Manifest fields are schema-checked. Adding a new field requires a
-schema update and migration note in the same change (CLAUDE.md
-non-negotiable #3 + #9).
+schema update and a `schemaVersion` bump in the same change
+([config style](../../config/STYLE.md#migration)).

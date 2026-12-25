@@ -43,9 +43,9 @@ def marker_comments(source: str) -> int:
     return len(re.findall(r"#\s*(?:TODO|FIXME)\b", source))
 
 
-def python_sources() -> dict[str, str]:
+def python_sources(*folders: str) -> dict[str, str]:
     names = subprocess.run(
-        ["git", "ls-files", "-z", "--", "bench/*.py"], cwd=REPO_ROOT, capture_output=True, text=True, check=True
+        ["git", "ls-files", "-z", "--", *folders], cwd=REPO_ROOT, capture_output=True, text=True, check=True
     ).stdout.split("\0")
     files = [name for name in names if name and (REPO_ROOT / name).is_file()]
     if len(files) < 100:
@@ -54,7 +54,7 @@ def python_sources() -> dict[str, str]:
 
 
 def count_by_file(rule: Callable[[ast.AST], int]) -> dict[str, int]:
-    counts = {name: rule(ast.parse(source)) for name, source in python_sources().items()}
+    counts = {name: rule(ast.parse(source)) for name, source in python_sources("bench/*.py").items()}
     return {name: count for name, count in counts.items() if count}
 
 
@@ -71,7 +71,8 @@ class PythonStyleRules(unittest.TestCase):
         self.assertEqual(count_by_file(unannotated), KNOWN["unannotatedFunctions"])
 
     def test_no_comment_is_a_todo(self) -> None:
-        found = [name for name, source in python_sources().items() if marker_comments(source)]
+        sources = python_sources("bench/*.py", "pipeline/*.py", "scripts/*.py")
+        found = [name for name, source in sources.items() if marker_comments(source)]
         self.assertEqual(found, [], "finish it, or put the open blocker on its page under docs/status/")
 
     def test_imports_are_absolute(self) -> None:

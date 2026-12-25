@@ -11,8 +11,8 @@ Notable modules:
 - `bench_utils.py` — common path helpers, hashing, JSON IO.
 - `comparability_coherence.py` — apples-to-apples checks for
   Dawn-vs-Doe compares (timing-phase symmetry, dispatch-count parity,
-  hardware-path asymmetry detection). Enforces non-negotiable #7-#11
-  in [`CLAUDE.md`](../../CLAUDE.md).
+  hardware-path asymmetry detection) from the
+  [performance contract](../../docs/performance-strategy.md#shared-comparability-requirements).
 - `output_paths.py` — canonical-vs-scratch path routing
   (`bench/out/<lane>/` vs `bench/out/scratch/<timestamp>/`).
 - `benchmark_cube_reports.py`, `benchmark_cube_dashboard_html.py` — live
