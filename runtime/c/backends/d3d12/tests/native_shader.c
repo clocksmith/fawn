@@ -123,6 +123,58 @@ static void native16_requirements(doe_dx_shader_options options)
     assert(shader == sentinel);
 }
 
+/* Bytes that were kept make the same shader without the compiler; damaged or unchecked ones make none. */
+static void stored_bytes(const doe_dx_shader_options *options)
+{
+    doe_dx_shader *shader = NULL;
+    assert(doe_dx_shader_compile(options, &shader, NULL) == DOE_DX_OK);
+    size_t size = 0, kept_size = 0;
+    const uint8_t *bytes = doe_dx_shader_bytes(shader, &size);
+    assert(doe_dx_shader_container(bytes, size));
+    uint8_t *copy = malloc(size + 1);
+    assert(copy);
+    memcpy(copy, bytes, size);
+    doe_dx_shader *kept = doe_dx_shader_from_bytes(copy, size);
+    assert(kept);
+    copy[size] = 0;
+    assert(!doe_dx_shader_from_bytes(copy, size + 1) && !doe_dx_shader_from_bytes(copy, size - 1));
+    assert(!doe_dx_shader_from_bytes(copy, 31) && !doe_dx_shader_from_bytes(copy, 0) && !doe_dx_shader_from_bytes(NULL, size));
+    copy[0] ^= 1;
+    assert(!doe_dx_shader_from_bytes(copy, size));
+    copy[0] ^= 1;
+    memset(copy + 4, 0, 16); /* As DXC leaves it where it cannot validate. */
+    assert(!doe_dx_shader_from_bytes(copy, size));
+    free(copy);
+    doe_dx_shader_retain(kept);
+    doe_dx_shader_release(kept);
+    const uint8_t *again = doe_dx_shader_bytes(kept, &kept_size);
+    assert(again != bytes && kept_size == size && !memcmp(again, bytes, size));
+    doe_dx_shader_release(shader);
+    doe_dx_shader_release(kept);
+}
+
+/* The file and the loaded compiler have one identity, which no other file has. */
+static void compiler_identity(const char *path, const char *no_library)
+{
+    uint8_t file[DOE_DX_COMPILER_IDENTITY_BYTES], loaded[DOE_DX_COMPILER_IDENTITY_BYTES], other[DOE_DX_COMPILER_IDENTITY_BYTES];
+    char system[MAX_PATH + 32];
+    const UINT length = GetSystemDirectoryA(system, MAX_PATH);
+    assert(length && length < MAX_PATH);
+    strcpy(system + length, "\\d3dcompiler_47.dll");
+    errno = EDOM;
+    SetLastError(ERROR_INVALID_DATA);
+    assert(doe_dx_shader_module_identity(path, file) && doe_dx_shader_module_identity(system, other));
+    assert(!doe_dx_shader_module_identity(no_library, loaded) && !doe_dx_shader_module_identity("dxcompiler.dll", loaded));
+    assert(errno == EDOM && GetLastError() == ERROR_INVALID_DATA);
+    assert(memcmp(file, other, sizeof(file)));
+    doe_dx_shader_compiler *compiler = NULL;
+    assert(doe_dx_shader_compiler_retain(path, false, &compiler, NULL) == DOE_DX_OK);
+    assert(doe_dx_shader_compiler_identity(compiler, loaded) && !memcmp(file, loaded, sizeof(file)));
+    memset(file, 0, sizeof(file));
+    assert(doe_dx_shader_module_identity(path, file) && !memcmp(file, loaded, sizeof(file))); /* While it is loaded. */
+    doe_dx_shader_compiler_release(compiler);
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 3); /* Absolute compiler DLL and an existing include file. */
@@ -131,6 +183,8 @@ int main(int argc, char **argv)
     FILE *include = fopen(argv[2], "rb");
     assert(include && fclose(include) == 0);
     native16_requirements(options);
+    stored_bytes(&options);
+    compiler_identity(argv[1], argv[2]);
     valid(&options, compute, DOE_DX_SHADER_COMPUTE);
     valid(&options, vertex, DOE_DX_SHADER_VERTEX);
     valid(&options, fragment, DOE_DX_SHADER_FRAGMENT);
@@ -221,5 +275,5 @@ int main(int argc, char **argv)
     doe_dx_shader_release(shader);
     assert(doe_dx_shader_bytes(NULL, &size) == NULL && size == 0);
     doe_dx_shader_release(NULL);
-    puts("PASS official DXC CPU: cs/vs/ps6.0, exact entry/index, invalid source/stage/include, owned diagnostics, untouched failure output, blob/module lifetime, errno/LastError/fenv/MXCSR preservation; no GPU");
+    puts("PASS official DXC CPU: cs/vs/ps6.0, exact entry/index, invalid source/stage/include, owned diagnostics, untouched failure output, blob/module lifetime, errno/LastError/fenv/MXCSR preservation, shaders from kept bytes, compiler identity; no GPU");
 }

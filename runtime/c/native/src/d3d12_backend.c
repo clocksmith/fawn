@@ -126,6 +126,7 @@ void native_d3d12_close(native_backend *backend)
     /* Every shader and pipeline compiled through these modules is gone. */
     for (size_t i = 0; i < 2; ++i)
         doe_dx_shader_compiler_release(atomic_exchange(&backend->value.d3d12.compilers[i], NULL));
+    free(atomic_exchange(&backend->value.d3d12.compiler_files, NULL));
 #endif
     backend->value.d3d12.context = NULL;
 }

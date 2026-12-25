@@ -31,6 +31,8 @@ struct doe_dx_shader {
     HMODULE module;
     IDxcBlob *bytecode;
     ID3DBlob *fxc_bytecode;
+    uint8_t *stored; /* From an earlier process, instead of a compiler's blob and module. */
+    size_t stored_size;
 };
 
 struct compile_state {
@@ -370,10 +372,40 @@ doe_dx_status doe_dx_shader_compile_required(const doe_dx_shader_options *option
 
 const uint8_t *doe_dx_shader_bytes(const doe_dx_shader *shader, size_t *size)
 {
+    if (shader && shader->stored) {
+        if (size) *size = shader->stored_size;
+        return shader->stored;
+    }
     if (size) *size = shader ? (shader->fxc_bytecode ? shader->fxc_bytecode->GetBufferSize() :
         shader->bytecode->GetBufferSize()) : 0;
     return shader ? static_cast<const uint8_t *>(shader->fxc_bytecode ?
         shader->fxc_bytecode->GetBufferPointer() : shader->bytecode->GetBufferPointer()) : nullptr;
+}
+
+bool doe_dx_shader_container(const uint8_t *bytes, size_t size)
+{
+    /* "DXBC", the checksum, version 1 and the size of the whole. */
+    static const uint8_t missing[16] = {};
+    uint32_t length;
+    if (!bytes || size < 32 || std::memcmp(bytes, "DXBC", 4) || !std::memcmp(bytes + 4, missing, sizeof(missing))) return false;
+    std::memcpy(&length, bytes + 24, sizeof(length));
+    return length == size;
+}
+
+doe_dx_shader *doe_dx_shader_from_bytes(const uint8_t *bytes, size_t size)
+{
+    if (!doe_dx_shader_container(bytes, size)) return nullptr;
+    doe_dx_shader *shader = static_cast<doe_dx_shader *>(std::calloc(1, sizeof(*shader)));
+    if (!shader) return nullptr;
+    shader->references = 1;
+    shader->stored = static_cast<uint8_t *>(std::malloc(size));
+    if (!shader->stored) {
+        std::free(shader);
+        return nullptr;
+    }
+    std::memcpy(shader->stored, bytes, size);
+    shader->stored_size = size;
+    return shader;
 }
 
 void doe_dx_shader_retain(doe_dx_shader *shader)
@@ -384,6 +416,11 @@ void doe_dx_shader_retain(doe_dx_shader *shader)
 void doe_dx_shader_release(doe_dx_shader *shader)
 {
     if (!shader || InterlockedDecrement(&shader->references)) return;
+    if (shader->stored) {
+        std::free(shader->stored);
+        std::free(shader);
+        return;
+    }
     const DWORD saved_error = GetLastError();
     const int saved_errno = errno;
     const unsigned saved_mxcsr = _mm_getcsr();
@@ -446,4 +483,65 @@ void doe_dx_shader_compiler_release(doe_dx_shader_compiler *compiler)
     std::free(compiler);
     errno = saved_errno;
     SetLastError(saved_error);
+}
+
+/* The headers of a mapped image. The system has checked an image before it maps
+ * it; offsets are still compared with its size. */
+static bool image_identity(const uint8_t *image, uint8_t identity[DOE_DX_COMPILER_IDENTITY_BYTES])
+{
+    struct { DWORD signature; GUID guid; DWORD age; } debug;
+    static_assert(sizeof(debug) == 24, "CodeView RSDS header");
+    IMAGE_DOS_HEADER dos;
+    IMAGE_NT_HEADERS64 headers;
+    std::memcpy(&dos, image, sizeof(dos));
+    if (dos.e_magic != IMAGE_DOS_SIGNATURE || dos.e_lfanew <= 0) return false;
+    std::memcpy(&headers, image + dos.e_lfanew, sizeof(headers));
+    if (headers.Signature != IMAGE_NT_SIGNATURE || headers.OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR64_MAGIC ||
+        headers.OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_DEBUG) return false;
+    const DWORD size = headers.OptionalHeader.SizeOfImage;
+    const IMAGE_DATA_DIRECTORY list = headers.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
+    if (list.VirtualAddress > size || list.Size > size - list.VirtualAddress) return false;
+    for (DWORD i = 0; i < list.Size / sizeof(IMAGE_DEBUG_DIRECTORY); ++i) {
+        IMAGE_DEBUG_DIRECTORY entry;
+        std::memcpy(&entry, image + list.VirtualAddress + i * sizeof(entry), sizeof(entry));
+        if (entry.Type != IMAGE_DEBUG_TYPE_CODEVIEW || !entry.AddressOfRawData || entry.SizeOfData < sizeof(debug) ||
+            entry.AddressOfRawData > size || sizeof(debug) > size - entry.AddressOfRawData) continue;
+        std::memcpy(&debug, image + entry.AddressOfRawData, sizeof(debug));
+        if (std::memcmp(&debug.signature, "RSDS", 4)) continue;
+        const DWORD words[] = {debug.age, headers.FileHeader.TimeDateStamp, size, headers.OptionalHeader.CheckSum};
+        static_assert(sizeof(debug.guid) + sizeof(words) == DOE_DX_COMPILER_IDENTITY_BYTES, "identity length");
+        std::memcpy(identity, &debug.guid, sizeof(debug.guid));
+        std::memcpy(identity + sizeof(debug.guid), words, sizeof(words));
+        return true;
+    }
+    return false;
+}
+
+bool doe_dx_shader_module_identity(const char *compiler_module_path, uint8_t identity[DOE_DX_COMPILER_IDENTITY_BYTES])
+{
+    const DWORD saved_error = GetLastError();
+    const int saved_errno = errno;
+    bool known = false;
+    const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, compiler_module_path, -1, nullptr, 0);
+    wchar_t *path = length > 0 && length <= 32767 ?
+        static_cast<wchar_t *>(std::calloc(static_cast<size_t>(length), sizeof(wchar_t))) : nullptr;
+    if (path && MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, compiler_module_path, -1, path, length) &&
+        absolute_path(path)) {
+        const HMODULE file = LoadLibraryExW(path, nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+        if (file) {
+            /* The two lowest bits of such a handle say how the file is mapped. */
+            known = image_identity(reinterpret_cast<const uint8_t *>(reinterpret_cast<uintptr_t>(file) & ~uintptr_t{3}), identity);
+            if (!FreeLibrary(file)) std::abort();
+        }
+    }
+    std::free(path);
+    errno = saved_errno;
+    SetLastError(saved_error);
+    return known;
+}
+
+bool doe_dx_shader_compiler_identity(const doe_dx_shader_compiler *compiler,
+    uint8_t identity[DOE_DX_COMPILER_IDENTITY_BYTES])
+{
+    return image_identity(reinterpret_cast<const uint8_t *>(compiler->module), identity);
 }

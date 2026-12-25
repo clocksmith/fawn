@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "d3d12_frontend.h"
 #include "d3d12_code_cache.h"
+#include "disk_entry.h"
 #include "../../common/include/doe_sha256.h"
 #include "../../shader/include/doe_shader_hlsl_profile.h"
 #include <stdlib.h>
@@ -69,6 +70,55 @@ static native_failure retain_compiler(native_backend *backend,bool fxc,const cha
     doe_dx_shader_compiler *expected = NULL;
     if (!atomic_compare_exchange_strong(slot,&expected,retained)) doe_dx_shader_compiler_release(retained);
     return native_failure_status(NATIVE_OK);
+}
+/* FXC [0] and DXC [1]. Every stored stage names both, because DXC also gets what FXC refuses. */
+struct native_d3d12_compiler_files {
+    uint8_t identity[2][DOE_DX_COMPILER_IDENTITY_BYTES];
+};
+static const struct native_d3d12_compiler_files *compiler_files(native_backend *backend)
+{
+    struct native_d3d12_compiler_files *_Atomic *slot = &backend->value.d3d12.compiler_files;
+    struct native_d3d12_compiler_files *files = atomic_load(slot), *expected = NULL;
+    if (files) return files;
+    files = calloc(1,sizeof(*files));
+    bool known = files != NULL;
+    for (size_t i = 0; known && i < 2; ++i) {
+        char *path = NULL;
+        known = compiler_path(i == 0,&path).status == NATIVE_OK && doe_dx_shader_module_identity(path,files->identity[i]);
+        free(path);
+    }
+    if (known && atomic_compare_exchange_strong(slot,&expected,files)) return files;
+    free(files);
+    return expected; /* Another thread's, or NULL: nothing is stored then. */
+}
+/* False if a file was replaced between its first look and its loading. */
+static bool compiled_by(native_backend *backend,const struct native_d3d12_compiler_files *files)
+{
+    for (size_t i = 0; i < 2; ++i) {
+        const doe_dx_shader_compiler *loaded = atomic_load(&backend->value.d3d12.compilers[i]);
+        uint8_t identity[DOE_DX_COMPILER_IDENTITY_BYTES];
+        if (loaded && (!doe_dx_shader_compiler_identity(loaded,identity) ||
+            memcmp(identity,files->identity[i],sizeof(identity)))) return false;
+    }
+    return true;
+}
+static void stored_key(const native_stage *stage,const struct native_d3d12_compiler_files *files,
+    const uint8_t code[NATIVE_CODE_KEY_BYTES],uint8_t key[NATIVE_DISK_KEY_BYTES])
+{
+    uint8_t all[sizeof(stage->image_identity) + sizeof(files->identity) + NATIVE_CODE_KEY_BYTES];
+    memcpy(all,stage->image_identity,sizeof(stage->image_identity));
+    memcpy(all + sizeof(stage->image_identity),files->identity,sizeof(files->identity));
+    memcpy(all + sizeof(stage->image_identity) + sizeof(files->identity),code,NATIVE_CODE_KEY_BYTES);
+    doe_common_sha256(all,sizeof(all),key);
+}
+static doe_dx_shader *stored_code(const uint8_t key[NATIVE_DISK_KEY_BYTES])
+{
+    const uint8_t *content = NULL;
+    size_t size = 0;
+    uint8_t *entry = native_disk_entry_read(key,&content,&size);
+    doe_dx_shader *shader = entry ? doe_dx_shader_from_bytes(content,size) : NULL;
+    free(entry);
+    return shader;
 }
 /* Everything that decides what a compiler makes of a stage. */
 static bool code_key(const doe_dx_shader_options *options,const doe_dx_shader_projection *projection,
@@ -164,12 +214,25 @@ static native_failure compile_stage(native_backend *backend,const native_stage *
     if (stage->imported && projection && projection->snorm10_mask) return native_failure_status(NATIVE_UNSUPPORTED);
     const doe_dx_shader_projection *selected_projection = stage->imported ? NULL : projection;
     uint8_t key[NATIVE_CODE_KEY_BYTES];
-    native_code_cache *cache = backend->value.d3d12.code;
-    if (cache && !code_key(&options,selected_projection,&requirements,key)) cache = NULL;
+    const bool keyed = code_key(&options,selected_projection,&requirements,key);
+    native_code_cache *cache = keyed ? backend->value.d3d12.code : NULL;
     doe_dx_shader *known = native_code_cache_find(cache,key);
     if (known) {
         *out = known;
         return native_failure_status(NATIVE_OK);
+    }
+    const struct native_d3d12_compiler_files *files = keyed && stage->persistent ? compiler_files(backend) : NULL;
+    uint8_t disk_key[NATIVE_DISK_KEY_BYTES];
+    size_t bytes = 0;
+    if (files) {
+        stored_key(stage,files,key,disk_key);
+        known = stored_code(disk_key);
+        if (known) {
+            (void)doe_dx_shader_bytes(known,&bytes);
+            native_code_cache_add(cache,key,known,bytes);
+            *out = known;
+            return native_failure_status(NATIVE_OK);
+        }
     }
     doe_dx_status status = DOE_DX_OK;
     native_failure failure = compile_model(backend,options,selected_projection,requirements,&status,out);
@@ -183,9 +246,10 @@ static native_failure compile_stage(native_backend *backend,const native_stage *
      * not a second diagnosis of invalid application WGSL. Keep its first detail. */
     if (status == DOE_DX_INVALID_ARGUMENT && !stage->imported) failure.status = NATIVE_FAILURE;
     if (failure.status == NATIVE_OK) {
-        size_t bytes = 0;
-        (void)doe_dx_shader_bytes(*out,&bytes);
+        const uint8_t *code = doe_dx_shader_bytes(*out,&bytes);
         native_code_cache_add(cache,key,*out,bytes);
+        if (files && doe_dx_shader_container(code,bytes) && compiled_by(backend,files))
+            native_disk_entry_write(disk_key,code,bytes);
     }
     return failure;
 #else

@@ -122,6 +122,11 @@ static bool stage_load(native_device *device, WGPUShaderModule module, WGPUStrin
         uint8_t image_identity[32];
         bool have_identity = use_disk && device->shaders.image_identity_ready;
         if (have_identity) memcpy(image_identity,device->shaders.image_identity,sizeof(image_identity));
+        /* An identity that is ready was computed after a reservation. */
+        if (device->shaders.image_identity_ready) {
+            memcpy(result.image_identity,device->shaders.image_identity,sizeof(result.image_identity));
+            result.persistent = true;
+        }
         const bool join_worker = use_disk && !have_identity && native_identity_worker_claim(&device->identity_worker);
         native_shared_identity *shared = use_disk && !have_identity && !join_worker ? device->adapter->identity : NULL;
         native_unlock(device);
@@ -141,6 +146,8 @@ static bool stage_load(native_device *device, WGPUShaderModule module, WGPUStrin
                 device->shaders.image_identity_ready = true;
                 native_unlock(device);
                 have_identity = true;
+                memcpy(result.image_identity,image_identity,sizeof(result.image_identity));
+                result.persistent = true;
             }
             if (have_identity) {
                 result.compiled = native_shader_disk_lookup(image_identity,payload->module,&selection,values,count,pipeline);
@@ -150,9 +157,8 @@ static bool stage_load(native_device *device, WGPUShaderModule module, WGPUStrin
         const doe_shader_status status = result.compiled ? DOE_SHADER_OK : pipeline ?
             doe_shader_specialize_metal_pipeline(payload->module,&selection,values,count,pipeline,&result.compiled,&detail) :
             doe_shader_specialize(payload->module,&selection,values,count,&result.compiled,&detail);
-        if (status == DOE_SHADER_OK && have_identity && compile_needed &&
-            native_shader_disk_store(image_identity,payload->module,&selection,values,count,pipeline,result.compiled))
-            native_shader_disk_limit();
+        if (status == DOE_SHADER_OK && have_identity && compile_needed)
+            native_shader_disk_store(image_identity,payload->module,&selection,values,count,pipeline,result.compiled);
         if (status == DOE_SHADER_OK && native_shader_cache_admits(payload->module)) {
             native_lock(device);
             doe_shader *displaced = native_shader_cache_insert(&device->shaders,result.compiled);

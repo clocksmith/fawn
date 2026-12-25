@@ -119,6 +119,15 @@ static void make_ready(void)
     if (!jobs.ready) (void)doe_condition_destroy(&jobs.added);
 }
 
+static void append(native_job *job)
+{
+    job->next = NULL;
+    if (jobs.first) jobs.last->next = job;
+    else jobs.first = job;
+    jobs.last = job;
+    ++jobs.waiting;
+}
+
 bool native_job_start(native_job *job)
 {
     if (!native_provider_pin()) return false;
@@ -127,11 +136,7 @@ bool native_job_start(native_job *job)
     if (jobs.ready && jobs.running + jobs.waiting >= jobs.thread_count) start_thread();
     const bool taken = jobs.thread_count != 0;
     if (taken) {
-        job->next = NULL;
-        if (jobs.first) jobs.last->next = job;
-        else jobs.first = job;
-        jobs.last = job;
-        ++jobs.waiting;
+        append(job);
         if (jobs.paused_until.tv_sec) { /* The process goes on, and every thread may wait. */
             jobs.paused_until = (struct timespec){0};
             must(doe_condition_broadcast(&jobs.added));
@@ -163,6 +168,15 @@ bool native_job_may_go_on(void)
     const bool go_on = !jobs.first && reached(&jobs.paused_until);
     must(doe_mutex_unlock(&jobs.mutex));
     return go_on;
+}
+
+bool native_job_let_others(native_job *job)
+{
+    must(doe_mutex_lock(&jobs.mutex));
+    const bool others = jobs.first && reached(&jobs.paused_until);
+    if (others) append(job); /* This thread comes back for one of them. */
+    must(doe_mutex_unlock(&jobs.mutex));
+    return others;
 }
 
 bool native_jobs_pause(void)

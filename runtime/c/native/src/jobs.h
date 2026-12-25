@@ -19,6 +19,9 @@ bool native_job_start(native_job *job);
 bool native_job_start_later(native_job *job);
 /* False once another job waits or the process is about to end. */
 bool native_job_may_go_on(void);
+/* For a job of many small steps, between two of them: puts it behind the jobs that
+ * wait. False: it goes on, because none waits or the process is about to end. */
+bool native_job_let_others(native_job *job);
 /* For a process that is about to end: no other job runs for a moment, or until
  * the next native_job_start.
  * Returns whether one is still running. */

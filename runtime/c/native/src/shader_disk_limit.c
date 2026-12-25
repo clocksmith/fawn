@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "jobs.h"
+#include "disk_entry.h"
 #include "shader_disk_cache.h"
 #include "../../backends/vulkan/src/cache_trim.h"
 #include <stdlib.h>
@@ -22,11 +23,16 @@ static void finish(limit_job *job)
     free(job);
 }
 
+static bool owns(const uint8_t *start, size_t size)
+{
+    return doe_shader_artifact_starts(start, size) || native_disk_entry_starts(start, size);
+}
+
 static void run(native_job *identity)
 {
     limit_job *job = (limit_job *)identity;
     const doe_vk_cache_trim_options options = {.prefix = NATIVE_SHADER_DISK_PREFIX, .limit = LIMIT_BYTES,
-        .target = TARGET_BYTES, .owns = doe_shader_artifact_starts, .may_go_on = native_job_may_go_on};
+        .target = TARGET_BYTES, .owns = owns, .may_go_on = native_job_may_go_on};
     doe_vk_cache_trim_result result;
     const bool done = doe_vk_cache_trim(job->directory, &options, &result);
     /* Other work came between: it starts again after that. */

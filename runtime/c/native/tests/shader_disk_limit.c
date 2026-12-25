@@ -2,6 +2,8 @@
  * The shader cache on disk stays below its limit. Works in the folder that
  * DOE_SHADER_CACHE_DIR names, which must be empty, and leaves it empty. */
 #include "doe_platform.h"
+#include "disk_write_now.h"
+#include "../src/disk_entry.h"
 #include "../src/jobs.h"
 #include "../src/shader_disk_cache.h"
 #include "../../shader/src/artifact_internal.h"
@@ -68,12 +70,13 @@ static void set_age(const char *name, int64_t seconds)
     assert(utime(in_folder(name), &times) == 0);
 }
 
-enum { ARTIFACT, HLSL_ARTIFACT, FOREIGN };
+enum { ARTIFACT, HLSL_ARTIFACT, ANY_CONTENT, FOREIGN };
 static void write_file(const char *name, int kind, size_t size, int64_t seconds)
 {
     uint8_t start[DOE_VK_CACHE_START_BYTES] = {0};
     const uint32_t magic = kind == HLSL_ARTIFACT ? SHADER_HLSL_ARTIFACT_MAGIC : SHADER_ARTIFACT_MAGIC;
-    if (kind != FOREIGN) memcpy(start + (kind == HLSL_ARTIFACT ? 32 : 64), &magic, sizeof(magic));
+    if (kind == ANY_CONTENT) memcpy(start + 32, "doe-cache-entry1", 16);
+    else if (kind != FOREIGN) memcpy(start + (kind == HLSL_ARTIFACT ? 32 : 64), &magic, sizeof(magic));
     FILE *file = fopen(in_folder(name), "wb");
     assert(file && fwrite(start, 1, size < sizeof(start) ? size : sizeof(start), file) == (size < sizeof(start) ? size : sizeof(start)));
     if (size > sizeof(start)) assert(fseek(file, (long)size - 1, SEEK_SET) == 0 && fputc(0, file) == 0);
@@ -290,10 +293,10 @@ static void use_and_write(void)
     doe_shader_error error;
     assert(doe_shader_create_module(&options, 8, source, sizeof(source) - 1, &module, &error) == DOE_SHADER_OK);
     assert(doe_shader_specialize(module, &selection, NULL, 0, &stage, &error) == DOE_SHADER_OK);
-    unsigned due = 0;
+    limits_due = 0;
     for (unsigned i = 0; i < 2048; ++i) {
         uint8_t image[32] = {(uint8_t)i, (uint8_t)(i >> 8)}, combined[64], key[32];
-        due += native_shader_disk_store(image, module, &selection, NULL, 0, NULL, stage);
+        native_shader_disk_store(image, module, &selection, NULL, 0, NULL, stage);
         assert(doe_shader_artifact_key(module, &selection, NULL, 0, NULL, key));
         memcpy(combined, image, 32); memcpy(combined + 32, key, 32);
         doe_common_sha256(combined, sizeof(combined), key);
@@ -311,8 +314,43 @@ static void use_and_write(void)
             assert(trim(0, 0, INT_MAX, &result) && result.removed_files == 3);
         } else if (i > 2) assert(remove(in_folder(name)) == 0);
     }
-    assert(due > 10 && due < 70); /* 32 expected. */
+    assert(limits_due > 10 && limits_due < 70); /* 32 expected. */
     doe_shader_release(stage); doe_shader_release(module);
+}
+
+/* An entry of any content comes back whole under its own key, or not at all. */
+static void entries_of_any_content(void)
+{
+    uint8_t key[NATIVE_DISK_KEY_BYTES] = {4, 1}, other[NATIVE_DISK_KEY_BYTES] = {4, 2}, text[300];
+    const uint8_t *content = NULL;
+    size_t size = 0;
+    for (size_t i = 0; i < sizeof(text); ++i) text[i] = (uint8_t)(i * 7);
+    assert(!native_disk_entry_read(key, &content, &size));
+    native_disk_entry_write(key, text, sizeof(text));
+    uint8_t *entry_bytes = native_disk_entry_read(key, &content, &size);
+    assert(entry_bytes && size == sizeof(text) && !memcmp(content, text, size));
+    free(entry_bytes);
+    char *path = native_shader_disk_path(key, false), *wrong = native_shader_disk_path(other, false);
+    uint8_t *whole = NULL;
+    size_t length = 0;
+    assert(path && wrong && doe_vk_cache_read(path, &whole, &length) && length == NATIVE_DISK_ENTRY_HEADER_BYTES + sizeof(text));
+    assert(native_disk_entry_starts(whole, length) && !native_disk_entry_starts(whole, NATIVE_DISK_ENTRY_HEADER_BYTES - 1));
+    assert(!doe_shader_artifact_starts(whole, length));
+    for (size_t i = 0; i < length; ++i) {
+        whole[i] ^= 1;
+        assert(doe_vk_cache_replace(path, whole, length, false) && !native_disk_entry_read(key, &content, &size));
+        whole[i] ^= 1;
+        assert(!i || (doe_vk_cache_replace(path, whole, i, false) && !native_disk_entry_read(key, &content, &size)));
+    }
+    assert(doe_vk_cache_replace(wrong, whole, length, false) && !native_disk_entry_read(other, &content, &size));
+    native_disk_entry_write(key, text, sizeof(text)); /* Replaces the damaged one. */
+    entry_bytes = native_disk_entry_read(key, &content, &size);
+    assert(entry_bytes && size == sizeof(text));
+    free(entry_bytes);
+    assert(remove(path) == 0 && remove(wrong) == 0);
+    free(path);
+    free(wrong);
+    free(whole);
 }
 
 static double milliseconds(void)
@@ -337,7 +375,7 @@ static unsigned count_entries(unsigned count)
 static void runs_when_nothing_else_does(void)
 {
     enum { COUNT = 70 };
-    for (unsigned i = 0; i < COUNT; ++i) write_file(entry(i), ARTIFACT, MIB, (int64_t)(i + 1) * DAY);
+    for (unsigned i = 0; i < COUNT; ++i) write_file(entry(i), i % 2 ? ARTIFACT : ANY_CONTENT, MIB, (int64_t)(i + 1) * DAY);
     for (unsigned i = 0; i < COUNT; ++i) write_file(old_entry(i), ARTIFACT, MIB, 100 * DAY);
     native_shader_disk_limit();
     native_shader_disk_limit(); /* One waits already. */
@@ -397,6 +435,7 @@ int main(void)
     stops_between_files();
     several_at_once();
     use_and_write();
+    entries_of_any_content();
     runs_when_nothing_else_does();
     end_is_not_delayed();
     puts("shader cache limit: oldest first, only our files, old and busy files stay, several at once, later than other jobs, stops for the end");

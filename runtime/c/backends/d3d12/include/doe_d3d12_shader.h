@@ -76,6 +76,12 @@ doe_dx_status doe_dx_shader_compile_required(const doe_dx_shader_options *option
 /* NULL shader returns NULL and size zero. Otherwise immutable bytes are borrowed
  * while the caller owns this object; native PSO creation copies those bytes. */
 const uint8_t *doe_dx_shader_bytes(const doe_dx_shader *shader, size_t *size);
+/* Whether bytes are one whole DXIL or DXBC container with its checksum. DXC
+ * leaves the checksum out where it cannot validate, and no device takes that. */
+bool doe_dx_shader_container(const uint8_t *bytes, size_t size);
+/* A shader of its own from bytes that another process got from doe_dx_shader_bytes;
+ * it needs no compiler. NULL if they are no such container, or without memory. */
+doe_dx_shader *doe_dx_shader_from_bytes(const uint8_t *bytes, size_t size);
 /* The bytes never change, so any thread may hold a reference of its own. */
 void doe_dx_shader_retain(doe_dx_shader *shader);
 void doe_dx_shader_release(doe_dx_shader *shader);
@@ -90,6 +96,14 @@ typedef struct doe_dx_shader_compiler doe_dx_shader_compiler;
 doe_dx_status doe_dx_shader_compiler_retain(const char *compiler_module_path, bool fxc,
     doe_dx_shader_compiler **out, doe_dx_shader_error *error);
 void doe_dx_shader_compiler_release(doe_dx_shader_compiler *compiler);
+/* Tells one build of a compiler from every other: the debug identity (GUID and
+ * age), time stamp, size and checksum that its linker wrote. The first reads the
+ * file and runs nothing of it; the second reads the compiler that is loaded. False:
+ * it has no debug identity, or cannot be read. */
+enum { DOE_DX_COMPILER_IDENTITY_BYTES = 32 };
+bool doe_dx_shader_module_identity(const char *compiler_module_path, uint8_t identity[DOE_DX_COMPILER_IDENTITY_BYTES]);
+bool doe_dx_shader_compiler_identity(const doe_dx_shader_compiler *compiler,
+    uint8_t identity[DOE_DX_COMPILER_IDENTITY_BYTES]);
 
 #ifdef __cplusplus
 }

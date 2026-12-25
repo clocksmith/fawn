@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "shader_disk_cache.h"
+#include "disk_writer.h"
 #include "../../shader/include/doe_shader_hlsl_profile.h"
 #include "../../common/include/doe_sha256.h"
 #include "../../backends/vulkan/src/cache_file.h"
@@ -25,14 +26,21 @@ char *native_shader_disk_directory(void)
     return directory;
 }
 
-static char *cache_path(const uint8_t image_identity[32], const doe_shader *module,
+bool native_shader_disk_limit_due(const uint8_t key[32]) { return key[0] < 4; }
+
+static bool cache_key(const uint8_t image_identity[32], const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection, const DoeCompilerOverrideValueV13 *values, size_t count,
-    const doe_shader_metal_pipeline *pipeline, bool create)
+    const doe_shader_metal_pipeline *pipeline, uint8_t key[32])
 {
-    uint8_t key[32], combined[64];
-    if (!image_identity || !doe_shader_artifact_key(module,selection,values,count,pipeline,key)) return NULL;
+    uint8_t combined[64];
+    if (!image_identity || !doe_shader_artifact_key(module,selection,values,count,pipeline,key)) return false;
     memcpy(combined,image_identity,32); memcpy(combined+32,key,32);
     doe_common_sha256(combined,sizeof(combined),key);
+    return true;
+}
+
+char *native_shader_disk_path(const uint8_t key[32], bool create)
+{
     char hex[65]; doe_common_sha256_hex(key,hex);
     char *directory = native_shader_disk_directory();
     if (!directory) return NULL;
@@ -52,7 +60,9 @@ doe_shader *native_shader_disk_lookup(const uint8_t image_identity[32], const do
     const DoeCompilerEntrySelectionV5 *selection, const DoeCompilerOverrideValueV13 *values, size_t count,
     const doe_shader_metal_pipeline *pipeline)
 {
-    char *path = cache_path(image_identity,module,selection,values,count,pipeline,false);
+    uint8_t key[32];
+    if (!cache_key(image_identity,module,selection,values,count,pipeline,key)) return NULL;
+    char *path = native_shader_disk_path(key,false);
     if (!path) return NULL;
     uint8_t *bytes = NULL; size_t size = 0;
     doe_shader *shader = NULL;
@@ -65,26 +75,24 @@ doe_shader *native_shader_disk_lookup(const uint8_t image_identity[32], const do
     return shader;
 }
 
-bool native_shader_disk_store(const uint8_t image_identity[32], const doe_shader *module,
+void native_shader_disk_store(const uint8_t image_identity[32], const doe_shader *module,
     const DoeCompilerEntrySelectionV5 *selection, const DoeCompilerOverrideValueV13 *values, size_t count,
     const doe_shader_metal_pipeline *pipeline, const doe_shader *shader)
 {
     const size_t profiled_size = doe_shader_hlsl_artifact_size(shader);
     size_t size = profiled_size ? profiled_size : doe_shader_artifact_size(shader);
-    if (!size) return false;
+    if (!size) return;
     /* Refuse mismatched caller metadata even if the artifact itself is valid. */
     bool matches = pipeline ? doe_shader_metal_pipeline_matches(shader,module,selection,values,count,pipeline) :
         doe_shader_specialization_matches(shader,module,selection,values,count);
-    if (!matches) return false;
+    if (!matches) return;
     uint8_t *bytes = malloc(size);
-    if (!bytes) return false;
+    if (!bytes) return;
     const bool written = profiled_size ? doe_shader_hlsl_artifact_write(shader,bytes,size) :
         doe_shader_artifact_write(shader,bytes,size);
-    char *path = written ? cache_path(image_identity,module,selection,values,count,pipeline,true) : NULL;
-    const bool stored = path && doe_vk_cache_replace(path,bytes,size,false);
-    /* The key is a digest: its first two digits are below 04 in one of 64. */
-    const char *key = path ? path+strlen(path)-KEY_LENGTH : NULL;
-    const bool limit_due = stored && key[0] == '0' && key[1] < '4';
-    free(path); free(bytes);
-    return limit_due;
+    uint8_t key[32];
+    char *path = written && cache_key(image_identity,module,selection,values,count,pipeline,key) ?
+        native_shader_disk_path(key,true) : NULL;
+    if (path) native_disk_write(path,bytes,size,native_shader_disk_limit_due(key));
+    else free(bytes);
 }

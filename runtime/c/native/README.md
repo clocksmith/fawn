@@ -1975,7 +1975,7 @@ for a clean-up: once no pipeline was compiled for a second, a thread that compil
 that were not used for longest, until 48 MiB remain. A program that ends before
 that leaves it to the next one. The clean-up stops between two files when a
 pipeline is to be compiled or the program ends. It removes only files with an
-entry's name and an artifact's first bytes, and what a process that ended while
+entry's name and the first bytes of an artifact or of a `disk_entry.h` entry, and what a process that ended while
 writing left behind. Entries from before this limit have names without the prefix
 `doe-shader-2-`; nothing reads, counts or removes them.
 D3D12 device creation starts one per-device worker thread before the backend
@@ -1993,8 +1993,17 @@ persistence for that call only. Final adapter release joins a never-joined worke
 the adapter/instance owners do not cache it. Each artifact is at most one MiB. The checksum detects
 corruption; it is not authentication against an actor who can rewrite the
 user's cache and digest.
+On Direct3D 12 the folder also holds what DXC or FXC made of a stage
+(`disk_entry.h`). Its key covers this library's images, the debug identity of both
+compiler files and everything the compiler is given. When every stage of a program
+is found, DXC is not loaded at all. A container without its checksum, as DXC gives
+where it cannot validate, is not stored.
+New entries are written on a thread that compiles pipelines, after the pipelines
+that wait (`disk_writer.c`). A program that ends waits until the writing that has
+begun is done; an entry that was not written is compiled again next time.
 
-`check-shader-disk-limit` covers the clean-up, with files of its own.
+`check-shader-disk-limit` covers the clean-up, with files of its own, and
+`check-disk-writer` the writing.
 `check-shader-cache` covers all three targets and exact reflection/byte reload,
 policy/entry/constant/mask misses, separate device caches, corruption, malformed
 references/type cycles, allocator mutation/OOM and final release.

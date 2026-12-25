@@ -46,7 +46,7 @@ FLAGS_CHANGED := $(shell printf '%s\n' $(NATIVE_FLAGS) | cmp -s - "$(BUILD)/nati
 $(BUILD)/native.flags: $(FLAGS_CHANGED) | $(BUILD)
 	@printf '%s\n' $(NATIVE_FLAGS) > "$@.$$$$.tmp" && mv "$@.$$$$.tmp" "$@"
 SHADER_IDENTITY_HEADERS = src/shader_cache_identity.h ../common/include/doe_sha256.h
-$(BUILD)/shader-cache: tests/shader_cache.c src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c $(SHADER_IDENTITY_HEADERS) src/shader_cache.h src/shader_disk_cache.h ../backends/vulkan/src/cache_file.c $(wildcard ../shader/src/*.c ../shader/src/*.h) ../shader/include/doe_shader.h $(COMPILER_LIBRARY) | $(BUILD)
+$(BUILD)/shader-cache: tests/shader_cache.c tests/disk_write_now.h src/disk_writer.h src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c $(SHADER_IDENTITY_HEADERS) src/shader_cache.h src/shader_disk_cache.h ../backends/vulkan/src/cache_file.c $(wildcard ../shader/src/*.c ../shader/src/*.h) ../shader/include/doe_shader.h $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/shader_cache.c src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c ../backends/vulkan/src/cache_file.c $(wildcard ../shader/src/*.c) $(COMPILER_LINK) $(PLATFORM_LIBS) -o $@
 $(BUILD)/shader-image-reuse: tests/shader_image_reuse.c src/shader_cache_identity.c $(SHADER_IDENTITY_HEADERS) $(wildcard ../shader/src/*.c ../shader/src/*.h) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/shader_image_reuse.c $(wildcard ../shader/src/*.c) $(COMPILER_LINK) $(PLATFORM_LIBS) -o $@
@@ -68,16 +68,23 @@ check: check-shader-cache
 check-shader-cache-reload: $(BUILD)/shader-cache
 	@directory=$$(mktemp -d); trap 'rm -f "$$directory"/*.bin; rmdir "$$directory"' 0; \
 	DOE_SHADER_CACHE_DIR="$$directory" $(BUILD)/shader-cache warm && DOE_SHADER_CACHE_DIR="$$directory" $(BUILD)/shader-cache reload
-$(BUILD)/shader-cache-changed-image: tests/shader_cache.c src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c $(SHADER_IDENTITY_HEADERS) $(wildcard ../shader/src/*.c ../shader/src/*.h ../shader/include/*.h) $(COMPILER_LIBRARY) | $(BUILD)
+$(BUILD)/shader-cache-changed-image: tests/shader_cache.c tests/disk_write_now.h src/disk_writer.h src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c $(SHADER_IDENTITY_HEADERS) $(wildcard ../shader/src/*.c ../shader/src/*.h ../shader/include/*.h) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -DDOE_CACHE_IDENTITY_VARIANT=1 tests/shader_cache.c src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c ../backends/vulkan/src/cache_file.c $(wildcard ../shader/src/*.c) $(COMPILER_LINK) $(PLATFORM_LIBS) -o $@
-SHADER_DISK_LIMIT_SOURCES = tests/shader_disk_limit.c src/shader_disk_limit.c src/shader_disk_cache.c src/jobs.c src/provider_pin.c ../backends/vulkan/src/cache_file.c ../backends/vulkan/src/cache_trim.c $(wildcard ../shader/src/*.c)
-$(BUILD)/shader-disk-limit: $(SHADER_DISK_LIMIT_SOURCES) src/jobs.h src/shader_disk_cache.h src/provider_pin.h ../backends/vulkan/src/cache_file.h ../backends/vulkan/src/cache_trim.h $(wildcard ../shader/src/*.h ../shader/include/*.h) $(COMPILER_LIBRARY) | $(BUILD)
+SHADER_DISK_LIMIT_SOURCES = tests/shader_disk_limit.c src/shader_disk_limit.c src/shader_disk_cache.c src/disk_entry.c src/jobs.c src/provider_pin.c ../backends/vulkan/src/cache_file.c ../backends/vulkan/src/cache_trim.c $(wildcard ../shader/src/*.c)
+$(BUILD)/shader-disk-limit: $(SHADER_DISK_LIMIT_SOURCES) tests/disk_write_now.h src/disk_writer.h src/jobs.h src/shader_disk_cache.h src/disk_entry.h src/provider_pin.h ../backends/vulkan/src/cache_file.h ../backends/vulkan/src/cache_trim.h $(wildcard ../shader/src/*.h ../shader/include/*.h) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(SHADER_DISK_LIMIT_SOURCES) $(COMPILER_LINK) $(PLATFORM_LIBS) -o $@
 # No adapter: only files in a folder of its own.
 .PHONY: check-shader-disk-limit
 check-shader-disk-limit: $(BUILD)/shader-disk-limit
 	@directory=$$(mktemp -d); trap 'rm -f "$$directory"/*.bin; rmdir "$$directory"' 0; DOE_SHADER_CACHE_DIR="$$directory" $(BUILD)/shader-disk-limit
 check: check-shader-disk-limit
+DISK_WRITER_SOURCES = tests/disk_writer.c src/disk_writer.c src/jobs.c src/provider_pin.c ../backends/vulkan/src/cache_file.c
+$(BUILD)/disk-writer: $(DISK_WRITER_SOURCES) src/disk_writer.h src/jobs.h src/provider_pin.h src/shader_disk_cache.h ../backends/vulkan/src/cache_file.h | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DISK_WRITER_SOURCES) $(PLATFORM_LIBS) -o $@
+.PHONY: check-disk-writer
+check-disk-writer: $(BUILD)/disk-writer
+	DOE_SHADER_CACHE_DIR="$$(mktemp -d $(BUILD)/disk-writer-entries.XXXXXX)" $(BUILD)/disk-writer
+check: check-disk-writer
 ifeq ($(SHARED_PLATFORM),Darwin)
 .PHONY: check-shader-cache-macho
 check-shader-cache-macho: $(BUILD)/shader-cache $(BUILD)/shader-cache-changed-image
@@ -85,7 +92,7 @@ check-shader-cache-macho: $(BUILD)/shader-cache $(BUILD)/shader-cache-changed-im
 check: check-shader-cache-macho
 endif
 ifeq ($(SHARED_PLATFORM),Linux)
-$(BUILD)/shader-cache-no-build-id: tests/shader_cache.c src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c $(SHADER_IDENTITY_HEADERS) $(wildcard ../shader/src/*.c ../shader/src/*.h ../shader/include/*.h) $(COMPILER_LIBRARY) | $(BUILD)
+$(BUILD)/shader-cache-no-build-id: tests/shader_cache.c tests/disk_write_now.h src/disk_writer.h src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c $(SHADER_IDENTITY_HEADERS) $(wildcard ../shader/src/*.c ../shader/src/*.h ../shader/include/*.h) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/shader_cache.c src/shader_cache.c src/shader_disk_cache.c src/shader_cache_identity.c ../backends/vulkan/src/cache_file.c $(wildcard ../shader/src/*.c) $(COMPILER_LINK) $(PLATFORM_LIBS) -Wl,--build-id=none -o $@
 .PHONY: check-shader-cache-no-build-id
 check-shader-cache-no-build-id: $(BUILD)/shader-cache-no-build-id

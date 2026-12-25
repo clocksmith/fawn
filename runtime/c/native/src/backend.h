@@ -36,6 +36,8 @@ typedef struct native_backend {
         struct { doe_dx_context *context; doe_dx_caps caps; doe_dx_options options;
             /* Lazily retained FXC [0] and DXC [1] modules, released after the context. */
             struct doe_dx_shader_compiler *_Atomic compilers[2];
+            /* What tells their files apart, once a stage was looked up on disk. */
+            struct native_d3d12_compiler_files *_Atomic compiler_files;
             /* Compiled stages for reuse; only a device has it (d3d12_code_cache.h). */
             struct native_code_cache *code;
             /* DEFAULT buffers whose zero fill is deferred, under the device lock. */

@@ -2,6 +2,7 @@
 #include "../src/shader_cache.h"
 #include "../src/shader_disk_cache.h"
 #include "../src/shader_cache_identity.h"
+#include "disk_write_now.h"
 #include "../../shader/src/artifact_internal.h"
 #include "../../backends/vulkan/src/cache_file.h"
 #include <assert.h>

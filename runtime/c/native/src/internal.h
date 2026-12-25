@@ -197,6 +197,8 @@ typedef struct native_stage {
     const char *name;
     char *owned_name;
     uint8_t source_key[32]; /* WGSL source, entry and constants; zero for imports. */
+    bool persistent; /* What a native compiler makes of it may be stored on disk, for this library: */
+    uint8_t image_identity[32];
 } native_stage;
 /* Copies one embedder blob store value (first call only, bounded); see pipelines.c. */
 typedef struct native_blob { uint8_t *bytes; size_t size; } native_blob;
