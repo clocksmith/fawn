@@ -168,7 +168,7 @@
   Reject aliases across shader/vertex/index roles before transitions or retention.
   D32 clear/load uses the same texture initialization and command retirement owner.
 - Vertex location semantics are TEXCOORD, matching the current C HLSL emitter,
-  not the retained Zig bridge's ATTR convention. Source agreement alone is not
+  not the ATTR convention of the retired Zig bridge. Source agreement alone is not
   DXC compilation, SDK linkage or native-consumer admission.
 - Indirect arguments stay GPU-owned. Validate the record's initialized allocation,
   range, alignment, aliases and resource budget before native recording. Dispatch

@@ -5,7 +5,7 @@ resources; never create a synthetic backend or publish borrowed native storage
 as owned. Preserve same-device identity, transactional acquisition, first-error
 recording and unknown-submission obligations. Keep map/future delivery, labels
 and diagnostics in their existing owners. Normalize named format semantics at
-native ABI adapters: retained Zig/header numeric identities currently differ.
+native ABI adapters: an older Zig drop-in numbers some formats differently from the header.
 The focused check is `make -C runtime/c/resources check`; outputs go under
 `$(DOE_C_TMP)`.
 Render attachment begin/end packets must bracket every query event, including

@@ -2,8 +2,8 @@
 
 The N-API addon behind `packages/doe-gpu` ([charter](../../../packages/doe-gpu/CATSCAN.md),
 [JavaScript style](../../../packages/doe-gpu/STYLE.md)). It loads one provider
-library: the Zig drop-in (`libwebgpu_doe*`) or the C runtime
-(`libwebgpu_doe_c.*`). The C rules in [runtime/c/STYLE.md](../../c/STYLE.md)
+library: the C runtime (`libwebgpu_doe_c.*`) or an older Zig drop-in
+(`libwebgpu_doe*`), which [nothing here builds any more](../../../docs/c-migration/MIGRATION.md#zig-is-retired). The C rules in [runtime/c/STYLE.md](../../c/STYLE.md)
 apply to this C code; this file adds the addon's own invariants.
 
 ## Provider-neutral calls
@@ -84,11 +84,12 @@ apply to this C code; this file adds the addon's own invariants.
     new table must be registered.
   - `addon-source-size.test.js`: at most 999 lines per file. The two files
     already over it are capped and may only shrink.
-- Run behavior changes on both providers:
-  - `node test/integration/<file>` on the C default (`libwebgpu_doe_c.*`,
-    resolved from `DOE_C_STAGE`, `.cache/doe-c-packages/<HEAD>`, or the
-    staged platform package);
-  - the same with `DOE_WEBGPU_LIB=<zig-lib>` for the retained Zig provider
-    (`libwebgpu_doe.*`);
+- Run behavior changes on the C runtime:
+  - `node test/integration/<file>` on `libwebgpu_doe_c.*`, resolved from
+    `DOE_C_STAGE`, `.cache/doe-c-packages/<HEAD>`, or the staged platform
+    package;
   - `make -C runtime/c check-js STAGE=<stage>` for the C first-kernel gate.
+- A change to `g_zig_enum_order`, or to a call only the Zig drop-in takes, also
+  needs a run with `DOE_WEBGPU_LIB=<zig-lib>`. The migration page above says how
+  to build that library.
 - Report the adapter each run used.

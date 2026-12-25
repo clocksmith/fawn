@@ -7,8 +7,8 @@ handles alias the resource owner, and instance handles alias the accepted instan
 Never call a foreign callback under a device mutex. A pending backend submission
 keeps every resource lease until proven terminal. Unimplemented exports remain
 absent; do not generate placeholder success symbols to satisfy a symbol inventory.
-Doe extensions (`doeNative*`) match a retained Zig signature the addon or a
-retained native fixture resolves: declare each with `DOE_NATIVE_EXTENSION` in an
+Doe extensions (`doeNative*`) keep the signature that the addon or a native
+fixture resolves, first set by the retired Zig runtime: declare each with `DOE_NATIVE_EXTENSION` in an
 `include/doe_native_*.h` header and list it in `EXTENSION_SYMBOLS.txt`;
 `tests/audit-exports.py` requires the header, the inventory and the library's
 exports to agree. An extension reports real work

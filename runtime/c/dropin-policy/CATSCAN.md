@@ -17,7 +17,7 @@ Own embedded-configuration interpretation and process-once native route decision
 - Output: explicit route/status records without runtime Zig policy delegation.
 
 ## Invariants
-- Release and drop-in gates qualify the packaged C provider; retained Zig is a separately labeled reference, never a passing substitute. No hidden fallback or duplicate selected policy state.
+- Release and drop-in gates qualify the packaged C provider; evidence from the retired Zig runtime is never a passing substitute. No hidden fallback or duplicate selected policy state.
 - Borrowed descriptors are immutable for provider-image lifetime; no caller lookup pointer is retained.
 - Deliberate admission/failure differences remain explicit; CPU address lookup does not qualify hardware or cure an unproven Debug failure.
 

@@ -27,7 +27,7 @@ MapWrite lends zeroed UPLOAD; mapped-at-creation storage retains DEFAULT/shadow.
 - Unknown completion retains dependencies/events; release/timeout cannot settle; unresolved destruction rejects.
 - Pending ordered buffers forbid CPU access; unlocked observers, context events, serialized retirement.
 - DXGI imports retain texture/command leases; COMMON states and producer/release fences preserve ownership.
-- Retain Zig intact; no hidden delegation/default change.
+- No hidden delegation/default change.
 - Portable: ownership; SDK: composition, never execution.
 - Compilers retain diagnostics/blobs/modules; no CLI, filesystem includes, profile fallback or source interpretation.
 - Verify LUID/software identity without retries.

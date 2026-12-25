@@ -27,7 +27,7 @@ Own native callback payload allocation, publication and retirement with explicit
 - A full-call lease outlives callback-driven payload and last-caller release.
 - Failed allocation consumes no identity or reference and leaves context with its caller.
 - Retained typed deliverers own API statuses, resources and borrowed pointee lifetimes.
-- The labeled Zig reference and historical evidence remain intact, never qualifying in place of C; CPU rejection-path evidence never qualifies GPU success.
+- Historical evidence, Zig runs included, remains intact and never qualifies in place of C; CPU rejection-path evidence never qualifies GPU success.
 
 ## Acceptance
 

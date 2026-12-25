@@ -3,7 +3,7 @@
 Parent: [C migration](../CATSCAN.md)
 
 ## Target
-Replay traces/commands through C with doe-zig-runtime-compatible artifacts.
+Replay traces/commands through C in doe-zig-runtime's artifact format.
 
 ## Authority
 Own parsing, arguments, quirk matching, embedded samples, traces/digests;
@@ -34,7 +34,7 @@ and unconfirmed close; that close cannot authorize subsequent GPU work.
 
 ## Acceptance
 [Checks](Makefile): parsing, rejection, hash-chain/SHA-256 vectors; `make check`
-executes examples, replays artifacts and compares labeled Zig reference chains.
+executes examples, replays artifacts and compares recorded Zig reference chains.
 - Evidence: [Receipts](README.md) identify adapter/source; CPU runs prove no GPU/performance/comparability.
 
 ## Non-goals
