@@ -52,7 +52,7 @@ for hardware verification.
 | Linux x64 / AMD Vulkan | Narrow Node/Bun and Electron main-process evidence | Narrow native evidence | Separate diagnostic lane | Read claim index per row |
 | Linux x64 / AMD Strix Halo, RADV (initial qualification target) | Unqualified on the frozen tuple | Unqualified on the frozen tuple | Not promoted | Engineering target only; see below |
 | Linux / Intel Tiger Lake Vulkan | Diagnostic host evidence | Diagnostic host evidence | Not promoted | Do not generalize |
-| Windows / D3D12 | Not promoted (first kernel and public C atomics pass on CPU WARP) | Bounded C D3D12 diagnostics | Not promoted | [Seven applications](../reports/benchmarks/windows-d3d12/20261225-applications/README.md) · [C D3D12 diagnostic](../reports/benchmarks/windows-d3d12/20261102-phase-diagnostic/README.md) · [c-runtime-20261111](../reports/benchmarks/c-runtime-20261111/summary.json); complete tuple unqualified |
+| Windows / D3D12 | Not promoted (first kernel and public C fixtures passed on CPU WARP) | Bounded C D3D12 diagnostics | Not promoted | [Seven applications](../reports/benchmarks/windows-d3d12/20261225-applications/README.md) · [C D3D12 diagnostic](../reports/benchmarks/windows-d3d12/20261102-phase-diagnostic/README.md) · [c-runtime-20261111](../reports/benchmarks/c-runtime-20261111/summary.json); complete tuple unqualified |
 | Other tuples | Unsupported unless explicitly listed | Unsupported unless explicitly listed | Unsupported | Fail with typed cause |
 
 The table intentionally contains no benchmark percentages or mutable pass
