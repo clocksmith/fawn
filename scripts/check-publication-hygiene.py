@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -153,7 +154,12 @@ def main() -> int:
     parser.add_argument("--base-ref", help="scan added lines from this commit to HEAD")
     args = parser.parse_args()
     try:
+        # git ls-files lists only the current folder; the check covers the repository.
+        os.chdir(subprocess.check_output(["git", "rev-parse", "--show-toplevel"], text=True).strip())
         files = list_tracked_files()
+        if not files:
+            print("publication hygiene found no tracked files to scan", file=sys.stderr)
+            return 1
         findings = (
             scan_added_lines(args.base_ref, files) if args.base_ref is not None
             else [finding for path in files for finding in scan_file(path)]

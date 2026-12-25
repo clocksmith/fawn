@@ -105,13 +105,17 @@ def find_violations(paths: list[str]) -> list[Violation]:
 
 def main() -> int:
     root = repo_root(parse_args().root)
-    violations = find_violations(tracked_files(root))
+    paths = tracked_files(root)
+    if not paths:
+        print("FAIL: Cerebras artifact gate: no tracked files to check")
+        return 1
+    violations = find_violations(paths)
     if violations:
         print("FAIL: Cerebras artifact gate")
         for violation in violations:
             print(f"{violation.path}: {violation.reason}")
         return 1
-    print("PASS: Cerebras artifact gate")
+    print(f"PASS: Cerebras artifact gate ({len(paths)} files)")
     return 0
 
 

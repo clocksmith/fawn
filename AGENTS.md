@@ -54,4 +54,4 @@ unresolved question warrants more. A local pass proves only its exercised scope.
 
 ## Git workflow and handoff
 
-Follow the workspace [Git delivery](https://github.com/clocksmith/ouroboros/blob/main/deco/AGENTS.md#git-delivery) and reporting rules in `../AGENTS.md`. Keep generated output and local archives out of commits under the [retention policy](reports/README.md#retention), and update a contract's owner, consumer, and checks together.
+Follow the workspace Git delivery and reporting rules in `../AGENTS.md`. Keep generated output and local archives out of commits under the [retention policy](reports/README.md#retention), and update a contract's owner, consumer, and checks together.
