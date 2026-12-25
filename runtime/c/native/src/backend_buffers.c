@@ -81,9 +81,11 @@ bool native_buffer_host_lendable(const native_buffer *buffer)
 
 bool native_buffer_host_writable(const native_buffer *buffer)
 {
-    /* Vulkan keeps a separate mapping: its buffer can be write-combined memory,
-     * which an application must not read back. */
+    /* A Vulkan buffer in write-combined memory keeps a separate mapping, because
+     * an application may also read what it maps for writing. */
     if (buffer->device->backend.kind == WGPUBackendType_Metal) return true;
+    if (buffer->device->backend.kind == WGPUBackendType_Vulkan)
+        return doe_vk_buffer_host_write_lendable(buffer->handle.vulkan);
     return buffer->device->backend.kind == WGPUBackendType_D3D12 &&
         native_d3d12_buffer_write_lendable(buffer);
 }
@@ -96,6 +98,12 @@ native_failure native_buffer_host_write_range(native_buffer *buffer, uint64_t of
         doe_mtl_status status = doe_mtl_buffer_host_write_range(buffer->handle.metal, offset, size, &range);
         if (status == DOE_MTL_OK) *out = range;
         return native_failure_metal(status, NULL);
+    }
+    if (buffer->device->backend.kind == WGPUBackendType_Vulkan) {
+        void *range = NULL;
+        doe_vk_status status = doe_vk_buffer_host_write_range(buffer->handle.vulkan, offset, size, &range);
+        if (status == DOE_VK_OK) *out = range;
+        return native_failure_vulkan(status, NULL);
     }
     if (buffer->device->backend.kind == WGPUBackendType_D3D12)
         return native_d3d12_buffer_lend_write(buffer, offset, size, out);

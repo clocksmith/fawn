@@ -59,6 +59,29 @@ static void binding_timing(state *s, bool uniform, unsigned outcome)
     assert(!s->errors);
 }
 
+/* Read mappings lend the buffer's own memory. A range written at creation has the
+ * same address only where write mappings lend it too, without a second copy. */
+static void written_range_is_the_buffer(state *s)
+{
+    const size_t size = 4096;
+    WGPUBufferDescriptor desc = {.size=size,.mappedAtCreation=true,
+        .usage=WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst};
+    WGPUBuffer mapped_twice = wgpuDeviceCreateBuffer(s->device, &desc);
+    assert(mapped_twice);
+    uint32_t *written = wgpuBufferGetMappedRange(mapped_twice, 0, size);
+    assert(written && !written[0] && !written[size / 4 - 1]);
+    written[0] = 35;
+    written[size / 4 - 1] = 42;
+    const uintptr_t address = (uintptr_t)written;
+    wgpuBufferUnmap(mapped_twice);
+    const uint32_t *read = map(s, mapped_twice, size);
+    assert(read[0] == 35 && !read[1] && read[size / 4 - 1] == 42);
+    if (adapter_class_backend() == WGPUBackendType_Vulkan) assert((uintptr_t)read == address);
+    wgpuBufferUnmap(mapped_twice);
+    wgpuBufferRelease(mapped_twice);
+    assert(!s->errors);
+}
+
 int main(void)
 {
     state s = {0};
@@ -66,6 +89,7 @@ int main(void)
     for (unsigned uniform = 0; uniform < 2; uniform++)
         for (unsigned outcome = 0; outcome < 3; outcome++)
             binding_timing(&s, uniform != 0, outcome);
+    written_range_is_the_buffer(&s);
     consumer_finish(&s);
     puts("native mapped binding timing: 6 cases passed, including exact compute readback");
     return 0;

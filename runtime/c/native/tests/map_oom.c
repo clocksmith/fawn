@@ -30,6 +30,12 @@ void *__wrap_malloc(size_t size)
     }
     return __real_malloc(size);
 }
+/* Memory that cannot be lent for writing keeps a separate mapping: the allocation this test refuses. */
+bool __wrap_native_buffer_host_writable(const native_buffer *buffer)
+{
+    (void)buffer;
+    return false;
+}
 native_pending *__real_native_async_take_ready(native_device *);
 native_pending *__wrap_native_async_take_ready(native_device *device)
 {

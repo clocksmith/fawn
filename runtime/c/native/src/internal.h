@@ -337,7 +337,7 @@ native_failure native_buffer_read(native_buffer *buffer, uint64_t offset, void *
  * where the backend has no such range and the mapping must copy instead. */
 /* True when read mappings lend backend bytes (Vulkan; D3D12 READBACK memory). */
 bool native_buffer_host_lendable(const native_buffer *buffer);
-/* True when write mappings lend them too (Metal; D3D12 UPLOAD memory). */
+/* True when write mappings lend them too (Metal; cached Vulkan memory; D3D12 UPLOAD memory). */
 bool native_buffer_host_writable(const native_buffer *buffer);
 native_failure native_buffer_host_write_range(native_buffer *, uint64_t, size_t, unsigned char **);
 /* Ends a lent read mapping; idempotent and a no-op where nothing is lent. */

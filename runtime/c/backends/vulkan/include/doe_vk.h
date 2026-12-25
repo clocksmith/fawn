@@ -304,6 +304,11 @@ doe_vk_status doe_vk_buffer_read(doe_vk_buffer *buffer, uint64_t offset,
  * while their own state forbids GPU use of the buffer (for example a mapping). */
 doe_vk_status doe_vk_buffer_host_range(doe_vk_buffer *buffer, uint64_t offset,
     size_t size, const void **out);
+/* The same range for an application to write and read back. Only cached memory
+ * serves both: reading write-combined memory is very slow. */
+bool doe_vk_buffer_host_write_lendable(const doe_vk_buffer *buffer);
+doe_vk_status doe_vk_buffer_host_write_range(doe_vk_buffer *buffer, uint64_t offset,
+    size_t size, void **out);
 
 typedef enum doe_vk_binding_kind {
     DOE_VK_BINDING_UNIFORM,

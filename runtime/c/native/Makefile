@@ -295,7 +295,7 @@ $(BUILD)/encoder-finish-oom: tests/encoder_finish_oom.c tests/consumer.h tests/a
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(OBJECTS) $(COMPILER_LINK) $(PLATFORM_LIBS) -Wl,--wrap=malloc -o $@
 $(BUILD)/map-oom: tests/map_oom.c tests/consumer.h tests/adapter_class.h $(OBJECTS) $(COMPILER_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< $(OBJECTS) $(COMPILER_LINK) $(PLATFORM_LIBS) \
-	  -Wl,--wrap=malloc -Wl,--wrap=native_async_take_ready -Wl,--wrap=native_buffer_close -Wl,--wrap=native_backend_close -o $@
+	  -Wl,--wrap=native_buffer_host_writable -Wl,--wrap=malloc -Wl,--wrap=native_async_take_ready -Wl,--wrap=native_buffer_close -Wl,--wrap=native_backend_close -o $@
 $(BUILD)/command-resources: tests/command_resources.c tests/consumer.h tests/adapter_class.h $(NATIVE_LIBRARY)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $< -L$(BUILD) -lwebgpu_doe_c -Wl,-rpath,$(abspath $(BUILD)) -o $@
 $(BUILD)/binding-aliases: tests/binding_aliases.c tests/consumer.h tests/adapter_class.h $(NATIVE_LIBRARY)

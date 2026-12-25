@@ -244,6 +244,21 @@ doe_vk_status doe_vk_buffer_host_range(doe_vk_buffer *buffer, uint64_t offset,
     return DOE_VK_OK;
 }
 
+bool doe_vk_buffer_host_write_lendable(const doe_vk_buffer *buffer) {
+    return buffer != NULL && buffer->mapped != NULL && buffer->host_cached;
+}
+
+doe_vk_status doe_vk_buffer_host_write_range(doe_vk_buffer *buffer, uint64_t offset,
+    size_t size, void **out) {
+    if (out == NULL) return DOE_VK_INVALID_ARGUMENT;
+    const void *range = NULL;
+    doe_vk_status status = doe_vk_buffer_host_range(buffer, offset, size, &range);
+    if (status != DOE_VK_OK) return status;
+    if (!doe_vk_buffer_host_write_lendable(buffer)) return DOE_VK_UNSUPPORTED;
+    *out = (uint8_t *)buffer->mapped + (size_t)offset;
+    return DOE_VK_OK;
+}
+
 doe_vk_status doe_vk_buffer_read(doe_vk_buffer *buffer, uint64_t offset,
     void *bytes, size_t size) {
     if (size != 0 && bytes == NULL) return DOE_VK_INVALID_ARGUMENT;
