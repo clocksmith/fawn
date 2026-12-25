@@ -1,9 +1,9 @@
 # C D3D12 backend
 
-This is a standalone backend-private C owner, not a production-provider switch
-or a complete WebGPU backend. Windows execution uses the installed SDK's C COM
+This is a backend-private C owner. The native library links it, and the package uses
+that library by default on Windows; it is not a complete WebGPU backend by itself. Windows execution uses the installed SDK's C COM
 declarations; the narrow shader adapter uses official DXC C++ interfaces behind
-a C ABI. No retained Zig bridge is linked, invoked or removed.
+a C ABI.
 
 ## Implemented boundary
 
@@ -115,7 +115,7 @@ a C ABI. No retained Zig bridge is linked, invoked or removed.
   keep it because that copy is the queue's first ExecuteCommandLists; skipping
   it moved that cost into the frozen prepared host operation (3.83 -> 4.00 ms). (Copying zeros over D3D12-zeroed weight
   buffers cost Gemma 1B 646 MB of fills and ~78 ms of staging creation before
-  its own whole writes on bee.) Once placed, a slot is never known zero again and
+  its own whole writes on the Windows AMD test machine.) Once placed, a slot is never known zero again and
   every later buffer there initializes explicitly (`native/tests/zero_reuse.c`
   dirties and reuses slots; a build that trusts reused slots fails it). Dawn
   creates heaps with CREATE_NOT_ZEROED and clears lazily on first use, leaving
@@ -253,26 +253,12 @@ governing alignment and capacity. Logical WGSL lengths and packed layout remain
 compiler/frontend obligations. Same-number b/t/u bindings are distinct; duplicate
 bindings in the same register space and namespace are rejected.
 
-## Source trace and consolidation
+## Shader names and earlier runtime
 
-The retained Windows path creates/retains a native runtime in
-`runtime/zig/src/native/lifecycle/doe_instance_device_native.zig`. Compute flows
-through `native/compute/doe_compute_d3d12.zig` into
-`backend/d3d12/d3d12_bridge.c`, with queue/retirement behavior in
-`d3d12_native_runtime.zig`, `d3d12_runtime_compute.zig` and
-`d3d12_runtime_upload.zig`. Texture allocation/copy/view behavior traces
-`resources/d3d12_texture.zig` and the texture/SRV/UAV/sampler operations of
-`d3d12_bridge.c`. Graphics traces `commands/d3d12_native_render_pass.zig`
-and `commands/d3d12_render_vertex.zig` PipelineKey/ResolvedVertexAttribute, plus
-bridge input-layout, IA vertex/index, depth-state and draw operations. The retained
-bridge uses ATTR, but this C owner uses TEXCOORD to match the current C HLSL
-[location mapping](../../compiler/targets/hlsl/graphics.c); it does not copy that
-incompatible retained semantic-name convention. Timestamps trace
-`commands/d3d12_gpu_timestamps.zig` and `d3d12_query_set.zig`; this owner does not
-copy their separate query command/queue machinery. The new owner consolidates device, ownership, commands
-and resource rules by responsibility instead of translating every Zig file.
-Retained sources stay live until their consumers are separately migrated; none
-is superseded yet, so deleting them would break a current consumer.
+Vertex inputs use the TEXCOORD semantic, to match the C HLSL
+[location mapping](../../compiler/targets/hlsl/graphics.c). This owner replaced the
+Direct3D 12 part of the Zig runtime, which is no longer in the repository: commit
+7e0e11e129 removed it, and `git show 7e0e11e129^:runtime/zig/src/...` still reads it.
 
 Default buffers use the retained COPY_DEST operation boundary. D3D12 buffer
 promotion/decay permits the explicit promotable before-state after execution:

@@ -7,7 +7,8 @@ direct dispatch recording, asynchronous fence submission, readback and retiremen
 Offscreen rendering with up to eight indexed color slots shares those allocation and completion owners.
 The texture owner adds uncompressed color images, retained views/samplers and
 mip/layer-aware padded transfers across 1D/2D/3D images.
-It is not wired into the production provider. It is not full Vulkan/WebGPU parity.
+The native library links it, and the package uses that library by default on Linux.
+That is not a qualification of every device, nor full Vulkan/WebGPU parity.
 
 Adapter selection has five explicit modes: the existing exact ordinal (the zero
 default), first CPU device when software is explicitly requested and permitted,
@@ -35,9 +36,7 @@ contexts when a software ICD is explicitly selected with process-local
 selector control under address/undefined sanitizers. No physical GPU identity or
 device-execution qualification follows.
 
-The retained consumer path is `native/vulkan/vulkan_compute_native.zig` through
-`backend/dropin_resource_ops.zig` to the Vulkan device/resource/descriptor/pipeline/
-command/synchronization owners. This boundary accepts compiler-produced SPIR-V;
+This boundary accepts compiler-produced SPIR-V;
 it never recognizes shader source patterns or executes a CPU shader interpreter.
 
 ## Ownership and unsupported work
@@ -311,8 +310,8 @@ struct storage. `tools/check_abi.py` refuses source drift and independently mode
 the pinned extern fields to compile 1344 size/offset/alignment assertions over 76
 records, including retained unions, plus ten format/query/dynamic-state constant assertions verified against the linked Khronos
 references. No SDK or other dependency was downloaded. It does not prove the retained declarations against an official SDK.
-`VK_ERROR_UNKNOWN` retains the existing Zig `UnsupportedFeature` classification;
-raw native error codes remain available. No Zig runs or links in the C backend.
+`VK_ERROR_UNKNOWN` is classified as an unsupported feature; raw native error codes
+remain available.
 
 From this directory:
 
@@ -519,7 +518,7 @@ still cover every aspect of the image. Reads require the copied aspects to be
 initialized and full writes initialize only those aspects, using the same
 per-aspect masks as attachments. Public per-format copy direction and full-
 subresource rules belong to the resource owner. D16_UNORM is admitted as a named
-retained format (value 124 from `vk_formats.zig`). `tests/depth_copy_contract.c`
+retained format (value 124 from [`reference/vk_formats.zig`](reference/README.md)). `tests/depth_copy_contract.c`
 checks these packets, creation rejection, per-aspect publication and partial-write
 refusal with mocked native calls, not GPU execution.
 
@@ -612,11 +611,11 @@ Commands retain the private scratch and both pipelines independently, including
 after caller validator release. Replace a validator whose scratch was poisoned by
 a terminal failed submission; unknown work must remain retained and settled.
 
-This axis-only guard does not admit product-sensitive workgroup-index or global-
-invocation-index builtins. The current compiler rejects both; adding them requires
-reflected usage and actual product guards, not assuming per-axis limits suffice.
-The retained Vulkan indirect native command/synchronization path is preserved,
-with the new guard preventing unchecked GPU-generated counts from reaching it.
+`doe_vk_dispatch_validator_source` bounds each axis only. A shader that reads
+`workgroup_index` or `global_invocation_index` also needs the product of the three
+counts bounded, so that the index fits in u32: the native owner gives such a
+pipeline a guard of its own, from `doe_dispatch_guard_source_total`
+(`../../common/include/doe_dispatch_guard.h`).
 
 Nonindexed draw-indirect uses the same full-pass recorder. Supply the exact
 `doe_vk_draw_validator_source` shader through the compiler owner, then attach a
@@ -637,7 +636,7 @@ resource-owned pass usage history and failure/uncertain retirement obligations.
 
 A draw snapshot may carry a borrowed `doe_vk_render_indices`: native INDEX buffer,
 exact bound offset/size, named Uint16/Uint32 format (native VkIndexType values from
-the retained `vk_constants.zig`) and direct index count, first index and signed
+`reference/vk_constants.zig`) and direct index count, first index and signed
 base vertex. `draw.vertex_count/first_vertex` must then be zero. The same full-pass
 recorder admits the format-aligned offset, Index usage, bound range, context and
 content status before any resource preparation, leases the index buffer on the
@@ -665,8 +664,8 @@ list-restart feature. Restart has no effect on nonindexed draws. Uint32 indices
 require `caps.full_draw_index_uint32`: context creation enables the native
 fullDrawIndexUint32 feature when the device offers it and reports successful
 enablement; otherwise Uint32 index draws return UNSUPPORTED instead of exceeding
-`maxDrawIndexedIndexValue`. The three native commands are the retained
-`vk_functions.zig` declarations; `tools/check_abi.py` verifies each pinned source
+`maxDrawIndexedIndexValue`. The three native commands are the
+`reference/vk_functions.zig` declarations; `tools/check_abi.py` verifies each pinned source
 line and compiles their signatures plus the two retained index-type constants.
 
 `tests/indexed_contract.c` is a host packet test: exact element capacities, the
