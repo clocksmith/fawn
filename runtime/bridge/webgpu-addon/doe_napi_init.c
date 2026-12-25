@@ -86,6 +86,7 @@ napi_value doe_shader_module_get_compilation_info(napi_env env, napi_callback_in
 
 /* Compute pipeline */
 napi_value doe_create_compute_pipeline(napi_env env, napi_callback_info info);
+napi_value doe_create_compute_pipeline_async(napi_env env, napi_callback_info info);
 napi_value doe_device_take_errors(napi_env env, napi_callback_info info);
 napi_value doe_provider_error_sequence(napi_env env, napi_callback_info info);
 napi_value doe_compute_pipeline_release(napi_env env, napi_callback_info info);
@@ -287,6 +288,7 @@ napi_value doe_module_init(napi_env env, napi_value exports) {
         EXPORT_FN("shaderModuleGetBindingsForEntryPoint",     doe_shader_module_get_bindings_for_entry_point),
         EXPORT_FN("shaderModuleGetCompilationInfo",           doe_shader_module_get_compilation_info),
         EXPORT_FN("createComputePipeline",                    doe_create_compute_pipeline),
+        EXPORT_FN("createComputePipelineAsync",               doe_create_compute_pipeline_async),
         EXPORT_FN("computePipelineRelease",                   doe_compute_pipeline_release),
         EXPORT_FN("computePipelineGetBindGroupLayout",        doe_compute_pipeline_get_bind_group_layout),
         EXPORT_FN("pipelineAdoptAutoBindGroupLayout",         doe_pipeline_adopt_auto_bind_group_layout),

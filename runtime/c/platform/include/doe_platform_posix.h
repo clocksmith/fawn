@@ -2,6 +2,7 @@
 #ifndef DOE_PLATFORM_POSIX_H
 #define DOE_PLATFORM_POSIX_H
 #include <pthread.h>
+#include <unistd.h>
 #if defined(__APPLE__) || defined(DOE_PLATFORM_TEST_DARWIN_RELATIVE)
 #define DOE_HOST_RELATIVE_CONDITION 1
 #else
@@ -153,16 +154,34 @@ static inline void *doe_posix_thread_start(void *storage)
     start(argument);
     return NULL;
 }
-static inline doe_host_result doe_thread_create(doe_thread *thread, doe_thread_start start, void *argument)
+/* stack_bytes 0 takes the system's default: 512 KiB on macOS. */
+static inline doe_host_result doe_thread_create_sized(doe_thread *thread, doe_thread_start start, void *argument,
+    size_t stack_bytes)
 {
     if (!start) return doe_host_result_make(DOE_HOST_SYSTEM_ERROR, EINVAL);
     thread->start = start;
     thread->argument = argument;
     thread->live = false;
-    int error = pthread_create(&thread->native, NULL, doe_posix_thread_start, thread);
+    pthread_attr_t attributes;
+    int error = pthread_attr_init(&attributes);
+    if (error) return doe_posix_result(error);
+    if (stack_bytes) error = pthread_attr_setstacksize(&attributes, stack_bytes);
+    if (!error) error = pthread_create(&thread->native, &attributes, doe_posix_thread_start, thread);
     if (!error) thread->live = true;
+    (void)pthread_attr_destroy(&attributes);
     return doe_posix_result(error);
 }
+static inline doe_host_result doe_thread_create(doe_thread *thread, doe_thread_start start, void *argument)
+{
+    return doe_thread_create_sized(thread, start, argument, 0);
+}
+#if defined(_SC_NPROCESSORS_ONLN) /* Not POSIX: macOS hides it without _DARWIN_C_SOURCE. */
+static inline unsigned doe_processor_count(void)
+{
+    const long count = sysconf(_SC_NPROCESSORS_ONLN);
+    return count > 0 ? (unsigned)count : 1;
+}
+#endif
 static inline doe_host_result doe_thread_join(doe_thread *thread)
 {
     if (!thread->live) return doe_posix_result(EINVAL);

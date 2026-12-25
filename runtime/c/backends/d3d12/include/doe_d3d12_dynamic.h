@@ -2,6 +2,7 @@
 #ifndef DOE_D3D12_DYNAMIC_H
 #define DOE_D3D12_DYNAMIC_H
 #include "doe_d3d12_texture.h"
+#include "../../../common/include/doe_outside.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -48,6 +49,7 @@ typedef struct doe_dx_dynamic_pipeline_desc {
     uint32_t logical_size_count; /* Canonical resource_count, b2 space7; max16384. */
     const uint32_t *logical_size_indices; /* One canonical index per buffer; storage rows consume it. */
     bool workgroup_counts; /* The shader reads the three counts of its dispatch at b0 space7. */
+    const doe_outside *outside; /* For CreateComputePipelineState. */
 } doe_dx_dynamic_pipeline_desc;
 typedef struct doe_dx_dynamic_resources {
     const doe_dx_texture_view_desc *texture_views; /* NULL: legacy whole2D rows. */

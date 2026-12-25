@@ -33,7 +33,7 @@ static doe_mtl_timestamps *timestamps_new(doe_mtl_context *context) {
 }
 static doe_mtl_pipeline *pipeline_new(doe_mtl_context *context) {
     doe_mtl_pipeline *pipeline = NULL;
-    doe_mtl_pipeline_desc descriptor = {"kernel void k(){}",17,"k",{1,1,1},UINT32_MAX};
+    doe_mtl_pipeline_desc descriptor = {"kernel void k(){}",17,"k",{1,1,1},UINT32_MAX,NULL};
     assert(doe_mtl_pipeline_create(context, &descriptor, &pipeline, NULL) == DOE_MTL_OK);
     return pipeline;
 }

@@ -12,6 +12,7 @@
         "../../runtime/bridge/webgpu-addon/doe_napi_buffer.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_shader.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_pipeline.c",
+        "../../runtime/bridge/webgpu-addon/doe_napi_pipeline_async.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_queue.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_queue_bundle.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_queue_poll.c",
@@ -30,6 +31,7 @@
         "../../runtime/bridge/webgpu-addon/doe_napi_nd_encoder.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_nd_creators.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_surface.c",
+        "../../runtime/bridge/webgpu-addon/doe_napi_waker.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_write_range.c",
         "../../runtime/bridge/webgpu-addon/doe_napi_init.c"
       ],

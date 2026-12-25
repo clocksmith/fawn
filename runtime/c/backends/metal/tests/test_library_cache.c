@@ -7,7 +7,8 @@ typedef struct object { unsigned refs; } object;
 static object objects[256], device_a, device_b, string_class;
 static size_t used;
 static unsigned libraries, functions;
-static bool fail_library;
+static bool fail_library, inside;
+static unsigned times_left;
 static char *mutate_source;
 #ifdef DOE_CACHE_TEST_WRAP
 static bool fail_allocate;
@@ -32,6 +33,7 @@ static void *string_init(void *receiver, void *selector, const void *bytes, size
 static void *library_call(void *receiver, void *selector, void *source, void *options, void **error)
 {
     assert((receiver == &device_a || receiver == &device_b) && is(selector,"library") && source && !options && error);
+    assert(!inside); /* The caller's lock is left while Metal compiles. */
     ++libraries;
     if (mutate_source) { mutate_source[0] = 'M'; mutate_source = NULL; }
     return fail_library ? NULL : new_object();
@@ -40,11 +42,17 @@ static void *named_call(void *receiver, void *selector, void *name)
 {
     assert(((object *)receiver)->refs && is(selector,"function") && name); ++functions; return new_object();
 }
+static void leave(void *userdata) { assert(userdata == &inside && inside); inside = false; ++times_left; }
+static void enter(void *userdata) { assert(userdata == &inside && !inside); inside = true; }
 static doe_mtl_status compile(doe_mtl_objc *runtime, void *device, const char *source, size_t length, const char *entry)
 {
     void *function = NULL;
     doe_mtl_error error;
-    doe_mtl_status result = doe_mtl_objc_function(runtime,device,source,length,entry,&function,&error);
+    const doe_outside outside = {.leave = leave, .enter = enter, .userdata = &inside};
+    inside = true;
+    doe_mtl_status result = doe_mtl_objc_function(runtime,device,&outside,source,length,entry,&function,&error);
+    assert(inside);
+    inside = false;
     if (result == DOE_MTL_OK) { assert(function); void_call(function,"release"); }
     else assert(!function);
     return result;
@@ -95,6 +103,7 @@ int main(void)
     assert(compile(&runtime,&device_a,changing,3,"one") == DOE_MTL_OK && changing[0] == 'M');
     assert(compile(&runtime,&device_a,"mut",3,"one") == DOE_MTL_OK && libraries == before_mutation+1);
     assert(compile(&runtime,&device_a,changing,3,"one") == DOE_MTL_OK && libraries == before_mutation+2);
+    assert(times_left == libraries); /* A cached library needs no compiler. */
     doe_mtl_objc_library_cache_close(&runtime);
     doe_mtl_objc_library_cache_close(&runtime);
     for (size_t i = 0; i < used; ++i) assert(objects[i].refs == 0);

@@ -1,10 +1,10 @@
 #include "doe_napi_internal.h"
+#include "doe_napi_pipeline.h"
 #include <stdatomic.h>
 
 #define DOE_STACK_BIND_GROUP_LAYOUT_ENTRIES 8
 #define DOE_STACK_BIND_GROUP_ENTRIES 8
 #define DOE_STACK_PIPELINE_LAYOUTS 4
-#define DOE_STACK_ENTRY_POINT_BYTES 128
 
 /* ================================================================
  * Compute Pipeline
@@ -57,64 +57,62 @@ void free_override_constants(WGPUConstantEntry* entries, size_t count) {
     free(entries);
 }
 
+bool compute_pipeline_request_read(napi_env env, size_t argc, const napi_value* args, ComputePipelineRequest* request) {
+    memset(request, 0, sizeof(*request));
+    WGPUComputePipelineDescriptor* desc = &request->desc;
+    request->device = unwrap_typed_ptr(env, args[0], DOE_HANDLE_DEVICE);
+    desc->compute.module = unwrap_typed_ptr(env, args[1], DOE_HANDLE_SHADER_MODULE);
+    if (!request->device || !desc->compute.module) {
+        napi_throw_error(env, "DOE_ERROR", "Invalid device or shader");
+        return false;
+    }
+
+    size_t ep_len = 0;
+    napi_get_value_string_utf8(env, args[2], NULL, 0, &ep_len);
+    char* ep = ep_len > DOE_STACK_ENTRY_POINT_BYTES ? (char*)malloc(ep_len + 1) : request->entry_point;
+    if (!ep) {
+        napi_throw_error(env, "DOE_ERROR", "createComputePipeline: out of memory while parsing entryPoint");
+        return false;
+    }
+    napi_get_value_string_utf8(env, args[2], ep, ep_len + 1, &ep_len);
+    desc->compute.entryPoint = (WGPUStringView){ .data = ep, .length = ep_len };
+
+    /* pipelineLayout can be null (auto layout) */
+    napi_valuetype type;
+    napi_typeof(env, args[3], &type);
+    if (type == napi_external) desc->layout = unwrap_typed_ptr(env, args[3], DOE_HANDLE_PIPELINE_LAYOUT);
+
+    if (argc > 4) {
+        napi_typeof(env, args[4], &type);
+        if (type == napi_object)
+            desc->compute.constantCount = parse_js_override_constants(env, args[4], &request->constants);
+        desc->compute.constants = request->constants;
+    }
+
+    if (argc > 5) {
+        napi_typeof(env, args[5], &type);
+        if (type == napi_string) {
+            size_t label_len = 0;
+            napi_get_value_string_utf8(env, args[5], request->label, sizeof(request->label), &label_len);
+            desc->label = (WGPUStringView){ .data = request->label, .length = label_len };
+        }
+    }
+    return true;
+}
+
+void compute_pipeline_request_free(ComputePipelineRequest* request) {
+    const char* ep = request->desc.compute.entryPoint.data;
+    if (ep != request->entry_point) free((void*)ep);
+    free_override_constants(request->constants, request->desc.compute.constantCount);
+}
+
 napi_value doe_create_compute_pipeline(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 6);
     CHECK_LIB_LOADED(env);
-    WGPUDevice device = unwrap_typed_ptr(env, _args[0], DOE_HANDLE_DEVICE);
-    WGPUShaderModule shader = unwrap_typed_ptr(env, _args[1], DOE_HANDLE_SHADER_MODULE);
-    if (!device || !shader) NAPI_THROW(env, "Invalid device or shader");
-
-    size_t ep_len = 0;
-    napi_get_value_string_utf8(env, _args[2], NULL, 0, &ep_len);
-    char ep_stack[DOE_STACK_ENTRY_POINT_BYTES + 1];
-    bool ep_on_heap = ep_len > DOE_STACK_ENTRY_POINT_BYTES;
-    char* ep = ep_on_heap ? (char*)malloc(ep_len + 1) : ep_stack;
-    if (!ep) NAPI_THROW(env, "createComputePipeline: out of memory while parsing entryPoint");
-    napi_get_value_string_utf8(env, _args[2], ep, ep_len + 1, &ep_len);
-
-    /* pipelineLayout can be null (auto layout) */
-    napi_valuetype layout_type;
-    napi_typeof(env, _args[3], &layout_type);
-    void* layout = NULL;
-    if (layout_type == napi_external) layout = unwrap_typed_ptr(env, _args[3], DOE_HANDLE_PIPELINE_LAYOUT);
-
-    /* Parse optional override constants (5th arg) */
-    WGPUConstantEntry* override_entries = NULL;
-    size_t override_count = 0;
-    if (_argc > 4) {
-        napi_valuetype const_type;
-        napi_typeof(env, _args[4], &const_type);
-        if (const_type == napi_object) {
-            override_count = parse_js_override_constants(env, _args[4], &override_entries);
-        }
-    }
-
-    /* Read label (6th arg) */
-    WGPUStringView label_view = { .data = NULL, .length = 0 };
-    char label_buf[256] = {0};
-    if (_argc > 5) {
-        napi_valuetype lt; napi_typeof(env, _args[5], &lt);
-        if (lt == napi_string) {
-            size_t label_len = 0;
-            napi_get_value_string_utf8(env, _args[5], label_buf, sizeof(label_buf), &label_len);
-            label_view.data = label_buf;
-            label_view.length = label_len;
-        }
-    }
-
-    WGPUComputePipelineDescriptor desc;
-    memset(&desc, 0, sizeof(desc));
-    desc.label = label_view;
-    desc.layout = layout;
-    desc.compute.module = shader;
-    desc.compute.entryPoint.data = ep;
-    desc.compute.entryPoint.length = ep_len;
-    desc.compute.constantCount = override_count;
-    desc.compute.constants = override_entries;
-
-    WGPUComputePipeline pipeline = pfn_wgpuDeviceCreateComputePipeline(device, &desc);
-    if (ep_on_heap) free(ep);
-    free_override_constants(override_entries, override_count);
+    ComputePipelineRequest request;
+    if (!compute_pipeline_request_read(env, _argc, _args, &request)) return NULL;
+    WGPUComputePipeline pipeline = pfn_wgpuDeviceCreateComputePipeline(request.device, &request.desc);
+    compute_pipeline_request_free(&request);
     if (!pipeline) NAPI_RETURN_PROVIDER_REJECTED(env);
     return wrap_typed_ptr(env, pipeline, DOE_HANDLE_COMPUTE_PIPELINE);
 }

@@ -231,7 +231,7 @@ doe_mtl_status doe_mtl_objc_error(doe_mtl_objc *runtime, void *native_error,
     const char *operation, doe_mtl_error *error);
 void doe_mtl_objc_text(doe_mtl_objc *runtime, void *string, char *out, size_t capacity);
 doe_mtl_status doe_mtl_objc_shader_validate(void *, void *, const char *, size_t, doe_mtl_error *);
-doe_mtl_status doe_mtl_objc_function(doe_mtl_objc *runtime, void *device,
+doe_mtl_status doe_mtl_objc_function(doe_mtl_objc *runtime, void *device, const doe_outside *outside,
     const char *msl, size_t length, const char *entrypoint, void **out, doe_mtl_error *error);
 doe_mtl_status doe_mtl_objc_pipeline(void *userdata, void *device,
     const doe_mtl_pipeline_desc *desc, void **out, size_t *max_threads, doe_mtl_error *error);

@@ -23,8 +23,8 @@ static bool guard_description(const doe_shader_view *view, uint32_t bound,
     native_metal_stage_map map;
     doe_mtl_shader_stage native;
     if (!native_metal_stage_map_build(&expected,&stage,DOE_COMPILER_STAGE_COMPUTE,&map,&native)) return false;
-    *out = (doe_mtl_dispatch_guard_desc){.pipeline={native.msl,native.msl_length,native.entrypoint,
-        {1,1,1},native.sizes_slot},.binding_slot=map.slots[0],.max_groups={bound,bound,bound}};
+    *out = (doe_mtl_dispatch_guard_desc){.pipeline={.msl=native.msl,.msl_length=native.msl_length,
+        .entrypoint=native.entrypoint,.workgroup={1,1,1},.sizes_slot=native.sizes_slot},.binding_slot=map.slots[0],.max_groups={bound,bound,bound}};
     return true;
 }
 

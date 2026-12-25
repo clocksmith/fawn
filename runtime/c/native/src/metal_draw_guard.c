@@ -24,7 +24,8 @@ static bool description(const doe_shader_view *view,bool scan,doe_mtl_pipeline_d
     native_metal_stage_map map;
     doe_mtl_shader_stage native;
     if (!native_metal_stage_map_build(&expected,&stage,DOE_COMPILER_STAGE_COMPUTE,&map,&native)) return false;
-    *out=(doe_mtl_pipeline_desc){native.msl,native.msl_length,native.entrypoint,{threads,1,1},native.sizes_slot};
+    *out=(doe_mtl_pipeline_desc){.msl=native.msl,.msl_length=native.msl_length,.entrypoint=native.entrypoint,
+        .workgroup={threads,1,1},.sizes_slot=native.sizes_slot};
     for (size_t i=0;i<count;++i) slots[i]=map.slots[i];
     return true;
 }

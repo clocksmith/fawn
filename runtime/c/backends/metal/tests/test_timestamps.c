@@ -162,7 +162,7 @@ static void timed_compute_and_errors(void) {
         doe_mtl_timestamps *timestamps = NULL;
         doe_mtl_pipeline *pipeline = NULL;
         doe_mtl_commands *commands;
-        doe_mtl_pipeline_desc pipeline_desc = {"kernel void k(){}", 17, "k", {2, 4, 1}, UINT32_MAX};
+        doe_mtl_pipeline_desc pipeline_desc = {"kernel void k(){}", 17, "k", {2, 4, 1}, UINT32_MAX, NULL};
         doe_mtl_compute_dispatch dispatch = {0};
         assert(doe_mtl_context_open(mock_driver(&mock), &context, NULL) == DOE_MTL_OK);
         assert(doe_mtl_timestamps_create(context, 4, &timestamps, NULL) == DOE_MTL_OK);

@@ -175,19 +175,33 @@ static inline unsigned __stdcall doe_win32_thread_start(void *storage)
     start(argument);
     return 0;
 }
-static inline doe_host_result doe_thread_create(doe_thread *thread, doe_thread_start start, void *argument)
+/* stack_bytes 0 takes the program's default. */
+static inline doe_host_result doe_thread_create_sized(doe_thread *thread, doe_thread_start start, void *argument,
+    size_t stack_bytes)
 {
+    if (stack_bytes > UINT_MAX) return doe_host_result_make(DOE_HOST_SYSTEM_ERROR, EINVAL);
     if (!start) return doe_host_result_make(DOE_HOST_SYSTEM_ERROR, EINVAL);
     thread->start = start;
     thread->argument = argument;
     thread->live = false;
     unsigned identity = 0;
-    uintptr_t handle = _beginthreadex(NULL, 0, doe_win32_thread_start, thread, 0, &identity);
+    uintptr_t handle = _beginthreadex(NULL, (unsigned)stack_bytes, doe_win32_thread_start, thread,
+        stack_bytes ? STACK_SIZE_PARAM_IS_A_RESERVATION : 0, &identity);
     if (!handle) return doe_host_result_make(DOE_HOST_SYSTEM_ERROR, errno);
     thread->native = (HANDLE)handle;
     thread->identity = identity;
     thread->live = true;
     return doe_host_result_make(DOE_HOST_OK, 0);
+}
+static inline doe_host_result doe_thread_create(doe_thread *thread, doe_thread_start start, void *argument)
+{
+    return doe_thread_create_sized(thread, start, argument, 0);
+}
+static inline unsigned doe_processor_count(void)
+{
+    SYSTEM_INFO info;
+    GetSystemInfo(&info);
+    return info.dwNumberOfProcessors ? (unsigned)info.dwNumberOfProcessors : 1;
 }
 static inline doe_host_result doe_thread_join(doe_thread *thread)
 {

@@ -97,12 +97,13 @@ static void uncaptured(WGPUDevice const *device, WGPUErrorType type, WGPUStringV
     (void)userdata2;
     ++((capture *)userdata1)->uncaptured;
 }
-static void wait_ready(WGPUInstance instance, WGPUFuture future)
+static void wait_for(WGPUInstance instance, WGPUFuture future, uint64_t timeout_ns)
 {
     assert(future.id);
     WGPUFutureWaitInfo info = {.future=future};
-    assert(wgpuInstanceWaitAny(instance, 1, &info, 0) == WGPUWaitStatus_Success && info.completed);
+    assert(wgpuInstanceWaitAny(instance, 1, &info, timeout_ns) == WGPUWaitStatus_Success && info.completed);
 }
+static void wait_ready(WGPUInstance instance, WGPUFuture future) { wait_for(instance, future, 0); }
 static void request_device(capture *value, WGPUCallbackMode mode)
 {
     WGPUDeviceDescriptor descriptor = WGPU_DEVICE_DESCRIPTOR_INIT;
@@ -240,7 +241,7 @@ int main(void)
     wgpuShaderModuleRelease(shader);
     wait_ready(value.instance,compiled);
     assert(value.compilation_calls==1 && !value.messages);
-    wait_ready(value.instance,created);
+    wait_for(value.instance,created,UINT64_C(5000000000)); /* Another thread creates it. */
     assert(value.pipeline_calls==1 && value.pipeline_status==WGPUCreatePipelineAsyncStatus_Success && value.pipeline);
     wgpuComputePipelineRelease(value.pipeline);
     unsigned errors=value.uncaptured;
@@ -251,7 +252,7 @@ int main(void)
     assert(value.uncaptured==errors+1);
     compiled=wgpuShaderModuleGetCompilationInfo(shader,compilation);
     wgpuShaderModuleRelease(shader);
-    wait_ready(value.instance,created);
+    wait_for(value.instance,created,UINT64_C(5000000000)); /* Another thread creates it. */
     assert(value.pipeline_calls==2 && value.pipeline_status==WGPUCreatePipelineAsyncStatus_ValidationError && !value.pipeline);
     wait_ready(value.instance,compiled);
     assert(value.compilation_calls==2 && value.messages==1);

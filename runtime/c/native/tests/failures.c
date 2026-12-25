@@ -18,14 +18,15 @@ doe_vk_status __wrap_doe_vk_buffer_create(doe_vk_context *context, uint64_t size
  * render_pipeline.c); the older convenience wrappers are no longer called. */
 doe_vk_status __real_doe_vk_pipeline_create_blob(doe_vk_context *,const uint32_t *,size_t,
     const char *,const doe_vk_binding_layout *,size_t,uint32_t,uint32_t,struct doe_vk_pipeline_blob *,
-    doe_vk_pipeline **,doe_vk_error *);
+    const doe_outside *,doe_vk_pipeline **,doe_vk_error *);
 doe_vk_status __wrap_doe_vk_pipeline_create_blob(doe_vk_context *context,const uint32_t *words,size_t count,
     const char *entry,const doe_vk_binding_layout *bindings,size_t binding_count,uint32_t subgroup,
-    uint32_t immediate_bytes,struct doe_vk_pipeline_blob *blob,doe_vk_pipeline **out,doe_vk_error *error)
+    uint32_t immediate_bytes,struct doe_vk_pipeline_blob *blob,
+    const doe_outside *outside,doe_vk_pipeline **out,doe_vk_error *error)
 {
     if (injected_pipeline_status != DOE_VK_OK) return injected_pipeline_status;
     return __real_doe_vk_pipeline_create_blob(context,words,count,entry,bindings,binding_count,
-        subgroup,immediate_bytes,blob,out,error);
+        subgroup,immediate_bytes,blob,outside,out,error);
 }
 doe_vk_status __real_doe_vk_render_pipeline_create_with_vertex_source(doe_vk_context *,
     const doe_vk_render_pipeline_desc *, bool, struct doe_vk_pipeline_blob *, doe_vk_pipeline **, doe_vk_error *);

@@ -1,4 +1,9 @@
 #include "doe_napi_internal.h"
+#include <stdatomic.h>
+
+#define LAST_USER_WAIT_NS UINT64_C(2000000000) /* As long as index.js waits when the process ends. */
+
+static atomic_uint library_users;
 
 DoeEnvState* doe_env_state(napi_env env) {
     DoeEnvState* state = NULL;
@@ -13,10 +18,32 @@ bool can_run_scripts(napi_env env) {
            napi_has_named_property(env, global, "Object", &has) == napi_ok;
 }
 
+void doe_env_enter_library(napi_env env) {
+    DoeEnvState* state = doe_env_state(env);
+    if (!state->library_loaded) atomic_fetch_add(&library_users, 1u);
+    state->library_loaded = true;
+}
+
+static bool leave_library(DoeEnvState* state) {
+    if (!state->library_loaded || state->has_left) return false;
+    state->has_left = true;
+    return atomic_fetch_sub(&library_users, 1u) == 1u;
+}
+
+bool doe_env_leave_library(napi_env env) {
+    return leave_library(doe_env_state(env));
+}
+
 static void env_cleanup(void* data) {
     DoeEnvState* state = (DoeEnvState*)data;
+    // Node ends a worker without an 'exit' event when it is terminated and when the process ends,
+    // so nothing may follow the last one that used the library.
+    if (leave_library(state) && g_lib && pfn_doeNativeWaitSubmittedWork)
+        (void)pfn_doeNativeWaitSubmittedWork(LAST_USER_WAIT_NS);
     // Cleanup hooks run before Node independently finalizes TSFNs and instance data.
-    work_done_waker_end(state);
+    if (state->work_done_waker) waker_end(state->work_done_waker);
+    if (state->pipeline_waker) waker_end(state->pipeline_waker);
+    state->work_done_waker = state->pipeline_waker = NULL;
     while (state->uncaptured_bindings) {
         DeviceCallbackBinding* binding = state->uncaptured_bindings;
         state->uncaptured_bindings = binding->next;

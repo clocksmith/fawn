@@ -129,6 +129,10 @@ static void public_error_detail(state *s)
     callback.mode = WGPUCallbackMode_AllowProcessEvents;
     assert(wgpuDeviceCreateComputePipelineAsync(s->device, &descriptor, callback).id);
     assert(pipeline.calls == 2);
+    for (unsigned tries = 0; pipeline.calls == 2; ++tries) { /* Another thread creates it. */
+        assert(tries < 5000 && doe_sleep_for(UINT64_C(1000000)).status == DOE_HOST_OK);
+        wgpuInstanceProcessEvents(s->instance);
+    }
     native_lock(device);
     mocks[2].fail = MOCK_NONE;
     native_unlock(device);

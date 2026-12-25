@@ -10,9 +10,11 @@ native_failure native_metal_pipeline_create(native_pipeline *pipeline, const nat
     doe_mtl_shader_stage selected = {0};
     if (!native_metal_stage_map_build(pipeline, stage, DOE_COMPILER_STAGE_COMPUTE,
         pipeline->metal_compute, &selected)) return native_failure_status(NATIVE_UNSUPPORTED);
+    const doe_outside outside = native_outside(pipeline->device);
     doe_mtl_pipeline_desc descriptor = {.msl=selected.msl, .msl_length=selected.msl_length,
         .entrypoint=selected.entrypoint, .workgroup={stage->entry->workgroup_size[0],
-            stage->entry->workgroup_size[1], stage->entry->workgroup_size[2]}, .sizes_slot=selected.sizes_slot};
+            stage->entry->workgroup_size[1], stage->entry->workgroup_size[2]}, .sizes_slot=selected.sizes_slot,
+        .outside=&outside};
     doe_mtl_error error = {0};
     doe_mtl_status status = doe_mtl_pipeline_create(pipeline->device->backend.value.metal.context,
         &descriptor, &pipeline->handle.metal, &error);

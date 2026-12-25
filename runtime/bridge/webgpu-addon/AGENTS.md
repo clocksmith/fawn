@@ -33,6 +33,11 @@ apply to this C code; this file adds the addon's own invariants.
   Doe's C runtime, whose progress thread then wakes JS
   ([doe_napi_queue_poll.c](doe_napi_queue_poll.c)). Another provider may notice
   completion only in `wgpuInstanceProcessEvents`, so there JS has to poll.
+- `createComputePipelineAsync` settles its promise the same way
+  ([doe_napi_pipeline_async.c](doe_napi_pipeline_async.c)); with another provider
+  it returns `null` and JS creates the pipeline in the call. Both wake JS through
+  a [waker](doe_napi_waker.h), which outlives its environment while callbacks are
+  still to come.
 - Node unloads the addon when the last thread that loaded it ends, also while
   another thread still owes it a callback. `doe_library_keep` prevents that: call
   it before the first callback that may run after its environment has ended.

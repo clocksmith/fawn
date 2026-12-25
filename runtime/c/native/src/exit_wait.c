@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "exit_wait.h"
 #include "pending.h"
+#include "jobs.h"
 #include "../include/doe_native_exit.h"
 #include <stdlib.h>
 
@@ -110,7 +111,7 @@ static bool device_is_running(native_device *device)
  * under the list's mutex. The reference keeps the current device linked. */
 static bool any_is_running(void)
 {
-    bool running = false;
+    bool running = native_jobs_pause();
     native_device *device = next_device(NULL);
     while (device) {
         running = running || device_is_running(device);

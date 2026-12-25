@@ -339,7 +339,7 @@ static void pipeline_controls(void) {
         doe_mtl_error error = {0};
         void *out = NULL;
         size_t maximum = 0;
-        doe_mtl_pipeline_desc desc = {"a\0bcd", 5, "kernel", {1, 1, 1}, UINT32_MAX};
+        doe_mtl_pipeline_desc desc = {"a\0bcd", 5, "kernel", {1, 1, 1}, UINT32_MAX, NULL};
         fixture_init(&fixture);
         fixture.error_code = -7654;
         fixture.fail_library = failure == 1;

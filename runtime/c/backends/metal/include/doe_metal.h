@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "../../../common/include/doe_outside.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -183,6 +184,7 @@ typedef struct doe_mtl_pipeline_desc {
     const char *entrypoint;
     doe_mtl_dimensions workgroup;
     uint32_t sizes_slot;
+    const doe_outside *outside; /* For Metal's compiler. */
 } doe_mtl_pipeline_desc;
 doe_mtl_status doe_mtl_pipeline_create(doe_mtl_context *context,
     const doe_mtl_pipeline_desc *desc, doe_mtl_pipeline **out, doe_mtl_error *error);

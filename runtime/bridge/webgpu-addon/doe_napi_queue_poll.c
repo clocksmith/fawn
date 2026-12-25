@@ -19,37 +19,23 @@
 #include "doe_napi_timeout.h"
 #include <stdatomic.h>
 
-/* Outlives its environment while callbacks are pending; `wake` is NULL from
- * the environment's cleanup on, before Node finalizes the function itself. */
-struct WorkDoneWaker {
-    atomic_flag lock;
-    napi_threadsafe_function wake;
-    _Atomic uint32_t references;
-};
-
 typedef struct {
     QueueWorkDoneResult result; /* Read after `ends` shows the callback ran. */
     WGPUInstance instance;
-    WorkDoneWaker* waker;       /* NULL: the callback runs only in the poll. */
+    DoeWaker* waker;            /* NULL: the callback runs only in the poll. */
     uint64_t started_ns;
     _Atomic uint32_t ends;
 } PendingWorkDone;
 
 enum { WORK_ENDED = 1, HANDLE_ENDED = 2 };
 
-static void waker_release(WorkDoneWaker* waker) {
-    if (waker && atomic_fetch_sub(&waker->references, 1) == 1) free(waker);
-}
-
 static void pending_work_done_callback(uint32_t status, WGPUStringView message, void* userdata1, void* userdata2) {
     PendingWorkDone* pending = (PendingWorkDone*)userdata1;
-    WorkDoneWaker* waker = pending->waker;
+    DoeWaker* waker = pending->waker;
     queue_work_done_callback(status, message, &pending->result, userdata2);
     if (atomic_fetch_or(&pending->ends, WORK_ENDED) & HANDLE_ENDED) free(pending);
     if (!waker) return;
-    while (atomic_flag_test_and_set(&waker->lock)) {}
-    if (waker->wake) napi_call_threadsafe_function(waker->wake, NULL, napi_tsfn_nonblocking);
-    atomic_flag_clear(&waker->lock);
+    waker_call(waker, NULL);
     waker_release(waker);
 }
 
@@ -66,34 +52,13 @@ napi_value doe_queue_work_done_wakes(napi_env env, napi_callback_info info) {
     NAPI_ASSERT_ARGC(env, info, 1);
     CHECK_LIB_LOADED(env);
     DoeEnvState* state = doe_env_state(env);
-    napi_value name, result;
+    napi_value result;
     if (pfn_doeNativeQueueBundle && !state->work_done_waker && doe_library_keep()) {
-        WorkDoneWaker* waker = (WorkDoneWaker*)calloc(1, sizeof(*waker));
-        if (!waker) NAPI_THROW(env, "queueWorkDoneWakes: out of memory");
-        atomic_init(&waker->references, 1);
-        if (napi_create_string_utf8(env, "doe-gpu work done", NAPI_AUTO_LENGTH, &name) != napi_ok ||
-            napi_create_threadsafe_function(env, _args[0], NULL, name, 0, 1, NULL, NULL, NULL,
-                js_call_uncaptured_error, &waker->wake) != napi_ok) {
-            free(waker);
-            NAPI_THROW(env, "queueWorkDoneWakes: the wake-up could not be created");
-        }
-        napi_unref_threadsafe_function(env, waker->wake);
-        state->work_done_waker = waker;
+        state->work_done_waker = waker_create(env, _args[0], "doe-gpu work done", js_call_uncaptured_error);
+        if (!state->work_done_waker) NAPI_THROW(env, "queueWorkDoneWakes: the wake-up could not be created");
     }
     napi_get_boolean(env, state->work_done_waker != NULL, &result);
     return result;
-}
-
-void work_done_waker_end(DoeEnvState* state) {
-    WorkDoneWaker* waker = state->work_done_waker;
-    if (!waker) return;
-    state->work_done_waker = NULL;
-    while (atomic_flag_test_and_set(&waker->lock)) {}
-    napi_threadsafe_function wake = waker->wake;
-    waker->wake = NULL;
-    atomic_flag_clear(&waker->lock);
-    napi_release_threadsafe_function(wake, napi_tsfn_release);
-    waker_release(waker);
 }
 
 napi_value doe_queue_work_done_begin(napi_env env, napi_callback_info info) {
@@ -111,7 +76,7 @@ napi_value doe_queue_work_done_begin(napi_env env, napi_callback_info info) {
     pending->instance = inst;
     pending->started_ns = monotonic_now_ns();
     pending->waker = doe_env_state(env)->work_done_waker;
-    if (pending->waker) atomic_fetch_add(&pending->waker->references, 1);
+    if (pending->waker) waker_retain(pending->waker);
     WGPUQueueWorkDoneCallbackInfo cb_info = {
         .nextInChain = NULL,
         .mode = pending->waker ? WGPU_CALLBACK_MODE_ALLOW_SPONTANEOUS : WGPU_CALLBACK_MODE_ALLOW_PROCESS_EVENTS,
@@ -119,7 +84,7 @@ napi_value doe_queue_work_done_begin(napi_env env, napi_callback_info info) {
     };
     WGPUFuture future = pfn_wgpuQueueOnSubmittedWorkDone(queue, cb_info);
     if (future.id == 0) {
-        waker_release(pending->waker);
+        if (pending->waker) waker_release(pending->waker);
         free(pending);
         NAPI_THROW(env, "queueWorkDoneBegin: queue work-done future unavailable");
     }

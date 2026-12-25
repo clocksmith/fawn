@@ -229,9 +229,9 @@ static void compute_binding_ledger(state *s)
     pop(s,WGPUErrorType_Validation);
     mocks[2].pipeline_max_threads = 256;
     WGPUComputePipeline pipeline = NULL;
-    WGPUCreateComputePipelineAsyncCallbackInfo ready = {.mode=WGPUCallbackMode_AllowSpontaneous,
+    WGPUCreateComputePipelineAsyncCallbackInfo ready = {.mode=WGPUCallbackMode_WaitAnyOnly,
         .callback=pipeline_ready,.userdata1=&pipeline};
-    assert(wgpuDeviceCreateComputePipelineAsync(s->device,&descriptor,ready).id);
+    wait_future(s, wgpuDeviceCreateComputePipelineAsync(s->device,&descriptor,ready));
     assert(pipeline && !strcmp(mocks[2].entrypoint,"selected"));
     native_stage selected = {0};
     native_pipeline_error stage_error = {0};

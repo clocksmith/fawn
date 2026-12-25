@@ -337,7 +337,7 @@ doe_vk_status doe_vk_render_pipeline_create_with_vertex_source(doe_vk_context *c
     status = doe_vk_result(context, context->vk.vkCreateGraphicsPipelines(context->device, cache, 1,
         &create, NULL, &pipeline->pipeline), "vkCreateGraphicsPipelines", error);
     if (temporary) doe_vk_pipeline_blob_close(context, cache, loaded, status == DOE_VK_OK, blob);
-    else doe_vk_driver_cache_record(context, status == DOE_VK_OK);
+    else if (cache) doe_vk_driver_cache_record(context, status == DOE_VK_OK);
     if (status != DOE_VK_OK) goto failed;
     context->vk.vkDestroyShaderModule(context->device, vertex, NULL);
     if (fragment != 0) context->vk.vkDestroyShaderModule(context->device, fragment, NULL);

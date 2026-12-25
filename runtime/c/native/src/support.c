@@ -50,6 +50,14 @@ void native_unlock(native_device *device)
     if (doe_mutex_unlock(&device->mutex).status != DOE_HOST_OK) abort();
 }
 
+static void leave_lock(void *device) { native_unlock(device); }
+static void enter_lock(void *device) { native_lock(device); }
+
+doe_outside native_outside(native_device *device)
+{
+    return (doe_outside){leave_lock, enter_lock, device};
+}
+
 WGPUStringView native_string(const char *text)
 {
     return (WGPUStringView){text, text ? strlen(text) : 0};

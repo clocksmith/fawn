@@ -44,7 +44,7 @@ static doe_mtl_sampler_desc sampler_desc(void) {
     return desc;
 }
 static doe_mtl_pipeline *pipeline_new(doe_mtl_context *context) {
-    const doe_mtl_pipeline_desc desc = {"kernel", 6, "main", {2, 1, 1}, UINT32_MAX};
+    const doe_mtl_pipeline_desc desc = {"kernel", 6, "main", {2, 1, 1}, UINT32_MAX, NULL};
     doe_mtl_pipeline *pipeline = NULL;
     assert(doe_mtl_pipeline_create(context, &desc, &pipeline, NULL) == DOE_MTL_OK);
     return pipeline;

@@ -79,6 +79,8 @@ typedef uint32_t WGPUBool;
 #define WGPU_CALLBACK_MODE_WAIT_ANY_ONLY 1
 #define WGPU_CALLBACK_MODE_ALLOW_SPONTANEOUS 3
 #define WGPU_QUEUE_WORK_DONE_STATUS_SUCCESS 1
+#define WGPU_CREATE_PIPELINE_ASYNC_STATUS_SUCCESS 1
+#define WGPU_CREATE_PIPELINE_ASYNC_STATUS_VALIDATION_ERROR 3
 #define BATCH_MAX_BIND_GROUPS 4
 #define DOE_SHADER_BINDING_CAPACITY 32
 #define DOE_GPU_MAP_READ 0x0001u
@@ -316,6 +318,8 @@ typedef void (*WGPUBufferMapCallback)(uint32_t status, WGPUStringView message, v
 typedef void (*WGPUQueueWorkDoneCallback)(uint32_t status, WGPUStringView message, void* userdata1, void* userdata2);
 typedef struct { void* nextInChain; uint32_t mode; WGPUQueueWorkDoneCallback callback; void* userdata1; void* userdata2; } WGPUQueueWorkDoneCallbackInfo;
 typedef struct { void* nextInChain; uint32_t mode; WGPUBufferMapCallback callback; void* userdata1; void* userdata2; } WGPUBufferMapCallbackInfo;
+typedef void (*WGPUCreateComputePipelineAsyncCallback)(uint32_t status, WGPUComputePipeline pipeline, WGPUStringView message, void* userdata1, void* userdata2);
+typedef struct { void* nextInChain; uint32_t mode; WGPUCreateComputePipelineAsyncCallback callback; void* userdata1; void* userdata2; } WGPUCreateComputePipelineAsyncCallbackInfo;
 typedef void (*WGPUDeviceLostCallback)(const void* device, WGPUDeviceLostReason reason, WGPUStringView message, void* userdata1, void* userdata2);
 typedef void (*WGPUUncapturedErrorCallback)(const void* device, WGPUErrorType type, WGPUStringView message, void* userdata1, void* userdata2);
 typedef struct { void* nextInChain; uint32_t mode; WGPUDeviceLostCallback callback; void* userdata1; void* userdata2; } WGPUDeviceLostCallbackInfo;
@@ -452,6 +456,7 @@ DECL_PFN(WGPUBuffer, wgpuDeviceCreateBuffer, (WGPUDevice, const WGPUBufferDescri
 DECL_PFN(WGPUShaderModule, wgpuDeviceCreateShaderModule, (WGPUDevice, const WGPUShaderModuleDescriptor*));
 DECL_PFN(void, wgpuShaderModuleRelease, (WGPUShaderModule));
 DECL_PFN(WGPUComputePipeline, wgpuDeviceCreateComputePipeline, (WGPUDevice, const WGPUComputePipelineDescriptor*));
+DECL_PFN(WGPUFuture, wgpuDeviceCreateComputePipelineAsync, (WGPUDevice, const WGPUComputePipelineDescriptor*, WGPUCreateComputePipelineAsyncCallbackInfo));
 DECL_PFN(void, wgpuComputePipelineRelease, (WGPUComputePipeline));
 DECL_PFN(WGPUBindGroupLayout, wgpuComputePipelineGetBindGroupLayout, (WGPUComputePipeline, uint32_t));
 DECL_PFN(WGPUBindGroupLayout, wgpuDeviceCreateBindGroupLayout, (WGPUDevice, const WGPUBindGroupLayoutDescriptor*));
@@ -688,6 +693,7 @@ extern FnMetalBridgeRelease pfn_metalBridgeRelease;
  * ================================================================ */
 
 #include "doe_napi_error_log.h"
+#include "doe_napi_waker.h"
 typedef struct DeviceCallbackBinding {
     void* device;
     napi_threadsafe_function tsfn;
@@ -769,7 +775,7 @@ typedef struct {
 
 /* State is owned by an addon environment, never shared between Node workers. */
 typedef struct {
-    bool library_loaded;
+    bool library_loaded, has_left; // see doe_env_enter_library
     uint64_t timeout_ns; /* Explicit DOE_TIMEOUT_MS/setNativeTimeoutMs, or 0 (see doe_napi_timeout.h). */
     DeviceCallbackBinding* uncaptured_bindings;
     DeviceCallbackBinding* lost_bindings;
@@ -830,12 +836,15 @@ typedef struct {
     napi_ref native_direct_method_adapter_get_info_ref;
     napi_ref native_direct_method_shader_module_get_compilation_info_ref;
     napi_ref native_direct_resolved_undefined_promise_ref;
-    struct WorkDoneWaker* work_done_waker; /* doe_napi_queue_poll.c */
+    DoeWaker* work_done_waker; /* doe_napi_queue_poll.c */
+    DoeWaker* pipeline_waker;  /* doe_napi_pipeline_async.c */
+    uint32_t pending_pipelines;
 } DoeEnvState;
 
 DoeEnvState* doe_env_state(napi_env env);
 bool doe_env_init(napi_env env);
-void work_done_waker_end(DoeEnvState* state);
+void doe_env_enter_library(napi_env env); // counts the environments that use the library
+bool doe_env_leave_library(napi_env env); // whether no other one is left; for one that ends
 
 /* ================================================================
  * N-API utility macros

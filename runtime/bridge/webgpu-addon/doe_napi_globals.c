@@ -53,6 +53,7 @@ PFN_wgpuDeviceCreateBuffer pfn_wgpuDeviceCreateBuffer = NULL;
 PFN_wgpuDeviceCreateShaderModule pfn_wgpuDeviceCreateShaderModule = NULL;
 PFN_wgpuShaderModuleRelease pfn_wgpuShaderModuleRelease = NULL;
 PFN_wgpuDeviceCreateComputePipeline pfn_wgpuDeviceCreateComputePipeline = NULL;
+PFN_wgpuDeviceCreateComputePipelineAsync pfn_wgpuDeviceCreateComputePipelineAsync = NULL;
 PFN_wgpuComputePipelineRelease pfn_wgpuComputePipelineRelease = NULL;
 PFN_wgpuComputePipelineGetBindGroupLayout pfn_wgpuComputePipelineGetBindGroupLayout = NULL;
 PFN_wgpuDeviceCreateBindGroupLayout pfn_wgpuDeviceCreateBindGroupLayout = NULL;
@@ -298,6 +299,7 @@ static void reset_loaded_symbols(void) {
     pfn_wgpuDeviceCreateShaderModule = NULL;
     pfn_wgpuShaderModuleRelease = NULL;
     pfn_wgpuDeviceCreateComputePipeline = NULL;
+    pfn_wgpuDeviceCreateComputePipelineAsync = NULL;
     pfn_wgpuComputePipelineRelease = NULL;
     pfn_wgpuComputePipelineGetBindGroupLayout = NULL;
     pfn_wgpuDeviceCreateBindGroupLayout = NULL;
@@ -532,7 +534,7 @@ napi_value doe_load_library(napi_env env, napi_callback_info info) {
         LIB_CLOSE(candidate);
         if (!same_library)
             NAPI_THROW(env, "A different Doe native library is already loaded; use a separate process");
-        doe_env_state(env)->library_loaded = true;
+        doe_env_enter_library(env);
         napi_value result;
         napi_get_boolean(env, true, &result);
         return result;
@@ -570,6 +572,7 @@ napi_value doe_load_library(napi_env env, napi_callback_info info) {
     LOAD_SYM(wgpuDeviceCreateShaderModule);
     LOAD_SYM(wgpuShaderModuleRelease);
     LOAD_SYM(wgpuDeviceCreateComputePipeline);
+    LOAD_SYM(wgpuDeviceCreateComputePipelineAsync);
     LOAD_SYM(wgpuComputePipelineRelease);
     LOAD_SYM(wgpuComputePipelineGetBindGroupLayout);
     LOAD_SYM(wgpuDeviceCreateBindGroupLayout);
@@ -826,7 +829,7 @@ napi_value doe_load_library(napi_env env, napi_callback_info info) {
 
     device_events_install(); /* Standard descriptor callbacks when the Doe setters are absent. */
     library_unlock();
-    doe_env_state(env)->library_loaded = true;
+    doe_env_enter_library(env);
     napi_value result;
     napi_get_boolean(env, true, &result);
     return result;

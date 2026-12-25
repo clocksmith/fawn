@@ -837,13 +837,17 @@ napi_value doe_set_timeout_ms(napi_env env, napi_callback_info info) {
     return NULL;
 }
 
-/* waitSubmittedWork(milliseconds): for the process 'exit' event, where nothing can be awaited. */
+/* waitSubmittedWork(milliseconds, endsProcess): for the 'exit' event, where nothing can be awaited. The end of a
+ * worker is no end of the process: only the last environment waits then, because nothing may follow it. */
 napi_value doe_wait_submitted_work(napi_env env, napi_callback_info info) {
-    NAPI_ASSERT_ARGC(env, info, 1);
+    NAPI_ASSERT_ARGC(env, info, 2);
     uint32_t milliseconds = 0;
-    if (napi_get_value_uint32(env, _args[0], &milliseconds) != napi_ok) NAPI_THROW(env, "waitSubmittedWork requires milliseconds");
+    bool ends_process = false;
+    if (napi_get_value_uint32(env, _args[0], &milliseconds) != napi_ok || napi_get_value_bool(env, _args[1], &ends_process) != napi_ok)
+        NAPI_THROW(env, "waitSubmittedWork requires milliseconds and whether the process ends");
     napi_value result;
-    bool idle = !g_lib || !pfn_doeNativeWaitSubmittedWork || pfn_doeNativeWaitSubmittedWork((uint64_t)milliseconds * 1000000ULL);
+    const bool is_last = doe_env_leave_library(env);
+    bool idle = (!is_last && !ends_process) || !g_lib || !pfn_doeNativeWaitSubmittedWork || pfn_doeNativeWaitSubmittedWork((uint64_t)milliseconds * 1000000ULL);
     napi_get_boolean(env, idle, &result);
     return result;
 }

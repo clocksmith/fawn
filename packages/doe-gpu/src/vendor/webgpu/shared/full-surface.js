@@ -2285,9 +2285,10 @@ function createFullSurfaceClasses({
       }
       try {
         const request = this._computePipelineRequest(descriptor, path);
-        const native = request.createAsync
-          ? await request.createAsync()
-          : createWithProviderMessage(this, path, request.create);
+        const creation = request.createAsync?.() ?? null;
+        const native = creation === null
+          ? createWithProviderMessage(this, path, request.create)
+          : await creation;
         const pipeline = request.wrap(native);
         if (pipeline === null) {
           throw providerRejection(path);
@@ -2505,9 +2506,10 @@ function createFullSurfaceClasses({
       }
       try {
         const request = this._renderPipelineRequest(descriptor, path);
-        const native = request.createAsync
-          ? await request.createAsync()
-          : createWithProviderMessage(this, path, request.create);
+        const creation = request.createAsync?.() ?? null;
+        const native = creation === null
+          ? createWithProviderMessage(this, path, request.create)
+          : await creation;
         const pipeline = request.wrap(native);
         if (pipeline === null) {
           throw providerRejection(path);

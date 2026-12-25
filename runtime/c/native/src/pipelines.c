@@ -239,10 +239,11 @@ static WGPUComputePipeline create_compute_pipeline(native_device *device,
                 if (payload->marked) native_bindings[native_count++] = (doe_vk_binding_layout){
                     DOE_COMPILER_WRITE_MARK_GROUP,DOE_COMPILER_WRITE_MARK_BINDING,DOE_VK_BINDING_STORAGE};
                 doe_vk_error detail = {0};
+                const doe_outside outside = native_outside(device);
                 doe_vk_status status = doe_vk_pipeline_create_blob(device->backend.value.vulkan.context,
                     view->words, view->counts.words, stage.name, native_bindings, native_count, subgroup,
                     payload->marked ? 8u * payload->mark_slot_count : payload->immediate_bytes,
-                    use_blobs ? &blob : NULL, &payload->handle.vulkan, &detail);
+                    use_blobs ? &blob : NULL, &outside, &payload->handle.vulkan, &detail);
                 backend_failure = native_failure_vulkan(status, &detail);
             }
         } else if (device->backend.kind == WGPUBackendType_Metal)
@@ -329,6 +330,8 @@ WGPUComputePipeline wgpuDeviceCreateComputePipeline(WGPUDevice handle,
     if (native_device_dead(device)) return native_lost_compute_pipeline(device, (descriptor ? descriptor->label : (WGPUStringView){NULL, 0}));
     native_pipeline_error error = {WGPUErrorType_Internal, "compute pipeline creation failed"};
     WGPUComputePipeline pipeline = native_create_compute_pipeline(device, descriptor, &error);
+    if (!pipeline && native_device_dead(device)) /* Destroyed meanwhile. */
+        return native_lost_compute_pipeline(device, (descriptor ? descriptor->label : (WGPUStringView){NULL, 0}));
     if (!pipeline) native_error(device, error.type, error.message);
     return pipeline;
 }

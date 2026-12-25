@@ -227,7 +227,7 @@ static doe_dx_status cache_store(struct doe_dx_pipeline_cache *cache,const WCHAR
     }
     tick(&cache->stats.additions); cache->stats.dirty=true; return DOE_DX_OK;
 }
-doe_dx_status doe_dx_cached_compute(doe_dx_native_context *context,const D3D12_COMPUTE_PIPELINE_STATE_DESC *desc,
+doe_dx_status doe_dx_cached_compute(doe_dx_native_context *context,const doe_outside *outside,const D3D12_COMPUTE_PIPELINE_STATE_DESC *desc,
     const uint8_t root[32],ID3D12PipelineState **out,doe_dx_error *error)
 {
     ID3D12PipelineState *pipeline=NULL; struct doe_dx_pipeline_cache *cache=context->cache;
@@ -239,7 +239,10 @@ doe_dx_status doe_dx_cached_compute(doe_dx_native_context *context,const D3D12_C
         if (pipeline) { ID3D12PipelineState_Release(pipeline); pipeline=NULL; }
         if (hr!=E_INVALIDARG) return doe_dx_hresult(hr,"ID3D12PipelineLibrary.LoadComputePipeline",error);
     }
+    doe_outside_begin(outside);
     hr=ID3D12Device_CreateComputePipelineState(context->device,desc,&IID_ID3D12PipelineState,(void **)&pipeline);
+    doe_outside_end(outside);
+    if (cache!=context->cache) cache=NULL; /* Closed or replaced meanwhile. */
     if (FAILED(hr)) {
         if (pipeline) ID3D12PipelineState_Release(pipeline);
         return doe_dx_hresult(hr,"ID3D12Device.CreateComputePipelineState",error);

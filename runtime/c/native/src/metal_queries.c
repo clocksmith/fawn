@@ -41,8 +41,8 @@ native_failure native_metal_timestamp_initialize(native_device *device)
         if (stage.entry->workgroup_size[0] == TIMESTAMP_WORKGROUP && stage.entry->workgroup_size[1] == 1 &&
             stage.entry->workgroup_size[2] == 1 &&
             native_metal_stage_map_build(&expected, &stage, DOE_COMPILER_STAGE_COMPUTE, &map, &native)) {
-            doe_mtl_pipeline_desc desc = {native.msl, native.msl_length, native.entrypoint,
-                {TIMESTAMP_WORKGROUP,1,1}, native.sizes_slot};
+            doe_mtl_pipeline_desc desc = {.msl=native.msl, .msl_length=native.msl_length,
+                .entrypoint=native.entrypoint, .workgroup={TIMESTAMP_WORKGROUP,1,1}, .sizes_slot=native.sizes_slot};
             doe_mtl_error detail = {0};
             failure = native_failure_metal(doe_mtl_pipeline_create(device->backend.value.metal.context,
                 &desc, &device->metal_timestamp_pipeline, &detail), &detail);

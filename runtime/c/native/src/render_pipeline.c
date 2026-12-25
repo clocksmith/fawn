@@ -208,6 +208,8 @@ WGPURenderPipeline wgpuDeviceCreateRenderPipeline(WGPUDevice handle, const WGPUR
     if (native_device_dead(device)) return native_lost_render_pipeline(device, (descriptor ? descriptor->label : (WGPUStringView){NULL, 0}));
     native_pipeline_error error;
     WGPURenderPipeline pipeline = native_create_render_pipeline(device, descriptor, &error);
+    if (!pipeline && native_device_dead(device)) /* Destroyed meanwhile. */
+        return native_lost_render_pipeline(device, (descriptor ? descriptor->label : (WGPUStringView){NULL, 0}));
     if (!pipeline) native_error(device, error.type, error.message);
     return pipeline;
 }

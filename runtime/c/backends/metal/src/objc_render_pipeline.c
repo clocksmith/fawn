@@ -80,11 +80,11 @@ doe_mtl_status doe_mtl_objc_render_pipeline(void *userdata, void *device,
     void *pipeline = NULL, *depth = NULL, *native_error = NULL;
     doe_mtl_status status;
     if (pool == NULL) return doe_mtl_fail(DOE_MTL_NATIVE_FAILURE, "autorelease pool", error);
-    status = doe_mtl_objc_function(r, device, desc->vertex.msl, desc->vertex.msl_length,
+    status = doe_mtl_objc_function(r, device, NULL, desc->vertex.msl, desc->vertex.msl_length,
         desc->vertex.entrypoint, &vertex, error);
     if (status != DOE_MTL_OK) goto cleanup;
     if (desc->fragment.msl != NULL) {
-        status = doe_mtl_objc_function(r, device, desc->fragment.msl, desc->fragment.msl_length,
+        status = doe_mtl_objc_function(r, device, NULL, desc->fragment.msl, desc->fragment.msl_length,
             desc->fragment.entrypoint, &fragment, error);
         if (status != DOE_MTL_OK) goto cleanup;
     }

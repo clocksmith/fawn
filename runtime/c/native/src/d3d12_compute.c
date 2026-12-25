@@ -21,12 +21,13 @@ native_failure native_d3d12_pipeline_create(native_pipeline *pipeline, const nat
         free(map);
         return native_failure_status(NATIVE_INVALID_ARGUMENT);
     }
+    const doe_outside outside = native_outside(pipeline->device);
     doe_dx_dynamic_pipeline_desc descriptor = {.resources={.buffers={.bytecode=code,.bytecode_size=bytes,
         .bindings=layout.buffers,.binding_count=map->buffer_count},.textures=layout.textures,.texture_count=map->texture_count},
         .texture_contracts=layout.contracts,.samplers=layout.samplers,.sampler_count=map->sampler_count,
         .immediate_bytes=pipeline->immediate_bytes,.immediate_required_bytes=pipeline->immediate_required_bytes,
         .logical_size_count=map->logical_size_count,.logical_size_indices=map->logical_size_indices,
-        .workgroup_counts=map->workgroup_counts};
+        .workgroup_counts=map->workgroup_counts,.outside=&outside};
     doe_dx_error error = {0};
     doe_dx_status status = doe_dx_pipeline_create_dynamic(pipeline->device->backend.value.d3d12.context,
         &descriptor, &pipeline->handle.d3d12, &error);

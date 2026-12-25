@@ -268,6 +268,9 @@ bool native_device_alive(void *device);
 doe_vk_status native_device_status(native_device *device);
 void native_lock(native_device *device);
 void native_unlock(native_device *device);
+/* Leaves the device mutex for a driver's long call. It stays held if a caller
+ * further up holds it too (it is recursive). */
+doe_outside native_outside(native_device *device);
 void native_error(native_device *device, WGPUErrorType type, const char *message);
 /* The WebGPU encoding rule: a rejected encoder or pass command only invalidates
  * the encoder, and Finish reports that once; a command on an encoder or pass

@@ -37,6 +37,8 @@ alone does not prove entry. Keep it alive until entry acknowledgement or join.
 The trampoline never accesses the record after invoking the callback, permitting
 an owner-controlled self-detach/finalization after entry. Serialize publication
 and worker access with the owner's lock; the API does not add a second protocol.
+`doe_thread_create_sized` takes a stack size for work whose depth does not fit the
+system's default. `doe_processor_count` is at least 1.
 Control join/detach exclusively. Success consumes the stored real native handle;
 failure retains it and the cleanup obligation. Failed join is not completion.
 Successful detach also does not establish completion: callback argument/state

@@ -135,7 +135,7 @@ static void submit_copy(state *s, WGPUBuffer source, WGPUBuffer destination)
     wgpuQueueSubmit(s->queue, 1, &commands);
     wgpuCommandBufferRelease(commands);
 }
-static void write(state *s, WGPUBuffer destination, uint32_t value)
+static void write_word(state *s, WGPUBuffer destination, uint32_t value)
 {
     wgpuQueueWriteBuffer(s->queue, destination, 0, (const uint32_t[4]){value, value + 1, value + 2, value + 3}, 16);
 }
@@ -177,16 +177,16 @@ static void results_keep_queue_order(void)
     native_device *device = begin(&s, 100);
     WGPUBuffer source = plain(&s), chain = plain(&s), results[4];
     for (unsigned i = 0; i < 4; ++i) results[i] = readable(&s);
-    write(&s, source, 100);
+    write_word(&s, source, 100);
     occupy(&s, device, source, results[0]);
-    write(&s, source, 200);
+    write_word(&s, source, 200);
     submit_copy(&s, source, results[1]);
     submit_copy(&s, source, chain);
-    write(&s, source, 300);
+    write_word(&s, source, 300);
     submit_copy(&s, source, results[2]);
-    write(&s, source, 400);
+    write_word(&s, source, 400);
     submit_copy(&s, chain, results[3]);
-    write(&s, chain, 500); /* After the last submission: it goes on its own. */
+    write_word(&s, chain, 500); /* After the last submission: it goes on its own. */
     assert(waiting(device) == 4 && atomic_load(&submits) == 1 && !s.errors);
     atomic_store(&unfinished, false);
     work_done(&s);
@@ -211,7 +211,7 @@ static void a_direct_write_does_not_overtake(void)
     state s;
     native_device *device = begin(&s, 100);
     WGPUBuffer source = plain(&s), destination = plain(&s), results[2] = {readable(&s), readable(&s)};
-    write(&s, source, 10);
+    write_word(&s, source, 10);
     occupy(&s, device, source, destination);
     submit_copy(&s, source, results[0]);
     native_lock(device); /* Keeps the worker from submitting it. */
@@ -222,7 +222,7 @@ static void a_direct_write_does_not_overtake(void)
     }
     assert(!device->pending && waiting(device) == 1);
     device->bundle.item_ns = 1; /* This test is slow, not its work. */
-    write(&s, source, 20);
+    write_word(&s, source, 20);
     submit_copy(&s, source, results[1]);
     assert(waiting(device) == 2 && atomic_load(&submits) == 1);
     native_unlock(device);
@@ -240,7 +240,7 @@ static void checks_stay_in_submit(void)
     state s;
     native_device *device = begin(&s, 100);
     WGPUBuffer source = plain(&s), destination = plain(&s), result = readable(&s), gone = plain(&s);
-    write(&s, source, 7);
+    write_word(&s, source, 7);
     WGPUCommandBuffer once = copy(&s, source, result), late = copy(&s, gone, result);
     occupy(&s, device, source, destination);
     wgpuDevicePushErrorScope(s.device, WGPUErrorFilter_Validation);
@@ -797,7 +797,7 @@ static void any_failed_allocation_is_settled(void)
         unsigned losses = 0, done[2] = {0};
         wgpuDeviceSetDeviceLostCallback(s.device, count_loss, &losses, NULL);
         WGPUBuffer source = plain(&s), destination = plain(&s), results[2] = {readable(&s), readable(&s)};
-        write(&s, source, 1);
+        write_word(&s, source, 1);
         WGPUCommandBuffer commands[4];
         for (unsigned i = 0; i < 4; ++i) commands[i] = copy(&s, source, i < 2 ? results[i] : destination);
         occupy(&s, device, source, destination);
@@ -805,7 +805,7 @@ static void any_failed_allocation_is_settled(void)
         fail_at = index;
         wgpuQueueSubmit(s.queue, 1, &commands[0]);
         const bool accepted = !s.errors && !losses;
-        write(&s, source, 2);
+        write_word(&s, source, 2);
         wgpuQueueSubmit(s.queue, 3, &commands[1]);
         doeNativeQueueHandOver(s.queue);
         reached = allocations >= fail_at;

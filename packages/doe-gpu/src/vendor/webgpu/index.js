@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isMainThread } from 'node:worker_threads';
 import { globals } from './webgpu-constants.js';
 import { registerNativeProgramProvider } from '../../compute-program-native.js';
 import {
@@ -366,7 +367,7 @@ function ensureLibrary() {
   // A driver may still use its own threads and libraries for submitted work, and
   // the process takes those down when it ends. Nothing can be awaited by then.
   if (!exitWaitRegistered && typeof nativeAddon.waitSubmittedWork === 'function') {
-    process.on('exit', () => { nativeAddon.waitSubmittedWork(EXIT_WAIT_MS); });
+    process.on('exit', () => { nativeAddon.waitSubmittedWork(EXIT_WAIT_MS, isMainThread); });
     exitWaitRegistered = true;
   }
   libraryLoaded = true;
@@ -2492,6 +2493,17 @@ const fullSurfaceBackend = {
     } catch (error) {
       throw pipelineErrorFromError(error, 'GPUDevice.createComputePipeline', readLastErrorFields());
     }
+  },
+  /** A promise, or null where the provider creates pipelines only in the call itself. */
+  deviceCreateComputePipelineAsync(device, shaderNative, entryPoint, layoutNative, constants, label) {
+    return addon.createComputePipelineAsync(
+      assertLiveResource(device, 'GPUDevice.createComputePipelineAsync', 'GPUDevice'),
+      shaderNative,
+      entryPoint,
+      layoutNative,
+      constants,
+      label,
+    );
   },
   deviceCreateBindGroupLayout(device, entries, label) {
     // An externalTexture entry reaches the provider; a GPUTextureView can bind

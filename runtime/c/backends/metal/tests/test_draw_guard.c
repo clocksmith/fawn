@@ -24,7 +24,7 @@ int main(void)
     doe_mtl_context *context=NULL;
     assert(doe_mtl_context_open(calls,&context,NULL)==DOE_MTL_OK);
     doe_mtl_draw_guard_desc desc={.source_version=DOE_MTL_DRAW_GUARD_SOURCE_VERSION,
-        .normalize={"normalize",9,"main",{1,1,1},30},.scan={"scan",4,"main",{64,1,1},30},
+        .normalize={"normalize",9,"main",{1,1,1},30,NULL},.scan={"scan",4,"main",{64,1,1},30,NULL},
         .record_slot=5,.scan_slots={2,4,6},.max_groups_x=2};
     doe_mtl_draw_guard *guard=NULL;
     unsigned baseline=mock.live;

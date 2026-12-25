@@ -3,7 +3,7 @@
 
 /* One constructor owns source encoding, native errors and library creation.
  * Both early native-module validation and actual stage compilation use it. */
-static doe_mtl_status library_create(doe_mtl_objc *runtime, void *device,
+static doe_mtl_status library_create(doe_mtl_objc *runtime, void *device, const doe_outside *outside,
     const char *msl, size_t length, void **out, doe_mtl_error *error) {
     void *cached = doe_mtl_objc_library_lookup(runtime,device,msl,length);
     if (cached) { *out = cached; return DOE_MTL_OK; }
@@ -12,7 +12,9 @@ static doe_mtl_status library_create(doe_mtl_objc *runtime, void *device,
     char *snapshot = doe_mtl_objc_library_source(runtime,msl,length);
     void *source=doe_mtl_objc_string(runtime,snapshot ? snapshot : msl,length), *native_error=NULL;
     if (!source) { free(snapshot); return doe_mtl_fail(DOE_MTL_INVALID_ARGUMENT,"MSL UTF-8 encoding",error); }
+    doe_outside_begin(outside);
     void *library=runtime->library_call(device,runtime->new_library,source,NULL,&native_error);
+    doe_outside_end(outside);
     doe_mtl_objc_void(runtime,source,runtime->release);
     if (library && snapshot) doe_mtl_objc_library_store(runtime,device,snapshot,length,library);
     free(snapshot);
@@ -26,7 +28,7 @@ doe_mtl_status doe_mtl_objc_shader_validate(void *userdata, void *device,
     doe_mtl_objc *runtime=userdata;
     void *pool=doe_mtl_objc_pool(runtime), *library=NULL;
     if (!pool) return doe_mtl_fail(DOE_MTL_NATIVE_FAILURE,"autorelease pool",error);
-    doe_mtl_status status=library_create(runtime,device,source,length,&library,error);
+    doe_mtl_status status=library_create(runtime,device,NULL,source,length,&library,error);
     if (library) doe_mtl_objc_void(runtime,library,runtime->release);
     doe_mtl_objc_drain(runtime,pool);
     return status;
@@ -34,10 +36,10 @@ doe_mtl_status doe_mtl_objc_shader_validate(void *userdata, void *device,
 
 /* Caller owns an autorelease pool. The function owns +1 on success; strings and
  * temporary library ownership never escape this shared stage constructor. */
-doe_mtl_status doe_mtl_objc_function(doe_mtl_objc *runtime, void *device,
+doe_mtl_status doe_mtl_objc_function(doe_mtl_objc *runtime, void *device, const doe_outside *outside,
     const char *msl, size_t length, const char *entrypoint, void **out, doe_mtl_error *error) {
     void *name=NULL, *library=NULL, *function=NULL;
-    doe_mtl_status status=library_create(runtime,device,msl,length,&library,error);
+    doe_mtl_status status=library_create(runtime,device,outside,msl,length,&library,error);
     if (status!=DOE_MTL_OK) return status;
     name=doe_mtl_objc_string(runtime,entrypoint,strlen(entrypoint));
     if (!name) {
@@ -63,7 +65,7 @@ doe_mtl_status doe_mtl_objc_pipeline(void *userdata, void *device,
     void *descriptor = NULL;
     doe_mtl_status status;
     if (pool == NULL) return doe_mtl_fail(DOE_MTL_NATIVE_FAILURE, "autorelease pool", error);
-    status = doe_mtl_objc_function(runtime, device, desc->msl, desc->msl_length, desc->entrypoint, &function, error);
+    status = doe_mtl_objc_function(runtime, device, desc->outside, desc->msl, desc->msl_length, desc->entrypoint, &function, error);
     if (status != DOE_MTL_OK) goto cleanup;
     bool archived = false;
     if (runtime->archives.archive) {
@@ -78,7 +80,9 @@ doe_mtl_status doe_mtl_objc_pipeline(void *userdata, void *device,
     /* Optional cache lookup cannot turn a valid ordinary pipeline into a failure. */
     if (!pipeline) {
         native_error = NULL;
+        doe_outside_begin(desc->outside);
         pipeline = runtime->pipeline_call(device, runtime->new_pipeline, function, &native_error);
+        doe_outside_end(desc->outside);
     }
     if (pipeline == NULL) {
         status = doe_mtl_objc_error(runtime, native_error, "newComputePipelineStateWithFunction:error:", error);

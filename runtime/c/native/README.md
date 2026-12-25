@@ -895,9 +895,15 @@ public release. Projection allocation failure reports OutOfMemory before resourc
 publication. Scoped diagnostic attributes and warnings accumulated before a fatal
 validation error are not promised by this transport. `compilation-diagnostics`
 exercises severity, deferred lifetime and allocation failure without GPU dispatch.
-Compute and render pipeline construction
-is synchronous; the async API delivers its actual result through the requested
-callback mode, not a claimed background compiler. No blanket success stubs or
+`wgpuDeviceCreateComputePipelineAsync` copies its descriptor and creates the
+pipeline on another thread (`src/jobs.c`: at most eight for the process, one
+processor left to the program, ended after two seconds without work). The device
+lock is left while the driver compiles, so other calls on the device go on. The
+caller may change and release what it passed as soon as the call returns. A
+descriptor with extension structures, and a device with a blob store, a snapshot
+or a program journal, whose order is the caller's, is served in the call itself.
+`tests/pipelines_at_once.c` covers this. Render pipelines are still created in
+the call; both deliver through the requested callback mode. No blanket success stubs or
 fallback provider resolution exist. The public advertised limits
 cover the implemented compute/image/graphics path only and do not claim the WebGPU
 Core feature level is complete; adapter/device creation remains experimental.

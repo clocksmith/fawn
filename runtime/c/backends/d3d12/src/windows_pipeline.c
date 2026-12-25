@@ -172,7 +172,7 @@ static doe_dx_status create_compute(doe_dx_native_context *context,
         state.pRootSignature = pipeline->root;
         state.CS.pShaderBytecode = desc->buffers.bytecode;
         state.CS.BytecodeLength = desc->buffers.bytecode_size;
-        status=doe_dx_cached_compute(context,&state,pipeline->root_digest,&pipeline->state,error);
+        status=doe_dx_cached_compute(context,dynamic ? dynamic->outside : NULL,&state,pipeline->root_digest,&pipeline->state,error);
     }
     if (status != DOE_DX_OK) {
         doe_dx_native_pipeline_destroy(pipeline);
