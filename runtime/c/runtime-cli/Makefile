@@ -105,7 +105,8 @@ check-kernel-identity: $(BUILD)/test_kernel_identity
 $(BUILD)/test_texture_cleanup: tests/test_texture_cleanup.c $(CORE) $(RUNTIME) $(CORE_HEADERS) $(RUNTIME_HEADERS) $(NATIVE_LIBRARY) | $(BUILD)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_texture_cleanup.c $(CORE) $(RUNTIME) -L'$(abspath $(NATIVE_BUILD))' \
 	  '$(abspath $(NATIVE_LIBRARY))' '-Wl,-rpath,$(abspath $(NATIVE_BUILD))' $(LDLIBS) -lm \
-	  -Wl,--wrap=wgpuTextureCreateView,--wrap=wgpuTextureViewRelease,--wrap=wgpuDeviceCreateBuffer -o $@
+	  -Wl,--wrap=wgpuTextureCreateView,--wrap=wgpuTextureViewRelease,--wrap=wgpuDeviceCreateBuffer \
+	  -Wl,--wrap=wgpuDeviceCreateBindGroup,--wrap=wgpuTextureAddRef,--wrap=wgpuTextureRelease -o $@
 # Host-only: parsing, rejection, the trace hash chain and SHA-256; no device.
 check-host: $(BUILD)/test_json $(BUILD)/test_stream $(BUILD)/test_trace $(BUILD)/test_sha256 $(BUILD)/test_quirks \
   $(BUILD)/test_numeric
