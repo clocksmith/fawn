@@ -473,6 +473,8 @@ bool native_async_pending(const native_device *device);
 void native_async_submission_settled(native_device *, uint64_t, native_failure);
 native_pending *native_async_take_ready(native_device *);
 void native_async_publish_ready(native_pending *);
+/* A map of `buffer` that unmap or destroy ended. The caller publishes it after unlocking. */
+native_pending *native_async_take_cancelled(native_device *, const doe_resource_buffer *buffer);
 void native_metal_completion_observe(native_device *);
 /* Device mutex held. The worker retires the work submitted so far as it finishes,
  * so that a large buffer destroyed during that work gives its memory back even if

@@ -146,6 +146,15 @@ native_pending *native_async_take_ready(native_device *device)
     return take_ready(device, NULL, false);
 }
 
+native_pending *native_async_take_cancelled(native_device *device, const doe_resource_buffer *buffer)
+{
+    for (const native_pending *p = device->pending; p; p = p->next)
+        if (p->kind == NATIVE_PENDING_ASYNC && p->async->kind == NATIVE_ASYNC_MAP && p->async->event &&
+                p->async->buffer == buffer && !doe_resource_buffer_map_pending(buffer, p->async->generation))
+            return take_ready(device, p->async, false);
+    return NULL;
+}
+
 void native_async_publish_ready(native_pending *pending)
 {
     /* mark_ready may deliver/free the entire operation, including this record.

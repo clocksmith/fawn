@@ -83,6 +83,38 @@ static void cancelled_generation_does_not_replace_new_mapping(state *s)
     wgpuBufferRelease(writable);
 }
 
+/* A caller that is ending collects its events once more and then never again. */
+static void destroying_a_buffer_ends_its_map_while_the_gpu_works(state *s)
+{
+    WGPUBuffer busy = buffer(s, 1024 * sizeof(uint32_t), WGPUBufferUsage_Storage);
+    WGPUComputePipeline spin = pipeline(s, "@group(0) @binding(0) var<storage, read_write> a: array<u32>;"
+        "@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) i: vec3u) {"
+        "for (var k = 0u; k < 400000u; k++) { a[i.x] = a[i.x] * 3u + k; } }");
+    const WGPUBindGroupEntry entry = {.binding=0,.buffer=busy,.size=WGPU_WHOLE_SIZE};
+    WGPUBindGroup bound = group(s, spin, &entry, 1);
+    WGPUCommandEncoder encoder = wgpuDeviceCreateCommandEncoder(s->device, NULL);
+    dispatch(encoder, spin, bound);
+    submit(s, encoder);
+    const struct { WGPUBufferUsage usage; WGPUMapMode mode; } maps[] = {
+        {WGPUBufferUsage_MapWrite | WGPUBufferUsage_CopySrc, WGPUMapMode_Write},
+        {WGPUBufferUsage_MapRead | WGPUBufferUsage_CopyDst, WGPUMapMode_Read},
+    };
+    for (size_t i = 0; i < 2; i++) {
+        WGPUBuffer waiting = buffer(s, 4096, maps[i].usage);
+        map_expectation ended = {.expected=WGPUMapAsyncStatus_Aborted};
+        wgpuBufferMapAsync(waiting, maps[i].mode, 0, 4096, (WGPUBufferMapCallbackInfo){
+            .mode=WGPUCallbackMode_AllowProcessEvents,.callback=map_reply,.userdata1=&ended});
+        wgpuBufferDestroy(waiting);
+        wgpuBufferRelease(waiting);
+        wgpuInstanceProcessEvents(s->instance);
+        assert(ended.called == 1);
+    }
+    work_done(s);
+    wgpuBindGroupRelease(bound);
+    wgpuComputePipelineRelease(spin);
+    wgpuBufferRelease(busy);
+}
+
 int main(void)
 {
     consumer_line_output();
@@ -90,6 +122,7 @@ int main(void)
     consumer_init(&s);
     read_and_queue_obligations(&s);
     cancelled_generation_does_not_replace_new_mapping(&s);
+    destroying_a_buffer_ends_its_map_while_the_gpu_works(&s);
     consumer_finish(&s);
     printf("PASS asynchronous future admission, exact readback and stale generation cancellation %s\n",
         adapter_class_scope());

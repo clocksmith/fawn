@@ -178,6 +178,13 @@ void wgpuBufferDestroy(WGPUBuffer handle)
             native_hand_over_quietly(device);
         if (doe_vk_buffer_evict(payload->handle.vulkan) != DOE_VK_OK) abort();
     }
+    /* A map this ended has nothing to wait for. The worker would report it only
+     * after the GPU's work, when a caller that is ending no longer listens. */
+    for (native_pending *ended; (ended = native_async_take_cancelled(device, buffer));) {
+        native_unlock(device);
+        native_async_publish_ready(ended);
+        native_lock(device);
+    }
     native_unlock(device);
     if (failure.status != NATIVE_OK) {
         char message[NATIVE_FAILURE_MESSAGE_CAPACITY];
