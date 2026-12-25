@@ -123,6 +123,14 @@ lacks.
 `DOE_WEBGPU_LIB` points at a specific Doe library. If it names a missing file,
 nothing loads; there is no fallback.
 
+## Files it writes
+
+Both runtimes keep compiled shaders on disk, so that the next start of an app is
+faster: in `~/.cache/doe/c_shader_translation_cache_v1`, on Windows in
+`%LOCALAPPDATA%\doe\c_shader_translation_cache_v1`. The folder is kept near
+64 MiB, and you can delete it at any time. `DOE_SHADER_CACHE_DIR` names another
+folder; set to an empty value, it switches this off.
+
 ## License
 
 Apache-2.0.

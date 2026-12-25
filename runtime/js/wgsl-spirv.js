@@ -1,6 +1,6 @@
 // SPIR-V 1.3 output for Vulkan 1.1.
 import { checkWGSL } from './wgsl-check.js';
-import { entryProgram, moduleTarget } from './wgsl-module.js';
+import { entryProgram, generatedCode, moduleTarget } from './wgsl-module.js';
 import { buildProgram } from './wgsl-program.js';
 import { entryMetadata } from './wgsl-reflect.js';
 import { SpirvTextures } from './wgsl-spirv-textures.js';
@@ -229,7 +229,8 @@ class SpirvGenerator extends SpirvTextures {
  */
 function generateSPIRV(module, stage) {
   const own = moduleTarget(module), target = isSpirvTarget(own) ? own : SPIRV_TARGET;
-  return { spirv: new SpirvGenerator(entryProgram(module, stage, target)).generate(), entryPoint: ENTRY_NAME };
+  return generatedCode(module, stage, target, () => '', () =>
+    ({ spirv: new SpirvGenerator(entryProgram(module, stage, target)).generate(), entryPoint: ENTRY_NAME }));
 }
 
 /** Parse, check and generate in one call. */

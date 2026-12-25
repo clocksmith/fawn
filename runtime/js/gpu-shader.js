@@ -57,7 +57,7 @@ function createShaderModule(core, rawDescriptor) {
   const code = toUSVString(required(raw.code, 'descriptor.code'));
   const state = { kind: KIND.SHADER_MODULE, label, device: core, valid: false, module: null };
   if (!core.isLost) {
-    state.module = createWGSLModule(code, { features: core.features, target: core.driver.wgslTarget });
+    state.module = createWGSLModule(code, { features: core.features, target: core.driver.wgslTarget, store: core.shaderStore });
     state.valid = state.module.valid;
     if (!state.valid) {
       const first = state.module.messages.find(({ type }) => type === 'error');

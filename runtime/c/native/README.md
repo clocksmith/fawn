@@ -1978,6 +1978,9 @@ pipeline is to be compiled or the program ends. It removes only files with an
 entry's name and the first bytes of an artifact or of a `disk_entry.h` entry, and what a process that ended while
 writing left behind. Entries from before this limit have names without the prefix
 `doe-shader-2-`; nothing reads, counts or removes them.
+The JavaScript runtime keeps its own entries in the same folder, under names of the
+same form (`runtime/js/shader-store.js`). Neither runtime reads the other's, and
+the clean-up of each counts and removes both.
 D3D12 device creation starts one per-device worker thread before the backend
 opens; it computes the same loaded-image identity (byte-identical digest), so the
 hash overlaps descriptor-ring, UPLOAD-heap and compiler-module creation. The first

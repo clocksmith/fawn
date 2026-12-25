@@ -2,7 +2,7 @@
 import { SPACES } from './wgsl-msl-expressions.js';
 import { MSL_TARGET } from './wgsl-msl-target.js';
 import { MetalTextures } from './wgsl-msl-textures.js';
-import { entryProgram, stageOption } from './wgsl-module.js';
+import { entryProgram, generatedCode, reflectWGSL, stageOption } from './wgsl-module.js';
 
 const ENTRY_NAME = 'doe_main';
 const FUNCTIONS = Object.freeze({ vertex: 'vertex', fragment: 'fragment', compute: 'kernel' });
@@ -245,7 +245,9 @@ function generateMSL(module, stage, { slot, sampleMask, depthRangeSlot } = {}) {
     sampleMask: stageOption(stage, 'fragment', 'sampleMask', sampleMask),
     depthRangeSlot: stageOption(stage, 'fragment', 'depthRangeSlot', depthRangeSlot),
   };
-  return emitMetal(entryProgram(module, stage, MSL_TARGET), slot, limits);
+  const slots = () => reflectWGSL(module, stage).bindings.map(({ group, binding }) => slot(group, binding));
+  return generatedCode(module, stage, MSL_TARGET, () => JSON.stringify([slot ? slots() : null, limits]), () =>
+    emitMetal(entryProgram(module, stage, MSL_TARGET), slot, limits));
 }
 
 function emitMetal(program, slot, limits = {}) {

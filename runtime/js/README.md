@@ -13,12 +13,35 @@ To use it in an app, read [C or JavaScript](../../packages/doe-gpu/RUNTIMES.md).
 | Entry | `provider.js`, `host-library.js`, `build-host-library.js` | Picks the backend, the adapter type and the native library; builds that library |
 | Frontend | `gpu-*.js`, `webidl.js` | The WebGPU API: argument conversion, every validation rule, error scopes, object state and the order of work |
 | Compiler | `wgsl*.js` | Reads and checks WGSL, and writes MSL, SPIR-V or HLSL. [Interface](WGSL.md) |
+| Shader cache | `shader-store*.js` | Keeps the compiler's results on disk for the next start |
 | Drivers | `metal-*.js`, `vulkan-*.js`, `d3d12-*.js` | One native device each: memory, barriers, command encoding and completion. [Contract](DRIVER.md) |
 | Native layer | `*-abi.*` | A Node-API addon per backend, which Node, Bun and Deno all load |
 | C callers | `native-abi*` | Lets a C program that uses `webgpu.h` run on this runtime: buffers and compute only |
 
 Two rules hold it together. Nothing invalid reaches a driver, and nothing unsupported is hidden: it is a typed error that names
 the thing.
+
+## Shader cache
+
+`provider.js` gives every adapter a store, and `wgsl-module.js` asks it before it compiles. An entry has all that one shader
+module led to: its entry points and overrides, and for up to 16 stages the reflection and the generated code. With an entry the
+WGSL is not even parsed, unless something is asked that the entry lacks, such as a new constant.
+
+- **What it never does.** It never changes a result or a message. A shader with an error, a warning or an info is not stored, so
+  its messages always come from the compiler. A damaged file, a full disk or a folder without write access means that the shader
+  is compiled again. After the first failed write a process stops trying.
+- **When it writes.** A second after the turn that made a pipeline, so that a first start does not wait for it, one file at a time on
+  Node's threads. What is still waiting when the program ends is written then. Many programs call `process.exit()` as soon as they
+  have their result. A signal within that second, or `terminate()` on a worker, loses what waits.
+- **Names.** A file is named by a digest of the WGSL, the target, the features, the versions of the engine, and the source files of
+  the compiler. `shader-store-identity.js` reads those files once per process. If one of them, or the folder, may have changed since
+  the process loaded it, the process uses no cache: it could store old results under the new name. So there is none in the first
+  start within ten seconds of an edit or an installation. A network drive whose clock is far behind could hide such a change.
+- **A new source file** of the compiler must be named `wgsl-*.js`, and may import only others like it. A test checks that.
+- **Folder and size.** Both are shared with the C runtime, and `shader-store-limit.js` cleans up by the same rules.
+  [What they are](../c/native/README.md).
+
+`DOE_SHADER_CACHE_DIR` names another folder, and an empty value switches the cache off, as the tests here do.
 
 ## Build and test
 

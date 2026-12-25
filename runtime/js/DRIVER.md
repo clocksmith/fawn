@@ -35,6 +35,9 @@ are gone, so later results would be wrong. `cause` is then the error of that sub
 before the loss. Accepted work still ends, and `close()` waits for it.
 After that the frontend only calls `destroy*`, `release*` and `close`.
 
+An adapter may also have a `shaderStore`, which keeps the compiler's results for the next start. `provider.js` sets it; a driver has
+nothing to do with it.
+
 ## Rules for every driver call
 
 * **Synchronous.** Methods return their result directly. Only `mapBuffer`, `onSubmittedWorkDone`, `close` and the

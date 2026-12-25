@@ -166,8 +166,8 @@ class InternalPasses {
   // === Pipelines, made on first use ===
 
   createPipeline(code, entryPoint, types) {
-    const { driver, features } = this.core;
-    const module = createWGSLModule(code, { features, target: driver.wgslTarget });
+    const { driver, features, shaderStore } = this.core;
+    const module = createWGSLModule(code, { features, target: driver.wgslTarget, store: shaderStore });
     if (!module.valid) {
       throw new DriverError(
         DRIVER_ERROR.UNSUPPORTED,

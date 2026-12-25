@@ -6,12 +6,15 @@ same evaluated entry point, which the module keeps.
 ## Once per shader module
 
 ```js
-const module = createWGSLModule(code, { features, target }); // features: iterable of WebGPU feature names
+const module = createWGSLModule(code, { features, target, store }); // features: iterable of WebGPU feature names
 ```
 
 `target` is the language the driver will generate: `SPIRV_TARGET` (the default), `SPIRV_ROBUST_TARGET`, `MSL_TARGET` or
 `HLSL_TARGET`. Reflection then lowers each entry point once, in the form the generator needs. A module still works with
 every generator, but another target lowers the entry point again.
+
+`store` is optional: a `ShaderStore` of `shader-store.js`, or anything with its `entry(kind, texts)` and `save(entry)`. Results then
+come from there when they are known, and go there when they are new. The compiler itself reads no files.
 
 | Field | Contents |
 | --- | --- |

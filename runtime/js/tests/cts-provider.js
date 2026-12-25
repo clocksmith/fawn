@@ -2,6 +2,8 @@
 import * as constants from '../gpu-constants.js';
 import { createGPU, interfaces } from '../provider.js';
 
+process.env.DOE_SHADER_CACHE_DIR ??= ''; // tests do not fill the user's own shader cache
+
 /** The value of a `name=value` provider flag, or undefined. */
 const flagValue = (flags, name) => flags.find(flag => flag.startsWith(`${name}=`))?.slice(name.length + 1);
 

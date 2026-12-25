@@ -21,6 +21,7 @@ import { GPUSampler } from './gpu-sampler.js';
 import { GPUCompilationInfo, GPUCompilationMessage, GPUShaderModule } from './gpu-shader.js';
 import { GPUExternalTexture, GPUTexture, GPUTextureView } from './gpu-texture.js';
 import { BACKENDS, currentHost, hostBackend, platformBackend, resolveHostLibrary } from './host-library.js';
+import './shader-store-identity.js'; // notes now which files this process runs
 import { checkWGSL } from './wgsl-check.js';
 import { WGSLError } from './wgsl-error.js';
 import { LANGUAGE_FEATURES } from './wgsl-names.js';
@@ -63,16 +64,25 @@ function resolveHost(options = {}) {
   });
 }
 
+/** The shader cache on disk, or null. A program that switched it off does not load it either. */
+async function openStore() {
+  if (process.env.DOE_SHADER_CACHE_DIR === '') return null;
+  const { openShaderStore } = await import('./shader-store.js');
+  return openShaderStore();
+}
+
 /** A GPU for this machine. Options: backend, adapterType ("hardware" or "software") and abiPath. */
 function createGPU(options) {
   const { module, libraryPath, adapterType } = resolveHost(options);
   return adapters.createGPUObject(async ({ forceFallbackAdapter, powerPreference }) => {
     const { openAdapter } = await import(`./${module}`);
-    return openAdapter({
+    const adapter = await openAdapter({
       abiPath: libraryPath,
       powerPreference,
       adapterType: forceFallbackAdapter ? 'software' : adapterType,
     });
+    if (adapter) adapter.shaderStore = await openStore();
+    return adapter;
   }, languageFeatures);
 }
 

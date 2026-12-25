@@ -4,6 +4,8 @@ import { createHash } from 'node:crypto';
 import { createGPU } from '../provider.js';
 import { graphics, interpolatedGraphics } from './wgsl-graphics.js';
 
+process.env.DOE_SHADER_CACHE_DIR ??= ''; // tests do not fill the user's own shader cache
+
 const hardware = process.argv.includes('--hardware');
 const adapterType = hardware ? 'hardware' : 'software';
 const gpu = createGPU({ backend: 'vulkan', adapterType });

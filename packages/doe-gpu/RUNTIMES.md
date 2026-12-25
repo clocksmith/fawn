@@ -72,6 +72,10 @@ One build serves Node, Bun and Deno. It needs:
 
 It uses a hardware adapter. `DOE_JS_ADAPTER_TYPE=software` selects a CPU one, on Linux and Windows only.
 
+Like C, it keeps compiled shaders on disk for the next start.
+[Where, and how to switch it off](https://github.com/clocksmith/fawn/blob/main/packages/doe-gpu/README.md#files-it-writes). Deno
+needs the permission to read and write that folder; without it there is no cache, and no question.
+
 ## What works where
 
 The integration tests of this package run on both runtimes, and

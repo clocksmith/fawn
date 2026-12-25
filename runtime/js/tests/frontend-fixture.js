@@ -6,6 +6,7 @@ import { GPUBufferUsage, GPUMapMode } from '../gpu-constants.js';
 import { createGPU, resolveHost } from '../provider.js';
 import { testUnless } from './test-unless.js';
 
+process.env.DOE_SHADER_CACHE_DIR ??= ''; // tests do not fill the user's own shader cache
 const { MAP_READ, COPY_DST } = GPUBufferUsage;
 const ROW_BYTES = 256;
 

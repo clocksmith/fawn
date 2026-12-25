@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { createGPU } from '../provider.js';
 
+process.env.DOE_SHADER_CACHE_DIR ??= ''; // tests do not fill the user's own shader cache
+
 /** `route` is "vulkan-software", "d3d12-hardware" and so on; "metal" has hardware only. */
 function hostOptions(route) {
   const [backend, adapterType = 'hardware'] = route.split('-');

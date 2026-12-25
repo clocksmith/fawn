@@ -14,11 +14,12 @@ const INTERFACE_LABELS = Object.freeze({
 });
 
 class DeviceCore {
-  constructor({ driver, features, limits, isSoftware }) {
+  constructor({ driver, features, limits, isSoftware, shaderStore = null }) {
     this.driver = driver;
     this.features = features;
     this.limits = limits;
     this.isSoftware = isSoftware;
+    this.shaderStore = shaderStore;
     this.target = null; // the public GPUDevice, set once
     this.lostInfo = null;
     this.lost = new Promise(resolve => { this.resolveLost = resolve; });
