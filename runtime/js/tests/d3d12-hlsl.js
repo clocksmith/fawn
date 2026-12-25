@@ -13,22 +13,19 @@ const KEEP = Object.freeze({ compare: 'always', failOp: 'keep', depthFailOp: 'ke
 const PRIMITIVE = Object.freeze({ topology: 'triangle-list', stripIndexFormat: null, frontFace: 'ccw', cullMode: 'none', unclippedDepth: false });
 const VERTEX = 1, FRAGMENT = 2, COMPUTE = 4;
 
-/** The parts of a driver that pipelines use, with shaders that are HLSL already. */
-function withHLSL({ native, device, shaders }) {
-  const get = ({ hlsl, profile }) => shaders.translated({ hlsl, entryPoint: 'main', targetProfile: profile });
-  return { native, device, shaders: { get, command: (...words) => shaders.command(...words) } };
-}
-const stageOf = (hlsl, profile) => ({ stage: { hlsl, profile, reflection: { inputs: [], outputs: [] } } });
+/** What the driver's shaders give for a stage, from HLSL instead of WGSL. */
+const codeOf = ({ shaders }, hlsl, targetProfile) =>
+  shaders.finish({ hlsl, entryPoint: 'main', targetProfile, key: `${targetProfile} main\n${hlsl}` });
 
 const depthState = (rest) => ({ format: 'depth32float', depthWriteEnabled: false, depthCompare: 'always', stencilFront: KEEP, stencilBack: KEEP,
   stencilReadMask: 0xffffffff, stencilWriteMask: 0xffffffff, depthBias: 0, depthBiasSlopeScale: 0, depthBiasClamp: 0, ...rest });
 
 function pipeline(driver, { vertex = FULL, fragment = WHITE, buffers = [], targets = [NO_BLEND], primitive = {}, depthStencil = null,
   multisample = {}, layouts = [], immediateSize = 0 } = {}) {
-  return createRenderPipeline(withHLSL(driver), { layout: driver.createPipelineLayout({ label: '', bindGroupLayouts: layouts, immediateSize }),
-    vertex: { ...stageOf(vertex, 'vs_6_0'), buffers }, primitive: { ...PRIMITIVE, ...primitive }, depthStencil,
-    multisample: { count: 1, mask: 0xffffffff, alphaToCoverageEnabled: false, ...multisample },
-    fragment: fragment && { ...stageOf(fragment, 'ps_6_0'), targets } });
+  return createRenderPipeline(driver, { layout: driver.createPipelineLayout({ label: '', bindGroupLayouts: layouts, immediateSize }),
+    vertex: { buffers }, primitive: { ...PRIMITIVE, ...primitive }, depthStencil,
+    multisample: { count: 1, mask: 0xffffffff, alphaToCoverageEnabled: false, ...multisample }, fragment: fragment && { targets } },
+  [codeOf(driver, vertex, 'vs_6_0'), ...(fragment ? [codeOf(driver, fragment, 'ps_6_0')] : [])]);
 }
 
 /** Bind group entries are `{ kind, buffer | view | sampler }` plus what the layout needs, at bindings 0 and up. */
@@ -43,8 +40,8 @@ function bind(driver, entries, visibility) {
 /** Run one workgroup of `body`. */
 function runHLSL(driver, declarations, body, entries) {
   const { layout, group } = bind(driver, entries, COMPUTE);
-  const { stage } = stageOf(`${declarations}\n[numthreads(1, 1, 1)] void main() { ${body} }`, 'cs_6_0');
-  const pipelineState = createComputePipeline(withHLSL(driver), { layout: driver.createPipelineLayout({ label: '', bindGroupLayouts: [layout], immediateSize: 0 }), compute: stage });
+  const code = codeOf(driver, `${declarations}\n[numthreads(1, 1, 1)] void main() { ${body} }`, 'cs_6_0');
+  const pipelineState = createComputePipeline(driver, { layout: driver.createPipelineLayout({ label: '', bindGroupLayouts: [layout], immediateSize: 0 }) }, [code]);
   submit(driver, ...inPass(C.SET_COMPUTE_PIPELINE, pipelineState, C.SET_BIND_GROUP, 0, group, 0, C.DISPATCH, 1, 1, 1));
 }
 
