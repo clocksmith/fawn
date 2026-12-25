@@ -24,6 +24,8 @@ struct StageWorkspace {
     InterfaceAttribute *attributes; StageInterface *interfaces; StageEntry *entries;
     uint32_t attribute_capacity, interface_capacity, attribute_count, interface_count;
 };
+/* Adds count items of width bytes at the next aligned offset; false when size_t cannot hold the total. */
+bool storage_append(size_t *bytes, size_t count, size_t width, size_t alignment);
 bool stage_layout(const DoeCompilerStageCapacities *, CompilerLimits *, size_t *, size_t *);
 void stage_bind(Source *, void *, const DoeCompilerStageCapacities *, size_t);
 bool stage_graphics(const FunctionRecord *);

@@ -33,16 +33,6 @@ static bool same_sources(const doe_runtime *timed, const doe_runtime *graph)
     return true;
 }
 
-static const doe_kernel_binding *target(const doe_command *command, const doe_output_oracle *oracle)
-{
-    for (size_t i = 0; i < command->as.dispatch.binding_count; i++) {
-        const doe_kernel_binding *binding = &command->as.dispatch.bindings[i];
-        if (binding->group == oracle->group && binding->binding == oracle->binding && binding->resource == DOE_RESOURCE_BUFFER)
-            return binding;
-    }
-    return NULL;
-}
-
 bool doe_oracle_validate(doe_runtime *timed_runtime, const doe_runtime_options *options,
     const doe_stream *stream, doe_oracle_evidence *evidence, char *message, size_t capacity)
 {
@@ -114,7 +104,7 @@ bool doe_oracle_validate(doe_runtime *timed_runtime, const doe_runtime_options *
                 matches = !strcmp(evidence->actual_sha256, oracle.expected_sha256);
             } else snprintf(message, capacity, "isolated oracle command %zu: %s: %s", i, execution.status_code, execution.message);
         } else {
-            const doe_kernel_binding *binding = target(command, &oracle);
+            const doe_kernel_binding *binding = doe_oracle_binding(command, &oracle);
             uint8_t *bytes = NULL;
             if (!binding) {
                 snprintf(message, capacity, "oracle target binding disappeared at command %zu", i);

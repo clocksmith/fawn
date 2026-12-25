@@ -7,14 +7,6 @@
 #include <errno.h>
 #include <string.h>
 
-static bool append(size_t *bytes, size_t count, size_t width, size_t alignment) {
-    const size_t padding = (alignment - *bytes % alignment) % alignment;
-    if (*bytes > SIZE_MAX - padding) return false;
-    *bytes += padding;
-    if (count > (SIZE_MAX - *bytes) / width) return false;
-    *bytes += count * width;
-    return true;
-}
 bool specialization_layout(uint32_t target, const DoeCompilerSpecializationCapacities *caps,
                            size_t *base, DoeCompilerWorkspaceRequirements *requirements) {
     if (caps == NULL || caps->overrides >= UINT32_MAX) return false;
@@ -25,14 +17,14 @@ bool specialization_layout(uint32_t target, const DoeCompilerSpecializationCapac
         *requirements = (DoeCompilerWorkspaceRequirements){bytes, _Alignof(max_align_t)};
     } else if (!compiler_text_workspace(target, &caps->target, requirements)) return false;
     size_t bytes = requirements->size_bytes;
-    if (!append(&bytes, 0u, 1u, _Alignof(OverrideRecord))) return false;
+    if (!storage_append(&bytes, 0u, 1u, _Alignof(OverrideRecord))) return false;
     *base = bytes;
     const DoeCompilerTypedCapacities *typed = &caps->target.stages.module.typed;
-    if (!append(&bytes, caps->overrides, sizeof(OverrideRecord), _Alignof(OverrideRecord)) ||
-        !append(&bytes, typed->tokens / 6u, sizeof(uint32_t), _Alignof(uint32_t)) ||
-        !append(&bytes, typed->tokens / 8u, 1u, 1u) ||
-        !append(&bytes, caps->target.stages.module.entries, 6u * sizeof(uint32_t), _Alignof(uint32_t)) ||
-        !append(&bytes, typed->tokens / 8u, 2u * sizeof(uint32_t), _Alignof(uint32_t))) return false;
+    if (!storage_append(&bytes, caps->overrides, sizeof(OverrideRecord), _Alignof(OverrideRecord)) ||
+        !storage_append(&bytes, typed->tokens / 6u, sizeof(uint32_t), _Alignof(uint32_t)) ||
+        !storage_append(&bytes, typed->tokens / 8u, 1u, 1u) ||
+        !storage_append(&bytes, caps->target.stages.module.entries, 6u * sizeof(uint32_t), _Alignof(uint32_t)) ||
+        !storage_append(&bytes, typed->tokens / 8u, 2u * sizeof(uint32_t), _Alignof(uint32_t))) return false;
     requirements->size_bytes = bytes;
     return true;
 }

@@ -89,6 +89,8 @@ doe_mtl_status doe_mtl_use_texture(doe_mtl_commands *commands,
 doe_mtl_texture_use *doe_mtl_recording_texture_use(const doe_mtl_commands *commands,
     const doe_mtl_texture *texture);
 void doe_mtl_texture_region_initialize(doe_mtl_texture_use *use, doe_mtl_texture_region region);
+/* Empties the slots that these bindings name, and the counts. */
+void doe_mtl_clear_named_slots(const doe_mtl_render_bindings *bindings, doe_mtl_native_resources *native);
 doe_mtl_status doe_mtl_immediates_preflight(doe_mtl_immediate_binding binding,
     uint32_t sizes_slot, doe_mtl_native_resources *native);
 doe_mtl_status doe_mtl_image_bindings_preflight(doe_mtl_commands *commands,

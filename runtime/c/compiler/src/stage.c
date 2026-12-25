@@ -3,7 +3,7 @@
 #include "stage.h"
 #include <string.h>
 
-static bool append_storage(size_t *bytes, size_t count, size_t width, size_t alignment) {
+bool storage_append(size_t *bytes, size_t count, size_t width, size_t alignment) {
     const size_t padding = (alignment - *bytes % alignment) % alignment;
     if (*bytes > SIZE_MAX - padding) return false;
     *bytes += padding;
@@ -16,10 +16,10 @@ bool stage_layout(const DoeCompilerStageCapacities *caps, CompilerLimits *limits
     if (caps == NULL || caps->interface_attributes >= UINT32_MAX || caps->stage_interfaces >= UINT32_MAX ||
         !compiler_module_layout(&caps->module, limits, base)) return false;
     *bytes = *base;
-    return append_storage(bytes, 1u, sizeof(StageWorkspace), _Alignof(StageWorkspace)) &&
-        append_storage(bytes, caps->interface_attributes, sizeof(InterfaceAttribute), _Alignof(InterfaceAttribute)) &&
-        append_storage(bytes, caps->stage_interfaces, sizeof(StageInterface), _Alignof(StageInterface)) &&
-        append_storage(bytes, caps->module.entries, sizeof(StageEntry), _Alignof(StageEntry));
+    return storage_append(bytes, 1u, sizeof(StageWorkspace), _Alignof(StageWorkspace)) &&
+        storage_append(bytes, caps->interface_attributes, sizeof(InterfaceAttribute), _Alignof(InterfaceAttribute)) &&
+        storage_append(bytes, caps->stage_interfaces, sizeof(StageInterface), _Alignof(StageInterface)) &&
+        storage_append(bytes, caps->module.entries, sizeof(StageEntry), _Alignof(StageEntry));
 }
 /* The checked layout above and these typed records share natural alignments:
  * base is eight-byte aligned, and every following record is a multiple of four. */

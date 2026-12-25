@@ -23,7 +23,7 @@ doe_mtl_status doe_mtl_use_compute_pipeline(doe_mtl_commands *commands,
     return DOE_MTL_OK;
 }
 
-static void clear_compute_slots(const doe_mtl_render_bindings *bindings, doe_mtl_native_resources *native) {
+void doe_mtl_clear_named_slots(const doe_mtl_render_bindings *bindings, doe_mtl_native_resources *native) {
     size_t i;
     for (i = 0; i < bindings->buffer_count && bindings->buffers != NULL; ++i)
         if (bindings->buffers[i].slot < DOE_MTL_BUFFER_SLOTS)
@@ -166,7 +166,7 @@ doe_mtl_status doe_mtl_commands_compute_batch(doe_mtl_commands *commands,
         same_previous = d != 0 && pipeline == dispatches[d - 1].pipeline &&
             doe_mtl_render_bindings_same(&current, &steps[d - 1].resources);
         if (!same_previous) {
-            clear_compute_slots(&current, &scratch);
+            doe_mtl_clear_named_slots(&current, &scratch);
             status = doe_mtl_buffer_bindings_preflight(commands, step->buffers, step->buffer_count,
                 pipeline->sizes_slot, 0, scratch.buffers);
             if (status == DOE_MTL_OK)
@@ -216,7 +216,7 @@ doe_mtl_status doe_mtl_commands_compute_batch(doe_mtl_commands *commands,
     } else {
         for (d = 0; d < count && status == DOE_MTL_OK; ++d) {
             if (steps[d].repeat == 0) continue;
-            clear_compute_slots(&steps[d].resources, &scratch);
+            doe_mtl_clear_named_slots(&steps[d].resources, &scratch);
             status = doe_mtl_buffer_bindings_preflight(commands, steps[d].resources.buffers,
                 steps[d].resources.buffer_count, steps[d].sizes_slot, 0, scratch.buffers);
             if (status == DOE_MTL_OK)

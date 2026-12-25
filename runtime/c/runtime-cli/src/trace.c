@@ -89,19 +89,19 @@ bool doe_trace_write_string(FILE *out, const char *text)
     return fputc('"', out) != EOF;
 }
 
-static bool write_semantic_string(FILE *out, const char *key, const char *value)
+bool doe_trace_write_optional_string(FILE *out, const char *key, const char *value)
 {
     return !value || (fprintf(out, ",\"%s\":", key) >= 0 && doe_trace_write_string(out, value));
 }
 
 bool doe_trace_write_semantic(FILE *out, const doe_semantic *semantic)
 {
-    return write_semantic_string(out, "semanticOpId", semantic->op_id) &&
-        write_semantic_string(out, "semanticStage", semantic->stage) &&
-        write_semantic_string(out, "semanticPhase", semantic->phase) &&
+    return doe_trace_write_optional_string(out, "semanticOpId", semantic->op_id) &&
+        doe_trace_write_optional_string(out, "semanticStage", semantic->stage) &&
+        doe_trace_write_optional_string(out, "semanticPhase", semantic->phase) &&
         (!semantic->has_token_index || fprintf(out, ",\"semanticTokenIndex\":%" PRIu32, semantic->token_index) >= 0) &&
         (!semantic->has_layer_index || fprintf(out, ",\"semanticLayerIndex\":%" PRIu32, semantic->layer_index) >= 0) &&
-        write_semantic_string(out, "semanticExecutionPlanHash", semantic->execution_plan_hash);
+        doe_trace_write_optional_string(out, "semanticExecutionPlanHash", semantic->execution_plan_hash);
 }
 
 /* The execution fields that end every row, then the row's closing brace. */

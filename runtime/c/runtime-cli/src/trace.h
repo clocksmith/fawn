@@ -54,6 +54,8 @@ bool doe_trace_write_dispatch_fields(FILE *out, const doe_command *command);
 
 /* Writes a JSON string literal with the required escapes. */
 bool doe_trace_write_string(FILE *out, const char *text);
+/* Writes ,"key":value, or nothing for a NULL value. */
+bool doe_trace_write_optional_string(FILE *out, const char *key, const char *value);
 /* Writes ,"semanticOpId":... for each present semantic field, in
  * doe-zig-runtime's order (op id, stage, phase, token, layer, plan hash). */
 bool doe_trace_write_semantic(FILE *out, const doe_semantic *semantic);

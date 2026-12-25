@@ -25,24 +25,11 @@ static bool attachment_alias(const doe_mtl_render_pass_desc *pass, const doe_mtl
 }
 /* The checks below read only the slots these bindings name (duplicate
  * detection) and the counts: clearing those replaces zeroing every slot. */
-static void clear_named_slots(const doe_mtl_render_bindings *bindings, doe_mtl_native_resources *native) {
-    size_t i;
-    for (i = 0; i < bindings->buffer_count && bindings->buffers != NULL; ++i)
-        if (bindings->buffers[i].slot < DOE_MTL_BUFFER_SLOTS)
-            native->buffers[bindings->buffers[i].slot] = (doe_mtl_native_binding){0};
-    for (i = 0; i < bindings->texture_count && bindings->textures != NULL; ++i)
-        if (bindings->textures[i].slot < DOE_MTL_TEXTURE_SLOTS) native->textures[bindings->textures[i].slot] = NULL;
-    for (i = 0; i < bindings->sampler_count && bindings->samplers != NULL; ++i)
-        if (bindings->samplers[i].slot < DOE_MTL_SAMPLER_SLOTS) native->samplers[bindings->samplers[i].slot] = NULL;
-    native->immediate_size = 0;
-    native->texture_count = 0;
-    native->sampler_count = 0;
-}
 static doe_mtl_status bindings_check(doe_mtl_commands *commands, const doe_mtl_render_pass_desc *pass,
     const doe_mtl_render_bindings *bindings, uint32_t sizes_slot, uint32_t streams, doe_mtl_native_resources *native) {
     size_t i;
     doe_mtl_status status;
-    clear_named_slots(bindings, native);
+    doe_mtl_clear_named_slots(bindings, native);
     status = doe_mtl_buffer_bindings_preflight(commands, bindings->buffers,
         bindings->buffer_count, sizes_slot, streams, native->buffers);
     if (status != DOE_MTL_OK) return status;

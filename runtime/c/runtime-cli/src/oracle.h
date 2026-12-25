@@ -15,6 +15,8 @@ typedef struct doe_oracle_evidence {
     double max_absolute_error, max_relative_error;
 } doe_oracle_evidence;
 
+/* The buffer binding of a kernel dispatch that the oracle checks, or NULL. */
+const doe_kernel_binding *doe_oracle_binding(const doe_command *command, const doe_output_oracle *oracle);
 /* Shape/target validation, plus reference-file size and digest validation when
  * validate_files is true. No device is created. */
 bool doe_oracle_preflight(const doe_stream *stream, bool validate_files, char *message, size_t capacity);

@@ -44,7 +44,7 @@ static bool reference_bytes(const doe_output_oracle *oracle, size_t size, uint8_
     return true;
 }
 
-static const doe_kernel_binding *target_binding(const doe_command *command, const doe_output_oracle *oracle)
+const doe_kernel_binding *doe_oracle_binding(const doe_command *command, const doe_output_oracle *oracle)
 {
     for (size_t i = 0; i < command->as.dispatch.binding_count; i++) {
         const doe_kernel_binding *binding = &command->as.dispatch.bindings[i];
@@ -61,7 +61,7 @@ bool doe_oracle_preflight(const doe_stream *stream, bool validate_files, char *m
         if (command->kind != DOE_COMMAND_KERNEL_DISPATCH || !command->as.dispatch.oracle) continue;
         doe_output_oracle oracle;
         if (!doe_output_oracle_parse(command->as.dispatch.oracle, &oracle, message, capacity)) return false;
-        const doe_kernel_binding *binding = target_binding(command, &oracle);
+        const doe_kernel_binding *binding = doe_oracle_binding(command, &oracle);
         if (!binding || binding->buffer_size == 0 || binding->buffer_size == UINT64_MAX || binding->buffer_size > SIZE_MAX || binding->buffer_size % 4 || binding->buffer_offset % 4 ||
             binding->buffer_offset > UINT64_MAX - binding->buffer_size) {
             snprintf(message, capacity, "command %zu oracle needs an explicit nonempty aligned buffer range", i);

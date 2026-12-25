@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "plan_proof.h"
+#include "oracle.h"
 #include "sha256.h"
 #include "trace.h"
 #include <inttypes.h>
@@ -68,16 +69,6 @@ bool doe_plan_proof_capture(doe_plan_proof *proof, doe_runtime *runtime, size_t 
     return true;
 }
 
-static const doe_kernel_binding *oracle_target(const doe_command *command, const doe_output_oracle *oracle)
-{
-    for (size_t i = 0; i < command->as.dispatch.binding_count; i++) {
-        const doe_kernel_binding *binding = &command->as.dispatch.bindings[i];
-        if (binding->group == oracle->group && binding->binding == oracle->binding && binding->resource == DOE_RESOURCE_BUFFER)
-            return binding;
-    }
-    return NULL;
-}
-
 static bool reserve(doe_plan_proof *proof)
 {
     if (proof->count < proof->capacity) return true;
@@ -96,7 +87,7 @@ bool doe_plan_proof_observe(doe_plan_proof *proof, doe_runtime *runtime, size_t 
     *matched = false;
     doe_output_oracle oracle;
     if (!doe_output_oracle_parse(command->as.dispatch.oracle, &oracle, message, capacity)) return false;
-    const doe_kernel_binding *binding = oracle_target(command, &oracle);
+    const doe_kernel_binding *binding = doe_oracle_binding(command, &oracle);
     if (!binding || binding->buffer_size == 0 || binding->buffer_size == UINT64_MAX || binding->buffer_size > SIZE_MAX) {
         snprintf(message, capacity, "command %zu oracle binding %u.%u has no explicit buffer range", seq, oracle.group,
             oracle.binding);
@@ -160,11 +151,6 @@ static bool write_observation(FILE *out, const doe_plan_observation *item)
 }
 
 /* The package executors' readbackCaptures record, keyed by plan step. */
-static bool write_optional_string(FILE *out, const char *key, const char *value)
-{
-    return !value || (fprintf(out, ",\"%s\":", key) >= 0 && doe_trace_write_string(out, value));
-}
-
 static bool write_capture(FILE *out, const doe_plan_capture_observation *item)
 {
     const doe_plan_capture *capture = item->capture;
@@ -172,9 +158,9 @@ static bool write_capture(FILE *out, const doe_plan_capture_observation *item)
         PRIu64 "\",\"byteLength\":%" PRIu64 ",\"sha256\":\"%s\"", item->step, item->step, item->step, capture->handle,
         capture->size, item->sha256) >= 0;
     if (ok && item->has_u32) ok = fprintf(out, ",\"decodedU32Le\":%" PRIu32, item->u32) >= 0;
-    ok = ok && write_optional_string(out, "semanticOpId", capture->op_id) &&
-        write_optional_string(out, "semanticStage", capture->stage) &&
-        write_optional_string(out, "semanticPhase", capture->phase);
+    ok = ok && doe_trace_write_optional_string(out, "semanticOpId", capture->op_id) &&
+        doe_trace_write_optional_string(out, "semanticStage", capture->stage) &&
+        doe_trace_write_optional_string(out, "semanticPhase", capture->phase);
     if (ok && capture->has_token_index) ok = fprintf(out, ",\"semanticTokenIndex\":%" PRIu32, capture->token_index) >= 0;
     return ok && fprintf(out, ",\"captureSourceBufferId\":\"%" PRIu64 "\",\"captureOffset\":%" PRIu64
         ",\"captureSize\":%" PRIu64 ",\"captureScope\":\"same-execution\"}", capture->handle, capture->offset,
