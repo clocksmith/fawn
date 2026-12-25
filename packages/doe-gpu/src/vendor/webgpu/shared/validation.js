@@ -873,8 +873,8 @@ function normalizePrimitiveState(primitive, path = 'GPUDevice.createRenderPipeli
 }
 
 function normalizeBlendComponent(component, path, label) {
-  if (component == null) return undefined;
-  const { operation, srcFactor, dstFactor } = assertObject(component, path, label);
+  if (component === undefined) failType(path, `${label} is required`);
+  const { operation, srcFactor, dstFactor } = component === null ? {} : assertObject(component, path, label);
   return {
     operation: normalizeKnownEnum(operation, 'add', BLEND_OPERATIONS, path, `${label}.operation`),
     srcFactor: normalizeKnownEnum(srcFactor, 'one', BLEND_FACTORS, path, `${label}.srcFactor`),
@@ -883,11 +883,11 @@ function normalizeBlendComponent(component, path, label) {
 }
 
 function normalizeBlendState(blend, path, label) {
-  if (blend == null) return undefined;
-  const { color, alpha } = assertObject(blend, path, label);
+  if (blend === undefined) return undefined;
+  const { alpha, color } = blend === null ? {} : assertObject(blend, path, label);
   return {
-    color: normalizeBlendComponent(color, path, `${label}.color`),
     alpha: normalizeBlendComponent(alpha, path, `${label}.alpha`),
+    color: normalizeBlendComponent(color, path, `${label}.color`),
   };
 }
 

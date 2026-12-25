@@ -48,8 +48,15 @@ for (const [name, descriptor] of Object.entries(pipelines)) {
   await assert.rejects(device.createRenderPipelineAsync(descriptor), TypeError, name);
 }
 
-// Null in the place of a dictionary is an empty one, so its defaults apply.
+// Null in the place of a dictionary is an empty one: a blend component has defaults for every member, but a blend state
+// needs both its components.
 device.createRenderPipeline(pipeline((_, target) => { target.blend = { color: null, alpha: {} }; }));
+device.createRenderPipeline(pipeline((_, target) => { target.blend = undefined; }));
+for (const blend of [null, {}, { color: {} }, { alpha: {} }]) {
+  const descriptor = pipeline((_, target) => { target.blend = blend; });
+  assert.throws(() => device.createRenderPipeline(descriptor), TypeError, JSON.stringify(blend));
+  await assert.rejects(device.createRenderPipelineAsync(descriptor), TypeError, JSON.stringify(blend));
+}
 
 const renderPass = values => device.createCommandEncoder().beginRenderPass({
   colorAttachments: [{ view: texture.createView(), loadOp: 'load', storeOp: 'store', ...values }],
