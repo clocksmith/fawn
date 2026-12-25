@@ -30,8 +30,10 @@ for their fields and values.
 
 ## Continuous integration
 
-Ordinary pushes to `main` and pull requests run one focused CPU job in
-[CI](../.github/workflows/ci.yml). The compiler job builds the C compiler shared library with the
+Ordinary pushes to `main` and pull requests run two CPU jobs in
+[CI](../.github/workflows/ci.yml). The first checks C and JavaScript style and
+runs the C compiler's named tests. The second checks component charters, tool and
+package surfaces, config schemas and documentation links. The compiler job also builds the C compiler shared library with the
 owner's strict GCC flags, link the existing native consumer against it, and
 compile the unchanged residual WGSL kernel. The consumer asserts successful
 compilation, SPIR-V header/size, entry point, workgroup size, and all three
@@ -45,10 +47,9 @@ runtime/c/compiler/build/native_consumer bench/inference-pipeline/kernels/residu
 This is a host-side shared-library/ABI smoke, not GPU execution, full WGSL
 semantics, production promotion or release qualification. There is no matrix,
 external SDK download, model call, or service credential in this build job.
-The benchmark inventory/view and C proc-surface regression controls, the import
-and component ownership checks, and the generated inventory freshness check
-(`python3 bench/cli.py inventory --check`) no longer run automatically; a stale
-inventory does not fail CI. The [benchmark front door](../bench/README.md)
+The benchmark inventory/view and C proc-surface regression controls and the
+generated inventory freshness check (`python3 bench/cli.py inventory --check`)
+do not run automatically; a stale inventory does not fail CI. The [benchmark front door](../bench/README.md)
 owns those local commands.
 
 The separate [publication hygiene](../.github/workflows/publication-hygiene.yml)
@@ -62,7 +63,7 @@ privacy lint with `python3 scripts/check-publication-hygiene.py --base-ref <comm
 omit the option for the full scan. Existing path patterns and exemptions are
 unchanged; this is a private-path lint, not a credential/secret detector.
 
-The full C compiler tests, Lean proof, JavaScript package surface, Windows
+The C compiler tests that CI does not name, Lean proof, JavaScript package surface, Windows
 package and upstream quirk-mining workflows are dispatched by hand; they do not
 run on push, PR or a schedule. Explicitly run the relevant workflow or focused
 owner command when changing that surface. Full compiler/runtime suites,
