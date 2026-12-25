@@ -28,12 +28,13 @@ inline payload-copy lifetime, all delivery modes, self-wait while registered,
 last-reference destruction after the outer queue call, and actual pthread
 publication. Ownerless reentry establishes callback-before-legacy-ID order.
 
-`test_faults.c` uses link wrapping at the accepted queue boundary. It injects
+`test_faults.c` replaces five futures functions at the accepted queue boundary;
+`make check-faults` renames the calls at compile time, so any linker will do. It injects
 identity exhaustion, registration failure, post-publication/post-retirement
 SYSTEM_ERROR, and completion-deinit failure. Each case must abort with its named
 operation and status; a normal return is never acceptance. The author receipt
-records exact link flags and subprocess results. Fault wrappers do not implement
-a second completion queue.
+records the link flags and subprocess results of its own earlier run. Fault
+wrappers do not implement a second completion queue.
 
 Actual Metal-unavailable RequestAdapter and ownerless native error APIs
 are exercised by `integration/native_consumer.c`, not by fake backend objects.

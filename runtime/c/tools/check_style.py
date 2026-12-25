@@ -5,11 +5,13 @@ Each failure names its rule:
   size     C, C++ and Objective-C sources/headers have at most 999 physical lines.
   license  The first three lines carry an SPDX-License-Identifier.
   guard    Headers have an #ifndef/#define include guard or #pragma once.
-  pragma   No compiler diagnostic suppression pragmas.
-  flags    Owner Makefiles that define CFLAGS compile strict C11 with -Werror.
+  pragma   No compiler diagnostic suppression, by #pragma or _Pragma.
+  flags    Owner Makefiles that define CFLAGS compile strict C11 with -Werror,
+           and no CFLAGS, CXXFLAGS or CPPFLAGS line turns a warning off.
   test     Every test source (tests/*.c, *.cpp, *.m) is named by a Makefile, .mk,
-           .py or .cmd build script in runtime/c, so no client exists only as
-           manual instructions and silently stops compiling.
+           .py or .cmd build script of its own owner, or by path (owner/tests/x.c)
+           by another one, so no client exists only as manual instructions and
+           silently stops compiling. A sealed test must run too.
   tmp      Makefile/.mk defaults never name a fixed /tmp path: default scratch
            trees live under $(DOE_C_TMP) from build-root.mk, one per checkout,
            so clones on one host never mix each other's objects.
@@ -43,7 +45,8 @@ STRICT_FLAGS = ("-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Werror")
 SEAL_LINE = re.compile(r"([0-9a-f]{64})\s+\*?(\S.*)")
 GUARD = re.compile(rb"^\s*#\s*ifndef\s+(\w+)\s*\n\s*#\s*define\s+\1\b", re.MULTILINE)
 PRAGMA_ONCE = re.compile(rb"^\s*#\s*pragma\s+once\b", re.MULTILINE)
-SUPPRESSION = re.compile(rb"#\s*pragma\s+(GCC|clang)\s+diagnostic\s+(ignored|warning)")
+SUPPRESSION = re.compile(rb'(?:#\s*pragma\s+|\b_Pragma\s*\(\s*")(?:(?:GCC|clang)\s+diagnostic\s+(?:ignored|warning)|warning\s*\()')
+WARNING_OFF = re.compile(r"^\s*(?:C|CXX|CPP)FLAGS\s*[:+?]?=.*?(\s-Wno-(?!error=)[\w-]+|\s-w\b)", re.MULTILINE)
 CFLAGS = re.compile(r"^\s*CFLAGS\s*[:+?]?=", re.MULTILINE)
 # Owner-scoped source patterns: (path prefix, pattern, exempt paths, rule, message).
 SCOPED = (
@@ -138,7 +141,7 @@ def source_failures(root: Path, path: str, is_frozen: bool) -> list[str]:
     return failures
 
 
-FIXED_TMP_DEFAULT = re.compile(r"^\s*(\w+)\s*\?=\s*/tmp/", re.MULTILINE)
+FIXED_TMP_DEFAULT = re.compile(r"^\s*(\w+)\s*[:+?]*=\s*/tmp/", re.MULTILINE)
 
 
 def makefile_failures(root: Path, path: str) -> list[str]:
@@ -146,6 +149,8 @@ def makefile_failures(root: Path, path: str) -> list[str]:
     failures = [] if path == "runtime/c/build-root.mk" else [  # The root itself.
         f"tmp: {path}: {name} defaults to a fixed /tmp path; use $(DOE_C_TMP)"
         for name in FIXED_TMP_DEFAULT.findall(text)]
+    failures += [f"flags: {path}:{flag} turns a warning off; fix the warning instead"
+                 for flag in WARNING_OFF.findall(text)]
     if not CFLAGS.search(text):
         return failures
     missing = [flag for flag in STRICT_FLAGS if flag not in text]
@@ -154,14 +159,24 @@ def makefile_failures(root: Path, path: str) -> list[str]:
 
 BUILD_SCRIPT_SUFFIXES = {".mk", ".py", ".cmd"}
 TEST_SOURCE = re.compile(r"(^|/)tests/[^/]+\.(c|cpp|m)$")
+# Milestone 11's own tests. Milestone 12's record pins their bytes, and they no
+# longer match the compiler they were written for.
+SUPERSEDED_TESTS = {"runtime/c/compiler/tests/test_m11_api.c", "runtime/c/compiler/tests/test_m11_private.c"}
 
 
-def orphan_tests(root: Path, paths: list[str], sealed: set[str]) -> list[str]:
+def orphan_tests(root: Path, paths: list[str]) -> list[str]:
     scripts = [p for p in paths if Path(p).name == "Makefile" or Path(p).suffix in BUILD_SCRIPT_SUFFIXES]
-    text = "\n".join((root / p).read_text(errors="replace") for p in scripts if (root / p).is_file())
-    return [f"test: {path}: no Makefile or build script in runtime/c names it"
-            for path in paths if TEST_SOURCE.search(path) and not frozen(path, sealed)
-            and Path(path).name not in text]
+    texts = {p: (root / p).read_text(errors="replace") for p in scripts if (root / p).is_file()}
+    failures = []
+    for path in paths:
+        if not TEST_SOURCE.search(path) or frozen(path, SUPERSEDED_TESTS):
+            continue
+        owner = Path(path).parents[1]
+        by_path = f"{owner.name}/tests/{Path(path).name}"
+        if not any(by_path in text or (Path(script).is_relative_to(owner) and Path(path).name in text)
+                   for script, text in texts.items()):
+            failures.append(f"test: {path}: no Makefile or build script of its owner names it")
+    return failures
 
 
 def run(root: Path, paths: list[str]) -> tuple[int, list[str]]:
@@ -170,7 +185,7 @@ def run(root: Path, paths: list[str]) -> tuple[int, list[str]]:
     failures = []
     for path in sources:
         failures.extend(source_failures(root, path, frozen(path, sealed)))
-    failures.extend(orphan_tests(root, paths, sealed))
+    failures.extend(orphan_tests(root, paths))
     for path in (p for p in paths if Path(p).name == "Makefile" or Path(p).suffix == ".mk"):
         failures.extend(makefile_failures(root, path))
     return len(sources), failures

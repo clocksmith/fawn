@@ -86,6 +86,10 @@ class StyleTests(unittest.TestCase):
         data = GUARDED + b"#pragma GCC diagnostic ignored \"-Wswitch\"\n"
         self.assertEqual(self.rules({"o/a.h": data}), ["pragma"])
         self.assertEqual(self.rules({"o/independent_tests/a.h": data}), ["pragma"])
+        for line in (b'_Pragma("GCC diagnostic ignored \\"-Wswitch\\"")\n', b"#pragma warning(disable : 4100)\n"):
+            self.assertEqual(self.rules({"o/a.h": GUARDED + line}), ["pragma"], line)
+        for line in (b"#pragma GCC diagnostic push\n", b'_Pragma("once")\n'):
+            self.assertEqual(self.rules({"o/a.h": GUARDED + line}), [], line)
 
     def test_size_applies_to_all_c_family_sources_even_when_frozen(self):
         self.assertEqual(self.rules({"o/a.cpp": SPDX + b"\n" * 998}), [])
@@ -107,7 +111,7 @@ class StyleTests(unittest.TestCase):
 
     def test_native_clients_select_adapters_through_the_helper(self):
         direct = SPDX + b"void f(void) { options.forceFallbackAdapter = WGPU_TRUE; }\n"
-        built = {"runtime/c/Makefile": b"T = client.c backend_selection.c\n"}
+        built = {"runtime/c/Makefile": b"T = native/tests/client.c native/tests/backend_selection.c vulkan/tests/client.c\n"}
         self.assertEqual(self.rules({**built, "runtime/c/native/tests/client.c": direct}), ["adapter"])
         cpu = SPDX + b"int f(int t) { return t == WGPUAdapterType_CPU; }\n"
         self.assertEqual(self.rules({**built, "runtime/c/native/tests/client.c": cpu}), ["adapter"])
@@ -140,15 +144,33 @@ class StyleTests(unittest.TestCase):
                                      "o/tools/run.py": b"SOURCES = ['client.c']\n"}), [])
         self.assertEqual(self.rules({"o/independent_tests/tests/client.c": client}), [])
 
+    def test_a_test_with_the_same_name_elsewhere_does_not_count(self):
+        client = SPDX + b"int main(void) { return 0; }\n"
+        files = {"o/tests/client.c": client, "p/tests/client.c": client,
+                 "p/Makefile": b"check:\n\tcc tests/client.c\n"}
+        self.assertEqual(self.check(files), ["test: o/tests/client.c: no Makefile or build script of its owner names it"])
+        files["p/Makefile"] += b"\tcc ../o/tests/client.c\n"
+        self.assertEqual(self.rules(files), [])
+
+    def test_a_seal_does_not_excuse_a_test_that_nothing_runs(self):
+        client = SPDX + b"int main(void) { return 0; }\n"
+        seal = hashlib.sha256(client).hexdigest().encode() + b"  tests/client.c\n"
+        self.assertEqual(self.rules({"o/tests/client.c": client, "o/SEAL.sha256": seal}), ["test"])
+
     def test_owner_flags(self):
         strict = b"CFLAGS = -std=c11 -Wall -Wextra -Wpedantic -Werror\n"
         self.assertEqual(self.rules({"o/Makefile": strict}), [])
         self.assertEqual(self.rules({"o/Makefile": b"CFLAGS += -std=c11 -Wall\n"}), ["flags"])
         self.assertEqual(self.rules({"o/Makefile": b"package:\n\ttrue\n"}), [])
+        for line in (b"CFLAGS += -Wno-unused-parameter\n", b"CXXFLAGS = -O2 -Wno-attributes\n", b"CPPFLAGS += -w\n"):
+            self.assertEqual(self.rules({"o/Makefile": strict + line}), ["flags"], line)
+        self.assertEqual(self.rules({"o/Makefile": strict + b"x:\n\t$(CXX) -Wno-attributes host.cpp\n"}), [])
 
     def test_tmp_defaults(self):
         self.assertEqual(self.rules({"o/Makefile": b"BUILD ?= /tmp/doe-c-o\n"}), ["tmp"])
         self.assertEqual(self.rules({"o/sources.mk": b"OUT ?= /tmp/x\n"}), ["tmp"])
+        self.assertEqual(self.rules({"o/sources.mk": b"OUT := /tmp/x\n"}), ["tmp"])
+        self.assertEqual(self.rules({"o/sources.mk": b"OUT = /tmp/x\n"}), ["tmp"])
         self.assertEqual(self.rules({"o/Makefile": b"BUILD ?= $(DOE_C_TMP)/o\n"}), [])
         self.assertEqual(self.rules({"o/Makefile": b"BUILD := $(abspath $(BUILD))\n"}), [])
 
