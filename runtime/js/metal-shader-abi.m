@@ -67,7 +67,7 @@ static uint32_t job_begin(DoeMetal *metal, DoeKind pipeline_kind, DoeJob **out) 
     return handle;
 }
 
-// Runs on a thread of Metal. Without `failed_step` the job succeeded. Afterwards it may already be gone.
+// Runs on a thread of Metal or of `starts`. Without `failed_step` the job succeeded. Afterwards it may already be gone.
 static void job_end(DoeMetal *metal, DoeJob *job, const char *failed_step, NSError *error) {
     job->failed_step = failed_step;
     if (failed_step) job->error = [error retain];
@@ -94,7 +94,7 @@ uint32_t doe_js_mtl_compute_later(DoeMetal *metal, uint32_t handle, const uint8_
         DoeJob *job;
         const uint32_t number = device && text && entry ? job_begin(metal, DOE_COMPUTE, &job) : 0;
         if (!number) return 0;
-        [device newLibraryWithSource:text options:nil completionHandler:^(id<MTLLibrary> library, NSError *library_error) {
+        MTLNewLibraryCompletionHandler compiled = ^(id<MTLLibrary> library, NSError *library_error) {
             job->function = [library newFunctionWithName:entry];
             if (!job->function) {
                 job_end(metal, job, library ? "shader function" : "shader library", library ? nil : library_error);
@@ -109,7 +109,15 @@ uint32_t doe_js_mtl_compute_later(DoeMetal *metal, uint32_t handle, const uint8_
                 job->pipeline = [pipeline retain];
                 job_end(metal, job, pipeline ? NULL : "compute pipeline", error);
             }];
-        }];
+        };
+        // Metal compiles on its own threads, but handing it a text takes about 0.15 ms, and the first one about 10.
+        dispatch_async(metal->starts, ^{
+            if (atomic_load(&metal->is_closing)) {
+                job_end(metal, job, "shader library", nil);
+                return;
+            }
+            @autoreleasepool { [device newLibraryWithSource:text options:nil completionHandler:compiled]; }
+        });
         return number;
     }
 }

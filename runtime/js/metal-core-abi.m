@@ -68,6 +68,7 @@ DoeMetal *doe_js_mtl_open(void) {
     if (!metal) return NULL;
     if (!grow(metal)) { free(metal); return NULL; }
     metal->running = dispatch_group_create();
+    metal->starts = dispatch_queue_create("doe.pipelines", DISPATCH_QUEUE_SERIAL);
     atomic_store(&metal->armed, UINT64_MAX);
     return metal;
 }
@@ -84,6 +85,7 @@ void doe_js_mtl_close(DoeMetal *metal) {
         for (uint32_t i = 1; i < metal->capacity; i++)
             if (metal->slots[i].kind != DOE_FREE) drop(metal->slots[i].object, metal->slots[i].kind);
     }
+    dispatch_release(metal->starts);
     dispatch_release(metal->running);
     free(metal->slots);
     free(metal);
@@ -91,8 +93,15 @@ void doe_js_mtl_close(DoeMetal *metal) {
 
 const char *doe_js_mtl_error(DoeMetal *metal) { return metal->error; }
 
+// The only device is the default one. In a new process the list costs less than half of asking for the default device,
+// which looks for the one that drives a display.
+static id<MTLDevice> default_device(void) {
+    NSArray<id<MTLDevice>> *all = [MTLCopyAllDevices() autorelease];
+    return all.count == 1 ? [all[0] retain] : MTLCreateSystemDefaultDevice();
+}
+
 uint32_t doe_js_mtl_device(DoeMetal *metal) {
-    @autoreleasepool { return doe_save(metal, "system device", MTLCreateSystemDefaultDevice(), DOE_DEVICE, nil); }
+    @autoreleasepool { return doe_save(metal, "system device", default_device(), DOE_DEVICE, nil); }
 }
 
 static uint32_t highest_apple_family(id<MTLDevice> device) {

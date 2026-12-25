@@ -29,6 +29,7 @@ struct DoeMetal {
     DoeMetalWake wake;
     void *wake_data;
     dispatch_group_t running;
+    dispatch_queue_t starts; // hands the texts to compile to Metal, one after the other
     _Atomic bool is_closing; // Jobs end early.
 };
 
