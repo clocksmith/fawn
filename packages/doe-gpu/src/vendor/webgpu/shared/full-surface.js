@@ -242,6 +242,7 @@ const REFUSED_TRANSFER = {
 };
 
 const canTransfer = 'transfer' in ArrayBuffer.prototype;
+const HELD_MESSAGE = 'the app kept the memory of a mapped range, so the buffer cannot be used again';
 
 function refuseTransfer(range) {
   if (!canTransfer) return;
@@ -1162,6 +1163,7 @@ function createFullSurfaceClasses({
       if (this._mapState === 'mapped' || this._mapState === 'pending') {
         throw this._invalidMap('buffer is already mapped or mapping is pending');
       }
+      if (this._mapCell.isHeld) throw this._invalidMap(HELD_MESSAGE);
       return rangeSize;
     }
 
@@ -1383,6 +1385,7 @@ function createFullSurfaceClasses({
 
     _mapReadCopyUnmap(mode, offset = 0, size = Math.max(0, this.size - offset)) {
       const native = assertLiveResource(this, 'GPUBuffer._mapReadCopyUnmap', 'GPUBuffer');
+      if (this._mapCell.isHeld) failValidation('GPUBuffer._mapReadCopyUnmap', HELD_MESSAGE);
       if (typeof backend.bufferMapReadCopyUnmap === 'function') {
         return backend.bufferMapReadCopyUnmap(this, native, mode, offset, size);
       }
@@ -1404,7 +1407,7 @@ function createFullSurfaceClasses({
       if (present.length < written.length) this._mappedWriteRanges = present;
       if (backend.lendsMappedMemory?.(this)) this._detachRanges();
       if (this._mapCell.isHeld) {
-        reportValidationError(this._resourceOwner, 'GPUBuffer.unmap: the app kept the memory of a mapped range, so the buffer cannot be used again');
+        if (this._mapState === 'mapped') reportValidationError(this._resourceOwner, `GPUBuffer.unmap: ${HELD_MESSAGE}`);
       } else {
         backend.bufferUnmap(bufferMappingNative(this, 'GPUBuffer.unmap'), this);
       }

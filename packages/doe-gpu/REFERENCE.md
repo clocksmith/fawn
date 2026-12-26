@@ -474,6 +474,10 @@ The wrapper pins each platform package to an exact version in
 `optionalDependencies`; a wrapper-only release (0.5.1) keeps pinning the
 already published 0.5.0 platform packages.
 
+The wrapper and the native addon also carry an interface number. The wrapper refuses an
+addon with another number, or none, and the error names the file. So when that number
+was raised, new platform packages have to be published and pinned with the wrapper.
+
 For a workspace addon build, run `npm run build:addon`. POSIX uses `CC` or `cc`;
 `CC` may carry arguments (`zig cc -target x86_64-linux-gnu.2.34`), split on spaces.
 Windows uses LLVM's `clang` driver (`CC` may name its full executable path) in an

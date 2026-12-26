@@ -90,6 +90,15 @@ for (const size of [1024, 1 << 20]) {
       assert.equal(buffer.mapState, 'unmapped', name);
       assert.equal(error !== null, isKept && ending === 'unmap', `${name}: unmap says that the memory was kept`);
       if (way === 'kept') assert(!isKept, `${name}: detached`);
+      if (isKept && ending === 'unmap') {
+        for (const length of [0, size]) {
+          device.pushErrorScope('validation');
+          await assert.rejects(buffer.mapAsync(MAP_READ, 0, length), { name: 'OperationError' }, `${name}: no new mapping`);
+          assert(await device.popErrorScope(), name);
+        }
+        assert.throws(() => buffer._mapReadCopyUnmap(MAP_READ), /cannot be used again/, name);
+        assert.equal(await errorOf(() => buffer.unmap()), null, `${name}: a second unmap has nothing to do`);
+      }
       buffer.destroy();
       await assertApart(memory, size, name);
     }

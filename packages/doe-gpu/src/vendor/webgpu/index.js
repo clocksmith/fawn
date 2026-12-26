@@ -195,6 +195,9 @@ function envFlagEnabled(value) {
 }
 const DOE_WEBGPU_SUBMIT_BREAKDOWN = envFlagEnabled(process.env.DOE_WEBGPU_SUBMIT_BREAKDOWN);
 class GPUExternalTexture {}
+// The addon exports the same number. Raise both when this package starts to need something new from the addon, so that
+// a platform package from before is refused with one clear error.
+const ADDON_INTERFACE = 1;
 let addon;
 let addonLoadError;
 let doeLibraryPath;
@@ -288,7 +291,10 @@ function loadAddon() {
   for (const candidate of candidates) {
     if (!candidate) continue;
     try {
-      return require(candidate);
+      const loaded = require(candidate);
+      if (loaded.interfaceVersion === ADDON_INTERFACE) return loaded;
+      addonLoadError ??= new Error(`${candidate} has interface ${loaded.interfaceVersion ?? 0} and doe-gpu needs `
+        + `${ADDON_INTERFACE}: the two are of different versions`);
     } catch (error) {
       // Keep searching, but preserve the loader diagnostic for the preferred existing binary.
       if (!addonLoadError && existsSync(candidate)) addonLoadError = error;
@@ -2100,24 +2106,20 @@ const fullSurfaceBackend = {
       return new ArrayBuffer(0);
     }
     if (wrapper._mapMode === globals.GPUMapMode.WRITE) {
-      const staged = (size >= OWN_PAGES_BYTES ? addon.createWriteRange?.(size) : null) ?? protectRange(new ArrayBuffer(size));
+      const staged = (size >= OWN_PAGES_BYTES ? addon.createWriteRange(size) : null) ?? protectRange(new ArrayBuffer(size));
       // A new buffer holds zeroes, so there is nothing to copy.
       if (!wrapper._mappedZeroes) new Uint8Array(staged).set(new Uint8Array(addon.bufferGetMappedRange(native, offset, size)));
       wrapper._mappedWriteRanges.push({ buf: staged, offset, size });
       return staged;
     }
-    const range = addon.bufferGetMappedRange(native, offset, size);
-    return addon.detachRange ? range : protectRange(range.slice(0));
+    return addon.bufferGetMappedRange(native, offset, size);
   },
-  /**
-   * A write range is JavaScript's own memory, copied at unmap. A read range is the memory of the buffer, except with an
-   * addon of an older platform package, which cannot take that memory back: the app then gets a copy.
-   */
+  /** A write range is JavaScript's own memory, copied at unmap. A read range is the memory of the buffer. */
   lendsMappedMemory(wrapper) {
-    return wrapper._mapMode === globals.GPUMapMode.READ && addon.detachRange !== undefined;
+    return wrapper._mapMode === globals.GPUMapMode.READ;
   },
   bufferDetachRange(range) {
-    if (range.byteLength === 0 || !addon.detachRange) return false;
+    if (range.byteLength === 0) return false;
     // Node 24 ends the process when an addon detaches a buffer that the app marked.
     if (!canProtectRanges && workerThreads.isMarkedAsUntransferable?.(range)) return false;
     return (range.byteLength >= OWN_PAGES_BYTES && addon.releaseWriteRange(range)) || addon.detachRange(range);

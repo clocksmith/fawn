@@ -8,6 +8,9 @@
 
 #include "doe_napi_internal.h"
 
+/* ADDON_INTERFACE in packages/doe-gpu/src/vendor/webgpu/index.js is the same number; raise both together. */
+#define DOE_ADDON_INTERFACE 1
+
 #if defined(_WIN32) && defined(DOE_NAPI_EXPLICIT_HOST_HOOK)
 #include <windows.h>
 #include <delayimp.h>
@@ -432,6 +435,11 @@ napi_value doe_module_init(napi_env env, napi_value exports) {
 
     size_t count = sizeof(descriptors) / sizeof(descriptors[0]);
     napi_define_properties(env, exports, count, descriptors);
+
+    napi_value interface_version;
+    if (napi_create_uint32(env, DOE_ADDON_INTERFACE, &interface_version) == napi_ok) {
+        napi_set_named_property(env, exports, "interfaceVersion", interface_version);
+    }
     return exports;
 }
 
