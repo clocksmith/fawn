@@ -28,5 +28,5 @@ int main(void)
     const uint32_t *actual=map(&s,readback,16);
     assert(actual[0]==123 && actual[1]==456 && actual[2]==0 && actual[3]==0);
     wgpuBufferUnmap(readback);wgpuBufferRelease(readback);consumer_finish(&s);
-    puts("PASS immediate compute two immutable snapshots, auto layout, exact GPU readback and early releases; software Vulkan");
+    printf("PASS immediate compute two immutable snapshots, auto layout, exact GPU readback and early releases %s\n", adapter_class_scope());
 }

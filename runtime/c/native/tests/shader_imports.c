@@ -110,5 +110,5 @@ int main(void)
     const uint32_t *actual=map(&s,readback,16);
     assert(actual[0]==UINT32_C(0x12345678) && actual[1]==4 && !actual[2] && !actual[3]);
     wgpuBufferUnmap(readback); wgpuBufferRelease(readback); consumer_finish(&s);
-    puts("PASS imported SPIR-V explicit-layout dispatch/readback, copied source, early releases and malformed selection controls; software Vulkan");
+    printf("PASS imported SPIR-V explicit-layout dispatch/readback, copied source, early releases and malformed selection controls %s\n", adapter_class_scope());
 }

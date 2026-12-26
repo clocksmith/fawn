@@ -157,9 +157,9 @@ clear at pass end, so later reads observe initialized zeros through the existing
 texture-use owner; no frontend availability bit is added. All native heaps/views
 prepare before recording. Ordinary command/pending leases retain every dependency
 through unknown completion. This is a checkpoint toward retained graphics parity,
-not a narrower final acceptance target. Eight MRT slots, broader color formats,
-stencil, MSAA and public fragment UAV writes remain concrete
-migration work. Guarded indexed/indirect source composition is described below;
+not a narrower final acceptance target. The native library now draws with eight
+color targets, stencil and MSAA; [its README](../../native/README.md) has the current
+list. Guarded indexed/indirect source composition is described below;
 its device qualification remains open. The retained
 [all-format consumer](../../native/tests/vertex_formats.c) additionally needs
 RGBA32 float/uint/sint targets; its acceptance is unchanged by the new RGBA8 fetch control.

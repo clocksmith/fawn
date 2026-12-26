@@ -4,9 +4,12 @@ On pushes to main and on pull requests, the [Linux CI job](../../.github/workflo
 checks Fawn and Doe workspace independence, builds the C compiler shared library,
 and exercises it through a native consumer. The separate publication hygiene
 guard checks newly introduced files and paths. [The CI contract](../process.md#continuous-integration)
-documents the compiler assertions and manual checks. Zig, Lean, JavaScript package,
-Windows package and upstream quirk-mining checks are explicitly manual, as are
-hardware, browser and release qualification workflows.
+documents the compiler assertions and manual checks. The same CI job runs the
+charter, tool-surface and schema gates. A push to main that changes the JavaScript
+runtime also starts [its software tests](../../.github/workflows/doe-js-core.yml) on
+Vulkan and on Windows. Zig, Lean, JavaScript package, Windows package and upstream
+quirk-mining checks are explicitly manual, as are hardware, browser and release
+qualification workflows.
 
 The full manual publication scan still reports pre-existing private workstation
 paths. Automatic lint rejects newly introduced paths rather than replaying that
@@ -39,9 +42,8 @@ renderer, and earns no browser evidence.
 The manual package workflow runs the doe-gpu package tests and inspects the packed
 contents. It replays no GPU work and grants no new evidence; hosted execution
 skips native checks when staged platform artifacts or physical GPUs are absent.
-The native integration suite, the tool-surface gate
-(`bench/gates/tool_surface_gate.py`), and the HoloScript Electron diagnostic
-contract run on demand or in the manual self-hosted workflow. Repository-wide
+The native integration suite and the HoloScript Electron diagnostic contract run
+on demand or in the manual self-hosted workflow. Repository-wide
 performance remains advisory rather than a promoted JavaScript-runtime release
 requirement.
 
