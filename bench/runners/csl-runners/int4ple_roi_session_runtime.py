@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import concurrent.futures
+import hashlib
 import subprocess
 from pathlib import Path
 from typing import Any

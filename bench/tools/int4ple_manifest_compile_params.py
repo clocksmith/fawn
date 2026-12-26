@@ -580,13 +580,6 @@ def manifest_compile_param_projection(
             in_dim_per_pe=gemv_input_per_pe,
             num_blocks_per_row=gemv_blocks,
         ),
-        "lm_head_gemv": lmhead_gemv_compile_params(
-            grid_width=grid_width,
-            grid_height=grid_height,
-            out_dim_total=lm_head_out_dim,
-            in_dim_per_pe=gemv_input_per_pe,
-            num_blocks_per_row=gemv_blocks,
-        ),
         "attn_decode": {
             "head_dim": head_dim,
             "kv_chunk": DEFAULT_DECODE_KV_CHUNK,
@@ -636,10 +629,6 @@ def manifest_compile_param_projection(
     if "attn_head512" in params and "q_len_per_pe" not in params["attn_head512"]:
         target_blockers["attn_head512"] = (
             "csl_compile_params_infeasible_attention_grid_budget"
-        )
-    if "out_dim_per_pe" not in params["lm_head_gemv"]:
-        target_blockers["lm_head_gemv"] = (
-            "csl_compile_params_infeasible_lmhead_grid_budget"
         )
     if "out_dim_per_pe" not in params["lm_head_gemv"]:
         target_blockers["lm_head_gemv"] = (

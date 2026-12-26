@@ -354,8 +354,7 @@ def main() -> int:
     if not sources:
         print("FAIL: no report files matched")
         return 1
-    bench_dir = BENCH_ROOT
-    repo_root = bench_dir.parent
+    repo_root = REPO_ROOT
     obligations_path = Path(args.comparability_obligations)
     if not obligations_path.is_absolute():
         obligations_path = repo_root / obligations_path

@@ -731,9 +731,6 @@ def _execute_tiled_q4k_gemv_launch(
             "tileDispatchBudget": tile_dispatch_budget,
             "budgetLimited": budget_limited,
             "batchStepCount": len(tasks),
-            "totalTaskCountBeforeBudget": total_task_count,
-            "tileDispatchBudget": tile_dispatch_budget,
-            "budgetLimited": budget_limited,
             "pendingBatchStepCount": len(pending_tasks),
             "reusedOutputCount": len(tasks) - len(pending_tasks),
             "covered": len(results)

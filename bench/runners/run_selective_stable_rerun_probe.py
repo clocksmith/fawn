@@ -14,9 +14,9 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from bench.lib.config_validation import load_validated_config
+from bench.lib.hash_utils import file_sha256
 from bench.runners.run_determinism_probe import load_json
 from bench.runners.run_determinism_probe import resolve_repo_path
-from bench.runners.run_determinism_probe import sha256_path
 from bench.runners.run_determinism_probe import timestamp_label
 
 DEFAULT_FIXTURE = REPO_ROOT / "bench" / "fixtures" / "determinism" / "apple-metal-selective-stable-rerun-logit-flip.json"
@@ -290,7 +290,7 @@ def main() -> None:
         "timestamp": stamp,
         "fixturePath": str(fixture_path),
         "sourceReportPath": str(source_report_path),
-        "sourceReportSha256": sha256_path(source_report_path),
+        "sourceReportSha256": file_sha256(source_report_path),
         "sourceScenarioId": source_report["scenarioId"],
         "policyRegistryPath": str(registry_path),
         "proofArtifactPath": registry["proofArtifactPath"],
