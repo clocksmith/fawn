@@ -24,30 +24,16 @@ typedef struct ReductionCtx {
     TsirStatus err;
 } ReductionCtx;
 
-static const TsirIrStmt *rstmt2(ReductionCtx *ctx, uint32_t id) {
-    if (id >= ctx->func->stmt_count) {
-        return NULL;
-    }
-    return &ctx->func->stmts[id];
-}
-
-static const TsirIrExpr *rexpr(ReductionCtx *ctx, uint32_t id) {
-    if (id >= ctx->func->expr_count) {
-        return NULL;
-    }
-    return &ctx->func->exprs[id];
-}
-
 static bool contains_alias_load(ReductionCtx *ctx, uint32_t id,
     const uint32_t *aliases, size_t alias_count) {
-    const TsirIrExpr *node = rexpr(ctx, id);
+    const TsirIrExpr *node = tsir_ir_expr_at(ctx->func, id);
     uint32_t i = 0;
     if (node == NULL) {
         return false;
     }
     switch (node->kind) {
         case TSIR_IR_EXPR_LOAD: {
-            const TsirIrExpr *inner = rexpr(ctx, node->inner);
+            const TsirIrExpr *inner = tsir_ir_expr_at(ctx->func, node->inner);
             size_t a = 0;
             if (inner != NULL &&
                 inner->kind == TSIR_IR_EXPR_LOCAL_REF) {
@@ -129,7 +115,7 @@ static bool resolve_target_binding(ReductionCtx *ctx,
             return false;
         }
         stmt_id = ctx->func->stmt_children[range_start + k];
-        stmt = rstmt2(ctx, stmt_id);
+        stmt = tsir_ir_stmt_at(ctx->func, stmt_id);
         if (stmt == NULL) {
             return false;
         }
@@ -166,7 +152,7 @@ static bool resolve_target_binding(ReductionCtx *ctx,
 static bool detect_reduction_op(ReductionCtx *ctx,
     const TsirIrStmt *assign, TsirReductionOp *out,
     uint32_t *acc_out) {
-    const TsirIrExpr *lhs = rexpr(ctx, assign->assign_lhs);
+    const TsirIrExpr *lhs = tsir_ir_expr_at(ctx->func, assign->assign_lhs);
     if (lhs == NULL || lhs->kind != TSIR_IR_EXPR_LOCAL_REF) {
         return false;
     }
@@ -183,19 +169,19 @@ static bool detect_reduction_op(ReductionCtx *ctx,
         return false;
     }
     {
-        const TsirIrExpr *rhs = rexpr(ctx, assign->assign_rhs);
+        const TsirIrExpr *rhs = tsir_ir_expr_at(ctx->func, assign->assign_rhs);
         if (rhs == NULL) {
             return false;
         }
         if (rhs->kind == TSIR_IR_EXPR_BINARY) {
             const TsirIrExpr *binary_lhs =
-                rexpr(ctx, rhs->binary_lhs);
+                tsir_ir_expr_at(ctx->func, rhs->binary_lhs);
             const TsirIrExpr *load_inner = NULL;
             if (binary_lhs == NULL ||
                 binary_lhs->kind != TSIR_IR_EXPR_LOAD) {
                 return false;
             }
-            load_inner = rexpr(ctx, binary_lhs->inner);
+            load_inner = tsir_ir_expr_at(ctx->func, binary_lhs->inner);
             if (load_inner == NULL ||
                 load_inner->kind != TSIR_IR_EXPR_LOCAL_REF ||
                 load_inner->ref_index != *acc_out) {
@@ -230,13 +216,13 @@ static bool detect_reduction_op(ReductionCtx *ctx,
                     ctx->func->expr_arg_count) {
                     return false;
                 }
-                arg = rexpr(ctx,
+                arg = tsir_ir_expr_at(ctx->func,
                     ctx->func->expr_args[rhs->args_start + i]);
                 if (arg == NULL ||
                     arg->kind != TSIR_IR_EXPR_LOAD) {
                     continue;
                 }
-                inner = rexpr(ctx, arg->inner);
+                inner = tsir_ir_expr_at(ctx->func, arg->inner);
                 if (inner == NULL ||
                     inner->kind != TSIR_IR_EXPR_LOCAL_REF ||
                     inner->ref_index != *acc_out) {
@@ -255,7 +241,7 @@ static bool detect_reduction_op(ReductionCtx *ctx,
 static void scan_direct_body(ReductionCtx *ctx, uint32_t body_id,
     uint32_t my_axis, uint32_t parent_start, uint32_t parent_len,
     uint32_t position_in_parent) {
-    const TsirIrStmt *body = rstmt2(ctx, body_id);
+    const TsirIrStmt *body = tsir_ir_stmt_at(ctx->func, body_id);
     uint32_t j = 0;
     if (body == NULL || body->kind != TSIR_IR_STMT_BLOCK) {
         return;
@@ -269,7 +255,7 @@ static void scan_direct_body(ReductionCtx *ctx, uint32_t body_id,
             return;
         }
         stmt_id = ctx->func->stmt_children[body->range_start + j];
-        stmt = rstmt2(ctx, stmt_id);
+        stmt = tsir_ir_stmt_at(ctx->func, stmt_id);
         if (stmt == NULL || stmt->kind != TSIR_IR_STMT_ASSIGN) {
             continue;
         }
@@ -344,7 +330,7 @@ static void scan_direct_body(ReductionCtx *ctx, uint32_t body_id,
 static void reductions_walk_stmt(ReductionCtx *ctx, uint32_t id,
     bool has_parent, uint32_t parent_start, uint32_t parent_len,
     uint32_t position_in_parent) {
-    const TsirIrStmt *stmt = rstmt2(ctx, id);
+    const TsirIrStmt *stmt = tsir_ir_stmt_at(ctx->func, id);
     uint32_t i = 0;
     if (stmt == NULL || ctx->err != TSIR_OK) {
         return;
@@ -387,7 +373,7 @@ static void reductions_walk_stmt(ReductionCtx *ctx, uint32_t id,
             if (stmt->loop_kind == TSIR_IR_LOOP_FOR &&
                 stmt->has_loop_init) {
                 const TsirIrStmt *init =
-                    rstmt2(ctx, stmt->loop_init);
+                    tsir_ir_stmt_at(ctx->func, stmt->loop_init);
                 bool decreasing = false;
                 if (init != NULL &&
                     init->kind == TSIR_IR_STMT_LOCAL_DECL) {

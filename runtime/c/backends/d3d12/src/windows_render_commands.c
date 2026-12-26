@@ -93,13 +93,6 @@ static void clear_color(doe_dx_native_commands *commands,const doe_dx_native_ren
     ID3D12GraphicsCommandList_ClearRenderTargetView(list,target,value,0,NULL);
 }
 
-static void resource_sets(const doe_dx_native_render_draw *draw,doe_dx_resource_set sets[DOE_DX_RENDER_STAGES])
-{
-    for (size_t stage=0;stage<DOE_DX_RENDER_STAGES;++stage) {
-        const doe_dx_binding_plan *plan=&draw->pipeline->render->stages[stage];
-        sets[stage]=(doe_dx_resource_set){plan->bindings,plan->textures,draw->stages[stage]};
-    }
-}
 static void bind_tables(doe_dx_native_commands *commands,const doe_dx_native_render_draw *draw,
     doe_dx_descriptor_use *use)
 {
@@ -149,7 +142,7 @@ static void draw_packet(doe_dx_native_commands *commands,const doe_dx_native_ren
     const doe_dx_native_render_depth *depth,doe_dx_pass_states *pass)
 {
     doe_dx_resource_set sets[DOE_DX_RENDER_STAGES];
-    resource_sets(draw,sets);
+    doe_dx_draw_sets(draw,sets);
     if (pass) doe_dx_pass_states_draw(commands,pass,draw);
     else doe_dx_transition_render_sets(commands,sets,DOE_DX_RENDER_STAGES,draw,depth,false);
     ID3D12GraphicsCommandList *list=commands->list;
@@ -328,7 +321,7 @@ doe_dx_status doe_dx_native_render_targets(doe_dx_native_commands *commands,
             if (status!=DOE_DX_OK) goto fail;
         } else if (!draw->vertex_count || !draw->instance_count) continue;
         doe_dx_resource_set sets[DOE_DX_RENDER_STAGES];
-        resource_sets(draw,sets);
+        doe_dx_draw_sets(draw,sets);
         size_t descriptors=0;
         for (size_t stage=0;stage<DOE_DX_RENDER_STAGES;++stage)
             descriptors+=draw->stages[stage]->buffer_count+draw->stages[stage]->texture_count+draw->stages[stage]->sampler_count;

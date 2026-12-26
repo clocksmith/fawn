@@ -62,20 +62,6 @@ typedef struct CollectiveCtx {
     TsirStatus err;
 } CollectiveCtx;
 
-static const TsirIrExpr *cexpr(CollectiveCtx *ctx, uint32_t id) {
-    if (id >= ctx->func->expr_count) {
-        return NULL;
-    }
-    return &ctx->func->exprs[id];
-}
-
-static const TsirIrStmt *cstmt(CollectiveCtx *ctx, uint32_t id) {
-    if (id >= ctx->func->stmt_count) {
-        return NULL;
-    }
-    return &ctx->func->stmts[id];
-}
-
 static bool collective_kind_for_name(const char *name, size_t length,
     TsirCollectiveKind *out) {
     static const struct {
@@ -159,7 +145,7 @@ static void collective_emit(CollectiveCtx *ctx,
 }
 
 static void collective_walk_expr(CollectiveCtx *ctx, uint32_t id) {
-    const TsirIrExpr *expr = cexpr(ctx, id);
+    const TsirIrExpr *expr = tsir_ir_expr_at(ctx->func, id);
     uint32_t i = 0;
     if (expr == NULL || ctx->err != TSIR_OK) {
         return;
@@ -228,7 +214,7 @@ static void collective_walk_expr(CollectiveCtx *ctx, uint32_t id) {
 }
 
 static void collective_walk_stmt(CollectiveCtx *ctx, uint32_t id) {
-    const TsirIrStmt *stmt = cstmt(ctx, id);
+    const TsirIrStmt *stmt = tsir_ir_stmt_at(ctx->func, id);
     uint32_t i = 0;
     if (stmt == NULL || ctx->err != TSIR_OK) {
         return;
@@ -283,7 +269,7 @@ static void collective_walk_stmt(CollectiveCtx *ctx, uint32_t id) {
             if (stmt->loop_kind == TSIR_IR_LOOP_FOR &&
                 stmt->has_loop_init) {
                 const TsirIrStmt *init =
-                    cstmt(ctx, stmt->loop_init);
+                    tsir_ir_stmt_at(ctx->func, stmt->loop_init);
                 recognized = true;
                 if (init != NULL &&
                     init->kind == TSIR_IR_STMT_LOCAL_DECL &&
@@ -367,16 +353,9 @@ typedef struct RejectionCtx {
     TsirStatus err;
 } RejectionCtx;
 
-static const TsirIrStmt *rstmt(RejectionCtx *ctx, uint32_t id) {
-    if (id >= ctx->func->stmt_count) {
-        return NULL;
-    }
-    return &ctx->func->stmts[id];
-}
-
 static void rejection_walk_stmt(RejectionCtx *ctx, uint32_t id,
     const char *prefix) {
-    const TsirIrStmt *stmt = rstmt(ctx, id);
+    const TsirIrStmt *stmt = tsir_ir_stmt_at(ctx->func, id);
     uint32_t i = 0;
     if (stmt == NULL || ctx->err != TSIR_OK) {
         return;
@@ -443,7 +422,7 @@ static void rejection_walk_stmt(RejectionCtx *ctx, uint32_t id,
                 }
             } else if (stmt->has_loop_init) {
                 const TsirIrStmt *init =
-                    rstmt(ctx, stmt->loop_init);
+                    tsir_ir_stmt_at(ctx->func, stmt->loop_init);
                 if (init != NULL &&
                     init->kind == TSIR_IR_STMT_LOCAL_DECL &&
                     tsir_expr_detect_step_sign(ctx->func,

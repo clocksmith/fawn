@@ -45,31 +45,15 @@ static char *fmt_prefixed_u64(const char *prefix, uint64_t value) {
     return out;
 }
 
-static const TsirIrExpr *expr_at(const TsirIrFunction *func,
-    uint32_t id) {
-    if (func == NULL || id >= func->expr_count) {
-        return NULL;
-    }
-    return &func->exprs[id];
-}
-
-static const TsirIrStmt *stmt_at(const TsirIrFunction *func,
-    uint32_t id) {
-    if (func == NULL || id >= func->stmt_count) {
-        return NULL;
-    }
-    return &func->stmts[id];
-}
-
 /* True when expr is load(local_ref(induction)). */
 static bool is_load_of_local(const TsirIrFunction *func,
     uint32_t expr_id, uint32_t induction) {
-    const TsirIrExpr *node = expr_at(func, expr_id);
+    const TsirIrExpr *node = tsir_ir_expr_at(func, expr_id);
     const TsirIrExpr *inner = NULL;
     if (node == NULL || node->kind != TSIR_IR_EXPR_LOAD) {
         return false;
     }
-    inner = expr_at(func, node->inner);
+    inner = tsir_ir_expr_at(func, node->inner);
     return inner != NULL && inner->kind == TSIR_IR_EXPR_LOCAL_REF &&
         inner->ref_index == induction;
 }
@@ -79,7 +63,7 @@ static bool is_load_of_local(const TsirIrFunction *func,
 static bool comparison_shape(const TsirIrFunction *func,
     uint32_t cond_id, uint32_t induction, bool *is_less_equal,
     uint32_t *name_expr_id) {
-    const TsirIrExpr *cond = expr_at(func, cond_id);
+    const TsirIrExpr *cond = tsir_ir_expr_at(func, cond_id);
     if (cond == NULL || cond->kind != TSIR_IR_EXPR_BINARY) {
         return false;
     }
@@ -133,7 +117,7 @@ int tsir_expr_literal_upper_bound(const TsirIrFunction *func,
     if (!has_cond || out == NULL) {
         return 0;
     }
-    cond = expr_at(func, cond_id);
+    cond = tsir_ir_expr_at(func, cond_id);
     if (cond == NULL || cond->kind != TSIR_IR_EXPR_BINARY) {
         return 0;
     }
@@ -141,7 +125,7 @@ int tsir_expr_literal_upper_bound(const TsirIrFunction *func,
         &name_expr)) {
         return 0;
     }
-    lit = expr_at(func, name_expr);
+    lit = tsir_ir_expr_at(func, name_expr);
     if (lit == NULL || lit->kind != TSIR_IR_EXPR_INT_LIT) {
         return 0;
     }
@@ -182,7 +166,7 @@ bool tsir_expr_uniform_field_access(const TsirIrFunction *func,
         return false;
     }
     for (;;) {
-        node = expr_at(func, cursor);
+        node = tsir_ir_expr_at(func, cursor);
         if (node == NULL) {
             return false;
         }
@@ -197,7 +181,7 @@ bool tsir_expr_uniform_field_access(const TsirIrFunction *func,
             uint32_t base = node->member_base;
             const char *field = node->member_field_name;
             for (;;) {
-                const TsirIrExpr *base_node = expr_at(func, base);
+                const TsirIrExpr *base_node = tsir_ir_expr_at(func, base);
                 if (base_node == NULL) {
                     return false;
                 }
@@ -306,12 +290,12 @@ int tsir_expr_extract_step(const TsirWgslModule *module,
     if (!has_cont || out == NULL) {
         return 0;
     }
-    cont = stmt_at(func, cont_id);
+    cont = tsir_ir_stmt_at(func, cont_id);
     if (cont == NULL || cont->kind != TSIR_IR_STMT_ASSIGN) {
         return 0;
     }
     {
-        const TsirIrExpr *lhs = expr_at(func, cont->assign_lhs);
+        const TsirIrExpr *lhs = tsir_ir_expr_at(func, cont->assign_lhs);
         if (lhs == NULL || lhs->kind != TSIR_IR_EXPR_LOCAL_REF ||
             lhs->ref_index != induction) {
             return 0;
@@ -326,7 +310,7 @@ int tsir_expr_extract_step(const TsirWgslModule *module,
             prefix = "-";
             break;
         case TSIR_IR_ASSIGN: {
-            const TsirIrExpr *rhs = expr_at(func, cont->assign_rhs);
+            const TsirIrExpr *rhs = tsir_ir_expr_at(func, cont->assign_rhs);
             if (rhs == NULL || rhs->kind != TSIR_IR_EXPR_BINARY) {
                 return 0;
             }
@@ -355,7 +339,7 @@ int tsir_expr_extract_step(const TsirWgslModule *module,
         default:
             return 0;
     }
-    value_node = expr_at(func, value_expr);
+    value_node = tsir_ir_expr_at(func, value_expr);
     if (value_node == NULL) {
         return 0;
     }
@@ -389,7 +373,7 @@ int tsir_expr_extract_init_bound(const TsirWgslModule *module,
     if (!has_init || out == NULL) {
         return 0;
     }
-    node = expr_at(func, init_id);
+    node = tsir_ir_expr_at(func, init_id);
     if (node == NULL) {
         return 0;
     }
@@ -407,11 +391,11 @@ TsirStepSign tsir_expr_detect_step_sign(const TsirIrFunction *func,
     if (!has_cont) {
         return TSIR_STEP_UNKNOWN;
     }
-    cont = stmt_at(func, cont_id);
+    cont = tsir_ir_stmt_at(func, cont_id);
     if (cont == NULL || cont->kind != TSIR_IR_STMT_ASSIGN) {
         return TSIR_STEP_UNKNOWN;
     }
-    lhs = expr_at(func, cont->assign_lhs);
+    lhs = tsir_ir_expr_at(func, cont->assign_lhs);
     if (lhs == NULL || lhs->kind != TSIR_IR_EXPR_LOCAL_REF ||
         lhs->ref_index != induction) {
         return TSIR_STEP_UNKNOWN;
@@ -422,7 +406,7 @@ TsirStepSign tsir_expr_detect_step_sign(const TsirIrFunction *func,
         case TSIR_IR_ASSIGN_SUB:
             return TSIR_STEP_NEGATIVE;
         case TSIR_IR_ASSIGN: {
-            const TsirIrExpr *rhs = expr_at(func, cont->assign_rhs);
+            const TsirIrExpr *rhs = tsir_ir_expr_at(func, cont->assign_rhs);
             if (rhs == NULL || rhs->kind != TSIR_IR_EXPR_BINARY) {
                 return TSIR_STEP_UNKNOWN;
             }
@@ -462,7 +446,7 @@ bool tsir_expr_dispatch_axis_letter(const TsirIrFunction *func,
     }
     cursor = init_id;
     for (;;) {
-        node = expr_at(func, cursor);
+        node = tsir_ir_expr_at(func, cursor);
         if (node == NULL) {
             return false;
         }
@@ -478,7 +462,7 @@ bool tsir_expr_dispatch_axis_letter(const TsirIrFunction *func,
     member_node = node;
     base = member_node->member_base;
     for (;;) {
-        const TsirIrExpr *base_node = expr_at(func, base);
+        const TsirIrExpr *base_node = tsir_ir_expr_at(func, base);
         if (base_node == NULL) {
             return false;
         }
@@ -516,7 +500,7 @@ static int dispatch_bound_from_guard(
     uint32_t guard_stmt_id, uint32_t dispatch_local, char **out, size_t *out_length) {
     if (out_length == NULL) return 0;
     *out_length = 0;
-    const TsirIrStmt *stmt = stmt_at(func, guard_stmt_id);
+    const TsirIrStmt *stmt = tsir_ir_stmt_at(func, guard_stmt_id);
     const TsirIrStmt *then_stmt = NULL;
     const TsirIrExpr *cond = NULL;
     const char *suffix = "";
@@ -529,7 +513,7 @@ static int dispatch_bound_from_guard(
     if (stmt->has_if_else) {
         return 0;
     }
-    then_stmt = stmt_at(func, stmt->if_then);
+    then_stmt = tsir_ir_stmt_at(func, stmt->if_then);
     if (then_stmt == NULL) {
         return 0;
     }
@@ -543,14 +527,14 @@ static int dispatch_bound_from_guard(
             return 0;
         }
         inner_id = func->stmt_children[then_stmt->range_start];
-        inner = stmt_at(func, inner_id);
+        inner = tsir_ir_stmt_at(func, inner_id);
         if (inner == NULL || inner->kind != TSIR_IR_STMT_RETURN) {
             return 0;
         }
     } else {
         return 0;
     }
-    cond = expr_at(func, stmt->if_cond);
+    cond = tsir_ir_expr_at(func, stmt->if_cond);
     if (cond == NULL || cond->kind != TSIR_IR_EXPR_BINARY) {
         return 0;
     }
@@ -562,7 +546,7 @@ static int dispatch_bound_from_guard(
         return 0;
     }
     suffix = (cond->binary_op == TSIR_IR_BIN_GREATER) ? "+1" : "";
-    rhs = expr_at(func, cond->binary_rhs);
+    rhs = tsir_ir_expr_at(func, cond->binary_rhs);
     if (rhs == NULL) {
         return 0;
     }
@@ -608,7 +592,7 @@ int tsir_expr_scan_dispatch_guard(const TsirWgslModule *module,
             return 0;
         }
         child_id = func->stmt_children[range_start + k];
-        stmt = stmt_at(func, child_id);
+        stmt = tsir_ir_stmt_at(func, child_id);
         if (stmt == NULL) {
             return 0;
         }
@@ -628,7 +612,7 @@ int tsir_expr_scan_dispatch_guard(const TsirWgslModule *module,
         }
         {
             const TsirIrStmt *then_stmt =
-                stmt_at(func, stmt->if_then);
+                tsir_ir_stmt_at(func, stmt->if_then);
             bool early_return = false;
             if (then_stmt != NULL &&
                 then_stmt->kind == TSIR_IR_STMT_RETURN) {
@@ -637,7 +621,7 @@ int tsir_expr_scan_dispatch_guard(const TsirWgslModule *module,
                 then_stmt->kind == TSIR_IR_STMT_BLOCK &&
                 then_stmt->range_len == 1 &&
                 then_stmt->range_start < func->stmt_child_count) {
-                const TsirIrStmt *inner = stmt_at(func,
+                const TsirIrStmt *inner = tsir_ir_stmt_at(func,
                     func->stmt_children[then_stmt->range_start]);
                 early_return = inner != NULL &&
                     inner->kind == TSIR_IR_STMT_RETURN;

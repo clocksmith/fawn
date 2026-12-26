@@ -19,13 +19,6 @@ typedef struct AxisCtx {
     TsirStatus err;
 } AxisCtx;
 
-static const TsirIrStmt *astmt(AxisCtx *ctx, uint32_t id) {
-    if (id >= ctx->func->stmt_count) {
-        return NULL;
-    }
-    return &ctx->func->stmts[id];
-}
-
 static void axes_walk_stmt(AxisCtx *ctx, uint32_t id);
 
 static void axes_walk_block_children(AxisCtx *ctx,
@@ -40,7 +33,7 @@ static void axes_walk_block_children(AxisCtx *ctx,
         }
         child_id =
             ctx->func->stmt_children[block_stmt->range_start + i];
-        child = astmt(ctx, child_id);
+        child = tsir_ir_stmt_at(ctx->func, child_id);
         if (child == NULL) {
             return;
         }
@@ -123,7 +116,7 @@ static void axes_walk_block_children(AxisCtx *ctx,
 }
 
 static void axes_walk_stmt(AxisCtx *ctx, uint32_t id) {
-    const TsirIrStmt *stmt = astmt(ctx, id);
+    const TsirIrStmt *stmt = tsir_ir_stmt_at(ctx->func, id);
     if (stmt == NULL || ctx->err != TSIR_OK) {
         return;
     }
@@ -141,7 +134,7 @@ static void axes_walk_stmt(AxisCtx *ctx, uint32_t id) {
             bool is_for = (stmt->loop_kind == TSIR_IR_LOOP_FOR);
             if (is_for && stmt->has_loop_init) {
                 const TsirIrStmt *init =
-                    astmt(ctx, stmt->loop_init);
+                    tsir_ir_stmt_at(ctx->func, stmt->loop_init);
                 if (init != NULL &&
                     init->kind == TSIR_IR_STMT_LOCAL_DECL) {
                     uint32_t local = init->local;

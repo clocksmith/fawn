@@ -119,14 +119,6 @@ void native_metal_surface_configure(native_surface *surface, const WGPUSurfaceCo
     native_device_release(device);
 }
 
-static void release_frame(void *userdata, void *handle)
-{
-    native_texture *texture = handle;
-    native_surface *surface = texture->surface;
-    native_texture_release(userdata, handle);
-    native_surface_release_lease(surface);
-}
-
 static native_failure publish(native_surface *surface, doe_mtl_texture *metal)
 {
     native_device *device = surface->device;
@@ -144,9 +136,9 @@ static native_failure publish(native_surface *surface, doe_mtl_texture *metal)
     doe_resource_texture_desc desc = {.dimension=WGPUTextureDimension_2D,.format=surface->format,
         .width=surface->width,.height=surface->height,.depth_or_layers=1,.mip_levels=1,.samples=1,.usage=surface->usage};
     doe_resource_status status = doe_resource_texture_create(&device->resources, &desc, &bounds,
-        (doe_resource_native){payload,NULL,release_frame}, &surface->current);
+        (doe_resource_native){payload,NULL,native_surface_release_frame}, &surface->current);
     if (status != DOE_RESOURCE_OK) {
-        release_frame(NULL, payload);
+        native_surface_release_frame(NULL, payload);
         return native_failure_status(status == DOE_RESOURCE_OUT_OF_MEMORY ? NATIVE_OUT_OF_MEMORY : NATIVE_INVALID_STATE);
     }
     return failure;

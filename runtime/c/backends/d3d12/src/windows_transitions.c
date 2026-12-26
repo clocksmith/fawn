@@ -202,13 +202,6 @@ static bool recorded_draw(const doe_dx_native_render_draw *draw)
 {
     return !draw->query && (draw->indirect.buffer || (draw->vertex_count && draw->instance_count));
 }
-static void draw_sets(const doe_dx_native_render_draw *draw,doe_dx_resource_set sets[DOE_DX_RENDER_STAGES])
-{
-    for (size_t stage=0;stage<DOE_DX_RENDER_STAGES;++stage) {
-        const doe_dx_binding_plan *plan=&draw->pipeline->render->stages[stage];
-        sets[stage]=(doe_dx_resource_set){plan->bindings,plan->textures,draw->stages[stage]};
-    }
-}
 /* A draw whose binding set an earlier draw already contributed adds only its
  * own vertex, index and indirect buffers; owners holds one draw per set. */
 static bool first_of_set(const doe_dx_native_render_draw **owners,const doe_dx_native_render_draw *draw)
@@ -256,7 +249,7 @@ static bool pass_union(doe_dx_pass_states *pass,const doe_dx_native_render_draw 
         const doe_dx_native_render_draw *draw=&draws[i];
         if (!recorded_draw(draw)) continue;
         doe_dx_resource_set sets[DOE_DX_RENDER_STAGES];
-        draw_sets(draw,sets);
+        doe_dx_draw_sets(draw,sets);
         const bool resources=first_of_set(owners,draw);
         doe_dx_buffer_state local[DOE_DX_RENDER_DESCRIPTORS];
         const size_t used=resources ? doe_dx_set_buffer_states(sets,DOE_DX_RENDER_STAGES,true,local) : 0;
@@ -341,7 +334,7 @@ void doe_dx_pass_states_draw(doe_dx_native_commands *commands,doe_dx_pass_states
 {
     if (!pass->any_uav) return;
     doe_dx_resource_set sets[DOE_DX_RENDER_STAGES];
-    draw_sets(draw,sets);
+    doe_dx_draw_sets(draw,sets);
     D3D12_RESOURCE_BARRIER barriers[DOE_DX_RENDER_DESCRIPTORS];
     UINT pending=0;
     doe_dx_buffer_state local[DOE_DX_RENDER_DESCRIPTORS];

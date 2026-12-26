@@ -213,6 +213,13 @@ size_t doe_dx_add_buffer_state(doe_dx_buffer_state *states, size_t count, doe_dx
     D3D12_RESOURCE_STATES state);
 size_t doe_dx_set_buffer_states(const doe_dx_resource_set *sets, size_t count, bool graphics,
     doe_dx_buffer_state *out);
+/* What each stage of a draw binds, in stage order. */
+static inline void doe_dx_draw_sets(const doe_dx_native_render_draw *draw, doe_dx_resource_set sets[DOE_DX_RENDER_STAGES]) {
+    for (size_t stage = 0; stage < DOE_DX_RENDER_STAGES; ++stage) {
+        const doe_dx_binding_plan *plan = &draw->pipeline->render->stages[stage];
+        sets[stage] = (doe_dx_resource_set){plan->bindings, plan->textures, draw->stages[stage]};
+    }
+}
 /* Whole-pass transitions (windows_transitions.c). Begin records nothing and
  * returns false when the pass cannot use one state per resource or storage
  * is unavailable; the caller then keeps per-draw transitions. */

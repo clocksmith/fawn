@@ -217,6 +217,14 @@ void native_surface_release_lease(native_surface *surface)
     if (native_release_count(&surface->leases)) surface_teardown(surface);
 }
 
+void native_surface_release_frame(void *userdata, void *handle)
+{
+    native_texture *texture = handle;
+    native_surface *surface = texture->surface;
+    native_texture_release(userdata, handle);
+    native_surface_release_lease(surface);
+}
+
 native_surface_release_hold native_surface_hold_release(doe_resource_texture *texture)
 {
     native_texture *payload = doe_resource_texture_native(texture);

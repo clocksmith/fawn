@@ -3,15 +3,11 @@
  * public frame texture aliases the resource owner over the backend's borrowed
  * swapchain texture. Foreign error callbacks run only after both mutexes drop. */
 #include "surface.h"
+#include <stddef.h>
 #include <stdlib.h>
 
-static void release_frame(void *userdata, void *handle)
-{
-    native_surface_frame *frame = handle;
-    native_surface *surface = frame->texture.surface;
-    native_texture_release(userdata, &frame->texture); /* Frees the frame (first member). */
-    native_surface_release_lease(surface);
-}
+/* native_surface_release_frame takes the frame as its texture. */
+_Static_assert(offsetof(native_surface_frame, texture) == 0, "the texture comes first in a frame");
 
 /* Caller holds both mutexes. Zero-initializes the acquired image through the
  * canonical private submission, then publishes a resource-owned texture. */
@@ -42,9 +38,9 @@ static native_failure publish_frame(native_surface *surface, doe_vk_texture *fra
         .usage=surface->usage};
     doe_resource_texture *texture = NULL;
     doe_resource_status adopted = doe_resource_texture_create(&device->resources, &desc, &limits,
-        (doe_resource_native){payload, NULL, release_frame}, &texture);
+        (doe_resource_native){payload, NULL, native_surface_release_frame}, &texture);
     if (adopted != DOE_RESOURCE_OK) {
-        release_frame(NULL, payload);
+        native_surface_release_frame(NULL, payload);
         return native_failure_status(adopted == DOE_RESOURCE_OUT_OF_MEMORY ? NATIVE_OUT_OF_MEMORY : NATIVE_INVALID_STATE);
     }
     surface->current = texture;

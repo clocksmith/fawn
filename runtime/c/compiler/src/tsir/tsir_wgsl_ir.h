@@ -331,4 +331,8 @@ bool tsir_ir_resolve_const_local(const TsirIrFunction *func,
 bool tsir_ir_unwrap_ref(const TsirWgslModule *module, uint32_t ty,
     uint32_t *out);
 
+/* The expression or statement of an id, NULL when the function has none. */
+const TsirIrExpr *tsir_ir_expr_at(const TsirIrFunction *func, uint32_t id);
+const TsirIrStmt *tsir_ir_stmt_at(const TsirIrFunction *func, uint32_t id);
+
 #endif

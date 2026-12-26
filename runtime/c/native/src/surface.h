@@ -85,6 +85,8 @@ uint32_t native_surface_default_platforms(void);
  * surface's platform: proves the selected queue can present to the window. */
 native_result native_surface_compatible(WGPUSurface surface, const native_backend *adapter);
 void native_surface_release_lease(native_surface *surface);
+/* The release callback of a frame texture: frees it, then drops the surface lease it held. */
+void native_surface_release_frame(void *userdata, void *handle);
 /* Caller holds surface->mutex. Returns any completed configuration obligation;
  * release it only after both mutexes drop. Unknown work is armed before return. */
 native_pending *native_surface_unconfigure_locked(native_surface *surface);

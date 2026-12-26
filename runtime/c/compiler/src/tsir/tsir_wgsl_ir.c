@@ -10,12 +10,12 @@ static const TsirIrType *get_type(const TsirWgslModule *module,
     return &module->types[ty];
 }
 
-static const TsirIrExpr *get_expr(const TsirIrFunction *func,
-    uint32_t id) {
-    if (func == NULL || id >= func->expr_count) {
-        return NULL;
-    }
-    return &func->exprs[id];
+const TsirIrExpr *tsir_ir_expr_at(const TsirIrFunction *func, uint32_t id) {
+    return func != NULL && id < func->expr_count ? &func->exprs[id] : NULL;
+}
+
+const TsirIrStmt *tsir_ir_stmt_at(const TsirIrFunction *func, uint32_t id) {
+    return func != NULL && id < func->stmt_count ? &func->stmts[id] : NULL;
 }
 
 static uint32_t round_up_u32(uint32_t value, uint32_t alignment,
@@ -277,7 +277,7 @@ bool tsir_ir_find_global_base(const TsirIrFunction *func,
     /* A base chain can visit at most one expression per table entry before
      * repeating. Bound malformed cycles without imposing a valid-depth cap. */
     for (size_t visited = 0; visited < func->expr_count; visited++) {
-        node = get_expr(func, cursor);
+        node = tsir_ir_expr_at(func, cursor);
         if (node == NULL) {
             return false;
         }
@@ -336,7 +336,7 @@ uint32_t tsir_ir_resolve_value_alias(const TsirIrFunction *func,
     const TsirIrExpr *node = NULL;
     uint32_t next = TSIR_IR_NONE;
     for (;;) {
-        node = get_expr(func, current);
+        node = tsir_ir_expr_at(func, current);
         if (node == NULL) {
             return current;
         }
@@ -379,7 +379,7 @@ uint32_t tsir_ir_resolve_value_alias(const TsirIrFunction *func,
 bool tsir_ir_match_int_literal(const TsirIrFunction *func,
     uint32_t expr_id, uint64_t *out) {
     uint32_t resolved = tsir_ir_resolve_value_alias(func, expr_id);
-    const TsirIrExpr *node = get_expr(func, resolved);
+    const TsirIrExpr *node = tsir_ir_expr_at(func, resolved);
     if (node == NULL || out == NULL) {
         return false;
     }
