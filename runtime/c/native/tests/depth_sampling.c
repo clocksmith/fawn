@@ -332,8 +332,8 @@ int main(void)
     for (uint32_t slot = 0; slot < 6; ++slot) {
         if (slot == 2 || slot == 4) continue;
         memcpy(depth,bytes + slot * SLOT,sizeof(depth));
-        for (size_t i = 0; i < TEXELS; ++i) assert(depth[i] == (i % WIDTH < 2 || slot == 3 ? 0.25f : 0.75f));
-        if (slot == 3) for (size_t i = TEXELS; i < 2 * TEXELS; ++i) assert(depth[i] == 0.75f);
+        for (size_t i = 0; i < TEXELS; ++i) assert(depth_near(depth[i], i % WIDTH < 2 || slot == 3 ? 0.25f : 0.75f));
+        if (slot == 3) for (size_t i = TEXELS; i < 2 * TEXELS; ++i) assert(depth_near(depth[i], 0.75f));
     }
     memcpy(words,bytes + 2 * SLOT,sizeof(words));
     for (size_t i = 0; i < TEXELS; ++i) assert(words[i] == (i % WIDTH < 2 ? 7u : 9u));

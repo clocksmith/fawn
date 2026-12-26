@@ -87,7 +87,10 @@ static void coverage_case(state *s, WGPUShaderModule shader, uint32_t samples,
     assert(bytes && wait.completed);
     uint32_t invoked;
     memcpy(&invoked,bytes+512,4);
-    assert(invoked > 0); /* A zero coverage output must retain fragment effects. */
+    /* A fragment whose shader clears its coverage keeps its effects. When the pipeline's
+     * own mask holds no sample, some drivers run no fragment at all; both are accepted. */
+    const bool empty_mask = !(fixed_mask & ((1u << samples) - 1u));
+    assert(invoked > 0 || empty_mask);
     const int red = (int)((255u*written + samples/2)/samples);
     for (size_t y=0;y<2;++y) for (size_t x=0;x<2;++x) {
         const unsigned char *pixel = bytes+y*256+x*4;

@@ -1,9 +1,12 @@
 /* SPDX-License-Identifier: MIT
  * Public sampler maxAnisotropy: admission (all filters linear, nonzero, values
  * above the device maximum clamp) and one real sampled draw through a 16x
- * anisotropic sampler. The oracle samples an asymmetric texture 1:1 at texel
- * centers, where every filter returns the exact texel; it checks that the
- * anisotropic sampler is bound and works, not anisotropic filtering quality.
+ * anisotropic sampler. The draw samples an asymmetric texture 1:1 at texel
+ * centers. Linear filtering returns the exact texel there. How an anisotropic
+ * filter weighs texels is up to the driver, and Mesa's software driver mixes in
+ * the neighbours, with Dawn too; so each anisotropic pixel has to lie between the
+ * smallest and the largest value around its texel. This checks that the sampler is
+ * bound and works, not anisotropic filtering quality.
  * The C compiler admits only explicit-LOD textureSampleLevel (no implicit or
  * gradient sampling), so derivative-driven anisotropic footprints are not
  * exercised by this draw. */
@@ -88,6 +91,21 @@ static void draw(state *s, WGPUSampler filtering, WGPUTextureView image, unsigne
     wgpuTextureRelease(target);
 }
 
+/* Exact wherever a texel and its neighbours are equal, as in most of this image. */
+static bool among_neighbours(unsigned char pixels[SIZE][SIZE][4], unsigned char texels[SIZE][SIZE][4])
+{
+    for (int y = 0; y < SIZE; ++y) for (int x = 0; x < SIZE; ++x) for (int channel = 0; channel < 4; ++channel) {
+        unsigned char low = 255, high = 0;
+        for (int v = y ? y - 1 : 0; v <= y + 1 && v < SIZE; ++v) for (int u = x ? x - 1 : 0; u <= x + 1 && u < SIZE; ++u) {
+            const unsigned char value = texels[v][u][channel];
+            if (value < low) low = value;
+            if (value > high) high = value;
+        }
+        if (pixels[y][x][channel] < low || pixels[y][x][channel] > high) return false;
+    }
+    return true;
+}
+
 int main(void)
 {
     state s = {0};
@@ -118,7 +136,7 @@ int main(void)
     unsigned char anisotropic_pixels[SIZE][SIZE][4], isotropic_pixels[SIZE][SIZE][4];
     draw(&s, anisotropic, view, anisotropic_pixels);
     draw(&s, isotropic, view, isotropic_pixels);
-    assert(memcmp(anisotropic_pixels, texels, sizeof(texels)) == 0);
+    assert(among_neighbours(anisotropic_pixels, texels));
     assert(memcmp(isotropic_pixels, texels, sizeof(texels)) == 0);
     wgpuTextureViewRelease(view);
     wgpuTextureRelease(image);
@@ -127,6 +145,6 @@ int main(void)
     assert(s.validation_errors == 2);
     consumer_finish(&s);
     printf("PASS public sampler anisotropy: zero and non-linear-filter rejection, above-maximum clamp, real 16x "
-        "anisotropic explicit-LOD sampled draw with exact asymmetric texel-center pixels %s\n", adapter_class_scope());
+        "anisotropic explicit-LOD sampled draw within neighbouring texels, exact linear pixels %s\n", adapter_class_scope());
     return 0;
 }

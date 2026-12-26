@@ -200,8 +200,9 @@ static void read_vectors(state *s, const char *code, WGPUBindGroupEntry *entries
 }
 static void expect_vector(const char *what, const float *actual, float r, float g, float b, float a)
 {
-    if (actual[0] == r && actual[1] == g && actual[2] == b && actual[3] == a) return;
-    fprintf(stderr,"%s: read (%g,%g,%g,%g), expected (%g,%g,%g,%g)\n",what,(double)actual[0],(double)actual[1],
+    /* Some of these are 24-bit depth; colors differ by far more than its step. */
+    if (depth_near(actual[0],r) && depth_near(actual[1],g) && depth_near(actual[2],b) && depth_near(actual[3],a)) return;
+    fprintf(stderr,"%s: read (%.9g,%.9g,%.9g,%.9g), expected (%g,%g,%g,%g)\n",what,(double)actual[0],(double)actual[1],
         (double)actual[2],(double)actual[3],(double)r,(double)g,(double)b,(double)a);
     abort();
 }

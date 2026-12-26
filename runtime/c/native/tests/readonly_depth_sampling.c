@@ -132,7 +132,7 @@ int main(void)
     for (unsigned y = 0; y < SIZE; ++y) {
         for (unsigned x = 0; x < SIZE; ++x) {
             const float *texel = texels + (y * ROW) / sizeof(float) + x * 4;
-            assert(texel[0] == 0.25f && texel[1] == 7.0f && texel[3] == 1.0f);
+            assert(depth_near(texel[0], 0.25f) && texel[1] == 7.0f && texel[3] == 1.0f);
         }
     }
     wgpuBufferUnmap(readback);
