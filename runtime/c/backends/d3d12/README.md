@@ -145,7 +145,8 @@ The source also includes direct vertex/instance inputs for all 42 canonical form
 with nonzero ranges, native default component fill and per-record read aliases.
 Public required empty slots remain the resource owner's admission obligation;
 backend holes never invent a buffer. The native tests `d3d12_graphics.c` and
-`d3d12_vertex_inputs.c` draw through these paths on WARP and on an AMD GPU.
+`d3d12_vertex_inputs.c` draw through these paths. Both passed on WARP and on an AMD
+GPU in a run by hand on 2026-12-26, which no receipt records.
 Portable owner controls cover the new fixed-state admission, zero masks, blend code rejection, D32 initialization/clear/discard, preparation failure
 and early-release lifetimes. The native descriptor control retains its prior
 unsupported sampled-depth cases and separately admits render-only D32. These

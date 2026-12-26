@@ -211,7 +211,7 @@
   capacity while extending this first graphics checkpoint toward full parity.
 
 - Whole-pass vertex inputs reuse the typed format/geometry owners. Preserve all
-  41 canonical formats, SDK format queries, public min(4, format-bytes) alignment,
+  42 canonical formats, SDK format queries, public min(4, format-bytes) alignment,
   holes, explicit empty-slot identity and zero strides. A native format failure
   remains typed unsupported; never CPU-decode vertices or rewrite shader source.
 - Vertex/Instance fetch extents are checked before recording. Repeated vertex and

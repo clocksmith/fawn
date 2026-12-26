@@ -120,7 +120,7 @@ static inline void work_done_reply(WGPUQueueWorkDoneStatus status, WGPUStringVie
     assert(status == WGPUQueueWorkDoneStatus_Success);
     ++*(unsigned *)userdata;
 }
-/* Explicit test waits are distinct from asynchronous callback registration. */
+
 /* 24-bit depth holds neither 0.25 nor 0.75, so a driver may return either neighbour. */
 #define DEPTH24_STEP (1.0f / 16777216.0f)
 static inline bool depth_near(float actual, float expected)
@@ -128,6 +128,7 @@ static inline bool depth_near(float actual, float expected)
     return actual >= expected - DEPTH24_STEP && actual <= expected + DEPTH24_STEP;
 }
 
+/* Explicit test waits are distinct from asynchronous callback registration. */
 static inline void wait_future(state *s, WGPUFuture future)
 {
     assert(future.id);

@@ -97,7 +97,7 @@ and offset alignment remain independent of Metal's weaker component alignment.
 Host descriptor/rollback controls and SDK checks cover this conversion; per-format
 physical fetch has separate evidence. The [M3 vertex receipt](DEVELOPER_RECEIPT_METAL_VERTEX_FORMATS.json)
 binds the unchanged consumer's exact draw/readback for 33 selected formats and
-admission controls to its source. It does not qualify all 41 admitted formats.
+admission controls to its source. It does not qualify all 42 admitted formats.
 
 The same later receipt binds both public atomic consumers to actual M3 execution,
 including the unchanged retained all-operations WGSL and its exact readback oracle.
@@ -1225,8 +1225,9 @@ or guessed family. Names are the accurate published family (Strix Halo 0x1586 is
 `rdna-3-5`); mapping a family to a consumer's routing profile is the consumer's
 job. The strings share one
 allocation that `wgpuAdapterInfoFreeMembers` releases (`tests/adapter_info.c`).
-`subgroupMinSize` and `subgroupMaxSize` are the driver's sizes on an adapter that
-offers the `subgroups` feature, and the WebGPU defaults 4 and 128 on any other.
+On an adapter that offers the `subgroups` feature, `subgroupMinSize` and
+`subgroupMaxSize` are the driver's sizes on Vulkan and Direct3D 12, and a fixed 32
+on Metal. On any other adapter they are the WebGPU defaults 4 and 128.
 
 ## Doe compute-program extension
 

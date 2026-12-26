@@ -346,6 +346,6 @@ int main(void)
     wgpuRenderPipelineRelease(f.d32_writer);
     wgpuRenderPipelineRelease(f.d24s8_writer);
     consumer_finish(&s);
-    printf("PASS public depth/stencil sampling: rendered depth32float and depth24plus-stencil8 DepthOnly maps via texture_depth_2d (automatic depth layout) and texture_2d<f32> (explicit unfilterable-float), StencilOnly as texture_2d<u32>, two-layer texture_depth_2d_array, texture_depth_cube dimensions, comparison-sampler binding admission, 7 view/binding/creation controls, non-filtering samplers for depth and integer textures, early releases; exact 48 depth values, 8 stencil values and 2 dimensions (comparison sampling has its own depth-comparison control) %s\n",
+    printf("PASS public depth/stencil sampling: rendered depth32float and depth24plus-stencil8 DepthOnly maps via texture_depth_2d (automatic depth layout) and texture_2d<f32> (explicit unfilterable-float), StencilOnly as texture_2d<u32>, two-layer texture_depth_2d_array, texture_depth_cube dimensions, comparison-sampler binding admission, 7 view/binding/creation controls, non-filtering samplers for depth and integer textures, early releases; 48 depth values (depth24plus within one 24-bit step), 8 stencil values and 2 dimensions (comparison sampling has its own depth-comparison control) %s\n",
         adapter_class_scope());
 }
