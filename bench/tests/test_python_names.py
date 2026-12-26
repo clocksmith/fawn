@@ -11,7 +11,9 @@ from __future__ import annotations
 import ast
 import builtins
 import re
+import subprocess
 import symtable
+import sys
 import unittest
 from collections import Counter
 from collections.abc import Iterator
@@ -23,6 +25,12 @@ from bench.tests.test_python_style_rules import REPO_ROOT, python_sources
 FOLDERS = ("bench/*.py", "browser/*.py", "pipeline/*.py", "runtime/*.py", "scripts/*.py")
 STAR_IMPORT = re.compile(r"^\s*from \S+ import \*", re.MULTILINE)
 MODULE_NAMES = {*dir(builtins), "__file__", "__path__"}
+# Packages from outside the repository. A new one is added here; any other unknown module is a mistake.
+OUTSIDE_PACKAGES = {
+    *("PIL", "cerebras", "gguf", "jsonschema", "numpy", "onnx", "onnxruntime", "onnxruntime_ep_webgpu", "playwright"),
+    *("pytest", "referencing", "scipy", "sklearn", "tokenizers", "torch", "transformers"),
+    "source_architecture",  # Used by one dated record under bench/out; it is gone and the record stays as it was.
+}
 
 
 def scopes(table: symtable.SymbolTable) -> Iterator[symtable.SymbolTable]:
@@ -65,6 +73,23 @@ def find_module(dotted: str, folder: Path, root: Path = REPO_ROOT) -> Path | Non
     return next((file for file in files if file.is_file()), None) or next((t for t in targets if t.is_dir()), None)
 
 
+@cache
+def tracked_modules() -> set[str]:
+    """The name of every tracked Python file: tools also import from folders that they put on the path themselves."""
+    names = subprocess.run(["git", "ls-files", "*.py"], cwd=REPO_ROOT, capture_output=True, text=True, check=True)
+    return {Path(name).stem for name in names.stdout.splitlines()}
+
+
+def is_missing(dotted: str, folder: Path, root: Path) -> bool:
+    """Whether nothing explains a module: no file here, not the standard library, and no known outside package."""
+    if find_module(dotted, folder, root) is not None:
+        return False
+    package = dotted.split(".")[0]
+    if find_module(package, folder, root) is not None:
+        return True
+    return package not in sys.stdlib_module_names | OUTSIDE_PACKAGES | tracked_modules()
+
+
 def has_name(module: Path, name: str) -> bool:
     """Whether a module file, or a package folder, offers the name."""
     if module.is_dir():
@@ -83,13 +108,13 @@ def missing_imports(tree: ast.AST, folder: Path, root: Path = REPO_ROOT) -> list
     modules: dict[str, Path | None] = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
+            missing += [a.name for a in node.names if is_missing(a.name, folder, root)]
             modules.update({a.asname: find_module(a.name, folder, root) for a in node.names if a.asname})
         if not isinstance(node, ast.ImportFrom) or node.level or not node.module:
             continue
-        package = node.module.split(".")[0]
         target = find_module(node.module, folder, root)
         if target is None:
-            if find_module(package, folder, root) is not None:
+            if is_missing(node.module, folder, root):
                 missing.append(node.module)
             continue
         for alias in node.names:
@@ -130,6 +155,10 @@ class PythonNames(unittest.TestCase):
             ("from native_compare_modules.runner import command_for, not_there", "native_compare_modules.runner.not_there"),
             ("from bench.lib import not_there", "bench.lib.not_there"),
             ("from bench.lib.not_there import x", "bench.lib.not_there"),
+            ("import bench.lib.not_there", "bench.lib.not_there"),
+            ("import bench.lib.not_there as m\nm.x()", "bench.lib.not_there"),
+            ("import not_there", "not_there"),
+            ("from not_there import x", "not_there"),
             ("from native_compare_modules import runner as r\nr.command_for(r.not_there)", "r.not_there"),
         ):
             self.assertEqual(missing_imports(ast.parse(source), REPO_ROOT), [missing])

@@ -67,8 +67,9 @@ class CandidateIsolationTests(unittest.TestCase):
                                capture_output=True, timeout=STOP_TIMEOUT_MS / 1000)
         if probe.returncode:
             raise unittest.SkipTest('User service manager unavailable')
-        # Whether any sandbox can start here, asked without the code under test.
-        plain = subprocess.run(['bwrap', '--unshare-all', '--ro-bind', '/', '/', '/usr/bin/true'],
+        # Whether a sandbox with the features it needs can start here, asked without the code under test.
+        plain = subprocess.run(['bwrap', '--unshare-all', '--unshare-user', '--disable-userns', '--ro-bind', '/', '/',
+                                '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp', '/usr/bin/true'],
                                capture_output=True, text=True, timeout=STOP_TIMEOUT_MS / 1000)
         if plain.returncode:
             raise unittest.SkipTest(f'No sandbox can start here: {plain.stderr.strip()}')
