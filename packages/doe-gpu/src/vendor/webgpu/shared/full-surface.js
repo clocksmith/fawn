@@ -218,16 +218,35 @@ function inferShaderEntryPoint(shader, explicitEntryPoint, stage, path, label) {
 
 const FAST_PATH_NOT_APPLIED = Symbol('fastPathNotApplied');
 
-// Detach an ArrayBuffer that getMappedRange returned. ArrayBuffer.prototype.transfer
+// Detach an ArrayBuffer that getMappedRange returned, and say whether that worked. ArrayBuffer.prototype.transfer
 // and .detached arrive in Node 21; the package supports Node 18, where transferring
 // through structuredClone detaches memory that JavaScript owns, and only copies memory that
 // an addon lent; bufferDetachRange handles that. An empty buffer has nothing to detach.
 function detachArrayBuffer(buffer) {
-  if (typeof buffer.transfer === 'function') {
-    if (!buffer.detached) buffer.transfer(0);
-    return;
+  const { transfer } = ArrayBuffer.prototype;
+  try {
+    if (typeof transfer === 'function') {
+      if (!buffer.detached) transfer.call(buffer, 0);
+    } else if (buffer.byteLength > 0) {
+      structuredClone(buffer, { transfer: [buffer] });
+    }
+  } catch {
+    // Since Node 24 a buffer that the app marked as untransferable cannot be detached.
   }
-  if (buffer.byteLength > 0) structuredClone(buffer, { transfer: [buffer] });
+  return buffer.byteLength === 0;
+}
+
+// WebGPU gives a mapped range a detach key, so that an app cannot move its memory. JavaScript cannot set one.
+const REFUSED_TRANSFER = {
+  value() { throw new TypeError('a mapped range cannot be transferred; copy it with slice()'); },
+};
+
+const canTransfer = 'transfer' in ArrayBuffer.prototype;
+
+function refuseTransfer(range) {
+  if (!canTransfer) return;
+  Object.defineProperty(range, 'transfer', REFUSED_TRANSFER);
+  Object.defineProperty(range, 'transferToFixedLength', REFUSED_TRANSFER);
 }
 
 function operationError(message) {
@@ -1087,7 +1106,7 @@ function createFullSurfaceClasses({
       this.usage = usage;
       this.label = '';
       // Map state lives in a cell the collected-buffer release also reads.
-      this._mapCell = { state: 'unmapped' };
+      this._mapCell = { state: 'unmapped', isHeld: false };
       initResource(this, 'GPUBuffer', owner);
       if (backend.initBufferState) {
         backend.initBufferState(this);
@@ -1097,7 +1116,7 @@ function createFullSurfaceClasses({
         releaseWhenCollected(this, native, (handle) => {
           // A buffer collected while mapped keeps its native: a mapped range
           // may still view its memory.
-          if (mapCell.state !== 'mapped') backend.bufferRelease(handle);
+          if (mapCell.state !== 'mapped' && !mapCell.isHeld) backend.bufferRelease(handle);
         });
       }
     }
@@ -1250,8 +1269,20 @@ function createFullSurfaceClasses({
     // The device holds a weak reference to each buffer with returned ranges,
     // so GPUDevice.destroy() detaches them before the mapping memory goes.
     _recordReturnedRange(offset, size, data) {
+      if (data instanceof ArrayBuffer) refuseTransfer(data);
       (this._returnedRanges ??= []).push({ offset, size, data });
       this._trackMappedBuffer();
+    }
+
+    // Where the app can still reach memory that the backend lent, that memory has to stay: isHeld.
+    _detachRanges() {
+      const isLent = backend.lendsMappedMemory?.(this) === true;
+      for (const { size, data } of this._returnedRanges ?? []) {
+        if (!(data instanceof ArrayBuffer)) continue;
+        const isMoved = size > 0 && data.byteLength === 0;
+        if (isMoved || !(backend.bufferDetachRange?.(data) || detachArrayBuffer(data))) this._mapCell.isHeld ||= isLent;
+      }
+      this._returnedRanges = [];
     }
 
     // Unmap and destroy cancel a pending map and detach every ArrayBuffer
@@ -1260,10 +1291,7 @@ function createFullSurfaceClasses({
       const pending = this._pendingMap;
       this._pendingMap = null;
       this._mappedRange = null;
-      for (const range of this._returnedRanges ?? []) {
-        if (range.data instanceof ArrayBuffer && !backend.bufferDetachRange?.(range.data)) detachArrayBuffer(range.data);
-      }
-      this._returnedRanges = [];
+      this._detachRanges();
       this._untrackMappedBuffer();
       pending?.abort?.(abortError('GPUBuffer.mapAsync: mapping was cancelled before it resolved'));
     }
@@ -1374,7 +1402,12 @@ function createFullSurfaceClasses({
       const written = this._mappedWriteRanges ?? [];
       const present = written.filter(({ buf, size }) => buf.byteLength >= size);
       if (present.length < written.length) this._mappedWriteRanges = present;
-      backend.bufferUnmap(bufferMappingNative(this, 'GPUBuffer.unmap'), this);
+      if (backend.lendsMappedMemory?.(this)) this._detachRanges();
+      if (this._mapCell.isHeld) {
+        reportValidationError(this._resourceOwner, 'GPUBuffer.unmap: the app kept the memory of a mapped range, so the buffer cannot be used again');
+      } else {
+        backend.bufferUnmap(bufferMappingNative(this, 'GPUBuffer.unmap'), this);
+      }
       this._endMapping();
       this._mapState = 'unmapped';
       if (present.length < written.length) {
@@ -1385,7 +1418,9 @@ function createFullSurfaceClasses({
     destroy() {
       this._endMapping();
       this._mapState = 'unmapped';
-      destroyResource(this, (native) => backend.bufferDestroy(native, this));
+      destroyResource(this, (native) => {
+        if (!this._mapCell.isHeld) backend.bufferDestroy(native, this);
+      });
     }
   }
 

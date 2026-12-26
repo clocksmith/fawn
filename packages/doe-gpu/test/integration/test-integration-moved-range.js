@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// An app may take the memory out of a mapped range with transfer() and send it to another thread. The bytes
-// are then the app's: they stay readable after the thread that mapped the buffer has ended.
+// A mapped range refuses transfer(). An app that takes the method from the prototype still moves the memory, and can
+// send it to another thread. The bytes are then the app's: they stay readable after the thread that mapped the buffer has ended.
 
 import assert from 'node:assert/strict';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
@@ -29,7 +29,7 @@ if (isMainThread) {
     const buffer = device.createBuffer({ size, usage: GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
     const range = buffer.getMappedRange();
     new Uint8Array(range).fill(VALUE);
-    const memory = range.transfer();
+    const memory = ArrayBuffer.prototype.transfer.call(range);
     parentPort.postMessage(memory, [memory]);
   }
   parentPort.close();

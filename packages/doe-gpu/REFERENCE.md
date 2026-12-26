@@ -313,8 +313,8 @@ fails. This path works with the Node permission profile without granting a
 filesystem write. Direct loader use cannot request program observation because
 it lacks that governed parent channel.
 
-`node-permission-read-only` needs Node 22.13 or newer, because older versions do not
-know `--permission`. It enables Node's permission model, removes
+`node-permission-read-only` needs a Node version that knows
+`--permission`: 22.13 or newer, and in the 23 line 23.5 or newer. It enables Node's permission model, removes
 `NODE_OPTIONS`, denies Node filesystem writes and child-process creation, and
 allows reads only for the loader, application entrypoint, provider entrypoint,
 the observer's own files when program observation is on, and declared `readPaths`. Node implements a custom ESM loader with an internal

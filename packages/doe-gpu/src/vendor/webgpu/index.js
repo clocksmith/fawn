@@ -1,16 +1,14 @@
-import { webcrypto } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isMainThread, markAsUntransferable } from 'node:worker_threads';
+import * as workerThreads from 'node:worker_threads';
 import { globals } from './webgpu-constants.js';
 import { registerNativeProgramProvider } from '../../compute-program-native.js';
 import {
   createDoeRuntime as createDoeRuntimeCli,
   runDawnVsDoeCompare as runDawnVsDoeCompareCli,
 } from './runtime-cli.js';
-import { setHostCrypto } from '../doe-namespace.js';
 import { loadDoeBuildMetadata } from './build-metadata.js';
 import {
   PACKAGE_ROOT,
@@ -122,8 +120,6 @@ import {
   elapsedNsSince,
   zeroQueueSubmitBreakdown,
 } from './shared/submit-breakdown.js';
-
-setHostCrypto(webcrypto);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -378,7 +374,7 @@ function ensureLibrary() {
   // A driver may still use its own threads and libraries for submitted work, and
   // the process takes those down when it ends. Nothing can be awaited by then.
   if (!exitWaitRegistered && typeof nativeAddon.waitSubmittedWork === 'function') {
-    process.on('exit', () => { nativeAddon.waitSubmittedWork(EXIT_WAIT_MS, isMainThread); });
+    process.on('exit', () => { nativeAddon.waitSubmittedWork(EXIT_WAIT_MS, workerThreads.isMainThread); });
     exitWaitRegistered = true;
   }
   libraryLoaded = true;
@@ -1901,7 +1897,7 @@ const OWN_PAGES_BYTES = 256 * 1024;
 const canProtectRanges = (() => {
   try {
     const probe = new ArrayBuffer(1);
-    markAsUntransferable(probe);
+    workerThreads.markAsUntransferable(probe);
     probe.transfer();
     return true;
   } catch {
@@ -1911,7 +1907,7 @@ const canProtectRanges = (() => {
 
 /** Where the host can, stop the app from sending a mapped range to a worker: unmap() would find no bytes to write. */
 function protectRange(range) {
-  if (canProtectRanges) markAsUntransferable(range);
+  if (canProtectRanges) workerThreads.markAsUntransferable(range);
   return range;
 }
 
@@ -2104,18 +2100,27 @@ const fullSurfaceBackend = {
       return new ArrayBuffer(0);
     }
     if (wrapper._mapMode === globals.GPUMapMode.WRITE) {
-      const staged = (size >= OWN_PAGES_BYTES ? addon.createWriteRange(size) : null) ?? protectRange(new ArrayBuffer(size));
+      const staged = (size >= OWN_PAGES_BYTES ? addon.createWriteRange?.(size) : null) ?? protectRange(new ArrayBuffer(size));
       // A new buffer holds zeroes, so there is nothing to copy.
       if (!wrapper._mappedZeroes) new Uint8Array(staged).set(new Uint8Array(addon.bufferGetMappedRange(native, offset, size)));
       wrapper._mappedWriteRanges.push({ buf: staged, offset, size });
       return staged;
     }
-    return addon.bufferGetMappedRange(native, offset, size);
+    const range = addon.bufferGetMappedRange(native, offset, size);
+    return addon.detachRange ? range : protectRange(range.slice(0));
+  },
+  /**
+   * A write range is JavaScript's own memory, copied at unmap. A read range is the memory of the buffer, except with an
+   * addon of an older platform package, which cannot take that memory back: the app then gets a copy.
+   */
+  lendsMappedMemory(wrapper) {
+    return wrapper._mapMode === globals.GPUMapMode.READ && addon.detachRange !== undefined;
   },
   bufferDetachRange(range) {
-    if (range.byteLength >= OWN_PAGES_BYTES && addon.releaseWriteRange(range)) return true;
-    // Node 18 and 20 have no transfer(), and a read range is Doe's own memory, which structuredClone() would only copy.
-    return range.transfer === undefined && range.byteLength > 0 && addon.detachRange(range);
+    if (range.byteLength === 0 || !addon.detachRange) return false;
+    // Node 24 ends the process when an addon detaches a buffer that the app marked.
+    if (!canProtectRanges && workerThreads.isMarkedAsUntransferable?.(range)) return false;
+    return (range.byteLength >= OWN_PAGES_BYTES && addon.releaseWriteRange(range)) || addon.detachRange(range);
   },
   bufferReadCopy(wrapper, native, offset, size) {
     if (size === 0) {

@@ -50,8 +50,9 @@ for (const state of ['open', 'finished', 'submitted']) {
   const kept = source.getMappedRange(0, 8), gone = source.getMappedRange(8, 8);
   new Uint32Array(kept).set([1, 2]);
   new Uint32Array(gone).set([3, 4]);
-  // Sending a range to a worker may be refused, but `transfer()` detaches it on every Node that has it.
-  if (gone.transfer) gone.transfer();
+  // Sending a range to a worker may be refused, and so is its own transfer(). The method of the prototype still moves it.
+  const { transfer } = ArrayBuffer.prototype;
+  if (transfer) transfer.call(gone);
   else structuredClone(gone, { transfer: [gone] });
   assert.equal(gone.byteLength, 0, 'the range is gone');
   device.pushErrorScope('validation');
