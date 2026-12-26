@@ -14,7 +14,7 @@
 #include <stdlib.h>
 
 #if defined(_WIN32)
-enum { WRITE_CAPACITY = 64 };
+enum { WRITE_CAPACITY = 64 }; /* A chosen bound; the log is part of the device. */
 /* Dawn submits pending uploads once 16 MiB are outstanding (DynamicUploader.cpp:138-158). */
 #define WRITE_BYTES_LIMIT (UINT64_C(16) << 20)
 

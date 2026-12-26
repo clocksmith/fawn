@@ -198,7 +198,7 @@ struct native_d3d12_render_rows {
     size_t capacity;
     doe_pass_rows bindings;
 };
-enum { RETAINED_ROWS = 16384 };
+enum { RETAINED_ROWS = 16384 }; /* A chosen bound on idle memory. */
 /* The device's record, or NULL without memory for it. */
 static native_d3d12_render_rows *kept_rows(native_backend *backend)
 {

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "objc_abi.h"
 
+/* Chosen bounds. */
 enum { LIBRARY_CACHE_SLOTS = 16, LIBRARY_SOURCE_LIMIT = 1024 * 1024 };
 typedef struct library_entry {
     void *device, *library;

@@ -46,7 +46,7 @@ void doe_dx_sampler_native(const doe_dx_sampler_desc *sampler,D3D12_SAMPLER_DESC
     out->ComparisonFunc = compare(sampler->compare);
 }
 
-enum { KEPT_SAMPLER_TABLES = 64 };
+enum { KEPT_SAMPLER_TABLES = 64 }; /* A chosen bound. */
 struct doe_dx_sampler_table {
     struct doe_dx_sampler_table *next;
     ID3D12DescriptorHeap *heap;

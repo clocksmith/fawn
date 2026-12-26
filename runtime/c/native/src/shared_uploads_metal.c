@@ -67,7 +67,7 @@ bool native_shared_upload_leave(native_buffer *payload)
 #include <stdlib.h>
 #include <string.h>
 
-enum { SHARED_UPLOAD_MIN_BYTES = 65536 };
+enum { SHARED_UPLOAD_MIN_BYTES = 65536 }; /* A chosen bound. */
 
 typedef struct shared_upload {
     uint8_t hash[32];

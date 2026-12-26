@@ -33,13 +33,11 @@ revalidates before recording again. Timeout/cancellation never retires GPU work.
 Unmapped-at-creation MapRead buffers use native READBACK storage and map the
 completed allocation directly. Mapped-at-creation buffers retain DEFAULT storage
 for initial writeback; both paths zero the complete physical allocation before publication.
-The authored texture-copy path adds five four-byte color formats in 2D, with one
-mip, layer and sample, real zero initialization and partial GPU transfers that
-preserve public row padding. Immutable views and sampler descriptors use the
-canonical resource owner. Sampled/storage compute bindings and runtime sampler
-values now follow compiler-owned resource metadata; their newer SDK/device
-execution has separate evidence. Procedural single-color graphics is now authored
-with a separate public pixel control; presentation remains uncomposed.
+Textures of one, two and three dimensions, with mips, array layers and one or four
+samples, take each format whose feature the device has (`src/d3d12_textures.c`).
+Creation fills them with zeros. Copies keep the caller's row padding. Views and
+samplers use the canonical resource owner, and sampled, storage and sampler bindings
+follow the compiler's resource metadata.
 CoreFeaturesAndLimits requires the complete queried format and frontend-limit
 envelope described below; it is not inferred from the D3D feature level alone.
 The [public D3D12 developer receipt](DEVELOPER_RECEIPT_D3D12_PUBLIC.json) binds an
@@ -828,9 +826,8 @@ oracle is exact for every filter; it is not a filtering-quality claim.
 real four-mip color uploads and rendered depth clears. Its ten cases check 160
 literal RGBA8 pixels for derivative-selected LOD, Less/Greater/Equal and a runtime
 sampler LOD clamp, plus row/prefix/suffix guards and early releases. Focused CPU
-Vulkan execution passes; target SDK validation and physical execution keep their
-own source-bound evidence. D3D12 depth textures remain outside its current
-constructor envelope. The common bounded fixture reader preserves source bytes
+Vulkan Vulkan execution passes; target SDK validation and physical execution keep their
+own source-bound evidence. The common bounded fixture reader preserves source bytes
 for this client and the select, atomics and explicit-depth controls.
 
 ## Intentionally unprovided or rejected
@@ -908,38 +905,28 @@ itself. Both deliver through the requested callback mode. `tests/pipelines_at_on
 fallback provider resolution exist. The public advertised limits
 cover the implemented compute/image/graphics path only and do not claim the WebGPU
 Core feature level is complete; adapter/device creation remains experimental.
-Surfaces on Windows/Android, broader public D3D12 paths
-and complete package adoption remain unfinished. Private backend checks do not
+Surfaces on Android and complete package adoption remain unfinished; Windows has
+[HWND surfaces](#d3d12-hwnd-surfaces). Private backend checks do not
 qualify those public integrations; see the current Metal scope and bound Apple
 evidence above.
 
-The D3D12 texture compute bridge now converts selected compiler HLSL resource and
-handle metadata into whole 2D sampled float/uint classes, exact-format storage
-SRV/UAV rows and runtime sampler layouts. The five existing color formats remain
-the texture constructor envelope; depth, arrays and extra mips/MSAA remain
-uncomposed. The new D3D12 procedural graphics bridge handles one RGBA8/BGRA8 UNORM
-color target at sample 1, independent VS/PS modules, canonical shared bindings,
-runtime samplers, frontFace, viewport/scissor and whole-pass empty/zero-draw
-CLEAR/LOAD/STORE/Discard. Stage-visible root tables pack both selected maps into
-one resource heap and one sampler heap per descriptor use; module-local ordinals
-never identify another module's binding. Discard records an actual zero clear on
-the existing texture-use owner, retaining unknown work normally. The new source
-has focused portable owner/compiler controls; SDK and driver evidence must be
-bound separately before any execution claim. `tests/d3d12_graphics.c` is its
-seven-frame yellow/sampler/frontFace/discard/padding/early-release pixel control.
-The next direct vertex/instance source increment converts all 41 canonical
-formats to real SDK input identities, requires actual IA format support and
-preserves holes, required empty slots, zero strides, nonzero ranges and shared
-read aliases. Its new RGBA8 `tests/d3d12_vertex_inputs.c` control compares literal
-fetched lanes/default components against wrong-expected negatives, checks 86
-frames plus padding/canaries and releases dependencies before submission. This
-source has host/type/compiler controls only until separate SDK/device evidence
-is bound. The retained `tests/vertex_formats.c` endpoint remains unchanged and
-also requires RGBA32 float/uint/sint targets. Eight MRT slots, broader color
-formats, depth/stencil, MSAA, blend/cull, public fragment UAV writes and GPU-guarded
-indexed/indirect graphics remain concrete migration work toward retained parity. Read-only storage binds as SRV while retaining logical StorageBinding
-admission; compatible sampled/read-storage aliases use one private allocation
-lease and transition. Sampler values are copied into sampler heaps that equal lists share.
+On Direct3D 12 a render pipeline (`src/d3d12_graphics_pipeline.c`) takes triangles,
+strips, lines and points, up to eight color targets with blending and write masks,
+depth, stencil and depth bias, one or four samples, a sample mask and
+alpha-to-coverage. A module may hold any of its stages; bindings of both stages share
+one resource heap and one sampler heap, and the numbers of one module never name a
+binding of the other. Discarding an attachment records a real clear to zero. All 41
+vertex formats become real input layout formats, with holes, empty slots and zero
+strides kept, and the device has to support each one that a pipeline uses.
+`tests/d3d12_graphics.c` checks pixels of seven frames, and
+`tests/d3d12_vertex_inputs.c` compares fetched values with literals and has to refuse
+wrong ones. What ran on which adapter is in the
+[table of recorded runs](#recorded-runs) and in the
+[application report](../../../reports/benchmarks/windows-d3d12/20261225-applications/README.md).
+
+Read-only storage binds as a shader resource view and still counts as StorageBinding
+in validation. Sampled and read-storage uses of one allocation share a lease and a
+transition. Lists with equal samplers share a sampler heap.
 `tests/texture_bindings.c` is the focused public execution control for nearest and
 linear sampler replacement, direct/guarded-indirect work, GPU num_workgroups,
 read aliases, writable-alias rejection, pixels, padding and early caller release.

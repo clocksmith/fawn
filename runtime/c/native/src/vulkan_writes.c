@@ -10,7 +10,7 @@
 
 /* Dawn also submits pending uploads once 16 MiB are outstanding. */
 #define VULKAN_WRITE_BYTES_LIMIT (UINT64_C(16) << 20)
-enum { VULKAN_WRITE_LIMIT = 4096 };
+enum { VULKAN_WRITE_LIMIT = 4096 }; /* A chosen bound on how many may wait. */
 
 native_failure native_vulkan_write_record(native_device *device, native_buffer *destination,
     uint64_t offset, const void *bytes, size_t size)

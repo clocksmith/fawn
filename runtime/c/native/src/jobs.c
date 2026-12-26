@@ -16,6 +16,7 @@
 /* 129 shaders on Direct3D 12 took 2010, 1780, 1580 and 1580 ms with 1, 2, 4 and
  * 8 threads. One processor stays with the program. */
 enum { JOB_THREADS = 8 };
+/* Chosen times. */
 #define JOB_IDLE_NS UINT64_C(2000000000)
 #define JOB_LATER_NS UINT64_C(1000000000)
 /* As a program's first thread has it: drivers compile on this stack. */

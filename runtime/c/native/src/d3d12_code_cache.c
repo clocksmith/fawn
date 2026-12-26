@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Chosen bounds. A pipeline whose stages are here takes 0.2 ms instead of 40
+ * (commit 196445ec06). */
 enum { ENTRIES = 512 };
 static const size_t byte_limit = 32u * 1024u * 1024u;
 

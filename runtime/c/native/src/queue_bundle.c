@@ -20,6 +20,8 @@
 #include "../../backends/metal/src/progress.h"
 #include <stdlib.h>
 
+/* The times and counts below are chosen, and no comparison with other values is
+ * recorded, except where a comment names one. */
 /* Once the queue has nothing else to do, no work waits longer than this for
  * company, whatever the program does. */
 #define BUNDLE_WAIT_NS UINT64_C(4000000)
@@ -38,9 +40,10 @@
 #define BUNDLE_UNPROVEN 8u
 #define BUNDLE_GROWTH 4u
 /* On Direct3D more than this leaves the GPU without work for longer than it saves
- * (applications on AMD's driver). */
+ * (applications on AMD's driver, commit b7e1a3d602). */
 #define BUNDLE_D3D12_ITEMS 16u
-/* On an Apple M3 larger recordings make applications slower, not faster. */
+/* On an Apple M3 larger recordings make applications slower, not faster (commit
+ * bb72e97199 has the times with this value). */
 #define BUNDLE_METAL_ITEMS 4u
 /* Staging memory that one recording may keep, as for writes that wait. */
 #define BUNDLE_WRITE_BYTES (UINT64_C(16) << 20)

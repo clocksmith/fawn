@@ -13,6 +13,8 @@
 #include "queue_bundle.h"
 #include <stdlib.h>
 
+/* On an Apple M3 a write and a dispatch per submit take 23 us this way and 58 with a
+ * command buffer for each write (commit 07f3b03dca). The sizes are chosen. */
 enum { METAL_WRITE_CAPACITY = 256, METAL_STAGING_BYTES = 64 << 10, METAL_STAGED_WRITE_LIMIT = 8 << 10 };
 #define METAL_WRITE_BYTES_LIMIT (UINT64_C(16) << 20)
 
