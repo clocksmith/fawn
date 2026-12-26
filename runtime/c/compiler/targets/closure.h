@@ -124,6 +124,19 @@ static inline bool target_closure_build(const CompilerWorkspace *c, uint32_t sel
 static inline bool target_function_used(const TargetClosure *closure, uint32_t function) {
     return function < closure->function_count && closure->functions[function] == 2u;
 }
+/* Whether a used function calls a builtin of the kinds first to last. */
+static inline bool target_uses_builtin(const CompilerWorkspace *c, const TargetClosure *closure,
+        uint32_t first, uint32_t last) {
+    for (uint32_t f = 0u; f < c->function_count; ++f) {
+        if (!target_function_used(closure, f)) continue;
+        for (uint32_t i = c->functions[f].instruction_start; i < c->functions[f].instruction_end; ++i) {
+            const IrInstruction *ir = &c->instructions[i];
+            if (ir->opcode == IR_BUILTIN && ir->operands.scalar.literal >= first &&
+                ir->operands.scalar.literal <= last) return true;
+        }
+    }
+    return false;
+}
 /* Bits in the type map answer "is a helper for this type needed?" for up to
  * eight kinds of helper. Clear once, mark every root, then read. */
 static inline bool target_marks_begin(TargetClosure *closure, uint64_t *work, const char **error) {

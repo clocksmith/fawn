@@ -3,17 +3,7 @@
 #include "../../src/builtin.h"
 
 void metal_float_pack_helpers(MetalEmitter *e) {
-    bool needed = false;
-    for (uint32_t f = 0u; f < e->module->function_count; ++f) {
-        if (!metal_function_used(e,f)) continue;
-        const FunctionRecord *function = &e->module->functions[f];
-        for (uint32_t i = function->instruction_start; i < function->instruction_end; ++i) {
-            const IrInstruction *ir = &e->module->instructions[i];
-            if (ir->opcode == IR_BUILTIN && ir->operands.scalar.literal >= (uint32_t)BUILTIN_PACK4X8_SNORM &&
-                ir->operands.scalar.literal <= (uint32_t)BUILTIN_UNPACK2X16_FLOAT) needed = true;
-        }
-    }
-    if (!needed) return;
+    if (!target_uses_builtin(e->module, &e->closure, BUILTIN_PACK4X8_SNORM, BUILTIN_UNPACK2X16_FLOAT)) return;
 
     metal_text(e,
         "inline uint doe_pack4x8snorm(float4 v) { uint4 b = uint4(int4(floor(0.5 + clamp(v, -1.0, 1.0) * 127.0))) & 255u; return (b[0] << 0u) | (b[1] << 8u) | (b[2] << 16u) | (b[3] << 24u); }\n"

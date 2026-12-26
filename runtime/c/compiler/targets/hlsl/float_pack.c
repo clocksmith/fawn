@@ -4,17 +4,7 @@
 #include "../../src/builtin.h"
 
 void hlsl_float_pack_helpers(HlslEmitter *e) {
-    bool needed = false;
-    for (uint32_t f = 0u; f < e->module->function_count; ++f) {
-        if (!hlsl_function_used(e,f)) continue;
-        const FunctionRecord *function = &e->module->functions[f];
-        for (uint32_t i = function->instruction_start; i < function->instruction_end; ++i) {
-            const IrInstruction *ir = &e->module->instructions[i];
-            if (ir->opcode == IR_BUILTIN && ir->operands.scalar.literal >= (uint32_t)BUILTIN_PACK4X8_SNORM &&
-                ir->operands.scalar.literal <= (uint32_t)BUILTIN_UNPACK2X16_FLOAT) needed = true;
-        }
-    }
-    if (!needed) return;
+    if (!target_uses_builtin(e->module, &e->closure, BUILTIN_PACK4X8_SNORM, BUILTIN_UNPACK2X16_FLOAT)) return;
 
     hlsl_text(e, hlsl_float_pack_definitions());
 }
