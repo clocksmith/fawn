@@ -198,7 +198,7 @@ You want to compare Gemma inference on Metal using the normalized plan surface.
 - surface: `plan`
 - Doe executor: `doe_c_direct_plan_metal`
 - comparison executors:
-  - `dawn_c_direct_metal`
+  - `dawn_c_direct_plan_metal`
 
 This workload is plan-backed because the benchmark contract exposes a
 `planPath`. The fair surface is the normalized plan on both sides.
