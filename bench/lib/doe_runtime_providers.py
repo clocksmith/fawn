@@ -116,10 +116,6 @@ def doe_product_ids() -> frozenset[str]:
     return frozenset(p.product_id for p in _providers_with_role("doe"))
 
 
-def runtime_binary_names() -> frozenset[str]:
-    return frozenset(p.binary_name for p in load_providers())
-
-
 def provider_for_binary(token: str) -> DoeRuntimeProvider | None:
     """The provider whose CLI a command token runs (by file name), else None.
 

@@ -8,18 +8,12 @@ Runs without Dawn source or network access.
 
 from __future__ import annotations
 
-import hashlib
-import json
 import unittest
 from pathlib import Path
 
 from pipeline.agent import mine_upstream_quirks as miner
 
 SCHEMA_PATH = Path(__file__).resolve().parent.parent.parent / "config" / "quirks.schema.json"
-
-
-def _load_quirk_schema() -> dict:
-    return json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
 
 
 def _validate_quirk_record(record: dict) -> list[str]:

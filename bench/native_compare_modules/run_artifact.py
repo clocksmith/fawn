@@ -76,10 +76,6 @@ def _subphase_ms(trace_meta: dict[str, Any]) -> dict[str, float | None]:
     }
 
 
-def _sample_success(sample: dict[str, Any]) -> bool:
-    return int(sample.get("returnCode", 1)) == 0
-
-
 def _sample_timing(sample: dict[str, Any]) -> dict[str, Any]:
     timing = sample.get("timing", {})
     return timing if isinstance(timing, dict) else {}

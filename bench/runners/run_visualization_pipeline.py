@@ -129,12 +129,6 @@ def run_command(argv: list[str]) -> None:
     )
 
 
-def slugify(value: str) -> str:
-    cleaned = re.sub(r"[^A-Za-z0-9]+", "-", value.strip().lower())
-    cleaned = re.sub(r"-{2,}", "-", cleaned).strip("-")
-    return cleaned or "artifact"
-
-
 def surface_label(path: Path) -> str:
     path_text = str(path).lower()
     name_text = path.name.lower()

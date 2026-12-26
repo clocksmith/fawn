@@ -134,11 +134,6 @@ def parse_io_spec(
     return symbol, path, dtype, chunk_override, region
 
 
-def parse_spec(spec: str) -> tuple[str, str, str, int | None]:
-    symbol, path, dtype, chunk_override, _ = parse_io_spec(spec)
-    return symbol, path, dtype, chunk_override
-
-
 def _validate_region(
     *,
     region: tuple[int, int, int, int] | None,

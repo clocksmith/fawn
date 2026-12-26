@@ -69,16 +69,6 @@ def softmax_topk(logits: list[float], temperature: float, top_k: int) -> list[tu
     return [(idx, e / total) for idx, e in exps]
 
 
-def greedy_token(candidates: list[dict[str, Any]]) -> int:
-    """Extract greedy token from top candidates list."""
-    return max(candidates, key=lambda c: c["logit"])["token"]
-
-
-def candidates_to_logits(candidates: list[dict[str, Any]]) -> list[float]:
-    """Convert topCandidates list to a simple [logit, ...] list preserving token indices."""
-    return [(c["token"], c["logit"]) for c in candidates]
-
-
 def analyze_step(
     step_data_by_repeat: list[dict[str, Any]],
     temperatures: list[float],

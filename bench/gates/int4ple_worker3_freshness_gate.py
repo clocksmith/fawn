@@ -92,15 +92,6 @@ def load_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def fail_if(
-    condition: bool,
-    failures: list[str],
-    message: str,
-) -> None:
-    if condition:
-        failures.append(message)
-
-
 def check_file(path: Path, label: str, failures: list[str]) -> None:
     if not path.is_file():
         failures.append(f"{label} missing: {path}")

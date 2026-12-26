@@ -54,14 +54,6 @@ def sample_command_repeat(sample: dict[str, Any]) -> float:
     return command_repeat if command_repeat is not None else 1.0
 
 
-def sample_selected_timing_divisor(sample: dict[str, Any]) -> float:
-    timing = _timing_meta(sample)
-    timing_divisor = _positive_float(timing.get("timingNormalizationDivisor"))
-    if timing_divisor is None:
-        timing_divisor = _positive_float(sample.get("timingNormalizationDivisor"))
-    return timing_divisor if timing_divisor is not None else 1.0
-
-
 def sample_configured_timing_divisor(sample: dict[str, Any]) -> float:
     timing = _timing_meta(sample)
     timing_divisor = _positive_float(timing.get("timingConfiguredDivisor"))

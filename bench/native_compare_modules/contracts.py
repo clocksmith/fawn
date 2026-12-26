@@ -78,14 +78,6 @@ def validate_manifest(path: Path, schema: dict[str, Any]) -> list[str]:
     return validate_artifact(path, schema, label="shader manifest")
 
 
-def trace_meta_backend_fields(trace_meta: dict[str, Any]) -> dict[str, Any]:
-    return {key: trace_meta.get(key) for key in REQUIRED_BACKEND_KEYS}
-
-
-def is_backend_telemetry_present(trace_meta: dict[str, Any]) -> bool:
-    return all(key in trace_meta for key in REQUIRED_BACKEND_KEYS)
-
-
 def backend_telemetry_errors(trace_meta: dict[str, Any]) -> list[str]:
     errors: list[str] = []
     backend_id = trace_meta.get("backendId")

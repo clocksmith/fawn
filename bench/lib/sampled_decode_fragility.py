@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import copy
 import json
-import math
 import re
 import struct
 import tempfile
@@ -393,39 +392,9 @@ def semantic_scenario_bucket(selected_token_text: dict[str, Any], semantic_prior
     return "policy-action"
 
 
-def backend_match(receipt: dict[str, Any], backend: dict[str, Any]) -> bool:
-    execution_identity = receipt.get("executionIdentity") or {}
-    return (
-        execution_identity.get("profileVendor") == backend["vendor"]
-        and execution_identity.get("profileApi") == backend["api"]
-        and execution_identity.get("profileFamily") == backend["family"]
-        and execution_identity.get("profileDriver") == backend["driver"]
-    )
-
-
-def summarize_rank_counts(ranked_cases: list[dict[str, Any]]) -> dict[str, int]:
-    counts = {"promotable": 0, "investigate": 0, "reject": 0}
-    for case in ranked_cases:
-        bucket = str(case["rankingBucket"])
-        counts[bucket] = counts.get(bucket, 0) + 1
-    return counts
-
-
 def relative_or_absolute(path: Path) -> str:
     absolute = path.resolve()
     try:
         return str(absolute.relative_to(REPO_ROOT.resolve()))
     except ValueError:
         return str(absolute)
-
-
-def cdf_distance_metrics(receipt: dict[str, Any]) -> float | None:
-    metrics = ((receipt.get("decodeBoundary") or {}).get("metrics") or {})
-    value = metrics.get("cdfDistanceToDraw")
-    return None if value is None else float(value)
-
-
-def case_sort_key(case: dict[str, Any]) -> tuple[float, str]:
-    cdf_distance = cdf_distance_metrics(case)
-    boundary = math.inf if cdf_distance is None else cdf_distance
-    return (boundary, str(case.get("caseId") or ""))

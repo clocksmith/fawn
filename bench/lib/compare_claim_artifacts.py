@@ -307,36 +307,6 @@ def _trace_meta_hashes_for_receipt(
     return rows
 
 
-def extract_profile_ids_from_receipt(receipt: dict[str, Any]) -> set[str]:
-    profile_ids: set[str] = set()
-    for sample in receipt.get("samples", []):
-        if not isinstance(sample, dict):
-            continue
-        if sample.get("returnCode") != 0:
-            continue
-        trace_meta = sample.get("traceMeta")
-        if not isinstance(trace_meta, dict):
-            continue
-        profile = trace_meta.get("profile")
-        if not isinstance(profile, dict):
-            continue
-        vendor = profile.get("vendor")
-        api = profile.get("api")
-        driver = profile.get("driver")
-        if not isinstance(vendor, str) or not vendor.strip():
-            continue
-        if not isinstance(api, str) or not api.strip():
-            continue
-        if not isinstance(driver, str) or not driver.strip():
-            continue
-        family = profile.get("deviceFamily")
-        family_value = family.strip() if isinstance(family, str) else ""
-        profile_ids.add(
-            "|".join([vendor.strip(), api.strip(), family_value, driver.strip()])
-        )
-    return profile_ids
-
-
 def projected_workload(
     entry: dict[str, Any],
     compare_report_path: Path,

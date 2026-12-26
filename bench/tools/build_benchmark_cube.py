@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 try:
@@ -29,7 +28,6 @@ from bench.inventory.builder import build_inventory
 from bench.lib import output_paths
 from bench.lib import report_conformance
 from bench.lib.bench_utils import write_json_object as write_json
-from native_compare_modules import timing_sanity
 
 STATUS_ORDER = {
     "unsupported": 0,
@@ -280,14 +278,6 @@ def median_non_null(values: list[float | None]) -> float | None:
     if not filtered:
         return None
     return float(median(filtered))
-
-
-def status_rank(status: str) -> int:
-    return STATUS_ORDER.get(status, -1)
-
-
-def source_conformance_rank(source_conformance: str) -> int:
-    return 1 if source_conformance == "canonical" else 0
 
 
 def degrade_status_for_conformance(status: str, source_conformance: str) -> str:

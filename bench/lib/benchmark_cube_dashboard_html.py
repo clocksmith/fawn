@@ -394,9 +394,6 @@ def render_matrix_markdown(summary: dict[str, Any], policy: dict[str, Any]) -> s
 
 
 # Compatibility entry points for existing cube consumers.
-def render_inventory_markdown(inventory: dict[str, Any]) -> str:
-    from bench.inventory.markdown import render_current
-    return render_current(inventory)
 
 
 def render_inventory_html(inventory: dict[str, Any], dashboard_path: Path) -> str:

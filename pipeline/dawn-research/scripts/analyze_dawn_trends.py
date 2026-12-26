@@ -8,7 +8,7 @@ import json
 from collections import Counter, defaultdict
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, Iterable, Iterator, List, Tuple
+from typing import Any, Iterable, Iterator, List, Tuple
 
 
 def resolve_input_paths(path: Path) -> List[Path]:
@@ -30,11 +30,6 @@ def normalize_list(value: Any) -> List[str]:
     if isinstance(value, str) and value.strip():
         return [value.strip()]
     return []
-
-
-def safe_list_str(value: Any) -> str:
-    items = normalize_list(value)
-    return ",".join(items) if items else "unknown"
 
 
 def parse_iso8601(value: Any) -> datetime | None:

@@ -292,10 +292,6 @@ def bootstrap_quantile_delta_ci(
     }
 
 
-def workload_quantile_delta(left: list[float], right: list[float], q: float) -> float:
-    return percent_delta(percentile(left, q), percentile(right, q))
-
-
 def resolve_stat_ms(stats: dict[str, Any], key: str, samples: list[float], q: float | None = None) -> float:
     value = safe_float(stats.get(key))
     if value is not None:
@@ -424,13 +420,6 @@ def fmt_float(value: Any) -> str:
     if parsed is None:
         return "-"
     return f"{parsed:.6f}"
-
-
-def pick_delta_color(value: Any) -> str:
-    parsed = safe_float(value)
-    if parsed is None:
-        return "#475569"
-    return "#166534" if parsed >= 0 else "#b91c1c"
 
 
 def color_mix(a: tuple[int, int, int], b: tuple[int, int, int], t: float) -> tuple[int, int, int]:

@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
-from pathlib import Path
 
 from bench.lib.implementation_peers import native_providers
 
@@ -30,24 +28,6 @@ SURFACE_TO_BOUNDARY = {
     "compiler": "compiler",
 }
 BOUNDARY_TO_SURFACE = {v: k for k, v in SURFACE_TO_BOUNDARY.items()}
-
-
-def surface_for_short(short: str) -> str:
-    normalized = short.strip()
-    if normalized in SURFACE_FROM_SHORT:
-        return SURFACE_FROM_SHORT[normalized]
-    if normalized in SURFACE_SHORT_NAMES:
-        return normalized
-    raise ValueError(f"unknown surface {short!r}")
-
-
-def short_for_surface(surface: str) -> str:
-    normalized = surface.strip()
-    if normalized in SURFACE_SHORT_NAMES:
-        return SURFACE_SHORT_NAMES[normalized]
-    if normalized in SURFACE_FROM_SHORT:
-        return normalized
-    raise ValueError(f"unknown surface {surface!r}")
 
 
 def boundary_for_surface(surface: str) -> str:
@@ -86,29 +66,9 @@ def runtime_host_for_surface(surface: str, package_runtime: str = "") -> str:
     raise ValueError(f"unknown compare surface {surface!r}")
 
 
-def derive_temperature(*, mode: str = "", temperature: str = "") -> str:
-    return temperature.strip() or mode.strip() or "default"
-
-
 # -- Product helpers (v2 taxonomy) ------------------------------------------
 
 _DEFAULT_TAXONOMY_PATH = "config/compare-taxonomy.json"
-
-
-def _load_taxonomy_axis(axis: str, taxonomy_path: str | Path) -> list[str]:
-    p = Path(taxonomy_path)
-    if not p.exists():
-        return []
-    data = json.loads(p.read_text(encoding="utf-8"))
-    return data.get("axes", {}).get(axis, [])
-
-
-def load_taxonomy_products(taxonomy_path: str | Path = _DEFAULT_TAXONOMY_PATH) -> list[str]:
-    return _load_taxonomy_axis("products", taxonomy_path)
-
-
-def load_taxonomy_surfaces(taxonomy_path: str | Path = _DEFAULT_TAXONOMY_PATH) -> list[str]:
-    return _load_taxonomy_axis("surfaces", taxonomy_path)
 
 
 # -- Compare-view helpers ---------------------------------------------------

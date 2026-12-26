@@ -9,7 +9,7 @@ import os
 import struct
 import tempfile
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any
 
 from bench.lib.hash_utils import file_sha256, json_sha256
 
@@ -318,10 +318,3 @@ def describe_plan_assets(plan_path: Path) -> list[dict[str, Any]]:
             }
         )
     return described
-
-
-def iter_buffer_load_descriptors(plan_paths: Iterable[Path]) -> list[dict[str, Any]]:
-    descriptors: list[dict[str, Any]] = []
-    for plan_path in plan_paths:
-        descriptors.extend(describe_plan_assets(plan_path))
-    return descriptors

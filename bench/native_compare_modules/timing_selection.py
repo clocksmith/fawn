@@ -160,19 +160,6 @@ def timing_source_includes_host_kernel_prewarm(source: str) -> bool:
     }
 
 
-def operation_total_with_host_kernel_prewarm_ns(
-    trace_meta: dict[str, Any],
-    *,
-    include_host_kernel_prewarm: bool,
-) -> int:
-    execution_total_ns = safe_int(trace_meta.get("executionTotalNs"), default=-1)
-    if execution_total_ns <= 0:
-        return execution_total_ns
-    if not include_host_kernel_prewarm:
-        return execution_total_ns
-    return execution_total_ns + host_kernel_prewarm_ns(trace_meta)
-
-
 def effective_setup_total_ns_for_sample(sample: dict[str, Any]) -> int:
     trace_meta = sample.get("traceMeta", {})
     if not isinstance(trace_meta, dict):

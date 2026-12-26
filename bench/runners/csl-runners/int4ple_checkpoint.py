@@ -409,12 +409,6 @@ def _identity_drift_fields(
     ]
 
 
-def _identity_drift_field(manifest_identity: dict[str, Any], current: dict[str, Any]) -> str | None:
-    """Return the first field that differs, or None if identities match."""
-    fields = _identity_drift_fields(manifest_identity, current)
-    return fields[0] if fields else None
-
-
 def _compile_target_canonicalization_drift_allowed(
     manifest_identity: dict[str, Any],
     current: dict[str, Any],

@@ -232,10 +232,6 @@ def load_contract_workloads_by_id(path: Path) -> dict[str, dict[str, Any]]:
     return rows_by_id
 
 
-def load_contract_workload_ids(path: Path) -> set[str]:
-    return set(load_contract_workloads_by_id(path))
-
-
 def validate_report_conformance(
     *,
     payload: dict[str, Any],

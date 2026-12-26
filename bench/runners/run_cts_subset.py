@@ -73,19 +73,6 @@ def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
-def ensure_string_list(value: Any, *, field: str) -> list[str]:
-    if not isinstance(value, list):
-        raise ValueError(f"invalid {field}: expected string[]")
-    out: list[str] = []
-    for index, item in enumerate(value):
-        if not isinstance(item, str) or not item.strip():
-            raise ValueError(f"invalid {field}[{index}]: expected non-empty string")
-        out.append(item.strip())
-    if not out:
-        raise ValueError(f"invalid {field}: expected at least one query")
-    return out
-
-
 def ensure_optional_string_list(value: Any, *, field: str) -> list[str]:
     if value is None:
         return []

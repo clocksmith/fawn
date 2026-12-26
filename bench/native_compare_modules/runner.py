@@ -63,23 +63,6 @@ def run_compilation_workload(*args: Any, **kwargs: Any) -> dict[str, Any]:
     )
 
 
-def collect_trace_meta_hashes(command_samples: list[dict[str, Any]]) -> list[dict[str, str]]:
-    by_path: dict[str, str] = {}
-    for sample in command_samples:
-        if not isinstance(sample, dict):
-            continue
-        raw_path = sample.get("traceMetaPath")
-        if not isinstance(raw_path, str) or not raw_path.strip():
-            continue
-        path = raw_path.strip()
-        if path in by_path:
-            continue
-        trace_meta_path = Path(path)
-        if not trace_meta_path.exists():
-            continue
-        by_path[path] = file_sha256(trace_meta_path)
-    return [{"path": path, "sha256": by_path[path]} for path in sorted(by_path.keys())]
-
 def dawn_metric_median_ms(trace_meta: dict[str, Any], metric_name: str) -> float | None:
     medians = trace_meta.get("dawnMetricMediansMs")
     if not isinstance(medians, dict):
