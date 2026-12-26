@@ -220,7 +220,8 @@ const FAST_PATH_NOT_APPLIED = Symbol('fastPathNotApplied');
 
 // Detach an ArrayBuffer that getMappedRange returned. ArrayBuffer.prototype.transfer
 // and .detached arrive in Node 21; the package supports Node 18, where transferring
-// through structuredClone detaches the same way. An empty buffer has nothing to detach.
+// through structuredClone detaches memory that JavaScript owns, and only copies memory that
+// an addon lent; bufferDetachRange handles that. An empty buffer has nothing to detach.
 function detachArrayBuffer(buffer) {
   if (typeof buffer.transfer === 'function') {
     if (!buffer.detached) buffer.transfer(0);

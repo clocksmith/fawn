@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Write mappings: a buffer created mapped starts as zeroes, a later mapping shows
+// Mappings: a buffer created mapped starts as zeroes, a later mapping shows
 // what the buffer holds, and unmap keeps every byte that was not written.
 
 import assert from 'node:assert/strict';
@@ -67,37 +67,61 @@ for (const size of [4096, 4 << 20]) {
   target.destroy();
 }
 
-// A mapped range cannot be sent to a worker by mistake: its writes would be lost. Node cannot refuse
-// that before version 21, nor for a small range since 24.
+// Sending a mapped range to a worker must never lose writes without an error. Node 21 to 23 refuse it. Another
+// host may refuse it, copy the range, or move it; if it is moved, unmap() reports the lost writes.
 const [nodeMajor] = process.versions.node.split('.').map(Number);
-if (!process.versions.bun && nodeMajor >= 21 && nodeMajor < 24) {
-  const { port1 } = new MessageChannel();
-  for (const size of [1024, 1 << 20]) {
-    const buffer = device.createBuffer({ size, usage: usage.COPY_SRC, mappedAtCreation: true });
+const mustRefuse = !process.versions.bun && nodeMajor >= 21 && nodeMajor < 24;
+const { port1 } = new MessageChannel();
+for (const words of [256, 1 << 18]) {
+  const size = words * 4, sevens = new Uint32Array(words).fill(7), nines = new Uint32Array(words).fill(9);
+  for (const mode of [READ, WRITE]) {
+    const name = `${size} bytes, ${mode === READ ? 'read' : 'write'}`;
+    const buffer = device.createBuffer({ size, usage: mode === READ ? usage.MAP_READ | usage.COPY_DST : usage.MAP_WRITE | usage.COPY_SRC });
+    if (mode === READ) device.queue.writeBuffer(buffer, 0, sevens);
+    await buffer.mapAsync(mode);
     const range = buffer.getMappedRange();
-    new Uint32Array(range).fill(9);
-    assert.throws(() => port1.postMessage(range, [range]), { name: 'DataCloneError' }, `${size} bytes`);
+    if (mode === WRITE) new Uint32Array(range).set(nines);
     port1.postMessage(range);
+    assert.equal(range.byteLength, size, `${name}: a copy leaves the range`);
+    let isRefused = false;
+    try { port1.postMessage(range, [range]); } catch (error) { assert.equal(error.name, 'DataCloneError', name); isRefused = true; }
+    if (mustRefuse) assert(isRefused, `${name}: refused`);
+    const isMoved = range.byteLength === 0;
+    assert(!(isRefused && isMoved), `${name}: a refused range stays`);
+    if (mode === READ && !isMoved) assert(new Uint32Array(range).every(word => word === 7), `${name}: still readable`);
+    device.pushErrorScope('validation');
     buffer.unmap();
-    assert.equal(range.byteLength, 0, 'unmap detaches the range');
-    assert((await contents(buffer, size)).every(word => word === 9), `${size} bytes: the writes arrived`);
+    const error = await device.popErrorScope();
+    assert.equal(error !== null, mode === WRITE && isMoved, `${name}: only lost writes are an error`);
+    assert.equal(range.byteLength, 0, `${name}: unmap detaches the range`);
+    if (mode === WRITE && !isMoved) assert((await contents(buffer, size)).every(word => word === 9), `${name}: the writes arrived`);
     buffer.destroy();
   }
-  port1.close();
 }
+port1.close();
 
-// Destroying a mapped buffer, or its device, detaches the ranges and drops the writes.
+// Destroying a mapped buffer, or its device, detaches the ranges and drops the writes. A read range is Doe's own
+// memory, so one that stayed would show, and change, what the memory holds next.
 const mapped = () => {
   const buffer = device.createBuffer({ size: 64, usage: usage.STORAGE, mappedAtCreation: true });
   const range = new Uint32Array(buffer.getMappedRange());
   range.fill(5);
   return [buffer, range];
 };
-const [destroyed, lost] = [mapped(), mapped()];
-destroyed[0].destroy();
-assert.equal(destroyed[1].byteLength, 0, 'destroy detaches the range');
-destroyed[0].unmap();
+const readable = async () => {
+  const buffer = device.createBuffer({ size: 64, usage: usage.MAP_READ | usage.COPY_DST });
+  await buffer.mapAsync(READ);
+  return [buffer, buffer.getMappedRange()];
+};
+for (const [buffer, range] of [mapped(), await readable()]) {
+  buffer.destroy();
+  assert.equal(range.byteLength, 0, 'destroy detaches the range');
+  buffer.unmap();
+}
+const lost = [mapped(), await readable()];
 device.destroy();
-assert.equal(lost[1].byteLength, 0, 'destroying the device detaches the range');
-lost[0].unmap();
+for (const [buffer, range] of lost) {
+  assert.equal(range.byteLength, 0, 'destroying the device detaches the range');
+  buffer.unmap();
+}
 console.log('ok: write mappings');

@@ -96,3 +96,13 @@ napi_value doe_release_write_range(napi_env env, napi_callback_info info) {
     napi_get_boolean(env, true, &released);
     return released;
 }
+
+/* detachRange(arraybuffer) -> true. JavaScript cannot detach a range that lends mapped memory on a host without
+ * ArrayBuffer.prototype.transfer: structuredClone copies such a range and leaves it attached. */
+napi_value doe_detach_range(napi_env env, napi_callback_info info) {
+    NAPI_ASSERT_ARGC(env, info, 1);
+    napi_value detached;
+    if (napi_detach_arraybuffer(env, _args[0]) != napi_ok) NAPI_THROW(env, "detachRange requires a detachable ArrayBuffer");
+    napi_get_boolean(env, true, &detached);
+    return detached;
+}

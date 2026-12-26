@@ -313,10 +313,11 @@ fails. This path works with the Node permission profile without granting a
 filesystem write. Direct loader use cannot request program observation because
 it lacks that governed parent channel.
 
-`node-permission-read-only` enables Node's permission model, removes
+`node-permission-read-only` needs Node 22.13 or newer, because older versions do not
+know `--permission`. It enables Node's permission model, removes
 `NODE_OPTIONS`, denies Node filesystem writes and child-process creation, and
 allows reads only for the loader, application entrypoint, provider entrypoint,
-and declared `readPaths`. Node implements a custom ESM loader with an internal
+the observer's own files when program observation is on, and declared `readPaths`. Node implements a custom ESM loader with an internal
 worker, so the runner necessarily enables workers and records
 `workerThreads: "allowed-for-loader"`. WebGPU providers require native addons,
 so addon loading is also enabled and recorded as

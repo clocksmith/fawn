@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export async function loadNativeAddon() {
-  const nativeUrl = import.meta.resolve('../../src/native.js');
+  const nativeUrl = new URL('../../src/native.js', import.meta.url).href;
   const packageRoot = fileURLToPath(new URL('../', nativeUrl));
   const require = createRequire(nativeUrl);
   const { isInstalledPackageRoot, resolvePlatformPackageAddonPath } = await import(

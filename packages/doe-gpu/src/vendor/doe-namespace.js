@@ -443,8 +443,15 @@ function toStableTokenFloat32Array(data, offset, byteSize) {
   return new Float32Array(bytes.buffer);
 }
 
+let hostCrypto = null;
+
+/** Node 18 has Web Crypto but no global `crypto`. This file also runs in browsers, so the Node entrypoint gives it here. */
+export function setHostCrypto(webcrypto) {
+  hostCrypto = webcrypto;
+}
+
 async function sha256HexFromBytes(bytes) {
-  const subtle = globalThis.crypto?.subtle;
+  const subtle = (globalThis.crypto ?? hostCrypto)?.subtle;
   if (!subtle || typeof subtle.digest !== 'function') {
     throw new Error('Doe determinism.stableToken requires crypto.subtle.digest support.');
   }

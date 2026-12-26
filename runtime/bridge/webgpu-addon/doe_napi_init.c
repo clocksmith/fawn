@@ -69,6 +69,7 @@ napi_value doe_buffer_map_end(napi_env env, napi_callback_info info);
 napi_value doe_buffer_get_mapped_range(napi_env env, napi_callback_info info);
 napi_value doe_create_write_range(napi_env env, napi_callback_info info);
 napi_value doe_release_write_range(napi_env env, napi_callback_info info);
+napi_value doe_detach_range(napi_env env, napi_callback_info info);
 napi_value doe_buffer_flush_staged_range(napi_env env, napi_callback_info info);
 napi_value doe_buffer_read_copy(napi_env env, napi_callback_info info);
 napi_value doe_buffer_map_read_copy_unmap(napi_env env, napi_callback_info info);
@@ -277,6 +278,7 @@ napi_value doe_module_init(napi_env env, napi_value exports) {
         EXPORT_FN("bufferGetMappedRange",                     doe_buffer_get_mapped_range),
         EXPORT_FN("createWriteRange",                         doe_create_write_range),
         EXPORT_FN("releaseWriteRange",                        doe_release_write_range),
+        EXPORT_FN("detachRange",                              doe_detach_range),
         EXPORT_FN("bufferFlushStagedRange",                   doe_buffer_flush_staged_range),
         EXPORT_FN("bufferReadCopy",                           doe_buffer_read_copy),
         EXPORT_FN("bufferMapReadCopyUnmap",                   doe_buffer_map_read_copy_unmap),

@@ -1,3 +1,4 @@
+import { webcrypto } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -9,6 +10,7 @@ import {
   createDoeRuntime as createDoeRuntimeCli,
   runDawnVsDoeCompare as runDawnVsDoeCompareCli,
 } from './runtime-cli.js';
+import { setHostCrypto } from '../doe-namespace.js';
 import { loadDoeBuildMetadata } from './build-metadata.js';
 import {
   PACKAGE_ROOT,
@@ -120,6 +122,8 @@ import {
   elapsedNsSince,
   zeroQueueSubmitBreakdown,
 } from './shared/submit-breakdown.js';
+
+setHostCrypto(webcrypto);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -2109,7 +2113,9 @@ const fullSurfaceBackend = {
     return addon.bufferGetMappedRange(native, offset, size);
   },
   bufferDetachRange(range) {
-    return range.byteLength >= OWN_PAGES_BYTES && addon.releaseWriteRange(range);
+    if (range.byteLength >= OWN_PAGES_BYTES && addon.releaseWriteRange(range)) return true;
+    // Node 18 and 20 have no transfer(), and a read range is Doe's own memory, which structuredClone() would only copy.
+    return range.transfer === undefined && range.byteLength > 0 && addon.detachRange(range);
   },
   bufferReadCopy(wrapper, native, offset, size) {
     if (size === 0) {
