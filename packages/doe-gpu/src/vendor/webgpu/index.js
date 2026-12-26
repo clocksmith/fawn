@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isMainThread } from 'node:worker_threads';
+import { isMainThread, markAsUntransferable } from 'node:worker_threads';
 import { globals } from './webgpu-constants.js';
 import { registerNativeProgramProvider } from '../../compute-program-native.js';
 import {
@@ -1890,6 +1890,24 @@ const nodeEncoderBackend = {
 // A write range from this size on has its own pages, which go back to the system at unmap.
 const OWN_PAGES_BYTES = 256 * 1024;
 
+/** Whether this host can refuse to send an ArrayBuffer to a worker and still detach it. Since Node 24 it cannot. */
+const canProtectRanges = (() => {
+  try {
+    const probe = new ArrayBuffer(1);
+    markAsUntransferable(probe);
+    probe.transfer();
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+/** Stop the app from sending a mapped range to a worker by mistake: unmap() would then find no bytes to write. */
+function protectRange(range) {
+  if (canProtectRanges) markAsUntransferable(range);
+  return range;
+}
+
 /** The render pipeline descriptor that the addon reads. */
 function addonRenderPipelineDescriptor(descriptor) {
   const targets = descriptor.fragmentTargets
@@ -2079,7 +2097,7 @@ const fullSurfaceBackend = {
       return new ArrayBuffer(0);
     }
     if (wrapper._mapMode === globals.GPUMapMode.WRITE) {
-      const staged = (size >= OWN_PAGES_BYTES ? addon.createWriteRange(size) : null) ?? new ArrayBuffer(size);
+      const staged = (size >= OWN_PAGES_BYTES ? addon.createWriteRange(size) : null) ?? protectRange(new ArrayBuffer(size));
       // A new buffer holds zeroes, so there is nothing to copy.
       if (!wrapper._mappedZeroes) new Uint8Array(staged).set(new Uint8Array(addon.bufferGetMappedRange(native, offset, size)));
       wrapper._mappedWriteRanges.push({ buf: staged, offset, size });

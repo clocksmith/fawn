@@ -67,6 +67,25 @@ for (const size of [4096, 4 << 20]) {
   target.destroy();
 }
 
+// A mapped range cannot be sent to a worker by mistake: its writes would be lost. Node cannot refuse
+// that before version 21, nor for a small range since 24.
+const [nodeMajor] = process.versions.node.split('.').map(Number);
+if (!process.versions.bun && nodeMajor >= 21 && nodeMajor < 24) {
+  const { port1 } = new MessageChannel();
+  for (const size of [1024, 1 << 20]) {
+    const buffer = device.createBuffer({ size, usage: usage.COPY_SRC, mappedAtCreation: true });
+    const range = buffer.getMappedRange();
+    new Uint32Array(range).fill(9);
+    assert.throws(() => port1.postMessage(range, [range]), { name: 'DataCloneError' }, `${size} bytes`);
+    port1.postMessage(range);
+    buffer.unmap();
+    assert.equal(range.byteLength, 0, 'unmap detaches the range');
+    assert((await contents(buffer, size)).every(word => word === 9), `${size} bytes: the writes arrived`);
+    buffer.destroy();
+  }
+  port1.close();
+}
+
 // Destroying a mapped buffer, or its device, detaches the ranges and drops the writes.
 const mapped = () => {
   const buffer = device.createBuffer({ size: 64, usage: usage.STORAGE, mappedAtCreation: true });
