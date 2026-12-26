@@ -347,6 +347,10 @@ int main(void)
     unlocked_race(&s,true,false);
     unlocked_race(&s,true,true);
 
+    /* Before the failure: the worker may report the loss as soon as it is there,
+     * and a callback set later is not called. */
+    unsigned losses = 0;
+    wgpuDeviceSetDeviceLostCallback(s.device, lost, &losses, NULL);
     atomic_store(&automatic_terminal,false);
     native_lock(device);
     mocks[1].unknown_commit = true;
@@ -371,8 +375,6 @@ int main(void)
     assert(!pending_count(device,NATIVE_PENDING_COMMANDS) && pending_count(device,NATIVE_PENDING_ASYNC)==1);
     strcpy(mocks[1].completion_message,"later text must not escape");
     mocks[1].unknown_commit=false; native_unlock(device);
-    unsigned losses = 0;
-    wgpuDeviceSetDeviceLostCallback(s.device, lost, &losses, NULL);
     wait_future(&s,unknown_future); assert(terminal.calls==1);
     wgpuInstanceProcessEvents(s.instance);
     assert(losses == 1);

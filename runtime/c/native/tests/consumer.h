@@ -125,7 +125,9 @@ static inline void wait_future(state *s, WGPUFuture future)
 {
     assert(future.id);
     WGPUFutureWaitInfo wait = {.future=future};
-    assert(wgpuInstanceWaitAny(s->instance, 1, &wait, UINT64_C(5000000000)) == WGPUWaitStatus_Success);
+    /* A software driver compiles shaders for this long on a slow computer. */
+    const uint64_t limit_ns = UINT64_C(60000000000);
+    assert(wgpuInstanceWaitAny(s->instance, 1, &wait, limit_ns) == WGPUWaitStatus_Success);
     assert(wait.completed);
 }
 /* Vulkan submissions run asynchronously; work done waits for all of them. */
