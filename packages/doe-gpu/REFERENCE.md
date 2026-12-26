@@ -571,6 +571,7 @@ DOE_ELECTRON_EXECUTABLE=/absolute/path/to/electron \
 python3 bench/gates/doe_gpu_native_release_candidate_gate.py \
   --expected-platform <linux-darwin-or-win32> \
   --expected-arch <x64-or-arm64> \
+  --runtimes node,bun,electron \
   "$candidate_root"/doe-gpu-*-native-release-candidate.json
 ```
 
