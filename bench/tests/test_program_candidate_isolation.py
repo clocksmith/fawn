@@ -67,6 +67,12 @@ class CandidateIsolationTests(unittest.TestCase):
                                capture_output=True, timeout=STOP_TIMEOUT_MS / 1000)
         if probe.returncode:
             raise unittest.SkipTest('User service manager unavailable')
+        # A sandbox that cannot start also exits nonzero, which the limit tests would accept.
+        with tempfile.TemporaryDirectory() as folder:
+            wrapped, _ = build_command(load_policy(POLICY, ROOT), ['/usr/bin/true'], Path(folder), [], [])
+            sandbox = subprocess.run(wrapped, capture_output=True, text=True, timeout=STOP_TIMEOUT_MS / 1000)
+        if sandbox.returncode:
+            raise unittest.SkipTest(f'The sandbox cannot start here: {sandbox.stderr.strip()}')
 
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory()
