@@ -50,18 +50,20 @@ for (const state of ['open', 'finished', 'submitted']) {
   const kept = source.getMappedRange(0, 8), gone = source.getMappedRange(8, 8);
   new Uint32Array(kept).set([1, 2]);
   new Uint32Array(gone).set([3, 4]);
-  let isTransferred = true;
-  try { structuredClone(gone, { transfer: [gone] }); } catch { isTransferred = false; }
+  // Sending a range to a worker may be refused, but `transfer()` detaches it on every Node that has it.
+  if (gone.transfer) gone.transfer();
+  else structuredClone(gone, { transfer: [gone] });
+  assert.equal(gone.byteLength, 0, 'the range is gone');
   device.pushErrorScope('validation');
   source.unmap();
   const error = await device.popErrorScope();
-  assert.equal(error instanceof GPUValidationError, isTransferred, 'bytes that are lost are an error');
+  assert.ok(error instanceof GPUValidationError, 'bytes that are lost are an error');
   const readback = device.createBuffer({ size: 16, usage: U.MAP_READ | U.COPY_DST });
   const encoder = device.createCommandEncoder();
   encoder.copyBufferToBuffer(source, 0, readback, 0, 16);
   device.queue.submit([encoder.finish()]);
   await readback.mapAsync(GPUMapMode.READ);
-  assert.deepEqual([...new Uint32Array(readback.getMappedRange())].slice(0, isTransferred ? 2 : 4), isTransferred ? [1, 2] : [1, 2, 3, 4]);
+  assert.deepEqual([...new Uint32Array(readback.getMappedRange())].slice(0, 2), [1, 2]);
   device.destroy();
 }
 console.log('ok: a destroyed device keeps nothing, and a transferred range is one validation error');

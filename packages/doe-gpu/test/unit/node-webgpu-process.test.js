@@ -225,6 +225,22 @@ try {
   assert.equal(permissionPass.receipt.process.environment.keys.includes('NODE_OPTIONS'), false);
   assert.equal(validateGovernedNodeWebGPUProcessReceipt(permissionPass.receipt).valid, true);
 
+  // Node may read only the listed files, so the list has to hold everything that the observer imports.
+  const observed = await runGovernedNodeWebGPUProcess(configuration({
+    process: permissionProcess,
+    observeProgram: true,
+  }));
+  const observerFiles = new Set([fileURLToPath(new URL('../../src/observe.js', import.meta.url))]);
+  for (const file of observerFiles) {
+    for (const [, path] of readFileSync(file, 'utf8').matchAll(/^(?:import|export)\b[^;]*?from '(\.[^']+)';/gm)) {
+      observerFiles.add(resolve(dirname(file), path));
+    }
+  }
+  assert.ok(observerFiles.size > 1);
+  for (const file of observerFiles) {
+    assert.ok(observed.receipt.process.declaration.filesystem.readPaths.includes(realpathSync.native(file)), file);
+  }
+
   const permissionDenied = await runGovernedNodeWebGPUProcess(configuration({
     process: {
       ...permissionProcess,

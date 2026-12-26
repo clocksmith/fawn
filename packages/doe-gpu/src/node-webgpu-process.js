@@ -62,7 +62,9 @@ const ENVIRONMENT_KEYS = new Set(['mode', 'values']);
 const FILESYSTEM_KEYS = new Set(['mode', 'readPaths']);
 const OBSERVATION_KEYS = new Set(['output', 'providerIdentity', 'evidence']);
 const loaderPath = fileURLToPath(new URL('./node-webgpu-loader.js', import.meta.url));
-const observerPath = fileURLToPath(new URL('./observe.js', import.meta.url));
+// The observer and every file it imports.
+const observerPaths = ['./observe.js', './node-receipt-values.js', './json-canonical.js']
+  .map((path) => fileURLToPath(new URL(path, import.meta.url)));
 
 function cloneJsonValue(value, label) {
   function validate(item, path) {
@@ -319,7 +321,7 @@ function spawnProcess(configuration, provider, abortSignal, programObservation) 
       ? [...new Set([
         canonicalReadPath(loaderPath, 'loader path'),
         ...(programObservation.requested
-          ? [canonicalReadPath(observerPath, 'observer path')]
+          ? observerPaths.map((path) => canonicalReadPath(path, 'observer path'))
           : []),
         configuration.entrypoint,
         canonicalReadPath(filesystemPath(provider.module, 'provider.module'), 'provider.module'),

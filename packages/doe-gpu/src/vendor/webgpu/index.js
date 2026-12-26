@@ -1890,7 +1890,10 @@ const nodeEncoderBackend = {
 // A write range from this size on has its own pages, which go back to the system at unmap.
 const OWN_PAGES_BYTES = 256 * 1024;
 
-/** Whether this host can refuse to send an ArrayBuffer to a worker and still detach it. Since Node 24 it cannot. */
+/**
+ * Whether this host can refuse to send an ArrayBuffer to a worker and still detach it. Node 18 and 20 have no
+ * `transfer()`, and since Node 24 the mark stops that too. Without protection unmap() reports the lost range as an error.
+ */
 const canProtectRanges = (() => {
   try {
     const probe = new ArrayBuffer(1);
@@ -1902,7 +1905,7 @@ const canProtectRanges = (() => {
   }
 })();
 
-/** Stop the app from sending a mapped range to a worker by mistake: unmap() would then find no bytes to write. */
+/** Where the host can, stop the app from sending a mapped range to a worker: unmap() would find no bytes to write. */
 function protectRange(range) {
   if (canProtectRanges) markAsUntransferable(range);
   return range;
