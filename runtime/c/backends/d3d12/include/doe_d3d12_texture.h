@@ -50,6 +50,8 @@ typedef struct doe_dx_texture_view_desc {
     doe_dx_swizzle swizzle[4]; /* Zero-initialized identity; sampled views only. */
 } doe_dx_texture_view_desc;
 bool doe_dx_texture_view_swizzled(const doe_dx_texture_view_desc *);
+/* Checks the shape of a view only. A destroyed texture still has views; recording
+ * one of them is what fails. */
 doe_dx_status doe_dx_texture_view_validate(const doe_dx_texture *,const doe_dx_texture_view_desc *,doe_dx_texture_view_desc *);
 typedef struct doe_dx_texture_shape {
     doe_dx_texture_desc image;

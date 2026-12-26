@@ -28,7 +28,7 @@ static void idle_and_lent(void) {
     doe_dx_texture_desc observed = {0};
     assert(doe_dx_texture_description(texture, &observed) == DOE_DX_OK && observed.width == 1);
     doe_dx_texture_view_desc view = {0};
-    assert(doe_dx_texture_view_validate(texture, NULL, &view) == DOE_DX_INVALID_STATE);
+    assert(doe_dx_texture_view_validate(texture, NULL, &view) == DOE_DX_OK && view.mip_count == 1);
     assert(doe_dx_texture_evict(texture) == DOE_DX_OK);
     doe_dx_texture_release(texture);
     assert(doe_dx_context_destroy(context) == DOE_DX_OK);
