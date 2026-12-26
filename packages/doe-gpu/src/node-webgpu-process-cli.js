@@ -1,10 +1,10 @@
 // Public DoeProof CLI/CI contract over the governed unchanged-process API.
 
-import { createHash } from 'node:crypto';
 import { readFile, realpath, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { sha256, stableSha256 } from './node-receipt-values.js';
 import {
   assertKnownKeys,
   assertNonEmptyString,
@@ -56,25 +56,6 @@ const ENVIRONMENT_KEYS = new Set(['mode', 'values']);
 const FILESYSTEM_KEYS = new Set(['mode']);
 const EVALUATOR_KEYS = new Set(['module', 'sha256', 'export']);
 const RUNTIME_FILE_KEYS = new Set(['id', 'path', 'sha256']);
-
-function stableValue(value) {
-  if (Array.isArray(value)) return value.map(stableValue);
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.keys(value).sort().map((key) => [key, stableValue(value[key])]),
-    );
-  }
-  return value;
-}
-
-function sha256(value) {
-  const bytes = typeof value === 'string' ? Buffer.from(value, 'utf8') : value;
-  return `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
-}
-
-function stableSha256(value) {
-  return sha256(JSON.stringify(stableValue(value)));
-}
 
 async function sha256File(path) {
   return sha256(await readFile(path));

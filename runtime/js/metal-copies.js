@@ -3,7 +3,7 @@
 // Metal wants logical sizes at the edge of a small compressed mip, where WebGPU gives whole blocks. It also limits the
 // bytes per row by the widest texture, copies one array slice per call, and copies between equal formats only.
 import { blitOption } from './metal-images.js';
-import { copyBlockBytes } from './metal-formats.js';
+import { copyBlockBytes } from './texture-formats.js';
 import { OP } from './metal-stream.js';
 import { aspectBits, coversMip, firstSlice, mipSize, sliceCount } from './native-contents.js';
 

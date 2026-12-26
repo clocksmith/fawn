@@ -61,12 +61,6 @@ const VERTEX_FORMAT = Object.freeze({
   uint16: 49, sint16: 50, unorm16: 51, snorm16: 52, float16: 53,
 });
 
-/** Bytes of one block of an aspect in a buffer copy. */
-function copyBlockBytes(info, aspect) {
-  if (info.hasColor) return info.bytes;
-  return aspect === 'stencil-only' || !info.hasDepth ? info.stencil.bytes : info.depth.bytes;
-}
-
 export { ADDRESS_MODE, BLEND_FACTOR, BLEND_OPERATION, COMPARE, CULL_MODE, FILTER, FRONT_FACE, INDEX_TYPE, LOAD_ACTION, MIP_FILTER,
   PIXEL_FORMAT, PRIMITIVE, STENCIL_OPERATION, STENCIL_VIEW_FORMAT, STEP_FUNCTION, STORE_ACTION, SWIZZLE, TEXTURE_FORMATS,
-  TEXTURE_TYPE, TOPOLOGY_CLASS, VERTEX_FORMAT, copyBlockBytes };
+  TEXTURE_TYPE, TOPOLOGY_CLASS, VERTEX_FORMAT };

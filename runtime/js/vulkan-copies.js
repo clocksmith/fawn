@@ -2,7 +2,8 @@
 //
 // Vulkan wants logical sizes at the edge of a small compressed mip, where WebGPU gives whole blocks.
 import { ACCESS, STAGE } from './vulkan-constants.js';
-import { copyBlockBytes, selectAspects } from './vulkan-names.js';
+import { copyBlockBytes } from './texture-formats.js';
+import { selectAspects } from './vulkan-names.js';
 import { mipSize } from './vulkan-images.js';
 import { OP } from './vulkan-stream.js';
 

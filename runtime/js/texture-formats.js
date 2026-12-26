@@ -265,7 +265,13 @@ const VERTEX_FORMATS = Object.freeze({
   'unorm8x4-bgra': vertex('float', 4, 1),
 });
 
+/** Bytes of one block of an aspect in a buffer copy. */
+function copyBlockBytes(info, aspect) {
+  if (info.hasColor) return info.bytes;
+  return aspect === 'stencil-only' || !info.hasDepth ? info.stencil.bytes : info.depth.bytes;
+}
+
 export {
   TEXTURE_FORMATS, TEXTURE_FORMAT_NAMES, VERTEX_FORMATS, areViewCompatible,
-  formatCapabilities, resolveAspectFormat,
+  copyBlockBytes, formatCapabilities, resolveAspectFormat,
 };

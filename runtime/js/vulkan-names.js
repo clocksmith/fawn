@@ -100,12 +100,6 @@ function selectAspects(info, aspect) {
   return aspect === 'stencil-only' ? ASPECT.STENCIL : aspectsOf(info);
 }
 
-/** Bytes per block of one aspect in a buffer copy. */
-function copyBlockBytes(info, aspect) {
-  if (info.hasColor) return info.bytes;
-  return (aspect === 'stencil-only' || !info.hasDepth ? info.stencil : info.depth).bytes;
-}
-
 const VERTEX_FORMAT = Object.freeze({
   uint8: 13,
   uint8x2: 20,
@@ -191,5 +185,5 @@ const VIEW_TYPE = Object.freeze({ '1d': 0, '2d': 1, '3d': 2, cube: 3, '2d-array'
 export {
   ADDRESS_MODE, ASPECT, BLEND_FACTOR, BLEND_OPERATION, COMPARE, CULL_MODE, FILTER, FORMATS, FORMAT_FEATURE,
   FRONT_FACE, IMAGE_TYPE, INDEX_TYPE, STENCIL_OPERATION, STEP_MODE, SWIZZLE, TOPOLOGY, VERTEX_FORMAT,
-  VIEW_TYPE, aspectsOf, copyBlockBytes, selectAspects, selectFormats,
+  VIEW_TYPE, aspectsOf, selectAspects, selectFormats,
 };

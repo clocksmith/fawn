@@ -1,6 +1,6 @@
 // Texture copies, checked byte for byte against a plain model of the WebGPU rules. The fake and a real device run them.
 import assert from 'node:assert/strict';
-import { copyBlockBytes } from '../d3d12-copies.js';
+import { copyBlockBytes } from '../texture-formats.js';
 import { C, createBuffer, createTexture, readBytes, submit } from './d3d12-fixture.js';
 
 const random = (seed) => () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 2 ** 32; };

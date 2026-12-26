@@ -1,6 +1,7 @@
 // Exact bytes of texture contents, copies, views and samplers. Run it as metal-driver.test.js says.
 import assert from 'node:assert/strict';
-import { TEXTURE_FORMATS, copyBlockBytes } from './metal-formats.js';
+import { TEXTURE_FORMATS } from './metal-formats.js';
+import { copyBlockBytes } from './texture-formats.js';
 import { C, createBuffer, createSampler, createTexture, createView, readBytes, run, runMetal, submit, withDriver } from './tests/metal-fixture.js';
 
 const pattern = (length, seed) => Uint8Array.from({ length }, (_, i) => (i * 31 + (i >> 8) * 7 + seed) & 255);

@@ -1,7 +1,8 @@
 // Textures, views, samplers, and the zero contents WebGPU promises.
 import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { ADDRESS_MODE, COMPARE, FILTER, LOAD_ACTION, MIP_FILTER, PIXEL_FORMAT, STENCIL_VIEW_FORMAT, STORE_ACTION, SWIZZLE,
-  TEXTURE_FORMATS, TEXTURE_TYPE, copyBlockBytes } from './metal-formats.js';
+  TEXTURE_FORMATS, TEXTURE_TYPE } from './metal-formats.js';
+import { copyBlockBytes } from './texture-formats.js';
 import { OP } from './metal-stream.js';
 import { ASPECT, TextureContents, emptyContents, mipSize } from './native-contents.js';
 

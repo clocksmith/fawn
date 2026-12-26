@@ -1,9 +1,9 @@
 // doe-gpu/node-webgpu - strict, receipt-backed Node WebGPU provider contract.
 
-import { createHash } from 'node:crypto';
 import { isAbsolute, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { byteView, cloneReceiptValue, receiptError, sha256, stableSha256 } from './node-receipt-values.js';
 import {
   createTransparentWebGPUObserver,
   validateTransparentWebGPUObservation,
@@ -60,10 +60,6 @@ const ADAPTER_INFO_FIELDS = Object.freeze([
   'subgroupMinSize',
   'subgroupMaxSize',
 ]);
-
-function own(object, key) {
-  return Object.prototype.hasOwnProperty.call(object, key);
-}
 
 function assertPlainObject(value, label) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -137,47 +133,6 @@ function normalizeModuleSpecifier(specifier) {
     return pathToFileURL(isAbsolute(trimmed) ? trimmed : resolve(process.cwd(), trimmed)).href;
   }
   return trimmed;
-}
-
-function cloneReceiptValue(value) {
-  if (value === undefined) return null;
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : String(value);
-  if (Array.isArray(value)) return value.map(cloneReceiptValue);
-  if (typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cloneReceiptValue(item)]));
-  }
-  return String(value);
-}
-
-function stableReceiptValue(value) {
-  if (Array.isArray(value)) return value.map(stableReceiptValue);
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.keys(value)
-        .sort()
-        .map((key) => [key, stableReceiptValue(value[key])]),
-    );
-  }
-  return value;
-}
-
-function sha256(value) {
-  const bytes = typeof value === 'string' ? Buffer.from(value, 'utf8') : value;
-  return `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
-}
-
-function stableSha256(value) {
-  return sha256(JSON.stringify(stableReceiptValue(value)));
-}
-
-function byteView(value, label) {
-  if (typeof value === 'string') return Buffer.from(value, 'utf8');
-  if (value instanceof ArrayBuffer) return new Uint8Array(value);
-  if (ArrayBuffer.isView(value)) {
-    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-  }
-  throw new TypeError(`${label} must be a string, ArrayBuffer, or ArrayBuffer view.`);
 }
 
 function assertGovernedSha256(value, label) {
@@ -259,20 +214,12 @@ function governedExecutionIdentity(receipt) {
   });
 }
 
-function governedError(code, stage, error) {
-  return {
-    code,
-    stage,
-    detail: error instanceof Error ? error.message : String(error),
-  };
-}
-
 async function emitGovernedCheckpoint(sink, receipt, errors) {
   if (typeof sink !== 'function') return;
   try {
     await sink(cloneReceiptValue(receipt));
   } catch (error) {
-    errors.push(governedError(
+    errors.push(receiptError(
       'DOE_GOVERNED_WORKLOAD_RECEIPT_SINK_FAILED',
       'receipt.sink',
       error,
@@ -986,7 +933,7 @@ export async function runGovernedNodeWebGPU(options) {
       ok: false,
       output: null,
       receipt: null,
-      errors: [governedError(
+      errors: [receiptError(
         'DOE_GOVERNED_WORKLOAD_INVALID_CONFIGURATION',
         'configuration',
         error,
@@ -1009,7 +956,7 @@ export async function runGovernedNodeWebGPU(options) {
     providerReceipt = session.receipt;
     adapterInfo = await readAdapterInfo(session.adapter);
   } catch (error) {
-    errors.push(governedError(
+    errors.push(receiptError(
       'DOE_GOVERNED_WORKLOAD_PROVIDER_FAILED',
       'provider.open',
       error,
@@ -1069,7 +1016,7 @@ export async function runGovernedNodeWebGPU(options) {
       }
     } catch (error) {
       durationMs = performance.now() - start;
-      errors.push(governedError(
+      errors.push(receiptError(
         'DOE_GOVERNED_WORKLOAD_EXECUTION_FAILED',
         'workload.execute',
         error,
@@ -1131,7 +1078,7 @@ export async function runGovernedNodeWebGPU(options) {
       receipt.lifecycle.globalsRestored = session.receipt.globals.restored;
     } catch (error) {
       receipt.lifecycle.status = 'release-failed';
-      errors.push(governedError(
+      errors.push(receiptError(
         'DOE_GOVERNED_WORKLOAD_RELEASE_FAILED',
         'provider.release',
         error,

@@ -1,6 +1,6 @@
 // doe-gpu/observe - transparent, provider-neutral WebGPU execution evidence.
 
-import { createHash } from 'node:crypto';
+import { sha256 } from './node-receipt-values.js';
 
 export const DOE_TRANSPARENT_WEBGPU_OBSERVATION_SCHEMA =
   'doe.transparent-webgpu-observation/v1';
@@ -24,11 +24,6 @@ function stableValue(value) {
     );
   }
   return value;
-}
-
-function sha256(value) {
-  const bytes = typeof value === 'string' ? Buffer.from(value, 'utf8') : value;
-  return `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 }
 
 function stableSha256(value) {

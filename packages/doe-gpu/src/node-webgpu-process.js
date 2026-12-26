@@ -10,7 +10,6 @@ import {
   assertSha256,
   assertStringArray,
 } from './node-process-validation.js';
-import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +19,7 @@ import {
   NODE_WEBGPU_LOADER_PROGRAM_OBSERVATION_REASONS,
 } from './node-webgpu-loader.js';
 import { validateTransparentWebGPUObservation } from './observe.js';
+import { byteView, cloneReceiptValue, own, receiptError, sha256, stableSha256 } from './node-receipt-values.js';
 
 export const NODE_WEBGPU_GOVERNED_PROCESS_RECEIPT_SCHEMA =
   'doe.governed-node-webgpu-process-receipt/v1';
@@ -64,10 +64,6 @@ const OBSERVATION_KEYS = new Set(['output', 'providerIdentity', 'evidence']);
 const loaderPath = fileURLToPath(new URL('./node-webgpu-loader.js', import.meta.url));
 const observerPath = fileURLToPath(new URL('./observe.js', import.meta.url));
 
-function own(object, key) {
-  return Object.prototype.hasOwnProperty.call(object, key);
-}
-
 function cloneJsonValue(value, label) {
   function validate(item, path) {
     if (item === null || typeof item === 'string' || typeof item === 'boolean') return;
@@ -86,53 +82,6 @@ function cloneJsonValue(value, label) {
   }
   validate(value, label);
   return JSON.parse(JSON.stringify(value));
-}
-
-function byteView(value, label) {
-  if (typeof value === 'string') return Buffer.from(value, 'utf8');
-  if (value instanceof ArrayBuffer) return new Uint8Array(value);
-  if (ArrayBuffer.isView(value)) {
-    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
-  }
-  throw new TypeError(`${label} must be a string, ArrayBuffer, or ArrayBuffer view.`);
-}
-
-function cloneReceiptValue(value) {
-  if (value === undefined) return null;
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : String(value);
-  if (Array.isArray(value)) return value.map(cloneReceiptValue);
-  if (typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cloneReceiptValue(item)]));
-  }
-  return String(value);
-}
-
-function stableReceiptValue(value) {
-  if (Array.isArray(value)) return value.map(stableReceiptValue);
-  if (value && typeof value === 'object') {
-    return Object.fromEntries(
-      Object.keys(value).sort().map((key) => [key, stableReceiptValue(value[key])]),
-    );
-  }
-  return value;
-}
-
-function sha256(value) {
-  const bytes = typeof value === 'string' ? Buffer.from(value, 'utf8') : value;
-  return `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
-}
-
-function stableSha256(value) {
-  return sha256(JSON.stringify(stableReceiptValue(value)));
-}
-
-function processError(code, stage, error) {
-  return {
-    code,
-    stage,
-    detail: error instanceof Error ? error.message : String(error),
-  };
 }
 
 function normalizeProvider(provider) {
@@ -651,7 +600,7 @@ async function emitCheckpoint(checkpoint, receipt, errors) {
   try {
     await checkpoint(cloneReceiptValue(receipt));
   } catch (error) {
-    errors.push(processError(
+    errors.push(receiptError(
       'DOE_GOVERNED_PROCESS_RECEIPT_SINK_FAILED',
       'receipt.sink',
       error,
@@ -670,7 +619,7 @@ export async function runGovernedNodeWebGPUProcess(options) {
       observation: null,
       stdout: Buffer.alloc(0),
       stderr: Buffer.alloc(0),
-      errors: [processError(
+      errors: [receiptError(
         'DOE_GOVERNED_PROCESS_INVALID_CONFIGURATION',
         'configuration',
         error,
@@ -686,34 +635,34 @@ export async function runGovernedNodeWebGPUProcess(options) {
     normalized.programObservation,
   );
   if (child.spawnError) {
-    errors.push(processError('DOE_GOVERNED_PROCESS_SPAWN_FAILED', 'process.spawn', child.spawnError));
+    errors.push(receiptError('DOE_GOVERNED_PROCESS_SPAWN_FAILED', 'process.spawn', child.spawnError));
   }
   if (child.aborted) {
-    errors.push(processError(
+    errors.push(receiptError(
       'DOE_GOVERNED_PROCESS_ABORTED',
       'process.abort',
       'process execution was aborted',
     ));
   }
   if (child.timedOut) {
-    errors.push(processError('DOE_GOVERNED_PROCESS_TIMEOUT', 'process.timeout', 'process exceeded timeoutMs'));
+    errors.push(receiptError('DOE_GOVERNED_PROCESS_TIMEOUT', 'process.timeout', 'process exceeded timeoutMs'));
   }
   if (child.outputLimitExceeded) {
-    errors.push(processError(
+    errors.push(receiptError(
       'DOE_GOVERNED_PROCESS_OUTPUT_LIMIT',
       'process.output',
       'process exceeded maxOutputBytes',
     ));
   }
   if (child.spawned && !child.spawnError && (child.exitCode !== 0 || child.signal !== null)) {
-    errors.push(processError(
+    errors.push(receiptError(
       'DOE_GOVERNED_PROCESS_EXIT_FAILED',
       'process.exit',
       `process exited with code ${child.exitCode} and signal ${child.signal}`,
     ));
   }
   for (const detail of child.programObservationErrors ?? []) {
-    errors.push(processError(
+    errors.push(receiptError(
       'DOE_GOVERNED_PROCESS_PROGRAM_EVIDENCE_FAILED',
       'program-evidence.validate',
       detail,
@@ -728,7 +677,7 @@ export async function runGovernedNodeWebGPUProcess(options) {
       && child.exitCode === 0
       && child.signal === null
       && !child.programObservation) {
-    errors.push(processError(
+    errors.push(receiptError(
       'DOE_GOVERNED_PROCESS_PROGRAM_EVIDENCE_FAILED',
       'program-evidence.missing',
       'observed execution completed without a program observation',
@@ -745,7 +694,7 @@ export async function runGovernedNodeWebGPUProcess(options) {
         signal: child.signal,
       }));
     } catch (error) {
-      errors.push(processError(
+      errors.push(receiptError(
         'DOE_GOVERNED_PROCESS_EVALUATION_FAILED',
         'process.evaluate',
         error,
@@ -755,14 +704,14 @@ export async function runGovernedNodeWebGPUProcess(options) {
 
   if (observation) {
     for (const detail of providerIdentityErrors(normalized.provider, observation.providerIdentity)) {
-      errors.push(processError(
+      errors.push(receiptError(
         'DOE_GOVERNED_PROCESS_PROVIDER_IDENTITY_FAILED',
         'provider.identity',
         detail,
       ));
     }
     if (sha256(observation.output) !== normalized.workload.expectedOutputSha256) {
-      errors.push(processError(
+      errors.push(receiptError(
         'DOE_GOVERNED_PROCESS_ORACLE_FAILED',
         'oracle.output',
         'actual output digest does not match expectedOutputSha256',

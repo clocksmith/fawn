@@ -9,15 +9,11 @@ import { STATE } from './d3d12-states.js';
 import { OP } from './d3d12-stream.js';
 import { aspectBits, coversMip, firstSlice, sliceCount } from './native-contents.js';
 import { TWO_32 } from './native-stream.js';
+import { copyBlockBytes } from './texture-formats.js';
 
 const PLACEMENT = 512;
 const PADDING_KEPT = 1 << 20; // keep at most this much memory for repacking writes
 const alignPlacement = (bytes) => Math.ceil(bytes / PLACEMENT) * PLACEMENT;
-
-function copyBlockBytes(info, aspect) {
-  if (info.hasColor) return info.bytes;
-  return aspect === 'stencil-only' || !info.hasDepth ? info.stencil.bytes : info.depth.bytes;
-}
 
 class D3D12Copies {
   constructor(queue, states, images) {
@@ -147,4 +143,4 @@ class D3D12Copies {
   }
 }
 
-export { D3D12Copies, PLACEMENT, copyBlockBytes };
+export { D3D12Copies, PLACEMENT };
