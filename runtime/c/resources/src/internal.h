@@ -249,6 +249,9 @@ doe_resource_status resource_encoder_fail(doe_resource_encoder *encoder, doe_res
 bool resource_status_is_rejection(doe_resource_status status);
 doe_resource_status resource_debug_apply(size_t *depth, doe_resource_debug_operation operation);
 doe_resource_status resource_encoder_open(doe_resource_encoder *encoder);
+/* Whether a compute or render pass can record. Every pass starts with its base,
+ * so the base's address is the pass's identity. */
+doe_resource_status resource_pass_active(doe_resource_encoder *encoder, const resource_base *pass, bool ended);
 doe_resource_status resource_encoder_reserve(doe_resource_encoder *encoder);
 doe_resource_status resource_pass_timestamps_validate(const void *device,
     const doe_resource_pass_timestamps *timestamps);

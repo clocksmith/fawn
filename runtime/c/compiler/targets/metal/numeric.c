@@ -59,16 +59,6 @@ static void scalar_conversion(MetalEmitter *e, TypeId from, TypeId to, uint32_t 
     component(e, value, lane);
     metal_text(e, ")");
 }
-static const char *binary_operator(IrOpcode opcode) {
-    static const char *const operators[] = {
-        [IR_ADD] = "+", [IR_SUBTRACT] = "-", [IR_MULTIPLY] = "*",
-        [IR_DIVIDE] = "/", [IR_REMAINDER] = "%", [IR_BIT_AND] = "&",
-        [IR_BIT_OR] = "|", [IR_BIT_XOR] = "^", [IR_SHIFT_LEFT] = "<<",
-        [IR_SHIFT_RIGHT] = ">>"
-    };
-    const unsigned index = (unsigned)opcode;
-    return index < sizeof(operators) / sizeof(operators[0]) ? operators[index] : NULL;
-}
 static void scalar_operation(MetalEmitter *e, const IrInstruction *ir, uint32_t lane) {
     const TypeId leaf = type_leaf(e->module, ir->type);
     const uint32_t left = ir->operands.scalar.left;
@@ -98,7 +88,7 @@ static void scalar_operation(MetalEmitter *e, const IrInstruction *ir, uint32_t 
     if (wrap) metal_text(e, "as_type<uint>(");
     component(e, left, lane);
     if (wrap) metal_text(e, ")");
-    const char *operation = binary_operator(ir->opcode);
+    const char *operation = target_binary_operator(ir->opcode);
     if (operation != NULL) {
         metal_format(e, " %s ", operation);
         if (ir->opcode == IR_SHIFT_LEFT || ir->opcode == IR_SHIFT_RIGHT) metal_text(e, "(");
@@ -116,7 +106,7 @@ static void numeric_operation(MetalEmitter *e, const IrInstruction *ir) {
          type_matrix(e->module, ir->operands.scalar.literal))) {
         metal_text(e, "(");
         metal_value(e, ir->operands.scalar.left);
-        metal_format(e, " %s ", binary_operator(ir->opcode));
+        metal_format(e, " %s ", target_binary_operator(ir->opcode));
         metal_value(e, ir->operands.scalar.right);
         metal_text(e, ")");
         return;

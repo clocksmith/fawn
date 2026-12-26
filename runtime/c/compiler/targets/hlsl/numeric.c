@@ -107,16 +107,6 @@ static void scalar_conversion(HlslEmitter *e, TypeId from, TypeId to, uint32_t v
     component(e, value, lane);
     hlsl_text(e, ")");
 }
-static const char *binary_operator(IrOpcode opcode) {
-    static const char *const operators[] = {
-        [IR_ADD] = "+", [IR_SUBTRACT] = "-", [IR_MULTIPLY] = "*",
-        [IR_DIVIDE] = "/", [IR_REMAINDER] = "%", [IR_BIT_AND] = "&",
-        [IR_BIT_OR] = "|", [IR_BIT_XOR] = "^", [IR_SHIFT_LEFT] = "<<",
-        [IR_SHIFT_RIGHT] = ">>"
-    };
-    const unsigned index = (unsigned)opcode;
-    return index < sizeof(operators) / sizeof(operators[0]) ? operators[index] : NULL;
-}
 static void scalar_operation(HlslEmitter *e, const IrInstruction *ir, uint32_t lane) {
     const TypeId leaf = type_leaf(e->module, ir->type);
     const uint32_t left = ir->operands.scalar.left;
@@ -146,7 +136,7 @@ static void scalar_operation(HlslEmitter *e, const IrInstruction *ir, uint32_t l
     if (wrap) hlsl_text(e, "asuint(");
     component(e, left, lane);
     if (wrap) hlsl_text(e, ")");
-    const char *operation = binary_operator(ir->opcode);
+    const char *operation = target_binary_operator(ir->opcode);
     if (operation != NULL) {
         hlsl_format(e, " %s ", operation);
         if (ir->opcode == IR_SHIFT_LEFT || ir->opcode == IR_SHIFT_RIGHT) hlsl_text(e, "(");
@@ -169,7 +159,7 @@ static void numeric_operation(HlslEmitter *e, const IrInstruction *ir) {
         hlsl_text(e, product ? "mul(" : "(");
         hlsl_value(e, product ? ir->operands.scalar.right : ir->operands.scalar.left);
         if (product) hlsl_text(e, ", ");
-        else hlsl_format(e, " %s ", binary_operator(ir->opcode));
+        else hlsl_format(e, " %s ", target_binary_operator(ir->opcode));
         hlsl_value(e, product ? ir->operands.scalar.left : ir->operands.scalar.right);
         hlsl_text(e, ")");
         return;

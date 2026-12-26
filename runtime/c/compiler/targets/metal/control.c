@@ -233,7 +233,7 @@ static void block_walk(MetalEmitter *e, uint32_t *cursor, unsigned depth, uint32
             continue;
         }
         ++*cursor;
-        if (metal_inline_constant(ir)) continue; /* Constants: written at each use. */
+        if (target_inline_constant(ir)) continue; /* Constants: written at each use. */
         if (ir->opcode == IR_ACCESS_LOAD || ir->opcode == IR_ACCESS_STORE || ir->opcode == IR_VALUE_ACCESS ||
             atomic_opcode(ir->opcode)) {
             metal_access(e, ir);

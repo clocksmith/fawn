@@ -243,7 +243,7 @@ static void block_walk(HlslEmitter *e, uint32_t *cursor, unsigned depth, uint32_
             continue;
         }
         ++*cursor;
-        if (ir->opcode == IR_ADDRESS || hlsl_inline_constant(ir)) continue; /* Constants: written at each use. */
+        if (ir->opcode == IR_ADDRESS || target_inline_constant(ir)) continue; /* Constants: written at each use. */
         if (ir->opcode == IR_ACCESS_LOAD || ir->opcode == IR_ACCESS_STORE || ir->opcode == IR_VALUE_ACCESS ||
             atomic_opcode(ir->opcode)) {
             hlsl_access(e, ir);

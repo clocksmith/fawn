@@ -48,7 +48,7 @@ static bool path_runtime(HlslEmitter *e, const HlslPath *path) {
 }
 static bool literal_index(const CompilerWorkspace *c, uint32_t id) {
     return id != 0u && id <= c->instruction_count && c->instructions[id - 1u].result == id &&
-        hlsl_inline_constant(&c->instructions[id - 1u]);
+        target_inline_constant(&c->instructions[id - 1u]);
 }
 /* True when a step's index is known only when the shader runs. */
 static bool path_computed(const HlslEmitter *e, const HlslPath *path) {

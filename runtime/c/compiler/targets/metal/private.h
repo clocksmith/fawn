@@ -41,8 +41,6 @@ void metal_assignment_leave(MetalEmitter *);
 /* Walks the function body without output; true when value id needs no zero initializer. */
 void metal_assignment_analyze(MetalEmitter *, uint32_t function, MetalAssignment *);
 bool metal_assigned(const MetalAssignment *, uint32_t id);
-/* A scalar (non-composite) IR constant is written at each use, never as a local. */
-bool metal_inline_constant(const IrInstruction *);
 /* 32-bit scalar storage/uniform accesses are written at the access site, not
  * through a doe_load/store/uniform helper; aggregate helpers still call scalar ones. */
 bool metal_direct_scalar(TypeId);

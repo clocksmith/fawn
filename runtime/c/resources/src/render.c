@@ -321,12 +321,7 @@ doe_resource_status doe_resource_encoder_begin_render_with_timestamps(doe_resour
 doe_resource_status resource_render_pass_active(doe_resource_render_pass *pass)
 {
     if (!pass) return DOE_RESOURCE_INVALID_ARGUMENT;
-    /* A command on an ended pass is reported at the call; the parent stays valid. */
-    if (pass->ended) return DOE_RESOURCE_STATE;
-    if (pass->encoder->status != DOE_RESOURCE_OK) return pass->encoder->status;
-    if (pass->encoder->active_pass != pass) return resource_encoder_fail(pass->encoder, DOE_RESOURCE_STATE);
-    if (!resource_alive(&pass->base)) return resource_encoder_fail(pass->encoder, DOE_RESOURCE_UNAVAILABLE);
-    return DOE_RESOURCE_OK;
+    return resource_pass_active(pass->encoder, &pass->base, pass->ended);
 }
 
 doe_resource_render_pass *doe_resource_render_pass_rejected(doe_resource_encoder *encoder)

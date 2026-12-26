@@ -3,8 +3,21 @@
 #include "../ir_view.h"
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
+static void spellings(void) {
+    IrInstruction constant = {.opcode = IR_CONSTANT};
+    assert(target_inline_constant(&constant));
+    constant.operands.scalar.left = 1u; /* A composite constant keeps its constructor. */
+    assert(!target_inline_constant(&constant));
+    constant = (IrInstruction){.opcode = IR_ADD};
+    assert(!target_inline_constant(&constant));
+    assert(strcmp(target_binary_operator(IR_REMAINDER), "%") == 0);
+    assert(strcmp(target_binary_operator(IR_SHIFT_RIGHT), ">>") == 0);
+    assert(target_binary_operator(IR_CONSTANT) == NULL && target_binary_operator(IR_MAX) == NULL);
+}
 int main(void) {
+    spellings();
     IrInstruction instructions[2] = {{.result = 1u, .type = IR_U32}, {.result = 2u, .type = IR_F32}};
     FormalRecord formal = {0};
     formal.type.resolved.type = IR_I32;

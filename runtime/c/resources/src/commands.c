@@ -48,6 +48,16 @@ doe_resource_status resource_encoder_open(doe_resource_encoder *encoder)
     return DOE_RESOURCE_OK;
 }
 
+doe_resource_status resource_pass_active(doe_resource_encoder *encoder, const resource_base *pass, bool ended)
+{
+    /* A command on an ended pass is reported at the call; the parent stays valid. */
+    if (ended) return DOE_RESOURCE_STATE;
+    if (encoder->status != DOE_RESOURCE_OK) return encoder->status;
+    if (encoder->active_pass != pass) return resource_encoder_fail(encoder, DOE_RESOURCE_STATE);
+    if (!resource_alive(pass)) return resource_encoder_fail(encoder, DOE_RESOURCE_UNAVAILABLE);
+    return DOE_RESOURCE_OK;
+}
+
 doe_resource_status resource_encoder_reserve(doe_resource_encoder *encoder)
 {
     if (encoder->count < encoder->capacity) return DOE_RESOURCE_OK;

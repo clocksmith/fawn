@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT
- * Read-only identities shared by text targets. No grammar, code generation,
- * target address policy, allocation or diagnostic mutation lives here. */
+ * Read-only identities and operator spellings shared by text targets. No code
+ * generation, target address policy, allocation or diagnostic mutation lives here. */
 #ifndef DOE_TARGET_IR_VIEW_H
 #define DOE_TARGET_IR_VIEW_H
 #include "../src/internal.h"
@@ -51,6 +51,23 @@ static inline bool target_gather_component(const CompilerWorkspace *c, uint32_t 
         value->operands.scalar.literal > 3u) return false;
     *component = value->operands.scalar.literal;
     return true;
+}
+
+/* A scalar (non-composite) IR constant is written at each use, never as a local. */
+static inline bool target_inline_constant(const IrInstruction *ir) {
+    return ir->opcode == IR_CONSTANT && ir->operands.scalar.left == 0u;
+}
+
+/* C, MSL and HLSL spell these operators alike. NULL for any other opcode. */
+static inline const char *target_binary_operator(IrOpcode opcode) {
+    static const char *const operators[] = {
+        [IR_ADD] = "+", [IR_SUBTRACT] = "-", [IR_MULTIPLY] = "*",
+        [IR_DIVIDE] = "/", [IR_REMAINDER] = "%", [IR_BIT_AND] = "&",
+        [IR_BIT_OR] = "|", [IR_BIT_XOR] = "^", [IR_SHIFT_LEFT] = "<<",
+        [IR_SHIFT_RIGHT] = ">>"
+    };
+    const unsigned index = (unsigned)opcode;
+    return index < sizeof(operators) / sizeof(operators[0]) ? operators[index] : NULL;
 }
 
 static inline const char *target_access_path(const CompilerWorkspace *c, uint32_t path,

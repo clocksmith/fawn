@@ -130,7 +130,7 @@ static void function_body(MetalEmitter *e, uint32_t index) {
     }
     for (uint32_t i = f->instruction_start; i < f->instruction_end; ++i) {
         const IrInstruction *ir = &c->instructions[i];
-        if (ir->result == 0u || ir->opcode == IR_HANDLE || metal_inline_constant(ir) || (ir->opcode == IR_ADDRESS &&
+        if (ir->result == 0u || ir->opcode == IR_HANDLE || target_inline_constant(ir) || (ir->opcode == IR_ADDRESS &&
             (ir->operands.access.category == ROOT_RESOURCE || ir->operands.access.category == ROOT_WORKGROUP))) continue;
         if (ir->result != i + 1u) {
             metal_error(e, "Metal value identity differs from its IR instruction slot");
