@@ -16,9 +16,9 @@ from native_compare_modules.runner import command_for
 
 def template_boundary(template: str) -> str:
     """What a command template executes: the normalized plan, the commands file, or neither."""
-    if "--plan" in template:
+    if "{plan}" in template:
         return "plan"
-    return "commands" if "--commands" in template else ""
+    return "commands" if "{commands}" in template else ""
 
 
 def enforce_strict_plan_boundary_symmetry(

@@ -28,12 +28,12 @@ from bench.native_compare_modules.runner import (
     trace_meta_records_terminal_execution_outcome,
     workload_unit_wall_from_trace_meta,
 )
+from bench.native_compare_modules import executor_registry
 from bench.native_compare_modules.executor_registry import resolve_executor_command_template
 from bench.native_compare_modules.workload_validation import (
-    infer_workload_queue_sync_mode,
-)
-from bench.native_compare_modules.workload_validation import (
     enforce_strict_plan_boundary_symmetry,
+    infer_workload_queue_sync_mode,
+    template_boundary,
 )
 
 
@@ -174,6 +174,11 @@ class RunnerPlanSupportTests(unittest.TestCase):
             check(baseline, comparison, mode="warn")
         for template in (plan, commands, "browser-runner {workload}"):
             check(template, template)
+
+    def test_every_registered_executor_shows_its_boundary_in_its_template(self) -> None:
+        for executor_id, spec in executor_registry._REGISTRY.items():
+            with self.subTest(executor_id):
+                self.assertEqual(template_boundary(spec.command_template), spec.execution_boundary)
 
     def test_workload_unit_wall_from_trace_meta_uses_prepared_session_wall(self) -> None:
         self.assertEqual(

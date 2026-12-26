@@ -58,19 +58,53 @@ def names_in(path: Path) -> set[str] | None:
     return None if STAR_IMPORT.search(source) else defined_names(symtable.symtable(source, str(path), "exec"))
 
 
+def find_module(dotted: str, folder: Path, root: Path = REPO_ROOT) -> Path | None:
+    """The file or folder of a repository module; scripts also import from bench/ and their own folder."""
+    targets = [base.joinpath(*dotted.split(".")) for base in (folder, root, root / "bench")]
+    files = (target.with_suffix(".py") for target in targets)
+    return next((file for file in files if file.is_file()), None) or next((t for t in targets if t.is_dir()), None)
+
+
+def has_name(module: Path, name: str) -> bool:
+    """Whether a module file, or a package folder, offers the name."""
+    if module.is_dir():
+        if (module / f"{name}.py").is_file() or (module / name).is_dir():
+            return True
+        module = module / "__init__.py"
+        if not module.is_file():
+            return False
+    defined = names_in(module)
+    return defined is None or name in defined
+
+
 def missing_imports(tree: ast.AST, folder: Path, root: Path = REPO_ROOT) -> list[str]:
-    """Names taken from a repository module that does not define them."""
+    """Repository modules that do not exist, and names taken from one that does not define them."""
     missing = []
+    modules: dict[str, Path | None] = {}
     for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            modules.update({a.asname: find_module(a.name, folder, root) for a in node.names if a.asname})
         if not isinstance(node, ast.ImportFrom) or node.level or not node.module:
             continue
-        relative = Path(*node.module.split("."))
-        target = next((base / relative for base in (root, folder) if (base / relative).with_suffix(".py").is_file()), None)
+        package = node.module.split(".")[0]
+        target = find_module(node.module, folder, root)
         if target is None:
+            if find_module(package, folder, root) is not None:
+                missing.append(node.module)
             continue
-        defined = names_in(target.with_suffix(".py"))
-        if defined is not None:
-            missing += [f"{node.module}.{a.name}" for a in node.names if a.name != "*" and a.name not in defined]
+        for alias in node.names:
+            if alias.name != "*" and not has_name(target, alias.name):
+                missing.append(f"{node.module}.{alias.name}")
+            elif target.is_dir():
+                modules[alias.asname or alias.name] = find_module(f"{node.module}.{alias.name}", folder, root)
+    stored = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load)}
+    stored |= {node.arg for node in ast.walk(tree) if isinstance(node, ast.arg)}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Attribute) or not isinstance(node.value, ast.Name) or node.value.id in stored:
+            continue
+        module = modules.get(node.value.id)
+        if isinstance(node.ctx, ast.Load) and module and not node.attr.startswith("__") and not has_name(module, node.attr):
+            missing.append(f"{node.value.id}.{node.attr}")
     return missing
 
 
@@ -92,6 +126,13 @@ class PythonNames(unittest.TestCase):
         self.assertEqual(undefined_names("def f() -> None:\n    global g\n    g = 1\nprint(g, __file__, len)\n"), set())
         tree = ast.parse("from bench.lib.hash_utils import file_sha256, not_there")
         self.assertEqual(missing_imports(tree, REPO_ROOT), ["bench.lib.hash_utils.not_there"])
+        for source, missing in (
+            ("from native_compare_modules.runner import command_for, not_there", "native_compare_modules.runner.not_there"),
+            ("from bench.lib import not_there", "bench.lib.not_there"),
+            ("from bench.lib.not_there import x", "bench.lib.not_there"),
+            ("from native_compare_modules import runner as r\nr.command_for(r.not_there)", "r.not_there"),
+        ):
+            self.assertEqual(missing_imports(ast.parse(source), REPO_ROOT), [missing])
         self.assertEqual(repeated_keys(ast.parse("{'a': 1, 'b': 2, 'a': 1}")), ["a"])
 
     def test_every_name_exists_and_no_dictionary_repeats_a_key(self) -> None:
