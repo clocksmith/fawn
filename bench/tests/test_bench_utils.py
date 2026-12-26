@@ -49,7 +49,6 @@ class BenchUtilsTest(unittest.TestCase):
         run_bench = _load_run_bench_module()
         self.assertIs(workload_validation.backend_from_token, backend_from_token)
         self.assertIs(run_bench.backend_from_token, backend_from_token)
-        self.assertIs(workload_validation.infer_backend_from_lane_name, infer_backend_from_lane_name)
         self.assertIs(run_bench.infer_backend_from_lane_name, infer_backend_from_lane_name)
         self.assertIs(workload_validation.extract_backends_from_command, extract_backends_from_command)
         self.assertIs(run_bench.extract_backends_from_command, extract_backends_from_command)
@@ -62,7 +61,6 @@ class BenchUtilsTest(unittest.TestCase):
             ("macos-metal-default", "metal"),
             ("unknown-lane", None),
         ):
-            self.assertEqual(workload_validation.infer_backend_from_lane_name(lane), expected)
             self.assertEqual(run_bench.infer_backend_from_lane_name(lane), expected)
 
         for token, expected in (

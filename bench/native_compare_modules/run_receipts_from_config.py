@@ -11,6 +11,7 @@ from native_compare_modules import artifact_benchmarking as artifact_benchmarkin
 from native_compare_modules import config_support as config_support_mod
 from native_compare_modules import config_support_defaults
 from native_compare_modules import executor_registry as executor_registry_mod
+from native_compare_modules import workload_validation as workload_validation_mod
 
 
 def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
@@ -27,24 +28,26 @@ def _parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return args
 
 
-def _resolve_side_details(args: argparse.Namespace) -> tuple[str, str, str]:
-    if args.side == "baseline":
-        product = args.baseline_name
-        executor_id = getattr(args, "baseline_executor_id", "") or product
-        template = getattr(args, "baseline_command_template", "")
-        if getattr(args, "baseline_executor_id", ""):
-            template = executor_registry_mod.resolve_executor_command_template(
-                args.baseline_executor_id
-            )
-        return product, executor_id, template
-    product = args.comparison_name
-    executor_id = getattr(args, "comparison_executor_id", "") or product
-    template = getattr(args, "comparison_command_template", "")
-    if getattr(args, "comparison_executor_id", ""):
-        template = executor_registry_mod.resolve_executor_command_template(
-            args.comparison_executor_id
-        )
-    return product, executor_id, template
+def _resolve_side_details(args: argparse.Namespace, side: str) -> tuple[str, str, str]:
+    product = getattr(args, f"{side}_name")
+    configured_executor = getattr(args, f"{side}_executor_id", "")
+    if configured_executor:
+        template = executor_registry_mod.resolve_executor_command_template(configured_executor)
+    else:
+        template = getattr(args, f"{side}_command_template", "")
+    return product, configured_executor or product, template
+
+
+def _validate_workloads(args: argparse.Namespace, workloads: list[config_support_mod.Workload]) -> None:
+    """Each side runs in its own process, so the config is the last place that names both."""
+    templates = {
+        f"{side}_command_template": _resolve_side_details(args, side)[2] for side in ("baseline", "comparison")
+    }
+    workload_validation_mod.enforce_strict_plan_boundary_symmetry(
+        workloads=workloads, comparability_mode=args.comparability, **templates
+    )
+    if not args.emit_shell:
+        workload_validation_mod.enforce_host_backend_policy(workloads=workloads, **templates)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -64,6 +67,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     if not workloads:
         raise ValueError("no workloads selected for run-config")
+    _validate_workloads(args, workloads)
 
     output_timestamp = (
         output_paths.resolve_timestamp(args.timestamp)
@@ -78,7 +82,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         group=run_group,
     )
     timestamp = output_timestamp or output_paths.utc_timestamp_now()
-    product, executor_id, template = _resolve_side_details(args)
+    product, executor_id, template = _resolve_side_details(args, args.side)
     written = artifact_benchmarking_mod.run_product_bundle(
         product=product,
         display_name=product,

@@ -54,6 +54,29 @@ class ReceiptFirstCliTests(unittest.TestCase):
             self.assertEqual(receipt["execution"]["returnCodes"], [1])
             self.assertEqual(receipt["execution"]["aggregates"]["measuredMs"]["count"], 0)
 
+    def _run_config(self, config: str, *extra: str) -> int:
+        with tempfile.TemporaryDirectory(prefix="doe-run-config-") as tmpdir:
+            return run_config_mod.main(
+                ["--config", f"bench/native-compare/{config}", "--side", "baseline", "--no-timestamp-output"]
+                + ["--workspace", f"{tmpdir}/workspace", "--out", f"{tmpdir}/unused.compare.json", *extra]
+            )
+
+    def test_run_config_refuses_a_plan_side_against_a_commands_side(self) -> None:
+        resolve = run_config_mod.executor_registry_mod.resolve_executor_command_template
+
+        def swap_comparison(executor_id: str) -> str:
+            return "runner --commands {commands}" if executor_id == "node_webgpu_package" else resolve(executor_id)
+
+        config = "compare.config.amd.vulkan.gemma270m.node-package.ir.json"
+        with mock.patch.object(run_config_mod.executor_registry_mod, "resolve_executor_command_template", swap_comparison):
+            with self.assertRaisesRegex(ValueError, "baseline=plan, comparison=commands"):
+                self._run_config(config, "--emit-shell")
+
+    def test_run_config_refuses_a_backend_that_the_host_cannot_run(self) -> None:
+        with mock.patch.object(run_config_mod.workload_validation_mod.platform, "system", return_value="Darwin"):
+            with self.assertRaisesRegex(ValueError, "host/backend policy violation on Darwin"):
+                self._run_config("compare.config.amd.vulkan.smoke.json")
+
     def test_compare_config_shortcut_is_rejected(self) -> None:
         stderr = io.StringIO()
         with mock.patch.object(

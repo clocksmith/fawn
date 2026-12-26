@@ -156,19 +156,24 @@ class RunnerPlanSupportTests(unittest.TestCase):
         self.assertEqual(infer_workload_queue_sync_mode(explicit), "per-command")
 
     def test_strict_plan_boundary_symmetry_rejects_mixed_plan_and_commands(self) -> None:
-        workload = SimpleNamespace(
-            id="alpha",
-            comparable=True,
-            runner_type="zig-runtime",
-            plan_path="bench/plans/alpha.plan.json",
-        )
-        with self.assertRaisesRegex(ValueError, "plan-backed workload requires plan executors"):
+        workload = SimpleNamespace(id="alpha", comparable=True, runner_type="zig-runtime")
+        plan = "runtime/c/runtime-cli/bin/dawn-c-runtime --plan {plan}"
+        commands = "runtime/c/runtime-cli/bin/doe-c-runtime --commands {commands}"
+
+        def check(baseline: str, comparison: str, mode: str = "strict") -> None:
             enforce_strict_plan_boundary_symmetry(
                 workloads=[workload],
-                baseline_command_template="runtime/c/runtime-cli/bin/doe-c-runtime --commands {commands}",
-                comparison_command_template="runtime/c/runtime-cli/bin/dawn-c-runtime --plan {plan}",
-                comparability_mode="strict",
+                baseline_command_template=baseline,
+                comparison_command_template=comparison,
+                comparability_mode=mode,
             )
+
+        for baseline, comparison in ((plan, commands), (commands, plan)):
+            with self.assertRaisesRegex(ValueError, "on both sides .*: alpha"):
+                check(baseline, comparison)
+            check(baseline, comparison, mode="warn")
+        for template in (plan, commands, "browser-runner {workload}"):
+            check(template, template)
 
     def test_workload_unit_wall_from_trace_meta_uses_prepared_session_wall(self) -> None:
         self.assertEqual(
