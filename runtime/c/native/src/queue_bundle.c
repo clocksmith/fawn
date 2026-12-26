@@ -39,11 +39,11 @@
  * says nothing about the first real pass. */
 #define BUNDLE_UNPROVEN 8u
 #define BUNDLE_GROWTH 4u
-/* On Direct3D more than this leaves the GPU without work for longer than it saves
- * (applications on AMD's driver, commit b7e1a3d602). */
+/* Commit b7e1a3d602 says that more than this made applications slower on AMD's
+ * Direct3D driver, because the GPU ran dry; it has the times with this value only. */
 #define BUNDLE_D3D12_ITEMS 16u
-/* On an Apple M3 larger recordings make applications slower, not faster (commit
- * bb72e97199 has the times with this value). */
+/* Commit bb72e97199 has the times with this value on an Apple M3, against no
+ * sharing; no comparison with a larger value is recorded. */
 #define BUNDLE_METAL_ITEMS 4u
 /* Staging memory that one recording may keep, as for writes that wait. */
 #define BUNDLE_WRITE_BYTES (UINT64_C(16) << 20)

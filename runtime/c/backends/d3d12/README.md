@@ -43,7 +43,7 @@ a C ABI.
   attachment, optional D32 depth compare/write, explicit clear/load, unconditional
   store and shared sampled/storage bindings. Full-target viewport/scissor, no blend/cull.
 - Procedural or typed vertex/instance input: up to eight slots and sixteen
-  TEXCOORD attributes. The whole-pass route converts all 41 canonical formats
+  TEXCOORD attributes. The whole-pass route converts all 42 canonical formats
   through real SDK identities and required native input-format queries. Its new
   source preserves holes, empty layouts, zero strides and checked direct spans;
   a missing native format is a typed unsupported result, not an alternate fetch.
@@ -141,12 +141,12 @@ Blend factors/operations use the shared frontend validation and native PSO state
 each draw records its own blend constant. Optional render-only D32_FLOAT targets
 compose depth compare/write/bias and whole-pass clear/load/discard using the
 existing DSV and texture-use owners. Texture creation performs real zero upload.
-The source also includes direct vertex/instance inputs for all 41 canonical formats,
+The source also includes direct vertex/instance inputs for all 42 canonical formats,
 with nonzero ranges, native default component fill and per-record read aliases.
 Public required empty slots remain the resource owner's admission obligation;
-backend holes never invent a buffer. This new increment has not had an SDK or
-driver run. Portable owner controls cover the new fixed-state admission, zero
-masks, blend code rejection, D32 initialization/clear/discard, preparation failure
+backend holes never invent a buffer. The native tests `d3d12_graphics.c` and
+`d3d12_vertex_inputs.c` draw through these paths on WARP and on an AMD GPU.
+Portable owner controls cover the new fixed-state admission, zero masks, blend code rejection, D32 initialization/clear/discard, preparation failure
 and early-release lifetimes. The native descriptor control retains its prior
 unsupported sampled-depth cases and separately admits render-only D32. These
 controls are not SDK compilation, device execution or pixel qualification.

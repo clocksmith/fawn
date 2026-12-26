@@ -48,7 +48,9 @@ neither MSL validity nor GPU behavior. Keep that limitation explicit. Real Metal
 SDK/native consumption and independent numerical qualification remain separate.
 
 Shared read-only value IDs, ordered access-path traversal and runtime-tail metadata
-live in `../ir_view.h`. Keep target syntax/address policy outside that leaf;
+live in `../ir_view.h`. It also has the operator
+spellings that HLSL and Metal share; keep all other target syntax and address policy
+outside that leaf;
 `../tests/test_ir_view.c` exercises malformed identities independently of emitters.
 
 Emit memory helpers only for selected reachable access roots, transfer types and

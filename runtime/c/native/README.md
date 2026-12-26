@@ -819,14 +819,17 @@ slots with discarded sources, and checks exact half-split pixels in every target
 Negatives cover slot count, the byte budget, a subresource in two slots, only-unused
 slots, missing/mismatched outputs, blend on an unused slot and a packed pipeline
 against a sparse pass. `tests/anisotropy.c` checks zero/non-linear rejection, an
-above-maximum clamp and a 16x anisotropic explicit-LOD draw whose 1:1 texel-center
-oracle is exact for every filter; it is not a filtering-quality claim.
+above-maximum clamp and a 16x anisotropic explicit-LOD draw at 1:1 texel centers.
+How anisotropic filtering weighs texels is up to the driver: Mesa's software driver
+mixes in neighbours, and Dawn draws the same pixels there. Each pixel therefore has
+to lie between the smallest and largest value around its texel, while the linear
+sampler has to return the exact texel. It is not a filtering-quality claim.
 
 `tests/implicit_sampling.c` consumes the unchanged compiler fragment fixture over
 real four-mip color uploads and rendered depth clears. Its ten cases check 160
 literal RGBA8 pixels for derivative-selected LOD, Less/Greater/Equal and a runtime
 sampler LOD clamp, plus row/prefix/suffix guards and early releases. Focused CPU
-Vulkan Vulkan execution passes; target SDK validation and physical execution keep their
+Vulkan execution passes; target SDK validation and physical execution keep their
 own source-bound evidence. The common bounded fixture reader preserves source bytes
 for this client and the select, atomics and explicit-depth controls.
 
@@ -915,14 +918,16 @@ strips, lines and points, up to eight color targets with blending and write mask
 depth, stencil and depth bias, one or four samples, a sample mask and
 alpha-to-coverage. A module may hold any of its stages; bindings of both stages share
 one resource heap and one sampler heap, and the numbers of one module never name a
-binding of the other. Discarding an attachment records a real clear to zero. All 41
-vertex formats become real input layout formats, with holes, empty slots and zero
-strides kept, and the device has to support each one that a pipeline uses.
+binding of the other. Discarding an attachment records a real clear to zero. Each of
+the 42 vertex formats is an input layout format, with holes, empty slots and zero
+strides kept, and the device has to support each one that a pipeline uses. Direct3D
+has none for `snorm10-10-10-2`: it is fetched as `R10G10B10A2_UINT` and the shader
+converts it.
 `tests/d3d12_graphics.c` checks pixels of seven frames, and
 `tests/d3d12_vertex_inputs.c` compares fetched values with literals and has to refuse
-wrong ones. What ran on which adapter is in the
-[table of recorded runs](#recorded-runs) and in the
-[application report](../../../reports/benchmarks/windows-d3d12/20261225-applications/README.md).
+wrong ones. The Direct3D 12 receipts in the
+[table of recorded runs](#recorded-runs) cover compute, transfers and the Node addon.
+None of them records a run of these two graphics tests.
 
 Read-only storage binds as a shader resource view and still counts as StorageBinding
 in validation. Sampled and read-storage uses of one allocation share a lease and a
@@ -1220,9 +1225,8 @@ or guessed family. Names are the accurate published family (Strix Halo 0x1586 is
 `rdna-3-5`); mapping a family to a consumer's routing profile is the consumer's
 job. The strings share one
 allocation that `wgpuAdapterInfoFreeMembers` releases (`tests/adapter_info.c`).
-No C backend offers the `subgroups` feature, so `subgroupMinSize` and
-`subgroupMaxSize` are the WebGPU defaults 4 and 128, not the driver's subgroup
-size; real sizes belong with that feature once a backend offers it.
+`subgroupMinSize` and `subgroupMaxSize` are the driver's sizes on an adapter that
+offers the `subgroups` feature, and the WebGPU defaults 4 and 128 on any other.
 
 ## Doe compute-program extension
 
