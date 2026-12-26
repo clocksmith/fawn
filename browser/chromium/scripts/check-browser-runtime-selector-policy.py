@@ -20,6 +20,16 @@ REQUIRED_PRECEDENCE = [
     "auto_profile_policy",
     "default_dawn",
 ]
+REQUIRED_AUTO_MODE_PRECONDITIONS = {
+    "runtime_artifact_available",
+    "runtime_artifact_loads",
+    "runtime_initializes",
+    "required_symbols_available",
+    "wire_proc_table_available",
+    "capabilities_pass",
+    "profile_not_denylisted",
+    "emergency_kill_switch_inactive",
+}
 REQUIRED_FALLBACK_REASONS = {
     "global_disable_active",
     "runtime_artifact_missing",
@@ -116,6 +126,12 @@ def check_policy(
                 "controlPrecedence",
                 "control precedence must start with emergency kill switch and end with default Dawn",
             )
+        )
+
+    auto_preconditions = set(payload.get("autoModePreconditions", []))
+    for name in sorted(REQUIRED_AUTO_MODE_PRECONDITIONS - auto_preconditions):
+        failures.append(
+            failure("missing_auto_precondition", "autoModePreconditions", f"missing auto mode precondition {name}")
         )
 
     fallback_reasons = set(payload.get("fallbackReasons", []))

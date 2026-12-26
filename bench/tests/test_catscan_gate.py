@@ -226,6 +226,43 @@ class CatscanGateTests(unittest.TestCase):
             {item["code"] for item in result["failures"]},
         )
 
+    def test_malformed_charters_fail(self) -> None:
+        evidence = "[evidence.txt](evidence.txt)"
+        cases = {
+            "invalid_parent_field": ("Parent: [Root](../CATSCAN.md)", "Parent: Root"),
+            "duplicate_section": ("## Freedom", "## Scope\n\n- Again.\n\n## Freedom"),
+            "invalid_component_title": ("## Target", "# CATSCAN: Other\n\n## Target"),
+            "invalid_charter_link": (f"- Input: {evidence}", "- Input: [out](../../outside.txt)"),
+        }
+        absolute = ("invalid_charter_link", (f"- Input: {evidence}", "- Input: [out](/outside.txt)"))
+        for code, (old, new) in [*cases.items(), absolute]:
+            with self.subTest(code=code, new=new), tempfile.TemporaryDirectory() as tmpdir:
+                root = Path(tmpdir)
+                write_fixture(root)
+                path = root / "child" / "CATSCAN.md"
+                text = path.read_text(encoding="utf-8")
+                self.assertIn(old, text)
+                path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+                result = gate.evaluate_repository(root, Path("docs/component-index.md"))
+
+                self.assertIn(code, {item["code"] for item in result["failures"]})
+
+    def test_missing_root_charter_or_index_fails(self) -> None:
+        cases = {
+            "missing_root_charter": "CATSCAN.md",
+            "missing_component_index": "docs/component-index.md",
+        }
+        for code, name in cases.items():
+            with self.subTest(code=code), tempfile.TemporaryDirectory() as tmpdir:
+                root = Path(tmpdir)
+                write_fixture(root)
+                (root / name).unlink()
+
+                result = gate.evaluate_repository(root, Path("docs/component-index.md"))
+
+                self.assertIn(code, {item["code"] for item in result["failures"]})
+
     def test_stale_index_fails(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)

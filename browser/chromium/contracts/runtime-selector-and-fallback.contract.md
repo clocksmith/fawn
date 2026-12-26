@@ -107,17 +107,10 @@ Candidate control surfaces (precedence high -> low):
 
 ## Auto mode preconditions
 
-All required:
-
-1. Emergency disable inactive.
-2. Runtime artifact available.
-3. Runtime artifact load success.
-4. Runtime artifact initializes.
-5. Required symbol surface available.
-6. Required wire proc table available.
-7. Required browser interop procs resolve locally.
-8. Required capability checks pass.
-9. Profile not denylisted.
+Every entry of `autoModePreconditions` in the
+[policy](../../../config/browser-runtime-selector-policy.json) is required.
+`wire_proc_table_available` includes local resolution of the required browser
+interop procs.
 
 If any precondition fails, select `dawn` with explicit fallback reason.
 The current Playwright diagnostic selector implements the emergency-disable,
@@ -128,17 +121,8 @@ language.
 
 ## Fallback reason taxonomy
 
-1. `global_disable_active`
-2. `runtime_artifact_missing`
-3. `runtime_artifact_load_failed`
-4. `runtime_initialization_failed`
-5. `symbol_surface_incomplete`
-6. `wire_proc_table_incomplete`
-7. `profile_denylisted`
-8. `capability_requirement_failed`
-9. `runtime_health_degraded`
-10. `explicit_operator_override`
-11. `unknown_selection_error`
+The reasons are the `fallbackReasons` entries of the
+[policy](../../../config/browser-runtime-selector-policy.json).
 
 No free-form fallback reasons in reporting; reasons must be typed from this taxonomy.
 

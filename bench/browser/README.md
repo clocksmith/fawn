@@ -18,8 +18,8 @@ Browser executors and harvesters live in
 [`bench/README.md`](../README.md) and the platform-specific
 `bench/docs/` pages.
 
-Gate output is consumed by `bench/runners/run_blocking_gates.py`
-through [`config/gates.json`](../../config/gates.json).
+`bench/runners/run_blocking_gates.py` runs these gates when their `--with-*`
+flags are given.
 
 ## Release receipt validation
 

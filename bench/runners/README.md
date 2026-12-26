@@ -12,8 +12,8 @@ Notable contents:
   wrapper at `bench/csl/tools/cs_python_singularity.sh`.
 - `gemma4_31b_af16_session_runtime.py` — the live HostPlan session driver for
   the `<bos>sky color is` parity target.
-- `run_blocking_gates.py` — invokes every blocking gate from
-  `config/gates.json`; CI front door.
+- `run_blocking_gates.py` — runs the blocking gates over a report; its code and
+  flags select them (see [`bench/gates`](../gates/README.md)).
 - `publish_apple_runtime_release.py` — Apple Metal native runtime bundle
   packer.
 - Determinism, numeric-stability, sampled-decode, render-node-slot helpers

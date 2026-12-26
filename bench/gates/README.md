@@ -4,10 +4,12 @@ Blocking and advisory gates over benchmark / evidence artifacts.
 
 The canonical entrypoint is
 [`bench/runners/run_blocking_gates.py`](../runners/run_blocking_gates.py),
-which loads gate policy from
-[`config/gates.json`](../../config/gates.json) and invokes the gates
-listed there. Each gate is a single Python module with a `main()` that
-reads artifacts, evaluates policy, and exits with a typed status.
+whose code and `--with-*` flags decide which gates run. It passes
+[`config/gates.json`](../../config/gates.json) to `check_correctness.py`, which
+reads only the `verification` and `correctness` rules. No gate reads the
+other sections of that file; they record policy. Each gate is a single Python
+module with a `main()` that reads artifacts, evaluates policy, and exits with a
+typed status.
 
 Gate classes:
 
@@ -63,5 +65,6 @@ Per `docs/process.md`:
 - blocking in v0: schema, correctness, trace, verification
 - advisory in v0: performance
 
-Adding a new gate: extend `config/gates.json` with the gate name and
-mode; add the module here; add a focused test in `bench/tests/`.
+Adding a new gate: add the module here, call it from the runner in
+`bench/runners/`, and add a focused test in `bench/tests/`. An entry in
+`config/gates.json` does not make a gate run.

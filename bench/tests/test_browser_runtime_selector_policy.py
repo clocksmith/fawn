@@ -65,6 +65,23 @@ class BrowserRuntimeSelectorPolicyTests(unittest.TestCase):
             failures,
         )
 
+    def test_browser_runtime_selector_policy_requires_every_auto_precondition(self) -> None:
+        checker = _load_checker()
+        for name in _load_policy()["autoModePreconditions"]:
+            with self.subTest(precondition=name):
+                policy = _load_policy()
+                policy["autoModePreconditions"].remove(name)
+                self.assertEqual(
+                    checker.check_policy(policy),
+                    [
+                        {
+                            "code": "missing_auto_precondition",
+                            "path": "autoModePreconditions",
+                            "message": f"missing auto mode precondition {name}",
+                        }
+                    ],
+                )
+
     def test_browser_runtime_selector_policy_requires_observability_field(self) -> None:
         checker = _load_checker()
         policy = _load_policy()
