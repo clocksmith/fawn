@@ -10,14 +10,14 @@ const OWN_PAGES_BYTES = 16 << 20;
 const PATIENCE = 32; // a spare that was not needed while this many ranges came back is let go
 const IDLE_MS = 1000; // so is one that was not needed for this long: an app may upload once and never map again
 
-const canMove = typeof ArrayBuffer.prototype.transfer === 'function';
+const transfer = ArrayBuffer.prototype.transfer;
 
 /**
  * Whether this host can refuse to send an ArrayBuffer to a worker, and still let retire() detach it. Node 22 can. Since
  * Node 24 a marked buffer cannot be detached at all, and Bun has the function, but it throws.
  */
 const canProtect = (() => {
-  if (!canMove) return false; // retire() then needs a transfer itself
+  if (!transfer) return false; // retire() then needs a transfer itself
   try {
     const probe = new ArrayBuffer(1);
     markAsUntransferable(probe);
@@ -59,17 +59,24 @@ class RangePool {
   retire(arrayBuffer) {
     const { byteLength } = arrayBuffer;
     if (byteLength >= OWN_PAGES_BYTES && this.#driver.releaseRange?.(arrayBuffer)) return;
-    if (!canMove) {
-      structuredClone(arrayBuffer, { transfer: [arrayBuffer] });
-      return;
-    }
-    if (byteLength < MIN_BYTES || byteLength >= OWN_PAGES_BYTES) {
-      arrayBuffer.transfer(0);
+    let memory;
+    try {
+      if (!transfer) {
+        structuredClone(arrayBuffer, { transfer: [arrayBuffer] });
+        return;
+      }
+      if (byteLength < MIN_BYTES || byteLength >= OWN_PAGES_BYTES) {
+        transfer.call(arrayBuffer, 0);
+        return;
+      }
+      memory = transfer.call(arrayBuffer);
+    } catch (error) {
+      // The app can mark a range as untransferable. Leave it with the app and retire its siblings.
+      if (!(error instanceof TypeError) && error.name !== 'DataCloneError') throw error;
       return;
     }
     this.#turn++;
-    // transfer() moves the memory without copying.
-    this.#spares.push({ memory: arrayBuffer.transfer(), turn: this.#turn, at: performance.now() });
+    this.#spares.push({ memory, turn: this.#turn, at: performance.now() });
     this.#bytes += byteLength;
     while (this.#bytes > LIMIT_BYTES || this.#turn - this.#spares[0].turn > PATIENCE) this.#freeOldest();
     this.#watch();
