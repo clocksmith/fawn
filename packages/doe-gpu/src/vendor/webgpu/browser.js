@@ -401,7 +401,10 @@ function create_browser_backend({ native_gpu, canvasBackend, commandRecording })
       native.onuncapturederror = handler;
     },
 
-    initDeviceState() {},
+    initDeviceState(device) {
+      // Direct bindings skip requestDevice(). Cache limits while the native device is still available.
+      void device.limits;
+    },
 
     initQueueState(queue) {
       queue._pendingSubmissions = 0;
