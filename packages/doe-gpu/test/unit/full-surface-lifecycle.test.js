@@ -8,6 +8,7 @@ import {
   resolveDeviceLost,
 } from '../../src/vendor/webgpu/shared/full-surface.js';
 import { releaseOwnedResource } from '../../src/vendor/webgpu/shared/resource-lifecycle.js';
+import { globals } from '../../src/vendor/webgpu/webgpu-constants.js';
 import { releaseEntry } from '../../src/compute-program-residency.js';
 
 function createTestDevice(backendOverrides = {}, extraGlobals = {}) {
@@ -387,7 +388,6 @@ async function assertRejectsOperationError(promise) {
     bufferDestroy() { calls.push('destroy'); },
     deviceDestroy() { calls.push('deviceDestroy'); },
   };
-  const { globals } = await import('../../src/vendor/webgpu/webgpu-constants.js');
   const mapped = device => {
     const buffer = device.createBuffer({ size: 16, usage: globals.GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
     return { buffer, range: buffer.getMappedRange() };
@@ -410,6 +410,79 @@ async function assertRejectsOperationError(promise) {
   device.destroy();
   assert.equal(outlived.range.byteLength, 0, 'device destroy detaches the returned range');
   assert.ok(calls.includes('deviceDestroy'));
+}
+
+{
+  // A lost device can still return a host mapping. Destroying the buffer ends it.
+  const device = createTestDevice({ deviceLimits: () => ({ maxBufferSize: 16 }) }, globals);
+  resolveDeviceLost(device);
+  const buffer = device.createBuffer({ size: 16, usage: globals.GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
+  const range = buffer.getMappedRange(0, 8);
+  assert.equal(range.byteLength, 8);
+  buffer.destroy();
+  assert.equal(range.byteLength, 0);
+  assert.equal(buffer.mapState, 'unmapped');
+  assert.throws(() => buffer.getMappedRange(8, 8), { name: 'OperationError' });
+  device.destroy();
+}
+
+{
+  // An over-limit mapping lives on the host even before the first range is requested.
+  const releases = [];
+  const standIn = {};
+  const device = createTestDevice({
+    deviceLimits: () => ({ maxBufferSize: 16 }),
+    deviceCreateBuffer: () => standIn,
+    bufferGetMapState: () => 'unmapped',
+    bufferRelease(native) { releases.push(native); },
+  }, globals);
+  device.pushErrorScope('validation');
+  const buffer = device.createBuffer({ size: 32, usage: globals.GPUBufferUsage.COPY_SRC, mappedAtCreation: true });
+  assert.equal((await device.popErrorScope()).name, 'GPUValidationError');
+  assert.equal(buffer.mapState, 'mapped');
+  device.destroy();
+  assert.equal(buffer.mapState, 'unmapped');
+  assert.throws(() => buffer.getMappedRange(0, 4), { name: 'OperationError' });
+  assert.equal(releases.length, 1);
+  assert.equal(releases[0], standIn);
+}
+
+// Run with node --expose-gc to check the lifetime of a host range after its wrapper is gone.
+if (typeof globalThis.gc === 'function') {
+  const turn = () => new Promise(resolve => setImmediate(resolve));
+  for (const lost of [false, true]) {
+    let releases = 0;
+    const device = createTestDevice({
+      deviceLimits: () => ({ maxBufferSize: 16 }),
+      deviceCreateBuffer: () => ({}),
+      bufferRelease() { releases++; },
+    }, globals);
+    if (lost) resolveDeviceLost(device);
+    else device.pushErrorScope('validation');
+    function map() {
+      const buffer = device.createBuffer({
+        size: lost ? 16 : 32, usage: globals.GPUBufferUsage.COPY_SRC, mappedAtCreation: true,
+      });
+      return { ref: new WeakRef(buffer), range: buffer.getMappedRange(0, 4) };
+    }
+    const { ref, range } = map();
+    if (!lost) assert.equal((await device.popErrorScope()).name, 'GPUValidationError');
+    const expected = lost ? 0 : 1;
+    for (let attempt = 0; attempt < 12; attempt++) {
+      await turn();
+      globalThis.gc();
+      await turn();
+      if (!ref.deref() && !device._mappedBuffers.size && releases === expected) break;
+    }
+    assert.equal(ref.deref(), undefined, 'inconclusive: the buffer was not collected');
+    assert.equal(device._mappedBuffers.size, 0);
+    assert.equal(releases, expected);
+    assert.equal(range.byteLength, 4);
+    device.destroy();
+    device.destroy();
+    assert.equal(range.byteLength, 0);
+    assert.equal(releases, expected);
+  }
 }
 
 {

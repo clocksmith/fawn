@@ -236,6 +236,24 @@ function detachArrayBuffer(buffer) {
   return buffer.byteLength === 0;
 }
 
+// A host range may outlive its buffer. Track each independently, without keeping either alive.
+const hostRanges = new WeakMap();
+const collectedHostRefs = new FinalizationRegistry(({ refs, ref }) => refs.delete(ref));
+
+function trackHostObject(refs, target) {
+  const ref = new WeakRef(target);
+  refs.add(ref);
+  collectedHostRefs.register(target, { refs, ref }, ref);
+  return ref;
+}
+
+function detachHostRange(refs, ref) {
+  collectedHostRefs.unregister(ref);
+  refs.delete(ref);
+  const data = ref.deref();
+  if (data) detachArrayBuffer(data);
+}
+
 // WebGPU gives a mapped range a detach key, so that an app cannot move its memory. JavaScript cannot set one.
 const REFUSED_TRANSFER = {
   value() { throw new TypeError('a mapped range cannot be transferred; copy it with slice()'); },
@@ -1106,7 +1124,7 @@ function createFullSurfaceClasses({
       this.size = size;
       this.usage = usage;
       this.label = '';
-      // Map state lives in a cell the collected-buffer release also reads.
+      // The release callback needs the provider's map state. A host mapping never maps its stand-in.
       this._mapCell = { state: 'unmapped', isHeld: false };
       initResource(this, 'GPUBuffer', owner);
       if (backend.initBufferState) {
@@ -1123,7 +1141,7 @@ function createFullSurfaceClasses({
     }
 
     get _mapState() {
-      return this._mapCell.state;
+      return this._lostDeviceMapping != null ? 'mapped' : this._mapCell.state;
     }
 
     set _mapState(state) {
@@ -1131,7 +1149,7 @@ function createFullSurfaceClasses({
     }
 
     get mapState() {
-      if (typeof backend.bufferGetMapState === 'function' && this._native != null) {
+      if (this._lostDeviceMapping == null && typeof backend.bufferGetMapState === 'function' && this._native != null) {
         const nativeState = backend.bufferGetMapState(this, this._native);
         if (typeof nativeState === 'string') {
           this._mapState = nativeState;
@@ -1268,12 +1286,13 @@ function createFullSurfaceClasses({
       }
     }
 
-    // The device holds a weak reference to each buffer with returned ranges,
-    // so GPUDevice.destroy() detaches them before the mapping memory goes.
+    // Track returned ranges so GPUDevice.destroy() detaches them before the mapping memory goes.
     _recordReturnedRange(offset, size, data) {
       if (data instanceof ArrayBuffer) refuseTransfer(data);
-      (this._returnedRanges ??= []).push({ offset, size, data });
+      const range = { offset, size, data };
+      (this._returnedRanges ??= []).push(range);
       this._trackMappedBuffer();
+      return range;
     }
 
     // Where the app can still reach memory that the backend lent, that memory has to stay: isHeld.
@@ -1293,7 +1312,15 @@ function createFullSurfaceClasses({
       const pending = this._pendingMap;
       this._pendingMap = null;
       this._mappedRange = null;
-      this._detachRanges();
+      if (this._lostDeviceMapping != null) {
+        this._lostDeviceMapping = null;
+        collectedHostRefs.unregister(this._mappedRef);
+        const refs = hostRanges.get(this._resourceOwner);
+        for (const { ref } of this._returnedRanges ?? []) detachHostRange(refs, ref);
+        this._returnedRanges = [];
+      } else {
+        this._detachRanges();
+      }
       this._untrackMappedBuffer();
       pending?.abort?.(abortError('GPUBuffer.mapAsync: mapping was cancelled before it resolved'));
     }
@@ -1312,7 +1339,14 @@ function createFullSurfaceClasses({
           throw operationError(`${path}: mapped range ${offset}+${rangeSize} exceeds buffer size ${this.size}`);
         }
         const data = hostMapping.slice(offset, offset + rangeSize);
-        this._recordReturnedRange(offset, rangeSize, data);
+        const range = this._recordReturnedRange(offset, rangeSize, data);
+        const device = this._resourceOwner;
+        let refs = hostRanges.get(device);
+        if (!refs) {
+          refs = new Set();
+          hostRanges.set(device, refs);
+        }
+        range.ref = trackHostObject(refs, data);
         return data;
       }
       if (this._destroyed) throw operationError(`${path}: buffer was destroyed`);
@@ -1393,9 +1427,7 @@ function createFullSurfaceClasses({
     }
 
     unmap() {
-      const hostMapped = this._lostDeviceMapping != null;
-      this._lostDeviceMapping = null;
-      if (hostMapped || this._destroyed || this._native == null || isDeviceLost(this._resourceOwner)) {
+      if (this._lostDeviceMapping != null || this._destroyed || this._native == null || isDeviceLost(this._resourceOwner)) {
         this._endMapping();
         this._mapState = 'unmapped';
         return;
@@ -2250,14 +2282,13 @@ function createFullSurfaceClasses({
         label,
       );
       buffer._creationValidationError = true;
-      if (hostMapping !== null) {
-        buffer._lostDeviceMapping = hostMapping;
-        buffer._mapState = 'mapped';
+      if (hostMapping !== null || (native === null && mappedAtCreation)) {
+        const size = Number.isSafeInteger(requestedSize) && requestedSize >= 0 ? requestedSize : fallbackSize;
+        buffer._lostDeviceMapping = hostMapping ?? new ArrayBuffer(size);
+        // Device destruction must end a host mapping even before the first getMappedRange().
+        buffer._mappedRef = trackHostObject(this._mappedBuffers ??= new Set(), buffer);
       } else if (native !== null && mappedAtCreation && typeof backend.bufferMarkMappedAtCreation === 'function') {
         backend.bufferMarkMappedAtCreation(buffer);
-        buffer._mapState = 'mapped';
-      } else if (native === null && mappedAtCreation) {
-        buffer._lostDeviceMapping = new ArrayBuffer(Number.isSafeInteger(requestedSize) && requestedSize >= 0 ? requestedSize : fallbackSize);
         buffer._mapState = 'mapped';
       }
       return buffer;
@@ -2683,11 +2714,16 @@ function createFullSurfaceClasses({
       for (const ref of this._mappedBuffers ?? []) {
         const buffer = ref.deref();
         if (buffer === undefined) continue;
-        buffer._lostDeviceMapping = null;
         buffer._endMapping();
         buffer._mapState = 'unmapped';
       }
       this._mappedBuffers?.clear();
+      // The wrappers of any remaining host ranges were collected before device destruction.
+      const refs = hostRanges.get(this);
+      if (refs) {
+        for (const ref of refs) detachHostRange(refs, ref);
+        hostRanges.delete(this);
+      }
       releaseRemaining(this);
       destroyResource(this, (native) => backend.deviceDestroy(native, this));
     }
