@@ -1,0 +1,51 @@
+{
+  "schema": "deco.goals/v1",
+  "goals": [
+    {
+      "id": "1",
+      "text": [
+        "**Beat Dawn for unchanged WebGPU applications.** Qualify inference and",
+        "   general compute, a Three.js scene, an image/filter pipeline, particles or",
+        "   fluids, and texture upload through actual canvas presentation. Require",
+        "   p50/p95 advantage, preparation, CPU, GPU memory, independent correctness and",
+        "   no fallback under frozen workload contracts."
+      ]
+    },
+    {
+      "id": "2",
+      "text": [
+        "**Own page WebGPU inside Chromium.** Real webpage device creation through",
+        "   destruction must be Doe-owned. Compare stock Chromium+Dawn with forced-Doe",
+        "   Chromium using ordinary applications unchanged, including compute and",
+        "   presentation, callbacks and futures, cancellation, device loss, resource",
+        "   settlement, browser shutdown, and security behavior. Keep forced provider",
+        "   selection observable, reject fallback, and demonstrate explicit rollback to",
+        "   Dawn. Every object remains bound to its creating provider; existing Dawn",
+        "   objects must never silently become Doe objects. Native benchmarks alone cannot",
+        "   establish a dependable working browser replacement. Doe owns GPU execution",
+        "   and diagnostics, not browser UI or agent policy."
+      ]
+    },
+    {
+      "id": "3",
+      "text": [
+        "**Expand into Chromium's wider GPU paths.** Trace the real execution path",
+        "   before selecting Graphite/Skia rasterization and compositing, CSS filters and",
+        "   backdrop filters, Canvas 2D, SVG, scrolling or video overlays. Each integration",
+        "   must prove its own benefit after the preceding WebGPU obligations."
+      ]
+    },
+    {
+      "id": "4",
+      "text": [
+        "**Prove maintainability.** Require a narrow Chromium patch set, reproducible",
+        "   builds, successful Chromium-version rebases, reduced duplicated backend code,",
+        "   bounded build/test cost, and readable ownership and diagnostics. Collect this",
+        "   evidence throughout integration; performance and correctness alone cannot",
+        "   establish the final objective. The",
+        "   [Chromium acceptance contract](browser/chromium/acceptance.md#maintainability-acceptance)",
+        "   defines the required evidence and failure conditions."
+      ]
+    }
+  ]
+}

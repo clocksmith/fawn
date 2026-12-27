@@ -45,6 +45,7 @@ historical results or relax frozen campaign criteria.
 
 ## Acceptance hierarchy
 
+<!-- goals: from GOALS.json, edit there -->
 1. **Beat Dawn for unchanged WebGPU applications.** Qualify inference and
    general compute, a Three.js scene, an image/filter pipeline, particles or
    fluids, and texture upload through actual canvas presentation. Require
@@ -71,6 +72,7 @@ historical results or relax frozen campaign criteria.
    establish the final objective. The
    [Chromium acceptance contract](browser/chromium/acceptance.md#maintainability-acceptance)
    defines the required evidence and failure conditions.
+<!-- end goals -->
 
 Node, Bun, Doppler and ONNX remain workload generators, integration surfaces and
 regressions. They do not define the product. Independent native/compiler use
