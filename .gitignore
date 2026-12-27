@@ -143,6 +143,7 @@ browser/chromium/depot_tools/
 browser/chromium/depot_tools
 browser/chromium/node_modules/
 browser/chromium_webgpu_lane/node_modules/
+browser/workspace/node_modules/
 browser/chromium/src/
 browser/chromium/src
 browser/chromium/chromium/
