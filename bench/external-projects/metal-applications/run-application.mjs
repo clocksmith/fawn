@@ -18,18 +18,30 @@ const { positionals: [name, provider], values: options } = parseArgs({
 
 const path = useWorkspace(options.workspace);
 await installProvider(provider, { path, doePackage: options.doe, doeLibrary: options.library, dxc: options.dxc });
+let cleanup;
 try {
-  await runApplication();
+  await runApplication(release => { cleanup = release; });
 } catch (error) {
-  console.error(error);
-  process.exitCode = 1;
+  fail(error);
 } finally {
+  // Retain application resources through the CPU, memory and output readings.
+  // Their cleanup may itself use the GPU and must finish before provider teardown.
+  try {
+    if (cleanup) await cleanup();
+  } catch (error) {
+    fail(error);
+  }
   // Dawn holds the event loop open while its GPU is reachable. Let Node run
   // native cleanup before unloading the driver, including on a failed sample.
   delete navigator.gpu;
 }
 
-async function runApplication() {
+function fail(error) {
+  console.error(error);
+  process.exitCode = 1;
+}
+
+async function runApplication(onCleanup) {
   seedRandom(1);
   const { run } = await import(`./applications/${name}.mjs`);
 
@@ -45,7 +57,7 @@ async function runApplication() {
     last = performance.now();
     return samples.length >= warm + wanted;
   };
-  const output = await run({ path, step, provider, begin: () => { last = performance.now(); } });
+  const output = await run({ path, step, provider, onCleanup, begin: () => { last = performance.now(); } });
   cpu = process.cpuUsage(cpu);
   const measured = samples.slice(warm, warm + wanted);
   if (measured.length !== wanted) throw new Error(`${name} gave ${measured.length} of ${wanted} samples`);

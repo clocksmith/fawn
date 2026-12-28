@@ -54,6 +54,16 @@ The worker now drops its reference to `navigator.gpu` and lets Node finish
 native cleanup. All 60 matching shutdown checks then exited cleanly. These
 checks tested process lifetime only.
 
+The version 4 worker received a second cleanup repair on 2026-12-28.
+`text-generation` left Doppler's Gemma shard readers open. Node 26 could
+fail a process when garbage collection closed a reader, even after the worker
+printed a result. The worker now retains the model through the CPU, peak
+memory and output readings, then awaits `model.unload()` before releasing
+the GPU. A generation or measurement error also runs cleanup. An unload
+error fails the process. Model loading still precedes the first generation.
+The inputs, sample counts, timing boundaries and verdict rule are unchanged.
+Earlier failures remain failures.
+
 ## What to know about it
 
 - The authors saw exploratory results of these applications before they wrote the

@@ -6,11 +6,12 @@ import { pathToFileURL } from 'node:url';
 const CONTRACT = new URL('../../doppler-generation/complete-generation-v2.json', import.meta.url);
 const CASE = 'short_prompt_long_output';
 
-async function run({ path, step, begin }) {
+async function run({ path, step, begin, onCleanup }) {
   const { load } = await import('dopplerx/compat');
   const { cases, generation: { eosTokenIds, ...generation } } = JSON.parse(readFileSync(CONTRACT, 'utf8'));
   const { prompt, maxTokens, stopSequences } = cases.find(({ id }) => id === CASE);
   const model = await load({ url: `${pathToFileURL(path('gemma')).href}/` }, { cache: false, isolatedLoader: true, onProgress() {} });
+  onCleanup(() => model.unload());
   let text;
   do {
     begin();
