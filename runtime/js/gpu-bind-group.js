@@ -10,6 +10,7 @@ import { required, toDictionary, toLabel, toSequence, toU32, toU64 } from './web
 const { UNIFORM, STORAGE } = GPUBufferUsage;
 const { TEXTURE_BINDING, STORAGE_BINDING } = GPUTextureUsage;
 const STORAGE_SIZE_ALIGNMENT = 4;
+const NO_BINDINGS = Object.freeze([]);
 const STORAGE_USAGE = Object.freeze({
   'write-only': USAGE.WRITE_ONLY_STORAGE, 'read-write': USAGE.STORAGE, 'read-only': USAGE.READ,
 });
@@ -17,32 +18,31 @@ const STORAGE_USAGE = Object.freeze({
 class GPUBindGroup extends GPUObjectBase {}
 defineInterface(GPUBindGroup);
 
-/** Convert a GPUBindingResource: an interface object, or a dictionary with a buffer. */
-function convertResource(value, path) {
-  const state = readState(value);
-  if (state !== undefined) {
-    switch (state.kind) {
-    case KIND.SAMPLER: case KIND.TEXTURE_VIEW: case KIND.TEXTURE: case KIND.EXTERNAL_TEXTURE:
-      return { state, offset: 0, size: undefined };
-    case KIND.BUFFER: return { state, offset: 0, size: undefined };
-    default: throw new TypeError(`${path}: is not a resource that can be bound`);
-    }
-  }
-  const raw = toDictionary(value, path);
-  return {
-    state: requireState(required(raw.buffer, `${path}.buffer`), KIND.BUFFER, `${path}.buffer`),
-    offset: raw.offset === undefined ? 0 : toU64(raw.offset, `${path}.offset`),
-    size: raw.size === undefined ? undefined : toU64(raw.size, `${path}.size`),
-  };
-}
-
+/** Convert one entry, including the interface or buffer dictionary in its resource. */
 function convertEntry(value, path) {
   const raw = toDictionary(value, path);
-  const binding = toU32(required(raw.binding, `${path}.binding`), `${path}.binding`);
-  return { binding, path, ...convertResource(required(raw.resource, `${path}.resource`), `${path}.resource`) };
+  const bindingPath = `${path}.binding`, resourcePath = `${path}.resource`;
+  const binding = toU32(required(raw.binding, bindingPath), bindingPath);
+  const resource = required(raw.resource, resourcePath);
+  const state = readState(resource);
+  if (state !== undefined) {
+    switch (state.kind) {
+    case KIND.SAMPLER: case KIND.TEXTURE_VIEW: case KIND.TEXTURE: case KIND.EXTERNAL_TEXTURE: case KIND.BUFFER:
+      return { binding, path, state, offset: 0, size: undefined };
+    default: throw new TypeError(`${resourcePath}: is not a resource that can be bound`);
+    }
+  }
+  const fields = toDictionary(resource, resourcePath);
+  const bufferPath = `${resourcePath}.buffer`;
+  const buffer = requireState(required(fields.buffer, bufferPath), KIND.BUFFER, bufferPath);
+  const rawOffset = fields.offset;
+  const offset = rawOffset === undefined ? 0 : toU64(rawOffset, `${resourcePath}.offset`);
+  const rawSize = fields.size;
+  const size = rawSize === undefined ? undefined : toU64(rawSize, `${resourcePath}.size`);
+  return { binding, path, state: buffer, offset, size };
 }
 
-// === Checks per kind; each returns the driver entry fields ===
+// === Checks per kind ===
 
 function bindBuffer(core, layout, { state, offset, size: requested, path }) {
   if (state.kind !== KIND.BUFFER) failValidation(path, 'the layout expects a buffer');
@@ -67,7 +67,7 @@ function bindBuffer(core, layout, { state, offset, size: requested, path }) {
   if (size < layout.minBindingSize) {
     failValidation(path, `${size} bytes are below minBindingSize (${layout.minBindingSize})`);
   }
-  return { buffer: state, offset, size };
+  return size;
 }
 
 function bindSampler(core, layout, { state, path }) {
@@ -155,6 +155,8 @@ function bindEntries(core, state, layout, entries) {
     failValidation('descriptor.entries', `has ${entries.length} entries, the layout has ${shared.entries.length}`);
   }
   const bound = new Array(entries.length).fill(null);
+  const buffers = new Array(entries.length), sizes = new Array(entries.length);
+  let bufferCount = 0;
   for (const entry of entries) {
     const index = shared.indices.get(entry.binding);
     if (index === undefined) failValidation(entry.path, `the layout has no binding ${entry.binding}`);
@@ -162,13 +164,16 @@ function bindEntries(core, state, layout, entries) {
     const slot = shared.entries[index];
     const native = { binding: entry.binding, buffer: null, offset: 0, size: 0, sampler: null, view: null };
     if (slot.kind === 'buffer') {
-      const { buffer, offset, size } = bindBuffer(core, slot, entry);
-      Object.assign(native, { buffer: buffer.native, offset, size });
-      state.sizes[index] = size;
-      state.buffers.push({
+      const { state: buffer, offset } = entry;
+      const size = bindBuffer(core, slot, entry);
+      native.buffer = buffer.native;
+      native.offset = offset;
+      native.size = size;
+      sizes[index] = size;
+      buffers[bufferCount++] = {
         buffer, offset, size, visibility: slot.visibility, usage: slot.type === 'storage' ? USAGE.STORAGE : USAGE.READ,
         dynamicIndex: shared.dynamic.indexOf(index),
-      });
+      };
     } else if (slot.kind === 'sampler') {
       bindSampler(core, slot, entry);
       native.sampler = entry.state.native;
@@ -184,7 +189,19 @@ function bindEntries(core, state, layout, entries) {
     }
     bound[index] = native;
   }
+  buffers.length = bufferCount;
+  state.buffers = buffers;
+  state.sizes = sizes;
   return bound;
+}
+
+// One direct dispatch with just this group needs no usage map if each buffer occurs once
+// and there are no texture views. Dynamic offsets cannot make distinct buffers overlap.
+function repeatsBuffer(buffers) {
+  for (let i = 1; i < buffers.length; i++) {
+    for (let j = 0; j < i; j++) if (buffers[i].buffer === buffers[j].buffer) return true;
+  }
+  return false;
 }
 
 function createBindGroup(core, rawDescriptor) {
@@ -195,7 +212,8 @@ function createBindGroup(core, rawDescriptor) {
   const state = {
     kind: KIND.BIND_GROUP, label, device: core, valid: false, native: null, layout, token: layout.token,
     // `sizes` is parallel to the layout's entries. `references` keeps samplers alive.
-    buffers: [], views: [], sizes: [], references: [], hasWritable: false, aliases: false,
+    buffers: NO_BINDINGS, views: [], sizes: NO_BINDINGS, references: [],
+    hasWritable: false, needsOwnScopeCheck: false, aliases: false, lastRecorder: null,
     submitEpoch: 0, // resourceEpoch of the last passed submit check
   };
   if (core.isLost) return new GPUBindGroup(CONSTRUCT, state);
@@ -205,7 +223,8 @@ function createBindGroup(core, rawDescriptor) {
     state.hasWritable =
       state.buffers.some(({ usage }) => usage !== USAGE.READ) ||
       state.views.some(({ usage }) => usage !== USAGE.READ);
-    state.aliases = state.hasWritable && aliasesWritable([state], null);
+    state.needsOwnScopeCheck = state.hasWritable && (state.views.length !== 0 || repeatsBuffer(state.buffers));
+    state.aliases = state.needsOwnScopeCheck && aliasesWritable([state], null);
     // Bound to something destroyed, the group is valid but can never be submitted, so the driver has no part in it.
     const isAlive =
       state.buffers.every(({ buffer }) => !buffer.destroyed) &&

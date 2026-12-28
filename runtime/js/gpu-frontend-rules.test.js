@@ -434,3 +434,81 @@ deviceTest('bind groups match their layout entry by entry, in any order', async 
   submit(device, encoder => dispatch(encoder, 1).end());
   assert.deepEqual(await readWords(device, target), [1, 2, 3, 4]);
 });
+
+deviceTest('bind group conversion reads buffer members once in order before validating the layout', async device => {
+  const layout = device.createBindGroupLayout({
+    entries: [{ binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } }],
+  });
+  const buffer = device.createBuffer({ size: 16, usage: B.STORAGE });
+  const calls = [];
+  const resource = {
+    get buffer() { calls.push('buffer'); return buffer; },
+    get offset() { calls.push('offset'); return { valueOf() { calls.push('offset value'); return 0; } }; },
+    get size() { calls.push('size'); return 16; },
+  };
+  const entry = {
+    get binding() { calls.push('binding'); return 2; },
+    get resource() { calls.push('resource'); return resource; },
+  };
+  device.createBindGroup({ entries: [entry], get layout() { calls.push('layout'); return layout; } });
+  assert.deepEqual(calls, ['binding', 'resource', 'buffer', 'offset', 'offset value', 'size', 'layout']);
+  // Argument conversion still fails before validation of the duplicate binding.
+  assert.throws(() => device.createBindGroup({
+    layout, entries: [entry, { binding: 2, resource: { buffer, size: -1 } }],
+  }), /descriptor\.entries\[1\]\.resource\.size/);
+});
+
+deviceTest('an invalid group and a group created after loss cannot bind partially checked resources', async device => {
+  const buffer = device.createBuffer({ size: 16, usage: B.STORAGE });
+  const layout = device.createBindGroupLayout({ entries: [0, 1].map(binding => ({
+    binding, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' },
+  })) });
+  const create = second => device.createBindGroup({ layout, entries: [
+    { binding: 0, resource: buffer }, { binding: second, resource: buffer },
+  ] });
+  const encode = group => {
+    const encoder = device.createCommandEncoder();
+    const pass = encoder.beginComputePass();
+    pass.setBindGroup(0, group);
+    pass.end();
+    return encoder.finish();
+  };
+  let invalid;
+  await isRefused(device, () => { invalid = create(0); });
+  await isRefused(device, () => encode(invalid));
+  device.destroy();
+  await device.lost;
+  assert.doesNotThrow(() => encode(create(1)));
+});
+
+deviceTest('direct dispatch checks repeated buffers, other groups and indirect arguments independently', async device => {
+  const stride = Math.max(16, device.limits.minStorageBufferOffsetAlignment);
+  const make = () => device.createBuffer({ size: stride + 16, usage: B.STORAGE | B.INDIRECT });
+  const a = make(), b = make();
+  const single = pipelineOf(device);
+  const split = pipelineOf(device, 'auto', COPY.replace('@group(0) @binding(7)', '@group(1) @binding(7)'));
+  function encode(pipeline, source, target, offset = 0, indirect = null) {
+    const entries = [
+      { binding: 3, resource: { buffer: source, size: 16 } },
+      { binding: 7, resource: { buffer: target, offset, size: 16 } },
+    ];
+    const encoder = device.createCommandEncoder(), pass = encoder.beginComputePass();
+    pass.setPipeline(pipeline);
+    const sets = pipeline === single ? [entries] : [[entries[0]], [entries[1]]];
+    sets.forEach((bindings, index) => {
+      const layout = pipeline.getBindGroupLayout(index);
+      pass.setBindGroup(index, device.createBindGroup({ layout, entries: bindings }));
+    });
+    pass.dispatchWorkgroups(1);
+    if (indirect) pass.dispatchWorkgroupsIndirect(indirect, 0);
+    pass.end();
+    return encoder.finish();
+  }
+  for (const pipeline of [single, split]) {
+    assert.equal(await validationError(device, () => encode(pipeline, a, b)), null);
+    assert.match(await validationError(device, () => encode(pipeline, a, a)), /overlap/);
+    // Disjoint binding ranges still conflict when one buffer is both read-only and writable.
+    assert.match(await validationError(device, () => encode(pipeline, a, a, stride)), /usage scope/);
+  }
+  assert.match(await validationError(device, () => encode(single, a, b, 0, b)), /usage scope/);
+});

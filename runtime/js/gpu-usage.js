@@ -89,30 +89,38 @@ class UsageScope {
   }
 }
 
+function bindingStart(use, offsets, group) {
+  return use.dynamicIndex >= 0 && offsets !== null ? use.offset + offsets[group][use.dynamicIndex] : use.offset;
+}
+
 /**
- * Whether bind groups used together give one shader stage two overlapping bindings with a writable one among them.
- * `offsets` holds the dynamic offsets per group, or is null.
+ * Compare each binding with earlier ones in place. A group can be bound at multiple indices
+ * with different dynamic offsets, so the index, not object identity, determines the earlier bindings.
  */
 function aliasesWritable(groups, offsets) {
-  const buffers = [];
-  const views = [];
   for (let g = 0; g < groups.length; g++) {
     const group = groups[g];
     if (!group) continue;
-    for (const { buffer, offset, size, visibility, usage, dynamicIndex } of group.buffers) {
-      const start = dynamicIndex >= 0 && offsets !== null ? offset + offsets[g][dynamicIndex] : offset;
-      for (const other of buffers) {
-        if (other.buffer === buffer && (other.visibility & visibility) !== 0 && (other.usage | usage) !== USAGE.READ &&
-            rangesOverlap(start, size, other.start, other.size)) return true;
+    for (let h = 0; h <= g; h++) {
+      const prior = groups[h];
+      if (!prior) continue;
+      for (let i = 0; i < group.buffers.length; i++) {
+        const use = group.buffers[i], end = h === g ? i : prior.buffers.length;
+        for (let j = 0; j < end; j++) {
+          const other = prior.buffers[j];
+          if (other.buffer === use.buffer && (other.visibility & use.visibility) !== 0 &&
+              (other.usage | use.usage) !== USAGE.READ &&
+              rangesOverlap(bindingStart(use, offsets, g), use.size, bindingStart(other, offsets, h), other.size)) return true;
+        }
       }
-      buffers.push({ buffer, start, size, visibility, usage });
-    }
-    for (const use of group.views) {
-      for (const other of views) {
-        if (other.view.texture === use.view.texture && (other.visibility & use.visibility) !== 0 &&
-            (other.usage | use.usage) !== USAGE.READ && viewsOverlap(other.view, use.view)) return true;
+      for (let i = 0; i < group.views.length; i++) {
+        const use = group.views[i], end = h === g ? i : prior.views.length;
+        for (let j = 0; j < end; j++) {
+          const other = prior.views[j];
+          if (other.view.texture === use.view.texture && (other.visibility & use.visibility) !== 0 &&
+              (other.usage | use.usage) !== USAGE.READ && viewsOverlap(other.view, use.view)) return true;
+        }
       }
-      views.push(use);
     }
   }
   return false;

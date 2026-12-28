@@ -214,7 +214,8 @@ function bindingProblem(state) {
 function hasAliases({ pipeline: { requiredGroups }, groups, offsets }) {
   if (requiredGroups.length === 1) {
     const { index } = requiredGroups[0];
-    if (offsets[index].length === 0) return groups[index].aliases; // checked once, when the group was made
+    const group = groups[index];
+    if (!group.needsOwnScopeCheck || offsets[index].length === 0) return group.aliases;
   }
   return aliasesWritable(
     requiredGroups.map(({ index }) => groups[index]),
@@ -226,6 +227,8 @@ const dispatchScope = new UsageScope();
 
 /** Conflict inside one dispatch, which is a usage scope of its own. */
 function dispatchConflict({ pipeline: { requiredGroups }, groups }, indirect) {
+  // Other groups and indirect arguments can introduce a use that the group alone did not have.
+  if (indirect === null && requiredGroups.length === 1 && !groups[requiredGroups[0].index].needsOwnScopeCheck) return null;
   let hasWritable = false;
   for (let i = 0; i < requiredGroups.length; i++) hasWritable ||= groups[requiredGroups[i].index].hasWritable;
   if (!hasWritable) return null;
