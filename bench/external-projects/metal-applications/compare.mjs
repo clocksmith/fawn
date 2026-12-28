@@ -4,14 +4,15 @@
 // --dxc is the DirectX compiler for Doe's JavaScript runtime on Windows.
 // --application and --blocks are for trials; a run with either is marked as one.
 
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { cpus, homedir, loadavg, tmpdir, totalmem } from 'node:os';
+import { cpus, loadavg, tmpdir, totalmem } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { describe } from './platform.mjs';
+import { runWorker } from './worker-process.mjs';
 import { judge, largestDifference, pairedRatio } from './statistics.mjs';
 
 const text = { type: 'string' };
@@ -55,15 +56,10 @@ function describeMachine() {
 
 /** Runs one process. A failure comes back as `{ error }`, so that no process is dropped silently. */
 function runProcess(application, provider, { warm, samples }, output) {
-  const environment = Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(DOE|DAWN|NODE)_/.test(name)));
-  const { stdout, stderr, status, signal } = spawnSync(process.execPath, [
+  return runWorker(application, provider, [
     RUNNER, application, provider, '--workspace', options.workspace, '--doe', options.doe, '--library', options.library, ...options.dxc ? ['--dxc', options.dxc] : [],
     '--warm', String(warm), '--samples', String(samples), ...output ? ['--output', output] : [],
-  ], { encoding: 'utf8', env: environment, maxBuffer: 1 << 28 });
-  const line = stdout.split('\n').findLast(candidate => candidate.startsWith('{"application"'));
-  if (status === 0 && line) return JSON.parse(line);
-  const reason = stderr.split('\n').find(candidate => /Error/.test(candidate)) ?? 'no result';
-  return { application, provider, error: `status ${status}, signal ${signal}: ${reason.replaceAll(homedir(), '~').slice(0, 300)}` };
+  ]);
 }
 
 /** Compares a short run of each candidate with Dawn's. Returns the largest relative difference by candidate. */

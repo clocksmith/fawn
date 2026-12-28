@@ -43,7 +43,16 @@ application, 10 for the others. Doe wins an application only if all of these hol
 - Dawn's mean time per sample over Doe's is at least 1.15 at the lower bound;
 - Doe's p95 and peak memory are at most 1.05 times Dawn's at the upper bound.
 
-A process that fails is recorded, and its application then gets no verdict.
+A process that fails or runs longer than ten minutes is recorded as a failure,
+even if it printed a result. Its application then gets no verdict.
+
+Earlier runs called `process.exit(0)` after printing the result. In a separate
+shutdown check on NVIDIA Tegra Orin (driver 540.4.0), that call crashed after
+the expected output in 8 of 20 Dawn processes, 8 of 20 Doe C processes and
+3 of 20 Doe JavaScript processes. Each ran 41 steps of `spiking-network`.
+The worker now drops its reference to `navigator.gpu` and lets Node finish
+native cleanup. All 60 matching shutdown checks then exited cleanly. These
+checks tested process lifetime only.
 
 ## What to know about it
 
