@@ -53,6 +53,16 @@ class ScalarTests(unittest.TestCase):
     def test_runtime_integer(self):
         self.check('let x=out[0];let z=out[1];out[2]=x/z;out[3]=x%z;out[4]=x<<z;out[5]=x>>z;',[0x87654321,0,0x87654321,0,0x87654321,0x87654321], [0x87654321,0,99,99,99,99])
         self.check('let x=bitcast<i32>(out[0]);let y=bitcast<i32>(out[1]);out[2]=bitcast<u32>(x/y);out[3]=bitcast<u32>(x%y);out[4]=bitcast<u32>(x>>(32u-1u));',[0x80000000,0xffffffff,0x80000000,0,0xffffffff],[0x80000000,0xffffffff,0,0,0])
+    def test_signed_remainder(self):
+        body = 'let a=i32(out[0]);let b=i32(out[1]);out[2]=u32(a%b);'
+        for fixed in (False, True):
+            for a, b, expected in [(-7, 3, -1), (7, -3, 1), (-7, -3, -1),
+                                   (-2147483648, 3, -2), (-2147483648, -1, 0), (-13, 0, 0)]:
+                with self.subTest(a=a, b=b, fixed=fixed):
+                    inputs = [a & 0xffffffff, b & 0xffffffff]
+                    code = self.check(body, inputs + [expected & 0xffffffff], inputs + [99], fixed=fixed)
+                    # The CPU model gives OpSRem a value even for negative operands.
+                    self.assertNotIn(138, [op for op, _ in code])
     def test_runtime_shift_bits(self):
         self.check('let count=1u;let x=1<<count;out[0]=u32(x);',[2])
         self.compile(HEADER+'let count=1u;let x:u32=1<<count;}',4)

@@ -48,10 +48,18 @@ static bool emit_division(Emitter *e, TypeId value_type, IrOpcode operation,
         EMIT(OP_LOGICAL_OR, ID_BOOL, combined, invalid, overflow);
         invalid = combined;
     }
-    const uint32_t safe = spirv_reserve_ids(e, 1u), quotient = spirv_reserve_ids(e, 1u);
+    const uint32_t safe = spirv_reserve_ids(e, 1u);
     EMIT(OP_SELECT, type, safe, invalid, is_signed ? ID_ONE_I32 : ID_ONE_U32, right);
-    EMIT(remainder ? (is_signed ? OP_SREM : OP_UMOD) : (is_signed ? OP_SDIV : OP_UDIV), type, quotient, left, safe);
-    EMIT(OP_SELECT, type, result, invalid, remainder ? zero : left, quotient);
+    /* OpSRem is not portable for negative operands. A divisor of one also
+     * gives WGSL's required quotient and zero remainder for invalid inputs. */
+    if (is_signed && remainder) {
+        const uint32_t quotient = spirv_reserve_ids(e, 1u), product = spirv_reserve_ids(e, 1u);
+        EMIT(OP_SDIV, type, quotient, left, safe);
+        EMIT(OP_IMUL, type, product, quotient, safe);
+        EMIT(OP_ISUB, type, result, left, product);
+    } else {
+        EMIT(remainder ? OP_UMOD : (is_signed ? OP_SDIV : OP_UDIV), type, result, left, safe);
+    }
     return true;
 }
 /* Seven target identities including result. Ordered clamps and explicit NaN
