@@ -128,7 +128,9 @@ class VulkanQueue extends SubmissionQueue {
   }
 
   watch(serial) {
-    if (serial > this.completed && !this.lost) this.native.wait(serial, SHORT_WAIT_NS);
+    // A timed vkWaitSemaphores can block JavaScript for milliseconds. Check the counter here
+    // and let the waiter thread handle work that outlasts the deadline.
+    for (const until = performance.now() + SHORT_WAIT_NS / 1e6; serial > this.completed && !this.lost && performance.now() < until;) this.poll();
   }
 
   /** Block until the submitted work has completed. Only a workaround may need this. */
