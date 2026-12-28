@@ -36,6 +36,9 @@ Three of 2026-12-28 use version 4 on other computers:
 [Windows with an Intel Arc 140V](../../../reports/benchmarks/windows-d3d12/20261228-applications-arc-140v/README.md) and
 [Linux with a Radeon 8060S](../../../reports/benchmarks/amd-vulkan/20261228-applications/README.md).
 
+One of 2026-12-28 uses version 5 and newer Doe runtimes, again on
+[Linux with the Radeon 8060S](../../../reports/benchmarks/amd-vulkan/20261228-applications-2/README.md).
+
 ## Rule
 
 A block holds one fresh process of each arm: Dawn, Dawn again, and each Doe
