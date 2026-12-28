@@ -40,8 +40,9 @@ Three of the same day use version 5 and newer Doe runtimes, on the same computer
 [Windows with the Radeon 760M](../../../reports/benchmarks/windows-d3d12/20261228-applications-radeon-760m-2/README.md),
 [Windows with the Intel Arc 140V](../../../reports/benchmarks/windows-d3d12/20261228-applications-arc-140v-2/README.md) and
 [Linux with the Radeon 8060S](../../../reports/benchmarks/amd-vulkan/20261228-applications-2/README.md).
-A later run with the same version of the contract covers `34d7aeaa8a` on
-[Linux with the Radeon 8060S](../../../reports/benchmarks/amd-vulkan/20261228-applications-3/README.md).
+Two later runs with version 5 cover `34d7aeaa8a` on
+[Linux with the Radeon 8060S](../../../reports/benchmarks/amd-vulkan/20261228-applications-3/README.md) and
+[Windows with the Ryzen 7 6800H and Radeon Graphics](../../../reports/benchmarks/windows-d3d12/20261228-applications-ryzen-7-6800h/README.md).
 
 ## Rule
 
