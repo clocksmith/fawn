@@ -13,6 +13,7 @@ class FawnVoice extends AudioWorkletProcessor {
   constructor() {
     super();
     this.on = false;
+    this.predict = false;
     this.gain = 0;
     this.companion = new LiveCompanion(sampleRate);
     // Run once on a vowel-like tone, so compiling never lands on live audio.
@@ -21,6 +22,7 @@ class FawnVoice extends AudioWorkletProcessor {
     this.companion.reset();
     this.port.onmessage = ({ data }) => {
       if (data.close) this.closed = true;
+      if ('predict' in data) this.predict = data.predict === true;
       if ('leadS' in data) this.companion?.setLead(data.leadS);
       if ('on' in data) {
         if (data.on && !this.on && this.gain === 0) this.companion?.reset();
@@ -41,7 +43,9 @@ class FawnVoice extends AudioWorkletProcessor {
     try {
       for (let i = 0; i < mic.length; i++) {
         this.gain += max(-step, min(step, target - this.gain));
-        const companion = this.companion.sample(mic[i]) * this.gain;
+        const follow = this.companion.sample(mic[i]);
+        // Only an explicit Predict selection sends Jinxycat's led voice to the call.
+        const companion = (this.predict ? this.companion.monitorOut : follow) * this.gain;
         // Optional second output for live playback: companion only, with steady-vowel lead when leadS > 0.
         if (speaker) speaker[i] = this.companion.monitorOut * this.gain;
         if (companion !== 0) for (let c = 0; c < output.length; c++) {

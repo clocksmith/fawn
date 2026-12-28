@@ -1,7 +1,7 @@
 # Jinxycat
 
-The voice library behind Unison on canvascontext.com, in the Fawn call extension and on Jinxycat's own page.
-Edit voice code here and nowhere else.
+The Fawn call extension and Jinxycat Studio share the voice engines in this directory.
+Edit the engines here. The Studio interface lives in Simulatte's `public/jinxycat`.
 
 | File | What it does |
 | --- | --- |
@@ -12,19 +12,23 @@ Edit voice code here and nowhere else.
 | `mic.mjs` | Opens the microphone and mixes in the second voice |
 | `index.mjs` | Everything above, for import |
 
-Prediction in `live.mjs` happens only in `LiveCompanion.listen()`, and reaches only the live monitor.
-Recordings and calls never contain predicted sound.
+`LiveCompanion.sample()` returns a reactive voice. Its `monitorOut` property holds a second
+version with optional pitch and volume prediction during steady vowels. The call worklet
+sends the reactive voice in Follow mode and routes `monitorOut` into the outgoing mix only
+when the user selects Predict. Local headphone playback is a separate opt-in output.
 
 `room.mjs` waits for a pause of up to 600 ms before a line ends, so it never decides when a live second voice
 stops. Run it outside the audio thread. Its levels were set with computer voices and noise, not with real people
 in a room. `createEcho` compares words; it does not remove sound.
 
-After a change:
+From `browser/chromium`, check the engines and build the extension with
 
 ```bash
-node scripts/build-fawn-call.mjs   # from browser/chromium: writes resources/fawn-voice.js, resources/fawn-voice-worklet.js and the extension
-node jinxycat/sync.mjs             # copies unison.mjs to public/jinxycat in a sibling Simulatte checkout
+node jinxycat/sync.mjs --check
+node scripts/build-fawn-call.mjs
 ```
 
-`resources/fawn-voice.js`, `resources/fawn-voice-worklet.js` and Simulatte's `public/jinxycat/unison.mjs` are copies.
-`unison.mjs` must stay a single file without imports: Jinxycat's tools load it on its own.
+Run `node jinxycat/sync.mjs` after editing either engine to update the sibling Simulatte
+checkout's `unison.mjs` and `live.mjs`. Keep `unison.mjs` self-contained because Jinxycat's tools load it on its own.
+The extension build packages Studio in `out/fawn-call/jinxycat` using the local engines.
+It writes no voice files to the CanvasContext site.

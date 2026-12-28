@@ -1,0 +1,74 @@
+// macOS smoke test of the packaged Studio, with speech from say and a fake microphone.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+const [executablePath, extension] = process.argv.slice(2);
+const { chromium } = await import(process.env.PLAYWRIGHT ?? new URL('../../../../doppler/node_modules/playwright/index.mjs', import.meta.url).href);
+const folder = await mkdtemp(path.join(os.tmpdir(), 'fawn-studio-'));
+const speech = path.join(folder, 'speech.aiff'), mic = path.join(folder, 'mic.wav');
+execFileSync('say', ['-v', 'Samantha', '-r', '165', '-o', speech, 'I know exactly what I am going to say.']);
+execFileSync('afconvert', ['-f', 'WAVE', '-d', 'LEI16@48000', '-c', '1', speech, mic]);
+const context = await chromium.launchPersistentContext(path.join(folder, 'profile'), { executablePath, headless: false,
+  args: ['--headless=new', '--mute-audio', `--disable-extensions-except=${extension}`, `--load-extension=${extension}`,
+    '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${mic}`] });
+const problems = [];
+try {
+  context.setDefaultTimeout(8000);
+  context.on('request', request => {
+    if (/^https?:/.test(request.url())) problems.push(request.url());
+  });
+  context.on('weberror', error => problems.push(String(error.error())));
+  await context.addInitScript(() => {
+    const media = navigator.mediaDevices;
+    if (!media) return;
+    window.opened = 0;
+    const open = media.getUserMedia.bind(media);
+    media.getUserMedia = options => { window.opened++; return open(options); };
+  });
+  const popup = await context.newPage();
+  await popup.goto('chrome://extensions');
+  const id = await popup.evaluate(async () => (await chrome.developerPrivate.getExtensionsInfo())[0].id);
+  await popup.goto(`chrome-extension://${id}/popup.html`);
+  const [studio] = await Promise.all([context.waitForEvent('page'), popup.locator('#studio').click()]);
+  await studio.waitForURL(`chrome-extension://${id}/jinxycat/index.html`);
+  await popup.close();
+  const status = studio.locator('#status');
+  try {
+    await studio.locator('#studioMode label').last().click();
+    await studio.locator('#run').waitFor();
+    assert.equal(await studio.evaluate(() => window.opened), 0);
+    await studio.locator('#run').click();
+    await status.filter({ hasText: 'Live companion active' }).waitFor();
+    await studio.waitForTimeout(3500);
+    await studio.locator('#stop').click();
+    await studio.locator('#tracks label').last().click();
+    const [download] = await Promise.all([studio.waitForEvent('download'), studio.locator('#saveAudio').click()]);
+    const bytes = await readFile(await download.path());
+    assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+    assert.ok(bytes.length > 48000);
+    await studio.reload();
+    await studio.locator('#record').click();
+    await status.filter({ hasText: 'Read the sentence aloud' }).waitFor();
+    await studio.waitForTimeout(3500);
+    await studio.locator('#stop').click();
+    await studio.locator('#preview').waitFor();
+    await studio.locator('#run').click();
+    await status.filter({ hasText: 'Listening' }).waitFor();
+    await studio.waitForTimeout(3500);
+    if (await studio.locator('#stop').isVisible()) await studio.locator('#stop').click();
+    await studio.locator('#saveAudio').waitFor();
+    await studio.locator('#switch').click();
+    await studio.waitForURL('**/index.html?lab');
+    await studio.waitForLoadState('networkidle');
+    assert.deepEqual(problems, []);
+    console.log('PASS: local Studio, Any Words, WAV export, Phrase Duet and lab navigation.');
+  } catch (error) {
+    console.error(problems, await status.textContent());
+    throw error;
+  }
+} finally {
+  await context.close();
+  await rm(folder, { recursive: true, force: true });
+}

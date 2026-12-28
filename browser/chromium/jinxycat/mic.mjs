@@ -1,4 +1,4 @@
-// The live microphone with an optional second speaker, as one audio track. Used by Record and by the call extension.
+// The live microphone with an optional second speaker and a separate headphone mix.
 const START_LIMIT_MS = 1000;
 const MONITOR_GAIN = 0.65;
 const MONITOR_FADE_S = 0.008;
@@ -40,19 +40,25 @@ export async function mixVoice(context, source, url, on, { monitor = false } = {
     const output = context.createMediaStreamDestination();
     output.channelCount = channels;
     context.createMediaStreamSource(new MediaStream([source])).connect(node).connect(output, 0);
-    // Only the page opts into this route. The call extension has a single output.
+    // Local playback has a separate gain and can never feed the outgoing track.
     const level = monitor ? context.createGain() : null;
     if (level) {
       level.gain.value = 0;
       node.connect(level, 1).connect(context.destination);
     }
-    const syncLead = () => { if (monitor) node.port.postMessage({ leadS: monitorLeadS(context, source) }); };
+    let selectedLead = null;
+    const syncLead = () => {
+      if (monitor && selectedLead === null) node.port.postMessage({ leadS: monitorLeadS(context, source) });
+    };
     const listen = enabled => {
       if (enabled) syncLead();
       level?.gain.setTargetAtTime(enabled ? MONITOR_GAIN : 0, context.currentTime, MONITOR_FADE_S);
     };
-    const set = value => node.port.postMessage({ on: value });
-    syncLead();
+    function set(value, leadMs = null) {
+      selectedLead = leadMs;
+      const leadS = leadMs === null ? (monitor ? monitorLeadS(context, source) : 0) : leadMs / 1000;
+      node.port.postMessage({ on: value, predict: leadMs !== null && leadS > 0, leadS });
+    }
     set(on);
     return { track: output.stream.getAudioTracks()[0], set, listen, close() {
       node.port.postMessage({ close: true });
@@ -93,7 +99,7 @@ export function createMicrophone(onEnded) {
         close();
         onEnded();
       }, { once: true });
-      active.mix = await mixVoice(context, source, new URL('./fawn-voice-worklet.js', import.meta.url).href,
+      active.mix = await mixVoice(context, source, new URL('./worklet.js', import.meta.url).href,
         unison, { monitor: true });
       if (source.readyState === 'ended') throw Error('The microphone stopped.');
       return active.mix;

@@ -58,9 +58,9 @@ vm.runInNewContext(await readFile(path.join(extension, 'voice-worklet.js'), 'utf
   registerProcessor: (name, each) => { Processor = each; },
 });
 const messages = [];
-function run(mic, { on = true, leadS = 0, before = () => {}, monitor } = {}) {
+function run(mic, { on = true, leadS = 0, predict = false, before = () => {}, monitor } = {}) {
   const voice = new Processor(), out = new Float32Array(mic.length), costs = [];
-  voice.port.onmessage({ data: { on, leadS } });
+  voice.port.onmessage({ data: { on, leadS, predict } });
   for (let i = 0; i < mic.length; i += 128) {
     before(voice, i);
     const start = performance.now();
@@ -105,16 +105,20 @@ assert.equal(rms(monitor), 0, 'Solo sends no samples to the speaker');
 const monitored = run(sample, { monitor });
 assert.deepEqual(monitored.out, run(sample).out, 'monitoring does not alter the mix');
 assert.ok(rms(monitor) > 0.005);
-assert.ok(monitored.out.every((mixed, i) => {
-  const sum = sample[i] + monitor[i];
-  const over = Math.abs(sum) - 0.8, limited = monitor[i] && over > 0 ? Math.sign(sum) * (0.8 + 0.2 * Math.tanh(over / 0.2)) : sum;
+const matchesMix = (out, partner) => out.every((mixed, i) => {
+  const sum = sample[i] + partner[i];
+  const over = Math.abs(sum) - 0.8, limited = partner[i] && over > 0 ? Math.sign(sum) * (0.8 + 0.2 * Math.tanh(over / 0.2)) : sum;
   return Math.abs(mixed - limited) < 1e-5 && Math.abs(mixed) <= 1;
-}), 'with leadS=0 the monitor equals the reactive companion');
+});
+assert.ok(matchesMix(monitored.out, monitor), 'with leadS=0 the monitor equals the reactive companion');
 // With a live device horizon, only output 1 (monitor) predicts through steady vowels; output 0 (recording/call) stays identical.
 {
   const leadS = 0.054, leadHops = Math.round(leadS * 200);
   const ledMonitor = new Float32Array(sample.length);
   const led = run(sample, { leadS, monitor: ledMonitor });
+  const selected = run(sample, { leadS, predict: true });
+  assert.ok(matchesMix(selected.out, ledMonitor), 'Predict mixes the same partner heard in headphones');
+  assert.notDeepEqual(selected.out, monitored.out, 'Predict sends the led companion to the call');
   assert.deepEqual(led.out, monitored.out, 'monitor lead never alters output 0 (recording/call mix)');
   assert.ok(rms(ledMonitor) > 0.005);
   // Voiced vowel gliding 135 -> 205 -> 135 Hz: prediction must beat reactive hold at t + 54 ms and survive the reversal.
@@ -215,7 +219,7 @@ const loop = join(quiet(0.8), spoken[1], quiet(0.8));
 await save(path.join(folder, 'mic.wav'), loop);
 const { chromium } = await import(process.env.PLAYWRIGHT ?? new URL('../../../../doppler/node_modules/playwright/index.mjs', import.meta.url).href);
 const context = await chromium.launchPersistentContext(path.join(folder, 'profile'), { executablePath, headless: false,
-  args: ['--headless=new', `--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--use-fake-ui-for-media-stream',
+  args: ['--headless=new', '--mute-audio', `--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--use-fake-ui-for-media-stream',
     '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${clip}`, `--use-file-for-fake-audio-capture=${path.join(folder, 'mic.wav')}`] });
 try {
   await context.route('https://meet.google.com/**', route => route.fulfill({ contentType: 'text/html',
@@ -279,11 +283,22 @@ try {
   assert.equal(await page.evaluate(() => contexts.length), 1);
   const [mixed, plain] = await page.evaluate(s => level(s), cycle * 2);
   assert.ok(mixed > plain * 1.12, `the companion is in the outgoing audio: ${(mixed / plain).toFixed(2)}`);
+  await page.locator('[data-voice=predict]').click();
+  await popup.locator('.lead input').waitFor();
+  assert.equal(await popup.locator('.lead input').inputValue(), '20');
+  await page.locator('.lead input').press('ArrowRight');
+  await popup.locator('output').filter({ hasText: '25 ms' }).waitFor();
+  const [predict, original] = await page.evaluate(s => level(s), cycle);
+  assert.ok(predict > original * 1.12, 'Predict keeps the partner in the outgoing call');
+  await page.locator('.listen').click();
+  await page.locator('.listen[aria-pressed=true]').waitFor();
   await popup.locator('[data-voice=""]').click();
+  await page.locator('.listen').waitFor({ state: 'hidden' });
   await page.waitForTimeout(300);
   const [off, same] = await page.evaluate(s => level(s), cycle);
   assert.ok(Math.abs(off / same - 1) < 0.06, `Solo mid-call leaves only the microphone: ${(off / same).toFixed(3)}`);
   await popup.locator('[data-voice=unison]').click();
+  await page.locator('.listen[aria-pressed=false]').waitFor();
   await page.evaluate(() => { media.getAudioTracks()[0].enabled = false; });
   assert.equal((await page.evaluate(s => level(s), cycle))[0], 0, 'mute silences the companion too');
   const ended = await page.evaluate(async () => {

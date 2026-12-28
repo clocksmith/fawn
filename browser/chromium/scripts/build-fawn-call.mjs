@@ -1,5 +1,5 @@
-// Bundle the call extension and its voice worklet. Usage: ESBUILD=<esbuild package folder> node build-fawn-call.mjs [output folder]
-import { copyFile, mkdir, readFile } from 'node:fs/promises';
+// Bundle the call extension and Jinxycat Studio. Usage: ESBUILD=<esbuild package folder> node build-fawn-call.mjs [output folder]
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,4 +24,21 @@ for (const [entry, outfile] of [...['call.js', 'bridge.js', 'popup.js'].map(name
 for (const file of ['manifest.json', 'popup.html', 'icon-128.png']) await copyFile(path.join(root, 'extension', file), path.join(output, file));
 await copyFile(path.join(jinxycat, 'LICENSE'), path.join(output, 'jinxycat.LICENSE.txt'));
 await copyFile(path.join(root, 'resources/fawn-person.LICENSE.txt'), path.join(output, 'fawn-person.LICENSE.txt'));
+// Use the same studio as Simulatte. Only the two shared engines come from this checkout.
+const studio = path.resolve(process.env.JINXYCAT_STUDIO ?? path.join(root, '../../../simulatte/public/jinxycat'));
+const destination = path.join(output, 'jinxycat');
+await mkdir(destination, { recursive: true });
+for (const file of [
+  'align.mjs', 'app.js', 'calibrate.mjs', 'capture.mjs', 'coreaudio.mjs', 'duet.mjs', 'engine.mjs',
+  'follow.mjs', 'icon.svg', 'labels.mjs', 'mascot.mjs', 'measure.mjs', 'partner-daniel.mp3', 'progress.mjs',
+  'psola.mjs', 'recorder.mjs', 'replay.mjs', 'stereo.mjs', 'stop.mjs', 'strip.css', 'strip.mjs', 'study.mjs',
+  'style.css', 'trial.mjs', 'voice.js',
+]) await copyFile(path.join(studio, file), path.join(destination, file));
+for (const file of ['live.mjs', 'unison.mjs']) await copyFile(path.join(jinxycat, file), path.join(destination, file));
+const html = (await readFile(path.join(studio, 'index.html'), 'utf8'))
+  .replace(/<!-- DISCOVERY_META_START -->[\s\S]*?<!-- DISCOVERY_META_END -->/, '')
+  .replace(/<a href="\.\.\/"><img[^>]*><\/a>/, '<span>Fawn</span>')
+  .replace('Jinxycat · Simulatte', 'Jinxycat · Fawn')
+  .replace('href="./?lab"', 'href="./index.html?lab"');
+await writeFile(path.join(destination, 'index.html'), html);
 console.log(output);

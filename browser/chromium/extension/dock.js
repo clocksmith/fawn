@@ -13,7 +13,7 @@ const STYLE = `
 .panel { padding: 12px; border: 1px solid #ffffff26; border-radius: 36px; background: #0b0b0be6; }
 .panel[hidden] { display: none; }
 `;
-export function createDock() {
+export function createDock(listen) {
   const host = document.createElement('div'), root = host.attachShadow({ mode: 'open' });
   const sheet = new CSSStyleSheet();
   sheet.replaceSync(STYLE + CONTROL_STYLE);
@@ -34,7 +34,7 @@ export function createDock() {
   dock.append(fawn, panel);
   root.append(dock);
   host.hidden = true;
-  const show = createControls(panel);
+  const show = createControls(panel, listen);
   // Where the fawn sits, as a share of the free width and height.
   let place = DOCK_POLICY.place, drag = null, open = true;
   function arrange() {

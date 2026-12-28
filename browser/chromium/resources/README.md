@@ -177,18 +177,22 @@ pinned upstream source tarball and the path to esbuild 0.28.2.
 `extension/` is an unpublished Chrome extension that gives Google Meet and Zoom in the
 browser a camera track made of the same material. It wraps `getUserMedia`, runs the
 page's own modules, and fades between the plain camera and the effect chosen. While a call
-holds a camera or microphone, the fawn on the call page opens the same two switches as the
-toolbar popup; drag it out of the way, or tap it to fold them. Both start on Off and Solo.
+holds a camera or microphone, the fawn on the call page opens the same camera and voice
+controls as the toolbar popup. Drag it out of the way or tap it to fold the panel.
+Camera starts on Off and voice starts on Solo.
 
 The picture is drawn at the screen's pace, up to 60 frames a second, whatever the camera
 gives. Finding the person runs beside it, once per camera frame. In a hidden tab the
 camera sets the pace. One body of material per camera carries on through a new size and from
 the lobby into the call. The call chooses its own bitrate, which still softens fine detail.
 
-Frames and the person model stay on the device; the extension
-makes no requests. With an effect already chosen, the call sees black until
+Frames and the person model stay on the device. The extension makes no external requests. With an effect already chosen, the call sees black until
 the effect is ready, and black again if it fails, until someone picks Off. The person stays
 recognisable, so this is not a disguise. It uses stock Chrome WebGPU and does not need Fawn.
+
+The build uses esbuild from the sibling Doppler checkout and Studio from
+`simulatte/public/jinxycat`. Set `ESBUILD` and `JINXYCAT_STUDIO` to the respective
+directories if they live elsewhere. Load `out/fawn-call` as an unpacked extension.
 
 ```bash
 node scripts/build-fawn-call.mjs   # writes out/fawn-call
@@ -197,29 +201,34 @@ node tests/test-fawn-call.mjs <Chromium that loads unpacked extensions> out/fawn
 
 The test uses a stand-in page on Meet's address and a WebRTC loopback, not a real call.
 
-### Unison voice
+### Jinxycat voice
 
-**Unison** adds a second speaker who says what you are saying, as you say it. It reshapes
-the live microphone: one pitch period at a time, it moves your voice to another register,
-changes the apparent size of the vocal tract, and gives it a calmer melody of its own.
-Low voices get a higher companion and high voices a lower one. It follows about 10 to 20 ms
-behind and stops when you do. It is following, not predicting: it never says a word you
-have not begun.
+The toolbar and in-call panel control what other people hear.
 
-It is off until chosen, and can be turned on or off during a call. The microphone always
-goes through the audio worklet; on Solo it comes out sample for sample. If the worklet cannot
-start, the call gets the original microphone. Your own voice passes through at its original level, with the companion added at 0.8. Others hear
-it; you do not hear it locally. Nothing is recorded, transcribed or sent anywhere else.
+- **Solo** passes your microphone through unchanged.
+- **Follow** adds a partner in a different vocal register. It follows the pitch and
+  loudness of your speech. Previous Unison selections open in Follow.
+- **Predict** adds the partner with a lead of 0 to 80 ms, initially 20 ms. It projects
+  pitch and volume during steady vowels. It cannot guess your next words.
 
-The voice is the [Jinxycat library](../jinxycat/README.md), running in an AudioWorklet. It uses no GPU: waiting for a result would take longer than the work.
+Voice mode and lead persist across calls. **Hear partner in headphones** plays only the
+partner locally and resets when you choose Solo or release the microphone. The
+[Jinxycat library](../jinxycat/README.md) runs in an AudioWorklet. If it cannot
+start, the call gets the original microphone. Fawn does not record or transcribe calls.
+
+**Open Jinxycat Studio** in the toolbar opens a separate extension tab. Use **Any words
+(Live)** for spontaneous speech or **Phrase duet** to record a reference and repeat
+it with a partner. Review either voice or both and save WAV audio. Studio recordings
+and settings stay separate from calls. CanvasContext only records video.
 
 ```bash
 node tests/test-fawn-voice.mjs <Chromium that loads unpacked extensions> out/fawn-call <person.y4m>
+node tests/test-fawn-jinxycat.mjs <Chromium that loads unpacked extensions> out/fawn-call
 ```
 
-This test uses synthetic sentences and a mock microphone, plus a recording of a person if
-`HUMAN` names one. With `WHISPER` set to a whisper.cpp model it also compares the words.
-It is not a live call.
+Both tests use macOS synthetic voices and a mock microphone. The call test can also
+use a recording of a person if `HUMAN` names one. With `WHISPER` set to a whisper.cpp
+model it also compares the words.
 
 ## Slow GPUs
 
