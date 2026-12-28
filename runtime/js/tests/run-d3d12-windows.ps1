@@ -91,7 +91,10 @@ $addon = Join-Path $Work 'doe_js_d3d12.node'
 Invoke-Batch 'build' @(
   $shell,
   "cd /d `"$Work`"",
+  "cl /nologo /std:c11 /O2 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /c `"$Source\d3d12-core-abi.c`" `"$Source\d3d12-resource-abi.c`" `"$Source\d3d12-pipeline-abi.c`" `"$Source\d3d12-stream-abi.c`" 2>&1 || exit /b 1",
+  "cl /nologo /std:c++17 /O2 /W4 /WX /EHs-c- /GR- /D_CRT_SECURE_NO_WARNINGS /c `"$Source\d3d12-dxc-abi.cpp`" 2>&1 || exit /b 1",
   ("cl /nologo /std:c++17 /O2 /W4 /EHsc /LD /DNAPI_VERSION=8 /I`"$NodeSdk`" `"$Source\node-d3d12-transport-abi.cpp`"" +
+    " d3d12-core-abi.obj d3d12-resource-abi.obj d3d12-pipeline-abi.obj d3d12-stream-abi.obj d3d12-dxc-abi.obj" +
     " /link d3d12.lib dxgi.lib dxguid.lib `"$NodeSdk\node.lib`" /OUT:`"$addon`" 2>&1"))
 if ($BatchExit) { throw "the addon did not build. See $Log" }
 

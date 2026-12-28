@@ -1,12 +1,7 @@
-// Node-API binding of the D3D12 transport in d3d12-transport-abi.h. The whole addon is one unit.
+// Node-API binding of the D3D12 transport in d3d12-transport-abi.h.
 //
-// Build in a Visual Studio x64 shell, with %NODE% holding node_api.h and node.lib:
-//   cl /nologo /std:c++17 /O2 /EHsc /LD /I%NODE% node-d3d12-transport-abi.cpp /link d3d12.lib dxgi.lib node.lib
-//     /OUT:doe_js_d3d12.node
-#include "d3d12-core-abi.cpp"
-#include "d3d12-resource-abi.cpp"
-#include "d3d12-pipeline-abi.cpp"
-#include "d3d12-stream-abi.cpp"
+// Build in a Visual Studio x64 shell, with %NODE% holding node_api.h and node.lib, via build-host-library.js.
+#include "d3d12-transport-abi.h"
 #define DOE_TRANSPORT DoeD3D12
 #define DOE_FUNCTION(NAME) doe_js_d3d12_##NAME
 #include "node-transport-abi.h"

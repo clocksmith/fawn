@@ -4,7 +4,11 @@
 #define DOE_JS_D3D12_TRANSPORT_ABI_H
 #include <stdint.h>
 
-struct DoeD3D12;
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct DoeD3D12 DoeD3D12;
 
 DoeD3D12 *doe_js_d3d12_open(void);
 void doe_js_d3d12_close(DoeD3D12 *dx);
@@ -66,5 +70,9 @@ int32_t doe_js_d3d12_failed(DoeD3D12 *dx, uint8_t *reason, uint32_t capacity);
 int32_t doe_js_d3d12_arm(DoeD3D12 *dx, double serial);
 void doe_js_d3d12_set_wake(DoeD3D12 *dx, void (*wake)(void *), void *data);
 void doe_js_d3d12_drain(DoeD3D12 *dx);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

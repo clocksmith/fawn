@@ -70,9 +70,22 @@ function buildVulkan(job) {
 }
 
 // Run from a Visual Studio developer shell. Node's installer for Windows has neither headers nor node.lib.
+const D3D12_C_SOURCES = Object.freeze([
+  'd3d12-core-abi.c', 'd3d12-resource-abi.c', 'd3d12-pipeline-abi.c', 'd3d12-stream-abi.c',
+]);
+
 function buildD3D12({ entry, output, work }) {
   const sdk = nodeHeaders('node.lib');
-  run('cl', ['/nologo', '/std:c++17', '/O2', '/EHsc', '/LD', '/DNAPI_VERSION=8', `/I${sdk}`, source(entry),
+  const objects = [];
+  for (const name of D3D12_C_SOURCES) {
+    const object = join(work, name.replace(/\.c$/, '.obj'));
+    run('cl', ['/nologo', '/std:c11', '/O2', '/W4', '/WX', '/D_CRT_SECURE_NO_WARNINGS', '/c', source(name), `/Fo${object}`], { cwd: work });
+    objects.push(object);
+  }
+  const dxcObject = join(work, 'd3d12-dxc-abi.obj');
+  run('cl', ['/nologo', '/std:c++17', '/O2', '/W4', '/WX', '/EHs-c-', '/GR-', '/D_CRT_SECURE_NO_WARNINGS', '/c', source('d3d12-dxc-abi.cpp'), `/Fo${dxcObject}`], { cwd: work });
+  objects.push(dxcObject);
+  run('cl', ['/nologo', '/std:c++17', '/O2', '/W4', '/EHsc', '/LD', '/DNAPI_VERSION=8', `/I${sdk}`, source(entry), ...objects,
     '/link', 'd3d12.lib', 'dxgi.lib', 'dxguid.lib', join(sdk, 'node.lib'), `/OUT:${output}`], { cwd: work });
 }
 

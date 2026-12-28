@@ -1,4 +1,4 @@
-// Writes the command stream that d3d12-stream-abi.cpp replays. Keep the opcodes in the same order as that file.
+// Writes the command stream that d3d12-stream-abi.c replays. Keep the opcodes in the same order as that file.
 import { TWO_32, WordStream } from './native-stream.js';
 
 const OPCODES = Object.freeze([
