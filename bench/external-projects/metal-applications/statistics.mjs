@@ -9,6 +9,14 @@ function quantile(samples, q) {
   return sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
 }
 
+/**
+ * The order of the four arms in a block. Over every four blocks each arm takes each place once
+ * and follows each other arm once.
+ */
+function armOrder(block) {
+  return [0, 1, 3, 2].map(index => (index + block) % 4);
+}
+
 /** Geometric mean of numerator / denominator over blocks, with its 95% interval. */
 function pairedRatio(numerators, denominators) {
   const n = numerators.length, t = T_95[n - 1];
@@ -49,4 +57,4 @@ function judge({ noise, speedup, tail, memory, correct }, rule) {
   return unmet.length ? `faster, bar not met: ${unmet.join(', ')}` : 'win';
 }
 
-export { judge, largestDifference, pairedRatio, quantile };
+export { armOrder, judge, largestDifference, pairedRatio, quantile };

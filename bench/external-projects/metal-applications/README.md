@@ -39,9 +39,9 @@ Three of 2026-12-28 use version 4 on other computers:
 ## Rule
 
 A block holds one fresh process of each arm: Dawn, Dawn again, and each Doe
-runtime. The order changes from block to block. The ratios are taken inside a
-block, and the interval is the 95% t interval over the blocks: 16 for a primary
-application, 10 for the others. Doe wins an application only if all of these hold:
+runtime. Over every four blocks each arm takes each place once and follows each
+other arm once. The ratios are taken inside a block, and the interval is the 95%
+t interval over the blocks: 16 for a primary application, 12 for the others. Doe wins an application only if all of these hold:
 
 - its output matches Dawn's within the tolerance in the contract;
 - Dawn against Dawn stays within 0.95 to 1.05;
@@ -103,6 +103,16 @@ Earlier failures remain failures.
 - Version 4 allows Linux. The applications, inputs, counts and rule are again those
   of version 2. The authors had seen exploratory results on the Linux computer when
   they froze it.
+- Version 5 moves `text-generation` from DopplerX 0.2.16 to 0.3.0. Do not compare
+  its results with those of earlier versions. The balanced orders are new, and the
+  applications that are not primary run 12 blocks instead of 10, so that the orders
+  come out even. The other applications, the inputs, the samples and the rule are
+  those of version 4. The authors had seen the results of version 4 when they froze it.
+- From version 5 on, each process records when it started and finished, and the
+  digests of its GPU library and of the other libraries that it holds from the same
+  folder. For Doe C that includes `doe_compiler`: a comparison of two Doe builds
+  once ran with the same compiler in both. A process that finds its shaders in
+  Doe's cache may hold no DirectX compiler, so the summary has the digest of `--dxc`.
 - Peak memory on macOS is the peak footprint of the whole process, GPU memory
   included. Windows and Linux keep no peak of GPU memory, so there it is the peak
   working set and the GPU memory that the process holds after its last sample.
@@ -137,5 +147,5 @@ uses the same GPU.
 
 `OUT/processes.jsonl` gets every process with its samples, and `OUT/summary.json`
 the ratios and verdicts. `--application NAME` and `--blocks N` run a trial, which
-`summary.json` marks as one; N is 5, 6, 8, 10, 12, 16 or 20. Keep the computer
+`summary.json` marks as one; N is 8, 12, 16 or 20. Keep the computer
 otherwise idle.

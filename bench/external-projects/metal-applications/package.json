@@ -11,7 +11,7 @@
     "@tensorflow/tfjs-converter": "4.22.0",
     "@tensorflow/tfjs-core": "4.22.0",
     "@tensorflow/tfjs-layers": "4.22.0",
-    "dopplerx": "0.2.16",
+    "dopplerx": "0.3.0",
     "es-toolkit": "1.54.0",
     "onnxruntime-web": "1.31.1",
     "p-throttle": "8.1.1",

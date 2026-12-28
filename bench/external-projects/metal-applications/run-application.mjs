@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { parseArgs } from 'node:util';
-import { installProvider, loadedLibrary, seedRandom, useWorkspace } from './environment.mjs';
+import { installProvider, loadedLibraries, seedRandom, useWorkspace } from './environment.mjs';
 import { peakBytes as readPeakBytes } from './platform.mjs';
 import { quantile } from './statistics.mjs';
 
@@ -62,12 +62,13 @@ async function runApplication(onCleanup) {
   const measured = samples.slice(warm, warm + wanted);
   if (measured.length !== wanted) throw new Error(`${name} gave ${measured.length} of ${wanted} samples`);
   const peakBytes = readPeakBytes();
-  const library = loadedLibrary(provider), sha256 = data => createHash('sha256').update(data).digest('hex');
+  const sha256 = data => createHash('sha256').update(data).digest('hex');
+  const [library, ...companions] = loadedLibraries(provider).map(file => ({ name: basename(file), sha256: sha256(readFileSync(file)) }));
   const bytes = new Uint8Array(output.buffer, output.byteOffset, output.byteLength);
   if (options.output) writeFileSync(options.output, bytes);
 
   process.stdout.write(`${JSON.stringify({
-    application: name, provider, library: { name: basename(library), sha256: sha256(readFileSync(library)) },
+    application: name, provider, library, companions,
     firstMs, mean: measured.reduce((a, b) => a + b) / wanted, p50: quantile(measured, 0.5), p95: quantile(measured, 0.95), cpuMs: (cpu.user + cpu.system) / 1000 / wanted, peakBytes,
     output: sha256(bytes), samples: measured.map(ms => Number(ms.toFixed(4))),
   })}\n`);

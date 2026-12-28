@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -18,12 +19,13 @@ function worker(t, { application = 'control', failure } = {}) {
   mkdirSync(join(dir, 'applications'));
   mkdirSync(join(dir, 'src'));
   writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
+  writeFileSync(join(dir, 'src/compiler.js'), 'the library beside it');
   writeFileSync(join(dir, 'src/index.js'), `
     import { fileURLToPath } from 'node:url';
     export const globals = {};
     export function create() {
       const library = fileURLToPath(import.meta.url);
-      process.report.getReport = () => ({ sharedObjects: [library] });
+      process.report.getReport = () => ({ sharedObjects: ['/elsewhere/libc.js', library, library.replace('index', 'compiler')] });
       process.once('beforeExit', () => console.error('GPU released:', !navigator.gpu));
       return {};
     }
@@ -95,6 +97,10 @@ test('the application worker releases the GPU and drains Node after its result',
   const result = JSON.parse(child.stdout);
   assert.deepEqual(result.samples, [4, 4]);
   assert.equal(result.peakBytes, 123);
+  assert.equal(result.library.name, 'index.js');
+  assert.deepEqual(result.companions, [
+    { name: 'compiler.js', sha256: createHash('sha256').update('the library beside it').digest('hex') },
+  ]);
   assert.match(child.stderr, /GPU released: true/);
 });
 

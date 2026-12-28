@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { describe } from './platform.mjs';
 import { runWorker } from './worker-process.mjs';
-import { judge, largestDifference, pairedRatio } from './statistics.mjs';
+import { armOrder, judge, largestDifference, pairedRatio } from './statistics.mjs';
 
 const text = { type: 'string' };
 const { values: options } = parseArgs({
@@ -77,14 +77,12 @@ function checkOutputs({ name, check, providers }) {
   return differences;
 }
 
-/** Every arm once per block. The order rotates, and reverses in every second block. */
+/** Every arm once per block, in the balanced orders of `armOrder`. */
 function measure({ name, blocks, warm, samples, providers }) {
   const arms = [['dawn', 'dawn'], ['dawn again', 'dawn'], ...providers.map(provider => [provider, provider])];
   const results = Object.fromEntries(arms.map(([arm]) => [arm, []]));
   for (let block = 0; block < blocks; ++block) {
-    const at = block % arms.length, order = [...arms.slice(at), ...arms.slice(0, at)];
-    if (block % 2) order.reverse();
-    for (const [arm, provider] of order) {
+    for (const [arm, provider] of armOrder(block).map(index => arms[index])) {
       const load = loadavg()[0], result = runProcess(name, provider, { warm, samples });
       record({ phase: 'measure', block, arm, load, ...result });
       results[arm].push(result);
@@ -133,6 +131,7 @@ function table(summaries) {
   return rows.join('\n');
 }
 
+for (const { blocks } of applications) if (![8, 12, 16, 20].includes(blocks)) throw new Error(`${blocks} blocks: use 8, 12, 16 or 20`);
 checkInputs();
 mkdirSync(options.out, { recursive: true });
 const processes = join(options.out, 'processes.jsonl');
@@ -140,6 +139,7 @@ writeFileSync(processes, '', { flag: 'wx' });
 const record = result => appendFileSync(processes, `${JSON.stringify(result)}\n`);
 const doe = resolve(options.doe), source = {
   commit: run('git', '-C', doe, 'rev-parse', 'HEAD'), changedFiles: run('git', '-C', doe, 'status', '--porcelain').split('\n').filter(Boolean).length,
+  ...options.dxc ? { dxcSha256: digest(options.dxc) } : {},
 };
 const started = new Date().toISOString(), machine = describeMachine(), summaries = [];
 for (const application of applications) {

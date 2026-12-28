@@ -2,7 +2,7 @@
 // workspace, and WebGPU comes from one provider, installed where a page finds it.
 
 import { registerHooks } from 'node:module';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { libraries } from './platform.mjs';
 
@@ -37,14 +37,18 @@ async function installProvider(name, { path, doePackage, doeLibrary, dxc }) {
   Object.defineProperty(globalThis, 'navigator', { value: navigator, configurable: true });
 }
 
-/** The path of the GPU library this process loaded. Throws unless it is that of `name`, and the only one. */
-function loadedLibrary(name) {
+/**
+ * The path of the GPU library this process loaded, then those of the libraries it holds from the
+ * same folder, such as Doe's compiler. Throws unless the first is that of `name`, and the only one.
+ */
+function loadedLibraries(name) {
   process.report.excludeNetwork = true;
   const { sharedObjects } = process.report.getReport();
   const found = sharedObjects.filter(file => Object.values(libraries).some(library => library.test(basename(file))));
   if (found.length !== 1 || !libraries[name].test(basename(found[0])))
     throw new Error(`a process for ${name} loaded ${found.join(', ') || 'no GPU library'}`);
-  return found[0];
+  const beside = sharedObjects.filter(file => file !== found[0] && dirname(file) === dirname(found[0]));
+  return [found[0], ...new Set(beside)];
 }
 
 /** A repeatable Math.random, so that every process starts from the same state. */
@@ -65,4 +69,4 @@ function concatenate(arrays) {
   return all;
 }
 
-export { PROVIDERS, concatenate, installProvider, loadedLibrary, seedRandom, useWorkspace };
+export { PROVIDERS, concatenate, installProvider, loadedLibraries, seedRandom, useWorkspace };

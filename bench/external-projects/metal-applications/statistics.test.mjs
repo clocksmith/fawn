@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { judge, largestDifference, pairedRatio, quantile } from './statistics.mjs';
+import { armOrder, judge, largestDifference, pairedRatio, quantile } from './statistics.mjs';
 
 test('quantile takes the sample at its rank', () => {
   const samples = Array.from({ length: 100 }, (_, i) => 100 - i);
   assert.equal(quantile(samples, 0.5), 51);
   assert.equal(quantile(samples, 0.95), 96);
   assert.equal(quantile([7], 0.95), 7);
+});
+
+test('armOrder balances places and neighbours over four blocks', () => {
+  const orders = [0, 1, 2, 3].map(armOrder);
+  for (const place of [0, 1, 2, 3]) assert.deepEqual(orders.map(order => order[place]).sort(), [0, 1, 2, 3]);
+  const neighbours = orders.flatMap(order => order.slice(1).map((arm, i) => `${order[i]}${arm}`));
+  assert.equal(new Set(neighbours).size, 12);
+  assert.deepEqual(armOrder(4), armOrder(0));
 });
 
 test('pairedRatio removes drift that both arms share', () => {
