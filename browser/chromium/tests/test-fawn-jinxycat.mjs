@@ -55,7 +55,8 @@ try {
     await studio.locator('#stop').click();
     await studio.locator('#preview').waitFor();
     await studio.locator('#run').click();
-    await status.filter({ hasText: 'Listening' }).waitFor();
+    // The looping mic can trigger a take before Playwright observes the listening prompt.
+    await status.filter({ hasText: /^(Listening|Live duet active|Ready again)/ }).waitFor();
     await studio.waitForTimeout(3500);
     if (await studio.locator('#stop').isVisible()) await studio.locator('#stop').click();
     await studio.locator('#saveAudio').waitFor();
