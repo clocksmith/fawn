@@ -10,7 +10,8 @@ rule allows. Sentence embedding is 8 to 9% faster with both, less than the rule 
 `spiking-network` and `umap` get no verdict, because Dawn differed too much from itself.
 Every output is identical to Dawn's.
 
-The verdicts for MNIST are narrow. See "How firm the verdicts are".
+The verdicts for MNIST are narrow, and other work disturbed parts of the run. See "How firm
+the verdicts are" and "Other work on the computer".
 
 ## Primary comparison
 
@@ -68,6 +69,29 @@ check was made after the run and changes no verdict.
 - `umap`: one of Dawn's 24 processes took 116 ms, the others 75 to 77. Without that block
   both runtimes would be slower than Dawn.
 - The other verdicts are the same in every case.
+
+## Other work on the computer
+
+Test suites ran on the computer's processor during parts of the run. This became known only
+after the report was first published, and this section was added then. The suites used no GPU
+and ran at low priority, with up to about 31 processes at once by their default; the number
+was not measured. They fell into these times (UTC):
+
+- 20:14:08 to 20:15:01, during MNIST, blocks 4 to 9 of 0 to 15
+- 20:22:25 to 20:25:51, during `spiking-network`, blocks 4 to 7 of 0 to 15
+- 20:42:43 to 20:43:30, during `umap`, block 11, and text generation, block 0, of 0 to 11
+
+Before that, until 20:13:24, a single light process ran during the fluid simulation. MobileNet
+and sentence embedding were not affected.
+
+The verdicts above stay as the rule gave them. Recalculated without the blocks named here:
+
+- MNIST: C still wins, 1.48 (1.35 to 1.63). JavaScript would win, 1.56 (1.52 to 1.61), because
+  its upper bound for memory falls from 1.052 to 1.044. Processor load is not known to change
+  a process's memory, so this does not show that the bar is met.
+- `umap`: both runtimes would be slower than Dawn, C with 0.949 (0.943 to 0.956) and
+  JavaScript with 0.978 (0.964 to 0.992). Dawn's process of 116 ms ran during the last suite.
+- `spiking-network` stays withheld, and text generation stays a win for both.
 
 ## Where Doe is behind
 
