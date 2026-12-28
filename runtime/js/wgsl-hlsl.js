@@ -155,7 +155,7 @@ class HlslGenerator extends HlslTextures {
       dimensions += `[${type.count}]`;
       type = type.element;
     }
-    return (name ? this.declaration(type, name) : this.type(type)) + dimensions;
+    return this.declaration(type, name) + dimensions;
   }
 
   // === Functions ===
@@ -291,13 +291,7 @@ class HlslGenerator extends HlslTextures {
   }
 
   // === Effects ===
-  storeText({ path, value }) {
-    // Initialization writes a zero row directly, before ordinary composite lowering.
-    const row = path.root.layout === 'explicit' && value.kind === 'zero' &&
-      path.type.kind === 'array' && path.steps.every(step => step.of.kind === 'array');
-    const text = row ? `(${this.sharedDeclaration(path.type, '')})0` : this.bare(value);
-    return `${this.pathText(path)} = ${text}`;
-  }
+  storeText({ path, value }) { return `${this.pathText(path)} = ${this.bare(value)}`; }
   store(node) { this.write(`${this.storeText(node)};`); }
   storeBytes({ root, offset, value }) {
     const { type } = value;

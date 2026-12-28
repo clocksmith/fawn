@@ -116,7 +116,8 @@ test('workgroup dimensions stay in order and only array roots lose their wrapper
       out = local[i];
     }`, 'compute');
   assert.match(text, /groupshared float4 tiles_\d+\[2\]\[3\]\[4\];/);
-  assert.match(text, /tiles_\d+\[\w+\] = \(float4\[3\]\[4\]\)0;/);
+  assert.match(text, /tiles_\d+\[\w+\]\[\w+\]\[\w+\] = \(\(float4\)0\);/);
+  assert.doesNotMatch(text, /\(float4\[3\]\[4\]\)0/);
   assert.doesNotMatch(text, /tiles_\d+\.items/);
   assert.match(text, /groupshared Part_s\d+ parts_\d+\[6\];/);
   assert.match(text, /parts_\d+\[min\(\w+, 5u\)\]\.values_\d+\.items\[min\(\w+, 4u\)\]/);
@@ -133,6 +134,7 @@ test('workgroup arrays specialize dimensions before declaring and clearing rows'
   for (const n of [5, 9]) {
     const { hlsl } = generateHLSL(module, { stage: 'compute', entryPoint: 'main', constants: { n } });
     assert.equal(/groupshared uint grid_\d+(.*);/.exec(hlsl)?.[1], `[${n}][3]`);
-    assert.match(hlsl, /grid_\d+\[\w+\] = \(uint\[3\]\)0;/);
+    assert.match(hlsl, /grid_\d+\[\w+\]\[\w+\] = 0u;/);
+    assert.doesNotMatch(hlsl, /\(uint\[3\]\)0/);
   }
 });

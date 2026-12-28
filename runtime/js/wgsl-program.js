@@ -297,6 +297,8 @@ class Program {
   }
   clear(lowering, path) {
     const { type } = path;
+    // An explicit array row has no whole-value zero. Clear its elements with the same loop as an atomic array.
+    const row = type.kind === 'array' && path.root.layout === 'explicit' && path.steps.every(step => step.of.kind === 'array');
     if (type.kind === 'atomic') {
       lowering.emit({
         kind: 'atomic',
@@ -306,7 +308,7 @@ class Program {
         result: null,
         element: type.element,
       });
-    } else if (!type.hasAtomic) lowering.emit({ kind: 'store', path, value: { kind: 'zero', type, reads: false } });
+    } else if (!type.hasAtomic && !row) lowering.emit({ kind: 'store', path, value: { kind: 'zero', type, reads: false } });
     else if (type.kind === 'struct') type.members.forEach((_, i) => this.clear(lowering, lowering.member(path, i)));
     else {
       lowering.countedLoop(u32(0), type.count, 1, index =>
