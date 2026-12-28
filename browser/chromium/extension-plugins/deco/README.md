@@ -1,6 +1,6 @@
 # Deco in the Fawn extension
 
-Adds **Gemini** and **Dinner and a show** switches to Fawn's own menu. Turn Gemini on and Gemini can use Deco
+Adds the **Gemini** switch to Fawn's own menu. Turn Gemini on and Gemini can use Deco
 Mesh and read GitHub through this Mac. There is no second extension, public
 address, account link or code. **Checked on 2026-12-22 with the real Gemini page,
 signed out: it asked who was connected, got the answer and explained it.** Changes
@@ -15,19 +15,14 @@ Press Reload on Fawn in `chrome://extensions` afterwards. Run the second line af
 every build, since a build removes it. **A build for other people must not have it**:
 it adds a permission, and it is only of use on a Mac with Deco.
 
-## Dinner and a show
+## Movies and dinner
 
-Turn on **Dinner and a show** and a page of this extension opens. Talk, and films or places to eat appear. That page is the
-microphone and the speaker: Chrome asks the first time, and closing the tab stops the listening.
-**Off** stops everything. The words people say go to Claude, which can use every tool below.
-
-The conversation runs from `hatch/fawn`, which must be beside this checkout. `movies.mjs` only
-starts and stops it, and the installer copies its page in.
+Use [HeyFawn](https://heyfawn.web.app/) for movies and nearby restaurants. Installing Deco removes the old bundled picker and its localhost permission. The public site has no access to private Deco tools.
 
 ## An agent for a room
 
 `agent.mjs` answers something said out loud, using the same tools, through Claude
-Code on this Mac. It answers for Dinner and a show. **Nothing asks before
+Code on this Mac. For private voice access, run `node server.mjs --page` in `hatch/fawn` and open the local page it prints. **Nothing asks before
 a change:** the owner chose full access, so anyone the microphone hears has it. The
 words, and whatever the tools return, go to Claude.
 

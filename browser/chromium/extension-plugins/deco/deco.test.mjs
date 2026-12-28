@@ -1,9 +1,8 @@
 // node --test deco.test.mjs   (BROWSER=<Chromium that loads unpacked extensions> also runs it on a stand-in Gemini page)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLink, needs, readGithub } from './helper.mjs';
@@ -39,15 +38,17 @@ test('on a stand-in Gemini page', { skip: !process.env.BROWSER }, async (t) => {
     writeFileSync(join(base, 'manifest.json'), JSON.stringify({ manifest_version: 3, name: 'Fawn', version: '1', action: { default_popup: 'popup.html' } }));
     writeFileSync(join(base, 'popup.html'), '<!DOCTYPE html><body style="background:#0b0b0b">\n</html>\n');
   }
-  // Stands in for the movie picker: a server ready a moment after it starts, and a page that shows what it streams.
-  const server = join(realpathSync(dir), 'picker/server.mjs');
-  mkdirSync(join(dir, 'picker/public'), { recursive: true });
-  writeFileSync(server, "import { createServer } from 'node:http'; createServer((q, s) => { s.writeHead(200, { 'content-type': 'text/event-stream' }); s.write('data: ' + process.argv.slice(2).join(' ') + ' ' + process.env.FAWN_ORIGIN + '\\n\\n'); }).listen(process.env.PORT, '127.0.0.1'); setTimeout(() => console.log('Listening. Say: hello'), 700);");
-  writeFileSync(join(dir, 'picker/public/index.html'), '<!doctype html><body><script type="module" src="wall.mjs"></script>');
-  writeFileSync(join(dir, 'picker/public/wall.mjs'), "new EventSource('http://127.0.0.1:18460/wall').onmessage = ({ data }) => (document.body.textContent = data);");
-  const install = () => execFileSync(process.execPath, [join(import.meta.dirname, 'install.mjs'), base, join(dir, 'profile/NativeMessagingHosts')], { encoding: 'utf8', env: { ...process.env, FAWN_MOVIES: server } }).trim();
+  // Upgrade a previous installation, preserving unrelated host permissions.
+  const previous = JSON.parse(readFileSync(join(base, 'manifest.json'), 'utf8'));
+  previous.background = { service_worker: 'deco-worker.js' };
+  previous.host_permissions = ['http://127.0.0.1/*', 'https://example.com/*'];
+  writeFileSync(join(base, 'manifest.json'), JSON.stringify(previous));
+  mkdirSync(join(base, 'movies'), { recursive: true });
+  const install = () => execFileSync(process.execPath, [join(import.meta.dirname, 'install.mjs'), base, join(dir, 'profile/NativeMessagingHosts')], { encoding: 'utf8' }).trim();
   const copy = realpathSync(base);
   const id = install();
+  assert.equal(existsSync(join(copy, 'movies')), false);
+  assert.deepEqual(JSON.parse(readFileSync(join(copy, 'manifest.json'))).host_permissions, ['https://example.com/*']);
   const once = readFileSync(join(copy, 'popup.html'), 'utf8') + readFileSync(join(copy, 'manifest.json'), 'utf8');
   install();
   assert.equal(readFileSync(join(copy, 'popup.html'), 'utf8') + readFileSync(join(copy, 'manifest.json'), 'utf8'), once, 'installing twice changes nothing');
@@ -57,7 +58,7 @@ test('on a stand-in Gemini page', { skip: !process.env.BROWSER }, async (t) => {
   const { chromium } = await import(process.env.PLAYWRIGHT ?? new URL('../../../../../doppler/node_modules/playwright/index.mjs', import.meta.url).href);
   const context = await chromium.launchPersistentContext(join(dir, 'profile'), {
     executablePath: process.env.BROWSER, headless: false, viewport: { width: 900, height: 700 },
-    env: { ...process.env, DECO_LINK_LOGS: join(dir, 'logs'), DECO_BUS_HOME: join(dir, 'bus'), FAWN_MOVIES: server, FAWN_MOVIES_PORT: '18460' },
+    env: { ...process.env, DECO_LINK_LOGS: join(dir, 'logs'), DECO_BUS_HOME: join(dir, 'bus') },
     args: ['--headless=new', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', `--disable-extensions-except=${copy}`, `--load-extension=${copy}`],
   });
   t.after(() => context.close());
@@ -127,26 +128,11 @@ window.fake = (text) => add('user-query', text, true);
   await page.waitForFunction(() => [...document.documentElement.children].at(-1).hidden);
   await call(6, 'mesh_session', { op: 'whoami' });
   await quiet(6);
-  // Movies: the switch starts it, opens its page once it is listening, and stops it.
-  const flip = (name) => menu.evaluate((name) => [...document.querySelectorAll('#deco-movies button')].find((b) => b.textContent === name).click(), name);
-  const state = (want) => menu.waitForFunction((want) => document.querySelector('#deco-movies').dataset.state === want, want, { timeout: 15000 });
-  const [wall] = await Promise.all([context.waitForEvent('page'), flip('Dinner and a show')]);
-  await state('on');
-  await wall.waitForFunction(() => document.body.textContent === `--page --movie ${location.origin}`, null, { timeout: 5000 });
-  assert.equal(wall.url(), `chrome-extension://${id}/movies/index.html?port=18460`, 'the wall is a page of the extension');
-  await flip('Dinner and a show');
-  await menu.waitForTimeout(800);
-  assert.equal(context.pages().filter((each) => each.url().includes('/movies/')).length, 1, 'one wall, however often it is pressed');
-  await flip('Off');
-  await state('off');
-  await assert.rejects(fetch('http://127.0.0.1:18460/'));
-  // Another program on that port is reported, and left alone.
-  const other = createServer((q, s) => s.end('mine')).listen(18460, '127.0.0.1');
-  t.after(() => other.close());
-  await flip('Dinner and a show');
-  await state('bad');
-  assert.match(await menu.textContent('.deco-why'), /Something else is using port/);
-  assert.equal(await (await fetch('http://127.0.0.1:18460/')).text(), 'mine');
+  assert.equal(await menu.locator('#deco-movies').count(), 0);
+  assert.doesNotMatch(await menu.textContent('body'), /Dinner and a show/i);
+  if (process.env.FAWN) {
+    for (const label of ['Effect', 'Voice']) assert.equal(await menu.getByRole('group', { name: label, exact: true }).count(), 1);
+  }
   assert.deepEqual(problems, []);
   assert.equal(readFileSync(join(dir, 'logs/calls.jsonl'), 'utf8').trim().split('\n').length, 3);
 });

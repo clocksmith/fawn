@@ -2,7 +2,7 @@
 //   node install.mjs [built extension folder] [folder for Chrome's helper file]
 // A build for other people must not be put through this.
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -21,13 +21,16 @@ const end = popup.lastIndexOf('</html>');
 if (end < 0) throw new Error('I can’t find the end of popup.html');
 
 for (const [file, name] of [['gemini.js', 'deco-gemini.js'], ['worker.js', 'deco-worker.js'], ['popup.js', 'deco-popup.js']]) copyFileSync(join(here, file), join(folder, name));
-// The page of Dinner and a show. A server on this Mac feeds it, and takes sound only from this extension.
-const wall = join(process.env.FAWN_MOVIES || join(here, '../../../../../hatch/fawn/server.mjs'), '../public');
-rmSync(join(folder, 'movies'), { recursive: true, force: true });
-if (existsSync(wall)) cpSync(wall, join(folder, 'movies'), { recursive: true });
+// Migrate earlier Deco builds in place. Only the old picker used localhost.
+if (manifest.background?.service_worker === 'deco-worker.js') {
+  rmSync(join(folder, 'movies'), { recursive: true, force: true });
+  if (manifest.host_permissions) {
+    manifest.host_permissions = manifest.host_permissions.filter((host) => host !== 'http://127.0.0.1/*');
+    if (!manifest.host_permissions.length) delete manifest.host_permissions;
+  }
+}
 writeFileSync(join(folder, 'popup.html'), `${popup.slice(0, end)}${TAG}\n${popup.slice(end)}`);
 manifest.permissions = [...new Set([...(manifest.permissions ?? []), 'storage', 'nativeMessaging'])];
-manifest.host_permissions = [...new Set([...(manifest.host_permissions ?? []), 'http://127.0.0.1/*'])];
 manifest.background = { service_worker: 'deco-worker.js' };
 manifest.content_scripts = [...(manifest.content_scripts ?? []).filter(({ js }) => !js.includes('deco-gemini.js')), { matches: ['https://gemini.google.com/*'], js: ['deco-gemini.js'], run_at: 'document_idle' }];
 writeFileSync(join(folder, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
@@ -35,7 +38,7 @@ writeFileSync(join(folder, 'manifest.json'), `${JSON.stringify(manifest, null, 2
 // Chrome starts helpers with a bare PATH, so the launcher carries this one.
 const launcher = join(folder, '..', 'fawn-deco-helper.sh');
 const quote = (text) => `'${text.replaceAll("'", `'\\''`)}'`;
-writeFileSync(launcher, `#!/bin/sh\nexport PATH=${quote(process.env.PATH)}\nexport FAWN_ORIGIN=chrome-extension://${id}\nexec ${quote(process.execPath)} ${quote(join(here, 'helper.mjs'))}\n`);
+writeFileSync(launcher, `#!/bin/sh\nexport PATH=${quote(process.env.PATH)}\nexec ${quote(process.execPath)} ${quote(join(here, 'helper.mjs'))}\n`);
 chmodSync(launcher, 0o755);
 mkdirSync(chrome, { recursive: true });
 writeFileSync(join(chrome, 'one.fawn.deco.json'), `${JSON.stringify({ name: 'one.fawn.deco', description: 'Deco for the Fawn extension', path: launcher, type: 'stdio', allowed_origins: [`chrome-extension://${id}/`] }, null, 2)}\n`);
