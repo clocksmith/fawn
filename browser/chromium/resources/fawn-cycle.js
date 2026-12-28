@@ -175,7 +175,7 @@ function wake() {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
     const busy = !played || !running || paused || drawing.editing() || dreamvision.active()
-      || document.body.classList.contains('using-audio')
+      || drawing.recording()
       || document.querySelector('.chrome details[open]') || document.querySelector('.chrome :focus-visible');
     if (busy) wake();
     else document.body.classList.add('idle');

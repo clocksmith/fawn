@@ -94,27 +94,12 @@ with the material, so changing your mind mid-way reverses or redirects the chang
 a jump. **More → Effect → Cycle** returns to automatic changes. **More → Save PNG**
 captures the rendered canvas, including a paused frame. Once someone has played, the
 controls fade after four idle seconds and return with any movement or key. They stay
-visible while using the microphone or recording.
+visible while recording.
 
-**Mic** starts live audio without recording. The first visit selects **Unison**, which
-plays the second voice through your headphones or speakers as you talk. Only the second
-voice goes to playback; during steady vowels, live playback leads by the browser's
-reported audio latency and drops back to reactive follow or silence on transitions and
-stops, while recordings and calls keep zero lead. The microphone requests echo cancellation. Headphones work best.
-Tap the speaker to mute or restore playback independently of the recording. **Solo**
-keeps just the original microphone in the recording and sends nothing to the speakers.
-Tapping either voice starts the microphone if needed. **Silent** or turning **Mic** off
-releases it. A mode chosen on the switch is remembered; turning **Mic** off is not, so the next visit starts
-on Unison again. Reloading never opens the microphone by itself.
-
-**Record** saves the canvas to WebM or MP4 on **Stop and save**. A live microphone stays
-on across takes. If Record opens it, the microphone closes at the end of the take.
-Unison records both voices even when playback is muted. Recording continues with just
-video if microphone permission is refused. Turning the microphone off during a take
-silences the rest of it. The camera is requested separately unless turned off. Hiding
-or leaving the page releases both devices and stops recording. The call extension
-keeps its original single output. The voice is the [Jinxycat library](../jinxycat/README.md);
-`fawn-voice.js` and `fawn-voice-worklet.js` are its copies, written by `scripts/build-fawn-call.mjs`.
+**Record** saves the canvas as silent WebM or MP4 on **Stop and save**.
+CanvasContext requests camera access separately and never opens a microphone.
+Hiding or leaving the page stops recording and releases the camera.
+Voice features live in the call extension and Jinxycat.
 
 Flows is liquid silk (`fawn-silk.js`). Each grid cell stores how far its material has
 travelled; folds, pigment and light are functions of where it came from, so ribbons stay
