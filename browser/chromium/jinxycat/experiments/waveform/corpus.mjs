@@ -23,7 +23,7 @@ export function* utterances(part) {
     for (const [a, b] of segments) {
       const start = Math.ceil(a * RATE), end = Math.min(pcm.length, Math.floor(b * RATE));
       if (end - start >= 0.65 * RATE) {
-        yield { speaker, samples: Float32Array.from(pcm.subarray(start, end), x => x / 32768) };
+        yield { key, start, speaker, samples: Float32Array.from(pcm.subarray(start, end), x => x / 32768) };
       }
     }
   }

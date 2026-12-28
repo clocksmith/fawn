@@ -1,12 +1,15 @@
 import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DELAYS, BLOCK, RATE } from '../jinxycat/experiments/waveform/samples.mjs';
 
 const cli = fileURLToPath(new URL('../jinxycat/experiments/waveform/digital.mjs', import.meta.url));
-function run(delay, input) {
-  const result = spawnSync(process.execPath, [cli, delay], { input });
+function run(delay, input, ...args) {
+  const result = spawnSync(process.execPath, [cli, delay, ...args], { input });
   assert.equal(result.status, 0, result.stderr.toString());
   return { out: result.stdout, report: JSON.parse(result.stderr) };
 }
@@ -31,3 +34,66 @@ for (const lead of DELAYS) {
     assert.equal(report.relativeMSE, err / power);
   });
 }
+
+test('a requested candidate cannot fall back silently to the baseline', () => {
+  const empty = fileURLToPath(new URL('../jinxycat/experiments/waveform/pcm.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [cli, 10, empty], { input: pcm });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr.toString(), /must export predict/);
+  assert.equal(result.stdout.length, 0);
+});
+
+test('a candidate sees only the last 64 ms at each cutoff and emits aligned PCM', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'jinxycat-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'predict.mjs');
+  writeFileSync(path, `export function predict(x, ms) {
+    if (ms !== 10 || x.length !== 1024 || x.buffer.byteLength !== 4096) throw Error('unexpected input');
+    return x.slice(-80);
+  }`);
+  const { out, report } = run(10, pcm, path);
+  assert.deepEqual(out, pcm.subarray(12 * BLOCK * 2, RATE * 2));
+  assert.equal(report.firstTargetSample, 15 * BLOCK);
+  writeFileSync(path, 'export function predict() { return new Float32Array(80).fill(NaN); }');
+  const result = spawnSync(process.execPath, [cli, 10, path], { input: pcm });
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr.toString(), /normalized PCM/);
+  assert.equal(result.stdout.length, 0);
+});
+
+test('matched-window scores include silence and reject targets outside the sentence', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'jinxycat-score-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const save = (name, value) => writeFileSync(join(dir, name), JSON.stringify(value));
+  mkdirSync(join(dir, 'segments'));
+  save('split.json', { train: [], dev: ['example'] });
+  const index = {}, ranges = {};
+  for (let i = 0; i < 4; i++) {
+    const key = 'example.Headset-' + i;
+    index[key] = { speaker: String(i), segments: [[0, 1]] };
+    ranges[key] = [[0, RATE * 0.7]];
+    const samples = Buffer.alloc(RATE * 2);
+    if (i) samples.fill(Buffer.from([0, 32]));
+    writeFileSync(join(dir, 'segments', key + '.s16'), samples);
+  }
+  save('segments.json', index);
+  save('mask.json', { ranges });
+  const evaluate = fileURLToPath(new URL('../jinxycat/experiments/waveform/evaluate.mjs', import.meta.url));
+  for (const value of ['0', 'past.at(-1)', '-past.at(-1)']) {
+    writeFileSync(join(dir, 'test.mjs'), `export function predict(past) {
+      if (past.buffer.byteLength !== 4096) throw Error('unexpected context');
+      return new Float32Array(80).fill(${value});
+    }`);
+    const result = spawnSync(process.execPath, [evaluate, 'mask.json', 'test.mjs', '1', '250'], {
+      cwd: dir, env: { ...process.env, AMI: dir }
+    });
+    assert.equal(result.status, 0, result.stderr.toString());
+    const { scored, excluded, quiet, results: [row] } = JSON.parse(result.stdout);
+    assert.deepEqual([scored, excluded, quiet], [3, 12, 1]);
+    const expected = value === '0' ? 0 : value.startsWith('-') ? -300 : 100;
+    assert.equal(row.p50, expected);
+    assert.equal(row.pcm16P50, expected);
+    assert.equal(row.silentWindows, value === '0' ? 3 : 0);
+    assert.equal(row.meetsPct, expected === 100 ? 100 : 0);
+  }
+});

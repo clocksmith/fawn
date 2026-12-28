@@ -1,0 +1,8 @@
+{
+  "waveformP50Pct": {"5":90,"10":85,"20":75,"40":65,"80":55,"100":50,"250":25},
+  "audibleLeadMsIncludingProcessing": {"p50":250,"p10":100},
+  "nextPhonemeCorrectPct": {"100":90,"250":75},
+  "maxFalseStartsPct": 2,
+  "maxStopMs": 30,
+  "blindAnticipationPct": 90
+}

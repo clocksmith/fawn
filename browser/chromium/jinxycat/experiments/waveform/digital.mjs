@@ -1,6 +1,8 @@
 // Stream 16 kHz mono signed little-endian PCM16. Emit each forecast immediately.
 // Output block zero predicts the block beginning 65 ms + delay into the input.
+import { pcm16, validateBlock } from './pcm.mjs';
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { once } from 'node:events';
 import { BLOCK, RATE, PAST, DELAYS, SampleForecast } from './samples.mjs';
 
@@ -8,6 +10,21 @@ const delay = Number(process.argv[2]);
 if (!DELAYS.includes(delay)) throw RangeError('Specify a forecast lead in ms from ' + DELAYS.join(', '));
 const model = JSON.parse(readFileSync(new URL('./samples.json', import.meta.url)));
 const stream = new SampleForecast(model, delay);
+// An optional, local candidate shares the same streaming and scoring path.
+const candidate = process.argv[3] && (await import(pathToFileURL(process.argv[3]))).predict;
+if (process.argv[3] !== undefined && typeof candidate !== 'function') {
+  throw new TypeError('Candidate module must export predict(past, ms)');
+}
+const past = new Float32Array(PAST);
+function push(block) {
+  if (!candidate) return stream.push(block);
+  past.copyWithin(0, BLOCK);
+  past.set(block, PAST - BLOCK);
+  if ((n + 1) * BLOCK < PAST) return null;
+  const out = candidate(past.slice(), delay);
+  validateBlock(out, BLOCK);
+  return out;
+}
 const blockBytes = BLOCK * 2;
 const input = new Float32Array(BLOCK);
 const queue = new Array(1 + delay * RATE / 1000 / BLOCK);
@@ -28,10 +45,10 @@ for await (const chunk of process.stdin) {
       }
       scored += BLOCK;
     }
-    const forecast = stream.push(input);
+    const forecast = push(input);
     if (forecast) {
       const output = Buffer.alloc(blockBytes);
-      for (let i = 0; i < BLOCK; i++) output.writeInt16LE(Math.min(32767, Math.round(forecast[i] * 32768)), i * 2);
+      for (let i = 0; i < BLOCK; i++) output.writeInt16LE(pcm16(forecast[i]), i * 2);
       queue[slot] = output;
       emitted += BLOCK;
       if (!process.stdout.write(output)) await once(process.stdout, 'drain');

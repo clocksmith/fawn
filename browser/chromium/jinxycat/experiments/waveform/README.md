@@ -2,6 +2,8 @@
 
 The sample predictor reduced mean squared error by 25% at 10 ms on development speech, with no advantage over silence at 100, 250 or 500 ms.
 
+The [spontaneous speech benchmark](MOONSHOT.md) measures median error reduction on unseen sentences, tests alternative predictors and checks when each forecast arrives over digital audio pipes.
+
 Open **Fawn → Open Jinxycat Studio → Waveform Lab**. Choose a lead and record up to eight seconds.
 The tab compares two tracks on the same clock and at the same gain. It does no pitch shifting for
 a companion voice. The lab has no connection to the call mix. Closing the tab discards the take.

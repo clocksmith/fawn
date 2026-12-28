@@ -1,0 +1,108 @@
+# Spontaneous waveform prediction
+
+The current digital predictor missed all seven median waveform targets on sentence-filtered development audio. At 250 ms, none of 22,358 windows reached 25% error reduction.
+
+## Owner goal, 2026-12-27
+
+> Moonshot: predict spontaneous speech 250 ms before it's spoken.
+>
+> On unseen speakers and unseen sentences:
+> - Median audible lead ≥250 ms; 10th percentile ≥100 ms, including processing latency.
+> - ≥90% correct next-phoneme predictions at 100 ms; ≥75% at 250 ms.
+> - ≤2% false starts; abandoned utterances stop within 30 ms.
+> - ≥50% waveform-error reduction at 100 ms and ≥25% at 250 ms versus silence, also beating strong continuation baselines.
+> - ≥90% of blind listeners perceive genuine anticipation rather than echo.
+>
+> No known script, future audio, or prerecorded answer.
+
+The owner's subsequent P50 targets are in [targets.json](targets.json). Keep the full distribution and pooled error available so a silent or selectively muted predictor cannot gain credit for anticipation.
+
+## Sentence-filtered development benchmark
+
+The train/dev split holds out 16 speakers. `unseen.py` normalizes word spelling to lowercase alphanumeric tokens and splits at transcript sentence punctuation. It excludes exact matches to the 7,610 training sentences and subsequent copies within development. Of 1,023 development sentences, 371 were repeats, 652 remained and 611 contributed scored windows. This checks normalized sentence identity only. Punctuation and headset labels can be imperfect. This is a development set, not a sealed test.
+
+Each scored 100 ms window and its 564 ms pre-roll fit inside one retained sentence and one annotated headset segment. The original [digital experiment](README.md) grid yielded 1,799 windows outside those boundaries, 5,121 below −60 dBFS RMS and 22,358 scored windows. The energy filter is for reporting only. The model receives a private copy of the last 1,024 samples, a horizon and nothing else. Each call returns 80 new samples. No alignment search, retiming, level fitting, script or recorded answer contributes to the score.
+
+| Lead | P50 target | P10 | P50 | P90 | Windows meeting target |
+|---:|---:|---:|---:|---:|---:|
+| 5 ms | 90% | −9.62% | 36.29% | 88.78% | 8.57% |
+| 10 ms | 85% | −11.29% | 16.67% | 77.17% | 4.74% |
+| 20 ms | 75% | −11.76% | 2.18% | 51.82% | 1.34% |
+| 40 ms | 65% | −6.11% | −0.014% | 15.36% | 0% |
+| 80 ms | 55% | −0.70% | −0.010% | 0.74% | 0% |
+| 100 ms | 50% | −0.52% | −0.007% | 0.42% | 0% |
+| 250 ms | 25% | −0.34% | −0.005% | 0.19% | 0% |
+
+For a target waveform y and emitted waveform x, error reduction is 100 × (1 − ‖x − y‖² / ‖y‖²). An independent diagnostic bounds how much changing volume alone could help. The largest possible reduction over all nonnegative gains is 100 × max(0, cosine(x,y))². The median upper bound was 0.0004% at 100 ms and rounded to 0.0000% at 250 ms. Changing the output level cannot close the gap. This diagnostic uses the future target only after inference and never changes the signal or the official score.
+
+## Alternative predictors
+
+Triangle 8 tested four offline models on identical windows within each comparison. All used the same 64 ms audio context. These screens guide experiments. They offer no guarantee of generalization to a new test set.
+
+A1 and A2 use a 614,848-parameter neural network to blend eight proposals from Burg autoregression (orders 32, 128, 256), pitch repetition and the current predictor. The gate learns on 80 of the 96 training speakers. A1 used 50,000 training cutoffs. A2 used 110,000, added dropout and removed log compression from the relative error loss. The other 16 training speakers guided model selection. Development speakers are separate from both groups.
+
+The short comparison used every 40th eligible window, 559 windows across 350 sentences and 16 development speakers. Entries are percent error reduction. Negative values mean silence would have done better.
+
+| Lead | Current P50 | A1 P50 | A2 P50 | Current P10 | A2 P10 | A2 P90 | A2 hitting target |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 5 ms | 34.00 | 38.28 | 38.10 | −10.88 | −3.08 | 90.41 | 10.20% |
+| 10 ms | 14.49 | 18.35 | 21.42 | −11.56 | −3.96 | 80.36 | 6.62% |
+| 20 ms | 0.73 | 0.46 | 2.65 | −11.83 | −6.29 | 53.16 | 2.68% |
+| 40 ms | −0.20 | −0.68 | −0.07 | −7.77 | −5.93 | 16.51 | 0% |
+
+A2 emitted nonzero PCM16 in all 559 windows at each short lead. Quantization changed the displayed medians by less than 0.01 percentage points. A larger A1 check on every tenth window (2,236 windows, 518 sentences) gave 40.00% vs 35.24% at 5 ms and 19.05% vs 15.63% at 10 ms. A2 has only the smaller development screen.
+
+B1 extrapolates stable low harmonics. B2 extrapolates individual spectral peaks with gains fitted by phase stability. Both had zero median improvement at 80, 100 and 250 ms on the 2,236-window screen. Neither hit any long-lead target. Counts below include only completely silent PCM16 windows, even when the target contains speech.
+
+| Lead | Current silent | B1 silent | B2 silent |
+|---:|---:|---:|---:|
+| 80 ms | 21 | 945 | 951 |
+| 100 ms | 45 | 1,160 | 1,307 |
+| 250 ms | 51 | 1,983 | 2,236 |
+
+B2 fitted zero gain in every 250 ms bin. Discard it as a 250 ms predictor. A2 is available for explicit digital experiments at 5, 10, 20 and 40 ms. Its longer leads use the current coefficients unchanged. The Chrome model and call path are unchanged.
+
+## Digital timing and accuracy
+
+`paced.mjs` replays two seconds from the first qualifying span per development speaker with one second of zeros after each clip. It sends mono PCM16 at 16 kHz through the real `digital.mjs` stdin/stdout path in 5 ms blocks. The clock starts after the child is spawned. Availability measures time from receipt of the complete output block until the nominal start of the target, including remaining worker initialization, scheduler jitter, compute and pipe delays. The parent checks byte counts and independently scores the returned samples.
+
+| Model | Requested | Rate | Availability P10 / P50 | Late / scored blocks | Target already sent | Pooled PCM16 reduction |
+|---|---:|---:|---:|---:|---:|---:|
+| Current | 250 ms | 1× | 248.821 / 249.289 ms | 0 / 9,537 | 0 | −0.006% |
+| Current | 100 ms | 1× | 98.766 / 99.250 ms | 21 / 9,567 | 18 | −0.125% |
+| Current | 250 ms | 1.2× | 207.169 / 207.659 ms | 0 / 9,537 | 0 | −0.006% |
+| Current | 10 ms | 1× | 8.748 / 9.216 ms | 18 / 9,585 | 12 | 41.54% |
+| Neural A1 | 10 ms | 1× | 6.591 / 7.940 ms | 322 / 9,585 | 283 | 43.40% |
+| Neural A2 | 10 ms | 1× | 6.373 / 8.151 ms | 97 / 9,585 | 82 | 44.46% |
+
+These are individual runs on a shared machine. The pooled score includes transition silence, weights loud samples more heavily and counts all returned forecasts, even late ones. It cannot be compared directly with the window medians. At 1.2×, 250 ms of source audio takes 208.33 ms of wall time. This tests input throughput only.
+
+The additional `deadlineReductionPct` score substitutes zero for each forecast received at or after its deadline or after the corresponding target was sent. All target samples stay in the denominator. A repeat 250 ms run had 249.299 ms median availability, zero misses and −0.006% reduction after enforcing deadlines. In the 10 ms A1 repeat, 231 blocks were late and the pooled reduction fell from 43.40% to 42.71% with deadline enforcement. The 10 ms A2 run scored 44.02% with the same rule. Although the short predictor improved accuracy, 97 late blocks in that run would have missed real-time playback.
+
+## What a digital pass would mean
+
+Time of arrival alone cannot establish that the sound matched. Audible lead needs a score for the matched speech event at the output, after processing and playback delays. Under the digital-only constraint the tests stop at receipt of PCM bytes. The available AMI transcripts mark words, not individual phonemes. Neither word recognition nor dictionary pronunciation is accepted for the phoneme gate. The artificial cut and silence tests do not establish real false starts or abandonment behavior. The synthetic tail measurement starts at the input cut and excludes any previously queued forecasts. No listener verdict is inferred from these measurements.
+
+## Reproduce
+
+Use the AMI layout in [README.md](README.md) plus the manual annotations in `notes/manual.zip`. Keep generated masks, recordings and result files outside the repository. The predictor can be replaced with a reviewed, stateless local module exporting `predict(past, ms)`. A stride greater than one is for screening only.
+
+```sh
+python3 unseen.py > /tmp/ami-windows.json
+node candidate-check.mjs
+node evaluate.mjs /tmp/ami-windows.json
+node paced.mjs /tmp/ami-windows.json 250 1
+node paced.mjs /tmp/ami-windows.json 100 1
+node paced.mjs /tmp/ami-windows.json 250 1.2
+node --test ../../../tests/jinxycat-{waveform,digital}.test.mjs
+```
+
+A2 requires the exact local [AMI Meeting Corpus](https://groups.inf.ed.ac.uk/ami/corpus/) derived weights (CC BY 4.0). The loader checks SHA-256 and fails if the checkpoint is missing or different. The default file is `~/.local/share/deco/speech/jinxycat-work/triangle8/a2/candidate.bin`. Set `JINXYCAT_GATE` to use another copy of that file. The checkpoint, training scripts and other experimental variants remain local. The baseline commands above run independently of these weights.
+
+```sh
+node candidate-check.mjs gated.mjs
+node evaluate.mjs /tmp/ami-windows.json - 40 5,10,20,40
+node evaluate.mjs /tmp/ami-windows.json gated.mjs 40 5,10,20,40
+node paced.mjs /tmp/ami-windows.json 10 1 gated.mjs
+node digital.mjs 10 gated.mjs < input.s16 > forecast.s16
+```
