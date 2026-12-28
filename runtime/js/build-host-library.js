@@ -11,7 +11,7 @@ import { BACKENDS, PACKAGE_DIRECTORY, builtLibraryPath, currentHost, platformBac
 const COMPILER_TIMEOUT_MS = 120_000;
 const WARNINGS_ARE_ERRORS = Object.freeze(['-Wall', '-Wextra', '-Werror']);
 const C = Object.freeze(['-std=c11', '-O2', '-fPIC', ...WARNINGS_ARE_ERRORS]);
-const CXX = Object.freeze(['-std=c++17', '-O2', '-fPIC', '-fvisibility=hidden', ...WARNINGS_ARE_ERRORS]);
+const C_ADDON = Object.freeze(['-std=c11', '-O2', '-fPIC', '-fvisibility=hidden', ...WARNINGS_ARE_ERRORS]);
 const OBJECTIVE_C = Object.freeze(['-fno-objc-arc', '-fblocks', '-O2', '-fPIC', ...WARNINGS_ARE_ERRORS]);
 const FRAMEWORKS = Object.freeze(['Metal', 'Foundation', 'QuartzCore'].flatMap(name => ['-framework', name]));
 // The Vulkan SDK location wins over the package managers' default prefixes.
@@ -51,11 +51,10 @@ function vulkanFlags() {
 
 const source = name => join(PACKAGE_DIRECTORY, name);
 const compilerC = () => process.env.CC || 'cc';
-const compilerCxx = () => process.env.CXX || 'c++';
 const addonFlags = () => (process.platform === 'darwin' ? ['-bundle', '-undefined', 'dynamic_lookup'] : ['-shared']);
 
 function linkAddon({ entry, object, output }, include = [], link = []) {
-  run(compilerCxx(), [...CXX, ...addonFlags(), `-I${nodeHeaders()}`, ...include, source(entry), object, ...link, '-o', output]);
+  run(compilerC(), [...C_ADDON, ...addonFlags(), `-I${nodeHeaders()}`, ...include, source(entry), object, ...link, '-o', output]);
 }
 
 function buildMetal(job) {
@@ -66,7 +65,7 @@ function buildMetal(job) {
 function buildVulkan(job) {
   const { include, link } = vulkanFlags();
   run(compilerC(), [...C, ...include, '-c', source('vulkan-abi.c'), '-o', job.object]);
-  linkAddon(job, include, link);
+  linkAddon(job, include, [...link, '-lpthread']);
 }
 
 // Run from a Visual Studio developer shell. Node's installer for Windows has neither headers nor node.lib.
@@ -76,17 +75,11 @@ const D3D12_C_SOURCES = Object.freeze([
 
 function buildD3D12({ entry, output, work }) {
   const sdk = nodeHeaders('node.lib');
-  const objects = [];
-  for (const name of D3D12_C_SOURCES) {
-    const object = join(work, name.replace(/\.c$/, '.obj'));
-    run('cl', ['/nologo', '/std:c11', '/O2', '/W4', '/WX', '/D_CRT_SECURE_NO_WARNINGS', '/c', source(name), `/Fo${object}`], { cwd: work });
-    objects.push(object);
-  }
-  const dxcObject = join(work, 'd3d12-dxc-abi.obj');
-  run('cl', ['/nologo', '/std:c++17', '/O2', '/W4', '/WX', '/EHs-c-', '/GR-', '/D_CRT_SECURE_NO_WARNINGS', '/c', source('d3d12-dxc-abi.cpp'), `/Fo${dxcObject}`], { cwd: work });
-  objects.push(dxcObject);
-  run('cl', ['/nologo', '/std:c++17', '/O2', '/W4', '/EHsc', '/LD', '/DNAPI_VERSION=8', `/I${sdk}`, source(entry), ...objects,
-    '/link', 'd3d12.lib', 'dxgi.lib', 'dxguid.lib', join(sdk, 'node.lib'), `/OUT:${output}`], { cwd: work });
+  const cFiles = [...D3D12_C_SOURCES, entry];
+  run('cl', ['/nologo', '/MP', '/std:c11', '/O2', '/W4', '/WX', '/D_CRT_SECURE_NO_WARNINGS', '/DNAPI_VERSION=8', `/I${sdk}`, '/c', ...cFiles.map(source)], { cwd: work });
+  run('cl', ['/nologo', '/std:c++17', '/O2', '/W4', '/WX', '/EHs-c-', '/GR-', '/D_CRT_SECURE_NO_WARNINGS', '/c', source('d3d12-dxc-abi.cpp')], { cwd: work });
+  const objects = [...cFiles.map(name => join(work, name.replace(/\.c$/, '.obj'))), join(work, 'd3d12-dxc-abi.obj')];
+  run('link', ['/nologo', '/DLL', ...objects, 'd3d12.lib', 'dxgi.lib', 'dxguid.lib', join(sdk, 'node.lib'), `/OUT:${output}`], { cwd: work });
 }
 
 const BUILDERS = Object.freeze({ metal: buildMetal, vulkan: buildVulkan, d3d12: buildD3D12 });

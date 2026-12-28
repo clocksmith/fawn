@@ -21,7 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "d3d12-transport-abi.h"
-#include "d3d12-workers-abi.h"
+#include "node-workers-abi.h"
 
 typedef enum DoeD3D12Kind {
     DOE_KIND_FREE = 0,

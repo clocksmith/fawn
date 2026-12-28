@@ -43,7 +43,8 @@ extern "C" void doe_js_d3d12_dxc_compile(void *create_proc,
 
     HRESULT hr = create(CLSID_DxcCompiler, IID_PPV_ARGS(&compiler));
     if (SUCCEEDED(hr)) {
-        const DxcBuffer text = {source, source_length, DXC_CP_UTF8};
+        static const uint8_t empty = 0;
+        const DxcBuffer text = {source ? source : &empty, source_length, DXC_CP_UTF8};
         hr = compiler->Compile(&text, options, option_count, nullptr, IID_PPV_ARGS(&result));
     }
     HRESULT status = E_FAIL;

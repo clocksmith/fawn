@@ -17,15 +17,15 @@ const PLATFORM_BACKENDS = Object.freeze({ darwin: 'metal', linux: 'vulkan', win3
 // build, and `hosts` are the ones the backend was made for.
 const BACKENDS = Object.freeze({
   metal: Object.freeze({
-    module: 'node-metal.js', entry: 'node-metal-abi.cpp',
+    module: 'node-metal.js', entry: 'node-metal-abi.c',
     variable: 'DOE_JS_METAL_NODE_ABI', hosts: Object.freeze(['node', 'bun', 'deno']),
   }),
   vulkan: Object.freeze({
-    module: 'node-vulkan.js', entry: 'node-vulkan-abi.cpp',
+    module: 'node-vulkan.js', entry: 'node-vulkan-abi.c',
     variable: 'DOE_JS_VULKAN_NODE_ABI', hosts: Object.freeze(['node', 'bun', 'deno']),
   }),
   d3d12: Object.freeze({
-    module: 'd3d12-adapter.js', entry: 'node-d3d12-transport-abi.cpp',
+    module: 'd3d12-adapter.js', entry: 'node-d3d12-transport-abi.c',
     variable: 'DOE_JS_D3D12_NODE_ABI', hosts: Object.freeze(['node', 'bun']),
   }),
 });

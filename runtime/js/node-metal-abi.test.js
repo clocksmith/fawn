@@ -1,4 +1,4 @@
-// Metal transport controls on a physical GPU. Build node-metal-abi.cpp as its header says, then:
+// Metal transport controls on a physical GPU. Build node-metal-abi.c as its header says, then:
 //   DOE_JS_METAL_NODE_ABI=/absolute/doe_js_metal.node node --test node-metal-abi.test.js
 //   DOE_JS_METAL_NODE_ABI=/absolute/doe_js_metal.node bun test ./node-metal-abi.test.js
 import assert from 'node:assert/strict';

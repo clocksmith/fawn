@@ -248,7 +248,9 @@ void doe_d3d12_give_back(DoeD3D12 *dx, DoeD3D12Block *block, uint64_t pages)
     if (found_self && has_spare) {
         if (block->heap) ID3D12Heap_Release(block->heap);
         free(block);
-        memmove(&dx->blocks[self], &dx->blocks[self + 1], (dx->block_count - self - 1u) * sizeof(dx->blocks[0]));
+        if (self + 1u < dx->block_count) {
+            memmove(&dx->blocks[self], &dx->blocks[self + 1], (dx->block_count - self - 1u) * sizeof(dx->blocks[0]));
+        }
         dx->block_count--;
     }
 }

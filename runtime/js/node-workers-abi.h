@@ -1,130 +1,385 @@
-// Worker threads for steps that take a compiler or a driver long. The transport itself belongs to the JavaScript thread,
-// so a job carries everything it needs, and only that thread adds jobs and takes their results.
+/* SPDX-License-Identifier: MIT */
+/* C11 cross-platform worker pool (Win32 SRWLOCK/CONDITION_VARIABLE and POSIX pthread).
+ * Only the owning JavaScript thread calls the public API.
+ * Define DOE_WORKERS_IMPLEMENTATION in one translation unit per library to emit definitions. */
 #ifndef DOE_JS_NODE_WORKERS_ABI_H
 #define DOE_JS_NODE_WORKERS_ABI_H
-#include <algorithm>
-#include <condition_variable>
-#include <cstdint>
-#include <deque>
-#include <memory>
-#include <mutex>
-#include <system_error>
-#include <thread>
-#include <unordered_map>
-#include <vector>
+#include <stddef.h>
+#include <stdint.h>
 
-namespace doe {
-struct Job {
-    enum class State { Waiting, Running, Ended };
-    State state = State::Waiting; // guarded by the lock of its pool
-    virtual void run() = 0;
-    virtual ~Job() = default;
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+typedef SRWLOCK DoeMutex;
+typedef CONDITION_VARIABLE DoeCond;
+typedef HANDLE DoeThread;
+#else
+#include <pthread.h>
+typedef pthread_mutex_t DoeMutex;
+typedef pthread_cond_t DoeCond;
+typedef pthread_t DoeThread;
+#endif
+
+#define DOE_WORKER_MAX_THREADS 8u
+
+typedef void (*DoeWorkerRun)(void *job);
+typedef void (*DoeWorkerFree)(void *job);
+
+typedef struct DoeWorkerEntry {
+    uint32_t id;
+    int state;
+    void *job;
+    DoeWorkerRun run;
+    DoeWorkerFree destroy;
+    struct DoeWorkerEntry *wait_prev;
+    struct DoeWorkerEntry *wait_next;
+} DoeWorkerEntry;
+
+typedef struct DoeWorkerPool {
+    DoeMutex lock;
+    DoeCond added;
+    DoeCond ended;
+    DoeWorkerEntry *wait_head;
+    DoeWorkerEntry *wait_tail;
+    size_t waiting_count;
+    DoeWorkerEntry **jobs;
+    size_t job_count;
+    size_t job_cap;
+    DoeThread threads[DOE_WORKER_MAX_THREADS];
+    size_t thread_count;
+    size_t idle;
+    uint32_t next_id;
+    int is_open;
+    int is_stopping;
+    void (*wake)(void *);
+    void *wake_data;
+} DoeWorkerPool;
+
+void doe_workers_init(DoeWorkerPool *pool);
+void doe_workers_start(DoeWorkerPool *pool, void (*wake)(void *), void *data);
+uint32_t doe_workers_add(DoeWorkerPool *pool, void *job, DoeWorkerRun run, DoeWorkerFree destroy);
+int doe_workers_has_ended(DoeWorkerPool *pool, uint32_t id);
+void *doe_workers_take(DoeWorkerPool *pool, uint32_t id);
+void doe_workers_stop(DoeWorkerPool *pool);
+
+/* Thin mutex/cond/thread helpers also usable by Waiter in node-vulkan-abi.c. */
+static inline void doe_mutex_init(DoeMutex *m)
+{
+#if defined(_WIN32)
+    InitializeSRWLock(m);
+#else
+    pthread_mutex_init(m, NULL);
+#endif
+}
+
+static inline void doe_mutex_destroy(DoeMutex *m)
+{
+#if defined(_WIN32)
+    (void)m;
+#else
+    pthread_mutex_destroy(m);
+#endif
+}
+
+static inline void doe_mutex_lock(DoeMutex *m)
+{
+#if defined(_WIN32)
+    AcquireSRWLockExclusive(m);
+#else
+    pthread_mutex_lock(m);
+#endif
+}
+
+static inline void doe_mutex_unlock(DoeMutex *m)
+{
+#if defined(_WIN32)
+    ReleaseSRWLockExclusive(m);
+#else
+    pthread_mutex_unlock(m);
+#endif
+}
+
+static inline void doe_cond_init(DoeCond *c)
+{
+#if defined(_WIN32)
+    InitializeConditionVariable(c);
+#else
+    pthread_cond_init(c, NULL);
+#endif
+}
+
+static inline void doe_cond_destroy(DoeCond *c)
+{
+#if defined(_WIN32)
+    (void)c;
+#else
+    pthread_cond_destroy(c);
+#endif
+}
+
+static inline void doe_cond_wait(DoeCond *c, DoeMutex *m)
+{
+#if defined(_WIN32)
+    SleepConditionVariableSRW(c, m, INFINITE, 0);
+#else
+    pthread_cond_wait(c, m);
+#endif
+}
+
+static inline void doe_cond_signal(DoeCond *c)
+{
+#if defined(_WIN32)
+    WakeConditionVariable(c);
+#else
+    pthread_cond_signal(c);
+#endif
+}
+
+static inline void doe_cond_broadcast(DoeCond *c)
+{
+#if defined(_WIN32)
+    WakeAllConditionVariable(c);
+#else
+    pthread_cond_broadcast(c);
+#endif
+}
+
+#ifdef DOE_WORKERS_IMPLEMENTATION
+#include <stdlib.h>
+#if defined(_WIN32)
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
+
+enum {
+    DOE_JOB_WAITING = 0,
+    DOE_JOB_RUNNING = 1,
+    DOE_JOB_ENDED = 2
 };
 
-class WorkerPool {
-  public:
-    static constexpr unsigned MaxThreads = 8; // a start with 129 shaders on Direct3D 12 gained up to 4
+static size_t doe_worker_cpu_limit(void)
+{
+#if defined(_WIN32)
+    DWORD cores = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+    size_t n = (size_t)cores;
+#else
+    long cores = sysconf(_SC_NPROCESSORS_ONLN);
+    size_t n = cores > 0 ? (size_t)cores : 2u;
+#endif
+    if (n < 2u) n = 2u;
+    if (n > DOE_WORKER_MAX_THREADS + 1u) n = DOE_WORKER_MAX_THREADS + 1u;
+    return n - 1u;
+}
 
-    ~WorkerPool() { stop(); }
+static void doe_workers_unlink_wait(DoeWorkerPool *pool, DoeWorkerEntry *entry)
+{
+    if (entry->wait_prev) entry->wait_prev->wait_next = entry->wait_next;
+    else pool->wait_head = entry->wait_next;
+    if (entry->wait_next) entry->wait_next->wait_prev = entry->wait_prev;
+    else pool->wait_tail = entry->wait_prev;
+    entry->wait_prev = NULL;
+    entry->wait_next = NULL;
+    pool->waiting_count--;
+}
 
-    /** Calls wake(data) on a worker thread after every job. */
-    void start(void (*wake)(void *), void *data) {
-        wake_ = wake;
-        wake_data_ = data;
-        is_open_ = wake != nullptr;
-    }
-
-    /** The number of the new job, or 0 when no thread can run it. */
-    uint32_t add(std::shared_ptr<Job> job) {
-        if (!is_open_) return 0;
-        const unsigned cores = std::thread::hardware_concurrency(), limit = std::clamp(cores, 2u, MaxThreads + 1) - 1;
-        std::lock_guard<std::mutex> guard(lock_);
-        if (idle_ <= waiting_.size() && threads_.size() < limit) {
-            try {
-                threads_.emplace_back([this] { work(); });
-                idle_++;
-            } catch (const std::system_error &) {
-                if (threads_.empty()) return 0;
-            }
+#if defined(_WIN32)
+static unsigned __stdcall doe_workers_thread(void *arg)
+#else
+static void *doe_workers_thread(void *arg)
+#endif
+{
+    DoeWorkerPool *pool = (DoeWorkerPool *)arg;
+    doe_mutex_lock(&pool->lock);
+    for (;;) {
+        while (!pool->is_stopping && !pool->wait_head) {
+            doe_cond_wait(&pool->added, &pool->lock);
         }
-        do next_++; while (!next_ || jobs_.count(next_));
-        waiting_.push_back(job);
-        jobs_.emplace(next_, std::move(job));
-        added_.notify_one();
-        return next_;
-    }
-
-    /** Whether take() would return at once. */
-    bool has_ended(uint32_t number) {
-        std::lock_guard<std::mutex> guard(lock_);
-        const auto found = jobs_.find(number);
-        return found == jobs_.end() || found->second->state == Job::State::Ended;
-    }
-
-    /** Hands out a job that has ended. Runs it here when no thread has begun it, and otherwise waits for it. */
-    std::shared_ptr<Job> take(uint32_t number) {
-        std::unique_lock<std::mutex> guard(lock_);
-        const auto found = jobs_.find(number);
-        if (found == jobs_.end()) return nullptr;
-        const std::shared_ptr<Job> job = found->second;
-        jobs_.erase(found);
-        if (job->state == Job::State::Waiting) {
-            waiting_.erase(std::find(waiting_.begin(), waiting_.end(), job));
-            guard.unlock();
-            job->run();
-            return job;
+        if (pool->is_stopping) {
+            doe_mutex_unlock(&pool->lock);
+            return 0;
         }
-        ended_.wait(guard, [&] { return job->state == Job::State::Ended; });
+        DoeWorkerEntry *entry = pool->wait_head;
+        doe_workers_unlink_wait(pool, entry);
+        entry->state = DOE_JOB_RUNNING;
+        pool->idle--;
+        doe_mutex_unlock(&pool->lock);
+
+        entry->run(entry->job);
+
+        doe_mutex_lock(&pool->lock);
+        entry->state = DOE_JOB_ENDED;
+        pool->idle++;
+        doe_cond_broadcast(&pool->ended);
+        pool->wake(pool->wake_data);
+    }
+}
+
+void doe_workers_init(DoeWorkerPool *pool)
+{
+    doe_mutex_init(&pool->lock);
+    doe_cond_init(&pool->added);
+    doe_cond_init(&pool->ended);
+}
+
+void doe_workers_start(DoeWorkerPool *pool, void (*wake)(void *), void *data)
+{
+    pool->wake = wake;
+    pool->wake_data = data;
+    pool->is_open = wake != NULL;
+}
+
+static size_t doe_workers_find_index(const DoeWorkerPool *pool, uint32_t id)
+{
+    for (size_t i = 0; i < pool->job_count; i++) {
+        if (pool->jobs[i]->id == id) return i;
+    }
+    return (size_t)-1;
+}
+
+static int doe_workers_spawn_one(DoeWorkerPool *pool)
+{
+#if defined(_WIN32)
+    uintptr_t handle = _beginthreadex(NULL, 0, doe_workers_thread, pool, 0, NULL);
+    if (!handle) return 0;
+    pool->threads[pool->thread_count++] = (HANDLE)handle;
+    return 1;
+#else
+    pthread_t tid;
+    if (pthread_create(&tid, NULL, doe_workers_thread, pool) != 0) return 0;
+    pool->threads[pool->thread_count++] = tid;
+    return 1;
+#endif
+}
+
+static void doe_workers_join_one(DoeThread thread)
+{
+#if defined(_WIN32)
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
+#else
+    pthread_join(thread, NULL);
+#endif
+}
+
+uint32_t doe_workers_add(DoeWorkerPool *pool, void *job, DoeWorkerRun run, DoeWorkerFree destroy)
+{
+    if (!pool->is_open || !job || !run) {
+        if (job && destroy) destroy(job);
+        return 0;
+    }
+    const size_t limit = doe_worker_cpu_limit();
+    DoeWorkerEntry *entry = (DoeWorkerEntry *)calloc(1, sizeof(*entry));
+    if (!entry) {
+        if (destroy) destroy(job);
+        return 0;
+    }
+    entry->state = DOE_JOB_WAITING;
+    entry->job = job;
+    entry->run = run;
+    entry->destroy = destroy;
+
+    doe_mutex_lock(&pool->lock);
+    if (pool->job_count == pool->job_cap) {
+        const size_t next_cap = pool->job_cap ? pool->job_cap * 2u : 16u;
+        DoeWorkerEntry **grown = (DoeWorkerEntry **)realloc(pool->jobs, next_cap * sizeof(*grown));
+        if (!grown) {
+            doe_mutex_unlock(&pool->lock);
+            free(entry);
+            if (destroy) destroy(job);
+            return 0;
+        }
+        pool->jobs = grown;
+        pool->job_cap = next_cap;
+    }
+    if (pool->idle <= pool->waiting_count && pool->thread_count < limit) {
+        if (doe_workers_spawn_one(pool)) {
+            pool->idle++;
+        } else if (pool->thread_count == 0) {
+            doe_mutex_unlock(&pool->lock);
+            free(entry);
+            if (destroy) destroy(job);
+            return 0;
+        }
+    }
+    do {
+        pool->next_id++;
+    } while (!pool->next_id || doe_workers_find_index(pool, pool->next_id) != (size_t)-1);
+    entry->id = pool->next_id;
+    pool->jobs[pool->job_count++] = entry;
+    entry->wait_prev = pool->wait_tail;
+    if (pool->wait_tail) pool->wait_tail->wait_next = entry;
+    else pool->wait_head = entry;
+    pool->wait_tail = entry;
+    pool->waiting_count++;
+    doe_cond_signal(&pool->added);
+    doe_mutex_unlock(&pool->lock);
+    return entry->id;
+}
+
+int doe_workers_has_ended(DoeWorkerPool *pool, uint32_t id)
+{
+    doe_mutex_lock(&pool->lock);
+    const size_t idx = doe_workers_find_index(pool, id);
+    const int ended = (idx == (size_t)-1) || (pool->jobs[idx]->state == DOE_JOB_ENDED);
+    doe_mutex_unlock(&pool->lock);
+    return ended;
+}
+
+void *doe_workers_take(DoeWorkerPool *pool, uint32_t id)
+{
+    doe_mutex_lock(&pool->lock);
+    const size_t idx = doe_workers_find_index(pool, id);
+    if (idx == (size_t)-1) {
+        doe_mutex_unlock(&pool->lock);
+        return NULL;
+    }
+    DoeWorkerEntry *entry = pool->jobs[idx];
+    pool->jobs[idx] = pool->jobs[--pool->job_count];
+    if (entry->state == DOE_JOB_WAITING) {
+        doe_workers_unlink_wait(pool, entry);
+        doe_mutex_unlock(&pool->lock);
+        entry->run(entry->job);
+        void *job = entry->job;
+        free(entry);
         return job;
     }
-
-    /** Drops the jobs that no thread has begun and waits for the others. After it nothing calls wake. */
-    void stop() {
-        is_open_ = false;
-        {
-            std::lock_guard<std::mutex> guard(lock_);
-            waiting_.clear();
-            is_stopping_ = true;
-        }
-        added_.notify_all();
-        for (std::thread &thread : threads_) thread.join();
-        threads_.clear();
-        jobs_.clear();
-        idle_ = 0;
-        is_stopping_ = false;
+    while (entry->state != DOE_JOB_ENDED) {
+        doe_cond_wait(&pool->ended, &pool->lock);
     }
+    doe_mutex_unlock(&pool->lock);
+    void *job = entry->job;
+    free(entry);
+    return job;
+}
 
-  private:
-    void work() {
-        std::unique_lock<std::mutex> guard(lock_);
-        for (;;) {
-            added_.wait(guard, [this] { return is_stopping_ || !waiting_.empty(); });
-            if (is_stopping_) return;
-            const std::shared_ptr<Job> job = std::move(waiting_.front());
-            waiting_.pop_front();
-            job->state = Job::State::Running;
-            idle_--;
-            guard.unlock();
-            job->run();
-            guard.lock();
-            job->state = Job::State::Ended;
-            idle_++;
-            ended_.notify_all();
-            wake_(wake_data_);
-        }
+void doe_workers_stop(DoeWorkerPool *pool)
+{
+    pool->is_open = 0;
+    doe_mutex_lock(&pool->lock);
+    while (pool->wait_head) doe_workers_unlink_wait(pool, pool->wait_head);
+    pool->is_stopping = 1;
+    doe_mutex_unlock(&pool->lock);
+
+    doe_cond_broadcast(&pool->added);
+    for (size_t i = 0; i < pool->thread_count; i++) {
+        doe_workers_join_one(pool->threads[i]);
     }
-
-    std::mutex lock_;
-    std::condition_variable added_, ended_;
-    std::deque<std::shared_ptr<Job>> waiting_;
-    std::unordered_map<uint32_t, std::shared_ptr<Job>> jobs_; // until they are taken
-    std::vector<std::thread> threads_;
-    size_t idle_ = 0;
-    uint32_t next_ = 0;
-    bool is_open_ = false, is_stopping_ = false;
-    void (*wake_)(void *) = nullptr;
-    void *wake_data_ = nullptr;
-};
-} // namespace doe
+    pool->thread_count = 0;
+    for (size_t i = 0; i < pool->job_count; i++) {
+        DoeWorkerEntry *entry = pool->jobs[i];
+        if (entry->job && entry->destroy) entry->destroy(entry->job);
+        free(entry);
+    }
+    free(pool->jobs);
+    pool->jobs = NULL;
+    pool->job_count = 0;
+    pool->job_cap = 0;
+    pool->idle = 0;
+    pool->is_stopping = 0;
+}
+#endif
 
 #endif
