@@ -11,6 +11,9 @@ const code = factor => `override offset = 1u;
 @group(0) @binding(0) var<storage, read_write> data: array<u32>;
 @compute @workgroup_size(${WORDS}) fn main(@builtin(local_invocation_index) i: u32) { data[i] = i * ${factor}u + offset; }`;
 
+// A program may seed Math.random before asking for a device. Its inputs must
+// be the same with an empty store, a populated store or no store.
+Math.random = () => { throw new Error('runtime consumed application randomness'); };
 const adapter = await createGPU().requestAdapter();
 const device = await adapter.requestDevice();
 const results = [], messages = [], rounds = Number(process.argv[2]);

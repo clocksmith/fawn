@@ -3,7 +3,7 @@
 // It shares the folder, the names of the files and the size limit with the C runtime (runtime/c/native/README.md), but neither
 // reads the other's entries. Whatever goes wrong here means that a shader is compiled again, and nothing else.
 import { Buffer } from 'node:buffer';
-import { createHash } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import fs, { mkdirSync, readFileSync, renameSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { setTimeout } from 'node:timers';
@@ -66,7 +66,7 @@ class ShaderStore {
   });
   #waiting = new Set();
   #writing = null; // the entry that #writeAll() is at
-  #number = Math.floor(Math.random() * MAX_U32);
+  #number = randomInt(MAX_U32); // Temporary names must not advance the application's random sequence.
   #isWriting = false;
   #onExit = () => this.#writeRest();
   #isLimiting = false;

@@ -103,6 +103,19 @@ function shaders() {
   return [SMALL, graphics, interpolatedGraphics, ...kernels];
 }
 
+test('the shader store does not consume the application random sequence', () => withFolder(async folder => {
+  const random = Math.random;
+  Math.random = () => { throw new Error('shader cache consumed application randomness'); };
+  try {
+    const compile = () => generateSPIRV(createWGSLModule(SMALL, { store: newStore(folder) }), MAIN);
+    const fresh = compile();
+    await until(() => entriesIn(folder).length === 1, 'stored shader');
+    assert.deepEqual(compile(), fresh);
+  } finally {
+    Math.random = random;
+  }
+}));
+
 test('a stored result equals a fresh one, for every target', async () => {
   for (const target of [SPIRV_TARGET, SPIRV_ROBUST_TARGET, MSL_TARGET, HLSL_TARGET]) {
     await withFolder(async folder => {
