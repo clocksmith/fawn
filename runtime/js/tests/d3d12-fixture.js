@@ -85,18 +85,18 @@ const createView = (driver, texture, rest = {}) => driver.createTextureView(text
   dimension: texture.is3D ? '3d' : texture.slices > 1 ? '2d-array' : '2d', aspect: 'all', usage: 0x17, baseMipLevel: 0,
   mipLevelCount: texture.mipLevelCount, baseArrayLayer: 0, arrayLayerCount: texture.slices, swizzle: 'rgba', ...rest });
 
-function wgslStage(module, stage, entryPoint) {
-  const description = { stage, module, entryPoint, constants: Object.create(null) };
+function wgslStage(module, stage, entryPoint, constants = Object.create(null)) {
+  const description = { stage, module, entryPoint, constants };
   return { ...description, reflection: reflectWGSL(module, description) };
 }
 
 /** Layouts, group and pipeline for one compute entry point. Entries are `{ buffer, type, offset, size, isDynamic }`. */
-function computeSetup(driver, code, entries) {
+function computeSetup(driver, code, entries, constants) {
   const module = createWGSLModule(code);
   const layout = driver.createBindGroupLayout({ label: '', entries: entries.map(({ type = 'storage', isDynamic = false }, binding) =>
     ({ binding, visibility: 4, kind: 'buffer', type, hasDynamicOffset: isDynamic, minBindingSize: 0 })) });
   const pipelineLayout = driver.createPipelineLayout({ label: '', bindGroupLayouts: [layout], immediateSize: 0 });
-  const pipeline = driver.createComputePipeline({ label: '', layout: pipelineLayout, compute: wgslStage(module, 'compute', 'main') });
+  const pipeline = driver.createComputePipeline({ label: '', layout: pipelineLayout, compute: wgslStage(module, 'compute', 'main', constants) });
   const createGroup = (list = entries) => driver.createBindGroup({ label: '', layout, entries: list.map(({ buffer, offset = 0, size = buffer.size - offset }, binding) =>
     ({ binding, buffer, offset, size, sampler: null, view: null })) });
   return { layout, pipelineLayout, pipeline, createGroup, group: createGroup() };

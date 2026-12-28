@@ -145,13 +145,17 @@ class HlslExpressions extends HlslTypes {
 
   // === Memory ===
   pathText({ root, steps }) {
-    return steps.reduce(
-      (text, { kind, index, of }) =>
-        kind === 'member'
-          ? `${text}.${this.memberName(of.members[index])}`
-          : `${text}${of.kind === 'array' ? '.items' : ''}[${this.bare(index)}]`,
-      this.nameOf(root)
-    );
+    let text = this.nameOf(root), native = root.layout === 'explicit';
+    for (const { kind, index, of } of steps) {
+      if (kind === 'member') {
+        text += `.${this.memberName(of.members[index])}`;
+        native = false;
+      } else {
+        if (of.kind === 'array' && !native) text += '.items';
+        text += `[${this.bare(index)}]`;
+      }
+    }
+    return text;
   }
   loadBytes({ root, offset, type }) {
     const name = this.nameOf(root), at = this.bare(offset);

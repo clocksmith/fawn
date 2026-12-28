@@ -100,3 +100,39 @@ test('a helper that returns early does not return the outputs of the entry point
   assert.equal(text.match(/return doe_out;/g).length, 1);
   assert.match(text, /\n +return;\n/);
 });
+
+test('workgroup dimensions stay in order and only array roots lose their wrappers', () => {
+  const text = hlslOf(`
+    struct Part { values: array<u32, 5> }
+    var<workgroup> tiles: array<array<array<vec4f, 4>, 3>, 2>;
+    var<workgroup> parts: array<Part, 6>;
+    var<private> local: array<u32, 7>;
+    @group(0) @binding(0) var<storage, read_write> out: u32;
+    @compute @workgroup_size(1) fn main(@builtin(local_invocation_index) i: u32) {
+      let row = tiles[i][i];
+      tiles[1][0] = row;
+      parts[i].values[i] = u32(row[i].x);
+      local[i] = parts[i].values[i];
+      out = local[i];
+    }`, 'compute');
+  assert.match(text, /groupshared float4 tiles_\d+\[2\]\[3\]\[4\];/);
+  assert.match(text, /tiles_\d+\[\w+\] = \(float4\[3\]\[4\]\)0;/);
+  assert.doesNotMatch(text, /tiles_\d+\.items/);
+  assert.match(text, /groupshared Part_s\d+ parts_\d+\[6\];/);
+  assert.match(text, /parts_\d+\[min\(\w+, 5u\)\]\.values_\d+\.items\[min\(\w+, 4u\)\]/);
+  assert.match(text, /local_\d+\.items\[min\(\w+, 6u\)\]/);
+});
+
+test('workgroup arrays specialize dimensions before declaring and clearing rows', () => {
+  const module = createWGSLModule(`
+    override n: u32 = 2;
+    var<workgroup> grid: array<array<u32, 3>, n>;
+    @group(0) @binding(0) var<storage, read_write> out: u32;
+    @compute @workgroup_size(1) fn main() { out = grid[n - 1u][1]; }`);
+  assert.ok(module.valid, module.messages[0]?.message);
+  for (const n of [5, 9]) {
+    const { hlsl } = generateHLSL(module, { stage: 'compute', entryPoint: 'main', constants: { n } });
+    assert.equal(/groupshared uint grid_\d+(.*);/.exec(hlsl)?.[1], `[${n}][3]`);
+    assert.match(hlsl, /grid_\d+\[\w+\] = \(uint\[3\]\)0;/);
+  }
+});

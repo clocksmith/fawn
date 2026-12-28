@@ -12,6 +12,7 @@ import { C, USAGE, bufferOf, computeSetup, createBuffer, createTexture, createVi
 import { NO_BLEND, PRIMITIVE, color, pass, picture, pixels } from './tests/d3d12-hlsl.js';
 import { RENDER_CASES } from './tests/d3d12-render-cases.js';
 import { FEATURE_CASES, TEXTURE_CASES } from './tests/d3d12-texture-cases.js';
+import { WORKGROUP_CASES } from './tests/d3d12-workgroup-cases.js';
 import { SHADER_FEATURE_CASES } from './tests/shader-feature-cases.js';
 import { createGPUObject } from './gpu-adapter.js';
 import { ShaderCache } from './native-shader-cache.js';
@@ -125,7 +126,7 @@ const CASES = [
       assert.deepEqual([...new Type((await pixels(driver, exact)).buffer)], expected, format);
     }
   }],
-  ...RENDER_CASES, ...TEXTURE_CASES, ...COPY_CASES,
+  ...RENDER_CASES, ...TEXTURE_CASES, ...COPY_CASES, ...WORKGROUP_CASES,
 ];
 
 /** Run a case of shader-feature-cases.js, also for a feature that the adapter does not offer yet. */

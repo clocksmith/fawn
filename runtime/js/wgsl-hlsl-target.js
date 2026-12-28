@@ -2,7 +2,10 @@
 const HLSL_TARGET = Object.freeze({
   name: 'hlsl',
   // Raw buffers have no type, and constant buffers follow packing rules that WGSL layouts do not fit.
-  layout: space => ({ storage: 'bytes', uniform: 'words', immediate: 'words' })[space] ?? 'direct',
+  // Workgroup arrays use native dimensions. Whole-array values still travel in structures,
+  // so use the existing composite copies when crossing that boundary.
+  layout: (space, type) => space === 'workgroup' && type.kind === 'array' ? 'explicit'
+    : ({ storage: 'bytes', uniform: 'words', immediate: 'words' })[space] ?? 'direct',
   missing: new Set([
     'floatRemainder',
     'countLeadingZeros',

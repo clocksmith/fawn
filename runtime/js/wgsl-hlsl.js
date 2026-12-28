@@ -129,7 +129,7 @@ class HlslGenerator extends HlslTextures {
         this.starts.push(`${name} = ${(init ?? null) === null ? this.zero(type) : this.constant(type, init)}`);
         return `static ${this.declaration(type, name)};`;
       case 'workgroup':
-        return `groupshared ${this.declaration(type, name)};`;
+        return `groupshared ${this.sharedDeclaration(type, name)};`;
       case 'uniform':
       case 'immediate': {
         const place =
@@ -146,6 +146,16 @@ class HlslGenerator extends HlslTextures {
           return `${type.comparison ? 'SamplerComparisonState' : 'SamplerState'} ${name} : ${at('s')};`;
         return `${this.textureType(type)} ${name} : ${at(isWritable(type) ? 'u' : 't')};`;
     }
+  }
+
+  // Only an array at the root uses native dimensions. Members of a structure keep their value types.
+  sharedDeclaration(type, name) {
+    let dimensions = '';
+    while (type.kind === 'array') {
+      dimensions += `[${type.count}]`;
+      type = type.element;
+    }
+    return (name ? this.declaration(type, name) : this.type(type)) + dimensions;
   }
 
   // === Functions ===
@@ -281,7 +291,13 @@ class HlslGenerator extends HlslTextures {
   }
 
   // === Effects ===
-  storeText({ path, value }) { return `${this.pathText(path)} = ${this.bare(value)}`; }
+  storeText({ path, value }) {
+    // Initialization writes a zero row directly, before ordinary composite lowering.
+    const row = path.root.layout === 'explicit' && value.kind === 'zero' &&
+      path.type.kind === 'array' && path.steps.every(step => step.of.kind === 'array');
+    const text = row ? `(${this.sharedDeclaration(path.type, '')})0` : this.bare(value);
+    return `${this.pathText(path)} = ${text}`;
+  }
   store(node) { this.write(`${this.storeText(node)};`); }
   storeBytes({ root, offset, value }) {
     const { type } = value;
