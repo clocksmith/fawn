@@ -184,6 +184,62 @@ static void a_plain_caller_submits_at_once(void)
     consumer_finish(&s);
 }
 
+/* Check the actual dependency between two public submissions, even on a
+ * driver that executes copies in order when the barrier is missing. */
+static doe_vk_functions saved;
+static VkCommandBuffer observed;
+static VkBuffer produced;
+static unsigned copies;
+static bool ordered;
+
+static void observe_barrier(VkCommandBuffer command, VkFlags src, VkFlags dst, VkFlags flags,
+    uint32_t count, const void *memory, uint32_t buffers, const void *buffer_info, uint32_t images, const void *image_info)
+{
+    const VkMemoryBarrier *barrier = memory;
+    if (command == observed && (src & VK_PIPELINE_STAGE_ALL_COMMANDS_BIT) && (dst & VK_PIPELINE_STAGE_ALL_COMMANDS_BIT) &&
+        count == 1 && (barrier->srcAccessMask & VK_ACCESS_MEMORY_WRITE_BIT) &&
+        (barrier->dstAccessMask & VK_ACCESS_MEMORY_READ_BIT)) ordered = true;
+    saved.vkCmdPipelineBarrier(command, src, dst, flags, count, memory, buffers, buffer_info, images, image_info);
+}
+static void observe_copy(VkCommandBuffer command, VkBuffer src, VkBuffer dst, uint32_t count, const VkBufferCopy *regions)
+{
+    if (!copies) {
+        observed = command;
+        produced = dst;
+    } else assert(command == observed && src == produced && ordered);
+    ++copies;
+    saved.vkCmdCopyBuffer(command, src, dst, count, regions);
+}
+static void dependent_submissions(void)
+{
+    state s;
+    native_device *device = begin(&s, 100);
+    WGPUBuffer a = plain(&s), b = plain(&s), c = readable(&s);
+    write_word(&s, a, 17);
+    occupy(&s, device, a, b);
+    native_lock(device);
+    doe_vk_functions *vk = &device->backend.value.vulkan.context->vk;
+    saved = *vk;
+    vk->vkCmdPipelineBarrier = observe_barrier;
+    vk->vkCmdCopyBuffer = observe_copy;
+    native_unlock(device);
+    submit_copy(&s, a, b);
+    submit_copy(&s, b, c);
+    assert(waiting(device) == 2 && atomic_load(&submits) == 1);
+    atomic_store(&unfinished, false);
+    work_done(&s);
+    native_lock(device);
+    vk->vkCmdPipelineBarrier = saved.vkCmdPipelineBarrier;
+    vk->vkCmdCopyBuffer = saved.vkCmdCopyBuffer;
+    assert(copies == 2 && atomic_load(&recordings) == 2);
+    native_unlock(device);
+    expect(&s, c, 17);
+    wgpuBufferRelease(a);
+    wgpuBufferRelease(b);
+    wgpuBufferRelease(c);
+    consumer_finish(&s);
+}
+
 /* One recording, but every copy reads what the queue held at its own place. */
 static void results_keep_queue_order(void)
 {
@@ -906,6 +962,7 @@ static void a_lost_device_ends_the_open_recording(void)
 int main(void)
 {
     a_plain_caller_submits_at_once();
+    dependent_submissions();
     results_keep_queue_order();
     a_direct_write_does_not_overtake();
     checks_stay_in_submit();

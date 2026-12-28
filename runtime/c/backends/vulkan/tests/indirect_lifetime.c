@@ -21,10 +21,15 @@ static void barrier(VkCommandBuffer command, VkFlags source, VkFlags destination
     assert(memory_count == 1 && buffer_count == 0 && image_count == 0);
     ++barriers;
 }
+static void write_arguments(VkCommandBuffer command, VkBuffer buffer, uint64_t offset, uint64_t size, uint32_t data) {
+    (void)command;
+    assert(buffer == 5 && offset == 4 && size == 12 && data == 1 && barriers == 1);
+}
 static void copy_buffer(VkCommandBuffer command, VkBuffer source, VkBuffer destination,
     uint32_t count, const VkBufferCopy *copy) {
     (void)command;
     assert(sequence++ == 0 && source == 5 && destination == 3 && count == 1);
+    assert(barriers == 3); /* Producer, target admission, then argument copy. */
     assert(copy->srcOffset == 4 && copy->dstOffset == 0 && copy->size == 12);
 }
 static VkResult create_pool(VkDevice device, const VkDescriptorPoolCreateInfo *info,
@@ -64,10 +69,11 @@ static void bind_sets(VkCommandBuffer command, int32_t point, VkPipelineLayout l
 static void dispatch(VkCommandBuffer command, uint32_t x, uint32_t y, uint32_t z) {
     (void)command;
     assert(sequence++ == 3 && x == 1 && y == 1 && z == 1);
+    assert(barriers == 4); /* Copy to guard. */
 }
 static void dispatch_indirect(VkCommandBuffer command, VkBuffer buffer, VkDeviceSize offset) {
     (void)command;
-    assert(sequence++ == 5 && buffer == 3 && offset == 0 && barriers == 4);
+    assert(sequence++ == 5 && buffer == 3 && offset == 0 && barriers == 5);
 }
 static void destroy_pipeline(VkDevice device, VkPipeline pipeline, const VkAllocationCallbacks *allocator) {
     (void)device; (void)allocator;
@@ -112,6 +118,7 @@ int main(void) {
     context.caps.storage_offset_alignment = 16;
     context.caps.max_storage_buffer_range = 12;
     context.vk = (doe_vk_functions){.vkCmdPipelineBarrier = barrier, .vkCmdCopyBuffer = copy_buffer,
+        .vkCmdFillBuffer = write_arguments,
         .vkCreateDescriptorPool = create_pool, .vkAllocateDescriptorSets = allocate_sets,
         .vkUpdateDescriptorSets = update_sets, .vkCmdBindPipeline = bind_pipeline,
         .vkCmdBindDescriptorSets = bind_sets, .vkCmdDispatch = dispatch, .vkCmdDispatchIndirect = dispatch_indirect,
@@ -147,6 +154,8 @@ int main(void) {
     assert(doe_vk_commands_dispatch_indirect(&bad, validator, target, NULL, 1, &args, 4) == DOE_VK_INVALID_ARGUMENT);
     target->binding_count = 0;
     assert(sequence == 0 && barriers == 0 && bad.buffers == NULL && bad.dispatches == NULL);
+    args.usage |= DOE_VK_BUFFER_COPY_DST;
+    assert(doe_vk_commands_fill(commands, &args, 4, 12, 1) == DOE_VK_OK);
     assert(doe_vk_commands_dispatch_indirect(commands, validator, target, NULL, 0, &args, 4) == DOE_VK_OK);
     assert(sequence == 6 && args.references == 2 && scratch->references == 2 && target->references == 2);
     doe_vk_dispatch_validator_release(validator);

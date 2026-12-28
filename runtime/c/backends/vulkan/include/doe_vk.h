@@ -319,7 +319,10 @@ typedef enum doe_vk_binding_kind {
     DOE_VK_BINDING_STORAGE,
     DOE_VK_BINDING_SAMPLED_TEXTURE,
     DOE_VK_BINDING_STORAGE_TEXTURE,
-    DOE_VK_BINDING_SAMPLER
+    DOE_VK_BINDING_SAMPLER,
+    /* Same Vulkan descriptor as STORAGE. Only use when shader admission
+     * proves this binding is read-only. Otherwise keep STORAGE. */
+    DOE_VK_BINDING_READ_ONLY_STORAGE
 } doe_vk_binding_kind;
 typedef struct doe_vk_binding_layout {
     uint32_t group;

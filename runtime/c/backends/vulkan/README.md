@@ -46,8 +46,16 @@ Resources retain their creating context. Recording retains exact buffers and
 pipelines, image views and samplers; descriptor pools belong to each dispatch until
 command retirement. An exact repeat of the latest pipeline and tagged buffer ranges, texture views
 and samplers reuses that use's descriptor sets. Initialization and image layout
-remain per-use checks. Compute dispatches keep their conservative synchronization;
-render passes aggregate preparation dependencies before native begin and retain
+remain per-use checks. Buffer copies, fills and buffer-only direct dispatches
+share a full dependency until they touch a shared buffer with at least one
+write. Uniform and read-only storage bindings count as reads. WGSL uses
+compiler reflection. Raw SPIR-V imports rely on the caller's explicit
+layout contract. Other storage bindings count as writes, including when another binding
+reads a different range of the same buffer. A new or resumed recording,
+untracked work and implicit clears force a fresh dependency. Submission and
+reusable sealing keep their final host-visible barrier.
+
+Render passes aggregate preparation dependencies before native begin and retain
 unchanged pipeline/descriptors and dynamic/vertex/index state between draws
 (`tests/descriptor_reuse.c`, `tests/pass_contract.c`, `tests/indexed_contract.c`).
 A one-shot recording takes a spare command pool and fence when one exists; they
@@ -106,7 +114,7 @@ selection described below; unsupported feature use must be rejected by
 the compiler/native admission path before creating a pipeline. This is not a
 complete public validation boundary for untrusted SPIR-V.
 
-Prepared-program caches and tuned hazard elision are not yet migrated here.
+Prepared-program caches are not yet migrated here.
 Indirect compute uses the explicit GPU validator below; unchecked forwarding is not exposed.
 The retained production owners remain authoritative for those behaviors.
 

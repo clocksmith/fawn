@@ -137,8 +137,36 @@ static void subgroup_identity(void) {
     memset(&mock, 0, sizeof(mock));
 }
 
+static void storage_access(void) {
+    doe_vk_context *ctx = context();
+    doe_vk_binding_layout layout[] = {{0, 0, DOE_VK_BINDING_READ_ONLY_STORAGE}, {0, 1, DOE_VK_BINDING_STORAGE}};
+    uint32_t words[6];
+    shader(words, 1);
+    /* Both modes consume the same descriptor budget, but access remains
+     * part of pipeline identity even for an otherwise identical request. */
+    VkPhysicalDeviceLimits *limits = &ctx->properties.limits;
+    limits->maxPerStageDescriptorStorageBuffers = 1;
+    doe_vk_pipeline *unused = NULL;
+    assert(doe_vk_pipeline_create(ctx, words, 6, "main", layout, 2, &unused, NULL) == DOE_VK_UNSUPPORTED);
+    limits->maxPerStageDescriptorStorageBuffers = 2;
+    limits->maxDescriptorSetStorageBuffers = 1;
+    assert(doe_vk_pipeline_create(ctx, words, 6, "main", layout, 2, &unused, NULL) == DOE_VK_UNSUPPORTED);
+    assert(!unused && !mock.sets_created);
+    limits->maxDescriptorSetStorageBuffers = 2;
+    doe_vk_pipeline *mixed = create(ctx, 1, "main", layout, 2);
+    layout[0].kind = DOE_VK_BINDING_STORAGE;
+    doe_vk_pipeline *writable = create(ctx, 1, "main", layout, 2);
+    assert(mixed != writable && mock.pipelines_created == 2);
+    doe_vk_pipeline_release(mixed);
+    doe_vk_pipeline_release(writable);
+    doe_vk_context_release(ctx);
+    assert(mock.pipelines_destroyed == mock.pipelines_created);
+    memset(&mock, 0, sizeof(mock));
+}
+
 int main(void) {
     subgroup_identity();
+    storage_access();
     const doe_vk_binding_layout storage[2] = {{0, 0, DOE_VK_BINDING_STORAGE}, {0, 1, DOE_VK_BINDING_STORAGE}};
     const doe_vk_binding_layout uniform[2] = {{0, 0, DOE_VK_BINDING_UNIFORM}, {0, 1, DOE_VK_BINDING_STORAGE}};
     doe_vk_context *ctx = context();

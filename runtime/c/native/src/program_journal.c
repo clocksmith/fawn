@@ -176,9 +176,13 @@ void native_journal_dispatch(const native_pipeline *pipeline, const doe_vk_bindi
     for (size_t i = 0; i < pipeline->binding_count; ++i) {
         const native_binding *declared = &pipeline->bindings[i];
         const doe_vk_binding_resource *bound = &bindings[i];
-        layout = mix(mix(mix(layout, declared->group), declared->binding), bound->kind);
+        /* Both storage access modes use the same Vulkan descriptor. */
+        doe_vk_binding_kind descriptor = bound->kind == DOE_VK_BINDING_READ_ONLY_STORAGE ?
+            DOE_VK_BINDING_STORAGE : bound->kind;
+        layout = mix(mix(mix(layout, declared->group), declared->binding), descriptor);
         switch (bound->kind) {
         case DOE_VK_BINDING_UNIFORM:
+        case DOE_VK_BINDING_READ_ONLY_STORAGE:
         case DOE_VK_BINDING_STORAGE:
             resources = mix(mix(mix(resources, (uintptr_t)bound->value.buffer.buffer),
                 bound->value.buffer.offset), bound->value.buffer.size);

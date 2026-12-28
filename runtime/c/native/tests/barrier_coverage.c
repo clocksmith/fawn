@@ -2,11 +2,11 @@
  * Accepted submissions publish texture state and later submissions start
  * while earlier ones may still run (owner authorized 2026-10-24: async submit
  * A+B, D2, fence-wait completion; futures later; reconfirmed after the section
- * 7 risk review). That is ordered only if every memory-touching command is
- * preceded, within its own command buffer, by a pipeline barrier whose first
- * scope covers all earlier commands (ALL_COMMANDS): a barrier's first scope
- * includes every command earlier in submission order on the queue, earlier
- * batches included. The real context's command table is wrapped to log each
+ * 7 risk review). This fixture checks that each command in these dependent
+ * sequences has an ALL_COMMANDS barrier in its own command buffer. The first
+ * scope includes earlier batches in queue submission order. Independent
+ * buffer operations may share a barrier (Vulkan tests/descriptor_reuse.c).
+ * The real context's command table is wrapped to log each
  * command per command buffer while public work of every recording kind runs
  * on software Vulkan. Draws inside a render pass are covered by the barrier
  * before vkCmdBeginRenderPass. */

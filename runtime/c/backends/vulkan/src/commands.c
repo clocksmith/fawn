@@ -42,7 +42,10 @@ doe_vk_status doe_vk_use_written_buffer(doe_vk_commands *commands, doe_vk_buffer
     buffer->last_recording = commands;
     if (buffer->needs_zero && buffer->zero_owner != commands) {
         buffer->zero_owner=commands;
-        if (!full_write) commands->context->vk.vkCmdFillBuffer(commands->command,buffer->buffer,0,buffer->native_size,0);
+        if (!full_write) {
+            commands->context->vk.vkCmdFillBuffer(commands->command, buffer->buffer, 0, buffer->native_size, 0);
+            commands->buffer_epoch = 0; /* Order this first-use clear before its consumer. */
+        }
     }
     return DOE_VK_OK;
 }
@@ -51,9 +54,10 @@ doe_vk_status doe_vk_use_buffer(doe_vk_commands *commands, doe_vk_buffer *buffer
     return doe_vk_use_written_buffer(commands,buffer,false);
 }
 
-/* Deliberately conservative synchronization. The production optimization and
- * hazard tracker are not claimed migrated by this correctness-first owner. */
 void doe_vk_barrier(doe_vk_commands *commands) {
+    /* Callers outside the buffer tracker can perform arbitrary work after this
+     * barrier. Order it before the next tracked command as well. */
+    commands->buffer_epoch = 0;
     const VkMemoryBarrier barrier = {
         .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER,
         .srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT | VK_ACCESS_HOST_WRITE_BIT,
@@ -62,6 +66,32 @@ void doe_vk_barrier(doe_vk_commands *commands) {
     const VkFlags stages = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT | VK_PIPELINE_STAGE_HOST_BIT;
     commands->context->vk.vkCmdPipelineBarrier(commands->command, stages, stages, 0,
         1, &barrier, 0, NULL, 0, NULL);
+}
+
+/* An interval starts with a full barrier. Within it only reads may overlap on
+ * one buffer. Slices of a shared memory block never overlap. The context is
+ * serialized, but two recordings may take turns and overwrite the same stamps:
+ * on resuming an older interval always start a new one. Never recycle stamps. */
+void doe_vk_sync_buffers(doe_vk_commands *commands, const doe_vk_buffer_access *accesses, size_t count) {
+    doe_vk_context *context = commands->context;
+    uint64_t epoch = commands->buffer_epoch;
+    bool order = !epoch || epoch != context->buffer_epoch || epoch == UINT64_MAX;
+    for (size_t i = 0; !order && i < count; ++i) {
+        const doe_vk_buffer *buffer = accesses[i].buffer;
+        order = buffer->write_epoch == epoch || (accesses[i].write && buffer->read_epoch == epoch);
+    }
+    if (order) {
+        doe_vk_barrier(commands);
+        if (context->buffer_epoch == UINT64_MAX) return;
+        epoch = ++context->buffer_epoch;
+        commands->buffer_epoch = epoch;
+    }
+    /* Mark only after deciding for the whole command. Duplicate bindings
+     * cannot mask a write or strand an earlier operand in the old interval. */
+    for (size_t i = 0; i < count; ++i) {
+        if (accesses[i].write) accesses[i].buffer->write_epoch = epoch;
+        else accesses[i].buffer->read_epoch = epoch;
+    }
 }
 
 static doe_vk_status create_commands(doe_vk_context *context, bool reusable,
@@ -154,7 +184,8 @@ doe_vk_status doe_vk_commands_copy(doe_vk_commands *commands,
     if (status == DOE_VK_OK) status = doe_vk_use_written_buffer(commands, destination, destination_offset==0 && size==destination->size);
     if (status != DOE_VK_OK) return doe_vk_poison(commands, status);
     const VkBufferCopy copy = { source_offset, destination_offset, size };
-    doe_vk_barrier(commands);
+    const doe_vk_buffer_access accesses[] = {{source, false}, {destination, true}};
+    doe_vk_sync_buffers(commands, accesses, 2);
     commands->context->vk.vkCmdCopyBuffer(commands->command, source->buffer, destination->buffer, 1, &copy);
     return DOE_VK_OK;
 }
@@ -169,7 +200,8 @@ doe_vk_status doe_vk_commands_fill(doe_vk_commands *commands,
         return doe_vk_poison(commands, DOE_VK_INVALID_ARGUMENT);
     status = doe_vk_use_written_buffer(commands,destination,offset==0 && size==destination->size);
     if (status != DOE_VK_OK) return doe_vk_poison(commands, status);
-    doe_vk_barrier(commands);
+    const doe_vk_buffer_access access = {destination, true};
+    doe_vk_sync_buffers(commands, &access, 1);
     commands->context->vk.vkCmdFillBuffer(commands->command, destination->buffer, offset, size, value);
     return DOE_VK_OK;
 }

@@ -21,7 +21,7 @@
 /* Native procedure boundary only: counts descriptor work per recorded dispatch. */
 static struct {
     unsigned pools_created, pools_destroyed, sets_allocated, sets_freed, updates;
-    unsigned barriers, dispatches, pipeline_binds, set_binds;
+    unsigned barriers, dispatches, pipeline_binds, set_binds, copies, fills, last_fill_barrier;
     uint32_t last_max_sets, last_per_type;
     uint64_t next_handle;
 } mock;
@@ -60,9 +60,26 @@ static void update_sets(VkDevice device, uint32_t count, const VkWriteDescriptor
 static void barrier(VkCommandBuffer command, VkFlags source, VkFlags destination, VkFlags flags,
     uint32_t memory, const void *memory_barriers, uint32_t buffers, const void *buffer_barriers,
     uint32_t images, const void *image_barriers) {
-    (void)command; (void)source; (void)destination; (void)flags; (void)memory; (void)memory_barriers;
+    (void)command; (void)flags;
     (void)buffers; (void)buffer_barriers; (void)images; (void)image_barriers;
+    if (memory) {
+        const VkMemoryBarrier *dependency = memory_barriers;
+        assert(memory == 1 && source == (VK_PIPELINE_STAGE_ALL_COMMANDS_BIT | VK_PIPELINE_STAGE_HOST_BIT));
+        assert(destination == source);
+        assert(dependency->srcAccessMask == (VK_ACCESS_MEMORY_WRITE_BIT | VK_ACCESS_HOST_WRITE_BIT));
+        assert(dependency->dstAccessMask == (VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT | VK_ACCESS_HOST_READ_BIT));
+    }
     ++mock.barriers;
+}
+static void copy_buffer(VkCommandBuffer command, VkBuffer src, VkBuffer dst, uint32_t count, const VkBufferCopy *regions) {
+    (void)command; (void)src; (void)dst;
+    assert(count == 1 && regions->size == 16);
+    ++mock.copies;
+}
+static void fill_buffer(VkCommandBuffer command, VkBuffer dst, uint64_t offset, uint64_t size, uint32_t data) {
+    (void)command; (void)dst; (void)offset; (void)size; (void)data;
+    ++mock.fills;
+    mock.last_fill_barrier = mock.barriers;
 }
 static void bind_pipeline(VkCommandBuffer command, int32_t point, VkPipeline pipeline) {
     (void)command; (void)point; (void)pipeline;
@@ -317,6 +334,92 @@ static void mixed_reuse(doe_vk_context *context) {
     if (TEST_PROFILE) doe_vk_descriptor_blocks_clear(context);
 }
 
+static void buffer_dependencies(doe_vk_context *context) {
+    context->vk.vkCmdCopyBuffer = copy_buffer;
+    context->vk.vkCmdFillBuffer = fill_buffer;
+    context->caps.uniform_offset_alignment = 16;
+    context->caps.max_uniform_buffer_range = 256;
+    const uint32_t usage = DOE_VK_BUFFER_STORAGE | DOE_VK_BUFFER_UNIFORM | DOE_VK_BUFFER_COPY_SRC | DOE_VK_BUFFER_COPY_DST;
+    doe_vk_buffer a = {.context = context, .references = 1, .usage = usage, .size = 256, .buffer = 81};
+    doe_vk_buffer b = a, c = a, lazy = a;
+    b.buffer = 82;
+    c.buffer = 83;
+    lazy.buffer = 84;
+    lazy.native_size = 256;
+    lazy.needs_zero = true;
+    doe_vk_commands first = {.context = context, .state = DOE_VK_RECORDING, .uses_active = true};
+    doe_vk_commands second = first;
+    doe_vk_pipeline read = {.context = context, .references = 1, .binding_count = 2, .group_count = 1,
+        .bindings = {{0, 0, DOE_VK_BINDING_READ_ONLY_STORAGE}, {0, 1, DOE_VK_BINDING_UNIFORM}}};
+    doe_vk_pipeline write = read;
+    write.bindings[0].kind = DOE_VK_BINDING_STORAGE;
+    write.bindings[1].kind = DOE_VK_BINDING_READ_ONLY_STORAGE;
+    const doe_vk_buffer_binding ranges[] = {{&a, 0, 64}, {&a, 64, 64}};
+    unsigned expected = mock.barriers;
+    const unsigned allocated = mock.sets_allocated;
+    assert(doe_vk_commands_dispatch(&first, &read, ranges, 2, 1, 1, 1) == DOE_VK_OK);
+    ++expected; /* First command orders earlier submissions, even for reads. */
+    assert(doe_vk_commands_dispatch(&first, &read, ranges, 2, 1, 1, 1) == DOE_VK_OK);
+    assert(doe_vk_commands_copy(&first, &a, 0, &b, 0, 16) == DOE_VK_OK);
+    assert(doe_vk_commands_fill(&first, &c, 0, 16, 0) == DOE_VK_OK);
+    assert(mock.barriers == expected && mock.sets_allocated == allocated + 1);
+
+    /* A write after reads orders the entire dispatch. A later read binding
+     * of the same buffer must not hide that write from the next dispatch. */
+    assert(doe_vk_commands_dispatch(&first, &write, ranges, 2, 1, 1, 1) == DOE_VK_OK);
+    ++expected;
+    assert(mock.barriers == expected && (TEST_PROFILE || mock.last_per_type == 2));
+    assert(doe_vk_commands_dispatch(&first, &read, ranges, 2, 1, 1, 1) == DOE_VK_OK);
+    ++expected;
+    assert(mock.barriers == expected);
+    assert(doe_vk_commands_fill(&first, &b, 0, 16, 0) == DOE_VK_OK);
+    assert(mock.barriers == expected);
+    /* Destination conflict must also move the source read to the new interval. */
+    assert(doe_vk_commands_copy(&first, &c, 0, &b, 0, 16) == DOE_VK_OK);
+    assert(doe_vk_commands_fill(&first, &c, 0, 16, 0) == DOE_VK_OK);
+    expected += 2;
+    assert(mock.barriers == expected);
+    assert(doe_vk_commands_copy(&first, &a, 0, &a, 16, 16) == DOE_VK_OK);
+    assert(doe_vk_commands_copy(&first, &a, 0, &b, 0, 16) == DOE_VK_OK);
+    ++expected;
+    assert(mock.barriers == expected);
+    assert(doe_vk_commands_copy(&first, &lazy, 0, &c, 0, 16) == DOE_VK_OK);
+    assert(mock.last_fill_barrier == expected && mock.fills == 4 && mock.copies == 5);
+    ++expected;
+    assert(mock.barriers == expected && lazy.zero_owner == &first);
+
+    /* The only access to b in this dispatch is as a uniform. */
+    const doe_vk_buffer_binding uniform[] = {{&a, 0, 64}, {&b, 0, 64}};
+    assert(doe_vk_commands_copy(&first, &a, 0, &b, 0, 16) == DOE_VK_OK);
+    assert(mock.barriers == expected);
+    assert(doe_vk_commands_dispatch(&first, &read, uniform, 2, 1, 1, 1) == DOE_VK_OK);
+    ++expected;
+    assert(mock.barriers == expected);
+    assert(doe_vk_commands_fill(&first, &c, 0, 16, 0) == DOE_VK_OK);
+    assert(mock.barriers == expected);
+
+    /* Interleaved recordings overwrite the same buffer's stamps. Neither can
+     * borrow a dependency from the other, even if submitted in reverse order. */
+    assert(doe_vk_commands_fill(&second, &c, 0, 16, 0) == DOE_VK_OK);
+    assert(doe_vk_commands_copy(&first, &c, 0, &a, 0, 16) == DOE_VK_OK);
+    assert(doe_vk_commands_copy(&second, &c, 0, &a, 0, 16) == DOE_VK_OK);
+    expected += 3;
+    assert(mock.barriers == expected);
+    doe_vk_barrier(&second); /* Untracked work needs a dependency on both sides. */
+    assert(doe_vk_commands_fill(&second, &b, 0, 16, 0) == DOE_VK_OK);
+    expected += 2;
+    assert(mock.barriers == expected);
+    context->buffer_epoch = UINT64_MAX - 1;
+    for (unsigned i = 0; i < 3; ++i)
+        assert(doe_vk_commands_dispatch(&first, &read, ranges, 2, 1, 1, 1) == DOE_VK_OK);
+    assert(mock.barriers == expected + 3 && context->buffer_epoch == UINT64_MAX);
+    release_uses(&second);
+    release_uses(&first);
+    if (TEST_PROFILE) doe_vk_descriptor_blocks_clear(context);
+    assert(a.references == 1 && b.references == 1 && c.references == 1 && lazy.references == 1);
+    puts("PASS Vulkan buffer dependencies, interleaved recorders, implicit clear, reused descriptors and epoch saturation");
+}
+
 int main(void) {
     doe_vk_context context = { .references = 1 };
     context.caps.resource_profile = TEST_PROFILE;
@@ -381,6 +484,7 @@ int main(void) {
     assert(buffer.recorded_uses == 0 && buffer.references == 1);
     graphics_reuse(&context);
     mixed_reuse(&context);
+    buffer_dependencies(&context);
     if (TEST_REUSE) cross_recording_reuse_and_eviction();
     printf("PASS identical consecutive buffer dispatches share descriptor sets; ranges, pipelines and validation stay per dispatch; %s\n",
         TEST_REUSE ? "DESCRIPTOR_REUSE: 32-set blocks, cross-recording cache, synchronous eviction, zero-free pool clear" :

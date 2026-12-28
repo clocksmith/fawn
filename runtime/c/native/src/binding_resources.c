@@ -37,7 +37,9 @@ bool native_vulkan_binding_layout(const native_pipeline *pipeline, doe_vk_bindin
         doe_vk_binding_kind kind;
         switch (binding.kind) {
         case DOE_BIND_BUFFER:
-            kind = binding.buffer_type == WGPUBufferBindingType_Uniform ? DOE_VK_BINDING_UNIFORM : DOE_VK_BINDING_STORAGE;
+            if (binding.buffer_type == WGPUBufferBindingType_Uniform) kind = DOE_VK_BINDING_UNIFORM;
+            else if (binding.buffer_type == WGPUBufferBindingType_ReadOnlyStorage) kind = DOE_VK_BINDING_READ_ONLY_STORAGE;
+            else kind = DOE_VK_BINDING_STORAGE;
             break;
         case DOE_BIND_TEXTURE:
         case DOE_BIND_EXTERNAL_TEXTURE: kind = DOE_VK_BINDING_SAMPLED_TEXTURE; break;

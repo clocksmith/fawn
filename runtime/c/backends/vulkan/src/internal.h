@@ -82,6 +82,7 @@ struct doe_vk_context {
     } command_spares[DOE_VK_COMMAND_SPARES];
     uint32_t command_spare_count;
     uint64_t write_mark; /* Last mark a pass in writes.c took. */
+    uint64_t buffer_epoch; /* Last buffer access interval across all recorders. */
 };
 enum { DOE_VK_RETAINED_PIPELINES = 32 };
 /* Destroys released compute pipelines; the context is releasing its device. */
@@ -131,6 +132,7 @@ struct doe_vk_buffer {
     bool evict_requested; /* destroy(): no new use, and the memory goes with the last recorded one. */
     doe_vk_commands *zero_owner;
     uint64_t write_mark, write_low, write_high; /* Scratch of one pass in writes.c. */
+    uint64_t read_epoch, write_epoch;
 };
 struct doe_vk_pipeline {
     doe_vk_context *context;
@@ -205,6 +207,7 @@ struct doe_vk_commands {
     VkCommandBuffer command;
     VkFence fence;
     uint64_t timeline_value;
+    uint64_t buffer_epoch; /* Zero requires a full dependency before tracked work. */
     doe_vk_buffer_use *buffers;
     doe_vk_dispatch_use *dispatches;
     /* Last compute immediates pushed (doe_vk_commands_set_immediates). An
@@ -236,6 +239,12 @@ doe_vk_status doe_vk_use_buffer(doe_vk_commands *commands, doe_vk_buffer *buffer
 /* full_write: the next command writes every byte, so no zero fill is needed. */
 doe_vk_status doe_vk_use_written_buffer(doe_vk_commands *commands, doe_vk_buffer *buffer, bool full_write);
 void doe_vk_barrier(doe_vk_commands *commands);
+typedef struct doe_vk_buffer_access {
+    doe_vk_buffer *buffer;
+    bool write;
+} doe_vk_buffer_access;
+/* All buffers are validated and leased. Pass every access of one command together. */
+void doe_vk_sync_buffers(doe_vk_commands *commands, const doe_vk_buffer_access *accesses, size_t count);
 doe_vk_status doe_vk_recording(doe_vk_commands *commands);
 void doe_vk_textures_complete(doe_vk_commands *commands, doe_vk_status status);
 void doe_vk_textures_release(doe_vk_commands *commands);
@@ -271,6 +280,13 @@ void doe_vk_queries_detach(doe_vk_commands *commands);
 doe_vk_status doe_vk_queries_acquire(doe_vk_commands *commands);
 void doe_vk_queries_release(doe_vk_commands *commands);
 uint32_t doe_vk_descriptor_type(doe_vk_binding_kind kind);
+/* Read-only and writable storage consume the same descriptor limits and pool. */
+static inline doe_vk_binding_kind doe_vk_descriptor_kind(doe_vk_binding_kind kind) {
+    return kind == DOE_VK_BINDING_READ_ONLY_STORAGE ? DOE_VK_BINDING_STORAGE : kind;
+}
+static inline bool doe_vk_buffer_kind(doe_vk_binding_kind kind) {
+    return kind == DOE_VK_BINDING_UNIFORM || doe_vk_descriptor_kind(kind) == DOE_VK_BINDING_STORAGE;
+}
 void doe_vk_dispatch_release(doe_vk_context *context, doe_vk_dispatch_use *use);
 doe_vk_status doe_vk_bind_dispatch(doe_vk_commands *commands,
     doe_vk_pipeline *pipeline, const doe_vk_buffer_binding *bindings,

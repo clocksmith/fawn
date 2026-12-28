@@ -5,6 +5,7 @@
 uint32_t doe_vk_descriptor_type(doe_vk_binding_kind kind) {
     switch (kind) {
         case DOE_VK_BINDING_UNIFORM: return VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
+        case DOE_VK_BINDING_READ_ONLY_STORAGE:
         case DOE_VK_BINDING_STORAGE: return VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
         case DOE_VK_BINDING_SAMPLED_TEXTURE: return VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
         case DOE_VK_BINDING_STORAGE_TEXTURE: return VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
@@ -62,6 +63,7 @@ static doe_vk_status validate_resources(doe_vk_commands *commands,
         doe_vk_status status;
         switch (bindings[i].kind) {
             case DOE_VK_BINDING_UNIFORM:
+            case DOE_VK_BINDING_READ_ONLY_STORAGE:
             case DOE_VK_BINDING_STORAGE:
                 status = validate_buffer(commands->context, bindings[i].kind, &bindings[i].value.buffer);
                 break;
@@ -138,7 +140,7 @@ static doe_vk_status descriptor_block(doe_vk_context *context, struct doe_vk_des
 static doe_vk_status use_pool(doe_vk_context *context,
     doe_vk_pipeline *pipeline, doe_vk_dispatch_use *use, VkDescriptorSet *sets) {
     uint32_t counts[5] = {0};
-    for (uint32_t i = 0; i < pipeline->binding_count; ++i) ++counts[(uint32_t)pipeline->bindings[i].kind];
+    for (uint32_t i = 0; i < pipeline->binding_count; ++i) ++counts[doe_vk_descriptor_kind(pipeline->bindings[i].kind)];
     VkDescriptorPoolSize sizes[5];
     uint32_t size_count = 0;
     for (uint32_t i = 0; i < 5; ++i) {
@@ -215,7 +217,7 @@ static bool same_use(const doe_vk_dispatch_use *use, const doe_vk_pipeline *pipe
     for (size_t i = 0; i < count; ++i) {
         const doe_vk_binding_resource *a = &use->bindings[i], *b = &bindings[i];
         if (a->kind != b->kind) return false;
-        if (a->kind == DOE_VK_BINDING_UNIFORM || a->kind == DOE_VK_BINDING_STORAGE) {
+        if (doe_vk_buffer_kind(a->kind)) {
             if (a->value.buffer.buffer != b->value.buffer.buffer || a->value.buffer.offset != b->value.buffer.offset ||
                 a->value.buffer.size != b->value.buffer.size) return false;
         } else if (a->kind == DOE_VK_BINDING_SAMPLER) {
@@ -229,7 +231,7 @@ static bool dispatch_references_resource(const doe_vk_dispatch_use *use, const v
     if ((const void *)use->pipeline == resource) return true;
     for (uint32_t i = 0; i < use->binding_count; ++i) {
         const doe_vk_binding_resource *b = &use->bindings[i];
-        if (b->kind == DOE_VK_BINDING_UNIFORM || b->kind == DOE_VK_BINDING_STORAGE) {
+        if (doe_vk_buffer_kind(b->kind)) {
             if ((const void *)b->value.buffer.buffer == resource) return true;
         } else if (b->kind == DOE_VK_BINDING_SAMPLER) {
             if ((const void *)b->value.sampler == resource) return true;
@@ -271,7 +273,7 @@ static doe_vk_status lease_dispatch_resources(doe_vk_commands *commands,
     for (size_t i = 0; i < count; ++i) {
         const doe_vk_binding_resource *binding = &bindings[i];
         doe_vk_status status;
-        if (binding->kind == DOE_VK_BINDING_UNIFORM || binding->kind == DOE_VK_BINDING_STORAGE) {
+        if (doe_vk_buffer_kind(binding->kind)) {
             status = doe_vk_use_buffer(commands, binding->value.buffer.buffer);
             if (status != DOE_VK_OK) return status;
         } else if (binding->kind == DOE_VK_BINDING_SAMPLER) {
@@ -287,9 +289,24 @@ static doe_vk_status lease_dispatch_resources(doe_vk_commands *commands,
     return DOE_VK_OK;
 }
 
+typedef enum dispatch_sync { SYNC_DEFERRED, SYNC_FULL, SYNC_DIRECT } dispatch_sync;
+
+static void sync_dispatch(doe_vk_commands *commands, const doe_vk_binding_resource *bindings, size_t count) {
+    doe_vk_buffer_access accesses[DOE_VK_MAX_BINDINGS];
+    for (size_t i = 0; i < count; ++i) {
+        if (!doe_vk_buffer_kind(bindings[i].kind)) {
+            doe_vk_barrier(commands);
+            return;
+        }
+        accesses[i] = (doe_vk_buffer_access){bindings[i].value.buffer.buffer,
+            bindings[i].kind == DOE_VK_BINDING_STORAGE};
+    }
+    doe_vk_sync_buffers(commands, accesses, count);
+}
+
 static doe_vk_status prepare_resources(doe_vk_commands *commands,
     doe_vk_pipeline *pipeline, const doe_vk_binding_resource *bindings, size_t count, doe_vk_dispatch_use **out,
-    bool synchronize) {
+    dispatch_sync sync) {
     doe_vk_status status = validate_resources(commands, pipeline, bindings, count);
     if (status != DOE_VK_OK) return doe_vk_poison(commands, status);
     doe_vk_context *context = commands->context;
@@ -349,7 +366,7 @@ static doe_vk_status prepare_resources(doe_vk_commands *commands,
             .descriptorCount = 1,
             .descriptorType = doe_vk_descriptor_type(binding->kind)
         };
-        if (binding->kind == DOE_VK_BINDING_UNIFORM || binding->kind == DOE_VK_BINDING_STORAGE) {
+        if (doe_vk_buffer_kind(binding->kind)) {
             buffers[i] = (VkDescriptorBufferInfo){ binding->value.buffer.buffer->buffer,
                 binding->value.buffer.offset, binding->value.buffer.size };
             writes[i].pBufferInfo = &buffers[i];
@@ -365,13 +382,14 @@ static doe_vk_status prepare_resources(doe_vk_commands *commands,
     if (count != 0) context->vk.vkUpdateDescriptorSets(context->device, (uint32_t)count, writes, 0, NULL);
     use->written = true;
 prepared:
-    if (synchronize) doe_vk_barrier(commands);
+    if (sync == SYNC_DIRECT) sync_dispatch(commands, bindings, count);
+    else if (sync == SYNC_FULL) doe_vk_barrier(commands);
     for (size_t i = 0; i < count; ++i) {
         if (use->views[i] == NULL) continue;
         doe_vk_texture_use *texture_use = NULL;
         status = doe_vk_use_texture(commands, use->views[i]->texture, &texture_use);
         if (status != DOE_VK_OK) return doe_vk_poison(commands, status);
-        if (synchronize || texture_use->layout != VK_IMAGE_LAYOUT_GENERAL)
+        if (sync != SYNC_DEFERRED || texture_use->layout != VK_IMAGE_LAYOUT_GENERAL)
             doe_vk_texture_transition(commands, texture_use, VK_IMAGE_LAYOUT_GENERAL);
     }
     *out = use;
@@ -380,17 +398,17 @@ prepared:
 
 doe_vk_status doe_vk_prepare_resources(doe_vk_commands *commands, doe_vk_pipeline *pipeline,
     const doe_vk_binding_resource *bindings, size_t count, doe_vk_dispatch_use **out) {
-    return prepare_resources(commands, pipeline, bindings, count, out, true);
+    return prepare_resources(commands, pipeline, bindings, count, out, SYNC_FULL);
 }
 doe_vk_status doe_vk_prepare_resources_unsynchronized(doe_vk_commands *commands, doe_vk_pipeline *pipeline,
     const doe_vk_binding_resource *bindings, size_t count, doe_vk_dispatch_use **out) {
-    return prepare_resources(commands,pipeline,bindings,count,out,false);
+    return prepare_resources(commands, pipeline, bindings, count, out, SYNC_DEFERRED);
 }
 
 doe_vk_status doe_vk_prepare_graphics_resources(doe_vk_commands *commands, doe_vk_pipeline *pipeline,
     const doe_vk_binding_resource *bindings, size_t count, doe_vk_dispatch_use **out) {
     if (!pipeline || !pipeline->graphics) return doe_vk_poison(commands, DOE_VK_INVALID_ARGUMENT);
-    return prepare_resources(commands, pipeline, bindings, count, out, false);
+    return prepare_resources(commands, pipeline, bindings, count, out, SYNC_DEFERRED);
 }
 
 void doe_vk_bind_prepared_resources_since(doe_vk_commands *commands, const doe_vk_dispatch_use *use,
@@ -411,7 +429,7 @@ void doe_vk_bind_prepared_resources(doe_vk_commands *commands, const doe_vk_disp
 doe_vk_status doe_vk_bind_resources(doe_vk_commands *commands,
     doe_vk_pipeline *pipeline, const doe_vk_binding_resource *bindings, size_t count) {
     doe_vk_dispatch_use *use = NULL;
-    doe_vk_status status = doe_vk_prepare_resources(commands, pipeline, bindings, count, &use);
+    doe_vk_status status = prepare_resources(commands, pipeline, bindings, count, &use, SYNC_DIRECT);
     if (status != DOE_VK_OK) return status;
     doe_vk_bind_prepared_resources(commands, use);
     return DOE_VK_OK;
@@ -423,7 +441,7 @@ doe_vk_status doe_vk_bind_dispatch(doe_vk_commands *commands,
         (count != 0 && bindings == NULL)) return doe_vk_poison(commands, DOE_VK_INVALID_ARGUMENT);
     doe_vk_binding_resource resources[DOE_VK_MAX_BINDINGS];
     for (size_t i = 0; i < count; ++i) {
-        if (pipeline->bindings[i].kind != DOE_VK_BINDING_UNIFORM && pipeline->bindings[i].kind != DOE_VK_BINDING_STORAGE)
+        if (!doe_vk_buffer_kind(pipeline->bindings[i].kind))
             return doe_vk_poison(commands, DOE_VK_INVALID_ARGUMENT);
         resources[i].kind = pipeline->bindings[i].kind;
         resources[i].value.buffer = bindings[i];

@@ -16,7 +16,7 @@ static doe_vk_status validate_layout(const doe_vk_context *context,
             if (layout[i].group == layout[j].group && layout[i].binding == layout[j].binding)
                 return DOE_VK_INVALID_ARGUMENT;
         }
-        ++counts[(uint32_t)layout[i].kind];
+        ++counts[doe_vk_descriptor_kind(layout[i].kind)];
         if (layout[i].group + 1 > group_count) group_count = layout[i].group + 1;
     }
     const VkPhysicalDeviceLimits *limits = &context->properties.limits;
