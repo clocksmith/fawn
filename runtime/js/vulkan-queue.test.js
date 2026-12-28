@@ -5,6 +5,7 @@ import { DRIVER_ERROR } from './driver-contract.js';
 import { VulkanDriver } from './vulkan-driver.js';
 
 const READ_MS = 0.025;
+const MAX_CLOCK_CHECKS = 100; // A lost device stops advancing the fake clock. Fail a spin instead of hanging.
 
 function withSubmission(name, run) {
   test(name, async () => {
@@ -21,7 +22,11 @@ function withSubmission(name, run) {
     const driver = new VulkanDriver(native, adapter, { onLost: reason => host.losses.push(reason) });
     const { now } = performance;
     try {
-      performance.now = () => host.reads * READ_MS;
+      let checks = 0;
+      performance.now = () => {
+        assert.ok(++checks <= MAX_CLOCK_CHECKS, 'the queue kept checking the clock after progress stopped');
+        return host.reads * READ_MS;
+      };
       driver.queue.hasSubmitted();
       await run(driver, host);
     } finally {
