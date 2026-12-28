@@ -2,7 +2,7 @@
  * Publish metadata measured by the actual HLSL declaration/entry owners. */
 #include "text_internal.h"
 
-bool compiler_text_hlsl(Source *source, uint32_t selected, DoeTargetScratch scratch,
+bool compiler_text_hlsl(Source *source, uint32_t selected, DoeTargetScratch scratch, bool prepared_specialization,
     DoeCompilerHlslBindingV11 *bindings, DoeCompilerHlslEntryV11 *entries, TextTargetResult *result) {
     const CompilerWorkspace *c = source->compiler;
     *result = (TextTargetResult){0};
@@ -11,7 +11,8 @@ bool compiler_text_hlsl(Source *source, uint32_t selected, DoeTargetScratch scra
     const bool profile = sampling && sampling->translation && sampling->translation->hlsl_profile;
     DoeHlslResult measured;
     if (doe_hlsl_emit_metadata(source, c, selected, scratch,
-            (DoeHlslMetadata){.bindings=bindings,.entries=entries,.profile_requirements=profile},
+            (DoeHlslMetadata){.bindings=bindings,.entries=entries,.profile_requirements=profile,
+                .prepared_specialization=prepared_specialization},
             &measured) != DOE_COMPILER_OK) return false;
     result->required_bytes = measured.required_bytes;
     if (profile) {

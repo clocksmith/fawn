@@ -80,9 +80,9 @@ a C ABI.
   own reference. RTV/DSV/clear views keep their per-use owners.
   `test_windows_descriptor_ring.c` and `test_windows_sampled.c` are the
   official-SDK CPU controls.
-- Entries that bind raw storage (compiler flags STORAGE_SIZES or RAW_STORAGE)
-  get one root CBV at b2, space7 holding a uint per canonical resource: each
-  storage binding's exact bound range size, zero elsewhere. The table is written
+- Entries with the compiler flag STORAGE_SIZES get one root CBV at b2, space7.
+  Each canonical resource has one uint holding its exact storage binding size
+  or zero for other resources. RAW_STORAGE alone needs no size table. The table is written
   into 256-byte slots of a persistently mapped 64 KiB UPLOAD arena owned by the
   descriptor ring (the first ring's is created with the device, like its heap),
   taken and returned with the use's descriptor range, instead of a buffer created
@@ -889,9 +889,9 @@ physical-GPU qualification.
 
 Compute and graphics roots now bind actual b1/space7 32-bit root constants from
 canonical immutable command snapshots. Required-byte masks reject missing values
-before recording. Raw half-containing storage uses real R32_TYPELESS RAW SRV/UAV
-views, with physical extent rounded4 only within the allocation. Exact logical
-binding lengths are uploaded into b2/space7 at canonical resource indices, with
+before recording. Byte-addressed storage uses R32_TYPELESS RAW SRV/UAV views,
+with physical extent rounded up to four bytes within the allocation. When
+STORAGE_SIZES is set, b2/space7 holds logical lengths at canonical resource indices, with
 unused slots zero and table extent matching compiler metadata. The upload resource
 belongs to the existing descriptor-use retirement list, including unknown fences.
 True native16 admission checks queried OPTIONS4 and SM6.2; wave admission checks

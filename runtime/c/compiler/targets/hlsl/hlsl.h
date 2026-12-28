@@ -11,7 +11,7 @@
  * an exact byte span, not NUL terminated. NULL/zero measures; failure leaves output
  * bytes alone. selected_entry chooses one entry. NO_ID produces an entry bundle:
  * compile with DOE_HLSL_ENTRY set to the entry index, not all sections together.
- * Buffers use 4-byte StructuredBuffer<uint> views; CBVs preserve WGSL byte offsets.
+ * Storage uses four-byte structured words or raw byte offsets. CBVs preserve WGSL byte offsets.
  * Dispatch metadata, when required, follows retained b0, space7 uint3 + padding.
  * Graphics requires the shared Source stage workspace and maps its typed leaves;
  * invariant output is unsupported without qualified target compilation policy.
@@ -35,7 +35,10 @@ typedef struct {
     DoeCompilerHlslBindingV11 *bindings;
     DoeCompilerHlslEntryV11 *entries;
     bool profile_requirements; /* Only the explicit V19 facade requests certification. */
+    bool prepared_specialization; /* Selected ABI20 pipeline. Legacy serializers keep their binding layout. */
 } DoeHlslMetadata;
+DoeCompilerStatus doe_hlsl_emit_mode(Source *, const CompilerWorkspace *, uint32_t selected_entry,
+    DoeTargetScratch scratch, bool prepared_specialization, char *output, size_t capacity, DoeHlslResult *result);
 DoeCompilerStatus doe_hlsl_emit(Source *, const CompilerWorkspace *, uint32_t selected_entry, DoeTargetScratch scratch,
                                 char *output, size_t capacity, DoeHlslResult *result);
 DoeCompilerStatus doe_hlsl_emit_metadata(Source *, const CompilerWorkspace *, uint32_t selected_entry,

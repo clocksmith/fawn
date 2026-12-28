@@ -119,7 +119,8 @@ static bool text_spans(Source *s, uint32_t target, uint32_t flags, const TextOut
 }
 static bool lower_text(uint32_t target_kind, Source *source, const DoeCompilerTextCapacities *caps, const TextLayout *layout,
     const DoeCompilerEntrySelectionV5 *selection, uint32_t flags, const TextOutputs *outputs,
-    DoeCompilerTextResult *result, CompilerMetadata *metadata, uint32_t *selected, bool dense_metal) {
+    DoeCompilerTextResult *result, CompilerMetadata *metadata, uint32_t *selected, bool dense_metal,
+    bool prepared_specialization) {
     CompilerWorkspace *c = source->compiler;
     unsigned char *memory = (unsigned char *)c;
     DoeTargetScratch scratch = {memory + layout->closure, layout->closure_bytes};
@@ -134,7 +135,7 @@ static bool lower_text(uint32_t target_kind, Source *source, const DoeCompilerTe
             compiler_text_metal(source, *selected, scratch,
                 (DoeCompilerTextBindingV10 *)(memory + layout->bindings),
                 (DoeCompilerTextEntryV10 *)(memory + layout->entries), &target) :
-            compiler_text_hlsl(source, *selected, scratch,
+            compiler_text_hlsl(source, *selected, scratch, prepared_specialization,
                 (DoeCompilerHlslBindingV11 *)(memory + layout->bindings),
                 (DoeCompilerHlslEntryV11 *)(memory + layout->entries), &target)) ||
         !reflect_prepare(source, c, &typed) ||
@@ -177,8 +178,8 @@ static bool lower_text(uint32_t target_kind, Source *source, const DoeCompilerTe
             written_bytes = written.written_bytes;
         } else {
             DoeHlslResult written;
-            if (doe_hlsl_emit(source, c, *selected, scratch, (char *)memory + layout->text,
-                    caps->text_bytes, &written) != DOE_COMPILER_OK) return false;
+            if (doe_hlsl_emit_mode(source, c, *selected, scratch, prepared_specialization,
+                    (char *)memory + layout->text, caps->text_bytes, &written) != DOE_COMPILER_OK) return false;
             written_bytes = written.written_bytes;
         }
         if (written_bytes != target.required_bytes)
@@ -263,7 +264,8 @@ static DoeCompilerStatus compile_text(uint32_t target,
     CompilerMetadata metadata;
     uint32_t selected = NO_ID;
     const bool lowered = compiler_analyze(&context, c, &environment) &&
-        lower_text(target, &context, capacities, &layout, selection, flags, outputs, result, &metadata, &selected, dense_metal);
+        lower_text(target, &context, capacities, &layout, selection, flags, outputs, result, &metadata, &selected, dense_metal,
+            prepared && prepared->options.kind == DOE_COMPILER_PREPARE_SPECIALIZED);
     const bool restored = numeric_environment_end(&context, &environment);
     if (!lowered || !restored) return finish(module->diagnostic.status, saved_errno);
     result->target = target;
@@ -461,8 +463,8 @@ DoeCompilerStatus compiler_publish_text(CompilerPrepared *prepared,
             written = emitted_text.written_bytes;
         } else {
             DoeHlslResult emitted_text;
-            emitted = doe_hlsl_emit(source, source->compiler, prepared->selected, closure,
-                scratch, scratch_size, &emitted_text) == DOE_COMPILER_OK;
+            emitted = doe_hlsl_emit_mode(source, source->compiler, prepared->selected, closure,
+                prepared->options.kind == DOE_COMPILER_PREPARE_SPECIALIZED, scratch, scratch_size, &emitted_text) == DOE_COMPILER_OK;
             written = emitted_text.written_bytes;
         }
         if (emitted && written != result->required_text_bytes)

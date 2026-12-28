@@ -460,15 +460,20 @@ static void test_target_rejection(void) {
         "struct Params{count:u32,} @group(1) @binding(0) var<uniform> params:Params;"
         "@group(0) @binding(0) var<storage,read_write> output:array<u32>;"
         "@compute @workgroup_size(1) fn dispatch(@builtin(num_workgroups) groups:vec3u){output[0]=groups.x+params.count;}",
-        "@compute @workgroup_size(1,1,65) fn oversized(){}"
+        "@compute @workgroup_size(1,1,65) fn oversized(){}",
+        "@group(0) @binding(2) var<uniform> params:vec4u;"
+        "@group(0) @binding(0) var<storage,read_write> output:array<vec4u>;"
+        "@compute @workgroup_size(1) fn main(){output[0]=max(params,vec4u(1));}"
     };
     for (size_t i = 0u; i < sizeof(sources) / sizeof(sources[0]); ++i) {
         Fixture *f = prepare(sources[i]);
-        if (i == 1u) f->module->resources[0].group = 7u;
+        if (i == 1u || i == 3u) f->module->resources[0].group = 7u;
         char output[32] = "intact";
         DoeHlslResult result;
-        assert(doe_hlsl_emit(&f->source, f->module, 0u, f->scratch, output, sizeof(output), &result) == DOE_COMPILER_UNSUPPORTED);
+        assert(doe_hlsl_emit_mode(&f->source, f->module, 0u, f->scratch, i == 3u,
+            output, sizeof(output), &result) == DOE_COMPILER_UNSUPPORTED);
         assert(strcmp(output, "intact") == 0 && result.required_bytes == 0u);
+        if (i == 3u) assert(strstr(f->diagnostic.message, "b2, space7"));
         release(f);
     }
 }

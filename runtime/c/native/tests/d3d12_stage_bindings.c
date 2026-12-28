@@ -2,6 +2,7 @@
  * Actual public compiler metadata and copied-row rejection; no SDK/device. */
 #include "../src/d3d12_binding_internal.h"
 #include "doe_compiler_hlsl.h"
+#include "doe_shader_hlsl_profile.h"
 #include <assert.h>
 #include <stdalign.h>
 #include <stdio.h>
@@ -91,6 +92,15 @@ static void raw_half_metadata(const doe_shader_options *options)
     caps.native_16bit_shader_ops=true; caps.shader_model=0x60; assert(!native_d3d12_capabilities(&map,&caps));
     DoeCompilerHlslEntryV11 row=view.hlsl_entries[0]; row.flags&=~DOE_COMPILER_HLSL_ENTRY_RAW_STORAGE;
     stage.view.hlsl_entries=&row; reject(&pipeline,&stage);
+    /* Only compute may bind raw 32-bit storage without native half support. */
+    DoeCompilerEntryV5 fragment=view.entries[0];
+    fragment.stage=DOE_COMPILER_STAGE_FRAGMENT;
+    stage.view.entries=stage.entry=&fragment;
+    row=view.hlsl_entries[0];
+    row.stage=fragment.stage;
+    assert(native_d3d12_stage_bindings_for(&pipeline,&stage,fragment.stage,&layout,&map));
+    row.flags&=~DOE_COMPILER_HLSL_ENTRY_NATIVE16;
+    assert(!native_d3d12_stage_bindings_for(&pipeline,&stage,fragment.stage,&layout,&map));
     doe_shader_release(shader);
 }
 /* Structured storage asks its view for its size. An entry that reads the size table takes
@@ -119,6 +129,94 @@ static void structured_size_metadata(const doe_shader_options *options)
     assert(layout.buffers[1].view==DOE_DX_STRUCTURED && layout.buffers[1].stride==4 && map.logical_size_indices[1]==1);
     assert(!(map.entry_flags & DOE_COMPILER_HLSL_ENTRY_RAW_STORAGE));
     doe_shader_release(shader);
+}
+/* No workgroup variables. Reachable atomics exclude FXC, ordinary vector copies
+ * retain its certified structured representation. */
+static void storage_profiles(const doe_shader_options *options)
+{
+    const char *sources[]={
+        "@group(0) @binding(0) var<storage,read_write> a:array<vec4u>;"
+        "@compute @workgroup_size(1) fn main(){a[0]=a[1];}",
+        "@group(0) @binding(0) var<storage,read_write> a:array<atomic<i32>>;"
+        "@compute @workgroup_size(1) fn main(){let old=atomicMin(&a[arrayLength(&a)-1u],-5);}"};
+    const DoeCompilerEntrySelectionV5 entry={DOE_COMPILER_SELECT_NAME,0,"main",4};
+    for (unsigned i=0;i<2;++i) {
+        doe_shader *module=NULL,*shader=NULL;
+        doe_shader_error error={0};
+        assert(doe_shader_create_module(options,0,sources[i],strlen(sources[i]),&module,&error)==DOE_SHADER_OK);
+        assert(doe_shader_specialize(module,&entry,NULL,0,&shader,&error)==DOE_SHADER_OK);
+        doe_shader_view view;
+        DoeCompilerHlslProfileV19 profile;
+        assert(doe_shader_borrow(shader,&view)==DOE_SHADER_OK && doe_shader_hlsl_profile(shader,&profile));
+        assert(view.hlsl_binding_count==1 && view.hlsl_entry_count==1);
+        if (!i) {
+            assert(profile.shader_model==501 && !view.hlsl_entries[0].flags && view.hlsl_bindings[0].stride==4);
+            assert(strstr(view.text,"RWStructuredBuffer<uint> r0") && strstr(view.text,"r0.GetDimensions("));
+        } else {
+            assert(profile.shader_model==600 && !view.hlsl_bindings[0].stride);
+            assert(view.hlsl_entries[0].flags==(DOE_COMPILER_HLSL_ENTRY_RAW_STORAGE |
+                DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES));
+            assert(strstr(view.text,"r0.InterlockedCompareExchange(offset") && strstr(view.text,"doe_storage_sizes[0u][0u]"));
+        }
+        doe_shader_release(shader);
+        doe_shader_release(module);
+    }
+}
+/* Use the retained specialization path that builds real compute pipelines. */
+static void vector_storage(const doe_shader_options *options)
+{
+    const char *source =
+        "struct Record { a:vec2i, b:vec3f, pad:u32, c:vec4u }"
+        "@group(0) @binding(0) var<storage,read> src:array<Record>;"
+        "@group(0) @binding(1) var<storage,read_write> dst:array<Record>;"
+        "@group(0) @binding(2) var<storage,read_write> fixed:Record;"
+        "var<workgroup> tile:vec4u;"
+        "@compute @workgroup_size(1) fn dynamic_main(@builtin(global_invocation_id) id:vec3u){"
+        "let v=src[id.x];tile=v.c;dst[id.y].a=v.a;dst[id.y].b=v.b;dst[id.y].c=tile;}"
+        "@compute @workgroup_size(1) fn fixed_main(){tile=fixed.c;fixed.c=tile+vec4u(1);}";
+    doe_shader *module=NULL;
+    doe_shader_error error={0};
+    assert(doe_shader_create_module(options,0,source,strlen(source),&module,&error)==DOE_SHADER_OK);
+    for (unsigned i=0;i<2;++i) {
+        const char *name=i ? "fixed_main" : "dynamic_main";
+        const DoeCompilerEntrySelectionV5 entry={DOE_COMPILER_SELECT_NAME,0,name,strlen(name)};
+        doe_shader *shader=NULL;
+        doe_shader_status status=doe_shader_specialize(module,&entry,NULL,0,&shader,&error);
+        if (status!=DOE_SHADER_OK) fprintf(stderr,"vector compile %d: %s\n",(int)status,error.diagnostic.message);
+        assert(status==DOE_SHADER_OK);
+        doe_shader_view view;
+        DoeCompilerHlslProfileV19 profile;
+        assert(doe_shader_borrow(shader,&view)==DOE_SHADER_OK);
+        assert(doe_shader_hlsl_profile(shader,&profile) && profile.shader_model==600);
+        native_pipeline pipeline={.binding_count=i ? 1u : 2u,.bindings={
+            {.group=0,.binding=i ? 2u : 0u,.kind=DOE_BIND_BUFFER,
+             .buffer_type=i ? WGPUBufferBindingType_Storage : WGPUBufferBindingType_ReadOnlyStorage},
+            {.group=0,.binding=1,.kind=DOE_BIND_BUFFER,.buffer_type=WGPUBufferBindingType_Storage}}};
+        native_stage stage={.view=view,.entry=&view.entries[0]};
+        native_d3d12_layout layout;
+        native_d3d12_compute map;
+        assert(native_d3d12_stage_bindings(&pipeline,&stage,&layout,&map));
+        assert(map.entry_flags==(DOE_COMPILER_HLSL_ENTRY_RAW_STORAGE |
+            (i ? 0u : DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES)));
+        assert(map.logical_size_count==(i ? 0u : view.counts.resources));
+        assert(native_d3d12_capabilities(&map,&(doe_dx_caps){.shader_model=0x60}));
+        for (size_t b=0;b<map.buffer_count;++b)
+            assert(layout.buffers[b].view==DOE_DX_RAW && !layout.buffers[b].stride);
+        assert(strstr(view.text,".Load4(offset)") && strstr(view.text,".Store4(offset,"));
+        assert((strstr(view.text,"register(b2, space7)")!=NULL)==!i);
+        if (!i) {
+            assert(strstr(view.text,"asint(r0.Load2(offset))") && strstr(view.text,".Store2(offset,"));
+            assert(strstr(view.text,"asfloat(r0.Load3(offset))") && strstr(view.text,".Store3(offset,"));
+            assert(strstr(view.text,"doe_storage_sizes[0u][0u]") && strstr(view.text,"doe_storage_sizes[0u][1u]"));
+            assert(strstr(view.text,"min(") && !strstr(view.text,"GetDimensions("));
+        }
+        DoeCompilerHlslEntryV11 row=view.hlsl_entries[0];
+        row.flags&=~DOE_COMPILER_HLSL_ENTRY_RAW_STORAGE;
+        stage.view.hlsl_entries=&row;
+        reject(&pipeline,&stage);
+        doe_shader_release(shader);
+    }
+    doe_shader_release(module);
 }
 static void external_metadata(const doe_shader_options *options)
 {
@@ -231,6 +329,8 @@ int main(int argc,char **argv)
     stage.view=view; stage.entry=&selected; reject(&pipeline,&stage);
     stage.entry=&view.entries[0];
     pipeline.bindings[4].buffer_type=WGPUBufferBindingType_ReadOnlyStorage; reject(&pipeline,&stage);
+    storage_profiles(&options);
+    vector_storage(&options);
     raw_half_metadata(&options);
     structured_size_metadata(&options);
     external_metadata(&options);
