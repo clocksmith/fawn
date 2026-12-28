@@ -77,3 +77,58 @@ node fit.mjs /tmp/spectral.json
 node score.mjs /tmp/spectral.json
 node --test ../../../tests/jinxycat-waveform.test.mjs
 ```
+
+## Digital audio only
+
+`digital.mjs` reads mono 16 kHz signed 16-bit little-endian PCM from stdin and
+writes the same format to stdout. Choose a lead of 5, 10, 20, 40, 80, 100, 250 or 500 ms.
+For a WAV file, for example, run
+
+```sh
+ffmpeg -v error -i input.wav -ar 16000 -ac 1 -f s16le - |
+  node digital.mjs 100 2>score.json |
+  ffmpeg -v error -f s16le -ar 16000 -ac 1 -i - forecast.wav
+```
+
+The first output block is available after 13 input blocks (65 ms) and predicts
+the samples starting at 65 ms plus the lead. To compare, align sample zero of the output
+with `firstTargetSample` in the input. The JSON score compares emitted PCM with the
+later target as it arrives, ignoring the final incomplete input block and predictions
+whose targets have yet to arrive. An all-zero target has no relative error score.
+
+## Measuring coverage
+
+`node score-samples.mjs samples.json --steady` counts cutoffs with a product of consecutive
+pitch correlations of at least 0.85, relative period change at most 0.005 and absolute
+energy slope at most 0.2. This exploratory selection uses only the prefix. It kept
+7,355 of 119,291 development cutoffs (6.17%). At 100 ms their pooled sample error
+decreased by just 0.057% versus silence. Even this subset gave no useful long lead.
+
+## Distribution of waveform error reduction
+
+At 100 ms lead, none of the 23,729 scored windows beat silence by more than 25%.
+
+`node distribution.mjs` uses identical non-overlapping 100 ms target windows at all leads,
+within the development segments. Each window contains 20 successive 5 ms predictions.
+The predictor receives only the preceding samples available at its cutoff. For scoring,
+5,549 windows below −60 dBFS RMS were excluded to avoid dividing by near-zero energy.
+For each retained window the reduction is 100 × (1 − squared error / target energy).
+A negative value means silence had less error. Each window counts equally here. The
+previous pooled score weights high-energy samples more heavily and uses different cutoffs.
+
+| Lead | 10th percentile | Median | 90th percentile | 99th percentile | Windows above 25% reduction |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 5 ms | −9.94% | 33.35% | 88.54% | 97.05% | 54.54% |
+| 10 ms | −11.83% | 14.43% | 76.86% | 92.88% | 43.30% |
+| 20 ms | −11.94% | 1.64% | 51.25% | 77.20% | 25.68% |
+| 40 ms | −6.03% | −0.03% | 14.94% | 38.41% | 4.23% |
+| 80 ms | −0.70% | −0.01% | 0.74% | 3.37% | 0% |
+| 100 ms | −0.52% | −0.01% | 0.43% | 1.86% | 0% |
+| 250 ms | −0.35% | −0.01% | 0.19% | 0.99% | 0% |
+| 500 ms | −0.64% | −0.005% | 0.26% | 1.39% | 0% |
+
+A proposed first engineering target at 100 ms is a nonnegative 10th percentile,
+at least 25% median reduction, and at least 75% at the 90th percentile. This aims
+for typical performance between today's 5 and 10 ms results with fewer bad misses.
+These numbers are a design choice. Demonstrating an audible lead requires a separate
+timed comparison of matching sounds, accounting for processing time and false starts.
