@@ -95,7 +95,7 @@ const fixtures = [
   [signed, 'first'],
   [signed, 'main'],
   [control, 'main'],
-];
+].map(([shader, entry], index) => ({ shader, entry, label: `fixture ${index} (entry point ${entry})` }));
 
 test('shader module validation resolves every declaration once and returns entry names in source order', () => {
   assert.deepEqual(validateWGSL(signed), ['first', 'main']);
@@ -320,10 +320,14 @@ test('invalid or unsupported shaders produce a source diagnostic on every target
       );
 });
 
-function run(program, args) {
+function run(label, program, args) {
   const result = spawnSync(program, args, { encoding: 'utf8' });
-  if (result.error) throw result.error;
-  assert.equal(result.status, 0, `${program}: ${result.stderr}`);
+  if (result.error) throw new Error(`${label}\n${result.error.message}`, { cause: result.error });
+  if (result.status !== 0) {
+    const reason = result.signal ?? `exit code ${result.status}`;
+    const output = [result.stdout, result.stderr].filter(Boolean).join('\n');
+    assert.fail(`${program} failed on ${label} with ${reason}\n${output}`);
+  }
   return result.stdout;
 }
 function tempCheck(check) {
@@ -351,12 +355,12 @@ hostTest(
   { skip: metalCompiler?.status !== 0 },
   () => {
     tempCheck((directory) => {
-      for (const [shader, entry] of fixtures) {
+      for (const { shader, entry, label } of fixtures) {
         const source = join(directory, 'shader.metal'),
           object = join(directory, 'shader.air');
         writeFileSync(source, compileWGSL(shader, entry).msl);
-        run(metalCompiler.stdout.trim(), ['-c', source, '-o', object]);
-        assert.ok(readFileSync(object).length > 0);
+        run(label, metalCompiler.stdout.trim(), ['-c', source, '-o', object]);
+        assert.ok(readFileSync(object).length > 0, label);
       }
     });
   },
@@ -367,11 +371,11 @@ hostTest(
   { skip: !hasSpirvTools },
   () => {
     tempCheck((directory) => {
-      for (const [shader, entry] of fixtures) {
+      for (const { shader, entry, label } of fixtures) {
         const path = join(directory, 'shader.spv');
         const { spirv } = compileWGSLToSPIRV(shader, entry);
         writeFileSync(path, new Uint8Array(spirv.buffer));
-        run('spirv-val', ['--target-env', 'vulkan1.1', path]);
+        run(label, 'spirv-val', ['--target-env', 'vulkan1.1', path]);
       }
     });
   },
@@ -382,16 +386,16 @@ hostTest(
   { skip: !process.env.DOE_JS_DXC && !available(dxc) },
   () => {
     tempCheck((directory) => {
-      for (const [shader, entry] of fixtures) {
+      for (const { shader, entry, label } of fixtures) {
         const { hlsl, targetProfile, entryPoint } = compileWGSLToHLSL(shader, entry);
         const source = join(directory, 'shader.hlsl');
         const object = join(directory, 'shader.dxil');
         writeFileSync(source, hlsl);
-        run(dxc, ['-HV', '2021', '-T', targetProfile, '-E', entryPoint, '-Fo', object, source]);
+        run(label, dxc, ['-HV', '2021', '-T', targetProfile, '-E', entryPoint, '-Fo', object, source]);
         const container = readFileSync(object);
-        assert.equal(container.subarray(0, 4).toString(), 'DXBC');
-        assert.ok(container.includes(Buffer.from('DXIL')));
-        assert.match(run(dxc, ['-dumpbin', object]), /doe_main/);
+        assert.equal(container.subarray(0, 4).toString(), 'DXBC', label);
+        assert.ok(container.includes(Buffer.from('DXIL')), label);
+        assert.match(run(label, dxc, ['-dumpbin', object]), /doe_main/, label);
       }
     });
   },
@@ -402,12 +406,12 @@ hostTest(
   { skip: !hasSpirvTools || (!process.env.DOE_JS_GLSLANG && !available(glslang)) },
   () => {
     tempCheck((directory) => {
-      for (const [shader, entry] of fixtures) {
+      for (const { shader, entry, label } of fixtures) {
         const { hlsl, entryPoint } = compileWGSLToHLSL(shader, entry);
         const source = join(directory, 'shader.comp.hlsl');
         const object = join(directory, 'shader.spv');
         writeFileSync(source, hlsl);
-        run(glslang, [
+        run(label, glslang, [
           '-D',
           '-V',
           '--target-env',
@@ -420,7 +424,7 @@ hostTest(
           object,
           source,
         ]);
-        run('spirv-val', ['--target-env', 'vulkan1.1', object]);
+        run(label, 'spirv-val', ['--target-env', 'vulkan1.1', object]);
       }
     });
   },
