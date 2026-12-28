@@ -415,6 +415,12 @@ static void check_sparse_bindings(state *s)
     WGPUPipelineLayoutDescriptor pipeline_layout_descriptor = {.bindGroupLayoutCount = 1, .bindGroupLayouts = &layout};
     WGPUPipelineLayout pipeline_layout = wgpuDeviceCreatePipelineLayout(s->device, &pipeline_layout_descriptor);
     assert(pipeline_layout);
+    /* The Vulkan tracker relies on binding 0 being read-only. An explicit
+     * layout cannot make a writable shader variable safe for concurrent reads. */
+    wgpuDevicePushErrorScope(s->device, WGPUErrorFilter_Validation);
+    assert(!try_compute(s, "@group(0) @binding(0) var<storage, read_write> a: array<u32>;"
+        "@compute @workgroup_size(1) fn main() { a[0] = 1u; }", pipeline_layout));
+    expect_validation(s);
     WGPUComputePipeline explicit_pipeline = try_compute(s, sparse, pipeline_layout);
     assert(explicit_pipeline);
     WGPUBuffer output = buffer(s, 512, WGPUBufferUsage_Storage | WGPUBufferUsage_CopySrc | WGPUBufferUsage_CopyDst);

@@ -74,7 +74,9 @@ each receipt before comparing providers on a machine with multiple adapters.
 
 GPU totals are means per measured step. The signed residual is the first to
 last timestamp interval minus the sum of the dispatch, clear and copy times.
-Gaps can include host waits, internal commands and scheduling. Intervals can
-overlap, and quantization can give a short operation zero duration. The
-report retains both effects. The difference in wall times includes process
+Gaps can include host waits, internal commands and scheduling. Independent
+Vulkan dispatches can overlap when they share a barrier. Their summed
+timestamps can change even when the application's wall time stays the same.
+Quantization can also give a short operation zero duration. The report
+retains both effects. The difference in wall times includes process
 variation. Use repeated runs to assess it. These results are diagnostic only.

@@ -401,9 +401,13 @@ static void buffer_dependencies(doe_vk_context *context) {
     /* Interleaved recordings overwrite the same buffer's stamps. Neither can
      * borrow a dependency from the other, even if submitted in reverse order. */
     assert(doe_vk_commands_fill(&second, &c, 0, 16, 0) == DOE_VK_OK);
-    assert(doe_vk_commands_copy(&first, &c, 0, &a, 0, 16) == DOE_VK_OK);
+    /* Use a destination untouched in this interval. A write to a or b
+     * would also conflict with the earlier dispatch, masking the lost stamp. */
+    assert(doe_vk_commands_copy(&first, &c, 0, &lazy, 0, 16) == DOE_VK_OK);
+    expected += 2;
+    assert(mock.barriers == expected);
     assert(doe_vk_commands_copy(&second, &c, 0, &a, 0, 16) == DOE_VK_OK);
-    expected += 3;
+    ++expected;
     assert(mock.barriers == expected);
     doe_vk_barrier(&second); /* Untracked work needs a dependency on both sides. */
     assert(doe_vk_commands_fill(&second, &b, 0, 16, 0) == DOE_VK_OK);
