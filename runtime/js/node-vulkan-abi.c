@@ -3,6 +3,10 @@
  *
  * A second thread waits for the device, so that JavaScript neither polls nor blocks. More threads make pipelines, because
  * drivers compile the shader then. They use no libuv, which Bun lacks. */
+/* glibc needs this before the first system header for MAP_ANONYMOUS in strict C11. */
+#if defined(__linux__) && !defined(_DEFAULT_SOURCE)
+#define _DEFAULT_SOURCE
+#endif
 #define DOE_WORKERS_IMPLEMENTATION
 #include "node-workers-abi.h"
 #include "vulkan-abi.h"
