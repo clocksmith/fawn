@@ -87,6 +87,7 @@ void hlsl_stage_input(HlslEmitter *, const IrInstruction *);
 void hlsl_block(HlslEmitter *, uint32_t *, unsigned, uint32_t, bool);
 bool hlsl_entry_resource(HlslEmitter *, uint32_t);
 bool hlsl_entry_workgroup(HlslEmitter *, uint32_t);
+bool hlsl_native_dimension(const HlslEmitter *, TypeId);
 bool hlsl_function_used(HlslEmitter *, uint32_t);
 void hlsl_float_pack_helpers(HlslEmitter *);
 void hlsl_float_pack_expression(HlslEmitter *, const IrInstruction *, NumericBuiltinKind);

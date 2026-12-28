@@ -242,11 +242,14 @@ static void workgroup_zero_leaf(HlslEmitter *e, uint32_t root, const ZeroFrame *
     hlsl_indent(e);
     hlsl_format(e, "w%u", root);
     uint32_t divisor = count;
+    bool native = true;
     for (uint32_t j = 0u; j < depth; ++j) {
         const TypeRecord *t = &c->types[path[j].type - IR_PRIMITIVE_COUNT];
+        native = native && hlsl_native_dimension(e, path[j].type);
         if (t->kind == TYPE_ARRAY) {
             divisor /= t->count;
-            hlsl_format(e, ".elements[(doe_z / %uu) %% %uu]", divisor, t->count);
+            if (!native) hlsl_text(e, ".elements");
+            hlsl_format(e, "[(doe_z / %uu) %% %uu]", divisor, t->count);
         } else hlsl_format(e, ".m%u", path[j].child - 1u);
     }
     hlsl_text(e, " = ");
@@ -358,14 +361,30 @@ static void entry_wrapper(HlslEmitter *e) {
     e->indent = 0u;
     hlsl_text(e, "}\n");
 }
-/* Entry inputs a context must carry: those the wrapper sources plus any input
- * a reachable function reads. Unread builtin fields are not declared. */
-static uint32_t context_inputs(HlslEmitter *e) {
+static bool array_type(const CompilerWorkspace *c, TypeId type) {
+    return type >= IR_PRIMITIVE_COUNT && type - IR_PRIMITIVE_COUNT < c->type_count &&
+        c->types[type - IR_PRIMITIVE_COUNT].kind == TYPE_ARRAY;
+}
+/* Only the leading dimensions of a groupshared object can be native. A row
+ * transferred as a value needs its DoeT wrapper, including all dimensions
+ * below it. Members of a structure likewise keep their declared value types. */
+bool hlsl_native_dimension(const HlslEmitter *e, TypeId type) {
+    return array_type(e->module, type) && !target_type_marked(&e->closure, type, 1u);
+}
+/* Gather reachable input fields and mark shared array values in the same pass.
+ * Resource helpers have finished with the type scratch. Each entry starts fresh. */
+static uint32_t prepare_context(HlslEmitter *e) {
     const CompilerWorkspace *c = e->module;
     const EntryRecord *entry = &c->entries[e->entry];
+    const bool shared = entry->state.resolved.workgroup_storage_bytes != 0u;
+    const char *error = NULL;
+    if (shared && !target_marks_begin(&e->closure, &e->traversal_left, &error)) {
+        hlsl_error(e, error);
+        return 0u;
+    }
     uint32_t mask = entry->source_input_mask;
     const bool group_waves = (mask & ((1u << INPUT_NUM_SUBGROUPS) | (1u << INPUT_SUBGROUP_ID))) != 0u;
-    if (entry->state.resolved.workgroup_storage_bytes != 0u || group_waves) mask |= 1u << INPUT_LOCAL_INDEX;
+    if (shared || group_waves) mask |= 1u << INPUT_LOCAL_INDEX;
     for (uint32_t f = 0u; f < c->function_count; ++f) {
         if (!hlsl_function_used(e, f)) continue;
         const FunctionRecord *function = &c->functions[f];
@@ -373,9 +392,31 @@ static uint32_t context_inputs(HlslEmitter *e) {
             const IrInstruction *ir = &c->instructions[i];
             if (ir->opcode == IR_INPUT && ir->operands.scalar.binding < c->entry_input_count)
                 mask |= 1u << (unsigned)c->entry_inputs[ir->operands.scalar.binding].kind;
+            if (shared && (ir->opcode == IR_ACCESS_LOAD || ir->opcode == IR_ACCESS_STORE) &&
+                ir->operands.access.category == ROOT_WORKGROUP && ir->operands.access.root < c->workgroup_count &&
+                c->workgroups[ir->operands.access.root].state.resolved.address_space == MODULE_WORKGROUP &&
+                array_type(c, ir->type)) e->closure.types[ir->type] = 1u;
         }
     }
     return mask;
+}
+static void shared_declaration(HlslEmitter *e, uint32_t root) {
+    TypeId type = e->module->workgroups[root].type;
+    uint32_t dimensions[TARGET_CLOSURE_DEPTH], depth = 0u;
+    while (hlsl_native_dimension(e, type)) {
+        if (depth == TARGET_CLOSURE_DEPTH) {
+            hlsl_error(e, "HLSL workgroup array exceeds bounded nesting");
+            return;
+        }
+        const TypeRecord *array = &e->module->types[type - IR_PRIMITIVE_COUNT];
+        dimensions[depth++] = array->count;
+        type = array->element;
+    }
+    hlsl_text(e, "groupshared ");
+    hlsl_type(e, type);
+    hlsl_format(e, " w%u", root);
+    for (uint32_t i = 0u; i < depth; ++i) hlsl_format(e, "[%u]", dimensions[i]);
+    hlsl_text(e, ";\n");
 }
 void hlsl_private_initialization(HlslEmitter *e) {
     const CompilerWorkspace *c = e->module;
@@ -403,7 +444,8 @@ void hlsl_functions(HlslEmitter *e) {
     if ((entry->source_input_mask & ((1u << INPUT_NUM_SUBGROUPS) | (1u << INPUT_SUBGROUP_ID))) != 0u)
         hlsl_text(e, "groupshared uint doe_wave_count;\n");
     hlsl_text(e, "struct DoeContext {\n");
-    const uint32_t inputs = context_inputs(e);
+    const uint32_t inputs = prepare_context(e);
+    if (e->failed) return;
     uint32_t fields = 0u;
     for (unsigned i = 0u; i <= INPUT_SUBGROUP_ID; ++i)
         if ((inputs & (1u << i)) != 0u) {
@@ -423,9 +465,7 @@ void hlsl_functions(HlslEmitter *e) {
     hlsl_text(e, "};\n");
     for (uint32_t i = 0u; i < c->workgroup_count; ++i) {
         if (!hlsl_entry_workgroup(e, i) || c->workgroups[i].state.resolved.address_space != MODULE_WORKGROUP) continue;
-        hlsl_text(e, "groupshared ");
-        hlsl_type(e, c->workgroups[i].type);
-        hlsl_format(e, " w%u;\n", i);
+        shared_declaration(e, i);
     }
     for (unsigned pass = 0u; pass < 2u; ++pass) {
         for (uint32_t i = 0u; i < c->function_count && !e->failed; ++i) {

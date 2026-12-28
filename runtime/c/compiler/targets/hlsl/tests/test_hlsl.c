@@ -205,14 +205,14 @@ static void test_workgroup(void) {
         "tile[lane]=lane;workgroupBarrier();output[lane]=tile[3u-lane];}";
     Fixture *f = prepare(source);
     char *text = emit(f, 0u);
-    has(text, "groupshared DoeT");
+    has(text, "groupshared uint w0[4];");
     /* Every invocation zeroes its strided share; no single-writer aggregate. */
     has(text, "for (uint doe_z = input4; doe_z < 4u;) {\n"
-        "        w0.elements[(doe_z / 1u) % 4u] = (uint)0;\n"
+        "        w0[(doe_z / 1u) % 4u] = (uint)0;\n"
         "        if (4u - doe_z <= 4u) break;\n"
         "        doe_z += 4u;\n    }\n    GroupMemoryBarrierWithGroupSync();");
     assert(strstr(text, "if (input4 == 0u)") == NULL);
-    has(text, "w0.elements[min(uint(");
+    has(text, "w0[min(uint(");
     free(text);
     release(f);
     /* Nested arrays flatten into one domain; struct members, vectors and
@@ -232,6 +232,70 @@ static void test_workgroup(void) {
         "        w0.m1.elements[(doe_z / 1u) % 53u] = (uint)0;");
     has(text, "for (uint doe_z = input4; doe_z < 1u;) {\n        w0.m2 = (uint)0;\n"
         "        if (1u - doe_z <= 24u) break;");
+    free(text);
+    release(f);
+}
+static void test_workgroup_dimensions(void) {
+    const char *source =
+        "alias Row=array<vec2u,3>;alias Tile=array<Row,5>;"
+        "var<workgroup> tile:Tile;var<private> p:Tile;"
+        "@group(0) @binding(0) var<storage,read_write> output:array<u32>;"
+        "fn save(){tile[1]=Row();}"
+        "@compute @workgroup_size(1) fn write_row(){save();output[0]=tile[1][2].x;}"
+        "@compute @workgroup_size(1) fn read_row(){let r=tile[3];output[0]=r[2].x;}"
+        "@compute @workgroup_size(1) fn read_all(){let t=tile;output[0]=t[3][2].x;}"
+        "@compute @workgroup_size(4) fn cells(@builtin(local_invocation_index)i:u32){"
+        "p[i][1]=tile[i][i];tile[i][i]=p[i][1];output[i]=p[i][1].x;}";
+    Fixture *f = prepare(source);
+    /* A whole row used by a helper or directly remains a value. The other
+     * dimension is still native, including in cooperative initialization. */
+    for (uint32_t i = 0u; i < 2u; ++i) {
+        char *text = emit(f, i);
+        has(text, "groupshared DoeT");
+        has(text, " w0[5];");
+        has(text, "w0[(doe_z / 3u) % 5u].elements[(doe_z / 1u) % 3u] = (uint2)0;");
+        if (i == 0u) {
+            has(text, "w0[1u] = v");
+            has(text, "w0[1u].elements[2u][0]");
+        } else has(text, " = w0[3u];");
+        free(text);
+    }
+    char *text = emit(f, 2u);
+    has(text, " w0;");
+    has(text, " = w0;");
+    has(text, "w0.elements[(doe_z / 3u) % 5u].elements[(doe_z / 1u) % 3u]");
+    free(text);
+    /* Other entries' copies and private roots of the same type must not
+     * change a cell-only entry's dimensions, clamps or initialization. */
+    text = emit(f, 3u);
+    has(text, "groupshared uint2 w0[5][3];");
+    has(text, "w0[(doe_z / 3u) % 5u][(doe_z / 1u) % 3u] = (uint2)0;");
+    has(text, " = w0[min(uint(");
+    has(text, ", 4u)][min(uint(");
+    has(text, ", 2u)] = v");
+    has(text, "ctx.w1.elements[min(uint(");
+    assert(!strstr(text, "w0.elements"));
+    free(text);
+    release(f);
+
+    /* The first wrapper ends native indexing, including any arrays inside
+     * the copied plane or a structure. Atomic targets share the same paths. */
+    f = prepare("struct Cell { values:array<u32,3> }"
+        "var<workgroup> cells:array<Cell,2>;"
+        "var<workgroup> words:array<array<atomic<u32>,3>,2>;"
+        "var<workgroup> tiles:array<array<array<u32,4>,3>,2>;"
+        "@group(0) @binding(0) var<storage,read_write> output:array<u32>;"
+        "@compute @workgroup_size(1) fn main(){"
+        "let plane=tiles[0];cells[1].values[2]=tiles[1][2][3];"
+        "output[0]=atomicAdd(&words[1][2],cells[1].values[2]+plane[2][3]);}");
+    text = emit(f, 0u);
+    has(text, "w0[1u].m0.elements[2u]");
+    has(text, "w0[(doe_z / 3u) % 2u].m0.elements[(doe_z / 1u) % 3u]");
+    has(text, "groupshared uint w1[2][3];");
+    has(text, "InterlockedAdd(w1[1u][2u],");
+    has(text, " = w2[0u];");
+    has(text, "w2[1u].elements[2u].elements[3u]");
+    has(text, "w2[(doe_z / 12u) % 2u].elements[(doe_z / 4u) % 3u].elements[(doe_z / 1u) % 4u]");
     free(text);
     release(f);
 }
@@ -528,6 +592,7 @@ int main(int argc, char **argv) {
     test_layout();
     test_definite_assignment();
     test_workgroup();
+    test_workgroup_dimensions();
     test_vectors_and_builtins();
     test_entries_and_rejection();
     test_float_remainder();

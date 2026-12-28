@@ -205,6 +205,7 @@ static bool direct_scalar(HlslEmitter *e, const IrInstruction *ir, const HlslPat
 }
 static void object_path(HlslEmitter *e, const IrInstruction *ir, const HlslPath *path) {
     const uint32_t root = ir->operands.access.root;
+    bool native = false;
     switch (ir->operands.access.category) {
         case ROOT_LOCAL:
             if (root >= e->module->local_count) hlsl_error(e, "Hlsl local root identity is invalid");
@@ -215,21 +216,25 @@ static void object_path(HlslEmitter *e, const IrInstruction *ir, const HlslPath 
             break;
         case ROOT_VALUE: hlsl_value(e, root); break;
         case ROOT_WORKGROUP:
-            if (root >= e->module->workgroup_count) hlsl_error(e, "Hlsl workgroup root identity is invalid");
-            if (root < e->module->workgroup_count &&
-                e->module->workgroups[root].state.resolved.address_space == MODULE_PRIVATE) hlsl_text(e, "ctx.");
+            if (root >= e->module->workgroup_count) {
+                hlsl_error(e, "Hlsl workgroup root identity is invalid");
+                return;
+            }
+            native = e->module->workgroups[root].state.resolved.address_space == MODULE_WORKGROUP;
+            if (e->module->workgroups[root].state.resolved.address_space == MODULE_PRIVATE) hlsl_text(e, "ctx.");
             hlsl_format(e, "w%u", root);
             break;
         default: hlsl_error(e, "Hlsl object root category has no implemented semantics"); break;
     }
     for (uint32_t i = path->count; i != 0u && !e->failed; --i) {
         const AccessStep *step = &e->module->accesses[path->steps[i - 1u]];
+        native = native && hlsl_native_dimension(e, step->input_type);
         if (step->kind == ACCESS_MEMBER) hlsl_format(e, ".m%u", step->index);
         else if (step->kind == ACCESS_COMPONENT) hlsl_format(e, "[%u]", step->index);
         else {
             const TypeRecord *input = path_input(e, step);
             if (input == NULL) return;
-            if (input->kind == TYPE_ARRAY) hlsl_text(e, ".elements");
+            if (input->kind == TYPE_ARRAY && !native) hlsl_text(e, ".elements");
             hlsl_text(e, "[");
             clamped_index(e, ir, step);
             hlsl_text(e, "]");
