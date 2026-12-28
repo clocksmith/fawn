@@ -120,6 +120,8 @@ typedef struct doe_vk_options {
  * dispatch use and host-written buffers in host-cached memory.
  * DESCRIPTOR_BLOCKS (vendorID 0x1002, any driver): dispatch sets come from
  * reusable FREE_DESCRIPTOR_SET context blocks.
+ * SHORT_BUNDLES (vendorID 0x1002): when the caller opts into sharing,
+ * the native queue caps the requested work items per recording at 16.
  * DEVICE_LOCAL_HOST_WRITES (vendorID 0x1002 and a large CPU-writable
  * device-local heap: the first DEVICE_LOCAL|HOST_VISIBLE|HOST_COHERENT type's
  * heap is at least DOE_VK_DEVICE_LOCAL_HOST_WRITE_HEAP_BYTES): buffers the host
@@ -133,9 +135,10 @@ enum {
     DOE_VK_RESOURCE_DESCRIPTOR_REUSE = 1u << 2,
     DOE_VK_RESOURCE_SUBALLOCATE_4MB = 1u << 3,
     DOE_VK_RESOURCE_CHUNKED_WC_WRITE = 1u << 4,
+    DOE_VK_RESOURCE_SHORT_BUNDLES = 1u << 5,
     DOE_VK_RESOURCE_AMD_CANDIDATE = DOE_VK_RESOURCE_DESCRIPTOR_REUSE |
         DOE_VK_RESOURCE_SUBALLOCATE_4MB | DOE_VK_RESOURCE_CHUNKED_WC_WRITE,
-    DOE_VK_RESOURCE_ALL_BITS = 0x1fu
+    DOE_VK_RESOURCE_ALL_BITS = 0x3fu
 };
 #define DOE_VK_DEVICE_LOCAL_HOST_WRITE_HEAP_BYTES (UINT64_C(4) << 30)
 

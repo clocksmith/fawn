@@ -39,6 +39,11 @@
  * says nothing about the first real pass. */
 #define BUNDLE_UNPROVEN 8u
 #define BUNDLE_GROWTH 4u
+/* Five applications on one integrated Radeon 8060S (RADV, Mesa 26.0.3).
+ * Across four MiniLM rounds the mean fell from 12.945 ms at 128 to 10.089 ms
+ * at 16. Discrete AMD GPUs and other AMD drivers were not measured.
+ * Intel Vulkan fluid ran faster at 128. */
+#define BUNDLE_VULKAN_ITEMS 16u
 /* Commit b7e1a3d602 says that more than this made applications slower on AMD's
  * Direct3D driver, because the GPU ran dry; it has the times with this value only. */
 #define BUNDLE_D3D12_ITEMS 16u
@@ -112,17 +117,21 @@ static bool enough(const native_device *device, uint64_t work)
     return device->bundle.item_ns && work > BUNDLE_ENOUGH_NS / device->bundle.item_ns;
 }
 
-static bool supported(const native_device *device)
+static uint32_t item_limit(const native_device *device)
 {
-    return device->backend.kind == WGPUBackendType_Vulkan || device->backend.kind == WGPUBackendType_D3D12 ||
-        device->backend.kind == WGPUBackendType_Metal;
+    if (device->backend.kind == WGPUBackendType_Vulkan)
+        return (device->backend.value.vulkan.caps.resource_profile & DOE_VK_RESOURCE_SHORT_BUNDLES) ?
+            BUNDLE_VULKAN_ITEMS : UINT32_MAX;
+    if (device->backend.kind == WGPUBackendType_D3D12) return BUNDLE_D3D12_ITEMS;
+    if (device->backend.kind == WGPUBackendType_Metal) return BUNDLE_METAL_ITEMS;
+    return 0;
 }
 
 static bool shares(const native_device *device)
 {
     if (device->backend.kind == WGPUBackendType_Metal &&
         !doe_mtl_context_orders_textures(device->backend.value.metal.context)) return false;
-    return supported(device) && device->bundle.limit > 1 && !device->bundle.forbidden &&
+    return item_limit(device) && device->bundle.limit > 1 && !device->bundle.forbidden &&
         !device->snapshot && !device->access_batch.kind && !native_journal_enabled();
 }
 
@@ -281,11 +290,10 @@ void native_bundle_forbid(native_device *device)
 bool doeNativeQueueBundle(WGPUQueue handle, uint32_t limit)
 {
     native_device *device = (native_device *)handle;
-    if (!device || !supported(device)) return false;
+    const uint32_t most = device ? item_limit(device) : 0;
+    if (!most) return false;
     native_lock(device);
     native_hand_over_quietly(device);
-    const uint32_t most = device->backend.kind == WGPUBackendType_D3D12 ? BUNDLE_D3D12_ITEMS :
-        device->backend.kind == WGPUBackendType_Metal ? BUNDLE_METAL_ITEMS : UINT32_MAX;
     device->bundle.limit = limit < most ? limit : most;
     native_unlock(device);
     return true;

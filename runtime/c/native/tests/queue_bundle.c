@@ -97,6 +97,20 @@ static native_device *begin(state *s, uint32_t limit)
     atomic_store(&recordings, 0);
     return device;
 }
+/* Exercise both vendors on one Vulkan driver. Change only the queue policy
+ * in the native view of the caps and leave the real memory policy alone. */
+static native_device *begin_profile(state *s, uint32_t limit, uint32_t vendor)
+{
+    native_device *device = begin(s, 0);
+    native_lock(device);
+    doe_vk_caps *caps = &device->backend.value.vulkan.caps;
+    const uint32_t selected = doe_vk_resource_profile_select(vendor, &device->backend.value.vulkan.context->memory);
+    const uint32_t mask = DOE_VK_RESOURCE_SHORT_BUNDLES;
+    caps->resource_profile = (caps->resource_profile & ~mask) | (selected & mask);
+    native_unlock(device);
+    assert(doeNativeQueueBundle(s->queue, limit));
+    return device;
+}
 /* What finished work took per item; 0: none has finished yet. */
 static void took(native_device *device, uint64_t ns)
 {
@@ -268,7 +282,7 @@ static void checks_stay_in_submit(void)
 static void limits_bound_a_recording(void)
 {
     state s;
-    native_device *device = begin(&s, 3);
+    native_device *device = begin_profile(&s, 3, 0x1002);
     WGPUBuffer source = plain(&s), destination = plain(&s);
     occupy(&s, device, source, destination);
     for (unsigned i = 1; i <= 6; ++i) {
@@ -311,7 +325,7 @@ static void limits_bound_a_recording(void)
 static void time_bounds_a_recording(void)
 {
     state s;
-    native_device *device = begin(&s, 104);
+    native_device *device = begin_profile(&s, 104, 0x8086);
     WGPUBuffer source = plain(&s), destination = plain(&s);
     occupy(&s, device, source, destination);
     static const struct { uint64_t item_ns; unsigned most; } cases[] = {
@@ -511,27 +525,27 @@ static WGPUCommandBuffer dispatch_groups(state *s, WGPUComputePipeline compute, 
     assert(commands);
     return commands;
 }
-/* Short work has finished, and then the first real pass comes. What a pipeline
- * has not done yet fills a recording with 8 dispatches, not with 128. */
-static void unproven_work_is_bounded(void)
+/* With the Node caller's request of 128, short recordings hold 16 proven
+ * dispatches. Both profiles hand over after 8 unproven dispatches. */
+static void unproven_work_is_bounded(uint32_t vendor, unsigned limit)
 {
     state s;
-    native_device *device = begin(&s, 128);
+    native_device *device = begin_profile(&s, 128, vendor);
     WGPUBuffer source = plain(&s), destination = plain(&s);
     WGPUBuffer indirect = buffer(&s, 12, WGPUBufferUsage_Indirect | WGPUBufferUsage_CopyDst);
     wgpuQueueWriteBuffer(s.queue, indirect, 0, (const uint32_t[3]){1, 1, 1}, 12);
     WGPUComputePipeline first = pipeline(&s, "@compute @workgroup_size(1) fn main() {}");
     WGPUComputePipeline second = pipeline(&s, "@compute @workgroup_size(2) fn main() {}");
     const struct { WGPUComputePipeline pipeline; uint32_t x, y; bool indirect; unsigned most; } steps[] = {
-        {first, 1, 1, false, 8}, {first, 1, 1, false, 128}, {first, 2, 2, false, 128}, /* four times as much */
-        {first, 17, 1, false, 8}, {first, 17, 4, false, 128}, {first, 1, 1, false, 128}, {first, 1, 1, true, 128},
-        {second, 1, 1, true, 8}, {second, 1, 1, true, 128}, {second, 2, 2, false, 128}, {second, 0, 1, false, 128},
+        {first, 1, 1, false, 8}, {first, 1, 1, false, limit}, {first, 2, 2, false, limit}, /* four times as much */
+        {first, 17, 1, false, 8}, {first, 17, 4, false, limit}, {first, 1, 1, false, limit}, {first, 1, 1, true, limit},
+        {second, 1, 1, true, 8}, {second, 1, 1, true, limit}, {second, 2, 2, false, limit}, {second, 0, 1, false, limit},
         {second, 17, 1, false, 8}};
     for (size_t i = 0; i < sizeof(steps) / sizeof(steps[0]); ++i) {
         WGPUCommandBuffer commands = dispatch_groups(&s, steps[i].pipeline, steps[i].x, steps[i].y, steps[i].indirect ? indirect : NULL);
         uint64_t weight = 0;
         occupy(&s, device, source, destination);
-        assert(work_of(device, &commands, 1, &weight) == 1 && weight == 128 / steps[i].most);
+        assert(work_of(device, &commands, 1, &weight) == 1 && weight == limit / steps[i].most);
         wgpuCommandBufferRelease(commands);
         /* It proves nothing while it runs, so a second recording is no longer. */
         for (unsigned n = 1; n <= 2 * steps[i].most; ++n) {
@@ -544,9 +558,9 @@ static void unproven_work_is_bounded(void)
         work_done(&s);
     }
     assert(!s.errors);
-    /* An unproven one does not fit beside 120 others. */
+    /* Seven unproven items fit by count but would exceed the weight limit. */
     WGPUComputePipeline third = pipeline(&s, "@compute @workgroup_size(3) fn main() {}");
-    WGPUCommandBuffer many = dispatches(&s, first, 120), seven = dispatches(&s, third, 7);
+    WGPUCommandBuffer many = dispatches(&s, first, limit - 7), seven = dispatches(&s, third, 7);
     WGPUCommandBuffer big = dispatch_groups(&s, third, 100, 1, NULL), little = dispatch_groups(&s, third, 1, 1, NULL);
     WGPUCommandBuffer again = dispatch_groups(&s, third, 100, 1, NULL);
     occupy(&s, device, source, destination);
@@ -555,7 +569,7 @@ static void unproven_work_is_bounded(void)
     wgpuQueueSubmit(s.queue, 1, &seven);
     assert(waiting(device) == 1 && atomic_load(&submits) == 2);
     native_lock(device);
-    assert(device->bundle.open->work == 7 && device->bundle.open->weight == 7 * 16);
+    assert(device->bundle.open->work == 7 && device->bundle.open->weight == 7 * (limit / 8));
     native_unlock(device);
     /* Items, not what they count for, share the time that a recording took. */
     doeNativeQueueHandOver(s.queue);
@@ -563,7 +577,7 @@ static void unproven_work_is_bounded(void)
     atomic_store(&unfinished, false);
     work_done(&s);
     native_lock(device);
-    assert(device->bundle.item_ns >= 30000000 / 128);
+    assert(device->bundle.item_ns >= 30000000 / (1 + limit));
     native_unlock(device);
     occupy(&s, device, source, destination);
     WGPUCommandBuffer both[2] = {big, little};
@@ -898,7 +912,8 @@ int main(void)
     limits_bound_a_recording();
     time_bounds_a_recording();
     work_items_are_counted();
-    unproven_work_is_bounded();
+    unproven_work_is_bounded(0x8086, 128);
+    unproven_work_is_bounded(0x1002, 16);
     large_destroyed_memory_does_not_wait();
     observers_submit_first();
     an_idle_queue_gets_it_without_a_call();

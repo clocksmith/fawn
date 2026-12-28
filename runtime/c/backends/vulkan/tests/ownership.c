@@ -654,8 +654,8 @@ static void add_type(VkPhysicalDeviceMemoryProperties *m, uint32_t flags, uint32
 static void resource_profile_selection(void) {
     const uint32_t dl = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, hv = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT,
         hc = VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, cached = VK_MEMORY_PROPERTY_HOST_CACHED_BIT;
-    const uint32_t blocks = DOE_VK_RESOURCE_DESCRIPTOR_BLOCKS;
-    const uint32_t both = DOE_VK_RESOURCE_DESCRIPTOR_BLOCKS | DOE_VK_RESOURCE_DEVICE_LOCAL_HOST_WRITES;
+    const uint32_t amd = DOE_VK_RESOURCE_DESCRIPTOR_BLOCKS | DOE_VK_RESOURCE_SHORT_BUNDLES;
+    const uint32_t large = amd | DOE_VK_RESOURCE_DEVICE_LOCAL_HOST_WRITES;
     /* windows-amd-host: the CPU-writable device-local type lives in a 256 MiB window. */
     VkPhysicalDeviceMemoryProperties windows = {0};
     windows.memoryHeapCount = 3;
@@ -664,7 +664,7 @@ static void resource_profile_selection(void) {
     windows.memoryHeaps[2].size = UINT64_C(268435456);
     add_type(&windows, dl, 0); add_type(&windows, hv | hc, 1); add_type(&windows, dl | hv | hc, 2);
     add_type(&windows, hv | hc | cached, 1); add_type(&windows, dl | hv | hc | 0xc0, 2);
-    assert(doe_vk_resource_profile_select(0x1002, &windows) == blocks);
+    assert(doe_vk_resource_profile_select(0x1002, &windows) == amd);
     /* amd-host Strix Halo RADV: heap sizes from its 20261014 host record; type
      * flags/heaps as the round-3 counting layer observed them. */
     VkPhysicalDeviceMemoryProperties strix = {0};
@@ -673,7 +673,7 @@ static void resource_profile_selection(void) {
     strix.memoryHeaps[1].size = UINT64_C(44321644544);
     add_type(&strix, dl, 1); add_type(&strix, hv | hc, 0); add_type(&strix, dl | hv | hc, 1);
     add_type(&strix, hv | hc | cached, 0);
-    assert(doe_vk_resource_profile_select(0x1002, &strix) == both);
+    assert(doe_vk_resource_profile_select(0x1002, &strix) == large);
     /* Intel Tiger Lake ANV (15.5 GiB single device-local heap, intel-vulkan
      * record): large and CPU-writable, but not AMD, so the DEFAULT path stays. */
     VkPhysicalDeviceMemoryProperties anv = {0};
@@ -684,16 +684,16 @@ static void resource_profile_selection(void) {
     assert(doe_vk_resource_profile_select(0x10de, &strix) == 0 && doe_vk_resource_profile_select(0x10005, &strix) == 0);
     /* Threshold edges on the first qualifying type's heap; later types never count. */
     strix.memoryHeaps[1].size = DOE_VK_DEVICE_LOCAL_HOST_WRITE_HEAP_BYTES;
-    assert(doe_vk_resource_profile_select(0x1002, &strix) == both);
+    assert(doe_vk_resource_profile_select(0x1002, &strix) == large);
     strix.memoryHeaps[1].size = DOE_VK_DEVICE_LOCAL_HOST_WRITE_HEAP_BYTES - 1;
-    assert(doe_vk_resource_profile_select(0x1002, &strix) == blocks);
+    assert(doe_vk_resource_profile_select(0x1002, &strix) == amd);
     windows.memoryHeaps[1].size = UINT64_C(1) << 40;
-    assert(doe_vk_resource_profile_select(0x1002, &windows) == blocks);
+    assert(doe_vk_resource_profile_select(0x1002, &windows) == amd);
     VkPhysicalDeviceMemoryProperties none = {0};
     none.memoryHeapCount = 1;
     none.memoryHeaps[0].size = UINT64_C(1) << 40;
     add_type(&none, dl, 0); add_type(&none, hv | hc | cached, 0);
-    assert(doe_vk_resource_profile_select(0x1002, &none) == blocks);
+    assert(doe_vk_resource_profile_select(0x1002, &none) == amd);
 }
 
 int main(void) {
@@ -708,7 +708,7 @@ int main(void) {
     first_failure_detail();
     reusable_lifetime();
     reusable_queries();
-    puts("PASS resource profiles: DESCRIPTOR_BLOCKS for vendor 0x1002; DEVICE_LOCAL_HOST_WRITES only with a >= 4 GiB CPU-writable device-local heap (Strix Halo yes, 256 MiB window no); host-written placement follows the bit; HOST placement is profile-independent");
+    puts("PASS resource profiles: DESCRIPTOR_BLOCKS and SHORT_BUNDLES for vendor 0x1002; DEVICE_LOCAL_HOST_WRITES only with a >= 4 GiB CPU-writable device-local heap (Strix Halo yes, 256 MiB window no); host-written placement follows the bit; HOST placement is profile-independent");
     puts("PASS host Vulkan boundary rollback, two recordings sharing a buffer, fence holder without resource uses, timeout, uncertain submission, device loss, bounds, poisoning");
     puts("PASS reusable recording: one native command buffer resubmitted with fence re-arm, buffer uses dropped between runs, pending-holder BUSY vs program drop, terminal reset/execution failure, one-shot retain rejected");
     puts("PASS reusable timestamp recording: self-contained reset/write/resolve sealed, pool ownership released at seal and at each accepted submission (published once, never overwritten by completion), BUSY under another owner without native submit, three runs publishing only recorded indices, unhealthy pool rejection, failed run poisoning, non-self-contained write/resolve rejected at seal");

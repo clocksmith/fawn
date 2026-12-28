@@ -208,7 +208,7 @@ doe_vk_status doe_vk_choose_device(doe_vk_context *context,
 
 uint32_t doe_vk_resource_profile_select(uint32_t vendor_id, const VkPhysicalDeviceMemoryProperties *memory) {
     if (vendor_id != 0x1002) return 0;
-    uint32_t profile = DOE_VK_RESOURCE_DESCRIPTOR_BLOCKS;
+    uint32_t profile = DOE_VK_RESOURCE_DESCRIPTOR_BLOCKS | DOE_VK_RESOURCE_SHORT_BUNDLES;
     const uint32_t writable = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT |
         VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
     /* The first such type is the one HOST_DEVICE_LOCAL placement selects. */

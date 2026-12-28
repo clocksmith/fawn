@@ -1123,19 +1123,20 @@ caller sees no change.
   `doeNativeQueueHandOver`, or until any call waits for work, asks about it, or
   makes a recording of its own. If the program does nothing of that, the progress
   worker submits it once the queue has no other work and the recording is 4 ms old.
-- A recording is full with `limit` dispatches and draws (the Node package takes
-  128, Direct3D 12 never more than 16 and Metal never more than 4) or 16 MiB of queue
-  writes, and sooner if the work takes long: it holds only as many as should finish in
-  50 ms, going by the time per item of work that finished before. A driver ends a recording that runs for too long (amdgpu: 2 s
+- The Node package requests a limit of 128 dispatches and draws. AMD Vulkan and
+  Direct3D 12 cap it at 16, and Metal caps it at 4. A recording fills at the
+  effective limit or 16 MiB of queue writes. It fills sooner if past timings
+  suggest the work would take more than 50 ms.
+  A driver ends a recording that runs for too long (amdgpu: 2 s
   with current kernels), and a program may have split its work for that reason. The
   time counts at once when it rises and falls by at most half with each look.
-- Work that nobody has timed counts as `limit` / 8, so 8 such items fill a
-  recording: everything until the first work has finished, and later a dispatch
-  with more than 4 times the workgroups that its pipeline has finished in one. A
-  program that warms up with small work and then runs its first real pass so gets
-  recordings of 8. Not seen are draws that get slower, a pipeline that takes longer
-  for the same workgroups, and the size of an indirect dispatch: up to `limit` of
-  those can share a recording before the first has finished.
+- Work that nobody has timed counts as the effective limit divided by 8,
+  rounded down to at least 1. This covers everything until the first work
+  finishes, and later a dispatch with more than 4 times the workgroups its
+  pipeline has finished in one. With a limit of 16 or 128, eight such
+  dispatches fill a recording. This rule cannot detect slower draws, longer
+  runs with the same workgroup count, or the size of an indirect dispatch.
+  Up to the effective limit of those can share a recording.
 - A submission that should take more than 2 ms by itself does not wait for others:
   it has little to gain, and the GPU may run dry meanwhile. If it joined some, all
   of them go.
