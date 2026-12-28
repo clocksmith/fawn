@@ -74,19 +74,22 @@ function installedOnly(installed) {
 const emptyWorkspace = mkdtempSync(join(tmpdir(), 'doe-no-workspace-'));
 try {
   const windows = { platform: 'win32', arch: 'x64', workspaceRoot: emptyWorkspace };
+  const scopedRoot = join(emptyWorkspace, 'scoped');
+  const unscopedRoot = join(emptyWorkspace, 'unscoped');
+  const linuxRoot = join(emptyWorkspace, 'linux');
   const both = installedOnly({
-    '@clocksmith/doe-gpu-win32-x64': '/scoped', 'doe-gpu-win32-x64': '/unscoped',
+    '@clocksmith/doe-gpu-win32-x64': scopedRoot, 'doe-gpu-win32-x64': unscopedRoot,
   });
-  assert.equal(resolveInstalledPlatformPackageRoot({ ...windows, requireFn: both }), '/scoped');
-  const unscoped = installedOnly({ 'doe-gpu-win32-x64': '/unscoped' });
-  assert.equal(resolveInstalledPlatformPackageRoot({ ...windows, requireFn: unscoped }), '/unscoped');
+  assert.equal(resolveInstalledPlatformPackageRoot({ ...windows, requireFn: both }), scopedRoot);
+  const unscoped = installedOnly({ 'doe-gpu-win32-x64': unscopedRoot });
+  assert.equal(resolveInstalledPlatformPackageRoot({ ...windows, requireFn: unscoped }), unscopedRoot);
   assert.deepEqual(unscoped.requested,
     ['@clocksmith/doe-gpu-win32-x64/package.json', 'doe-gpu-win32-x64/package.json']);
   assert.equal(resolveInstalledPlatformPackageRoot({ ...windows, requireFn: installedOnly({}) }), null);
-  const linux = installedOnly({ 'doe-gpu-linux-x64': '/linux' });
+  const linux = installedOnly({ 'doe-gpu-linux-x64': linuxRoot });
   assert.equal(resolveInstalledPlatformPackageRoot({
     platform: 'linux', arch: 'x64', workspaceRoot: emptyWorkspace, requireFn: linux,
-  }), '/linux');
+  }), linuxRoot);
   // The workspace fallback is the unscoped tuple directory.
   mkdirSync(join(emptyWorkspace, 'packages', 'doe-gpu-win32-x64'), { recursive: true });
   writeFileSync(join(emptyWorkspace, 'packages', 'doe-gpu-win32-x64', 'package.json'), '{}');

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { libraryFlavor } from './library-flavor.js';
 
@@ -17,6 +17,7 @@ const PLATFORM_PACKAGE_NAMES = Object.freeze({
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = resolve(__dirname, '..', '..', '..');
 const WORKSPACE_ROOT = resolve(PACKAGE_ROOT, '..', '..');
+const C_STAGE_CACHE = '.cache/doe-c-packages';
 const require = createRequire(import.meta.url);
 
 function platformTag(platform = process.platform, arch = process.arch) {
@@ -90,7 +91,7 @@ function resolveCStageRoot(workspaceRoot, { environment = process.env, required 
     if (required) throw new Error('Cannot resolve committed C package revision');
     return null;
   }
-  return resolve(workspaceRoot, '.cache/doe-c-packages', revision.stdout.trim());
+  return resolve(workspaceRoot, C_STAGE_CACHE, revision.stdout.trim());
 }
 
 function cStageRoot(workspaceRoot, environment = process.env) {
@@ -137,12 +138,19 @@ function darwinLibraryFilename(manifest, arch) {
   return library.filename;
 }
 
-function cWorkspaceLibraryCandidates(root, platform = process.platform) {
-  const stage = resolveCStageRoot(root, { required: false });
+function cWorkspaceLibraryCandidates(root, platform = process.platform, environment = process.env) {
+  const stage = resolveCStageRoot(root, { environment });
   if (!stage) return [];
   const runtimeDir = cRuntimeDirectory(platform);
   return cLibraryBasenamesForPlatform(platform).map((name) =>
     resolve(stage, runtimeDir, name));
+}
+
+function discoverWorkspaceLibraries(root, platform, environment) {
+  // Only runtime discovery can skip absent stages. Build tools and browser
+  // launchers also ask for the expected path before the stage exists.
+  if (!environment.DOE_C_STAGE && !existsSync(resolve(root, C_STAGE_CACHE))) return [];
+  return cWorkspaceLibraryCandidates(root, platform, environment);
 }
 
 // Resolve selection before loading: an explicit override is authoritative even
@@ -157,7 +165,7 @@ function resolveDoeLibrarySelection({
   requireFn = require,
   existsFn = existsSync,
   packageLibrary = resolvePlatformPackageLibraryPath,
-  workspaceLibraries = cWorkspaceLibraryCandidates,
+  workspaceLibraries = discoverWorkspaceLibraries,
 } = {}) {
   const configured = environment.DOE_WEBGPU_LIB || environment.DOE_LIB;
   if (configured) {
@@ -166,21 +174,22 @@ function resolveDoeLibrarySelection({
       ? { libraryPath: selected, missingOverride: null }
       : { libraryPath: null, missingOverride: selected };
   }
-  const packaged = [
-    packageLibrary({ platform, arch, requireFn, workspaceRoot }),
-    ...cLibraryBasenamesForPlatform(platform).map(name =>
-      resolve(packageRoot, 'prebuilds', `${platform}-${arch}`, name)),
-  ];
-  const workspace = workspaceLibraries(workspaceRoot, platform);
-  const candidates = [
-    ...(isInstalledPackageRoot(packageRoot)
-      ? [...packaged, ...workspace] : [...workspace, ...packaged]),
-    ...workspaceLibraries(cwd, platform),
-  ];
-  return {
-    libraryPath: candidates.find(candidate => candidate && existsFn(candidate)) ?? null,
-    missingOverride: null,
+  const present = candidate => candidate && existsFn(candidate);
+  const workspace = root => workspaceLibraries(root, platform, environment).find(present);
+  const packaged = () => {
+    const library = packageLibrary({ platform, arch, requireFn, workspaceRoot });
+    if (present(library)) return library;
+    return cLibraryBasenamesForPlatform(platform).map(name =>
+      resolve(packageRoot, 'prebuilds', `${platform}-${arch}`, name)).find(present);
   };
+  let libraryPath = isInstalledPackageRoot(packageRoot)
+    ? packaged() ?? workspace(workspaceRoot)
+    : workspace(workspaceRoot) ?? packaged();
+  // An explicit stage is independent of the search root.
+  if (!libraryPath && !environment.DOE_C_STAGE && relative(workspaceRoot, cwd) !== '') {
+    libraryPath = workspace(cwd);
+  }
+  return { libraryPath: libraryPath ?? null, missingOverride: null };
 }
 
 function resolvePlatformPackageAddonPath(options = {}) {

@@ -9,15 +9,14 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import {
   formatUnavailableLibraryMessage,
   platformInstallHint,
   resolveDoeLibrarySelection,
 } from '../../src/vendor/webgpu/platform-package.js';
-import { fileURLToPath } from 'node:url';
 
-const entry = fileURLToPath(new URL('../../src/index.js', import.meta.url));
+const entry = new URL('../../src/index.js', import.meta.url).href;
 const directory = mkdtempSync(join(tmpdir(), 'doe-provider-path-'));
 try {
   writeFileSync(join(directory, 'libwebgpu_doe_c.so'), '');
@@ -34,13 +33,13 @@ try {
   { cwd: directory, env: { ...process.env, DOE_WEBGPU_LIB: 'missing/libwebgpu_doe_c.so' }, encoding: 'utf8' }));
   assert.equal(missing.loaded, false);
   assert.equal(missing.doeLibraryPath, '');
-  assert.match(missing.loadError, /selected provider .*missing\/libwebgpu_doe_c\.so does not exist/);
+  assert.match(missing.loadError, /selected provider .*missing[\\/]libwebgpu_doe_c\.so does not exist/);
   const failure = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e',
     `const { create } = await import(${JSON.stringify(entry)});
      try { create(); throw new Error('unexpected provider creation'); }
      catch (error) { process.stdout.write(JSON.stringify({ message: error.message, reason: error.providerFailureReason })); }`],
   { cwd: directory, env: { ...process.env, DOE_WEBGPU_LIB: 'missing/libwebgpu_doe_c.so' }, encoding: 'utf8' }));
-  assert.match(failure.message, /selected provider .*missing\/libwebgpu_doe_c\.so does not exist/);
+  assert.match(failure.message, /selected provider .*missing[\\/]libwebgpu_doe_c\.so does not exist/);
   assert.equal(failure.reason, 'runtime_library_unavailable', 'explicit selection fails before addon discovery');
   // Resolve from a consumer install without any workspace addons or optional packages.
   const consumerPackage = join(directory, 'node_modules', 'doe-gpu');
@@ -94,13 +93,13 @@ for (const environment of [
   let discoveryCalls = 0;
   const result = resolveDoeLibrarySelection({
     environment, cwd: '/working', packageRoot: '/package', workspaceRoot: '/workspace',
-    existsFn: path => path.endsWith('/present.so'),
+    existsFn: path => path === resolve('/working/present.so'),
     packageLibrary: () => { discoveryCalls++; return null; },
     workspaceLibraries: () => { discoveryCalls++; return []; },
   });
   const configured = environment.DOE_WEBGPU_LIB || environment.DOE_LIB;
-  assert.equal(result.libraryPath, configured === 'present.so' ? '/working/present.so' : null);
-  assert.equal(result.missingOverride, configured === 'missing.so' ? '/working/missing.so' : null);
+  assert.equal(result.libraryPath, configured === 'present.so' ? resolve('/working/present.so') : null);
+  assert.equal(result.missingOverride, configured === 'missing.so' ? resolve('/working/missing.so') : null);
   assert.equal(discoveryCalls, configured ? 0 : 3);
 }
 for (const [packageRoot, expected] of [
@@ -122,7 +121,7 @@ for (const [platform, arch, name] of [
   ['darwin', 'arm64', 'libwebgpu_doe_c.dylib'],
   ['win32', 'x64', 'webgpu_doe_c.dll'],
 ]) {
-  const expected = `/package/prebuilds/${platform}-${arch}/${name}`;
+  const expected = resolve('/package/prebuilds', `${platform}-${arch}`, name);
   const result = resolveDoeLibrarySelection({
     environment: {}, platform, arch, packageRoot: '/package',
     packageLibrary: () => null, workspaceLibraries: () => [],
