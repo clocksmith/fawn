@@ -31,6 +31,11 @@ of 2026-12-24, with version 3, and
 [the second](../../../reports/benchmarks/windows-d3d12/20261225-applications/README.md)
 of 2026-12-25, with version 4 and newer Doe runtimes.
 
+Three of 2026-12-28 use version 4 on other computers:
+[Windows with a Radeon 760M](../../../reports/benchmarks/windows-d3d12/20261228-applications-radeon-760m/README.md),
+[Windows with an Intel Arc 140V](../../../reports/benchmarks/windows-d3d12/20261228-applications-arc-140v/README.md) and
+[Linux with a Radeon 8060S](../../../reports/benchmarks/amd-vulkan/20261228-applications/README.md).
+
 ## Rule
 
 A block holds one fresh process of each arm: Dawn, Dawn again, and each Doe
