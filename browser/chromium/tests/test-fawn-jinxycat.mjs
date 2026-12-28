@@ -25,7 +25,11 @@ try {
     if (!media) return;
     window.opened = 0;
     const open = media.getUserMedia.bind(media);
-    media.getUserMedia = options => { window.opened++; return open(options); };
+    media.getUserMedia = async options => {
+      window.opened++;
+      window.lastMic = await open(options);
+      return window.lastMic;
+    };
   });
   const popup = await context.newPage();
   await popup.goto('chrome://extensions');
@@ -60,11 +64,39 @@ try {
     await studio.waitForTimeout(3500);
     if (await studio.locator('#stop').isVisible()) await studio.locator('#stop').click();
     await studio.locator('#saveAudio').waitFor();
+    const [lab] = await Promise.all([context.waitForEvent('page'), studio.getByText('Waveform Lab').click()]);
+    await lab.waitForURL('**/waveform/lab.html');
+    const action = lab.locator('#record');
+    await lab.locator('#record:enabled').waitFor();
+    assert.equal(await lab.evaluate(() => window.opened), 0);
+    for (const delay of [10, 100]) {
+      await lab.selectOption('#lead', String(delay));
+      await action.click();
+      await lab.locator('#status').filter({ hasText: 'Recording' }).waitFor();
+      await lab.waitForTimeout(1500);
+      await action.click();
+      await lab.locator('#review').waitFor();
+      assert.ok((await lab.locator('#score').innerText()).startsWith(delay + ' ms'));
+      await lab.waitForFunction(() => [...document.querySelectorAll('audio')].every(a => a.duration > 0.5));
+      const [actual, predicted] = await lab.locator('audio').evaluateAll(nodes => nodes.map(a => a.duration));
+      assert.equal(actual, predicted);
+      assert.equal(await lab.evaluate(() => window.lastMic.active), false);
+    }
+    await action.click();
+    await lab.locator('#status').filter({ hasText: 'Recording' }).waitFor();
+    // Headless Chromium can keep both tabs visible. Exercise the same event as the recorder test.
+    await lab.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await lab.waitForFunction(() => !window.lastMic.active, undefined, { polling: 100 });
+    assert.ok(await lab.locator('#review').isHidden());
+    await lab.close();
     await studio.locator('#switch').click();
     await studio.waitForURL('**/index.html?lab');
     await studio.waitForLoadState('networkidle');
     assert.deepEqual(problems, []);
-    console.log('PASS: local Studio, Any Words, WAV export, Phrase Duet and lab navigation.');
+    console.log('PASS: local Studio, Any Words, WAV export, Phrase Duet and both labs.');
   } catch (error) {
     console.error(problems, await status.textContent());
     throw error;

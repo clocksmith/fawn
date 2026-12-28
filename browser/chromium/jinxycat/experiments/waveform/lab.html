@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waveform Lab · Jinxycat</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+main { max-width: 650px; margin: 7vh auto }
+h2 { font: 400 clamp(28px,5vw,40px)/1.1 Georgia,serif; letter-spacing: -.03em; margin: 0 0 12px }
+a, #prediction { color: var(--blue) }
+label { justify-content: start; margin: 24px 0 12px; font-size: 14px }
+select { background: white; font: inherit; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 10px }
+#status { min-height: 28px; margin: 12px 0; max-width: none }
+#record.active { background: var(--ink) }
+#record.active::before { border-radius: 3px }
+footer { color: var(--muted) }
+#review { border-top: 1px solid var(--rule); padding: 16px 0 }
+figure { margin: 0 0 14px }
+figcaption { font-size: 14px; font-weight: 600 }
+canvas { display: block; width: 100%; height: 80px; background: var(--soft); border-radius: 10px; margin: 6px 0 }
+audio { display: block; width: 100%; height: 36px }
+#score { display: block; margin-bottom: 12px; font: 14px/1.5 var(--mono) }
+</style>
+<header><a href="../index.html">← Jinxycat Studio</a><h1>Fawn</h1></header>
+<main>
+<h2>Waveform Lab</h2>
+<p>Can the last 64 milliseconds of speech predict the sound coming next? Speak freely for up to eight seconds. Listen to the forecast beside what you actually said.</p>
+<label>Predict ahead by <select id="lead"></select></label>
+<button id="record" class="primary" disabled>Record a test</button>
+<p id="status" role="status">Loading local model…</p>
+<section id="review" hidden>
+<output id="score"></output>
+<figure><figcaption>Your microphone</figcaption><canvas width="1200" height="160"></canvas><audio aria-label="Your microphone" controls></audio></figure>
+<figure id="prediction"><figcaption>Predicted waveform</figcaption><canvas width="1200" height="160"></canvas><audio aria-label="Predicted waveform" controls></audio></figure>
+<p>Both tracks use the same scale and volume. A quiet prediction means the model found little predictable signal. Lower error means the forecast was closer to your voice than a silent track was. The lead excludes device and processing delays.</p>
+</section>
+<p>Experimental · Audio stays in this tab and never goes to a call. The model can miss new sounds, especially at 100 ms or more.</p>
+</main>
+<footer>Trained on the <a href="https://groups.inf.ed.ac.uk/ami/corpus/" target="_blank" rel="noreferrer">AMI Meeting Corpus</a> · CC BY 4.0</footer>
+<script type="module" src="./lab.mjs"></script>
+</html>

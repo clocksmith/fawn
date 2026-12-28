@@ -32,3 +32,6 @@ Run `node jinxycat/sync.mjs` after editing either engine to update the sibling S
 checkout's `unison.mjs` and `live.mjs`. Keep `unison.mjs` self-contained because Jinxycat's tools load it on its own.
 The extension build packages Studio in `out/fawn-call/jinxycat` using the local engines.
 It writes no voice files to the CanvasContext site.
+
+The Chrome Studio's [Waveform Lab](experiments/waveform/README.md) tests a separate
+sample predictor on short microphone takes. Its predictions stay in the lab.

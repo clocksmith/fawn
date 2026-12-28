@@ -35,10 +35,16 @@ for (const file of [
   'style.css', 'trial.mjs', 'voice.js',
 ]) await copyFile(path.join(studio, file), path.join(destination, file));
 for (const file of ['live.mjs', 'unison.mjs']) await copyFile(path.join(jinxycat, file), path.join(destination, file));
+const lab = path.join(destination, 'waveform');
+await mkdir(lab, { recursive: true });
+for (const file of ['lab.html', 'lab.mjs', 'capture.mjs', 'samples.mjs', 'samples.json']) {
+  await copyFile(path.join(jinxycat, 'experiments/waveform', file), path.join(lab, file));
+}
 const html = (await readFile(path.join(studio, 'index.html'), 'utf8'))
   .replace(/<!-- DISCOVERY_META_START -->[\s\S]*?<!-- DISCOVERY_META_END -->/, '')
   .replace(/<a href="\.\.\/"><img[^>]*><\/a>/, '<span>Fawn</span>')
   .replace('Jinxycat · Simulatte', 'Jinxycat · Fawn')
+  .replace('</footer>', '<a href="./waveform/lab.html" target="_blank" rel="noopener">Waveform Lab</a></footer>')
   .replace('href="./?lab"', 'href="./index.html?lab"');
 await writeFile(path.join(destination, 'index.html'), html);
 console.log(output);
