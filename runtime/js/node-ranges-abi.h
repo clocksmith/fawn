@@ -131,6 +131,17 @@ static bool doe_detach_range_buffer(napi_env env, napi_value buffer)
             doe_clear_pending_exception(env);
             return false;
         }
+        bool detached = false;
+        void *after = NULL;
+        size_t remaining = 1;
+        void *moved_data = NULL;
+        size_t moved_size = 1;
+        if (napi_is_detached_arraybuffer(env, buffer, &detached) != napi_ok || !detached ||
+            napi_get_arraybuffer_info(env, buffer, &after, &remaining) != napi_ok || remaining != 0 ||
+            napi_get_arraybuffer_info(env, ignored, &moved_data, &moved_size) != napi_ok || moved_size != 0) {
+            doe_clear_pending_exception(env);
+            return false;
+        }
         return true;
     }
     if (napi_detach_arraybuffer(env, buffer) != napi_ok) {

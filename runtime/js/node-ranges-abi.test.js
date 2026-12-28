@@ -58,6 +58,23 @@ run('an untransferable range is left intact without crashing on release or exit'
   assert.match(stdout, /marked intact/);
 });
 
+run('a stubbed ArrayBuffer.prototype.transfer does not unmap a live range', { skip: !canMove }, () => {
+  const native = openTransport(), range = native.create_range(SIZE);
+  new Uint8Array(range).fill(FILL);
+  const original = ArrayBuffer.prototype.transfer;
+  try {
+    ArrayBuffer.prototype.transfer = () => {};
+    assert.equal(native.release_range(range), false);
+    assert.equal(range.byteLength, SIZE);
+    assert.ok(holds(range, FILL));
+  } finally {
+    ArrayBuffer.prototype.transfer = original;
+  }
+  assert.equal(native.release_range(range), true);
+  assert.equal(range.byteLength, 0);
+  native.close();
+});
+
 if (!isMainThread && workerData === MOVE) {
   const range = openTransport().create_range(SIZE);
   new Uint8Array(range).fill(FILL);
