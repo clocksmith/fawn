@@ -3,8 +3,9 @@ import { DRIVER_ERROR, DriverError } from './driver-contract.js';
 import { KIND, MEMORY_FLAG, RESULT } from './vulkan-constants.js';
 import { setWide, wide } from './vulkan-objects.js';
 
-const FIRST_BLOCK_BYTES = 4 << 20; // most apps with few buffers never need a second block
-const BLOCK_BYTES = 64 << 20;
+const FIRST_BLOCK_BYTES = 4 << 20;
+const MAX_BLOCK_BYTES = 64 << 20;
+const BLOCKS_PER_STEP = 8;
 const { DEVICE_LOCAL, HOST_VISIBLE, HOST_COHERENT, HOST_CACHED } = MEMORY_FLAG;
 const HOST = HOST_VISIBLE | HOST_COHERENT;
 const MAP = Object.freeze({ NONE: 0, COHERENT: 1, INCOHERENT: 2 });
@@ -63,7 +64,7 @@ class VulkanMemory {
       if (!(typeBits >>> type & 1)) continue;
       try {
         const slice =
-          isDedicated || size > BLOCK_BYTES / 2
+          isDedicated || size > MAX_BLOCK_BYTES / 2 || alignment > MAX_BLOCK_BYTES
             ? this.dedicate(slot, size, type, isImage)
             : this.slice(size, alignment, type, isImage);
         const result = native.bind(slot, slice.block.memory, slice.offset);
@@ -101,35 +102,56 @@ class VulkanMemory {
     const size = Math.ceil(bytes / alignment) * alignment;
     const key = type * 2 + Number(isImage);
     let pool = this.pools.get(key);
-    if (!pool) this.pools.set(key, pool = []);
-    for (const block of pool) {
+    if (!pool) this.pools.set(key, pool = { blocks: [], reserve: 0 });
+    for (const block of pool.blocks) {
       const slice = carve(block, size, alignment);
       if (slice) return slice;
     }
-    const isFirst = pool.length === 0 && size <= FIRST_BLOCK_BYTES;
-    const block = this.block(isFirst ? FIRST_BLOCK_BYTES : BLOCK_BYTES, type, isImage);
+    // Each memory type has separate buffer and image pools. Grow with the number of live blocks
+    // so a small overflow or the first image cannot reserve an entire large block.
+    const step = Math.floor(pool.blocks.length / BLOCKS_PER_STEP);
+    const capacity = Math.min(MAX_BLOCK_BYTES, FIRST_BLOCK_BYTES * 2 ** step);
+    const needed = Math.max(size, capacity), reserve = pool.reserve;
+    pool.reserve = 0;
+    let block;
+    try {
+      block = this.block(Math.max(needed, reserve), type, isImage);
+    } catch (error) {
+      // Extra space for reuse is optional. Try this memory type without the hint before falling back.
+      if (reserve <= needed || error.code !== DRIVER_ERROR.OUT_OF_MEMORY) throw error;
+      block = this.block(needed, type, isImage);
+    }
     block.pool = pool;
-    pool.push(block);
+    pool.blocks.push(block);
     return carve(block, size, alignment);
   }
 
-  /** Take back an idle slice. */
+  /** Take back an idle slice after its bound resource is queued for destruction. */
   release({ block, offset, size }) {
     const { free, pool } = block;
-    if (!pool) {
-      this.objects.destroy(block.memory);
-      return;
-    }
+    if (!pool) return this.freeBlock(block);
     let i = 0;
     while (i < free.length && free[i].offset < offset) i++;
     free.splice(i, 0, { offset, size });
     join(free, i);
     if (i > 0) join(free, i - 1);
-    // Keep one empty block per pool, so that an app creating and dropping one buffer does not allocate each time.
+    // Keep one spare. If demand returns, one block large enough for both can replace
+    // repeated allocation and freeing of a second block on every frame.
     const isEmpty = candidate => candidate.free.length === 1 && candidate.free[0].size === candidate.size;
-    if (!isEmpty(block) || !pool.some(other => other !== block && isEmpty(other))) return;
-    pool.splice(pool.indexOf(block), 1);
+    if (!isEmpty(block)) return;
+    const spare = pool.blocks.find(other => other !== block && isEmpty(other));
+    if (!spare) return;
+    pool.reserve = Math.min(MAX_BLOCK_BYTES, spare.size + block.size);
+    const drop = block.size > spare.size ? spare : block;
+    pool.blocks.splice(pool.blocks.indexOf(drop), 1);
+    this.freeBlock(drop);
+  }
+
+  freeBlock(block) {
+    // Idle buffers can be destroyed after the last submission. Drain their handles in order
+    // with the memory, even if the application never submits again.
     this.objects.destroy(block.memory);
+    this.objects.sweep();
   }
 }
 
