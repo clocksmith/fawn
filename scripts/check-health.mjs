@@ -78,7 +78,7 @@ function pythonExecutable() {
   if (process.env.PYTHON) return process.env.PYTHON;
   if (process.platform !== 'win32') return 'python3';
   const probe = spawnSync('python', ['--version'], { stdio: 'ignore' });
-  return probe.error ? 'python3' : 'python';
+  return probe.error || probe.status !== 0 ? 'python3' : 'python';
 }
 
 export function runGate(relativePath, repoRoot = REPO_ROOT) {

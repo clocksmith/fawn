@@ -72,7 +72,7 @@ Kept summaries still name 173 of them; restore one with
 
 New local output stays ignored. The existing ignore-policy checker runs in CI
 against the event's commit range and locally against staged additions:
-`python3 bench/tools/check_no_new_tracked_under_gitignore.py`.
+`node scripts/check-no-new-tracked-under-gitignore.mjs`.
 A legitimate new fixture needs a narrow ignore exception and a named consumer.
 Do not force-add a run directory or duplicate source/package downloads.
 

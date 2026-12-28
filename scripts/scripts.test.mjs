@@ -1,7 +1,7 @@
-// Unit and CLI parity tests for the JavaScript repository gates under scripts/.
+// Unit and CLI parity tests for the JavaScript repository gates and tools under scripts/.
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -13,11 +13,15 @@ import {
   checkSchemaValidation,
 } from './check-health.mjs';
 import { checkPublicClaimSurfaces } from './check-public-claim-surfaces.mjs';
+import { updateRows } from './update-browser-spec-index.mjs';
 
 const SCRIPTS_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(SCRIPTS_DIR, '..');
 const HYGIENE_SCRIPT = join(SCRIPTS_DIR, 'check-publication-hygiene.mjs');
 const CLAIM_SCRIPT = join(SCRIPTS_DIR, 'check-public-claim-surfaces.mjs');
+const GITIGNORE_SCRIPT = join(SCRIPTS_DIR, 'check-no-new-tracked-under-gitignore.mjs');
+const SURFACE_REPORTS_SCRIPT = join(SCRIPTS_DIR, 'generate-webgpu-surface-reports.mjs');
+const SPEC_INDEX_SCRIPT = join(SCRIPTS_DIR, 'update-browser-spec-index.mjs');
 const PRIVATE_MAC = `/${'Users'}/someone/project`;
 const PRIVATE_LINUX = `/${'home'}/someone/project`;
 const PRIVATE_WIN = `C:\\${'Users'}\\someone\\project`;
@@ -31,10 +35,18 @@ function withTempDir(fn) {
   }
 }
 
-function initGit(root) {
-  execFileSync('git', ['init', '-q'], { cwd: root });
+function initGit(root, branch = null) {
+  const args = branch ? ['init', '-q', '-b', branch] : ['init', '-q'];
+  execFileSync('git', args, { cwd: root });
   execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: root });
   execFileSync('git', ['config', 'user.name', 'Test'], { cwd: root });
+}
+
+function initGitWithIgnore(root, gitignoreBody) {
+  initGit(root, 'main');
+  writeFileSync(join(root, '.gitignore'), gitignoreBody, 'utf8');
+  execFileSync('git', ['add', '.gitignore'], { cwd: root });
+  execFileSync('git', ['commit', '-q', '-m', 'initial'], { cwd: root });
 }
 
 function trackFile(root, relPath, content) {
@@ -50,6 +62,13 @@ function runHygieneInTemp(root, args = [], subdir = '.') {
   copyFileSync(HYGIENE_SCRIPT, copy);
   return spawnSync(process.execPath, [copy, ...args], {
     cwd: join(root, subdir),
+    encoding: 'utf8',
+  });
+}
+
+function runGitignoreCheck(repo, args = []) {
+  return spawnSync(process.execPath, [GITIGNORE_SCRIPT, ...args], {
+    cwd: repo,
     encoding: 'utf8',
   });
 }
@@ -188,5 +207,138 @@ test('check-public-claim-surfaces passes on the live repository and rejects brok
     assert.ok(errors.some((e) => e.includes('stale claim/report asset')));
     assert.ok(errors.some((e) => e.includes('hardcodes package benchmark percentage: +42.5%')));
     assert.ok(!errors.some((e) => e.includes('docs/public-claim-boundary.md references stale')));
+  });
+});
+
+test('check-no-new-tracked-under-gitignore enforces explicit paths, negation, and clean index', () => {
+  withTempDir((repo) => {
+    initGitWithIgnore(repo, 'bench/out/\ngenerated/*\n!generated/fixture.json\n');
+    mkdirSync(join(repo, 'src'), { recursive: true });
+    mkdirSync(join(repo, 'bench', 'out'), { recursive: true });
+    writeFileSync(join(repo, 'src', 'foo.mjs'), '// foo\n');
+    writeFileSync(join(repo, 'bench', 'out', 'leak.json'), '{}\n');
+
+    assert.equal(runGitignoreCheck(repo, []).status, 0);
+    assert.equal(runGitignoreCheck(repo, ['src/foo.mjs']).status, 0);
+
+    const ignored = runGitignoreCheck(repo, ['bench/out/leak.json']);
+    assert.equal(ignored.status, 1);
+    assert.match(ignored.stderr, /bench\/out\/leak\.json/);
+    assert.match(ignored.stderr, /\.gitignore/);
+
+    const mixed = runGitignoreCheck(repo, ['src/foo.mjs', 'bench/out/leak.json']);
+    assert.equal(mixed.status, 1);
+    assert.match(mixed.stderr, /bench\/out\/leak\.json/);
+    assert.doesNotMatch(mixed.stderr, /src\/foo\.mjs/);
+
+    const negated = runGitignoreCheck(repo, ['generated/noise.json', 'generated/fixture.json']);
+    assert.equal(negated.status, 1);
+    assert.match(negated.stderr, /generated\/noise\.json/);
+    assert.doesNotMatch(negated.stderr, /generated\/fixture\.json/);
+    assert.equal(runGitignoreCheck(repo, ['generated/fixture.json']).status, 0);
+
+    const both = runGitignoreCheck(repo, ['--base-ref', 'HEAD', 'src/foo.mjs']);
+    assert.equal(both.status, 2);
+  });
+});
+
+test('check-no-new-tracked-under-gitignore enforces staged, revision-range, rename, and fail-closed checks', () => {
+  withTempDir((repo) => {
+    initGitWithIgnore(repo, '*.bin\n');
+
+    // Staged force-add with unusual filename (tabs/newlines only legal on POSIX filesystems).
+    const unusual = process.platform === 'win32'
+      ? 'output with spaces and (parens).bin'
+      : 'output with space\tand newline\r\n.bin';
+    writeFileSync(join(repo, unusual), Buffer.from('fixture'));
+    execFileSync('git', ['add', '-f', '--', unusual], { cwd: repo });
+    const staged = runGitignoreCheck(repo, []);
+    assert.equal(staged.status, 1, staged.stderr);
+    assert.ok(staged.stderr.includes(unusual), `expected ${JSON.stringify(unusual)} in ${staged.stderr}`);
+    execFileSync('git', ['reset', '-q', '--', unusual], { cwd: repo });
+    unlinkSync(join(repo, unusual));
+
+    // Committed ignored file caught by --base-ref even when index is clean.
+    writeFileSync(join(repo, 'output.bin'), Buffer.from('fixture'));
+    execFileSync('git', ['add', '-f', 'output.bin'], { cwd: repo });
+    execFileSync('git', ['commit', '-q', '-m', 'output'], { cwd: repo });
+    assert.equal(runGitignoreCheck(repo, []).status, 0);
+    const range = runGitignoreCheck(repo, ['--base-ref', 'HEAD~1']);
+    assert.equal(range.status, 1, range.stderr);
+    assert.match(range.stderr, /output\.bin/);
+
+    // Rename into ignored path counts as an addition.
+    writeFileSync(join(repo, 'source.txt'), 'fixture\n');
+    execFileSync('git', ['add', 'source.txt'], { cwd: repo });
+    execFileSync('git', ['commit', '-q', '-m', 'source'], { cwd: repo });
+    execFileSync('git', ['mv', 'source.txt', 'renamed.bin'], { cwd: repo });
+    const renamed = runGitignoreCheck(repo, []);
+    assert.equal(renamed.status, 1, renamed.stderr);
+    assert.match(renamed.stderr, /renamed\.bin/);
+
+    // Invalid revision fails closed.
+    const invalid = runGitignoreCheck(repo, ['--base-ref', 'missing-revision']);
+    assert.equal(invalid.status, 1, invalid.stderr);
+    assert.match(invalid.stderr, /ignore-policy check failed/);
+  });
+});
+
+test('generate-webgpu-surface-reports builds all three surface views from canonical ledgers', () => {
+  withTempDir((outDir) => {
+    const res = spawnSync(process.execPath, [SURFACE_REPORTS_SCRIPT, '--out-dir', outDir], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+    });
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    for (const [file, surfaceId] of [
+      ['webgpu-surface-compute.json', 'doe-compute'],
+      ['webgpu-surface-headless.json', 'doe-headless'],
+      ['webgpu-surface-chromium.json', 'doe-chromium'],
+    ]) {
+      const payload = JSON.parse(readFileSync(join(outDir, file), 'utf8'));
+      assert.equal(payload.schemaVersion, 1);
+      assert.equal(payload.reportKind, 'webgpu-surface-report');
+      assert.equal(payload.surfaceId, surfaceId);
+      assert.ok(payload.capabilityInventory.entryCount > 0);
+      assert.ok(payload.specIndexSummary);
+    }
+  });
+});
+
+test('update-browser-spec-index updates header and browser cells cleanly without mutating UTF-8', () => {
+  withTempDir((dir) => {
+    const samplePath = join(dir, 'spec-index.jsonl');
+    const initial = [
+      { kind: 'header', lastUpdated: '2026-01-01' },
+      { kind: 'interface', name: 'GPUBuffer', browser: { impl: 'unreviewed', correct: 'unreviewed', perf: 'unreviewed' } },
+      { kind: 'interface', name: 'GPUAdapterInfo', browser: { impl: 'not_wired', correct: 'unreviewed' } },
+      { kind: 'member', parent: 'GPUDevice', name: 'createBuffer', browser: { impl: 'partial' } },
+      { kind: 'member', parent: 'GPUDevice', name: 'destroy', browser: { impl: 'unreviewed' } },
+      { kind: 'union', name: 'GPULoadOp', browser: { impl: 'unreviewed' } },
+      { kind: 'value', parent: 'GPUFeatureName', name: 'shader-f16', metal: { notes: ['WGSL→MSL'] }, browser: { impl: 'unreviewed' } },
+    ];
+    writeFileSync(samplePath, initial.map((r) => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+
+    const res = spawnSync(process.execPath, [SPEC_INDEX_SCRIPT, '--spec-index', samplePath], {
+      cwd: dir,
+      encoding: 'utf8',
+    });
+    assert.equal(res.status, 0, res.stdout + res.stderr);
+    assert.match(res.stdout, /Before update:/);
+    assert.match(res.stdout, /After update:/);
+
+    const updated = readFileSync(samplePath, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.equal(updated[0].lastUpdated, '2026-03-17');
+    assert.equal(updated[1].browser.impl, 'implemented');
+    assert.equal(updated[2].browser.impl, 'partial');
+    assert.equal(updated[3].browser.impl, 'implemented');
+    assert.equal(updated[4].browser.impl, 'partial');
+    assert.equal(updated[5].browser.impl, 'implemented');
+    assert.equal(updated[5].browser.perf, 'not_meaningful');
+    assert.equal(updated[6].metal.notes[0], 'WGSL→MSL');
+
+    // Direct helper smoke check.
+    const rows = updateRows([{ kind: 'value', parent: 'GPULoadOp', name: 'clear', browser: { impl: 'unreviewed' } }]);
+    assert.equal(rows[0].browser.impl, 'implemented');
   });
 });

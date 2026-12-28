@@ -28,7 +28,7 @@ This guide is the Python style contract for `bench/`, `pipeline/` and
 - Modules: `snake_case.py` (e.g. `bench_utils.py`, `config_validation.py`).
 - Test files: `test_<module>.py` (e.g. `test_mine_quirks.py`,
   `test_config_schemas.py`).
-- Shell-invoked entry points: prefer `kebab-case.py` (e.g. `check-health.py`).
+- Shell-invoked entry points: prefer `kebab-case.py` (e.g. `run-gate.py`).
   Imported utility modules may stay `snake_case.py` even when also runnable.
 
 ## Imports

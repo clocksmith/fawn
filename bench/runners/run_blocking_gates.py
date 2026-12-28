@@ -144,7 +144,7 @@ def main() -> int:
     csl_fixture_mirror_gate = gates_dir / "csl_fixture_mirror_gate.py"
     csl_operation_graph_gate = gates_dir / "csl_operation_graph_gate.py"
     cross_model_parity_gate = tools_dir / "aggregate_cross_model_parity.py"
-    tracked_ignore_gate = tools_dir / "check_no_new_tracked_under_gitignore.py"
+    tracked_ignore_gate = REPO_ROOT / "scripts" / "check-no-new-tracked-under-gitignore.mjs"
     pilot_evidence_gate = gates_dir / "pilot_evidence_gate.py"
     claim_gate = gates_dir / "claim_gate.py"
     bench_cli = BENCH_ROOT / "cli.py"
@@ -204,7 +204,7 @@ def main() -> int:
         if args.with_tracked_ignore_gate:
             run_gate(
                 "tracked-ignore",
-                [sys.executable, str(tracked_ignore_gate)],
+                ["node", str(tracked_ignore_gate)],
             )
         run_gate("schema", [sys.executable, str(schema_gate)])
         run_gate("catscan", [sys.executable, str(catscan_gate)])

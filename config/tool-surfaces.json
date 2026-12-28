@@ -216,8 +216,10 @@
       ],
       "entrypoints": [
         "scripts/check-health.mjs",
+        "scripts/check-no-new-tracked-under-gitignore.mjs",
         "scripts/check-public-claim-surfaces.mjs",
-        "scripts/update_browser_spec_index.py"
+        "scripts/generate-webgpu-surface-reports.mjs",
+        "scripts/update-browser-spec-index.mjs"
       ],
       "docs": [
         "docs/internal-tooling.md",

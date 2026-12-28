@@ -22,7 +22,7 @@ jobs:
           if [[ "$BASE_REF" == "0000000000000000000000000000000000000000" ]]; then
             BASE_REF="$(git hash-object -t tree -w /dev/null)"
           fi
-          python3 bench/tools/check_no_new_tracked_under_gitignore.py --base-ref "$BASE_REF"
+          node scripts/check-no-new-tracked-under-gitignore.mjs --base-ref "$BASE_REF"
       - name: Reject private workstation paths
         env:
           BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}

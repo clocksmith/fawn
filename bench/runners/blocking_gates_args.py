@@ -48,7 +48,7 @@ def parse_args() -> argparse.Namespace:
         action=argparse.BooleanOptionalAction,
         default=True,
         help=(
-            "Run check_no_new_tracked_under_gitignore.py before the normal "
+            "Run scripts/check-no-new-tracked-under-gitignore.mjs before the normal "
             "gate sequence. Default: enabled. The guard scans staged "
             "additions only, so legacy tracked files under ignored paths do "
             "not block unrelated gate runs."
