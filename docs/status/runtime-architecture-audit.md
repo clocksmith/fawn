@@ -38,7 +38,7 @@ current source before implementing a correction.
 
 ## Python sharding advisories
 
-`scripts/check-health.py` reports new Python files above 1,200 lines. An earlier gate
+`scripts/check-health.mjs` reports new Python files above 1,200 lines. An earlier gate
 that also listed smaller ones left with the Zig source layout.
 
 The current advisory owners and next semantic split targets are:

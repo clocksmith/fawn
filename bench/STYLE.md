@@ -186,6 +186,6 @@ class TestSchemaCompliance(unittest.TestCase):
 
 ## File size
 
-- 1200 lines max per Python file. `scripts/check-health.py` fails on a new file
+- 1200 lines max per Python file. `scripts/check-health.mjs` fails on a new file
   above that and names the older ones it allows.
 - Split by cohesive functionality, not arbitrary line count.

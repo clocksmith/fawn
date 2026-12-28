@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-HYGIENE = "scripts/check-publication-hygiene.py"
+HYGIENE = "scripts/check-publication-hygiene.mjs"
 LEAK = "bench/gates/doe_private_strategy_leak_gate.py"
 CEREBRAS = "bench/gates/cerebras_artifact_gate.py"
 PRIVATE_HOME = "/" + "Users/someone/project"
@@ -39,7 +39,8 @@ class RepositoryScanGateTests(unittest.TestCase):
         copy = self.root / name
         copy.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO_ROOT / name, copy)
-        return subprocess.run([sys.executable, str(copy)], cwd=self.root / folder, check=False,
+        runner = "node" if name.endswith(".mjs") else sys.executable
+        return subprocess.run([runner, str(copy)], cwd=self.root / folder, check=False,
                               capture_output=True, text=True)
 
     def test_an_empty_repository_is_not_a_pass(self) -> None:

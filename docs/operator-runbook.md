@@ -9,7 +9,7 @@ schemas own exact options.
 ```bash
 python3 bench/gates/schema_gate.py
 python3 -m unittest bench.tests.test_doc_link_coverage
-python3 scripts/check-public-claim-surfaces.py
+node scripts/check-public-claim-surfaces.mjs
 ```
 
 For the C runtime and compiler:

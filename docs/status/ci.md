@@ -14,7 +14,7 @@ qualification workflows.
 The full manual publication scan still reports pre-existing private workstation
 paths. Automatic lint rejects newly introduced paths rather than replaying that
 historical debt. Its
-[scanner](../../scripts/check-publication-hygiene.py) remains authoritative.
+[scanner](../../scripts/check-publication-hygiene.mjs) remains authoritative.
 
 The AMD Vulkan smoke and release, Fawn matrix, and Windows D3D12 qualification
 workflows require an exact full Git revision and an approved self-hosted runner

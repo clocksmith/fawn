@@ -59,7 +59,7 @@ history and fails closed if that base cannot be resolved. Initial pushes with
 an all-zero base scan the complete tree (and all added filenames). Manual
 `workflow_dispatch` runs the existing full private-path scan; pre-existing
 historical findings are not waived or rewritten. Reproduce the incremental
-privacy lint with `python3 scripts/check-publication-hygiene.py --base-ref <commit>`;
+privacy lint with `node scripts/check-publication-hygiene.mjs --base-ref <commit>`;
 omit the option for the full scan. Existing path patterns and exemptions are
 unchanged; this is a private-path lint, not a credential/secret detector.
 

@@ -215,8 +215,8 @@
         "scripts"
       ],
       "entrypoints": [
-        "scripts/check-health.py",
-        "scripts/check-public-claim-surfaces.py",
+        "scripts/check-health.mjs",
+        "scripts/check-public-claim-surfaces.mjs",
         "scripts/update_browser_spec_index.py"
       ],
       "docs": [

@@ -34,7 +34,7 @@ implementation. Current C implementation navigation starts at the
 and [resource owner](../runtime/c/resources/README.md#owner-and-use).
 Repository health glue belongs in `scripts/`.
 
-`python3 scripts/check-health.py` delegates config schema coverage and validation to
+`node scripts/check-health.mjs` delegates config schema coverage and validation to
 `bench/gates/schema_gate.py`. It separately checks Python sizes and retired
 root directories. Generated output and dependency trees are outside
 the owned Python source scan. C size and style rules belong to
@@ -127,7 +127,7 @@ diagnostic rows.
 Run:
 
 ```bash
-python3 scripts/check-public-claim-surfaces.py
+node scripts/check-public-claim-surfaces.mjs
 ```
 
 Historical npm names and archived research are not active product surfaces.

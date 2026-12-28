@@ -61,7 +61,7 @@ index entries, and unbound package percentages.
 Run:
 
 ```bash
-python3 scripts/check-public-claim-surfaces.py
+node scripts/check-public-claim-surfaces.mjs
 ```
 
 The checker is a publication guard, not a substitute for correctness,

@@ -28,7 +28,7 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" || "$BASE_REF" == "0000000000000000000000000000000000000000" ]]; then
-            python3 scripts/check-publication-hygiene.py
+            node scripts/check-publication-hygiene.mjs
           else
-            python3 scripts/check-publication-hygiene.py --base-ref "$BASE_REF"
+            node scripts/check-publication-hygiene.mjs --base-ref "$BASE_REF"
           fi
