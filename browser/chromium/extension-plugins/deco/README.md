@@ -1,61 +1,12 @@
-# Deco in the Fawn extension
+# Private Deco room agent
 
-Adds the **Gemini** switch to Fawn's own menu. Turn Gemini on and Gemini can use Deco
-Mesh and read GitHub through this Mac. There is no second extension, public
-address, account link or code. **Checked on 2026-12-22 with the real Gemini page,
-signed out: it asked who was connected, got the answer and explained it.** Changes
-and approvals were checked only on a stand-in page.
+The standalone room server in `hatch/fawn` imports `agent.mjs` from this directory.
+The Fawn call extension has no connection to these tools. Its popup controls camera
+effects and voice in Meet and Zoom.
 
-```bash
-node scripts/build-fawn-call.mjs          # from browser/chromium: the normal extension
-node extension-plugins/deco/install.mjs   # adds Deco to that build, in place
-```
+The agent uses Claude Code on this Mac. It can use Deco Mesh and read GitHub.
+Anyone heard by the private room microphone can request changes. The words
+and tool results go to Claude. Keep the private room off when others should
+have no access.
 
-Press Reload on Fawn in `chrome://extensions` afterwards. Run the second line after
-every build, since a build removes it. **A build for other people must not have it**:
-it adds a permission, and it is only of use on a Mac with Deco.
-
-## Movies and dinner
-
-Use [HeyFawn](https://heyfawn.web.app/) for movies and nearby restaurants. Installing Deco removes the old bundled picker and its localhost permission. The public site has no access to private Deco tools.
-
-## An agent for a room
-
-`agent.mjs` answers something said out loud, using the same tools, through Claude
-Code on this Mac. For private voice access, run `node server.mjs --page` in `hatch/fawn` and open the local page it prints. **Nothing asks before
-a change:** the owner chose full access, so anyone the microphone hears has it. The
-words, and whatever the tools return, go to Claude.
-
-```bash
-node extension-plugins/deco/agent.mjs "who is working on this Mac right now?"
-```
-
-`FAWN_AGENT` picks the model (default `sonnet`). How to call it is at the top of the file.
-
-## What happens
-
-1. The switch opens Gemini if needed and sends one message that lists the tools and
-   a key made for that page. A small card shows while it is on.
-2. Gemini writes a request as a text block. The extension passes it to `helper.mjs`,
-   which Chrome starts on this Mac for this extension only.
-3. The result goes back as the next message, to Google like anything typed there.
-
-| Call | What it needs |
-| --- | --- |
-| Reading the mesh or GitHub, private repositories included | Nothing |
-| Anything that changes something | **Allow**, or **Always in this chat** |
-| Approving a publish or deploy, or changing a machine's state | **Allow**, every time |
-
-`helper.mjs` decides which is which; a tool it does not know counts as a change.
-GitHub is read only. A call counts only in Gemini's own reply and with the page's
-key, so text in a document, an old chat or a repository cannot make one directly.
-It can still talk Gemini into making one, which is why changes ask. Reloading the
-page or switching it off ends it. After 20 calls in a row it waits for you.
-
-Calls are logged in `~/.local/share/deco/chrome-link/calls.jsonl`.
-
-`FAWN=<built extension folder>` also tests it beside the real call controls.
-
-```bash
-BROWSER=<Chromium that loads unpacked extensions> node --test deco.test.mjs
-```
+Run the local tests from this directory with `node --test agent.test.mjs deco.test.mjs`.

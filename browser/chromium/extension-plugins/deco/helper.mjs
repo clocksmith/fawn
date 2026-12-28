@@ -1,5 +1,4 @@
-// The Mac's side: Chrome starts it for this extension only, and talks to it over stdin and stdout.
-// It decides what counts as a change, so a page cannot call one a read.
+// Local tools for the standalone room agent.
 import { execFile } from 'node:child_process';
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -10,8 +9,6 @@ import { promisify } from 'node:util';
 const run = promisify(execFile);
 const DECO = process.env.DECO_ROOT || resolve(import.meta.dirname, '../../../../..');
 const LOGS = process.env.DECO_LINK_LOGS || join(homedir(), '.local/share/deco/chrome-link');
-const MAX = 900_000; // Chrome refuses a message from here over 1 MB.
-
 const READS = {
   mesh_session: ['whoami', 'peers'],
   mesh_mail: ['wait', 'last_get', 'last_list', 'decision_status'],
@@ -61,14 +58,6 @@ export function createLink({ mesh, exec, log = () => {} }) {
   };
 }
 
-const frame = (value) => {
-  let body = Buffer.from(JSON.stringify(value));
-  if (body.length > MAX) body = Buffer.from(JSON.stringify({ id: value.id, value: JSON.stringify(value.value).slice(0, MAX / 4) }));
-  const size = Buffer.alloc(4);
-  size.writeUInt32LE(body.length);
-  return Buffer.concat([size, body]);
-};
-
 // The full Deco tool set, under the name other sessions will see.
 export async function openLink(name) {
   mkdirSync(LOGS, { recursive: true, mode: 0o700 });
@@ -89,21 +78,4 @@ export async function openLink(name) {
   const mesh = open(1);
   const link = createLink({ mesh, log: (entry) => appendFileSync(join(LOGS, 'calls.jsonl'), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`, { mode: 0o600 }) });
   return Object.assign(link, { stop: () => mesh.stop() });
-}
-
-if (import.meta.main) {
-  console.log = console.error; // Only framed answers may reach stdout.
-  let link = null; // Opened for Gemini's first call.
-  const deco = async (message) => (await (link ??= openLink('web-gemini-unknown-1')))(message);
-  let held = Buffer.alloc(0);
-  process.stdin.on('data', (part) => {
-    held = Buffer.concat([held, part]);
-    while (held.length >= 4 && held.length >= 4 + held.readUInt32LE(0)) {
-      const size = held.readUInt32LE(0);
-      const message = JSON.parse(held.subarray(4, 4 + size).toString());
-      held = held.subarray(4 + size);
-      deco(message).then((value) => ({ value: value ?? null }), (error) => ({ error: error.message })).then((answer) => process.stdout.write(frame({ id: message.id, ...answer })));
-    }
-  });
-  process.stdin.on('end', async () => { (await link?.catch(() => null))?.stop(); process.exit(0); });
 }
