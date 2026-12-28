@@ -205,6 +205,32 @@ static void immediate_snapshots(void) {
     doe_dx_commands_release(commands);
     finish(owner);
 }
+static void raw_fixed_range(void) {
+    doe_dx_context *owner=open_context();
+    const unsigned char code=1;
+    const doe_dx_binding_layout raw={.shader_register=0,.access=DOE_DX_READ_WRITE,.view=DOE_DX_RAW};
+    const doe_dx_dynamic_pipeline_desc desc={.resources={.buffers={&code,1,&raw,1}}};
+    doe_dx_pipeline *pipeline=NULL;
+    assert(doe_dx_pipeline_create_dynamic(owner,&desc,&pipeline,NULL)==DOE_DX_OK);
+    doe_dx_buffer *buffer=NULL;
+    assert(doe_dx_buffer_create(owner,16,DOE_DX_DEFAULT,&buffer,NULL)==DOE_DX_OK);
+    doe_dx_commands *commands=recording(owner);
+    assert(doe_dx_commands_clear(commands,buffer,0,16,NULL)==DOE_DX_OK);
+    doe_dx_buffer_binding binding={buffer,4,12};
+    doe_dx_dynamic_resources values={.resources={.buffers=&binding,.buffer_count=1}};
+    /* A ten-byte binding fits physically after rounding to twelve. With no
+     * table the shader would see two extra bytes through GetDimensions. */
+    binding.size=10;
+    assert(doe_dx_commands_dispatch_dynamic(commands,pipeline,&values,1,1,1,NULL)==DOE_DX_ALIGNMENT);
+    assert(!mock.dispatches && !commands->pipeline_count);
+    binding.size=12;
+    assert(doe_dx_commands_dispatch_dynamic(commands,pipeline,&values,1,1,1,NULL)==DOE_DX_OK);
+    assert(!mock.logical_size_count && mock.bindings[0].size==12);
+    doe_dx_buffer_release(buffer);
+    doe_dx_pipeline_release(pipeline);
+    doe_dx_commands_release(commands);
+    finish(owner);
+}
 static void raw_logical_tail(void) {
     doe_dx_context *owner=open_context();
     const unsigned char code=1;
@@ -243,6 +269,7 @@ static void raw_logical_tail(void) {
     finish(owner);
 }
 int main(void) {
+    raw_fixed_range();
     raw_logical_tail();
     immediate_snapshots();
     buffer_growth(65);

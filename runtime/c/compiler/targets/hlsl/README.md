@@ -93,15 +93,26 @@ Implemented over current C IR:
   text. Storage R/RG loads expand missing components to zero/one and stores select
   only actual format channels. No sampler/texture local alias or handle return is
   accepted by the current shared core.
-- Resource buffers use StructuredBuffer<uint> / RWStructuredBuffer<uint> views
+- Structured storage uses StructuredBuffer<uint> / RWStructuredBuffer<uint> views
   with **four-byte descriptor stride**, read-only t registers and writable u
   registers. Group maps directly to register space; binding maps to register.
   Their dynamic sizes come from `GetDimensions`: the view covers exactly the bound
   range. A small shader runs up to 10 % faster on AMD than with a size from a
   constant buffer, and it compiles in the same time.
-- Byte-addressed (raw) views may be padded, so entries that bind raw storage read
-  the runtime-supplied `DoeStorageSizes` table instead (b2, space7, one uint per
-  canonical resource: the bound range's exact bytes) and carry STORAGE_SIZES.
+- An ABI20 compute specialization can use byte-addressed views for all its
+  storage when the selected entry transfers a whole 32-bit storage vector
+  and workgroup declarations or reachable instructions already rule out FXC.
+  Aggregate transfers include their vector members. Scalar lanes and uniform
+  reads do not qualify. The descriptor stride is zero. A 32-bit vector uses
+  `Load2`, `Load3` or `Load4` and the matching store. A vec3 transfers twelve
+  bytes even at a sixteen-byte array stride. Native half accesses remain
+  two bytes wide. The legacy serializers keep their existing views.
+- Raw views without a size table cover an exact number of four-byte words.
+  Their `GetDimensions(bytes)` result is already a byte count. A raw view with
+  half data can include padding. When that length is read, `STORAGE_SIZES`
+  requests exact byte counts in `DoeStorageSizes` at b2, space7, indexed by
+  canonical resource. `RAW_STORAGE` identifies the view and `NATIVE16`
+  requests native 16-bit operations independently.
 - Uniforms use uint4 arrays in b registers. Shared WGSL byte offsets, explicit
   align/size padding, vec3's three words and nested strides determine fieldwise
   loads/stores. HLSL aggregate layout does not determine external buffer layout.

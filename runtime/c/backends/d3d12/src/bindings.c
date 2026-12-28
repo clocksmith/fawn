@@ -77,7 +77,10 @@ doe_dx_status doe_dx_prepare_binding_plan(doe_dx_commands *commands,const doe_dx
         } else if (binding->size > DOE_DX_MAX_STORAGE_VIEW_BYTES) {
             return doe_dx_fail(DOE_DX_RANGE, 0, "commands.bindings.storage_view_size", error);
         } else if (layout->view==DOE_DX_RAW) {
-            if (binding->offset%4 || binding->size>UINT32_MAX || binding->size>UINT64_MAX-3)
+            /* GetDimensions on a raw descriptor reports its physical byte extent.
+             * Only a logical-size table can represent a partial final word. */
+            if (binding->offset%4 || (!plan->logical_size_count && binding->size%4) ||
+                binding->size>UINT32_MAX || binding->size>UINT64_MAX-3)
                 return doe_dx_fail(DOE_DX_ALIGNMENT,0,"commands.bindings.raw_alignment",error);
             uint64_t physical=(binding->size+3)&~UINT64_C(3);
             if (!doe_dx_range(buffer->size,binding->offset,physical))

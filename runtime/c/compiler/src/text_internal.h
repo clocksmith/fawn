@@ -18,6 +18,6 @@ bool compiler_text_metal(Source *, uint32_t selected, DoeTargetScratch,
     DoeCompilerTextBindingV10 *, DoeCompilerTextEntryV10 *, TextTargetResult *);
 bool compiler_text_metal_entry(Source *, uint32_t, DoeTargetScratch,
     DoeCompilerMetalBindingV12 *, DoeCompilerMetalEntryV12 *, TextTargetResult *);
-bool compiler_text_hlsl(Source *, uint32_t selected, DoeTargetScratch,
+bool compiler_text_hlsl(Source *, uint32_t selected, DoeTargetScratch, bool prepared_specialization,
     DoeCompilerHlslBindingV11 *, DoeCompilerHlslEntryV11 *, TextTargetResult *);
 #endif

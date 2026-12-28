@@ -176,7 +176,7 @@ static bool word_terms(HlslEmitter *e, const HlslPath *path, bool emit, const Ir
 static bool direct_scalar(HlslEmitter *e, const IrInstruction *ir, const HlslPath *path, bool store) {
     const uint32_t root = ir->operands.access.root;
     const ResourceRecord *resource = resource_root(e, ir);
-    if (resource == NULL || !hlsl_inline_scalar(e->module, ir->type) || hlsl_raw_storage(e->module, root) ||
+    if (resource == NULL || !hlsl_inline_scalar(e->module, ir->type) || hlsl_raw_storage(e, root) ||
         !word_terms(e, path, false, ir)) return false;
     const bool uniform = resource->kind == DOE_COMPILER_UNIFORM_BUFFER;
     hlsl_indent(e);
@@ -252,7 +252,7 @@ static void atomic_word(HlslEmitter *e, const IrInstruction *ir, const HlslPath 
 static void atomic_begin(HlslEmitter *e, const IrInstruction *ir,
                          const HlslPath *path, const char *operation) {
     if (ir->operands.access.category == ROOT_RESOURCE &&
-        hlsl_raw_storage(e->module,ir->operands.access.root))
+        hlsl_raw_storage(e,ir->operands.access.root))
         hlsl_format(e,"r%u.%s(offset",ir->operands.access.root,operation);
     else {
         hlsl_format(e,"%s(",operation);

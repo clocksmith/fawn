@@ -20,7 +20,8 @@ extern "C" {
 #define DOE_COMPILER_HLSL_ENTRY_ARRAY_VIEWS 16u
 #define DOE_COMPILER_HLSL_ENTRY_DRAW_OFFSETS 32u
 /* The entry reads the storage-size table at STORAGE_SIZES_REGISTER/SPACE.
- * RAW_STORAGE entries do; structured storage asks its view instead. */
+ * Without this flag RAW_STORAGE views must cover the exact bound range in
+ * whole four-byte words. ByteAddressBuffer.GetDimensions returns bytes. */
 #define DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES 64u
 /* Vertex-stage uint2: first vertex / signed base-vertex bits, first instance. */
 #define DOE_COMPILER_HLSL_DRAW_OFFSETS_REGISTER 3u
