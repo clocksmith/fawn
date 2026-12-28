@@ -20,11 +20,10 @@ void hlsl_register(HlslEmitter *e, uint32_t index, uint32_t kind, uint32_t strid
 }
 /* Half-containing storage uses true byte-addressed native accesses. In
  * particular, a final half never reads or rewrites its adjacent padding. */
-bool hlsl_raw_storage(const HlslEmitter *e, uint32_t resource) {
-    const CompilerWorkspace *c = e->module;
+bool hlsl_raw_storage(const CompilerWorkspace *c, uint32_t resource) {
     return resource < c->resource_count &&
         c->resources[resource].kind == DOE_COMPILER_STORAGE_BUFFER &&
-        (e->raw_compute || (type_flags(c,c->resources[resource].type) & TYPE_F16_CONTENT) != 0u);
+        (type_flags(c,c->resources[resource].type) & TYPE_F16_CONTENT) != 0u;
 }
 static bool memory_type(const CompilerWorkspace *c, TypeId type) {
     return ((type >= IR_I32 && type <= IR_F32) || type == IR_F16) ||
@@ -47,7 +46,7 @@ static void word(HlslEmitter *e, uint32_t resource, bool uniform, uint32_t lane)
         hlsl_format(e, "doe_r%u_word((offset + %uu) / 4u)", resource, lane * 4u);
     else if (uniform) hlsl_format(e, "r%u_data[(offset + %uu) / 16u][((offset + %uu) / 4u) %% 4u]",
                             resource, lane * 4u, lane * 4u);
-    else if (hlsl_raw_storage(e,resource))
+    else if (hlsl_raw_storage(e->module,resource))
         hlsl_format(e,"r%u.Load(offset + %uu)",resource,lane*4u);
     else hlsl_format(e, "r%u[(offset + %uu) / 4u]", resource, lane * 4u);
 }
@@ -64,14 +63,14 @@ void hlsl_inline_load(HlslEmitter *e, uint32_t resource, TypeId type) {
     hlsl_text(e, ")");
 }
 void hlsl_inline_store_open(HlslEmitter *e, uint32_t resource) {
-    if (hlsl_raw_storage(e, resource)) hlsl_format(e, "r%u.Store(offset + 0u, asuint(", resource);
+    if (hlsl_raw_storage(e->module, resource)) hlsl_format(e, "r%u.Store(offset + 0u, asuint(", resource);
     else {
         word(e, resource, false, 0u);
         hlsl_text(e, " = asuint(");
     }
 }
 void hlsl_inline_store_close(HlslEmitter *e, uint32_t resource) {
-    hlsl_text(e, hlsl_raw_storage(e, resource) ? "));\n" : ");\n");
+    hlsl_text(e, hlsl_raw_storage(e->module, resource) ? "));\n" : ");\n");
 }
 /* Mark the types that one resource's load (bit 0) and store (bit 1) helpers
  * serve. A scalar helper is still needed when an aggregate helper's recursion
@@ -101,7 +100,7 @@ static bool mark_accesses(HlslEmitter *e, uint32_t category, uint32_t root) {
 static void half_lane(HlslEmitter *e, uint32_t resource, bool uniform,
                       uint32_t lane, uint32_t width, bool store) {
     if (!uniform) {
-        if (!hlsl_raw_storage(e,resource)) {
+        if (!hlsl_raw_storage(e->module,resource)) {
             hlsl_error(e,"HLSL half storage requires byte-addressed representation"); return;
         }
         e->uses_native16 = true;
@@ -130,18 +129,6 @@ static void body(HlslEmitter *e, uint32_t resource, TypeId type, bool store) {
     const bool uniform = resource >= c->resource_count || c->resources[resource].kind == DOE_COMPILER_UNIFORM_BUFFER;
     signature(e, resource, type, store);
     hlsl_text(e, " {\n");
-    /* Transfer the actual vector width. A vec3's fourth word can belong to
-     * another member, even when its array stride is sixteen bytes. */
-    if (e->raw_compute && !uniform && t && t->kind == TYPE_VECTOR && hlsl_inline_scalar(c, t->element)) {
-        const uint32_t width = type_vector_width(c, type);
-        if (store) hlsl_format(e, "    r%u.Store%u(offset, asuint(value));\n", resource, width);
-        else {
-            const char *cast = t->element == IR_F32 ? "asfloat" : t->element == IR_I32 ? "asint" : "asuint";
-            hlsl_format(e, "    return %s(r%u.Load%u(offset));\n", cast, resource, width);
-        }
-        hlsl_text(e, "}\n");
-        return;
-    }
     if (!store) {
         hlsl_text(e, "    ");
         hlsl_type(e, type);
@@ -158,14 +145,14 @@ static void body(HlslEmitter *e, uint32_t resource, TypeId type, bool store) {
                 continue;
             }
             hlsl_text(e, "    ");
-            if (store && hlsl_raw_storage(e,resource))
+            if (store && hlsl_raw_storage(c,resource))
                 hlsl_format(e,"r%u.Store(offset + %uu, ",resource,lane*4u);
             else if (store) word(e, resource, false, lane);
             else {
                 hlsl_text(e, "value");
                 if (width != 1u) hlsl_format(e, "[%u]", lane);
             }
-            if (!store || !hlsl_raw_storage(e,resource)) hlsl_text(e, " = ");
+            if (!store || !hlsl_raw_storage(c,resource)) hlsl_text(e, " = ");
             if (store) {
                 hlsl_text(e, "asuint(value");
                 if (width != 1u) hlsl_format(e, "[%u]", lane);
@@ -175,7 +162,7 @@ static void body(HlslEmitter *e, uint32_t resource, TypeId type, bool store) {
                 word(e, resource, uniform, lane);
                 hlsl_text(e, ")");
             }
-            if (store && hlsl_raw_storage(e,resource)) hlsl_text(e,")");
+            if (store && hlsl_raw_storage(c,resource)) hlsl_text(e,")");
             hlsl_text(e, ";\n");
         }
     } else if (t->kind == TYPE_ARRAY || t->kind == TYPE_MATRIX) {
@@ -202,7 +189,7 @@ static void body(HlslEmitter *e, uint32_t resource, TypeId type, bool store) {
     if (!store) hlsl_text(e, "    return value;\n");
     hlsl_text(e, "}\n");
 }
-static void declare_resource(HlslEmitter *e, uint32_t index, uint32_t first_size) {
+static void declare_resource(HlslEmitter *e, uint32_t index) {
     const ResourceRecord *r = &e->module->resources[index];
     e->offset = r->source_offset;
     if (r->minimum > UINT32_MAX || r->tail_offset > UINT32_MAX || r->tail_stride > UINT32_MAX) {
@@ -216,11 +203,6 @@ static void declare_resource(HlslEmitter *e, uint32_t index, uint32_t first_size
         return;
     }
     if (r->kind == DOE_COMPILER_UNIFORM_BUFFER) {
-        if (e->uses_storage_sizes && r->group == DOE_COMPILER_HLSL_STORAGE_SIZES_SPACE &&
-            r->binding == DOE_COMPILER_HLSL_STORAGE_SIZES_REGISTER) {
-            hlsl_error(e, "HLSL uniform collides with storage sizes at b2, space7");
-            return;
-        }
         if (r->minimum == 0u || r->minimum > 65536u) {
             hlsl_error(e, "HLSL constant buffer exceeds the 64 KiB CBV limit");
             return;
@@ -232,9 +214,9 @@ static void declare_resource(HlslEmitter *e, uint32_t index, uint32_t first_size
     } else if (r->kind == DOE_COMPILER_STORAGE_BUFFER &&
                (r->access == DOE_COMPILER_READ || r->access == DOE_COMPILER_READ_WRITE)) {
         const bool writable = r->access == DOE_COMPILER_READ_WRITE;
-        if (hlsl_raw_storage(e,index)) {
+        if (hlsl_raw_storage(e->module,index)) {
             e->uses_raw_storage = true;
-            if (type_flags(e->module, r->type) & TYPE_F16_CONTENT) e->uses_native16 = true;
+            e->uses_native16 = true;
             hlsl_format(e,"%sByteAddressBuffer r%u : ",writable ? "RW" : "",index);
             hlsl_register(e,index,writable ? DOE_COMPILER_HLSL_REGISTER_UAV : DOE_COMPILER_HLSL_REGISTER_SRV,0u);
         } else {
@@ -244,11 +226,8 @@ static void declare_resource(HlslEmitter *e, uint32_t index, uint32_t first_size
         hlsl_text(e, ";\n");
         /* A structured view covers exactly the bound range, and the GPU has its size
          * at hand. A raw view may be padded, so its size comes from the runtime's table. */
-        /* The raw compute prepass already checked every binding through first_size. */
-        const bool reads_size = e->raw_compute && index <= first_size ?
-            index == first_size : hlsl_storage_size_used(e, index);
-        if (reads_size) {
-            if (hlsl_raw_storage(e, index))
+        if (hlsl_storage_size_used(e, index)) {
+            if (hlsl_raw_storage(e->module, index))
                 hlsl_format(e,"uint doe_r%u_bytes() { return doe_storage_sizes[%uu][%uu]; }\n",index,index/4u,index%4u);
             else hlsl_format(e,"uint doe_r%u_bytes() { uint words, stride; r%u.GetDimensions(words, stride); return words * 4u; }\n",index,index);
         }
@@ -286,16 +265,11 @@ static void immediate_resource(HlslEmitter *e) {
 void hlsl_resources(HlslEmitter *e) {
     immediate_resource(e);
     const CompilerWorkspace *c = e->module;
-    /* Legacy half declarations retain their table even for fixed-size accesses. */
-    uint32_t first_size = NO_ID;
+    bool sizes = false;
     for (uint32_t i = 0u; i < c->resource_count && !e->failed; ++i)
-        if (hlsl_entry_resource(e,i) && hlsl_raw_storage(e,i) &&
-            (!e->raw_compute || hlsl_storage_size_used(e, i))) {
-            first_size = i;
-            break;
-        }
+        if (hlsl_entry_resource(e,i) && hlsl_raw_storage(c,i)) sizes = true;
     if (e->failed) return;
-    if (first_size != NO_ID) {
+    if (sizes) {
         e->uses_storage_sizes = true;
         if (c->resource_count > 16384u) {
             hlsl_error(e,"HLSL logical storage-size table exceeds 64 KiB CBV capacity"); return;
@@ -310,7 +284,7 @@ void hlsl_resources(HlslEmitter *e) {
             hlsl_image_resource(e, resource);
             continue;
         }
-        declare_resource(e, resource, first_size);
+        declare_resource(e, resource);
         const bool writable = c->resources[resource].kind == DOE_COMPILER_STORAGE_BUFFER &&
             c->resources[resource].access == DOE_COMPILER_READ_WRITE;
         if (!mark_accesses(e, ROOT_RESOURCE, resource)) return;

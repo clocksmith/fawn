@@ -107,7 +107,6 @@ static void emit_entry(HlslEmitter *e, uint32_t entry) {
         hlsl_error(e, closure_error);
         return;
     }
-    e->raw_compute = e->metadata.prepared_specialization && hlsl_dxc_compute(e);
     hlsl_types(e);
     hlsl_constants(e);
     hlsl_resources(e);
@@ -161,11 +160,6 @@ static void emit_module(HlslEmitter *e) {
 DoeCompilerStatus doe_hlsl_emit(Source *source, const CompilerWorkspace *module,
                                  uint32_t selected_entry, DoeTargetScratch scratch, char *output,
                                  size_t capacity, DoeHlslResult *result) {
-    return doe_hlsl_emit_mode(source, module, selected_entry, scratch, false, output, capacity, result);
-}
-DoeCompilerStatus doe_hlsl_emit_mode(Source *source, const CompilerWorkspace *module,
-    uint32_t selected_entry, DoeTargetScratch scratch, bool prepared_specialization,
-    char *output, size_t capacity, DoeHlslResult *result) {
     const int saved_errno = errno;
     if (source == NULL || source->diagnostic == NULL || module == NULL || result == NULL) {
         errno = saved_errno;
@@ -185,8 +179,7 @@ DoeCompilerStatus doe_hlsl_emit_mode(Source *source, const CompilerWorkspace *mo
         errno = saved_errno;
         return DOE_COMPILER_INPUT_ERROR;
     }
-    HlslEmitter measure = {.source = source, .closure = closure, .module = module, .selected_entry = selected_entry,
-        .metadata.prepared_specialization=prepared_specialization};
+    HlslEmitter measure = {.source = source, .closure = closure, .module = module, .selected_entry = selected_entry};
     emit_module(&measure);
     if (measure.failed) {
         errno = saved_errno;
@@ -208,8 +201,7 @@ DoeCompilerStatus doe_hlsl_emit_mode(Source *source, const CompilerWorkspace *mo
         return DOE_COMPILER_OUTPUT_TOO_SMALL;
     }
     HlslEmitter writer = {.source = source, .module = module, .output = output,
-        .capacity = capacity, .selected_entry = selected_entry, .closure = closure,
-        .metadata.prepared_specialization=prepared_specialization};
+        .capacity = capacity, .selected_entry = selected_entry, .closure = closure};
     emit_module(&writer);
     if (!writer.failed) result->written_bytes = writer.position;
     errno = saved_errno;

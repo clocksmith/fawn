@@ -184,10 +184,9 @@ bool native_d3d12_stage_bindings_for(const native_pipeline *pipeline,const nativ
         (array_views && !(native->flags & DOE_COMPILER_HLSL_ENTRY_ARRAY_VIEWS))) return false;
     /* Raw and structured storage entries that read binding sizes take one
      * table row per canonical resource, filled from the bound ranges. */
-    const bool sizes=(native->flags & DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES)!=0;
+    const bool sizes=(native->flags & (DOE_COMPILER_HLSL_ENTRY_RAW_STORAGE|DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES))!=0;
     if (raw_storage!=((native->flags & DOE_COMPILER_HLSL_ENTRY_RAW_STORAGE)!=0) ||
-        (raw_storage && expected_stage!=DOE_COMPILER_STAGE_COMPUTE &&
-            (!(native->flags & DOE_COMPILER_HLSL_ENTRY_NATIVE16) || !sizes)) ||
+        (raw_storage && !(native->flags & DOE_COMPILER_HLSL_ENTRY_NATIVE16)) ||
         (sizes && view->counts.resources>16384)) return false;
     if ((native->flags & DOE_COMPILER_HLSL_ENTRY_WAVE_COUNTER) &&
         (!(native->flags & DOE_COMPILER_HLSL_ENTRY_WAVES) || expected_stage!=DOE_COMPILER_STAGE_COMPUTE)) return false;

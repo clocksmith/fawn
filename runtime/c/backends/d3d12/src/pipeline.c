@@ -58,11 +58,11 @@ doe_dx_status doe_dx_validate_layout(const doe_dx_context *context, const doe_dx
             binding->shader_register==1 && binding->register_space==7) return DOE_DX_INVALID_ARGUMENT;
         if (dynamic && dynamic->logical_size_count && kind==DOE_DX_DESCRIPTOR_CBV &&
             binding->shader_register==2 && binding->register_space==7) return DOE_DX_INVALID_ARGUMENT;
-        /* Fixed accesses need no length. With a size table, every storage
+        /* Raw views always read the size table; with a table, every storage
          * view owns one distinct canonical row. */
         const bool sized=kind!=DOE_DX_DESCRIPTOR_CBV && dynamic && dynamic->logical_size_count;
-        if (sized && dynamic->logical_size_indices[index]>=dynamic->logical_size_count)
-            return DOE_DX_INVALID_ARGUMENT;
+        if ((binding->view==DOE_DX_RAW && !sized) ||
+            (sized && dynamic->logical_size_indices[index]>=dynamic->logical_size_count)) return DOE_DX_INVALID_ARGUMENT;
         switch (kind) {
         case DOE_DX_DESCRIPTOR_CBV: ++cbvs; break;
         case DOE_DX_DESCRIPTOR_SRV: ++srvs; break;

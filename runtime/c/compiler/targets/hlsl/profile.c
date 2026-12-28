@@ -79,29 +79,6 @@ static bool ordinary_instruction(const CompilerWorkspace *module, const IrInstru
     return false;
 }
 
-/* A prepared compute pipeline may use raw vector operations when the existing
- * closed FXC subset already excludes it. This only rules FXC out. Certification
- * still inspects the complete translation after emission. */
-bool hlsl_dxc_compute(HlslEmitter *e)
-{
-    const CompilerWorkspace *c = e->module;
-    if (e->selected_entry == NO_ID || c->resource_count > 16384u ||
-        stage_kind(&c->functions[c->entries[e->entry].function]) != DOE_COMPILER_STAGE_COMPUTE) return false;
-    if (c->workgroup_count) return true;
-    const char *error = NULL;
-    if (!target_spend_count(&e->traversal_left, (uint64_t)c->function_count + c->instruction_count, &error)) {
-        hlsl_error(e, error);
-        return false;
-    }
-    for (uint32_t f = 0u; f < c->function_count; ++f) {
-        if (!target_function_used(&e->closure, f)) continue;
-        const FunctionRecord *fn = &c->functions[f];
-        for (uint32_t i = fn->instruction_start; i < fn->instruction_end; ++i)
-            if (!ordinary_instruction(c, &c->instructions[i])) return true;
-    }
-    return false;
-}
-
 uint32_t hlsl_profile(HlslEmitter *emitter)
 {
     const CompilerWorkspace *module = emitter->module;

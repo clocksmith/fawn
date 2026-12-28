@@ -27,7 +27,7 @@ typedef struct {
     uint32_t selected_entry, entry, function_end, offset;
     unsigned indent;
     bool failed, needs_dispatch, uses_subgroups, uses_native16, uses_wave_counter, uses_array_views, uses_raw_storage;
-    bool raw_compute, uses_draw_offsets, uses_storage_sizes, uses_indexed_aggregate_loads, uses_indexed_object_stores;
+    bool uses_draw_offsets, uses_storage_sizes, uses_indexed_aggregate_loads, uses_indexed_object_stores;
     uint32_t shader_model;
     DoeHlslMetadata metadata;
     const TargetLoopBound *loop_bound; /* Of the innermost loop being written, or NULL. */
@@ -55,8 +55,7 @@ void hlsl_constant(HlslEmitter *, TypeId, uint64_t, bool);
 void hlsl_types(HlslEmitter *);
 void hlsl_constants(HlslEmitter *);
 void hlsl_resources(HlslEmitter *);
-bool hlsl_raw_storage(const HlslEmitter *, uint32_t);
-bool hlsl_dxc_compute(HlslEmitter *);
+bool hlsl_raw_storage(const CompilerWorkspace *, uint32_t);
 /* 32-bit scalar storage/uniform accesses are written at the access site, not
  * through a doe_rN_load/store helper; aggregate helpers still call scalar ones. */
 bool hlsl_inline_scalar(const CompilerWorkspace *, TypeId);
@@ -76,7 +75,8 @@ void hlsl_composite(HlslEmitter *, const IrInstruction *);
 void hlsl_array_length(HlslEmitter *, const IrInstruction *);
 void hlsl_access(HlslEmitter *, const IrInstruction *);
 void hlsl_private_initialization(HlslEmitter *);
-/* True when the selected entry needs a binding length from its view or size table. */
+/* Storage-buffer byte sizes come from the runtime-supplied DoeStorageSizes
+ * table; true when the selected entry reads this resource's size. */
 bool hlsl_storage_size_used(HlslEmitter *, uint32_t resource);
 void hlsl_functions(HlslEmitter *);
 void hlsl_entry_name(HlslEmitter *, uint32_t);
