@@ -79,6 +79,22 @@ test('matched-window scores include silence and reject targets outside the sente
   save('segments.json', index);
   save('mask.json', { ranges });
   const evaluate = fileURLToPath(new URL('../jinxycat/experiments/waveform/evaluate.mjs', import.meta.url));
+  writeFileSync(join(dir, 'step.mjs'), `export function createPredictor(ms) {
+    let ticks = 0;
+    return { step(frame) {
+      if (ms !== 250 || frame.length !== 80 || frame.buffer.byteLength !== 320) throw Error('Unsafe frame');
+      ticks++;
+      return ticks >= 62 ? frame : new Float32Array(80);
+    }};
+  }`);
+  const incremental = spawnSync(process.execPath, [evaluate, 'mask.json', 'step.mjs', '1', '250'], {
+    cwd: dir, env: { ...process.env, AMI: dir }
+  });
+  assert.equal(incremental.status, 0, incremental.stderr.toString());
+  assert.equal(JSON.parse(incremental.stdout).results[0].p50, 100);
+  const stream = run(250, pcm, join(dir,'step.mjs'));
+  assert.deepEqual(stream.out.subarray(0,49*160),Buffer.alloc(49*160));
+  assert.deepEqual(stream.out.subarray(49*160),pcm.subarray(61*160,RATE*2));
   for (const value of ['0', 'past.at(-1)', '-past.at(-1)']) {
     writeFileSync(join(dir, 'test.mjs'), `export function predict(past) {
       if (past.buffer.byteLength !== 4096) throw Error('unexpected context');

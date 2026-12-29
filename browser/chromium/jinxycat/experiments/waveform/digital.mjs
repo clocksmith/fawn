@@ -11,12 +11,20 @@ if (!DELAYS.includes(delay)) throw RangeError('Specify a forecast lead in ms fro
 const model = JSON.parse(readFileSync(new URL('./samples.json', import.meta.url)));
 const stream = new SampleForecast(model, delay);
 // An optional, local candidate shares the same streaming and scoring path.
-const candidate = process.argv[3] && (await import(pathToFileURL(process.argv[3]))).predict;
-if (process.argv[3] !== undefined && typeof candidate !== 'function') {
-  throw new TypeError('Candidate module must export predict(past, ms)');
+const module = process.argv[3] && await import(pathToFileURL(process.argv[3]));
+const candidate = module?.predict;
+const stateful = module?.createPredictor?.(delay);
+if (module && typeof candidate !== 'function' && typeof stateful?.step !== 'function') {
+  throw new TypeError('Candidate module must export predict(past, ms) or createPredictor(ms)');
 }
 const past = new Float32Array(PAST);
 function push(block) {
+  if (stateful) {
+    const value = stateful.step(block.slice());
+    if ((n + 1) * BLOCK < PAST) return null;
+    validateBlock(value, BLOCK);
+    return value;
+  }
   if (!candidate) return stream.push(block);
   past.copyWithin(0, BLOCK);
   past.set(block, PAST - BLOCK);

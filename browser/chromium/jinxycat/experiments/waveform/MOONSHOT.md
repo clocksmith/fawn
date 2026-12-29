@@ -2,6 +2,9 @@
 
 The current digital predictor missed all seven median waveform targets on sentence-filtered development audio. At 250 ms, none of 22,358 windows reached 25% error reduction.
 
+The [longer-context follow-up](SCREEN.md) also missed its 100 ms development gate.
+Its onset panel scores a different population and leaves the seven original targets unchanged.
+
 ## Owner goal, 2026-12-27
 
 > Moonshot: predict spontaneous speech 250 ms before it's spoken.

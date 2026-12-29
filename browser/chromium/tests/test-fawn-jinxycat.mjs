@@ -78,7 +78,10 @@ try {
       await lab.locator('#review').waitFor();
       assert.ok((await lab.locator('#score').innerText()).startsWith(delay + ' ms'));
       await lab.waitForFunction(() => [...document.querySelectorAll('audio')].every(a => a.duration > 0.5));
-      const [actual, predicted] = await lab.locator('audio').evaluateAll(nodes => nodes.map(a => a.duration));
+      const [actual, predicted, gated] = await lab.locator('audio').evaluateAll(nodes => nodes.map(a => a.duration));
+      assert.equal(predicted, gated);
+      assert.match(await lab.locator('#latency').innerText(),/48 kHz.*unverified/);
+      assert.match(await lab.locator('#stops').innerText(),/simulated stops/);
       assert.equal(actual, predicted);
       assert.equal(await lab.evaluate(() => window.lastMic.active), false);
     }

@@ -5,9 +5,18 @@ The sample predictor reduced mean squared error by 25% at 10 ms on development s
 The [spontaneous speech benchmark](MOONSHOT.md) measures median error reduction on unseen sentences, tests alternative predictors and checks when each forecast arrives over digital audio pipes.
 
 Open **Fawn → Open Jinxycat Studio → Waveform Lab**. Choose a lead and record up to eight seconds.
-The tab compares two tracks on the same clock and at the same gain. It does no pitch shifting for
-a companion voice. The lab has no connection to the call mix. Closing the tab discards the take.
+The tab compares the microphone, raw forecast and a simulated stop gate on one clock and scale.
+A 48 kHz context feeds a continuous 3:1 filter. The score always uses the raw 16 kHz forecast.
+The optional stereo chirp importer measures only the recorded path. The browser latency estimate
+does not establish the time from microphone to headphone. The lab has no connection to the call mix. Closing the tab discards the take.
 The Chrome build includes the sample predictor only. The spectral experiment stays offline.
+
+## Longer context
+
+The [new-onset screen](SCREEN.md) failed the [development gate](PLAN.md). The eight-second
+candidate identified 44 of 512 new sounds at 100 ms. The training-frequency control got 45.
+Do not use the candidate for transmission. See [reproduction steps](SCREEN.md#reproduce-the-screen)
+for the offline training, PCM pipes and independent scoring workflow.
 
 ## What is predicted
 

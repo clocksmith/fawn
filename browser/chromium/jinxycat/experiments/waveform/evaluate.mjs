@@ -16,12 +16,18 @@ if (!Number.isSafeInteger(stride) || stride < 1 || leads.some(ms => !targets[ms]
 const width = RATE / 10;
 const first = PAST + RATE / 2; // Match distribution.mjs grid, including its 500 ms history allowance.
 const base = JSON.parse(readFileSync(new URL('samples.json', import.meta.url)));
-const predict = candidate && candidate !== '-' ? (await import(pathToFileURL(candidate))).predict
-  : (past, ms) => render(history(past), ms, base[ms]);
+const module = candidate && candidate !== '-' ? await import(pathToFileURL(candidate)) : null;
+const predict = module ? module.predict : (past, ms) => render(history(past), ms, base[ms]);
+if (module?.createPredictor && leads.length !== 1) {
+  throw Error('Use one process per streaming horizon to isolate predictor state');
+}
 const rows = leads.map(() => ({ reductions: [], digital: [], silent: 0, ceilings: [], times: [], energy: 0, error: 0 }));
 const speakers = new Set(), sentences = new Set();
 let eligible = 0, quiet = 0, excluded = 0;
 for (const { key, speaker, start, samples } of utterances('dev')) {
+  // Match the old grid with real, complete frames only. Drop the first 64 samples.
+  const stream = module?.createPredictor?.(leads[0]);
+  let cursor = first % BLOCK;
   for (let t = first; t + width <= samples.length; t += width) {
     const span = ranges[key].find(([a, b]) => start + t - first >= a && start + t + width <= b);
     if (!span) { excluded++; continue; }
@@ -37,9 +43,17 @@ for (const { key, speaker, start, samples } of utterances('dev')) {
       for (let i = 0; i < width; i += BLOCK) {
         const end = t + i - ms * RATE / 1000;
         // Never hand a subarray backed by the complete recording to a model.
-        const past = samples.slice(end - PAST, end);
+        if (stream) {
+          while (cursor + BLOCK < end) {
+            stream.step(samples.slice(cursor, cursor + BLOCK));
+            cursor += BLOCK;
+          }
+          if (cursor + BLOCK !== end) throw Error('Non-monotonic stream');
+          cursor = end;
+        }
+        const past = samples.slice(end - (stream ? BLOCK : PAST), end);
         const begin = performance.now();
-        const out = predict(past, ms);
+        const out = stream ? stream.step(past) : predict(past, ms);
         const elapsed = performance.now() - begin;
         if ((row.reductions.length * (width / BLOCK) + i / BLOCK) % 17 === 0) row.times.push(elapsed);
         validateBlock(out, BLOCK);

@@ -1,4 +1,5 @@
 import { DELAYS, RATE } from './samples.mjs';
+import { timingReport, loopback } from './timing.mjs';
 import { encodeSolo } from '../stereo.mjs';
 
 const record = document.querySelector('#record'), lead = document.querySelector('#lead');
@@ -31,7 +32,7 @@ function plot(canvas, samples, peak) {
     ctx.fillRect(x, mid - max / peak * mid, 1, Math.max(1, (max - min) / peak * mid));
   }
 }
-function compare({ actual, predicted }, delay) {
+function compare({ actual, predicted, gated, stops }, delay) {
   if (actual.length < RATE / 4) { status.textContent = 'Try a longer take.'; return; }
   let error = 0, energy = 0, peak = 0;
   for (let i = 0; i < actual.length; i++) {
@@ -43,8 +44,9 @@ function compare({ actual, predicted }, delay) {
   const delta = 100 * (error / energy - 1);
   document.querySelector('#score').textContent = delay + ' ms · Mean squared error ' +
     (Math.abs(delta) < 0.05 ? 'within 0.05% of silence' : Math.abs(delta).toFixed(1) + '% ' + (delta < 0 ? 'below' : 'above') + ' silence');
+  document.querySelector('#stops').textContent = stops + ' simulated stops · Raw forecast scored before muting.';
   const canvases = document.querySelectorAll('canvas');
-  for (const [i, samples] of [actual, predicted].entries()) {
+  for (const [i, samples] of [actual, predicted, gated].entries()) {
     plot(canvases[i], samples, peak);
     const bytes = encodeSolo(samples, RATE);
     players[i].src = URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }));
@@ -72,7 +74,15 @@ async function start() {
   const delay = Number(lead.value);
   record.disabled = lead.disabled = true;
   status.textContent = 'Waiting for microphone access…';
-  const context = new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' });
+  let context;
+  try {
+    context = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+    document.querySelector('#latency').textContent = '48 kHz → 16 kHz · ' + timingReport(context);
+  } catch (error) {
+    context?.close().catch(() => {});
+    close(error.message);
+    return;
+  }
   const current = session = { context };
   try {
     await context.resume();
@@ -94,6 +104,7 @@ async function start() {
   node.onprocessorerror = () => { if (session === current) close('Audio processing failed.'); };
   node.port.onmessage = ({ data }) => {
     if (session !== current) return;
+    if (data.error) return close(data.error);
     if (data.actual) { close('Microphone off.'); compare(data, delay); }
     else status.textContent = 'Recording · ' + data.seconds.toFixed(1) + ' / 8 s';
   };
@@ -118,3 +129,24 @@ try {
 } catch {
   status.textContent = 'Unable to load the waveform model.';
 }
+
+// Optional offline calibration only. No tone is played and no device is opened.
+const calibration = document.querySelector('#calibration');
+calibration.onchange = async () => {
+  const file = calibration.files[0];
+  if (!file) return;
+  const label = document.querySelector('#path');
+  label.textContent = 'Checking return signal…';
+  try {
+    if (file.size > 8 * 1024 * 1024) throw Error('Choose a short stereo recording under 8 MB.');
+    const offline = new OfflineAudioContext(2, 1, 48000);
+    const track = await offline.decodeAudioData(await file.arrayBuffer());
+    if (track.numberOfChannels !== 2) throw Error('Use stereo with reference left and return right.');
+    const ms = loopback(track.getChannelData(0), track.getChannelData(1));
+    label.textContent = 'Recorded loopback ' + ms.toFixed(2) + ' ms · ' + timingReport(offline,ms).split(' · ').at(-1);
+    label.classList.toggle('warning', ms > 45);
+  } catch (error) {
+    label.textContent = error.message;
+    label.classList.add('warning');
+  }
+};

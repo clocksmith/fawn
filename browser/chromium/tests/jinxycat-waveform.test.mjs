@@ -50,3 +50,59 @@ test('stop before warmup returns empty tracks and the automatic cap is eight sec
   assert.equal(result.actual.length, RATE * 8 - 13 * BLOCK - RATE / 100);
   assert.ok(result.predicted.every(x => x === 0));
 });
+
+import { Decimator, StopGate, loopback, timingReport } from '../jinxycat/experiments/waveform/timing.mjs';
+
+test('48 kHz 128-frame quanta retain fractional phase and fail closed on a gap', () => {
+  const filter = new Decimator(), peaks = [];
+  let total = 0;
+  for (let i = 0; i < 600*128; i++) {
+    const y = filter.push(i % 24000 === 0 ? 1 : 0);
+    if (y === null) continue;
+    if (y > 0.19 && (!peaks.length || total-peaks.at(-1)>30)) peaks.push(total);
+    total++;
+  }
+  assert.equal(total, 25600);
+  assert.equal(peaks.length, 4);
+  assert.deepEqual(peaks.slice(1).map((p,i)=>p-peaks[i]),[8000,8000,8000]);
+  globalThis.sampleRate = 48000;
+  try {
+    const processor = new Capture({processorOptions:{weights,delay:100}});
+    let error;
+    processor.port.postMessage = msg => {error = msg.error;};
+    globalThis.currentFrame = 0;
+    assert.equal(processor.process([[new Float32Array(128)]]), true);
+    globalThis.currentFrame = 384;
+    assert.equal(processor.process([[new Float32Array(128)]]), false);
+    assert.match(error,/discontinuity/);
+  } finally {
+    delete globalThis.currentFrame;
+    globalThis.sampleRate = RATE;
+  }
+});
+
+test('the digital stop gate fades in exactly 160 samples, without reading unwritten predictions', () => {
+  const gate = new StopGate();
+  const predicted = new Float32Array(1600).fill(NaN);
+  predicted.set(voice.slice(0,800));
+  assert.equal(gate.inspect(voice.slice(720,800), predicted,720,0,800),false);
+  for(let i=0;i<160;i++)gate.sample(1);
+  assert.equal(gate.inspect(new Float32Array(80),predicted,720,0,800),true);
+  for(let i=0;i<159;i++)assert.ok(gate.sample(1)>0);
+  assert.equal(gate.sample(1),0);
+  assert.equal(gate.stops,1);
+});
+
+test('known recorded loopback offsets and the wired path warning',()=>{
+  const reference = new Float32Array(18000);
+  for(let i=0;i<950;i++)reference[800+i] = Math.sin(i*i*0.00142);
+  for(const ms of [18,35,70]){
+    const returned = new Float32Array(reference.length);
+    returned.set(reference.slice(0,2000),ms*48);
+    assert.equal(loopback(reference,returned),ms);
+    const message = timingReport({sampleRate:48000,baseLatency:0.002,outputLatency:0.01},ms);
+    assert.equal(message.includes('wired'),ms>45);
+  }
+  assert.throws(()=>loopback(reference,reference),/unique/);
+  assert.throws(()=>timingReport({sampleRate:44100}),/48 kHz/);
+});

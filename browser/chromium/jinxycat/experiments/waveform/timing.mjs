@@ -1,0 +1,108 @@
+// Native 48 kHz input, continuous 3:1 decimation. State persists across render quanta.
+// scipy.signal.minimum_phase(firwin(121, 7000, fs=48000, window=('kaiser', 8)))
+const taps = Float32Array.of(0.0172080487, 0.058211619, 0.125336882, 0.202419674, 0.258027284, 0.259589448, 0.19351609, 0.0783437141, -0.0399947554, -0.111118846, -0.108630078, -0.0459130588, 0.0321049441, 0.0768423106, 0.0656774882, 0.0137715002, -0.0392943183, -0.05800662, -0.0343024526, 0.00985263035, 0.0409544317, 0.0387447133, 0.00911714607, -0.0230740492, -0.0341716883, -0.0188143809, 0.00827216923, 0.0255661731, 0.0215412835, 0.00205417576, -0.0162264981, -0.0197574488, -0.00794498807, 0.00811144316, 0.015648139, 0.0102017534, -0.00213285483, -0.0108901169, -0.00993906754, -0.00156759287, 0.00658210615, 0.00827914672, 0.00332128565, -0.00328886564, -0.00612633246, -0.00368495326, 0.00113248394, 0.00409586529, 0.00324692281, 3.41705822e-05, -0.00250294421, -0.00248652525, -0.000492437878, 0.00142507648, 0.00172287523, 0.000538155697, -0.000793152833, -0.00111842829, -0.000403097829, 0.000477518192, 0.000706884069);
+export class Decimator {
+  buf = new Float32Array(taps.length);
+  pos = 0;
+  phase = 0;
+  push(x) {
+    this.buf[this.pos++] = x;
+    if (this.pos === taps.length) this.pos = 0;
+    if (++this.phase !== 3) return null;
+    this.phase = 0;
+    let sum = 0, j = this.pos;
+    for (let i = 0; i < taps.length; i++) {
+      if (j === 0) j = taps.length;
+      sum += taps[i] * this.buf[--j];
+    }
+    return Math.min(1, Math.max(-1, sum));
+  }
+}
+
+// Digital stop simulation. The lab always preserves the unmuted forecast for scoring.
+const N = 80, FADE = 160, BANDS = 8;
+const coefficients = Float32Array.from([1, 2, 3, 5, 8, 12, 20, 31], k => 2 * Math.cos(2 * Math.PI * k / N));
+function bands(x, offset, out) {
+  let total = 1e-12, energy = 0;
+  for (let i = 0; i < N; i++) energy += x[offset+i] ** 2;
+  for (let k = 0; k < BANDS; k++) {
+    let a = 0, b = 0;
+    for (let i = 0; i < N; i++) {
+      const next = x[offset+i] + coefficients[k]*a - b;
+      b = a;
+      a = next;
+    }
+    out[k] = Math.sqrt(Math.max(0, a*a + b*b - coefficients[k]*a*b));
+    total += out[k];
+  }
+  for (let k = 0; k < BANDS; k++) out[k] /= total;
+  return energy / N;
+}
+
+export class StopGate {
+  live = new Float32Array(BANDS);
+  prior = new Float32Array(BANDS);
+  gainIndex = 0;
+  held = false;
+  stops = 0;
+  // Only pred[0..written) exists. A positive lag must also have been forecast already.
+  inspect(block, pred, at, first, written, abandon = 0) {
+    const energy = bands(block, 0, this.live);
+    let best = Infinity, expected = 0;
+    for (let i = Math.max(at - 6*N, first); i <= at + 6*N && i + N <= written; i += N) {
+      const power = bands(pred, i, this.prior);
+      if (i === at) expected = power;
+      if (power < 1e-6) continue;
+      let distance = 0;
+      for (let k = 0; k < BANDS; k++) distance += Math.abs(this.live[k] - this.prior[k]);
+      best = Math.min(best, distance);
+    }
+    const stop = abandon >= 0.8 || energy < 1e-6 || (expected > 1e-5 && best > 1.35);
+    if (stop && !this.held && this.gainIndex > 0) this.stops++;
+    this.held = stop;
+    return stop;
+  }
+  sample(value) {
+    this.gainIndex = Math.min(FADE, Math.max(0, this.gainIndex + (this.held ? -1 : 1)));
+    return value * (0.5 - 0.5*Math.cos(Math.PI * this.gainIndex / FADE));
+  }
+}
+
+export function timingReport({ sampleRate, baseLatency, outputLatency }, loopbackMs) {
+  if (sampleRate !== 48000) throw Error('Waveform Lab needs a 48 kHz audio context.');
+  const reported = Number.isFinite(baseLatency + outputLatency)
+    ? ((baseLatency + outputLatency) * 1000).toFixed(1) + ' ms reported output latency' : 'Output latency unknown';
+  if (!Number.isFinite(loopbackMs) || loopbackMs <= 0) return reported + ' · No measured loopback. Net lead unverified.';
+  if (loopbackMs > 45) return reported + ' · Path exceeds 45 ms. Use wired audio and recalibrate.';
+  return reported + ' · Required horizon ' + (250 + loopbackMs).toFixed(1) + ' ms for 250 ms net lead.';
+}
+
+// Compare a reference chirp and its recorded return in one synchronized stereo
+// file. Require a unique peak. This never retimes speech or changes its score.
+export function loopback(reference, returned) {
+  if (reference.length !== returned.length || reference.length < 2400) throw Error('Need two synchronized channels.');
+  let peak = 0;
+  for (let i = 1; i < reference.length; i++) if (Math.abs(reference[i]) > Math.abs(reference[peak])) peak = i;
+  const start = Math.max(0, peak - 640), n = 1440;
+  const last = Math.min(24000, reference.length - start - n);
+  if (last < 2400 || Math.abs(reference[peak]) < 0.001) throw Error('Record a reference pulse with a longer tail.');
+  let power = 0;
+  for (let i = 0; i < n; i++) power += reference[start+i] ** 2;
+  const values = new Float64Array(last+1);
+  let best = 0;
+  for (let lag = 0; lag <= last; lag++) {
+    let dot = 0, energy = 0;
+    for (let i = 0; i < n; i++) {
+      const sample = returned[start+i+lag];
+      energy += sample * sample;
+      dot += reference[start+i] * sample;
+    }
+    values[lag] = Math.abs(dot) / Math.sqrt(power * energy + 1e-14);
+    if (values[lag] > values[best]) best = lag;
+  }
+  if (!best || best === last || values[best] < 0.6 ||
+      values.some((score, lag) => Math.abs(lag-best) > 48 && score > values[best]*0.9)) {
+    throw Error('No unique delayed chirp. Check the reference and return channels.');
+  }
+  return best / 48;
+}
