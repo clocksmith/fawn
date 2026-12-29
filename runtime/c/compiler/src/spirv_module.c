@@ -350,6 +350,7 @@ static void plan_scalar_guards(Emitter *e, const IrInstruction *ir) {
             (void)spirv_zero_constant(e, to);
             (void)use_constant(e, to == IR_I32 ? ID_ONE_I32 : to == IR_F16 ? ID_ONE_F16 : to == IR_F32 ? ID_ONE_F32 : ID_ONE_U32);
         } else if ((from == IR_F32 || from == IR_F16) && (to == IR_I32 || to == IR_U32)) {
+            if (e->math_import == 0u) e->math_import = spirv_reserve_ids(e, 1u);
             (void)use_constant(e, ID_ZERO_F32);
             if (to == IR_I32) (void)use_constant(e, ID_F32_I32_MIN);
             (void)use_constant(e, to == IR_I32 ? ID_F32_I32_MAX : ID_F32_U32_MAX);

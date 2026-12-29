@@ -73,6 +73,25 @@ class ScalarTests(unittest.TestCase):
         for bits, unsigned, signed in [(0x7f800000,4294967040,2147483520),(0xff800000,0,0x80000000),(0x7fc12345,0,0),(float_bits(-2.75),0,0xfffffffe),(float_bits(42.75),42,42)]:
             self.check('let bits=out[0];let x=bitcast<f32>(bits);out[1]=u32(x);out[2]=bitcast<u32>(i32(x));out[3]=u32(bool(x));',[bits,unsigned,signed,1],[bits,0,0,0])
         self.check('let x=out[0];let b=bool(x);out[1]=u32(b);out[2]=bitcast<u32>(f32(b));',[1,1,0x3f800000],[1,0,0])
+    def test_conversion_clamps_before_truncation(self):
+        body = 'let x=bitcast<f32>(out[0]);out[1]=u32(x);out[2]=bitcast<u32>(i32(x));'
+        for fixed in (False, True):
+            code = self.compile(HEADER + body + '}', fixed=fixed)
+            clamps = [args for op, args in code if op == 12 and args[3] == 43]
+            self.assertEqual(len(clamps), 2)
+            self.assertEqual([args[2] for op, args in code if op in (109, 110)],
+                             [args[1] for args in clamps])
+            for bits, unsigned, signed in (
+                (0x80000000, 0, 0), (0xffc12345, 0, 0),
+                (0xcf000001, 0, 0x80000000), (0xcf000000, 0, 0x80000000),
+                (0x4effffff, 2147483520, 2147483520), (0x4f000000, 2147483648, 2147483520),
+                (0x4f7fffff, 4294967040, 2147483520), (0x4f800000, 4294967040, 2147483520),
+            ):
+                with self.subTest(fixed=fixed, bits=hex(bits)):
+                    memory = {(0, 0): [bits, 99, 99]}
+                    execute_scalar(code, memory, 0)
+                    self.assertEqual(memory[(0, 0)], [bits, unsigned, signed])
+
     def test_short_circuit_and_invalid(self):
         self.check('const ok=false && (10i<i32(5*1000*1000*1000)); out[0]=u32(ok);',[0])
         self.check('let bits=0x7f800000u;let f=bitcast<f32>(bits);out[0]=bitcast<u32>(f);',[0x7f800000])

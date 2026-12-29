@@ -10,9 +10,9 @@ from __future__ import annotations
 import struct
 import math
 if __package__:
-    from .test_cli import Instruction, Descriptor, f32, float_bits
+    from .test_cli import Instruction, Descriptor, conversion_clamp, f32, float_bits
 else:
-    from test_cli import Instruction, Descriptor, f32, float_bits
+    from test_cli import Instruction, Descriptor, conversion_clamp, f32, float_bits
 
 def execute_functions(instructions: list[Instruction], memory: dict[Descriptor, list[int]],
             invocation: int | tuple[int, int, int],
@@ -111,6 +111,8 @@ def execute_functions(instructions: list[Instruction], memory: dict[Descriptor, 
             values.update(zip(parameters, arguments))
             local_memory = {}
             pc, label, previous = start, None, None
+        elif op == 12 and args[3] == 43:
+            values[args[1]] = conversion_clamp(*(values[item] for item in args[4:]))
         elif op == 12:
             assert len(args) == 5 and args[3] in (21, 27, 31)
             value = f32(values[args[4]])

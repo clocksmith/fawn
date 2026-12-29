@@ -9,9 +9,9 @@ from __future__ import annotations
 import struct
 import math
 if __package__:
-    from .test_cli import Instruction, Descriptor, f32, float_bits
+    from .test_cli import Instruction, Descriptor, conversion_clamp, f32, float_bits
 else:
-    from test_cli import Instruction, Descriptor, f32, float_bits
+    from test_cli import Instruction, Descriptor, conversion_clamp, f32, float_bits
 
 def execute_scalar(instructions: list[Instruction], memory: dict[Descriptor, list[int]],
             invocation: int | tuple[int, int, int],
@@ -171,6 +171,8 @@ def execute_scalar(instructions: list[Instruction], memory: dict[Descriptor, lis
         elif op in (136,140):
             x, y = f32(values[args[2]]), f32(values[args[3]])
             values[args[1]] = float_bits(x/y if op == 136 else math.fmod(x,y))
+        elif op == 12 and args[3] == 43:
+            values[args[1]] = conversion_clamp(*(values[item] for item in args[4:]))
         elif op == 156:
             values[args[1]] = int(math.isnan(f32(values[args[2]])))
         elif op in (109,110):

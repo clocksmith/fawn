@@ -10,9 +10,9 @@ from __future__ import annotations
 import struct
 import math
 if __package__:
-    from .test_cli import Instruction, Descriptor, f32, float_bits
+    from .test_cli import Instruction, Descriptor, conversion_clamp, f32, float_bits
 else:
-    from test_cli import Instruction, Descriptor, f32, float_bits
+    from test_cli import Instruction, Descriptor, conversion_clamp, f32, float_bits
 
 def execute_numeric(instructions: list[Instruction], memory: dict[Descriptor, list[int]],
             invocation: int | tuple[int, int, int],
@@ -130,6 +130,8 @@ def execute_numeric(instructions: list[Instruction], memory: dict[Descriptor, li
             for product in products[1:]:
                 total = float_bits(f32(total) + f32(product))
             values[args[1]] = total
+        elif op == 12 and args[3] == 43:
+            values[args[1]] = conversion_clamp(*(values[item] for item in args[4:]))
         elif op == 12:
             operation = args[3]
             operands = [values[item] for item in args[4:]]

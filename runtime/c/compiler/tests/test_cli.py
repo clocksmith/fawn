@@ -61,6 +61,13 @@ def float_bits(value: float) -> int:
         return 0xFF800000 if value < 0 else 0x7F800000
 
 
+def conversion_clamp(value: int, lower: int, upper: int) -> int:
+    """Model the scalar GLSL FClamp used before integer conversion."""
+    x, low, high = f32(value), f32(lower), f32(upper)
+    assert not math.isnan(x) and low <= high, "unsafe conversion clamp"
+    return float_bits(min(max(x, low), high))
+
+
 class UniformLayout:
     """Read nested scalar-struct layout from emitted types and decorations."""
 

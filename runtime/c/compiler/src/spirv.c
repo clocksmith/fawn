@@ -62,8 +62,8 @@ static bool emit_division(Emitter *e, TypeId value_type, IrOpcode operation,
     }
     return true;
 }
-/* Seven target identities including result. Ordered clamps and explicit NaN
- * normalization ensure OpConvertFTo[US] receives only in-range finite input. */
+/* Normalize NaN before clamping. Unlike a WGSL clamp with runtime bounds,
+ * these conversion limits are always ordered and exactly representable. */
 static bool emit_conversion(Emitter *e, TypeId from, TypeId to, uint32_t result, uint32_t input) {
     if (from == to) { EMIT(OP_COPY_OBJECT, spirv_scalar_type(to), result, input); return true; }
     if ((from == IR_F32 || from == IR_F16) && (to == IR_F32 || to == IR_F16)) {
@@ -83,17 +83,13 @@ static bool emit_conversion(Emitter *e, TypeId from, TypeId to, uint32_t result,
              to == IR_F16 ? ID_ONE_F16 : to == IR_F32 ? ID_ONE_F32 : to == IR_I32 ? ID_ONE_I32 : ID_ONE_U32,
              to == IR_F16 ? ID_ZERO_F16 : to == IR_F32 ? ID_ZERO_F32 : to == IR_I32 ? ID_ZERO_I32 : ID_ZERO_U32);
     } else if (from == IR_F32) {
-        const uint32_t nan = spirv_reserve_ids(e, 1u), finite = spirv_reserve_ids(e, 1u);
-        const uint32_t low = spirv_reserve_ids(e, 1u), lower = spirv_reserve_ids(e, 1u);
-        const uint32_t high = spirv_reserve_ids(e, 1u), clamped = spirv_reserve_ids(e, 1u);
+        const uint32_t nan = spirv_reserve_ids(e, 1u), normalized = spirv_reserve_ids(e, 1u);
+        const uint32_t clamped = spirv_reserve_ids(e, 1u);
         const uint32_t minimum = to == IR_I32 ? ID_F32_I32_MIN : ID_ZERO_F32;
         const uint32_t maximum = to == IR_I32 ? ID_F32_I32_MAX : ID_F32_U32_MAX;
         EMIT(OP_IS_NAN, ID_BOOL, nan, input);
-        EMIT(OP_SELECT, ID_F32, finite, nan, ID_ZERO_F32, input);
-        EMIT(OP_FORD_LESS_THAN, ID_BOOL, low, finite, minimum);
-        EMIT(OP_SELECT, ID_F32, lower, low, minimum, finite);
-        EMIT(OP_FORD_GREATER_THAN, ID_BOOL, high, lower, maximum);
-        EMIT(OP_SELECT, ID_F32, clamped, high, maximum, lower);
+        EMIT(OP_SELECT, ID_F32, normalized, nan, ID_ZERO_F32, input);
+        EMIT(OP_EXT_INST, ID_F32, clamped, e->math_import, 43u, normalized, minimum, maximum);
         EMIT(to == IR_I32 ? OP_CONVERT_F_TO_S : OP_CONVERT_F_TO_U, spirv_scalar_type(to), result, clamped);
     } else if (to == IR_F32 || to == IR_F16) {
         EMIT(from == IR_I32 ? OP_CONVERT_S_TO_F : OP_CONVERT_U_TO_F, spirv_scalar_type(to), result, input);
