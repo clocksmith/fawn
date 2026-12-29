@@ -11,9 +11,10 @@ const COMPANION_POLICY = Object.freeze({
   // Its melody moves less than the person's and has a slow drift of its own.
   melody: 0.6, driftHz: 0.7, drift: 0.025, glideS: 0.03,
   voiced: 0.5, noiseGrainS: 0.004, openRatio: 3, voicedOpenRatio: 1.55, unvoicedOpenRatio: 4.2,
-  closeRatio: 1.4, floorLevel: 0.0012, floorRiseS: 4, floorRiseClosedS: 0.08, closeHoldS: 0.007,
+  closeRatio: 1.4, floorLevel: 0.0012, floorRiseS: 4, floorRiseClosedS: 0.08,
+  gateWinS: 0.005, closeHoldS: 0.004, releaseS: 0.006, reopenGuardHops: 5,
   speechDropRatio: 0.14, speechCloseCap: 0.015, speechAttackS: 0.015, speechDecayS: 0.3,
-  unvoicedNoiseCap: 0.0085, rawDropRatio: 0.38,
+  unvoicedNoiseCap: 0.0085, unvoicedRawCap: 0.01, rawDropRatio: 0.38,
   lowPitchVoicing: 0.6, lowPitchRawRatio: 2.2, lowPitchHpRatio: 1.18,
   // Steady-vowel short-horizon prediction (applied to live speaker monitor only, never output 0).
   maxLeadS: 0.08, steadyVoicing: 0.68, steadyHfMax: 0.35, steadyFluxMax: 0.36,
@@ -62,7 +63,11 @@ export class LiveCompanion {
     this.frontend.reset();
     this.ring.fill(0);
     this.gate = new SmoothStopGate(this.rate);
+    const gateWinLen = Math.max(16, Math.round(this.rate * COMPANION_POLICY.gateWinS));
+    this.gate.winLen = gateWinLen;
+    this.gate.buf = new Float32Array(gateWinLen);
     this.gate.closeHold = Math.round(this.rate * COMPANION_POLICY.closeHoldS);
+    this.gate.releaseStep = 1 / Math.max(1, Math.round(this.rate * COMPANION_POLICY.releaseS));
     this.now = 0;
     this.fill = 0;
     for (const bank of [this.reactive, this.monitor]) {
@@ -93,6 +98,7 @@ export class LiveCompanion {
     this.rawFloor = COMPANION_POLICY.floorLevel;
     this.speechRms = 0;
     this.speechRawRms = 0;
+    this.closedHops = 0;
     this.speaking = false;
   }
   // Every 5 ms: is someone speaking, at what pitch, and is it a steady vowel safe to extrapolate?
@@ -100,9 +106,9 @@ export class LiveCompanion {
     const P = COMPANION_POLICY, dt = this.hop / this.rate;
     const { rms, hpRms, voicing, pitchHz, hfRatio, dMag } = this.frontend.push(this.frame);
     const gateRms = Math.sqrt(this.gate.sumSq / this.gate.winLen);
-    const rawDrop = this.gate.open && hpRms < P.unvoicedNoiseCap
+    const rawDrop = hpRms < P.unvoicedNoiseCap && rms < P.unvoicedRawCap
       && this.speechRawRms > 0 && rms < this.speechRawRms * P.rawDropRatio;
-    const closedNoise = !this.gate.open && voicing < P.voiced && hpRms < 0.02;
+    const closedNoise = !this.gate.open && (voicing < P.voiced || rawDrop) && hpRms < 0.02;
     this.floor = hpRms < this.floor ? Math.max(P.floorLevel / 4, hpRms)
       : rawDrop ? Math.min(0.02, Math.max(this.floor, hpRms))
       : closedNoise ? this.floor + (hpRms - this.floor) * (1 - Math.exp(-dt / P.floorRiseClosedS))
@@ -117,6 +123,7 @@ export class LiveCompanion {
       && rms > rawBase * P.lowPitchRawRatio
       && hpRms > base * P.lowPitchHpRatio && gateRms > base * 1.15;
     if (this.gate.open) {
+      this.closedHops = 0;
       if (!rawDrop && hpRms > this.gate.closeThresh * 1.15 && gateRms > this.gate.closeThresh) {
         const tau = hpRms > this.speechRms ? P.speechAttackS : P.speechDecayS;
         this.speechRms = this.speechRms
@@ -127,7 +134,7 @@ export class LiveCompanion {
           ? this.speechRawRms + (rms - this.speechRawRms) * (1 - Math.exp(-dt / rTau))
           : rms;
       }
-    } else if (this.gate.gain === 0) {
+    } else if (this.gate.gain === 0 && (!rawDrop || ++this.closedHops >= P.reopenGuardHops)) {
       this.speechRms = 0;
       this.speechRawRms = 0;
     }
@@ -138,8 +145,14 @@ export class LiveCompanion {
       rawDrop ? P.unvoicedNoiseCap * 1.1 : 0,
     );
     this.gate.setThresholds(closeThresh);
+    // When a full 5 ms hop already confirmed rawDrop and the gate RMS is below closeThresh,
+    // credit 75% of closeHold (leaving 1 ms grace) so abrupt speech->room-floor cuts do not
+    // double-wait hop + closeHold while preserving natural brief consonant dips.
+    if (this.gate.open && rawDrop && gateRms < closeThresh) {
+      this.gate.quietCount = Math.max(this.gate.quietCount, Math.round(this.gate.closeHold * 0.75));
+    }
     const openThresh = lowPitchVoiced
-      ? base * P.lowPitchHpRatio
+      ? Math.max(closeThresh, base * P.lowPitchHpRatio)
       : voicing >= P.voiced
         ? Math.max(closeThresh * 1.1, base * P.voicedOpenRatio)
         : Math.max(closeThresh * 1.35, base * P.unvoicedOpenRatio);
