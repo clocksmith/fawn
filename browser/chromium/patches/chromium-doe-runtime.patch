@@ -1747,7 +1747,7 @@ index 1a0e8a6..c7bac7f 100644
    // Make Dawn experimental API and WGSL features available since access to this
    // instance doesn't exit the GPU process.
    // LogInfo will be used to receive instance level errors. For example failures
-@@ -890,12 +927,24 @@ bool DawnSharedContext::Initialize(
+@@ -890,12 +927,25 @@ bool DawnSharedContext::Initialize(
  
  #if BUILDFLAG(IS_WIN)
    dawn::native::d3d::RequestAdapterOptionsLUID adapter_options_luid;
@@ -1768,7 +1768,8 @@ index 1a0e8a6..c7bac7f 100644
 +  if (webgpu || backend_type == wgpu::BackendType::D3D11 ||
 +      backend_type == wgpu::BackendType::D3D12) {
 +    if (GetANGLED3D11DeviceLUID(&adapter_options_luid.adapterLUID,
-+                                webgpu ? &angle_interop_device_ : nullptr)) {
++                                webgpu ? std::addressof(angle_interop_device_)
++                                       : nullptr)) {
 +      adapter_options_luid.nextInChain = adapter_options.nextInChain;
 +      adapter_options.nextInChain = &adapter_options_luid;
 +    } else if (webgpu) {
