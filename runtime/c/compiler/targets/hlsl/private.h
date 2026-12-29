@@ -27,7 +27,7 @@ typedef struct {
     uint32_t selected_entry, entry, function_end, offset;
     unsigned indent;
     bool failed, needs_dispatch, uses_subgroups, uses_native16, uses_wave_counter, uses_array_views, uses_raw_storage;
-    bool raw_compute, uses_draw_offsets, uses_storage_sizes, uses_indexed_aggregate_loads, uses_indexed_object_stores;
+    bool raw_compute, uses_draw_offsets, uses_storage_sizes, uses_write_marks, uses_indexed_aggregate_loads, uses_indexed_object_stores;
     uint32_t shader_model;
     DoeHlslMetadata metadata;
     const TargetLoopBound *loop_bound; /* Of the innermost loop being written, or NULL. */
@@ -92,5 +92,10 @@ bool hlsl_function_used(HlslEmitter *, uint32_t);
 void hlsl_float_pack_helpers(HlslEmitter *);
 void hlsl_float_pack_expression(HlslEmitter *, const IrInstruction *, NumericBuiltinKind);
 void hlsl_subgroup(HlslEmitter *, const IrInstruction *, NumericBuiltinKind);
+bool hlsl_marks_active(const HlslEmitter *);
+bool hlsl_marks_buffer_write(const HlslEmitter *, const IrInstruction *);
+void hlsl_marks_declare(HlslEmitter *);
+void hlsl_marks_buffer(HlslEmitter *, const IrInstruction *);
+void hlsl_marks_texel(HlslEmitter *, const IrInstruction *, uint32_t texture, uint32_t coordinates, uint32_t dimension);
 uint32_t hlsl_profile(HlslEmitter *);
 #endif

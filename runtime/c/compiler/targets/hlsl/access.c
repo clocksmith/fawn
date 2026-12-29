@@ -403,7 +403,7 @@ void hlsl_access(HlslEmitter *e, const IrInstruction *ir) {
         hlsl_error(e, "HLSL store targets a read-only resource");
         return;
     }
-    if (!atomic && direct_scalar(e, ir, &path, store)) return;
+    if (!atomic && (!store || !hlsl_marks_buffer_write(e, ir)) && direct_scalar(e, ir, &path, store)) return;
     if (store && resource == NULL && path_computed(e, &path)) e->uses_indexed_object_stores = true;
     if (resource == NULL && !atomic) {
         object_access(e, ir, &path, store);
@@ -420,8 +420,10 @@ void hlsl_access(HlslEmitter *e, const IrInstruction *ir) {
         hlsl_text(e, ";\n");
     }
     hlsl_indent(e);
-    if (atomic) atomic_operation(e, ir, &path, scalar);
-    else if (store) {
+    if (atomic) {
+        atomic_operation(e, ir, &path, scalar);
+        hlsl_marks_buffer(e, ir);
+    } else if (store) {
         if (resource->kind != DOE_COMPILER_STORAGE_BUFFER || resource->access != DOE_COMPILER_READ_WRITE) {
             hlsl_error(e, "HLSL store targets a read-only resource");
             return;
@@ -435,6 +437,7 @@ void hlsl_access(HlslEmitter *e, const IrInstruction *ir) {
             hlsl_value(e, ir->operands.access.value);
             hlsl_text(e, ");\n");
         }
+        hlsl_marks_buffer(e, ir);
     } else {
         hlsl_define(e, ir->result);
         hlsl_value(e, ir->result);

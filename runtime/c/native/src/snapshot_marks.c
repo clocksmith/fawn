@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "snapshot.h"
+#include "d3d12_frontend.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -14,9 +15,16 @@ static bool writable(const DoeCompilerResourceV4 *resource)
 }
 
 /* The artifact itself decides: OpDecorate DescriptorSet/Binding of the hidden
- * mark variable (compiler/src/spirv_marks.c). */
+ * mark variable (compiler/src/spirv_marks.c) or DOE_COMPILER_HLSL_ENTRY_WRITE_MARKS
+ * in HLSL entry reflection (compiler/targets/hlsl/marks.c). */
 static bool hidden_mark_binding(const doe_shader_view *view)
 {
+    if (view->target == DOE_SHADER_HLSL) {
+        if (!view->hlsl_entries || !view->hlsl_entry_count) return false;
+        for (size_t i = 0; i < view->hlsl_entry_count; ++i)
+            if ((view->hlsl_entries[i].flags & DOE_COMPILER_HLSL_ENTRY_WRITE_MARKS) != 0u) return true;
+        return false;
+    }
     if (view->target != DOE_SHADER_SPIRV || !view->words) return false;
     for (size_t at = 5; at + 3 < view->counts.words;) {
         uint32_t length = view->words[at] >> 16;
@@ -106,6 +114,51 @@ doe_vk_status native_marks_dispatch(native_device *device, const native_pipeline
     return DOE_VK_OK;
 }
 
+#if defined(_WIN32)
+native_failure native_marks_dispatch_d3d12(native_device *device, const native_pipeline *pipeline,
+    const doe_resource_binding *resolved, doe_dx_buffer_binding *mark, uint32_t *words)
+{
+    native_snapshot *snapshot = open_branch(device);
+    doe_resource_buffer *marks = snapshot ? (doe_resource_buffer *)snapshot->marks : device->mark_sink;
+    if (!marks) return native_failure_status(NATIVE_INVALID_ARGUMENT);
+    native_buffer *payload = doe_resource_buffer_native(marks);
+    if (!payload || !payload->handle.d3d12 || !payload->handle.d3d12->allocation)
+        return native_failure_status(NATIVE_INVALID_STATE);
+    *mark = (doe_dx_buffer_binding){payload->handle.d3d12->allocation, 0,
+        doe_resource_buffer_description(marks)->size};
+    /* Outside a branch every mark lands in the sink: last word of the buffer. */
+    const uint32_t sink = snapshot ? snapshot->mark_words - 1 : UINT32_MAX;
+    for (uint32_t k = 0; k < pipeline->mark_slot_count; ++k) {
+        words[2 * k] = sink;
+        words[2 * k + 1] = 0;
+        if (!snapshot) continue;
+        const native_binding slot = pipeline->mark_slots[k];
+        size_t bound = pipeline->binding_count;
+        for (size_t i = 0; i < pipeline->binding_count; ++i)
+            if (pipeline->bindings[i].group == slot.group && pipeline->bindings[i].binding == slot.binding) bound = i;
+        if (bound == pipeline->binding_count) continue;
+        if (slot.kind == DOE_BIND_BUFFER) {
+            for (size_t r = 0; r < snapshot->buffer_count; ++r) {
+                if (snapshot->resources[r].buffer != resolved[bound].resource.buffer.buffer) continue;
+                /* A binding offset beyond 32 bits cannot be marked: refuse it. */
+                if (resolved[bound].resource.buffer.offset > UINT32_MAX)
+                    return native_failure_status(NATIVE_UNSUPPORTED);
+                words[2 * k] = snapshot->resources[r].first;
+                words[2 * k + 1] = (uint32_t)resolved[bound].resource.buffer.offset;
+            }
+        } else {
+            const doe_resource_texture *tex = doe_resource_view_texture(resolved[bound].resource.view);
+            for (size_t r = snapshot->buffer_count; r < snapshot->count; ++r) {
+                if (snapshot->resources[r].texture != tex) continue;
+                words[2 * k] = snapshot->resources[r].first;
+                words[2 * k + 1] = snapshot->resources[r].tiles_x;
+            }
+        }
+    }
+    return native_failure_status(NATIVE_OK);
+}
+#endif
+
 static size_t tracked_buffer(const native_snapshot *snapshot, const doe_resource_buffer *buffer)
 {
     for (size_t i = 0; i < snapshot->buffer_count; ++i)
@@ -178,11 +231,14 @@ static native_failure cache_view(native_snapshot *snapshot, doe_resource_view *v
         snapshot->view_capacity = capacity;
     }
     const doe_resource_view_desc *desc = doe_resource_view_description(view);
+    /* Stage 1 tracks 2D single-layer textures: their views are plain 2D. */
+    if (desc->swizzled || desc->dimension != WGPUTextureViewDimension_2D)
+        return native_failure_status(NATIVE_UNSUPPORTED);
+    if (snapshot->device->backend.kind == WGPUBackendType_D3D12)
+        return native_failure_status(NATIVE_OK);
     doe_vk_texture_view_desc native = {.base_mip=desc->base_mip,.mip_count=desc->mip_count,
         .base_layer=desc->base_layer,.layer_count=desc->layer_count,.dimension=DOE_VK_VIEW_2D};
-    /* Stage 1 tracks 2D single-layer textures: their views are plain 2D. */
-    if (desc->swizzled || desc->dimension != WGPUTextureViewDimension_2D ||
-        !native_texture_aspect(desc->aspect, &native.aspect) ||
+    if (!native_texture_aspect(desc->aspect, &native.aspect) ||
         !native_texture_format(snapshot->device->features, desc->format, &native.format))
         return native_failure_status(NATIVE_UNSUPPORTED);
     for (uint32_t i = 0; i < 4; ++i) native.swizzle[i] = DOE_VK_SWIZZLE_IDENTITY;
@@ -382,7 +438,8 @@ native_failure native_snapshot_lower_begin(native_device *device, doe_resource_c
 {
     native_snapshot *snapshot = open_branch(device);
     if (!snapshot) return native_snapshot_admit_base(device, commands, count);
-    if (device->backend.kind != WGPUBackendType_Vulkan || snapshot->swapped)
+    if ((device->backend.kind != WGPUBackendType_Vulkan &&
+        device->backend.kind != WGPUBackendType_D3D12) || snapshot->swapped)
         return native_failure_status(NATIVE_UNSUPPORTED);
     for (size_t c = 0; c < count; ++c) {
         size_t records = 0;
@@ -400,11 +457,18 @@ native_failure native_snapshot_lower_begin(native_device *device, doe_resource_c
             native_buffer *base = doe_resource_buffer_native(resource->buffer);
             resource->saved_buffer = base->handle;
             base->handle = ((native_buffer *)doe_resource_buffer_native((doe_resource_buffer *)resource->slot_buffer))->handle;
-        } else {
+        } else if (device->backend.kind == WGPUBackendType_Vulkan) {
             native_texture *base = doe_resource_texture_native(resource->texture);
             resource->saved_texture = base->texture;
             base->texture = ((native_texture *)doe_resource_texture_native((doe_resource_texture *)resource->slot_texture))->texture;
         }
+#if defined(_WIN32)
+        else {
+            native_texture *base = doe_resource_texture_native(resource->texture);
+            resource->saved_d3d12_texture = base->d3d12;
+            base->d3d12 = ((native_texture *)doe_resource_texture_native((doe_resource_texture *)resource->slot_texture))->d3d12;
+        }
+#endif
     }
     for (size_t i = 0; i < snapshot->view_count; ++i) {
         native_view *base = doe_resource_view_native(snapshot->views[i].view);
@@ -423,7 +487,11 @@ void native_snapshot_lower_end(native_device *device)
     for (size_t i = 0; snapshot->swapped && i < snapshot->count; ++i) {
         native_snapshot_resource *resource = &snapshot->resources[i];
         if (resource->buffer) ((native_buffer *)doe_resource_buffer_native(resource->buffer))->handle = resource->saved_buffer;
-        else ((native_texture *)doe_resource_texture_native(resource->texture))->texture = resource->saved_texture;
+        else if (device->backend.kind == WGPUBackendType_Vulkan)
+            ((native_texture *)doe_resource_texture_native(resource->texture))->texture = resource->saved_texture;
+#if defined(_WIN32)
+        else ((native_texture *)doe_resource_texture_native(resource->texture))->d3d12 = resource->saved_d3d12_texture;
+#endif
     }
     /* A slot view lives for this lowering only; the recording retains what it
      * binds or renders to until its work retires. */
@@ -434,6 +502,12 @@ void native_snapshot_lower_end(native_device *device)
     }
     snapshot->view_count = 0;
     snapshot->swapped = false;
+}
+
+void native_snapshot_lower_retry(native_device *device)
+{
+    native_snapshot *snapshot = device->snapshot;
+    if (snapshot && snapshot->active && snapshot->ledger.branchSubmits) --snapshot->ledger.branchSubmits;
 }
 
 uint32_t native_snapshot_texel_bytes(WGPUTextureFormat format)

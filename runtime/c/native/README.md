@@ -1284,7 +1284,8 @@ slot copy of it. The extension is listed in `EXTENSION_SYMBOLS.txt`; it has no r
 Zig counterpart. `doeNativeSnapshotEnableWriteMarks` must precede the device's first
 shader module: every later module compiles with `DOE_COMPILER_WRITE_MARKS` (compiler
 README), and a marked compute pipeline takes the hidden mark binding and immediates at
-creation and dispatch (`pipelines.c`, `queue.c`). Default devices are unchanged.
+creation and dispatch (`pipelines.c`, `queue.c` on Vulkan; `d3d12_stage_bindings.c`,
+`d3d12_compute.c` on D3D12). Default devices are unchanged.
 
 - While a branch is open, `wgpuQueueSubmit` lowers tracked buffers, textures and the
   views it meets against the slot for that recording only and restores the base
@@ -1298,7 +1299,7 @@ creation and dispatch (`pipelines.c`, `queue.c`). Default devices are unchanged.
   clears the marks. `BranchEnd` needs the caller to have observed completion; it reads
   the marks on the host. `doeNativeSnapshotGetLedger` reports the bytes and copy
   commands recorded; `doeNativeSnapshotGetMarks` exposes one branch's marks.
-- Refused, never run unmarked: non-Vulkan devices; a second snapshot or slot; tracked
+- Refused, never run unmarked: devices other than Vulkan or D3D12; a second snapshot or slot; tracked
   buffers without CopySrc, with map usage, still mapped, or above 4 GiB; textures other
   than single-sample, single-mip, single-layer 2D; a branch submission that dispatches or
   draws a pipeline writing storage without marks; queue writes to a tracked resource
@@ -1354,7 +1355,7 @@ clones both copies of the velocity, dye and pressure fields, plus divergence
 and curl, in Dreamvision's float formats and grid sizes. It reads both children
 after capture and checks that later writes to the parent and one child remain
 independent. This is native full-copy coverage. Selective write marks use the
-Vulkan snapshot path, and browser access needs its own device-scoped transport.
+Vulkan and D3D12 snapshot paths, and browser access needs its own device-scoped transport.
 
 ## Physical developer runs and holds
 

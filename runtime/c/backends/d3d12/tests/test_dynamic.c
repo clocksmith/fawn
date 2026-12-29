@@ -189,7 +189,26 @@ static void immediate_snapshots(void) {
     doe_dx_pipeline *pipeline=NULL;
     desc.immediate_bytes=65;
     assert(doe_dx_pipeline_create_dynamic(owner,&desc,&pipeline,NULL)==DOE_DX_INVALID_ARGUMENT && !pipeline);
+    desc.immediate_bytes=68;
+    desc.immediate_required_bytes=UINT64_C(1);
+    assert(doe_dx_pipeline_create_dynamic(owner,&desc,&pipeline,NULL)==DOE_DX_INVALID_ARGUMENT && !pipeline);
+    desc.immediate_bytes=132;
+    desc.immediate_required_bytes=0;
+    assert(doe_dx_pipeline_create_dynamic(owner,&desc,&pipeline,NULL)==DOE_DX_INVALID_ARGUMENT && !pipeline);
+    desc.immediate_bytes=128;
+    desc.immediate_required_bytes=0;
+    assert(doe_dx_pipeline_create_dynamic(owner,&desc,&pipeline,NULL)==DOE_DX_OK);
+    doe_dx_pipeline_release(pipeline);
+    pipeline=NULL;
+    doe_dx_render_pipeline_desc render={.color_format=DOE_DX_RGBA8_UNORM,.topology=DOE_DX_TRIANGLES,
+        .cull=DOE_DX_CULL_NONE,.stages={{.resources={.buffers={&code,1,NULL,0}},.immediate_bytes=68},
+            {.resources={.buffers={&code,1,NULL,0}}}}};
+    assert(doe_dx_pipeline_create_render(owner,&render,&pipeline,NULL)==DOE_DX_INVALID_ARGUMENT && !pipeline);
+    render.stages[0].immediate_bytes=64;
+    render.stages[1].immediate_bytes=68;
+    assert(doe_dx_pipeline_create_render(owner,&render,&pipeline,NULL)==DOE_DX_INVALID_ARGUMENT && !pipeline);
     desc.immediate_bytes=8;
+    desc.immediate_required_bytes=UINT64_C(255);
     assert(doe_dx_pipeline_create_dynamic(owner,&desc,&pipeline,NULL)==DOE_DX_OK);
     doe_dx_commands *commands=recording(owner);
     doe_dx_dynamic_resources values={.immediate_words={123,456}};
@@ -241,6 +260,21 @@ static void raw_logical_tail(void) {
     doe_dx_pipeline *pipeline=NULL;
     index=5;
     assert(doe_dx_pipeline_create_dynamic(owner,&desc,&pipeline,NULL)==DOE_DX_INVALID_ARGUMENT && !pipeline);
+    index=UINT32_MAX;
+    assert(doe_dx_pipeline_create_dynamic(owner,&desc,&pipeline,NULL)==DOE_DX_INVALID_ARGUMENT && !pipeline);
+    const doe_dx_binding_layout ordinary_uav={.shader_register=0,.register_space=0,.stride=4,
+        .access=DOE_DX_READ_WRITE,.view=DOE_DX_STRUCTURED};
+    doe_dx_dynamic_pipeline_desc uav_desc={.resources={.buffers={&code,1,&ordinary_uav,1}},
+        .logical_size_count=5,.logical_size_indices=&index};
+    assert(doe_dx_pipeline_create_dynamic(owner,&uav_desc,&pipeline,NULL)==DOE_DX_INVALID_ARGUMENT && !pipeline);
+    const doe_dx_binding_layout with_marks[2]={raw,
+        {.shader_register=1000,.register_space=0,.stride=4,.access=DOE_DX_READ_WRITE,.view=DOE_DX_STRUCTURED}};
+    const uint32_t mark_indices[2]={4,UINT32_MAX};
+    doe_dx_dynamic_pipeline_desc marks_desc={.resources={.buffers={&code,1,with_marks,2}},
+        .logical_size_count=5,.logical_size_indices=mark_indices};
+    assert(doe_dx_pipeline_create_dynamic(owner,&marks_desc,&pipeline,NULL)==DOE_DX_OK);
+    doe_dx_pipeline_release(pipeline);
+    pipeline=NULL;
     index=4;
     assert(doe_dx_pipeline_create_dynamic(owner,&desc,&pipeline,NULL)==DOE_DX_OK);
     doe_dx_buffer *upload=NULL,*buffer=NULL,*short_buffer=NULL;

@@ -387,8 +387,8 @@ int main(void)
         assert(!a.live);
         a = (allocations){0};
         shader = sentinel;
-        /* Bounded buffer access, write marks and centered positions are SPIR-V consumer contracts only. */
-        static const uint32_t spirv_only[] = {DOE_COMPILER_BOUNDED_BUFFER_ACCESS, DOE_COMPILER_WRITE_MARKS,
+        /* Bounded buffer access and centered positions are SPIR-V consumer contracts only. */
+        static const uint32_t spirv_only[] = {DOE_COMPILER_BOUNDED_BUFFER_ACCESS,
             DOE_COMPILER_DEPTH_AT_CENTER, DOE_COMPILER_W_AT_CENTER};
         for (size_t option = 0; option < sizeof(spirv_only)/sizeof(*spirv_only); ++option) {
             options.semantic_flags = spirv_only[option] | DOE_COMPILER_CORE_BINDING_NUMBERS;
@@ -399,6 +399,14 @@ int main(void)
             a = (allocations){0};
             shader = sentinel;
         }
+        /* Write marks are accepted on SPIR-V and HLSL, rejected on Metal. */
+        options.semantic_flags = DOE_COMPILER_WRITE_MARKS | DOE_COMPILER_CORE_BINDING_NUMBERS;
+        assert(doe_shader_create(&options, sparse, strlen(sparse), &shader, &error) ==
+            (target == DOE_SHADER_METAL ? DOE_SHADER_INVALID_ARGUMENT : DOE_SHADER_OK));
+        if (target != DOE_SHADER_METAL) doe_shader_release(shader);
+        assert(!a.live);
+        a = (allocations){0};
+        shader = sentinel;
         options.semantic_flags = UINT32_C(1) << 31; /* Unassigned semantic option. */
         assert(doe_shader_create(&options, sparse, strlen(sparse), &shader, &error) == DOE_SHADER_INVALID_ARGUMENT);
         assert(shader == sentinel && !a.calls);

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "pending.h"
 #include "d3d12_frontend.h"
+#include "snapshot.h"
 #include <stdlib.h>
 
 #if defined(_WIN32)
@@ -136,8 +137,15 @@ native_failure native_d3d12_record_batch(native_device *device, native_command_h
         native_failure failure = native_d3d12_adopt_writes(device, native, &adopted);
         if (failure.status == NATIVE_OK && !adopted) failure = native_command_create(&device->backend, native);
         else if (failure.status != NATIVE_OK) return failure;
+        bool lowered = false;
+        if (failure.status == NATIVE_OK) {
+            failure = native_snapshot_lower_begin(device, resources, count);
+            lowered = failure.status == NATIVE_OK;
+        }
         for (size_t i = 0; failure.status == NATIVE_OK && i < count; ++i)
             failure = native_record_resource_commands(native, resources[i]);
+        native_snapshot_lower_end(device);
+        if (lowered && failure.status != NATIVE_OK) native_snapshot_lower_retry(device);
         *adopted_writes = adopted && failure.status == NATIVE_OK;
         if (failure.status != NATIVE_BUSY && !(adopted && failure.status != NATIVE_OK)) return failure;
         doe_dx_commands *conflict = failure.status == NATIVE_BUSY ?
@@ -236,8 +244,10 @@ native_failure native_d3d12_continue_batch(native_device *device, native_command
             last = buffer;
         }
     }
+    if (failure.status == NATIVE_OK) failure = native_snapshot_lower_begin(device, resources, count);
     for (size_t i = 0; failure.status == NATIVE_OK && i < count; ++i)
         failure = native_record_resource_commands(native, resources[i]);
+    native_snapshot_lower_end(device);
     return failure;
 #else
     (void)device; (void)native; (void)resources; (void)count;

@@ -126,6 +126,113 @@ static const char marked_source[] =
     "}\n"
     "@compute @workgroup_size(1) fn reader() { _ = input[0]; }\n";
 
+static void compile_hlsl(const char *source, uint32_t flags, DoeCompilerStatus *status,
+    uint32_t *entry_flags, char *text, size_t text_cap, char *message, size_t message_cap)
+{
+    DoeCompilerTextCapacities caps = hlsl_capacities();
+    caps.stages.module.typed.resources = 32;
+    caps.stages.module.typed.target_declarations = 2048;
+    caps.text_bytes = text_cap;
+    HlslFixture *fixture = calloc(1, sizeof(*fixture));
+    assert(fixture);
+    DoeCompilerHlslOutputs hlsl = hlsl_outputs(fixture);
+    hlsl.text = text;
+    hlsl.text_capacity = text_cap;
+    const DoeCompilerEntrySelectionV5 selection = {DOE_COMPILER_SELECT_NONE, 0, NULL, 0};
+    DoeCompilerWorkspaceRequirements required;
+    assert(doe_compiler_hlsl_requirements(DOE_COMPILER_HLSL_ABI_VERSION, &caps, sizeof(caps),
+        &required, sizeof(required)) == DOE_COMPILER_OK);
+    void *workspace = malloc(required.size_bytes);
+    assert(workspace);
+    DoeCompilerTextResult result;
+    *status = doe_compiler_compile_hlsl(DOE_COMPILER_HLSL_ABI_VERSION, &caps, sizeof(caps), workspace,
+        required.size_bytes, source, strlen(source), &selection, sizeof(selection),
+        DOE_COMPILER_TEXT_CODE | DOE_COMPILER_TEXT_REFLECTION | DOE_COMPILER_CORE_BINDING_NUMBERS | flags,
+        &hlsl, sizeof(hlsl), &result, sizeof(result));
+    if (*status == DOE_COMPILER_OK) {
+        assert(result.published_text_bytes < text_cap);
+        text[result.published_text_bytes] = '\0';
+        *entry_flags = result.published_entries ? hlsl.entries[0].flags : 0u;
+    } else {
+        text[0] = '\0';
+        *entry_flags = 0u;
+    }
+    snprintf(message, message_cap, "%s", result.stages.resources.module.diagnostic.message);
+    free(workspace);
+    free(fixture);
+}
+
+static size_t count_substr(const char *haystack, const char *needle)
+{
+    size_t count = 0, len = strlen(needle);
+    for (const char *p = haystack; (p = strstr(p, needle)) != NULL; p += len) ++count;
+    return count;
+}
+
+static void refused_hlsl(const char *source, const char *expected)
+{
+    static char text[65536];
+    char message[256];
+    DoeCompilerStatus status;
+    uint32_t entry_flags = 0u;
+    compile_hlsl(source, DOE_COMPILER_WRITE_MARKS, &status, &entry_flags, text, sizeof(text), message, sizeof(message));
+    if (status == DOE_COMPILER_OK || !strstr(message, expected)) {
+        fprintf(stderr, "HLSL expected refusal \"%s\", got %u: %s\n", expected, (unsigned)status, message);
+        abort();
+    }
+}
+
+static void check_hlsl_write_marks(void)
+{
+    static char off_text[65536], on_text[65536], plain_text[65536], wide_text[65536], slots_text[65536];
+    char msg[256];
+    DoeCompilerStatus st = DOE_COMPILER_OK;
+    uint32_t off_flags = 0u, on_flags = 0u, plain_flags = 0u, wide_flags = 0u, slots_flags = 0u;
+
+    compile_hlsl(marked_source, 0u, &st, &off_flags, off_text, sizeof(off_text), msg, sizeof(msg));
+    assert(st == DOE_COMPILER_OK && !(off_flags & DOE_COMPILER_HLSL_ENTRY_WRITE_MARKS));
+    assert(!strstr(off_text, "doe_write_marks") && !strstr(off_text, "DoeWriteMarkBases"));
+
+    compile_hlsl(marked_source, DOE_COMPILER_WRITE_MARKS, &st, &on_flags, on_text, sizeof(on_text), msg, sizeof(msg));
+    if (st != DOE_COMPILER_OK) fprintf(stderr, "HLSL marked_source failed: %s\n", msg);
+    assert(st == DOE_COMPILER_OK && (on_flags & DOE_COMPILER_HLSL_ENTRY_WRITE_MARKS));
+    assert(strstr(on_text, "RWStructuredBuffer<uint> doe_write_marks : register(u1000, space0);"));
+    assert(strstr(on_text, "cbuffer DoeWriteMarkBases : register(b1, space7)"));
+    assert(strstr(on_text, "doe_mark_w7;"));
+    assert(!strstr(on_text, "doe_mark_w8;"));
+    assert(count_substr(on_text, "doe_mark_word(") >= 9u);
+
+    compile_hlsl("@group(0) @binding(0) var<storage, read> a: array<u32>;\n"
+                 "@group(0) @binding(1) var<uniform> u: vec4<u32>;\n"
+                 "@compute @workgroup_size(1) fn main() { _ = a[u.x]; }\n",
+                 DOE_COMPILER_WRITE_MARKS, &st, &plain_flags, plain_text, sizeof(plain_text), msg, sizeof(msg));
+    assert(st == DOE_COMPILER_OK && !(plain_flags & DOE_COMPILER_HLSL_ENTRY_WRITE_MARKS));
+    assert(!strstr(plain_text, "doe_write_marks"));
+
+    compile_hlsl("struct Wide { @align(512) head: u32, body: array<u32, 127> }\n"
+                 "@group(0) @binding(0) var<storage, read_write> w: array<Wide>;\n"
+                 "@compute @workgroup_size(1) fn main() { w[127] = Wide(0u, array<u32, 127>()); }\n",
+                 DOE_COMPILER_WRITE_MARKS, &st, &wide_flags, wide_text, sizeof(wide_text), msg, sizeof(msg));
+    assert(st == DOE_COMPILER_OK && (wide_flags & DOE_COMPILER_HLSL_ENTRY_WRITE_MARKS));
+    /* Definition + head mark + tail (+ 511u) mark = 3 occurrences of doe_mark_word(. */
+    assert(count_substr(wide_text, "doe_mark_word(") == 3u && strstr(wide_text, "+ 511u"));
+
+    refused_hlsl("requires immediate_address_space; struct P { v: u32 } var<immediate> p: P;\n"
+                 "@group(0) @binding(0) var<storage, read_write> d: array<u32>;\n"
+                 "@compute @workgroup_size(1) fn main() { d[0] = p.v; }\n", "var<immediate>");
+    refused_hlsl("@group(0) @binding(0) var<storage, read_write> d: array<array<u32, 16385>, 2>;\n"
+                 "@compute @workgroup_size(1) fn main() { d[1] = d[0]; }\n", "larger than one 64 KiB page");
+    refused_hlsl("@group(0) @binding(0) var image: texture_storage_2d_array<r32uint, write>;\n"
+                 "@compute @workgroup_size(1) fn main() { textureStore(image, vec2<u32>(0u), 0u, vec4<u32>(1u)); }\n",
+                 "2D storage textures only");
+    refused_hlsl(writable_module(17u), "at most 16 writable storage resources");
+
+    compile_hlsl(writable_module(16u), DOE_COMPILER_WRITE_MARKS, &st, &slots_flags, slots_text, sizeof(slots_text), msg, sizeof(msg));
+    if (st != DOE_COMPILER_OK) fprintf(stderr, "HLSL 16-slot failed: %s\n", msg);
+    assert(st == DOE_COMPILER_OK && (slots_flags & DOE_COMPILER_HLSL_ENTRY_WRITE_MARKS));
+    assert(strstr(slots_text, "doe_mark_w31;") && !strstr(slots_text, "doe_mark_w32;"));
+}
+
 int main(int argc, char **argv)
 {
     assert(argc == 1 || argc == 2);
@@ -175,7 +282,8 @@ int main(int argc, char **argv)
     if (slots.status != DOE_COMPILER_OK) fprintf(stderr, "%s\n", slots.message);
     assert(slots.status == DOE_COMPILER_OK && hidden_binding(&slots));
     save(directory, "write-marks-slots.spv", &slots);
-    printf("PASS write marks: hidden binding only under the flag and only with writable storage, "
-        "%zu extra stores, 16 slots, 3 refusals; no device used\n", opcode_count(&on, 62u) - opcode_count(&off, 62u));
+    check_hlsl_write_marks();
+    printf("PASS write marks: SPIR-V + HLSL hidden binding only under the flag and only with writable storage, "
+        "%zu extra SPIR-V stores, 16 slots, refusals; no device used\n", opcode_count(&on, 62u) - opcode_count(&off, 62u));
     return 0;
 }

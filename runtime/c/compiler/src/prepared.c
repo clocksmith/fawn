@@ -14,13 +14,16 @@ static DoeCompilerStatus finish(DoeCompilerStatus status, int saved_errno)
 }
 static bool options_valid(const DoeCompilerPrepareOptionsV20 *options)
 {
+    const uint32_t spirv_only = SPIRV_SEMANTICS & ~DOE_COMPILER_WRITE_MARKS;
     const uint32_t semantics = DOE_COMPILER_UNIFORM_BUFFER_STANDARD_LAYOUT | DOE_COMPILER_CORE_BINDING_NUMBERS |
         DOE_COMPILER_DISABLE_F16 | DOE_COMPILER_DISABLE_SUBGROUPS | DOE_COMPILER_DISABLE_CLIP_DISTANCES |
         DOE_COMPILER_DISABLE_PRIMITIVE_INDEX | DOE_COMPILER_DISABLE_DUAL_SOURCE_BLENDING |
         SPIRV_SEMANTICS;
     return options && options->kind <= DOE_COMPILER_PREPARE_SPECIALIZED &&
-        (!(options->semantic_flags & SPIRV_SEMANTICS) ||
+        (!(options->semantic_flags & spirv_only) ||
             options->target == DOE_COMPILER_TARGET_SPIRV) &&
+        (!(options->semantic_flags & DOE_COMPILER_WRITE_MARKS) ||
+            options->target == DOE_COMPILER_TARGET_SPIRV || options->target == DOE_COMPILER_TARGET_HLSL) &&
         options->target <= DOE_COMPILER_TARGET_HLSL && !options->reserved &&
         !(options->semantic_flags & ~semantics) && options->selection.mode <= DOE_COMPILER_SELECT_NAME &&
         !options->selection.reserved &&

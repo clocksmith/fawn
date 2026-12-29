@@ -21,6 +21,9 @@ typedef struct native_snapshot_resource {
     uint32_t first, units;             /* Mark range: first index and page or tile count. */
     native_buffer_handle saved_buffer; /* Base handles while a branch is lowered. */
     doe_vk_texture *saved_texture;
+#if defined(_WIN32)
+    doe_dx_texture *saved_d3d12_texture;
+#endif
 } native_snapshot_resource;
 
 /* One per base view a lowering meets, released by native_snapshot_lower_end. */
@@ -51,6 +54,10 @@ bool native_marks_pipeline(native_pipeline *pipeline, const doe_shader_view *vie
 /* Dispatch lowering: the hidden mark binding and immediate words. */
 doe_vk_status native_marks_dispatch(native_device *device, const native_pipeline *pipeline,
     const doe_vk_binding_resource *bindings, doe_vk_binding_resource *mark, uint32_t *words);
+#if defined(_WIN32)
+native_failure native_marks_dispatch_d3d12(native_device *device, const native_pipeline *pipeline,
+    const doe_resource_binding *resolved, doe_dx_buffer_binding *mark, uint32_t *words);
+#endif
 /* Submission lowering of an open branch: refuses unmarked writes, records the
  * host marks of fixed-function writes and lowers tracked resources against
  * the slot until native_snapshot_lower_end. Outside a branch it is
@@ -58,6 +65,7 @@ doe_vk_status native_marks_dispatch(native_device *device, const native_pipeline
 native_failure native_snapshot_lower_begin(native_device *device, doe_resource_commands *const *commands,
     size_t count);
 void native_snapshot_lower_end(native_device *device);
+void native_snapshot_lower_retry(native_device *device);
 /* While a snapshot is live and no branch is open the base is frozen: refuses
  * (UNSUPPORTED) commands that would write a tracked resource, because the next
  * restore copies back only the previous branch's units. */

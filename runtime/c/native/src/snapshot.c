@@ -12,7 +12,8 @@
 uint32_t doeNativeSnapshotEnableWriteMarks(WGPUDevice handle)
 {
     native_device *device = (native_device *)handle;
-    if (!device || device->backend.kind != WGPUBackendType_Vulkan) return 0;
+    if (!device || (device->backend.kind != WGPUBackendType_Vulkan &&
+        device->backend.kind != WGPUBackendType_D3D12)) return 0;
     native_lock(device);
     bool enabled = device->write_marks, refused = device->shader_created;
     native_unlock(device);

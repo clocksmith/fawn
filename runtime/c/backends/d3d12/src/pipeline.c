@@ -33,8 +33,9 @@ doe_dx_status doe_dx_validate_layout(const doe_dx_context *context, const doe_dx
         if (dynamic->logical_size_count>16384 ||
             (dynamic->logical_size_count && !dynamic->logical_size_indices)) return DOE_DX_INVALID_ARGUMENT;
         uint32_t bytes=dynamic->immediate_bytes;
-        if (bytes>64 || bytes%4) return DOE_DX_INVALID_ARGUMENT;
-        uint64_t allowed=bytes==64 ? UINT64_MAX : ((UINT64_C(1)<<bytes)-1);
+        if (bytes>128 || bytes%4 || (bytes>64 && dynamic->immediate_required_bytes))
+            return DOE_DX_INVALID_ARGUMENT;
+        uint64_t allowed=bytes>=64 ? UINT64_MAX : ((UINT64_C(1)<<bytes)-1);
         if (dynamic->immediate_required_bytes & ~allowed) return DOE_DX_INVALID_ARGUMENT;
     }
     size_t runtime_samplers = dynamic ? dynamic->sampler_count : 0;
@@ -58,9 +59,12 @@ doe_dx_status doe_dx_validate_layout(const doe_dx_context *context, const doe_dx
             binding->shader_register==1 && binding->register_space==7) return DOE_DX_INVALID_ARGUMENT;
         if (dynamic && dynamic->logical_size_count && kind==DOE_DX_DESCRIPTOR_CBV &&
             binding->shader_register==2 && binding->register_space==7) return DOE_DX_INVALID_ARGUMENT;
+        const bool hidden_marks = kind == DOE_DX_DESCRIPTOR_UAV && binding->view == DOE_DX_STRUCTURED &&
+            binding->stride == 4 && binding->shader_register == 1000 && binding->register_space == 0;
         /* Fixed accesses need no length. With a size table, every storage
-         * view owns one distinct canonical row. */
-        const bool sized=kind!=DOE_DX_DESCRIPTOR_CBV && dynamic && dynamic->logical_size_count;
+         * view owns one distinct canonical row, except the hidden write-marks UAV. */
+        const bool sized=kind!=DOE_DX_DESCRIPTOR_CBV && dynamic && dynamic->logical_size_count &&
+            !(hidden_marks && dynamic->logical_size_indices[index]==UINT32_MAX);
         if (sized && dynamic->logical_size_indices[index]>=dynamic->logical_size_count)
             return DOE_DX_INVALID_ARGUMENT;
         switch (kind) {
@@ -75,6 +79,7 @@ doe_dx_status doe_dx_validate_layout(const doe_dx_context *context, const doe_dx
         for (size_t prior = 0; prior < index; prior++) {
             const doe_dx_binding_layout *other = &buffers->bindings[prior];
             if (sized && doe_dx_buffer_descriptor_kind(other)!=DOE_DX_DESCRIPTOR_CBV &&
+                dynamic->logical_size_indices[prior]!=UINT32_MAX &&
                 dynamic->logical_size_indices[index]==dynamic->logical_size_indices[prior]) return DOE_DX_INVALID_ARGUMENT;
             if (same_register(binding->shader_register, binding->register_space, kind,
                 other->shader_register, other->register_space, doe_dx_buffer_descriptor_kind(other))) return DOE_DX_INVALID_ARGUMENT;

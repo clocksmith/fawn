@@ -14,7 +14,7 @@
  * tiles the previous branch marked.
  *
  * Stage 1 limits, each refused with a device error instead of run unmarked:
- * Vulkan devices only; one snapshot and one slot per device; write marks must
+ * Vulkan and D3D12 devices only; one snapshot and one slot per device; write marks must
  * be enabled before any shader module is created; tracked buffers need
  * CopySrc, no map usage and must be unmapped; tracked textures are
  * single-sample, single-mip, single-layer 2D with CopySrc; a branch submission
@@ -56,7 +56,7 @@ typedef struct DoeNativeSnapshotLedger {
     uint64_t slotViews;          /* Image views over slot textures the snapshot holds now. */
 } DoeNativeSnapshotLedger;
 
-/* 1 when every later WGSL module on this Vulkan device compiles with write
+/* 1 when every later WGSL module on this Vulkan or D3D12 device compiles with write
  * marks; 0 otherwise. Must precede the first shader module of the device. */
 DOE_NATIVE_EXTENSION uint32_t doeNativeSnapshotEnableWriteMarks(WGPUDevice device);
 /* Freezes the given resources as the base. NULL reports a device error. */

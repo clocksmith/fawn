@@ -97,6 +97,7 @@ static void emit_entry(HlslEmitter *e, uint32_t entry) {
     e->raw_compute = false;
     e->uses_draw_offsets = false;
     e->uses_storage_sizes = false;
+    e->uses_write_marks = false;
     e->uses_indexed_aggregate_loads = false;
     e->uses_indexed_object_stores = false;
     e->entry = entry;
@@ -127,7 +128,8 @@ static void emit_entry(HlslEmitter *e, uint32_t entry) {
                 (e->uses_array_views ? DOE_COMPILER_HLSL_ENTRY_ARRAY_VIEWS : 0u) |
                 (e->uses_raw_storage ? DOE_COMPILER_HLSL_ENTRY_RAW_STORAGE : 0u) |
                 (e->uses_draw_offsets ? DOE_COMPILER_HLSL_ENTRY_DRAW_OFFSETS : 0u) |
-                (e->uses_storage_sizes ? DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES : 0u),
+                (e->uses_storage_sizes ? DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES : 0u) |
+                (e->uses_write_marks ? DOE_COMPILER_HLSL_ENTRY_WRITE_MARKS : 0u),
             .dispatch_register=e->needs_dispatch ? DOE_HLSL_DISPATCH_SLOT : NO_ID,
             .dispatch_space=e->needs_dispatch ? DOE_HLSL_DISPATCH_SPACE : NO_ID,
             .dispatch_bytes=e->needs_dispatch ? 16u : 0u};

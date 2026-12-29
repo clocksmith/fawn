@@ -41,14 +41,15 @@ extern "C" {
  * load or a discarded store for an out-of-bounds index. Fixed-extent clamps
  * and every non-resource guard remain. */
 #define DOE_COMPILER_BOUNDED_BUFFER_ACCESS 1024u
-/* SPIR-V consumers only, opt-in: every read_write storage-buffer store or
+/* SPIR-V and HLSL consumers, opt-in: every read_write storage-buffer store or
  * atomic also marks each 64 KiB page it touches, and every 2D textureStore
  * marks its 256x256 texel tile, in a hidden mark buffer (group/binding below)
  * indexed through a hidden immediate block of two words per writable resource
- * (src/spirv_marks.c). Refuses modules that declare var<immediate>, more than
- * DOE_COMPILER_WRITE_MARK_MAX_SLOTS writable storage resources (their 128
- * immediate bytes are Vulkan's guaranteed push-constant range), a store larger
- * than one page, and textureStore on other dimensions or through a parameter. */
+ * (src/spirv_marks.c, targets/hlsl/marks.c). Refuses modules that declare
+ * var<immediate>, more than DOE_COMPILER_WRITE_MARK_MAX_SLOTS writable storage
+ * resources (their 128 immediate bytes are Vulkan's guaranteed push-constant
+ * range and fit D3D12 root constants), a store larger than one page, and
+ * textureStore on other dimensions or through a parameter. */
 #define DOE_COMPILER_WRITE_MARKS 2048u
 /* SPIR-V consumers only. WGSL has the position of a fragment at the center of
  * its pixel, but in a shader that runs per sample Vulkan's FragCoord has x and y

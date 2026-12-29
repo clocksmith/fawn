@@ -2,6 +2,7 @@
 #include "d3d12_binding_internal.h"
 #include "d3d12_texture_desc.h"
 #include "shared_memory_internal.h"
+#include "snapshot.h"
 #include <string.h>
 
 native_failure native_d3d12_binding_values(const native_pipeline *pipeline,
@@ -12,6 +13,7 @@ native_failure native_d3d12_binding_values(const native_pipeline *pipeline,
     out->values = (doe_dx_dynamic_resources){.texture_views=out->texture_views,.resources={.buffers=out->buffers,.buffer_count=map->buffer_count,
         .textures=out->textures,.texture_count=map->texture_count},.samplers=out->samplers,.sampler_count=map->sampler_count};
     for (size_t i = 0; i < map->buffer_count; ++i) {
+        if (map->has_mark_buffer && i == map->mark_buffer_slot) continue;
         size_t index = map->buffer_indices[i];
         if (index >= pipeline->binding_count || resolved[index].kind != DOE_BIND_BUFFER)
             return native_failure_status(NATIVE_INVALID_STATE);
@@ -74,8 +76,17 @@ native_failure native_d3d12_binding_snapshot(const doe_resource_command *record,
     if (resource!=DOE_RESOURCE_OK) return native_failure_status(NATIVE_INVALID_ARGUMENT);
     native_failure failure=native_d3d12_binding_values(pipeline,pipeline->d3d12_compute,resolved,out);
     if (failure.status==NATIVE_OK) {
-        memcpy(out->values.immediate_words,record->value.dispatch.immediates.words,sizeof(out->values.immediate_words));
-        out->values.immediate_initialized_bytes=record->value.dispatch.immediates.initialized_bytes;
+        memset(out->values.immediate_words,0,sizeof(out->values.immediate_words));
+        if (pipeline->marked) {
+            if (!pipeline->d3d12_compute->has_mark_buffer) return native_failure_status(NATIVE_INVALID_STATE);
+            failure=native_marks_dispatch_d3d12(pipeline->device,pipeline,resolved,
+                &out->buffers[pipeline->d3d12_compute->mark_buffer_slot],out->values.immediate_words);
+            out->values.immediate_initialized_bytes=0;
+        } else {
+            memcpy(out->values.immediate_words,record->value.dispatch.immediates.words,
+                sizeof(record->value.dispatch.immediates.words));
+            out->values.immediate_initialized_bytes=record->value.dispatch.immediates.initialized_bytes;
+        }
     }
     return failure;
 #else

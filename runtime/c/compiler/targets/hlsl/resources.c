@@ -305,6 +305,7 @@ static void immediate_resource(HlslEmitter *e) {
 }
 void hlsl_resources(HlslEmitter *e) {
     e->raw_compute = e->metadata.prepared_specialization && hlsl_dxc_compute(e) && storage_vectors(e);
+    hlsl_marks_declare(e);
     immediate_resource(e);
     const CompilerWorkspace *c = e->module;
     /* Legacy half declarations retain their table even for fixed-size accesses. */

@@ -103,6 +103,8 @@ doe_dx_status doe_dx_pipeline_create_render(doe_dx_context *context,
     for (size_t i=0;i<(desc->fragment_absent ? 1u : DOE_DX_RENDER_STAGES);++i) {
         if (desc->stages[i].resources.sampler_count)
             return doe_dx_fail(DOE_DX_UNSUPPORTED,0,"render.static_samplers",error);
+        if (desc->stages[i].immediate_bytes>64)
+            return doe_dx_fail(DOE_DX_INVALID_ARGUMENT,0,"render.immediate_bytes",error);
         doe_dx_status status=doe_dx_validate_layout(context,&desc->stages[i].resources,&desc->stages[i]);
         if (status!=DOE_DX_OK) return doe_dx_fail(status,0,"render.stage_layout",error);
     }

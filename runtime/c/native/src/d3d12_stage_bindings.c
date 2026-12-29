@@ -180,8 +180,11 @@ bool native_d3d12_stage_bindings_for(const native_pipeline *pipeline,const nativ
         if (native) return false;
         native = &view->hlsl_entries[i];
     }
-    if (!native || native->stage != expected_stage || (native->flags & ~(DOE_COMPILER_HLSL_ENTRY_ARRAY_VIEWS|DOE_COMPILER_HLSL_ENTRY_NATIVE16|DOE_COMPILER_HLSL_ENTRY_RAW_STORAGE|DOE_COMPILER_HLSL_ENTRY_WAVES|DOE_COMPILER_HLSL_ENTRY_WAVE_COUNTER|DOE_COMPILER_HLSL_ENTRY_DRAW_OFFSETS|DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES)) ||
+    if (!native || native->stage != expected_stage || (native->flags & ~(DOE_COMPILER_HLSL_ENTRY_ARRAY_VIEWS|DOE_COMPILER_HLSL_ENTRY_NATIVE16|DOE_COMPILER_HLSL_ENTRY_RAW_STORAGE|DOE_COMPILER_HLSL_ENTRY_WAVES|DOE_COMPILER_HLSL_ENTRY_WAVE_COUNTER|DOE_COMPILER_HLSL_ENTRY_DRAW_OFFSETS|DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES|DOE_COMPILER_HLSL_ENTRY_WRITE_MARKS)) ||
         (array_views && !(native->flags & DOE_COMPILER_HLSL_ENTRY_ARRAY_VIEWS))) return false;
+    const bool marked=(native->flags & DOE_COMPILER_HLSL_ENTRY_WRITE_MARKS)!=0;
+    if (marked && expected_stage!=DOE_COMPILER_STAGE_COMPUTE) return false;
+    if (expected_stage==DOE_COMPILER_STAGE_COMPUTE && marked!=pipeline->marked) return false;
     /* Raw and structured storage entries that read binding sizes take one
      * table row per canonical resource, filled from the bound ranges. */
     const bool sizes=(native->flags & DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES)!=0;
@@ -200,6 +203,22 @@ bool native_d3d12_stage_bindings_for(const native_pipeline *pipeline,const nativ
     } else {
         if (native->dispatch_bytes != 16 || native->dispatch_register != 0 || native->dispatch_space != 7) return false;
         result.workgroup_counts = true;
+    }
+    if (marked) {
+        if (result.buffer_count == DOE_DX_MAX_BINDINGS ||
+            result.buffer_count + result.texture_count >= DOE_DX_MAX_BINDINGS) return false;
+        size_t slot = result.buffer_count++;
+        layout.buffers[slot] = (doe_dx_binding_layout){
+            .shader_register = DOE_COMPILER_WRITE_MARK_BINDING,
+            .register_space = DOE_COMPILER_WRITE_MARK_GROUP,
+            .stride = 4u,
+            .access = DOE_DX_READ_WRITE,
+            .view = DOE_DX_STRUCTURED};
+        result.logical_size_indices[slot] = UINT32_MAX;
+        result.buffer_indices[slot] = SIZE_MAX;
+        result.uniform[slot] = false;
+        result.mark_buffer_slot = slot;
+        result.has_mark_buffer = true;
     }
     if (result.buffer_count + result.texture_count > DOE_DX_MAX_BINDINGS) return false;
     *out = layout;

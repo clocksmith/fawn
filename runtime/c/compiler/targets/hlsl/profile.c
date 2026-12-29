@@ -109,7 +109,7 @@ uint32_t hlsl_profile(HlslEmitter *emitter)
     const FunctionRecord *entry = &module->functions[module->entries[emitter->entry].function];
     if (stage_kind(entry) != DOE_COMPILER_STAGE_COMPUTE || emitter->uses_subgroups ||
         emitter->uses_wave_counter || emitter->uses_array_views || emitter->uses_raw_storage ||
-        emitter->uses_draw_offsets || module->workgroup_count != 0u) return 600u;
+        emitter->uses_draw_offsets || emitter->uses_write_marks || module->workgroup_count != 0u) return 600u;
     /* An aggregate load helper assigns value.elements[i] in a loop. FXC reports
      * X3550 (array l-value not natively addressable, loop forced to unroll) as a
      * warning that the retained strict WX flags reject. Keep such modules on DXC. */

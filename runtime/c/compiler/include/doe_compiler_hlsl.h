@@ -23,6 +23,10 @@ extern "C" {
  * Without this flag RAW_STORAGE views must cover the exact bound range in
  * whole four-byte words. ByteAddressBuffer.GetDimensions returns bytes. */
 #define DOE_COMPILER_HLSL_ENTRY_STORAGE_SIZES 64u
+/* Opt-in write marks (DOE_COMPILER_WRITE_MARKS): the entry declares a hidden
+ * RWStructuredBuffer<uint> at u1000, space0 and root-constant cbuffer at b1,
+ * space7 with 2 * writable_resource_count uint words. */
+#define DOE_COMPILER_HLSL_ENTRY_WRITE_MARKS 128u
 /* Vertex-stage uint2: first vertex / signed base-vertex bits, first instance. */
 #define DOE_COMPILER_HLSL_DRAW_OFFSETS_REGISTER 3u
 #define DOE_COMPILER_HLSL_DRAW_OFFSETS_SPACE 7u

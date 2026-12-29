@@ -10,7 +10,8 @@ typedef struct native_d3d12_compute {
     bool uniform[DOE_DX_MAX_BINDINGS];
     uint32_t logical_size_indices[DOE_DX_MAX_BINDINGS],logical_size_count,entry_flags;
     size_t buffer_count, texture_count, sampler_count;
-    bool workgroup_counts;
+    size_t mark_buffer_slot;
+    bool workgroup_counts, has_mark_buffer;
 } native_d3d12_compute;
 typedef struct native_d3d12_layout {
     doe_dx_binding_layout buffers[DOE_DX_MAX_BINDINGS];

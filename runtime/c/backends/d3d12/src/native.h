@@ -29,7 +29,7 @@ typedef struct doe_dx_native_resources {
     const doe_dx_sampler_desc *samplers;
     const uint32_t *logical_size_indices; /* One for each buffer. */
     size_t buffer_count, texture_count, sampler_count;
-    uint32_t logical_size_count,immediate_words[16];
+    uint32_t logical_size_count,immediate_words[32];
 } doe_dx_native_resources;
 /* Room for the rows of any stage. */
 typedef struct doe_dx_native_rows {
@@ -89,7 +89,7 @@ typedef struct doe_dx_native_render_draw {
      * its own immediate words; the shared sets' immediate_words are unused. */
     const doe_dx_native_resources *stages[DOE_DX_RENDER_STAGES];
     size_t binding_set;
-    uint32_t immediate_words[DOE_DX_RENDER_STAGES][16];
+    uint32_t immediate_words[DOE_DX_RENDER_STAGES][32];
     doe_dx_native_binding vertices[DOE_DX_MAX_VERTEX_BUFFERS];
     doe_dx_native_binding indirect, indices;
     doe_dx_index_format index_format;

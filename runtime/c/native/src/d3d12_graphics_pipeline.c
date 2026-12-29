@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #include "d3d12_draw_guard.h"
 #include "d3d12_texture_desc.h"
+#include "snapshot.h"
 #include "../../backends/d3d12/include/doe_d3d12_cache.h"
 #include <stdlib.h>
 #include <string.h>
@@ -143,6 +144,9 @@ WGPURenderPipeline native_d3d12_create_render_pipeline(native_device *device,
         if (status==DOE_RESOURCE_OK && failure.status==NATIVE_OK && (!layout ||
             doe_resource_pipeline_layout_device(layout)!=device || !native_pipeline_bindings(payload,stages,count,layout)))
             status=DOE_RESOURCE_LAYOUT;
+        if (status==DOE_RESOURCE_OK && failure.status==NATIVE_OK && count>1 &&
+            (!native_marks_pipeline(payload,&stages[1].view) || payload->marked))
+            status=DOE_RESOURCE_UNSUPPORTED;
         resource.immediate_required_bytes=payload->immediate_required_bytes;
         doe_resource_binding_minimum minimums[NATIVE_MAX_PIPELINE_BINDINGS];
         resource.minimums=minimums;

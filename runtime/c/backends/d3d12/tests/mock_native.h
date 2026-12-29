@@ -24,7 +24,7 @@ typedef struct mock_state {
     bool fail_present,surface_acquire_transition;
     doe_dx_texture_view_desc render_view;
     uint32_t render_depth_slice;
-    uint32_t immediate_words[16];
+    uint32_t immediate_words[32];
     uint32_t logical_size_count,logical_size_indices[DOE_DX_MAX_BINDINGS];
     doe_dx_options open_options;
     bool override_caps;

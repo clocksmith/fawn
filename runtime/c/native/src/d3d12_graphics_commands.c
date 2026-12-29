@@ -248,7 +248,8 @@ static native_failure prepare_draw(pass_bindings *bindings,const doe_resource_re
         .instance_count=packet->instances,.first_vertex=packet->first,.first_instance=packet->first_instance};
     for (size_t stage=0;stage<pipeline->d3d12_graphics->stage_count;++stage) {
         out->stages[stage]=binding->stages[stage];
-        memcpy(out->stages[stage].immediate_words,packet->immediates.words,sizeof(out->stages[stage].immediate_words));
+        memset(out->stages[stage].immediate_words,0,sizeof(out->stages[stage].immediate_words));
+        memcpy(out->stages[stage].immediate_words,packet->immediates.words,sizeof(packet->immediates.words));
         out->stages[stage].immediate_initialized_bytes=packet->immediates.initialized_bytes;
     }
     out->vertices=storage->vertices;

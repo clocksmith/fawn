@@ -311,9 +311,9 @@ per sample. WGSL wants the whole position there. Vulkan has x and y at the sampl
 drivers differ in depth and 1/w, so an entry with `sample_index` or an input per sample
 takes the center from x and y and moves the other two by their derivatives, except what
 these flags name (`center_position` in [spirv_stage.c](src/spirv_stage.c)).
-`DOE_COMPILER_WRITE_MARKS` (SPIR-V module, prepared and specialized entry points;
-text targets reject it) is the opt-in write tracking of the native snapshot extension
-([spirv_marks.c](src/spirv_marks.c)). After every executed store or atomic on a
+`DOE_COMPILER_WRITE_MARKS` (SPIR-V and HLSL module, prepared and specialized entry points;
+MSL rejects it) is the opt-in write tracking of the native snapshot extension
+([spirv_marks.c](src/spirv_marks.c), [targets/hlsl/marks.c](targets/hlsl/marks.c)). After every executed store or atomic on a
 read_write storage buffer it stores 1 into the hidden mark word of each 64 KiB page the
 access touches, computed from the access chain's clamped indices and the type layout
 (a value wider than the smaller of its alignment and 32 bytes, WebGPU's floor for
@@ -322,10 +322,10 @@ buffer is a hidden storage binding (group 0, binding 1000); a hidden immediate b
 holds two words per writable resource (first mark index, then the binding byte offset
 or the tiles per row), in the source order of the module's writable storage resources.
 Indices clamp to the buffer's last word. The flag refuses `var<immediate>`, more than
-sixteen writable storage resources (128 immediate bytes, Vulkan's guaranteed range), a single store larger than one page, and
+sixteen writable storage resources (128 immediate bytes, Vulkan's guaranteed range and D3D12's 32-word write-mark root constant table), a single store larger than one page, and
 `textureStore` on other dimensions or through a function parameter. Without the flag,
 or without a writable storage resource, the output is unchanged. `make test-write-marks`
-checks this and runs `spirv-val` on the marked modules.
+checks both SPIR-V (with `spirv-val`) and HLSL output on the marked modules.
 MSL writes min/max over the slot-30 size table ([its charter](targets/metal/AGENTS.md))
 and HLSL reads sizes from a runtime-supplied table ([its charter](targets/hlsl/AGENTS.md)).
 MSL and SPIR-V clamp workgroup, private, function and value roots in the same way.
