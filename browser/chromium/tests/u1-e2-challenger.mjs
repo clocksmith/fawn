@@ -213,60 +213,235 @@ export function inspectGpuProcessProviderProof(gpuPid, { expectedLibraryPath = n
   }
 }
 
+const VALID_FUSION_STAGES = new Set(['renderer_skip', 'viz_gpu', 'gpu_mailbox']);
+const VALID_ZERO_COPY_ROUTES = new Set(['zero_copy']);
+const FUSION_PROOF_FIELD_ALIASES = Object.freeze({
+  stage: 'stage',
+  arm: 'arm',
+  mode: 'mode',
+  design_id: 'designId',
+  designId: 'designId',
+  runtime_route: 'runtimeRoute',
+  runtimeRoute: 'runtimeRoute',
+  frames_fused: 'framesFused',
+  framesFused: 'framesFused',
+  skia_staging_fallback: 'skiaStagingFallback',
+  skiaStagingFallback: 'skiaStagingFallback',
+});
+const RAW_STAGING_FALLBACK_RE =
+  /\b(?:AssociateMailboxUsingSkiaFallback|E2_FUSION_STAGING_FALLBACK|runtime_skia_fallback_mailbox|CreateFallbackImage)\b|\bruntime_canvas_route:\s*skia_staging\b|Failed to create the promise sk image|Failed to create fallback graphite backend texture|Failed to fulfill the promise texture|Failed to insert recording|Could not create backend texture|Failed to begin scoped read access|BeginScopedReadAccess\s+failed/i;
+
+function extractTopLevelJsonKeys(jsonStr) {
+  const keys = [];
+  let depth = 0;
+  let i = 0;
+  while (i < jsonStr.length) {
+    const ch = jsonStr[i];
+    if (ch === '{' || ch === '[') {
+      depth += 1;
+      i += 1;
+      continue;
+    }
+    if (ch === '}' || ch === ']') {
+      depth -= 1;
+      i += 1;
+      continue;
+    }
+    if (ch === '"') {
+      const start = i;
+      i += 1;
+      let escaped = false;
+      while (i < jsonStr.length) {
+        const c = jsonStr[i];
+        if (escaped) {
+          escaped = false;
+        } else if (c === '\\') {
+          escaped = true;
+        } else if (c === '"') {
+          i += 1;
+          break;
+        }
+        i += 1;
+      }
+      if (depth === 1) {
+        let j = i;
+        while (j < jsonStr.length && /\s/.test(jsonStr[j])) j += 1;
+        if (jsonStr[j] === ':') {
+          try {
+            keys.push(JSON.parse(jsonStr.slice(start, i)));
+          } catch {
+            return null;
+          }
+        }
+      }
+      continue;
+    }
+    i += 1;
+  }
+  return keys;
+}
+
+function safeSumNonNegative(values) {
+  let total = 0;
+  for (const v of values) {
+    if (!Number.isSafeInteger(v) || v < 0) return null;
+    if (total > Number.MAX_SAFE_INTEGER - v) return null;
+    total += v;
+  }
+  return total;
+}
+
 export function parseFusionProofFromLogs(logText, { expectedArm = null } = {}) {
   const text = String(logText ?? '');
   const expectedMode = expectedArm && Object.hasOwn(EXPECTED_FUSION_MODES, expectedArm)
     ? EXPECTED_FUSION_MODES[expectedArm]
     : null;
   const records = [];
+  let rawStagingFallbackDetected = false;
+  let proofLinesSeen = 0;
+  let malformedProofLines = 0;
+  let duplicateProofFields = 0;
   for (const rawLine of text.split(/\r?\n/)) {
     // Reject page/renderer console.log spoofing in Chromium logs.
     if (/\bCONSOLE\(\d+\)/i.test(rawLine)) continue;
+    if (RAW_STAGING_FALLBACK_RE.test(rawLine)) {
+      rawStagingFallbackDetected = true;
+    }
     const idx = rawLine.indexOf('E2_FUSION_PROOF');
     if (idx < 0) continue;
+    proofLinesSeen += 1;
     const payload = rawLine.slice(idx + 'E2_FUSION_PROOF'.length).trim();
-    if (!payload) continue;
-    let parsed = null;
+    if (!payload) {
+      malformedProofLines += 1;
+      continue;
+    }
     if (payload.startsWith('{')) {
+      let obj = null;
       try {
-        const obj = JSON.parse(payload);
-        if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
-          parsed = {
-            arm: typeof obj.arm === 'string' && obj.arm.trim() ? obj.arm.trim() : null,
-            mode: typeof obj.mode === 'string' ? obj.mode.trim() : null,
-            designId: typeof obj.designId === 'string' ? obj.designId.trim() : null,
-            runtimeRoute: typeof obj.runtimeRoute === 'string' ? obj.runtimeRoute.trim() : null,
-            framesFused: Number.isInteger(obj.framesFused) ? obj.framesFused : null,
-            skiaStagingFallback: Number.isInteger(obj.skiaStagingFallback) ? obj.skiaStagingFallback : null,
-          };
-        }
+        obj = JSON.parse(payload);
       } catch {
-        parsed = null;
+        malformedProofLines += 1;
+        continue;
       }
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+        malformedProofLines += 1;
+        continue;
+      }
+      const rawKeys = extractTopLevelJsonKeys(payload);
+      if (rawKeys === null) {
+        malformedProofLines += 1;
+        continue;
+      }
+      const seenCanon = new Set();
+      let lineMalformed = false;
+      let lineDuplicate = false;
+      for (const rawKey of rawKeys) {
+        const canonKey = Object.hasOwn(FUSION_PROOF_FIELD_ALIASES, rawKey)
+          ? FUSION_PROOF_FIELD_ALIASES[rawKey]
+          : null;
+        if (!canonKey) {
+          lineMalformed = true;
+          continue;
+        }
+        if (seenCanon.has(canonKey)) {
+          lineDuplicate = true;
+        } else {
+          seenCanon.add(canonKey);
+        }
+      }
+      const normalized = {
+        stage: null,
+        arm: null,
+        mode: null,
+        designId: null,
+        runtimeRoute: null,
+        framesFused: null,
+        skiaStagingFallback: null,
+      };
+      for (const [rawKey, val] of Object.entries(obj)) {
+        const canonKey = Object.hasOwn(FUSION_PROOF_FIELD_ALIASES, rawKey)
+          ? FUSION_PROOF_FIELD_ALIASES[rawKey]
+          : null;
+        if (!canonKey) {
+          lineMalformed = true;
+          continue;
+        }
+        if (canonKey === 'framesFused' || canonKey === 'skiaStagingFallback') {
+          if (!Number.isSafeInteger(val)) {
+            lineMalformed = true;
+          } else {
+            normalized[canonKey] = val;
+          }
+        } else {
+          if (typeof val !== 'string' || !val.trim()) {
+            lineMalformed = true;
+          } else {
+            normalized[canonKey] = val.trim();
+          }
+        }
+      }
+      if (lineDuplicate) duplicateProofFields += 1;
+      if (lineMalformed) malformedProofLines += 1;
+      records.push(normalized);
     } else {
-      const kv = {};
+      const normalized = {
+        stage: null,
+        arm: null,
+        mode: null,
+        designId: null,
+        runtimeRoute: null,
+        framesFused: null,
+        skiaStagingFallback: null,
+      };
+      const seenCanon = new Set();
+      let lineMalformed = false;
+      let lineDuplicate = false;
       for (const token of payload.split(/\s+/)) {
         const eq = token.indexOf('=');
-        if (eq > 0) kv[token.slice(0, eq)] = token.slice(eq + 1);
+        if (eq <= 0 || eq >= token.length - 1) {
+          lineMalformed = true;
+          continue;
+        }
+        const rawKey = token.slice(0, eq);
+        const rawVal = token.slice(eq + 1);
+        const canonKey = Object.hasOwn(FUSION_PROOF_FIELD_ALIASES, rawKey)
+          ? FUSION_PROOF_FIELD_ALIASES[rawKey]
+          : null;
+        if (!canonKey) {
+          lineMalformed = true;
+          continue;
+        }
+        if (seenCanon.has(canonKey)) {
+          lineDuplicate = true;
+        } else {
+          seenCanon.add(canonKey);
+        }
+        if (canonKey === 'framesFused' || canonKey === 'skiaStagingFallback') {
+          const parsedNum = /^-?\d+$/.test(rawVal) ? Number(rawVal) : Number.NaN;
+          if (!Number.isSafeInteger(parsedNum)) {
+            lineMalformed = true;
+          } else {
+            normalized[canonKey] = parsedNum;
+          }
+        } else {
+          if (!rawVal.trim()) {
+            lineMalformed = true;
+          } else {
+            normalized[canonKey] = rawVal.trim();
+          }
+        }
       }
-      const parseIntOrNull = v => (v !== undefined && /^\d+$/.test(v) ? Number(v) : null);
-      parsed = {
-        arm: typeof kv.arm === 'string' && kv.arm.trim() ? kv.arm.trim() : null,
-        mode: typeof kv.mode === 'string' && kv.mode.trim() ? kv.mode.trim() : null,
-        designId: typeof kv.design_id === 'string' && kv.design_id.trim()
-          ? kv.design_id.trim()
-          : (typeof kv.designId === 'string' && kv.designId.trim() ? kv.designId.trim() : null),
-        runtimeRoute: typeof kv.runtime_route === 'string' && kv.runtime_route.trim()
-          ? kv.runtime_route.trim()
-          : (typeof kv.runtimeRoute === 'string' && kv.runtimeRoute.trim() ? kv.runtimeRoute.trim() : null),
-        framesFused: parseIntOrNull(kv.frames_fused ?? kv.framesFused),
-        skiaStagingFallback: parseIntOrNull(kv.skia_staging_fallback ?? kv.skiaStagingFallback),
-      };
+      if (lineDuplicate) duplicateProofFields += 1;
+      if (lineMalformed) malformedProofLines += 1;
+      records.push(normalized);
     }
-    if (parsed) records.push(parsed);
   }
 
   if (records.length === 0) {
+    let emptyReason = 'no_runtime_fusion_proof_emitted';
+    if (rawStagingFallbackDetected) emptyReason = 'skia_staging_fallback_detected:raw_log_signal';
+    else if (duplicateProofFields > 0) emptyReason = 'duplicate_fusion_proof_field';
+    else if (malformedProofLines > 0) emptyReason = 'malformed_fusion_proof_line';
     return {
       verified: false,
       source: 'runtime_log',
@@ -275,38 +450,149 @@ export function parseFusionProofFromLogs(logText, { expectedArm = null } = {}) {
       designId: null,
       runtimeRoute: null,
       framesFused: 0,
-      skiaStagingFallback: null,
-      matchedLines: 0,
-      reason: 'no_runtime_fusion_proof_emitted',
+      skiaStagingFallback: rawStagingFallbackDetected ? 1 : null,
+      matchedLines: proofLinesSeen,
+      malformedProofLines,
+      duplicateProofFields,
+      reason: emptyReason,
     };
   }
 
   const arms = [...new Set(records.map(r => r.arm).filter(Boolean))];
+  const anyMissingMode = records.some(r => !r.mode);
+  const anyMissingDesignId = records.some(r => !r.designId);
   const modes = [...new Set(records.map(r => r.mode).filter(Boolean))];
   const designIds = [...new Set(records.map(r => r.designId).filter(Boolean))];
-  const routes = [...new Set(records.map(r => r.runtimeRoute).filter(Boolean))];
-  const hasInvalidFrameCount = records.some(r => r.framesFused === null || r.framesFused < 0);
-  const totalFramesFused = records.reduce((sum, r) => sum + (r.framesFused ?? 0), 0);
-  const hasInvalidFallback = records.some(r => r.skiaStagingFallback === null || r.skiaStagingFallback < 0);
-  const totalStagingFallback = records.reduce((sum, r) => sum + (r.skiaStagingFallback ?? 0), 0);
+  const unknownStages = [...new Set(records.map(r => r.stage).filter(s => s && !VALID_FUSION_STAGES.has(s)))];
+  const anyRecordStagingRoute = records.some(r => r.runtimeRoute === 'skia_staging');
+  const positiveFallbackValues = records
+    .filter(r => Number.isSafeInteger(r.skiaStagingFallback) && r.skiaStagingFallback > 0)
+    .map(r => r.skiaStagingFallback);
+  const hasPositiveFallback = positiveFallbackValues.length > 0;
+  const positiveFallbackSum = hasPositiveFallback ? safeSumNonNegative(positiveFallbackValues) : 0;
+  const anyNegativeFallback = records.some(r => Number.isSafeInteger(r.skiaStagingFallback) && r.skiaStagingFallback < 0);
+  const anyInvalidFrames = records.some(
+    r => r.framesFused !== null && (!Number.isSafeInteger(r.framesFused) || r.framesFused < 0),
+  );
+  const gpuMailboxRecords = records.filter(r => r.stage === 'gpu_mailbox');
+  const invalidGpuMailbox = gpuMailboxRecords.some(
+    r => !VALID_ZERO_COPY_ROUTES.has(r.runtimeRoute) || r.skiaStagingFallback !== 0 ||
+      (r.framesFused !== null && (!Number.isSafeInteger(r.framesFused) || r.framesFused < 0)),
+  );
 
   let reason = null;
-  if (arms.length > 1) {
+  let reportedRoute = null;
+  let reportedFrames = 0;
+  let reportedFallback = hasPositiveFallback
+    ? positiveFallbackSum
+    : (rawStagingFallbackDetected ? 1 : null);
+  let rendererFramesFused = null;
+  let vizGpuFramesFused = null;
+
+  if (rawStagingFallbackDetected || anyRecordStagingRoute || hasPositiveFallback) {
+    const detail = rawStagingFallbackDetected
+      ? 'raw_log_signal'
+      : (hasPositiveFallback
+        ? (positiveFallbackSum === null ? 'overflow' : String(positiveFallbackSum))
+        : 'skia_staging_route');
+    reason = `skia_staging_fallback_detected:${detail}`;
+    reportedFallback = positiveFallbackSum === null
+      ? Number.MAX_SAFE_INTEGER
+      : Math.max(positiveFallbackSum, anyRecordStagingRoute || rawStagingFallbackDetected ? 1 : 0);
+  } else if (duplicateProofFields > 0) {
+    reason = 'duplicate_fusion_proof_field';
+  } else if (malformedProofLines > 0) {
+    reason = 'malformed_fusion_proof_line';
+  } else if (anyNegativeFallback) {
+    reason = 'skia_staging_fallback_detected:negative';
+  } else if (anyInvalidFrames) {
+    reason = 'invalid_or_negative_frames_fused';
+  } else if (unknownStages.length > 0) {
+    reason = `invalid_fusion_stage:${unknownStages.join(',')}`;
+  } else if (invalidGpuMailbox) {
+    reason = 'invalid_or_fallback_gpu_mailbox_proof';
+  } else if (arms.length > 1) {
     reason = `conflicting_arm:${arms.join(',')}`;
   } else if (expectedArm && arms.length === 1 && arms[0] !== expectedArm) {
     reason = `arm_mismatch:expected_${expectedArm}_got_${arms[0]}`;
-  } else if (modes.length !== 1 || !['alpha_only', 'full_fusion'].includes(modes[0])) {
-    reason = `invalid_or_conflicting_mode:${modes.join(',') || 'missing'}`;
+  } else if (anyMissingMode || modes.length !== 1 || !['alpha_only', 'full_fusion'].includes(modes[0])) {
+    reason = `invalid_or_conflicting_mode:${anyMissingMode ? 'missing' : (modes.join(',') || 'missing')}`;
   } else if (expectedMode && modes[0] !== expectedMode) {
     reason = `mode_mismatch:expected_${expectedMode}_got_${modes[0]}`;
-  } else if (designIds.length !== 1) {
-    reason = `invalid_or_conflicting_design_id:${designIds.join(',') || 'missing'}`;
-  } else if (routes.length !== 1 || routes[0] === 'skia_staging') {
-    reason = `invalid_or_fallback_runtime_route:${routes.join(',') || 'missing'}`;
-  } else if (hasInvalidFallback || totalStagingFallback > 0) {
-    reason = `skia_staging_fallback_detected:${hasInvalidFallback ? 'missing' : totalStagingFallback}`;
-  } else if (hasInvalidFrameCount || totalFramesFused <= 0) {
-    reason = `nonpositive_frames_fused:${hasInvalidFrameCount ? 'missing' : totalFramesFused}`;
+  } else if (anyMissingDesignId || designIds.length !== 1) {
+    reason = `invalid_or_conflicting_design_id:${anyMissingDesignId ? 'missing' : (designIds.join(',') || 'missing')}`;
+  } else {
+    const hasAnyStage = records.some(r => r.stage !== null);
+    const requireSplitStages = modes[0] === 'alpha_only' || hasAnyStage;
+    if (requireSplitStages) {
+      const rendererRecords = records.filter(r => r.stage === 'renderer_skip');
+      const vizGpuRecords = records.filter(r => r.stage === 'viz_gpu');
+      const unstagedRecords = records.filter(r => r.stage === null);
+      const rendererHasGpuFields = rendererRecords.some(
+        r => r.runtimeRoute !== null || r.skiaStagingFallback !== null,
+      );
+      if (rendererRecords.length === 0) {
+        reason = 'missing_renderer_skip_proof';
+      } else if (vizGpuRecords.length === 0) {
+        reason = 'missing_gpu_routing_proof';
+      } else if (unstagedRecords.length > 0) {
+        reason = 'invalid_fusion_stage:unstaged';
+      } else if (rendererHasGpuFields) {
+        reason = 'unexpected_gpu_fields_on_renderer_stage';
+      } else {
+        const rendererInvalid = rendererRecords.some(r => !Number.isSafeInteger(r.framesFused) || r.framesFused < 0);
+        const vizInvalidFrames = vizGpuRecords.some(r => !Number.isSafeInteger(r.framesFused) || r.framesFused < 0);
+        const vizInvalidFallback = vizGpuRecords.some(r => r.skiaStagingFallback !== 0);
+        const vizRoutes = [...new Set(vizGpuRecords.map(r => r.runtimeRoute).filter(Boolean))];
+        const vizInvalidRoute = vizGpuRecords.some(r => !VALID_ZERO_COPY_ROUTES.has(r.runtimeRoute));
+        const rendererSum = rendererInvalid ? null : safeSumNonNegative(rendererRecords.map(r => r.framesFused));
+        const vizSum = vizInvalidFrames ? null : safeSumNonNegative(vizGpuRecords.map(r => r.framesFused));
+        rendererFramesFused = rendererSum;
+        vizGpuFramesFused = vizSum;
+        if (vizInvalidRoute || vizRoutes.length !== 1) {
+          reason = `invalid_or_fallback_runtime_route:${vizRoutes.join(',') || 'missing'}`;
+        } else if (vizInvalidFallback) {
+          reason = 'skia_staging_fallback_detected:missing';
+        } else if (rendererInvalid) {
+          reason = 'nonpositive_frames_fused:renderer_skip:missing';
+        } else if (rendererSum === null) {
+          reason = 'unsafe_or_overflowing_fusion_count:renderer_skip';
+        } else if (rendererSum <= 0) {
+          reason = `nonpositive_frames_fused:renderer_skip:${rendererSum}`;
+        } else if (vizInvalidFrames) {
+          reason = 'nonpositive_frames_fused:viz_gpu:missing';
+        } else if (vizSum === null) {
+          reason = 'unsafe_or_overflowing_fusion_count:viz_gpu';
+        } else if (vizSum <= 0) {
+          reason = `nonpositive_frames_fused:viz_gpu:${vizSum}`;
+        } else {
+          reportedRoute = vizRoutes[0];
+          reportedFrames = Math.min(rendererSum, vizSum);
+          reportedFallback = 0;
+        }
+      }
+    } else {
+      const routes = [...new Set(records.map(r => r.runtimeRoute).filter(Boolean))];
+      const invalidRoute = records.some(r => !VALID_ZERO_COPY_ROUTES.has(r.runtimeRoute));
+      const hasInvalidFrameCount = records.some(r => !Number.isSafeInteger(r.framesFused) || r.framesFused < 0);
+      const totalFramesFused = hasInvalidFrameCount ? null : safeSumNonNegative(records.map(r => r.framesFused));
+      const hasInvalidFallback = records.some(r => r.skiaStagingFallback !== 0);
+      if (invalidRoute || routes.length !== 1) {
+        reason = `invalid_or_fallback_runtime_route:${routes.join(',') || 'missing'}`;
+      } else if (hasInvalidFallback) {
+        reason = 'skia_staging_fallback_detected:missing';
+      } else if (hasInvalidFrameCount) {
+        reason = 'nonpositive_frames_fused:missing';
+      } else if (totalFramesFused === null) {
+        reason = 'unsafe_or_overflowing_fusion_count';
+      } else if (totalFramesFused <= 0) {
+        reason = `nonpositive_frames_fused:${totalFramesFused}`;
+      } else {
+        reportedRoute = routes[0];
+        reportedFrames = totalFramesFused;
+        reportedFallback = 0;
+      }
+    }
   }
 
   return {
@@ -315,10 +601,14 @@ export function parseFusionProofFromLogs(logText, { expectedArm = null } = {}) {
     arm: arms.length === 1 ? arms[0] : null,
     mode: modes.length === 1 ? modes[0] : null,
     designId: designIds.length === 1 ? designIds[0] : null,
-    runtimeRoute: routes.length === 1 ? routes[0] : null,
-    framesFused: totalFramesFused,
-    skiaStagingFallback: hasInvalidFallback ? null : totalStagingFallback,
-    matchedLines: records.length,
+    runtimeRoute: reportedRoute,
+    framesFused: reportedFrames,
+    skiaStagingFallback: reportedFallback,
+    ...(rendererFramesFused !== null ? { rendererFramesFused } : {}),
+    ...(vizGpuFramesFused !== null ? { vizGpuFramesFused } : {}),
+    matchedLines: proofLinesSeen,
+    malformedProofLines,
+    duplicateProofFields,
     reason,
   };
 }
@@ -370,6 +660,21 @@ export function bootstrapRatioCI(candidateValues, referenceValues, q, resamples 
       ratios[Math.max(0, Math.floor(0.975 * resamples) - 1)],
     ],
   };
+}
+
+function isCleanUnfusedProof(proof) {
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return false;
+  if (proof.verified !== false) return false;
+  if (proof.mode != null || proof.designId != null || proof.runtimeRoute != null || proof.arm != null) return false;
+  if (proof.framesFused !== undefined && proof.framesFused !== 0) return false;
+  if (proof.matchedLines !== undefined && proof.matchedLines !== 0) return false;
+  if (proof.malformedProofLines !== undefined && proof.malformedProofLines !== 0) return false;
+  if (proof.duplicateProofFields !== undefined && proof.duplicateProofFields !== 0) return false;
+  if (proof.rendererFramesFused != null || proof.vizGpuFramesFused != null || proof.skiaStagingFallback != null) {
+    return false;
+  }
+  if (proof.reason !== undefined && proof.reason !== 'no_runtime_fusion_proof_emitted') return false;
+  return true;
 }
 
 export function evaluateE2Campaign(armReceipts, { negativeControl = null } = {}) {
@@ -446,20 +751,27 @@ export function evaluateE2Campaign(armReceipts, { negativeControl = null } = {})
     if (Object.hasOwn(EXPECTED_FUSION_MODES, arm)) {
       const proof = rec.fusionProof;
       const expectedMode = EXPECTED_FUSION_MODES[arm];
+      const missingAlphaSplitCounts = expectedMode === 'alpha_only' && (
+        !Number.isSafeInteger(proof?.rendererFramesFused) || proof.rendererFramesFused <= 0 ||
+        !Number.isSafeInteger(proof?.vizGpuFramesFused) || proof.vizGpuFramesFused <= 0 ||
+        proof.framesFused > Math.min(proof.rendererFramesFused, proof.vizGpuFramesFused)
+      );
+      const invalidSavedCounters =
+        (proof?.malformedProofLines !== undefined && proof.malformedProofLines !== 0) ||
+        (proof?.duplicateProofFields !== undefined && proof.duplicateProofFields !== 0) ||
+        (proof?.matchedLines !== undefined && (!Number.isSafeInteger(proof.matchedLines) || proof.matchedLines <= 0)) ||
+        (proof?.reason !== undefined && proof.reason !== null);
       if (!proof || proof.verified !== true || proof.mode !== expectedMode ||
           (proof.arm != null && proof.arm !== arm) ||
           typeof proof.designId !== 'string' || !proof.designId.trim() ||
-          typeof proof.runtimeRoute !== 'string' || !proof.runtimeRoute.trim() ||
-          proof.runtimeRoute === 'skia_staging' ||
+          !VALID_ZERO_COPY_ROUTES.has(proof.runtimeRoute) ||
           proof.skiaStagingFallback !== 0 ||
-          !Number.isInteger(proof.framesFused) || proof.framesFused <= 0) {
+          !Number.isSafeInteger(proof.framesFused) || proof.framesFused <= 0 ||
+          missingAlphaSplitCounts || invalidSavedCounters) {
         blockers.push(`missing_or_invalid_fusion_proof:${arm}`);
       }
-    } else if (rec.fusionProof) {
-      const proof = rec.fusionProof;
-      if (proof.verified === true || proof.mode != null ||
-          (Number.isInteger(proof.framesFused) && proof.framesFused > 0) ||
-          (Number.isInteger(proof.matchedLines) && proof.matchedLines > 0)) {
+    } else if (rec.fusionProof !== undefined && rec.fusionProof !== null) {
+      if (!isCleanUnfusedProof(rec.fusionProof)) {
         blockers.push(`contradictory_fusion_proof_on_unfused_arm:${arm}`);
       }
     }

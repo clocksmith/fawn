@@ -17,7 +17,8 @@ function repeatSeries(base, count = E2_MIN_PROMOTION_SAMPLES) {
 const DEFAULT_FUSION_PROOF = {
   doe_alpha_fusion: {
     verified: true, source: 'runtime_log', mode: 'alpha_only', designId: 'e2-alpha-v1',
-    runtimeRoute: 'zero_copy', framesFused: 120, skiaStagingFallback: 0,
+    runtimeRoute: 'zero_copy', framesFused: 120, rendererFramesFused: 120,
+    vizGpuFramesFused: 120, skiaStagingFallback: 0,
   },
   doe_full_fusion: {
     verified: true, source: 'runtime_log', mode: 'full_fusion', designId: 'e2-full-v1',
@@ -282,11 +283,202 @@ test('parseFusionProofFromLogs requires explicit runtime telemetry and rejects a
   assert.equal(kvOk.skiaStagingFallback, 0);
 
   const jsonOk = parseFusionProofFromLogs(
-    'gpu: E2_FUSION_PROOF {"mode":"alpha_only","designId":"e2-alpha-v1","runtimeRoute":"zero_copy","framesFused":30,"skiaStagingFallback":0}\n',
+    'renderer: E2_FUSION_PROOF {"stage":"renderer_skip","mode":"alpha_only","designId":"e2-alpha-v1","framesFused":32}\n' +
+    'gpu: E2_FUSION_PROOF {"stage":"viz_gpu","mode":"alpha_only","designId":"e2-alpha-v1","runtimeRoute":"zero_copy","framesFused":30,"skiaStagingFallback":0}\n',
     { expectedArm: 'doe_alpha_fusion' },
   );
   assert.equal(jsonOk.verified, true);
   assert.equal(jsonOk.mode, 'alpha_only');
+  assert.equal(jsonOk.runtimeRoute, 'zero_copy');
+  assert.equal(jsonOk.framesFused, 30);
+  assert.equal(jsonOk.rendererFramesFused, 32);
+  assert.equal(jsonOk.vizGpuFramesFused, 30);
+  assert.equal(jsonOk.skiaStagingFallback, 0);
+
+  // Split-stage adversarial controls for alpha_only:
+  // (a) renderer-only without GPU routing -> REJECT
+  const rendererOnly = parseFusionProofFromLogs(
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=35\n',
+    { expectedArm: 'doe_alpha_fusion' },
+  );
+  assert.equal(rendererOnly.verified, false);
+  assert.equal(rendererOnly.reason, 'missing_gpu_routing_proof');
+
+  // (b) GPU-only without renderer skip -> REJECT
+  const gpuOnly = parseFusionProofFromLogs(
+    '[1234:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=35 skia_staging_fallback=0\n',
+    { expectedArm: 'doe_alpha_fusion' },
+  );
+  assert.equal(gpuOnly.verified, false);
+  assert.equal(gpuOnly.reason, 'missing_renderer_skip_proof');
+
+  // (c1) renderer + Viz zero_copy PLUS contradictory gpu_mailbox skia_staging -> REJECT
+  const contradictoryGpuMailbox = parseFusionProofFromLogs(
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=35\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=35 skia_staging_fallback=0\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=gpu_mailbox mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=skia_staging frames_fused=0 skia_staging_fallback=1\n',
+    { expectedArm: 'doe_alpha_fusion' },
+  );
+  assert.equal(contradictoryGpuMailbox.verified, false);
+  assert(contradictoryGpuMailbox.reason.startsWith('skia_staging_fallback_detected'));
+
+  // (c2) renderer + Viz zero_copy PLUS raw AssociateMailboxUsingSkiaFallback log line -> REJECT
+  const contradictoryRawFallback = parseFusionProofFromLogs(
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=35\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=35 skia_staging_fallback=0\n' +
+    '[5678:VERBOSE1:webgpu_decoder_impl.cc] AssociateMailboxUsingSkiaFallback invoked\n',
+    { expectedArm: 'doe_alpha_fusion' },
+  );
+  assert.equal(contradictoryRawFallback.verified, false);
+  assert.equal(contradictoryRawFallback.reason, 'skia_staging_fallback_detected:raw_log_signal');
+
+  // (d) matched batched renderer_skip + viz_gpu zero_copy with 0 staging fallback -> PASS
+  const splitMatchedOk = parseFusionProofFromLogs(
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=1\n' +
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=34\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=1 skia_staging_fallback=0\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=32 skia_staging_fallback=0\n',
+    { expectedArm: 'doe_alpha_fusion' },
+  );
+  assert.equal(splitMatchedOk.verified, true);
+  assert.equal(splitMatchedOk.mode, 'alpha_only');
+  assert.equal(splitMatchedOk.designId, 'e2-alpha-force-rgbx-v1');
+  assert.equal(splitMatchedOk.runtimeRoute, 'zero_copy');
+  assert.equal(splitMatchedOk.framesFused, 33);
+  assert.equal(splitMatchedOk.rendererFramesFused, 35);
+  assert.equal(splitMatchedOk.vizGpuFramesFused, 33);
+  assert.equal(splitMatchedOk.skiaStagingFallback, 0);
+
+  // (e) unknown runtime_route must fail closed (whitelist zero_copy only)
+  const unknownRoute = parseFusionProofFromLogs(
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=35\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=custom_fast frames_fused=35 skia_staging_fallback=0\n',
+    { expectedArm: 'doe_alpha_fusion' },
+  );
+  assert.equal(unknownRoute.verified, false);
+  assert(unknownRoute.reason.startsWith('invalid_or_fallback_runtime_route'));
+
+  // (f) truncated stage=gpu_mailbox record missing route/fallback must fail closed
+  const truncatedGpuMailbox = parseFusionProofFromLogs(
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=35\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=35 skia_staging_fallback=0\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=gpu_mailbox mode=alpha_only\n',
+    { expectedArm: 'doe_alpha_fusion' },
+  );
+  assert.equal(truncatedGpuMailbox.verified, false);
+  assert.equal(truncatedGpuMailbox.reason, 'invalid_or_fallback_gpu_mailbox_proof');
+
+  // (g) failed texture access / promise fallback / recording insert raw log lines must fail closed
+  for (const failureLine of [
+    '[5678:ERROR:skia_output_surface_impl.cc] Failed to create the promise sk image\n',
+    '[5678:ERROR:image_context_impl.cc] Failed to create fallback graphite backend texture\n',
+    '[5678:ERROR:image_context_impl.cc] Failed to fulfill the promise texture - SharedImage mailbox not found\n',
+    '[5678:ERROR:image_context_impl.cc] CreateFallbackImage substituted fallback texture\n',
+    '[5678:ERROR:skia_output_surface_impl_on_gpu.cc] Failed to insert recording\n',
+  ]) {
+    const failedAccess = parseFusionProofFromLogs(
+      '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=35\n' +
+      '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=35 skia_staging_fallback=0\n' +
+      failureLine,
+      { expectedArm: 'doe_alpha_fusion' },
+    );
+    assert.equal(failedAccess.verified, false, failureLine);
+    assert.equal(failedAccess.reason, 'skia_staging_fallback_detected:raw_log_signal', failureLine);
+  }
+
+  // (h) renderer_skip asserting GPU-only fields must fail closed
+  const rendererWithGpuClaim = parseFusionProofFromLogs(
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=35 skia_staging_fallback=0\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=35 skia_staging_fallback=0\n',
+    { expectedArm: 'doe_alpha_fusion' },
+  );
+  assert.equal(rendererWithGpuClaim.verified, false);
+  assert.equal(rendererWithGpuClaim.reason, 'unexpected_gpu_fields_on_renderer_stage');
+
+  // (i) missing mode on any single stage record must fail closed
+  const missingModeOnStage = parseFusionProofFromLogs(
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip design_id=e2-alpha-force-rgbx-v1 frames_fused=35\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=35 skia_staging_fallback=0\n',
+    { expectedArm: 'doe_alpha_fusion' },
+  );
+  assert.equal(missingModeOnStage.verified, false);
+  assert.equal(missingModeOnStage.reason, 'invalid_or_conflicting_mode:missing');
+
+  // (j) missing design_id on any single stage record must fail closed
+  const missingDesignIdOnStage = parseFusionProofFromLogs(
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only frames_fused=35\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=35 skia_staging_fallback=0\n',
+    { expectedArm: 'doe_alpha_fusion' },
+  );
+  assert.equal(missingDesignIdOnStage.verified, false);
+  assert.equal(missingDesignIdOnStage.reason, 'invalid_or_conflicting_design_id:missing');
+
+  // (k) malformed proof lines (truncated JSON, empty payload, non-k=v token, non-numeric count) must fail closed
+  const validPairPrefix =
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=35\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=35 skia_staging_fallback=0\n';
+
+  for (const badLine of [
+    '[5678:INFO] E2_FUSION_PROOF {"stage":"gpu_mailbox"\n',
+    '[5678:INFO] E2_FUSION_PROOF   \n',
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=abc skia_staging_fallback=0\n',
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu garbage_token mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=1 skia_staging_fallback=0\n',
+  ]) {
+    const malformed = parseFusionProofFromLogs(validPairPrefix + badLine, { expectedArm: 'doe_alpha_fusion' });
+    assert.equal(malformed.verified, false, badLine);
+    assert.equal(malformed.reason, 'malformed_fusion_proof_line', badLine);
+  }
+
+  // (l) duplicate keys & alias collisions in k=v and JSON must fail closed
+  for (const dupLine of [
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=skia_staging runtime_route=zero_copy frames_fused=35 skia_staging_fallback=0\n',
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=35 skia_staging_fallback=1 skia_staging_fallback=0\n',
+    '[5678:INFO] E2_FUSION_PROOF {"stage":"viz_gpu","mode":"alpha_only","designId":"e2-alpha-force-rgbx-v1","runtimeRoute":"skia_staging","runtimeRoute":"zero_copy","framesFused":35,"skiaStagingFallback":0}\n',
+    '[5678:INFO] E2_FUSION_PROOF {"stage":"viz_gpu","mode":"alpha_only","designId":"e2-alpha-force-rgbx-v1","runtime_route":"skia_staging","runtimeRoute":"zero_copy","framesFused":35,"skiaStagingFallback":0}\n',
+  ]) {
+    const dup = parseFusionProofFromLogs(
+      '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=35\n' + dupLine,
+      { expectedArm: 'doe_alpha_fusion' },
+    );
+    assert.equal(dup.verified, false, dupLine);
+    assert.equal(dup.reason, 'duplicate_fusion_proof_field', dupLine);
+  }
+
+  // (m) unsafe integers (> MAX_SAFE_INTEGER) and overflowing sums must fail closed
+  const unsafeKv = parseFusionProofFromLogs(
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=9007199254740992\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=1 skia_staging_fallback=0\n',
+    { expectedArm: 'doe_alpha_fusion' },
+  );
+  assert.equal(unsafeKv.verified, false);
+  assert.equal(unsafeKv.reason, 'malformed_fusion_proof_line');
+
+  const unsafeJson = parseFusionProofFromLogs(
+    '[1234:INFO] E2_FUSION_PROOF {"stage":"renderer_skip","mode":"alpha_only","designId":"e2-alpha-force-rgbx-v1","framesFused":9007199254740992}\n' +
+    '[5678:INFO] E2_FUSION_PROOF {"stage":"viz_gpu","mode":"alpha_only","designId":"e2-alpha-force-rgbx-v1","runtimeRoute":"zero_copy","framesFused":1,"skiaStagingFallback":0}\n',
+    { expectedArm: 'doe_alpha_fusion' },
+  );
+  assert.equal(unsafeJson.verified, false);
+  assert.equal(unsafeJson.reason, 'malformed_fusion_proof_line');
+
+  const overflowSum = parseFusionProofFromLogs(
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=9007199254740990\n' +
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=10\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=10 skia_staging_fallback=0\n',
+    { expectedArm: 'doe_alpha_fusion' },
+  );
+  assert.equal(overflowSum.verified, false);
+  assert.equal(overflowSum.reason, 'unsafe_or_overflowing_fusion_count:renderer_skip');
+
+  // (n) negative frames_fused on stage=gpu_mailbox must fail closed globally
+  const negativeGpuMailboxFrames = parseFusionProofFromLogs(
+    '[1234:INFO] E2_FUSION_PROOF stage=renderer_skip mode=alpha_only design_id=e2-alpha-force-rgbx-v1 frames_fused=35\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=viz_gpu mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy frames_fused=35 skia_staging_fallback=0\n' +
+    '[5678:INFO] E2_FUSION_PROOF stage=gpu_mailbox mode=alpha_only design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy skia_staging_fallback=0 frames_fused=-1\n',
+    { expectedArm: 'doe_alpha_fusion' },
+  );
+  assert.equal(negativeGpuMailboxFrames.verified, false);
+  assert.equal(negativeGpuMailboxFrames.reason, 'invalid_or_negative_frames_fused');
 
   const stagingFallback = parseFusionProofFromLogs(
     'E2_FUSION_PROOF mode=full_fusion design_id=e2-full-v1 runtime_route=zero_copy frames_fused=35 skia_staging_fallback=1\n',
@@ -342,6 +534,15 @@ test('evaluateE2Campaign falsifies any single omitted measured field across prov
     ['null_path_match_doe', (f) => { f.doe_full_fusion.providerProof.expectedLibraryPathMatched = null; }],
     ['missing_framesFused', (f) => { delete f.doe_full_fusion.fusionProof.framesFused; }],
     ['missing_skiaStagingFallback', (f) => { delete f.doe_full_fusion.fusionProof.skiaStagingFallback; }],
+    ['unknown_runtimeRoute_full', (f) => { f.doe_full_fusion.fusionProof.runtimeRoute = 'custom_fast'; }],
+    ['missing_alpha_rendererFramesFused', (f) => { delete f.doe_alpha_fusion.fusionProof.rendererFramesFused; }],
+    ['missing_alpha_vizGpuFramesFused', (f) => { delete f.doe_alpha_fusion.fusionProof.vizGpuFramesFused; }],
+    ['inflated_alpha_framesFused', (f) => { f.doe_alpha_fusion.fusionProof.vizGpuFramesFused = 10; }],
+    ['unsafe_integer_framesFused', (f) => { f.doe_full_fusion.fusionProof.framesFused = 9007199254740992; }],
+    ['fused_nonzero_malformedProofLines', (f) => { f.doe_full_fusion.fusionProof.malformedProofLines = 1; }],
+    ['fused_nonzero_duplicateProofFields', (f) => { f.doe_full_fusion.fusionProof.duplicateProofFields = 1; }],
+    ['fused_zero_matchedLines', (f) => { f.doe_full_fusion.fusionProof.matchedLines = 0; }],
+    ['fused_nonnull_reason', (f) => { f.doe_full_fusion.fusionProof.reason = 'err'; }],
   ];
   for (const [label, mutate] of cases) {
     const receipts = makeSevenArmFixture(PROMOTABLE_TIMINGS);
@@ -360,6 +561,29 @@ test('evaluateE2Campaign falsifies contradictory fusionProof on unfused control 
     const ev = evaluateE2Campaign(receipts, { negativeControl: structuredClone(PASSING_NEGATIVE_CONTROL) });
     assert.equal(ev.promotionStatus, 'falsified');
     assert(ev.blockers.includes(`contradictory_fusion_proof_on_unfused_arm:${controlArm}`));
+
+    // Truncated/malformed proof emitted on an unfused control arm must also falsify.
+    const truncatedReceipts = makeSevenArmFixture(PROMOTABLE_TIMINGS);
+    truncatedReceipts[controlArm].fusionProof = parseFusionProofFromLogs(
+      '[5678:INFO] E2_FUSION_PROOF {"stage":"gpu_mailbox"\n',
+      { expectedArm: controlArm },
+    );
+    const evTrunc = evaluateE2Campaign(truncatedReceipts, { negativeControl: structuredClone(PASSING_NEGATIVE_CONTROL) });
+    assert.equal(evTrunc.promotionStatus, 'falsified');
+    assert(evTrunc.blockers.includes(`contradictory_fusion_proof_on_unfused_arm:${controlArm}`));
+
+    // Negative / unsafe / non-clean saved receipt fields on unfused control arms must also falsify.
+    for (const badUnfused of [
+      { verified: false, mode: null, framesFused: -1, matchedLines: 0, reason: 'no_runtime_fusion_proof_emitted' },
+      { verified: false, mode: null, framesFused: 0, matchedLines: 9007199254740992, reason: 'no_runtime_fusion_proof_emitted' },
+      { verified: false, mode: null, framesFused: 0, matchedLines: 0, malformedProofLines: -1, reason: 'no_runtime_fusion_proof_emitted' },
+    ]) {
+      const badRecs = makeSevenArmFixture(PROMOTABLE_TIMINGS);
+      badRecs[controlArm].fusionProof = badUnfused;
+      const evBad = evaluateE2Campaign(badRecs, { negativeControl: structuredClone(PASSING_NEGATIVE_CONTROL) });
+      assert.equal(evBad.promotionStatus, 'falsified');
+      assert(evBad.blockers.includes(`contradictory_fusion_proof_on_unfused_arm:${controlArm}`));
+    }
   }
 
   const wrongArmLog = parseFusionProofFromLogs(

@@ -1,18 +1,433 @@
+diff --git a/cc/layers/texture_layer.cc b/cc/layers/texture_layer.cc
+index 85eb32d..d4ca2c9 100644
+--- a/cc/layers/texture_layer.cc
++++ b/cc/layers/texture_layer.cc
+@@ -36,6 +36,7 @@ TextureLayer::TextureLayer(TextureLayerClient* client,
+       uv_bottom_right_(1.f, 1.f),
+       blend_background_color_(false),
+       force_texture_to_opaque_(false),
++      force_rgbx_(false),
+       prepare_resource_behavior_(prepare_resource_behavior),
+       needs_set_resource_(false) {}
+ 
+@@ -80,6 +81,18 @@ void TextureLayer::SetForceTextureToOpaque(bool opaque) {
+   SetNeedsCommit();
+ }
+ 
++void TextureLayer::SetForceRgbx(bool force_rgbx, bool requires_commit) {
++  if (force_rgbx_.Read(*this) == force_rgbx) {
++    return;
++  }
++  force_rgbx_.Write(*this) = force_rgbx;
++  if (requires_commit) {
++    SetNeedsCommit();
++  } else {
++    SetNeedsPushProperties();
++  }
++}
++
+ void TextureLayer::SetTransferableResourceInternal(
+     const viz::TransferableResource& resource,
+     viz::ReleaseCallback release_callback,
+@@ -219,6 +232,7 @@ void TextureLayer::PushDirtyPropertiesTo(LayerImpl* layer,
+     texture_layer->SetBlendBackgroundColor(blend_background_color_.Read(*this));
+     texture_layer->SetForceTextureToOpaque(
+         force_texture_to_opaque_.Read(*this));
++    texture_layer->SetForceRgbx(force_rgbx_.Read(*this));
+     if (needs_set_resource_.Read(*this)) {
+       viz::TransferableResource resource;
+       viz::ReleaseCallback release_callback;
+diff --git a/cc/layers/texture_layer.h b/cc/layers/texture_layer.h
+index bc8c38e..c10630c 100644
+--- a/cc/layers/texture_layer.h
++++ b/cc/layers/texture_layer.h
+@@ -111,6 +111,12 @@ class CC_EXPORT TextureLayer : public Layer {
+   // This will blend texture with black color. Defaults to false.
+   void SetForceTextureToOpaque(bool opaque);
+ 
++  // Sets whether Viz should sample the texture as RGBX (ignoring stored alpha
++  // and treating alpha as 1.0) when compositing. Defaults to false. When called
++  // from TextureLayerClient::PrepareTransferableResource (already within a
++  // commit), pass requires_commit=false to push atomically with the resource.
++  void SetForceRgbx(bool force_rgbx, bool requires_commit = true);
++
+   // Code path for plugins which supply their own mailbox.
+   void SetTransferableResource(const viz::TransferableResource& resource,
+                                viz::ReleaseCallback release_callback);
+@@ -158,6 +164,7 @@ class CC_EXPORT TextureLayer : public Layer {
+   // [bottom left, top left, top right, bottom right]
+   ProtectedSequenceReadable<bool> blend_background_color_;
+   ProtectedSequenceReadable<bool> force_texture_to_opaque_;
++  ProtectedSequenceReadable<bool> force_rgbx_;
+ 
+   const PrepareResourceBehavior prepare_resource_behavior_;
+ 
+diff --git a/cc/layers/texture_layer_impl.cc b/cc/layers/texture_layer_impl.cc
+index cdc9e0d..2900afb 100644
+--- a/cc/layers/texture_layer_impl.cc
++++ b/cc/layers/texture_layer_impl.cc
+@@ -54,6 +54,7 @@ void TextureLayerImpl::CopyPropertiesTo(LayerImpl* layer) const {
+   texture_layer->SetUVBottomRight(uv_bottom_right_);
+   texture_layer->SetBlendBackgroundColor(blend_background_color_);
+   texture_layer->SetForceTextureToOpaque(force_texture_to_opaque_);
++  texture_layer->SetForceRgbx(force_rgbx_);
+ }
+ 
+ void TextureLayerImpl::MovePropertiesToActiveLayer(LayerImpl* active_layer) {
+@@ -184,6 +185,7 @@ void TextureLayerImpl::AppendQuads(const AppendQuadsContext& context,
+                resource_id_, top_left, bottom_right, bg_color, nearest_neighbor,
+                /*secure_output=*/false, gfx::ProtectedVideoType::kClear,
+                /*is_tex_coords_normalized=*/false);
++  quad->set_force_rgbx(force_rgbx_);
+   quad->dynamic_range_limit = GetDynamicRangeLimit();
+   ValidateQuadResources(quad);
+ }
+@@ -225,6 +227,10 @@ void TextureLayerImpl::SetForceTextureToOpaque(bool opaque) {
+   force_texture_to_opaque_ = opaque;
+ }
+ 
++void TextureLayerImpl::SetForceRgbx(bool force_rgbx) {
++  force_rgbx_ = force_rgbx;
++}
++
+ void TextureLayerImpl::SetUVTopLeft(const gfx::PointF& top_left) {
+   uv_top_left_ = top_left;
+ }
+diff --git a/cc/layers/texture_layer_impl.h b/cc/layers/texture_layer_impl.h
+index 7a5ded1..5e669cc 100644
+--- a/cc/layers/texture_layer_impl.h
++++ b/cc/layers/texture_layer_impl.h
+@@ -54,6 +54,7 @@ class CC_EXPORT TextureLayerImpl : public LayerImpl {
+   void SetTextureId(unsigned id);
+   void SetBlendBackgroundColor(bool blend);
+   void SetForceTextureToOpaque(bool opaque);
++  void SetForceRgbx(bool force_rgbx);
+   void SetUVTopLeft(const gfx::PointF& top_left);
+   void SetUVBottomRight(const gfx::PointF& bottom_right);
+   void SetHdrMetadata(const gfx::HDRMetadata& hdr_metadata);
+@@ -75,6 +76,7 @@ class CC_EXPORT TextureLayerImpl : public LayerImpl {
+ 
+   bool blend_background_color() const { return blend_background_color_; }
+   bool force_texture_to_opaque() const { return force_texture_to_opaque_; }
++  bool force_rgbx() const { return force_rgbx_; }
+   bool needs_set_resource_push() const { return needs_set_resource_push_; }
+   void ClearNeedsSetResourcePush() { needs_set_resource_push_ = false; }
+ 
+@@ -93,6 +95,7 @@ class CC_EXPORT TextureLayerImpl : public LayerImpl {
+ 
+   bool blend_background_color_ = false;
+   bool force_texture_to_opaque_ = false;
++  bool force_rgbx_ = false;
+ 
+   // True while the |transferable_resource_| is owned by this layer, and
+   // becomes false once it is passed to another layer or to the
+diff --git a/components/viz/service/display_embedder/image_context_impl.cc b/components/viz/service/display_embedder/image_context_impl.cc
+index 533684a..c3ad500 100644
+--- a/components/viz/service/display_embedder/image_context_impl.cc
++++ b/components/viz/service/display_embedder/image_context_impl.cc
+@@ -8,6 +8,7 @@
+ 
+ #include "base/check.h"
+ #include "base/check_op.h"
++#include "base/logging.h"
+ #include "base/metrics/histogram_functions.h"
+ #include "base/trace_event/trace_event.h"
+ #include "components/viz/common/resources/shared_image_format_utils.h"
+@@ -328,9 +329,38 @@ void ImageContextImpl::BeginAccessIfNecessary(
+     gpu::SharedImageRepresentationFactory* representation_factory,
+     std::vector<GrBackendSemaphore>* begin_semaphores,
+     std::vector<GrBackendSemaphore>* end_semaphores) {
++  const bool was_accessed = (representation_scoped_read_access_ != nullptr);
++  if (!was_accessed) {
++    e2_alpha_fusion_fulfilled_zero_copy_ = false;
++  }
+   if (!BeginAccessIfNecessaryInternal(context_state, representation_factory,
+                                       begin_semaphores, end_semaphores)) {
++    e2_alpha_fusion_fulfilled_zero_copy_ = false;
+     CreateFallbackImage(context_state);
++    if (e2_alpha_fusion_force_rgbx_) {
++      LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=alpha_only "
++                   "design_id=e2-alpha-force-rgbx-v1 "
++                   "runtime_route=skia_staging frames_fused=0 "
++                   "skia_staging_fallback=1";
++    }
++    return;
++  }
++  if (e2_alpha_fusion_force_rgbx_) {
++    const bool fulfilled_graphite_zero_copy =
++        representation_scoped_read_access_ != nullptr && context_state &&
++        context_state->graphite_shared_context() != nullptr &&
++        !graphite_textures_.empty() && graphite_fallback_textures_.empty();
++    if (!fulfilled_graphite_zero_copy) {
++      e2_alpha_fusion_fulfilled_zero_copy_ = false;
++      LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=alpha_only "
++                   "design_id=e2-alpha-force-rgbx-v1 "
++                   "runtime_route=skia_staging frames_fused=0 "
++                   "skia_staging_fallback=1";
++    } else if (!was_accessed) {
++      // Defer stage=viz_gpu zero_copy log until SkiaOutputSurfaceImplOnGpu
++      // verifies Graphite recording insertion succeeds.
++      e2_alpha_fusion_fulfilled_zero_copy_ = true;
++    }
+   }
+ }
+ 
+diff --git a/components/viz/service/display_embedder/image_context_impl.h b/components/viz/service/display_embedder/image_context_impl.h
+index 582280e..18e2d6d 100644
+--- a/components/viz/service/display_embedder/image_context_impl.h
++++ b/components/viz/service/display_embedder/image_context_impl.h
+@@ -87,6 +87,18 @@ class ImageContextImpl final : public ExternalUseClient::ImageContext {
+   void SetPromiseImageTextures(
+       std::vector<sk_sp<GrPromiseImageTexture>> promise_image_textures);
+ 
++  void SetE2AlphaFusionForceRgbx(bool force_rgbx) {
++    e2_alpha_fusion_force_rgbx_ = force_rgbx;
++  }
++  bool e2_alpha_fusion_force_rgbx() const {
++    return e2_alpha_fusion_force_rgbx_;
++  }
++  bool TakeE2AlphaFusionFulfilledZeroCopy() {
++    const bool fulfilled = e2_alpha_fusion_fulfilled_zero_copy_;
++    e2_alpha_fusion_fulfilled_zero_copy_ = false;
++    return fulfilled;
++  }
++
+   void BeginAccessIfNecessary(
+       gpu::SharedContextState* context_state,
+       gpu::SharedImageRepresentationFactory* representation_factory,
+@@ -151,6 +163,12 @@ class ImageContextImpl final : public ExternalUseClient::ImageContext {
+   // Viz for the promise image and the YCbCr info computed at the time of
+   // fulfilling the promise image.
+   bool graphite_ycbcr_info_mismatch_ = false;
++
++  // True when MakePromiseSkImageSinglePlane armed force_rgbx alpha fusion on
++  // this context; BeginAccessIfNecessary records non-fallback GPU fulfillment
++  // for SkiaOutputSurfaceImplOnGpu to attest strictly after insertRecording.
++  bool e2_alpha_fusion_force_rgbx_ = false;
++  bool e2_alpha_fusion_fulfilled_zero_copy_ = false;
+ };
+ 
+ }  // namespace viz
+diff --git a/components/viz/service/display_embedder/skia_output_surface_impl.cc b/components/viz/service/display_embedder/skia_output_surface_impl.cc
+index 1ce7523..493062b 100644
+--- a/components/viz/service/display_embedder/skia_output_surface_impl.cc
++++ b/components/viz/service/display_embedder/skia_output_surface_impl.cc
+@@ -13,9 +13,11 @@
+ #include <utility>
+ #include <vector>
+ 
++#include "base/command_line.h"
+ #include "base/containers/heap_array.h"
+ #include "base/functional/bind.h"
+ #include "base/functional/callback_helpers.h"
++#include "base/logging.h"
+ #include "base/memory/scoped_refptr.h"
+ #include "base/no_destructor.h"
+ #include "base/observer_list.h"
+@@ -58,6 +60,7 @@
+ #include "gpu/command_buffer/service/shared_image/shared_image_format_service_utils.h"
+ #include "gpu/command_buffer/service/single_task_sequence.h"
+ #include "gpu/command_buffer/service/skia_utils.h"
++#include "gpu/config/gpu_switches.h"
+ #include "gpu/ipc/service/context_url.h"
+ #include "gpu/vulkan/buildflags.h"
+ #include "skia/buildflags.h"
+@@ -570,6 +573,11 @@ void SkiaOutputSurfaceImpl::MakePromiseSkImageSinglePlane(
+     }
+   }
+ 
++  const auto* command_line = base::CommandLine::ForCurrentProcess();
++  const bool e2_alpha_fusion_active =
++      force_rgbx && command_line &&
++      command_line->HasSwitch(switches::kEnableDoeE2AlphaFusion);
++
+   if (graphite_recorder_) {
+     skgpu::graphite::TextureInfo texture_info =
+         GetGraphitePromiseTextureInfo(image_context,
+@@ -584,6 +592,18 @@ void SkiaOutputSurfaceImpl::MakePromiseSkImageSinglePlane(
+         texture_info, color_info, origin, graphite_use_volatile_promise_images_,
+         FulfillGraphite, CleanUp, ReleaseGraphite, fulfill);
+     LOG_IF(ERROR, !image) << "Failed to create the promise sk image";
++    if (e2_alpha_fusion_active) {
++      if (color_type == SkColorType::kRGB_888x_SkColorType && image) {
++        // Defer zero_copy proof until GPU-main fulfillment succeeds without
++        // fallback texture substitution in ImageContextImpl::BeginAccessIfNecessary.
++        image_context->SetE2AlphaFusionForceRgbx(true);
++      } else {
++        LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=alpha_only "
++                     "design_id=e2-alpha-force-rgbx-v1 "
++                     "runtime_route=skia_staging frames_fused=0 "
++                     "skia_staging_fallback=1";
++      }
++    }
+     image_context->SetImage(std::move(image), {texture_info});
+   } else {
+     CHECK(gr_context_thread_safe_);
+@@ -596,6 +616,12 @@ void SkiaOutputSurfaceImpl::MakePromiseSkImageSinglePlane(
+         image_context->origin(), color_type, image_context->alpha_type(),
+         image_context->GetSkColorSpace(), FulfillGanesh, CleanUp, fulfill);
+     LOG_IF(ERROR, !image) << "Failed to create the promise sk image";
++    if (e2_alpha_fusion_active) {
++      LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=alpha_only "
++                   "design_id=e2-alpha-force-rgbx-v1 "
++                   "runtime_route=skia_staging frames_fused=0 "
++                   "skia_staging_fallback=1";
++    }
+     image_context->SetImage(std::move(image), {backend_format});
+   }
+ }
+diff --git a/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.cc b/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.cc
+index 635c2fa..42f9f03 100644
+--- a/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.cc
++++ b/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.cc
+@@ -353,9 +353,58 @@ void SkiaOutputSurfaceImplOnGpu::ReleaseAsyncReadResultHelpers() {
+   async_read_result_helpers_.clear();
+ }
+ 
++void SkiaOutputSurfaceImplOnGpu::RecordE2AlphaFusionInsertResult(
++    const std::vector<ImageContextImpl*>& e2_contexts,
++    bool insert_success) {
++  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
++  if (e2_contexts.empty()) {
++    return;
++  }
++  if (!insert_success) {
++    for (ImageContextImpl* ctx : e2_contexts) {
++      if (ctx) {
++        (void)ctx->TakeE2AlphaFusionFulfilledZeroCopy();
++      }
++    }
++    LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=alpha_only "
++                 "design_id=e2-alpha-force-rgbx-v1 "
++                 "runtime_route=skia_staging frames_fused=0 "
++                 "skia_staging_fallback=1";
++    return;
++  }
++  for (ImageContextImpl* ctx : e2_contexts) {
++    if (!ctx || !ctx->TakeE2AlphaFusionFulfilledZeroCopy()) {
++      continue;
++    }
++    ++e2_alpha_fusion_pending_frames_;
++    if (!e2_alpha_fusion_emitted_first_ ||
++        e2_alpha_fusion_pending_frames_ >= 16u) {
++      e2_alpha_fusion_emitted_first_ = true;
++      LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=alpha_only "
++                   "design_id=e2-alpha-force-rgbx-v1 "
++                   "runtime_route=zero_copy frames_fused="
++                << e2_alpha_fusion_pending_frames_
++                << " skia_staging_fallback=0";
++      e2_alpha_fusion_pending_frames_ = 0;
++    }
++  }
++}
++
++void SkiaOutputSurfaceImplOnGpu::FlushE2AlphaFusionVizProof() {
++  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
++  if (e2_alpha_fusion_pending_frames_ > 0) {
++    LOG(INFO) << "E2_FUSION_PROOF stage=viz_gpu mode=alpha_only "
++                 "design_id=e2-alpha-force-rgbx-v1 runtime_route=zero_copy "
++                 "frames_fused="
++              << e2_alpha_fusion_pending_frames_ << " skia_staging_fallback=0";
++    e2_alpha_fusion_pending_frames_ = 0;
++  }
++}
++
+ SkiaOutputSurfaceImplOnGpu::~SkiaOutputSurfaceImplOnGpu() {
+   TRACE_EVENT0("cc", __PRETTY_FUNCTION__);
+   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
++  FlushE2AlphaFusionVizProof();
+ 
+   // We need to have context current or lost during the destruction.
+   bool has_context = false;
+@@ -498,6 +547,12 @@ void SkiaOutputSurfaceImplOnGpu::FinishPaintCurrentFrame(
+ 
+   if (graphite_recording) {
+     CHECK(return_release_fence_cb.is_null());
++    std::vector<ImageContextImpl*> e2_contexts;
++    for (auto& ctx : image_contexts) {
++      if (ctx && ctx->e2_alpha_fusion_force_rgbx()) {
++        e2_contexts.push_back(ctx.get());
++      }
++    }
+     promise_image_access_helper_.BeginAccess(std::move(image_contexts),
+                                              /*begin_semaphores=*/nullptr,
+                                              /*end_semaphores=*/nullptr);
+@@ -505,6 +560,7 @@ void SkiaOutputSurfaceImplOnGpu::FinishPaintCurrentFrame(
+         context_state_->graphite_shared_context(),
+         std::move(graphite_recording), std::move(on_finished));
+     RecordInsertRenderPassRecording(draw_success);
++    RecordE2AlphaFusionInsertResult(e2_contexts, draw_success);
+     if (!draw_success) {
+       draw_render_pass_failed_ = true;
+     }
+@@ -710,6 +766,13 @@ void SkiaOutputSurfaceImplOnGpu::FinishPaintRenderPass(
+   SkSurface* surface = scoped_access->surface();
+   DCHECK(surface);
+ 
++  std::vector<ImageContextImpl*> e2_contexts;
++  for (auto& ctx : image_contexts) {
++    if (ctx && ctx->e2_alpha_fusion_force_rgbx()) {
++      e2_contexts.push_back(ctx.get());
++    }
++  }
++
+   promise_image_access_helper_.BeginAccess(std::move(image_contexts),
+                                            &begin_semaphores, &end_semaphores);
+ 
+@@ -722,6 +785,7 @@ void SkiaOutputSurfaceImplOnGpu::FinishPaintRenderPass(
+     }
+     bool insert_success = graphite_shared_context()->insertRecording(info);
+     RecordInsertRenderPassRecording(insert_success);
++    RecordE2AlphaFusionInsertResult(e2_contexts, insert_success);
+     if (local_scoped_access &&
+         local_scoped_access->NeedGraphiteContextSubmit()) {
+       graphite_shared_context()->submit();
+@@ -735,6 +799,10 @@ void SkiaOutputSurfaceImplOnGpu::FinishPaintRenderPass(
+     return;
+   }
+ 
++  if (!e2_contexts.empty()) {
++    RecordE2AlphaFusionInsertResult(e2_contexts, /*insert_success=*/false);
++  }
++
+   if (!begin_semaphores.empty()) {
+     auto result =
+         surface->wait(begin_semaphores.size(), begin_semaphores.data(),
+diff --git a/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.h b/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.h
+index fe15099..75b58cc 100644
+--- a/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.h
++++ b/components/viz/service/display_embedder/skia_output_surface_impl_on_gpu.h
+@@ -626,6 +626,14 @@ class SkiaOutputSurfaceImplOnGpu
+   // destructor.
+   base::flat_set<gpu::Mailbox> solid_color_images_;
+ 
++  void RecordE2AlphaFusionInsertResult(
++      const std::vector<ImageContextImpl*>& e2_contexts,
++      bool insert_success);
++  void FlushE2AlphaFusionVizProof();
++
++  bool e2_alpha_fusion_emitted_first_ = false;
++  uint64_t e2_alpha_fusion_pending_frames_ = 0;
++
+   THREAD_CHECKER(thread_checker_);
+ 
+ #if BUILDFLAG(ENABLE_VULKAN) && BUILDFLAG(IS_CHROMEOS) && \
 diff --git a/content/browser/gpu/gpu_process_host.cc b/content/browser/gpu/gpu_process_host.cc
-index 1b29f20028..d5f556ace7 100644
+index 1b29f20..f0e274d 100644
 --- a/content/browser/gpu/gpu_process_host.cc
 +++ b/content/browser/gpu/gpu_process_host.cc
-@@ -329,6 +329,9 @@ static const char* const kSwitchNames[] = {
+@@ -329,6 +329,10 @@ static const char* const kSwitchNames[] = {
      switches::kGpuDriverBugListTestGroup,
      switches::kGpuWatchdogTimeoutSeconds,
      switches::kUseCmdDecoder,
 +    switches::kUseWebGPURuntime,
 +    switches::kDisableWebGPUDoe,
 +    switches::kDoeWebGPULibraryPath,
++    switches::kEnableDoeE2AlphaFusion,
      switches::kForceVideoOverlays,
      switches::kSkiaGraphiteDawnBackend,
  #if BUILDFLAG(IS_ANDROID)
-@@ -1342,6 +1345,19 @@ bool GpuProcessHost::LaunchGpuProcess() {
+@@ -1342,6 +1346,19 @@ bool GpuProcessHost::LaunchGpuProcess() {
  
    cmd_line->AppendSwitchASCII(switches::kProcessType, switches::kGpuProcess);
  
@@ -32,8 +447,20 @@ index 1b29f20028..d5f556ace7 100644
  #if BUILDFLAG(IS_WIN)
    if (kind_ == GPU_PROCESS_KIND_INFO_COLLECTION) {
      cmd_line->AppendArgNative(app_launch_prefetch::GetPrefetchSwitch(
+diff --git a/content/browser/renderer_host/render_process_host_impl.cc b/content/browser/renderer_host/render_process_host_impl.cc
+index cf64747..5bf0b1f 100644
+--- a/content/browser/renderer_host/render_process_host_impl.cc
++++ b/content/browser/renderer_host/render_process_host_impl.cc
+@@ -3956,6 +3956,7 @@ void RenderProcessHostImpl::PropagateBrowserCommandLineToRenderer(
+       switches::kEnablePreciseMemoryInfo,
+       switches::kEnableSkiaBenchmarking,
+       switches::kEnableUnsafeWebGPU,
++      switches::kEnableDoeE2AlphaFusion,
+       switches::kEnableViewport,
+       switches::kEnableVtune,
+       switches::kEnableWebGLDeveloperExtensions,
 diff --git a/content/common/BUILD.gn b/content/common/BUILD.gn
-index e41489d4c9..ebce50ab41 100644
+index e41489d..ebce50a 100644
 --- a/content/common/BUILD.gn
 +++ b/content/common/BUILD.gn
 @@ -369,6 +369,10 @@ source_set("common") {
@@ -56,7 +483,7 @@ index e41489d4c9..ebce50ab41 100644
      if (use_v4l2_codec) {
        deps += [ "//media/gpu/v4l2" ]
 diff --git a/content/common/gpu_pre_sandbox_hook_linux.cc b/content/common/gpu_pre_sandbox_hook_linux.cc
-index 2e53794fa3..065f28e165 100644
+index 2e53794..065f28e 100644
 --- a/content/common/gpu_pre_sandbox_hook_linux.cc
 +++ b/content/common/gpu_pre_sandbox_hook_linux.cc
 @@ -6,8 +6,11 @@
@@ -565,7 +992,7 @@ index 2e53794fa3..065f28e165 100644
    // TODO(tsepez): enable namspace sandbox here once crashes are understood.
  
 diff --git a/content/common/gpu_pre_sandbox_hook_linux.h b/content/common/gpu_pre_sandbox_hook_linux.h
-index 764a5502ba..8deb921c1e 100644
+index 764a550..8deb921 100644
 --- a/content/common/gpu_pre_sandbox_hook_linux.h
 +++ b/content/common/gpu_pre_sandbox_hook_linux.h
 @@ -19,23 +19,37 @@ namespace content {
@@ -610,7 +1037,7 @@ index 764a5502ba..8deb921c1e 100644
  }  // namespace content
  
 diff --git a/content/gpu/gpu_main.cc b/content/gpu/gpu_main.cc
-index 543e347e14..9849617df7 100644
+index 543e347..9849617 100644
 --- a/content/gpu/gpu_main.cc
 +++ b/content/gpu/gpu_main.cc
 @@ -2,6 +2,7 @@
@@ -792,7 +1219,7 @@ index 543e347e14..9849617df7 100644
    if (watchdog_thread) {
      watchdog_thread->Start();
 diff --git a/gpu/command_buffer/service/BUILD.gn b/gpu/command_buffer/service/BUILD.gn
-index d686d2d81a..67e171d528 100644
+index d686d2d..67e171d 100644
 --- a/gpu/command_buffer/service/BUILD.gn
 +++ b/gpu/command_buffer/service/BUILD.gn
 @@ -349,6 +349,8 @@ target(link_target_type, "gles2_sources") {
@@ -805,7 +1232,7 @@ index d686d2d81a..67e171d528 100644
    }
  
 diff --git a/gpu/command_buffer/service/dawn_context_provider.cc b/gpu/command_buffer/service/dawn_context_provider.cc
-index 1a0e8a6a28..c7bac7f497 100644
+index 1a0e8a6..c7bac7f 100644
 --- a/gpu/command_buffer/service/dawn_context_provider.cc
 +++ b/gpu/command_buffer/service/dawn_context_provider.cc
 @@ -397,8 +397,9 @@ std::vector<wgpu::FeatureName> GetRequiredFeatures(
@@ -941,7 +1368,7 @@ index 1a0e8a6a28..c7bac7f497 100644
  
    // Share D3D11 device with ANGLE to reduce synchronization overhead.
 diff --git a/gpu/command_buffer/service/dawn_instance.cc b/gpu/command_buffer/service/dawn_instance.cc
-index 1b77642ce9..4a95501958 100644
+index 1b77642..4a95501 100644
 --- a/gpu/command_buffer/service/dawn_instance.cc
 +++ b/gpu/command_buffer/service/dawn_instance.cc
 @@ -7,12 +7,14 @@
@@ -974,7 +1401,7 @@ index 1b77642ce9..4a95501958 100644
    std::string_view dawn_search_path_view = dawn_search_path;
    if (!dawn_search_path.empty()) {
 diff --git a/gpu/command_buffer/service/shared_image/d3d_image_backing.cc b/gpu/command_buffer/service/shared_image/d3d_image_backing.cc
-index c8975e2e17..f9cb44efbd 100644
+index c8975e2..f9cb44e 100644
 --- a/gpu/command_buffer/service/shared_image/d3d_image_backing.cc
 +++ b/gpu/command_buffer/service/shared_image/d3d_image_backing.cc
 @@ -10,6 +10,7 @@
@@ -1029,7 +1456,7 @@ index c8975e2e17..f9cb44efbd 100644
      const bool is_graphite_device =
          dawn_context_provider &&
 diff --git a/gpu/command_buffer/service/shared_image/external_vk_image_backing.cc b/gpu/command_buffer/service/shared_image/external_vk_image_backing.cc
-index 09e1dc437c..a627dfbb6a 100644
+index 09e1dc4..a627dfb 100644
 --- a/gpu/command_buffer/service/shared_image/external_vk_image_backing.cc
 +++ b/gpu/command_buffer/service/shared_image/external_vk_image_backing.cc
 @@ -798,6 +798,26 @@ std::unique_ptr<DawnImageRepresentation> ExternalVkImageBacking::ProduceDawn(
@@ -1117,7 +1544,7 @@ index 09e1dc437c..a627dfbb6a 100644
    if (gl::GLContext::GetCurrent()) {
      return true;
 diff --git a/gpu/command_buffer/service/shared_image/external_vk_image_backing.h b/gpu/command_buffer/service/shared_image/external_vk_image_backing.h
-index 23724ea845..bd5564882a 100644
+index 23724ea..bd55648 100644
 --- a/gpu/command_buffer/service/shared_image/external_vk_image_backing.h
 +++ b/gpu/command_buffer/service/shared_image/external_vk_image_backing.h
 @@ -109,6 +109,11 @@ class GPU_GLES2_EXPORT ExternalVkImageBacking final
@@ -1143,7 +1570,7 @@ index 23724ea845..bd5564882a 100644
    std::vector<ExternalSemaphore> read_semaphores_;
  
 diff --git a/gpu/command_buffer/service/shared_image/external_vk_image_dawn_representation.cc b/gpu/command_buffer/service/shared_image/external_vk_image_dawn_representation.cc
-index f2c17c69bc..20733a4a13 100644
+index f2c17c6..20733a4 100644
 --- a/gpu/command_buffer/service/shared_image/external_vk_image_dawn_representation.cc
 +++ b/gpu/command_buffer/service/shared_image/external_vk_image_dawn_representation.cc
 @@ -5,12 +5,16 @@
@@ -1371,7 +1798,7 @@ index f2c17c69bc..20733a4a13 100644
 +
  }  // namespace gpu
 diff --git a/gpu/command_buffer/service/shared_image/external_vk_image_dawn_representation.h b/gpu/command_buffer/service/shared_image/external_vk_image_dawn_representation.h
-index 55c0b1bd55..04102ed18c 100644
+index 55c0b1b..04102ed 100644
 --- a/gpu/command_buffer/service/shared_image/external_vk_image_dawn_representation.h
 +++ b/gpu/command_buffer/service/shared_image/external_vk_image_dawn_representation.h
 @@ -45,6 +45,45 @@ class ExternalVkImageDawnImageRepresentation : public DawnImageRepresentation {
@@ -1421,10 +1848,10 @@ index 55c0b1bd55..04102ed18c 100644
  
  #endif  // GPU_COMMAND_BUFFER_SERVICE_SHARED_IMAGE_EXTERNAL_VK_IMAGE_DAWN_REPRESENTATION_H_
 diff --git a/gpu/command_buffer/service/shared_image/iosurface_image_backing.mm b/gpu/command_buffer/service/shared_image/iosurface_image_backing.mm
-index ad8f919806..0dd5d8329c 100644
+index ad8f919..0dd5d83 100644
 --- a/gpu/command_buffer/service/shared_image/iosurface_image_backing.mm
 +++ b/gpu/command_buffer/service/shared_image/iosurface_image_backing.mm
-@@ -1323,7 +1323,16 @@ new IOSurfaceBackingEGLState(this, egl_display, context,
+@@ -1323,7 +1323,16 @@ std::unique_ptr<DawnImageRepresentation> IOSurfaceImageBacking::ProduceDawn(
      return nullptr;
    }
  
@@ -1443,7 +1870,7 @@ index ad8f919806..0dd5d8329c 100644
      {
        AutoLock auto_lock(this);
 diff --git a/gpu/command_buffer/service/webgpu_decoder_impl.cc b/gpu/command_buffer/service/webgpu_decoder_impl.cc
-index 6030a9f57c..7f27887c4e 100644
+index 6030a9f..01f860e 100644
 --- a/gpu/command_buffer/service/webgpu_decoder_impl.cc
 +++ b/gpu/command_buffer/service/webgpu_decoder_impl.cc
 @@ -13,6 +13,7 @@
@@ -1454,7 +1881,7 @@ index 6030a9f57c..7f27887c4e 100644
  #include "base/compiler_specific.h"
  #include "base/feature_list.h"
  #include "base/logging.h"
-@@ -50,9 +51,12 @@
+@@ -50,9 +51,13 @@
  #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
  #include "gpu/command_buffer/service/skia_utils.h"
  #include "gpu/command_buffer/service/webgpu_decoder.h"
@@ -1463,11 +1890,12 @@ index 6030a9f57c..7f27887c4e 100644
  #include "gpu/config/gpu_feature_info.h"
  #include "gpu/config/gpu_finch_features.h"
  #include "gpu/config/gpu_preferences.h"
++#include "gpu/config/gpu_switches.h"
 +#include "gpu/config/gpu_util.h"
  #include "gpu/config/webgpu_blocklist_impl.h"
  #include "gpu/webgpu/callback.h"
  #include "third_party/blink/public/common/tokens/tokens.h"
-@@ -233,6 +237,11 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+@@ -233,6 +238,11 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
        return;
      }
  
@@ -1479,7 +1907,7 @@ index 6030a9f57c..7f27887c4e 100644
      has_polling_work_ =
          dawn::native::InstanceProcessEvents(dawn_instance_->Get());
  
-@@ -399,6 +408,25 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+@@ -399,6 +409,25 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
        wgpu::TextureUsage internal_usage,
        std::vector<wgpu::TextureFormat> view_formats);
  
@@ -1505,7 +1933,7 @@ index 6030a9f57c..7f27887c4e 100644
    std::unique_ptr<SharedImageRepresentationAndAccess>
    AssociateMailboxUsingSkiaFallback(
        const Mailbox& mailbox,
-@@ -435,6 +463,9 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+@@ -435,6 +464,9 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
    std::unique_ptr<DawnServiceMemoryTransferService> memory_transfer_service_;
  
    webgpu::SafetyLevel safety_level_ = webgpu::SafetyLevel::kSafe;
@@ -1515,7 +1943,7 @@ index 6030a9f57c..7f27887c4e 100644
    WebGPUAdapterName use_webgpu_adapter_ = WebGPUAdapterName::kDefault;
    WebGPUPowerPreference use_webgpu_power_preference_ =
        WebGPUPowerPreference::kNone;
-@@ -514,10 +545,7 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+@@ -514,10 +546,7 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
        // Include list of formats this is tested to work with.
        // See gpu/command_buffer/tests/webgpu_mailbox_unittest.cc
        if (format != viz::SinglePlaneFormat::kBGRA_8888 &&
@@ -1526,7 +1954,7 @@ index 6030a9f57c..7f27887c4e 100644
            format != viz::SinglePlaneFormat::kRGBA_F16) {
          return nullptr;
        }
-@@ -687,12 +715,18 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+@@ -687,12 +716,18 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
          success = false;
        }
  
@@ -1546,7 +1974,7 @@ index 6030a9f57c..7f27887c4e 100644
                                    bytes_per_row, 0, 0)) {
            DLOG(ERROR) << "Failed to read from SkImage";
            success = false;
-@@ -703,7 +737,7 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+@@ -703,7 +738,7 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
          if (success && !GraphiteReadPixelsSync(
                             shared_context_state_->graphite_shared_context(),
                             shared_context_state_->gpu_main_graphite_recorder(),
@@ -1555,7 +1983,7 @@ index 6030a9f57c..7f27887c4e 100644
                             bytes_per_row, 0, 0)) {
            DLOG(ERROR) << "Failed to read from SkImage";
            success = false;
-@@ -867,7 +901,9 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
+@@ -867,7 +902,9 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
        }
  
        WaitForSemaphores(std::move(begin_semaphores));
@@ -1566,7 +1994,7 @@ index 6030a9f57c..7f27887c4e 100644
                             /*x*/ 0, /*y*/ 0);
  
        // It's ok to pass in empty GrFlushInfo here since SignalSemaphores()
-@@ -1545,6 +1581,23 @@ WGPUFuture WebGPUDecoderImpl::RequestDeviceImpl(
+@@ -1545,6 +1582,23 @@ WGPUFuture WebGPUDecoderImpl::RequestDeviceImpl(
      }
    }
  
@@ -1590,7 +2018,7 @@ index 6030a9f57c..7f27887c4e 100644
    // Require platform-specific SharedBufferMemory feature to support
    // importing transfer buffer into Dawn as shared buffer memory in dawn
    // wire.
-@@ -1666,10 +1719,15 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1666,10 +1720,15 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      bool force_fallback,
      wgpu::FeatureLevel feature_level,
      bool webgpu_on_vk_gl_interop) const {
@@ -1607,7 +2035,7 @@ index 6030a9f57c..7f27887c4e 100644
    if (force_fallback && !allow_fallback_adapter) {
      return nullptr;
    }
-@@ -1732,6 +1790,10 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1732,6 +1791,10 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
    dawn_adapter_toggles.disabledToggleCount =
        require_adapter_disabled_toggles.size();
    ChainStruct(adapter_options, &dawn_adapter_toggles);
@@ -1618,7 +2046,7 @@ index 6030a9f57c..7f27887c4e 100644
  
  #if BUILDFLAG(IS_WIN)
    // On Windows, query the LUID of ANGLE's adapter.
-@@ -1772,7 +1834,6 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1772,7 +1835,6 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      adapter_options_get_gl_proc.display = EGL_NO_DISPLAY;
    }
  
@@ -1626,7 +2054,7 @@ index 6030a9f57c..7f27887c4e 100644
  #endif
  
    // Build a list of backend types we will search for, in order of preference.
-@@ -1793,9 +1854,13 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1793,9 +1855,13 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
  #elif BUILDFLAG(IS_APPLE)
        backend_types = {wgpu::BackendType::Metal};
  #elif BUILDFLAG(IS_LINUX)
@@ -1643,7 +2071,7 @@ index 6030a9f57c..7f27887c4e 100644
          backend_types = {wgpu::BackendType::Vulkan};
        } else {
          // Deliberately disable compat on linux.
-@@ -1808,6 +1873,16 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1808,6 +1874,16 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      }
    }
  
@@ -1660,7 +2088,7 @@ index 6030a9f57c..7f27887c4e 100644
    // `CanUseAdapter` is a helper to determine if an adapter is not blocklisted,
    // supports all required features, and matches the requested adapter options
    // (some of which may be set by command-line flags).
-@@ -1817,7 +1892,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1817,7 +1893,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      wgpu::AdapterInfo adapter_info = {};
      adapter.GetInfo(&adapter_info);
  
@@ -1679,7 +2107,7 @@ index 6030a9f57c..7f27887c4e 100644
        return false;
      }
  
-@@ -1859,7 +1944,7 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1859,7 +1945,7 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
      // SharedTextureMemory.
      supports_external_textures = native_adapter.SupportsExternalImages();
  #endif
@@ -1688,7 +2116,7 @@ index 6030a9f57c..7f27887c4e 100644
        return false;
      }
  
-@@ -1881,6 +1966,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
+@@ -1881,6 +1967,17 @@ wgpu::Adapter WebGPUDecoderImpl::CreatePreferredAdapter(
    // Enumerate adapters in order of the preferred backend type.
    for (wgpu::BackendType backend_type : backend_types) {
      adapter_options.backendType = backend_type;
@@ -1706,7 +2134,7 @@ index 6030a9f57c..7f27887c4e 100644
      for (dawn::native::Adapter& native_adapter :
           dawn_instance_->EnumerateAdapters(&adapter_options)) {
        native_adapter.SetUseTieredLimits(tiered_adapter_limits_);
-@@ -2114,11 +2210,75 @@ WebGPUDecoderImpl::AssociateMailboxDawn(
+@@ -2114,11 +2211,75 @@ WebGPUDecoderImpl::AssociateMailboxDawn(
      wgpu::TextureUsage usage,
      wgpu::TextureUsage internal_usage,
      std::vector<wgpu::TextureFormat> view_formats) {
@@ -1718,7 +2146,7 @@ index 6030a9f57c..7f27887c4e 100644
 +          shared_context_state_),
 +      flags, usage, internal_usage);
 +}
- 
++
 +std::unique_ptr<WebGPUDecoderImpl::SharedImageRepresentationAndAccess>
 +WebGPUDecoderImpl::AssociateMailboxForDoe(
 +    const Mailbox& mailbox,
@@ -1774,7 +2202,7 @@ index 6030a9f57c..7f27887c4e 100644
 +                                           internal_usage,
 +                                           std::move(view_formats));
 +}
-+
+ 
 +std::unique_ptr<WebGPUDecoderImpl::SharedImageRepresentationAndAccess>
 +WebGPUDecoderImpl::BeginAssociatedDawnAccess(
 +    std::unique_ptr<DawnImageRepresentation> shared_image,
@@ -1784,7 +2212,22 @@ index 6030a9f57c..7f27887c4e 100644
    if (!ValidateAssociateMailboxAndSetSharedImageClearState(
            shared_image.get(), flags, usage, internal_usage)) {
      return nullptr;
-@@ -2164,6 +2324,14 @@ WebGPUDecoderImpl::AssociateMailboxUsingSkiaFallback(
+@@ -2154,6 +2315,14 @@ WebGPUDecoderImpl::AssociateMailboxUsingSkiaFallback(
+     wgpu::TextureUsage usage,
+     wgpu::TextureUsage internal_usage,
+     std::vector<wgpu::TextureFormat> view_formats) {
++  if (const auto* command_line = base::CommandLine::ForCurrentProcess();
++      command_line &&
++      command_line->HasSwitch(switches::kEnableDoeE2AlphaFusion)) {
++    LOG(INFO) << "E2_FUSION_PROOF stage=gpu_mailbox mode=alpha_only "
++                 "design_id=e2-alpha-force-rgbx-v1 runtime_route=skia_staging "
++                 "frames_fused=0 skia_staging_fallback=1";
++  }
++
+   // Before using the shared context, ensure it is current if we're on GL.
+   if (shared_context_state_->GrContextIsGL()) {
+     shared_context_state_->MakeCurrent(/* gl_surface */ nullptr);
+@@ -2164,6 +2333,14 @@ WebGPUDecoderImpl::AssociateMailboxUsingSkiaFallback(
        shared_image_representation_factory_->ProduceSkia(
            mailbox, shared_context_state_.get());
  
@@ -1799,7 +2242,7 @@ index 6030a9f57c..7f27887c4e 100644
    if (!ValidateAssociateMailboxAndSetSharedImageClearState(
            shared_image.get(), flags, usage, internal_usage)) {
      return nullptr;
-@@ -2249,6 +2417,10 @@ error::Error WebGPUDecoderImpl::HandleAssociateMailboxImmediate(
+@@ -2249,6 +2426,10 @@ error::Error WebGPUDecoderImpl::HandleAssociateMailboxImmediate(
    if (it->second.adapterType == wgpu::AdapterType::CPU) {
      representation_and_access = AssociateMailboxUsingSkiaFallback(
          mailbox, flags, device, usage, internal_usage, std::move(view_formats));
@@ -1810,7 +2253,7 @@ index 6030a9f57c..7f27887c4e 100644
    } else {
      representation_and_access =
          AssociateMailboxDawn(mailbox, flags, device, it->second.backendType,
-@@ -2348,6 +2520,10 @@ WebGPUDecoderImpl::AssociateMailboxDawnBuffer(const Mailbox& mailbox,
+@@ -2348,6 +2529,10 @@ WebGPUDecoderImpl::AssociateMailboxDawnBuffer(const Mailbox& mailbox,
                                                const wgpu::Device& device,
                                                wgpu::BackendType backendType,
                                                wgpu::BufferUsage usage) {
@@ -1823,7 +2266,7 @@ index 6030a9f57c..7f27887c4e 100644
            mailbox, device, backendType, shared_context_state_);
 diff --git a/gpu/command_buffer/service/webgpu_linux_backend_policy.h b/gpu/command_buffer/service/webgpu_linux_backend_policy.h
 new file mode 100644
-index 0000000000..e2dc24cbe6
+index 0000000..e2dc24c
 --- /dev/null
 +++ b/gpu/command_buffer/service/webgpu_linux_backend_policy.h
 @@ -0,0 +1,30 @@
@@ -1859,7 +2302,7 @@ index 0000000000..e2dc24cbe6
 +#endif  // GPU_COMMAND_BUFFER_SERVICE_WEBGPU_LINUX_BACKEND_POLICY_H_
 diff --git a/gpu/command_buffer/service/webgpu_skia_fallback.h b/gpu/command_buffer/service/webgpu_skia_fallback.h
 new file mode 100644
-index 0000000000..bf6c4ad494
+index 0000000..bf6c4ad
 --- /dev/null
 +++ b/gpu/command_buffer/service/webgpu_skia_fallback.h
 @@ -0,0 +1,24 @@
@@ -1888,32 +2331,34 @@ index 0000000000..bf6c4ad494
 +
 +#endif  // GPU_COMMAND_BUFFER_SERVICE_WEBGPU_SKIA_FALLBACK_H_
 diff --git a/gpu/config/gpu_switches.cc b/gpu/config/gpu_switches.cc
-index 018cc8be85..92ff0288f2 100644
+index 018cc8b..da1ffea 100644
 --- a/gpu/config/gpu_switches.cc
 +++ b/gpu/config/gpu_switches.cc
-@@ -6,6 +6,11 @@
+@@ -6,6 +6,12 @@
  
  namespace switches {
  
 +const char kUseWebGPURuntime[] = "use-webgpu-runtime";
 +const char kDisableWebGPUDoe[] = "disable-webgpu-doe";
 +const char kDoeWebGPULibraryPath[] = "doe-webgpu-library-path";
++const char kEnableDoeE2AlphaFusion[] = "enable-doe-e2-alpha-fusion";
 +const char kFawnMesaShaderCacheDir[] = "fawn-mesa-shader-cache-dir";
 +
  // Passes the number of recent GPU crashes to the GPU process.
  const char kGpuRecentCrashCount[] = "gpu-recent-crash-count";
  
 diff --git a/gpu/config/gpu_switches.h b/gpu/config/gpu_switches.h
-index c4aa207273..de14552fd6 100644
+index c4aa207..56a0877 100644
 --- a/gpu/config/gpu_switches.h
 +++ b/gpu/config/gpu_switches.h
-@@ -9,6 +9,12 @@
+@@ -9,6 +9,13 @@
  
  namespace switches {
  
 +GPU_CONFIG_EXPORT extern const char kUseWebGPURuntime[];
 +GPU_CONFIG_EXPORT extern const char kDisableWebGPUDoe[];
 +GPU_CONFIG_EXPORT extern const char kDoeWebGPULibraryPath[];
++GPU_CONFIG_EXPORT extern const char kEnableDoeE2AlphaFusion[];
 +// Fawn: the GPU process's private Mesa shader cache directory (absolute).
 +GPU_CONFIG_EXPORT extern const char kFawnMesaShaderCacheDir[];
 +
@@ -1921,7 +2366,7 @@ index c4aa207273..de14552fd6 100644
  GPU_CONFIG_EXPORT extern const char kDisableGpuRasterization[];
  GPU_CONFIG_EXPORT extern const char kDisableMipmapGeneration[];
 diff --git a/gpu/config/gpu_util.cc b/gpu/config/gpu_util.cc
-index 837c62e54c..634d96ef25 100644
+index 837c62e..634d96e 100644
 --- a/gpu/config/gpu_util.cc
 +++ b/gpu/config/gpu_util.cc
 @@ -1342,4 +1342,21 @@ void TrySetNonSoftwareDevicePreferenceForTesting(
@@ -1947,7 +2392,7 @@ index 837c62e54c..634d96ef25 100644
 +
  }  // namespace gpu
 diff --git a/gpu/config/gpu_util.h b/gpu/config/gpu_util.h
-index 23cd28f0ef..0238591282 100644
+index 23cd28f..0238591 100644
 --- a/gpu/config/gpu_util.h
 +++ b/gpu/config/gpu_util.h
 @@ -5,6 +5,7 @@
@@ -1979,7 +2424,7 @@ index 23cd28f0ef..0238591282 100644
  // BufferCount for the root surface swap chain.
  GPU_CONFIG_EXPORT unsigned int DirectCompositionRootSurfaceBufferCount(
 diff --git a/sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc b/sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc
-index 3882967d4b..cb1c10bf61 100644
+index 3882967..cb1c10b 100644
 --- a/sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc
 +++ b/sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.cc
 @@ -369,6 +369,12 @@ intptr_t SIGSYSSchedHandler(const struct arch_seccomp_data& args,
@@ -2011,7 +2456,7 @@ index 3882967d4b..cb1c10bf61 100644
  
  bpf_dsl::ResultExpr RewriteFstatatSIGSYS(int fs_denied_errno) {
 diff --git a/sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.h b/sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.h
-index 5fca3fdaf6..e6af56fd31 100644
+index 5fca3fd..e6af56f 100644
 --- a/sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.h
 +++ b/sandbox/linux/seccomp-bpf-helpers/sigsys_handlers.h
 @@ -20,6 +20,13 @@ struct arch_seccomp_data;
@@ -2038,7 +2483,7 @@ index 5fca3fdaf6..e6af56fd31 100644
  
  #if defined(__NR_socketcall)
 diff --git a/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.cc b/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.cc
-index 88e6b30e29..1a3eaade1a 100644
+index 88e6b30..1a3eaad 100644
 --- a/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.cc
 +++ b/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.cc
 @@ -396,6 +396,11 @@ ResultExpr RestrictGetSetpriority(pid_t target_pid) {
@@ -2063,7 +2508,7 @@ index 88e6b30e29..1a3eaade1a 100644
      default:
        NOTREACHED();
 diff --git a/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.h b/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.h
-index 0d58ffa8e5..f367a5ace6 100644
+index 0d58ffa..f367a5a 100644
 --- a/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.h
 +++ b/sandbox/linux/seccomp-bpf-helpers/syscall_parameters_restrictions.h
 @@ -10,6 +10,7 @@
@@ -2084,9 +2529,7 @@ index 0d58ffa8e5..f367a5ace6 100644
  // Restricts the |pid| argument of prlimit64 to 0 (meaning the calling process)
  // or target_pid.
 diff --git a/sandbox/linux/syscall_broker/broker_client.cc b/sandbox/linux/syscall_broker/broker_client.cc
-old mode 100644
-new mode 100755
-index 1e33e31407..7f230e1988
+index 1e33e31..7f230e1 100644
 --- a/sandbox/linux/syscall_broker/broker_client.cc
 +++ b/sandbox/linux/syscall_broker/broker_client.cc
 @@ -12,6 +12,7 @@
@@ -2150,7 +2593,7 @@ index 1e33e31407..7f230e1988
  }
  
 diff --git a/sandbox/linux/syscall_broker/broker_client.h b/sandbox/linux/syscall_broker/broker_client.h
-index 3d530c7800..66e0de8e26 100644
+index 3d530c7..66e0de8 100644
 --- a/sandbox/linux/syscall_broker/broker_client.h
 +++ b/sandbox/linux/syscall_broker/broker_client.h
 @@ -9,6 +9,11 @@
@@ -2205,7 +2648,7 @@ index 3d530c7800..66e0de8e26 100644
                                       // know will be denied to the broker. (Used
                                       // for tests).
 diff --git a/sandbox/linux/syscall_broker/broker_command.cc b/sandbox/linux/syscall_broker/broker_command.cc
-index 4d169b2f2b..a0b2ed5872 100644
+index 4d169b2..a0b2ed5 100644
 --- a/sandbox/linux/syscall_broker/broker_command.cc
 +++ b/sandbox/linux/syscall_broker/broker_command.cc
 @@ -29,9 +29,11 @@ const char* CommandMkdirIsSafe(const BrokerCommandSet& command_set,
@@ -2224,7 +2667,7 @@ index 4d169b2f2b..a0b2ed5872 100644
  
  std::pair<const char*, bool> CommandOpenIsSafe(
 diff --git a/sandbox/policy/linux/bpf_gpu_policy_linux.cc b/sandbox/policy/linux/bpf_gpu_policy_linux.cc
-index 74333b96d1..d840701c61 100644
+index 74333b9..d840701 100644
 --- a/sandbox/policy/linux/bpf_gpu_policy_linux.cc
 +++ b/sandbox/policy/linux/bpf_gpu_policy_linux.cc
 @@ -35,7 +35,17 @@ namespace sandbox {
@@ -2283,7 +2726,7 @@ index 74333b96d1..d840701c61 100644
        return RestrictPrlimit64(GetPolicyPid());
      case __NR_memfd_create:
 diff --git a/sandbox/policy/linux/bpf_gpu_policy_linux.h b/sandbox/policy/linux/bpf_gpu_policy_linux.h
-index cf02752619..d297aba4b2 100644
+index cf02752..d297aba 100644
 --- a/sandbox/policy/linux/bpf_gpu_policy_linux.h
 +++ b/sandbox/policy/linux/bpf_gpu_policy_linux.h
 @@ -6,6 +6,7 @@
@@ -2316,7 +2759,7 @@ index cf02752619..d297aba4b2 100644
  
  }  // namespace policy
 diff --git a/sandbox/policy/linux/sandbox_linux.h b/sandbox/policy/linux/sandbox_linux.h
-index 76e20d21b7..1dac050715 100644
+index 76e20d2..1dac050 100644
 --- a/sandbox/policy/linux/sandbox_linux.h
 +++ b/sandbox/policy/linux/sandbox_linux.h
 @@ -242,6 +242,11 @@ class SANDBOX_POLICY_EXPORT SandboxLinux {
@@ -2332,7 +2775,7 @@ index 76e20d21b7..1dac050715 100644
    friend struct base::DefaultSingletonTraits<SandboxLinux>;
  
 diff --git a/sandbox/policy/linux/sandbox_seccomp_bpf_linux.cc b/sandbox/policy/linux/sandbox_seccomp_bpf_linux.cc
-index 50b2478e6c..5837f23326 100644
+index 50b2478..5837f23 100644
 --- a/sandbox/policy/linux/sandbox_seccomp_bpf_linux.cc
 +++ b/sandbox/policy/linux/sandbox_seccomp_bpf_linux.cc
 @@ -143,7 +143,9 @@ std::unique_ptr<BPFBasePolicy> GetGpuProcessSandbox(
@@ -2347,7 +2790,7 @@ index 50b2478e6c..5837f23326 100644
  #endif  // !defined(IN_NACL_HELPER)
  
 diff --git a/sandbox/policy/linux/sandbox_seccomp_bpf_linux.h b/sandbox/policy/linux/sandbox_seccomp_bpf_linux.h
-index 7fe9953416..3a46336b76 100644
+index 7fe9953..3a46336 100644
 --- a/sandbox/policy/linux/sandbox_seccomp_bpf_linux.h
 +++ b/sandbox/policy/linux/sandbox_seccomp_bpf_linux.h
 @@ -10,6 +10,7 @@
@@ -2379,8 +2822,348 @@ index 7fe9953416..3a46336b76 100644
    };
  
    SandboxSeccompBPF() = delete;
+diff --git a/third_party/blink/renderer/platform/BUILD.gn b/third_party/blink/renderer/platform/BUILD.gn
+index 88b1b99..9770806 100644
+--- a/third_party/blink/renderer/platform/BUILD.gn
++++ b/third_party/blink/renderer/platform/BUILD.gn
+@@ -1123,6 +1123,7 @@ component("platform") {
+     "graphics/gpu/webgl_image_conversion.h",
+     "graphics/gpu/webgpu_callback.h",
+     "graphics/gpu/webgpu_cpp.h",
++    "graphics/gpu/webgpu_e2_alpha_fusion.h",
+     "graphics/gpu/webgpu_mailbox_buffer.cc",
+     "graphics/gpu/webgpu_mailbox_buffer.h",
+     "graphics/gpu/webgpu_mailbox_texture.cc",
+diff --git a/third_party/blink/renderer/platform/graphics/gpu/webgpu_e2_alpha_fusion.h b/third_party/blink/renderer/platform/graphics/gpu/webgpu_e2_alpha_fusion.h
+new file mode 100644
+index 0000000..6f1f1ba
+--- /dev/null
++++ b/third_party/blink/renderer/platform/graphics/gpu/webgpu_e2_alpha_fusion.h
+@@ -0,0 +1,108 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++#ifndef THIRD_PARTY_BLINK_RENDERER_PLATFORM_GRAPHICS_GPU_WEBGPU_E2_ALPHA_FUSION_H_
++#define THIRD_PARTY_BLINK_RENDERER_PLATFORM_GRAPHICS_GPU_WEBGPU_E2_ALPHA_FUSION_H_
++
++#include <cstdint>
++#include <string>
++
++namespace blink {
++
++inline constexpr char kE2AlphaFusionMode[] = "alpha_only";
++inline constexpr char kE2AlphaFusionDesignId[] = "e2-alpha-force-rgbx-v1";
++inline constexpr uint64_t kE2AlphaFusionLogBatchFrames = 16u;
++
++enum class E2AlphaFusionFormat {
++  kUnsupported = 0,
++  kBGRA8Unorm,
++  kRGBA8Unorm,
++  kRGBA16Float,
++};
++
++// Fail-closed inputs for skipping eager WebGPU opaque alpha-clear during
++// display presentation and delegating opaque alpha enforcement to Viz's
++// TextureDrawQuad::force_rgbx under Skia Graphite.
++struct E2AlphaFusionGateInputs {
++  bool is_windows = false;
++  bool switch_enabled = false;
++  bool is_opaque_alpha = false;
++  E2AlphaFusionFormat format = E2AlphaFusionFormat::kUnsupported;
++  bool skia_graphite_enabled = false;
++  bool has_texture_layer = false;
++  bool trees_in_viz_enabled = false;
++  bool is_overlay_candidate = false;
++  bool uses_raster_write_fallback = false;
++};
++
++// Returns true only when all five display-only opaque alpha-fusion gates and
++// compositor safety invariants hold:
++// 1. Windows display path only (macOS CALayerOverlay/SCANOUT unaudited).
++// 2. Explicit opt-in switch enabled (--enable-doe-e2-alpha-fusion).
++// 3. Opaque canvas alpha mode.
++// 4. Supported 8-bit swapchain format (BGRA8Unorm or RGBA8Unorm; RGBA16Float
++//    remains eagerly cleared because SkiaOutputSurfaceImpl ignores force_rgbx
++//    on F16 formats).
++// 5. Renderer-verified active Skia Graphite (Ganesh-D3D/Metal reject
++//    kRGB_888x on BGRA8Unorm in PromiseTextureFrom).
++// Safety invariants: fail closed if no live TextureLayer exists to carry
++// force_rgbx, if TreesInViz is active (TextureLayerExtra does not serialize
++// force_rgbx), if the SharedImage is an overlay candidate (SCANOUT), or if the
++// swapchain uses CPU raster-write staging fallback.
++inline constexpr bool CanSkipOpaqueAlphaClearForDisplay(
++    const E2AlphaFusionGateInputs& inputs) {
++  if (!inputs.is_windows || !inputs.switch_enabled || !inputs.is_opaque_alpha ||
++      !inputs.skia_graphite_enabled || !inputs.has_texture_layer ||
++      inputs.trees_in_viz_enabled || inputs.is_overlay_candidate ||
++      inputs.uses_raster_write_fallback) {
++    return false;
++  }
++  return inputs.format == E2AlphaFusionFormat::kBGRA8Unorm ||
++         inputs.format == E2AlphaFusionFormat::kRGBA8Unorm;
++}
++
++// Formats a canonical renderer-side proof record. The renderer only attests
++// what it actually observed (that eager opaque alpha clear was suppressed
++// before display export); GPU routing (zero_copy vs skia_staging) and staging
++// fallback counts are attested independently in the GPU process by Viz and the
++// WebGPU decoder. `frames_fused_delta` is a non-cumulative per-batch count.
++inline std::string FormatE2AlphaFusionRendererProofLine(
++    uint64_t frames_fused_delta) {
++  return std::string("E2_FUSION_PROOF stage=renderer_skip mode=") +
++         kE2AlphaFusionMode + " design_id=" + kE2AlphaFusionDesignId +
++         " frames_fused=" + std::to_string(frames_fused_delta);
++}
++
++// Emits the first fused frame immediately so short runs observe proof, then
++// batches subsequent frames to avoid per-frame log I/O overhead. Callers must
++// flush pending frames on provider teardown so totals remain exact.
++class E2AlphaFusionProofBatcher {
++ public:
++  uint64_t RecordFusedFrame() {
++    ++pending_frames_;
++    if (!emitted_first_ || pending_frames_ >= kE2AlphaFusionLogBatchFrames) {
++      emitted_first_ = true;
++      const uint64_t delta = pending_frames_;
++      pending_frames_ = 0;
++      return delta;
++    }
++    return 0;
++  }
++
++  uint64_t FlushPending() {
++    const uint64_t delta = pending_frames_;
++    pending_frames_ = 0;
++    return delta;
++  }
++
++  uint64_t pending_frames() const { return pending_frames_; }
++
++ private:
++  bool emitted_first_ = false;
++  uint64_t pending_frames_ = 0;
++};
++
++}  // namespace blink
++
++#endif  // THIRD_PARTY_BLINK_RENDERER_PLATFORM_GRAPHICS_GPU_WEBGPU_E2_ALPHA_FUSION_H_
+diff --git a/third_party/blink/renderer/platform/graphics/gpu/webgpu_mailbox_texture.cc b/third_party/blink/renderer/platform/graphics/gpu/webgpu_mailbox_texture.cc
+index 8d419f7..94b1da8 100644
+--- a/third_party/blink/renderer/platform/graphics/gpu/webgpu_mailbox_texture.cc
++++ b/third_party/blink/renderer/platform/graphics/gpu/webgpu_mailbox_texture.cc
+@@ -298,6 +298,14 @@ void WebGPUMailboxTexture::SetAlphaClearer(
+   alpha_clearer_ = std::move(alpha_clearer);
+ }
+ 
++bool WebGPUMailboxTexture::SuppressAlphaClearForDisplay() {
++  if (!alpha_clearer_) {
++    return false;
++  }
++  alpha_clearer_ = nullptr;
++  return true;
++}
++
+ gpu::SyncToken WebGPUMailboxTexture::Dissociate() {
+ #if BUILDFLAG(USE_DAWN)
+   gpu::SyncToken finished_access_token;
+diff --git a/third_party/blink/renderer/platform/graphics/gpu/webgpu_mailbox_texture.h b/third_party/blink/renderer/platform/graphics/gpu/webgpu_mailbox_texture.h
+index dd31f61..a5358f9 100644
+--- a/third_party/blink/renderer/platform/graphics/gpu/webgpu_mailbox_texture.h
++++ b/third_party/blink/renderer/platform/graphics/gpu/webgpu_mailbox_texture.h
+@@ -69,6 +69,11 @@ class PLATFORM_EXPORT WebGPUMailboxTexture
+ 
+   void SetAlphaClearer(scoped_refptr<WebGPUTextureAlphaClearer> alpha_clearer);
+ 
++  // Drops any attached opaque alpha clearer before display-only dissociation
++  // when Viz enforces opaque alpha via TextureDrawQuad::force_rgbx. Returns
++  // true only if a pending alpha-clear pass was actually suppressed.
++  bool SuppressAlphaClearForDisplay();
++
+   // Dissociates this mailbox texture from WebGPU, presenting the image if
+   // necessary. Returns a sync token which will satisfy when the mailbox's
+   // commands have been fully processed; this return value can safely be ignored
+diff --git a/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc b/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc
+index dc43c94..19290c6 100644
+--- a/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc
++++ b/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.cc
+@@ -4,9 +4,11 @@
+ 
+ #include "third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.h"
+ 
++#include "base/command_line.h"
+ #include "base/feature_list.h"
+ #include "base/logging.h"
+ #include "build/build_config.h"
++#include "cc/base/features.h"
+ #include "gpu/GLES2/gl2extchromium.h"
+ #include "gpu/command_buffer/client/client_shared_image.h"
+ #include "gpu/command_buffer/client/raster_interface.h"
+@@ -14,6 +16,8 @@
+ #include "gpu/command_buffer/client/webgpu_interface.h"
+ #include "gpu/command_buffer/common/shared_image_capabilities.h"
+ #include "gpu/command_buffer/common/shared_image_usage.h"
++#include "gpu/config/gpu_feature_info.h"
++#include "gpu/config/gpu_switches.h"
+ #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
+ 
+ namespace blink {
+@@ -32,6 +36,19 @@ viz::SharedImageFormat WGPUFormatToViz(wgpu::TextureFormat format) {
+   }
+ }
+ 
++E2AlphaFusionFormat WGPUFormatToE2AlphaFusion(wgpu::TextureFormat format) {
++  switch (format) {
++    case wgpu::TextureFormat::BGRA8Unorm:
++      return E2AlphaFusionFormat::kBGRA8Unorm;
++    case wgpu::TextureFormat::RGBA8Unorm:
++      return E2AlphaFusionFormat::kRGBA8Unorm;
++    case wgpu::TextureFormat::RGBA16Float:
++      return E2AlphaFusionFormat::kRGBA16Float;
++    default:
++      return E2AlphaFusionFormat::kUnsupported;
++  }
++}
++
+ }  // namespace
+ 
+ WebGPUSwapBufferProvider::WebGPUSwapBufferProvider(
+@@ -141,6 +158,7 @@ void WebGPUSwapBufferProvider::Neuter() {
+     swap_buffer_pool_->Clear();
+   }
+ 
++  FlushAlphaFusionProof();
+   client_ = nullptr;
+   neutered_ = true;
+ }
+@@ -319,9 +337,73 @@ WebGPUSwapBufferProvider::ExportCurrentSharedImage(
+   return shared_image;
+ }
+ 
++bool WebGPUSwapBufferProvider::CanSkipOpaqueAlphaClearForDisplay(
++    const gpu::ClientSharedImage* shared_image) const {
++  if (!shared_image) {
++    return false;
++  }
++  auto context_provider = GetContextProviderWeakPtr();
++  if (!context_provider) {
++    return false;
++  }
++  const auto* command_line = base::CommandLine::ForCurrentProcess();
++  const auto& gpu_feature_info =
++      context_provider->ContextProvider().GetGpuFeatureInfo();
++  E2AlphaFusionGateInputs inputs;
++#if BUILDFLAG(IS_WIN)
++  inputs.is_windows = true;
++#else
++  inputs.is_windows = false;
++#endif
++  inputs.switch_enabled =
++      command_line &&
++      command_line->HasSwitch(switches::kEnableDoeE2AlphaFusion);
++  inputs.is_opaque_alpha = shared_image->alpha_type() == kOpaque_SkAlphaType;
++  inputs.format = WGPUFormatToE2AlphaFusion(format_);
++  inputs.skia_graphite_enabled =
++      gpu_feature_info.status_values[gpu::GPU_FEATURE_TYPE_SKIA_GRAPHITE] ==
++      gpu::kGpuFeatureStatusEnabled;
++  inputs.has_texture_layer = (layer_ != nullptr);
++  inputs.trees_in_viz_enabled =
++      base::FeatureList::IsEnabled(::features::kTreesInViz);
++  inputs.is_overlay_candidate =
++      shared_image->usage().Has(gpu::SHARED_IMAGE_USAGE_SCANOUT);
++  inputs.uses_raster_write_fallback =
++      shared_image->usage().Has(gpu::SHARED_IMAGE_USAGE_RASTER_WRITE);
++  return blink::CanSkipOpaqueAlphaClearForDisplay(inputs);
++}
++
++void WebGPUSwapBufferProvider::FlushAlphaFusionProof() {
++  if (const uint64_t delta = alpha_fusion_proof_batcher_.FlushPending();
++      delta > 0) {
++    LOG(INFO) << FormatE2AlphaFusionRendererProofLine(delta);
++  }
++}
++
+ bool WebGPUSwapBufferProvider::PrepareTransferableResource(
+     viz::TransferableResource* out_resource,
+     viz::ReleaseCallback* out_release_callback) {
++  if (!current_swap_buffer_ || neutered_ || !GetContextProviderWeakPtr()) {
++    return false;
++  }
++  if (client_ && client_->IsGPUDeviceDestroyed()) {
++    return false;
++  }
++
++  // Single fail-closed skip site: only display compositing via
++  // PrepareTransferableResource may suppress eager WebGPU opaque alpha clear
++  // and delegate opaque alpha enforcement to Viz TextureDrawQuad::force_rgbx.
++  // Direct ExportCurrentSharedImage callers (TransferToImageBitmap,
++  // OffscreenCanvas GetResourceForPushFrame) and CopyToVideoFrame never enter
++  // here and preserve eager ClearAlpha by construction.
++  const bool can_skip_alpha_clear = CanSkipOpaqueAlphaClearForDisplay(
++      current_swap_buffer_->GetSharedImage().get());
++  bool skipped_alpha_clear = false;
++  if (can_skip_alpha_clear && current_swap_buffer_->mailbox_texture) {
++    skipped_alpha_clear =
++        current_swap_buffer_->mailbox_texture->SuppressAlphaClearForDisplay();
++  }
++
+   gpu::SyncToken sync_token;
+ 
+   scoped_refptr<gpu::ClientSharedImage> shared_image =
+@@ -330,6 +412,20 @@ bool WebGPUSwapBufferProvider::PrepareTransferableResource(
+     return false;
+   }
+ 
++  // Bind force_rgbx atomically with the committed TransferableResource during
++  // this layer update (no redundant commit, and never mutating the prior front
++  // buffer's force_rgbx state during GetNewTexture()).
++  if (layer_) {
++    layer_->SetForceRgbx(can_skip_alpha_clear, /*requires_commit=*/false);
++  }
++
++  if (skipped_alpha_clear) {
++    if (const uint64_t delta = alpha_fusion_proof_batcher_.RecordFusedFrame();
++        delta > 0) {
++      LOG(INFO) << FormatE2AlphaFusionRendererProofLine(delta);
++    }
++  }
++
+   front_buffer_shared_image_ = shared_image;
+   front_buffer_sync_token_ = sync_token;
+ 
+diff --git a/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.h b/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.h
+index 68d4b07..cb75c3e 100644
+--- a/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.h
++++ b/third_party/blink/renderer/platform/graphics/gpu/webgpu_swap_buffer_provider.h
+@@ -16,6 +16,7 @@
+ #include "gpu/command_buffer/common/shared_image_usage.h"
+ #include "gpu/command_buffer/common/sync_token.h"
+ #include "third_party/blink/renderer/platform/graphics/gpu/dawn_control_client_holder.h"
++#include "third_party/blink/renderer/platform/graphics/gpu/webgpu_e2_alpha_fusion.h"
+ #include "third_party/blink/renderer/platform/graphics/gpu/webgpu_mailbox_texture.h"
+ #include "third_party/blink/renderer/platform/graphics/graphics_types_3d.h"
+ #include "third_party/blink/renderer/platform/graphics/predefined_color_space.h"
+@@ -165,6 +166,10 @@ class PLATFORM_EXPORT WebGPUSwapBufferProvider
+   // anymore.
+   void ReleaseWGPUTextureAccessIfNeeded();
+ 
++  bool CanSkipOpaqueAlphaClearForDisplay(
++      const gpu::ClientSharedImage* shared_image) const;
++  void FlushAlphaFusionProof();
++
+   scoped_refptr<DawnControlClientHolder> dawn_control_client_;
+   WeakPersistent<Client> client_;
+   wgpu::Device device_;
+@@ -186,6 +191,7 @@ class PLATFORM_EXPORT WebGPUSwapBufferProvider
+ 
+   scoped_refptr<gpu::ClientSharedImage> front_buffer_shared_image_;
+   gpu::SyncToken front_buffer_sync_token_;
++  E2AlphaFusionProofBatcher alpha_fusion_proof_batcher_;
+ 
+   base::WeakPtrFactory<WebGPUSwapBufferProvider> weak_ptr_factory_{this};
+ };
 diff --git a/ui/ozone/platform/x11/ozone_platform_x11.cc b/ui/ozone/platform/x11/ozone_platform_x11.cc
-index 33d4a4a084..3b4e757bf0 100644
+index 33d4a4a..3b4e757 100644
 --- a/ui/ozone/platform/x11/ozone_platform_x11.cc
 +++ b/ui/ozone/platform/x11/ozone_platform_x11.cc
 @@ -292,15 +292,22 @@ class OzonePlatformX11 : public OzonePlatform,
@@ -2446,7 +3229,7 @@ index 33d4a4a084..3b4e757bf0 100644
    // Objects in the UI process.
    std::unique_ptr<KeyboardLayoutEngine> keyboard_layout_engine_;
 diff --git a/ui/ozone/public/ozone_platform.cc b/ui/ozone/public/ozone_platform.cc
-index 264fadd94e..b0969240dc 100644
+index 264fadd..b096924 100644
 --- a/ui/ozone/public/ozone_platform.cc
 +++ b/ui/ozone/public/ozone_platform.cc
 @@ -116,10 +116,15 @@ bool OzonePlatform::IsInitialized() {
@@ -2467,7 +3250,7 @@ index 264fadd94e..b0969240dc 100644
  bool OzonePlatform::RunningOnWaylandForTest() {
    return OzonePlatform::GetPlatformNameForTest() == "wayland";
 diff --git a/ui/ozone/public/ozone_platform.h b/ui/ozone/public/ozone_platform.h
-index 4537244c51..9655cc8696 100644
+index 4537244..9655cc8 100644
 --- a/ui/ozone/public/ozone_platform.h
 +++ b/ui/ozone/public/ozone_platform.h
 @@ -269,7 +269,9 @@ class COMPONENT_EXPORT(OZONE) OzonePlatform {
