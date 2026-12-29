@@ -45,7 +45,7 @@ historical results or relax frozen campaign criteria.
 
 ## Acceptance hierarchy
 
-<!-- goals: from GOALS.json, edit there -->
+<!-- goals: generated from the private Mesh registry -->
 1. **Beat Dawn for unchanged WebGPU applications.** Qualify inference and
    general compute, a Three.js scene, an image/filter pipeline, particles or
    fluids, and texture upload through actual canvas presentation. Require
