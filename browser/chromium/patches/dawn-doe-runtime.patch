@@ -1053,7 +1053,7 @@ index 03842c139..4dcba683d 100644
      // Shader reflection after the application of overrides is required by the frontend for the
      // workgroup size.
 diff --git a/src/dawn/native/webgpu/DeviceWGPU.cpp b/src/dawn/native/webgpu/DeviceWGPU.cpp
-index 8af48f595..a0bb78bad 100644
+index 8af48f595..f9459afc8 100644
 --- a/src/dawn/native/webgpu/DeviceWGPU.cpp
 +++ b/src/dawn/native/webgpu/DeviceWGPU.cpp
 @@ -33,6 +33,8 @@
@@ -1115,7 +1115,7 @@ index 8af48f595..a0bb78bad 100644
      std::string label = "Inner Device on " + adapter->GetPhysicalDevice()->GetName();
      apiDesc.label = ToOutputStringView(label);
  
-@@ -162,43 +184,163 @@ Device::Device(AdapterBase* adapter,
+@@ -162,43 +184,168 @@ Device::Device(AdapterBase* adapter,
      apiToggleDescriptor.disabledToggleCount = disabledTogglesName.size();
      apiToggleDescriptor.disabledToggles = disabledTogglesName.data();
  
@@ -1138,10 +1138,15 @@ index 8af48f595..a0bb78bad 100644
 +        &apiToggleDescriptor, outerRequiredChain,
 +        adapter->GetInstance()->IsWebGPUExternalRuntimeRequired());
 +
++    bool outerSynchronizes = false;
++#if defined(_WIN32)
++    outerSynchronizes = IsExternalRuntime() &&
++                        ToBackend(adapter->GetPhysicalDevice())->UsesInnerD3D12();
++#endif
 +    std::vector<WGPUFeatureName> innerFeatureStorage;
 +    auto innerFeatures = InnerRuntimeRequiredFeatures(
 +        {apiDesc.requiredFeatures, apiDesc.requiredFeatureCount},
-+        adapter->GetInstance()->IsWebGPUExternalRuntimeRequired(), innerFeatureStorage);
++        IsExternalRuntime(), innerFeatureStorage, outerSynchronizes);
 +    apiDesc.requiredFeatures = innerFeatures.data();
 +    apiDesc.requiredFeatureCount = innerFeatures.size();
 +
@@ -1311,7 +1316,7 @@ index 8af48f595..a0bb78bad 100644
  }
  
  Device::~Device() {
-@@ -209,10 +351,98 @@ WGPUInstance Device::GetInnerInstance() const {
+@@ -209,10 +356,98 @@ WGPUInstance Device::GetInnerInstance() const {
      return ToBackend(GetPhysicalDevice())->GetBackend()->GetInnerInstance();
  }
  
@@ -1411,7 +1416,7 @@ index 8af48f595..a0bb78bad 100644
  }
  
  ResultOrError<Ref<BindGroupBase>> Device::CreateBindGroupImpl(
-@@ -303,14 +533,15 @@ ResultOrUnknownError<Ref<SharedTextureMemoryBase>> Device::ImportSharedTextureMe
+@@ -303,14 +538,15 @@ ResultOrUnknownError<Ref<SharedTextureMemoryBase>> Device::ImportSharedTextureMe
              "SharedTextureMemory in WebGPU backend has "
              "not been implemented for all platforms.");
      } else if (unpacked.Get<SharedTextureMemoryDXGISharedHandleDescriptor>()) {
@@ -1431,7 +1436,7 @@ index 8af48f595..a0bb78bad 100644
      } else if (unpacked.Get<SharedTextureMemoryVkDedicatedAllocationDescriptor>()) {
          return DAWN_UNIMPLEMENTED_ERROR(
              "SharedTextureMemory in WebGPU backend has not been implemented for all platforms.");
-@@ -342,17 +573,17 @@ ResultOrUnknownError<Ref<SharedFenceBase>> Device::ImportSharedFenceImpl(
+@@ -342,17 +578,17 @@ ResultOrUnknownError<Ref<SharedFenceBase>> Device::ImportSharedFenceImpl(
          auto feature = Feature::SharedFenceMTLSharedEvent;
          DAWN_INVALID_IF(!HasFeature(feature), "%s is not enabled.", ToCppAPI(feature));
      } else if (unpacked.Get<SharedFenceDXGISharedHandleDescriptor>()) {
@@ -1455,7 +1460,7 @@ index 8af48f595..a0bb78bad 100644
      } else if (unpacked.Get<SharedFenceVkSemaphoreZirconHandleDescriptor>()) {
          return DAWN_UNIMPLEMENTED_ERROR(
              "SharedFence in WebGPU backend has not been implemented for all platforms.");
-@@ -364,7 +595,7 @@ ResultOrUnknownError<Ref<SharedFenceBase>> Device::ImportSharedFenceImpl(
+@@ -364,7 +600,7 @@ ResultOrUnknownError<Ref<SharedFenceBase>> Device::ImportSharedFenceImpl(
      DAWN_TRY((
          unpacked.ValidateSubset<SharedFenceMTLSharedEventDescriptor,
                                  SharedFenceDXGISharedHandleDescriptor, SharedFenceEGLSyncDescriptor,
@@ -1464,7 +1469,7 @@ index 8af48f595..a0bb78bad 100644
                                  SharedFenceVkSemaphoreZirconHandleDescriptor>()));
  
      return SharedFence::Create(this, unpacked);
-@@ -380,13 +611,33 @@ void Device::DestroyImpl(DestroyReason reason) {
+@@ -380,13 +616,33 @@ void Device::DestroyImpl(DestroyReason reason) {
      //   is implicitly destroyed. This case is thread-safe because there are no
      //   other threads using the device since there are no other live refs.
  
@@ -1499,7 +1504,7 @@ index 8af48f595..a0bb78bad 100644
  }
  
  void Device::SetLabelImpl() {
-@@ -433,6 +684,7 @@ MaybeError Device::CopyFromStagingToTextureImpl(BufferBase* source,
+@@ -433,6 +689,7 @@ MaybeError Device::CopyFromStagingToTextureImpl(BufferBase* source,
  }
  
  MaybeError Device::TickImpl() {
@@ -1825,10 +1830,10 @@ index 000000000..6221d5ad1
 +#endif  // SRC_DAWN_NATIVE_WEBGPU_INNERRUNTIMECALLBACKREGISTRY_H_
 diff --git a/src/dawn/native/webgpu/InnerRuntimeDescriptor.h b/src/dawn/native/webgpu/InnerRuntimeDescriptor.h
 new file mode 100644
-index 000000000..4d17de5c5
+index 000000000..6202b17e4
 --- /dev/null
 +++ b/src/dawn/native/webgpu/InnerRuntimeDescriptor.h
-@@ -0,0 +1,162 @@
+@@ -0,0 +1,167 @@
 +// Copyright 2026 The Doe Authors
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1930,17 +1935,22 @@ index 000000000..4d17de5c5
 +
 +// TextureWGPU resolves outer Dawn internal usages into ordinary texture usage
 +// bits. Preserve the exact public/unknown feature order and native-Dawn span;
-+// only that consumed private feature is absent from the external request.
++// the caller identifies when the outer device owns implicit synchronization.
 +inline std::span<const WGPUFeatureName> InnerRuntimeRequiredFeatures(
 +    std::span<const WGPUFeatureName> required,
 +    bool externalRuntime,
-+    std::vector<WGPUFeatureName>& storage) {
++    std::vector<WGPUFeatureName>& storage,
++    bool outerSynchronizes = false) {
 +    if (!externalRuntime) {
 +        return required;
 +    }
++    const auto consumed = [outerSynchronizes](WGPUFeatureName feature) {
++        return feature == WGPUFeatureName_DawnInternalUsages ||
++               (outerSynchronizes && feature == WGPUFeatureName_ImplicitDeviceSynchronization);
++    };
 +    bool hasPrivateFeature = false;
 +    for (WGPUFeatureName feature : required) {
-+        hasPrivateFeature |= feature == WGPUFeatureName_DawnInternalUsages;
++        hasPrivateFeature |= consumed(feature);
 +    }
 +    if (!hasPrivateFeature) {
 +        return required;
@@ -1948,7 +1958,7 @@ index 000000000..4d17de5c5
 +    storage.clear();
 +    storage.reserve(required.size());
 +    for (WGPUFeatureName feature : required) {
-+        if (feature != WGPUFeatureName_DawnInternalUsages) {
++        if (!consumed(feature)) {
 +            storage.push_back(feature);
 +        }
 +    }
@@ -2062,7 +2072,7 @@ index 000000000..f6cce21ec
 +}  // namespace dawn::native::webgpu
 +#endif  // SRC_DAWN_NATIVE_WEBGPU_INNERRUNTIMEERROR_H_
 diff --git a/src/dawn/native/webgpu/PhysicalDeviceWGPU.cpp b/src/dawn/native/webgpu/PhysicalDeviceWGPU.cpp
-index 2d92d908d..14ef11625 100644
+index 2d92d908d..ea1e3e330 100644
 --- a/src/dawn/native/webgpu/PhysicalDeviceWGPU.cpp
 +++ b/src/dawn/native/webgpu/PhysicalDeviceWGPU.cpp
 @@ -31,6 +31,7 @@
@@ -2091,11 +2101,29 @@ index 2d92d908d..14ef11625 100644
  MaybeError PhysicalDevice::InitializeImpl() {
      return {};
  }
+@@ -201,6 +213,11 @@ void PhysicalDevice::PopulateBackendProperties(UnpackedPtr<AdapterInfo>& info,
+ FeatureValidationResult PhysicalDevice::ValidateFeatureSupportedWithTogglesImpl(
+     wgpu::FeatureName feature,
+     const TogglesState& toggles) const {
++    // The external provider receives the render-pass operations unchanged.
++    if (feature == wgpu::FeatureName::DawnAllowUndefinedLoadStoreOp &&
++        GetBackend()->GetInstance()->IsWebGPUExternalRuntimeRequired()) {
++        return FeatureValidationResult("External WebGPU requires explicit load/store operations.");
++    }
+     return {};
+ }
+ 
 diff --git a/src/dawn/native/webgpu/PhysicalDeviceWGPU.h b/src/dawn/native/webgpu/PhysicalDeviceWGPU.h
-index d974f5a15..0ff19afd9 100644
+index d974f5a15..df5643b7c 100644
 --- a/src/dawn/native/webgpu/PhysicalDeviceWGPU.h
 +++ b/src/dawn/native/webgpu/PhysicalDeviceWGPU.h
-@@ -56,6 +56,7 @@ class PhysicalDevice : public PhysicalDeviceBase {
+@@ -51,11 +51,13 @@ class PhysicalDevice : public PhysicalDeviceBase {
+ 
+     const DawnProcTable& GetFunctions() const;
+     Backend* GetBackend() const;
++    bool UsesInnerD3D12() const { return mInnerBackendType == WGPUBackendType_D3D12; }
+ 
+   private:
      explicit PhysicalDevice(Backend* backend, WGPUAdapter innerAdapter);
  
      MaybeError InitializeImpl() override;
@@ -2145,6 +2173,48 @@ index eca5a2f31..b0bbe972b 100644
                                        const UnpackedPtr<PipelineLayoutDescriptor>& descriptor);
  
      MaybeError AddReferenced(CaptureContext& captureContext) override;
+diff --git a/src/dawn/native/webgpu/RenderPipelineWGPU.cpp b/src/dawn/native/webgpu/RenderPipelineWGPU.cpp
+index 1a770015f..8e919ffa0 100644
+--- a/src/dawn/native/webgpu/RenderPipelineWGPU.cpp
++++ b/src/dawn/native/webgpu/RenderPipelineWGPU.cpp
+@@ -184,8 +184,9 @@ MaybeUnknownError RenderPipeline::InitializeImpl() {
+         desc.fragment = nullptr;
+     }
+ 
++    Device::ExternalErrorScope errors(device);
+     mInnerHandle = device->wgpu->deviceCreateRenderPipeline(device->GetInnerHandle(), &desc);
+-    DAWN_ASSERT(mInnerHandle);
++    DAWN_TRY(errors.Check(mInnerHandle != nullptr, "CreateRenderPipeline"));
+     return {};
+ }
+ 
+diff --git a/src/dawn/native/webgpu/ShaderModuleWGPU.cpp b/src/dawn/native/webgpu/ShaderModuleWGPU.cpp
+index 04b5a9a5d..217ed6a18 100644
+--- a/src/dawn/native/webgpu/ShaderModuleWGPU.cpp
++++ b/src/dawn/native/webgpu/ShaderModuleWGPU.cpp
+@@ -40,9 +40,19 @@ ResultOrError<Ref<ShaderModule>> ShaderModule::Create(
+     const UnpackedPtr<ShaderModuleDescriptor>& descriptor,
+     const std::vector<tint::wgsl::Extension>& internalExtensions) {
+     auto desc = ToAPI(*descriptor);
+-    WGPUShaderModule innerShaderModule =
+-        device->wgpu->deviceCreateShaderModule(device->GetInnerHandle(), desc);
+-    DAWN_ASSERT(innerShaderModule);
++    WGPUShaderModule innerShaderModule = nullptr;
++    {
++        Device::ExternalErrorScope errors(device);
++        innerShaderModule = device->wgpu->deviceCreateShaderModule(device->GetInnerHandle(), desc);
++        auto status = errors.Check(innerShaderModule != nullptr, "CreateShaderModule");
++        if (status.IsError()) {
++            // The provider may return an error object as well as an error callback.
++            if (innerShaderModule) {
++                device->wgpu->shaderModuleRelease(innerShaderModule);
++            }
++            return status.AcquireError();
++        }
++    }
+ 
+     Ref<ShaderModule> shader =
+         AcquireRef(new ShaderModule(device, descriptor, internalExtensions, innerShaderModule));
 diff --git a/src/dawn/native/webgpu/SharedFenceWGPU.cpp b/src/dawn/native/webgpu/SharedFenceWGPU.cpp
 index 7b2817703..0010839f2 100644
 --- a/src/dawn/native/webgpu/SharedFenceWGPU.cpp
